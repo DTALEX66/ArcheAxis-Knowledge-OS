@@ -58,8 +58,18 @@ def exercise_workspace(page: Page, base_url: str) -> None:
     assert page.url.endswith("#unavailable")
     assert page.get_by_role("heading", name="功能尚未接入").is_visible()
 
-    page.evaluate("location.hash = '#projects'")
-    page.get_by_role("heading", name="项目").wait_for()
+    page.evaluate("location.hash = '#settings'")
+    page.get_by_role("heading", name="设置").wait_for()
+    persistent_intake_button = page.locator("header").get_by_role(
+        "button", name="导入资料"
+    )
+    expect(persistent_intake_button).to_be_visible()
+    persistent_intake_button.click()
+    page.get_by_role("dialog", name="导入资料").wait_for()
+    page.keyboard.press("Escape")
+    assert page.locator('.rail-item[title="智体"]').count() == 0
+    assert page.locator('.rail-item[title="流程"]').count() == 0
+    assert page.locator('.rail-item[title="连接"]').count() == 0
     page.evaluate("location.hash = '#overview]'")
     page.get_by_role("heading", name="功能尚未接入").wait_for()
 
@@ -81,12 +91,17 @@ def exercise_workspace(page: Page, base_url: str) -> None:
     assert page.evaluate("document.body.classList.contains('dock-collapsed')")
     page.get_by_role("button", name="展开活动坞").click()
     assert not page.evaluate("document.body.classList.contains('dock-collapsed')")
-    page.get_by_role("button", name="智体").click()
-    page.get_by_role("heading", name="Agent管理").wait_for()
-    assert "尚未接入真实数据" in page.locator("#page-unavailable").inner_text()
-    planned_route = page.locator('.nav-item[data-page="agents"]')
-    assert planned_route.get_attribute("data-route-state") == "planned"
-    assert planned_route.get_by_text("规划中", exact=True).is_visible()
+    page.locator('.rail-item[title="系统"]').click()
+    page.locator('.nav-item[data-page="settings"]').click()
+    page.get_by_role("heading", name="设置").wait_for()
+    assert page.get_by_role("heading", name="外观").is_visible()
+    page.locator('#page-settings [data-theme="deepspace"]').click()
+    assert page.locator("body").get_attribute("data-theme") == "deepspace"
+    assert page.locator('#page-settings [data-theme="deepspace"]').get_attribute(
+        "aria-pressed"
+    ) == "true"
+    assert page.evaluate("localStorage.getItem('aa-theme')") == "deepspace"
+    page.locator('#page-settings [data-theme="apple-light"]').click()
     page.locator('.rail-item[title="观心"]').click()
     page.get_by_role("heading", name="观心总览").wait_for()
     page.get_by_text("异步Worker", exact=True).wait_for()
@@ -113,7 +128,9 @@ def exercise_workspace(page: Page, base_url: str) -> None:
     page.unroute(STATUS_PATTERN, _partial_status)
 
     page.goto(f"{base_url}/workspace#overview", wait_until="networkidle")
-    intake_button = page.get_by_role("button", name="导入资料")
+    intake_button = page.locator("#page-overview").get_by_role(
+        "button", name="导入资料"
+    )
     intake_button.click()
     dialog = page.get_by_role("dialog", name="导入资料")
     assert dialog.get_attribute("aria-modal") == "true"
@@ -258,7 +275,9 @@ def exercise_real_delivery(page: Page, base_url: str, data_dir: str) -> None:
     try:
         page.keyboard.press("Escape")
         page.goto(f"{base_url}/workspace#overview", wait_until="networkidle")
-        page.get_by_role("button", name="导入资料").click()
+        page.locator("#page-overview").get_by_role(
+            "button", name="导入资料"
+        ).click()
         page.set_input_files("#intake-file", str(source_path))
         page.get_by_role("button", name="导入文件").click()
         intake_result = page.locator("#intake-result")

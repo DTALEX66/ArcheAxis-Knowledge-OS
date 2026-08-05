@@ -14,6 +14,7 @@
   <div class="workspace-pill"><span class="dot"></span><b>元枢·观心</b><span class="kbd">LOCAL ONLY</span></div>
   <div class="search"><input id="global-search" aria-label="全局命令入口（尚未接入）" placeholder="全局命令入口尚未接入" readonly><span class="kbd">A0</span></div>
   <button class="command-btn" type="button" data-action="command-open" aria-label="打开全局命令入口">命令入口</button>
+  <button class="btn primary global-intake" type="button" data-action="intake">导入资料</button>
   <button class="icon-btn inspector-external-trigger" type="button" data-action="inspector-toggle" aria-controls="inspector" aria-expanded="false" aria-label="展开上下文与证据检查器">◧</button>
   <span class="chip"><span class="dot"></span>本地工作台</span>
   <button class="icon-btn" type="button" data-page="diagnostics" title="系统诊断" aria-label="系统诊断"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></button>
@@ -22,13 +23,10 @@
 </header>
 <aside class="rail" id="rail" aria-label="一级模块">
   <button class="rail-item active" type="button" data-module="guanxin" title="观心" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">◈</span><span>观心</span></button>
-  <button class="rail-item" type="button" data-module="zhiti" title="智体" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">✦</span><span>智体</span></button>
   <button class="rail-item" type="button" data-module="zhixing" title="知行" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">➜</span><span>知行</span></button>
   <button class="rail-item" type="button" data-module="chawei" title="察微" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">⌕</span><span>察微</span></button>
   <button class="rail-item" type="button" data-module="cangshi" title="藏识" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">▣</span><span>藏识</span></button>
-  <button class="rail-item" type="button" data-module="workflow" title="流程" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">⌘</span><span>流程</span></button>
-  <button class="rail-item" type="button" data-module="connect" title="连接" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">⌁</span><span>连接</span></button>
-  <button class="rail-item" type="button" data-module="system" title="系统" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">⚙</span><span>系统</span></button>
+  <button class="rail-item system-entry" type="button" data-module="system" title="系统" aria-controls="nav" aria-expanded="false"><span class="rail-glyph">⚙</span><span>系统</span></button>
 </aside>
 <aside class="nav subnav" id="nav" aria-label="二级导航" aria-hidden="true" inert></aside>
 <main class="main">
@@ -81,6 +79,10 @@
     <div class="card" id="lifecycle-evaluation-card"><div class="card-title"><h2>评估</h2><span class="status info"><i></i>候选治理</span></div><div class="list" id="lifecycle-evaluation"><div class="row"><div class="row-main"><b>加载中</b><span>正在读取评估状态</span></div></div></div></div>
     <div class="card" id="lifecycle-lesson-card"><div class="card-title"><h2>机器教训</h2><span class="status info"><i></i>持久化记录</span></div><div class="list" id="lifecycle-lesson"><div class="row"><div class="row-main"><b>加载中</b><span>正在读取教训记录</span></div></div></div></div>
   </div>
+</section>
+<section class="page" id="page-settings">
+  <div class="page-head"><div><div class="eyebrow">LOCAL PREFERENCES</div><h1>设置</h1><p class="desc">界面偏好只保存在当前设备；资料导入和工作区数据始终保持本地处理。</p></div><div class="head-actions"><button class="btn primary" type="button" data-action="intake">导入资料</button></div></div>
+  <div class="grid cols-2"><div class="card"><div class="card-title"><h2>外观</h2><span class="status ok"><i></i>立即生效</span></div><p class="muted">选择适合当前工作环境的界面主题。</p><div class="segmented" aria-label="界面主题"><button type="button" data-theme="violet-core">紫曜</button><button type="button" data-theme="apple-light">浅色</button><button type="button" data-theme="yaojin">曜金</button><button type="button" data-theme="deepspace">深空</button></div></div><div class="card"><div class="card-title"><h2>本地工作区</h2><span class="status ok"><i></i>本机</span></div><p class="muted">网页地址和本地文件通过“导入资料”进入本机工作区。无需 API Key、账号或内部编号。</p><button class="btn" type="button" data-action="intake">打开导入资料</button></div></div>
 </section>
 <section class="page" id="page-unavailable">
   <div class="page-head"><div><div class="eyebrow">ROADMAP</div><h1 id="unavailable-title">功能尚未接入</h1><p class="desc">此入口用于保持产品信息架构，但当前版本没有可验证的真实数据或操作。</p></div></div>
