@@ -3,6 +3,8 @@ REM Cognitive-Loop-OS — migrate once, then launch the unified single-writer ru
 setlocal
 pushd "%~dp0"
 
+call scripts\project_env.bat
+if errorlevel 1 exit /b 1
 call .venv\Scripts\activate
 if errorlevel 1 exit /b 1
 

@@ -8,7 +8,6 @@ import signal
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.request
 from collections.abc import Iterator
@@ -19,6 +18,8 @@ WORKSPACE_ROOT = "/" + "workspace"
 WORKSPACE_STATUS_PATH = f"{WORKSPACE_ROOT}/api/status"
 WORKSPACE_SCRIPT_PATH = f"{WORKSPACE_ROOT}/assets/app.js"
 WORKSPACE_STYLE_PATH = f"{WORKSPACE_ROOT}/assets/styles.css"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_LOG_ROOT = PROJECT_ROOT / ".hermes" / "task-runtime" / "logs"
 
 
 def choose_loopback_port() -> int:
@@ -85,7 +86,21 @@ def running_core() -> Iterator[str]:
             "no_proxy": "127.0.0.1",
         }
     )
-    log_path = Path(tempfile.gettempdir()) / f"cognitive-core-smoke-{port}.log"
+    migration = subprocess.run(
+        [sys.executable, "-m", "app.runtime_entrypoint", "migrate"],
+        cwd=PROJECT_ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if migration.returncode != 0:
+        raise RuntimeError(
+            "Core smoke migration failed; output follows:\n"
+            f"{migration.stdout}\n{migration.stderr}"
+        )
+    PROJECT_LOG_ROOT.mkdir(parents=True, exist_ok=True)
+    log_path = PROJECT_LOG_ROOT / f"cognitive-core-smoke-{port}.log"
     with log_path.open("wb") as log:
         creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
         process = subprocess.Popen(

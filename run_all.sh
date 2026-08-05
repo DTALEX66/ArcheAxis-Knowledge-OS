@@ -5,6 +5,8 @@ set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
+source scripts/project_env.sh
+
 source .venv/Scripts/activate 2>/dev/null || source .venv/bin/activate
 
 printf '%s\n' "Running one-shot schema migration..."
