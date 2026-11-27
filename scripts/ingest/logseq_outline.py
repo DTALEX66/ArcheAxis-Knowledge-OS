@@ -27,7 +27,7 @@ def references(tree):
     if len(tree) == 2 and tree[0] == "Link":
         link = tree[1]
         kind, target = link["url"]
-        if kind in ("Page_ref", "Block_ref", "Search") and isinstance(target, str):
+        if kind in ("Page_ref", "Block_ref", "Search", "File") and isinstance(target, str):
             label = link["full_text"]
             yield kind, target, label, label.startswith("![")
         return

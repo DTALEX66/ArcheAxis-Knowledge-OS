@@ -31,3 +31,24 @@ def test_native_examples_do_not_bind_and_ambiguous_ids_are_unresolved():
     assert list(references(tree)) == [("Block_ref", BLOCK, "((" + BLOCK + "))", True)]
     found, reason = relation_target("pages/a.md", "Block_ref", BLOCK, {}, {BLOCK: [("a", "1"), ("b", "2")]}, {})
     assert found is None and reason == "ambiguous target"
+
+
+def test_org_file_links_pin_only_the_exact_graph_member():
+    raw_target = "file:../assets/field%20notes.txt"
+    full_text = f"[[{raw_target}][Notes]]"
+    link = ["Link", {"url": ["File", raw_target], "full_text": full_text}]
+    assert list(references([link])) == [("File", raw_target, full_text, False)]
+
+    attachment = {"source_id": "intended", "sha256": "a" * 64}
+    members = {"assets/field notes.txt": attachment,
+               "assets/other/field notes.txt": {"source_id": "other", "sha256": "b" * 64}}
+
+    def resolve(target):
+        return relation_target("pages/Review.org", "File", target, {}, {}, members)
+
+    assert resolve(raw_target) == ({"kind": "source", **attachment}, None)
+    assert resolve(raw_target + "::Heading") == (None, "Org file search has no fixed source target")
+    assert resolve("file:../assets/missing.txt") == (None, "target absent from the selected file graph")
+    assert resolve("file://[invalid/notes.txt") == (None, "invalid file link")
+    for external in ("file://server/path", "file:/assets/field%20notes.txt", "file:C:/notes.txt", "file:~/notes.txt"):
+        assert resolve(external) == (None, "external")

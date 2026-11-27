@@ -5159,3 +5159,12 @@ Owner 在对话中确认了无配对正文的 AppleDouble 成员应在本样本�
 ### 2026-11-28 独立 ZIP 正常启动与思源附件导出
 
 同一份下载 ZIP 在断网 Windows Sandbox 实际解压，从自带 `start-backend.cmd` 启动内置 Core 与默认 worker。Ctrl+C 后 Core 正常关闭，退出 0，外层 Windows 批处理返回 255。复用合成工作区，通过 ZIP 自带 `exchange … siyuan export-folder` 导出原生笔记和根目录下的 PNG。实际笔记与上次验证的输出仅在文档根、所属标题段、编辑段落的 `updated` 三处时间不同，其他字节一致。PNG 的 1,589 字节与源件一致。两条原探针因沿用旧导出时间的比较断言退出 1，分别保留。后用实际导出文件重新独立核对且退出 0，未再次启动工作区。独立回执 `f405-zip-native-export/artifacts/zip-native-independent-readback.json`，SHA-256 `49e8b9a547d89257f5c1aad7415809204d682e0f8e07797c0afe7bef522a5606`。
+
+
+### 2026-11-28 Logseq Org 附件、DeepTutor 多选与知识修订的四处读回
+
+<a id="logseq-teaching-consumer-readback"></a>
+
+- **X6 · Logseq 文件图。** 已修复 Org 的相对文件链接。用固定的 mldoc 1.5.7 在同一图和同一文档提交新版，Core 保存唯一附件关系，按完整相对路径钉住所选来源 ID 和 SHA-256。另一路径的同名文件、包外绝对路径、缺失目标与文件内搜索均未误绑定。Core 冷开后仍能读到关系，三份导出与原件逐字节一致。原探针的外层运行因源工作树同期修改失效，随后独立对照了原加载文件的 Git 字节；修复后正式回执为 LOCAL_PASS。此项覆盖源码交换客户端和选定的文件图。回执本地运行 `x6-logseq-org-link-fixed-20261128/artifacts/org-file-link.json`，SHA-256 `c612b8364567afe1d856cd9311a13b4fdb274046282e23aebff7d3315f12af0d`。
+- **J5 · DeepTutor 多选。** 将固定的 DeepTutor 1.7.1 官方 `docs-for-dev/PRACTICE.md` 中文多选题及嵌入题库导入独立工作区。Windows `f405d7be` Core 通过源码学习 Worker 运行正式判分，提交 A 判错，按 B、A 顺序提交判对。两次脚本答题分别存档，重复提交同一事件返回原记录，冷开后仍读到两次结果和两个原件。首次探针漏传来源版本，Core 返回 HTTP 400，修正载荷后通过。回执本地运行 `dt-guide-multichoice-a2/artifacts/guide-practice.json`，SHA-256 `1015bded438550d5ff2987116f4b1d48adfb6e1f4f4c5d91bef06c6cefeb0540`。
+- **X8 · 四处引用。** Windows `f405d7be` Core 与匹配的课件 Worker 冷开独立恢复的公开资料库。工程样本审核后，知识资格、研究关系、课件引用和显式授权的人工 AI 上下文包都标出同一后继知识版本，旧引用仍可读。变更后重用旧请求 ID 返回 HTTP 409；按新请求重启重放得到同一回执；旧模型回答快照和旧包审计保持一致。22 次 HTTP 请求，两次 Core 正常退出。本轮覆盖 API 及本地准备，留存状态为 `PREPARED_NOT_SENT_TO_PEER`。回执本地运行 `x8-manual-packet-currentness-1128/artifacts/x8-manual-context-revision.json`，SHA-256 `8d2b88775bfb5756da51b48fe986f556e4e7992a621a6469a6930977e137e38e`。

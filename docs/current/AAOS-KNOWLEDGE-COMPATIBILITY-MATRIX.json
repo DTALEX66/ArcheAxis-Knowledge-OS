@@ -602,6 +602,13 @@
       "qualification": "The live backup restored into a separate workspace. The initial native UUID and later edited version remained available. A text job grounded an excerpt; simulated admission connected it to a research export, course and six explicitly machine-generated unscored practice records. Thirteen reads matched on cold restart."
     },
     {
+      "id": "logseq_org_graph_relative_attachment",
+      "kind": "LOGSEQ_ORG_FILE_LINK_REIMPORT_COLD_READBACK",
+      "receipt": ".project-local/runs/be268a2d33/x6-logseq-org-link-fixed-20261128/artifacts/org-file-link.json",
+      "sha256": "c612b8364567afe1d856cd9311a13b4fdb274046282e23aebff7d3315f12af0d",
+      "qualification": "The source exchange client and pinned mldoc resolved an Org file link to the exact graph-relative source and digest on reimport. The relation survived a cold Core restart. Three exported files matched their originals; same-named and missing targets, external paths and internal searches were not bound. Scope is the local file graph fixture."
+    },
+    {
       "id": "siyuan_native_document_core_reopen",
       "kind": "SIYUAN_OFFICIAL_NATIVE_DOCUMENT_TO_CORE_COLD_REOPEN",
       "receipt": ".project-local/runs/be268a2d33/x6-siyuan-core-reopen-20261122/artifacts/siyuan-core-reopen-business.json",

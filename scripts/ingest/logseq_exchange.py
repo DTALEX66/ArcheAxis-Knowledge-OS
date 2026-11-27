@@ -113,10 +113,22 @@ def relation_target(name, kind, target, pages, ids, members):
             path = next(iter(found))
             return {"kind": "document", "document_id": members[path]["document_id"], "version": 1}, None
     else:
-        url = urlsplit(target)
-        if url.scheme or url.netloc or url.path.startswith("/"):
+        try:
+            url = urlsplit(target)
+        except ValueError:
+            return None, "invalid file link"
+        if url.netloc or url.path.startswith("/"):
             return None, "external"
-        path = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(url.path)))
+        file_path = unquote(url.path)
+        if kind == "File":
+            # Org's file: links can point outside the graph or address a search within a file.
+            if url.scheme != "file" or file_path.startswith(("/", "\\", "~")) or re.match(r"^[A-Za-z]:", file_path):
+                return None, "external"
+            if "::" in file_path:
+                return None, "Org file search has no fixed source target"
+        elif url.scheme:
+            return None, "external"
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(name), file_path))
         found = [path] if path in members else []
         if found and members[path]["source_id"] and not url.fragment and not url.query:
             return {"kind": "source", "source_id": members[path]["source_id"], "sha256": members[path]["sha256"]}, None
