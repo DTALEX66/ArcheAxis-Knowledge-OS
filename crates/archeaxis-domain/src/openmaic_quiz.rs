@@ -599,6 +599,21 @@ pub struct OpenMaicQuizPending {
     request_sha256: String,
     create_request_id: String,
     selection: Value,
+    source_excerpt: Option<String>,
+}
+
+impl OpenMaicQuizPending {
+    pub fn bind_source_excerpt(&self, frame: &mut Value) {
+        if let Some(excerpt) = &self.source_excerpt {
+            frame["source_excerpt"] = json!(excerpt);
+        }
+    }
+
+    pub fn source_context(&self, source: &Value) -> Option<Value> {
+        self.source_excerpt.as_ref().map(|text| {
+            json!({"document":source,"excerpt_sha256":digest(text.as_bytes()),"excerpt_bytes":text.len()})
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -642,6 +657,18 @@ pub fn prepare_openmaic_quiz_candidate(
     {
         return Err(invalid("SOURCE_SNAPSHOT_NOT_CURRENT"));
     }
+    let source_excerpt = if request["ground_in_source"] == true {
+        let excerpt = openmaic_slide::outline_source_excerpt(&current)?;
+        if !source["text_projection"]
+            .as_str()
+            .is_some_and(|text| text.contains(&excerpt))
+        {
+            return Err(invalid("QUIZ_OUTLINE_SOURCE_EXCERPT_MISMATCH"));
+        }
+        Some(excerpt)
+    } else {
+        None
+    };
     if let Some(receipt) = quiz_existing(&tx, create_request_id, &request_sha256, selection)? {
         tx.commit()?;
         return Ok(OpenMaicQuizPreparation::Existing(receipt));
@@ -656,6 +683,7 @@ pub fn prepare_openmaic_quiz_candidate(
         request_sha256,
         create_request_id: create_request_id.to_owned(),
         selection: selection.clone(),
+        source_excerpt,
     }))
 }
 
@@ -697,6 +725,18 @@ pub fn commit_openmaic_quiz_candidate(
         || workspace_id.as_deref() != Some(pending.workspace_id.as_str())
     {
         return Err(invalid("QUIZ_WORKSPACE_CHANGED"));
+    }
+    if let Some(source_context) = pending.source_context(&request["source"]) {
+        let outline_id = pending.selection["document_id"]
+            .as_str()
+            .ok_or(invalid("OUTLINE_DOCUMENT_ID_INVALID"))?;
+        let current = document::read_verified(conn, outline_id, None)?;
+        if current["version"] != pending.selection["version"]
+            || current["content_sha256"] != pending.selection["content_sha256"]
+            || generation.record["source_context"] != source_context
+        {
+            return Err(invalid("QUIZ_SOURCE_CONTEXT_CHANGED"));
+        }
     }
     let receipt = course::commit_openmaic_scene_with(
         conn,

@@ -597,11 +597,28 @@ fn openmaic_stage_diagnostics(document: &Value) -> Value {
                 .iter()
                 .take(LIMIT)
                 .map(|item| {
-                    json!({
+                    let mut projected = json!({
                         "kind": item["kind"],
                         "outline_index": item["outline_index"],
                         "fields": openmaic_stage_rules(item["fields"].as_array(), FIELD_LIMIT)
-                    })
+                    });
+                    if item["kind"]
+                        .as_str()
+                        .is_some_and(|kind| kind.starts_with("QUIZ_"))
+                    {
+                        for key in [
+                            "question_index",
+                            "observed_count",
+                            "distinct_count",
+                            "expected_min",
+                            "expected_max",
+                        ] {
+                            if let Some(value) = item[key].as_u64().filter(|value| *value <= 30) {
+                                projected[key] = json!(value);
+                            }
+                        }
+                    }
+                    projected
                 })
                 .collect::<Vec<_>>()
         })
@@ -1122,15 +1139,21 @@ pub(super) struct OpenMaicSlideCandidateBody {
     outline_index: i64,
     source: Value,
     model: Option<String>,
+    #[serde(default)]
+    ground_in_source: bool,
 }
 
 fn openmaic_slide_request(body: &OpenMaicSlideCandidateBody) -> Value {
-    json!({"schema":openmaic_slide::OPENMAIC_SLIDE_REQUEST_SCHEMA,
+    let mut request = json!({"schema":openmaic_slide::OPENMAIC_SLIDE_REQUEST_SCHEMA,
         "create_request_id":&body.create_request_id,
         "outline_document_id":&body.outline_document_id,
         "outline_index":body.outline_index,
         "source":&body.source,
-        "model":body.model.clone().map(Value::String).unwrap_or(Value::Null)})
+        "model":body.model.clone().map(Value::String).unwrap_or(Value::Null)});
+    if body.ground_in_source {
+        request["ground_in_source"] = json!(true);
+    }
+    request
 }
 
 fn openmaic_slide_receipt_response(receipt: &Value, worker_invoked: bool) -> Response {
@@ -1442,6 +1465,12 @@ pub(super) async fn generate_openmaic_scene_from_outline(
     // let that older request dispatch under the newer generation. An existing
     // candidate stays readable without a configured or enabled provider.
     let admission = runtime.executor.openmaic_admission_generation().await;
+    if body.ground_in_source && selection["outline"]["type"] != "quiz" {
+        return error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Source-grounded generation requires a quiz outline",
+        );
+    }
     match selection["outline"]["type"].as_str() {
         Some("slide") => {
             openmaic_slide_chain(runtime, create_request_id, request, selection, admission).await
@@ -2128,11 +2157,12 @@ async fn openmaic_quiz_chain(
     };
     // Stage 1: the donor quiz prompt capture. It carries no reply, so the worker
     // can only produce the prompt binding.
-    let capture_request =
+    let mut capture_request =
         match openmaic_quiz::openmaic_quiz_capture_request(&create_request_id, &selection) {
             Ok(value) => value,
             Err(failure) => return openmaic_quiz_error(failure),
         };
+    pending.bind_source_excerpt(&mut capture_request);
     let capture = match runtime
         .executor
         .openmaic_quiz_with_generation(generation, capture_request, Duration::from_secs(30))
@@ -2231,7 +2261,7 @@ async fn openmaic_quiz_chain(
     };
     // Stage 3: the donor quiz adapter. A quarantined, repaired-but-unsupported or
     // otherwise non-candidate reply keeps the worker's own status and reason.
-    let replay_request = match openmaic_quiz::openmaic_quiz_replay_request(
+    let mut replay_request = match openmaic_quiz::openmaic_quiz_replay_request(
         &create_request_id,
         &selection,
         &binding,
@@ -2256,6 +2286,7 @@ async fn openmaic_quiz_chain(
             );
         }
     };
+    pending.bind_source_excerpt(&mut replay_request);
     let replay = match runtime
         .executor
         .openmaic_quiz_with_generation(generation, replay_request, Duration::from_secs(30))
@@ -2556,7 +2587,7 @@ async fn openmaic_quiz_chain(
             scene_outcome,
         );
     }
-    let record = openmaic_quiz::openmaic_quiz_record_with_actions(
+    let mut record = openmaic_quiz::openmaic_quiz_record_with_actions(
         &create_request_id,
         &openmaic_slide::openmaic_slide_request_sha256(&request, &selection),
         &selection,
@@ -2565,6 +2596,9 @@ async fn openmaic_quiz_chain(
         &replay["document"],
         &actions_stage,
     );
+    if let Some(source_context) = pending.source_context(&request["source"]) {
+        record["source_context"] = source_context;
+    }
     let generation_chain = openmaic_quiz::OpenMaicQuizGeneration {
         scene_request: scene_request.clone(),
         record,

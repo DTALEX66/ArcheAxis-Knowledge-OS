@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "appflowy_official_legacy_board_zip": {
+      "url": "https://github.com/AppFlowy-IO/AppFlowy/blob/8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93/frontend/appflowy_flutter/assets/test/workspaces/board.zip",
+      "boundary": "Official local workspace fixture. The selected SQLite member contains a historical Folder snapshot. Current board state requires the accompanying RocksDB updates.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_PUBLIC_FIXTURE_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "trilium_v0107_demo_zip": {
       "url": "https://github.com/TriliumNext/Trilium/blob/d83d7151f1c6d4292be88d8d34008f409b252f7f/apps/server/src/assets/db/demo.zip",
       "boundary": "Official v0.107.0 distribution source includes a ZIP labelled exporter 0.106.1 and format version 2. This fixture identifies the native inputs. Application execution is tracked separately.",
@@ -309,6 +316,13 @@
       "receipt": ".project-local/runs/be268a2d33/x6-appflowy-historical-snapshot-20261128/historical-snapshot.json",
       "sha256": "2410d555612103e8334ff63ad3a8871c7f38be89a598fe33486efc80d0cee3ba",
       "qualification": "Independent SQLite and Yjs read the official local backup's historical Folder snapshot. AAOS cold readback preserved the input and derived JSON as source references. The current application, RocksDB updates, AppFlowy relation consumers and board fidelity remain unqualified."
+    },
+    {
+      "id": "appflowy_legacy_folder_core_import",
+      "kind": "APPFLOWY_HISTORICAL_FOLDER_TO_CORE_NATIVE_VIEW_GRAPH",
+      "receipt": ".project-local/runs/be268a2d33/x6-appflowy-historical-adapter-20261128/appflowy-folder-adapter-final.json",
+      "sha256": "f905cee58b221d020821ec2088b552f9103b30b8847df85213c2a00542dd652b",
+      "qualification": "Real Yjs and Windows f405 Core preserve three originals, three objects and two levels of fixed parent relations. Read me remains trashed despite a separate historical last-view pointer. Two CLI imports and three Core sessions closed normally. No AppFlowy application or current board writeback."
     },
     {
       "id": "public_obsidian_vault_four_notes",
@@ -3002,19 +3016,19 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API 与数据库 profile 待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. Official historic Folder ZIP imported as fixed Core documents with native view IDs, parent edges, trash and last-opened metadata.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official backup opened by SQLite and Yjs, no AppFlowy runtime launched.",
+        "format_or_api_version": "Legacy SQLite collab_snapshot Folder profile with Yjs v1 update",
+        "version_basis": "appflowy_official_legacy_board_zip pinned official tree; ZIP SHA-256 57132af77e963c49961d74868e3a310a384067bf407052bfe0055fcaa5b042d0."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Stock f405 Windows Core with exact source client and decoder; no packaged or installed AppFlowy integration."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3043,12 +3057,51 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "legacy_folder_snapshot",
+          "axis": "collections",
+          "official_sources": [
+            "appflowy_official_legacy_board_zip"
+          ],
+          "requirement": "识别历史 Folder 中的原生视图、父子关系、回收站和最近打开指针，保留原件及原生 UUID。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "appflowy_legacy_folder_core_import",
+              "source_version": "Official AppFlowy 8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93 backup, historical Folder collab_snapshot, Yjs 13.6.28",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "992f598ccf82a45c4414cd2b4a0f268614a3643d62943046f571cdb3479a086c",
+              "decoder_sha256": "1321425ef83037b32355a176f6b2fa44a74e8c1b00f97bc6fc1a07239e70a885",
+              "consumer": "Exact source adapter plus Windows f405 release Core. Verified native UUID custody, fixed parent references, trash and last-view metadata in current Core records. Base manifest binds the Core.",
+              "restart": "Same native IDs reopened through Core, repeated import left the later AAOS edit intact. Fixed parent edges and current backlinks were both checked.",
+              "export": "ZIP, SQLite member and CRDT update retrieved with their original byte identities from Core.",
+              "loss_report": "Historical Folder with plain views only. Current board, page content, sync and native application writeback separately tracked."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "appflowy_legacy_folder_core_import",
+              "source_version": "Official AppFlowy 8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93 backup, historical Folder collab_snapshot, Yjs 13.6.28",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "992f598ccf82a45c4414cd2b4a0f268614a3643d62943046f571cdb3479a086c",
+              "decoder_sha256": "1321425ef83037b32355a176f6b2fa44a74e8c1b00f97bc6fc1a07239e70a885",
+              "consumer": "Exact source adapter plus Windows f405 release Core. Verified native UUID custody, fixed parent references, trash and last-view metadata in current Core records. Base manifest binds the Core.",
+              "restart": "Same native IDs reopened through Core, repeated import left the later AAOS edit intact. Fixed parent edges and current backlinks were both checked.",
+              "export": "ZIP, SQLite member and CRDT update retrieved with their original byte identities from Core.",
+              "loss_report": "Historical Folder with plain views only. Current board, page content, sync and native application writeback separately tracked."
+            }
+          ],
+          "losses": "Historical Folder snapshot with plain view metadata and hierarchy. Current RocksDB state and page content are separate."
         },
         "export": {
           "state": "NOT_EXECUTED",
@@ -3071,7 +3124,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

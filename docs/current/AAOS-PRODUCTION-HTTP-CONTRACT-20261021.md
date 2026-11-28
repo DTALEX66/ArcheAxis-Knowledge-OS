@@ -1094,6 +1094,8 @@ When `course.general` is present, the backend stager copies the course contracts
 
 To reuse an existing DeepTutor choice question as an OpenMAIC quiz, post to `/api/v1/courses/openmaic/scenes` with `create_request_id`, `source_question` and `request`. The `source_question` object contains `document_id`, `version` and `content_sha256` for the saved question. In `request`, select the `quiz` outline type and omit `source` and `content`. Core verifies the selected question and its material reference, then maps the stored prompt, options, key and explanation into one scene question. A new candidate requires the selected question to remain current through the commit. An exact retry can read a stored result without dispatching Node. The response reports `source_derivation: core_mapped_question_snapshot`. A suggested outline count remains part of the outline record. Once persisted, the actual count comes from the scene. Caller-authored and model-generated scenes retain their existing request forms. [Public guide validation](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-selected-question-and-trilium)
 
+To generate a new quiz from selected material, pass `ground_in_source: true` to `/api/v1/courses/openmaic/scenes/generate` with a quiz outline and a current `source` Document snapshot. Core reuses the outline's saved `source_text` only when the exact nonblank text occurs in the selected document's text projection and occupies at most 8,192 UTF-8 bytes. The excerpt enters the local model's user message, with the same input and prompt hashes checked in capture and replay. The persisted quiz record includes the source snapshot, excerpt digest and byte count. The prompt asks the model to explain correct and excluded choices using the excerpt. Invalid choice structure returns a bounded rule such as `QUIZ_ANSWER_ARITY` or `QUIZ_ANSWER_DUPLICATE` with position and counts. A candidate still requires review. [Real model validation](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-grounded-generation-and-appflowy)
+
 ## 27. Anki package and edited field exchange
 
 The note type and field writeback regression runs with `python -m pytest tests/test_anki_apkg_readback.py -k edited_field_export -q`.
@@ -1336,3 +1338,13 @@ python -m scripts.ingest.trilium_exchange --core http://127.0.0.1:42127 export -
 ```
 
 Use the normal Core human session for the selected workspace. The staging inventory registers the same client under `start-backend.cmd exchange trilium`. The source qualification used the official `v0.107.0` demo with a Windows release Core. Changes to note structure, metadata, attributes or links have independent acceptance. [Exact acceptance scope](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-selected-question-and-trilium)
+
+## 41. AppFlowy historical Folder import
+
+Use the source exchange CLI to select the legacy `flowy-database.db` member of a local backup ZIP. The import uses a configured Node executable and locally available Yjs 13.6.28. The source manifest stages the CLI and decoder. Supply the Yjs package directory explicitly. The CLI retains the original ZIP, SQLite member and CRDT update in Core and projects the historical folders, views and native UUIDs into Documents. Repeated import preserves later workspace edits. The last-opened pointer and trash state are recorded independently of the parent edges.
+
+```powershell
+python -m scripts.ingest.appflowy_exchange --core http://127.0.0.1:42127 import .\board.zip --sqlite-member 'data_dev/203386813669183488/flowy-database.db' --node $NodeExe --yjs $YjsPackage
+```
+
+Select the workspace's normal human Core session. Current RocksDB state, page bodies and native writeback have separate acceptance. The actual ZIP, decoder identity and cold Core checks are recorded in the [validation receipt](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-grounded-generation-and-appflowy).

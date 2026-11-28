@@ -11,6 +11,7 @@ from pathlib import Path
 
 FORMATS = {
     "anki": "anki_exchange",
+    "appflowy": "appflowy_exchange",
     "evernote": "evernote_exchange",
     "git": "git_snapshot",
     "joplin": "joplin_exchange",
