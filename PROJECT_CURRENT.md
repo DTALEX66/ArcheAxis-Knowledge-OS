@@ -24,6 +24,8 @@ Docmost HTML ZIP 已实测保留页树、内部链接和固定研究引用，并
 
 飞书公开 Docx 样例可读有序正文和内联链接。两份公开 Apple Notes 记录的原字节、带格式链接和固定研究引用已实测冷开。[飞书块顺序](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#feishu-docx-list-blocks-return) · [Apple Notes 原件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#apple-notes-selected-public-record)
 
+语雀公开 Lake 文档和 Heptabase 公开白板有实际读取回执。RemNote 官方基础卡可按版本回送，隔离 Windows 后端已读回新复习的 FSRS 排期。[语雀](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-public-native-lake) · [Heptabase](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#heptabase-public-board-native) · [RemNote](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-official-flashcards-fsrs)
+
 融合前端通过 A0 的 13 个视口与实际阅读交互。标准 EPUB 3 样本通过正文、目录、定位和冷开检索。[浏览器门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate) · [EPUB 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#epub-official-body-and-toc)
 
 本地 `0.1.00` 最新安装候选 7cb 已清装并核对 17,852 个运行成员，实测 08 页和 AnyBlock，回退从升级前备份独立恢复。完整安装器已保留。[7cb 安装器与回退回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-7cb31471-install-and-rollback) · [92ef 历史 EPUB 实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-92ef-epub-rollback)

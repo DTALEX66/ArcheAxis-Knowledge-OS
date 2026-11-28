@@ -5770,3 +5770,27 @@ RemNote 的公开课件可匿名预览，正式保存入口跳往个人卡片队
 <a id="apple-notes-selected-public-record"></a>
 
 采用第三方解析器作者发布的两份 Apple Notes 原生记录样本，上游测试标为 iOS 16。7cb Core 实际保存四段链接、Unicode 表情及其样式，研究引用固定在包含带格式超链接的 v1 段落。两份压缩原件重启后均逐字节返回，当前 AAOS 阅读导出保留链接。首次探针多传了通用 Markdown 接口不支持的参数；后继读取拿到 Markdown 后，物理库字节比较不相等，独立只读复核确认前后全部 37 张表数据一致。原回执保留。实证范围为单条未加密记录的正文、链接与原件，整库、实际附件字节、Apple Notes 原生应用和同步待验。[公开原生样本](https://github.com/threeplanetssoftware/apple_cloud_notes_parser/tree/4754a2b62686570cca46690d101079e80cf6ae66/spec/data/exported_blobs) · [独立复核](../../.project-local/runs/be268a2d33/apple-notes-public-native-cold-1129/artifacts/isolated-readback-verification.json) · [Apple 原生导出说明](https://support.apple.com/guide/notes/import-export-and-print-notes-not201900c07/4.13/mac/26)
+
+### 2026-11-29 语雀公开知识库目录、Lake 段落和关联文档卡片（J3／X6）
+
+<a id="yuque-public-native-lake"></a>
+
+匿名打开语雀官方开发者知识库，保存了知识库 75338 的 84 个目录节点及所选两页的 Lake 原件。目录含 75 个文档节点、8 个标题和 1 个链接。实取的两页保留 9 个标题及段落锚点。概述页的原生文档卡片使用旧地址，官方公开页面的 HTTP 302 指向同库接口文档。7cb release Core 按目录身份和这条重定向保存关联。正式研究分别引用了两篇原文中的认证说明和接口域名说明。保存本地 v2 后，重启 Core 仍可打开两段固定的 v1 引用，研究包带回两份原件；两个 Lake 文件与目录 JSON 的返回字节均与采集输入相同。[官方概述](https://www.yuque.com/yuque/developer/api) · [官方接口文档](https://www.yuque.com/yuque/developer/openapi) · [公开读取回执](../../.project-local/runs/be268a2d33/yuque-public-native-capture-1129/artifacts/source-receipt.json) · [Core 与原件回执](../../.project-local/runs/be268a2d33/yuque-public-core-pinned-1129/artifacts/receipt.json)
+
+首次研究探针把段落引用类型写成 `block` 后，Core 返回 400。改用正式的 `kind=document` 与 `block_id` 后，两次 Core 进程正常退出。匿名请求受认证的 Open API 返回 401。采集仅保留所选公开业务字段与完整 Lake 内容。其余 73 篇正文、附件文件、私库、线上回写、编辑后的原生返回和同步待验。业务运行使用 release Core 与候选源适配器，未使用整包后端清单。12 项定向测试和单独装配的客户端入口通过。[首次探针日志](../../.project-local/runs/be268a2d33/yuque-public-core-1129/logs/execution.log) · [入口装配回执](../../.project-local/runs/be268a2d33/yuque-public-stage-1129/artifacts/receipt.json)
+
+### 2026-11-29 Heptabase 公开白板的两个对象与子板导航（J3／X6）
+
+<a id="heptabase-public-board-native"></a>
+
+从 Heptabase 官方 Gallery 匿名打开《How to Start a Startup》。两次独立打开根板，读得课程大纲卡片和第 3 讲子板的相同对象 ID、位置和尺寸。双击子板图块后，另一匿名上下文也成功打开同一子板。局部采集保留两个对象的实际几何值，以每 CSS 像素 1000 单位转换为 JSON Canvas 整数坐标。图中的一条关系来自大纲正文提及该讲标题，原始白板绘制连线待验。已安装的 7cb Host 与 Core 在正式研究页保存两个来源，冷开仍读得研究 v1、公开观察原件和派生画布。正式资料阅读器显示同样的两个矩形及其关系。[官方 Gallery](https://heptabase.com/gallery/whiteboards/82a19c72-5132-447c-b6f7-f167f6d4cda8) · [公开子板](https://app.heptabase.com/p/whiteboard/6d019947-d2a1-48d2-87de-834824ffd362) · [原生研究与画布回执](../../.project-local/runs/be268a2d33/heptabase-native-7cb-cold-r1/artifacts/public-board-native.json)
+
+首次在 27% 缩放下点击行内引用时，预览层截获操作；行内跳转仍待验。首次原生写入探针遇到来源导入返回 202 后断言失败。后续写入、冷开业务子进程以及 Host、Core 正常退出；两次外层运行因源码指纹变化，均保留 `INVALIDATED / 3`。独立复核绑定实际二进制、探针、两个源对象和关闭后的数据库。AAOS 本地阅读器保存的外部地址仅作出处，子板由官方浏览器单独重开。整板、原生私有工程进出、同步仍待验。[原始写入故障](../../.project-local/runs/be268a2d33/heptabase-native-7cb-write-r1/artifacts/write/receipt.json) · [独立运行核对](../../.project-local/runs/be268a2d33/heptabase-native-7cb-cold-r1/artifacts/fixed-runtime-seal.json)
+
+### 2026-11-29 RemNote 基础卡往返与 Windows 复习排期（J3／J5／J6）
+
+<a id="remnote-official-flashcards-fsrs"></a>
+
+RemNote 官方公开的一张基础卡进入实际 `7cb31471` Core。研究固定在原问题及答案，选中 v1 可逐字节返回原文本，选中 v2 可返回本地编辑后的卡片并保留原分隔符。冷开读回调查引用、学习评估与第一次复习；第一次请求因探针来源类型不合合同而被 Core 拒绝，修正后从已经导入的同一资料续做。实际 RemNote 再导入、Complete 备份、嵌套或多行卡与外部复习历史待验。[官方样本](https://help.remnote.com/en/articles/8663109-flashcard-basics) · [官方文本导入](https://help.remnote.com/en/articles/9252072-how-to-import-flashcards-from-text) · [Core 回执](../../.project-local/runs/be268a2d33/remnote-published-basic-card-core-r2-1129/artifacts/receipt.json) · [运行身份](../../.project-local/runs/be268a2d33/remnote-published-basic-card-core-r2-1129/artifacts/runtime-manifest.json)
+
+第一次复习已保存，7cb 的预制 Python 后端未打入 FSRS，所以当时排期不可用。隔离副本沿用已打包 Python、同一 Core 与随包 worker，补入 FSRS 6.3.2 的 15 个成员。重放旧复习仍原样返回，新的测试复习得到下一次时间，冷开读回同一排期及评估。两次 Core 正常退出。复习作答与评分由测试操作者提供。预制 Python 后端暂存会补齐调度依赖，锁定依赖的安装包流程已增加同一导入校验。原 7cb 安装物仍按原回执认定。[调度与冷开实测](../../.project-local/runs/be268a2d33/remnote-packaged-python-fsrs-cold-1129/artifacts/receipt.json)

@@ -1617,3 +1617,25 @@ start-backend.cmd exchange --workspace $WorkspaceDb apple-notes export --documen
 ```
 
 The export returns the original native bytes. Ordinary AAOS reading exports retain supported links. Importing an entire Notes database, decoding external attachment bytes and writing to the Notes app have separate acceptance. [Apple Notes verification](AAOS-UI-FIRST-EXECUTION-20261009.md#apple-notes-selected-public-record)
+
+## 64. Yuque public book captures
+
+Import a saved Yuque public book TOC and captured Lake bodies. The TOC can include pages whose bodies were not captured. Supply a saved redirect map when applicable. Each export identifies an original TOC or Lake document saved with the collection.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb yuque import --book-url $BookUrl --toc .\Toc.json --doc .\Overview.json --doc .\Api.json --redirects .\Redirects.json
+start-backend.cmd exchange --workspace $WorkspaceDb yuque export --document $LakeDocumentId --output .\OriginalLake.json
+```
+
+The CLI reads saved files locally. Private spaces, full-book body capture, editing Lake and service write-back have separate acceptance. [Yuque verification](AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-public-native-lake)
+
+## 65. RemNote flat flashcard text
+
+Import UTF-8 text with one basic flashcard per line. The entry supports the forward `>>` and `==`, reverse `<<`, bidirectional `<>` and disabled `>-` delimiters. Export with the document's selected version. The initial version can return the original bytes, and a later version can return edited prompt and answer text with the original direction.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb remnote import-cards .\Flashcards.txt
+start-backend.cmd exchange --workspace $WorkspaceDb remnote export-cards --document $CardDocumentId --version 2 --output .\ReturnedFlashcards.txt
+```
+
+The RemNote JSON profile in section 46 still applies to the separate structured export. Native Complete backups, nested or multiline flashcards, and transfer of third-party review history have separate acceptance. When operator feedback is stored in AAOS, first-party review events retain their own scheduling and history. [RemNote verification](AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-official-flashcards-fsrs)

@@ -35,6 +35,27 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "remnote_official_flat_flashcard_example": {
+      "url": "https://help.remnote.com/en/articles/8663109-flashcard-basics",
+      "boundary": "Official published basic flashcard text. RemNote's separate official text import article documents delimiters and use; live RemNote import and native Complete archives are outside the observed exchange.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_PUBLISHED_FLASHCARD_TEXT",
+      "execution": "FIXED_PUBLIC_TEXT_EXAMPLE"
+    },
+    "yuque_public_developer_book": {
+      "url": "https://www.yuque.com/yuque/developer",
+      "boundary": "Official anonymous web reader displayed both public Lake documents. Native book.toc, stable page identities and content hashes were captured.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "PUBLIC_READER_TOC_AND_LAKE",
+      "execution": "ANONYMOUS_PUBLIC_READ"
+    },
+    "heptabase_official_gallery_startup_whiteboard": {
+      "url": "https://heptabase.com/gallery/whiteboards/82a19c72-5132-447c-b6f7-f167f6d4cda8",
+      "boundary": "Official gallery and public board reader. Two visible instances and the child tile target reopened in fresh anonymous sessions.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "PUBLISHED_BOARD_VISIBLE_OBJECTS",
+      "execution": "ANONYMOUS_PUBLIC_READ"
+    },
     "apple_notes_public_unencrypted_note_data_fixtures": {
       "url": "https://github.com/threeplanetssoftware/apple_cloud_notes_parser/tree/4754a2b62686570cca46690d101079e80cf6ae66/spec/data/exported_blobs",
       "boundary": "Published selected Apple Notes protobuf test records. The upstream author test assigns the iOS 16 profile to the link and emoji cases. Apple native app and whole backup were not run.",
@@ -401,6 +422,34 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "remnote_published_flat_card_selected_version_research_and_fsrs",
+      "kind": "OFFICIAL_CARD_CORE_FIXED_VERSION_RESEARCH_LEARNING_COLD",
+      "receipt": ".project-local/runs/be268a2d33/remnote-published-basic-card-core-r2-1129/artifacts/receipt.json",
+      "sha256": "0c06f5bd1e0a4a95092cb02cd1af2813b9fb69c3b5b89f86d6cc12b4bac3a9a5",
+      "qualification": "Actual 7cb Core saved the public basic card, research pin, learning assessment and fixtures. Selected v1 returns the input; v2 returns safe edited text with its original delimiter. A separate isolated Windows runtime with staged FSRS produced new review scheduling and cold-read it."
+    },
+    {
+      "id": "yuque_public_lake_card_pinned_research",
+      "kind": "PUBLIC_LAKE_TOC_AND_PINNED_RESEARCH",
+      "receipt": ".project-local/runs/be268a2d33/yuque-public-core-pinned-1129/artifacts/receipt.json",
+      "sha256": "9d623eeb49e45595c1de6fe6b0fe1115dfdea278477e67f8aa56cb1dab676420",
+      "qualification": "Lists Core, adapter and source hashes. Two graceful Core sessions and three exact original returns. No backend distribution manifest was used."
+    },
+    {
+      "id": "heptabase_published_board_native_research",
+      "kind": "PUBLISHED_BOARD_CROP_AND_NATIVE_RESEARCH",
+      "receipt": ".project-local/runs/be268a2d33/heptabase-native-7cb-cold-r1/artifacts/public-board-native.json",
+      "sha256": "713793150a595e26f15ce3ebd45549e3ff5f306abb6ae29b358db3beb9f28d5f",
+      "qualification": "Two public instances retain geometry. Fixed research pins the public observation and canvas. The relationship is derived from syllabus text."
+    },
+    {
+      "id": "heptabase_public_board_fixed_runtime_seal",
+      "kind": "FIXED_NATIVE_MEMBERS_AND_CLOSED_DATABASE",
+      "receipt": ".project-local/runs/be268a2d33/heptabase-native-7cb-cold-r1/artifacts/fixed-runtime-seal.json",
+      "sha256": "b44ccf6a52e98de633bf57d71a6419c5cbdad9e76aee09f1086552337e49ed06",
+      "qualification": "Compiled members, probe, closed database and successful child exits verified. Both original native wrappers retain INVALIDATED / 3."
+    },
     {
       "id": "apple_notes_public_native_link_unicode_research",
       "kind": "APPLE_NOTE_DATA_CORE_PINNED_RESEARCH_AND_EXACT_ORIGINAL",
@@ -4737,19 +4786,19 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API 与资源权限待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; Offline public Lake and TOC import, source-preserving return and fixed research.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official anonymous web reader displayed both selected pages.",
+        "format_or_api_version": "web.doc_detail Lake and book.toc",
+        "version_basis": "Book and page IDs, source content dates and bytes fixed. Application build unknown."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "7cb release Core and source CLI. Independent staged CLI checked separately."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -4778,17 +4827,61 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "public_book_toc_lake_anchors_and_document_cards",
+          "axis": "exchange",
+          "requirement": "Keep catalog identities, cite original paragraphs and follow a captured in-book document card.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "yuque_public_developer_book"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "yuque_public_lake_card_pinned_research",
+              "source_version": "Public developer book 75338. Docs 575699 and 148020023 last changed 2024-01-18 and 2026-07-22.",
+              "target_source_patch_sha256": "43108204b9a9363717770f11d0eb94619466a869ea3ff764c992eddcf4b7664d",
+              "candidate_manifest_sha256": "9d623eeb49e45595c1de6fe6b0fe1115dfdea278477e67f8aa56cb1dab676420",
+              "consumer": "7cb release Core research package. The candidate manifest hash identifies the local Core receipt listing exact Core, adapter and source hashes. No backend distribution manifest was used.",
+              "restart": "After a local v2 draft both research references remained pinned to v1 and two Lake originals after cold reopen.",
+              "export": "Two original Lake documents and the original TOC returned byte-identically.",
+              "loss_report": "Two of 75 document bodies. Authenticated Open API, private data, attachment binaries, edited return to the service and sync remain unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "yuque_public_lake_card_pinned_research",
+              "source_version": "Public developer book 75338. Docs 575699 and 148020023 last changed 2024-01-18 and 2026-07-22.",
+              "target_source_patch_sha256": "43108204b9a9363717770f11d0eb94619466a869ea3ff764c992eddcf4b7664d",
+              "candidate_manifest_sha256": "9d623eeb49e45595c1de6fe6b0fe1115dfdea278477e67f8aa56cb1dab676420",
+              "consumer": "7cb release Core research package. The candidate manifest hash identifies the local Core receipt listing exact Core, adapter and source hashes. No backend distribution manifest was used.",
+              "restart": "After a local v2 draft both research references remained pinned to v1 and two Lake originals after cold reopen.",
+              "export": "Two original Lake documents and the original TOC returned byte-identically.",
+              "loss_report": "Two of 75 document bodies. Authenticated Open API, private data, attachment binaries, edited return to the service and sync remain unverified."
+            }
+          ],
+          "losses": "84 TOC nodes, 2 full Lake documents, 9 headings and 1 card target established by a captured redirect."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "yuque_public_lake_card_pinned_research",
+              "source_version": "Public developer book 75338. Docs 575699 and 148020023 last changed 2024-01-18 and 2026-07-22.",
+              "target_source_patch_sha256": "43108204b9a9363717770f11d0eb94619466a869ea3ff764c992eddcf4b7664d",
+              "candidate_manifest_sha256": "9d623eeb49e45595c1de6fe6b0fe1115dfdea278477e67f8aa56cb1dab676420",
+              "consumer": "7cb release Core research package. The candidate manifest hash identifies the local Core receipt listing exact Core, adapter and source hashes. No backend distribution manifest was used.",
+              "restart": "After a local v2 draft both research references remained pinned to v1 and two Lake originals after cold reopen.",
+              "export": "Two original Lake documents and the original TOC returned byte-identically.",
+              "loss_report": "Two of 75 document bodies. Authenticated Open API, private data, attachment binaries, edited return to the service and sync remain unverified."
+            }
+          ],
+          "losses": "Originals only. Hosted reimport and native edited return unverified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -4806,7 +4899,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {
@@ -6183,19 +6276,19 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "卡片/白板/导出结构待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; Published board observations via the existing JSON Canvas reader and research workspace.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official published reader displayed the root board and opened the child board tile.",
+        "format_or_api_version": "Published DOM objects and a local JSON Canvas projection",
+        "version_basis": "Object IDs and geometry recaptured in two fresh views. Public web app build unknown."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "7cb installed Host and Core match sealed runtime members. Both outer native wrapper invalidations retained."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -6224,12 +6317,45 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "published_card_and_subboard_geometry_research",
+          "axis": "canvas",
+          "requirement": "Preserve placement and identity of the public syllabus card and lecture tile and cite both local source objects after restart.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "heptabase_official_gallery_startup_whiteboard"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "heptabase_published_board_native_research",
+              "source_version": "Published board 82a19c72-5132-447c-b6f7-f167f6d4cda8 and child 6d019947-d2a1-48d2-87de-834824ffd362.",
+              "target_source_patch_sha256": "05f4ccea8a2a6f43dc37fac874ed0ebe8854f263ee70c4618c9f617c9d4deb71",
+              "candidate_manifest_sha256": "1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004",
+              "consumer": "Installed 7cb native research and canvas reader. The target source hash identifies the isolated ingest and UI probe.",
+              "restart": "Cold native research reopened v1 and the two material pins. The reader retained both rectangles and their derived relationship. Actual runtime members and closed DB independently verified.",
+              "export": "Local projection and observation retained; the public child URL reopened in a fresh browser. No native Heptabase export or import was exercised.",
+              "loss_report": "Two visible objects. The edge derives from a syllabus mention. Drawn wires, inline click, entire board, private projects, native writeback and sync remain unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "heptabase_published_board_native_research",
+              "source_version": "Published board 82a19c72-5132-447c-b6f7-f167f6d4cda8 and child 6d019947-d2a1-48d2-87de-834824ffd362.",
+              "target_source_patch_sha256": "05f4ccea8a2a6f43dc37fac874ed0ebe8854f263ee70c4618c9f617c9d4deb71",
+              "candidate_manifest_sha256": "1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004",
+              "consumer": "Installed 7cb native research and canvas reader. The target source hash identifies the isolated ingest and UI probe.",
+              "restart": "Cold native research reopened v1 and the two material pins. The reader retained both rectangles and their derived relationship. Actual runtime members and closed DB independently verified.",
+              "export": "Local projection and observation retained; the public child URL reopened in a fresh browser. No native Heptabase export or import was exercised.",
+              "loss_report": "Two visible objects. The edge derives from a syllabus mention. Drawn wires, inline click, entire board, private projects, native writeback and sync remain unverified."
+            }
+          ],
+          "losses": "Two publicly rendered objects projected through an isolated probe into AAOS. A project file from Heptabase was unavailable."
         },
         "export": {
           "state": "NOT_EXECUTED",
@@ -6252,7 +6378,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {
@@ -6509,19 +6635,19 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "笔记与学习调度导出待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; official basic flashcard text and local selected-version return. Native Complete backups, hierarchy, RemNote reimport and third-party review-history transfer remain unverified.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official help publishes the tested basic flashcard text and documents paste/import semantics.",
+        "format_or_api_version": "RemNote flat flashcard text notation",
+        "version_basis": "Published format documentation and fixed official basic-card text; no live native RemNote instance."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch Isolated Windows e389 installation plus the exact 7bca runtime update also observed within windows_7bca_four_exchange_cli_and_cold_reopen."
+        "release_label": "0.1.00",
+        "qualification": "Exact 7cb Windows release Core with reviewed source adapter and separate retained Python plus FSRS overlay; installer has separate acceptance"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -6550,17 +6676,61 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "flat_card_selected_version_and_local_review",
+          "axis": "learning",
+          "requirement": "Keep prompt, answer and direction tied to their source and expose local review and selected-version text return.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "remnote_official_flat_flashcard_example"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "remnote_published_flat_card_selected_version_research_and_fsrs",
+              "source_version": "RemNote official flat basic flashcard text example.",
+              "target_source_patch_sha256": "ddd244c7e16a643a68092096d57c32ad3e5a96f0a93520aacfa1d119648c9560",
+              "candidate_manifest_sha256": "1e5fb4561090de32b91f587c2f2977c43ef39bf948286c9eebffeebacd05a09f",
+              "consumer": "Exact 7cb Core research and study, plus isolated bundled Python and FSRS 6.3.2 for new review scheduling.",
+              "restart": "Cold Core reads fixed research, assessment and saved review; isolated packaged scheduler run also preserves the new FSRS state across cold reopen.",
+              "export": "Imported v1 returns byte-identical text. Selected v2 returns edited text with the original delimiter and passes the AAOS text reader.",
+              "loss_report": "Only one official basic card was exercised. Other flat directions have local fixture coverage. Native Complete, nested/multiline cards, live reimport and external review history remain unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "remnote_published_flat_card_selected_version_research_and_fsrs",
+              "source_version": "RemNote official flat basic flashcard text example.",
+              "target_source_patch_sha256": "ddd244c7e16a643a68092096d57c32ad3e5a96f0a93520aacfa1d119648c9560",
+              "candidate_manifest_sha256": "1e5fb4561090de32b91f587c2f2977c43ef39bf948286c9eebffeebacd05a09f",
+              "consumer": "Exact 7cb Core research and study, plus isolated bundled Python and FSRS 6.3.2 for new review scheduling.",
+              "restart": "Cold Core reads fixed research, assessment and saved review; isolated packaged scheduler run also preserves the new FSRS state across cold reopen.",
+              "export": "Imported v1 returns byte-identical text. Selected v2 returns edited text with the original delimiter and passes the AAOS text reader.",
+              "loss_report": "Only one official basic card was exercised. Other flat directions have local fixture coverage. Native Complete, nested/multiline cards, live reimport and external review history remain unverified."
+            }
+          ],
+          "losses": "One official basic text card is readable and saved with original bytes, delimiter and fixed research."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "remnote_published_flat_card_selected_version_research_and_fsrs",
+              "source_version": "RemNote official flat basic flashcard text example.",
+              "target_source_patch_sha256": "ddd244c7e16a643a68092096d57c32ad3e5a96f0a93520aacfa1d119648c9560",
+              "candidate_manifest_sha256": "1e5fb4561090de32b91f587c2f2977c43ef39bf948286c9eebffeebacd05a09f",
+              "consumer": "Exact 7cb Core research and study, plus isolated bundled Python and FSRS 6.3.2 for new review scheduling.",
+              "restart": "Cold Core reads fixed research, assessment and saved review; isolated packaged scheduler run also preserves the new FSRS state across cold reopen.",
+              "export": "Imported v1 returns byte-identical text. Selected v2 returns edited text with the original delimiter and passes the AAOS text reader.",
+              "loss_report": "Only one official basic card was exercised. Other flat directions have local fixture coverage. Native Complete, nested/multiline cards, live reimport and external review history remain unverified."
+            }
+          ],
+          "losses": "Original bytes and edited selected-version flat text returned. No live RemNote reimport validated."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -6578,7 +6748,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {
