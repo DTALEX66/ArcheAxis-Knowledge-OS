@@ -5312,3 +5312,9 @@ Windows `f405d7be` Core 导入固定 `.bear2bk` 的七条原生记录。五篇 a
 <a id="pinned-recall-fsrs-recovery"></a>
 
 用已经关闭的公开资料工作区另开隔离副本。固定版本的复述草稿冷开后逐字段一致，错误旧知识版本提交返回 400，历史仍为零。首次工程复述漏记检索日期，保存不计分反馈，由 `py-fsrs 6.3.2` 按自评忘记安排下一次。正常关闭 Core，等待真实时间约 60 秒，再冷开恢复冻结请求。重放保持同一事件与排期。复述补上缺项并自评 good 后产生第二个事件。最后一次重开读回两段原答案、知识和题目版本、反馈与下一次排期，草稿和待发清空。五次 Core 正常退出。所有作答和自评是工程模拟，掌握状态仍未闭合。首轮已写后探针把教学 GET 响应误当成 POST 的包裹格式，补验沿用该工作区和首次事件。最终回执 `x7-pinned-recall-fsrs-continue-1128/artifacts/recall-resume.json`，SHA-256 `037d38fbbe4aa439925c735cc35c5a6b9e7a3f3779bcf4854090b49a4f383aa0`。
+
+### 2026-11-28 RemNote JSON 子集的 Core 读回（J3／X6）
+
+<a id="remnote-profile-core"></a>
+
+以第三方固定的公开合成 `rem.json` 在 Windows `f405d7be` Core 实测六个 Rem、三层有序大纲、父子关系与 Cells 到 DNA 及其反链。缺失目标、图片和 Portal 保留诊断，原始 JSON 可逐字节返回，重导得到同一文档和版本。层级 Markdown 经独立 CommonMark 解析，内部引用可导航。四次 CLI、两次 Core 正常退出，三个定向测试通过。回执 `x6-remnote-exchange-20261128/receipt.json`，SHA-256 `c3a3d8fd2fac2612132c6c8a67f255b45940a4d54ac33ca72bdc02c39dce31d0`。矩阵保留 UNVERIFIED，RemNote 原生导出、应用、卡片和调度仍待核对。[固定合成样本](https://github.com/theluckystrike/remnote-json-import/blob/643e2722ae368d388e63ba217e9edf0df2755903/docs/sample-notes/rem.json)

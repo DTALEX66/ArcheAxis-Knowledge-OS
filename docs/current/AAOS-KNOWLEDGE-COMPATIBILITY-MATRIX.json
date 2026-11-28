@@ -283,6 +283,13 @@
   },
   "aaos_observations": [
     {
+      "id": "remnote_synthetic_shape_core_exchange",
+      "kind": "PUBLIC_SYNTHETIC_REMNOTE_JSON_PROFILE_CORE_JOURNEY",
+      "receipt": ".project-local/runs/be268a2d33/x6-remnote-exchange-20261128/receipt.json",
+      "sha256": "c3a3d8fd2fac2612132c6c8a67f255b45940a4d54ac33ca72bdc02c39dce31d0",
+      "qualification": "Real Windows f405 Core saved and reopened a pinned third-party synthetic rem.json fixture. Six Rem, three-level hierarchy, existing links and backlinks, byte-identical original return and independently parsed navigable Markdown were observed. Actual RemNote native exports, RemNote runtime, flashcards and scheduling remain unverified."
+    },
+    {
       "id": "bear_backup_core_relations_and_textpack",
       "kind": "BEAR_FIXED_BACKUP_IMPORT_COLD_RELATION_AND_TEXTPACK_RETURN",
       "receipt": ".project-local/runs/be268a2d33/x6-bear-exchange-20261128/receipt.json",

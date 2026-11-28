@@ -1391,3 +1391,14 @@ python -m scripts.ingest.bear_exchange --core http://127.0.0.1:42127 export --do
 ```
 
 Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange bear`. Export makes a new TextPack v2 from the selected note's original Markdown, metadata and attachments. Edited notes can use the ordinary AAOS document exporter. Bear application restore and encrypted recovery have separate acceptance. [Windows sample evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#bear-backup-exchange)
+
+## 46. RemNote JSON profile
+
+The source client supports the bounded `rem.json` array profile described by the pinned third-party fixture. It saves the original JSON and maps plain text, ordered children and explicit references by their IDs. Missing targets, image records and portals retain diagnostic metadata.
+
+```powershell
+python -m scripts.ingest.remnote_exchange --core http://127.0.0.1:42127 import .\rem.json
+python -m scripts.ingest.remnote_exchange --core http://127.0.0.1:42127 export --document $DirectoryDocumentId --format markdown --output .\RecoveredOutline.md
+```
+
+Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange remnote`. Choose `--format json` to return the original bytes in a new file. The verified input was a synthetic fixture. [Core receipt and scope](AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-profile-core)
