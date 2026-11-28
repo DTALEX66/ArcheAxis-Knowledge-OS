@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "bear_v2_backup_ob_importer_sample": {
+      "url": "https://github.com/obsidianmd/obsidian-importer/blob/fa9444a188459f227b07ec121ad03d26bd6b301a/tests/bear/backup-2.bear2bk",
+      "boundary": "A fixed .bear2bk fixture in the official Obsidian Importer repository, with note property records, duplicate note UUIDs, attachments, trash and encrypted custody.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_PUBLIC_FIXTURE_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "roam_help_graph_export_pinned": {
       "url": "https://github.com/obsidianmd/obsidian-importer/blob/fa9444a188459f227b07ec121ad03d26bd6b301a/tests/roam/help-graph-excerpt.json",
       "boundary": "An anonymised seventeen-page excerpt from Roam Research's public Help graph. The Obsidian Importer repository pins the native export example.",
@@ -275,6 +282,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "bear_backup_core_relations_and_textpack",
+      "kind": "BEAR_FIXED_BACKUP_IMPORT_COLD_RELATION_AND_TEXTPACK_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/x6-bear-exchange-20261128/receipt.json",
+      "sha256": "930c4be1a4725e08da0a7c91034f62141ed8b34441d46c65a4e8793c502f1d4c",
+      "qualification": "Exact source adapter against Windows f405 Core. Seven Bear records retained, five active editable note objects, one separate trash state and one encrypted record. Two same-native-ID TextBundles, tags and distinct same-named assets are recoverable. One selected note TextPack retained original member bytes."
+    },
     {
       "id": "windows_6932_installed_anyblock_onenote",
       "kind": "INSTALLED_WINDOWS_EXACT_RUNTIME_UPDATE_ANYBLOCK_ONENOTE_RTF_XLS",
@@ -4927,19 +4941,19 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "正式备份/导出和标签结构待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. The source client imports a fixed Bear backup and returns a selected note as an original-member TextPack v2.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Native backup fixture consumed. Bear application not exercised.",
+        "format_or_api_version": "Bear .bear2bk backup with TextBundle note entries and native note flags",
+        "version_basis": "bear_v2_backup_ob_importer_sample pinned commit and blob."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Windows f405 release Core and exact Bear source adapter. Source-level acceptance."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -4968,17 +4982,65 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "bear_backup_tags_states_and_attachments",
+          "axis": "tags",
+          "official_sources": ["bear_v2_backup_ob_importer_sample"],
+          "requirement": "保留备份、原生标签和笔记状态，区别同 UUID 的独立笔记和同名附件，并提供可读原件链接。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "bear_backup_core_relations_and_textpack",
+              "source_version": "Bear native .bear2bk with TextBundle records from Obsidian Importer fa9444a188459f227b07ec121ad03d26bd6b301a. Fixed blob 51a5e2df113c02bf95c5b94f4809774f6113da53.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "9485c8ccb959d76e55d6b7cfdbfd902c6d5a7ae745bb824cdb6902c73ebf3c47",
+              "consumer": "Source client and Windows f405 Core used actual Bear flags, declared tags, member identities and independent Source relations. Base manifest and empty patch bind the Core.",
+              "restart": "Cold readback returned the exact tag filter, original backup, three attachment digests and distinct note IDs. Import replay was identical.",
+              "export": "A selected note's TextPack v2 was independently opened with the original four member bytes and valid CRC. Original Bear backup preserved.",
+              "loss_report": "Active plaintext notes and declared tags plus bounded custody of trash and encrypted items. Bear application, decryption, native editing, full backup output and sync are separate."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "bear_backup_core_relations_and_textpack",
+              "source_version": "Bear native .bear2bk with TextBundle records from Obsidian Importer fa9444a188459f227b07ec121ad03d26bd6b301a. Fixed blob 51a5e2df113c02bf95c5b94f4809774f6113da53.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "9485c8ccb959d76e55d6b7cfdbfd902c6d5a7ae745bb824cdb6902c73ebf3c47",
+              "consumer": "Source client and Windows f405 Core used actual Bear flags, declared tags, member identities and independent Source relations. Base manifest and empty patch bind the Core.",
+              "restart": "Cold readback returned the exact tag filter, original backup, three attachment digests and distinct note IDs. Import replay was identical.",
+              "export": "A selected note's TextPack v2 was independently opened with the original four member bytes and valid CRC. Original Bear backup preserved.",
+              "loss_report": "Active plaintext notes and declared tags plus bounded custody of trash and encrypted items. Bear application, decryption, native editing, full backup output and sync are separate."
+            }
+          ],
+          "losses": "Selected Bear backup profile. Active plaintext documents, declared tags and known attachments. Trash or encrypted entries remain under preserved original custody."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "bear_backup_core_relations_and_textpack",
+              "source_version": "Bear native .bear2bk with TextBundle records from Obsidian Importer fa9444a188459f227b07ec121ad03d26bd6b301a. Fixed blob 51a5e2df113c02bf95c5b94f4809774f6113da53.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "9485c8ccb959d76e55d6b7cfdbfd902c6d5a7ae745bb824cdb6902c73ebf3c47",
+              "consumer": "Source client and Windows f405 Core used actual Bear flags, declared tags, member identities and independent Source relations. Base manifest and empty patch bind the Core.",
+              "restart": "Cold readback returned the exact tag filter, original backup, three attachment digests and distinct note IDs. Import replay was identical.",
+              "export": "A selected note's TextPack v2 was independently opened with the original four member bytes and valid CRC. Original Bear backup preserved.",
+              "loss_report": "Active plaintext notes and declared tags plus bounded custody of trash and encrypted items. Bear application, decryption, native editing, full backup output and sync are separate."
+            }
+          ],
+          "losses": "New selected note TextPack with original contents. No editing writeback into Bear native application tested."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -4996,7 +5058,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

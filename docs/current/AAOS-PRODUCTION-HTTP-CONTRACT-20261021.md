@@ -1380,3 +1380,14 @@ python -m scripts.ingest.roam_exchange --core http://127.0.0.1:42127 export --do
 ```
 
 Use the normal human Core session. The staging inventory also registers `start-backend.cmd exchange roam`. While editing, retain the title, existing block IDs, hierarchy and explicit references. For a supported plain-text edit, export a new JSON file that applies that page version's text changes to the pinned graph. Version 1 returns the original bytes. The [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#roam-native-json-exchange) describes the public sample and the scope of file return.
+
+## 45. Bear backup and TextPack
+
+Choose a local Bear `.bear2bk` archive. The client preserves the full archive, projects its active plaintext notes and declared tags, and retains trash and encrypted items in the backup index. Note and attachment identities use the native member paths within that archive. The same backup can be imported again without replacing its saved Documents.
+
+```powershell
+python -m scripts.ingest.bear_exchange --core http://127.0.0.1:42127 import .\Backup.bear2bk
+python -m scripts.ingest.bear_exchange --core http://127.0.0.1:42127 export --document $BearNoteId --output .\NoteCopy.textpack
+```
+
+Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange bear`. Export makes a new TextPack v2 from the selected note's original Markdown, metadata and attachments. Edited notes can use the ordinary AAOS document exporter. Bear application restore and encrypted recovery have separate acceptance. [Windows sample evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#bear-backup-exchange)

@@ -5294,3 +5294,21 @@ Windows `f405d7be` Core 从 Roam 公开 Help 图的固定脱敏导出保存 17 �
 干净提交 `693235d880682622b555bbcd3cc4b8606944fced` 离线完成 Release Core 构建，Core SHA-256 `8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63`，与上轮字节一致。构建回执 `same-candidate-6932-core/artifacts/execution.json`，SHA-256 `81d77a31a149683fac851b7993908d8afe143e8a447018244a2ceb7be4f1c36b`。独立后端更新 `AAOS-Backend-0.6.14-Windows-x64-693235d8-update.zip` 为 8,666,570 字节，SHA-256 `9459f6d3fb3ed394e5e4470ae5c696a688d2b6837e05c1bd2a1d09d8df0528fe`。按随包重建器直接从 f405 的完整 ZIP 重建。内存得到 671,577,291 字节的独立后端，SHA-256 `d2f0cabb1ba83d52345ad8cb6eccaa3f784bf967a565d051337a0eb33c7dece1`，独立读回 17,839 个运行成员。首次在打包前发现说明残留旧简称，修正后生产正常完成。回执 `offline-6932-backend-update-r2/artifacts/rebuilt-and-verified.json`，SHA-256 `23a42cfeda1b5fe9d672385fee01faa508ca95825bb7d78f86ba80e0141fd4c8`。
 
 断网 Sandbox 用 e389 安装器装出基线后，应用并核对 39 个更新成员。目标清单 SHA-256 `37d262c5ec7c79a3d84372072261d4e698f35fa2934609b74c4a9ab00cfe243b` 与独立后端重建同值。所有工作使用同一隔离库。Anytype 经已装交换命令导入及重建全部八件原文件，冷开可查 Rain 一条、Clear 零条。OneNote 经同一交换入口和登记的外置 Java/Tika 导入 29 段，重启读回节原件、XHTML 和来源关系。已装 RTF Worker 保留罕用字和表情、段落引用为 CURRENT，旧 XLS 取得两表及两份转换结果，冷开后两份原件均校验。34 次显式 HTTP 请求，三次交换命令和另外两次 Core 会话均正常退出。业务回执 `installed-6932-formats-1128/artifacts/guest-receipts/installed-business.json`，SHA-256 `6fd51f1dac1e7de50c5a404a145134b4fb00d439cc56f7077fb85f06b2c792e0`。来宾已关闭。范围为 e389 加确切运行时更新的隔离安装和本地离线后端包。可下载的正式桌面安装器仍为 e389。
+
+### 2026-11-28 Roam 原件、研究引文与固定版本一起恢复（J3／J6）
+
+<a id="roam-research-recovery"></a>
+
+沿先前公开 Roam Help 图的已关工作区。这次只复制了隔离样例库及原件保全目录。实际 Windows `8e8de50e…` Core 为研究稿绑定一个原件文字锚点与同一 Roam 块的固定 v1、v2。首次探针只读关系的首 20 项，返回空边但明确报告后续游标。随后按游标读全，保留原稿与锚点并继续，从现有工作区创建实际备份。正式维护命令恢复到独立目录，将同一 67 项原生引用集合、两条已知跨页引用、研究 Markdown 引文、两个固定版本与原件哈希读回。恢复后的 Roam v2 原生返回件与早前逐字节相同。在新库编辑为 v3 并重开，研究的 v1／v2 引用、原件及源工作库均保持原值。无重新导入。第二段 39 次 HTTP 请求、三个 Core 正常退出。回执 `j3-roam-restore-continue-1128/artifacts/roam-restore.json`，SHA-256 `2a1a75458e74886c6420e891e02ce95c5f14baf7fc39755cc8a846beff599e9b`。
+
+### 2026-11-28 Bear 备份、标签和 TextPack 返回（J3／X6）
+
+<a id="bear-backup-exchange"></a>
+
+Windows `f405d7be` Core 导入固定 `.bear2bk` 的七条原生记录。五篇 active 明文笔记成为文档，一条废纸篓和一条加密记录留在备份索引。标题为 Archived File 的样例按原字段保持 active。冷开查 `#Test-Tag` 返回两篇，重复 UUID 的笔记保留不同文档 ID，三个附件按原路径读回，不同资料的同名图片按字节区分。完整备份可原样取回。选定笔记导出的 TextPack v2 含原正文、元数据和两份附件，四件逐字节一致，ZIP CRC 通过。重复导入返回同一结果，三次 CLI、两次 Core 正常退出，六项定向测试通过。回执 `x6-bear-exchange-20261128/receipt.json`，SHA-256 `930c4be1a4725e08da0a7c91034f62141ed8b34441d46c65a4e8793c502f1d4c`。范围为源码交换、明文笔记和原件 TextPack。运行 Bear 应用、解密、编辑写回和同步待各自验证。[固定样本](https://github.com/obsidianmd/obsidian-importer/blob/fa9444a188459f227b07ec121ad03d26bd6b301a/tests/bear/backup-2.bear2bk) · [操作命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#45-bear-backup-and-textpack)
+
+### 2026-11-28 固定版本复述、真实到期与冷续做（X7／J5／J6）
+
+<a id="pinned-recall-fsrs-recovery"></a>
+
+用已经关闭的公开资料工作区另开隔离副本。固定版本的复述草稿冷开后逐字段一致，错误旧知识版本提交返回 400，历史仍为零。首次工程复述漏记检索日期，保存不计分反馈，由 `py-fsrs 6.3.2` 按自评忘记安排下一次。正常关闭 Core，等待真实时间约 60 秒，再冷开恢复冻结请求。重放保持同一事件与排期。复述补上缺项并自评 good 后产生第二个事件。最后一次重开读回两段原答案、知识和题目版本、反馈与下一次排期，草稿和待发清空。五次 Core 正常退出。所有作答和自评是工程模拟，掌握状态仍未闭合。首轮已写后探针把教学 GET 响应误当成 POST 的包裹格式，补验沿用该工作区和首次事件。最终回执 `x7-pinned-recall-fsrs-continue-1128/artifacts/recall-resume.json`，SHA-256 `037d38fbbe4aa439925c735cc35c5a6b9e7a3f3779bcf4854090b49a4f383aa0`。

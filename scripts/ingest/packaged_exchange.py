@@ -13,6 +13,7 @@ FORMATS = {
     "anki": "anki_exchange",
     "anytype": "anytype_exchange",
     "appflowy": "appflowy_exchange",
+    "bear": "bear_exchange",
     "evernote": "evernote_exchange",
     "git": "git_snapshot",
     "joplin": "joplin_exchange",

@@ -8,6 +8,8 @@ Windows 隔离安装以 e389 为基线，更新八个运行文件后读回已评
 
 本地 6932 后端离线包已重建核验。Anytype、OneNote、RTF 和 XLS 在同一隔离安装中冷开读回。[四格式实装与离线包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-6932-formats) · [Roam 原生文件返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#roam-native-json-exchange) · [不支持交互课件的原件保全](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-native-interactive-fallback)
 
+Roam 已验证固定图关系与研究引文一起恢复，并在新库续写。Bear 备份已验证标签、生命周期、同名附件与选定笔记返回。固定版本复述可在真实到期后冷开续做。[Roam 跨库恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#roam-research-recovery) · [Bear 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bear-backup-exchange) · [复述与复习排期](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#pinned-recall-fsrs-recovery)
+
 Logseq 文件型 Org 附件、DeepTutor 多选判分和知识修订后四处引用的实测范围见[新增闭环回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-teaching-consumer-readback)。
 
 JSON Canvas 链接返回、课件停用恢复、OpenMAIC 离线复用和真实模型未通过的原因见[实际消费与教学回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#canvas-course-recovery-and-openmaic-quiz)。

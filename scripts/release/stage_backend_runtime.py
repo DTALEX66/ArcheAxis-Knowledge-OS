@@ -98,6 +98,7 @@ EXCHANGE_FILES = (
     "shared/__init__.py", "shared/core_client.py", "app/adapters/anki_zotero.py",
     "scripts/ingest/anki_exchange.py", "scripts/ingest/anytype_exchange.py", "scripts/ingest/evernote_exchange.py",
     "scripts/ingest/appflowy_exchange.py", "scripts/ingest/appflowy_folder.cjs",
+    "scripts/ingest/bear_exchange.py",
     "scripts/ingest/git_snapshot.py", "scripts/ingest/joplin_exchange.py", "scripts/ingest/logseq_exchange.py",
     "scripts/ingest/logseq_outline.py", "scripts/ingest/logseq_parser.cjs", "scripts/ingest/notion_exchange.py",
     "scripts/ingest/obsidian_vault.py", "scripts/ingest/obsidian_sync.py",
