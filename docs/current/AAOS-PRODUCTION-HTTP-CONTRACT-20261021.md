@@ -1572,3 +1572,14 @@ start-backend.cmd exchange --workspace $WorkspaceDb fastgpt export --document $C
 ```
 
 The default version 1 exports the exact source. A selected saved revision can update the original custom indexes or metadata, preserving the question, answer and row identity. The lookup matches an exact custom index. Service retrieval, API sync and XLSX have separate acceptance. [FastGPT verification](AAOS-UI-FIRST-EXECUTION-20261009.md#fastgpt-dataset-selected-index)
+
+## 60. Capacities object response JSON
+
+Use a previously obtained Capacities API 1.0 `GET /object` JSON response. Import retains the source, native structure and collection IDs, typed properties, and block identities. Supported text and text marks project into the reading document.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb capacities import .\Object.json
+start-backend.cmd exchange --workspace $WorkspaceDb capacities export --document $ObjectDocumentId --version 2 --output .\ReturnedObject.json
+```
+
+Omit `--version` to return the exact original. A selected later version can return one existing plain-text block edit with the original structure and properties. Collection IDs are carried as native references. Live collection lookup, authenticated API writes and full-space migration have separate acceptance. [Capacities verification](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-official-object-text-return)

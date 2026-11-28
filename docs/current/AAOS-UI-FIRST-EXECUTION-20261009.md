@@ -5724,3 +5724,11 @@ FastGPT 产品下载和官方指南的 CSV 样本均在实际 `7cb31471` Core �
 <a id="windows-backend-exchange-overlay-91ab5d34"></a>
 
 增量 ZIP 为 934,917 字节，SHA-256 `6c16b87960e9ef488ba67e37751ba780ef86854a05eb1bd9f4eaf4f29273496b`。交换源码取自 `91ab5d34`，精确输入是 7cb 独立后端清单 `1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004`。新增 Dify、FastGPT、MaxKB、WeKnora 四项，替换三项交换文件，目标清单 17,856 项，正式 Core 仍为 7cb。用 ZIP 的真实交换入口、Windows 随包解释器和同一 Core 从隔离库冷开返回 FastGPT v2，385 字节与此前原生解析器读回的文件一致。退出 0，源树一致，产前及产后未触发容量限制。此件适用于上述稳定后端基线，未重做 NSIS。[离线增量 ZIP](../../.project-local/runs/be268a2d33/release-exchange-only-7cb-91ab-r3-1129/artifacts/delivery/AAOS-Backend-Windows-x64-7cb31471-to-91ab5d34-exchange-update.zip) · [成员、输入和冷开回执](../../.project-local/runs/be268a2d33/release-exchange-only-7cb-91ab-r3-1129/artifacts/offline-update.json)
+
+### 2026-11-29 Capacities 对象样本及指定正文回送（J3／X6）
+
+<a id="capacities-official-object-text-return"></a>
+
+从 Capacities OpenAPI 1.0.0 提取官方 `GET /object` 返回样例，并以同一官方 Schema 独立验证输入。实际 7cb release Core 保存对象 ID、结构 ID、集合 ID、类型化属性和阅读正文。独立研究稿引用 v2 的正文块以及原始 JSON。保存改变集合 ID 的 v3 后，冷开仍读回三个版本和 v2 固定引用。v1 返回逐字节相同，所选 v2 回送只改一个纯文本块且通过官方结构校验。v3 的回送请求退出 1，未生成文件。两次 Core 正常退出，定向打包入口通过。实证范围是官方文档样本、可读文本与选定编辑；集合目标查询、已认证服务、全空间原生导出及同步仍待验证。[官方 OpenAPI](https://developers.capacities.io/openapi.json) · [真实 Core 回执](../../.project-local/runs/be268a2d33/capacities-official-object-core-1129/artifacts/receipt.json) · [运行成员](../../.project-local/runs/be268a2d33/capacities-official-object-core-1129/artifacts/runtime-manifest.json)
+
+RemNote 的公开课件可匿名预览，正式保存入口跳往个人卡片队列后，干净匿名会话返回 HTTP 404。未取得官方 Complete 原生导出，现有第三方样例和本地适配器证据仍按各自范围保留。[RemNote 官方导出说明](https://help.remnote.com/en/articles/7898019-exporting-and-printing-notes) · [匿名验证回执](../../.project-local/runs/be268a2d33/remnote-public-native-evidence-1129/artifacts/evidence.json)

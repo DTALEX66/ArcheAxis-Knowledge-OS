@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "capacities_openapi_1_0_get_object": {
+      "url": "https://developers.capacities.io/openapi.json",
+      "boundary": "Capacities API 1.0.0 official GET /object response example and schema. OpenAPI SHA-256 f46332d5dfe0c041ea387aaf267450b964db0aff7169fb03aa9ae4cb6cf445ca.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_OPENAPI_OBJECT_EXAMPLE_AND_SCHEMA",
+      "execution": "INDEPENDENT_JSON_SCHEMA_VALIDATION"
+    },
     "confluence_32_official_demo_space": {
       "url": "https://confluence.atlassian.com/alldoc/confluence-documentation-directory-12877996.html",
       "boundary": "Atlassian documentation directory provides its Confluence 3.2 Demo Space XML and independent HTML archives.",
@@ -366,6 +373,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "capacities_openapi_object_fixed_text_research",
+      "kind": "OFFICIAL_OBJECT_SCHEMA_CORE_SELECTED_VERSION_RESEARCH_AND_COLD",
+      "receipt": ".project-local/runs/be268a2d33/capacities-official-object-core-1129/artifacts/receipt.json",
+      "sha256": "1b150937955fd0d1cebc2a41bd9a224f4d286fa15688f62fbac2e13532e7f64b",
+      "qualification": "Actual release Core with official GET object example. Type, rich text property and collection identity retained. Cold research package pins the selected text edit and original JSON, and the returned object conforms to the official schema."
+    },
     {
       "id": "fastgpt_custom_index_typed_metadata_selected_return",
       "kind": "OFFICIAL_DATASET_CSV_SELECTED_VERSION_RESEARCH_AND_NATIVE_READ",
@@ -6141,19 +6155,19 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "类型化对象/导出接口待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; offline Capacities object response example and fixed text edit. Authenticated API, collections resolution, full space export and sync remain unverified.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official OpenAPI published response example; no authenticated Capacities instance.",
+        "format_or_api_version": "GET /object API 1.0.0 JSON",
+        "version_basis": "Official Capacities OpenAPI 1.0.0, spec hash f46332d5dfe0c041ea387aaf267450b964db0aff7169fb03aa9ae4cb6cf445ca."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "7cb31471 release Core with subsequent source adapter; installer has separate qualification"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -6182,17 +6196,61 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "object_typed_property_collection_and_selected_text_return",
+          "axis": "exchange",
+          "requirement": "Preserve the native object, structure, collection IDs and typed properties while permitting a controlled plain-text revision.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "capacities_openapi_1_0_get_object"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "capacities_openapi_object_fixed_text_research",
+              "source_version": "Official Capacities GET /object example and schema in OpenAPI 1.0.0.",
+              "target_source_patch_sha256": "016a4d954e5fd0389647d11412bc9a2ed48486a81ff37fa7facfbf9ebef4474d",
+              "candidate_manifest_sha256": "9b18a8ebd535867e52dc53484bf06761a687914a7125206ab0f7138b3229a9e4",
+              "consumer": "7cb release Core, fixed research package and official response schema validator.",
+              "restart": "Two sessions. The original, local v2, v3 and research package are read in the new session; selected v2 re-imports.",
+              "export": "The original JSON is exact. The v2 return modifies one plain TextBlock and passes the official response schema. v3 with changed collection IDs is rejected.",
+              "loss_report": "The original keeps all property fields and opaque block bytes. Only supported text and display marks are projected, collection IDs are retained without lookups. Authenticated API and space migration are unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "capacities_openapi_object_fixed_text_research",
+              "source_version": "Official Capacities GET /object example and schema in OpenAPI 1.0.0.",
+              "target_source_patch_sha256": "016a4d954e5fd0389647d11412bc9a2ed48486a81ff37fa7facfbf9ebef4474d",
+              "candidate_manifest_sha256": "9b18a8ebd535867e52dc53484bf06761a687914a7125206ab0f7138b3229a9e4",
+              "consumer": "7cb release Core, fixed research package and official response schema validator.",
+              "restart": "Two sessions. The original, local v2, v3 and research package are read in the new session; selected v2 re-imports.",
+              "export": "The original JSON is exact. The v2 return modifies one plain TextBlock and passes the official response schema. v3 with changed collection IDs is rejected.",
+              "loss_report": "The original keeps all property fields and opaque block bytes. Only supported text and display marks are projected, collection IDs are retained without lookups. Authenticated API and space migration are unverified."
+            }
+          ],
+          "losses": "One official GET object example with native IDs, collection membership and rich text. Collection targets are not fetched."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "capacities_openapi_object_fixed_text_research",
+              "source_version": "Official Capacities GET /object example and schema in OpenAPI 1.0.0.",
+              "target_source_patch_sha256": "016a4d954e5fd0389647d11412bc9a2ed48486a81ff37fa7facfbf9ebef4474d",
+              "candidate_manifest_sha256": "9b18a8ebd535867e52dc53484bf06761a687914a7125206ab0f7138b3229a9e4",
+              "consumer": "7cb release Core, fixed research package and official response schema validator.",
+              "restart": "Two sessions. The original, local v2, v3 and research package are read in the new session; selected v2 re-imports.",
+              "export": "The original JSON is exact. The v2 return modifies one plain TextBlock and passes the official response schema. v3 with changed collection IDs is rejected.",
+              "loss_report": "The original keeps all property fields and opaque block bytes. Only supported text and display marks are projected, collection IDs are retained without lookups. Authenticated API and space migration are unverified."
+            }
+          ],
+          "losses": "Original bytes and one selected plain text block revision; official schema validation of the returned JSON."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -6210,7 +6268,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

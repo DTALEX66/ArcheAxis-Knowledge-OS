@@ -16,6 +16,7 @@ FORMATS = {
     "appflowy": "appflowy_exchange",
     "bear": "bear_exchange",
     "bookstack": "bookstack_exchange",
+    "capacities": "capacities_exchange",
     "confluence": "confluence_exchange",
     "dify": "dify_exchange",
     "evernote": "evernote_exchange",
