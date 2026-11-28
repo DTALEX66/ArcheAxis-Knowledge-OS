@@ -322,6 +322,20 @@
       "evidence_kind": "OFFICIAL_MARKDOWN_SOURCE_TREE",
       "execution": "FIXED_PUBLIC_FILE_READ"
     },
+    "fastgpt_official_typed_csv": {
+      "url": "https://doc.fastgpt.io/en/guide/dataset/template/",
+      "boundary": "Official guide and product download template at e5e0c34c85b925c9957773caa995ef690d6ee6b0, including repeated index columns, JSON metadata and pinned PapaParse 5.4.1.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_TYPED_DATASET_CSV_AND_READER",
+      "execution": "PINNED_NATIVE_CSV_READER_EXECUTED"
+    },
+    "dify_official_rag_pipeline_local_file": {
+      "url": "https://github.com/langgenius/dify/blob/7bef4e1b2dc21b2c694d3243425dd3fa6288f916/api/services/rag_pipeline/transform/file-general-economy.yml",
+      "boundary": "Official Dify 1.20.0 local-file economy knowledge pipeline, DSL 0.1.0, original SHA-256 d67af1e15d08f29d58d34164139a8621f9a4287da60aab8aa1876498430c9b4f.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_PIPELINE_YAML",
+      "execution": "FIXED_PUBLIC_FILE_READ"
+    },
     "weknora_official_faq_json": {
       "url": "https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/website-docs/sample-data/05-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98-FAQ%E5%AF%BC%E5%85%A5%E6%A0%B7%E4%BE%8B.json",
       "boundary": "Ten official FAQ entries and two UI-generated examples from commit c3786353b79b0541ebd5c37b40b6fbd905053ef6.",
@@ -352,6 +366,20 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "fastgpt_custom_index_typed_metadata_selected_return",
+      "kind": "OFFICIAL_DATASET_CSV_SELECTED_VERSION_RESEARCH_AND_NATIVE_READ",
+      "receipt": ".project-local/runs/be268a2d33/fastgpt-dataset-official-core-1129/artifacts/receipt.json",
+      "sha256": "a3da91763e274f162baf5f6a7c852db9fc66dcc2c693c414d4c7af5911bd8964",
+      "qualification": "A v2 custom index and typed metadata return through the official parser while v3 is retained. The research package cold-reads the selected v2 and fixed original answer."
+    },
+    {
+      "id": "dify_official_local_pipeline_static_canvas_cold",
+      "kind": "OFFICIAL_DSL_REAL_CORE_EXACT_ORIGINAL_AND_CANVAS_WORKER_READ",
+      "receipt": ".project-local/runs/be268a2d33/dify-local-pipeline-core-r3-1129/artifacts/receipt.json",
+      "sha256": "ec8385a37e8c1a99db4b3020591fd4292a47079de654ee390d6d26c515cedec7",
+      "qualification": "Staged Windows CLI saves seven nodes, seven edges, positions and ports. The original returns exactly and the production AAOS Canvas worker reads the derived graph."
+    },
     {
       "id": "weknora_official_faq_pinned_research_cold",
       "kind": "OFFICIAL_FAQ_JSON_CORE_RESEARCH_COLD_ORIGINAL_AND_NATIVE_READ",
@@ -4990,19 +5018,19 @@
       "inherited_stage": "K4",
       "inherited_route": "知识库资料/配置/API 待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; dataset CSV, custom indexes, typed metadata, selected return and research usage. API and service remain unverified.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Pinned native CSV reader and product template exercised offline.",
+        "format_or_api_version": "FastGPT native dataset CSV",
+        "version_basis": "Official repository e5e0c34c85b925c9957773caa995ef690d6ee6b0 and PapaParse 5.4.1."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "Release Core 7cb31471 with subsequent adapter; NSIS has separate acceptance"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -5031,22 +5059,77 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "dataset_csv_custom_index_typed_metadata_selected_return",
+          "axis": "exchange",
+          "official_sources": [
+            "fastgpt_official_typed_csv"
+          ],
+          "requirement": "Preserve custom indexes, typed metadata and pinned answer references in the selected version.",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "fastgpt_custom_index_typed_metadata_selected_return",
+              "source_version": "FastGPT official CSV guidance and product template at e5e0c34c85b925c9957773caa995ef690d6ee6b0; pinned reader with PapaParse 5.4.1.",
+              "target_source_patch_sha256": "1cab34f5ff0b30b47a51c013ba2a923c3c882351c0f508b5b9984ba44cc5887b",
+              "candidate_manifest_sha256": "abd6fc2f636b81aa60e69e59f7aceeb83faade1266943ac77f758e7ce629b0c4",
+              "consumer": "7cb release Core collection, fixed research reference and upstream FastGPT CSV reader executed locally.",
+              "restart": "Three clean Core sessions. Fixed v2 research survives v3 and restart. The selected v2 returns through AAOS reimport and restart.",
+              "export": "Both original files return byte-identically. Native parser comparison finds only the selected custom index and typed JSON metadata changed.",
+              "loss_report": "Typed CSV and exact custom index lookup. Edited files may re-encode CSV quoting. Live service, XLSX, semantic ranking, sync and edited Q/A remain unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "fastgpt_custom_index_typed_metadata_selected_return",
+              "source_version": "FastGPT official CSV guidance and product template at e5e0c34c85b925c9957773caa995ef690d6ee6b0; pinned reader with PapaParse 5.4.1.",
+              "target_source_patch_sha256": "1cab34f5ff0b30b47a51c013ba2a923c3c882351c0f508b5b9984ba44cc5887b",
+              "candidate_manifest_sha256": "abd6fc2f636b81aa60e69e59f7aceeb83faade1266943ac77f758e7ce629b0c4",
+              "consumer": "7cb release Core collection, fixed research reference and upstream FastGPT CSV reader executed locally.",
+              "restart": "Three clean Core sessions. Fixed v2 research survives v3 and restart. The selected v2 returns through AAOS reimport and restart.",
+              "export": "Both original files return byte-identically. Native parser comparison finds only the selected custom index and typed JSON metadata changed.",
+              "loss_report": "Typed CSV and exact custom index lookup. Edited files may re-encode CSV quoting. Live service, XLSX, semantic ranking, sync and edited Q/A remain unverified."
+            }
+          ],
+          "losses": "Official product and guide CSV with repeated index columns and typed JSON metadata."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "fastgpt_custom_index_typed_metadata_selected_return",
+              "source_version": "FastGPT official CSV guidance and product template at e5e0c34c85b925c9957773caa995ef690d6ee6b0; pinned reader with PapaParse 5.4.1.",
+              "target_source_patch_sha256": "1cab34f5ff0b30b47a51c013ba2a923c3c882351c0f508b5b9984ba44cc5887b",
+              "candidate_manifest_sha256": "abd6fc2f636b81aa60e69e59f7aceeb83faade1266943ac77f758e7ce629b0c4",
+              "consumer": "7cb release Core collection, fixed research reference and upstream FastGPT CSV reader executed locally.",
+              "restart": "Three clean Core sessions. Fixed v2 research survives v3 and restart. The selected v2 returns through AAOS reimport and restart.",
+              "export": "Both original files return byte-identically. Native parser comparison finds only the selected custom index and typed JSON metadata changed.",
+              "loss_report": "Typed CSV and exact custom index lookup. Edited files may re-encode CSV quoting. Live service, XLSX, semantic ranking, sync and edited Q/A remain unverified."
+            }
+          ],
+          "losses": "Exact original or selected index and metadata edits; Q/A and row identity preserved."
         },
         "external_aaos_external": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "fastgpt_custom_index_typed_metadata_selected_return",
+              "source_version": "FastGPT official CSV guidance and product template at e5e0c34c85b925c9957773caa995ef690d6ee6b0; pinned reader with PapaParse 5.4.1.",
+              "target_source_patch_sha256": "1cab34f5ff0b30b47a51c013ba2a923c3c882351c0f508b5b9984ba44cc5887b",
+              "candidate_manifest_sha256": "abd6fc2f636b81aa60e69e59f7aceeb83faade1266943ac77f758e7ce629b0c4",
+              "consumer": "7cb release Core collection, fixed research reference and upstream FastGPT CSV reader executed locally.",
+              "restart": "Three clean Core sessions. Fixed v2 research survives v3 and restart. The selected v2 returns through AAOS reimport and restart.",
+              "export": "Both original files return byte-identically. Native parser comparison finds only the selected custom index and typed JSON metadata changed.",
+              "loss_report": "Typed CSV and exact custom index lookup. Edited files may re-encode CSV quoting. Live service, XLSX, semantic ranking, sync and edited Q/A remain unverified."
+            }
+          ],
+          "losses": "Pinned native FastGPT reader accepts the selected CSV. Live service remains unverified."
         },
         "aaos_external_aaos": {
           "state": "NOT_EXECUTED",
@@ -5059,7 +5142,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {
@@ -5199,19 +5282,19 @@
       "inherited_stage": "K4",
       "inherited_route": "知识数据集/管线/应用配置分开待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; official knowledge pipeline YAML, static graph and exact original return. Live ingestion, datasets and application configuration remain unverified.",
       "source_version": {
-        "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_version": "1.20.0",
+        "application_observation": "Release-pinned official source file observed. Dify service remains unexecuted.",
+        "format_or_api_version": "rag_pipeline DSL 0.1.0",
+        "version_basis": "Official Dify commit 7bef4e1b2dc21b2c694d3243425dd3fa6288f916."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "Release Core 7cb31471 with later staged exchange CLI; NSIS has separate acceptance"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -5240,17 +5323,59 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "knowledge_pipeline_original_and_static_graph",
+          "axis": "canvas",
+          "official_sources": ["dify_official_rag_pipeline_local_file"],
+          "requirement": "保留知识管线原件和原始连线，并将明示的流程关系读入本地画布。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "dify_official_local_pipeline_static_canvas_cold",
+              "source_version": "Dify 1.20.0 official local-file economy pipeline at 7bef4e1b2dc21b2c694d3243425dd3fa6288f916, DSL 0.1.0.",
+              "target_source_patch_sha256": "e11cf8330c483d21b07603ab679dc8c09fb24d93e1b614b24f859be45c72350d",
+              "candidate_manifest_sha256": "39cf7e5146eca32abe548f7ff793e3ca66f594c6a7cf288c41dc87ef1d508607",
+              "consumer": "7cb Windows release Core, separately staged Dify exchange CLI and AAOS Canvas worker.",
+              "restart": "Cold import returns the same fixed document. Two further Core sessions export the original and portable canvas.",
+              "export": "Exact original YAML and a seven-node, seven-edge static Canvas read by the AAOS worker.",
+              "loss_report": "Canvas rounds positions and omits native ports and executable parameters. AAOS reading projection retains native position spelling and edge ports; original YAML retains all source bytes. Live Dify service interoperability remains unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "dify_official_local_pipeline_static_canvas_cold",
+              "source_version": "Dify 1.20.0 official local-file economy pipeline at 7bef4e1b2dc21b2c694d3243425dd3fa6288f916, DSL 0.1.0.",
+              "target_source_patch_sha256": "e11cf8330c483d21b07603ab679dc8c09fb24d93e1b614b24f859be45c72350d",
+              "candidate_manifest_sha256": "39cf7e5146eca32abe548f7ff793e3ca66f594c6a7cf288c41dc87ef1d508607",
+              "consumer": "7cb Windows release Core, separately staged Dify exchange CLI and AAOS Canvas worker.",
+              "restart": "Cold import returns the same fixed document. Two further Core sessions export the original and portable canvas.",
+              "export": "Exact original YAML and a seven-node, seven-edge static Canvas read by the AAOS worker.",
+              "loss_report": "Canvas rounds positions and omits native ports and executable parameters. AAOS reading projection retains native position spelling and edge ports; original YAML retains all source bytes. Live Dify service interoperability remains unverified."
+            }
+          ],
+          "losses": "Official local-file economy profile and static graph. No Dify service or tool execution."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "dify_official_local_pipeline_static_canvas_cold",
+              "source_version": "Dify 1.20.0 official local-file economy pipeline at 7bef4e1b2dc21b2c694d3243425dd3fa6288f916, DSL 0.1.0.",
+              "target_source_patch_sha256": "e11cf8330c483d21b07603ab679dc8c09fb24d93e1b614b24f859be45c72350d",
+              "candidate_manifest_sha256": "39cf7e5146eca32abe548f7ff793e3ca66f594c6a7cf288c41dc87ef1d508607",
+              "consumer": "7cb Windows release Core, separately staged Dify exchange CLI and AAOS Canvas worker.",
+              "restart": "Cold import returns the same fixed document. Two further Core sessions export the original and portable canvas.",
+              "export": "Exact original YAML and a seven-node, seven-edge static Canvas read by the AAOS worker.",
+              "loss_report": "Canvas rounds positions and omits native ports and executable parameters. AAOS reading projection retains native position spelling and edge ports; original YAML retains all source bytes. Live Dify service interoperability remains unverified."
+            }
+          ],
+          "losses": "Exact original YAML and a static AAOS Canvas projection."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -5268,7 +5393,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

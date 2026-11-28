@@ -155,6 +155,8 @@
       "current_native_workbench_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin",
       "current_native_learning_successor_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-successor-course-question-7cb",
       "current_local_answer_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-search-local-answer",
+      "same_candidate_native_learning_local_answer_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-course-local-answer-same-7cb",
+      "openmaic_two_native_scenes_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-two-native-scenes-7cb",
       "confluence_32_source_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry"
     },
@@ -2044,6 +2046,8 @@
       "stitch_implementation": "docs/current/AAOS-STITCH-UI-INTEGRATION-20261021.md",
       "knowledge_compatibility_matrix": "docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json",
       "weknora_faq_progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#weknora-faq-research",
+      "dify_pipeline_progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dify-static-knowledge-pipeline",
+      "fastgpt_dataset_progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fastgpt-dataset-selected-index",
       "new_task_package_goal_selection": "workspace/intake/20261101-positioning-loop-update/README.md"
     },
     "verification": "索引仅导航；现场核对文件/manifest 哈希、版本、进程和源码资格，UNKNOWN 不升级为可用；新决定注明替代关系，实际进度只回写 active_progress",

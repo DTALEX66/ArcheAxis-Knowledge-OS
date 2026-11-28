@@ -1548,3 +1548,27 @@ start-backend.cmd exchange --workspace $WorkspaceDb weknora export --document $F
 ```
 
 Use the returned block reference and the import's source ID and digest to cite an answer in a research document. Export writes the original bytes to a new file. The source client and its staged entry are verified. Service search, edited return, sync and installation of this client have separate acceptance. [Runtime evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#weknora-faq-research)
+
+## 58. Dify knowledge pipeline YAML
+
+Import a Dify `rag_pipeline` DSL `0.1.0` file. The saved document keeps the original YAML and a reading projection of nodes, directions, ports and source coordinates.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb dify import .\Pipeline.yml
+start-backend.cmd exchange --workspace $WorkspaceDb dify export --document $PipelineId --format original --output .\Returned.yml
+start-backend.cmd exchange --workspace $WorkspaceDb dify export --document $PipelineId --format canvas --output .\Pipeline.canvas
+```
+
+The Canvas gives a static drawing with integer positions. Pipeline execution, live knowledge-base data and Dify application synchronization are outside this operation. [Dify verification](AAOS-UI-FIRST-EXECUTION-20261009.md#dify-static-knowledge-pipeline)
+
+## 59. FastGPT dataset CSV
+
+Select the native FastGPT dataset CSV. Import returns a collection whose rows reference the fixed question and answer blocks. Multiple custom index columns stay distinct. Where present, the metadata column must contain a JSON object.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb fastgpt import .\Dataset.csv
+start-backend.cmd exchange --workspace $WorkspaceDb fastgpt lookup --document $CollectionId --version 2 --index "年休假学习资料"
+start-backend.cmd exchange --workspace $WorkspaceDb fastgpt export --document $CollectionId --version 2 --output .\Returned.csv
+```
+
+The default version 1 exports the exact source. A selected saved revision can update the original custom indexes or metadata, preserving the question, answer and row identity. The lookup matches an exact custom index. Service retrieval, API sync and XLSX have separate acceptance. [FastGPT verification](AAOS-UI-FIRST-EXECUTION-20261009.md#fastgpt-dataset-selected-index)

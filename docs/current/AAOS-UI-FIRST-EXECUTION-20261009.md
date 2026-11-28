@@ -5694,3 +5694,27 @@ OpenViking 健康检查通过，实读项目记忆可定位 AAOS 历史。本次
 官方原始 JSON 的 10 条 FAQ 和界面生成的 2 条示例经源码客户端进入实际 `7cb31471` release Core。用别名定位保修期限，研究结论保存原件摘要及 v1 答案块。源文档改存 v2 后重启，研究包仍引用 v1 并读回原 JSON。两条反例均为零匹配，两条正例分别返回 2 和 3 个有序答案。两份原件导出逐字节一致，上游原生 JSON 读入函数均可复读。8 项定向测试及独立打包入口通过。此增量属于封版后的源码，WeKnora 服务、向量排序、编辑回写和同步待验。[官方样本](https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/website-docs/sample-data/05-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98-FAQ%E5%AF%BC%E5%85%A5%E6%A0%B7%E4%BE%8B.json) · [实际回执](../../.project-local/runs/be268a2d33/weknora-faq-research-final-1129/artifacts/receipt.json) · [运行文件身份](../../.project-local/runs/be268a2d33/weknora-faq-research-final-1129/artifacts/runtime-manifest.json) · [打包入口](../../.project-local/runs/be268a2d33/weknora-faq-stage-contract-1129/artifacts/receipt.json)
 
 实际 Windows 随包解释器通过独立装配的新版交换入口，使用相同的 7cb Core 对原始 10 条 FAQ 完成导入、冷开定位固定答案、再冷开返回同哈希原件。三个 Core 进程均正常关停。该小体积装配复用旧安装包解释器与同一候选 Core，未重做 NSIS。[打包入口业务回执](../../.project-local/runs/be268a2d33/weknora-faq-staged-cli-7cb-r2-1129/artifacts/receipt.json)
+
+### 2026-11-29 原生课时与同一知识的本地模型消费（J4／X8）
+
+<a id="native-course-local-answer-same-7cb"></a>
+
+从已完成 DeepTutor 冷读的隔离库复制工作库及六个对象文件，使用同一 `7cb31471` release Core 与已固定的本地 SDK。旧版和当前版知识均能按固定 ID 读取。正式接口拒绝把绑定当前知识的授权用于历史项，返回 HTTP 403。随后仅派发一次真实 `aaos-fast-4b`，三个结构化判断与派发前冻结的标准一致。请求上下文摘要对应当前知识正文。再启动时读回同一回答快照、历史与当前知识、课时题目和原 DeepTutor 候选。完整原隔离库经哈希核对未改变。第一次探针复制了生成 DeepTutor 前的历史库，读该文档返回 404 且未派发，原回执保留。评价范围是这一份公开样本和一次实际运行。[冻结标准](../../.project-local/runs/be268a2d33/x8-7cb-native-learning-local-answer-r2-1129/artifacts/pre-inference.json) · [实测回执](../../.project-local/runs/be268a2d33/x8-7cb-native-learning-local-answer-r2-1129/artifacts/receipt.json) · [首轮未派发](../../.project-local/runs/be268a2d33/x8-7cb-native-learning-local-answer-1129/artifacts/receipt.json)
+
+### 2026-11-29 Dify 官方知识管线原件与静态画布（J3／X6）
+
+<a id="dify-static-knowledge-pipeline"></a>
+
+Dify 1.20.0 正式文件管线样本通过隔离的新版 Windows 交换入口及实际 `7cb31471` Core。固定版本保留 7 个节点、7 条有向边、原小数坐标和端口；重复导入返回同一版本。冷开分别读回逐字节一致的 YAML 和静态 Canvas，后者由生产画布 worker 实际读取。显式 YAML 标签的反例被入口拒绝，Core 正常退出。支持范围为此原件剖面和静态画布。Dify 服务、知识数据集、管线执行和新版 NSIS 待验。[上游原件](https://github.com/langgenius/dify/blob/7bef4e1b2dc21b2c694d3243425dd3fa6288f916/api/services/rag_pipeline/transform/file-general-economy.yml) · [正式 Core 回执](../../.project-local/runs/be268a2d33/dify-local-pipeline-core-r3-1129/artifacts/receipt.json) · [装配成员](../../.project-local/runs/be268a2d33/dify-local-pipeline-core-r3-1129/artifacts/runtime-manifest.json)
+
+### 2026-11-29 同一知识修订的 OpenMAIC 原生课堂（J5／X3／X8）
+
+<a id="openmaic-two-native-scenes-7cb"></a>
+
+在已保存课时和固定学习题对应的公开资料上，安装候选同字节的 `7cb31471` Core 与 Node worker 实际调用 OpenMAIC 1.3.0 场景构建器生成投影片和单选题。AAOS 原生课堂呈现固定材料。投影片切换到引用所在的第二步后保存，测验先比较错误选择，再提交修正的选择。不同 WebView2 和 Core 进程重新打开隔离库，读回同一材料版本、投影片第 2/2 步及唯一一条已提交作答。原始运行均正常退出，作答记录未写供体评分或自评。验收覆盖真实场景构建和 AAOS 原生课堂，完整上游播放器和真实学习掌握待验证。[两类场景及原始回执](../../.project-local/runs/be268a2d33/om-native-public-7cb-cold-r1/artifacts/two-scenes.json)
+
+### 2026-11-29 FastGPT 自定义索引和元数据按版本返回（J3／X6）
+
+<a id="fastgpt-dataset-selected-index"></a>
+
+FastGPT 产品下载和官方指南的 CSV 样本均在实际 `7cb31471` Core 返回原字节。指南样本的资料包含多列自定义索引。保存第二个索引的修订和数值、布尔、数组元数据为 v2，再存 v3。正式研究按所选 v2 索引定位固定答案，重启后读回原件和三个版本。v2 返回件经 FastGPT 原读取函数和 PapaParse 5.4.1 离线复读，仅选定的索引和元数据有语义变化。重新导入后第三次冷开仍一致。13 项定向测试和独立打包入口已通过。真实服务、向量检索、XLSX 和同步待验。[官方格式](https://doc.fastgpt.io/en/guide/dataset/template/) · [运行回执](../../.project-local/runs/be268a2d33/fastgpt-dataset-official-core-1129/artifacts/receipt.json) · [运行成员](../../.project-local/runs/be268a2d33/fastgpt-dataset-official-core-1129/artifacts/runtime-manifest.json) · [打包入口](../../.project-local/runs/be268a2d33/fastgpt-dataset-stage-contract-1129/artifacts/receipt.json)

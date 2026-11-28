@@ -98,10 +98,12 @@ EXCHANGE_FILES = (
     "shared/__init__.py", "shared/core_client.py", "app/adapters/anki_zotero.py",
     "scripts/ingest/affine_exchange.py",
     "scripts/ingest/confluence_exchange.py",
+    "scripts/ingest/dify_exchange.py",
     "scripts/ingest/anki_exchange.py", "scripts/ingest/anytype_exchange.py", "scripts/ingest/evernote_exchange.py",
     "scripts/ingest/appflowy_exchange.py", "scripts/ingest/appflowy_folder.cjs",
     "scripts/ingest/bear_exchange.py", "scripts/ingest/bookstack_exchange.py",
     "scripts/ingest/h5p_external_activity.py", "scripts/ingest/logseq_db_exchange.py",
+    "scripts/ingest/fastgpt_exchange.py",
     "scripts/ingest/git_snapshot.py", "scripts/ingest/joplin_exchange.py", "scripts/ingest/logseq_exchange.py",
     "scripts/ingest/logseq_outline.py", "scripts/ingest/logseq_parser.cjs", "scripts/ingest/notion_exchange.py",
     "scripts/ingest/maxkb_exchange.py", "scripts/ingest/obsidian_vault.py", "scripts/ingest/obsidian_sync.py",
@@ -112,7 +114,7 @@ EXCHANGE_FILES = (
     "scripts/ingest/weknora_exchange.py", "scripts/ingest/wikijs_exchange.py", "scripts/ingest/zotero_exchange.py", "scripts/ingest/zotero_public.py",
     "scripts/ingest/directory_batch.py", "scripts/runtime/dev.py", "pyproject.toml",
 )
-EXCHANGE_DISTRIBUTIONS = ("markdown-it-py", "mdurl", "defusedxml")
+EXCHANGE_DISTRIBUTIONS = ("markdown-it-py", "mdurl", "defusedxml", "pyyaml")
 
 # The detector's four repository-owned inputs are fixed identities, not a
 # directory search or a request-selected model. Updating them requires review.
