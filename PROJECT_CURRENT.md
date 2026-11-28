@@ -2,6 +2,8 @@
 
 界面评审使用融合 AionUi、DeepTutor 与 OpenMAIC 的统一暗黑工作区。[直接打开新版融合预览](.project-local/runs/be268a2d33/aaos-reference-source-led-20261127/工作区原型.html) · [效果图与设计包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference) · [界面冻结与展示决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127)
 
+1cba 独立后端已装配 BookStack。BookStack 同页修订后的两版 DeepTutor 练习可分别读回。Windows Core 意外中断后，同一任务能保留失败记录并显式重试。[1cba 后端包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#offline-backend-1cba-bookstack) · [同页两版练习](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-deeptutor-revision-practice) · [原任务恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-core-interrupted-job-recovery)
+
 BookStack 官方演示导出已通过 Core 导入、冷开、原 ZIP 返回和一处普通 HTML 段落写回。[BookStack 往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-portable-zip-demo)
 
 Logseq DB 原生快照已通过 Windows Core 和官方命令行往返。H5P 外部练习的固定版本草稿与外部作答可在本地续做。新样本的原知识和已审核纠错配对复测均为 4/4。48d6 独立后端更新包已重建，Outline、Logseq DB 和 H5P 观察在同一次隔离安装中通过实测。[Logseq DB](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return) · [H5P 本地观察](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-local-observation-record) · [配对复测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#workshop-paired-archive-retest) · [48d6 后端更新和实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-48d6-exchange)

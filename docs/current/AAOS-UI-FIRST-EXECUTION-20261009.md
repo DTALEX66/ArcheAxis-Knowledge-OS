@@ -5400,3 +5400,21 @@ Windows `693235d8` 的实际 Release Core 与确切源码适配器导入 Tana �
 匿名读取 BookStack 官方演示站的真实 v26.09.3 Portable ZIP。Windows Core 冷重开保留 1 本书、1 章和 6 页的原顺序，读回 20 个正文段落和选定文件原件。3 张图片、1 份本地附件和书籍封面逐字节一致，另一附件链接保留为外链元数据。探针首次把外链计入本地文件，续验在同一平滑关闭后的库检查原来的导入。
 
 保留第 1 版原 ZIP。把一处普通 HTML 段落改为第 2 版，重开后返回新 ZIP。独立核对只有 `data.json` 对应段落变化，其余 6 项顺序和字节一致。重导读回编辑，公开站没有接收回传，BookStack 应用恢复和同步待验证。新增入口已登记供下一份后端候选装配。[官方格式](https://github.com/BookStackApp/BookStack/blob/v26.09/dev/docs/portable-zip-file-format.md) · [Core 与返回文件回执](../../.project-local/runs/be268a2d33/x6-bookstack-exchange-20261128/return-receipt.json)
+
+### 2026-11-28 1cba 后端增量与随包 BookStack 读取（J3／J6）
+
+<a id="offline-backend-1cba-bookstack"></a>
+
+本地 1cba 更新包为 8,710,030 字节，SHA-256 `669d146a34538c5d5def0906e970d138692621dff286c4b24ade3946a6118f7a`。从 f405 在内存重建，独立读回全部 17,847 个运行文件。完整 ZIP 为 671,620,658 字节，SHA-256 `01142a38342f805d0718e7b1950ea16b03fe391bc8de5db9bfb64244c8b53f58`。48d6 增量计划为一新增、四替换，其中三个适配器的变化仅为导入顺序及空行。本轮随包 Python 与交换入口实际解析 BookStack v26.09.3 ZIP，读回 1 本书、1 章、6 页和 5 个包内资产。实际加载的 196 个运行文件逐项与清单相符。更新包实测覆盖独立后端的装配和客户端读取。正式 NSIS 与已有 48d6 隔离实装沿各自记录。[本地后端更新包](../../.project-local/runs/be268a2d33/offline-1cba-backend-update/artifacts/delivery/AAOS-Backend-0.6.14-Windows-x64-1cbaffaf-update.zip) · [完整重建](../../.project-local/runs/be268a2d33/offline-1cba-backend-update/artifacts/rebuilt-and-verified.json) · [随包 BookStack 客户端](../../.project-local/runs/be268a2d33/offline-1cba-bookstack-client/artifacts/packaged-bookstack.json)
+
+### 2026-11-28 BookStack 同页修订与 DeepTutor 成绩分版（J5／X7／X8）
+
+<a id="bookstack-deeptutor-revision-practice"></a>
+
+在官方 BookStack 导出的验收库副本，用相同页面和固定段落建立 v1 练习。保存本地练习说明为页面 v2 后，沿用旧授予被正式接口拒绝，未留下活动。新版本重新授予，由同一真实 DeepTutor worker 接受独立题目和脚本作答。v1 选择 B 判对，v2 新活动开始时零作答，选择 B 判错。冷重开后 v1 标记历史，v2 标记当前，两次判分各自保留，两个 Core 会话正常退出。材料段落来自该官方导出，编辑、题目和作答为本地测试，真人掌握另验。[同页两版练习回执](../../.project-local/runs/be268a2d33/bookstack-page-practice-1128/artifacts/journey.json)
+
+### 2026-11-28 Core 意外中断后的原任务恢复（J6／X5）
+
+<a id="windows-core-interrupted-job-recovery"></a>
+
+用 Windows release Core，以及 48d6 清单匹配的解释器和文字 Worker，在隔离库保存一份普通文档并导入双行中英测试原件。探针在 Worker 已接收转换请求时暂停该次转换，实测 Core 返回第 1 次任务为 running。随后只终止该探针持有的 Core 进程。新进程把原任务第 1 次标为 `failed`，原因 `interrupted Core attempt`，没有发布半成品。重放旧执行 ID 只读回失败。新执行 ID 在同一任务上完成第 2 次，三份产物的字节摘要均符合。另一个冷启动核回原件、已保存的普通文档、三份产物、转换和来源锚点。库中仍只有两次执行。第一个进程按预期退出 1，两个后续进程正常退出 0。范围为有意中断的真实 Core 恢复和同任务重试。[真实进程与恢复回执](../../.project-local/runs/be268a2d33/x5-interrupted-core-1128/artifacts/interrupted-conversion.json)

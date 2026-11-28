@@ -311,6 +311,14 @@
   },
   "aaos_observations": [
     {
+      "id": "windows_1cba_packaged_bookstack_public_demo",
+      "kind": "SEALED_RUNTIME_BOOKSTACK_CLIENT_ACTUAL_PARSE",
+      "receipt": ".project-local/runs/be268a2d33/offline-1cba-bookstack-client/artifacts/packaged-bookstack.json",
+      "sha256": "1f1b632c7c65d818a5a79318c1b05cafad9d9f17790dacfd5fc845c8a96de78b",
+      "source_url": "https://demo.bookstackapp.com/books/bookstack-demo-site/export/zip",
+      "qualification": "Actual bundled Python and sealed dispatcher read the official BookStack v26.09.3 reference archive. Eight entities and original bytes of five assets. The loaded 196 runtime members match the candidate manifest. Core business writeback and packaged client parsing keep separate evidence."
+    },
+    {
       "id": "bookstack_public_demo_zip_core_roundtrip",
       "kind": "BOOKSTACK_OFFICIAL_PORTABLE_ZIP_CORE_COLD_AND_BOUNDED_EDIT_RETURN",
       "receipt": ".project-local/runs/be268a2d33/x6-bookstack-exchange-20261128/return-receipt.json",
@@ -3584,7 +3592,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Exact Windows 7bca Core and the pinned source adapter. The 48d6 installed candidate manifest binds the equivalent Core. BookStack enters the next staging run."
+        "qualification": "7bca Windows Core and pinned source adapter for Core roundtrip. Sealed 1cba backend interpreter and dispatcher also read the fixed official ZIP. Installed BookStack operation remains separate."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
