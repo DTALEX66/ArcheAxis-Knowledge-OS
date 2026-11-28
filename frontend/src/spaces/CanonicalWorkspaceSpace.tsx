@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, LearningItemsDto } from "../api/generated/core-contract";
 import { coreFailureReason } from "../presentation/labels";
+import type { ObjectReference } from "../api/generated/research-contract";
 import type { SpaceId } from "./spaces";
 import { LocalDocumentSearch } from "../components/LocalDocumentSearch";
 import { workspaceReviews } from "../presentation/workspaceReview";
@@ -10,9 +11,10 @@ import { AaosIcon } from "../components/AaosIcon";
 import "./stitch-workbench.css";
 
 /** Stitch workbench presentation; existing Core readbacks remain the only source. */
-export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onReviewItem }: {
+export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenReference, onReviewItem }: {
   onNavigate: (space: SpaceId) => void;
   onOpenDocument?: (id: string) => void;
+  onOpenReference?: (reference: ObjectReference, expectedDocumentSha: string) => void;
   onReviewItem?: (key: string) => void;
 }) {
   const searchOptions = useRef<HTMLDetailsElement>(null);
@@ -68,7 +70,12 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onReviewIt
       </div>
     </header>
 
-    <details ref={searchOptions} className="stitch-workbench-search"><summary>搜索本地文档</summary><LocalDocumentSearch onOpenDocument={onOpenDocument}/></details>
+    <details ref={searchOptions} className="stitch-workbench-search"><summary>搜索本地文档</summary><LocalDocumentSearch
+      onOpenDocument={onOpenDocument}
+      onOpenResult={onOpenReference && (row => onOpenReference(
+        { kind: "document", document_id: row.document_id, version: row.version }, row.content_sha256
+      ))}
+    /></details>
     {state ? <div className="stitch-workbench-status"><p role={failed ? "alert" : "status"}>{state}</p>{failed ? <button type="button" onClick={() => setRetry(value => value + 1)}>重新读取工作区</button> : null}</div> : null}
     {empty ? <p className="stitch-workbench-empty">尚无已保存文档或学习条目。导入资料、新建笔记后，再从这里继续。</p> : null}
 
