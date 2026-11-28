@@ -5190,3 +5190,11 @@ Owner 在对话中确认了无配对正文的 AppleDouble 成员应在本样本�
 独立后端采用 f405 完整基础 ZIP 加 e389 更新 ZIP。更新包 939,049 字节，SHA-256 `9eac3c4a8569a2a72b25f08ce0135b240a5dbbc1581f4fbc802395b6398c86f1`，GitHub 草稿附件 `802507272` 的字节和摘要一致。使用包内脚本在内存完整重建，671,387,658 字节，SHA-256 `a61ae045ef92f0b9103554767b33b2ef65ab74cde89a4c1a8a5cf96e5e12bf66`，重开逐项核对 17,806 个载荷成员。主机只保存基础和更新 ZIP，遵循既有留存复核线。回执 `e389-delta-readback/artifacts/reconstructed.json`。[后端更新 ZIP](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/untagged-fc5af239054d1062fba7/AAOS-Backend-0.6.14-Windows-x64-e38957a5-update.zip)
 
 GitHub 草稿安装器附件 `802539157` 已上传，远端字节数和 SHA-256 与实物一致。[下载 0.1.00 安装器](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/untagged-fc5af239054d1062fba7/ArcheAxis.Knowledge_0.1.00_x64-setup-e38957a5.exe)
+
+### 2026-11-28 指定原题与 Trilium 文件往返（J5／X3、J3／X6）
+
+<a id="openmaic-selected-question-and-trilium"></a>
+
+**OpenMAIC 指定原题。** 在既有人工创建场景接口增加 `source_question`，按已保存的 DeepTutor 题目快照生成恰好一个课堂题目。Core 校验题目摘要、引用资料与提交时的题目版本，然后把原题干、选项、标准答案和解析映射至原有离线构建器。大纲建议可留档，场景题数由实际选题决定。用官方 DeepTutor 公开题库，Windows Release Core `af2a000be563652e767069c605cb6947d4bdb91b8db48228f36db3174d642c0d` 验证八次 HTTP 请求。机器调用返回 403，人工选择得到一题，选项 2／3／4、答案 A／B 和解析与原件逐字段一致。关闭 Node 后冷开，场景、引用及课程投影相同。重复请求读取原回执。两次 Core 正常退出。回执 `om-selected-guide-core-real/artifacts/selected-question.json`，SHA-256 `df25b45311d97e31cb7aca557690935192bb44bccf1d5f7a561c0e5bcebab778`。原始构建命令退出 0，当时 Trilium 文件还在编辑，外层源码指纹复核失效。写入稳定后用同一正式构建命令确认可执行文件及源码指纹，见 `om-selected-question-core-sealed/artifacts/execution.json`。实际模型自行出题仍沿前节的 422 回执追踪。
+
+**Trilium 普通列表。** 正式 `v0.107.0` 供体仓库内格式 2 演示 ZIP 的 SHA-256 为 `b0ba2300c83909cd32aa63e9718af05386c12bb2b638b65c0e44d196c88d49d3`。Windows `f405d7be` Core 与确切源码客户端保存整个 ZIP 及其中选定的 HTML，将普通列表写入可编辑文档。固定文档第 1 版导出可逐字节复现输入。修改第二项保存第 2 版后，导出 ZIP 仅选定的 HTML 成员变化，另外 248 项及原生元数据保持相同。重导并冷开后原笔记 ID、版本和内容匹配，四次 Core 正常退出。前两次独立 ZIP 检查工具未启动，随后用 .NET 核对实际 ZIP，在原副本上完成其余动作。范围为原有条目中的纯文本编辑，Trilium 应用内读取单独验收。提交前只整理了客户端与用例的文末空行和 Git 行尾，回执保留实际运行文件摘要。回执 `x6-trilium-demo-0107-core-20261128/artifacts/trilium-zip-roundtrip-final.json`，SHA-256 `364d4b46b11f34f9ffb571c9fc36dabb58268185b380a3b70164bca06324a822`。[官方演示 ZIP](https://github.com/TriliumNext/Trilium/blob/d83d7151f1c6d4292be88d8d34008f409b252f7f/apps/server/src/assets/db/demo.zip)

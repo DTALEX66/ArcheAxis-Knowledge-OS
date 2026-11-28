@@ -1092,6 +1092,8 @@ When `course.general` is present, the backend stager copies the course contracts
 
 `POST /api/v1/courses/{id}/render` accepts the stored `artifact_id`. The lesson’s `frontmatter.knowledge_ids` references course components. The response’s `course.bindings` maps each `component_id` to the Core `knowledge_id`, `knowledge_version`, `source_id` and `source_revision`. The response’s `canonical_bindings_verified` is set after Core checks current bindings. The derived lesson can be saved through the ordinary document API.
 
+To reuse an existing DeepTutor choice question as an OpenMAIC quiz, post to `/api/v1/courses/openmaic/scenes` with `create_request_id`, `source_question` and `request`. The `source_question` object contains `document_id`, `version` and `content_sha256` for the saved question. In `request`, select the `quiz` outline type and omit `source` and `content`. Core verifies the selected question and its material reference, then maps the stored prompt, options, key and explanation into one scene question. A new candidate requires the selected question to remain current through the commit. An exact retry can read a stored result without dispatching Node. The response reports `source_derivation: core_mapped_question_snapshot`. A suggested outline count remains part of the outline record. Once persisted, the actual count comes from the scene. Caller-authored and model-generated scenes retain their existing request forms. [Public guide validation](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-selected-question-and-trilium)
+
 ## 27. Anki package and edited field exchange
 
 The note type and field writeback regression runs with `python -m pytest tests/test_anki_apkg_readback.py -k edited_field_export -q`.
@@ -1323,3 +1325,14 @@ $env:ARCHEAXIS_OCR_ENGINE = 'tesseract'
 ```
 
 The subsequent source worker also supports the registered local RapidOCR provider. Choose `rapidocr` in `ARCHEAXIS_OCR_ENGINE` to use it directly. With `auto`, Tesseract is tried first. If the worker interpreter lacks the RapidOCR package, the worker invokes the declared compatible Python in isolation and sends the image through standard input. It loads the three existing model files selected in the capability registry. The job's loss receipt includes the actual engine, runtime, Python version and input digest. When the registered runtime or a model is missing, the job reports the unavailable resource. The 0.1.00 download has the earlier worker. [RapidOCR 1.4.4 distribution and Python support](https://pypi.org/project/rapidocr-onnxruntime/1.4.4/)
+
+## 40. Trilium format-version 2 ZIP lists
+
+The source exchange CLI accepts an exact HTML member path from a native Trilium ZIP. It saves the complete ZIP and the chosen HTML source through Core before projecting one plain list. Export takes the workspace document ID and explicit version. Version 1 returns the original archive bytes. After a text-only edit of existing list items, the returned ZIP keeps the native metadata and all other member contents. The destination must be a new file.
+
+```powershell
+python -m scripts.ingest.trilium_exchange --core http://127.0.0.1:42127 import .\demo.zip --member 'root/Trilium Demo/Inbox/Grocery list for today.html'
+python -m scripts.ingest.trilium_exchange --core http://127.0.0.1:42127 export --document $documentId --version 2 --output .\demo-edited.zip
+```
+
+Use the normal Core human session for the selected workspace. The staging inventory registers the same client under `start-backend.cmd exchange trilium`. The source qualification used the official `v0.107.0` demo with a Windows release Core. Changes to note structure, metadata, attributes or links have independent acceptance. [Exact acceptance scope](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-selected-question-and-trilium)

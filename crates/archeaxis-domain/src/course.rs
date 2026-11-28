@@ -379,6 +379,7 @@ pub struct OpenMaicPending {
     workspace_id: String,
     input_sha256: String,
     create_request_id: String,
+    question_reuse: bool,
 }
 
 /// Repeated requests return the first saved document without running a worker.
@@ -390,6 +391,89 @@ pub enum OpenMaicPreparation {
 
 fn openmaic_invalid(message: &'static str) -> crate::document::Error {
     crate::document::Error::Invalid(message)
+}
+
+const OPENMAIC_REUSED_QUESTION: &str = "core_mapped_question_snapshot";
+
+fn project_question(
+    question: crate::provider_question::Question,
+) -> Result<Value, crate::document::Error> {
+    let kind = match question.question_type.as_str() {
+        "choice" | "single_choice" | "multiple_choice" | "mcq" | "true_false" | "单选"
+        | "单选题" | "判断" | "判断题" => "single",
+        "multi_choice" | "multiple_select" | "多选" | "多选题" => "multiple",
+        _ => {
+            return Err(openmaic_invalid(
+                "only stored choice questions can be reused",
+            ));
+        }
+    };
+    let mut aliases = BTreeMap::new();
+    let fold = |text: &str| {
+        text.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_uppercase()
+    };
+    for (key, label) in &question.options {
+        for alias in [
+            fold(key),
+            fold(label),
+            fold(&format!("{key}. {label}")),
+            fold(&format!("{key}) {label}")),
+        ] {
+            if aliases.insert(alias, key).is_some_and(|owner| owner != key) {
+                return Err(openmaic_invalid("ambiguous stored choice options"));
+            }
+        }
+    }
+    let correct = fold(&question.correct_answer);
+    let explicit_key = |part: &str| aliases.get(part).copied().filter(|key| fold(key) == part);
+    let multi = if kind == "multiple" {
+        correct
+            .split(|c: char| c.is_whitespace() || ",;，；".contains(c))
+            .filter(|part| !part.is_empty())
+            .map(explicit_key)
+            .collect::<Option<Vec<_>>>()
+            .or_else(|| {
+                correct
+                    .split("")
+                    .filter(|part| !part.is_empty())
+                    .map(explicit_key)
+                    .collect()
+            })
+    } else {
+        None
+    };
+    let whole = aliases.get(&correct).copied();
+    if let (Some(key), Some(multi)) = (whole, &multi)
+        && multi.as_slice() != [key]
+    {
+        return Err(openmaic_invalid("ambiguous stored choice answer"));
+    }
+    let answer = whole
+        .map(|key| vec![key])
+        .or(multi)
+        .ok_or(openmaic_invalid(
+            "stored choice answer is not mapped to option keys",
+        ))?;
+    let options: Vec<_> = question
+        .options
+        .iter()
+        .map(|(key, label)| json!({"value":key,"label":label}))
+        .collect();
+    let item = json!({"id":question.question_id,"question":question.question,"type":kind,
+        "options":options,"answer":answer,"hasAnswer":true,"analysis":question.explanation});
+    if options.len() < 2
+        || answer.is_empty()
+        || answer.iter().collect::<BTreeSet<_>>().len() != answer.len()
+        || openmaic_question_defect(&item).is_some()
+    {
+        return Err(openmaic_invalid(
+            "stored choice question is outside the classroom format",
+        ));
+    }
+    Ok(item)
 }
 
 fn openmaic_token(value: &str) -> bool {
@@ -921,7 +1005,9 @@ fn openmaic_receipt(
         };
     json!({"document":document,"candidate_document_status":candidate_status,
         "source_snapshot_status":openmaic_material_status(conn, material),
-        "source_derivation":"client_declared_unverified",
+        "source_derivation":if stored["source_derivation"] == OPENMAIC_REUSED_QUESTION {
+            OPENMAIC_REUSED_QUESTION
+        } else { "client_declared_unverified" },
         "contract_version":contract_version,"projection":projection,"render":render})
 }
 
@@ -932,6 +1018,7 @@ fn openmaic_existing(
     frame: &str,
     input_sha256: &str,
     material: &crate::provider_material_grant::Snapshot,
+    question_reuse: bool,
 ) -> Result<Option<Value>, crate::document::Error> {
     let id = openmaic_scene_document_id(create_request_id);
     let exists: bool = conn.query_row(
@@ -952,6 +1039,7 @@ fn openmaic_existing(
         || saved["create_request_id"] != create_request_id
         || saved["request_frame"] != frame
         || saved["input_sha256"] != input_sha256
+        || (saved["source_derivation"] == OPENMAIC_REUSED_QUESTION) != question_reuse
     {
         return Err(openmaic_invalid(
             "OpenMAIC create request ID conflicts with another document",
@@ -1051,6 +1139,38 @@ pub fn prepare_openmaic_scene(
     create_request_id: &str,
     request: &Value,
 ) -> Result<OpenMaicPreparation, crate::document::Error> {
+    prepare_openmaic_scene_mode(conn, create_request_id, request, false)
+}
+
+/// Compile a human-selected question Document to the existing offline worker
+/// frame. One selected snapshot contributes exactly one question.
+pub fn prepare_openmaic_question_scene(
+    conn: &mut Connection,
+    create_request_id: &str,
+    mut request: Value,
+    snapshot: &crate::provider_material_grant::Snapshot,
+) -> Result<(Value, OpenMaicPreparation), crate::document::Error> {
+    if request["outline"]["type"] != "quiz"
+        || request.get("source").is_some()
+        || request.get("content").is_some()
+    {
+        return Err(openmaic_invalid(
+            "a selected quiz question supplies the source and content",
+        ));
+    }
+    let selected = crate::provider_question::classroom_question(conn, snapshot)?;
+    request["source"] = json!(snapshot);
+    request["content"] = json!({"questions":[project_question(selected)?]});
+    let prepared = prepare_openmaic_scene_mode(conn, create_request_id, &request, true)?;
+    Ok((request, prepared))
+}
+
+fn prepare_openmaic_scene_mode(
+    conn: &mut Connection,
+    create_request_id: &str,
+    request: &Value,
+    question_reuse: bool,
+) -> Result<OpenMaicPreparation, crate::document::Error> {
     let (frame, input_sha256, material) = openmaic_frame(create_request_id, request)?;
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     if let Some(receipt) = openmaic_existing(
@@ -1060,6 +1180,7 @@ pub fn prepare_openmaic_scene(
         &frame,
         &input_sha256,
         &material,
+        question_reuse,
     )? {
         tx.commit()?;
         return Ok(OpenMaicPreparation::Existing(receipt));
@@ -1076,6 +1197,7 @@ pub fn prepare_openmaic_scene(
         workspace_id,
         input_sha256,
         create_request_id: create_request_id.to_owned(),
+        question_reuse,
     }))
 }
 
@@ -1131,6 +1253,9 @@ pub fn commit_openmaic_scene_with(
         ));
     }
     openmaic_material_current(&tx, &material)?;
+    if pending.question_reuse {
+        crate::provider_question::classroom_question(&tx, &material)?;
+    }
     if !archeaxis_store_sqlite::capability_settings::is_enabled(&tx, OPENMAIC_CAPABILITY)? {
         return Err(openmaic_invalid("OpenMAIC capability is disabled"));
     }
@@ -1143,6 +1268,7 @@ pub fn commit_openmaic_scene_with(
         &frame,
         &input_sha256,
         &material,
+        pending.question_reuse,
     )? {
         tx.commit()?;
         return Ok(existing);
@@ -1164,7 +1290,7 @@ pub fn commit_openmaic_scene_with(
         "contract": projection,
         "render": render,
         "source_snapshot_status_at_commit": "current",
-        "source_derivation": "client_declared_unverified",
+        "source_derivation": if pending.question_reuse { OPENMAIC_REUSED_QUESTION } else { "client_declared_unverified" },
         "rendering_authorized": false,
         "human_review_required": true,
     });

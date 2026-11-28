@@ -160,6 +160,7 @@ pub(super) async fn from_knowledge(
 pub(super) struct OpenMaicSceneBody {
     create_request_id: String,
     request: Value,
+    source_question: Option<archeaxis_domain::provider_material_grant::Snapshot>,
 }
 
 /// The persisted candidate as a client reads it. `contract_version`, `projection`
@@ -170,7 +171,7 @@ fn openmaic_receipt_response(receipt: &Value, worker_invoked: bool) -> Response 
         "worker_invoked":worker_invoked,"document":receipt["document"],
         "candidate_document_status":receipt["candidate_document_status"],
         "source_snapshot_status":receipt["source_snapshot_status"],
-        "source_derivation":"client_declared_unverified","human_review_required":true,
+        "source_derivation":receipt["source_derivation"],"human_review_required":true,
         "rendering_authorized":false,"answer_secrecy":"not_established",
         "contract_version":receipt["contract_version"],
         "projection":receipt["projection"],"render":receipt["render"]}))
@@ -214,11 +215,18 @@ pub(super) async fn create_openmaic_scene(
     // candidate remains readable without a configured or enabled provider.
     let admission = runtime.executor.openmaic_admission_generation().await;
     let lookup_id = create_request_id.clone();
-    let lookup_request = request.clone();
-    let prepared = match runtime
+    let (request, prepared) = match runtime
         .executor
         .store()
-        .submit_wait(move |conn| course::prepare_openmaic_scene(conn, &lookup_id, &lookup_request))
+        .submit_wait(move |conn| match body.source_question {
+            Some(snapshot) => {
+                course::prepare_openmaic_question_scene(conn, &lookup_id, request, &snapshot)
+            }
+            None => {
+                let prepared = course::prepare_openmaic_scene(conn, &lookup_id, &request)?;
+                Ok((request, prepared))
+            }
+        })
         .await
     {
         Ok(Ok(prepared)) => prepared,

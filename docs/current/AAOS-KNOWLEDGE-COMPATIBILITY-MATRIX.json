@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "trilium_v0107_demo_zip": {
+      "url": "https://github.com/TriliumNext/Trilium/blob/d83d7151f1c6d4292be88d8d34008f409b252f7f/apps/server/src/assets/db/demo.zip",
+      "boundary": "Official v0.107.0 distribution source includes a ZIP labelled exporter 0.106.1 and format version 2. This fixture identifies the native inputs. Application execution is tracked separately.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_PUBLIC_FIXTURE_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "git_archive": {
       "url": "https://git-scm.com/docs/git-archive",
       "boundary": "Native ZIP from a commit or tag stores its commit ID in the archive comment. A tree alone does not bind a commit.",
@@ -281,6 +288,13 @@
       "receipt": ".project-local/runs/be268a2d33/x6-canvas-link-roundtrip-f405-20261128/artifacts/canvas-link-roundtrip.json",
       "sha256": "73edf0c2ab464fd024f7486c7e4d658165fe1c8174fb62df081464632293e91f",
       "qualification": "Pinned upstream Joplin three-node fixture. Windows f405 Core preserved the link node URL, native ID, geometry and node order after a text-only edit, native export and new import with a second canvas.structure job. Twenty-one cold reads matched. External applications and the link destination were not opened."
+    },
+    {
+      "id": "trilium_v0107_plain_list_core_return",
+      "kind": "OFFICIAL_TRILIUM_ZIP_TO_RELEASE_CORE_PLAIN_LIST_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/x6-trilium-demo-0107-core-20261128/artifacts/trilium-zip-roundtrip-final.json",
+      "sha256": "364d4b46b11f34f9ffb571c9fc36dabb58268185b380a3b70164bca06324a822",
+      "qualification": "One plain HTML list in the official native ZIP. The source client and Windows f405 Core imported, edited, exported and re-imported it. Four Core sessions closed normally and independent .NET readback found one changed HTML member among 249 entries. Trilium itself is tracked by a separate receipt."
     },
     {
       "id": "public_obsidian_vault_four_notes",
@@ -3442,19 +3456,19 @@
       "inherited_stage": "K4",
       "inherited_route": "笔记/属性/关系/脚本保全待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. A selected plain HTML list from the official format-version 2 ZIP is editable and can be returned in a native file. Trilium application, general notes, tags, links and scripts have separate acceptance.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "The official archive was read as bytes. Native application consumption is separately tracked.",
+        "format_or_api_version": "Trilium ZIP metadata format 2",
+        "version_basis": "trilium_v0107_demo_zip; !!!meta.json labels the exporter 0.106.1; original ZIP SHA-256 b0ba2300c83909cd32aa63e9718af05386c12bb2b638b65c0e44d196c88d49d3."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Windows release Core f405d7be plus the exact later Trilium source client. The base candidate manifest binds Core only for this exercise. No installed host was used."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3483,17 +3497,65 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "plain_html_list_zip",
+          "axis": "exchange",
+          "official_sources": ["trilium_v0107_demo_zip"],
+          "requirement": "从正式 ZIP 固定选中的普通列表来源，修改原有条目后导出副本，核对其他成员、版本和回读。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "trilium_v0107_plain_list_core_return",
+              "source_version": "Trilium ZIP format 2, official v0.107.0 demo labelled exporter 0.106.1",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "33a8abd3c2939498350a4c4380246dbaf5aa97fce55b782407021c67396a040c",
+              "consumer": "Exact source adapter plus stock Windows f405 Core. Core patch hash and base manifest describe the compiled binary, with the separately identified client run from source.",
+              "restart": "Four normal Core exits. Original and edited document versions and the returned note reread.",
+              "export": "Unchanged version returns the original ZIP. Edited output changes only the selected HTML member and retains the rest of the member contents and order.",
+              "loss_report": "Existing item text only. Rich markup, list restructuring, properties, links and clone handling are outside the edited projection."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "trilium_v0107_plain_list_core_return",
+              "source_version": "Official Trilium v0.107.0 demo ZIP, format 2, labelled exporter 0.106.1",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "33a8abd3c2939498350a4c4380246dbaf5aa97fce55b782407021c67396a040c",
+              "consumer": "Source client with release f405 Core. Base manifest binds Core. Client SHA identifies the independently executed source.",
+              "restart": "Current and prior versions as well as returned note read back through Core.",
+              "export": "Only the selected HTML member changes after editing. Unedited ZIP is byte-identical.",
+              "loss_report": "Plain existing list item text only."
+            }
+          ],
+          "losses": "Whole ZIP and selected HTML preserved; only one plain list is projected."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "trilium_v0107_plain_list_core_return",
+              "source_version": "Official Trilium v0.107.0 demo ZIP, format 2, labelled exporter 0.106.1",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "33a8abd3c2939498350a4c4380246dbaf5aa97fce55b782407021c67396a040c",
+              "consumer": "Source client with release f405 Core. Base manifest binds Core. Client SHA identifies the independently executed source.",
+              "restart": "Current and prior versions as well as returned note read back through Core.",
+              "export": "Only the selected HTML member changes after editing. Unedited ZIP is byte-identical.",
+              "loss_report": "Plain existing list item text only."
+            }
+          ],
+          "losses": "Only existing item text changes; other members and metadata are preserved. Application readback is recorded separately."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -3511,7 +3573,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

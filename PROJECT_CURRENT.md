@@ -6,6 +6,8 @@ Logseq 文件型 Org 附件、DeepTutor 多选判分和知识修订后四处引�
 
 JSON Canvas 链接返回、课件停用恢复、OpenMAIC 离线复用和真实模型未通过的原因见[实际消费与教学回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#canvas-course-recovery-and-openmaic-quiz)。
 
+OpenMAIC 按已保存题目版本复用原题、Trilium 原生 ZIP 普通列表的结果见[指定原题与 Trilium 文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-selected-question-and-trilium)。
+
 现有界面按 Owner 11 月 27 日的决定冻结。后续布局融合 AionUi、DeepTutor 与 OpenMAIC 的实际画面，独立原型统一使用暗黑底色。[界面冻结与设计依据](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127) · [独立原型交付](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference)
 
 思源单文档已走通块编辑、原生副本导出、官方解析库读回与返回 AAOS。可下载的 Windows 交换客户端、适用版本及同轮模型错答案例的待审核状态见[思源往返和知识候选实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。

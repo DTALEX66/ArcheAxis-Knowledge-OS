@@ -18,6 +18,7 @@ FORMATS = {
     "notion": "notion_exchange",
     "obsidian": "obsidian_vault",
     "siyuan": "siyuan_exchange",
+    "trilium": "trilium_exchange",
     "zotero": "zotero_exchange",
 }
 
