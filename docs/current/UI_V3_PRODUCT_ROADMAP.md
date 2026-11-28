@@ -1,5 +1,17 @@
 # 当前 UI 设计与历史路线图
 
+> **现行导航**：执行范围和主题读取 [活动指针](AAOS-ACTIVE-EXECUTION.json)，实际结果读取 [唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)。页面职责沿 [PAGE-PLAN](../taskpacks/aaos-ui-first-20261009/PAGE-PLAN.csv) 保留。
+
+## 当前设计来源
+
+- SUP-037 将 [AionUi、DeepTutor 与 OpenMAIC 融合工作区](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 设为正式布局。
+- 全界面默认暗黑（`black`），可切换纯白（`white`）。两种主题共用布局和交互，各自采用全局一致的中性色。主题切换只更新前端宿主资源，不更改 Core 配置或知识数据。
+- 标题栏 [最新版矢量标志](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) 随 SUP-038 生效。
+
+## 历史视觉与路线说明（原日期与证据范围保留）
+
+以下整段保留此前路线描述；其中“当前”“最高视觉依据”“两套主题”与正式Avalonia回读等措辞仅对原历史阶段有效，不覆盖上面的当前设计。旧阶段计划不自动执行。
+
 > **2026-10-28 导航说明**：本文件在 [路径身份路由](AAOS-AUTHORITY-ROUTES.json) 中为 `LIVE_NAVIGATION`，不是独立进度或执行授权。当前主题规则读取 [活动指针](AAOS-ACTIVE-EXECUTION.json) 的 `theme_policy`：新用户或无效偏好默认 `cosmic`，已有有效偏好保留，五主题仍可切换。下列 2026-10-09／10 的暂停、默认 `blueprint` 与主题定位保留为当时记录，已不作为当前状态；执行控制与实际进度只读活动指针及其唯一执行记录。
 
 > **2026-10-10 路由修正**：产品PAUSED_BY_OWNER；本轮仅治理维护，六项增量冻结。旧路线和下一队列不是恢复指令。先查 [路径身份路由](AAOS-AUTHORITY-ROUTES.json) 与活动指针；当前事实使用最新分域回执。
@@ -8,16 +20,12 @@
 > 当前新布局、架构和其余产品界面按新任务执行；默认 `blueprint`，配套 `blueprint-light`，旧 `black` / `white` / `cosmic` 仅为额外配色主题。五主题共用新布局、组件状态及统一语义颜色；一个主题内部的按钮、菜单、侧栏与正文保持一致。主题不更改 Core 配置或知识数据。
 > 平台指令优先；平台范围内用户当前明确决定优先于项目旧描述。此文档同步不授予 commit、push、merge、发布、私人账户/会话访问或恢复暂停的云端任务权限；本机资源索引不是云端权限。
 
-## 当前设计来源
+### 2026-10-09 至 2026-10-28 设计来源（历史）
 
 - 新22页参考、tokens与资产来源通过 [UI任务包](../taskpacks/aaos-ui-first-20261009/README.md) 和来源登记核对，页面职责以 [PAGE-PLAN](../taskpacks/aaos-ui-first-20261009/PAGE-PLAN.csv) 承接。
 - 五域布局和语义页面按新任务实施；普通文档、Tiptap与Core逻辑复用，历史hash兼容不作为新默认布局。
 - 新用户或无效偏好默认 `cosmic`，保留有效已存偏好；`blueprint`、`blueprint-light`、`black`、`white` 与 `cosmic` 均可切换。五主题共用新布局、组件状态、页面密度和缩放规则，按钮、菜单、侧栏及正文用统一语义颜色。主题切换只更新前端宿主资源，不更改 Core 配置或知识数据。
 - B10/Aurora/Archive Desk/Liquid Glass 是历史参考，不是默认主题或当前新布局权威。当前任务尚未接通的页面明示不可用；不把22页意图、原型演示内容或截图当产品完成度。
-
-## 历史视觉与路线说明（原日期与证据范围保留）
-
-以下整段保留此前路线描述；其中“当前”“最高视觉依据”“两套主题”与正式Avalonia回读等措辞仅对原历史阶段有效，不覆盖上面的当前设计。旧阶段计划不自动执行。
 
 - 当前正式轨道（2026-10-08 更正）：Tauri 2 + React/TypeScript/Vite 宿主（`frontend/`、`src-tauri/`）＋ Rust Core 唯一 SQLite/CAS 写者；依据 `DECISION_SUPERSESSION_LEDGER.yaml` SUP-021 → SUP-022（2026-10-04 业主裁决）与根 `AGENTS.md` §6。本文件此前写"当前正式轨道：C#/Avalonia 桌面壳；React/Tauri 只作 legacy"，那是 SUP-021 时代的读法，保留于此作为更正记录，不再作为当前结论。
 - 正式桌面入口：`src-tauri/tauri.conf.json`；`apps/ArcheAxis.Desktop/`（C#/Avalonia）为冻结行为/组件供体；`desktop/` 是独立恢复入口（标识 `com.archeaxis.workspace.recovery`）；legacy `/workspace` 产品页返回 410，仅保留兼容 API

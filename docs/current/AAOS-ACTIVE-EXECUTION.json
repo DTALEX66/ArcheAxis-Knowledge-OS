@@ -2269,8 +2269,8 @@
     "selected_source": "workspace/intake/20261101-positioning-loop-update/SOURCE-BINDING.json"
   },
   "execution_priority_overlay": {
-    "current_order_ref": "#/execution_control/owner_priority_20261030/order",
-    "historical_order_note": "The dated order below is superseded for current execution by owner_priority_20261030; UI implementation remains paused",
+    "current_order_ref": "#/owner_scope_current/latest_execution_overlay",
+    "historical_order_note": "The dated order below records the 2026-10-21 Stitch phase. Follow the current order reference for successor decisions.",
     "id": "OWNER-STITCH-FULL-UI-PARALLEL-INTEGRATION-20261021",
     "source": "docs/current/AAOS-FRONTEND-FIRST-EXECUTION-OVERLAY-20261019.md",
     "owner_decided_at": "2026-10-21",
@@ -2280,7 +2280,7 @@
       "PARALLEL_STITCH_UI-P01..UI-P24_AND_BE-P01..BE-P15",
       "SAME_CANDIDATE_CL-01..CL-07_AND_J1..J6_AND_QUALIFIED_DELIVERY"
     ],
-    "role": "Current execution order and acceptance slices; original task IDs retained; no second progress ledger",
+    "role": "Dated 2026-10-21 execution order and acceptance slices; original task IDs retained",
     "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
     "boundary": "All existing business pages and shared UI follow received Stitch design and connect real consumers in parallel. Preserve Rust sole SQLite/CAS writer, existing renderers, ordinary-save policy, five themes and valid preferences, LM Studio route, freeze/data/paid-call/release boundaries. Historical frontend-only and backend-first orders are superseded; no completion claim.",
     "design_ref": "docs/current/AAOS-STITCH-UI-INTEGRATION-20261021.md",

@@ -5520,3 +5520,9 @@ Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目
 <a id="owner-vector-brand-production-readback"></a>
 
 按 SUP-038 核对 Owner 指定目录，源文件和项目中的完整横版母版逐字节一致。融合标题栏已改用该母版，两种主题共用同一文件并以黑白显示。此前 8580 原生回执中的 PNG 属于当时的构建。[现行品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)
+
+`07bafdeb` 的 21 项定向前端测试通过，干净源码构建通过类型检查和 Vite 打包。Edge 从同一实际产物读回两主题文件，均为 18,083 字节及品牌规范登记的 SHA-256，实际显示尺寸均为 148 × 43.5 CSS 像素。[干净构建](../../.project-local/runs/be268a2d33/8587d83a91c8/artifacts/frontend-build.json) · [Edge 读回](../../.project-local/runs/be268a2d33/fusion-vector-brand-browser-verified-1128/artifacts/browser-brand.json)
+
+同提交的正式 Windows `0.1.00` 宿主已构建并在私有 Windows 桌面实测 WebView2。EXE 为 49,966,592 字节，SHA-256 `9777c28282ab1eaf3096ea5c6d28f5a9c05d7e732fa0c3b5e73f2eeb162f8e42`。双主题逐字节读回同一原始 SVG，同一位置的 771 个明暗笔画像素完全重合，宿主与 Core 正常退出。保留复核和独立封存均通过。本次证实原生宿主和显示，最新 NSIS、同候选安装生命周期与全量精确提交 CI 仍待验证。[宿主](../../.project-local/runs/be268a2d33/fusion-logo-host-07bafdeb/artifacts/native-host/host.json) · [暗黑实图](../../.project-local/runs/be268a2d33/fusion-logo-native-07bafdeb/artifacts/observed/black.png) · [纯白实图](../../.project-local/runs/be268a2d33/fusion-logo-native-07bafdeb/artifacts/observed/white.png) · [独立封存](../../.project-local/runs/be268a2d33/fusion-logo-native-seal-07bafdeb/artifacts/original-svg-native-seal.json)
+
+权威核对覆盖项目根入口、活动指针、现行交接、产品身份与 V3、Owner 决定、命名契约、UI 合同和路线图。当前执行沿后继决定，10 月的暂停、五主题和 Stitch 布局各随历史记录保留。开发用 OpenViking 服务恢复后可检索并读取项目历史；本次核对的项目记忆目录最新事件为 11 月 22 日，11 月 27 日后的融合工作区及新矢量标志按 Owner 当前指示和仓库决定落实。
