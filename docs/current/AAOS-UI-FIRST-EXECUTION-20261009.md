@@ -5216,3 +5216,29 @@ GitHub 草稿安装器附件 `802539157` 已上传，远端字节数和 SHA-256 
 **冻结界面的新题消费。** 只读第二轮真实模型生成的固定场景和课程投影。以现有学习者组件核对 A／B 漏选时显示与参考答案不同，补选 C 后显示一致，两次都显示正确三项和完整解析。首次探针子进程通过，但同期文档修改使包装校验失效。在源码稳定后补做一次，业务回执逐字节相同。运行限现有组件的 JSDOM 模拟，没有调用模型、播放动作或提交真人作答。回执 `grounded-quiz-saved-learner-1128-b/artifacts/learner-comparison.json` SHA-256 `ec604e33023e1ce44530fd4a3a9724795cab618d273a3c68aa0163e3103a3155`。
 
 **候选装配与留存。** 固定基线 95,742,209,111 字节，本轮复核读得 98,193,786,675 字节，净增 2,451,577,564 字节，触发既有 2 GiB 复核线。计量仍为 PARTIAL，原报告在 `candidate-supp-storage-20261128/artifacts/measured.json`，SHA-256 `ee3f1838d6811ae625baf6a277461e2208e125b97db84d29cf627d56d322cc96`。从已发布 e389 及 f405 基础 ZIP 做了只读取样。已固定的交换工具在实际发行解释器通过了选中入口，补充工具为 18,638 字节。包含实际新 Core、测验 worker 和新增交换客户端的组合只在内存压缩和重读 8,571,137 字节。该压缩子进程退出 0，外层因并行文件变更失效。成员清单的摘要只对应证据记录的输入。AppFlowy 文件入 Git 前仅整理了末尾空行及行尾。未留存新完整包、未发布后继安装器。组合回执 `candidate-supp-next-exact-1128/artifacts/size-and-membership.json` SHA-256 `af0ff09f4e91fe9295dc66fd3a2914006162ea035189644e377a55d601194cc6`。
+
+### 2026-11-28 OneNote 原生节文件导入与冷读（J3／X6）
+
+<a id="onenote-section-import"></a>
+
+实际 Apache Tika 4.1.0 的 OneNote 解析器和 Windows `f405d7be` Core 读取上游固定的 51,816 字节中文 `.one` 节文件。Core 保全原件与提取的 XHTML，按解析顺序保存 29 个段落，包括 9 次重复的 `14:08`。文档新增中文批注后导出 1,315 字节 Markdown。冷重开读回同一文档的两个版本、两份来源、来源关系与同一 Markdown。两次 Core 正常退出。最初 Java 在默认临时目录打开输入失败，改用项目运行目录后通过。回执 `x6-onenote-section-core-20261128/onenote-section.json`，SHA-256 `18bae1c0bd32dba0a45a86288264daaa47f9f26785ace2a1b35a491d8600b279`。纳入源码前仅移除了文件末尾的多余空行。覆盖范围为原生节文件的线性文字及保全，原生页、墨迹、附件、笔记本层级、OneNote 应用写回和 AAOS 安装态待各自验证。[官方样本](https://github.com/apache/tika/blob/bc502d9c81ae0cfea8c223bb907c5b61c4bc2133/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-microsoft-module/src/test/resources/test-documents/test-tika-4303-Chinese-notes.one)
+
+### 2026-11-28 公开资料的外部实践跨库续做（X7／J5／J6）
+
+<a id="x7-practice-transfer-resume"></a>
+
+Windows Core `8e8de50e…` 使用同一篇公开论文（DOI `10.7554/eLife.108426`）的固定来源版本，在两份隔离工作区运行正式教学交换。按反馈导出时保留需求、计划、教程替换、自报完成和反馈五个节点，再显式导入开始与过程两个分支，复用共同祖先。重复导入反馈链的五条记录均去重。目标库冷开读回七条训练记录，并在原反馈上新增下一轮计划。来源库查不到新计划，原来源和种子库摘要保持。38 次 HTTP 请求，四个 Core 会话正常退出。实践是机器生成的未评分文字样例。回执 `x7-zotero-l0-exchange-1128/artifacts/practice-transfer.json`，SHA-256 `ac29c6b07007ec4e1bec5d1e4f53e3fb8f167101da51b52a12f3197f17047c85`。
+
+### 2026-11-28 在 e389 隔离安装中验证 0ca5 运行成员（J5／J6）
+
+<a id="windows-installed-0ca5-runtime"></a>
+
+干净提交 `0ca5d3c571f4cdd4dd0cde757bd2ec2cbfd4e557` 的 Release Core SHA-256 为 `8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63`。本机构建回执 `same-candidate-0ca5-core/artifacts/execution.json` 的 SHA-256 为 `a79860425273f4a3dd67f4ca9e76233b1f0483711369ee236759f9ed8f5641f1`。断网 Windows Sandbox 先运行已下载核对的 e389 NSIS，再在来宾安装目录更新八个运行成员（五替换、三新增）。来宾逐项核对全部 17,809 个文件，清单 SHA-256 为 `a36e240ddec072bb55609e96c4d21b361ff3fcbc6321bdcbddeb84c2d3f2a241`。原生桌面窗口与实际子 Core 均正常退出。安装的 Core 两次独立启动，分别读回已评分课题的版本、手册原件和课程投影，各四次 HTTP 200，正常关闭。本轮没有新调用模型。Trilium 自带交换入口成功导入官方普通列表，正常退出。首轮 AppFlowy 命令退出 1，当时只读挂载名不在 Node 依赖解析查找链中。首轮原始终态 `installed-0ca5-guest-1128/artifacts/guest-receipts/terminal.json`，SHA-256 `cfc28e165f9536e10593650df7a2a6f01241b11c0f187f9b61641830e9df36c6`。
+
+聚焦补验使用同一 e389 安装器与同一 0ca5 清单。修复来宾依赖目录后，已安装的 AppFlowy 交换命令导入成功。独立冷启动验证三份固定文档及三份原件，包括 ZIP、SQLite 成员和原 CRDT 更新。原生父子关系、回收站和最近打开位置一致，六次 HTTP 200，两个 Core 会话正常退出。已通过的课题、桌面窗口和 Trilium 导入沿用首轮回执。补验业务回执 `installed-0ca5-af-guest-1128/artifacts/guest-receipts/installed-appflowy.json`，SHA-256 `8497b8c596cb681976f1e6ada6261c1256ee9bfde05103a2cfad9049144fd18a`。
+
+这两项安装探针的批次仍采用原始 e389 NSIS 和确切运行更新。隔离探针未构建后继安装器。约 7.6 MB 的临时传输件使用后按确切摘要移除。正式整包的项目留存检查仍为 REVIEW_REQUIRED。GitHub 草稿提供的最近 Windows 安装器仍是 e389。
+
+### 2026-11-28 AnyBlock v2 的属性类型缺口（J3／X6）
+
+固定的 Anytype AnyBlock v2 八项样本进入 Windows `f405d7be` Core。直接把天气选项数组和完整 ISO 时间作为现有属性写入，均返回 HTTP 400 `AAK-DOC-001`。手工投影为单选值和日期后，Rain 筛选得到一条，Clear 得到零条。冷开后结果相同，八份原件、笔记关系和 PNG 附件可读。原选项 ID、完整时间和缺失对象 ID 保存在来源资料。首次探针因查询结果字段读取错误退出 1，其后的冷读补充正常关闭。该证据验证手工投影的存储边界。Anytype 的自动映射和原生读回继续待验，矩阵状态保留 UNVERIFIED。冷读回执 SHA-256 `40e0f110944696dd8fef0b711568092cedf457a76786dd31a4caed5a14875e08`，见 `x6-anyblock-source-semantics-20261128/anyblock-typed-property-cold.json`。[官方样本](https://github.com/anyproto/any-block/tree/e5492f6c161127b904e1325f8b52c339e9062f1e/format/v2/examples/exported_space)

@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "tika_onenote_chinese_section_fixture": {
+      "url": "https://github.com/apache/tika/blob/bc502d9c81ae0cfea8c223bb907c5b61c4bc2133/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-microsoft-module/src/test/resources/test-documents/test-tika-4303-Chinese-notes.one",
+      "boundary": "Apache Tika's official Chinese binary OneNote section fixture. A section text projection cannot identify native page boundaries or revision repeats.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_PUBLIC_FIXTURE_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "appflowy_official_legacy_board_zip": {
       "url": "https://github.com/AppFlowy-IO/AppFlowy/blob/8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93/frontend/appflowy_flutter/assets/test/workspaces/board.zip",
       "boundary": "Official local workspace fixture. The selected SQLite member contains a historical Folder snapshot. Current board state requires the accompanying RocksDB updates.",
@@ -254,6 +261,27 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "appflowy_legacy_folder_installed_0ca5",
+      "kind": "APPFLOWY_PACKAGED_EXCHANGE_OFFLINE_WINDOWS_INSTALL_AND_COLD_CORE",
+      "receipt": ".project-local/runs/be268a2d33/installed-0ca5-af-guest-1128/artifacts/guest-receipts/installed-appflowy.json",
+      "sha256": "8497b8c596cb681976f1e6ada6261c1256ee9bfde05103a2cfad9049144fd18a",
+      "qualification": "The e389 NSIS base with exact 0ca5 runtime delta imported the official legacy Folder using the installed command, Node and read-only Yjs 13.6.28. Six cold HTTP 200 reads cover three fixed documents and three original sources. Native IDs, parent edges, trash and last-opened state were confirmed. Both Core sessions closed normally."
+    },
+    {
+      "id": "anytype_anyblock_v2_typed_property_gap",
+      "kind": "ANYBLOCK_OFFICIAL_SAMPLE_MANUAL_PROJECTION_AND_NEGATIVE_TYPE_CHECK",
+      "receipt": ".project-local/runs/be268a2d33/x6-anyblock-source-semantics-20261128/anyblock-typed-property-cold.json",
+      "sha256": "40e0f110944696dd8fef0b711568092cedf457a76786dd31a4caed5a14875e08",
+      "qualification": "The existing Windows Core rejected native array/ISO property values. After manual scalar/date projection, cold reads returned the actual filters, eight byte-identical originals and the fixed note/PNG relations. Automatic AnyBlock import and application compatibility remain unverified."
+    },
+    {
+      "id": "onenote_native_section_tika_core",
+      "kind": "ONENOTE_NATIVE_BINARY_TO_TIKA_PARAGRAPHS_AND_CORE_REOPEN",
+      "receipt": ".project-local/runs/be268a2d33/x6-onenote-section-core-20261128/onenote-section.json",
+      "sha256": "18bae1c0bd32dba0a45a86288264daaa47f9f26785ace2a1b35a491d8600b279",
+      "qualification": "Official OneNote binary section, local Tika 4.1.0 and Windows f405 Core. Saved 29 paragraphs, edited, exported Markdown and reopened the two document versions, both sources and their relation. No OneNote application execution or installed AAOS application route."
+    },
     {
       "id": "git_native_commit_archive_exchange",
       "kind": "NATIVE_GIT_COMMIT_ZIP_AND_PRESERVED_FILES",
@@ -3026,7 +3054,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Stock f405 Windows Core with exact source client and decoder; no packaged or installed AppFlowy integration."
+        "qualification": "Source journey used the f405 Windows Core. Isolated packaged import and cold readback also passed on the installed e389 base plus exact 0ca5 runtime changes."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -3879,19 +3907,19 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API 的账号和平台差异待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. An official native OneNote binary section was imported through the source CLI with local Tika.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official native section read by Tika 4.1.0. OneNote application not exercised.",
+        "format_or_api_version": "OneNote binary section (.one) identified by its header and Tika MIME type",
+        "version_basis": "tika_onenote_chinese_section_fixture pinned Apache Tika tree and source SHA-256 39f6eeaadcabc8aeb480d3db2adf22b338bfc90030ea343209d5e7407e0e5d0e."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Windows f405 Core with the exact OneNote source adapter and local Java/Tika. Source-level acceptance."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3920,12 +3948,47 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "native_section_paragraphs",
+          "axis": "content",
+          "official_sources": ["tika_onenote_chinese_section_fixture"],
+          "requirement": "保全原生节文件和解析原文，按可定位的段落顺序投影到可编辑文档并支持冷开读回。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "onenote_native_section_tika_core",
+              "source_version": "Native .one section at Apache Tika bc502d9c81ae0cfea8c223bb907c5b61c4bc2133, OneNote parser in Tika 4.1.0.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "281cc167196d71e748bf05921aa3518677f4d148dade452f34df2d6861c7b800",
+              "consumer": "The exact source adapter and Tika staged no native OneNote runtime. The f405 Windows Core preserved the original .one, derived XHTML and ordered paragraphs. Its empty source patch and candidate manifest identify the Core.",
+              "restart": "Read both document versions, both sources and the versioned source relation after cold restart. Both Core sessions closed normally.",
+              "export": "The edited AAOS document exported Markdown. Core returned the original .one and derived XHTML with matching digests.",
+              "loss_report": "Section paragraph order and header metadata only. Native pages, history/revisions, ink, embedded files, links, notebook hierarchy, sync and native writeback are unqualified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "onenote_native_section_tika_core",
+              "source_version": "Native .one section at Apache Tika bc502d9c81ae0cfea8c223bb907c5b61c4bc2133, OneNote parser in Tika 4.1.0.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "281cc167196d71e748bf05921aa3518677f4d148dade452f34df2d6861c7b800",
+              "consumer": "The exact source adapter and Tika staged no native OneNote runtime. The f405 Windows Core preserved the original .one, derived XHTML and ordered paragraphs. Its empty source patch and candidate manifest identify the Core.",
+              "restart": "Read both document versions, both sources and the versioned source relation after cold restart. Both Core sessions closed normally.",
+              "export": "The edited AAOS document exported Markdown. Core returned the original .one and derived XHTML with matching digests.",
+              "loss_report": "Section paragraph order and header metadata only. Native pages, history/revisions, ink, embedded files, links, notebook hierarchy, sync and native writeback are unqualified."
+            }
+          ],
+          "losses": "The reader handles the linear text in one .one section. Its paragraph ordinals do not represent native page IDs."
         },
         "export": {
           "state": "NOT_EXECUTED",
@@ -3948,7 +4011,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

@@ -1348,3 +1348,13 @@ python -m scripts.ingest.appflowy_exchange --core http://127.0.0.1:42127 import 
 ```
 
 Select the workspace's normal human Core session. Current RocksDB state, page bodies and native writeback have separate acceptance. The actual ZIP, decoder identity and cold Core checks are recorded in the [validation receipt](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-grounded-generation-and-appflowy).
+
+## 42. OneNote native section paragraphs
+
+The source exchange client reads one binary `.one` section up to 16 MiB. Supply the Java executable and the Apache Tika 4.1.0 application distribution with its Microsoft parser module. The adapter uses the selected local tools to extract XHTML with embedded parsing and OCR disabled. It saves the original and the XHTML as two Core Sources, then makes an ordinary editable Document. Its numbered paragraph positions describe the extracted stream. The original is accessible through the Document's pinned Source, and a related Source links to the XHTML.
+
+```powershell
+python -m scripts.ingest.onenote_exchange --core http://127.0.0.1:42127 import .\section.one --java $JavaExe --tika-jar $TikaAppJar --staging-dir $ExistingScratchDirectory
+```
+
+Use the normal human Core session. The staging inventory registers the same client as `onenote` and leaves Java and Tika as explicit local inputs. The source qualification used a native Chinese section, preserved repeated paragraphs, and exported the edited AAOS Document as Markdown. Native page boundaries, ink, attachments and writing back to OneNote have separate acceptance. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#onenote-section-import)

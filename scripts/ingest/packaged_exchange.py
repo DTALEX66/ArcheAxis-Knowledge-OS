@@ -18,6 +18,7 @@ FORMATS = {
     "logseq": "logseq_exchange",
     "notion": "notion_exchange",
     "obsidian": "obsidian_vault",
+    "onenote": "onenote_exchange",
     "siyuan": "siyuan_exchange",
     "trilium": "trilium_exchange",
     "zotero": "zotero_exchange",

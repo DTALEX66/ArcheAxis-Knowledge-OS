@@ -22,7 +22,10 @@ def test_exchange_is_a_runnable_bundled_resource(tmp_path):
     assert '"%~dp0shared\\exchange" %*' in stage.write_launcher(product).read_text(encoding="utf-8")
     command = [sys.executable, "-I", "-B", str(app)]
     check = subprocess.run([*command, "--check-runtime"], cwd=tmp_path, capture_output=True, text=True, check=True)
-    assert check.stdout.split() == ["anki", "evernote", "git", "joplin", "logseq", "notion", "obsidian", "siyuan", "zotero"]
+    assert check.stdout.split() == [
+        "anki", "appflowy", "evernote", "git", "joplin", "logseq", "notion", "obsidian",
+        "onenote", "siyuan", "trilium", "zotero",
+    ]
     help_result = subprocess.run([*command, "exchange", "notion", "export", "--help"], cwd=tmp_path,
                                  capture_output=True, text=True, check=True)
     assert "--document" in help_result.stdout and "--output" in help_result.stdout
