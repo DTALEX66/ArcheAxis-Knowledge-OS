@@ -5718,3 +5718,9 @@ Dify 1.20.0 正式文件管线样本通过隔离的新版 Windows 交换入口�
 <a id="fastgpt-dataset-selected-index"></a>
 
 FastGPT 产品下载和官方指南的 CSV 样本均在实际 `7cb31471` Core 返回原字节。指南样本的资料包含多列自定义索引。保存第二个索引的修订和数值、布尔、数组元数据为 v2，再存 v3。正式研究按所选 v2 索引定位固定答案，重启后读回原件和三个版本。v2 返回件经 FastGPT 原读取函数和 PapaParse 5.4.1 离线复读，仅选定的索引和元数据有语义变化。重新导入后第三次冷开仍一致。13 项定向测试和独立打包入口已通过。真实服务、向量检索、XLSX 和同步待验。[官方格式](https://doc.fastgpt.io/en/guide/dataset/template/) · [运行回执](../../.project-local/runs/be268a2d33/fastgpt-dataset-official-core-1129/artifacts/receipt.json) · [运行成员](../../.project-local/runs/be268a2d33/fastgpt-dataset-official-core-1129/artifacts/runtime-manifest.json) · [打包入口](../../.project-local/runs/be268a2d33/fastgpt-dataset-stage-contract-1129/artifacts/receipt.json)
+
+### 2026-11-29 7cb 后端交换客户端离线增量
+
+<a id="windows-backend-exchange-overlay-91ab5d34"></a>
+
+增量 ZIP 为 934,917 字节，SHA-256 `6c16b87960e9ef488ba67e37751ba780ef86854a05eb1bd9f4eaf4f29273496b`。交换源码取自 `91ab5d34`，精确输入是 7cb 独立后端清单 `1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004`。新增 Dify、FastGPT、MaxKB、WeKnora 四项，替换三项交换文件，目标清单 17,856 项，正式 Core 仍为 7cb。用 ZIP 的真实交换入口、Windows 随包解释器和同一 Core 从隔离库冷开返回 FastGPT v2，385 字节与此前原生解析器读回的文件一致。退出 0，源树一致，产前及产后未触发容量限制。此件适用于上述稳定后端基线，未重做 NSIS。[离线增量 ZIP](../../.project-local/runs/be268a2d33/release-exchange-only-7cb-91ab-r3-1129/artifacts/delivery/AAOS-Backend-Windows-x64-7cb31471-to-91ab5d34-exchange-update.zip) · [成员、输入和冷开回执](../../.project-local/runs/be268a2d33/release-exchange-only-7cb-91ab-r3-1129/artifacts/offline-update.json)
