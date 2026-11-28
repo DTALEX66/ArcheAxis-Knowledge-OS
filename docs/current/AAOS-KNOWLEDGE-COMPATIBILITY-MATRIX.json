@@ -297,6 +297,20 @@
       "qualification": "One plain HTML list in the official native ZIP. The source client and Windows f405 Core imported, edited, exported and re-imported it. Four Core sessions closed normally and independent .NET readback found one changed HTML member among 249 entries. Trilium itself is tracked by a separate receipt."
     },
     {
+      "id": "trilium_v0107_native_etapi_readback",
+      "kind": "TRILIUM_OFFICIAL_WINDOWS_APP_AAOS_NATIVE_ZIP_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/trilium-native-recovery-0107-20261128/artifacts/evidence/readback.json",
+      "sha256": "99b6953645c87a47297582c0fbc91a093e0627baa218bdd02c6f683b13348bf0",
+      "qualification": "Official Trilium 0.107.0 imported the original and edited AAOS ZIP via ETAPI into separate parents. Both imports returned 201. Content GET returned 200 and confirmed both three-item lists and the changed second item. Application ran in a new local-only Windows Sandbox profile."
+    },
+    {
+      "id": "appflowy_official_historical_snapshot_gap",
+      "kind": "APPFLOWY_PUBLIC_LOCAL_BACKUP_INDEPENDENT_SNAPSHOT_AND_CORE_SOURCE_READ",
+      "receipt": ".project-local/runs/be268a2d33/x6-appflowy-historical-snapshot-20261128/historical-snapshot.json",
+      "sha256": "2410d555612103e8334ff63ad3a8871c7f38be89a598fe33486efc80d0cee3ba",
+      "qualification": "Independent SQLite and Yjs read the official local backup's historical Folder snapshot. AAOS cold readback preserved the input and derived JSON as source references. The current application, RocksDB updates, AppFlowy relation consumers and board fidelity remain unqualified."
+    },
+    {
       "id": "public_obsidian_vault_four_notes",
       "kind": "PUBLIC_UPSTREAM_VAULT_REAL_CORE",
       "receipt": ".project-local/runs/be268a2d33/backend-public-vault-20261121/artifacts/public-vault/receipt.json",
@@ -3456,10 +3470,10 @@
       "inherited_stage": "K4",
       "inherited_route": "笔记/属性/关系/脚本保全待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. A selected plain HTML list from the official format-version 2 ZIP is editable and can be returned in a native file. Trilium application, general notes, tags, links and scripts have separate acceptance.",
+      "route_qualification": "PARTIAL. A selected plain HTML list from the official format-version 2 ZIP is editable and was returned to Trilium 0.107.0 through local ETAPI. General notes, tags, links and scripts have separate acceptance.",
       "source_version": {
-        "application_version": null,
-        "application_observation": "The official archive was read as bytes. Native application consumption is separately tracked.",
+        "application_version": "0.107.0",
+        "application_observation": "Official portable Windows application, fresh localhost-only workspace. ETAPI read the original and edited notes under separate parents.",
         "format_or_api_version": "Trilium ZIP metadata format 2",
         "version_basis": "trilium_v0107_demo_zip; !!!meta.json labels the exporter 0.106.1; original ZIP SHA-256 b0ba2300c83909cd32aa63e9718af05386c12bb2b638b65c0e44d196c88d49d3."
       },
@@ -3558,9 +3572,22 @@
           "losses": "Only existing item text changes; other members and metadata are preserved. Application readback is recorded separately."
         },
         "external_aaos_external": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "trilium_v0107_native_etapi_readback",
+              "source_version": "Trilium application 0.107.0 dbVersion 242, official portable digest f79d9e06 and format-2 source ZIP",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "33a8abd3c2939498350a4c4380246dbaf5aa97fce55b782407021c67396a040c",
+              "consumer": "AAOS f405 release Core and exact Trilium source client produce the ZIP. Official Windows Trilium 0.107.0 consumed the original and edited ZIP via localhost ETAPI in separate parents.",
+              "restart": "AAOS cold Core readback of fixed document versions. Trilium ETAPI consumed both archives in an isolated newly initialized profile.",
+              "export": "New archive maps to the same title and preserves list order. Only the edited second item's visible text differs.",
+              "loss_report": "One non-cloned plain HTML list. Native import assigns new IDs. Rich text, links, attributes, scripts and full parity stay outside this evidence."
+            }
+          ],
+          "losses": "Verified the original and edited plain HTML lists in separate branches of one actual Trilium workspace; all other features remain separate."
         },
         "aaos_external_aaos": {
           "state": "NOT_EXECUTED",
