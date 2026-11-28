@@ -104,7 +104,7 @@ EXCHANGE_FILES = (
     "scripts/ingest/h5p_external_activity.py", "scripts/ingest/logseq_db_exchange.py",
     "scripts/ingest/git_snapshot.py", "scripts/ingest/joplin_exchange.py", "scripts/ingest/logseq_exchange.py",
     "scripts/ingest/logseq_outline.py", "scripts/ingest/logseq_parser.cjs", "scripts/ingest/notion_exchange.py",
-    "scripts/ingest/obsidian_vault.py", "scripts/ingest/obsidian_sync.py",
+    "scripts/ingest/maxkb_exchange.py", "scripts/ingest/obsidian_vault.py", "scripts/ingest/obsidian_sync.py",
     "scripts/ingest/onenote_exchange.py", "scripts/ingest/outline_exchange.py",
     "shared/json_canvas.py", "scripts/ingest/ragflow_exchange.py",
     "scripts/ingest/remnote_exchange.py", "scripts/ingest/roam_exchange.py",

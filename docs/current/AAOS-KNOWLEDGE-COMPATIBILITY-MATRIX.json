@@ -322,6 +322,13 @@
       "evidence_kind": "OFFICIAL_MARKDOWN_SOURCE_TREE",
       "execution": "FIXED_PUBLIC_FILE_READ"
     },
+    "maxkb_v2107_zh_qa_template": {
+      "url": "https://raw.githubusercontent.com/1Panel-dev/MaxKB/0fa9a0dae8850c1878f087f0d81c974c1d424b06/apps/knowledge/template/csv_template_zh-cn.csv",
+      "boundary": "Official simplified Chinese three-column QA CSV at v2.10.7-lts. Template SHA-256 19385d2a05106fe47b358b1b74ee5127e80b17696fe8753375aa77572502197b.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_QA_CSV_AND_READER",
+      "execution": "PINNED_NATIVE_CSV_READER_EXECUTED"
+    },
     "ragflow_v0240_official_workflow_template": {
       "url": "https://github.com/infiniflow/ragflow/blob/392ec99651da78f6a8e1a2f60fe4818a95a8651d/agent/templates/choose_your_knowledge_base_workflow.json",
       "boundary": "Official v0.24.0 repository workflow template with the native DSL envelope. Original SHA-256 0b73dcd0cd85060cd52b9b9fb16187a9e42afcd71e3b103ee289ed99d1729092.",
@@ -338,6 +345,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "maxkb_official_qa_csv_selected_answer_return",
+      "kind": "OFFICIAL_QA_CSV_CORE_COLLECTION_COLD_RETURN_AND_NATIVE_READ",
+      "receipt": ".project-local/runs/be268a2d33/maxkb-qa-csv-final-core-1129/artifacts/receipt.json",
+      "sha256": "833f91a29bdbea3b32428828233eeca831bfa949f8408d6f82b2f8970ad4d7a5",
+      "qualification": "Four questions resolve to one answer in the production Core. The original is byte-identical. The official parser reads the precise selected v2 answer and unchanged questions from the return, then the AAOS reimport retains both after restart."
+    },
     {
       "id": "anytype_selected_plain_paragraph_return",
       "kind": "OFFICIAL_ANYBLOCK_SAMPLE_SELECTED_PARAGRAPH_SCHEMA_RETURN_AND_REIMPORT",
@@ -5040,19 +5054,19 @@
       "inherited_stage": "K4",
       "inherited_route": "资料/引用/检索配置待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; the public simplified Chinese MaxKB QA CSV and its native reader are verified. Live MaxKB service, retrieval and citations remain UNVERIFIED.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Executed the pinned native CSV reader. The MaxKB server was unexecuted.",
+        "format_or_api_version": "Simplified Chinese three-column QA CSV",
+        "version_basis": "Official v2.10.7-lts repository fixture and reader at 0fa9a0dae8850c1878f087f0d81c974c1d424b06."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
         "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -5081,22 +5095,75 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "qa_csv_aliases_selected_answer_return",
+          "axis": "exchange",
+          "official_sources": ["maxkb_v2107_zh_qa_template"],
+          "requirement": "保留同一分段答案及对应多个问题的关系、原件和固定版本，按明示答案版本返回资料。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "maxkb_official_qa_csv_selected_answer_return",
+              "source_version": "MaxKB v2.10.7-lts official Chinese QA CSV and native CSV reader at 0fa9a0dae8850c1878f087f0d81c974c1d424b06.",
+              "target_source_patch_sha256": "5011cdcdcab211cbbc35aa619fcb552d95e4a720ae270d9e7915f3ae771d964f",
+              "candidate_manifest_sha256": "8a7eea5c40f57122628d2ab2ee10acc5d11fd3ed51392ffd7b3f39c6877f20e8",
+              "consumer": "AAOS local release Core and final CSV adapter, Core collection query and the pinned upstream MaxKB CSV reader. The stage CLI registration was checked separately.",
+              "restart": "Three clean Core sessions. Original answer versions and the reimported answer plus four linked questions read after close and restart.",
+              "export": "The original CSV is exact. The selected v2 is readable by the pinned upstream reader; the answer is the sole semantic difference.",
+              "loss_report": "One official simplified Chinese three-column CSV profile. Edited output may re-encode CSV quoting. MaxKB server, API, XLSX, retrieval and sync remain unqualified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "maxkb_official_qa_csv_selected_answer_return",
+              "source_version": "MaxKB v2.10.7-lts official Chinese QA CSV and native CSV reader at 0fa9a0dae8850c1878f087f0d81c974c1d424b06.",
+              "target_source_patch_sha256": "5011cdcdcab211cbbc35aa619fcb552d95e4a720ae270d9e7915f3ae771d964f",
+              "candidate_manifest_sha256": "8a7eea5c40f57122628d2ab2ee10acc5d11fd3ed51392ffd7b3f39c6877f20e8",
+              "consumer": "AAOS local release Core and final CSV adapter, Core collection query and the pinned upstream MaxKB CSV reader. The stage CLI registration was checked separately.",
+              "restart": "Three clean Core sessions. Original answer versions and the reimported answer plus four linked questions read after close and restart.",
+              "export": "The original CSV is exact. The selected v2 is readable by the pinned upstream reader; the answer is the sole semantic difference.",
+              "loss_report": "One official simplified Chinese three-column CSV profile. Edited output may re-encode CSV quoting. MaxKB server, API, XLSX, retrieval and sync remain unqualified."
+            }
+          ],
+          "losses": "Observed four questions and one answer in the official simplified Chinese template. Other versions and XLSX remain unqualified."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "maxkb_official_qa_csv_selected_answer_return",
+              "source_version": "MaxKB v2.10.7-lts official Chinese QA CSV and native CSV reader at 0fa9a0dae8850c1878f087f0d81c974c1d424b06.",
+              "target_source_patch_sha256": "5011cdcdcab211cbbc35aa619fcb552d95e4a720ae270d9e7915f3ae771d964f",
+              "candidate_manifest_sha256": "8a7eea5c40f57122628d2ab2ee10acc5d11fd3ed51392ffd7b3f39c6877f20e8",
+              "consumer": "AAOS local release Core and final CSV adapter, Core collection query and the pinned upstream MaxKB CSV reader. The stage CLI registration was checked separately.",
+              "restart": "Three clean Core sessions. Original answer versions and the reimported answer plus four linked questions read after close and restart.",
+              "export": "The original CSV is exact. The selected v2 is readable by the pinned upstream reader; the answer is the sole semantic difference.",
+              "loss_report": "One official simplified Chinese three-column CSV profile. Edited output may re-encode CSV quoting. MaxKB server, API, XLSX, retrieval and sync remain unqualified."
+            }
+          ],
+          "losses": "Exact original return plus a selected plain-text answer revision, with CSV quoting re-encoded where edited."
         },
         "external_aaos_external": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "maxkb_official_qa_csv_selected_answer_return",
+              "source_version": "MaxKB v2.10.7-lts official Chinese QA CSV and native CSV reader at 0fa9a0dae8850c1878f087f0d81c974c1d424b06.",
+              "target_source_patch_sha256": "5011cdcdcab211cbbc35aa619fcb552d95e4a720ae270d9e7915f3ae771d964f",
+              "candidate_manifest_sha256": "8a7eea5c40f57122628d2ab2ee10acc5d11fd3ed51392ffd7b3f39c6877f20e8",
+              "consumer": "AAOS local release Core and final CSV adapter, Core collection query and the pinned upstream MaxKB CSV reader. The stage CLI registration was checked separately.",
+              "restart": "Three clean Core sessions. Original answer versions and the reimported answer plus four linked questions read after close and restart.",
+              "export": "The original CSV is exact. The selected v2 is readable by the pinned upstream reader; the answer is the sole semantic difference.",
+              "loss_report": "One official simplified Chinese three-column CSV profile. Edited output may re-encode CSV quoting. MaxKB server, API, XLSX, retrieval and sync remain unqualified."
+            }
+          ],
+          "losses": "The pinned reader consumed the returned CSV outside the full application; live server import remains unverified."
         },
         "aaos_external_aaos": {
           "state": "NOT_EXECUTED",
@@ -5109,7 +5176,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

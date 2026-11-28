@@ -5654,3 +5654,19 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 <a id="windows-installed-7cb31471-j6"></a>
 
 断网 Windows Sandbox 生成 551,518,533 字节安装器，SHA-256 `cc2c8f3a11ce05d0ddcf15207e9056b7473ce29a41d1125ad690d893bd5b6d19`。先用 e389 正式备份两份隔离库、卸载旧程序，再清装新版。17,852 个运行时文件、新宿主和新 Core 均通过完整哈希核对。验收随后在 AnyBlock 命令退出 2，原因是探针漏传正式客户端要求的 `--workspace`。该客户端自行启动同工作区的 Core，须在前一会话关闭后调用。此次原始 FAIL、备份回执和实际安装证据均保留，Sandbox 已关闭，完整安装器实物未返还。[原始终态](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r1/artifacts/return/terminal.json) · [宿主回执](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r1/artifacts/installer.json)
+
+### 2026-11-29 7cb31471 安装实物、业务及备份回退（J6）
+
+<a id="windows-7cb31471-install-and-rollback"></a>
+
+新版 `0.1.00` 安装器已返还本机。551,518,534 字节，SHA-256 `cd92b672f2c7501c6b1794d8c7890ebe4a42e4515803195ea9f92dd1c8f553f3`。重跑前用相同打包入口和实际便携 Python 预验修正后的命令，确认它打开指定冷库、完成导出并正常关停。第二轮断网 Sandbox 实际清装，新 Core、宿主、清单与 17,852 个运行时文件核对通过。正式安装的 08 页工作状态保存可用，人工反馈实际入账且未计分，另一份未提交草稿重开可续做。已安装的打包客户端从原固定笔记 v2 返回八成员，逐项哈希匹配。[安装器实物](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-7cb31471-setup.exe) · [实装反馈](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/return/installed-08.json) · [实装业务](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/return/installed-new.json)
+
+新版卸载后复装 e389，实际恢复两份升级前正式备份到独立库，核对 17,809 个旧安装目录成员、原父记录和固定文档。含新版未提交草稿的正向 SQLite 与 CAS 保持原字节。宿主、客体和外层均通过，各自保留原始回执。后测项目可读增长 870,672,164 字节，无新触发，计量覆盖保持 PARTIAL。只保留一份通过的 EXE，Sandbox 已关闭。此项验证本地选定业务和回退路径，精确提交云端 CI、同候选全部业务及 Owner 验收仍待完成。[完整安装回执](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/installer.json) · [隔离回退读回](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/return/installed-old.json) · [容量后测](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/portable-storage-receipt.json)
+
+同一候选中的 RAGFlow 另用 Windows 便携解释器和正式交换客户端命令核对。三次分别启动并正常退出 Core，冷开返回相同官方 JSON 和静态 Canvas，未运行工作流。该项使用实物绑定的最小布局。[RAGFlow 打包入口实测](../../.project-local/runs/be268a2d33/ragflow-7cb-packaged-roundtrip-1128/artifacts/receipt.json)
+
+### 2026-11-29 MaxKB 中文 QA CSV 指定答案返回（J3／X6）
+
+<a id="maxkb-qa-csv-selected-answer"></a>
+
+MaxKB 的官方中文模板含一个答案和四个替代问题。后继源码在实际 7cb release Core 将四题写入正式集合并链接到同一固定答案块。编辑 v2 后再存 v3，指定 v2 的返回只改变一个答案的语义。原 CSV 按原字节返回。原件和返回件均由固定的 MaxKB v2.10.7-lts 读取器实际读过，重导后冷开保留四条关系和 v2 正文。9 项定向测试、正式交换打包入口及帮助检查通过。该源码增量在 7cb 安装器封版后并入，MaxKB 服务、检索 API、XLSX 及实时同步待验。[官方模板](https://raw.githubusercontent.com/1Panel-dev/MaxKB/0fa9a0dae8850c1878f087f0d81c974c1d424b06/apps/knowledge/template/csv_template_zh-cn.csv) · [实际往返](../../.project-local/runs/be268a2d33/maxkb-qa-csv-final-core-1129/artifacts/receipt.json) · [打包入口](../../.project-local/runs/be268a2d33/maxkb-qa-stage-contract-1129/artifacts/receipt.json)

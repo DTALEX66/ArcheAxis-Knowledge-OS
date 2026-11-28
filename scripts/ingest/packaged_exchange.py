@@ -23,6 +23,7 @@ FORMATS = {
     "joplin": "joplin_exchange",
     "logseq": "logseq_exchange",
     "logseq-db": "logseq_db_exchange",
+    "maxkb": "maxkb_exchange",
     "notion": "notion_exchange",
     "obsidian": "obsidian_vault",
     "onenote": "onenote_exchange",

@@ -1525,3 +1525,14 @@ start-backend.cmd exchange --workspace $WorkspaceDb ragflow export --document $W
 ```
 
 The original and its pinned document retain source coordinates and edge handles. The portable drawing uses static text cards, directional edges and integer coordinates. The observed input is one official v0.24.0 template whose DSL contains `graph` and `components`. This exchange does not run workflows, perform retrieval or write changes back to RAGFlow. [Core exchange evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#ragflow-direct-workflow-file)
+
+## 56. MaxKB knowledge-base QA CSV
+
+Select the simplified Chinese three-column QA CSV. The importer keeps the source and creates a document of answers and a Core collection linking each question to its original answer block. Omit `--answer-version` to return the exact source, or select one saved plain-text answer revision via the imported collection ID.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb maxkb import .\MaxKB-QA.csv
+start-backend.cmd exchange --workspace $WorkspaceDb maxkb export --document $QuestionsCollectionId --answer-version 2 --output .\ReturnedMaxKB-QA.csv
+```
+
+The edited return preserves the questions, section titles and answer order. It re-encodes the CSV when an answer changes. The official v2.10.7-lts reader consumed the resulting CSV. Live server writeback, retrieval and XLSX have separate acceptance. [MaxKB exchange evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#maxkb-qa-csv-selected-answer)
