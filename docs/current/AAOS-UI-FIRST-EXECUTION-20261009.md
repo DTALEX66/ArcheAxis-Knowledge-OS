@@ -5558,3 +5558,15 @@ Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目
 ### 2026-11-28 远端精确提交资格待运行
 
 本地尝试把 `576a08b8` 推到现有草稿 PR #320 时，执行工具以要求审批且本会话无法发起审批拒绝。GitHub 只读核对仍显示远端 `7e916b35`，且无 `576a08b8` 的 CI 运行。标准工作流与本地 `0.1.00` 隔离验收各自沿其构建身份。默认 A0 Vite 入口已在 Windows 确认可启动、交付首页和原 SVG 并释放端口，后继已统一 Windows 和 Linux 的 fixture 启动配置，全量云端资格待相应提交实际运行。[现有草稿 PR](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/320)
+
+### 2026-11-28 Windows 本地 0.1.00 隔离安装与数据回退
+
+<a id="windows-installed-92ef-epub-rollback"></a>
+
+使用提交 `92ef81f3` 固定后端与已有同树 Windows 宿主，在断网 Windows Sandbox 经正式 NSIS 编译了 `0.1.00` 安装器。EXE 为 551,486,197 字节，SHA-256 `530561db00508782f4dacf224e51b73b45a931e50efb43a4bc11484c8065ff29`。静默安装后逐项核对 17,850 个后端文件、Host、Core 及清单。首次业务探针把 Windows 扩展路径误判为异库，原失败保留。同一实际安装用物理路径身份核对恢复，公开 EPUB 的 22 项目录、第三章第 212 段、原件、笔记和全文索引均读回。正常卸载保留数据库哈希，使用旧 e389 安装器回退后，旧 Core 从同一工作区再读出原件、正文输出、笔记与检索结果。独立封存退出码 0。[独立验收封存](../../.project-local/runs/be268a2d33/nsis-92ef81f3-lifecycle-seal/artifacts/verified-lifecycle.json) · [新版实装](../../.project-local/runs/be268a2d33/nsis-92ef81f3-guest-lifecycle-r2/artifacts/return/installed-epub-new-r2.json) · [旧版回退](../../.project-local/runs/be268a2d33/nsis-92ef81f3-guest-lifecycle-r2/artifacts/return/installed-epub-old-r2.json)
+
+Sandbox 已销毁，仅回传回执，宿主安装器留存 0 字节。固定基线后测增长 1,898,303,170 字节，计量覆盖保留原有 PARTIAL；本批容量门无新触发。安装器实物交付、精确提交云端 CI、完整 V3 业务同候选和 Owner 接受仍待验证。[保留计量](../../.project-local/runs/be268a2d33/nsis-92ef81f3-guest-lifecycle-r2/artifacts/portable-storage-receipt.json)
+
+### 2026-11-28 中文知识检索缺口（J1／X8）
+
+正式 Core 在现有 X8 数据副本复现中文分句子串零命中，也复现 21 条已废弃的高排结果导致唯一当前项在数量限制前被截掉。补充汉字索引和调整筛选顺序的候选仅完成 domain 级验证，保留原英文排序及存量正文。候选待合入及实际 Core/API 复验。[正式 Core 反例](../../.project-local/runs/be268a2d33/x8-cjk-official-red-v2-1128/artifacts/red.json) · [候选定向验证](../../.project-local/runs/be268a2d33/x8-cjk-final-domain-proof-1128/logs/execution.log)

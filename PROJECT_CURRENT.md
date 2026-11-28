@@ -6,6 +6,8 @@
 
 融合前端通过 A0 的 13 个视口与实际阅读交互。标准 EPUB 3 样本通过正文、目录、定位和冷开检索。[浏览器门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate) · [EPUB 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#epub-official-body-and-toc)
 
+本地 `0.1.00` 候选完成断网沙盒安装、17,850 个文件核对、EPUB 实装和 e389 回退读回。验收记录已保留，完整安装器随沙盒销毁。[最新隔离安装和数据回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-92ef-epub-rollback)
+
 8580 后端通过隔离实装及 17,849 件逐项核对。同一份公开研究已接通模型旧记录与新练习判分。[8580 实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-backend-8580-affine-wikijs) · [模型和学习同库冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#public-research-model-and-practice) · [AFFiNE 修改返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#affine-selected-text-return) · [Confluence 官方空间](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space)
 
 BookStack、Wiki.js 已在同一隔离安装中通过 9320 实测。另有 Wiki.js 指定修改返回、AFFiNE 官方快照往返、MCP 历史知识筛选和 OpenMAIC 旧场景阅读回执。[9320 安装和更新包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-9320-bookstack-wikijs) · [Wiki.js 编辑返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-selected-version-return) · [AFFiNE 往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return) · [MCP 读回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-public-knowledge-currentness) · [OpenMAIC 阅读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-retained-nonquiz-reader)
