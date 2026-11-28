@@ -300,9 +300,24 @@
       "observed_on": "2026-11-28",
       "evidence_kind": "OFFICIAL_GENERATOR_AND_CLI",
       "execution": "SOURCE_FIXTURE_GENERATED_AND_RETURN_VALIDATED"
+    },
+    "bookstack_v26093_public_demo_portable_zip": {
+      "url": "https://demo.bookstackapp.com/books/bookstack-demo-site/export/zip",
+      "boundary": "Anonymous original export from the official demo. Export metadata records v26.09.3. Their live endpoint may return newer bytes. The retained sample is fixed by SHA-256.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "LIVE_OFFICIAL_PUBLIC_DEMO_EXPORT",
+      "execution": "ANONYMOUS_READ_ONLY_DOWNLOAD"
     }
   },
   "aaos_observations": [
+    {
+      "id": "bookstack_public_demo_zip_core_roundtrip",
+      "kind": "BOOKSTACK_OFFICIAL_PORTABLE_ZIP_CORE_COLD_AND_BOUNDED_EDIT_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/x6-bookstack-exchange-20261128/return-receipt.json",
+      "sha256": "6bb59e50963e5ff64882b67799c4d1ab126a1c493287348ef08cbea51b856ecb",
+      "source_url": "https://demo.bookstackapp.com/books/bookstack-demo-site/export/zip",
+      "qualification": "Book, chapter and six pages with native mixed priorities, 3 images, one archived attachment and a cover survived cold Windows Core readback. A second attachment remains an external link. The original ZIP and a plain-HTML-paragraph edit were exported and the edit reimported."
+    },
     {
       "id": "windows_48d6_installed_outline_logseq_db_and_h5p_observation",
       "kind": "INSTALLED_EXCHANGE_AND_COLD_READBACK",
@@ -3559,19 +3574,19 @@
       "inherited_stage": "K4",
       "inherited_route": "书/章节/页与导出/API 待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. Real official v26.09.3 Portable ZIP, exact original export and bounded one-paragraph edit observed.",
       "source_version": {
-        "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_version": "v26.09.3",
+        "application_observation": "Official public instance generated the download. Return import and application runtime were not tested.",
+        "format_or_api_version": "Portable ZIP",
+        "version_basis": "Official demo data.json instance.version and fixed ZIP d4d0a0891b99f89b4f1af63715b0cb8a15621d51c87d963b54f5699442923025"
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Exact Windows 7bca Core and the pinned source adapter. The 48d6 installed candidate manifest binds the equivalent Core. BookStack enters the next staging run."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3600,17 +3615,67 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "portable_zip_order_local_files_and_plain_paragraph_return",
+          "axis": "exchange",
+          "official_sources": [
+            "bookstack_v26093_public_demo_portable_zip"
+          ],
+          "requirement": "保留 BookStack Portable ZIP 的书籍、章节、页面、原生顺序与对应文件。按所选版本返回原件或受支持的段落编辑。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "bookstack_public_demo_zip_core_roundtrip",
+              "source_version": "Official demo data.json instance.version and fixed ZIP d4d0a0891b99f89b4f1af63715b0cb8a15621d51c87d963b54f5699442923025",
+              "target_source_patch_sha256": "3cd49ddc320a85a32e78317aa267eb42e32349123d0ad9d2d27caf59e25a2b37",
+              "candidate_manifest_sha256": "c3125c12d092f491ef1ee45078e54bd47726c8661e876cf8d09c9defaff17c2a",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "757fef6829fa6215a194077abc034e598884d97d994aa955125ebdb74fea844f",
+              "consumer": "Windows Core read one book, one chapter and six pages in their native mixed order, 20 paragraphs in the selected page, and distinct image, local attachment and cover bytes.",
+              "restart": "Existing workspace reopened to inspect hierarchy and edit the chosen paragraph. Another graceful session reopened the original and revision 2 and returned the selected revision.",
+              "export": "Version 1 reproduced the original ZIP. An edited v2 plain HTML paragraph changed only its data.json value and the remaining six members retained byte identity and order. Reimport retained the edit.",
+              "loss_report": "Remote attachments remain location metadata. This sample exercises in-package image references. Typed page link mapping has only a synthetic case. BookStack runtime import, rich edits, shelves, sharing and sync are outside the observed journey."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "bookstack_public_demo_zip_core_roundtrip",
+              "source_version": "Official demo data.json instance.version and fixed ZIP d4d0a0891b99f89b4f1af63715b0cb8a15621d51c87d963b54f5699442923025",
+              "target_source_patch_sha256": "3cd49ddc320a85a32e78317aa267eb42e32349123d0ad9d2d27caf59e25a2b37",
+              "candidate_manifest_sha256": "c3125c12d092f491ef1ee45078e54bd47726c8661e876cf8d09c9defaff17c2a",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "757fef6829fa6215a194077abc034e598884d97d994aa955125ebdb74fea844f",
+              "consumer": "Windows Core read one book, one chapter and six pages in their native mixed order, 20 paragraphs in the selected page, and distinct image, local attachment and cover bytes.",
+              "restart": "Existing workspace reopened to inspect hierarchy and edit the chosen paragraph. Another graceful session reopened the original and revision 2 and returned the selected revision.",
+              "export": "Version 1 reproduced the original ZIP. An edited v2 plain HTML paragraph changed only its data.json value and the remaining six members retained byte identity and order. Reimport retained the edit.",
+              "loss_report": "Remote attachments remain location metadata. This sample exercises in-package image references. Typed page link mapping has only a synthetic case. BookStack runtime import, rich edits, shelves, sharing and sync are outside the observed journey."
+            }
+          ],
+          "losses": "Observed hierarchy, text and local attachments from an official export. External attachments remain location metadata."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "bookstack_public_demo_zip_core_roundtrip",
+              "source_version": "Official demo data.json instance.version and fixed ZIP d4d0a0891b99f89b4f1af63715b0cb8a15621d51c87d963b54f5699442923025",
+              "target_source_patch_sha256": "3cd49ddc320a85a32e78317aa267eb42e32349123d0ad9d2d27caf59e25a2b37",
+              "candidate_manifest_sha256": "c3125c12d092f491ef1ee45078e54bd47726c8661e876cf8d09c9defaff17c2a",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "757fef6829fa6215a194077abc034e598884d97d994aa955125ebdb74fea844f",
+              "consumer": "Windows Core read one book, one chapter and six pages in their native mixed order, 20 paragraphs in the selected page, and distinct image, local attachment and cover bytes.",
+              "restart": "Existing workspace reopened to inspect hierarchy and edit the chosen paragraph. Another graceful session reopened the original and revision 2 and returned the selected revision.",
+              "export": "Version 1 reproduced the original ZIP. An edited v2 plain HTML paragraph changed only its data.json value and the remaining six members retained byte identity and order. Reimport retained the edit.",
+              "loss_report": "Remote attachments remain location metadata. This sample exercises in-package image references. Typed page link mapping has only a synthetic case. BookStack runtime import, rich edits, shelves, sharing and sync are outside the observed journey."
+            }
+          ],
+          "losses": "Original archive or supported plain-HTML-paragraph edit. Source application restore remains unverified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -3628,7 +3693,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

@@ -5392,3 +5392,11 @@ Windows `693235d8` 的实际 Release Core 与确切源码适配器导入 Tana �
 本地 `48d6c18a` 更新包为 8,702,603 字节，SHA-256 `554412f3bf24459ca5ccb88cf1130862b2d5482b6192d9f08cd8d2ed6d2db530`。以固定 f405 完整 ZIP 在内存中重建，独立读回 17,846 个运行文件。重建完整 ZIP 为 671,613,288 字节，SHA-256 `de59288b67d77628e25595c4114ce6a6be6b03fbdeeb6b369b03fddaa60337a2`。另外核对了 5242 基线到该目标的两项新增和一项替换计划。Logseq SQLite 转换使用操作者显式提供的官方 CLI。H5P 文件与播放器由外部活动另行提供。[本地后端更新包](../../.project-local/runs/be268a2d33/offline-48d6-backend-update/artifacts/delivery/AAOS-Backend-0.6.14-Windows-x64-48d6c18a-update.zip) · [全包回执](../../.project-local/runs/be268a2d33/offline-48d6-backend-update/artifacts/rebuilt-and-verified.json)
 
 新的 Windows Sandbox 静默安装 e389 后应用同一后端候选的 46 个差异文件。六次已安装后台命令均正常退出。Outline 官方 ZIP 导入 8 页，编辑返回时只有选定成员改变，重开时看见第 2 版和原父子关系。Logseq 官方 Build EDN 读入 4 块，查询勾选项和数值属性，冷开原件与返回 EDN 字节一致。H5P 外部观察从已安装命令保存并取回草稿和外部 1/1，Core 状态为 `not_scored`。冷开还核对了四份 Source 原字节。隔离实例结束，未开启产品窗口。正式 NSIS 仍是 e389。[实装回执](../../.project-local/runs/be268a2d33/installed-48d6-exchange-1128/artifacts/installed-exchange.json) · [业务回执](../../.project-local/runs/be268a2d33/installed-48d6-exchange-1128/artifacts/guest-receipts/installed-business.json)
+
+### 2026-11-28 BookStack Portable ZIP 真实公开导出与往返（J3／X6）
+
+<a id="bookstack-portable-zip-demo"></a>
+
+匿名读取 BookStack 官方演示站的真实 v26.09.3 Portable ZIP。Windows Core 冷重开保留 1 本书、1 章和 6 页的原顺序，读回 20 个正文段落和选定文件原件。3 张图片、1 份本地附件和书籍封面逐字节一致，另一附件链接保留为外链元数据。探针首次把外链计入本地文件，续验在同一平滑关闭后的库检查原来的导入。
+
+保留第 1 版原 ZIP。把一处普通 HTML 段落改为第 2 版，重开后返回新 ZIP。独立核对只有 `data.json` 对应段落变化，其余 6 项顺序和字节一致。重导读回编辑，公开站没有接收回传，BookStack 应用恢复和同步待验证。新增入口已登记供下一份后端候选装配。[官方格式](https://github.com/BookStackApp/BookStack/blob/v26.09/dev/docs/portable-zip-file-format.md) · [Core 与返回文件回执](../../.project-local/runs/be268a2d33/x6-bookstack-exchange-20261128/return-receipt.json)

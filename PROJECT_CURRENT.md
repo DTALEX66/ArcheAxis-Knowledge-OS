@@ -2,6 +2,8 @@
 
 界面评审使用融合 AionUi、DeepTutor 与 OpenMAIC 的统一暗黑工作区。[直接打开新版融合预览](.project-local/runs/be268a2d33/aaos-reference-source-led-20261127/工作区原型.html) · [效果图与设计包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference) · [界面冻结与展示决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127)
 
+BookStack 官方演示导出已通过 Core 导入、冷开、原 ZIP 返回和一处普通 HTML 段落写回。[BookStack 往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-portable-zip-demo)
+
 Logseq DB 原生快照已通过 Windows Core 和官方命令行往返。H5P 外部练习的固定版本草稿与外部作答可在本地续做。新样本的原知识和已审核纠错配对复测均为 4/4。48d6 独立后端更新包已重建，Outline、Logseq DB 和 H5P 观察在同一次隔离安装中通过实测。[Logseq DB](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return) · [H5P 本地观察](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-local-observation-record) · [配对复测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#workshop-paired-archive-retest) · [48d6 后端更新和实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-48d6-exchange)
 
 Roam、Bear、RemNote 合成样例和 Tana 已在同一隔离 Windows 安装中完成导入、返回与冷重开。Outline 官方 Markdown ZIP 已通过独立 Core 往返。H5P 官方课件的作答与续做已由外部播放器实测。[7bca 后端离线包和实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-7bca-exchange) · [Outline 往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#outline-markdown-zip-exchange) · [H5P 外部播放器](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-official-external-player)

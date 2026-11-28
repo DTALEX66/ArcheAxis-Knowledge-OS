@@ -14,6 +14,7 @@ FORMATS = {
     "anytype": "anytype_exchange",
     "appflowy": "appflowy_exchange",
     "bear": "bear_exchange",
+    "bookstack": "bookstack_exchange",
     "evernote": "evernote_exchange",
     "git": "git_snapshot",
     "h5p-observation": "h5p_external_activity",

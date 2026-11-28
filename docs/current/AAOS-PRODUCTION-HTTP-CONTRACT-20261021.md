@@ -1446,3 +1446,14 @@ start-backend.cmd exchange h5p-observation read --knowledge $KnowledgeId --packa
 ```
 
 The helper saves a local-only teaching observation. Read returns the external choice draft and captured answered event fields. Core marks the observation `not_scored`. Direct activity provider admission, player dependencies, verified xAPI statements and official grade or review scheduling use their existing contracts. [External observation evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-local-observation-record)
+
+## 51. BookStack Portable ZIP
+
+Choose a local BookStack Portable ZIP with `data.json` and its archived files. The client preserves the original, reads the book, chapter and page hierarchy in native order, and binds recognized in-package references by object kind and ID. External attachments remain link metadata.
+
+```powershell
+start-backend.cmd exchange bookstack import .\Export.zip
+start-backend.cmd exchange bookstack export --document $BookStackPageId --version 2 --output .\Returned.zip
+```
+
+Select the import index or a version 1 source page for the original ZIP. The versioned path supports a plain-text edit inside an existing standalone HTML paragraph with source order, other members and link targets retained. The original preserves HTML that has no editable projection. BookStack application restore, wider editor coverage and live synchronization have separate acceptance. [Windows Core and public export evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-portable-zip-demo)
