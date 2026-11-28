@@ -568,28 +568,22 @@ pub fn currentness(conn: &Connection, knowledge_id: &str) -> rusqlite::Result<Op
     }))
 }
 
+pub(crate) const ACTIVE_KNOWLEDGE_SQL: &str = "k.status IN ('candidate','accepted') AND NOT EXISTS
+     (SELECT 1 FROM knowledge_supersedes s WHERE s.old_knowledge_id=k.knowledge_id)";
+
 /// Qualification check used before a machine (or any consumer) reuses a
 /// knowledge unit as current context (X09). A knowledge row is active only
 /// while its latest status is candidate or accepted; deprecated/rejected rows
 /// must not be served as current valid facts. Unknown ids report false.
 pub fn is_knowledge_active(conn: &Connection, knowledge_id: &str) -> rusqlite::Result<bool> {
-    let row: Option<(String, bool)> = conn
-        .query_row(
-            "SELECT status,
-                    EXISTS(SELECT 1 FROM knowledge_supersedes WHERE old_knowledge_id=?1)
-             FROM knowledge WHERE knowledge_id=?1",
-            [knowledge_id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    match row {
-        Some((status, superseded)) => {
-            // A row that has a newer successor is no longer "current" even if
-            // its own status is candidate/accepted (version strategy).
-            Ok(!superseded && matches!(status.as_str(), "candidate" | "accepted"))
-        }
-        None => Ok(false),
-    }
+    conn.query_row(
+        &format!(
+            "SELECT EXISTS(SELECT 1 FROM knowledge k
+                  WHERE k.knowledge_id=?1 AND {ACTIVE_KNOWLEDGE_SQL})"
+        ),
+        [knowledge_id],
+        |row| row.get(0),
+    )
 }
 
 /// Reverse lookup: knowledge rows bound to a source anchor (bidirectional

@@ -2649,7 +2649,7 @@ async fn search_knowledge(
     Query(query): Query<SearchQuery>,
 ) -> impl IntoResponse {
     with_store(state, move |conn| {
-        match search::search(conn, &query.q, 20) {
+        match search::search_with_currentness(conn, &query.q, 20, query.active_only) {
             Ok(rows) => {
                 let mut items: Vec<serde_json::Value> = rows
                     .into_iter()
