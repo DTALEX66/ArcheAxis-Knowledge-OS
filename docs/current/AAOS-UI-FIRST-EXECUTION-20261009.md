@@ -5577,6 +5577,10 @@ Sandbox 已销毁，仅回传回执，宿主安装器留存 0 字节。固定基
 
 工作台搜索采用结果中的文档 ID、版本和 SHA 打开现有固定版本面板。真实 Chromium、实际 Core 和本地 Tauri 转接共同验证：搜到 v1 后经 Core 保存 v2，点原结果仍读取 v1 原正文和原 SHA。另以模拟 Core 验证恢复期间迟到的旧搜索不会重新填入工作台。提交 `37f0bbbc` 的前端树与验收相同，仍待原生安装态验收。[真实 Core 工作台回执](../../.project-local/wt/a0/.project-local/a0/real-workbench-3a4f8832cc/receipt.json)
 
+<a id="current-workbench-two-themes"></a>
+
+`fdbbe941` 的干净生产前端与当前分支的前端树一致。1600 × 1100 的真实 Chromium 画面经实际 release Core 读取工作台、布局、搜索和固定文档。已保存 v2 时，暗黑和纯白仍打开同一 v1，并从正式产物实际读回相同的 Owner `AAOS-2.svg` 原字节。首轮探针漏接布局读取并把正常的 202 停机接收误判为失败，保留该回执。修正转接与断言后，Core 正常退出，可执行文件前后 SHA-256 一致。本次复测使用模拟 Tauri 传输，正式宿主和最新安装包另行验收。[暗黑实图](../../.project-local/runs/be268a2d33/workbench-pin-browser-fdbbe941-layout/artifacts/工作台-月相观察-v1-black.png) · [纯白实图](../../.project-local/runs/be268a2d33/workbench-pin-browser-fdbbe941-layout/artifacts/工作台-月相观察-v1-white.png) · [浏览器与 Core 回执](../../.project-local/runs/be268a2d33/workbench-pin-browser-fdbbe941-layout/artifacts/receipt.json)
+
 离线 Core 更新 ZIP 为 8,452,427 字节。对已核 `92ef81f3` 运行清单只更新 `core/archeaxis-api.exe` 与运行清单。旧 e389 的路径还需要其余 49 个精确增量成员，包括最终 EPUB worker，由相应装配回执核对。[差量读回](../../.project-local/runs/be268a2d33/release-search-sidecar-02e518cf/artifacts/offline-update.json) · [可用差量 ZIP](../../.project-local/runs/be268a2d33/release-search-sidecar-02e518cf/artifacts/delivery/AAOS-Backend-Windows-x64-92ef81f3-to-02e518cf-core-update.zip)
 
 在断网 Sandbox 的实际 e389 安装上复用已核的 49 个前驱文件，再应用同一 Core 更新 ZIP。50 个差异、最终清单和新 Core 哈希均相符。两条新增查询 `所引来源`、`期` 各返回 HTTP 200 和同一当前知识项。Core 正常退出，Sandbox 已销毁。只验新增中文查询，已有完整安装与回退证据继续沿 `92ef81f3` 的回执引用。[安装态增量验证](../../.project-local/runs/be268a2d33/installed-search-02e518cf/artifacts/installed-search-lifecycle.json)
@@ -5592,3 +5596,11 @@ Sandbox 已销毁，仅回传回执，宿主安装器留存 0 字节。固定基
 <a id="ragflow-direct-workflow-file"></a>
 
 RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保存原件、首次画布文档及源版本绑定。测试逐项核出 8 个画布节点、4 个逻辑组件、3 条有向连线、端口和原小数坐标。再次导入读回同一版本，冷开后返回原件字节，派生 JSON Canvas 也由 AAOS 现有画布读取器成功打开。Core 的普通 JSON 浮点序列化曾改写一处尾数，原坐标改用十进制文本保全，派生画布按格式使用整数坐标。独立交换客户端编入该命令并通过入口检查。工作流保持静态数据，语料、切块、在线检索、引用和评测待验。[固定官方样本](https://github.com/infiniflow/ragflow/blob/392ec99651da78f6a8e1a2f60fe4818a95a8651d/agent/templates/choose_your_knowledge_base_workflow.json) · [正式 Core 回执](../../.project-local/runs/be268a2d33/ragflow-official-static-core-v3-1128/artifacts/receipt.json) · [打包入口回执](../../.project-local/runs/be268a2d33/ragflow-static-entry-tests-1128/artifacts/entry.json)
+
+### 2026-11-28 08 页保存实践反馈草稿（X7）
+
+<a id="x7-practice-feedback-origin-page"></a>
+
+在融合前端 08 页选择已保存的外部实践记录、准备反馈并保存草稿。旧 release Core 读父记录成功，对 `08:` 草稿返回 HTTP 422 `UI_STATE_INVALID`，业务反馈尚未创建。Core 原校验将反馈限定在 12 页。提交 `98d109d3` 使 08–12 页内的外部实践草稿按原页面键保存，与现有五个页面入口一致。定向测试关闭并重开 SQLite 后，从 `08:` 读回同一反馈草稿。新版 release Core 的实际浏览器提交、失回执恢复和安装态仍待验。[真实反例](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-e533e1032a/receipt.json) · [定向读回](../../.project-local/runs/cce67fec13/x7-practice-feedback-journal-1128/artifacts/execution.json)
+
+本轮并行定向测试在独立工作树生成了 447,850,487 字节的 Cargo 缓存。正式融合前端构建已完成，Windows 宿主原位重建在预检处触发容量复核，Cargo 未启动。预检计得项目增长 2,491,830,240 字节，高于 2 GiB 复核线。探针及单测日志已分别保全。[正式前端构建](../../.project-local/runs/be268a2d33/7d2266ac9982/artifacts/frontend-build.json) · [原生宿主预检](../../.project-local/runs/be268a2d33/workbench-host-fdbbe941/artifacts/portable-storage-receipt.json)

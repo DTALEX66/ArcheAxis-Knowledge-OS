@@ -151,6 +151,7 @@
       "current_viewport_qualification_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate",
       "current_isolated_install_qualification_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-92ef-epub-rollback",
       "current_search_qualification_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-knowledge-search-and-workbench-pins",
+      "current_workbench_preview_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes",
       "current_local_answer_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-search-local-answer",
       "confluence_32_source_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry"
@@ -218,6 +219,7 @@
       "onenote_section_import_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#onenote-section-import",
       "onenote_section_import_cli_ref": "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#42-onenote-native-section-paragraphs",
       "practice_transfer_resume_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#x7-practice-transfer-resume",
+      "practice_feedback_draft_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#x7-practice-feedback-origin-page",
       "isolated_0ca5_installed_runtime_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-0ca5-runtime",
       "offline_0ca5_backend_update_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#offline-backend-0ca5-update",
       "native_openmaic_saved_attempt_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-native-saved-attempt",

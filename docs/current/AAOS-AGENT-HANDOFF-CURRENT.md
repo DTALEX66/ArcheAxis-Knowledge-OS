@@ -2,6 +2,8 @@
 
 正式客户端沿 [SUP-037 融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。两项决定均为 11 月 28 日。OpenViking 的 AAOS 项目事件在本次核对时列到 11 月 22 日。展示当前界面时，从[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)和[融合工作区验收](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate)核对实际启动的宿主及其构建身份。
 
+当前前端树的实际画面见[工作台双主题及生产构建回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes)。该回执使用真实浏览器、正式 Core 与模拟 Tauri 传输。
+
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
 
 研究稿的原文链接、固定引证及课件生成器停用后的保留范围见[研究与课程业务回执](AAOS-UI-FIRST-EXECUTION-20261009.md#research-links-and-retained-course)。
