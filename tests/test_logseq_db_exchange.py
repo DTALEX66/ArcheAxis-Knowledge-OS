@@ -1,0 +1,110 @@
+"""Regressions for the scoped Logseq DB Build EDN adapter."""
+
+import base64
+from pathlib import Path
+
+import pytest
+
+from scripts.ingest import logseq_db_exchange as exchange
+
+
+TOP = "10000000-0000-4000-8000-000000000001"
+ABSENT = "10000000-0000-4000-8000-000000000002"
+SOURCE = br'''
+{:logseq.db.sqlite.export/schema-version {:major 65 :minor 22}
+ :logseq.db.sqlite.export/export-type :graph
+ :properties
+ {:user.property/checked {:block/title "Checked"
+                          :db/cardinality :db.cardinality/one
+                          :logseq.property/type :checkbox}
+  :user.property/ref {:block/title "Evidence"
+                      :db/cardinality :db.cardinality/one
+                      :logseq.property/type :node}}
+ :pages-and-blocks
+ [{:page {:block/title "Page"}
+   :blocks [{:block/title "First" :block/uuid #uuid "10000000-0000-4000-8000-000000000001"
+             :build/properties {:user.property/checked true}
+             :build/children [{:block/title "Nested"}]}
+            {:block/title "Second"
+             :build/properties {:user.property/ref [:block/uuid #uuid "10000000-0000-4000-8000-000000000001"]}}
+            {:block/title "Unbound"
+             :build/properties {:user.property/ref [:block/uuid #uuid "10000000-0000-4000-8000-000000000002"]}}
+            {:block/title "Wrong container"
+             :build/properties {:user.property/ref #{:block/uuid #uuid "10000000-0000-4000-8000-000000000001"}}}]}
+  {:page {:block/title "Library" :build/properties {:logseq.property/built-in? true}}}]}
+'''
+
+
+def test_explicit_uuid_and_outline_anchor_are_distinct():
+    _, pages, targets, definitions = exchange.graph_plan(SOURCE)
+    assert list(pages) == ["Page"]
+    first, nested, second, *_ = pages["Page"]["blocks"]
+    assert first["anchor"] == first["native_uuid"] == TOP and targets[TOP] == ("Page", TOP)
+    assert nested["native_uuid"] is None and nested["anchor"].startswith("logseq-pos-")
+    assert nested["path"] == [0, 0] and nested["parent_anchor"] == TOP
+    assert second["path"] == [1]
+    assert definitions[":user.property/checked"]["kind"] == "boolean"
+
+
+@pytest.mark.parametrize("raw", [
+    SOURCE.replace(b":minor 22", b":minor 23"),
+    SOURCE.replace(b":graph", b":selected-nodes"),
+    SOURCE.replace(b":block/uuid #uuid", b":block/uuid"),
+    SOURCE.replace(b'"Nested"', b'#foo "Nested"'),
+])
+def test_unverified_profile_or_uuid_syntax_refused(raw):
+    with pytest.raises(ValueError):
+        exchange.graph_plan(raw)
+
+
+def test_edn_source_retry_relations_and_unchanged_return(tmp_path):
+    incoming = tmp_path / "graph.edn"
+    incoming.write_bytes(SOURCE)
+    sha = exchange.digest(SOURCE)
+    docs = {}
+
+    def call(method, route, body=None):
+        if method == "POST" and route.endswith("/imports"):
+            assert base64.b64decode(body["content_base64"]) == SOURCE
+            return {"source_id": "src", "sha256": sha}
+        if method == "POST":
+            ident = body["create_request_id"]
+            dto = {**body, "document_id": ident, "version": 1, "content_sha256": "digest"}
+            assert docs.setdefault(ident, dto) == dto
+            return dto
+        if route.endswith("/original"):
+            return {"sha256": sha, "content_base64": base64.b64encode(SOURCE).decode()}
+        return docs[route.split("/")[-3]]
+
+    receipt = exchange.import_graph(call, incoming)
+    assert exchange.import_graph(call, incoming) == receipt
+    assert receipt["original"] == receipt["edn"] and len(docs) == 2
+    attrs = docs[receipt["index"]["document_id"]]["editor_json"]["attrs"]
+    collection = attrs["archeaxis_collection"]
+    first, nested, second, missing, wrong_shape = collection["records"]
+    property_id = next(p["property_id"] for p in collection["properties"] if p["name"] == "Evidence")
+    assert len(second["values"][property_id]) == 1
+    assert second["values"][property_id][0]["block_id"] == first["record_id"] == TOP
+    assert nested["values"]["parent"][0]["block_id"] == TOP
+    assert missing["values"][property_id] == []
+    assert missing["source_payload"]["native_properties"][":user.property/ref"][-1] == ABSENT
+    assert missing["source_payload"]["unbound_properties"][":user.property/ref"] == "uuid_target_absent"
+    assert property_id not in wrong_shape["values"]
+    returned = tmp_path / "original.edn"
+    exchange.export_graph(call, receipt["index"]["document_id"], "original", returned)
+    assert returned.read_bytes() == SOURCE
+    with pytest.raises(FileExistsError):
+        exchange.export_graph(call, receipt["index"]["document_id"], "edn", returned)
+
+
+def test_sqlite_wal_guard_runs_before_reader(tmp_path, monkeypatch):
+    snapshot = tmp_path / "db.sqlite"
+    snapshot.write_bytes(b"SQLite format 3\x00")
+    Path(str(snapshot) + "-wal").write_bytes(b"pending transaction")
+
+    def unexpected(*_):
+        pytest.fail("a live SQLite graph reached the isolated reader")
+
+    monkeypatch.setattr(exchange, "sqlite_edn", unexpected)
+    with pytest.raises(ValueError, match="closed SQLite export"):
+        exchange.input_graph(snapshot, snapshot, snapshot, tmp_path)

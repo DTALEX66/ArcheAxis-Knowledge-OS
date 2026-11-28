@@ -5352,3 +5352,35 @@ Windows `693235d8` 的实际 Release Core 与确切源码适配器导入 Tana �
 <a id="h5p-official-external-player"></a>
 
 在无界面 Edge 会话用 `h5p-standalone 3.8.2` 离线打开 H5P Group《Berries》的原始单选题。自动点击一次选项和核对按钮，真实渲染器发出 `attempted → interacted → answered`，得分 1/1，`completion=true`。新的浏览器会话中，发行版 README 示例参数无法恢复选择。传入该版本实际读取的 `contentUserData[0].state` 及保存频率后，同一固定题恢复提交前的选项，没有再次提交或计分。两次均没有外网请求。AAOS Core 的 H5P 活动登记仍按原边界返回 422。外部播放器状态由调用者传入，桌面集成和课件分发许可待核。[作答回执](../../.project-local/runs/be268a2d33/h5p-official-external-event-1128/artifacts/official-external.json) · [冷开回执](../../.project-local/runs/be268a2d33/h5p-official-state-cold-1128/artifacts/resumed-state.json)
+
+### 2026-11-28 新样本上的原知识与已审核纠错配对复测（J4）
+
+<a id="workshop-paired-archive-retest"></a>
+
+用一个新制的 5 成员 ZIP，在 7bca Windows Core 先核定 4 项答案和评分标准。范围包括精确配对的 AppleDouble、另一目录的同名文件、仅名称相似但字节不是 AppleDouble 的文件，以及归档字节无法确定的删除原因。两份请求在推理前锁定。同一个 `qwen3.5-4b` 实例通过 LM Studio SDK 读取相同授权资产，分别以原知识与 Owner 已审核纠错为主知识。两份答复各 4/4，均正确处理类型与配对，也都对未有依据的删除原因弃答。新例子在两种知识条件下都通过，单次对照无法证明纠错提升质量。答案快照、独立规则评分、授权、原件和关系在冷重开后逐项一致。
+
+首次准备时本地实例未加载，已保存原件与评分标准并正常退出。恢复后原知识请求成功。后继请求把同一个资产执行请求 ID 用于另一份冻结任务，被 Core 在推理前按 409 拒绝。只修正该 ID 并锁定变更后完成纠错条件的唯一真实推理，沿用已经评分的原知识答案。原授权资料库保持原样。[事前评分标准](../../.project-local/runs/be268a2d33/j4-workshop-comparison-1128/artifacts/pre-inference-oracle.json) · [配对和冷开回执](../../.project-local/runs/be268a2d33/j4-workshop-comparison-finish-1128/artifacts/j4-workshop-comparison.json)
+
+### 2026-11-28 5242 独立更新包与安装器预审（J6）
+
+<a id="offline-backend-5242-outline"></a>
+
+本地 `5242609b` 后端离线更新包纳入 Outline。小包 8,692,045 字节，SHA-256 为 `64504133bea41cd2edcf7caa7b9f691355c446b5d8cf2185ea59cbcc806f5106`。完整 ZIP 大小 671,602,969 字节，SHA-256 为 `380025fc08fb57c6ec413d14858bbf64167cb85f45cd6e21caad838aed9a4738`。重建在内存完成，读回全部 17,844 个成员。Core 与冻结桌面源码输入沿用等价 7bca。随包 Python 从固定的换装字节调用 Outline 命令，实际读出官方 ZIP 的 52 个成员、8 篇页面及两条子页关系。源码适配器的业务证据沿同 Core 的原件往返。[本地更新包](../../.project-local/runs/be268a2d33/offline-5242-backend-update/artifacts/delivery/AAOS-Backend-0.6.14-Windows-x64-5242609b-update.zip) · [完整读回](../../.project-local/runs/be268a2d33/offline-5242-backend-update/artifacts/rebuilt-and-verified.json) · [随包 Outline 回执](../../.project-local/runs/be268a2d33/offline-5242-outline-client-r2/artifacts/sealed-outline.json)
+
+使用固定 f405 或 7bca 完整 ZIP 均重建得到同一个 5242 ZIP。7bca 路线只增加 1 个成员、替换 1 个成员。该路线读回子进程成功，外层因并行源码写入失效。随后按固定来源与实际产物逐项复核，结果为 LOCAL_PASS。[两条重建路线的复核](../../.project-local/runs/be268a2d33/offline-5242-exact-seals/artifacts/seals.json)
+
+正式 NSIS 路径实测预审为 `REVIEW_REQUIRED`。相对当前保留基线增长 2,823,611,227 字节。加入已知运行时的新副本后，保守估计是 4,325,334,112 字节，均超过 2 GiB 复核线。本轮未生成新版 NSIS。公开 Windows 安装器仍可按 e389 的证据识别，替换与回退保持其原验收记录。[正式打包预审](../../.project-local/runs/be268a2d33/nsis-5242-formal-preflight/artifacts/nsis-eligibility.json)
+
+### 2026-11-28 Logseq DB 原生图谱导入与官方读回（J3／X6）
+
+<a id="logseq-db-official-sqlite-return"></a>
+
+使用固定官方 `@logseq/cli 0.4.3` 和其图谱生成器，从自制测试数据实际生成原生 SQLite。Windows Core 导入后保持 2 篇页面、4 个块、原导出 UUID、父子顺序、勾选、数值 7 和可定位至原 UUID 的节点引用。官方中间导出为 Build EDN 65.22，未带出的 UUID 在 AAOS 中明确为空。关闭重开后，勾选查询命中 1 项，同一原件重复导入沿用原文档。SQLite 和独立保存的 EDN 均逐字节返回。官方命令行再读回 SQLite 副本，从 EDN 重建 DB 后也通过同一官方校验。Node 24 使用 `better-sqlite3 12.6.2` 的 Windows ABI 137 驱动，官方 CLI 本体保持固定。实测覆盖这些 DB 图谱能力，内联富文本、附件、其他属性、编辑写回、桌面运行和同步尚未分别验收。[官方图谱生成器](https://github.com/logseq/logseq/blob/cbf67bffc8caba96d2b7ae4444c34f0429ff6096/deps/db/script/create_graph.cljs) · [往返回执](../../.project-local/runs/be268a2d33/x6-logseq-db-exchange-20261128/receipt.json)
+
+### 2026-11-28 H5P 外部练习观察的正式存取（J5／X3／X7）
+
+<a id="h5p-local-observation-record"></a>
+
+用正式 Core 以本地教学观察保存同一份 H5P 原单选题的选择草稿与外部播放器捕获的作答。题目参数与捕获分别保存为固定 Source，知识版本沿准确的题目原件锚点。再次保存同一观察返回重复。冷重开取回适合外部播放器续做的原选项和外部 `answered` 的 1/1 分值，Core 观察状态为 `not_scored`。切换资料版本不能读取原观察，捕获摘要不一致时写入被拒，本地记录不能走公开导出。该样本另将原 H5P 包重算 SHA，核对原子题 ID 和参数。读回工具验证 Core 的源字节，包和子题身份使用调用者与捕获中的一致声明。
+
+捕获是外部作答投影。正式 H5P provider 状态、完整 xAPI 存储、LRS、学员能力评分及 FSRS 均沿各自现行合同。历史实测只记录 1 条本地教学观察，没有产生新的活动、评分尝试或复习事件。[Core 冷读回执](../../.project-local/runs/be268a2d33/h5p-core-product-observation-1128/artifacts/external-observation.json)

@@ -1424,3 +1424,25 @@ python -m scripts.ingest.outline_exchange --core http://127.0.0.1:42127 export -
 ```
 
 Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange outline`. Select version 1 to return the original archive. A supported edit to an existing page body returns a new ZIP with that page changed and other members preserved. Outline application import and sync have separate acceptance. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#outline-markdown-zip-exchange)
+
+## 49. Logseq DB SQLite and Build EDN
+
+Use an exported, closed Logseq DB SQLite snapshot or Build EDN 65.22. The SQLite path invokes the operator-supplied official Logseq CLI using an isolated copy. Core stores the selected original and generated Build EDN individually. The projection supports pages, ordered blocks and observed checkbox, number and node-reference properties. An omitted native UUID stays unknown.
+
+```powershell
+start-backend.cmd exchange logseq-db import .\Graph.sqlite --node $NodeExe --logseq-cli $OfficialCliMjs
+start-backend.cmd exchange logseq-db export --document $GraphIndexId --format original --output .\Returned.sqlite
+```
+
+The EDN path accepts `import .\Graph.edn` without Node. Use `--format edn` to recover the retained EDN. This client is registered for the next stage and keeps external CLI dependencies explicit. [Official command-line and Core evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return)
+
+## 50. External H5P.MultiChoice observation
+
+Use the external capture and exact original question parameters already retained as Core Sources. The selected immutable knowledge version must anchor to the parameter Source. The helper validates the original parameter and capture bytes against the selected digests. Package and subcontent identity come from matching caller and capture claims.
+
+```powershell
+start-backend.cmd exchange h5p-observation save --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId --capture-source $CaptureSourceId --capture-sha256 $CaptureSha
+start-backend.cmd exchange h5p-observation read --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId
+```
+
+The helper saves a local-only teaching observation. Read returns the external choice draft and captured answered event fields. Core marks the observation `not_scored`. Direct activity provider admission, player dependencies, verified xAPI statements and official grade or review scheduling use their existing contracts. [External observation evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-local-observation-record)

@@ -23,7 +23,8 @@ def test_exchange_is_a_runnable_bundled_resource(tmp_path):
     command = [sys.executable, "-I", "-B", str(app)]
     check = subprocess.run([*command, "--check-runtime"], cwd=tmp_path, capture_output=True, text=True, check=True)
     assert check.stdout.split() == [
-        "anki", "anytype", "appflowy", "bear", "evernote", "git", "joplin", "logseq", "notion", "obsidian",
+        "anki", "anytype", "appflowy", "bear", "evernote", "git", "h5p-observation", "joplin",
+        "logseq", "logseq-db", "notion", "obsidian",
         "onenote", "outline", "remnote", "roam", "siyuan", "tana", "trilium", "zotero",
     ]
     help_result = subprocess.run([*command, "exchange", "notion", "export", "--help"], cwd=tmp_path,

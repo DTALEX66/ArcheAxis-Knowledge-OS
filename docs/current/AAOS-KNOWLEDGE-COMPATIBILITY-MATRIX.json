@@ -293,9 +293,24 @@
       "observed_on": "2026-11-28",
       "evidence_kind": "OFFICIAL_SOURCE_FILE_READ",
       "execution": "NOT_EXECUTED"
+    },
+    "logseq_db_cli_0_4_3_native_graph_generator": {
+      "url": "https://github.com/logseq/logseq/blob/cbf67bffc8caba96d2b7ae4444c34f0429ff6096/deps/db/script/create_graph.cljs",
+      "boundary": "Fixed Logseq create_graph.cljs generator. The observed native graph was built with official CLI 0.4.3, backed by Windows Node 24 better-sqlite3 12.6.2.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_GENERATOR_AND_CLI",
+      "execution": "SOURCE_FIXTURE_GENERATED_AND_RETURN_VALIDATED"
     }
   },
   "aaos_observations": [
+    {
+      "id": "logseq_db_native_sqlite_build_edn_core_return",
+      "kind": "LOGSEQ_DB_OFFICIAL_SQLITE_BUILD_EDN_CORE_AND_NATIVE_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/x6-logseq-db-exchange-20261128/receipt.json",
+      "sha256": "c507d04d6c7a131d1500ccb690ffb96438d1fa48191350a4d546685252c82cfa",
+      "source_url": "https://github.com/logseq/logseq/blob/cbf67bffc8caba96d2b7ae4444c34f0429ff6096/deps/db/script/create_graph.cljs",
+      "qualification": "Official CLI created a SQLite graph from a synthetic dataset. Windows Core reopened page/block identity, ordering, checkbox, numeric, and typed node relations. The Logseq CLI read the returned SQLite and validated a graph rebuilt from the returned Build EDN."
+    },
     {
       "id": "windows_7bca_four_exchange_cli_and_cold_reopen",
       "kind": "INSTALLED_RUNTIME_7BCA_FOUR_EXCHANGE_CLIENTS",
@@ -5868,20 +5883,21 @@
       "current_profile": "db_graph",
       "scope_origin": "source_scope / source_identity_mapping; additive identity reconciliation, not replacement of the inherited seed",
       "discovery_sources": [
-        "logseq_db_2_0_2_release"
+        "logseq_db_2_0_2_release",
+        "logseq_db_cli_0_4_3_native_graph_generator"
       ],
-      "route_qualification": "UNVERIFIED; documentation and local authored/mock checks do not demonstrate external compatibility",
+      "route_qualification": "PARTIAL. Official Logseq CLI SQLite and Build EDN 65.22, Windows Core and native command-line return observed.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "OFFICIAL_DOCUMENTATION_ONLY; actual installed client and interchange execution NOT_OBSERVED",
+        "application_observation": "Official @logseq/cli 0.4.3. Logseq desktop application and user-account sync not observed.",
+        "format_or_api_version": "Build EDN 65.22 and its observed SQLite snapshot",
+        "version_basis": "Official Logseq CLI 0.4.3 and graph generator at cbf67bffc8caba96d2b7ae4444c34f0429ff6096. Node 24 with better-sqlite3 12.6.2 Windows ABI 137.",
         "upstream_release_reference": "2.0.2 Beta; documentation only, not an observed installed version"
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Fixed Windows 7bca Core and pinned source adapter. The 5242 manifest binds the unchanged Core. The adapter is registered for the next production stage."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5905,11 +5921,25 @@
           "feature_key": "db_node_property_identity",
           "axis": "links",
           "official_sources": [
-            "logseq_db_2_0_2_release"
+            "logseq_db_2_0_2_release",
+            "logseq_db_cli_0_4_3_native_graph_generator"
           ],
           "requirement": "DB 块、页面、属性和值的身份分别验收；不得沿用文件版的导入或块引用证据。",
-          "aaos_parity": "UNVERIFIED",
-          "acceptance_evidence": []
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "logseq_db_native_sqlite_build_edn_core_return",
+              "source_version": "Official Logseq CLI 0.4.3 and graph generator at cbf67bffc8caba96d2b7ae4444c34f0429ff6096. Node 24 with better-sqlite3 12.6.2 Windows ABI 137.",
+              "target_source_patch_sha256": "d641c91acf58a41d3ad356b2be27e44a7cda80969e7d963b15dd49da5519e927",
+              "candidate_manifest_sha256": "c39f31b72af0489a3bba00293e67cc98c5c9a32d82caa04d7dc40d50f4f74846",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "8b953dd05b245c34aa690f657932c2d4f54bccb80e51fd7b7671008e8be32691",
+              "consumer": "Official CLI-generated native SQLite entered the Windows Core. Two pages, four blocks, observed native IDs, hierarchy, and checkbox, numeric, and node-reference properties were represented and queried.",
+              "restart": "Two graceful Core sessions. The second read matching page, block and original Source identities, checked typed properties and returned the original data.",
+              "export": "Byte-identical SQLite and Build EDN. Official CLI validated the returned SQLite and separately validated the database it recreated from the returned EDN.",
+              "loss_report": "UUIDs omitted by the native exporter stay unknown. Attachment payloads, inline rich references, unsupported property types, edited writeback, GUI and sync remain unverified."
+            }
+          ]
         },
         {
           "feature_key": "file_to_db_conversion",
@@ -5924,19 +5954,58 @@
       ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "logseq_db_native_sqlite_build_edn_core_return",
+              "source_version": "Official Logseq CLI 0.4.3 and graph generator at cbf67bffc8caba96d2b7ae4444c34f0429ff6096. Node 24 with better-sqlite3 12.6.2 Windows ABI 137.",
+              "target_source_patch_sha256": "d641c91acf58a41d3ad356b2be27e44a7cda80969e7d963b15dd49da5519e927",
+              "candidate_manifest_sha256": "c39f31b72af0489a3bba00293e67cc98c5c9a32d82caa04d7dc40d50f4f74846",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "8b953dd05b245c34aa690f657932c2d4f54bccb80e51fd7b7671008e8be32691",
+              "consumer": "Official CLI-generated native SQLite entered the Windows Core. Two pages, four blocks, observed native IDs, hierarchy, and checkbox, numeric, and node-reference properties were represented and queried.",
+              "restart": "Two graceful Core sessions. The second read matching page, block and original Source identities, checked typed properties and returned the original data.",
+              "export": "Byte-identical SQLite and Build EDN. Official CLI validated the returned SQLite and separately validated the database it recreated from the returned EDN.",
+              "loss_report": "UUIDs omitted by the native exporter stay unknown. Attachment payloads, inline rich references, unsupported property types, edited writeback, GUI and sync remain unverified."
+            }
+          ],
+          "losses": "Observed UUID, hierarchy and the supported typed fields. Other property kinds follow the original retention scope."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "logseq_db_native_sqlite_build_edn_core_return",
+              "source_version": "Official Logseq CLI 0.4.3 and graph generator at cbf67bffc8caba96d2b7ae4444c34f0429ff6096. Node 24 with better-sqlite3 12.6.2 Windows ABI 137.",
+              "target_source_patch_sha256": "d641c91acf58a41d3ad356b2be27e44a7cda80969e7d963b15dd49da5519e927",
+              "candidate_manifest_sha256": "c39f31b72af0489a3bba00293e67cc98c5c9a32d82caa04d7dc40d50f4f74846",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "8b953dd05b245c34aa690f657932c2d4f54bccb80e51fd7b7671008e8be32691",
+              "consumer": "Official CLI-generated native SQLite entered the Windows Core. Two pages, four blocks, observed native IDs, hierarchy, and checkbox, numeric, and node-reference properties were represented and queried.",
+              "restart": "Two graceful Core sessions. The second read matching page, block and original Source identities, checked typed properties and returned the original data.",
+              "export": "Byte-identical SQLite and Build EDN. Official CLI validated the returned SQLite and separately validated the database it recreated from the returned EDN.",
+              "loss_report": "UUIDs omitted by the native exporter stay unknown. Attachment payloads, inline rich references, unsupported property types, edited writeback, GUI and sync remain unverified."
+            }
+          ],
+          "losses": "Original SQLite and captured Build EDN. Edited graph writeback remains unverified."
         },
         "external_aaos_external": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "logseq_db_native_sqlite_build_edn_core_return",
+              "source_version": "Official Logseq CLI 0.4.3 and graph generator at cbf67bffc8caba96d2b7ae4444c34f0429ff6096. Node 24 with better-sqlite3 12.6.2 Windows ABI 137.",
+              "target_source_patch_sha256": "d641c91acf58a41d3ad356b2be27e44a7cda80969e7d963b15dd49da5519e927",
+              "candidate_manifest_sha256": "c39f31b72af0489a3bba00293e67cc98c5c9a32d82caa04d7dc40d50f4f74846",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "8b953dd05b245c34aa690f657932c2d4f54bccb80e51fd7b7671008e8be32691",
+              "consumer": "Official CLI-generated native SQLite entered the Windows Core. Two pages, four blocks, observed native IDs, hierarchy, and checkbox, numeric, and node-reference properties were represented and queried.",
+              "restart": "Two graceful Core sessions. The second read matching page, block and original Source identities, checked typed properties and returned the original data.",
+              "export": "Byte-identical SQLite and Build EDN. Official CLI validated the returned SQLite and separately validated the database it recreated from the returned EDN.",
+              "loss_report": "UUIDs omitted by the native exporter stay unknown. Attachment payloads, inline rich references, unsupported property types, edited writeback, GUI and sync remain unverified."
+            }
+          ],
+          "losses": "Official CLI reads the exact returned originals and recreates a graph from the returned Build EDN. No edits are exported."
         },
         "aaos_external_aaos": {
           "state": "NOT_EXECUTED",
@@ -5949,7 +6018,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "ADDITIVE_SOURCE_IDENTITY; no inherited identity, feature family or acceptance evidence removed or promoted",
       "donor_reference": {
         "ledger_path": "docs/truth/SUPPLY_CHAIN_LEDGER.json",
