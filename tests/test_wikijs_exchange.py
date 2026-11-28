@@ -1,8 +1,15 @@
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
 
-from scripts.ingest.wikijs_exchange import inspect_tree, parse_page, read_tree
+from scripts.ingest.wikijs_exchange import (
+    digest,
+    edited_member,
+    inspect_tree,
+    parse_page,
+    read_tree,
+)
 
 
 def page(body="", *, published="true"):
@@ -77,3 +84,35 @@ def test_tree_preserves_file_bytes_and_checks_locale(tmp_path: Path):
     (tmp_path / "other.md").write_bytes(raw)
     with pytest.raises(ValueError, match="locale-prefixed"):
         read_tree(tmp_path)
+
+def test_versioned_return_preserves_yaml_and_reference_targets():
+    member = "en/editors/markdown.md"
+    original = b"\xef\xbb\xbf" + page("Old body.\n[Guide](/editors)").replace(b"\n", b"\r\n")
+    fields, body = parse_page(original)
+    old_editor = {
+        "type": "doc",
+        "attrs": {"wikijs_page": {"member": member}},
+        "content": [{"type": "paragraph", "attrs": {"block_id": "wikijs-markdown"},
+                     "content": [{"type": "text", "text": body}]}],
+    }
+    source = {"source_id": "source-page", "sha256": digest(original)}
+    old = {"title": fields["title"], "source_id": source["source_id"],
+           "source_revision": source["sha256"], "editor_json": old_editor}
+    new = deepcopy(old)
+    new_text = new["editor_json"]["content"][0]["content"][0]
+    new_text["text"] = body.replace("Old body.", "Edited body.").replace("\r\n", "\n")
+    index = {"editor_json": {"attrs": {"archeaxis_collection": {"records": [
+        {"reference": {"document_id": "selected-page", "version": 1}, "source_payload": {"member": member}},
+    ]}}}}
+
+    def call(method, path):
+        assert method == "GET"
+        return {"/api/v1/documents/selected-page/versions/1": old,
+                "/api/v1/documents/selected-page/versions/2": new}[path]
+
+    args = (call, index, {"files": {member: source}}, {member: original}, "selected-page", 2)
+    assert edited_member(*args) == (member, original.replace(b"Old body.", b"Edited body."))
+
+    new_text["text"] = body.replace("/editors", "/different-target")
+    with pytest.raises(ValueError, match="reference destinations"):
+        edited_member(*args)

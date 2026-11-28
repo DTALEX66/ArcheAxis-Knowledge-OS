@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 FORMATS = {
+    "affine": "affine_exchange",
     "anki": "anki_exchange",
     "anytype": "anytype_exchange",
     "appflowy": "appflowy_exchange",

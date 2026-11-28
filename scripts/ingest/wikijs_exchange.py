@@ -1,4 +1,4 @@
-"""Import locale-prefixed Wiki.js 3 Markdown storage and return its original files."""
+"""Import locale-prefixed Wiki.js 3 Markdown storage and return original or edited files."""
 
 from __future__ import annotations
 
@@ -15,7 +15,13 @@ from urllib.parse import quote, unquote, urlsplit
 import yaml
 from markdown_it import MarkdownIt
 
-from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, digest, original_bytes
+from scripts.ingest.obsidian_vault import (
+    DOCUMENTS,
+    CoreError,
+    digest,
+    markdown_bytes,
+    original_bytes,
+)
 from shared import core_client
 
 SCHEMA = "archeaxis.wikijs-3-markdown-storage/v1"
@@ -33,7 +39,7 @@ LOSSES = (
     "Supports bounded, non-empty locale-prefixed files, Wiki.js 3 YAML Markdown pages and local file references.",
     "Locale and path are the storage identities; a matching ancestor page is a path-derived parent. Missing pages and assets stay unresolved.",
     "Native gallery blocks, database IDs, permissions, navigation configuration and live Wiki.js sync are outside this operation.",
-    "Export returns original files. It does not write AAOS edits, empty directories or operating system metadata.",
+    "Return preserves original files or one selected plain Markdown body. Paths, YAML fields and reference destinations stay fixed.",
 )
 PROPERTIES = (
     ("title", "Title", "text"),
@@ -277,7 +283,59 @@ def import_tree(call, directory):
             "losses": LOSSES}
 
 
-def export_tree(call, document, destination):
+def page_body(editor):
+    blocks = editor["content"]
+    if len(blocks) != 1 or blocks[0]["attrs"]["block_id"] != "wikijs-markdown":
+        raise ValueError("keep the original Wiki.js Markdown block")
+    nodes = blocks[0].get("content") or []
+    if not nodes:
+        return ""
+    if len(nodes) != 1 or not isinstance(nodes[0].get("text"), str) or nodes[0] != {
+        "type": "text", "text": nodes[0]["text"],
+    }:
+        raise ValueError("Wiki.js return requires plain Markdown source text")
+    return nodes[0]["text"]
+
+
+def edited_member(call, index, manifest, files, document, version):
+    records = index["editor_json"]["attrs"]["archeaxis_collection"]["records"]
+    entries = [
+        row["source_payload"]["member"] for row in records
+        if row["reference"]["document_id"] == document and row["reference"]["version"] == 1
+    ]
+    if len(entries) != 1 or entries[0] not in files:
+        raise ValueError("select a page from this Wiki.js storage index")
+    member = entries[0]
+    route = DOCUMENTS + "/" + quote(document, safe="") + "/versions/"
+    baseline = call("GET", route + "1")
+    selected = call("GET", route + str(version))
+    original = manifest["files"][member]
+    if any(
+        page["source_id"] != original["source_id"] or page["source_revision"] != original["sha256"]
+        or page["editor_json"]["attrs"]["wikijs_page"]["member"] != member
+        for page in (baseline, selected)
+    ):
+        raise ValueError("Wiki.js page no longer refers to its original file")
+    first, current = baseline["editor_json"], selected["editor_json"]
+    raw = files[member]
+    fields, body = parse_page(raw)
+    if baseline["title"] != fields["title"] or selected["title"] != fields["title"] or page_body(first) != body:
+        raise ValueError("Wiki.js return keeps the original title and source projection")
+    revised = page_body(current)
+    same_shape = {**current, "content": [{**current["content"][0], "content": first["content"][0]["content"]}]}
+    if same_shape != first:
+        raise ValueError("Wiki.js return preserves Markdown block metadata")
+    if list(references(body)) != list(references(revised)):
+        raise ValueError("Wiki.js return preserves original reference destinations")
+    body_start = len(raw) - len(body.encode("utf-8"))
+    result = raw[:body_start] + markdown_bytes(revised, raw[body_start:])
+    new_fields, _ = parse_page(result)
+    if new_fields != fields:
+        raise ValueError("Wiki.js return preserves original front matter")
+    return member, result
+
+
+def export_tree(call, document, destination, page=None, version=None):
     index = call("GET", DOCUMENTS + "/" + quote(document, safe="") + "/versions/1")
     marker = index["editor_json"].get("attrs", {}).get("wikijs_storage", {})
     if marker.get("schema") != SCHEMA or marker.get("manifest") != {
@@ -296,6 +354,16 @@ def export_tree(call, document, destination):
         if not 0 < len(raw) <= MAX_FILE or total > MAX_TOTAL:
             raise ValueError("Wiki.js storage manifest exceeds the file byte budget")
         files[member] = raw
+    if (page is None) != (version is None) or (version is not None and version < 2):
+        raise ValueError("select a page and its saved version of 2 or later for edited return")
+    changed = None
+    if page is not None:
+        member, revised = edited_member(call, index, manifest, files, page, version)
+        if total - len(files[member]) + len(revised) > MAX_TOTAL:
+            raise ValueError("Wiki.js return exceeds the tree byte budget")
+        if revised != files[member]:
+            changed = member
+            files[member] = revised
     created_dirs, created_files = [destination], []
     destination.mkdir()
     try:
@@ -316,8 +384,11 @@ def export_tree(call, document, destination):
         for folder in reversed(created_dirs):
             folder.rmdir()
         raise
-    return {"schema": SCHEMA, "document_id": document,
-            "files": {member: digest(raw) for member, raw in files.items()}, "losses": LOSSES}
+    report = {"schema": SCHEMA, "document_id": document,
+              "files": {member: digest(raw) for member, raw in files.items()}, "losses": LOSSES}
+    if page is not None:
+        report.update(page_document_id=page, page_version=version, changed_member=changed)
+    return report
 
 
 def main(argv=None, *, session=None):
@@ -328,6 +399,8 @@ def main(argv=None, *, session=None):
     export = actions.add_parser("export")
     export.add_argument("--document", required=True, help="Wiki.js storage index document ID")
     export.add_argument("--output", required=True, type=Path, help="new directory")
+    export.add_argument("--page-document", help="page document ID for an edited return")
+    export.add_argument("--version", type=int, help="saved page version, used with --page-document")
     args = parser.parse_args(argv)
     if not args.core:
         parser.error("pass --core or set ARCHEAXIS_CORE_BASE")
@@ -340,7 +413,7 @@ def main(argv=None, *, session=None):
 
     try:
         result = (import_tree(call, args.directory) if args.action == "import"
-                  else export_tree(call, args.document, args.output))
+                  else export_tree(call, args.document, args.output, args.page_document, args.version))
     except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError) as error:
         print(str(error), file=sys.stderr)
         return 1

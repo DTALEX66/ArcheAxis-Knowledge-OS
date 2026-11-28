@@ -1,0 +1,316 @@
+"""Import AFFiNE BlockSuite snapshot ZIP files and return their saved original bytes."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import re
+import stat
+import sys
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import quote
+from zipfile import BadZipFile, ZipFile
+
+from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, digest, original_bytes
+from shared import core_client
+
+SCHEMA = "archeaxis.affine-blocksuite-snapshot/v1"
+MAX_ARCHIVE = 4 * 1024 * 1024
+MAX_EXPANDED = 8 * 1024 * 1024
+MAX_MEMBER = 2 * 1024 * 1024
+MAX_ENTRIES = 96
+MAX_PAGES = 24
+MAX_BLOCKS = 256
+NATIVE_ID = re.compile(r"[A-Za-z0-9_:.-]{1,120}")
+CONTENT_ADDRESS = re.compile(r"[A-Za-z0-9_-]{43}=")
+LOSSES = (
+    "Supports bounded AFFiNE BlockSuite document snapshot ZIPs and starter workspace ZIPs declaring version 2.",
+    "Keeps native block IDs, tree order, basic text and deltas, explicit LinkedPage IDs and local assets.",
+    "Canvas geometry, databases, unknown block props and unrelated members remain in the original ZIP.",
+    "Return provides the exact ZIP. Native SQLite .affine workspaces, editing write-back and live sync are outside this profile.",
+)
+PROPERTIES = (
+    ("page", "Native page ID", "text"),
+    ("native-id", "Native block ID", "text"),
+    ("flavour", "Block type", "text"),
+    ("order", "Source order", "number"),
+    ("parent", "Parent block", "relation"),
+    ("linked-pages", "Linked pages", "relation"),
+    ("assets", "Native asset references", "relation"),
+)
+
+
+def encoded(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+def load_object(raw):
+    def object_without_duplicates(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate key in a BlockSuite snapshot")
+        return obj
+
+    data = json.loads(raw, object_pairs_hook=object_without_duplicates)
+    if not isinstance(data, dict):
+        raise ValueError("expected a BlockSuite snapshot object")
+    return data
+
+
+def member_data(raw):
+    if not 0 < len(raw) <= MAX_ARCHIVE:
+        raise ValueError("select a BlockSuite ZIP up to 4 MiB")
+    with ZipFile(BytesIO(raw)) as archive:
+        entries = archive.infolist()
+        if not 1 <= len(entries) <= MAX_ENTRIES or sum(item.file_size for item in entries) > MAX_EXPANDED:
+            raise ValueError("snapshot ZIP exceeds the file count or expanded size budget")
+        names, data = set(), {}
+        for item in entries:
+            name = item.filename.removesuffix("/")
+            if (not name or len(name.encode()) > 512 or re.search(r"[\x00-\x1f\\]", name)
+                    or any(part in {"", ".", ".."} for part in name.split("/"))
+                    or name.casefold() in names or item.filename != item.orig_filename
+                    or item.flag_bits & 1 or stat.S_ISLNK(item.external_attr >> 16)
+                    or item.file_size > MAX_MEMBER):
+                raise ValueError("unsafe, ambiguous or oversized member in BlockSuite ZIP")
+            names.add(name.casefold())
+            if not item.is_dir():
+                data[name] = archive.read(item)
+    return data
+
+
+def native_id(value):
+    if not isinstance(value, str) or not NATIVE_ID.fullmatch(value):
+        raise ValueError("invalid BlockSuite page or block ID")
+    return value
+
+
+def block_text(props, field):
+    rich = props.get(field)
+    if not isinstance(rich, dict) or rich.get("$blocksuite:internal:text$") is not True:
+        return "", [], []
+    delta = rich.get("delta")
+    if not isinstance(delta, list) or len(delta) > 512:
+        raise ValueError("unsupported BlockSuite text delta")
+    text, references = [], []
+    for item in delta:
+        value = item.get("insert") if isinstance(item, dict) else None
+        metadata = item.get("attributes", {}) if isinstance(item, dict) else None
+        if not isinstance(value, str) or not isinstance(metadata, dict):
+            raise ValueError("expected a BlockSuite text insert")
+        text.append(value)
+        reference = metadata.get("reference")
+        if isinstance(reference, dict) and reference.get("type") == "LinkedPage":
+            references.append(native_id(reference.get("pageId")))
+    body = "".join(text)
+    if len(body.encode()) > 64 * 1024:
+        raise ValueError("BlockSuite text exceeds the block budget")
+    return body, delta, list(dict.fromkeys(references))
+
+
+def read_blocks(root, page):
+    pending = [(root, None, 0, 0)]
+    rows = {}
+    while pending:
+        block, parent, sibling, depth = pending.pop()
+        if len(rows) == MAX_BLOCKS or depth > 24 or not isinstance(block, dict):
+            raise ValueError("snapshot exceeds the BlockSuite block limit")
+        ident = native_id(block.get("id"))
+        flavour = block.get("flavour")
+        revision = block.get("version")
+        props = block.get("props")
+        children = block.get("children")
+        if (ident in rows or block.get("type") != "block" or not isinstance(flavour, str)
+                or not flavour.startswith("affine:") or len(flavour) > 80
+                or type(revision) is not int or revision < 1
+                or not isinstance(props, dict) or not isinstance(children, list)):
+            raise ValueError("invalid or repeated BlockSuite block")
+        text, delta, references = block_text(props, "title" if parent is None else "text")
+        asset = props.get("sourceId") if flavour in {"affine:image", "affine:attachment"} else None
+        if asset is not None and (not isinstance(asset, str) or len(asset) > 160):
+            raise ValueError("invalid BlockSuite asset reference")
+        source_fields = {key: props[key] for key in ("type", "checked", "caption", "url")
+                         if isinstance(props.get(key), (str, bool))}
+        rows[ident] = {"id": ident, "anchor": "affine-" + digest(encoded([page, ident]))[:30],
+                       "flavour": flavour, "version": revision, "parent": parent,
+                       "sibling": sibling, "text": text, "delta": delta,
+                       "references": references, "asset": asset, "fields": source_fields}
+        pending.extend((item, ident, offset, depth + 1) for offset, item in reversed(list(enumerate(children))))
+    return rows
+
+
+def archive_plan(raw):
+    data = member_data(raw)
+    info = load_object(data["info.json"]) if "info.json" in data else None
+    if info is not None and (info.get("type") != "info" or info.get("pageVersion") != 2
+                             or info.get("workspaceVersion") != 2 or not isinstance(info.get("pages"), list)):
+        raise ValueError("expected a version 2 BlockSuite workspace manifest")
+    workspace = native_id(info.get("id")) if info is not None else None
+    assets, pages = {}, {}
+    for name, content in data.items():
+        if name.startswith("assets/") and name.count("/") == 1 and content:
+            asset = name.split("/")[1].rpartition(".")[0]
+            if not asset or asset in assets:
+                raise ValueError("invalid or ambiguous BlockSuite asset path")
+            if CONTENT_ADDRESS.fullmatch(asset) and base64.urlsafe_b64encode(sha256(content).digest()).decode() != asset:
+                raise ValueError("BlockSuite asset content does not match its native SHA-256 ID")
+            assets[asset] = name
+        elif "/" not in name and name.endswith(".snapshot.json"):
+            snapshot = load_object(content)
+            meta = snapshot.get("meta")
+            root = snapshot.get("blocks")
+            if (snapshot.get("type") != "page" or not isinstance(meta, dict)
+                    or not isinstance(root, dict) or root.get("flavour") != "affine:page"):
+                raise ValueError("expected a BlockSuite document snapshot with an AFFiNE root block")
+            page = native_id(meta.get("id"))
+            title = meta.get("title")
+            if page in pages or not isinstance(title, str) or len(title.encode()) > 300:
+                raise ValueError("invalid or repeated BlockSuite document")
+            pages[page] = {"meta": meta, "title": title.strip() or f"AFFiNE page {page}",
+                           "member": name, "blocks": read_blocks(root, page)}
+    if not 1 <= len(pages) <= MAX_PAGES or sum(len(page["blocks"]) for page in pages.values()) > MAX_BLOCKS:
+        raise ValueError("select a ZIP with 1 to 24 AFFiNE pages and at most 256 blocks")
+    if info is not None:
+        declared = [native_id(item.get("id")) for item in info["pages"] if isinstance(item, dict)]
+        if len(declared) != len(info["pages"]) or set(declared) != set(pages) or len(declared) != len(pages):
+            raise ValueError("BlockSuite manifest and snapshot IDs disagree")
+        pages = {page: pages[page] for page in declared}
+    return workspace, pages, assets, data
+
+
+def store(call, name, raw):
+    result = call("POST", "/api/v1/imports", core_client.import_request(name, raw))
+    if result["sha256"] != digest(raw):
+        raise ValueError("Core source SHA differs from the BlockSuite input")
+    return {key: result[key] for key in ("source_id", "sha256")}
+
+
+def save(call, archive, page, title, attrs, blocks):
+    result = call("POST", DOCUMENTS, {
+        "create_request_id": "affine-snapshot-v1-" + digest(encoded([archive["sha256"], page])),
+        "title": title, "source_id": archive["source_id"], "source_revision": archive["sha256"],
+        "editor_json": {"type": "doc", "attrs": attrs, "content": blocks},
+    })
+    return {key: result[key] for key in ("document_id", "version", "content_sha256")}
+
+
+def asset_name(member, raw):
+    name = member.split("/")[1]
+    if name.endswith(".blob") and raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return name[:-5] + ".png"
+    return name
+
+
+def import_archive(call, path):
+    if path.suffix.lower() != ".zip":
+        raise ValueError("select an AFFiNE BlockSuite ZIP")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_ARCHIVE + 1)
+    workspace, pages, members, data = archive_plan(raw)
+    archive = store(call, path.name, raw)
+    use = {row["asset"].removeprefix("/") for page in pages.values() for row in page["blocks"].values()
+           if row["asset"] and row["asset"].removeprefix("/") in members}
+    assets = {key: store(call, asset_name(members[key], data[members[key]]), data[members[key]]) for key in sorted(use)}
+    documents = {}
+    for ident, page in pages.items():
+        relations, blocks = [], []
+        for row in page["blocks"].values():
+            asset_id = (row["asset"] or "").removeprefix("/")
+            metadata = {key: row[key] for key in
+                        ("id", "parent", "sibling", "flavour", "version", "delta", "references", "asset", "fields")}
+            metadata["unresolved_pages"] = [target for target in row["references"] if target not in pages]
+            if asset_id in assets:
+                metadata["asset_member"] = members[asset_id]
+                relation = {"id": row["anchor"], "kind": "related", "label": members[asset_id],
+                            "target": {"kind": "source", **assets[asset_id]}}
+                if row["flavour"] == "affine:image":
+                    relation["presentation"] = "embed"
+                relations.append(relation)
+            blocks.append({"type": "paragraph", "attrs": {"block_id": row["anchor"], "affine_block": metadata},
+                           "content": [{"type": "text", "text": row["text"]}] if row["text"] else []})
+        attrs = {"affine_page": {"schema": SCHEMA, "workspace_id": workspace, "member": page["member"],
+                                 "meta": page["meta"], "archive": archive},
+                 "archeaxis_relations": {"schema": "archeaxis.relations/v1", "relations": relations}}
+        documents[ident] = save(call, archive, ident, page["title"], attrs, blocks)
+
+    def reference(page, block=None):
+        doc = {"kind": "document", "document_id": documents[page]["document_id"], "version": 1}
+        if block is not None:
+            doc["block_id"] = pages[page]["blocks"][block]["anchor"]
+        return doc
+
+    records = []
+    for ident, page in pages.items():
+        for row in page["blocks"].values():
+            asset = (row["asset"] or "").removeprefix("/")
+            values = {"page": ident, "native-id": row["id"], "flavour": row["flavour"], "order": len(records),
+                      "parent": [reference(ident, row["parent"])] if row["parent"] else [],
+                      "linked-pages": [reference(key) for key in row["references"] if key in documents],
+                      "assets": [{"kind": "source", **assets[asset]}] if asset in assets else []}
+            records.append({"record_id": row["anchor"], "reference": reference(ident, row["id"]), "values": values})
+    collection = {"schema": "archeaxis.collection/v1", "records": records,
+                  "properties": [{"property_id": key, "name": label, "kind": kind} for key, label, kind in PROPERTIES],
+                  "views": [{"view_id": "outline", "name": "BlockSuite outline", "kind": "table",
+                             "sort": [{"property_id": "order", "descending": False}]}]}
+    index = save(call, archive, "", "AFFiNE BlockSuite index", {
+        "affine_archive": {"schema": SCHEMA, "archive": archive, "workspace_id": workspace},
+        "archeaxis_collection": collection,
+    }, [])
+    return {"schema": SCHEMA, "index": index, "archive": archive, "workspace_id": workspace,
+            "pages": documents, "blocks": len(records), "assets": assets, "losses": LOSSES}
+
+
+def export_archive(call, document, output):
+    if output.suffix.lower() != ".zip":
+        raise ValueError("choose a new ZIP output")
+    doc = call("GET", DOCUMENTS + "/" + quote(document, safe="") + "/versions/1")
+    attrs = doc["editor_json"].get("attrs", {})
+    marker = attrs.get("affine_archive") or attrs.get("affine_page", {})
+    source = {"source_id": doc["source_id"], "sha256": doc["source_revision"]}
+    if marker.get("schema") != SCHEMA or marker.get("archive") != source:
+        raise ValueError("select an imported BlockSuite index or page")
+    raw = original_bytes(call, source["source_id"], source["sha256"])
+    archive_plan(raw)
+    with output.open("xb") as stream:
+        try:
+            stream.write(raw)
+        except OSError:
+            stream.close()
+            output.unlink(missing_ok=True)
+            raise
+    return {"schema": SCHEMA, "archive": source, "sha256": digest(raw), "losses": LOSSES}
+
+
+def main(argv=None, *, session=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    token = core_client.configure_cli_connection(parser, session)
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("import").add_argument("zip", type=Path)
+    outgoing = actions.add_parser("export")
+    outgoing.add_argument("--document", required=True, help="imported BlockSuite index or page ID")
+    outgoing.add_argument("--output", required=True, type=Path, help="new ZIP file")
+    args = parser.parse_args(argv)
+    if not args.core:
+        parser.error("pass --core or set ARCHEAXIS_CORE_BASE")
+
+    def call(method, route, body=None):
+        status, result = core_client.call(args.core, method, route, token, body)
+        if status not in (200, 201, 202):
+            raise CoreError(method, route, status, result)
+        return result
+
+    try:
+        result = (import_archive(call, args.zip) if args.action == "import"
+                  else export_archive(call, args.document, args.output))
+    except (OSError, ValueError, TypeError, KeyError, BadZipFile, RecursionError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=True, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
