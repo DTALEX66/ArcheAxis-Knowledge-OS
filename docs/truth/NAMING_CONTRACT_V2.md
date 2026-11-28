@@ -45,6 +45,12 @@ V1 由 Owner 决策（2026-08-12）降级为历史记录；历史文档保留旧
 | 项目状态 | `Personal Research Project / 个人研究项目` | 不等同于许可证；许可证独立声明 |
 | 固定口号 | `同一份可信知识，人学得更深，AI 用得更准。` | 不允许被旧宣传语替代 |
 
+### 现行品牌矢量源
+
+<a id="active-vector-brand"></a>
+
+Owner 2026-11-28 指定 `D:/All projects/矢量LOGO` 中的文件为最新版。正式标题栏使用其中的横版 [AAOS-2.svg](../../frontend/src/assets/brand/AAOS-2.svg)，18,083 字节，SHA-256 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`。矢量路径、字标和完整画幅保留原文件，暗黑用白色显示，纯白用黑色显示。竖版 `AAOS-1.svg` 属于同套品牌。上表规定独立的产品名称及可读标签。[现行决定](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-vector-brand-20261128)
+
 ## 2. 技术身份（目标契约）
 
 | 技术对象 | 标准值 | 当前事实 | 处理方式 |

@@ -78,29 +78,27 @@
   ],
   "formal_stack": "Tauri 2 + React/TypeScript/Vite + Rust Core sole SQLite/CAS writer + isolated Python workers",
   "theme_policy": {
-    "default": "cosmic",
+    "default": "black",
     "available": [
-      "blueprint",
-      "blueprint-light",
       "black",
-      "white",
-      "cosmic"
+      "white"
     ],
-    "layout": "new UI layout shared across themes",
-    "colors": "semantic colors from selected theme; new reference palette values preserved",
-    "preference": "New or invalid preference defaults to cosmic per current UI package; valid saved theme remains unchanged."
+    "layout": "The formal SUP-037 fusion workbench uses the same layout in both themes",
+    "colors": "One neutral palette across the entire selected theme",
+    "preference": "Keep black and white saved preferences. Migrate known legacy light preferences to white and all other legacy values to black. New or invalid preferences default to black.",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128"
   },
   "native_window_policy": {
     "owner_date": "2026-10-28",
     "owner_instruction": "默认界面打开不要最大化，并按照小窗口重新优化，适配缩放",
     "startup": "Normal centered window; logical client size up to 1280x800, capped by primary monitor work area and DPI; existing 640x480 minimum retained",
-    "layout": "Existing implementation observation: reading space priority below 1440x800. Latest design target is the single fluid layout in latest_owner_clarification; UI implementation is paused.",
+    "layout": "The 2026-10-29 clarification records the single fluid layout and review sizes. For the current fusion implementation follow owner_scope_current.latest_execution_overlay.",
     "latest_owner_clarification": {
       "recorded_at": "2026-10-29",
       "owner_instruction": "能适配窗口缩放就好，太小的话就直接缩放；常规一个小一些的窗口，加一个满屏（1920X1080）的窗口就好了",
       "design_target": "One fluid component/layout system; ordinary smaller non-maximized window and 1920x1080 full-screen are the only review baselines; intermediate sizes adapt naturally, very small windows may use unified zoom",
       "no_separate_size_designs": true,
-      "implementation": "PAUSED_BY_OWNER; this clarification is not a claim that unified zoom is implemented"
+      "implementation": "Dated design clarification. Read the progress reference for observed behavior and zoom qualification."
     },
     "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
   },
@@ -129,6 +127,14 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_vector_brand_20261128": {
+      "decision_id": "OWNER-VECTOR-BRAND-20261128",
+      "supersession": "SUP-038",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-vector-brand-20261128",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "continues": "#/execution_control/owner_fusion_workspace_default_20261128",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback"
+    },
     "owner_fusion_workspace_default_20261128": {
       "decision_id": "OWNER-FUSION-WORKSPACE-DEFAULT-20261128",
       "supersession": "SUP-037",
@@ -1956,8 +1962,10 @@
   },
   "continuation_context": {
     "latest_owner_discussion_archive": "docs/history/owner-dialogue-20261101-current-goals/README.md",
-    "latest_execution_handoff": "workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt",
-    "latest_design_correction_ref": "docs/history/owner-dialogue-20261022-desktop-launcher/DESIGN.md",
+    "latest_execution_handoff": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
+    "latest_design_correction_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-vector-brand-20261128",
+    "historical_execution_handoff_20261101": "workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt",
+    "historical_design_correction_20261022": "docs/history/owner-dialogue-20261022-desktop-launcher/DESIGN.md",
     "purpose": "换 Agent / 换会话先沿固定入口读回，不从旧摘要、私人记忆或默认安装位置推导当前事实",
     "read_order": [
       "PROJECT_CURRENT.md",
@@ -2475,14 +2483,16 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
-    "latest_execution_overlay": "execution_control.owner_fusion_workspace_default_20261128",
+    "latest_execution_overlay": "execution_control.owner_vector_brand_20261128",
+    "execution_state_ref": "#/execution_control/owner_resume_20261114",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [
       "人类侧不冻结，还是按照闭环执行",
       "最新讨论的都是人类侧 闭环应该还要包括AI侧啊"
     ],
-    "state": "PAUSED_BY_OWNER",
+    "state": "RESUMED_BY_OWNER",
+    "historical_state_20261023": "PAUSED_BY_OWNER",
     "overall": "PARTIAL",
     "human_learning": "CONTINUE_EXISTING_CLOSED_LOOP",
     "ai_learning": "CONTINUE_EXISTING_CANDIDATE_GOVERNANCE_KNOWLEDGE_USE_CORRECTION_RETEST_LOOP",
@@ -2493,7 +2503,7 @@
     "supersession": "SUP-028",
     "monitor": "PAUSED_UNCHANGED",
     "future_extensions": "DEFERRED_UNCHANGED",
-    "this_turn": "OWNER_RESUMED_SUCCESSOR_EXECUTION_AFTER_ALLOWANCE_THRESHOLD_20261101",
+    "historical_followup_20261101": "OWNER_RESUMED_SUCCESSOR_EXECUTION_AFTER_ALLOWANCE_THRESHOLD_20261101",
     "model_delivery_override": {
       "id": "OWNER-LOCAL-FIRST-USABLE-RELEASE-20261024",
       "date": "2026-10-24",
@@ -2584,6 +2594,7 @@
   },
   "current_execution": {
     "date": "2026-10-28",
+    "role": "DATED_EXECUTION_SNAPSHOT; follow owner_scope_current and active_progress for current execution",
     "state": "RUNNING_BY_OWNER",
     "overall": "PARTIAL",
     "checkpoint": "docs/history/project-drift-audit-20261021/dual-loop-resume-20261024.json",

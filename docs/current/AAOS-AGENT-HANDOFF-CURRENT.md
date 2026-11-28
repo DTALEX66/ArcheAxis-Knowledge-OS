@@ -1,6 +1,6 @@
 # AAOS 当前接续导航：人类＋AI＋双侧连接
 
-正式客户端的界面入口沿 [Owner 的融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和[实现回执](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry)接续。原型、历史冻结界面和新候选的运行证据沿各自记录核对。
+正式客户端沿[融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和[现行品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。当前候选的原生证据读[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)。日期快照继续随各自构建保存。
 
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
 
@@ -30,9 +30,9 @@ Windows 当前安装候选及独立后端增量见[实装 ODS 修复](AAOS-UI-FI
 
 本次新会话接手后达到Owner既定额度停止阈值，Owner知情后明确要求“继续”；执行控制先读[活动指针](AAOS-ACTIVE-EXECUTION.json)的`execution_control.allowance_guard`，具体封存、原始失败和下一步读[唯一执行记录末段](AAOS-UI-FIRST-EXECUTION-20261009.md)。监控未因本次恢复自动启动，额度自动恢复本身不构成恢复执行的指令。
 
-Owner后续明确要求先做所有后端任务，包括两平台，前端仍由Owner思考；并要求优先忠实复用两软件。先读活动指针`execution_control.owner_backend_first_after_platform_reuse_20261101`和唯一执行记录，不继续前端设计/修改/测试；已产生的未提交前端改动保全待定。
+2026-11-01 的后端优先安排保存在活动指针 `execution_control.owner_backend_first_after_platform_reuse_20261101`。当前任务顺序、融合界面和品牌按 `owner_scope_current.latest_execution_overlay` 及唯一执行记录接续。
 
-**最新实现交接**：[两平台接入及全部未完任务完整提示词](../../workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt)，配套[具体接缝/并行写集/15组未完验收](../../workspace/intake/20261101-learning-platform-integration/FOLLOWUP-WORKBREAKDOWN.md)。Owner已选定DeepTutor1.7.1、OpenMAIC1.3.0适用能力并入；两原ZIP已在本仓，不依赖外部来源目录。当前只完成准备，后继须实际实现，不把归档或旧版本资格当新接入PASS。此为执行后继，产品基准仍为下述13组/V2.3/V3。
+**2026-11-01 实施来源**：[两平台早期接入提示词](../../workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt)和[当时的接缝与验收分组](../../workspace/intake/20261101-learning-platform-integration/FOLLOWUP-WORKBREAKDOWN.md)。两原 ZIP 及版本沿该记录定位。完整整合范围沿 SUP-034，各项实际状态沿唯一执行记录核对。
 
 先沿[薄导航](../../PROJECT_CURRENT.md)读[AUTHORITY](../../AUTHORITY.md)及[近两日13组对照](../history/owner-dialogue-20261101-current-goals/README.md)。Owner最新确认这两入口、产品身份V2.3和唯一闭环V3为最新基准；[统一归档逐项对账](../../workspace/intake/20261101-project-archiving-reconciliation/README.md)及其他资料为历史和补充，不能覆盖该基准。归档回合只写AAOS/外部只读且未远端交付；新接入及既有公开交付分别按活动指针对应Owner授权，不把旧回合范围当后继禁止。当前可选外部项目为AI-WORK-LAB（AIWORKLAB），WORK-LAB/DESIGN-LAB独立目录仅是历史来源。
 

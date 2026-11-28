@@ -1,7 +1,5 @@
-// Cut from the owner's black/white logo master (2026-10-08); see
-// docs/history/repository-consolidation-20261019/current/AAOS-UI-MASTER-ASSET-AUDIT-20261001.md for the source hash and the per-slot sizes.
-import blackBrandMark from "../assets/aaos-brand-mark-black.png";
-import whiteBrandMark from "../assets/aaos-brand-mark-white.png";
+// Owner-selected horizontal artwork. Both themes use the original vector bytes.
+import brandMark from "../assets/brand/AAOS-2.svg";
 
 export const AAOS_THEMES = [
   { id: "black", label: "暗黑" },
@@ -12,13 +10,11 @@ export type AaosThemeId = (typeof AAOS_THEMES)[number]["id"];
 
 /** Theme-specific decorative resources share one source with the theme IDs. */
 export const AAOS_THEME_REGISTRY = {
-  black: { id: "black", brandMark: blackBrandMark },
-  white: { id: "white", brandMark: whiteBrandMark },
+  black: { id: "black", brandMark },
+  white: { id: "white", brandMark },
 } as const satisfies Record<AaosThemeId, { id: AaosThemeId; brandMark: string }>;
 
-/** The CSS box the status bar draws the brand mark in. The cut-out carries this aspect, so a
-    re-cut at a different ratio shows up as a failed contract test rather than as a squashed logo. */
-export const BRAND_MARK_SLOT = { width: 31, height: 28 } as const;
+export const BRAND_MARK_SLOT = { width: 592, height: 174 } as const;
 
 const PREFERENCE_KEY = "aaos.ui.theme.v1";
 

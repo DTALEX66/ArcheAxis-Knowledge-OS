@@ -118,7 +118,8 @@ describe("OSUI v3 production contract", () => {
     const workbench = within(rail).getByRole("button", { name: "工作台" });
     await user.click(workbench);
     expect(workbench).toHaveAttribute("aria-current", "page");
-    expect(document.querySelector(".fusion-brand")).toHaveTextContent("星环知识系统");
+    expect(within(document.querySelector(".fusion-brand") as HTMLElement).getByRole("img", { name: "星环知识系统" }))
+      .toHaveAttribute("src", expect.stringMatching(/AAOS-2\.svg$/));
     expect(screen.getByRole("main", { name: "当前空间内容" }).closest(".fusion-desk")).toBeInTheDocument();
     expect(document.querySelector(".dock-workspace, .space-view[data-motion='enter']")).toBeInTheDocument();
   });

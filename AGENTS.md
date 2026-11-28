@@ -108,6 +108,9 @@ Default to dark for new or invalid preferences. Carry forward white and legacy
 light preferences as white, and legacy dark preferences as dark. Apply the same
 neutral palette to navigation, content, previews, lessons, companion panels and dialogs.
 The SUP-036 Git baseline remains available for historical verification.
+For the current title-bar asset, resolve the Owner decision through
+[the naming contract](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)
+before verifying the asset hash or presenting a current screenshot.
 The inherited AAOS-01 package is `docs/authority/taskpack-1004-aaos01/`;
 its Q00-Q15 progress alone remains in
 the inherited `docs/history/repository-consolidation-20261019/current/AAOS01-Q00-Q15-LEDGER-FINAL-20261005.md`. It does not define a

@@ -5514,3 +5514,9 @@ Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目
 <a id="confluence-32-official-space"></a>
 
 使用 Atlassian 发布的同一演示空间 XML 与 HTML 包。Windows Release Core 原件保全并投影了 79 个页面、192 个页面附件与 118 条可确定目标的本地链接。选定页冷重开后按原生页面、父页、正文和附件身份读回。官方 HTML 独立对照确认正文句子、父子关系和图片字节，两个导出各自使用的 ID 仍保持独立。原 XML ZIP 逐字节返回。公开包的 79 页均只有当前 v1；历史关系另以合成的固定 v2/v1 输入验证，生产 Confluence 恢复、Cloud 接口、宏渲染及同步仍待核对。本次使用源码适配器，已登记新打包入口。[官方空间导出目录](https://confluence.atlassian.com/alldoc/confluence-documentation-directory-12877996.html) · [Windows Core 实测](../../.project-local/runs/be268a2d33/x6-confluence-32-20261128/receipt-actual-core-continued.json)
+
+### 2026-11-28 正式标题栏切换到 Owner 最新矢量版
+
+<a id="owner-vector-brand-production-readback"></a>
+
+按 SUP-038 核对 Owner 指定目录，源文件和项目中的完整横版母版逐字节一致。融合标题栏已改用该母版，两种主题共用同一文件并以黑白显示。此前 8580 原生回执中的 PNG 属于当时的构建。[现行品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)

@@ -217,3 +217,9 @@ decisions:
     old_claim: 'Production opens the frozen layout while the three-reference fusion is displayed only as a standalone prototype.'
     replacement: 'Use the AionUi, DeepTutor and OpenMAIC fusion as the normal React/Tauri interface. Retain the frozen Git baseline and its qualification history as historical evidence. Default to unified dark with a unified white option. Keep the V3 journeys, stable page IDs and existing Core object, version and permission contracts.'
     reason: 'Owner explicitly says to integrate the features and layouts of all three named references and stop showing the old interface. See decision section thirty-two and workspace/intake/20261128-fusion-workspace/README.md.'
+  - id: SUP-038
+    status: effective
+    supersedes: 'The earlier inventory-based selection of two repository PNGs as the current title-bar brand for the SUP-037 fusion workbench'
+    old_claim: 'The existing black and white repository PNGs are the current Owner logo for the official desktop title bar.'
+    replacement: 'Use the complete horizontal SVG from the Owner-designated vector-logo directory in the official fusion title bar. Both themes render the same byte-preserved asset in monochrome. The naming contract binds the asset identity.'
+    reason: 'Owner said the directory 矢量LOGO contains the latest logo and identified the prior logo as outdated. See decision section thirty-three and the current naming contract.'

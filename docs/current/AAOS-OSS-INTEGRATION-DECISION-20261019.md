@@ -501,6 +501,12 @@ Owner明确：“两个项目先全量吸收进来，全量融入进来”。这
 
 决定 `OWNER-FUSION-WORKSPACE-DEFAULT-20261128`（SUP-037）。Owner 要求融入 AionUi 的会话与并排原件、DeepTutor 的基于当前材料的伴学、OpenMAIC 的场景目录、讲台与讲解控制。融合工作区作为 React/Tauri 的默认界面。左栏、正文、原件预览、课堂、伴学和弹窗使用同一套中性色。新配置采用暗黑，纯白可在工具中切换。旧浅色偏好迁入纯白，旧暗色偏好迁入暗黑。
 
-标题栏复用项目已有的 Owner 品牌标识文件，按主题从现有注册表取得对应版本，保留图形原样。
+标题栏按第三十三节选定的 Owner 矢量母版显示，同一文件用于两种主题。
 
 旧界面冻结于第三十一节记录的 Git 基线，归历史与隔离回放；正常启动没有旧界面切换选项。V3 目标、稳定页面 IDs、Core 单写者、对象与版本身份、权限和备份恢复沿现行合同继续。已有安装器使用各自构建时的界面，新安装器必须独立验证。查[来源与布局对应](../../workspace/intake/20261128-fusion-workspace/README.md)及[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry)。
+
+## 三十三、Owner 指定最新版品牌矢量源（2026-11-28）
+
+<a id="owner-vector-brand-20261128"></a>
+
+决定 `OWNER-VECTOR-BRAND-20261128`（SUP-038）。Owner 指定「矢量LOGO」目录是最新品牌来源。正式融合工作区的标题栏使用该目录中的完整横版母版。原文件身份、主题渲染和可读名称归[命名契约的现行品牌矢量源](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)。此前 PNG 及对应截图随原构建留档。新版窗口验收归唯一执行记录。

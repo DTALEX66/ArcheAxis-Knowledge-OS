@@ -880,7 +880,7 @@ function AppBody() {
     <div className="app-shell fusion-workspace" data-retained-workspace data-fusion-workspace="true" data-cabin-page={uiPageId ?? ""} aria-hidden={recoveryOverWorkspace || undefined}
       ref={element => { if (element) element.inert = recoveryOverWorkspace; }}>
       <header className="fusion-header">
-        <div className="fusion-brand"><img src={AAOS_THEME_REGISTRY[theme].brandMark} alt="" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} /><strong>星环知识系统</strong></div>
+        <div className="fusion-brand"><img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} /></div>
         <div className="fusion-location" aria-label="当前工作位置">个人工作区 <span aria-hidden="true">/</span> {findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</div>
         {!learningFocus && <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={toggleCompanion}><AaosIcon name="HumanAi" size={17} /></button>}
         {!learningFocus && <button type="button" className="fusion-help" onClick={requestFirstUseGuide}>使用引导</button>}

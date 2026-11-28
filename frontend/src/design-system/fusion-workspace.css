@@ -102,9 +102,10 @@
   font-size: var(--ax-text-ui);
 }
 
-.fusion-brand { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.fusion-brand img { display: block; flex: none; }
-.fusion-brand strong { font-size: 1.05rem; }
+.fusion-brand { display: flex; align-items: center; }
+.fusion-brand img { display: block; flex: none; width: 148px; height: auto; }
+.aaos-brand-mark { filter: brightness(0); }
+:root[data-aaos-theme="black"] .aaos-brand-mark { filter: brightness(0) invert(1); }
 .fusion-location { flex: 1; min-width: 10ch; color: var(--workspace-muted); }
 .fusion-location span { margin-inline: 6px; }
 .fusion-header .stitch-window-tools { min-width: 0; margin-left: auto; }

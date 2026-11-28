@@ -2,7 +2,7 @@
 
 Owner 在当前对话确认「融合AionUi/DeepTutor/OpenMAIC它们三个的界面特色和布局」以及「不要再显示旧版界面了」，此前明确整套界面使用统一暗黑或统一纯白。决定见 [SUP-037](../../../DECISION_SUPERSESSION_LEDGER.yaml) 和 [Owner 决定第三十二节](../../../docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)。
 
-Owner 补充「LOGO文件在项目里，不要乱换LOGO图形」。正式标题栏沿现有主题注册表读取 Owner 母版对应的项目内文件，暗黑为 `aaos-brand-mark-black.png`，纯白为 `aaos-brand-mark-white.png`。[母版与派生记录](../../../docs/history/repository-consolidation-20261019/current/AAOS-UI-MASTER-ASSET-AUDIT-20261001.md)
+Owner 随后明确「矢量LOGO」目录里的文件才是最新来源。融合工作区标题栏使用完整横版母版，两种主题共享同一文件。旧 PNG 及构建记录随原版本留档。[现行母版及文件身份](../../../docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand) · [Owner 决定第三十三节](../../../docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-vector-brand-20261128)
 
 | 参考界面 | 项目本地参考文件 | AAOS 采用的布局 |
 | --- | --- | --- |

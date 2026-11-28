@@ -10,7 +10,7 @@
 
 普通保存、阅读、编辑和学习不以联网成功、来源证明或人工事实审批为前置。来源用于回查、比较和纠错，无默认唯一事实权威；识别忠实度对照原件，内容主张比较独立来源。共享来源/对象/版本/权限连接两侧，内容校验、人类掌握和AI采用分开。跨软件原始Agent上下文仍外置，AAOS承接由其提炼的可复用知识；外部连接状态与知识转化、使用效果分别验收。依据为[Owner决定第二十二至二十六节](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md)，内容规则单源仍为[合同content_policy](../../PROJECT_CONTRACT.yaml)。
 
-执行控制、已暂停UI/监控、冻结与具体授权按[活动指针](../current/AAOS-ACTIVE-EXECUTION.json)，进度只读[唯一执行记录](../current/AAOS-UI-FIRST-EXECUTION-20261009.md)；目标修订不宣称产品已完成或恢复所有暂停事项。
+执行控制、UI 与监控各自的状态、冻结及具体授权读[活动指针](../current/AAOS-ACTIVE-EXECUTION.json)。产品验收读[唯一执行记录](../current/AAOS-UI-FIRST-EXECUTION-20261009.md)。
 
 ## 1. 一句话定义
 
