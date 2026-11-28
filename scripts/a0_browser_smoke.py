@@ -14,20 +14,20 @@ import shutil
 import socket
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
-import xml.etree.ElementTree as ET
 from hashlib import sha256
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
 from statistics import median
+from threading import Thread
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-from playwright.sync_api import Route, sync_playwright
 from PIL import Image
+from playwright.sync_api import Route, sync_playwright
 
 if __package__:
     from .browser_color import composite
@@ -220,9 +220,9 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
     def luminance(rgb):
         values = [v / 255 for v in rgb]
         linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in values]
-        return sum(v * weight for v, weight in zip(linear, (.2126, .7152, .0722)))
-    ink = [luminance(pixel) for pixel, opacity in zip(pixels, alpha) if opacity >= 200]
-    backdrop = [luminance(pixel) for pixel, opacity in zip(pixels, alpha) if opacity == 0]
+        return sum(v * weight for v, weight in zip(linear, (.2126, .7152, .0722), strict=True))
+    ink = [luminance(pixel) for pixel, opacity in zip(pixels, alpha, strict=True) if opacity >= 200]
+    backdrop = [luminance(pixel) for pixel, opacity in zip(pixels, alpha, strict=True) if opacity == 0]
     assert ink and backdrop, ('SVG has no opaque paint or local backdrop', mark)
     levels = sorted((median(ink), median(backdrop)))
     mark['paint_contrast'] = (levels[1] + .05) / (levels[0] + .05)
@@ -1111,7 +1111,7 @@ def check_status_accessibility(page) -> dict[str, object]:
         def luminance(rgb):
             channels = [v / 255 for v in rgb]
             linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
-            return sum(v * weight for v, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+            return sum(v * weight for v, weight in zip(linear, (0.2126, 0.7152, 0.0722), strict=True))
         levels = sorted((luminance(a), luminance(b)))
         return (levels[1] + 0.05) / (levels[0] + 0.05)
 
@@ -1949,113 +1949,112 @@ def main(dist: Path | None = None) -> None:
     themes: dict[str, object] = {}
     canonical_problems: list[str] = []
     canonical: dict[str, object] = {}
-    with serve_frontend(dist) as frontend:
-        with sync_playwright() as playwright:
-            browser_options = {"headless":True}
-            if os.name == "nt":
-                chromium = _declared_tool("ext.toolchains.playwright-chromium","playwright-chromium")
-                if not chromium:
-                    raise RuntimeError("Declared playwright-chromium executable is missing; no automatic install")
-                declared_build = next((p for p in Path(chromium).parts if p.startswith("chromium-")),None)
-                expected_build = next((p for p in Path(playwright.chromium.executable_path).parts if p.startswith("chromium-")),None)
-                if not declared_build or declared_build!=expected_build:
-                    raise RuntimeError("Declared Chromium build does not match this Playwright runtime")
-                browser_options["executable_path"] = chromium
-            browser = playwright.chromium.launch(**browser_options)
-            for label, width, height, scale in DESKTOP_MATRIX:
-                context = browser.new_context(
-                    viewport={"width": width, "height": height},
-                    device_scale_factor=scale,
-                    reduced_motion="reduce",
-                    service_workers="block",
-                )
-                page = context.new_page()
-                page.on("pageerror", lambda error: errors.append(f"pageerror:{error}"))
-                page.on(
-                    "console",
-                    lambda message: errors.append(f"console:{message.text}")
-                    if message.type == "error" else None,
-                )
+    with serve_frontend(dist) as frontend, sync_playwright() as playwright:
+        browser_options = {"headless":True}
+        if os.name == "nt":
+            chromium = _declared_tool("ext.toolchains.playwright-chromium","playwright-chromium")
+            if not chromium:
+                raise RuntimeError("Declared playwright-chromium executable is missing; no automatic install")
+            declared_build = next((p for p in Path(chromium).parts if p.startswith("chromium-")),None)
+            expected_build = next((p for p in Path(playwright.chromium.executable_path).parts if p.startswith("chromium-")),None)
+            if not declared_build or declared_build!=expected_build:
+                raise RuntimeError("Declared Chromium build does not match this Playwright runtime")
+            browser_options["executable_path"] = chromium
+        browser = playwright.chromium.launch(**browser_options)
+        for label, width, height, scale in DESKTOP_MATRIX:
+            context = browser.new_context(
+                viewport={"width": width, "height": height},
+                device_scale_factor=scale,
+                reduced_motion="reduce",
+                service_workers="block",
+            )
+            page = context.new_page()
+            page.on("pageerror", lambda error: errors.append(f"pageerror:{error}"))
+            page.on(
+                "console",
+                lambda message: errors.append(f"console:{message.text}")
+                if message.type == "error" else None,
+            )
 
-                def route_api(route: Route) -> None:
-                    route_fixture_request(route, errors)
+            def route_api(route: Route) -> None:
+                route_fixture_request(route, errors)
 
-                context.route("**/*", route_api)
-                context.route_web_socket("**/*", lambda websocket: None)
-                page.goto(URL, wait_until="networkidle")
-                pause_first_use_guide(page)
-                page.get_by_role("heading", name="今日工作台", exact=True).first.wait_for()
-                assert page.locator(".fusion-workspace").count() == 1
-                assert page.evaluate("document.documentElement.dataset.aaosTheme") == "black"
-                companion = check_companion_panel(page)
-                drawer_result = check_navigation_drawer(page)
-                accessibility = {}
-                brand_identity = {}
-                shell_targets = {}
-                for theme in AAOS_THEME_IDS:
-                    select_ui_theme(page, theme)
-                    geometry = check_geometry(measure_geometry(page, CHROME_BANDS),
-                        width=width, height=height, scale=scale, bands=CHROME_BANDS)
-                    accessibility[theme] = check_status_accessibility(page)
-                    brand_identity[theme] = check_brand_identity(page, theme, label)
-                    shell_targets[theme] = check_shell_pointer_targets(page, diagnostics_suspended=True)
-                    if label == DESKTOP_MATRIX[0][0]:
-                        shot = ARTIFACTS / f"canonical-theme-{theme}-{label}.png"
-                        page.screenshot(path=str(shot))
-                        themes[theme] = {"brand": brand_identity[theme], "screenshot": _recorded(shot)}
-                select_ui_theme(page, "black")
-                faults = status_fault_selftest(page, width, height, scale) if (width, height) == (640, 480) else []
+            context.route("**/*", route_api)
+            context.route_web_socket("**/*", lambda websocket: None)
+            page.goto(URL, wait_until="networkidle")
+            pause_first_use_guide(page)
+            page.get_by_role("heading", name="今日工作台", exact=True).first.wait_for()
+            assert page.locator(".fusion-workspace").count() == 1
+            assert page.evaluate("document.documentElement.dataset.aaosTheme") == "black"
+            companion = check_companion_panel(page)
+            drawer_result = check_navigation_drawer(page)
+            accessibility = {}
+            brand_identity = {}
+            shell_targets = {}
+            for theme in AAOS_THEME_IDS:
+                select_ui_theme(page, theme)
+                geometry = check_geometry(measure_geometry(page, CHROME_BANDS),
+                    width=width, height=height, scale=scale, bands=CHROME_BANDS)
+                accessibility[theme] = check_status_accessibility(page)
+                brand_identity[theme] = check_brand_identity(page, theme, label)
+                shell_targets[theme] = check_shell_pointer_targets(page, diagnostics_suspended=True)
+                if label == DESKTOP_MATRIX[0][0]:
+                    shot = ARTIFACTS / f"canonical-theme-{theme}-{label}.png"
+                    page.screenshot(path=str(shot))
+                    themes[theme] = {"brand": brand_identity[theme], "screenshot": _recorded(shot)}
+            select_ui_theme(page, "black")
+            faults = status_fault_selftest(page, width, height, scale) if (width, height) == (640, 480) else []
 
-                page.get_by_role("button", name="打开全局命令").click()
-                page.get_by_role("dialog", name="全局命令").wait_for()
-                check_menu_text(page.locator('.command-palette'))
-                page.get_by_role("button", name="关闭全局命令").click()
-                # Focus contract, measured in the browser rather than in jsdom: closing
-                # with Escape returns focus to the trigger that opened it, and Ctrl+K
-                # lands the caret in the search field.
-                page.get_by_role("button", name="打开全局命令").click()
-                page.get_by_role("dialog", name="全局命令").wait_for()
-                page.keyboard.press("Escape")
-                page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
-                # Radix restores focus on the next frame, so read it after a settle rather
-                # than in the same tick as the detach.
-                page.wait_for_timeout(200)
-                restored = page.evaluate(
-                    "() => { const el = document.activeElement;"
-                    " return el && {tag: el.tagName, label: el.getAttribute('aria-label'), cls: el.className}; }"
-                )
-                assert restored == {"tag": "BUTTON", "label": "打开全局命令", "cls": "command-trigger"}, restored
-                page.keyboard.press("Control+k")
-                page.get_by_role("dialog", name="全局命令").wait_for()
-                page.wait_for_timeout(200)
-                opened = page.evaluate(
-                    "() => { const el = document.activeElement; return el && {tag: el.tagName, label: el.getAttribute('aria-label')}; }"
-                )
-                assert opened == {"tag": "INPUT", "label": "搜索空间或命令"}, opened
-                page.keyboard.press("Escape")
-                page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
-                page.evaluate("location.hash = 'space=learning'")
-                page.get_by_role("heading", name="学习", exact=True).first.wait_for()
-                assert page.get_by_role("button", name="视觉课件").count() == 0
-                assert page.get_by_role("button", name="空间记忆").count() == 0
-                page.get_by_role("button", name="展开活动坞").click()
-                assert page.get_by_role("button", name="取消投递（不可用）").count() == 0
+            page.get_by_role("button", name="打开全局命令").click()
+            page.get_by_role("dialog", name="全局命令").wait_for()
+            check_menu_text(page.locator('.command-palette'))
+            page.get_by_role("button", name="关闭全局命令").click()
+            # Focus contract, measured in the browser rather than in jsdom: closing
+            # with Escape returns focus to the trigger that opened it, and Ctrl+K
+            # lands the caret in the search field.
+            page.get_by_role("button", name="打开全局命令").click()
+            page.get_by_role("dialog", name="全局命令").wait_for()
+            page.keyboard.press("Escape")
+            page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
+            # Radix restores focus on the next frame, so read it after a settle rather
+            # than in the same tick as the detach.
+            page.wait_for_timeout(200)
+            restored = page.evaluate(
+                "() => { const el = document.activeElement;"
+                " return el && {tag: el.tagName, label: el.getAttribute('aria-label'), cls: el.className}; }"
+            )
+            assert restored == {"tag": "BUTTON", "label": "打开全局命令", "cls": "command-trigger"}, restored
+            page.keyboard.press("Control+k")
+            page.get_by_role("dialog", name="全局命令").wait_for()
+            page.wait_for_timeout(200)
+            opened = page.evaluate(
+                "() => { const el = document.activeElement; return el && {tag: el.tagName, label: el.getAttribute('aria-label')}; }"
+            )
+            assert opened == {"tag": "INPUT", "label": "搜索空间或命令"}, opened
+            page.keyboard.press("Escape")
+            page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
+            page.evaluate("location.hash = 'space=learning'")
+            page.get_by_role("heading", name="学习", exact=True).first.wait_for()
+            assert page.get_by_role("button", name="视觉课件").count() == 0
+            assert page.get_by_role("button", name="空间记忆").count() == 0
+            page.get_by_role("button", name="展开活动坞").click()
+            assert page.get_by_role("button", name="取消投递（不可用）").count() == 0
 
-                screenshot = ARTIFACTS / f"canonical-shell-{label}.png"
-                page.screenshot(path=str(screenshot), full_page=True)
-                viewports[label] = {
-                    "geometry": geometry,
-                    "navigation_drawer": drawer_result,
-                    "companion_panel": companion,
-                    "status_accessibility": accessibility,
-                    "brand_identity": brand_identity,
-                    "shell_targets": shell_targets,
-                    "status_fault_selftest": faults,
-                    "screenshot": _recorded(screenshot),
-                }
-                context.close()
-            canonical = canonical_host_surface(browser, canonical_problems)
-            browser.close()
+            screenshot = ARTIFACTS / f"canonical-shell-{label}.png"
+            page.screenshot(path=str(screenshot), full_page=True)
+            viewports[label] = {
+                "geometry": geometry,
+                "navigation_drawer": drawer_result,
+                "companion_panel": companion,
+                "status_accessibility": accessibility,
+                "brand_identity": brand_identity,
+                "shell_targets": shell_targets,
+                "status_fault_selftest": faults,
+                "screenshot": _recorded(screenshot),
+            }
+            context.close()
+        canonical = canonical_host_surface(browser, canonical_problems)
+        browser.close()
 
     assert not errors, errors
     assert not canonical_problems, canonical_problems

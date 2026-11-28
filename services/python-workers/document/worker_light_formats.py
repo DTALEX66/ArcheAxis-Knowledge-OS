@@ -87,6 +87,22 @@ class BodyText(HTMLParser):
             self.parts.append(data.strip())
 
 
+def epub_xhtml(raw):
+    # XHTML permits the short HTML5 declaration; other XML inputs keep their rules.
+    prolog = re.match(
+        rb"(?:\xef\xbb\xbf)?(?:<\?xml\s+[^?]*\?>)?[\x20\t\r\n]*"
+        rb"(?P<doctype><!DOCTYPE[\x20\t\r\n]+html[\x20\t\r\n]*>)",
+        raw,
+    )
+    if prolog is None:
+        return xml(raw)[0]
+    start, end = prolog.span("doctype")
+    root, _ = xml(raw[:start] + raw[end:])
+    if root.tag != "{http://www.w3.org/1999/xhtml}html":
+        raise ValueError("HTML5 declaration requires an EPUB XHTML document")
+    return root
+
+
 def epub(raw):
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         infos = archive.infolist()
@@ -120,7 +136,7 @@ def epub(raw):
                 raise ValueError("EPUB external/traversal chapter is forbidden")
             name = posixpath.join(posixpath.dirname(rootfile), href)
             chapter_raw = archive.read(name)
-            xml(chapter_raw)
+            epub_xhtml(chapter_raw)
             reader = BodyText()
             reader.feed(chapter_raw.decode("utf-8"))
             chapter_list.append({"chapter": index, "path": name,
@@ -139,9 +155,17 @@ def epub(raw):
             href = item.get("href", "")
             if ":" in href or ".." in href.split("/") or href.startswith("/"):
                 raise ValueError("unsafe EPUB navigation path")
-            nav, _ = xml(archive.read(posixpath.join(posixpath.dirname(rootfile), href)))
-            toc.extend({"href": node.attrib["href"], "title": "".join(node.itertext()).strip()}
-                       for node in nav.iter() if node.tag.rsplit("}", 1)[-1] == "a" and "href" in node.attrib)
+            nav = epub_xhtml(archive.read(posixpath.join(posixpath.dirname(rootfile), href)))
+            xhtml = "{http://www.w3.org/1999/xhtml}"
+            role = "{http://www.idpf.org/2007/ops}type"
+            sections = nav.findall(f".//{xhtml}nav")
+            contents = [section for section in sections if "toc" in section.get(role, "").split()]
+            if len(sections) == 1 and not sections[0].get(role, "").strip():
+                # Older books can declare a navigation document with one untyped navigation list.
+                contents = sections
+            for section in contents:
+                toc.extend({"href": link.attrib["href"], "title": "".join(link.itertext()).strip()}
+                           for link in section.iter(f"{xhtml}a") if "href" in link.attrib)
         import hashlib
         assets = [{"path": x.filename, "bytes": x.file_size,
                    "sha256": hashlib.sha256(archive.read(x.filename)).hexdigest()} for x in infos

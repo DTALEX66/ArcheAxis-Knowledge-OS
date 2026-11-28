@@ -5538,3 +5538,17 @@ Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目
 <a id="professional-cloud-failure-journal"></a>
 
 同一已验 Windows Core 与生产 cloud worker 真实运行，凭据与传输由离线替身提供。在一次传输中断后，Core 记录失败，无答案发布；三次相同请求重提读回原失败，总计派发一次。更换问题后沿用请求 ID 返回 HTTP 409。期间普通文档正常保存为 v2。新请求重新预览并确认原固定 v1 后单次派发成功，冷启动保留失败、新答案及两个固定文档版本。29 次 HTTP 和三次 Core 正常退出。本次实际覆盖生产接口和持久化，真实服务商推理、计费和独立质量仍延后。[接口回执](../../.project-local/runs/be268a2d33/cl06-offline-failure-journal-1128/artifacts/cloud-interface/receipt.json)
+
+### 2026-11-28 融合工作区 A0 浏览器门禁
+
+<a id="fusion-a0-browser-gate"></a>
+
+门禁使用 `daf22083` 干净生产前端。修正 760 像素以下隐藏唯一连接状态、最小窗口工具栏遮挡与大窗口正文被裁净三处真实反例，同一阅读布局保留至少 17 CSS 像素字号。A0 的正式入口迁移到融合导航、状态、阅读区、课程模板和双主题矢量标志。13 个视口双主题、12 组阅读、2 组分栏、4 组模板写回和 5 项故障注入通过。Chromium 实际执行，宿主和 Core 使用显式合成夹具。门禁提交 `3d1764ca` 保留同一前端树。[A0 全量回执](../../.project-local/wt/a0/.project-local/task-runtime/browser-smoke/canonical-browser-smoke.json)
+
+同前端树的本地 `0.1.00` Windows 宿主已通过真实 WebView2 窄窗实测。640×480、设备像素比 1.25 时，连接状态为一行，Core 创建的 24 段文档从资料库打开后可滚动。标题栏实际读回原 `AAOS-2.svg`，18,083 字节与品牌规范相同。宿主、Core 正常退出。在已固定保留基线下，宿主构建完成后项目增长为 1,718,797,968 B。既有安装器样本与回传保留预算超过当时剩余的 428,685,680 B。新本地 NSIS 待容量条件满足。标准 GitHub CI 读取仓内版本 `0.6.14`，本地 `0.1.00` 宿主与安装版本另有其本地决定。[原生窄窗图](../../.project-local/runs/be268a2d33/fusion-narrow-native-daf22083/artifacts/observed/reader-640x480.png) · [实际原生回执](../../.project-local/runs/be268a2d33/fusion-narrow-native-daf22083/artifacts/observed/receipt.json) · [容量回执](../../.project-local/runs/be268a2d33/fusion-logo-host-daf22083/artifacts/portable-storage-receipt.json)
+
+### 2026-11-28 正式 EPUB 3 样本的正文与原生目录（J1／X6）
+
+<a id="epub-official-body-and-toc"></a>
+
+固定 W3C EPUB 3 Community Group 样本《Children’s Literature》通过正式 Core 导入。原 Worker 拒绝章节的标准 XHTML 声明，保留了失败及原件。修正后同一本书通过 318,002 字符正文提取、第三章定位、引文普通保存、冷开与原件同哈希返回。原生目录 22 项按标题、地址和顺序全部相符；目录投影排除原书的 2 项路标和 92 项页码，原件继续保全。冷开从全文索引检索 `Princess` 实际命中该书转录。短声明兼容只适用于 EPUB 的 XHTML，其他 DTD 和实体声明的拒绝规则继续通过定向测试。带斜体的一个原生段仍切为多个定位号，原生段级无损往返待验。本次是实际 Windows Core 加候选 Worker，尚待同一安装器核验。[上游固定样本](https://github.com/IDPF/epub3-samples/releases/tag/20230704) · [原件、正文和目录实测](../../.project-local/runs/be268a2d33/epub-official-candidate-toc-1128/artifacts/epub-official.json) · [冷开全文索引](../../.project-local/runs/be268a2d33/epub-official-cold-transform-index-1128/artifacts/epub-official.json)

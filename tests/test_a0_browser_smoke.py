@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import importlib.util
-import sys
 import shutil
 import subprocess
+import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 
 def test_simulated_native_journal_is_explicit_and_rejects_stale_or_frozen_writes():
