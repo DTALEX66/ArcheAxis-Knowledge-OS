@@ -4,7 +4,7 @@
 
 同一知识修订已沿正式 MCP 消费并冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
 
-新 Core 已实测中文短词检索和当前结果筛选。工作台沿搜索命中的固定版本打开文档。[中文检索、固定版本与 Core 差量](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-knowledge-search-and-workbench-pins)
+新 Core 已实测中文短词检索和当前结果筛选，安装态差量的两条新增查询通过。工作台沿搜索命中的固定版本打开文档。[中文检索、固定版本与 Core 差量](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-knowledge-search-and-workbench-pins)
 
 融合前端通过 A0 的 13 个视口与实际阅读交互。标准 EPUB 3 样本通过正文、目录、定位和冷开检索。[浏览器门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate) · [EPUB 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#epub-official-body-and-toc)
 

@@ -5578,3 +5578,5 @@ Sandbox 已销毁，仅回传回执，宿主安装器留存 0 字节。固定基
 工作台搜索采用结果中的文档 ID、版本和 SHA 打开现有固定版本面板。真实 Chromium、实际 Core 和本地 Tauri 转接共同验证：搜到 v1 后经 Core 保存 v2，点原结果仍读取 v1 原正文和原 SHA。另以模拟 Core 验证恢复期间迟到的旧搜索不会重新填入工作台。提交 `37f0bbbc` 的前端树与验收相同，仍待原生安装态验收。[真实 Core 工作台回执](../../.project-local/wt/a0/.project-local/a0/real-workbench-3a4f8832cc/receipt.json)
 
 离线 Core 更新 ZIP 为 8,452,427 字节。对已核 `92ef81f3` 运行清单只更新 `core/archeaxis-api.exe` 与运行清单。旧 e389 的路径还需要其余 49 个精确增量成员，包括最终 EPUB worker，由相应装配回执核对。[差量读回](../../.project-local/runs/be268a2d33/release-search-sidecar-02e518cf/artifacts/offline-update.json) · [可用差量 ZIP](../../.project-local/runs/be268a2d33/release-search-sidecar-02e518cf/artifacts/delivery/AAOS-Backend-Windows-x64-92ef81f3-to-02e518cf-core-update.zip)
+
+在断网 Sandbox 的实际 e389 安装上复用已核的 49 个前驱文件，再应用同一 Core 更新 ZIP。50 个差异、最终清单和新 Core 哈希均相符。两条新增查询 `所引来源`、`期` 各返回 HTTP 200 和同一当前知识项。Core 正常退出，Sandbox 已销毁。只验新增中文查询，已有完整安装与回退证据继续沿 `92ef81f3` 的回执引用。[安装态增量验证](../../.project-local/runs/be268a2d33/installed-search-02e518cf/artifacts/installed-search-lifecycle.json)
