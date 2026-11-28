@@ -286,9 +286,31 @@
       "observed_on": "2026-11-23",
       "evidence_kind": "OFFICIAL_SOURCE_FILE_READ",
       "execution": "NOT_EXECUTED"
+    },
+    "outline_official_markdown_zip_fixture": {
+      "url": "https://github.com/outline/outline/blob/754672e9dc10de86d0bd6cf6e6973001452399f5/server/test/fixtures/outline-markdown.zip",
+      "boundary": "Official server import fixture a5001085e0c0758a868fca0a9196bd8ada8b918f. It represents a Markdown ZIP with collection folders and local attachments.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_SOURCE_FILE_READ",
+      "execution": "NOT_EXECUTED"
     }
   },
   "aaos_observations": [
+    {
+      "id": "windows_7bca_four_exchange_cli_and_cold_reopen",
+      "kind": "INSTALLED_RUNTIME_7BCA_FOUR_EXCHANGE_CLIENTS",
+      "receipt": ".project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/guest-receipts/installed-business.json",
+      "sha256": "9e94cd0785237bfbc1f51ddadd9522f3f31e7198dba3d2faf08c56037edfb369",
+      "qualification": "Fresh isolated e389 installation with 43 7bca runtime members applied under manifest f0740961ce68993190525df5f5a05000266f1cd808f07e92ba9b483b362aa57c. Installed launcher imported and returned Roam, Bear, Tana and the RemNote synthetic profile. Original Source bytes and selected structures reopened after a process restart. The RemNote platform remains unverified."
+    },
+    {
+      "id": "outline_official_zip_core_roundtrip",
+      "kind": "OFFICIAL_OUTLINE_MARKDOWN_ZIP_EDIT_AND_COLD_CORE_ROUNDTRIP",
+      "receipt": ".project-local/runs/be268a2d33/x6-outline-exchange-20261128/receipt.json",
+      "sha256": "9bba3357c9560ac304f003902fdaaa383dd0db2f211eb0067ae696b9c5d204d5",
+      "source_url": "https://github.com/outline/outline/blob/754672e9dc10de86d0bd6cf6e6973001452399f5/server/test/fixtures/outline-markdown.zip",
+      "qualification": "Eight official fixture pages, hierarchy, reverse links and disambiguated image originals reopened. Original ZIP returned byte-for-byte. One v2 page edit returned and re-imported. Outline runtime and permissions were not exercised."
+    },
     {
       "id": "tana_tif21_official_sample_core_exchange",
       "kind": "TANA_OFFICIAL_TIF21_TYPED_SOURCE_AND_PLAIN_LEAF_RETURN",
@@ -3231,19 +3253,19 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API/团队空间权限待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. Official Markdown ZIP imported, reopened and returned through the exact Windows Core and source adapter.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official server import fixture observed. The Outline application was not run.",
+        "format_or_api_version": "Outline Markdown ZIP fixture",
+        "version_basis": "Pinned outline/outline commit 754672e9dc10de86d0bd6cf6e6973001452399f5 and fixture Git blob a5001085e0c0758a868fca0a9196bd8ada8b918f."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "The exact 7bca Windows Core and independently pinned source adapter. The 7bca package manifest binds the Core. Outline enters the next staging run."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3272,17 +3294,67 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "markdown_zip_hierarchy_local_assets_and_plain_text_return",
+          "axis": "exchange",
+          "official_sources": [
+            "outline_official_markdown_zip_fixture"
+          ],
+          "requirement": "导入 Markdown ZIP 的页面、层级和对应附件，保留原包，并按固定版本返回支持的正文编辑。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "outline_official_zip_core_roundtrip",
+              "source_version": "Pinned outline/outline commit 754672e9dc10de86d0bd6cf6e6973001452399f5 and fixture Git blob a5001085e0c0758a868fca0a9196bd8ada8b918f.",
+              "target_source_patch_sha256": "44032f780f55e47d57fbfeee0db7475eff0830f8e33b264cbfa821d6e897c30c",
+              "candidate_manifest_sha256": "f0740961ce68993190525df5f5a05000266f1cd808f07e92ba9b483b362aa57c",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "1094c252d30a27c2b1073273aac4b085e111269474d2016d3bb0e1dca362d69a",
+              "consumer": "Source adapter and fixed 7bca Windows Core read eight pages, collection and page relationships, and two same-named local originals by their exact paths.",
+              "restart": "Two graceful Core sessions. The second checked the hierarchy, original asset bytes, links and versions, then imported the returned ZIP.",
+              "export": "Version 1 returned the exact original. Version 2 changed only Testing/Test Doc.md contents. The remaining 51 ZIP members maintained content and order.",
+              "loss_report": "Unmapped native document IDs stay unresolved. Outline application restore, permission roles, history, and synchronization remain unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "outline_official_zip_core_roundtrip",
+              "source_version": "Pinned outline/outline commit 754672e9dc10de86d0bd6cf6e6973001452399f5 and fixture Git blob a5001085e0c0758a868fca0a9196bd8ada8b918f.",
+              "target_source_patch_sha256": "44032f780f55e47d57fbfeee0db7475eff0830f8e33b264cbfa821d6e897c30c",
+              "candidate_manifest_sha256": "f0740961ce68993190525df5f5a05000266f1cd808f07e92ba9b483b362aa57c",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "1094c252d30a27c2b1073273aac4b085e111269474d2016d3bb0e1dca362d69a",
+              "consumer": "Source adapter and fixed 7bca Windows Core read eight pages, collection and page relationships, and two same-named local originals by their exact paths.",
+              "restart": "Two graceful Core sessions. The second checked the hierarchy, original asset bytes, links and versions, then imported the returned ZIP.",
+              "export": "Version 1 returned the exact original. Version 2 changed only Testing/Test Doc.md contents. The remaining 51 ZIP members maintained content and order.",
+              "loss_report": "Unmapped native document IDs stay unresolved. Outline application restore, permission roles, history, and synchronization remain unverified."
+            }
+          ],
+          "losses": "Origin and hierarchy preserved for this archive profile. Legacy document IDs without a map remain unresolved."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "outline_official_zip_core_roundtrip",
+              "source_version": "Pinned outline/outline commit 754672e9dc10de86d0bd6cf6e6973001452399f5 and fixture Git blob a5001085e0c0758a868fca0a9196bd8ada8b918f.",
+              "target_source_patch_sha256": "44032f780f55e47d57fbfeee0db7475eff0830f8e33b264cbfa821d6e897c30c",
+              "candidate_manifest_sha256": "f0740961ce68993190525df5f5a05000266f1cd808f07e92ba9b483b362aa57c",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "1094c252d30a27c2b1073273aac4b085e111269474d2016d3bb0e1dca362d69a",
+              "consumer": "Source adapter and fixed 7bca Windows Core read eight pages, collection and page relationships, and two same-named local originals by their exact paths.",
+              "restart": "Two graceful Core sessions. The second checked the hierarchy, original asset bytes, links and versions, then imported the returned ZIP.",
+              "export": "Version 1 returned the exact original. Version 2 changed only Testing/Test Doc.md contents. The remaining 51 ZIP members maintained content and order.",
+              "loss_report": "Unmapped native document IDs stay unresolved. Outline application restore, permission roles, history, and synchronization remain unverified."
+            }
+          ],
+          "losses": "Original ZIP or one supported page body edit. Outline runtime restore remains unverified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -3300,7 +3372,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {
@@ -4972,7 +5044,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Windows f405 release Core and exact Bear source adapter. Source-level acceptance."
+        "qualification": "Windows f405 release Core and exact Bear source adapter. Source-level acceptance. Isolated Windows e389 installation plus the exact 7bca runtime update also observed within windows_7bca_four_exchange_cli_and_cold_reopen."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5254,7 +5326,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Exact adapter source and Windows 6932 Release Core. Source-level acceptance."
+        "qualification": "Exact adapter source and Windows 6932 Release Core. Source-level acceptance. Isolated Windows e389 installation plus the exact 7bca runtime update also observed within windows_7bca_four_exchange_cli_and_cold_reopen."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5458,7 +5530,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch Isolated Windows e389 installation plus the exact 7bca runtime update also observed within windows_7bca_four_exchange_cli_and_cold_reopen."
       },
       "feature_inventory_status": "REQUIRED_NOT_STARTED",
       "remaining_discovery_axes": [
@@ -5536,7 +5608,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Windows f405 release Core and exact Roam source adapter. Source-level acceptance."
+        "qualification": "Windows f405 release Core and exact Roam source adapter. Source-level acceptance. Isolated Windows e389 installation plus the exact 7bca runtime update also observed within windows_7bca_four_exchange_cli_and_cold_reopen."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [

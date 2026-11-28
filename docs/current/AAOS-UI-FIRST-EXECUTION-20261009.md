@@ -5273,7 +5273,7 @@ Windows RichEdit 写出独立样本 `RTF FIELD 𠮷😀 6371` 并读回同文。
 
 <a id="fusion-preview-review-surface"></a>
 
-Owner 明确面向用户使用 AionUi、DeepTutor、OpenMAIC 三项目融合稿。当前预览与原存三张渲染图沿[融合原型](#unified-dark-design-reference)。本轮功能验收曾打开冻结客户端并已正常关闭。核对 Git 提交、工作树与冻结基线，前端和 Tauri 子树分别仍是 `1f1397d3bc51311b7639635957632ae4761165e3` 与 `187a12264b44a38cc5e7c23930ccae17edbd8c54`。面向 Owner 展示已渲染的融合版研究工作区，隔离验收画面随功能回执保留。
+Owner 明确面向用户使用 AionUi、DeepTutor、OpenMAIC 三项目融合稿。本地项目入口直接打开[可交互融合版](../../.project-local/runs/be268a2d33/aaos-reference-source-led-20261127/工作区原型.html)，三张实际渲染图和 HTML 与[融合设计包](#unified-dark-design-reference)内的同名文件字节一致。本轮功能验收曾打开冻结客户端并已正常关闭。核对 Git 提交、工作树与冻结基线，前端和 Tauri 子树分别仍是 `1f1397d3bc51311b7639635957632ae4761165e3` 与 `187a12264b44a38cc5e7c23930ccae17edbd8c54`。面向 Owner 展示已渲染的融合版研究工作区，隔离验收画面随功能回执保留。
 
 ### 2026-11-28 Roam Research 本地 JSON 导入、编辑与返回（J3／X6）
 
@@ -5330,3 +5330,25 @@ Windows `693235d8` 的实际 Release Core 与确切源码适配器导入 Tana �
 <a id="h5p-provider-boundary"></a>
 
 核对 LumiEducation 官方仓固定 Blanks 测试包，1,584,780 字节、214 个 ZIP 成员、11 个库。库加载声明和依赖的成员均存在，内容许可字段为 U。此轮在内存检查原包，未启动播放器。按本机登记范围未找到已安装的独立播放器。实际 Windows `8e8de50e…` Core 在合法固定文档上收到 H5P 活动登记请求并返回 422，后续查询返回 404，没有活动和 xAPI 结果。原始探针业务子进程退出 0，后置源码指纹因同期文件写入失效，保留 `INVALIDATED`，只按原 Core 运行与固定输入使用这两条结果。回执 `x3-h5p-availability-1128/artifacts/h5p-boundary.json`，SHA-256 `bac1d5df2f437181a37eadb09285ed3eed12d6df21ffd319c83453c1dadea923`。H5P 播放、事件、续做和分发继续待验。 后继只读复核核对确切 Core、五个相关合同或登记文件与闭库状态，活动、作答和复习事件均为零，未执行第二次准入。复核 `x3-h5p-boundary-readback-1128/artifacts/h5p-binding.json`，SHA-256 `49d930b77ca9069eef3ce402ac2c3e673737ab50c2639177286f0066e23883e8`。[Lumi 固定样本](https://github.com/LumiEducation/H5P-Nodejs-library/blob/493cd3ee5c9a9b7dddaa6c6ce95750f92485dead/packages/h5p-e2e/test/data/vendored-content/H5P.Blanks.h5p)
+
+### 2026-11-28 本地独立后端 7bca 与四个交换入口隔离实装（J3／J6／X6）
+
+<a id="windows-installed-7bca-exchange"></a>
+
+本地 7bca 离线更新需配合 f405 基础 ZIP。更新包为 8,686,623 字节，SHA-256 为 `42a608bf91fff7f4a25e8a41ec9d6fd43b875ab14dab1e056a704269b5891738`。在内存重建完整 ZIP 后独立读回 17,843 个成员。完整 ZIP 为 671,597,244 字节，SHA-256 为 `ab6cab65cd0d02976090e599f0c2df5471a54c5c43521312be8de94be3b08a6d`。打包时工作树出现了并行开发的 Outline 文件，外层首次回执为 INVALIDATED。之后按固定的 Git 源码、Core、清单、重建实物回执及 43 个更新成员独立复核，结果为 LOCAL_PASS。[本地离线更新包](../../.project-local/runs/be268a2d33/offline-7bca-backend-update/artifacts/delivery/AAOS-Backend-0.6.14-Windows-x64-7bcacddb-update.zip) · [固定输入复核](../../.project-local/runs/be268a2d33/offline-7bca-fixed-qualification/artifacts/qualification.json)
+
+在一台新的 Windows Sandbox 中静默安装 e389，然后应用与同一 7bca 清单绑定的 43 个后端成员。用已安装的启动命令导入并返回四份固定输入。更改 Roam 和 Tana 后返回指定版本。Bear 保留两份同名但不同字节的图片和标签筛选，RemNote 合成样例形成指定的 Markdown。另一 Core 进程冷重开后读出固定源文件原件、版本和相应关系。产品窗口未启动。公开安装器仍对应 e389。RemNote 的实际应用版本、其余交换格式和全部闭环各有独立验收范围。[隔离安装回执](../../.project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/installed-exchange.json) · [四格式业务回执](../../.project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/guest-receipts/installed-business.json)
+
+### 2026-11-28 Outline 官方 Markdown ZIP 导入与返回（J3／X6）
+
+<a id="outline-markdown-zip-exchange"></a>
+
+使用 Outline 固定官方样本导入 8 篇文档。Windows Core 冷重开后，Brainstorm 的两篇子页及反向关系仍可读，两份同名图片均指向各自的附件原件。没有原生映射的旧链接保留为未解析。第 1 版可逐字节返回原 ZIP。将 Test Doc.md 改为第 2 版再导出后，只有该成员内容变化，其余 51 项内容与顺序一致。重新导入返回副本仍读到 8 篇文档和编辑结果。Core 两次正常退出。[官方样本](https://github.com/outline/outline/blob/754672e9dc10de86d0bd6cf6e6973001452399f5/server/test/fixtures/outline-markdown.zip) · [本地回执](../../.project-local/runs/be268a2d33/x6-outline-exchange-20261128/receipt.json)
+
+实测使用固定的 Windows 7bca Core 与独立来源适配器。随后登记进下一次后端打包的命令清单。Outline 应用内导回、同步、权限和编辑历史有独立验收条件。
+
+### 2026-11-28 H5P 官方课件的外部作答和续做（J5／X3）
+
+<a id="h5p-official-external-player"></a>
+
+在无界面 Edge 会话用 `h5p-standalone 3.8.2` 离线打开 H5P Group《Berries》的原始单选题。自动点击一次选项和核对按钮，真实渲染器发出 `attempted → interacted → answered`，得分 1/1，`completion=true`。新的浏览器会话中，发行版 README 示例参数无法恢复选择。传入该版本实际读取的 `contentUserData[0].state` 及保存频率后，同一固定题恢复提交前的选项，没有再次提交或计分。两次均没有外网请求。AAOS Core 的 H5P 活动登记仍按原边界返回 422。外部播放器状态由调用者传入，桌面集成和课件分发许可待核。[作答回执](../../.project-local/runs/be268a2d33/h5p-official-external-event-1128/artifacts/official-external.json) · [冷开回执](../../.project-local/runs/be268a2d33/h5p-official-state-cold-1128/artifacts/resumed-state.json)

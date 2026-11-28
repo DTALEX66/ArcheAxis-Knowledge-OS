@@ -1,6 +1,8 @@
 # AAOS 当前状态与执行入口
 
-界面评审使用融合 AionUi、DeepTutor 与 OpenMAIC 的统一暗黑工作区。[查看新版融合原型](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference) · [界面冻结与展示决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127)
+界面评审使用融合 AionUi、DeepTutor 与 OpenMAIC 的统一暗黑工作区。[直接打开新版融合预览](.project-local/runs/be268a2d33/aaos-reference-source-led-20261127/工作区原型.html) · [效果图与设计包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference) · [界面冻结与展示决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127)
+
+Roam、Bear、RemNote 合成样例和 Tana 已在同一隔离 Windows 安装中完成导入、返回与冷重开。Outline 官方 Markdown ZIP 已通过独立 Core 往返。H5P 官方课件的作答与续做已由外部播放器实测。[7bca 后端离线包和实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-7bca-exchange) · [Outline 往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#outline-markdown-zip-exchange) · [H5P 外部播放器](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-official-external-player)
 
 Windows `0.1.00` 候选 `e38957a5` 已在隔离安装中通过 ODS 第二张表原件定位。独立后端使用 [f405 基础 ZIP](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405) 和已核对的 [e389 增量及安装器](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-e389)。旧库回退沿 [f405 回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-f405-clean-rollback) 核对。
 

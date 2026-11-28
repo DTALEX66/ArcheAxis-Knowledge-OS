@@ -1413,3 +1413,14 @@ python -m scripts.ingest.tana_exchange --core http://127.0.0.1:42127 export --do
 ```
 
 Use the normal human Core session. The staging inventory registers `start-backend.cmd exchange tana`. Version 1 returns the original file. Export writes to a new file and uses the selected document version for supported leaf text changes. Full storage JSON backups, the Tana application and sync remain outside this verified file journey. [Official fixture and Windows evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#tana-tif21-exchange)
+
+## 48. Outline Markdown ZIP
+
+Choose a local Outline Markdown export. The client keeps the original archive, projects page hierarchy from the export paths and resolves local assets using their full archive paths. Legacy document IDs without an available map remain unresolved. Re-importing the same original preserves later AAOS edits.
+
+```powershell
+python -m scripts.ingest.outline_exchange --core http://127.0.0.1:42127 import .\OutlineExport.zip
+python -m scripts.ingest.outline_exchange --core http://127.0.0.1:42127 export --document $OutlineDocumentId --version 2 --output .\OutlineCopy.zip
+```
+
+Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange outline`. Select version 1 to return the original archive. A supported edit to an existing page body returns a new ZIP with that page changed and other members preserved. Outline application import and sync have separate acceptance. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#outline-markdown-zip-exchange)
