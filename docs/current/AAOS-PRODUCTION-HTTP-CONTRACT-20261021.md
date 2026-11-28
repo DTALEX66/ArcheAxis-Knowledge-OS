@@ -1373,7 +1373,13 @@ python -m scripts.ingest.anytype_exchange --core http://127.0.0.1:42127 import .
 python -m scripts.ingest.anytype_exchange --core http://127.0.0.1:42127 export --document $BundleDocumentId --output .\ReconstructedAnyBlock
 ```
 
-Use the workspace's normal human session. The staging inventory registers the same commands under `start-backend.cmd exchange anytype`. Export checks the pinned bundle manifest and recreates the original directory in a new destination. Use the ordinary Core Markdown export to read back the current saved note. Edited native writeback, Anytype runtime and sync have separate acceptance. [Actual Windows and official fixture evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#anytype-anyblock-v2-exchange)
+Use the workspace's normal human session. The staging inventory registers the same commands under `start-backend.cmd exchange anytype`. The default export checks the pinned manifest and recreates the original bundle. Select an imported native note ID and a saved AAOS version for a single-line plain paragraph return.
+
+```powershell
+start-backend.cmd exchange anytype export --document $BundleDocumentId --note $NativeNoteId --version 2 --output .\RevisedAnyBlock
+```
+
+The selected return changes only the native JSON text string, preserving the rest of the bundle. Rich text and structural changes in AnyBlock, the Anytype application and sync have separate acceptance. [Installed original bundle evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#anytype-anyblock-v2-exchange) · [Selected note return](AAOS-UI-FIRST-EXECUTION-20261009.md#anyblock-selected-paragraph-return)
 
 ## 44. Roam Research local graph JSON
 

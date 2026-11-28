@@ -339,6 +339,13 @@
   },
   "aaos_observations": [
     {
+      "id": "anytype_selected_plain_paragraph_return",
+      "kind": "OFFICIAL_ANYBLOCK_SAMPLE_SELECTED_PARAGRAPH_SCHEMA_RETURN_AND_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/anyblock-selected-return-exact-1128/artifacts/receipt.json",
+      "sha256": "5a0a28fd40f0066f017ba1d48228019362439ca753a0dac88ac40a48dea2be77",
+      "qualification": "One selected v2 plain paragraph, one rejected rich-text v3 and eight member hashes. The original and return conform to the official object schema. Latest adapter cold export matches all hashes; Anytype Desktop remains unobserved."
+    },
+    {
       "id": "ragflow_official_template_static_graph_return",
       "kind": "OFFICIAL_TEMPLATE_REAL_CORE_COLD_ORIGINAL_AND_CANVAS_RETURN",
       "receipt": ".project-local/runs/be268a2d33/ragflow-official-static-core-v3-1128/artifacts/receipt.json",
@@ -3934,7 +3941,7 @@
       "inherited_stage": "K4",
       "inherited_route": "对象类型/关系/许可/导出待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. AnyBlock v2 unpacked directory import and original directory reconstruction used exact source CLI and Windows Core.",
+      "route_qualification": "PARTIAL. AnyBlock v2 unpacked import, original reconstruction and one selected plain paragraph return used exact source CLI and Windows Core.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official fixture consumed by the AnyBlock v2 client. Anytype application readback not observed.",
@@ -3976,6 +3983,26 @@
         "AI知识能力"
       ],
       "documented_features": [
+        {
+          "feature_key": "anyblock_v2_selected_plain_paragraph_return",
+          "axis": "exchange",
+          "official_sources": ["anytype_anyblock_v2_exported_space"],
+          "requirement": "返回指定保存版本的一段普通文本，保留其他字节、原件、版本和对象关系。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "anytype_selected_plain_paragraph_return",
+              "source_version": "Official AnyBlock 2.0 directory example at upstream e5492f6c161127b904e1325f8b52c339e9062f1e and its pinned object Schema.",
+              "target_source_patch_sha256": "95c57c16b36d96763c3e735deb2901fcb5031a97ecbc0bf650209afb5c3a61bc",
+              "candidate_manifest_sha256": "bf0a02525447f424c1d622972f4c0359718e65314f94e01399cf8ee89bad6dec",
+              "adapter_sha256": "9651b53d2c986214493fb482c8e86692fbda71a9a51d4f490fbd307b952cad0c",
+              "consumer": "The exact AnyBlock CLI source, Windows 02e release Core, official object Schema, and the production AnyBlock import reader.",
+              "restart": "Original v1/v2/v3, the returned note, both source byte streams and its relation to the other note read after restart. The final adapter produced the same eight member hashes from the preserved cold workspace.",
+              "export": "Selected v2 changed exactly the JSON text string for one plain paragraph. Seven sibling files and all bytes outside that string were unchanged. An unsupported v3 produced no returned directory.",
+              "loss_report": "Observed one single-line plain paragraph. Rich text and structural writeback, Anytype Desktop, live sync and other format revisions remain unqualified."
+            }
+          ]
+        },
         {
           "feature_key": "anyblock_v2_objects_and_properties",
           "axis": "collections",
@@ -4033,7 +4060,7 @@
               "loss_report": "Original preservation and bounded ordinary note, property and relation projection. Edited AnyBlock writeback, Anytype runtime, general widget interaction and sync remain unqualified."
             }
           ],
-          "losses": "Original native directory reconstruction. Edited AAOS content exports through normal Markdown rather than rewriting AnyBlock."
+          "losses": "Original native directory reconstruction and a selected single-line plain paragraph revision are available. Other ordinary edited content can use Core Markdown; rich-text or structural changes in AnyBlock remain unqualified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",

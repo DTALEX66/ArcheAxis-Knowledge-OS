@@ -5601,7 +5601,7 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 
 <a id="x7-practice-feedback-origin-page"></a>
 
-在融合前端 08 页选择已保存的外部实践记录、准备反馈并保存草稿。旧 release Core 读父记录成功，对 `08:` 草稿返回 HTTP 422 `UI_STATE_INVALID`，业务反馈尚未创建。Core 原校验将反馈限定在 12 页。提交 `98d109d3` 使 08–12 页内的外部实践草稿按原页面键保存，与现有五个页面入口一致。定向测试关闭并重开 SQLite 后，从 `08:` 读回同一反馈草稿。新版 release Core 的实际浏览器提交、失回执恢复和安装态仍待验。[真实反例](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-e533e1032a/receipt.json) · [定向读回](../../.project-local/runs/cce67fec13/x7-practice-feedback-journal-1128/artifacts/execution.json)
+在融合前端 08 页选择已保存的外部实践记录、准备反馈并保存草稿。旧 release Core 读父记录成功，对 `08:` 草稿返回 HTTP 422 `UI_STATE_INVALID`，业务反馈尚未创建。Core 原校验将反馈限定在 12 页。提交 `98d109d3` 使 08–12 页内的外部实践草稿按原页面键保存，与现有五个页面入口一致。定向测试关闭并重开 SQLite 后，从 `08:` 读回同一反馈草稿。[真实反例](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-e533e1032a/receipt.json) · [定向读回](../../.project-local/runs/cce67fec13/x7-practice-feedback-journal-1128/artifacts/execution.json) · [新版 Core 复验](#x7-current-core-feedback-recovery)
 
 本轮并行定向测试在独立工作树生成了 447,850,487 字节的 Cargo 缓存。正式融合前端构建已完成，Windows 宿主原位重建在预检处触发容量复核，Cargo 未启动。预检计得项目增长 2,491,830,240 字节，高于 2 GiB 复核线。探针及单测日志已分别保全。[正式前端构建](../../.project-local/runs/be268a2d33/7d2266ac9982/artifacts/frontend-build.json) · [原生宿主预检](../../.project-local/runs/be268a2d33/workbench-host-fdbbe941/artifacts/portable-storage-receipt.json)
 
@@ -5609,7 +5609,7 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 
 <a id="x7-practice-feedback-lost-ack"></a>
 
-在与当前前端树一致的生产构建中，第 12 页从跨库导入的已保存父记录准备人工反馈。真实 02e release Core 唯一一次创建返回 201，测试桥接丢弃该回执。关闭 Chromium 的浏览器上下文后重新打开，从 Core 读到冻结反馈文本。点击重试只按原 ID 读取，清除待确认项目。记录 10→11，父记录哈希和源库原件不变，新反馈仍为未评分，无评估 ID，Core 正常退出。本次使用真实 Chromium 和模拟 Tauri 传输。第 08 页修复后仍需用新版 Core 验收。[实际丢回执与重开](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-486a023943/receipt.json)
+在与当前前端树一致的生产构建中，第 12 页从跨库导入的已保存父记录准备人工反馈。真实 02e release Core 唯一一次创建返回 201，测试桥接丢弃该回执。关闭 Chromium 的浏览器上下文后重新打开，从 Core 读到冻结反馈文本。点击重试只按原 ID 读取，清除待确认项目。记录 10→11，父记录哈希和源库原件不变，新反馈仍为未评分，无评估 ID，Core 正常退出。本次使用真实 Chromium 和模拟 Tauri 传输。[实际丢回执与重开](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-486a023943/receipt.json) · [第 08 页新版 Core 复验](#x7-current-core-feedback-recovery)
 
 ### 2026-11-28 运行中撤回云端材料模型绑定（CL-06／X5）
 
@@ -5624,3 +5624,19 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 原固定报告至本次封存增长 2,499,642,245 字节。复核逐类归属新增工作树、近期 run 和 X7 的 447,850,487 字节编译缓存，核对原有宿主、独立回退件、前端构建和 02e 的离线恢复 ZIP。剩余未分清的增量随原报告保留。继续使用当前 Owner 授权下的非删除复核方式，独立封存并登记本次 101,424,143,423 字节量测，仍为 PARTIAL，包含 674 个计量问题和 43 个已有布局项。原检查点与原构建拒绝均保留，删除数量为零。[归属和保留复核](../../.project-local/runs/be268a2d33/retention-workbench-provenance-1128/artifacts/review.json) · [固定报告](../../.project-local/runs/be268a2d33/retention-workbench-post-audit-1128/artifacts/storage.json)
 
 候选计划为一次 192 MiB 的既有缓存 Core 重建和一次 102,536,968 字节的既有缓存宿主重建。前驱按已核恢复来源保留，计划估算合计 303,863,560 字节。两个生产步骤各自执行实时预检和后测。整包及安装另走实际容量检查。[装配投影](../../.project-local/runs/be268a2d33/retention-workbench-post-audit-1128/artifacts/projection.json)
+
+### 2026-11-28 AnyBlock 指定普通段落往返（J3／X6）
+
+<a id="anyblock-selected-paragraph-return"></a>
+
+官方 AnyBlock 2.0 八成员笔记本经正式 Core 写成带单段中英文本的 v2，再保存含粗体的 v3。明确选择 v2 返回，仅替换目标 JSON 文本字符串，另外七个成员和对象其余字节完全一致。v3 拒绝且没有创建返回目录。原件和返回件通过官方对象 Schema 检查，现有生产导入器重新导入后，重启读回原笔记 v1、v2、v3，返回笔记、跨笔记目标和两份原件。定向 13 项通过，最终适配器在冷库只读导出重得相同八项哈希。Windows 便携解释器实际读取更新后的交换入口及三个锁定依赖。Anytype 桌面应用、富文本或结构写回仍待验。[官方格式和示例](https://raw.githubusercontent.com/anyproto/any-block/e5492f6c161127b904e1325f8b52c339e9062f1e/README.md) · [真实往返](../../.project-local/runs/be268a2d33/anyblock-selected-return-exact-1128/artifacts/receipt.json) · [最终适配器冷读](../../.project-local/runs/be268a2d33/anyblock-final-pin-readback-1128/artifacts/receipt.json) · [便携解释器入口](../../.project-local/runs/be268a2d33/app-local-exchange-anytype-ragflow-r2-1128/artifacts/exchange-entry.json)
+
+### 2026-11-28 新版 Core、融合宿主和第 08 页实际复验（X7／J6）
+
+<a id="x7-current-core-feedback-recovery"></a>
+
+干净 `7cb31471` 构建了 release Core 和本地 `0.1.00` Windows 宿主，正式产前、投影和产后均无新增长触发。Core 相对 02e 的 Rust 差异只有 08 页草稿校验及定向测试。首次构建准备把 Cargo 的规定双硬链接误当独立文件而退出，复跑用现行角色验真后通过。Core SHA-256 `a0d0771b2e92bf9a6c887e1e37ef77d91dda3b4386ccebf761387619aa43f9fd`。宿主为 49,966,592 字节，SHA-256 `353414381a91806a77a61ea5f646134268e1106290023450d5cfd31868989336`，复用已验同前端树的正式产物。[正式 Core](../../.project-local/runs/be268a2d33/release-core-x7-7cb31471-r2/artifacts/release-core.json) · [正式宿主](../../.project-local/runs/be268a2d33/workbench-host-fdbbe941-r2/artifacts/host.json)
+
+新版 release Core 与同一正式前端树在 Chromium 实测原来报 422 的第 08 页入口。草稿保存返回 200，创建反馈返回 201 后，测试桥接丢弃成功回执。完全重开浏览器上下文后，重试只读回原文和同一记录 ID，清除待确认草稿，无第二次 POST。记录 10→11，父记录和样本源库不变，仍未评分。Core 正常退出。此项使用模拟 Tauri 传输。[第 08 页实测](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-22bed6e131/receipt.json)
+
+基于已核 02e 后端的离线增量可下载。ZIP 为 8,520,965 字节，替换 14 项，新增 2 项，目标清单 17,852 项。逐一解压校验差异成员与清单摘要。更新包含新版 Core、已打包的 AnyBlock 命令和 RAGFlow 静态交换。适用基线为 02e 后端清单 `3848020875573aef96bbb1a6450656353db4820154fa4c6131d588e56f2d1750`。此 ZIP 对应独立后端，Windows 安装器走独立验收。[离线增量](../../.project-local/runs/be268a2d33/release-x7-exchange-overlay-7cb31471-r2/artifacts/delivery/AAOS-Backend-Windows-x64-02e518cf-to-7cb31471-update.zip) · [核验回执](../../.project-local/runs/be268a2d33/release-x7-exchange-overlay-7cb31471-r2/artifacts/offline-update.json)
