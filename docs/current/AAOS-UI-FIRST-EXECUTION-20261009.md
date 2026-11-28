@@ -5752,3 +5752,9 @@ RemNote 的公开课件可匿名预览，正式保存入口跳往个人卡片队
 <a id="docmost-official-html-export-tree"></a>
 
 使用 Docmost 0.98.0 的实际导出函数构造 HTML ZIP，正文来自官方个人空间文档，页面 ID、层级及时间来自显式测试夹具。原读取函数成功解析两页及父子结构。7cb Core 保存页面集合、父级和页内链接，正式研究固定引用子页段落和原 ZIP。先保存 v2 再保存 v3，指定返回 v2 时只有目标子页的一段正文改变，其他成员、原始元数据及原链接字节一致。上游读取函数对照完整页面结构，冷开重导结果一致。原始 ZIP 可逐字节返回。官方导出和读取函数以隔离依赖运行，未启动完整 Docmost 服务。[上游版本](https://github.com/docmost/docmost/tree/ac6ef60473403cbd519045cbd6046e2e8145e6f6) · [实际业务回执](../../.project-local/runs/be268a2d33/docmost-native-html-core-1129/artifacts/receipt.json) · [运行成员](../../.project-local/runs/be268a2d33/docmost-native-html-core-1129/artifacts/runtime-manifest.json)
+
+### 2026-11-29 7cb 六项交换客户端离线累计增量
+
+<a id="windows-backend-exchange-overlay-cc636d1d"></a>
+
+首个 7cb 后端清单 `1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004` 可直接用本累计增量。以 `cc636d1d` 装配六项新增客户端及三项替换文件，目标清单 17,858 项。ZIP 为 942,069 字节，SHA-256 `5cc2516071908d90e99ed9f2464dadba4e1a338a750dd0f1bb033d534fe79a4b`。实际随包 Windows 解释器载入全部注册入口，再由增量中的 Capacities 客户端和 7cb Core 冷开回送所选 v2，与先前通过官方结构校验的 972 字节文件一致。Core 正常退出，产前和产后未触发容量限制。Windows 安装器仍使用独立的 7cb 验收。[累计增量 ZIP](../../.project-local/runs/be268a2d33/release-exchange-7cb-cc636d1d-1129/artifacts/delivery/AAOS-Backend-Windows-x64-7cb31471-to-cc636d1d-exchange-update.zip) · [基线、校验及冷开回执](../../.project-local/runs/be268a2d33/release-exchange-7cb-cc636d1d-1129/artifacts/offline-update.json)
