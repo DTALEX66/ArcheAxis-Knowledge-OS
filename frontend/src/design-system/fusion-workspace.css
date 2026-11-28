@@ -267,5 +267,5 @@ html[data-aaos-theme] .fusion-panel-bar button:hover:not(:disabled) {
   .fusion-workspace [data-research-workspace] .app-center > .space-view:has(> .stitch-research-space) { height: auto; }
   .fusion-reference { border: 0; border-top: 1px solid var(--workspace-line); }
   .fusion-header .fusion-location { display: none; }
-  .fusion-header .stitch-connection-state { display: none; }
+  .fusion-header .stitch-window-tools { flex-basis: 100%; justify-content: flex-start; }
 }

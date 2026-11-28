@@ -2,6 +2,8 @@
 
 正式前端采用融合 AionUi、DeepTutor 与 OpenMAIC 的工作区，支持统一暗黑和纯白。标题栏采用 Owner 指定的最新版横版矢量标志。[新版标志实施和验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback) · [融合工作区实现](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry) · [品牌源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)
 
+同一知识修订已沿正式 MCP 消费并冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
+
 8580 后端通过隔离实装及 17,849 件逐项核对。同一份公开研究已接通模型旧记录与新练习判分。[8580 实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-backend-8580-affine-wikijs) · [模型和学习同库冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#public-research-model-and-practice) · [AFFiNE 修改返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#affine-selected-text-return) · [Confluence 官方空间](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space)
 
 BookStack、Wiki.js 已在同一隔离安装中通过 9320 实测。另有 Wiki.js 指定修改返回、AFFiNE 官方快照往返、MCP 历史知识筛选和 OpenMAIC 旧场景阅读回执。[9320 安装和更新包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-9320-bookstack-wikijs) · [Wiki.js 编辑返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-selected-version-return) · [AFFiNE 往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return) · [MCP 读回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-public-knowledge-currentness) · [OpenMAIC 阅读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-retained-nonquiz-reader)

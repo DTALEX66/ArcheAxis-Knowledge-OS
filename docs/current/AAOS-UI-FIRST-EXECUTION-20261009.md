@@ -5526,3 +5526,15 @@ Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目
 同提交的正式 Windows `0.1.00` 宿主已构建并在私有 Windows 桌面实测 WebView2。EXE 为 49,966,592 字节，SHA-256 `9777c28282ab1eaf3096ea5c6d28f5a9c05d7e732fa0c3b5e73f2eeb162f8e42`。双主题逐字节读回同一原始 SVG，同一位置的 771 个明暗笔画像素完全重合，宿主与 Core 正常退出。保留复核和独立封存均通过。本次证实原生宿主和显示，最新 NSIS、同候选安装生命周期与全量精确提交 CI 仍待验证。[宿主](../../.project-local/runs/be268a2d33/fusion-logo-host-07bafdeb/artifacts/native-host/host.json) · [暗黑实图](../../.project-local/runs/be268a2d33/fusion-logo-native-07bafdeb/artifacts/observed/black.png) · [纯白实图](../../.project-local/runs/be268a2d33/fusion-logo-native-07bafdeb/artifacts/observed/white.png) · [独立封存](../../.project-local/runs/be268a2d33/fusion-logo-native-seal-07bafdeb/artifacts/original-svg-native-seal.json)
 
 权威核对覆盖项目根入口、活动指针、现行交接、产品身份与 V3、Owner 决定、命名契约、UI 合同和路线图。当前执行沿后继决定，10 月的暂停、五主题和 Stitch 布局各随历史记录保留。开发用 OpenViking 服务恢复后可检索并读取项目历史；本次核对的项目记忆目录最新事件为 11 月 22 日，11 月 27 日后的融合工作区及新矢量标志按 Owner 当前指示和仓库决定落实。
+
+### 2026-11-28 同一次资料修订由正式 MCP 消费（X8／J5）
+
+<a id="mcp-consumed-same-x8-revision"></a>
+
+从已有公开研究四处读回的测试库复制 SQLite 和原件，复用 8580 已验收 Core 及课程运行成员。正式 MCP 客户端检索 `k_94fd23b556276bcf358723e5 → k_9b52eef3599543b77aea693e`，默认只出现当前项，显式历史查询能读两项。机器身份在新版本仍为待审候选时记录实际使用，Core 返回 400 并保全旧引用；在副本内通过正式人类角色入口完成样本工程审核后，MCP 才成功留下与后继项绑定的未计分查阅任务。全新 Core 和 MCP 客户端重启后核对查阅任务、知识、研究关联、课程固定版和原模型答案，旧答及原库逐字节一致。本次检索使用按两个正文取出的完整索引词，较短的中文子串没有命中。早期手工包保持已准备的历史状态。零新增推理、零外部来源请求。[实际 MCP 回执](../../.project-local/runs/be268a2d33/x8-mcp-same-successor-admission-1128/artifacts/mcp-version-qualification.json)
+
+### 2026-11-28 云端专业接口失败后的保全与恢复（CL-06／X5）
+
+<a id="professional-cloud-failure-journal"></a>
+
+同一已验 Windows Core 与生产 cloud worker 真实运行，凭据与传输由离线替身提供。在一次传输中断后，Core 记录失败，无答案发布；三次相同请求重提读回原失败，总计派发一次。更换问题后沿用请求 ID 返回 HTTP 409。期间普通文档正常保存为 v2。新请求重新预览并确认原固定 v1 后单次派发成功，冷启动保留失败、新答案及两个固定文档版本。29 次 HTTP 和三次 Core 正常退出。本次实际覆盖生产接口和持久化，真实服务商推理、计费和独立质量仍延后。[接口回执](../../.project-local/runs/be268a2d33/cl06-offline-failure-journal-1128/artifacts/cloud-interface/receipt.json)
