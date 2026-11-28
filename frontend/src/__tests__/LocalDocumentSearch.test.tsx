@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LocalDocumentSearch } from "../components/LocalDocumentSearch";
+import { CanonicalWorkspaceSpace } from "../spaces/CanonicalWorkspaceSpace";
 import { reviewDeadline, workspaceReviews } from "../presentation/workspaceReview";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
@@ -13,6 +14,24 @@ it("SIMULATED: searches the local Core and opens its stable document ID with no 
   fireEvent.click(await screen.findByRole("button",{name:"本地文档 · v3"}));
   expect(open).toHaveBeenCalledWith("doc_real");expect(bridge.call.mock.calls).toEqual([["search",{q:"本地",active_only:false}]]);
   expect(screen.getByText("真实正文")).toBeInTheDocument();
+});
+it("opens the searched version and fingerprint while recent documents still open for editing", async () => {
+  bridge.call.mockImplementation(async (operation: string) => {
+    if (operation === "documents_list") return { documents: [row] };
+    if (operation === "learning_items") return { items: [] };
+    if (operation === "search") return response();
+    throw new Error(operation);
+  });
+  const openLatest = vi.fn(), openReference = vi.fn();
+  render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onOpenDocument={openLatest} onOpenReference={openReference}/>);
+  fireEvent.click(screen.getByRole("button", { name: "查找本地文档" }));
+  submit("本地");
+  const results = await screen.findByRole("list", { name: "本地文档搜索结果" });
+  fireEvent.click(await within(results).findByRole("button", { name: "本地文档 · v3" }));
+  expect(openReference).toHaveBeenCalledWith({ kind: "document", document_id: "doc_real", version: 3 }, row.content_sha256);
+  expect(openLatest).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByLabelText("继续阅读与编辑")).getByRole("button", { name: "本地文档 · v3" }));
+  expect(openLatest).toHaveBeenCalledWith("doc_real");
 });
 it("does not show a failed local search as zero matches",async()=>{
   bridge.call.mockRejectedValue(new Error("offline"));render(<LocalDocumentSearch/>);submit("内容");
