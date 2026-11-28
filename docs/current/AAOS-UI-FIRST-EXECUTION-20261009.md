@@ -5268,3 +5268,29 @@ Windows RichEdit 写出独立样本 `RTF FIELD 𠮷😀 6371` 并读回同文。
 <a id="offline-backend-0ca5-update"></a>
 
 本地 `AAOS-Backend-0.6.14-Windows-x64-0ca5d3c5-update.zip` 是 8,551,249 字节，SHA-256 `f8e9a6d71421557ae058cf5cb9d7b7516c70da9abf2f5ab283a9b1a66d11111d`。从原 f405 完整 ZIP 出发，按目标清单替换六个成员并新增三个成员，其中含 e389 的 ODS 修正。使用随包中文说明和 `rebuild.py --base … --output …`，输出选用新的文件。独立核对在内存重建 671,462,409 字节的完整 ZIP，SHA-256 `bf12caccac5f230b0a3a6638d6da6db71232bd4a9e9431b91156427d5d138a12`。重新打开后逐项核对 17,809 个运行成员、与隔离安装验证相同的目标清单和空数据目录。命令行另验证已有目标和错误基包均拒绝。AppFlowy 和 Logseq 外部解析器沿内附说明配置。回执 `offline-0ca5-backend-update-1128/artifacts/rebuilt-and-verified.json`，SHA-256 `4d08e3684bf790e611e71a18e74ff402c5ec37ef5fe092d3960efd4a1363da89`。该实物为上轮 `0ca5` 后端。本轮 Anytype 和 RTF／XLS 源码变化仍待装入后继候选；桌面安装器仍是 e389。
+
+### 2026-11-28 统一暗黑融合稿作为界面预览
+
+<a id="fusion-preview-review-surface"></a>
+
+Owner 明确面向用户使用 AionUi、DeepTutor、OpenMAIC 三项目融合稿。当前预览与原存三张渲染图沿[融合原型](#unified-dark-design-reference)。本轮功能验收曾打开冻结客户端并已正常关闭。核对 Git 提交、工作树与冻结基线，前端和 Tauri 子树分别仍是 `1f1397d3bc51311b7639635957632ae4761165e3` 与 `187a12264b44a38cc5e7c23930ccae17edbd8c54`。面向 Owner 展示已渲染的融合版研究工作区，隔离验收画面随功能回执保留。
+
+### 2026-11-28 Roam Research 本地 JSON 导入、编辑与返回（J3／X6）
+
+<a id="roam-native-json-exchange"></a>
+
+Windows `f405d7be` Core 从 Roam 公开 Help 图的固定脱敏导出保存 17 页、122 块及 67 条引用记录。冷开读回跨页块和页面引用、UID、嵌套及时间。缺失目标保留其 UID。普通编辑将块 `r538QvcP1` 保存到文档 v2。v1 导出复现原字节，独立 JSON 对照确认 v2 返回件仅该块的 `string` 变化。同原件重试保留当前编辑，修改副本另次导入读回新内容。两次 Core、五次 CLI 均正常退出，六项定向测试通过。回执 `x6-roam-exchange-20261128/receipt.json`，SHA-256 `50b1baec5cfc88ac628174a151742db5634b6456c986c165b0e6ca74a08bfd0d`。Roam 应用内读回、关系编辑、附件捕获和同步待验。[固定样本](https://github.com/obsidianmd/obsidian-importer/blob/fa9444a188459f227b07ec121ad03d26bd6b301a/tests/roam/help-graph-excerpt.json) · [交换命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#44-roam-research-local-graph-json)
+
+### 2026-11-28 不支持的交互场景通过原生界面保全（J5／X4）
+
+<a id="openmaic-native-interactive-fallback"></a>
+
+正式 Host 接收按上游格式构造的 OpenMAIC manifest，保留官方交互场景的滑杆 HTML 和字段。运行诊断明确该场景超出当前 quiz 和文本 slide 范围。用户模拟点击一次「仅保全课程原件」，重启后从原件目录打开，读回 1,797 字节及同摘要。两次会话的已保存原件数均为一，课程、作答和学习评价均为零，两个 Host 和两个 Core 正常退出。首轮探针在保存成功后仍等待已经消失的按钮，导致探针失败。补验只冷重开同一工作区。汇总 `x4-native-interactive-fallback-cold-1128/artifacts/native-fallback.json`，SHA-256 `317e2b0d585d8e7c59edac4fd386dfc79919d20a0b8e4c22d382bafb74c4c716`。范围为不支持内容的拒绝、原件保全与读回。
+
+### 2026-11-28 6932 独立后端与同候选四格式实装（J1／J3／J6）
+
+<a id="windows-installed-6932-formats"></a>
+
+干净提交 `693235d880682622b555bbcd3cc4b8606944fced` 离线完成 Release Core 构建，Core SHA-256 `8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63`，与上轮字节一致。构建回执 `same-candidate-6932-core/artifacts/execution.json`，SHA-256 `81d77a31a149683fac851b7993908d8afe143e8a447018244a2ceb7be4f1c36b`。独立后端更新 `AAOS-Backend-0.6.14-Windows-x64-693235d8-update.zip` 为 8,666,570 字节，SHA-256 `9459f6d3fb3ed394e5e4470ae5c696a688d2b6837e05c1bd2a1d09d8df0528fe`。按随包重建器直接从 f405 的完整 ZIP 重建。内存得到 671,577,291 字节的独立后端，SHA-256 `d2f0cabb1ba83d52345ad8cb6eccaa3f784bf967a565d051337a0eb33c7dece1`，独立读回 17,839 个运行成员。首次在打包前发现说明残留旧简称，修正后生产正常完成。回执 `offline-6932-backend-update-r2/artifacts/rebuilt-and-verified.json`，SHA-256 `23a42cfeda1b5fe9d672385fee01faa508ca95825bb7d78f86ba80e0141fd4c8`。
+
+断网 Sandbox 用 e389 安装器装出基线后，应用并核对 39 个更新成员。目标清单 SHA-256 `37d262c5ec7c79a3d84372072261d4e698f35fa2934609b74c4a9ab00cfe243b` 与独立后端重建同值。所有工作使用同一隔离库。Anytype 经已装交换命令导入及重建全部八件原文件，冷开可查 Rain 一条、Clear 零条。OneNote 经同一交换入口和登记的外置 Java/Tika 导入 29 段，重启读回节原件、XHTML 和来源关系。已装 RTF Worker 保留罕用字和表情、段落引用为 CURRENT，旧 XLS 取得两表及两份转换结果，冷开后两份原件均校验。34 次显式 HTTP 请求，三次交换命令和另外两次 Core 会话均正常退出。业务回执 `installed-6932-formats-1128/artifacts/guest-receipts/installed-business.json`，SHA-256 `6fd51f1dac1e7de50c5a404a145134b4fb00d439cc56f7077fb85f06b2c792e0`。来宾已关闭。范围为 e389 加确切运行时更新的隔离安装和本地离线后端包。可下载的正式桌面安装器仍为 e389。

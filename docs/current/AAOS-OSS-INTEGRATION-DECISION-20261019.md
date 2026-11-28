@@ -492,3 +492,5 @@ Owner明确：“两个项目先全量吸收进来，全量融入进来”。这
 决定 `OWNER-INTERFACE-FREEZE-20261127`（`SUP-036`）。Owner 要求按现行 V3 完成全部闭环，并指定后续界面参考 AionUi、DeepTutor、OpenMAIC。现有界面的布局、视觉、导航和交互以 `67bfd7849f6a7d1458f0cf8390cad19c5f02acb9` 为冻结基线。冻结范围按“现有界面”理解。Core、数据合同、兼容适配、打包和冻结界面的业务验收继续。
 
 后续方案在独立设计稿中验证。Owner 要求参考并融合三个项目的实际界面。整套界面采用同一种底色，统一暗黑或统一纯白，使用黑、白和中性灰建立层级。导航、工作区、资料预览、讲义、伴学和弹窗均遵循所选底色。当前设计稿采用整体暗黑。以 AionUi 的会话与并排预览组织研究工作台，以 DeepTutor 的沉浸阅读与伴读组织阅读练习，以 OpenMAIC 的场景目录、课堂画布和底部控件组织课堂。AAOS 用相同的资料对象、来源版本和授权规则连接研究、课堂和 AI 知识审查。设计采用由 Owner 后续选择。实际结果沿[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#interface-freeze-and-references)查看。
+
+2026-11-28 Owner 明确，面向用户的界面预览使用三项目融合稿。冻结客户端的画面和截图归入隔离验收。面向用户的预览及入口采用[统一暗黑融合稿](AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference)。

@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "roam_help_graph_export_pinned": {
+      "url": "https://github.com/obsidianmd/obsidian-importer/blob/fa9444a188459f227b07ec121ad03d26bd6b301a/tests/roam/help-graph-excerpt.json",
+      "boundary": "An anonymised seventeen-page excerpt from Roam Research's public Help graph. The Obsidian Importer repository pins the native export example.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_PUBLIC_FIXTURE_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "anytype_anyblock_v2_exported_space": {
       "url": "https://github.com/anyproto/any-block/tree/e5492f6c161127b904e1325f8b52c339e9062f1e/format/v2/examples/exported_space",
       "boundary": "Official fixed AnyBlock v2 eight-member directory example. Includes ordinary objects, native JSON IDs, typed properties and a PNG.",
@@ -268,6 +275,20 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "windows_6932_installed_anyblock_onenote",
+      "kind": "INSTALLED_WINDOWS_EXACT_RUNTIME_UPDATE_ANYBLOCK_ONENOTE_RTF_XLS",
+      "receipt": ".project-local/runs/be268a2d33/installed-6932-formats-1128/artifacts/guest-receipts/installed-business.json",
+      "sha256": "6fd51f1dac1e7de50c5a404a145134b4fb00d439cc56f7077fb85f06b2c792e0",
+      "qualification": "In the same isolated Windows workspace, the e389 NSIS base plus exact 6932 runtime update exercised installed Anytype import/export, OneNote import with explicit local Java/Tika, RTF and XLS, and cold persistence."
+    },
+    {
+      "id": "roam_public_help_graph_core_exchange",
+      "kind": "PUBLIC_ROAM_JSON_IMPORT_RELATION_EDIT_RETURN_CORE",
+      "receipt": ".project-local/runs/be268a2d33/x6-roam-exchange-20261128/receipt.json",
+      "sha256": "50b1baec5cfc88ac628174a151742db5634b6456c986c165b0e6ca74a08bfd0d",
+      "qualification": "The exact source client imported 17 pages, 122 blocks and 67 native references into Windows f405 Core. Cold reads resolved block/page edges. The edited return changed one plain-text field and re-imported successfully. Version 1 reconstructs the original bytes."
+    },
     {
       "id": "anytype_anyblock_v2_core_exchange",
       "kind": "ANYTYPE_OFFICIAL_ANYBLOCK_V2_CORE_DIRECTORY_IMPORT_AND_ORIGINAL_EXPORT",
@@ -3497,7 +3518,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Windows f405 release Core with exact source AnyBlock v2 client. Source-level acceptance."
+        "qualification": "Source lifecycle verified on Windows f405 Core. The e389 NSIS base plus exact 6932 update additionally passed installed import, original bundle export and cold filters."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -3979,7 +4000,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Windows f405 Core with the exact OneNote source adapter and local Java/Tika. Source-level acceptance."
+        "qualification": "Source lifecycle verified on Windows f405 Core. The e389 NSIS base plus exact 6932 update additionally passed installed import and cold source/XHTML readback with explicit Java/Tika."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5374,19 +5395,19 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "块/引用/导出接口待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. Local Roam graph JSON import and plain block text edits exported to a new native JSON through the Windows Core source client.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Public Help graph export consumed. Roam client runtime not observed.",
+        "format_or_api_version": "Local Roam JSON graph array with nested UID children and explicit refs",
+        "version_basis": "roam_help_graph_export_pinned at a fixed upstream commit and Git blob."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Windows f405 release Core and exact Roam source adapter. Source-level acceptance."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -5415,17 +5436,65 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "roam_graph_nested_blocks_and_refs",
+          "axis": "links",
+          "official_sources": ["roam_help_graph_export_pinned"],
+          "requirement": "保留原生页和块 UID、嵌套次序及引用。可按固定页版本更新普通文字，并将缺失目标保留为未绑定。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "roam_public_help_graph_core_exchange",
+              "source_version": "Roam Research public Help graph JSON excerpt pinned by Obsidian Importer fa9444a188459f227b07ec121ad03d26bd6b301a. Fixture blob 5a06813ddee4e8f5e02c9ef45d45f04fc4c4641a.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "44f0599556537cde97079da852dc2fff6ec5d94f53e27645014942ff4714cafd",
+              "consumer": "The exact source client and Windows f405 release Core retained source UIDs, times and nested blocks. Actual Core relation endpoints returned expected block/page targets; missing source IDs remained unbound. Base manifest and empty patch bind the Core.",
+              "restart": "After graceful cold reopen, nested native hierarchy, edited note version and original graph read back with fixed relations. Replay of the initial import kept the later edit.",
+              "export": "The initial version returned the original graph bytes. Independently checked parsed JSON showed exactly one plain text field changed in the edited return. Re-import consumed that change.",
+              "loss_report": "Existing plain-text block edits under a pinned native page only. Attachment retrieval, relations editing, Roam application, sync and hosted import separately unqualified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "roam_public_help_graph_core_exchange",
+              "source_version": "Roam Research public Help graph JSON excerpt pinned by Obsidian Importer fa9444a188459f227b07ec121ad03d26bd6b301a. Fixture blob 5a06813ddee4e8f5e02c9ef45d45f04fc4c4641a.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "44f0599556537cde97079da852dc2fff6ec5d94f53e27645014942ff4714cafd",
+              "consumer": "The exact source client and Windows f405 release Core retained source UIDs, times and nested blocks. Actual Core relation endpoints returned expected block/page targets; missing source IDs remained unbound. Base manifest and empty patch bind the Core.",
+              "restart": "After graceful cold reopen, nested native hierarchy, edited note version and original graph read back with fixed relations. Replay of the initial import kept the later edit.",
+              "export": "The initial version returned the original graph bytes. Independently checked parsed JSON showed exactly one plain text field changed in the edited return. Re-import consumed that change.",
+              "loss_report": "Existing plain-text block edits under a pinned native page only. Attachment retrieval, relations editing, Roam application, sync and hosted import separately unqualified."
+            }
+          ],
+          "losses": "Local graph JSON, nested format and explicit references. Link behavior in the native app, attachment fetch and hosted graph access are separately scoped."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "roam_public_help_graph_core_exchange",
+              "source_version": "Roam Research public Help graph JSON excerpt pinned by Obsidian Importer fa9444a188459f227b07ec121ad03d26bd6b301a. Fixture blob 5a06813ddee4e8f5e02c9ef45d45f04fc4c4641a.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "44f0599556537cde97079da852dc2fff6ec5d94f53e27645014942ff4714cafd",
+              "consumer": "The exact source client and Windows f405 release Core retained source UIDs, times and nested blocks. Actual Core relation endpoints returned expected block/page targets; missing source IDs remained unbound. Base manifest and empty patch bind the Core.",
+              "restart": "After graceful cold reopen, nested native hierarchy, edited note version and original graph read back with fixed relations. Replay of the initial import kept the later edit.",
+              "export": "The initial version returned the original graph bytes. Independently checked parsed JSON showed exactly one plain text field changed in the edited return. Re-import consumed that change.",
+              "loss_report": "Existing plain-text block edits under a pinned native page only. Attachment retrieval, relations editing, Roam application, sync and hosted import separately unqualified."
+            }
+          ],
+          "losses": "Original JSON bytes or a new native file with supported plain-text edits. Structural changes and relationship editing are separate."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -5443,7 +5512,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

@@ -1369,3 +1369,14 @@ python -m scripts.ingest.anytype_exchange --core http://127.0.0.1:42127 export -
 ```
 
 Use the workspace's normal human session. The staging inventory registers the same commands under `start-backend.cmd exchange anytype`. Export checks the pinned bundle manifest and recreates the original directory in a new destination. Use the ordinary Core Markdown export to read back the current saved note. Edited native writeback, Anytype runtime and sync have separate acceptance. [Actual Windows and official fixture evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#anytype-anyblock-v2-exchange)
+
+## 44. Roam Research local graph JSON
+
+Choose a local unpacked Roam JSON graph containing nested pages and blocks. The source client holds the original graph in Core, preserves native page and block UIDs, and projects explicit references by native target ID. Missing references retain their source IDs. Unchanged imports preserve later edits.
+
+```powershell
+python -m scripts.ingest.roam_exchange --core http://127.0.0.1:42127 import .\Graph.json
+python -m scripts.ingest.roam_exchange --core http://127.0.0.1:42127 export --document $DocumentId --version 2 --output .\GraphCopy.json
+```
+
+Use the normal human Core session. The staging inventory also registers `start-backend.cmd exchange roam`. While editing, retain the title, existing block IDs, hierarchy and explicit references. For a supported plain-text edit, export a new JSON file that applies that page version's text changes to the pinned graph. Version 1 returns the original bytes. The [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#roam-native-json-exchange) describes the public sample and the scope of file return.

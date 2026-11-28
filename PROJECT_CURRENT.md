@@ -1,8 +1,12 @@
 # AAOS 当前状态与执行入口
 
+界面评审使用融合 AionUi、DeepTutor 与 OpenMAIC 的统一暗黑工作区。[查看新版融合原型](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference) · [界面冻结与展示决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127)
+
 Windows `0.1.00` 候选 `e38957a5` 已在隔离安装中通过 ODS 第二张表原件定位。独立后端使用 [f405 基础 ZIP](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405) 和已核对的 [e389 增量及安装器](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-e389)。旧库回退沿 [f405 回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-f405-clean-rollback) 核对。
 
 Windows 隔离安装以 e389 为基线，更新八个运行文件后读回已评分课题，并通过 Trilium 导入和 AppFlowy 冷开。可下载的安装器仍为 e389。独立后端已生成对应的 0ca5 本地离线更新包。[升级运行实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-0ca5-runtime) · [后端重建回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#offline-backend-0ca5-update)
+
+本地 6932 后端离线包已重建核验。Anytype、OneNote、RTF 和 XLS 在同一隔离安装中冷开读回。[四格式实装与离线包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-6932-formats) · [Roam 原生文件返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#roam-native-json-exchange) · [不支持交互课件的原件保全](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-native-interactive-fallback)
 
 Logseq 文件型 Org 附件、DeepTutor 多选判分和知识修订后四处引用的实测范围见[新增闭环回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-teaching-consumer-readback)。
 
@@ -15,8 +19,6 @@ OpenMAIC 按固定资料生成新题并核对答案、AppFlowy 历史视图和�
 OneNote 原生节文件的段落导入、原件、批注和冷重开见[源码链路实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#onenote-section-import)。用公开资料验证的实践分支迁移、去重和目标库续做见[外部实践回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#x7-practice-transfer-resume)。
 
 Anytype 属性与关系、RTF／XLS 生产 Worker 和原生课件作答分别见[交换回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#anytype-anyblock-v2-exchange)、[文件读取回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-rtf-xls-readers)及[原生作答回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-native-saved-attempt)。
-
-现有界面按 Owner 决定冻结。后续布局融合 AionUi、DeepTutor 与 OpenMAIC 的实际画面，全界面用同一套底色。独立原型采用暗黑。[界面冻结与设计依据](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127) · [独立原型交付](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference)
 
 思源单文档已走通块编辑、原生副本导出、官方解析库读回与返回 AAOS。可下载的 Windows 交换客户端、适用版本及同轮模型错答案例的待审核状态见[思源往返和知识候选实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。
 
