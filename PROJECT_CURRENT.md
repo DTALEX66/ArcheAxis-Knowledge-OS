@@ -6,6 +6,8 @@
 
 新 Core 已实测中文短词检索和当前结果筛选，安装态差量的两条新增查询通过。工作台沿搜索命中的固定版本打开文档。[中文检索、固定版本与 Core 差量](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-knowledge-search-and-workbench-pins)
 
+中文检索命中的当前知识经授权用于本地模型回答，冷开可读回。RAGFlow 官方模板可返回原 JSON 和静态画布。[本地回答](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-search-local-answer) · [RAGFlow 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#ragflow-direct-workflow-file)
+
 融合前端通过 A0 的 13 个视口与实际阅读交互。标准 EPUB 3 样本通过正文、目录、定位和冷开检索。[浏览器门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate) · [EPUB 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#epub-official-body-and-toc)
 
 本地 `0.1.00` 候选完成断网沙盒安装、17,850 个文件核对、EPUB 实装和 e389 回退读回。验收记录已保留，完整安装器随沙盒销毁。[最新隔离安装和数据回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-92ef-epub-rollback)
@@ -26,7 +28,7 @@ Roam、Bear、RemNote 合成样例和 Tana 已在同一隔离 Windows 安装中�
 
 Windows `0.1.00` 候选 `e38957a5` 已在隔离安装中通过 ODS 第二张表原件定位。独立后端使用 [f405 基础 ZIP](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405) 和已核对的 [e389 增量及安装器](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-e389)。旧库回退沿 [f405 回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-f405-clean-rollback) 核对。
 
-Windows 隔离安装以 e389 为基线，更新八个运行文件后读回已评分课题，并通过 Trilium 导入和 AppFlowy 冷开。可下载的安装器仍为 e389。独立后端已生成对应的 0ca5 本地离线更新包。[升级运行实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-0ca5-runtime) · [后端重建回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#offline-backend-0ca5-update)
+0ca5 那轮 Windows 隔离升级以 e389 为基线，更新八个运行文件后读回已评分课题，并通过 Trilium 导入和 AppFlowy 冷开。当轮保留的安装器为 e389，独立后端另有 0ca5 本地离线更新包。[升级运行实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-0ca5-runtime) · [后端重建回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#offline-backend-0ca5-update)
 
 本地 6932 后端离线包已重建核验。Anytype、OneNote、RTF 和 XLS 在同一隔离安装中冷开读回。[四格式实装与离线包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-6932-formats) · [Roam 原生文件返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#roam-native-json-exchange) · [不支持交互课件的原件保全](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-native-interactive-fallback)
 

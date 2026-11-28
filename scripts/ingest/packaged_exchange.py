@@ -27,6 +27,7 @@ FORMATS = {
     "obsidian": "obsidian_vault",
     "onenote": "onenote_exchange",
     "outline": "outline_exchange",
+    "ragflow": "ragflow_exchange",
     "remnote": "remnote_exchange",
     "roam": "roam_exchange",
     "siyuan": "siyuan_exchange",

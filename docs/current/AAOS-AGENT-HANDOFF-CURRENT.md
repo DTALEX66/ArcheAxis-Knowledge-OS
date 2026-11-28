@@ -1,6 +1,6 @@
 # AAOS 当前接续导航：人类＋AI＋双侧连接
 
-正式客户端沿[融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和[现行品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。当前候选的原生证据读[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)。日期快照继续随各自构建保存。
+正式客户端沿 [SUP-037 融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。两项决定均为 11 月 28 日。OpenViking 的 AAOS 项目事件在本次核对时列到 11 月 22 日。展示当前界面时，从[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)和[融合工作区验收](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate)核对实际启动的宿主及其构建身份。
 
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
 
@@ -10,7 +10,7 @@
 
 安装版补装 Tesseract 和后续源码调用登记的 RapidOCR 均已实测。按[OCR 操作合同 §39](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#39-windows-image-ocr-providers)配置，沿[图片识别实测](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-ocr-providers)与[双页扫描 PDF 的还原回读](AAOS-UI-FIRST-EXECUTION-20261009.md#scanned-pdf-independent-restore)核对运行环境。
 
-Windows 当前安装候选及独立后端增量见[实装 ODS 修复](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-e389)。[f405 基础包及其候选身份](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405)和[旧库回退方法](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-f405-clean-rollback)沿各自回执核对。早期 `0b014775` 的随包网页和同版本换装记录沿[旧候选验收](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-web-candidate-0b014775)查阅。点回原始题录、对照修订知识的固定版本，见[已交付后端资料实测](AAOS-UI-FIRST-EXECUTION-20261009.md#repaired-backend-source-readback)。源码安装的 Python 最低版本和依据见[Owner 决定与依赖修复记录](AAOS-UI-FIRST-EXECUTION-20261009.md#source-python-3115)。
+Windows `0.1.00` 的 [92ef81f3 完整安装、卸载和回退](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-92ef-epub-rollback)已在隔离环境验收，整包装配后随沙盒销毁。`e38957a5` 的[较早安装器及配套后端增量](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-e389)按该版本回执使用。[f405 基础包](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405)及[旧库回退](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-f405-clean-rollback)各有独立回执。`0b014775` 的随包网页见[历史验收](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-web-candidate-0b014775)。点回原始题录、对照修订知识的固定版本见[后端资料读回](AAOS-UI-FIRST-EXECUTION-20261009.md#repaired-backend-source-readback)。源码安装的 Python 最低版本见[决定与依赖修复](AAOS-UI-FIRST-EXECUTION-20261009.md#source-python-3115)。
 
 重建新版独立后端时沿[已执行的 161 项清理与恢复记录](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-web-rebuild)取用容量基线。安装态学习验收已补入[纠错、再练习和重开实测](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-study-review)。
 

@@ -5580,3 +5580,15 @@ Sandbox 已销毁，仅回传回执，宿主安装器留存 0 字节。固定基
 离线 Core 更新 ZIP 为 8,452,427 字节。对已核 `92ef81f3` 运行清单只更新 `core/archeaxis-api.exe` 与运行清单。旧 e389 的路径还需要其余 49 个精确增量成员，包括最终 EPUB worker，由相应装配回执核对。[差量读回](../../.project-local/runs/be268a2d33/release-search-sidecar-02e518cf/artifacts/offline-update.json) · [可用差量 ZIP](../../.project-local/runs/be268a2d33/release-search-sidecar-02e518cf/artifacts/delivery/AAOS-Backend-Windows-x64-92ef81f3-to-02e518cf-core-update.zip)
 
 在断网 Sandbox 的实际 e389 安装上复用已核的 49 个前驱文件，再应用同一 Core 更新 ZIP。50 个差异、最终清单和新 Core 哈希均相符。两条新增查询 `所引来源`、`期` 各返回 HTTP 200 和同一当前知识项。Core 正常退出，Sandbox 已销毁。只验新增中文查询，已有完整安装与回退证据继续沿 `92ef81f3` 的回执引用。[安装态增量验证](../../.project-local/runs/be268a2d33/installed-search-02e518cf/artifacts/installed-search-lifecycle.json)
+
+### 2026-11-28 中文搜索结果用于本地回答（J4／X8）
+
+<a id="chinese-search-local-answer"></a>
+
+同一 02e Windows release Core 在公开样本的副本中，以「所引来源」命中当前已接受的知识。使用该知识项的本地回答授权，实际派发一次 `aaos-fast-4b`。结构化答案「检索日期」符合派发前冻结的预期。原探针误读了有 AI 资产时才返回的摘要字段，保留原失败回执。重启后仅发 GET 核对同一任务、回答字节 SHA-256、知识上下文摘要和 LM Studio SDK 路由，未再次派发。本次覆盖一条中文检索至本地回答链，评价范围为一个预设样本。[首次调用](../../.project-local/runs/be268a2d33/x8-cjk-search-to-answer-1128/artifacts/receipt.json) · [冷开读回](../../.project-local/runs/be268a2d33/x8-cjk-cold-answer-1128/artifacts/cold-answer.json)
+
+### 2026-11-28 RAGFlow 工作流文件交换（J3）
+
+<a id="ragflow-direct-workflow-file"></a>
+
+RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保存原件、首次画布文档及源版本绑定。测试逐项核出 8 个画布节点、4 个逻辑组件、3 条有向连线、端口和原小数坐标。再次导入读回同一版本，冷开后返回原件字节，派生 JSON Canvas 也由 AAOS 现有画布读取器成功打开。Core 的普通 JSON 浮点序列化曾改写一处尾数，原坐标改用十进制文本保全，派生画布按格式使用整数坐标。独立交换客户端编入该命令并通过入口检查。工作流保持静态数据，语料、切块、在线检索、引用和评测待验。[固定官方样本](https://github.com/infiniflow/ragflow/blob/392ec99651da78f6a8e1a2f60fe4818a95a8651d/agent/templates/choose_your_knowledge_base_workflow.json) · [正式 Core 回执](../../.project-local/runs/be268a2d33/ragflow-official-static-core-v3-1128/artifacts/receipt.json) · [打包入口回执](../../.project-local/runs/be268a2d33/ragflow-static-entry-tests-1128/artifacts/entry.json)

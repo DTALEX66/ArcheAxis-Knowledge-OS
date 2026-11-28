@@ -1507,3 +1507,15 @@ python -m scripts.ingest.confluence_exchange --core $LocalCore export --document
 ```
 
 The renderer presents wiki text and basic headings. The original archive retains authoring data beyond that projection, such as macros and permissions. The verified export is the exact original ZIP. [Official XML and HTML comparison](AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space)
+
+## 55. RAGFlow workflow template JSON
+
+The exchange client imports a workflow DSL JSON file as an original and a static reading document. Use the imported document ID to retrieve the original bytes or derive a JSON Canvas from the fixed first version.
+
+```powershell
+start-backend.cmd exchange ragflow import .\workflow.json
+start-backend.cmd exchange ragflow export --document $WorkflowDocumentId --format original --output .\ReturnedWorkflow.json
+start-backend.cmd exchange ragflow export --document $WorkflowDocumentId --format canvas --output .\Workflow.canvas
+```
+
+The original and its pinned document retain source coordinates and edge handles. The portable drawing uses static text cards, directional edges and integer coordinates. The observed input is one official v0.24.0 template whose DSL contains `graph` and `components`. This exchange does not run workflows, perform retrieval or write changes back to RAGFlow. [Core exchange evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#ragflow-direct-workflow-file)

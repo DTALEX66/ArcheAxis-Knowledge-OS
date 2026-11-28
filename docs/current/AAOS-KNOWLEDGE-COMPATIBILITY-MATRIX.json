@@ -322,6 +322,13 @@
       "evidence_kind": "OFFICIAL_MARKDOWN_SOURCE_TREE",
       "execution": "FIXED_PUBLIC_FILE_READ"
     },
+    "ragflow_v0240_official_workflow_template": {
+      "url": "https://github.com/infiniflow/ragflow/blob/392ec99651da78f6a8e1a2f60fe4818a95a8651d/agent/templates/choose_your_knowledge_base_workflow.json",
+      "boundary": "Official v0.24.0 repository workflow template with the native DSL envelope. Original SHA-256 0b73dcd0cd85060cd52b9b9fb16187a9e42afcd71e3b103ee289ed99d1729092.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_PUBLIC_TEMPLATE_FILE",
+      "execution": "FIXED_PUBLIC_FILE_READ"
+    },
     "affine_official_blocksuite_workspace_v2_snapshot": {
       "url": "https://github.com/toeverything/AFFiNE/blob/90d093f418fdbb68e40d706cafb15e15cb174311/blocksuite/playground/apps/starter/data/snapshots/affine-default.zip",
       "boundary": "Official BlockSuite playground snapshot file at a fixed commit. Workspace and page metadata version 2, source Git blob verified.",
@@ -331,6 +338,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "ragflow_official_template_static_graph_return",
+      "kind": "OFFICIAL_TEMPLATE_REAL_CORE_COLD_ORIGINAL_AND_CANVAS_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/ragflow-official-static-core-v3-1128/artifacts/receipt.json",
+      "sha256": "8359a58b056dd8e9e0f89aa15e77a3f7b300fa2f4dde85e4c290bdee16bf79fe",
+      "qualification": "The release Core saved 4 components, 8 nodes, 3 directed edges and exact source decimal positions. Cold read returned the original bytes and a static JSON Canvas read by the AAOS canvas worker. The RAGFlow service and workflow were unexecuted."
+    },
     {
       "id": "confluence_32_official_xml_core_return",
       "kind": "OFFICIAL_SPACE_XML_COLD_CORE_AND_EXACT_ORIGINAL_RETURN",
@@ -4799,19 +4813,19 @@
       "inherited_stage": "K4",
       "inherited_route": "语料/切块/检索/引用/评测 profile 待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; static workflow template exchange through the AAOS CLI and release Core. Live RAGFlow corpus, chunking, retrieval, citation and evaluation routes remain UNVERIFIED.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Read the official repository template. The RAGFlow application was unexecuted.",
+        "format_or_api_version": "Raw workflow DSL JSON in the v0.24.0 repository template",
+        "version_basis": "Official repository tag v0.24.0 at 392ec99651da78f6a8e1a2f60fe4818a95a8651d"
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
         "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -4840,17 +4854,61 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "workflow_template_static_canvas_and_original",
+          "axis": "canvas",
+          "official_sources": [
+            "ragflow_v0240_official_workflow_template"
+          ],
+          "requirement": "保留指定工作流的原始 JSON、节点和方向、端口与原小数坐标，导出可读的静态 JSON Canvas。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "source_version": "v0.24.0 official repository workflow template 392ec99651da78f6a8e1a2f60fe4818a95a8651d; RAGFlow application unexecuted",
+              "target_source_patch_sha256": "ab929bdeab0fc682f5333820abdde89800049c9c30311b37b67e17a8bbdba029",
+              "candidate_manifest_sha256": "300f41fbaa6a8b7d3ec4ff77eb665a412917ef31db3f360785fbb93c41e0a119",
+              "observation_id": "ragflow_official_template_static_graph_return",
+              "consumer": "Local exchange CLI, release Core 02e518cf, fixed version-1 reading document and AAOS JSON Canvas worker. Staged CLI entry checked separately.",
+              "restart": "Core restarted normally; the document identity, source version, nodes, positions and native edge handles read back.",
+              "export": "Exact official input bytes and a derived static drawing with 8 nodes and 3 edges.",
+              "loss_report": "JSON Canvas uses integer positions. Full source settings remain in the original. Execution, live retrieval and upstream return import are unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "source_version": "v0.24.0 official repository workflow template 392ec99651da78f6a8e1a2f60fe4818a95a8651d; RAGFlow application unexecuted",
+              "target_source_patch_sha256": "ab929bdeab0fc682f5333820abdde89800049c9c30311b37b67e17a8bbdba029",
+              "candidate_manifest_sha256": "300f41fbaa6a8b7d3ec4ff77eb665a412917ef31db3f360785fbb93c41e0a119",
+              "observation_id": "ragflow_official_template_static_graph_return",
+              "consumer": "Local exchange CLI, release Core 02e518cf, fixed version-1 reading document and AAOS JSON Canvas worker. Staged CLI entry checked separately.",
+              "restart": "Core restarted normally; the document identity, source version, nodes, positions and native edge handles read back.",
+              "export": "Exact official input bytes and a derived static drawing with 8 nodes and 3 edges.",
+              "loss_report": "JSON Canvas uses integer positions. Full source settings remain in the original. Execution, live retrieval and upstream return import are unverified."
+            }
+          ],
+          "losses": "One official template imported. Settings and workflow forms remain in its original file."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "source_version": "v0.24.0 official repository workflow template 392ec99651da78f6a8e1a2f60fe4818a95a8651d; RAGFlow application unexecuted",
+              "target_source_patch_sha256": "ab929bdeab0fc682f5333820abdde89800049c9c30311b37b67e17a8bbdba029",
+              "candidate_manifest_sha256": "300f41fbaa6a8b7d3ec4ff77eb665a412917ef31db3f360785fbb93c41e0a119",
+              "observation_id": "ragflow_official_template_static_graph_return",
+              "consumer": "Local exchange CLI, release Core 02e518cf, fixed version-1 reading document and AAOS JSON Canvas worker. Staged CLI entry checked separately.",
+              "restart": "Core restarted normally; the document identity, source version, nodes, positions and native edge handles read back.",
+              "export": "Exact official input bytes and a derived static drawing with 8 nodes and 3 edges.",
+              "loss_report": "JSON Canvas uses integer positions. Full source settings remain in the original. Execution, live retrieval and upstream return import are unverified."
+            }
+          ],
+          "losses": "Original bytes returned exactly. Derived JSON Canvas is static and uses integer coordinates."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -4868,7 +4926,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {
