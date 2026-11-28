@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "craft_official_reading_notes_published_collection": {
+      "url": "https://www.craft.do/imagine/reading-log",
+      "boundary": "Official Craft Reading Notes public Books collection. Anonymous browser rendered eight rows, five display fields and eight distinct row links.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "LIVE_OFFICIAL_PUBLISHED_COLLECTION_VIEW",
+      "execution": "ANONYMOUS_PUBLIC_BROWSER_READ_ONLY"
+    },
     "capacities_openapi_1_0_get_object": {
       "url": "https://developers.capacities.io/openapi.json",
       "boundary": "Capacities API 1.0.0 official GET /object response example and schema. OpenAPI SHA-256 f46332d5dfe0c041ea387aaf267450b964db0aff7169fb03aa9ae4cb6cf445ca.",
@@ -373,6 +380,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "craft_public_books_collection_core_research_cold",
+      "kind": "PUBLIC_DISPLAY_CORE_COLLECTION_FILTER_PINNED_RESEARCH_AND_LOCAL_EXPORT",
+      "receipt": ".project-local/runs/be268a2d33/craft-public-reading-core-r4-1129/artifacts/receipt.json",
+      "sha256": "20c0695960564a05336a3c083f74e42559a5d02e58f9226d5d638c06f3525936",
+      "qualification": "The public view yielded eight rows and verified detail links. The unmodified Core consumed the captured view through its collection API. Filtering and fixed research survive a cold reopen; local HTML links return to the public pages."
+    },
     {
       "id": "capacities_openapi_object_fixed_text_research",
       "kind": "OFFICIAL_OBJECT_SCHEMA_CORE_SELECTED_VERSION_RESEARCH_AND_COLD",
@@ -5873,19 +5887,19 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "官方导出/API/对象关系待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; read-only public published collection values through the existing AAOS collection API. Craft native import/export, authentication and write-back remain unverified.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official published browser view was directly observed.",
+        "format_or_api_version": "Public Books browser view; captured JSON observation",
+        "version_basis": "Public Craft Reading Notes example at https://documents.craft.me/RaayABjrMbkf16."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "Unmodified 7cb31471 release Core; source capture and ingest probe named in runtime manifest"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -5914,12 +5928,45 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "official_published_books_view_filter_and_research",
+          "axis": "collections",
+          "requirement": "Retain the public collection order, displayed fields and concrete row links for filtering and fixed research.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "craft_official_reading_notes_published_collection"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "craft_public_books_collection_core_research_cold",
+              "source_version": "Live official anonymous Craft Reading Notes Books view, eight rows and five fields.",
+              "target_source_patch_sha256": "92b93df9555a6527b3853eda647c0ad0e238fae26d1558d2cef7058a06ec2bdb",
+              "candidate_manifest_sha256": "2e20112ad7c1882164bbd02e02eea886ed8eafa092751cd48295d883fe91183a",
+              "consumer": "Unmodified 7cb release Core collection and research surfaces. The target patch hash identifies the isolated ingest probe, not a shipped connector.",
+              "restart": "The saved eight-row view, one filtered record and research reference reappear after clearing the Core process.",
+              "export": "Exact captured JSON and local research Markdown and HTML with verified official public links. No native Craft export.",
+              "loss_report": "Only visible public fields and row identities. Hidden fields, full detail bodies, attachments, authenticated API, native migration and external sync are unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "craft_public_books_collection_core_research_cold",
+              "source_version": "Live official anonymous Craft Reading Notes Books view, eight rows and five fields.",
+              "target_source_patch_sha256": "92b93df9555a6527b3853eda647c0ad0e238fae26d1558d2cef7058a06ec2bdb",
+              "candidate_manifest_sha256": "2e20112ad7c1882164bbd02e02eea886ed8eafa092751cd48295d883fe91183a",
+              "consumer": "Unmodified 7cb release Core collection and research surfaces. The target patch hash identifies the isolated ingest probe, not a shipped connector.",
+              "restart": "The saved eight-row view, one filtered record and research reference reappear after clearing the Core process.",
+              "export": "Exact captured JSON and local research Markdown and HTML with verified official public links. No native Craft export.",
+              "loss_report": "Only visible public fields and row identities. Hidden fields, full detail bodies, attachments, authenticated API, native migration and external sync are unverified."
+            }
+          ],
+          "losses": "Public browser capture into the existing collection API using an isolated ingest probe. Native Craft import remains unverified."
         },
         "export": {
           "state": "NOT_EXECUTED",
@@ -5942,7 +5989,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

@@ -5732,3 +5732,17 @@ FastGPT 产品下载和官方指南的 CSV 样本均在实际 `7cb31471` Core �
 从 Capacities OpenAPI 1.0.0 提取官方 `GET /object` 返回样例，并以同一官方 Schema 独立验证输入。实际 7cb release Core 保存对象 ID、结构 ID、集合 ID、类型化属性和阅读正文。独立研究稿引用 v2 的正文块以及原始 JSON。保存改变集合 ID 的 v3 后，冷开仍读回三个版本和 v2 固定引用。v1 返回逐字节相同，所选 v2 回送只改一个纯文本块且通过官方结构校验。v3 的回送请求退出 1，未生成文件。两次 Core 正常退出，定向打包入口通过。实证范围是官方文档样本、可读文本与选定编辑；集合目标查询、已认证服务、全空间原生导出及同步仍待验证。[官方 OpenAPI](https://developers.capacities.io/openapi.json) · [真实 Core 回执](../../.project-local/runs/be268a2d33/capacities-official-object-core-1129/artifacts/receipt.json) · [运行成员](../../.project-local/runs/be268a2d33/capacities-official-object-core-1129/artifacts/runtime-manifest.json)
 
 RemNote 的公开课件可匿名预览，正式保存入口跳往个人卡片队列后，干净匿名会话返回 HTTP 404。未取得官方 Complete 原生导出，现有第三方样例和本地适配器证据仍按各自范围保留。[RemNote 官方导出说明](https://help.remnote.com/en/articles/7898019-exporting-and-printing-notes) · [匿名验证回执](../../.project-local/runs/be268a2d33/remnote-public-native-evidence-1129/artifacts/evidence.json)
+
+### 2026-11-29 Craft 官方公开集合读回（J3／X6）
+
+<a id="craft-public-books-collection"></a>
+
+在匿名浏览器读取 Craft 官方 Reading Notes 的 8 条书籍记录和 5 个显示字段，逐个打开确认八条记录的真实公开地址。在隔离库中通过现行 7cb Core 集合接口保存顺序、字段及链接。筛选 Systems Thinking 得到唯一记录，研究引用固定在该版本和实际采集快照。进程重启后集合、筛选、原采集字节和研究包一致。浏览器实际打开导出的集合及研究 HTML，检查了公开来源链接。此项走既有 AAOS 集合接口，未加入专用 Craft 导入器。详情正文、媒体、隐含字段、已认证接口、原生往返及同步待验。[官方样例](https://www.craft.do/imagine/reading-log) · [运行回执](../../.project-local/runs/be268a2d33/craft-public-reading-core-r4-1129/artifacts/receipt.json) · [可浏览集合](../../.project-local/runs/be268a2d33/craft-public-reading-core-r4-1129/artifacts/books.html)
+
+### 2026-11-29 原生研究页对知识后继的明确选择（J2／J6／X8）
+
+<a id="native-research-revision-pins-7cb"></a>
+
+7cb 正式 WebView2 与 Core 从原真实本地模型库的隔离副本启动。原研究 v1 保留六项公共资料和较早的知识固定引用。实际研究页搜索选择历史条目并保存 v2，界面显示明确后继，再显式选择当前条目保存 v3。原件与旧引用保留，落库材料为 7、8、9 条。冷开后，v3 同时显示旧项和当前项，只读历史 v2 保留当时固定的引用。DBpedia 原件及其引文位置重新核对，原课时学习题、DeepTutor 候选和本地模型回答的字节或固定引用均未变。此为同一次公开资料修订在资料、研究、学习和 AI 的可对账实证。[原生研究回执](../../.project-local/runs/be268a2d33/x8-native-research-7cb-cold-r1/artifacts/research-revisions.json) · [原答复与课时](#native-course-local-answer-same-7cb)
+
+冷开业务子进程及 Host、Core 均退出 0，外层记录保留 `INVALIDATED / 3`。独立复核精确重算起止指纹，差异来自 Capacities 适配器在运行中进入 Git 索引。正式运行的 7cb 二进制、前端和 Tauri 树、探针及原库均逐项核对。无需重复原生冷开即可保留上述行为证据，外层状态未提升为通过。[独立复核](../../.project-local/runs/be268a2d33/x8-native-research-7cb-cold-r1/artifacts/fixed-runtime-seal.json)
