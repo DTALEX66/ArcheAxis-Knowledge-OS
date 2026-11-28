@@ -622,6 +622,12 @@ write that holds the writer) rather than as production timings.
 
 ### Search query semantics
 
+The knowledge branch also matches literal Han substrings, including single characters. With
+Han query terms, it ranks by the number of matched terms before whole-token preference
+and score. Non-Han queries retain their previous FTS5 rank order. The
+`active_only=true` constraint applies to knowledge results before the 20-item limit.
+Document and extracted-text matching keep their existing paths.
+
 `GET /api/v1/search?q=` treats `q` as **text a person typed**, not as a query expression. The
 core tokenises it on whitespace and matches rows containing **any** of the tokens, with
 ranking ordering rows that match more of them first. Consequences the UI can rely on:
@@ -841,11 +847,10 @@ UI must show machine answering as not connected rather than calling anything.
    `q` and `active_only`: there is no `limit`, `offset`, `sort` or `page`, and the result limit
    is a hardcoded 20. `active_only=true` excludes a superseded revision and keeps its successor;
    the unfiltered call still lists the superseded revision with `active: false`. Empty results and
-   escaping were already covered. The index cannot go stale across a revision because
-   `search::reindex` deletes and rebuilds `knowledge_fts` from the `knowledge` table **before
-   every query**; measured after a human correction, the corrected wording is found under the
-   successor, the superseded wording is still found under the old revision, and an untouched
-   sibling is unaffected.
+   escaping were already covered. Insert, update and delete triggers maintain the search
+   indexes. The explicit reindex operation rebuilds derived indexes from `knowledge`.
+   After correction, the revised wording resolves under the successor, the superseded wording
+   remains under the old revision, and an untouched sibling retains its result.
    Worth recording because it misled this branch: the corrected text goes in **`new_body`**, and
    sending `body` instead is silently ignored, so the successor is created as a clone of the old
    revision and the correction appears to vanish. The request-body table in §4 names every field

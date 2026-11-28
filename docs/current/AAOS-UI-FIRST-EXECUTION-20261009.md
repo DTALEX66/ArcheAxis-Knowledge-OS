@@ -5567,6 +5567,14 @@ Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目
 
 Sandbox 已销毁，仅回传回执，宿主安装器留存 0 字节。固定基线后测增长 1,898,303,170 字节，计量覆盖保留原有 PARTIAL；本批容量门无新触发。安装器实物交付、精确提交云端 CI、完整 V3 业务同候选和 Owner 接受仍待验证。[保留计量](../../.project-local/runs/be268a2d33/nsis-92ef81f3-guest-lifecycle-r2/artifacts/portable-storage-receipt.json)
 
-### 2026-11-28 中文知识检索缺口（J1／X8）
+### 2026-11-28 中文知识检索与工作台固定版本（J1／X8）
 
-正式 Core 在现有 X8 数据副本复现中文分句子串零命中，也复现 21 条已废弃的高排结果导致唯一当前项在数量限制前被截掉。补充汉字索引和调整筛选顺序的候选仅完成 domain 级验证，保留原英文排序及存量正文。候选待合入及实际 Core/API 复验。[正式 Core 反例](../../.project-local/runs/be268a2d33/x8-cjk-official-red-v2-1128/artifacts/red.json) · [候选定向验证](../../.project-local/runs/be268a2d33/x8-cjk-final-domain-proof-1128/logs/execution.log)
+<a id="chinese-knowledge-search-and-workbench-pins"></a>
+
+正式旧 Core 在 X8 数据副本复现中文短片段零命中，也复现 21 条已废弃的高排结果挤掉唯一当前项。提交 `02e518cf` 让知识检索能匹配汉字子串，在结果限额前完成当前性筛选和混合词排序。纯非汉字查询保留既有 FTS5 排序。补充索引由正式 Core 随查询建立，由正文变化触发更新。旧 e389 Core 能在带补充索引的隔离库保存、备份和恢复，候选索引能找到旧 Core 新保存的知识。[正式反例](../../.project-local/runs/be268a2d33/x8-cjk-official-red-v2-1128/artifacts/red.json) · [旧 Core 兼容](../../.project-local/runs/be268a2d33/x8-cjk-old-compat-f405-1128/artifacts/core-mcp-cjk.json)
+
+新 Windows release Core SHA-256 `6499313b86e24dded05580d06a2f331c8393ae582058d4c6c21a13bec3511a47`。在同一公开 X8 工作区副本经正式 HTTP 与 MCP 检索，中文单字、短词及混合查询复验通过。21 条历史结果不再挤掉唯一当前项，同时命中中英文的条目居首。两次 Core 正常退出，冷开后仍命中同一知识，原工作区字节不变。[正式 Core 回执](../../.project-local/runs/be268a2d33/x8-cjk-live-core-02e518cf/artifacts/chinese-knowledge-search.json)
+
+工作台搜索采用结果中的文档 ID、版本和 SHA 打开现有固定版本面板。真实 Chromium、实际 Core 和本地 Tauri 转接共同验证：搜到 v1 后经 Core 保存 v2，点原结果仍读取 v1 原正文和原 SHA。另以模拟 Core 验证恢复期间迟到的旧搜索不会重新填入工作台。提交 `37f0bbbc` 的前端树与验收相同，仍待原生安装态验收。[真实 Core 工作台回执](../../.project-local/wt/a0/.project-local/a0/real-workbench-3a4f8832cc/receipt.json)
+
+离线 Core 更新 ZIP 为 8,452,427 字节。对已核 `92ef81f3` 运行清单只更新 `core/archeaxis-api.exe` 与运行清单。旧 e389 的路径还需要其余 49 个精确增量成员，包括最终 EPUB worker，由相应装配回执核对。[差量读回](../../.project-local/runs/be268a2d33/release-search-sidecar-02e518cf/artifacts/offline-update.json) · [可用差量 ZIP](../../.project-local/runs/be268a2d33/release-search-sidecar-02e518cf/artifacts/delivery/AAOS-Backend-Windows-x64-92ef81f3-to-02e518cf-core-update.zip)
