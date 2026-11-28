@@ -95,45 +95,10 @@ def test_the_gate_measures_painted_overlap_not_bounding_boxes() -> None:
     assert 'assert geometry["landmarkCount"] == len(bands)' in source
 
 
-def test_the_widest_component_is_measured_where_it_is_mounted() -> None:
-    """`details.template-launcher` exists only on the canonical library surface, so requiring it
-    on the fallback sweep asks for a component that page never renders - and omitting it leaves
-    the one component likely to stack outside the non-stacking check entirely."""
+def test_fusion_chrome_landmarks_are_explicit() -> None:
     gate = load_gate()
-    assert set(gate.CHROME_BANDS) == {"application_menu", "application_dock", "top_navigation", "status", "rail", "context", "center", "dock"}
-    assert gate.CHROME_BANDS["top_navigation"] == ".stitch-window-toolbar"
-    assert "<TopNavBar" in (ROOT / "frontend/src/app/App.tsx").read_text(encoding="utf-8")
-    assert 'className="stitch-window-toolbar"' in (ROOT / "frontend/src/components/TopNavBar.tsx").read_text(encoding="utf-8")
-    assert set(gate.LIBRARY_BANDS) == set(gate.CHROME_BANDS) | {"templates"}
-    assert gate.LIBRARY_BANDS["templates"] == "details.template-launcher"
-    assert "read_library_geometry" in (ROOT / "scripts" / "a0_browser_smoke.py").read_text(encoding="utf-8")
-    # Test the actual mounted-surface projection as well as the declared superset.
-    def surface(width, height, appearance):
-        def locator(selector):
-            if selector == ".cabin-shell":
-                return SimpleNamespace(get_attribute=lambda name: appearance if name == "data-navigation-appearance" else "false")
-            if selector == "#stitch-companion-window":
-                return SimpleNamespace(is_visible=lambda: False)
-            return SimpleNamespace(bounding_box=lambda: {"width": width, "height": height})
-        return SimpleNamespace(locator=locator,
-            get_by_role=lambda *_args, **_kwargs: SimpleNamespace(is_visible=lambda: True))
-    trigger = 'button[aria-label="全部页面，打开产品导航"]'
-    expected = {
-        "application_menu": ".stitch-workspace-menu", "application_dock": ".stitch-workspace-dock",
-        "top_navigation": ".stitch-window-toolbar", "status": ".stitch-window-tools", "center": ".app-center",
-        "dock": ".activity-dock", "navigation_trigger": trigger,
-        "templates": "details.template-launcher",
-    }
-    wide = surface(1920, 1080, "sidebar")
-    assert gate.library_bands(wide) == expected
-    narrow = surface(640, 480, "top")
-    assert gate.library_bands(narrow) == expected
-    assert gate.library_bands(surface(1920, 1080, "top")) == expected
-    assert gate.library_bands(surface(1920, 700, "sidebar")) == expected
-    # An unavailable drawer must not silently shrink the declared bands.
-    narrow.get_by_role = lambda *_args, **_kwargs: SimpleNamespace(is_visible=lambda: False)
-    with pytest.raises(AssertionError, match="Stitch navigation drawer trigger"):
-        gate.library_bands(narrow)
+    assert gate.CHROME_BANDS == {"header": ".fusion-header", "rail": ".fusion-rail",
+                                 "center": ".app-center", "dock": ".activity-dock"}
 
 
 def test_the_library_geometry_sweep_reaches_the_window_floor() -> None:
@@ -151,18 +116,10 @@ def test_the_library_geometry_sweep_reaches_the_window_floor() -> None:
         f"a declared library viewport is not in DESKTOP_MATRIX: {gate.LIBRARY_GEOMETRY_VIEWPORTS}")
 
 
-def test_console_size_controls_navigation_even_inside_a_wide_viewport() -> None:
+def test_navigation_trigger_is_required_at_every_width() -> None:
     gate = load_gate()
-    page = SimpleNamespace(viewport_size={"width": 1920, "height": 1080},
-        locator=lambda _selector: SimpleNamespace(is_visible=lambda: False,
-            get_attribute=lambda name: "sidebar" if name == "data-navigation-appearance" else "false",
-            bounding_box=lambda: {"width": 1000, "height": 700}),
-        get_by_role=lambda *_args, **_kwargs: SimpleNamespace(is_visible=lambda: True))
-    assert "navigation_trigger" in gate.library_bands(page)
-    assert "rail" not in gate.library_bands(page)
+    page = SimpleNamespace(get_by_role=lambda *_args, **_kwargs: SimpleNamespace(is_visible=lambda: True))
+    assert gate.chrome_bands(page) == gate.CHROME_BANDS
     page.get_by_role = lambda *_args, **_kwargs: SimpleNamespace(is_visible=lambda: False)
-    with pytest.raises(AssertionError, match="Stitch navigation drawer trigger"):
-        gate.library_bands(page)
-    page.locator = lambda _selector: SimpleNamespace(bounding_box=lambda: None)
-    with pytest.raises(AssertionError, match="missing console dimensions"):
-        gate.console_dimensions(page)
+    with pytest.raises(AssertionError, match="missing fusion navigation trigger"):
+        gate.chrome_bands(page)
