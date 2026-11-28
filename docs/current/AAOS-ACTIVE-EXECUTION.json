@@ -2052,6 +2052,7 @@
       "windows_exchange_overlay_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-backend-exchange-overlay-91ab5d34",
       "capacities_object_progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-official-object-text-return",
       "craft_public_collection_progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#craft-public-books-collection",
+      "docmost_html_tree_progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#docmost-official-html-export-tree",
       "new_task_package_goal_selection": "workspace/intake/20261101-positioning-loop-update/README.md"
     },
     "verification": "索引仅导航；现场核对文件/manifest 哈希、版本、进程和源码资格，UNKNOWN 不升级为可用；新决定注明替代关系，实际进度只回写 active_progress",

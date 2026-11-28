@@ -1583,3 +1583,14 @@ start-backend.cmd exchange --workspace $WorkspaceDb capacities export --document
 ```
 
 Omit `--version` to return the exact original. A selected later version can return one existing plain-text block edit with the original structure and properties. Collection IDs are carried as native references. Live collection lookup, authenticated API writes and full-space migration have separate acceptance. [Capacities verification](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-official-object-text-return)
+
+## 61. Docmost HTML space export
+
+Use a Docmost HTML ZIP with `docmost-metadata.json`. Import records the parent tree and local page links in a collection whose rows point to the original page documents.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb docmost import .\Space.zip
+start-backend.cmd exchange --workspace $WorkspaceDb docmost export --document $DocmostCollectionId --page $NativePageId --version 2 --output .\Returned.zip
+```
+
+Omit both `--page` and `--version` for the exact original. The edited return accepts one plain-text edit to an existing standalone HTML paragraph and keeps the other archive members. Docmost service import, media decoding, rich editing and synchronization have separate acceptance. [Docmost verification](AAOS-UI-FIRST-EXECUTION-20261009.md#docmost-official-html-export-tree)

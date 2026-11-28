@@ -19,6 +19,7 @@ FORMATS = {
     "capacities": "capacities_exchange",
     "confluence": "confluence_exchange",
     "dify": "dify_exchange",
+    "docmost": "docmost_exchange",
     "evernote": "evernote_exchange",
     "fastgpt": "fastgpt_exchange",
     "git": "git_snapshot",

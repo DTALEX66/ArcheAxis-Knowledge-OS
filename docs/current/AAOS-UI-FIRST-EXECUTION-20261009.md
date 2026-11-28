@@ -5746,3 +5746,9 @@ RemNote 的公开课件可匿名预览，正式保存入口跳往个人卡片队
 7cb 正式 WebView2 与 Core 从原真实本地模型库的隔离副本启动。原研究 v1 保留六项公共资料和较早的知识固定引用。实际研究页搜索选择历史条目并保存 v2，界面显示明确后继，再显式选择当前条目保存 v3。原件与旧引用保留，落库材料为 7、8、9 条。冷开后，v3 同时显示旧项和当前项，只读历史 v2 保留当时固定的引用。DBpedia 原件及其引文位置重新核对，原课时学习题、DeepTutor 候选和本地模型回答的字节或固定引用均未变。此为同一次公开资料修订在资料、研究、学习和 AI 的可对账实证。[原生研究回执](../../.project-local/runs/be268a2d33/x8-native-research-7cb-cold-r1/artifacts/research-revisions.json) · [原答复与课时](#native-course-local-answer-same-7cb)
 
 冷开业务子进程及 Host、Core 均退出 0，外层记录保留 `INVALIDATED / 3`。独立复核精确重算起止指纹，差异来自 Capacities 适配器在运行中进入 Git 索引。正式运行的 7cb 二进制、前端和 Tauri 树、探针及原库均逐项核对。无需重复原生冷开即可保留上述行为证据，外层状态未提升为通过。[独立复核](../../.project-local/runs/be268a2d33/x8-native-research-7cb-cold-r1/artifacts/fixed-runtime-seal.json)
+
+### 2026-11-29 Docmost 原生 HTML ZIP 页树及指定版本回送（J3／X6）
+
+<a id="docmost-official-html-export-tree"></a>
+
+使用 Docmost 0.98.0 的实际导出函数构造 HTML ZIP，正文来自官方个人空间文档，页面 ID、层级及时间来自显式测试夹具。原读取函数成功解析两页及父子结构。7cb Core 保存页面集合、父级和页内链接，正式研究固定引用子页段落和原 ZIP。先保存 v2 再保存 v3，指定返回 v2 时只有目标子页的一段正文改变，其他成员、原始元数据及原链接字节一致。上游读取函数对照完整页面结构，冷开重导结果一致。原始 ZIP 可逐字节返回。官方导出和读取函数以隔离依赖运行，未启动完整 Docmost 服务。[上游版本](https://github.com/docmost/docmost/tree/ac6ef60473403cbd519045cbd6046e2e8145e6f6) · [实际业务回执](../../.project-local/runs/be268a2d33/docmost-native-html-core-1129/artifacts/receipt.json) · [运行成员](../../.project-local/runs/be268a2d33/docmost-native-html-core-1129/artifacts/runtime-manifest.json)

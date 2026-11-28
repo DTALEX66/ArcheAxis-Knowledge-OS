@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "docmost_official_html_export_reader_098": {
+      "url": "https://github.com/docmost/docmost/blob/ac6ef60473403cbd519045cbd6046e2e8145e6f6/apps/server/src/integrations/export/export.service.ts",
+      "boundary": "Official Docmost 0.98.0 exporter and HTML reader executed locally. Two isolated records use public Docmost personal space documentation; page IDs, dates, hierarchy and links are fixture values.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_EXPORTER_READER_PUBLIC_FIXTURE",
+      "execution": "PINNED_EXPORTER_AND_NATIVE_READER_EXECUTED"
+    },
     "craft_official_reading_notes_published_collection": {
       "url": "https://www.craft.do/imagine/reading-log",
       "boundary": "Official Craft Reading Notes public Books collection. Anonymous browser rendered eight rows, five display fields and eight distinct row links.",
@@ -380,6 +387,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "docmost_html_page_tree_selected_version_research_cold",
+      "kind": "OFFICIAL_GENERATED_HTML_ZIP_CORE_COLD_RESEARCH_AND_NATIVE_READ",
+      "receipt": ".project-local/runs/be268a2d33/docmost-native-html-core-1129/artifacts/receipt.json",
+      "sha256": "8f045e4802fcf578b8f88245c8b9e2dc6f19a44c2df229867d70ea2dd7500827",
+      "qualification": "Actual official export and reader functions operate on public content plus fixture metadata. The 7cb Core saved parent and child links, returned one selected paragraph edit, reused a fixed source in research and independently cold-read it."
+    },
     {
       "id": "craft_public_books_collection_core_research_cold",
       "kind": "PUBLIC_DISPLAY_CORE_COLLECTION_FILTER_PINNED_RESEARCH_AND_LOCAL_EXPORT",
@@ -3667,19 +3681,19 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API/版本范围待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; Docmost HTML export tree with metadata, local links and a selected text edit. Authenticated service, attachment projection, rich edits and sync remain unverified.",
       "source_version": {
-        "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_version": "0.98.0",
+        "application_observation": "Official export and native reader functions executed with an isolated Tiptap subset. Live Docmost service not run.",
+        "format_or_api_version": "Docmost HTML ZIP with metadata",
+        "version_basis": "Docmost ac6ef60473403cbd519045cbd6046e2e8145e6f6; official docs c75327b79bfd4393473713cafb66cf90be2b131c."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "7cb31471 release Core with subsequent adapter; independent entry verification"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3708,22 +3722,77 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "html_page_tree_and_selected_plain_paragraph_return",
+          "axis": "exchange",
+          "requirement": "Preserve Docmost page tree, native metadata and internal links while returning a selected existing paragraph edit.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "docmost_official_html_export_reader_098"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "docmost_html_page_tree_selected_version_research_cold",
+              "source_version": "Docmost 0.98.0 officially generated fixture HTML tree with publicly sourced paragraphs.",
+              "target_source_patch_sha256": "18ae66c87be6c83aea5af4dc99fcf40de6f5b22258289d5309a436b3d22dfb56",
+              "candidate_manifest_sha256": "717c76fa3d2f52ef12140f0817af17d0f65014a618af77a1e65af20c120f7b68",
+              "consumer": "7cb release Core collection and research interfaces; official Docmost ZIP and HTML reader functions executed separately.",
+              "restart": "Three graceful Core sessions. The selected child and its parent survive reimport and cold read; the research basis stays bound to the original child.",
+              "export": "Original ZIP returns exactly. Selected v2 changes one child paragraph; other members remain byte-identical and native reader trees differ only at that paragraph.",
+              "loss_report": "Two HTML pages with parent and link coverage. Fixture metadata, isolated exporter and reader, no live Docmost, attachment projection, Markdown profile, rich edits or sync."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "docmost_html_page_tree_selected_version_research_cold",
+              "source_version": "Docmost 0.98.0 officially generated fixture HTML tree with publicly sourced paragraphs.",
+              "target_source_patch_sha256": "18ae66c87be6c83aea5af4dc99fcf40de6f5b22258289d5309a436b3d22dfb56",
+              "candidate_manifest_sha256": "717c76fa3d2f52ef12140f0817af17d0f65014a618af77a1e65af20c120f7b68",
+              "consumer": "7cb release Core collection and research interfaces; official Docmost ZIP and HTML reader functions executed separately.",
+              "restart": "Three graceful Core sessions. The selected child and its parent survive reimport and cold read; the research basis stays bound to the original child.",
+              "export": "Original ZIP returns exactly. Selected v2 changes one child paragraph; other members remain byte-identical and native reader trees differ only at that paragraph.",
+              "loss_report": "Two HTML pages with parent and link coverage. Fixture metadata, isolated exporter and reader, no live Docmost, attachment projection, Markdown profile, rich edits or sync."
+            }
+          ],
+          "losses": "Official generated HTML ZIP with two pages, real native metadata and interior relative links."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "docmost_html_page_tree_selected_version_research_cold",
+              "source_version": "Docmost 0.98.0 officially generated fixture HTML tree with publicly sourced paragraphs.",
+              "target_source_patch_sha256": "18ae66c87be6c83aea5af4dc99fcf40de6f5b22258289d5309a436b3d22dfb56",
+              "candidate_manifest_sha256": "717c76fa3d2f52ef12140f0817af17d0f65014a618af77a1e65af20c120f7b68",
+              "consumer": "7cb release Core collection and research interfaces; official Docmost ZIP and HTML reader functions executed separately.",
+              "restart": "Three graceful Core sessions. The selected child and its parent survive reimport and cold read; the research basis stays bound to the original child.",
+              "export": "Original ZIP returns exactly. Selected v2 changes one child paragraph; other members remain byte-identical and native reader trees differ only at that paragraph.",
+              "loss_report": "Two HTML pages with parent and link coverage. Fixture metadata, isolated exporter and reader, no live Docmost, attachment projection, Markdown profile, rich edits or sync."
+            }
+          ],
+          "losses": "Byte-exact original or one existing standalone paragraph text change in a selected page version."
         },
         "external_aaos_external": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "docmost_html_page_tree_selected_version_research_cold",
+              "source_version": "Docmost 0.98.0 officially generated fixture HTML tree with publicly sourced paragraphs.",
+              "target_source_patch_sha256": "18ae66c87be6c83aea5af4dc99fcf40de6f5b22258289d5309a436b3d22dfb56",
+              "candidate_manifest_sha256": "717c76fa3d2f52ef12140f0817af17d0f65014a618af77a1e65af20c120f7b68",
+              "consumer": "7cb release Core collection and research interfaces; official Docmost ZIP and HTML reader functions executed separately.",
+              "restart": "Three graceful Core sessions. The selected child and its parent survive reimport and cold read; the research basis stays bound to the original child.",
+              "export": "Original ZIP returns exactly. Selected v2 changes one child paragraph; other members remain byte-identical and native reader trees differ only at that paragraph.",
+              "loss_report": "Two HTML pages with parent and link coverage. Fixture metadata, isolated exporter and reader, no live Docmost, attachment projection, Markdown profile, rich edits or sync."
+            }
+          ],
+          "losses": "Pinned official native reader accepts both original and revised ZIP. Full online service remains unverified."
         },
         "aaos_external_aaos": {
           "state": "NOT_EXECUTED",
@@ -3736,7 +3805,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

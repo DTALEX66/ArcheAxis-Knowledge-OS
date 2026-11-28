@@ -99,7 +99,7 @@ EXCHANGE_FILES = (
     "scripts/ingest/affine_exchange.py",
     "scripts/ingest/capacities_exchange.py",
     "scripts/ingest/confluence_exchange.py",
-    "scripts/ingest/dify_exchange.py",
+    "scripts/ingest/dify_exchange.py", "scripts/ingest/docmost_exchange.py",
     "scripts/ingest/anki_exchange.py", "scripts/ingest/anytype_exchange.py", "scripts/ingest/evernote_exchange.py",
     "scripts/ingest/appflowy_exchange.py", "scripts/ingest/appflowy_folder.cjs",
     "scripts/ingest/bear_exchange.py", "scripts/ingest/bookstack_exchange.py",
