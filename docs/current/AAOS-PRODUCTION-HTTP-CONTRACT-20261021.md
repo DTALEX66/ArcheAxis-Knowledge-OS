@@ -1376,10 +1376,10 @@ python -m scripts.ingest.anytype_exchange --core http://127.0.0.1:42127 export -
 Use the workspace's normal human session. The staging inventory registers the same commands under `start-backend.cmd exchange anytype`. The default export checks the pinned manifest and recreates the original bundle. Select an imported native note ID and a saved AAOS version for a single-line plain paragraph return.
 
 ```powershell
-start-backend.cmd exchange anytype export --document $BundleDocumentId --note $NativeNoteId --version 2 --output .\RevisedAnyBlock
+start-backend.cmd exchange --workspace $WorkspaceDb anytype export --document $BundleDocumentId --note $NativeNoteId --version 2 --output .\RevisedAnyBlock
 ```
 
-The selected return changes only the native JSON text string, preserving the rest of the bundle. Rich text and structural changes in AnyBlock, the Anytype application and sync have separate acceptance. [Installed original bundle evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#anytype-anyblock-v2-exchange) · [Selected note return](AAOS-UI-FIRST-EXECUTION-20261009.md#anyblock-selected-paragraph-return)
+The packaged command opens the selected workspace with its own Core session. Close other writers to that workspace before running it. The selected return changes only the native JSON text string, preserving the rest of the bundle. Rich text and structural changes in AnyBlock, the Anytype application and sync have separate acceptance. [Installed original bundle evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#anytype-anyblock-v2-exchange) · [Selected note return](AAOS-UI-FIRST-EXECUTION-20261009.md#anyblock-selected-paragraph-return)
 
 ## 44. Roam Research local graph JSON
 
@@ -1519,9 +1519,9 @@ The renderer presents wiki text and basic headings. The original archive retains
 The exchange client imports a workflow DSL JSON file as an original and a static reading document. Use the imported document ID to retrieve the original bytes or derive a JSON Canvas from the fixed first version.
 
 ```powershell
-start-backend.cmd exchange ragflow import .\workflow.json
-start-backend.cmd exchange ragflow export --document $WorkflowDocumentId --format original --output .\ReturnedWorkflow.json
-start-backend.cmd exchange ragflow export --document $WorkflowDocumentId --format canvas --output .\Workflow.canvas
+start-backend.cmd exchange --workspace $WorkspaceDb ragflow import .\workflow.json
+start-backend.cmd exchange --workspace $WorkspaceDb ragflow export --document $WorkflowDocumentId --format original --output .\ReturnedWorkflow.json
+start-backend.cmd exchange --workspace $WorkspaceDb ragflow export --document $WorkflowDocumentId --format canvas --output .\Workflow.canvas
 ```
 
 The original and its pinned document retain source coordinates and edge handles. The portable drawing uses static text cards, directional edges and integer coordinates. The observed input is one official v0.24.0 template whose DSL contains `graph` and `components`. This exchange does not run workflows, perform retrieval or write changes back to RAGFlow. [Core exchange evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#ragflow-direct-workflow-file)

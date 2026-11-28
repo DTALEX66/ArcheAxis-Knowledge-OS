@@ -5648,3 +5648,9 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 <a id="practice-draft-rollback-boundary"></a>
 
 在隔离副本用新版 Core 保存第 08 页待提交反馈草稿，真实旧 Core 打开同一副本时，读取工作状态返回 HTTP 422，父业务记录仍可读取。再次用新版 Core 打开，草稿、原快照及父记录逐项相同，未提交反馈。回退时旧程序选择升级前的独立恢复库，正向库完整保留以供新版继续。此限制涉及旧版工作状态校验。前两次探针分别纠正草稿待提交形态和空状态省略字段的假设。[直接回退实测](../../.project-local/runs/be268a2d33/rollback-draft-compatibility-7cb31471-r3/artifacts/downgrade-draft-compatibility.json)
+
+### 2026-11-28 7cb31471 安装态首次验收（J6）
+
+<a id="windows-installed-7cb31471-j6"></a>
+
+断网 Windows Sandbox 生成 551,518,533 字节安装器，SHA-256 `cc2c8f3a11ce05d0ddcf15207e9056b7473ce29a41d1125ad690d893bd5b6d19`。先用 e389 正式备份两份隔离库、卸载旧程序，再清装新版。17,852 个运行时文件、新宿主和新 Core 均通过完整哈希核对。验收随后在 AnyBlock 命令退出 2，原因是探针漏传正式客户端要求的 `--workspace`。该客户端自行启动同工作区的 Core，须在前一会话关闭后调用。此次原始 FAIL、备份回执和实际安装证据均保留，Sandbox 已关闭，完整安装器实物未返还。[原始终态](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r1/artifacts/return/terminal.json) · [宿主回执](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r1/artifacts/installer.json)
