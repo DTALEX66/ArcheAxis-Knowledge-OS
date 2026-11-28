@@ -1,0 +1,49 @@
+.fusion-classroom {
+  container-type: inline-size;
+  border: 1px solid var(--workspace-line, var(--ax-border-strong));
+  background: var(--workspace-bg, var(--ax-panel));
+  color: var(--workspace-text, var(--ax-fg));
+}
+.fusion-classroom .fusion-classroom-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 18px; border-bottom: 1px solid var(--workspace-line, var(--ax-border-strong));
+}
+.fusion-classroom-head h3, .fusion-scene-index h4, .fusion-scene-companion h4 { margin: 0; }
+.fusion-classroom-body {
+  display: grid; grid-template-columns: minmax(9rem, .65fr) minmax(0, 2.5fr); align-items: stretch;
+}
+.fusion-classroom-body[data-companion="true"] {
+  grid-template-columns: minmax(9rem, .65fr) minmax(0, 2.5fr) minmax(13rem, 1fr);
+}
+.fusion-scene-index, .fusion-scene-stage, .fusion-scene-companion {
+  min-width: 0; padding: clamp(12px, 2cqi, 24px); overflow-wrap: anywhere;
+}
+.fusion-scene-index, .fusion-scene-companion { background: var(--workspace-panel, var(--ax-panel)); }
+.fusion-scene-index { border-inline-end: 1px solid var(--workspace-line, var(--ax-border-strong)); }
+.fusion-scene-index ul { list-style: none; margin: 12px 0; padding: 0; }
+.fusion-scene-index h4, .fusion-scene-companion h4 { margin-bottom: 12px; font-size: .88rem; }
+.fusion-classroom .fusion-scene-index li button {
+  width: 100%; text-align: start; border-color: transparent; background: transparent; margin: 2px 0;
+}
+.fusion-classroom .fusion-scene-index li button[aria-current] {
+  background: var(--workspace-active, var(--ax-raised)); color: var(--workspace-text, var(--ax-fg));
+}
+.fusion-scene-stage { display: flex; flex-direction: column; gap: 12px; }
+.fusion-scene-stage h5 { font-size: 1.12rem; }
+.fusion-scene-stage > p, .fusion-stage-empty, .fusion-scene-companion > p { color: var(--workspace-muted, var(--ax-fg-secondary)); }
+.fusion-stage-empty { align-self: center; justify-self: center; padding: 24px; }
+.fusion-scene-transcript { padding-block: 12px; border-block: 1px solid var(--workspace-line, var(--ax-border-strong)); }
+.fusion-scene-transcript h6 { margin: 0 0 6px; font-size: .87rem; }
+.fusion-scene-transcript nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.fusion-scene-companion { border-inline-start: 1px solid var(--workspace-line, var(--ax-border-strong)); }
+.fusion-scene-companion > p { margin-bottom: 10px; }
+.fusion-scene-companion :is(input, select, textarea) { max-width: 100%; }
+.fusion-classroom [hidden] { display: none; }
+@container (max-width: 56rem) {
+  .fusion-classroom-body, .fusion-classroom-body[data-companion="true"] { grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr); }
+  .fusion-scene-companion { grid-column: 1 / -1; border-inline-start: 0; border-top: 1px solid var(--workspace-line, var(--ax-border-strong)); }
+}
+@container (max-width: 35rem) {
+  .fusion-classroom-body, .fusion-classroom-body[data-companion="true"] { grid-template-columns: minmax(0, 1fr); }
+  .fusion-scene-index { border-inline-end: 0; border-bottom: 1px solid var(--workspace-line, var(--ax-border-strong)); }
+}

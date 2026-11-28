@@ -1467,4 +1467,21 @@ start-backend.cmd exchange wikijs import .\WikiStorage
 start-backend.cmd exchange wikijs export --document $WikiStorageIndexId --output .\ReturnedWikiStorage
 ```
 
-The original file tree returns in a new directory by its pinned index. The source profile does not roundtrip database-specific properties, permissions, Gallery rendering, edited page text or synchronized access. [Official storage-tree qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-v3-official-storage-roundtrip)
+The original file tree returns in a new directory by its pinned index. A selected plain Markdown revision can be returned with its original YAML, file path and reference destinations.
+
+```powershell
+start-backend.cmd exchange wikijs export --document $WikiStorageIndexId --page-document $WikiPageDocumentId --version 2 --output .\RevisedWikiStorage
+```
+
+Use both page and version arguments for a selected saved revision. The source profile retains the file structure and does not reconstruct database-specific properties, permissions, Gallery rendering or synchronized access. [Official tree](AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-v3-official-storage-roundtrip) · [Selected revision](AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-selected-version-return)
+
+## 53. AFFiNE BlockSuite workspace snapshot ZIP
+
+Use a local BlockSuite workspace snapshot ZIP with supported version 2 page and workspace metadata. The client retains the original ZIP, projects native block IDs and order, and connects the supported image and page references to the indexed targets.
+
+```powershell
+start-backend.cmd exchange affine import .\BlockSuiteSnapshot.zip
+start-backend.cmd exchange affine export --document $AffineIndexId --output .\ReturnedSnapshot.zip
+```
+
+The return is the recorded original archive. The verified profile covers Snapshot ZIP input and source relationships. AFFiNE GUI and full Transformer recovery, SQLite, editing writeback, and interactive canvas semantics remain distinct. [Official workspace snapshot evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return)

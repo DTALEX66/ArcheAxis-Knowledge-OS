@@ -5430,3 +5430,45 @@ Windows `693235d8` 的实际 Release Core 与确切源码适配器导入 Tana �
 <a id="bookstack-practice-backup-restore"></a>
 
 沿已评分的 BookStack 同页正式调用备份与兼容预览，再用 Core 维护命令恢复到新的隔离工作区。未装载评分 Worker，两个文档版本、两个题目、两次已存成绩和官方原 ZIP 共七份读回相符。v1 保持历史且已判对，v2 保持当前且已判错。恢复前的权限无法在新库建立活动，HTTP 422 且未写入活动。首次探针预写成 409，实机响应保留后沿同一个已恢复库续做。新授予下的活动从零开始，只保存一个待评尝试，冷开后旧结果与新草稿均可读。评分 Worker 调用次数为零，原工作区字节一致。[备份、恢复与冷开回执](../../.project-local/runs/be268a2d33/bookstack-practice-restore-cold-1128/artifacts/restored-versioned-practice.json)
+
+### 2026-11-28 9320 后端续建与 BookStack、Wiki.js 同一隔离实装（J3／J6）
+
+<a id="windows-installed-9320-bookstack-wikijs"></a>
+
+暂停前的小更新包已按原字节复用。恢复后以 f405 完整 ZIP 在内存重建 9320，再读回全部 17,848 个运行文件。更新包 8,715,759 字节，SHA-256 `321f98c4043a5f50a5eb431522148dbbac7c6b5872e78bc1d6bfb9e9ec47ab9c`。完整 ZIP 671,626,361 字节，SHA-256 `5b8cf4d02aaf8a9fc7a2a37c1ab7777d148e6a16aa65e01084dc86eab8dbd599`。从 1cba 到 9320 的计划仅新增 Wiki.js 客户端并替换交换入口。[本地更新包](../../.project-local/runs/be268a2d33/offline-9320-backend-resume-1128/artifacts/delivery/AAOS-Backend-0.6.14-Windows-x64-9320e129-update.zip) · [恢复重建回执](../../.project-local/runs/be268a2d33/offline-9320-backend-resume-1128/artifacts/rebuilt-and-verified.json)
+
+新的隔离 Windows 实例静默安装 e389，应用 9320 清单绑定的 48 个差异文件。BookStack 官方 ZIP 由安装态命令导入，冷开后读回 5 个原件，返回第 2 版时只有所选段落变化。Wiki.js 官方存储树导入 6 页，冷开读回两条正文链接和附件，返回的 10 个文件逐字节一致。隔离实例关闭，旧产品窗口未启动。正式 NSIS 的交付资格沿原记录。[安装回执](../../.project-local/runs/be268a2d33/installed-9320-exchange-1128/artifacts/installed-exchange.json) · [业务回执](../../.project-local/runs/be268a2d33/installed-9320-exchange-1128/artifacts/guest-receipts/installed-business.json)
+
+### 2026-11-28 MCP 实际客户端的知识版本选择与任务回读（J4／J5／X8）
+
+<a id="mcp-public-knowledge-currentness"></a>
+
+在现有公开研究验收库的副本，用 MCP SDK 1.30.0 经 stdio 连接仓内正式 server。两条固定知识的资格返回与 Core 一致，默认搜索只返回当前版本，显式打开历史范围后两版均可检索。客户端拒绝调用人工接纳动作。由机器身份记录一次 `unmeasured` 查阅任务，人类身份发起同类任务写入时 Core 返回 403。两次 Core 正常退出，重新连接后任务、现行和历史知识状态均可读。未调用模型或重新执行外部搜索，原库字节一致。[MCP 实测回执](../../.project-local/runs/be268a2d33/mcp-current-history-1128/artifacts/mcp-version-qualification.json)
+
+### 2026-11-28 OpenMAIC 非测验旧场景的阅读与退回（J5／X4）
+
+<a id="openmaic-retained-nonquiz-reader"></a>
+
+在已保存课件的隔离副本，当前 Windows Core 不配置 OpenMAIC 生成器。以冻结的场景组件在无窗口 JSDOM 调用真实 Core 读接口，旧投影片可显示原正文、切换聚焦和讲解稿。互动图表的固定版本仍可取回原 122 字节 HTML，面板使用受限说明。组件没有创建可执行或媒体元素。7 次实时读取返回 200。验证桥接替换了 Tauri invoke 传输，课件原始输入为合成材料。原生窗口及真人学习另验。[组件和 Core 回执](../../.project-local/runs/be268a2d33/retained-nonquiz-reader-1128/artifacts/reader.json)
+
+### 2026-11-28 Wiki.js 指定页面修订返回（J3／X6）
+
+<a id="wikijs-selected-version-return"></a>
+
+使用上一轮官方文件树验收库副本。给选定 Markdown 页保存第 2 版，关闭后重新打开并选定该版本返回新目录。只有该页正文发生变化，原 YAML 和其余 9 件文件逐字节一致。将输出目录重新导入，取回新增正文；原文档第 1、2 版与原库仍可读。当前范围为同一路径和固定链接下的纯 Markdown 正文，外部应用导回与同步待验证。[真实 Core 往返回执](../../.project-local/runs/be268a2d33/wikijs-versioned-return-1128/artifacts/wiki-edited-return.json)
+
+### 2026-11-28 AFFiNE BlockSuite 官方快照在 Core 往返（J3／X6）
+
+<a id="affine-official-blocksuite-snapshot-return"></a>
+
+从 AFFiNE 固定提交选取官方 BlockSuite 示例快照，核对 225,096 字节原件与 Git blob。Windows Core 冷开实际读回 49 个原生块的 ID、正文、父子、同级顺序和三份 PNG 的资源引用。正式模块返回的 ZIP 逐字节相同，独立使用固定版本的官方 Unzip 代码读取全部 5 个成员。原件重导沿用已存文档。跨页关系另用官方 LinkedPage 回归块与合成目标验证已绑定和缺失情形。该结果覆盖固定 BlockSuite ZIP，原生应用导回、SQLite、编辑写回及画布交互待验。[官方样本](https://github.com/toeverything/AFFiNE/blob/90d093f418fdbb68e40d706cafb15e15cb174311/blocksuite/playground/apps/starter/data/snapshots/affine-default.zip) · [Core 实测](../../.project-local/runs/be268a2d33/x6-affine-upstream-20261128/receipt-draft-complete.json) · [正式命令](../../.project-local/runs/be268a2d33/x6-affine-upstream-20261128/receipt-tracked-module.json) · [独立解包](../../.project-local/runs/be268a2d33/x6-affine-upstream-20261128/receipt-upstream-unzip.json)
+
+### 2026-11-28 正式前端切换为融合工作区
+
+<a id="fusion-workspace-production-entry"></a>
+
+Owner 选择的融合布局已接到 `frontend/src/main.tsx` 加载的正式 App。左栏直达日常五个入口，并保留全部页面入口。研究主区与固定版本资料并排，右栏复用原件阅读器。课堂接入既有 OpenMAIC 场景与讲解和 DeepTutor 固定资料伴学。普通启动采用统一暗黑，纯白从工具切换，旧主题偏好按明暗迁移。完整源码构建及原生窗口结果沿本节回执核对。已发布的老安装器仍对应各自原始构建。[形式与范围](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)
+
+研究对话读取选定文档的固定版本、指纹和片段后开放，模型请求保留现有预览与确认。在隔离环境核对了迟到响应和缺失片段。课堂通过真实 Core 读取旧场景、讲解状态与伴学所用原文，组件使用无窗口运行。TypeScript 与 Vite 正式构建退出 0。用 Edge 加载正式构建，验证研究区的并列与窄窗堆叠、五入口、课程导航和全局黑白切换。实际加载的两份 Logo 与仓库 PNG 逐字节相同，旧外壳节点计数为 0。[正式构建](../../.project-local/runs/be268a2d33/e2f34d6a3d71/artifacts/frontend-build.json) · [双主题和 Logo 回执](../../.project-local/runs/be268a2d33/fusion-built-logo-1128/artifacts/browser.json) · [课堂与 Core](../../.project-local/runs/be268a2d33/fusion-classroom-core-1128/artifacts/reader.json)
+
+Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目增长复核仍待处理，未生成搭载融合界面的新 Windows 安装器。浏览器验收沿以上构建产物，使用隔离回环静态服务，无原生桥接或真实工作区资料。[原生开发尝试](../../.project-local/runs/be268a2d33/fusion-native-observation-1128/dev-registered-vc/receipt.json)

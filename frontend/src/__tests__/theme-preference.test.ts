@@ -6,8 +6,8 @@ import { AAOS_THEMES, AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, applyTheme, readThem
 const frontend = basename(process.cwd()) === "frontend" ? process.cwd() : resolve(process.cwd(), "frontend");
 
 describe("AAOS theme preferences", () => {
-  it("exposes the new reference themes and preserves the owner themes", () => {
-    expect(AAOS_THEMES.map((theme) => theme.id)).toEqual(["blueprint", "blueprint-light", "black", "white", "cosmic"]);
+  it("exposes the two monochrome themes", () => {
+    expect(AAOS_THEMES.map((theme) => theme.id)).toEqual(["black", "white"]);
   });
 
   it("maps one real AAOS brand mark to each theme through the shared registry", () => {
@@ -24,24 +24,24 @@ describe("AAOS theme preferences", () => {
       expect(Math.abs(width / height - BRAND_MARK_SLOT.width / BRAND_MARK_SLOT.height)).toBeLessThan(0.01);
       expect(height).toBeGreaterThanOrEqual(BRAND_MARK_SLOT.height * 4);
     }
-    expect(new Set(Object.values(AAOS_THEME_REGISTRY).map(({ brandMark }) => brandMark)).size).toBe(3);
+    expect(new Set(Object.values(AAOS_THEME_REGISTRY).map(({ brandMark }) => brandMark)).size).toBe(2);
   });
 
   it("persists UI preference only and tolerates unavailable storage", () => {
     const values = new Map<string, string>();
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) };
-    expect(readThemePreference(storage)).toBe("cosmic");
+    expect(readThemePreference(storage)).toBe("black");
     writeThemePreference("white", storage);
     expect(readThemePreference(storage)).toBe("white");
-    expect(readThemePreference({ getItem: () => "warm-white" })).toBe("cosmic");
+    expect(readThemePreference({ getItem: () => "warm-white" })).toBe("black");
     expect(() => readThemePreference({ getItem: () => { throw new Error("disabled"); } })).not.toThrow();
-    expect(() => writeThemePreference("cosmic", { setItem: () => { throw new Error("disabled"); } })).not.toThrow();
+    expect(() => writeThemePreference("black", { setItem: () => { throw new Error("disabled"); } })).not.toThrow();
   });
 
   it("applies theme to the root without persisting business data", () => {
     const root = document.createElement("html");
-    applyTheme("cosmic", root);
-    expect(root.dataset.aaosTheme).toBe("cosmic");
+    applyTheme("black", root);
+    expect(root.dataset.aaosTheme).toBe("black");
   });
 
   it("keeps cold surfaces and independently identifiable success, warning and danger semantics", () => {

@@ -118,7 +118,7 @@ it("SIMULATED actual App navigation guard protects an UNKNOWN request from the r
  await within(panel).findByLabelText("链接目标 image.svg");
  fireEvent.click(within(panel).getByRole("button",{name:"确认映射并保存原件关系"}));
  await within(panel).findByText(/处理结果待确认/);confirm.mockClear();
- fireEvent.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"知识"}));
+ fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
  expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=03");
  expect(screen.getByRole("region",{name:"文件夹原件链接接入"})).toBe(panel);
  expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_relations_apply")).toHaveLength(1);

@@ -129,6 +129,16 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_fusion_workspace_default_20261128": {
+      "decision_id": "OWNER-FUSION-WORKSPACE-DEFAULT-20261128",
+      "supersession": "SUP-037",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128",
+      "source": "workspace/intake/20261128-fusion-workspace/README.md",
+      "historical_baseline": "#/execution_control/owner_interface_freeze_20261127",
+      "default_surface": "Formal React/Tauri uses the AionUi, DeepTutor and OpenMAIC fusion. Default to unified dark; offer unified white. The frozen interface is for historical evidence only.",
+      "closed_loop": "CONTINUE_ALL_REQUIRED_V3_RESULTS",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry"
+    },
     "owner_interface_freeze_20261127": {
       "decision_id": "OWNER-INTERFACE-FREEZE-20261127",
       "supersession": "SUP-036",
@@ -208,6 +218,12 @@
       "tana_tif21_exchange_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#tana-tif21-exchange",
       "tana_tif21_exchange_cli_ref": "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#47-tana-editable-tif-21",
       "h5p_provider_boundary_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-provider-boundary",
+      "installed_9320_bookstack_wikijs_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-9320-bookstack-wikijs",
+      "mcp_public_knowledge_currentness_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-public-knowledge-currentness",
+      "openmaic_retained_nonquiz_reader_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-retained-nonquiz-reader",
+      "wikijs_selected_saved_markdown_revision_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-selected-version-return",
+      "affine_official_blocksuite_snapshot_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return",
+      "affine_blocksuite_snapshot_cli_ref": "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#53-affine-blocksuite-workspace-snapshot-zip",
       "wikijs_v3_storage_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-v3-official-storage-roundtrip",
       "wikijs_v3_storage_cli_ref": "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#52-wikijs-3-markdown-storage-tree",
       "bookstack_practice_backup_restore_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-practice-backup-restore",
@@ -2434,7 +2450,7 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
-    "latest_execution_overlay": "execution_control.owner_interface_freeze_20261127",
+    "latest_execution_overlay": "execution_control.owner_fusion_workspace_default_20261128",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [

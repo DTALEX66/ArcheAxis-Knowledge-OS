@@ -1,6 +1,8 @@
 # AAOS 当前状态与执行入口
 
-界面评审使用融合 AionUi、DeepTutor 与 OpenMAIC 的统一暗黑工作区。[直接打开新版融合预览](.project-local/runs/be268a2d33/aaos-reference-source-led-20261127/工作区原型.html) · [效果图与设计包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference) · [界面冻结与展示决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127)
+正式前端采用融合 AionUi、DeepTutor 与 OpenMAIC 的工作区，支持统一暗黑和纯白。[当前实现和验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry) · [Owner 界面决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) · [参考画面与布局来源](workspace/intake/20261128-fusion-workspace/README.md)
+
+BookStack、Wiki.js 已在同一隔离安装中通过 9320 实测。另有 Wiki.js 指定修改返回、AFFiNE 官方快照往返、MCP 历史知识筛选和 OpenMAIC 旧场景阅读回执。[9320 安装和更新包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-9320-bookstack-wikijs) · [Wiki.js 编辑返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-selected-version-return) · [AFFiNE 往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return) · [MCP 读回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-public-knowledge-currentness) · [OpenMAIC 阅读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-retained-nonquiz-reader)
 
 Wiki.js 3 官方存储树已通过 Core 文件往返。BookStack 两版已评分练习在独立恢复后仍分别可查，新活动需重新授予。[Wiki.js 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-v3-official-storage-roundtrip) · [两版成绩恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-practice-backup-restore)
 

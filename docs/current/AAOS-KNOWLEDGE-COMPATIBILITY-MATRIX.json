@@ -314,9 +314,38 @@
       "observed_on": "2026-11-28",
       "evidence_kind": "OFFICIAL_MARKDOWN_SOURCE_TREE",
       "execution": "FIXED_PUBLIC_FILE_READ"
+    },
+    "affine_official_blocksuite_workspace_v2_snapshot": {
+      "url": "https://github.com/toeverything/AFFiNE/blob/90d093f418fdbb68e40d706cafb15e15cb174311/blocksuite/playground/apps/starter/data/snapshots/affine-default.zip",
+      "boundary": "Official BlockSuite playground snapshot file at a fixed commit. Workspace and page metadata version 2, source Git blob verified.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_SNAPSHOT_FILE",
+      "execution": "FIXED_PUBLIC_FILE_READ"
     }
   },
   "aaos_observations": [
+    {
+      "id": "affine_official_workspace_snapshot_core_return",
+      "kind": "BLOCKSUITE_REAL_OFFICIAL_SNAPSHOT_CORE_ROUNDTRIP",
+      "receipt": ".project-local/runs/be268a2d33/x6-affine-upstream-20261128/receipt-draft-complete.json",
+      "sha256": "95f107eb2c0b807b8adacfb6e00b76f76d4fcb5487233931c664ca4e75055cba",
+      "qualification": "Cold Windows Core readback retained 49 blocks and three exact images. Original archive returned byte-for-byte. The tracked module and official low-level Unzip have separate matching receipts.",
+      "source_url": "https://github.com/toeverything/AFFiNE/blob/90d093f418fdbb68e40d706cafb15e15cb174311/blocksuite/playground/apps/starter/data/snapshots/affine-default.zip"
+    },
+    {
+      "id": "wikijs_selected_saved_markdown_revision",
+      "kind": "OFFICIAL_TREE_VERSIONED_EDIT_AND_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/wikijs-versioned-return-1128/artifacts/wiki-edited-return.json",
+      "sha256": "baeeaa84718500010aa3bb80d12650b5a7e371e0be9e918a50398485ae366931",
+      "qualification": "Windows Core retained the original YAML and nine unchanged members. One saved page version 2 returned through the source adapter and reopened after reimport."
+    },
+    {
+      "id": "windows_9320_installed_bookstack_wikijs",
+      "kind": "INSTALLED_COLD_EDIT_AND_FILE_TREE_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/installed-9320-exchange-1128/artifacts/guest-receipts/installed-business.json",
+      "sha256": "636da2a7e13cfcdb4f1bceb96b0535b107f171151522529b6e10d5f40c36dbee",
+      "qualification": "Fresh e389 isolated installation with exact 9320 runtime. The installed BookStack launcher returned one v2 paragraph and five exact assets. The installed Wiki.js launcher reopened six pages and returned ten original members."
+    },
     {
       "id": "wikijs_official_v3_storage_core_and_exact_file_return",
       "kind": "WIKIJS_OFFICIAL_STORAGE_CORE_COLD_EXACT_FILE_RETURN",
@@ -3118,19 +3147,19 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API 与文档画布 profile 待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. Official BlockSuite snapshot archive, native block hierarchy, image originals and byte-identical return exercised.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official BlockSuite playground sample and official low-level Unzip. Full AFFiNE application was not run.",
+        "format_or_api_version": "BlockSuite workspace and page snapshots v2",
+        "version_basis": "Official toeverything/AFFiNE 90d093f418fdbb68e40d706cafb15e15cb174311 and snapshot blob 839cfc9b047fd01eed677caf77dcce4a3e52e970."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Fixed Windows 7bca Core and pinned source adapter. The exact 9320 manifest binds the same Core. Registered for the next backend stage."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3159,17 +3188,67 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "blocksuite_snapshot_tree_ids_assets_and_exact_archive_return",
+          "axis": "exchange",
+          "official_sources": [
+            "affine_official_blocksuite_workspace_v2_snapshot"
+          ],
+          "requirement": "保留原始 BlockSuite 快照、原生块的顺序与层级及资源原件，支持按原字节返回。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "affine_official_workspace_snapshot_core_return",
+              "source_version": "Official toeverything/AFFiNE 90d093f418fdbb68e40d706cafb15e15cb174311 and snapshot blob 839cfc9b047fd01eed677caf77dcce4a3e52e970.",
+              "target_source_patch_sha256": "6c2bebc3c3e28198ec4cb787bb2f998f621bd56ebfb29a3c9a28aaefac81c8be",
+              "candidate_manifest_sha256": "8790f1d940b121e3c8139eba34d5f466b24feb48ed53cdd483e49157320233a8",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "0bf0cb32f3c1ed66b6784b51d60728866b85e9207cf1198ac6d59b674d8cb4c4",
+              "consumer": "One official workspace sample, 49 blocks with native IDs, text, ordered children and three exact referenced PNGs.",
+              "restart": "Release Core read native order, content, relations and originals after closing and reopening.",
+              "export": "Byte-identical original ZIP. Official Unzip code read all five archive members. The imported source index is stable.",
+              "loss_report": "LinkedPage tests combine an official fixture block with synthetic target data separately. SQLite, whole Transformer, editing writeback, synchronization and canvas interaction remain unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "affine_official_workspace_snapshot_core_return",
+              "source_version": "Official toeverything/AFFiNE 90d093f418fdbb68e40d706cafb15e15cb174311 and snapshot blob 839cfc9b047fd01eed677caf77dcce4a3e52e970.",
+              "target_source_patch_sha256": "6c2bebc3c3e28198ec4cb787bb2f998f621bd56ebfb29a3c9a28aaefac81c8be",
+              "candidate_manifest_sha256": "8790f1d940b121e3c8139eba34d5f466b24feb48ed53cdd483e49157320233a8",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "0bf0cb32f3c1ed66b6784b51d60728866b85e9207cf1198ac6d59b674d8cb4c4",
+              "consumer": "One official workspace sample, 49 blocks with native IDs, text, ordered children and three exact referenced PNGs.",
+              "restart": "Release Core read native order, content, relations and originals after closing and reopening.",
+              "export": "Byte-identical original ZIP. Official Unzip code read all five archive members. The imported source index is stable.",
+              "loss_report": "LinkedPage tests combine an official fixture block with synthetic target data separately. SQLite, whole Transformer, editing writeback, synchronization and canvas interaction remain unverified."
+            }
+          ],
+          "losses": "Selected BlockSuite workspace ZIP and supported native blocks and PNG resources."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "affine_official_workspace_snapshot_core_return",
+              "source_version": "Official toeverything/AFFiNE 90d093f418fdbb68e40d706cafb15e15cb174311 and snapshot blob 839cfc9b047fd01eed677caf77dcce4a3e52e970.",
+              "target_source_patch_sha256": "6c2bebc3c3e28198ec4cb787bb2f998f621bd56ebfb29a3c9a28aaefac81c8be",
+              "candidate_manifest_sha256": "8790f1d940b121e3c8139eba34d5f466b24feb48ed53cdd483e49157320233a8",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "0bf0cb32f3c1ed66b6784b51d60728866b85e9207cf1198ac6d59b674d8cb4c4",
+              "consumer": "One official workspace sample, 49 blocks with native IDs, text, ordered children and three exact referenced PNGs.",
+              "restart": "Release Core read native order, content, relations and originals after closing and reopening.",
+              "export": "Byte-identical original ZIP. Official Unzip code read all five archive members. The imported source index is stable.",
+              "loss_report": "LinkedPage tests combine an official fixture block with synthetic target data separately. SQLite, whole Transformer, editing writeback, synchronization and canvas interaction remain unverified."
+            }
+          ],
+          "losses": "Exact original ZIP, with separate official Unzip readback. No whole application import was exercised."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -3187,7 +3266,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {
@@ -3519,7 +3598,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API/存储适配待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. Official Markdown tree with locale prefixes, native metadata, parent/link/attachment relationships and exact return.",
+      "route_qualification": "PARTIAL. Official tree and cold exact return in the 9320 installed backend. Source adapter also returned a saved Markdown body to its original relative path.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official Wiki.js 3 docs storage tree. Product process/version and runtime import were not observed.",
@@ -3529,7 +3608,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Fixed Windows 7bca Core and source adapter. The 1cba manifest binds the same Core. Registered for the next backend stage."
+        "qualification": "The exact 9320 installed backend read and returned the official selected tree. The source adapter separately returned one saved v2 Markdown revision on the same Core."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -3581,6 +3660,18 @@
               "restart": "Two clean Core sessions. The second read the native fields, content, relation and original bytes with pinned page identities.",
               "export": "Ten members of the selected tree returned byte-identically. Importing the returned tree reused those Documents.",
               "loss_report": "Custom Gallery rendering, database IDs, actual Wiki.js application restore, edited writeback, access controls and synchronization remain unverified."
+            },
+            {
+              "observation_id": "wikijs_selected_saved_markdown_revision",
+              "source_version": "Official requarks/wiki-docs-v3 c2732bf14ea18f28bd4c19297964539634f4702a and input Git blob manifest.",
+              "target_source_patch_sha256": "20aa62a9c3fe67d81014844e07b2e3b971f26bf3d8486a122bef806e0376fa4b",
+              "candidate_manifest_sha256": "8790f1d940b121e3c8139eba34d5f466b24feb48ed53cdd483e49157320233a8",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "3da133a266256c753452f3ca7f8f23dc52857942c4899d56aab3ef69837b61e3",
+              "consumer": "Selected a stored Markdown page with matching source identity and unchanged path.",
+              "restart": "Original and saved v2 read after a new Core start. Returned directory reimported with the revised body.",
+              "export": "One Markdown body changed. Exact YAML and all nine other file bytes retained.",
+              "loss_report": "Native application import, metadata or link-target editing, Gallery rendering and sync remain outside the observed operation."
             }
           ]
         }
@@ -3618,9 +3709,21 @@
               "restart": "Two clean Core sessions. The second read the native fields, content, relation and original bytes with pinned page identities.",
               "export": "Ten members of the selected tree returned byte-identically. Importing the returned tree reused those Documents.",
               "loss_report": "Custom Gallery rendering, database IDs, actual Wiki.js application restore, edited writeback, access controls and synchronization remain unverified."
+            },
+            {
+              "observation_id": "wikijs_selected_saved_markdown_revision",
+              "source_version": "Official requarks/wiki-docs-v3 c2732bf14ea18f28bd4c19297964539634f4702a and input Git blob manifest.",
+              "target_source_patch_sha256": "20aa62a9c3fe67d81014844e07b2e3b971f26bf3d8486a122bef806e0376fa4b",
+              "candidate_manifest_sha256": "8790f1d940b121e3c8139eba34d5f466b24feb48ed53cdd483e49157320233a8",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "3da133a266256c753452f3ca7f8f23dc52857942c4899d56aab3ef69837b61e3",
+              "consumer": "Selected a stored Markdown page with matching source identity and unchanged path.",
+              "restart": "Original and saved v2 read after a new Core start. Returned directory reimported with the revised body.",
+              "export": "One Markdown body changed. Exact YAML and all nine other file bytes retained.",
+              "loss_report": "Native application import, metadata or link-target editing, Gallery rendering and sync remain outside the observed operation."
             }
           ],
-          "losses": "Exact original tree. Edited writeback and Wiki.js runtime restore are unverified."
+          "losses": "Exact tree or one selected saved Markdown body to the same path. Application restore and synchronized edits remain unverified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -3657,7 +3760,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "7bca Windows Core and pinned source adapter for Core roundtrip. Sealed 1cba backend interpreter and dispatcher also read the fixed official ZIP. Installed BookStack operation remains separate."
+        "qualification": "7bca Windows Core and source adapter for readback. 9320 installed backend returned a selected v2 BookStack paragraph from the official ZIP."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [

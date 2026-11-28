@@ -1,4 +1,4 @@
-import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {act,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {webcrypto} from "node:crypto";
 import {getRecoveryStatus} from "../api/workspace";
@@ -31,14 +31,14 @@ it("SIMULATED App guards leaving when only a frozen review is pending",async()=>
   const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);
   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));
   confirm.mockClear();
-  fireEvent.click(screen.getByRole("navigation",{name:"工作空间快捷导航"}).querySelector("button:nth-child(2)")!);
+  fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
   expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=03");
 });
 it("SIMULATED App guards an unsubmitted learning draft even outside the learning page",async()=>{
   read.state.learning_drafts={assessment:{item_key:"item",assessment_id:"assessment",knowledge_version:"v1",answer:"retained learning answer",checked_correct:null,rating:null,answer_revealed:false}};
   const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);
   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));confirm.mockClear();
-  fireEvent.click(screen.getByRole("navigation",{name:"工作空间快捷导航"}).querySelector("button:nth-child(2)")!);
+  fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
   expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=03");
 });
 it("SIMULATED restore notice lists learning drafts without applying or submitting them",async()=>{
@@ -66,14 +66,14 @@ it("SIMULATED mounted App retains a dirty AI journey across receipt panels and s
   expect(confirm).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:"返回同一纠正与复测旅程"}));
   expect(request).toHaveValue("uncertain-request-retained");
-  fireEvent.click(screen.getByRole("navigation",{name:"工作空间快捷导航"}).querySelector("button:nth-child(2)")!);
+  fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(window.location.hash).toBe("#page=14");
 });
-it("SIMULATED mounted App with real CoreWorkingStateSession navigates while only scene CAS ACK is pending",async()=>{const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));expect(read.state.drafts).toEqual({});expect(read.state.pending_original).toBeNull();fireEvent.click(screen.getByRole("navigation",{name:"工作空间快捷导航"}).querySelector("button:nth-child(2)")!);await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expect(confirm).not.toHaveBeenCalled();await act(async()=>release(structuredClone(read)));});
-it.each(["draft","pending original","editor event"])("SIMULATED mounted App still protects actual %s during navigation",async(kind)=>{window.location.hash="#page=19";read.state.page_id="19";if(kind==="draft"){read.state.drafts["doc-exact"]={base_version:1,editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"保留"}]}]}};read.draft_digests["doc-exact"]="b".repeat(64);}if(kind==="pending original"){read.state.pending_original={create_request_id:"request-exact",title:"保留笔记",editor_json:{type:"doc",content:[]}};read.pending_document_id="doc_req_"+"b".repeat(64);}const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByRole("heading",{name:"设置、权限与恢复"});if(kind==="editor event")act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"actual-editor",dirty:true}})));confirm.mockClear();fireEvent.click(screen.getByRole("navigation",{name:"工作空间快捷导航"}).querySelector("button:nth-child(2)")!);expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=19");});
+it("SIMULATED mounted App with real CoreWorkingStateSession navigates while only scene CAS ACK is pending",async()=>{const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));expect(read.state.drafts).toEqual({});expect(read.state.pending_original).toBeNull();fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expect(confirm).not.toHaveBeenCalled();await act(async()=>release(structuredClone(read)));});
+it.each(["draft","pending original","editor event"])("SIMULATED mounted App still protects actual %s during navigation",async(kind)=>{window.location.hash="#page=19";read.state.page_id="19";if(kind==="draft"){read.state.drafts["doc-exact"]={base_version:1,editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"保留"}]}]}};read.draft_digests["doc-exact"]="b".repeat(64);}if(kind==="pending original"){read.state.pending_original={create_request_id:"request-exact",title:"保留笔记",editor_json:{type:"doc",content:[]}};read.pending_document_id="doc_req_"+"b".repeat(64);}const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByRole("heading",{name:"设置、权限与恢复"});if(kind==="editor event")act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"actual-editor",dirty:true}})));confirm.mockClear();fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=19");});
 
-it("SIMULATED scene-only unknown ACK retains journal error without claiming a content draft",async()=>{const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op,p)=>{if(op==="ui_state_write")throw new Error("SIMULATED scene ACK lost");return original(op,p);});const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByText("本地数据暂时不可用，请稍后重试或打开运行诊断。");fireEvent.click(screen.getByRole("navigation",{name:"工作空间快捷导航"}).querySelector("button:nth-child(2)")!);await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expect(confirm).not.toHaveBeenCalled();expect(screen.getByText("本地数据暂时不可用，请稍后重试或打开运行诊断。")).toBeInTheDocument();});
+it("SIMULATED scene-only unknown ACK retains journal error without claiming a content draft",async()=>{const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op,p)=>{if(op==="ui_state_write")throw new Error("SIMULATED scene ACK lost");return original(op,p);});const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByText("本地数据暂时不可用，请稍后重试或打开运行诊断。");fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expect(confirm).not.toHaveBeenCalled();expect(screen.getByText("本地数据暂时不可用，请稍后重试或打开运行诊断。")).toBeInTheDocument();});
 
 it.each([false,true])("SIMULATED hydrated same-page click normalizes an empty URL with retained draft=%s",async(withDraft)=>{
   window.history.replaceState(null,"","/");
@@ -86,7 +86,11 @@ it.each([false,true])("SIMULATED hydrated same-page click normalizes an empty UR
   const writes=bridge.call.mock.calls.filter(([op])=>op==="ui_state_write").length;
   const retained=structuredClone(read.state.drafts);
   confirm.mockClear();
-  fireEvent.click(document.querySelector<HTMLButtonElement>("#stitch-launchpad-toggle")!);fireEvent.click(screen.getByRole("button",{name:/^设置、权限与恢复 管理偏好/}));
+  fireEvent.click(screen.getByRole("button",{name:"全部页面，打开产品导航"}));
+  const drawer=screen.getByRole("dialog",{name:"产品导航"});
+  const allPages=within(drawer).getByText("所有页面",{selector:".fusion-all-pages > summary"});
+  fireEvent.click(allPages);
+  fireEvent.click(allPages.parentElement!.querySelector<HTMLButtonElement>('[data-page-id="19"]')!);
   expect(window.location.hash).toBe("#page=19");
   expect(confirm).not.toHaveBeenCalled();
   expect(read.state.drafts).toEqual(retained);

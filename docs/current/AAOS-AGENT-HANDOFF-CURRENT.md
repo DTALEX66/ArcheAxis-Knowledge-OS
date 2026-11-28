@@ -1,5 +1,7 @@
 # AAOS 当前接续导航：人类＋AI＋双侧连接
 
+正式客户端的界面入口沿 [Owner 的融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和[实现回执](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry)接续。原型、历史冻结界面和新候选的运行证据沿各自记录核对。
+
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
 
 研究稿的原文链接、固定引证及课件生成器停用后的保留范围见[研究与课程业务回执](AAOS-UI-FIRST-EXECUTION-20261009.md#research-links-and-retained-course)。

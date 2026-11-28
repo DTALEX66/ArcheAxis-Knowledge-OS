@@ -107,10 +107,19 @@ describe("OSUI v3 production contract", () => {
     expect(document.body).not.toHaveTextContent("规划中");
   });
 
-  it("keeps the product visual structure and accessible motion contract in production", () => {
+  it("keeps the product visual structure and accessible motion contract in production", async () => {
+    const user = userEvent.setup();
     render(<App />);
 
-    expect(document.querySelector(".stitch-brand")).toBeInTheDocument();
+    const rail = screen.getByRole("navigation", { name: "工作区入口" });
+    for (const name of ["工作台", "资料与知识", "研究与比较", "学习与表达", "AI 助手"]) {
+      expect(within(rail).getByRole("button", { name })).toBeVisible();
+    }
+    const workbench = within(rail).getByRole("button", { name: "工作台" });
+    await user.click(workbench);
+    expect(workbench).toHaveAttribute("aria-current", "page");
+    expect(document.querySelector(".fusion-brand")).toHaveTextContent("星环知识系统");
+    expect(screen.getByRole("main", { name: "当前空间内容" }).closest(".fusion-desk")).toBeInTheDocument();
     expect(document.querySelector(".dock-workspace, .space-view[data-motion='enter']")).toBeInTheDocument();
   });
 });

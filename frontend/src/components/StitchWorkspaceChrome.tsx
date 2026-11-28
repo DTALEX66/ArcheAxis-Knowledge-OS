@@ -9,7 +9,7 @@ import "./StitchWorkspaceChrome.css";
 
 // Presentation only: the research editor retains its materials and draft ownership.
 // null keeps standalone rendering; a managed outlet with no host is closed/parked.
-export const StitchResearchOutlet = createContext<{ host: HTMLElement | null; onLocate: () => void } | null>(null);
+export const StitchResearchOutlet = createContext<{ host: HTMLElement | null; onLocate: () => void; onPreview?: () => void } | null>(null);
 
 const entryIcons: Record<string, AaosIconName> = { "01": "Workspace", "02": "Knowledge", "06": "Learning", "05": "Research", "13": "Context", "15": "Extension" };
 const entries = UI_DAILY_ENTRY_POINTS.map(entry => ({ page: entry.pageId, label: entry.label, pages: entry.pageIds, icon: entryIcons[entry.pageId] }));

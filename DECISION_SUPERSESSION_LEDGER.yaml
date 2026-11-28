@@ -211,3 +211,9 @@ decisions:
     old_claim: 'Existing production interface design may change through the earlier UI implementation overlays.'
     replacement: 'Freeze the existing interface. Use AionUi, DeepTutor and OpenMAIC as references in separate future design work. Continue all required V3 journeys on the product and verify the frozen interface as an actual consumer.'
     reason: 'Owner updated the active goal on 2026-11-27 to finish the entire closed loop, freeze the existing interface and reference the three named projects. See decision section thirty-one and the active execution pointer.'
+  - id: SUP-037
+    status: effective
+    supersedes: 'SUP-036 where it reserves the production launch surface for the frozen interface or limits the fusion to a separate design preview'
+    old_claim: 'Production opens the frozen layout while the three-reference fusion is displayed only as a standalone prototype.'
+    replacement: 'Use the AionUi, DeepTutor and OpenMAIC fusion as the normal React/Tauri interface. Retain the frozen Git baseline and its qualification history as historical evidence. Default to unified dark with a unified white option. Keep the V3 journeys, stable page IDs and existing Core object, version and permission contracts.'
+    reason: 'Owner explicitly says to integrate the features and layouts of all three named references and stop showing the old interface. See decision section thirty-two and workspace/intake/20261128-fusion-workspace/README.md.'
