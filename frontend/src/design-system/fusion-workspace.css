@@ -91,7 +91,10 @@
 }
 
 .fusion-header {
+  position: relative;
+  z-index: 1;
   display: flex;
+  flex: none;
   align-items: center;
   flex-wrap: wrap;
   column-gap: 12px;
@@ -204,6 +207,11 @@ html[data-aaos-theme] .fusion-panel-bar button:hover:not(:disabled) {
   height: 100%;
   min-height: 0;
 }
+.fusion-workspace :is(.app-center, .dock-business-host) > .space-view:has(> .stitch-reader-page[data-reader-layout="split"], > .stitch-history-page > .stitch-reader-page[data-reader-layout="split"]) {
+  height: 100%;
+  min-height: 0;
+}
+.fusion-workspace .stitch-reader-document .tiptap { font-size: max(1rem, 17px); }
 
 .fusion-workspace .dock-surface .dockview-theme-dark {
   --dv-background-color: var(--workspace-bg);
