@@ -5685,6 +5685,8 @@ OpenViking 健康检查通过，实读项目记忆可定位 AAOS 历史。本次
 
 同一 `7cb31471` WebView2 宿主和 Core 读取正式 MCP 使用过的公开间隔重复资料。旧课时的原引用仍固定在历史版本，提示明确显示后继修订。显式选中当前知识后，正式 `course.general` 形成新课时，原生页面渲染并创建对应学习题。首次探针先于界面写入观察到 404，原失败回执保留。重启同一隔离库后，新旧课时、来源摘要和唯一的新学习题均由原生流程读回。学习题绑定当前知识版本，接口未返回独立题目版本。此项验证版本消费和持久化，没有提交作答或调用学习模型。[原生回执](../../.project-local/runs/be268a2d33/x8-native-course-7cb-cold-r1/artifacts/native-learning.json) · [已验证安装物身份](#windows-7cb31471-install-and-rollback)
 
+以同一道已经保存的学习题作为明确目标，实际 DeepTutor 1.7.1 规则生成教学反馈候选 v1。首次冷开 WebView2 连接超时，保留原回执。恢复后的原生冷开直接读到同一候选、内容摘要、教学偏好以及绑定知识，未再次生成。反馈候选需要人工审阅，未调用模型或计算学习掌握。[DeepTutor 生成回执](../../.project-local/runs/be268a2d33/x8-native-deeptutor-7cb-r1/artifacts/create/receipt.json) · [原生冷开回执](../../.project-local/runs/be268a2d33/x8-native-deeptutor-7cb-cold-r2/artifacts/deeptutor-objective.json)
+
 ### 2026-11-29 WeKnora FAQ 的研究引用与原件往返（J3／X6）
 
 <a id="weknora-faq-research"></a>
