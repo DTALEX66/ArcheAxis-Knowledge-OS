@@ -430,38 +430,23 @@ def _declared_node() -> str | None:
 
 def start_vite(log_path: Path) -> tuple[subprocess.Popen[bytes], object]:
     log = log_path.open("wb")
-    if os.name == "nt":
-        from_path = shutil.which("node")
-        node = from_path or _declared_node()
-        vite = ROOT / "frontend" / "node_modules" / "vite" / "bin" / "vite.js"
-        if not node or not vite.is_file():
-            log.close()
-            consulted = [
-                "PATH" if not from_path else None,
-                "config/environment/external-resources-index.json (ext.toolchains.nodejs-lts)",
-            ]
-            raise RuntimeError(
-                "Vite needs Node and frontend/node_modules/vite/bin/vite.js; resolved no Node from "
-                + ", ".join(item for item in consulted if item)
-                + f"; vite present: {vite.is_file()}"
-            )
-        # Running Vite through cmd/npm can orphan the actual Node server when
-        # cmd.exe exits. Start the server process itself so taskkill /T can
-        # deterministically reclaim the smoke-run process tree.
-        config = log_path.parent / "a0-vite.config.mjs"
-        config.write_text("import canonical from " + json.dumps((ROOT / "frontend/vite.config.ts").as_posix())
-                          + ";\nexport default env=>{const c=canonical(env);return {...c,server:{...c.server,proxy:{},hmr:false,strictPort:true}}};\n", encoding="utf-8")
-        command = [node, str(vite), "--config", str(config), "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"]
-        cwd = ROOT / "frontend"
-    else:
-        command = [
-            "npm", "--prefix", "frontend", "run", "dev", "--",
-            "--host", "127.0.0.1", "--port", str(PORT),
-        ]
-        cwd = ROOT
+    node = shutil.which("node") or _declared_node()
+    frontend_root = ROOT / "frontend"
+    vite = frontend_root / "node_modules" / "vite" / "bin" / "vite.js"
+    if not node or not vite.is_file():
+        log.close()
+        raise RuntimeError(
+            "Vite needs Node from PATH or the declared nodejs-lts toolchain "
+            f"and frontend/node_modules/vite/bin/vite.js; node found: {bool(node)}; vite present: {vite.is_file()}"
+        )
+    # Run the Node server directly and apply the fixture-only config on every runner.
+    config = log_path.parent / "a0-vite.config.mjs"
+    config.write_text("import canonical from " + json.dumps((ROOT / "frontend/vite.config.ts").as_posix())
+                      + ";\nexport default env=>{const c=canonical(env);return {...c,server:{...c.server,proxy:{},hmr:false,strictPort:true}}};\n", encoding="utf-8")
+    command = [node, str(vite), "--config", str(config), "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"]
     process = subprocess.Popen(
         command,
-        cwd=cwd,
+        cwd=frontend_root,
         stdout=log,
         stderr=subprocess.STDOUT,
     )

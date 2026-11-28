@@ -5552,3 +5552,9 @@ Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目
 <a id="epub-official-body-and-toc"></a>
 
 固定 W3C EPUB 3 Community Group 样本《Children’s Literature》通过正式 Core 导入。原 Worker 拒绝章节的标准 XHTML 声明，保留了失败及原件。修正后同一本书通过 318,002 字符正文提取、第三章定位、引文普通保存、冷开与原件同哈希返回。原生目录 22 项按标题、地址和顺序全部相符；目录投影排除原书的 2 项路标和 92 项页码，原件继续保全。冷开从全文索引检索 `Princess` 实际命中该书转录。短声明兼容只适用于 EPUB 的 XHTML，其他 DTD 和实体声明的拒绝规则继续通过定向测试。带斜体的一个原生段仍切为多个定位号，原生段级无损往返待验。本次是实际 Windows Core 加候选 Worker，尚待同一安装器核验。[上游固定样本](https://github.com/IDPF/epub3-samples/releases/tag/20230704) · [原件、正文和目录实测](../../.project-local/runs/be268a2d33/epub-official-candidate-toc-1128/artifacts/epub-official.json) · [冷开全文索引](../../.project-local/runs/be268a2d33/epub-official-cold-transform-index-1128/artifacts/epub-official.json)
+
+后继 Worker 同样在正式 Core 中将含斜体的完整段落定位为第 212 段。旧任务的三个位置 276–278 及四条历史锚仍读回原值，旧任务三类输出 SHA 保留。不同任务使用各自的结果与锚，新旧任务交叉使用回执的两次尝试均被 Core 拒绝。新旧定位在冷开后可共同使用。后继修正已合入，最新安装资格仍待实测。[新旧位置共存回执](../../.project-local/runs/be268a2d33/epub-official-inline-pins-1128/artifacts/epub-official.json)
+
+### 2026-11-28 远端精确提交资格待运行
+
+本地尝试把 `576a08b8` 推到现有草稿 PR #320 时，执行工具以要求审批且本会话无法发起审批拒绝。GitHub 只读核对仍显示远端 `7e916b35`，且无 `576a08b8` 的 CI 运行。标准工作流与本地 `0.1.00` 隔离验收各自沿其构建身份。默认 A0 Vite 入口已在 Windows 确认可启动、交付首页和原 SVG 并释放端口，后继已统一 Windows 和 Linux 的 fixture 启动配置，全量云端资格待相应提交实际运行。[现有草稿 PR](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/320)

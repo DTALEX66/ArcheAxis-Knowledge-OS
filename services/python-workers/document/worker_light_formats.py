@@ -103,6 +103,35 @@ def epub_xhtml(raw):
     return root
 
 
+def epub_reading_units(root):
+    units = []
+
+    def collect(text, paragraph):
+        if paragraph is not None:
+            paragraph.append(text or "")
+        elif text and text.strip():
+            units.append(text.strip())
+
+    def visit(node, paragraph=None):
+        name = node.tag.rsplit("}", 1)[-1]
+        if name in ("script", "style"):
+            return
+        starts_paragraph = paragraph is None and node.tag in ("p", "{http://www.w3.org/1999/xhtml}p")
+        if starts_paragraph:
+            paragraph = []
+        if name == "br" and paragraph is not None:
+            paragraph.append(" ")
+        collect(node.text, paragraph)
+        for child in node:
+            visit(child, paragraph)
+            collect(child.tail, paragraph)
+        if starts_paragraph:
+            collect(re.sub(r"[ \t\r\n]+", " ", "".join(paragraph)), None)
+
+    visit(root)
+    return units
+
+
 def epub(raw):
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         infos = archive.infolist()
@@ -136,13 +165,11 @@ def epub(raw):
                 raise ValueError("EPUB external/traversal chapter is forbidden")
             name = posixpath.join(posixpath.dirname(rootfile), href)
             chapter_raw = archive.read(name)
-            epub_xhtml(chapter_raw)
-            reader = BodyText()
-            reader.feed(chapter_raw.decode("utf-8"))
+            reading_units = epub_reading_units(epub_xhtml(chapter_raw))
             chapter_list.append({"chapter": index, "path": name,
-                        "title": reader.parts[0] if reader.parts else "",
+                        "title": reading_units[0] if reading_units else "",
                         "derived_from": "spine chapter first text; not a native navigation TOC"})
-            for paragraph, text in enumerate(reader.parts, 1):
+            for paragraph, text in enumerate(reading_units, 1):
                 parts.append(text)
                 locations.append({"kind": "epub_chapter_paragraph", "path": name,
                                   "chapter": index, "paragraph": paragraph, "value": text})
