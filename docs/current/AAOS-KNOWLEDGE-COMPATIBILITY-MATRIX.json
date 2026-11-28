@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "confluence_32_official_demo_space": {
+      "url": "https://confluence.atlassian.com/alldoc/confluence-documentation-directory-12877996.html",
+      "boundary": "Atlassian documentation directory provides its Confluence 3.2 Demo Space XML and independent HTML archives.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_NATIVE_SPACE_EXPORT_FILES",
+      "execution": "FIXED_PUBLIC_FILE_READ"
+    },
     "tana_editable_tif21_project_pinned": {
       "url": "https://github.com/tanainc/tana-import-tools/blob/f334dbb829a33787e4292e3ad10638d28d4449ff/samples/tif2/project.tif.json",
       "boundary": "The official Tana repository's editable TIF 2.1 project example, pinned with its TypeScript definition.",
@@ -324,6 +331,28 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "confluence_32_official_xml_core_return",
+      "kind": "OFFICIAL_SPACE_XML_COLD_CORE_AND_EXACT_ORIGINAL_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/x6-confluence-32-20261128/receipt-actual-core-continued.json",
+      "sha256": "8946e3c57ad71e15bc71140d41bfd7f8c4d1fcb39345a7dda5152f2a8d2e90ad",
+      "source_url": "https://confluence.atlassian.com/alldoc/confluence-documentation-directory-12877996.html",
+      "qualification": "79 current pages, 192 page attachments, 118 local links and exact XML ZIP return. An official HTML export corroborated one selected body, parent and asset independently. Historical links were tested with a separate synthetic archive."
+    },
+    {
+      "id": "windows_8580_installed_affine_and_wikijs_revision",
+      "kind": "INSTALLED_COLD_OFFICIAL_ARTIFACTS_AND_SELECTED_WIKIJS_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/installed-8580-exchange-1128/artifacts/guest-receipts/installed-business.json",
+      "sha256": "7b1f12106fe84d7b1b0413472a913e6f73565d23f254099c6a4399441b58fcdd",
+      "qualification": "Full installed runtime readback verified 17,849 files. AFFiNE cold read 49 native blocks and three assets with byte-identical ZIP return. A selected Wiki.js version 2 returned only one Markdown body edit and reimported."
+    },
+    {
+      "id": "affine_selected_plain_paragraph_writeback",
+      "kind": "OFFICIAL_BLOCKSUITE_PAGE_REVISION_NATIVE_UNZIP",
+      "receipt": ".project-local/runs/be268a2d33/affine-selected-final-return-1128/artifacts/final-return.json",
+      "sha256": "d1da85a78e2cbd0b0de743e04cb30b8f84c387e5d0c8cf4f45091cef9959928a",
+      "qualification": "A saved page revision changed one matching plain paragraph. The upstream Unzip read the same 49 blocks and the four untouched sibling members and tested ZIP metadata were preserved. Source adapter only."
+    },
     {
       "id": "affine_official_workspace_snapshot_core_return",
       "kind": "BLOCKSUITE_REAL_OFFICIAL_SNAPSHOT_CORE_ROUNDTRIP",
@@ -3147,7 +3176,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API 与文档画布 profile 待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. Official BlockSuite snapshot archive, native block hierarchy, image originals and byte-identical return exercised.",
+      "route_qualification": "PARTIAL. The exact 8580 installed runner reproduced the official BlockSuite archive, native hierarchy and images. One saved plain paragraph was also returned by the follow-up source CLI.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official BlockSuite playground sample and official low-level Unzip. Full AFFiNE application was not run.",
@@ -3157,7 +3186,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Fixed Windows 7bca Core and pinned source adapter. The exact 9320 manifest binds the same Core. Registered for the next backend stage."
+        "qualification": "Windows 8580 installed runtime and fixed 7bca Core for original return. Selected plain-text return additionally verified through the source CLI."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -3247,8 +3276,21 @@
               "export": "Byte-identical original ZIP. Official Unzip code read all five archive members. The imported source index is stable.",
               "loss_report": "LinkedPage tests combine an official fixture block with synthetic target data separately. SQLite, whole Transformer, editing writeback, synchronization and canvas interaction remain unverified."
             }
+,
+            {
+              "observation_id": "affine_selected_plain_paragraph_writeback",
+              "source_version": "Official toeverything/AFFiNE 90d093f418fdbb68e40d706cafb15e15cb174311 and ZIP SHA 02ac090f252ee9645794de2e0c586583ccd828cb6a7af5df3ed47e16daa94009.",
+              "target_source_patch_sha256": "b2ea8cdd57dcea1e3b05dc48616ae579b50a629b2b313b08334ad9a9a5a0f123",
+              "candidate_manifest_sha256": "b3896ee3871602d6c1d875f7f6c69ec9f257550b36791c3802a93ae114fb88aa",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "21a4d9be9196116222eba2c78a95358dd69f937fe4bc2428c28772fb121f58da",
+              "consumer": "Windows release Core and native AFFiNE low-level Unzip code, on the official selected page through the matching source adapter override.",
+              "restart": "Read original and revised text after cold open, preserved original workspace, and reimported revised text independently before confirming final ZIP metadata.",
+              "export": "One plain paragraph changed, with four exact other members and zero external attributes retained.",
+              "loss_report": "Production Windows 8580 package verifies original return; this revision feature was exercised as a source adapter. Native UI/Transformer, SQLite, and structural or rich text editing remain outside the observed operation."
+            }
           ],
-          "losses": "Exact original ZIP, with separate official Unzip readback. No whole application import was exercised."
+          "losses": "Exact original ZIP, with separate official Unzip readback. Source CLI supports a single plain paragraph edit in a saved page revision. Native desktop import, SQLite and structural or rich text editing remain unresolved."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -3598,7 +3640,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API/存储适配待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. Official tree and cold exact return in the 9320 installed backend. Source adapter also returned a saved Markdown body to its original relative path.",
+      "route_qualification": "PARTIAL. The 9320 installed backend returned the original official tree. The 8580 installed backend returned one selected Markdown revision to its exact original path and reimported it.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official Wiki.js 3 docs storage tree. Product process/version and runtime import were not observed.",
@@ -4629,19 +4671,19 @@
       "inherited_stage": "K4",
       "inherited_route": "Cloud/Data Center 与导出/API 版本分别核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. Official Confluence 3.2 Space XML, original byte return and independent HTML corroboration via Windows Core and source adapter.",
       "source_version": {
-        "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_version": "3.2",
+        "application_observation": "OFFICIAL_EXPORT_ARTIFACT_ONLY",
+        "format_or_api_version": "Space XML build 1810",
+        "version_basis": "Atlassian Confluence documentation directory and two fixed demo archives."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Bound source adapter and Windows 7bca Core identical to the 8580 backend core."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -4670,17 +4712,67 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "native_space_xml_pages_attachments_and_exact_archive_return",
+          "axis": "exchange",
+          "official_sources": [
+            "confluence_32_official_demo_space"
+          ],
+          "requirement": "保留原空间 XML、页面与附件身份及本地关系，支持精确返回。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "confluence_32_official_xml_core_return",
+              "source_version": "Confluence 3.2 Space XML build 1810, official XML ZIP SHA 8260c213f785f9af0d7e46c935efc4735f092683e30e9d7a0bfa35baf788a246 and independent HTML comparison.",
+              "target_source_patch_sha256": "3e4734c7fc532d40bc4d8ca65a3dec97921a197cf69331c0fdb414a8542e2725",
+              "candidate_manifest_sha256": "b3896ee3871602d6c1d875f7f6c69ec9f257550b36791c3802a93ae114fb88aa",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "7644daeca874ba84db5af5ce5f770cf9af76586ac9b338b46154cefa5a081567",
+              "consumer": "Observed Windows release Core with a source adapter override. One published page matches the corresponding official HTML body, parent and image. Official input contains current v1 only.",
+              "restart": "Cold read picked exact Page, BodyContent, parent and attachment identities. A separate synthetic history fixture retained its independent v1 and v2 bodies.",
+              "export": "Original XML ZIP returned byte-for-byte for the selected official space.",
+              "loss_report": "Macros, blog posts and permissions remain in the original. Official history, native server restore and edited writeback, Cloud and sync have not been exercised."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "confluence_32_official_xml_core_return",
+              "source_version": "Confluence 3.2 Space XML build 1810, official XML ZIP SHA 8260c213f785f9af0d7e46c935efc4735f092683e30e9d7a0bfa35baf788a246 and independent HTML comparison.",
+              "target_source_patch_sha256": "3e4734c7fc532d40bc4d8ca65a3dec97921a197cf69331c0fdb414a8542e2725",
+              "candidate_manifest_sha256": "b3896ee3871602d6c1d875f7f6c69ec9f257550b36791c3802a93ae114fb88aa",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "7644daeca874ba84db5af5ce5f770cf9af76586ac9b338b46154cefa5a081567",
+              "consumer": "Observed Windows release Core with a source adapter override. One published page matches the corresponding official HTML body, parent and image. Official input contains current v1 only.",
+              "restart": "Cold read picked exact Page, BodyContent, parent and attachment identities. A separate synthetic history fixture retained its independent v1 and v2 bodies.",
+              "export": "Original XML ZIP returned byte-for-byte for the selected official space.",
+              "loss_report": "Macros, blog posts and permissions remain in the original. Official history, native server restore and edited writeback, Cloud and sync have not been exercised."
+            }
+          ],
+          "losses": "Build 1810 wiki text, selected relations and page attachments. Macro content and permissions remain archive originals."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "confluence_32_official_xml_core_return",
+              "source_version": "Confluence 3.2 Space XML build 1810, official XML ZIP SHA 8260c213f785f9af0d7e46c935efc4735f092683e30e9d7a0bfa35baf788a246 and independent HTML comparison.",
+              "target_source_patch_sha256": "3e4734c7fc532d40bc4d8ca65a3dec97921a197cf69331c0fdb414a8542e2725",
+              "candidate_manifest_sha256": "b3896ee3871602d6c1d875f7f6c69ec9f257550b36791c3802a93ae114fb88aa",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "7644daeca874ba84db5af5ce5f770cf9af76586ac9b338b46154cefa5a081567",
+              "consumer": "Observed Windows release Core with a source adapter override. One published page matches the corresponding official HTML body, parent and image. Official input contains current v1 only.",
+              "restart": "Cold read picked exact Page, BodyContent, parent and attachment identities. A separate synthetic history fixture retained its independent v1 and v2 bodies.",
+              "export": "Original XML ZIP returned byte-for-byte for the selected official space.",
+              "loss_report": "Macros, blog posts and permissions remain in the original. Official history, native server restore and edited writeback, Cloud and sync have not been exercised."
+            }
+          ],
+          "losses": "Return of the fixed original XML ZIP. Other forms and writeback remain open."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -4698,7 +4790,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

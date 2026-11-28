@@ -5480,3 +5480,37 @@ Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目
 先按原固定基线完成独立实测。报告可读增长 3,106,792,972 字节，`runs/` 增长 2,609,320,492 字节，正式宿主预审因此拒绝。进一步复核三个可恢复历史交付物的原字节，逐类核实已归属的新运行和正式编译缓存，未归属余量保留。完成复核后依现行目录权威登记受控固定量测。新固定报告计量为 PARTIAL，仍有 674 项读取错误和 43 个既存布局项。相对旧检查点增长 3,182,292,067 字节，原检查点和增长证据均保留。未删除文件。[原预审](../../.project-local/runs/be268a2d33/fusion-8580-storage-gate/artifacts/same-candidate-eligibility.json) · [保留复核](../../.project-local/runs/be268a2d33/retention-8580-provenance-scan/artifacts/review.json) · [固定计量](../../.project-local/runs/be268a2d33/retention-8580-post-audit/artifacts/storage.json)
 
 本批产物限一份 8580 融合界面的 Windows 宿主和一次独立原生窗口验收。预计上限为宿主 640 MiB 和验收 128 MiB，按正式路径仍须读取产前与产后计量。整包展开与 NSIS 另按实际投影。登记与投影均为装配准备，实际是否生成及通过沿后续本记录核对。[投影](../../.project-local/runs/be268a2d33/retention-8580-post-audit/artifacts/projection.json)
+
+### 2026-11-28 8580 独立后端全量验证及隔离实装（J3／J6）
+
+<a id="installed-backend-8580-affine-wikijs"></a>
+
+`8580fecb` 独立累计更新 ZIP 为 8,722,233 字节。由固定 f405 ZIP 在内存完整重建，逐项独立读取 17,849 个文件。完整 ZIP SHA-256 为 `fc7ea00e70cd2a05159fe410fdc9556affa04eaf31049a1582fadd22a0a465b2`，无完整 ZIP 落盘。目标清单 SHA-256 为 `b3896ee3871602d6c1d875f7f6c69ec9f257550b36791c3802a93ae114fb88aa`。[更新包](../../.project-local/runs/be268a2d33/offline-8580-backend-update/artifacts/delivery/AAOS-Backend-0.6.14-Windows-x64-8580fecb-update.zip) · [独立全量读回](../../.project-local/runs/be268a2d33/offline-8580-backend-full-verify/artifacts/rebuilt-and-verified.json)
+
+在同一隔离 Windows 会话静默安装 e389，更新 49 个运行文件后逐项核对目标 17,849 件。AFFiNE 已读回 49 个原生块和三份固定图片，并返回与官方原件相同的 ZIP。Wiki.js 冷开读回两版，指定第 2 版导回时仅 `en/admin/general.md` 正文发生变化，其余九个成员和原 YAML 保留。再次导入读回新版正文。五条已安装的业务命令及额外两次 Core 会话均正常退出。来宾已清理。此轮隔离实装验证的是 8580 的后端运行成员，融合界面宿主结果另记。[隔离安装回执](../../.project-local/runs/be268a2d33/installed-8580-exchange-1128/artifacts/installed-exchange.json) · [业务回执](../../.project-local/runs/be268a2d33/installed-8580-exchange-1128/artifacts/guest-receipts/installed-business.json)
+
+### 2026-11-28 同一公开研究的模型和学习回读（J4／J5／X7）
+
+<a id="public-research-model-and-practice"></a>
+
+在既有公开研究库的独立副本，保留原模型答案、评测、采用资产、修订知识、研究原件和历史课程绑定。将一项新练习固定到该模型资产溯源的研究文档第 1 版及 DBpedia 精确引文，由 DeepTutor 1.7.1 正式 worker 判分，脚本答对一次。冷开继续读到同一批既有记录和唯一新成绩，原库 SQLite 及对象哈希一致。沿用历史模型回执，不重复推理，本次亦无外部搜索。首次探针误把课程绑定数组当字典，在七次只读请求后停止，修正后只提交一次作答。真人学习效果待独立测量。[实测回执](../../.project-local/runs/be268a2d33/j4j5-public-research-grade-1128/artifacts/joined-practice.json)
+
+### 2026-11-28 AFFiNE 指定版本的正文返回（J3／X6）
+
+<a id="affine-selected-text-return"></a>
+
+读回官方工作区快照派生文档，保存一个既有普通段落的第 2 版。冷开核对两版并从选定版本导出，上游官方 Unzip 读回同样的 49 个块，只有选定原生块中的文字变动。四个未改成员的数据完全一致。初次回归发现 Python ZIP 写入默认把零外部属性替换为权限位，修复后从已保存版本再次导出，验证外部属性、成员备注、时间、压缩类型与 extra 字段相同。先前回执已验证独立重导后读回新段落。此能力在源码适配器通过实测，8580 实装覆盖原件返回。[保存至独立重导](../../.project-local/runs/be268a2d33/affine-selected-text-return-1128/artifacts/receipt.json) · [定稿与上游读回](../../.project-local/runs/be268a2d33/affine-selected-final-return-1128/artifacts/final-return.json)
+
+### 2026-11-28 8580 融合工作区 Windows 原生观察（J6）
+
+<a id="fusion-workspace-native-windows-8580"></a>
+
+在固定保留检查点下，经实时产前预审和产后复测，构建了 `8580fecb` 融合工作区 Windows `0.1.00` 宿主。原生 EXE 为 49,985,536 字节，SHA-256 `1c981b2ec3f42bafc31c91879370d39e0013e5b924cc68c6e96d4e97bf38d433`。干净源码构建的 29 个前端文件与浏览器实测版本逐个同哈希。原生探针只读取目标清单中的运行成员，使用私有 Windows 桌面、独立库与实际 WebView2。首轮路径比较把 Windows 长路径前缀误判为异库，后续按文件身份与 Core 子进程路径核对。第二轮新壳启动，工作台可往返研究区，暗黑与纯白 Logo 各自的实际同源文件哈希等于项目原 PNG，幅面为 31×28 CSS 像素。Host 与 Core 正常退出，无页面脚本错误。[保留规则与产后量测](../../.project-local/runs/be268a2d33/fusion-8580-host-production/artifacts/portable-storage-receipt.json) · [宿主构建身份](../../.project-local/runs/be268a2d33/fusion-8580-host-production/artifacts/native-host/host.json) · [暗黑原生图](../../.project-local/runs/be268a2d33/fusion-8580-native-readback/artifacts/observed/black.png) · [纯白原生图](../../.project-local/runs/be268a2d33/fusion-8580-native-readback/artifacts/observed/white.png)
+
+第二轮原生子进程退出 0，外层源码计量门因并行资料交换源码改动退出 3，原状态保留。随后只读封存独立核对了固定 8580 EXE、29 个前端文件、26 个运行成员、Core、隔离库及两张原图，外层退出 0，未再次启动界面。完成范围为实际原生宿主和本次窗口，新版 NSIS 和同一个安装器里的完整业务与生命周期仍待验证。原生探针和 CI 浏览器的共享入口已接续迁移到融合导航，整份浏览器门禁保留待补校验。[独立封存](../../.project-local/runs/be268a2d33/fusion-8580-independent-native-seal/artifacts/independent-native-seal.json)
+
+### 2026-11-28 Confluence 3.2 官方空间 XML 往返（J3／X6）
+
+<a id="confluence-32-official-space"></a>
+
+使用 Atlassian 发布的同一演示空间 XML 与 HTML 包。Windows Release Core 原件保全并投影了 79 个页面、192 个页面附件与 118 条可确定目标的本地链接。选定页冷重开后按原生页面、父页、正文和附件身份读回。官方 HTML 独立对照确认正文句子、父子关系和图片字节，两个导出各自使用的 ID 仍保持独立。原 XML ZIP 逐字节返回。公开包的 79 页均只有当前 v1；历史关系另以合成的固定 v2/v1 输入验证，生产 Confluence 恢复、Cloud 接口、宏渲染及同步仍待核对。本次使用源码适配器，已登记新打包入口。[官方空间导出目录](https://confluence.atlassian.com/alldoc/confluence-documentation-directory-12877996.html) · [Windows Core 实测](../../.project-local/runs/be268a2d33/x6-confluence-32-20261128/receipt-actual-core-continued.json)

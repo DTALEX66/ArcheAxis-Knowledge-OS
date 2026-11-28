@@ -138,6 +138,9 @@ def pause_first_use_guide(page) -> None:
     measuring its business surface; pausing does not mark any guide step complete.
     """
     guide = page.get_by_role("dialog", name="首次使用引导", exact=True)
+    if page.locator("[data-fusion-workspace]").count() and not guide.is_visible():
+        # The fusion workspace offers onboarding on demand.
+        page.get_by_role("button", name="使用引导", exact=True).click()
     guide.wait_for(state="visible")
     guide.get_by_role("button", name="暂时跳过，暂停并关闭首次使用引导", exact=True).click()
     guide.wait_for(state="hidden")
@@ -265,6 +268,31 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
 
 
 def navigate_ui_page(page, page_id: str) -> None:
+    assert re.fullmatch(r"\d{2}", page_id), page_id
+    fusion = page.locator('[data-fusion-workspace]')
+    if fusion.count():
+        rail = fusion.get_by_role('navigation', name='工作区入口', exact=True)
+        selector = f'button[data-page-id="{page_id}"]'
+        target = rail.locator(selector)
+        drawer = page.get_by_role('dialog', name='产品导航', exact=True)
+        if not target.count():
+            rail.get_by_role('button', name='全部页面，打开产品导航', exact=True).click()
+            drawer.wait_for(state='visible')
+            pages = drawer.locator('details.fusion-all-pages')
+            if pages.get_attribute('open') is None:
+                pages.locator(':scope > summary').click()
+            target = pages.locator(selector)
+        assert target.count() == 1, ('missing or duplicate fusion route', page_id)
+        target.click()
+        drawer.wait_for(state='hidden')
+        page.wait_for_function("""id => {
+            const shell = document.querySelector('[data-fusion-workspace]');
+            const identity = shell?.querySelector('main[aria-label="当前空间内容"] > [data-current-page-id]');
+            return location.hash === '#page=' + id && shell?.dataset.cabinPage === id
+                && identity?.dataset.currentPageId === id;
+        }""", arg=page_id)
+        return
+
     # Every deep link has a guarded application-menu route; the drawer deliberately
     # shows only the daily groups plus the active group's children.
     target = page.get_by_role('navigation', name='应用菜单', exact=True).locator(
@@ -320,8 +348,18 @@ def check_navigation_drawer(page) -> dict[str, object]:
     # Daily navigation exposes six entry groups and two fixed entries;
     # child pages belong to their active group, rather than a flat 22-item rail.
     expected = {"01", "02", "06", "05", "13", "15", "17", "19"}
-    actual = drawer.locator('[data-page-id]').evaluate_all(
-        '(nodes) => nodes.map(node => node.dataset.pageId)')
+    if page.locator('[data-fusion-workspace]').count():
+        rails = drawer.get_by_role('navigation', name='主空间导航', exact=True)
+        daily = rails.locator('ul[aria-label="日常工作流"] button[data-page-id], ul[aria-label="固定入口"] button[data-page-id]')
+        pages = drawer.locator('details.fusion-all-pages')
+        assert pages.count() == 1
+        pages.locator(':scope > summary').click()
+        all_ids = pages.locator('button[data-page-id]:visible').evaluate_all(
+            '(nodes) => nodes.map(node => node.dataset.pageId)')
+        assert len(all_ids) == 22 and set(all_ids) == {f"{number:02}" for number in range(1, 23)}, all_ids
+    else:
+        daily = drawer.locator('[data-page-id]')
+    actual = daily.evaluate_all('(nodes) => nodes.map(node => node.dataset.pageId)')
     assert len(actual) == len(expected) and set(actual) == expected, actual
     assert page.evaluate("() => !!document.activeElement?.closest('[role=dialog]')"), "drawer autofocus escaped"
     page.keyboard.press("Shift+Tab")

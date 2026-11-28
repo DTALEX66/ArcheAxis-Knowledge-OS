@@ -1,9 +1,17 @@
+from base64 import b64decode
+from copy import deepcopy
 from io import BytesIO
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import pytest
 
-from scripts.ingest.affine_exchange import archive_plan, encoded, import_archive
+from scripts.ingest.affine_exchange import (
+    archive_plan,
+    encoded,
+    import_archive,
+    replace_page_member,
+    revised_page_bytes,
+)
 from scripts.ingest.obsidian_vault import DOCUMENTS, digest
 
 
@@ -88,3 +96,47 @@ def test_content_addressed_asset_requires_matching_bytes():
     data = {"page.snapshot.json": page("p"), "assets/HWvCItS78DzPGbwcuaGcfkpVDUvL98IvH5SIK8-AcL8=.blob": b"wrong"}
     with pytest.raises(ValueError, match="native SHA-256"):
         archive_plan(bundle(data))
+
+def test_selected_page_text_return_keeps_other_members_and_zip_attributes(tmp_path):
+    paragraph = tree_block("paragraph", "paragraph", {
+        "text": {"$blocksuite:internal:text$": True, "delta": [{"insert": "Original text"}]},
+    })
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.comment = b"archive comment"
+        archive.writestr("one.snapshot.json", page("one", paragraph))
+        entry = ZipInfo("two.snapshot.json")
+        archive.writestr(entry, page("two"))
+        entry.external_attr = 0
+    raw = buffer.getvalue()
+    path = tmp_path / "source.zip"
+    path.write_bytes(raw)
+    documents = []
+
+    def core(method, route, body):
+        assert method == "POST"
+        if route == "/api/v1/imports":
+            return {"source_id": "source", "sha256": digest(b64decode(body["content_base64"]))}
+        documents.append(body)
+        return {"document_id": str(len(documents)), "version": 1, "content_sha256": "saved"}
+
+    import_archive(core, path)
+    original = documents[0]
+    revised = deepcopy(original)
+    editor = revised["editor_json"]
+    editor["content"][1]["content"][0]["text"] = "Edited text"
+    marker = editor["attrs"]["affine_page"]
+    workspace, pages, _, data = archive_plan(raw)
+    member, block_id, body = revised_page_bytes(original, revised, marker, workspace, pages, data)
+    returned = replace_page_member(raw, member, body)
+    assert (member, block_id) == ("one.snapshot.json", "paragraph")
+    assert archive_plan(returned)[1]["one"]["blocks"][block_id]["text"] == "Edited text"
+    with ZipFile(BytesIO(raw)) as source, ZipFile(BytesIO(returned)) as archived:
+        assert source.namelist() == archived.namelist()
+        assert archived.comment == source.comment
+        assert archived.read("two.snapshot.json") == source.read("two.snapshot.json")
+        assert archived.getinfo("two.snapshot.json").external_attr == 0
+
+    editor["content"][1]["content"][0]["marks"] = [{"type": "bold"}]
+    with pytest.raises(ValueError, match="unformatted"):
+        revised_page_bytes(original, revised, marker, workspace, pages, data)

@@ -97,6 +97,7 @@ if link is None or link.get('href') != '/article' or 'Packaged article text' not
 EXCHANGE_FILES = (
     "shared/__init__.py", "shared/core_client.py", "app/adapters/anki_zotero.py",
     "scripts/ingest/affine_exchange.py",
+    "scripts/ingest/confluence_exchange.py",
     "scripts/ingest/anki_exchange.py", "scripts/ingest/anytype_exchange.py", "scripts/ingest/evernote_exchange.py",
     "scripts/ingest/appflowy_exchange.py", "scripts/ingest/appflowy_folder.cjs",
     "scripts/ingest/bear_exchange.py", "scripts/ingest/bookstack_exchange.py",

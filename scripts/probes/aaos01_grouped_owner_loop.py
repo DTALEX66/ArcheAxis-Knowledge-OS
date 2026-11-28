@@ -467,6 +467,20 @@ def product_navigation_observation(page_id=None):
     if page_id is not None:
         assert re.fullmatch(r"\d{2}", page_id), "Invalid page identity"
     return VISIBLE_NAVIGATION_JS + "const requested=" + json.dumps(page_id) + r""";
+const fusion=document.querySelector('.app-shell[data-fusion-workspace]');
+if(fusion){
+ const rail='[data-fusion-workspace] nav.fusion-rail[aria-label="工作区入口"]';
+ const trigger=rail+' button[aria-label="全部页面，打开产品导航"]';
+ const main=fusion.querySelector('main[aria-label="当前空间内容"]');
+ const identities=main?.querySelectorAll(':scope > [data-current-page-id]');
+ const page=identities?.length===1?identities[0].dataset.currentPageId:null;
+ const ready=visible(fusion)&&visible(main)&&visible(document.querySelector(rail))&&visible(document.querySelector(trigger))
+  &&visible(main.querySelector('.dock-workspace[aria-label="自由布局工作区"]'))
+  &&![...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].some(visible);
+ const identified=ready&&/^\d{2}$/.test(page??'')&&fusion.dataset.cabinPage===page;
+ return {page:identified?page:null,mode:identified?'fusion':null,scope:rail,opened:false,trigger,
+  shortcut:!!requested&&visible(document.querySelector(rail+' button[data-page-id="'+requested+'"]'))};
+}
 const current=[...document.querySelectorAll('.stitch-page-identity[data-current-page-id],[aria-label="当前页面"][data-current-page-id]')].filter(visible);
 const pages=[...new Set(current.map(n=>n.dataset.currentPageId).filter(id=>/^\d{2}$/.test(id??'')))];
 const menu=document.querySelector('nav.stitch-workspace-menu[aria-label="应用菜单"]');
@@ -509,7 +523,9 @@ return result;
 def prepare_rendered_navigation(ui, evidence, *, fresh_profile=False):
     """Pause the actual guide through trusted UI; do not mark any business step complete."""
     deadline = time.monotonic() + 30
-    ui.wait(r"""const shell=document.querySelector('.app-shell[data-stitch-workspace]');
+    ui.wait(r"""const fusion=document.querySelector('.app-shell[data-fusion-workspace]');
+if(fusion)return !!fusion.querySelector('main[aria-label="当前空间内容"] > [data-current-page-id]')&&!!fusion.querySelector('nav.fusion-rail button[aria-label="全部页面，打开产品导航"]');
+const shell=document.querySelector('.app-shell[data-stitch-workspace]');
 const page=shell?.querySelector('.stitch-page-identity[data-current-page-id]');
 const current=document.querySelector('nav[aria-label="应用菜单"] summary')&&document.querySelector('nav[aria-label="工作空间快捷导航"] button[data-page-id]')&&document.querySelector('button[aria-label="全部页面，打开产品导航"]');
 const legacy=document.querySelector('button[aria-label="打开产品导航"],.navigation-sidebar');
@@ -525,7 +541,7 @@ const page=shell?.querySelector('.stitch-page-identity[data-current-page-id]')?.
 const blockers=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].filter(visible).length;
 return {guide,navigation,hydrated,page,blockers};"""
     readiness = ("(observed.navigation.mode!=='menu'||observed.hydrated)&&!observed.blockers&&"
-                 "!!observed.navigation.page&&['menu','drawer','sidebar'].includes(observed.navigation.mode)")
+                 "!!observed.navigation.page&&['fusion','menu','drawer','sidebar'].includes(observed.navigation.mode)")
     ready = "const observed=(()=>{" + observation + "})();return observed.guide.count>0||(" + readiness + ");"
     fresh_ready = ("const observed=(()=>{" + observation + "})();return observed.guide.count>0||(" + readiness
                    + "&&!(observed.hydrated&&observed.page==='01')); ")
@@ -547,7 +563,7 @@ return {guide,navigation,hydrated,page,blockers};"""
             evidence.append({"action": "first_use_guide_pause", "decision": "PAUSED_BY_RENDERED_UI", "business_completion": False, "guide_steps_marked_complete": False})
             ui.wait(VISIBLE_NAVIGATION_JS + "return ![...document.querySelectorAll('[role=\"dialog\"].first-use-guide')].some(visible);", seconds=max(0, deadline - time.monotonic()))
         elif (not (fresh_profile and not paused and observed["hydrated"] and observed["page"] == "01")
-              and navigation["page"] and navigation["mode"] in {"menu", "drawer", "sidebar"}
+              and navigation["page"] and navigation["mode"] in {"fusion", "menu", "drawer", "sidebar"}
               and (navigation["mode"] != "menu" or observed["hydrated"])
               and not observed["blockers"]):
             if not paused:
@@ -911,17 +927,32 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
     def page(self, page_id, confirm_navigation=False):
         assert re.fullmatch(r"\d{2}", page_id), "Invalid page identity"
         navigation = self.js(product_navigation_observation(page_id))
-        if navigation["mode"] not in {"menu", "drawer", "sidebar"}:
+        if navigation["mode"] not in {"fusion", "menu", "drawer", "sidebar"}:
             # A later guide may appear after an earlier successful readiness
             # sample. Re-observe it before any trusted navigation action.
             prepare_rendered_navigation(self, self.evidence)
             navigation = self.js(product_navigation_observation(page_id))
         if self.js("return location.hash") == "#page=" + page_id and navigation["page"] == page_id:
             return
-        assert navigation["mode"] in {"menu", "drawer", "sidebar"}, "No visible product navigation"
+        assert navigation["mode"] in {"fusion", "menu", "drawer", "sidebar"}, "No visible product navigation"
         deadline = time.monotonic() + 30
         menu = navigation["mode"] == "menu"
-        if menu:
+        if navigation["mode"] == "fusion":
+            scope = navigation["scope"]
+            if not navigation["shortcut"]:
+                self.click_selector(navigation["trigger"], "css selector")
+                drawer = '[role="dialog"].ui-navigation-drawer'
+                scope = drawer + ' .fusion-all-pages'
+                self.wait(VISIBLE_NAVIGATION_JS + "const dialogs=[...document.querySelectorAll('[role=\"dialog\"],[role=\"alertdialog\"],dialog[open]')].filter(visible);"
+                          + "const drawer=document.querySelector(" + json.dumps(drawer) + ");"
+                          + "return dialogs.length===1&&dialogs[0]===drawer&&drawer.querySelector('h2')?.textContent.trim()==='产品导航'"
+                          + "&&visible(drawer.querySelector('.fusion-all-pages > summary'));", seconds=max(0, deadline - time.monotonic()))
+                if not self.js("return document.querySelector(" + json.dumps(scope) + ").open"):
+                    self.click_selector(scope + " > summary", "css selector")
+                target = f'{scope}[open] button[data-page-id="{page_id}"]'
+                self.wait(VISIBLE_NAVIGATION_JS + "const matches=[...document.querySelectorAll(" + json.dumps(target) + ")].filter(visible);"
+                          + "return matches.length===1&&!matches[0].disabled;", seconds=max(0, deadline - time.monotonic()))
+        elif menu:
             scope = navigation["scope"]
             assert scope, "Requested page has no rendered menu group"
             if not navigation["opened"]:
@@ -966,7 +997,8 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
         if confirm_navigation:
             assert self.accept_navigation_alert is not None, 'Trusted navigation confirmation unavailable'
             self.accept_navigation_alert()
-        self.evidence.append({"action": "trusted_navigation_enter" if menu else "trusted_legacy_navigation_click", "selector": selector})
+        action = {"menu": "trusted_navigation_enter", "fusion": "trusted_fusion_navigation_click"}.get(navigation["mode"], "trusted_legacy_navigation_click")
+        self.evidence.append({"action": action, "selector": selector})
         try:
             observation = "return location.hash===" + json.dumps("#page=" + page_id) + "&&(()=>{" + product_navigation_observation(page_id) + "})().page===" + json.dumps(page_id)
             for attempt in range(3):
@@ -983,18 +1015,20 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
 
 
     def pointer_page(self, page_id):
-        selector = f'.stitch-workspace-dock button[data-page-id="{page_id}"]'
+        assert re.fullmatch(r"\d{2}", page_id), "Invalid page identity"
+        selector = f'[data-fusion-workspace] nav.fusion-rail button[data-page-id="{page_id}"],.stitch-workspace-dock button[data-page-id="{page_id}"]'
         self.find(selector, "css selector")
         self.js(r"""(() => {
-const root=document.querySelector('.stitch-workspace-dock'), requested=document.querySelector(""" + json.dumps(selector) + r""");
+const fusion=document.querySelector('.app-shell[data-fusion-workspace]');
+const root=fusion?fusion.querySelector('nav.fusion-rail'):document.querySelector('.stitch-workspace-dock'), requested=document.querySelector(""" + json.dumps(selector) + r""");
 const out={events:[],samples:[]}, id=n=>/^\d{2}$/.test(n?.dataset?.pageId??'')?n.dataset.pageId:null;
 const rect=n=>{if(!n)return null;const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
-const scroll=()=>['.stitch-workspace-dock'].map(scope=>({scope,top:document.querySelector(scope)?.scrollTop??null}));
-const route=()=>({hashPage:location.hash.match(/^#page=(\d{2})$/)?.[1]??null,renderPage:(value=>/^\d{2}$/.test(value??'')?value:null)(document.querySelector('.ui-page-heading')?.dataset.currentPageId),currentPages:[...root.querySelectorAll('button[data-page-id][aria-current="page"]')].map(id)});
+const scroll=()=>[{scope:fusion?'nav.fusion-rail':'.stitch-workspace-dock',top:root.scrollTop??null}];
+const route=()=>({hashPage:location.hash.match(/^#page=(\d{2})$/)?.[1]??null,renderPage:(value=>/^\d{2}$/.test(value??'')?value:null)((fusion?fusion.querySelector('main[aria-label="当前空间内容"] > [data-current-page-id]'):document.querySelector('.ui-page-heading'))?.dataset.currentPageId),currentPages:[...root.querySelectorAll('button[data-page-id][aria-current="page"]')].map(id)});
 const sample=phase=>{if(out.samples.length<40)out.samples.push({phase,t:performance.now(),...route(),requestedRect:rect(requested),scroll:scroll()});};
 const listeners=[];
 for(const type of ['pointerdown','pointerup','pointercancel','mousedown','mouseup','click','focusin'])for(const capture of [true,false]){
- const fn=e=>{if(!(e.target instanceof Element)||!e.target.closest('.stitch-workspace-dock')||out.events.length>=64)return;
+ const fn=e=>{if(!(e.target instanceof Element)||!root.contains(e.target)||out.events.length>=64)return;
  const point='clientX' in e?{x:e.clientX,y:e.clientY}:null;
  out.events.push({type,phase:capture?'capture':'bubble',trusted:e.isTrusted,targetPage:id(e.target.closest('button[data-page-id]')),hitPage:point?id(document.elementFromPoint(point.x,point.y)?.closest('button[data-page-id]')):null,point,requestedRect:rect(requested),scroll:scroll(),...route()});
  if(type==='click'&&!capture){sample('click-bubble');queueMicrotask(()=>sample('click-microtask'));requestAnimationFrame(()=>sample('click-next-frame'));for(const ms of [100,250,1000])setTimeout(()=>sample('click+'+ms),ms);}};

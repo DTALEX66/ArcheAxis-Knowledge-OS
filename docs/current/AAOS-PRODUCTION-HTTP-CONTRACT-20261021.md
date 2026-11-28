@@ -1484,4 +1484,21 @@ start-backend.cmd exchange affine import .\BlockSuiteSnapshot.zip
 start-backend.cmd exchange affine export --document $AffineIndexId --output .\ReturnedSnapshot.zip
 ```
 
-The return is the recorded original archive. The verified profile covers Snapshot ZIP input and source relationships. AFFiNE GUI and full Transformer recovery, SQLite, editing writeback, and interactive canvas semantics remain distinct. [Official workspace snapshot evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return)
+The default return is the recorded original archive. The current source command can also return a saved page revision with one plain paragraph change. Select the imported **page** ID and a saved version at least 2. The command requires the original source, page title, block order, formatting and references to remain consistent.
+
+```powershell
+python -m scripts.ingest.affine_exchange --core $LocalCore export --document $AffinePageId --version 2 --output .\RevisedSnapshot.zip
+```
+
+The verified profile retains sibling member bytes and metadata. Full application restore, SQLite, structural or rich-text writeback, and interactive canvas semantics have separate acceptance. [Official workspace snapshot evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return) · [Selected paragraph return](AAOS-UI-FIRST-EXECUTION-20261009.md#affine-selected-text-return)
+
+## 54. Confluence 3.2 space XML ZIP
+
+Use a Confluence Space XML export for build 1810. The importer keeps the original archive, maps native page and body identities, retains local references and page attachments, and records directly identified history entries separately.
+
+```powershell
+python -m scripts.ingest.confluence_exchange --core $LocalCore import .\ConfluenceSpace.xml.zip
+python -m scripts.ingest.confluence_exchange --core $LocalCore export --document $SpaceIndexId --output .\ReturnedSpace.zip
+```
+
+The renderer presents wiki text and basic headings. The original archive retains authoring data beyond that projection, such as macros and permissions. The verified export is the exact original ZIP. [Official XML and HTML comparison](AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space)

@@ -1,4 +1,4 @@
-"""Import AFFiNE BlockSuite snapshot ZIP files and return their saved original bytes."""
+"""Exchange AFFiNE BlockSuite snapshot ZIPs and return selected plain-text revisions."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import json
 import re
 import stat
 import sys
+from copy import copy
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -30,7 +31,8 @@ LOSSES = (
     "Supports bounded AFFiNE BlockSuite document snapshot ZIPs and starter workspace ZIPs declaring version 2.",
     "Keeps native block IDs, tree order, basic text and deltas, explicit LinkedPage IDs and local assets.",
     "Canvas geometry, databases, unknown block props and unrelated members remain in the original ZIP.",
-    "Return provides the exact ZIP. Native SQLite .affine workspaces, editing write-back and live sync are outside this profile.",
+    "Original return provides the exact ZIP. A selected page revision can replace one plain paragraph.",
+    "Native SQLite .affine workspaces, structural and rich-text edits and live sync are outside this profile.",
 )
 PROPERTIES = (
     ("page", "Native page ID", "text"),
@@ -263,17 +265,99 @@ def import_archive(call, path):
             "pages": documents, "blocks": len(records), "assets": assets, "losses": LOSSES}
 
 
-def export_archive(call, document, output):
+def plain_paragraph(block):
+    if not isinstance(block, dict) or block.get("type") != "paragraph":
+        raise ValueError("only a plain paragraph can be returned")
+    content = block.get("content", [])
+    if content == []:
+        return ""
+    if (not isinstance(content, list) or len(content) != 1 or not isinstance(content[0], dict)
+            or set(content[0]) != {"type", "text"} or content[0]["type"] != "text"
+            or not isinstance(content[0]["text"], str)):
+        raise ValueError("only one unformatted text run can be returned")
+    text = content[0]["text"]
+    if "\\n" in text or "\\r" in text or "\\x00" in text or len(text.encode()) > 64 * 1024:
+        raise ValueError("plain paragraph exceeds the BlockSuite text profile")
+    return text
+
+
+def revised_page_bytes(original, revised, marker, workspace, pages, data):
+    old_json, new_json = original["editor_json"], revised["editor_json"]
+    old_blocks, new_blocks = old_json["content"], new_json["content"]
+    if ({key: value for key, value in old_json.items() if key != "content"}
+            != {key: value for key, value in new_json.items() if key != "content"}
+            or len(old_blocks) != len(new_blocks) or revised["title"] != original["title"]):
+        raise ValueError("page attributes, title and block order must remain unchanged")
+    different = [(old, new) for old, new in zip(old_blocks, new_blocks, strict=True) if old != new]
+    if len(different) != 1:
+        raise ValueError("select a revision editing exactly one plain paragraph")
+    old, new = different[0]
+    if ({key: value for key, value in old.items() if key != "content"}
+            != {key: value for key, value in new.items() if key != "content"}):
+        raise ValueError("preserve the saved block attributes")
+    before, after = plain_paragraph(old), plain_paragraph(new)
+    if before == after:
+        raise ValueError("select a plain paragraph with changed text")
+    page_id = marker["meta"]["id"]
+    page = pages[page_id]
+    if (marker["member"] != page["member"] or marker["workspace_id"] != workspace
+            or marker["meta"] != page["meta"]):
+        raise ValueError("saved page binding differs from the original snapshot")
+    attributes = old["attrs"]
+    block_id = attributes["affine_block"]["id"]
+    row = page["blocks"][block_id]
+    if (attributes["block_id"] != row["anchor"] or row["text"] != before
+            or row["flavour"] != "affine:paragraph" or row["delta"] != [{"insert": before}]
+            or row["fields"].get("type") not in (None, "text")):
+        raise ValueError("source block is not a matching plain BlockSuite paragraph")
+    snapshot = load_object(data[page["member"]])
+    pending = [snapshot["blocks"]]
+    while pending:
+        block = pending.pop()
+        if block["id"] == block_id:
+            block["props"]["text"]["delta"][0]["insert"] = after
+            return page["member"], block_id, encoded(snapshot)
+        pending.extend(block["children"])
+    raise ValueError("source block is missing")
+
+
+def replace_page_member(raw, member, updated):
+    result = BytesIO()
+    with ZipFile(BytesIO(raw)) as original, ZipFile(result, "w") as returned:
+        returned.comment = original.comment
+        for item in original.infolist():
+            entry = copy(item)
+            returned.writestr(entry, updated if item.filename == member else original.read(item))
+            # zipfile supplies permissions for zero attributes before writing the central directory.
+            entry.external_attr = item.external_attr
+    payload = result.getvalue()
+    archive_plan(payload)
+    return payload
+
+
+def export_archive(call, document, output, version=None):
     if output.suffix.lower() != ".zip":
         raise ValueError("choose a new ZIP output")
-    doc = call("GET", DOCUMENTS + "/" + quote(document, safe="") + "/versions/1")
+    route = DOCUMENTS + "/" + quote(document, safe="") + "/versions/"
+    doc = call("GET", route + "1")
     attrs = doc["editor_json"].get("attrs", {})
     marker = attrs.get("affine_archive") or attrs.get("affine_page", {})
     source = {"source_id": doc["source_id"], "sha256": doc["source_revision"]}
     if marker.get("schema") != SCHEMA or marker.get("archive") != source:
         raise ValueError("select an imported BlockSuite index or page")
     raw = original_bytes(call, source["source_id"], source["sha256"])
-    archive_plan(raw)
+    workspace, pages, _, data = archive_plan(raw)
+    change = {}
+    if version is not None:
+        if version < 2 or attrs.get("affine_page") is not marker:
+            raise ValueError("select an imported page with a saved version at least 2")
+        revised = call("GET", route + str(version))
+        if (revised["document_id"] != doc["document_id"] or revised["version"] != version
+                or revised["source_id"] != doc["source_id"] or revised["source_revision"] != doc["source_revision"]):
+            raise ValueError("revised document must retain the same fixed source")
+        member, block, updated = revised_page_bytes(doc, revised, marker, workspace, pages, data)
+        raw = replace_page_member(raw, member, updated)
+        change = {"revision": version, "member": member, "native_block_id": block}
     with output.open("xb") as stream:
         try:
             stream.write(raw)
@@ -281,7 +365,7 @@ def export_archive(call, document, output):
             stream.close()
             output.unlink(missing_ok=True)
             raise
-    return {"schema": SCHEMA, "archive": source, "sha256": digest(raw), "losses": LOSSES}
+    return {"schema": SCHEMA, "archive": source, "sha256": digest(raw), "losses": LOSSES, **change}
 
 
 def main(argv=None, *, session=None):
@@ -291,6 +375,7 @@ def main(argv=None, *, session=None):
     actions.add_parser("import").add_argument("zip", type=Path)
     outgoing = actions.add_parser("export")
     outgoing.add_argument("--document", required=True, help="imported BlockSuite index or page ID")
+    outgoing.add_argument("--version", type=int, help="return one saved plain paragraph change from a page revision")
     outgoing.add_argument("--output", required=True, type=Path, help="new ZIP file")
     args = parser.parse_args(argv)
     if not args.core:
@@ -304,7 +389,7 @@ def main(argv=None, *, session=None):
 
     try:
         result = (import_archive(call, args.zip) if args.action == "import"
-                  else export_archive(call, args.document, args.output))
+                  else export_archive(call, args.document, args.output, args.version))
     except (OSError, ValueError, TypeError, KeyError, BadZipFile, RecursionError) as error:
         print(str(error), file=sys.stderr)
         return 1
