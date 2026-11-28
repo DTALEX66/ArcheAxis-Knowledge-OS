@@ -16,7 +16,7 @@ Anytype 官方样本的普通段落可按保存的版本返回，原包、其他
 
 WeKnora 官方 FAQ 已接通固定答案引用，Dify 管线可返回原 YAML 和静态画布，FastGPT 数据可按固定版本返回自定义索引和元数据。[FAQ 研究](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#weknora-faq-research) · [Dify 管线](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dify-static-knowledge-pipeline) · [FastGPT 数据](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fastgpt-dataset-selected-index) · [兼容矩阵](docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)
 
-7cb 独立后端的累计离线增量覆盖 Dify、FastGPT、MaxKB、WeKnora、Capacities、Docmost，已从交付物冷开实测。[离线增量和输入条件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-backend-exchange-overlay-cc636d1d)
+7cb 独立后端的新累计离线增量包含九个交换客户端、RemNote 文本往返和 FSRS。交付物实测冷开回送 RemNote v2，正式备份恢复保留两种复习排程状态。[离线增量和基线条件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-backend-exchange-fsrs-overlay-55722818)
 
 Capacities 官方对象通过指定正文的编辑回送。Craft 官方公开集合已实测保留八条记录、可筛选字段和研究引用。[Capacities 对象](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-official-object-text-return) · [Craft 公开集合](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#craft-public-books-collection)
 

@@ -5794,3 +5794,13 @@ RemNote 的公开课件可匿名预览，正式保存入口跳往个人卡片队
 RemNote 官方公开的一张基础卡进入实际 `7cb31471` Core。研究固定在原问题及答案，选中 v1 可逐字节返回原文本，选中 v2 可返回本地编辑后的卡片并保留原分隔符。冷开读回调查引用、学习评估与第一次复习；第一次请求因探针来源类型不合合同而被 Core 拒绝，修正后从已经导入的同一资料续做。实际 RemNote 再导入、Complete 备份、嵌套或多行卡与外部复习历史待验。[官方样本](https://help.remnote.com/en/articles/8663109-flashcard-basics) · [官方文本导入](https://help.remnote.com/en/articles/9252072-how-to-import-flashcards-from-text) · [Core 回执](../../.project-local/runs/be268a2d33/remnote-published-basic-card-core-r2-1129/artifacts/receipt.json) · [运行身份](../../.project-local/runs/be268a2d33/remnote-published-basic-card-core-r2-1129/artifacts/runtime-manifest.json)
 
 第一次复习已保存，7cb 的预制 Python 后端未打入 FSRS，所以当时排期不可用。隔离副本沿用已打包 Python、同一 Core 与随包 worker，补入 FSRS 6.3.2 的 15 个成员。重放旧复习仍原样返回，新的测试复习得到下一次时间，冷开读回同一排期及评估。两次 Core 正常退出。复习作答与评分由测试操作者提供。预制 Python 后端暂存会补齐调度依赖，锁定依赖的安装包流程已增加同一导入校验。原 7cb 安装物仍按原回执认定。[调度与冷开实测](../../.project-local/runs/be268a2d33/remnote-packaged-python-fsrs-cold-1129/artifacts/receipt.json)
+
+同一 7cb Core 通过正式备份接口写出两条复习记录，用 v2 预览后恢复到全新的独立库。事件 1 保持排期不可用，事件 2 保留原 FSRS 到期时间 `2026-11-29T01:35:06.897+08:00`，两条事件的评估和知识版本在首次读取及冷开时相同。原库及两件 CAS 原件摘要不变，三个 Core 会话正常退出。此次恢复只读回复习记录，未提交新作答或调用模型。[正式备份与独立恢复](../../.project-local/runs/be268a2d33/fsrs-mixed-restore-7cb-1129/artifacts/receipt.json)
+
+### 2026-11-29 Windows 后端累计交换增量与 FSRS（J6／X7）
+
+<a id="windows-backend-exchange-fsrs-overlay-55722818"></a>
+
+离线增量以独立 7cb 后端原清单 `1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004` 为输入。源码提交 `5572281878af3a7bcc2cae62b39ec4ddb17a0d35` 带入 Dify、FastGPT、MaxKB、WeKnora、Capacities、Docmost、Apple Notes、飞书和语雀交换客户端，以及 RemNote 的文本往返和 FSRS 6.3.2。目标清单 17,876 项，SHA-256 `732374df7a9e5ecd79d1a89146c18897f9d1e27ee1f07bc0cf7cdaff112aaf3a`。ZIP 有 982,541 字节，SHA-256 `d574c5618d2a4c4eedbf4bb3f975732b1b896a1f71c0b36516200b754f184ae8`。应用前应核对输入清单摘要。已带先前增量的后端可先从原 7cb 基线准备隔离副本。[累计增量 ZIP](../../.project-local/runs/be268a2d33/release-exchange-fsrs-55722818-r1/artifacts/delivery/AAOS-Backend-Windows-x64-7cb31471-to-55722818-exchange-fsrs-update.zip)
+
+从交付 ZIP 读回 28 个更新成员和目标清单。随包 Windows Python 枚举交换入口，原 7cb Core 冷开隔离库，以交付客户端导出 82 字节 RemNote v2，与先前已验证的返回逐字节一致。包装器 `LOCAL_PASS`、源一致、Core 正常退出，三次容量复核均未触发额度限制。该回执覆盖基于精确清单的独立后端增量。Windows 安装器仍沿原 7cb 独立验收，真实云端、当前提交 CI 与 Owner 验收独立记账。[交付与命令回执](../../.project-local/runs/be268a2d33/release-exchange-fsrs-55722818-r1/artifacts/offline-update.json) · [执行回执](../../.project-local/runs/be268a2d33/release-exchange-fsrs-55722818-r1/artifacts/execution.json) · [容量复核](../../.project-local/runs/be268a2d33/release-exchange-fsrs-55722818-r1/artifacts/portable-storage-receipt.json)
