@@ -5604,3 +5604,15 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 在融合前端 08 页选择已保存的外部实践记录、准备反馈并保存草稿。旧 release Core 读父记录成功，对 `08:` 草稿返回 HTTP 422 `UI_STATE_INVALID`，业务反馈尚未创建。Core 原校验将反馈限定在 12 页。提交 `98d109d3` 使 08–12 页内的外部实践草稿按原页面键保存，与现有五个页面入口一致。定向测试关闭并重开 SQLite 后，从 `08:` 读回同一反馈草稿。新版 release Core 的实际浏览器提交、失回执恢复和安装态仍待验。[真实反例](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-e533e1032a/receipt.json) · [定向读回](../../.project-local/runs/cce67fec13/x7-practice-feedback-journal-1128/artifacts/execution.json)
 
 本轮并行定向测试在独立工作树生成了 447,850,487 字节的 Cargo 缓存。正式融合前端构建已完成，Windows 宿主原位重建在预检处触发容量复核，Cargo 未启动。预检计得项目增长 2,491,830,240 字节，高于 2 GiB 复核线。探针及单测日志已分别保全。[正式前端构建](../../.project-local/runs/be268a2d33/7d2266ac9982/artifacts/frontend-build.json) · [原生宿主预检](../../.project-local/runs/be268a2d33/workbench-host-fdbbe941/artifacts/portable-storage-receipt.json)
+
+### 2026-11-28 第 12 页实践反馈失回执恢复（X7）
+
+<a id="x7-practice-feedback-lost-ack"></a>
+
+在与当前前端树一致的生产构建中，第 12 页从跨库导入的已保存父记录准备人工反馈。真实 02e release Core 唯一一次创建返回 201，测试桥接丢弃该回执。关闭 Chromium 的浏览器上下文后重新打开，从 Core 读到冻结反馈文本。点击重试只按原 ID 读取，清除待确认项目。记录 10→11，父记录哈希和源库原件不变，新反馈仍为未评分，无评估 ID，Core 正常退出。本次使用真实 Chromium 和模拟 Tauri 传输。第 08 页修复后仍需用新版 Core 验收。[实际丢回执与重开](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-486a023943/receipt.json)
+
+### 2026-11-28 运行中撤回云端材料模型绑定（CL-06／X5）
+
+<a id="cloud-material-withdraw-late-response"></a>
+
+正式 02e release Core 与真实云端适配器在离线替身下运行。确认固定文档 v1 的请求到达替身传输后，移除其模型绑定，配置修订从 1 变为 2，同时将普通文档保存为 v2。适配器随后成功解析替身结果，Core 保留原计划为 UNKNOWN 且未发布回答。冷开前后，相同请求的两次重提均返回具名 409，总派发一次。冷开读回文档两版，两个 Core 进程正常退出。首次探针把 worker 结果误读为含 `schema`，修正后证明了迟到结果确已解析。实际云调用、凭据和计费本次未用。[失败探针](../../.project-local/runs/be268a2d33/cl06-withdraw-live-plan-1128/artifacts/late-cloud-publication.json) · [正式接口与冷开回执](../../.project-local/runs/be268a2d33/cl06-withdraw-live-plan-r2-1128/artifacts/late-cloud-publication.json)

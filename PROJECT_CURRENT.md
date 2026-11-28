@@ -4,6 +4,8 @@
 
 同一知识修订已沿正式 MCP 消费并冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
 
+运行中撤回云端材料模型绑定后，迟到结果未发布。第 12 页实践反馈在浏览器失回执后重开，只读回原记录。[迟到云结果](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#cloud-material-withdraw-late-response) · [反馈恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#x7-practice-feedback-lost-ack)
+
 新 Core 已实测中文短词检索和当前结果筛选，安装态差量的两条新增查询通过。工作台沿搜索命中的固定版本打开文档。[中文检索、固定版本与 Core 差量](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-knowledge-search-and-workbench-pins)
 
 中文检索命中的当前知识经授权用于本地模型回答，冷开可读回。RAGFlow 官方模板可返回原 JSON 和静态画布。[本地回答](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-search-local-answer) · [RAGFlow 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#ragflow-direct-workflow-file)
