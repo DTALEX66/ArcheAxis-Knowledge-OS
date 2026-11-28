@@ -5418,3 +5418,15 @@ Windows `693235d8` 的实际 Release Core 与确切源码适配器导入 Tana �
 <a id="windows-core-interrupted-job-recovery"></a>
 
 用 Windows release Core，以及 48d6 清单匹配的解释器和文字 Worker，在隔离库保存一份普通文档并导入双行中英测试原件。探针在 Worker 已接收转换请求时暂停该次转换，实测 Core 返回第 1 次任务为 running。随后只终止该探针持有的 Core 进程。新进程把原任务第 1 次标为 `failed`，原因 `interrupted Core attempt`，没有发布半成品。重放旧执行 ID 只读回失败。新执行 ID 在同一任务上完成第 2 次，三份产物的字节摘要均符合。另一个冷启动核回原件、已保存的普通文档、三份产物、转换和来源锚点。库中仍只有两次执行。第一个进程按预期退出 1，两个后续进程正常退出 0。范围为有意中断的真实 Core 恢复和同任务重试。[真实进程与恢复回执](../../.project-local/runs/be268a2d33/x5-interrupted-core-1128/artifacts/interrupted-conversion.json)
+
+### 2026-11-28 Wiki.js 3 官方 Markdown 存储树往返（J3／X6）
+
+<a id="wikijs-v3-official-storage-roundtrip"></a>
+
+选择 Wiki.js 3 官方文档固定提交中的 6 个页面与 4 张 PNG，核对全部 10 个 Git blob。Windows Core 导入和冷重开后实际读回语言、路径、标签、发布布尔、创建与更新时间、父子和反链。两个正文内部链接和四个嵌入附件定位到对应原件。新目录导出的 10 个文件逐字节相同，再导入复用原文档。两个 Core 会话正常退出，三次交换命令退出 0。范围为固定官方带语言前缀的存储树，编辑写回、原生应用恢复、特有 Gallery 块、权限及实时同步仍待验证。[官方源树](https://github.com/requarks/wiki-docs-v3/tree/c2732bf14ea18f28bd4c19297964539634f4702a) · [Core 往返回执](../../.project-local/runs/be268a2d33/x6-wikijs-upstream-20261128/receipt.json)
+
+### 2026-11-28 同页两版成绩的独立恢复与重新授权（J5／J6／X7／X8）
+
+<a id="bookstack-practice-backup-restore"></a>
+
+沿已评分的 BookStack 同页正式调用备份与兼容预览，再用 Core 维护命令恢复到新的隔离工作区。未装载评分 Worker，两个文档版本、两个题目、两次已存成绩和官方原 ZIP 共七份读回相符。v1 保持历史且已判对，v2 保持当前且已判错。恢复前的权限无法在新库建立活动，HTTP 422 且未写入活动。首次探针预写成 409，实机响应保留后沿同一个已恢复库续做。新授予下的活动从零开始，只保存一个待评尝试，冷开后旧结果与新草稿均可读。评分 Worker 调用次数为零，原工作区字节一致。[备份、恢复与冷开回执](../../.project-local/runs/be268a2d33/bookstack-practice-restore-cold-1128/artifacts/restored-versioned-practice.json)

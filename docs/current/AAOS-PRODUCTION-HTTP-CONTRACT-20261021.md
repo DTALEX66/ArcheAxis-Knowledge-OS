@@ -1457,3 +1457,14 @@ start-backend.cmd exchange bookstack export --document $BookStackPageId --versio
 ```
 
 Select the import index or a version 1 source page for the original ZIP. The versioned path supports a plain-text edit inside an existing standalone HTML paragraph with source order, other members and link targets retained. The original preserves HTML that has no editable projection. BookStack application restore, wider editor coverage and live synchronization have separate acceptance. [Windows Core and public export evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-portable-zip-demo)
+
+## 52. Wiki.js 3 Markdown storage tree
+
+Choose a bounded Wiki.js 3 Markdown file tree with language-prefixed paths such as `en/admin/general.md`. The importer keeps exact original files, recognizes supported front matter and resolves in-tree links and attachments from the archived paths.
+
+```powershell
+start-backend.cmd exchange wikijs import .\WikiStorage
+start-backend.cmd exchange wikijs export --document $WikiStorageIndexId --output .\ReturnedWikiStorage
+```
+
+The original file tree returns in a new directory by its pinned index. The source profile does not roundtrip database-specific properties, permissions, Gallery rendering, edited page text or synchronized access. [Official storage-tree qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-v3-official-storage-roundtrip)

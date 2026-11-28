@@ -307,9 +307,24 @@
       "observed_on": "2026-11-28",
       "evidence_kind": "LIVE_OFFICIAL_PUBLIC_DEMO_EXPORT",
       "execution": "ANONYMOUS_READ_ONLY_DOWNLOAD"
+    },
+    "wikijs_v3_official_markdown_storage_tree": {
+      "url": "https://github.com/requarks/wiki-docs-v3/tree/c2732bf14ea18f28bd4c19297964539634f4702a",
+      "boundary": "Ten Git-blob-verified files selected from the official Wiki.js 3 docs Markdown storage tree under AGPL-3.0.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_MARKDOWN_SOURCE_TREE",
+      "execution": "FIXED_PUBLIC_FILE_READ"
     }
   },
   "aaos_observations": [
+    {
+      "id": "wikijs_official_v3_storage_core_and_exact_file_return",
+      "kind": "WIKIJS_OFFICIAL_STORAGE_CORE_COLD_EXACT_FILE_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/x6-wikijs-upstream-20261128/receipt.json",
+      "sha256": "bbabd3856ed556f111e7712ef0223bc0f8bef5a7b5af028f28be499e815d214b",
+      "source_url": "https://github.com/requarks/wiki-docs-v3/tree/c2732bf14ea18f28bd4c19297964539634f4702a",
+      "qualification": "Six pages and four original PNGs, locale, published state and dates, page nesting, backlinks and authored links survived cold read. All ten returned files match the originals and reimport preserved Documents."
+    },
     {
       "id": "windows_1cba_packaged_bookstack_public_demo",
       "kind": "SEALED_RUNTIME_BOOKSTACK_CLIENT_ACTUAL_PARSE",
@@ -3504,19 +3519,19 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API/存储适配待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. Official Markdown tree with locale prefixes, native metadata, parent/link/attachment relationships and exact return.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official Wiki.js 3 docs storage tree. Product process/version and runtime import were not observed.",
+        "format_or_api_version": "Wiki.js 3 Markdown with YAML front matter",
+        "version_basis": "Official requarks/wiki-docs-v3 c2732bf14ea18f28bd4c19297964539634f4702a and input Git blob manifest."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Fixed Windows 7bca Core and source adapter. The 1cba manifest binds the same Core. Registered for the next backend stage."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3545,17 +3560,67 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "wikijs_locale_front_matter_relationships_and_original_tree",
+          "axis": "exchange",
+          "official_sources": [
+            "wikijs_v3_official_markdown_storage_tree"
+          ],
+          "requirement": "保留 Wiki.js 3 带语言前缀的 Markdown、元数据、页面关系与对应附件。按固定原件返回文件树。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "wikijs_official_v3_storage_core_and_exact_file_return",
+              "source_version": "Official requarks/wiki-docs-v3 c2732bf14ea18f28bd4c19297964539634f4702a and input Git blob manifest.",
+              "target_source_patch_sha256": "e36a28e6c36e6f624af72144cbd939bfcfaa14eee49db5a8b661bc7a35803126",
+              "candidate_manifest_sha256": "9ee3635d303071150d8e3f636383084ee76410fd10b5b64c1270c9d804f51b82",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "5bc6913c3eb10ee4213d8bc171843a6019f2b68254f0bf0438e3291ed2cebc83",
+              "consumer": "Fixed Windows Core read two authored links, a parent-child path and four embedded PNG attachments. Locale, paths, tags, publication Boolean and timestamps remain bound.",
+              "restart": "Two clean Core sessions. The second read the native fields, content, relation and original bytes with pinned page identities.",
+              "export": "Ten members of the selected tree returned byte-identically. Importing the returned tree reused those Documents.",
+              "loss_report": "Custom Gallery rendering, database IDs, actual Wiki.js application restore, edited writeback, access controls and synchronization remain unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "wikijs_official_v3_storage_core_and_exact_file_return",
+              "source_version": "Official requarks/wiki-docs-v3 c2732bf14ea18f28bd4c19297964539634f4702a and input Git blob manifest.",
+              "target_source_patch_sha256": "e36a28e6c36e6f624af72144cbd939bfcfaa14eee49db5a8b661bc7a35803126",
+              "candidate_manifest_sha256": "9ee3635d303071150d8e3f636383084ee76410fd10b5b64c1270c9d804f51b82",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "5bc6913c3eb10ee4213d8bc171843a6019f2b68254f0bf0438e3291ed2cebc83",
+              "consumer": "Fixed Windows Core read two authored links, a parent-child path and four embedded PNG attachments. Locale, paths, tags, publication Boolean and timestamps remain bound.",
+              "restart": "Two clean Core sessions. The second read the native fields, content, relation and original bytes with pinned page identities.",
+              "export": "Ten members of the selected tree returned byte-identically. Importing the returned tree reused those Documents.",
+              "loss_report": "Custom Gallery rendering, database IDs, actual Wiki.js application restore, edited writeback, access controls and synchronization remain unverified."
+            }
+          ],
+          "losses": "Selected official files preserved with native metadata and recognized relationships. Custom renderers remain limited."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "wikijs_official_v3_storage_core_and_exact_file_return",
+              "source_version": "Official requarks/wiki-docs-v3 c2732bf14ea18f28bd4c19297964539634f4702a and input Git blob manifest.",
+              "target_source_patch_sha256": "e36a28e6c36e6f624af72144cbd939bfcfaa14eee49db5a8b661bc7a35803126",
+              "candidate_manifest_sha256": "9ee3635d303071150d8e3f636383084ee76410fd10b5b64c1270c9d804f51b82",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "5bc6913c3eb10ee4213d8bc171843a6019f2b68254f0bf0438e3291ed2cebc83",
+              "consumer": "Fixed Windows Core read two authored links, a parent-child path and four embedded PNG attachments. Locale, paths, tags, publication Boolean and timestamps remain bound.",
+              "restart": "Two clean Core sessions. The second read the native fields, content, relation and original bytes with pinned page identities.",
+              "export": "Ten members of the selected tree returned byte-identically. Importing the returned tree reused those Documents.",
+              "loss_report": "Custom Gallery rendering, database IDs, actual Wiki.js application restore, edited writeback, access controls and synchronization remain unverified."
+            }
+          ],
+          "losses": "Exact original tree. Edited writeback and Wiki.js runtime restore are unverified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -3573,7 +3638,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

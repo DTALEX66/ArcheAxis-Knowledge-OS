@@ -106,7 +106,7 @@ EXCHANGE_FILES = (
     "scripts/ingest/onenote_exchange.py", "scripts/ingest/outline_exchange.py",
     "scripts/ingest/remnote_exchange.py", "scripts/ingest/roam_exchange.py",
     "scripts/ingest/siyuan_exchange.py", "scripts/ingest/tana_exchange.py", "scripts/ingest/trilium_exchange.py",
-    "scripts/ingest/zotero_exchange.py", "scripts/ingest/zotero_public.py",
+    "scripts/ingest/wikijs_exchange.py", "scripts/ingest/zotero_exchange.py", "scripts/ingest/zotero_public.py",
     "scripts/ingest/directory_batch.py", "scripts/runtime/dev.py", "pyproject.toml",
 )
 EXCHANGE_DISTRIBUTIONS = ("markdown-it-py", "mdurl", "defusedxml")
