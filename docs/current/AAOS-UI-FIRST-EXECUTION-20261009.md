@@ -5616,3 +5616,11 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 <a id="cloud-material-withdraw-late-response"></a>
 
 正式 02e release Core 与真实云端适配器在离线替身下运行。确认固定文档 v1 的请求到达替身传输后，移除其模型绑定，配置修订从 1 变为 2，同时将普通文档保存为 v2。适配器随后成功解析替身结果，Core 保留原计划为 UNKNOWN 且未发布回答。冷开前后，相同请求的两次重提均返回具名 409，总派发一次。冷开读回文档两版，两个 Core 进程正常退出。首次探针把 worker 结果误读为含 `schema`，修正后证明了迟到结果确已解析。实际云调用、凭据和计费本次未用。[失败探针](../../.project-local/runs/be268a2d33/cl06-withdraw-live-plan-1128/artifacts/late-cloud-publication.json) · [正式接口与冷开回执](../../.project-local/runs/be268a2d33/cl06-withdraw-live-plan-r2-1128/artifacts/late-cloud-publication.json)
+
+### 2026-11-28 当前工作台与 X7 构建的保留复核
+
+<a id="workbench-x7-retention-review"></a>
+
+原固定报告至本次封存增长 2,499,642,245 字节。复核逐类归属新增工作树、近期 run 和 X7 的 447,850,487 字节编译缓存，核对原有宿主、独立回退件、前端构建和 02e 的离线恢复 ZIP。剩余未分清的增量随原报告保留。继续使用当前 Owner 授权下的非删除复核方式，独立封存并登记本次 101,424,143,423 字节量测，仍为 PARTIAL，包含 674 个计量问题和 43 个已有布局项。原检查点与原构建拒绝均保留，删除数量为零。[归属和保留复核](../../.project-local/runs/be268a2d33/retention-workbench-provenance-1128/artifacts/review.json) · [固定报告](../../.project-local/runs/be268a2d33/retention-workbench-post-audit-1128/artifacts/storage.json)
+
+候选计划为一次 192 MiB 的既有缓存 Core 重建和一次 102,536,968 字节的既有缓存宿主重建。前驱按已核恢复来源保留，计划估算合计 303,863,560 字节。两个生产步骤各自执行实时预检和后测。整包及安装另走实际容量检查。[装配投影](../../.project-local/runs/be268a2d33/retention-workbench-post-audit-1128/artifacts/projection.json)

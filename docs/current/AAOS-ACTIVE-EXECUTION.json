@@ -1433,12 +1433,30 @@
       },
       "operator_storage_checkpoint": {
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "path": ".project-local/runs/be268a2d33/retention-8580-post-audit/artifacts/storage.json",
-        "bytes": 492949,
-        "sha256": "b3965be6de4603ad9ae8081129913c78e4872d7d5f77a5767cd0063afc484123",
+        "path": ".project-local/runs/be268a2d33/retention-workbench-post-audit-1128/artifacts/storage.json",
+        "bytes": 490456,
+        "sha256": "de0cd9e9a79085bfd13c3a766f804072371555db07022b325c579e844249a8b6",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Recorded after a non-destructive retention review under the active Owner completion authorization. The prior pinned checkpoint and its full identity remain in the retention review. No file deletion was performed.",
-        "measurement_scope": "98924501178 readable bytes across 1153047 files. PARTIAL with 674 measurement errors. Prior fixed baseline delta 3182292067 bytes remains recorded. The independent report and historical checkpoint are both preserved."
+        "recorded_by": "Registered after the independent workbench and X7 retention review under the active Owner completion authorization. Prior checkpoint, original refusal and physical inputs preserved. No files removed.",
+        "measurement_scope": "101424143423 readable bytes across 1171982 files. PARTIAL with 674 errors and 43 existing layout exceptions. Original measured growth 2499642245 bytes remains recorded. Each producer runs the separate pre, projection and post checks."
+      },
+      "workbench_retention_review_20261128": {
+        "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
+        "review": ".project-local/runs/be268a2d33/retention-workbench-provenance-1128/artifacts/review.json",
+        "review_sha256": "8933fb84dca4254c56b740ab10ce37ced415eec2a7f81380cd21096d565b74d0",
+        "projection": ".project-local/runs/be268a2d33/retention-workbench-post-audit-1128/artifacts/projection.json",
+        "projection_sha256": "d523d19772d5676462376ae2825c8952e7db72f7114005cc2109d9e7c2a12e21",
+        "prior_fixed_checkpoint": {
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "path": ".project-local/runs/be268a2d33/retention-8580-post-audit/artifacts/storage.json",
+          "bytes": 492949,
+          "sha256": "b3965be6de4603ad9ae8081129913c78e4872d7d5f77a5767cd0063afc484123",
+          "report_schema": "aaos.storage-footprint/v2",
+          "recorded_by": "Measured after the 8580 non-destructive retention review.",
+          "measurement_scope": "98924501178 readable bytes across 1153047 files. PARTIAL with 674 measurement errors. Prior fixed baseline delta 3182292067 bytes was preserved."
+        },
+        "scope": "One warm canonical Windows Core build and one warm Windows host build. No full-runtime expansion or installer assembly in this projection.",
+        "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#workbench-x7-retention-review"
       },
       "fusion_host_retention_review_20261128": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
