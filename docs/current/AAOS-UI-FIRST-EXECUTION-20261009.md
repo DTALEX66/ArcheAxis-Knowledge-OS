@@ -5472,3 +5472,11 @@ Owner 选择的融合布局已接到 `frontend/src/main.tsx` 加载的正式 App
 研究对话读取选定文档的固定版本、指纹和片段后开放，模型请求保留现有预览与确认。在隔离环境核对了迟到响应和缺失片段。课堂通过真实 Core 读取旧场景、讲解状态与伴学所用原文，组件使用无窗口运行。TypeScript 与 Vite 正式构建退出 0。用 Edge 加载正式构建，验证研究区的并列与窄窗堆叠、五入口、课程导航和全局黑白切换。实际加载的两份 Logo 与仓库 PNG 逐字节相同，旧外壳节点计数为 0。[正式构建](../../.project-local/runs/be268a2d33/e2f34d6a3d71/artifacts/frontend-build.json) · [双主题和 Logo 回执](../../.project-local/runs/be268a2d33/fusion-built-logo-1128/artifacts/browser.json) · [课堂与 Core](../../.project-local/runs/be268a2d33/fusion-classroom-core-1128/artifacts/reader.json)
 
 Windows 原生开发缓存需要重编依赖，正式宿主和安装包的项目增长复核仍待处理，未生成搭载融合界面的新 Windows 安装器。浏览器验收沿以上构建产物，使用隔离回环静态服务，无原生桥接或真实工作区资料。[原生开发尝试](../../.project-local/runs/be268a2d33/fusion-native-observation-1128/dev-registered-vc/receipt.json)
+
+### 2026-11-28 新版融合宿主的非删除保留复核
+
+<a id="fusion-host-retention-review-8580"></a>
+
+先按原固定基线完成独立实测。报告可读增长 3,106,792,972 字节，`runs/` 增长 2,609,320,492 字节，正式宿主预审因此拒绝。进一步复核三个可恢复历史交付物的原字节，逐类核实已归属的新运行和正式编译缓存，未归属余量保留。完成复核后依现行目录权威登记受控固定量测。新固定报告计量为 PARTIAL，仍有 674 项读取错误和 43 个既存布局项。相对旧检查点增长 3,182,292,067 字节，原检查点和增长证据均保留。未删除文件。[原预审](../../.project-local/runs/be268a2d33/fusion-8580-storage-gate/artifacts/same-candidate-eligibility.json) · [保留复核](../../.project-local/runs/be268a2d33/retention-8580-provenance-scan/artifacts/review.json) · [固定计量](../../.project-local/runs/be268a2d33/retention-8580-post-audit/artifacts/storage.json)
+
+本批产物限一份 8580 融合界面的 Windows 宿主和一次独立原生窗口验收。预计上限为宿主 640 MiB 和验收 128 MiB，按正式路径仍须读取产前与产后计量。整包展开与 NSIS 另按实际投影。登记与投影均为装配准备，实际是否生成及通过沿后续本记录核对。[投影](../../.project-local/runs/be268a2d33/retention-8580-post-audit/artifacts/projection.json)

@@ -1411,12 +1411,31 @@
       },
       "operator_storage_checkpoint": {
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "path": ".project-local/runs/be268a2d33/windows-retention-20261127/artifacts/storage.json",
-        "bytes": 480303,
-        "sha256": "c04cfa9ad5fe064ed5947862ea4d12aba62f5f7d481b80026d78575f849d6bc8",
+        "path": ".project-local/runs/be268a2d33/retention-8580-post-audit/artifacts/storage.json",
+        "bytes": 492949,
+        "sha256": "b3965be6de4603ad9ae8081129913c78e4872d7d5f77a5767cd0063afc484123",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Measured after the 2026-11-27 Owner-authorized Windows candidate retention review. Existing candidate, rollback and build inputs were retained. See the Windows candidate retention entry in the execution record.",
-        "measurement_scope": "95742209111 readable bytes across 1139639 files. PARTIAL with 674 measurement errors. Pre-existing growth is recorded in the retention review. The prior checkpoint remains available."
+        "recorded_by": "Recorded after a non-destructive retention review under the active Owner completion authorization. The prior pinned checkpoint and its full identity remain in the retention review. No file deletion was performed.",
+        "measurement_scope": "98924501178 readable bytes across 1153047 files. PARTIAL with 674 measurement errors. Prior fixed baseline delta 3182292067 bytes remains recorded. The independent report and historical checkpoint are both preserved."
+      },
+      "fusion_host_retention_review_20261128": {
+        "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
+        "review": ".project-local/runs/be268a2d33/retention-8580-provenance-scan/artifacts/review.json",
+        "review_sha256": "ab0cf52fd333249c9679daf9d8f709141c9bff6e6386c9964ed0341603303bef",
+        "projection": ".project-local/runs/be268a2d33/retention-8580-post-audit/artifacts/projection.json",
+        "projection_sha256": "4cf77a499d48065be46d75c88c92dd56cdcb2afb70607f2f8950b4450ca7994b",
+        "prior_fixed_checkpoint": {
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "path": ".project-local/runs/be268a2d33/windows-retention-20261127/artifacts/storage.json",
+          "bytes": 480303,
+          "sha256": "c04cfa9ad5fe064ed5947862ea4d12aba62f5f7d481b80026d78575f849d6bc8",
+          "report_schema": "aaos.storage-footprint/v2",
+          "recorded_by": "Measured after the 2026-11-27 Owner-authorized Windows candidate retention review. Existing candidate, rollback and build inputs were retained. See the Windows candidate retention entry in the execution record.",
+          "measurement_scope": "95742209111 readable bytes across 1139639 files. PARTIAL with 674 measurement errors. Pre-existing growth is recorded in the retention review. The prior checkpoint remains available."
+        },
+        "scope": "One embedded Windows Host for the 8580 fusion frontend plus one isolated native visual journey, using already qualified inputs. Host allowance 640 MiB, native 128 MiB. Actual production pre and post measurements required.",
+        "boundary": "No new full runtime expansion, no NSIS assembly within this retention allowance, no deletion, no Green or user-database changes. Prior growth and PARTIAL coverage remain recorded. A later full package needs its own actual supported preflight.",
+        "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-host-retention-review-8580"
       },
       "preservation": "Master source, original inputs, real/unclassified data and private state protected. Obsolete regenerable build/FAIL payloads may be retired under latest_only_cleanup_20261031; compact original FAIL/manifest receipts preserved; actual lock/ACL/policy refusals retained.",
       "scope": "Retain original task IDs, CL-01..07/J1..6 and capability identities; R2 is requirements/design evidence, not implementation PASS or automatic long-term expansion",
