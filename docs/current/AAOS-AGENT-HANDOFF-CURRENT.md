@@ -4,6 +4,8 @@
 
 当前前端树的双主题画面见[工作台及生产构建回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes)。新版 `0.1.00` 宿主的实际 WebView2 画面和固定版本读取见[原生回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin)。
 
+保留新版 08 页未提交草稿时，旧 Core 拒绝读取该工作状态。回退沿升级前的独立恢复库验证，正向库供新版续做。[真实回退边界](AAOS-UI-FIRST-EXECUTION-20261009.md#practice-draft-rollback-boundary)
+
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
 
 研究稿的原文链接、固定引证及课件生成器停用后的保留范围见[研究与课程业务回执](AAOS-UI-FIRST-EXECUTION-20261009.md#research-links-and-retained-course)。

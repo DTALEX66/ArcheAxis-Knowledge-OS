@@ -5644,3 +5644,7 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 <a id="current-native-workbench-pin"></a>
 
 本地新版宿主实际启动同候选 Core 及 WebView2，使用 manifest `1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004`。工作台搜索返回月相笔记 v1，保存 v2 后点击同一原结果，实际读到 v1 的原正文和 SHA。WebView2 从当前资源读回 `AAOS-2.svg` 18,083 字节，与 Owner 母版的 SHA-256 一致。宿主与 Core 正常退出。该记录覆盖新版原生宿主的固定版本读取，最新完整安装和回退仍需实测。[原生窗口](../../.project-local/runs/be268a2d33/workbench-native-7cb31471/artifacts/observed/workbench-native-pinned-v1.png) · [WebView2 和 Core 回执](../../.project-local/runs/be268a2d33/workbench-native-7cb31471/artifacts/observed/receipt.json)
+
+<a id="practice-draft-rollback-boundary"></a>
+
+在隔离副本用新版 Core 保存第 08 页待提交反馈草稿，真实旧 Core 打开同一副本时，读取工作状态返回 HTTP 422，父业务记录仍可读取。再次用新版 Core 打开，草稿、原快照及父记录逐项相同，未提交反馈。回退时旧程序选择升级前的独立恢复库，正向库完整保留以供新版继续。此限制涉及旧版工作状态校验。前两次探针分别纠正草稿待提交形态和空状态省略字段的假设。[直接回退实测](../../.project-local/runs/be268a2d33/rollback-draft-compatibility-7cb31471-r3/artifacts/downgrade-draft-compatibility.json)
