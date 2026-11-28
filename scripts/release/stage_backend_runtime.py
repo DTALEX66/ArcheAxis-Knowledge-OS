@@ -113,7 +113,7 @@ EXCHANGE_FILES = (
     "shared/json_canvas.py", "scripts/ingest/ragflow_exchange.py",
     "scripts/ingest/remnote_exchange.py", "scripts/ingest/roam_exchange.py",
     "scripts/ingest/siyuan_exchange.py", "scripts/ingest/tana_exchange.py", "scripts/ingest/trilium_exchange.py",
-    "scripts/ingest/weknora_exchange.py", "scripts/ingest/wikijs_exchange.py", "scripts/ingest/zotero_exchange.py", "scripts/ingest/zotero_public.py",
+    "scripts/ingest/weknora_exchange.py", "scripts/ingest/wikijs_exchange.py", "scripts/ingest/yuque_exchange.py", "scripts/ingest/zotero_exchange.py", "scripts/ingest/zotero_public.py",
     "scripts/ingest/directory_batch.py", "scripts/runtime/dev.py", "pyproject.toml",
 )
 EXCHANGE_DISTRIBUTIONS = ("markdown-it-py", "mdurl", "defusedxml", "pyyaml", "protobuf")
@@ -1308,6 +1308,15 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
         args.dep.extend(document_check_additions(locked, args.runtime, args.dep_source, args.dep))
     if not in_place:
         args.dep.extend(reader_dependency_additions(args.workers, args.runtime, args.dep_source, args.dep))
+        if (args.workers / "learning/worker_schedule.py").is_file():
+            installed = args.runtime / "Lib/site-packages"
+            selected = {canonical_distribution_name(name) for name in args.dep}
+            for name in ("fsrs", "typing-extensions"):
+                if name in selected or distribution_files(name, installed) is not None:
+                    continue
+                if args.dep_source is None or distribution_files(name, args.dep_source) is None:
+                    raise ValueError(f"learning scheduler needs {name} in the bundled runtime or --dep-source")
+                args.dep.append(name)
     if (args.workers / "document/worker_text.py").is_file() and args.dep_source is not None and not in_place:
         # Minimal older interpreters can still project text. Add the CommonMark reader
         # when the selected dependency source and target together supply its closure.
@@ -1761,6 +1770,13 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
             raise ValueError("--dep requires --dep-source")
         for name in args.dep:
             dependencies.append(copy_distribution(name, args.dep_source, site_packages))
+
+    if prepared_files is None and (root / SCHEDULER_WORKER_RELATIVE).is_file():
+        check = subprocess.run([str(root / "runtime/python.exe"), "-I", "-B", "-c",
+                                "from fsrs import Card, Rating, Scheduler, State"], cwd=root,
+                               capture_output=True, text=True, timeout=30)
+        if check.returncode:
+            raise ValueError("Bundled learning scheduler cannot load FSRS: " + check.stderr.strip()[-600:])
 
     if (root / "workers" / DOCUMENT_CHECK_SCRIPT).is_file():
         check = subprocess.run([str(root / "runtime/python.exe"), "-I", "-B", "-c", DOCUMENT_CHECK_PROBE],

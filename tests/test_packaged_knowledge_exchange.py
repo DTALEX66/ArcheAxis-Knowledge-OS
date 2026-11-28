@@ -26,7 +26,7 @@ def test_exchange_is_a_runnable_bundled_resource(tmp_path):
         "affine", "anki", "anytype", "apple-notes", "appflowy", "bear", "bookstack", "capacities", "confluence",
         "dify", "docmost", "evernote", "fastgpt", "feishu", "git", "h5p-observation", "joplin",
         "logseq", "logseq-db", "maxkb", "notion", "obsidian",
-        "onenote", "outline", "ragflow", "remnote", "roam", "siyuan", "tana", "trilium", "weknora", "wikijs", "zotero",
+        "onenote", "outline", "ragflow", "remnote", "roam", "siyuan", "tana", "trilium", "weknora", "wikijs", "yuque", "zotero",
     ]
     help_result = subprocess.run([*command, "exchange", "notion", "export", "--help"], cwd=tmp_path,
                                  capture_output=True, text=True, check=True)

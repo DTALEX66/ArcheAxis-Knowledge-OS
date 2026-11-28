@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 from urllib.parse import quote
 
-from scripts.ingest.obsidian_vault import CoreError, DOCUMENTS, digest, original_bytes
+from scripts.ingest.notion_exchange import paragraph, store_source
+from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, digest, original_bytes
 from shared import core_client
 
-
 SCHEMA = "archeaxis.remnote-outline/v1"
+CARD_SCHEMA = "archeaxis.remnote-text-card/v1"
+CARD_LINE = re.compile(r"(.+?)\s+(>>|==|<<|<>|>-)\s+(.+)")
+CARD_DIRECTIONS = {">>": "forward", "==": "forward", "<<": "backward",
+                   "<>": "bidirectional", ">-": "disabled"}
 MAX_BYTES = 1024 * 1024
 MAX_REMS = 100
 MAX_DEPTH = 32
@@ -277,6 +281,68 @@ def export_outline(call, document, kind, output):
             "sha256": digest(raw), "rem_count": len(notes), "losses": LOSSES}
 
 
+def card_editor(raw):
+    if not 0 < len(raw) <= MAX_BYTES:
+        raise ValueError("select RemNote text cards up to 1 MiB")
+    nodes, cards = [], []
+    for line in raw.decode("utf-8-sig").splitlines():
+        if not line.strip():
+            continue
+        value = CARD_LINE.fullmatch(line.removeprefix("- "))
+        if line[0].isspace() or value is None:
+            raise ValueError("select flat RemNote basic flashcards, one pair per line")
+        front, delimiter, back = (token.strip() for token in value.groups())
+        if not front or not back or CARD_LINE.fullmatch(front) or CARD_LINE.fullmatch(back):
+            raise ValueError("each RemNote card needs one direction and two text fields")
+        i = len(cards) + 1
+        front_id, back_id = f"card-{i}-front", f"card-{i}-back"
+        cards.append({"front": front_id, "back": back_id, "direction": CARD_DIRECTIONS[delimiter],
+                      "delimiter": delimiter})
+        nodes += [paragraph(front_id, front), paragraph(back_id, back)]
+    if not 1 <= len(cards) <= MAX_REMS:
+        raise ValueError("select 1 to 100 RemNote text cards")
+    editor = {"type": "doc", "attrs": {"remnote_cards": {"schema": CARD_SCHEMA, "cards": cards}}, "content": nodes}
+    if len(encoded(editor)) > 768 * 1024:
+        raise ValueError("RemNote flashcard projection exceeds the document limit")
+    return editor
+
+
+def import_cards(call, path):
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_BYTES + 1)
+    editor = card_editor(raw)
+    source = store_source(call, path.name, raw)
+    saved = save(call, source, "cards", path.stem[:120] or "RemNote cards", editor["attrs"], editor["content"])
+    return {**saved, "source_id": source["source_id"], "source_revision": source["sha256"],
+            "cards": len(editor["attrs"]["remnote_cards"]["cards"])}
+
+
+def export_cards(call, document, version, output):
+    if version < 1:
+        raise ValueError("select a positive RemNote flashcard version")
+    prefix = f"{DOCUMENTS}/{quote(document, safe='')}/versions/"
+    base = call("GET", prefix + "1")
+    marker = base["editor_json"].get("attrs", {}).get("remnote_cards", {})
+    if marker.get("schema") != CARD_SCHEMA:
+        raise ValueError("select an imported RemNote flashcard document")
+    raw = original_bytes(call, base["source_id"], base["source_revision"])
+    if card_editor(raw) != base["editor_json"]:
+        raise ValueError("the original flashcard projection differs from its source")
+    if version > 1:
+        saved = call("GET", prefix + str(version))
+        if any(saved[key] != base[key] for key in ("document_id", "source_id", "source_revision", "title")):
+            raise ValueError("preserve the RemNote deck identity")
+        values = {node["attrs"]["block_id"]: node["content"][0]["text"]
+                  for node in saved["editor_json"]["content"]}
+        raw = ("\n".join(f"{values[card['front']]} {card['delimiter']} {values[card['back']]}"
+                         for card in marker["cards"]) + "\n").encode()
+        if card_editor(raw) != saved["editor_json"]:
+            raise ValueError("preserve the RemNote card order, directions and two plain-text fields")
+    with output.open("xb") as stream:
+        stream.write(raw)
+    return {"version": version, "bytes": len(raw), "sha256": digest(raw)}
+
+
 def main(argv=None, *, session=None):
     cli = argparse.ArgumentParser(description=__doc__)
     token = core_client.configure_cli_connection(cli, session)
@@ -287,6 +353,12 @@ def main(argv=None, *, session=None):
     outgoing.add_argument("--document", required=True, help="imported RemNote outline summary ID")
     outgoing.add_argument("--format", choices=("json", "markdown"), default="json")
     outgoing.add_argument("--output", required=True, type=Path, help="new output file")
+    incoming_cards = actions.add_parser("import-cards")
+    incoming_cards.add_argument("text", type=Path)
+    outgoing_cards = actions.add_parser("export-cards")
+    outgoing_cards.add_argument("--document", required=True)
+    outgoing_cards.add_argument("--version", type=int, default=1)
+    outgoing_cards.add_argument("--output", required=True, type=Path)
     args = cli.parse_args(argv)
     if not args.core:
         cli.error("pass --core or set ARCHEAXIS_CORE_BASE")
@@ -298,9 +370,15 @@ def main(argv=None, *, session=None):
         return value
 
     try:
-        receipt = (import_outline(call, args.json) if args.action == "import"
-                   else export_outline(call, args.document, args.format, args.output))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
+        if args.action == "import-cards":
+            receipt = import_cards(call, args.text)
+        elif args.action == "export-cards":
+            receipt = export_cards(call, args.document, args.version, args.output)
+        elif args.action == "import":
+            receipt = import_outline(call, args.json)
+        else:
+            receipt = export_outline(call, args.document, args.format, args.output)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError) as error:
         print(str(error), file=sys.stderr)
         return 1
     print(json.dumps(receipt, ensure_ascii=True, indent=2))

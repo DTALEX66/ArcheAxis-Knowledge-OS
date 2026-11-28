@@ -384,7 +384,8 @@ def _prepare_runtime(repository, destination, _backend_in_place, env, uv, bindin
             "-I",
             *(["-B"] if _backend_in_place else []),
             "-c",
-            "import app.runtime_entrypoint, fastapi, uvicorn; print('installed runtime imports passed')",
+            "import app.runtime_entrypoint, fastapi, uvicorn; "
+            "from fsrs import Card, Rating, Scheduler, State; print('installed runtime imports passed')",
         ],
         cwd=destination,
         env=env,

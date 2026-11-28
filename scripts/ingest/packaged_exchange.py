@@ -42,6 +42,7 @@ FORMATS = {
     "trilium": "trilium_exchange",
     "weknora": "weknora_exchange",
     "wikijs": "wikijs_exchange",
+    "yuque": "yuque_exchange",
     "zotero": "zotero_exchange",
 }
 

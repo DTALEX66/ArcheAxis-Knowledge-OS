@@ -8,6 +8,21 @@ import pytest
 from scripts.ingest import remnote_exchange as exchange
 
 
+def test_text_flashcard_directions_are_kept_with_their_two_fields():
+    result = exchange.card_editor(b"Q1 == A1\n- Q2 << A2\nQ3 <> A3\nQ4 >- A4\n")
+    cards = result["attrs"]["remnote_cards"]["cards"]
+    assert [card["direction"] for card in cards] == ["forward", "backward", "bidirectional", "disabled"]
+    assert [p["content"][0]["text"] for p in result["content"]] == [
+        "Q1", "A1", "Q2", "A2", "Q3", "A3", "Q4", "A4",
+    ]
+
+
+@pytest.mark.parametrize("raw", [b"Q >>>\n  - A\n", b"Q >> A >> ambiguous\n"])
+def test_text_flashcard_profile_rejects_unsupported_structures(raw):
+    with pytest.raises(ValueError):
+        exchange.card_editor(raw)
+
+
 def rems():
     return {
         "name": "Example",
