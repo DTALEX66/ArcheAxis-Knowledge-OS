@@ -1358,3 +1358,14 @@ python -m scripts.ingest.onenote_exchange --core http://127.0.0.1:42127 import .
 ```
 
 Use the normal human Core session. The staging inventory registers the same client as `onenote` and leaves Java and Tika as explicit local inputs. The source qualification used a native Chinese section, preserved repeated paragraphs, and exported the edited AAOS Document as Markdown. Native page boundaries, ink, attachments and writing back to OneNote have separate acceptance. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#onenote-section-import)
+
+## 43. Anytype AnyBlock v2 directory
+
+Select an unpacked AnyBlock `2.0` directory with its `index.json`. The source client preserves the files and projects ordinary text blocks, supported properties and explicit object or attachment relations into Core Documents and Collections. Supported filters expose text, single-choice values and calendar dates. Original option IDs and arrays, complete timestamp values and unresolved IDs remain in the source material and metadata. Re-import of the same bundle preserves its existing document identities.
+
+```powershell
+python -m scripts.ingest.anytype_exchange --core http://127.0.0.1:42127 import .\AnyBlockExport
+python -m scripts.ingest.anytype_exchange --core http://127.0.0.1:42127 export --document $BundleDocumentId --output .\ReconstructedAnyBlock
+```
+
+Use the workspace's normal human session. The staging inventory registers the same commands under `start-backend.cmd exchange anytype`. Export checks the pinned bundle manifest and recreates the original directory in a new destination. Use the ordinary Core Markdown export to read back the current saved note. Edited native writeback, Anytype runtime and sync have separate acceptance. [Actual Windows and official fixture evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#anytype-anyblock-v2-exchange)

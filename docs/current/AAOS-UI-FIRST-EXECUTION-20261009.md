@@ -5241,4 +5241,30 @@ Windows Core `8e8de50e…` 使用同一篇公开论文（DOI `10.7554/eLife.1084
 
 ### 2026-11-28 AnyBlock v2 的属性类型缺口（J3／X6）
 
-固定的 Anytype AnyBlock v2 八项样本进入 Windows `f405d7be` Core。直接把天气选项数组和完整 ISO 时间作为现有属性写入，均返回 HTTP 400 `AAK-DOC-001`。手工投影为单选值和日期后，Rain 筛选得到一条，Clear 得到零条。冷开后结果相同，八份原件、笔记关系和 PNG 附件可读。原选项 ID、完整时间和缺失对象 ID 保存在来源资料。首次探针因查询结果字段读取错误退出 1，其后的冷读补充正常关闭。该证据验证手工投影的存储边界。Anytype 的自动映射和原生读回继续待验，矩阵状态保留 UNVERIFIED。冷读回执 SHA-256 `40e0f110944696dd8fef0b711568092cedf457a76786dd31a4caed5a14875e08`，见 `x6-anyblock-source-semantics-20261128/anyblock-typed-property-cold.json`。[官方样本](https://github.com/anyproto/any-block/tree/e5492f6c161127b904e1325f8b52c339e9062f1e/format/v2/examples/exported_space)
+固定的 Anytype AnyBlock v2 八项样本进入 Windows `f405d7be` Core。直接把天气选项数组和完整 ISO 时间作为现有属性写入，均返回 HTTP 400 `AAK-DOC-001`。手工投影为单选值和日期后，Rain 筛选得到一条，Clear 得到零条。冷开后结果相同，八份原件、笔记关系和 PNG 附件可读。原选项 ID、完整时间和缺失对象 ID 保存在来源资料。首次探针因查询结果字段读取错误退出 1，其后的冷读补充正常关闭。该证据验证手工投影的存储边界。该轮矩阵状态为 UNVERIFIED。后继自动交换见下节。冷读回执 SHA-256 `40e0f110944696dd8fef0b711568092cedf457a76786dd31a4caed5a14875e08`，见 `x6-anyblock-source-semantics-20261128/anyblock-typed-property-cold.json`。[官方样本](https://github.com/anyproto/any-block/tree/e5492f6c161127b904e1325f8b52c339e9062f1e/format/v2/examples/exported_space)
+
+### 2026-11-28 Anytype AnyBlock v2 自动交换（J3／X6）
+
+<a id="anytype-anyblock-v2-exchange"></a>
+
+源码交换入口在 Windows `f405d7be` Core 导入官方固定目录的八个成员。冷开后的两个筛选分别返回 Rain 一条和 Clear 零条，笔记关系、块定位、PNG 原件和 Markdown 正文均可读。原选项 ID 数组与完整 ISO 时间留在来源及元数据中，缺失目标保留原 ID。原件重建得到逐字节相同的八个文件。重建目录再导入仍返回同一组文档 ID 和版本。三次 CLI 调用及两个 Core 会话均正常退出，六个定向用例通过。首轮探针要求标题出现于 Markdown 正文，修正断言后复用实际合同。回执 `x6-anyblock-exchange-20261128-final/receipt.json`，SHA-256 `b78576250ae283f6b07f7d67129f12290281ddb59d6d253c0737582ed411b7e7`。源码适配器及原件重建为本次范围，原生编辑写回、Anytype 应用内读回和同步待验。[官方样本](https://github.com/anyproto/any-block/tree/e5492f6c161127b904e1325f8b52c339e9062f1e/format/v2/examples/exported_space) · [命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#43-anytype-anyblock-v2-directory)
+
+### 2026-11-28 RTF Unicode 与二进制 XLS 的运行依赖（J1／X6）
+
+<a id="windows-rtf-xls-readers"></a>
+
+Windows RichEdit 写出独立样本 `RTF FIELD 𠮷😀 6371` 并读回同文。实际发布解释器的 RTF 作业因缺少 `striprtf` 失败。加入该引擎后，旧 Worker 又因 UTF-16 代理项无法编码为 UTF-8 失败。失败回执分别位于 `x6-rtf-scalar-before-1128/artifacts/rtf.json` 和 `x6-rtf-engine-before-r2-1128/artifacts/rtf.json`。运行时打包沿现有各包 RECORD 选定转换依赖，RTF Worker 将成对的 UTF-16 代码单元恢复成字符。
+
+用候选 Windows Python 与正式 Core 在有限的应用运行目录中实测 `striprtf 0.0.32` 和 `xlrd 2.0.2`。改后的 RTF 工作任务保存了两个完整字符，原件字节与 SHA-256 一致，段落锚点为 CURRENT，Markdown 和冷重开一致。旧版 Excel 的固定样本读出中文正文，识别两张表及两份转换产物，重启后同字节取回原件。补充探针纠正了 Markdown 返回字段和公开 Office 路由装配，续用同一工作区及失败的 XLS 作业，未重复 RTF 转换。最终回执 `x6-rtf-xls-final-1128/artifacts/rtf.json`，SHA-256 `0f2ebf2ae682535f2919fe86d9b0e2538e8cfcf6865910f918500ea7cd61998b`，两次 Core 正常退出。新依赖与源码读取器已接入打包准备步骤，生产整包和安装仍待后继候选。[Microsoft 的 RTF 文字解码说明](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxrtfex/205e1abf-b794-4fd0-b1e4-5210882233ab)
+
+### 2026-11-28 OpenMAIC 已生成课题的原生作答与重开（J5／X3）
+
+<a id="openmaic-native-saved-attempt"></a>
+
+冻结 Tauri Host 和 `8e8de50e…` Core 在本机隔离目录启动实际 WebView2。打开已独立评分的固定模型生成题 v1，原生课件显示全部五个选项。模拟作答勾选「单选、判断」后由界面提交一次，提示与参考答案不同。关闭窗口及 Core 后冷启动，点击「读取已保存作答」看到同一结果。正式桥接读回唯一 `submitted` 记录和原场景及资料绑定，保持没有自评成绩或学习成效。第一轮最小装配缺正式文本入口，课件读取 404，补入清单成员后才写作答。列表中两个生成场景同名，探针按 Core ID 对应到列表行才能辨别。记录保留为冻结界面的实际使用限制。回执 `x3-native-generated-attempt-1128-d/artifacts/native-quiz-attempt.json`，SHA-256 `f798e81749911067a9baca0aeee21173b6498ca9edc6916522a0a4bc2eb9022b`。范围为使用已留存模型产物的本机原生作答。
+
+### 2026-11-28 0ca5 独立后端离线更新与完整重建（J6）
+
+<a id="offline-backend-0ca5-update"></a>
+
+本地 `AAOS-Backend-0.6.14-Windows-x64-0ca5d3c5-update.zip` 是 8,551,249 字节，SHA-256 `f8e9a6d71421557ae058cf5cb9d7b7516c70da9abf2f5ab283a9b1a66d11111d`。从原 f405 完整 ZIP 出发，按目标清单替换六个成员并新增三个成员，其中含 e389 的 ODS 修正。使用随包中文说明和 `rebuild.py --base … --output …`，输出选用新的文件。独立核对在内存重建 671,462,409 字节的完整 ZIP，SHA-256 `bf12caccac5f230b0a3a6638d6da6db71232bd4a9e9431b91156427d5d138a12`。重新打开后逐项核对 17,809 个运行成员、与隔离安装验证相同的目标清单和空数据目录。命令行另验证已有目标和错误基包均拒绝。AppFlowy 和 Logseq 外部解析器沿内附说明配置。回执 `offline-0ca5-backend-update-1128/artifacts/rebuilt-and-verified.json`，SHA-256 `4d08e3684bf790e611e71a18e74ff402c5ec37ef5fe092d3960efd4a1363da89`。该实物为上轮 `0ca5` 后端。本轮 Anytype 和 RTF／XLS 源码变化仍待装入后继候选；桌面安装器仍是 e389。

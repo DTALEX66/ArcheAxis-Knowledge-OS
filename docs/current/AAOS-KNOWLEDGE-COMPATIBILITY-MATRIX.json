@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "anytype_anyblock_v2_exported_space": {
+      "url": "https://github.com/anyproto/any-block/tree/e5492f6c161127b904e1325f8b52c339e9062f1e/format/v2/examples/exported_space",
+      "boundary": "Official fixed AnyBlock v2 eight-member directory example. Includes ordinary objects, native JSON IDs, typed properties and a PNG.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_PUBLIC_FIXTURE_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "tika_onenote_chinese_section_fixture": {
       "url": "https://github.com/apache/tika/blob/bc502d9c81ae0cfea8c223bb907c5b61c4bc2133/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-microsoft-module/src/test/resources/test-documents/test-tika-4303-Chinese-notes.one",
       "boundary": "Apache Tika's official Chinese binary OneNote section fixture. A section text projection cannot identify native page boundaries or revision repeats.",
@@ -261,6 +268,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "anytype_anyblock_v2_core_exchange",
+      "kind": "ANYTYPE_OFFICIAL_ANYBLOCK_V2_CORE_DIRECTORY_IMPORT_AND_ORIGINAL_EXPORT",
+      "receipt": ".project-local/runs/be268a2d33/x6-anyblock-exchange-20261128-final/receipt.json",
+      "sha256": "b78576250ae283f6b07f7d67129f12290281ddb59d6d253c0737582ed411b7e7",
+      "qualification": "Exact source CLI imported the official eight-member AnyBlock v2 example to Windows f405 Core. Typed views, anchored relationships, original PNG and document Markdown were cold-read. All eight files reconstructed byte for byte and returned to the same Core document IDs and versions."
+    },
     {
       "id": "appflowy_legacy_folder_installed_0ca5",
       "kind": "APPFLOWY_PACKAGED_EXCHANGE_OFFLINE_WINDOWS_INSTALL_AND_COLD_CORE",
@@ -3473,19 +3487,19 @@
       "inherited_stage": "K4",
       "inherited_route": "对象类型/关系/许可/导出待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. AnyBlock v2 unpacked directory import and original directory reconstruction used exact source CLI and Windows Core.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official fixture consumed by the AnyBlock v2 client. Anytype application readback not observed.",
+        "format_or_api_version": "AnyBlock 2.0 JSON unpacked directory",
+        "version_basis": "anytype_anyblock_v2_exported_space pinned upstream tree and eight Git member identities."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Windows f405 release Core with exact source AnyBlock v2 client. Source-level acceptance."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -3514,17 +3528,65 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "anyblock_v2_objects_and_properties",
+          "axis": "collections",
+          "official_sources": ["anytype_anyblock_v2_exported_space"],
+          "requirement": "将本地对象、类型属性、明确的对象关系和附件投影到可用的笔记及集合，保持原生 ID 和原件。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "anytype_anyblock_v2_core_exchange",
+              "source_version": "Official AnyBlock formatVersion 2.0, upstream commit e5492f6c161127b904e1325f8b52c339e9062f1e.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "87c17aaf2ae5bd4441a57b1db635a5799124f4a56ae81c4a646b00df31eb6cd0",
+              "consumer": "Exact source client plus Windows f405 release Core. Two property filters, note/block relations, PNG original and missing native IDs read through actual Core endpoints. The empty patch and base manifest identify the Core.",
+              "restart": "Cold restart retained native IDs, property and attachment relations, filter results and Markdown.",
+              "export": "Original-profile directory reconstruction produced all eight byte-identical members. The client re-imported them to the existing matching documents. Regular Core Markdown export read the source-linked note text.",
+              "loss_report": "Original preservation and bounded ordinary note, property and relation projection. Edited AnyBlock writeback, Anytype runtime, general widget interaction and sync remain unqualified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "anytype_anyblock_v2_core_exchange",
+              "source_version": "Official AnyBlock formatVersion 2.0, upstream commit e5492f6c161127b904e1325f8b52c339e9062f1e.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "87c17aaf2ae5bd4441a57b1db635a5799124f4a56ae81c4a646b00df31eb6cd0",
+              "consumer": "Exact source client plus Windows f405 release Core. Two property filters, note/block relations, PNG original and missing native IDs read through actual Core endpoints. The empty patch and base manifest identify the Core.",
+              "restart": "Cold restart retained native IDs, property and attachment relations, filter results and Markdown.",
+              "export": "Original-profile directory reconstruction produced all eight byte-identical members. The client re-imported them to the existing matching documents. Regular Core Markdown export read the source-linked note text.",
+              "loss_report": "Original preservation and bounded ordinary note, property and relation projection. Edited AnyBlock writeback, Anytype runtime, general widget interaction and sync remain unqualified."
+            }
+          ],
+          "losses": "Bounded text, select/date and object properties, plain blocks and explicit links or attachments. Full source values remain pinned."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "anytype_anyblock_v2_core_exchange",
+              "source_version": "Official AnyBlock formatVersion 2.0, upstream commit e5492f6c161127b904e1325f8b52c339e9062f1e.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "3952ea545e8e08b07537e1612af192efa9b8820395c4b79691a35882e8700e2f",
+              "core_override_sha256": "350d6cc5e9df81bdffa9703a351613f17f16640d56e8847fedccd5114c8bc9a3",
+              "adapter_sha256": "87c17aaf2ae5bd4441a57b1db635a5799124f4a56ae81c4a646b00df31eb6cd0",
+              "consumer": "Exact source client plus Windows f405 release Core. Two property filters, note/block relations, PNG original and missing native IDs read through actual Core endpoints. The empty patch and base manifest identify the Core.",
+              "restart": "Cold restart retained native IDs, property and attachment relations, filter results and Markdown.",
+              "export": "Original-profile directory reconstruction produced all eight byte-identical members. The client re-imported them to the existing matching documents. Regular Core Markdown export read the source-linked note text.",
+              "loss_report": "Original preservation and bounded ordinary note, property and relation projection. Edited AnyBlock writeback, Anytype runtime, general widget interaction and sync remain unqualified."
+            }
+          ],
+          "losses": "Original native directory reconstruction. Edited AAOS content exports through normal Markdown rather than rewriting AnyBlock."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -3542,7 +3604,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

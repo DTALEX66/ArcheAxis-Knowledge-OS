@@ -96,7 +96,7 @@ if link is None or link.get('href') != '/article' or 'Packaged article text' not
 # private dependencies stay out of the Core worker interpreter's import path.
 EXCHANGE_FILES = (
     "shared/__init__.py", "shared/core_client.py", "app/adapters/anki_zotero.py",
-    "scripts/ingest/anki_exchange.py", "scripts/ingest/evernote_exchange.py",
+    "scripts/ingest/anki_exchange.py", "scripts/ingest/anytype_exchange.py", "scripts/ingest/evernote_exchange.py",
     "scripts/ingest/appflowy_exchange.py", "scripts/ingest/appflowy_folder.cjs",
     "scripts/ingest/git_snapshot.py", "scripts/ingest/joplin_exchange.py", "scripts/ingest/logseq_exchange.py",
     "scripts/ingest/logseq_outline.py", "scripts/ingest/logseq_parser.cjs", "scripts/ingest/notion_exchange.py",
@@ -859,6 +859,22 @@ def distribution_files(name: str, site_packages: Path) -> list[Path] | None:
     return None
 
 
+def reader_dependency_additions(workers: Path, runtime: Path, source: Path | None,
+                                dependencies: list[str]) -> list[str]:
+    """Bind native document readers to the interpreter that will execute them."""
+    installed = runtime / "Lib/site-packages"
+    selected = {canonical_distribution_name(name) for name in dependencies}
+    missing = []
+    for worker, dependency in (("document/worker_light_formats.py", "striprtf"),
+                               ("document/worker_office.py", "xlrd")):
+        if ((workers / worker).is_file() and dependency not in selected
+                and distribution_files(dependency, installed) is None):
+            if source is None or distribution_files(dependency, source) is None:
+                raise ValueError(f"{worker} needs {dependency} in the bundled runtime or --dep-source")
+            missing.append(dependency)
+    return missing
+
+
 def copy_distribution(name: str, site_packages: Path, target_site_packages: Path) -> dict:
     """Copy one installed distribution byte for byte.
 
@@ -1280,6 +1296,8 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
     if not in_place and (args.workers / DOCUMENT_CHECK_SCRIPT).is_file():
         locked = locked_document_check_packages(repository or DETECTOR_SOURCE, args.runtime)
         args.dep.extend(document_check_additions(locked, args.runtime, args.dep_source, args.dep))
+    if not in_place:
+        args.dep.extend(reader_dependency_additions(args.workers, args.runtime, args.dep_source, args.dep))
     if (args.workers / "document/worker_text.py").is_file() and args.dep_source is not None and not in_place:
         # Minimal older interpreters can still project text. Add the CommonMark reader
         # when the selected dependency source and target together supply its closure.

@@ -500,6 +500,9 @@ def rtf(raw):
     except ImportError as exc:
         raise RuntimeError("rtf engine missing (striprtf not installed)") from exc
     text = (rtf_to_text(raw.decode("utf-8", "replace")) or "").strip()
+    # striprtf emits the UTF-16 units of each RTF Unicode escape separately.
+    # Combine valid surrogate pairs before the worker writes UTF-8 artifacts.
+    text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le")
     if not text:
         raise ValueError("RTF carries no readable text")
     paragraphs = [item.strip() for item in text.split("\n\n") if item.strip()]

@@ -151,6 +151,14 @@ class LightFormatOdfRtfTests(unittest.TestCase):
         self.assertEqual([item["kind"] for item in facts["locations"]], ["rtf_paragraph", "rtf_paragraph"])
         self.assertTrue(any("stripped" in loss for loss in losses))
 
+    @unittest.skipUnless(importlib.util.find_spec("striprtf") is not None, "striprtf is absent")
+    def test_rtf_combines_utf16_surrogates_for_utf8_outputs(self):
+        source = rb"{\rtf1\ansi\uc1 RTF \u55362?\u57271?\u-10179?\u-8704?\par}"
+        text, facts, _ = self.light.parse(source, "application/rtf")
+        expected = "RTF \U00020bb7\U0001f600"
+        self.assertEqual(text.encode("utf-8"), expected.encode("utf-8"))
+        self.assertEqual(facts["locations"][0]["value"], expected)
+
     def test_an_unnamed_media_type_is_still_not_claimed(self):
         self.assertIsNone(self.light.parse(b"whatever", "application/vnd.oasis.opendocument.graphics"))
 
