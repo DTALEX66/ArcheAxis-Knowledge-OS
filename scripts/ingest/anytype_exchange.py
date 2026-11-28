@@ -32,7 +32,7 @@ LOSSES = (
     "AnyBlock inline formatting is retained as literal text. Explicit link/image/file blocks and typed object properties supply relationships.",
     "Block order and source indentation, check state and other native attributes are kept. Native interactions, widget layouts and live queries are not rendered.",
     "Single-choice arrays and calendar dates have bounded query projections. Other source values and missing IDs remain in the original bundle and note metadata.",
-    "Export reconstructs the original AnyBlock directory. Changes made in AAOS are not written back into the Anytype format.",
+    "Export reconstructs the original bundle, or returns one selected note revision with one plain paragraph changed. Only the selected UTF-8 JSON string is replaced.",
 )
 
 
@@ -478,7 +478,94 @@ def write_bundle(destination, members):
         raise
 
 
-def export_bundle(call, document, destination):
+def literal_paragraph(block):
+    from markdown_it import MarkdownIt
+
+    if block["type"] != "paragraph":
+        raise ValueError("select a plain AnyBlock paragraph")
+    content = block.get("content", [])
+    if not content:
+        return ""
+    if (len(content) != 1 or set(content[0]) != {"type", "text"}
+            or content[0]["type"] != "text" or not isinstance(content[0]["text"], str)):
+        raise ValueError("only an unformatted text run can be returned")
+    value = content[0]["text"]
+    if "\n" in value or "\r" in value:
+        raise ValueError("only a single line of plain text can be returned")
+    tokens = MarkdownIt("commonmark").parseInline(value)[0].children or []
+    if any(token.type != "text" for token in tokens) or "".join(t.content for t in tokens) != value:
+        raise ValueError("AnyBlock inline markup or escapes cannot be rewritten by this profile")
+    return value
+
+
+def replace_native_text(raw, native, block, replacement):
+    from scripts.ingest.siyuan_exchange import string_fields
+
+    source = raw.decode("utf-8")  # Preserve an existing BOM and every surrounding byte.
+    decoder = json.JSONDecoder()
+    cursor = 0
+    for expected, identity_key in string_fields(native):
+        start = source.index('"', cursor)
+        actual, cursor = decoder.raw_decode(source, start)
+        if actual != expected:
+            raise ValueError("AnyBlock JSON does not match the saved source order")
+        if identity_key == (id(block), "text"):
+            token = json.dumps(replacement, ensure_ascii=False)
+            return (source[:start] + token + source[cursor:]).encode("utf-8")
+    raise ValueError("the selected native text string was not found")
+
+
+def updated_note(call, bundle, members, objects, note_id, version):
+    attrs = bundle["editor_json"]["attrs"]
+    records = attrs["archeaxis_collection"]["records"]
+    selected = [record["reference"] for record in records if record["record_id"] == note_id]
+    if len(selected) != 1 or note_id not in objects or type(version) is not int or version < 2:
+        raise ValueError("select an imported note and an edited version of that note")
+    reference = selected[0]
+    doc = reference["document_id"]
+    path, native = objects[note_id]
+    route = DOCUMENTS + "/" + quote(doc, safe="") + "/versions/"
+    original = call("GET", route + str(reference["version"]))
+    if document_ref(original) != reference or original["version"] != 1:
+        raise ValueError("the bundle does not identify the original imported note version")
+    edited = call("GET", route + str(version))
+    old, new = original["editor_json"], edited["editor_json"]
+    marker = old["attrs"]["anyblock_note"]
+    manifest = attrs["anyblock_bundle"]
+    member = next(row for row in manifest["members"] if row["path"] == path)
+    if (marker["object_id"] != note_id or marker["path"] != path or marker["bundle_sha256"] != manifest["bundle_sha256"]
+            or original["source_id"] != member["source_id"] or original["source_revision"] != member["sha256"]
+            or any(edited[k] != original[k] for k in ("title", "source_id", "source_revision", "document_id"))
+            or any(new.get(k) != old.get(k) for k in set(old) | set(new) if k != "content")
+            or edited["version"] != version):
+        raise ValueError("the selected version changed its imported identity or metadata")
+    blocks = native["blocks"]
+    original_blocks, _ = editor_blocks(blocks)
+    if old["content"] != original_blocks or len(new["content"]) != len(original_blocks):
+        raise ValueError("the selected version changed the imported block structure")
+    changed = [i for i, (before, after) in enumerate(zip(original_blocks, new["content"])) if before != after]
+    if len(changed) != 1:
+        raise ValueError("select a version with one changed plain paragraph")
+    i = changed[0]
+    before, after = original_blocks[i], new["content"][i]
+    if (blocks[i]["type"] != "paragraph" or before["attrs"] != after.get("attrs")
+            or (set(before) - {"content"}) != (set(after) - {"content"})
+            or literal_paragraph(before) != blocks[i].get("text", "")):
+        raise ValueError("preserve native block identities, attributes and paragraph type")
+    replacement = literal_paragraph(after)
+    if replacement == blocks[i].get("text", ""):
+        raise ValueError("the selected paragraph has no text change")
+    updated = replace_native_text(members[path], native, blocks[i], replacement)
+    if len(updated) > MAX_MEMBER or sum(map(len, members.values())) - len(members[path]) + len(updated) > MAX_BUNDLE:
+        raise ValueError("edited AnyBlock member exceeds the import limits")
+    members[path] = updated
+    return {"note": note_id, "note_document": doc, "note_version": version, "member": path,
+            "block_id": blocks[i]["id"], "member_sha256": digest(updated)}
+
+
+def export_bundle(call, document, destination, note=None, version=None):
+    if (note is None) != (version is None):
+        raise ValueError("select both --note and --version for edited export")
     saved = call("GET", DOCUMENTS + "/" + quote(document, safe="") + "/versions/1")
     marker = saved["editor_json"].get("attrs", {}).get("anyblock_bundle", {})
     if marker.get("schema") != SCHEMA or marker.get("formatVersion") != FORMAT:
@@ -499,8 +586,14 @@ def export_bundle(call, document, destination):
         if not 0 < len(raw) <= MAX_MEMBER or total > MAX_BUNDLE:
             raise ValueError("saved AnyBlock member exceeds the supported byte budget")
         members[row["path"]] = raw
-    object_models(members)
+    _, _, objects, _ = object_models(members)
+    edit = updated_note(call, saved, members, objects, note, version) if note is not None else {}
     write_bundle(destination, members)
+    if edit:
+        output_manifest = [{"path": name, "sha256": digest(members[name])} for name in sorted(members)]
+        return {"schema": SCHEMA, "document_id": document, "version": 1,
+                "source_bundle_sha256": marker["bundle_sha256"], "returned_bundle_sha256": manifest_digest(output_manifest),
+                "direction": "selected_note_revision", "losses": LOSSES, **edit}
     return {**marker, "document_id": document, "version": 1,
             "direction": "original_bundle_reconstruction", "losses": LOSSES}
 
@@ -511,8 +604,10 @@ def main(argv=None, *, session=None):
     actions = cli.add_subparsers(dest="action", required=True)
     incoming = actions.add_parser("import", help="import an unpacked AnyBlock v2 directory")
     incoming.add_argument("directory", type=Path)
-    outgoing = actions.add_parser("export", help="reconstruct the original AnyBlock v2 directory")
+    outgoing = actions.add_parser("export", help="return the original bundle or one saved paragraph revision")
     outgoing.add_argument("--document", required=True, help="AnyBlock bundle collection ID")
+    outgoing.add_argument("--note", help="native object ID of the selected imported note")
+    outgoing.add_argument("--version", type=int, help="saved AAOS version of the selected note")
     outgoing.add_argument("--output", required=True, type=Path, help="new output directory")
     args = cli.parse_args(argv)
     if not args.core:
@@ -526,7 +621,7 @@ def main(argv=None, *, session=None):
 
     try:
         result = (import_bundle(call, args.directory) if args.action == "import" else
-                  export_bundle(call, args.document, args.output))
+                  export_bundle(call, args.document, args.output, args.note, args.version))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
         print(str(error), file=sys.stderr)
         return 1

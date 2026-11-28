@@ -134,3 +134,38 @@ def test_property_option_identity_conflict_and_multiple_values_do_not_guess():
     _, projected, omitted = exchange.project_properties(note, by_key, by_spelling)
     assert "choice-key" not in projected
     assert omitted["Weather"] == "unsupported_select_value"
+
+
+def test_selected_paragraph_preserves_duplicate_strings_bom_and_number_spelling():
+    raw = (b'\xef\xbb\xbf{ "blocks":[{"id":"a","text":"same"},{"id":"b","text":"same"}],'
+           b'"n":1.1234567890123456789,"title":"same"}\r\n')
+    native = json.loads(raw)
+    returned = exchange.replace_native_text(raw, native, native["blocks"][1], "new")
+    assert returned == raw.replace(b'"id":"b","text":"same"', b'"id":"b","text":"new"')
+
+
+@pytest.mark.parametrize("text", ["note **bold**", "<mark>red</mark>", "[link](entry)", "one\ntwo"])
+def test_selected_paragraph_rejects_inline_markup_and_multiline(text):
+    with pytest.raises(ValueError):
+        exchange.literal_paragraph({"type": "paragraph", "content": [{"type": "text", "text": text}]})
+
+
+def test_selected_paragraph_requires_paired_selection_before_creating_files(tmp_path):
+    dest = tmp_path / "output"
+    with pytest.raises(ValueError, match="both --note and --version"):
+        exchange.export_bundle(None, "bundle", dest, note="object")
+    assert not dest.exists()
+
+
+def test_selected_paragraph_checks_stored_reference_before_loading_edited_version():
+    reference = {"kind": "document", "document_id": "expected", "version": 1}
+    bundle = {"editor_json": {"attrs": {"archeaxis_collection": {
+        "records": [{"record_id": "native", "reference": reference}],
+    }}}}
+
+    def read_original(method, path):
+        assert method == "GET" and path.endswith("/expected/versions/1")
+        return {"document_id": "other", "version": 1}
+
+    with pytest.raises(ValueError, match="original imported note version"):
+        exchange.updated_note(read_original, bundle, {}, {"native": ("file", {})}, "native", 2)
