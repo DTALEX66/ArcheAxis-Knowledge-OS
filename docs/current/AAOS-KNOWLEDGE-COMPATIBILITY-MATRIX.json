@@ -276,6 +276,13 @@
       "sha256": "4de4b097b0ea92105fc261aea5ac2f929ca9742ec6c935f5418293f1d87ad301"
     },
     {
+      "id": "json_canvas_link_node_edit_return",
+      "kind": "UPSTREAM_JOPLIN_CANVAS_LINK_TO_RELEASE_CORE_ROUNDTRIP",
+      "receipt": ".project-local/runs/be268a2d33/x6-canvas-link-roundtrip-f405-20261128/artifacts/canvas-link-roundtrip.json",
+      "sha256": "73edf0c2ab464fd024f7486c7e4d658165fe1c8174fb62df081464632293e91f",
+      "qualification": "Pinned upstream Joplin three-node fixture. Windows f405 Core preserved the link node URL, native ID, geometry and node order after a text-only edit, native export and new import with a second canvas.structure job. Twenty-one cold reads matched. External applications and the link destination were not opened."
+    },
+    {
       "id": "public_obsidian_vault_four_notes",
       "kind": "PUBLIC_UPSTREAM_VAULT_REAL_CORE",
       "receipt": ".project-local/runs/be268a2d33/backend-public-vault-20261121/artifacts/public-vault/receipt.json",

@@ -8,7 +8,7 @@
 
 安装版补装 Tesseract 和后续源码调用登记的 RapidOCR 均已实测。按[OCR 操作合同 §39](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#39-windows-image-ocr-providers)配置，沿[图片识别实测](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-ocr-providers)与[双页扫描 PDF 的还原回读](AAOS-UI-FIRST-EXECUTION-20261009.md#scanned-pdf-independent-restore)核对运行环境。
 
-Windows 安装器与独立后端的下载摘要、源码身份、实装旧库读回及回退方法见[Windows 候选实测](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405)。早期 `0b014775` 的随包网页和同版本换装记录沿[旧候选验收](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-web-candidate-0b014775)查阅。点回原始题录、对照修订知识的固定版本，见[已交付后端资料实测](AAOS-UI-FIRST-EXECUTION-20261009.md#repaired-backend-source-readback)。源码安装的 Python 最低版本和依据见[Owner 决定与依赖修复记录](AAOS-UI-FIRST-EXECUTION-20261009.md#source-python-3115)。
+Windows 当前安装候选及独立后端增量见[实装 ODS 修复](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-e389)。[f405 基础包及其候选身份](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405)和[旧库回退方法](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-f405-clean-rollback)沿各自回执核对。早期 `0b014775` 的随包网页和同版本换装记录沿[旧候选验收](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-web-candidate-0b014775)查阅。点回原始题录、对照修订知识的固定版本，见[已交付后端资料实测](AAOS-UI-FIRST-EXECUTION-20261009.md#repaired-backend-source-readback)。源码安装的 Python 最低版本和依据见[Owner 决定与依赖修复记录](AAOS-UI-FIRST-EXECUTION-20261009.md#source-python-3115)。
 
 重建新版独立后端时沿[已执行的 161 项清理与恢复记录](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-web-rebuild)取用容量基线。安装态学习验收已补入[纠错、再练习和重开实测](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-study-review)。
 

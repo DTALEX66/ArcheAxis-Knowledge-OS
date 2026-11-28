@@ -1,8 +1,10 @@
 # AAOS 当前状态与执行入口
 
-Windows 候选 `f405d7be` 已生成独立后端 ZIP 和 `0.1.00` 安装器。研究稿迁移、实装旧库读回和后续 ODS 定位修复见[新版构建与定向验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405)。
+Windows `0.1.00` 候选 `e38957a5` 已在隔离安装中通过 ODS 第二张表原件定位。独立后端使用 [f405 基础 ZIP](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405) 和已核对的 [e389 增量及安装器](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-e389)。旧库回退沿 [f405 回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-f405-clean-rollback) 核对。
 
 Logseq 文件型 Org 附件、DeepTutor 多选判分和知识修订后四处引用的实测范围见[新增闭环回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-teaching-consumer-readback)。
+
+JSON Canvas 链接返回、课件停用恢复、OpenMAIC 离线复用和真实模型未通过的原因见[实际消费与教学回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#canvas-course-recovery-and-openmaic-quiz)。
 
 现有界面按 Owner 11 月 27 日的决定冻结。后续布局融合 AionUi、DeepTutor 与 OpenMAIC 的实际画面，独立原型统一使用暗黑底色。[界面冻结与设计依据](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#interface-freeze-20261127) · [独立原型交付](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-dark-design-reference)
 

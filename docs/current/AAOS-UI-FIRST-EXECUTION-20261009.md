@@ -5168,3 +5168,25 @@ Owner 在对话中确认了无配对正文的 AppleDouble 成员应在本样本�
 - **X6 · Logseq 文件图。** 已修复 Org 的相对文件链接。用固定的 mldoc 1.5.7 在同一图和同一文档提交新版，Core 保存唯一附件关系，按完整相对路径钉住所选来源 ID 和 SHA-256。另一路径的同名文件、包外绝对路径、缺失目标与文件内搜索均未误绑定。Core 冷开后仍能读到关系，三份导出与原件逐字节一致。原探针的外层运行因源工作树同期修改失效，随后独立对照了原加载文件的 Git 字节；修复后正式回执为 LOCAL_PASS。此项覆盖源码交换客户端和选定的文件图。回执本地运行 `x6-logseq-org-link-fixed-20261128/artifacts/org-file-link.json`，SHA-256 `c612b8364567afe1d856cd9311a13b4fdb274046282e23aebff7d3315f12af0d`。
 - **J5 · DeepTutor 多选。** 将固定的 DeepTutor 1.7.1 官方 `docs-for-dev/PRACTICE.md` 中文多选题及嵌入题库导入独立工作区。Windows `f405d7be` Core 通过源码学习 Worker 运行正式判分，提交 A 判错，按 B、A 顺序提交判对。两次脚本答题分别存档，重复提交同一事件返回原记录，冷开后仍读到两次结果和两个原件。首次探针漏传来源版本，Core 返回 HTTP 400，修正载荷后通过。回执本地运行 `dt-guide-multichoice-a2/artifacts/guide-practice.json`，SHA-256 `1015bded438550d5ff2987116f4b1d48adfb6e1f4f4c5d91bef06c6cefeb0540`。
 - **X8 · 四处引用。** Windows `f405d7be` Core 与匹配的课件 Worker 冷开独立恢复的公开资料库。工程样本审核后，知识资格、研究关系、课件引用和显式授权的人工 AI 上下文包都标出同一后继知识版本，旧引用仍可读。变更后重用旧请求 ID 返回 HTTP 409；按新请求重启重放得到同一回执；旧模型回答快照和旧包审计保持一致。22 次 HTTP 请求，两次 Core 正常退出。本轮覆盖 API 及本地准备，留存状态为 `PREPARED_NOT_SENT_TO_PEER`。回执本地运行 `x8-manual-packet-currentness-1128/artifacts/x8-manual-context-revision.json`，SHA-256 `8d2b88775bfb5756da51b48fe986f556e4e7992a621a6469a6930977e137e38e`。
+
+
+### 2026-11-28 JSON Canvas 链接往返、课件恢复与真实模型课堂验收
+
+<a id="canvas-course-recovery-and-openmaic-quiz"></a>
+
+- **X6 · JSON Canvas。** 用 Joplin 上游固定提交中的 text、link、group 样本，在 Windows `f405d7be` Core 验证文本改动后的文件返回。链接节点的 URL、ID、几何与顺序保留，导出原生文件重导后再次运行 `canvas.structure`。冷开 21 次读回覆盖原件、两版文档和转换产物，三次 Core 正常退出。验证范围是固定链接声明及文件返回。回执 `x6-canvas-link-roundtrip-f405-20261128/artifacts/canvas-link-roundtrip.json`，SHA-256 `73edf0c2ab464fd024f7486c7e4d658165fe1c8174fb62df081464632293e91f`。[上游样本](https://github.com/laurent22/joplin/blob/1cf45816a05be674dd72c5928e3be147fb5137cf/packages/lib/models/Note.test.ts#L116)
+- **X5 · 停用后的请求恢复。** Windows `f405d7be` Core 和清单匹配的课件 Worker 以同一已接纳且有依据的知识 ID 请求生成课件。停用 `course.general` 后返回具名 HTTP 409，冷开重新启用后同一请求返回 201，课件绑定到原请求知识。另一隔离副本在停用期间的普通文档编辑写入第 2 版，重开后读回相同正文和块。早期探针选了尚未获得新依据准入的后继知识，故恢复请求也得到 409。该结果保留为知识准入边界；修正后的验证使用原来已合格的知识。回执 `x5-course-refuse-save-1128-r4/artifacts/course-ordinary-save.json`，SHA-256 `b574203a128808bfcc8c94df77b3a15154ed24d2e37b3950147c950537435dfe`。
+- **J5／X3 · OpenMAIC 真实模型。** 用同一 DeepTutor 官方公开多选题调用本地 `qwen2.5-vl-7b-instruct`。真实大纲抓住质数主题和多选题型，但将原题一题扩为两题；场景准入在 `quiz_replay` 返回 422，未生成可独立判分的题干、选项、答案及解析。源码核对发现 quiz 场景提示只消费大纲选定字段，本次大纲没有保留原题选项数值、答案或解析。422 共用拒绝分支未比较大纲题数，具体失败字段尚未证实。保留首次结果，没有重刷。回执 `openmaic-public-quiz-1128/artifacts/openmaic-guide.json`，SHA-256 `130cede303540e6d00e093402dc6333dbc8a10c5a5c583d2c43d1ab105d9c3c3`。独立对照 `openmaic-public-quiz-review-1128/artifacts/comparison.json`，SHA-256 `32a86ad270d05740b415ae9957814c26d65093a350f050df5a4abea5cdee89d0`。最小修复范围和新增验收条件见 `openmaic-source-scope-1128/artifacts/修复范围.md`。
+- **J5 · 同一原题离线跨课堂。** 在独立题库副本中从 DeepTutor 题目版本取出原字段，由调用方显式映射给现有 OpenMAIC 场景构建接口。正式 Node worker 输出的三个选项、正确答案 A/B 和解析逐字段相同。Core 冷开时未带 Node 或模型，仍可读回场景、来源版本和课程投影。学习者组件在 JSDOM 实测，仅选 2 时提示与参考不同，补选 3 后提示一致。来源版本可读，字段映射的出处仍由调用方声明。此项覆盖离线组件与真实 Core 消费，自动转换、真实模型出题及原生窗口保持各自验收状态。回执 `dt-to-openmaic-offline-a1/artifacts/offline-scene.json`，SHA-256 `96008d89de1c90f646eea34420b9b77b8144b257233170eb09d8017ad8898f61`。组件回执 `dt-to-openmaic-learner-a1/artifacts/learner-comparison.json`，SHA-256 `6cd2b6228d7573344b57497d55b84f799859d7b1dd309d3dc521ceb9cec9f316`。
+
+### 2026-11-28 e389 Windows 安装候选与后端增量
+
+<a id="windows-candidate-e389"></a>
+
+`e38957a5bf26209a12e232bbbb09f32e40645c6d` 的运行清单 SHA-256 为 `edbf5449fec653b601fb7a18f5f7608aab8abc65642d5189023046ba85e2c624`。相对 f405，仅替换 ODS 的 `worker_light_formats.py`，其余 17,805 个载荷成员逐项保持。通过断网 Windows Sandbox 全新安装 `0.1.00`，实际安装的 17,806 个运行时文件均和清单的长度、摘要相符。用已安装 Core 和 Worker 处理双表 ODS，第二张表的 A1 命中 `Independent/r1c1`，定位为 CURRENT，重开时原件、结构、质量和定位一致，两次 Core 正常退出。安装回执 `e389-nsis-install/artifacts/return/installed-ods.json`，SHA-256 `1a8cae53111bb2a6520fc6e00b84e5ee51da19caa89391a7648d8919ef823576`。本轮覆盖全新安装和这次变更的业务入口。旧库回退与桌面工作区读取沿 [f405 原候选记录](#windows-f405-clean-rollback)。
+
+安装器实物 551,481,049 字节，SHA-256 `f1287d7f8ea1ab650c8cc6e16ef9bc763c36055add828e4454bd08adfe809050`，Windows ProductVersion 为 `0.1.0`。复制回主机后独立核对，Sandbox 正常退出，生产回执为 LOCAL_PASS，活动源码指纹保持一致。本地安装器及留存复核位于 `e389-nsis-install/artifacts`。安装器的源码早于后续 Logseq 客户端修复。
+
+独立后端采用 f405 完整基础 ZIP 加 e389 更新 ZIP。更新包 939,049 字节，SHA-256 `9eac3c4a8569a2a72b25f08ce0135b240a5dbbc1581f4fbc802395b6398c86f1`，GitHub 草稿附件 `802507272` 的字节和摘要一致。使用包内脚本在内存完整重建，671,387,658 字节，SHA-256 `a61ae045ef92f0b9103554767b33b2ef65ab74cde89a4c1a8a5cf96e5e12bf66`，重开逐项核对 17,806 个载荷成员。主机只保存基础和更新 ZIP，遵循既有留存复核线。回执 `e389-delta-readback/artifacts/reconstructed.json`。[后端更新 ZIP](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/untagged-fc5af239054d1062fba7/AAOS-Backend-0.6.14-Windows-x64-e38957a5-update.zip)
+
+GitHub 草稿安装器附件 `802539157` 已上传，远端字节数和 SHA-256 与实物一致。[下载 0.1.00 安装器](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/untagged-fc5af239054d1062fba7/ArcheAxis.Knowledge_0.1.00_x64-setup-e38957a5.exe)
