@@ -34,6 +34,7 @@ FORMATS = {
     "siyuan": "siyuan_exchange",
     "tana": "tana_exchange",
     "trilium": "trilium_exchange",
+    "weknora": "weknora_exchange",
     "wikijs": "wikijs_exchange",
     "zotero": "zotero_exchange",
 }

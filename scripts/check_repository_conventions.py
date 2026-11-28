@@ -739,6 +739,11 @@ _PRESERVED_PACKAGE_MEMBER_HASHES.update({
         "c33fa9c6c34bf22a2171bd07df751754c7851c0c57977d6fe93076a82a7ce213",
 })
 
+# SUP-038 requires the exact exported SVG from the Owner, including its CRLF.
+_PRESERVED_PACKAGE_MEMBER_HASHES["frontend/src/assets/brand/AAOS-2.svg"] = (
+    "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb"
+)
+
 # This DP audit intentionally quotes a superseded product name as branch
 # evidence. Pin the exact report bytes so it remains evidence, not a wildcard
 # naming exemption.

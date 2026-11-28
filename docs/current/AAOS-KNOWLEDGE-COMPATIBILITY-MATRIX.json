@@ -322,6 +322,13 @@
       "evidence_kind": "OFFICIAL_MARKDOWN_SOURCE_TREE",
       "execution": "FIXED_PUBLIC_FILE_READ"
     },
+    "weknora_official_faq_json": {
+      "url": "https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/website-docs/sample-data/05-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98-FAQ%E5%AF%BC%E5%85%A5%E6%A0%B7%E4%BE%8B.json",
+      "boundary": "Ten official FAQ entries and two UI-generated examples from commit c3786353b79b0541ebd5c37b40b6fbd905053ef6.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_FAQ_JSON_AND_NATIVE_READER",
+      "execution": "PINNED_NATIVE_JSON_READER_EXECUTED"
+    },
     "maxkb_v2107_zh_qa_template": {
       "url": "https://raw.githubusercontent.com/1Panel-dev/MaxKB/0fa9a0dae8850c1878f087f0d81c974c1d424b06/apps/knowledge/template/csv_template_zh-cn.csv",
       "boundary": "Official simplified Chinese three-column QA CSV at v2.10.7-lts. Template SHA-256 19385d2a05106fe47b358b1b74ee5127e80b17696fe8753375aa77572502197b.",
@@ -345,6 +352,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "weknora_official_faq_pinned_research_cold",
+      "kind": "OFFICIAL_FAQ_JSON_CORE_RESEARCH_COLD_ORIGINAL_AND_NATIVE_READ",
+      "receipt": ".project-local/runs/be268a2d33/weknora-faq-research-final-1129/artifacts/receipt.json",
+      "sha256": "c4d71e8f1978230c6d2b6c9c97900285a67e7d549876729a3a99e1a0c6765182",
+      "qualification": "Exact alias resolves a pinned answer, two negative examples do not match, the research package cold-reads its original answer and source, and both exact returns pass the native reader."
+    },
     {
       "id": "maxkb_official_qa_csv_selected_answer_return",
       "kind": "OFFICIAL_QA_CSV_CORE_COLLECTION_COLD_RETURN_AND_NATIVE_READ",
@@ -5263,19 +5277,19 @@
       "inherited_stage": "K4",
       "inherited_route": "资料/对象/版本/检索待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; native FAQ JSON, exact alias lookup, fixed research references and original return. Service and synchronization remain unverified.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Pinned FAQ download and reader functions executed independently.",
+        "format_or_api_version": "WeKnora static FAQ JSON",
+        "version_basis": "Official commit c3786353b79b0541ebd5c37b40b6fbd905053ef6."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "7cb31471 release Core with subsequent source adapter; installed integration unverified"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -5304,22 +5318,75 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "faq_json_exact_alias_pinned_research_and_original_return",
+          "axis": "exchange",
+          "official_sources": ["weknora_official_faq_json"],
+          "requirement": "保留 FAQ 的原件、正例与反例、答案顺序及研究引用的固定版本。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "weknora_official_faq_pinned_research_cold",
+              "source_version": "Native repository FAQ JSON and UI-generated FAQ examples at WeKnora commit c3786353b79b0541ebd5c37b40b6fbd905053ef6.",
+              "target_source_patch_sha256": "01cec6487df90a3cacafef486030c7047635d82eca94b3555793b107a1e815e8",
+              "candidate_manifest_sha256": "c6cb4e08f471bb0e89ebbd732c547369d3d0a44a68bd6cd72fd3301f8054b988",
+              "consumer": "AAOS release Core 7cb, source FAQ CLI, formal research package and pinned native WeKnora reader. Staged entry checked independently.",
+              "restart": "Two graceful Core sessions. After saving a v2 draft, the research package still resolves the v1 answer and exact source.",
+              "export": "Both FAQ files return byte-identically and are accepted by the native reader.",
+              "loss_report": "Static JSON and exact questions or aliases. Service, vector ranking, edited return and synchronization are unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "weknora_official_faq_pinned_research_cold",
+              "source_version": "Native repository FAQ JSON and UI-generated FAQ examples at WeKnora commit c3786353b79b0541ebd5c37b40b6fbd905053ef6.",
+              "target_source_patch_sha256": "01cec6487df90a3cacafef486030c7047635d82eca94b3555793b107a1e815e8",
+              "candidate_manifest_sha256": "c6cb4e08f471bb0e89ebbd732c547369d3d0a44a68bd6cd72fd3301f8054b988",
+              "consumer": "AAOS release Core 7cb, source FAQ CLI, formal research package and pinned native WeKnora reader. Staged entry checked independently.",
+              "restart": "Two graceful Core sessions. After saving a v2 draft, the research package still resolves the v1 answer and exact source.",
+              "export": "Both FAQ files return byte-identically and are accepted by the native reader.",
+              "loss_report": "Static JSON and exact questions or aliases. Service, vector ranking, edited return and synchronization are unverified."
+            }
+          ],
+          "losses": "Two official JSON files with ten and two entries, preserving question roles and answer order."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "weknora_official_faq_pinned_research_cold",
+              "source_version": "Native repository FAQ JSON and UI-generated FAQ examples at WeKnora commit c3786353b79b0541ebd5c37b40b6fbd905053ef6.",
+              "target_source_patch_sha256": "01cec6487df90a3cacafef486030c7047635d82eca94b3555793b107a1e815e8",
+              "candidate_manifest_sha256": "c6cb4e08f471bb0e89ebbd732c547369d3d0a44a68bd6cd72fd3301f8054b988",
+              "consumer": "AAOS release Core 7cb, source FAQ CLI, formal research package and pinned native WeKnora reader. Staged entry checked independently.",
+              "restart": "Two graceful Core sessions. After saving a v2 draft, the research package still resolves the v1 answer and exact source.",
+              "export": "Both FAQ files return byte-identically and are accepted by the native reader.",
+              "loss_report": "Static JSON and exact questions or aliases. Service, vector ranking, edited return and synchronization are unverified."
+            }
+          ],
+          "losses": "Original JSON bytes returned. Edited JSON return remains unverified."
         },
         "external_aaos_external": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "weknora_official_faq_pinned_research_cold",
+              "source_version": "Native repository FAQ JSON and UI-generated FAQ examples at WeKnora commit c3786353b79b0541ebd5c37b40b6fbd905053ef6.",
+              "target_source_patch_sha256": "01cec6487df90a3cacafef486030c7047635d82eca94b3555793b107a1e815e8",
+              "candidate_manifest_sha256": "c6cb4e08f471bb0e89ebbd732c547369d3d0a44a68bd6cd72fd3301f8054b988",
+              "consumer": "AAOS release Core 7cb, source FAQ CLI, formal research package and pinned native WeKnora reader. Staged entry checked independently.",
+              "restart": "Two graceful Core sessions. After saving a v2 draft, the research package still resolves the v1 answer and exact source.",
+              "export": "Both FAQ files return byte-identically and are accepted by the native reader.",
+              "loss_report": "Static JSON and exact questions or aliases. Service, vector ranking, edited return and synchronization are unverified."
+            }
+          ],
+          "losses": "The native reader accepts both returns. Live server import remains unverified."
         },
         "aaos_external_aaos": {
           "state": "NOT_EXECUTED",
@@ -5332,7 +5399,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

@@ -1,11 +1,11 @@
 use rusqlite::{Connection, Result, params};
 
-// Keep this range aligned with han(). The derived index holds postings only.
-const HAS_HAN: &str = "'*[〇㐀-鿿豈-﫿𠀀-𲎯]*'";
+// Keep this range aligned with han(). U+F900 must stay a compatibility ideograph.
+const HAS_HAN: &str = "'*[〇㐀-鿿\u{f900}-﫿𠀀-𲎯]*'";
 use crate::knowledge::ACTIVE_KNOWLEDGE_SQL;
 
 fn han(c: char) -> bool {
-    matches!(c, '〇' | '㐀'..='鿿' | '豈'..='﫿' | '𠀀'..='𲎯')
+    matches!(c, '〇' | '㐀'..='鿿' | '\u{f900}'..='﫿' | '𠀀'..='𲎯')
 }
 
 fn initialized(conn: &Connection) -> Result<bool> {

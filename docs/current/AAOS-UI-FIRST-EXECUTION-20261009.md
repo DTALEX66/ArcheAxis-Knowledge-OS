@@ -5670,3 +5670,25 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 <a id="maxkb-qa-csv-selected-answer"></a>
 
 MaxKB 的官方中文模板含一个答案和四个替代问题。后继源码在实际 7cb release Core 将四题写入正式集合并链接到同一固定答案块。编辑 v2 后再存 v3，指定 v2 的返回只改变一个答案的语义。原 CSV 按原字节返回。原件和返回件均由固定的 MaxKB v2.10.7-lts 读取器实际读过，重导后冷开保留四条关系和 v2 正文。9 项定向测试、正式交换打包入口及帮助检查通过。该源码增量在 7cb 安装器封版后并入，MaxKB 服务、检索 API、XLSX 及实时同步待验。[官方模板](https://raw.githubusercontent.com/1Panel-dev/MaxKB/0fa9a0dae8850c1878f087f0d81c974c1d424b06/apps/knowledge/template/csv_template_zh-cn.csv) · [实际往返](../../.project-local/runs/be268a2d33/maxkb-qa-csv-final-core-1129/artifacts/receipt.json) · [打包入口](../../.project-local/runs/be268a2d33/maxkb-qa-stage-contract-1129/artifacts/receipt.json)
+
+### 2026-11-29 正式界面权威与编码检查
+
+<a id="viki-current-authority-recheck"></a>
+
+OpenViking 健康检查通过，实读项目记忆可定位 AAOS 历史。本次召回未找到 11 月 28 日的融合工作区及品牌决定。核对根入口、活动指针和 SUP-037／038，发现验证规范仍将五主题写作当前方案，已同步。现行前端目录树与 `7cb31471` 安装器来源和保留的双主题截图构建一致。`AAOS-2.svg` 与 Owner 原件逐字节一致。正式 HTTP 合同也补齐五个交换客户端示例的 `--workspace` 参数。[验证规范](../VERIFICATION_POLICY.md) · [交换命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#34-packaged-knowledge-exchange) · [原生工作台](#current-native-workbench-pin)
+
+对本地 `2c737e5a` 执行与 GitHub CI 一致的编码检查，报告两处错误。检查器现对 `AAOS-2.svg` 使用现行品牌规范的精确摘要，保留 Illustrator 导出的换行原样。中文搜索将兼容汉字的范围起点写为 Rust 转义，保持运行时字串和字符边界相同。架构检查还将 RemNote 的 Markdown 转义和 Wiki.js 的站内主页路由误识别为机器绝对路径，已分别采用字符转换与相对路径拼接。命名与正文字节以 Git 索引通过，架构、语言边界、格式和文档检查本地通过。GitHub 草稿 PR #320 仍在较旧的 `7e916b35`，本地安装器来源和后继源码均无精确 SHA 云端 CI。安装和回退沿既有实际候选回执。[品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) · [安装器实物与回退](#windows-7cb31471-install-and-rollback) · [GitHub PR](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/320)
+
+### 2026-11-29 当前知识进入 Windows 原生学习（J5／X8）
+
+<a id="native-successor-course-question-7cb"></a>
+
+同一 `7cb31471` WebView2 宿主和 Core 读取正式 MCP 使用过的公开间隔重复资料。旧课时的原引用仍固定在历史版本，提示明确显示后继修订。显式选中当前知识后，正式 `course.general` 形成新课时，原生页面渲染并创建对应学习题。首次探针先于界面写入观察到 404，原失败回执保留。重启同一隔离库后，新旧课时、来源摘要和唯一的新学习题均由原生流程读回。学习题绑定当前知识版本，接口未返回独立题目版本。此项验证版本消费和持久化，没有提交作答或调用学习模型。[原生回执](../../.project-local/runs/be268a2d33/x8-native-course-7cb-cold-r1/artifacts/native-learning.json) · [已验证安装物身份](#windows-7cb31471-install-and-rollback)
+
+### 2026-11-29 WeKnora FAQ 的研究引用与原件往返（J3／X6）
+
+<a id="weknora-faq-research"></a>
+
+官方原始 JSON 的 10 条 FAQ 和界面生成的 2 条示例经源码客户端进入实际 `7cb31471` release Core。用别名定位保修期限，研究结论保存原件摘要及 v1 答案块。源文档改存 v2 后重启，研究包仍引用 v1 并读回原 JSON。两条反例均为零匹配，两条正例分别返回 2 和 3 个有序答案。两份原件导出逐字节一致，上游原生 JSON 读入函数均可复读。8 项定向测试及独立打包入口通过。此增量属于封版后的源码，WeKnora 服务、向量排序、编辑回写和同步待验。[官方样本](https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/website-docs/sample-data/05-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98-FAQ%E5%AF%BC%E5%85%A5%E6%A0%B7%E4%BE%8B.json) · [实际回执](../../.project-local/runs/be268a2d33/weknora-faq-research-final-1129/artifacts/receipt.json) · [运行文件身份](../../.project-local/runs/be268a2d33/weknora-faq-research-final-1129/artifacts/runtime-manifest.json) · [打包入口](../../.project-local/runs/be268a2d33/weknora-faq-stage-contract-1129/artifacts/receipt.json)
+
+实际 Windows 随包解释器通过独立装配的新版交换入口，使用相同的 7cb Core 对原始 10 条 FAQ 完成导入、冷开定位固定答案、再冷开返回同哈希原件。三个 Core 进程均正常关停。该小体积装配复用旧安装包解释器与同一候选 Core，未重做 NSIS。[打包入口业务回执](../../.project-local/runs/be268a2d33/weknora-faq-staged-cli-7cb-r2-1129/artifacts/receipt.json)

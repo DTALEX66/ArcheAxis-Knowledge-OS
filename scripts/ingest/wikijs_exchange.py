@@ -175,7 +175,7 @@ def target_member(path, target, members, locales):
         route = route.strip("/") or "home"
         candidate = route if first in locales else locale + "/" + route
         if candidate in locales:
-            candidate += "/home"
+            candidate = posixpath.join(candidate, "home")
     else:
         candidate = posixpath.normpath(posixpath.join(posixpath.dirname(path), route))
         if not candidate.startswith(locale + "/"):

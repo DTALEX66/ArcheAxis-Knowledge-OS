@@ -223,7 +223,8 @@ def import_outline(call, path):
 
 
 def markdown_text(text):
-    return re.sub(r"([\\`*_{}\[\]<>#+.!|])", r"\\\1", " ".join(text.split()))
+    escapes = {character: "\\" + character for character in r"\`*_{}[]<>#+.!|"}
+    return " ".join(text.split()).translate(str.maketrans(escapes))
 
 
 def markdown_outline(call, title, source, documents, notes):

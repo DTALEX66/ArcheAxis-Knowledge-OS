@@ -1214,7 +1214,7 @@ Ordinary file import also accepts the ZIP through Core's archive conversion. It 
 
 ## 34. Packaged knowledge exchange
 
-The full backend configuration stages nine exchange clients inside the existing `shared` resource. From a Windows terminal, select the workspace database and use the format actions described in §§24, 27–30, 32, 33, 35, 37 and 38. The exchange launcher also accepts `--backend-root` before the format name to use an existing backend installation with this client. The following command imports an offline Notion export.
+The full backend configuration stages the registered exchange clients inside the existing `shared` resource. In a Windows terminal, set `$WorkspaceDb` to the database path when using the PowerShell examples. Pass `--workspace` before the format name. The launcher also accepts `--backend-root` in that position to select an existing backend installation. The following command imports an offline Notion export.
 
 ~~~bat
 start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" notion import "D:\Exports\Projects.zip"
@@ -1441,8 +1441,8 @@ Use the normal human Core session. The staging inventory registers the client un
 Use an exported, closed Logseq DB SQLite snapshot or Build EDN 65.22. The SQLite path invokes the operator-supplied official Logseq CLI using an isolated copy. Core stores the selected original and generated Build EDN individually. The projection supports pages, ordered blocks and observed checkbox, number and node-reference properties. An omitted native UUID stays unknown.
 
 ```powershell
-start-backend.cmd exchange logseq-db import .\Graph.sqlite --node $NodeExe --logseq-cli $OfficialCliMjs
-start-backend.cmd exchange logseq-db export --document $GraphIndexId --format original --output .\Returned.sqlite
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db import .\Graph.sqlite --node $NodeExe --logseq-cli $OfficialCliMjs
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format original --output .\Returned.sqlite
 ```
 
 The EDN path accepts `import .\Graph.edn` without Node. Use `--format edn` to recover the retained EDN. This client is registered for the next stage and keeps external CLI dependencies explicit. [Official command-line and Core evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return)
@@ -1452,8 +1452,8 @@ The EDN path accepts `import .\Graph.edn` without Node. Use `--format edn` to re
 Use the external capture and exact original question parameters already retained as Core Sources. The selected immutable knowledge version must anchor to the parameter Source. The helper validates the original parameter and capture bytes against the selected digests. Package and subcontent identity come from matching caller and capture claims.
 
 ```powershell
-start-backend.cmd exchange h5p-observation save --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId --capture-source $CaptureSourceId --capture-sha256 $CaptureSha
-start-backend.cmd exchange h5p-observation read --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId
+start-backend.cmd exchange --workspace $WorkspaceDb h5p-observation save --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId --capture-source $CaptureSourceId --capture-sha256 $CaptureSha
+start-backend.cmd exchange --workspace $WorkspaceDb h5p-observation read --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId
 ```
 
 The helper saves a local-only teaching observation. Read returns the external choice draft and captured answered event fields. Core marks the observation `not_scored`. Direct activity provider admission, player dependencies, verified xAPI statements and official grade or review scheduling use their existing contracts. [External observation evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-local-observation-record)
@@ -1463,8 +1463,8 @@ The helper saves a local-only teaching observation. Read returns the external ch
 Choose a local BookStack Portable ZIP with `data.json` and its archived files. The client preserves the original, reads the book, chapter and page hierarchy in native order, and binds recognized in-package references by object kind and ID. External attachments remain link metadata.
 
 ```powershell
-start-backend.cmd exchange bookstack import .\Export.zip
-start-backend.cmd exchange bookstack export --document $BookStackPageId --version 2 --output .\Returned.zip
+start-backend.cmd exchange --workspace $WorkspaceDb bookstack import .\Export.zip
+start-backend.cmd exchange --workspace $WorkspaceDb bookstack export --document $BookStackPageId --version 2 --output .\Returned.zip
 ```
 
 Select the import index or a version 1 source page for the original ZIP. The versioned path supports a plain-text edit inside an existing standalone HTML paragraph with source order, other members and link targets retained. The original preserves HTML that has no editable projection. BookStack application restore, wider editor coverage and live synchronization have separate acceptance. [Windows Core and public export evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-portable-zip-demo)
@@ -1474,14 +1474,14 @@ Select the import index or a version 1 source page for the original ZIP. The ver
 Choose a bounded Wiki.js 3 Markdown file tree with language-prefixed paths such as `en/admin/general.md`. The importer keeps exact original files, recognizes supported front matter and resolves in-tree links and attachments from the archived paths.
 
 ```powershell
-start-backend.cmd exchange wikijs import .\WikiStorage
-start-backend.cmd exchange wikijs export --document $WikiStorageIndexId --output .\ReturnedWikiStorage
+start-backend.cmd exchange --workspace $WorkspaceDb wikijs import .\WikiStorage
+start-backend.cmd exchange --workspace $WorkspaceDb wikijs export --document $WikiStorageIndexId --output .\ReturnedWikiStorage
 ```
 
 The original file tree returns in a new directory by its pinned index. A selected plain Markdown revision can be returned with its original YAML, file path and reference destinations.
 
 ```powershell
-start-backend.cmd exchange wikijs export --document $WikiStorageIndexId --page-document $WikiPageDocumentId --version 2 --output .\RevisedWikiStorage
+start-backend.cmd exchange --workspace $WorkspaceDb wikijs export --document $WikiStorageIndexId --page-document $WikiPageDocumentId --version 2 --output .\RevisedWikiStorage
 ```
 
 Use both page and version arguments for a selected saved revision. The source profile retains the file structure and does not reconstruct database-specific properties, permissions, Gallery rendering or synchronized access. [Official tree](AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-v3-official-storage-roundtrip) · [Selected revision](AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-selected-version-return)
@@ -1491,8 +1491,8 @@ Use both page and version arguments for a selected saved revision. The source pr
 Use a local BlockSuite workspace snapshot ZIP with supported version 2 page and workspace metadata. The client retains the original ZIP, projects native block IDs and order, and connects the supported image and page references to the indexed targets.
 
 ```powershell
-start-backend.cmd exchange affine import .\BlockSuiteSnapshot.zip
-start-backend.cmd exchange affine export --document $AffineIndexId --output .\ReturnedSnapshot.zip
+start-backend.cmd exchange --workspace $WorkspaceDb affine import .\BlockSuiteSnapshot.zip
+start-backend.cmd exchange --workspace $WorkspaceDb affine export --document $AffineIndexId --output .\ReturnedSnapshot.zip
 ```
 
 The default return is the recorded original archive. The current source command can also return a saved page revision with one plain paragraph change. Select the imported **page** ID and a saved version at least 2. The command requires the original source, page title, block order, formatting and references to remain consistent.
@@ -1536,3 +1536,15 @@ start-backend.cmd exchange --workspace $WorkspaceDb maxkb export --document $Que
 ```
 
 The edited return preserves the questions, section titles and answer order. It re-encodes the CSV when an answer changes. The official v2.10.7-lts reader consumed the resulting CSV. Live server writeback, retrieval and XLSX have separate acceptance. [MaxKB exchange evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#maxkb-qa-csv-selected-answer)
+
+## 57. WeKnora FAQ JSON
+
+Import the JSON from the WeKnora FAQ example or a file using the same array of FAQ entries. The import returns the ID of the FAQ document. Lookup searches version 1 by an exact standard or alternate question. It returns the ordered answer candidates and their fixed document and block IDs. Disabled entries and entries listing the input as a negative question are skipped.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb weknora import .\FAQ.json
+start-backend.cmd exchange --workspace $WorkspaceDb weknora lookup --document $FaqDocumentId --question "质保多长时间"
+start-backend.cmd exchange --workspace $WorkspaceDb weknora export --document $FaqDocumentId --output .\ReturnedFAQ.json
+```
+
+Use the returned block reference and the import's source ID and digest to cite an answer in a research document. Export writes the original bytes to a new file. The source client and its staged entry are verified. Service search, edited return, sync and installation of this client have separate acceptance. [Runtime evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#weknora-faq-research)

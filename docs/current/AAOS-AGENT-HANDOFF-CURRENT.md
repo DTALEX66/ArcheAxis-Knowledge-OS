@@ -1,6 +1,6 @@
 # AAOS 当前接续导航：人类＋AI＋双侧连接
 
-正式客户端沿 [SUP-037 融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。两项决定均为 11 月 28 日。OpenViking 的 AAOS 项目事件在本次核对时列到 11 月 22 日。展示当前界面时，从[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)和[融合工作区验收](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate)核对实际启动的宿主及其构建身份。
+正式客户端沿 [SUP-037 融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。两项决定均为 11 月 28 日。OpenViking 可查询项目历史，按现行决定[核对召回内容](AAOS-UI-FIRST-EXECUTION-20261009.md#viki-current-authority-recheck)。展示当前界面时，从[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)和[融合工作区验收](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate)核对实际启动的宿主及其构建身份。
 
 当前前端树的双主题画面见[工作台及生产构建回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes)。新版 `0.1.00` 宿主的实际 WebView2 画面和固定版本读取见[原生回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin)。
 

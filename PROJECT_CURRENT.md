@@ -2,7 +2,7 @@
 
 正式前端采用融合 AionUi、DeepTutor 与 OpenMAIC 的工作区，支持统一暗黑和纯白。标题栏采用 Owner 指定的最新版横版矢量标志。[当前工作台双主题实图](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes) · [新版 Windows 原生实图和读取](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin) · [融合工作区实现](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry) · [品牌源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)
 
-同一知识修订已沿正式 MCP 消费并冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
+同一知识修订已由正式 MCP 与 Windows 原生学习工作区消费，并通过冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [原生课时与学习题](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-successor-course-question-7cb) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
 
 运行中撤回云端材料模型绑定后，迟到结果未发布。第 08 页和第 12 页实践反馈均实测浏览器失回执后只读回原记录。新版 Core、Windows 宿主和离线后端增量已生成。[迟到云结果](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#cloud-material-withdraw-late-response) · [新版 Core、反馈恢复与可用增量](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#x7-current-core-feedback-recovery)
 
@@ -11,6 +11,8 @@
 中文检索命中的当前知识经授权用于本地模型回答，冷开可读回。RAGFlow 官方模板可返回原 JSON 和静态画布。[本地回答](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-search-local-answer) · [RAGFlow 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#ragflow-direct-workflow-file)
 
 Anytype 官方样本的普通段落可按保存的版本返回，原包、其他成员和笔记关系均可核对。[AnyBlock 编辑往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#anyblock-selected-paragraph-return)
+
+WeKnora 官方 FAQ 已接通原件导入、固定版本的研究引用与字节一致的返回。[FAQ 研究实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#weknora-faq-research) · [兼容矩阵](docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)
 
 融合前端通过 A0 的 13 个视口与实际阅读交互。标准 EPUB 3 样本通过正文、目录、定位和冷开检索。[浏览器门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate) · [EPUB 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#epub-official-body-and-toc)
 
