@@ -35,6 +35,20 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "apple_notes_public_unencrypted_note_data_fixtures": {
+      "url": "https://github.com/threeplanetssoftware/apple_cloud_notes_parser/tree/4754a2b62686570cca46690d101079e80cf6ae66/spec/data/exported_blobs",
+      "boundary": "Published selected Apple Notes protobuf test records. The upstream author test assigns the iOS 16 profile to the link and emoji cases. Apple native app and whole backup were not run.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "PUBLISHED_NATIVE_RECORD_FIXTURES_AND_WIRE_SCHEMA",
+      "execution": "FIXED_PUBLIC_RECORD_VALIDATION"
+    },
+    "feishu_docx_v1_list_public_example": {
+      "url": "https://open.larkenterprise.com/document/server-docs/docs/docs/docx-v1/document/list",
+      "boundary": "Published Docx v1 list-blocks response example; whole JSON obtained from a public mirror and root plus child order rechecked in the actual official page. Official SDK pinned at 2bff3fbf434a9b6514fc882f7e4bc36ade355bcf.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "PUBLIC_OFFICIAL_RESPONSE_EXAMPLE_CROSSCHECKED",
+      "execution": "ISOLATED_FILE_NO_AUTHENTICATED_REQUEST"
+    },
     "docmost_official_html_export_reader_098": {
       "url": "https://github.com/docmost/docmost/blob/ac6ef60473403cbd519045cbd6046e2e8145e6f6/apps/server/src/integrations/export/export.service.ts",
       "boundary": "Official Docmost 0.98.0 exporter and HTML reader executed locally. Two isolated records use public Docmost personal space documentation; page IDs, dates, hierarchy and links are fixture values.",
@@ -387,6 +401,20 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "apple_notes_public_native_link_unicode_research",
+      "kind": "APPLE_NOTE_DATA_CORE_PINNED_RESEARCH_AND_EXACT_ORIGINAL",
+      "receipt": ".project-local/runs/be268a2d33/apple-notes-public-native-cold-1129/artifacts/isolated-readback-verification.json",
+      "sha256": "0956656ed472f6ca38f36b576b781dd2e9a801a0f0ff7929ccb1a17821ceab85",
+      "qualification": "Public native Apple Notes records project style spans, HTTP links and UTF-16 supplementary characters. Original bytes and cold research references verified. Both probe diagnostics and the independent logical readback preserved."
+    },
+    {
+      "id": "feishu_docx_list_root_text_links_research_cold",
+      "kind": "DOCX_RESPONSE_CORE_ORDERED_TEXT_AND_FIXED_RESEARCH",
+      "receipt": ".project-local/runs/be268a2d33/feishu-docx-v1-exchange-core-1129/artifacts/receipt.json",
+      "sha256": "cc4ef05be8b1609839ebe368b80e6432f33890625c41a52ae8102e16f3f81246",
+      "qualification": "Exact 7cb Core retains root and four children, safe hyperlink, original response and fixed research. The saved page returns Markdown and exact JSON. Derived partial pages retain missing IDs and cursors."
+    },
     {
       "id": "docmost_html_page_tree_selected_version_research_cold",
       "kind": "OFFICIAL_GENERATED_HTML_ZIP_CORE_COLD_RESEARCH_AND_NATIVE_READ",
@@ -4787,19 +4815,19 @@
       "inherited_stage": "K4",
       "inherited_route": "官方 API、租户/文档权限待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; offline Feishu Docx v1 list-blocks sample and its Page/Text links. Live authentication, more block types, pagination calls and write-back remain unverified.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official example displayed in the public developer documentation; complete JSON sourced via its checked public mirror.",
+        "format_or_api_version": "Docx v1 list-blocks JSON",
+        "version_basis": "Official Docx v1 documentation and pinned SDK definitions; no live tenant."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "7cb release Core with later source and staged CLI; installer has separate acceptance"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -4828,17 +4856,61 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "docx_page_ordered_text_links_and_fixed_original",
+          "axis": "exchange",
+          "requirement": "Retain response identity, ordered readable text, link destinations and incomplete pagination boundaries.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "feishu_docx_v1_list_public_example"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "feishu_docx_list_root_text_links_research_cold",
+              "source_version": "Feishu / Lark Docx v1 published list-document-block response example with fixed SDK model definitions.",
+              "target_source_patch_sha256": "96a94a3a7097c4e809403721bab5eabc7960d1ee1377af6955b18363939a5ec3",
+              "candidate_manifest_sha256": "adb67a93730378f6ff20184b731db810662fd1021928f3ffef7d0d99dedfd41e",
+              "consumer": "Exact 7cb Windows Core with a research document, Markdown reader and independently staged CLI.",
+              "restart": "After editing a local v2 draft, a new Core process reads the original response and the same fixed research block.",
+              "export": "Fixed imported version returns identical JSON or link-bearing Markdown. Export of edited version is rejected.",
+              "loss_report": "One Page root and four Text children; derived partial-page inputs exercise unresolved boundaries. Headings, tables, real fetching, full native return and tenant-scoped writes unverified."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "feishu_docx_list_root_text_links_research_cold",
+              "source_version": "Feishu / Lark Docx v1 published list-document-block response example with fixed SDK model definitions.",
+              "target_source_patch_sha256": "96a94a3a7097c4e809403721bab5eabc7960d1ee1377af6955b18363939a5ec3",
+              "candidate_manifest_sha256": "adb67a93730378f6ff20184b731db810662fd1021928f3ffef7d0d99dedfd41e",
+              "consumer": "Exact 7cb Windows Core with a research document, Markdown reader and independently staged CLI.",
+              "restart": "After editing a local v2 draft, a new Core process reads the original response and the same fixed research block.",
+              "export": "Fixed imported version returns identical JSON or link-bearing Markdown. Export of edited version is rejected.",
+              "loss_report": "One Page root and four Text children; derived partial-page inputs exercise unresolved boundaries. Headings, tables, real fetching, full native return and tenant-scoped writes unverified."
+            }
+          ],
+          "losses": "One published Page/Text response and derived incomplete-page inputs. Original opaque content retained."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "feishu_docx_list_root_text_links_research_cold",
+              "source_version": "Feishu / Lark Docx v1 published list-document-block response example with fixed SDK model definitions.",
+              "target_source_patch_sha256": "96a94a3a7097c4e809403721bab5eabc7960d1ee1377af6955b18363939a5ec3",
+              "candidate_manifest_sha256": "adb67a93730378f6ff20184b731db810662fd1021928f3ffef7d0d99dedfd41e",
+              "consumer": "Exact 7cb Windows Core with a research document, Markdown reader and independently staged CLI.",
+              "restart": "After editing a local v2 draft, a new Core process reads the original response and the same fixed research block.",
+              "export": "Fixed imported version returns identical JSON or link-bearing Markdown. Export of edited version is rejected.",
+              "loss_report": "One Page root and four Text children; derived partial-page inputs exercise unresolved boundaries. Headings, tables, real fetching, full native return and tenant-scoped writes unverified."
+            }
+          ],
+          "losses": "Exact returned JSON and reader Markdown for fixed v1. No live API write-back."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -4856,7 +4928,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {
@@ -5752,19 +5824,19 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "授权导出与附件保全待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL; individual unencrypted note-data records retain body, supported styles, links and exact original bytes. Native Apple app, whole NoteStore, real attachment binary handling and sync remain unverified.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Public native record fixtures from the parser author's tests, labeled iOS 16 by the fixture tests; no native Apple Notes runtime.",
+        "format_or_api_version": "Apple Notes individual note-data Protobuf, observed wire version 0",
+        "version_basis": "Publisher commit 4754a2b62686570cca46690d101079e80cf6ae66. Exact fixtures carry four link spans and supplementary-character samples."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "release_label": "0.1.00",
+        "qualification": "7cb release Core with later source adapter; Windows installer has separate qualification"
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -5793,17 +5865,61 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "unencrypted_record_utf16_links_and_fixed_research",
+          "axis": "exchange",
+          "requirement": "Preserve original selected note data and decode linked text and its UTF-16 style ranges.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "apple_notes_public_unencrypted_note_data_fixtures"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "apple_notes_public_native_link_unicode_research",
+              "source_version": "Two native note-data fixtures at fixed external parser commit 4754a2b62686570cca46690d101079e80cf6ae66.",
+              "target_source_patch_sha256": "4c334782a486a3a01b8c225418e2aebb11f5d435bd5387b54c96969540a17822",
+              "candidate_manifest_sha256": "4419adfe3b7d229dd33602be57972b34ba4e9cb775e72e0276f16d5163199c34",
+              "consumer": "Release 7cb Core and its research package plus general Markdown export, using isolated public fixture copy.",
+              "restart": "New Core processes read v1 and v2, fixed research and the same source. Independently checked data equality for 37 SQL tables across the final read-only pass.",
+              "export": "Both native source blobs returned exactly. Current AAOS reading Markdown retains the link; no edited native blob written.",
+              "loss_report": "Only public link and emoji records, no actual attachment binary, entire backup, private unlock, native GUI or live sync."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "apple_notes_public_native_link_unicode_research",
+              "source_version": "Two native note-data fixtures at fixed external parser commit 4754a2b62686570cca46690d101079e80cf6ae66.",
+              "target_source_patch_sha256": "4c334782a486a3a01b8c225418e2aebb11f5d435bd5387b54c96969540a17822",
+              "candidate_manifest_sha256": "4419adfe3b7d229dd33602be57972b34ba4e9cb775e72e0276f16d5163199c34",
+              "consumer": "Release 7cb Core and its research package plus general Markdown export, using isolated public fixture copy.",
+              "restart": "New Core processes read v1 and v2, fixed research and the same source. Independently checked data equality for 37 SQL tables across the final read-only pass.",
+              "export": "Both native source blobs returned exactly. Current AAOS reading Markdown retains the link; no edited native blob written.",
+              "loss_report": "Only public link and emoji records, no actual attachment binary, entire backup, private unlock, native GUI or live sync."
+            }
+          ],
+          "losses": "Two public Apple Notes wire records, with links, bold and other observed text marks."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "apple_notes_public_native_link_unicode_research",
+              "source_version": "Two native note-data fixtures at fixed external parser commit 4754a2b62686570cca46690d101079e80cf6ae66.",
+              "target_source_patch_sha256": "4c334782a486a3a01b8c225418e2aebb11f5d435bd5387b54c96969540a17822",
+              "candidate_manifest_sha256": "4419adfe3b7d229dd33602be57972b34ba4e9cb775e72e0276f16d5163199c34",
+              "consumer": "Release 7cb Core and its research package plus general Markdown export, using isolated public fixture copy.",
+              "restart": "New Core processes read v1 and v2, fixed research and the same source. Independently checked data equality for 37 SQL tables across the final read-only pass.",
+              "export": "Both native source blobs returned exactly. Current AAOS reading Markdown retains the link; no edited native blob written.",
+              "loss_report": "Only public link and emoji records, no actual attachment binary, entire backup, private unlock, native GUI or live sync."
+            }
+          ],
+          "losses": "Exact original records. The general AAOS reading export preserves the selected visible hyperlink."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -5821,7 +5937,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

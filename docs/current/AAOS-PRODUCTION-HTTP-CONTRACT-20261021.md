@@ -1594,3 +1594,26 @@ start-backend.cmd exchange --workspace $WorkspaceDb docmost export --document $D
 ```
 
 Omit both `--page` and `--version` for the exact original. The edited return accepts one plain-text edit to an existing standalone HTML paragraph and keeps the other archive members. Docmost service import, media decoding, rich editing and synchronization have separate acceptance. [Docmost verification](AAOS-UI-FIRST-EXECUTION-20261009.md#docmost-official-html-export-tree)
+
+## 62. Feishu Docx v1 list-blocks response
+
+Import a saved successful Feishu Docx v1 JSON response containing Page and Text blocks. The projection preserves child order, safe text links and the response's page boundary. Unresolved parent or child IDs stay visible, and incomplete metadata remains attached to the imported document.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb feishu import .\SavedBlocks.json
+start-backend.cmd exchange --workspace $WorkspaceDb feishu export --document $BlocksDocumentId --format original --output .\Returned.json
+start-backend.cmd exchange --workspace $WorkspaceDb feishu export --document $BlocksDocumentId --format markdown --output .\Reading.md
+```
+
+Both formats use the imported fixed version. A local edit can be saved in AAOS; Feishu source changes and live pagination have separate acceptance. [Feishu verification](AAOS-UI-FIRST-EXECUTION-20261009.md#feishu-docx-list-blocks-return)
+
+## 63. Apple Notes selected note-data record
+
+Use a previously extracted, unencrypted Apple Notes note-data Protobuf record. The saved document retains the original record, readable text, supported marks and HTTP links. Embedded-object identifiers can be carried as metadata. The exchange works on one selected record.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb apple-notes import .\NoteRecord.bin
+start-backend.cmd exchange --workspace $WorkspaceDb apple-notes export --document $NoteDocumentId --output .\ReturnedRecord.bin
+```
+
+The export returns the original native bytes. Ordinary AAOS reading exports retain supported links. Importing an entire Notes database, decoding external attachment bytes and writing to the Notes app have separate acceptance. [Apple Notes verification](AAOS-UI-FIRST-EXECUTION-20261009.md#apple-notes-selected-public-record)

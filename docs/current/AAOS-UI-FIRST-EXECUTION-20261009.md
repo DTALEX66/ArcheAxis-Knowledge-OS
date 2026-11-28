@@ -5758,3 +5758,15 @@ RemNote 的公开课件可匿名预览，正式保存入口跳往个人卡片队
 <a id="windows-backend-exchange-overlay-cc636d1d"></a>
 
 首个 7cb 后端清单 `1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004` 可直接用本累计增量。以 `cc636d1d` 装配六项新增客户端及三项替换文件，目标清单 17,858 项。ZIP 为 942,069 字节，SHA-256 `5cc2516071908d90e99ed9f2464dadba4e1a338a750dd0f1bb033d534fe79a4b`。实际随包 Windows 解释器载入全部注册入口，再由增量中的 Capacities 客户端和 7cb Core 冷开回送所选 v2，与先前通过官方结构校验的 972 字节文件一致。Core 正常退出，产前和产后未触发容量限制。Windows 安装器仍使用独立的 7cb 验收。[累计增量 ZIP](../../.project-local/runs/be268a2d33/release-exchange-7cb-cc636d1d-1129/artifacts/delivery/AAOS-Backend-Windows-x64-7cb31471-to-cc636d1d-exchange-update.zip) · [基线、校验及冷开回执](../../.project-local/runs/be268a2d33/release-exchange-7cb-cc636d1d-1129/artifacts/offline-update.json)
+
+### 2026-11-29 飞书 Docx v1 有序块及原件回读（J3／X6）
+
+<a id="feishu-docx-list-blocks-return"></a>
+
+采用飞书官方页面公开的列块响应示例。完整 JSON 由公共镜像取得，根块和子块顺序在官方页面重验，并对照固定 SDK。7cb Core 保存根页及四个有序正文块和内联链接，正式研究引用首个正文块与原件。派生的分页样本实际保留游标、缺失父块及后续子块的边界。保存本地 v2 后，冷开按固定 v1 返回相同 JSON 和带链接的 Markdown；尝试选本地 v2 回送被拒绝。以随包解释器单独装配的入口亦由同一 Core 实际读回。此范围是公开样例与派生分页，租户登录、线上 API、标题和表格以及同步待验。[官方接口](https://open.larkenterprise.com/document/server-docs/docs/docs/docx-v1/document/list) · [Core 实测](../../.project-local/runs/be268a2d33/feishu-docx-v1-exchange-core-1129/artifacts/receipt.json) · [打包入口](../../.project-local/runs/be268a2d33/feishu-docx-v1-exchange-staged-1129/artifacts/receipt.json)
+
+### 2026-11-29 Apple Notes 公开原生记录保全（J3／X6）
+
+<a id="apple-notes-selected-public-record"></a>
+
+采用第三方解析器作者发布的两份 Apple Notes 原生记录样本，上游测试标为 iOS 16。7cb Core 实际保存四段链接、Unicode 表情及其样式，研究引用固定在包含带格式超链接的 v1 段落。两份压缩原件重启后均逐字节返回，当前 AAOS 阅读导出保留链接。首次探针多传了通用 Markdown 接口不支持的参数；后继读取拿到 Markdown 后，物理库字节比较不相等，独立只读复核确认前后全部 37 张表数据一致。原回执保留。实证范围为单条未加密记录的正文、链接与原件，整库、实际附件字节、Apple Notes 原生应用和同步待验。[公开原生样本](https://github.com/threeplanetssoftware/apple_cloud_notes_parser/tree/4754a2b62686570cca46690d101079e80cf6ae66/spec/data/exported_blobs) · [独立复核](../../.project-local/runs/be268a2d33/apple-notes-public-native-cold-1129/artifacts/isolated-readback-verification.json) · [Apple 原生导出说明](https://support.apple.com/guide/notes/import-export-and-print-notes-not201900c07/4.13/mac/26)

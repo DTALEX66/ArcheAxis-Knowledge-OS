@@ -23,7 +23,8 @@ def test_exchange_is_a_runnable_bundled_resource(tmp_path):
     command = [sys.executable, "-I", "-B", str(app)]
     check = subprocess.run([*command, "--check-runtime"], cwd=tmp_path, capture_output=True, text=True, check=True)
     assert check.stdout.split() == [
-        "affine", "anki", "anytype", "appflowy", "bear", "bookstack", "capacities", "confluence", "dify", "docmost", "evernote", "fastgpt", "git", "h5p-observation", "joplin",
+        "affine", "anki", "anytype", "apple-notes", "appflowy", "bear", "bookstack", "capacities", "confluence",
+        "dify", "docmost", "evernote", "fastgpt", "feishu", "git", "h5p-observation", "joplin",
         "logseq", "logseq-db", "maxkb", "notion", "obsidian",
         "onenote", "outline", "ragflow", "remnote", "roam", "siyuan", "tana", "trilium", "weknora", "wikijs", "zotero",
     ]
