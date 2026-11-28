@@ -3,23 +3,28 @@
 from __future__ import annotations
 
 import argparse
-from copy import copy
-from io import BytesIO
 import json
 import ntpath
-from pathlib import Path, PurePosixPath, PureWindowsPath
 import posixpath
 import re
 import stat
 import sys
+from copy import copy
+from io import BytesIO
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote, unquote, urlsplit
 from zipfile import BadZipFile, ZipFile
 
 from markdown_it import MarkdownIt
 
-from scripts.ingest.obsidian_vault import CoreError, DOCUMENTS, digest, markdown_bytes, original_bytes
+from scripts.ingest.obsidian_vault import (
+    DOCUMENTS,
+    CoreError,
+    digest,
+    markdown_bytes,
+    original_bytes,
+)
 from shared import core_client
-
 
 SCHEMA = "archeaxis.outline-markdown-zip/v1"
 MAX_ZIP = 4 * 1024 * 1024

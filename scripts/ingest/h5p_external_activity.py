@@ -32,7 +32,6 @@ from urllib.parse import quote, urlsplit
 
 from shared import core_client
 
-
 RECORDS = "/api/v2/teaching/records"
 SCHEMA = "archeaxis.h5p-external-multichoice/v1"
 ANSWERED = "http://adlnet.gov/expapi/verbs/answered"

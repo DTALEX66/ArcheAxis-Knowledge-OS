@@ -304,6 +304,13 @@
   },
   "aaos_observations": [
     {
+      "id": "windows_48d6_installed_outline_logseq_db_and_h5p_observation",
+      "kind": "INSTALLED_EXCHANGE_AND_COLD_READBACK",
+      "receipt": ".project-local/runs/be268a2d33/installed-48d6-exchange-1128/artifacts/guest-receipts/installed-business.json",
+      "sha256": "2eade0d233fa2da4f9bbb4153d6a449b4efbf8afba0a58421aad1d29b38690cf",
+      "qualification": "Fresh isolated e389 installation with the exact 48d6 Windows update. The installed launcher imported and exported Outline and Logseq DB Build EDN, saved and reopened a local H5P observation, and cold-read four originals. External Logseq SQLite converter and H5P player retain separately observed evidence."
+    },
+    {
       "id": "logseq_db_native_sqlite_build_edn_core_return",
       "kind": "LOGSEQ_DB_OFFICIAL_SQLITE_BUILD_EDN_CORE_AND_NATIVE_RETURN",
       "receipt": ".project-local/runs/be268a2d33/x6-logseq-db-exchange-20261128/receipt.json",
@@ -3278,7 +3285,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "The exact 7bca Windows Core and independently pinned source adapter. The 7bca package manifest binds the Core. Outline enters the next staging run."
+        "qualification": "The exact 7bca Windows Core and pinned adapter were exercised. Isolated Windows 48d6 installation also imported and returned an edited official Outline ZIP."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5897,7 +5904,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "Fixed Windows 7bca Core and pinned source adapter. The 5242 manifest binds the unchanged Core. The adapter is registered for the next production stage."
+        "qualification": "Fixed 7bca Core and source adapter for official SQLite conversion. The isolated 48d6 installed launcher also imported and returned Build EDN with cold typed readback."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [

@@ -7,7 +7,6 @@ import pytest
 
 from scripts.ingest import logseq_db_exchange as exchange
 
-
 TOP = "10000000-0000-4000-8000-000000000001"
 ABSENT = "10000000-0000-4000-8000-000000000002"
 SOURCE = br'''

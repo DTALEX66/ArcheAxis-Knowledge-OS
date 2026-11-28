@@ -5384,3 +5384,11 @@ Windows `693235d8` 的实际 Release Core 与确切源码适配器导入 Tana �
 用正式 Core 以本地教学观察保存同一份 H5P 原单选题的选择草稿与外部播放器捕获的作答。题目参数与捕获分别保存为固定 Source，知识版本沿准确的题目原件锚点。再次保存同一观察返回重复。冷重开取回适合外部播放器续做的原选项和外部 `answered` 的 1/1 分值，Core 观察状态为 `not_scored`。切换资料版本不能读取原观察，捕获摘要不一致时写入被拒，本地记录不能走公开导出。该样本另将原 H5P 包重算 SHA，核对原子题 ID 和参数。读回工具验证 Core 的源字节，包和子题身份使用调用者与捕获中的一致声明。
 
 捕获是外部作答投影。正式 H5P provider 状态、完整 xAPI 存储、LRS、学员能力评分及 FSRS 均沿各自现行合同。历史实测只记录 1 条本地教学观察，没有产生新的活动、评分尝试或复习事件。[Core 冷读回执](../../.project-local/runs/be268a2d33/h5p-core-product-observation-1128/artifacts/external-observation.json)
+
+### 2026-11-28 48d6 后端离线包及同一隔离安装验收（J3／J5／J6／X6）
+
+<a id="windows-installed-48d6-exchange"></a>
+
+本地 `48d6c18a` 更新包为 8,702,603 字节，SHA-256 `554412f3bf24459ca5ccb88cf1130862b2d5482b6192d9f08cd8d2ed6d2db530`。以固定 f405 完整 ZIP 在内存中重建，独立读回 17,846 个运行文件。重建完整 ZIP 为 671,613,288 字节，SHA-256 `de59288b67d77628e25595c4114ce6a6be6b03fbdeeb6b369b03fddaa60337a2`。另外核对了 5242 基线到该目标的两项新增和一项替换计划。Logseq SQLite 转换使用操作者显式提供的官方 CLI。H5P 文件与播放器由外部活动另行提供。[本地后端更新包](../../.project-local/runs/be268a2d33/offline-48d6-backend-update/artifacts/delivery/AAOS-Backend-0.6.14-Windows-x64-48d6c18a-update.zip) · [全包回执](../../.project-local/runs/be268a2d33/offline-48d6-backend-update/artifacts/rebuilt-and-verified.json)
+
+新的 Windows Sandbox 静默安装 e389 后应用同一后端候选的 46 个差异文件。六次已安装后台命令均正常退出。Outline 官方 ZIP 导入 8 页，编辑返回时只有选定成员改变，重开时看见第 2 版和原父子关系。Logseq 官方 Build EDN 读入 4 块，查询勾选项和数值属性，冷开原件与返回 EDN 字节一致。H5P 外部观察从已安装命令保存并取回草稿和外部 1/1，Core 状态为 `not_scored`。冷开还核对了四份 Source 原字节。隔离实例结束，未开启产品窗口。正式 NSIS 仍是 e389。[实装回执](../../.project-local/runs/be268a2d33/installed-48d6-exchange-1128/artifacts/installed-exchange.json) · [业务回执](../../.project-local/runs/be268a2d33/installed-48d6-exchange-1128/artifacts/guest-receipts/installed-business.json)

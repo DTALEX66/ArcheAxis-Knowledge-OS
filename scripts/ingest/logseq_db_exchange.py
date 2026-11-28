@@ -4,19 +4,18 @@ from __future__ import annotations
 
 import argparse
 import json
-from math import isfinite
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from math import isfinite
+from pathlib import Path
 from urllib.parse import quote
 from uuid import UUID
 
-from scripts.ingest.obsidian_vault import CoreError, DOCUMENTS, digest, original_bytes
+from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, digest, original_bytes
 from shared import core_client
-
 
 SCHEMA = "archeaxis.logseq-db-build-edn/v1"
 NATIVE_SCHEMA = {":major": 65, ":minor": 22}
