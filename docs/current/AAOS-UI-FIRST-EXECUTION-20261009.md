@@ -5640,3 +5640,7 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 新版 release Core 与同一正式前端树在 Chromium 实测原来报 422 的第 08 页入口。草稿保存返回 200，创建反馈返回 201 后，测试桥接丢弃成功回执。完全重开浏览器上下文后，重试只读回原文和同一记录 ID，清除待确认草稿，无第二次 POST。记录 10→11，父记录和样本源库不变，仍未评分。Core 正常退出。此项使用模拟 Tauri 传输。[第 08 页实测](../../.project-local/wt/a0/.project-local/a0/real-x7-feedback-22bed6e131/receipt.json)
 
 基于已核 02e 后端的离线增量可下载。ZIP 为 8,520,965 字节，替换 14 项，新增 2 项，目标清单 17,852 项。逐一解压校验差异成员与清单摘要。更新包含新版 Core、已打包的 AnyBlock 命令和 RAGFlow 静态交换。适用基线为 02e 后端清单 `3848020875573aef96bbb1a6450656353db4820154fa4c6131d588e56f2d1750`。此 ZIP 对应独立后端，Windows 安装器走独立验收。[离线增量](../../.project-local/runs/be268a2d33/release-x7-exchange-overlay-7cb31471-r2/artifacts/delivery/AAOS-Backend-Windows-x64-02e518cf-to-7cb31471-update.zip) · [核验回执](../../.project-local/runs/be268a2d33/release-x7-exchange-overlay-7cb31471-r2/artifacts/offline-update.json)
+
+<a id="current-native-workbench-pin"></a>
+
+本地新版宿主实际启动同候选 Core 及 WebView2，使用 manifest `1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004`。工作台搜索返回月相笔记 v1，保存 v2 后点击同一原结果，实际读到 v1 的原正文和 SHA。WebView2 从当前资源读回 `AAOS-2.svg` 18,083 字节，与 Owner 母版的 SHA-256 一致。宿主与 Core 正常退出。该记录覆盖新版原生宿主的固定版本读取，最新完整安装和回退仍需实测。[原生窗口](../../.project-local/runs/be268a2d33/workbench-native-7cb31471/artifacts/observed/workbench-native-pinned-v1.png) · [WebView2 和 Core 回执](../../.project-local/runs/be268a2d33/workbench-native-7cb31471/artifacts/observed/receipt.json)
