@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "tana_editable_tif21_project_pinned": {
+      "url": "https://github.com/tanainc/tana-import-tools/blob/f334dbb829a33787e4292e3ad10638d28d4449ff/samples/tif2/project.tif.json",
+      "boundary": "The official Tana repository's editable TIF 2.1 project example, pinned with its TypeScript definition.",
+      "observed_on": "2026-11-28",
+      "evidence_kind": "OFFICIAL_PUBLIC_FIXTURE_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "bear_v2_backup_ob_importer_sample": {
       "url": "https://github.com/obsidianmd/obsidian-importer/blob/fa9444a188459f227b07ec121ad03d26bd6b301a/tests/bear/backup-2.bear2bk",
       "boundary": "A fixed .bear2bk fixture in the official Obsidian Importer repository, with note property records, duplicate note UUIDs, attachments, trash and encrypted custody.",
@@ -282,6 +289,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "tana_tif21_official_sample_core_exchange",
+      "kind": "TANA_OFFICIAL_TIF21_TYPED_SOURCE_AND_PLAIN_LEAF_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/tana-tif21-core-r2/artifacts/tana-proof.json",
+      "sha256": "5374d3b08213650b89c9142cc0d64f8db94885c553c2f53c87a8678ea30352b1",
+      "qualification": "The exact source client read a fixed official editable TIF 2.1 example against the 6932 Windows Release Core; checkbox states and seven typed edges cold-read. Version 1 returned original bytes. A single plain leaf name edit passed the upstream TypeScript types and re-imported to a separate source."
+    },
     {
       "id": "remnote_synthetic_shape_core_exchange",
       "kind": "PUBLIC_SYNTHETIC_REMNOTE_JSON_PROFILE_CORE_JOURNEY",
@@ -5230,19 +5244,19 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "对象/标签/导出接口待核验",
       "inherited_source_refs": [],
-      "route_qualification": "UNVERIFIED; inherited route_verified is historical documentation, not a live transport/runtime result",
+      "route_qualification": "PARTIAL. Official editable TIF 2.1 hierarchy, checklist state, typed links and bounded leaf text return reached the Windows Core.",
       "source_version": {
         "application_version": null,
-        "application_observation": "UNVERIFIED",
-        "format_or_api_version": null,
-        "version_basis": "NOT_OBSERVED"
+        "application_observation": "Official example and TypeScript declarations used. Tana application runtime not observed.",
+        "format_or_api_version": "Editable TIF 2.1.0",
+        "version_basis": "tana_editable_tif21_project_pinned sample blob 9a8dac3a8751899ceb75992d68d70797e7e13303."
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.6.14",
-        "qualification": "LABEL_ONLY; bind each future acceptance to exact candidate and source patch"
+        "qualification": "Exact adapter source and Windows 6932 Release Core. Source-level acceptance."
       },
-      "feature_inventory_status": "REQUIRED_NOT_STARTED",
+      "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
         "content",
         "files",
@@ -5271,17 +5285,65 @@
         "离线同步安全",
         "AI知识能力"
       ],
-      "documented_features": [],
+      "documented_features": [
+        {
+          "feature_key": "tif21_outline_flags_and_typed_edges",
+          "axis": "links",
+          "official_sources": ["tana_editable_tif21_project_pinned"],
+          "requirement": "保留 TIF 目录层级和勾选状态，使用字段、选项、超标签和节点引用，保全原件与固定版本。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "tana_tif21_official_sample_core_exchange",
+              "source_version": "Tana editable TIF 2.1.0; tanainc/tana-import-tools f334dbb829a33787e4292e3ad10638d28d4449ff fixed example and matching TypeScript types.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "37d262c5ec7c79a3d84372072261d4e698f35fa2934609b74c4a9ab00cfe243b",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "3b3735d58ddffbcbcfdb8b1acb4334f3796e1823c0f56507ab27a1e77fa58d08",
+              "consumer": "The exact Tana source adapter and the immutable 6932 Windows executable maintained outline placement, both checkbox states and seven typed node/field/option/tag relationships. Empty patch and 6932 runtime manifest identify the Core.",
+              "restart": "Three graceful Core sessions. Relations and native states reopened, then the edited copy reopened as an independent source.",
+              "export": "Version 1 returned byte-identical TIF JSON. One supported v2 leaf name changed, with the rest of the JSON semantically equal. TypeScript 5.9.3 accepted the original and edited files against the official types.",
+              "loss_report": "Editable TIF 2.1 sample and bounded existing leaf text edit. Native Tana application, full storage JSON, sync, and markup/structure writing are untested."
+            }
+          ]
+        }
+      ],
       "direction_results": {
         "import": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "tana_tif21_official_sample_core_exchange",
+              "source_version": "Tana editable TIF 2.1.0; tanainc/tana-import-tools f334dbb829a33787e4292e3ad10638d28d4449ff fixed example and matching TypeScript types.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "37d262c5ec7c79a3d84372072261d4e698f35fa2934609b74c4a9ab00cfe243b",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "3b3735d58ddffbcbcfdb8b1acb4334f3796e1823c0f56507ab27a1e77fa58d08",
+              "consumer": "The exact Tana source adapter and the immutable 6932 Windows executable maintained outline placement, both checkbox states and seven typed node/field/option/tag relationships. Empty patch and 6932 runtime manifest identify the Core.",
+              "restart": "Three graceful Core sessions. Relations and native states reopened, then the edited copy reopened as an independent source.",
+              "export": "Version 1 returned byte-identical TIF JSON. One supported v2 leaf name changed, with the rest of the JSON semantically equal. TypeScript 5.9.3 accepted the original and edited files against the official types.",
+              "loss_report": "Editable TIF 2.1 sample and bounded existing leaf text edit. Native Tana application, full storage JSON, sync, and markup/structure writing are untested."
+            }
+          ],
+          "losses": "Editable TIF 2.1 with typed relations. Whole storage JSON and native app actions remain separately unverified."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "tana_tif21_official_sample_core_exchange",
+              "source_version": "Tana editable TIF 2.1.0; tanainc/tana-import-tools f334dbb829a33787e4292e3ad10638d28d4449ff fixed example and matching TypeScript types.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "37d262c5ec7c79a3d84372072261d4e698f35fa2934609b74c4a9ab00cfe243b",
+              "core_override_sha256": "8e8de50e6184f04c4a01a196217ce56224f075a304f383ab77c83b244b842d63",
+              "adapter_sha256": "3b3735d58ddffbcbcfdb8b1acb4334f3796e1823c0f56507ab27a1e77fa58d08",
+              "consumer": "The exact Tana source adapter and the immutable 6932 Windows executable maintained outline placement, both checkbox states and seven typed node/field/option/tag relationships. Empty patch and 6932 runtime manifest identify the Core.",
+              "restart": "Three graceful Core sessions. Relations and native states reopened, then the edited copy reopened as an independent source.",
+              "export": "Version 1 returned byte-identical TIF JSON. One supported v2 leaf name changed, with the rest of the JSON semantically equal. TypeScript 5.9.3 accepted the original and edited files against the official types.",
+              "loss_report": "Editable TIF 2.1 sample and bounded existing leaf text edit. Native Tana application, full storage JSON, sync, and markup/structure writing are untested."
+            }
+          ],
+          "losses": "Original exact file or supported edit to an existing plain-text leaf. Tree and typed relation edits are outside verified file return."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -5299,7 +5361,7 @@
           "losses": "UNKNOWN"
         }
       },
-      "overall_parity": "UNVERIFIED",
+      "overall_parity": "PARTIAL",
       "scope_change": "NONE; no inherited platform or personal feature removed or deferred"
     },
     {

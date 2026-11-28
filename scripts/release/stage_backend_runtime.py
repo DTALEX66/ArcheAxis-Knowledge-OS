@@ -103,7 +103,7 @@ EXCHANGE_FILES = (
     "scripts/ingest/logseq_outline.py", "scripts/ingest/logseq_parser.cjs", "scripts/ingest/notion_exchange.py",
     "scripts/ingest/obsidian_vault.py", "scripts/ingest/obsidian_sync.py",
     "scripts/ingest/onenote_exchange.py", "scripts/ingest/remnote_exchange.py", "scripts/ingest/roam_exchange.py",
-    "scripts/ingest/siyuan_exchange.py", "scripts/ingest/trilium_exchange.py",
+    "scripts/ingest/siyuan_exchange.py", "scripts/ingest/tana_exchange.py", "scripts/ingest/trilium_exchange.py",
     "scripts/ingest/zotero_exchange.py", "scripts/ingest/zotero_public.py",
     "scripts/ingest/directory_batch.py", "scripts/runtime/dev.py", "pyproject.toml",
 )

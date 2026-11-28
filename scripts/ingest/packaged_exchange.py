@@ -24,6 +24,7 @@ FORMATS = {
     "remnote": "remnote_exchange",
     "roam": "roam_exchange",
     "siyuan": "siyuan_exchange",
+    "tana": "tana_exchange",
     "trilium": "trilium_exchange",
     "zotero": "zotero_exchange",
 }

@@ -10,6 +10,8 @@ Windows 隔离安装以 e389 为基线，更新八个运行文件后读回已评
 
 Roam 已验证固定图关系与研究引文一起恢复，并在新库续写。Bear 备份已验证标签、生命周期、同名附件与选定笔记返回。固定版本复述可在真实到期后冷开续做。[Roam 跨库恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#roam-research-recovery) · [Bear 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bear-backup-exchange) · [复述与复习排期](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#pinned-recall-fsrs-recovery) · [RemNote 合成样例范围](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-profile-core)
 
+Tana 官方 TIF 2.1 文件已验证层级、勾选和类型关系，以及编辑后返回。H5P 原包及现有活动入口边界另有实测。[Tana 文件互通](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#tana-tif21-exchange) · [H5P 当前范围](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-provider-boundary)
+
 Logseq 文件型 Org 附件、DeepTutor 多选判分和知识修订后四处引用的实测范围见[新增闭环回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-teaching-consumer-readback)。
 
 JSON Canvas 链接返回、课件停用恢复、OpenMAIC 离线复用和真实模型未通过的原因见[实际消费与教学回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#canvas-course-recovery-and-openmaic-quiz)。

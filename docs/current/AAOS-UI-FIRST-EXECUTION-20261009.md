@@ -5318,3 +5318,15 @@ Windows `f405d7be` Core 导入固定 `.bear2bk` 的七条原生记录。五篇 a
 <a id="remnote-profile-core"></a>
 
 以第三方固定的公开合成 `rem.json` 在 Windows `f405d7be` Core 实测六个 Rem、三层有序大纲、父子关系与 Cells 到 DNA 及其反链。缺失目标、图片和 Portal 保留诊断，原始 JSON 可逐字节返回，重导得到同一文档和版本。层级 Markdown 经独立 CommonMark 解析，内部引用可导航。四次 CLI、两次 Core 正常退出，三个定向测试通过。回执 `x6-remnote-exchange-20261128/receipt.json`，SHA-256 `c3a3d8fd2fac2612132c6c8a67f255b45940a4d54ac33ca72bdc02c39dce31d0`。矩阵保留 UNVERIFIED，RemNote 原生导出、应用、卡片和调度仍待核对。[固定合成样本](https://github.com/theluckystrike/remnote-json-import/blob/643e2722ae368d388e63ba217e9edf0df2755903/docs/sample-notes/rem.json)
+
+### 2026-11-28 Tana TIF 2.1 本地互通（J3／X6）
+
+<a id="tana-tif21-exchange"></a>
+
+Windows `693235d8` 的实际 Release Core 与确切源码适配器导入 Tana 官方固定 `project.tif.json`。冷开保留勾选和未勾选、目录层级及七条字段、选项、超标签和节点引用。v1 原样返回。编辑 v2 的一个普通叶节点后，独立比对 JSON 只有指定 `name` 值变化。新文件再次导入，成为独立来源，冷开读回。原样和修改件均通过 TypeScript 5.9.3 对官方类型的检查，三次 Core 正常退出。早期单测发现同一对象在 nameParts 分支被意外共用，已修复。另用派生输入实际 Core 验证 nameParts 的显示与文件转义。官方样本回执 `tana-tif21-core-r2/artifacts/tana-proof.json`，SHA-256 `5374d3b08213650b89c9142cc0d64f8db94885c553c2f53c87a8678ea30352b1`。派生边界回执 `tana-tif21-nameparts/artifacts/nameparts-proof.json`，SHA-256 `17c4d2d6023bab7b446a3efde213b04ae5ae4aa8f2a845b3c502e9f30a7e394d`。九项定向测试通过。Tana 应用、完整存储 JSON 和同步待验。[官方样本](https://github.com/tanainc/tana-import-tools/blob/f334dbb829a33787e4292e3ad10638d28d4449ff/samples/tif2/project.tif.json) · [交换命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#47-tana-editable-tif-21)
+
+### 2026-11-28 H5P 公开包和正式活动入口的边界（X3）
+
+<a id="h5p-provider-boundary"></a>
+
+核对 LumiEducation 官方仓固定 Blanks 测试包，1,584,780 字节、214 个 ZIP 成员、11 个库。库加载声明和依赖的成员均存在，内容许可字段为 U。此轮在内存检查原包，未启动播放器。按本机登记范围未找到已安装的独立播放器。实际 Windows `8e8de50e…` Core 在合法固定文档上收到 H5P 活动登记请求并返回 422，后续查询返回 404，没有活动和 xAPI 结果。原始探针业务子进程退出 0，后置源码指纹因同期文件写入失效，保留 `INVALIDATED`，只按原 Core 运行与固定输入使用这两条结果。回执 `x3-h5p-availability-1128/artifacts/h5p-boundary.json`，SHA-256 `bac1d5df2f437181a37eadb09285ed3eed12d6df21ffd319c83453c1dadea923`。H5P 播放、事件、续做和分发继续待验。 后继只读复核核对确切 Core、五个相关合同或登记文件与闭库状态，活动、作答和复习事件均为零，未执行第二次准入。复核 `x3-h5p-boundary-readback-1128/artifacts/h5p-binding.json`，SHA-256 `49d930b77ca9069eef3ce402ac2c3e673737ab50c2639177286f0066e23883e8`。[Lumi 固定样本](https://github.com/LumiEducation/H5P-Nodejs-library/blob/493cd3ee5c9a9b7dddaa6c6ce95750f92485dead/packages/h5p-e2e/test/data/vendored-content/H5P.Blanks.h5p)

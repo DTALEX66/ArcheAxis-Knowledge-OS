@@ -1402,3 +1402,14 @@ python -m scripts.ingest.remnote_exchange --core http://127.0.0.1:42127 export -
 ```
 
 Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange remnote`. Choose `--format json` to return the original bytes in a new file. The verified input was a synthetic fixture. [Core receipt and scope](AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-profile-core)
+
+## 47. Tana editable TIF 2.1
+
+Choose a local editable TIF `2.1.0` JSON file. The client preserves the original and projects the outline, checkbox states, fields, options, Supertags and explicit references into Core. For a supported edit, change the plain text name of an existing leaf while preserving its identity, order and metadata.
+
+```powershell
+python -m scripts.ingest.tana_exchange --core http://127.0.0.1:42127 import .\project.tif.json
+python -m scripts.ingest.tana_exchange --core http://127.0.0.1:42127 export --document $OutlineDocumentId --version 2 --output .\ProjectCopy.tif.json
+```
+
+Use the normal human Core session. The staging inventory registers `start-backend.cmd exchange tana`. Version 1 returns the original file. Export writes to a new file and uses the selected document version for supported leaf text changes. Full storage JSON backups, the Tana application and sync remain outside this verified file journey. [Official fixture and Windows evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#tana-tif21-exchange)
