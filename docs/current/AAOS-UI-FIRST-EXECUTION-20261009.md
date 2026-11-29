@@ -5942,3 +5942,11 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 源码 `ef84d0fb` 以重复范围的首行为单元格定位，累计实际重复行和列，合并区域的覆盖位置也计入列号。保留重复次数、合并跨度和原始缓存值，无需展开空白网格。使用按 ODF 1.3 编写的试验表比较，旧 worker 给出 `r3c1` 和 `r516c2`，修复后分别在 `r1c1` 和 `r4004c3`。合并标题仍在 `r4004c1`。定向缺陷用例先复现失败，修复后 7 个 ODF 相关用例通过。原生缓存值和显示标签可分别读出，公式保持在原件中。[OASIS 表格规范](https://docs.oasis-open.org/office/OpenDocument/v1.3/os/part3-schema/OpenDocument-v1.3-os-part3-schema.html#element-table_covered-table-cell) · [定向通过回执](../../.project-local/runs/be268a2d33/ods-grid-locator-green-1130/artifacts/execution.json) · [位置字段](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#69-ods-grid-locations)
 
 使用已核验的 release Core `f8a0128a`、便携解释器及源码中的正式 NDJSON transport。转换后为 `r4004c3` 创建校验锚点，解析为 CURRENT，旧误报位置返回 400。两次 Core 正常退出，冷开后读回同一位置、原件字节和文档版本，Markdown 导出包含对应正文及定位清单。前三次探针分别修正导入 HTTP 202、执行幂等标识和 transport 接线，保留原有失误回执。最后在同一试验工作区用新请求标识回收已记录的失败任务并完成定向实测。本轮验证源码 worker 与正式 Core，仍待随新版安装器验收。旧转换回执随历史尝试保留。[Core 最终业务](../../.project-local/runs/be268a2d33/ods-grid-core-anchor-r4-1130/artifacts/receipt.json) · [原始失败任务](../../.project-local/runs/be268a2d33/ods-grid-core-anchor-r3-1130/artifacts/receipt.json)
+
+### 2026-11-29 EML 正文与转发附件的原生边界（J1／X6）
+
+<a id="eml-native-body-role"></a>
+
+源码 `f2133eda` 按 MIME 结构选择正文。备用表示优先可读纯文本，纯文本空时可读指定 HTML 根。保留原有 MIME 遍历编号。转发邮件及附加的 MIME 容器以 `retained_in_original` 标记，内容随原件保留。普通附件继续按字节摘要独立导入。旧版实测同时拼入三段正文，并将转发邮件内部的 `inside.txt` 错列为外层成员。两项缺陷用例在旧版复现失败，修复后 26 项邮件和相关附件用例通过。[RFC 2046](https://www.rfc-editor.org/rfc/rfc2046.html) · [修复前用例](../../.project-local/runs/be268a2d33/eml-mime-roles-red-1130/artifacts/execution.json) · [修复后用例](../../.project-local/runs/be268a2d33/eml-mime-roles-green-1130/artifacts/execution.json) · [邮件转换合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#70-eml-body-and-attachment-scope)
+
+实际发布构建的 Core `f8a0128a` 使用便携解释器、正式 NDJSON transport 和修复后的源码 worker。主邮件只投影 `/parts/2` 的正文，备用 HTML 的锚点请求返回 400。外层附件目录中只有 `visible.txt`，它独立转换并按原字节读回。冷开读回邮件原件、附件和 CURRENT 正文锚点，Markdown 清单含同一引用。两次 Core 正常退出，源码一致。该报告覆盖主邮件阅读、普通附件、转发附件原件保全及固定定位。新安装态与转发邮件的独立原字节提取待验。[Core 实测](../../.project-local/runs/be268a2d33/eml-mime-core-return-1130/artifacts/receipt.json)
