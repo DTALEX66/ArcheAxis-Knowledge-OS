@@ -10,7 +10,9 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 同哈希后端实测 HTML 提供方升降、拒绝未知协议主版本和固定产物冷读。[提供方版本与失败保全](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-html-provider-version-hello)
 
-同哈希后端组件实测 DeepTutor 出题执行中取消，冷开后原请求保留未知结果且不重复派发，普通文档仍可读。Capacities 指定版本的单段富文本属性已通过官方样本回送与重导。[出题取消冷读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-deeptutor-question-cancel-reopen) · [Capacities 属性回送](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-selected-richtext-property)
+同哈希后端组件实测 DeepTutor 出题执行中取消，冷开后原请求保留未知结果且不重复派发，普通文档仍可读。Capacities 指定版本的单段富文本属性已通过实装回送与重导。[出题取消冷读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-deeptutor-question-cancel-reopen) · [Capacities 实装属性回送](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-selected-richtext-property)
+
+同一 Windows 合一安装器实测 MHTML 中文正文固定定位及 TAR 成员原件，经正式备份恢复仍可导出。真实窗口缩至 640×480 CSS 视口再恢复，Windows UI Automation 可读取全局命令的控件名称。[实装格式恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-mhtml-tar-restore) · [真实窗口及 UIA](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-native-viewport-uia)
 
 同一合一安装器已实测外部实践冷开续做。应用三文件增量后，H5P 已保存的选择可经正式备份恢复并由外部播放器读回，Tana 指定版本的勾选状态经随包入口回送和重导。后续 Bear 单文件增量也通过实装、指定版本回送、重导与原位回退。[实装练习与 H5P](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x7-h5p-resume) · [Tana 文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#tana-selected-checklist-tif21) · [Bear 实装文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bear-selected-textpack-version)
 

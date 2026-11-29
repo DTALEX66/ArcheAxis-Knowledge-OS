@@ -740,6 +740,13 @@
       "qualification": "The 0.1.00 integrated installation with the two offline updates reached a9809bba. Its packaged CLI cold-exported version 2 despite version 3 and then reimported the TextPack with both source assets and the fixed original research anchor. The actual Bear application and sync were not exercised."
     },
     {
+      "id": "capacities_selected_richtext_property_installed",
+      "kind": "INSTALLED_CAPACITIES_SELECTED_RICHTEXT_PROPERTY_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/integrated-native-viewport-uia-r1-1130/artifacts/return/capacities-property.json",
+      "sha256": "028ae1d788a7b677694df71433a6927262ea9292e92c8dfa76a6aec559a5e2bc",
+      "qualification": "The 0.1.00 integrated install with manifest 501d86f0 exported the official Object JSON version 2 while a later version existed. Only the original rich-text property's token content changed. The installed CLI retained its style, object identity and fixed reference, passed the official schema, and reimported and cold-read the returned JSON. This covers the native file shape without an authenticated instance."
+    },
+    {
       "id": "windows_7bca_four_exchange_cli_and_cold_reopen",
       "kind": "INSTALLED_RUNTIME_7BCA_FOUR_EXCHANGE_CLIENTS",
       "receipt": ".project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/guest-receipts/installed-business.json",
@@ -6844,7 +6851,7 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "类型化对象/导出接口待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL; offline Capacities object response example and fixed text edit. Authenticated API, collections resolution, full space export and sync remain unverified.",
+      "route_qualification": "PARTIAL. The installed offline client returns a fixed text edit to the official object response, including one text change in the existing rich-text property. Authenticated API, collection resolution, full space export and sync remain unverified.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official OpenAPI published response example; no authenticated Capacities instance.",
@@ -6854,7 +6861,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.1.00",
-        "qualification": "7cb31471 release Core with subsequent source adapter; installer has separate qualification"
+        "qualification": "The 501d86f0 update on the 0.1.00 integrated installer verified the selected rich-text property and cold reimport. The earlier 7cb31471 Core preserves the separately verified plain block coverage."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [

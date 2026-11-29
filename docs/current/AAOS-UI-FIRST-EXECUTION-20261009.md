@@ -6127,8 +6127,26 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 
 对封存的 Capacities Object API 1.0 官方样本，用同哈希 `f8a0128a` Core 和源码适配器保存 v2 与 v3。冷开回送 v2 时仅 `properties.description.richText.value[0].text` 改变，原粗体、正文、结构、对象 ID 与集合 ID 保留。默认 v1 回送原字节。v2 通过原封存 OpenAPI 结构检查，经正式入口重导且冷读一致。原研究固定到 v2 属性块。一项定向用例通过，三个 Core 正常退出。范围为本地 JSON 属性回送和重导，实际租户写入另验。[同 Core 业务验证](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/tmp/capacities-property-return/capacities-proof-djxbh91n/business.json)
 
+同一合一安装器在断网 Windows 来宾应用已锁定的三个增量。新增的 Capacities ZIP 为 934,119 字节，仅替换一个适配器，从 `a9809bba` 到 `501d86f0`。随包交换入口重复了本项规定的选版回送、官方结构校验和重导，七个 Core 正常退出。正式回退逐字节恢复前一清单与原适配器。该来宾的窗口和格式探针首轮未完整，整轮外层退出 1。Capacities 独立程序退出 0 且回退成功，相关结果原样保留。后续来宾仅补未通过的两条业务。[Capacities 安装态业务](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r1-1130/artifacts/return/capacities-property.json) · [安装态回退](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r1-1130/artifacts/return/capacities-rollback.json) · [离线增量](../../.project-local/runs/be268a2d33/integrated-capacities-delta-1130/artifacts/AAOS-Backend-a9809bba-to-1afb62f0-Capacities-update.zip)
+
 ### 2026-11-30 同候选 DeepTutor 出题执行中取消与冷开（J4／J5／X5）
 
 <a id="integrated-deeptutor-question-cancel-reopen"></a>
 
 使用合一 NSIS 可追溯的 `f8b5c295` 运行文件、随包 Launcher、Python、DeepTutor worker 和 `f8a0128a` Core，对公开间隔复习资料隔离副本通过正式出题接口请求一次。受控本机回环模型替身收到请求后挂起。机器取消返回 403，修改同请求内容返回 409。出题挂起期间普通文档保存返回 201。合法取消断开传输，晚到的模拟响应无法发布，原请求保持 `UNKNOWN`，候选文档 404，模型服务是否停止仍为 `UNKNOWN`。独立冷开后，同一请求及摘要仍是未知，重提返回 409，派发总数仍为一次。新文档和固定资料冷读保持一致。两个 Core 正常退出，源码一致。前两轮精简提取缺随包 PyYAML，在派发前返回 503，随后从同安装器补齐并核对 25 项成员。本次为随包组件的真实路由加可控传输验证。[业务回执](../../.project-local/runs/be268a2d33/integrated-deeptutor-cancel-r4-1130/artifacts/deeptutor-question-turn-cancel.json) · [正式执行](../../.project-local/runs/be268a2d33/integrated-deeptutor-cancel-r4-1130/artifacts/execution.json)
+
+### 2026-11-30 MHTML 选定正文与 TAR 成员的安装态独立恢复（J1／X6）
+
+<a id="integrated-installed-mhtml-tar-restore"></a>
+
+断网 Windows Sandbox 使用 `0.1.00` 合一安装的 `f8b5c295`、`f8a0128a` Core 和正式 Launcher。受控 MHTML 样本把中文引文放在第二个 MIME 根部件。随包 HTML worker (0.1.1) 选定根并记录另一资源的声明，派生位置绑定 `mime-part-2/block-1`。Core 校验原件摘要、实际引文和位置，状态 `CURRENT`。TAR 登记两个成员，各自转换为可读正文，保留成员原路径、来源关系和各自摘要。两个格式都记录了转换资格和损失。
+
+正式备份并恢复到独立库后，四份原件字节、MHTML 固定引用与损失回执、两个 TAR 成员及各自正文一致。三个 Markdown 导出均读回应有正文，MHTML 导出的清单保留原固定引用 ID。两个 Core 正常退出。第一轮 MHTML 生成器将包含中文的正文留在默认 7bit 编码，正式 worker 拒绝。随后修正为 base64 并校验根部件。首次合并探针在成员转换前捕获 `readable=false`，恢复后因存在转换应为 `true`。最终探针确认转换前后仅就绪状态变化，再用完成后的成员身份验证恢复。该结果覆盖实装后端与导出，MHTML 定位是派生正文，附件声明和原件保持。[业务终态](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r2-1130/artifacts/return/mhtml-tar.json) · [原编码失败](../../.project-local/runs/be268a2d33/integrated-mhtml-tar-r1-1130/artifacts/return/mhtml-tar.json) · [成员旧快照](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r1-1130/artifacts/return/mhtml-tar.json)
+
+### 2026-11-30 合一安装器真实窗口缩放与 Windows UI Automation（J6）
+
+<a id="integrated-native-viewport-uia"></a>
+
+同一断网安装实际加载固定 WebView2 `156.0.4314.42` 和标题栏 Owner 矢量。125% DPI 下，真实 Win32 客户区从 1600×922 缩至 800×600 并恢复，对应 CSS 视口 1280×738、640×480、1280×738。对实际 WebView 注入 Ctrl+K 与 Escape，三种状态均打开全局命令并将窗口内焦点还给原控件。分别通过 Windows UI Automation 从目标窗口读到「全局命令」窗口、「搜索空间或命令」输入和「关闭全局命令」按钮。恢复尺寸后观察到 OS 全局焦点在该窗口，另两种状态有窗口控件读回。首轮强制判断 OS 全局前景失败，在发送输入前退出。第二轮分开记录目标 WebView 按键、OS 辅助技术树和实际焦点归属。
+
+本次到首次可用 7.1853 秒，三个视口观察打开命令为 0.0720、0.0242、0.0217 秒，范围为单次沙盒运行。屏幕阅读器朗读、物理键盘及规模性能保持各自待验。Host 正常退出，Core 随后关闭，沙盒终态和文档环境检查通过。[原生窗口与 UIA](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r2-1130/artifacts/return/native-viewport-uia.json) · [执行与退出](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r2-1130/artifacts/execution.json) · [首轮前景观察](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r1-1130/artifacts/return/native-viewport-uia.json)

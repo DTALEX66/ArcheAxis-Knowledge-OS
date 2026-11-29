@@ -18,6 +18,8 @@ Windows `0.1.00` 单一安装器包含已核融合宿主和六层后端更新的
 
 合一安装器同哈希运行组件实测 HTML 提供方版本升降，未知协议主版本在握手拒绝，原件和三项既有转换产物均可冷读。[HTML 提供方升降与失败保全](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-html-provider-version-hello)
 
+同一安装器实装验收包括 MHTML 选定正文根、TAR 成员转换及独立恢复，以及正常和最小视口的全局命令和 Windows UI Automation。Capacities 富文本属性另经随包交换和离线回退验证。[实装格式恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-mhtml-tar-restore) · [真实窗口及 UIA](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-native-viewport-uia) · [Capacities 实装回执](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-selected-richtext-property)
+
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
 
 研究稿的原文链接、固定引证及课件生成器停用后的保留范围见[研究与课程业务回执](AAOS-UI-FIRST-EXECUTION-20261009.md#research-links-and-retained-course)。
