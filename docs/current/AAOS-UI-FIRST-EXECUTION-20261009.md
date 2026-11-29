@@ -6038,3 +6038,19 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 第一轮探针用了非正式结构化输出名称，接口返回 422，模型派发为零。按正式合同修正后，以当前固定知识实际请求一次 `qwen3.5-4b`，核对正文摘要、授权、结果和三个冻结答案字段，全部匹配。错误版本的授权被拒。正式备份并恢复到独立库后，知识、研究、课程、评估、反馈和模型结果都按原内容读回，恢复前授权再次返回 403。两个 Core 正常退出，执行退出 0，源码一致。[原探针](../../.project-local/runs/be268a2d33/integrated-x8-bridge-r1-1130/artifacts/receipt.json) · [真实推理及恢复](../../.project-local/runs/be268a2d33/integrated-x8-bridge-r2-1130/artifacts/receipt.json) · [执行](../../.project-local/runs/be268a2d33/integrated-x8-bridge-r2-1130/artifacts/execution.json)
 
 本次真实推理用同一合一安装器内提取的运行文件和宿主机既有模型服务。验收覆盖 Core 接口和脚本化学习反馈。新候选原生窗口中的同对象操作、真实用户掌握与 Owner 验收仍须对应证据。
+
+### 2026-11-30 合一候选同哈希原生 X8 冷开读回
+
+<a id="integrated-x8-private-native-cold"></a>
+
+在私有桌面启动与合一安装器一致的 `eb68c31f` 宿主和 `f8b5c295` 清单所列运行文件，使用系统 WebView2 Evergreen `158.0.4370.45`。核验 884 项实物，隔离复制已通过 X8 正式恢复的公开样本。首次打开因授权代际变化要求确认工作状态。通过界面保留恢复候选，第二次独立启动无需再次确认。两次使用不同 Host 和 Core，均正常退出。[权威终态](../../.project-local/runs/be268a2d33/integrated-native-x8-private-r13-1130/artifacts/native-x8.json) · [执行回执](../../.project-local/runs/be268a2d33/integrated-native-x8-private-r13-1130/artifacts/execution.json)
+
+原生窗口实际打开历史和当前课时、绑定的学习题和一条复习记录。在研究中追加一条历史知识固定引用，保存为 v2，原有七项材料保持。打开固定阅读器并明确选择后继知识，两版仍分别显示原身份。任务界面读回此前真实本地模型回答、同一任务 ID 和当前知识版本。冷开后研究稿、两版固定知识、课时、学习题、复习事件和回答一致。此轮无模型派发。[原生课时](../../.project-local/runs/be268a2d33/integrated-native-x8-private-r13-1130/artifacts/native-x8-cold-course.png) · [原生研究](../../.project-local/runs/be268a2d33/integrated-native-x8-private-r13-1130/artifacts/native-x8-cold-research.png) · [原生任务](../../.project-local/runs/be268a2d33/integrated-native-x8-private-r13-1130/artifacts/native-x8-cold-answer.png) · [原真实推理](#integrated-x8-runtime-bridge)
+
+本轮两次 Windows Sandbox 原生尝试均在配置读取时报无效，未启动来宾。私有桌面分片早期缺课程依赖，实际组件返回 503。补齐后逐项核对正式清单，随包课程 worker 自检和完整原生旅程通过。R13 原始进度文件沿旧探针用了安装态状态名，资格以外层终态登记的私有桌面为准。合一安装器的独立清装、卸载和重装资格沿原回执。沙盒安装态全链界面、精确提交 CI 和 Owner 质量验收仍为各自待证。[沙盒启动失败](../../.project-local/runs/be268a2d33/integrated-native-x8-r2-1130/artifacts/native-x8.json) · [课时依赖失败](../../.project-local/runs/be268a2d33/integrated-native-x8-private-r6-1130/artifacts/native-x8.json) · [已验安装生命周期](#integrated-windows-setup-f8b5)
+
+### 2026-11-30 Obsidian 标签面板原生筛选和冷开导出（J3／X6）
+
+<a id="integrated-obsidian-tags-native"></a>
+
+沿同一宿主和 `f8b5c295` 运行文件，在已核 Obsidian 1.13.7 交换的公开 Vault 副本操作资料页。原生输入实测按名称和按篇数排序、展开／折叠、平面模式、父标签与两个子标签筛选及清除。按篇数 `Music` 为两篇，`categories` 为一篇，两个子标签各一篇。此前探针只送到焦点，改用明确的可信指针按放后，目标按钮收到实际点击并改变状态。两个独立私有桌面会话的 Jazz v1 和 Paul Chambers v1、原件和正式 Markdown 导出摘要一致。两次 Host 正常退出且 Core 随后关闭，源 Vault 和共享程序字节不变。兼容矩阵补入此条限范围证据，其他 Obsidian 特色及实装原生环境仍按各自实际结果。[业务回执](../../.project-local/runs/be268a2d33/integrated-native-obsidian-tags-r5-1130/artifacts/native-obsidian-tags.json) · [退出码和源码身份](../../.project-local/runs/be268a2d33/integrated-native-obsidian-tags-r5-1130/artifacts/execution.json) · [冷开图](../../.project-local/runs/be268a2d33/integrated-native-obsidian-tags-r5-1130/artifacts/tags-cold.png) · [兼容矩阵](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)

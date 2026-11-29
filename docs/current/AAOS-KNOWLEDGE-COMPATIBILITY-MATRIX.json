@@ -444,6 +444,13 @@
   },
   "aaos_observations": [
     {
+      "id": "obsidian_tags_native_f8b5",
+      "kind": "EXACT_F8B5_PRIVATE_DESKTOP_TAGS_COLD_REOPEN_AND_EXPORT",
+      "receipt": ".project-local/runs/be268a2d33/integrated-native-obsidian-tags-r5-1130/artifacts/native-obsidian-tags.json",
+      "sha256": "1f0f9fb9c8074433a810077a19035ff3d7c42c4211d7f54d50c5c2434cfb2168",
+      "qualification": "Real private-desktop WebView2 clicks, stored Obsidian-vault corpus, fixed document and original readback and export before and after independent restart."
+    },
+    {
       "id": "heptabase_public_projection_and_card_exports_installed",
       "kind": "INSTALLED_HEPTABASE_FIXED_BOARD_AND_MARKDOWN_NOTE_EXPORT",
       "receipt": ".project-local/runs/be268a2d33/installed-heptabase-exports-e10d-r1/artifacts/return/business.json",
@@ -1518,8 +1525,20 @@
             "obsidian_tag_view"
           ],
           "requirement": "按名称/文档频次组织与树/平面切换需有消费者；不能用普通全文命中代替标签语义。",
-          "aaos_parity": "UNVERIFIED",
-          "acceptance_evidence": []
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "obsidian_tags_native_f8b5",
+              "source_version": "kepano/kepano-obsidian@473697347a0eaac790a6596229c741b3915f3b77; imported public Vault from the Obsidian desktop 1.13.7 transfer fixture.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "f8b5c295a47c65b2adf38db8b2f555a3097ee957d461c1f32cf1ecc1f1857a66",
+              "core_override_sha256": "f8a0128ab1da95ec5d5ed84498d6abd8108d7ac12d01d085aa03ec2bbfc0bf58",
+              "consumer": "Frozen eb68 native host with the matching f8b5 Core and checked runtime slice, using system Evergreen on a private desktop. Trusted input tested both orders, tree expansion, flat view, parent and child filters and filter clearing.",
+              "restart": "Two independent native sessions returned the same tag results, fixed Jazz v1 and Paul Chambers v1 objects and original bytes. Both Host and Core pairs shut down.",
+              "export": "Formal Markdown exports of both fixed v1 notes matched before and after cold open.",
+              "loss_report": "Counts cover the loaded public corpus. Windows Sandbox installed UI, a global large Vault index and automatic sync remain outside this observation."
+            }
+          ]
         },
         {
           "feature_key": "typed_properties",
