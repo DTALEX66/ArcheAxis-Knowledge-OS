@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "heptabase_official_markdown_card_import": {
+      "url": "https://wiki.heptabase.com/the-best-way-to-acquire-knowledge-from-readings",
+      "boundary": "The guide documents importing Markdown as a card. Native whiteboards use the authenticated official Heptabase desktop CLI or MCP.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_FORMAT_DOCUMENTATION",
+      "execution": "DOCUMENTATION_ONLY"
+    },
     "craft_official_collection_csv_documentation": {
       "url": "https://support.craft.do/en/import-and-export/export/document",
       "boundary": "Craft documents downloading a collection in CSV format. This source describes the format and does not attest that a third-party CSV was opened in Craft.",
@@ -429,6 +436,13 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "heptabase_public_projection_and_card_exports_installed",
+      "kind": "INSTALLED_HEPTABASE_FIXED_BOARD_AND_MARKDOWN_NOTE_EXPORT",
+      "receipt": ".project-local/runs/be268a2d33/installed-heptabase-exports-e10d-r1/artifacts/return/business.json",
+      "sha256": "dd05be6a63f4d1b0c6a0aa78c99b285dd9bd27b9b1b8441ea364596ae9f504eb",
+      "qualification": "The exact eb68 installation plus the client update returned two immutable public-board materials with matching source digests. Two AAOS card versions were independently read by Pandoc CommonMark."
+    },
     {
       "id": "onenote_native_section_fixed_original_and_markdown",
       "kind": "INSTALLED_ONENOTE_ORIGINAL_RETURN_AND_MARKDOWN",
@@ -6368,7 +6382,7 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "卡片/白板/导出结构待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL; Published board observations via the existing JSON Canvas reader and research workspace.",
+      "route_qualification": "PARTIAL. Official public board materials can be read and exported with geometry, source observations and the saved research version. Selected AAOS note versions export Markdown suitable for card import.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official published reader displayed the root board and opened the child board tile.",
@@ -6378,7 +6392,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.1.00",
-        "qualification": "7cb installed Host and Core match sealed runtime members. Both outer native wrapper invalidations retained."
+        "qualification": "7cb native public board evidence is retained with both wrapper invalidations. The exact eb68 installation plus e10d9a5d client update returned the selected board materials and two Markdown card versions."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -6450,9 +6464,20 @@
           "losses": "Two publicly rendered objects projected through an isolated probe into AAOS. A project file from Heptabase was unavailable."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "heptabase_public_projection_and_card_exports_installed",
+              "source_version": "Public Heptabase board 82a19c72-5132-447c-b6f7-f167f6d4cda8 and opened child 6d019947-d2a1-48d2-87de-834824ffd362; saved local card v1 and v2.",
+              "target_source_patch_sha256": "bb5e8fd826d8fb507425957f24d8260c38dc876297603f2bf9e682dc3faa4358",
+              "candidate_manifest_sha256": "4101f27c94176b09de4b3507a4a3e561c5209f0e52827a48435186dcfb5b465d",
+              "consumer": "Exact installed eb68 Core and e10d9a5d exchange client. Pandoc 3.10 parsed both UTF-8 Markdown outputs independently.",
+              "restart": "A cold Core session exported saved research v1; two more cold sessions exported distinct saved card versions.",
+              "export": "Both exported board source files retain byte identity. Two object IDs and rectangles, a pinned public child URL and a marked derived relation are retained. The v2 card preserves the edited Chinese strong emphasis.",
+              "loss_report": "Observed public crop only. The single projected relation was derived from syllabus text. Saved Markdown card export covers supported note blocks. Entire native whiteboard, native connectors, Heptabase reader and account write-back have separate acceptance."
+            }
+          ],
+          "losses": "Observed public crop only. The single projected relation was derived from syllabus text. Saved Markdown card export covers supported note blocks. Entire native whiteboard, native connectors, Heptabase reader and account write-back have separate acceptance."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",

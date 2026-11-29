@@ -5854,3 +5854,13 @@ RemNote 官方公开的一张基础卡进入实际 `7cb31471` Core。研究固�
 Craft 的公开 Books 集合按 v1、v2 返回两份 CSV。独立 CSV 解码核对八行六列，仅第一行的 Subjects 一格发生编辑，逗号和引号完整保留。原链接仍在 Core 记录内，CSV 范围为保存的标量值。Craft 客户端导入、授权写回和视图迁移待验。[Craft 命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#66-craft-collection-csv)
 
 累计 ZIP 944,322 字节，SHA-256 `5ac62eac8d9e09d4408c142ea8dd98acef181979f63cdf9d3aca58688ea8fb1a`。输入为 `eb68` 原安装的 `732374df7a9e5ecd79d1a89146c18897f9d1e27ee1f07bc0cf7cdaff112aaf3a` 清单。保留已验 AppFlowy 的两个相同成员，再加 OneNote、Craft 和打包入口，共五个差异文件。输出清单 SHA-256 `3e6aa70178a4b9dac5aa92c5de0a3c1c4dd7dea24a8f6863c6463ec7d7c4cb90`，共 17,877 个运行成员。实际运行核对增量各文件、真实 Core 和宿主，九次 Core 会话正常退出，原输入未变，隔离环境已关闭。兼容矩阵仍为部分验证，Heptabase 导出以及跨产品原生读回等未验。[累计增量 ZIP](../../.project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/inputs/AAOS-Fixed-Exports-76ed1d9a-update.zip) · [安装与业务回执](../../.project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/return/business.json) · [交付汇总](../../.project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/installed-fixed-exports.json) · [执行回执](../../.project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/execution.json)
+
+### 2026-11-29 Heptabase 公开白板与卡片导出（J3／X6）
+
+<a id="installed-heptabase-public-board-export"></a>
+
+`eb68c31f` 实际隔离安装应用 `e10d9a5d` 交换客户端。冷开已封存的研究 v1，通过同一版本关联的两个来源导出 `board.canvas` 与公开观察 JSON。两件均逐字节对应之前保存的内容。两个节点的 ID、坐标、宽高与子板公开链接一致。布局按每 CSS 像素 1000 单位留存。连线来源在清单中标明为大纲提及标题形成的关系。[白板采集与读回](#heptabase-public-board-native) · [新导出命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#67-heptabase-public-board-projection-and-markdown-cards)
+
+另在同一隔离工作区沿正式 Core 保存 AAOS 研究卡片 v1、v2，分别冷开导出。Pandoc 3.10 的 CommonMark 解析确认两版同标题，v2 新增中文加粗内容。样本公开源只覆盖两项可见对象。整板、原绘制连接、登录后的 Heptabase 读回与写回待验。37 个矩阵条目的导出方向都有部分实证，跨软件往返与 V3 整体验收仍为 PARTIAL。[Markdown 卡片说明](https://wiki.heptabase.com/the-best-way-to-acquire-knowledge-from-readings) · [兼容矩阵](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)
+
+本次累计离线增量 946,336 字节，SHA-256 `0a7484013c6f18f2cf30c81cbf71c06ac713850006c0e1d4102d82c1c43d6fb0`，使用 `eb68` 包内原后端清单作为基线，核对六个差异成员和目标清单 `4101f27c94176b09de4b3507a4a3e561c5209f0e52827a48435186dcfb5b465d`。既有 OneNote、Craft 与 AppFlowy 客户端与上次同字节。安装目录的新交换命令和 Core 业务正常退出，原输入保留，隔离来宾已关闭。[累计 ZIP](../../.project-local/runs/be268a2d33/installed-heptabase-exports-e10d-r1/artifacts/inputs/AAOS-Fixed-Exports-e10d9a5d-update.zip) · [业务回执](../../.project-local/runs/be268a2d33/installed-heptabase-exports-e10d-r1/artifacts/return/business.json) · [交付与独立解析](../../.project-local/runs/be268a2d33/installed-heptabase-exports-e10d-r1/artifacts/installed-heptabase-exports.json) · [执行回执](../../.project-local/runs/be268a2d33/installed-heptabase-exports-e10d-r1/artifacts/execution.json)

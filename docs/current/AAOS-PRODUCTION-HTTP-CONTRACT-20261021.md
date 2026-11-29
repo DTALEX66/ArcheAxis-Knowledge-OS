@@ -1663,3 +1663,14 @@ start-backend.cmd exchange --workspace $WorkspaceDb craft export --document $Col
 ```
 
 The Core document retains its saved views, references and linked objects. Live Craft import, account access, and subsequent write-back require separate acceptance. [Craft collection CSV documentation](https://support.craft.do/en/import-and-export/export/document) · [Installed CSV verification](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-onenote-craft-fixed-exports)
+
+## 67. Heptabase public-board projection and Markdown cards
+
+The packaged `heptabase` client returns the two pinned sources in one saved research version. Select its canvas source ID explicitly. The output directory contains the unmodified AAOS `board.canvas` projection and `public-observation.json`, plus a manifest with their digests, geometry scale, public URLs and the origin of the projected edges.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb heptabase export-board --document $ResearchId --version 1 --canvas-source $CanvasSourceId --output .\PublicBoard
+start-backend.cmd exchange --workspace $WorkspaceDb heptabase export-card --document $NoteId --version 2 --output .\ResearchNote.md
+```
+
+Card export uses the selected AAOS note's saved blocks. The same Markdown mapping as the vault return supports headings, paragraphs, hard breaks and bold. The published board sample captures two visible objects and a relationship derived from the syllabus mention. Heptabase's native whiteboard creation or write-back through its authenticated CLI or MCP has separate acceptance. [Markdown card import](https://wiki.heptabase.com/the-best-way-to-acquire-knowledge-from-readings) · [Official whiteboard CLI](https://support.heptabase.com/en/articles/14715462-heptabase-cli) · [Installed evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-heptabase-public-board-export)
