@@ -87,7 +87,9 @@ def test_invalid_proxy_never_connects(modules, monkeypatch, value):
 
 
 @pytest.mark.parametrize("connect,code", [(b"HTTP/1.1 407 Proxy Authentication Required\r\n\r\n", "proxy_connect_failed"),
+    (b"HTTP/1.1 403 Forbidden\r\n\r\n", "proxy_connect_failed"),
     (b"HTTP/1.1 302 Redirect\r\nLocation: http://private\r\n\r\n", "proxy_connect_failed"),
+    (b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: invalid\r\n\r\n", "proxy_connect_failed"),
     (b"HTTP/1.1 200 OK\r\nX-Long: " + b"x"*8192 + b"\r\n\r\n", "proxy_connect_limit"),
     (b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nBAD", "proxy_connect_failed")])
 def test_connect_refusals_are_bounded_and_closed(modules, monkeypatch, connect, code):
@@ -163,11 +165,15 @@ def test_worker_proxy_is_explicit_and_invalid_config_never_falls_back(modules, m
     assert "secret" not in str(result)
 
 
-def test_wikipedia_timeout_reaches_dbpedia_through_the_same_proxy(modules, monkeypatch):
+@pytest.mark.parametrize("status,error_code", [(None, "proxy_timeout"), (502, "network_unavailable"),
+                                              (503, "network_unavailable"), (504, "proxy_timeout")])
+def test_wikipedia_outage_reaches_dbpedia_through_the_same_proxy(modules, monkeypatch, status, error_code):
     proxy, worker = modules
     body = b'{"docs":[{"resource":["http://dbpedia.org/resource/Spaced_repetition"],"comment":["Saved excerpt"]}]}'
     headers = f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
-    wikipedia = Socket()
+    wikipedia = Socket() if status is None else Socket(
+        connect=(f"HTTP/1.0 {status} Error\r\nContent-Type: text/html\r\nContent-Length: 5\r\n\r\n"
+                 "Error").encode("ascii"))
     dbpedia = Socket(origin=headers.encode("ascii") + body)
     connections = iter((wikipedia, dbpedia))
     tls_hosts = []
@@ -189,11 +195,12 @@ def test_wikipedia_timeout_reaches_dbpedia_through_the_same_proxy(modules, monke
                              "families": ["encyclopedia"], "limit": 1})
     primary, fallback = result["channels"]
     assert (primary["provider"], primary["status"], primary["error_code"]) == (
-        "wikipedia", "offline", "proxy_timeout",
+        "wikipedia", "offline", error_code,
     )
     assert (fallback["provider"], fallback["status"], fallback["error_code"]) == ("dbpedia", "complete", None)
     assert fallback["hits"][0]["url"] == "https://dbpedia.org/resource/Spaced_repetition"
-    assert tls_hosts == ["en.wikipedia.org", "lookup.dbpedia.org"]
+    assert tls_hosts == (["en.wikipedia.org"] if status is None else []) + ["lookup.dbpedia.org"]
+    assert len(wikipedia.writes) == 1
     assert dbpedia.writes[0].startswith(b"CONNECT lookup.dbpedia.org:443 ")
     assert dbpedia.writes[1].startswith(b"GET /api/search?query=spaced+repetition&maxHits=1&format=json ")
     assert wikipedia.closed and dbpedia.closed
