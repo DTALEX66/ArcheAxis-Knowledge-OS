@@ -19,6 +19,7 @@ FORMATS = {
     "bookstack": "bookstack_exchange",
     "capacities": "capacities_exchange",
     "confluence": "confluence_exchange",
+    "craft": "craft_exchange",
     "dify": "dify_exchange",
     "docmost": "docmost_exchange",
     "evernote": "evernote_exchange",

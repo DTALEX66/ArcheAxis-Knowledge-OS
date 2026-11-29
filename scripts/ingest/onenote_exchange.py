@@ -1,4 +1,4 @@
-"""Import a native OneNote .one section as a bounded, source-bound paragraph stream."""
+"""Import a OneNote section and return its original file or saved readable text."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 from xml.etree.ElementTree import ParseError
 
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
-from scripts.ingest.obsidian_vault import CoreError, DOCUMENTS, digest
+from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, digest, original_bytes
 from shared import core_client
-
 
 SCHEMA = "archeaxis.onenote-section-text/v1"
 MEDIA = "application/onenote; format=one"
@@ -93,8 +93,8 @@ def tika_process(java, jar, tmp, args):
     }}
     command = [str(java), "-Xmx384m", "-Dfile.encoding=UTF-8", "-Djava.io.tmpdir=" + str(tmp),
                "-jar", str(jar), *args]
-    run = subprocess.run(command, cwd=tmp, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, timeout=45, check=False, env=environment)
+    run = subprocess.run(command, cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
+                         timeout=45, check=False, env=environment)
     if run.returncode != 0:
         message = next((line.strip() for line in run.stderr.decode("utf-8", "replace").splitlines()
                         if "Exception" in line or "ERROR" in line), f"exit {run.returncode}")
@@ -155,6 +155,35 @@ def import_section(call, path, java, jar, staging=None):
             "paragraph_count": len(paragraphs)}
 
 
+def export_section(call, document, version, kind, output):
+    if version < 1 or (kind == "original" and version != 1):
+        raise ValueError("select version 1 for the native OneNote section, or Markdown for a saved edit")
+    route = DOCUMENTS + "/" + quote(document, safe="") + "/versions/"
+    pinned = call("GET", route + "1")
+    proof = pinned["editor_json"].get("attrs", {}).get("onenote_section", {})
+    if proof.get("schema") != SCHEMA:
+        raise ValueError("select a saved document imported from a native OneNote section")
+    original = proof["original"]
+    selected = pinned if version == 1 else call("GET", route + str(version))
+    if (selected["source_id"], selected["source_revision"]) != (original["source_id"], original["sha256"]):
+        raise ValueError("selected OneNote version does not match the imported section")
+    if kind == "original":
+        result = original_bytes(call, original["source_id"], original["sha256"])
+        if not result.startswith(SECTION_HEADER) or len(result) > MAX_SOURCE:
+            raise ValueError("saved original is not a supported OneNote section")
+    else:
+        result = (selected["text_projection"].rstrip("\n") + "\n").encode("utf-8")
+    with output.open("xb") as stream:
+        try:
+            stream.write(result)
+        except BaseException:
+            stream.close()
+            output.unlink(missing_ok=True)
+            raise
+    return {"schema": SCHEMA, "document_id": document, "version": version, "format": kind,
+            "source_revision": original["sha256"], "sha256": digest(result)}
+
+
 def main(argv=None, *, session=None):
     cli = argparse.ArgumentParser(description=__doc__)
     token = core_client.configure_cli_connection(cli, session)
@@ -164,6 +193,11 @@ def main(argv=None, *, session=None):
     command.add_argument("--java", required=True, type=Path)
     command.add_argument("--tika-jar", required=True, type=Path)
     command.add_argument("--staging-dir", type=Path, help="existing directory for temporary local conversion")
+    exporter = actions.add_parser("export")
+    exporter.add_argument("--document", required=True)
+    exporter.add_argument("--version", type=int, default=1)
+    exporter.add_argument("--format", choices=("original", "markdown"), default="original")
+    exporter.add_argument("--output", type=Path, required=True)
     args = cli.parse_args(argv)
     if not args.core:
         cli.error("pass --core or set ARCHEAXIS_CORE_BASE")
@@ -175,8 +209,12 @@ def main(argv=None, *, session=None):
         return value
 
     try:
-        result = import_section(call, args.section, args.java, args.tika_jar, args.staging_dir)
-    except (OSError, ValueError, ParseError, DefusedXmlException, subprocess.SubprocessError) as error:
+        if args.action == "import":
+            result = import_section(call, args.section, args.java, args.tika_jar, args.staging_dir)
+        else:
+            result = export_section(call, args.document, args.version, args.format, args.output)
+    except (OSError, ValueError, KeyError, TypeError, CoreError, ParseError, DefusedXmlException,
+            subprocess.SubprocessError) as error:
         print(str(error), file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=True, indent=2))
