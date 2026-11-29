@@ -6068,3 +6068,13 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 <a id="yuque-selected-native-paragraph"></a>
 
 正式语雀适配器新增 `export-page`，可按已保存文档版本生成新的 Lake 文件。对封存的语雀官方公开样本，原 v1 逐字节返回。保存 v3 后仍可明确选 v2 回送，只改变原生段落 `u25880bbc` 的文字跨度，保留该页其余字节及卡片、表格和 ID。由同哈希 `f8b5c295` Core 和新源码适配器执行，重导派生文件并冷开后投影一致，原研究仍固定引用 v1。三次 Core 正常退出，外部请求为零。定向及交换入口测试 20 项通过。范围为普通段落文件级编辑，实际服务写入、富格式回送和发布包更新另验。[命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#64-yuque-public-book-captures) · [真实 Core 和重导](../../.project-local/runs/be268a2d33/yuque-selected-lake-core-r3-1130/artifacts/yuque-selected-page.json) · [定向执行](../../.project-local/runs/be268a2d33/yuque-selected-lake-targeted-1130/artifacts/execution.json)
+
+### 2026-11-30 合一安装器的 X8 原生冷开与语雀增量（J3／J6／X8）
+
+<a id="integrated-installed-x8-native-and-yuque"></a>
+
+断网 Windows 沙盒从同一 `0.1.00` 安装器清装，主程序及 Core 命中 `eb68c31f` 宿主和 `f8b5c295` 清单。两次原生启动均实际使用安装目录中的 WebView2 Fixed `156.0.4314.42`，并从 WebView2 读取内嵌 JS 与 Owner 矢量资产，摘要与正式构建相同。驱动通过实际可见的 DOM 控件操作原生窗口。研究保存 v2，原七项材料保留，新增一条历史知识固定引用。两次独立启动均读回同一历史引用、当前知识、绑定课时及复习事件，AI 任务显示此前真实本地模型的回答及固定知识版本。两次 Host 正常退出，Core 分别随其结束。[合并终态](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/native-x8.json) · [实装课时](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/native-x8-cold-course.png) · [实装研究](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/native-x8-cold-research.png) · [实装 AI 记录](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/native-x8-cold-answer.png)
+
+同一安装随后用正式更新器应用语雀增量。ZIP 937,030 字节，SHA-256 `a56b1e68ce706d97b243e5595eabf95c6f742a2b14b2ee8111a33d9e97c69687`，目标清单 `6206c0a6c79c7aeec6007465319961ff5d27055ec78e81730dcae620b0a583ec`。随包交换入口在已有 v3 时冷开回送 v2，只改变 `u25880bbc` 的文字跨度。原 v1 按原字节导出，研究保持 v1 引用，派生 Lake 重导和冷开读到相同内容。正式回退后，语雀适配器与运行清单恢复至原哈希。公开样本在断网来宾完成。宿主流程退出 0，源码一致，沙盒已关闭。[离线增量](../../.project-local/runs/be268a2d33/yuque-public-lake-delta-1130/artifacts/AAOS-Backend-f8b5-to-80ce4ba5-Yuque-Lake-update.zip) · [正式交换](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/business.json) · [回退](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/yuque-rollback.json) · [执行](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/execution.json)
+
+此前原生沙盒案的启动配置报错已查明，调用把文件路径传给了要求 XML 原文的 `--config`。修正后 R3 和 R4 实装均成功，隐藏会话中学习队列的指针或 Enter 驱动未完成，回执保留。R5 通过的是同一候选原生产品的实际界面行为和冷读回。物理键鼠、Owner 质量验收、精确提交 CI 及其余兼容项按各自证据继续。[配置失败](../../.project-local/runs/be268a2d33/integrated-native-x8-r2-1130/artifacts/native-x8.json) · [键盘驱动失败](../../.project-local/runs/be268a2d33/integrated-native-x8-r4-1130/artifacts/native-x8.json)

@@ -444,6 +444,13 @@
   },
   "aaos_observations": [
     {
+      "id": "yuque_selected_paragraph_installed_delta",
+      "kind": "YUQUE_INSTALLED_OFFLINE_UPDATE_SELECTED_LAKE_REIMPORT_AND_ROLLBACK",
+      "receipt": ".project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/business.json",
+      "sha256": "d5df585933406cfb579c27186f86870dbd434807d255bf500b8abd30abcd1b32",
+      "qualification": "Exact installed candidate and one-file offline update exercised formal bundled exchange on a saved Lake paragraph and read its original and returned forms."
+    },
+    {
       "id": "yuque_selected_native_paragraph",
       "kind": "YUQUE_OFFICIAL_CAPTURE_SELECTED_VERSION_LAKE_RETURN_COLD_REIMPORT",
       "receipt": ".project-local/runs/be268a2d33/yuque-selected-lake-core-r3-1130/artifacts/yuque-selected-page.json",
@@ -4962,7 +4969,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.1.00",
-        "qualification": "7cb release Core for original public capture. f8b5 Core and the exact new source adapter verified selected plain paragraph return."
+        "qualification": "7cb release Core for original public capture. f8b5 installation and 6206c0a6 offline update verified selected plain paragraph return."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5055,6 +5062,16 @@
               "restart": "Selected v2 from a later v3 head after restart. Reimported the native Lake file and read the same projection after another restart.",
               "export": "Original v1 returned byte-for-byte. Selected v2 replaces exactly one paragraph text span.",
               "loss_report": "Bounded to one plain, identified Lake paragraph. The published package, other native editing profiles, live service writes and sync have separate acceptance."
+            },
+            {
+              "observation_id": "yuque_selected_paragraph_installed_delta",
+              "source_version": "Public developer book 75338, captured Open API Lake document with paragraph u25880bbc.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "6206c0a6c79c7aeec6007465319961ff5d27055ec78e81730dcae620b0a583ec",
+              "consumer": "Offline Windows install of the integrated candidate plus the hash-verified one-file update from 80ce4ba5. Bundled exchange used the installed Python and Core.",
+              "restart": "The installed entry reopened the stored document, selected v2 with v3 still current and read the reimported native document on another cold open.",
+              "export": "Original v1 exact. V2 replaced only the selected Lake text span. Prior research kept v1. Official rollback restored the baseline manifest and adapter bytes.",
+              "loss_report": "One plain paragraph in the selected public capture. Rich Lake editing, hosted writeback and synchronization remain unverified."
             }
           ],
           "losses": "Originals and one selected plain native paragraph verified offline. Hosted reimport and rich editing remain unverified."

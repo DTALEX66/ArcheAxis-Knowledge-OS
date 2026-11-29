@@ -4,11 +4,11 @@
 
 Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装读回。包含融合工作区与六层后端更新的最终状态。本机常规安装和 Green 现场查到仍为 `0.6.14`。[合一安装器及回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-windows-setup-f8b5) · [VIKI 与本机入口复核](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#viki-peer-and-desktop-entry-recheck)
 
-合一安装器所含的后端通过 X8 同对象学习反馈、真实本地推理及独立恢复。私有桌面用同哈希原生宿主和所需运行文件，实际操作研究、固定知识、课时和 AI 任务，冷开读回相同版本。[真实本地推理及恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-runtime-bridge) · [原生冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-private-native-cold)
+合一安装器在断网 Windows 沙盒以随包 WebView2 验证 X8。研究的历史引用、当前知识、绑定课时、练习反馈和此前真实本地模型的回答在原生冷开后保持一致。[实装原生冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque) · [真实本地推理及恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-runtime-bridge)
 
 Obsidian 公开样本在同候选原生资料页通过标签排序、层级和平面切换、父子筛选，冷开后两份固定文档、原件及导出相同。[标签面板验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-obsidian-tags-native)
 
-同一后端实物对一份中英图像分别实际运行 Tesseract 与 RapidOCR，冷开保留两套转换结果。语雀新增指定版本的普通段落 Lake 回送，实际冷开、重导及固定引用已通过。[OCR 提供方替换](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-f8b5-ocr-provider-switch) · [语雀固定段落](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-selected-native-paragraph)
+同一后端实物对一份中英图像分别实际运行 Tesseract 与 RapidOCR，冷开保留两套转换结果。语雀指定版本的普通段落回送已通过离线增量安装、冷开重导和回退。[OCR 提供方替换](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-f8b5-ocr-provider-switch) · [语雀实装与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque)
 
 外部研究在同一 Windows 候选取得百科、社区和科研三类真实结果。Wikipedia 连接超时后由 DBpedia 回退，独立恢复后仍可读回六份原件、固定引用和三条原文链接，重复选取未新增来源。[三路实装与恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-three-family-research-gateway-restore) · [受控超时回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback)
 
