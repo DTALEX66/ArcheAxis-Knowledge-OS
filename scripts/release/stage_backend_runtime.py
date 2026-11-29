@@ -522,6 +522,8 @@ APP_LOCAL_CPP_COHORTS = ({
     "vcruntime140_1.dll": {**APP_LOCAL_VC_RUNTIME["vcruntime140_1.dll"][0]},
     "msvcp140.dll": {"version": "14.44.35211", "bytes": 557728,
                      "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"},
+    "msvcp140_1.dll": {"version": "14.44.35211", "bytes": 35952,
+                       "sha256": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d"},
 },)
 
 
