@@ -747,6 +747,13 @@
       "qualification": "The 0.1.00 integrated install with manifest 501d86f0 exported the official Object JSON version 2 while a later version existed. Only the original rich-text property's token content changed. The installed CLI retained its style, object identity and fixed reference, passed the official schema, and reimported and cold-read the returned JSON. This covers the native file shape without an authenticated instance."
     },
     {
+      "id": "logseq_db_selected_native_relation_installed",
+      "kind": "INSTALLED_LOGSEQ_DB_SELECTED_UUID_RELATION_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/integrated-asr-logseq-r1-1130/artifacts/return/logseq-relation.json",
+      "sha256": "01765046904a4b468aec2ab13af1da66e460fb25662d7cd0ebc09eef3578b799",
+      "qualification": "The installed 0.1.00 exchange client returned the selected version 2 single-value relation to another explicit UUID and reimported the stable edge. Returned EDN matches the bytes independently consumed by the official CLI. The CLI's next export omits the now-unreferenced old block UUID and its keep marker."
+    },
+    {
       "id": "windows_7bca_four_exchange_cli_and_cold_reopen",
       "kind": "INSTALLED_RUNTIME_7BCA_FOUR_EXCHANGE_CLIENTS",
       "receipt": ".project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/guest-receipts/installed-business.json",
@@ -7368,7 +7375,7 @@
         "logseq_db_2_0_2_release",
         "logseq_db_cli_0_4_3_native_graph_generator"
       ],
-      "route_qualification": "PARTIAL. Official Logseq CLI SQLite and Build EDN 65.22, Windows Core and native command-line return observed.",
+      "route_qualification": "PARTIAL. Official Logseq CLI SQLite, Build EDN 65.22 and Windows Core file return observed. The installed exchange client additionally returns one saved single-value node relation and reimports the pinned reference.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official @logseq/cli 0.4.3. Logseq desktop application and user-account sync not observed.",
@@ -7378,8 +7385,8 @@
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "Fixed 7bca Core and source adapter for official SQLite conversion. The isolated 48d6 installed launcher also imported and returned Build EDN with cold typed readback."
+        "release_label": "0.1.00",
+        "qualification": "The 92f91a1d installed runtime verifies selected node relation return with the official-CLI-compatible EDN. The earlier 7bca and 48d6 evidence retains its scoped SQLite conversion and Build EDN coverage."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [

@@ -6164,3 +6164,19 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 <a id="logseq-db-selected-native-relation"></a>
 
 封存的官方 Logseq CLI 0.4.3 生成 Build EDN 65.22。用同哈希 `f8a0128a` Core 和源码适配器保存 v2 关系变更与后续 v3，冷开选择 v2，产物仅改现有 `:user.property/evidence` 的目标 UUID。旧关系目标的显式身份和其他图数据在回送文件内保留，原版逐字节返回。实际重导后可读到目标 Data Sources 的固定版本关系。官方 CLI 消费同一文件并重建 SQLite，也读到了这条新关系。官方再次导出省略失去最后引用的旧目标 UUID 行与保留标记行，关系语义与这两处字节差异均记录。七项定向测试通过，三个 Core 正常退出。范围为本地文件与官方命令，桌面 GUI 和实时同步另验。[实际 Core 和官方 CLI 回执](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/tmp/logseq-db-relation-return/logseq-proof-gqp19td1/business.json)
+
+断网合一安装在 `501d86f0` 后应用单文件增量到 `92f91a1d`。正式随包入口冷开选 v2、导出并重导，回送 EDN 的 SHA-256 与此前官方 CLI 实际重建过的文件相同。正式回退恢复前一清单。此轮共享沙盒的 WAV 第四段未通过全对齐断言，外层保留退出 1。Logseq 业务程序独立退出 0，文件和回退回执均匹配。[实装关系回执](../../.project-local/runs/be268a2d33/integrated-asr-logseq-r1-1130/artifacts/return/logseq-relation.json) · [实装回送 EDN](../../.project-local/runs/be268a2d33/integrated-asr-logseq-r1-1130/artifacts/return/logseq-relation.edn) · [增量回退](../../.project-local/runs/be268a2d33/integrated-asr-logseq-r1-1130/artifacts/return/logseq-relation-rollback.json)
+
+### 2026-11-30 随包语音检测运行依赖修复与时间锚恢复（J1／X5／X6）
+
+<a id="integrated-native-asr-crt"></a>
+
+原安装已带 ONNX Runtime 1.20.1，实装解释器直接导入时报 native Python 扩展无法加载依赖。两个实际原生文件的 PE 导入均包含 `MSVCP140_1.dll`，`f8b5c295` 安装清单缺该成员。用同批次签名 x64 CRT 14.44.35211.0 单文件增量，运行时实际从安装目录加载 `runtime/msvcp140_1.dll`，同解释器的 Silero VAD 使用 `CPUExecutionProvider` 成功初始化。正式回退恢复原清单和相同导入错误。打包器现将该文件作为 Python 专用成员，Windows 打包检查还实际运行一秒静音 VAD。13 项定向打包测试通过。[修复前原始导入错误](../../.project-local/runs/be268a2d33/integrated-asr-logseq-r1-1130/artifacts/return/media-vad-before.json) · [修复后实际加载](../../.project-local/runs/be268a2d33/integrated-asr-logseq-r1-1130/artifacts/return/media-vad-after.json) · [回退复现](../../.project-local/runs/be268a2d33/integrated-asr-logseq-r1-1130/artifacts/return/media-vad-rollback.json) · [打包测试](../../.project-local/runs/be268a2d33/app-local-cpp-vad-tests-1130/artifacts/execution.json)
+
+保留同一随包 `faster-whisper-base`，实际 MP3、MP4 各生成四条可定位语句，匹配预选短语，原件、产物与锚在冷开、独立恢复后相同。MP4 同时有 PyAV 解码音轨和抽帧回执。视觉阶段未运行，保留 `invalid_local_visual_configuration` 状态。WAV 的四段原文实际读回，第四段原始时间 8480–14960 ms 超出 11735 ms 时长 3225 ms，超过 400 ms 容差。保留原始时间和损失回执，拒绝错误建锚返回 HTTP 400。合并增量上的 WAV 定向验证恢复三个有效时间锚及原件。WAV 的对齐资格保持 `PARTIAL`，不推定通用识别准确率。[MP3／MP4 与首轮 WAV](../../.project-local/runs/be268a2d33/integrated-asr-logseq-r1-1130/artifacts/return/media-format.json) · [独立复现原始时间](../../.project-local/runs/be268a2d33/integrated-wav-align-r1-1130/artifacts/wav-alignment.json) · [合并增量上的 WAV 实测](../../.project-local/runs/be268a2d33/integrated-cumulative-install-r1-1130/artifacts/return/media-wav-format.json)
+
+### 2026-11-30 合一安装器单次离线更新与回退（J5／J6／X2）
+
+<a id="integrated-direct-cumulative-update"></a>
+
+从原合一安装器 `f8b5c295` 直接到 `c3b2fcbae5657874230c6da16ca3acd9a680a7e8eafdc32871b0b011c4d1ab02` 的累积 ZIP 为 983,107 字节，SHA-256 `3e68329424e34998a83f24027b2ba39c31879c6532ec939457f6906ef7fd70bd`。一个 ZIP 同时带齐六个既有分步更新适配器和 ASR CRT 文件。断网 Windows 实装从原整包直接一次应用，七个成员均核过 SHA-256，Logseq 随包命令可读取关系属性选项，WAV 走随包模型和独立恢复。正式回退恢复原清单与六个旧文件，并移除新增 DLL。外层退出 0、源码一致，沙盒已关闭。此组合运行沿已锁定的原整包入口。[合并更新包](../../.project-local/runs/be268a2d33/integrated-consolidated-runtime-delta-1130/artifacts/AAOS-Backend-f8b5-to-bad26d41-Consolidated-update.zip) · [更新计划与精确前置](../../.project-local/runs/be268a2d33/integrated-consolidated-runtime-delta-1130/artifacts/plan.json) · [实际应用](../../.project-local/runs/be268a2d33/integrated-cumulative-install-r1-1130/artifacts/return/cumulative-applied.json) · [实际回退](../../.project-local/runs/be268a2d33/integrated-cumulative-install-r1-1130/artifacts/return/cumulative-rollback.json) · [执行与退出](../../.project-local/runs/be268a2d33/integrated-cumulative-install-r1-1130/artifacts/execution.json)

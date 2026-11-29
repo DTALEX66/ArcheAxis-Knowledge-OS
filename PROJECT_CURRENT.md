@@ -4,6 +4,8 @@
 
 Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装读回。包含融合工作区与六层后端更新的最终状态。本机常规安装和 Green 现场查到仍为 `0.6.14`。[合一安装器及回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-windows-setup-f8b5) · [VIKI 与本机入口复核](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#viki-peer-and-desktop-entry-recheck)
 
+原合一安装器可用一次离线增量更新到 `c3b2fcba`，包含六个互通适配器和语音运行依赖，已通过实际安装态应用和回退。[当前合并增量与回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-direct-cumulative-update)
+
 合一安装器在断网 Windows 沙盒以随包 WebView2 验证 X8。研究的历史引用、当前知识、绑定课时、练习反馈和此前真实本地模型的回答在原生冷开后保持一致。[实装原生冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque) · [真实本地推理及恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-runtime-bridge)
 
 同一合一安装器已实测从旧构建原位升级，卸载时保留升级后的工作区，重装旧版后可独立恢复旧备份。[实装升级与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-final-direct-upgrade)
@@ -14,7 +16,7 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 同一 Windows 合一安装器实测 MHTML 中文正文固定定位及 TAR 成员原件，经正式备份恢复仍可导出。真实窗口缩至 640×480 CSS 视口再恢复，Windows UI Automation 可读取全局命令的控件名称。[实装格式恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-mhtml-tar-restore) · [真实窗口及 UIA](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-native-viewport-uia)
 
-同一安装器通过旧 XLS、DOC、PPT 和 SRT/VTT 的正式备份恢复。DOC、PPT 使用已登记的独立外部引擎。本轮发现安装版语音检测在原生依赖加载时失败。Logseq DB 固定版本关系回送通过同 Core 与官方 CLI 样本验证。[旧 Office 与字幕](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-legacy-office-timed-subtitles) · [Logseq DB 关系回送](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-selected-native-relation)
+同一安装器通过旧 XLS、DOC、PPT 和 SRT/VTT 的正式备份恢复。DOC、PPT 使用已登记的独立外部引擎。语音运行依赖已修复并实测三种格式，WAV 样本第四段越界被明确保留为未定位。Logseq DB 固定版本关系通过随包回送、重导以及官方 CLI 读回。[旧 Office 与字幕](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-legacy-office-timed-subtitles) · [语音转写与损失](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-native-asr-crt) · [Logseq DB 关系回送](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-selected-native-relation)
 
 同一合一安装器已实测外部实践冷开续做。应用三文件增量后，H5P 已保存的选择可经正式备份恢复并由外部播放器读回，Tana 指定版本的勾选状态经随包入口回送和重导。后续 Bear 单文件增量也通过实装、指定版本回送、重导与原位回退。[实装练习与 H5P](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x7-h5p-resume) · [Tana 文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#tana-selected-checklist-tif21) · [Bear 实装文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bear-selected-textpack-version)
 
