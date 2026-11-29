@@ -1442,14 +1442,14 @@ Use the normal human Core session. The staging inventory registers the client un
 
 ## 47. Tana editable TIF 2.1
 
-Choose a local editable TIF `2.1.0` JSON file. The client preserves the original and projects the outline, checkbox states, fields, options, Supertags and explicit references into Core. For a supported edit, change the plain text name of an existing leaf while preserving its identity, order and metadata.
+Choose a local editable TIF `2.1.0` JSON file. The client preserves the original and projects the outline, checkbox states, fields, options, Supertags and explicit references into Core. On an existing leaf, edit its plain text name or toggle its existing native Boolean checklist state at `attrs.tana.isDone`. Keep its identity, order and other metadata.
 
 ```powershell
 python -m scripts.ingest.tana_exchange --core http://127.0.0.1:42127 import .\project.tif.json
 python -m scripts.ingest.tana_exchange --core http://127.0.0.1:42127 export --document $OutlineDocumentId --version 2 --output .\ProjectCopy.tif.json
 ```
 
-Use the normal human Core session. The staging inventory registers `start-backend.cmd exchange tana`. Version 1 returns the original file. Export writes to a new file and uses the selected document version for supported leaf text changes. Full storage JSON backups, the Tana application and sync remain outside this verified file journey. [Official fixture and Windows evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#tana-tif21-exchange)
+Use the normal human Core session. The staging inventory registers `start-backend.cmd exchange tana`. Version 1 returns the original file. Export writes to a new file and uses the selected document version for supported leaf text and checklist changes. Full storage JSON backups, the Tana application and sync remain outside this verified file journey. [Official fixture and Windows evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#tana-tif21-exchange)
 
 ## 48. Outline Markdown ZIP
 
@@ -1481,9 +1481,12 @@ Use the external capture and exact original question parameters already retained
 ```powershell
 start-backend.cmd exchange --workspace $WorkspaceDb h5p-observation save --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId --capture-source $CaptureSourceId --capture-sha256 $CaptureSha
 start-backend.cmd exchange --workspace $WorkspaceDb h5p-observation read --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId
+start-backend.cmd exchange --workspace $WorkspaceDb h5p-observation resume --knowledge $KnowledgeId --package .\OriginalCourse.h5p --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId
 ```
 
 The helper saves a local-only teaching observation. Read returns the external choice draft and captured answered event fields. Core marks the observation `not_scored`. Direct activity provider admission, player dependencies, verified xAPI statements and official grade or review scheduling use their existing contracts. [External observation evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-local-observation-record)
+
+Resume reads the local original package, binds the archived `H5P.MultiChoice 1.9` question in its Course Presentation to the same retained parameters, and returns initialization options for the separately run `h5p-standalone 3.8.2` player. The options carry the saved choice draft. Starting the player with these options leaves the prior observation and scoring state intact.
 
 ## 51. BookStack Portable ZIP
 

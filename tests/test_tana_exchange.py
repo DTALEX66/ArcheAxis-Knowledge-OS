@@ -71,3 +71,36 @@ def test_storage_dump_and_duplicate_keys_rejected():
     for raw in (b'{"docs":[]}', b'{"version":3,"version":4}'):
         with pytest.raises(ValueError):
             tana.parse(raw)
+
+
+@pytest.mark.parametrize("state,accepted", [(False, True), (0, False), (None, False)])
+def test_export_writes_only_existing_boolean_completion(tmp_path, state, accepted):
+    item = outline()
+    raw = tana.encode(item)
+    _, baseline, _, _ = tana.parse(raw)
+    changed = deepcopy(baseline)
+    leaf = changed["content"][2]
+    leaf["attrs"]["tana"]["isDone"] = state
+    initial = {"source_revision": tana.digest(raw), "source_id": "source",
+               "title": tana.TITLE, "editor_json": baseline}
+
+    def get(method, path):
+        assert method == "GET"
+        if path.endswith("/original"):
+            return {"content_base64": base64.b64encode(raw).decode(), "sha256": initial["source_revision"]}
+        return initial if path.endswith("/1") else dict(initial, editor_json=changed)
+
+    dest = tmp_path / "returned.tif.json"
+    if accepted:
+        result = tana.export_tif(get, "doc", 2, dest)
+        assert result["changed_blocks"] == [leaf["attrs"]["block_id"]]
+        item["contents"]["workspace"]["children"][0]["children"][0]["isDone"] = False
+        assert json.loads(dest.read_bytes()) == item
+    else:
+        with pytest.raises(ValueError, match="metadata"):
+            tana.export_tif(get, "doc", 2, dest)
+        assert not dest.exists()
+
+    changed["content"][1]["attrs"]["tana"]["isDone"] = True
+    with pytest.raises(ValueError, match="metadata"):
+        tana.export_tif(get, "doc", 3, tmp_path / "added-checklist")

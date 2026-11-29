@@ -3,6 +3,7 @@
 import base64
 import copy
 import json
+from zipfile import ZipFile
 
 import pytest
 
@@ -55,8 +56,15 @@ def test_rejects_wrong_material_or_ambiguous_capture(change):
         h5p.project(capture, material, params)
 
 
-def test_core_roundtrip_scopes_capture_and_retains_distinct_draft():
+def test_core_roundtrip_scopes_capture_and_retains_distinct_draft(tmp_path):
     material, params, capture = fixture()
+    package = tmp_path / "course.h5p"
+    action = {"subContentId": "quiz-one", "library": "H5P.MultiChoice 1.9", "params": params}
+    with ZipFile(package, "w") as archive:
+        archive.writestr(h5p.CONTENT_JSON, json.dumps({"presentation": {"slides": [
+            {"elements": [{"action": action}]},
+        ]}}))
+    material["package_sha256"] = capture["official_source_archive_sha256"] = h5p.digest(package.read_bytes())
     sources = {}
     for sid, value in (("params", params), ("capture", capture)):
         content = h5p.encode(value).encode()
@@ -89,6 +97,14 @@ def test_core_roundtrip_scopes_capture_and_retains_distinct_draft():
     assert result["external_answered"]["result"] == capture["events"][0]["result"]
     assert json.loads(result["contentUserData"][0]["state"]) == {"answers": [1]}
     assert result["external_answered"]["result"]["response"] == "0"
+    resumed = h5p.resume(call, package, "k_one", material["params_sha256"], "quiz-one", "attempt")
+    assert resumed == {"record_id": rid, "material": material, "scoring_status": "not_scored",
+                       "player": {"name": "h5p-standalone", "version": "3.8.2",
+                                  "options": {"saveFreq": 100, "contentUserData": result["contentUserData"]}}}
+    with pytest.raises(ValueError, match="differs from retained parameters"):
+        h5p.read(call, material, "attempt", package_params={**params, "question": "Different"})
+    with pytest.raises(ValueError, match="one identified"):
+        h5p.resume(call, package, "k_one", material["params_sha256"], "other-quiz", "attempt")
     records[rid]["withdrawn"] = True
     with pytest.raises(ValueError, match="unavailable"):
         h5p.read(call, material, "attempt")

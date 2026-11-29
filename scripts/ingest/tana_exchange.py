@@ -21,7 +21,7 @@ ROOTS = ("schema", "workspace", "inbox", "library")
 LOSSES = [
     "The editable TIF file is scoped to ordinary nodes, local references, supertags and fields. Full storage JSON and live sync are outside this route.",
     "The relation table binds explicit in-file targets. Inline date and mention markup stays in its native name.",
-    "Only ordinary plain leaf names can be edited on return. IDs, completion, schema and all other source values are retained.",
+    "Return edits are limited to ordinary plain leaf names and existing checklist completion on outline leaves. IDs, schema and other source values are retained.",
 ]
 
 
@@ -208,29 +208,43 @@ def export_tif(call, document, version, output):
         raise ValueError("Tana source and outline structure must match")
     changed = []
     for row, old, node in zip(saved["content"], baseline["content"], nodes, strict=True):
-        if row["content"] == old["content"]:
-            continue
-        content = row["content"]
         attrs = old["attrs"]
-        if (attrs["tana_parent"] is None or attrs["tana_kind"] != "node" or node.get("children")
-                or node.get("inlineNodes") or not attrs["tana_position"].startswith("children/")
-                or not isinstance(content, list) or len(content) != 1 or not isinstance(content[0], dict)):
-            raise ValueError("Tana writeback requires a plain leaf name")
-        text = content[0].get("text")
-        if (not isinstance(text, str) or content != [{"type": "text", "text": text}]
-                or not plain(text) or not plain(display_name(node))):
-            raise ValueError("Tana writeback requires a plain leaf name")
-        changed.append((attrs["block_id"], node, text))
-        row["content"] = old["content"]
+        outline_leaf = (attrs["tana_parent"] is not None and attrs["tana_kind"] == "node"
+                        and attrs["tana_position"].startswith("children/")
+                        and not node.get("children") and not node.get("inlineNodes"))
+        completion = None
+        if outline_leaf and "isDone" in node:
+            source = row.get("attrs")
+            native = source.get("tana") if isinstance(source, dict) else None
+            state = native.get("isDone") if isinstance(native, dict) else None
+            if type(state) is bool and state is not node["isDone"]:
+                completion = state
+                native["isDone"] = node["isDone"]
+        text = None
+        content = row["content"]
+        if content != old["content"]:
+            if (not outline_leaf or not isinstance(content, list) or len(content) != 1
+                    or not isinstance(content[0], dict)):
+                raise ValueError("Tana writeback requires a plain leaf name")
+            text = content[0].get("text")
+            if (not isinstance(text, str) or content != [{"type": "text", "text": text}]
+                    or not plain(text) or not plain(display_name(node))):
+                raise ValueError("Tana writeback requires a plain leaf name")
+            row["content"] = old["content"]
+        if text is not None or completion is not None:
+            changed.append((attrs["block_id"], node, text, completion))
     # JSON distinguishes boolean flags from numbers, even though Python equates 1 and True.
     if json.dumps(saved, sort_keys=True, allow_nan=False) != json.dumps(baseline, sort_keys=True, allow_nan=False):
         raise ValueError("Tana writeback keeps native metadata and outline order")
     if changed:
-        for _, node, text in changed:
-            if "nameParts" in node:
-                node["nameParts"][0]["text"] = escape(text, quote=False)
-            else:
-                node["name"] = text
+        for _, node, text, completion in changed:
+            if completion is not None:
+                node["isDone"] = completion
+            if text is not None:
+                if "nameParts" in node:
+                    node["nameParts"][0]["text"] = escape(text, quote=False)
+                else:
+                    node["name"] = text
         raw = encode(item) + b"\n"
         parse(raw)
     with output.open("xb") as file:
@@ -242,7 +256,7 @@ def export_tif(call, document, version, output):
             output.unlink(missing_ok=True)
             raise
     return {"schema": SCHEMA, "document_id": document, "version": version,
-            "changed_blocks": [block for block, _, _ in changed],
+            "changed_blocks": [block for block, _, _, _ in changed],
             "sha256": digest(raw), "losses": LOSSES}
 
 

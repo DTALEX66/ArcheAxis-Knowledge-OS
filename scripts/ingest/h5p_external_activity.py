@@ -15,8 +15,9 @@ original_subcontent_id, external_draft_state (answers), and events (one object,
 at most one answered choice). Each projected event has verb, object_id,
 interaction_type, and result. Keep actor and account details out of this
 selected input. Save stores only a local observation and its source references.
-Read also supplies the contentUserData option for h5p-standalone 3.8.2 when
-initializing the same selected activity with a positive saveFreq.
+Read supplies the contentUserData option for h5p-standalone 3.8.2. Resume
+checks the selected local Course Presentation package and MultiChoice 1.9
+question against that same observation before returning player options.
 """
 
 from __future__ import annotations
@@ -26,15 +27,18 @@ import base64
 import hashlib
 import json
 import math
+from pathlib import Path
 import re
 import sys
 from urllib.parse import quote, urlsplit
+from zipfile import BadZipFile, ZipFile
 
 from shared import core_client
 
 RECORDS = "/api/v2/teaching/records"
 SCHEMA = "archeaxis.h5p-external-multichoice/v1"
 ANSWERED = "http://adlnet.gov/expapi/verbs/answered"
+CONTENT_JSON = "content/content.json"
 
 
 def digest(data):
@@ -132,12 +136,14 @@ def project(capture, material, params):
     return {"external_draft_state": {"answers": choices}, "external_answered": projected}
 
 
-def observation(call, material, capture_source, capture_sha256):
+def observation(call, material, capture_source, capture_sha256, *, package_params=None):
     knowledge = material["knowledge_id"]
     item = call("GET", f"/api/v1/knowledge-items/{quote(knowledge, safe='')}/v3")
     if item["knowledge_id"] != knowledge or not item.get("anchor_id") or not item.get("source_id"):
         raise ValueError("knowledge version requires an exact source anchor")
     params = source_json(call, item["source_id"], material["params_sha256"])
+    if package_params is not None and encode(package_params) != encode(params):
+        raise ValueError("selected H5P package question differs from retained parameters")
     capture = source_json(call, capture_source, capture_sha256)
     return {"schema": SCHEMA, "material": material, "params_source": item["source_id"],
             "capture_source": capture_source, "capture_sha256": capture_sha256,
@@ -161,7 +167,7 @@ def save(call, material, attempt, capture_source, capture_sha256):
     return {"record_id": rid, "duplicate": receipt["duplicate"], "scoring_status": receipt["item"]["scoring_status"]}
 
 
-def read(call, material, attempt):
+def read(call, material, attempt, *, package_params=None):
     rid = record_id(material, attempt)
     item = call("GET", RECORDS + "/" + rid)
     record = item["record"]
@@ -173,7 +179,8 @@ def read(call, material, attempt):
     payload = json.loads(record["content"])
     if not isinstance(payload, dict) or payload.get("material") != material or payload.get("schema") != SCHEMA:
         raise ValueError("external observation material changed")
-    expected = observation(call, material, payload["capture_source"], payload["capture_sha256"])
+    expected = observation(call, material, payload["capture_source"], payload["capture_sha256"],
+                           package_params=package_params)
     if record["content"] != encode(expected):
         raise ValueError("external observation does not match retained sources")
     draft = expected["external_draft_state"]
@@ -182,14 +189,48 @@ def read(call, material, attempt):
             "contentUserData": [{"state": encode(draft)}]}
 
 
+def package_question(path, subcontent):
+    with path.open("rb") as stream:
+        package_sha = hashlib.file_digest(stream, "sha256").hexdigest()
+        with ZipFile(stream) as archive:
+            entries = [entry for entry in archive.infolist() if entry.filename == CONTENT_JSON]
+            if len(entries) != 1 or entries[0].file_size > 2 * 1024 * 1024:
+                raise ValueError("expected one bounded H5P content/content.json member")
+            content = json.loads(archive.read(entries[0]))
+    matches = []
+    for slide in content["presentation"]["slides"]:
+        for element in slide.get("elements", []):
+            action = element.get("action")
+            if isinstance(action, dict) and action.get("subContentId") == subcontent:
+                matches.append(action)
+    if (len(matches) != 1 or matches[0].get("library") != "H5P.MultiChoice 1.9"
+            or not isinstance(matches[0].get("params"), dict)):
+        raise ValueError("select one identified H5P.MultiChoice 1.9 question in a Course Presentation")
+    return package_sha, matches[0]["params"]
+
+
+def resume(call, path, knowledge, params_sha256, subcontent, attempt):
+    package_sha, params = package_question(path, subcontent)
+    material = fixed_material(knowledge, package_sha, params_sha256, subcontent)
+    record = read(call, material, attempt, package_params=params)
+    return {"record_id": record["record_id"], "material": record["material"],
+            "scoring_status": record["scoring_status"],
+            "player": {"name": "h5p-standalone", "version": "3.8.2",
+                       "options": {"saveFreq": 100, "contentUserData": record["contentUserData"]}}}
+
+
 def main(argv=None, *, session=None):
     parser = argparse.ArgumentParser(description=__doc__)
     token = core_client.configure_cli_connection(parser, session)
     commands = parser.add_subparsers(dest="action", required=True)
-    for name in ("save", "read"):
+    for name in ("save", "read", "resume"):
         command = commands.add_parser(name)
-        for key in ("knowledge", "package-sha256", "params-sha256", "subcontent", "attempt"):
+        for key in ("knowledge", "params-sha256", "subcontent", "attempt"):
             command.add_argument("--" + key, required=True)
+        if name == "resume":
+            command.add_argument("--package", type=Path, required=True)
+        else:
+            command.add_argument("--package-sha256", required=True)
         if name == "save":
             command.add_argument("--capture-source", required=True)
             command.add_argument("--capture-sha256", required=True)
@@ -204,10 +245,13 @@ def main(argv=None, *, session=None):
             if status not in (200, 201):
                 raise ValueError(f"Core request returned HTTP {status}")
             return value
-        material = fixed_material(args.knowledge, args.package_sha256, args.params_sha256, args.subcontent)
-        result = (save(call, material, args.attempt, args.capture_source, args.capture_sha256)
-                  if args.action == "save" else read(call, material, args.attempt))
-    except (ValueError, KeyError, TypeError, OSError, OverflowError, RecursionError) as error:
+        if args.action == "resume":
+            result = resume(call, args.package, args.knowledge, args.params_sha256, args.subcontent, args.attempt)
+        else:
+            material = fixed_material(args.knowledge, args.package_sha256, args.params_sha256, args.subcontent)
+            result = (save(call, material, args.attempt, args.capture_source, args.capture_sha256)
+                      if args.action == "save" else read(call, material, args.attempt))
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError, RecursionError, BadZipFile) as error:
         print(str(error) if isinstance(error, ValueError) else "invalid external activity or Core response", file=sys.stderr)
         return 1
     print(encode(result))
