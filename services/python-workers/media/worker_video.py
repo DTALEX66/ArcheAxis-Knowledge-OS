@@ -414,12 +414,19 @@ def extract_job(path: Path, out_dir: Path, model_path: str | None, language: str
     protocol = os.environ.get("ARCHEAXIS_CAPTION_PROTOCOL", "").strip() or "openai"
     parts = urlsplit(endpoint)
     configured = bool(model.strip()) and protocol == "openai" and parts.scheme == "http" and parts.hostname in {"127.0.0.1", "localhost", "::1"} and not parts.username and not parts.password and not parts.query and not parts.fragment
+    frames = decoded["frames"]
     visual = []
     if not configured:
         stages["visual"] = {"state": "failed", "reason": "invalid_local_visual_configuration"}
     else:
-        for frame in decoded["frames"]:
-            item = {"source_sha256": source_sha, "frame_sha256": frame["sha256"], "sampling_seek_requested_ms": frame["sampling_seek_requested_ms"], "actual_pts_ms": None, "timing_precision": "approximate"}
+        for frame in frames:
+            item = {
+                "source_sha256": source_sha,
+                "frame_sha256": frame["sha256"],
+                "sampling_seek_requested_ms": frame["sampling_seek_requested_ms"],
+                "actual_pts_ms": frame["actual_pts_ms"],
+                "timing_precision": frame["timing_precision"],
+            }
             try:
                 remaining = deadline - time.monotonic()
                 if remaining < 5:
@@ -445,11 +452,11 @@ def extract_job(path: Path, out_dir: Path, model_path: str | None, language: str
     return {"engine": ENGINE, "engine_version": ENGINE_VERSION, "text": transcript["text"], "cues": valid_cues,
             "raw_cues": transcript.get("raw_cues", transcript["cues"]), "alignment_issues": issues,
             "alignment_status": "partial" if issues else transcript.get("alignment_status", "unlocated"),
-            "duration_ms": duration, "source_sha256": source_sha, "frames": decoded["frames"], "visual_results": visual,
+            "duration_ms": duration, "source_sha256": source_sha, "frames": frames, "visual_results": visual,
             "audio_wav": decoded["audio_wav"], "pipeline_state": pipeline, "stages": stages,
             "loss_receipt": {"engine": ENGINE, "engine_version": ENGINE_VERSION,
-                "params": {"video_decode": decoded["loss_receipt"], "decode_errors": decoded.get("decode_errors", []), "frame_errors": decoded["frame_errors"], "asr": transcript["loss_receipt"], "sampling": {"max_frames": 3, "requested_interval_ms": interval, "total_job_budget_seconds": 270, "visual_timeout_seconds": 30, "continuous_coverage": False, "unsampled_regions": "all intervals between sampled still frames; no continuous visual analysis", "actual_pts_available": False}},
-                "loss_note": "Audio transcript preserved independently, including raw unlocated cues. At most three requested-seek still frames; actual frame PTS unavailable, timing approximate. Unsampled intervals have not been visually analyzed. Stage failures and empty audio results are retained; successful job storage is not full multimedia success."}}
+                "params": {"video_decode": decoded["loss_receipt"], "decode_errors": decoded.get("decode_errors", []), "frame_errors": decoded["frame_errors"], "asr": transcript["loss_receipt"], "sampling": {"max_frames": 3, "requested_interval_ms": interval, "total_job_budget_seconds": 270, "visual_timeout_seconds": 30, "continuous_coverage": False, "unsampled_regions": "all intervals between sampled still frames; no continuous visual analysis", "actual_pts_available": any(frame["actual_pts_ms"] is not None for frame in frames)}},
+                "loss_note": "Audio transcript preserved independently, including raw unlocated cues. At most three still frames are sampled. Frame PTS comes from the decoder when available. Otherwise the seek time is only an approximate location. Unsampled intervals have not been visually analyzed. Stage failures and empty audio results are retained; successful job storage is not full multimedia success."}}
 
 
 def main() -> int:

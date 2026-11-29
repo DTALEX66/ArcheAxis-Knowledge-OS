@@ -33,6 +33,8 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     image = tmp_path / "frame.jpg"
     image.write_bytes(b"frame fixture")
     sha = worker._sha256(image)
+    frame_pts = 125 if mode in {"success", "not_configured"} else None
+    timing_precision = "container_pts" if frame_pts is not None else "approximate"
     decoded = {
         "duration_ms": 83081,
         "audio_wav": None if mode == "no_audio" else {"path": "controlled.wav"},
@@ -42,6 +44,8 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
                 "sha256": "0" * 64 if mode == "frame_mismatch" else sha,
                 "offset_ms": 0,
                 "sampling_seek_requested_ms": 0,
+                "actual_pts_ms": frame_pts,
+                "timing_precision": timing_precision,
             }
         ],
         "frame_errors": [],
@@ -112,11 +116,13 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     )
     assert result["source_sha256"] == worker._sha256(source)
     assert result["loss_receipt"]["params"]["sampling"]["continuous_coverage"] is False
+    assert result["loss_receipt"]["params"]["sampling"]["actual_pts_available"] is (frame_pts is not None)
     if mode in {"success", "default_local"}:
         assert result["pipeline_state"] == "succeeded"
         item = result["visual_results"][0]
         assert item["frame_sha256"] == sha and item["source_sha256"] == worker._sha256(source)
-        assert item["actual_pts_ms"] is None and item["timing_precision"] == "approximate"
+        assert item["sampling_seek_requested_ms"] == 0
+        assert item["actual_pts_ms"] == frame_pts and item["timing_precision"] == timing_precision
         assert item["engine_receipt"]["actual_model"] == "actual-model"
     else:
         assert result["pipeline_state"] == "partial"
