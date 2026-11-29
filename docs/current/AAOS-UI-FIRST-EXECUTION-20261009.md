@@ -6288,3 +6288,11 @@ OpenViking 已连通，项目的 Git peer 可实际读取 `aaos_frontend_constra
 ### 2026-11-30 账本按钮过渡的单变量验证（J6）
 
 沿 R6 追踪，R7 只在验收会话临时取消账本行按钮过渡。前两次的探针在计分前停止，原因分别为误要求伪元素原先必须启用过渡、误将 WebView2 减少动画设置下的 `0.01 ms` 全局时长当作过渡仍启用。第三次核实按钮的 `transition-property` 已为 `none`，保留原视口和输入模式。实测 100 次受信滚轮、移动 4,949.6 px，22.29 FPS，键盘焦点可见且固定历史版本仍可打开。R5 的 29.18 FPS 来自不同来宾，因此该结果表明单项禁用过渡本轮仍未达标，不能据此量化相对影响。未将试验样式合入正式前端，保留 30 FPS 门槛、两次探针失败和实测结果。正式回退恢复原宿主与运行清单，沙盒关闭。[第一次探针](../../.project-local/runs/be268a2d33/ledger-native-static-buttons-r7-1130/artifacts/return/native-ledger-static-buttons.json) · [第二次探针](../../.project-local/runs/be268a2d33/ledger-native-static-buttons-r7b-1130/artifacts/return/native-ledger-static-buttons.json) · [实际评分](../../.project-local/runs/be268a2d33/ledger-native-static-buttons-r7c-1130/artifacts/return/native-ledger-static-buttons.json)
+
+<a id="deeptutor-donor-finish-boundary"></a>
+
+### 2026-11-30 DeepTutor 正式出题的 FINISH 回包边界（J4）
+
+使用正式本地出题路由、真实 release Core、登记的 `qwen3.5-4b` 及公开固定材料发出一次请求。约 47.3 秒后模型应答进入正式 Worker 回放，返回 HTTP 422 和 `INVALID_RESPONSE`，Core 记录失败，未写候选或评分。首份失败回执保留。该回执未保存被拒模型的原文，具体异常字节未确认。[首次实际回包](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r1-1130/artifacts/first-turn.json) · [执行身份与原失败](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r1-1130/artifacts/formal-deeptutor-real.json)
+
+固定的供体提示要求首行使用双反引号包裹的 `FINISH`，再跟严格 JSON。现有 Worker 回放接收正文。Core 的出题边界现识别这个单独首行并将其后的 JSON 交给原 Worker，保存的回放帧调用同一构造入口，模型原回包和摘要保留。核定时读取模型解释沿用同一正文解析，仍由核定请求提供答案。定向真实 Worker 集成测试覆盖协议首行与历史裸 JSON 路径，保存、核定和评分用例通过，两个测试二进制均退出 0。模型复验需用此次变更的 release Core。[定向验收](../../.project-local/runs/be268a2d33/deeptutor-finish-boundary-targeted-1130/artifacts/execution.json)

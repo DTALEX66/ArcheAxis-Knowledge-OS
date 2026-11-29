@@ -240,6 +240,15 @@ fn pending_base(request: &QuestionTurnRequest, material_text: &str, question_id:
         "question_number":1,"exploration_trace":material_text,"previous_questions":[]})
 }
 
+/// The donor prompt's exact terminal header, separated from the JSON body.
+/// Leave historical bare JSON and all other input untouched for strict replay.
+pub(crate) fn donor_finish_body(response: &str) -> &str {
+    response
+        .strip_prefix("``FINISH``\r\n")
+        .or_else(|| response.strip_prefix("``FINISH``\n"))
+        .unwrap_or(response)
+}
+
 fn worker_frame(value: &Value) -> Result<Vec<u8>, Error> {
     let mut bytes =
         serde_json::to_vec(value).map_err(|_| Error::Invalid("worker frame unavailable"))?;
@@ -274,12 +283,12 @@ impl QuestionTurnPending {
     pub fn replay_frame(
         &self,
         expected_prompt_sha256: &str,
-        response_body: &str,
+        model_response: &str,
     ) -> Result<Vec<u8>, Error> {
         let mut replay = self.base.clone();
         replay["mode"] = json!("replay");
         replay["expected_prompt_sha256"] = json!(expected_prompt_sha256);
-        replay["response_body"] = json!(response_body);
+        replay["response_body"] = json!(donor_finish_body(model_response));
         worker_frame(&replay)
     }
 
@@ -735,11 +744,10 @@ pub fn commit_question_turn(
     let content = openmaic_outline::openmaic_outline_model_content(&generation.model_reply).ok_or(
         Error::Invalid("DeepTutor model reply was not admitted for replay"),
     )?;
-    let mut replay = pending.base.clone();
-    replay["mode"] = json!("replay");
-    replay["expected_prompt_sha256"] = binding["prompt_sha256"].clone();
-    replay["response_body"] = json!(content);
-    let replay_frame = worker_frame(&replay)?;
+    let prompt_sha256 = binding["prompt_sha256"]
+        .as_str()
+        .ok_or(Error::Invalid("DeepTutor prompt binding is unsupported"))?;
+    let replay_frame = pending.replay_frame(prompt_sha256, content)?;
     let capture_frame = String::from_utf8(pending.capture_frame.clone())
         .map_err(|_| Error::Invalid("capture frame is not text"))?;
     let replay_frame =

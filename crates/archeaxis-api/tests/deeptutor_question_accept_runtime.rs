@@ -164,7 +164,9 @@ async fn a_generated_candidate_becomes_a_graded_question_only_by_human_acceptanc
         python_route("services/learning-providers/deeptutor/practice_host_worker.py");
     let model_worker = python_route("services/python-workers/course/worker_outline_local_model.py");
     let text_worker = python_route("services/python-workers/transport/text_ndjson.py");
-    let (port, calls) = start_stub(model_content());
+    let bare_json = model_content();
+    let model_reply = format!("``FINISH``\n{bare_json}");
+    let (port, calls) = start_stub(model_reply.clone());
     // SAFETY: this binary runs one test; the variables are set once, before any
     // worker is spawned, so no concurrent reader can observe a partial update.
     unsafe {
@@ -217,6 +219,9 @@ async fn a_generated_candidate_becomes_a_graded_question_only_by_human_acceptanc
     .await;
     assert_eq!(status, StatusCode::CREATED, "{candidate}");
     let staged = &candidate["document"]["editor_json"]["attrs"]["archeaxis_deeptutor_question_turn_candidate"];
+    assert_eq!(staged["model_reply"]["content"], model_reply);
+    let replay: Value = serde_json::from_str(staged["replay_frame"].as_str().unwrap()).unwrap();
+    assert_eq!(replay["response_body"], bare_json);
     assert_eq!(staged["question"]["question"], "What is the synthetic sum?");
     assert_eq!(staged["question"]["question_type"], "choice");
     assert!(staged["question"]["options"].is_object());

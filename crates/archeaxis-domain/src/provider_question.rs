@@ -7,6 +7,7 @@
 use crate::{
     document::{self, Error},
     provider_material_grant::{self as grant, Snapshot},
+    provider_question_turn::donor_finish_body,
     ui_state,
 };
 use archeaxis_store_sqlite::{authorization_fence, raw_objects};
@@ -723,7 +724,7 @@ fn accept_receipt(conn: &Connection, snapshot: &Snapshot, document: Value) -> Va
 /// to come from the stored model reply rather than from the admitted fields.
 fn staged_model_explanation(staged: &Value) -> Option<String> {
     let content = staged["model_reply"]["content"].as_str()?;
-    let parsed: Value = serde_json::from_str(content).ok()?;
+    let parsed: Value = serde_json::from_str(donor_finish_body(content)).ok()?;
     let text = parsed["explanation"].as_str()?;
     (!text.trim().is_empty() && text.len() <= MAX_ACCEPT_TEXT && !text.contains('\0'))
         .then(|| text.to_owned())
