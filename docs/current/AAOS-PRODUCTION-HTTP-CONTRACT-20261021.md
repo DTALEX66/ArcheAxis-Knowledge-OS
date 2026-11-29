@@ -265,7 +265,7 @@ is not registered is a `404` rather than a row about nothing.
 | --- | --- | --- | --- |
 | 2 | `POST /api/v1/imports` | any token | Body `{name, content_base64}`. `202` + `source_id` is **acceptance, not conversion**. |
 | 3 | `POST /api/v1/jobs` | any token | Body `{job_id, kind, input_ref}`. `kind` selects the route (§6). |
-| R2 | `POST /api/v1/jobs/{job_id}/executions` | any token | Requires header `idempotency-key`. Body `{deadline_ms}` (1..300000). `202` follows a durable claim, not completion. |
+| R2 | `POST /api/v1/jobs/{job_id}/executions` | any token | Requires header `idempotency-key` and `deadline_ms` (1..300000). Transcribe accepts optional booleans `split` and `words`. `202` follows a durable claim, not completion. |
 | R1 | `GET /api/v1/jobs/{job_id}` | any token | `{job_id, state, attempt, request_id, error}`. `state` ∈ `queued`/`running`/`succeeded`/`failed`/`cancelled`. |
 | R3 | `POST /api/v1/jobs/{job_id}/executions/{request_id}/cancel` | any token | Requesting a cancel is not the same as observing `cancelled`; re-read the job. |
 | R4 | `GET /api/v1/jobs/{job_id}/outputs/{kind}` | any token | `200` with `{content, metadata}`; `metadata` carries `kind`, `schema`, `sha256`, `byte_length` and `authority_effect: "candidate_or_measurement_only"`. A text job writes `text`, `document_structure` and `loss_report`. **Every other answer is `404 AAK-VAL-004` "output not found"** — a kind this job never writes, a kind no route writes, a job that does not exist, *and* a job that has not finished. The status cannot distinguish those, so resolve with the job's own state: `running`/`queued` → retry, `succeeded` → it will never appear. Reads the **latest attempt's** rows, so a replay does not blank them. |
@@ -592,6 +592,12 @@ Conflict semantics the UI must honour:
 * Re-POSTing a review with the same `client_event_id` returns `duplicate: true` and the
   original receipt; it does not schedule twice.
 * A job that has settled `succeeded` is not re-executed.
+
+For `transcribe`, `words: true` requests word-level alignment. Omitting it keeps
+segment-only processing. Use a separate queued job and idempotency key on the
+same source to produce a word-aligned result after a successful segment-only
+job. Check the loss report for the returned alignment and use its digest when
+pinning a time locator. [Installed WAV example](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-wav-word-timing-restore)
 
 UI states to map explicitly: `loading / empty / error / offline / permission / conflict /
 unavailable`. `200` with `count=0` is a successful **empty** state, not an error.

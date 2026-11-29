@@ -1,14 +1,16 @@
 # AAOS 当前状态与执行入口
 
-正式前端采用融合 AionUi、DeepTutor 与 OpenMAIC 的工作区，支持统一暗黑和纯白。标题栏采用 Owner 指定的最新版横版矢量标志。[当前工作台双主题实图](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes) · [新版 Windows 原生实图和读取](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin) · [融合工作区实现](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry) · [品牌源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)
+正式前端采用融合 AionUi、DeepTutor 与 OpenMAIC 的工作区，支持统一暗黑和纯白。标题栏采用 Owner 指定的最新版横版矢量标志。[融合工作台双主题实图](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes) · [新版 Windows 原生实图和读取](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin) · [融合工作区实现](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry) · [品牌源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)
 
-Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装读回。包含融合工作区与六层后端更新的最终状态。本机常规安装和 Green 现场查到仍为 `0.6.14`。[合一安装器及回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-windows-setup-f8b5) · [VIKI 与本机入口复核](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#viki-peer-and-desktop-entry-recheck)
+Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装读回。包含融合工作区与六层后端更新的最终状态。本机常规安装、Green 与 10 月旧预览入口仍为 `0.6.14`。[合一安装器及回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-windows-setup-f8b5) · [VIKI 与本机入口复核](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#viki-live-authority-and-host-bindings)
 
 原合一安装器可用一次离线增量更新到 `71c8708d`，包含互通适配器、语音依赖和视频帧时间修复。已经在隔离 Windows 上应用、逐项核对、验证视频时间回读并回退。[当前合并增量与回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-direct-video-timing)
 
 该安装态应用 Joplin 单文件增量后，可在已有 v3 时只导出选定的 v2，重导冷开保留原笔记本和附件。回退还原前一清单及适配器。[Joplin 选版与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-joplin-selected-version)
 
 在 `c3b2fcba` 安装态，120 页样本的 25 次 PDF 翻页均低于 300 ms。真实本地 Core 已读完 1 万条工程样本，正式恢复后拒绝旧游标并能重新翻页。正式知识库页已接通原生账本，1 万条试验库的首条可见行耗时 79.8–85.6 ms，历史版本打开准确，滚动测试仍低于 30 FPS。[PDF 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-pdf-page-turn) · [知识分页](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#core-knowledge-ledger-pagination) · [原生账本结果](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-ledger-page02-performance)
+
+在同一 `abd6859b` 安装环境，普通滚动对照达到 32 FPS，账本为 28.20 FPS。`c3b2fcba` 安装态的 WAV 样本显式启用逐词对齐后，四条原文时间引用均通过独立恢复。[滚动对照](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-ledger-matched-scroll-control) · [WAV 逐词对齐](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-wav-word-timing-restore)
 
 隔离 Windows 的 f956 组合已验证官方 JSON Canvas 的原生编辑、导出、重导和同一工作区冷开。ENEX 在该组合完成固定附件关系、批注回送、重导和冷开。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-warm-cold-f956) · [ENEX 实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-enex-fixed-attachment-graph)
 

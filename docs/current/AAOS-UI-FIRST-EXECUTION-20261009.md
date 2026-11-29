@@ -6246,3 +6246,25 @@ f956 组合上的正式原生窗口实际打开官方 802 字节 JSON Canvas，�
 ### 2026-11-30 ENEX 固定附件关系与文件回送（J3／X6）
 
 f956 组合在隔离安装中用已登记的 Pandoc 3.10 导入公开 ENEX 对照件。匹配原生 MD5 与 MIME 的两项正文媒体变成固定 Source 关系，原件 SHA-256 和字节分别核对。保存 v2 批注、导出 ENEX、重新导入及冷开后，两条关系均可追踪，两份附件字节一致。缺附件的官方示例保留未解析状态。四次 CLI 和两次会话均退出 0。旧导入的同请求重放保持已保存版本，未批量改写。此回执覆盖随包交换命令与 Core，Evernote 客户端和账户同步未参与。 [安装态回执](../../.project-local/runs/be268a2d33/ledger-native-evernote-installed-r1-1130/artifacts/return/evernote-relations.json)
+
+<a id="viki-live-authority-and-host-bindings"></a>
+
+### 2026-11-30 VIKI 项目记忆与正式入口复核
+
+OpenViking 已连通，项目的 Git peer 可实际读取 `aaos_frontend_constraints.md` 和 `aaos_frontend_fusion.md`。两份条目描述 10 月的 Stitch、五主题与旧暂停；在该项目记忆针对 SUP-037、SUP-038 和 AAOS-2.svg 作精确匹配未找到条目。仓库活动指针选中 11 月 28 日的 SUP-038，沿其 `continues` 到 SUP-037。以此确定正式界面、统一黑白主题与标题栏品牌，VIKI 条目作为历史定位。未改写记忆条目。[活动指针](AAOS-ACTIVE-EXECUTION.json) · [融合决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) · [品牌源](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)
+
+当时的 Windows 常规安装、Green 及 10 月预览脚本指向的便携宿主实际文件版本均为 `0.6.14`，现场未观测运行中的 AAOS 宿主。旧截图的启动路径待证。合一安装器来源 `eb68c31f` 与本轮 `4b052f88` 的正式应用外壳、融合导航、主题入口及矢量资产一致。Owner 指定目录和仓库中的 `AAOS-2.svg` 同为 18,083 字节，SHA-256 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`。较早的原生截图及双主题图沿各自实际构建身份使用。常规安装与 Green 本轮未替换。[合一候选](#integrated-windows-setup-f8b5) · [已验 Windows 工作台](#current-native-workbench-pin)
+
+<a id="native-ledger-matched-scroll-control"></a>
+
+### 2026-11-30 原生账本与普通滚动区对照（J6）
+
+`abd6859b` 的同哈希 Host、Core 和固定 WebView2 在启用 vGPU 的同一隔离 Windows 来宾实测。原评分滚动为 29.18 FPS，退出 1。随后将 150 行静态滚动区放在原滚动区的位置，两者视口均为 332 px、内容均为 6,600 px，分别收到 100 次受信滚轮输入，移动距离均为 4,949.6 px。实测移动间隔中位数为 93.8／94.2 ms。普通对照为 32.00 FPS、长帧间隔零次，账本为 28.20 FPS、长帧间隔 38 次。原 30 FPS 门槛仍未达标。差异发生在账本渲染路径，具体布局、绘制或合成环节按短时追踪判读。沙盒和离线更新回退正常。[原评分回执](../../.project-local/runs/be268a2d33/ledger-native-scroll-control-r5-1130/artifacts/return/native-ledger-10000.json) · [对照数据](../../.project-local/runs/be268a2d33/ledger-native-scroll-control-r5-1130/artifacts/return/native-ledger-scroll-comparison.json) · [来宾及回退](../../.project-local/runs/be268a2d33/ledger-native-scroll-control-r5-1130/artifacts/qualification.json)
+
+同一 Host 的 32 次受信滚轮短时追踪在同一渲染进程内配对采集。账本行按钮的 CSS 过渡启动 348 次，普通对照 6 次，主要为颜色、背景和边框变化。账本侧主帧处理总耗时 177.98 ms，普通对照 65.95 ms。下一步只对账本行按钮的过渡进行同输入验证。短追踪退出 0，用于定位性能差异，30 FPS 评分沿 R5 回执。[短追踪与原始数据](../../.project-local/runs/be268a2d33/ledger-native-scroll-trace-r6-1130/artifacts/return/native-ledger-scroll-trace.json)
+
+<a id="installed-wav-word-timing-restore"></a>
+
+### 2026-11-30 WAV 逐词对齐、引用与独立恢复（J1／X6）
+
+同一 `speech.wav` 的先前段级结果保全了 8,480–14,960 ms 的越界第四段。在原合一 NSIS 应用已核七成员增量，目标 `c3b2fcba`，由实际 Core 走正式 `transcribe` 作业显式请求 `words: true`。随包模型返回与工程原稿一致的四句及逐词时间。11,735 ms 原件上的第四条引用保存于 8,400–10,700 ms，另外三条也在文件范围内。Core 创建四条固定引用，正常冷开及使用正式备份恢复到独立工作区后，读回同样的引用、三个转换产物摘要及原件字节。三次 Core 会话与外层均退出 0，同时核对增量回退，沙盒已关闭。此前段级失败继续留档。此项使用既有显式逐词参数，未改变默认转写或前端。[安装态引用和恢复](../../.project-local/runs/be268a2d33/integrated-installed-wav-words-r1-1130/artifacts/return/media-wav-format.json) · [执行回执](../../.project-local/runs/be268a2d33/integrated-installed-wav-words-r1-1130/artifacts/execution.json) · [先前段级结果](#integrated-native-asr-crt)
