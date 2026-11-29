@@ -22,6 +22,7 @@ function records(value: unknown): Record<string, unknown>[] {
 
 const LEDGER_ROW_HEIGHT = 44;
 const LEDGER_OVERSCAN = 4;
+const LEDGER_WINDOW_HEIGHT = LEDGER_OVERSCAN * LEDGER_ROW_HEIGHT;
 const ledgerCurrentness: Record<KnowledgeLedgerItemDto["currentness"], string> = {
   current: "有效",
   superseded: "已被后继版本替代",
@@ -33,7 +34,7 @@ function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: str
   const [page, setPage] = useState<KnowledgeLedgerDto | null>(null);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<{ message: string; retry: "page" | "restart" | "none"; cursor?: string } | null>(null);
-  const [scrollTop, setScrollTop] = useState(0);
+  const [windowIndex, setWindowIndex] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(360);
   const [focused, setFocused] = useState<number | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -50,7 +51,7 @@ function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: str
       if (cursor === undefined) {
         savedScrollTop.current = 0;
         if (viewport.current) viewport.current.scrollTop = 0;
-        setScrollTop(0);
+        setWindowIndex(0);
         setFocused(null);
       }
       setPage(previous => cursor === undefined || !previous
@@ -91,8 +92,11 @@ function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: str
 
   const items = page?.items ?? [];
   const next = page?.next_cursor ?? null;
-  const first = Math.max(0, Math.floor(scrollTop / LEDGER_ROW_HEIGHT) - LEDGER_OVERSCAN);
-  const end = Math.min(items.length, Math.ceil((scrollTop + viewportHeight) / LEDGER_ROW_HEIGHT) + LEDGER_OVERSCAN);
+  const loadedHeight = items.length * LEDGER_ROW_HEIGHT;
+  const windowStart = windowIndex * LEDGER_OVERSCAN;
+  const first = Math.max(0, windowStart - LEDGER_OVERSCAN);
+  // The forward overscan covers the full distance to the next window anchor.
+  const end = Math.min(items.length, windowStart + Math.ceil(viewportHeight / LEDGER_ROW_HEIGHT) + LEDGER_OVERSCAN);
 
   function renderRow(item: KnowledgeLedgerItemDto, index: number) {
     const label = item.head.trim() ? item.head : item.knowledge_id;
@@ -111,14 +115,15 @@ function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: str
     <div ref={viewport} className="knowledge-ledger-viewport" data-knowledge-ledger-viewport="" hidden={items.length === 0}
       tabIndex={0} role="region" aria-label="知识账本滚动区域" onScroll={event => {
         if (hidden) return;
-        const element = event.currentTarget;
-        savedScrollTop.current = element.scrollTop;
-        setScrollTop(element.scrollTop);
-        if (!failure && next !== null && element.scrollHeight - element.clientHeight - element.scrollTop <= LEDGER_OVERSCAN * LEDGER_ROW_HEIGHT) {
+        const offset = event.currentTarget.scrollTop;
+        const nextWindow = Math.floor(offset / LEDGER_WINDOW_HEIGHT);
+        if (nextWindow !== Math.floor(savedScrollTop.current / LEDGER_WINDOW_HEIGHT)) setWindowIndex(nextWindow);
+        savedScrollTop.current = offset;
+        if (!failure && next !== null && loadedHeight - viewportHeight - offset <= LEDGER_WINDOW_HEIGHT) {
           void load(next);
         }
       }}>
-      <ul className="knowledge-ledger-list" aria-label="知识账本版本" style={{ height: items.length * LEDGER_ROW_HEIGHT }}>
+      <ul className="knowledge-ledger-list" aria-label="知识账本版本" style={{ height: loadedHeight }}>
         {focused !== null && focused < first && items[focused] && renderRow(items[focused], focused)}
         {items.slice(first, end).map((item, offset) => renderRow(item, first + offset))}
         {focused !== null && focused >= end && items[focused] && renderRow(items[focused], focused)}

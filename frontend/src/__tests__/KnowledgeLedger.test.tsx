@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { Profiler } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { KnowledgeLedgerDto } from "../api/core";
@@ -28,6 +29,29 @@ function page(first: number, next_cursor: string | null, snapshot_count = 10000)
     }),
   };
 }
+
+it("updates the rendered window only at its anchor while preserving forward coverage", async () => {
+  api.listKnowledgeLedger.mockResolvedValue(page(1, "next"));
+  const commit = vi.fn();
+  render(<Profiler id="knowledge" onRender={commit}><CanonicalKnowledgeSpace /></Profiler>);
+  fireEvent.click(screen.getByRole("button", { name: "浏览知识账本" }));
+  const viewport = await screen.findByRole("region", { name: "知识账本滚动区域" });
+  const rows = within(viewport);
+  commit.mockClear();
+
+  viewport.scrollTop = 175;
+  fireEvent.scroll(viewport);
+  expect(commit).not.toHaveBeenCalled();
+  // At one pixel before the anchor, the viewport still includes row 13.
+  expect(rows.getByRole("button", { name: "知识 13" })).toBeInTheDocument();
+  expect(rows.queryByRole("button", { name: "知识 14" })).not.toBeInTheDocument();
+
+  viewport.scrollTop = 176;
+  fireEvent.scroll(viewport);
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(rows.getByRole("button", { name: "知识 14" })).toBeInTheDocument();
+  expect(api.listKnowledgeLedger).toHaveBeenCalledTimes(1);
+});
 
 it("loads one cursor at the visible tail, windows the rows and opens the exact superseded version", async () => {
   let sendPage!: (result: KnowledgeLedgerDto) => void;
