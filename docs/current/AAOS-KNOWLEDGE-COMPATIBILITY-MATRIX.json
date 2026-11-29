@@ -733,6 +733,13 @@
       "qualification": "The exact f8a0128a Core paired with the source adapter verified a version 2 one-paragraph edit, original v1 output, only text.md changed, and cold reimport with identical attachments and the original fixed research reference. The new adapter was observed at source level."
     },
     {
+      "id": "bear_selected_textpack_installed",
+      "kind": "INSTALLED_BEAR_SELECTED_TEXT_PACK_CORE_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/integrated-bear-installed-r1-1130/artifacts/return/bear-textpack.json",
+      "sha256": "675208a27db27f90d1042ce1a172c50131c7eb42842cfb1f3e07a091ecc09354",
+      "qualification": "The 0.1.00 integrated installation with the two offline updates reached a9809bba. Its packaged CLI cold-exported version 2 despite version 3 and then reimported the TextPack with both source assets and the fixed original research anchor. The actual Bear application and sync were not exercised."
+    },
+    {
       "id": "windows_7bca_four_exchange_cli_and_cold_reopen",
       "kind": "INSTALLED_RUNTIME_7BCA_FOUR_EXCHANGE_CLIENTS",
       "receipt": ".project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/guest-receipts/installed-business.json",
@@ -6341,7 +6348,7 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "正式备份/导出和标签结构待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. The source client imports a Bear backup and returns a TextPack v2 with original members or one appended plain paragraph from the selected version. Same-Core reimport retained both attachments, native active state and the inline tag in Markdown.",
+      "route_qualification": "PARTIAL. The 0.1.00 installed client with a9809bba imports a Bear backup and returns a TextPack v2 with original members or one appended plain paragraph from the selected version. Reimport retained both attachments, native active state and the inline tag in Markdown.",
       "source_version": {
         "application_version": null,
         "application_observation": "Native backup fixture consumed. Bear application not exercised.",
@@ -6350,8 +6357,8 @@
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "Windows f405 release Core and exact Bear source adapter. Source-level acceptance. Isolated Windows e389 installation plus the exact 7bca runtime update also observed within windows_7bca_four_exchange_cli_and_cold_reopen."
+        "release_label": "0.1.00",
+        "qualification": "The exact a9809bba update chain on the 0.1.00 integrated Windows installation qualified the selected TextPack return and reimport. The prior f405 source and e389/7bca installed receipts preserve original backup file coverage."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
