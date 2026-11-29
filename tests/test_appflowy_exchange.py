@@ -1,14 +1,13 @@
 """Boundary cases for the AppFlowy legacy Folder profile."""
 
 import base64
-from copy import deepcopy
 import sqlite3
 import zipfile
+from copy import deepcopy
 
 import pytest
 
 from scripts.ingest import appflowy_exchange as exchange
-
 
 WORKSPACE = "aaaaaaaa-0000-4000-8000-000000000001"
 PARENT = "bbbbbbbb-0000-4000-8000-000000000002"
@@ -105,3 +104,27 @@ def test_inconsistent_native_references_do_not_make_a_projection(failure):
         folder["trash"].append(folder["trash"][0].copy())
     with pytest.raises(ValueError):
         exchange.normalize(folder, WORKSPACE)
+
+
+def test_saved_view_return_allows_only_its_plain_name_change():
+    base = {"editor_json": {
+        "type": "doc",
+        "attrs": {"appflowy_legacy_folder": {"uuid": PARENT, "workspace_id": WORKSPACE}},
+        "content": [exchange.paragraph("identity", "AppFlowy historical view: Parent"),
+                    exchange.paragraph("state", "Original state")],
+    }}
+    edited = deepcopy(base)
+    edited["editor_json"]["content"][0] = exchange.paragraph("identity", "AppFlowy historical view: 入门")
+    assert exchange.saved_view_name(base, edited) == (PARENT, "入门")
+    edited["editor_json"]["content"][1] = exchange.paragraph("state", "Other change")
+    with pytest.raises(ValueError, match="only the AppFlowy view name"):
+        exchange.saved_view_name(base, edited)
+
+
+def test_replaces_only_the_selected_snapshot_payload():
+    raw = database()
+    before, update = exchange.read_snapshot(raw)
+    after = exchange.updated_database(raw, before, b"changed")
+    assert update == b"\x01\x02"
+    assert exchange.read_snapshot(after) == (before, b"changed")
+    assert exchange.read_snapshot(raw) == (before, update)

@@ -1,4 +1,4 @@
-// Read exactly one verified historical Folder update using the offline Yjs v1 API.
+// Read or rename a view in one historical Folder update using the offline Yjs v1 API.
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -19,7 +19,28 @@ try {
   if (data.size !== 1 || !data.has("folder")) {
     throw new Error("AppFlowy legacy Folder update has an unexpected data profile");
   }
-  const folder = data.toJSON().folder;
+  const [, , , action, viewId, name] = process.argv;
+  const structure = data.get("folder");
+  if (action === "rename") {
+    const views = structure instanceof Y.Map ? structure.get("views") : null;
+    const view = views instanceof Y.Map ? views.get(viewId) : null;
+    if (!(view instanceof Y.Map) || view.get("id") !== viewId || typeof view.get("name") !== "string"
+        || typeof name !== "string" || !name.trim() || Buffer.byteLength(name, "utf8") > 512) {
+      throw new Error("Select a named view in the original AppFlowy Folder");
+    }
+    view.set("name", name);
+    process.stdout.write(Buffer.from(Y.encodeStateAsUpdate(doc)));
+  } else if (action !== undefined) {
+    throw new Error("Unknown AppFlowy Folder operation");
+  } else {
+    writeFolder(data.toJSON().folder);
+  }
+} catch (error) {
+  process.stderr.write(String(error.message) + "\n");
+  process.exitCode = 1;
+}
+
+function writeFolder(folder) {
   if (!folder || !Array.isArray(folder.workspaces) || !Array.isArray(folder.trash)) {
     throw new Error("AppFlowy legacy Folder update has an invalid workspace or trash structure");
   }
@@ -29,7 +50,4 @@ try {
     throw new Error("AppFlowy legacy Folder output exceeds its budget");
   }
   process.stdout.write(json + "\n");
-} catch (error) {
-  process.stderr.write(String(error.message) + "\n");
-  process.exitCode = 1;
 }

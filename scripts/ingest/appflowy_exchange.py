@@ -1,4 +1,4 @@
-"""Import a legacy AppFlowy local Folder snapshot as source-bound Core documents."""
+"""Import and return legacy AppFlowy Folder snapshots from saved Core documents."""
 
 from __future__ import annotations
 
@@ -13,12 +13,13 @@ import subprocess
 import sys
 import zipfile
 from contextlib import closing
+from copy import copy, deepcopy
 from pathlib import Path, PurePosixPath
+from urllib.parse import quote
 from uuid import UUID
 
-from scripts.ingest.obsidian_vault import CoreError, DOCUMENTS, digest
+from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, digest, original_bytes
 from shared import core_client
-
 
 SCHEMA = "archeaxis.appflowy-legacy-folder/v1"
 DB_MEMBER = re.compile(r"(?:data_dev/)?[0-9]+/flowy-database[.]db\Z")
@@ -27,9 +28,10 @@ DB_LIMIT = 8 * 1024 * 1024
 SNAPSHOT_LIMIT = 1024 * 1024
 MAX_VIEWS = 100
 SCOPE = (
-    "Read-only historical SQLite collab_snapshot Folder profile with one workspace and plain views.",
+    "Historical SQLite collab_snapshot Folder profile with one workspace and plain views.",
     "Native hierarchy, trash membership, and the last-opened pointer are separate historical facts.",
-    "RocksDB updates, current boards, page bodies, synchronization, and AppFlowy native writeback are outside this profile.",
+    "The returned local backup contains either the original ZIP or one selected saved view name change.",
+    "RocksDB updates, current boards, page bodies, and live synchronization have separate support.",
 )
 
 
@@ -56,11 +58,9 @@ def native_integer(value):
     return value["nativeInteger"]
 
 
-def read_member(path, member):
+def archive_member(raw, member):
     if not DB_MEMBER.fullmatch(member):
         raise ValueError("select the exact numeric AppFlowy workspace flowy-database.db member")
-    with path.open("rb") as stream:
-        raw = stream.read(ZIP_LIMIT + 1)
     if not raw or len(raw) > ZIP_LIMIT:
         raise ValueError("AppFlowy ZIP exceeds the 16 MiB input budget")
     with zipfile.ZipFile(io.BytesIO(raw)) as zipped:
@@ -74,7 +74,13 @@ def read_member(path, member):
         if (selected.is_dir() or selected.orig_filename != member or selected.flag_bits & 1
                 or stat.S_ISLNK(selected.external_attr >> 16) or not 0 < selected.file_size <= DB_LIMIT):
             raise ValueError("AppFlowy SQLite member is not a supported standalone database")
-        return raw, zipped.read(selected)
+        return zipped.read(selected)
+
+
+def read_member(path, member):
+    with path.open("rb") as stream:
+        raw = stream.read(ZIP_LIMIT + 1)
+    return raw, archive_member(raw, member)
 
 
 def read_snapshot(raw):
@@ -101,17 +107,22 @@ def read_snapshot(raw):
             "timestamp": timestamp}, update
 
 
-def decode_update(update, node, yjs):
+def transform_update(update, node, yjs, *arguments):
     helper = Path(__file__).with_name("appflowy_folder.cjs")
     environment = {key: value for key, value in os.environ.items()
                    if key.upper() not in {"ARCHEAXIS_CORE_TOKEN", "NODE_OPTIONS"}}
-    result = subprocess.run([node, str(helper), str(yjs.resolve(strict=True))], input=update,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20, check=False, env=environment)
+    result = subprocess.run([node, str(helper), str(yjs.resolve(strict=True)), *arguments], input=update,
+                            capture_output=True, timeout=20, check=False, env=environment)
     if result.returncode:
-        raise ValueError("AppFlowy Folder decoder failed: " + result.stderr.decode("utf-8", "replace")[:350])
-    if not 0 < len(result.stdout) <= 2 * SNAPSHOT_LIMIT:
-        raise ValueError("AppFlowy Folder projection exceeds the decoder output budget")
-    return json.loads(result.stdout)
+        raise ValueError("AppFlowy Folder operation failed: " + result.stderr.decode("utf-8", "replace")[:350])
+    limit = SNAPSHOT_LIMIT if arguments else 2 * SNAPSHOT_LIMIT
+    if not 0 < len(result.stdout) <= limit:
+        raise ValueError("AppFlowy Folder operation exceeds its output budget")
+    return result.stdout
+
+
+def decode_update(update, node, yjs):
+    return json.loads(transform_update(update, node, yjs))
 
 
 def normalize(folder, sqlite_object_id):
@@ -234,6 +245,107 @@ def import_folder(call, input_path, member, node, yjs):
             "last_opened": {"view_id": pointer, "in_trash": pointer in trash}, "scope": SCOPE}
 
 
+def saved_view_name(base, selected):
+    before = base["editor_json"]
+    candidate = deepcopy(selected["editor_json"])
+    marker = before["attrs"]["appflowy_legacy_folder"]
+    if marker["uuid"] == marker["workspace_id"]:
+        raise ValueError("select a historical AppFlowy view document for an editable return")
+    prefix = "AppFlowy historical view: "
+    identity = candidate["content"][0]
+    text = identity["content"][0]["text"]
+    if not text.startswith(prefix) or identity != paragraph("identity", text):
+        raise ValueError("edit the plain name in the first AppFlowy view paragraph")
+    candidate["content"][0] = before["content"][0]
+    if candidate != before:
+        raise ValueError("the selected version must change only the AppFlowy view name")
+    return native_uuid(marker["uuid"]), bounded_name(text.removeprefix(prefix))
+
+
+def updated_database(raw, snapshot, update):
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.deserialize(raw)
+        conn.execute("PRAGMA trusted_schema=OFF")
+        if conn.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type='trigger' AND tbl_name='collab_snapshot'"
+        ).fetchone():
+            raise ValueError("AppFlowy Folder snapshots with write triggers cannot be returned")
+        wrote = conn.execute(
+            "UPDATE collab_snapshot SET data=? WHERE id=? AND object_id=? AND title='workspace' AND collab_type=''",
+            (update, snapshot["snapshot_id"], snapshot["object_id"]),
+        )
+        if wrote.rowcount != 1:
+            raise ValueError("the return must update exactly one original AppFlowy snapshot")
+        conn.commit()
+        result = conn.serialize()
+    if len(result) > DB_LIMIT:
+        raise ValueError("updated AppFlowy database exceeds its size limit")
+    return result
+
+
+def rewrite_archive(raw, member, replacement):
+    target = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(raw)) as incoming, zipfile.ZipFile(target, "w") as outgoing:
+        if any(member + suffix in incoming.namelist() for suffix in ("-wal", "-shm", "-journal")):
+            raise ValueError("return requires the original AppFlowy database without SQLite sidecars")
+        outgoing.comment = incoming.comment
+        for stamp in incoming.infolist():
+            payload = replacement if stamp.filename == member else incoming.read(stamp)
+            outgoing.writestr(copy(stamp), payload)
+    result = target.getvalue()
+    if len(result) > ZIP_LIMIT:
+        raise ValueError("updated AppFlowy ZIP exceeds its output limit")
+    return result
+
+
+def export_folder(call, document, version, output, node, yjs):
+    if version < 1:
+        raise ValueError("select a positive saved AppFlowy version")
+    prefix = DOCUMENTS + "/" + quote(document, safe="") + "/versions/"
+    original = call("GET", prefix + "1")
+    marker = original["editor_json"].get("attrs", {}).get("appflowy_legacy_folder", {})
+    if marker.get("schema") != SCHEMA:
+        raise ValueError("select a document from an imported legacy AppFlowy Folder")
+    provenance = marker["provenance"]
+    sources = provenance["sources"]
+    revision = sources["update"]
+    if (original["source_id"], original["source_revision"]) != (revision["source_id"], revision["sha256"]):
+        raise ValueError("saved AppFlowy document does not match its original Folder update")
+    raw = original_bytes(call, sources["zip"]["source_id"], sources["zip"]["sha256"])
+    changed = None
+    if version > 1:
+        if yjs is None:
+            raise ValueError("the edited AppFlowy return requires --yjs")
+        selected = call("GET", prefix + str(version))
+        if (selected["source_id"], selected["source_revision"]) != (revision["source_id"], revision["sha256"]):
+            raise ValueError("selected AppFlowy version changed its Folder source")
+        view, name = saved_view_name(original, selected)
+        member = provenance["sqlite_member"]
+        database = archive_member(raw, member)
+        snapshot, update = read_snapshot(database)
+        if (any(provenance[key] != snapshot[key] for key in snapshot)
+                or digest(database) != sources["sqlite"]["sha256"] or digest(update) != revision["sha256"]):
+            raise ValueError("original AppFlowy archive, database and Folder update do not agree")
+        folder = decode_update(update, node, yjs)
+        normalize(folder, snapshot["object_id"])
+        if name != folder["views"][view]["name"]:
+            edited = transform_update(update, node, yjs, "rename", view, name)
+            folder["views"][view]["name"] = name
+            if decode_update(edited, node, yjs) != folder:
+                raise ValueError("AppFlowy Folder rename changed another native field")
+            raw = rewrite_archive(raw, member, updated_database(database, snapshot, edited))
+            changed = view
+    with output.open("xb") as stream:
+        try:
+            stream.write(raw)
+        except BaseException:
+            stream.close()
+            output.unlink(missing_ok=True)
+            raise
+    return {"schema": SCHEMA, "document_id": document, "version": version, "sha256": digest(raw),
+            "renamed_view": changed, "scope": SCOPE}
+
+
 def main(argv=None, *, session=None):
     cli = argparse.ArgumentParser(description=__doc__)
     token = core_client.configure_cli_connection(cli, session)
@@ -243,6 +355,12 @@ def main(argv=None, *, session=None):
     importer.add_argument("--sqlite-member", required=True, help="exact path of the SQLite member within the ZIP")
     importer.add_argument("--node", default="node", help="Node.js executable")
     importer.add_argument("--yjs", required=True, type=Path, help="local yjs 13.6.28 npm package directory")
+    exporter = commands.add_parser("export")
+    exporter.add_argument("--document", required=True)
+    exporter.add_argument("--version", type=int, default=1)
+    exporter.add_argument("--output", required=True, type=Path)
+    exporter.add_argument("--node", default="node", help="Node.js executable for an edited return")
+    exporter.add_argument("--yjs", type=Path, help="local yjs 13.6.28 directory for an edited return")
     args = cli.parse_args(argv)
     if not args.core:
         cli.error("pass --core or set ARCHEAXIS_CORE_BASE")
@@ -254,7 +372,10 @@ def main(argv=None, *, session=None):
         return payload
 
     try:
-        result = import_folder(call, args.zip, args.sqlite_member, args.node, args.yjs)
+        if args.action == "import":
+            result = import_folder(call, args.zip, args.sqlite_member, args.node, args.yjs)
+        else:
+            result = export_folder(call, args.document, args.version, args.output, args.node, args.yjs)
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, zipfile.BadZipFile,
             RuntimeError, sqlite3.Error, subprocess.SubprocessError) as error:
         print(str(error), file=sys.stderr)
