@@ -5916,3 +5916,11 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 源客户端 `0512e76b` 新增 `edited-edn`，通过导入索引定位原有块并读取指定 AAOS 版本。它只替换原 Build EDN 中选中块的文字字面量，其余内容保留原字节。实际 release Core `f8a0128a` 对官方生成的试验图谱保存 v2 和 v3，冷开后导出指定 v2。原件逐字节返回，编辑件只改变一个文字字面量。7 项定向测试通过，覆盖原格式保留、嵌套块、中文和引号、跳过其他保存改动及拒绝带链接语法的替换。[实际往返回执](../../.project-local/runs/be268a2d33/logseq-db-edited-native-1130/artifacts/receipt.json) · [交换命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#49-logseq-db-sqlite-and-build-edn)
 
 固定的 `@logseq/cli 0.4.3` 和官方图谱生成器从新 EDN 重建 SQLite、校验通过，并重新导出同一 EDN。两篇页面、四个块、已知 UUID、父子关系、勾选、数值与节点引用一致。打包客户端用便携 Python 和已验的 `a0d0771b` Core 将官方返回件导入独立库，读回原块身份上的 v2 正文。新导出选项也通过打包入口检查。验收覆盖选定普通块的文字往返，安装态同候选、富文本、结构编辑及账号同步仍待验证。[官方生成器](https://github.com/logseq/logseq/blob/cbf67bffc8caba96d2b7ae4444c34f0429ff6096/deps/db/script/create_graph.cljs) · [打包入口](../../.project-local/runs/be268a2d33/logseq-db-edited-stage-1130/artifacts/receipt.json) · [打包重导读回](../../.project-local/runs/be268a2d33/logseq-db-native-reimport-1130/artifacts/receipt.json)
+
+### 2026-11-29 Logseq DB 原生往返与研究固定引用的安装态实测（J3／X6／J6）
+
+<a id="installed-logseq-db-fixed-research-return"></a>
+
+断网 Windows Sandbox 实装 `0.1.00 eb68c31f`，应用已验的 T3 累计增量，再应用 937,451 字节的 Logseq DB 补包。补包以 `a81690d2` 清单为基准，只更新该客户端和运行清单。安装目录内的 Core、宿主、Logseq 适配器及两层更新的差异文件按摘要核对。最终清单 SHA-256 `9791077c7cb7e282da6b751e779b3ecfdb58e56d0b192f13ae0174bbe5a16aec`，涵盖 17,878 个运行成员。补包 SHA-256 `064eb86afa170d9d414a9e0915183231071093f1f3ae559ec863353af447248d`。[补包 ZIP](../../.project-local/runs/be268a2d33/installed-logseq-db-0512-r1/artifacts/inputs/AAOS-Backend-f697f43a-to-0512e76b-Logseq-DB-update.zip) · [安装及更新身份](../../.project-local/runs/be268a2d33/installed-logseq-db-0512-r1/artifacts/installed-logseq-db.json)
+
+正式 `start-backend.cmd exchange` 导入并按 v2 返回已编辑的块，尽管当前文档已是 v3。输出同此前官方 Logseq 重建后重新导出的 EDN 逐字节一致。该官方回送件由同一安装环境重导至独立工作区，原块 UUID 和 v2 正文可读回。研究稿在冷开后仍引用该 v2 块，Markdown 清单保留固定文档、版本和块身份。三次启动器调用及三次独立 Core 会话均正常退出，宿主源码一致，Sandbox 已关闭，产前、投影和产后容量均无新增触发。实装证明限选定普通块及其研究引用，Logseq 桌面、结构编辑、同步、合一安装包和 V3 总体验收继续按现行规范执行。[来宾业务回执](../../.project-local/runs/be268a2d33/installed-logseq-db-0512-r1/artifacts/return/business.json) · [宿主执行](../../.project-local/runs/be268a2d33/installed-logseq-db-0512-r1/artifacts/execution.json) · [容量复核](../../.project-local/runs/be268a2d33/installed-logseq-db-0512-r1/artifacts/portable-storage-receipt.json)

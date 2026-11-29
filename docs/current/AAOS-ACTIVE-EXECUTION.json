@@ -267,6 +267,7 @@
       "offline_backend_5242_outline_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#offline-backend-5242-outline",
       "logseq_db_official_return_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return",
       "logseq_db_selected_block_return_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-selected-block-return",
+      "logseq_db_installed_fixed_research_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-logseq-db-fixed-research-return",
       "logseq_db_official_return_cli_ref": "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#49-logseq-db-sqlite-and-build-edn",
       "h5p_local_observation_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-local-observation-record",
       "h5p_local_observation_cli_ref": "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#50-external-h5pmultichoice-observation",

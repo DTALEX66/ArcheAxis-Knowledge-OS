@@ -668,6 +668,13 @@
       "qualification": "The staged exchange dispatcher and retained portable Core imported the official re-export into an isolated workspace and read the exact edited text under the original block identity. No installation or account sync was exercised."
     },
     {
+      "id": "logseq_db_installed_fixed_block_research_return",
+      "kind": "INSTALLED_LOGSEQ_VERSIONED_NATIVE_RESEARCH_ROUNDTRIP",
+      "receipt": ".project-local/runs/be268a2d33/installed-logseq-db-0512-r1/artifacts/return/business.json",
+      "sha256": "096e98aa01ef310d5339aed6b51a5f948b83d056fa6a39394e9d6974cc7da7af",
+      "qualification": "The installed launcher imported, exported v2 after a v3 save, and reimported the byte-identical official CLI re-export. The installed Core reopened the fixed block reference in a research note and its Markdown manifest."
+    },
+    {
       "id": "windows_7bca_four_exchange_cli_and_cold_reopen",
       "kind": "INSTALLED_RUNTIME_7BCA_FOUR_EXCHANGE_CLIENTS",
       "receipt": ".project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/guest-receipts/installed-business.json",
@@ -7264,7 +7271,7 @@
             }
           ],
           "losses": "Original SQLite, original Build EDN and a selected saved plain-text block returned in Build EDN. Native SQLite edits, bulk structure changes and sync remain unverified.",
-          "additional_local_observations": ["logseq_db_selected_version_native_edit_return"]
+          "additional_local_observations": ["logseq_db_selected_version_native_edit_return", "logseq_db_installed_fixed_block_research_return"]
         },
         "external_aaos_external": {
           "state": "PARTIAL",
@@ -7283,12 +7290,25 @@
             }
           ],
           "losses": "Official CLI reads the exact returned originals and recreates a graph from Build EDN with a selected saved text edit. Native desktop and sync remain unverified.",
-          "additional_local_observations": ["logseq_db_selected_version_native_edit_return"]
+          "additional_local_observations": ["logseq_db_selected_version_native_edit_return", "logseq_db_installed_fixed_block_research_return"]
         },
         "aaos_external_aaos": {
-          "state": "UNVERIFIED",
-          "evidence": [],
-          "losses": "The selected plain-text change round-tripped through the official CLI and staged client. Installed same-candidate qualification remains open.",
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "logseq_db_installed_fixed_block_research_return",
+              "source_version": "Official Logseq CLI 0.4.3 Build EDN graph schema 65.22 and its byte-identical re-export from the official native database.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "9791077c7cb7e282da6b751e779b3ecfdb58e56d0b192f13ae0174bbe5a16aec",
+              "core_override_sha256": "f8a0128ab1da95ec5d5ed84498d6abd8108d7ac12d01d085aa03ec2bbfc0bf58",
+              "adapter_sha256": "469a91eb287c1f06fba659ee96a227704b7a77a26a7e31e0138bbd769f09a9bb",
+              "consumer": "The installed Windows launcher and Core exchanged one selected plain-text block. Research used the fixed v2 document and block.",
+              "restart": "Three launcher invocations and three direct Core sessions closed gracefully. A historical v2 research reference remained resolvable with v3 current. The official return recreated the selected text under the same native block ID in another workspace.",
+              "export": "The installed v2 output matched the official native CLI re-export byte-for-byte. The research Markdown manifest retained the v2 block reference.",
+              "loss_report": "Bounded existing plain-block text and research references. Logseq desktop, rich and structural editing, direct SQLite updates and sync remain unverified."
+            }
+          ],
+          "losses": "Selected plain-text change through the official Logseq CLI and installed AAOS. Wider structure, rich content and live sync remain unverified.",
           "additional_local_observations": ["logseq_db_selected_version_native_edit_return", "logseq_db_selected_version_packaged_reimport"]
         },
         "incremental_sync": {
