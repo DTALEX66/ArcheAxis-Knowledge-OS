@@ -27,6 +27,7 @@ FORMATS = {
     "feishu": "feishu_exchange",
     "git": "git_snapshot",
     "h5p-observation": "h5p_external_activity",
+    "heptabase": "heptabase_exchange",
     "joplin": "joplin_exchange",
     "logseq": "logseq_exchange",
     "logseq-db": "logseq_db_exchange",
