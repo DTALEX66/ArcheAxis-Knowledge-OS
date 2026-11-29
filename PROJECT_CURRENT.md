@@ -10,6 +10,8 @@ T3 便携文档包在 `eb68c31f` 的断网隔离安装应用 `f697f43a` 累计�
 
 Logseq DB 在断网 Windows 实装中可按指定版本导回块文字，重导文件与官方 CLI 的读回一致。来源已有 v3 时，研究笔记冷开仍指向同一 v2 块。[安装态往返与研究引用](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-logseq-db-fixed-research-return)
 
+正式离线维护命令已在 Windows 实装上应用现有两层增量并逆序回退。原运行清单和九个受影响文件均回到原状态，工作区摘要一致，旧 Core 能读回原笔记。[实装更新与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#offline-update-maintenance-installed) · [维护命令](docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#68-apply-or-roll-back-an-offline-backend-update)
+
 同一知识修订已由正式 MCP 与 Windows 原生学习工作区消费，并通过冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [原生课时与学习题](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-successor-course-question-7cb) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
 
 同一固定资料通过 7cb 原生研究页、真实本地模型和两类课堂交互。冷开读回历史与当前研究引用、回答和学习进度。[原生研究引证](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-research-revision-pins-7cb) · [本地模型与课时](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-course-local-answer-same-7cb) · [OpenMAIC 原生课堂](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-two-native-scenes-7cb)
