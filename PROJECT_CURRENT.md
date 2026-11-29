@@ -14,7 +14,7 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 Logseq 官方 Files→DB 导出的真实 Build EDN 冷读保留日志日期与固定块、资产节点关系。Windows 安装态应用单文件增量后，随包命令可保存经摘要核对的 PNG，冷开后仍能读回原件。官方原始迁移仍报告缺失目标和资源。[原生迁移](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-native-files-to-db) · [PNG 原件安装态验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-migrated-png-source)
 
-DeepTutor 首次正式本地出题在 Worker 回放阶段拒绝。Core 已接通供体要求的 `FINISH` 首行，真实 Worker 定向测试通过，实际模型复验待补。[首轮及协议修复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#deeptutor-donor-finish-boundary)
+DeepTutor 的 `FINISH` 协议已修复，真实 Worker 定向测试通过。新 release Core 用同一模型和材料复验后，回放仍拒绝真实回包。冷开保留该失败，J4 此项待验证。[首轮、协议修复及复验](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#deeptutor-donor-finish-boundary)
 
 隔离 Windows 的 f956 组合已验证官方 JSON Canvas 的原生编辑、导出、重导和同一工作区冷开。ENEX 在该组合完成固定附件关系、批注回送、重导和冷开。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-warm-cold-f956) · [ENEX 实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-enex-fixed-attachment-graph)
 
