@@ -1682,3 +1682,16 @@ start-backend.cmd exchange --workspace $WorkspaceDb heptabase export-card --docu
 ```
 
 Card export uses the selected AAOS note's saved blocks. The same Markdown mapping as the vault return supports headings, paragraphs, hard breaks and bold. The published board sample captures two visible objects and a relationship derived from the syllabus mention. Heptabase's native whiteboard creation or write-back through its authenticated CLI or MCP has separate acceptance. [Markdown card import](https://wiki.heptabase.com/the-best-way-to-acquire-knowledge-from-readings) · [Official whiteboard CLI](https://support.heptabase.com/en/articles/14715462-heptabase-cli) · [Installed evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-heptabase-public-board-export)
+
+## 68. Apply or roll back an offline backend update
+
+Close AAOS and its Core. Run the standalone maintenance script from outside the install directory with Python 3.11.5 or later. Use the update ZIP and the archive, base manifest, and target manifest SHA-256 values from its verified delivery receipt. Select a new rollback ZIP path outside the install directory.
+
+```powershell
+python .\scripts\release\apply_backend_update.py apply --runtime $InstallRoot --archive $UpdateZip --sha256 $UpdateSha --base-manifest-sha256 $BaseManifestSha --target-manifest-sha256 $TargetManifestSha --rollback-file $RollbackZip
+python .\scripts\release\apply_backend_update.py rollback --runtime $InstallRoot --archive $RollbackZip --sha256 $RollbackSha
+```
+
+On apply, the result supplies `rollback_sha256`. The command checks every changed program member and saves its prior bytes before applying the update. It then replaces the runtime manifest. A failed write attempts to restore the original program files. After a process interruption, use the previously written rollback ZIP before reopening AAOS. Retain both rollback ZIPs when applying a chain and roll back the last update first.
+
+This command changes the backend program only. Workspace backup and restore use their existing separate entry points. Desktop host binaries and full installer updates use the Windows installation workflow.
