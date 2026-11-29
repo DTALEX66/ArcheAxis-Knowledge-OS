@@ -5908,3 +5908,11 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 在实际安装的 Core 中，卸载模板后新建请求返回 400，旧练习包导入返回 201。使用同一练习的原文及指纹核对导入，改存 v2 后生成正式备份，预览通过，再经维护入口恢复到独立目录。冷开读回两版正文、T3 v2 定义、包来源和卸载状态，恢复纪元更新。三次 Core 正常退出，Sandbox 已关闭。[来宾业务回执](../../.project-local/runs/be268a2d33/installed-t3-f697-r1/artifacts/return/business.json)
 
 来宾原始业务为 PASS。宿主原始退出码为 1，原因是将两个独立新建文档的指纹相互比较，缺省块 ID 会按文档身份生成。保留该失败，然后用原来宾终态、探针摘要、安装器、八项差异、清单及来宾关闭状态独立对账，退出 0。执行前回收本轮四个可重建的测试和链接输出，涉及 81,110,528 字节的路径计量。产前、投影和产后均无新增增长触发，产后可读增量 2,140,497,632 字节，整体测量仍为 PARTIAL。[原始宿主记录](../../.project-local/runs/be268a2d33/installed-t3-f697-r1/artifacts/execution.json) · [独立对账](../../.project-local/runs/be268a2d33/installed-t3-f697-reconcile/artifacts/reconciled.json) · [容量回执](../../.project-local/runs/be268a2d33/installed-t3-f697-r1/artifacts/portable-storage-receipt.json) · [临时文件清单](../../.project-local/runs/be268a2d33/t3-build-temporaries-1130/artifacts/retirement.json)
+
+### 2026-11-29 Logseq DB 指定块的固定版本往返（J3／X6）
+
+<a id="logseq-db-selected-block-return"></a>
+
+源客户端 `0512e76b` 新增 `edited-edn`，通过导入索引定位原有块并读取指定 AAOS 版本。它只替换原 Build EDN 中选中块的文字字面量，其余内容保留原字节。实际 release Core `f8a0128a` 对官方生成的试验图谱保存 v2 和 v3，冷开后导出指定 v2。原件逐字节返回，编辑件只改变一个文字字面量。7 项定向测试通过，覆盖原格式保留、嵌套块、中文和引号、跳过其他保存改动及拒绝带链接语法的替换。[实际往返回执](../../.project-local/runs/be268a2d33/logseq-db-edited-native-1130/artifacts/receipt.json) · [交换命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#49-logseq-db-sqlite-and-build-edn)
+
+固定的 `@logseq/cli 0.4.3` 和官方图谱生成器从新 EDN 重建 SQLite、校验通过，并重新导出同一 EDN。两篇页面、四个块、已知 UUID、父子关系、勾选、数值与节点引用一致。打包客户端用便携 Python 和已验的 `a0d0771b` Core 将官方返回件导入独立库，读回原块身份上的 v2 正文。新导出选项也通过打包入口检查。验收覆盖选定普通块的文字往返，安装态同候选、富文本、结构编辑及账号同步仍待验证。[官方生成器](https://github.com/logseq/logseq/blob/cbf67bffc8caba96d2b7ae4444c34f0429ff6096/deps/db/script/create_graph.cljs) · [打包入口](../../.project-local/runs/be268a2d33/logseq-db-edited-stage-1130/artifacts/receipt.json) · [打包重导读回](../../.project-local/runs/be268a2d33/logseq-db-native-reimport-1130/artifacts/receipt.json)

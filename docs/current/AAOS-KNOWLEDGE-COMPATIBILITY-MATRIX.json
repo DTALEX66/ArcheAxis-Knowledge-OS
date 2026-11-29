@@ -653,6 +653,21 @@
       "qualification": "Official CLI created a SQLite graph from a synthetic dataset. Windows Core reopened page/block identity, ordering, checkbox, numeric, and typed node relations. The Logseq CLI read the returned SQLite and validated a graph rebuilt from the returned Build EDN."
     },
     {
+      "id": "logseq_db_selected_version_native_edit_return",
+      "kind": "LOGSEQ_DB_SAVED_BLOCK_OFFICIAL_NATIVE_ROUNDTRIP",
+      "receipt": ".project-local/runs/be268a2d33/logseq-db-edited-native-1130/artifacts/receipt.json",
+      "sha256": "5abc500eb8a302eae7fe591054057befda816691852b2552d080c340e3ad3b22",
+      "source_url": "https://github.com/logseq/logseq/blob/cbf67bffc8caba96d2b7ae4444c34f0429ff6096/deps/db/script/create_graph.cljs",
+      "qualification": "The release Core and source client returned one block from saved v2 with v3 already present. Official Logseq rebuilt and returned the edited EDN with the same observed UUIDs, outline and typed properties."
+    },
+    {
+      "id": "logseq_db_selected_version_packaged_reimport",
+      "kind": "PACKAGED_OFFICIAL_LOGSEQ_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/logseq-db-native-reimport-1130/artifacts/receipt.json",
+      "sha256": "ec2506362a9ac5bdbb45731738d8abc2e543a3d7f18e7e2656ed7f1ad9088f37",
+      "qualification": "The staged exchange dispatcher and retained portable Core imported the official re-export into an isolated workspace and read the exact edited text under the original block identity. No installation or account sync was exercised."
+    },
+    {
       "id": "windows_7bca_four_exchange_cli_and_cold_reopen",
       "kind": "INSTALLED_RUNTIME_7BCA_FOUR_EXCHANGE_CLIENTS",
       "receipt": ".project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/guest-receipts/installed-business.json",
@@ -7248,7 +7263,8 @@
               "loss_report": "UUIDs omitted by the native exporter stay unknown. Attachment payloads, inline rich references, unsupported property types, edited writeback, GUI and sync remain unverified."
             }
           ],
-          "losses": "Original SQLite and captured Build EDN. Edited graph writeback remains unverified."
+          "losses": "Original SQLite, original Build EDN and a selected saved plain-text block returned in Build EDN. Native SQLite edits, bulk structure changes and sync remain unverified.",
+          "additional_local_observations": ["logseq_db_selected_version_native_edit_return"]
         },
         "external_aaos_external": {
           "state": "PARTIAL",
@@ -7266,12 +7282,14 @@
               "loss_report": "UUIDs omitted by the native exporter stay unknown. Attachment payloads, inline rich references, unsupported property types, edited writeback, GUI and sync remain unverified."
             }
           ],
-          "losses": "Official CLI reads the exact returned originals and recreates a graph from the returned Build EDN. No edits are exported."
+          "losses": "Official CLI reads the exact returned originals and recreates a graph from Build EDN with a selected saved text edit. Native desktop and sync remain unverified.",
+          "additional_local_observations": ["logseq_db_selected_version_native_edit_return"]
         },
         "aaos_external_aaos": {
-          "state": "NOT_EXECUTED",
+          "state": "UNVERIFIED",
           "evidence": [],
-          "losses": "UNKNOWN"
+          "losses": "The selected plain-text change round-tripped through the official CLI and staged client. Installed same-candidate qualification remains open.",
+          "additional_local_observations": ["logseq_db_selected_version_native_edit_return", "logseq_db_selected_version_packaged_reimport"]
         },
         "incremental_sync": {
           "state": "NOT_EXECUTED",
