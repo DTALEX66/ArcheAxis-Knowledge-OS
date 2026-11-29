@@ -6298,3 +6298,17 @@ OpenViking 已连通，项目的 Git peer 可实际读取 `aaos_frontend_constra
 固定的供体提示要求首行使用双反引号包裹的 `FINISH`，再跟严格 JSON。现有 Worker 回放接收正文。Core 的出题边界现识别这个单独首行并将其后的 JSON 交给原 Worker，保存的回放帧调用同一构造入口，模型原回包和摘要保留。核定时读取模型解释沿用同一正文解析，仍由核定请求提供答案。定向真实 Worker 集成测试覆盖协议首行与历史裸 JSON 路径，保存、核定和评分用例通过，两个测试二进制均退出 0。模型复验需用此次变更的 release Core。[定向验收](../../.project-local/runs/be268a2d33/deeptutor-finish-boundary-targeted-1130/artifacts/execution.json)
 
 新版 release Core `86dfea68`（SHA-256 `026e6bf3addb4b1d94a3ae53dca01ee9e70ed928a9756ebb85a4595b619e61ca`）离线锁定构建退出 0。以同一真实模型、材料及原 Worker 各自固定字节做一次复验，13.811 秒后回放仍返回 HTTP 422／`INVALID_RESPONSE`，无候选、核定或评分。冷读只查状态和原材料，仍为 `FAILED`，候选返回 404，原材料固定版本相同，未触发模型。离线供体对照中标准 LF／CRLF 首行和历史裸 JSON 产生同一题候选，非法包装仍拒绝。真实回包未保留正文，未能确定剩余校验原因。此处只记录独立 release 运行路径，未获得新整包验收。[锁定构建](../../.project-local/runs/be268a2d33/deeptutor-finish-release-core-1130/artifacts/execution.json) · [复验原回包](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r2-1130/artifacts/first-turn.json) · [同库冷读](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r2-cold-1130/artifacts/cold-failure.json) · [离线供体对照](../../.project-local/runs/be268a2d33/integrated-deeptutor-replay-contract-r3-1130/artifacts/deeptutor-replay-contract.json)
+
+<a id="native-ledger-cadence-diagnostic"></a>
+
+### 2026-11-30 同一原生会话的账本滚轮时序诊断（J6）
+
+在同一 `abd6859b` 来宾会话用原样式、同目标位置验证两种 CDP 输入安排。分别发送 100 次受信滚轮，实际滚动事件各 100 次，位移均为 4,949.6 px。原串行负载实测 28.50 FPS，未达 30 FPS。独立定时安排实测 28.15 FPS，只作诊断，其中 10 条比上一条应答更早提交。两组应答都比页面收到事件约早 31 ms，页面收到滚轮到滚动的中位数约 1 ms。两组出现双帧间隔分别 35、36 次。脱离应答等待未消除现象，证据仍不足以更改正式布局或降低门槛。沙盒关闭且回退通过。[同会话完整数据](../../.project-local/runs/be268a2d33/ledger-native-wheel-cadence-r8-1130/artifacts/return/native-ledger-wheel-cadence.json) · [执行及回退](../../.project-local/runs/be268a2d33/ledger-native-wheel-cadence-r8-1130/artifacts/qualification.json)
+
+<a id="deeptutor-completed-donor-label"></a>
+
+### 2026-11-30 DeepTutor 实际终止回包与正式恢复语义（J4）
+
+隔离的本机回环转发仅用既有本地模型与原公开材料做一次真实请求。封存回包 2,824 字节，SHA-256 `0dd934acef078976acccc2ab7a3c4383796e1a1a129770715a2cd7865ffef058`。模型报告 `stop`，实际 `FINISH` 标记以两个反引号开始、三个结束，JSON 紧随其后。原整串经正式 Worker 返回 `INVALID_RESPONSE`。固定版本上游的完成态标记恢复提取同一正文，离线交给原 Worker 返回 `CANDIDATE`，题干、四个选项与公开材料支持的答案 B 一致。原真实失败保留，离线对照期间未调用模型。[捕获时的正式路径](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r3b-capture-1130/artifacts/formal-deeptutor-real.json) · [原字节与 Worker 对照](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r3b-offline-1130/artifacts/captured-donor-replay.json)
+
+Core 在该接口上为已完成的 `stop` 回包接通供体的有限 `FINISH` 恢复。原模型回复和摘要保留，回放只用提取后的正文，严格 JSON 与题目校验沿用同一 Worker。定向真实 Worker 集成测试覆盖观察到的标记形态及核定、评分，退出 0。固定回包的实际候选和真实模型复验另记。[定向验收](../../.project-local/runs/be268a2d33/deeptutor-completed-label-targeted-1130/artifacts/execution.json)

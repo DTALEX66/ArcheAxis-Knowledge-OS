@@ -165,7 +165,7 @@ async fn a_generated_candidate_becomes_a_graded_question_only_by_human_acceptanc
     let model_worker = python_route("services/python-workers/course/worker_outline_local_model.py");
     let text_worker = python_route("services/python-workers/transport/text_ndjson.py");
     let bare_json = model_content();
-    let model_reply = format!("``FINISH``\n{bare_json}");
+    let model_reply = format!("``FINISH```{bare_json}");
     let (port, calls) = start_stub(model_reply.clone());
     // SAFETY: this binary runs one test; the variables are set once, before any
     // worker is spawned, so no concurrent reader can observe a partial update.

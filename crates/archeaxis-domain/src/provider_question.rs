@@ -723,8 +723,10 @@ fn accept_receipt(conn: &Connection, snapshot: &Snapshot, document: Value) -> Va
 /// candidate contract keeps only the visible question, so the explanation has
 /// to come from the stored model reply rather than from the admitted fields.
 fn staged_model_explanation(staged: &Value) -> Option<String> {
-    let content = staged["model_reply"]["content"].as_str()?;
-    let parsed: Value = serde_json::from_str(donor_finish_body(content)).ok()?;
+    let reply = &staged["model_reply"];
+    let content = reply["content"].as_str()?;
+    let parsed: Value =
+        serde_json::from_str(donor_finish_body(content, reply["finish_reason"].as_str())).ok()?;
     let text = parsed["explanation"].as_str()?;
     (!text.trim().is_empty() && text.len() <= MAX_ACCEPT_TEXT && !text.contains('\0'))
         .then(|| text.to_owned())

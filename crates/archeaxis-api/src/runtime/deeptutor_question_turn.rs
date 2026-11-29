@@ -541,7 +541,11 @@ async fn run_claimed(
         .unwrap_or_default()
         .to_owned();
     // Stage 3: replay the model text through the real donor worker.
-    let replay_frame = match pending.replay_frame(&prompt_sha256, &content) {
+    let replay_frame = match pending.replay_frame(
+        &prompt_sha256,
+        &content,
+        model["document"]["finish_reason"].as_str(),
+    ) {
         Ok(value) => value,
         Err(_) => {
             return stage_failure(
