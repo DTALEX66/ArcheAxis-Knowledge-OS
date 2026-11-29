@@ -6330,3 +6330,15 @@ Trilium 官方 v0.107.0 演示 ZIP（原导出器标注 0.106.1）中的所选 H
 R4 封存的真实回复 SHA-256 `96e90697b6cc803c4b2b19777618a3ea0f013bc45a5760319a40070d23fd039d`。同一份回包说明 `stop`，整段正文以标为 JSON 的 Markdown 围栏呈现。离线对照复核原发送的提示字节，将整串交给原 Worker 仍拒绝，仅去掉一对完整围栏即可得到相同题干、四个选项及可由公开材料核对的答案 B。离线无额外模型调用。[真正回包的严格校验对照](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r4-fence-body-1130/artifacts/captured-donor-replay.json)
 
 Core 仅在完成态 `stop` 时分离整段首尾精确匹配的 `json` 围栏，正文交给原 Worker 严格解析。完整模型回包及摘要照常保存，核定过程读取解释沿同一正文，答案仍由核定请求提供。测试覆盖未完成状态、混合回包、以及已接通的完整围栏经真实 Worker 生成候选、核定和评分，两项定向测试退出 0。[代码边界与定向整链](../../.project-local/runs/be268a2d33/deeptutor-single-json-fence-targeted-1130/artifacts/execution.json)
+
+Release Core `1bd31498`（SHA-256 `698481d21ddeaf5029226ddc191c3d39e0e5997763a19f42a6259c649ca77455`）用原 R4 回包通过正式接口的候选、核定、评分和冷读，未调用模型。随后在新隔离库用同一个 `qwen3.5-4b`、同一公开材料及原 Worker 发出唯一真实请求，约 13.775 秒后正式生成候选（HTTP 201）。隔离测试角色据固定材料独立核定答案 B，保留模型原回包及解释，正式评分正确。正常冷开后读回 `COMPLETED`、同一固定材料、候选与评分；重复请求直接读回候选，未再次派发。两次 Core 正常退出。该记录证明具体真实本地题目的链路，测试角色的核定与 Owner 的学习／接受分开。[R4 固定回包整链](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r4-fixed-fence-chain-1130/artifacts/formal-deeptutor-real.json) · [唯一实时请求及冷读](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r5-fence-live-1130/artifacts/formal-deeptutor-real.json) · [精确发布构建](../../.project-local/runs/be268a2d33/deeptutor-single-json-fence-release-core-1130/artifacts/execution.json)
+
+<a id="unified-installed-candidate-4648"></a>
+
+### 2026-11-30 合并候选的业务升级、系统滚轮与回退（J3／J6／X6）
+
+以现有合一 NSIS 为只读输入。正式单一离线增量大小 8,620,379 字节，共 12 个受影响成员，目标清单 SHA-256 `46483f984d5b9017a3008affda9257ecd17f15afd2f11343644d3cfb9daf5493`。保留设计的 `abd6859b` 原生宿主另按哈希加入来宾。八项实际本地 DeepTutor 使用的组件 SHA-256 在目标清单逐项相同，其真实模型测试在本机隔离 release 会话，Windows 来宾负责本项安装与业务。新合一 NSIS 尚未装配。[组合及来源](../../.project-local/runs/be268a2d33/unified-native-candidate-1bd3-r2-1130/artifacts/plan.json) · [来宾安装回执](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/qualification.json)
+
+安装原运行时后先保存原件和笔记 v1。应用增量及固定宿主后读回 v1 与字节相同的原件、保存 v2，并继续读回两版。原位撤回增量后，旧宿主和旧 Core 按原摘要恢复，仍读回同一原件与 v1／v2。三阶段和包装器正常退出。正式 Trilium 随包命令用相同合并安装打开官方 ZIP，冷读五个顺序块、固定 PDF，原 HTML 与 49,359 字节 PDF 均相同，并从 v1 原字节回送 ZIP，三个 Core 会话退出 0。[保存与原位回退](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/return/workspace-rollback.json) · [Trilium 安装态](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/return/trilium-included-pdf.json)
+
+同一安装使用 Windows `SendInput`，事件只发给已核定前台窗口。采样时 CDP 只观察，实际页面收到 100 次可信滚轮和 100 次滚动，实际位移 4,950.4 px，和 R8 的视口与位移可比较。账本计分 24.08 FPS，明确低于 30；现象在 Windows 滚轮路径上也出现。来宾关闭，工作区回退和测量证据分别保全。当前存量相对固定基线仍触发增长复核，未授予新增删除范围。[真实 OS 输入回执](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/return/native-ledger-os-wheel.json) · [增长计量](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/storage-after.json)

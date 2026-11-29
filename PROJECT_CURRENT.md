@@ -14,9 +14,11 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 Logseq 官方 Files→DB 导出的真实 Build EDN 冷读保留日志日期与固定块、资产节点关系。Windows 安装态应用单文件增量后，随包命令可保存经摘要核对的 PNG，冷开后仍能读回原件。官方原始迁移仍报告缺失目标和资源。[原生迁移](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-native-files-to-db) · [PNG 原件安装态验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-migrated-png-source)
 
-Trilium 的普通导入入口可读取官方演示笔记及原位 PDF 关联，经真实 Core 冷开可读固定版本和原件，原 ZIP 可完整回送。[Trilium 正文与原件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#trilium-native-included-pdf)
+Trilium 的普通导入入口可读取官方演示笔记及原位 PDF。合并候选的 Windows 安装态冷开可读固定关系和原件，原 ZIP 可完整回送。[Trilium 正文与原件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#trilium-native-included-pdf) · [同候选安装证据](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-installed-candidate-4648)
 
-DeepTutor 已定位真实模型的两种回包包装，分别是供体终止标记差异与整段标为 JSON 的围栏。两份真实正文在原 Worker 均产生正确候选。Core 已接通这两种完成态包装，保留原回包与严格题目校验。新安装态和实时复验分别登记。[真实回包诊断与修复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#deeptutor-completed-json-fence)
+DeepTutor 正式接口已使用同一校验后的 release Core 通过一次真实本地出题、原文核定、正式评分和冷读。Windows 合并候选使用相同 Core 与受测 Worker 字节。原模型回包和严格题目校验保留。[实时模型结果](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#deeptutor-completed-json-fence)
+
+合并版本 `46483f98` 由现有安装器加 12 文件增量与固定原生宿主组成。隔离 Windows 实测升级前资料读回、保存 v2、Trilium 及回退。真实系统滚轮在 1 万条样本的计分为 24.08 FPS，30 FPS 仍未达标。[安装组合与 OS 滚轮](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#unified-installed-candidate-4648)
 
 隔离 Windows 的 f956 组合已验证官方 JSON Canvas 的原生编辑、导出、重导和同一工作区冷开。ENEX 在该组合完成固定附件关系、批注回送、重导和冷开。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-warm-cold-f956) · [ENEX 实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-enex-fixed-attachment-graph)
 
