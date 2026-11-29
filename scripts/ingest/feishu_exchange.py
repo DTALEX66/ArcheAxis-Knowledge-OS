@@ -1,4 +1,4 @@
-"""Read a saved Feishu Docx v1 list-blocks response as a document without calling Feishu."""
+"""Read saved Feishu Docx blocks and prepare text updates locally."""
 
 from __future__ import annotations
 
@@ -15,8 +15,10 @@ from shared import core_client
 
 MAX_BYTES = 1024 * 1024
 SCHEMA = "archeaxis.feishu-docx-list-blocks/v1"
+UPDATE_SCHEMA = "archeaxis.feishu-docx-update-block/v1"
 BLOCK_ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 MARKS = {"bold": "bold", "italic": "italic", "strikethrough": "strike", "underline": "underline"}
+WRITABLE_STYLE_FIELDS = {*MARKS, "inline_code", "background_color", "text_color", "link", "comment_ids"}
 
 
 def unique_keys(pairs):
@@ -207,6 +209,17 @@ def import_response(call, path):
             "blocks": len(meta["native_blocks"]), "has_more": meta["has_more"], "page_token": meta["page_token"]}
 
 
+def write_output(output, content):
+    with output.open("xb") as stream:
+        try:
+            stream.write(content)
+            stream.flush()
+        except OSError:
+            stream.close()
+            output.unlink(missing_ok=True)
+            raise
+
+
 def export_response(call, document, version, kind, output):
     saved = call("GET", f"{DOCUMENTS}/{quote(document, safe='')}/versions/{version}")
     meta = saved["editor_json"].get("attrs", {}).get("feishu_docx", {})
@@ -217,9 +230,75 @@ def export_response(call, document, version, kind, output):
     if editor != saved["editor_json"]:
         raise ValueError("the selected document version differs from the original Feishu projection")
     content = raw if kind == "original" else markdown
-    with output.open("xb") as stream:
-        stream.write(content)
+    write_output(output, content)
     return {"version": version, "format": kind, "source_revision": saved["source_revision"],
+            "sha256": digest(content), "bytes": len(content)}
+
+
+def build_block_update(raw, baseline, selected):
+    title, projected, _ = project(raw)
+    metadata = projected["attrs"]["feishu_docx"]
+    if metadata["completeness"] != "standalone_tree_complete" or projected != baseline:
+        raise ValueError("select an imported complete Feishu block response")
+    old_nodes = projected["content"]
+    new_nodes = selected["content"]
+    if (len(old_nodes) != len(new_nodes)
+            or {key: value for key, value in selected.items() if key != "content"}
+            != {key: value for key, value in projected.items() if key != "content"}):
+        raise ValueError("Feishu updates keep the imported document structure")
+    changed = [(old, new) for old, new in zip(old_nodes, new_nodes, strict=True) if old != new]
+    if len(changed) != 1 or changed[0][0]["type"] != "paragraph":
+        raise ValueError("select a version with text changes in exactly one Feishu Text block")
+    old, new = changed[0]
+    block_id = old["attrs"]["block_id"]
+    source = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_keys)
+    target = next(block for block in source["data"]["items"] if block["block_id"] == block_id)
+    elements = target["text"]["elements"]
+    runs = [element["text_run"] for element in elements]
+    for run in runs:
+        style = run.get("text_element_style", {})
+        if (set(run) - {"content", "text_element_style"} or set(style) - WRITABLE_STYLE_FIELDS
+                or (style.get("link") is not None and set(style["link"]) != {"url"})):
+            raise ValueError("the native Feishu block contains unsupported update fields")
+    visible = [run for run in runs if run["content"]]
+    selected_runs = new.get("content", [])
+    if len(visible) != len(selected_runs):
+        raise ValueError("Feishu updates preserve the existing text runs")
+    for run, original, edited in zip(visible, old["content"], selected_runs, strict=True):
+        text = edited.get("text")
+        if not isinstance(text, str) or not text or edited != {**original, "text": text}:
+            raise ValueError("Feishu updates can only change the contents of an existing text run")
+        run["content"] = text
+    _, returned, _ = project(json.dumps(source, ensure_ascii=False, separators=(",", ":")).encode())
+    if returned != selected:
+        raise ValueError("the Feishu request does not reproduce the selected document version")
+    return title, metadata["root_id"], block_id, elements
+
+
+def export_update(call, document, version, document_revision_id, output):
+    if document_revision_id is not None and document_revision_id <= 0:
+        raise ValueError("select a positive Feishu document revision ID")
+    route = f"{DOCUMENTS}/{quote(document, safe='')}/versions/"
+    initial = call("GET", route + "1")
+    selected = initial if version == 1 else call("GET", route + str(version))
+    if any(initial[key] != selected[key] for key in ("title", "source_id", "source_revision")):
+        raise ValueError("select a version of the same imported Feishu document")
+    raw = original_bytes(call, initial["source_id"], initial["source_revision"])
+    title, native, block_id, elements = build_block_update(raw, initial["editor_json"], selected["editor_json"])
+    if title != initial["title"]:
+        raise ValueError("the saved title does not match the original Feishu document")
+    query = {} if document_revision_id is None else {"document_revision_id": document_revision_id}
+    result = {
+        "schema": UPDATE_SCHEMA, "aaos_document_id": document, "aaos_version": version,
+        "native_document_id": native, "native_block_id": block_id, "source_revision": initial["source_revision"],
+        "request": {
+            "method": "PATCH", "path": f"/open-apis/docx/v1/documents/{native}/blocks/{block_id}",
+            "query": query, "body": {"update_text_elements": {"elements": elements}},
+        },
+    }
+    content = (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode()
+    write_output(output, content)
+    return {"schema": UPDATE_SCHEMA, "version": version, "native_block_id": block_id,
             "sha256": digest(content), "bytes": len(content)}
 
 
@@ -233,6 +312,11 @@ def main(argv=None, *, session=None):
     export.add_argument("--version", type=int, default=1)
     export.add_argument("--format", choices=("original", "markdown"), default="original")
     export.add_argument("--output", type=Path, required=True)
+    update = actions.add_parser("export-update", help="write a local Feishu Update Block request")
+    update.add_argument("--document", required=True, help="AAOS document ID")
+    update.add_argument("--version", type=int, required=True, help="saved AAOS document version")
+    update.add_argument("--document-revision-id", type=int, help="Feishu upstream revision ID, if known")
+    update.add_argument("--output", type=Path, required=True)
     args = cli.parse_args(argv)
     if not args.core:
         cli.error("pass --core or set ARCHEAXIS_CORE_BASE")
@@ -249,7 +333,10 @@ def main(argv=None, *, session=None):
         else:
             if args.version < 1:
                 raise ValueError("select a positive saved document version")
-            result = export_response(call, args.document, args.version, args.format, args.output)
+            if args.action == "export-update":
+                result = export_update(call, args.document, args.version, args.document_revision_id, args.output)
+            else:
+                result = export_response(call, args.document, args.version, args.format, args.output)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as err:
         print(str(err), file=sys.stderr)
         return 1
