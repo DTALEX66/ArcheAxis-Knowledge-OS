@@ -32,6 +32,8 @@ Docmost HTML ZIP 已实测保留页树、内部链接和固定研究引用，并
 
 本地 `0.1.00` 最新完整安装候选 `eb68c31f` 将原生键盘修复和后端累计增量装在一起。实际隔离安装核对了 17,876 个后端成员，并通过内嵌 WebView2 的组合输入测试。[新版安装器与回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-current-eb68c31f-setup) · [7cb 实装与独立回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-7cb31471-install-and-rollback) · [92ef 历史 EPUB 实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-92ef-epub-rollback)
 
+同一 `eb68c31f` 安装器已从 7cb 原位升级。固定研究引用和旧复习记录仍可读，新版生成的 FSRS 排期随完整备份独立恢复，旧版从升级前备份恢复后保留新版工作区。[升级、恢复与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-eb68-direct-upgrade-rollback)
+
 8580 后端通过隔离实装及 17,849 件逐项核对。同一份公开研究已接通模型旧记录与新练习判分。[8580 实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-backend-8580-affine-wikijs) · [模型和学习同库冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#public-research-model-and-practice) · [AFFiNE 修改返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#affine-selected-text-return) · [Confluence 官方空间](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space)
 
 BookStack、Wiki.js 已在同一隔离安装中通过 9320 实测。另有 Wiki.js 指定修改返回、AFFiNE 官方快照往返、MCP 历史知识筛选和 OpenMAIC 旧场景阅读回执。[9320 安装和更新包](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-9320-bookstack-wikijs) · [Wiki.js 编辑返回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-selected-version-return) · [AFFiNE 往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return) · [MCP 读回](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-public-knowledge-currentness) · [OpenMAIC 阅读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-retained-nonquiz-reader)
