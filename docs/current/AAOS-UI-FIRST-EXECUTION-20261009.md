@@ -6322,3 +6322,11 @@ Core 在该接口上为已完成的 `stop` 回包接通供体的有限 `FINISH` 
 Trilium 官方 v0.107.0 演示 ZIP（原导出器标注 0.106.1）中的所选 HTML 使用 `includeNoteLink` 指向直接归档子项。普通 `trilium import ... --member` 在已有纯列表路径之外接入这一形态，用 ZIP 关系与 HTML 原生标记定位 PDF。原 ZIP、HTML 和 49,359 字节 PDF 作为独立原件保留，正文投影按原顺序有五块，PDF 在其原位置投影且固定到对应 Source。脚本与样式留在原 HTML。
 
 真实 release Core 可保存 v2，冷开后仍按 v1 读回固定关系和原 PDF，并从选定 v1 回送逐字节一致的原 ZIP。重复导入保留对象。已有普通列表的接口调用、请求载荷、文档 ID 和 v2 导出的 ZIP 在旧／新版对照一致。当前提交沿仓库 LF 规则保存同一文本。此范围覆盖正式导入命令与原件读回，新安装态和 Trilium 应用侧 PDF 交互按各自回执验收。[真实 Core 与原件回执](../../.project-local/runs/be268a2d33/trilium-native-pdf-1130/formal-import/core-proof-plvjp5cl/business.json)
+
+<a id="deeptutor-completed-json-fence"></a>
+
+### 2026-11-30 DeepTutor 单一 JSON 围栏与正式评分边界（J4）
+
+R4 封存的真实回复 SHA-256 `96e90697b6cc803c4b2b19777618a3ea0f013bc45a5760319a40070d23fd039d`。同一份回包说明 `stop`，整段正文以标为 JSON 的 Markdown 围栏呈现。离线对照复核原发送的提示字节，将整串交给原 Worker 仍拒绝，仅去掉一对完整围栏即可得到相同题干、四个选项及可由公开材料核对的答案 B。离线无额外模型调用。[真正回包的严格校验对照](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r4-fence-body-1130/artifacts/captured-donor-replay.json)
+
+Core 仅在完成态 `stop` 时分离整段首尾精确匹配的 `json` 围栏，正文交给原 Worker 严格解析。完整模型回包及摘要照常保存，核定过程读取解释沿同一正文，答案仍由核定请求提供。测试覆盖未完成状态、混合回包、以及已接通的完整围栏经真实 Worker 生成候选、核定和评分，两项定向测试退出 0。[代码边界与定向整链](../../.project-local/runs/be268a2d33/deeptutor-single-json-fence-targeted-1130/artifacts/execution.json)

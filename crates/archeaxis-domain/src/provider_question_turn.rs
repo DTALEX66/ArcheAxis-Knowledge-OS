@@ -240,9 +240,9 @@ fn pending_base(request: &QuestionTurnRequest, material_text: &str, question_id:
         "question_number":1,"exploration_trace":material_text,"previous_questions":[]})
 }
 
-/// Separate the donor's terminal header from its body. For a stopped reply,
-/// also accept the donor's bounded recovery of a malformed backtick wrapper.
-pub(crate) fn donor_finish_body<'a>(response: &'a str, finish_reason: Option<&str>) -> &'a str {
+/// Pass the quiz worker a bare JSON body. Recover only the known terminal
+/// wrappers of a stopped reply and keep all other bytes for strict validation.
+pub(crate) fn question_reply_body<'a>(response: &'a str, finish_reason: Option<&str>) -> &'a str {
     if let Some(body) = response
         .strip_prefix("``FINISH``\r\n")
         .or_else(|| response.strip_prefix("``FINISH``\n"))
@@ -251,6 +251,9 @@ pub(crate) fn donor_finish_body<'a>(response: &'a str, finish_reason: Option<&st
     }
     if finish_reason != Some("stop") {
         return response;
+    }
+    if let Some(body) = single_json_fence_body(response) {
+        return body;
     }
 
     // Mirror the completed FINISH-label recovery from the pinned DeepTutor
@@ -274,6 +277,21 @@ pub(crate) fn donor_finish_body<'a>(response: &'a str, finish_reason: Option<&st
     } else {
         response
     }
+}
+
+/// A complete, single JSON fence can carry the already supported bare JSON.
+/// Leave interpretation of every byte in the body to the strict quiz worker.
+fn single_json_fence_body(response: &str) -> Option<&str> {
+    let contents = response
+        .strip_prefix("```json\r\n")
+        .or_else(|| response.strip_prefix("```json\n"))?;
+    let contents = contents
+        .strip_suffix("\r\n")
+        .or_else(|| contents.strip_suffix('\n'))
+        .unwrap_or(contents);
+    contents
+        .strip_suffix("\r\n```")
+        .or_else(|| contents.strip_suffix("\n```"))
 }
 
 fn worker_frame(value: &Value) -> Result<Vec<u8>, Error> {
@@ -316,7 +334,7 @@ impl QuestionTurnPending {
         let mut replay = self.base.clone();
         replay["mode"] = json!("replay");
         replay["expected_prompt_sha256"] = json!(expected_prompt_sha256);
-        replay["response_body"] = json!(donor_finish_body(model_response, finish_reason));
+        replay["response_body"] = json!(question_reply_body(model_response, finish_reason));
         worker_frame(&replay)
     }
 
@@ -883,13 +901,13 @@ mod tests {
             format!("`FINISH``\n{json}"),
             format!("``FINISH\n{json}"),
         ] {
-            assert_eq!(donor_finish_body(&valid, Some("stop")), json);
+            assert_eq!(question_reply_body(&valid, Some("stop")), json);
         }
-        assert_eq!(donor_finish_body(json, None), json);
+        assert_eq!(question_reply_body(json, None), json);
         let captured_shape = format!("``FINISH```{json}");
         for unfinished in [None, Some("length"), Some("tool_calls")] {
             assert_eq!(
-                donor_finish_body(&captured_shape, unfinished),
+                question_reply_body(&captured_shape, unfinished),
                 captured_shape
             );
         }
@@ -900,10 +918,38 @@ mod tests {
             format!("``THINK``\n{json}"),
             format!("``FINISHED``\n{json}"),
             format!("``FINISH````{json}"),
-            format!("```json\n{json}\n```"),
             format!("``FINISH```\n```json\n{json}\n```"),
         ] {
-            assert_eq!(donor_finish_body(&unsupported, Some("stop")), unsupported);
+            assert_eq!(question_reply_body(&unsupported, Some("stop")), unsupported);
+        }
+    }
+
+    #[test]
+    fn one_complete_json_fence_requires_a_stopped_reply() {
+        let json = r#"{"question":"example"}"#;
+        for valid in [
+            format!("```json\n{json}\n```"),
+            format!("```json\r\n{json}\r\n```\r\n"),
+        ] {
+            assert_eq!(question_reply_body(&valid, Some("stop")), json);
+            for unfinished in [None, Some("length"), Some("tool_calls")] {
+                assert_eq!(question_reply_body(&valid, unfinished), valid);
+            }
+        }
+        for invalid in [
+            format!("```\n{json}\n```"),
+            format!("```json\n{json}"),
+            format!("```json\n[{json}]\n```"),
+            format!("Preface\n```json\n{json}\n```"),
+            format!("```json\n{json}\n```\nPostscript"),
+            format!("```json\n{json}\n```\n```json\n{json}\n```"),
+            format!("``FINISH``\n```json\n{json}\n```"),
+        ] {
+            let body = question_reply_body(&invalid, Some("stop"));
+            assert!(
+                !serde_json::from_str::<Value>(body).is_ok_and(|value| value.is_object()),
+                "{body}"
+            );
         }
     }
 

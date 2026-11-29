@@ -16,7 +16,7 @@ Logseq 官方 Files→DB 导出的真实 Build EDN 冷读保留日志日期与�
 
 Trilium 的普通导入入口可读取官方演示笔记及原位 PDF 关联，经真实 Core 冷开可读固定版本和原件，原 ZIP 可完整回送。[Trilium 正文与原件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#trilium-native-included-pdf)
 
-DeepTutor 实际回包已定位到终止标记的包裹差异。同一份真实正文已在原 Worker 离线产生正确候选，Core 已接通完成态的供体恢复语义。修复后的整链和实时模型结果单列验收。[真实回包诊断与修复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#deeptutor-completed-donor-label)
+DeepTutor 已定位真实模型的两种回包包装，分别是供体终止标记差异与整段标为 JSON 的围栏。两份真实正文在原 Worker 均产生正确候选。Core 已接通这两种完成态包装，保留原回包与严格题目校验。新安装态和实时复验分别登记。[真实回包诊断与修复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#deeptutor-completed-json-fence)
 
 隔离 Windows 的 f956 组合已验证官方 JSON Canvas 的原生编辑、导出、重导和同一工作区冷开。ENEX 在该组合完成固定附件关系、批注回送、重导和冷开。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-warm-cold-f956) · [ENEX 实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-enex-fixed-attachment-graph)
 
