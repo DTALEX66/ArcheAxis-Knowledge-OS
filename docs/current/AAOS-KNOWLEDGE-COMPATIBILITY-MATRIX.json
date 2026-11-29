@@ -748,6 +748,13 @@
       "qualification": "A source adapter with the exact retained release Core preserved the native 12,170-byte PNG as a fixed Source and linked it to the native asset block. A cold reopen read the backlink and identical original bytes. Reimport preserved identity, and the default EDN-only write payloads remained identical."
     },
     {
+      "id": "logseq_db_migrated_png_installed",
+      "kind": "INSTALLED_LOGSEQ_NATIVE_ASSET_FIXED_SOURCE_COLD_READ",
+      "receipt": ".project-local/runs/be268a2d33/ledger-installed-logseq-native-assets-r1-1130/artifacts/return/logseq-native-assets.json",
+      "sha256": "38020e9fc68f48f82c4a0d3adec144ab12d8d62688c592790a4779908f10b648",
+      "qualification": "Windows installed runtime a51a1da9 ran the packaged exchange entry on the official Files to DB EDN and selected asset directory. The live Core reopened the fixed native block and Source relationship and served identical PNG bytes. Both Core sessions exited 0."
+    },
+    {
       "id": "tana_installed_selected_checklist_tif21",
       "kind": "INSTALLED_TANA_SELECTED_TIF_CHECKLIST_RETURN",
       "receipt": ".project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/tana-checklist.json",
@@ -7491,7 +7498,8 @@
             "logseq_db_official_files_native_migration",
             "logseq_db_migrated_graph_source_core",
             "logseq_db_migrated_graph_legacy_replay",
-            "logseq_db_migrated_png_source"
+            "logseq_db_migrated_png_source",
+            "logseq_db_migrated_png_installed"
           ]
         }
       ],
