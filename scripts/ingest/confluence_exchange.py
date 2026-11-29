@@ -1,4 +1,4 @@
-"""Read a bounded Confluence 3.2 build 1810 XML space export through Core."""
+"""Exchange bounded Confluence 3.2 build 1810 XML space exports through Core."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import sys
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
+from xml.parsers import expat
 from zipfile import BadZipFile, ZipFile
 
 from defusedxml import ElementTree
@@ -28,12 +29,14 @@ ATTACHMENT = re.compile(r"attachments/([0-9]+)/([0-9]+)/([1-9][0-9]*)")
 ENTITY_ID = re.compile(r"[1-9][0-9]{0,19}")
 HEADING = re.compile(r"h([1-6])\.\s+(.+)")
 OPAQUE_BLOCK = re.compile(r"\{(code|noformat)(?::[^{}]+)?\}")
+BODY_PROPERTY = re.compile(rb"<property\s+name=(['\"])body\1\s*>")
 EXTENSIONS = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif"}
 LOSSES = (
     "Only the Confluence 3.2 build 1810 Space XML ZIP profile is supported.",
     "Preserves Page, BodyContent, native version numbers, explicit history links, local page links and page attachments.",
     "The editor represents wiki text and simple headings; Confluence macros, plugins, blog posts and space permissions stay in the source archive.",
-    "Return provides the original ZIP bytes. No destination server restore, edits to the ZIP or Cloud synchronization are performed.",
+    "Space index export returns the original ZIP. Page export can return isolated plain wiki paragraphs in a new ZIP.",
+    "A page export retains native version and history metadata. Destination server restore and Cloud synchronization are unverified.",
 )
 PROPERTIES = (
     ("title", "Page", "text"),
@@ -309,16 +312,9 @@ def import_archive(call, path):
             "losses":LOSSES}
 
 
-def export_archive(call, document, output):
+def write_archive(output, raw):
     if output.suffix.lower() != ".zip":
         raise ValueError("choose a new ZIP output")
-    indexed = call("GET", DOCUMENTS+"/"+quote(document,safe="")+"/versions/1")
-    marker = indexed["editor_json"].get("attrs", {}).get("confluence_archive", {})
-    ref = {"source_id":indexed["source_id"],"sha256":indexed["source_revision"]}
-    if marker.get("schema") != SCHEMA or marker.get("archive") != ref:
-        raise ValueError("select the imported Confluence space index")
-    raw = original_bytes(call, ref["source_id"], ref["sha256"])
-    inspect_archive(raw)
     with output.open("xb") as stream:
         try:
             stream.write(raw)
@@ -326,7 +322,149 @@ def export_archive(call, document, output):
             stream.close()
             output.unlink(missing_ok=True)
             raise
+
+
+def export_archive(call, document, output):
+    indexed = call("GET", DOCUMENTS+"/"+quote(document,safe="")+"/versions/1")
+    marker = indexed["editor_json"].get("attrs", {}).get("confluence_archive", {})
+    ref = {"source_id":indexed["source_id"],"sha256":indexed["source_revision"]}
+    if marker.get("schema") != SCHEMA or marker.get("archive") != ref:
+        raise ValueError("select the imported Confluence space index")
+    raw = original_bytes(call, ref["source_id"], ref["sha256"])
+    inspect_archive(raw)
+    write_archive(output, raw)
     return {"schema":SCHEMA,"archive":ref,"sha256":digest(raw),"losses":LOSSES}
+
+
+def plain_paragraph(text):
+    return (bool(text) and text == text.strip() and text.isprintable()
+            and re.search(r"[\[\]{}|*_+!^~\\<>]", text) is None
+            and re.match(r"(?:[-#;:]|(?:bq|h[1-6])\.)", text) is None)
+
+
+def verbatim_lines(lines):
+    active = None
+    blocked = set()
+    for index, line in enumerate(lines):
+        if active is not None:
+            blocked.add(index)
+        for marker in OPAQUE_BLOCK.finditer(line):
+            blocked.add(index)
+            kind = marker[1]
+            if active == kind:
+                active = None
+            elif active is None:
+                active = kind
+    return blocked
+
+
+def edited_body(body, original, selected):
+    baseline = editor_blocks(body)
+    saved = selected.get("content", [])
+    if (baseline != original.get("content") or len(saved) != len(baseline)
+            or {k: v for k, v in selected.items() if k != "content"}
+            != {k: v for k, v in original.items() if k != "content"}):
+        raise ValueError("Confluence page metadata and wiki block order must match the imported page")
+    lines = body.split("\n")
+    changed = []
+    verbatim = verbatim_lines(lines)
+    for old, new in zip(baseline, saved, strict=True):
+        if old == new:
+            continue
+        block_id = old["attrs"]["block_id"]
+        index = int(block_id.removeprefix("wiki-line-")) - 1
+        replacement = new.get("content") if isinstance(new, dict) else None
+        node = replacement[0] if isinstance(replacement, list) and len(replacement) == 1 else None
+        text = node.get("text") if isinstance(node, dict) else None
+        isolated = (index == 0 or not lines[index - 1].strip()) and (
+            index == len(lines) - 1 or not lines[index + 1].strip())
+        if (old["type"] != "paragraph" or not isolated or index in verbatim
+                or not plain_paragraph(lines[index]) or not isinstance(text, str) or not plain_paragraph(text)
+                or new != {**old, "content": [{"type": "text", "text": text}]}):
+            raise ValueError("Confluence page export accepts only isolated plain wiki paragraphs")
+        lines[index] = text
+        changed.append(block_id)
+    return "\n".join(lines), changed
+
+
+def replace_body_xml(xml, body_id, text):
+    # Expat reports byte offsets for the already validated UTF-8 source XML.
+    # Replace only this BodyContent property, leaving every other XML byte untouched.
+    xml.decode("utf-8")
+    parser = expat.ParserCreate("UTF-8")
+    stack, matches = [], []
+    selected_id = None
+    body_span = None
+
+    def start(name, attrs):
+        stack.append((name, attrs, parser.CurrentByteIndex))
+
+    def end(_name):
+        nonlocal selected_id, body_span
+        if len(stack) < 2 or stack[1][0] != "object" or stack[1][1].get("class") != "BodyContent":
+            stack.pop()
+            return
+        if len(stack) == 3:
+            name, attrs, start_offset = stack[-1]
+            stop = parser.CurrentByteIndex
+            if name == "id":
+                selected_id = xml[xml.index(b">", start_offset, stop) + 1:stop]
+            if name == "property" and attrs.get("name") == "body":
+                opening = BODY_PROPERTY.match(xml, start_offset)
+                if opening:
+                    body_span = (opening.end(), stop)
+        elif len(stack) == 2:
+            if selected_id == body_id.encode("ascii") and body_span is not None:
+                matches.append(body_span)
+            selected_id, body_span = None, None
+        stack.pop()
+
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    parser.Parse(xml, True)
+    if len(matches) != 1:
+        raise ValueError("could not locate the exact native Confluence BodyContent property")
+    start_offset, stop = matches[0]
+    replacement = text.encode("utf-8").replace(b"]]>", b"]]]]><![CDATA[>")
+    return xml[:start_offset] + b"<![CDATA[" + replacement + b"]]>" + xml[stop:]
+
+
+def export_page(call, document, version, output):
+    route = DOCUMENTS + "/" + quote(document, safe="") + "/versions/"
+    first = call("GET", route + "1")
+    selected = first if version == 1 else call("GET", route + str(version))
+    original_editor = first["editor_json"]
+    marker = original_editor.get("attrs", {}).get("confluence_page", {})
+    if (marker.get("schema") != SCHEMA or marker.get("status") != "current"
+            or any(first[k] != selected[k] for k in ("title", "source_id", "source_revision"))):
+        raise ValueError("select a saved version of an imported current Confluence page")
+    source = marker["archive"]
+    raw = original_bytes(call, source["source_id"], source["sha256"])
+    space, pages, assets, files = inspect_archive(raw)
+    page = pages[marker["page_id"]]
+    body = page["body"]
+    native_marker = {"schema": SCHEMA, "space": space, **page["metadata"], "archive": source,
+                     "attachments": [assets[attachment] for attachment in page["attachments"]],
+                     "native_links": page["link_rows"]}
+    if (marker != native_marker or page["metadata"]["status"] != "current" or first["title"] != marker["title"]
+            or first["source_revision"] != digest(body.encode("utf-8"))):
+        raise ValueError("the stored page does not match the native Confluence source")
+    updated, changes = edited_body(body, original_editor, selected["editor_json"])
+    if changes:
+        xml = replace_body_xml(files["entities.xml"], marker["body_id"], updated)
+        buffer = BytesIO()
+        with ZipFile(BytesIO(raw)) as original, ZipFile(buffer, "w") as returned:
+            returned.comment = original.comment
+            for info in original.infolist():
+                content = xml if info.filename == "entities.xml" else original.read(info)
+                returned.writestr(info, content)
+        raw = buffer.getvalue()
+        _, restored, _, _ = inspect_archive(raw)
+        if restored[marker["page_id"]]["body"] != updated:
+            raise ValueError("Confluence output failed native body verification")
+    write_archive(output, raw)
+    return {"schema": SCHEMA, "document_id": document, "version": version, "page_id": marker["page_id"],
+            "body_id": marker["body_id"], "changed_blocks": changes, "sha256": digest(raw), "losses": LOSSES}
 
 
 def main(argv=None, *, session=None):
@@ -337,9 +475,13 @@ def main(argv=None, *, session=None):
     export = actions.add_parser("export")
     export.add_argument("--document", required=True, help="Confluence space index document ID")
     export.add_argument("--output", required=True, type=Path, help="new ZIP file")
+    page_export = actions.add_parser("export-page")
+    page_export.add_argument("--document", required=True, help="imported current Confluence page document ID")
+    page_export.add_argument("--version", required=True, type=int, help="saved AAOS document version")
+    page_export.add_argument("--output", required=True, type=Path, help="new ZIP file")
     args = parser.parse_args(argv)
-    if not args.core:
-        parser.error("pass --core or set ARCHEAXIS_CORE_BASE")
+    if not args.core or (args.action == "export-page" and args.version < 1):
+        parser.error("select a Core endpoint and a positive version for page export")
 
     def call(method, route, body=None):
         status, value = core_client.call(args.core, method, route, token, body)
@@ -348,8 +490,14 @@ def main(argv=None, *, session=None):
         return value
 
     try:
-        result = import_archive(call, args.zip) if args.action == "import" else export_archive(call, args.document, args.output)
-    except (OSError, ValueError, TypeError, KeyError, BadZipFile, ElementTree.ParseError, DefusedXmlException) as error:
+        if args.action == "import":
+            result = import_archive(call, args.zip)
+        elif args.action == "export-page":
+            result = export_page(call, args.document, args.version, args.output)
+        else:
+            result = export_archive(call, args.document, args.output)
+    except (OSError, ValueError, TypeError, KeyError, BadZipFile, ElementTree.ParseError,
+            DefusedXmlException, expat.ExpatError) as error:
         print(str(error), file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=True, indent=2))
