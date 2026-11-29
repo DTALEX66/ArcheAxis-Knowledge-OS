@@ -1532,9 +1532,10 @@ Use a Confluence Space XML export for build 1810. The importer keeps the origina
 ```powershell
 python -m scripts.ingest.confluence_exchange --core $LocalCore import .\ConfluenceSpace.xml.zip
 python -m scripts.ingest.confluence_exchange --core $LocalCore export --document $SpaceIndexId --output .\ReturnedSpace.zip
+python -m scripts.ingest.confluence_exchange --core $LocalCore export-page --document $ConfluencePageId --version 2 --output .\ReturnedPage.zip
 ```
 
-The renderer presents wiki text and basic headings. The original archive retains authoring data beyond that projection, such as macros and permissions. The verified export is the exact original ZIP. [Official XML and HTML comparison](AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space)
+The renderer presents wiki text and basic headings. The original archive retains authoring data beyond that projection, such as macros and permissions. The space index export returns the exact original ZIP. `export-page` reads the specified saved version of an imported current page. It can return isolated plain wiki paragraphs in a new ZIP, retaining the original page and BodyContent IDs, links, attachments, permissions, and native version/history metadata. Code and noformat sections, marked-up paragraphs, and structural edits fall outside this profile. A page version with unchanged content returns the original archive. The installed CLI is also available through the command in §34. Server restore and Cloud synchronization retain separate acceptance. [Official XML and HTML comparison](AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space) · [Installed selected page return](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-confluence-selected-page-return)
 
 ## 55. RAGFlow workflow template JSON
 

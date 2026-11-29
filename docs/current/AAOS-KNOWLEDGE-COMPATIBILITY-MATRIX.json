@@ -578,6 +578,14 @@
       "qualification": "79 current pages, 192 page attachments, 118 local links and exact XML ZIP return. An official HTML export corroborated one selected body, parent and asset independently. Historical links were tested with a separate synthetic archive."
     },
     {
+      "id": "confluence_32_installed_selected_page_return",
+      "kind": "INSTALLED_NATIVE_SELECTED_PAGE_XML_RETURN_AND_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/installed-confluence-page-r2-1130/artifacts/return/business.json",
+      "sha256": "5436af2fe7051d6eb2e1a2512f96b8ce67e47bdc20ac5bcf84ea87c8ab90b574",
+      "source_url": "https://confluence.atlassian.com/alldoc/confluence-documentation-directory-12877996.html",
+      "qualification": "Actual Windows install. v2 returned when v3 was current, exact v1, independently verified native XML and 219 unchanged ZIP members, then Core reimport and cold page read."
+    },
+    {
       "id": "windows_8580_installed_affine_and_wikijs_revision",
       "kind": "INSTALLED_COLD_OFFICIAL_ARTIFACTS_AND_SELECTED_WIKIJS_RETURN",
       "receipt": ".project-local/runs/be268a2d33/installed-8580-exchange-1128/artifacts/guest-receipts/installed-business.json",
@@ -5147,7 +5155,7 @@
       "inherited_stage": "K4",
       "inherited_route": "Cloud/Data Center 与导出/API 版本分别核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. Official Confluence 3.2 Space XML, original byte return and independent HTML corroboration via Windows Core and source adapter.",
+      "route_qualification": "PARTIAL. Official Confluence 3.2 Space XML, exact original return and installed selected-version plain paragraph with independent XML check and Core reimport.",
       "source_version": {
         "application_version": "3.2",
         "application_observation": "OFFICIAL_EXPORT_ARTIFACT_ONLY",
@@ -5156,8 +5164,8 @@
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "Bound source adapter and Windows 7bca Core identical to the 8580 backend core."
+        "release_label": "0.1.00",
+        "qualification": "Windows eb68c31f with T3, Logseq DB, ODS/EML and the Confluence adapter update. Earlier evidence retains its own source and candidate identity."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5211,6 +5219,29 @@
               "loss_report": "Macros, blog posts and permissions remain in the original. Official history, native server restore and edited writeback, Cloud and sync have not been exercised."
             }
           ]
+        },
+        {
+          "feature_key": "native_selected_plain_wiki_paragraph_return",
+          "axis": "exchange",
+          "official_sources": [
+            "confluence_32_official_demo_space"
+          ],
+          "requirement": "回送明确选定版本的普通段落并保留页面、正文身份、父页、链接和附件。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "confluence_32_installed_selected_page_return",
+              "source_version": "Official Confluence 3.2 build 1810, native page 32847 and BodyContent 131133.",
+              "target_source_commit": "adb49bcbe489a689443084fbce17d15196fdc0c3",
+              "target_source_patch_sha256": "8bdccf9ec517fa9a744cd01b6539a0274957555596b6dc1b03d4a82fe4857fb9",
+              "candidate_manifest_sha256": "167a2051afa6f8351d81cfd8df031fe3d96caa285cb7e95cee4730f20b912e16",
+              "adapter_sha256": "d13a4cac1f8b521cc910ad0f86df46b8be230cbbe30a88330b9c0fbe57866e71",
+              "consumer": "Installed Windows 0.1.00 packaged CLI, Rust Core and independent XML/ZIP reader.",
+              "restart": "Saved v2 and v3, cold launch exported v2; six Core sessions closed normally.",
+              "export": "v1 returned the original ZIP. v2 replaced wiki-line-6, 219 other members were byte-identical, and packaged reimport recovered readable text, the fixed native relations and Markdown.",
+              "loss_report": "Isolated plain wiki paragraphs in the selected archive profile. Destination server restore, rich edits, other versions and Cloud synchronization remain unverified."
+            }
+          ]
         }
       ],
       "direction_results": {
@@ -5228,6 +5259,18 @@
               "restart": "Cold read picked exact Page, BodyContent, parent and attachment identities. A separate synthetic history fixture retained its independent v1 and v2 bodies.",
               "export": "Original XML ZIP returned byte-for-byte for the selected official space.",
               "loss_report": "Macros, blog posts and permissions remain in the original. Official history, native server restore and edited writeback, Cloud and sync have not been exercised."
+            },
+            {
+              "observation_id": "confluence_32_installed_selected_page_return",
+              "source_version": "Official Confluence 3.2 build 1810, native page 32847 and BodyContent 131133.",
+              "target_source_commit": "adb49bcbe489a689443084fbce17d15196fdc0c3",
+              "target_source_patch_sha256": "8bdccf9ec517fa9a744cd01b6539a0274957555596b6dc1b03d4a82fe4857fb9",
+              "candidate_manifest_sha256": "167a2051afa6f8351d81cfd8df031fe3d96caa285cb7e95cee4730f20b912e16",
+              "adapter_sha256": "d13a4cac1f8b521cc910ad0f86df46b8be230cbbe30a88330b9c0fbe57866e71",
+              "consumer": "Installed Windows 0.1.00 packaged CLI, Rust Core and independent XML/ZIP reader.",
+              "restart": "Saved v2 and v3, cold launch exported v2; six Core sessions closed normally.",
+              "export": "v1 returned the original ZIP. v2 replaced wiki-line-6, 219 other members were byte-identical, and packaged reimport recovered readable text, the fixed native relations and Markdown.",
+              "loss_report": "Isolated plain wiki paragraphs in the selected archive profile. Destination server restore, rich edits, other versions and Cloud synchronization remain unverified."
             }
           ],
           "losses": "Build 1810 wiki text, selected relations and page attachments. Macro content and permissions remain archive originals."
@@ -5246,6 +5289,18 @@
               "restart": "Cold read picked exact Page, BodyContent, parent and attachment identities. A separate synthetic history fixture retained its independent v1 and v2 bodies.",
               "export": "Original XML ZIP returned byte-for-byte for the selected official space.",
               "loss_report": "Macros, blog posts and permissions remain in the original. Official history, native server restore and edited writeback, Cloud and sync have not been exercised."
+            },
+            {
+              "observation_id": "confluence_32_installed_selected_page_return",
+              "source_version": "Official Confluence 3.2 build 1810, native page 32847 and BodyContent 131133.",
+              "target_source_commit": "adb49bcbe489a689443084fbce17d15196fdc0c3",
+              "target_source_patch_sha256": "8bdccf9ec517fa9a744cd01b6539a0274957555596b6dc1b03d4a82fe4857fb9",
+              "candidate_manifest_sha256": "167a2051afa6f8351d81cfd8df031fe3d96caa285cb7e95cee4730f20b912e16",
+              "adapter_sha256": "d13a4cac1f8b521cc910ad0f86df46b8be230cbbe30a88330b9c0fbe57866e71",
+              "consumer": "Installed Windows 0.1.00 packaged CLI, Rust Core and independent XML/ZIP reader.",
+              "restart": "Saved v2 and v3, cold launch exported v2; six Core sessions closed normally.",
+              "export": "v1 returned the original ZIP. v2 replaced wiki-line-6, 219 other members were byte-identical, and packaged reimport recovered readable text, the fixed native relations and Markdown.",
+              "loss_report": "Isolated plain wiki paragraphs in the selected archive profile. Destination server restore, rich edits, other versions and Cloud synchronization remain unverified."
             }
           ],
           "losses": "Return of the fixed original XML ZIP. Other forms and writeback remain open."

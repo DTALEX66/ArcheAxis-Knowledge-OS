@@ -5970,3 +5970,13 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 在同一试验库保存 ODS v2，并为 ODS 的 `Observations/r4004c3` 和 EML 的 `/parts/2` 建立固定引用。正式备份创建与预览通过，安装目录内 Core 的维护命令恢复到独立数据库。恢复库冷开后读回原批次成员、失败原因、三份原件字节、ODS v1/v2、EML v1 和两项引用，两个 Markdown 导出保留同一锚点。用恢复前的 `restore_epoch` 提交批次登记、上传和排队均返回 409，源数据库摘要一致。三次 Core 正常退出，沙盒关闭，容量预检、投影和后测无新增增长触发，测量覆盖仍为 PARTIAL。[执行及来源](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/portable-storage-receipt.json)
 
 保留一份 405,504 字节的试验 SQLite 备份，SHA-256 `abe81ff141e017bab547fc1bb226a5968a7435144b7912450fab948ab597fc83`。来宾导出的副本按实际格式校正扩展名，摘要和字节数一致。此回执覆盖通过正式批次接口执行的当前候选 J1／J6 场景，仍需按 V3 单独对账其余必备场景。[SQLite 备份](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/return/mixed-batch.aaos-backup.sqlite) · [备份身份](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/return/backup-identity.json)
+
+### 2026-11-29 Confluence 3.2 指定版本正文的 Windows 安装态回送（J3／X6）
+
+<a id="installed-confluence-selected-page-return"></a>
+
+新增 `confluence export-page --document … --version … --output …`，从已导入的当前页取指定 AAOS 版本。用 Atlassian 的 build 1810 官方空间 ZIP 实测。空间索引导出与未改正文的页面返回原 ZIP。对受支持的普通 wiki 段落，派生 ZIP 只替换对应的 `BodyContent.body`，保留页面与正文 ID、原生历史、关系和附件。三个定向测试通过。[官方空间目录](https://confluence.atlassian.com/alldoc/confluence-documentation-directory-12877996.html) · [命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#54-confluence-32-space-xml-zip)
+
+断网 Windows Sandbox 实装 `0.1.00 eb68c31f`，依次应用 T3、Logseq DB、ODS／EML 和本次增量。最后一层只更新一个随包适配器。ZIP 为 938,202 字节，SHA-256 `83494355b64d18c3b4cc8259f57e372fcebcccb53997cb1e396fccf5aec727f4`。目标清单 SHA-256 `167a2051afa6f8351d81cfd8df031fe3d96caa285cb7e95cee4730f20b912e16`。正式交换命令导入官方 ZIP，保存页面 32847 的 AAOS v2 和 v3。冷开回送 v1 与官方原包字节相同，回送 v2 只改正文 131133 的 `wiki-line-6`。独立 XML 解析核对原生身份和其余 XML 内容，另有 219 个 ZIP 成员逐字节一致。正式命令重导 v2 派生包，读到选定正文、原生父页和链接以及 Markdown，原工作区当前版仍为 v3。六次 Core 正常关停，沙盒关闭。[增量 ZIP](../../.project-local/runs/be268a2d33/installed-confluence-page-r1-1130/artifacts/inputs/AAOS-Backend-ODS-EML-to-adb49bcb-Confluence-page-update.zip) · [来宾业务](../../.project-local/runs/be268a2d33/installed-confluence-page-r2-1130/artifacts/return/business.json)
+
+首次独立探针遇到安装解释器的 XML 依赖搜索路径问题。复现后调整验收探针并捕获启动错误输出，复用原更新 ZIP。复测执行通过，容量预检、投影及后测均无新增增长触发，测量覆盖仍为 PARTIAL。服务端恢复、其他版本及云端同步仍待验证。[首次安装记录](../../.project-local/runs/be268a2d33/installed-confluence-page-r1-1130/artifacts/execution.json) · [复测执行](../../.project-local/runs/be268a2d33/installed-confluence-page-r2-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/installed-confluence-page-r2-1130/artifacts/portable-storage-receipt.json)
