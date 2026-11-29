@@ -1699,3 +1699,9 @@ This command changes the backend program only. Workspace backup and restore use 
 ## 69. ODS grid locations
 
 ODS cell facts use the first row and column of each native repeat range. `row_repeat` and `span` give the number of rows and columns in that range. `merge_rows` and `merge_columns` give the native merge size. Covered positions count toward subsequent column addresses. The worker projects cached values and leaves formulas in the original. The existing `format_location` anchor can bind the reported cell value and path from a succeeded conversion attempt. A saved older attempt remains readable with its original facts.
+
+## 70. EML body and attachment scope
+
+For `multipart/alternative` the text projection prefers a readable plain-text representation and falls back to readable HTML text. A `multipart/related` group contributes its designated root body. Independent body parts in a mixed message retain source order. Body locators keep their MIME walk indices.
+
+Ordinary decoded attachments can be imported as separate members with exact decoded byte digests. An encapsulated message or attached multipart container is reported as `retained_in_original`. Its body and inner attachments stay within the original EML. The original retrieval endpoint retains the full MIME message.

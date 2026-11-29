@@ -204,38 +204,92 @@ def epub(raw):
                 ("; no EPUB3 navigation TOC declared" if not toc else "")]
 
 
+def _mail_attachment(part):
+    return (part.get_content_maintype() == "message"
+            or part.get_content_disposition() == "attachment" or bool(part.get_filename()))
+
+
+def _mail_nodes(part):
+    yield part
+    if not _mail_attachment(part):
+        for child in part.iter_parts():
+            yield from _mail_nodes(child)
+
+
+def _mail_text(part):
+    payload = part.get_payload(decode=True) or b""
+    text = payload.decode(part.get_content_charset() or "utf-8", "strict")
+    if part.get_content_subtype() == "html":
+        reader = BodyText()
+        reader.feed(text)
+        text = "\n".join(reader.parts)
+    return text
+
+
+def _mail_body(part, visible):
+    if _mail_attachment(part):
+        return []
+    kind = part.get_content_type()
+    if kind in {"multipart/alternative", "multipart/related"}:
+        empty = []
+        decode_error = None
+        for preference in ("plain", "html"):
+            candidate = part.get_body((preference,))
+            if candidate is None or id(candidate) not in visible or _mail_attachment(candidate):
+                continue
+            try:
+                value = _mail_text(candidate)
+            except (UnicodeError, LookupError) as error:
+                decode_error = error
+                continue
+            if value.strip():
+                return [(candidate, value)]
+            if not empty:
+                empty = [(candidate, value)]
+        if decode_error is not None:
+            raise decode_error
+        return empty
+    if part.is_multipart():
+        return [entry for child in part.iter_parts() for entry in _mail_body(child, visible)]
+    if kind in {"text/plain", "text/html"}:
+        return [(part, _mail_text(part))]
+    return []
+
+
 def mail(raw):
     import hashlib
     message = BytesParser(policy=email.policy.default).parsebytes(raw)
     if message.defects:
         raise ValueError("malformed EML MIME structure")
     headers = {key: str(message.get(key, "")) for key in ("From", "To", "Subject", "Message-ID", "Date")}
-    parts, locations, attachments = [], [], []
-    for index, part in enumerate(message.walk()):
+    # Keep MIME walk numbers even when a subtree is omitted from the projection.
+    positions = {id(part): index for index, part in enumerate(message.walk())}
+    nodes = list(_mail_nodes(message))
+    parts = _mail_body(message, {id(part) for part in nodes})
+    locations = [{"kind": "mail_mime_part", "path": f"/parts/{positions[id(part)]}", "value": text}
+                 for part, text in parts]
+    attachments = []
+    for part in nodes:
+        if not _mail_attachment(part):
+            continue
+        item = {"part": positions[id(part)], "name": part.get_filename()}
         if part.is_multipart():
-            continue
-        payload = part.get_payload(decode=True) or b""
-        if part.get_filename() or part.get_content_disposition() == "attachment":
-            attachments.append({"part": index, "name": part.get_filename(), "bytes": len(payload),
-                                "sha256": hashlib.sha256(payload).hexdigest()})
-            continue
-        if part.get_content_type() in ("text/plain", "text/html"):
-            text = payload.decode(part.get_content_charset() or "utf-8", "strict")
-            if part.get_content_type() == "text/html":
-                reader = BodyText()
-                reader.feed(text)
-                text = "\n".join(reader.parts)
-            parts.append(text)
-            locations.append({"kind": "mail_mime_part", "path": f"/parts/{index}", "value": text})
-    body_text = "\n".join(parts)
-    inventoried = "attachments inventoried with byte hashes; independent extraction is not performed"
+            item.update(media_type=part.get_content_type(), state="retained_in_original")
+        else:
+            payload = part.get_payload(decode=True) or b""
+            item.update(bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        attachments.append(item)
+    body_text = "\n".join(text for _, text in parts)
+    attachment_notes = []
+    if any("sha256" in item for item in attachments):
+        attachment_notes.append("attachments inventoried with byte hashes; independent extraction is not performed")
+    if any(item.get("state") == "retained_in_original" for item in attachments):
+        attachment_notes.append("attached MIME containers are retained in the original; their content is not projected")
     if body_text.strip():
         losses = ["mail MIME body decoded; headers retained as facts; display formatting is not preserved"]
-        if attachments:
-            losses.append(inventoried)
         return body_text, {"format": "eml", "parsed": True, "headers": headers,
                            "has_readable_body": True, "text_body_parts": len(parts),
-                           "locations": locations, "attachments": attachments}, losses
+                           "locations": locations, "attachments": attachments}, losses + attachment_notes
     # The body carries no readable text: either no text part exists at all, or every text part
     # is empty. A mail can still be readable here - its headers are the file's own text, and mail
     # headers are a required output - so refusing would throw the headers away with the body.
@@ -253,11 +307,9 @@ def mail(raw):
     else:
         text = ""
         losses = [f"{absent} and no readable headers are present; the projection claims no text"]
-    if attachments:
-        losses.append(inventoried)
     return text, {"format": "eml", "parsed": True, "headers": headers,
                   "has_readable_body": False, "text_body_parts": len(parts),
-                  "locations": locations, "attachments": attachments}, losses
+                  "locations": locations, "attachments": attachments}, losses + attachment_notes
 
 
 ATTACHMENT_JOB_CAP = 50
@@ -321,7 +373,7 @@ def mail_attachments(raw, member_dir):
 
     The worker holds no database handle, so it writes bytes and reports them; the Core verifies
     each digest and size, imports each attachment as its own source and queues the route the
-    attachment's own name selects. A part with no filename is a body part, not an attachment.
+    attachment's own name selects. Encapsulated parts stay within the original.
     Anything over the count or byte budget is reported as a problem instead of being dropped.
     """
     import hashlib
@@ -340,12 +392,10 @@ def mail_attachments(raw, member_dir):
     attempts = 0
     seen = 0
     transfer = None
-    for part in message.walk():
-        if part.is_multipart():
+    for part in _mail_nodes(message):
+        if not _mail_attachment(part) or part.is_multipart():
             continue
         filename = part.get_filename()
-        if not filename and part.get_content_disposition() != "attachment":
-            continue
         seen += 1
         if attempts >= ATTACHMENT_JOB_CAP:
             if len(extracted) == attempts and seen == ATTACHMENT_JOB_CAP + 1:
