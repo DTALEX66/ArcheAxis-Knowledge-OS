@@ -6220,3 +6220,29 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 正式 Core 为既有知识资源增加只读分页，按插入顺序每次读最多 50 个固定知识版本，沿既有逻辑报告当前性。继续查询经过重开仍返回首读范围，后续新增不混入。定向 API 用 53 条记录验证首尾、续页、后续写入、跨库游标和人类／机器权限，子进程与外层均退出 0。现有普通搜索的排序与 20 条上限不变。[Core 验收回执](../../.project-local/runs/be268a2d33/core-knowledge-ledger-route-1130/artifacts/execution.json) · [HTTP 合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#evidence-and-knowledge)
 
 恢复纪元参与游标作用域。随后用真实的 Debug Core 和工程生成的 10,000 条记录完成 200 页 HTTP 读回，顺序和数量全量一致。打开后新增的记录未混入旧页。首屏 HTTP 4.67 ms，P95 27.66 ms，最慢 28.97 ms。首次探针处理了全部 200 页和正式备份，但将备份报告的成功字段误用为恢复专用的 `verified`，所以外层退出 1。后继直接使用该备份和同哈希 Core 在新副本正式恢复，旧游标返回 409，新游标可继续，10,001 条记录保留，未重跑 200 页。Windows 宿主的知识账本列表及 30 FPS 验收仍待执行。[200 页及时间回执](../../.project-local/runs/be268a2d33/core-knowledge-ledger-10000-1130/artifacts/knowledge-ledger-10000.json) · [正式恢复与游标回执](../../.project-local/runs/be268a2d33/core-knowledge-ledger-restore-1130/artifacts/knowledge-ledger-restore.json)
+
+<a id="native-ledger-page02-performance"></a>
+
+### 2026-11-30 知识库页的原生知识账本及性能（J6）
+
+正式 02 页的既有操作栏可打开知识账本，原资料列表和筛选继续挂载。账本读取正式桌面桥接和 Core 的固定版本游标，只渲染当前可见窗口附近的行。关闭再打开恢复滚动位置，旧 Core 仍可使用搜索。新桥接的响应 Schema 独立登记，PDF 现有合同摘要沿用。旧 Schema 直接修改造成的构建前门禁失败已保留。桥接与分页组件 4 项定向测试通过，正式 02 页入口及滚动位置复测通过。 [定向桥接与界面](../../.project-local/runs/be268a2d33/knowledge-ledger-native-ui-target-1130/artifacts/execution.json) · [正式页入口](../../.project-local/runs/be268a2d33/knowledge-ledger-page02-scroll-r3-1130/artifacts/execution.json)
+
+原 NSIS 在隔离 Windows 清装后应用正式后端更新，再在来宾替换已核准的独立 Host。f956 组合的目标运行清单为 `968fc708`，同一提交的 Host、Core 和实际响应的内嵌前端资源均绑定。官方回退恢复原 Host、后端成员及清单。首次实装在试验库准备时发现 Python 的连接上下文没有关闭 SQLite 对象，未进入性能计时。修正为显式关闭和提交检查点后，真实固定 WebView2 打开 10,000 条生成数据，首条可见记录耗时 83.5 ms。四页共 200 个不同固定 ID 实际返回，最多挂载 17 行，可滚到并准确打开被替代的历史版本。禁用 vGPU 时滚动 28.08 FPS。 [R1 原始探针失败](../../.project-local/runs/be268a2d33/ledger-native-evernote-installed-r1-1130/artifacts/return/native-ledger-10000.json) · [R2 功能和原始性能](../../.project-local/runs/be268a2d33/ledger-native-canvas-installed-r2-1130/artifacts/return/native-ledger-10000.json)
+
+`abd6859b` 把滚动状态更新按 4 行分段，并用已测视口尺寸计算分页预取距离。定向 Profiler 验证跨越 176 px 之前没有额外提交，跨越边界后提交一次。Host 重新构建，Core 和十一份后端更新成员与 f956 组合逐项同摘要。新的捆绑清单为 `1d7aee3b`。相同滚轮工作负载复测首条可见记录 85.6 ms，最多挂载 16 行，滚动 28.81 FPS，静止参考 31.99 FPS。31 个超过 47 ms 的在动间隔里，21 个未出现渲染窗口边界切换。禁用 vGPU 时仍低于 30 FPS。 [分段渲染定向验证](../../.project-local/runs/be268a2d33/knowledge-ledger-window-anchor-1130/artifacts/execution.json) · [R3 实装回执](../../.project-local/runs/be268a2d33/ledger-native-performance-r3-1130/artifacts/return/native-ledger-10000.json) · [最新小型组合计划](../../.project-local/runs/be268a2d33/ledger-native-overlay-abd6-1130/artifacts/plan.json)
+
+同一 `abd6859b` 候选在另一个离线 Windows 来宾启用 vGPU，WebView2 的 WebGL 设备记录为 NVIDIA RTX 5060／ANGLE D3D11。数据规模、100 次受信滚轮输入、计时窗口和门槛与 R3 相同。实际首条可见记录 79.8 ms，四页返回 200 个固定版本，最多挂载 16 行。滚动 28.12 FPS，静止 32.00 FPS。该次硬件参考仍未达到 30 FPS。R2、R3、R4 均保留退出 1 与原始帧记录。J6 本项的功能与首屏通过，滚动性能仍不合格。 [R4 原始计时与设备](../../.project-local/runs/be268a2d33/ledger-native-performance-gpu-r4-1130/artifacts/return/native-ledger-10000.json) · [实测原生窗口](../../.project-local/runs/be268a2d33/ledger-native-performance-gpu-r4-1130/artifacts/return/native-ledger-first.png)
+
+合一安装器作为只读输入。新增组合使用独立 Host 和小型后端增量在来宾验证，实际回退均恢复原 Host 和原运行清单。项目存量触及固定增长复核线，本批记录前后计量并保留基线。完整的新 NSIS、现行精确提交的远端 CI 和 Owner 验收待完成。 [来宾与前后计量](../../.project-local/runs/be268a2d33/ledger-native-performance-gpu-r4-1130/artifacts/qualification.json)
+
+<a id="installed-native-canvas-warm-cold-f956"></a>
+
+### 2026-11-30 Canvas 同一原生工作区编辑与冷开（J1／X6）
+
+f956 组合上的正式原生窗口实际打开官方 802 字节 JSON Canvas，等待可编辑草稿按钮就绪后创建文档。保存 v2 并落盘 `document.canvas`，重导后显示修改文字和保留的五个节点、原有几何与有向边。在同一工作区正常退出、重新启动 Host 和 Core 后，两份固定版本的响应、原件和重导图都一致。重导原件再生成一份可编辑文档也通过。两次 Host 退出 0，Core 均随宿主退出。前一次恢复探针超时的截图实际已显示 v2 和正文，原因是审阅区的可见标题与 aria-label 顺序不同。 [完整原生回执](../../.project-local/runs/be268a2d33/ledger-native-canvas-installed-r2-1130/artifacts/return/native-canvas.json) · [冷开重导图](../../.project-local/runs/be268a2d33/ledger-native-canvas-installed-r2-1130/artifacts/return/native-canvas-cold-returned.png)
+
+<a id="installed-enex-fixed-attachment-graph"></a>
+
+### 2026-11-30 ENEX 固定附件关系与文件回送（J3／X6）
+
+f956 组合在隔离安装中用已登记的 Pandoc 3.10 导入公开 ENEX 对照件。匹配原生 MD5 与 MIME 的两项正文媒体变成固定 Source 关系，原件 SHA-256 和字节分别核对。保存 v2 批注、导出 ENEX、重新导入及冷开后，两条关系均可追踪，两份附件字节一致。缺附件的官方示例保留未解析状态。四次 CLI 和两次会话均退出 0。旧导入的同请求重放保持已保存版本，未批量改写。此回执覆盖随包交换命令与 Core，Evernote 客户端和账户同步未参与。 [安装态回执](../../.project-local/runs/be268a2d33/ledger-native-evernote-installed-r1-1130/artifacts/return/evernote-relations.json)

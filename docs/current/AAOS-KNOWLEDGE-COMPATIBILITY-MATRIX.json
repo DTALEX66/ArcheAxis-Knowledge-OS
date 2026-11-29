@@ -1172,6 +1172,13 @@
       "qualification": "A research document bound the original CommonMark image definition at byte offset 280, an edited-document block and the actual local JPEG. Both original sources were exported. Cold read returned an identical package."
     },
     {
+      "id": "enex_installed_fixed_attachment_return",
+      "kind": "INSTALLED_ENEX_VERSIONED_ATTACHMENT_GRAPH_WITH_NATIVE_FILE_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/ledger-native-evernote-installed-r1-1130/artifacts/return/evernote-relations.json",
+      "qualification": "The 968fc708 offline Windows overlay with pinned Pandoc 3.10 preserved two fixed Source attachment relations across saved v1 and v2, cold reopen and annotated ENEX return and reimport. The missing-media control created no relation. Evernote client, account and sync remain untested by this receipt.",
+      "sha256": "1e439678144e23f06651a00801a591301185ea6eab2d153c7a82f24c277a7f94"
+    },
+    {
       "id": "enex_public_annotation_return",
       "kind": "ENEX_NATIVE_FORMAT_AND_INDEPENDENT_READER",
       "receipt": ".project-local/runs/be268a2d33/enex-core-20261122/artifacts/enex-exchange.json",
@@ -4713,6 +4720,9 @@
           ],
           "requirement": "保留 ENEX 原件，把笔记和附件对应起来。核对真实的媒体引用，支持批注回写与再次读取。",
           "aaos_parity": "PARTIAL",
+          "additional_local_observations": [
+            "enex_installed_fixed_attachment_return"
+          ],
           "acceptance_evidence": [
             {
               "source_version": "Public Evernote/Windows 6.x-labelled fixture and seven-note link fixture from Joplin v3.6.16; vendor-linked Mac-labelled illustration; ENML 2. Independent readback evernote2md 0.23.0.",

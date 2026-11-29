@@ -8,9 +8,9 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 该安装态应用 Joplin 单文件增量后，可在已有 v3 时只导出选定的 v2，重导冷开保留原笔记本和附件。回退还原前一清单及适配器。[Joplin 选版与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-joplin-selected-version)
 
-在 `c3b2fcba` 安装态，120 页样本的 25 次 PDF 翻页均低于 300 ms。真实本地 Core 已读完 1 万条工程样本，正式恢复后拒绝旧游标并能重新翻页。原生知识列表性能仍待验。[PDF 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-pdf-page-turn) · [知识分页](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#core-knowledge-ledger-pagination)
+在 `c3b2fcba` 安装态，120 页样本的 25 次 PDF 翻页均低于 300 ms。真实本地 Core 已读完 1 万条工程样本，正式恢复后拒绝旧游标并能重新翻页。正式知识库页已接通原生账本，1 万条试验库的首条可见行耗时 79.8–85.6 ms，历史版本打开准确，滚动测试仍低于 30 FPS。[PDF 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-pdf-page-turn) · [知识分页](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#core-knowledge-ledger-pagination) · [原生账本结果](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-ledger-page02-performance)
 
-原生安装态已将官方 JSON Canvas 改为 v2、导出实物并重导显示。画布按钮就绪状态已修复并通过前端构建，当前宿主的完整原生冷开读取仍待验。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-file-return)
+隔离 Windows 的 f956 组合已验证官方 JSON Canvas 的原生编辑、导出、重导和同一工作区冷开。ENEX 在该组合完成固定附件关系、批注回送、重导和冷开。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-warm-cold-f956) · [ENEX 实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-enex-fixed-attachment-graph)
 
 合一安装器在断网 Windows 沙盒以随包 WebView2 验证 X8。研究的历史引用、当前知识、绑定课时、练习反馈和此前真实本地模型的回答在原生冷开后保持一致。[实装原生冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque) · [真实本地推理及恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-runtime-bridge)
 
