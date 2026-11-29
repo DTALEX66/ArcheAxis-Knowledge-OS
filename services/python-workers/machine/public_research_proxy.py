@@ -15,7 +15,8 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-TARGETS = {"en.wikipedia.org": "/w/api.php", "api.stackexchange.com": "/2.3/search/advanced",
+TARGETS = {"en.wikipedia.org": "/w/api.php", "lookup.dbpedia.org": "/api/search",
+           "api.stackexchange.com": "/2.3/search/advanced",
            "api.openalex.org": "/works", "api.crossref.org": "/works"}
 CONNECT_LIMIT = 8192
 HEADER_LIMIT = 16384

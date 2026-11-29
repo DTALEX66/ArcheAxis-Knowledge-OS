@@ -163,6 +163,42 @@ def test_worker_proxy_is_explicit_and_invalid_config_never_falls_back(modules, m
     assert "secret" not in str(result)
 
 
+def test_wikipedia_timeout_reaches_dbpedia_through_the_same_proxy(modules, monkeypatch):
+    proxy, worker = modules
+    body = b'{"docs":[{"resource":["http://dbpedia.org/resource/Spaced_repetition"],"comment":["Saved excerpt"]}]}'
+    headers = f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
+    wikipedia = Socket()
+    dbpedia = Socket(origin=headers.encode("ascii") + body)
+    connections = iter((wikipedia, dbpedia))
+    tls_hosts = []
+
+    def wrap_socket(sock, server_hostname):
+        tls_hosts.append(server_hostname)
+        if sock is wikipedia:
+            raise TimeoutError()
+        return sock
+
+    monkeypatch.setenv("ARCHEAXIS_PUBLIC_RESEARCH_PROXY", "http://127.0.0.1:7890")
+    monkeypatch.setattr(worker, "proxy_transport", proxy)
+    monkeypatch.setattr(worker.http, "fetch", lambda *a, **k: pytest.fail("unexpected direct request"))
+    monkeypatch.setattr(proxy.socket, "create_connection", lambda *a, **k: next(connections))
+    monkeypatch.setattr(proxy.ssl, "create_default_context", lambda: SimpleNamespace(
+        check_hostname=True, verify_mode=ssl.CERT_REQUIRED, wrap_socket=wrap_socket))
+
+    result = worker.execute({"schema": worker.SCHEMA, "query": "spaced repetition",
+                             "families": ["encyclopedia"], "limit": 1})
+    primary, fallback = result["channels"]
+    assert (primary["provider"], primary["status"], primary["error_code"]) == (
+        "wikipedia", "offline", "proxy_timeout",
+    )
+    assert (fallback["provider"], fallback["status"], fallback["error_code"]) == ("dbpedia", "complete", None)
+    assert fallback["hits"][0]["url"] == "https://dbpedia.org/resource/Spaced_repetition"
+    assert tls_hosts == ["en.wikipedia.org", "lookup.dbpedia.org"]
+    assert dbpedia.writes[0].startswith(b"CONNECT lookup.dbpedia.org:443 ")
+    assert dbpedia.writes[1].startswith(b"GET /api/search?query=spaced+repetition&maxHits=1&format=json ")
+    assert wikipedia.closed and dbpedia.closed
+
+
 @pytest.mark.parametrize("url", ["https://private.example/works", "https://127.0.0.1/works",
     "http://api.openalex.org/works", "https://api.openalex.org:8443/works",
     "https://api.openalex.org/private", "https://user:secret@api.openalex.org/works"])
