@@ -1,4 +1,5 @@
 import base64
+from copy import deepcopy
 import io
 import json
 import tarfile
@@ -31,12 +32,17 @@ def test_shared_tag_edits_preserve_unselected_records_and_attachment(tmp_path, m
     for note in notes:
         props = jex._note_properties(note, {tag: "Review"})
         docs[note["id"]] = {"source_id": "source", "source_revision": revision, "title": note["title"],
+                            "document_id": note["id"],
                             "version": 2, "content_sha256": "document hash", "properties": props,
                             "editor_json": jex._note_editor(note, {tag: "Review"}, "#inline")}
+    selected = deepcopy(docs[first])
+    selected["version"] = 1
 
     def read(_, path):
         if path.endswith("/original"):
             return {"content_base64": base64.b64encode(raw).decode()}
+        if path == "/api/v1/documents/" + first + "/versions/1":
+            return selected
         return docs[path.rsplit("/", 1)[1]]
 
     def edit(key, labels):
@@ -68,6 +74,13 @@ def test_shared_tag_edits_preserve_unselected_records_and_attachment(tmp_path, m
     assert all(f"tag_id: {new_tag}\n" in text for key, text in added.items() if key != new_tag)
     assert {line for text in added.values() for line in text.splitlines() if line.startswith("note_id:")} == {
         f"note_id: {first}", f"note_id: {second}"}
+
+    pinned = tmp_path / "pinned.jex"
+    result = jex.export_notes(read, "job", [first], pinned, version=1)
+    assert result["documents"][first]["version"] == 1
+    assert not result["changed_members"] and pinned.read_bytes() == raw
+    with pytest.raises(ValueError, match="one --document"):
+        jex.export_notes(read, "job", [first, second], tmp_path / "invalid-version.jex", version=1)
 
     docs[second]["properties"]["joplin_id"] = first
     with pytest.raises(ValueError, match="only native tag relationships"):

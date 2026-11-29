@@ -242,7 +242,9 @@ def _replace_body(raw: bytes, title: str, body: str, timestamp: str) -> bytes:
     return (b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b"") + text.replace("\n", newline).encode()
 
 
-def export_notes(call, job_id: str, document_ids: list[str], destination: Path) -> dict:
+def export_notes(call, job_id: str, document_ids: list[str], destination: Path, *, version: int | None = None) -> dict:
+    if version is not None and (type(version) is not int or version < 1 or len(document_ids) != 1):
+        raise ValueError("select one --document and a positive --version for fixed JEX return")
     transform, loss = read_job(call, job_id)
     graph = loss["params"]["structure"]["joplin"]
     notes = {note["id"]: note for note in graph["notes"]}
@@ -256,10 +258,12 @@ def export_notes(call, job_id: str, document_ids: list[str], destination: Path) 
     tag_selections = {}
     versions = {}
     for document_id in document_ids:
-        doc = call("GET", "/api/v1/documents/" + quote(document_id, safe=""))
+        route = "/api/v1/documents/" + quote(document_id, safe="")
+        doc = call("GET", route if version is None else f"{route}/versions/{version}")
         note = notes.get(doc["editor_json"].get("attrs", {}).get("joplin_item_id"))
         if (not note or doc["source_id"] != transform["source_id"] or doc["source_revision"] != transform["raw_sha256"]
-                or doc["title"] != note["title"] or note["id"] in versions):
+                or doc["title"] != note["title"] or note["id"] in versions
+                or (version is not None and (doc["version"] != version or doc["document_id"] != document_id))):
             raise ValueError("select one source-bound document per original Joplin note")
         original_body = transform["content"][note["body_start"]:note["body_end"]]
         body, labels = _editable_note(doc, note, tags)
@@ -314,6 +318,7 @@ def main(argv=None, *, session=None) -> int:
     export = commands.add_parser("export")
     export.add_argument("job_id")
     export.add_argument("--document", action="append", required=True)
+    export.add_argument("--version", type=int, help="return one document's saved version instead of its latest")
     export.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     if not args.core:
@@ -331,7 +336,7 @@ def main(argv=None, *, session=None) -> int:
         elif args.action == "save-notes":
             result = save_notes(call, args.job_id)
         else:
-            result = export_notes(call, args.job_id, args.document, args.output)
+            result = export_notes(call, args.job_id, args.document, args.output, version=args.version)
     except (OSError, ValueError, tarfile.TarError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
