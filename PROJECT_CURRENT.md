@@ -8,7 +8,7 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 该安装态应用 Joplin 单文件增量后，可在已有 v3 时只导出选定的 v2，重导冷开保留原笔记本和附件。回退还原前一清单及适配器。[Joplin 选版与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-joplin-selected-version)
 
-在 `c3b2fcba` 安装态，120 页样本的 25 次 PDF 翻页均低于 300 ms。Core 已通过知识版本分页定向验收，1 万行知识账本的原生列表性能仍待验。[PDF 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-pdf-page-turn) · [知识分页](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#core-knowledge-ledger-pagination)
+在 `c3b2fcba` 安装态，120 页样本的 25 次 PDF 翻页均低于 300 ms。真实本地 Core 已读完 1 万条工程样本，正式恢复后拒绝旧游标并能重新翻页。原生知识列表性能仍待验。[PDF 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-pdf-page-turn) · [知识分页](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#core-knowledge-ledger-pagination)
 
 原生安装态已将官方 JSON Canvas 改为 v2、导出实物并重导显示。画布按钮就绪状态已修复并通过前端构建，当前宿主的完整原生冷开读取仍待验。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-file-return)
 

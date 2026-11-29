@@ -6217,4 +6217,6 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 
 ### 2026-11-30 Core 知识账本分页（J6）
 
-正式 Core 为既有知识资源增加只读分页，按插入顺序每次读最多 50 个固定知识版本，沿既有逻辑报告当前性。继续查询经过重开仍返回首读范围，后续新增不混入。定向 API 用 53 条记录验证首尾、续页、后续写入、跨库游标和人类／机器权限，子进程与外层均退出 0。现有普通搜索的排序与 20 条上限不变。恢复纪元参与游标作用域，实际恢复后的翻页和原生前端分页尚待验证。1 万行的启动显示、帧率及端到端延时仍须在同候选实际测量。[Core 验收回执](../../.project-local/runs/be268a2d33/core-knowledge-ledger-route-1130/artifacts/execution.json) · [HTTP 合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#evidence-and-knowledge)
+正式 Core 为既有知识资源增加只读分页，按插入顺序每次读最多 50 个固定知识版本，沿既有逻辑报告当前性。继续查询经过重开仍返回首读范围，后续新增不混入。定向 API 用 53 条记录验证首尾、续页、后续写入、跨库游标和人类／机器权限，子进程与外层均退出 0。现有普通搜索的排序与 20 条上限不变。[Core 验收回执](../../.project-local/runs/be268a2d33/core-knowledge-ledger-route-1130/artifacts/execution.json) · [HTTP 合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#evidence-and-knowledge)
+
+恢复纪元参与游标作用域。随后用真实的 Debug Core 和工程生成的 10,000 条记录完成 200 页 HTTP 读回，顺序和数量全量一致。打开后新增的记录未混入旧页。首屏 HTTP 4.67 ms，P95 27.66 ms，最慢 28.97 ms。首次探针处理了全部 200 页和正式备份，但将备份报告的成功字段误用为恢复专用的 `verified`，所以外层退出 1。后继直接使用该备份和同哈希 Core 在新副本正式恢复，旧游标返回 409，新游标可继续，10,001 条记录保留，未重跑 200 页。Windows 宿主的知识账本列表及 30 FPS 验收仍待执行。[200 页及时间回执](../../.project-local/runs/be268a2d33/core-knowledge-ledger-10000-1130/artifacts/knowledge-ledger-10000.json) · [正式恢复与游标回执](../../.project-local/runs/be268a2d33/core-knowledge-ledger-restore-1130/artifacts/knowledge-ledger-restore.json)
