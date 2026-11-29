@@ -59,6 +59,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   // Core working-state persistence belongs to the verified formal desktop host.
   // Browser presentation fixtures do not obtain a native persistence receipt.
   const working=window.__TAURI__?.core?.invoke?workingContext:null;
+  const canvasDraftReady=working?.status==="ready"&&!working.server?.recovery_requires_confirmation;
   const workingNow=useRef(working);workingNow.current=working;
   const savedJournalPending=useRef(new Map<string,{sent:WorkingDraft;version:number}>());
   const [documentSearch,setDocumentSearch] = useState("");
@@ -495,7 +496,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     // lost ACK must never regenerate the request or substitute a newer source.
     if(!noteAttempt.current) {
       if(isCanvasSource(source)) {
-        if(!working||working.status!=="ready"||working.server?.recovery_requires_confirmation){setFailure(true);setMessage("请先核对工作区，画布原件仍可只读查看。");return;}
+        if(!working||!canvasDraftReady){setFailure(true);setMessage("请先核对工作区，画布原件仍可只读查看。");return;}
         const navigation=generation.current,editing=editGeneration.current;
         try {
           const attempt=await prepareCanvasDocument(source,original,bytes);
@@ -827,7 +828,8 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     : original.media_type.startsWith("text/") ? <pre ref={textRegion} tabIndex={purpose==="reader"?0:-1} aria-label={purpose==="reader"?"并排原件正文":"原件正文"}>{new TextDecoder().decode(bytes)}</pre>
     : original.media_type.startsWith("audio/")||original.media_type.startsWith("video/") ? <MediaReader key={`media:${source.source_id}`} bytes={bytes} mediaType={original.media_type} seek={mediaSeek?.sourceId===source.source_id?mediaSeek:undefined} onDuration={seconds=>setMediaDuration({sourceId:source.source_id,seconds})}/>
     : <div className="reader-format-handoff"><p>原文件已核对。此格式暂不能在这里直接预览，可查看同一来源已提取的文字，或保留原件写笔记。</p>{purpose==="reader"?<button onClick={()=>setCandidateEditing(true)}>查看此原件的转换内容</button>:null}</div> : null;
-  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理"><h3>来源 {source.original_name}</h3>{originalTextCitation}<RawReceiptButton label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document?<>{sourcePreview}<button disabled={busy} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>整理此来源为知识候选</button>{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}`} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} onKnowledge={onKnowledge} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
+  const canvasDraftBlocked=source!==null&&isCanvasSource(source)&&!canvasDraftReady;
+  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理"><h3>来源 {source.original_name}</h3>{originalTextCitation}<RawReceiptButton label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document?<>{sourcePreview}<button disabled={busy||canvasDraftBlocked} title={canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>整理此来源为知识候选</button>{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}`} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} onKnowledge={onKnowledge} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
   const readerBatchTools=<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>继续处理本批次，或点“读取历史批次”找回上次导入。链接只从固定原件解析；请明确选择已保存文档和目标，不会按同名猜测。</p>{folderRelations}</details>;
   if(purpose === "reader" || purpose === "history") return <section className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-layout={document&&!initialSourceTarget?"split":undefined} data-details-open={showReaderDetails||showVersions||purpose==="history"}>
     {feedback}

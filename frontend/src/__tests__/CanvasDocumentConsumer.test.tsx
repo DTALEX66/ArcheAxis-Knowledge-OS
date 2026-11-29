@@ -158,6 +158,21 @@ function productFixture() {
   };
 }
 function mount(session: CoreWorkingStateSession) { return render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="reader" initialSourceTarget={{ source_id: "src_canvas", source_revision: fixture().source.sha256, sha256: fixture().source.sha256 }}/></CoreWorkingStateProvider>); }
+it("SIMULATED: Canvas draft action waits for working-state navigation to finish", async () => {
+  const f = productFixture(), session = f.session();
+  await session.load();
+  mount(session);
+  const create = await screen.findByRole("button", { name: "创建可编辑草稿" });
+  act(() => session.change(state => { state.page_id = "03"; }));
+  expect(create).toBeDisabled();
+  expect(create).toHaveAttribute("title", "工作区就绪后可创建画布草稿");
+  expect(bridge.call.mock.calls.filter(([op]) => op === "document_create")).toHaveLength(0);
+  await act(async () => { await session.flush(); });
+  expect(create).toBeEnabled();
+  fireEvent.click(create);
+  await screen.findByRole("textbox", { name: "文档草稿" });
+  expect(bridge.call.mock.calls.filter(([op]) => op === "document_create")).toHaveLength(1);
+});
 it("SIMULATED: the formal reader creates, edits, exports and reopens a mapped Canvas with exact snapshot fences", async () => {
   const f = productFixture(), session = f.session(); await session.load(); const view = mount(session);
   fireEvent.click(await screen.findByRole("button", { name: "创建可编辑草稿" }));
