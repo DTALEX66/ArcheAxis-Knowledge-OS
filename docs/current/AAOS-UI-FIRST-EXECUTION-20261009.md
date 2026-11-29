@@ -5960,3 +5960,13 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 同一工作区通过正式 Core 转换 ODS 与 EML。ODS 可定位 `Observations/r4004c3`，同时保留重复行和合并跨度。EML 正文只有 `/parts/2`，普通附件单独转换，转发附件随完整邮件保留。两条错误定位均返回 400。冷开后逐字节读回 ODS、EML 和普通附件，两个 Markdown 导出保留对应锚点。两次 Core 正常退出。回退第三层后，前驱清单、解析文件、宿主与试验工作区 SQLite 的摘要一致，来宾已关闭。[来宾业务](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/return/business.json) · [宿主回执](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/installed-document-formats.json)
 
 首次装配的脚本变量误用导致写 ZIP 前退出，来宾未启动，失败保留。复测的容量预检、投影及后测均无新增增长触发，测量覆盖仍为 PARTIAL。本次验证聚焦安装态格式解析、引用、冷开、导出及第三层回退。同候选的持久文件夹批次续做和正式独立恢复仍待验。[首次失败](../../.project-local/runs/be268a2d33/ods-eml-installed-r1-1130/artifacts/execution.json) · [本次执行](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/portable-storage-receipt.json)
+
+### 2026-11-29 Windows 安装态混合文件夹批次续做与独立恢复（J1／J6）
+
+<a id="installed-mixed-folder-continuation-restore"></a>
+
+在新的断网 Windows Sandbox 中用相同 `0.1.00 eb68c31f` 安装器和三层离线更新复现候选。目标运行清单 SHA-256 `20fea930cbbe01ce0c293eb8e20c018384df3cce0ac8981d34adff0135f28248`。在来宾目录创建含三个子目录的工程试验文件夹，经正式 Core 批次接口登记。首次处理 ODS 成功，损坏 DOCX 由随包 worker 以 `AAK-WORKER-003` 记录无效 ZIP 容器且无正文产物，EML 保持已登记、待上传。正常关停后冷开，批次、源版本、作业及尝试与关停前一致。随后只上传和执行 EML，前两项保留相同的执行次数和状态。[安装基线与增量](#installed-ods-eml-worker-update) · [业务回执](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/return/business.json)
+
+在同一试验库保存 ODS v2，并为 ODS 的 `Observations/r4004c3` 和 EML 的 `/parts/2` 建立固定引用。正式备份创建与预览通过，安装目录内 Core 的维护命令恢复到独立数据库。恢复库冷开后读回原批次成员、失败原因、三份原件字节、ODS v1/v2、EML v1 和两项引用，两个 Markdown 导出保留同一锚点。用恢复前的 `restore_epoch` 提交批次登记、上传和排队均返回 409，源数据库摘要一致。三次 Core 正常退出，沙盒关闭，容量预检、投影和后测无新增增长触发，测量覆盖仍为 PARTIAL。[执行及来源](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/portable-storage-receipt.json)
+
+保留一份 405,504 字节的试验 SQLite 备份，SHA-256 `abe81ff141e017bab547fc1bb226a5968a7435144b7912450fab948ab597fc83`。来宾导出的副本按实际格式校正扩展名，摘要和字节数一致。此回执覆盖通过正式批次接口执行的当前候选 J1／J6 场景，仍需按 V3 单独对账其余必备场景。[SQLite 备份](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/return/mixed-batch.aaos-backup.sqlite) · [备份身份](../../.project-local/runs/be268a2d33/installed-mixed-batch-r1-1130/artifacts/return/backup-identity.json)
