@@ -16,6 +16,8 @@ ODS 的重复行和合并单元格按原生坐标定位。实际 Core 转换、�
 
 EML 阅读按 MIME 区分正文、备用表示和转发附件。实际 Core 验证主邮件的普通附件独立导入，冷开读回准确的正文锚点及完整邮件。[EML 正文与附件实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#eml-native-body-role)
 
+ODS 和 EML 修复已通过同一 `0.1.00 eb68c31f` 隔离安装的增量验收。冷开后读回原件与固定定位，回退新增解析文件后试验库摘要一致。[增量及实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-ods-eml-worker-update)
+
 同一知识修订已由正式 MCP 与 Windows 原生学习工作区消费，并通过冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [原生课时与学习题](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-successor-course-question-7cb) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
 
 同一固定资料通过 7cb 原生研究页、真实本地模型和两类课堂交互。冷开读回历史与当前研究引用、回答和学习进度。[原生研究引证](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-research-revision-pins-7cb) · [本地模型与课时](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-course-local-answer-same-7cb) · [OpenMAIC 原生课堂](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-two-native-scenes-7cb)

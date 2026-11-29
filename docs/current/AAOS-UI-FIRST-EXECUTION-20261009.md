@@ -5950,3 +5950,13 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 源码 `f2133eda` 按 MIME 结构选择正文。备用表示优先可读纯文本，纯文本空时可读指定 HTML 根。保留原有 MIME 遍历编号。转发邮件及附加的 MIME 容器以 `retained_in_original` 标记，内容随原件保留。普通附件继续按字节摘要独立导入。旧版实测同时拼入三段正文，并将转发邮件内部的 `inside.txt` 错列为外层成员。两项缺陷用例在旧版复现失败，修复后 26 项邮件和相关附件用例通过。[RFC 2046](https://www.rfc-editor.org/rfc/rfc2046.html) · [修复前用例](../../.project-local/runs/be268a2d33/eml-mime-roles-red-1130/artifacts/execution.json) · [修复后用例](../../.project-local/runs/be268a2d33/eml-mime-roles-green-1130/artifacts/execution.json) · [邮件转换合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#70-eml-body-and-attachment-scope)
 
 实际发布构建的 Core `f8a0128a` 使用便携解释器、正式 NDJSON transport 和修复后的源码 worker。主邮件只投影 `/parts/2` 的正文，备用 HTML 的锚点请求返回 400。外层附件目录中只有 `visible.txt`，它独立转换并按原字节读回。冷开读回邮件原件、附件和 CURRENT 正文锚点，Markdown 清单含同一引用。两次 Core 正常退出，源码一致。该报告覆盖主邮件阅读、普通附件、转发附件原件保全及固定定位。新安装态与转发邮件的独立原字节提取待验。[Core 实测](../../.project-local/runs/be268a2d33/eml-mime-core-return-1130/artifacts/receipt.json)
+
+### 2026-11-29 Windows 安装态 ODS／EML 解析增量与回退（J1／J6／X6）
+
+<a id="installed-ods-eml-worker-update"></a>
+
+在断网 Windows Sandbox 实装 `0.1.00 eb68c31f`，用正式离线维护命令依次应用已验的 T3 与 Logseq DB 增量，再应用本次增量。新 ZIP 为 944,124 字节，SHA-256 `47b39a1b1618dfe9fe9ed7026f050491aa72d3df80894853c8777dcd0d78774b`。前驱清单 SHA-256 `9791077c7cb7e282da6b751e779b3ecfdb58e56d0b192f13ae0174bbe5a16aec`，目标清单 SHA-256 `20fea930cbbe01ce0c293eb8e20c018384df3cce0ac8981d34adff0135f28248`。17,878 个运行成员中只更新 `workers/document/worker_light_formats.py`，其字节来自 `f2133eda`，宿主、Core 和随包转换传输脚本的摘要均已核对。[增量 ZIP](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/inputs/AAOS-Backend-0512e76b-to-f2133eda-ODS-EML-update.zip) · [当前安装器](#windows-current-eb68c31f-setup) · [前两层增量](#installed-logseq-db-fixed-research-return)
+
+同一工作区通过正式 Core 转换 ODS 与 EML。ODS 可定位 `Observations/r4004c3`，同时保留重复行和合并跨度。EML 正文只有 `/parts/2`，普通附件单独转换，转发附件随完整邮件保留。两条错误定位均返回 400。冷开后逐字节读回 ODS、EML 和普通附件，两个 Markdown 导出保留对应锚点。两次 Core 正常退出。回退第三层后，前驱清单、解析文件、宿主与试验工作区 SQLite 的摘要一致，来宾已关闭。[来宾业务](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/return/business.json) · [宿主回执](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/installed-document-formats.json)
+
+首次装配的脚本变量误用导致写 ZIP 前退出，来宾未启动，失败保留。复测的容量预检、投影及后测均无新增增长触发，测量覆盖仍为 PARTIAL。本次验证聚焦安装态格式解析、引用、冷开、导出及第三层回退。同候选的持久文件夹批次续做和正式独立恢复仍待验。[首次失败](../../.project-local/runs/be268a2d33/ods-eml-installed-r1-1130/artifacts/execution.json) · [本次执行](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/ods-eml-installed-r2-1130/artifacts/portable-storage-receipt.json)
