@@ -1695,3 +1695,7 @@ python .\scripts\release\apply_backend_update.py rollback --runtime $InstallRoot
 On apply, the result supplies `rollback_sha256`. The command checks every changed program member and saves its prior bytes before applying the update. It then replaces the runtime manifest. A failed write attempts to restore the original program files. After a process interruption, use the previously written rollback ZIP before reopening AAOS. Retain both rollback ZIPs when applying a chain and roll back the last update first.
 
 This command changes the backend program only. Workspace backup and restore use their existing separate entry points. Desktop host binaries and full installer updates use the Windows installation workflow.
+
+## 69. ODS grid locations
+
+ODS cell facts use the first row and column of each native repeat range. `row_repeat` and `span` give the number of rows and columns in that range. `merge_rows` and `merge_columns` give the native merge size. Covered positions count toward subsequent column addresses. The worker projects cached values and leaves formulas in the original. The existing `format_location` anchor can bind the reported cell value and path from a succeeded conversion attempt. A saved older attempt remains readable with its original facts.

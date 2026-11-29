@@ -8,7 +8,6 @@ the lockfile, and every rejection is an error rather than an empty success.
 
 import importlib.util
 import io
-import os
 import sys
 import tempfile
 import unittest
@@ -84,8 +83,31 @@ class LightFormatOdfRtfTests(unittest.TestCase):
         self.assertEqual(cells[0]["value"], "12.5", "the stored value is reported, not the label")
         self.assertEqual((cells[1]["column"], cells[1]["span"]), (2, 2))
         self.assertIn("预算!R1C1: 12.5", text)
-        self.assertTrue(any("capped at 512" in loss for loss in losses),
-                        "a declared 4000-row repeat must be reported at the cap, not inflated")
+        self.assertTrue(any("sparse ranges" in loss for loss in losses))
+
+    def test_ods_repeated_and_covered_rows_keep_native_coordinates(self):
+        content = (
+            f'<office:document-content {NS}><office:body><office:spreadsheet>'
+            '<table:table table:name="观察"><table:table-header-rows>'
+            '<table:table-row table:number-rows-repeated="3">'
+            '<table:table-cell table:number-columns-repeated="2"><text:p>重复值</text:p></table:table-cell>'
+            '</table:table-row></table:table-header-rows>'
+            '<table:table-row table:number-rows-repeated="4000"><table:table-cell/></table:table-row>'
+            '<table:table-row-group><table:table-row>'
+            '<table:table-cell table:number-columns-spanned="2"><text:p>合并标题</text:p></table:table-cell>'
+            '<table:covered-table-cell><text:p>被覆盖文字</text:p></table:covered-table-cell>'
+            '<table:table-cell office:value-type="boolean" office:boolean-value="true">'
+            '<text:p>是</text:p></table:table-cell>'
+            '</table:table-row></table:table-row-group></table:table>'
+            '</office:spreadsheet></office:body></office:document-content>'
+        )
+        text, facts, _ = self.light.parse(_package(ODS, content), ODS)
+        repeated, merged, right = facts["locations"]
+        self.assertEqual((repeated["path"], repeated["row_repeat"], repeated["span"]), ("观察/r1c1", 3, 2))
+        self.assertEqual((merged["path"], merged["merge_columns"]), ("观察/r4004c1", 2))
+        self.assertEqual((right["path"], right["value"], right["display"]), ("观察/r4004c3", "true", "是"))
+        self.assertIn("观察!R4004C3: true (是)", text)
+        self.assertNotIn("被覆盖文字", text)
 
     def test_ods_row_numbers_restart_for_each_sheet(self):
         content = (

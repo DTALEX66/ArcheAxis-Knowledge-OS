@@ -449,6 +449,76 @@ def _odf_repeat(element, namespace, attribute):
     return min(value, ODF_REPEAT_CAP), value > ODF_REPEAT_CAP
 
 
+ODS_MAX_COORDINATE = 2**53 - 1  # Coordinates must survive JSON consumers exactly.
+ODS_ROW_CONTAINERS = {_odf("table", name) for name in ("table-header-rows", "table-rows", "table-row-group")}
+ODS_VALUE_ATTRIBUTES = {"boolean": "boolean-value", "date": "date-value",
+                        "time": "time-value", "string": "string-value"}
+
+
+def _ods_count(node, attribute):
+    count = int(node.get(_odf("table", attribute), "1"))
+    if not 1 <= count <= ODS_MAX_COORDINATE:
+        raise ValueError(f"invalid ODS {attribute}")
+    return count
+
+
+def _ods_rows(table):
+    for child in table:
+        if child.tag == _odf("table", "table-row"):
+            yield child
+        elif child.tag in ODS_ROW_CONTAINERS:
+            yield from _ods_rows(child)
+
+
+def _ods_cells(root):
+    """Keep ODF row and column runs without expanding the spreadsheet grid."""
+    spreadsheet = root.find(f"{_odf('office', 'body')}/{_odf('office', 'spreadsheet')}")
+    if spreadsheet is None:
+        raise ValueError("ODS spreadsheet body missing")
+    blocks, locations = [], []
+    normal = _odf("table", "table-cell")
+    covered = _odf("table", "covered-table-cell")
+    for index, table in enumerate(spreadsheet.findall(_odf("table", "table")), 1):
+        sheet = table.get(_odf("table", "name")) or f"sheet-{index}"
+        next_row = 1
+        for node in _ods_rows(table):
+            row = next_row
+            row_repeat = _ods_count(node, "number-rows-repeated")
+            next_row += row_repeat
+            next_column = 1
+            for cell in node:
+                if cell.tag not in {normal, covered}:
+                    continue
+                column = next_column
+                repeat = _ods_count(cell, "number-columns-repeated")
+                next_column += repeat
+                if max(next_row, next_column) - 1 > ODS_MAX_COORDINATE:
+                    raise ValueError("ODS grid coordinate exceeds the exact integer range")
+                if cell.tag == covered:
+                    continue
+                label = _odf_text(cell)
+                value_type = cell.get(_odf("office", "value-type")) or "text"
+                native = cell.get(_odf("office", ODS_VALUE_ATTRIBUTES.get(value_type, "value")))
+                value = native if native not in (None, "") else label
+                if not value:
+                    continue
+                if len(locations) >= MAX_LOCATIONS:
+                    return blocks, locations, True
+                position = f"r{row}c{column}"
+                location = {"kind": "odf_table_cell", "sheet": sheet, "row": row, "column": column,
+                            "row_repeat": row_repeat, "span": repeat, "value_type": value_type,
+                            "value": value, "path": f"{sheet}/{position}",
+                            "merge_columns": _ods_count(cell, "number-columns-spanned"),
+                            "merge_rows": _ods_count(cell, "number-rows-spanned")}
+                line = f"{sheet}!{position.upper()}: {value}"
+                if label and label != value:
+                    location["display"] = label
+                    line += f" ({label})"
+                locations.append(location)
+                blocks.append(line)
+    return blocks, locations, False
+
+
 def odf(raw, media):
     """Read an ODF package's own content.xml: headings, paragraphs, cells and pages."""
     name = ODF_MEDIA[media]
@@ -469,6 +539,20 @@ def odf(raw, media):
                 if node.text and node.text.strip():
                     title = node.text.strip()
                     break
+        if name == "ods":
+            blocks, locations, capped = _ods_cells(root)
+            if not blocks:
+                raise ValueError("ODF carries no readable text")
+            losses = [
+                "ODS repeated rows and columns are recorded as sparse ranges; covered merge positions "
+                "are not projected as separate values",
+                "ODS body read from content.xml; cached values are used and formulas are not executed",
+            ]
+            if capped:
+                losses.append(f"ODS cell locations capped at {MAX_LOCATIONS}")
+            return "\n".join(blocks), {"format": name, "parsed": True, "title": title,
+                    "location_model": "ods sparse grid from content.xml; anchors refer to projected lines",
+                    "locations": locations, "locations_capped": capped}, losses
         body = [element for element in root.iter()
                 if element.tag in {_odf("text", "h"), _odf("text", "p"), _odf("table", "table"),
                                    _odf("table", "table-row"), _odf("table", "table-cell"),
