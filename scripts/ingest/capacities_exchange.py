@@ -1,4 +1,4 @@
-"""Read a Capacities 1.0 object response and return its original or selected text revision."""
+"""Return a Capacities 1.0 object or one selected text run in a block or property."""
 from __future__ import annotations
 
 import argparse
@@ -71,28 +71,34 @@ def project(obj):
     title = required_text(props["title"]["title"]["value"])
     if props["title"]["type"] != "title":
         raise ValueError("Capacities title property needs its native type")
-    projected, identities = [], []
+    projected, identities, editable = [], [], {}
     for index, (name, info) in enumerate(props.items(), 1):
         kind = required_text(info["type"])
         if kind == "richText":
-            tokens = text_tokens(info[kind]["value"])
-            projected.append({"type": "paragraph", "attrs": {"block_id": f"capacities-property-{index}"},
+            native = info[kind]["value"]
+            tokens = text_tokens(native)
+            block_id = f"capacities-property-{index}"
+            projected.append({"type": "paragraph", "attrs": {"block_id": block_id},
                               "content": [{"type": "text", "text": f"{name} · "}, *tokens]})
+            if len(native) == len(tokens) == 1:
+                editable[block_id] = (1, native[0])
         elif name != "title":
             value = json.dumps(info[kind], ensure_ascii=False, allow_nan=False)
             projected.append(paragraph(f"capacities-property-{index}", f"{name} · {value}"))
 
-    editable = {}
+    property_ids = {block["attrs"]["block_id"] for block in projected}
     for group, key, parent, block in native_blocks(obj.get("blocks", {})):
         kind = required_text(block["type"])
         identities.append({"id": key, "parent": parent, "group": group, "type": kind})
         if kind != "TextBlock":
             continue
+        if key in property_ids:
+            raise ValueError("Capacities native block collides with a projected property")
         tokens = block["tokens"]
         projected.append({"type": "paragraph", "attrs": {"block_id": key}, "content": text_tokens(tokens)})
         if (len(tokens) == 1 and tokens[0]["type"] == "TextToken"
                 and not tokens[0].get("style") and isinstance(tokens[0].get("text"), str)):
-            editable[key] = tokens[0]
+            editable[key] = (0, tokens[0])
 
     if len({x["id"] for x in identities}) != len(identities):
         raise ValueError("duplicate Capacities native block identity")
@@ -138,23 +144,31 @@ def export_object(call, document, version):
     selected = call("GET", prefix + str(version))
     if any(selected[name] != original[name] for name in ("document_id", "source_id", "source_revision", "title")):
         raise ValueError("the selected version changes its Capacities object identity")
+    target = selected["editor_json"]
     changed = []
-    for block in selected["editor_json"]["content"]:
+    for block in target["content"]:
         block_id = block.get("attrs", {}).get("block_id")
         if block_id not in editable:
             continue
+        index, native = editable[block_id]
         content = block["content"]
-        if (len(content) == 1 and content[0].get("type") == "text" and not content[0].get("marks")
-                and isinstance(content[0].get("text"), str)
-                and content[0]["text"] != editable[block_id]["text"]):
-            changed.append((block_id, content[0]["text"]))
+        if len(content) == index + 1 and content[index].get("type") == "text":
+            value = content[index].get("text")
+            if isinstance(value, str) and value != native["text"]:
+                changed.append((native, value))
     if len(changed) != 1:
-        raise ValueError("select a version with one existing plain-text Capacities block changed")
-    block_id, new_value = changed[0]
-    editable[block_id]["text"] = new_value
-    if project(obj)[1] != selected["editor_json"]:
-        raise ValueError("the selected version changes fields outside that Capacities text block")
-    return encode(obj)
+        raise ValueError("select a version with one existing Capacities text run changed")
+    if {**target, "content": editor["content"]} != editor:
+        raise ValueError("the selected version changes Capacities source metadata outside that text run")
+    native, new_value = changed[0]
+    native["text"] = new_value
+    # The saved draft keeps the imported property metadata. A new import rebuilds it from the returned object.
+    if project(obj)[1]["content"] != target["content"]:
+        raise ValueError("the selected version changes fields outside that Capacities text run")
+    revised = encode(obj)
+    if len(revised) > MAX_BYTES:
+        raise ValueError("the revised Capacities object exceeds 512 KiB")
+    return revised
 
 
 def main(argv=None, *, session=None):

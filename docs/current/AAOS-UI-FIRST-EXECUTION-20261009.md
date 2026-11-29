@@ -6120,3 +6120,15 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 使用合一 NSIS 已保留的 `f8b5c295` 运行文件、正式 Launcher 和 `f8a0128a` Core。一份已封存 HTML 原件仅导入一次，用真实历史提供方 `0.1.0`、当前 `0.1.1` 和回退 `0.1.0` 分别转换。各次正文和结构摘要与既有实装结果一致。每次损失回执保留本次版本和原件绑定，可独立冷读。保留的运行文件子集缺少完整安装清单中的 Trafilatura，本次记录 `missing_dependency`，使用与旧实装相同的标准库回退。损失回执反映两次回退原因的差异。[版本升降与冷读](../../.project-local/runs/be268a2d33/integrated-final-x2-provider-r2-1130/artifacts/x2-html-provider.json)
 
 以独立实验 sidecar 只改变真实 transport 首个握手的 `protocol.major` 为 2。正式 Core 首次握手即以 `incompatible worker hello` 终止，三类产物读取均为 404，转换处理没有启动。回到正式 Launcher 后冷读同一原件和四个作业，含命名失败与三次成功的固定产物。五个 Core 正常退出，组件、原件和旧回执摘要不变。首轮探针误判错误字段的结构，保留失败回执。本项为同哈希组件级验证，整包升级资格沿独立的实装回执。[未知版本握手](../../.project-local/runs/be268a2d33/integrated-final-x2-provider-r2-1130/artifacts/unknown-major-hello.json) · [正式退出与源码一致性](../../.project-local/runs/be268a2d33/integrated-final-x2-provider-r2-1130/artifacts/execution.json) · [原探针](../../.project-local/runs/be268a2d33/integrated-final-x2-provider-r1-1130/artifacts/x2-html-provider.json)
+
+### 2026-11-30 Capacities 固定版本富文本属性回送（J3／X6）
+
+<a id="capacities-selected-richtext-property"></a>
+
+对封存的 Capacities Object API 1.0 官方样本，用同哈希 `f8a0128a` Core 和源码适配器保存 v2 与 v3。冷开回送 v2 时仅 `properties.description.richText.value[0].text` 改变，原粗体、正文、结构、对象 ID 与集合 ID 保留。默认 v1 回送原字节。v2 通过原封存 OpenAPI 结构检查，经正式入口重导且冷读一致。原研究固定到 v2 属性块。一项定向用例通过，三个 Core 正常退出。范围为本地 JSON 属性回送和重导，实际租户写入另验。[同 Core 业务验证](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/tmp/capacities-property-return/capacities-proof-djxbh91n/business.json)
+
+### 2026-11-30 同候选 DeepTutor 出题执行中取消与冷开（J4／J5／X5）
+
+<a id="integrated-deeptutor-question-cancel-reopen"></a>
+
+使用合一 NSIS 可追溯的 `f8b5c295` 运行文件、随包 Launcher、Python、DeepTutor worker 和 `f8a0128a` Core，对公开间隔复习资料隔离副本通过正式出题接口请求一次。受控本机回环模型替身收到请求后挂起。机器取消返回 403，修改同请求内容返回 409。出题挂起期间普通文档保存返回 201。合法取消断开传输，晚到的模拟响应无法发布，原请求保持 `UNKNOWN`，候选文档 404，模型服务是否停止仍为 `UNKNOWN`。独立冷开后，同一请求及摘要仍是未知，重提返回 409，派发总数仍为一次。新文档和固定资料冷读保持一致。两个 Core 正常退出，源码一致。前两轮精简提取缺随包 PyYAML，在派发前返回 503，随后从同安装器补齐并核对 25 项成员。本次为随包组件的真实路由加可控传输验证。[业务回执](../../.project-local/runs/be268a2d33/integrated-deeptutor-cancel-r4-1130/artifacts/deeptutor-question-turn-cancel.json) · [正式执行](../../.project-local/runs/be268a2d33/integrated-deeptutor-cancel-r4-1130/artifacts/execution.json)

@@ -1615,7 +1615,7 @@ start-backend.cmd exchange --workspace $WorkspaceDb capacities import .\Object.j
 start-backend.cmd exchange --workspace $WorkspaceDb capacities export --document $ObjectDocumentId --version 2 --output .\ReturnedObject.json
 ```
 
-Omit `--version` to return the exact original. A selected later version can return one existing plain-text block edit with the original structure and properties. Collection IDs are carried as native references. Live collection lookup, authenticated API writes and full-space migration have separate acceptance. [Capacities verification](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-official-object-text-return)
+Omit `--version` to return the exact original. A selected later version can return one existing plain-text block edit or one text change in an existing single-run rich-text property. The return preserves the property's name, native token style, document structure and collection references. Live collection lookup, authenticated API writes and full-space migration have separate acceptance. [Original sample verification](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-official-object-text-return) · [Rich-text property return](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-selected-richtext-property)
 
 ## 61. Docmost HTML space export
 
