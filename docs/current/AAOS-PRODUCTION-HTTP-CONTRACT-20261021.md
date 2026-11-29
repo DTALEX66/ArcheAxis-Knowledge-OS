@@ -1479,12 +1479,15 @@ Use an exported, closed Logseq DB SQLite snapshot or Build EDN 65.22. The SQLite
 
 ```powershell
 start-backend.cmd exchange --workspace $WorkspaceDb logseq-db import .\Graph.sqlite --node $NodeExe --logseq-cli $OfficialCliMjs
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db import .\Graph.edn --assets-dir .\assets
 start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format original --output .\Returned.sqlite
 start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format edited-edn --page-document $PageId --version 2 --block $BlockId --output .\Edited.edn
 start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format edited-edn --page-document $PageId --version 2 --block $BlockId --property :user.property/evidence --output .\EditedRelation.edn
 ```
 
 The EDN path accepts `import .\Graph.edn` without Node. Use `--format edn` to recover the retained EDN. For an edited return, select one existing block pinned by the index and provide the saved page version. Without a property selector, the export changes that block's plain title literal. With `--property`, it returns one existing single-value node relation to another explicit UUID in the same graph. The edited file carries the original hierarchy, untouched fields and identifiers. The official Logseq importer can build a new graph from this file. When exporting that graph again, Logseq may omit block UUIDs that no longer have references. [Official command-line and Core evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return) · [Selected relation return](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-selected-native-relation)
+
+When a native export has an accompanying asset directory, `--assets-dir` checks each declared UUID filename against the native size and SHA-256. Matching files become Core Sources linked to their fixed asset blocks. The command reports missing and unsupported assets. Omit the option to import the EDN alone. Existing export commands return one EDN or SQLite file. [Selected PNG preservation](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-migrated-png-source)
 
 ## 50. External H5P.MultiChoice observation
 

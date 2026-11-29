@@ -6276,3 +6276,13 @@ OpenViking 已连通，项目的 Git peer 可实际读取 `aaos_frontend_constra
 对应 `@logseq/cli 0.4.3` 的官方迁移脚本读取封存的 11 个 Files 图谱文件，源文件字节不变。CLI 从实际 SQLite 冷导出 Build EDN 65.22，退出 0。所选 PNG 改为原生资产 UUID 文件名，仍为相同的 12,170 字节，所选嵌入仍指向原块 UUID。官方迁移校验退出 1，报告四个缺失的块引用及九个输入中缺席的资源。Logseq Desktop 入口和同步尚无实测。[官方迁移回执](../../.project-local/runs/be268a2d33/logseq-files-db-native-1130/migration-receipt.json)
 
 该真实 EDN 含合法无标题日志页和仅 UUID 的原生资产容器。旧适配器以缺标题拒绝。新源适配器读取原生日标 `20200514`、保留资产容器 UUID，并在该图保留可解析的块链接和资产节点固定关系。实际 Core 导入及冷读 46 页、169 块，原 EDN 回送逐字节一致，两次会话退出 0。独立兼容对照核对最终适配器对真样本的 48 项调用与已验原型逐字节一致，并验证含 `:block/link` 的旧普通图四项写入与稳定重放保持原字节。此结果覆盖源码适配器与真实 Core，PNG 字节由官方迁移实物核实，独立资产目录写入 AAOS 和新安装版未验。[Core 冷读](../../.project-local/runs/be268a2d33/logseq-files-db-native-1130/prototype/core-proof-i6mpppw0/business.json) · [最终兼容对照](../../.project-local/runs/be268a2d33/logseq-files-db-native-1130/prototype-compat/compatibility-receipt.json)
+
+<a id="logseq-db-migrated-png-source"></a>
+
+### 2026-11-30 Logseq 原生附件经正式 Core 保存与冷读（J3／X6）
+
+用同一官方 Files→DB 文件带来的 `assets` 目录和源适配器 `--assets-dir`。实际 Core 保存原生 UUID 对应的 12,170 字节 PNG，SHA-256 `25f2c9ee9f31ebefd7cecfb0c76dd6af46bf2058f36c6f73e494a1eecf581191`。附件记录固定到资产块 v1，重复导入保持相同对象 ID，冷开反链和原件字节相同。缺文件明确记录，等长改写与原摘要不符时在 Core 写入前拒绝。不带该参数的普通及迁移 EDN 的请求体与原来同字节。已有导出仍分别输出单个 EDN 或 SQLite。此项以源码适配器和已保留 release Core 验证，安装态和 Desktop 客户端尚未复核。[原件和反链回执](../../.project-local/runs/be268a2d33/logseq-files-db-native-1130/prototype-assets/core-proof-c22mkyqx/business.json)
+
+### 2026-11-30 账本按钮过渡的单变量验证（J6）
+
+沿 R6 追踪，R7 只在验收会话临时取消账本行按钮过渡。前两次的探针在计分前停止，原因分别为误要求伪元素原先必须启用过渡、误将 WebView2 减少动画设置下的 `0.01 ms` 全局时长当作过渡仍启用。第三次核实按钮的 `transition-property` 已为 `none`，保留原视口和输入模式。实测 100 次受信滚轮、移动 4,949.6 px，22.29 FPS，键盘焦点可见且固定历史版本仍可打开。R5 的 29.18 FPS 来自不同来宾，因此该结果表明单项禁用过渡本轮仍未达标，不能据此量化相对影响。未将试验样式合入正式前端，保留 30 FPS 门槛、两次探针失败和实测结果。正式回退恢复原宿主与运行清单，沙盒关闭。[第一次探针](../../.project-local/runs/be268a2d33/ledger-native-static-buttons-r7-1130/artifacts/return/native-ledger-static-buttons.json) · [第二次探针](../../.project-local/runs/be268a2d33/ledger-native-static-buttons-r7b-1130/artifacts/return/native-ledger-static-buttons.json) · [实际评分](../../.project-local/runs/be268a2d33/ledger-native-static-buttons-r7c-1130/artifacts/return/native-ledger-static-buttons.json)

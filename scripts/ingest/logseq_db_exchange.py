@@ -26,6 +26,7 @@ EXPORT = ":logseq.db.sqlite.export/"
 MAX_EDN = 512 * 1024
 MAX_SQLITE = 4 * 1024 * 1024
 MAX_NODES = 350
+MAX_ASSET_BYTES = 64 * 1024 * 1024
 CLI = "@logseq/cli"
 CLI_VERSION = "0.4.3"
 EDN_TOKEN = re.compile(r'(?P<skip>[\s,]+|;[^\r\n]*)|"(?:[^"\\]|\\.)*"|#\{|#uuid\b|[{}\[\]]|[^\s,{}\[\]"#;()]+')
@@ -289,9 +290,48 @@ def project_value(raw, kind, targets, ref):
     return None, "unsupported_native_value"
 
 
-def import_graph(call, path, node=None, cli=None, staging=None):
+def read_assets(directory, pages):
+    root = directory.resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("select a Logseq assets directory")
+    assets = []
+    unavailable = []
+    remaining = MAX_ASSET_BYTES
+    for title, page in pages.items():
+        for block in page["blocks"]:
+            native = block["native"]
+            uuid = block["native_uuid"]
+            if not uuid or ASSET not in (native.get(":build/tags") or []):
+                continue
+            props = native.get(":build/properties", {})
+            extension = props.get(":logseq.property.asset/type")
+            size = props.get(":logseq.property.asset/size")
+            checksum = props.get(":logseq.property.asset/checksum")
+            if (not isinstance(extension, str) or not re.fullmatch(r"[a-z0-9]{1,16}", extension)
+                    or type(size) is not int or size <= 0
+                    or not isinstance(checksum, str) or not re.fullmatch(r"[a-f0-9]{64}", checksum)):
+                unavailable.append({"uuid": uuid, "reason": "incomplete_or_unsupported_asset_metadata"})
+                continue
+            path = root / f"{uuid}.{extension}"
+            if path.is_symlink() or path.resolve().parent != root:
+                raise ValueError(f"unsafe Logseq asset path: {path.name}")
+            if not path.exists():
+                unavailable.append({"uuid": uuid, "filename": path.name, "reason": "asset_file_missing"})
+                continue
+            if not path.is_file() or size > remaining or path.stat().st_size != size:
+                raise ValueError(f"invalid or excessive Logseq asset size: {path.name}")
+            data = file_bytes(path, size)
+            if len(data) != size or digest(data) != checksum:
+                raise ValueError(f"Logseq asset differs from declared size or checksum: {path.name}")
+            assets.append((uuid, path.name, data, title, block["anchor"]))
+            remaining -= size
+    return assets, unavailable
+
+
+def import_graph(call, path, node=None, cli=None, staging=None, *, assets_dir=None):
     raw, edn, profile = input_graph(path, node, cli, staging)
     _, pages, targets, definitions = graph_plan(edn)
+    assets, unavailable = read_assets(assets_dir, pages) if assets_dir is not None else ([], [])
     original = store(call, path.name, raw)
     marker = {"schema": SCHEMA, "native_schema": NATIVE_SCHEMA, "source_profile": profile, "original": original,
               "edn": original if profile == "build_edn" else store(call, path.stem + ".edn", edn)}
@@ -372,8 +412,29 @@ def import_graph(call, path, node=None, cli=None, staging=None):
     index = save(call, marker, "index", "", "Logseq DB outline", {
         "logseq_db_archive": marker, "archeaxis_collection": collection,
     }, [])
-    return {**marker, "index": index, "documents": documents, "blocks": len(records),
-            "views": views, "losses": LOSSES}
+    report = {**marker, "index": index, "documents": documents, "blocks": len(records),
+              "views": views, "losses": LOSSES}
+    if assets_dir is not None:
+        attachments = {}
+        for uuid, filename, data, title, anchor in assets:
+            source = {"kind": "source", **store(call, filename, data)}
+            native_block = ref(title, anchor)
+            relations = [
+                {"id": "logseq-asset-original", "kind": "related", "label": filename, "target": source},
+                {"id": "logseq-asset-native-block", "kind": "related", "label": title, "target": native_block},
+            ]
+            doc = save(call, marker, "asset", uuid, filename, {
+                "archeaxis_relations": {"schema": "archeaxis.relations/v1", "relations": relations},
+            }, [])
+            attachments[uuid] = {"document": doc, "source": source, "native_block": native_block}
+        report["attachments"] = attachments
+        report["unavailable_attachments"] = unavailable
+        report["losses"] = LOSSES[:2] + (
+            "Inline Logseq markup, tags and other property types remain uninterpreted. "
+            "Selected external assets matching the native size and checksum are stored separately. "
+            "Native export remains a single file.",
+        ) + LOSSES[3:]
+    return report
 
 
 def plain_block_text(text):
@@ -507,6 +568,7 @@ def main(argv=None, *, session=None):
     incoming.add_argument("--node", type=Path)
     incoming.add_argument("--logseq-cli", type=Path)
     incoming.add_argument("--staging-dir", type=Path, help="existing directory for temporary SQLite conversion")
+    incoming.add_argument("--assets-dir", type=Path, help="select external native Logseq UUID-named assets to preserve")
     outgoing = actions.add_parser("export")
     outgoing.add_argument("--document", required=True, help="imported Logseq DB index document ID")
     outgoing.add_argument("--format", choices=("original", "edn", "edited-edn"), default="original")
@@ -527,7 +589,7 @@ def main(argv=None, *, session=None):
 
     try:
         if args.action == "import":
-            report = import_graph(call, args.graph, args.node, args.logseq_cli, args.staging_dir)
+            report = import_graph(call, args.graph, args.node, args.logseq_cli, args.staging_dir, assets_dir=args.assets_dir)
         else:
             report = export_graph(call, args.document, args.format, args.output,
                                   page_document=args.page_document, version=args.version, block_id=args.block,

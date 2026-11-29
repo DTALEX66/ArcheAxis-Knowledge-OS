@@ -1,6 +1,6 @@
 # AAOS 当前接续导航：人类＋AI＋双侧连接
 
-正式客户端沿 [SUP-037 融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。两项决定均为 11 月 28 日。OpenViking 可查询项目历史，按现行决定[核对召回内容](AAOS-UI-FIRST-EXECUTION-20261009.md#viki-current-authority-recheck)。展示当前界面时，从[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)和[融合工作区验收](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate)核对实际启动的宿主及其构建身份。
+正式客户端沿 [SUP-037 融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。两项决定均为 11 月 28 日。OpenViking 可查询项目历史，按现行决定[核对召回内容](AAOS-UI-FIRST-EXECUTION-20261009.md#viki-live-authority-and-host-bindings)。展示当前界面时，从[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)和[融合工作区验收](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate)核对实际启动的宿主及其构建身份。
 
 双主题实图对应 `fdbbe941` 的生产前端；工作台的 Windows WebView2 实图对应 `7cb31471` 宿主。展示或启动新候选时核对宿主路径及构建身份。[双主题构建回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes) · [原生窗口回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin)
 

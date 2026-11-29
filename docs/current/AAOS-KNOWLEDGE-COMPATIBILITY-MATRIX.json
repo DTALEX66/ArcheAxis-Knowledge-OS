@@ -741,6 +741,13 @@
       "qualification": "The final adapter preserves the four canonical write request bodies for a legacy ordinary graph with native links, and all 48 observed import calls and page/block requests for the actual migrated graph. This evidence compares the adapter HTTP boundary."
     },
     {
+      "id": "logseq_db_migrated_png_source",
+      "kind": "LOGSEQ_NATIVE_ASSET_FIXED_SOURCE_COLD_READ",
+      "receipt": ".project-local/runs/be268a2d33/logseq-files-db-native-1130/prototype-assets/core-proof-c22mkyqx/business.json",
+      "sha256": "1fcf548abbc046c240b1288bdea941004936bbee2fe8ac4032fbe3b80edbee0e",
+      "qualification": "A source adapter with the exact retained release Core preserved the native 12,170-byte PNG as a fixed Source and linked it to the native asset block. A cold reopen read the backlink and identical original bytes. Reimport preserved identity, and the default EDN-only write payloads remained identical."
+    },
+    {
       "id": "tana_installed_selected_checklist_tif21",
       "kind": "INSTALLED_TANA_SELECTED_TIF_CHECKLIST_RETURN",
       "receipt": ".project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/tana-checklist.json",
@@ -7483,7 +7490,8 @@
           "additional_local_observations": [
             "logseq_db_official_files_native_migration",
             "logseq_db_migrated_graph_source_core",
-            "logseq_db_migrated_graph_legacy_replay"
+            "logseq_db_migrated_graph_legacy_replay",
+            "logseq_db_migrated_png_source"
           ]
         }
       ],
