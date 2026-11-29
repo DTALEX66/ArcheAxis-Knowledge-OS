@@ -14,6 +14,8 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 同一 Windows 合一安装器实测 MHTML 中文正文固定定位及 TAR 成员原件，经正式备份恢复仍可导出。真实窗口缩至 640×480 CSS 视口再恢复，Windows UI Automation 可读取全局命令的控件名称。[实装格式恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-mhtml-tar-restore) · [真实窗口及 UIA](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-native-viewport-uia)
 
+同一安装器通过旧 XLS、DOC、PPT 和 SRT/VTT 的正式备份恢复。DOC、PPT 使用已登记的独立外部引擎。本轮发现安装版语音检测在原生依赖加载时失败。Logseq DB 固定版本关系回送通过同 Core 与官方 CLI 样本验证。[旧 Office 与字幕](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-legacy-office-timed-subtitles) · [Logseq DB 关系回送](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-selected-native-relation)
+
 同一合一安装器已实测外部实践冷开续做。应用三文件增量后，H5P 已保存的选择可经正式备份恢复并由外部播放器读回，Tana 指定版本的勾选状态经随包入口回送和重导。后续 Bear 单文件增量也通过实装、指定版本回送、重导与原位回退。[实装练习与 H5P](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x7-h5p-resume) · [Tana 文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#tana-selected-checklist-tif21) · [Bear 实装文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bear-selected-textpack-version)
 
 Obsidian 公开样本在同候选原生资料页通过标签排序、层级和平面切换、父子筛选，冷开后两份固定文档、原件及导出相同。[标签面板验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-obsidian-tags-native)

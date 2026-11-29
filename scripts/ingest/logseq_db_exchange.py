@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
+from itertools import islice
 import json
 import os
 import re
@@ -32,7 +34,8 @@ LOSSES = (
     "Build EDN schema 65.22, graph exports, ordinary pages, nested blocks, single checkbox/number values and UUID node properties.",
     "Only explicit exported UUIDs become native IDs. Other blocks use AAOS position anchors. Built-in pages and unknown metadata remain in the original.",
     "Inline Logseq markup, tags, other property types, graph files and assets remain in the original export. They are not interpreted as active content.",
-    "Edited EDN applies only the selected existing plain-text block from the requested saved version. Other graph values and original files are preserved. No direct SQLite write or sync.",
+    "Edited EDN returns a selected existing plain-text block title or single UUID relation from a saved version. Other native graph values and original files are preserved.",
+    "No direct SQLite write or sync.",
 )
 
 
@@ -55,7 +58,7 @@ def tokens(text):
             yield item
 
 
-def parse_edn(raw, *, title_spans=None):
+def parse_edn(raw, *, title_spans=None, property_starts=None):
     """Decode the bounded literal forms emitted by the supported Build EDN exporter."""
     if not 0 < len(raw) <= MAX_EDN:
         raise ValueError("Logseq Build EDN must be at most 512 KiB")
@@ -86,6 +89,8 @@ def parse_edn(raw, *, title_spans=None):
                 if (title_spans is not None and key_token.group() == ":block/title"
                         and data_token.group().startswith('"')):
                     title_spans[id(result)] = data_token.span()
+                if property_starts is not None and data_token.group() == "[":
+                    property_starts[id(result), key] = data_token.start()
             return result
         if token.startswith('"'):
             return json.loads(token)
@@ -139,8 +144,8 @@ def supported_properties(graph):
     return mapped
 
 
-def graph_plan(raw, *, title_spans=None):
-    graph = parse_edn(raw, title_spans=title_spans)
+def graph_plan(raw, *, title_spans=None, property_starts=None):
+    graph = parse_edn(raw, title_spans=title_spans, property_starts=property_starts)
     definitions = supported_properties(graph)
     pages, targets, total = {}, {}, 0
 
@@ -336,14 +341,41 @@ def plain_block_text(text):
             and all(ord(character) >= 32 and character not in "\u0085\u2028\u2029" for character in text))
 
 
-def edited_edn(call, saved, marker, raw, page_document, version, block_id):
+def relation_edit(text, property_key, start, definitions, targets, origin, block):
+    if definitions.get(property_key, {}).get("kind") != "relation":
+        raise ValueError("select a declared single-value Logseq node property")
+    original = origin["native"].get(":build/properties", {}).get(property_key)
+    if (not isinstance(original, list) or len(original) != 2 or original[0] != ":block/uuid"
+            or not isinstance(original[1], EdnUuid) or original[1] not in targets or start is None):
+        raise ValueError("select an existing Logseq relation bound to a target in this graph")
+    projected = deepcopy(block["attrs"]["logseq_db"])
+    native = projected["native"][":build/properties"]
+    replacement = native.get(property_key)
+    if (not isinstance(replacement, list) or len(replacement) != 2 or replacement[0] != ":block/uuid"
+            or not isinstance(replacement[1], str) or replacement[1] not in targets):
+        raise ValueError("select a replacement Logseq relation target in this graph")
+    native[property_key] = original
+    title = origin["native"][":block/title"]
+    expected_content = [{"type": "text", "text": title}] if title else []
+    if encoded(projected) != encoded(origin) or block.get("content") != expected_content:
+        raise ValueError("the selected block changes other native fields alongside its relation")
+    if replacement == original:
+        return None
+    opening, key, tag, literal = islice(tokens(text[start:]), 4)
+    if (opening.group(), key.group(), tag.group()) != ("[", ":block/uuid", "#uuid") or json.loads(literal.group()) != original[1]:
+        raise ValueError("the selected Build EDN relation does not match the original UUID literal")
+    return start + literal.start(), start + literal.end(), replacement[1]
+
+
+def edited_edn(call, saved, marker, raw, page_document, version, block_id, property_key=None):
     collection = saved["editor_json"]["attrs"]["archeaxis_collection"]
     reference = {"kind": "document", "document_id": page_document, "version": 1, "block_id": block_id}
     record = next((row for row in collection["records"] if row["reference"] == reference), None)
     if record is None:
         raise ValueError("select an existing block on a page pinned by the Logseq DB index")
-    spans = {}
-    graph, pages, _, _ = graph_plan(raw, title_spans=spans)
+    spans, starts = {}, {}
+    graph, pages, targets, definitions = graph_plan(raw, title_spans=spans,
+                                                   property_starts=starts if property_key is not None else None)
     title = record["values"]["page"]
     origin = next((block for block in pages[title]["blocks"] if block["anchor"] == block_id), None)
     if origin is None or origin["path"] != record["source_payload"]["path"]:
@@ -358,37 +390,46 @@ def edited_edn(call, saved, marker, raw, page_document, version, block_id):
             or editor.get("attrs", {}).get("logseq_db_page") != expected_page):
         raise ValueError("the selected saved page does not match the pinned Logseq DB source")
     block = next((node for node in editor["content"] if node.get("attrs", {}).get("block_id") == block_id), None)
-    if block is None or block.get("type") != "paragraph" or block["attrs"].get("logseq_db") != origin:
+    if block is None or block.get("type") != "paragraph":
         raise ValueError("the selected version does not retain the imported block identity")
-    content = block.get("content")
-    replacement = content[0].get("text") if content and len(content) == 1 else None
-    original = origin["native"][":block/title"]
-    if (content != [{"type": "text", "text": replacement}] or not plain_block_text(replacement)
-            or not plain_block_text(original)):
-        raise ValueError("Logseq DB return supports one plain single-line text node without native markup")
-    if replacement == original:
-        return raw
 
     row = next(row for row in graph[":pages-and-blocks"] if row[":page"] == pages[title]["native"])
     node = row[":blocks"][origin["path"][0]]
     for ordinal in origin["path"][1:]:
         node = node[":build/children"][ordinal]
-    span = spans.get(id(node))
-    if span is None:
-        raise ValueError("the selected Build EDN title is not a string literal")
-    start, end = span
     text = raw.decode("utf-8-sig")
+    if property_key is not None:
+        begin = starts.get((id(node.get(":build/properties")), property_key))
+        change = relation_edit(text, property_key, begin, definitions, targets, origin, block)
+        if change is None:
+            return raw
+        start, end, replacement = change
+    else:
+        if block["attrs"].get("logseq_db") != origin:
+            raise ValueError("the selected version does not retain the imported block identity")
+        content = block.get("content")
+        replacement = content[0].get("text") if content and len(content) == 1 else None
+        original = origin["native"][":block/title"]
+        if (content != [{"type": "text", "text": replacement}] or not plain_block_text(replacement)
+                or not plain_block_text(original)):
+            raise ValueError("Logseq DB return supports one plain single-line text node without native markup")
+        if replacement == original:
+            return raw
+        span = spans.get(id(node))
+        if span is None:
+            raise ValueError("the selected Build EDN title is not a string literal")
+        start, end = span
     edited = text[:start] + json.dumps(replacement, ensure_ascii=False) + text[end:]
     result = edited.encode("utf-8-sig" if raw.startswith(b"\xef\xbb\xbf") else "utf-8")
     graph_plan(result)
     return result
 
 
-def export_graph(call, document, kind, output, *, page_document=None, version=None, block_id=None):
+def export_graph(call, document, kind, output, *, page_document=None, version=None, block_id=None, property_key=None):
     if kind == "edited-edn":
         if not page_document or type(version) is not int or version < 1 or not block_id:
             raise ValueError("edited-edn requires --page-document, --version and --block")
-    elif any(value is not None for value in (page_document, version, block_id)):
+    elif any(value is not None for value in (page_document, version, block_id, property_key)):
         raise ValueError("saved version and block selectors require --format edited-edn")
     saved = call("GET", DOCUMENTS + "/" + quote(document, safe="") + "/versions/1")
     marker = saved["editor_json"].get("attrs", {}).get("logseq_db_archive", {})
@@ -399,7 +440,7 @@ def export_graph(call, document, kind, output, *, page_document=None, version=No
     reference = marker["edn" if kind == "edited-edn" else kind]
     raw = original_bytes(call, reference["source_id"], reference["sha256"])
     if kind == "edited-edn":
-        raw = edited_edn(call, saved, marker, raw, page_document, version, block_id)
+        raw = edited_edn(call, saved, marker, raw, page_document, version, block_id, property_key)
     with output.open("xb") as stream:
         try:
             stream.write(raw)
@@ -411,6 +452,8 @@ def export_graph(call, document, kind, output, *, page_document=None, version=No
     if kind == "edited-edn":
         receipt.update(page_document_id=page_document, version=version, block_id=block_id,
                        changed=digest(raw) != reference["sha256"])
+        if property_key is not None:
+            receipt["property_key"] = property_key
     return receipt
 
 
@@ -429,6 +472,7 @@ def main(argv=None, *, session=None):
     outgoing.add_argument("--page-document")
     outgoing.add_argument("--version", type=int, help="saved version of the selected page")
     outgoing.add_argument("--block", help="existing block ID from the Logseq DB outline")
+    outgoing.add_argument("--property", help="existing single-value native node property key, such as :user.property/evidence")
     outgoing.add_argument("--output", required=True, type=Path, help="new output file")
     args = cli.parse_args(argv)
     if not args.core:
@@ -445,7 +489,8 @@ def main(argv=None, *, session=None):
             report = import_graph(call, args.graph, args.node, args.logseq_cli, args.staging_dir)
         else:
             report = export_graph(call, args.document, args.format, args.output,
-                                  page_document=args.page_document, version=args.version, block_id=args.block)
+                                  page_document=args.page_document, version=args.version, block_id=args.block,
+                                  property_key=args.property)
     except (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError, subprocess.SubprocessError) as error:
         print(str(error), file=sys.stderr)
         return 1

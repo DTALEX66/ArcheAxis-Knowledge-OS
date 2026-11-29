@@ -20,6 +20,8 @@ Windows `0.1.00` 单一安装器包含已核融合宿主和六层后端更新的
 
 同一安装器实装验收包括 MHTML 选定正文根、TAR 成员转换及独立恢复，以及正常和最小视口的全局命令和 Windows UI Automation。Capacities 富文本属性另经随包交换和离线回退验证。[实装格式恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-mhtml-tar-restore) · [真实窗口及 UIA](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-native-viewport-uia) · [Capacities 实装回执](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-selected-richtext-property)
 
+合一安装器实测声明后端引擎下的旧 Office 导入、锚与独立恢复，SRT/VTT 时间锚和恢复另有实装结果。语音转写的加载缺口保留实际失败。Logseq DB 已选关系属性的同 Core 与官方 CLI 回送另有证据。[旧 Office、字幕与语音结果](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-legacy-office-timed-subtitles) · [Logseq DB 关系](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-selected-native-relation)
+
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
 
 研究稿的原文链接、固定引证及课件生成器停用后的保留范围见[研究与课程业务回执](AAOS-UI-FIRST-EXECUTION-20261009.md#research-links-and-retained-course)。

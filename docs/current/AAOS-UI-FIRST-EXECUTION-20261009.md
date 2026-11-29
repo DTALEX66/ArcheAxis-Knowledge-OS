@@ -6150,3 +6150,17 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 同一断网安装实际加载固定 WebView2 `156.0.4314.42` 和标题栏 Owner 矢量。125% DPI 下，真实 Win32 客户区从 1600×922 缩至 800×600 并恢复，对应 CSS 视口 1280×738、640×480、1280×738。对实际 WebView 注入 Ctrl+K 与 Escape，三种状态均打开全局命令并将窗口内焦点还给原控件。分别通过 Windows UI Automation 从目标窗口读到「全局命令」窗口、「搜索空间或命令」输入和「关闭全局命令」按钮。恢复尺寸后观察到 OS 全局焦点在该窗口，另两种状态有窗口控件读回。首轮强制判断 OS 全局前景失败，在发送输入前退出。第二轮分开记录目标 WebView 按键、OS 辅助技术树和实际焦点归属。
 
 本次到首次可用 7.1853 秒，三个视口观察打开命令为 0.0720、0.0242、0.0217 秒，范围为单次沙盒运行。屏幕阅读器朗读、物理键盘及规模性能保持各自待验。Host 正常退出，Core 随后关闭，沙盒终态和文档环境检查通过。[原生窗口与 UIA](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r2-1130/artifacts/return/native-viewport-uia.json) · [执行与退出](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r2-1130/artifacts/execution.json) · [首轮前景观察](../../.project-local/runs/be268a2d33/integrated-native-viewport-uia-r1-1130/artifacts/return/native-viewport-uia.json)
+
+### 2026-11-30 同一安装器旧 Office 与字幕时间定位恢复（J1／X6）
+
+<a id="integrated-legacy-office-timed-subtitles"></a>
+
+断网 Windows 沙盒使用 `0.1.00 f8b5c295` 和随包正式 Launcher。三份封存旧 Office 由随包 xlrd 2.0.2、登记 antiword 0.37 及 Tika 4.1.0 分别处理，DOC 的 UTF-8 映射表、PPT 的独立 JRE 与工具均为只读挂载并核过身份。XLS 可定位 `Evidence!A3`，旧 DOC/PPT 锚定派生正文第 2 行。每项首个作业完成。正式备份与独立恢复读回三份原件、两个 XLS 衍生 CSV 来源、三个固定引用及 Markdown 导出，两个 Core 正常退出。该验证覆盖转换和回读，原生排版、编辑和写回另验。[旧 Office 客体业务](../../.project-local/runs/be268a2d33/integrated-office-media-r1-1130/artifacts/return/legacy-office.json)
+
+同一沙盒的 SRT 与 VTT 分别保存两条重叠字幕，精确时间段 1000–3000 ms 与 2500–4500 ms，可在冷开和正式恢复后校验原件、派生产物和四条时间锚。WAV 与 MP3 第一次执行报 `Applying the VAD filter requires the onnxruntime package`；MP4 作业虽有派生结果，语音阶段未得到语句或时间锚。合并宿主未采到两个子进程的退出值，原整体退出 1 与两条独立业务回执均保留。旧 Office 和字幕资格依据各自客体记录，安装态真实语音须单独补验。[字幕与语音客体业务](../../.project-local/runs/be268a2d33/integrated-office-media-r1-1130/artifacts/return/media-format.json) · [原始外层结果](../../.project-local/runs/be268a2d33/integrated-office-media-r1-1130/artifacts/execution.json)
+
+### 2026-11-30 Logseq DB 已保存版本的关系属性回送（J3／X6）
+
+<a id="logseq-db-selected-native-relation"></a>
+
+封存的官方 Logseq CLI 0.4.3 生成 Build EDN 65.22。用同哈希 `f8a0128a` Core 和源码适配器保存 v2 关系变更与后续 v3，冷开选择 v2，产物仅改现有 `:user.property/evidence` 的目标 UUID。旧关系目标的显式身份和其他图数据在回送文件内保留，原版逐字节返回。实际重导后可读到目标 Data Sources 的固定版本关系。官方 CLI 消费同一文件并重建 SQLite，也读到了这条新关系。官方再次导出省略失去最后引用的旧目标 UUID 行与保留标记行，关系语义与这两处字节差异均记录。七项定向测试通过，三个 Core 正常退出。范围为本地文件与官方命令，桌面 GUI 和实时同步另验。[实际 Core 和官方 CLI 回执](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/tmp/logseq-db-relation-return/logseq-proof-gqp19td1/business.json)

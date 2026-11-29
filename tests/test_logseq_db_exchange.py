@@ -10,6 +10,7 @@ from scripts.ingest import logseq_db_exchange as exchange
 
 TOP = "10000000-0000-4000-8000-000000000001"
 ABSENT = "10000000-0000-4000-8000-000000000002"
+PAGE = "10000000-0000-4000-8000-000000000003"
 SOURCE = br'''
 {:logseq.db.sqlite.export/schema-version {:major 65 :minor 22}
  :logseq.db.sqlite.export/export-type :graph
@@ -21,7 +22,7 @@ SOURCE = br'''
                       :db/cardinality :db.cardinality/one
                       :logseq.property/type :node}}
  :pages-and-blocks
- [{:page {:block/title "Page"}
+ [{:page {:block/title "Page" :block/uuid #uuid "10000000-0000-4000-8000-000000000003"}
    :blocks [{:block/title "First" :block/uuid #uuid "10000000-0000-4000-8000-000000000001"
              :build/properties {:user.property/checked true}
              :build/children [{:block/title "Nested"}]}
@@ -120,6 +121,23 @@ def test_edn_source_retry_relations_and_fixed_version_return(tmp_path):
     with pytest.raises(ValueError, match="without native markup"):
         exchange.export_graph(call, index_id, "edited-edn", invalid, **selectors)
     assert not invalid.exists()
+
+    native_props = nodes[2]["attrs"]["logseq_db"]["native"][":build/properties"]
+    native_props[":user.property/ref"] = [":block/uuid", PAGE]
+    relationship = tmp_path / "relationship.edn"
+    rel_selectors = {**selectors, "block_id": second["record_id"], "property_key": ":user.property/ref"}
+    result = exchange.export_graph(call, index_id, "edited-edn", relationship, **rel_selectors)
+    expected_ref = f'[:block/uuid #uuid "{TOP}"]'.encode()
+    returned_ref = f'[:block/uuid #uuid "{PAGE}"]'.encode()
+    assert relationship.read_bytes() == original.replace(expected_ref, returned_ref, 1)
+    assert result["changed"] and result["property_key"] == ":user.property/ref"
+    native_props[":user.property/ref"][1] = ABSENT
+    with pytest.raises(ValueError, match="target in this graph"):
+        exchange.export_graph(call, index_id, "edited-edn", invalid, **rel_selectors)
+    native_props[":user.property/ref"][1] = PAGE
+    nodes[2]["content"][0]["text"] = "Unrelated change"
+    with pytest.raises(ValueError, match="other native fields"):
+        exchange.export_graph(call, index_id, "edited-edn", invalid, **rel_selectors)
 
 
 def test_sqlite_wal_guard_runs_before_reader(tmp_path, monkeypatch):
