@@ -12,6 +12,8 @@ Windows `0.1.00` 单一安装器包含已核融合宿主和六层后端更新的
 
 合一安装器的随包 WebView2 已在断网沙盒补齐 X8 原生冷开。语雀一文件增量同轮验证了安装态交换入口和原位回退。OCR 提供方切换另有同哈希本机后端实测。[实装 X8 和语雀](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque) · [OCR 提供方](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-f8b5-ocr-provider-switch)
 
+合一安装器实测 X7 外部实践冷开续做，正式离线增量实测 H5P 从独立恢复库产生外部播放器可用选项。增量包含已验证字节的语雀更新和 Tana 勾选状态回送，整包仍是应用增量的起点。[X7、H5P 与增量回退](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x7-h5p-resume) · [Tana 文件级回执](AAOS-UI-FIRST-EXECUTION-20261009.md#tana-selected-checklist-tif21)
+
 保留新版 08 页未提交草稿时，旧 Core 拒绝读取该工作状态。回退沿升级前的独立恢复库验证，正向库供新版续做。[真实回退边界](AAOS-UI-FIRST-EXECUTION-20261009.md#practice-draft-rollback-boundary)
 
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。

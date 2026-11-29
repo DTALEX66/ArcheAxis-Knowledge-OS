@@ -6078,3 +6078,19 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 同一安装随后用正式更新器应用语雀增量。ZIP 937,030 字节，SHA-256 `a56b1e68ce706d97b243e5595eabf95c6f742a2b14b2ee8111a33d9e97c69687`，目标清单 `6206c0a6c79c7aeec6007465319961ff5d27055ec78e81730dcae620b0a583ec`。随包交换入口在已有 v3 时冷开回送 v2，只改变 `u25880bbc` 的文字跨度。原 v1 按原字节导出，研究保持 v1 引用，派生 Lake 重导和冷开读到相同内容。正式回退后，语雀适配器与运行清单恢复至原哈希。公开样本在断网来宾完成。宿主流程退出 0，源码一致，沙盒已关闭。[离线增量](../../.project-local/runs/be268a2d33/yuque-public-lake-delta-1130/artifacts/AAOS-Backend-f8b5-to-80ce4ba5-Yuque-Lake-update.zip) · [正式交换](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/business.json) · [回退](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/yuque-rollback.json) · [执行](../../.project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/execution.json)
 
 此前原生沙盒案的启动配置报错已查明，调用把文件路径传给了要求 XML 原文的 `--config`。修正后 R3 和 R4 实装均成功，隐藏会话中学习队列的指针或 Enter 驱动未完成，回执保留。R5 通过的是同一候选原生产品的实际界面行为和冷读回。物理键鼠、Owner 质量验收、精确提交 CI 及其余兼容项按各自证据继续。[配置失败](../../.project-local/runs/be268a2d33/integrated-native-x8-r2-1130/artifacts/native-x8.json) · [键盘驱动失败](../../.project-local/runs/be268a2d33/integrated-native-x8-r4-1130/artifacts/native-x8.json)
+
+### 2026-11-30 合一安装器外部实践续做与 H5P 恢复（J5／J6／X3／X7）
+
+<a id="integrated-x7-h5p-resume"></a>
+
+从同一 `0.1.00` 安装器在断网 Windows 沙盒启动随包 Core。用已封存的公开 Zotero 论文确认固定知识版本、来源摘要和原句位置。通过正式人类角色接口保存实践需求、计划、教程替换、开始、过程、自报完成和人工文字反馈，独立冷开后修订计划并续做，再次冷开读回九条原记录。三次 Core 正常关闭，记录均为 `not_scored`。用工程测试请求模拟本人记录，外部工具执行和独立掌握评价没有发生。[实装实践](../../.project-local/runs/be268a2d33/integrated-installed-learning-r1-1130/artifacts/return/x7-practice.json)
+
+源码 `8e68b194` 新增外部 H5P 的 `resume` 交换命令。946,315 字节离线增量从 `f8b5c295` 只替换 H5P、Tana 和语雀三个适配器，目标清单为 `d2b594ba49089259f8f1dd8e860b53454656d06ade6495d9af1216f92f626865`。同一安装应用增量后，先对公开 Berries 课件的本地记录做正式备份并恢复到独立工作区，再通过随包交换命令读取原 `.h5p` 和固定参数。三次 Core 正常关闭。恢复库仍有一条未计分的观测，活动、尝试、学习事件和复习事件各为零。正式回退逐项复核原清单与三个文件的摘要，沙盒正常关闭。[离线增量](../../.project-local/runs/be268a2d33/integrated-learning-delta-1130/artifacts/AAOS-Backend-f8b5-to-8e68b194-Learning-update.zip) · [实装 H5P](../../.project-local/runs/be268a2d33/integrated-installed-learning-r1-1130/artifacts/return/h5p-resume.json) · [回退](../../.project-local/runs/be268a2d33/integrated-installed-learning-r1-1130/artifacts/return/rollback.json) · [执行](../../.project-local/runs/be268a2d33/integrated-installed-learning-r1-1130/artifacts/execution.json)
+
+在全新的 Edge 上下文，以随包命令实际返回的 JSON 原字节初始化独立 `h5p-standalone 3.8.2`，可见原选择 `More than 50` 且播放器仍读到 `answers: [1]`。只有播放器初始化的 `attempted` 事件，无答题、完成、用户输入或外网请求。播放器和课件沿已有许可记录。首轮浏览器探针额外要求嵌入式课件的 Check 按钮可见，断言失败；去掉与续做无关的断言后，复用了同一安装态选项，在独立浏览器验证通过。[播放器许可与首次观测](#h5p-official-external-player) · [外部播放器回执](../../.project-local/runs/be268a2d33/integrated-h5p-renderer-r2-1130/artifacts/h5p-product-external-reopen.json) · [恢复实图](../../.project-local/runs/be268a2d33/integrated-h5p-renderer-r2-1130/artifacts/h5p-product-external-reopen.png)
+
+### 2026-11-30 Tana TIF 2.1 选版回送清单勾选状态（J3／X6）
+
+<a id="tana-selected-checklist-tif21"></a>
+
+同哈希 `f8a0128a` Core 和已提交的 Tana 适配器在本机隔离库实测。官方样本普通节点 `Book venue` 在第 2 版勾选，第 3 版另修改带日期的任务。冷开明确回送第 2 版，仅原生 `isDone` 一处变化，第 1 版仍原字节。回送 TIF 重新导入并冷开后保留稳定块标识和七条固定版本关系。原件与回送文件通过官方 TIF 类型定义检查，12 项定向测试通过。三文件增量已经核对 Tana 适配器的实装与回退字节，Tana 文件往返业务目前为本机同 Core 证据。Tana 原生 App、同步和全库备份另行验收。[Tana 实际业务](../../.project-local/runs/be268a2d33/tana-checklist-core-r1-1130/artifacts/business.json) · [正式交换合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#47-tana-editable-tif-21)
