@@ -6028,3 +6028,13 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 用安装目录正式 Launcher 启动 Core，在沙盒默认工作区新增一份普通测试文档并读回。正常关闭后，对数据逐项计算摘要。卸载移除了程序，数据保持原字节。重装时同样保留工作区，重新启动读回同一文档 ID、版本、正文和内容 SHA-256。两次 Core 均正常退出，沙盒关闭。本机复算 EXE 摘要匹配。容量实时预检、回传投影及后测均无新增触发，量测覆盖仍为 PARTIAL。包装器退出 0，源码一致。[客体清装与重装](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/return/terminal.json) · [执行回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/portable-storage-receipt.json)
 
 本机常规安装及 Green 仍按各自现场身份使用。当前同一候选的人机闭环业务、精确提交云端 CI 和 Owner 验收继续按相应门槛记录。三路真实外部研究沿同一最终后端清单的[原业务回执](#installed-three-family-research-gateway-restore)，内嵌键盘行为沿同一宿主的[原安装回执](#windows-current-eb68c31f-setup)。
+
+### 2026-11-30 合一安装器同一来源的 X8 人机桥接
+
+<a id="integrated-x8-runtime-bridge"></a>
+
+从已通过清装的 `0.1.00` EXE 只提取本次需要的 2,472 个文件，共 175,300,696 字节，逐项核对清单摘要。使用随包 Python、正式 Launcher、Core `f8a0128a…`、Node 和 LM Studio SDK。在公开间隔复习样本的隔离副本中，核对同一知识的当前与历史版本、研究固定关系、两版课时、当前评估和原模型记录。机器尝试写人类反馈返回 403，按人类角色写入一条工程测试反馈，重试读回同一事件。原始样本未改。[提取和来源核对](../../.project-local/runs/be268a2d33/integrated-x8-extract-r1-1130/artifacts/extraction.json) · [桥接业务](../../.project-local/runs/be268a2d33/integrated-x8-bridge-r2-1130/artifacts/receipt.json)
+
+第一轮探针用了非正式结构化输出名称，接口返回 422，模型派发为零。按正式合同修正后，以当前固定知识实际请求一次 `qwen3.5-4b`，核对正文摘要、授权、结果和三个冻结答案字段，全部匹配。错误版本的授权被拒。正式备份并恢复到独立库后，知识、研究、课程、评估、反馈和模型结果都按原内容读回，恢复前授权再次返回 403。两个 Core 正常退出，执行退出 0，源码一致。[原探针](../../.project-local/runs/be268a2d33/integrated-x8-bridge-r1-1130/artifacts/receipt.json) · [真实推理及恢复](../../.project-local/runs/be268a2d33/integrated-x8-bridge-r2-1130/artifacts/receipt.json) · [执行](../../.project-local/runs/be268a2d33/integrated-x8-bridge-r2-1130/artifacts/execution.json)
+
+本次真实推理用同一合一安装器内提取的运行文件和宿主机既有模型服务。验收覆盖 Core 接口和脚本化学习反馈。新候选原生窗口中的同对象操作、真实用户掌握与 Owner 验收仍须对应证据。
