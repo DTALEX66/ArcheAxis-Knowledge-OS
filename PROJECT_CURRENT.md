@@ -4,13 +4,13 @@
 
 Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装读回。包含融合工作区与六层后端更新的最终状态。本机常规安装和 Green 现场查到仍为 `0.6.14`。[合一安装器及回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-windows-setup-f8b5) · [VIKI 与本机入口复核](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#viki-peer-and-desktop-entry-recheck)
 
-原合一安装器可用一次离线增量更新到 `c3b2fcba`，包含六个互通适配器和语音运行依赖，已通过实际安装态应用和回退。[当前合并增量与回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-direct-cumulative-update)
+原合一安装器可用一次离线增量更新到 `71c8708d`，包含互通适配器、语音依赖和视频帧时间修复。已经在隔离 Windows 上应用、逐项核对、验证视频时间回读并回退。[当前合并增量与回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-direct-video-timing)
 
 该安装态应用 Joplin 单文件增量后，可在已有 v3 时只导出选定的 v2，重导冷开保留原笔记本和附件。回退还原前一清单及适配器。[Joplin 选版与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-joplin-selected-version)
 
-在 `c3b2fcba` 安装态，120 页样本的 25 次 PDF 翻页均低于 300 ms。随包视频适配器已连接本机视觉模型识别三张采样帧，帧时间记录修复另有定向源码验证。[PDF 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-pdf-page-turn) · [视频采样与帧时间](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#local-video-sampled-vision-and-pts)
+在 `c3b2fcba` 安装态，120 页样本的 25 次 PDF 翻页均低于 300 ms。Core 已通过知识版本分页定向验收，1 万行知识账本的原生列表性能仍待验。[PDF 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-pdf-page-turn) · [知识分页](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#core-knowledge-ledger-pagination)
 
-同一安装态已将官方 JSON Canvas 改为 v2、导出实物并重导显示。另一场正式宿主冷开读回仍待完成。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-file-return)
+原生安装态已将官方 JSON Canvas 改为 v2、导出实物并重导显示。画布按钮就绪状态已修复并通过前端构建，当前宿主的完整原生冷开读取仍待验。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-file-return)
 
 合一安装器在断网 Windows 沙盒以随包 WebView2 验证 X8。研究的历史引用、当前知识、绑定课时、练习反馈和此前真实本地模型的回答在原生冷开后保持一致。[实装原生冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque) · [真实本地推理及恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-runtime-bridge)
 

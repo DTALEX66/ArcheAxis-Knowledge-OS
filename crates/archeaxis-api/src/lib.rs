@@ -14,6 +14,7 @@ mod failure_log;
 mod format_qualification;
 mod ingest_batches;
 mod ingest_relations;
+mod knowledge_ledger;
 pub mod launch;
 mod layout;
 mod machine_governance;
@@ -277,7 +278,10 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             "/api/v1/knowledge-items/from-transform",
             post(create_knowledge_from_transform),
         )
-        .route("/api/v1/knowledge-items", post(create_knowledge))
+        .route(
+            "/api/v1/knowledge-items",
+            post(create_knowledge).get(knowledge_ledger::list),
+        )
         .route("/api/v1/knowledge-items/:id/v3", get(knowledge_v3))
         .route(
             "/api/v1/knowledge/:id/review/versioned",

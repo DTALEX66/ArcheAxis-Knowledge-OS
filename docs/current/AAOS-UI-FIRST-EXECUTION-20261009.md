@@ -6199,10 +6199,22 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 
 `c3b2fcba` 原生工作区从官方 802 字节样本建立可编辑文档，修改一个文本节点并保存 v2。可见导出操作生成实物 `document.canvas`。五个节点的顺序、几何及一个有向连线全部一致，文件和分组声明保留。实际重导文件后，原生窗口显示修改后的文本与原连线。导出清单固定到所保存的 v2，实物与重导原件 SHA-256 一致，声明中的链接和附件未打开。第二次冷开验证尚未完成。首轮在创建第二份可编辑文档时未找到预期版本，第二轮的进程停止确认误把已退出进程当成脚本失败。第三轮导航后按下可编辑草稿按钮，只收到工作区校验提示，前端没有提交新建调用。该按钮的可点状态与操作所需的工作区就绪状态存在差异。[实物导出](../../.project-local/runs/be268a2d33/integrated-native-canvas-pdf-r2b-1130/artifacts/return/native-canvas-export.canvas) · [编辑及重导回执](../../.project-local/runs/be268a2d33/integrated-native-canvas-pdf-r2b-1130/artifacts/return/native-canvas.json) · [重新验证的提示和调用记录](../../.project-local/runs/be268a2d33/integrated-native-canvas-r3-1130/artifacts/return/native-canvas.json)
 
+第二次同版读取在 `71c8708d` 安装态，通过实际 Core 在一个新工作区重建并核对 R2 的两份完整文档响应、原件绑定、块 ID 和重导文件。重建会话退出 0，随后启动同哈希原生宿主，探针没有在导出视图取得预期标题。原 R2 SQLite 没有搬运。源码 `08be03c5` 将可编辑画布按钮与操作使用的工作区就绪条件对齐。定向用例核过导航状态未保存时不能提交，状态保存后点击一次只创建一次。类型检查和正式前端构建通过，现行标题栏资源的 SHA-256 仍与矢量原件一致。该前端修复尚未内嵌到已验的旧 Windows 宿主。[安装态重建与原生探针](../../.project-local/runs/be268a2d33/integrated-canvas-video-final-r1-1130/artifacts/return/native-canvas-cold.json) · [定向组件验收](../../.project-local/runs/be268a2d33/canvas-working-readiness-1130/artifacts/execution.json) · [正式前端构建](../../.project-local/runs/be268a2d33/976f60c83589/artifacts/frontend-build.json)
+
 <a id="local-video-sampled-vision-and-pts"></a>
 
 ### 2026-11-30 视频本地视觉采样与容器帧时间（J1／X1）
 
 验证从 `c3b2fcba` 清单绑定的精确视频 worker、图像 worker 和 PyAV／Pillow 字节。用固定 9 秒无声工程样本和已冻结的三项预期，本机 LM Studio 的 `qwen2.5-vl-7b-instruct` 实际识别红方形、蓝圆和绿三角。三次响应完整，分别耗时 8.84、4.01、4.01 秒。解码产生三个有容器实际时间的帧，帧 SHA-256 与视觉记录一致。原适配器的观察记录遗漏这三个实际帧时间。该验证使用从安装器提取的 worker 与本机模型，不代表完整媒体识别或安装态视觉资格。前两轮同样本的视觉阶段失败，原因未有同轮明细。[成功回执](../../.project-local/runs/be268a2d33/integrated-vision-local-r3-1130/artifacts/video-vision.json) · [前次回执](../../.project-local/runs/be268a2d33/integrated-vision-local-r2-1130/artifacts/video-vision.json)
 
-源码 `65886b14` 在观察记录保存解码器实际时间和精度，继续保留原采样请求时间。仅有请求位置时继续报告近似。24 项定向验证通过。原合一安装器可一次应用九成员增量到 `71c8708d`，也可在已验 Joplin 目标 `cd0539ad` 上应用单文件视频增量达到同一清单。正式更新器在九个精确受影响成员的独立目录中通过应用和回退。新视频清单尚待 Windows 安装态验证。[定向验证](../../.project-local/runs/be268a2d33/media-video-pts-1130/artifacts/execution.json) · [整合增量](../../.project-local/runs/be268a2d33/integrated-video-timing-direct-delta-1130/artifacts/plan.json) · [视频单文件增量](../../.project-local/runs/be268a2d33/integrated-video-timing-delta-r2-1130/artifacts/plan.json)
+源码 `65886b14` 在观察记录保存解码器实际时间和精度，继续保留原采样请求时间。仅有请求位置时继续报告近似。24 项定向验证通过。原合一安装器可一次应用九成员增量到 `71c8708d`，也可在已验 Joplin 目标 `cd0539ad` 上应用单文件视频增量达到同一清单。正式更新器在九个精确受影响成员的独立目录中通过应用和回退。[定向验证](../../.project-local/runs/be268a2d33/media-video-pts-1130/artifacts/execution.json) · [整合增量](../../.project-local/runs/be268a2d33/integrated-video-timing-direct-delta-1130/artifacts/plan.json) · [视频单文件增量](../../.project-local/runs/be268a2d33/integrated-video-timing-delta-r2-1130/artifacts/plan.json)
+
+<a id="installed-direct-video-timing"></a>
+
+从原合一安装器清单 `f8b5c295` 应用 997,098 字节的九成员增量，目标清单 `71c8708d04064f0df7cee7e903bef1dab27c85827879e79530575997cf247020`。ZIP SHA-256 `8a94a24ef5c21b9f532535d4d350ee04614286129a76f901aae4de8e81835304`。安装态正式 Core 对同一工程视频解码，三张帧的实际时间为 0、3000、6000 ms，源文件、帧摘要、实际时间和观察记录逐项匹配。封存的本机模型响应按已匹配的帧摘要在来宾回环接口回放。沙盒内未运行视觉模型或 ASR。第二个 Core 冷开读回同样的时间及原件、三张衍生帧，视频业务退出 0。正式回退逐项恢复八个原成员、移除新增运行库并恢复原清单。外层因画布冷开探针退出 1，沙盒已关闭。[视频实装回执](../../.project-local/runs/be268a2d33/integrated-canvas-video-final-r1-1130/artifacts/return/video-timing.json) · [实际应用](../../.project-local/runs/be268a2d33/integrated-canvas-video-final-r1-1130/artifacts/return/latest-applied.json) · [实际回退](../../.project-local/runs/be268a2d33/integrated-canvas-video-final-r1-1130/artifacts/return/latest-rollback.json) · [九成员增量 ZIP](../../.project-local/runs/be268a2d33/integrated-video-timing-direct-delta-1130/artifacts/AAOS-Backend-f8b5-to-65886b14-Consolidated-update.zip)
+
+<a id="core-knowledge-ledger-pagination"></a>
+
+### 2026-11-30 Core 知识账本分页（J6）
+
+正式 Core 为既有知识资源增加只读分页，按插入顺序每次读最多 50 个固定知识版本，沿既有逻辑报告当前性。继续查询经过重开仍返回首读范围，后续新增不混入。定向 API 用 53 条记录验证首尾、续页、后续写入、跨库游标和人类／机器权限，子进程与外层均退出 0。现有普通搜索的排序与 20 条上限不变。恢复纪元参与游标作用域，实际恢复后的翻页和原生前端分页尚待验证。1 万行的启动显示、帧率及端到端延时仍须在同候选实际测量。[Core 验收回执](../../.project-local/runs/be268a2d33/core-knowledge-ledger-route-1130/artifacts/execution.json) · [HTTP 合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#evidence-and-knowledge)

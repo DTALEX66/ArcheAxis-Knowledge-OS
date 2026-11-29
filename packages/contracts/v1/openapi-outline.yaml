@@ -900,6 +900,26 @@ paths:
         "201":
           description: Anchor created
   /api/v1/knowledge-items:
+    get:
+      operationId: listKnowledgeLedger
+      x-allowed-actor: human
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            maxLength: 1024
+      responses:
+        "200":
+          description: Up to 50 fixed knowledge-version summaries, the next cursor and snapshot count
+        "400":
+          description: Invalid cursor
+        "403":
+          description: Human principal required
+        "409":
+          description: Cursor belongs to a different or restored workspace, or its boundary is stale
+        "503":
+          description: Knowledge ledger unavailable
     post:
       operationId: createKnowledge
       parameters:
