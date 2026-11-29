@@ -5934,3 +5934,11 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 断网 Windows Sandbox 实装 `eb68c31f`。用安装器自带的 Python 实际调用维护命令，依次应用 T3 累计增量和 Logseq 补包，核对新版 Core 和 Logseq 适配器，并启动新版 Core。随后使用来宾生成的两个回退 ZIP 逆序操作，九个受影响的程序文件恢复到更新前的内容或缺失状态，原清单摘要 `732374df` 恢复。更新与回退前后的独立工作区 SQLite 摘要相同，旧 Core 冷启动仍能按 v1 读回原笔记。三次 Core 正常退出，宿主端退出 0，源码一致，来宾已关闭。回退 ZIP 属于其具体安装实例，本轮实物仅用于隔离来宾。当前资格覆盖离线增量维护与程序回退，合一安装器和 V3 总验收仍待完成。[来宾业务](../../.project-local/runs/be268a2d33/backend-offline-update-installed-r2-1130/artifacts/return/business.json) · [宿主回执](../../.project-local/runs/be268a2d33/backend-offline-update-installed-r2-1130/artifacts/execution.json)
 
 首次总增长复核超出 2 GiB 复核线 183,392 字节，未启动来宾。回收近轮已封存试验的可重建临时数据库和副本 1,937,536 字节，原试验来源、正式回执和保留的目标库经摘要复核。第二次预检、投影和后测均无新增触发，后测可读增量为 2,147,274,888 字节，测量覆盖仍为 PARTIAL。[首次容量回执](../../.project-local/runs/be268a2d33/backend-offline-update-installed-1130/artifacts/portable-storage-receipt.json) · [回收清单](../../.project-local/runs/be268a2d33/offline-owned-test-db-retirement-1130/artifacts/retirement.json) · [实装容量回执](../../.project-local/runs/be268a2d33/backend-offline-update-installed-r2-1130/artifacts/portable-storage-receipt.json)
+
+### 2026-11-29 ODS 重复行及合并区域的原生坐标（J1／X6）
+
+<a id="ods-native-grid-locator"></a>
+
+源码 `ef84d0fb` 以重复范围的首行为单元格定位，累计实际重复行和列，合并区域的覆盖位置也计入列号。保留重复次数、合并跨度和原始缓存值，无需展开空白网格。使用按 ODF 1.3 编写的试验表比较，旧 worker 给出 `r3c1` 和 `r516c2`，修复后分别在 `r1c1` 和 `r4004c3`。合并标题仍在 `r4004c1`。定向缺陷用例先复现失败，修复后 7 个 ODF 相关用例通过。原生缓存值和显示标签可分别读出，公式保持在原件中。[OASIS 表格规范](https://docs.oasis-open.org/office/OpenDocument/v1.3/os/part3-schema/OpenDocument-v1.3-os-part3-schema.html#element-table_covered-table-cell) · [定向通过回执](../../.project-local/runs/be268a2d33/ods-grid-locator-green-1130/artifacts/execution.json) · [位置字段](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#69-ods-grid-locations)
+
+使用已核验的 release Core `f8a0128a`、便携解释器及源码中的正式 NDJSON transport。转换后为 `r4004c3` 创建校验锚点，解析为 CURRENT，旧误报位置返回 400。两次 Core 正常退出，冷开后读回同一位置、原件字节和文档版本，Markdown 导出包含对应正文及定位清单。前三次探针分别修正导入 HTTP 202、执行幂等标识和 transport 接线，保留原有失误回执。最后在同一试验工作区用新请求标识回收已记录的失败任务并完成定向实测。本轮验证源码 worker 与正式 Core，仍待随新版安装器验收。旧转换回执随历史尝试保留。[Core 最终业务](../../.project-local/runs/be268a2d33/ods-grid-core-anchor-r4-1130/artifacts/receipt.json) · [原始失败任务](../../.project-local/runs/be268a2d33/ods-grid-core-anchor-r3-1130/artifacts/receipt.json)
