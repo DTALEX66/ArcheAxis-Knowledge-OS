@@ -6093,4 +6093,20 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 
 <a id="tana-selected-checklist-tif21"></a>
 
-同哈希 `f8a0128a` Core 和已提交的 Tana 适配器在本机隔离库实测。官方样本普通节点 `Book venue` 在第 2 版勾选，第 3 版另修改带日期的任务。冷开明确回送第 2 版，仅原生 `isDone` 一处变化，第 1 版仍原字节。回送 TIF 重新导入并冷开后保留稳定块标识和七条固定版本关系。原件与回送文件通过官方 TIF 类型定义检查，12 项定向测试通过。三文件增量已经核对 Tana 适配器的实装与回退字节，Tana 文件往返业务目前为本机同 Core 证据。Tana 原生 App、同步和全库备份另行验收。[Tana 实际业务](../../.project-local/runs/be268a2d33/tana-checklist-core-r1-1130/artifacts/business.json) · [正式交换合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#47-tana-editable-tif-21)
+同哈希 `f8a0128a` Core 和已提交的 Tana 适配器在本机隔离库实测。官方样本普通节点 `Book venue` 在第 2 版勾选，第 3 版另修改带日期的任务。冷开明确回送第 2 版，仅原生 `isDone` 一处变化，第 1 版仍原字节。回送 TIF 重新导入并冷开后保留稳定块标识和七条固定版本关系。原件与回送文件通过官方 TIF 类型定义检查，12 项定向测试通过。[同 Core 实际业务](../../.project-local/runs/be268a2d33/tana-checklist-core-r1-1130/artifacts/business.json) · [正式交换合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#47-tana-editable-tif-21)
+
+合一候选实装应用 `d2b594ba` 增量后，同一 Windows 来宾从随包交换入口完成官方文件导入、回送 v1 与 v2、重导和冷读。实装回送件的摘要与本机验证件相同，只改变了 `tana-11` 的勾选状态。正式增量回退恢复原 `f8b5c295` 清单和三个程序成员。七次 Core 正常退出。Tana 原生 App、同步和全库备份另行验收。[实装 Tana 文件往返](../../.project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/tana-checklist.json) · [应用与回退](../../.project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/tana-lane.json)
+
+### 2026-11-30 最终合一候选原位升级与独立回退（J6／X2）
+
+<a id="integrated-final-direct-upgrade"></a>
+
+断网 Windows Sandbox 从旧 `7cb31471` 安装器实际原位升级到最终合一安装器 `24f4ba2a…` 和清单 `f8b5c295…`。两者都标为 `0.1.00`，宿主、Core 与构建摘要分别校验。升级前完成正式备份，安装后首启前默认工作区 SQLite 和 CAS 逐字节一致。新版读回固定版资料、最新知识、研究与评估，实际新增第三条 FSRS 复习，同库冷开和独立恢复均读到三条。[旧版安装与备份](../../.project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/baseline.json) · [原位升级与新版恢复](../../.project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/current.json)
+
+卸载新版后再次核对升级后的工作区字节。重装旧构建并恢复升级前备份到独立目录，旧版冷开两条原复习与同一固定资料、研究和评估，新版工作区原样保留。五次 Core 正常退出。客体终态通过，沙盒确认关闭。首次探针误以为冷开不会修改 SQLite 启动元数据。实际差异仅在 `workspace_meta` 和索引各一个物理字节，37 张表和五个业务响应一致。第二轮原宿主汇总遇到 Windows 长路径，失败回执保留，后续独立宿主复核读取原回传并校验两份备份的所有成员，退出 0。验收为隔离安装及独立回退。[客体终态](../../.project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/terminal.json) · [旧版回退](../../.project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/rollback.json) · [独立宿主核对](../../.project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-host-review-r2-1130/artifacts/host-review.json)
+
+### 2026-11-30 Bear 明文笔记的指定版本 TextPack 回送（J3／X6）
+
+<a id="bear-selected-textpack-version"></a>
+
+用同哈希 `f8a0128a` Core、源码适配器及已封存公开 Bear 样本测试。默认 v1 回送仍复现既有 TextPack 字节。保存 v3 后冷开明确选 v2，四个 ZIP 成员中仅 `text.md` 追加一段普通正文，原文本、`#Test-Tag`、附件链接、`info.json` 和两附件的字节保留。用同一客户端正式重导新 TextPack，再次冷开读回新正文、原生 active 状态和两个固定附件关系，原研究引用仍固定指向文档 v2。11 项定向测试通过。单个 TextPack 的备份级标签目录、Bear 原生应用和随包 Bear 新适配器另验。[文件往返与冷读](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/tmp/bear-versioned-return/bear-proof-mx3dtash/business.json) · [正式交换合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#45-bear-backup-and-textpack)

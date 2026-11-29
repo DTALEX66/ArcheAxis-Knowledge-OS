@@ -6,7 +6,9 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 合一安装器在断网 Windows 沙盒以随包 WebView2 验证 X8。研究的历史引用、当前知识、绑定课时、练习反馈和此前真实本地模型的回答在原生冷开后保持一致。[实装原生冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque) · [真实本地推理及恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-runtime-bridge)
 
-同一合一安装器已实测外部实践冷开续做。应用三文件增量后，H5P 已保存的选择可经正式备份恢复并由外部播放器读回，增量可回退至整包原清单。Tana 指定版本的原生勾选状态通过同 Core 文件往返。[实装练习与 H5P](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x7-h5p-resume) · [Tana 文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#tana-selected-checklist-tif21)
+同一合一安装器已实测从旧构建原位升级，卸载时保留升级后的工作区，重装旧版后可独立恢复旧备份。[实装升级与回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-final-direct-upgrade)
+
+同一合一安装器已实测外部实践冷开续做。应用三文件增量后，H5P 已保存的选择可经正式备份恢复并由外部播放器读回，Tana 指定版本的勾选状态经随包入口回送和重导，增量可回退至整包原清单。Bear 指定版本的 TextPack 已在同 Core 验证文件往返。[实装练习与 H5P](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x7-h5p-resume) · [Tana 文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#tana-selected-checklist-tif21) · [Bear 文件往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#bear-selected-textpack-version)
 
 Obsidian 公开样本在同候选原生资料页通过标签排序、层级和平面切换、父子筛选，冷开后两份固定文档、原件及导出相同。[标签面板验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-obsidian-tags-native)
 

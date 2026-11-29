@@ -1,8 +1,9 @@
-"""Import a Bear backup and return a selected plain note as a TextPack v2 file."""
+"""Import Bear backup or TextPack notes and return a selected note version."""
 
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 from io import BytesIO
 import json
 import ntpath
@@ -35,7 +36,8 @@ LOSSES = (
     "Only active, unencrypted Markdown notes become documents. Archived, trashed and encrypted notes remain in the original backup and status index.",
     "The tag view projects declared backup tags found in ordinary Markdown text. Other tag forms remain in the source.",
     "Local asset links resolve within their own note package. External links and unreferenced assets are not fetched.",
-    "TextPack export returns the original selected note. Bear restore, synchronization and edited writeback are outside this operation.",
+    "TextPack return preserves the original members. A later version may append one plain paragraph without modifying existing Markdown.",
+    "A standalone TextPack retains inline tags but carries no backup tag catalogue. Whole-backup restoration and synchronization are outside this route.",
 )
 
 
@@ -156,7 +158,7 @@ def markdown_facts(text, known_tags):
     return tags, targets
 
 
-def backup_profile(raw):
+def backup_profile(raw, *, textpack=False):
     files = archive_members(raw)
     packages = {}
     roots = set()
@@ -173,6 +175,9 @@ def backup_profile(raw):
             break
     if not 1 <= len(packages) <= MAX_NOTES or len(roots) != 1:
         raise ValueError("select a Bear backup with one TextBundle folder layout")
+    if textpack:
+        if len(packages) != 1 or roots != {""} or len(next(iter(packages.values()))) != len(files):
+            raise ValueError("select one Bear TextPack with a top-level TextBundle")
     catalog = tag_catalog(files, roots.pop())
     notes = {}
     for path, members in packages.items():
@@ -189,6 +194,8 @@ def backup_profile(raw):
         if not flags["encrypted"] and "encryptedData" in native:
             raise ValueError("Bear note encryption fields disagree")
         state = next((name for name in ("encrypted", "trashed", "archived") if flags[name]), "active")
+        if textpack and state != "active":
+            raise ValueError("select an active Bear TextPack")
         safe_native = {name: native[name] for name in
                        ("creationDate", "modificationDate", "archivedDate", "trashedDate", "pinnedDate")
                        if name in native}
@@ -228,11 +235,12 @@ def save(call, archive, key, source, title, attrs, content):
 
 
 def import_backup(call, path):
-    if path.suffix.lower() != ".bear2bk":
-        raise ValueError("select one native .bear2bk backup")
+    kind = path.suffix.lower()
+    if kind not in {".bear2bk", ".textpack"}:
+        raise ValueError("select a native .bear2bk backup or .textpack note")
     with path.open("rb") as stream:
         raw = stream.read(MAX_ARCHIVE + 1)
-    notes, catalog = backup_profile(raw)
+    notes, catalog = backup_profile(raw, textpack=kind == ".textpack")
     archive = store(call, path.name, raw)
     records, receipt = [], {}
     for member, note in notes.items():
@@ -281,28 +289,67 @@ def import_backup(call, path):
     return {"schema": SCHEMA, "backup": archive, "index": index, "notes": receipt, "views": views, "losses": LOSSES}
 
 
-def export_note(call, document_id, output):
+def selected_markdown(initial, selected, note):
+    if any(initial[name] != selected[name] for name in ("title", "source_id", "source_revision")):
+        raise ValueError("select a version of the same Bear note")
+    original = note["members"]["text.md"]
+    editor = deepcopy(selected["editor_json"])
+    try:
+        [block] = editor["content"]
+        [item] = block["content"]
+        text = item["text"]
+        item["text"] = note["text"]
+    except (KeyError, ValueError, TypeError) as error:
+        raise ValueError("Bear writeback requires the original note block") from error
+    if encoded(editor) != encoded(initial["editor_json"]) or not isinstance(text, str):
+        raise ValueError("Bear writeback keeps the original metadata and note block")
+    if text == note["text"]:
+        return original
+    before = note["text"]
+    separator = "\n" if before.endswith("\n") else "\n\n"
+    prefix = before + separator
+    if not text.startswith(prefix):
+        raise ValueError("Bear writeback can only append one plain paragraph")
+    paragraph = text.removeprefix(prefix)
+    if (not paragraph or paragraph.strip() != paragraph or any(char in paragraph for char in "\r\n#[]")
+            or any(ord(char) < 32 for char in paragraph)):
+        raise ValueError("Bear writeback can only append one plain paragraph")
+    tokens = MARKDOWN.parse(paragraph)
+    if ([token.type for token in tokens] != ["paragraph_open", "inline", "paragraph_close"]
+            or any(token.type != "text" for token in tokens[1].children or [])
+            or MARKDOWN.render(text) != MARKDOWN.render(before) + MARKDOWN.render(paragraph)):
+        raise ValueError("Bear writeback can only append one plain paragraph")
+    result = original + (separator + paragraph).encode("utf-8")
+    if len(result) > MAX_TEXT:
+        raise ValueError("edited Bear Markdown exceeds 256 KiB")
+    return result
+
+
+def export_note(call, document_id, output, version=1):
     if output.suffix.lower() != ".textpack":
         raise ValueError("choose a new .textpack file")
-    route = DOCUMENTS + "/" + quote(document_id, safe="") + "/versions/1"
-    version = call("GET", route)
-    marker = version["editor_json"].get("attrs", {}).get("bear_note", {})
+    if version < 1:
+        raise ValueError("select a positive Bear note version")
+    route = DOCUMENTS + "/" + quote(document_id, safe="") + "/versions/"
+    initial = call("GET", route + "1")
+    marker = initial["editor_json"].get("attrs", {}).get("bear_note", {})
     if marker.get("schema") != SCHEMA or marker.get("state") != "active":
-        raise ValueError("select an active note imported from a Bear backup")
+        raise ValueError("select an active note imported from Bear")
     archive = marker["backup"]
     notes, _ = backup_profile(original_bytes(call, archive["source_id"], archive["sha256"]))
     member = marker["member"]
     note = notes[member]
     members = note["members"]
     if (note["id"] != marker["native_id"] or note["state"] != "active"
-            or version["source_revision"] != digest(members["text.md"])
-            or original_bytes(call, version["source_id"], version["source_revision"]) != members["text.md"]):
+            or initial["source_revision"] != digest(members["text.md"])
+            or original_bytes(call, initial["source_id"], initial["source_revision"]) != members["text.md"]):
         raise ValueError("the Core document does not match the original Bear TextBundle")
+    body = members["text.md"] if version == 1 else selected_markdown(initial, call("GET", route + str(version)), note)
     root = PurePosixPath(member).name
     bundle = BytesIO()
     with ZipFile(bundle, "w", compression=ZIP_DEFLATED) as target:
         for name, data in members.items():
-            target.writestr(ZipInfo(root + "/" + name), data, compress_type=ZIP_DEFLATED)
+            target.writestr(ZipInfo(root + "/" + name), body if name == "text.md" else data, compress_type=ZIP_DEFLATED)
     raw = bundle.getvalue()
     with output.open("xb") as stream:
         try:
@@ -311,7 +358,7 @@ def export_note(call, document_id, output):
             stream.close()
             output.unlink(missing_ok=True)
             raise
-    return {"schema": SCHEMA, "document_id": document_id, "version": 1, "member": member,
+    return {"schema": SCHEMA, "document_id": document_id, "version": version, "member": member,
             "sha256": digest(raw), "textpack_members": len(members), "losses": LOSSES}
 
 
@@ -323,6 +370,7 @@ def main(argv=None, *, session=None):
     incoming.add_argument("backup", type=Path)
     outgoing = actions.add_parser("export")
     outgoing.add_argument("--document", required=True, help="imported active Bear note ID")
+    outgoing.add_argument("--version", type=int, default=1, help="fixed note version (default: original)")
     outgoing.add_argument("--output", required=True, type=Path, help="new .textpack file")
     args = cli.parse_args(argv)
     if not args.core:
@@ -336,7 +384,7 @@ def main(argv=None, *, session=None):
 
     try:
         result = (import_backup(call, args.backup) if args.action == "import"
-                  else export_note(call, args.document, args.output))
+                  else export_note(call, args.document, args.output, args.version))
     except (OSError, ValueError, TypeError, AttributeError, KeyError, RuntimeError, BadZipFile) as error:
         print(str(error), file=sys.stderr)
         return 1

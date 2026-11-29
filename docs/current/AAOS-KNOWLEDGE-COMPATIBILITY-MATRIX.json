@@ -719,6 +719,20 @@
       "qualification": "The installed launcher imported, exported v2 after a v3 save, and reimported the byte-identical official CLI re-export. The installed Core reopened the fixed block reference in a research note and its Markdown manifest."
     },
     {
+      "id": "tana_installed_selected_checklist_tif21",
+      "kind": "INSTALLED_TANA_SELECTED_TIF_CHECKLIST_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/tana-checklist.json",
+      "sha256": "92ccb97da0195b9e3c0813816deebf0dbff7e34897a242ca5454f8d2e5e00236",
+      "qualification": "The 0.1.00 integrated installer with the d2b594ba update returned the original version byte for byte and selected version 2 with one native checkbox change while version 3 also existed. Reimport and cold read retained seven fixed typed edges. Tana runtime and sync were not exercised."
+    },
+    {
+      "id": "bear_selected_textpack_version_core_return",
+      "kind": "BEAR_SELECTED_TEXT_PACK_CORE_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/release-integrated-tools-1130/tmp/bear-versioned-return/bear-proof-mx3dtash/business.json",
+      "sha256": "1e8fbee37d303430c5370bf75750102c121d939dd0c864df4f2693578da806b9",
+      "qualification": "The exact f8a0128a Core paired with the source adapter verified a version 2 one-paragraph edit, original v1 output, only text.md changed, and cold reimport with identical attachments and the original fixed research reference. The new adapter was observed at source level."
+    },
+    {
       "id": "windows_7bca_four_exchange_cli_and_cold_reopen",
       "kind": "INSTALLED_RUNTIME_7BCA_FOUR_EXCHANGE_CLIENTS",
       "receipt": ".project-local/runs/be268a2d33/installed-7bca-exchange-1128/artifacts/guest-receipts/installed-business.json",
@@ -6327,7 +6341,7 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "正式备份/导出和标签结构待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. The source client imports a fixed Bear backup and returns a selected note as an original-member TextPack v2.",
+      "route_qualification": "PARTIAL. The source client imports a Bear backup and returns a TextPack v2 with original members or one appended plain paragraph from the selected version. Same-Core reimport retained both attachments, native active state and the inline tag in Markdown.",
       "source_version": {
         "application_version": null,
         "application_observation": "Native backup fixture consumed. Bear application not exercised.",
@@ -6697,7 +6711,7 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "对象/标签/导出接口待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. Official editable TIF 2.1 hierarchy, checklist state, typed links and bounded leaf text return reached the Windows Core.",
+      "route_qualification": "PARTIAL. Official editable TIF 2.1 hierarchy, typed links and bounded leaf text return reached the Windows Core. The 0.1.00 installation plus d2b594ba separately verified selected native checklist return and cold reimport.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official example and TypeScript declarations used. Tana application runtime not observed.",
@@ -6706,8 +6720,8 @@
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "Exact adapter source and Windows 6932 Release Core. Source-level acceptance. Isolated Windows e389 installation plus the exact 7bca runtime update also observed within windows_7bca_four_exchange_cli_and_cold_reopen."
+        "release_label": "0.1.00",
+        "qualification": "The exact d2b594ba update to the 0.1.00 integrated installation verified Tana native checklist file return. The prior 6932 source-level and e389/7bca installed receipts retain their bounded leaf text and original file coverage."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [

@@ -1,6 +1,7 @@
 """Regression tests for bounded Bear backup and per-note TextPack exchange."""
 
 import base64
+from copy import deepcopy
 from io import BytesIO
 import json
 from zipfile import ZipFile
@@ -46,6 +47,7 @@ def test_native_duplicate_ids_have_distinct_notes_and_per_note_assets(tmp_path):
     path.write_bytes(backup(files))
     sources = {}
     docs = {}
+    revisions = {}
 
     def call(method, route, body=None):
         if method == "POST" and route.endswith("/imports"):
@@ -61,7 +63,8 @@ def test_native_duplicate_ids_have_distinct_notes_and_per_note_assets(tmp_path):
         if route.endswith("/original"):
             sha = route.split("/")[-2]
             return {"sha256": sha, "content_base64": base64.b64encode(sources[sha]).decode()}
-        return docs[route.split("/")[-3]]
+        identifier, _, version = route.split("/")[-3:]
+        return docs[identifier] if version == "1" else revisions[int(version)]
 
     report = exchange.import_backup(call, path)
     assert exchange.import_backup(call, path) == report
@@ -84,6 +87,26 @@ def test_native_duplicate_ids_have_distinct_notes_and_per_note_assets(tmp_path):
         }
     with pytest.raises(FileExistsError):
         exchange.export_note(call, first["document_id"], output)
+
+    revisions[2] = deepcopy(docs[first["document_id"]])
+    revisions[2]["editor_json"]["content"][0]["content"][0]["text"] += "\nA plain change."
+    revised = tmp_path / "changed.textpack"
+    assert exchange.export_note(call, first["document_id"], revised, 2)["version"] == 2
+    reopened, = exchange.import_backup(call, revised)["notes"].values()
+    assert reopened["document_id"] != first["document_id"]
+    assert reopened["attachment_paths"] == first["attachment_paths"]
+    assert reopened["native_id"] == first["native_id"] and reopened["state"] == first["state"]
+    with ZipFile(revised) as after, ZipFile(output) as before:
+        assert after.namelist() == before.namelist()
+        for name in after.namelist():
+            suffix = b"\nA plain change." if name.endswith("/text.md") else b""
+            assert after.read(name) == before.read(name) + suffix
+
+    revisions[2]["editor_json"]["attrs"]["bear_note"]["state"] = "trashed"
+    blocked = tmp_path / "blocked.textpack"
+    with pytest.raises(ValueError, match="metadata"):
+        exchange.export_note(call, first["document_id"], blocked, 2)
+    assert not blocked.exists()
 
 
 def test_tag_and_asset_parsing_excludes_literal_code_and_external_links():
@@ -113,3 +136,15 @@ def test_ciphertext_metadata_cannot_trigger_plain_note_projection():
     files["Example.bear2bk/Locked.textbundle/info.json"] = header("secret", encryptedData="opaque")
     with pytest.raises(ValueError, match="encryption fields disagree"):
         exchange.backup_profile(backup(files))
+
+
+@pytest.mark.parametrize("addition", ["#Tag", "[[Link]]", "*formatted*", "- list", "A\n\nSecond paragraph"])
+def test_nonplain_return_additions_refused(addition):
+    notes, _ = exchange.backup_profile(backup(fixture()))
+    first = next(iter(notes.values()))
+    initial = {"title": first["title"], "source_id": "s", "source_revision": "r",
+               "editor_json": {"content": [{"content": [{"text": first["text"]}]}]}}
+    selected = deepcopy(initial)
+    selected["editor_json"]["content"][0]["content"][0]["text"] += "\n" + addition
+    with pytest.raises(ValueError, match="plain paragraph"):
+        exchange.selected_markdown(initial, selected, first)

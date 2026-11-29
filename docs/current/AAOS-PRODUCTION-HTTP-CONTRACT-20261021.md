@@ -1425,9 +1425,11 @@ Choose a local Bear `.bear2bk` archive. The client preserves the full archive, p
 ```powershell
 python -m scripts.ingest.bear_exchange --core http://127.0.0.1:42127 import .\Backup.bear2bk
 python -m scripts.ingest.bear_exchange --core http://127.0.0.1:42127 export --document $BearNoteId --output .\NoteCopy.textpack
+start-backend.cmd exchange --workspace $WorkspaceDb bear export --document $BearNoteId --version 2 --output .\NoteV2.textpack
+start-backend.cmd exchange --workspace $WorkspaceDb bear import .\NoteV2.textpack
 ```
 
-Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange bear`. Export makes a new TextPack v2 from the selected note's original Markdown, metadata and attachments. Edited notes can use the ordinary AAOS document exporter. Bear application restore and encrypted recovery have separate acceptance. [Windows sample evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#bear-backup-exchange)
+Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange bear`. Export without a version or with version 1 returns the original note's Markdown, metadata and attachments as a new TextPack v2. A fixed later version can append one plain paragraph to the original Markdown. The remaining members stay byte-identical. Import can also read one active Bear TextPack. A standalone note retains inline tags in its Markdown. The backup-level tag catalogue remains in the original backup. Bear application restore and encrypted recovery have separate acceptance. [Original sample](AAOS-UI-FIRST-EXECUTION-20261009.md#bear-backup-exchange) · [Selected version return](AAOS-UI-FIRST-EXECUTION-20261009.md#bear-selected-textpack-version)
 
 ## 46. RemNote JSON profile
 
