@@ -748,6 +748,13 @@
       "qualification": "A source adapter with the exact retained release Core preserved the native 12,170-byte PNG as a fixed Source and linked it to the native asset block. A cold reopen read the backlink and identical original bytes. Reimport preserved identity, and the default EDN-only write payloads remained identical."
     },
     {
+      "id": "trilium_v0107_native_included_pdf",
+      "kind": "TRILIUM_NATIVE_INCLUDED_PDF_FIXED_SOURCE_COLD_READ",
+      "receipt": ".project-local/runs/be268a2d33/trilium-native-pdf-1130/formal-import/core-proof-plvjp5cl/business.json",
+      "sha256": "04252f0285ec40ac4f5d9883a150ba654ad0b98516ec4cadbfc4a8d4836a94ad",
+      "qualification": "The ordinary Trilium import entry preserved ordered note text and a fixed native PDF Source from the official v0.107.0 demo. A retained release Core cold-read the selected version and exact original files. Version 1 returned the original archive byte for byte. Plain-list request, identity, and edited archive equivalence was checked separately."
+    },
+    {
       "id": "logseq_db_migrated_png_installed",
       "kind": "INSTALLED_LOGSEQ_NATIVE_ASSET_FIXED_SOURCE_COLD_READ",
       "receipt": ".project-local/runs/be268a2d33/ledger-installed-logseq-native-assets-r1-1130/artifacts/return/logseq-native-assets.json",
@@ -4566,7 +4573,7 @@
       "inherited_stage": "K4",
       "inherited_route": "笔记/属性/关系/脚本保全待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. A selected plain HTML list from the official format-version 2 ZIP is editable and was returned to Trilium 0.107.0 through local ETAPI. General notes, tags, links and scripts have separate acceptance.",
+      "route_qualification": "PARTIAL. A selected plain HTML list from the official format-version 2 ZIP is editable and was returned to Trilium 0.107.0 through local ETAPI. The source adapter and retained Core also cold-read one native PDF inclusion and original files. General notes, tags, links and scripts have separate acceptance.",
       "source_version": {
         "application_version": "0.107.0",
         "application_observation": "Official portable Windows application, fresh localhost-only workspace. ETAPI read the original and edited notes under separate parents.",

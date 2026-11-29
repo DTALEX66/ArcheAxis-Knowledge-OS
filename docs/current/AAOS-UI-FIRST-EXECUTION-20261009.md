@@ -6312,3 +6312,13 @@ OpenViking 已连通，项目的 Git peer 可实际读取 `aaos_frontend_constra
 隔离的本机回环转发仅用既有本地模型与原公开材料做一次真实请求。封存回包 2,824 字节，SHA-256 `0dd934acef078976acccc2ab7a3c4383796e1a1a129770715a2cd7865ffef058`。模型报告 `stop`，实际 `FINISH` 标记以两个反引号开始、三个结束，JSON 紧随其后。原整串经正式 Worker 返回 `INVALID_RESPONSE`。固定版本上游的完成态标记恢复提取同一正文，离线交给原 Worker 返回 `CANDIDATE`，题干、四个选项与公开材料支持的答案 B 一致。原真实失败保留，离线对照期间未调用模型。[捕获时的正式路径](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r3b-capture-1130/artifacts/formal-deeptutor-real.json) · [原字节与 Worker 对照](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r3b-offline-1130/artifacts/captured-donor-replay.json)
 
 Core 在该接口上为已完成的 `stop` 回包接通供体的有限 `FINISH` 恢复。原模型回复和摘要保留，回放只用提取后的正文，严格 JSON 与题目校验沿用同一 Worker。定向真实 Worker 集成测试覆盖观察到的标记形态及核定、评分，退出 0。固定回包的实际候选和真实模型复验另记。[定向验收](../../.project-local/runs/be268a2d33/deeptutor-completed-label-targeted-1130/artifacts/execution.json)
+
+新版 release Core `4be51f87` 用已封存的同一份真实回包经过正式接口完成候选生成、隔离测试角色核定 B、正式评分及冷读，无新增模型调用。随后唯一实时复验取得同一主题的另一份回复，报告 `stop` 且 JSON 被 Markdown 围栏整体包裹，正式接口仍返回 422。冷读保留失败及材料版本。两条结果分开登记，没有取得改动后的实时通过。[固定回包整链](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r3b-fixed-chain-1130/artifacts/formal-deeptutor-real.json) · [真实复验](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r4-compact-live-1130/artifacts/first-turn.json) · [冷读失败状态](../../.project-local/runs/be268a2d33/integrated-deeptutor-real-r4-compact-cold-1130/artifacts/cold-failure.json)
+
+<a id="trilium-native-included-pdf"></a>
+
+### 2026-11-30 Trilium 原生 PDF 关联与可读正文（J3／X6）
+
+Trilium 官方 v0.107.0 演示 ZIP（原导出器标注 0.106.1）中的所选 HTML 使用 `includeNoteLink` 指向直接归档子项。普通 `trilium import ... --member` 在已有纯列表路径之外接入这一形态，用 ZIP 关系与 HTML 原生标记定位 PDF。原 ZIP、HTML 和 49,359 字节 PDF 作为独立原件保留，正文投影按原顺序有五块，PDF 在其原位置投影且固定到对应 Source。脚本与样式留在原 HTML。
+
+真实 release Core 可保存 v2，冷开后仍按 v1 读回固定关系和原 PDF，并从选定 v1 回送逐字节一致的原 ZIP。重复导入保留对象。已有普通列表的接口调用、请求载荷、文档 ID 和 v2 导出的 ZIP 在旧／新版对照一致。当前提交沿仓库 LF 规则保存同一文本。此范围覆盖正式导入命令与原件读回，新安装态和 Trilium 应用侧 PDF 交互按各自回执验收。[真实 Core 与原件回执](../../.project-local/runs/be268a2d33/trilium-native-pdf-1130/formal-import/core-proof-plvjp5cl/business.json)
