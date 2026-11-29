@@ -6112,3 +6112,11 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 用同哈希 `f8a0128a` Core、源码适配器及已封存公开 Bear 样本测试。默认 v1 回送仍复现既有 TextPack 字节。保存 v3 后冷开明确选 v2，四个 ZIP 成员中仅 `text.md` 追加一段普通正文，原文本、`#Test-Tag`、附件链接、`info.json` 和两附件的字节保留。用同一客户端正式重导新 TextPack，再次冷开读回新正文、原生 active 状态和两个固定附件关系，原研究引用仍固定指向文档 v2。11 项定向测试通过。独立 TextPack 保留正文标签，备份级标签目录仍在原备份中。Bear 原生应用另验。[文件往返与冷读](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/tmp/bear-versioned-return/bear-proof-mx3dtash/business.json) · [正式交换合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#45-bear-backup-and-textpack)
 
 将合一安装器先更新到 `d2b594ba`，再应用 937,182 字节的 Bear 单文件增量，到达清单 `a9809bba79fb6ece322d014ccb95d6f517ebf0f13b49550d5f17b60541d4acf6`。随包 Python 和正式 Core 实测冷开选 v2、v1 默认回送、重导及附件 CAS 读回，确认原研究仍固定到 v2。实际归档用提交的 LF 字节，比源码原型只差四个 CRLF。回退恢复 `d2b594ba` 和原 Bear 适配器，宿主退出 0，沙盒已关闭。[Bear 离线增量](../../.project-local/runs/be268a2d33/integrated-bear-delta-1130/artifacts/AAOS-Backend-d2b5-to-20b70290-Bear-update.zip) · [实装业务](../../.project-local/runs/be268a2d33/integrated-bear-installed-r1-1130/artifacts/return/bear-textpack.json) · [回退](../../.project-local/runs/be268a2d33/integrated-bear-installed-r1-1130/artifacts/return/bear-rollback.json) · [执行](../../.project-local/runs/be268a2d33/integrated-bear-installed-r1-1130/artifacts/execution.json)
+
+### 2026-11-30 同候选 HTML 提供方版本替换和协议拒绝（J5／X2）
+
+<a id="integrated-html-provider-version-hello"></a>
+
+使用合一 NSIS 已保留的 `f8b5c295` 运行文件、正式 Launcher 和 `f8a0128a` Core。一份已封存 HTML 原件仅导入一次，用真实历史提供方 `0.1.0`、当前 `0.1.1` 和回退 `0.1.0` 分别转换。各次正文和结构摘要与既有实装结果一致。每次损失回执保留本次版本和原件绑定，可独立冷读。保留的运行文件子集缺少完整安装清单中的 Trafilatura，本次记录 `missing_dependency`，使用与旧实装相同的标准库回退。损失回执反映两次回退原因的差异。[版本升降与冷读](../../.project-local/runs/be268a2d33/integrated-final-x2-provider-r2-1130/artifacts/x2-html-provider.json)
+
+以独立实验 sidecar 只改变真实 transport 首个握手的 `protocol.major` 为 2。正式 Core 首次握手即以 `incompatible worker hello` 终止，三类产物读取均为 404，转换处理没有启动。回到正式 Launcher 后冷读同一原件和四个作业，含命名失败与三次成功的固定产物。五个 Core 正常退出，组件、原件和旧回执摘要不变。首轮探针误判错误字段的结构，保留失败回执。本项为同哈希组件级验证，整包升级资格沿独立的实装回执。[未知版本握手](../../.project-local/runs/be268a2d33/integrated-final-x2-provider-r2-1130/artifacts/unknown-major-hello.json) · [正式退出与源码一致性](../../.project-local/runs/be268a2d33/integrated-final-x2-provider-r2-1130/artifacts/execution.json) · [原探针](../../.project-local/runs/be268a2d33/integrated-final-x2-provider-r1-1130/artifacts/x2-html-provider.json)

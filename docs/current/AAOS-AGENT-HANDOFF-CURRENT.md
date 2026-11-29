@@ -16,6 +16,8 @@ Windows `0.1.00` 单一安装器包含已核融合宿主和六层后端更新的
 
 保留新版 08 页未提交草稿时，旧 Core 拒绝读取该工作状态。回退沿升级前的独立恢复库验证，正向库供新版续做。[真实回退边界](AAOS-UI-FIRST-EXECUTION-20261009.md#practice-draft-rollback-boundary)
 
+合一安装器同哈希运行组件实测 HTML 提供方版本升降，未知协议主版本在握手拒绝，原件和三项既有转换产物均可冷读。[HTML 提供方升降与失败保全](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-html-provider-version-hello)
+
 思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
 
 研究稿的原文链接、固定引证及课件生成器停用后的保留范围见[研究与课程业务回执](AAOS-UI-FIRST-EXECUTION-20261009.md#research-links-and-retained-course)。
