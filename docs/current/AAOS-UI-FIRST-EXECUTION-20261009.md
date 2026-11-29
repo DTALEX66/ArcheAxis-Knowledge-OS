@@ -5891,4 +5891,10 @@ Craft 的公开 Books 集合按 v1、v2 返回两份 CSV。独立 CSV 解码核�
 
 实际 release Core 将已有 T3 v2 练习导出，在卸载 T3 的独立工作区导入时返回 HTTP 400。导入错误地沿用了新建练习的模板准入。两次隔离会话均正常退出。[修复前的实际 Core 回执](../../.project-local/runs/be268a2d33/portable-t3-package-before-1129/artifacts/receipt.json)
 
-Core 源码现将已保存模板和包来源信息一并写入首个文档版本。定向回归在两个 SQLite 工作区通过，验证停用状态下导入 T3 v2、原正文及指纹一致、编辑后保留定义、重复导入返回首次回执、重开后读取两个版本。直接新建仍执行目标端模板准入。包中的外部模板引用即使与本地 ID 相同也拒绝导入，含此类依赖的练习应随工作区完整备份转移。第一次测试编译误用了 `Package::clone`，修正后使用实际 JSON 序列化往返，定向测试退出 0，源码一致。新版 release Core HTTP 和安装态复测待完成。[修复后的定向回归](../../.project-local/runs/be268a2d33/portable-t3-focused-r2-1129/artifacts/execution.json)
+Core 源码现将已保存模板和包来源信息一并写入首个文档版本。定向回归在两个 SQLite 工作区通过，验证停用状态下导入 T3 v2、原正文及指纹一致、编辑后保留定义、重复导入返回首次回执、重开后读取两个版本。直接新建仍执行目标端模板准入。包中的外部模板引用即使与本地 ID 相同也拒绝导入，含此类依赖的练习应随工作区完整备份转移。第一次测试编译误用了 `Package::clone`，修正后使用实际 JSON 序列化往返，定向测试退出 0，源码一致。[修复后的定向回归](../../.project-local/runs/be268a2d33/portable-t3-focused-r2-1129/artifacts/execution.json)
+
+从干净提交 `f697f43a` 编译 release Core，实际产物 SHA-256 `f8a0128ab1da95ec5d5ed84498d6abd8108d7ac12d01d085aa03ec2bbfc0bf58`。复用已验的后端 worker 配置，运行两个隔离库。卸载模板的目标库对普通新建返回 HTTP 400，对已有练习包返回 HTTP 201。模板定义、原正文和内容摘要一致，首版保留来源。编辑生成 v2，重提同一包返回原 v1 回执。冷开后两版正文和模板卸载状态一致。三次 Core 会话正常退出，执行与编译均核对源码一致。[实际 HTTP](../../.project-local/runs/be268a2d33/t3-release-http-1130/artifacts/receipt.json) · [release 构建](../../.project-local/runs/be268a2d33/t3-release-core-1130/artifacts/execution.json)
+
+<a id="portable-template-core-rollback"></a>
+
+将已关闭的目标测试库复制到另一个独立目录，分别由旧 `a0d0771b` 与新 `f8a0128a` Core 打开。两个进程都经 HTTP 读回 v1、v2 的固定指纹、T3 v2 定义、导入来源和卸载状态，均正常退出，原测试库摘要不变。旧 Core 的历史验收文件仍保留原摘要。本次核对的是 Core 层切回与返升，整包安装态待验。产前计量的可读增量为 2,210,331,397 字节，超过 2 GiB 复核线，未推进整包装配。[回退读回](../../.project-local/runs/be268a2d33/t3-release-rollback-1130/artifacts/receipt.json) · [旧 Core 哈希复核](../../.project-local/runs/be268a2d33/t3-release-pre-1130/artifacts/cache-alias-receipt.json) · [容量复核](../../.project-local/runs/be268a2d33/t3-release-pre-1130/artifacts/storage.json)
