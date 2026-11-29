@@ -5898,3 +5898,13 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 <a id="portable-template-core-rollback"></a>
 
 将已关闭的目标测试库复制到另一个独立目录，分别由旧 `a0d0771b` 与新 `f8a0128a` Core 打开。两个进程都经 HTTP 读回 v1、v2 的固定指纹、T3 v2 定义、导入来源和卸载状态，均正常退出，原测试库摘要不变。旧 Core 的历史验收文件仍保留原摘要。本次核对的是 Core 层切回与返升，整包安装态待验。产前计量的可读增量为 2,210,331,397 字节，超过 2 GiB 复核线，未推进整包装配。[回退读回](../../.project-local/runs/be268a2d33/t3-release-rollback-1130/artifacts/receipt.json) · [旧 Core 哈希复核](../../.project-local/runs/be268a2d33/t3-release-pre-1130/artifacts/cache-alias-receipt.json) · [容量复核](../../.project-local/runs/be268a2d33/t3-release-pre-1130/artifacts/storage.json)
+
+### 2026-11-29 T3 便携导入与正式备份恢复的安装态验证（J5／J6）
+
+<a id="installed-portable-template-history"></a>
+
+在断网 Windows Sandbox 实装已验的 `eb68c31f` NSIS，应用以该安装清单为基线的 `f697f43a` 累计增量。增量为 8,537,538 字节，SHA-256 `2c08307495c0ea43c4c8c9b1d540edaef64a48b4d1b007e0dcf508c61b2591ec`。目标清单含 17,878 个成员，实际安装目录逐项校验八个差异文件、宿主和新版 Core。仍使用原版安装器及增量，未生成合一安装器。[累计增量 ZIP](../../.project-local/runs/be268a2d33/installed-t3-f697-r1/artifacts/inputs/AAOS-Backend-Windows-x64-eb68-to-f697f43a-update.zip) · [原版安装回执](#windows-current-eb68c31f-setup)
+
+在实际安装的 Core 中，卸载模板后新建请求返回 400，旧练习包导入返回 201。使用同一练习的原文及指纹核对导入，改存 v2 后生成正式备份，预览通过，再经维护入口恢复到独立目录。冷开读回两版正文、T3 v2 定义、包来源和卸载状态，恢复纪元更新。三次 Core 正常退出，Sandbox 已关闭。[来宾业务回执](../../.project-local/runs/be268a2d33/installed-t3-f697-r1/artifacts/return/business.json)
+
+来宾原始业务为 PASS。宿主原始退出码为 1，原因是将两个独立新建文档的指纹相互比较，缺省块 ID 会按文档身份生成。保留该失败，然后用原来宾终态、探针摘要、安装器、八项差异、清单及来宾关闭状态独立对账，退出 0。执行前回收本轮四个可重建的测试和链接输出，涉及 81,110,528 字节的路径计量。产前、投影和产后均无新增增长触发，产后可读增量 2,140,497,632 字节，整体测量仍为 PARTIAL。[原始宿主记录](../../.project-local/runs/be268a2d33/installed-t3-f697-r1/artifacts/execution.json) · [独立对账](../../.project-local/runs/be268a2d33/installed-t3-f697-reconcile/artifacts/reconciled.json) · [容量回执](../../.project-local/runs/be268a2d33/installed-t3-f697-r1/artifacts/portable-storage-receipt.json) · [临时文件清单](../../.project-local/runs/be268a2d33/t3-build-temporaries-1130/artifacts/retirement.json)

@@ -6,7 +6,7 @@
 
 Owner 确认的纠错、真实复测和独立样本已在当前 Windows 候选经正式备份及独立恢复冷开读回。恢复前的复测授权被正式接口拒绝。[安装态纠错恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-owner-retest-restore)
 
-便携文档包在实际新版 Core 导入停用模板的工作区后，保留原定义和正文。独立数据库副本先回到旧 Core，再切回新版，两版正文均可读回。整包安装态复测待完成。[模板文档往返](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#portable-template-history)
+T3 便携文档包在 `eb68c31f` 的断网隔离安装应用 `f697f43a` 累计增量后通过实测。卸载模板的工作区仍可导入已有练习，正式备份恢复可读回原版与后续编辑版。[实装与恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-portable-template-history) · [Core 回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#portable-template-core-rollback)
 
 同一知识修订已由正式 MCP 与 Windows 原生学习工作区消费，并通过冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [原生课时与学习题](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-successor-course-question-7cb) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
 
