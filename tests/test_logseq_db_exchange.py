@@ -1,6 +1,7 @@
 """Regressions for the scoped Logseq DB Build EDN adapter."""
 
 import base64
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -56,15 +57,17 @@ def test_unverified_profile_or_uuid_syntax_refused(raw):
         exchange.graph_plan(raw)
 
 
-def test_edn_source_retry_relations_and_unchanged_return(tmp_path):
+def test_edn_source_retry_relations_and_fixed_version_return(tmp_path):
     incoming = tmp_path / "graph.edn"
-    incoming.write_bytes(SOURCE)
-    sha = exchange.digest(SOURCE)
+    original = b"\xef\xbb\xbf; \"Nested\" stays in this comment\r\n" + SOURCE
+    incoming.write_bytes(original)
+    sha = exchange.digest(original)
     docs = {}
+    versions = {}
 
     def call(method, route, body=None):
         if method == "POST" and route.endswith("/imports"):
-            assert base64.b64decode(body["content_base64"]) == SOURCE
+            assert base64.b64decode(body["content_base64"]) == original
             return {"source_id": "src", "sha256": sha}
         if method == "POST":
             ident = body["create_request_id"]
@@ -72,8 +75,9 @@ def test_edn_source_retry_relations_and_unchanged_return(tmp_path):
             assert docs.setdefault(ident, dto) == dto
             return dto
         if route.endswith("/original"):
-            return {"sha256": sha, "content_base64": base64.b64encode(SOURCE).decode()}
-        return docs[route.split("/")[-3]]
+            return {"sha256": sha, "content_base64": base64.b64encode(original).decode()}
+        page_id, _, version = route.rsplit("/", 3)[-3:]
+        return docs[page_id] if version == "1" else versions[page_id, version]
 
     receipt = exchange.import_graph(call, incoming)
     assert exchange.import_graph(call, incoming) == receipt
@@ -91,9 +95,31 @@ def test_edn_source_retry_relations_and_unchanged_return(tmp_path):
     assert property_id not in wrong_shape["values"]
     returned = tmp_path / "original.edn"
     exchange.export_graph(call, receipt["index"]["document_id"], "original", returned)
-    assert returned.read_bytes() == SOURCE
+    assert returned.read_bytes() == original
     with pytest.raises(FileExistsError):
         exchange.export_graph(call, receipt["index"]["document_id"], "edn", returned)
+
+    index_id = receipt["index"]["document_id"]
+    page_id = receipt["documents"]["Page"]["document_id"]
+    version_two = deepcopy(docs[page_id])
+    version_two["version"] = 2
+    nodes = version_two["editor_json"]["content"]
+    nodes[0]["content"][0]["text"] = "Other saved edit"
+    nodes[1]["content"][0]["text"] = '已校对 "Nested"'
+    versions[page_id, "2"] = version_two
+    edited = tmp_path / "edited.edn"
+    selectors = {"page_document": page_id, "version": 2, "block_id": nested["record_id"]}
+    report = exchange.export_graph(call, index_id, "edited-edn", edited, **selectors)
+    expected = original.replace(b':block/title "Nested"', ':block/title "已校对 \\"Nested\\""'.encode())
+    assert edited.read_bytes() == expected
+    assert report["changed"] and report["version"] == 2 and report["sha256"] == exchange.digest(expected)
+    assert incoming.read_bytes() == original
+
+    nodes[1]["content"][0]["text"] = "[[New relation]]"
+    invalid = tmp_path / "invalid.edn"
+    with pytest.raises(ValueError, match="without native markup"):
+        exchange.export_graph(call, index_id, "edited-edn", invalid, **selectors)
+    assert not invalid.exists()
 
 
 def test_sqlite_wal_guard_runs_before_reader(tmp_path, monkeypatch):

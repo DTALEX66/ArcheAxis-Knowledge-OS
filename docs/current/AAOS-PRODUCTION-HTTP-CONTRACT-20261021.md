@@ -1464,9 +1464,10 @@ Use an exported, closed Logseq DB SQLite snapshot or Build EDN 65.22. The SQLite
 ```powershell
 start-backend.cmd exchange --workspace $WorkspaceDb logseq-db import .\Graph.sqlite --node $NodeExe --logseq-cli $OfficialCliMjs
 start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format original --output .\Returned.sqlite
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format edited-edn --page-document $PageId --version 2 --block $BlockId --output .\Edited.edn
 ```
 
-The EDN path accepts `import .\Graph.edn` without Node. Use `--format edn` to recover the retained EDN. This client is registered for the next stage and keeps external CLI dependencies explicit. [Official command-line and Core evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return)
+The EDN path accepts `import .\Graph.edn` without Node. Use `--format edn` to recover the retained EDN. For an edited return, select one existing plain-text block pinned by the index and provide the saved page version. The export changes only that block's text literal in a new Build EDN file. Other edits in the saved page are omitted from this selected-block return. Existing native identities, properties, hierarchy and original source bytes are preserved. Use the official Logseq importer to create a new graph from the result. [Official command-line and Core evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return)
 
 ## 50. External H5P.MultiChoice observation
 
