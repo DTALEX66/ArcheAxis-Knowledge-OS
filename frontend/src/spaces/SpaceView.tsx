@@ -93,6 +93,7 @@ export function SpaceView({
   if(pendingReviews.length===1)recoveredReview.current.itemKey=pendingReviews[0].item_key;
   const pendingReviewItemKey=recoveredReview.current.itemKey;
   const [candidateTarget,setCandidateTarget]=useState<CandidateJourneyTarget>();
+  const [knowledgeLedger,setKnowledgeLedger]=useState<"new"|"open"|"closed">("new");
   const externalDocument=useRef(initialDocumentId);
   useEffect(()=>{if(externalDocument.current!==initialDocumentId){externalDocument.current=initialDocumentId;if(!sourceJourney)setLocalSourceTarget(undefined);}},[initialDocumentId,sourceJourney]);
   const openJourneyDocument=(id:string)=>{setSourceTarget(undefined);onOpenDocument?.(id);};
@@ -104,7 +105,7 @@ export function SpaceView({
   };
   const candidateReview=(target?:CandidateJourneyTarget)=>{if(target)setCandidateTarget(target);else onNavigate("vault");};
   useEffect(()=>{if(sourceTarget)setCandidateTarget(undefined);},[sourceTarget]);
-  useEffect(()=>{const clear=(event:Event)=>{if((event as CustomEvent<{confirmed?:boolean}>).detail?.confirmed){setLocalSourceTarget(undefined);setCandidateTarget(undefined);}};window.addEventListener("workspace-invalidated",clear);return()=>window.removeEventListener("workspace-invalidated",clear);},[]);
+  useEffect(()=>{const clear=(event:Event)=>{if((event as CustomEvent<{confirmed?:boolean}>).detail?.confirmed){setLocalSourceTarget(undefined);setCandidateTarget(undefined);setKnowledgeLedger("new");}};window.addEventListener("workspace-invalidated",clear);return()=>window.removeEventListener("workspace-invalidated",clear);},[]);
   const view = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState<{ reference: ObjectReference; expectedDocumentSha?: string } | null>(null);
   const setPinnedReference = useCallback((reference: ObjectReference | null, expectedDocumentSha?: string) => {
@@ -138,7 +139,12 @@ export function SpaceView({
   if (selectedCapabilityId) {
     return <CanonicalCapabilitiesSpace onNavigate={onNavigate} onOpenPage={onOpenPage} selectedCapabilityId={selectedCapabilityId} navigation={navigation} onTrail={onTrail} />;
   }
-  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} initialDocumentId={initialDocumentId} onOpenDocument={openJourneyDocument} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={{section:"documents",sequence:1}} onTrail={onTrail}/>;
+  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} initialDocumentId={initialDocumentId} onOpenDocument={openJourneyDocument} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={{section:"documents",sequence:1}} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
+    expanded: knowledgeLedger === "open",
+    onToggle: () => setKnowledgeLedger(mode => mode === "open" ? "closed" : "open"),
+    panel: knowledgeLedger !== "new" && <CanonicalKnowledgeSpace embeddedLedgerOpen={knowledgeLedger === "open"}
+      onLearning={key => { if (key) onReviewItem?.(key); else onOpenPage?.("06"); }} />,
+  } : undefined}/>;
   if (uiPageId === "21") return <CanonicalExpressionSpace onTrail={onTrail} onOpenCapability={onOpenCapability}/>;
   if (uiPageId === "04") return <CanonicalRelationSpace onOpenReference={setPinnedReference} renderCollection={(document,envelope,change,pending,readOnly)=>{
     const attrs=envelope.attrs && typeof envelope.attrs==="object" && !Array.isArray(envelope.attrs) ? envelope.attrs as Record<string,unknown> : {};

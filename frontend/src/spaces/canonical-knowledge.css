@@ -1,0 +1,28 @@
+.knowledge-ledger-viewport {
+  max-height: min(45vh, 360px);
+  overflow: auto;
+  overflow-anchor: none;
+}
+
+.knowledge-ledger-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.knowledge-ledger-row {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.knowledge-ledger-row > button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

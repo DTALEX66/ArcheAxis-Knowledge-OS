@@ -1,8 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { coreCommand, verifyCanonicalCore } from "../api/core";
+import { coreCommand, listKnowledgeLedger, verifyCanonicalCore } from "../api/core";
 import { ApiError } from "../api/client";
 
 afterEach(() => { delete window.__TAURI__; });
+it("SIMULATED saved knowledge ledger forwards a cursor and checks readback and fallback", async () => {
+  const item = {knowledge_id:"knowledge_1", status:"accepted", active:true, currentness:"current",
+    created_at:"2026-11-30 00:00:00", head:"工程记录"};
+  const body = {schema:"archeaxis.knowledge-ledger/v1", items:[item], next_cursor:null, snapshot_count:51};
+  const invoke = vi.fn().mockResolvedValue({status:200, body});
+  window.__TAURI__ = {core:{invoke}};
+  await expect(listKnowledgeLedger("previous_cursor")).resolves.toEqual(body);
+  expect(invoke).toHaveBeenCalledWith("core_command", {request:{
+    operation:"knowledge_ledger_list", payload:{cursor:"previous_cursor"},
+  }});
+  invoke.mockResolvedValueOnce({status:200, body:{...body, items:[{...item, active:undefined}]}});
+  await expect(listKnowledgeLedger()).rejects.toMatchObject({status:502, code:"incompatible"});
+  invoke.mockResolvedValueOnce({status:405, body:{}});
+  await expect(listKnowledgeLedger()).rejects.toMatchObject({status:405, code:"incompatible"});
+});
 it.each([undefined,[],[{backup_id:"c".repeat(32),filename:`${"c".repeat(32)}.sqlite`,code:"AAK-BACKUP-INVALID",message:"SIMULATED preserved"}]])("SIMULATED optional unavailable backups decode without changing valid backups",async(unavailable)=>{
   const body={backups:[],...(unavailable===undefined?{}:{unavailable_backups:unavailable})};
   window.__TAURI__={core:{invoke:vi.fn().mockResolvedValue({status:200,body})}};

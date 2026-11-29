@@ -39,6 +39,7 @@
         "anchor_create",
         "anchor_resolve",
         "search",
+        "knowledge_ledger_list",
         "knowledge_get",
         "knowledge_qualification",
         "knowledge_review",

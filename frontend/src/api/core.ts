@@ -4,7 +4,7 @@ import { ApiError } from "./client";
 import { readMachineFailureDiagnostics } from "./machineFailure";
 import { jobAdmissionRefusal } from "./jobAdmission";
 import { readMachineAdmissionRefusal } from "./machineAdmission";
-import { assertCoreDto, type CoreOperation, type SemanticSearchDto } from "./generated/core-contract";
+import { assertCoreDto, type CoreOperation, type KnowledgeLedgerDto, type SemanticSearchDto } from "./generated/core-contract";
 import { assertAiAssetDto } from "./generated/ai-asset-contract";
 import { assertTeachingDto } from "./generated/teaching-contract";
 import { assertCollectionDto } from "./generated/collection-contract";
@@ -13,6 +13,7 @@ import { assertLayoutDto } from "./generated/layout-contract";
 import { assertHandoffDto } from "./generated/project-handoff";
 import { beginDiagnosticObservation, recordDiagnosticFailure } from "../presentation/diagnostics";
 export type { CoreOperation } from "./generated/core-contract";
+export type { KnowledgeLedgerDto, KnowledgeLedgerItemDto } from "./generated/core-contract";
 const teachingResponses: Partial<Record<CoreOperation,string>> = {
   teaching_list:"RecordPage",teaching_get:"RecordView",teaching_create:"WriteReceipt",
   teaching_withdraw:"WithdrawalReceipt",teaching_export:"ExchangeBundle",
@@ -47,6 +48,7 @@ const responseSchemas: Partial<Record<CoreOperation, string>> = {
   document_checks: "DocumentChecksDto", document_check_record: "DocumentCheckDto", document_check_execute: "DocumentCheckDto",
   document_version: "DocumentDto", document_restore: "DocumentDto", anchors_list: "AnchorsListDto", anchor_create: "AnchorDto", anchor_resolve: "AnchorResolutionDto",
   semantic_search: "SemanticSearchDto",
+  knowledge_ledger_list: "KnowledgeLedgerDto",
   search: "SearchDto", knowledge_get: "KnowledgeDto", learning_items: "LearningItemsDto",
   learning_state: "LearningStateDto", document_export: "DocumentExportDto", document_package_export: "DocumentPackageDto", document_package_import: "DocumentPackageImportDto",
   machine_retest: "MachineRetestDto",
@@ -124,6 +126,12 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   const response = result as { status?: unknown; body?: unknown };
   if (typeof response.status !== "number" || !Number.isInteger(response.status)) throw new ApiError(502, "本地核心状态无效。", "incompatible");
   if (response.status < 200 || response.status >= 300) {
+    if (operation === "knowledge_ledger_list" && response.status === 405) {
+      throw new ApiError(405, "当前后端版本不支持知识账本分页，可继续使用搜索。", "incompatible");
+    }
+    if (operation === "knowledge_ledger_list" && response.status === 409) {
+      throw new ApiError(409, "工作区或恢复版本已变化，请重新打开知识账本。", "unavailable");
+    }
     if (operation === "project_handoff_preview" || operation === "project_handoff_snapshot") {
       const code = (response.body as {code?:unknown} | null)?.code;
       const messages: Record<string,string> = {
@@ -224,6 +232,10 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   }
   try { return operation === "ai_assets_list" || operation === "ai_asset_packet" ? assertAiAssetDto<T>(operation === "ai_assets_list" ? "AiAssetsPage" : "AssetPacketResponse",response.body) : operation === "collection_query" ? assertCollectionDto<T>("CollectionQueryDto",response.body) : teachingResponses[operation] ? assertTeachingDto<T>(teachingResponses[operation]!,response.body) : schema ? assertCoreDto<T>(schema, response.body) : response.body as T; }
   catch { throw new ApiError(502, "本地核心内容结构不兼容。", "incompatible"); }
+}
+
+export function listKnowledgeLedger(cursor?: string): Promise<KnowledgeLedgerDto> {
+  return coreCommand("knowledge_ledger_list", cursor === undefined ? {} : {cursor});
 }
 
 export async function verifyCanonicalCore(): Promise<void> {

@@ -1,0 +1,140 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
+import type { KnowledgeLedgerDto } from "../api/core";
+import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
+import { SpaceView } from "../spaces/SpaceView";
+
+const api = vi.hoisted(() => ({ coreCommand: vi.fn(), listKnowledgeLedger: vi.fn() }));
+vi.mock("../api/core", () => api);
+vi.mock("../components/KnowledgeCoursePanel", () => ({ KnowledgeCoursePanel: () => null }));
+
+beforeEach(() => {
+  api.coreCommand.mockReset();
+  api.listKnowledgeLedger.mockReset();
+});
+
+function page(first: number, next_cursor: string | null, snapshot_count = 10000): KnowledgeLedgerDto {
+  return {
+    schema: "archeaxis.knowledge-ledger/v1", snapshot_count, next_cursor,
+    items: Array.from({ length: 50 }, (_, offset) => {
+      const version = first + offset;
+      return {
+        knowledge_id: `version-${version}`, head: `知识 ${version}`,
+        created_at: "2026-11-30T00:00:00Z", status: "accepted",
+        active: version !== 48, currentness: version === 48 ? "superseded" : "current",
+        ...(version === 48 ? { superseded_by: "version-1" } : {}),
+      };
+    }),
+  };
+}
+
+it("loads one cursor at the visible tail, windows the rows and opens the exact superseded version", async () => {
+  let sendPage!: (result: KnowledgeLedgerDto) => void;
+  api.listKnowledgeLedger.mockResolvedValueOnce(page(1, "second"))
+    .mockReturnValueOnce(new Promise<KnowledgeLedgerDto>(resolve => { sendPage = resolve; }));
+  api.coreCommand.mockImplementation(async (operation: string) => {
+    if (operation === "knowledge_get") return {
+      knowledge_id: "version-48", title: "历史版本", body: "早期正文", version: "saved-48", status: "accepted",
+    };
+    if (operation === "knowledge_qualification") return {};
+    if (operation === "search") return { items: [], transforms: [] };
+    throw new Error(operation);
+  });
+  render(<CanonicalKnowledgeSpace showMachine={false} />);
+  expect(api.listKnowledgeLedger).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "浏览知识账本" }));
+  await screen.findByText("已读取 50 / 10000 个知识版本");
+  const viewport = screen.getByRole("region", { name: "知识账本滚动区域" });
+  expect(within(viewport).getAllByRole("listitem")).toHaveLength(13);
+  expect(within(viewport).queryByRole("button", { name: "知识 48" })).not.toBeInTheDocument();
+  Object.defineProperty(viewport, "clientHeight", { value: 360 });
+  Object.defineProperty(viewport, "scrollHeight", { value: 2200 });
+  viewport.scrollTop = 1840;
+  fireEvent.scroll(viewport);
+  fireEvent.scroll(viewport);
+  expect(api.listKnowledgeLedger.mock.calls).toEqual([[undefined], ["second"]]);
+  const previous = within(viewport).getByRole("button", { name: "知识 48" });
+  expect(previous.closest("li")).toHaveTextContent("已接受 · 已被后继版本替代");
+  await act(async () => sendPage(page(51, "third")));
+  expect(viewport.scrollTop).toBe(1840);
+  expect(screen.getByText("已读取 100 / 10000 个知识版本")).toBeVisible();
+  expect(within(viewport).getAllByRole("listitem").length).toBeLessThan(20);
+  expect(within(viewport).getByRole("button", { name: "知识 48" })).toBe(previous);
+
+  fireEvent.click(previous);
+  expect(await screen.findByRole("article", { name: "候选对照" })).toHaveAttribute("data-knowledge-id", "version-48");
+  expect(api.coreCommand).toHaveBeenCalledWith("knowledge_get", { id: "version-48" });
+  expect(api.coreCommand).not.toHaveBeenCalledWith("knowledge_get", { id: "version-1" });
+  expect(viewport.scrollTop).toBe(1840);
+
+  fireEvent.change(screen.getByRole("textbox", { name: "搜索内容" }), { target: { value: "测试" } });
+  fireEvent.click(screen.getByRole("button", { name: "搜索" }));
+  expect(api.coreCommand).toHaveBeenCalledWith("search", { q: "测试", active_only: false });
+  expect(screen.queryByRole("region", { name: "知识账本滚动区域" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "浏览知识账本" }));
+  expect(viewport.scrollTop).toBe(1840);
+  expect(api.listKnowledgeLedger).toHaveBeenCalledTimes(2);
+});
+
+it("keeps loaded versions on a stale cursor and explicitly restarts from page one", async () => {
+  api.listKnowledgeLedger.mockResolvedValueOnce(page(1, "stale"))
+    .mockRejectedValueOnce(new ApiError(409, "cursor stale"))
+    .mockResolvedValueOnce(page(201, null, 50));
+  render(<CanonicalKnowledgeSpace />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览知识账本" }));
+  fireEvent.click(await screen.findByRole("button", { name: "加载更多" }));
+  expect(await screen.findByText(/续读位置已失效/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "知识 1" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "重新读取账本" }));
+  expect(await screen.findByRole("button", { name: "知识 201" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "知识 1" })).not.toBeInTheDocument();
+  expect(api.listKnowledgeLedger.mock.calls).toEqual([[undefined], ["stale"], [undefined]]);
+});
+
+it("reports an older Core's unavailable ledger and retains lexical search", async () => {
+  api.listKnowledgeLedger.mockRejectedValueOnce(new ApiError(405, "unsupported", "incompatible"));
+  api.coreCommand.mockResolvedValue({ items: [{ knowledge_id: "search-id", head: "命中", status: "candidate" }], transforms: [] });
+  render(<CanonicalKnowledgeSpace />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览知识账本" }));
+  expect(await screen.findByText(/当前本地核心暂不提供知识账本/)).toBeVisible();
+  expect(screen.queryByText("知识账本尚无记录。")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "搜索" }));
+  expect(await screen.findByRole("button", { name: "命中" })).toBeVisible();
+});
+
+it("opens the ledger directly from production page 02 without remounting the library", async () => {
+  api.listKnowledgeLedger.mockResolvedValue(page(1, "next"));
+  api.coreCommand.mockImplementation(async (operation: string) => {
+    if (operation === "sources_list") return { sources: [] };
+    if (operation === "documents_list") return { documents: [] };
+    throw new Error(operation);
+  });
+  render(<SpaceView spaceId="library" uiPageId="02" onInspect={vi.fn()} onNavigate={vi.fn()} />);
+  await screen.findByText(/暂无已保存文档/);
+  const filter = screen.getByRole("searchbox", { name: "筛选已加载文档标题与来源" });
+  fireEvent.change(filter, { target: { value: "保留筛选" } });
+  expect(api.listKnowledgeLedger).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "浏览知识账本" }));
+  const viewport = await screen.findByRole("region", { name: "知识账本滚动区域" });
+  expect(within(viewport).getByRole("button", { name: "知识 1" })).toBeVisible();
+  expect(screen.getAllByRole("heading", { name: "知识库" })).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "浏览知识账本" })).not.toBeInTheDocument();
+  expect(screen.getByRole("searchbox", { name: "筛选已加载文档标题与来源" })).toBe(filter);
+  expect(filter).toHaveValue("保留筛选");
+  expect(screen.getByRole("button", { name: "导入原件" })).toBeEnabled();
+  Object.defineProperty(viewport, "scrollHeight", { value: 2200 });
+  Object.defineProperty(viewport, "clientHeight", { value: 360 });
+  viewport.scrollTop = 460;
+  fireEvent.scroll(viewport);
+  expect(within(viewport).getByRole("button", { name: "知识 15" })).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "关闭知识账本" }));
+  expect(screen.queryByRole("region", { name: "知识账本滚动区域" })).not.toBeInTheDocument();
+  viewport.scrollTop = 0;
+  fireEvent.click(screen.getByRole("button", { name: "浏览知识账本" }));
+  expect(screen.getByRole("region", { name: "知识账本滚动区域" })).toBe(viewport);
+  expect(viewport.scrollTop).toBe(460);
+  expect(api.listKnowledgeLedger).toHaveBeenCalledTimes(1);
+});

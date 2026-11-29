@@ -912,6 +912,10 @@ paths:
       responses:
         "200":
           description: Up to 50 fixed knowledge-version summaries, the next cursor and snapshot count
+          content:
+            application/json:
+              schema:
+                $ref: "./knowledge-ledger.schema.json"
         "400":
           description: Invalid cursor
         "403":
