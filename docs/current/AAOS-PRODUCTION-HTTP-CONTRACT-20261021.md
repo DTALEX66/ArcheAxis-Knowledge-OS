@@ -435,8 +435,13 @@ public channels, with DBpedia Lookup as the Wikipedia fallback and Crossref as t
 fallback for eligible failures. An optional launch-owned `ARCHEAXIS_PUBLIC_RESEARCH_PROXY`
 uses an HTTP numeric-loopback route. The proxy accepts only the fixed provider endpoints,
 including `https://lookup.dbpedia.org/api/search`. Both requests retain their channel-specific
-outcome. Generic proxy/auth environment variables are not inherited.
-[Installed fallback evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback)
+outcome. A well-formed proxy CONNECT 502 or 503 retains an offline primary channel
+with `network_unavailable`. A well-formed 504 uses `proxy_timeout`. These statuses
+follow the existing cross-provider fallback rule. Authentication refusals, redirects
+and invalid CONNECT responses retain their proxy error. A successful CONNECT still
+requires a body-free response before TLS starts. Generic proxy/auth environment variables
+are not inherited.
+[Installed fallback evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback) · [Three-family installed recovery](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-three-family-research-gateway-restore)
 
 The executor bounds JSON stdin to 16 KiB, stdout to 1 MiB and total execution to
 90 seconds including admission; it drains stderr without exposing its body, rechecks the

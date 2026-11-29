@@ -2,7 +2,7 @@
 
 正式前端采用融合 AionUi、DeepTutor 与 OpenMAIC 的工作区，支持统一暗黑和纯白。标题栏采用 Owner 指定的最新版横版矢量标志。[当前工作台双主题实图](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes) · [新版 Windows 原生实图和读取](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin) · [融合工作区实现](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry) · [品牌源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)
 
-外部研究的 DBpedia 代理回退已实装验证。Wikipedia 受控超时后，备用百科真实返回，原件、引文定位、个人资料关联与导出在冷开后读回。[安装态回退验证](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback)
+外部研究在同一 Windows 候选取得百科、社区和科研三类真实结果。Wikipedia 连接超时后由 DBpedia 回退，独立恢复后仍可读回六份原件、固定引用和三条原文链接，重复选取未新增来源。[三路实装与恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-three-family-research-gateway-restore) · [受控超时回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback)
 
 Owner 确认的纠错、真实复测和独立样本已在当前 Windows 候选经正式备份及独立恢复冷开读回。恢复前的复测授权被正式接口拒绝。[安装态纠错恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-owner-retest-restore)
 
