@@ -1654,9 +1654,10 @@ Import a saved Yuque public book TOC and captured Lake bodies. The TOC can inclu
 ```powershell
 start-backend.cmd exchange --workspace $WorkspaceDb yuque import --book-url $BookUrl --toc .\Toc.json --doc .\Overview.json --doc .\Api.json --redirects .\Redirects.json
 start-backend.cmd exchange --workspace $WorkspaceDb yuque export --document $LakeDocumentId --output .\OriginalLake.json
+start-backend.cmd exchange --workspace $WorkspaceDb yuque export-page --document $LakeDocumentId --version 2 --output .\SelectedPage.lake
 ```
 
-The CLI reads saved files locally. Private spaces, full-book body capture, editing Lake and service write-back have separate acceptance. [Yuque verification](AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-public-native-lake)
+`export` returns the original bytes. `export-page` selects a saved version and writes a new `.lake` file. It accepts one changed plain paragraph with a stable native ID and preserves all other Lake bytes. Versions with unchanged content return the original. The CLI reads saved files locally. Private spaces, full-book body capture, rich editing and service write-back have separate acceptance. [Original capture verification](AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-public-native-lake) · [Selected page return](AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-selected-native-paragraph)
 
 ## 65. RemNote flat flashcard text
 

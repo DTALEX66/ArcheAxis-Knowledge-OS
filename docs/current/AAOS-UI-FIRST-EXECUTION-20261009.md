@@ -6054,3 +6054,17 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 <a id="integrated-obsidian-tags-native"></a>
 
 沿同一宿主和 `f8b5c295` 运行文件，在已核 Obsidian 1.13.7 交换的公开 Vault 副本操作资料页。原生输入实测按名称和按篇数排序、展开／折叠、平面模式、父标签与两个子标签筛选及清除。按篇数 `Music` 为两篇，`categories` 为一篇，两个子标签各一篇。此前探针只送到焦点，改用明确的可信指针按放后，目标按钮收到实际点击并改变状态。两个独立私有桌面会话的 Jazz v1 和 Paul Chambers v1、原件和正式 Markdown 导出摘要一致。两次 Host 正常退出且 Core 随后关闭，源 Vault 和共享程序字节不变。兼容矩阵补入此条限范围证据，其他 Obsidian 特色及实装原生环境仍按各自实际结果。[业务回执](../../.project-local/runs/be268a2d33/integrated-native-obsidian-tags-r5-1130/artifacts/native-obsidian-tags.json) · [退出码和源码身份](../../.project-local/runs/be268a2d33/integrated-native-obsidian-tags-r5-1130/artifacts/execution.json) · [冷开图](../../.project-local/runs/be268a2d33/integrated-native-obsidian-tags-r5-1130/artifacts/tags-cold.png) · [兼容矩阵](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)
+
+### 2026-11-30 最终候选 OCR 提供方替换与冷读（X1／J1／J5）
+
+<a id="integrated-f8b5-ocr-provider-switch"></a>
+
+在本机隔离工作区按合一安装器 `f8b5c295` 清单绑定 753 项运行文件，使用同哈希 Core 和正式 OCR worker，只导入一次 16,352 字节的中英测试图。分别以进程内配置实际运行 Tesseract `5.5.0.20241111` 与既有登记的 RapidOCR `1.4.4`，核对各自引擎身份、两行识别内容、转换状态、正文／结构／损失报告和独立保存文档 v1。第三次冷启动读回同一原件、两份固定产物和文档，摘要一致。三个 Core 均正常退出。[替换及冷开回执](../../.project-local/runs/be268a2d33/x1-final-ocr-r2-1130/artifacts/x1-ocr-provider-switch.json) · [执行与源码身份](../../.project-local/runs/be268a2d33/x1-final-ocr-r2-1130/artifacts/execution.json)
+
+首轮已成功获得 Tesseract 结果，探针之后误读取已关闭的日志流，包装器退出 1。修正探针后沿原库补 RapidOCR，并冷读两套持久化结果。此次验收针对精确候选后端和登记的本地提供方。[首轮原始回执](../../.project-local/runs/be268a2d33/x1-final-ocr-r1-1130/artifacts/x1-ocr-provider-switch.json)
+
+### 2026-11-30 语雀已保存版本的原生段落回送（J3／X6）
+
+<a id="yuque-selected-native-paragraph"></a>
+
+正式语雀适配器新增 `export-page`，可按已保存文档版本生成新的 Lake 文件。对封存的语雀官方公开样本，原 v1 逐字节返回。保存 v3 后仍可明确选 v2 回送，只改变原生段落 `u25880bbc` 的文字跨度，保留该页其余字节及卡片、表格和 ID。由同哈希 `f8b5c295` Core 和新源码适配器执行，重导派生文件并冷开后投影一致，原研究仍固定引用 v1。三次 Core 正常退出，外部请求为零。定向及交换入口测试 20 项通过。范围为普通段落文件级编辑，实际服务写入、富格式回送和发布包更新另验。[命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#64-yuque-public-book-captures) · [真实 Core 和重导](../../.project-local/runs/be268a2d33/yuque-selected-lake-core-r3-1130/artifacts/yuque-selected-page.json) · [定向执行](../../.project-local/runs/be268a2d33/yuque-selected-lake-targeted-1130/artifacts/execution.json)

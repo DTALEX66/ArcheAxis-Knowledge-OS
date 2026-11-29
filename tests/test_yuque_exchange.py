@@ -1,9 +1,10 @@
+from copy import deepcopy
 import json
 from urllib.parse import quote
 
 import pytest
 
-from scripts.ingest.yuque_exchange import LakeReader, ancestry, canonical, import_book, outline
+from scripts.ingest.yuque_exchange import SCHEMA, LakeReader, ancestry, canonical, import_book, outline, replace_saved_paragraph
 
 
 def encoded_card(name, value):
@@ -109,3 +110,56 @@ def test_alias_cannot_resolve_to_another_book(tmp_path):
             ),
         )
     assert canonical(url + "/old?view=doc_embed") == url + "/old"
+
+
+def versions(raw, anchor):
+    reader = LakeReader(raw.decode("utf-8"))
+    original = {"title": "Lake", "source_id": "source", "source_revision": "revision",
+                "editor_json": {"type": "doc", "attrs": {"yuque_page": {"schema": SCHEMA, "cards": reader.cards}},
+                                "content": reader.blocks}}
+    edited = deepcopy(original)
+    block = next(row for row in edited["editor_json"]["content"] if row["attrs"]["yuque_anchor"] == anchor)
+    block["content"][0]["text"] = "保留 & <原始>"
+    return original, edited, block
+
+
+def test_selected_paragraph_changes_only_its_native_text_span():
+    raw = ("<!doctype lake>\r\n<p id='kept'>Intro &amp; early</p>"
+           "<p data-lake-id='plain' id='plain'><span id='run'>Before &amp; later</span></p>"
+           "<table><tr><td><p id='inside'>Cell</p></td></tr></table>"
+           + encoded_card("yuque", {"id": "jump", "url": "https://www.yuque.com/g/book/one"})).encode()
+    original, selected, _ = versions(raw, "plain")
+    assert replace_saved_paragraph(raw, original, original) == (raw, None)
+    updated, anchor = replace_saved_paragraph(raw, original, selected)
+    assert anchor == "plain"
+    assert updated == raw.replace(b"Before &amp; later", "保留 &amp; &lt;原始&gt;".encode())
+
+
+@pytest.mark.parametrize("native", [
+    "<p id='plain'><span class='style'>Text</span></p>",
+    "<p id='plain'>Text<a href='/page'>Link</a></p>",
+    "<table><tr><td><p id='plain'>Text</p></td></tr></table>",
+    "<p id='plain' data-lake-id='mismatch'>Text</p>",
+    "<h2 id='plain'>Text</h2>",
+])
+def test_selected_paragraph_rejects_other_native_structures(native):
+    raw = ("<!doctype lake>" + native).encode()
+    original, selected, _ = versions(raw, "plain")
+    with pytest.raises(ValueError):
+        replace_saved_paragraph(raw, original, selected)
+
+
+def test_selected_paragraph_rejects_metadata_changes_marks_and_multiple_edits():
+    raw = b"<!doctype lake><p id='plain'>Text</p><p id='other'>The other paragraph</p>"
+    original, selected, block = versions(raw, "plain")
+    block["content"][0]["marks"] = [{"type": "bold"}]
+    with pytest.raises(ValueError, match="without format changes"):
+        replace_saved_paragraph(raw, original, selected)
+    _, selected, _ = versions(raw, "plain")
+    selected["title"] = "changed"
+    with pytest.raises(ValueError, match="identity"):
+        replace_saved_paragraph(raw, original, selected)
+    _, selected, _ = versions(raw, "plain")
+    selected["editor_json"]["content"][1]["content"][0]["text"] = "Also changed"
+    with pytest.raises(ValueError, match="one ordinary paragraph"):
+        replace_saved_paragraph(raw, original, selected)

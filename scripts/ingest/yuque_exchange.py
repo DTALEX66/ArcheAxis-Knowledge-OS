@@ -1,6 +1,7 @@
 """Read a captured public Yuque book TOC and Lake documents without contacting a server."""
 
 import argparse
+from html import escape, unescape
 import json
 import re
 import sys
@@ -15,6 +16,11 @@ from shared import core_client
 
 SCHEMA = "archeaxis.yuque-public-lake/v1"
 LIMIT = 2 * 1024 * 1024
+PLAIN_PARAGRAPH = re.compile(
+    r"<p\b[^<>]*>(?:<span\b(?P<span>[^<>]*)>(?P<wrapped>[^<>]+)</span>|(?P<bare>[^<>]+))</p>",
+    re.IGNORECASE,
+)
+ID_ATTRIBUTES = re.compile(r"\s*(?:(?:id|data-lake-id)\s*=\s*(?:\"[\w-]+\"|'[\w-]+')\s*)*", re.IGNORECASE)
 
 
 def read_capture(path):
@@ -133,6 +139,87 @@ class LakeReader(HTMLParser):
     def handle_data(self, data):
         if self.frames and not self.hidden:
             self.frames[-1][2].append(data)
+
+
+class PlainParagraphLocator(HTMLParser):
+    BLOCKED = LakeReader.HIDDEN | {"table", "li", "ul", "ol", "pre", "blockquote", "card"}
+
+    def __init__(self, source, anchor):
+        super().__init__(convert_charrefs=False)
+        self.source, self.anchor = source, anchor
+        self.ancestors, self.matches = [], []
+        self.offsets = [0, *(line.end() for line in re.finditer("\n", source))]
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, pairs):
+        if tag in self.BLOCKED:
+            self.ancestors.append(tag)
+        if tag != "p" or ("id", self.anchor) not in pairs:
+            return
+        self.matches.append(None)
+        attrs = dict(pairs)
+        if (self.ancestors or len(attrs) != len(pairs) or set(attrs) - {"id", "data-lake-id"}
+                or attrs.get("data-lake-id", self.anchor) != self.anchor):
+            return
+        line, column = self.getpos()
+        match = PLAIN_PARAGRAPH.match(self.source, self.offsets[line - 1] + column)
+        if match is None:
+            return
+        wrapped = match.group("span")
+        if wrapped is not None and not ID_ATTRIBUTES.fullmatch(wrapped):
+            return
+        self.matches[-1] = match.span("wrapped" if wrapped is not None else "bare")
+
+    def handle_endtag(self, tag):
+        if self.ancestors and self.ancestors[-1] == tag:
+            self.ancestors.pop()
+
+    def handle_startendtag(self, tag, pairs):
+        return
+
+
+def replace_saved_paragraph(raw, first, selected):
+    original = raw.decode("utf-8")
+    reader = LakeReader(original)
+    editor, chosen = first["editor_json"], selected["editor_json"]
+    marker = editor.get("attrs", {}).get("yuque_page", {})
+    if (marker.get("schema") != SCHEMA or marker.get("cards") != reader.cards
+            or editor.get("content") != reader.blocks):
+        raise ValueError("select a saved Yuque page backed by the original reading projection")
+    if (any(first[key] != selected[key] for key in ("title", "source_id", "source_revision"))
+            or {k: v for k, v in editor.items() if k != "content"}
+            != {k: v for k, v in chosen.items() if k != "content"}
+            or len(chosen.get("content", [])) != len(reader.blocks)):
+        raise ValueError("Yuque page identity and editor structure must match the original")
+    changed = [(before, after) for before, after in zip(reader.blocks, chosen["content"], strict=True) if before != after]
+    if not changed:
+        return raw, None
+    if len(changed) != 1:
+        raise ValueError("Yuque page return accepts one ordinary paragraph edit")
+    [(before, after)] = changed
+    anchor = before["attrs"]["yuque_anchor"]
+    runs = after.get("content", [])
+    new_text = runs[0].get("text") if isinstance(runs, list) and len(runs) == 1 and isinstance(runs[0], dict) else None
+    if (before["type"] != "paragraph" or not re.fullmatch(r"[\w-]+", anchor)
+            or not isinstance(new_text, str) or not new_text.isprintable() or new_text != " ".join(new_text.split())
+            or len(new_text.encode("utf-8")) > LIMIT
+            or after != {**before, "content": [{"type": "text", "text": new_text}]}):
+        raise ValueError("select one identified plain Yuque paragraph without format changes")
+    matches = PlainParagraphLocator(original, anchor).matches
+    if len(matches) != 1 or matches[0] is None:
+        raise ValueError("the paragraph is outside the supported native Lake text profile")
+    start, end = matches[0]
+    if " ".join(unescape(original[start:end]).split()) != before["content"][0]["text"]:
+        raise ValueError("native text does not match its saved paragraph")
+    updated = original[:start] + escape(new_text, quote=False) + original[end:]
+    result = updated.encode("utf-8")
+    if len(result) > LIMIT:
+        raise ValueError("edited Yuque page exceeds 2 MiB")
+    reread = LakeReader(updated)
+    if reread.blocks != chosen["content"] or reread.cards != reader.cards:
+        raise ValueError("the edited Lake bytes do not reproduce the selected reading projection")
+    return result, anchor
 
 
 def outline(raw):
@@ -334,6 +421,22 @@ def export_original(call, document, output):
     return {"document_id": document, "version": 1, "sha256": digest(raw), "bytes": len(raw)}
 
 
+def export_page(call, document, version, output):
+    if version < 1 or output.suffix.lower() != ".lake":
+        raise ValueError("select a positive document version and a new .lake file")
+    route = f"{DOCUMENTS}/{quote(document, safe='')}/versions/"
+    first = call("GET", route + "1")
+    if first["editor_json"].get("attrs", {}).get("yuque_page", {}).get("schema") != SCHEMA:
+        raise ValueError("select a captured Yuque Lake page")
+    selected = first if version == 1 else call("GET", route + str(version))
+    original = original_bytes(call, first["source_id"], first["source_revision"])
+    result, anchor = replace_saved_paragraph(original, first, selected)
+    with output.open("xb") as stream:
+        stream.write(result)
+    return {"document_id": document, "version": version, "source_revision": first["source_revision"],
+            "native_anchor": anchor, "sha256": digest(result), "bytes": len(result)}
+
+
 def main(argv=None, *, session=None):
     cli = argparse.ArgumentParser(description=__doc__)
     token = core_client.configure_cli_connection(cli, session)
@@ -346,6 +449,10 @@ def main(argv=None, *, session=None):
     out = cmds.add_parser("export")
     out.add_argument("--document", required=True)
     out.add_argument("--output", required=True, type=Path)
+    page = cmds.add_parser("export-page")
+    page.add_argument("--document", required=True)
+    page.add_argument("--version", required=True, type=int)
+    page.add_argument("--output", required=True, type=Path)
     args = cli.parse_args(argv)
     if not args.core:
         cli.error("pass --core or set ARCHEAXIS_CORE_BASE")
@@ -357,11 +464,12 @@ def main(argv=None, *, session=None):
         return value
 
     try:
-        result = (
-            import_book(call, args.book_url, args.toc, args.doc, args.redirects)
-            if args.action == "import"
-            else export_original(call, args.document, args.output)
-        )
+        if args.action == "import":
+            result = import_book(call, args.book_url, args.toc, args.doc, args.redirects)
+        elif args.action == "export-page":
+            result = export_page(call, args.document, args.version, args.output)
+        else:
+            result = export_original(call, args.document, args.output)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
         print(str(exc), file=sys.stderr)
         return 1

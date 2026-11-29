@@ -8,6 +8,8 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 Obsidian 公开样本在同候选原生资料页通过标签排序、层级和平面切换、父子筛选，冷开后两份固定文档、原件及导出相同。[标签面板验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-obsidian-tags-native)
 
+同一后端实物对一份中英图像分别实际运行 Tesseract 与 RapidOCR，冷开保留两套转换结果。语雀新增指定版本的普通段落 Lake 回送，实际冷开、重导及固定引用已通过。[OCR 提供方替换](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-f8b5-ocr-provider-switch) · [语雀固定段落](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-selected-native-paragraph)
+
 外部研究在同一 Windows 候选取得百科、社区和科研三类真实结果。Wikipedia 连接超时后由 DBpedia 回退，独立恢复后仍可读回六份原件、固定引用和三条原文链接，重复选取未新增来源。[三路实装与恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-three-family-research-gateway-restore) · [受控超时回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback)
 
 Owner 确认的纠错、真实复测和独立样本已在当前 Windows 候选经正式备份及独立恢复冷开读回。恢复前的复测授权被正式接口拒绝。[安装态纠错恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-owner-retest-restore)

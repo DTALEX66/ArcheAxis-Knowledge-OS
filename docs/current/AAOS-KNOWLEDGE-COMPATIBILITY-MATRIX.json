@@ -444,6 +444,13 @@
   },
   "aaos_observations": [
     {
+      "id": "yuque_selected_native_paragraph",
+      "kind": "YUQUE_OFFICIAL_CAPTURE_SELECTED_VERSION_LAKE_RETURN_COLD_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/yuque-selected-lake-core-r3-1130/artifacts/yuque-selected-page.json",
+      "sha256": "62314c42ecafe8564a4c3c188521a91e5a709fa65df835e1268ada18f88c9f76",
+      "qualification": "Real f8b5 Core and source adapter returned one selected saved Lake paragraph and reimported the native file offline."
+    },
+    {
       "id": "obsidian_tags_native_f8b5",
       "kind": "EXACT_F8B5_PRIVATE_DESKTOP_TAGS_COLD_REOPEN_AND_EXPORT",
       "receipt": ".project-local/runs/be268a2d33/integrated-native-obsidian-tags-r5-1130/artifacts/native-obsidian-tags.json",
@@ -4955,7 +4962,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.1.00",
-        "qualification": "7cb release Core and source CLI. Independent staged CLI checked separately."
+        "qualification": "7cb release Core for original public capture. f8b5 Core and the exact new source adapter verified selected plain paragraph return."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5038,9 +5045,19 @@
               "restart": "After a local v2 draft both research references remained pinned to v1 and two Lake originals after cold reopen.",
               "export": "Two original Lake documents and the original TOC returned byte-identically.",
               "loss_report": "Two of 75 document bodies. Authenticated Open API, private data, attachment binaries, edited return to the service and sync remain unverified."
+            },
+            {
+              "observation_id": "yuque_selected_native_paragraph",
+              "source_version": "Public developer book 75338, captured Open API Lake document with paragraph u25880bbc.",
+              "target_source_patch_sha256": "60ede6dde3e0f29c159360969f1ef7ea4e5a8121b90ec7b3737440372608fdd6",
+              "candidate_manifest_sha256": "f8b5c295a47c65b2adf38db8b2f555a3097ee957d461c1f32cf1ecc1f1857a66",
+              "consumer": "Exact f8b5 Core and local Yuque source adapter 637cc5be3f60462f35341ec26de0d82361810a3c36cee255ab071cd6ded6ed5d.",
+              "restart": "Selected v2 from a later v3 head after restart. Reimported the native Lake file and read the same projection after another restart.",
+              "export": "Original v1 returned byte-for-byte. Selected v2 replaces exactly one paragraph text span.",
+              "loss_report": "Bounded to one plain, identified Lake paragraph. The published package, other native editing profiles, live service writes and sync have separate acceptance."
             }
           ],
-          "losses": "Originals only. Hosted reimport and native edited return unverified."
+          "losses": "Originals and one selected plain native paragraph verified offline. Hosted reimport and rich editing remain unverified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
