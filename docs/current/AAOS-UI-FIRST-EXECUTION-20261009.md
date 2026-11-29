@@ -6002,3 +6002,19 @@ Core 源码现将已保存模板和包来源信息一并写入首个文档版本
 复测沿安装目录的正式 Core 发起一次 `spaced repetition` 查询。Wikipedia 再现上游网络超时并保留原失败，DBpedia、Stack Exchange 和 OpenAlex 经真实 TLS 返回三族可选结果。搜索接收单状态仍为 `partial`，因为包含 Wikipedia 原始失败。存下三份原始响应、三份派生快照、固定引用和公开回跳地址。研究稿关联合成个人资料并保留适用性分歧和待核验状态。[来宾业务](../../.project-local/runs/be268a2d33/installed-three-family-research-r2-1130/artifacts/return/business.json) · [研究稿导出](../../.project-local/runs/be268a2d33/installed-three-family-research-r2-1130/artifacts/return/research.md)
 
 关闭代理外联后，经正式备份和维护命令恢复到独立库。使用新代次读回旧接收单、六份原件、两类文档、三条锚点和带原文链接的 Markdown。每路重复选取两次均得到相同来源和哈希，CAS 成员数不增。用旧代次选取返回 409。恢复读回阶段新增外联 0，两次 Core 正常关停，沙盒关闭。证据覆盖本案例的研究链，资料判断保持待核验。容量预检、投影及后测无新增增长触发，测量覆盖仍为 PARTIAL。[执行回执](../../.project-local/runs/be268a2d33/installed-three-family-research-r2-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/installed-three-family-research-r2-1130/artifacts/portable-storage-receipt.json)
+
+### 2026-11-30 VIKI 项目记忆与本机启动入口复核
+
+<a id="viki-peer-and-desktop-entry-recheck"></a>
+
+OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_frontend_fusion.md` 和 `aaos_frontend_constraints.md`，确认仍保存 10 月 Stitch 方案及五主题描述。本次在项目记忆中按编号和资产名查询未找到 SUP-037、SUP-038 的新记录。活动指针 `execution_control.continuation_scope` 固定写入旧 Stitch 方案，现改为沿 `owner_scope_current.latest_execution_overlay` 读取当前布局与品牌决定，双侧闭环从唯一 V3 定义读取。前端和 Tauri 宿主源码与 `eb68c31f` 一致，`AAOS-2.svg` 与 Owner 矢量原件均为 18,083 字节、SHA-256 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`。[当前布局决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) · [品牌原件](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)
+
+现场未发现运行中的 AAOS 窗口或预览进程。常规安装、Green 和 10 月预览脚本指向的实际宿主均为 `0.6.14`。Green 宿主摘要 `da8dc768…` 命中 10 月 25 日旧预览，10 月预览脚本仍启动旧便携候选。用户此前截图的启动入口待证。新版 `0.1.00 eb68c31f` 已在隔离 Windows 中安装并实测内嵌前端。现存原生月相截图来自 `7cb31471` 宿主，显示新版外壳及仍在复用的搜索和引用面板。双主题截图来自 `fdbbe941` 生产前端的 Chromium。此轮核查未启动或安装本机 AAOS。[本机旧预览脚本](../../.project-local/AAOS-UI-Preview-20261026.cmd) · [新版隔离安装](#windows-current-eb68c31f-setup) · [原生窗口](#current-native-workbench-pin) · [双主题](#current-workbench-two-themes)
+
+### 2026-11-30 合一 Windows 安装器输入保留复核
+
+<a id="integrated-installer-storage-retention"></a>
+
+沿原固定报告复核增长归属。原检查点下当前 `runs/` 已净增 2,145,974,705 字节，预计再加 650 MiB 会跨过复核线。逐类登记近期 run，其中安装器输入、输出及验收材料占 1,296,117,257 字节。独立检查实际计算 35 项文件摘要，核对两份旧安装器、六份增量及各自嵌入清单。保留既有候选、独立回退、原始失败和业务证据。后续只读复用宿主、运行时原件、SDK 和锁定的 NSIS 工具。六层增量逐路径选择最终生效内容，装配新增绑定 13 项，共 23,441,897 字节。此批移动、删除和安装器复制均为零。[增长归属](../../.project-local/runs/be268a2d33/retention-integrated-attribution-1130/artifacts/attribution.json) · [独立复核](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/artifacts/retained-inputs-review.json) · [保留决定](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/artifacts/retention-review.json)
+
+登记复核后实测 103,545,453,573 字节、1,187,091 个可读文件，覆盖仍为 PARTIAL，含 674 个读错及 43 个已有布局项。原检查点及其拒绝投影仍可回查。合一安装器尚待实时产前、投影、产后和实际安装验证。[固定报告](../../.project-local/runs/be268a2d33/retention-integrated-post-audit-1130/artifacts/storage.json)

@@ -150,6 +150,7 @@
       "native_observation_8580_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-native-windows-8580",
       "current_viewport_qualification_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate",
       "current_isolated_install_qualification_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-current-eb68c31f-setup",
+      "current_authority_recheck_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#viki-peer-and-desktop-entry-recheck",
       "current_search_qualification_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#chinese-knowledge-search-and-workbench-pins",
       "current_workbench_preview_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes",
       "current_native_workbench_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin",
@@ -1449,12 +1450,29 @@
       },
       "operator_storage_checkpoint": {
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "path": ".project-local/runs/be268a2d33/retention-workbench-post-audit-1128/artifacts/storage.json",
-        "bytes": 490456,
-        "sha256": "de0cd9e9a79085bfd13c3a766f804072371555db07022b325c579e844249a8b6",
+        "path": ".project-local/runs/be268a2d33/retention-integrated-post-audit-1130/artifacts/storage.json",
+        "bytes": 506568,
+        "sha256": "ca0b16be59d6b90e8111c39b92488b5ca8f7a9efe5da87f25a16c5ba24053d12",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Registered after the independent workbench and X7 retention review under the active Owner completion authorization. Prior checkpoint, original refusal and physical inputs preserved. No files removed.",
-        "measurement_scope": "101424143423 readable bytes across 1171982 files. PARTIAL with 674 errors and 43 existing layout exceptions. Original measured growth 2499642245 bytes remains recorded. Each producer runs the separate pre, projection and post checks."
+        "recorded_by": "Registered after independent attribution and original-input verification for the integrated Windows installer under the active Owner completion authorization. Retention and read-only reuse applied. No files moved or removed.",
+        "measurement_scope": "103545453573 readable bytes across 1187091 files. PARTIAL with 674 errors and 43 existing layout exceptions. Prior measurements and the rejected projection preserved. Each producer runs separate live pre, projection and post checks."
+      },
+      "integrated_installer_retention_review_20261130": {
+        "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
+        "review": ".project-local/runs/be268a2d33/release-integrated-tools-1130/artifacts/retention-review.json",
+        "review_sha256": "2d5515eec9237e85c90ab27acc693068ef1899238be151814facb27f11807414",
+        "independent_review": ".project-local/runs/be268a2d33/release-integrated-tools-1130/artifacts/retained-inputs-review.json",
+        "independent_review_sha256": "01605f6f7d47be030636d757f0da91289bf2575db233d7086c2cada15c15cafb",
+        "prior_fixed_checkpoint": {
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "path": ".project-local/runs/be268a2d33/retention-workbench-post-audit-1128/artifacts/storage.json",
+          "bytes": 490456,
+          "sha256": "de0cd9e9a79085bfd13c3a766f804072371555db07022b325c579e844249a8b6",
+          "report_schema": "aaos.storage-footprint/v2",
+          "recorded_by": "Registered after the independent workbench and X7 retention review under the active Owner completion authorization. Prior checkpoint, original refusal and physical inputs preserved. No files removed.",
+          "measurement_scope": "101424143423 readable bytes across 1171982 files. PARTIAL with 674 errors and 43 existing layout exceptions. Original measured growth 2499642245 bytes remains recorded. Each producer runs the separate pre, projection and post checks."
+        },
+        "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installer-storage-retention"
       },
       "workbench_retention_review_20261128": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
@@ -1637,7 +1655,7 @@
     "owner_resume_record": "docs/current/AAOS-OWNER-RESUME-20261018.json",
     "previous_resume_record": "docs/current/AAOS-CLOSED-LOOP-OWNER-RESUME-20261011.json",
     "automatic_continuation": false,
-    "continuation_scope": "Human ingestion/research/knowledge/learning/recovery plus AI candidate governance/authorized use/correction/retest/revision/recovery and their permissioned connection, under existing CL-01..07/J1..6. Preserve finite first-release scope, Stitch-only UI and existing freeze/data/deployment boundaries; no automatic monitoring resumption.",
+    "continuation_scope": "Use the sole V3 definition via closed_loop_definition for both learning loops and their permissioned connection. Resolve the formal UI and brand via owner_scope_current.latest_execution_overlay and its continues reference. Preserve the applicable freeze, data and deployment boundaries; no automatic monitoring resumption.",
     "previous_stop": {
       "state": "PAUSED_BY_OWNER",
       "stopped_after": "UF13 started local slice",
