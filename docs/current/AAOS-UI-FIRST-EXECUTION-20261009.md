@@ -6180,3 +6180,29 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 <a id="integrated-direct-cumulative-update"></a>
 
 从原合一安装器 `f8b5c295` 直接到 `c3b2fcbae5657874230c6da16ca3acd9a680a7e8eafdc32871b0b011c4d1ab02` 的累积 ZIP 为 983,107 字节，SHA-256 `3e68329424e34998a83f24027b2ba39c31879c6532ec939457f6906ef7fd70bd`。一个 ZIP 同时带齐六个既有分步更新适配器和 ASR CRT 文件。断网 Windows 实装从原整包直接一次应用，七个成员均核过 SHA-256，Logseq 随包命令可读取关系属性选项，WAV 走随包模型和独立恢复。正式回退恢复原清单与六个旧文件，并移除新增 DLL。外层退出 0、源码一致，沙盒已关闭。此组合运行沿已锁定的原整包入口。[合并更新包](../../.project-local/runs/be268a2d33/integrated-consolidated-runtime-delta-1130/artifacts/AAOS-Backend-f8b5-to-bad26d41-Consolidated-update.zip) · [更新计划与精确前置](../../.project-local/runs/be268a2d33/integrated-consolidated-runtime-delta-1130/artifacts/plan.json) · [实际应用](../../.project-local/runs/be268a2d33/integrated-cumulative-install-r1-1130/artifacts/return/cumulative-applied.json) · [实际回退](../../.project-local/runs/be268a2d33/integrated-cumulative-install-r1-1130/artifacts/return/cumulative-rollback.json) · [执行与退出](../../.project-local/runs/be268a2d33/integrated-cumulative-install-r1-1130/artifacts/execution.json)
+
+<a id="installed-joplin-selected-version"></a>
+
+### 2026-11-30 Windows 安装态的 Joplin 指定版本回送（J3／X6）
+
+合一安装器应用 `c3b2fcba` 累积增量，再用随包解释器应用仅替换 Joplin 适配器的离线增量。目标运行清单 SHA-256 为 `cd0539adf41951bd44fb3963e66ceb735a684376b0f0fa4074b686e2f013f9b5`。随包交换命令在已存 v3 的情况下冷开选 v2。输出排除 v3 新增正文和标签，保留原笔记本、原生资源引用及同字节照片。指定 v1 返回原 JEX 字节，v2 输出重导后冷开一致。样本来自固定的 Joplin 3.6.16 官方 RAW。测试验证了随包命令与 Core 的文件往返，沿用此前官方客户端原生轮次的独立回执。正式回退恢复 `c3b2fcba` 清单和旧适配器。该组合外层因另外两项原生探针退出 1，Joplin 子进程独立退出 0。[实装回执](../../.project-local/runs/be268a2d33/integrated-native-canvas-pdf-joplin-r1-1130/artifacts/return/joplin-versioned.json) · [实装回退](../../.project-local/runs/be268a2d33/integrated-native-canvas-pdf-joplin-r1-1130/artifacts/return/joplin-rollback.json) · [Joplin 单文件增量](../../.project-local/runs/be268a2d33/integrated-joplin-version-delta-1130/artifacts/plan.json)
+
+<a id="installed-native-pdf-page-turn"></a>
+
+### 2026-11-30 实装原生 PDF 翻页（J1／J6）
+
+`c3b2fcba` 的固定 WebView2 中读入 120 页、5,357,296 字节的固定工程 PDF，逐页用像素核对所见页。25 次操作均为可见控件的受信点击，统计从点击到正确页画面呈现。中位数 **102.3 ms**，P95 **118.2 ms**，最慢 **118.6 ms**，均低于 300 ms。首次探针错误地用 CSS 解释中文标签转义，未触发翻页。修正后业务子进程退出 0，宿主和 Core 正常关闭。合并主程序保存了另一路画布探针退出 1。该样本的翻页结果不覆盖 10,000 行知识账本的加载和滚动目标。知识页的现行搜索只返回前 20 条，无完整账本分页。[翻页回执](../../.project-local/runs/be268a2d33/integrated-native-canvas-pdf-r2b-1130/artifacts/return/native-pdf-perf.json) · [性能门槛](../design/AXW-UI-804-a11y-performance.md)
+
+<a id="installed-native-canvas-file-return"></a>
+
+### 2026-11-30 实装 JSON Canvas 编辑、落盘与重新读取（J1／X6）
+
+`c3b2fcba` 原生工作区从官方 802 字节样本建立可编辑文档，修改一个文本节点并保存 v2。可见导出操作生成实物 `document.canvas`。五个节点的顺序、几何及一个有向连线全部一致，文件和分组声明保留。实际重导文件后，原生窗口显示修改后的文本与原连线。导出清单固定到所保存的 v2，实物与重导原件 SHA-256 一致，声明中的链接和附件未打开。第二次冷开验证尚未完成。首轮在创建第二份可编辑文档时未找到预期版本，第二轮的进程停止确认误把已退出进程当成脚本失败。第三轮导航后按下可编辑草稿按钮，只收到工作区校验提示，前端没有提交新建调用。该按钮的可点状态与操作所需的工作区就绪状态存在差异。[实物导出](../../.project-local/runs/be268a2d33/integrated-native-canvas-pdf-r2b-1130/artifacts/return/native-canvas-export.canvas) · [编辑及重导回执](../../.project-local/runs/be268a2d33/integrated-native-canvas-pdf-r2b-1130/artifacts/return/native-canvas.json) · [重新验证的提示和调用记录](../../.project-local/runs/be268a2d33/integrated-native-canvas-r3-1130/artifacts/return/native-canvas.json)
+
+<a id="local-video-sampled-vision-and-pts"></a>
+
+### 2026-11-30 视频本地视觉采样与容器帧时间（J1／X1）
+
+验证从 `c3b2fcba` 清单绑定的精确视频 worker、图像 worker 和 PyAV／Pillow 字节。用固定 9 秒无声工程样本和已冻结的三项预期，本机 LM Studio 的 `qwen2.5-vl-7b-instruct` 实际识别红方形、蓝圆和绿三角。三次响应完整，分别耗时 8.84、4.01、4.01 秒。解码产生三个有容器实际时间的帧，帧 SHA-256 与视觉记录一致。原适配器的观察记录遗漏这三个实际帧时间。该验证使用从安装器提取的 worker 与本机模型，不代表完整媒体识别或安装态视觉资格。前两轮同样本的视觉阶段失败，原因未有同轮明细。[成功回执](../../.project-local/runs/be268a2d33/integrated-vision-local-r3-1130/artifacts/video-vision.json) · [前次回执](../../.project-local/runs/be268a2d33/integrated-vision-local-r2-1130/artifacts/video-vision.json)
+
+源码 `65886b14` 在观察记录保存解码器实际时间和精度，继续保留原采样请求时间。仅有请求位置时继续报告近似。24 项定向验证通过。原合一安装器可一次应用九成员增量到 `71c8708d`，也可在已验 Joplin 目标 `cd0539ad` 上应用单文件视频增量达到同一清单。正式更新器在九个精确受影响成员的独立目录中通过应用和回退。新视频清单尚待 Windows 安装态验证。[定向验证](../../.project-local/runs/be268a2d33/media-video-pts-1130/artifacts/execution.json) · [整合增量](../../.project-local/runs/be268a2d33/integrated-video-timing-direct-delta-1130/artifacts/plan.json) · [视频单文件增量](../../.project-local/runs/be268a2d33/integrated-video-timing-delta-r2-1130/artifacts/plan.json)

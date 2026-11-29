@@ -1085,13 +1085,14 @@ The backend exchange command uses the launch session's `ARCHEAXIS_CORE_BASE` and
 python -m scripts.ingest.joplin_exchange save-notes JOB_ID
 python -m scripts.ingest.joplin_exchange import-raw RAW_FOLDER
 python -m scripts.ingest.joplin_exchange export JOB_ID --document DOCUMENT_ID --output edited.jex
+python -m scripts.ingest.joplin_exchange export JOB_ID --document DOCUMENT_ID --version 2 --output selected-v2.jex
 ```
 
 `save-notes` returns the document IDs. Repeating it reuses the initial note versions and preserves subsequent edits. `import-raw` reads Joplin item files and resource bytes from the selected directory, packages them for the same bounded archive route, and reports excluded paths. Documents carry the archive revision, original item ID, notebook path, timestamps and tag names.
 
 An ordinary document draft save can edit the Markdown body or change the `tags` list in the leading `joplin-metadata` paragraph. A native tag title can contain spaces, Unicode and punctuation. The document and list APIs expose those titles as tags. Inline hashtags remain part of the note body.
 
-`export` writes a new JEX for one or more `--document` selections. A changed Markdown body updates its two native update timestamps. Tag changes reuse existing native tag IDs where possible and create a shared tag for a new title. Removing a tag from a note removes only the corresponding native note-tag links. An edit confined to relationships preserves the note bytes and timestamps. The result lists changed, added and removed member names. An unchanged selection reproduces the original archive. Other generated metadata edits, rich-text formatting changes and edited HTML-source bodies require other writeback support. Client versions, actual directions and synchronization evidence are tracked in the [compatibility matrix](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json).
+`export` writes a new JEX for one or more `--document` selections. Without `--version`, each selection uses its latest saved version. A positive `--version` pins one selected document and uses its saved body and native tag selections. A changed Markdown body updates its two native update timestamps. Tag changes reuse existing native tag IDs where possible and create a shared tag for a new title. Removing a tag from a note removes only the corresponding native note-tag links. An edit confined to relationships preserves the note bytes and timestamps. The result lists changed, added and removed member names. An unchanged selection reproduces the original archive. Other generated metadata edits, rich-text formatting changes and edited HTML-source bodies require other writeback support. Client versions, actual directions and synchronization evidence are tracked in the [compatibility matrix](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json).
 
 ## 25. Folder CLI recovery
 

@@ -953,6 +953,13 @@
       "sha256": "c35eb69340c31b90ca6504567336615c8ce4efab2aee41c3a38776ed36724bac"
     },
     {
+      "id": "joplin_installed_selected_version",
+      "kind": "INSTALLED_WINDOWS_JEX_SELECTED_VERSION_AND_COLD_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/integrated-native-canvas-pdf-joplin-r1-1130/artifacts/return/joplin-versioned.json",
+      "qualification": "On the 0.1.00 Windows install and cd0539ad runtime, the bundled adapter selected v2 after v3 existed, excluded v3 body and tags, preserved notebook and resource identity, returned v1 exactly, and cold-read the re-imported v2. The source is the existing official v3.6.16 RAW fixture. Joplin Desktop was not exercised.",
+      "sha256": "dfd7a7b9230f5addb5b08399bb22d5f749551a8444bf35f83d0a724147485a47"
+    },
+    {
       "id": "anki_native_package_readback",
       "kind": "REAL_NATIVE_ANKI_EXPORT_CORE_COLD_READ_AND_NATIVE_IMPORT",
       "receipt": ".project-local/runs/be268a2d33/anki-core-exchange-20261122/artifacts/anki-core-exchange.json",
@@ -2662,7 +2669,8 @@
           "additional_local_observations": [
             "joplin_upstream_raw_directory",
             "joplin_source_research_and_course",
-            "joplin_web_return"
+            "joplin_web_return",
+            "joplin_installed_selected_version"
           ]
         },
         {
@@ -2737,7 +2745,8 @@
           ],
           "losses": "Markdown body and native tag relationship writeback qualified for the sample. Native HTML/rich-text edits, arbitrary property changes and native Desktop reread remain open.",
           "additional_local_observations": [
-            "joplin_web_return"
+            "joplin_web_return",
+            "joplin_installed_selected_version"
           ]
         },
         "external_aaos_external": {
