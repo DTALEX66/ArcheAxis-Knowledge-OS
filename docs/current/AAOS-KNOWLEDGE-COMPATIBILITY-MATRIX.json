@@ -719,6 +719,28 @@
       "qualification": "The installed launcher imported, exported v2 after a v3 save, and reimported the byte-identical official CLI re-export. The installed Core reopened the fixed block reference in a research note and its Markdown manifest."
     },
     {
+      "id": "logseq_db_official_files_native_migration",
+      "kind": "OFFICIAL_LOGSEQ_FILES_TO_DB_PARTIAL",
+      "receipt": ".project-local/runs/be268a2d33/logseq-files-db-native-1130/migration-receipt.json",
+      "sha256": "da3beda6563451c41509354f47e528cbde7ee57cc04be8f201b304357716bd17",
+      "source_url": "https://github.com/logseq/logseq/blob/cbf67bffc8caba96d2b7ae4444c34f0429ff6096/deps/graph-parser/script/db_import.cljs",
+      "qualification": "The matching official Logseq 0.4.3 native importer migrated a sealed 11-file graph. The official CLI reopened and exported SQLite to Build EDN 65.22. A PNG retained exact bytes under its new native asset UUID and a selected embed retained its original block UUID. Upstream validation exited 1 with four dangling references and nine missing asset targets reported. Desktop migration and sync were outside this observation."
+    },
+    {
+      "id": "logseq_db_migrated_graph_source_core",
+      "kind": "MIGRATED_LOGSEQ_EDN_SOURCE_ADAPTER_CORE_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/logseq-files-db-native-1130/prototype/core-proof-i6mpppw0/business.json",
+      "sha256": "34b570d00a8b7ad38d02a9a3177d1fb55dc24845fea7e74a90d9479efc39b77d",
+      "qualification": "The source adapter and retained real Core read 46 projected pages and 169 blocks, preserving journal day, a typed embed and a PNG asset-node relation after restart. The original EDN returned byte for byte. PNG byte preservation was observed in the native Logseq output."
+    },
+    {
+      "id": "logseq_db_migrated_graph_legacy_replay",
+      "kind": "LOGSEQ_EDN_NATIVE_SHAPE_GATED_BYTE_COMPATIBILITY",
+      "receipt": ".project-local/runs/be268a2d33/logseq-files-db-native-1130/prototype-compat/compatibility-receipt.json",
+      "sha256": "6bd36b4792ff3fef9b5bbc763049f9102b2bb0ccf6096e28802c0558cefa54bd",
+      "qualification": "The final adapter preserves the four canonical write request bodies for a legacy ordinary graph with native links, and all 48 observed import calls and page/block requests for the actual migrated graph. This evidence compares the adapter HTTP boundary."
+    },
+    {
       "id": "tana_installed_selected_checklist_tif21",
       "kind": "INSTALLED_TANA_SELECTED_TIF_CHECKLIST_RETURN",
       "receipt": ".project-local/runs/be268a2d33/integrated-final-direct-upgrade-r2-1130/artifacts/return/tana-checklist.json",
@@ -7457,7 +7479,12 @@
           ],
           "requirement": "固定实际客户端与图谱版本后核对文件到 DB 的导入、附件引用及损失，再分别核验正反向往返与增量冲突；上游修复说明不等于本产品验收。",
           "aaos_parity": "UNVERIFIED",
-          "acceptance_evidence": []
+          "acceptance_evidence": [],
+          "additional_local_observations": [
+            "logseq_db_official_files_native_migration",
+            "logseq_db_migrated_graph_source_core",
+            "logseq_db_migrated_graph_legacy_replay"
+          ]
         }
       ],
       "direction_results": {

@@ -6268,3 +6268,11 @@ OpenViking 已连通，项目的 Git peer 可实际读取 `aaos_frontend_constra
 ### 2026-11-30 WAV 逐词对齐、引用与独立恢复（J1／X6）
 
 同一 `speech.wav` 的先前段级结果保全了 8,480–14,960 ms 的越界第四段。在原合一 NSIS 应用已核七成员增量，目标 `c3b2fcba`，由实际 Core 走正式 `transcribe` 作业显式请求 `words: true`。随包模型返回与工程原稿一致的四句及逐词时间。11,735 ms 原件上的第四条引用保存于 8,400–10,700 ms，另外三条也在文件范围内。Core 创建四条固定引用，正常冷开及使用正式备份恢复到独立工作区后，读回同样的引用、三个转换产物摘要及原件字节。三次 Core 会话与外层均退出 0，同时核对增量回退，沙盒已关闭。此前段级失败继续留档。此项使用既有显式逐词参数，未改变默认转写或前端。[安装态引用和恢复](../../.project-local/runs/be268a2d33/integrated-installed-wav-words-r1-1130/artifacts/return/media-wav-format.json) · [执行回执](../../.project-local/runs/be268a2d33/integrated-installed-wav-words-r1-1130/artifacts/execution.json) · [先前段级结果](#integrated-native-asr-crt)
+
+<a id="logseq-native-files-to-db"></a>
+
+### 2026-11-30 Logseq Files→DB 原生迁移与 AAOS 冷读（J3／X6）
+
+对应 `@logseq/cli 0.4.3` 的官方迁移脚本读取封存的 11 个 Files 图谱文件，源文件字节不变。CLI 从实际 SQLite 冷导出 Build EDN 65.22，退出 0。所选 PNG 改为原生资产 UUID 文件名，仍为相同的 12,170 字节，所选嵌入仍指向原块 UUID。官方迁移校验退出 1，报告四个缺失的块引用及九个输入中缺席的资源。Logseq Desktop 入口和同步尚无实测。[官方迁移回执](../../.project-local/runs/be268a2d33/logseq-files-db-native-1130/migration-receipt.json)
+
+该真实 EDN 含合法无标题日志页和仅 UUID 的原生资产容器。旧适配器以缺标题拒绝。新源适配器读取原生日标 `20200514`、保留资产容器 UUID，并在该图保留可解析的块链接和资产节点固定关系。实际 Core 导入及冷读 46 页、169 块，原 EDN 回送逐字节一致，两次会话退出 0。独立兼容对照核对最终适配器对真样本的 48 项调用与已验原型逐字节一致，并验证含 `:block/link` 的旧普通图四项写入与稳定重放保持原字节。此结果覆盖源码适配器与真实 Core，PNG 字节由官方迁移实物核实，独立资产目录写入 AAOS 和新安装版未验。[Core 冷读](../../.project-local/runs/be268a2d33/logseq-files-db-native-1130/prototype/core-proof-i6mpppw0/business.json) · [最终兼容对照](../../.project-local/runs/be268a2d33/logseq-files-db-native-1130/prototype-compat/compatibility-receipt.json)

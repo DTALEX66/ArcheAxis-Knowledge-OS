@@ -12,6 +12,8 @@ Windows `0.1.00` 本地合一安装器已通过清装、保存、卸载和重装
 
 在同一 `abd6859b` 安装环境，普通滚动对照达到 32 FPS，账本为 28.20 FPS。`c3b2fcba` 安装态的 WAV 样本显式启用逐词对齐后，四条原文时间引用均通过独立恢复。[滚动对照](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-ledger-matched-scroll-control) · [WAV 逐词对齐](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-wav-word-timing-restore)
 
+Logseq 官方 Files→DB 导出的真实 Build EDN 已通过源码适配器和实际 Core 冷读，保留日志日期与固定块、资产节点关系。官方原始迁移仍报告缺失目标和资源。[原生迁移与 Core 验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-native-files-to-db)
+
 隔离 Windows 的 f956 组合已验证官方 JSON Canvas 的原生编辑、导出、重导和同一工作区冷开。ENEX 在该组合完成固定附件关系、批注回送、重导和冷开。[画布实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-native-canvas-warm-cold-f956) · [ENEX 实装回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-enex-fixed-attachment-graph)
 
 合一安装器在断网 Windows 沙盒以随包 WebView2 验证 X8。研究的历史引用、当前知识、绑定课时、练习反馈和此前真实本地模型的回答在原生冷开后保持一致。[实装原生冷开](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque) · [真实本地推理及恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-runtime-bridge)

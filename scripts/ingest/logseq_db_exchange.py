@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
+from datetime import date
 from itertools import islice
 import json
 import os
@@ -30,6 +31,8 @@ CLI_VERSION = "0.4.3"
 EDN_TOKEN = re.compile(r'(?P<skip>[\s,]+|;[^\r\n]*)|"(?:[^"\\]|\\.)*"|#\{|#uuid\b|[{}\[\]]|[^\s,{}\[\]"#;()]+')
 NUMERIC = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?\Z")
 TYPE_MAP = {":checkbox": "boolean", ":number": "number", ":node": "relation"}
+ASSET = ":logseq.class/Asset"
+UUID_IN_TITLE = re.compile(r"\[\[([0-9a-f-]{36})\]\]")
 LOSSES = (
     "Build EDN schema 65.22, graph exports, ordinary pages, nested blocks, single checkbox/number values and UUID node properties.",
     "Only explicit exported UUIDs become native IDs. Other blocks use AAOS position anchors. Built-in pages and unknown metadata remain in the original.",
@@ -144,6 +147,20 @@ def supported_properties(graph):
     return mapped
 
 
+def page_title(page, blocks):
+    if ":block/title" in page:
+        return page[":block/title"]
+    if ":build/journal" in page:
+        day = page[":build/journal"]
+        if type(day) is not int or not 10000101 <= day <= 99991231:
+            raise ValueError("invalid Logseq journal day")
+        return date.fromisoformat(str(day)).isoformat()
+    if (set(page) == {":block/uuid"} and native_uuid(page) and isinstance(blocks, list) and blocks
+            and all(isinstance(block, dict) and ASSET in block.get(":build/tags", []) for block in blocks)):
+        return "Logseq assets " + page[":block/uuid"]
+    return None
+
+
 def graph_plan(raw, *, title_spans=None, property_starts=None):
     graph = parse_edn(raw, title_spans=title_spans, property_starts=property_starts)
     definitions = supported_properties(graph)
@@ -181,13 +198,14 @@ def graph_plan(raw, *, title_spans=None, property_starts=None):
         attrs = page.get(":build/properties", {})
         if attrs.get(":logseq.property/built-in?") is True:
             continue
-        title = page.get(":block/title")
+        children = row.get(":blocks", [])
+        title = page_title(page, children)
         if not isinstance(title, str) or not title.strip() or len(title.encode("utf-8")) > 1024 or title in pages:
             raise ValueError("invalid or repeated Logseq page title")
         identifier = native_uuid(page)
         register(identifier, title)
         blocks = []
-        traverse(row.get(":blocks", []), title, None, [], blocks)
+        traverse(children, title, None, [], blocks)
         pages[title] = {"native": page, "native_uuid": identifier, "blocks": blocks}
     if not pages:
         raise ValueError("Logseq export contains no ordinary pages")
@@ -296,12 +314,33 @@ def import_graph(call, path, node=None, cli=None, staging=None):
         return value
 
     records = []
+    # Previously supported graphs must replay the exact original index payload.
+    project_native_links = any(":block/title" not in page["native"] for page in pages.values())
+    asset_ids = set()
+    if project_native_links:
+        asset_ids = {block["native_uuid"] for page in pages.values() for block in page["blocks"]
+                     if block["native_uuid"] and ASSET in block["native"].get(":build/tags", [])}
+    native_links = False
     for title, page in pages.items():
         for block in page["blocks"]:
             native = block["native"].get(":build/properties", {})
             values = {"page": title, "parent": [ref(title, block["parent_anchor"])],
                       "depth": len(block["path"]) - 1, "order": len(records)}
             unbound = {}
+            if project_native_links:
+                targets_in_body = [
+                    ref(*targets[uuid]) for uuid in dict.fromkeys(UUID_IN_TITLE.findall(block["native"][":block/title"]))
+                    if uuid in asset_ids
+                ]
+                if ":block/link" in block["native"]:
+                    target, issue = project_value(block["native"][":block/link"], "relation", targets, ref)
+                    if target:
+                        targets_in_body.extend(target)
+                    if issue:
+                        unbound[":block/link"] = issue
+                if targets_in_body:
+                    values["native-links"] = list({encoded(target): target for target in targets_in_body}.values())
+                    native_links = True
             for key, raw_value in native.items():
                 definition = definitions.get(key)
                 if definition is None:
@@ -318,6 +357,8 @@ def import_graph(call, path, node=None, cli=None, staging=None):
         ("page", "Page", "text"), ("parent", "Parent block or page", "relation"),
         ("depth", "Depth", "number"), ("order", "Source order", "number"),
     )]
+    if native_links:
+        properties.append({"property_id": "native-links", "name": "Logseq native links", "kind": "relation"})
     sort = [{"property_id": "order", "descending": False}]
     views = [{"view_id": "outline", "name": "Source order", "kind": "table", "sort": sort}]
     for definition in [item for item in definitions.values() if item["kind"] == "boolean"][:15]:

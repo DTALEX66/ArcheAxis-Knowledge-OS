@@ -151,3 +151,50 @@ def test_sqlite_wal_guard_runs_before_reader(tmp_path, monkeypatch):
     monkeypatch.setattr(exchange, "sqlite_edn", unexpected)
     with pytest.raises(ValueError, match="closed SQLite export"):
         exchange.input_graph(snapshot, snapshot, snapshot, tmp_path)
+
+
+def test_native_migrated_titleless_journal_and_asset_container(tmp_path):
+    enriched = SOURCE.replace(
+        b'{:page {:block/title "Library" :build/properties {:logseq.property/built-in? true}}}',
+        b'''{:page {:build/journal 20200514}
+             :blocks [{:block/title "" :block/link [:block/uuid #uuid "10000000-0000-4000-8000-000000000001"]}]}
+            {:page {:block/uuid #uuid "10000000-0000-4000-8000-000000000004"}
+             :blocks [{:block/title "Photo" :block/uuid #uuid "10000000-0000-4000-8000-000000000005"
+                       :build/tags [:logseq.class/Asset]}]}''',
+    )
+    _, pages, targets, _ = exchange.graph_plan(enriched)
+    assert pages["2020-05-14"]["native"] == {":build/journal": 20200514}
+    asset_page, asset_block = targets["10000000-0000-4000-8000-000000000005"]
+    assert pages[asset_page]["native"][":block/uuid"] == "10000000-0000-4000-8000-000000000004"
+    assert pages[asset_page]["blocks"][0]["anchor"] == asset_block
+    with pytest.raises(ValueError):
+        exchange.graph_plan(enriched.replace(b"20200514", b"20200230"))
+    with pytest.raises(ValueError, match="page title"):
+        exchange.graph_plan(enriched.replace(b":logseq.class/Asset", b":logseq.class/Page"))
+
+
+def test_ordinary_native_links_do_not_change_the_replay_index(tmp_path):
+    path = tmp_path / "ordinary.edn"
+    path.write_bytes(SOURCE.replace(
+        b'{:block/title "Nested"}',
+        f'{{:block/title "Nested" :block/link [:block/uuid #uuid "{TOP}"]}}'.encode(),
+    ))
+    writes = {}
+
+    def call(method, route, body=None):
+        assert method == "POST"
+        if route.endswith("/imports"):
+            return {"source_id": "fixture-source", "sha256": exchange.digest(path.read_bytes())}
+        request = body["create_request_id"]
+        value = {**body, "document_id": request, "version": 1, "content_sha256": "snapshot"}
+        assert writes.setdefault(request, value) == value
+        return value
+
+    result = exchange.import_graph(call, path)
+    assert exchange.import_graph(call, path) == result
+    index = writes[result["index"]["document_id"]]["editor_json"]["attrs"]["archeaxis_collection"]
+    assert all(item["property_id"] != "native-links" for item in index["properties"])
+    assert all("native-links" not in row["values"] and ":block/link" not in row["source_payload"]["unbound_properties"]
+               for row in index["records"])
+    raw_page = writes[result["documents"]["Page"]["document_id"]]["editor_json"]["content"]
+    assert raw_page[1]["attrs"]["logseq_db"]["native"][":block/link"] == [":block/uuid", TOP]
