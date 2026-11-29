@@ -5677,6 +5677,8 @@ MaxKB 的官方中文模板含一个答案和四个替代问题。后继源码�
 
 OpenViking 健康检查通过，实读项目记忆可定位 AAOS 历史。本次召回未找到 11 月 28 日的融合工作区及品牌决定。核对根入口、活动指针和 SUP-037／038，发现验证规范仍将五主题写作当前方案，已同步。现行前端目录树与 `7cb31471` 安装器来源和保留的双主题截图构建一致。`AAOS-2.svg` 与 Owner 原件逐字节一致。正式 HTTP 合同也补齐五个交换客户端示例的 `--workspace` 参数。[验证规范](../VERIFICATION_POLICY.md) · [交换命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#34-packaged-knowledge-exchange) · [原生工作台](#current-native-workbench-pin)
 
+Owner 打开 VIKI 后再次确认服务可用。项目色彩偏好文件仍有早期局部彩色条款，适用的是 SUP-037 的全局黑白灰决定。现场核对常规安装与 Green 的可执行文件，版本均为 `0.6.14`。融合布局的现行隔离安装候选为 `0.1.00 eb68c31f`。未观测到正在运行的 AAOS 窗口，之前画面的具体启动来源待确认。[现行安装候选](#windows-current-eb68c31f-setup)
+
 对本地 `2c737e5a` 执行与 GitHub CI 一致的编码检查，报告两处错误。检查器现对 `AAOS-2.svg` 使用现行品牌规范的精确摘要，保留 Illustrator 导出的换行原样。中文搜索将兼容汉字的范围起点写为 Rust 转义，保持运行时字串和字符边界相同。架构检查还将 RemNote 的 Markdown 转义和 Wiki.js 的站内主页路由误识别为机器绝对路径，已分别采用字符转换与相对路径拼接。命名与正文字节以 Git 索引通过，架构、语言边界、格式和文档检查本地通过。GitHub 草稿 PR #320 仍在较旧的 `7e916b35`，本地安装器来源和后继源码均无精确 SHA 云端 CI。安装和回退沿既有实际候选回执。[品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) · [安装器实物与回退](#windows-7cb31471-install-and-rollback) · [GitHub PR](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/320)
 
 ### 2026-11-29 当前知识进入 Windows 原生学习（J5／X8）
@@ -5842,3 +5844,13 @@ RemNote 官方公开的一张基础卡进入实际 `7cb31471` Core。研究固�
 在完整 `eb68c31f` 的实际 Windows 安装目录应用 `71f0b89a` 的两个交换客户端。沿旧有保存路径把官方历史备份的一个视图名保存为 v2。v1 由正式随包交换入口返回原 ZIP，仍为 44,028 字节及原摘要。v2 返回新 ZIP，独立解码对照确认只有选定视图的名称变化，UUID、父子边、回收站和最后打开指针一致。SQLite 其余两张表及所选快照的其他字段一致，针对原 ZIP 的其余 19 个成员逐字节核对内容。实际重导入新隔离工作区，冷开读到选定名称和原生 UUID。首次运行的 Yjs 同级依赖路径错误已保留，复测改用正式 `node_modules` 路径并沿用已验证的 v1 原文件。复测客体和外层 `LOCAL_PASS`，来源未变，容量门禁通过。[官方原 ZIP](https://github.com/AppFlowy-IO/AppFlowy/blob/8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93/frontend/appflowy_flutter/assets/test/workspaces/board.zip) · [安装态实测](../../.project-local/runs/be268a2d33/installed-appflowy-return-71f0-r2/artifacts/return/business.json) · [首次装配记录](../../.project-local/runs/be268a2d33/installed-appflowy-return-71f0-r1/artifacts/return/business.json)
 
 专项离线增量为 936,652 字节，SHA-256 `e63be634e80433d5774b652c635f235a46f67b8aad459895f075501dccb238c8`。输入必须匹配 `eb68` 包内后端清单 `732374df7a9e5ecd79d1a89146c18897f9d1e27ee1f07bc0cf7cdaff112aaf3a`。输出清单 `b8d8212195342daed18b2a28ce4017e47f29bec3aba8f207d6e7f496ed5394d7`，运行成员仍为 17,876 项。矩阵登记历史本地副本的导入与导出。AppFlowy 客户端打开返回副本、当前 RocksDB、页面正文和同步各待实测。[增量 ZIP](../../.project-local/runs/be268a2d33/installed-appflowy-return-71f0-r2/artifacts/inputs/AAOS-AppFlowy-Legacy-Folder-71f0b89a-update.zip) · [交付回执](../../.project-local/runs/be268a2d33/installed-appflowy-return-71f0-r2/artifacts/installed-appflowy-return.json) · [执行回执](../../.project-local/runs/be268a2d33/installed-appflowy-return-71f0-r2/artifacts/execution.json)
+
+### 2026-11-29 OneNote 与 Craft 选定版本导出（J3／X6）
+
+<a id="installed-onenote-craft-fixed-exports"></a>
+
+源码 `76ed1d9a` 的交换增量在断网 Windows Sandbox 的 `eb68c31f` 实际安装目录运行。OneNote v1 返回 51,816 字节原节文件，SHA-256 与原件完全相同。随包命令经固定 Apache Tika 4.1.0 重新导入独立库，再冷开读到同样的 29 段及其重复项。v2 Markdown 与该版的保存正文完全一致。微软客户端打开及写回、墨迹和页布局待验。[OneNote 命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#42-onenote-native-section-paragraphs)
+
+Craft 的公开 Books 集合按 v1、v2 返回两份 CSV。独立 CSV 解码核对八行六列，仅第一行的 Subjects 一格发生编辑，逗号和引号完整保留。原链接仍在 Core 记录内，CSV 范围为保存的标量值。Craft 客户端导入、授权写回和视图迁移待验。[Craft 命令](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#66-craft-collection-csv)
+
+累计 ZIP 944,322 字节，SHA-256 `5ac62eac8d9e09d4408c142ea8dd98acef181979f63cdf9d3aca58688ea8fb1a`。输入为 `eb68` 原安装的 `732374df7a9e5ecd79d1a89146c18897f9d1e27ee1f07bc0cf7cdaff112aaf3a` 清单。保留已验 AppFlowy 的两个相同成员，再加 OneNote、Craft 和打包入口，共五个差异文件。输出清单 SHA-256 `3e6aa70178a4b9dac5aa92c5de0a3c1c4dd7dea24a8f6863c6463ec7d7c4cb90`，共 17,877 个运行成员。实际运行核对增量各文件、真实 Core 和宿主，九次 Core 会话正常退出，原输入未变，隔离环境已关闭。兼容矩阵仍为部分验证，Heptabase 导出以及跨产品原生读回等未验。[累计增量 ZIP](../../.project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/inputs/AAOS-Fixed-Exports-76ed1d9a-update.zip) · [安装与业务回执](../../.project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/return/business.json) · [交付汇总](../../.project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/installed-fixed-exports.json) · [执行回执](../../.project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/execution.json)

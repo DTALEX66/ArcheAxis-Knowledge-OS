@@ -35,6 +35,13 @@
     "incremental_sync"
   ],
   "official_sources": {
+    "craft_official_collection_csv_documentation": {
+      "url": "https://support.craft.do/en/import-and-export/export/document",
+      "boundary": "Craft documents downloading a collection in CSV format. This source describes the format and does not attest that a third-party CSV was opened in Craft.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_FORMAT_DOCUMENTATION",
+      "execution": "DOCUMENTATION_ONLY"
+    },
     "remnote_official_flat_flashcard_example": {
       "url": "https://help.remnote.com/en/articles/8663109-flashcard-basics",
       "boundary": "Official published basic flashcard text. RemNote's separate official text import article documents delimiters and use; live RemNote import and native Complete archives are outside the observed exchange.",
@@ -422,6 +429,20 @@
     }
   },
   "aaos_observations": [
+    {
+      "id": "onenote_native_section_fixed_original_and_markdown",
+      "kind": "INSTALLED_ONENOTE_ORIGINAL_RETURN_AND_MARKDOWN",
+      "receipt": ".project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/return/business.json",
+      "sha256": "ac678504f3c33cf5536b06377181c0add576657574c8f488291709d778147937",
+      "qualification": "The exact installed launcher cold-exported the original and saved v2 text. A second workspace independently reimported the returned native section using pinned Tika."
+    },
+    {
+      "id": "craft_published_collection_fixed_csv",
+      "kind": "INSTALLED_CRAFT_COLLECTION_SELECTED_VERSION_CSV",
+      "receipt": ".project-local/runs/be268a2d33/installed-fixed-exports-76ed-r1/artifacts/return/business.json",
+      "sha256": "ac678504f3c33cf5536b06377181c0add576657574c8f488291709d778147937",
+      "qualification": "The exact installed launcher exported eight original and edited rows. An independent CSV reader found exactly one edited scalar cell and Core cold-read its original row reference."
+    },
     {
       "id": "appflowy_legacy_view_saved_version_return",
       "kind": "INSTALLED_APPFLOWY_LEGACY_SELECTED_VIEW_NAME_RETURN_AND_COLD_REIMPORT",
@@ -4722,7 +4743,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API 的账号和平台差异待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. An official native OneNote binary section was imported through the source CLI with local Tika.",
+      "route_qualification": "PARTIAL. Native OneNote section input and byte-identical return, plus selected saved plain Markdown, passed with installed CLI and explicit local Tika.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official native section read by Tika 4.1.0. OneNote application not exercised.",
@@ -4731,8 +4752,8 @@
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "Source lifecycle verified on Windows f405 Core. The e389 NSIS base plus exact 6932 update additionally passed installed import and cold source/XHTML readback with explicit Java/Tika."
+        "release_label": "0.1.00",
+        "qualification": "The eb68 Windows installation plus the 76ed1d9a client update passed original and Markdown returns and cold reimport with explicit Java/Tika. The prior e389 plus 6932 installed import evidence remains available."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -4806,9 +4827,20 @@
           "losses": "The reader handles the linear text in one .one section. Its paragraph ordinals do not represent native page IDs."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "onenote_native_section_fixed_original_and_markdown",
+              "source_version": "Microsoft native .one section fixture, pinned Apache Tika 4.1.0.",
+              "target_source_patch_sha256": "9431da86fc7afad175c70324e74b431de09805bc00cc575462af18f93d04d061",
+              "candidate_manifest_sha256": "3e6aa70178a4b9dac5aa92c5de0a3c1c4dd7dea24a8f6863c6463ec7d7c4cb90",
+              "consumer": "eb68 Windows installation with 76ed1d9a packaged OneNote client and pinned Java/Tika.",
+              "restart": "Two selected versions read from cold sessions. Reimport of the returned native .one in a fresh workspace preserved the same 29 paragraphs.",
+              "export": "v1 returns the 51,816-byte native source with identical SHA-256. v2 returns the saved ordered text as Markdown.",
+              "loss_report": "One native section and its readable plain text. Microsoft OneNote client open, edited native write-back, page layout, ink and attachment handling have separate acceptance."
+            }
+          ],
+          "losses": "One native section and its readable plain text. Microsoft OneNote client open, edited native write-back, page layout, ink and attachment handling have separate acceptance."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -6214,7 +6246,7 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "官方导出/API/对象关系待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL; read-only public published collection values through the existing AAOS collection API. Craft native import/export, authentication and write-back remain unverified.",
+      "route_qualification": "PARTIAL. Public published collection values arrived through the collection API. The installed client exports selected saved scalar values as CSV. Craft client import and write-back remain unverified.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official published browser view was directly observed.",
@@ -6224,7 +6256,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.1.00",
-        "qualification": "Unmodified 7cb31471 release Core; source capture and ingest probe named in runtime manifest"
+        "qualification": "Unmodified 7cb31471 release Core for public capture. The installed eb68 plus 76ed1d9a client update exercised selected CSV versions."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -6296,9 +6328,20 @@
           "losses": "Public browser capture into the existing collection API using an isolated ingest probe. Native Craft import remains unverified."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "craft_published_collection_fixed_csv",
+              "source_version": "Official Craft Reading Notes Books public collection; official CSV collection format guide.",
+              "target_source_patch_sha256": "9431da86fc7afad175c70324e74b431de09805bc00cc575462af18f93d04d061",
+              "candidate_manifest_sha256": "3e6aa70178a4b9dac5aa92c5de0a3c1c4dd7dea24a8f6863c6463ec7d7c4cb90",
+              "consumer": "eb68 Windows installation with 76ed1d9a Craft CLI. Python's independent CSV reader verified the output cells.",
+              "restart": "Different cold Core sessions exported v1 and v2. A later cold read retained the selected row's original reference.",
+              "export": "Two UTF-8 CSV files retain eight rows and six columns. Only the selected Subjects cell differs and its added quotes and comma survive decoding.",
+              "loss_report": "Saved scalar text, number and date values. Views, attachments and row links stay in AAOS. Craft client import, authentication and write-back have separate acceptance."
+            }
+          ],
+          "losses": "Saved scalar text, number and date values. Views, attachments and row links stay in AAOS. Craft client import, authentication and write-back have separate acceptance."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",

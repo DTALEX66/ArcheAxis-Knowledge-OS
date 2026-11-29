@@ -1369,7 +1369,14 @@ The source exchange client reads one binary `.one` section up to 16 MiB. Supply 
 python -m scripts.ingest.onenote_exchange --core http://127.0.0.1:42127 import .\section.one --java $JavaExe --tika-jar $TikaAppJar --staging-dir $ExistingScratchDirectory
 ```
 
-Use the normal human Core session. The staging inventory registers the same client as `onenote` and leaves Java and Tika as explicit local inputs. The source qualification used a native Chinese section, preserved repeated paragraphs, and exported the edited AAOS Document as Markdown. Native page boundaries, ink, attachments and writing back to OneNote have separate acceptance. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#onenote-section-import)
+Use the normal human Core session. The staging inventory registers the same client as §34's packaged `onenote` and leaves Java and Tika as explicit local inputs for import. Return the binary original using version 1. Choose Markdown to return the ordered readable text of a selected saved version.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb onenote export --document $SectionId --version 1 --format original --output .\Original.one
+start-backend.cmd exchange --workspace $WorkspaceDb onenote export --document $SectionId --version 2 --format markdown --output .\Edited.md
+```
+
+The Markdown projection carries the text of the saved version. Native page boundaries, ink, attachments, native formatting and OneNote write-back have separate acceptance. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#onenote-section-import) · [Installed export and reimport](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-onenote-craft-fixed-exports)
 
 ## 43. Anytype AnyBlock v2 directory
 
@@ -1646,3 +1653,13 @@ start-backend.cmd exchange --workspace $WorkspaceDb remnote export-cards --docum
 ```
 
 The RemNote JSON profile in section 46 still applies to the separate structured export. Native Complete backups, nested or multiline flashcards, and transfer of third-party review history have separate acceptance. When operator feedback is stored in AAOS, first-party review events retain their own scheduling and history. [RemNote verification](AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-official-flashcards-fsrs)
+
+## 66. Craft collection CSV
+
+Export a selected saved collection version with a text title and text, number or date properties. The CSV is UTF-8, with Title first, the remaining properties in their saved order, and blank cells for missing values.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb craft export --document $CollectionId --version 2 --output .\Books.csv
+```
+
+The Core document retains its saved views, references and linked objects. Live Craft import, account access, and subsequent write-back require separate acceptance. [Craft collection CSV documentation](https://support.craft.do/en/import-and-export/export/document) · [Installed CSV verification](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-onenote-craft-fixed-exports)
