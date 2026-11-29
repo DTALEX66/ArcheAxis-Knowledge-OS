@@ -76,6 +76,17 @@ describe("CommandPalette", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("keeps global search open when Escape reaches it during text composition", () => {
+    fireEvent.click(renderPalette());
+    const input = screen.getByRole("searchbox", { name: "搜索空间或命令" });
+    fireEvent.compositionStart(input);
+    fireEvent.keyDown(input, { key: "Escape", isComposing: true });
+    expect(screen.getByRole("dialog", { name: "全局命令" })).toBeInTheDocument();
+    fireEvent.compositionEnd(input);
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("lists every space as an option when the query is empty", () => {
     renderPalette();
     fireEvent.click(screen.getByRole("button", { name: "打开全局命令" }));

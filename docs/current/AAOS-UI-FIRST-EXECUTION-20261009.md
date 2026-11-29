@@ -5804,3 +5804,17 @@ RemNote 官方公开的一张基础卡进入实际 `7cb31471` Core。研究固�
 离线增量以独立 7cb 后端原清单 `1bc36e8d69697f7968f92b1e938b8513a103edddc4edfd9f349dbb2f0a5ae004` 为输入。源码提交 `5572281878af3a7bcc2cae62b39ec4ddb17a0d35` 带入 Dify、FastGPT、MaxKB、WeKnora、Capacities、Docmost、Apple Notes、飞书和语雀交换客户端，以及 RemNote 的文本往返和 FSRS 6.3.2。目标清单 17,876 项，SHA-256 `732374df7a9e5ecd79d1a89146c18897f9d1e27ee1f07bc0cf7cdaff112aaf3a`。ZIP 有 982,541 字节，SHA-256 `d574c5618d2a4c4eedbf4bb3f975732b1b896a1f71c0b36516200b754f184ae8`。应用前应核对输入清单摘要。已带先前增量的后端可先从原 7cb 基线准备隔离副本。[累计增量 ZIP](../../.project-local/runs/be268a2d33/release-exchange-fsrs-55722818-r1/artifacts/delivery/AAOS-Backend-Windows-x64-7cb31471-to-55722818-exchange-fsrs-update.zip)
 
 从交付 ZIP 读回 28 个更新成员和目标清单。随包 Windows Python 枚举交换入口，原 7cb Core 冷开隔离库，以交付客户端导出 82 字节 RemNote v2，与先前已验证的返回逐字节一致。包装器 `LOCAL_PASS`、源一致、Core 正常退出，三次容量复核均未触发额度限制。该回执覆盖基于精确清单的独立后端增量。Windows 安装器仍沿原 7cb 独立验收，真实云端、当前提交 CI 与 Owner 验收独立记账。[交付与命令回执](../../.project-local/runs/be268a2d33/release-exchange-fsrs-55722818-r1/artifacts/offline-update.json) · [执行回执](../../.project-local/runs/be268a2d33/release-exchange-fsrs-55722818-r1/artifacts/execution.json) · [容量复核](../../.project-local/runs/be268a2d33/release-exchange-fsrs-55722818-r1/artifacts/portable-storage-receipt.json)
+
+### 2026-11-29 Windows 隔离实装累计增量（J6）
+
+<a id="windows-installed-exchange-fsrs-55722818"></a>
+
+新的离线 Windows Sandbox 用留存的真实 7cb NSIS 安装器首次安装。确认基线清单、宿主与随包 Python 后，由隔离验证脚本应用 28 个累计更新成员及目标清单，逐件验证 17,876 项。该安装目录里的 FSRS 6.3.2 实际计算一次测试排期。安装态 Python 经正式交换客户端与同目录 Core 返回 RemNote v2，82 字节及摘要与公开卡片回执一致，Core 正常退出。外层 `LOCAL_PASS`，客体已关闭，原安装器、增量 ZIP 和原测试库保持原字节，产前后未触发额度限制。实装方式为原安装器加离线增量，这两份交付物的身份保持独立。未重跑已验证的整套安装或回退旅程。[宿主回执](../../.project-local/runs/be268a2d33/installed-update-fsrs-55722818-r1/artifacts/installed-update.json) · [安装态实际回执](../../.project-local/runs/be268a2d33/installed-update-fsrs-55722818-r1/artifacts/return/business.json) · [执行回执](../../.project-local/runs/be268a2d33/installed-update-fsrs-55722818-r1/artifacts/execution.json)
+
+### 2026-11-29 原生全局搜索中文输入与键盘（J6）
+
+<a id="native-global-command-composition"></a>
+
+在原 7cb Windows Host 和真实 Core 复现：WebView2 收到可信、`isComposing=true` 的 Escape 时，全局搜索对话框关闭。原因是对话框的默认关闭处理早于搜索框的键盘处理。源码已让对话框在组合输入期间保留搜索，普通 Escape 继续关闭并恢复原焦点。13 项定向测试、类型检查和正式 Vite 构建通过。[首次失败](../../.project-local/runs/be268a2d33/native-keyboard-7cb-r1/artifacts/observed/receipt.json) · [构建回执](../../.project-local/runs/be268a2d33/64e7672658ae/artifacts/frontend-build.json)
+
+同一真实 WebView2 通过隔离的资源替换载入新生产构建，实际验证 Ctrl+K 聚焦、对话框与搜索框的可访问名称、组合输入期间按 Escape 保留搜索、普通 Escape 返回原焦点。提交中文短词后，仅用 Tab、Enter 检索和打开真实 Core 的 v1 并核对正文与摘要。界面布局和品牌不变，Windows Host 及 Core 均正常退出。此次复测驱动的是 WebView2 的组合输入，系统级微软拼音面板、讲述人及新宿主内嵌构建仍各自待验。[复测回执](../../.project-local/runs/be268a2d33/native-keyboard-7cb-fixed-r1/artifacts/observed/receipt.json) · [执行回执](../../.project-local/runs/be268a2d33/native-keyboard-7cb-fixed-r1/artifacts/execution.json)

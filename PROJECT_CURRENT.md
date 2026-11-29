@@ -18,6 +18,8 @@ WeKnora 官方 FAQ 已接通固定答案引用，Dify 管线可返回原 YAML �
 
 7cb 独立后端的新累计离线增量包含九个交换客户端、RemNote 文本往返和 FSRS。交付物实测冷开回送 RemNote v2，正式备份恢复保留两种复习排程状态。[离线增量和基线条件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-backend-exchange-fsrs-overlay-55722818)
 
+累计增量已在新版 Windows 隔离实装后应用，17,876 个运行成员逐项核对，安装目录实际回送 RemNote v2 并加载 FSRS。全局搜索的中文组合输入已修复，并在真实 WebView2 复测按键、焦点和固定版本读取。[安装态增量验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-exchange-fsrs-55722818) · [中文输入与键盘回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-global-command-composition)
+
 Capacities 官方对象通过指定正文的编辑回送。Craft 官方公开集合已实测保留八条记录、可筛选字段和研究引用。[Capacities 对象](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-official-object-text-return) · [Craft 公开集合](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#craft-public-books-collection)
 
 Docmost HTML ZIP 已实测保留页树、内部链接和固定研究引用，并可返回指定子页版本。[Docmost 页树与回送](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#docmost-official-html-export-tree)

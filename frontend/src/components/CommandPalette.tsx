@@ -116,6 +116,9 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
     contentClassName="command-palette"
     onOpenAutoFocus={onOpenAutoFocus}
     onCloseAutoFocus={onCloseAutoFocus}
+    onEscapeKeyDown={event => {
+      if (composing || event.isComposing || event.keyCode === 229) event.preventDefault();
+    }}
   >
       <header>
         <AaosField
