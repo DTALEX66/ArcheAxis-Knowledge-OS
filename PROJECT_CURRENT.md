@@ -2,6 +2,8 @@
 
 正式前端采用融合 AionUi、DeepTutor 与 OpenMAIC 的工作区，支持统一暗黑和纯白。标题栏采用 Owner 指定的最新版横版矢量标志。[当前工作台双主题实图](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes) · [新版 Windows 原生实图和读取](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin) · [融合工作区实现](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-workspace-production-entry) · [品牌源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)
 
+外部研究的 DBpedia 代理回退已实装验证。Wikipedia 受控超时后，备用百科真实返回，原件、引文定位、个人资料关联与导出在冷开后读回。[安装态回退验证](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback)
+
 同一知识修订已由正式 MCP 与 Windows 原生学习工作区消费，并通过冷启动读回。云端专业接口完成了离线传输故障、重复请求和新确认恢复的实际 Core 验证。[MCP 消费与回读](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-consumed-same-x8-revision) · [原生课时与学习题](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-successor-course-question-7cb) · [云端接口失败恢复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#professional-cloud-failure-journal)
 
 同一固定资料通过 7cb 原生研究页、真实本地模型和两类课堂交互。冷开读回历史与当前研究引用、回答和学习进度。[原生研究引证](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-research-revision-pins-7cb) · [本地模型与课时](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#native-course-local-answer-same-7cb) · [OpenMAIC 原生课堂](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-two-native-scenes-7cb)

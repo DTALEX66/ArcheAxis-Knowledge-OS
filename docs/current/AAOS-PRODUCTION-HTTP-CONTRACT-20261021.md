@@ -431,9 +431,14 @@ Public research has an independent egress boundary. Only the explicit query, sel
 families and finite limit enter the launch-owned `research.public` worker; no document,
 source/block/anchor text, caller URL, executable path, credential or model fallback is accepted
 as search material. The registered worker uses the fixed Wikipedia/Stack Exchange/OpenAlex
-public channels. An optional launch-owned `ARCHEAXIS_PUBLIC_RESEARCH_PROXY` is limited by the
-worker to an HTTP numeric-loopback route; generic proxy/auth environment variables are not
-inherited. The executor bounds JSON stdin to 16 KiB, stdout to 1 MiB and total execution to
+public channels, with DBpedia Lookup as the Wikipedia fallback and Crossref as the OpenAlex
+fallback for eligible failures. An optional launch-owned `ARCHEAXIS_PUBLIC_RESEARCH_PROXY`
+uses an HTTP numeric-loopback route. The proxy accepts only the fixed provider endpoints,
+including `https://lookup.dbpedia.org/api/search`. Both requests retain their channel-specific
+outcome. Generic proxy/auth environment variables are not inherited.
+[Installed fallback evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback)
+
+The executor bounds JSON stdin to 16 KiB, stdout to 1 MiB and total execution to
 90 seconds including admission; it drains stderr without exposing its body, rechecks the
 capability decision and waits for its owned child on cancellation/timeout. Cleanup or task
 uncertainty returns `503 public_query_result_unknown_retain_request`, retains the durable
