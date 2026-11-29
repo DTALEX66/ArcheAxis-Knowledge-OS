@@ -986,6 +986,8 @@ Portable Document packages now include and remap declared canonical Source relat
 
 Research document packages may include a `public_research_hit` historical entry for a selected public result. It carries the saved locator, the selected material's digest and the bound raw response with its own digest. The importer checks the exact derived snapshot and the locator in the bundled API response. Export keeps the existing document, declared original sources and historical citations when an older response cannot substantiate a portable locator. Version 1 packages without these entries remain readable. On Markdown export, `upstream_provenance: portable_snapshot` identifies a link retained from the imported package. Historical quotes remain separate from active local anchors and the operation does not execute a new public search.
 
+An ordinary document package can carry a saved template with its original fields and a validated historical T3 definition. Import preserves the template snapshot and records the package origin on the first version without changing the destination's template state. Applying a template to a new document still follows the destination's current version and enablement. Import rejects template references and learning-item IDs because they belong to the source workspace. Use a workspace backup to transfer those dependencies alongside the document.
+
 
 ## 18. Material async admission (2026-10-21, phase 1)
 

@@ -18,6 +18,103 @@ fn media_document(conn: &mut rusqlite::Connection, raw: &[u8]) -> Value {
 }
 
 #[test]
+fn portable_template_preserves_prior_definition_without_enabling_template_application() {
+    use archeaxis_domain::template_definition::{self, Change};
+
+    let dir = tempfile::tempdir().unwrap();
+    let source_path = dir.path().join("template-source.sqlite");
+    let target_path = dir.path().join("template-target.sqlite");
+    let mut source = archeaxis_store_sqlite::init_workspace(source_path.to_str().unwrap()).unwrap();
+    let mut target = archeaxis_store_sqlite::init_workspace(target_path.to_str().unwrap()).unwrap();
+    let v2 = template_definition::definition(2).unwrap();
+    let updated = template_definition::change(
+        &mut source,
+        &Change {
+            expected_epoch: 0,
+            action: "update".into(),
+            version: 2,
+            sha256: v2["sha256"].as_str().unwrap().to_owned(),
+        },
+    )
+    .unwrap();
+    let mut pin = updated["definition"].clone();
+    pin["application_epoch"] = updated["state_epoch"].clone();
+    let editor = json!({
+        "type":"doc",
+        "attrs":{"archeaxis_template":{
+            "schema":"archeaxis.template/v1","template_id":"T3","discipline_id":"math",
+            "fields":{"note":"Saved exercise"},"references":[],"learning_item_key":null,"definition":pin
+        }},
+        "content":[{"type":"paragraph","content":[{"type":"text","text":"An authored exercise"}]}]
+    });
+    let from =
+        document::create_optional(&mut source, None, None, "T3 exercise", editor.clone()).unwrap();
+    let package =
+        portable_document::export(&source, from["document_id"].as_str().unwrap()).unwrap();
+    let encoded = serde_json::to_vec(&package).unwrap();
+    let v1 = template_definition::definition(1).unwrap();
+    let removed = template_definition::change(
+        &mut target,
+        &Change {
+            expected_epoch: 0,
+            action: "uninstall".into(),
+            version: 1,
+            sha256: v1["sha256"].as_str().unwrap().to_owned(),
+        },
+    )
+    .unwrap();
+    assert!(document::create_optional(&mut target, None, None, "New exercise", editor).is_err());
+    let imported = portable_document::import(
+        &mut target,
+        serde_json::from_slice(&encoded).unwrap(),
+        "historical-t3",
+    )
+    .unwrap();
+    let to = &imported["document"];
+    let id = to["document_id"].as_str().unwrap();
+    assert_eq!(to["editor_json"], from["editor_json"]);
+    assert_eq!(to["content_sha256"], from["content_sha256"]);
+    assert_eq!(template_definition::record(&target).unwrap(), removed);
+
+    let mut edited = to["editor_json"].clone();
+    edited["attrs"]["archeaxis_template"]["fields"]["note"] = json!("Edited historical exercise");
+    let later = document::save(&mut target, id, 1, edited).unwrap();
+    assert_eq!(
+        later["editor_json"]["attrs"]["archeaxis_template"]["definition"],
+        pin
+    );
+    assert_eq!(
+        portable_document::import(
+            &mut target,
+            serde_json::from_slice(&encoded).unwrap(),
+            "historical-t3"
+        )
+        .unwrap(),
+        imported
+    );
+
+    let mut linked = package;
+    linked.document["editor_json"]["attrs"]["archeaxis_template"]["references"] = json!([{
+        "document_id":id,"version":1,"block_id":null,"relation":"related","x":0,"y":0
+    }]);
+    linked.document["content_sha256"] = json!(format!(
+        "{:x}",
+        Sha256::digest(linked.document["editor_json"].to_string().as_bytes())
+    ));
+    assert!(matches!(
+        portable_document::import(&mut target, linked, "foreign-template-link"),
+        Err(document::Error::Invalid(
+            "portable templates require a self-contained document; use a workspace backup for linked templates"
+        ))
+    ));
+    drop(target);
+    let target = archeaxis_store_sqlite::init_workspace(target_path.to_str().unwrap()).unwrap();
+    assert_eq!(document::read(&target, id, Some(1)).unwrap(), *to);
+    assert_eq!(document::read(&target, id, Some(2)).unwrap(), later);
+    assert_eq!(template_definition::record(&target).unwrap(), removed);
+}
+
+#[test]
 fn media_package_preserves_scan_size_and_exact_eight_mib_boundary() {
     for size in [4_564_915, 8 * 1024 * 1024] {
         let dir = tempfile::tempdir().unwrap();

@@ -586,6 +586,7 @@ pub fn import(
     {
         return Err(bad("editor hash mismatch"));
     }
+    crate::template_binding::validate_portable(&original_editor)?;
     let title = package.document["title"]
         .as_str()
         .ok_or(bad("missing title"))?;
@@ -749,23 +750,19 @@ pub fn import(
         })
         .transpose()?;
     let revision = package.document["source_revision"].as_str();
-    let saved = document::create_optional_tx(
+    let mut basis = json!({"portable_import":{"package_sha256":digest,"source_mapping":mapping,"historical_anchors":package.historical_anchors,"origin_document":{"document_id":package.document["document_id"],"version":package.document["version"],"source_id":package.document["source_id"],"source_revision":package.document["source_revision"],"content_sha256":package.document["content_sha256"]}}});
+    if !hits.is_empty() {
+        basis["portable_import"]["public_hit_locators_checked"] = json!(true);
+    }
+    let saved = document::create_portable_tx(
         &tx,
         source.as_deref(),
         revision,
         title,
         editor,
-        Some(&receipt_key),
+        &receipt_key,
+        basis,
     )?;
-    let mut basis = json!({"portable_import":{"package_sha256":digest,"source_mapping":mapping,"historical_anchors":package.historical_anchors,"origin_document":{"document_id":package.document["document_id"],"version":package.document["version"],"source_id":package.document["source_id"],"source_revision":package.document["source_revision"],"content_sha256":package.document["content_sha256"]}}});
-    if !hits.is_empty() {
-        basis["portable_import"]["public_hit_locators_checked"] = json!(true);
-    }
-    tx.execute(
-        "UPDATE document_versions SET revision_basis=?1 WHERE document_id=?2 AND version=1",
-        rusqlite::params![basis.to_string(), saved["document_id"].as_str()],
-    )?;
-    let saved = document::read(&tx, &target_id, Some(1))?;
     let receipt = json!({"schema":"archeaxis.document-package-import/v1","package_sha256":digest,"document":saved,"source_mapping":mapping,"historical_anchors":package.historical_anchors,"anchor_registration":"NOT_EXECUTED","knowledge_admission":"NOT_EXECUTED"});
     tx.commit()?;
     Ok(receipt)

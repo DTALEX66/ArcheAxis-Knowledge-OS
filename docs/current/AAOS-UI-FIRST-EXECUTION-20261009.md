@@ -5884,3 +5884,11 @@ Craft 的公开 Books 集合按 v1、v2 返回两份 CSV。独立 CSV 解码核�
 沿用 `eb68c31f` 和已合格的 `3653e748` 累计增量。独立安装读取之前的 Owner 纠错与新样本配对结果。四份历史答案和四份评分在发布备份前逐项核对摘要。正式备份预览成功，安装目录内的 Core 用维护入口恢复到另一工作区。冷开启后，两件归档原件、四份答案、四份评分和已审核纠错逐项相同。旧题保留 5/6 和纠错后 4/6，新样本保留两条 4/4。22 个既有模型任务及 23 件原件均可对账。范围为已封存的两项试验。[Owner 原始复测](#reviewed-museum-correction) · [独立试题](#workshop-paired-archive-retest)
 
 恢复后沿正式 `/api/v1/machine/retests` 重提原授权，返回 HTTP 403、`RESTORED_GRANT_FENCED` 及 `NOT_EXECUTED`。随后仍从快照接口读到历史回答，模型任务数与回读前一致。两次 Core 会话正常退出。前两轮探针分别误读答案快照字段及遗漏原件解码所需的 `base64` 导入，原回执均已保留。最终按只读合同使用 `task_id` 与 `original_answer_sha256`，并经静态未定义名检查。证据覆盖已执行结果和授权隔离。本次沿用历史真实推理，当前用户使用验收与独立质量验证继续按 V3 记录。[正式备份和恢复回执](../../.project-local/runs/be268a2d33/installed-owner-retest-restore-r3/artifacts/installed-owner-retest-restore.json) · [原生隔离业务](../../.project-local/runs/be268a2d33/installed-owner-retest-restore-r3/artifacts/return/business.json) · [执行回执](../../.project-local/runs/be268a2d33/installed-owner-retest-restore-r3/artifacts/execution.json) · [首次探针](../../.project-local/runs/be268a2d33/installed-owner-retest-restore-r1/artifacts/return/business.json) · [第二次探针](../../.project-local/runs/be268a2d33/installed-owner-retest-restore-r2/artifacts/return/business.json)
+
+### 2026-11-29 已创建模板文档的便携往返（J5）
+
+<a id="portable-template-history"></a>
+
+实际 release Core 将已有 T3 v2 练习导出，在卸载 T3 的独立工作区导入时返回 HTTP 400。导入错误地沿用了新建练习的模板准入。两次隔离会话均正常退出。[修复前的实际 Core 回执](../../.project-local/runs/be268a2d33/portable-t3-package-before-1129/artifacts/receipt.json)
+
+Core 源码现将已保存模板和包来源信息一并写入首个文档版本。定向回归在两个 SQLite 工作区通过，验证停用状态下导入 T3 v2、原正文及指纹一致、编辑后保留定义、重复导入返回首次回执、重开后读取两个版本。直接新建仍执行目标端模板准入。包中的外部模板引用即使与本地 ID 相同也拒绝导入，含此类依赖的练习应随工作区完整备份转移。第一次测试编译误用了 `Package::clone`，修正后使用实际 JSON 序列化往返，定向测试退出 0，源码一致。新版 release Core HTTP 和安装态复测待完成。[修复后的定向回归](../../.project-local/runs/be268a2d33/portable-t3-focused-r2-1129/artifacts/execution.json)
