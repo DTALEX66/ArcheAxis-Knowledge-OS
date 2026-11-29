@@ -423,6 +423,13 @@
   },
   "aaos_observations": [
     {
+      "id": "appflowy_legacy_view_saved_version_return",
+      "kind": "INSTALLED_APPFLOWY_LEGACY_SELECTED_VIEW_NAME_RETURN_AND_COLD_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/installed-appflowy-return-71f0-r2/artifacts/return/business.json",
+      "sha256": "1dffcb38837935cf592a1c6ad8623a47dfb7b3fd4f2861a6b25c40157b15d14e",
+      "qualification": "Actual installed eb68 plus the two AppFlowy client updates exported a saved name back into the official historical snapshot, then imported the returned ZIP. Independent SQLite and Yjs checks established the preserved scope."
+    },
+    {
       "id": "remnote_published_flat_card_selected_version_research_and_fsrs",
       "kind": "OFFICIAL_CARD_CORE_FIXED_VERSION_RESEARCH_LEARNING_COLD",
       "receipt": ".project-local/runs/be268a2d33/remnote-published-basic-card-core-r2-1129/artifacts/receipt.json",
@@ -3513,7 +3520,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API 与数据库 profile 待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. Official historic Folder ZIP imported as fixed Core documents with native view IDs, parent edges, trash and last-opened metadata.",
+      "route_qualification": "PARTIAL. Official legacy Folder ZIP supports import, fixed original return and one saved plain-view name in a returned native backup.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official backup opened by SQLite and Yjs, no AppFlowy runtime launched.",
@@ -3522,8 +3529,8 @@
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "Source journey used the f405 Windows Core. Isolated packaged import and cold readback also passed on the installed e389 base plus exact 0ca5 runtime changes."
+        "release_label": "0.1.00",
+        "qualification": "Exact eb68 Windows installation with the two 71f0 AppFlowy exchange clients. Earlier f405 and installed 0ca5 import evidence retains its original identity."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -3578,6 +3585,27 @@
               "loss_report": "Historical Folder with plain views only. Current board, page content, sync and native application writeback separately tracked."
             }
           ]
+        },
+        {
+          "feature_key": "legacy_snapshot_saved_view_name_return",
+          "axis": "exchange",
+          "requirement": "Return the original archive and carry one saved view name change into its original SQLite and Folder update, preserving unrelated views, UUIDs and files.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "appflowy_official_legacy_board_zip"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "appflowy_legacy_view_saved_version_return",
+              "source_version": "AppFlowy official board.zip pinned to 8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93, historical SQLite Folder update with Yjs 13.6.28.",
+              "target_source_patch_sha256": "b7cba85000e4af6f889f7b34527bf0a461749d2b88a77434682db3d9b088f949",
+              "candidate_manifest_sha256": "b8d8212195342daed18b2a28ce4017e47f29bec3aba8f207d6e7f496ed5394d7",
+              "consumer": "eb68 Windows installation with two exact clients from 71f0b89a, installed Python, Node and Core, and offline pinned Yjs.",
+              "restart": "Selected saved version 2 exported in a new Core session. The returned archive was imported into an independent workspace and the view name and UUID were cold-read.",
+              "export": "The independently validated v1 return is byte identical. The v2 ZIP changed one native Folder view name. Independent Yjs equality covered all other Folder state, SQLite comparisons covered the other tables and snapshot fields, and the 19 other ZIP members retained byte-identical contents.",
+              "loss_report": "The verified operation covers a historical local backup and one plain-view name. Current RocksDB state, page bodies, AppFlowy application open/writeback and live sync have separate acceptance."
+            }
+          ]
         }
       ],
       "direction_results": {
@@ -3596,14 +3624,35 @@
               "restart": "Same native IDs reopened through Core, repeated import left the later AAOS edit intact. Fixed parent edges and current backlinks were both checked.",
               "export": "ZIP, SQLite member and CRDT update retrieved with their original byte identities from Core.",
               "loss_report": "Historical Folder with plain views only. Current board, page content, sync and native application writeback separately tracked."
+            },
+            {
+              "observation_id": "appflowy_legacy_view_saved_version_return",
+              "source_version": "AppFlowy official board.zip pinned to 8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93, historical SQLite Folder update with Yjs 13.6.28.",
+              "target_source_patch_sha256": "b7cba85000e4af6f889f7b34527bf0a461749d2b88a77434682db3d9b088f949",
+              "candidate_manifest_sha256": "b8d8212195342daed18b2a28ce4017e47f29bec3aba8f207d6e7f496ed5394d7",
+              "consumer": "eb68 Windows installation with two exact clients from 71f0b89a, installed Python, Node and Core, and offline pinned Yjs.",
+              "restart": "Selected saved version 2 exported in a new Core session. The returned archive was imported into an independent workspace and the view name and UUID were cold-read.",
+              "export": "The independently validated v1 return is byte identical. The v2 ZIP changed one native Folder view name. Independent Yjs equality covered all other Folder state, SQLite comparisons covered the other tables and snapshot fields, and the 19 other ZIP members retained byte-identical contents.",
+              "loss_report": "The verified operation covers a historical local backup and one plain-view name. Current RocksDB state, page bodies, AppFlowy application open/writeback and live sync have separate acceptance."
             }
           ],
           "losses": "Historical Folder snapshot with plain view metadata and hierarchy. Current RocksDB state and page content are separate."
         },
         "export": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "appflowy_legacy_view_saved_version_return",
+              "source_version": "AppFlowy official board.zip pinned to 8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93, historical SQLite Folder update with Yjs 13.6.28.",
+              "target_source_patch_sha256": "b7cba85000e4af6f889f7b34527bf0a461749d2b88a77434682db3d9b088f949",
+              "candidate_manifest_sha256": "b8d8212195342daed18b2a28ce4017e47f29bec3aba8f207d6e7f496ed5394d7",
+              "consumer": "eb68 Windows installation with two exact clients from 71f0b89a, installed Python, Node and Core, and offline pinned Yjs.",
+              "restart": "Selected saved version 2 exported in a new Core session. The returned archive was imported into an independent workspace and the view name and UUID were cold-read.",
+              "export": "The independently validated v1 return is byte identical. The v2 ZIP changed one native Folder view name. Independent Yjs equality covered all other Folder state, SQLite comparisons covered the other tables and snapshot fields, and the 19 other ZIP members retained byte-identical contents.",
+              "loss_report": "The verified operation covers a historical local backup and one plain-view name. Current RocksDB state, page bodies, AppFlowy application open/writeback and live sync have separate acceptance."
+            }
+          ],
+          "losses": "Original ZIP and one saved legacy Folder view name return; independent SQLite/Yjs open and AAOS reimport. Live AppFlowy workflow and other native fields still unverified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",

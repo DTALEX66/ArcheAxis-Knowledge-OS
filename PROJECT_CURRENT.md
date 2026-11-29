@@ -28,6 +28,8 @@ Docmost HTML ZIP 已实测保留页树、内部链接和固定研究引用，并
 
 语雀公开 Lake 文档和 Heptabase 公开白板有实际读取回执。RemNote 官方基础卡可按版本回送，隔离 Windows 后端已读回新复习的 FSRS 排期。[语雀](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-public-native-lake) · [Heptabase](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#heptabase-public-board-native) · [RemNote](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-official-flashcards-fsrs)
 
+AppFlowy 历史 Folder 支持原 ZIP 返回和选定视图改名回送。新版安装态通过独立 SQLite／Yjs 检查和重新导入。[AppFlowy 回送与实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#appflowy-historical-view-name-return)
+
 融合前端通过 A0 的 13 个视口与实际阅读交互。标准 EPUB 3 样本通过正文、目录、定位和冷开检索。[浏览器门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate) · [EPUB 实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#epub-official-body-and-toc)
 
 本地 `0.1.00` 最新完整安装候选 `eb68c31f` 将原生键盘修复和后端累计增量装在一起。实际隔离安装核对了 17,876 个后端成员，并通过内嵌 WebView2 的组合输入测试。[新版安装器与回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-current-eb68c31f-setup) · [7cb 实装与独立回退](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-7cb31471-install-and-rollback) · [92ef 历史 EPUB 实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-92ef-epub-rollback)

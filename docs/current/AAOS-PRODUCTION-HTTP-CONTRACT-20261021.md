@@ -1344,7 +1344,7 @@ python -m scripts.ingest.trilium_exchange --core http://127.0.0.1:42127 export -
 
 Use the normal Core human session for the selected workspace. The staging inventory registers the same client under `start-backend.cmd exchange trilium`. The source qualification used the official `v0.107.0` demo with a Windows release Core. Changes to note structure, metadata, attributes or links have independent acceptance. [Exact acceptance scope](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-selected-question-and-trilium)
 
-## 41. AppFlowy historical Folder import
+## 41. AppFlowy historical Folder exchange
 
 Use the source exchange CLI to select the legacy `flowy-database.db` member of a local backup ZIP. The import uses a configured Node executable and locally available Yjs 13.6.28. The source manifest stages the CLI and decoder. Supply the Yjs package directory explicitly. The CLI retains the original ZIP, SQLite member and CRDT update in Core and projects the historical folders, views and native UUIDs into Documents. Repeated import preserves later workspace edits. The last-opened pointer and trash state are recorded independently of the parent edges.
 
@@ -1352,7 +1352,14 @@ Use the source exchange CLI to select the legacy `flowy-database.db` member of a
 python -m scripts.ingest.appflowy_exchange --core http://127.0.0.1:42127 import .\board.zip --sqlite-member 'data_dev/203386813669183488/flowy-database.db' --node $NodeExe --yjs $YjsPackage
 ```
 
-Select the workspace's normal human Core session. Current RocksDB state, page bodies and native writeback have separate acceptance. The actual ZIP, decoder identity and cold Core checks are recorded in the [validation receipt](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-grounded-generation-and-appflowy).
+Select the workspace's normal human Core session. The default export returns the original ZIP. For an edited view return, open the imported view in the normal reader, change the plain name in the first paragraph after `AppFlowy historical view: `, and save. Select that saved version and the local Yjs package when exporting.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb appflowy export --document $ViewDocumentId --output .\Original.zip
+start-backend.cmd exchange --workspace $WorkspaceDb appflowy export --document $ViewDocumentId --version 2 --node $NodeExe --yjs $YjsPackage --output .\Updated.zip
+```
+
+The edited return writes a new legacy backup with the selected view name. Current RocksDB state, page bodies, live AppFlowy write-back and synchronization have separate acceptance. [Import verification](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-grounded-generation-and-appflowy) · [Installed return verification](AAOS-UI-FIRST-EXECUTION-20261009.md#appflowy-historical-view-name-return)
 
 ## 42. OneNote native section paragraphs
 
