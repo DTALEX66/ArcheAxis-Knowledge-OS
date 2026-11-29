@@ -6018,3 +6018,13 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 沿原固定报告复核增长归属。原检查点下当前 `runs/` 已净增 2,145,974,705 字节，预计再加 650 MiB 会跨过复核线。逐类登记近期 run，其中安装器输入、输出及验收材料占 1,296,117,257 字节。独立检查实际计算 35 项文件摘要，核对两份旧安装器、六份增量及各自嵌入清单。保留既有候选、独立回退、原始失败和业务证据。后续只读复用宿主、运行时原件、SDK 和锁定的 NSIS 工具。六层增量逐路径选择最终生效内容，装配新增绑定 13 项，共 23,441,897 字节。此批移动、删除和安装器复制均为零。[增长归属](../../.project-local/runs/be268a2d33/retention-integrated-attribution-1130/artifacts/attribution.json) · [独立复核](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/artifacts/retained-inputs-review.json) · [保留决定](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/artifacts/retention-review.json)
 
 登记复核后实测 103,545,453,573 字节、1,187,091 个可读文件，覆盖仍为 PARTIAL，含 674 个读错及 43 个已有布局项。原检查点及其拒绝投影仍可回查。合一安装器尚待实时产前、投影、产后和实际安装验证。[固定报告](../../.project-local/runs/be268a2d33/retention-integrated-post-audit-1130/artifacts/storage.json)
+
+### 2026-11-30 合一 Windows 0.1.00 清装、保存、卸载和重装
+
+<a id="integrated-windows-setup-f8b5"></a>
+
+断网 Windows Sandbox 生成一份 NSIS，551,561,642 字节，SHA-256 `24f4ba2a96caf3caec0ce45bf2e3fafa1a131ace913f2f7b22a401a76468b0cf`。融合宿主来自 `eb68c31f`，SHA-256 `77fd5453…`，内嵌已核黑白主题与 Owner 矢量标志。后端为六层增量的最终字节，运行清单 `f8b5c295a47c65b2adf38db8b2f555a3097ee957d461c1f32cf1ecc1f1857a66`，Core `f8a0128a…`。无需另应用六层更新。清装后逐项核对 17,878 个后端文件及清单和宿主。[安装器](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-eb68c31f-8ada8cc4-setup.exe) · [安装器装配回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/installer.json)
+
+用安装目录正式 Launcher 启动 Core，在沙盒默认工作区新增一份普通测试文档并读回。正常关闭后，对数据逐项计算摘要。卸载移除了程序，数据保持原字节。重装时同样保留工作区，重新启动读回同一文档 ID、版本、正文和内容 SHA-256。两次 Core 均正常退出，沙盒关闭。本机复算 EXE 摘要匹配。容量实时预检、回传投影及后测均无新增触发，量测覆盖仍为 PARTIAL。包装器退出 0，源码一致。[客体清装与重装](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/return/terminal.json) · [执行回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/portable-storage-receipt.json)
+
+本机常规安装及 Green 仍按各自现场身份使用。当前同一候选的人机闭环业务、精确提交云端 CI 和 Owner 验收继续按相应门槛记录。三路真实外部研究沿同一最终后端清单的[原业务回执](#installed-three-family-research-gateway-restore)，内嵌键盘行为沿同一宿主的[原安装回执](#windows-current-eb68c31f-setup)。

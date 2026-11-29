@@ -10,4 +10,4 @@ Owner 随后明确「矢量LOGO」目录里的文件才是最新来源。融合�
 | DeepTutor 1.7.1 | `DeepTutor-1.7.1-reading-detail.jpg`、`DeepTutor-1.7.1-book-quiz.jpg` | 阅读与当前资料伴学并排，沿资料版本进入练习和反馈 |
 | OpenMAIC 1.3.0 | `OpenMAIC-1.3.0-slides.jpg`、`OpenMAIC-1.3.0-desktop_interactive.jpg` | 独立场景目录、中央课堂、前后场景与讲解步进 |
 
-以上参考画面位于项目本地的 `.project-local/runs/be268a2d33/aaos-reference-source-led-20261127/references/`。同一目录的 `工作区原型.html` SHA-256 为 `08bf39bdd3759f9241e056d91c2dd50fb95514eb39227ff5be83ba0caaa31001`。该原型以示例展示交互，正式实现通过现有 React 路由与 Core 接口读写。
+以上参考画面位于项目本地的 `.project-local/runs/be268a2d33/aaos-reference-source-led-20261127/references/`。上一级的 `工作区原型.html` SHA-256 为 `08bf39bdd3759f9241e056d91c2dd50fb95514eb39227ff5be83ba0caaa31001`。该原型以示例展示交互，正式实现通过现有 React 路由与 Core 接口读写。
