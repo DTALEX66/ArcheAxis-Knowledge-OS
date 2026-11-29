@@ -1626,9 +1626,10 @@ Import a saved successful Feishu Docx v1 JSON response containing Page and Text 
 start-backend.cmd exchange --workspace $WorkspaceDb feishu import .\SavedBlocks.json
 start-backend.cmd exchange --workspace $WorkspaceDb feishu export --document $BlocksDocumentId --format original --output .\Returned.json
 start-backend.cmd exchange --workspace $WorkspaceDb feishu export --document $BlocksDocumentId --format markdown --output .\Reading.md
+start-backend.cmd exchange --workspace $WorkspaceDb feishu export-update --document $BlocksDocumentId --version 2 --output .\BlockUpdate.json
 ```
 
-Both formats use the imported fixed version. A local edit can be saved in AAOS; Feishu source changes and live pagination have separate acceptance. [Feishu verification](AAOS-UI-FIRST-EXECUTION-20261009.md#feishu-docx-list-blocks-return)
+The original and Markdown exports use an unchanged imported projection. `export-update` reads a specified saved AAOS version of a complete response and emits a local Update Block request. It accepts text edits within one existing Text block. The request carries the full native elements array, stable document and block IDs, and original styles or encoded links. Supply `--document-revision-id` with a revision from the Feishu document metadata when that revision is known. It is separate from the AAOS version. Leaving it empty omits the query field. The Feishu API then targets its most recent document revision. Live writes and pagination retain separate acceptance. [Feishu Update Block](https://open.feishu.cn/document/server-docs/docs/docs/docx-v1/document-block/patch) · [Feishu verification](AAOS-UI-FIRST-EXECUTION-20261009.md#feishu-docx-list-blocks-return) · [Installed update request](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-feishu-selected-block-update)
 
 ## 63. Apple Notes selected note-data record
 

@@ -84,6 +84,13 @@
       "evidence_kind": "PUBLIC_OFFICIAL_RESPONSE_EXAMPLE_CROSSCHECKED",
       "execution": "ISOLATED_FILE_NO_AUTHENTICATED_REQUEST"
     },
+    "feishu_docx_v1_update_block_contract": {
+      "url": "https://open.feishu.cn/document/server-docs/docs/docs/docx-v1/document-block/patch",
+      "boundary": "Official single-block PATCH contract and the pinned SDK request typing. Local request validation is reported separately from service execution.",
+      "observed_on": "2026-11-29",
+      "evidence_kind": "OFFICIAL_DOCUMENTATION_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "docmost_official_html_export_reader_098": {
       "url": "https://github.com/docmost/docmost/blob/ac6ef60473403cbd519045cbd6046e2e8145e6f6/apps/server/src/integrations/export/export.service.ts",
       "boundary": "Official Docmost 0.98.0 exporter and HTML reader executed locally. Two isolated records use public Docmost personal space documentation; page IDs, dates, hierarchy and links are fixture values.",
@@ -505,6 +512,14 @@
       "receipt": ".project-local/runs/be268a2d33/feishu-docx-v1-exchange-core-1129/artifacts/receipt.json",
       "sha256": "cc4ef05be8b1609839ebe368b80e6432f33890625c41a52ae8102e16f3f81246",
       "qualification": "Exact 7cb Core retains root and four children, safe hyperlink, original response and fixed research. The saved page returns Markdown and exact JSON. Derived partial pages retain missing IDs and cursors."
+    },
+    {
+      "id": "feishu_docx_v1_installed_block_update_local_reimport",
+      "kind": "INSTALLED_SELECTED_BLOCK_UPDATE_REQUEST_OFFLINE_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/installed-feishu-block-update-r1-1130/artifacts/return/business.json",
+      "sha256": "755e2bb1c4824827f49284adcb52ee7df5d54a58f449910539d259e25622a14f",
+      "source_url": "https://open.feishu.cn/document/server-docs/docs/docs/docx-v1/document-block/patch",
+      "qualification": "Actual Windows installation. Cold selection of v2 when v3 was current, full native request elements, offline application and preserved links. Live tenant mutation remains unverified."
     },
     {
       "id": "docmost_html_page_tree_selected_version_research_cold",
@@ -5033,7 +5048,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方 API、租户/文档权限待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL; offline Feishu Docx v1 list-blocks sample and its Page/Text links. Live authentication, more block types, pagination calls and write-back remain unverified.",
+      "route_qualification": "PARTIAL. Official list response with stable links and installed selected-version Update Block request export, verified by offline application and reimport.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official example displayed in the public developer documentation; complete JSON sourced via its checked public mirror.",
@@ -5043,7 +5058,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.1.00",
-        "qualification": "7cb release Core with later source and staged CLI; installer has separate acceptance"
+        "qualification": "Windows eb68c31f with T3, Logseq DB, ODS/EML, Confluence and Feishu update adapters. Prior evidence retains its own candidate identity."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -5095,6 +5110,30 @@
               "loss_report": "One Page root and four Text children; derived partial-page inputs exercise unresolved boundaries. Headings, tables, real fetching, full native return and tenant-scoped writes unverified."
             }
           ]
+        },
+        {
+          "feature_key": "docx_selected_saved_text_block_update_request",
+          "axis": "exchange",
+          "official_sources": [
+            "feishu_docx_v1_list_public_example",
+            "feishu_docx_v1_update_block_contract"
+          ],
+          "requirement": "选定已保存版本生成原生文本块更新请求，保留块身份、编码链接、颜色、顺序和未改文本。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "feishu_docx_v1_installed_block_update_local_reimport",
+              "source_version": "Feishu Docx v1 official list-blocks sample and pinned Feishu Python SDK update request model at 2bff3fbf434a9b6514fc882f7e4bc36ade355bcf.",
+              "target_source_commit": "b4859a15dee60d5d7a5e8e175c072549a55e7995",
+              "target_source_patch_sha256": "a2c488c8d43715f0f7b55461d606d94f586e477e6ed4436bb1dbf271a7bb4c80",
+              "candidate_manifest_sha256": "9e60ba6a76dcd6b62711c0859f327198ed9de68c61481fc214cf710d1606d4ed",
+              "adapter_sha256": "90ba85197df4d6c0bc8f88766904338f3f3e84389260fc8902cf5d799b0ccea6",
+              "consumer": "Installed Windows 0.1.00 packaged CLI, Rust Core and independent native-elements comparison.",
+              "restart": "Saved AAOS v2 and v3 then cold exported each version explicitly. All eight Core sessions closed normally.",
+              "export": "Two single-block PATCH envelopes preserve stable path, encoded link, original style and runs. A local application of v2 to a copied response reimported the updated block, link and Markdown.",
+              "loss_report": "Complete Page/Text response with existing runs in one Text block. Request shape and offline application only. The v3 query uses synthetic upstream revision 17. Actual tenant write, pagination and concurrency remain unverified."
+            }
+          ]
         }
       ],
       "direction_results": {
@@ -5110,6 +5149,18 @@
               "restart": "After editing a local v2 draft, a new Core process reads the original response and the same fixed research block.",
               "export": "Fixed imported version returns identical JSON or link-bearing Markdown. Export of edited version is rejected.",
               "loss_report": "One Page root and four Text children; derived partial-page inputs exercise unresolved boundaries. Headings, tables, real fetching, full native return and tenant-scoped writes unverified."
+            },
+            {
+              "observation_id": "feishu_docx_v1_installed_block_update_local_reimport",
+              "source_version": "Feishu Docx v1 official list-blocks sample and pinned Feishu Python SDK update request model at 2bff3fbf434a9b6514fc882f7e4bc36ade355bcf.",
+              "target_source_commit": "b4859a15dee60d5d7a5e8e175c072549a55e7995",
+              "target_source_patch_sha256": "a2c488c8d43715f0f7b55461d606d94f586e477e6ed4436bb1dbf271a7bb4c80",
+              "candidate_manifest_sha256": "9e60ba6a76dcd6b62711c0859f327198ed9de68c61481fc214cf710d1606d4ed",
+              "adapter_sha256": "90ba85197df4d6c0bc8f88766904338f3f3e84389260fc8902cf5d799b0ccea6",
+              "consumer": "Installed Windows 0.1.00 packaged CLI, Rust Core and independent native-elements comparison.",
+              "restart": "Saved AAOS v2 and v3 then cold exported each version explicitly. All eight Core sessions closed normally.",
+              "export": "Two single-block PATCH envelopes preserve stable path, encoded link, original style and runs. A local application of v2 to a copied response reimported the updated block, link and Markdown.",
+              "loss_report": "Complete Page/Text response with existing runs in one Text block. Request shape and offline application only. The v3 query uses synthetic upstream revision 17. Actual tenant write, pagination and concurrency remain unverified."
             }
           ],
           "losses": "One published Page/Text response and derived incomplete-page inputs. Original opaque content retained."
@@ -5126,6 +5177,18 @@
               "restart": "After editing a local v2 draft, a new Core process reads the original response and the same fixed research block.",
               "export": "Fixed imported version returns identical JSON or link-bearing Markdown. Export of edited version is rejected.",
               "loss_report": "One Page root and four Text children; derived partial-page inputs exercise unresolved boundaries. Headings, tables, real fetching, full native return and tenant-scoped writes unverified."
+            },
+            {
+              "observation_id": "feishu_docx_v1_installed_block_update_local_reimport",
+              "source_version": "Feishu Docx v1 official list-blocks sample and pinned Feishu Python SDK update request model at 2bff3fbf434a9b6514fc882f7e4bc36ade355bcf.",
+              "target_source_commit": "b4859a15dee60d5d7a5e8e175c072549a55e7995",
+              "target_source_patch_sha256": "a2c488c8d43715f0f7b55461d606d94f586e477e6ed4436bb1dbf271a7bb4c80",
+              "candidate_manifest_sha256": "9e60ba6a76dcd6b62711c0859f327198ed9de68c61481fc214cf710d1606d4ed",
+              "adapter_sha256": "90ba85197df4d6c0bc8f88766904338f3f3e84389260fc8902cf5d799b0ccea6",
+              "consumer": "Installed Windows 0.1.00 packaged CLI, Rust Core and independent native-elements comparison.",
+              "restart": "Saved AAOS v2 and v3 then cold exported each version explicitly. All eight Core sessions closed normally.",
+              "export": "Two single-block PATCH envelopes preserve stable path, encoded link, original style and runs. A local application of v2 to a copied response reimported the updated block, link and Markdown.",
+              "loss_report": "Complete Page/Text response with existing runs in one Text block. Request shape and offline application only. The v3 query uses synthetic upstream revision 17. Actual tenant write, pagination and concurrency remain unverified."
             }
           ],
           "losses": "Exact returned JSON and reader Markdown for fixed v1. No live API write-back."
