@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createHash, webcrypto } from "node:crypto";
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { DocumentDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
+import vaultCanvas from "../../../crates/archeaxis-archive/tests/fixtures/obsidian-vault/vault.canvas?raw";
 import { CanvasDocumentPanel } from "../components/CanvasDocumentPanel";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { decodeEditorContent } from "../components/DocumentEditor";
@@ -86,6 +87,56 @@ it("renders references and markup as inert text with no external fetch or editin
   expect(document.querySelector("iframe,img,a,script[src],textarea,input")).toBeNull();
   expect(screen.queryByRole("button")).not.toBeInTheDocument(); expect(fetch).not.toHaveBeenCalled(); expect(bridge.call).not.toHaveBeenCalled();
 });
+it("opens only the saved Markdown version bound to the verified Vault file node", async () => {
+  const bytes = new TextEncoder().encode(vaultCanvas);
+  const revision = createHash("sha256").update(bytes).digest("hex");
+  const originalName = "vault.canvas";
+  const source = { ...fixture().source, original_name: originalName, source_revision: revision, sha256: revision };
+  const original = { ...fixture().original, name: originalName, sha256: revision, content_base64: Buffer.from(bytes).toString("base64") };
+  const attempt = await prepareCanvasDocument(source, original, bytes);
+  const id = (node: string) => `canvas_file_${digest([revision, node])}`;
+  const target = { kind: "document", document_id: "doc_atomic", version: 1 };
+  attempt.body.editor_json.attrs!.archeaxis_relations = {
+    schema: "archeaxis.relations/v1", relations: [
+      { id: id("n-atomic"), kind: "related", label: `Original CAS ${revision} · Canvas file: notes/atomic.md`, target },
+      { id: id("n-index"), kind: "related", label: `Original CAS ${revision} · Canvas file: notes/index.md`, target: { ...target, block_id: "some-block" } },
+    ],
+  };
+  const open = vi.fn();
+  const props = { source, original, bytes, onOpenReference: open };
+  const view = render(<CanvasDocumentPanel {...props} document={ack(attempt, 3)}/>);
+  fireEvent.click(await screen.findByRole("button", { name: "打开笔记 v1" }));
+  expect(open).toHaveBeenCalledWith(target);
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+  expect(document.querySelector("a, iframe")).toBeNull();
+  view.rerender(<CanvasDocumentPanel {...props}/>);
+  await screen.findByText("固定原件画布");
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(bridge.call).not.toHaveBeenCalled();
+});
+it("opens the fixed attachment and selected block bound to distinct Canvas file nodes", async () => {
+  const canvas = JSON.parse(vaultCanvas) as { nodes: Array<{ id: string; subpath?: string }> };
+  canvas.nodes.find(node => node.id === "n-index")!.subpath = "#Heading";
+  const bytes = new TextEncoder().encode(JSON.stringify(canvas));
+  const revision = createHash("sha256").update(bytes).digest("hex");
+  const originalName = "vault.canvas";
+  const source = { ...fixture().source, original_name: originalName, source_revision: revision, sha256: revision };
+  const original = { ...fixture().original, name: originalName, sha256: revision, content_base64: Buffer.from(bytes).toString("base64") };
+  const attempt = await prepareCanvasDocument(source, original, bytes);
+  const attachment = { kind: "source", source_id: "src_diagram", sha256: "d".repeat(64) };
+  const block = { kind: "document", document_id: "doc_index", version: 1, block_id: "heading" };
+  attempt.body.editor_json.attrs!.archeaxis_relations = {
+    schema: "archeaxis.relations/v1", relations: [
+      { id: `canvas_file_${digest([revision, "n-diagram"])}`, kind: "related", label: `Original CAS ${revision} · Canvas file: attachments/diagram.png`, target: attachment },
+      { id: `canvas_file_${digest([revision, "n-index"])}`, kind: "related", label: `Original CAS ${revision} · Canvas file: notes/index.md#Heading (human-selected block)`, target: block },
+    ],
+  };
+  const open = vi.fn();
+  render(<CanvasDocumentPanel source={source} original={original} bytes={bytes} document={ack(attempt, 3)} onOpenReference={open}/>);
+  fireEvent.click(await screen.findByRole("button", { name: "打开附件原件" }));
+  fireEvent.click(screen.getByRole("button", { name: "打开笔记 v1 的引用块" }));
+  expect(open.mock.calls).toEqual([[attachment], [block]]);
+});
 it("leaves empty Canvas without invented text nodes and refuses edited mappings without reverting old text", async () => {
   const f = fixture(), attempt = await prepareCanvasDocument(f.source, f.original, f.bytes), saved = ack(attempt);
   (saved.editor_json as JSONContent).content!.pop();
@@ -158,13 +209,32 @@ function productFixture() {
   };
 }
 function mount(session: CoreWorkingStateSession) { return render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="reader" initialSourceTarget={{ source_id: "src_canvas", source_revision: fixture().source.sha256, sha256: fixture().source.sha256 }}/></CoreWorkingStateProvider>); }
+it("SIMULATED: Canvas draft action waits for working-state navigation to finish", async () => {
+  const f = productFixture(), session = f.session();
+  await session.load();
+  mount(session);
+  const create = await screen.findByRole("button", { name: "创建可编辑草稿" });
+  act(() => session.change(state => { state.page_id = "03"; }));
+  expect(create).toBeDisabled();
+  expect(create).toHaveAttribute("title", "工作区就绪后可创建画布草稿");
+  expect(bridge.call.mock.calls.filter(([op]) => op === "document_create")).toHaveLength(0);
+  await act(async () => { await session.flush(); });
+  expect(create).toBeEnabled();
+  fireEvent.click(create);
+  await screen.findByRole("textbox", { name: "文档草稿" });
+  expect(bridge.call.mock.calls.filter(([op]) => op === "document_create")).toHaveLength(1);
+});
 it("SIMULATED: the formal reader creates, edits, exports and reopens a mapped Canvas with exact snapshot fences", async () => {
   const f = productFixture(), session = f.session(); await session.load(); const view = mount(session);
   fireEvent.click(await screen.findByRole("button", { name: "创建可编辑草稿" }));
-  const box = await screen.findByRole("textbox", { name: "文档草稿" });
+  await waitFor(() => expect(f.records.size).toBe(1));
   const saved = [...f.records.values()][0], edited = structuredClone(saved.editor_json) as JSONContent;
   edited.content![0].content = [{ type: "text", text: "编辑后中文🙂" }];
-  act(() => { (box as HTMLElement & { editor: Editor }).editor.commands.setContent(decodeEditorContent(edited), { emitUpdate: true }); });
+  await waitFor(() => {
+    const box = screen.getByRole("textbox", { name: "文档草稿" }) as HTMLElement & { editor?: Editor };
+    expect(box.editor?.isDestroyed).toBe(false);
+    act(() => { box.editor!.commands.setContent(decodeEditorContent(edited), { emitUpdate: true }); });
+  });
   fireEvent.click(screen.getByRole("button", { name: "保存草稿" }));
   await waitFor(() => expect(f.records.get(saved.document_id)?.version).toBe(2));
   await waitFor(() => expect(session.getSnapshot().state.drafts[saved.document_id]).toBeUndefined());

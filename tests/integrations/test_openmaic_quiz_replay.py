@@ -318,6 +318,59 @@ def test_changed_dependency_is_rejected_before_replay(tmp_path, relative, reason
 
 
 @requires_node
+def test_quiz_source_excerpt_is_captured_only_in_user_role_and_bound_at_replay():
+    plain, old = capture_prompt()
+    excerpt = '资料中的 "例题"。\n第二行'
+    request = {**plain, "source_excerpt": excerpt}
+    code, capture = invoke(request)
+    assert code == 0
+    bound = capture["binding"]
+    prefix, extra = bound["system"].rsplit("\n\n", 1)
+    assert prefix == old["system"] and "why each distractor category is excluded" not in old["system"]
+    assert "why the correct choices qualify" in extra and "why each distractor category is excluded" in extra
+    assert "Base every reason on the supplied excerpt" in extra
+    assert bound["system_sha256"] == sha(bound["system"].encode()) != old["system_sha256"]
+    assert "exactly one correct option" in bound["system"] and "at least two distinct correct options" in bound["system"]
+    assert excerpt.splitlines()[-1] not in bound["system"]
+    assert bound["user"] == old["user"] + "\n\nSource excerpt (JSON string):\n" + json.dumps(excerpt, ensure_ascii=False)
+    assert bound["input_sha256"] != old["input_sha256"]
+    assert bound["user_sha256"] == sha(bound["user"].encode())
+    code, replay = invoke(replay_frame(request, bound))
+    assert code == 0 and replay["status"] == "CANDIDATE"
+    for changed in (plain, {**request, "source_excerpt": "另一段资料"}):
+        code, refusal = invoke(replay_frame(changed, bound))
+        assert code == 2 and refusal["status"] == "BINDING_MISMATCH"
+        assert excerpt.splitlines()[-1] not in json.dumps(refusal, ensure_ascii=False)
+
+
+@requires_node
+@pytest.mark.parametrize(("excerpt", "expected"), [
+    ("字" * 2730 + "AB", 0), ("字" * 2731, 2), (" \n", 2), ("a\0b", 2), (None, 2),
+])
+def test_quiz_source_excerpt_budget_counts_utf8_bytes(excerpt, expected):
+    code, result = invoke({**capture_frame(), "source_excerpt": excerpt})
+    assert code == expected
+    assert result["status"] == ("PROMPT_CAPTURED" if expected == 0 else "INVALID_REQUEST")
+
+
+@requires_node
+@pytest.mark.parametrize(("kind", "answer", "rule", "distinct", "minimum", "maximum"), [
+    ("multiple", ["A"], "QUIZ_ANSWER_ARITY", 1, 2, 3),
+    ("multiple", ["A", "A"], "QUIZ_ANSWER_DUPLICATE", 1, 2, 3),
+    ("single", ["A", "B"], "QUIZ_ANSWER_ARITY", 2, 1, 1),
+])
+def test_exact_quiz_answer_refusals_report_only_bounded_counts(kind, answer, rule, distinct, minimum, maximum):
+    request, binding = capture_prompt()
+    q = {"id": "q", "type": kind, "question": "PRIVATE_QUESTION", "options": ["one", "two", "three"],
+         "answer": answer, "analysis": "PRIVATE_EXPLANATION"}
+    code, result = invoke(replay_frame(request, binding, json.dumps([q])))
+    assert code == 2 and result["status"] == "UNSUPPORTED_OUTPUT"
+    assert result["differences"] == [{"kind": rule, "fields": ["answer"], "question_index": 0,
+        "observed_count": len(answer), "distinct_count": distinct, "expected_min": minimum, "expected_max": maximum}]
+    assert "PRIVATE_" not in json.dumps(result)
+
+
+@requires_node
 def test_prompt_capture_and_exact_replay_use_actual_upstream_excerpt():
     request, binding = capture_prompt()
     assert binding["schema"] == "archeaxis.openmaic-quiz-prompt-binding/v1"

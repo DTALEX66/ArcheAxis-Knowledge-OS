@@ -154,7 +154,9 @@ def validate_asr(extension,snapshot,expected=EXPECTED,expected_model_label='fast
         assert output['visual_results']==[],'No visual inference is authorized in this qualification'
         assert output['frames'] and output['audio_wav']
         assert loss['params']['sampling']['continuous_coverage'] is False
-        assert loss['params']['sampling']['actual_pts_available'] is False
+        assert loss['params']['sampling']['actual_pts_available'] is any(
+            frame.get('actual_pts_ms') is not None for frame in output['frames']
+        )
         assert loss['params']['asr']['params']['model']==expected_model_label
     else:
         assert loss['engine']=='python-worker-transcribe' and output['processing_status']=='complete'

@@ -203,7 +203,7 @@ against what it launched; a mismatch means it is talking to a different Core.
 `runtime` and `contract` are hard-coded string literals, not derived from the crate
 version. Do not use them to infer a build.
 
-## 3. Route inventory (160 pairs in a `text_worker` launch)
+## 3. Route inventory (162 pairs in a `text_worker` launch)
 
 `PROD` identifies a route mounted in the current source for the specified production launch shape.
 Whether the UI can rely on it also depends on the applicable capability/provider availability,
@@ -228,7 +228,7 @@ All paths are relative to the loopback base URL.
 | R14 | `POST /api/v1/vault/members` | any token | Body `{"members":[...]}` of relative paths. Classifies each member of a vault **without reading any of them**: `note` (`.md`/`.markdown`), `app_config` (anything under `.obsidian/` or `.trash/`), `attachment` (an extension this project has a route for), `canvas`, or `unknown`. Each member carries a `disposition`: `import_as_knowledge`, `import_as_source`, `exclude_application_state`, `needs_a_human_decision`, or `refuse`. **The reason this exists:** nothing previously distinguished a person's notes from the vault's own `.obsidian/`, and `workspace.json` records which notes a person had open **with absolute paths on their disk** - importing it would file a private path as a claim about the world. An **unsafe path is refused rather than classified**: an absolute path, a drive letter, a UNC path, a `..` segment or a NUL byte is reported with its reason and given no role, because deciding what an out-of-tree path *is* would suggest it might be read. An unrecognised file is `needs_a_human_decision` rather than guessed as an attachment. Every member is reported, including the refused ones, so a caller sees what it offered. The response carries `not_done_here`, stating that it does not read `.obsidian/app.json` and does not walk a directory. An empty `members` list is `422`, as is an unknown field: **there is no `vault_root`**. Asserted by `crates/archeaxis-api/tests/contract_vault_members.rs` and by the unit tests in `crates/archeaxis-domain/src/vault_members.rs`. |
 | R13 | `POST /api/v1/vault/links/record` | any token | Body `{"knowledge_id","markdown"?,"resolutions"?}`. **Stores** the link graph of one note in the `vault_links` table, which is the half `obsidian_vault_roundtrip.rs` recorded as missing. `resolutions` maps a target as written to a knowledge item, and is supplied by the caller because only whoever walked the vault knows which note a link names; the Core neither guesses it nor reads a directory. **A target absent from the map is stored as an unresolved link rather than dropped**, because a vault routinely links to a note that is not imported and a dangling link is how a reader learns the vault is incomplete. A resolution naming a knowledge item that does not exist is ignored rather than honoured, so a typo cannot manufacture a link to nothing. Re-recording a note replaces its previous rows, so re-parsing after an edit does not accumulate stale relationships. An unknown `knowledge_id` is `404`; the response carries `not_done_here` naming the two things it still does not do. |
 | R12 | `POST /api/v1/vault/links` | any token | Body `{"markdown"}` or `{"knowledge_id"}`. Parses the **Obsidian-style link graph** of one note: `[[Target]]`, `[[Target|label]]`, `[[Target#Heading]]`, `[[Target#^block]]`, `![[embed]]` and internal `[text](note.md)` links. An external URL is **not** a vault relationship and is not reported. Either field is required and giving neither is `422`, as is an unknown field: **there is no `vault_root`**, because the Core does not walk a directory and this must not be the route that starts to. The response carries `not_done_here`, naming that **the graph is not persisted** - no table stores a link or embed relationship - and every link reads `resolved: false` because nothing checks that a named target exists. Asserted by `crates/archeaxis-api/tests/contract_vault_links.rs` and, for the parser, by the unit tests in `crates/archeaxis-domain/src/vault.rs`. |
-| R11 | `POST /api/v1/machine/retests` | any token | Body `{retest_of, knowledge_id, question, max_tokens?, timeout_s?}`. Requires R10 failed_task_id tied to a persisted original answer. Exact original question and original/corrected knowledge lineage are enforced before inference (`409` mismatch); unknown/unqualified knowledge is `404`. Persists the full response with `outcome: unmeasured`. Identical requests replay without inference, including concurrent requests and after restart; effective max_tokens is part of identity. Failed worker is `503` and writes no retest. A human must evaluate whether correction helped. |
+| R11 | `POST /api/v1/machine/retests` | any token | Body `{retest_of, knowledge_id, question, max_tokens?, timeout_s?}`. Requires R10 failed_task_id tied to a persisted original answer. Exact original question and original/corrected knowledge lineage are enforced before inference (`409` mismatch); unknown/unqualified knowledge is `404`. Persists the full response with `outcome: unmeasured`. Identical requests replay without inference, including concurrent requests and after restart; effective max_tokens is part of identity. Failed worker is `503` and writes no retest. A human must evaluate whether correction helped. A restored context grant is refused with `403 RESTORED_GRANT_FENCED` before execution for the current invocation. Stored answer snapshots stay readable. [Installed restore evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-owner-retest-restore) |
 | R10 | `POST /api/v1/machine/corrections` | **human only** | Body `{answer_id?, knowledge_id, question, machine_answer, corrected_answer, error_note, reviewer?}`. Prefer the answer_id returned by R8 or R11 (a retest also returns answer_id equal to retest_task_id). Legacy omission requires an exact stored knowledge/question/answer tuple; no persisted answer is `404`, explicit-id mismatch is `409`. Blank text is `422`, machine principal is `403`. Atomically creates an OBSERVATION candidate, review event and failed evaluation. Returns `answer_id`, `failed_task_id`, `correction_candidate_id`. Independent answers receive independent correction candidate IDs even when the correction text matches. Identical retry replays; conflicting judgement is `409`. Evaluation of a stored answer remains possible after its original knowledge is deprecated or superseded; new inference still requires active knowledge. Acceptance requires separate human review. Scripted human credentials do not establish real human judgement. |
 | R9 | `POST /api/v1/ask` | any token | Body `{"question","limit"?}`. Answers from **accepted material only**, and every answer is the cited excerpts themselves rather than a Core-composed paraphrase, so a claim with no citation cannot appear. Each citation carries the knowledge id, status, an excerpt, its **anchor** (id, source id, revision, position) and the **source** file name, so a reader can open the thing being quoted; an item with no anchor says so instead of inventing provenance. Each citation also separates the immutable identity from its use: `active`, `currentness` (`current`/`superseded`/`not_current`/`unavailable`) and `superseded_by`, because an excerpt quoted from a replaced revision must be visible as such rather than silently substituted. A blank question or an unknown field is `422`. **No match is `answered: false` with `answer: null`**, not an empty string, because "the workspace says nothing" and "nothing matched" are different facts. `authority` is `projection_of_accepted_knowledge`, and the route writes nothing. |
 | R8 | `POST /api/v1/machine/answers` | any token | Body `{knowledge_id, question, max_tokens?, timeout_s?}`. Active accepted/personal canonical knowledge only; candidate non-personal, deprecated, rejected and superseded items are `404` before inference. Persists the full worker response as a Core-owned `runtime.answer` machine receipt with `outcome: unmeasured`; response adds `answer_id`. Blank question is `422`, disabled capability `409`, failed/empty worker response `503`. No automatic knowledge promotion. |
@@ -265,7 +265,7 @@ is not registered is a `404` rather than a row about nothing.
 | --- | --- | --- | --- |
 | 2 | `POST /api/v1/imports` | any token | Body `{name, content_base64}`. `202` + `source_id` is **acceptance, not conversion**. |
 | 3 | `POST /api/v1/jobs` | any token | Body `{job_id, kind, input_ref}`. `kind` selects the route (§6). |
-| R2 | `POST /api/v1/jobs/{job_id}/executions` | any token | Requires header `idempotency-key`. Body `{deadline_ms}` (1..300000). `202` follows a durable claim, not completion. |
+| R2 | `POST /api/v1/jobs/{job_id}/executions` | any token | Requires header `idempotency-key` and `deadline_ms` (1..300000). Transcribe accepts optional booleans `split` and `words`. `202` follows a durable claim, not completion. |
 | R1 | `GET /api/v1/jobs/{job_id}` | any token | `{job_id, state, attempt, request_id, error}`. `state` ∈ `queued`/`running`/`succeeded`/`failed`/`cancelled`. |
 | R3 | `POST /api/v1/jobs/{job_id}/executions/{request_id}/cancel` | any token | Requesting a cancel is not the same as observing `cancelled`; re-read the job. |
 | R4 | `GET /api/v1/jobs/{job_id}/outputs/{kind}` | any token | `200` with `{content, metadata}`; `metadata` carries `kind`, `schema`, `sha256`, `byte_length` and `authority_effect: "candidate_or_measurement_only"`. A text job writes `text`, `document_structure` and `loss_report`. **Every other answer is `404 AAK-VAL-004` "output not found"** — a kind this job never writes, a kind no route writes, a job that does not exist, *and* a job that has not finished. The status cannot distinguish those, so resolve with the job's own state: `running`/`queued` → retry, `succeeded` → it will never appear. Reads the **latest attempt's** rows, so a replay does not blank them. |
@@ -284,6 +284,7 @@ is not registered is a `404` rather than a row about nothing.
 | 6 | `POST /api/v1/knowledge-items/from-transform` | any token | Body carries `knowledge_type` and `body` (both **required**, no defaults), plus `source_id`, `job_id`, `transform_id`, UTF-16 selection range and `quote`. Core validates the **persisted** transform and selection. Returns a **candidate** + anchor. |
 | 7 | `POST /api/v1/knowledge-items` | any token | Direct candidate creation. Body `{knowledge_type, body, status, created_by, v3?}` — all four are **required**. **There is no `review_state` field**, and an unknown field is silently ignored, so sending `review_state:"accepted"` leaves the item at whatever `status` you sent; to make an item assessable, send `status:"accepted"`. See the request-body table in §4. |
 | 8 | `GET /api/v1/knowledge-items/{id}/v3` | any token | Knowledge V3 projection (`schema_version: "3.0.0"`). |
+| 249 | `GET /api/v1/knowledge-items` | **human only** | Reads up to 50 knowledge versions in reverse insertion order. Pass the opaque `cursor` from the previous response as the only optional query parameter. Response `archeaxis.knowledge-ledger/v1` contains `items`, `next_cursor` and `snapshot_count`. Summary rows contain the fixed knowledge identity, currentness, status, creation time and up to 60 characters of body. Later inserts are omitted from an existing traversal. Review and currentness reflect the read. Invalid cursors return 400. A cursor from another workspace or restore epoch returns 409. The existing lexical search and individual knowledge reads keep their contracts. |
 | 9 | `GET /api/v1/knowledge-items/{id}/qualification` | any token | Qualification projection. Reports the immutable identity separately from its use: `{knowledge_id, exists, active, status, currentness, superseded_by, successor_count, valid_to}`, where `currentness` is `current`, `superseded` (a successor revision exists) or `not_current` (deprecated/rejected). A superseded or deprecated row stays readable and addressable: `exists`/`active` alone do not mean "still a current basis", and the successor is reported rather than substituted. |
 | 10 | `POST /api/v1/knowledge-items/{id}/review-decisions` | **human only** | Body `{action, reviewer, new_body?, note?}`; `action` ∈ `accepted`/`rejected`/`deprecated`/`modified`. Machine principal → `403`. This is the knowledge review and promotion path; R10 separately records machine-answer corrections; `modified` creates a successor revision. |
 
@@ -302,7 +303,7 @@ These additions reflect the current Rust handlers and generated `core-document.s
 | 33 | `PUT /api/v1/documents/{document_id}/draft` | **human only** | Body `{expected_version, editor_json}`; atomic save returns new `DocumentDto`; stale version `409`. |
 | 34 | `GET /api/v1/documents/{document_id}/versions/{version}` | any token | Immutable historical `DocumentDto`; unknown document/version `404`. |
 | 35 | `POST /api/v1/documents/{document_id}/restore` | **human only** | Body `{expected_version, restore_version}`; restore creates a new version, does not rewrite historical content. |
-| 36 | `GET /api/v1/documents/{document_id}/export?format=` | any token | `format=markdown`, `obsidian` or `canvas`. Markdown/Obsidian include text projection and manifest preserving exact structured nodes/loss; Canvas rebuilds only current explicitly mapped text nodes on the immutable original structure, preserving node/edge order and unknown fields. Canvas attachments and links remain declarations, not packaged or executed. Native `document_export_save` requires `expected_version` and `expected_content_sha256`; before disk write it checks the second response manifest against that selected snapshot and, for Canvas, hashes the actual second response bytes against `canvas_sha256`. Two fixed filenames/media types only. Metadata fencing and output hash checks do not independently audit the whole SQLite/editor content. External application acceptance remains separate. |
+| 36 | `GET /api/v1/documents/{document_id}/export?format=` | any token | `format=markdown`, `obsidian` or `canvas`. Markdown/Obsidian include text projection and manifest preserving exact structured nodes/loss; Canvas rebuilds only current explicitly mapped text nodes on the immutable original structure, preserving node/edge order and unknown fields. Canvas attachments and links remain declarations, not packaged or executed. An AAOS-authored saved expression without a preexisting Canvas source instead exports a static layout and reports a null source revision. It preserves text, node order and the direction of links between nodes, rounds geometry to integers, and retains media identities and context within the fixed document manifest. Native `document_export_save` requires `expected_version` and `expected_content_sha256`; before disk write it checks the second response manifest against that selected snapshot and, for Canvas, hashes the actual second response bytes against `canvas_sha256`. Two fixed filenames/media types only. Metadata fencing and output hash checks do not independently audit the whole SQLite/editor content. External application acceptance remains separate. |
 | 37 | `POST /api/v1/knowledge/{id}/review/versioned` | **human only** | Body `{action, reviewer, expected_version, note?, new_body?}`; expected knowledge version required; stale `409` with `current_version`; machine `403`. Successful `{knowledge_id, version}` does not supply a human identity on behalf of the user. |
 | 38 | `GET /api/v1/workspace/backups` | any token | `BackupsListDto`; product-owned backup artifacts with SHA, bytes, schema/SQLite version and original source hashes. |
 | 39 | `POST /api/v1/workspace/backups` | **human only** | No caller path; creates a consistent product-owned backup and returns its manifest. Independent restore/readback remains a separate assertion. |
@@ -405,6 +406,7 @@ the sole business writer; the worker cannot write the workspace database.
 | R201 | `GET /api/v1/ingest-batches` | any token | Query `{cursor?, limit?}`; `limit` 1..200, default 200. Returns `archeaxis.ingest-batches/v1`, current workspace/restore identity, durable batch summaries and `next_cursor`. No directory traversal or job execution. |
 | R202 | `POST /api/v1/ingest-batches` | any token | Strict body `{workspace_id, restore_epoch, batch_id, folder_label, expected_members, members}`; each member is `{ordinal, relative_path, byte_length, disposition}`. Returns `archeaxis.ingest-batch/v1` with registered count, `complete`, member page and `next_ordinal`. Registers at most 200 members per request toward a fixed 1..10000-member manifest; identical members replay, conflicting manifest identity or membership is `409`. |
 | R203 | `GET /api/v1/ingest-batches/{batch_id}` | any token | Query `{after_ordinal?, limit?}`; reads an ordinal page and current workspace/restore identity. Returns persisted source revision and job linkage plus each job's current state; missing batch/member is `404`. |
+| 250 | `GET /api/v1/ingest-batches/{batch_id}/members/{ordinal}/siyuan-blocks/{native_block_id}/assets` | any token | Lists attachment references for an already converted native block in the selected batch. Resolved references carry their original source identity and checksum. See §38. |
 | R204 | `POST /api/v1/ingest-batches/{batch_id}/imports` | any token | Strict body `{workspace_id, restore_epoch, ordinal, expected_sha256, content_base64}`. Requires a complete manifest and executable member; decoded bytes must match declared length and SHA. `202` returns `archeaxis.ingest-member-import/v1` with `source_id`, `sha256`, `duplicate`; original source import and member linkage commit together. |
 | R205 | `POST /api/v1/ingest-batches/{batch_id}/jobs` | any token | Strict body `{workspace_id, restore_epoch, ordinal, source_id, source_revision, kind}`. Exact persisted source binding and supported kind required; `202` returns `archeaxis.ingest-member-job/v1`, durable `job_id` and current `state`. This enqueues only; it does not execute or prove conversion. |
 | R206 | `POST /api/v1/research/public/search` | **human only** | Strict body `{request_id, workspace_id, restore_epoch, query, families, limit}`. Query is explicit public text, nonblank, at most 1000 characters and 4000 UTF-8 bytes, without controls. Unique `families` are `encyclopedia`, `community`, `research` (1..3); `limit` 1..3. Returns durable `archeaxis.public-research-receipt/v1` with channel outcomes or explicit failure/unknown state. |
@@ -431,9 +433,19 @@ Public research has an independent egress boundary. Only the explicit query, sel
 families and finite limit enter the launch-owned `research.public` worker; no document,
 source/block/anchor text, caller URL, executable path, credential or model fallback is accepted
 as search material. The registered worker uses the fixed Wikipedia/Stack Exchange/OpenAlex
-public channels. An optional launch-owned `ARCHEAXIS_PUBLIC_RESEARCH_PROXY` is limited by the
-worker to an HTTP numeric-loopback route; generic proxy/auth environment variables are not
-inherited. The executor bounds JSON stdin to 16 KiB, stdout to 1 MiB and total execution to
+public channels, with DBpedia Lookup as the Wikipedia fallback and Crossref as the OpenAlex
+fallback for eligible failures. An optional launch-owned `ARCHEAXIS_PUBLIC_RESEARCH_PROXY`
+uses an HTTP numeric-loopback route. The proxy accepts only the fixed provider endpoints,
+including `https://lookup.dbpedia.org/api/search`. Both requests retain their channel-specific
+outcome. A well-formed proxy CONNECT 502 or 503 retains an offline primary channel
+with `network_unavailable`. A well-formed 504 uses `proxy_timeout`. These statuses
+follow the existing cross-provider fallback rule. Authentication refusals, redirects
+and invalid CONNECT responses retain their proxy error. A successful CONNECT still
+requires a body-free response before TLS starts. Generic proxy/auth environment variables
+are not inherited.
+[Installed fallback evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-dbpedia-proxy-fallback) · [Three-family installed recovery](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-three-family-research-gateway-restore)
+
+The executor bounds JSON stdin to 16 KiB, stdout to 1 MiB and total execution to
 90 seconds including admission; it drains stderr without exposing its body, rechecks the
 capability decision and waits for its owned child on cancellation/timeout. Cleanup or task
 uncertainty returns `503 public_query_result_unknown_retain_request`, retains the durable
@@ -447,6 +459,12 @@ request. Fresh confirmation is required for new search after restore; read/list/
 do not restart historical queries. These declarations are checked by route/number maintenance
 tests; behavioral qualification remains in `ingest_batches_api.rs`, `public_research_api.rs`
 and the domain/worker/executor tests, not in the route count.
+
+#### Sources in a Markdown research export
+
+`GET /api/v1/documents/{id}/export?format=markdown` includes the saved research materials under **Evidence records**. Each material carries its reference. A cited Source also carries its pinned quote and anchor, with the stored position when the anchor matches that Source and revision. For a selection from a registered public search, the exporter looks up the original result in the saved search receipt and writes its HTTPS link and locator. Raw API snapshots and local sources retain their fixed identities. The lookup works offline. A research document with materials and no single backing Source uses its document ID, version and digest for its identity. [Windows research and course evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#research-links-and-retained-course)
+
+The existing `archeaxis.research-citation/v1` field accepts a verified `pdf_line` anchor as well as a raw text range. `source_sha256` and `read_snapshot_sha256` continue to identify the pinned original. `anchor_position_sha256` hashes the saved locator including the extraction attempt and structure hash. The saved quote matches the locator checksum and the PDF character span. Document-package export retains the locator in `historical_anchors[].pdf_line_position`. Import validates the locator digest and retains it with the historical quote. Resolving the saved anchor as current requires its original Core workspace or a full workspace restore, which also carries the extraction job. [PDF citation and restore](AAOS-UI-FIRST-EXECUTION-20261009.md#pdf-research-line-citation)
 
 ## 4. Fields that are constants, not data
 
@@ -577,6 +595,12 @@ Conflict semantics the UI must honour:
   original receipt; it does not schedule twice.
 * A job that has settled `succeeded` is not re-executed.
 
+For `transcribe`, `words: true` requests word-level alignment. Omitting it keeps
+segment-only processing. Use a separate queued job and idempotency key on the
+same source to produce a word-aligned result after a successful segment-only
+job. Check the loss report for the returned alignment and use its digest when
+pinning a time locator. [Installed WAV example](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-wav-word-timing-restore)
+
 UI states to map explicitly: `loading / empty / error / offline / permission / conflict /
 unavailable`. `200` with `count=0` is a successful **empty** state, not an error.
 
@@ -618,6 +642,12 @@ write that holds the writer) rather than as production timings.
 
 ### Search query semantics
 
+The knowledge branch also matches literal Han substrings, including single characters. With
+Han query terms, it ranks by the number of matched terms before whole-token preference
+and score. Non-Han queries retain their previous FTS5 rank order. The
+`active_only=true` constraint applies to knowledge results before the 20-item limit.
+Document and extracted-text matching keep their existing paths.
+
 `GET /api/v1/search?q=` treats `q` as **text a person typed**, not as a query expression. The
 core tokenises it on whitespace and matches rows containing **any** of the tokens, with
 ranking ordering rows that match more of them first. Consequences the UI can rely on:
@@ -638,8 +668,8 @@ Before the fix this endpoint answered `500` with a raw FTS5 parser message for
 
 | Launch | Routes served | Consequence for the UI |
 | --- | --- | --- |
-| **no** `text_worker` | 94 addresses: 93 projection method/path pairs (81 unconditional mounts, twelve dual-method mounts) + one session-control pair; manual legacy `/jobs/{id}/receipts` remains absent from production | Batch registration/read/import/enqueue and bounded problem-history metadata are present; public research and `/jobs/{id}`, `/executions`, `/outputs`, `/cancel`, `/capabilities` and its enable/disable write are **absent** (`404`). |
-| **with** `text_worker` | 160 addresses (92 base projection method/path pairs + 67 runtime method/path pairs on 64 runtime mounts + one session-control pair) | All routes above are served, subject to launch registration and the individual authorization/availability guards; route presence alone is not worker qualification. |
+| **no** `text_worker` | 96 addresses: 95 projection method/path pairs (82 unconditional mounts, thirteen dual-method mounts) + one session-control pair; manual legacy `/jobs/{id}/receipts` remains absent from production | Batch registration/read/import/enqueue and bounded problem-history metadata are present; public research and `/jobs/{id}`, `/executions`, `/outputs`, `/cancel`, `/capabilities` and its enable/disable write are **absent** (`404`). |
+| **with** `text_worker` | 162 addresses (94 base projection method/path pairs + 67 runtime method/path pairs on 64 runtime mounts + one session-control pair) | All routes above are served, subject to launch registration and the individual authorization/availability guards; route presence alone is not worker qualification. |
 
 The runtime builder carries **64** route mounts, mounted there rather than with the projections because
 the capability surface reads the executor's registered routes, and the executor is the runtime
@@ -837,11 +867,10 @@ UI must show machine answering as not connected rather than calling anything.
    `q` and `active_only`: there is no `limit`, `offset`, `sort` or `page`, and the result limit
    is a hardcoded 20. `active_only=true` excludes a superseded revision and keeps its successor;
    the unfiltered call still lists the superseded revision with `active: false`. Empty results and
-   escaping were already covered. The index cannot go stale across a revision because
-   `search::reindex` deletes and rebuilds `knowledge_fts` from the `knowledge` table **before
-   every query**; measured after a human correction, the corrected wording is found under the
-   successor, the superseded wording is still found under the old revision, and an untouched
-   sibling is unaffected.
+   escaping were already covered. Insert, update and delete triggers maintain the search
+   indexes. The explicit reindex operation rebuilds derived indexes from `knowledge`.
+   After correction, the revised wording resolves under the successor, the superseded wording
+   remains under the old revision, and an untouched sibling retains its result.
    Worth recording because it misled this branch: the corrected text goes in **`new_body`**, and
    sending `body` instead is silently ignored, so the successor is created as a clone of the old
    revision and the correction appears to vanish. The request-body table in §4 names every field
@@ -860,15 +889,15 @@ The 27 additional method/path pairs below are registered in the current router s
 | 102 | `GET /api/v1/documents/{id}/collection` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
 | 103 | `GET /api/v1/documents/{id}/relations` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
 | 104 | `GET /api/v1/jobs/{id}/execution-status` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
-| 105 | `GET /api/v1/machine/answers/{id}/snapshot` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
+| 105 | `GET /api/v1/machine/answers/{id}/snapshot` | Existing handler guard | Read-only original answer, task identity under `task_id`, `original_answer_sha256` and fixed task receipt. Four recorded answers were read from a verified restored Windows workspace. [Installed readback](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-owner-retest-restore) |
 | 106 | `GET /api/v1/machine/contexts` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
 | 107 | `GET /api/v1/machine/evaluations` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
 | 108 | `GET /api/v1/machine/rubrics` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
 | 109 | `GET /api/v1/machine/tasks` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
 | 110 | `GET /api/v2/teaching/records` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
-| 111 | `GET /api/v2/teaching/records/{id}` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. The returned view carries `knowledge_state` (`knowledge_id`, `status`, `active`, `currentness`, `superseded_by`, `successor_count`, `valid_to`) for the knowledge revision the record was built from, so a recorded teaching artifact is not read as a current basis by implication. |
+| 111 | `GET /api/v2/teaching/records/{id}` | Existing handler guard; no inferred role permission | The teaching and working-state contracts accept an optional `knowledge_state` with `knowledge_id`, `status`, `active`, `currentness`, `superseded_by`, `successor_count` and `valid_to`. A knowledge revision updates that projection independently of the saved text, checksum and scoring status. Older record views can omit the projection. For local Core observations see the 2026-11-21 entry in the current execution record. |
 | 112 | `GET /api/v2/teaching/records/{id}/export` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
-| 113 | `POST /api/v1/ai/context-packets` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. Each packet item carries `scope`/`provenance` descriptors plus `reference_states`, where a knowledge reference reports its own `readable`/`status`/`currentness`/`superseded_by`/`successor_count`/`valid_to` and a version-pinned document/source reference reports `currentness: not_applicable`: an adopted asset version is not evidence that the knowledge it cites is still current. |
+| 113 | `POST /api/v1/ai/context-packets` | Existing handler guard; no inferred role permission | Each item carries `scope`, `provenance` and `reference_states`. A knowledge reference reports readability, status, currentness, successor and validity. A fixed document/source reference reports `currentness: not_applicable`. The Windows `f405d7be` Core accepted scoped manual preparation, rejected reuse of the old request ID after packet inputs changed, and returned the same new receipt on exact replay after restart. Prior packet audit remained stable. Peer delivery and installed UI acceptance are tracked separately. [Runtime receipt](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-teaching-consumer-readback) |
 | 114 | `POST /api/v1/machine/evaluations` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
 | 115 | `POST /api/v1/machine/rubrics` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
 | 116 | `POST /api/v2/teaching/imports` | Existing handler guard; no inferred role permission | Current-source route registration; inspect `crates/archeaxis-api/src/` and generated Core contract for payload and errors. Runtime acceptance UNVERIFIED. |
@@ -902,7 +931,7 @@ Current-source inventory is 116 method/path pairs. The two-file Markdown project
 
 | # | Method/path | Actor | Contract |
 | --- | --- | --- | --- |
-| 131 | `GET /api/v1/documents/{document_id}/package` | any token | Snapshot, unknown editor nodes and attributes, canonical bound source/media bytes and historical anchor metadata. Every object is hash-verified before export; missing or over-budget data fails instead of silently omitting media. |
+| 131 | `GET /api/v1/documents/{document_id}/package` | any token | Optional integer `version` selects a fixed snapshot. Omit it for the current version. Invalid query parameters return 400 and an unknown version returns 404. The package includes unknown editor nodes and attributes, canonical bound source/media bytes and historical anchor metadata. Every object is hash-verified before export. Missing or over-budget data fails explicitly. |
 | 132 | `POST /api/v1/document-packages/import` | Human-only | Explicit request_id/package; all bytes and structure validated. Single Store transaction registers sources and a new version-1 ordinary Document, never overwrites an existing document or admits knowledge. Same request/package returns its original receipt; changed package on that request is rejected. Historical anchors remain inert metadata; source IDs are mapped to local CAS identity. Active grant/AI-governance document namespaces are rejected. Rollback can leave immutable unregistered CAS bytes, never partial registered sources/documents. |
 
 ## 13. 2026-10-13 current-source owned worker cancellation
@@ -968,7 +997,13 @@ Both requests use `packages/contracts/v2/project-handoff.schema.json`, restricte
 
 This source inventory adds one pair (130 → 131), not J3 acceptance. Wikilinks and inline Markdown links/images form a bounded adapter. Code spans, fenced/indented code and escaped links do not create edges. Missing, ambiguous/case-colliding, unsafe/external, unbound and heading/block-fragment references retain their original CAS bytes and report unresolved; embeds produce navigable references only, never embedded rendering. Relations identify their original CAS hash explicitly even if the Document body was edited.
 
+The same route accepts a bounded original JSON Canvas member linked to its saved Canvas document. For a file node, `input_kind` is `immutable_original_canvas`, `syntax` is `canvas_file`, and `canvas_node_id` names the original node. An exact, case-unambiguous batch-root path may resolve to an explicitly selected fixed Markdown document version or non-Markdown original from the same batch. A simple Markdown `#Heading` or `#^block-id` requires a unique definition in the original and an explicit `fragment_bindings` selection in the fixed saved version. Unsupported subpaths and missing targets remain unresolved. The relation key is `canvas_file_` followed by SHA-256 of the compact UTF-8 JSON pair `[source_revision, node_id]`. Export preserves both file and subpath declarations, and the source CAS retains the exact original bytes. The Canvas receipt records `canvas_file_nodes_to_exact_batch_members_only`. Markdown requests retain their existing result shape. [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) · [Obsidian internal links](https://obsidian.md/help/links)
+
 Portable Document packages now include and remap declared canonical Source relation references. Unbundled Document/Knowledge relation references are refused before destination writes, even if their IDs coincide with local objects. Existing historical research-citation closure remains unchanged. Ordinary Markdown/Obsidian projection export is not a native-Vault roundtrip; API qualification is not installed-host, UI-consumer or Owner acceptance.
+
+Research document packages may include a `public_research_hit` historical entry for a selected public result. It carries the saved locator, the selected material's digest and the bound raw response with its own digest. The importer checks the exact derived snapshot and the locator in the bundled API response. Export keeps the existing document, declared original sources and historical citations when an older response cannot substantiate a portable locator. Version 1 packages without these entries remain readable. On Markdown export, `upstream_provenance: portable_snapshot` identifies a link retained from the imported package. Historical quotes remain separate from active local anchors and the operation does not execute a new public search.
+
+An ordinary document package can carry a saved template with its original fields and a validated historical T3 definition. Import preserves the template snapshot and records the package origin on the first version without changing the destination's template state. Applying a template to a new document still follows the destination's current version and enablement. Import rejects template references and learning-item IDs because they belong to the source workspace. Use a workspace backup to transfer those dependencies alongside the document.
 
 
 ## 18. Material async admission (2026-10-21, phase 1)
@@ -1002,7 +1037,9 @@ The folder source opener binds this row to the selected member SHA before openin
 
 This fixed native control route is installed in both launch shapes before launch authentication wraps the router. Bootstrap stdin remains EOF-delimited v2/v3, with no second stdin protocol. Unknown body fields are rejected; wrong session is 409, wrong credentials 401, machine/observer 403. Once closing begins, new business requests on existing connections are 503 and cannot write. Axum drains admitted HTTP responses, then the sole Store waits for existing Runtime/Executor holders, drains queued callbacks and checks the actual writer-thread result. Writer panic/join failure exits nonzero; an unfinished background owner cannot be reported as exit0.
 
-The native host retains its 8-second graceful budget and 1-second forced-reap fallback. The explicit `exit_application` command stays responsive while waiting off-thread for the owned Core result. WM_CLOSE/OS exit retains the native fallback from 0b633a619bf47e3a2d00f7f174c563d1ce939224; that path is not graceful-qualified. When its write succeeds, `core-shutdown-result.json` contains PID, method, ACK, forced attempt, actual exit code and reap state, without credentials or content. `GRACEFUL` requires a complete matching ACK and observed exit0 without force; `FORCED`, `ERROR`, `ALREADY_EXITED`, and `UNKNOWN` are distinct. An unavailable operation owner is UNKNOWN, not graceful. No model service or unrelated process is stopped, no accepted job is silently cancelled, and 202 work is not declared successful without its durable terminal result. Native packaged/window qualification remains separate from source and controlled-process tests.
+The native host applies an eight-second graceful budget and a one-second forced-reap fallback. The window close button, Alt+F4 and the menu exit command enter the same draft-confirmation path. After confirmation the host waits off the event thread for its owned Core before calling `app.exit`. A direct OS exit can still enter the native cleanup fallback. When written, `core-shutdown-result.json` carries the PID, method, ACK, forced attempt, actual exit code and reap state. `GRACEFUL` requires a matching ACK and observed exit code 0 without force. Other outcomes include `FORCED`, `ERROR`, `ALREADY_EXITED` and `UNKNOWN`. Accepted background work has its own durable terminal result. Current-candidate native window and installed qualification are recorded separately.
+
+The standalone backend launcher uses the same session shutdown API after its health check and on terminal Ctrl+C. It owns the console interrupt while Core drains. Run `start-backend.cmd --data-root <workspace-directory> --smoke` to check the packaged backend. Its JSON reports both health statuses, the shutdown acknowledgement, the termination method and the actual Core exit code. Smoke acceptance requires both HTTP 200 responses and a graceful close. An interrupted interactive launch retains the conventional exit status 130 and prints its Core shutdown result separately. The launcher regressions run with `python -m pytest tests/test_backend_runtime_safety.py -k smoke_requires_a_matching_shutdown -q`.
 
 Checks: `cargo test -p archeaxis-api --test session_shutdown_process --offline`; `cargo test -p archeaxis-api --lib session_shutdown --offline`; `cargo test -p archeaxis-store-sqlite --test writer --offline`. The native backend's explicit-Core-path test is opt-in and is not an installed-runtime claim.
 
@@ -1047,3 +1084,705 @@ Malformed JSON syntax returns 400; launch authentication failure 401; a nonhuman
 The bounded record lives in `workspace_meta`, independently of working-state CAS, draft budgets and saved documents. Saved metadata survives Store reopen and is included in workspace backups; restored entries retain their earlier epoch, while new operations must use the current epoch. Manually opened raw diagnostic payloads remain session-local. Source contract and controlled SQLite/HTTP checks do not qualify a packaged application, installed runtime or Owner acceptance.
 
 Directed offline check: `cargo test -p archeaxis-api --test operation_failure_log_api --offline --locked`. Route/schema inventory: `python -m pytest tests/maintenance/test_contract_route_inventory.py -q`. Sources: `crates/archeaxis-api/src/failure_log.rs` and `crates/archeaxis-domain/src/failure_log.rs`; frontend persistence races are covered separately in `frontend/src/__tests__/FailureLogPersistence.test.tsx`. These are check entry points, not a claim that this documentation update ran them.
+
+## 24. Joplin JEX and RAW exchange (2026-11-22)
+
+The shared native tag and attachment regression is runnable with `python -m pytest tests/test_joplin_exchange_tags.py -q`.
+
+Import a `.jex` through the regular source import, then execute an `archive` job. Core selects the internal media type `application/x-joplin-jex`. The source-bound transform carries the note text. The archive worker 0.2.0 loss report stores native notes, notebooks, tags, note-tag relations and resource digests under `params.structure.joplin`. Body ranges are Unicode code-point offsets into the transform. The source members endpoint exposes the original bytes admitted within the standard archive limits.
+
+The backend exchange command uses the launch session's `ARCHEAXIS_CORE_BASE` and `ARCHEAXIS_CORE_TOKEN`. From the repository root:
+
+```text
+python -m scripts.ingest.joplin_exchange save-notes JOB_ID
+python -m scripts.ingest.joplin_exchange import-raw RAW_FOLDER
+python -m scripts.ingest.joplin_exchange export JOB_ID --document DOCUMENT_ID --output edited.jex
+python -m scripts.ingest.joplin_exchange export JOB_ID --document DOCUMENT_ID --version 2 --output selected-v2.jex
+```
+
+`save-notes` returns the document IDs. Repeating it reuses the initial note versions and preserves subsequent edits. `import-raw` reads Joplin item files and resource bytes from the selected directory, packages them for the same bounded archive route, and reports excluded paths. Documents carry the archive revision, original item ID, notebook path, timestamps and tag names.
+
+An ordinary document draft save can edit the Markdown body or change the `tags` list in the leading `joplin-metadata` paragraph. A native tag title can contain spaces, Unicode and punctuation. The document and list APIs expose those titles as tags. Inline hashtags remain part of the note body.
+
+`export` writes a new JEX for one or more `--document` selections. Without `--version`, each selection uses its latest saved version. A positive `--version` pins one selected document and uses its saved body and native tag selections. A changed Markdown body updates its two native update timestamps. Tag changes reuse existing native tag IDs where possible and create a shared tag for a new title. Removing a tag from a note removes only the corresponding native note-tag links. An edit confined to relationships preserves the note bytes and timestamps. The result lists changed, added and removed member names. An unchanged selection reproduces the original archive. Other generated metadata edits, rich-text formatting changes and edited HTML-source bodies require other writeback support. Client versions, actual directions and synchronization evidence are tracked in the [compatibility matrix](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json).
+
+## 25. Folder CLI recovery
+
+Run the cross-port interruption case with `python -m pytest tests/test_directory_batch.py -k interruption_preserves -q`.
+
+`python -m scripts.ingest.directory_batch --root FOLDER --core URL` reads the Core workspace identity from `GET /api/v1/ingest-batches?limit=1`. The default JSONL journal belongs to the source folder, workspace ID and restore epoch. The CLI appends each completed file's outcome before moving to the next file. Starting Core on a different port can resume the same journal. Restoring the database gives the new epoch its own journal.
+
+On first use of a workspace journal, the driver checks completed rows from an older URL journal against the source digest and, for enqueued members, the Core job's source and kind. `--manifest PATH` still selects a journal explicitly. An offline `--dry-run` uses the last observed binding for the URL. Older servers that return 404 for the identity route use URL journals. A job conflict counts as already enqueued only when the existing job names the requested source and kind.
+
+## 26. Packaged course rendering
+
+Check the packaged course donors with `python -m pytest tests/test_stage_backend_runtime_routes.py -k prebuilt_course_stage -q`.
+
+When `course.general` is present, the backend stager copies the course contracts, lesson renderer and projection helpers from the selected checkout into `workers/course/donors/`. The locked desktop interpreter supplies Pydantic. For a prebuilt interpreter, `--dep-source` can supply its missing Pydantic distributions from an independent installation for the same Python ABI. Before publishing the manifest the stager loads the contracts and renderer with the packaged interpreter in isolated mode.
+
+`POST /api/v1/courses/{id}/render` accepts the stored `artifact_id`. The lesson’s `frontmatter.knowledge_ids` references course components. The response’s `course.bindings` maps each `component_id` to the Core `knowledge_id`, `knowledge_version`, `source_id` and `source_revision`. The response’s `canonical_bindings_verified` is set after Core checks current bindings. The derived lesson can be saved through the ordinary document API.
+
+To reuse an existing DeepTutor choice question as an OpenMAIC quiz, post to `/api/v1/courses/openmaic/scenes` with `create_request_id`, `source_question` and `request`. The `source_question` object contains `document_id`, `version` and `content_sha256` for the saved question. In `request`, select the `quiz` outline type and omit `source` and `content`. Core verifies the selected question and its material reference, then maps the stored prompt, options, key and explanation into one scene question. A new candidate requires the selected question to remain current through the commit. An exact retry can read a stored result without dispatching Node. The response reports `source_derivation: core_mapped_question_snapshot`. A suggested outline count remains part of the outline record. Once persisted, the actual count comes from the scene. Caller-authored and model-generated scenes retain their existing request forms. [Public guide validation](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-selected-question-and-trilium)
+
+To generate a new quiz from selected material, pass `ground_in_source: true` to `/api/v1/courses/openmaic/scenes/generate` with a quiz outline and a current `source` Document snapshot. Core reuses the outline's saved `source_text` only when the exact nonblank text occurs in the selected document's text projection and occupies at most 8,192 UTF-8 bytes. The excerpt enters the local model's user message, with the same input and prompt hashes checked in capture and replay. The persisted quiz record includes the source snapshot, excerpt digest and byte count. The prompt asks the model to explain correct and excluded choices using the excerpt. Invalid choice structure returns a bounded rule such as `QUIZ_ANSWER_ARITY` or `QUIZ_ANSWER_DUPLICATE` with position and counts. A candidate still requires review. [Real model validation](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-grounded-generation-and-appflowy)
+
+## 27. Anki package and edited field exchange
+
+The note type and field writeback regression runs with `python -m pytest tests/test_anki_apkg_readback.py -k edited_field_export -q`.
+
+Folder import and the host conversion selector route `.apkg` and `.colpkg` through `archive.inventory`. The archive result exposes `loss_receipt.params.structure.anki`. It includes note GUIDs, literal field HTML, note types and field names, tags, deck IDs/names, card IDs and imported scheduling values. Media child sources carry the original file names and decoded bytes. The parent’s `/original` response retains the exact native package. For `.colpkg` and the historical filename `collection.apkg`, `native_import_semantics` is `replace_collection`. For other `.apkg` files it is `merge_deck`. AAOS reads a snapshot in both cases. Anki’s own collection replacement is a separate operation.
+
+After executing the archive job, `python -m scripts.ingest.anki_exchange --core URL save-notes JOB` saves source-linked ordinary documents. Each native field has a stable paragraph block. Edits use the regular document draft and version endpoints. `python -m scripts.ingest.anki_exchange --core URL export-fields JOB --document DOC --output edited.txt` writes selected saved fields for Anki text import with existing-note updates enabled. It uses the original note GUID and numeric note type ID so editing the first field, or an Anki display-name collision, preserves identity. The exchange targets a collection that already has these notes, types and media. Card scheduling, deck configuration and media changes are outside the text file. The complete native package remains available for backup.
+
+New archive results project note type CSS and front, back and browser template markup as text. `python -m scripts.ingest.anki_exchange --core URL preview-card JOB --document DOC --version 1 --template-ordinal 0` expands basic fields and `FrontSide` from the selected saved document. The JSON response labels the representation `literal_markup`. The command supports standard note types and reports unsupported conditions, cloze, filters or missing older projections explicitly.
+
+The normal sidecar input limit applies. The archive decoder reads a collection image up to 64 MiB and offers up to 50 media files within a 64 MiB decoded media budget. A capped extraction is reported in the loss receipt. The structured scheduling values describe the source. `anki.source_review_history` reports whether the source contains a review log, the total for included cards, and up to 5,000 recent entries using Anki’s native `id`, `cid`, `ease`, `ivl`, `lastIvl`, `factor`, `time` and `type` values. These are imported observations. The original package retains the full history, deck options and native template definitions. [Anki package manual](https://docs.ankiweb.net/manual/exporting) · [Anki text imports](https://docs.ankiweb.net/manual/importing/text-files)
+
+## 28. Zotero public library and bibliography exchange
+
+The web-record metadata projection is checked by `python -m pytest tests/test_adapters_longterm.py -k zotero_web_api -q`. The exchange and independent reader observations are in the compatibility matrix.
+
+The backend CLI reads selected public Web API v3 group items or a collection. It stores the exact API replies and original bibliography files through the Core import API. Each bibliographic record becomes a source-linked, searchable Core document with editable title and abstract paragraphs. The original document version retains the CSL data, Zotero item data when available, and the source identity.
+
+```text
+python -m scripts.ingest.zotero_exchange --core URL import-public --group 415096 --item 44EYA42D
+python -m scripts.ingest.zotero_exchange --core URL import-public --group 415096 --collection BJIVYRQM --page-size 50
+python -m scripts.ingest.zotero_exchange --core URL --pandoc PANDOC import-file references.bib
+python -m scripts.ingest.zotero_exchange --core URL --translator http://127.0.0.1:1969 export --document DOC_ID --format biblatex --output revised.bib
+```
+
+Use the existing Core launch token through `ARCHEAXIS_CORE_TOKEN`. A selected key addresses the record directly and reports `trashed_at_source`. Collection selection follows the published next-page links. The response lists collection ancestry, child metadata, and standalone non-bibliographic entries excluded from the document list. Exact pages and independently addressed child objects keep the same document usable across different page sizes. Attachment metadata includes its parent, native key, version and link mode. Downloaded attachment bytes need their own source receipt. [Zotero Web API v3](https://www.zotero.org/support/dev/web_api/v3/basics)
+
+To associate an explicitly selected local file with a stored Zotero attachment, select that child key and the current version of its saved bibliography document.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb zotero attach-local --document $DocumentId --from-version 2 --attachment $AttachmentKey .\Selected.pdf
+```
+
+The command reads the pinned original attachment metadata, records the selected file as a Source, and adds one fixed Source relationship in a new document version. Repeating the same association returns the saved version. When the original metadata includes an MD5, the command checks it. Otherwise the receipt records an explicitly selected file without a Zotero hash. [Zotero attachment metadata](https://www.zotero.org/support/dev/web_api/v3/file_upload) · [Core qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#zotero-local-file-and-notion-capture)
+
+CSL JSON import and export use the built-in reader and writer. Bib(La)TeX import uses local Pandoc and keeps the entry key in the CSL `id` and `citation-key`. The default reader for `.bib` and `.biblatex` is BibLaTeX. Use `.bibtex` for the BibTeX reader. Select the executable through `--pandoc` or `ARCHEAXIS_PANDOC`. RIS import and RIS, BibTeX and BibLaTeX export use a local Zotero translation-server with its corresponding translators. The default service address is `http://127.0.0.1:1969`. [Pandoc bibliography formats](https://pandoc.org/MANUAL.html#specifying-bibliographic-data) · [Zotero translation-server](https://github.com/zotero/translation-server)
+
+Export accepts repeated `--document` selections, writes a new file, and returns each exported document version plus the file digest. By default it reads the latest saved version of each selection. Add `--version N` with one `--document` to export a specific saved revision. That revision keeps the original source identity, citation key and unedited metadata. For Bib(La)TeX output, an explicit citation key takes precedence, with the CSL ID as the fallback. A native reader may generate its own key on subsequent export. RIS can omit the citation key, and the receiving program can reduce date precision. CSL exchange can omit native library tags. Collections, child relationships and attachment-file custody stay in the source records. The selected-version return was tested with installed CSL JSON. [Fixed bibliography return](AAOS-UI-FIRST-EXECUTION-20261009.md#zotero-fixed-bibliography-installed) · [Compatibility matrix](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)
+
+## 29. Obsidian Vault folder exchange
+
+Check Markdown writeback and original encoding with `python -m pytest tests/test_obsidian_vault_exchange.py -q`.
+
+`python -m scripts.ingest.obsidian_vault --core URL import VAULT --receipt vault-import.json` reads one selected folder. The existing Core Vault classifier and folder import APIs preserve relative paths, original bytes and source revisions. UTF-8 Markdown becomes an editable, source-bound document. Canvas, Bases and attachments retain their original bytes. The receipt lists excluded files, notes retained only as sources, link results and the mapping from note paths to document IDs. Core resolves original wikilinks and embeds within its link and size limits. Notes above 256 KiB have an explicit link-index omission. They remain editable when their canonical editor JSON fits 1 MiB. Larger notes within the folder limit retain their original bytes. The source system retains application settings and trash.
+
+`python -m scripts.ingest.obsidian_vault --core URL export --receipt vault-import.json --output NEW_VAULT` writes the latest saved revisions of the selected notes. For older folder batches use `export --batch ID --document "References/Note.md" DOC_ID --output NEW_VAULT`, repeating `--document` for each edited note. Other members retain the original bytes. Set `ARCHEAXIS_CORE_TOKEN` for the running human session. Keep the receipt outside the export folder. Its parent directory must exist, and the export folder must be new.
+
+Markdown source paragraphs, ordinary paragraph edits, headings, the editor’s bold mark and hard line breaks have an explicit Markdown representation. For unsupported rich-text nodes the command reports the issue before publishing the new folder. Unchanged notes retain their original encoding, BOM and line endings. Each export reports the selected document version, source digest and exported digest. Obsidian can run a preserved `.base` view against the returned Vault. The local incremental exchange is described below. Plugin state and evaluation of Bases queries by AAOS require separate qualification. [Obsidian CLI](https://obsidian.md/help/cli)
+
+## 30. Incremental Obsidian Vault sync
+
+Run the interrupted write, rename and block identity regressions with `python -m pytest tests/test_obsidian_vault_sync.py -q`.
+
+Use the same Core URL and human session token as in §29. On the first sync, supply the receipt for the files present at the last exchange. The command compares each file with that baseline, so edits made before connecting are included.
+
+```text
+python -m scripts.ingest.obsidian_vault --core URL sync VAULT --receipt vault-import.json
+python -m scripts.ingest.obsidian_vault --core URL sync VAULT
+python -m scripts.ingest.obsidian_vault --core URL sync VAULT --add-document "Practice/Session.md" DOC_ID
+python -m scripts.ingest.obsidian_vault --core URL sync VAULT --resolve "References/Album.md" vault CONFLICT_ID
+```
+
+An edit to a connected Markdown file saves a new version of the same Core document, with the incoming original bytes, a source relation and the expected predecessor version. A Core edit writes the latest supported Markdown back to the same path. New Vault notes can become documents, and changed attachments, Canvas and Bases files retain their original bytes. A unique same-content move with the same extension retains its binding. A file removed from the folder leaves the exchange selection and remains retrievable in Core. A move combined with a content edit or a duplicate hash may be observed as removal and addition.
+
+When both sides change one note, the result identifies the Vault source revision, Core document version, previous common digest, and `conflict_id`. Other files continue syncing. Use `vault` or `aaos` and the ID from the result you reviewed to select which side to keep on that path. The ID binds the path, workspace, restore epoch and both compared versions. A stale choice returns exit 2 and presents the current conflict, or asks for a fresh sync if the conflict has disappeared. It leaves the file at that path intact. For an older cursor with no conflict ID, run a normal sync first. Exit 2 also identifies files to retry and unsupported document projections. The previous Core version and captured Vault alternative remain available.
+
+The Vault keeps its last shared versions in `.aaos-sync/cursor.json` with the Core workspace ID and restore epoch. Interrupted outbound file writes are recovered at the next sync. To reconnect a different folder, use `export --receipt VAULT/.aaos-sync/cursor.json --output NEW_VAULT --save-receipt exported.json`, then `sync NEW_VAULT --receipt exported.json`. Keep the receipt outside the new folder. The export reports any outstanding conflicts in the original connection and materializes the current Core selection. The local command runs on demand. Background watching, the hosted Obsidian Sync service, and reindexing all edited wikilinks in Core remain outside the measured path.
+
+### Recover a Vault after a Core backup restore
+
+After a formal workspace restore, use a fresh Core session and the saved connection cursor from the same workspace. Recover into a new folder and pair it using the new receipt.
+
+```text
+python -m scripts.ingest.obsidian_vault --core URL export --receipt SAVED_CURSOR.json --after-restore --output RECOVERED_VAULT --save-receipt recovered.json
+python -m scripts.ingest.obsidian_vault --core URL sync RECOVERED_VAULT --receipt recovered.json
+```
+
+The first command reads the restored batch, verifies the last shared Markdown or source bytes for each selected file, and checks any recorded conflict alternatives. It exports the versions currently in the restored Core, including edits made since recovery. A missing pinned revision or a mismatching baseline stops publication of the folder. The receipt records the old and new restore epochs. The original folder and its cursor can be kept as they were.
+
+## 31. CommonMark structure in text extraction
+
+Check the production reader's Markdown structure with `python -m pytest tests/test_text_format_facts.py -k markdown -q`.
+
+For a Markdown source, submit the existing `text.extract` job and execute it using the normal jobs API. The text output and line anchors preserve the source projection. The JSON in `GET /api/v1/jobs/{id}/outputs/loss_report` exposes structure under `params.format`. The default Python installation includes the CommonMark reader. The result names its parser, version and profile.
+
+The outline includes ATX and setext headings, visible labels and one-based heading lines. The report counts block quotes, list items, fenced and indented code blocks, links and images. `code_fence_count` counts delimiter lines. Link and image entries carry their destination, optional title and the first line of their containing block. Images also carry alternative text. Each retained list has a cap indicator and a separate total. The folder exporter can preserve a local image at its relative path. The parser reads references without fetching their targets.
+
+Leading Vault property mappings, wikilinks and embeds have separate fields. A minimal older worker without the parser still returns the text and its line anchors. Its structure report identifies the missing dependency, the line-pattern reader and its partial coverage. The observed examples and candidate are listed in the [compatibility matrix](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json). [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) · [markdown-it-py](https://markdown-it-py.readthedocs.io/en/latest/using.html)
+
+## 32. Evernote ENEX notes and annotations
+
+With the local Core session URL and token supplied through the existing environment, the following commands import a notebook and export a new, annotated copy.
+
+~~~shell
+python -m scripts.ingest.evernote_exchange import notebook.enex --pandoc /path/to/pandoc
+python -m scripts.ingest.evernote_exchange export-annotated --document DOCUMENT_ID --output returned.enex
+~~~
+
+The ENEX adapter stores the original file and its decodable nonempty attachments through the Core imports API. Each note becomes an independently editable document bound to the ENEX SHA-256 and its position in that export. Equal titles in the same file have separate document IDs. The Markdown projection uses a local Pandoc HTML reader. Each ENML media reference is matched against its native MD5 and MIME type. Unambiguously matched inline media links to the stored attachment and creates a relation to the fixed Source SHA-256 in the saved document version. Missing media remains unresolved. An idempotent replay of an older import keeps its existing document version. Encrypted material and recognition data remain in the original. Native internal note links retain their Evernote targets.
+
+The visible tag header contains a JSON list of native names. Spaces, punctuation and numeric names are supported in ENEX tags. The existing document API accepts title and tag changes as well as appended plain paragraphs. Pass one or more document IDs from a single source to export the complete original notebook with those changes. A selection with no changes returns the original bytes. A revision that replaces the imported rich body remains readable in AAOS and is outside annotated ENEX writeback. Select a new output filename.
+
+The XML annotation regressions run with `python -m pytest tests/test_evernote_exchange.py -q`. The native tag projection is checked by `cargo test -p archeaxis-domain --test document_tags enex_tag_names --locked --offline`. Source-bound Core, attachment, external reader and research package observations are in the [compatibility matrix](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json). [Evernote ENEX format](https://evernote.com/blog/how-evernotes-xml-export-format-works) · [Evernote resource identity](https://dev.evernote.com/legacy/doc/articles/data_structure)
+
+## 33. Notion Markdown and CSV exchange
+
+For authorized API response files, the independent `import-api` command reads Notion `2026-03-11` captures. Put each original successful JSON response beside a `capture.json` manifest. For each selected page, list its exact GET path and any captured block or property GET replies, including each paging cursor in `query`. The manifest stores only the method, path, query, status and response filename.
+
+```json
+{
+  "schema": "archeaxis.notion-api-capture/v1",
+  "notion_version": "2026-03-11",
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/v1/pages/ab979ada-4e97-4791-a4c3-97bfb1fadd90",
+      "query": {},
+      "status": 200,
+      "file": "page.json"
+    }
+  ]
+}
+```
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb notion import-api .\CapturedNotionApi
+```
+
+This profile preserves the original replies along with native page, data source, block and property IDs. Captured relation targets resolve to fixed imported page versions. Uncaptured targets and page children stay explicit in the result. This command operates offline on the selected replies. [Notion API versioning](https://developers.notion.com/reference/versioning) · [Captured property paging](https://developers.notion.com/reference/property-item-object) · [Core qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#zotero-local-file-and-notion-capture)
+
+Use the existing Core session URL and launch token with the local exchange command. The import result maps ZIP member paths to editable page and table document IDs. Select the documents whose current content belongs in the new export.
+
+~~~shell
+python -m scripts.ingest.notion_exchange import workspace.zip
+python -m scripts.ingest.notion_exchange export --document PAGE_ID --document TABLE_ID --output returned.zip
+~~~
+
+The adapter preserves the original ZIP and imports nonempty content files through Core. Markdown page links, row properties, parent paths and linked files can reference exact original sources in the workspace graph. The import result lists missing link targets. A page fragment remains in Markdown. Each UUID-named CSV snapshot becomes a text-column collection. Every row occurrence points to its own immutable source block. A full CSV and a view with the same database name, ID, directory and bytes share one collection. Different exported snapshots remain independently editable. CSV omits the native property schema, formula definitions and view rules.
+
+Writeback takes the Markdown body and the text cells of the original ordered rows and columns. Other ZIP members retain their original bytes, including attachments and platform metadata. A selection without content changes returns the original ZIP verbatim. The destination must be a new file. The single-ZIP profile accepts up to 5,000 members and 64 MiB expanded. Oversized table projections and empty files remain in the original. The offline exchange uses no Notion account. [Notion export formats and workspace limits](https://www.notion.com/help/export-your-content)
+
+The reader and writeback regressions run with `python -m pytest tests/test_notion_exchange.py -q`.
+
+Ordinary file import also accepts the ZIP through Core's archive conversion. It exposes content files as child sources with their own jobs. The 50-member extraction allowance counts content before recognized Finder metadata. In the portion inspected, the worker checks the native signature of a .DS_Store or the AppleDouble v2 signature and a matching companion path. Unmatched lookalikes remain eligible as ordinary files. Identified records stay in the original ZIP and are listed in `structure.member_extraction.container_metadata` in the loss report. The offline exchange command above supplies the editable database projection. The ordinary archive regression runs with `python -m pytest tests/test_worker_archive_route.py -k finder_metadata -q`.
+
+## 34. Packaged knowledge exchange
+
+The full backend configuration stages the registered exchange clients inside the existing `shared` resource. In a Windows terminal, set `$WorkspaceDb` to the database path when using the PowerShell examples. Pass `--workspace` before the format name. The launcher also accepts `--backend-root` in that position to select an existing backend installation. The following command imports an offline Notion export.
+
+~~~bat
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" notion import "D:\Exports\Projects.zip"
+~~~
+
+`start-backend.cmd exchange --help` lists the formats. For the writeback options of a specific client, run a command such as `start-backend.cmd exchange notion export --help`. With the desktop closed, the client opens the selected database through the packaged Core and supplies that session's human credential internally. The Core enforces its single-writer lock. A successful command prints the format result to standard output and the confirmed Core shutdown to standard error. Both the format operation and a graceful shutdown must succeed for a zero exit code. Evernote ENEX-to-Markdown and the Zotero bibliography translations retain the external tools described in their respective sections.
+
+Vaults accept CSL JSON, RIS, BibTeX and BibLaTeX files as attachments. A note can reference the preserved bibliography file by its original name. The packaged entry regression runs with `python -m pytest tests/test_packaged_knowledge_exchange.py -q`.
+
+## 35. Logseq file graph exchange
+
+Open the folder containing the graph's pages and journals. Import reads Markdown and Org files with mldoc 1.5.7, the dependency selected by Logseq Desktop 0.10.15. Supply a local copy of that package's index.js with `--mldoc` or set `ARCHEAXIS_LOGSEQ_MLDOC`. The adapter also recognizes the pinned package installed under the current directory. Use the bundled course Node runtime when available, a local Node on PATH, or select it with `--node`. The parser runs locally. [Logseq Desktop dependency](https://github.com/logseq/logseq/blob/0.10.15/package.json) · [Logseq file graph and block references](https://github.com/logseq/docs/blob/628cdde0b6f1d90c4722e2bfebb2fd00a5186825/pages/Block%20Reference.md)
+
+~~~bat
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" logseq import "D:\Exports\Graph" --mldoc "D:\Tools\node_modules\mldoc\index.js"
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" logseq block --graph GRAPH_ID BLOCK_UUID
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" logseq block --graph GRAPH_ID BLOCK_UUID --text "Updated first line"
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" logseq query --graph GRAPH_ID --mldoc "D:\Tools\node_modules\mldoc\index.js" "(property type book)"
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" logseq export --graph GRAPH_ID --output "D:\Exports\Returned graph" --mldoc "D:\Tools\node_modules\mldoc\index.js"
+~~~
+
+The import returns a graph ID stored in Core and editable document IDs. Each outline block retains its level, parent and original syntax. A unique native block ID can be read or edited across the graph. The block command preserves its property drawer and continuation text. Page names, native namespaces, aliases, block references, embeds and local asset links resolve against the selected graph. Document relations pin the target's imported version. Missing or ambiguous targets appear in the import result. Reimport an externally edited graph to create a new snapshot and retain earlier versions.
+
+The read-only query command accepts a single `(property KEY VALUE)` equality clause over block properties. Value may match a single-word value or page reference. Results identify the saved document version and block and include original and content hashes. The response states how many pages were checked, which were skipped, and whether the results were truncated. Unsupported expressions return an argument error.
+
+Source files under pages, journals, assets, whiteboards and draws, plus logseq/config.edn, are retained within the per-file 64 MiB allowance. Whiteboards and configuration are retained as files. A page above Core's editor limits or with unreadable content remains available as an original. Export writes a new folder. Unchanged files retain their source bytes. Changed pages accept plain text edits to the existing blocks and are reparsed to verify native block identities and hierarchy. Incremental sync, changing the outline structure in AAOS, the running Logseq Desktop client, and Logseq DB graphs have separate qualification. The targeted check runs with `python -m pytest tests/test_logseq_exchange.py -q`.
+
+## 36. Local structured model answers
+
+The standalone Windows backend distributed with desktop 0.1.00 can run the portable `fast-local` supplement. Extract it to its own directory and open `start-fast-local.cmd`. Select the original backend's `start-backend.cmd` if prompted. A second command-line argument selects a workspace. The shortcut uses a separate workspace in the current user's LocalAppData by default. Load the `aaos-fast-4b` instance in local LM Studio before requesting a prediction. [Windows instructions](../../scripts/release/fast_local_profile/README.zh-CN.md)
+
+An integrating host may start the supplement's `start-backend.py` using the original `runtime/python.exe` with `--backend-root <backend> --machine-profile fast-local --data-root <workspace>`. The launcher can discover its adjacent `fast-local-profile.json` or accept an explicit `--machine-profile-root <supplement>`. It uses the SDK in the supplement and the interpreter, Node and Core in the selected backend. [Download, runtime and quality results](AAOS-UI-FIRST-EXECUTION-20261009.md#portable-fast-local-office)
+
+A complete backend built with `--lmstudio-sdk-dir` and its app-local OpenMAIC Node records the selected worker in `lmstudio_sdk.default_machine_worker`. Its native and standalone launch profiles both route `machine.answer` to that worker. A structured answer or retest using the registered `aaos-fast-4b` instance at `http://127.0.0.1:1234/v1` uses the packaged SDK and the per-request reasoning budget. Other endpoints, models and ordinary text follow their configured transport. A standalone operator's explicit `--machine-worker` or `--machine-profile` selection takes precedence. The existing `0b014775` downloads use the supplement procedure above. [Candidate verification](AAOS-UI-FIRST-EXECUTION-20261009.md#bundled-default-machine)
+
+An operator can select the LM Studio SDK for structured answers on the existing local `fast-local` profile. Use the project Node runtime and its installed `@lmstudio/sdk` version from `config/model-profiles/lm-studio.json`. Prepare the worker using the project development launcher.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/runtime/dev.py -- node scripts/runtime/lm_studio_profile.mjs stage-worker fast-local
+```
+
+The command prints the worker script path and a `stage-worker.json` receipt. Pass the script path to the standalone launcher for the current session. The backend profile supplies the interpreter and every other route. Starting the next session without the option uses the packaged worker again.
+
+```powershell
+.\start-backend.cmd --machine-worker "D:\path from stage-worker\workers\machine\worker_machine_answer.py" --data-root "D:\My library"
+```
+
+An updated launcher can reuse an existing backend directory. Pass `--backend-root` with the directory containing its Core, runtime and worker profile. Relative data directories belong to the selected backend. Add `--smoke` to observe the selected worker's live handshake and shut down. The staged machine worker carries its inventory, transport and material-check resources. Its Node executable and SDK installation remain local to this machine. Load the registered model using the existing `load fast-local` operation before inference.
+
+Call `POST /api/v1/machine/answers` with the current knowledge grant, the selected model identifier and the usual `response_format`. A governed asset additionally requires its own current grant. The staged worker uses the SDK for this model's structured requests on the declared local LM Studio lane. It reserves room within the requested output limit for final JSON. The effective reasoning limit is the smaller of the profile's 1,536 tokens and three quarters of `max_tokens`. The published answer and its loss receipt include the observed model, endpoint, `protocol=lmstudio-sdk`, SDK version, effective reasoning budget and stop reason. Core validates the final object and binds its evaluation to the original answer. Standard HTTP structured output is documented by [LM Studio](https://lmstudio.ai/docs/developer/openai-compat/structured-output).
+
+The focused worker and launcher checks are `python -m pytest tests/test_worker_machine_answer.py -k staged -q` and `python -m pytest tests/test_backend_launcher_routes.py -k session_worker -q`.
+
+On the backend shipped with desktop 0.1.00, one structured request to the default HTTP worker filled the local model's 4,096-token context and returned `503 NO_FINAL_ANSWER`. The failed task remained readable after restart. Selecting the prepared SDK worker in a new session and submitting a new request for the same material produced a complete answer. The model matched all six expected outcomes on that synthetic archive. The SDK and its Node runtime were present on the test machine. [Request results and fixed material](AAOS-UI-FIRST-EXECUTION-20261009.md#repaired-backend-source-readback)
+
+## 37. Git commit snapshots
+
+Git can put a selected commit and its files in a ZIP. Supply the full commit ID to `git archive`. Import the resulting file as an ordinary AAOS source and run its archive conversion. The completed job can be used to save a searchable revision index and return the original bytes. Git stores the commit ID in the ZIP comment. [Git archive documentation](https://git-scm.com/docs/git-archive).
+
+```powershell
+git archive --format=zip --output=snapshot.zip COMMIT -- README.md docs
+.\start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" git save --job JOB_ID --commit COMMIT
+.\start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" git export --job JOB_ID --member README.md --output "D:\Exports\README.md"
+```
+
+The saved document binds the original ZIP source revision to the declared commit, each separately retained repository-relative path and its Core source digest. The optional `--commit` compares the supplied full object name with the comment before the operation. A caller seeking repository provenance can compare the returned bytes with `git show COMMIT:path` in the source repository. Omit `--member` to export the original ZIP. Existing destination files are preserved. Archive extraction limits still apply to individually accessible files. Editing a Git working tree, writing commits and synchronization have separate qualification.
+
+The focused check runs with `python -m pytest tests/test_git_snapshot_exchange.py -q`.
+
+## 38. Reading a SiYuan block document
+
+For a converted `.sy` file in a registered folder import, a host can request `GET /api/v1/ingest-batches/{batch_id}/members/{ordinal}/siyuan-blocks/{native_block_id}/assets`. Use the SiYuan block ID listed in the file's completed conversion. The reply pins the original note's Source ID and SHA-256 and identifies the conversion attempt. Each resolved attachment includes the imported target Source ID, SHA-256 and an `original_url` that returns its bytes. The lookup uses that folder's selected members. A missing or ambiguous member carries its own `unbound` reason. A known block with no recorded assets returns an empty list.
+
+This lookup concerns the original SiYuan block and a batch-root `assets/` member. Creating an editable AAOS block, transferring the batch to another workspace, and writing back to SiYuan are separate operations. The [current source and Windows check](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-block-assets) identify the version containing the read endpoint.
+
+Import a UTF-8 `.sy` file through the ordinary source or folder entry and choose the reading conversion. The existing `text` job resolves the file as `application/x-siyuan`. Its `text` output contains the readable projection. The `loss_report` output exposes source block IDs, parent IDs, text spans, block references, local attachment paths and inline memos in `params.format`.
+
+The reader handles Spec 2 and Spec 3 documents. It presents tab content in source order and marks references outside the file as unbound. Local asset paths are locators. Unimplemented node types are reported among the omitted subtrees. The source original can be returned unchanged through `GET /api/v1/sources/{id}/original`. Native notebook archives, encrypted documents, other spec versions, visual layouts, sync and writing back to SiYuan have separate requirements. [SiYuan format](https://github.com/siyuan-note/siyuan/blob/e6794a0c44976269591c2e1633c29dc44ca379e4/docs/SY-FORMAT.md)
+
+A user may select an attachment as a separate ordinary Source through `POST /api/v1/imports`. On the saved document, append a `related` target with `kind=source`, its Source ID and original SHA-256 to `editor_json.attrs.archeaxis_relations`. Preserve the editor content and save through `PUT /api/v1/documents/{id}/draft` with the expected version. Read the target through `GET /api/v1/sources/{id}/original` and check the returned bytes against the pinned digest. This document-level relation leaves the native block locator unbound.
+
+For one official Spec 2 note and PNG, the v2 relation reopened after a cold restart. The existing AAOS portable Document export and import endpoints transferred both originals to an empty AAOS workspace. The restored v1 relation opened the same PNG through the importer's Source mapping. Both content-derived IDs kept the same values. The native block lookup above and the native-file return below have independent receipts.
+
+### Editing a SiYuan copy
+
+The exchange client uses the fixed Source revision and the ordinary AAOS Document versions. Use `save` with an existing successful SiYuan text job to get a Document ID, or select a previously saved Document whose editor blocks carry the native IDs. Use `blocks` to list its editable paragraphs and headings. The following example changes one plain-text block. For the standalone exchange client, run `exchange.cmd` in place of `start-backend.cmd exchange` from the unpacked backend directory.
+
+~~~bat
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" siyuan save JOB_ID
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" siyuan blocks --document DOCUMENT_ID
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" siyuan block --document DOCUMENT_ID BLOCK_ID --text "Revised paragraph"
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" siyuan export --document DOCUMENT_ID --output "D:\Returned\20200915214115-42b8zma.sy"
+~~~
+
+Choose an existing destination directory and the original native filename. The destination file must be new. With a supported text change, the export updates the selected text and the timestamps for the selected block, its block ancestors, enclosing heading sections and the document root. An unchanged projection returns the original bytes. This operation covers Spec 2 and 3 paragraphs and headings with a single text node and valid timestamps. Preserve the notebook-relative layout when placing existing attachments beside the returned note. The client exports the note file. [SiYuan format](https://github.com/siyuan-note/siyuan/blob/e6794a0c44976269591c2e1633c29dc44ca379e4/docs/SY-FORMAT.md) · [Download and Windows evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)
+
+For a note saved from a registered folder batch, export its notebook-relative path and the files under `assets/` resolved by Core. Select the batch containing the same original note revision and its files. The destination must be new and its parent must exist. An unresolved attachment stops the export before publishing the destination. The receipt gives the note path, each copied asset's revision and the conversion's count of omitted subtrees. [Windows readback](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-notebook-attachments)
+
+~~~bat
+start-backend.cmd exchange --workspace "D:\My library\workspace.sqlite" siyuan export-folder --document DOCUMENT_ID --batch BATCH_ID --output "D:\Returned\NotebookCopy"
+~~~
+
+Both note and folder export read the latest saved revision by default. Use `--version N` to select a specific saved revision. The selected note keeps its fixed source and Core resolves attachments from the same registered folder batch. [Installed fixed-version return](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-zotero-installed-joint-update)
+
+When a previously imported file acquires a supported conversion route, an explicit rerun of the folder driver checks its retained source ID, digest and extension. It enqueues the newly available conversion on that source, using the same content-derived job ID on retry. An unchanged member with a completed enqueue continues to skip. The focused checks are in `tests/test_text_format_facts.py` and `tests/test_directory_batch.py`.
+
+## 39. Windows image OCR providers
+
+The released 0.1.00 package runs the `image.ocr` job with its bundled Python 3.13.14. To use Tesseract on a Windows computer, install or unpack Tesseract 5.5.0.20241111 and place the English and simplified Chinese traineddata files in one directory. The tested releases and SHA-256 values for the installer and both language files are in the [project OCR lock](../../scripts/ci/windows_ocr.lock.json). [Tesseract Windows release](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.0) · [tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0)
+
+From the standalone backend directory, the following PowerShell example selects OCR for the current session. Set the two paths to your installation. The desktop executable can also be started from the same shell.
+
+```powershell
+$env:TESSERACT_CMD = 'C:\OCR\tesseract.exe'
+$env:TESSDATA_PREFIX = 'C:\OCR\tessdata'
+$env:ARCHEAXIS_OCR_TESSDATA = $env:TESSDATA_PREFIX
+$env:ARCHEAXIS_OCR_LANG = 'chi_sim+eng'
+$env:ARCHEAXIS_OCR_ENGINE = 'tesseract'
+.\start-backend.cmd
+```
+
+The subsequent source worker also supports the registered local RapidOCR provider. Choose `rapidocr` in `ARCHEAXIS_OCR_ENGINE` to use it directly. With `auto`, Tesseract is tried first. If the worker interpreter lacks the RapidOCR package, the worker invokes the declared compatible Python in isolation and sends the image through standard input. It loads the three existing model files selected in the capability registry. The job's loss receipt includes the actual engine, runtime, Python version and input digest. When the registered runtime or a model is missing, the job reports the unavailable resource. The 0.1.00 download has the earlier worker. [RapidOCR 1.4.4 distribution and Python support](https://pypi.org/project/rapidocr-onnxruntime/1.4.4/)
+
+## 40. Trilium format-version 2 ZIP notes
+
+The source exchange CLI accepts an exact HTML member path from a native Trilium ZIP. It saves the complete ZIP and the chosen HTML source through Core before projecting one plain list. Export takes the workspace document ID and explicit version. Version 1 returns the original archive bytes. After a text-only edit of existing list items, the returned ZIP keeps the native metadata and all other member contents. The destination must be a new file.
+
+```powershell
+python -m scripts.ingest.trilium_exchange --core http://127.0.0.1:42127 import .\demo.zip --member 'root/Trilium Demo/Inbox/Grocery list for today.html'
+python -m scripts.ingest.trilium_exchange --core http://127.0.0.1:42127 export --document $documentId --version 2 --output .\demo-edited.zip
+```
+
+Use the normal Core human session for the selected workspace. The staging inventory registers the same client under `start-backend.cmd exchange trilium`. The source qualification used the official `v0.107.0` demo with a Windows release Core. Changes to note structure, metadata, attributes or links have independent acceptance. [Exact acceptance scope](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-selected-question-and-trilium)
+
+For a note with a direct native PDF inclusion, the same `import` command matches the HTML reference and archive relation, reads ordered plain text, and preserves the original ZIP, HTML and PDF as Sources. The imported note records the selected PDF as a fixed Source. Select version 1 to return the original archive for this profile. [Native PDF inclusion](AAOS-UI-FIRST-EXECUTION-20261009.md#trilium-native-included-pdf)
+
+## 41. AppFlowy historical Folder exchange
+
+Use the source exchange CLI to select the legacy `flowy-database.db` member of a local backup ZIP. The import uses a configured Node executable and locally available Yjs 13.6.28. The source manifest stages the CLI and decoder. Supply the Yjs package directory explicitly. The CLI retains the original ZIP, SQLite member and CRDT update in Core and projects the historical folders, views and native UUIDs into Documents. Repeated import preserves later workspace edits. The last-opened pointer and trash state are recorded independently of the parent edges.
+
+```powershell
+python -m scripts.ingest.appflowy_exchange --core http://127.0.0.1:42127 import .\board.zip --sqlite-member 'data_dev/203386813669183488/flowy-database.db' --node $NodeExe --yjs $YjsPackage
+```
+
+Select the workspace's normal human Core session. The default export returns the original ZIP. To rename a view, change the name in the first paragraph after `AppFlowy historical view: ` and save. To restore a view recorded in the historical trash, change its `state` paragraph from `Recorded in historical trash.` to `No matching record in historical trash.` and save. Each return accepts one of these edits. Select the saved version and the local Yjs package when exporting.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb appflowy export --document $ViewDocumentId --output .\Original.zip
+start-backend.cmd exchange --workspace $WorkspaceDb appflowy export --document $ViewDocumentId --version 2 --node $NodeExe --yjs $YjsPackage --output .\Updated.zip
+```
+
+The edited return writes a new legacy backup. Restoring a view removes its original Yjs trash entry while preserving the UUID, parent, sibling order and last-opened pointer. Current RocksDB state, page bodies, live AppFlowy write-back and synchronization have separate acceptance. [Import verification](AAOS-UI-FIRST-EXECUTION-20261009.md#openmaic-grounded-generation-and-appflowy) · [Installed rename verification](AAOS-UI-FIRST-EXECUTION-20261009.md#appflowy-historical-view-name-return) · [Trash restore verification](AAOS-UI-FIRST-EXECUTION-20261009.md#appflowy-historical-trash-restore)
+
+## 42. OneNote native section paragraphs
+
+The source exchange client reads one binary `.one` section up to 16 MiB. Supply the Java executable and the Apache Tika 4.1.0 application distribution with its Microsoft parser module. The adapter uses the selected local tools to extract XHTML with embedded parsing and OCR disabled. It saves the original and the XHTML as two Core Sources, then makes an ordinary editable Document. Its numbered paragraph positions describe the extracted stream. The original is accessible through the Document's pinned Source, and a related Source links to the XHTML.
+
+Empty embedded markers produced by Tika remain in the pinned XHTML. When present, the Document records their positions under `embedded_placeholders`. Each position is the number of readable paragraphs before the marker, so `0` means before the first paragraph. The report marks `content_extracted` as false. The section binary retains the original embedded content for use by its native application.
+
+```powershell
+python -m scripts.ingest.onenote_exchange --core http://127.0.0.1:42127 import .\section.one --java $JavaExe --tika-jar $TikaAppJar --staging-dir $ExistingScratchDirectory
+```
+
+Use the normal human Core session. The staging inventory registers the same client as §34's packaged `onenote` and leaves Java and Tika as explicit local inputs for import. Return the binary original using version 1. Choose Markdown to return the ordered readable text of a selected saved version.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb onenote export --document $SectionId --version 1 --format original --output .\Original.one
+start-backend.cmd exchange --workspace $WorkspaceDb onenote export --document $SectionId --version 2 --format markdown --output .\Edited.md
+```
+
+The Markdown projection carries the text of the saved version. Native page boundaries, ink, attachments, native formatting and OneNote write-back have separate acceptance. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#onenote-section-import) · [Installed export and reimport](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-onenote-craft-fixed-exports)
+
+## 43. Anytype AnyBlock v2 directory
+
+Select an unpacked AnyBlock `2.0` directory with its `index.json`. The source client preserves the files and projects ordinary text blocks, supported properties and explicit object or attachment relations into Core Documents and Collections. Supported filters expose text, single-choice values and calendar dates. Original option IDs and arrays, complete timestamp values and unresolved IDs remain in the source material and metadata. Re-import of the same bundle preserves its existing document identities.
+
+```powershell
+python -m scripts.ingest.anytype_exchange --core http://127.0.0.1:42127 import .\AnyBlockExport
+python -m scripts.ingest.anytype_exchange --core http://127.0.0.1:42127 export --document $BundleDocumentId --output .\ReconstructedAnyBlock
+```
+
+Use the workspace's normal human session. The staging inventory registers the same commands under `start-backend.cmd exchange anytype`. The default export checks the pinned manifest and recreates the original bundle. Select an imported native note ID and a saved AAOS version for a single-line plain paragraph return.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb anytype export --document $BundleDocumentId --note $NativeNoteId --version 2 --output .\RevisedAnyBlock
+```
+
+The packaged command opens the selected workspace with its own Core session. Close other writers to that workspace before running it. The paragraph return changes only the selected native JSON text string. A separate single-choice return uses an edited Collection version and a native property ID to update one existing editable choice and its native option ID. Select exactly one changed cell and an option already defined by the pinned bundle.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb anytype export --document $BundleDocumentId --note $NativeNoteId --property $NativePropertyId --collection-version 2 --output .\RevisedChoice
+```
+
+Rich text and structural changes in AnyBlock, the Anytype application and sync have separate acceptance. [Installed original bundle evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#anytype-anyblock-v2-exchange) · [Selected note return](AAOS-UI-FIRST-EXECUTION-20261009.md#anyblock-selected-paragraph-return) · [Selected native choice return](AAOS-UI-FIRST-EXECUTION-20261009.md#native-docmost-attachments-and-anyblock-choice)
+
+## 44. Roam Research local graph JSON
+
+Choose a local unpacked Roam JSON graph containing nested pages and blocks. The source client holds the original graph in Core, preserves native page and block UIDs, and projects explicit references by native target ID. Missing references retain their source IDs. Unchanged imports preserve later edits.
+
+```powershell
+python -m scripts.ingest.roam_exchange --core http://127.0.0.1:42127 import .\Graph.json
+python -m scripts.ingest.roam_exchange --core http://127.0.0.1:42127 export --document $DocumentId --version 2 --output .\GraphCopy.json
+```
+
+Use the normal human Core session. The staging inventory also registers `start-backend.cmd exchange roam`. While editing, retain the title, existing block IDs and hierarchy. Export applies supported plain-text edits from the selected page version to a copy of the pinned graph. It also supports changing an entire standalone `((UID))` block to refer to another existing block in that same graph when the original text and native reference arrays agree. The return updates both native reference fields when both exist. Version 1 returns the original bytes. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#roam-native-json-exchange) · [Selected block-reference return](AAOS-UI-FIRST-EXECUTION-20261009.md#roam-selected-native-block-reference)
+
+## 45. Bear backup and TextPack
+
+Choose a local Bear `.bear2bk` archive. The client preserves the full archive, projects its active plaintext notes and declared tags, and retains trash and encrypted items in the backup index. Note and attachment identities use the native member paths within that archive. The same backup can be imported again without replacing its saved Documents.
+
+```powershell
+python -m scripts.ingest.bear_exchange --core http://127.0.0.1:42127 import .\Backup.bear2bk
+python -m scripts.ingest.bear_exchange --core http://127.0.0.1:42127 export --document $BearNoteId --output .\NoteCopy.textpack
+start-backend.cmd exchange --workspace $WorkspaceDb bear export --document $BearNoteId --version 2 --output .\NoteV2.textpack
+start-backend.cmd exchange --workspace $WorkspaceDb bear import .\NoteV2.textpack
+```
+
+Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange bear`. Export without a version or with version 1 returns the original note's Markdown, metadata and attachments as a new TextPack v2. A fixed later version can append one plain paragraph to the original Markdown. The remaining members stay byte-identical. Import can also read one active Bear TextPack. A standalone note retains inline tags in its Markdown. The backup-level tag catalogue remains in the original backup. Bear application restore and encrypted recovery have separate acceptance. [Original sample](AAOS-UI-FIRST-EXECUTION-20261009.md#bear-backup-exchange) · [Selected version return](AAOS-UI-FIRST-EXECUTION-20261009.md#bear-selected-textpack-version)
+
+## 46. RemNote JSON profile
+
+The source client supports the bounded `rem.json` array profile described by the pinned third-party fixture. It saves the original JSON and maps plain text, ordered children and explicit references by their IDs. Missing targets, image records and portals retain diagnostic metadata.
+
+```powershell
+python -m scripts.ingest.remnote_exchange --core http://127.0.0.1:42127 import .\rem.json
+python -m scripts.ingest.remnote_exchange --core http://127.0.0.1:42127 export --document $DirectoryDocumentId --format markdown --output .\RecoveredOutline.md
+```
+
+Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange remnote`. Choose `--format json` to return the original bytes in a new file. The verified input was a synthetic fixture. [Core receipt and scope](AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-profile-core)
+
+## 47. Tana editable TIF 2.1
+
+Choose a local editable TIF `2.1.0` JSON file. The client preserves the original and projects the outline, checkbox states, fields, options, Supertags and explicit references into Core. On an existing leaf, edit its plain text name or toggle its existing native Boolean checklist state at `attrs.tana.isDone`. Keep its identity, order and other metadata.
+
+```powershell
+python -m scripts.ingest.tana_exchange --core http://127.0.0.1:42127 import .\project.tif.json
+python -m scripts.ingest.tana_exchange --core http://127.0.0.1:42127 export --document $OutlineDocumentId --version 2 --output .\ProjectCopy.tif.json
+```
+
+Use the normal human Core session. The staging inventory registers `start-backend.cmd exchange tana`. Version 1 returns the original file. Export writes to a new file and uses the selected document version for supported leaf text and checklist changes. Full storage JSON backups, the Tana application and sync remain outside this verified file journey. [Official fixture and Windows evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#tana-tif21-exchange)
+
+## 48. Outline Markdown ZIP
+
+Choose a local Outline Markdown export. The client keeps the original archive, projects page hierarchy from the export paths and resolves local assets using their full archive paths. Legacy document IDs without an available map remain unresolved. Re-importing the same original preserves later AAOS edits.
+
+```powershell
+python -m scripts.ingest.outline_exchange --core http://127.0.0.1:42127 import .\OutlineExport.zip
+python -m scripts.ingest.outline_exchange --core http://127.0.0.1:42127 export --document $OutlineDocumentId --version 2 --output .\OutlineCopy.zip
+```
+
+Use the normal human Core session. The staging inventory registers the client under `start-backend.cmd exchange outline`. Select version 1 to return the original archive. A supported edit to an existing page body returns a new ZIP with that page changed and other members preserved. Outline application import and sync have separate acceptance. [Windows source qualification](AAOS-UI-FIRST-EXECUTION-20261009.md#outline-markdown-zip-exchange)
+
+A saved page can also return one changed inline image destination. The old and selected destinations must resolve to different PNGs already in the same archived collection's uploads. The image edit keeps the rest of the page and every other ZIP member unchanged. The response identifies the selected member and its SHA-256. [Selected image return](AAOS-UI-FIRST-EXECUTION-20261009.md#outline-selected-archived-png)
+
+## 49. Logseq DB SQLite and Build EDN
+
+Use an exported, closed Logseq DB SQLite snapshot or Build EDN 65.22. The SQLite path invokes the operator-supplied official Logseq CLI using an isolated copy. Core stores the selected original and generated Build EDN individually. The projection supports pages, ordered blocks and observed checkbox, number and node-reference properties. An omitted native UUID stays unknown.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db import .\Graph.sqlite --node $NodeExe --logseq-cli $OfficialCliMjs
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db import .\Graph.edn --assets-dir .\assets
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format original --output .\Returned.sqlite
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format edited-edn --page-document $PageId --version 2 --block $BlockId --output .\Edited.edn
+start-backend.cmd exchange --workspace $WorkspaceDb logseq-db export --document $GraphIndexId --format edited-edn --page-document $PageId --version 2 --block $BlockId --property :user.property/evidence --output .\EditedRelation.edn
+```
+
+The EDN path accepts `import .\Graph.edn` without Node. Use `--format edn` to recover the retained EDN. For an edited return, select one existing block pinned by the index and provide the saved page version. Without a property selector, the export changes that block's plain title literal. With `--property`, it returns one existing single-value node relation to another explicit UUID in the same graph. The edited file carries the original hierarchy, untouched fields and identifiers. The official Logseq importer can build a new graph from this file. When exporting that graph again, Logseq may omit block UUIDs that no longer have references. [Official command-line and Core evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-official-sqlite-return) · [Selected relation return](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-selected-native-relation)
+
+When a native export has an accompanying asset directory, `--assets-dir` checks each declared UUID filename against the native size and SHA-256. Matching files become Core Sources linked to their fixed asset blocks. The command reports missing and unsupported assets. Omit the option to import the EDN alone. Existing export commands return one EDN or SQLite file. [Selected PNG preservation](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-migrated-png-source)
+
+## 50. External H5P.MultiChoice observation
+
+Use the external capture and exact original question parameters already retained as Core Sources. The selected immutable knowledge version must anchor to the parameter Source. The helper validates the original parameter and capture bytes against the selected digests. Package and subcontent identity come from matching caller and capture claims.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb h5p-observation save --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId --capture-source $CaptureSourceId --capture-sha256 $CaptureSha
+start-backend.cmd exchange --workspace $WorkspaceDb h5p-observation read --knowledge $KnowledgeId --package-sha256 $PackageSha --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId
+start-backend.cmd exchange --workspace $WorkspaceDb h5p-observation resume --knowledge $KnowledgeId --package .\OriginalCourse.h5p --params-sha256 $ParamsSha --subcontent $QuestionId --attempt $AttemptId
+```
+
+The helper saves a local-only teaching observation. Read returns the external choice draft and captured answered event fields. Core marks the observation `not_scored`. Direct activity provider admission, player dependencies, verified xAPI statements and official grade or review scheduling use their existing contracts. [External observation evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-local-observation-record)
+
+Resume reads the local original package, binds the archived `H5P.MultiChoice 1.9` question in its Course Presentation to the same retained parameters, and returns initialization options for the separately run `h5p-standalone 3.8.2` player. The options carry the saved choice draft. Starting the player with these options leaves the prior observation and scoring state intact.
+
+## 51. BookStack Portable ZIP
+
+Choose a local BookStack Portable ZIP with `data.json` and its archived files. The client preserves the original, reads the book, chapter and page hierarchy in native order, and binds recognized in-package references by object kind and ID. External attachments remain link metadata.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb bookstack import .\Export.zip
+start-backend.cmd exchange --workspace $WorkspaceDb bookstack export --document $BookStackPageId --version 2 --output .\Returned.zip
+```
+
+Select the import index or a version 1 source document for the original ZIP. The versioned page path supports a plain-text edit inside an existing standalone HTML paragraph with source order, other members and link targets retained. The original preserves HTML that has no editable projection. When the source has at most 128 named text tags, import also returns a `tags` document for the `BookStack page tags` collection. To return a tag edit, save one new text value on an existing row and select the saved collection version with `--document $BookStackTagsId`. The return keeps the tag name, row order, page reference and other ZIP members. Larger tag sets remain in the original backup. BookStack application restore, wider editor coverage and live synchronization have separate acceptance. [Windows Core and public export evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#bookstack-portable-zip-demo) · [Installed tag return](AAOS-UI-FIRST-EXECUTION-20261009.md#desktop-compact-update-bookstack)
+
+## 52. Wiki.js 3 Markdown storage tree
+
+Choose a bounded Wiki.js 3 Markdown file tree with language-prefixed paths such as `en/admin/general.md`. The importer keeps exact original files, recognizes supported front matter and resolves in-tree links and attachments from the archived paths.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb wikijs import .\WikiStorage
+start-backend.cmd exchange --workspace $WorkspaceDb wikijs export --document $WikiStorageIndexId --output .\ReturnedWikiStorage
+```
+
+The original file tree returns in a new directory by its pinned index. A selected plain Markdown revision can be returned with its original YAML, file path and reference destinations.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb wikijs export --document $WikiStorageIndexId --page-document $WikiPageDocumentId --version 2 --output .\RevisedWikiStorage
+```
+
+Use both page and version arguments for a selected saved revision. The source profile retains the file structure and does not reconstruct database-specific properties, permissions, Gallery rendering or synchronized access. [Official tree](AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-v3-official-storage-roundtrip) · [Selected revision](AAOS-UI-FIRST-EXECUTION-20261009.md#wikijs-selected-version-return)
+
+## 53. AFFiNE BlockSuite workspace snapshot ZIP
+
+Use a local BlockSuite workspace snapshot ZIP with supported version 2 page and workspace metadata. The client retains the original ZIP, projects native block IDs and order, and connects the supported image and page references to the indexed targets.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb affine import .\BlockSuiteSnapshot.zip
+start-backend.cmd exchange --workspace $WorkspaceDb affine export --document $AffineIndexId --output .\ReturnedSnapshot.zip
+```
+
+The default return is the recorded original archive. The current source command can also return a saved page revision with one plain paragraph change. Select the imported **page** ID and a saved version at least 2. The command requires the original source, page title, block order, formatting and references to remain consistent.
+
+```powershell
+python -m scripts.ingest.affine_exchange --core $LocalCore export --document $AffinePageId --version 2 --output .\RevisedSnapshot.zip
+```
+
+The source CLI also accepts `affine import <ZIP> --marked-text` to project supported link and italic runs. The profile uses its own import identities so existing unmarked imports remain replayable. Select its saved page version to return one existing run's text. The URL, marks, neighboring runs, block identity and other archive members are preserved. Full application restore, SQLite, other markup and interactive canvas semantics have separate acceptance. [Official workspace snapshot evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#affine-official-blocksuite-snapshot-return) · [Selected paragraph return](AAOS-UI-FIRST-EXECUTION-20261009.md#affine-selected-text-return) · [Selected marked text](AAOS-UI-FIRST-EXECUTION-20261009.md#affine-marked-selected-run)
+
+## 54. Confluence 3.2 space XML ZIP
+
+Use a Confluence Space XML export for build 1810. The importer keeps the original archive, maps native page and body identities, retains local references and page attachments, and records directly identified history entries separately.
+
+```powershell
+python -m scripts.ingest.confluence_exchange --core $LocalCore import .\ConfluenceSpace.xml.zip
+python -m scripts.ingest.confluence_exchange --core $LocalCore export --document $SpaceIndexId --output .\ReturnedSpace.zip
+python -m scripts.ingest.confluence_exchange --core $LocalCore export-page --document $ConfluencePageId --version 2 --output .\ReturnedPage.zip
+```
+
+The renderer presents wiki text and basic headings. The original archive retains authoring data beyond that projection, such as macros and permissions. The space index export returns the exact original ZIP. `export-page` reads the specified saved version of an imported current page. It can return isolated plain wiki paragraphs in a new ZIP, retaining the original page and BodyContent IDs, links, attachments, permissions, and native version/history metadata. Code and noformat sections, marked-up paragraphs, and structural edits fall outside this profile. A page version with unchanged content returns the original archive. The installed CLI is also available through the command in §34. Server restore and Cloud synchronization retain separate acceptance. [Official XML and HTML comparison](AAOS-UI-FIRST-EXECUTION-20261009.md#confluence-32-official-space) · [Installed selected page return](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-confluence-selected-page-return)
+
+## 55. RAGFlow workflow template JSON
+
+The exchange client imports a workflow DSL JSON file as an original and a static reading document. Use the imported document ID to retrieve the original bytes or derive a JSON Canvas from the fixed first version.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb ragflow import .\workflow.json
+start-backend.cmd exchange --workspace $WorkspaceDb ragflow export --document $WorkflowDocumentId --format original --output .\ReturnedWorkflow.json
+start-backend.cmd exchange --workspace $WorkspaceDb ragflow export --document $WorkflowDocumentId --format canvas --output .\Workflow.canvas
+```
+
+The original and its pinned document retain source coordinates and edge handles. The portable drawing uses static text cards, directional edges and integer coordinates. The observed input is one official v0.24.0 template whose DSL contains `graph` and `components`. This exchange does not run workflows, perform retrieval or write changes back to RAGFlow. [Core exchange evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#ragflow-direct-workflow-file)
+
+## 56. MaxKB knowledge-base QA CSV
+
+Select the simplified Chinese three-column QA CSV. The importer keeps the source and creates a document of answers and a Core collection linking each question to its original answer block. Omit `--answer-version` to return the exact source, or select one saved plain-text answer revision via the imported collection ID.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb maxkb import .\MaxKB-QA.csv
+start-backend.cmd exchange --workspace $WorkspaceDb maxkb export --document $QuestionsCollectionId --answer-version 2 --output .\ReturnedMaxKB-QA.csv
+```
+
+The edited return preserves the questions, section titles and answer order. It re-encodes the CSV when an answer changes. The official v2.10.7-lts reader consumed the resulting CSV. Live server writeback, retrieval and XLSX have separate acceptance. [MaxKB exchange evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#maxkb-qa-csv-selected-answer)
+
+## 57. WeKnora FAQ JSON
+
+Import the JSON from the WeKnora FAQ example or a file using the same array of FAQ entries. The import returns the ID of the FAQ document. Lookup searches version 1 by an exact standard or alternate question. It returns the ordered answer candidates and their fixed document and block IDs. Disabled entries and entries listing the input as a negative question are skipped.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb weknora import .\FAQ.json
+start-backend.cmd exchange --workspace $WorkspaceDb weknora lookup --document $FaqDocumentId --question "质保多长时间"
+start-backend.cmd exchange --workspace $WorkspaceDb weknora export --document $FaqDocumentId --output .\ReturnedFAQ.json
+```
+
+Use the returned block reference and the import's source ID and digest to cite an answer in a research document. Export writes the original bytes to a new file. The source client and its staged entry are verified. Service search, edited return, sync and installation of this client have separate acceptance. [Runtime evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#weknora-faq-research)
+
+## 58. Dify knowledge pipeline YAML
+
+Import a Dify `rag_pipeline` DSL `0.1.0` file. The saved document keeps the original YAML and a reading projection of nodes, directions, ports and source coordinates.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb dify import .\Pipeline.yml
+start-backend.cmd exchange --workspace $WorkspaceDb dify export --document $PipelineId --format original --output .\Returned.yml
+start-backend.cmd exchange --workspace $WorkspaceDb dify export --document $PipelineId --format canvas --output .\Pipeline.canvas
+```
+
+The Canvas gives a static drawing with integer positions. Pipeline execution, live knowledge-base data and Dify application synchronization are outside this operation. [Dify verification](AAOS-UI-FIRST-EXECUTION-20261009.md#dify-static-knowledge-pipeline)
+
+## 59. FastGPT dataset CSV
+
+Select the native FastGPT dataset CSV. Import returns a collection whose rows reference the fixed question and answer blocks. Multiple custom index columns stay distinct. Where present, the metadata column must contain a JSON object.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb fastgpt import .\Dataset.csv
+start-backend.cmd exchange --workspace $WorkspaceDb fastgpt lookup --document $CollectionId --version 2 --index "年休假学习资料"
+start-backend.cmd exchange --workspace $WorkspaceDb fastgpt export --document $CollectionId --version 2 --output .\Returned.csv
+```
+
+The default version 1 exports the exact source. A selected saved revision can update the original custom indexes or metadata, preserving the question, answer and row identity. The lookup matches an exact custom index. Service retrieval, API sync and XLSX have separate acceptance. [FastGPT verification](AAOS-UI-FIRST-EXECUTION-20261009.md#fastgpt-dataset-selected-index)
+
+## 60. Capacities object response JSON
+
+Use a previously obtained Capacities API 1.0 `GET /object` JSON response. Import retains the source, native structure and collection IDs, typed properties, and block identities. Supported text and text marks project into the reading document.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb capacities import .\Object.json
+start-backend.cmd exchange --workspace $WorkspaceDb capacities export --document $ObjectDocumentId --version 2 --output .\ReturnedObject.json
+```
+
+Omit `--version` to return the exact original. A selected later version can return one existing plain-text block edit or one text change in an existing single-run rich-text property. The return preserves the property's name, native token style, document structure and collection references. Live collection lookup, authenticated API writes and full-space migration have separate acceptance. [Original sample verification](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-official-object-text-return) · [Rich-text property return](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-selected-richtext-property)
+
+## 61. Docmost HTML space export
+
+Use a Docmost HTML ZIP with `docmost-metadata.json`. Import records the parent tree and local page links in a collection whose rows point to the original page documents. For the native included-image profile, each exported `img` path referring to an included `files/<UUID>/…` member is linked to an immutable Source on its page.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb docmost import .\Space.zip
+start-backend.cmd exchange --workspace $WorkspaceDb docmost export --document $DocmostCollectionId --page $NativePageId --version 2 --output .\Returned.zip
+```
+
+Omit both `--page` and `--version` for the exact original. The edited return accepts one plain-text edit to an existing standalone HTML paragraph and keeps the other archive members. Docmost service import, inline media rendering, rich editing and synchronization have separate acceptance. [Docmost verification](AAOS-UI-FIRST-EXECUTION-20261009.md#docmost-official-html-export-tree) · [Native included-image verification](AAOS-UI-FIRST-EXECUTION-20261009.md#native-docmost-attachments-and-anyblock-choice)
+
+## 62. Feishu Docx v1 list-blocks response
+
+Import a saved successful Feishu Docx v1 JSON response containing Page and Text blocks. The projection preserves child order, safe text links and the response's page boundary. Unresolved parent or child IDs stay visible, and incomplete metadata remains attached to the imported document.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb feishu import .\SavedBlocks.json
+start-backend.cmd exchange --workspace $WorkspaceDb feishu export --document $BlocksDocumentId --format original --output .\Returned.json
+start-backend.cmd exchange --workspace $WorkspaceDb feishu export --document $BlocksDocumentId --format markdown --output .\Reading.md
+start-backend.cmd exchange --workspace $WorkspaceDb feishu export-update --document $BlocksDocumentId --version 2 --output .\BlockUpdate.json
+```
+
+The original and Markdown exports use an unchanged imported projection. `export-update` reads a specified saved AAOS version of a complete response and emits a local Update Block request. It accepts text edits within one existing Text block. The request carries the full native elements array, stable document and block IDs, and original styles or encoded links. Supply `--document-revision-id` with a revision from the Feishu document metadata when that revision is known. It is separate from the AAOS version. Leaving it empty omits the query field. The Feishu API then targets its most recent document revision. Live writes and pagination retain separate acceptance. [Feishu Update Block](https://open.feishu.cn/document/server-docs/docs/docs/docx-v1/document-block/patch) · [Feishu verification](AAOS-UI-FIRST-EXECUTION-20261009.md#feishu-docx-list-blocks-return) · [Installed update request](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-feishu-selected-block-update)
+
+## 63. Apple Notes selected note-data record
+
+Use a previously extracted, unencrypted Apple Notes note-data Protobuf record. The saved document retains the original record, readable text, supported marks and HTTP links. Embedded-object identifiers can be carried as metadata. The exchange works on one selected record.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb apple-notes import .\NoteRecord.bin
+start-backend.cmd exchange --workspace $WorkspaceDb apple-notes export --document $NoteDocumentId --output .\ReturnedRecord.bin
+```
+
+The export returns the original native bytes. Ordinary AAOS reading exports retain supported links. Importing an entire Notes database, decoding external attachment bytes and writing to the Notes app have separate acceptance. [Apple Notes verification](AAOS-UI-FIRST-EXECUTION-20261009.md#apple-notes-selected-public-record)
+
+## 64. Yuque public book captures
+
+Import a saved Yuque public book TOC and captured Lake bodies. The TOC can include pages whose bodies were not captured. Supply a saved redirect map when applicable. Each export identifies an original TOC or Lake document saved with the collection.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb yuque import --book-url $BookUrl --toc .\Toc.json --doc .\Overview.json --doc .\Api.json --redirects .\Redirects.json
+start-backend.cmd exchange --workspace $WorkspaceDb yuque export --document $LakeDocumentId --output .\OriginalLake.json
+start-backend.cmd exchange --workspace $WorkspaceDb yuque export-page --document $LakeDocumentId --version 2 --output .\SelectedPage.lake
+```
+
+`export` returns the original bytes. `export-page` selects a saved version and writes a new `.lake` file. It accepts one changed plain paragraph with a stable native ID and preserves all other Lake bytes. Versions with unchanged content return the original. The CLI reads saved files locally. Private spaces, full-book body capture, rich editing and service write-back have separate acceptance. [Original capture verification](AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-public-native-lake) · [Selected page return](AAOS-UI-FIRST-EXECUTION-20261009.md#yuque-selected-native-paragraph)
+
+## 65. RemNote flat flashcard text
+
+Import UTF-8 text with one basic flashcard per line. The entry supports the forward `>>` and `==`, reverse `<<`, bidirectional `<>` and disabled `>-` delimiters. Export with the document's selected version. The initial version can return the original bytes, and a later version can return edited prompt and answer text with the original direction.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb remnote import-cards .\Flashcards.txt
+start-backend.cmd exchange --workspace $WorkspaceDb remnote export-cards --document $CardDocumentId --version 2 --output .\ReturnedFlashcards.txt
+```
+
+The RemNote JSON profile in section 46 still applies to the separate structured export. Native Complete backups, nested or multiline flashcards, and transfer of third-party review history have separate acceptance. When operator feedback is stored in AAOS, first-party review events retain their own scheduling and history. [RemNote verification](AAOS-UI-FIRST-EXECUTION-20261009.md#remnote-official-flashcards-fsrs)
+
+## 66. Craft collection CSV
+
+Export a selected saved collection version with a text title and text, number or date properties. The CSV is UTF-8, with Title first, the remaining properties in their saved order, and blank cells for missing values.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb craft export --document $CollectionId --version 2 --output .\Books.csv
+```
+
+The Core document retains its saved views, references and linked objects. Live Craft import, account access, and subsequent write-back require separate acceptance. [Craft collection CSV documentation](https://support.craft.do/en/import-and-export/export/document) · [Installed CSV verification](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-onenote-craft-fixed-exports)
+
+## 67. Heptabase public-board projection and Markdown cards
+
+The packaged `heptabase` client returns the two pinned sources in one saved research version. Select its canvas source ID explicitly. The output directory contains the unmodified AAOS `board.canvas` projection and `public-observation.json`, plus a manifest with their digests, geometry scale, public URLs and the origin of the projected edges.
+
+```powershell
+start-backend.cmd exchange --workspace $WorkspaceDb heptabase export-board --document $ResearchId --version 1 --canvas-source $CanvasSourceId --output .\PublicBoard
+start-backend.cmd exchange --workspace $WorkspaceDb heptabase export-card --document $NoteId --version 2 --output .\ResearchNote.md
+```
+
+Card export uses the selected AAOS note's saved blocks. The same Markdown mapping as the vault return supports headings, paragraphs, hard breaks and bold. The published board sample captures two visible objects and a relationship derived from the syllabus mention. Heptabase's native whiteboard creation or write-back through its authenticated CLI or MCP has separate acceptance. [Markdown card import](https://wiki.heptabase.com/the-best-way-to-acquire-knowledge-from-readings) · [Official whiteboard CLI](https://support.heptabase.com/en/articles/14715462-heptabase-cli) · [Installed evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-heptabase-public-board-export)
+
+## 68. Apply or roll back an offline backend update
+
+Close AAOS and its Core. Run the standalone maintenance script from outside the install directory with Python 3.11.5 or later. Use the update ZIP and the archive, base manifest, and target manifest SHA-256 values from its verified delivery receipt. Select a new rollback ZIP path outside the install directory.
+
+```powershell
+python .\scripts\release\apply_backend_update.py apply --runtime $InstallRoot --archive $UpdateZip --sha256 $UpdateSha --base-manifest-sha256 $BaseManifestSha --target-manifest-sha256 $TargetManifestSha --rollback-file $RollbackZip
+python .\scripts\release\apply_backend_update.py rollback --runtime $InstallRoot --archive $RollbackZip --sha256 $RollbackSha
+```
+
+On apply, the result supplies `rollback_sha256`. The command checks every changed program member and saves its prior bytes before applying the update. It then replaces the runtime manifest. A failed write attempts to restore the original program files. After a process interruption, use the previously written rollback ZIP before reopening AAOS. Retain both rollback ZIPs when applying a chain and roll back the last update first.
+
+This command changes the backend program only. Workspace backup and restore use their existing separate entry points. Desktop host binaries and full installer updates use the Windows installation workflow.
+
+## 69. ODS grid locations
+
+ODS cell facts use the first row and column of each native repeat range. `row_repeat` and `span` give the number of rows and columns in that range. `merge_rows` and `merge_columns` give the native merge size. Covered positions count toward subsequent column addresses. The worker projects cached values and leaves formulas in the original. The existing `format_location` anchor can bind the reported cell value and path from a succeeded conversion attempt. A saved older attempt remains readable with its original facts.
+
+## 70. EML body and attachment scope
+
+For `multipart/alternative` the text projection prefers a readable plain-text representation and falls back to readable HTML text. A `multipart/related` group contributes its designated root body. Independent body parts in a mixed message retain source order. Body locators keep their MIME walk indices.
+
+Ordinary decoded attachments can be imported as separate members with exact decoded byte digests. An encapsulated message or attached multipart container is reported as `retained_in_original`. Its body and inner attachments stay within the original EML. The original retrieval endpoint retains the full MIME message.

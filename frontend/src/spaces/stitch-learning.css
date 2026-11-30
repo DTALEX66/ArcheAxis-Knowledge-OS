@@ -78,3 +78,25 @@
 .stitch-learning-next p { margin:0; color:var(--ax-fg-secondary); max-width:56em; }
 .stitch-learning-next .stitch-learning-item-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .stitch-learning-next button { min-height:40px; padding:8px 14px; }
+
+.fusion-learning { color: var(--workspace-text, var(--ax-fg)); gap: 0; }
+.fusion-learning .stitch-learning-topic {
+  padding: 12px 16px; border: 0; border-radius: 0;
+  background: var(--workspace-panel, var(--ax-panel));
+}
+.fusion-learning .stitch-learning-topic-state span { border: 0; color: var(--workspace-muted, var(--ax-fg-secondary)); }
+.fusion-learning .stitch-learning-navigation {
+  gap: 4px; padding: 4px 8px; background: var(--workspace-panel, var(--ax-panel));
+  border-block: 1px solid var(--workspace-line, var(--ax-border-strong));
+}
+.fusion-learning .stitch-learning-navigation button { border: 0; padding: 6px 12px; border-radius: 6px; color: var(--workspace-muted, var(--ax-fg-secondary)); }
+.fusion-learning .stitch-learning-navigation button[aria-pressed="true"] {
+  background: var(--workspace-active, var(--ax-raised)); color: var(--workspace-text, var(--ax-fg));
+}
+.fusion-learning .stitch-learning-stage-content { padding-block-start: 12px; }
+.fusion-learning :is(.stitch-learning-glass, .stitch-learning-next, .stitch-learning-review-heading) {
+  background: var(--workspace-panel, var(--ax-panel)); border-color: var(--workspace-line, var(--ax-border-strong));
+  border-radius: 6px;
+}
+.fusion-course-import { margin-top: 16px; }
+.fusion-course-import > summary { padding: 8px 0; color: var(--workspace-muted, var(--ax-fg-secondary)); }

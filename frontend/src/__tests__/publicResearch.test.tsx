@@ -38,6 +38,32 @@ it("rejects an arbitrary forum target before any bridge call",async()=>{
  expect(bridge.call).not.toHaveBeenCalled();expect(result.current.message).toContain("没有发出请求");
 });
 
+it("reads DBpedia's fixed result when both fallback providers ran in the same request",async()=>{
+  const {result}=renderHook(()=>usePublicResearch("double-fallback",()=>true));
+  act(()=>{void result.current.search("spaced repetition",["encyclopedia","community","research"],"academia");});
+  await waitFor(()=>expect(bridge.call).toHaveBeenCalledTimes(2));
+  const returned=receipt(bridge.call.mock.calls[1][1].body);
+  const base=returned.channels![0];
+  const url="https://dbpedia.org/resource/Spaced_repetition";
+  const dbpediaRaw={kind:"source" as const,source_id:"src_9d8b60d1f8b6c1eadec20a54",sha256:"31ccf6b9b40a7de4e8919b7d67a461f71fa941e67b0ffe2fdb56ca06f85f8ec1"};
+  const unavailable={...base,status:"offline" as const,error_code:"network_unavailable",hits:[],raw_source:null};
+  returned.state="partial";
+  returned.channels=[
+    {...unavailable,family:"encyclopedia",provider:"wikipedia",request_url:"https://en.wikipedia.org/w/api.php"},
+    {...base,family:"community",provider:"stackexchange",request_url:"https://api.stackexchange.com/2.3/search/advanced",hits:[]},
+    unavailable,
+    {...base,family:"encyclopedia",provider:"dbpedia",raw_source:dbpediaRaw,
+      request_url:"https://lookup.dbpedia.org/api/search?query=spaced+repetition&maxHits=3&format=json",
+      hits:[{...base.hits[0],family:"encyclopedia",provider:"dbpedia",id:url,url,title:"Spaced repetition",
+        content:"excerpt",excerpt:"Spaced repetition is a synthetic abstract.",representation:"abstract",
+        locator:"dbpedia:lookup;comment",license:"CC BY-SA 3.0"}]},
+    {...base,provider:"crossref",request_url:"https://api.crossref.org/works?query.bibliographic=spaced+repetition&rows=3",hits:[]},
+  ];
+  await act(async()=>resolveSearch(returned));
+  expect(result.current.receipt).toEqual(returned);
+  expect(result.current.snapshot).toMatchObject({status:"read",hits:[{provider:"dbpedia",id:url,locator:"dbpedia:lookup;comment"}]});
+});
+
 it("materializes Crossref using its own raw source while keeping the failed OpenAlex channel",async()=>{
  const accept=vi.fn(()=>true);const {result}=renderHook(()=>usePublicResearch("fallback",accept));
  act(()=>{void result.current.search("public",["research"]);});

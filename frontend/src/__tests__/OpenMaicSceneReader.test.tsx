@@ -54,6 +54,33 @@ it("does not execute interactive HTML or pretend an unsupported canvas rendered"
   (unsupported.scene.content as { canvas: { elements: unknown[] } }).canvas.elements = [{ type: "image", src: "https://example.invalid/private" }];
   expect(sceneView(unsupported.doc, unsupported.row).fallback).toContain("不能完整读取");
 });
+it("shows a version-bound non-text element reason in the existing classroom fallback", async () => {
+  const f = fixture();
+  const issue = { path: "content.canvas.elements[2]", reason: "only text elements are rendered" };
+  Object.assign(f.saved.render, { playable: false, unsupported: [issue] });
+  const row = { ...f.row, playability: "not_playable", unsupported_count: 1, unsupported: [{ ...issue }] };
+  const generic = "此场景尚无受支持的呈现方式；原文档仍保留，可返回资料页读取或导出。";
+  expect(sceneView(f.doc, { ...row, unsupported: undefined }).fallback).toBe(generic);
+  expect(sceneView(f.doc, { ...row, unsupported_count: 2 }).fallback).toBe(generic);
+  expect(sceneView(f.doc, { ...row, unsupported: [{ ...issue, path: "content.canvas.elements[0]" }] }).fallback).toBe(generic);
+  const unknown = { ...issue, reason: "unknown reason" };
+  Object.assign(f.saved.render, { unsupported: [unknown] });
+  expect(sceneView(f.doc, { ...row, unsupported: [unknown] }).fallback).toBe(generic);
+  Object.assign(f.saved.render, { unsupported: [issue] });
+  bridge.call.mockImplementation(async (op, p) => {
+    if (op === "documents_list") return { documents: [f.doc], next_cursor: null };
+    if (op === "course_openmaic_package_projection") return { ...f.pack, scenes: [row] };
+    if (op === "document_version") return f.doc;
+    if (p.document_id === source.document_id) return { ...makeDoc(source.document_id, 1, {}), content_sha256: source.content_sha256 };
+    throw new ApiError(404, "missing");
+  });
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  expect(await screen.findByText("第 3 个画布元素不是文本，当前课堂只呈现文本元素。原文档仍保留，可返回资料页读取或导出。")).toBeVisible();
+  expect(screen.queryByLabelText("文本幻灯片")).toBeNull();
+});
+
 it("reads the exact projected version and reports newer material without rebinding", async () => {
   const f = fixture();
   bridge.call.mockImplementation(async op => op === "course_openmaic_package_projection" ? f.pack

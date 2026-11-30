@@ -40,7 +40,21 @@ export function sceneView(document: DocumentDto, report: unknown): SavedScene {
   if (!validSnapshot(frame.source)) mismatch();
   const result: SavedScene = { document, title: scene.title, order: scene.order as number, source: frame.source,
     sourceStatus: "unavailable", questions: [], steps: [], limitations: ["内容和参考答案仍是待复核候选；本页不将阅读、作答或保存位置视为掌握。"] };
-  if (render.playable !== true) { result.fallback = "此场景尚无受支持的呈现方式；原文档仍保留，可返回资料页读取或导出。"; return result; }
+  if (render.playable !== true) {
+    const preserved = "原文档仍保留，可返回资料页读取或导出。";
+    result.fallback = `此场景尚无受支持的呈现方式；${preserved}`;
+    const projected = r.unsupported, recorded = render.unsupported;
+    if (scene.type === "slide" && render.renderer === "openmaic-canvas-text" && r.unsupported_count === 1
+      && Array.isArray(projected) && projected.length === 1 && Array.isArray(recorded) && recorded.length === 1) {
+      const [issue] = projected, [savedIssue] = recorded;
+      const element = bounded(issue?.path, 32) && /^content\.canvas\.elements\[(0|[1-9]\d{0,2})\]$/.exec(issue.path);
+      if (element && issue.reason === "only text elements are rendered"
+        && savedIssue?.path === issue.path && savedIssue.reason === issue.reason) {
+        result.fallback = `第 ${Number(element[1]) + 1} 个画布元素不是文本，当前课堂只呈现文本元素。${preserved}`;
+      }
+    }
+    return result;
+  }
   try {
     const content = object(scene.content);
     if (scene.type === "slide" && render.renderer === "openmaic-canvas-text" && content.type === "slide") {

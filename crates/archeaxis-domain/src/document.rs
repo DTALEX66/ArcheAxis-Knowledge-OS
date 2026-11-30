@@ -199,12 +199,17 @@ pub(crate) fn read_verified(
     Ok(snapshot)
 }
 
+enum VersionOrigin {
+    Ordinary(Option<Value>),
+    Portable(Value),
+}
+
 fn append(
     tx: &rusqlite::Transaction<'_>,
     id: &str,
     expected: i64,
     mut editor: Value,
-    basis: Option<Value>,
+    origin: VersionOrigin,
 ) -> Result<(), Error> {
     let current: Option<i64> = tx
         .query_row(
@@ -220,7 +225,13 @@ fn append(
     let version = current
         .checked_add(1)
         .ok_or(Error::Invalid("version exhausted"))?;
-    crate::template_binding::validate_transition(tx, id, expected, &mut editor)?;
+    let basis = match origin {
+        VersionOrigin::Ordinary(basis) => {
+            crate::template_binding::validate_transition(tx, id, expected, &mut editor)?;
+            basis
+        }
+        VersionOrigin::Portable(basis) => Some(basis),
+    };
     crate::expression::validate_editor(tx, &editor)?;
     crate::research::validate_editor(tx, &editor)?;
     crate::collection::validate_document(tx, &editor)?;
@@ -286,6 +297,47 @@ pub fn create_optional_tx(
     title: &str,
     editor: Value,
     request_id: Option<&str>,
+) -> Result<Value, Error> {
+    create_initial_tx(
+        tx,
+        source_id,
+        revision,
+        title,
+        editor,
+        request_id,
+        VersionOrigin::Ordinary(None),
+    )
+}
+
+/// The portable importer validates historical template metadata before materializing sources.
+pub(crate) fn create_portable_tx(
+    tx: &rusqlite::Transaction<'_>,
+    source_id: Option<&str>,
+    revision: Option<&str>,
+    title: &str,
+    editor: Value,
+    request_id: &str,
+    basis: Value,
+) -> Result<Value, Error> {
+    create_initial_tx(
+        tx,
+        source_id,
+        revision,
+        title,
+        editor,
+        Some(request_id),
+        VersionOrigin::Portable(basis),
+    )
+}
+
+fn create_initial_tx(
+    tx: &rusqlite::Transaction<'_>,
+    source_id: Option<&str>,
+    revision: Option<&str>,
+    title: &str,
+    editor: Value,
+    request_id: Option<&str>,
+    origin: VersionOrigin,
 ) -> Result<Value, Error> {
     if title.len() > 1024 {
         return Err(Error::Invalid("title exceeds limit"));
@@ -353,7 +405,7 @@ pub fn create_optional_tx(
         }
     }
     tx.execute("INSERT INTO documents(document_id,source_id,source_revision,title,current_version) VALUES(?1,?2,?3,?4,0)",params![id,source_id,revision,title])?;
-    append(tx, &id, 0, editor, None)?;
+    append(tx, &id, 0, editor, origin)?;
     read(tx, &id, None)
 }
 
@@ -385,7 +437,7 @@ pub(crate) fn save_tx(
     if let Some(ref value) = basis {
         validate_basis(tx, id, expected, value)?;
     }
-    append(tx, id, expected, editor, basis)
+    append(tx, id, expected, editor, VersionOrigin::Ordinary(basis))
 }
 
 pub fn restore(

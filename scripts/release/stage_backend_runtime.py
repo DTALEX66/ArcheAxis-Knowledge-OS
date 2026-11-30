@@ -37,6 +37,7 @@ import stat
 import subprocess
 import sys
 import zipfile
+from importlib import metadata
 from pathlib import Path, PurePosixPath
 
 if "scripts.release.runtime_growth" in sys.modules:
@@ -62,8 +63,61 @@ _openmaic_closure_spec.loader.exec_module(openmaic_closure)
 
 PROFILE_SCHEMA = "archeaxis.worker-profile/v1"
 MANIFEST_SCHEMA = "archeaxis.backend-runtime/v1"
+runtime_resources = growth.portable.runtime_resources
+LMSTUDIO_DIRECTORY = runtime_resources.LMSTUDIO_DIRECTORY
 TEXT_WORKER_RELATIVE = "workers/transport/text_ndjson.py"
 SCHEDULER_WORKER_RELATIVE = "workers/learning/worker_schedule.py"
+ANKI_DONORS = ("shared/compat/__init__.py", "shared/compat/anki_package.py",
+               "shared/compat/import_session.py")
+COURSE_DONORS = ("app/contracts/courseware_v1.py", "app/contracts/general_learning_v1.py",
+                "shared/approved_paths.py", "shared/obsidian_projection.py",
+                "app/adapters/courseware_lesson.py")
+# Pydantic 2 and its locked runtime dependencies. A fresh desktop wheel build
+# installs these with uv. A prebuilt interpreter can obtain missing distributions
+# from the same explicit --dep-source used by the other packaged workers.
+COURSE_DISTRIBUTIONS = ("pydantic", "pydantic-core", "annotated-types",
+                        "typing-extensions", "typing-inspection")
+
+DOCUMENT_CHECK_SCRIPT = "machine/document_check.py"
+DOCUMENT_CHECK_PACKAGES = ("beautifulsoup4", "trafilatura", "litellm")
+DOCUMENT_CHECK_PROBE = """import os
+os.environ['LITELLM_LOCAL_MODEL_COST_MAP'] = 'True'
+from litellm import completion
+from bs4 import BeautifulSoup
+from trafilatura import extract
+text = 'Packaged article text is available for document checking. ' * 8
+html = '<html><body><main><article><p>' + text + '</p></article></main></body></html>'
+link = BeautifulSoup('<a class="result-link" href="/article">Article</a>', 'html.parser').select_one('a.result-link')
+if link is None or link.get('href') != '/article' or 'Packaged article text' not in (extract(html) or ''):
+    raise RuntimeError('search-result selector or article extraction failed')
+"""
+
+# A directory application loaded by the bundled interpreter. Its namespace and
+# private dependencies stay out of the Core worker interpreter's import path.
+EXCHANGE_FILES = (
+    "shared/__init__.py", "shared/core_client.py", "app/adapters/anki_zotero.py",
+    "scripts/ingest/affine_exchange.py",
+    "scripts/ingest/capacities_exchange.py",
+    "scripts/ingest/confluence_exchange.py",
+    "scripts/ingest/dify_exchange.py", "scripts/ingest/docmost_exchange.py",
+    "scripts/ingest/anki_exchange.py", "scripts/ingest/anytype_exchange.py", "scripts/ingest/evernote_exchange.py",
+    "scripts/ingest/apple_notes_exchange.py",
+    "scripts/ingest/appflowy_exchange.py", "scripts/ingest/appflowy_folder.cjs", "scripts/ingest/craft_exchange.py",
+    "scripts/ingest/bear_exchange.py", "scripts/ingest/bookstack_exchange.py",
+    "scripts/ingest/h5p_external_activity.py", "scripts/ingest/logseq_db_exchange.py",
+    "scripts/ingest/heptabase_exchange.py",
+    "scripts/ingest/fastgpt_exchange.py", "scripts/ingest/feishu_exchange.py",
+    "scripts/ingest/git_snapshot.py", "scripts/ingest/joplin_exchange.py", "scripts/ingest/logseq_exchange.py",
+    "scripts/ingest/logseq_outline.py", "scripts/ingest/logseq_parser.cjs", "scripts/ingest/notion_exchange.py",
+    "scripts/ingest/maxkb_exchange.py", "scripts/ingest/obsidian_vault.py", "scripts/ingest/obsidian_sync.py",
+    "scripts/ingest/onenote_exchange.py", "scripts/ingest/outline_exchange.py",
+    "shared/json_canvas.py", "scripts/ingest/ragflow_exchange.py",
+    "scripts/ingest/remnote_exchange.py", "scripts/ingest/roam_exchange.py",
+    "scripts/ingest/siyuan_exchange.py", "scripts/ingest/tana_exchange.py", "scripts/ingest/trilium_exchange.py",
+    "scripts/ingest/weknora_exchange.py", "scripts/ingest/wikijs_exchange.py", "scripts/ingest/yuque_exchange.py", "scripts/ingest/zotero_exchange.py", "scripts/ingest/zotero_public.py",
+    "scripts/ingest/directory_batch.py", "scripts/runtime/dev.py", "pyproject.toml",
+)
+EXCHANGE_DISTRIBUTIONS = ("markdown-it-py", "mdurl", "defusedxml", "pyyaml", "protobuf")
 
 # The detector's four repository-owned inputs are fixed identities, not a
 # directory search or a request-selected model. Updating them requires review.
@@ -198,15 +252,16 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def detector_route_present(workers: Path) -> bool:
+def present_worker_script(workers: Path, capability: str) -> Path | None:
     """Use the same route candidates as the staged profile, against its input tree."""
-    for relative in ROUTE_SCRIPTS.get("document.detect", ()):
+    for relative in ROUTE_SCRIPTS[capability]:
         parts = PurePosixPath(relative).parts
         if len(parts) < 2 or parts[0] != "workers" or ".." in parts:
-            raise ValueError("invalid detector route declaration")
-        if filesystem_path(workers.joinpath(*parts[1:])).is_file():
-            return True
-    return False
+            raise ValueError(f"invalid route declaration for {capability}")
+        script = Path(*parts[1:])
+        if filesystem_path(workers / script).is_file():
+            return script
+    return None
 
 
 def detector_source_rows() -> dict[str, dict[str, object]]:
@@ -316,18 +371,22 @@ def stage_practice_provider(root: Path, plan: dict) -> None:
         if growth.row(source) != identity or growth.row(target) != identity:
             raise ValueError(f"private practice provider copy changed: {relative}")
 
+    write_planned_routes(root, plan)
+    if practice_source_rows(repository) != plan["files"]:
+        raise ValueError("private practice provider changed during staging")
+
+
+def write_planned_routes(root: Path, plan: dict) -> None:
     routes = growth.safe(root / "workers/routes.json")
     if growth.row(routes) != plan["routes_original"]:
-        raise ValueError("staged worker routes changed before practice registration")
+        raise ValueError("staged worker routes changed before route registration")
     payload = plan["routes_payload"]
     with filesystem_path(routes).open("r+b") as stream:
         if stream.write(payload) != len(payload):
             raise OSError("short staged worker routes write")
         stream.truncate()
     if growth.row(routes) != {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}:
-        raise ValueError("staged worker routes differ from practice plan")
-    if practice_source_rows(repository) != plan["files"]:
-        raise ValueError("private practice provider changed during staging")
+        raise ValueError("staged worker routes differ from plan")
 
 
 def verify_openmaic_plan(plan: dict, root: Path | None = None) -> None:
@@ -463,6 +522,8 @@ APP_LOCAL_CPP_COHORTS = ({
     "vcruntime140_1.dll": {**APP_LOCAL_VC_RUNTIME["vcruntime140_1.dll"][0]},
     "msvcp140.dll": {"version": "14.44.35211", "bytes": 557728,
                      "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"},
+    "msvcp140_1.dll": {"version": "14.44.35211", "bytes": 35952,
+                       "sha256": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d"},
 },)
 
 
@@ -811,6 +872,22 @@ def distribution_files(name: str, site_packages: Path) -> list[Path] | None:
     return None
 
 
+def reader_dependency_additions(workers: Path, runtime: Path, source: Path | None,
+                                dependencies: list[str]) -> list[str]:
+    """Bind native document readers to the interpreter that will execute them."""
+    installed = runtime / "Lib/site-packages"
+    selected = {canonical_distribution_name(name) for name in dependencies}
+    missing = []
+    for worker, dependency in (("document/worker_light_formats.py", "striprtf"),
+                               ("document/worker_office.py", "xlrd")):
+        if ((workers / worker).is_file() and dependency not in selected
+                and distribution_files(dependency, installed) is None):
+            if source is None or distribution_files(dependency, source) is None:
+                raise ValueError(f"{worker} needs {dependency} in the bundled runtime or --dep-source")
+            missing.append(dependency)
+    return missing
+
+
 def copy_distribution(name: str, site_packages: Path, target_site_packages: Path) -> dict:
     """Copy one installed distribution byte for byte.
 
@@ -928,6 +1005,75 @@ def copy_distribution(name: str, site_packages: Path, target_site_packages: Path
     return {"name": name, "members": sorted(copied)}
 
 
+def exchange_sources(repository: Path) -> dict[str, Path]:
+    return {"__main__.py": repository / "scripts/ingest/packaged_exchange.py",
+            **{name: repository / name for name in EXCHANGE_FILES}}
+
+
+def exchange_dependencies(runtime: Path, runtime_additions) -> list[str]:
+    site = runtime / "Lib/site-packages"
+    selected = {canonical_distribution_name(name) for name in runtime_additions}
+    return [name for name in EXCHANGE_DISTRIBUTIONS
+            if name not in selected and distribution_files(name, site) is None]
+
+
+def locked_document_check_packages(repository: Path, runtime: Path) -> dict[str, str]:
+    """Let the build's uv resolve extras and Windows markers from the existing lock."""
+    python_version = subprocess.check_output(
+        [str(runtime / "python.exe"), "-I", "-B", "-c", "import platform; print(platform.python_version())"],
+        text=True, timeout=30,
+    ).strip()
+    command = ["uv", "tree", "--frozen", "--offline", "--no-python-downloads", "--no-default-groups",
+               "--python-platform", "x86_64-pc-windows-msvc", "--python-version", python_version,
+               "--format", "json"]
+    for name in DOCUMENT_CHECK_PACKAGES:
+        command.extend(("--package", name))
+    graph = json.loads(subprocess.check_output(command, cwd=repository, timeout=60))
+    locked = {node["name"]: node["version"] for node in graph["resolution"].values() if node["kind"] == "package"}
+    if not set(DOCUMENT_CHECK_PACKAGES).issubset(locked):
+        raise ValueError("project lock does not include the document check dependencies")
+    return locked
+
+
+def document_check_additions(locked: dict[str, str], runtime: Path, source: Path | None, selected) -> list[str]:
+    """Reuse matching bundled packages and copy missing ones from the chosen donor."""
+    def versions(site):
+        found = {}
+        if site is not None:
+            for dist in metadata.distributions(path=[str(site)]):
+                name = canonical_distribution_name(dist.metadata.get("Name", ""))
+                if name in locked:
+                    found.setdefault(name, set()).add(dist.version)
+        return found
+
+    installed = versions(runtime / "Lib/site-packages")
+    donors = versions(source)
+    selected = {canonical_distribution_name(name) for name in selected}
+    additions = []
+    for name, version in locked.items():
+        if name in installed and installed[name] != {version}:
+            raise ValueError(f"document check needs a clean runtime or one with {name}=={version}; "
+                             f"found {sorted(installed[name])}")
+        if name in selected or name not in installed:
+            if donors.get(name) != {version} or distribution_files(name, source) is None:
+                raise ValueError(f"document check needs {name}=={version} with a RECORD in --dep-source")
+            if name not in selected:
+                additions.append(name)
+    return additions
+
+
+def stage_exchange_client(root: Path, sources: dict[str, Path], dependencies: list[str], dep_source: Path | None):
+    target = root / "shared/exchange"
+    filesystem_path(target).mkdir(parents=True)
+    for name, source in sources.items():
+        member = target / name
+        filesystem_path(member.parent).mkdir(parents=True, exist_ok=True)
+        growth.copy2(source, member)
+    if dependencies and dep_source is None:
+        raise ValueError("knowledge exchange needs a source for missing Python distributions")
+    return [copy_distribution(name, dep_source, target) for name in dependencies]
+
+
 def write_launcher(root: Path) -> Path:
     """The formal entry point: it resolves everything from the runtime root.
 
@@ -955,7 +1101,15 @@ def write_launcher(root: Path) -> Path:
         "  echo {\"ok\": false, \"failure\": \"launcher script is missing: %~dp0start-backend.py\"}\r\n"
         "  exit /b 2\r\n"
         ")\r\n"
+        'if "%~1"=="exchange" goto exchange\r\n'
         '"%~dp0runtime\\python.exe" "%~dp0start-backend.py" %*\r\n'
+        "exit /b %ERRORLEVEL%\r\n"
+        ":exchange\r\n"
+        'if not exist "%~dp0shared\\exchange\\__main__.py" (\r\n'
+        "  echo Knowledge exchange is missing from this backend package. 1>&2\r\n"
+        "  exit /b 2\r\n"
+        ")\r\n"
+        '"%~dp0runtime\\python.exe" -I -B -X utf8 "%~dp0shared\\exchange" %*\r\n'
         "exit /b %ERRORLEVEL%\r\n",
         encoding="utf-8", newline="\r\n")
     return launcher
@@ -1077,6 +1231,44 @@ def expected_model_members(model: Path, name: str | None) -> dict:
     return rows
 
 
+def lmstudio_sdk_plan(donor: Path) -> dict:
+    """Validate the offline npm installation against the published tarball members."""
+    donor = growth.safe(donor)
+    modules = donor / "node_modules"
+    validate_tree(modules)
+    config = Path(__file__).resolve().parents[2] / "config/model-profiles/lm-studio-sdk"
+    lock = json.loads((config / "package-lock.json").read_bytes())["packages"]
+    files = {}
+    for package, locked in lock.items():
+        if not package:
+            continue
+        info = json.loads(filesystem_path(donor / package / "package.json").read_bytes())
+        if info["name"] != package.removeprefix("node_modules/") or info["version"] != locked["version"]:
+            raise ValueError(f"LM Studio SDK dependency version mismatch: {package}")
+    for path in filesystem_path(modules).rglob("*"):
+        if not path.is_file():
+            continue
+        source = ordinary_path(path)
+        name = source.relative_to(donor).as_posix()
+        if name != "node_modules/.package-lock.json":  # npm's machine-generated inventory
+            files[name] = (source, growth.row(source))
+    rows = {name: row for name, (_, row) in files.items()}
+    if runtime_resources.npm_tree_digest(rows) != runtime_resources.LMSTUDIO_NPM_TREE:
+        raise ValueError("LM Studio SDK files differ from the locked npm tarballs")
+    for name in ("package.json", "package-lock.json"):
+        files[name] = (config / name, growth.row(config / name))
+    return files
+
+
+def stage_lmstudio_sdk(root: Path, files: dict) -> None:
+    target = root / LMSTUDIO_DIRECTORY
+    filesystem_path(target).mkdir(parents=True, exist_ok=False)
+    for name, (source, expected) in files.items():
+        destination = target / name
+        filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)
+        growth.copy2(source, destination, identity=expected)
+
+
 def runtime_copy_plan(args, in_place=False, *, repository=None):
     """Enumerate only actual selected donors, never an entire dependency source."""
     inputs = {}
@@ -1114,6 +1306,72 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
     tree(source, validate=reject_reparse if in_place else None,
          interpreter_binding=args._interpreter_binding if in_place else None)
     tree(args.workers, shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+    if not in_place and (args.workers / DOCUMENT_CHECK_SCRIPT).is_file():
+        locked = locked_document_check_packages(repository or DETECTOR_SOURCE, args.runtime)
+        args.dep.extend(document_check_additions(locked, args.runtime, args.dep_source, args.dep))
+    if not in_place:
+        args.dep.extend(reader_dependency_additions(args.workers, args.runtime, args.dep_source, args.dep))
+        if (args.workers / "learning/worker_schedule.py").is_file():
+            installed = args.runtime / "Lib/site-packages"
+            selected = {canonical_distribution_name(name) for name in args.dep}
+            for name in ("fsrs", "typing-extensions"):
+                if name in selected or distribution_files(name, installed) is not None:
+                    continue
+                if args.dep_source is None or distribution_files(name, args.dep_source) is None:
+                    raise ValueError(f"learning scheduler needs {name} in the bundled runtime or --dep-source")
+                args.dep.append(name)
+    if (args.workers / "document/worker_text.py").is_file() and args.dep_source is not None and not in_place:
+        # Minimal older interpreters can still project text. Add the CommonMark reader
+        # when the selected dependency source and target together supply its closure.
+        installed = args.runtime / "Lib/site-packages"
+        selected = {canonical_distribution_name(name) for name in args.dep}
+        missing = [name for name in ("markdown-it-py", "mdurl")
+                   if name not in selected and distribution_files(name, installed) is None]
+        if all(distribution_files(name, args.dep_source) is not None for name in missing):
+            args.dep.extend(missing)
+    args._anki_sources = {}
+    args._anki_script = present_worker_script(args.workers, "archive.inventory")
+    if args._anki_script is not None:
+        if provider_repository is None:
+            raise ValueError("archive.inventory needs the repository containing its Anki reader")
+        for relative in ANKI_DONORS:
+            donor = provider_repository / relative
+            add(donor)
+            args._anki_sources[relative] = donor
+        if args.dep_source is not None and not in_place:
+            # The target can use a different Python minor than the build host.
+            native_zstd = subprocess.run([str(args.runtime / "python.exe"), "-I", "-B", "-c",
+                                          "from compression import zstd"], capture_output=True, timeout=30)
+            if native_zstd.returncode != 0:
+                name = "backports-zstd"
+                if name not in args.dep and distribution_files(name, args.runtime / "Lib/site-packages") is None:
+                    args.dep.append(name)
+    args._exchange_sources = {}
+    args._exchange_deps = []
+    if args._anki_sources and (args.workers / "document/worker_text.py").is_file():
+        args._exchange_sources = exchange_sources(provider_repository)
+        for donor in args._exchange_sources.values():
+            add(donor)
+        if not in_place:
+            args._exchange_deps = exchange_dependencies(args.runtime, args.dep)
+            for name in args._exchange_deps:
+                if args.dep_source is None or distribution_files(name, args.dep_source) is None:
+                    raise ValueError(f"knowledge exchange needs {name} in the bundled runtime or --dep-source")
+    args._course_sources = {}
+    args._course_script = present_worker_script(args.workers, "course.general")
+    if args._course_script is not None:
+        if provider_repository is None:
+            raise ValueError("course.general needs the repository containing its course contracts")
+        for relative in COURSE_DONORS:
+            donor = provider_repository / relative
+            add(donor)
+            args._course_sources[relative] = donor
+        if args.dep_source is not None and not in_place:
+            installed = args.runtime / "Lib/site-packages"
+            selected = {canonical_distribution_name(name) for name in args.dep}
+            for name in COURSE_DISTRIBUTIONS:
+                if name not in selected and distribution_files(name, installed) is None:
+                    args.dep.append(name)
     args._practice_plan = None
     practice_rows = practice_source_rows(provider_repository) if provider_repository is not None else None
     if practice_rows is not None:
@@ -1177,7 +1435,46 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
                 raise ValueError(f"OpenMAIC input identity mismatch: {relative}")
             selected[relative] = {"source": growth.plain(source), "identity": identity}
         args._openmaic_plan = {"files": selected, "node_sha256": node_sha}
-    args._detector_plan = detector_source_rows() if detector_route_present(args.workers) else None
+    args._lmstudio_plan = None
+    args._sdk_routes = None
+    if getattr(args, "lmstudio_sdk_dir", None) is not None:
+        if args._openmaic_plan is None:
+            raise ValueError("LM Studio SDK requires the selected app-local OpenMAIC Node runtime")
+        for name in ("worker_machine_answer.py", "worker_machine_fast_local.py",
+                     "worker_machine_bundled.py", "lmstudio_structured.mjs"):
+            if not (args.workers / "machine" / name).is_file():
+                raise ValueError(f"LM Studio SDK requires the machine worker member {name}")
+        if (args.workers / "machine/lmstudio-sdk").exists():
+            raise ValueError("LM Studio SDK output conflicts with the worker donor")
+        args._lmstudio_plan = lmstudio_sdk_plan(args.lmstudio_sdk_dir)
+        route_source = growth.plain(args.workers / "routes.json")
+        original = inputs.get(route_source)
+        if original is None or original["bytes"] > MAX_WORKER_ROUTES_BYTES:
+            raise ValueError("Bundled SDK requires a native worker route map")
+        with filesystem_path(route_source).open("rb") as incoming:
+            raw = incoming.read(original["bytes"] + 1)
+        if len(raw) != original["bytes"] or hashlib.sha256(raw).hexdigest() != original["sha256"]:
+            raise ValueError("Bundled SDK route map changed during planning")
+        if args._practice_plan is not None:
+            raw = args._practice_plan["routes_payload"]
+        worker_root = growth.plain(args.workers)
+        available = {source.relative_to(worker_root).as_posix() for source in inputs
+                     if source.is_relative_to(worker_root)}
+        if args._practice_plan is not None:
+            available.update(f"deeptutor/{name}" for name in args._practice_plan["files"])
+        document, profile_routes = runtime_resources.bundled_machine_routes(json.loads(raw), available)
+        payload = (json.dumps(document, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        if len(payload) > MAX_WORKER_ROUTES_BYTES:
+            raise ValueError("Bundled SDK route map exceeds size limit")
+        args._sdk_routes = {"routes_original": original, "routes_payload": payload, "profile_routes": profile_routes,
+                            "routes_source": route_source}
+        if args._practice_plan is not None:
+            args._practice_plan["routes_payload"] = payload
+        total += len(payload)
+        for source, identity in args._lmstudio_plan.values():
+            inputs[growth.plain(source)] = identity
+            total += identity["bytes"]
+    args._detector_plan = detector_source_rows() if present_worker_script(args.workers, "document.detect") else None
     if args._detector_plan is not None:
         for relative, identity in args._detector_plan.items():
             donor = DETECTOR_SOURCE / relative
@@ -1205,7 +1502,7 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
         validate_fixed_webview2(args.webview2_runtime.absolute(), args.webview2_manifest.absolute())
         tree(args.webview2_runtime, None)
         add(args.webview2_manifest)
-    for name in args.dep:
+    for name in [*args.dep, *args._exchange_deps]:
         if args.dep_source is None:
             raise ValueError("--dep requires --dep-source")
         reject_reparse(args.dep_source)
@@ -1265,6 +1562,8 @@ def main(argv: list[str] | None = None, *, _runtime_preparer=None, _runtime_envi
                         help="directory name under the ASR model root; defaults to the donor's own name")
     parser.add_argument("--asr-model-license",
                         help="licence text asserted for a donor whose upstream terms are not recognised by name")
+    parser.add_argument("--lmstudio-sdk-dir", type=Path,
+                        help="offline installation of the locked LM Studio JS SDK; reuses the selected OpenMAIC Node")
     parser.add_argument("--openmaic-node", type=Path,
                         help="explicit local Node executable for the optional OpenMAIC worker")
     parser.add_argument("--openmaic-node-sha256",
@@ -1317,7 +1616,7 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         verify_openmaic_plan(openmaic_plan)
     if practice_plan is not None and practice_source_rows(practice_plan["repository"]) != practice_plan["files"]:
         raise ValueError("private practice provider changed after planning")
-    if detector_route_present(args.workers) != (detector_plan is not None):
+    if (present_worker_script(args.workers, "document.detect") is not None) != (detector_plan is not None):
         raise ValueError("detector route changed after planning")
     if detector_plan is not None and detector_source_rows() != detector_plan:
         raise ValueError("detector donor changed after planning")
@@ -1406,10 +1705,19 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     app_local_webview2 = (stage_fixed_webview2(args.webview2_runtime.absolute(),
                          args.webview2_manifest.absolute(), root) if args.webview2_runtime else None)
     copy_tree(args.workers, root / "workers")
+    for relative, donor in args._course_sources.items():
+        destination = root / "workers/course/donors" / relative
+        filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)
+        growth.copy2(donor, destination)
     if practice_plan is not None:
         stage_practice_provider(root, practice_plan)
     if openmaic_plan is not None:
         stage_openmaic_provider(root, openmaic_plan)
+    lmstudio_plan = getattr(args, "_lmstudio_plan", None)
+    if lmstudio_plan is not None:
+        stage_lmstudio_sdk(root, lmstudio_plan)
+        if practice_plan is None:
+            write_planned_routes(root, args._sdk_routes)
     capability_manifest = stage_capability_manifest(root, args.external_root)
     # The transcript model travels with the runtime, which is already a bundle resource: an
     # installed machine needs no shared model library and no first-run download. When no donor
@@ -1440,6 +1748,10 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     # Without it the worker starts and then reports FileNotFoundError, which reads like
     # a broken worker instead of a missing component.
     (root / "shared").mkdir()
+    for relative, donor in args._anki_sources.items():
+        destination = root / relative
+        filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)
+        growth.copy2(donor, destination)
     growth.copy2(shared_donor, root / "shared" / "learning_scheduler.py")
     # Stateless document-check donors, staged from the same authority source tree.
     source_root = Path(__file__).resolve().parents[2]
@@ -1462,14 +1774,56 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         for name in args.dep:
             dependencies.append(copy_distribution(name, args.dep_source, site_packages))
 
+    if prepared_files is None and (root / SCHEDULER_WORKER_RELATIVE).is_file():
+        check = subprocess.run([str(root / "runtime/python.exe"), "-I", "-B", "-c",
+                                "from fsrs import Card, Rating, Scheduler, State"], cwd=root,
+                               capture_output=True, text=True, timeout=30)
+        if check.returncode:
+            raise ValueError("Bundled learning scheduler cannot load FSRS: " + check.stderr.strip()[-600:])
+
+    if (root / "workers" / DOCUMENT_CHECK_SCRIPT).is_file():
+        check = subprocess.run([str(root / "runtime/python.exe"), "-I", "-B", "-c", DOCUMENT_CHECK_PROBE],
+                               cwd=root, capture_output=True, text=True, timeout=45)
+        if check.returncode:
+            raise ValueError("Bundled document check cannot load its readers and model client: " + check.stderr.strip()[-600:])
+
+    exchange_packages = []
+    if args._exchange_sources:
+        exchange_packages = stage_exchange_client(root, args._exchange_sources, args._exchange_deps, args.dep_source)
+        check = subprocess.run([str(root / "runtime/python.exe"), "-I", "-B",
+                                str(root / "shared/exchange"), "--check-runtime"],
+                               cwd=root, capture_output=True, text=True, timeout=30)
+        if check.returncode:
+            raise ValueError("Bundled knowledge exchange cannot load its clients: " + check.stderr.strip()[-600:])
+
+    if args._anki_sources:
+        check = subprocess.run([str(root / "runtime/python.exe"), "-I", "-B",
+                                str(root / "workers" / args._anki_script), "--check-anki-runtime"],
+                               cwd=root, capture_output=True, text=True, timeout=30)
+        if check.returncode != 0 or check.stdout.strip() != "Anki reader ready":
+            raise ValueError("Anki archive reader cannot load its collection reader or Zstandard decoder. "
+                             "Provide --dep-source for the bundled Python version. " + check.stderr.strip()[-600:])
+    if args._course_sources:
+        course_check = subprocess.run(
+            [str(root / "runtime/python.exe"), "-I", "-B", str(root / "workers" / args._course_script),
+             "--check-runtime"], cwd=root, capture_output=True, text=True, timeout=30,
+        )
+        if course_check.returncode != 0 or course_check.stdout.strip() != "course.general ready":
+            raise ValueError("course.general cannot load its bundled course contracts and Pydantic. "
+                             "For a prebuilt interpreter, provide --dep-source for its Python version. "
+                             + course_check.stderr.strip()[-600:])
+
     profile = {
         "schema": PROFILE_SCHEMA,
         "python": "runtime/python.exe",
         "script": TEXT_WORKER_RELATIVE,
         "staging": "data/worker-staging",
     }
-    declared_routes = present_routes(root)
-    if practice_plan is not None:
+    if lmstudio_plan is not None:
+        declared_routes = args._sdk_routes["profile_routes"]
+    else:
+        declared_routes = present_routes(root)
+    if practice_plan is not None and lmstudio_plan is None:
         declared_routes.append({"capability": PRACTICE_CAPABILITY, "script": PRACTICE_SCRIPT})
         declared_routes.append(
             {"capability": QUESTION_TURN_CAPABILITY, "script": QUESTION_TURN_SCRIPT}
@@ -1514,9 +1868,10 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     for path in sorted(ordinary_path(p) for p in filesystem_path(root).rglob("*") if p.is_file()):
         relative = path.relative_to(root).as_posix()
         files[relative] = {"bytes": filesystem_path(path).stat().st_size, "sha256": sha256(path)}
-    if detector_plan is not None:
-        if detector_source_rows() != detector_plan or any(files.get(name) != row for name, row in detector_plan.items()):
-            raise ValueError("detector inputs or staged manifest inventory changed")
+    if detector_plan is not None and (
+        detector_source_rows() != detector_plan or any(files.get(name) != row for name, row in detector_plan.items())
+    ):
+        raise ValueError("detector inputs or staged manifest inventory changed")
     if practice_plan is not None:
         routes_payload = practice_plan["routes_payload"]
         routes_identity = {"bytes": len(routes_payload), "sha256": hashlib.sha256(routes_payload).hexdigest()}
@@ -1531,9 +1886,16 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         if any(files.get(f"{OPENMAIC_DIRECTORY}/{name}") != item["identity"]
                for name, item in openmaic_plan["files"].items()):
             raise ValueError("OpenMAIC staged manifest inventory changed")
+    if lmstudio_plan is not None and any(
+        files.get(f"{LMSTUDIO_DIRECTORY}/{name}") != identity
+        for name, (_, identity) in lmstudio_plan.items()
+    ):
+        raise ValueError("LM Studio SDK staged manifest inventory changed")
 
     manifest = {
         "schema": MANIFEST_SCHEMA,
+        "lmstudio_sdk": runtime_resources.lmstudio_sdk_manifest(lmstudio_plan is not None,
+                                                              automatic=lmstudio_plan is not None),
         "version": args.version,
         # Two identities, kept apart on purpose. The staging tool decides which
         # components exist, where they sit and which dependencies are copied, so
@@ -1582,6 +1944,11 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
              "note": asr_model.get("reason") or "shipped with the runtime; discovered by the transcribe worker"},
         ],
         "dependencies": dependencies,
+        "knowledge_exchange": {
+            "status": "INCLUDED" if args._exchange_sources else "NOT_INCLUDED",
+            "path": "shared/exchange" if args._exchange_sources else None,
+            "private_distributions": [p["name"] for p in exchange_packages],
+        },
         "deeptutor_practice_import": {
             "status": "INCLUDED" if practice_plan is not None else "NOT_INCLUDED",
             "protocol": "private one-shot; Core-controlled only",
@@ -1620,9 +1987,22 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
             "interpreter_binding": args._interpreter_binding,
             "run_root": _runtime_environment["ARCHEAXIS_RUN_ROOT"],
             "host_runtime_tree_copies": 1, "intermediate_runtime_tree_copies": 0}
+    runtime_resources.verify_lmstudio_sdk_contract(manifest, files)
     manifest_path = root / "backend-runtime-manifest.json"
     filesystem_path(manifest_path).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
                                               encoding="utf-8", newline="\n")
+    if lmstudio_plan is not None:
+        recorded = json.loads(filesystem_path(manifest_path).read_bytes())
+        sdk_routes = args._sdk_routes
+        payload = sdk_routes["routes_payload"]
+        planned = {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
+        if (growth.row(sdk_routes["routes_source"]) != sdk_routes["routes_original"]
+                or recorded["files"].get("workers/routes.json") != planned
+                or growth.row(root / "workers/routes.json") != planned
+                or growth.row(profile_path) != recorded["files"].get("worker-profile.json")
+                or recorded.get("lmstudio_sdk") != manifest["lmstudio_sdk"]):
+            raise ValueError("Bundled SDK final route declaration changed")
+        runtime_resources.verify_worker_contract(root, recorded["files"], recorded)
     if detector_plan is not None:
         recorded = json.loads(filesystem_path(manifest_path).read_text(encoding="utf-8"))
         if (any(recorded.get("files", {}).get(name) != row or growth.row(root / name) != row

@@ -7,7 +7,6 @@ import {getRecoveryStatus} from "../api/workspace";
 import {verifyCanonicalCore} from "../api/core";
 import type {WorkingRead,WorkingState} from "../presentation/coreWorkingState";
 import {layoutPresets} from "../workspace/WorkspaceController";
-import {findUiPage} from "../presentation/uiPages";
 
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call,verifyCanonicalCore:vi.fn().mockResolvedValue(undefined)}));
@@ -31,7 +30,18 @@ beforeEach(()=>{
 });
 afterEach(()=>{delete window.__TAURI__;vi.unstubAllGlobals();vi.restoreAllMocks();window.history.replaceState(null,"","#page=01");});
 async function start(hydrate=true){const view=render(<App/>);await waitFor(()=>expect(screen.getByLabelText("draft-01")).toBeVisible());if(hydrate){await act(async()=>resolveLayout(layoutReply()));await waitFor(()=>expect(screen.getByLabelText("draft-01")).toBeVisible());}return view;}
-async function page(id:string){fireEvent.click(document.querySelector<HTMLButtonElement>("#stitch-launchpad-toggle")!);const dialog=screen.getByRole("dialog",{name:"全部能力"});fireEvent.click(within(dialog).getByRole("button",{name:"全部页面"}));fireEvent.click(within(dialog).getByRole("button",{name:new RegExp(`^${findUiPage(id)!.label.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")} `)}));await waitFor(()=>expect(document.querySelector(".app-shell")).toHaveAttribute("data-cabin-page",id));}
+async function page(id:string){
+  const rail=screen.getByRole("navigation",{name:"工作区入口"});
+  const daily=rail.querySelector<HTMLButtonElement>(`button[data-page-id="${id}"]`);
+  if(daily) fireEvent.click(daily);
+  else {
+    fireEvent.click(within(rail).getByRole("button",{name:"全部页面，打开产品导航"}));
+    const dialog=screen.getByRole("dialog",{name:"产品导航"});
+    fireEvent.click(within(dialog).getByText("所有页面",{selector:"summary"}));
+    fireEvent.click(dialog.querySelector<HTMLButtonElement>(`.fusion-all-pages button[data-page-id="${id}"]`)!);
+  }
+  await waitFor(()=>expect(document.querySelector(".app-shell")).toHaveAttribute("data-cabin-page",id));
+}
 function tab(name:string){return screen.getByRole("tab",{name});}
 function select(name:string){tab(name).focus();fireEvent.keyDown(tab(name),{key:"Enter"});}
 function dirty(value:boolean){act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"dock-regression",dirty:value}})));}
@@ -113,18 +123,19 @@ it("explicit working recovery adopts its scene without overwriting a retained do
  await waitFor(()=>expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true"));expect(window.location.hash).toBe("#page=17");expect(object).toHaveAttribute("aria-label","draft-03");expect(object).toHaveValue("object A is not page17");
 });
 
-it("uses only the Stitch navigation even when a retired sidebar preference is saved", async()=>{
+it("uses the Fusion rail even when a retired sidebar preference is saved", async()=>{
  localStorage.setItem("aaos.navigation-appearance.v1","sidebar");await start();
- expect(screen.getByRole("navigation",{name:"应用菜单"})).toBeInTheDocument();
+ expect(screen.getByRole("navigation",{name:"工作区入口"})).toBeInTheDocument();
+ expect(screen.queryByRole("navigation",{name:"应用菜单"})).not.toBeInTheDocument();
  expect(document.querySelector(".navigation-sidebar")).toBeNull();expect(document.querySelector(".app-shell")).not.toHaveAttribute("data-navigation-appearance");
  await page("17");expect(screen.getByLabelText("draft-17")).toBeVisible();
  localStorage.removeItem("aaos.navigation-appearance.v1");
 });
-it("the new application dock uses the existing draft refusal guard without replacing the active view", async()=>{
- await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"retained through new Dock"}});dirty(true);
+it("the Fusion rail uses the existing draft refusal guard without replacing the active view", async()=>{
+ await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"retained through rail navigation"}});dirty(true);
  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
- fireEvent.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"知识"}));
- await waitFor(()=>expect(confirm).toHaveBeenCalledOnce());expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through new Dock");dirty(false);
+ fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
+ await waitFor(()=>expect(confirm).toHaveBeenCalledOnce());expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through rail navigation");dirty(false);
 });
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.

@@ -462,14 +462,17 @@ const pages=[...document.querySelectorAll('[aria-label="当前页面"][data-curr
 const drawer=visible(document.querySelector('button[aria-label="打开产品导航"]'));
 const sidebar=visible(document.querySelector('.navigation-sidebar'));
 const menu=visible(document.querySelector('nav.stitch-workspace-menu[aria-label="应用菜单"]'))&&visible(document.querySelector('nav.stitch-workspace-dock[aria-label="工作空间快捷导航"]'));
+const fused=document.querySelector('.app-shell[data-fusion-workspace]');
+const fusedRail=fused?.querySelector('nav.fusion-rail[aria-label="工作区入口"]');
 const identity=[...document.querySelectorAll('.stitch-page-identity[data-current-page-id]')].filter(visible);
-return {page:identity.length===1?identity[0].dataset.currentPageId:pages.length===1?pages[0].getAttribute('data-current-page-id'):null,
- mode:menu?'menu':drawer?'drawer':sidebar?'sidebar':null};
+const fusions=fused&&visible(fusedRail)?[...fused.querySelectorAll('main > [data-current-page-id]')].filter(visible):[];
+return {page:fusions.length===1?fusions[0].dataset.currentPageId:identity.length===1?identity[0].dataset.currentPageId:pages.length===1?pages[0].getAttribute('data-current-page-id'):null,
+ mode:visible(fusedRail)?'fusion':menu?'menu':drawer?'drawer':sidebar?'sidebar':null};
 """)
     if observed["page"] == page:
         return
-    assert observed["mode"] in {"menu", "drawer", "sidebar"}, "No visible product navigation"
-    if observed["mode"] == "menu":
+    assert observed["mode"] in {"fusion", "menu", "drawer", "sidebar"}, "No visible product navigation"
+    if observed["mode"] in {"fusion", "menu"}:
         ui.accept_navigation_alert = accept_navigation_alert
         ui.page(page, confirm_navigation=True)
         return
@@ -530,7 +533,7 @@ return {
   url,
   document_state: document.readyState,
   bridge_ready: typeof window.__TAURI__?.core?.invoke === 'function',
-  root_ready: !!document.querySelector('.app-shell[data-stitch-workspace]')
+  root_ready: !!document.querySelector('.app-shell[data-fusion-workspace],.app-shell[data-stitch-workspace]')
 };
 """
 
@@ -2181,8 +2184,8 @@ def main():
             )
             receipt.setdefault("launch_working_state_recovery", []).append(recovery)
             navigate_compatibility_space(js, wait, "library")
-        wait("const brand=document.querySelector('.stitch-brand img, .stitch-brand svg'),r=brand?.getBoundingClientRect(),decoded=!brand||brand.tagName.toLowerCase()!=='img'||(brand.complete&&brand.naturalWidth>0&&brand.naturalHeight>0);const images=[...document.images].filter(n=>[...n.getClientRects()].some(r=>r.width>0&&r.height>0)&&!n.closest('[hidden],[aria-hidden=\"true\"],[inert]')&&Array.from((function*(x){for(;x;x=x.parentElement)yield x;})(n)).every(x=>{const s=getComputedStyle(x);return s.display!=='none'&&s.visibility!=='hidden'&&s.visibility!=='collapse';}));return !!r&&r.width>0&&r.height>0&&decoded&&images.every(n=>n.complete&&n.naturalWidth>0&&n.naturalHeight>0)")
-        receipt.setdefault("brand_images", []).append(js("const brand=document.querySelector('.stitch-brand img, .stitch-brand svg'),r=brand.getBoundingClientRect();return {brand:{kind:brand.tagName.toLowerCase(),width:r.width,height:r.height},visibleImages:[...document.images].filter(n=>[...n.getClientRects()].some(r=>r.width>0&&r.height>0)&&!n.closest('[hidden],[aria-hidden=\"true\"],[inert]')&&Array.from((function*(x){for(;x;x=x.parentElement)yield x;})(n)).every(x=>{const s=getComputedStyle(x);return s.display!=='none'&&s.visibility!=='hidden'&&s.visibility!=='collapse';})).map(n=>({className:n.className,width:n.naturalWidth,height:n.naturalHeight}))}"))
+        wait("const brand=document.querySelector('.fusion-brand img, .stitch-brand img, .stitch-brand svg'),r=brand?.getBoundingClientRect(),decoded=!brand||brand.tagName.toLowerCase()!=='img'||(brand.complete&&brand.naturalWidth>0&&brand.naturalHeight>0);const images=[...document.images].filter(n=>[...n.getClientRects()].some(r=>r.width>0&&r.height>0)&&!n.closest('[hidden],[aria-hidden=\"true\"],[inert]')&&Array.from((function*(x){for(;x;x=x.parentElement)yield x;})(n)).every(x=>{const s=getComputedStyle(x);return s.display!=='none'&&s.visibility!=='hidden'&&s.visibility!=='collapse';}));return !!r&&r.width>0&&r.height>0&&decoded&&images.every(n=>n.complete&&n.naturalWidth>0&&n.naturalHeight>0)")
+        receipt.setdefault("brand_images", []).append(js("const brand=document.querySelector('.fusion-brand img, .stitch-brand img, .stitch-brand svg'),r=brand.getBoundingClientRect();return {brand:{kind:brand.tagName.toLowerCase(),width:r.width,height:r.height},visibleImages:[...document.images].filter(n=>[...n.getClientRects()].some(r=>r.width>0&&r.height>0)&&!n.closest('[hidden],[aria-hidden=\"true\"],[inert]')&&Array.from((function*(x){for(;x;x=x.parentElement)yield x;})(n)).every(x=>{const s=getComputedStyle(x);return s.display!=='none'&&s.visibility!=='hidden'&&s.visibility!=='collapse';})).map(n=>({className:n.className,width:n.naturalWidth,height:n.naturalHeight}))}"))
         receipt.setdefault("launches", []).append({"seconds":time.monotonic()-began,"capabilities":result["capabilities"],"user_data_folder":str(folder)})
         version = bridge("system_version")
         assert isinstance(version, dict)

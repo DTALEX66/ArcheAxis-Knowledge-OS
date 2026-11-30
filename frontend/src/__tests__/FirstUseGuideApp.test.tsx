@@ -6,11 +6,13 @@ import { resetRuntimeClient } from "../api/workspace";
 
 afterEach(() => { resetRuntimeClient(); localStorage.clear(); vi.unstubAllGlobals(); history.replaceState(null, "", "/"); });
 
-it("integrates first-use guidance with guarded application routes and the persistent menu entry", async () => {
+it("keeps the default workspace visible and opens guarded first-use routes from the persistent guide entry", async () => {
   localStorage.clear(); history.replaceState(null, "", "/#page=01");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) }));
   render(<App/>);
-  expect(await screen.findByRole("dialog", { name: "首次使用引导" })).toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "首次使用引导" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "使用引导" }));
+  expect(screen.getByRole("dialog", { name: "首次使用引导" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "暂时跳过，暂停并关闭首次使用引导" }));
   expect(screen.queryByRole("dialog", { name: "首次使用引导" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "使用引导" }));

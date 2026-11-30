@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { coreCommand } from "../api/core";
-import type { DocumentDto } from "../api/generated/core-contract";
+import type { DocumentDto, LearningItemsDto } from "../api/generated/core-contract";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { templateRequirementPresentation } from "../presentation/templateCapabilities";
 import { compactIdentity, displayTitle } from "../presentation/display";
+import { learningTitle } from "../presentation/learningTitle";
 import { DISCIPLINES, TEMPLATES } from "./disciplines";
 import { resolveTemplateRequirements, templateDefinition, type CapabilityRead, type LiveCapabilityRow } from "./capabilityRequirements";
 import { backlinks, binding, collection, executeTemplateWrite, loadTemplateDocuments, prepareTemplateCreate, prepareTemplateSave, readTemplateWrite, readableBinding, resolveReference, type TemplateBinding, type TemplateWriteAttempt } from "./bindings";
@@ -63,6 +64,49 @@ export function TemplateLauncher({onOpen,onDirtyChange,onOpenCapability}:{onOpen
     {open?<TemplateWorkspace onOpen={onOpen} onOpenCapability={onOpenCapability} onDirtyChange={value=>{dirty.current=value;onDirtyChange?.(value);}}/>:null}
   </details>;
 }
+
+function LearningItemChooser({value, disabled, onChange}: {
+  value: string | null; disabled: boolean; onChange: (key: string | null) => void;
+}) {
+  const [queue, setQueue] = useState<
+    {state: "loading" | "failed"} | {state: "ready"; items: LearningItemsDto["items"]}
+  >({state: "loading"});
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setQueue({state: "loading"});
+    coreCommand<LearningItemsDto>("learning_items").then(result => {
+      if (!Array.isArray(result.items) || result.count !== result.items.length
+          || result.items.some(item => typeof item?.item_key !== "string" || !item.item_key.trim())
+          || new Set(result.items.map(item => item.item_key)).size !== result.items.length) {
+        throw new Error("学习队列身份无法核对");
+      }
+      if (live) setQueue({state: "ready", items: result.items});
+    }).catch(() => { if (live) setQueue({state: "failed"}); });
+    return () => { live = false; };
+  }, [revision]);
+  const items = queue.state === "ready" ? queue.items : [];
+  const options = items.map(item => ({key: item.item_key, title: learningTitle(item.display_title, "学习项目（标题尚未核对）")}));
+  const titleCounts = new Map<string, number>();
+  for (const {title} of options) titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
+  return <>
+    <label>从学习队列选择<select value={value ?? ""} disabled={disabled || queue.state !== "ready"}
+      onChange={event => onChange(event.target.value || null)}>
+      <option value="">不关联学习项</option>
+      {value && !items.some(item => item.item_key === value) && <option value={value} disabled>当前关联 · {compactIdentity(value)}</option>}
+      {options.map(({key, title}) => <option key={key} value={key}>
+        {title}{(titleCounts.get(title) ?? 0) > 1 ? ` · ${compactIdentity(key)}` : ""}
+      </option>)}
+    </select></label>
+    {queue.state === "loading" && <p>正在读取学习队列…</p>}
+    {queue.state === "failed" && <p>学习队列读取失败。<button type="button" disabled={disabled} onClick={() => setRevision(n => n + 1)}>重试读取学习队列</button></p>}
+    {queue.state === "ready" && !items.length && <p>学习队列暂无可关联项目。</p>}
+    <details><summary>手动输入学习项编号</summary>
+      <label>关联学习项<input disabled={disabled} value={value ?? ""} onChange={event => onChange(event.target.value || null)}/></label>
+    </details>
+  </>;
+}
+
 export function TemplateWorkspace({onOpen,onDirtyChange,onOpenCapability}:{onOpen:(id:string)=>void;onDirtyChange?:(value:boolean)=>void;onOpenCapability?:(id:string)=>void}) {
   const [documents,setDocuments]=useState<DocumentDto[]>([]);
   const [titleFilter,setTitleFilter]=useState("");
@@ -186,7 +230,9 @@ export function TemplateWorkspace({onOpen,onDirtyChange,onOpenCapability}:{onOpe
       <h3 ref={editorHeadingRef} tabIndex={-1}>{selected.title}</h3><button disabled={busy||uncertain} onClick={()=>openDocument(selected.document_id)}>打开真实文档与正文</button>
       <p>{pack.activity}；评价：{pack.evaluation}。普通笔记与假设允许保存，复习间隔不证明实操掌握。</p>
       {Array.from(new Set(["status",...pack.fields,...Object.keys(draft.definition?.snapshot.fields??{}),...Object.keys(draft.fields)])).map(field=><label key={field}>{field}<input disabled={busy} value={draft.fields[field]??""} onChange={event=>change({...draft,fields:{...draft.fields,[field]:event.target.value}})}/></label>)}
-      <label>关联学习项<input disabled={busy} value={draft.learning_item_key??""} onChange={event=>change({...draft,learning_item_key:event.target.value||null})}/></label>
+      {draft.template_id === "T3" ? <LearningItemChooser key={selected.document_id} value={draft.learning_item_key}
+        disabled={busy || uncertain || !documentLease.canWrite} onChange={key => change({...draft, learning_item_key: key})}/>
+        : <label>关联学习项<input disabled={busy} value={draft.learning_item_key??""} onChange={event=>change({...draft,learning_item_key:event.target.value||null})}/></label>}
       <button disabled={busy||uncertain||!documentLease.canWrite||!dirty.current} onClick={()=>void action(save)}>保存模板属性与关系</button>
       {unreadable?<p>集合刷新未完成；保留此前文档，当前数量与关系未知。</p>:<p>当前学科集合 {currentCollection.members.length} 个对象，{currentCollection.relations} 条关系；{Object.entries(currentCollection.statuses).map(([state,count])=>`${state}：${count}`).join("；")}</p>}
       <label>关系目标<select value={target} disabled={busy} onChange={event=>setTarget(event.target.value)}><option value="">选择已有文档</option>{documents.map((d,index)=><option key={d.document_id} value={d.document_id}>{displayTitle(d.title)} · 文档 {index+1} · {compactIdentity(d.document_id)}</option>)}</select></label>

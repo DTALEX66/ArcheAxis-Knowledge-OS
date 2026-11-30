@@ -100,6 +100,28 @@ fn teaching_drafts_reopen_as_inert_input_with_page_object_cas_and_utf8_boundarie
 }
 
 #[test]
+fn practice_feedback_draft_reopens_on_its_originating_requirement_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("practice-feedback.sqlite");
+    let mut conn = fixture(&path);
+    let initial = ui_state::read(&mut conn).unwrap();
+    let mut feedback = teaching_draft("08", None, "下次请记录教程版本选择的理由。");
+    feedback.form.purpose = "外部实践 · 反馈文字实践记录".into();
+    let mut write = request(&initial, "document");
+    write.state.page_id = Some("08".into());
+    write
+        .state
+        .teaching_drafts
+        .insert("08:".into(), feedback.clone());
+    ui_state::write(&mut conn, write).unwrap();
+    drop(conn);
+
+    let reopened = ui_state::read(&mut fixture(&path)).unwrap();
+    let state: State = serde_json::from_value(reopened["state"].clone()).unwrap();
+    assert_eq!(state.teaching_drafts["08:"], feedback);
+}
+
+#[test]
 fn frozen_teaching_draft_requires_exact_saved_record_before_clearance() {
     let dir = tempfile::tempdir().unwrap();
     let mut conn = fixture(&dir.path().join("teaching-frozen.sqlite"));

@@ -894,6 +894,115 @@ def test_output_format_unsupported_protocol_does_not_send(monkeypatch):
         machine._call({"protocol": "ollama", "base": "http://127.0.0.1:1"}, "fixture", "synthetic", 1, 2048, _output_format())
 
 
+def test_staged_structured_sdk_keeps_model_identity_and_transport_receipt(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(machine, "__file__", str(tmp_path / "worker_machine_answer.py"))
+    (tmp_path / "lmstudio-structured-runtime.json").write_text(json.dumps({
+        "schema": "archeaxis.lmstudio-structured-runtime/v1", "model": "local-test", "node": sys.executable
+    }), encoding="utf-8")
+    endpoint = {"base": machine.OPENAI_BASE, "protocol": "openai", "model": "local-test"}
+    monkeypatch.setattr(machine, "_endpoint", lambda: endpoint)
+    fmt = _output_format()
+    transport = {"protocol": "lmstudio-sdk", "endpoint": "ws://127.0.0.1:1234", "reasoning_tokens": 1536}
+    def run(argv, **options):
+        request = json.loads(options["input"])
+        assert request["schema"] == machine.normalize_response_format(fmt)["json_schema"]["schema"]
+        assert request["model"] == "local-test"
+        assert "synthetic" in request["prompt"] and argv[0] == sys.executable
+        return SimpleNamespace(stdout=json.dumps({"model":"local-test", "answer":'{"writer":"author","frozen":false}',
+            "reasoning_seen":True, "finish":"stop", "usage":{"output_tokens":43}, "transport":transport}).encode())
+    monkeypatch.setattr(machine.subprocess, "run", run)
+    result = machine.answer("synthetic", "fixed question", model="local-test", response_format=fmt)
+    assert result["format_validation"] == "VALID" and result["protocol"] == transport["protocol"]
+    assert result["structured_transport"] == result["loss_receipt"]["params"]["structured_transport"] == transport
+    assert result["observed_model"] == "local-test" and result["usage"] == {"output_tokens":43}
+    assert machine._structured_sdk(endpoint, "a-different-model", "unused", 20, 2048, fmt) is None
+
+
+def test_staged_sdk_deadline_surfaces_as_model_timeout(monkeypatch, tmp_path):
+    import sys
+    monkeypatch.setattr(machine, "__file__", str(tmp_path / "worker_machine_answer.py"))
+    (tmp_path / "lmstudio-structured-runtime.json").write_text(json.dumps({
+        "schema":"archeaxis.lmstudio-structured-runtime/v1","model":"local-test","node":sys.executable
+    }), encoding="utf-8")
+    monkeypatch.setattr(machine, "_endpoint", lambda: {"base":machine.OPENAI_BASE,"protocol":"openai","model":"local-test"})
+    def timed_out(argv, **options):
+        raise machine.subprocess.CalledProcessError(124, argv)
+    monkeypatch.setattr(machine.subprocess, "run", timed_out)
+    with pytest.raises(machine.ModelCallTimeout):
+        machine.answer("synthetic", "fixed question", model="local-test", response_format=_output_format())
+
+
+@pytest.mark.parametrize("profile", [True, "auto"])
+def test_packaged_fast_local_selects_kit_node_for_only_the_registered_structured_model(tmp_path, monkeypatch, profile):
+    from types import SimpleNamespace
+
+    directory = tmp_path / "workers/machine"
+    directory.mkdir(parents=True)
+    backend = tmp_path / "installed"
+    node = backend / "workers/openmaic/node.exe"
+    node.parent.mkdir(parents=True)
+    node.touch()
+    monkeypatch.setattr(machine.sys, "executable", str(backend / "runtime/python.exe"))
+    monkeypatch.setattr(machine, "__file__", str(directory / "worker_machine_answer.py"))
+    monkeypatch.setattr(machine, "PACKAGED_FAST_LOCAL", profile, raising=False)
+    monkeypatch.setattr(machine, "local_urlopen", lambda *a, **k: pytest.fail("selected structured call downgraded to HTTP"))
+    endpoint = {"base": machine.OPENAI_BASE, "protocol": "openai", "model": "aaos-fast-4b"}
+    monkeypatch.setattr(machine, "_endpoint", lambda: endpoint)
+    transport = {"protocol": "lmstudio-sdk", "endpoint": "ws://127.0.0.1:1234", "reasoning_tokens": 1536}
+
+    def run(argv, **options):
+        assert argv == [str(node), str(directory / "lmstudio_structured.mjs"), "--packaged-fast-local"]
+        request = json.loads(options["input"])
+        assert request["model"] == "aaos-fast-4b"
+        assert request["max_tokens"] == 2048 and "runtime" not in request
+        return SimpleNamespace(stdout=json.dumps({"model": "aaos-fast-4b", "answer": '{"writer":"author","frozen":false}',
+                                  "reasoning_seen": True, "finish": "stop", "usage": {}, "transport": transport}).encode())
+
+    monkeypatch.setattr(machine.subprocess, "run", run)
+    fmt = _output_format()
+    result = machine.answer("synthetic", "fixed question", model="aaos-fast-4b", response_format=fmt)
+    assert result["format_validation"] == "VALID" and result["structured_transport"] == transport
+    assert machine._structured_sdk(endpoint, "another-model", "unused", 20, 2048, fmt) is None
+    if profile is True:
+        with pytest.raises(ValueError, match="local LM Studio endpoint"):
+            machine._structured_sdk({**endpoint, "base": "http://127.0.0.1:1/v1"}, "aaos-fast-4b", "unused", 20, 2048, fmt)
+    node.unlink()
+    with pytest.raises(machine.ModelCallFailure):
+        machine.answer("synthetic", "fixed question", model="aaos-fast-4b", response_format=fmt)
+
+
+@pytest.mark.parametrize(("base", "model", "structured"), [
+    ("http://127.0.0.1:4321/v1", "aaos-fast-4b", True),
+    (machine.OPENAI_BASE, "another-model", True),
+    (machine.OPENAI_BASE, "aaos-fast-4b", False),
+])
+def test_packaged_sdk_keeps_generic_local_http_requests(monkeypatch, base, model, structured):
+    import io
+
+    endpoint = {"protocol": "openai", "base": base, "model": model}
+    monkeypatch.setattr(machine, "_endpoint", lambda: endpoint)
+    monkeypatch.setattr(machine, "PACKAGED_FAST_LOCAL", "auto", raising=False)
+    monkeypatch.setattr(machine.subprocess, "run", lambda *a, **k: pytest.fail("unexpected SDK request"))
+    sent = []
+    def respond(request, timeout):
+        sent.append((request.full_url, json.loads(request.data)))
+        answer = '{"writer":"author","frozen":false}' if structured else "author"
+        return io.BytesIO(json.dumps({"model": model, "choices": [{"finish_reason": "stop",
+                          "message": {"content": answer}}]}).encode())
+
+    monkeypatch.setattr(machine, "local_urlopen", respond)
+    fmt = _output_format() if structured else None
+    result = machine.answer("synthetic", "fixed question", model=model, response_format=fmt)
+    assert len(sent) == 1
+    url, payload = sent[0]
+    assert url == f"{base}/chat/completions" and payload["model"] == model
+    assert payload.get("response_format") == (machine.normalize_response_format(fmt) if structured else None)
+    assert result["protocol"] == "openai" and "structured_transport" not in result
+
+
 def test_output_format_cli_reads_exact_staged_format_and_preserves_receipt(monkeypatch, tmp_path, capsys):
     source = tmp_path / "context.txt"
     source.write_text("synthetic", encoding="utf-8")

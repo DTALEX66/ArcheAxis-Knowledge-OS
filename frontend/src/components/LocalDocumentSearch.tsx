@@ -4,7 +4,10 @@ import type { DocumentSearchDto, SearchDto } from "../api/generated/core-contrac
 import { coreFailureReason } from "../presentation/labels";
 
 /** Explicit local Core text search, independent of AI/provider availability. */
-export function LocalDocumentSearch({ onOpenDocument }: { onOpenDocument?: (id: string) => void }) {
+export function LocalDocumentSearch({ onOpenDocument, onOpenResult }: {
+  onOpenDocument?: (id: string) => void;
+  onOpenResult?: (result: DocumentSearchDto) => void;
+}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<DocumentSearchDto[]>([]);
   const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function LocalDocumentSearch({ onOpenDocument }: { onOpenDocument?: (id: 
     {failure ? <p role="alert">{failure}</p> : null}
     {searchedQuery !== null ? <p role="status">“{searchedQuery}” · {results.length} 个文档结果{results.length === 20 ? "（达到本次上限，可缩小搜索范围）" : ""}</p> : null}
     <ul aria-label="本地文档搜索结果">{results.map(row => <li key={row.document_id}>
-      <button disabled={!onOpenDocument} onClick={() => onOpenDocument?.(row.document_id)}>{row.title} · v{row.version}</button>
+      <button disabled={!onOpenResult && !onOpenDocument} onClick={() => onOpenResult ? onOpenResult(row) : onOpenDocument?.(row.document_id)}>{row.title} · v{row.version}</button>
       <p>{row.head}</p><small>文档 {row.document_id} · {row.source_id ? `来源 ${row.source_id}` : "原创文档"}</small>
     </li>)}</ul>
   </section>;

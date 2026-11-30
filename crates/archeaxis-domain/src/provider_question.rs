@@ -7,6 +7,7 @@
 use crate::{
     document::{self, Error},
     provider_material_grant::{self as grant, Snapshot},
+    provider_question_turn::question_reply_body,
     ui_state,
 };
 use archeaxis_store_sqlite::{authorization_fence, raw_objects};
@@ -40,14 +41,14 @@ struct Candidate {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Question {
-    question_id: String,
-    question: String,
-    question_type: String,
-    options: BTreeMap<String, String>,
-    correct_answer: String,
+pub(crate) struct Question {
+    pub(crate) question_id: String,
+    pub(crate) question: String,
+    pub(crate) question_type: String,
+    pub(crate) options: BTreeMap<String, String>,
+    pub(crate) correct_answer: String,
     #[serde(default)]
-    explanation: String,
+    pub(crate) explanation: String,
 }
 
 fn text(value: &str, max: usize, nonblank: bool) -> bool {
@@ -459,13 +460,7 @@ pub fn finish_practice_import(
     )
 }
 
-/// Produce a learner-facing view. No material, answer key, explanation,
-/// client-claimed provider identity or grant is sent to a worker here.
-///
-/// When import provenance exists, a portable document remains historical even
-/// if the destination has the same local ID. Missing provenance is unverified,
-/// not proof of local origin; neither state grants provider access.
-pub fn read_view(conn: &Connection, question_document: &Snapshot) -> Result<Value, Error> {
+fn read_candidate(conn: &Connection, question_document: &Snapshot) -> Result<Candidate, Error> {
     if !grant::valid_snapshot_shape(question_document) {
         return Err(Error::Invalid("invalid question document snapshot"));
     }
@@ -485,6 +480,27 @@ pub fn read_view(conn: &Connection, question_document: &Snapshot) -> Result<Valu
     )
     .map_err(|_| Error::Invalid("invalid question candidate fields"))?;
     validate(&candidate, question_document)?;
+    Ok(candidate)
+}
+
+/// The full question is used only by the human-selected offline scene builder.
+pub(crate) fn classroom_question(
+    conn: &Connection,
+    question_document: &Snapshot,
+) -> Result<Question, Error> {
+    let candidate = read_candidate(conn, question_document)?;
+    grant::assert_material(conn, &candidate.source_material)?;
+    Ok(candidate.question)
+}
+
+/// Produce a learner-facing view. No material, answer key, explanation,
+/// client-claimed provider identity or grant is sent to a worker here.
+///
+/// When import provenance exists, a portable document remains historical even
+/// if the destination has the same local ID. Missing provenance is unverified,
+/// not proof of local origin; neither state grants provider access.
+pub fn read_view(conn: &Connection, question_document: &Snapshot) -> Result<Value, Error> {
+    let candidate = read_candidate(conn, question_document)?;
 
     // The import provenance is attached to version 1; later ordinary saves do
     // not erase it. Its absence cannot establish that the origin is local.
@@ -579,19 +595,7 @@ pub(crate) fn grading_question(
         question_id,
         question_version,
     )?;
-    let snapshot = document::read_verified(
-        conn,
-        &question_document.document_id,
-        Some(question_document.version),
-    )?;
-    let candidate: Candidate = serde_json::from_value(
-        snapshot["editor_json"]["attrs"]
-            .get(NAMESPACE)
-            .cloned()
-            .ok_or(Error::Invalid("question candidate missing"))?,
-    )
-    .map_err(|_| Error::Invalid("invalid question candidate fields"))?;
-    validate(&candidate, question_document)?;
+    let candidate = read_candidate(conn, question_document)?;
     Ok(json!({"question_type":candidate.question.question_type,
         "options":candidate.question.options,"correct_answer":candidate.question.correct_answer}))
 }
@@ -719,8 +723,10 @@ fn accept_receipt(conn: &Connection, snapshot: &Snapshot, document: Value) -> Va
 /// candidate contract keeps only the visible question, so the explanation has
 /// to come from the stored model reply rather than from the admitted fields.
 fn staged_model_explanation(staged: &Value) -> Option<String> {
-    let content = staged["model_reply"]["content"].as_str()?;
-    let parsed: Value = serde_json::from_str(content).ok()?;
+    let reply = &staged["model_reply"];
+    let content = reply["content"].as_str()?;
+    let body = question_reply_body(content, reply["finish_reason"].as_str());
+    let parsed: Value = serde_json::from_str(body).ok()?;
     let text = parsed["explanation"].as_str()?;
     (!text.trim().is_empty() && text.len() <= MAX_ACCEPT_TEXT && !text.contains('\0'))
         .then(|| text.to_owned())

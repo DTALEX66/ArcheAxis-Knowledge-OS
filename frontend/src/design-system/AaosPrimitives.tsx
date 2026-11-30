@@ -54,14 +54,15 @@ type DialogProps = {
   contentClassName?: string;
   onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: (event: Event) => void;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
 };
 
-export function AaosDialog({ role = "dialog", title, description, trigger, children, open, onOpenChange, overlayClassName, contentClassName, onOpenAutoFocus, onCloseAutoFocus }: DialogProps) {
+export function AaosDialog({ role = "dialog", title, description, trigger, children, open, onOpenChange, overlayClassName, contentClassName, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown }: DialogProps) {
   return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
     {trigger ? <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger> : null}
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={classes("aaos-dialog-overlay", overlayClassName)} />
-      <DialogPrimitive.Content role={role} className={classes("aaos-dialog-content", contentClassName)} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogPrimitive.Content role={role} className={classes("aaos-dialog-content", contentClassName)} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onEscapeKeyDown={onEscapeKeyDown}>
         <DialogPrimitive.Title className="aaos-dialog-title">{title}</DialogPrimitive.Title>
         <DialogPrimitive.Description className="aaos-help">{description}</DialogPrimitive.Description>
         {children}

@@ -1,13 +1,13 @@
 //! Original-CAS link adapter into existing versioned Document relations.
 //! No vault registry, filesystem walk, knowledge admission or worker execution.
 use crate::{
-    document, ingest_batches as batches,
+    canvas_export, document, ingest_batches as batches,
     object_reference::{self, Reference},
     research, vault,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -96,6 +96,7 @@ fn bound_member(
     source: &str,
     revision: &str,
     total: &mut usize,
+    origin: bool,
 ) -> Result<batches::StoredMember, Error> {
     let member = batches::executable_member(conn, batch, ordinal).map_err(batch_error)?;
     if member.source_id.as_deref() != Some(source) || member.revision.as_deref() != Some(revision) {
@@ -129,7 +130,7 @@ fn bound_member(
     }
     // Raw Markdown can be consumed without scheduling a worker. An existing
     // note conversion must not be pending/failed or bound to another source.
-    if note(&member.path) {
+    if note(&member.path) || (origin && member.path.to_ascii_lowercase().ends_with(".canvas")) {
         if let Some(job) = &member.job_id {
             let row: Option<(String, String)> = conn
                 .query_row(
@@ -171,6 +172,26 @@ fn bound_document(
         ));
     }
     Ok(doc)
+}
+
+struct CanvasFileNode {
+    id: String,
+    has_subpath: bool,
+}
+
+fn canvas_fragment(subpath: &str) -> Option<(&str, bool)> {
+    let fragment = subpath.strip_prefix('#')?;
+    if let Some(block) = fragment.strip_prefix('^') {
+        return (!block.is_empty()
+            && block
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'))
+        .then_some((block, true));
+    }
+    (!fragment.trim().is_empty()
+        && !fragment.contains('#')
+        && !fragment.chars().any(char::is_control))
+    .then_some((fragment, false))
 }
 
 fn normalized(base: &str, target: &str) -> Option<String> {
@@ -217,6 +238,24 @@ fn resolve(
     }
     if target.contains(':') || target.starts_with("//") {
         return Err("external_reference_not_followed");
+    }
+    if link.syntax == "canvas_file" {
+        if normalized("", target).as_deref() != Some(target.as_str()) {
+            return Err("unsafe_or_unsupported_target");
+        }
+        let folded = target.to_lowercase();
+        let mut matches = paths
+            .iter()
+            .filter(|(_, path)| path.to_lowercase() == folded);
+        let (ordinal, path) = matches.next().ok_or("missing_target")?;
+        if matches.next().is_some() {
+            return Err("ambiguous_target");
+        }
+        return if path == target {
+            Ok(*ordinal)
+        } else {
+            Err("missing_target")
+        };
     }
     let parent = source_path.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
     let relative = normalized(parent, target).ok_or("unsafe_or_unsupported_target")?;
@@ -284,9 +323,13 @@ pub fn apply(
         &input.source_id,
         &input.source_revision,
         &mut total,
+        true,
     )?;
-    if !note(&member.path) || member.byte_length > 256 * 1024 {
-        return Err(Error::Invalid("bounded original Markdown member required"));
+    let canvas = member.path.to_ascii_lowercase().ends_with(".canvas");
+    if (!note(&member.path) && !canvas) || member.byte_length > 256 * 1024 {
+        return Err(Error::Invalid(
+            "bounded original Markdown or Canvas member required",
+        ));
     }
     let current = document::read(&tx, &input.document_id, None)?;
     if current["version"] != input.expected_version {
@@ -304,8 +347,56 @@ pub fn apply(
     )?;
     let bytes =
         archeaxis_store_sqlite::raw_objects::read_bounded(&tx, &input.source_revision, 256 * 1024)?;
-    let markdown = std::str::from_utf8(&bytes)
-        .map_err(|_| Error::Invalid("original Markdown must be UTF-8"))?;
+    let links: Vec<(vault::Link, Option<CanvasFileNode>)> = if canvas {
+        let original =
+            serde_json::from_slice(bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&bytes))
+                .map_err(|_| Error::Invalid("original Canvas must be JSON"))?;
+        let canvas = canvas_export::rebuild(original, &current["editor_json"])?;
+        canvas["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|node| node["type"] == "file")
+            .map(|node| {
+                // rebuild validated the complete structure and every file and ID.
+                let id = node["id"].as_str().unwrap();
+                if id.len() > 1024 {
+                    return Err(Error::Invalid("Canvas node ID exceeds receipt budget"));
+                }
+                let target = node["file"].as_str().unwrap();
+                let subpath = node["subpath"].as_str();
+                if subpath.is_some_and(|value| value.len() > 1024) {
+                    return Err(Error::Invalid("Canvas subpath exceeds receipt budget"));
+                }
+                let fragment = if note(target) {
+                    subpath.and_then(canvas_fragment)
+                } else {
+                    None
+                };
+                Ok((
+                    vault::Link {
+                        embed: false,
+                        target: target.to_owned(),
+                        label: None,
+                        fragment: fragment.map(|(text, _)| text.to_owned()),
+                        fragment_is_block: fragment.is_some_and(|(_, is_block)| is_block),
+                        syntax: "canvas_file",
+                    },
+                    Some(CanvasFileNode {
+                        id: id.to_owned(),
+                        has_subpath: subpath.is_some(),
+                    }),
+                ))
+            })
+            .collect::<Result<_, Error>>()?
+    } else {
+        let markdown = std::str::from_utf8(&bytes)
+            .map_err(|_| Error::Invalid("original Markdown must be UTF-8"))?;
+        vault::links_with_external(markdown)
+            .into_iter()
+            .map(|link| (link, None))
+            .collect()
+    };
     let mut targets = BTreeMap::new();
     for target in &input.targets {
         if targets.contains_key(&target.ordinal) {
@@ -318,6 +409,7 @@ pub fn apply(
             &target.source_id,
             &target.source_revision,
             &mut total,
+            false,
         )?;
         if let Some(binding) = &target.document {
             bound_document(&tx, binding, &target.source_id, &target.source_revision)?;
@@ -331,7 +423,6 @@ pub fn apply(
         })?
         .collect::<Result<BTreeMap<_, _>, _>>()?
     };
-    let links = vault::links_with_external(markdown);
     if links.len() > 256 {
         return Err(Error::Invalid(
             "original link count exceeds relation budget",
@@ -342,7 +433,7 @@ pub fn apply(
     // canonical block is a human mapping, not an automatic fidelity claim.
     let mut fragments = BTreeMap::new();
     for binding in &input.fragment_bindings {
-        let link = links
+        let (link, _) = links
             .get(binding.link_ordinal)
             .ok_or(Error::Invalid("fragment link ordinal is absent"))?;
         if binding.fragment.is_empty()
@@ -407,7 +498,7 @@ pub fn apply(
     let mut added = 0;
     let mut updated = 0;
     let mut seen_ids = BTreeSet::new();
-    for (index, link) in links.iter().enumerate() {
+    for (index, (link, canvas_node)) in links.iter().enumerate() {
         if link.target.len() > 1024
             || link.label.as_ref().is_some_and(|v| v.len() > 1024)
             || link.fragment.as_ref().is_some_and(|v| v.len() > 1024)
@@ -417,6 +508,9 @@ pub fn apply(
             ));
         }
         let mut report = json!({"ordinal":index,"target":link.target,"label":link.label,"syntax":link.syntax,"embed":link.embed,"fragment":link.fragment,"fragment_is_block":link.fragment_is_block,"status":"unresolved","reason":null,"relation_id":null,"target_ordinal":null});
+        if let Some(node) = canvas_node {
+            report["canvas_node_id"] = json!(node.id);
+        }
         let target_ordinal = match resolve(link, &member.path, &paths) {
             Ok(id) => id,
             Err(reason) => {
@@ -426,7 +520,9 @@ pub fn apply(
             }
         };
         report["target_ordinal"] = json!(target_ordinal);
-        if link.fragment.is_some() && !fragments.contains_key(&index) {
+        let has_fragment =
+            link.fragment.is_some() || canvas_node.as_ref().is_some_and(|node| node.has_subpath);
+        if has_fragment && !fragments.contains_key(&index) {
             report["reason"] = json!("fragment_resolution_not_supported");
             reports.push(report);
             continue;
@@ -455,23 +551,36 @@ pub fn apply(
                 sha256: target.source_revision.clone(),
             }
         };
-        let id = format!(
-            "ingest_{}",
-            digest(
-                format!(
-                    "{batch}|{ordinal}|{}|{}|{index}",
-                    input.source_id, input.source_revision
+        let id = if let Some(node) = canvas_node {
+            // A saved Canvas reader can reconstruct this key from the immutable original.
+            let identity = serde_json::to_vec(&(&input.source_revision, &node.id))
+                .map_err(|_| Error::Invalid("invalid Canvas node identity"))?;
+            format!("canvas_file_{}", digest(&identity))
+        } else {
+            format!(
+                "ingest_{}",
+                digest(
+                    format!(
+                        "{batch}|{ordinal}|{}|{}|{index}",
+                        input.source_id, input.source_revision
+                    )
+                    .as_bytes()
                 )
-                .as_bytes()
             )
-        );
+        };
         if !seen_ids.insert(id.clone()) {
             return Err(Error::Invalid("duplicate generated relation identity"));
         }
         let label = format!(
             "Original CAS {} · {}{}{}{}",
             input.source_revision,
-            if link.embed { "embed: " } else { "link: " },
+            if canvas {
+                "Canvas file: "
+            } else if link.embed {
+                "embed: "
+            } else {
+                "link: "
+            },
             link.target,
             link.fragment
                 .as_ref()
@@ -547,9 +656,9 @@ pub fn apply(
     }
     let saved = document::read(&tx, &input.document_id, None)?;
     let receipt = json!({"schema":"archeaxis.ingest-relations/v1","workspace_id":input.workspace_id,"restore_epoch":input.restore_epoch,"batch_id":batch,"ordinal":ordinal,
-        "input_kind":"immutable_original_markdown","source_id":input.source_id,"source_revision":input.source_revision,"relative_path":member.path,
+        "input_kind":if canvas {"immutable_original_canvas"} else {"immutable_original_markdown"},"source_id":input.source_id,"source_revision":input.source_revision,"relative_path":member.path,
         "document":saved,"added_relations":added,"updated_relations":updated,"links":reports,
-        "loss":["original_source_links_not_current_document_body","markdown_subset_not_full_vault_compatibility","no_worker_conversion_or_knowledge_admission"]});
+        "loss":["original_source_links_not_current_document_body",if canvas {"canvas_file_nodes_to_exact_batch_members_only"} else {"markdown_subset_not_full_vault_compatibility"},"no_worker_conversion_or_knowledge_admission"]});
     tx.commit()?;
     Ok(receipt)
 }

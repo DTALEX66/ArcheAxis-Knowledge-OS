@@ -14,6 +14,7 @@ mod failure_log;
 mod format_qualification;
 mod ingest_batches;
 mod ingest_relations;
+mod knowledge_ledger;
 pub mod launch;
 mod layout;
 mod machine_governance;
@@ -25,6 +26,7 @@ pub mod project_observer;
 mod provider_learning;
 pub mod runtime;
 pub mod session_shutdown;
+mod siyuan_assets;
 mod teaching;
 mod ui_state;
 mod workspace_backup;
@@ -156,6 +158,10 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             post(ingest_batches::enqueue),
         )
         .route(
+            "/api/v1/ingest-batches/:batch_id/members/:ordinal/siyuan-blocks/:block/assets",
+            get(siyuan_assets::read),
+        )
+        .route(
             "/api/v1/ingest-batches/:batch_id/members/:ordinal/relations",
             post(ingest_relations::apply).layer(axum::extract::DefaultBodyLimit::max(256 * 1024)),
         )
@@ -272,7 +278,10 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             "/api/v1/knowledge-items/from-transform",
             post(create_knowledge_from_transform),
         )
-        .route("/api/v1/knowledge-items", post(create_knowledge))
+        .route(
+            "/api/v1/knowledge-items",
+            post(create_knowledge).get(knowledge_ledger::list),
+        )
         .route("/api/v1/knowledge-items/:id/v3", get(knowledge_v3))
         .route(
             "/api/v1/knowledge/:id/review/versioned",
@@ -2644,7 +2653,7 @@ async fn search_knowledge(
     Query(query): Query<SearchQuery>,
 ) -> impl IntoResponse {
     with_store(state, move |conn| {
-        match search::search(conn, &query.q, 20) {
+        match search::search_with_currentness(conn, &query.q, 20, query.active_only) {
             Ok(rows) => {
                 let mut items: Vec<serde_json::Value> = rows
                     .into_iter()

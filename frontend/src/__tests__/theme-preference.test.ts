@@ -1,47 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { basename, resolve } from "node:path";
 import { AAOS_THEMES, AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, applyTheme, readThemePreference, writeThemePreference } from "../design-system/theme";
 
 const frontend = basename(process.cwd()) === "frontend" ? process.cwd() : resolve(process.cwd(), "frontend");
 
 describe("AAOS theme preferences", () => {
-  it("exposes the new reference themes and preserves the owner themes", () => {
-    expect(AAOS_THEMES.map((theme) => theme.id)).toEqual(["blueprint", "blueprint-light", "black", "white", "cosmic"]);
+  it("exposes the two monochrome themes", () => {
+    expect(AAOS_THEMES.map((theme) => theme.id)).toEqual(["black", "white"]);
   });
 
-  it("maps one real AAOS brand mark to each theme through the shared registry", () => {
+  it("uses the exact Owner-provided horizontal SVG in both themes", () => {
     expect(Object.keys(AAOS_THEME_REGISTRY)).toEqual(AAOS_THEMES.map(({ id }) => id));
-    for (const theme of AAOS_THEMES) {
-      const mark = AAOS_THEME_REGISTRY[theme.id].brandMark;
-      expect(mark).toMatch(/aaos-brand-mark-(black|white|cosmic)\.png$/);
-      const bytes = readFileSync(resolve(frontend, "src/assets", basename(mark)));
-      expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
-      // IHDR carries the canvas size, so the artwork itself is checked against the box the status
-      // bar draws it in: a re-cut at another ratio would squash the logo and no DOM assertion sees
-      // that, because the element keeps whatever width it was given.
-      const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
-      expect(Math.abs(width / height - BRAND_MARK_SLOT.width / BRAND_MARK_SLOT.height)).toBeLessThan(0.01);
-      expect(height).toBeGreaterThanOrEqual(BRAND_MARK_SLOT.height * 4);
-    }
-    expect(new Set(Object.values(AAOS_THEME_REGISTRY).map(({ brandMark }) => brandMark)).size).toBe(3);
+    const mark = AAOS_THEME_REGISTRY.black.brandMark;
+    expect(AAOS_THEME_REGISTRY.white.brandMark).toBe(mark);
+    expect(basename(mark)).toBe("AAOS-2.svg");
+    const bytes = readFileSync(resolve(frontend, "src/assets/brand", basename(mark)));
+    expect(createHash("sha256").update(bytes).digest("hex"))
+      .toBe("07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb");
+    expect(bytes.toString("latin1")).toContain(`viewBox="0 0 ${BRAND_MARK_SLOT.width} ${BRAND_MARK_SLOT.height}"`);
   });
 
   it("persists UI preference only and tolerates unavailable storage", () => {
     const values = new Map<string, string>();
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) };
-    expect(readThemePreference(storage)).toBe("cosmic");
+    expect(readThemePreference(storage)).toBe("black");
     writeThemePreference("white", storage);
     expect(readThemePreference(storage)).toBe("white");
-    expect(readThemePreference({ getItem: () => "warm-white" })).toBe("cosmic");
+    expect(readThemePreference({ getItem: () => "warm-white" })).toBe("black");
     expect(() => readThemePreference({ getItem: () => { throw new Error("disabled"); } })).not.toThrow();
-    expect(() => writeThemePreference("cosmic", { setItem: () => { throw new Error("disabled"); } })).not.toThrow();
+    expect(() => writeThemePreference("black", { setItem: () => { throw new Error("disabled"); } })).not.toThrow();
   });
 
   it("applies theme to the root without persisting business data", () => {
     const root = document.createElement("html");
-    applyTheme("cosmic", root);
-    expect(root.dataset.aaosTheme).toBe("cosmic");
+    applyTheme("black", root);
+    expect(root.dataset.aaosTheme).toBe("black");
   });
 
   it("keeps cold surfaces and independently identifiable success, warning and danger semantics", () => {

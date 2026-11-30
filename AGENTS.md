@@ -103,9 +103,14 @@ The immutable package records its planning-time NOT_EXECUTED state; actual
 implementation and acceptance come from the separate execution record.
 Read selected tasks, execution-priority overlays and freeze records from the active pointer.
 Historical batch ordering does not select the next task or unfreeze paused work.
-New layout/architecture follow the new task; cosmic is the default for new or invalid preferences; preserve valid saved preferences.
-blueprint, blueprint-light, black and white remain switchable themes. All themes share
-the new layout; each theme uses consistent semantic colors throughout the UI.
+The formal React/Tauri client uses the fused workspace selected in SUP-037.
+Default to dark for new or invalid preferences. Carry forward white and legacy
+light preferences as white, and legacy dark preferences as dark. Apply the same
+neutral palette to navigation, content, previews, lessons, companion panels and dialogs.
+The SUP-036 Git baseline remains available for historical verification.
+For the current title-bar asset, resolve the Owner decision through
+[the naming contract](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)
+before verifying the asset hash or presenting a current screenshot.
 The inherited AAOS-01 package is `docs/authority/taskpack-1004-aaos01/`;
 its Q00-Q15 progress alone remains in
 the inherited `docs/history/repository-consolidation-20261019/current/AAOS01-Q00-Q15-LEDGER-FINAL-20261005.md`. It does not define a

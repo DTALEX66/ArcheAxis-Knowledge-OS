@@ -62,12 +62,18 @@ it("late reads cannot replace a newly selected pinned object",async()=>{
 
 it("uses the finite bridge id payload to open a pinned knowledge reference",async()=>{
  bridge.call.mockImplementation((operation:string,payload:Record<string,unknown>)=>{
-  if(operation!=="knowledge_get"||Object.keys(payload).length!==1||payload.id!=="knowledge_fixed")throw new Error("CORE_COMMAND_ID_REQUIRED");
+  if(Object.keys(payload).length!==1||payload.id!=="knowledge_fixed")throw new Error("CORE_COMMAND_ID_REQUIRED");
+  if(operation==="knowledge_qualification")return Promise.resolve({
+    knowledge_id:"knowledge_fixed",exists:true,status:"candidate",currentness:"current",active:true,
+    superseded_by:null,successor_count:0,valid_to:null,
+  });
+  if(operation!=="knowledge_get")throw new Error("UNEXPECTED_OPERATION");
   return Promise.resolve({knowledge_id:"knowledge_fixed",body:"固定知识正文",version:"revision_1",status:"candidate",source_id:null,anchor_id:null});
  });
  render(<PinnedReferencePanel reference={{kind:"knowledge",knowledge_id:"knowledge_fixed"}} onClose={()=>{}}/>);
  expect(await screen.findByText("固定知识正文")).toBeInTheDocument();
- expect(bridge.call).toHaveBeenCalledTimes(1);
+ expect(bridge.call).toHaveBeenCalledTimes(2);
  expect(bridge.call).toHaveBeenCalledWith("knowledge_get",{id:"knowledge_fixed"});
+ expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification",{id:"knowledge_fixed"});
  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

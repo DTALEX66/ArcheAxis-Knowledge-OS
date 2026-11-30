@@ -7,6 +7,7 @@ to do that are inventoried on purpose - this file adds no owner.
 
 from __future__ import annotations
 
+import csv
 import json
 import sqlite3
 import zipfile
@@ -101,3 +102,85 @@ def test_the_reader_declares_what_it_does_not_carry() -> None:
     not_carried = ' '.join(unit['not_carried'])
     assert 'deck_options' in not_carried, unit
     assert 'deck_names' in not_carried, unit
+
+
+def test_edited_field_export_matches_the_native_type_after_display_name_collision(tmp_path, monkeypatch):
+    from scripts.ingest import anki_exchange
+
+    note = {"guid": "#native", "note_type": "Basic", "note_type_id": 123, "fields": ["front", "back"]}
+    transform = {"source_id": "source", "raw_sha256": "a" * 64}
+    loss = {"params": {"structure": {"anki": {"notes": [note]}}}}
+    monkeypatch.setattr(anki_exchange.core_client, "archive_job_result", lambda *_: (transform, loss))
+    values = ['改了首字段 <b>HTML</b>', '含有制表符\t和"引号"']
+    editor = {"attrs": {"anki_guid": note["guid"]}, "content": [
+        {"type": "paragraph", "attrs": {"block_id": f"anki-field-{i}"}, "content": [{"type": "text", "text": text}]}
+        for i, text in enumerate(values)]}
+    doc = {"editor_json": editor, "source_id": "source", "source_revision": transform["raw_sha256"], "version": 2}
+    output = tmp_path / "updated.txt"
+    anki_exchange.export_fields(lambda *_: doc, "job", ["doc"], output)
+    with output.open(encoding="utf-8", newline="") as handle:
+        assert list(csv.reader((line for line in handle if not line.startswith("#")), delimiter="\t")) == [
+            ["#native", "123", *values]]
+
+
+def test_template_source_preserves_both_roles_browser_overrides_and_css():
+    from shared.compat import anki_package
+    from shared.compat.import_session import read_anki_collection
+
+    with zipfile.ZipFile(FIXTURE) as archive:
+        _, _, payload = anki_package.collection_bytes(archive)
+    with sqlite3.connect(':memory:') as conn:
+        conn.deserialize(payload)
+        models = json.loads(conn.execute('SELECT models FROM col').fetchone()[0])
+        template = models["1"]["tmpls"][0]
+        template.update(bqfmt="<pre>{{Back}}</pre>", bafmt="浏览\r\n{{Front}}")
+        conn.execute('UPDATE col SET models=?', (json.dumps(models),))
+        conn.commit()
+        model = read_anki_collection(conn.serialize())["note_types"][1]
+    assert model["card_formats"][0] == {key: template[key] for key in ("qfmt", "afmt", "bqfmt", "bafmt")}
+    assert model["css"] == models["1"]["css"]
+    # Equivalent native protobuf Template.Config with a future scalar field.
+    data = bytearray()
+    for field, name in enumerate(("qfmt", "afmt", "bqfmt", "bafmt"), start=1):
+        value = template[name].encode()
+        data.extend(bytes([field * 8 + 2, len(value)]) + value)
+    assert anki_package.card_formats(bytes(data) + b'\x38\x01') == model["card_formats"][0]
+
+
+def test_basic_template_preview_keeps_field_markup_literal_and_bounds_expansion():
+    from scripts.ingest.anki_exchange import _expand_format
+
+    value = '<img src="example.png"> {{Back}}'
+    assert _expand_format("{{ Front }}", {"Front": value, "Back": "answer"}) == value
+    for expression in ("{{cloze:Text}}", "{{Missing}}"):
+        with pytest.raises(ValueError, match="unsupported"):
+            _expand_format(expression, {"Front": value})
+    with pytest.raises(ValueError, match="limit"):
+        _expand_format("{{Front}}{{Front}}", {"Front": "x" * 40000})
+
+def test_conditional_sections_handle_native_blank_markup_and_literal_values():
+    from scripts.ingest.anki_exchange import _expand_format
+
+    source = "{{#Front}}{{^Extra}}{{Front}}{{/Extra}}{{/Front}}{{#Extra}}note{{/Extra}}"
+    assert _expand_format(source, {"Front": "{{Extra}}", "Extra": " <DIV> <br /> </div>"}) == "{{Extra}}"
+    assert _expand_format(source, {"Front": "", "Extra": '<img src="x">'}) == "note"
+    for invalid in ("{{#Front}}", "{{/Front}}", "{{#Front}}{{/Extra}}"):
+        with pytest.raises(ValueError, match="section"):
+            _expand_format(invalid, {"Front": "", "Extra": ""})
+
+
+def test_cloze_preview_respects_selected_number_and_side():
+    from scripts.ingest.anki_exchange import _expand_format
+
+    source = "{{cloze:Text}}"
+    values = {"Text": "A {{c1::<b>x</b>::提示}} B {{c3::y}}"}
+    one = _expand_format(source, values, cloze_number=1)
+    assert one == ('A <span class="cloze" data-cloze="&lt;b&gt;x&lt;&#x2F;b&gt;" data-ordinal="1">[提示]</span>'
+                   ' B <span class="cloze-inactive" data-ordinal="3">y</span>')
+    assert _expand_format(source, values, cloze_number=3, answer=True) == (
+        'A <span class="cloze-inactive" data-ordinal="1"><b>x</b></span> B <span class="cloze" data-ordinal="3">y</span>')
+    with pytest.raises(ValueError, match="no visible deletion"):
+        _expand_format(source, values, cloze_number=2)
+    for unsupported in ("{{c1::before {{c2::nested}}}}", "{{c1,2::shared}}", "{{c1::missing end"):
+        with pytest.raises(ValueError, match="unsupported|unclosed"):
+            _expand_format(source, {"Text": unsupported}, cloze_number=1)

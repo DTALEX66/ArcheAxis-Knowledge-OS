@@ -183,7 +183,8 @@ fn mask_code(markdown: &str) -> String {
             if marker && ch == first && count >= n && trimmed[count..].trim().is_empty() {
                 fence = None;
             }
-        } else if marker {
+        } else if marker && (first != '`' || !trimmed[count..].contains('`')) {
+            // A backtick in a backtick fence's info string makes the line prose.
             fence = Some((first, count));
             result.extend(line.chars().map(|c| if c == '\n' { c } else { ' ' }));
         } else if indent >= 4 || line.starts_with('\t') {
@@ -544,6 +545,18 @@ pub fn knowledge_for_note(conn: &Connection, note_body: &str) -> rusqlite::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn backticks_in_an_info_string_do_not_swallow_later_vault_links() {
+        // CommonMark 0.31.2 example 145 is inline code in a paragraph.
+        let markdown = "``` aa ```\n\n[[Target]] and [Target](Target.md)\n\n\
+                        ```md\n[[Inside]]\n```\n\n\
+                        ~~~ aa ``` ~~~\n[[AlsoInside]]\n~~~\n";
+        let links = links_in(markdown);
+        assert_eq!(links.len(), 2);
+        assert_eq!((links[0].syntax, links[0].target.as_str()), ("wiki", "Target"));
+        assert_eq!((links[1].syntax, links[1].target.as_str()), ("markdown", "Target.md"));
+    }
 
     #[test]
     fn a_plain_wiki_link_is_a_relationship() {

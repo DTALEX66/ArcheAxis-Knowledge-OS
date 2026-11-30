@@ -1,4 +1,4 @@
-//! Edited JSON Canvas export: immutable CAS structure plus explicit current block identities.
+//! JSON Canvas export for imported Canvas files and saved expressions.
 //! File/link/background declarations are preserved, never opened or rewritten.
 use crate::document::Error;
 use rusqlite::{Connection, OptionalExtension};
@@ -191,6 +191,22 @@ pub fn rebuild(mut canvas: Value, editor: &Value) -> Result<Value, Error> {
 }
 
 pub fn export(conn: &Connection, snapshot: &Value) -> Result<Value, Error> {
+    if snapshot["source_id"].is_null()
+        && let Some(canvas) = crate::expression::static_canvas(&snapshot["editor_json"])?
+    {
+        validate(&canvas)?;
+        return response(
+            snapshot,
+            &canvas,
+            "AUTHORED_EXPRESSION_STATIC_LAYOUT",
+            "immutable_saved_expression_layout",
+            json!([
+                {"code":"integer_geometry","message":"Canvas dimensions and positions are rounded to whole pixels."},
+                {"code":"media_reference_only","message":"Media captions become text nodes. Original media identities remain in the manifest; media files are not packaged."},
+                {"code":"snapshot_context_only","message":"Expression context and engine descriptors remain in the saved editor snapshot. The Canvas is static."}
+            ]),
+        );
+    }
     let source_id = snapshot["source_id"]
         .as_str()
         .ok_or(invalid("canvas export requires an immutable source"))?;
@@ -212,16 +228,30 @@ pub fn export(conn: &Connection, snapshot: &Value) -> Result<Value, Error> {
         serde_json::from_slice::<Value>(raw.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&raw))
             .map_err(|_| invalid("original canvas is not valid JSON"))?;
     let rebuilt = rebuild(original, &snapshot["editor_json"])?;
-    let content = serde_json::to_string_pretty(&rebuilt)
-        .map_err(|_| invalid("canvas serialization failed"))?;
+    response(
+        snapshot,
+        &rebuilt,
+        "TEXT_NODE_PLAIN_TEXT_ONLY",
+        "immutable_source_structure_with_current_explicit_text_node_mappings",
+        json!([{"code":"json_serialization","message":"JSON whitespace and key ordering may differ; node and edge array order and unknown fields are preserved."},
+            {"code":"text_node_plain_projection","message":"Mapped paragraph/code-block visible text and hard breaks replace Canvas Markdown text; link hrefs, bold/other rich-text marks and code-block language are not serialized as Markdown formatting. Exact editor JSON is retained in this manifest."},
+            {"code":"references_only","message":"File, link and background declarations are preserved without opening targets or packaging attachments."}]),
+    )
+}
+
+fn response(
+    snapshot: &Value,
+    canvas: &Value,
+    scope: &str,
+    basis: &str,
+    loss: Value,
+) -> Result<Value, Error> {
+    let content =
+        serde_json::to_string_pretty(canvas).map_err(|_| invalid("canvas serialization failed"))?;
     use sha2::{Digest, Sha256};
     let digest = format!("{:x}", Sha256::digest(content.as_bytes()));
     let manifest = json!({"schema":"archeaxis-canvas-export/v1","document":snapshot,"canvas_sha256":digest,
-        "reconstruction_scope":"TEXT_NODE_PLAIN_TEXT_ONLY",
-        "basis":"immutable_source_structure_with_current_explicit_text_node_mappings",
-        "loss":[{"code":"json_serialization","message":"JSON whitespace and key ordering may differ; node and edge array order and unknown fields are preserved."},
-            {"code":"text_node_plain_projection","message":"Mapped paragraph/code-block visible text and hard breaks replace Canvas Markdown text; link hrefs, bold/other rich-text marks and code-block language are not serialized as Markdown formatting. Exact editor JSON is retained in this manifest."},
-            {"code":"references_only","message":"File, link and background declarations are preserved without opening targets or packaging attachments."}]});
+        "reconstruction_scope":scope,"basis":basis,"loss":loss});
     Ok(
         json!({"document_id":snapshot["document_id"],"version":snapshot["version"],"source_revision":snapshot["source_revision"],
         "format":"canvas","files":[{"path":"document.canvas","media_type":"application/json","content":content},
@@ -243,6 +273,34 @@ mod tests {
     fn editor() -> Value {
         json!({"type":"doc","content":[{"type":"paragraph","attrs":{"canvas_node_id":"a","block_id":"b"},"content":[{"type":"text","text":"新中文🙂"},{"type":"hardBreak"},{"type":"text","text":"第二行"}]}]})
     }
+    #[test]
+    fn saved_expression_exports_without_an_imported_canvas() {
+        let expression = json!({"schema": crate::expression::SCHEMA, "nodes":[
+            {"id":"a","type":"text","text":"正文","x":-5.5,"y":2,"width":80,"height":30},
+            {"id":"b","type":"media","text":"原图说明","x":120,"y":8,"width":90.2,"height":35,
+             "media":{"source_id":"original","sha256":"0123","media_type":"image/png"}}],
+            "edges":[{"id":"e","fromNode":"a","toNode":"b","label":"引用"}]});
+        let document = json!({"document_id":"doc","version":2,"source_id":null,"source_revision":null,
+            "editor_json":{"type":"doc","attrs":{"archeaxis_expression":expression},"content":[]}});
+        let conn = Connection::open_in_memory().unwrap();
+        let exported = export(&conn, &document).unwrap();
+        let files = exported["files"].as_array().unwrap();
+        let canvas: Value = serde_json::from_str(files[0]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(canvas["nodes"][0]["x"], -6);
+        assert_eq!(canvas["nodes"][1]["type"], "text");
+        assert_eq!(canvas["nodes"][1]["text"], "原图说明");
+        assert_eq!(
+            canvas["edges"][0],
+            json!({"id":"e","fromNode":"a","toNode":"b","label":"引用","toEnd":"arrow"})
+        );
+        let manifest: Value = serde_json::from_str(files[1]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            manifest["reconstruction_scope"],
+            "AUTHORED_EXPRESSION_STATIC_LAYOUT"
+        );
+        assert_eq!(manifest["document"], document);
+    }
+
     #[test]
     fn only_current_text_changes_and_original_declarations_survive() {
         let old = canvas();

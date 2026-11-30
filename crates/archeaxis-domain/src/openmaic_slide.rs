@@ -88,7 +88,9 @@ pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
             "declared":object.get("schema").cloned().unwrap_or(Value::Null),
             "supported":[OPENMAIC_SLIDE_REQUEST_SCHEMA]}));
     }
-    if object.len() != OPENMAIC_SLIDE_REQUEST_FIELDS.len()
+    let grounded = object.get("ground_in_source");
+    if object.len() != OPENMAIC_SLIDE_REQUEST_FIELDS.len() + usize::from(grounded.is_some())
+        || grounded.is_some_and(|value| value != &json!(true))
         || OPENMAIC_SLIDE_REQUEST_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))
@@ -137,6 +139,26 @@ pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
         );
     }
     None
+}
+
+/// Get the excerpt already used by an outline. The quiz caller must separately
+/// check that these exact bytes occur in its explicitly selected document.
+pub(crate) fn outline_source_excerpt(document: &Value) -> Result<String, Error> {
+    let stored = outline_metadata(document).ok_or(invalid("NOT_AN_OUTLINE_CANDIDATE"))?;
+    let frame = &stored["request_frame"];
+    let replay_frame;
+    let request = if let Some(encoded) = frame.as_str() {
+        replay_frame = serde_json::from_str(encoded)
+            .map_err(|_| invalid("QUIZ_OUTLINE_SOURCE_FRAME_INVALID"))?;
+        &replay_frame
+    } else {
+        frame
+    };
+    request["source_text"]
+        .as_str()
+        .filter(|text| !text.trim().is_empty() && text.len() <= 8192 && !text.contains('\0'))
+        .map(str::to_owned)
+        .ok_or(invalid("QUIZ_OUTLINE_SOURCE_EXCERPT_UNAVAILABLE"))
 }
 
 /// Identity of one caller request bound to the outline document version it read.

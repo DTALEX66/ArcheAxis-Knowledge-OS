@@ -422,7 +422,8 @@ def execute(request: dict, *, cancelled: Callable[[], bool] = lambda: False) -> 
             channel.update(status="limited" if exc.status_code == 429 else "failed",
                            retry_after_seconds=exc.retry_after_seconds, error_code=f"http_{exc.status_code}")
         except proxy_transport.ProxyFailure as exc:
-            channel.update(status="offline" if exc.code == "proxy_timeout" else "failed", error_code=exc.code)
+            channel.update(status="offline" if exc.code in {"proxy_timeout", "network_unavailable"} else "failed",
+                           error_code=exc.code)
         except http.SafeHTTPError as exc:
             # Only static transport classifications escape; exception URLs/messages never do.
             message = str(exc)

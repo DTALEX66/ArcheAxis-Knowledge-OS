@@ -956,6 +956,11 @@ impl BackendProcess {
         let document = configured_core_launch_document(&token, &machine_token, &session_id, spec);
         let logs = new_log_buffer();
         let mut command = Command::new(&spec.executable);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000); // CREATE_NO_WINDOW keeps focus on the desktop client.
+        }
         command
             .arg(&spec.workspace_db)
             .arg(port.to_string())

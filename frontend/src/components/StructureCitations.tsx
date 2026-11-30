@@ -28,7 +28,7 @@ function sameNativeWhere(actual:unknown,expected:unknown):boolean {
   &&(typeof wanted[key]==="string"||typeof wanted[key]==="number")&&received[key]===wanted[key]);
 }
 
-export function StructureCitations({sourceId, revision, jobId, kind, onAnchor}:{sourceId:string;revision:string;jobId:string;kind:"worker_structure"|"pdf_line"|"ocr_line"|"format_location";onAnchor?:(anchor:AnchorDto)=>void}) {
+export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, onQuote}:{sourceId:string;revision:string;jobId:string;kind:"worker_structure"|"pdf_line"|"ocr_line"|"format_location";onAnchor?:(anchor:AnchorDto)=>void;onQuote?:(anchor:AnchorDto, quote:string)=>void}) {
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");const epoch=useRef(0);
  const [ordinal,setOrdinal]=useState("1");
  const [preview,setPreview]=useState<{path:string;content:string;binding:string}|null>(null);
@@ -49,14 +49,15 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor}:{
    if(!node)throw new Error("locatable content missing");
    const where=kind==="format_location"?nativeWhere(entries,node):undefined;
    if(kind==="format_location"&&!text.content.includes(node.value))throw new Error("native value missing from projection");
-   const checksum=await utf8Sha256(kind==="format_location"?node.value:chars.slice(node.char_start,node.char_end).join(""));
+   const quote=kind==="format_location"?node.value:chars.slice(node.char_start,node.char_end).join("");
+   const checksum=await utf8Sha256(quote);
    const position:Record<string,unknown>={type:kind,job_id:jobId,attempt:state.attempt,kind:node.kind,path:node.path};
    if(where)position.where=where;
    if(kind==="pdf_line"||kind==="ocr_line")Object.assign(position,{char_start:node.char_start,char_end:node.char_end,result_sha256:structure.metadata.sha256});
    if(kind==="ocr_line")position.loss_sha256=loss.metadata.sha256;
    if(current!==epoch.current)return;
    const binding=JSON.stringify({sourceId,revision,position,checksum,text_sha256:text.metadata.sha256,structure_sha256:structure.metadata.sha256,loss_sha256:loss.metadata.sha256});
-   if(previewOnly){setPreview({path:Array.isArray(node.path)?node.path.join(" / "):node.path,content:kind==="format_location"?node.value:chars.slice(node.char_start,node.char_end).join(""),binding});setMessage("所选位置已读取，尚未保存引用。");return;}
+   if(previewOnly){setPreview({path:Array.isArray(node.path)?node.path.join(" / "):node.path,content:quote,binding});setMessage("所选位置已读取，尚未保存引用。");return;}
    if(preview&&preview.binding!==binding)throw new Error("preview changed");
    const anchor=await coreCommand<AnchorDto>("anchor_create",{source_id:sourceId,body:{revision,position:JSON.stringify(position),checksum}});
    if(current!==epoch.current)return;
@@ -66,7 +67,7 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor}:{
    const resolved=await coreCommand<Record<string,unknown>>("anchor_resolve",{source_id:sourceId,anchor_id:anchor.anchor_id});
    if(current!==epoch.current)return;
    if(resolved.status!=="CURRENT"||resolved.scope!=="locator_provenance_only"||resolved.source_id!==sourceId||resolved.anchor_id!==anchor.anchor_id||resolved.source_revision!==revision||resolved.current_source_revision!==revision)throw new Error("resolution unverified");
-   setMessage(`第 ${index+1} 个非空结构位置引用已保存并解析；定位校验不代表内容正确。`);onAnchor?.(anchor);
+   setMessage(`第 ${index+1} 个非空结构位置引用已保存并解析；定位校验不代表内容正确。`);onAnchor?.(anchor);onQuote?.(anchor,quote);
   }catch{if(current===epoch.current)setMessage("结构位置引用未确认；保留原件和任务结果后重试。");}
   finally{if(current===epoch.current)setBusy(false);}
  }

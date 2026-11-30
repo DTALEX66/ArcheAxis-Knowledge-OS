@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
-import type { DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
+import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
 import { readSceneCandidate, ScenePosition, type SavedScene } from "../presentation/openMaicSceneReader";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { Question, TextSlide } from "./ImportedCoursePanel";
+import { DeepTutorLearningPanel } from "./DeepTutorLearningPanel";
+import "./OpenMaicClassroom.css";
 
 /** A human-selected view of stored Core candidates; no generation or active HTML execution. */
 export function OpenMaicScenePanel() {
@@ -13,12 +15,21 @@ export function OpenMaicScenePanel() {
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   const [positionReady, setPositionReady] = useState(false), [answersDirty, setAnswersDirty] = useState(false);
+  const [companionOpen, setCompanionOpen] = useState(true);
+  const [material, setMaterial] = useState<DocumentDto | null>(null);
+  const [companionDirty, setCompanionDirty] = useState(false);
+  const companionLock = useRef(false);
+  function companionChanged(value: boolean) {
+    companionLock.current = value;
+    setCompanionDirty(value);
+  }
   const dirtyQuestions = useRef(new Set<string>());
   const position = useRef<ScenePosition | null>(null), epoch = useRef(0), lock = useRef(false);
   const owner = useRef(`openmaic-scene:${crypto.randomUUID()}`).current;
   const seen = useRef(new Set<string>());
   useEffect(() => {
     epoch.current++; position.current = null; setScene(null); setStep(0); setBusy(false); lock.current = false;
+    setMaterial(null); companionChanged(false); setCompanionOpen(true);
     setDirty(false); setPositionReady(false); setAnswersDirty(false); dirtyQuestions.current.clear(); setMessage(""); setError(""); setRows([]); setCursor(null); seen.current.clear();
     return () => { epoch.current++; };
   }, [identity?.workspace_id, identity?.restore_epoch, identity?.recovery_requires_confirmation]);
@@ -46,7 +57,7 @@ export function OpenMaicScenePanel() {
     });
   }
   async function open(id: string) {
-    if (dirty || answersDirty || position.current?.unresolved) { setError("先保存或核对当前作答与阅读位置，再切换场景。"); return; }
+    if (dirty || answersDirty || companionLock.current || position.current?.unresolved) { setError("先保存或核对当前作答、伴学草稿与阅读位置，再切换场景。"); return; }
     await act(async current => {
       const read = await readSceneCandidate(id);
       if (!current()) return;
@@ -59,6 +70,8 @@ export function OpenMaicScenePanel() {
         if (!current()) return;
       }
       if (dirtyQuestions.current.size) throw new Error("原场景出现未保存作答，保留原场景；先保存或核对作答。");
+      if (companionLock.current) throw new Error("请先保存或核对伴学草稿。");
+      setMaterial(null);
       setScene(read); position.current = savedPosition; setStep(savedStep); setDirty(false); setPositionReady(knownPosition);
       setMessage(knownPosition ? "已打开固定场景版本与保存的阅读位置。" : "已打开固定版本课件；位置记录与工作区状态核对后才能保存阅读位置。");
     });
@@ -79,12 +92,28 @@ export function OpenMaicScenePanel() {
     });
   }
   const action = scene?.steps[step];
-  return <section className="imported-course-panel" aria-label="已生成课件">
-    <h4>已生成课件</h4><p>打开 Core 保存的场景候选，阅读讲解或练习；不会重新调用模型。</p>
+  async function openMaterial() {
+    if (!scene) return;
+    const pin = scene.source;
+    await act(async current => {
+      const selected = await coreCommand<DocumentDto>("document_version", { document_id: pin.document_id, version: pin.version });
+      if (!current()) return;
+      if (selected.document_id !== pin.document_id || selected.version !== pin.version || selected.content_sha256 !== pin.content_sha256)
+        throw new Error("场景所绑定的材料版本无法核对。");
+      setMaterial(selected);
+    });
+  }
+  return <section className="imported-course-panel fusion-classroom" aria-label="已生成课件">
+    <header className="fusion-classroom-head"><h3>{scene?.title || "课堂"}</h3>
+      {scene && <button type="button" aria-expanded={companionOpen} onClick={() => setCompanionOpen(value => !value)}>{companionOpen ? "收起伴学" : "打开伴学"}</button>}
+    </header>
+    <div className="fusion-classroom-body" data-companion={Boolean(scene && companionOpen)}>
+    <nav className="fusion-scene-index" aria-label="场景文档"><h4>课程场景</h4>
     <button type="button" disabled={busy} onClick={() => void list()}>浏览生成场景文档</button>
-    <ul>{rows.map(row => <li key={row.document_id}><button type="button" disabled={busy || dirty || answersDirty || Boolean(position.current?.unresolved)} onClick={() => void open(row.document_id)}>打开场景 {row.title}</button></li>)}</ul>
+    <ul>{rows.map(row => <li key={row.document_id}><button type="button" aria-current={scene?.document.document_id === row.document_id ? "page" : undefined} aria-label={`打开场景 ${row.title}`} disabled={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)} onClick={() => void open(row.document_id)}>{row.title}</button></li>)}</ul>
     {cursor ? <button type="button" disabled={busy} onClick={() => void list(true)}>读取更多场景文档</button> : null}
-    {scene ? <article aria-label="固定版本课件"><h5>{scene.title}</h5>
+    </nav>
+    {scene ? <article className="fusion-scene-stage" aria-label="固定版本课件"><h5>{scene.title}</h5>
       <p>场景版本 {scene.document.version} · {scene.sourceStatus === "current" ? "绑定材料仍为当前版本" : scene.sourceStatus === "historical" ? "绑定历史材料，未自动改用新版" : "材料当前性暂未核对"}</p>
       <details><summary>呈现范围</summary><ul>{scene.limitations.map(text => <li key={text}>{text}</li>)}</ul></details>
       {scene.fallback ? <p role="status">{scene.fallback}</p> : <>
@@ -93,7 +122,7 @@ export function OpenMaicScenePanel() {
           group={`${scene.document.document_id}:${q.id}`} stored={{ document: scene.document }} order={scene.order}
           onDirtyChange={value => { const key = `${scene.document.document_id}:${scene.document.version}:${q.id}`;
             if (value) dirtyQuestions.current.add(key); else dirtyQuestions.current.delete(key); setAnswersDirty(dirtyQuestions.current.size > 0); }} />)}</fieldset> : null}
-        {scene.steps.length ? <section aria-label="逐步讲解"><p>讲解文字与静态聚焦；不播放音频或执行其他动作。</p>
+        {scene.steps.length ? <section className="fusion-scene-transcript" aria-label="逐步讲解"><h6>讲师讲解</h6>
           <p aria-live="polite">{action?.text}</p>
           <nav aria-label="讲解步骤"><button type="button" disabled={busy || step === 0 || Boolean(position.current?.unresolved)} onClick={() => { setStep(v => v - 1); if (positionReady) setDirty(true); }}>上一步讲解</button>
             <span>第 {step + 1} / {scene.steps.length} 步</span>
@@ -103,7 +132,13 @@ export function OpenMaicScenePanel() {
         <button type="button" disabled={busy || !position.current} onClick={() => void resume()}>读取已保存位置</button>
         {dirty && !position.current?.unresolved ? <button type="button" disabled={busy} onClick={() => { setDirty(false); setMessage("本地阅读位置未保存；原保存位置未改变。"); }}>不保存本地阅读位置</button> : null}
       </>}
-    </article> : null}
+    </article> : <p className="fusion-stage-empty">选择已保存的场景，阅读讲解或开始作答。</p>}
+    {scene && <aside hidden={!companionOpen} className="fusion-scene-companion" aria-label="伴学助手"><h4>伴学助手</h4>
+      <p>{material?.title || "本场材料"} · 第 {scene.source.version} 版</p>
+      {material ? <DeepTutorLearningPanel key={material.document_id + ":" + material.content_sha256} document={material} onDirtyChange={companionChanged} />
+        : <button type="button" disabled={busy} onClick={() => void openMaterial()}>打开固定材料与练习</button>}
+    </aside>}
+    </div>
     {busy ? <p role="status">正在读取或保存…</p> : null}
     {message ? <p role="status">{message}</p> : null}{error ? <p role="alert">{error}</p> : null}
   </section>;

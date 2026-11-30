@@ -71,6 +71,7 @@ pub enum Operation {
     DocumentExportSave,
     Search,
     SemanticSearch,
+    KnowledgeLedgerList,
     KnowledgeGet,
     KnowledgeQualification,
     KnowledgeReview,
@@ -457,7 +458,19 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             format!("/api/v1/sources/{}/original", id(p, "source_id")?),
             None,
         ),
-        DocumentsList => {
+        DocumentsList | KnowledgeLedgerList => {
+            let ledger = matches!(request.operation, KnowledgeLedgerList);
+            if ledger
+                && p.as_object()
+                    .is_some_and(|fields| fields.keys().any(|key| key != "cursor"))
+            {
+                return Err("CORE_COMMAND_LEDGER_PAYLOAD_INVALID".into());
+            }
+            let base = if ledger {
+                "/api/v1/knowledge-items"
+            } else {
+                "/api/v1/documents"
+            };
             let path = if let Some(cursor) = p.get("cursor") {
                 let cursor = cursor.as_str().ok_or("cursor must be a string")?;
                 if cursor.is_empty()
@@ -466,11 +479,15 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                         .bytes()
                         .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
                 {
-                    return Err("invalid document cursor".into());
+                    return Err(if ledger {
+                        "invalid knowledge cursor".into()
+                    } else {
+                        "invalid document cursor".into()
+                    });
                 }
-                format!("/api/v1/documents?cursor={cursor}")
+                format!("{base}?cursor={cursor}")
             } else {
-                "/api/v1/documents".into()
+                base.into()
             };
             ("GET", path, None)
         }
@@ -593,11 +610,17 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 None,
             )
         }
-        DocumentPackageExport => (
-            "GET",
-            format!("/api/v1/documents/{}/package", id(p, "document_id")?),
-            None,
-        ),
+        DocumentPackageExport => {
+            let mut path = format!("/api/v1/documents/{}/package", id(p, "document_id")?);
+            if let Some(value) = p.get("version") {
+                let version = value
+                    .as_i64()
+                    .filter(|version| *version > 0)
+                    .ok_or("CORE_COMMAND_VERSION_INVALID")?;
+                path.push_str(&format!("?version={version}"));
+            }
+            ("GET", path, None)
+        }
         DocumentPackageImport => (
             "POST",
             "/api/v1/document-packages/import".into(),
@@ -2758,6 +2781,35 @@ mod tests {
 
 #[cfg(test)]
 mod media_bridge_budget_tests {
+    #[test]
+    fn knowledge_ledger_selects_only_a_bounded_read_route() {
+        use super::*;
+        for (payload, expected) in [
+            (serde_json::json!({}), "/api/v1/knowledge-items"),
+            (
+                serde_json::json!({"cursor":"abc_DEF-123"}),
+                "/api/v1/knowledge-items?cursor=abc_DEF-123",
+            ),
+        ] {
+            let request = serde_json::from_value(
+                serde_json::json!({"operation":"knowledge_ledger_list","payload":payload}),
+            )
+            .unwrap();
+            assert_eq!(route(&request).unwrap(), ("GET", expected.into(), None));
+        }
+        for payload in [
+            serde_json::json!({"cursor":"value&actor=machine"}),
+            serde_json::json!({"cursor":"x".repeat(1025)}),
+            serde_json::json!({"body":{"method":"POST"}}),
+        ] {
+            let request = serde_json::from_value(
+                serde_json::json!({"operation":"knowledge_ledger_list","payload":payload}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+
     #[test]
     fn document_cursor_cannot_change_the_route_or_query() {
         use super::*;

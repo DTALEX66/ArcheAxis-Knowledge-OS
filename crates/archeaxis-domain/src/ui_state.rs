@@ -623,14 +623,16 @@ fn validate(state: &State) -> Result<(), Error> {
             }
         }
         use crate::teaching::RecordKind::*;
-        let page = match draft.form.kind {
-            Observation | Requirement => "08",
-            Proposal => "09",
-            Delivery => "10",
-            TeachBack => "11",
-            Feedback | Revision => "12",
+        // External practice forms can be prepared and resumed on any teaching page.
+        let page = draft.page_id.as_str();
+        let valid_page = match draft.form.kind {
+            Delivery => page == "10",
+            TeachBack => page == "11",
+            Observation | Requirement | Proposal | Feedback | Revision => {
+                matches!(page, "08" | "09" | "10" | "11" | "12")
+            }
         };
-        if draft.page_id != page
+        if !valid_page
             || key
                 != &format!(
                     "{}:{}",

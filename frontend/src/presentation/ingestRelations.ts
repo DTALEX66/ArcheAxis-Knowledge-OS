@@ -6,6 +6,8 @@ export type RelationAttempt = {selection:FolderMemberSelection; body:IngestRelat
 export type RelationRead = <T>(operation:CoreOperation,payload:Record<string,unknown>)=>Promise<T>;
 export const markdownMember=(member:IngestBatchMemberDto)=>/\.(md|markdown)$/i.test(member.relative_path);
 
+export const relationSourcePath=(path:string)=>/\.(md|markdown|canvas)$/i.test(path);
+
 export function selectedFragments(receipt:IngestRelationsDto|null,choices:Record<number,string>,targets:IngestRelationsApplyInput["targets"],snapshots:Record<number,DocumentDto>):IngestRelationFragmentBinding[] {
  const result:IngestRelationFragmentBinding[]=[];
  for(const [ordinal,value] of Object.entries(choices)) {
@@ -36,7 +38,7 @@ export async function readRelationBatch(read:RelationRead,selection:FolderMember
  }
  if(members.length!==first.expected_members||members.some((m,i)=>m.ordinal!==i))throw new Error("完整成员清单未读回");
  const member=members[selection.ordinal];
- if(!member||member.source_id!==selection.source_id||member.source_revision!==selection.source_revision||!markdownMember(member))throw new Error("必须选择已导入的原始 Markdown 成员");
+ if(!member||member.source_id!==selection.source_id||member.source_revision!==selection.source_revision||!relationSourcePath(member.relative_path))throw new Error("请选择批次中已导入的 Markdown 或 Canvas 原件");
  return {...first,members,next_ordinal:null};
 }
 export function freezeRelations(selection:FolderMemberSelection,batch:IngestBatchDto,document:DocumentDto,targets:IngestRelationsApplyInput["targets"],dirty:boolean,fragments:IngestRelationFragmentBinding[]=[]):RelationAttempt {

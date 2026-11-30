@@ -7,7 +7,7 @@ Single worker entrypoint for structured office and PDF sources:
 - docx: pure-stdlib ZIP+XML extraction (paragraphs/tables/media inventory;
         headers/footers noted; nothing executed)
 - pptx: python-pptx engine (slide order, shape text, notes, image counts)
-- xlsx: openpyxl engine (sheets/cells, formula text + cached-value policy note,
+- xlsx: openpyxl engine (sheets/cells, formula text and saved formula results,
         merged ranges; macros never executed)
 - xls : xlrd engine (BIFF values, per-sheet CSV through the member channel,
         loss report of what the conversion cannot carry)
@@ -424,12 +424,15 @@ CELL_LOCATION_CAP = 5000
 def _xlsx_text(path: Path) -> dict:
     try:
         from openpyxl import load_workbook
+        from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
     except ImportError as exc:
         raise RuntimeError("xlsx engine missing (openpyxl not installed)") from exc
     workbook = load_workbook(str(path), data_only=False)
+    cached_workbook = None
     text_parts: list[dict] = []
     locations: list[dict] = []
     formula_count = 0
+    formula_cache_count = 0
     for sheet in workbook.worksheets:
         for row in sheet.iter_rows():
             cells = []
@@ -437,17 +440,40 @@ def _xlsx_text(path: Path) -> dict:
                 if cell.value is None:
                     continue
                 value = cell.value
-                if isinstance(value, str) and value.startswith("="):
+                formula_fields = {}
+                cached_display = ""
+                if cell.data_type == "f":
                     formula_count += 1
+                    if cached_workbook is None:
+                        cached_workbook = load_workbook(str(path), data_only=True, keep_links=False)
+                    if isinstance(value, ArrayFormula):
+                        value = value.text
+                    if isinstance(value, DataTableFormula) or value is None:
+                        formula_fields["formula"] = None
+                        value = "[structured formula without text]"
+                    else:
+                        formula_fields["formula"] = value
+                    cached_cell = cached_workbook[sheet.title][cell.coordinate]
+                    cached_value = cached_cell.value
+                    formula_fields["cached_value"] = None
+                    if cached_value is not None:
+                        formula_cache_count += 1
+                        if not isinstance(cached_value, (str, int, float, bool)):
+                            cached_value = str(cached_value)
+                        formula_fields["cached_value"] = cached_value
+                        formula_fields["cached_value_type"] = cached_cell.data_type
+                        display = json.dumps(cached_value, ensure_ascii=False)
+                        cached_display = f" [cached: {display}]"
                 token = f"{cell.coordinate}={value}"
-                cells.append(token)
+                cells.append(token + cached_display)
                 # F09: one cell was not a location of its own - the row was the smallest
                 # addressable thing, so a quote from a single cell could only be anchored to a
                 # line that also carried its neighbours. The token is what the projection shows.
                 locations.append({"kind": "cell", "path": f"{sheet.title}!{cell.coordinate}",
                                   "value": token, "sheet": sheet.title,
                                   "coordinate": cell.coordinate,
-                                  "row": cell.row, "column": cell.column})
+                                  "row": cell.row, "column": cell.column,
+                                  **formula_fields})
             if cells:
                 text_parts.append({"kind": "sheet_row", "sheet": sheet.title, "row": row[0].row, "text": " | ".join(cells)})
     if not text_parts:
@@ -472,9 +498,11 @@ def _xlsx_text(path: Path) -> dict:
             "engine_version": ENGINE_VERSION,
             "params": {
                 "sheets": len(workbook.worksheets), "formula_cells": formula_count, "engine": "openpyxl",
+                "formula_cells_with_cached_values": formula_cache_count,
+                "formula_cells_without_readable_cached_values": formula_count - formula_cache_count,
                 "format": {
-                    "location_model": "openpyxl cell coordinates; each value is that cell's own "
-                                      "projected token as the text shows it",
+                    "location_model": "openpyxl cell coordinates; each value is the cell's original "
+                                      "projected token; saved formula results follow separately",
                     "locations": locations[:CELL_LOCATION_CAP],
                     "locations_reported": min(len(locations), CELL_LOCATION_CAP),
                     "locations_total": len(locations),
@@ -482,8 +510,10 @@ def _xlsx_text(path: Path) -> dict:
                 },
             },
             "loss_note": (
-                "cell values include formula text (data_only=False); cached "
-                "computed values are NOT presented as live calculations; "
+                "formula text and readable results saved in the workbook are shown together; "
+                "cached results may be stale and are never evaluated as live calculations; "
+                "Excel display formatting is not reproduced; blank formula caches may be "
+                "indistinguishable from absent caches; "
                 "macros never executed; merged ranges reported per sheet only"
                 + (f"; cell locations capped at {CELL_LOCATION_CAP} of {len(locations)}, the rest "
                    "stay addressable by row only" if len(locations) > CELL_LOCATION_CAP else "")

@@ -67,6 +67,79 @@ fn material(conn: &mut Connection) -> Value {
     .unwrap()
 }
 
+#[test]
+fn selected_question_controls_scene_content_and_retry_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("workspace.sqlite");
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    let source = material(&mut conn);
+    let question = document::create_optional(
+        &mut conn,
+        None,
+        None,
+        "Imported question",
+        json!({"type":"doc","content":[],"attrs":{"archeaxis_deeptutor_question": {
+            "schema":"archeaxis.deeptutor-question/v1","origin":"user_import_unverified",
+            "source_material":{"document_id":source["document_id"],"version":source["version"],
+                "content_sha256":source["content_sha256"]},"question":{
+                    "question_id":"selected","question":"哪些是质数？","question_type":"multi_choice",
+                    "options":{"A":"2","B":"3","C":"4"},"correct_answer":"B,A",
+                    "explanation":"2 和 3 是质数。"}}}}),
+    )
+    .unwrap();
+    let supplied = request(&question, "quiz");
+    let snapshot = serde_json::from_value(supplied["source"].clone()).unwrap();
+    let mut selection = supplied.clone();
+    let fields = selection.as_object_mut().unwrap();
+    fields.remove("source");
+    fields.remove("content");
+    selection["outline"]["quizConfig"] = json!({"questionCount":2});
+    assert!(
+        course::prepare_openmaic_question_scene(&mut conn, "reused", supplied, &snapshot).is_err()
+    );
+    let (prepared, result_ticket) =
+        course::prepare_openmaic_question_scene(&mut conn, "reused", selection.clone(), &snapshot)
+            .unwrap();
+    let OpenMaicPreparation::Pending(ticket) = result_ticket else {
+        panic!("a new selection must dispatch");
+    };
+    assert_eq!(
+        prepared["content"]["questions"],
+        json!([{"id":"selected","question":"哪些是质数？",
+        "type":"multiple","options":[{"value":"A","label":"2"},{"value":"B","label":"3"},
+            {"value":"C","label":"4"}],"answer":["B","A"],"hasAnswer":true,
+        "analysis":"2 和 3 是质数。"}])
+    );
+    let first = course::commit_openmaic_scene(
+        &mut conn,
+        "reused",
+        &prepared,
+        &ticket,
+        &result(&prepared, "unused"),
+    )
+    .unwrap();
+    assert_eq!(first["source_derivation"], "core_mapped_question_snapshot");
+    assert!(course::prepare_openmaic_scene(&mut conn, "reused", &prepared).is_err());
+    drop(conn);
+    let mut reopened = init_workspace(path.to_str().unwrap()).unwrap();
+    let (_, replay) = course::prepare_openmaic_question_scene(
+        &mut reopened,
+        "reused",
+        selection.clone(),
+        &snapshot,
+    )
+    .unwrap();
+    let OpenMaicPreparation::Existing(saved) = replay else {
+        panic!("an exact retry must read the saved scene");
+    };
+    assert_eq!(first, saved);
+    let mut wrong = snapshot;
+    wrong.content_sha256 = "1".repeat(64);
+    assert!(
+        course::prepare_openmaic_question_scene(&mut reopened, "wrong", selection, &wrong).is_err()
+    );
+}
+
 fn request(material: &Value, kind: &str) -> Value {
     let content = if kind == "slide" {
         json!({"elements":[{"id":"e1","type":"text","content":"SYNTHETIC slide"}],

@@ -5,6 +5,7 @@ import { PortableDocumentExchange } from "../components/PortableDocumentExchange
 import { coreCommand } from "../api/core";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
+import { downloadBytes } from "../presentation/exchangeProof";
 vi.mock("../api/core",()=>({coreCommand:vi.fn()}));
 vi.mock("../presentation/exchangeProof",()=>({downloadBytes:vi.fn(),sameValue:(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)}));
 const doc={document_id:"doc1",source_id:null,source_revision:null,title:"合成包",version:1,editor_json:{type:"doc",content:[]},text_projection:"",content_sha256:"a".repeat(64),blocks:[],revision_basis:null};
@@ -12,6 +13,17 @@ const bundle={schema:"archeaxis.document-package/v1",document:doc,objects:[],his
 function file() {const f=new File([JSON.stringify(bundle)],"synthetic.json",{type:"application/json"});Object.defineProperty(f,"text",{value:async()=>JSON.stringify(bundle)});return f;}
 beforeEach(()=>{resetDiagnostics();vi.stubGlobal("crypto",webcrypto);vi.mocked(coreCommand).mockReset();});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+it("sends the selected historical version and downloads its exact package", async () => {
+  vi.mocked(coreCommand).mockResolvedValueOnce(bundle);
+  render(<PortableDocumentExchange saved={doc} exportOnly />);
+  fireEvent.click(screen.getByRole("button", { name: "下载第 1 版文档与媒体便携包" }));
+  await waitFor(() => expect(downloadBytes).toHaveBeenCalledWith(
+    JSON.stringify(bundle), "doc1-v1.aak-document.json", "application/json",
+  ));
+  expect(coreCommand).toHaveBeenCalledWith("document_package_export", { document_id: "doc1", version: 1 });
+  expect(screen.queryByLabelText("选择本地文档包")).not.toBeInTheDocument();
+});
+
 it("SIMULATED requires file selection and explicit save; unknown failure reuses the frozen request",async()=>{
   let fail=true;vi.mocked(coreCommand).mockImplementation(async(op):Promise<any>=>{if(op==="document_package_import"){if(fail)throw new Error("unknown transport");return {schema:"archeaxis.document-package-import/v1",package_sha256:"b".repeat(64),document:doc,source_mapping:{},historical_anchors:[],anchor_registration:"NOT_EXECUTED",knowledge_admission:"NOT_EXECUTED"};}return doc;});
   render(<><PortableDocumentExchange saved={null}/><DiagnosticConsole/></>);

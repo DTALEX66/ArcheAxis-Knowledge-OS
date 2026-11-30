@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { coreCommand } from "../api/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ApiError } from "../api/client";
+import { coreCommand, listKnowledgeLedger, type KnowledgeLedgerDto, type KnowledgeLedgerItemDto } from "../api/core";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { Section } from "../components/RealData";
 import { CanonicalLibrarySpace } from "./CanonicalLibrarySpace";
@@ -7,6 +8,8 @@ import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import { coreFailureReason, failureMessage, stateLabel } from "../presentation/labels";
 import type { ObjectTrailLevel } from "../components/NavTrail";
+import type { CandidateJourneyTarget } from "../presentation/sourceJourney";
+import "./canonical-knowledge.css";
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid response");
@@ -16,11 +19,130 @@ function records(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) throw new Error("invalid list");
   return value.map(record);
 }
-import type { CandidateJourneyTarget } from "../presentation/sourceJourney";
 
-export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLearning,onTrail}:{initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
+const LEDGER_ROW_HEIGHT = 44;
+const LEDGER_OVERSCAN = 4;
+const LEDGER_WINDOW_HEIGHT = LEDGER_OVERSCAN * LEDGER_ROW_HEIGHT;
+const ledgerCurrentness: Record<KnowledgeLedgerItemDto["currentness"], string> = {
+  current: "有效",
+  superseded: "已被后继版本替代",
+  not_current: "非有效",
+  unavailable: "有效状态暂不可用",
+};
+
+function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: string) => void }) {
+  const [page, setPage] = useState<KnowledgeLedgerDto | null>(null);
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; retry: "page" | "restart" | "none"; cursor?: string } | null>(null);
+  const [windowIndex, setWindowIndex] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(360);
+  const [focused, setFocused] = useState<number | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const savedScrollTop = useRef(0);
+  const inFlight = useRef(false);
+
+  async function load(cursor?: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setFailure(null);
+    try {
+      const result = await listKnowledgeLedger(cursor);
+      if (cursor === undefined) {
+        savedScrollTop.current = 0;
+        if (viewport.current) viewport.current.scrollTop = 0;
+        setWindowIndex(0);
+        setFocused(null);
+      }
+      setPage(previous => cursor === undefined || !previous
+        ? result
+        : { ...result, items: [...previous.items, ...result.items] });
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : undefined;
+      if (status === 404 || status === 405) {
+        setFailure({ message: "当前本地核心暂不提供知识账本，可继续使用搜索。", retry: "none" });
+      } else if (cursor !== undefined && (status === 400 || status === 409)) {
+        setFailure({ message: "知识账本的续读位置已失效。请从第一页重新读取。", retry: "restart" });
+      } else {
+        setFailure({ message: coreFailureReason(error) ?? "知识账本读取失败，请重试。", retry: "page", cursor });
+      }
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  // The first page is requested only when the user enters the ledger.
+  useEffect(() => { void load(); }, []);
+  useLayoutEffect(() => {
+    if (!hidden && viewport.current) viewport.current.scrollTop = savedScrollTop.current;
+  }, [hidden]);
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element || hidden) return;
+    const measure = () => {
+      if (element.clientHeight > 0) setViewportHeight(element.clientHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hidden]);
+
+  const items = page?.items ?? [];
+  const next = page?.next_cursor ?? null;
+  const loadedHeight = items.length * LEDGER_ROW_HEIGHT;
+  const windowStart = windowIndex * LEDGER_OVERSCAN;
+  const first = Math.max(0, windowStart - LEDGER_OVERSCAN);
+  // The forward overscan covers the full distance to the next window anchor.
+  const end = Math.min(items.length, windowStart + Math.ceil(viewportHeight / LEDGER_ROW_HEIGHT) + LEDGER_OVERSCAN);
+
+  function renderRow(item: KnowledgeLedgerItemDto, index: number) {
+    const label = item.head.trim() ? item.head : item.knowledge_id;
+    return <li className="knowledge-ledger-row" key={item.knowledge_id} data-knowledge-ledger-row=""
+      data-knowledge-id={item.knowledge_id} aria-posinset={index + 1} aria-setsize={page?.snapshot_count}
+      style={{ top: index * LEDGER_ROW_HEIGHT, height: LEDGER_ROW_HEIGHT }}>
+      <button type="button" title={label} onClick={() => onOpen(item.knowledge_id)}
+        onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}>{label}</button>
+      <span>{stateLabel(item.status)} · {ledgerCurrentness[item.currentness]}</span>
+    </li>;
+  }
+
+  return <div hidden={hidden} data-section="knowledge-ledger" data-total-rows={page?.snapshot_count}
+    data-loaded-rows={items.length}>
+    {page && <p>已读取 {items.length} / {page.snapshot_count} 个知识版本</p>}
+    <div ref={viewport} className="knowledge-ledger-viewport" data-knowledge-ledger-viewport="" hidden={items.length === 0}
+      tabIndex={0} role="region" aria-label="知识账本滚动区域" onScroll={event => {
+        if (hidden) return;
+        const offset = event.currentTarget.scrollTop;
+        const nextWindow = Math.floor(offset / LEDGER_WINDOW_HEIGHT);
+        if (nextWindow !== Math.floor(savedScrollTop.current / LEDGER_WINDOW_HEIGHT)) setWindowIndex(nextWindow);
+        savedScrollTop.current = offset;
+        if (!failure && next !== null && loadedHeight - viewportHeight - offset <= LEDGER_WINDOW_HEIGHT) {
+          void load(next);
+        }
+      }}>
+      <ul className="knowledge-ledger-list" aria-label="知识账本版本" style={{ height: loadedHeight }}>
+        {focused !== null && focused < first && items[focused] && renderRow(items[focused], focused)}
+        {items.slice(first, end).map((item, offset) => renderRow(item, first + offset))}
+        {focused !== null && focused >= end && items[focused] && renderRow(items[focused], focused)}
+      </ul>
+    </div>
+    {page && items.length === 0 && !failure && !pending && <p>知识账本尚无记录。</p>}
+    {pending && <p role="status">正在读取知识账本…</p>}
+    {failure && <p role="status">{failure.message}</p>}
+    {failure?.retry === "restart" && <button type="button" onClick={() => void load()}>重新读取账本</button>}
+    {failure?.retry === "page" && <button type="button" onClick={() => void load(failure.cursor)}>重试读取账本</button>}
+    {!failure && next !== null && <button type="button" disabled={pending} onClick={() => void load(next)}>加载更多</button>}
+    {!failure && page && <button type="button" disabled={pending} onClick={() => void load()}>刷新账本</button>}
+  </div>;
+}
+
+export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLearning,onTrail,embeddedLedgerOpen}:{initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;embeddedLedgerOpen?:boolean}) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
+  const [ledgerMode, setLedgerMode] = useState<"new" | "visible" | "hidden">("new");
   const [documents,setDocuments]=useState<Record<string,unknown>[]>([]);
   const [documentId,setDocumentId]=useState<string|null>(null);
   const [transforms, setTransforms] = useState<Record<string, unknown>[]>([]);
@@ -41,6 +163,7 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
     setDocumentId(id);
   }
   async function search() {
+    setLedgerMode(mode => mode === "new" ? mode : "hidden");
     const current = ++epoch.current; setSelected(null); setMessage(""); setFailureReason(null);
     try {
       const result = record(await coreCommand("search", {q:query,active_only:false}));
@@ -104,13 +227,21 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
     }
     onTrail?.(levels);
   }, [selected, onTrail]);
-  return <Section title="知识库"><p>候选、已接受知识和提取文本分别展示；审核由当前使用者作出。</p>
+  const embedded = embeddedLedgerOpen !== undefined;
+  const content = <><p>候选、已接受知识和提取文本分别展示；审核由当前使用者作出。</p>
     <form onSubmit={event=>{event.preventDefault();void search();}} tabIndex={-1} data-section="search"><label>搜索内容 <input value={query} onChange={event=>setQuery(event.target.value)} /></label><button>搜索</button></form>
-    <ul tabIndex={-1} data-section="candidates" aria-label="知识候选列表">{items.map(item=><li key={String(item.knowledge_id)}><button onClick={()=>void open(String(item.knowledge_id))}>{String(item.head)}</button> · {stateLabel(item.status)} · {item.active === true ? "有效" : "非有效"}</li>)}</ul>
+    {!embedded && !initialCandidate && <button type="button" aria-expanded={ledgerMode === "visible"}
+      onClick={() => setLedgerMode(mode => mode === "visible" ? "hidden" : "visible")}>
+      {ledgerMode === "visible" ? "查看搜索结果" : "浏览知识账本"}
+    </button>}
+    <div tabIndex={-1} data-section="candidates">
+      <ul hidden={ledgerMode === "visible"} aria-label="知识候选列表">{items.map(item=><li key={String(item.knowledge_id)}><button onClick={()=>void open(String(item.knowledge_id))}>{String(item.head)}</button> · {stateLabel(item.status)} · {item.active === true ? "有效" : "非有效"}</li>)}</ul>
+      {(embedded || ledgerMode !== "new") && <KnowledgeLedger hidden={embedded ? !embeddedLedgerOpen : ledgerMode !== "visible"} onOpen={id => void open(id)} />}
+    </div>
     <h4>来源提取文本</h4><ul tabIndex={-1} data-section="transforms" aria-label="来源提取文本列表">{transforms.map(item=><li key={String(item.transform_id)}>{String(item.head)} · 来源 {String(item.source_id)} · 引擎 {String(item.engine)}</li>)}</ul>
     <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button onClick={()=>selectDocument(String(item.document_id))}>{String(item.title)} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
     {documentId?<div><button onClick={()=>selectDocument(null)}>关闭搜索文档</button><CanonicalLibrarySpace key={documentId} initialDocumentId={documentId} onDirtyChange={value=>{draftDirty.current=value;}}/></div>:null}
-    {selected ? <article aria-label="候选对照"><h4>类型 {String(selected.title)}</h4><pre>{String(selected.body)}</pre><p>状态 {stateLabel(selected.status)} · 版本 {String(selected.version)}</p><p>{qualificationState==="ready"?"来源与核验标注已读取；采用仍由使用者决定。":qualificationState==="pending"?"来源与核验标注尚未读回；可独立作出采用选择。":"来源与核验标注读取失败，可重新读取；未将失败写成核验通过，也不替代采用选择。"}</p>{qualificationState==="ready"?<RawReceiptButton label="Core 证据与资格回执" payload={qualification} />:null}
+    {selected ? <article aria-label="候选对照" data-knowledge-id={String(selected.knowledge_id)}><h4>类型 {String(selected.title)}</h4><pre>{String(selected.body)}</pre><p>状态 {stateLabel(selected.status)} · 版本 {String(selected.version)}</p><p>{qualificationState==="ready"?"来源与核验标注已读取；采用仍由使用者决定。":qualificationState==="pending"?"来源与核验标注尚未读回；可独立作出采用选择。":"来源与核验标注读取失败，可重新读取；未将失败写成核验通过，也不替代采用选择。"}</p>{qualificationState==="ready"?<RawReceiptButton label="Core 证据与资格回执" payload={qualification} />:null}
       <label>审核者 <input value={reviewer} onChange={event=>setReviewer(event.target.value)} /></label><label>审核备注 <textarea value={note} onChange={event=>setNote(event.target.value)} /></label>
       <button disabled={!reviewer.trim()||busy} onClick={()=>void review("accepted")}>接受当前候选</button><button disabled={!reviewer.trim()||busy} onClick={()=>void review("rejected")}>拒绝当前候选</button><button disabled={!reviewer.trim()||busy} onClick={()=>void review("deprecated")}>降级为弃用</button>
       <button disabled={busy} onClick={()=>void open(String(selected.knowledge_id))}>重新读取候选</button><button disabled={busy||selected.status!=="accepted"} onClick={()=>void study()}>由当前知识建立学习问题</button></article>:null}
@@ -119,5 +250,8 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
       {showMachine?<MachineAnswerPanel key={`${String(selected.knowledge_id)}:${String(selected.version)}`} knowledgeId={String(selected.knowledge_id)} />:null}
     </> : null}
     {message?<p role="status">{message}</p>:null}
-    {failureReason?<p className="state-reason">{failureReason}</p>:null}</Section>;
+    {failureReason?<p className="state-reason">{failureReason}</p>:null}</>;
+  return embedded
+    ? <section className="space-card" aria-label="知识账本" hidden={!embeddedLedgerOpen}>{content}</section>
+    : <Section title="知识库">{content}</Section>;
 }

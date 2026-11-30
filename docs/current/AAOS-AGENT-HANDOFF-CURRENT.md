@@ -1,5 +1,71 @@
 # AAOS 当前接续导航：人类＋AI＋双侧连接
 
+正式客户端沿 [SUP-037 融合工作区决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)接续。两项决定均为 11 月 28 日。OpenViking 可查询项目历史，按现行决定[核对召回内容](AAOS-UI-FIRST-EXECUTION-20261009.md#viki-live-authority-and-host-bindings)。展示当前界面时，从[新版标志验收](AAOS-UI-FIRST-EXECUTION-20261009.md#owner-vector-brand-production-readback)和[融合工作区验收](AAOS-UI-FIRST-EXECUTION-20261009.md#fusion-a0-browser-gate)核对实际启动的宿主及其构建身份。
+
+双主题实图对应 `fdbbe941` 的生产前端；工作台的 Windows WebView2 实图对应 `7cb31471` 宿主。展示或启动新候选时核对宿主路径及构建身份。[双主题构建回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes) · [原生窗口回执](AAOS-UI-FIRST-EXECUTION-20261009.md#current-native-workbench-pin)
+
+本机常规安装、Green、旧预览和隔离候选的身份见[VIKI 与本机入口复核](AAOS-UI-FIRST-EXECUTION-20261009.md#viki-live-authority-and-host-bindings)。11 月 28 日的当前布局与品牌决定优先于 VIKI 的 10 月前端资料。
+
+Windows `0.1.00` 最新本地单 EXE 为 `145068f3 / 75688139`。实测清装、卸载资料保全、重装冷读、同一候选 OpenMAIC 停用恢复和跨版本回退。`147c64d5` 反链后继增量已实装，翻页可读第一页固定 v2，即使该笔记已有 v3，回退保全工作库。相同新宿主的真实滚轮仍缺来宾前台输入条件。[新单 EXE](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-t3-7568-setup) · [跨版本回退](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-t3-7568-cross-version) · [安装态反链](AAOS-UI-FIRST-EXECUTION-20261009.md#j3-backlink-installed-v2-after-v3) · [账本前台诊断](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-ledger-147c64d5-foreground)
+
+本轮整包与回退来源已完成保留复核。新候选仍走暖缓存宿主和隔离 NSIS 的实时容量门禁，旧检查点及超线证据可回查。[整包保留复核](AAOS-UI-FIRST-EXECUTION-20261009.md#t3-final-installer-retention)
+
+前一离线更新从 `145068f3 / 75688139` 到 `5f641806 / 7f921a88`，包含 Canvas 固定笔记读回和反链累计覆盖提示。实际安装版打开已绑定的 Markdown v1 并核对当前 v2，回退保持程序和工作区摘要。[Canvas 固定整篇版本](AAOS-UI-FIRST-EXECUTION-20261009.md#j3-canvas-fixed-member-installed)
+
+当前离线更新从 `145068f3 / 75688139` 一次到 `098f100f / 7da8c179`。独立安装已冷开 Canvas 同批 PNG 原件与固定 v1 块，并离线读回真实 DBpedia 五通道记录。同版本实物在 60 Hz 物理机私有桌面以真实滚轮测得约 60 FPS、首行 40.3 ms。32 Hz 沙盒仍为 28.15 FPS，100%、150% 和混合双屏基线待核。[当前增量与实装回执](AAOS-UI-FIRST-EXECUTION-20261009.md#j2-j3-installed-canvas-dbpedia-update) · [60 Hz 实测](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-ledger-physical-60hz-098f)
+
+同候选 Core 已补 Obsidian 1.13.7 原生 Canvas 选段编辑及独立冷开，并以官方 BlockSuite 读写已选 AFFiNE v2 富文本归档。[两项往返回执](AAOS-UI-FIRST-EXECUTION-20261009.md#j3-external-canvas-affine-7da8)
+
+新增同 Core 的 EML 双便携快照与冷读、Obsidian 普通 Markdown 转引往返、同一 MCP 会话的 Core 停机及连接恢复。[三个业务回执](AAOS-UI-FIRST-EXECUTION-20261009.md#j1-j3-j5-eml-transclusion-mcp-7da8)
+
+最新离线组合 `aa8818b8 / 303c645d / 1e36c48c` 沿用同一融合宿主和 Core。隔离 Windows 覆盖 XLSX 公式缓存冷读、Obsidian 原生固定段落显示及程序回退。上一候选的 Anki 条件／填空及 Vault 回环按运行成员沿用。讲述人已通过前台和键盘路径，实际朗读未取得有效回执。[当前实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-xlsx-cached-and-obsidian-native) · [Anki 及 Vault 回环](AAOS-UI-FIRST-EXECUTION-20261009.md#j3-obsidian-named-paragraph-anki-cloze) · [讲述人](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-narrator-foreground-r4)
+
+现行互通矩阵已按 Owner 选定的 v3 原包补回 37 项分层及特色清单。操作方向从已承诺的业务合同和实测逐项核定。[分层来源](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-interop-source-tier-binding)
+
+新 `ccc515e8 / 5d799829` 在隔离 Windows 实装，含新画布、Outline 和 AppFlowy 恢复。AppFlowy 实装专项及卸载保留、重装冷读通过。整包实物沿前一可下载组合。沙盒只枚举了 32 Hz 模式，独立 60 Hz 输入会话待确认。[合一实装](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-canvas-appflowy-transient-setup) · [显示模式](AAOS-UI-FIRST-EXECUTION-20261009.md#ledger-workspace-display-mode-1201)
+
+精确本地组件已补恢复库后继授权的真实回答及冷读、H5P 作答观察撤回后拒绝续做。答题前模型驻留缺失的失败随回执保留，恢复使用正式 `fast-local`。[X8 恢复后回答](AAOS-UI-FIRST-EXECUTION-20261009.md#x8-restored-successor-live-answer-4cfad) · [H5P 撤回](AAOS-UI-FIRST-EXECUTION-20261009.md#h5p-observation-withdrawn-cold-resume)
+
+`f102b78b / 6137221d` 有单一可下载离线 ZIP，随包 Python 在隔离 Windows 更新到 `ccc515e8 / a0c0f060`，实测 BookStack 选版、重导及工作库保全回退。MCP 丢回复用例已核只有一条任务，冷重开按原 ID 可读。[合一离线更新](AAOS-UI-FIRST-EXECUTION-20261009.md#desktop-compact-update-bookstack) · [MCP 回执](AAOS-UI-FIRST-EXECUTION-20261009.md#mcp-lost-receipt-cold-recovery-5d799)
+
+同一实装组合已补画布冷开及固定导出，以及恢复后真实 AI 回答和版本详情可见。精确 `a0c0f060` 后端组件另外通过三路公开研究冷开；T3 选择器已通过前端构建，其原生收包尚待。[原生结果](AAOS-UI-FIRST-EXECUTION-20261009.md#a0c0-installed-native-canvas-x8) · [公开研究冷开](AAOS-UI-FIRST-EXECUTION-20261009.md#a0c0-public-testing-effect-research) · [T3 选择器](AAOS-UI-FIRST-EXECUTION-20261009.md#t3-existing-learning-item-chooser)
+
+T3 已在同一安装宿主绑定生产前端实测原生选择与冷开，下一内嵌宿主仍受容量复核。`a0c0f060` 可用单文件增量补齐 Zotero 固定 CSL 选版，实装回退已验。J1 在本地精确组件上补齐恢复后只修失败 DOCX 的链路。[T3 实图及终态](AAOS-UI-FIRST-EXECUTION-20261009.md#t3-bound-native-choice-and-reopen) · [Zotero 增量](AAOS-UI-FIRST-EXECUTION-20261009.md#zotero-fixed-bibliography-installed) · [J1 独立恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#j1-recovered-selected-member-repair)
+
+J1 有 `a0c0f060` 实装恢复及指定 DOCX 修复证据。思源和 Zotero 联合更新在同一来宾完成应用及回退，按实际字节沿用已验 Zotero 业务。32 Hz 同环境真实输入对照为账本 24.28 FPS、普通滚动 27.17 FPS，30 FPS 仍待。[J1 实装](AAOS-UI-FIRST-EXECUTION-20261009.md#a0c0-installed-j1-selected-recovery) · [联合更新](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-zotero-installed-joint-update) · [真实滚轮](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-ledger-matched-os-control)
+
+同哈希原生宿主的 X8 冷开和 Obsidian 标签验收已在独立私有桌面完成。前者复用合一安装器的真实本地推理结果，后者新增原生标签消费者的范围证据。[X8 原生回执](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x8-private-native-cold) · [原生标签回执](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-obsidian-tags-native)
+
+合一安装器的随包 WebView2 已在断网沙盒补齐 X8 原生冷开。语雀一文件增量同轮验证了安装态交换入口和原位回退。OCR 提供方切换另有同哈希本机后端实测。[实装 X8 和语雀](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-x8-native-and-yuque) · [OCR 提供方](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-f8b5-ocr-provider-switch)
+
+合一安装器实测 X7 外部实践冷开续做，正式离线增量实测 H5P 从独立恢复库产生外部播放器可用选项。增量包含已验证字节的语雀更新和 Tana 勾选状态回送，整包仍是应用增量的起点。合一安装器通过旧候选原位升级和隔离恢复回退。后续 Bear 单文件增量通过安装态指定版本回送、重导和回退。[X7、H5P 与增量回退](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-x7-h5p-resume) · [实装升级与回退](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-final-direct-upgrade) · [Tana 实装文件级回执](AAOS-UI-FIRST-EXECUTION-20261009.md#tana-selected-checklist-tif21) · [Bear 实装文件回执](AAOS-UI-FIRST-EXECUTION-20261009.md#bear-selected-textpack-version)
+
+保留新版 08 页未提交草稿时，旧 Core 拒绝读取该工作状态。回退沿升级前的独立恢复库验证，正向库供新版续做。[真实回退边界](AAOS-UI-FIRST-EXECUTION-20261009.md#practice-draft-rollback-boundary)
+
+合一安装器同哈希运行组件实测 HTML 提供方版本升降，未知协议主版本在握手拒绝，原件和三项既有转换产物均可冷读。[HTML 提供方升降与失败保全](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-html-provider-version-hello)
+
+同一安装器实装验收包括 MHTML 选定正文根、TAR 成员转换及独立恢复，以及正常和最小视口的全局命令和 Windows UI Automation。Capacities 富文本属性另经随包交换和离线回退验证。[实装格式恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-installed-mhtml-tar-restore) · [真实窗口及 UIA](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-native-viewport-uia) · [Capacities 实装回执](AAOS-UI-FIRST-EXECUTION-20261009.md#capacities-selected-richtext-property)
+
+合一安装器实测声明后端引擎下的旧 Office 导入、锚与独立恢复，SRT/VTT 时间锚和恢复另有实装结果。补齐原生依赖后实测 WAV、MP3、MP4 转写，WAV 样本越界原始时间保留为未定位。Logseq DB 关系属性通过随包入口和官方 CLI 文件回送。当前由 `f8b5c295` 直接更新到 `c3b2fcba` 的离线增量已验。[旧 Office 和字幕](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-legacy-office-timed-subtitles) · [语音修复](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-native-asr-crt) · [Logseq DB 关系](AAOS-UI-FIRST-EXECUTION-20261009.md#logseq-db-selected-native-relation) · [合并增量](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-direct-cumulative-update)
+
+思源原生副本的范围、交换客户端下载及博物馆归档错答的人工审核状态见[双向读回和候选回执](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-copy-return)。实际命令见[思源文件操作](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#editing-a-siyuan-copy)。
+
+研究稿的原文链接、固定引证及课件生成器停用后的保留范围见[研究与课程业务回执](AAOS-UI-FIRST-EXECUTION-20261009.md#research-links-and-retained-course)。
+
+独立后端使用本地模型时，可沿[配套补充包与 Office 跨库验收](AAOS-UI-FIRST-EXECUTION-20261009.md#portable-fast-local-office)核对下载字节、真实模型评分和已恢复的位置。操作方法见[结构化回答合同 §36](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#36-local-structured-model-answers)。
+
+安装版补装 Tesseract 和后续源码调用登记的 RapidOCR 均已实测。按[OCR 操作合同 §39](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#39-windows-image-ocr-providers)配置，沿[图片识别实测](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-ocr-providers)与[双页扫描 PDF 的还原回读](AAOS-UI-FIRST-EXECUTION-20261009.md#scanned-pdf-independent-restore)核对运行环境。
+
+沿[项目根的现行安装指针](../../PROJECT_CURRENT.md)下载与核对。历史基线 [f8b5c295 合一安装器](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-windows-setup-f8b5)、[eb68c31f 独立安装器和内嵌键盘验收](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-current-eb68c31f-setup)及 [7cb31471 实装业务和独立回退](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-7cb31471-install-and-rollback)各有独立回执。[92ef81f3 EPUB 实装](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-installed-92ef-epub-rollback)保留历史回执。`e38957a5` 的[较早安装器及后端增量](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-e389)沿各自版本使用。[f405 基础包](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-candidate-f405)及[旧库回退](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-f405-clean-rollback)各有独立回执。`0b014775` 的随包网页见[历史验收](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-web-candidate-0b014775)。点回原始题录、对照修订知识的固定版本见[后端资料读回](AAOS-UI-FIRST-EXECUTION-20261009.md#repaired-backend-source-readback)。源码安装的 Python 最低版本见[决定与依赖修复](AAOS-UI-FIRST-EXECUTION-20261009.md#source-python-3115)。
+
+重建新版独立后端时沿[已执行的 161 项清理与恢复记录](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-web-rebuild)取用容量基线。安装态学习验收已补入[纠错、再练习和重开实测](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-study-review)。
+
+历史 [7cb 原位升级、完整备份恢复与旧版回退](AAOS-UI-FIRST-EXECUTION-20261009.md#windows-eb68-direct-upgrade-rollback)使用升级前备份恢复到独立路径，正向工作区独立保留。后继清洁回退见上方现行安装路线。
+
+思源单个原生 `.sy` 文件在后续源码的 Core 上完成了[中文正文、原块关系与目录续做](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-read)。同批资料中按原块查找附件的源码版本和验收见[原块附件记录](AAOS-UI-FIRST-EXECUTION-20261009.md#siyuan-native-block-assets)。下载的 Windows 构建及其源提交仍沿上方当前候选记录核对。
+
+2026-11-22 Owner 已选择本地安装候选的版本名。十月清单的第一项版本选择按[后继决定和构建记录](AAOS-UI-FIRST-EXECUTION-20261009.md#desktop-version-0100)接续，安装与资料保全沿[隔离 Windows 实测](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-0100-data-return)继续。
+
 **2026-11-12后继入口：** Owner已要求“完成我的闭环定义目标”。[统一归档与审计实施来源](../../workspace/intake/20261112-local-audit/README.md) → 活动指针`execution_control.owner_local_audit_execution_20261112` → 唯一执行记录同日末段。V3全部必备项为目标，前后端与必要验收继续；下方旧暂停和后端优先只说明历史时点。局部实现、同候选验证、真实质量及Owner接受仍分层，原归档不改写。
 
 本入口只保存接续顺序、合同和历史导航。当前授权、执行／监控控制、源码、候选、CI、实际失败与下一步，读取[活动指针](AAOS-ACTIVE-EXECUTION.json)和[唯一执行记录末段](AAOS-UI-FIRST-EXECUTION-20261009.md)，不复制第二份可变进度。日期快照中的“当前／最新／暂停”只说明当时，不能覆盖活动指针选中的后继Owner决定。
@@ -12,9 +78,9 @@
 
 本次新会话接手后达到Owner既定额度停止阈值，Owner知情后明确要求“继续”；执行控制先读[活动指针](AAOS-ACTIVE-EXECUTION.json)的`execution_control.allowance_guard`，具体封存、原始失败和下一步读[唯一执行记录末段](AAOS-UI-FIRST-EXECUTION-20261009.md)。监控未因本次恢复自动启动，额度自动恢复本身不构成恢复执行的指令。
 
-Owner后续明确要求先做所有后端任务，包括两平台，前端仍由Owner思考；并要求优先忠实复用两软件。先读活动指针`execution_control.owner_backend_first_after_platform_reuse_20261101`和唯一执行记录，不继续前端设计/修改/测试；已产生的未提交前端改动保全待定。
+2026-11-01 的后端优先安排保存在活动指针 `execution_control.owner_backend_first_after_platform_reuse_20261101`。当前任务顺序、融合界面和品牌按 `owner_scope_current.latest_execution_overlay` 及唯一执行记录接续。
 
-**最新实现交接**：[两平台接入及全部未完任务完整提示词](../../workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt)，配套[具体接缝/并行写集/15组未完验收](../../workspace/intake/20261101-learning-platform-integration/FOLLOWUP-WORKBREAKDOWN.md)。Owner已选定DeepTutor1.7.1、OpenMAIC1.3.0适用能力并入；两原ZIP已在本仓，不依赖外部来源目录。当前只完成准备，后继须实际实现，不把归档或旧版本资格当新接入PASS。此为执行后继，产品基准仍为下述13组/V2.3/V3。
+**2026-11-01 实施来源**：[两平台早期接入提示词](../../workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt)和[当时的接缝与验收分组](../../workspace/intake/20261101-learning-platform-integration/FOLLOWUP-WORKBREAKDOWN.md)。两原 ZIP 及版本沿该记录定位。完整整合范围沿 SUP-034，各项实际状态沿唯一执行记录核对。
 
 先沿[薄导航](../../PROJECT_CURRENT.md)读[AUTHORITY](../../AUTHORITY.md)及[近两日13组对照](../history/owner-dialogue-20261101-current-goals/README.md)。Owner最新确认这两入口、产品身份V2.3和唯一闭环V3为最新基准；[统一归档逐项对账](../../workspace/intake/20261101-project-archiving-reconciliation/README.md)及其他资料为历史和补充，不能覆盖该基准。归档回合只写AAOS/外部只读且未远端交付；新接入及既有公开交付分别按活动指针对应Owner授权，不把旧回合范围当后继禁止。当前可选外部项目为AI-WORK-LAB（AIWORKLAB），WORK-LAB/DESIGN-LAB独立目录仅是历史来源。
 

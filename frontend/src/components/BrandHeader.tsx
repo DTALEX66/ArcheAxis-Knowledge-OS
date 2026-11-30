@@ -24,7 +24,7 @@ export function BrandHeader({
         <img
           src={AAOS_THEME_REGISTRY[theme].brandMark}
           alt="ArcheAxis"
-          className="brand-logo"
+          className="brand-logo aaos-brand-mark"
         />
         <div className="brand-header-text">
           <h2>{title}</h2>

@@ -16,6 +16,7 @@
   --dv-separator-border: var(--ax-border);
 }
 .dock-workspace { position: relative; }
+.fusion-workspace .dock-surface .dv-shell { overflow-x: clip; }
 .dock-open-views { position: absolute; top: 0; right: 0; z-index: 25; font-size: var(--ax-text-ui, 14px); }
 .dock-layout-options > summary { padding-right: 170px; }
 .dock-open-views > summary { cursor: pointer; padding: 4px 8px; color: var(--ax-fg-secondary); }

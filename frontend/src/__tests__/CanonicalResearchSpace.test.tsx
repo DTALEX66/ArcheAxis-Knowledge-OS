@@ -11,6 +11,7 @@ import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
 import { DocumentBusinessProvider, DocumentBusinessSessions } from "../workspace/documentSessions";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
+vi.mock("../components/PdfReader",()=>({PdfReader:({page}:{page:number})=><output aria-label="PDF 阅读页">{page}</output>}));
 type J=Record<string,any>;
 
 it("ports the live bound materials without replacing the editor, saving, or retaining closed contents",async()=>{
@@ -270,6 +271,43 @@ it.each([false,true])("captures exact original quote into version metadata; mism
  if(mismatch)expect(stored.citation).toBeUndefined();
  else{expect(stored.citation).toEqual({schema:"archeaxis.research-citation/v1",anchor_id:"anchor_quote",source_sha256:revision,anchor_position_sha256:await hash(new TextEncoder().encode(position)),quote,quote_sha256:await hash(new TextEncoder().encode(quote)),read_snapshot_sha256:revision});expect(screen.getByRole("complementary",{name:"已保存版本的引文快照"})).toHaveTextContent("甲😀");}
  expect(bridge.call.mock.calls.map(c=>c[0])).not.toContain("knowledge_review");
+});
+
+it("saves a verified PDF line quote and reopens the page named by its anchor",async()=>{
+ const encode=(value:string)=>new TextEncoder().encode(value);
+ const hash=async(value:string)=>Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",encode(value)))).map(n=>n.toString(16).padStart(2,"0")).join("");
+ const pdf="%PDF-1.7",revision=await hash(pdf),quote="原文😀";
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ const sourceId="pinned_pdf",jobId="extract_pdf";
+ research.materials=[{id:"pdf",note:"PDF 说明",reference:{kind:"source",source_id:sourceId,sha256:revision}}];
+ const outputs={text:quote+"\n",document_structure:JSON.stringify([{kind:"line",path:["page-3","line-4"],char_start:0,char_end:3}]),loss_report:"{}"};
+ let position="";
+ bridge.call.mockImplementation(async(op:string,p:J)=>{
+   if(op==="source_original")return {source_id:sourceId,sha256:revision,name:"article.pdf",media_type:"application/pdf",content_base64:btoa(pdf)};
+   if(op==="source_jobs")return {source_id:sourceId,jobs:[{job_id:jobId,kind:"pdf",state:"succeeded",input_ref:sourceId}]};
+   if(op==="jobs_get")return {job_id:jobId,input_ref:sourceId,state:"succeeded",attempt:1};
+   if(op==="job_output"){
+     const content=outputs[p.kind as keyof typeof outputs];
+     return {content,metadata:{kind:p.kind,sha256:await hash(content),byte_length:encode(content).length}};
+   }
+   if(op==="anchor_create"){
+     position=JSON.stringify({...JSON.parse(p.body.position),checksum:p.body.checksum,location_status:"located"});
+     return {anchor_id:"anchor_pdf",source_id:sourceId,source_revision:revision,position,location_status:"located"};
+   }
+   if(op==="anchor_resolve")return {anchor_id:"anchor_pdf",source_id:sourceId,source_revision:revision,current_source_revision:revision,status:"CURRENT",position,scope:"locator_provenance_only"};
+   return original(op,p);
+ });
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ fireEvent.click(screen.getByRole("button",{name:"摘录材料 1原文"}));
+ fireEvent.click(await screen.findByRole("button",{name:"引用所选结构位置"}));
+ await screen.findByText("原件引文快照已放入草稿；保存后随研究版本保留，不代表内容已证实。");
+ await save();
+ const saved=requests[0].body.editor_json.attrs.archeaxis_research.materials[0].citation;
+ expect(saved).toMatchObject({anchor_id:"anchor_pdf",quote,quote_sha256:await hash(quote),anchor_position_sha256:await hash(position)});
+ expect(JSON.parse(position)).toMatchObject({type:"pdf_line",path:["page-3","line-4"]});
+ fireEvent.click(screen.getByRole("button",{name:"重新核验引文定位"}));
+ fireEvent.click(await screen.findByRole("button",{name:"打开 PDF 第 3 页"}));
+ await waitFor(()=>expect(screen.getByLabelText("PDF 阅读页")).toHaveTextContent("3"));
 });
 
 function selectPane(pane:"overview"|"evidence"|"notes"|"conclusions"){

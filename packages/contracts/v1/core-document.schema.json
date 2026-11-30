@@ -4363,6 +4363,7 @@
         "provider": {
           "enum": [
             "wikipedia",
+            "dbpedia",
             "stackexchange",
             "openalex",
             "crossref"
@@ -4476,6 +4477,7 @@
         "provider": {
           "enum": [
             "wikipedia",
+            "dbpedia",
             "stackexchange",
             "openalex",
             "crossref"
@@ -4622,7 +4624,7 @@
                 "$ref": "#/$defs/PublicResearchChannelDto"
               },
               "minItems": 1,
-              "maxItems": 4
+              "maxItems": 5
             },
             {
               "type": "null"
@@ -5375,7 +5377,8 @@
         "syntax": {
           "enum": [
             "wiki",
-            "markdown"
+            "markdown",
+            "canvas_file"
           ]
         },
         "embed": {
@@ -5445,6 +5448,11 @@
               "type": "null"
             }
           ]
+        },
+        "canvas_node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
         }
       }
     },
@@ -5488,7 +5496,10 @@
           "maximum": 9999
         },
         "input_kind": {
-          "const": "immutable_original_markdown"
+          "enum": [
+            "immutable_original_markdown",
+            "immutable_original_canvas"
+          ]
         },
         "source_id": {
           "type": "string",
@@ -5525,7 +5536,9 @@
             "enum": [
               "original_source_links_not_current_document_body",
               "markdown_subset_not_full_vault_compatibility",
-              "no_worker_conversion_or_knowledge_admission"
+              "no_worker_conversion_or_knowledge_admission",
+              "canvas_file_nodes_to_exact_markdown_members_only",
+              "canvas_file_nodes_to_exact_batch_members_only"
             ]
           }
         },
@@ -6135,8 +6148,15 @@
           "const": "canvas"
         },
         "source_revision": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "files": {
           "type": "array",
