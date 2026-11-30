@@ -6968,6 +6968,22 @@ Anki 随包命令支持正向、反向和嵌套条件，并按原卡编号展开
 
 隔离 Windows 以 `aa8818b8 / 5431b491` 实装。最小化当前来宾的「讲述人更新」窗口后，按命中验证点击 AAOS，真实前台与 WebView 焦点均正确。四个键盘状态成功到达，四次读取最近朗读内容均未返回有效词句，朗读未能验收。安装、应用和回退退出 0，工作库摘要检查通过，来宾关闭。[讲述人回执](../../.project-local/runs/be268a2d33/j6-narrator-spoken-r4-1201/artifacts/qualification.json)
 
+<a id="j6-nvme-reconnect-303c"></a>
+
+### 物理 NVMe 进程冷启动和 Core 中断提示（J6）
+
+以 `aa8818b8 / 303c645d / 1e36c48c` 的精确宿主、Core 和固定 WebView2 在物理 NVMe 私有桌面运行，工作库和 WebView 状态从空目录建立。第二轮宿主启动后 472.267 ms 首次观察到恢复界面，工作台第二个渲染帧为 1,336.026 ms，主进程单调时钟观测上界为 1,361.825 ms。本轮使用已核对的最小运行文件和现有系统缓存。正式安装器 L4 和物理屏成像不由此记分。[物理诊断](../../.project-local/runs/be268a2d33/j6-nvme-start-reconnect-r2-1201/artifacts/startup-reconnect.json)
+
+只结束探针拥有的 Core，确认旧进程退出 73。同一个窗口在 8,860.260 ms 后出现恢复界面，第二个渲染帧最晚 8,881.960 ms，超过 1 秒要求。用现有「重试启动」在同窗接回新 Core 并核对认证。宿主正常退出，输入桌面仍为 `Default`。既有后台轮询为 10 秒。首轮句柄少了查询退出码权限，且工作树指纹有变化，以上值使用源码一致、执行退出 0 的第二轮。[执行回执](../../.project-local/runs/be268a2d33/j6-nvme-start-reconnect-r2-1201/artifacts/execution.json) · [AXW-UI-804 验收线](../design/AXW-UI-804-a11y-performance.md#2-性能验收)
+
+<a id="v3-public-source-candidate-7d92"></a>
+
+### V3 公开源码候选与精确提交 CI
+
+以远端 `main@fc53d39d5d3e88f1ee9fc820fb7c7b48a4a6e0df` 为父提交，临时 Git index 冻结当前工作树相对 main 的 335 条受跟踪公开源码和记录路径。正式源码重点文件和现行工作树保留。候选净差没有二进制成员，敏感签名检查无命中。第一次净差检查发现思源独立探针结尾一个空行，去掉该空行后通过。使用单父提交 `7d92ccc55a52df7d9d9b7fd0335240b7880dc285`，正常推送 `codex/v3-public-candidate-20261130` 并读回同一 SHA。工作分支及历史保留。[本地候选树](../../.project-local/runs/be268a2d33/v3-public-source-freeze-r2-1201/artifacts/candidate-tree.json) · [远端读回](../../.project-local/runs/be268a2d33/v3-public-source-freeze-r2-1201/artifacts/push-readback.json)
+
+在该分支显式启动主 CI 的 `force_full`。回读运行 `46370184418` 的 `headSha` 与候选完全一致，首次记录为 `in_progress`。该运行归属修复前的源码候选，安装资格及后继修改各有自身证据。[精确候选 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46370184418)
+
 <a id="ee539-host-storage-retention"></a>
 
 ### 2026-11-30 ee539 新宿主的非删除保留治理

@@ -16,6 +16,8 @@ Windows `0.1.00` 最新本地单文件安装器为 `145068f3 / 75688139`。实�
 
 独立后端整包和核心业务已有实测，V3 总体仍为 `PARTIAL`。现行单 EXE 可一次离线更新至 `aa8818b8 / 303c645d`。隔离实装验证 XLSX 已保存公式结果、原件冷读及回退。同一候选的资料页已显示 Obsidian 固定 v1 段落。沿用上一候选的 Anki 条件／填空证据。[当前离线实装与范围](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-xlsx-cached-and-obsidian-native) · [Anki 及 Vault 回环](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#j3-obsidian-named-paragraph-anki-cloze) · [剩余验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-closure-current-scope-readback)
 
+当前运行成员在物理 NVMe 私有桌面二次渲染帧实测约 1.34 秒。Core 中断后同窗在 8.86 秒出现恢复界面，超过 1 秒目标。公开源码候选 `7d92ccc5` 已启动精确提交 CI。[启动与恢复实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#j6-nvme-reconnect-303c) · [源码候选与 CI](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-public-source-candidate-7d92)
+
 37 项互通已逐项绑定回 v3 原包的 3 项核心、5 项默认、25 项可选、4 项未来分层。具体操作方向仍以已承诺的路径和实测为准。[互通分层与原件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-interop-source-tier-binding)
 
 正式离线增量 `79137eb8 / 7da8c179` 已在隔离 Windows 验证安装、工作台窄视口、无障碍自动扫描与回退。导航键盘操作已在本机 125% 私有桌面单独实测，标准显示缩放和读屏仍待验。[本轮宿主与实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#j6-fusion-keyboard-a11y-current)

@@ -1112,6 +1112,11 @@ impl BackendProcess {
             })
             .map_err(|error| format!("failed to inspect desktop Core: {error}"))
     }
+
+    pub fn exit_wait_handle(&self) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+        use std::os::windows::io::AsHandle;
+        self.child.as_handle().try_clone_to_owned()
+    }
 }
 
 impl Drop for BackendProcess {

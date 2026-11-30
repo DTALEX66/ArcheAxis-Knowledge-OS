@@ -39,6 +39,7 @@ import { EFFECTIVE_NAVIGATION_ENTRIES, resolveNavigationHash } from "../presenta
 import {
   enterRecoverySafeMode,
   getRecoveryStatus,
+  waitForCoreExit,
   getStatus,
   resetRuntimeClient,
   restoreRecoveryBackup,
@@ -652,6 +653,20 @@ function AppBody() {
       schedule();
     };
 
+    // The native snapshot arrives without enumerating backups. Show the
+    // interruption first, then populate backup choices for this recovery epoch.
+    void (async () => {
+      try {
+        const status = await waitForCoreExit();
+        if (!loopIsCurrent() || isRecoveryReady(status)) return;
+        const claim = claimRecovery(status, false);
+        if (!claim) return;
+        const detail = await getRecoveryStatus();
+        if (recoveryIsCurrent(claim)) setRecoveryStatus(detail);
+      } catch {
+        // Older hosts and unavailable wait handles retain the authenticated timer.
+      }
+    })();
     schedule();
     return () => {
       if (liveness.current.timeout !== null) {

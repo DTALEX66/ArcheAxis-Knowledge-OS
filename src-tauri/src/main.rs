@@ -725,6 +725,36 @@ fn recovery_status_snapshot(state: &DesktopBackend) -> Result<RecoveryStatusDto,
 
 #[cfg(windows)]
 #[tauri::command]
+async fn wait_for_core_exit(state: State<'_, DesktopBackend>) -> Result<RecoveryStatusDto, String> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
+    use windows::Win32::System::Threading::{WaitForSingleObject, INFINITE};
+
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || loop {
+        // Inspect the current slot under the same operation lock as retry and
+        // restore. A signal from a replaced child only prompts a fresh read.
+        let handle = {
+            let _operation = state.operations.lock().map_err(|_| RECOVERY_STATE_UNAVAILABLE)?;
+            refresh_backend_state(&state)?;
+            let process = state.process.lock().map_err(|_| RECOVERY_STATE_UNAVAILABLE)?;
+            match process.as_ref() {
+                Some(process) => process.exit_wait_handle().map_err(|_| RECOVERY_STATE_UNAVAILABLE)?,
+                None => return recovery_status_snapshot(&state),
+            }
+        };
+        // The duplicate keeps the kernel object alive without holding a host
+        // lock or preventing the child from shutting down during a restore.
+        if unsafe { WaitForSingleObject(HANDLE(handle.as_raw_handle()), INFINITE) } != WAIT_OBJECT_0 {
+            return Err(RECOVERY_STATE_UNAVAILABLE.to_owned());
+        }
+    })
+    .await
+    .map_err(|_| RECOVERY_STATE_UNAVAILABLE.to_owned())?
+}
+
+#[cfg(windows)]
+#[tauri::command]
 fn backend_info(state: State<'_, DesktopBackend>) -> Result<Option<BackendInfo>, String> {
     if !try_refresh_if_idle(&state)? {
         return Ok(None);
@@ -1765,6 +1795,7 @@ fn main() {
             model_credential_remove,
             model_inventory_read,
             backend_info,
+            wait_for_core_exit,
             recovery_status,
             recovery_log_tail,
             enter_safe_mode,
