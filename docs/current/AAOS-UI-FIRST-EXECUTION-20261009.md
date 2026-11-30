@@ -6996,6 +6996,24 @@ Anki 随包命令支持正向、反向和嵌套条件，并按原卡编号展开
 
 Windows 云端 Core 已成功编译，旧规则拒绝其第二个 Cargo 硬链接。现行规则接受 `archeaxis-api` 与 `archeaxis_api` 及各自有效的 Cargo 后缀，仍核对直属 `release/deps`、两个链接及同一文件身份。4 个真实 Windows 硬链接形态和 10 个拒绝情形通过。云端原回执只有主路径，确切第二名称未观察到，后继 CI 将核对实际成对结果。[Windows 定向回执](../../.project-local/runs/be268a2d33/ci-core-cargo-pair-1201/artifacts/execution.json)
 
+后继公开提交 `2f41165b76b760aa39a61a54d8f96bcca28cd5d3` 与远端一致，精确运行 `46374937684` 中前端 246 文件、2,706 项全部通过，凭证扫描、Worker 和合同作业通过。Windows 两项打包均返回第二链接的实际相对位置 `release/build/archeaxis-api/247f76e1fe8778bf/out/archeaxis_api.exe`。补充接纳限定于该 crate 的 release 产物目录和 16 位小写十六进制指纹，并沿用真实文件身份校验。本地真实 Windows 链接和相邻拒绝等 7 项通过，远端新源码的安装资格待定。[精确 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46374937684) · [实际 Windows 作业](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46374937684/job/141700820609) · [实际目录回归](../../.project-local/runs/be268a2d33/ci-core-build-output-1201/artifacts/execution.json)
+
+<a id="j1-installed-docx-body-pictures"></a>
+
+### DOCX 正文图片定位与安装态冷读（J1／X6）
+
+旧 Office worker 对纯图片正文报没有可提取文本。新版按正文段落和绘图关系记录内嵌图片，保留包内成员路径、关系 ID 和原图片摘要。原有文本段落和表格行的引用保持，外链保留为未解析。正式 worker 定向验证 7 项通过。[源码验证](../../.project-local/runs/be268a2d33/docx-body-pictures-worker-1201/artifacts/execution.json)
+
+在 `d10a393a / 9462b1c7 / 1e36c48c` 隔离安装，Core 转换并冷开后读回两个不同段落的图片位置，均绑定同一原包成员。原 DOCX 及重新从该文档取出的 PNG 摘要均一致。回执区分两个媒体成员、两处正文引用和一条未解析引用。两次 Core 正常退出，安装、更新、读取和回退退出 0，三个试验文件字节一致。此项验收覆盖图片身份、位置及源包保全，AAOS 独立图片渲染仍待验。[业务回执](../../.project-local/runs/be268a2d33/v3-installed-docx-body-pictures-r1-1201/artifacts/return/docx-body-pictures-installed.json) · [安装与回退](../../.project-local/runs/be268a2d33/v3-installed-docx-body-pictures-r1-1201/artifacts/qualification.json)
+
+最新离线 ZIP 为 13,998,577 字节，SHA-256 `0d2b80366ac61820ebaade22f0c000f89556b16256cedfa73e604755ea5281f2`。复用已装验的宿主及 Core，新增变更限于随包 Office worker。[离线 ZIP](../../.project-local/runs/be268a2d33/v3-office-docx-body-pictures-delta-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-d10a393a-9462b1c7-update.zip) · [封包回执](../../.project-local/runs/be268a2d33/v3-office-docx-body-pictures-delta-1201/artifacts/package.json)
+
+<a id="j6-narrator-uia-etw-d10a"></a>
+
+### 讲述人 ETW 与 AAOS 目标词句（J6）
+
+在隔离 Windows 上启用单一讲述人语音事件跟踪，记录的系统进程发出 17 条 `SapiTextSpeak` 事件。直接 UI Automation 聚焦「查找文档」时，该窗口与 DOM 焦点均确认。但目标时段未匹配期望词句，而且当前导航控件未按选定的名称找到可聚焦 UIA 元素。来宾验证结论仍为 `PARTIAL`。同一运行核对精确 ZIP、宿主、Core 与后端清单，安装、更新和回退退出 0。外层源码快照因并行改动失效，保留实际来宾退出码及非成功结论。[事件与原生控件回执](../../.project-local/runs/be268a2d33/j6-installed-narrator-uia-etw-d10a393a-r1-1201/artifacts/return/installed-narrator-etw.json) · [来宾清场与回退](../../.project-local/runs/be268a2d33/j6-installed-narrator-uia-etw-d10a393a-r1-1201/artifacts/qualification.json)
+
 <a id="j6-installed-core-exit-d10a"></a>
 
 ### Windows 安装态 Core 中断通知与同窗重连（J6）

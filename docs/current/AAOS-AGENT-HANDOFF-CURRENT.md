@@ -20,7 +20,7 @@ Windows `0.1.00` 最新本地单 EXE 为 `145068f3 / 75688139`。实测清装、
 
 最新离线组合 `aa8818b8 / 303c645d / 1e36c48c` 沿用同一融合宿主和 Core。隔离 Windows 覆盖 XLSX 公式缓存冷读、Obsidian 原生固定段落显示及程序回退。上一候选的 Anki 条件／填空及 Vault 回环按运行成员沿用。讲述人已通过前台和键盘路径，实际朗读未取得有效回执。[当前实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-xlsx-cached-and-obsidian-native) · [Anki 及 Vault 回环](AAOS-UI-FIRST-EXECUTION-20261009.md#j3-obsidian-named-paragraph-anki-cloze) · [讲述人](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-narrator-foreground-r4)
 
-新宿主 `d10a393a` 的 Core 中断提示在物理诊断及隔离实装均达到 1 秒要求。公开源码候选 `1faa0f32` 的预检通过，28 个失败的前端用例及 Windows Cargo 配对修复均有本地定向结果，远端资格沿后继精确提交检查。[原生实装及范围](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-installed-core-exit-d10a) · [提交与 CI](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-public-source-candidate-7d92) · [本地修复](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-ci-desktop-focused-repairs)
+最新离线组合 `d10a393a / 9462b1c7` 的 DOCX 图片定位已通过隔离实装冷读及回退。同一宿主的 Core 中断提示达到 1 秒要求。公开源码候选 `2f41165b` 通过了全量前端套件、Worker、合同和凭证扫描，两项打包按云端实际 Cargo 输出路径补正。讲述人 ETW 已取得真实的进程语音记录，目标控件的朗读仍未证实。[DOCX 实装](AAOS-UI-FIRST-EXECUTION-20261009.md#j1-installed-docx-body-pictures) · [断线恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-installed-core-exit-d10a) · [CI](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-ci-desktop-focused-repairs) · [读屏记录](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-narrator-uia-etw-d10a)
 
 现行互通矩阵已按 Owner 选定的 v3 原包补回 37 项分层及特色清单。操作方向从已承诺的业务合同和实测逐项核定。[分层来源](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-interop-source-tier-binding)
 

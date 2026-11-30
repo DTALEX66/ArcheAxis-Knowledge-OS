@@ -27,6 +27,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections import Counter, defaultdict
+import hashlib
 import importlib.util
 import json
 import os
@@ -37,6 +39,7 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 ENGINE = "python-worker-office"
@@ -138,6 +141,83 @@ def _heading_level(properties, style_id: str | None, styles: dict[str, dict]) ->
     return None
 
 
+def _drawing_descendants(node: ET.Element, tag: str):
+    """Walk run wrappers in order, leaving nested drawings and text-box paragraphs to their owners."""
+    pending = list(reversed(node))
+    while pending:
+        child = pending.pop()
+        if child.tag == tag:
+            yield child
+        elif child.tag not in (W("p"), W("drawing")):
+            pending.extend(reversed(child))
+
+
+def _docx_pictures(archive: zipfile.ZipFile, body: ET.Element) -> tuple[dict, int]:
+    """Bind body drawing occurrences to bytes in this package without following external URLs."""
+    rel_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pkg_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+    rel_file = "word/_rels/document.xml.rels"
+    occurrences = defaultdict(list)
+    if body.find(".//" + W("drawing")) is None:
+        return occurrences, 0
+    members = Counter(archive.namelist())
+    rels = []
+    if members[rel_file] == 1:
+        rels = ET.fromstring(archive.read(rel_file)).findall(f"{{{pkg_ns}}}Relationship")
+    ids = Counter(rel.get("Id") for rel in rels)
+    targets = {}
+    for rel in rels:
+        rid = rel.get("Id")
+        if (not rid or ids[rid] != 1 or rel.get("Type") != rel_ns + "/image"
+                or rel.get("TargetMode", "Internal") != "Internal"):
+            continue
+        try:
+            target = urlsplit(rel.get("Target", ""))
+        except ValueError:
+            continue
+        member_path = unquote(target.path)
+        if (target.scheme or target.netloc or target.query or target.fragment or "\\" in member_path
+                or not member_path):
+            continue
+        member = posixpath.normpath(posixpath.join("word", member_path)).lstrip("/")
+        if not member.startswith("../") and members[member] == 1 and not archive.getinfo(member).is_dir():
+            targets[rid] = member
+    digests = {}
+    unresolved = 0
+    # Bound decompression across all unique images. The complete package is retained by Core.
+    remaining_bytes = 64 * 1024 * 1024
+    paragraph_number = 0
+    for body_child in body:
+        for paragraph in body_child.iter(W("p")):
+            paragraph_number += 1
+            drawings = _drawing_descendants(paragraph, W("drawing"))
+            for drawing_number, drawing in enumerate(drawings, 1):
+                props = drawing.find(f".//{{{wp_ns}}}docPr")
+                alt = (props.get("descr") or props.get("title") or "").strip() if props is not None else ""
+                for blip_number, blip in enumerate(_drawing_descendants(drawing, f"{{{A_NS}}}blip"), 1):
+                    rid = blip.get(f"{{{rel_ns}}}embed")
+                    member = targets.get(rid)
+                    if member is None:
+                        unresolved += 1
+                        continue
+                    if member not in digests:
+                        size = archive.getinfo(member).file_size
+                        if size > remaining_bytes:
+                            unresolved += 1
+                            continue
+                        with archive.open(member) as stream:
+                            digests[member] = hashlib.file_digest(stream, "sha256").hexdigest()
+                        remaining_bytes -= size
+                    location = [f"body-paragraph-{paragraph_number}", f"drawing-{drawing_number}",
+                                f"blip-{blip_number}"]
+                    occurrences[body_child].append({
+                        "kind": "embedded_image", "text": "Image: " + (alt or member), "path": location,
+                        "relationship_id": rid, "member_path": member, "member_sha256": digests[member],
+                    })
+    return occurrences, unresolved
+
+
 def _docx_text(path: Path) -> dict:
     text_parts: list[dict] = []
     media: list[str] = []
@@ -148,11 +228,11 @@ def _docx_text(path: Path) -> dict:
         has_footers = any(n.startswith("word/footer") for n in names)
         document_xml = archive.read("word/document.xml")
         styles_xml = archive.read("word/styles.xml") if "word/styles.xml" in names else None
-    root = ET.fromstring(document_xml)
+        body = ET.fromstring(document_xml).find(W("body"))
+        if body is None:
+            raise ValueError("docx document.xml has no body")
+        pictures, unresolved_pictures = _docx_pictures(archive, body)
     styles = _docx_styles(ET.fromstring(styles_xml)) if styles_xml is not None else {}
-    body = root.find(W("body"))
-    if body is None:
-        raise ValueError("docx document.xml has no body")
     for child in body:
         tag = child.tag
         if tag == W("p"):
@@ -180,17 +260,23 @@ def _docx_text(path: Path) -> dict:
                     cells.append(cell_text.strip())
                 if any(cells):
                     text_parts.append({"kind": "table_row", "text": " | ".join(cells)})
+        text_parts.extend(pictures.get(child, ()))
     if not text_parts:
         raise ValueError("docx contains no extractable paragraph/table text")
     projection = "\n".join(part["text"] for part in text_parts)
     structure = []
     offset = 0
-    for index, part in enumerate(text_parts, start=1):
+    text_index = 0
+    for part in text_parts:
         start = projection.find(part["text"], offset)
         if start < 0:
             start = offset
-        entry = {"kind": part["kind"], "path": [f"{part['kind']}-{index}"],
+        if part["kind"] != "embedded_image":
+            text_index += 1
+        entry = {"kind": part["kind"], "path": part.get("path", [f"{part['kind']}-{text_index}"]),
                  "char_start": start, "char_end": start + len(part["text"])}
+        if part["kind"] == "embedded_image":
+            entry.update({k: part[k] for k in ("relationship_id", "member_path", "member_sha256")})
         if part.get("style"):
             entry["style"] = part["style"]
         if part.get("heading_level") is not None:
@@ -208,6 +294,8 @@ def _docx_text(path: Path) -> dict:
                 "headers": has_headers,
                 "footers": has_footers,
                 "media_files": len(media),
+                "body_image_occurrences": sum(map(len, pictures.values())),
+                "unresolved_body_image_references": unresolved_pictures,
                 "engine": "stdlib-zip+xml",
                 "style_definitions": len(styles),
                 "paragraph_count": len([p for p in text_parts if p["kind"] == "paragraph"]),
@@ -218,8 +306,9 @@ def _docx_text(path: Path) -> dict:
             },
             "loss_note": (
                 "paragraphs/tables extracted in document order; header/footer "
-                "text and embedded-image OCR are separate lanes; media files "
-                f"({len(media)}) inventoried, not decoded"
+                "text are separate lanes; body image labels and original package-member digests "
+                "are recorded within a 64 MiB unique-image budget without rendering images, "
+                "following external links or running OCR"
             ),
         },
     }

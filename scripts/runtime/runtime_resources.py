@@ -175,11 +175,13 @@ def core_identity(path: Path, cargo_root: Path) -> dict:
     pair = next(name for name in names if name != path)
     if not pair.is_relative_to(cargo_root):
         raise ValueError("Cargo Core pair is outside the Cargo root")
-    relative_pair = pair.relative_to(cargo_root).as_posix()
-    if pair.parent != path.parent / "deps":
-        raise ValueError(f"Cargo Core pair is outside release/deps: {relative_pair}")
+    relative_pair = pair.relative_to(cargo_root)
+    if pair.parent != path.parent / "deps" and not re.fullmatch(
+        r"release/build/archeaxis-api/[0-9a-f]{16}/out", relative_pair.parent.as_posix()
+    ):
+        raise ValueError(f"Unexpected Cargo Core output directory: {relative_pair.as_posix()}")
     if not re.fullmatch(r"archeaxis[-_]api(?:-[0-9a-f]{16})?\.exe", pair.name):
-        raise ValueError(f"Unexpected Cargo Core deps basename: {relative_pair}")
+        raise ValueError(f"Unexpected Cargo Core binary basename: {relative_pair.as_posix()}")
     pair = checked(pair)
     other = os.lstat(native(pair))
     if (not stat.S_ISREG(other.st_mode) or other.st_nlink != 2
