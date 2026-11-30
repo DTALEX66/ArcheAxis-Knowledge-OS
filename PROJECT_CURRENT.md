@@ -14,9 +14,9 @@ Windows `0.1.00` 最新本地单文件安装器为 `145068f3 / 75688139`。实�
 
 本期补验了 EML 编辑前后两份便携快照、Obsidian 原生块转引往返和同一 MCP 会话在 Core 中断后的只读恢复。[三个业务回执](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#j1-j3-j5-eml-transclusion-mcp-7da8)
 
-独立后端整包和核心业务已有实测，V3 总体仍为 `PARTIAL`。现行单 EXE 可一次离线更新至 `aa8818b8 / 303c645d`。隔离实装验证 XLSX 已保存公式结果、原件冷读及回退。同一候选的资料页已显示 Obsidian 固定 v1 段落。沿用上一候选的 Anki 条件／填空证据。[当前离线实装与范围](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-xlsx-cached-and-obsidian-native) · [Anki 及 Vault 回环](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#j3-obsidian-named-paragraph-anki-cloze) · [剩余验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-closure-current-scope-readback)
+独立后端整包和核心业务已有实测，V3 总体仍为 `PARTIAL`。现行单 EXE 可一次离线更新至 `d10a393a / 303c645d`。隔离实装时 Core 中断后同窗约 20 ms 显示恢复界面，随后接回新 Core 并安全回退。XLSX 和 Obsidian 沿用 `303c645d` 的已验路径。[当前离线更新与实装](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#j6-installed-core-exit-d10a) · [XLSX 与 Obsidian](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-xlsx-cached-and-obsidian-native) · [剩余验收](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-closure-current-scope-readback)
 
-当前运行成员在物理 NVMe 私有桌面二次渲染帧实测约 1.34 秒。Core 中断后同窗在 8.86 秒出现恢复界面，超过 1 秒目标。公开源码候选 `7d92ccc5` 已启动精确提交 CI。[启动与恢复实测](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#j6-nvme-reconnect-303c) · [源码候选与 CI](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-public-source-candidate-7d92)
+公开源码候选 `1faa0f32` 的预检通过，下游作业发现的 28 个前端用例已全部定向复核。Windows Cargo 配对修复的 14 项本机测试通过，新候选由精确提交 CI 复核。[源候选与 CI](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-public-source-candidate-7d92) · [本地修复](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-ci-desktop-focused-repairs)
 
 37 项互通已逐项绑定回 v3 原包的 3 项核心、5 项默认、25 项可选、4 项未来分层。具体操作方向仍以已承诺的路径和实测为准。[互通分层与原件](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-interop-source-tier-binding)
 

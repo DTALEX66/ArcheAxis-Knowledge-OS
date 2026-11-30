@@ -6984,6 +6984,28 @@ Anki 随包命令支持正向、反向和嵌套条件，并按原卡编号展开
 
 在该分支显式启动主 CI 的 `force_full`。回读运行 `46370184418` 的 `headSha` 与候选完全一致，首次记录为 `in_progress`。该运行归属修复前的源码候选，安装资格及后继修改各有自身证据。[精确候选 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46370184418)
 
+首轮最终在路由验证索引、资格目录固定来源与 UI 宿主生成文件三处预检停止。校正实际合同与生成物，原三项在本地通过，修复后的 Git blob 格式检查发现 0 项差异。后继 `1faa0f32db8065d28eadace5e43bfffbf4925dc2` 已推送并与远端读回一致，精确运行 `46372007197` 的预检已通过。下游已确认 Rust 格式、XLSX 与 WebVTT 历史断言、知识账本和研究合同断言还有差异。凭证扫描报告中的唯一位置是 Apple Notes 工具调用中的 Protobuf 字段标签代码，核实该行由变量和符号常量组成。本期完整 CI 结论继续按实际作业读回。[本地预检](../../.project-local/runs/be268a2d33/v3-ci-contract-repair-1201/artifacts/local-ci.json) · [后继 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46372007197)
+
+该运行最终 12 项成功、7 项失败、1 项跳过。另有桌面构建的前端回归（2,678 通过、28 失败）与 Windows 运行时打包的 Cargo 输出配对检查。根 Rust 与 Tauri 格式检查在本地修正后通过，Worker／合同原 5 个失败的 7 项定向验证已通过。凭证扫描的本地规则只限定原文件的原代码整行，待精确候选运行扫描器验证。桌面两项的原始失败继续接续，现行 CI 仍未达标。[远端终态](../../.project-local/runs/be268a2d33/v3-public-source-repaired-1201/artifacts/ci-terminal.json) · [Worker 与合同定向回执](../../.project-local/runs/be268a2d33/v3-ci-contract-worker-focused-1201/artifacts/execution.json) · [桌面前端作业](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46372007197/job/141691363605) · [Windows 打包作业](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46372007197/job/141691363692)
+
+<a id="v3-ci-desktop-focused-repairs"></a>
+
+### 前端回归与 Windows Cargo 产物配对（V3）
+
+上一精确 CI 的 28 个前端失败逐项定向处理。导航 11 项的测试替身正确区分布局读取和后台退出等待，保留实际导航、草稿及稳定对象身份断言。教学、课程和复习等 12 项适配现行只读检查和原记录回读，首次 11 项通过，最后一项改用实际的同一记录 ID 核对并独立通过，断言只写一次。其余五个失败归于原生 Canvas 可没有外部来源、测试文件未纳入产品源码扫描、读取失败的现有状态文案、无样式探针标记和知识区容器。五项及相邻扫描用例共六项通过。测试期间保留同一布局、主题和 Logo。[导航回执](../../.project-local/runs/be268a2d33/dock-ci-1130-regression/artifacts/execution.json) · [学习回执](../../.project-local/runs/be268a2d33/v3-ci-learning-ui-12-1201/artifacts/execution.json) · [单项补验](../../.project-local/runs/be268a2d33/v3-ci-learning-ui-readback-1201/artifacts/execution.json) · [剩余五项及扫描验证](../../.project-local/runs/be268a2d33/v3-ci-frontend-contract-guards-1201/artifacts/execution.json)
+
+Windows 云端 Core 已成功编译，旧规则拒绝其第二个 Cargo 硬链接。现行规则接受 `archeaxis-api` 与 `archeaxis_api` 及各自有效的 Cargo 后缀，仍核对直属 `release/deps`、两个链接及同一文件身份。4 个真实 Windows 硬链接形态和 10 个拒绝情形通过。云端原回执只有主路径，确切第二名称未观察到，后继 CI 将核对实际成对结果。[Windows 定向回执](../../.project-local/runs/be268a2d33/ci-core-cargo-pair-1201/artifacts/execution.json)
+
+<a id="j6-installed-core-exit-d10a"></a>
+
+### Windows 安装态 Core 中断通知与同窗重连（J6）
+
+Windows 宿主在就绪期间等待当前 Core 的进程句柄。收到退出信号后复核当时的 Core，马上返回恢复状态，备份列表随后读取。原 10 秒认证检查作为兜底。恢复和草稿保留的两个目标测试文件 30 项通过，正式前端构建及 Windows 0.1.00 宿主编译退出 0。[定向测试](../../.project-local/runs/be268a2d33/j6-core-exit-ui-1201/artifacts/execution.json) · [宿主构建](../../.project-local/runs/be268a2d33/j6-exit-notification-host-1201/artifacts/host.json)
+
+精确宿主 `d10a393a` 与原 `303c645d / 1e36c48c` 的 Core 成员运行。物理 NVMe 私有桌面在最近一次健康检查后立即结束本轮子进程，确认结束后 16.332 ms 出现恢复界面，第二个渲染帧观测上界 45.503 ms，同窗重试接回新 Core。隔离 Windows 从正式安装器更新后复测，确认结束后 20.131 ms 出现恢复界面，第二个渲染帧观测上界 51.921 ms，同窗接回新 Core，达到 1 秒要求。安装、更新、读取和回退退出 0，试验库摘要一致。隔离客体首次观察到工作台 3.196 秒，物理 SSD 的正式安装器 L4 另验。首轮客体探针的模块路径在扁平安装目录失效，未启动 AAOS，修正后只补本项。[物理回执](../../.project-local/runs/be268a2d33/j6-nvme-exit-notification-retest-1201/artifacts/replacement-reconnect.json) · [安装态回执](../../.project-local/runs/be268a2d33/j6-installed-liveness-d10a393a-r2-1201/artifacts/return/installed-reconnect.json) · [安装与回退](../../.project-local/runs/be268a2d33/j6-installed-liveness-d10a393a-r2-1201/artifacts/qualification.json)
+
+离线包从原安装器 `145068f3 / 75688139` 一次更新至 `d10a393a / 303c645d`。ZIP 为 13,997,055 字节，SHA-256 `e4f2c99cf97f24149c4825370e38b1cc47f09e9f388609e6963248662bf420d7`。旧正反差分的通用限额不足，新封包将两路限额固定在这个宿主对的实测尺寸。核对了正反向逐字节重建、同一个后端 ZIP、两个正式更新器和 10 个更新成员，影子应用和回退退出 0，最终小于 15 MiB。[本地离线更新](../../.project-local/runs/be268a2d33/j6-liveness-desktop-d10a393a-r2/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-d10a393a-303c645d-update.zip) · [封包回执](../../.project-local/runs/be268a2d33/j6-liveness-desktop-d10a393a-r2/artifacts/package.json)
+
 <a id="ee539-host-storage-retention"></a>
 
 ### 2026-11-30 ee539 新宿主的非删除保留治理

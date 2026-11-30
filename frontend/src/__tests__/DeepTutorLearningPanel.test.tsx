@@ -1,6 +1,7 @@
 import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { useDiagnostics } from "../presentation/diagnostics";
 import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
 const mock = vi.hoisted(() => ({ call:vi.fn(), working:null as any }));
@@ -105,7 +106,10 @@ describe("new material teaching UI recovery boundaries",()=>{
       if(op==="document_draft"&&lost){lost=false;throw new ApiError(503,"save response lost");}return result;
     });
     fireEvent.click(screen.getByRole("button",{name:"保存学习草稿"}));
-    await screen.findByText("save response lost");
+    await screen.findByRole("heading", {name:"学习记录保存尚未确认"});
+    const diagnostics=renderHook(useDiagnostics);
+    fireEvent.click(screen.getByRole("button",{name:"状态与诊断：材料练习操作详情"}));
+    expect(diagnostics.result.current[0].payload).toMatchObject({error:"save response lost"});
     expect(mock.working.state.drafts[original.document!.document_id]).toBeDefined();
     const writes=events.filter(op=>op==="document_draft").length;
     fireEvent.click(screen.getByRole("button",{name:"查询原请求与已保存记录"}));

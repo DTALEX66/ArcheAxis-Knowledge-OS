@@ -904,7 +904,7 @@ function AppBody() {
         <div className="fusion-brand"><img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} /></div>
         <div className="fusion-location" aria-label="当前工作位置">个人工作区 <span aria-hidden="true">/</span> {findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</div>
         {!learningFocus && <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={toggleCompanion}><AaosIcon name="HumanAi" size={17} /></button>}
-        {!learningFocus && <button type="button" className="fusion-help" onClick={requestFirstUseGuide}>使用引导</button>}
+        {!learningFocus && <button type="button" data-fusion-help="" onClick={requestFirstUseGuide}>使用引导</button>}
       <StatusBar
         key={desktopReady ? "connected-tools" : "unavailable-tools"}
         activeSpace={activeSpace}
@@ -946,7 +946,7 @@ function AppBody() {
         </main>
         {referenceVisible && <div className="fusion-reference"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); closeReference(); } }}>
-          {showResearchPreview ? <section aria-label="研究原件预览"><div className="fusion-panel-bar"><strong>资料对照</strong><button type="button" aria-label="关闭相关资料" onClick={closeReference}>收起 <span aria-hidden="true">›</span></button></div><div className="fusion-reference-content" ref={setResearchMaterialsHost} /></section> : <Inspector target={inspectionTarget} onClose={closeReference} />}
+          {showResearchPreview ? <section aria-label="研究原件预览"><div className="fusion-panel-bar"><strong>资料对照</strong><button type="button" aria-label="关闭相关资料" onClick={closeReference}>收起 <span aria-hidden="true">›</span></button></div><div ref={setResearchMaterialsHost} /></section> : <Inspector target={inspectionTarget} onClose={closeReference} />}
         </div>}
         {contentEntered && <aside className="fusion-reference fusion-companion" ref={companionPanel} tabIndex={-1} hidden={!companionVisible} aria-label="伴学会话"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); toggleCompanion(); } }}>

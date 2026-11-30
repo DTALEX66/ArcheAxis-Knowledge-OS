@@ -160,7 +160,7 @@ describe("UI-02 levels reach the objects Core actually returns", () => {
     });
     const onTrail = vi.fn();
     render(<CanonicalKnowledgeSpace onTrail={onTrail} />);
-    expect(screen.getByLabelText("知识候选列表")).toHaveAttribute("data-section", "candidates");
+    expect(screen.getByLabelText("知识候选列表").closest("[data-section]")).toHaveAttribute("data-section", "candidates");
     expect(screen.getByLabelText("来源提取文本列表")).toHaveAttribute("data-section", "transforms");
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("搜索内容"), "样板");

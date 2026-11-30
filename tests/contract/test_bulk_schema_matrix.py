@@ -252,9 +252,23 @@ def test_request_single_field_negatives_hit_expected_subpaths():
             assert any(list(e.absolute_path) == expected for e in errors), expected
 
 
+def test_knowledge_ledger_accepts_a_bounded_page_and_rejects_invalid_cursors_and_oversize_pages():
+    schema = "knowledge-ledger.schema.json"
+    item = {"knowledge_id": "knowledge-0", "active": True, "currentness": "current",
+            "status": "verified", "head": "Fixture", "created_at": "2026-10-05"}
+    items = [{**item, "knowledge_id": f"knowledge-{i}"} for i in range(50)]
+    page = {"schema": "archeaxis.knowledge-ledger/v1", "items": items,
+            "next_cursor": "fixture_page-2", "snapshot_count": 51}
+    assert not _errors(schema, page)
+    assert not _errors(schema, {**page, "items": [], "next_cursor": None, "snapshot_count": 0})
+    for field, value in [("next_cursor", "not/a/cursor"), ("items", [*items, item])]:
+        assert any(list(error.path) == [field] for error in _errors(schema, {**page, field: value}))
+
+
 def test_schema_matrix_coverage_status_is_explicit():
     # Positive/negative coverage status for every v1 schema (audit contract).
     status = {
+        "knowledge-ledger.schema.json": "covered (bounded pages, terminal cursors and invalid cursor syntax)",
         "core-command.schema.json": "covered (finite command positives and denied fields/operations)",
         "core-document.schema.json": "covered (canonical DTO definitions positive/negative cases)",
         "worker-protocol.schema.json": "covered (response negatives + hello/request here)",

@@ -30,7 +30,10 @@ def core_pair(tmp_path, monkeypatch, name="archeaxis_api.exe"):
     return source, pair
 
 
-@pytest.mark.parametrize("name", ["archeaxis_api.exe", "archeaxis_api-1234567890abcdef.exe"])
+@pytest.mark.parametrize("name", [
+    "archeaxis_api.exe", "archeaxis_api-1234567890abcdef.exe",
+    "archeaxis-api.exe", "archeaxis-api-1234567890abcdef.exe",
+])
 def test_core_only_materializes_exact_cargo_pair(tmp_path, monkeypatch, name):
     from desktop.scripts.prepare_bundle import install_core
     source, pair = core_pair(tmp_path, monkeypatch, name)
@@ -45,7 +48,7 @@ def test_core_only_materializes_exact_cargo_pair(tmp_path, monkeypatch, name):
 
 
 @pytest.mark.parametrize("change", ["third", "missing", "different-inode", "foreign-pair", "foreign-root",
-                                    "wrong-name", "directory", "symbolic", "enumeration-error"])
+                                    "wrong-directory", "wrong-name", "directory", "symbolic", "enumeration-error"])
 def test_core_pair_role_rejects_unqualified_links(tmp_path, monkeypatch, change):
     source, pair = core_pair(tmp_path, monkeypatch)
     names = [source, pair]
@@ -64,6 +67,9 @@ def test_core_pair_role_rejects_unqualified_links(tmp_path, monkeypatch, change)
         names = [source, pair]
     elif change == "foreign-root":
         source = source.rename(source.with_name("foreign.exe"))
+        names = [source, pair]
+    elif change == "wrong-directory":
+        pair = pair.rename(pair.parent.parent / pair.name)
         names = [source, pair]
     elif change == "wrong-name":
         pair = pair.rename(pair.with_name("different.exe"))
@@ -87,6 +93,12 @@ def test_core_pair_role_rejects_unqualified_links(tmp_path, monkeypatch, change)
     with pytest.raises((ValueError, OSError)) as caught:
         growth.core_row(source)
     assert any("Core input public lstat" in note for note in caught.value.__notes__)
+    if change == "foreign-pair":
+        assert str(caught.value) == "Cargo Core pair is outside the Cargo root"
+    elif change == "wrong-directory":
+        assert str(caught.value) == "Cargo Core pair is outside release/deps: release/archeaxis_api.exe"
+    elif change == "wrong-name":
+        assert str(caught.value) == "Unexpected Cargo Core deps basename: release/deps/different.exe"
 
 
 @pytest.mark.parametrize("change", ["inode", "same-size", "grow", "short", "destination-hardlink", "destination-exists"])

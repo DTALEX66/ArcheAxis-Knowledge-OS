@@ -554,8 +554,14 @@ mod tests {
                         ~~~ aa ``` ~~~\n[[AlsoInside]]\n~~~\n";
         let links = links_in(markdown);
         assert_eq!(links.len(), 2);
-        assert_eq!((links[0].syntax, links[0].target.as_str()), ("wiki", "Target"));
-        assert_eq!((links[1].syntax, links[1].target.as_str()), ("markdown", "Target.md"));
+        assert_eq!(
+            (links[0].syntax, links[0].target.as_str()),
+            ("wiki", "Target")
+        );
+        assert_eq!(
+            (links[1].syntax, links[1].target.as_str()),
+            ("markdown", "Target.md")
+        );
     }
 
     #[test]

@@ -172,10 +172,15 @@ def core_identity(path: Path, cargo_root: Path) -> dict:
     # FindFirst/NextFileName make no ordering promise. Preserve original string
     # contents in a stable order so a repeated observation has the same identity.
     raw_names = sorted(raw_names, key=str.casefold)
-    pair = checked(next(name for name in names if name != path))
-    if (pair.parent != path.parent / "deps"
-            or not re.fullmatch(r"archeaxis_api(?:-[0-9a-f]{16})?\.exe", pair.name)):
-        raise ValueError("Cargo Core pair must be its direct deps binary")
+    pair = next(name for name in names if name != path)
+    if not pair.is_relative_to(cargo_root):
+        raise ValueError("Cargo Core pair is outside the Cargo root")
+    relative_pair = pair.relative_to(cargo_root).as_posix()
+    if pair.parent != path.parent / "deps":
+        raise ValueError(f"Cargo Core pair is outside release/deps: {relative_pair}")
+    if not re.fullmatch(r"archeaxis[-_]api(?:-[0-9a-f]{16})?\.exe", pair.name):
+        raise ValueError(f"Unexpected Cargo Core deps basename: {relative_pair}")
+    pair = checked(pair)
     other = os.lstat(native(pair))
     if (not stat.S_ISREG(other.st_mode) or other.st_nlink != 2
             or not os.path.samestat(info, other)):

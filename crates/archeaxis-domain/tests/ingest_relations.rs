@@ -8,7 +8,7 @@ use archeaxis_domain::{
 };
 use archeaxis_store_sqlite::init_workspace;
 use rusqlite::params;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 struct Fixture {
     _dir: tempfile::TempDir,
@@ -143,8 +143,7 @@ fn contained_parent_links_resolve_original_four_member_batch() {
     assert_eq!(r["links"][1]["status"], "resolved_reference");
     assert_eq!(r["links"][1]["reason"], "embed_presentation_requested");
     assert_eq!(
-        r["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"][1]
-            ["presentation"],
+        r["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"][1]["presentation"],
         "embed"
     );
     assert!(
@@ -175,8 +174,7 @@ fn contained_parent_links_resolve_original_four_member_batch() {
     assert_eq!(markdown["added_relations"], 1);
     assert_eq!(markdown["links"][0]["target"], "../assets/evidence.svg");
     assert_eq!(
-        markdown["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"][0]
-            ["target"],
+        markdown["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"][0]["target"],
         expected
     );
     f.request.expected_version = r["document"]["version"].as_i64().unwrap();
@@ -611,11 +609,11 @@ fn fragment_fixture() -> Fixture {
         &[("peer.md", "# Heading\nOriginal paragraph ^named")],
     );
     let target = f.request.targets[0].document.as_ref().unwrap();
-    let block = document::read(&f.conn, &target.document_id, Some(1)).unwrap()["blocks"][0]
-        ["block_id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let block =
+        document::read(&f.conn, &target.document_id, Some(1)).unwrap()["blocks"][0]["block_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
     f.request.fragment_bindings = vec![
         links::FragmentBinding {
             link_ordinal: 0,
@@ -653,10 +651,12 @@ fn fragments_keep_pinned_blocks_backlinks_reopen_restore_and_portable_boundary()
             r["target"]["block_id"],
             f.request.fragment_bindings[0].block_id
         );
-        assert!(r["label"]
-            .as_str()
-            .unwrap()
-            .contains("human-selected block"));
+        assert!(
+            r["label"]
+                .as_str()
+                .unwrap()
+                .contains("human-selected block")
+        );
     }
     let projection = relation_projection::query(&f.conn, &peer.document_id, Some(1), None).unwrap();
     assert_eq!(projection["edges"].as_array().unwrap().len(), 2);
@@ -694,12 +694,10 @@ fn fragments_keep_pinned_blocks_backlinks_reopen_restore_and_portable_boundary()
         archeaxis_domain::portable_document::export(&f.conn, &f.request.document_id).unwrap();
     let destination = f._dir.path().join("portable.sqlite");
     let mut destination = init_workspace(destination.to_str().unwrap()).unwrap();
-    assert!(archeaxis_domain::portable_document::import(
-        &mut destination,
-        package,
-        "fragment-import"
-    )
-    .is_err());
+    assert!(
+        archeaxis_domain::portable_document::import(&mut destination, package, "fragment-import")
+            .is_err()
+    );
     assert_eq!(
         destination
             .query_row("SELECT COUNT(*) FROM documents", [], |r| r.get::<_, i64>(0))

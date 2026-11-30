@@ -735,17 +735,26 @@ async fn wait_for_core_exit(state: State<'_, DesktopBackend>) -> Result<Recovery
         // Inspect the current slot under the same operation lock as retry and
         // restore. A signal from a replaced child only prompts a fresh read.
         let handle = {
-            let _operation = state.operations.lock().map_err(|_| RECOVERY_STATE_UNAVAILABLE)?;
+            let _operation = state
+                .operations
+                .lock()
+                .map_err(|_| RECOVERY_STATE_UNAVAILABLE)?;
             refresh_backend_state(&state)?;
-            let process = state.process.lock().map_err(|_| RECOVERY_STATE_UNAVAILABLE)?;
+            let process = state
+                .process
+                .lock()
+                .map_err(|_| RECOVERY_STATE_UNAVAILABLE)?;
             match process.as_ref() {
-                Some(process) => process.exit_wait_handle().map_err(|_| RECOVERY_STATE_UNAVAILABLE)?,
+                Some(process) => process
+                    .exit_wait_handle()
+                    .map_err(|_| RECOVERY_STATE_UNAVAILABLE)?,
                 None => return recovery_status_snapshot(&state),
             }
         };
         // The duplicate keeps the kernel object alive without holding a host
         // lock or preventing the child from shutting down during a restore.
-        if unsafe { WaitForSingleObject(HANDLE(handle.as_raw_handle()), INFINITE) } != WAIT_OBJECT_0 {
+        if unsafe { WaitForSingleObject(HANDLE(handle.as_raw_handle()), INFINITE) } != WAIT_OBJECT_0
+        {
             return Err(RECOVERY_STATE_UNAVAILABLE.to_owned());
         }
     })

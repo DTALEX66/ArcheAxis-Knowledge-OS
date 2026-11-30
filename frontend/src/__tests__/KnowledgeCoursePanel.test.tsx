@@ -26,6 +26,7 @@ function setup() {
     if (op === "course_from_knowledge") return created();
     if (op === "course_get") return course();
     if (op === "course_render") return rendered();
+    if (op === "knowledge_qualification") return {knowledge_id:"k1",exists:true,status:"accepted",currentness:"current",active:true,superseded_by:null,successor_count:0,valid_to:null};
     if (op === "assessment_create") return { item_key: key, knowledge_id: "k1", knowledge_version: "k1", assessment_id: "assessment-1", question: "说明证据" };
     if (op === "learning_reference") return { item_key: key };
     throw new Error(op);
@@ -153,7 +154,7 @@ describe("persisted course selection and immutable history", () => {
   });
   it("keeps stale source/body/objectives readable without render or learning writes", async () => {
     const saved=course();saved.stale=true;saved.bindings[0].stale=true;
-    bridge.call.mockResolvedValue(saved);
+    bridge.call.mockResolvedValueOnce(saved);
     render(<KnowledgeCoursePanel courseId={courseId}/>);
     const article=await screen.findByLabelText("课程候选课时");
     expect(article).toHaveTextContent("历史课程");
@@ -161,7 +162,8 @@ describe("persisted course selection and immutable history", () => {
     expect(article).toHaveTextContent("解释证据并指出来源");
     expect(article).toHaveTextContent("sha-source");
     expect(screen.queryByRole("button",{name:"由课程课时建立学习问题"})).not.toBeInTheDocument();
-    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["course_get"]);
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["course_get","knowledge_qualification"]);
+    expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification",{id:"k1"});
     expect(document.querySelector("script")).toBeNull();
   });
   it("refuses a different stored course rather than showing another object's content", async () => {
@@ -203,7 +205,8 @@ describe("persisted course selection and immutable history", () => {
     const onCreated=vi.fn();render(<KnowledgeCoursePanel knowledgeId="k1" onCourseCreated={onCreated}/>);
     await userEvent.setup().click(screen.getByRole("button",{name:"从当前知识生成课程与课时"}));
     await waitFor(()=>expect(onCreated).toHaveBeenCalledWith(courseId));
-    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["course_from_knowledge","course_get","course_render"]);
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["course_from_knowledge","course_get","course_render","knowledge_qualification"]);
+    expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification",{id:"k1"});
   });
 });
 
@@ -250,10 +253,11 @@ describe("course return through the real learning components (simulated Core)", 
     const article = await screen.findByLabelText("课程候选课时");
     expect(article).toHaveTextContent("sha-source"); expect(article).toHaveTextContent("绑定知识版本：k1");
     await user.click(screen.getByRole("button",{name:"学习路径"}));expect(screen.getByRole("textbox",{name:"本次答案"})).toHaveValue("独立答案");await user.click(screen.getByRole("button",{name:"课程与课时"}));
-    await waitFor(() => expect(bridge.call.mock.calls.slice(beforeReturn).map(([op]) => op)).toEqual(stale ? ["course_get"] : ["course_get", "course_render"]));
-    expect(bridge.call.mock.calls.slice(beforeReturn)[0]).toEqual(["course_get", { course_id: courseId }]);
-    if (!stale) expect(bridge.call.mock.calls.slice(beforeReturn)[1]).toEqual(["course_render", { course_id: courseId, body: { artifact_id: artifactId } }]);
-    else { expect(article).toHaveTextContent("历史课程"); expect(screen.queryByRole("button", { name: "由课程课时建立学习问题" })).not.toBeInTheDocument(); }
+    const expectedReads = [["course_get", {course_id:courseId}]] as unknown[][];
+    if (!stale) expectedReads.push(["course_render", {course_id:courseId, body:{artifact_id:artifactId}}]);
+    expectedReads.push(["knowledge_qualification", {id:"k1"}]);
+    expect(bridge.call.mock.calls.slice(beforeReturn)).toEqual(expectedReads);
+    if (stale) { expect(article).toHaveTextContent("历史课程"); expect(screen.queryByRole("button", { name: "由课程课时建立学习问题" })).not.toBeInTheDocument(); }
     expect(bridge.call.mock.calls.filter(([op]) => op === "course_from_knowledge")).toHaveLength(mode === "generated" ? 1 : 0);
     expect(bridge.call.mock.calls.some(([op]) => op === "learning_review")).toBe(false);
   });

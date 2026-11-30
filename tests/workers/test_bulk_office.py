@@ -64,8 +64,13 @@ class OfficeBulkTests(unittest.TestCase):
         rows = [a for a in out["structure"] if a["kind"] == "sheet_row"]
         self.assertTrue(rows)
         self.assertTrue(rows[0]["path"][0].startswith("sheet-"))
-        # formula cache is not presented as a live computation (data_only=False policy).
-        self.assertIn("data_only=False", out["loss_receipt"]["loss_note"])
+        params = out["loss_receipt"]["params"]
+        self.assertEqual(params["formula_cells"], 0)
+        self.assertEqual(params["formula_cells_with_cached_values"], 0)
+        cell = next(cell for cell in params["format"]["locations"] if cell["path"] == "Evidence!A1")
+        self.assertEqual(cell["value"], "A1=Sheet evidence anchor")
+        self.assertNotIn("cached_value", cell)
+        self.assertIn("never evaluated as live calculations", out["loss_receipt"]["loss_note"])
 
     def test_xlsx_sparse_rows_and_second_sheet_keep_real_row_anchors(self):
         from openpyxl import Workbook

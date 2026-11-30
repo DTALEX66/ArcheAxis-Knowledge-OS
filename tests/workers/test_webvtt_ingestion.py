@@ -245,7 +245,7 @@ class WebVttIngestionTests(unittest.TestCase):
                 self.assertEqual(response["outputs"], [])
                 self.assertEqual(list((self.staging / "output").iterdir()), [])
 
-    def test_vtt_receipt_reports_unpreserved_metadata_ids_and_timing_settings(self):
+    def test_vtt_receipt_preserves_cue_metadata_and_reports_unprojected_layout(self):
         raw = (b"WEBVTT - SYNTHETIC header\nLanguage: en\nKind: captions\n\n"
                b"STYLE\n::cue { color: red; }\n\n"
                b"REGION\nid:region-a\nwidth:50%\n\n"
@@ -263,20 +263,21 @@ class WebVttIngestionTests(unittest.TestCase):
         self.assertEqual((cues[0]["offset_ms"], cues[0]["duration_ms"]), (1250, 1250))
         self.assertEqual(cues[0]["path"], ["cue-1"])
         self.assertEqual((cues[0]["char_start"], cues[0]["char_end"]), (0, len("SYNTHETIC caption")))
-        for detail in ("header metadata", "cue identifiers", "STYLE/REGION blocks", "cue timing settings",
-                       "line", "position", "align", "not preserved", "character references remain encoded"):
-            self.assertIn(detail, receipt["loss_note"])
+        self.assertEqual(cues[0]["source_cue_id"], "source-cue-id")
+        self.assertEqual(cues[0]["cue_settings"], "line:10% position:20% align:start")
+        self.assertIn("header and STYLE/REGION not projected", receipt["loss_note"])
+        self.assertIn("without applying them", receipt["loss_note"])
 
-    def test_vtt_character_references_are_retained_and_reported(self):
+    def test_vtt_decodes_six_named_cue_references_once_and_preserves_other_references(self):
         raw = (b"WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n"
-               b"SYNTHETIC A &amp; B &lt;C&gt;\n\n")
+               b"SYNTHETIC &amp; &lt;C&gt; &lrm;&rlm;&nbsp; &amp;lt; &copy; &#65;\n\n")
         process, response = self.invoke(raw)
         self.assertEqual(process.returncode, 0, process.stderr)
         outputs = {item["kind"]: item for item in response["outputs"]}
         self.assertEqual((self.staging / "output" / outputs["text"]["sha256"]).read_bytes(),
-                         b"SYNTHETIC A &amp; B &lt;C&gt;\n")
+                         "SYNTHETIC & <C> \u200e\u200f\u00a0 &lt; &copy; &#65;\n".encode("utf-8"))
         receipt = json.loads((self.staging / "output" / outputs["loss_report"]["sha256"]).read_bytes())
-        self.assertIn("character references remain encoded", receipt["loss_note"])
+        self.assertIn("six named cue references decoded once", receipt["loss_note"])
 
 
 if __name__ == "__main__":
