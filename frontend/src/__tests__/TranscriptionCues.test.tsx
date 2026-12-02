@@ -81,6 +81,18 @@ describe("receipt-bound transcription cues",()=>{
   expect(screen.queryByRole("button",{name:"引用时间段"})).not.toBeInTheDocument();
   expect(bridge.call).not.toHaveBeenCalled();
  });
+ it("shows verified frame timeout and HTTP status without exposing provider text",()=>{
+  render(<TranscriptionCues proof={{...proof,pipeline:{pipeline_state:"partial",visual_results:[
+    {state:"failed",reason:"visual_sample_failed",caption_error_code:"transport_timeout"},
+    {state:"failed",reason:"visual_sample_failed",caption_error_code:"http_response",caption_http_status:400},
+    {state:"failed",reason:"visual_sample_failed",caption_error_code:"http_response",caption_http_status:"private provider text"},
+  ]}}}/>);
+  const frames=screen.getByLabelText("独立视频帧识别结果");
+  expect(frames).toHaveTextContent("本地视觉请求超时");
+  expect(frames).toHaveTextContent("本地视觉服务返回 HTTP 400");
+  expect(frames).toHaveTextContent("本地视觉服务返回 HTTP 错误");
+  expect(frames).not.toHaveTextContent("private provider text");
+ });
  it("accepts only explicitly requested video job proof, not an audio identity",async()=>{
   const content=JSON.stringify({params:{worker_output:{duration_ms:2000,cues:[],pipeline_state:"partial",visual_results:[]}}});
   const output={content,metadata:{kind:"loss_report",sha256:await utf8Sha256(content),byte_length:new TextEncoder().encode(content).length}};

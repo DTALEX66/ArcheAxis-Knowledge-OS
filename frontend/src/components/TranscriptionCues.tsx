@@ -12,10 +12,22 @@ function processingStateLabel(value: unknown): string {
   if (value === "unlocated") return "尚未定位";
   return value === undefined || value === null ? "未提供" : stateLabel(value);
 }
-function frameReasonLabel(value: unknown): string {
-  if (value === "visual_sample_failed") return "抽样帧识别失败";
-  if (value === "model_output_truncated") return "模型描述被截断";
-  return value === undefined || value === null ? "识别未完成" : "原因尚未确认，请查看状态与诊断";
+function frameReasonLabel(item: Record<string, unknown>): string {
+  if (item.reason === "model_output_truncated") return "模型描述被截断";
+  if (item.reason === "visual_sample_failed") {
+    switch (item.caption_error_code) {
+      case "transport_timeout": return "抽样帧识别失败（本地视觉请求超时）";
+      case "transport_connection": return "抽样帧识别失败（本地视觉连接中断）";
+      case "http_response": {
+        const status = item.caption_http_status;
+        return typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599
+          ? `抽样帧识别失败（本地视觉服务返回 HTTP ${status}）`
+          : "抽样帧识别失败（本地视觉服务返回 HTTP 错误）";
+      }
+      default: return "抽样帧识别失败";
+    }
+  }
+  return item.reason === undefined || item.reason === null ? "识别未完成" : "原因尚未确认，请查看状态与诊断";
 }
 
 // A bounded view of a verified job receipt, never a second persistence DTO.
@@ -89,7 +101,7 @@ export function TranscriptionCues({proof,onTimeSeek,onAnchor}:{proof:Transcripti
         :<span>{outside?"结束时间超出媒体时长，无法建立固定时间引用。":"媒体时长未确认，暂无法建立固定时间引用。"}</span>}</td></tr>;})}</tbody></table>{proof.cues.length>30?<nav aria-label="转写时间段分页"><button disabled={page===0} onClick={()=>setPage(value=>value-1)}>上一组时间段</button><span>{page+1} / {Math.ceil(proof.cues.length/30)}</span><button disabled={(page+1)*30>=proof.cues.length} onClick={()=>setPage(value=>value+1)}>下一组时间段</button></nav>:null}</>:<p>没有通过时间范围校验的语音片段；原始文本与无法定位记录仍在损失回执，不能据此判断没有语音。</p>}
     {proof.pipeline?<section aria-label={Array.isArray(proof.pipeline.visual_results)?"独立视频帧识别结果":"转写定位状态"}>
       <p>处理状态：{processingStateLabel(proof.pipeline.pipeline_state??proof.pipeline.processing_status??proof.pipeline.alignment_status)}；未定位片段：{Array.isArray(proof.pipeline.alignment_issues)?proof.pipeline.alignment_issues.length:0}。</p>
-      {Array.isArray(proof.pipeline.visual_results)?<><p>抽样帧描述与语音原文独立；请求时间近似，未覆盖区间没有视觉分析，不代表连续视频理解。</p><ul>{proof.pipeline.visual_results.map((entry:unknown,index:number)=>{const item=entry&&typeof entry==="object"?entry as Record<string,unknown>:{};return <li key={index}><p>帧 {index+1}：{processingStateLabel(item.state)}；请求时间 {typeof item.sampling_seek_requested_ms==="number"&&Number.isFinite(item.sampling_seek_requested_ms)?(Number(item.sampling_seek_requested_ms)/1000).toFixed(3):"未知"} 秒（近似）。</p>{typeof item.description==="string"?<p>{item.description}</p>:null}{item.state!=="succeeded"?<p>疑点：{frameReasonLabel(item.reason)}；可用语音原文仍保留。</p>:<p>模型描述仍需语义核验。</p>}</li>;})}</ul></>:null}
+      {Array.isArray(proof.pipeline.visual_results)?<><p>抽样帧描述与语音原文独立；请求时间近似，未覆盖区间没有视觉分析，不代表连续视频理解。</p><ul>{proof.pipeline.visual_results.map((entry:unknown,index:number)=>{const item=entry&&typeof entry==="object"?entry as Record<string,unknown>:{};return <li key={index}><p>帧 {index+1}：{processingStateLabel(item.state)}；请求时间 {typeof item.sampling_seek_requested_ms==="number"&&Number.isFinite(item.sampling_seek_requested_ms)?(Number(item.sampling_seek_requested_ms)/1000).toFixed(3):"未知"} 秒（近似）。</p>{typeof item.description==="string"?<p>{item.description}</p>:null}{item.state!=="succeeded"?<p>疑点：{frameReasonLabel(item)}；可用语音原文仍保留。</p>:<p>模型描述仍需语义核验。</p>}</li>;})}</ul></>:null}
       {Array.isArray(proof.pipeline.alignment_issues)&&proof.pipeline.alignment_issues.length?<p>原始转写含无法定位的片段；正文没有截断，不提供这些片段的时间引用。</p>:null}
       <RawReceiptButton label="阶段与原始定位记录" payload={{state:proof.pipeline.pipeline_state,processing_status:proof.pipeline.processing_status,alignment_status:proof.pipeline.alignment_status,stages:proof.pipeline.stages,processing_error:proof.pipeline.processing_error,alignment_issues:proof.pipeline.alignment_issues,visual_results:proof.pipeline.visual_results}} />
     </section>:null}

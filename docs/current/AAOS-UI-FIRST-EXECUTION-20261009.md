@@ -7955,3 +7955,42 @@ V3 保持 `PARTIAL`。本地正式候选完成上述范围的工程验收。独�
 修正版 `bef23fe9` 首次 Windows 实装读回了完整转写和 25 ms 越界提示，业务断言随后发现默认阅读页的来源整理入口没有把跳转连接到播放器。正式回退保全九个试验数据文件。修复复用同源播放位置状态，默认阅读入口和原件视图都发送对应原件的跳转请求。以真实视频回执结构完成一项定向组件回归，前端和 Windows Host 重建通过，CSS 原字节一致。[第二轮诊断与回退](../../.project-local/runs/be268a2d33/j1-video-tail-cue-installed-execute-r2-1202/artifacts/qualification.json) · [跳转回归](../../.project-local/runs/be268a2d33/j1-video-reader-seek-focused-1202/artifacts/execution.json)
 
 最终隔离安装的 Host 为 `54cb3a69`，清单为 `dad5597a`，Core 为 `41943052`。累计包 SHA-256 `e53b7ecde68c473f850f03e1978d2afd5c13780318dcefa99b2660aba2af9356`，26,206,777 字节。实际冷启普通视频阅读页，完整保留尾句和 `8.560–11.760` 秒显示。点击唯一的跳转按钮后，本地视频真实定位到 `8.560` 秒并保持暂停。容器时长 `11.735` 秒，界面说明末句无法建立固定引用。有效首句正常读回既有锚点，三条有效锚点仍为 `CURRENT`。本次模型和转换派发均为零。安装、更新、业务、Host 及正式回退退出 0，九个数据文件和原种子保持原字节，Sandbox 已退出。当前修复覆盖转写阅读与定位，视频视觉直连的间歇故障继续保留在前节。[累计包](../../.project-local/runs/be268a2d33/j1-video-reader-seek-delta-1202/artifacts/package.json) · [Windows 实装及回退](../../.project-local/runs/be268a2d33/j1-video-tail-cue-installed-execute-r3-1202/artifacts/qualification.json)
+
+
+<a id="v3-current-research-x2-vision-diagnostics-20261202"></a>
+
+### 2026-12-02 同批研究冷导出、HTML 版本矩阵及视频故障原因实装
+
+**J2 同批来源。** 在随包 Core `41943052` 的隔离副本中，继续使用当前候选已保存的 Wikipedia、Stack Exchange 和 OpenAlex 三方结果。以三条固定来源和一份项目自编复习记录创建研究文档，保留观察差异、社区材料的相关性边界及未解决的判断，另行保存一条待审观察。第二次启动 Core 后，核对三处锚点、七份精确原件、研究关系与待审状态，并冷导出 Markdown 及便携包。原试验库保持。正式保存与独立冷读均离线，模型调用为零。首轮探针加载旧脚本时误发一次公开检索，该结果未进入验收，未发送私人材料。原保存回执在业务检查后因报告读取不存在的 PID 字段返回失败，独立冷读在副本复核原保存结果及导出，未重复写入或查询。[独立冷读和导出](../../.project-local/runs/be268a2d33/j2-combined-comparison-cold-r4-1202/artifacts/current-j2-comparison-cold.json) · [Markdown](../../.project-local/runs/be268a2d33/j2-combined-comparison-cold-r4-1202/artifacts/research.md)
+
+**X2 HTML 提供方。** 在当前随包 Core、传输和 HTML Worker 上，从同一个固定 HTML 原件完成 `0.1.0 → 0.1.1 → 0.1.0`，独立冷读九件产物与四个任务终态。未知 major 2 在握手拒绝，三类输出均返回 404。该矩阵的隔离环境遗漏 `lxml_html_clean`，如实保留标准库回退记录。随后在独立试验库按随包清单补齐并核对 12 件依赖，仅补验完整依赖下的正式 0.1.1 正向路径。Trafilatura 2.1.0 实际提取固定合成文章的三段正文，去除导航、页脚且未回退，另起 Core 冷读原件及三个产物一致。两批不联网、不派发模型。[升降级和未知协议](../../.project-local/runs/be268a2d33/x2-current-html-r1-1202/artifacts/x2-html-provider.json) · [完整依赖的正式提取](../../.project-local/runs/be268a2d33/x2-current-html-full-deps-1202/artifacts/html-full-dependencies.json)
+
+**J1 视频故障定位。** 阅读页现用已有安全分类区分本地视觉请求超时、连接中断及 HTTP 错误，HTTP 状态只显示有效范围内的整数。定向回归、正式前端和 Windows Host 构建通过，前端业务正文仅入口脚本变化，四份 CSS 保持原字节。累计包 `ef44ac03 / dad5597a / 41943052` 为 26,207,822 字节，SHA-256 `6d8c676d87f1c80c678ecd93bb9c056018a0e7f2b9ca67820c687ef2bf5619eb`，沿用原后台包、清单和 Core。断网 Windows 实装冷开真实已保存的直连部分结果，普通阅读页显示首帧中文超时提示，后两帧原描述及语音转写仍可读取。原作业只有一次尝试，新增派发为零。安装、更新、冷读和回退全退出 0，回退撤去 1,081 个新增成员，九个试验数据文件与原始种子字节保持，Sandbox 已退出。[资产范围](../../.project-local/runs/be268a2d33/j1-video-frame-failure-ui-scope-r2-1202/artifacts/asset-scope.json) · [累计包](../../.project-local/runs/be268a2d33/j1-video-frame-failure-ui-delta-1202/artifacts/package.json) · [实装与回退](../../.project-local/runs/be268a2d33/j1-video-diagnostic-installed-execute-r1-1202/artifacts/qualification.json)
+
+固定 4,000 ms 帧的结构化拒绝采集只完成离线演练，模拟值不能用于认定先前 HTTP 400 成因。当前已注册的本机接口列出了视觉模型，SDK 显示零个已加载实例，项目没有现行的受控视觉临时加载配置。本轮实际视觉推理新增为零。V3 保持 `PARTIAL`，真实视觉直连的供应端原因、独立真人学习效果和 Owner 验收待证。[离线诊断演练](../../.project-local/runs/be268a2d33/j1-video-middle-400-offline-rehearsal-1202/artifacts/middle-frame-provider-classification.json)
+
+
+<a id="v3-t3-anki-schedule-and-current-physical-20261202"></a>
+
+### 2026-12-02 T3 退役后的练习、Anki 复习记录及当前候选实体冷启动
+
+**J5 模板生命周期。** 使用已实装候选 `ef44ac03 / dad5597a / 41943052` 的随包 Core 和登记脚本。更新 T3 到 v2 后创建练习，回退到 v1 时旧练习读回逐值一致，继而卸载模板。普通编辑仍能将旧练习保存为文档 v2，两个文档版本均保留原 T3 v2 固定定义。另起 Core 冷读两版正文、关联知识、学习历史和模板卸载状态。卸载后及重启后，新建 T3 练习均返回 HTTP 400。两个 Core 正常退出，模型请求为零。[T3 生命周期](../../.project-local/runs/be268a2d33/j5-current-t3-retained-lifecycle-1202/artifacts/t3-retained-lifecycle.json)
+
+**J3 Anki 复习历史。** 在锁定的官方 Anki 26.09.4 中实际复习一张新卡，进入复习队列，间隔为三天并产生一条原生复习记录。经包含调度的 APKG 导出、随包 Core `41943052` 库存与独立冷读取回原件，输出与初次 APKG 字节一致。官方 Anki 将该 APKG 合并到已有一条独立笔记的隔离集合，重开后核对卡片 ID、笔记 GUID、到期日、间隔、原生复习记录及目标已有笔记。原试验库保持，两次 Core 正常退出。该证据覆盖原格式保全与原生合并，AAOS 侧仍按已登记的学习事件合同管理自己的数据。此场景所用较早桌面候选的后台包、更新器及 Core 与当前候选逐字节一致。[复习记录往返](../../.project-local/runs/be268a2d33/j3-anki-reviewed-deck-r1-1202/artifacts/anki-scheduling-roundtrip.json)
+
+**J6 当前候选实体运行。** 在隔离 NVMe 程序树，通过正式更新器实际应用 `ef44ac03 / dad5597a / 41943052`。冷启动至认证工作台为 1,288.873 ms，完成双帧观察为 1,419.206 ms，低于 5 秒门槛。初始私有工作集 145,211,392 字节。正式回退后恢复原隔离程序树和登记，撤去 1,081 个更新新增成员。外层运行退出 0，容量前后检查见回执。两小时和滚轮的原测量仍沿具名先前候选记录。本轮未重复已完成的长测。V3 保持 `PARTIAL`。[实体冷启动和正式回退](../../.project-local/runs/be268a2d33/j6-mcp-physical-frame-diagnostic-cold-1202/artifacts/lifecycle.json)
+
+
+<a id="v3-current-x1-x5-x7-reviewed-field-20261202"></a>
+
+### 2026-12-02 当前候选 OCR 替换、已复习卡片回写、Worker 超时和实践修订
+
+**X1 OCR。** 绑定当前累计包 `6d8c676d` 的清单 `dad5597a`、随包 Core `41943052` 及 754 个 OCR 路径运行成员。一次导入固定中英测试图，通过正式 Core 分别实际调用既有登记的 Tesseract 和 RapidOCR，核对两行目标文本、正文／结构／损失三产物、转换身份和各自固定保存文档。第三次 Core 独立冷读原件、两份作业、产物摘要及文档版本一致。三个 Core 均正常退出。证据覆盖同一原件的组件替换及持久化，识别质量结论限该样本。[当前 OCR 提供方替换及冷读](../../.project-local/runs/be268a2d33/x1-final-ocr-current-1202/artifacts/x1-ocr-provider-switch.json)
+
+**J3 已复习卡片回写。** 沿已保存的复习卡和原 APKG 隔离副本，当前随包 Core 对笔记首字段保存 v2，独立冷读 v1/v2 后按固定 GUID 导出。官方 Anki 26.09.4 使用 GUID 更新原笔记，重开核对首字段变化和卡片 ID、到期日、三天间隔、真实复习记录、原标签及无关笔记保持；两个原种子字节一致。没有重新复习或重复原 APKG 合并。该项证据与前节原格式的复习记录保全互补。[已复习卡片的固定字段回写](../../.project-local/runs/be268a2d33/j3-anki-reviewed-field-writeback-r1-1202/artifacts/anki-reviewed-field-writeback.json)
+
+**X5 Worker 超时及恢复。** 使用当前随包 WebVTT Worker 和 NDJSON。探针让正式 Worker 先完成三个暂存产物，再只延迟应答。Core 自行到达五秒截止线，保存超时状态，三个产物读取均为 HTTP 404，失败尝试无可发布检查点。等待期间普通文档成功保存 v2。旧键只回放原失败，一次显式新键成功，三件产物摘要分别匹配原实际暂存。另起 Core 冷读原件、两次尝试、三件产物和两版文档；两个 Core 正常退出。该试验是正式路径上的定向延迟注入，与自然外部故障分列。[超时隔离、恢复及独立冷读](../../.project-local/runs/be268a2d33/x5-current-worker-deadline-1202/artifacts/worker-deadline.json)
+
+**X7 外部实践修订。** 在隔离副本沿旧 Windows 业务回执中的同一固定材料、知识和四条原文重建基线。当前正式 Core 从已保存反馈继续写入五条：调整计划、跳过教程、替换为纸面教程、文字过程与人工文字反馈。独立冷读全九条内容与父链、原材料和固定知识一致，全部为 `not_scored`。两次 Core 正常退出，未调用外部工具、模型或上传成果。三个修订入口的本轮证明覆盖正式 Core 合同及持久化；真人学习效果、Owner 验收和视觉供应端故障原因仍待证，V3 保持 `PARTIAL`。[实践分支与独立冷读](../../.project-local/runs/be268a2d33/x7-current-pbl-practice-branch-1202/artifacts/practice-branch-cold.json)
+
+**J3 Markdown 同名附件替换。** 在当前随包 Core `41943052` 的隔离副本，将 `attachments/pixel.png` 的固定关系更新到新原件，正文和相对路径保持一致。另起 Core 读回两版关系和两份原件。Pandoc 3.10 实际转换两版导出包，分别在 DOCX 内嵌对应图片的原始字节。两个 Core 正常退出，原试验库字节一致，网络和模型请求均为零。[替换、冷读及 Pandoc 回执](../../.project-local/runs/be268a2d33/j3-markdown-same-path-retarget-r1-1202/artifacts/markdown-same-path-retarget.json)
