@@ -8528,3 +8528,95 @@ V3 整体仍为 `PARTIAL`。此处通过的是具名的 Canvas 几何编辑与�
 **断网 Windows 实装。** 使用正式安装并更新的 Core，模型路线未配置。以原 ID 读回一模一样的 504，改变同 ID 的绑定返回 409，已完成请求返回 200 且 Worker 未调用。独立 Host 和 Core 冷开后，课堂打开该次恢复产生的固定场景，普通文档 v1 通过桌面桥接读取。请求、版本及工作任务保持。安装、应用、业务与回退均退出 0，撤去 1,090 个新增成员并保全 6 个试验文件，Sandbox 已退出。[实装验收](../../.project-local/runs/be268a2d33/j5-openmaic-durable-dispatch-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `f12ccd1c16549b409de223a84015a1c6d973d7efad1fae0aca239f0a60763b01`。
 
 V3 整体仍为 `PARTIAL`。
+
+<a id="v3-openmaic-shared-dispatch-20261203"></a>
+
+### 2026-12-03 OpenMAIC 幻灯片和测验的派发恢复实装
+
+**X5／J5。** 幻灯片、测验和交互场景现在复用同一派发登记。Core 核当前大纲、来源、工作区与提供方，再持久登记原请求。并发提交只进入一次模型链，跨场景类型复用同一 ID 返回 409。已知失败按原响应读回，明确换新 ID 后才派发新任务。成功候选及旧交互登记仍可读。提交前再次核对幻灯片和测验的固定资料与大纲，避免写入迟到结果。固定 Node 和 Python 下 HTTP 2 项、领域 18 项通过。[定向测试](../../.project-local/runs/be268a2d33/v3-slide-quiz-dispatch-r2-1203/artifacts/execution.json)。
+
+**Release 实际请求。** Core `3521b76b` 通过正式 HTTP 入口和真实适配 Worker。用本机受控响应分别验证两条链。每种场景首次只发一次模型请求，同 ID 并发返回 409；独立 Core 重启后原 ID 返回完全相同的 504 `NO_FINAL_ANSWER`，新增派发为零。跨类型复用原 ID 返回 409。显式使用新 ID 后各完成两次传输，分别生成内容和讲解，再读回成功候选时零派发。两个 Core 正常退出，外部模型调用为零。前两轮分别止于探针加载及大纲序号校验，按固定 Worker 实际合同修正后通过。[Release 验收](../../.project-local/runs/be268a2d33/v3-slide-quiz-dispatch-fixture-r3-1203/artifacts/slide-quiz-dispatch.json)，SHA-256 `4d1daa42648b5f2a3daf030d4d2ac4afef768bb0e24d52474453e50f374922b3` · [Release 构建](../../.project-local/runs/be268a2d33/v3-slide-quiz-dispatch-release-r1-1203/artifacts/execution.json)。
+
+**累计更新与断网实装。** 候选沿用 Host `c256150a`，清单为 `4c009064`，本次仅替换 Core。正式安装、应用更新、业务与回退均退出 0，撤去 1,090 个新增成员并保持 4 个试验文件。两个独立安装态 Core 分别读回两种场景的同一份 504 与固定 v1 成功候选；成功读回均标记 `worker_invoked: false`。跨类型旧 ID 两次均为 409，派发记录、文档版本和任务数量保持，模型路线与调用均为零。Sandbox 已退出。本次证据覆盖安装后的后端进程。ZIP 28,049,130 B，SHA-256 `99d6b2c746584ae7c36f3bc8223e5986ff140d57b37e9c7f3b1cbec815ece63c`。[封包](../../.project-local/runs/be268a2d33/v3maicsharedispatchup/artifacts/package.json) · [实装验收](../../.project-local/runs/be268a2d33/j5-openmaic-slide-quiz-dispatch-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `04d50c0df1d3288522aab26dd43b51cd653c31ef88d15fea36b1f35c27abbbc8`。
+
+V3 整体仍为 `PARTIAL`。
+
+<a id="v3-obsidian-heading-visible-20261203"></a>
+
+### 2026-12-03 Obsidian 固定标题跳转完整可见
+
+**J3／X6。** 正式引用面板确认固定版本与块后，正文挂载时直接滚入视口，键盘焦点保留在面板。用户已把焦点移开时不抢回滚动，文档内嵌引用不触发自动滚动。切换固定引用时只显示与现行请求身份对应的文档。前端定向 13 项通过。[测试回执](../../.project-local/runs/be268a2d33/v3-pinned-reference-scroll-test-r1-1203/artifacts/execution.json)。
+
+**断网 Windows 实装。** 候选 Host `02b5b7a8`、后端清单 `4c009064`、Core `3521b76b`，此次封包只更换 Host。分别从现行 v3 与历史 v2 的真实关系入口打开 `atomic` v1 的两个固定标题。暖开和独立冷启共四次均正确显示目标，焦点在引用面板。标题文字和完整正文框都在面板、滚动容器和视口的有效交集内，探针在触发跳转后未补滚。文字约在 y604.49–620.49，前序裁切记录仍可追溯。安装、更新、业务与回退均退出 0，撤去 1,090 个新增成员并保全 14 个试验文件，Sandbox 已退出。ZIP 28,049,082 B，SHA-256 `51354b8468a517151589159075de0823abc7a3cfb1a6de803bf8a02809029469`。[封包](../../.project-local/runs/be268a2d33/v3pinnedrefup/artifacts/package.json) · [实装回执](../../.project-local/runs/be268a2d33/j3-obsidian-heading-viewport-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `a83b17dddf75e20378e153f63abb8afb0e4f192473a0389c0e2ccd7b2ccef277` · [现行冷启动截图](../../.project-local/runs/be268a2d33/j3-obsidian-heading-viewport-wsb-r1-1203/artifacts/installed/return/heading-cold-current.png)。
+
+V3 整体仍为 `PARTIAL`。
+
+<a id="v3-structured-retest-native-20261203"></a>
+
+### 2026-12-03 结构化回答的同题复测实装
+
+**J4／X5。** 正式界面从保存的原答及失败评测核对原题、JSON Schema 和摘要，把格式写入工作状态，再随同题复测发送。摘要由界面重新计算用于核对，传给 Core 的请求沿用现有格式字段。新响应、执行回执、持久化任务和冷启匹配均校验结构化格式。格式或摘要缺失或变化时保留待核对请求，复测结果不进入已记录状态。原有纯文本请求仍可读取。前端定向 53 项、类型检查和合同生成一致性通过。[前端验证](../../.project-local/runs/be268a2d33/v3-structured-retest-ui-r1-1203/artifacts/execution.json) · [类型检查](../../.project-local/runs/be268a2d33/v3-structured-retest-types-r1-1203/artifacts/execution.json)。
+
+**断网 Windows 实装。** Host `29c5e8ce`、后端清单 `4c009064`、Core `3521b76b`。使用隔离库中原答的实际 JSON Schema 和人工接受的原纠正候选，从正式界面选择复测的知识授权及资产授权。真实 Worker 向同机受控接口提交一次合成模型请求。派发时读到已持久化的原问题与完整格式，接口收到的请求与之相同。复测成功后任务与回执保存，独立 Host 和 Core 冷启从历史打开同一任务，未再次传输。外部模型调用为零，此次受控输出不构成独立真人评测。首轮探针在进入界面前误用了知识读取路径，按现行桥接合同修正后通过。正式安装、更新、业务与回退均退出 0，撤去 1,090 个新增成员并保全 23 个试验文件，Sandbox 已退出。ZIP 28,051,738 B，SHA-256 `5fb3c579e3c9324b718872767b9ba6aed4d1fb35e08ca1fbaed924286c349213`。[封包](../../.project-local/runs/be268a2d33/v3structuredretestup/artifacts/package.json) · [实装回执](../../.project-local/runs/be268a2d33/j4-structured-retest-wsb-r2-1203/artifacts/qualification.json)，SHA-256 `3202563c87e2de07b3920a7fb92ad420f08fad006f961a260faf01a968040a15`。
+
+**剩余入口。** Core 对人工审核后的后继版本已有带授权的真实复测证据。正式界面仍以最初纠正候选为复测目标，需支持明确选择后继、绑定该后继的授权，并按历史任务的实际目标读回。V3 整体仍为 `PARTIAL`。[后继复测证据](#j4-scoped-correction-retention)。
+
+<a id="v3-correction-successor-retest-20261203"></a>
+
+### 2026-12-03 明确选择纠正后继并复测
+
+**J4。** 正式界面复用现有知识读取与资格接口，从原纠正记录沿知识版本关系读取已接受且当前有效的后继。多个后继可分别选择，界面不预选。复测授权必须与所选后继同一身份，提交前再核对修订和当前资格。原纠正记录仍按固定身份展示。复测历史显示保存时实际使用的知识 ID。前端定向 60 项和类型检查通过。[前端验证](../../.project-local/runs/be268a2d33/v3-correction-successor-ui-r2-1203/artifacts/execution.json) · [类型检查](../../.project-local/runs/be268a2d33/v3-correction-successor-types-r2-1203/artifacts/execution.json)。
+
+**断网 Windows 实装。** Host `39881ea7`、后端清单 `4c009064`、Core `3521b76b`。正式审核生成并接受独立后继后，用户在正常界面发现并明确选择它，再绑定对应知识授权和资产授权。点击运行前派发为零，点击后已安装 Worker 向本机受控接口提交一次原问题、原结构化格式和所选后继正文。原纠正与后继版本均保持。独立冷启读回同一任务及所选知识 ID，未再次派发。使用固定回环输出，真实模型与外网调用均为零。安装、更新、业务与回退均退出 0，撤去 1,090 个新增成员并保全 23 个试验文件，Sandbox 已退出。ZIP 28,049,450 B，SHA-256 `d1e578987be6edb79d63c8b78ecc3f2567968a490ce02cbc2a76c284985a50d7`。[封包](../../.project-local/runs/be268a2d33/v3correctionretestup/artifacts/package.json) · [实装回执](../../.project-local/runs/be268a2d33/j4-successor-retest-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `339c5e63b071c68704e7e3dfe4b60c32d142c2b6f6e55a31a6c006ab33b1a6cd`。
+
+<a id="v3-x7-explicit-practice-start-20261203"></a>
+
+### 2026-12-03 外部实践的显式开始记录和冷启
+
+**X7／J6。** 在同一 `39881ea7 / 4c009064 / 3521b76b` 断网 Windows 累计候选上，从固定「替换教程」计划创建「记录本人开始实践」草稿。未填写的模板不能生成记录。填写隔离样本的明确开始文字并保存后，记录由 14 条增至 15 条，精确绑定原计划与材料，只新增本地个人、人工填写、未评分的开始观察。历史原有 14 条保持。独立 Host 和 Core 冷启显示相同记录和摘要，未增加复习、评估或学习活动痕迹，五张对应表均为零。此处验证软件保存与读回，样本文字由测试操作填写。模型派发为零。安装、更新、业务与回退均退出 0，撤去 1,090 个新增成员并保全 5 个试验文件，Sandbox 已退出。[实装回执](../../.project-local/runs/be268a2d33/jx7-practice-explicit-start-execute-1203/artifacts/qualification.json)，SHA-256 `833047a3e499a826650d5bac978a535d6987878ec57332e31ff76e9f4191b786`。
+
+V3 整体仍为 `PARTIAL`。
+
+<a id="v3-current-five-state-window-20261203"></a>
+
+### 2026-12-03 后继复测候选的五态原生窗口
+
+**J6。** 候选 `39881ea7 / 4c009064 / 3521b76b` 在断网 Windows 的 1920×1080 单屏、125% 显示比例上，默认非最大化客户区为 1280×720 CSS 像素。两次真实系统拖边分别到 1060×616 与 640×480。原生最大化客户区为 1920×991 物理像素，受系统工作区约束，还原回 640×480。五态使用同一工作台布局，查找入口可见，横向溢出为零。安装、更新、业务与回退退出 0，撤去 1,090 个新增成员并保全 4 个试验文件，Sandbox 已退出。实体冷启、60 Hz 滚动和两小时空闲证据沿各自的历史候选记录。[实装回执](../../.project-local/runs/be268a2d33/j6-current-exact-window-r1-1203/artifacts/qualification.json)，SHA-256 `11963ec6d9af8d23421f2f65b013a88a1c0724d25ac7c2c7aae595c440c0704c` · [最小窗截图](../../.project-local/runs/be268a2d33/j6-current-exact-window-r1-1203/artifacts/return/native-ledger-minimum.png)。
+
+<a id="v3-j2-public-cross-operation-20261203"></a>
+
+### 2026-12-03 公开检索材料跨操作去重、冷启与导出
+
+**J2。** 「加入材料」与「比较证据」按固定来源身份和摘要复用同一研究稿中的材料。比较可为已有无引文条目补入核对过的定位，保留原材料 ID、作者备注及独立比较判断。同一来源的新版本和不同引文范围各自保留。前端定向 64 项及类型检查通过。[前端验证](../../.project-local/runs/be268a2d33/v3-j2-public-merge-ui-r2-1203/artifacts/execution.json) · [类型检查](../../.project-local/runs/be268a2d33/v3-j2-public-merge-types-r2-1203/artifacts/execution.json)。
+
+**断网 Windows 实装。** 候选 `22e95c34 / 4c009064 / 3521b76b` 复用既有真实 Wikipedia 回执和固定原始字节。正式界面新建两份研究稿，分别先加入再比较、先比较再加入。各稿保留两条固定材料、初次材料 ID、人工备注、引文定位、作者判断和关系。独立 Host 与 Core 冷启后，两稿读回一致，两份正式 Markdown 导出摘要保持。新增检索请求和模型调用均为零。首轮探针把单个关系目标与两个来源的列表比较，次轮误读上一稿的保存提示，修正后同一 ZIP 通过。安装、更新、业务与回退退出 0，撤去 1,090 个新增成员并保全 10 个试验文件。Sandbox 已退出。ZIP 28,049,689 B，SHA-256 `48dcc62aef37fda2f80faa84876055b17f4eddf132195dfc8888bbbb7baae3b3`。[封包](../../.project-local/runs/be268a2d33/v3j2publicmergeup/artifacts/package.json) · [实装回执](../../.project-local/runs/be268a2d33/v3-j2-public-merge-wsb-r3-1203/artifacts/qualification.json)，SHA-256 `116b6188889c74affc132b537fc855ab32df955d76b2575d27736e32d335f3b5`。
+
+<a id="v3-j3-obsidian-rename-link-gap-20261203"></a>
+
+### 2026-12-03 Obsidian 改名后新 WikiLink 的关系缺口
+
+**J3／X6。** 在隔离公开样本上，用随包同字节 Core 与 Vault 脚本模拟外部改名和链接改写。目标改名后文档身份与固定 v1 保持，来源文档写入 v3 并保留新链接文字。新路径解析返回 `missing_target`，该来源的现行出链及目标反链消失，历史 v2 的固定引用仍可读。独立冷启结果一致，重复同步未追加写入，回送目录与文本保留新文件名。缺口在同步发现改名后，关系解析仍依赖原批次路径。此项待修复，馆藏原件保持。V3 整体仍为 `PARTIAL`。[复现回执](../../.project-local/runs/be268a2d33/j3-obsidian-rename-wikilink-repro-r2-1203/artifacts/rename-wikilink.json)，SHA-256 `2663b401dc1b3bf94f730a1e924bf35c5963e571874cf92af37eb10fbc940b38`。
+
+<a id="v3-j3-obsidian-rename-fixed-20261203"></a>
+
+### 2026-12-03 Obsidian 改名后的固定链接和反链恢复
+
+**J3／X6。** 连接的 Markdown 成员保留原批次序号、文档 ID 与固定版本。确认同后缀改名时，适配器保留当前路径下的同字节原件，Core 对照原成员或该文档已有的同步基线再解析新路径。已确认改名的来源笔记按新目录解析相对链接。后续拉取按上一版的有效路径识别旧自动关系，保留手写关系、历史链接和文档版本。缺少可核基线的改名来源保留原版本并提示重试。真实 HTTP 接口 5 项通过，最终同步适配器定向 10 项通过，另外 3 项属性类型测试沿最终资格补丁前的回执复用。[Core 测试](../../.project-local/runs/be268a2d33/v3-obsidian-rename-relations-api-r2-1203/artifacts/execution.json) · [适配器测试](../../.project-local/runs/be268a2d33/v3-obsidian-rename-vault-tests-final-1203/artifacts/execution.json)。
+
+**原生 Obsidian。** 在独立配置和隔离公开样本 Vault 中，Obsidian 1.13.7 实际将 `atomic.md` 改名为 `atomic-renamed.md`，自动把入链改写为 `atomic-renamed#Why this matters` 并跳到标题。Release Core `96356332` 读到来源 v2→v3，目标保持原 ID 和 v1 固定标题块，当前正反链与历史旧链分别读回。独立冷启及回送保留改名后的目录、标题链接和目标文件字节。三次 Core 正常退出，模型与外网请求均为零。[原生往返](../../.project-local/runs/be268a2d33/j3-obsidian-native-rename-r1-1203/artifacts/native-obsidian-rename.json)，SHA-256 `6cb545abc372a61dccce33c4abd31693871f476b51768f94dfdf57e635998f2f`。
+
+**断网 Windows 实装。** 候选 `22e95c34 / 2f8fb651 / 96356332` 只更新 Core 和 `obsidian_sync.py`。安装态用真实 Obsidian 上轮产生的改名文件和改写内容重放文件同步。实际读取当前正反链、固定标题和上一版历史，确认独立冷启及导出一致。安装、更新、业务与回退均退出 0，撤去 1,090 个新增成员并保全 11 个试验文件，Sandbox 已退出。ZIP 28,053,308 B，SHA-256 `e976b5157e26a28d6e8e48c501d6593d4d00065581da3cfd2135c020a737be2a`。[封包](../../.project-local/runs/be268a2d33/v3obsidianmoveup/artifacts/package.json) · [实装回执](../../.project-local/runs/be268a2d33/j3-obsidian-rename-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `f87b921a9ca381a41351c4baca411ba46c9245d898eb3f6237fa4cc28a4e9ba3`。
+
+V3 整体仍为 `PARTIAL`。
+
+<a id="v3-openmaic-pending-attempt-20261203"></a>
+
+### 2026-12-03 OpenMAIC 未提交作答的冷启续做
+
+**J5。** 冷启后，学习者可从历史明确选回同一活动、同一恢复代次的未提交尝试，沿用原尝试 ID 提交或取消。旧恢复代次可读历史。已确认的空白尝试可正常关闭，尚未保存的作答草稿继续受离开保护。68 项定向前端测试及类型检查通过。[前端测试](../../.project-local/runs/be268a2d33/v3-openmaic-pending-attempt-ui-r1-1203/artifacts/execution.json) · [类型检查](../../.project-local/runs/be268a2d33/v3-openmaic-pending-attempt-types-r1-1203/artifacts/execution.json)。
+
+**断网 Windows 实装。** 三次独立 Host 与 Core 会话中，两次冷启分别选回原尝试并提交和取消，复用了各自原 ID，期间没有重复发起尝试。此前已提交记录和四个固定版本仍可读，未增加模型派发、评分或复习记录。安装、更新、业务和回退均退出 0。回退移除 1,090 个新增成员，保全 7 个试验文件，Sandbox 已退出。[实装回执](../../.project-local/runs/be268a2d33/j5-openmaic-quiz-pending-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `cea8aa475e2e7a74b5c8a398e87741d964c85174f0caf1ea065fc64c4fb024c0`。
+
+**J6。** 同一累计候选 `6b53bb65 / 2f8fb651 / 96356332` 在隔离 NVMe 程序树执行官方更新、物理冷启和回退。工作台出现用时 1.271 秒，双帧确认用时 1.334 秒。程序自然退出，回退移除 1,090 个新增成员，原程序树字节和注册表复核一致。外层执行 `LOCAL_PASS`，源码一致，子进程与外层退出码均为 0。ZIP 28,054,271 B，SHA-256 `990d2cd0728f50f391e54730a71079d1402e661fe4a08f6274ce48fbdfa595db`。[封包](../../.project-local/runs/be268a2d33/v3maicresumeup/artifacts/package.json) · [物理回执](../../.project-local/runs/be268a2d33/j6-openmaic-quiz-pending-physical-r1-1203/artifacts/lifecycle.json)，SHA-256 `38dcec4e28056b95af8e888fe9a727818db4bf40a392df0580ce8b2a8fcb9085`。
+
+V3 整体仍为 `PARTIAL`。此候选的 60 Hz 滚动及两小时空闲尚未实测。

@@ -726,6 +726,16 @@
             "asset_context_grant": {
               "$ref": "#/$defs/MachineAssetPacketRequest"
             },
+            "response_format": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MachineResponseFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "model_configuration": {
               "$ref": "#/$defs/ResolvedModel"
             }
@@ -750,6 +760,74 @@
         "origin_restore_epoch",
         "body"
       ]
+    },
+    "MachineResponseFormatFieldName": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}(?![\\s\\S])"
+    },
+    "MachineResponseFormat": {
+      "description": "Core-bounded structured output shape. Core checks that required names exactly match the properties, sorts those names and verifies the request identity.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "json_schema"
+        },
+        "json_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "const": "archeaxis_response"
+            },
+            "strict": {
+              "const": true
+            },
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "object"
+                },
+                "properties": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 32,
+                  "propertyNames": {
+                    "$ref": "#/$defs/MachineResponseFormatFieldName"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "enum": ["string", "boolean", "integer", "number"]
+                      }
+                    },
+                    "required": ["type"]
+                  }
+                },
+                "required": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/MachineResponseFormatFieldName"
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "additionalProperties": {
+                  "const": false
+                }
+              },
+              "required": ["type", "properties", "required", "additionalProperties"]
+            }
+          },
+          "required": ["name", "strict", "schema"]
+        }
+      },
+      "required": ["type", "json_schema"]
     },
     "MachineAssetSnapshot": {
       "type": "object",

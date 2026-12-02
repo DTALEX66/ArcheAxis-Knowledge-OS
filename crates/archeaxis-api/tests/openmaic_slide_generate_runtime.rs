@@ -344,7 +344,7 @@ async fn one_held_dispatch_returns_a_terminal_timeout(
     assert_eq!(duplicate["worker_outcome"]["status"], "UNKNOWN");
     assert_eq!(
         duplicate["worker_outcome"]["reason"],
-        "INTERACTIVE_MODEL_DISPATCH_UNRESOLVED"
+        "SCENE_MODEL_DISPATCH_UNRESOLVED"
     );
     assert_eq!(*calls.lock().unwrap(), before + 1);
 

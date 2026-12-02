@@ -69,15 +69,15 @@ it("keeps one fixed pair for a repeated public hit without changing the edited n
  fireEvent.click(screen.getByRole("button",{name:"保存研究草稿"}));
  await waitFor(()=>expect(saved).toHaveLength(2));
  const rows=(saved[1] as any).body.editor_json.attrs.archeaxis_research.materials;
- expect(rows.map((row:any)=>row.reference)).toEqual([derived,raw,secondDerived,raw]);
+ expect(rows.map((row:any)=>row.reference)).toEqual([derived,raw,secondDerived]);
  expect(rows[0].note).toBe("人工说明保留");
- expect(new Set(rows.map((row:any)=>row.id)).size).toBe(4);
+ expect(new Set(rows.map((row:any)=>row.id)).size).toBe(3);
 });
 
 it("keeps results readable but blocks material writes when another view owns the lease",async()=>{const sessions=new DocumentBusinessSessions(scope.workspace_id,"initial");sessions.acquire("doc_a","writer");render(<DocumentBusinessProvider sessions={sessions} viewId="reader"><CanonicalResearchSpace/></DocumentBusinessProvider>);const panel=await search();expect(within(panel).getByRole("button",{name:`将${hit.title}固定快照与原始 API 加入材料`})).toBeDisabled();expect(within(panel).getByRole("button",{name:"读取科研原始 API 原件"})).toBeEnabled();expect(saved).toHaveLength(0);});
 it("does not append a late materialization into another research page",async()=>{let resolve!:(v:unknown)=>void;const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:any)=>op==="public_research_materialize"?new Promise(r=>{resolve=r;}):original(op,p));render(<CanonicalResearchSpace/>);const panel=await search();fireEvent.click(within(panel).getByRole("button",{name:`将${hit.title}固定快照与原始 API 加入材料`}));await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="public_research_materialize")).toBe(true));fireEvent.click(screen.getByText("研究文档与版本"));fireEvent.click(screen.getByRole("button",{name:"doc_b · 版本 1"}));await waitFor(()=>expect(screen.getByText("doc_b · 当前基准版本 1")).toBeInTheDocument());await act(async()=>resolve(selection()));expect(screen.queryByRole("textbox",{name:"材料说明 1"})).not.toBeInTheDocument();expect(saved).toHaveLength(0);});
 
-it("binds authored comparison to materialized source hashes and a Core anchor before the ordinary save",async()=>{
+it.each(["add", "compare"] as const)("keeps the same material rows when %s is first and persists the exact authored comparison",async first=>{
  const original=bridge.call.getMockImplementation()!;
  const text="Synthetic fixed metadata snapshot\r\nPublic metadata", bytes=new TextEncoder().encode(text);
  const hash=async(data:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data.slice().buffer)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -90,18 +90,41 @@ it("binds authored comparison to materialized source hashes and a Core anchor be
   return original(op,p);
  });
  render(<CanonicalResearchSpace/>);const panel=await search();
- fireEvent.click(within(panel).getByRole("checkbox",{name:"对照结果 1"}));
- fireEvent.change(within(panel).getByRole("combobox",{name:"对照 1 判断"}),{target:{value:"supports"}});
- fireEvent.click(within(panel).getByRole("button",{name:"把对照记录加入未决草稿"}));
- await waitFor(()=>expect(within(panel).getByRole("button",{name:"把对照记录加入未决草稿"})).toBeDisabled());
- fireEvent.click(await screen.findByRole("button",{name:"证据对比 (2)"}));fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));await screen.findByRole("textbox",{name:"材料说明 2"});
- fireEvent.click(screen.getByRole("button",{name:"保存研究草稿"}));await waitFor(()=>expect(saved).toHaveLength(1));
- const attrs=(saved[0] as any).body.editor_json.attrs, research=attrs.archeaxis_research;
+ const add = async () => {
+  const button = within(panel).getByRole("button", { name: `将${hit.title}固定快照与原始 API 加入材料` });
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toBeEnabled());
+ };
+ const compare = async () => {
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "对照结果 1" }));
+  fireEvent.change(within(panel).getByRole("combobox", { name: "对照 1 判断" }), { target: { value: "supports" } });
+  const button = within(panel).getByRole("button", { name: "把对照记录加入未决草稿" });
+  fireEvent.click(button);
+  await within(panel).findByText("人工判断与固定来源定位已加入未决草稿；还需保存，未执行知识采用。");
+ };
+ await (first === "add" ? add() : compare());
+ fireEvent.click(await screen.findByRole("button", { name: "证据对比 (2)" }));
+ fireEvent.change(await screen.findByRole("textbox", { name: "材料说明 1" }), { target: { value: "人工来源说明保持" } });
+ fireEvent.click(screen.getByRole("button", { name: "材料 2 · 选择对照" }));
+ fireEvent.change(await screen.findByRole("textbox", { name: "材料说明 2" }), { target: { value: "人工 API 备注保持" } });
+ fireEvent.click(screen.getByRole("button", { name: "保存研究草稿" }));
+ await screen.findByText("doc_a · 当前基准版本 2");
+ const prior = (saved[0] as any).body.editor_json.attrs.archeaxis_research.materials;
+ fireEvent.click(screen.getByRole("button", { name: "概览" }));
+ await (first === "add" ? compare() : add());
+ expect(screen.getByRole("button", { name: "证据对比 (2)" })).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button", { name: "保存研究草稿" }));
+ await screen.findByText("doc_a · 当前基准版本 3");
+ const attrs=(saved[1] as any).body.editor_json.attrs, research=attrs.archeaxis_research;
  expect(research.materials.map((m:any)=>m.reference)).toEqual([reference,raw]);
+ expect(research.materials.map((m:any)=>m.id)).toEqual(prior.map((m:any)=>m.id));
+ expect(research.materials.map((m:any)=>m.note)).toEqual(["人工来源说明保持", "人工 API 备注保持"]);
  expect(research.materials[0].citation).toMatchObject({anchor_id:"comparison_anchor",source_sha256:sha,quote:text});
  expect(research.unresolved.at(-1).references).toEqual([reference,raw]);
  expect(research.unresolved.at(-1).text).toContain("独立性：UNKNOWN");
  expect(attrs.archeaxis_relations.relations.at(-1)).toMatchObject({kind:"supports",target:reference});
+ expect(bridge.call.mock.calls.filter(([op])=>op==="public_research_materialize")).toHaveLength(2);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="anchor_resolve")).toHaveLength(1);
  expect(bridge.call.mock.calls.some(([op])=>String(op).includes("knowledge"))).toBe(false);
 });
 

@@ -731,6 +731,7 @@ pub fn commit_dispatched_candidate(
     generation: &OpenMaicQuizGeneration,
 ) -> Result<Value, Error> {
     dispatch::assert_owned(conn, claim, &pending.dispatch)?;
+    pending.dispatch.current_documents(conn)?;
     commit_openmaic_quiz_candidate(
         conn,
         &pending.dispatch.create_request_id,

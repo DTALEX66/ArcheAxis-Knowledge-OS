@@ -72,12 +72,6 @@ fn model_identity(value: &Value) -> bool {
     })
 }
 
-fn hex_digest(value: &Value) -> bool {
-    value
-        .as_str()
-        .is_some_and(|text| text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
 /// Name everything this route refuses before Core reads an outline or captures a
 /// prompt. `None` means the request may proceed; every later check repeats.
 pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
@@ -897,6 +891,7 @@ pub fn commit_dispatched_candidate(
     generation: &OpenMaicSlideGeneration,
 ) -> Result<Value, Error> {
     dispatch::assert_owned(conn, claim, &pending.dispatch)?;
+    pending.dispatch.current_documents(conn)?;
     commit_openmaic_slide_candidate(
         conn,
         &pending.dispatch.create_request_id,

@@ -338,6 +338,85 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
         current = saved["document"].clone();
         historic.push(current.clone());
     }
+
+    // The cursor keeps the original ordinals while the referrer and its target
+    // both move. The relative link only resolves from the referrer's new folder.
+    let moved_owner = "deep/folder/Reading.md";
+    let moved_target = "targets/Beta.md";
+    let owner_proof = external_bytes(&app, batch, moved_owner, &large).await;
+    let target_proof = external_bytes(&app, batch, moved_target, file_entries[2].1).await;
+    let moved_members = json!([
+        {"ordinal":0,"current_path":moved_owner,"proof_source_id":owner_proof["source_id"],"proof_sha256":owner_proof["sha256"]},
+        {"ordinal":2,"current_path":moved_target,"proof_source_id":target_proof["source_id"],"proof_sha256":target_proof["sha256"]},
+    ]);
+    let edited_body = "[[../../targets/Beta#Replacement heading]]";
+    let edited_source = external_bytes(&app, batch, moved_owner, edited_body).await;
+    let mut edited = editor(file_entries[0].0, edited_body);
+    edited["attrs"]["obsidian_sync_source"] =
+        json!({"source_id":edited_source["source_id"],"sha256":edited_source["sha256"]});
+    let mut request = envelope(&current, json!([]));
+    request["vault_pull"] = json!({"source_id":edited_source["source_id"],"source_revision":edited_source["sha256"],
+        "editor_json":edited,"visible_ordinals":[0,1,2],"moved_members":moved_members,
+        "revision_basis":{"reference_version":current["version"],"rationale":"Updated from the connected Obsidian Vault.",
+        "position":{"vault_path":moved_owner,"source_id":edited_source["source_id"],"sha256":edited_source["sha256"]}}});
+
+    let wrong_bytes = external_bytes(&app, batch, moved_target, "Different file.").await;
+    let mut forged = request.clone();
+    forged["vault_pull"]["moved_members"][1]["proof_source_id"] = wrong_bytes["source_id"].clone();
+    forged["vault_pull"]["moved_members"][1]["proof_sha256"] = wrong_bytes["sha256"].clone();
+    let (status, problem) = call(&app, "PUT", &relation_route, forged).await;
+    assert!((400..500).contains(&status), "{status}: {problem}");
+    assert_eq!(call(&app, "GET", &route, Value::Null).await.1, current);
+
+    let (status, moved) = call(&app, "PUT", &relation_route, request.clone()).await;
+    assert_eq!(status, 200, "{moved}");
+    assert_eq!(moved["links"][0]["target_ordinal"], 2);
+    assert_eq!(
+        moved["document"]["editor_json"]["attrs"]["obsidian_path"],
+        file_entries[0].0
+    );
+    let moved_link = moved["links"][0]["relation_id"].as_str().unwrap();
+    let edges = moved["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
+        .as_array()
+        .unwrap();
+    let link = edges.iter().find(|edge| edge["id"] == moved_link).unwrap();
+    assert_eq!(
+        link["target"],
+        json!({"kind":"document","document_id":target_b,"version":1,"block_id":heading_id("Replacement heading")})
+    );
+    assert!(edges.contains(&manual));
+    assert!(back(
+        &call(&app, "GET", &graph_b, Value::Null).await.1,
+        moved_link
+    ));
+
+    // The next pull must reconstruct ownership from the last verified aliases
+    // so that it removes its own previous edge and leaves manual edges intact.
+    let next_text = "[[Agent B#Replacement heading]]";
+    let next_source = external_bytes(&app, batch, moved_owner, next_text).await;
+    let mut next_editor = editor(file_entries[0].0, next_text);
+    next_editor["attrs"]["obsidian_sync_source"] =
+        json!({"source_id":next_source["source_id"],"sha256":next_source["sha256"]});
+    let mut later = envelope(&moved["document"], json!([]));
+    later["vault_pull"] = json!({"source_id":next_source["source_id"],"source_revision":next_source["sha256"],
+        "editor_json":next_editor,"visible_ordinals":[0,1,2],"moved_members":request["vault_pull"]["moved_members"],
+        "revision_basis":{"reference_version":moved["document"]["version"],"rationale":"Updated from the connected Obsidian Vault.",
+        "position":{"vault_path":moved_owner,"source_id":next_source["source_id"],"sha256":next_source["sha256"]}}});
+    let (status, replaced) = call(&app, "PUT", &relation_route, later).await;
+    assert_eq!(status, 200, "{replaced}");
+    assert_eq!(replaced["links"][0]["reason"], "missing_target");
+    assert_eq!(replaced["removed_relations"], 1);
+    assert!(!back(
+        &call(&app, "GET", &graph_b, Value::Null).await.1,
+        moved_link
+    ));
+    assert!(
+        replaced["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
+            .as_array()
+            .unwrap()
+            .contains(&manual)
+    );
+    historic.push(moved["document"].clone());
     for version in historic {
         assert_eq!(
             call(
@@ -351,6 +430,20 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
             version
         );
     }
+}
+
+async fn external_bytes(app: &Router, batch: &str, path: &str, text: &str) -> Value {
+    let (status, source) = call(
+        app,
+        "POST",
+        "/api/v1/imports",
+        json!({"name":path,"origin_kind":"path",
+        "origin_ref":format!("vault/{batch}/{path}"),"origin_name":path,
+        "content_base64":base64::engine::general_purpose::STANDARD.encode(text)}),
+    )
+    .await;
+    assert_eq!(status, 202, "{source}");
+    source
 }
 
 #[tokio::test]

@@ -1,12 +1,12 @@
 import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 const storage = vi.hoisted(() => ({ prepare: vi.fn(), save: vi.fn(), reopen: vi.fn(), preserve: vi.fn(), call: vi.fn() }));
 vi.mock("../presentation/importedCourseStorage", async original => ({ ...await original<typeof import("../presentation/importedCourseStorage")>(),
   prepareCourseImport: storage.prepare, saveCourseImport: storage.save, reopenCourseImport: storage.reopen, preserveCourseOriginal: storage.preserve }));
 vi.mock("../api/core", () => ({ coreCommand: storage.call }));
-import { ImportedCoursePanel } from "../components/ImportedCoursePanel";
+import { ImportedCoursePanel, Question } from "../components/ImportedCoursePanel";
 import { parseOpenMaicCourseV2 } from "../adapters/openmaicCourseV2";
 import { fixture13Bytes } from "../test/fixtures/openmaicV2";
 import { ApiError } from "../api/client";
@@ -18,6 +18,104 @@ import { courseActivity } from "../presentation/importedCourseAttempts";
 import type { StoredCourseImport } from "../presentation/importedCourseStorage";
 
 beforeEach(() => { vi.stubGlobal("crypto", webcrypto); Object.values(storage).forEach(fn => fn.mockReset()); });
+
+const currentRestoreEpoch = "c".repeat(32);
+
+async function reopenedQuestion(onDirtyChange = vi.fn()) {
+  const question = parseOpenMaicCourseV2(fixture13Bytes()).scenes[1].questions[0];
+  const doc: DocumentDto = {
+    document_id: "course_reopened", version: 2, content_sha256: "a".repeat(64),
+    title: "保存的课程", source_id: "src_course", source_revision: "b".repeat(64),
+    text_projection: "课程", editor_json: { type: "doc", content: [] }, blocks: [],
+  };
+  const activity = await courseActivity(doc, 7, question);
+  const read: WorkingRead = {
+    schema: "archeaxis.ui-working-state/v1", workspace_id: "b".repeat(32), restore_epoch: currentRestoreEpoch, state_revision: 0,
+    state: { drafts: {}, opened_documents: [], active_document: null, page_id: null, pending_original: null },
+    draft_digests: {}, pending_document_id: null, recovery_candidates: null, recovery_requires_confirmation: false,
+  };
+  const session = new CoreWorkingStateSession({ read: async () => read, write: vi.fn(), clearSaved: vi.fn(), recover: vi.fn() });
+  await session.load();
+  const mounted = render(<CoreWorkingStateProvider session={session}>
+    <Question question={question} group="restored-question" stored={{ document: doc }} order={7} onDirtyChange={onDirtyChange} />
+  </CoreWorkingStateProvider>);
+  return { activity, mounted, onDirtyChange, user: userEvent.setup() };
+}
+
+describe("saved OpenMAIC pending attempts", () => {
+  const pendingRow = (attempt_id: string, origin_restore_epoch = currentRestoreEpoch) => ({
+    attempt_id, origin_restore_epoch, state: "pending", result: null, client_event_id: null,
+    client_cancel_id: null, created_at: "2026-12-03T08:00:00Z", completed_at: null,
+  });
+  const remembered = [pendingRow("attempt_a"), pendingRow("attempt_b"), pendingRow("attempt_orphan", "initial")];
+
+  it.each(["submit", "cancel"] as const)("only uses the explicitly selected original ID to %s", async action => {
+    const { activity, onDirtyChange, user } = await reopenedQuestion();
+    let submission: { client_event_id: string } | undefined;
+    let cancelled: string | undefined;
+    let writes = 0;
+    storage.call.mockImplementation(async (operation, request) => {
+      expect(request.activity_id).toBe(activity.activity_id);
+      if (operation === "learning_provider_activity_get") return {
+        schema: "archeaxis.provider-learning-history/v1", activity, question_binding: "client_declared_unverified",
+        provider_identity: "adapter_declared_unverified", provider_result_verification: "unverified_client_report",
+        independent_mastery: "not_established", material_status: "current", next_cursor: null,
+        attempts: remembered.filter(row => !request.after_attempt_id || row.attempt_id > request.after_attempt_id)
+          .map(row => row.attempt_id !== "attempt_b" ? row : submission ? {
+            ...row, state: "submitted", result: submission, client_event_id: submission.client_event_id, completed_at: "now",
+          } : cancelled ? { ...row, state: "cancelled", client_cancel_id: cancelled, completed_at: "now" } : row),
+      };
+      expect(operation).toBe(`learning_provider_attempt_${action}`);
+      expect(request.attempt_id).toBe("attempt_b");
+      if (++writes === 1) throw new Error("lost acknowledgement");
+      if (action === "cancel") {
+        cancelled = request.body.client_cancel_id;
+        return {
+          schema: "archeaxis.provider-learning-cancel/v1", activity_id: activity.activity_id, attempt_id: "attempt_b",
+          client_cancel_id: cancelled, state: "cancelled", duplicate: true, provider_stop_state: "unknown",
+        };
+      }
+      submission = request.body;
+      return {
+        schema: "archeaxis.provider-learning-result/v1", activity_id: activity.activity_id, attempt_id: "attempt_b",
+        ...request.body, duplicate: true, material_status: "current", question_binding: "client_declared_unverified",
+        provider_result_verification: "unverified_client_report", independent_mastery: "not_established",
+      };
+    });
+    await user.click(screen.getByRole("button", { name: "读取已保存作答" }));
+    const options = await screen.findAllByRole("button", { name: "继续此尝试" });
+    expect(options).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "开始新一次作答" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "保存作答" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "取消本次" })).not.toBeInTheDocument();
+    expect(storage.call.mock.calls.map(([op]) => op)).toEqual(["learning_provider_activity_get"]);
+    const orphan = screen.getByText("此尝试来自较早的恢复代次，仅保留历史。").closest("li")!;
+    expect(orphan).toHaveAttribute("data-course-attempt-id", "attempt_orphan");
+    expect(orphan).toBeVisible();
+    expect(within(orphan).queryByRole("button")).not.toBeInTheDocument();
+
+    const selected = options.find(option => option.closest("li")?.dataset.courseAttemptId === "attempt_b")!;
+    await user.click(selected);
+    expect(screen.getByRole("button", { name: "保存作答" })).toBeVisible();
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+    await user.click(screen.getByLabelText("原件"));
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    expect(screen.getByRole("button", { name: "继续此尝试" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: action === "submit" ? "保存作答" : "取消本次" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("同请求重试");
+    await user.click(screen.getByRole("button", { name: action === "submit" ? "重试保存同一作答" : "重试取消" }));
+    expect(await screen.findByText(action === "submit" ? /本次作答已保存并读回核对/ : /本次作答已取消/)).toBeVisible();
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+    const requests = storage.call.mock.calls.filter(([op]) => op === `learning_provider_attempt_${action}`);
+    expect(requests).toHaveLength(2);
+    expect(requests[0][1]).toEqual(requests[1][1]);
+    if (action === "submit") expect(JSON.parse(requests[0][1].body.answer).values).toEqual(["source"]);
+    await user.click(screen.getByRole("button", { name: "读取已保存作答" }));
+    expect(await screen.findByText(action === "submit" ? "已提交：原件" : "已取消")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "继续此尝试" })).toHaveLength(1);
+    expect(storage.call.mock.calls.some(([op]) => op === "learning_provider_activity_create" || op === "learning_provider_attempt_start")).toBe(false);
+  });
+});
 async function select() {
   const data = fixture13Bytes(), file = new File([data], "manifest.json", { type: "application/json" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => data.slice().buffer });

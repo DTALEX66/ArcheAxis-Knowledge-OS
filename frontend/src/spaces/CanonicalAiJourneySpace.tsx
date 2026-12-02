@@ -11,6 +11,7 @@ import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { expiryDescription } from "../presentation/localExpiry";
 
 type Selection = { document: DocumentDto; grant: ContextGrantDto; snapshot: ContextConsumptionDto; current: boolean;knowledge?:Record<string,unknown> };
+type CorrectionSelection = { candidateId: string | null; successorId: string | null };
 const record = (value: unknown): Record<string,unknown> => { if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("上下文格式不兼容"); return value as Record<string,unknown>; };
 function readGrant(document: DocumentDto): ContextGrantDto { return assertCoreDto<ContextGrantDto>("ContextGrantDto",record(record(document.editor_json).attrs).archeaxis_context_grant); }
 function snapshot(document: DocumentDto, grant: ContextGrantDto): ContextConsumptionDto { return {document_id:document.document_id,version:document.version,content_sha256:document.content_sha256,purpose:grant.purpose}; }
@@ -30,12 +31,23 @@ export function CanonicalAiJourneySpace({ initialConsumption, initialRetestConsu
   const [loaded,setLoaded]=useState(false),[listing,setListing]=useState(false),[reading,setReading]=useState(false);
   const [error,setError]=useState<string|null>(null),[message,setMessage]=useState("");
   const [original,setOriginal]=useState<Selection|null>(null),[corrected,setCorrected]=useState<Selection|null>(null);
-  const [candidateId,setCandidateId]=useState<string|null>(null);
+  const [correction,setCorrection]=useState<CorrectionSelection>({candidateId:null,successorId:null});
+  const correctionRef=useRef(correction),correctedEpoch=useRef(0);
   const [latestTask,setLatestTask]=useState<string>();
   const [assetAnswer,setAssetAnswer]=useState<AssetConsumption|null>(null),[assetRetest,setAssetRetest]=useState<AssetConsumption|null>(null);
   const mounted=useRef(true),listEpoch=useRef(0),readEpoch=useRef(0),dirty=useRef(new Set<string>());
   const retestKey=initialRetestConsumption?JSON.stringify(initialRetestConsumption):"";
   const initialKey=initialConsumption ? JSON.stringify(initialConsumption) : "";
+  const initialRetestOwner=useRef({retestKey,initialKey});
+  function changeCorrection(next:CorrectionSelection) {
+    const previous=correctionRef.current;
+    if(previous.candidateId===next.candidateId&&previous.successorId===next.successorId)return;
+    correctionRef.current=next;
+    setCorrection(next);
+    // First reading a candidate may complete a preselected grant's binding. A
+    // change to an established target requires a new explicit grant selection.
+    if(previous.candidateId){correctedEpoch.current++;setCorrected(null);}
+  }
   function blocked() { if (dirty.current.size) { setMessage("当前回答或纠正草稿尚未确认；请先提交或核对，再切换授权。"); return true; } return false; }
   async function list(next?:string) {
     const seq=++listEpoch.current;setListing(true);setError(null);
@@ -51,21 +63,23 @@ export function CanonicalAiJourneySpace({ initialConsumption, initialRetestConsu
   async function select(which:"original"|"corrected",id:string,expected?:ContextConsumptionDto,refresh=false) {
     if(!refresh && blocked())return;
     const seq=++readEpoch.current;setReading(true);setError(null);
+    const targetEpoch=correctedEpoch.current;
+    const live=()=>mounted.current&&seq===readEpoch.current&&(which==="original"||targetEpoch===correctedEpoch.current);
     try {
       const document=await coreCommand<DocumentDto>("document_get",{document_id:id});
       if(document.document_id!==id)throw new Error("上下文读回身份不符");
       const grant=readGrant(document),actual=snapshot(document,grant);
       if(expected && !same(expected,actual))throw new Error("消费快照已变化；请在项目记忆页核对当前版本后重新选择");
-      if(!mounted.current || seq!==readEpoch.current)return;
+      if(!live())return;
       if(!refresh && blocked())return;
-      let knowledgeCurrent=true;let knowledge:Record<string,unknown>|undefined;if(grant.knowledge_id){knowledge=record(await coreCommand("knowledge_get",{id:grant.knowledge_id}));if(knowledge.knowledge_id!==grant.knowledge_id||typeof knowledge.body!=="string"||typeof knowledge.version!=="string"||!knowledge.version)throw new Error("知识当前正文与修订未核对");knowledgeCurrent=knowledge.status==="accepted";}
-      if(!mounted.current||seq!==readEpoch.current)return;
+      let knowledgeCurrent=true;let knowledge:Record<string,unknown>|undefined;if(grant.knowledge_id){knowledge=record(await coreCommand("knowledge_get",{id:grant.knowledge_id}));if(knowledge.knowledge_id!==grant.knowledge_id||typeof knowledge.body!=="string"||typeof knowledge.version!=="string"||!knowledge.version)throw new Error("知识当前正文与修订未核对");knowledgeCurrent=knowledge.status==="accepted"&&!(which==="corrected"&&Array.isArray(knowledge.superseded_by)&&knowledge.superseded_by.length>0);}
+      if(!live())return;
       const value:Selection={document,grant,snapshot:actual,current:knowledgeCurrent,knowledge};
-      if(which==="original"){setOriginal(value);if(original?.grant.knowledge_id!==grant.knowledge_id){setCandidateId(null);setCorrected(null);}}
+      if(which==="original"){setOriginal(value);if(original?.grant.knowledge_id!==grant.knowledge_id){changeCorrection({candidateId:null,successorId:null});setCorrected(null);}}
       else setCorrected(value);
       setMessage(grant.state==="revoked"?"授权已撤回；历史仍可读取，新推理不可执行。":"已读取所选内容；开始运行时还会再次检查使用权限。");
     } catch(reason) {
-      if(mounted.current && seq===readEpoch.current){setError(failureMessage(reason));if(which==="original")setOriginal(old=>old?.document.document_id===id?{...old,current:false}:old);else setCorrected(old=>old?.document.document_id===id?{...old,current:false}:old);}
+      if(live()){setError(failureMessage(reason));if(which==="original")setOriginal(old=>old?.document.document_id===id?{...old,current:false}:old);else setCorrected(old=>old?.document.document_id===id?{...old,current:false}:old);}
     } finally {if(mounted.current && seq===readEpoch.current)setReading(false);}
   }
   useEffect(()=>{
@@ -74,22 +88,38 @@ export function CanonicalAiJourneySpace({ initialConsumption, initialRetestConsu
     window.addEventListener("archeaxis-draft-dirty",listener);
     return ()=>{mounted.current=false;listEpoch.current++;readEpoch.current++;window.removeEventListener("archeaxis-draft-dirty",listener);};
   },[]);
-  useEffect(()=>{void(async()=>{if(initialConsumption)await select("original",initialConsumption.document_id,initialConsumption);if(initialRetestConsumption)await select("corrected",initialRetestConsumption.document_id,initialRetestConsumption);})();},[initialKey,retestKey]);
+  useEffect(()=>{
+    if(initialRetestOwner.current.retestKey!==retestKey)initialRetestOwner.current={retestKey,initialKey};
+    let alive=true;
+    void(async()=>{
+      if(initialConsumption)await select("original",initialConsumption.document_id,initialConsumption);
+      if(alive&&initialRetestConsumption&&initialRetestOwner.current.initialKey===initialKey)await select("corrected",initialRetestConsumption.document_id,initialRetestConsumption);
+    })();
+    return()=>{alive=false;};
+  },[initialKey,retestKey]);
   const knowledgeId=original?.grant.knowledge_id??null;
+  const retestKnowledgeId=correction.successorId??correction.candidateId;
   const answerPermission=eligible(original,"answer",knowledgeId)?original!.snapshot:undefined;
-  const retestPermission=eligible(corrected,"retest",candidateId)?corrected!.snapshot:undefined;
-  function receiveCandidate(id:string){setCandidateId(id);onCandidate?.(id);}
+  const retestPermission=eligible(corrected,"retest",retestKnowledgeId)?corrected!.snapshot:undefined;
+  function receiveCandidate(id:string){
+    if(correctionRef.current.candidateId!==id)changeCorrection({candidateId:id,successorId:null});
+    onCandidate?.(id);
+  }
+  function receiveRetestTarget(id:string|null){
+    const {candidateId}=correctionRef.current;
+    if(candidateId)changeCorrection({candidateId,successorId:id===candidateId?null:id});
+  }
   function receiveTask(id:string){setLatestTask(id);onTask?.(id);}
   return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
     <h2>纠正、评测与复测</h2><p>原问题、机器回答和纠正候选分别保留；采用或调用成功都不等于独立评测通过。缺模型时保留草稿与历史，不自动下载。</p>
     {onOpenContext?<button onClick={()=>onOpenContext("original",knowledgeId??undefined)}>返回项目记忆与授权</button>:null}
-    {candidateId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",candidateId)}>为此纠正知识建立独立复测授权</button>:null}
+    {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
     {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
     <section aria-label="实际上下文授权">
       <h3>选择已保存授权</h3><button disabled={listing} onClick={()=>void list()}>刷新上下文列表</button>
       {listing?<p role="status">正在读取实际上下文…</p>:null}
       {loaded && !rows.length?<p>尚无已登记上下文。可在项目记忆页先保存候选，授权另行决定。</p>:null}
-      <ul>{rows.map(row=><li key={row.document_id}><span>{row.title} · v{row.version}</span>{" "}<button disabled={reading} onClick={()=>void select("original",row.document_id)}>选择原知识授权 {row.title}</button>{" "}<button disabled={reading || !candidateId} onClick={()=>void select("corrected",row.document_id)}>选择纠正候选授权 {row.title}</button></li>)}</ul>
+      <ul>{rows.map(row=><li key={row.document_id}><span>{row.title} · v{row.version}</span>{" "}<button disabled={reading} onClick={()=>void select("original",row.document_id)}>选择原知识授权 {row.title}</button>{" "}<button disabled={reading || !retestKnowledgeId} onClick={()=>void select("corrected",row.document_id)}>{correction.successorId?"选择纠正后继授权":"选择纠正候选授权"} {row.title}</button></li>)}</ul>
       {cursor?<button disabled={listing} onClick={()=>void list(cursor)}>读取更多上下文</button>:null}
     </section>
     {error?<p role="alert">{error}</p>:null}{message?<p role="status">{message}</p>:null}
@@ -104,7 +134,7 @@ export function CanonicalAiJourneySpace({ initialConsumption, initialRetestConsu
         <RawReceiptButton label={index===0?"原知识授权详细信息":"纠正候选授权详细信息"} payload={selection}/>
       </>:<p>尚未选择。{index===1?"先打开已保存的纠正候选，再选择与它匹配的授权。":"不会自动选择知识或授权。"}</p>}</section>)}</div>
     <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
-    {knowledgeId?<MachineAnswerPanel knowledgeId={knowledgeId} scoped contextGrant={answerPermission} retestContextGrant={retestPermission} assetScoped={!!assetAnswer} retestAssetScoped={!!assetRetest} assetContextGrant={assetAnswer?.current?assetAnswer.request:undefined} retestAssetContextGrant={assetRetest?.current?assetRetest.request:undefined} onTask={receiveTask} onCandidate={receiveCandidate}/>:<p>请先选择绑定真实知识的上下文对象；无绑定候选仍可在项目记忆页保存和阅读。</p>}
+    {knowledgeId?<MachineAnswerPanel knowledgeId={knowledgeId} scoped contextGrant={answerPermission} retestContextGrant={retestPermission} retestGrantKnowledgeId={retestPermission?retestKnowledgeId??undefined:undefined} assetScoped={!!assetAnswer} retestAssetScoped={!!assetRetest} assetContextGrant={assetAnswer?.current?assetAnswer.request:undefined} retestAssetContextGrant={assetRetest?.current?assetRetest.request:undefined} onTask={receiveTask} onCandidate={receiveCandidate} onRetestTarget={receiveRetestTarget}/>:<p>请先选择绑定真实知识的上下文对象；无绑定候选仍可在项目记忆页保存和阅读。</p>}
     <MachineEvaluationPanel taskId={latestTask}/>
     <p>固定评测准则与人工比较由正式评测对象记录；此页不自动打分、不宣称模型资格或人类掌握。</p>
   </section>;

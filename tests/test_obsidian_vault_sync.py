@@ -58,6 +58,14 @@ def test_move_with_an_identical_surviving_note_keeps_the_existing_bindings():
     assert {p: row["doc"] for p, row in files.items()} == {"First.md": "first", "Second.md": "second"}
 
 
+def test_move_and_edit_without_an_observed_baseline_never_claims_an_old_identity():
+    original = {"common": vault.digest(b"old bytes"), "doc": "first"}
+    files = {"First.md": original.copy()}
+    actions = []
+    sync.bind_moves(files, {"New.md": vault.digest(b"new bytes")}, set(), actions)
+    assert actions == [] and files == {"First.md": original}
+
+
 class VaultCore:
     """Stateful transport for the real Python sync entrypoint and two write routes."""
 
@@ -68,7 +76,7 @@ class VaultCore:
     manual_link = {"id": "human-link", "kind": "related", "label": "Manual relationship",
                    "target": {"kind": "document", "document_id": "doc-old", "version": 1}}
 
-    def __init__(self, root):
+    def __init__(self, root, source_only=()):
         self.root = root
         self.files = {
             "Index.md": self.original_index, "Old.md": b"The old note", "New.md": b"The new note",
@@ -87,7 +95,7 @@ class VaultCore:
                       "source_id": source["source_id"], "source_revision": source["sha256"],
                       "disposition": "imported"}
             self.members.append(member)
-            if name.endswith(".md"):
+            if name.endswith(".md") and name not in source_only:
                 doc_id = "doc-" + path.stem.lower()
                 self.documents[name] = doc_id
                 self.add_document(doc_id, name, raw, source)
@@ -99,9 +107,9 @@ class VaultCore:
         ]}
         self.save("doc-index", editor)
 
-    def remember_source(self, data):
+    def remember_source(self, data, origin=None):
         sha = vault.digest(data)
-        source_id = "src-" + sha[:24]
+        source_id = "src-" + (vault.digest(f"{origin}/{sha}".encode()) if origin else sha)[:24]
         self.originals[source_id] = data
         return {"source_id": source_id, "sha256": sha}
 
@@ -145,7 +153,7 @@ class VaultCore:
             return {"members": [{"member": path, "role": "note" if path.endswith(".md") else "attachment",
                                   "disposition": "import_as_source"} for path in body["members"]]}
         if (method, route) == ("POST", "/api/v1/imports"):
-            return self.remember_source(base64.b64decode(body["content_base64"], validate=True))
+            return self.remember_source(base64.b64decode(body["content_base64"], validate=True), body["origin_ref"])
         if method == "GET" and route.startswith("/api/v1/sources/") and route.endswith("/original"):
             data = self.originals[unquote(route.split("/")[-2])]
             return {"sha256": vault.digest(data), "content_base64": base64.b64encode(data).decode()}
@@ -176,8 +184,8 @@ class VaultCore:
         raise AssertionError((method, route, body))
 
 
-def initialized_vault(root):
-    core = VaultCore(root)
+def initialized_vault(root, source_only=()):
+    core = VaultCore(root, source_only)
     initial = sync.sync_vault(core, root, receipt=core.receipt, additions={"Loose.md": "doc-loose"})
     assert not initial["conflicts"] and not initial["retry"] and not initial["issues"]
     assert (root / "Loose.md").read_bytes() == b"An existing note outside this manifest"
@@ -218,7 +226,14 @@ def test_manifest_note_retarget_is_atomic_and_keeps_mixed_vault_bindings(tmp_pat
         key: before[key] for key in ("source_id", "source_revision", "document_id", "content_sha256")}
     assert request["expected_version"] == before["version"]
     payload = request["vault_pull"]
-    assert sorted(payload["visible_ordinals"]) == [0, 1, 2, 5]
+    assert sorted(payload["visible_ordinals"]) == [0, 1, 2, 4, 5]
+    [proof] = payload["moved_members"]
+    assert proof["ordinal"] == 4 and proof["current_path"] == "Moved.md"
+    assert proof["proof_sha256"] == core.members[4]["source_revision"]
+    assert core.originals[proof["proof_source_id"]] == core.files["OriginalName.md"]
+    assert proof["proof_source_id"] != core.members[4]["source_id"]
+    assert any(method == "POST" and route == "/api/v1/imports" and payload["origin_ref"] == f"vault/{core.batch}/Moved.md"
+               for method, route, payload in core.calls)
     source = actions["Index.md"]["source"]
     assert payload["source_id"] == source["source_id"] and payload["source_revision"] == source["sha256"]
     assert payload["source_revision"] == vault.digest(core.changed_index)
@@ -235,6 +250,7 @@ def test_manifest_note_retarget_is_atomic_and_keeps_mixed_vault_bindings(tmp_pat
     cursor = read_cursor(tmp_path)
     assert cursor["files"]["Index.md"]["version"] == 3 and cursor["files"]["Index.md"]["common"] == source["sha256"]
     assert cursor["files"]["Moved.md"]["doc"] == "doc-originalname"
+    assert cursor["files"]["Moved.md"]["move_proof"] == proof
     assert cursor["files"]["assets/Pic.png"]["doc"] is None
     assert (tmp_path / "assets/Pic.png").read_bytes() == core.files["assets/Pic.png"]
 
@@ -261,3 +277,92 @@ def test_lost_atomic_pull_ack_converges_from_current_document_without_replay(tmp
     assert not sync.sync_vault(core, tmp_path)["actions"]
     assert [(method, path) for method, path, _ in core.calls if method == "PUT" or path == core.atomic_route] == [
         ("PUT", core.atomic_route)]
+
+
+def test_target_move_and_later_referrer_move_use_verified_paths_without_rebinding_originals(tmp_path):
+    core = initialized_vault(tmp_path)
+    (tmp_path / "New.md").rename(tmp_path / "Renamed.md")
+    (tmp_path / "assets/Pic.png").rename(tmp_path / "assets/Renamed.png")
+    (tmp_path / "Index.md").write_bytes(b"After [[Renamed]]")
+    changed = sync.sync_vault(core, tmp_path)
+    assert not changed["conflicts"] and not changed["retry"]
+    first = next(body["vault_pull"] for method, route, body in core.calls if (method, route) == ("PUT", core.atomic_route))
+    [target_proof] = first["moved_members"]
+    assert target_proof["current_path"] == "Renamed.md" and target_proof["ordinal"] == 2
+    assert target_proof["proof_sha256"] == core.members[2]["source_revision"]
+    assert first["visible_ordinals"] == list(range(len(core.members) - 1))
+    assert "move_proof" not in read_cursor(tmp_path)["files"]["assets/Renamed.png"]
+
+    (tmp_path / "moved").mkdir()
+    (tmp_path / "Index.md").rename(tmp_path / "moved/Now.md")
+    core.calls.clear()
+    change = sync.sync_vault(core, tmp_path)
+    assert change["actions"][0]["action"] == "renamed"
+    assert not any(method == "PUT" for method, _, _ in core.calls)
+    referrer_proof = read_cursor(tmp_path)["files"]["moved/Now.md"]["move_proof"]
+    assert referrer_proof["proof_sha256"] == vault.digest(b"After [[Renamed]]")
+
+    (tmp_path / "moved/Now.md").write_bytes(b"After [[../Renamed]]")
+    core.calls.clear()
+    core.lose_ack = True
+    with pytest.raises(TimeoutError, match="ACK lost"):
+        sync.sync_vault(core, tmp_path)
+    [request] = [body for method, route, body in core.calls if (method, route) == ("PUT", core.atomic_route)]
+    payload = request["vault_pull"]
+    assert payload["moved_members"] == [referrer_proof, target_proof]
+    assert payload["revision_basis"]["position"]["vault_path"] == "moved/Now.md"
+    assert payload["editor_json"]["attrs"]["obsidian_path"] == "Index.md"
+    assert request["source_id"] == core.members[0]["source_id"] and request["document_id"] == "doc-index"
+    assert not any(method == "PUT" and route.endswith("/draft") for method, route, _ in core.calls)
+    synced = sync.sync_vault(core, tmp_path)
+    assert synced["actions"] == [{"path": "moved/Now.md", "action": "converged"}]
+    assert len([body for method, route, body in core.calls if (method, route) == ("PUT", core.atomic_route)]) == 1
+
+    cursor = read_cursor(tmp_path)
+    exported_vault = tmp_path.with_name(tmp_path.name + "-reopened")
+    receipt = sync.export_synced(core, cursor, exported_vault)
+    exported = {row["path"]: row for row in receipt["files"]}
+    assert exported["moved/Now.md"]["move_proof"] == referrer_proof
+    assert exported["Renamed.md"]["move_proof"] == target_proof
+    reopened = sync.initial_state(core, receipt, core.scope)["files"]
+    assert reopened["moved/Now.md"]["move_proof"] == referrer_proof
+    assert (exported_vault / "moved/Now.md").read_bytes() == b"After [[../Renamed]]"
+
+    (tmp_path / "Renamed.md").rename(tmp_path / "New.md")
+    assert sync.sync_vault(core, tmp_path)["actions"][0]["action"] == "renamed"
+    restored = read_cursor(tmp_path)["files"]["New.md"]
+    assert restored["doc"] == "doc-new" and "move_proof" not in restored
+
+
+def test_legacy_moved_note_with_no_observed_baseline_keeps_previous_links(tmp_path):
+    core = initialized_vault(tmp_path)
+    before = deepcopy(core.docs["doc-index"])
+    cursor = read_cursor(tmp_path)
+    cursor["files"]["MovedIndex.md"] = cursor["files"].pop("Index.md")
+    sync.write_json(tmp_path / ".aaos-sync/cursor.json", cursor)
+    (tmp_path / "Index.md").rename(tmp_path / "MovedIndex.md")
+    edited = b"Before now points to [[New]]"
+    (tmp_path / "MovedIndex.md").write_bytes(edited)
+
+    result = sync.sync_vault(core, tmp_path)
+    assert result["retry"] == ["MovedIndex.md"]
+    assert "no verified move baseline" in result["issues"]["MovedIndex.md"]["reason"]
+    assert not any(method == "PUT" for method, _, _ in core.calls)
+    assert core.docs["doc-index"] == before and read_cursor(tmp_path)["files"] == cursor["files"]
+    assert (tmp_path / "MovedIndex.md").read_bytes() == edited
+
+
+def test_unresolvable_moved_aliases_do_not_block_a_separate_connected_note(tmp_path):
+    core = initialized_vault(tmp_path, source_only={"OriginalName.md"})
+    (tmp_path / "OriginalName.md").rename(tmp_path / "SourceOnly.md")
+    (tmp_path / "New.md").rename(tmp_path / "Percent%.md")
+    (tmp_path / "Index.md").write_bytes(b"Body changed [[Old]]")
+
+    result = sync.sync_vault(core, tmp_path)
+    assert not result["retry"] and not result["conflicts"] and not result["issues"]
+    [payload] = [body["vault_pull"] for method, route, body in core.calls if (method, route) == ("PUT", core.atomic_route)]
+    assert payload["visible_ordinals"] == [0, 1, 3, 5] and "moved_members" not in payload
+    assert vault._markdown(payload["editor_json"]) == "Body changed [[Old]]"
+    cursor = read_cursor(tmp_path)["files"]
+    assert cursor["SourceOnly.md"]["doc"] is None and "move_proof" not in cursor["SourceOnly.md"]
+    assert cursor["Percent%.md"]["doc"] == "doc-new" and "move_proof" not in cursor["Percent%.md"]

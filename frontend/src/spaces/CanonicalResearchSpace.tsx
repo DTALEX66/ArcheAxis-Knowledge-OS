@@ -13,7 +13,7 @@ import { CompanionSessionProvider } from "../companion/CompanionSessionProvider"
 import type { MaterialContextDto } from "../api/generated/conversation";
 import { PublicResearchPanel } from "../components/PublicResearchPanel";
 import { usePublicResearch } from "../presentation/publicResearch";
-import { appendEvidenceComparisons, type EvidenceComparison } from "../presentation/publicEvidenceComparison";
+import { appendEvidenceComparisons, appendPublicResearchSelection, type EvidenceComparison } from "../presentation/publicEvidenceComparison";
 import type { PublicResearchSelectionDto } from "../api/generated/core-contract";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
@@ -331,28 +331,12 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
   const readonly=!!history||!!unsupported||!documentLease.canWrite;const shown=history??unsupported;const shownValue=shown?decode(shown):null;
   function keepPublicMaterial(selection:PublicResearchSelectionDto,identity:string):boolean|"already-present" {
     if(readonly||busy||b.attempt||pending.current||saving.current)return false;
-    const content=selection.representation==="metadata"?"仅元数据；未取得摘要或全文":`${selection.representation}${selection.truncated?"；已截断":""}`;
-    const relation=`请求 ${selection.request_id} / ${selection.family} / ${selection.hit_id}`;
-    const derivedLink=`对应原始 API：${selection.raw_reference.source_id} / ${selection.raw_reference.sha256}`;
-    const rawLink=`对应派生快照：${selection.reference.source_id} / ${selection.reference.sha256}`;
-    const derived={id:`public_snapshot_${identity}`,reference:structuredClone(selection.reference),
-      note:`公开资料派生快照（未核验，未知识采用）\n${selection.title}\n${content}\n${selection.note}\n${relation}\n${derivedLink}`};
-    const raw={id:`public_raw_${identity}`,reference:structuredClone(selection.raw_reference),
-      note:`原始 API 响应字节已保全（未核验；不是文章全文）\n${relation}\n${rawLink}`};
-    const existing=b.value.materials;
-    if([derived,raw].some(item=>existing.some(entry=>entry.id===item.id&&!same(entry.reference,item.reference))))return false;
-    const contains=(item:typeof derived,link:string)=>existing.some(entry=>{
-      if(entry.id===item.id)return true;
-      // Earlier direct additions had random IDs but saved the complete frozen pair in the note.
-      if(!/^[0-9a-f-]{36}$/i.test(entry.id))return false;
-      const lines=entry.note.split(/\r?\n/);
-      return same(entry.reference,item.reference)&&lines.includes(relation)&&lines.includes(link);
-    });
-    const added=[...(contains(derived,derivedLink)?[]:[derived]),...(contains(raw,rawLink)?[]:[raw])];
-    if(!added.length)return "already-present";
-    const next={...b.value,materials:[...existing,...added]};
-    if(!parseResearch(next))return false;
-    edit(next);return true;
+    try {
+      const next=appendPublicResearchSelection(b.value,selection,identity);
+      if(next===b.value)return "already-present";
+      if(!parseResearch(next))return false;
+      edit(next);return true;
+    } catch {return false;}
   }
   function keepPublicComparison(bindings:readonly EvidenceComparison[]):boolean {
     if(readonly||busy||b.attempt||pending.current||saving.current)return false;

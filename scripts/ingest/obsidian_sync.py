@@ -11,6 +11,7 @@ from collections import Counter
 from contextlib import contextmanager, suppress
 from difflib import SequenceMatcher
 from pathlib import Path, PurePosixPath
+from unicodedata import category
 from urllib.parse import quote
 
 from scripts.ingest import obsidian_vault as vault
@@ -20,6 +21,10 @@ from scripts.runtime.dev import safe_path
 SCHEMA = "archeaxis.vault-sync/v1"
 EXPORT_SCHEMA = "archeaxis.vault-sync-export/v1"
 FILE_LIMIT = 64 * 1024 * 1024
+
+
+class UnprovedVaultMove(ValueError):
+    """A connected note cannot change its link context without a path witness."""
 
 
 def member_path(root, name):
@@ -173,6 +178,8 @@ def initial_state(call, receipt, identity):
                 raise ValueError(f"duplicate exported path: {name}")
             row = {"origin": item["origin"], "blob": item["blob"], "common": item["sha256"],
                    "doc": item["document_id"], "version": item["version"]}
+            if "move_proof" in item:
+                row["move_proof"] = item["move_proof"]
             if row["doc"] and not item["document_sha256"]:
                 raise ValueError(f"exported document digest is missing for {name}")
             verified_baseline(call, name, row, item["document_sha256"])
@@ -299,10 +306,13 @@ def save_external(call, row, name, data, blob, doc, connection, link_members, pr
              "position": {"vault_path": name, **blob}}
     workspace, restore_epoch, batch = connection
     attrs = editor["attrs"]
-    if row["origin"] and attrs.get("obsidian_batch") == batch and attrs.get("obsidian_path") == name:
-        route, members = link_members()
+    if row["origin"] and attrs.get("obsidian_batch") == batch:
+        route, members, moved, unproved = link_members()
         member = members.get(name)
-        if member and row["origin"] == {"source_id": member["source_id"], "sha256": member["source_revision"]}:
+        if name in unproved:
+            raise UnprovedVaultMove("the connected note has no verified move baseline; its existing links were kept")
+        if member and attrs.get("obsidian_path") == member["relative_path"] and row["origin"] == {
+                "source_id": member["source_id"], "sha256": member["source_revision"]}:
             result = call("PUT", route + f"/members/{member['ordinal']}/relations", {
                 "workspace_id": workspace, "restore_epoch": restore_epoch,
                 "source_id": member["source_id"], "source_revision": member["source_revision"],
@@ -310,7 +320,8 @@ def save_external(call, row, name, data, blob, doc, connection, link_members, pr
                 "content_sha256": doc["content_sha256"], "targets": [],
                 "vault_pull": {"source_id": blob["source_id"], "source_revision": blob["sha256"],
                                "editor_json": editor, "revision_basis": basis,
-                               "visible_ordinals": sorted(value["ordinal"] for value in members.values())},
+                               "visible_ordinals": sorted(value["ordinal"] for value in members.values()),
+                               **({"moved_members": moved} if moved else {})},
             })
             projection = {"links": result["links"]}
             for key in ("removed_relations", "loss", "projection_status"):
@@ -352,6 +363,7 @@ def bind_moves(files, disk, excluded, actions):
             old, new = old_names[0], new_names[0]
             if PurePosixPath(old).suffix.casefold() == PurePosixPath(new).suffix.casefold():
                 files[new] = files.pop(old)
+                files[new].pop("move_proof", None)
                 actions.append({"action": "renamed", "from": old, "path": new, "match": "unique_file_digest"})
 
 
@@ -377,6 +389,38 @@ def observed_bytes(path, expected):
     except FileNotFoundError:
         return None
     return data if vault.digest(data) == expected else None
+
+
+def moved_member_proof(call, root, batch, name, row, member, revision):
+    # Core path aliases require a fixed Markdown Document and the same shape its resolver accepts.
+    if (not row["doc"] or len(name.encode("utf-8")) > 4096 or "?" in name or "%" in name
+            or any(category(char) == "Cc" for char in name)):
+        return None
+    proof = row.get("move_proof")
+    ordinal = member["ordinal"]
+    if proof and proof["ordinal"] == ordinal and proof["current_path"] == name:
+        return proof
+    common = row["common"]
+    if not common or revision != common:
+        return None
+    if common != member["source_revision"]:
+        if not row["version"]:
+            return None
+        route = vault.DOCUMENTS + "/" + quote(row["doc"], safe="") + f"/versions/{row['version']}"
+        doc = call("GET", route)
+        attrs = doc["editor_json"].get("attrs", {})
+        if (doc["source_id"], doc["source_revision"], attrs.get("obsidian_batch"), attrs.get("obsidian_path")) != (
+                member["source_id"], member["source_revision"], batch, member["relative_path"]
+        ) or attrs.get("obsidian_sync_source", {}).get("sha256") != common:
+            return None
+    raw = observed_bytes(member_path(root, name), common)
+    if raw is None:
+        raise ValueError(f"the Vault file moved or changed during synchronization; retry: {name}")
+    blob = source(call, batch, name, raw)
+    proof = {"ordinal": ordinal, "current_path": name, "proof_source_id": blob["source_id"],
+             "proof_sha256": blob["sha256"]}
+    row["move_proof"] = proof
+    return proof
 
 
 def conflict_id(root, connection, name, snapshot):
@@ -504,6 +548,8 @@ def reconcile_file(call, root, directory, connection, name, row, external, versi
                         return {"action": "retry"}
                     property_types = vault._note_property_types(raw.decode("utf-8-sig"), declarations)
                 version, link_projection = save_external(call, row, name, raw, blob, doc, connection, link_members, property_types)
+            except UnprovedVaultMove as exc:
+                return {"action": "retry", "reason": str(exc)}
             except (UnicodeDecodeError, vault.CoreError) as exc:
                 if isinstance(exc, vault.CoreError):
                     if exc.status == 409:
@@ -585,15 +631,35 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                 route, workspace, members = vault.batch_members(call, batch)
                 if workspace != connection[0]:
                     raise ValueError("the Vault manifest belongs to another Core workspace")
-                visible = {}
+                visible, moved, origins, unproved = {}, [], {}, set()
                 for member in members:
-                    name = member["relative_path"]
-                    row = files.get(name)
-                    if (name in disk and row and member["source_id"] and row["origin"] == {
-                            "source_id": member["source_id"], "sha256": member["source_revision"]}):
+                    if member["source_id"]:
+                        origins.setdefault((member["source_id"], member["source_revision"]), []).append(member)
+                for name, row in files.items():
+                    if name not in disk or not row["origin"]:
+                        continue
+                    candidates = origins.get((row["origin"]["source_id"], row["origin"]["sha256"]), ())
+                    member = next((candidate for candidate in candidates if candidate["relative_path"] == name), None)
+                    if member:
                         visible[name] = member
-                relation_manifest = route, visible
+                    elif candidates and PurePosixPath(name).suffix.casefold() in {".md", ".markdown"}:
+                        suffix = PurePosixPath(name).suffix.casefold()
+                        if len(candidates) == 1 and PurePosixPath(candidates[0]["relative_path"]).suffix.casefold() == suffix:
+                            member = candidates[0]
+                            proof = moved_member_proof(call, root, batch, name, row, member, disk[name])
+                            if proof:
+                                visible[name] = member
+                                moved.append(proof)
+                                continue
+                        unproved.add(name)
+                if len({member["ordinal"] for member in visible.values()}) != len(visible):
+                    raise ValueError("multiple connected Vault paths claim one original manifest member")
+                relation_manifest = route, visible, sorted(moved, key=lambda proof: proof["ordinal"]), unproved
             return relation_manifest
+
+        if any(action["action"] == "renamed" for action in actions):
+            # Save the path witness with the cursor before any link update can commit.
+            link_members()
 
         attached = {row["doc"] for row in files.values() if row["doc"]}
         for name, doc_id in additions.items():
@@ -733,11 +799,15 @@ def export_synced(call, cursor, output, after_restore=False):
                     verified_baseline(call, name, row)
                 elif vault.digest(raw) != row["common"]:
                     raise ValueError(f"restored bytes differ from the selected Vault baseline for {name}")
+                if "move_proof" in row:
+                    proof = row["move_proof"]
+                    vault.original_bytes(call, proof["proof_source_id"], proof["proof_sha256"])
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as stream:
                 stream.write(raw)
             saved.append({"path": name, "sha256": vault.digest(raw), "document_id": row["doc"], "version": version,
-                          "document_sha256": document_sha, "origin": row["origin"], "blob": row["blob"]})
+                          "document_sha256": document_sha, "origin": row["origin"], "blob": row["blob"],
+                          **({"move_proof": row["move_proof"]} if "move_proof" in row else {})})
         registry = vault._write_exported_property_types(folder, property_types)
         folder.rename(output)
     return {"schema": EXPORT_SCHEMA, "workspace_id": actual["workspace_id"], "restore_epoch": actual["restore_epoch"],

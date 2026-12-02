@@ -5,6 +5,8 @@ import { fireEvent,render,screen,waitFor } from "@testing-library/react";
 import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
 import { ApiError } from "../api/client";
 import type { AssetPacketRequest } from "../api/generated/ai-asset-contract";
+import { CoreWorkingStateSession, type WorkingRead, type WorkingTransport } from "../presentation/coreWorkingState";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 type J=Record<string,any>;
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:(op:string,...args:unknown[])=>op==="model_configuration_get"?Promise.resolve({schema:"archeaxis.model-configuration/v1",revision:0,workspace_id:"a".repeat(32),restore_epoch:"initial",profiles:{},bindings:[]}):bridge.call(op,...args)}));
 const knowledge={document_id:"knowledge_grant",version:1,content_sha256:"a".repeat(64),purpose:"真实知识用途"};
@@ -49,3 +51,207 @@ async function savedTaskButton(taskId: string) {
     return within(rows[0] as HTMLElement).getByRole("button", { name: "查看这次任务" });
   });
 }
+
+const retestFormat = {
+  json_schema: { name: "archeaxis_response", schema: {
+    additionalProperties: false, properties: { conclusion: { type: "string" } },
+    required: ["conclusion"], type: "object",
+  }, strict: true }, type: "json_schema",
+};
+const retestFormatDigest = createHash("sha256").update(JSON.stringify(retestFormat)).digest("hex");
+
+it.each([false, true])("requires a verified successor and its own grant (broken lineage: %s)", async brokenEdge => {
+  const original = { schema: "archeaxis.machine-answer/v1", answer_id: "old", knowledge_id: "k",
+    question: "原问题", answer: { answer: "原回答", model: "fixture" }, authority: "candidate", request: {} };
+  const evaluation = { ...original, correction: { answer_id: "old", failed_task_id: "evaluation_old",
+    correction_candidate_id: "corrected", corrects_knowledge_id: "k", question: "原问题", machine_answer: "原回答",
+    corrected_answer: "既有纠正正文", error_note: "原依据", reviewer: "本人" } };
+  const failed = { ...task(evaluation), task_id: "evaluation_old", scope: "runtime.evaluation.failed", outcome: "failed" };
+  const successorGrant = { ...knowledge, document_id: "successor_grant", version: 2, purpose: "后继知识独立复测" };
+  const entries: Record<string, J> = {
+    corrected: { knowledge_id: "corrected", body: "既有纠正正文", version: "v2", status: "accepted",
+      supersedes: [], superseded_by: brokenEdge ? ["unrelated"] : ["superseded", "unavailable"] },
+    superseded: { knowledge_id: "superseded", body: "过时后继", version: "v3", status: "accepted",
+      supersedes: ["corrected"], superseded_by: ["successor"] },
+    successor: { knowledge_id: "successor", body: "当前后继正文", version: "v4", status: "accepted",
+      supersedes: ["superseded"], superseded_by: [] },
+    unavailable: { knowledge_id: "unavailable", body: "未接受后继", version: "v5", status: "candidate",
+      supersedes: ["corrected"], superseded_by: [] },
+    unrelated: { knowledge_id: "unrelated", body: "不相关正文", version: "v6", status: "accepted",
+      supersedes: ["different-parent"], superseded_by: [] },
+  };
+  const onRetestTarget = vi.fn();
+  const wire: J[] = [];
+  let result: J | undefined;
+  const retestRow = () => ({ ...task(result!), scope: "runtime.retest", retest_of: "evaluation_old" });
+  bridge.call.mockImplementation(async (op, p) => {
+    if (op === "machine_tasks_list") return { items: [result ? retestRow() : failed], next_cursor: null };
+    if (op === "machine_task_get") return p.task_id === "evaluation_old" ? failed : p.task_id === "old" ? task(original) : retestRow();
+    if (op === "knowledge_get") return entries[p.id];
+    if (op === "knowledge_qualification") {
+      const current = p.id === "successor" || p.id === "unrelated";
+      return { knowledge_id: p.id, exists: true, active: current,
+        currentness: current ? "current" : "not_current", status: entries[p.id].status };
+    }
+    if (op !== "machine_retest") throw new Error(op);
+    wire.push(structuredClone(p.body));
+    const { timeout_s, ...request } = p.body;
+    result = { schema: "archeaxis.machine-retest/v1", answer_id: "retest_successor", retest_task_id: "retest_successor",
+      retest_of: request.retest_of, knowledge_id: request.knowledge_id, question: request.question, request,
+      answer: { answer: "SIMULATED 后继复测", model: "fixture" }, authority: "candidate", prior: { ...failed, conditions: evaluation },
+      execution_request: { schema: "archeaxis.machine-retest-execution/v1", request, timeout_s } };
+    return structuredClone(result);
+  });
+  const panel = (grant?: typeof knowledge, grantTarget?: string) => <MachineAnswerPanel knowledgeId="k" scoped contextGrant={knowledge}
+    retestContextGrant={grant} retestGrantKnowledgeId={grantTarget} onRetestTarget={onRetestTarget} />;
+  const view = render(panel(knowledge, "corrected"));
+  fireEvent.click(screen.getByRole("button", { name: "读取机器学习历史" }));
+  fireEvent.click(await savedTaskButton("evaluation_old"));
+  await screen.findByLabelText("真实机器回答");
+  fireEvent.click(screen.getByRole("button", { name: "读取纠正后继" }));
+  if (brokenEdge) {
+    await screen.findByText(/纠正后继读回未确认|未找到已接受且当前有效的纠正后继/);
+    expect(bridge.call).toHaveBeenCalledWith("knowledge_get", { id: "unrelated" });
+    expect(screen.queryByRole("button", { name: /^选择后继复测/ })).not.toBeInTheDocument();
+    expect(wire).toHaveLength(0);
+    expect(screen.getByLabelText("正确答案")).toHaveValue("既有纠正正文");
+    return;
+  }
+  const select = await screen.findByRole("button", { name: "选择后继复测 successor" });
+  expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification", { id: "successor" });
+  expect(screen.queryByRole("button", { name: "选择后继复测 superseded" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "选择后继复测 unavailable" })).not.toBeInTheDocument();
+  expect(onRetestTarget).not.toHaveBeenCalledWith("successor");
+  expect(wire).toHaveLength(0);
+  fireEvent.click(select);
+  expect(onRetestTarget).toHaveBeenLastCalledWith("successor");
+  expect(screen.getByRole("button", { name: "以已接受纠正知识运行独立复测" })).toBeDisabled();
+  expect(screen.getByLabelText("正确答案")).toHaveValue("既有纠正正文");
+  view.rerender(panel(successorGrant));
+  expect(screen.getByRole("button", { name: "以已接受纠正知识运行独立复测" })).toBeDisabled();
+
+  view.rerender(panel(successorGrant, "successor"));
+  fireEvent.click(screen.getByRole("button", { name: "以已接受纠正知识运行独立复测" }));
+  await screen.findByLabelText("独立复测机器回答");
+  expect(wire).toHaveLength(1);
+  expect(wire[0]).toMatchObject({ knowledge_id: "successor", retest_of: "evaluation_old", question: "原问题",
+    context_grant: successorGrant });
+  expect(screen.getByLabelText("正确答案")).toHaveValue("既有纠正正文");
+
+  view.unmount();
+  render(panel());
+  fireEvent.click(screen.getByRole("button", { name: "读取机器学习历史" }));
+  fireEvent.click(await savedTaskButton("retest_successor"));
+  await screen.findByLabelText("独立复测机器回答");
+  expect(screen.getByLabelText("复测使用的知识")).toHaveTextContent(/^successor$/);
+  expect(screen.getByLabelText("正确答案")).toHaveValue("既有纠正正文");
+  expect(wire).toHaveLength(1);
+});
+
+it.each([
+  ["exact", null, null],
+  ["stored request format mismatch", "request", "wrong-format"],
+  ["stored request format missing", "request", "missing-format"],
+  ["stored request digest mismatch", "request", "wrong-digest"],
+  ["stored request digest missing", "request", "missing-digest"],
+  ["stored execution format missing", "execution", "missing-format"],
+  ["stored execution digest mismatch", "execution", "wrong-digest"],
+] as const)("freezes the linked structured retest and validates %s", async (_case, location, mutation) => {
+  const original = { schema: "archeaxis.machine-answer/v1", answer_id: "old", knowledge_id: "k",
+    question: "原问题", answer: { answer: "原回答", model: "fixture" }, authority: "candidate",
+    request: { asset_context: metadata({ asset_context_grant: asset }), response_format: retestFormat,
+      response_format_sha256: retestFormatDigest } };
+  const correction = { answer_id: "old", failed_task_id: "evaluation_old", correction_candidate_id: "corrected",
+    corrects_knowledge_id: "k", question: "原问题", machine_answer: "原回答", corrected_answer: "更正内容",
+    error_note: "依据", reviewer: "本人" };
+  const evaluation = { ...original, correction };
+  const failed = { ...task(evaluation), task_id: "evaluation_old", scope: "runtime.evaluation.failed", outcome: "failed" };
+  let result: J | undefined;
+  let state: WorkingRead = { schema: "archeaxis.ui-working-state/v1", workspace_id: "a".repeat(32), restore_epoch: "initial",
+    state_revision: 0, state: { drafts: {}, opened_documents: [], active_document: null, page_id: null }, draft_digests: {},
+    pending_document_id: null, recovery_candidates: null, recovery_requires_confirmation: false };
+  const clearMachine: NonNullable<WorkingTransport["clearMachine"]> = vi.fn(async request => {
+    expect(state.state.pending_machine?.[request.journal_id]?.operation).toBe("retest");
+    const next = structuredClone(state.state);
+    delete next.pending_machine;
+    state = { ...state, state: next, state_revision: state.state_revision + 1 };
+    return structuredClone(state);
+  });
+  const transport: WorkingTransport = {
+    read: async () => structuredClone(state),
+    write: async request => {
+      state = { ...state, state: structuredClone(request.state), state_revision: state.state_revision + 1 };
+      return structuredClone(state);
+    },
+    clearMachine, clearSaved: vi.fn(), recover: vi.fn(),
+  };
+  const wireRequests: J[] = [];
+  function storedRetest() {
+    const stored = structuredClone(result!);
+    const target = location === "execution" ? stored.execution_request.request : stored.request;
+    if (mutation === "wrong-format") target.response_format = {
+      ...retestFormat, json_schema: { ...retestFormat.json_schema, schema: {
+        ...retestFormat.json_schema.schema, properties: { conclusion: { type: "boolean" } },
+      } },
+    };
+    if (mutation === "missing-format") delete target.response_format;
+    if (mutation === "wrong-digest") target.response_format_sha256 = "0".repeat(64);
+    if (mutation === "missing-digest") delete target.response_format_sha256;
+    return { ...task(stored), scope: "runtime.retest", retest_of: stored.retest_of };
+  }
+  bridge.call.mockImplementation(async (op, payload) => {
+    if (op === "machine_tasks_list") return { items: [result ? storedRetest() : failed], next_cursor: null };
+    if (op === "knowledge_get") return { knowledge_id: "corrected", body: "更正内容", version: "v2", status: "accepted" };
+    if (op === "machine_task_get") return payload.task_id === "old" ? task(original)
+      : payload.task_id === "evaluation_old" ? failed : storedRetest();
+    if (op !== "machine_retest") throw new Error(op);
+    const body = structuredClone(payload.body);
+    wireRequests.push(body);
+    const staged = Object.values(state.state.pending_machine ?? {});
+    expect(staged).toHaveLength(1);
+    expect(staged[0]).toMatchObject({ operation: "retest", owner_knowledge_id: "k", body });
+    const { timeout_s, ...request } = body;
+    const saved = { ...request, response_format_sha256: retestFormatDigest };
+    result = { schema: "archeaxis.machine-retest/v1", answer_id: "retest", retest_task_id: "retest",
+      retest_of: body.retest_of, knowledge_id: body.knowledge_id, question: body.question,
+      answer: { answer: '{"conclusion":"SIMULATED复测"}', model: "fixture", response_format: retestFormat,
+        response_format_sha256: retestFormatDigest, format_validation: "VALID", answer_source: "content",
+        finish_reason: "stop", truncated: false }, authority: "candidate",
+      request: saved, prior: { ...failed, conditions: evaluation },
+      execution_request: { schema: "archeaxis.machine-retest-execution/v1", request: structuredClone(saved), timeout_s,
+        context_sha256: "e".repeat(64), knowledge_context_sha256: "f".repeat(64), asset_context: metadata(body, "retest") } };
+    return structuredClone(result);
+  });
+  const panel = (session: CoreWorkingStateSession) => <CoreWorkingStateProvider session={session}>
+    <MachineAnswerPanel knowledgeId="k" scoped contextGrant={knowledge} retestContextGrant={knowledge}
+      retestAssetScoped retestAssetContextGrant={{ ...asset, operation: "retest" }} />
+  </CoreWorkingStateProvider>;
+  const first = new CoreWorkingStateSession(transport);
+  await first.load();
+  const view = render(panel(first));
+  fireEvent.click(screen.getByRole("button", { name: "读取机器学习历史" }));
+  fireEvent.click(await savedTaskButton("evaluation_old"));
+  await screen.findByLabelText("真实机器回答");
+  fireEvent.click(screen.getByRole("button", { name: "以已接受纠正知识运行独立复测" }));
+  await waitFor(() => expect(wireRequests).toHaveLength(1));
+  expect(wireRequests[0]).toMatchObject({ retest_of: "evaluation_old", knowledge_id: "corrected", question: "原问题",
+    response_format: retestFormat, context_grant: knowledge });
+  expect(wireRequests[0]).not.toHaveProperty("response_format_sha256");
+  if (mutation) {
+    await screen.findByText(/复测未完成或持久化读回未确认/);
+    expect(screen.queryByLabelText("独立复测机器回答")).not.toBeInTheDocument();
+    expect(Object.values(state.state.pending_machine ?? {})[0]?.body).toEqual(wireRequests[0]);
+    expect(clearMachine).not.toHaveBeenCalled();
+    return;
+  }
+  await screen.findByLabelText("独立复测机器回答");
+  expect(clearMachine).toHaveBeenCalledOnce();
+  view.unmount();
+  const cold = new CoreWorkingStateSession(transport);
+  await cold.load();
+  render(panel(cold));
+  fireEvent.click(screen.getByRole("button", { name: "读取机器学习历史" }));
+  fireEvent.click(await savedTaskButton("retest"));
+  await screen.findByLabelText("独立复测机器回答");
+  expect(wireRequests).toHaveLength(1);
+});

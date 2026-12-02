@@ -14,6 +14,9 @@ use std::fmt::Write as _;
 
 const RELATION_SOURCE_BYTES: usize = 256 * 1024;
 const PULL_SOURCE_BYTES: usize = 2 * 1024 * 1024;
+const MAX_MOVED_MEMBERS: usize = 256;
+const VAULT_PATH_PROJECTION_ATTR: &str = "archeaxis_obsidian_vault_path_projection";
+const VAULT_PATH_PROJECTION_SCHEMA: &str = "archeaxis.obsidian-vault-path-projection/v1";
 
 #[derive(Debug)]
 pub enum Error {
@@ -82,12 +85,33 @@ pub struct Apply {
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct VaultMove {
+    pub ordinal: i64,
+    pub current_path: String,
+    pub proof_source_id: String,
+    pub proof_sha256: String,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct VaultPull {
     pub source_id: String,
     pub source_revision: String,
     pub editor_json: Value,
     pub revision_basis: Value,
     pub visible_ordinals: BTreeSet<i64>,
+    #[serde(default)]
+    pub moved_members: Vec<VaultMove>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct VaultPathProjection {
+    schema: String,
+    source_id: String,
+    source_revision: String,
+    visible_ordinals: BTreeSet<i64>,
+    moved_members: Vec<VaultMove>,
 }
 fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -346,6 +370,21 @@ fn pull_source_bytes(
     source: &str,
     revision: &str,
 ) -> Result<Vec<u8>, Error> {
+    verify_vault_source(conn, batch, path, source, revision)?;
+    Ok(archeaxis_store_sqlite::raw_objects::read_bounded(
+        conn,
+        revision,
+        PULL_SOURCE_BYTES,
+    )?)
+}
+
+fn verify_vault_source(
+    conn: &Connection,
+    batch: &str,
+    path: &str,
+    source: &str,
+    revision: &str,
+) -> Result<(), Error> {
     object_reference::validate(
         conn,
         &Reference::Source {
@@ -371,11 +410,7 @@ fn pull_source_bytes(
             "pull source is not registered for this Vault member",
         ));
     }
-    Ok(archeaxis_store_sqlite::raw_objects::read_bounded(
-        conn,
-        revision,
-        PULL_SOURCE_BYTES,
-    )?)
+    Ok(())
 }
 
 fn fixed_vault_target(
@@ -424,6 +459,141 @@ fn fixed_vault_target(
         [] => Ok(Err("note_document_binding_required")),
         _ => Ok(Err("ambiguous_target")),
     }
+}
+
+fn verify_vault_move(
+    conn: &Connection,
+    batch: &str,
+    original_path: &str,
+    movement: &VaultMove,
+) -> Result<(), Error> {
+    let current_path = &movement.current_path;
+    if current_path == original_path
+        || current_path.len() > 4096
+        || !note(original_path)
+        || !note(current_path)
+        || original_path
+            .rsplit('.')
+            .next()
+            .map(str::to_ascii_lowercase)
+            != current_path.rsplit('.').next().map(str::to_ascii_lowercase)
+        || current_path.chars().any(char::is_control)
+        || current_path.split('/').any(|part| part.starts_with('.'))
+        || normalized("", current_path).as_deref() != Some(current_path.as_str())
+    {
+        return Err(Error::Invalid("invalid connected Vault Markdown move path"));
+    }
+    let member = batches::executable_member(conn, batch, movement.ordinal).map_err(batch_error)?;
+    let Ok(Reference::Document { document_id, .. }) =
+        fixed_vault_target(conn, batch, movement.ordinal)?
+    else {
+        return Err(Error::Invalid(
+            "moved Vault member lacks a unique fixed document",
+        ));
+    };
+    verify_vault_source(
+        conn,
+        batch,
+        current_path,
+        &movement.proof_source_id,
+        &movement.proof_sha256,
+    )?;
+    if member.revision.as_deref() == Some(movement.proof_sha256.as_str()) {
+        return Ok(());
+    }
+    // A move can follow an earlier connected pull. Bind that preimage to this
+    // exact original document, its saved CAS pin and its saved path, even after
+    // later pulls have changed the current contents at the moved path.
+    let baseline: Option<(String, String)> = conn
+        .query_row(
+            "SELECT json_extract(revision_basis,'$.position.source_id'),
+                    json_extract(revision_basis,'$.position.vault_path')
+               FROM document_versions WHERE document_id=?1
+                AND json_extract(editor_json,'$.attrs.obsidian_batch')=?2
+                AND json_extract(editor_json,'$.attrs.obsidian_path')=?3
+                AND json_extract(editor_json,'$.attrs.obsidian_sync_source.sha256')=?4
+                AND json_extract(revision_basis,'$.position.sha256')=?4
+                AND json_extract(revision_basis,'$.reference_version')=version-1
+                AND json_extract(revision_basis,'$.position.source_id')=
+                    json_extract(editor_json,'$.attrs.obsidian_sync_source.source_id')
+                AND json_type(revision_basis,'$.position.source_id')='text'
+                AND json_type(revision_basis,'$.position.vault_path')='text'
+               ORDER BY version LIMIT 1",
+            rusqlite::params![document_id, batch, original_path, movement.proof_sha256],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((baseline_source, baseline_path)) = baseline else {
+        return Err(Error::Invalid(
+            "Vault move proof differs from its saved member bytes",
+        ));
+    };
+    verify_vault_source(
+        conn,
+        batch,
+        &baseline_path,
+        &baseline_source,
+        &movement.proof_sha256,
+    )
+}
+
+fn effective_vault_paths(
+    conn: &Connection,
+    batch: &str,
+    original_paths: &BTreeMap<i64, String>,
+    visible: &BTreeSet<i64>,
+    moves: &[VaultMove],
+) -> Result<BTreeMap<i64, String>, Error> {
+    if moves.len() > MAX_MOVED_MEMBERS
+        || !visible
+            .iter()
+            .all(|ordinal| original_paths.contains_key(ordinal))
+    {
+        return Err(Error::Invalid(
+            "invalid connected Vault path mapping budget or member",
+        ));
+    }
+    // Preserve earlier resolver behavior when no moves are supplied. A moved
+    // namespace is effective only over members that still exist in this Vault.
+    if moves.is_empty() {
+        return Ok(original_paths.clone());
+    }
+    let mut paths: BTreeMap<_, _> = original_paths
+        .iter()
+        .filter(|(ordinal, _)| visible.contains(ordinal))
+        .map(|(ordinal, path)| (*ordinal, path.clone()))
+        .collect();
+    let mut moved = BTreeSet::new();
+    let mut proof_revisions = BTreeSet::new();
+    for movement in moves {
+        let Some(path) = paths.get_mut(&movement.ordinal) else {
+            return Err(Error::Invalid("moved Vault member is not visible"));
+        };
+        if !moved.insert(movement.ordinal) || !proof_revisions.insert(&movement.proof_sha256) {
+            return Err(Error::Invalid("ambiguous moved Vault member proof"));
+        }
+        verify_vault_move(conn, batch, path, movement)?;
+        path.clone_from(&movement.current_path);
+    }
+    let folded: Vec<_> = paths
+        .iter()
+        .map(|(ordinal, path)| (ordinal, path.to_lowercase()))
+        .collect();
+    for (ordinal, name) in folded.iter().filter(|(ordinal, _)| moved.contains(ordinal)) {
+        if folded.iter().any(|(other, path)| {
+            ordinal != other
+                && (path == name
+                    || path
+                        .strip_prefix(name)
+                        .is_some_and(|rest| rest.starts_with('/'))
+                    || name
+                        .strip_prefix(path)
+                        .is_some_and(|rest| rest.starts_with('/')))
+        }) {
+            return Err(Error::Invalid("moved Vault paths collide"));
+        }
+    }
+    Ok(paths)
 }
 
 fn fixed_vault_fragment(
@@ -561,7 +731,25 @@ struct VaultIndex<'a> {
     fragments: BTreeMap<(i64, String, bool), Result<Reference, &'static str>>,
 }
 
-impl VaultIndex<'_> {
+impl<'a> VaultIndex<'a> {
+    fn new(
+        conn: &'a Connection,
+        batch: &'a str,
+        ordinal: i64,
+        path: &'a str,
+        paths: BTreeMap<i64, String>,
+    ) -> Self {
+        Self {
+            conn,
+            batch,
+            ordinal,
+            path,
+            paths,
+            targets: BTreeMap::new(),
+            fragments: BTreeMap::new(),
+        }
+    }
+
     fn project(
         &mut self,
         source: &str,
@@ -729,7 +917,6 @@ fn save_vault_pull(
         || new_attrs["obsidian_path"] != old_attrs["obsidian_path"]
         || new_attrs["obsidian_sync_source"] != pin
         || pull.revision_basis["reference_version"] != input.expected_version
-        || pull.revision_basis["position"]["vault_path"] != member.path
         || pull.revision_basis["position"]["source_id"] != pin["source_id"]
         || pull.revision_basis["position"]["sha256"] != pin["sha256"]
     {
@@ -737,50 +924,95 @@ fn save_vault_pull(
             "pull editor and Vault manifest binding differ",
         ));
     }
+    let paths = batch_paths(tx, batch)?;
+    let current_paths = effective_vault_paths(
+        tx,
+        batch,
+        &paths,
+        &pull.visible_ordinals,
+        &pull.moved_members,
+    )?;
+    let current_path = current_paths
+        .get(&ordinal)
+        .ok_or(Error::Invalid("Vault pull member is not visible"))?
+        .clone();
+    if pull.revision_basis["position"]["vault_path"] != current_path {
+        return Err(Error::Invalid(
+            "pull path differs from its verified connected Vault path",
+        ));
+    }
     let bytes = pull_source_bytes(
         tx,
         batch,
-        &member.path,
+        &current_path,
         &pull.source_id,
         &pull.source_revision,
     )?;
-    let paths = batch_paths(tx, batch)?;
-    if !pull
-        .visible_ordinals
-        .iter()
-        .all(|ordinal| paths.contains_key(ordinal))
-    {
-        return Err(Error::Invalid(
-            "connected member is absent from the Vault manifest",
-        ));
-    }
-    let mut index = VaultIndex {
-        conn: tx,
-        batch,
-        ordinal,
-        path: &member.path,
-        paths,
-        targets: BTreeMap::new(),
-        fragments: BTreeMap::new(),
-    };
+    let mut index = VaultIndex::new(tx, batch, ordinal, &member.path, paths.clone());
     let (mut owned, _, _) =
         index.project(&input.source_id, &input.source_revision, original, None)?;
+    let previous_paths = old_attrs
+        .get(VAULT_PATH_PROJECTION_ATTR)
+        .map(|value| serde_json::from_value::<VaultPathProjection>(value.clone()))
+        .transpose()
+        .map_err(|_| Error::Invalid("saved Vault path projection is invalid"))?;
     if let (Some(source), Some(revision)) = (
         old_attrs["obsidian_sync_source"]["source_id"].as_str(),
         old_attrs["obsidian_sync_source"]["sha256"].as_str(),
-    ) && source != input.source_id
-    {
-        object_reference::validate(
-            tx,
-            &Reference::Source {
-                source_id: source.into(),
-                sha256: revision.into(),
-            },
-        )?;
-        let previous =
-            archeaxis_store_sqlite::raw_objects::read_bounded(tx, revision, PULL_SOURCE_BYTES)?;
-        owned.extend(index.project(source, revision, &previous, None)?.0);
+    ) {
+        if let Some(previous) = previous_paths {
+            if previous.schema != VAULT_PATH_PROJECTION_SCHEMA
+                || previous.source_id != source
+                || previous.source_revision != revision
+                || previous.moved_members.is_empty()
+                || !previous.visible_ordinals.contains(&ordinal)
+            {
+                return Err(Error::Invalid(
+                    "saved Vault path projection differs from its source",
+                ));
+            }
+            let previous_namespace = effective_vault_paths(
+                tx,
+                batch,
+                &paths,
+                &previous.visible_ordinals,
+                &previous.moved_members,
+            )?;
+            let previous_path = previous_namespace
+                .get(&ordinal)
+                .ok_or(Error::Invalid("saved Vault pull member is not visible"))?
+                .clone();
+            let previous_bytes = pull_source_bytes(tx, batch, &previous_path, source, revision)?;
+            let mut previous_index =
+                VaultIndex::new(tx, batch, ordinal, &previous_path, previous_namespace);
+            owned.extend(
+                previous_index
+                    .project(
+                        source,
+                        revision,
+                        &previous_bytes,
+                        Some(&previous.visible_ordinals),
+                    )?
+                    .0,
+            );
+        } else if source != input.source_id {
+            object_reference::validate(
+                tx,
+                &Reference::Source {
+                    source_id: source.into(),
+                    sha256: revision.into(),
+                },
+            )?;
+            let previous =
+                archeaxis_store_sqlite::raw_objects::read_bounded(tx, revision, PULL_SOURCE_BYTES)?;
+            owned.extend(index.project(source, revision, &previous, None)?.0);
+        }
+    } else if previous_paths.is_some() {
+        return Err(Error::Invalid(
+            "saved Vault path projection lacks its source",
+        ));
     }
+    let mut index = VaultIndex::new(tx, batch, ordinal, &current_path, current_paths);
     let (projected, mut reports, projection_status) = index.project(
         &pull.source_id,
         &pull.source_revision,
@@ -805,7 +1037,7 @@ fn save_vault_pull(
     );
     relations.retain(|stored| stored["id"] != source_relation_id);
     if relations.len() < 256 {
-        relations.push(json!({"id":source_relation_id,"kind":"related","label":format!("Obsidian Vault · {}", member.path),
+        relations.push(json!({"id":source_relation_id,"kind":"related","label":format!("Obsidian Vault · {current_path}"),
             "target":{"kind":"source","source_id":pull.source_id,"sha256":pull.source_revision}}));
     }
     let mut added = 0;
@@ -837,6 +1069,20 @@ fn save_vault_pull(
     let mut editor = pull.editor_json.clone();
     editor["attrs"]["archeaxis_relations"] =
         json!({"schema":"archeaxis.relations/v1","relations":relations});
+    if pull.moved_members.is_empty() {
+        editor["attrs"]
+            .as_object_mut()
+            .unwrap()
+            .remove(VAULT_PATH_PROJECTION_ATTR);
+    } else {
+        editor["attrs"][VAULT_PATH_PROJECTION_ATTR] = json!(VaultPathProjection {
+            schema: VAULT_PATH_PROJECTION_SCHEMA.into(),
+            source_id: pull.source_id.clone(),
+            source_revision: pull.source_revision.clone(),
+            visible_ordinals: pull.visible_ordinals.clone(),
+            moved_members: pull.moved_members.clone(),
+        });
+    }
     document::save_tx(
         tx,
         &input.document_id,
@@ -848,7 +1094,7 @@ fn save_vault_pull(
     Ok(
         json!({"schema":"archeaxis.ingest-relations/v1","workspace_id":input.workspace_id,"restore_epoch":input.restore_epoch,
         "batch_id":batch,"ordinal":ordinal,"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
-        "source_revision":pull.source_revision,"relative_path":member.path,"document":saved,"added_relations":added,
+        "source_revision":pull.source_revision,"relative_path":current_path,"document":saved,"added_relations":added,
         "removed_relations":removed,"updated_relations":0,"projection_status":projection_status,"links":reports,
         "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks_or_plain_atx_heading_jumps","heading_transclusion_not_supported","no_worker_conversion_or_knowledge_admission"]}),
     )
