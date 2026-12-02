@@ -34,10 +34,7 @@ export type ArchiveNarration = { order: number; actionId: string; text: string;
   memberPath: string; durationSeconds: number };
 export type ArchiveSlider = SavedSlider & { order: number };
 type MediaArchive = { job_id: string; manifest: ArchiveMember; media: ArchiveMember[]; scenes: ArchiveScene[] };
-export type ImportedCourseV2 = CourseImportDraft & {
-  schema: "archeaxis.imported-course/v2"; status: "candidate"; grounding: "external_unverified";
-  human_review_required: true;
-  provenance: { file_name: string; source_id: string; sha256: string; byte_length: number; adapter_upstream_version: "1.3.0" } & (
+type DonorCourseOrigin = { adapter_upstream_version: "1.3.0" } & (
     { adapter: "openmaic-1.3.0-manifest/v2" } |
     { adapter: "openmaic-1.3.0-archive/v1"; archive: {
       job_id: string;
@@ -54,6 +51,12 @@ export type ImportedCourseV2 = CourseImportDraft & {
     { adapter: "openmaic-1.3.0-archive/v6"; archive: MediaArchive & {
       narrations: (ArchiveNarration & {audio: ArchiveMember})[];
     } }
+);
+export type ImportedCourseV2 = CourseImportDraft & {
+  schema: "archeaxis.imported-course/v2"; status: "candidate"; grounding: "external_unverified";
+  human_review_required: true;
+  provenance: { file_name: string; source_id: string; sha256: string; byte_length: number } & (
+    DonorCourseOrigin | { adapter: "office-pptx-course/v1"; job_id: string }
   );
 };
 export type AnyImportedCourse = ImportedCourse | ImportedCourseV2;

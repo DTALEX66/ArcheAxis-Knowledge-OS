@@ -16,9 +16,18 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
     let batch_route = format!("/api/v1/ingest-batches/{batch}");
     let relation_route = format!("{batch_route}/members/0/relations");
     let file_entries = [
-        ("notes/From.md", "[[Agent A]]"),
-        ("notes/Agent A.md", "A."),
-        ("notes/Agent B.md", "B."),
+        (
+            "notes/From.md",
+            "[[Agent A]]\n![[Agent A#^first]]\n![[Agent A#^human]]",
+        ),
+        (
+            "notes/Agent A.md",
+            "First source. ^first\n\nUnique human source. ^human\n\nManual target.",
+        ),
+        (
+            "notes/Agent B.md",
+            "Second source. ^second\n\nUnmatched stored projection. ^forged",
+        ),
     ];
     let members: Vec<_> = file_entries.iter().enumerate().map(|(i,(name,body))|
         json!({"ordinal":i,"relative_path":name,"byte_length":body.len(),"disposition":"pending"})).collect();
@@ -38,6 +47,17 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
         json!({"type":"doc","attrs":{"obsidian_batch":batch,"obsidian_path":name},
         "content":[{"type":"paragraph","content":[{"type":"text","text":body}]}]})
     };
+    let block_id = |fragment: &str| {
+        format!(
+            "vault-block-{}",
+            &format!("{:x}", Sha256::digest(fragment.as_bytes()))[..32]
+        )
+    };
+    let named = |fragment: &str, body: &str, suffix: &str| {
+        json!({"type":"paragraph",
+        "attrs":{"block_id":block_id(fragment),"obsidian_block_suffix":suffix},
+        "content":[{"type":"text","text":body}]})
+    };
     let mut original = Vec::new();
     let mut docs = Vec::new();
     for (i, (name, text)) in file_entries.iter().enumerate() {
@@ -45,12 +65,23 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
             "restore_epoch":scope["restore_epoch"],"ordinal":i,"expected_sha256":format!("{:x}",Sha256::digest(text.as_bytes())),
             "content_base64":base64::engine::general_purpose::STANDARD.encode(text)})).await;
         assert_eq!(status, 202, "{source}");
+        let mut note = editor(name, text);
+        if i == 1 {
+            note["content"] = json!([named("first", "First source.", " ^first"),
+                named("human", "Unique human source.", " ^human"),
+                {"type":"paragraph","attrs":{"block_id":"manual-target"},"content":[{"type":"text","text":"Manual target."}]}]);
+        } else if i == 2 {
+            note["content"] = json!([
+                named("second", "Second source.", " ^second"),
+                named("forged", "Invented paragraph.", " ^forged")
+            ]);
+        }
         let (status, doc) = call(
             &app,
             "POST",
             "/api/v1/documents",
             json!({"title":name,"source_id":source["source_id"],
-            "source_revision":source["sha256"],"editor_json":editor(name,text)}),
+            "source_revision":source["sha256"],"editor_json":note}),
         )
         .await;
         assert_eq!(status, 201, "{doc}");
@@ -68,18 +99,17 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
         "source_id":original[0]["source_id"],"source_revision":original[0]["sha256"],"document_id":document_id,
         "expected_version":prior["version"],"content_sha256":prior["content_sha256"],"targets":targets})
     };
-    let (status, indexed) = call(
-        &app,
-        "POST",
-        &relation_route,
-        envelope(
-            &docs[0],
-            json!([{"ordinal":1,
+    let mut index_request = envelope(
+        &docs[0],
+        json!([{"ordinal":1,
         "source_id":original[1]["source_id"],"source_revision":original[1]["sha256"],"document":{
             "document_id":target_a,"version":1,"content_sha256":docs[1]["content_sha256"]}}]),
-        ),
-    )
-    .await;
+    );
+    index_request["fragment_bindings"] = json!([
+        {"link_ordinal":1,"target_ordinal":1,"fragment":"first","fragment_is_block":true,"block_id":block_id("first")},
+        {"link_ordinal":2,"target_ordinal":1,"fragment":"human","fragment_is_block":true,"block_id":"manual-target"}
+    ]);
+    let (status, indexed) = call(&app, "POST", &relation_route, index_request).await;
     assert_eq!(status, 200, "{indexed}");
     assert_eq!(indexed["document"]["version"], 2);
     let mut manual_editor = indexed["document"]["editor_json"].clone();
@@ -105,16 +135,37 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
         })
     };
     let legacy_id = indexed["links"][0]["relation_id"].as_str().unwrap();
+    let legacy_block_id = indexed["links"][1]["relation_id"].as_str().unwrap();
+    let selected_mapping_id = indexed["links"][2]["relation_id"].as_str().unwrap();
+    let selected_mapping =
+        indexed["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|link| link["id"] == selected_mapping_id)
+            .unwrap()
+            .clone();
+    assert_eq!(selected_mapping["target"]["block_id"], "manual-target");
     let (_, graph) = call(&app, "GET", &graph_a, Value::Null).await;
-    assert!(back(&graph, legacy_id) && back(&graph, "manual_link"));
+    assert!(
+        back(&graph, legacy_id)
+            && back(&graph, legacy_block_id)
+            && back(&graph, selected_mapping_id)
+            && back(&graph, "manual_link")
+    );
 
     let large = format!("[[Agent A]]\n{}", "x".repeat(256 * 1024));
     let mut current = fixed.clone();
     let mut historic = vec![fixed];
     let mut successor_id = String::new();
+    let mut successor_block_id = String::new();
     for (step, (body, reason, visible)) in [
-        ("[[Agent B]]", "", vec![0, 1, 2]),
-        ("[[absent]]", "missing_target", vec![0, 1, 2]),
+        ("[[Agent B]]\n![[Agent B#^second]]", "", vec![0, 1, 2]),
+        (
+            "[[absent]]\n![[Agent B#^missing]]\n[[Agent B#Heading]]\n![[Agent B#^forged]]",
+            "missing_target",
+            vec![0, 1, 2],
+        ),
         ("No wikilink.", "", vec![0, 1, 2]),
         ("[[Agent B]] detached", "target_not_connected", vec![0, 1]),
         (
@@ -163,24 +214,64 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
             .as_array()
             .unwrap();
         assert!(edges.contains(&manual));
+        assert!(edges.contains(&selected_mapping));
         assert!(!edges.iter().any(|edge| edge["id"] == legacy_id));
+        assert!(!edges.iter().any(|edge| edge["id"] == legacy_block_id));
         let (_, graph) = call(&app, "GET", &graph_a, Value::Null).await;
-        assert!(back(&graph, "manual_link") && !back(&graph, legacy_id));
+        assert!(
+            back(&graph, "manual_link")
+                && back(&graph, selected_mapping_id)
+                && !back(&graph, legacy_id)
+                && !back(&graph, legacy_block_id)
+        );
         let (_, graph) = call(&app, "GET", &graph_b, Value::Null).await;
         if step == 0 {
-            assert_eq!(saved["removed_relations"], 1);
+            assert_eq!(saved["removed_relations"], 2);
             successor_id = saved["links"][0]["relation_id"]
                 .as_str()
                 .unwrap()
                 .to_owned();
             assert!(back(&graph, &successor_id));
+            successor_block_id = saved["links"][1]["relation_id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            assert!(back(&graph, &successor_block_id));
+            let projected = edges
+                .iter()
+                .find(|edge| edge["id"] == successor_block_id)
+                .unwrap();
+            assert_eq!(
+                projected["target"],
+                json!({"kind":"document","document_id":target_b,"version":1,"block_id":block_id("second")})
+            );
+            assert_eq!(projected["presentation"], "embed");
+            assert!(
+                projected["label"]
+                    .as_str()
+                    .unwrap()
+                    .ends_with(" (fixed Obsidian block)")
+            );
         } else {
             assert!(!back(&graph, &successor_id));
+            assert!(!back(&graph, &successor_block_id));
             if step == 1 || step == 3 {
                 assert_eq!(saved["links"][0]["reason"], reason);
             } else {
                 assert_eq!(saved["links"], json!([]));
             }
+        }
+        if step == 1 {
+            assert_eq!(saved["removed_relations"], 2);
+            assert_eq!(
+                saved["links"][1]["reason"],
+                "fragment_definition_unavailable"
+            );
+            assert_eq!(
+                saved["links"][2]["reason"],
+                "heading_fragment_not_supported"
+            );
+            assert_eq!(saved["links"][3]["reason"], "fragment_target_not_projected");
         }
         if step == 4 {
             assert_eq!(saved["projection_status"], reason);

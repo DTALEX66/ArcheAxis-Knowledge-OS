@@ -21,7 +21,7 @@ beforeEach(() => { vi.stubGlobal("crypto", webcrypto); Object.values(storage).fo
 async function select() {
   const data = fixture13Bytes(), file = new File([data], "manifest.json", { type: "application/json" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => data.slice().buffer });
-  await userEvent.setup().upload(screen.getByLabelText("选择课程 manifest.json"), file);
+  await userEvent.setup().upload(screen.getByLabelText("选择课程文件"), file);
 }
 describe("limited offline v2 course view", () => {
   it("restores the explicit fixed-course position on cold reopen and reads the original quiz attempt", async () => {
@@ -127,8 +127,16 @@ describe("limited offline v2 course view", () => {
     expect(storage.save).not.toHaveBeenCalled();
   });
   it("records a version-bound answer and reads it again after remount without replay", async () => {
-    const course = { ...parseOpenMaicCourseV2(fixture13Bytes()), schema: "archeaxis.imported-course/v2" };
-    const saved = { document: { document_id: "doc_1", version: 1, content_sha256: "a".repeat(64) }, course };
+    const course: StoredCourseImport["course"] = {
+      ...parseOpenMaicCourseV2(fixture13Bytes()), schema: "archeaxis.imported-course/v2", status: "candidate",
+      grounding: "external_unverified", human_review_required: true, provenance: {
+        adapter: "openmaic-1.3.0-manifest/v2", adapter_upstream_version: "1.3.0", file_name: "manifest.json",
+        source_id: "src_course", sha256: "b".repeat(64), byte_length: fixture13Bytes().length,
+      },
+    };
+    const saved: StoredCourseImport = { document: { document_id: "doc_1", version: 1, content_sha256: "a".repeat(64),
+      title: "外部课程", source_id: "src_course", source_revision: "b".repeat(64), text_projection: "课程",
+      editor_json: { type: "doc", content: [] }, blocks: [] }, course };
     storage.prepare.mockResolvedValue({ draft: course, requestId: "preview" });
     storage.save.mockResolvedValue(saved); storage.reopen.mockResolvedValue(saved);
     let activity: any, attemptId = "", submission: any;

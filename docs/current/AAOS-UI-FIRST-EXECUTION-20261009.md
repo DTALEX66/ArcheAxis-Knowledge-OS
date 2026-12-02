@@ -8258,3 +8258,47 @@ V3 保持 `PARTIAL`。Obsidian 增量 WikiLink 关系更新、独立真人学习
 **同一包断网实装。** 源码提交 `f62f3b6b` 已推送至现有评审分支，GitHub 回读一致。Windows Sandbox 以正式基座安装后应用上述累计包，运行随包 Obsidian 交换命令改接 WikiLink。暖开与独立 Core 冷启均读回新指向及反链，旧固定版本和导出字节通过核对。正式安装、更新、业务、回退均退出 0，回退撤去 1,082 个新增程序成员，保全 15 个试验文件，原输入摘要一致，Sandbox 已退出。[实装回执](../../.project-local/runs/be268a2d33/v3-obs-links-wsb-1202/artifacts/qualification.json)，SHA-256 `0afa43267e5af8f7351e9b66729a6d5caf4f40c70cd11e587efb5c15404b1c5b` · [随包业务回执](../../.project-local/runs/be268a2d33/v3-obs-links-wsb-1202/artifacts/installed/return/obsidian-wikilink-installed.json)，SHA-256 `4587d50cca398b4a7811a5b8b3c408345b1b3c664b71da1601ddec4aea46ee9c`。
 
 V3 保持 `PARTIAL`。独立真人学习效果与 Owner 接受待验。
+
+<a id="v3-deeptutor-feedback-review-native-write-20261202"></a>
+
+### 2026-12-02 DeepTutor 复习绑定从未绑定状态实装写入
+
+**J5／X7。** 在断网 Windows Sandbox 中以正式基座应用累计包 `a2d3d1f0 / 96e29f69 / 3a42b6cf`，从含实际已提交作答和已保存反馈、尚无复习绑定的试验记录 v1 开始。通过随包 WebView2 的可见界面读取已有学习条目、选择同一固定资料的评估，点击一次「绑定反馈到所选条目」，原记录保存为 v2。暖开和独立冷启打开同一评估，题目和六个身份字段一致。v1 及其他记录原样，新增复习事件为零。本次没有新模型调用。安装、更新、业务及回退均退出 0，回退撤去 1,082 个新增程序成员，保全 11 个试验文件，Sandbox 已关闭。[实装与回退](../../.project-local/runs/be268a2d33/v3-dt-review-write-wsb-r1-1202/artifacts/qualification.json)，SHA-256 `02fb009dd84780176aab445e13596b68e5bf3f2fae39525910bf49cd599c0c05` · [操作和冷读](../../.project-local/runs/be268a2d33/v3-dt-review-write-wsb-r1-1202/artifacts/installed/return/deeptutor-feedback-review-installed.json)，SHA-256 `befb5fa829070212635aa6f75b087980aa429b77acf65197c04c94320a609ce7`。
+
+<a id="v3-obsidian-named-block-incremental-20261202"></a>
+
+### 2026-12-02 Obsidian 命名块嵌入增量改接
+
+**J3／X6 原始故障与修复。** 在 `96e29f69` 候选上实际复现。原关系由正式 Vault 导入自动绑定，正文从 `![[Target#^first-block]]` 改成 `![[Target#^second-block]]` 后，当前嵌入和反链仍指向旧块。Core 现在在同一文档事务保存正文与命名块关系，目标必须是同一已连接原清单内、能以原文和固定 v1 证实的唯一命名段落。当源链接删除或无法解析且旧自动关系可精确重建时，撤下旧自动关系。历史与其他明确选定的手工映射仍固定。标题片段和未投影的目标报告无法解析。[原始复现](../../.project-local/runs/be268a2d33/j3-obsidian-named-block-refresh-repro-1202/artifacts/obsidian-named-block-refresh-repro.json)，SHA-256 `1c80854f197e1946da949f37e78a5dc836de6c10e0cc0a215555af8d09eebed0` · [HTTP 定向测试](../../.project-local/runs/be268a2d33/j3-obsidian-named-block-api-1202/artifacts/execution.json)
+
+**Release Core 与原生回送。** Release Core `81c7d87c` 使用正式交换路径实际改指向、拉取未知块、删除链接。独立冷启核对 v1–v6、固定手工 `supports` 关系、当前关系及导出原字节，两次 Core 正常退出。Obsidian 1.13.7 打开同一回送文件，实际阅读视图显示第二个命名段落，导出文件摘要保持。[Core 固定回执](../../.project-local/runs/be268a2d33/j3-obsidian-named-block-refresh-fixed-1202/artifacts/obsidian-named-block-refresh-fixed.json)，SHA-256 `6c1a510cf8eb0aedd357a7acc248c6031a4e466ef1f0172ed8d8894e31060d11` · [原生阅读回执](../../.project-local/runs/be268a2d33/j3-obsidian-named-block-refresh-native-1202/artifacts/obsidian-named-block-native-return.json)，SHA-256 `8cb29b26dd29188b7f936ea8b9666a541469889d143e4f41b971b545055fd496`。
+
+**最新累计包与断网实装。** 候选 `a2d3d1f0 / 253c8f71 / 81c7d87c` 的 ZIP 为 26,272,092 B，SHA-256 `66be3c86f6736f596d116b890480a4d186952d54fd6f46a769a7374f10226ffb`。相对上一包仅替换 Core。容量前测、投影、后测和正式更新器核对均通过。在断网 Windows Sandbox 用随包命令在两个原清单笔记间改接固定命名嵌入。实际暖开和独立冷启均读回新嵌入和反链，旧版和导出字节一致。清装、应用、操作和回退均退出 0，撤去 1,082 个新增程序成员，保全 15 个试验文件，Sandbox 已退出。[累计包](../../.project-local/runs/be268a2d33/v3obsnamedup/artifacts/package.json) · [实装与回退](../../.project-local/runs/be268a2d33/v3-obs-named-wsb-1202/artifacts/qualification.json)，SHA-256 `661b7bd226fb0b060a73e898d66b3206b6b4e65dea45e8a03b870fca1961d6ee`。
+
+**接续。** V3 仍为 `PARTIAL`。OpenMAIC 的 [INT-MAIC-05](../../workspace/intake/20261101-learning-platform-integration/FOLLOWUP-WORKBREAKDOWN.md) 明列 PPTX 导入器和编辑器。源码核对见当前[外部课程入口](../../frontend/src/components/ImportedCoursePanel.tsx)，只接收 `manifest.json` 和 `.maic.zip`。已有 J1 PPTX 原件和内容读取能力及 J5 课程包播放各有证据，PPTX 直接创建课堂仍待实现。可从经许可核对的冻结[供体导入器](../../services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/lib/server/agent-runtime/import-pptx-worker.mjs)与[固定幻灯样本](../../tests/fixtures/golden/golden-pptx-anchor.pptx)开始，沿 Core 固定资料版本与已有课堂保存、播放和冷读路径验证。独立真人学习效果及 Owner 接受仍待验。
+
+<a id="v3-openmaic-pptx-text-course-import-20261202"></a>
+
+### 2026-12-02 PowerPoint 本地文本课堂导入
+
+**J5／X3。** 既有「外部课程候选」入口接收 PPTX。用户确认后，Core 保存原始文件，运行已经随包的 `office.structure` 转换器，用固定尝试提交的正文、结构和损失产物按页生成文本课程。课程绑定原件 SHA-256 和转换任务，沿用已有课程播放器、位置保存与读回路径。空页保留原页位，版式、备注、图表、图片等仍可到原件查阅。单文件上限为 8 MiB、80 页。转换失败保留已保存原件，明确记录任务状态。同一输入的成功任务复用，冷开只读已存内容。
+
+**实际本地验证。** 使用已实装候选 `253c8f71` 中的 Release Core `81c7d87c`、Office Worker、传输和随包 Python 依赖。通过有限 Node 桥调用正式前端保存和读回函数。黄金 PPTX 的标题、正文和原件摘要一致。双页 PPTX 保留第 2 页，并说明没有可导入正文。实际保存课程位置为第 2 页，独立 Core 冷启后从该页继续。每个文件只执行一次转换，冷开只发读请求，两个 Core 正常退出，没有外网或模型调用。定向测试覆盖新导入和受影响的旧课包交互，修正 TypeScript 类型和一处旧测试夹具后通过。前端生产构建通过。[真实业务回执](../../.project-local/runs/be268a2d33/j5-openmaic-pptx-course-core-1202/artifacts/pptx-course-core.json)，SHA-256 `224528f9c14ae4fb210f16dae449d455b1c3af36915abbb705406ab2273194a1` · [前端构建](../../.project-local/runs/be268a2d33/940c817bb097/artifacts/frontend-build.json)
+
+**供体与剩余范围。** 冻结 `@openmaic/importer 0.3.1` 的实际 Presentation 模型已在离线探针中从黄金样本读出幻灯及两个文本节点。完整 `importPptx(buffer)` 需要的可分发包、锁定解析与媒体依赖及离线 Worker 安装闭包仍待补。当前产品路径使用随包 `python-pptx`，资格限文本课程。新前端的 Windows 安装实测、供体视觉导入及编辑器、独立真人学习效果与 Owner 接受仍待完成。V3 保持 `PARTIAL`。[供体模型局部回执](../../.project-local/probes/openmaic-pptx-donor-1202/local/receipt.json)，SHA-256 `99f9b4343529cef78a25e93739e42a32d1b9d96f3b49ba0f0cf92889255c3115`。
+
+**后续 Windows 实装。** 累计候选 `9b53d3c8 / 253c8f71 / 81c7d87c` 的 ZIP 为 26,278,429 B，SHA-256 `d000d90ae95fc2fbf4661e2ffb68f5e7bbcbf91bd630acba6bac0cbf273068d6`。只替换 Host，沿用上一包的后端和运行清单。正式更新器和容量前测、投影、后测通过。在断网 Windows Sandbox 通过可见控件选择双页 `sample.pptx` 并确认导入。在第 1 页读到实际标题和正文，切换到第 2 页并保存位置。独立 Host、Core 冷启从正常列表重新打开同一课程并回到第 2 页。核对原件确切字节、固定课程、位置和唯一一次 Office 成功尝试。Windows 原生调用对象不可附加请求跟踪，逐请求只读证据沿前述本地 Core 回执。首轮业务探针漏传参数，在启动业务前退出，正式回退仍为 0。复验正式安装、应用、业务和回退均为 0，撤去 1,082 个新增成员，保全 5 个试验文件，Sandbox 已退出。[Host 构建](../../.project-local/runs/be268a2d33/j5-pptx-course-host-1202/artifacts/host.json) · [累计包](../../.project-local/runs/be268a2d33/v3pptxcourseup/artifacts/package.json) · [首轮探针失败](../../.project-local/runs/be268a2d33/j5-openmaic-pptx-wsb-1202/artifacts/qualification.json) · [实装复验](../../.project-local/runs/be268a2d33/j5-openmaic-pptx-wsb-r2-1202/artifacts/qualification.json)，SHA-256 `511fc4c91574817d424a35f39eb5bc41fed1c49315d3342b668a6893a21ea5f8`。
+
+**视觉导入和编辑器的独立供体证据。** 已取得 npm 正式发布的 MIT `@openmaic/importer 0.3.1` 分发物，按 registry 的 SHA-512 完整性值核对，并核验发行许可与 ESM 入口。限制网络和子进程的本地 Node 探针直接运行发布包的 `importPptx(buffer)`，读出金样本的文本和几何位置、双页样本第 2 页的表格及按序的 `A,B / 1,2`。表格单元格带样式标记，探针从离线 DOM 安全读取文字。现行 AAOS 实装仍使用既有文本路线。另从实际已保存课堂读取固定题材副本，冻结 MIT 编辑核心 `0.0.12` 实际运行新增、改字、移动、撤销和重做，原幻灯与数据库字节一致。产品视觉渲染、媒体、衍生文档保存与编辑界面仍待接入。V3 继续为 `PARTIAL`，独立真人学习效果和 Owner 接受待验。[npm 发布记录](https://www.npmjs.com/package/%40openmaic/importer?activeTab=versions) · [发布包验收](../../.project-local/runs/be268a2d33/j5-openmaic-pptx-donor-release-1202/artifacts/distribution.json) · [原版导入器离线调用](../../.project-local/probes/openmaic-pptx-dist-invoke-1202/receipt-r3.json) · [冻结编辑事务回执](../../.project-local/probes/openmaic-editor-core-1202/receipt.json)。
+
+<a id="v3-openmaic-editable-pptx-course-20261202"></a>
+
+### 2026-12-02 从 PPTX 课堂创建可编辑副本
+
+**J5／X3 正常入口。** 从已保全的 PPTX 文本课堂创建或重新打开独立编辑副本，经冻结的 MIT OpenMAIC Editor Core `0.0.12` 事务新增、修改和移动文本框。现有文本幻灯组件呈现同一坐标，输入文字以字面内容保留。副本关联原 PPTX 摘要及原课堂固定版本，沿 Core 文档版本检查保存。并发冲突保留本地草稿，同一保存回执可核对后续读回。正式构建随包输出供体来源和许可。定向前端 12 项、供体边界 3 项及生产构建通过。[定向前端](../../.project-local/runs/be268a2d33/j5-editable-pptx-frontend-1202/artifacts/execution.json) · [生产构建与许可](../../.project-local/runs/be268a2d33/6d6e4734307c/artifacts/frontend-build.json)
+
+**独立 Core 冷启。** 正式前端函数连到候选 `253c8f71` 的 Release Core `81c7d87c` 和随包 Office Worker。真实双页样本完成一次转换，在原文本课堂第 2 页无正文的位置新增、改字、移动文本框并保存编辑副本 v2。两个 Core 进程正常退出。后继进程只发读请求，核对新文本和 `(125,90)` 坐标，原课堂、编辑副本 v1 和 PPTX 原件字节保持。三个文档版本重新计算的编辑内容 SHA-256 均与 Core 回执一致。首轮在探针检查旧依赖别名时停止，改按生产别名取证后通过。[Core 冷启回执](../../.project-local/runs/be268a2d33/j5-openmaic-editable-pptx-core-r2-1202/artifacts/editable-pptx-core.json)，SHA-256 `d4ae71465d7850ecb18948a107756901b2ce098efa5e57d3e1be1113a0d27f21`。
+
+**Windows 实装。** 候选 `cc16cbb1 / 253c8f71 / 81c7d87c`，ZIP 26,295,970 B，SHA-256 `8036325a0c1b50aedb65a85761efe01c5ece896180abd42571f122352a89bfb5`。相对上一包只替换宿主，后端程序及清单字节相同。正式更新器及容量前测、投影、后测均通过。断网 Windows Sandbox 在真实界面导入样本、打开编辑副本并在第 2 页实际新增、修改、移动文本框。保存到 v2 后独立冷启，从已保存列表重新打开，界面显示相同的字面文字和位置。原课堂、空白的编辑副本 v1、PPTX 原件及唯一一次 Office 尝试仍可核对。安装、应用、业务和回退均退出 0，回退撤去 1,082 个新增成员，保全 5 个试验文件，Sandbox 已退出。[累计包](../../.project-local/runs/be268a2d33/v3pptxeditup/artifacts/package.json) · [实装回执](../../.project-local/runs/be268a2d33/j5-openmaic-editable-pptx-wsb-1202/artifacts/qualification.json)，SHA-256 `49b530861105c0fc156268593ed32105c8ed7a5144877c74a09a9cf95f74dbde`。
+
+V3 保持 `PARTIAL`。该里程碑覆盖文本课堂的可编辑副本。原版视觉导入器的产品接入、视觉表格与媒体呈现、独立真人学习效果和 Owner 接受仍待完成。

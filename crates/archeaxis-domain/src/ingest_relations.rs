@@ -426,6 +426,109 @@ fn fixed_vault_target(
     }
 }
 
+fn fixed_vault_block(
+    conn: &Connection,
+    batch: &str,
+    ordinal: i64,
+    target: &Reference,
+    fragment: &str,
+) -> Result<Result<Reference, &'static str>, Error> {
+    let Reference::Document {
+        document_id,
+        version: 1,
+        ..
+    } = target
+    else {
+        return Ok(Err("fragment_target_not_markdown"));
+    };
+    if fragment.is_empty()
+        || !fragment
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    {
+        return Ok(Err("fragment_definition_unavailable"));
+    }
+    let member = batches::executable_member(conn, batch, ordinal).map_err(batch_error)?;
+    if member.byte_length as usize > RELATION_SOURCE_BYTES {
+        return Ok(Err("fragment_target_above_relation_byte_budget"));
+    }
+    let Some(revision) = member.revision else {
+        return Ok(Err("fragment_definition_unavailable"));
+    };
+    let bytes =
+        archeaxis_store_sqlite::raw_objects::read_bounded(conn, &revision, RELATION_SOURCE_BYTES)?;
+    let Ok(original) = std::str::from_utf8(&bytes) else {
+        return Ok(Err("fragment_definition_unavailable"));
+    };
+    if !vault::unique_fragment_definition(original, fragment, true) {
+        return Ok(Err("fragment_definition_unavailable"));
+    }
+    let id = format!("vault-block-{}", &digest(fragment.as_bytes())[..32]);
+    let document = document::read(conn, document_id, Some(1))?;
+    let projected = document["blocks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|block| block["block_id"] == id && block["kind"] == "paragraph");
+    let Some(block) = projected else {
+        return Ok(Err("fragment_target_not_projected"));
+    };
+    let suffix = block["node_json"]["attrs"]["obsidian_block_suffix"]
+        .as_str()
+        .unwrap_or_default();
+    let trimmed = suffix.trim_start_matches([' ', '\t']);
+    let body = block["text_projection"].as_str().unwrap_or_default();
+    if body.trim().is_empty()
+        || suffix == trimmed
+        || trimmed
+            .strip_suffix('\n')
+            .unwrap_or(trimmed)
+            .trim_end_matches([' ', '\t'])
+            != format!("^{fragment}")
+    {
+        return Ok(Err("fragment_target_not_projected"));
+    }
+    // Match the literal paragraph and suffix persisted by the Vault importer.
+    let original = original
+        .strip_prefix('\u{feff}')
+        .unwrap_or(original)
+        .replace("\r\n", "\n");
+    let paragraph = format!("{body}{suffix}");
+    if !original.match_indices(&paragraph).any(|(start, literal)| {
+        (start == 0 || original[..start].ends_with("\n\n"))
+            && (start + literal.len() == original.len()
+                || original[start + literal.len()..].starts_with("\n\n"))
+    }) {
+        return Ok(Err("fragment_target_not_projected"));
+    }
+    Ok(Ok(Reference::Document {
+        document_id: document_id.clone(),
+        version: 1,
+        block_id: Some(id),
+    }))
+}
+
+fn pulled_link_label(revision: &str, link: &vault::Link, block_description: &str) -> String {
+    format!(
+        "Original CAS {revision} · {}{}{}{}",
+        if link.embed { "embed: " } else { "link: " },
+        link.target,
+        link.fragment
+            .as_ref()
+            .map(|fragment| format!("#^{fragment} ({block_description})"))
+            .unwrap_or_default(),
+        link.label
+            .as_ref()
+            .map(|label| format!(" | {label}"))
+            .unwrap_or_default()
+    )
+}
+
+struct ProjectedVaultRelation {
+    value: Value,
+    original_fragment_label: Option<String>,
+}
+
 struct VaultIndex<'a> {
     conn: &'a Connection,
     batch: &'a str,
@@ -433,6 +536,7 @@ struct VaultIndex<'a> {
     path: &'a str,
     paths: BTreeMap<i64, String>,
     targets: BTreeMap<i64, Result<Reference, &'static str>>,
+    blocks: BTreeMap<(i64, String), Result<Reference, &'static str>>,
 }
 
 impl VaultIndex<'_> {
@@ -442,7 +546,7 @@ impl VaultIndex<'_> {
         revision: &str,
         bytes: &[u8],
         visible: Option<&BTreeSet<i64>>,
-    ) -> Result<(Vec<Value>, Vec<Value>, &'static str), Error> {
+    ) -> Result<(Vec<ProjectedVaultRelation>, Vec<Value>, &'static str), Error> {
         let text = std::str::from_utf8(bytes)
             .map_err(|_| Error::Invalid("pull Markdown must be UTF-8"))?;
         if bytes.len() > RELATION_SOURCE_BYTES {
@@ -455,18 +559,25 @@ impl VaultIndex<'_> {
         let mut reports = Vec::new();
         let mut relations = Vec::new();
         for (index, link) in links.iter().enumerate() {
-            // Fragment mappings can carry an explicit human-selected block. Keep
-            // that original provenance until a separate fixed fragment pull exists.
-            if link.syntax != "wiki" || link.fragment.is_some() {
+            if link.syntax != "wiki" {
                 continue;
             }
             let mut report = json!({"ordinal":index,"target":link.target,"label":link.label,"syntax":link.syntax,
-                "embed":link.embed,"fragment":null,"fragment_is_block":false,"status":"unresolved",
+                "embed":link.embed,"fragment":link.fragment,"fragment_is_block":link.fragment_is_block,"status":"unresolved",
                 "reason":null,"relation_id":null,"target_ordinal":null});
-            if link.target.len() > 1024 || link.label.as_ref().is_some_and(|v| v.len() > 1024) {
+            if link.target.len() > 1024
+                || link.label.as_ref().is_some_and(|v| v.len() > 1024)
+                || link.fragment.as_ref().is_some_and(|v| v.len() > 1024)
+            {
                 report["target"] = Value::Null;
                 report["label"] = Value::Null;
+                report["fragment"] = Value::Null;
                 report["reason"] = json!("link_fields_exceed_relation_budget");
+                reports.push(report);
+                continue;
+            }
+            if link.fragment.is_some() && !link.fragment_is_block {
+                report["reason"] = json!("heading_fragment_not_supported");
                 reports.push(report);
                 continue;
             }
@@ -478,7 +589,21 @@ impl VaultIndex<'_> {
                     {
                         entry.insert(fixed_vault_target(self.conn, self.batch, ordinal)?);
                     }
-                    self.targets[&ordinal].as_ref().map_err(|reason| *reason)
+                    match (&self.targets[&ordinal], &link.fragment) {
+                        (Ok(target), Some(fragment)) => {
+                            let key = (ordinal, fragment.clone());
+                            if let std::collections::btree_map::Entry::Vacant(entry) =
+                                self.blocks.entry(key.clone())
+                            {
+                                entry.insert(fixed_vault_block(
+                                    self.conn, self.batch, ordinal, target, fragment,
+                                )?);
+                            }
+                            self.blocks[&key].as_ref().map_err(|reason| *reason)
+                        }
+                        (target, None) => target.as_ref().map_err(|reason| *reason),
+                        (Err(reason), Some(_)) => Err(*reason),
+                    }
                 }
                 Ok(_) => Err("target_not_connected"),
                 Err(reason) => Err(reason),
@@ -487,15 +612,7 @@ impl VaultIndex<'_> {
                 Ok(target) => {
                     let id =
                         markdown_relation_id(self.batch, self.ordinal, source, revision, index);
-                    let label = format!(
-                        "Original CAS {revision} · {}{}{}",
-                        if link.embed { "embed: " } else { "link: " },
-                        link.target,
-                        link.label
-                            .as_ref()
-                            .map(|value| format!(" | {value}"))
-                            .unwrap_or_default()
-                    );
+                    let label = pulled_link_label(revision, link, "fixed Obsidian block");
                     if label.len() > 1024 {
                         report["reason"] = json!("link_fields_exceed_relation_budget");
                         reports.push(report);
@@ -509,7 +626,13 @@ impl VaultIndex<'_> {
                     }
                     report["status"] = json!("resolved_reference");
                     report["relation_id"] = json!(id);
-                    relations.push(relation);
+                    relations.push(ProjectedVaultRelation {
+                        value: relation,
+                        original_fragment_label: link
+                            .fragment
+                            .as_ref()
+                            .map(|_| pulled_link_label(revision, link, "human-selected block")),
+                    });
                 }
                 Err(reason) => report["reason"] = json!(reason),
             }
@@ -519,7 +642,7 @@ impl VaultIndex<'_> {
     }
 }
 
-fn original_generated_relation(stored: &Value, generated: &Value) -> bool {
+fn matching_generated_relation(stored: &Value, generated: &Value) -> bool {
     if stored == generated {
         return true;
     }
@@ -534,6 +657,18 @@ fn original_generated_relation(stored: &Value, generated: &Value) -> bool {
         1
     ));
     stored == &legacy
+}
+
+fn original_generated_relation(stored: &Value, generated: &ProjectedVaultRelation) -> bool {
+    matching_generated_relation(stored, &generated.value)
+        || generated
+            .original_fragment_label
+            .as_ref()
+            .is_some_and(|label| {
+                let mut original = generated.value.clone();
+                original["label"] = json!(label);
+                matching_generated_relation(stored, &original)
+            })
 }
 
 fn save_vault_pull(
@@ -595,6 +730,7 @@ fn save_vault_pull(
         path: &member.path,
         paths,
         targets: BTreeMap::new(),
+        blocks: BTreeMap::new(),
     };
     let (mut owned, _, _) =
         index.project(&input.source_id, &input.source_revision, original, None)?;
@@ -642,7 +778,7 @@ fn save_vault_pull(
             "target":{"kind":"source","source_id":pull.source_id,"sha256":pull.source_revision}}));
     }
     let mut added = 0;
-    for relation in projected {
+    for relation in projected.into_iter().map(|relation| relation.value) {
         let reason = if relations.len() == 256 {
             Some("combined_relation_budget_exceeded")
         } else if relations
@@ -683,7 +819,7 @@ fn save_vault_pull(
         "batch_id":batch,"ordinal":ordinal,"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
         "source_revision":pull.source_revision,"relative_path":member.path,"document":saved,"added_relations":added,
         "removed_relations":removed,"updated_relations":0,"projection_status":projection_status,"links":reports,
-        "loss":["only_same_batch_connected_wikilinks_without_fragments","no_worker_conversion_or_knowledge_admission"]}),
+        "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks","heading_fragments_not_resolved","no_worker_conversion_or_knowledge_admission"]}),
     )
 }
 

@@ -9,8 +9,9 @@ import { object, pinnedDocument, sameValue, sha256 } from "./exchangeProof";
 import { slideText, type AnyImportedCourse, type ArchiveNarration, type ArchiveSlider, type CourseImportDraft, type ImportedCourse, type ImportedCourseV2 } from "./importedCourse";
 import type { FixedSlideSource } from "./fixedSlideMedia";
 import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, OPENMAIC_MEDIA_ARCHIVE_ADAPTER,
-  OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_POSTER_ARCHIVE_ADAPTER, OPENMAIC_SLIDER_ARCHIVE_ADAPTER, preserveCourseArchive, readCourseArchive, readCourseMediaArchive,
+  OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_POSTER_ARCHIVE_ADAPTER, OPENMAIC_SLIDER_ARCHIVE_ADAPTER, preserveCourseSource, readCourseArchive, readCourseMediaArchive,
   type CourseArchiveOriginal, type CourseArchivePick, type OpenMaicArchiveAdapter } from "./importedCourseArchive";
+import { OPENMAIC_PPTX_TEXT_ADAPTER, PPTX_COURSE_MAX_BYTES, isCoursePptx, prepareCoursePptx, readCoursePptx } from "./importedCoursePptx";
 import { validSliderProgress, type SliderProgress } from "./sliderActivity";
 
 export type PreparedCourseImport = { bytes: Uint8Array; fileName: string; sha256: string;
@@ -179,7 +180,7 @@ export async function saveCourseArchive(pick: CourseArchivePick): Promise<Stored
     if (await sha256(pick.bytes) !== pick.sha256) throw new Error("所选课包字节已变化，请重新选择。");
     return reopenStoredCourse(pinnedDocument(previous, previousId));
   }
-  const origin = await preserveCourseArchive(pick);
+  const origin = await preserveCourseSource(pick);
   const course = await archiveCandidate(origin, true);
   const requestId = await requestFor(course.provenance.adapter);
   return writeCourseCandidate(course, requestId, await documentRequestIdentity(requestId));
@@ -189,20 +190,51 @@ export async function reopenCourseImport(id: string): Promise<StoredCourseImport
   return reopenStoredCourse(pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: id }), id));
 }
 
+async function pptxCandidate(origin: CourseArchiveOriginal, execute: boolean) {
+  const { draft, jobId } = await readCoursePptx(origin, execute);
+  return candidate(draft, { ...origin, adapter: OPENMAIC_PPTX_TEXT_ADAPTER, job_id: jobId });
+}
+
+export async function saveCoursePptx(pick: CourseArchivePick,
+  checkpoint?: (phase: "original_confirmed" | "document_submitted") => void): Promise<StoredCourseImport> {
+  const checked = await prepareCoursePptx(pick.bytes, pick.fileName);
+  if (checked.sha256 !== pick.sha256) throw new Error("所选 PPTX 字节已变化，请重新选择。");
+  const origin = await preserveCourseSource(checked);
+  checkpoint?.("original_confirmed");
+  let submitted = false;
+  try {
+    const course = await pptxCandidate(origin, true);
+    const requestId = "course_import_" + await sha256(new TextEncoder().encode(JSON.stringify([
+      OPENMAIC_PPTX_TEXT_ADAPTER, origin.sha256, origin.file_name,
+    ])));
+    return await writeCourseCandidate(course, requestId, await documentRequestIdentity(requestId), () => {
+      submitted = true; checkpoint?.("document_submitted");
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "请检查运行诊断。";
+    throw new CourseImportFailure((submitted ? "PPTX 原件已保全；课程保存结果待核对。" : "PPTX 原件已保全；课程尚未保存。")
+      + reason, true, origin.source_id);
+  }
+}
+
 async function reopenStoredCourse(document: DocumentDto): Promise<StoredCourseImport> {
   const editor = object(document.editor_json), attrs = object(editor.attrs), stored = object(attrs.archeaxis_imported_course);
   const rawOrigin = object(stored.provenance);
   const adapter = rawOrigin.adapter;
+  const pptx = adapter === OPENMAIC_PPTX_TEXT_ADAPTER;
   const archive = adapter === OPENMAIC_ARCHIVE_ADAPTER || adapter === OPENMAIC_MEDIA_ARCHIVE_ADAPTER
     || adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER || adapter === OPENMAIC_POSTER_ARCHIVE_ADAPTER
     || adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER || adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER;
-  const manifest = archive ? null : provenance(rawOrigin);
-  const origin = manifest ?? sourceOrigin(rawOrigin, COURSE_ARCHIVE_MAX_BYTES);
+  const manifest = archive || pptx ? null : provenance(rawOrigin);
+  const origin = manifest ?? sourceOrigin(rawOrigin, pptx ? PPTX_COURSE_MAX_BYTES : COURSE_ARCHIVE_MAX_BYTES);
   if (document.source_id !== origin.source_id || document.source_revision !== origin.sha256) throw new Error("文档来源与课程原件不匹配。");
   let course: AnyImportedCourse;
   if (manifest) {
     const raw = await originalBytes(manifest.source_id, manifest.sha256, manifest.byte_length);
     course = candidate(manifest.adapter === "openmaic-manifest/v1" ? parseOpenMaicCourse(raw) : parseOpenMaicCourseV2(raw), manifest);
+  } else if (pptx) {
+    if (!isCoursePptx(origin.file_name)) throw new Error("原件不是可核对的 PowerPoint 文件。");
+    course = await pptxCandidate(origin, false);
   } else if (archive) {
     if (!isOpenMaicArchive(origin.file_name)) throw new Error("原件不是可核对的 OpenMAIC 课包。");
     course = await archiveCandidate(origin, false, adapter);

@@ -97,8 +97,8 @@ function base64(bytes: Uint8Array) {
   return btoa(chunks.join(""));
 }
 
-export async function preserveCourseArchive(pick: CourseArchivePick): Promise<CourseArchiveOriginal> {
-  if (await sha256(pick.bytes) !== pick.sha256) throw new Error("所选课包字节已变化，请重新选择。");
+export async function preserveCourseSource(pick: CourseArchivePick): Promise<CourseArchiveOriginal> {
+  if (await sha256(pick.bytes) !== pick.sha256) throw new Error("所选课程原件字节已变化，请重新选择。");
   const receipt = confirmedImport(await coreCommand("source_import", {
     body: { name: pick.fileName, content_base64: base64(pick.bytes) },
   }), pick.sha256);

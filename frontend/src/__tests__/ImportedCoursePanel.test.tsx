@@ -2,8 +2,12 @@ import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-const storage = vi.hoisted(() => ({ prepare: vi.fn(), save: vi.fn(), reopen: vi.fn(), call: vi.fn() }));
-vi.mock("../presentation/importedCourseStorage", () => ({ prepareCourseImport: storage.prepare, saveCourseImport: storage.save, reopenCourseImport: storage.reopen }));
+const storage = vi.hoisted(() => ({ prepare: vi.fn(), save: vi.fn(), savePptx: vi.fn(), reopen: vi.fn(), call: vi.fn(),
+  createEditable: vi.fn(), reopenEditable: vi.fn() }));
+vi.mock("../presentation/importedCourseStorage", () => ({ prepareCourseImport: storage.prepare, saveCourseImport: storage.save, saveCoursePptx: storage.savePptx, reopenCourseImport: storage.reopen }));
+vi.mock("../presentation/editablePptxCourse", () => ({ EDITABLE_PPTX_COURSE_TITLE_PREFIX: "可编辑 PPTX 课堂 · ",
+  createEditablePptxCourse: storage.createEditable, reopenEditablePptxCourse: storage.reopenEditable }));
+vi.mock("../components/EditablePptxCourseEditor", () => ({ default: () => <div>已打开幻灯片编辑器</div> }));
 vi.mock("../api/core", () => ({ coreCommand: storage.call }));
 import { ImportedCoursePanel } from "../components/ImportedCoursePanel";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
@@ -22,10 +26,32 @@ beforeEach(() => {
 async function select() {
   const file = new File([fixtureBytes()], "manifest.json", { type: "application/json" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => fixtureBytes().slice().buffer });
-  await userEvent.setup().upload(screen.getByLabelText("选择课程 manifest.json"), file);
+  await userEvent.setup().upload(screen.getByLabelText("选择课程文件"), file);
   await screen.findByRole("button", { name: "保全原件并保存课程候选" });
 }
 describe("optional external course import and reference practice", () => {
+  it("confirms PowerPoint before passing fixed bytes to the local course import", async () => {
+    render(<ImportedCoursePanel />);
+    const data = new Uint8Array([0x50, 0x4b, 3, 4, 5]);
+    const file = new File([data], "Course.PPTX", { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => data.slice().buffer });
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText("选择课程文件"), file);
+    const confirm = await screen.findByRole("button", { name: "保全原件并保存课程候选" });
+    expect(storage.savePptx).not.toHaveBeenCalled();
+    expect(storage.prepare).not.toHaveBeenCalled();
+    const parent = saved();
+    storage.savePptx.mockResolvedValue({ ...parent, course: { ...parent.course,
+      provenance: { adapter: "office-pptx-course/v1" } } });
+    await user.click(confirm);
+    expect(await screen.findByText(/候选已保存并读回核对/)).toBeInTheDocument();
+    expect(storage.savePptx).toHaveBeenCalledWith(
+      { bytes: data, fileName: "Course.PPTX", sha256: expect.stringMatching(/^[a-f0-9]{64}$/) }, expect.any(Function));
+    storage.createEditable.mockResolvedValue({ document: { document_id: "editable-doc" } });
+    await user.click(screen.getByRole("button", { name: "打开或创建 PPTX 编辑副本" }));
+    expect(await screen.findByText("已打开幻灯片编辑器")).toBeInTheDocument();
+    expect(storage.createEditable).toHaveBeenCalledWith(expect.objectContaining({ document: parent.document }));
+  });
   it("only writes after explicit preview confirmation, uses literal text, and does not record mastery", async () => {
     render(<ImportedCoursePanel />); await select();
     expect(storage.save).not.toHaveBeenCalled();
@@ -44,7 +70,7 @@ describe("optional external course import and reference practice", () => {
     render(<><ImportedCoursePanel /><DiagnosticConsole /></>);
     const file = new File(["{}"], "manifest.json", { type: "application/json" });
     Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode("{}").buffer });
-    await userEvent.setup().upload(screen.getByLabelText("选择课程 manifest.json"), file);
+    await userEvent.setup().upload(screen.getByLabelText("选择课程文件"), file);
     expect(await screen.findByRole("alert")).toHaveTextContent("请核对文件格式");
     expect(document.body.textContent).not.toContain("$.scenes[0].type");
     fireEvent.click(screen.getByRole("button", { name: "状态与诊断：课程导入错误详细信息" }));

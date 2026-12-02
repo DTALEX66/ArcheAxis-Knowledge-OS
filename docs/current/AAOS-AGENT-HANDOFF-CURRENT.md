@@ -4,7 +4,7 @@
 
 <a id="new-chat-prompt"></a>
 
-恢复前先查[最新累计包及 Obsidian 增量修复](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-obsidian-incremental-wikilink-refresh-20261202)、[上一候选的 Windows 实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-canvas-edge-native-ime-20261202)及[四端冷读、窗口和实体回退](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-canedge-candidate-cold-restore-window-20261202)，再沿活动指针确认现行执行条件。
+恢复前先查[最新累计包与可编辑 PowerPoint 课堂](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-editable-pptx-course-20261202)、[PowerPoint 导入与供体证据](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-pptx-text-course-import-20261202)、[Obsidian 命名块改接](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-obsidian-named-block-incremental-20261202)、[DeepTutor 复习绑定实装写入](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-deeptutor-feedback-review-native-write-20261202)及[四端冷读、窗口和实体回退](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-canedge-candidate-cold-restore-window-20261202)，再沿活动指针确认现行执行条件。
 
 ## 新会话可复制提示词
 
