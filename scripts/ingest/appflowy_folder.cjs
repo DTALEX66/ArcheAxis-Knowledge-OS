@@ -1,4 +1,4 @@
-// Read or rename a view in one historical Folder update using the offline Yjs v1 API.
+// Read a historical Folder update or apply one supported view edit through offline Yjs.
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -29,6 +29,19 @@ try {
       throw new Error("Select a named view in the original AppFlowy Folder");
     }
     view.set("name", name);
+    process.stdout.write(Buffer.from(Y.encodeStateAsUpdate(doc)));
+  } else if (action === "restore") {
+    const trash = structure instanceof Y.Map ? structure.get("trash") : null;
+    const views = structure instanceof Y.Map ? structure.get("views") : null;
+    const view = views instanceof Y.Map ? views.get(viewId) : null;
+    if (!(trash instanceof Y.Array) || !(view instanceof Y.Map) || view.get("id") !== viewId || name !== undefined) {
+      throw new Error("Select an existing view in the original AppFlowy Folder trash");
+    }
+    const matches = trash.toArray().flatMap((row, index) => row?.id === viewId ? [index] : []);
+    if (matches.length !== 1) {
+      throw new Error("The original AppFlowy Folder must contain exactly one matching trash entry");
+    }
+    trash.delete(matches[0], 1);
     process.stdout.write(Buffer.from(Y.encodeStateAsUpdate(doc)));
   } else if (action !== undefined) {
     throw new Error("Unknown AppFlowy Folder operation");

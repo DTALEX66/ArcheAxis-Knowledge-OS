@@ -356,10 +356,12 @@ ROUTES = {
             "application/vnd.ms-powerpoint",
         },
         "call": "path",
-        # A converted sheet is a durable transfer file, so this route may receive the area
-        # for it - but only for the media type listed here, the way the mail route does.
+        # Transfer files from these Office engines enter the existing container member flow.
         "member_dir_by_media": {
             "application/vnd.ms-excel": {"dir": "members", "kwarg": "member_dir"},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "dir": "members", "kwarg": "member_dir",
+            },
         },
         # this worker dispatches on the file suffix, so it needs a suffixed view
         "suffix_by_media": {
@@ -803,10 +805,27 @@ def execute(request, staging: Path, artifact_root: Path | None = None):
         raise Rejected("input changed during extraction", "AAK-HASH-001")
     check_deadline()
     encode = lambda value: json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    receipt = result["loss_receipt"]
+    loss_bytes = encode(receipt)
+    if (len(loss_bytes) > MAX_INPUT_BYTES
+            and request["capability"] == "subtitles.structure" and media_type == "text/vtt"):
+        # Cue source metadata is optional. Keep the former timing/text projection
+        # when the extra fields alone make its loss artifact too large.
+        omitted = False
+        for cue in receipt["params"]["worker_structure"]:
+            omitted |= cue.pop("source_cue_id", None) is not None
+            omitted |= cue.pop("cue_settings", None) is not None
+        if omitted:
+            receipt["loss_note"] = (
+                "cue timings kept; VTT inline tags and NOTE blocks omitted; cue IDs and layout settings "
+                "omitted to fit the loss artifact byte limit; header and STYLE/REGION not projected; "
+                "six named cue references decoded once; others remain encoded"
+            )
+            loss_bytes = encode(receipt)
     artifacts = [
         ("text", OUTPUT_SCHEMAS[0], "text/plain; charset=utf-8", result["text"].encode("utf-8")),
         ("document_structure", OUTPUT_SCHEMAS[1], "application/json", encode(result["structure"])),
-        ("loss_report", OUTPUT_SCHEMAS[2], "application/json", encode(result["loss_receipt"])),
+        ("loss_report", OUTPUT_SCHEMAS[2], "application/json", loss_bytes),
     ]
     # The staging reader below applies this same per-file bound. Reject every
     # deterministically oversized result before creating any new contract

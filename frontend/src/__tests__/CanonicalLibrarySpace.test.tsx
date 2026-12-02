@@ -9,6 +9,9 @@ import { assertCoreDto } from "../api/generated/core-contract";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { SpaceView } from "../spaces/SpaceView";
 import { ApiError } from "../api/client";
+import { CoreWorkingStateSession, type WorkingRead, type WorkingState } from "../presentation/coreWorkingState";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
+import { JOURNEY_NAMESPACE, JOURNEY_SCHEMA } from "../presentation/deepTutorJourney";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
@@ -95,6 +98,38 @@ describe("canonical content sample", () => {
         default: throw new Error(operation);
       }
     });
+  });
+  it("leaves DeepTutor scratch with its owning journal instead of retaining a reader draft after acknowledgement",async()=>{
+    const journeyId=`doc_req_${"b".repeat(64)}`;
+    const scratch:WorkingState["drafts"]={ [journeyId]:{base_version:7,editor_json:{type:"doc",content:[],attrs:{[JOURNEY_NAMESPACE]:{schema:JOURNEY_SCHEMA}}}} };
+    let server:WorkingRead={schema:"archeaxis.ui-working-state/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:1,
+      state:{drafts:scratch,opened_documents:[],active_document:null,page_id:null,pending_original:null},draft_digests:{[journeyId]:hash},
+      pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
+    const session=new CoreWorkingStateSession({read:async()=>structuredClone(server),write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
+    const dirty=vi.fn();
+    await session.load();
+    vi.stubGlobal("__TAURI__",{core:{invoke:vi.fn()}});
+    const reader=render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="reader" onDirtyChange={dirty}/></CoreWorkingStateProvider>);
+    try {
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      expect(session.getSnapshot().state.drafts[journeyId]).toEqual(scratch[journeyId]);
+      async function loadDrafts(drafts:WorkingState["drafts"]){
+        server={...server,state_revision:server.state_revision+1,state:{...server.state,drafts},
+          draft_digests:Object.fromEntries(Object.keys(drafts).map(id=>[id,hash]))};
+        await act(async()=>{await session.load();});
+      }
+      await loadDrafts({});
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      await loadDrafts(scratch);
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      await loadDrafts({});
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      act(()=>session.rememberDraft(doc.document_id,{...doc.editor_json,type:"doc"},doc.version));
+      expect(dirty).toHaveBeenLastCalledWith(true);
+    } finally {
+      reader.unmount();
+      vi.unstubAllGlobals();
+    }
   });
   it("SIMULATED: an opened reader exposes separate keyboard focus regions without changing the saved document",async()=>{
     render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={doc.document_id}/>);

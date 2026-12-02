@@ -38,11 +38,15 @@ export async function transcriptionProof(sourceId:string, revision:string|undefi
   const metadata=lossOutput.metadata as Record<string,unknown>|undefined;
   if (!metadata || metadata.kind!=="loss_report" || metadata.sha256!==await utf8Sha256(lossOutput.content)
     || metadata.byte_length!==new TextEncoder().encode(lossOutput.content).byteLength) throw new Error("transcription receipt digest mismatch");
-  const output=JSON.parse(lossOutput.content)?.params?.worker_output;
+  const params=JSON.parse(lossOutput.content)?.params;
+  const output=params?.worker_output;
   // The engine declares how far its own speech padding may push a measured cue past the
   // container duration. Only that declared window is accepted; an undeclared overflow or a
   // cue beyond it is still an invalid position, so this never becomes a blanket tolerance.
-  const declared=output?.loss_receipt?.params?.cue_duration_tolerance_ms;
+  const workerTolerance=output?.loss_receipt?.params?.cue_duration_tolerance_ms;
+  const declared=expectedKind==="video"
+    ? params?.asr?.params?.cue_duration_tolerance_ms??workerTolerance
+    : workerTolerance;
   const tolerance=Number.isSafeInteger(declared)&&declared>=0&&declared<=2000?declared:0;
   if (!output || !Number.isSafeInteger(output.duration_ms) || output.duration_ms<0 || !Array.isArray(output.cues)
     || output.cues.some((cue:any)=>!Number.isSafeInteger(cue.start_ms)||!Number.isSafeInteger(cue.end_ms)
@@ -52,8 +56,9 @@ export async function transcriptionProof(sourceId:string, revision:string|undefi
 export function TranscriptionCues({proof,onTimeSeek,onAnchor}:{proof:TranscriptionProof;onTimeSeek?:(seconds:number)=>void;onAnchor?:(anchor:AnchorDto)=>void}) {
   const [message,setMessage]=useState(""); const [busy,setBusy]=useState(false); const [page,setPage]=useState(0); const epoch=useRef(0);
   useEffect(()=>{epoch.current++;setMessage("");setBusy(false);setPage(0);return()=>{epoch.current++;};},[proof]);
+  const hasDuration=Number.isSafeInteger(proof.durationMs)&&proof.durationMs>0;
   async function cite(index:number) {
-    if(busy)return; const current=epoch.current; const cue=proof.cues[index];if(!cue)return;setBusy(true);
+    if(busy)return; const current=epoch.current; const cue=proof.cues[index];if(!cue||!hasDuration||cue.end_ms>proof.durationMs)return;setBusy(true);
     try {
       const checksum=await utf8Sha256(cue.text);if(current!==epoch.current)return;
       const anchor=await coreCommand<AnchorDto>("anchor_create",{source_id:proof.sourceId,body:{revision:proof.revision,
@@ -77,7 +82,11 @@ export function TranscriptionCues({proof,onTimeSeek,onAnchor}:{proof:Transcripti
         in plain text every time the panel opens. The panel's announce path is the message below, so a
         reopen never re-announces the same partial-coverage fact. */}
     {split&&split.status!=="complete"?<p>{describeSplit(split)}</p>:null}
-    {proof.cues.length?<><table className="data-table"><thead><tr><th>时间</th><th>转写文本</th><th>操作</th></tr></thead><tbody>{proof.cues.slice(page*30,(page+1)*30).map((cue,offset)=>{const index=page*30+offset;return <tr key={index}><td>{(cue.start_ms/1000).toFixed(3)}–{(cue.end_ms/1000).toFixed(3)} 秒{cue.end_ms>proof.durationMs?<span>（超出容器 {((cue.end_ms-proof.durationMs)/1000).toFixed(3)} 秒，按引擎声学填充保留）</span>:null}</td><td>{cue.text}</td><td>{onTimeSeek?<button onClick={()=>onTimeSeek(cue.start_ms/1000)}>定位到媒体时间</button>:null}<button disabled={busy} onClick={()=>void cite(index)}>引用时间段</button></td></tr>;})}</tbody></table>{proof.cues.length>30?<nav aria-label="转写时间段分页"><button disabled={page===0} onClick={()=>setPage(value=>value-1)}>上一组时间段</button><span>{page+1} / {Math.ceil(proof.cues.length/30)}</span><button disabled={(page+1)*30>=proof.cues.length} onClick={()=>setPage(value=>value+1)}>下一组时间段</button></nav>:null}</>:<p>没有通过时间范围校验的语音片段；原始文本与无法定位记录仍在损失回执，不能据此判断没有语音。</p>}
+    {proof.cues.length?<><table className="data-table"><thead><tr><th>时间</th><th>转写文本</th><th>操作</th></tr></thead><tbody>{proof.cues.slice(page*30,(page+1)*30).map((cue,offset)=>{const index=page*30+offset;
+      const outside=hasDuration&&cue.end_ms>proof.durationMs;
+      return <tr key={index}><td>{(cue.start_ms/1000).toFixed(3)}–{(cue.end_ms/1000).toFixed(3)} 秒{outside?<span>（超出容器 {((cue.end_ms-proof.durationMs)/1000).toFixed(3)} 秒，按引擎声学填充保留）</span>:null}</td><td>{cue.text}</td><td>{onTimeSeek&&hasDuration&&cue.start_ms<proof.durationMs?<button onClick={()=>onTimeSeek(cue.start_ms/1000)}>定位到媒体时间</button>:null}
+      {hasDuration&&!outside?<button disabled={busy} onClick={()=>void cite(index)}>引用时间段</button>
+        :<span>{outside?"结束时间超出媒体时长，无法建立固定时间引用。":"媒体时长未确认，暂无法建立固定时间引用。"}</span>}</td></tr>;})}</tbody></table>{proof.cues.length>30?<nav aria-label="转写时间段分页"><button disabled={page===0} onClick={()=>setPage(value=>value-1)}>上一组时间段</button><span>{page+1} / {Math.ceil(proof.cues.length/30)}</span><button disabled={(page+1)*30>=proof.cues.length} onClick={()=>setPage(value=>value+1)}>下一组时间段</button></nav>:null}</>:<p>没有通过时间范围校验的语音片段；原始文本与无法定位记录仍在损失回执，不能据此判断没有语音。</p>}
     {proof.pipeline?<section aria-label={Array.isArray(proof.pipeline.visual_results)?"独立视频帧识别结果":"转写定位状态"}>
       <p>处理状态：{processingStateLabel(proof.pipeline.pipeline_state??proof.pipeline.processing_status??proof.pipeline.alignment_status)}；未定位片段：{Array.isArray(proof.pipeline.alignment_issues)?proof.pipeline.alignment_issues.length:0}。</p>
       {Array.isArray(proof.pipeline.visual_results)?<><p>抽样帧描述与语音原文独立；请求时间近似，未覆盖区间没有视觉分析，不代表连续视频理解。</p><ul>{proof.pipeline.visual_results.map((entry:unknown,index:number)=>{const item=entry&&typeof entry==="object"?entry as Record<string,unknown>:{};return <li key={index}><p>帧 {index+1}：{processingStateLabel(item.state)}；请求时间 {typeof item.sampling_seek_requested_ms==="number"&&Number.isFinite(item.sampling_seek_requested_ms)?(Number(item.sampling_seek_requested_ms)/1000).toFixed(3):"未知"} 秒（近似）。</p>{typeof item.description==="string"?<p>{item.description}</p>:null}{item.state!=="succeeded"?<p>疑点：{frameReasonLabel(item.reason)}；可用语音原文仍保留。</p>:<p>模型描述仍需语义核验。</p>}</li>;})}</ul></>:null}

@@ -16,15 +16,28 @@ use serde_json::{Value, json};
 #[serde(deny_unknown_fields)]
 pub(crate) struct ExportQuery {
     format: String,
+    #[serde(default)]
+    include_bound_files: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PackageExportQuery {
+    version: Option<i64>,
 }
 
 pub(crate) async fn package_export(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    Query(query): Query<PackageExportQuery>,
 ) -> Response {
     crate::with_store(
         state,
-        move |conn| match archeaxis_domain::portable_document::export(conn, &id) {
+        move |conn| match archeaxis_domain::portable_document::export_version(
+            conn,
+            &id,
+            query.version,
+        ) {
             Ok(value) => Json(value).into_response(),
             Err(error) => failure(error),
         },
@@ -132,10 +145,18 @@ pub(crate) async fn export(
             "format must be markdown, obsidian or canvas",
         ));
     }
+    if query.include_bound_files && query.format == "obsidian" {
+        return failure(document::Error::Invalid("bound files require markdown or canvas format"));
+    }
     crate::with_store(state, move |conn| {
         let snapshot = match document::read(conn,&id,None) {Ok(value)=>value,Err(error)=>return failure(error)};
         if query.format=="canvas" {
-            return match archeaxis_domain::canvas_export::export(conn,&snapshot) {
+            let export = if query.include_bound_files {
+                archeaxis_domain::canvas_export::export_with_bound_files
+            } else {
+                archeaxis_domain::canvas_export::export
+            };
+            return match export(conn,&snapshot) {
                 Ok(value)=>Json(value).into_response(),Err(error)=>failure(error),
             };
         }
@@ -179,7 +200,14 @@ pub(crate) async fn export(
             let references: Vec<Value> = expression["nodes"].as_array().map(|nodes| nodes.iter().filter_map(|node| node.get("media").filter(|media| !media.is_null()).cloned()).collect()).unwrap_or_default();
             manifest["expression_export"] = json!({"document_id":id,"version":manifest["document"]["version"],"content_sha256":manifest["document"]["content_sha256"],"media_packaging":"reference_only","media_references":references,"engine_execution":"NOT_EXECUTED"});
         }
-        Json(json!({"document_id":id,"version":manifest["document"]["version"],"format":query.format,"source_revision":manifest["document"]["source_revision"],"projection_sha256":projection_sha256,"files":[{"path":"document.md","media_type":"text/markdown","content":markdown},{"path":"manifest.json","media_type":"application/json","content":serde_json::to_string_pretty(&manifest).unwrap()}]})).into_response()
+        let resources = query.include_bound_files.then(|| {
+            archeaxis_domain::markdown_export::include_attachments(conn, &snapshot, projection, &mut manifest)
+        });
+        let mut exported = json!({"document_id":id,"version":manifest["document"]["version"],"format":query.format,"source_revision":manifest["document"]["source_revision"],"projection_sha256":projection_sha256,"files":[{"path":"document.md","media_type":"text/markdown","content":markdown},{"path":"manifest.json","media_type":"application/json","content":serde_json::to_string_pretty(&manifest).unwrap()}]});
+        if let Some(resources) = resources {
+            exported["resources"] = resources;
+        }
+        Json(exported).into_response()
     }).await
 }
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 from datetime import date, datetime
 import json
 import ntpath
@@ -563,8 +564,121 @@ def updated_note(call, bundle, members, objects, note_id, version):
             "block_id": blocks[i]["id"], "member_sha256": digest(updated)}
 
 
-def export_bundle(call, document, destination, note=None, version=None):
-    if (note is None) != (version is None):
+def json_member_bounds(source, path):
+    """Locate a value in an already validated JSON object."""
+    decoder = json.JSONDecoder()
+    whitespace = re.compile(r"[ \t\r\n]*")
+
+    def token(offset):
+        return whitespace.match(source, offset).end()
+
+    cursor = token(0)
+    for wanted in path:
+        if source[cursor] != "{":
+            raise ValueError("selected AnyBlock JSON field is not in an object")
+        cursor = token(cursor + 1)
+        while source[cursor] != "}":
+            name, after = decoder.raw_decode(source, cursor)
+            start = token(token(after) + 1)
+            _, end = decoder.raw_decode(source, start)
+            if name == wanted:
+                cursor = start
+                break
+            cursor = token(end)
+            if source[cursor] == ",":
+                cursor = token(cursor + 1)
+        else:
+            raise ValueError("selected AnyBlock JSON field is absent")
+    return start, end
+
+
+def patch_option_tokens(raw, spelling, old, new, ids):
+    source = raw.decode("utf-8")
+    offset = int(source.startswith("\ufeff"))
+    body = source[offset:]
+    fields = [
+        (("properties", spelling), [old], [new]),
+        (("option_ids", spelling), [old, ids[old]], [new, ids[new]]),
+    ]
+    edits = []
+    for path, before, after in fields:
+        start, end = json_member_bounds(body, path)
+        tokens = list(re.finditer(r'"(?:[^"\\]|\\.)*"', body[start:end]))
+        if [json.loads(token[0]) for token in tokens] != before:
+            raise ValueError("the saved AnyBlock option tokens do not match the pinned source")
+        for token, value in zip(tokens, after, strict=True):
+            edits.append((offset + start + token.start(), offset + start + token.end(),
+                          json.dumps(value, ensure_ascii=False)))
+    for start, end, replacement in sorted(edits, reverse=True):
+        source = source[:start] + replacement + source[end:]
+    return source.encode("utf-8")
+
+
+def selected_option(call, bundle, members, dictionary, objects, note, property_id, version):
+    if not identity(note) or not identity(property_id) or type(version) is not int or version < 2:
+        raise ValueError("choose an existing note, property and edited collection version")
+    route = DOCUMENTS + "/" + quote(bundle["document_id"], safe="") + "/versions/"
+    edited = call("GET", route + str(version))
+    if edited["version"] != version or any(edited[key] != bundle[key] for key in
+                                           ("document_id", "title", "source_id", "source_revision")):
+        raise ValueError("the selected collection changed its imported identity")
+    expected = bundle["editor_json"]
+    restored = deepcopy(edited["editor_json"])
+    old_collection = expected["attrs"]["archeaxis_collection"]
+    new_records = restored["attrs"]["archeaxis_collection"]["records"]
+    [old_record] = [record for record in old_collection["records"] if record["record_id"] == note]
+    [new_record] = [record for record in new_records if record["record_id"] == note]
+    old = old_record["values"][property_id]
+    new = new_record["values"][property_id]
+    new_record["values"][property_id] = old
+    if restored != expected:
+        raise ValueError("edit exactly one selected AnyBlock collection cell")
+
+    path, native = objects[note]
+    reference = old_record["reference"]
+    marker = expected["attrs"]["anyblock_bundle"]
+    original = call("GET", DOCUMENTS + "/" + quote(reference["document_id"], safe="") + "/versions/1")
+    note_marker = original["editor_json"]["attrs"]["anyblock_note"]
+    member = next(row for row in marker["members"] if row["path"] == path)
+    if (document_ref(original) != reference or original["version"] != 1
+            or note_marker["object_id"] != note or note_marker["path"] != path
+            or note_marker["bundle_sha256"] != marker["bundle_sha256"]
+            or original["source_id"] != member["source_id"] or original["source_revision"] != member["sha256"]):
+        raise ValueError("the selected row does not identify its pinned native object")
+    by_key, by_spelling = definitions(dictionary)
+    entry = by_key[property_id]
+    if entry["format"] != "select" or entry.get("readonly") is True:
+        raise ValueError("choose an editable native AnyBlock single-choice property")
+    keys = native.get("property_internal_keys", {})
+    values = native["properties"]
+    matching = [spelling for spelling in values
+                if (by_key.get(keys.get(spelling, spelling)) or by_spelling.get(keys.get(spelling, spelling))) == entry]
+    if len(matching) != 1:
+        raise ValueError("the native property must resolve to exactly one object field")
+    spelling = matching[0]
+    ids = select_options(entry)
+    if (not isinstance(old, str) or not isinstance(new, str) or old == new
+            or old not in ids or new not in ids or values[spelling] != [old]
+            or native.get("option_ids", {}).get(spelling) != {old: ids[old]}):
+        raise ValueError("the native value must change to a different defined choice with a pinned option ID")
+    patched = patch_option_tokens(members[path], spelling, old, new, ids)
+    if len(patched) > MAX_MEMBER or sum(map(len, members.values())) - len(members[path]) + len(patched) > MAX_BUNDLE:
+        raise ValueError("edited AnyBlock member exceeds the import limits")
+    members[path] = patched
+    expected_native = deepcopy(native)
+    expected_native["properties"][spelling] = [new]
+    expected_native["option_ids"][spelling] = {new: ids[new]}
+    if native_json(members, path) != expected_native:
+        raise ValueError("the edited AnyBlock option did not round-trip against its source object")
+    return {"note": note, "member": path, "property_id": property_id, "collection_version": version,
+            "previous_option_id": ids[old], "selected_option_id": ids[new], "member_sha256": digest(patched)}
+
+
+def export_bundle(call, document, destination, note=None, version=None, *, property_id=None, collection_version=None):
+    if property_id is not None or collection_version is not None:
+        if note is None or property_id is None or collection_version is None or version is not None:
+            raise ValueError("select --note, --property and --collection-version together")
+    elif (note is None) != (version is None):
         raise ValueError("select both --note and --version for edited export")
     saved = call("GET", DOCUMENTS + "/" + quote(document, safe="") + "/versions/1")
     marker = saved["editor_json"].get("attrs", {}).get("anyblock_bundle", {})
@@ -586,14 +700,21 @@ def export_bundle(call, document, destination, note=None, version=None):
         if not 0 < len(raw) <= MAX_MEMBER or total > MAX_BUNDLE:
             raise ValueError("saved AnyBlock member exceeds the supported byte budget")
         members[row["path"]] = raw
-    _, _, objects, _ = object_models(members)
-    edit = updated_note(call, saved, members, objects, note, version) if note is not None else {}
+    _, dictionary, objects, _ = object_models(members)
+    if property_id is not None:
+        edit = selected_option(call, saved, members, dictionary, objects, note, property_id, collection_version)
+    else:
+        edit = updated_note(call, saved, members, objects, note, version) if note is not None else {}
     write_bundle(destination, members)
     if edit:
         output_manifest = [{"path": name, "sha256": digest(members[name])} for name in sorted(members)]
+        losses = LOSSES if property_id is None else LOSSES[:3] + (
+            "Only the selected native single-choice value and its corresponding option name and ID are changed.",
+        )
         return {"schema": SCHEMA, "document_id": document, "version": 1,
                 "source_bundle_sha256": marker["bundle_sha256"], "returned_bundle_sha256": manifest_digest(output_manifest),
-                "direction": "selected_note_revision", "losses": LOSSES, **edit}
+                "direction": "selected_collection_choice" if property_id is not None else "selected_note_revision",
+                "losses": losses, **edit}
     return {**marker, "document_id": document, "version": 1,
             "direction": "original_bundle_reconstruction", "losses": LOSSES}
 
@@ -608,6 +729,8 @@ def main(argv=None, *, session=None):
     outgoing.add_argument("--document", required=True, help="AnyBlock bundle collection ID")
     outgoing.add_argument("--note", help="native object ID of the selected imported note")
     outgoing.add_argument("--version", type=int, help="saved AAOS version of the selected note")
+    outgoing.add_argument("--property", help="native internal key of an editable single-choice property")
+    outgoing.add_argument("--collection-version", type=int, help="AAOS collection version for property return")
     outgoing.add_argument("--output", required=True, type=Path, help="new output directory")
     args = cli.parse_args(argv)
     if not args.core:
@@ -621,7 +744,8 @@ def main(argv=None, *, session=None):
 
     try:
         result = (import_bundle(call, args.directory) if args.action == "import" else
-                  export_bundle(call, args.document, args.output, args.note, args.version))
+                  export_bundle(call, args.document, args.output, args.note, args.version,
+                                property_id=args.property, collection_version=args.collection_version))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
         print(str(error), file=sys.stderr)
         return 1

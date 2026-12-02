@@ -93,5 +93,7 @@ def test_edited_return_keeps_other_members_and_link_destinations(tmp_path):
     exchange.export_archive(call, identifier, 1, first)
     assert first.read_bytes() == archive.read_bytes()
     text["text"] = text["text"].replace("uploads/a/", "uploads/b/")
-    with pytest.raises(ValueError, match="preserves original link destinations"):
-        exchange.export_archive(call, identifier, 2, tmp_path / "refused.zip")
+    refused = tmp_path / "refused.zip"
+    with pytest.raises(ValueError, match="change only one unambiguous inline Outline image destination"):
+        exchange.export_archive(call, identifier, 2, refused)
+    assert not refused.exists()

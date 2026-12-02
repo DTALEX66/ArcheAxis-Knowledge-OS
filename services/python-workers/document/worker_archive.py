@@ -219,16 +219,20 @@ def _read_declared_member(container, info) -> bytes:
     return bytes(payload)
 
 
-def _finder_metadata(container, info, names):
+def _zip_counterpart_facts(name, file_names):
+    folder, separator, leaf = name.removeprefix("__MACOSX/").rpartition("/")
+    if file_names is None or not leaf.startswith("._") or len(leaf) == 2:
+        return {}
+    path = folder + separator + leaf[2:]
+    return {"counterpart_path": path, "counterpart_file_present": path in file_names}
+
+
+def _finder_metadata(container, info, file_names):
     """Identify Finder records by name and header, paired to their file when applicable."""
     leaf = info.filename.rsplit("/", 1)[-1]
     if leaf == ".DS_Store":
         kind, header = "finder_store", b"\x00\x00\x00\x01Bud1"
-    elif leaf.startswith("._") and len(leaf) > 2:
-        relative = info.filename.removeprefix("__MACOSX/")
-        folder, sep, _ = relative.rpartition("/")
-        if folder + sep + leaf[2:] not in names:
-            return None
+    elif _zip_counterpart_facts(info.filename, file_names).get("counterpart_file_present"):
         kind, header = "appledouble_v2", b"\x00\x05\x16\x07\x00\x02\x00\x00"
     else:
         return None
@@ -241,7 +245,7 @@ def _finder_metadata(container, info, names):
     return None
 
 
-def _extract_members(members, container, out_dir: Path | None, *, finder_records=None) -> tuple[list[dict], list[str]]:
+def _extract_members(members, container, out_dir: Path | None, *, finder_records=None, zip_file_names=None) -> tuple[list[dict], list[str]]:
     """Write the members the Core may import, and declare each one by digest.
 
     The worker cannot enqueue anything (it holds no database handle), so it does the
@@ -259,7 +263,6 @@ def _extract_members(members, container, out_dir: Path | None, *, finder_records
     reserved_bytes = 0
     attempts = 0
     files = [info for info in members if not info.is_dir()]
-    names = {info.filename.rstrip("/") for info in members} if finder_records is not None else set()
     for index, info in enumerate(files, start=1):
         if attempts >= MEMBER_JOB_CAP:
             problems.append(
@@ -270,7 +273,7 @@ def _extract_members(members, container, out_dir: Path | None, *, finder_records
             problems.append(f"member {info.filename!r} has an invalid declared size")
             continue
         if finder_records is not None and index <= MEMBER_CAP and not (info.flag_bits & 0x1):
-            kind = _finder_metadata(container, info, names)
+            kind = _finder_metadata(container, info, zip_file_names)
             if kind:
                 finder_records.append({"name": info.filename, "kind": kind})
                 continue
@@ -596,6 +599,9 @@ def extract(path: str, member_dir: Path | None = None, *, media_type: str | None
     try:
         with (_TarContainer(path) if jex else _open_container(path)) as container:
             members = container.infolist()
+            zip_file_names = None
+            if not anki and isinstance(container, zipfile.ZipFile):
+                zip_file_names = {info.filename for info in members if not info.is_dir()}
             listing = [
                 (
                     info.filename,
@@ -613,7 +619,8 @@ def extract(path: str, member_dir: Path | None = None, *, media_type: str | None
             else:
                 extracted, extraction_problems = _extract_members(
                     members, container, member_dir,
-                    finder_records=finder_records if isinstance(container, zipfile.ZipFile) else None,
+                    finder_records=finder_records if zip_file_names is not None else None,
+                    zip_file_names=zip_file_names,
                 )
             if jex:
                 note_text, graph, jex_losses = _joplin_projection(container, members, extracted)
@@ -651,7 +658,7 @@ def extract(path: str, member_dir: Path | None = None, *, media_type: str | None
     if jex:
         losses.extend(jex_losses)
     if anki:
-        losses.append("Deck options, card styling and template bodies are retained in the original package only.")
+        losses.append("Deck options remain in the original package. Template markup and CSS are projected as inert source text.")
         history = graph["source_review_history"]
         if not history["available"]:
             losses.append("The source collection has no review history table.")
@@ -705,6 +712,7 @@ def extract(path: str, member_dir: Path | None = None, *, media_type: str | None
                         "compressed_size": compressed,
                         "compression": COMPRESSION_NAMES.get(code, f"unknown({code})"),
                         "directory": is_dir,
+                        **_zip_counterpart_facts(name, zip_file_names),
                     }
                     for name, size, compressed, code, is_dir in listing[:MEMBER_CAP]
                 ],

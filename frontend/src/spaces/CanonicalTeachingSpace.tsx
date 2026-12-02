@@ -13,7 +13,7 @@ import { coreFailureReason } from "../presentation/labels";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import { TeachingStageWorkspace } from "../components/TeachingStageWorkspace";
 import { ExternalPracticeActions } from "../components/ExternalPracticeActions";
-import { practiceActions,practiceDraft,teachingParents as parents,teachingParentRequired,usableTeachingSource,type PracticeAction } from "../presentation/externalPractice";
+import { practiceActions,practiceDraft,practicePreparationEditor,teachingParents as parents,teachingParentRequired,usableTeachingSource,type PracticeAction } from "../presentation/externalPractice";
 import { CanonicalLearningSpace } from "./CanonicalLearningSpace";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
@@ -27,7 +27,6 @@ import "./stitch-teaching.css";
 type Kind = TeachingRecord["kind"];
 type Knowledge = { knowledge_id: string; head: string };
 type Course = { manifest_id: string; title: string; stale: boolean };
-type PreparationEditor = {type:"doc";content:{type:"paragraph";attrs:{block_id:string};content?:{type:"text";text:string}[]}[]};
 type PreparationAttempt = NonNullable<TeachingDraft["preparation_attempt"]>;
 const pages = [ ["08", "教学需求"], ["09", "表达方案"], ["10", "交付与版本"], ["11", "练习 / Teach-back"], ["12", "反馈与修订"], ["16", "人工交换"] ] as const;
 const kinds: Record<string, Kind[]> = { "08": ["observation", "requirement"], "09": ["proposal"], "10": ["delivery"], "11": ["teach_back"], "12": ["feedback", "revision"], "16": [] };
@@ -164,7 +163,13 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey}:Teach
     try{const catalog=object(await coreCommand("course_list",{}));if(!Array.isArray(catalog.items))throw new Error("invalid course catalog");
       const rows=catalog.items.map(object);if(rows.some(row=>typeof row.manifest_id!=="string"||typeof row.title!=="string"||typeof row.stale!=="boolean"))throw new Error("invalid course catalog identity");
       if(request===epoch.current){setCourses(rows as Course[]);setCourseMessage("已读取可选课程；选择后仍核对固定知识绑定。");}}
-    catch{if(request===epoch.current){setCourses([]);setCourseMessage("可选课程暂时无法读取；原知识和文字草稿保留，仍可保存无课程的实践记录。");}}
+    catch {
+      if (request === epoch.current) {
+        const failureMessage = "可选课程暂时无法读取；原知识和文字草稿保留，仍可保存无课程的实践记录。";
+        setCourses([]);
+        setCourseMessage(failureMessage);
+      }
+    }
   });}
   async function chooseCourse(id:string) {if(pending||lock.current)return;setAssessmentId(null);setItemKey(null);if(!id){setCourseId(null);return;}await run(async request=>{const saved=object(await coreCommand("course_get",{course_id:id})),manifest=object(saved.manifest);if(saved.stale!==false||manifest.manifest_id!==id||!Array.isArray(saved.bindings)||!Array.isArray(manifest.artifacts))throw new Error("invalid course binding");const bindings=saved.bindings.map(object);if(!knowledge||!bindings.some(row=>row.knowledge_id===knowledge.knowledge_id&&row.knowledge_version===knowledge.knowledge_id))throw new Error("course is bound to different knowledge");const artifact=manifest.artifacts.map(object).find(row=>row.artifact_type==="lesson"&&row.renderer==="native-lesson");if(!artifact||typeof artifact.artifact_id!=="string")throw new Error("no native lesson");if(request===epoch.current){setCourseId(id);setItemKey(`course:${id}:artifact:${artifact.artifact_id}`);note("课程与知识版本已核对。尚未声明学习成绩。");}});}
   async function readAssessment() {if(!itemKey)return;await run(async request=>{const saved=object(await coreCommand("assessment_get",{item_key:itemKey}));if(typeof saved.assessment_id!=="string"||saved.knowledge_id!==knowledge?.knowledge_id||saved.knowledge_version!==knowledge?.knowledge_id)throw new Error("assessment knowledge mismatch");if(request===epoch.current){setAssessmentId(saved.assessment_id);note("已读取真实学习问题身份；Teach-back记录仍不计分。");}});}
@@ -194,7 +199,7 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey}:Teach
   }
   async function savePreparationDocument() {
     await run(async request=>{
-      const editor_json:PreparationEditor={type:"doc",content:draft.content.split("\n").map(text=>({type:"paragraph",attrs:{block_id:crypto.randomUUID()},...(text?{content:[{type:"text" as const,text}]}:{})}))};
+      const editor_json=practicePreparationEditor(draft.content);
       const currentSnapshot=JSON.stringify({purpose:draft.purpose,content:draft.content});
       const attempt:PreparationAttempt=preparationAttempt.current??(preparation
         ?{operation:"document_draft",payload:{document_id:preparation.document_id,body:{expected_version:preparation.version,editor_json}},snapshot:currentSnapshot,persistedPurpose:savedPreparation?JSON.parse(savedPreparation).purpose:"",expectedTitle:preparation.title}

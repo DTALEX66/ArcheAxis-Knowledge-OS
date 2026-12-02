@@ -10,6 +10,14 @@ export type PendingReview = UiWorkingStatePendingReview;
 export type PendingMachine = UiWorkingStatePendingMachine;
 export type LearningDraft = UiWorkingStateLearningDraft;
 export type TeachingDraft = UiWorkingStateTeachingDraft;
+
+/** A journal entry can also remember an unchanged, already saved preparation. */
+export function teachingDraftNeedsProtection(draft: TeachingDraft): boolean {
+  const { purpose, content } = draft.form;
+  return !draft.preparation || Boolean(draft.pending_record || draft.preparation_attempt)
+    || draft.saved_preparation !== JSON.stringify({ purpose, content });
+}
+
 type PreparationAttempt = NonNullable<TeachingDraft["preparation_attempt"]>;
 type PreparationFinish = {key:string;attempt:PreparationAttempt;preparation:NonNullable<TeachingDraft["preparation"]>;saved:string;original:TeachingDraft;remove:boolean};
 function applyPreparationFinish(state:WorkingState,finish:PreparationFinish):void {

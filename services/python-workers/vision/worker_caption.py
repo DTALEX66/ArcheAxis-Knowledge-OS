@@ -30,6 +30,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -228,6 +229,24 @@ def _call(endpoint: dict, model: str, encoded: str, timeout_s: int, *, receipt: 
     return text
 
 
+class CaptionError(RuntimeError):
+    """A safe local-model failure category. Never persist provider text in the job."""
+
+    def __init__(self, code: str, message: str, *, http_status: int | None = None):
+        super().__init__(message)
+        self.code = code
+        self.http_status = http_status
+
+
+def _connection_failure(error: BaseException) -> CaptionError:
+    reason = error.reason if isinstance(error, urllib.error.URLError) else error
+    if isinstance(reason, TimeoutError):
+        return CaptionError("transport_timeout", "Local vision transport timed out")
+    if isinstance(reason, ConnectionError):
+        return CaptionError("transport_connection", "Local vision connection was interrupted")
+    return CaptionError("transport_failed", "Local vision transport failed")
+
+
 def describe(image: Path, model: str | None = None, timeout_s: int = 300, *, require_identity: bool = False, endpoint_override: dict | None = None) -> dict:
     if not image.is_file():
         raise ValueError(f"input image not found: {image}")
@@ -245,22 +264,28 @@ def describe(image: Path, model: str | None = None, timeout_s: int = 300, *, req
         raise ValueError(f"unsupported image extension: {image.suffix}")
 
     endpoint = endpoint_override if endpoint_override is not None else _endpoint()
+    if endpoint.get("protocol") not in {"openai", "ollama"}:
+        raise CaptionError("protocol_refused", "Unsupported local vision protocol")
     model = model or endpoint["model"]
     encoded = base64.b64encode(image.read_bytes()).decode("ascii")
     started = time.monotonic()
     trace = {"mime": mime}
     try:
         description = _call(endpoint, model, encoded, timeout_s, receipt=trace)
-    except urllib.error.URLError as exc:
-        raise RuntimeError(
-            f"vision model call failed at {endpoint['base']} ({endpoint['protocol']}): {exc}") from exc
+    except urllib.error.HTTPError as exc:
+        raise CaptionError("http_response", "Local vision provider returned an HTTP error",
+                           http_status=exc.code) from exc
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+        raise _connection_failure(exc) from exc
+    except (HTTPException, ValueError, TypeError, AttributeError, IndexError, KeyError) as exc:
+        raise CaptionError("protocol_refused", "Local vision request or response violated the protocol") from exc
     except Exception as exc:  # noqa: BLE001
-        raise RuntimeError(f"vision model call failed: {exc}") from exc
+        raise CaptionError("caption_failed", "Local vision call failed") from exc
     elapsed_s = round(time.monotonic() - started, 2)
     if not description:
-        raise RuntimeError("vision model returned an empty description")
+        raise CaptionError("response_empty", "Vision model returned an empty description")
     if require_identity and (not isinstance(trace.get("actual_model"), str) or not trace["actual_model"].strip() or trace.get("finish_reason") not in {"stop", "length"}):
-        raise RuntimeError("Vision actual model/finish identity unverified")
+        raise CaptionError("response_identity_unverified", "Vision actual model/finish identity unverified")
     if require_identity:
         trace["completion_state"] = "complete" if trace["finish_reason"] == "stop" else "partial"
     return {

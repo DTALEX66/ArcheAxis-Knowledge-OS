@@ -1,7 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { coreCommand } from "../api/core";
 import { ApiError } from "../api/client";
-import type { DocumentDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
+import { assertCoreDto, type DocumentDto, type DocumentRelationsDto, type ObjectReferenceDto, type OriginalDto, type SourceDto } from "../api/generated/core-contract";
 import type { PendingOriginal, WorkingState } from "./coreWorkingState";
 import { documentRequestIdentity } from "./documentRequestIdentity";
 import { object, sameValue, sha256 } from "./exchangeProof";
@@ -107,6 +107,41 @@ export function mappedCanvasTexts(canvas: CanvasSource, source: Pick<SourceDto, 
   if (texts.size !== expected.size) refuse("画布原文本节点没有完整映射；未使用旧文本补齐。");
   return texts;
 }
+/** File node IDs and paths come from the already verified original Canvas. */
+export async function canvasFileTargets(canvas: CanvasSource, document: DocumentDto) {
+  const result = new Map<string, ObjectReferenceDto>();
+  const revision = document.source_revision;
+  const metadata = (document.editor_json as JSONContent | null)?.attrs?.archeaxis_relations;
+  if (!revision || !metadata) return result;
+  let envelope: DocumentRelationsDto;
+  try {
+    envelope = assertCoreDto<DocumentRelationsDto>("DocumentRelationsDto", metadata);
+  } catch {
+    return result;
+  }
+  const relations = new Map(envelope.relations.map(relation => [relation.id, relation]));
+  if (relations.size !== envelope.relations.length || relations.size > 256) return result;
+  const labels = new Set(envelope.relations.map(relation => relation.label));
+  await Promise.all(canvas.nodes.map(async node => {
+    if (node.type !== "file" || typeof node.file !== "string") return;
+    const path = node.file;
+    if (/[\\:\0?%]/.test(path) || path.split("/").some(part => !part || part === "." || part === "..")) return;
+    const isNote = /\.(md|markdown)$/i.test(path);
+    const subpath = node.subpath;
+    if (subpath !== undefined && (!isNote || typeof subpath !== "string" || !subpath.startsWith("#") || !subpath.replace(/^#\^?/u, "").trim())) return;
+    const fragmentLabel = subpath === undefined ? "" : `${subpath} (human-selected block)`;
+    const label = `Original CAS ${revision} · Canvas file: ${path}${fragmentLabel}`;
+    if (!labels.has(label)) return;
+    const encoded = new TextEncoder().encode(JSON.stringify([revision, node.id]));
+    const relation = relations.get(`canvas_file_${await sha256(encoded)}`);
+    if (relation?.kind !== "related" || relation.label !== label || relation.presentation !== undefined) return;
+    const target = relation.target;
+    if (isNote && target.kind === "document" && Number.isSafeInteger(target.version) && Boolean(target.block_id) === (subpath !== undefined)) result.set(node.id, target);
+    if (!isNote && target.kind === "source") result.set(node.id, target);
+  }));
+  return result;
+}
+
 export async function prepareCanvasDocument(source: SourceDto, original: OriginalDto, bytes: Uint8Array): Promise<OriginalNoteAttempt> {
   const canvas = await verifiedCanvas(source, original, bytes), request = `canvas_${crypto.randomUUID()}`;
   const editor: PendingOriginal["editor_json"] = { type: "doc", attrs: { archeaxis_canvas_document: marker(source) }, content: canvas.nodes.filter(n => n.type === "text").map(node => ({ type: "paragraph", attrs: { block_id: crypto.randomUUID(), canvas_node_id: node.id }, content: node.text ? [{ type: "text", text: node.text as string }] : [] })) };

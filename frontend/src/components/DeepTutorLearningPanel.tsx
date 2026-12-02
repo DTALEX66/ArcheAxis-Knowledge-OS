@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import type { DocumentDto } from "../api/generated/core-contract";
-import { DeepTutorJourneySession, journeyEditor, journeyRecoveryCopy, parseJourney, snapshot, type JourneyAction } from "../presentation/deepTutorJourney";
+import { coreCommand } from "../api/core";
+import type { DocumentDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
+import { DeepTutorJourneySession, journeyEditor, journeyRecoveryCopy, parseJourney, snapshot, type JourneyAction, type PracticeSourceSelection } from "../presentation/deepTutorJourney";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { downloadBytes, object, sameValue } from "../presentation/exchangeProof";
+import { failureMessage } from "../presentation/labels";
+
+function practiceFormat(name:string):PracticeSourceSelection["format"]|undefined {
+  const extension=name.split(".").pop()?.toLowerCase();
+  if (extension==="json" || extension==="csv" || extension==="tsv") return extension;
+}
 
 /** Model answer options may arrive as a keyed object or as an ordered list. The human
     review control has to show every option in both shapes; a silent empty select would
@@ -27,6 +34,8 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
   const [cancelling,setCancelling] = useState(false),[cancelMessage,setCancelMessage] = useState("");
   const [failure,setFailure] = useState<unknown>(),[dirty,setDirty] = useState(false);
   const [materialConsent,setMaterialConsent] = useState(false),[questionConsent,setQuestionConsent] = useState(false),[reviewed,setReviewed] = useState(false);
+  const [practiceSources,setPracticeSources]=useState<SourceDto[]>([]),[practiceSourceId,setPracticeSourceId]=useState("");
+  const [practiceRow,setPracticeRow]=useState("1"),[sourceReading,setSourceReading]=useState(false),[sourceMessage,setSourceMessage]=useState("");
   const [,redraw] = useState(0);
   const lock = useRef(false),epoch = useRef(0),dirtyRef = useRef(false),latest = useRef(session);
   latest.current = session; dirtyRef.current = dirty;
@@ -50,6 +59,7 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
     const current=++epoch.current;
     lock.current=false;setBusy(false);setReady(false);setInitialReading(false);setMaterialConsent(false);setQuestionConsent(false);setReviewed(false);setDirty(false);setMessage("");setFailure(undefined);
     setCancelling(false);setCancelMessage("");
+    setPracticeSources([]);setPracticeSourceId("");setPracticeRow("1");setSourceReading(false);setSourceMessage("");
     if(!identity || identity.recovery_requires_confirmation){setSession(null);return;}
     setInitialReading(true);
     const next:DeepTutorJourneySession=new DeepTutorJourneySession(snapshot(document),identity,undefined,async(id,editor,baseVersion)=>{
@@ -116,7 +126,23 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
     if(!session)return;
     if(kind==="material_grant"&&!materialConsent || kind==="question_grant"&&!questionConsent || kind==="accept"&&!reviewed)return;
     if(kind==="generate")setCancelMessage("");
-    void run(()=>session.act(kind,kind==="material_grant"?"本人明确允许 DeepTutor 使用所示材料固定版本进行本地出题与练习。":kind==="question_grant"?"本人明确允许 DeepTutor 使用所示已接纳题目固定版本进行本地评分。":""));
+    const questionBasis=session.value.candidate?"已接纳题目":"导入题目";
+    void run(()=>session.act(kind,kind==="material_grant"?"本人明确允许 DeepTutor 使用所示材料固定版本进行本地出题与练习。":kind==="question_grant"?`本人明确允许 DeepTutor 使用所示${questionBasis}固定版本进行本地评分。`:""));
+  }
+  async function readPracticeSources(){
+    const current=epoch.current;
+    setSourceReading(true);setSourceMessage("");
+    try {
+      const {sources}=await coreCommand<SourcesListDto>("sources_list");
+      if(current!==epoch.current)return;
+      const supported=sources.filter(source=>practiceFormat(source.original_name));
+      setPracticeSources(supported);
+      if(!supported.length)setSourceMessage("当前没有已导入的 JSON、CSV 或 TSV 题库原件。");
+    } catch(error) {
+      if(current===epoch.current)setSourceMessage(failureMessage(error));
+    } finally {
+      if(current===epoch.current)setSourceReading(false);
+    }
   }
   async function cancelGeneration(){
     if(!session||initialReading||cancelling||!session.canCancelGeneration||!lease.canWrite)return;
@@ -132,39 +158,83 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
     finally{if(current===epoch.current){setCancelling(false);redraw(x=>x+1);}}
   }
   const value=session?.value;
+  const imported=!!value?.question&&!value.candidate;
   const recoveryState=session?.recoveryState;
-  const recoveryCopy=recoveryState?journeyRecoveryCopy[recoveryState]:null;
+  const recoveryCopy=recoveryState==="completed"&&imported
+    ?{...journeyRecoveryCopy.completed,detail:"恢复只读取了原题的固定版本。评分以本地题库参考答案为准。"}
+    :recoveryState?journeyRecoveryCopy[recoveryState]:null;
   const frozenGoal=value?.pending?.kind==="generate"?object(value.pending.payload.body).requirement:undefined;
   const newTaskAfterFailure=!!value?.closed_requests?.length&&!value.candidate;
   const blocked=busy||cancelling||!ready||!lease.canWrite||!!session?.unresolved||!!working?.server?.recovery_requires_confirmation||["blocked","recovery","loading"].includes(working?.status??"loading");
+  const canChooseQuestion=!value?.candidate&&!value?.question&&!value?.unknown_requests.length;
+  const source=practiceSources.find(row=>row.source_id===practiceSourceId);
+  const format=source&&practiceFormat(source.original_name);
+  const row=Number(practiceRow);
+  const practiceSelection=source&&format&&Number.isInteger(row)&&row>0&&row<=502
+    ?{source_id:source.source_id,sha256:source.sha256,format,row}:null;
   const candidate=session?.candidate;
   const question=session?.question?.question ? object(session.question.question):candidate;
   const options=optionEntries(question?.options);
+  const multiple=imported&&question?.question_type==="multi_choice";
+  const selectedOptions=value?.answer.split(",")??[];
+  const answerBasis=imported?"题库参考答案":"人工答案键";
   const result=session?.result?.result ? object(session.result.result):null;
+  const unscored=result?.provider_correct===null && session?.result?.state==="submitted"
+    && object(session.result.grade_disposition).state==="COMPLETED" && value?.pending?.kind!=="grade";
   const observations=session?.guidance?.teaching_observations;
   const guidance=observations&&typeof observations==="object"&&!Array.isArray(observations)?Object.values(observations).map(row=>row&&typeof row==="object"?(row as Record<string,unknown>).text:null).filter((text):text is string=>typeof text==="string"):[];
   const focus=session?.guidance?.teaching_focus;
   const strategies=[session?.guidance?.teaching_guidance,focus&&typeof focus==="object"&&!Array.isArray(focus)?(focus as Record<string,unknown>).instruction:undefined].filter((text):text is string=>typeof text==="string");
   return <section aria-label="围绕材料学习与练习" className="imported-course-panel">
     <h3>围绕此材料练习</h3>
-    <p>材料：{document.title} · 第 {document.version} 版。先生成候选、由你复核答案，再练习与反馈。基础阅读和笔记不需要执行这些步骤。</p>
+    <p>材料：{document.title} · 第 {document.version} 版。可从本地题库选题，或生成候选并复核答案。</p>
     {!identity?<p role="status">正在核对本地工作区身份；普通阅读仍可继续。</p>:null}
     {!lease.canWrite?<p role="status">此学习记录已有编辑视图；当前只读，草稿保留。</p>:null}
     <label>本次学习目标<textarea maxLength={4000} disabled={blocked||!!value?.candidate} value={value?.purpose??""} onChange={e=>edit("purpose",e.target.value)}/></label>
     {!value?.material_grant?<fieldset disabled={blocked}><legend>材料授权</legend><label><input type="checkbox" checked={materialConsent} onChange={e=>setMaterialConsent(e.target.checked)}/>允许使用此材料固定版本进行本地出题与练习</label><button type="button" disabled={!materialConsent} onClick={()=>act("material_grant")}>保存材料授权</button></fieldset>:<p>已保存材料版本的练习授权；每次操作仍由 Core 核对是否有效。</p>}
-    {!value?.candidate?<button type="button" disabled={blocked||!value?.material_grant||!value.purpose.trim()||!!value.unknown_requests.length} onClick={()=>act("generate")}>{newTaskAfterFailure?"开始新任务并重新生成题目":"生成一道题目候选"}</button>:null}
+    {!value?.candidate&&!value?.question?<button type="button" disabled={blocked||!value?.material_grant||!value.purpose.trim()||!!value.unknown_requests.length} onClick={()=>act("generate")}>{newTaskAfterFailure?"开始新任务并重新生成题目":"生成一道题目候选"}</button>:null}
+    {canChooseQuestion?<details><summary>从本地题库选择练习</summary>
+      <p>先在资料页导入 DeepTutor 格式的 JSON、CSV 或 TSV 题库原件，再选择其中一道题。</p>
+      <fieldset disabled={blocked||sourceReading}>
+        <button type="button" onClick={()=>void readPracticeSources()}>浏览已导入的题库</button>
+        <label>题库原件<select value={practiceSourceId} onChange={e=>{setPracticeSourceId(e.target.value);setPracticeRow("1");}}>
+          <option value="">请选择</option>{practiceSources.map(item=><option key={item.source_id} value={item.source_id}>{item.original_name} · {item.source_id.slice(-8)}</option>)}
+        </select></label>
+        <label>题目位置<input type="number" min={1} max={502} step={1} value={practiceRow} onChange={e=>setPracticeRow(e.target.value)}/></label>
+        {format?<p>{format==="json"?"JSON 数组第一题为位置 1。":"表格记录从 1 开始，包含表头。"}</p>:null}
+        <button type="button" disabled={!practiceSelection} onClick={()=>{if(session&&practiceSelection)void run(()=>session.act("import_practice","",practiceSelection));}}>导入所选题目</button>
+      </fieldset>
+      {sourceReading?<p role="status">正在读取题库原件列表…</p>:null}
+      {sourceMessage?<p role="status">{sourceMessage}</p>:null}
+    </details>:null}
     {value?.pending?.kind==="generate"?<button type="button" disabled={initialReading||cancelling||!session?.canCancelGeneration||!lease.canWrite} onClick={()=>void cancelGeneration()}>{cancelling?"正在请求取消…":"取消本次生成"}</button>:null}
     {cancelMessage?<p role="status">{cancelMessage}</p>:null}
     {newTaskAfterFailure&&!session?.unresolved?<p>原失败记录已保留。可先修改目标；点击重新生成会创建新任务并再次调用本地模型。</p>:null}
     {question?<article aria-label="题目内容"><h4>{typeof question.question==="string"?question.question:"题目内容尚未核对"}</h4><ul>{options.map(([key,text])=><li key={key}>{key} · {typeof text==="string"?text:"不支持的选项内容"}</li>)}</ul></article>:null}
     {value?.candidate&&!value.question?<fieldset disabled={blocked}><legend>人工复核题目</legend><p>候选由模型生成，不能把模型给出的答案自动当作标准答案。</p>{options.length?<label>你确认的正确选项<select value={value.correct_answer} onChange={e=>edit("correct_answer",e.target.value)}><option value="">请选择</option>{options.map(([key])=><option key={key} value={key} data-value={key}>{key}</option>)}</select></label>:<p role="status">候选未提供可选项；请保留原文并重新生成题目，此处无法确认答案键。</p>}<label>你核对后的解释<textarea maxLength={8000} value={value.explanation} onChange={e=>edit("explanation",e.target.value)}/></label><label><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>我已核对题目和答案，作为人工声明的答案键保存</label><button type="button" disabled={!reviewed||!value.correct_answer} onClick={()=>act("accept")}>接纳为练习题</button></fieldset>:null}
     {value?.question?<>
-      <p>你已在复核中看过答案；本次是带参考自测，不作为独立评测或掌握证明。</p>
-      {!value.question_grant?<fieldset disabled={blocked}><legend>题目评分授权</legend><label><input type="checkbox" checked={questionConsent} onChange={e=>setQuestionConsent(e.target.checked)}/>允许使用此接纳题目固定版本进行本地评分</label><button type="button" disabled={!questionConsent} onClick={()=>act("question_grant")}>保存题目授权</button></fieldset>:null}
-      {!value.activity?<button type="button" disabled={blocked||!value.question_grant} onClick={()=>act("activity")}>建立本次材料练习</button>:null}
+      <p>{imported?"此题来自本地题库。评分以题库参考答案为准，本次作答属于自测。":"你已在复核中看过答案；本次是带参考自测，不作为独立评测或掌握证明。"}</p>
+      {!value.question_grant?<fieldset disabled={blocked}><legend>题目评分授权</legend><label><input type="checkbox" checked={questionConsent} onChange={e=>setQuestionConsent(e.target.checked)}/>{imported?"允许使用此导入题目固定版本进行本地评分":"允许使用此接纳题目固定版本进行本地评分"}</label><button type="button" disabled={!questionConsent} onClick={()=>act("question_grant")}>保存题目授权</button></fieldset>:null}
+      {!value.activity?<button type="button" disabled={blocked||!value.material_grant||!value.question_grant} onClick={()=>act("activity")}>建立本次材料练习</button>:null}
       {value.activity&&!value.attempt_id?<button type="button" disabled={blocked} onClick={()=>act("start")}>开始本次作答</button>:null}
-      {value.attempt_id?<fieldset disabled={blocked||session?.result?.state==="submitted"}><legend>我的作答</legend><label>作答选项<select value={value.answer} onChange={e=>edit("answer",e.target.value)}><option value="">请选择</option>{options.map(([key])=><option key={key} value={key} data-value={key}>{key}</option>)}</select></label><button type="button" disabled={!value.answer} onClick={()=>act("grade")}>保存作答并评分</button></fieldset>:null}
-      {result?<p role="status">本地供体评分：{result.provider_correct===true?"与人工答案键一致":result.provider_correct===false?"与人工答案键不同":"尚未确认"}。这不表示独立掌握，未自动安排复习。</p>:null}
+      {session?.previousAttempts.length?<section aria-label="同题复练记录">
+        <h4>同题复练记录</h4>
+        <ol>{session.previousAttempts.map((attempt,index)=><li key={String(attempt.attempt_id)}>
+          第 {index+1} 次作答：{String(object(attempt.result).answer??"")}，与{answerBasis}不同
+        </li>)}</ol>
+        <p>当前为第 {session.previousAttempts.length+1} 次作答。</p>
+      </section>:null}
+      {session?.canRetryWrongQuestion?<button type="button" disabled={blocked} onClick={()=>void run(()=>session.retryWrongQuestion())}>复练这道错题</button>:null}
+      {value.attempt_id?<fieldset disabled={blocked||session?.result?.state==="submitted"}><legend>我的作答</legend>
+        {multiple?<div role="group" aria-label="作答选项（可多选）">{options.map(([key,text])=><label key={key}>
+          <input type="checkbox" checked={selectedOptions.includes(key)} onChange={e=>{
+            const checked=e.target.checked;
+            edit("answer",options.map(([optionKey])=>optionKey).filter(optionKey=>optionKey===key?checked:selectedOptions.includes(optionKey)).join(","));
+          }}/>{key} · {typeof text==="string"?text:"不支持的选项内容"}</label>)}</div>
+        :imported&&!options.length?<label>我的答案<textarea maxLength={5000} value={value.answer} onChange={e=>edit("answer",e.target.value)}/></label>
+        :<label>作答选项<select value={value.answer} onChange={e=>edit("answer",e.target.value)}><option value="">请选择</option>{options.map(([key])=><option key={key} value={key} data-value={key}>{key}</option>)}</select></label>}
+        <button type="button" disabled={!value.answer.trim()} onClick={()=>act("grade")}>保存作答并评分</button></fieldset>:null}
+      {result?<p role="status">{unscored?"作答已保存，未评定正误":result.provider_correct===true?`本地供体评分：与${answerBasis}一致`:result.provider_correct===false?`本地供体评分：与${answerBasis}不同`:"本地供体评分：尚未确认"}。这不表示独立掌握，未自动安排复习。</p>:null}
     </>:null}
     {value?.attempt_id?<fieldset disabled={blocked}><legend>反馈与下一步学习</legend><label>本人的反馈与学习需要<textarea maxLength={300} value={value.reflection} onChange={e=>edit("reflection",e.target.value)}/></label><p>300字以内。作为本人自报观察交给教学规则，保留未核验状态；不会自动增加掌握度或写入复习成绩。</p><button type="button" disabled={!value.reflection.trim()} onClick={()=>act("feedback")}>保存反馈与教学策略</button>{guidance.length?<div aria-label="已保存的本人反馈"><h4>已保存的本人反馈</h4>{guidance.map((text,index)=><p key={index}>{text}</p>)}</div>:null}{strategies.length?<details><summary>DeepTutor 返回的教学策略原文</summary><p>这是供体规则返回的策略提示，不是新生成的讲解正文，也不证明已经学会。</p>{strategies.map((text,index)=><p key={index}>{text}</p>)}</details>:null}</fieldset>:null}
     {recoveryCopy?<section aria-label="原请求恢复状态" aria-live="polite"><h4>{recoveryCopy.title}</h4><p>{recoveryCopy.detail}</p>{typeof frozenGoal==="string"?<p>原学习目标：{frozenGoal}</p>:null}{recoveryState==="failed"?<button type="button" disabled={busy||!lease.canWrite} onClick={()=>void run(()=>session!.closeFailedRequest())}>保留失败记录并结束本次任务</button>:null}</section>:null}

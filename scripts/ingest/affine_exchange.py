@@ -12,13 +12,14 @@ from copy import copy
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from zipfile import BadZipFile, ZipFile
 
 from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, digest, original_bytes
 from shared import core_client
 
 SCHEMA = "archeaxis.affine-blocksuite-snapshot/v1"
+MARKED_TEXT = "link-italic/v1"
 MAX_ARCHIVE = 4 * 1024 * 1024
 MAX_EXPANDED = 8 * 1024 * 1024
 MAX_MEMBER = 2 * 1024 * 1024
@@ -43,6 +44,13 @@ PROPERTIES = (
     ("linked-pages", "Linked pages", "relation"),
     ("assets", "Native asset references", "relation"),
 )
+
+
+def marked_losses():
+    return LOSSES[:3] + (
+        "Selected marked-text pages can return one existing text run with its link or italic mark fixed.",
+        "Original return provides the exact ZIP. SQLite workspaces, unknown formatting changes and live sync are outside this profile.",
+    )
 
 
 def encoded(value):
@@ -190,9 +198,12 @@ def store(call, name, raw):
     return {key: result[key] for key in ("source_id", "sha256")}
 
 
-def save(call, archive, page, title, attrs, blocks):
+def save(call, archive, page, title, attrs, blocks, *, marked=False):
+    identity = [archive["sha256"], page]
+    if marked:
+        identity.append(MARKED_TEXT)
     result = call("POST", DOCUMENTS, {
-        "create_request_id": "affine-snapshot-v1-" + digest(encoded([archive["sha256"], page])),
+        "create_request_id": "affine-snapshot-v1-" + digest(encoded(identity)),
         "title": title, "source_id": archive["source_id"], "source_revision": archive["sha256"],
         "editor_json": {"type": "doc", "attrs": attrs, "content": blocks},
     })
@@ -206,7 +217,38 @@ def asset_name(member, raw):
     return name
 
 
-def import_archive(call, path):
+def marked_nodes(row):
+    if row["flavour"] != "affine:paragraph" or row["fields"].get("type") not in (None, "text"):
+        return None
+    nodes = []
+    for item in row["delta"]:
+        text = item["insert"]
+        if not text or any(char in text for char in "\r\n\0") or set(item) - {"insert", "attributes"}:
+            return None
+        attrs = item.get("attributes", {})
+        node = {"type": "text", "text": text}
+        if attrs == {"italic": True} and attrs["italic"] is True:
+            node["marks"] = [{"type": "italic"}]
+        elif set(attrs) == {"link"} and isinstance(href := attrs["link"], str):
+            if any(ord(char) < 33 or char == "\\" for char in href):
+                return None
+            try:
+                url = urlsplit(href)
+            except ValueError:
+                return None
+            if url.scheme not in {"http", "https"} or not url.hostname or url.username is not None or url.password is not None:
+                return None
+            node["marks"] = [{"type": "link", "attrs": {"href": href, "target": "_blank",
+                              "rel": "noopener noreferrer nofollow", "class": None, "title": None}}]
+        elif attrs:
+            return None
+        if nodes and nodes[-1].get("marks") == node.get("marks"):
+            return None  # The document editor would merge adjacent equal runs.
+        nodes.append(node)
+    return nodes if any(node.get("marks") for node in nodes) else None
+
+
+def import_archive(call, path, *, marked=False):
     if path.suffix.lower() != ".zip":
         raise ValueError("select an AFFiNE BlockSuite ZIP")
     with path.open("rb") as stream:
@@ -231,12 +273,17 @@ def import_archive(call, path):
                 if row["flavour"] == "affine:image":
                     relation["presentation"] = "embed"
                 relations.append(relation)
+            content = marked_nodes(row) if marked else None
+            if content is None:
+                content = [{"type": "text", "text": row["text"]}] if row["text"] else []
             blocks.append({"type": "paragraph", "attrs": {"block_id": row["anchor"], "affine_block": metadata},
-                           "content": [{"type": "text", "text": row["text"]}] if row["text"] else []})
+                           "content": content})
         attrs = {"affine_page": {"schema": SCHEMA, "workspace_id": workspace, "member": page["member"],
                                  "meta": page["meta"], "archive": archive},
                  "archeaxis_relations": {"schema": "archeaxis.relations/v1", "relations": relations}}
-        documents[ident] = save(call, archive, ident, page["title"], attrs, blocks)
+        if marked:
+            attrs["affine_page"]["text_profile"] = MARKED_TEXT
+        documents[ident] = save(call, archive, ident, page["title"], attrs, blocks, marked=marked)
 
     def reference(page, block=None):
         doc = {"kind": "document", "document_id": documents[page]["document_id"], "version": 1}
@@ -257,12 +304,15 @@ def import_archive(call, path):
                   "properties": [{"property_id": key, "name": label, "kind": kind} for key, label, kind in PROPERTIES],
                   "views": [{"view_id": "outline", "name": "BlockSuite outline", "kind": "table",
                              "sort": [{"property_id": "order", "descending": False}]}]}
-    index = save(call, archive, "", "AFFiNE BlockSuite index", {
+    index_attrs = {
         "affine_archive": {"schema": SCHEMA, "archive": archive, "workspace_id": workspace},
         "archeaxis_collection": collection,
-    }, [])
+    }
+    if marked:
+        index_attrs["affine_archive"]["text_profile"] = MARKED_TEXT
+    index = save(call, archive, "", "AFFiNE BlockSuite index", index_attrs, [], marked=marked)
     return {"schema": SCHEMA, "index": index, "archive": archive, "workspace_id": workspace,
-            "pages": documents, "blocks": len(records), "assets": assets, "losses": LOSSES}
+            "pages": documents, "blocks": len(records), "assets": assets, "losses": marked_losses() if marked else LOSSES}
 
 
 def plain_paragraph(block):
@@ -281,6 +331,24 @@ def plain_paragraph(block):
     return text
 
 
+def revised_marked_run(before, after, projected):
+    current = after.get("content")
+    if before.get("content") != projected or not isinstance(current, list) or len(current) != len(projected):
+        raise ValueError("keep the original marked text run boundaries")
+    changes = [(i, new) for i, (old, new) in enumerate(zip(projected, current, strict=True)) if old != new]
+    if len(changes) != 1:
+        raise ValueError("change exactly one marked-paragraph text run")
+    index, replacement = changes[0]
+    if not isinstance(replacement, dict):
+        raise ValueError("keep the selected run and its marks")
+    text = replacement.get("text")
+    if (not isinstance(text, str) or not text or text == projected[index]["text"]
+            or any(char in text for char in "\r\n\0") or len(text.encode()) > 64 * 1024
+            or replacement != {**projected[index], "text": text}):
+        raise ValueError("keep the selected run and its marks")
+    return index, text
+
+
 def revised_page_bytes(original, revised, marker, workspace, pages, data):
     old_json, new_json = original["editor_json"], revised["editor_json"]
     old_blocks, new_blocks = old_json["content"], new_json["content"]
@@ -290,14 +358,11 @@ def revised_page_bytes(original, revised, marker, workspace, pages, data):
         raise ValueError("page attributes, title and block order must remain unchanged")
     different = [(old, new) for old, new in zip(old_blocks, new_blocks, strict=True) if old != new]
     if len(different) != 1:
-        raise ValueError("select a revision editing exactly one plain paragraph")
+        raise ValueError("select a revision editing exactly one paragraph")
     old, new = different[0]
     if ({key: value for key, value in old.items() if key != "content"}
             != {key: value for key, value in new.items() if key != "content"}):
         raise ValueError("preserve the saved block attributes")
-    before, after = plain_paragraph(old), plain_paragraph(new)
-    if before == after:
-        raise ValueError("select a plain paragraph with changed text")
     page_id = marker["meta"]["id"]
     page = pages[page_id]
     if (marker["member"] != page["member"] or marker["workspace_id"] != workspace
@@ -306,16 +371,25 @@ def revised_page_bytes(original, revised, marker, workspace, pages, data):
     attributes = old["attrs"]
     block_id = attributes["affine_block"]["id"]
     row = page["blocks"][block_id]
-    if (attributes["block_id"] != row["anchor"] or row["text"] != before
-            or row["flavour"] != "affine:paragraph" or row["delta"] != [{"insert": before}]
-            or row["fields"].get("type") not in (None, "text")):
-        raise ValueError("source block is not a matching plain BlockSuite paragraph")
+    if attributes["block_id"] != row["anchor"]:
+        raise ValueError("preserve the original BlockSuite block identity")
+    projected = marked_nodes(row) if marker.get("text_profile") == MARKED_TEXT else None
+    if projected is not None:
+        slot, after = revised_marked_run(old, new, projected)
+    else:
+        before, after = plain_paragraph(old), plain_paragraph(new)
+        if before == after:
+            raise ValueError("select a plain paragraph with changed text")
+        if (row["text"] != before or row["flavour"] != "affine:paragraph" or row["delta"] != [{"insert": before}]
+                or row["fields"].get("type") not in (None, "text")):
+            raise ValueError("source block is not a matching plain BlockSuite paragraph")
+        slot = 0
     snapshot = load_object(data[page["member"]])
     pending = [snapshot["blocks"]]
     while pending:
         block = pending.pop()
         if block["id"] == block_id:
-            block["props"]["text"]["delta"][0]["insert"] = after
+            block["props"]["text"]["delta"][slot]["insert"] = after
             return page["member"], block_id, encoded(snapshot)
         pending.extend(block["children"])
     raise ValueError("source block is missing")
@@ -365,17 +439,20 @@ def export_archive(call, document, output, version=None):
             stream.close()
             output.unlink(missing_ok=True)
             raise
-    return {"schema": SCHEMA, "archive": source, "sha256": digest(raw), "losses": LOSSES, **change}
+    losses = marked_losses() if marker.get("text_profile") == MARKED_TEXT else LOSSES
+    return {"schema": SCHEMA, "archive": source, "sha256": digest(raw), "losses": losses, **change}
 
 
 def main(argv=None, *, session=None):
     parser = argparse.ArgumentParser(description=__doc__)
     token = core_client.configure_cli_connection(parser, session)
     actions = parser.add_subparsers(dest="action", required=True)
-    actions.add_parser("import").add_argument("zip", type=Path)
+    incoming = actions.add_parser("import")
+    incoming.add_argument("zip", type=Path)
+    incoming.add_argument("--marked-text", action="store_true", help="project supported AFFiNE link and italic text runs")
     outgoing = actions.add_parser("export")
     outgoing.add_argument("--document", required=True, help="imported BlockSuite index or page ID")
-    outgoing.add_argument("--version", type=int, help="return one saved plain paragraph change from a page revision")
+    outgoing.add_argument("--version", type=int, help="return one text change from a saved page revision")
     outgoing.add_argument("--output", required=True, type=Path, help="new ZIP file")
     args = parser.parse_args(argv)
     if not args.core:
@@ -388,7 +465,7 @@ def main(argv=None, *, session=None):
         return result
 
     try:
-        result = (import_archive(call, args.zip) if args.action == "import"
+        result = (import_archive(call, args.zip, marked=args.marked_text) if args.action == "import"
                   else export_archive(call, args.document, args.output, args.version))
     except (OSError, ValueError, TypeError, KeyError, BadZipFile, RecursionError) as error:
         print(str(error), file=sys.stderr)

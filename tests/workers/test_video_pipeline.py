@@ -12,6 +12,7 @@ import pytest
         "no_audio",
         "empty_asr",
         "visual_fail",
+        "visual_http",
         "frame_mismatch",
         "not_configured",
         "invalid_cue",
@@ -28,6 +29,10 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     )
     worker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(worker)
+    caption_worker = worker._load_worker(
+        "caption_for_diagnostics", Path(__file__).resolve().parents[2] / "services/python-workers/vision/worker_caption.py"
+    )
+    caption_calls = []
     source = tmp_path / "video.mp4"
     source.write_bytes(b"video fixture")
     image = tmp_path / "frame.jpg"
@@ -75,11 +80,14 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         }
 
     def caption(*a, **k):
+        caption_calls.append(True)
         if mode == "default_local":
             assert k["model"] == "qwen2.5-vl-7b-instruct"
             assert k["endpoint_override"]["base"] == "http://127.0.0.1:1234/v1"
         if mode == "visual_fail":
             raise RuntimeError("controlled failure")
+        if mode == "visual_http":
+            raise caption_worker.CaptionError("http_response", "controlled provider error", http_status=503)
         return {
             "description": "independent visual output",
             "engine_receipt": {
@@ -97,7 +105,8 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         lambda name, path: (
             SimpleNamespace(extract=asr)
             if name == "video_asr"
-            else SimpleNamespace(describe=caption, OPENAI_BASE="http://127.0.0.1:1234/v1", OPENAI_MODEL="qwen2.5-vl-7b-instruct")
+            else SimpleNamespace(describe=caption, CaptionError=caption_worker.CaptionError,
+                                 OPENAI_BASE="http://127.0.0.1:1234/v1", OPENAI_MODEL="qwen2.5-vl-7b-instruct")
         ),
     )
     monkeypatch.setenv("ARCHEAXIS_CAPTION_ENDPOINT", "http://127.0.0.1:1234/v1")
@@ -133,6 +142,14 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         assert result["cues"] == [cue]
     if mode in {"frame_mismatch", "visual_fail"}:
         assert result["visual_results"][0]["state"] == "failed"
+    if mode == "visual_http":
+        [item] = result["visual_results"]
+        assert caption_calls == [True]
+        assert (item["state"], item["reason"], item["caption_error_code"], item["caption_http_status"]) == (
+            "failed", "visual_sample_failed", "http_response", 503
+        )
+        assert result["stages"]["asr"]["state"] == "succeeded"
+        assert result["stages"]["visual"]["state"] == "failed"
     if mode == "visual_truncated":
         assert result["visual_results"][0]["state"] == "partial"
         assert result["visual_results"][0]["description"] == "independent visual output"

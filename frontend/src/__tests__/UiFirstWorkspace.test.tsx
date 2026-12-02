@@ -20,7 +20,7 @@ describe("UI-first real object entry",()=>{
     render(<CanonicalWorkspaceSpace onNavigate={navigate}/>);
     const overview=within(screen.getByRole("group",{name:"工作台概览"}));
     const expectActions=(importLabel:string)=>{
-      for(const name of [importLabel,"新建笔记与阅读","查找本地文档","打开学习空间"]){
+      for(const name of [importLabel,"新建笔记与阅读","查找文档","打开学习空间"]){
         expect(overview.getByRole("button",{name})).toBeVisible();
         expect(overview.getByRole("button",{name})).toBeEnabled();
       }
@@ -48,7 +48,7 @@ describe("UI-first real object entry",()=>{
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(screen.getByRole("button",{name:"导入资料"}));expect(navigate).toHaveBeenLastCalledWith("intake");
     fireEvent.click(screen.getByRole("button",{name:"打开学习空间"}));expect(navigate).toHaveBeenLastCalledWith("learning");
-    fireEvent.click(screen.getByRole("button",{name:"查找本地文档"}));
+    fireEvent.click(screen.getByRole("button",{name:"查找文档"}));
     expect(screen.getByRole("searchbox")).toHaveFocus();
     expect(screen.getByText("搜索本地文档",{selector:"summary"}).parentElement).toHaveAttribute("open");
     expect(screen.queryByText("与小栖继续会话",{selector:"summary"})).toBeNull();

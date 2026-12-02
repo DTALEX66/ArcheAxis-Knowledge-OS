@@ -238,6 +238,13 @@
       "evidence_kind": "OFFICIAL_DOCUMENTATION_READ",
       "execution": "NOT_EXECUTED"
     },
+    "zotero_embedded_annotations": {
+      "url": "https://www.zotero.org/support/kb/annotations_in_database#interacting_with_embedded_annotations",
+      "boundary": "PDF export embeds database annotations in a copy. An unexported attachment does not contain Zotero-only annotations.",
+      "observed_on": "2026-11-30",
+      "evidence_kind": "OFFICIAL_DOCUMENTATION_READ",
+      "execution": "NOT_EXECUTED"
+    },
     "zotero_api3": {
       "url": "https://www.zotero.org/support/dev/web_api/v3/basics",
       "boundary": "API v3; application version and actual local/server endpoint UNKNOWN",
@@ -444,6 +451,27 @@
   },
   "aaos_observations": [
     {
+      "id": "zotero_native_embedded_annotation_cold_read",
+      "kind": "ZOTERO_DESKTOP_EXPORT_RELEASE_CORE_COLD_READ",
+      "receipt": ".project-local/runs/be268a2d33/zotero-native-pdf-export-core-r1-1201/artifacts/zotero-native-export-core.json",
+      "sha256": "91160379da460ef507b39d9c95e5dd8e4d83c30ffde361f37fdcdc07f0c15520",
+      "qualification": "Zotero Desktop exported an actual library highlight and comment. Release Core with the sealed PDF Worker recovered the annotation geometry and exact PDF bytes after restart."
+    },
+    {
+      "id": "installed_native_obsidian_named_block_v1",
+      "kind": "INSTALLED_TAURI_OBSIDIAN_NAMED_BLOCK_COLD_READ",
+      "receipt": ".project-local/runs/be268a2d33/v3-installed-native-obsidian-xlsx-r1-1201/artifacts/return/obsidian-named-native.json",
+      "sha256": "856dc7015d0b57e00288ed6d0e6cc21d44e1204a9683c3745e8b2f78618181cd",
+      "qualification": "Real installed Tauri and fixed WebView2 rendered the pinned paragraph in the existing embed card after cold open."
+    },
+    {
+      "id": "installed_named_vault_block_and_anki_cloze",
+      "kind": "INSTALLED_CORE_OBSIDIAN_NAMED_BLOCK_ANKI_CLOZE_AND_ROLLBACK",
+      "receipt": ".project-local/runs/be268a2d33/v3-exchange-installed-named-cloze-r1-1201/artifacts/qualification.json",
+      "sha256": "636ba534ee15321e6079970f1336ed384fa37fb5d73b2c9a7f3b308eae5f67a3",
+      "qualification": "The Windows guest verified exact installed members, both new exchange operations and rollback. The outer fingerprint check was invalidated by a working-tree change."
+    },
+    {
       "id": "yuque_selected_paragraph_installed_delta",
       "kind": "YUQUE_INSTALLED_OFFLINE_UPDATE_SELECTED_LAKE_REIMPORT_AND_ROLLBACK",
       "receipt": ".project-local/runs/be268a2d33/integrated-native-closed-loop-r5-1130/artifacts/return/business.json",
@@ -543,6 +571,83 @@
       "qualification": "Actual Windows installation. Cold selection of v2 when v3 was current, full native request elements, offline application and preserved links. Live tenant mutation remains unverified."
     },
     {
+      "id": "notion_versioned_capture_installed_b6d8",
+      "kind": "INSTALLED_NOTION_VERSIONED_CAPTURE_FIXED_PAGE_COLD_READ",
+      "receipt": ".project-local/runs/be268a2d33/integrated-four-successor-installed-r1-1130/artifacts/return/notion-installed.json",
+      "sha256": "c51bafc841fc8d462cfd0331b330ab0935b23f872d041ae9929887f24cdaffc5",
+      "qualification": "The exact installed b6d84ce3 Notion command retained all eight original files and read a pinned page, ordered blocks, related-page versions and an uncaptured target after reopening."
+    },
+    {
+      "id": "zotero_local_pdf_installed_b6d8",
+      "kind": "INSTALLED_ZOTERO_FIXED_CHILD_PDF_SOURCE_COLD",
+      "receipt": ".project-local/runs/be268a2d33/integrated-four-successor-installed-r1-1130/artifacts/return/zotero-installed.json",
+      "sha256": "6c50a24fd980b6dc4fbbb3eac9ac0d06e37662dec20f6a1441b521cca6cd349e",
+      "qualification": "The exact installed b6d84ce3 Zotero command preserved the fixed local PDF Source and its native child metadata. Cold read matched the PDF bytes and retained v1–v3. The selected publisher PDF was not verified as an original remote Zotero file."
+    },
+    {
+      "id": "notion_2026_03_11_captured_api_offline",
+      "kind": "NOTION_VERSIONED_CAPTURE_LOCAL_CORE_PAGE_BLOCK_PROPERTY_CONTINUATION",
+      "receipt": ".project-local/runs/be268a2d33/notion-api-2026-03-11-1130/pre-integration/core-proof-swyriero/business.json",
+      "sha256": "156f2c67d30684cbe7d233169f1b68cd2f03fb4163a5e16a4f0bb3b6a565e93a",
+      "qualification": "The exact local Core and offline source prototype preserved Notion 2026-03-11 official example payloads with labeled synthetic paging continuations. Service and authentication were not executed."
+    },
+    {
+      "id": "zotero_selected_pdf_local_binding",
+      "kind": "ZOTERO_PUBLIC_CHILD_ID_AND_SELECTED_PUBLISHER_PDF_COLD",
+      "receipt": ".project-local/runs/be268a2d33/zotero-selected-file-actual-r2-1130/artifacts/zotero-local-file.json",
+      "sha256": "1ed3f3f56252119c6cd0172c7d0114fd76dcacb38e940edc09754a43b4ba1956",
+      "qualification": "The exact 7fa99b36 Core and source adapter attached a DOI-matched publisher PDF to a fixed original child attachment record, saved v3, kept both older revisions and cold-read the source bytes. The public attachment metadata did not include a Zotero storage hash."
+    },
+    {
+      "id": "commonmark_vault_fence_installed_7fa9",
+      "kind": "INSTALLED_VAULT_DIALECT_BOUNDARY_AND_ROLLBACK",
+      "receipt": ".project-local/runs/be268a2d33/integrated-cumulative-md-installed-r1-1130/artifacts/return/installed-markdown.json",
+      "sha256": "ef301d898ab95f9c35194699600e8256da1ddd87eb0fe6000bb6704d30e2ed7f",
+      "qualification": "The installed 7fa99b36 CLI resolved the fixed Wiki and Markdown links after the official CommonMark inline-code form. Both preserved originals and the two relations matched across independent cold reopens."
+    },
+    {
+      "id": "commonmark_vault_fence_release_readback",
+      "kind": "RELEASE_CORE_COMMONMARK_INLINE_CODE_VAULT_RELATION_COLD",
+      "receipt": ".project-local/runs/be268a2d33/md-dialect-actual-release-run-1130/artifacts/md-release-vault.json",
+      "sha256": "7d885e958d6881afe2e83028078f47c589f8b739de9ba7d1405e5498b6464c9c",
+      "qualification": "The locked release Core with the Vault lexer fix resolved the wiki and Markdown links after the official CommonMark example 145 inline-code form, excluded the two real fence bodies and preserved the fixed original across a cold reopen."
+    },
+    {
+      "id": "obsidian_legacy_current_property_native_return",
+      "kind": "OBSIDIAN_1_13_7_NATIVE_LEGACY_CURRENT_PROPERTY_SEPARATION",
+      "receipt": ".project-local/runs/be268a2d33/obsidian-property-aliases-native-return-r1-1130/artifacts/native-properties.json",
+      "sha256": "e8dd251f8b472d1549df2b24ce3d2ad77f7c1c10f0b01efe9b16e78dc7f934b6",
+      "qualification": "Native Obsidian 1.13.7 reopened the AAOS returned file, showed the selected new alias and retained the legacy fields separately. The actual tags index and reading view class still used the current names."
+    },
+    {
+      "id": "docmost_native_included_image_installed_0859",
+      "kind": "INSTALLED_DOCMOST_PAGE_IMAGE_ORIGINALS_AND_SELECTED_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/integrated-reviewed-five-installed-r1-1130/artifacts/return/docmost-installed.json",
+      "sha256": "42995f9a3211f21486d4e0305b4c1f9f81b7c41597a5c2a7f940f4a398de36d4",
+      "qualification": "The exact installed 0859 adapter resolved same-name native images to distinct fixed original Sources and returned a selected child page, with the returned copy and assets read after cold reopen. The outer wrapper did not capture the lane process exit codes."
+    },
+    {
+      "id": "anytype_selected_choice_installed_0859",
+      "kind": "INSTALLED_ANYBLOCK_V2_COLLECTION_CHOICE_COLD_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/integrated-reviewed-five-installed-r1-1130/artifacts/return/anytype-installed.json",
+      "sha256": "d3732aba66379e2de460359f5b46e5475943f5c75f7138d85a8a0f3f4a7176b8",
+      "qualification": "The exact installed 0859 adapter returned the v2 choice after saving v3, preserved all non-target bytes, and reimported the value for typed filtering after cold reopen. The outer wrapper did not capture the lane process exit codes."
+    },
+    {
+      "id": "docmost_native_included_image_return",
+      "kind": "DOCMOST_NATIVE_EXPORTED_IMAGES_AND_COLD_SELECTED_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/docmost-media-current-core-r3-1130/artifacts/docmost-media.json",
+      "sha256": "a491abf51e37b4a8aec107a753681c2a9647edce85d509746564bc801d22e375",
+      "qualification": "A pinned upstream exporter using a two-page fixture generated the native attachment paths. Exact release Core produced distinct original Sources for two same-name images, preserved page relations and re-imported a selected native ZIP revision after restart."
+    },
+    {
+      "id": "anytype_selected_collection_choice_return",
+      "kind": "ANYBLOCK_FIXED_SINGLE_CHOICE_WITH_NATIVE_OPTION_ID",
+      "receipt": ".project-local/runs/be268a2d33/anyblock-select-property-1130/core-proof-u9jorc2z/business.json",
+      "sha256": "7e7ac288da1f5d9c69892d05dc438f2c6b30e4764e27b5c447dd608e748b9428",
+      "qualification": "Exact release Core returned the saved Collection v2 choice with its original-dictionary option ID. The native directory passed official JSON Schema and the cold reimport preserved filtered values, relationships, missing IDs and PNG bytes."
+    },
+    {
       "id": "docmost_html_page_tree_selected_version_research_cold",
       "kind": "OFFICIAL_GENERATED_HTML_ZIP_CORE_COLD_RESEARCH_AND_NATIVE_READ",
       "receipt": ".project-local/runs/be268a2d33/docmost-native-html-core-1129/artifacts/receipt.json",
@@ -636,6 +741,27 @@
       "qualification": "A saved page revision changed one matching plain paragraph. The upstream Unzip read the same 49 blocks and the four untouched sibling members and tested ZIP metadata were preserved. Source adapter only."
     },
     {
+      "id": "affine_installed_components_blocksuite_marked_roundtrip",
+      "kind": "CURRENT_RELEASE_CORE_AND_OFFICIAL_BLOCKSUITE_ARCHIVE_ROUNDTRIP",
+      "receipt": ".project-local/runs/be268a2d33/j3-affine-official-rich-r2-1201/artifacts/business.json",
+      "sha256": "32a70bab60ce5957f18820dd7c016f98a42b449677932af98b8f1f6dcc23763f",
+      "qualification": "The current 7da8c179 release Core and shipped adapter returned one selected v2 link label. Official BlockSuite Unzip, importDocs and Zip read, imported to an in-memory snapshot sink, and repackaged it. AAOS reimport and cold read preserved the original href and neighboring italic. Desktop workspace writes were not exercised."
+    },
+    {
+      "id": "affine_selected_link_marked_text_writeback",
+      "kind": "AFFINE_OFFICIAL_MARKED_TEXT_SELECTED_RUN_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/affine-marked-text-1130/core-proof-e40a8to9/business.json",
+      "sha256": "72861f5851c50f10927207419fab04e8ff68e3d6e00b56a6cd2ec8baa4f628e3",
+      "qualification": "The official snapshot imported with the explicit marked-text profile. Selected v2 changed one existing link label while v3 existed. The href, italic neighbor, fixed native block, original archive and attachments survived cold reimport. Legacy import remained available."
+    },
+    {
+      "id": "affine_selected_link_marked_text_installed",
+      "kind": "AFFINE_OFFICIAL_MARKED_TEXT_SELECTED_RUN_INSTALLED_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/integrated-affine-marked-installed-r1-1201/artifacts/return/affine-marked-installed.json",
+      "sha256": "59636792f849eadb956a2da34dd42879763100da03cd5bbb3a5a613f6f86919b",
+      "qualification": "The installed 2f2aaaa7 Windows runtime returned v2 while v3 existed. Cold reimport preserved the block identity, href, italic run and three images. Changing the href and overwriting an existing output were rejected."
+    },
+    {
       "id": "affine_official_workspace_snapshot_core_return",
       "kind": "BLOCKSUITE_REAL_OFFICIAL_SNAPSHOT_CORE_ROUNDTRIP",
       "receipt": ".project-local/runs/be268a2d33/x6-affine-upstream-20261128/receipt-draft-complete.json",
@@ -658,6 +784,20 @@
       "qualification": "Fresh e389 isolated installation with exact 9320 runtime. The installed BookStack launcher returned one v2 paragraph and five exact assets. The installed Wiki.js launcher reopened six pages and returned ten original members."
     },
     {
+      "id": "wikijs_official_storage_gallery_return",
+      "kind": "WIKIJS_NATIVE_GALLERY_SELECTED_ASSET_RETURN_AND_COLD_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/wikijs-gallery-1130/core-proof-btw8_f6u/business.json",
+      "sha256": "45945c6e134d513828fbe933d0e7ee60da98d16f3b782adfeafeb639d43057ef",
+      "qualification": "The fixed Wiki.js 3 documentation tree produced an ordered gallery with options and pinned asset relationships. Selected v2 return changed one native sibling PNG path while v3 existed. Cold reimport retained three entries and the original attachment bytes. The Wiki.js runtime was not executed."
+    },
+    {
+      "id": "wikijs_gallery_ee539_installed",
+      "kind": "INSTALLED_WIKIJS_NATIVE_GALLERY_SELECTED_ASSET_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/integrated-pdf-wikijs-installed-r1-1130/artifacts/return/wikijs-installed.json",
+      "sha256": "19e2e71c1c3a863009e3b2dc6d8735f7c6f00fea252930a73b276df567340335",
+      "qualification": "The installed ee539edb exchange launcher returned selected v2 of the official storage gallery while v3 existed. A single native PNG path changed. The reimported gallery retained its ordered options, pinned page reference and exact image bytes on cold read. The Wiki.js server has not been exercised."
+    },
+    {
       "id": "wikijs_official_v3_storage_core_and_exact_file_return",
       "kind": "WIKIJS_OFFICIAL_STORAGE_CORE_COLD_EXACT_FILE_RETURN",
       "receipt": ".project-local/runs/be268a2d33/x6-wikijs-upstream-20261128/receipt.json",
@@ -672,6 +812,13 @@
       "sha256": "1f1b632c7c65d818a5a79318c1b05cafad9d9f17790dacfd5fc845c8a96de78b",
       "source_url": "https://demo.bookstackapp.com/books/bookstack-demo-site/export/zip",
       "qualification": "Actual bundled Python and sealed dispatcher read the official BookStack v26.09.3 reference archive. Eight entities and original bytes of five assets. The loaded 196 runtime members match the candidate manifest. Core business writeback and packaged client parsing keep separate evidence."
+    },
+    {
+      "id": "bookstack_installed_selected_tag_return",
+      "kind": "WINDOWS_INSTALLED_BOOKSTACK_OFFICIAL_ZIP_SELECTED_TAG_VALUE",
+      "receipt": ".project-local/runs/be268a2d33/compact-desktop-update-installed-r2-1201/artifacts/return/bookstack-tags.json",
+      "sha256": "9fd350a5f0b24fdddb9e5c4b21678be0108a17236c87e3ad2bf6ad19f51a21a4",
+      "qualification": "Installed Core and exchange CLI projected native page tags, returned the selected v2 value from an official Portable ZIP, refused a tag rename, and cold-read the independently reimported tag, page and source. Six other members retained their byte identities. Program rollback preserved the working data."
     },
     {
       "id": "bookstack_public_demo_zip_core_roundtrip",
@@ -811,6 +958,27 @@
       "qualification": "Fresh isolated e389 installation with 43 7bca runtime members applied under manifest f0740961ce68993190525df5f5a05000266f1cd808f07e92ba9b483b362aa57c. Installed launcher imported and returned Roam, Bear, Tana and the RemNote synthetic profile. Original Source bytes and selected structures reopened after a process restart. The RemNote platform remains unverified."
     },
     {
+      "id": "appflowy_installed_selected_trash_restore",
+      "kind": "WINDOWS_INSTALLED_APPFLOWY_HISTORICAL_SELECTED_TRASH_RESTORE",
+      "receipt": ".project-local/runs/be268a2d33/canvas-guest-only-nsis-r1-1201/artifacts/return/appflowy-restore.json",
+      "sha256": "0397da305306e35329d06300a284cf2ca32aa55f793d9f8e0ab530ccb810ece3",
+      "qualification": "The Windows-installed launcher, Core, Python and Node used the same pinned AppFlowy Folder backup and offline Yjs. Selected v2 restored one trash entry with a later rename present, a mixed edit was rejected, and the returned ZIP reimported and cold-read without changing other entries or the archived source."
+    },
+    {
+      "id": "appflowy_historical_selected_trash_restore",
+      "kind": "APPFLOWY_OFFICIAL_HISTORICAL_SELECTED_SINGLE_VIEW_TRASH_RESTORE",
+      "receipt": ".project-local/runs/be268a2d33/appflowy-trash-restore-1201/core-proof-qq66z4zp/business.json",
+      "sha256": "b6e6246c4e540942e5f31bb6a792e7c0931c85f7118483019376749abb68baa2",
+      "qualification": "A fixed saved view version removes one original trash entry in the official historical Folder update. Independent Yjs and SQLite readback preserved the native ID, parent, order, last-opened pointer, and other ZIP members. Re-import into a separate workspace and cold readback retain the restored state and new Source binding. Local Release Core and exact adapters were used."
+    },
+    {
+      "id": "outline_selected_archived_png_return",
+      "kind": "OUTLINE_OFFICIAL_ZIP_SELECTED_ARCHIVED_IMAGE_RETURN",
+      "receipt": ".project-local/runs/be268a2d33/outline-selected-image-1201/core-proof-slaax7jn/business.json",
+      "sha256": "6f1eaf96eaae99330977591de422d7c777681580bdbe103dddb8af8feaa6b2f1",
+      "qualification": "One saved page changed one native PNG link to another source in the same archived collection. The exact selected version reimported and cold-read the new fixed image relation. Other ZIP members and original bytes remained exact; the external application was not invoked."
+    },
+    {
       "id": "outline_official_zip_core_roundtrip",
       "kind": "OFFICIAL_OUTLINE_MARKDOWN_ZIP_EDIT_AND_COLD_CORE_ROUNDTRIP",
       "receipt": ".project-local/runs/be268a2d33/x6-outline-exchange-20261128/receipt.json",
@@ -824,6 +992,20 @@
       "receipt": ".project-local/runs/be268a2d33/tana-tif21-core-r2/artifacts/tana-proof.json",
       "sha256": "5374d3b08213650b89c9142cc0d64f8db94885c553c2f53c87a8678ea30352b1",
       "qualification": "The exact source client read a fixed official editable TIF 2.1 example against the 6932 Windows Release Core; checkbox states and seven typed edges cold-read. Version 1 returned original bytes. A single plain leaf name edit passed the upstream TypeScript types and re-imported to a separate source."
+    },
+    {
+      "id": "tana_tif21_fixed_option_return",
+      "kind": "TANA_OFFICIAL_TIF21_SELECTED_FIXED_OPTION_RETURN_AND_COLD_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/tana-fixed-option-1130/core-proof-zdzycgrs/business.json",
+      "sha256": "900841f020c811b386f1aa9804ee6d6b8a4c85055817a97e6f3bb8b8b79d3bda",
+      "qualification": "The exact Tana source adapter and Release Core returned the selected same-field Status option by changing one native token. The original returned byte-for-byte. An undeclared option gave no output, and the official type-checked return reopened with the active option and seven typed relations. Tana application import remains unobserved."
+    },
+    {
+      "id": "tana_tif21_fixed_option_installed",
+      "kind": "INSTALLED_TANA_FIXED_OPTION_RETURN_AND_COLD_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/integrated-tana-option-installed-r1-1130/artifacts/return/tana-option-installed.json",
+      "sha256": "b16a26fa26a133eefa4829a3ff16b937313a42d8d5cf12e132f2c0235b35ede6",
+      "qualification": "The installed 542f3c16 exchange launcher returned selected v2 after v3 existed. Only the native Status token changed, the original remained byte exact, and the fixed choice and seven edges survived reimport and cold read. The one-member update rolled back to b6d84ce3."
     },
     {
       "id": "remnote_synthetic_shape_core_exchange",
@@ -845,6 +1027,20 @@
       "receipt": ".project-local/runs/be268a2d33/installed-6932-formats-1128/artifacts/guest-receipts/installed-business.json",
       "sha256": "6fd51f1dac1e7de50c5a404a145134b4fb00d439cc56f7077fb85f06b2c792e0",
       "qualification": "In the same isolated Windows workspace, the e389 NSIS base plus exact 6932 runtime update exercised installed Anytype import/export, OneNote import with explicit local Java/Tika, RTF and XLS, and cold persistence."
+    },
+    {
+      "id": "roam_selected_native_block_reference",
+      "kind": "PUBLIC_ROAM_SELECTED_REFERENCE_FILE_RETURN_AND_COLD_CORE",
+      "receipt": ".project-local/runs/be268a2d33/roam-selected-direct-ref-1130/core-proof-ekq4x46k/business.json",
+      "sha256": "7fe7605516fd4b49b1072dda6e1e38ca6293e1cd72bcec1b2a81f6a5e0369286",
+      "qualification": "Actual f8b5 release Core and the source adapter prototype returned a selected v2 standalone block reference after saving v3. The native file re-import cold-read its new version-pinned target. This receipt covers the source client and file-level workflow."
+    },
+    {
+      "id": "roam_selected_native_block_reference_installed",
+      "kind": "INSTALLED_ROAM_SELECTED_REFERENCE_COLD_RETURN_AND_ROLLBACK",
+      "receipt": ".project-local/runs/be268a2d33/integrated-roam-installed-r1-1130/artifacts/return/roam-direct-reference.json",
+      "sha256": "0e53b359567d9f9e76212755f978bd8bc35420095c5e6612940e28e5b5395e6e",
+      "qualification": "The existing Windows installer and ordered offline updates exposed the exact 97df3835 adapter through the packaged command. Its selected v2 return preserved v1 bytes and v3, and cold reimport resolved the new version-pinned target. Roam application observation is separate."
     },
     {
       "id": "roam_public_help_graph_core_exchange",
@@ -882,6 +1078,20 @@
       "qualification": "Official OneNote binary section, local Tika 4.1.0 and Windows f405 Core. Saved 29 paragraphs, edited, exported Markdown and reopened the two document versions, both sources and their relation. No OneNote application execution or installed AAOS application route."
     },
     {
+      "id": "onenote_tika_empty_embedded_placeholders",
+      "kind": "ONENOTE_NATIVE_SECTION_TIKA_EMPTY_MARKERS_COLD_READ",
+      "receipt": ".project-local/runs/be268a2d33/onenote-embedded-markers-ee539-r2-1201/artifacts/business.json",
+      "sha256": "c8a181ed3069d0138f3ee1d43c00400995262e75a5b80d67d2ea079c0c00104e",
+      "qualification": "A pinned upstream native section blocked by the earlier adapter yielded 64 ordered text paragraphs and three empty marker positions. The exact release Core preserved the original and XHTML across cold restart. Marker positions do not establish embedded data extraction."
+    },
+    {
+      "id": "onenote_tika_empty_embedded_placeholders_installed",
+      "kind": "ONENOTE_NATIVE_SECTION_TIKA_EMPTY_MARKERS_INSTALLED_AND_RETURNED",
+      "receipt": ".project-local/runs/be268a2d33/installed-onenote-markers-6137-r2-1201/artifacts/return/onenote-installed.json",
+      "sha256": "afa6b19198bb1f2652c85acf6ec6d760ae507f586f0999c8b9ae89e2b669eb63",
+      "qualification": "Windows setup with runtime 6137221d used actual local Java and Tika. The packaged command imported 64 ordered paragraphs and three marker positions, cold-opened the pinned version, and exported the 30,288-byte native original unchanged. Embedded content and Microsoft OneNote application write-back remain separate."
+    },
+    {
       "id": "git_native_commit_archive_exchange",
       "kind": "NATIVE_GIT_COMMIT_ZIP_AND_PRESERVED_FILES",
       "receipt": ".project-local/runs/be268a2d33/git-commit-snapshot-exchange-20261122/artifacts/exchange.json",
@@ -915,6 +1125,41 @@
       "receipt": ".project-local/runs/be268a2d33/backend-official-canvas-20261121/artifacts/json-canvas/receipt.json",
       "qualification": "Official sample, AAOS production mapper/Core and a separate re-imported source; native external application not exercised.",
       "sha256": "4de4b097b0ea92105fc261aea5ac2f929ca9742ec6c935f5418293f1d87ad301"
+    },
+    {
+      "id": "installed_canvas_batch_attachment_and_fixed_block",
+      "kind": "WINDOWS_INSTALLED_CANVAS_FILE_NODE_READBACK",
+      "receipt": ".project-local/runs/be268a2d33/j2j3-canvas-subpath-installed-r1-1201/artifacts/return/installed-canvas-reader.json",
+      "qualification": "Exact installed Windows Host, Core and fixed WebView2 seeded and cold-opened a three-member Vault fixture. A bound PNG matched the original SHA-256, and an explicitly selected Markdown subpath opened the pinned v1 block. This covers the selected read path.",
+      "sha256": "7e1ac1ac3499700117406dd87742df512e652370bd7203ed203d16e38f671619"
+    },
+    {
+      "id": "obsidian_native_block_transclusion_current_core",
+      "kind": "REAL_OBSIDIAN_DESKTOP_BLOCK_TRANSCLUSION_AND_COLD_CURRENT_CORE",
+      "receipt": ".project-local/runs/be268a2d33/j3-obsidian-block-transclusion-r2-1201/artifacts/transclusion.json",
+      "sha256": "143569d923e8db5ee27d7fc9373494ca1798cb691bbad16b4cbb86bad2b33c63",
+      "qualification": "Obsidian 1.13.7 rendered and updated a named paragraph in a real transclusion. Current release Core retained the original declaration and explicit fixed v1 view across v2 and cold read; Obsidian independently opened the returned Vault. AAOS uses the entire Markdown block for this imported note."
+    },
+    {
+      "id": "obsidian_1_13_7_canvas_native_external_roundtrip",
+      "kind": "CURRENT_RELEASE_CORE_AND_REAL_OBSIDIAN_DESKTOP_CANVAS_ROUNDTRIP",
+      "receipt": ".project-local/runs/be268a2d33/j3-obsidian-canvas-external-r1-1201/artifacts/canvas-external-roundtrip.json",
+      "sha256": "d443399615540281b6f8cfdbad45ede45d441479ad40dbb6600a7a7637efe0c0",
+      "qualification": "Exact current Core and Obsidian 1.13.7 on private Windows desktops opened, edited, exchanged and independently reopened one Canvas. File references, heading subpath, PNG and stable geometry were observed with separately supplied companions."
+    },
+    {
+      "id": "aaos_installed_authored_canvas_selected_version",
+      "kind": "WINDOWS_INSTALLED_NATIVE_AUTHORED_CANVAS_STATIC_EXPORT",
+      "receipt": ".project-local/runs/be268a2d33/installed-a0c0-native-convergence-r1-1201/artifacts/return/installed-canvas.json",
+      "sha256": "5eecf73fe1eff3f1514680c031d67eb15471e6b699064355211aab9519bb2e9b",
+      "qualification": "The exact Windows desktop upgraded to ccc515e8/a0c0f060 cold-read the saved and immutable mapped Canvas separately. The installed UI exported authored v1 by a trusted click. Both output file hashes and loss disclosures match the earlier independent local evidence; Host and owned Core stopped. The separate X8 probe made the overall wrapper fail in this run."
+    },
+    {
+      "id": "aaos_authored_canvas_native_export_and_cold_reimport",
+      "kind": "AAOS_AUTHORED_CANVAS_EMBEDDED_NATIVE_ROUNDTRIP",
+      "receipt": ".project-local/runs/be268a2d33/authored-canvas-native-embedded-r5-1201/artifacts/cold/receipt.json",
+      "sha256": "05a89fbfeca851d8bfbc2050cbf79c373e45d62e22cd8dac135e47c9757858fc",
+      "qualification": "The release Core and embedded Windows UI produced a static Canvas of saved v1 while an unsaved draft existed. Reimport and cold open retained exact source bytes, two text nodes, integer geometry and the directed edge. A native external application and media files have separate acceptance."
     },
     {
       "id": "json_canvas_link_node_edit_return",
@@ -1034,6 +1279,13 @@
       "qualification": "An automated answer in isolated Anki generated one native review. Source revlog, card ID and interval matched after Core restart and Anki re-import with scheduling included. The unchecked export produced a new card with no event."
     },
     {
+      "id": "zotero_installed_csl_fixed_bibliography_revision",
+      "kind": "WINDOWS_INSTALLED_ZOTERO_CSL_FIXED_REVISION_REIMPORT",
+      "receipt": ".project-local/runs/be268a2d33/installed-t3-bound-zotero-r1-1201/artifacts/return/zotero-fixed.json",
+      "sha256": "2630197891280e1446532ed4b6d248709ec6b850ae0cb3b7ed72ff901d9fb525",
+      "qualification": "An exact Windows installation applied the single-adapter update, exported saved v4 CSL while v5 existed, verified that the default still returns v5, and reimported v4 for cold read. Native unedited CSL fields and the fixed source were preserved. The installed adapter and base manifest were restored after the run."
+    },
+    {
       "id": "zotero_public_reference_versions",
       "kind": "PUBLIC_LIBRARY_SOURCE_SEARCH_EDIT_REOPEN",
       "receipt": ".project-local/runs/be268a2d33/zotero-versioned-public-20261122/artifacts/capture.json",
@@ -1080,6 +1332,13 @@
       "sha256": "f985de20e5c5aed8400d78eeef6651e1466d01f905a7759957d33577974294f3",
       "source_url": "https://www.zotero.org/groups/415096/open_science_bibliography/items",
       "qualification": "Two existing API originals and the two fixed document abstract blocks became research materials. A source-grounded knowledge candidate supported a local, unscored learning requirement and plan."
+    },
+    {
+      "id": "zotero_selected_pdf_research_study",
+      "kind": "PUBLISHER_PDF_PAGE_LOCATOR_RESEARCH_EXPORT_AND_STUDY",
+      "receipt": ".project-local/runs/be268a2d33/zotero-fulltext-research-r1-1130/artifacts/zotero-pdf-research.json",
+      "sha256": "907ab997e061e0792eff945eddbc44801904d4f967864e762109059536e870a7",
+      "qualification": "The retained Zotero bibliography attachment went through native PDF extraction. Page 1 line 14 can be resolved independently. The research package carried the exact publisher PDF and the learning draft and knowledge candidate both reopened. The plan was unscored and remote Zotero storage identity remains unverified."
     },
     {
       "id": "obsidian_saved_notes_vault_export",
@@ -1150,6 +1409,20 @@
       "receipt": ".project-local/runs/be268a2d33/obsidian-sync-mixed-20261122/artifacts/observe.json",
       "sha256": "08452ab72290003640d5b846c9206674e532ba6e25c075cf7fd728ec4625c43b",
       "qualification": "Independent changes and two new notes crossed in both directions. Different edits to the same album remained separately retrievable, including its native bytes. The PNG revision was captured."
+    },
+    {
+      "id": "obsidian_installed_legacy_conflict_id_upgrade",
+      "kind": "INSTALLED_VAULT_CONFLICT_ID_UPGRADE",
+      "receipt": ".project-local/runs/be268a2d33/v3-exchange-installed-obsidian-anki-r1-1130/artifacts/return/obsidian-legacy-after.json",
+      "sha256": "56f15ebeef7bfea7a507c25ab6944126ff18073f5ac044b381e67561fc0c8cd5",
+      "qualification": "The updated installed Vault command refreshed an actual pre-update cursor and applied the newly identified conflict once, preserving the displaced original."
+    },
+    {
+      "id": "anki_installed_versioned_standard_template_preview",
+      "kind": "INSTALLED_ANKI_STANDARD_TEMPLATE_PREVIEW",
+      "receipt": ".project-local/runs/be268a2d33/v3-exchange-installed-obsidian-anki-r1-1130/artifacts/return/anki-template-installed.json",
+      "sha256": "c0792816dca2628767afc6c74363e21cdf710e2ce0b11068ec0715c9f619b9f1",
+      "qualification": "The installed Core, archive worker and exchange command read a native compatibility-mode package and used its standard front and back formats with selected v1 and v2 fields after cold reopening."
     },
     {
       "id": "obsidian_incremental_resolve_restart",
@@ -1285,6 +1558,13 @@
       "qualification": "The Windows backend command imported 11 pinned official graph files as nine editable pages, 21 native UUIDs and 18 fixed relations. A UUID edit changed one line in one file. Independent mldoc reread it; an external edit returned with a nineteenth relation. Six acknowledged zero exits."
     },
     {
+      "id": "logseq_installed_file_property_query",
+      "kind": "INSTALLED_LOGSEQ_FILE_GRAPH_QUERY",
+      "receipt": ".project-local/runs/be268a2d33/j1j3-fixed-package-installed-r1-1201/artifacts/return/logseq-file-property-query.json",
+      "sha256": "7a170ef7885fd0f37e3da2dbebd6e1e0ec646bcb72f7da9463519b2dc0c82ffe",
+      "qualification": "The installed backend CLI inspected nine file-graph pages and returned two exact v2 blocks from the retained public Logseq example. Node and Core were installed; mldoc was passed as a pinned external parser input."
+    },
+    {
       "id": "logseq_native_block_restored_study",
       "kind": "LOGSEQ_RESTORED_NATIVE_BLOCK_TO_RESEARCH_COURSE_AND_PRACTICE",
       "receipt": ".project-local/runs/be268a2d33/logseq-native-block-study-20261122/artifacts/study.json",
@@ -1339,6 +1619,13 @@
       "receipt": ".project-local/runs/be268a2d33/siyuan-upstream-reader-20261123/artifacts/native-return-receipt.json",
       "sha256": "fb80e69cca711c6bd310c93395ec01e04c950efc1b57e68365b1a6f5e4f1ec00",
       "qualification": "The Windows reader built at 794ce48a used the pinned SiYuan dataparser and Lute libraries. It recovered the exported paragraph and image block from the single returned note and resolved the verifier-supplied notebook PNG."
+    },
+    {
+      "id": "siyuan_installed_selected_notebook_and_assets",
+      "kind": "WINDOWS_INSTALLED_SIYUAN_SELECTED_NOTEBOOK_REVISION",
+      "receipt": ".project-local/runs/be268a2d33/installed-siyuan-joint-ledger-r2-1201/artifacts/return/siyuan-fixed.json",
+      "sha256": "dbe5b5bd52cd2ead36c621ea2f64f02cf10c01345dc6a1869303697ef0c08c46",
+      "qualification": "The Windows installed backend composed with the SiYuan and Zotero update exported selected v2 while v3 remained current. The pinned native reader recovered the selected note and original PNG. The original note, latest default and source workspace were preserved."
     },
     {
       "id": "siyuan_native_copy_returned_to_aaos",
@@ -1429,8 +1716,20 @@
             "commonmark_0312"
           ],
           "requirement": "明确CommonMark与扩展方言边界；不能以Markdown文件导入推导所有笔记软件兼容。",
-          "aaos_parity": "UNVERIFIED",
-          "acceptance_evidence": []
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "commonmark_vault_fence_installed_7fa9",
+              "source_version": "CommonMark 0.31.2 example 145 copied from its fixed spec JSON. The engineering derivative was independently inspected with Pandoc 3.10 and consumed through markdown-it-py 4.2.0 CommonMark.",
+              "target_source_patch_sha256": "daeccf3b531767db5598e89f1c0fbee8f777255340d6787e70bfdb80f431ec14",
+              "candidate_manifest_sha256": "7fa99b36789651d8178661703339783a3144965aa92d9343d55996e74818ac24",
+              "core_override_sha256": "32eebb4a26ae250a41360bd88bb2720c43d1e6754bcab73a7bfff897397d02cd",
+              "consumer": "The earlier ordinary CommonMark route exposed the Markdown link and two actual fenced blocks. The installed fixed Vault path also resolved the wiki link after the inline code and kept true code blocks inert.",
+              "restart": "In the 7fa99b36 installation both independent cold reads returned the same original sources and two fixed document relations.",
+              "export": "The original source readback served the exact Markdown bytes.",
+              "loss_report": "Observed one fence boundary with a public grammar example and derivative, with unrelated dialect syntax and broader external Markdown parity separately unqualified."
+            }
+          ]
         }
       ],
       "direction_results": {
@@ -1493,9 +1792,22 @@
           "losses": "Nine selected official examples. Full conformance, arbitrary rich-text editing, GFM and editor-specific dialects are unqualified."
         },
         "aaos_external_aaos": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "source_version": "AAOS Windows Release Core and Pandoc 3.10 CommonMark with YAML metadata",
+              "target_source_patch_sha256": "e852785a75e9d7b83d71fb4182b6133b4b9d886da06fe2a9342e6b24caedb182",
+              "candidate_manifest_sha256": "246b1ac61086436f8964fefdb51a443295cbebad75cd3a48e4cd62148a772cb0",
+              "core_override_sha256": "98c018a15a96199a20dc88257bf7e0685a688e98d0f251a7a623b4813038ccfb",
+              "consumer": "Formal document export API, Pandoc AST edit, and the production Vault folder import adapter.",
+              "restart": "Two graceful Core exits. After restart the returned note parsed to the same AST, its saved source bytes matched exactly, and the original AAOS document remained unchanged.",
+              "export": "A single authored note with a heading, tag metadata, a link and a new paragraph; the export manifest retained the original editor JSON.",
+              "loss_report": "Pandoc normalized punctuation in the Markdown bytes. Explicit import created a separate document. Rich text, attachments and incremental synchronization were outside this sample.",
+              "execution_record": "AAOS-UI-FIRST-EXECUTION-20261009.md#markdown-aaos-pandoc-return-20261201",
+              "receipt_sha256": "98e6ea7701d6d7a43150bb6cf8b9fa154ca819fd90d31c0f6a8cf9f549dd9bdc"
+            }
+          ],
+          "losses": "One plain Markdown note, with semantic and source-byte readback. The export remains a text projection; general editor and sync parity are unqualified."
         },
         "incremental_sync": {
           "state": "NOT_EXECUTED",
@@ -1703,8 +2015,21 @@
             "obsidian_properties"
           ],
           "requirement": "旧tag/alias/cssclass与新tags/aliases/cssclasses分版本处理；不能静默合并。",
-          "aaos_parity": "UNVERIFIED",
-          "acceptance_evidence": []
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "obsidian_legacy_current_property_native_return",
+              "source_version": "Obsidian 1.13.7 for Windows in an isolated named vault. Local copies exercise legacy-only, modern-only and mixed frontmatter.",
+              "target_source_patch_sha256": "daeccf3b531767db5598e89f1c0fbee8f777255340d6787e70bfdb80f431ec14",
+              "candidate_manifest_sha256": "0859d210a6084e011a35f497622200cd192a6e41bd8c36febd508d043b3d9b18",
+              "core_override_sha256": "698481d21ddeaf5029226ddc191c3d39e0e5997763a19f42a6259c649ca77455",
+              "adapter_sha256": "e2d21f8d67e4b550441c3f5f148b47ad51d5406302aa99fd7d1e4c1ae7cce322",
+              "consumer": "Native Obsidian retained older keys as custom fields and activated current names. The same manifest-bound AAOS Vault client kept each independent key and saved a version with only the current alias changed.",
+              "restart": "AAOS cold-reimport preserved both sets and fixed versions. Native Obsidian cold-open read the returned alias and separate legacy fields.",
+              "export": "The default export rebuilt four originals byte for byte. The selected v2 return changed only the current alias.",
+              "loss_report": "Historical Obsidian clients and AAOS rendering of native cssclasses remain unverified."
+            }
+          ]
         },
         {
           "feature_key": "vault_folder_writeback",
@@ -1785,6 +2110,17 @@
               "restart": "A later release Core cold read nine fixed-source documents in the same workspace, including this format. All observed owner shutdowns completed with exit 0.",
               "export": "The second Windows command restored all four files with the same SHA-256 values.",
               "loss_report": "Component-level packaged exchange. The Windows fixture used a forwarding executable and retained Python/worker resources. Full installer, native service parity and quality acceptance remain open."
+            },
+            {
+              "observation_id": "obsidian_native_block_transclusion_current_core",
+              "source_version": "Obsidian Desktop 1.13.7 native Markdown block transclusion",
+              "target_source_patch_sha256": "20531aa1bdfa7a749b590f0a923c21840f6675e0d2a76f61ec4dac221004380f",
+              "candidate_manifest_sha256": "7da8c1799dd71966e72a6212160e8283e69eeca1b291e3bc2985c1ba119fb67d",
+              "core_override_sha256": "d8f4864127bd53dc7abb0f177df6553a28720689b68570d9dd1ee16ad6f73f36",
+              "consumer": "Native Obsidian 1.13.7 loaded ![[Target#^pinned-handoff]] and live-updated the selected paragraph.",
+              "restart": "After target v2 and cold start, AAOS still read fixed v1. A separate Obsidian process cold-opened the return Vault.",
+              "export": "Original markup and file declarations preserved; Obsidian renders the current native paragraph at the same ID.",
+              "loss_report": "AAOS explicit target uses the imported whole vault-markdown block. A paragraph-precise AAOS block and native AAOS in-place renderer remain open."
             }
           ]
         },
@@ -1806,6 +2142,35 @@
               "restart": "Three Core exits and two native desktop exits returned zero. Core reopened the saved document before export. A separately started Obsidian process read the returned Vault.",
               "export": "Six members with original relative paths. The album contains the external and AAOS edits. The other five members retain identical bytes.",
               "loss_report": "Manual snapshot exchange. The native Albums Base view executed in Obsidian. AAOS keeps its source and reports an unresolved view fragment. Automatic sync, rich-text coverage, plugin state and installed AAOS acceptance are open."
+            }
+          ]
+        },
+        {
+          "feature_key": "named_markdown_paragraph_transclusion",
+          "axis": "links",
+          "official_sources": ["obsidian_cli"],
+          "requirement": "普通 Vault 导入从命名段落生成固定块关系，冷开、恢复和导出保留源标记与版本。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "installed_named_vault_block_and_anki_cloze",
+              "source_version": "Obsidian Desktop 1.13.7 with a locally generated Markdown Vault.",
+              "target_source_patch_sha256": "1c0e0aeb54fff8e6a2a1b8c01734de83277f98159c0b560f1c8f62e7fa7a112f",
+              "candidate_manifest_sha256": "7b1ac78b0da7c7eb63fa2eca3322c7432f54eff28b83f77e94a9ae1078000685",
+              "consumer": "The installed Vault command and Core bound an original paragraph embed to its fixed version.",
+              "restart": "A newer target version persisted while the embed continued to resolve to the fixed v1 paragraph after backup and restore.",
+              "export": "Receipt, original batch and independent reimport preserved the expected Markdown bytes, including BOM and CRLF.",
+              "loss_report": "Standalone named paragraphs. Structured block definitions, ambiguous identifiers and this probe's native presentation remain unqualified."
+            },
+            {
+              "observation_id": "installed_native_obsidian_named_block_v1",
+              "source_version": "Obsidian Desktop 1.13.7 with a locally generated Markdown Vault.",
+              "target_source_patch_sha256": "b0e0222a9e2fc4f7473285ca1ec52ef91ca54a5520bbbb2fb0fb5d6ff332620a",
+              "candidate_manifest_sha256": "303c645da4953f44c0f63658a1f6b2f4871b4b4f5b1f52c7b5b5d98f69e29b7b",
+              "consumer": "Installed Tauri and fixed WebView2 displayed only the exact fixed paragraph in the embed card while the target was at v2.",
+              "restart": "Actual host cold-opened the prior restored workspace. Host and Core shut down normally.",
+              "export": "Reuse the unchanged Obsidian adapter's receipt and reimport export evidence from the prior observation.",
+              "loss_report": "Separate embed card with original syntax retained. The inherited raw label does not identify automatic mapping."
             }
           ]
         },
@@ -1837,9 +2202,19 @@
             "obsidian_vault_api",
             "obsidian_sync_conflicts"
           ],
-          "requirement": "交换两侧新增和修改，保留同文件的两个冲突版本，明确改名和移出后的文档身份，重开后从上次同步接续。",
+          "requirement": "交换两侧新增和修改，保留同文件的两个冲突版本，按已阅回执解决冲突，明确改名和移出后的文档身份，重开后从上次同步接续。",
           "aaos_parity": "PARTIAL",
           "acceptance_evidence": [
+            {
+              "observation_id": "obsidian_installed_legacy_conflict_id_upgrade",
+              "source_version": "Isolated synthetic Vault and a conflict receipt written by the actual 0.1.00 predecessor.",
+              "target_source_patch_sha256": "7030c7101d2a8252504eca46bac9c7f29d7b00943ddcd742a0af1ee498d0beda",
+              "candidate_manifest_sha256": "5431b491a3cc9743c40ebc56f4a6add20db41b4e15cf41e79623a5a77a9624a2",
+              "consumer": "The installed exchange command refreshed the existing cursor and applied only the chosen current conflict.",
+              "restart": "Separate installed Core sessions closed normally before and after update. Rollback preserved the test workspace.",
+              "export": "The selected Core text was written to the Vault and the displaced Vault original was byte-verified.",
+              "loss_report": "On-demand fixed conflict selection. Hosted synchronization and unrelated whole-Vault operations are outside this observation."
+            },
             {
               "observation_id": "obsidian_incremental_mixed_edits",
               "source_version": "Obsidian 1.13.7 on Windows, public kepano Vault at kepano/kepano-obsidian@473697347a0eaac790a6596229c741b3915f3b77 plus documented local edits and fixtures.",
@@ -2270,8 +2645,22 @@
             "notion_api"
           ],
           "requirement": "API路径与文件导出分profile，使用明确Notion-Version及授权对象；文档示例版本不当已接通。",
-          "aaos_parity": "UNVERIFIED",
-          "acceptance_evidence": []
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "notion_versioned_capture_installed_b6d8",
+              "source_version": "Notion 2026-03-11 Page, Block and Property Item documentation JSON with labeled engineering pagination records. The fixture does not identify a live Notion tenancy.",
+              "target_source_patch_sha256": "29ad0d6a7e964546363811d223f3f3ea0c32c4254bc924c87efd13a44ebd8728",
+              "candidate_manifest_sha256": "b6d84ce3dfbd3f4d478dad51a6648c13012ab92903883dc9b41d7eb47305b904",
+              "core_override_sha256": "32eebb4a26ae250a41360bd88bb2720c43d1e6754bcab73a7bfff897397d02cd",
+              "adapter_sha256": "29fa61d58c9cbc5bd93e472b3399845b7556c063d99300085644b3fbf497ce2e",
+              "consumer": "The installed Notion capture profile produced pages and ordered blocks, bound captured relation targets to fixed document versions and recorded an uncaptured target.",
+              "restart": "The second real installed Core session cold-read the same page version, block order and relationship.",
+              "export": "The actual original Source endpoint returned eight exact files, including the local capture manifest.",
+              "loss_report": "The evidence covers the offline versioned import profile only. Live API authentication, issued account permissions, network calls and private writeback remain unverified."
+            }
+          ],
+          "additional_local_observations": ["notion_2026_03_11_captured_api_offline"]
         }
       ],
       "direction_results": {
@@ -2534,6 +2923,17 @@
               "restart": "A separate Core session reopened v2 and the same native block. The original workspace and both original objects retained their recorded hashes.",
               "export": "Native copy 7c8a8eaeb42f0b1a3677ddb501bdfac47dcd3b5a797b96ec11f41a37c7a95b65 retained the document filename and native IDs. Only the selected text and three updated timestamps changed. All other bytes matched.",
               "loss_report": "One plaintext Spec 2 note. The note retained the PNG locator. The verifier copied the PNG into the output notebook separately. Rich-content editing, live SiYuan desktop, installed AAOS and incremental notebook sync remain unverified."
+            },
+            {
+              "observation_id": "siyuan_installed_selected_notebook_and_assets",
+              "source_version": "Spec 2 guide 20200915214115-42b8zma.sy and PNG from siyuan-note/siyuan@e6794a0c44976269591c2e1633c29dc44ca379e4.",
+              "target_source_patch_sha256": "19f7dbe6ef8e2058cef4d19f10e571b2ca08681fd9887dd9af56cf59a09eb9d3",
+              "candidate_manifest_sha256": "756881398d5bc2fe1a7483f078e35fecba02c9f7f4cbe36599c7a23a0afecc07",
+              "candidate_manifest_scope": "Windows installed backend with the joint SiYuan and Zotero adapter update applied.",
+              "consumer": "The pinned SiYuan dataparser and Lute recovered the v2 paragraph and original PNG from the selected notebook copy.",
+              "restart": "The installed Core reopened the isolated workspace and exposed v2 alongside current v3 in the second session. Both sessions ended with exit 0.",
+              "export": "The installed adapter exported v2 with its original asset path and matching PNG bytes, retained exact v1 bytes, preserved the default v3 export and refused an absent version.",
+              "loss_report": "One Spec 2 guide note and its PNG. Rich-content editing, live SiYuan desktop and incremental notebook sync are outside this receipt."
             }
           ]
         }
@@ -2940,6 +3340,25 @@
           ]
         },
         {
+          "feature_key": "file_graph_block_property_query",
+          "axis": "collections",
+          "official_sources": ["logseq_file_markdown", "logseq_file_parser_01015"],
+          "requirement": "对已保存的文件图谱执行受支持的块属性查询，并返回可定位的固定版本与来源。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "logseq_installed_file_property_query",
+              "source_version": "Public Properties.md from logseq/docs@628cdde0b6f1d90c4722e2bfebb2fd00a5186825 and mldoc 1.5.7.",
+              "target_source_patch_sha256": "3489bb47dac3fb092bebb5a7b3902085c398b0bc958d91a61f85946508fd01fe",
+              "candidate_manifest_sha256": "e91dd500f5bed7cd0e5765340323d082f1215a8930b63539237ad7796376d0c2",
+              "consumer": "The installed exchange command returned Properties.md v2 blocks logseq-27 and logseq-28 from the saved file graph.",
+              "restart": "The installed Core reopened a copy of the saved public graph and exited gracefully after the query.",
+              "export": "Returned JSON contains document, version, block ID and original/content SHA-256 for each matching row.",
+              "loss_report": "One block-level equality clause. Inline rendering, direct desktop use, nested queries, and Logseq DB semantics are outside the observed operation."
+            }
+          ]
+        },
+        {
           "feature_key": "native_block_use_in_aaos",
           "axis": "learning",
           "official_sources": [
@@ -3049,7 +3468,7 @@
       "inherited_source_refs": [
         "S22"
       ],
-      "route_qualification": "Public Web API, local bibliography files and external headless readers observed. Desktop local API, private account writes and attachment binary transfer remain unverified.",
+      "route_qualification": "Public Web API, local bibliography, native Windows PDF annotation export and a selected PDF association with pinned Zotero attachment metadata observed. The exported annotation survived AAOS Core cold read with the original export bytes. Authenticated remote attachment retrieval and private account writes remain unverified.",
       "source_version": {
         "application_version": null,
         "application_observation": "Public Zotero service plus official translation-server 2.0.5. Desktop client version unobserved.",
@@ -3091,6 +3510,27 @@
         "AI知识能力"
       ],
       "documented_features": [
+        {
+          "feature_key": "pdf_embedded_annotation_export",
+          "axis": "exchange",
+          "official_sources": [
+            "zotero_embedded_annotations"
+          ],
+          "requirement": "核对 Zotero 本地批注实际导出后的页位、高亮、评论、原件保存及重开。仅存于 Zotero 库的批注需先导出。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "zotero_native_embedded_annotation_cold_read",
+              "source_version": "Zotero Desktop 10.0.8 (signed Windows x64 release)",
+              "target_source_patch_sha256": "96e333ed99403d00105f78c7f2d20a45f9c5adbbe5cccb5dfbc665909eae68e3",
+              "candidate_manifest_sha256": "df058f0ca6045c8b25c173dd67a97c2d3ebfeff63ac8d0afedac1fd6d36ac27a",
+              "consumer": "Zotero native Export File dialog and AAOS Release Core with the sealed PDF Worker and pinned runtime",
+              "restart": "After Core restart the three persisted outputs and exact exported PDF were read back. Text and geometric positions are independently retained.",
+              "export": "The fresh Zotero library had one database highlight and comment. The attachment still matched the unannotated source. The official export embedded one highlight, the comment and four vertices.",
+              "loss_report": "Scope covers embedded PDF markup from a local export. Zotero library or remote annotations are not fetched automatically."
+            }
+          ]
+        },
         {
           "feature_key": "bibliography_formats",
           "axis": "exchange",
@@ -3180,6 +3620,36 @@
               "restart": "Two source quotes resolved to their original bytes after restart. The study plan, linked candidate, document versions and research package read back unchanged.",
               "export": "The research package contained both original API responses. Markdown export contained the saved document and its manifest.",
               "loss_report": "These are research materials and a machine-assisted plan. Knowledge remains candidate, the plan is unscored, and independent learning outcomes were not assessed."
+            },
+            {
+              "observation_id": "zotero_selected_pdf_research_study",
+              "source_version": "Zotero public Web API v3, item attachment W5RWB26C v48 and the matching publisher DOI 10.1186/1741-7015-10-73",
+              "target_source_patch_sha256": "9e2c1530141ec024fcb4a7251b447b5cf87cf46511174cf0599be38715644f0b",
+              "candidate_manifest_sha256": "b6d84ce3dfbd3f4d478dad51a6648c13012ab92903883dc9b41d7eb47305b904",
+              "consumer": "Exact manifest components in the local PDF, research and teaching HTTP routes.",
+              "restart": "Page anchor, candidate, research bundle and both study records reopened with the original PDF digest.",
+              "export": "Research package included the exact publisher PDF. Markdown re-export matched before and after cold reopen.",
+              "loss_report": "Study remained unscored. Structured quotes are limited to raw text anchors, so the page-line anchor is recorded in the material note. The selected PDF is not a verified Zotero storage download."
+            }
+          ]
+        },
+        {
+          "feature_key": "selected_saved_csl_bibliography_revision",
+          "axis": "exchange",
+          "official_sources": ["zotero_api3", "zotero_exchange"],
+          "requirement": "Return one bibliography document at a selected saved version while retaining its original source and untouched CSL metadata.",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "zotero_installed_csl_fixed_bibliography_revision",
+              "source_version": "Previously captured public Zotero Web API v3 group 2489396 item K387QJHQ, DOI 10.1186/1741-7015-10-73.",
+              "target_source_patch_sha256": "da6c462f881239bcfbcf3fc23ac3e351fd5df7d99c4d1c2790f6da9978687950",
+              "candidate_manifest_sha256": "64ebd14e1dd7ffcdd889b22c97510a29ca821893a5013468e86ef63f1a40d046",
+              "adapter_sha256": "55f2ea5cf557dd1745a1a366ada0243c1395e8d1f1b2cc0070112b3e95a36d3b",
+              "consumer": "Installed bundled launcher, Python, Release Core and Zotero exchange adapter.",
+              "restart": "Saved v4 and v5, exported v4 with the fixed selector, and independently cold-read the returned CSL entry after reimport.",
+              "export": "The requested v4 title and abstract matched while authors, DOI, CSL ID and all other CSL fields remained fixed. Default export still returned v5.",
+              "loss_report": "Installed selected-version proof covers CSL JSON. External translator formats, Zotero desktop imports and synchronization retain separate qualification."
             }
           ]
         }
@@ -3399,6 +3869,44 @@
       ],
       "documented_features": [
         {
+          "feature_key": "conditional_and_cloze_card_template_preview",
+          "axis": "learning",
+          "official_sources": ["anki_export"],
+          "requirement": "按固定笔记版本与原卡编号展开受支持的正反条件和填空，同原生引擎逐面核对。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "installed_named_vault_block_and_anki_cloze",
+              "source_version": "Anki 26.09.4 modern native APKG.",
+              "target_source_patch_sha256": "1c0e0aeb54fff8e6a2a1b8c01734de83277f98159c0b560f1c8f62e7fa7a112f",
+              "candidate_manifest_sha256": "7b1ac78b0da7c7eb63fa2eca3322c7432f54eff28b83f77e94a9ae1078000685",
+              "consumer": "The installed Core and exchange command produced eight exact fronts and backs for four native cards.",
+              "restart": "Both installed Core sessions exited normally and the saved card identities were read back.",
+              "export": "Preview JSON retains literal markup and the original source binding.",
+              "loss_report": "Positive, inverse and nested conditions with flat numbered cloze. Advanced cloze, additional filters and styled rendering remain unverified."
+            }
+          ]
+        },
+        {
+          "feature_key": "versioned_standard_card_template_preview",
+          "axis": "learning",
+          "official_sources": ["anki_export"],
+          "requirement": "保留标准卡片模板的正反面定义与样式数据，以固定笔记版本读回可用的两面内容。",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "anki_installed_versioned_standard_template_preview",
+              "source_version": "Native compatibility-mode .apkg generated by Anki 26.09.4 from an isolated fixture collection.",
+              "target_source_patch_sha256": "7030c7101d2a8252504eca46bac9c7f29d7b00943ddcd742a0af1ee498d0beda",
+              "candidate_manifest_sha256": "5431b491a3cc9743c40ebc56f4a6add20db41b4e15cf41e79623a5a77a9624a2",
+              "consumer": "The installed worker projected the card formats and CSS. The installed CLI expanded the forward v1 and reverse v1/v2 previews.",
+              "restart": "Both installed Core sessions closed normally. Previews kept their exact source revision and saved document versions.",
+              "export": "Preview JSON exposes literal markup and source revision. The native package remains available as its original bytes.",
+              "loss_report": "Standard field substitution and FrontSide only. Cloze, conditions, filters and browser or styling execution were not exercised."
+            }
+          ]
+        },
+        {
           "feature_key": "text_identity",
           "axis": "exchange",
           "official_sources": [
@@ -3593,7 +4101,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API 与文档画布 profile 待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. The exact 8580 installed runner reproduced the official BlockSuite archive, native hierarchy and images. One saved plain paragraph was also returned by the follow-up source CLI.",
+      "route_qualification": "PARTIAL. The exact 8580 installed runner reproduced the official BlockSuite archive, hierarchy and images. Source CLI tests returned one selected plain paragraph and, with the explicit marked-text profile, one selected link label while preserving the href and neighboring italic text.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official BlockSuite playground sample and official low-level Unzip. Full AFFiNE application was not run.",
@@ -3710,14 +4218,40 @@
           "losses": "Exact original ZIP, with separate official Unzip readback. Source CLI supports a single plain paragraph edit in a saved page revision. Native desktop import, SQLite and structural or rich text editing remain unresolved."
         },
         "external_aaos_external": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "affine_installed_components_blocksuite_marked_roundtrip",
+              "source_version": "AFFiNE BlockSuite 90d093f418fdbb68e40d706cafb15e15cb174311",
+              "target_source_patch_sha256": "44b247437ca16f0f114306629764b8e9f779b5a37a67c554b7ad2c35c45effdc",
+              "candidate_manifest_sha256": "7da8c1799dd71966e72a6212160e8283e69eeca1b291e3bc2985c1ba119fb67d",
+              "core_override_sha256": "d8f4864127bd53dc7abb0f177df6553a28720689b68570d9dd1ee16ad6f73f36",
+              "adapter_sha256": "c8c4c36e89d1c79f19785b4cbcb91bf00c05b09ec6874095b99d80e4fd5a439c",
+              "consumer": "Official BlockSuite Unzip, Zip and ZipTransformer.importDocs processed the exact selected archive outside AAOS.",
+              "restart": "AAOS imported the official repack in an independent workspace and read back the marked block after a cold open.",
+              "export": "Selected v2 link label from a document already at v3. Native block identity, href, italic and three assets were retained.",
+              "loss_report": "Official archive boundaries and an in-memory import sink only. AFFiNE desktop workspace, arbitrary rich edits and synchronization remain open."
+            }
+          ],
+          "losses": "Selected marked text survived both archive directions; actual AFFiNE desktop workspace writeback remains open."
         },
         "aaos_external_aaos": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "affine_installed_components_blocksuite_marked_roundtrip",
+              "source_version": "AFFiNE BlockSuite 90d093f418fdbb68e40d706cafb15e15cb174311",
+              "target_source_patch_sha256": "44b247437ca16f0f114306629764b8e9f779b5a37a67c554b7ad2c35c45effdc",
+              "candidate_manifest_sha256": "7da8c1799dd71966e72a6212160e8283e69eeca1b291e3bc2985c1ba119fb67d",
+              "core_override_sha256": "d8f4864127bd53dc7abb0f177df6553a28720689b68570d9dd1ee16ad6f73f36",
+              "adapter_sha256": "c8c4c36e89d1c79f19785b4cbcb91bf00c05b09ec6874095b99d80e4fd5a439c",
+              "consumer": "Official BlockSuite Unzip, Zip and ZipTransformer.importDocs processed the exact selected archive outside AAOS.",
+              "restart": "AAOS imported the official repack in an independent workspace and read back the marked block after a cold open.",
+              "export": "Selected v2 link label from a document already at v3. Native block identity, href, italic and three assets were retained.",
+              "loss_report": "Official archive boundaries and an in-memory import sink only. AFFiNE desktop workspace, arbitrary rich edits and synchronization remain open."
+            }
+          ],
+          "losses": "Selected marked text survived both archive directions; actual AFFiNE desktop workspace writeback remains open."
         },
         "incremental_sync": {
           "state": "NOT_EXECUTED",
@@ -3818,6 +4352,41 @@
               "restart": "Selected saved version 2 exported in a new Core session. The returned archive was imported into an independent workspace and the view name and UUID were cold-read.",
               "export": "The independently validated v1 return is byte identical. The v2 ZIP changed one native Folder view name. Independent Yjs equality covered all other Folder state, SQLite comparisons covered the other tables and snapshot fields, and the 19 other ZIP members retained byte-identical contents.",
               "loss_report": "The verified operation covers a historical local backup and one plain-view name. Current RocksDB state, page bodies, AppFlowy application open/writeback and live sync have separate acceptance."
+            }
+          ]
+        },
+        {
+          "feature_key": "legacy_snapshot_saved_view_trash_restore",
+          "axis": "exchange",
+          "requirement": "Carry a saved restoration of one recorded trash view into the original historical Folder update and preserve the native view and hierarchy.",
+          "aaos_parity": "PARTIAL",
+          "official_sources": [
+            "appflowy_official_legacy_board_zip"
+          ],
+          "acceptance_evidence": [
+            {
+              "observation_id": "appflowy_historical_selected_trash_restore",
+              "source_version": "AppFlowy official board.zip at 8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93 with offline Yjs 13.6.28.",
+              "target_source_patch_sha256": "a179f9757619967375018fc6ffb85ddc52f361a84807d3c29a9d4f6597f6fce9",
+              "target_source_patch_scope": "The two exact tracked AppFlowy adapters relative to acc99d55. The Release Core is pinned separately.",
+              "candidate_manifest_sha256": "4cfad125a6c45407b3b7d44d2b707aef7474daacd023fefd9b88596a33f5f8a1",
+              "core_override_sha256": "4d566565b7f36dee3b043496a0a3858bef179a58b3eceaa9c4903130bfd99844",
+              "adapter_sha256": "9ef66f793198d84d758e4da0995a89c768cd02af200d346cebf39afb3213ac36",
+              "decoder_sha256": "82416faf8e9be530dc6cb6fd0b746f52394a2eb698c9ece9ce4fc0ee46545a95",
+              "consumer": "Real local Release Core and the stated workspace source adapters; independent SQLite and Yjs readback.",
+              "restart": "Cold selected v2 with later versions present. Re-imported the new archive into an independent workspace and cold-read the restored view and fixed Source.",
+              "export": "Restoration removes one native trash entry. All other Folder fields, SQLite state and 19 other ZIP entries were verified.",
+              "loss_report": "Historical SQLite Folder and one existing trash record. Modern RocksDB, external AppFlowy runtime, and live synchronization have separate acceptance."
+            },
+            {
+              "observation_id": "appflowy_installed_selected_trash_restore",
+              "source_version": "AppFlowy official board.zip at 8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93 with offline Yjs 13.6.28.",
+              "target_source_patch_sha256": "7f1879a69ccae593757888a01cb58add0c87be861906b2c33a0f4b6cc007b147",
+              "candidate_manifest_sha256": "5d7998293a4b0e29937f6c3031bb70383a6153add31a41c20cadaf2d755cb315",
+              "consumer": "Isolated native Windows installation created from the integrated NSIS, using installed CLI, bundled Python, Node and exact Release Core.",
+              "restart": "An independent imported workspace cold-read the restored fixed view and original bytes. Installed Core sessions exited normally.",
+              "export": "Selected v2 removed the intended original trash entry. Independent Yjs, SQLite and ZIP checks verified other state and original member identity.",
+              "loss_report": "Historical SQLite Folder interoperability. AppFlowy application launch, modern RocksDB and live synchronization retain separate acceptance."
             }
           ]
         }
@@ -4021,7 +4590,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API/版本范围待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL; Docmost HTML export tree with metadata, local links and a selected text edit. Authenticated service, attachment projection, rich edits and sync remain unverified.",
+      "route_qualification": "PARTIAL. Docmost HTML export tree with metadata, local links, supported included-image Source relations and a selected text edit. Authenticated service, inline rendering, rich edits and sync remain unverified.",
       "source_version": {
         "application_version": "0.98.0",
         "application_observation": "Official export and native reader functions executed with an isolated Tiptap subset. Live Docmost service not run.",
@@ -4154,7 +4723,7 @@
       "inherited_stage": "K4",
       "inherited_route": "官方导出/API/存储适配待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. The 9320 installed backend returned the original official tree. The 8580 installed backend returned one selected Markdown revision to its exact original path and reimported it.",
+      "route_qualification": "PARTIAL. The 9320 and 8580 installed backends returned the original official tree and one selected Markdown revision. The installed ee539edb backend returned one selected native Gallery PNG path and cold-reimported it using the installed exchange launcher.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official Wiki.js 3 docs storage tree. Product process/version and runtime import were not observed.",
@@ -4163,8 +4732,8 @@
       },
       "target_version": {
         "application": "ArcheAxis Knowledge",
-        "release_label": "0.6.14",
-        "qualification": "The exact 9320 installed backend read and returned the official selected tree. The source adapter separately returned one saved v2 Markdown revision on the same Core."
+        "release_label": "0.1.00",
+        "qualification": "The 0.6.14 9320 backend returned the original official tree. The 0.1.00 ee539edb installation qualifies selected Gallery version return and cold reimport through the installed exchange launcher."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -4370,6 +4939,28 @@
               "loss_report": "Remote attachments remain location metadata. This sample exercises in-package image references. Typed page link mapping has only a synthetic case. BookStack runtime import, rich edits, shelves, sharing and sync are outside the observed journey."
             }
           ]
+        },
+        {
+          "feature_key": "portable_zip_selected_native_page_tag_value_return",
+          "axis": "exchange",
+          "official_sources": [
+            "bookstack_v26093_public_demo_portable_zip"
+          ],
+          "requirement": "Query named page tags from the official archive and return one changed existing value from a selected saved version with its page and source fixed.",
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "bookstack_installed_selected_tag_return",
+              "source_version": "Official public demo Portable ZIP d4d0a0891b99f89b4f1af63715b0cb8a15621d51c87d963b54f5699442923025.",
+              "target_source_patch_sha256": "bcb46de6532d25c41ef41d2b887aa88873657af362253ab49c9c1605636b15b4",
+              "candidate_manifest_sha256": "a0c0f060ff06c02d54af2a39eafcd55dc5d8ded2d425272bfabdd12bef02dd8e",
+              "adapter_sha256": "5005928f14dfec094c5d5dc8d72ff8cf00aa127e3f207fb4dca85a2edb23633e",
+              "consumer": "Isolated Windows installation upgraded with the combined offline desktop update; installed launcher and Release Core consumed a public BookStack archive and queried the tag collection.",
+              "restart": "Cold selected v2 while v3 existed. Independent re-import cold-read the changed tag and fixed page and source.",
+              "export": "The official archive changed only one native tag value inside data.json. Six other members and native tag names and order were preserved.",
+              "loss_report": "One existing named text tag value on a bounded collection. BookStack service import, other tag mutations and live sync retain separate acceptance."
+            }
+          ]
         }
       ],
       "direction_results": {
@@ -4434,7 +5025,7 @@
       "inherited_stage": "K4",
       "inherited_route": "对象类型/关系/许可/导出待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. AnyBlock v2 unpacked import, original reconstruction and one selected plain paragraph return used exact source CLI and Windows Core.",
+      "route_qualification": "PARTIAL. AnyBlock v2 unpacked import, original reconstruction, one selected plain paragraph and one selected single-choice collection property return used the source CLI and Windows Core.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official fixture consumed by the AnyBlock v2 client. Anytype application readback not observed.",
@@ -6801,7 +7392,7 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "对象/标签/导出接口待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. Official editable TIF 2.1 hierarchy, typed links and bounded leaf text return reached the Windows Core. The 0.1.00 installation plus d2b594ba separately verified selected native checklist return and cold reimport.",
+      "route_qualification": "PARTIAL. Official editable TIF 2.1 hierarchy, typed links and bounded leaf text return reached the Windows Core. The 0.1.00 installation plus d2b594ba verified selected native checklist return. Its 542f3c16 successor verified one selected same-field fixed-option return and cold reimport through the installed launcher.",
       "source_version": {
         "application_version": null,
         "application_observation": "Official example and TypeScript declarations used. Tana application runtime not observed.",
@@ -6811,7 +7402,7 @@
       "target_version": {
         "application": "ArcheAxis Knowledge",
         "release_label": "0.1.00",
-        "qualification": "The exact d2b594ba update to the 0.1.00 integrated installation verified Tana native checklist file return. The prior 6932 source-level and e389/7bca installed receipts retain their bounded leaf text and original file coverage."
+        "qualification": "The exact d2b594ba update to the 0.1.00 integrated installation verified native checklist return. The 542f3c16 installed update verified fixed-option return, native file reimport and cold read. The prior 6932 and e389/7bca receipts retain their bounded leaf text and original file coverage."
       },
       "feature_inventory_status": "PARTIAL_DOCUMENTED",
       "remaining_discovery_axes": [
@@ -6900,7 +7491,7 @@
               "loss_report": "Editable TIF 2.1 sample and bounded existing leaf text edit. Native Tana application, full storage JSON, sync, and markup/structure writing are untested."
             }
           ],
-          "losses": "Original exact file or supported edit to an existing plain-text leaf. Tree and typed relation edits are outside verified file return."
+          "losses": "Original exact file, bounded leaf text, existing checklist state, or one selected fixed-option relation within its original field. Tree edits, other typed relation changes and native application import are outside verified file return."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -7171,7 +7762,7 @@
       "inherited_stage": "DISCOVERY",
       "inherited_route": "块/引用/导出接口待核验",
       "inherited_source_refs": [],
-      "route_qualification": "PARTIAL. Local Roam graph JSON import and plain block text edits exported to a new native JSON through the Windows Core source client.",
+      "route_qualification": "PARTIAL. Local Roam graph JSON imports and returns supported edits through the Windows Core source client, including plain block text and selected standalone direct block references.",
       "source_version": {
         "application_version": null,
         "application_observation": "Public Help graph export consumed. Roam client runtime not observed.",
@@ -7270,7 +7861,7 @@
               "loss_report": "Existing plain-text block edits under a pinned native page only. Attachment retrieval, relations editing, Roam application, sync and hosted import separately unqualified."
             }
           ],
-          "losses": "Original JSON bytes or a new native file with supported plain-text edits. Structural changes and relationship editing are separate."
+          "losses": "Original graph bytes or a new native file with supported plain-text or standalone direct block reference changes. Broader relationship and structural editing remain unqualified."
         },
         "external_aaos_external": {
           "state": "NOT_EXECUTED",
@@ -7370,6 +7961,17 @@
               "restart": "Original, document v1, edited v2, re-imported document and identical exported bytes after normal restart.",
               "export": "document.canvas, semantic deep equality including node and edge array order except for the one edited text.",
               "loss_report": "Export manifest records serialization changes and reference declarations only; no external application or linked assets opened."
+            },
+            {
+              "observation_id": "installed_canvas_batch_attachment_and_fixed_block",
+              "source_version": "JSON Canvas 1.0 / project Obsidian Vault fixture with explicit heading subpath",
+              "target_source_patch_sha256": "45dbe9ecdb77f83aa952367bbba1d31d6bafcbaac86cf9e6f0f8949181dce2a0",
+              "candidate_manifest_sha256": "7da8c1799dd71966e72a6212160e8283e69eeca1b291e3bc2985c1ba119fb67d",
+              "core_override_sha256": "d8f4864127bd53dc7abb0f177df6553a28720689b68570d9dd1ee16ad6f73f36",
+              "consumer": "Windows desktop Host 098f100f. Programmatically activated visible native-WebView controls for n-diagram and n-index.",
+              "restart": "Cold workspace open after normal seed Core shutdown. Rendered PNG matches original bytes and selected heading opens the exact ID in persisted v1.",
+              "export": "Separate Core domain regression preserves file and subpath declarations; installed receipt covers reference readback.",
+              "loss_report": "One explicitly bound PNG and one simple heading on the local fixture. Native external application round-trip remains open."
             }
           ]
         }
@@ -7410,14 +8012,38 @@
           "losses": "Public sample includes one group, three file declarations, one text node and one edge. Link-type nodes and external application fidelity were not measured."
         },
         "external_aaos_external": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "obsidian_1_13_7_canvas_native_external_roundtrip",
+              "source_version": "JSON Canvas 1.0 / Obsidian Desktop 1.13.7",
+              "target_source_patch_sha256": "44b247437ca16f0f114306629764b8e9f779b5a37a67c554b7ad2c35c45effdc",
+              "candidate_manifest_sha256": "7da8c1799dd71966e72a6212160e8283e69eeca1b291e3bc2985c1ba119fb67d",
+              "core_override_sha256": "d8f4864127bd53dc7abb0f177df6553a28720689b68570d9dd1ee16ad6f73f36",
+              "consumer": "Real Obsidian Desktop 1.13.7 private Windows desktop loaded, rendered and saved the selected Canvas text node.",
+              "restart": "Independent AAOS reimport bound the fixed heading and PNG; a second Obsidian process cold-opened the returned export.",
+              "export": "Four nodes and two edges retain order, coordinates, path and subpath. Canvas and PNG imports preserve original bytes.",
+              "loss_report": "Separately supplied Markdown and PNG companions; the static export contains the Canvas and manifest. Wider editing and other external clients remain open."
+            }
+          ],
+          "losses": "Text edit, original PNG and explicit heading subpath tested in one Vault fixture; companion files were supplied separately."
         },
         "aaos_external_aaos": {
-          "state": "NOT_EXECUTED",
-          "evidence": [],
-          "losses": "UNKNOWN"
+          "state": "PARTIAL",
+          "evidence": [
+            {
+              "observation_id": "obsidian_1_13_7_canvas_native_external_roundtrip",
+              "source_version": "JSON Canvas 1.0 / Obsidian Desktop 1.13.7",
+              "target_source_patch_sha256": "44b247437ca16f0f114306629764b8e9f779b5a37a67c554b7ad2c35c45effdc",
+              "candidate_manifest_sha256": "7da8c1799dd71966e72a6212160e8283e69eeca1b291e3bc2985c1ba119fb67d",
+              "core_override_sha256": "d8f4864127bd53dc7abb0f177df6553a28720689b68570d9dd1ee16ad6f73f36",
+              "consumer": "Real Obsidian Desktop 1.13.7 private Windows desktop loaded, rendered and saved the selected Canvas text node.",
+              "restart": "Independent AAOS reimport bound the fixed heading and PNG; a second Obsidian process cold-opened the returned export.",
+              "export": "Four nodes and two edges retain order, coordinates, path and subpath. Canvas and PNG imports preserve original bytes.",
+              "loss_report": "Separately supplied Markdown and PNG companions; the static export contains the Canvas and manifest. Wider editing and other external clients remain open."
+            }
+          ],
+          "losses": "Text edit, original PNG and explicit heading subpath tested in one Vault fixture; companion files were supplied separately."
         },
         "incremental_sync": {
           "state": "NOT_EXECUTED",
@@ -7506,8 +8132,21 @@
             "logseq_db_2_0_2_release"
           ],
           "requirement": "固定实际客户端与图谱版本后核对文件到 DB 的导入、附件引用及损失，再分别核验正反向往返与增量冲突；上游修复说明不等于本产品验收。",
-          "aaos_parity": "UNVERIFIED",
-          "acceptance_evidence": [],
+          "aaos_parity": "PARTIAL",
+          "acceptance_evidence": [
+            {
+              "observation_id": "logseq_db_migrated_png_installed",
+              "source_version": "Official Logseq CLI 0.4.3 importer and engine at cbf67bffc8caba96d2b7ae4444c34f0429ff6096. The observed file graph at 628cdde0b6f1d90c4722e2bfebb2fd00a5186825 migrated to Build EDN 65.22.",
+              "target_source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "candidate_manifest_sha256": "a51a1da9ea5a9c23461f1dcd7de59d0ecb86d876010dfe1a2dc1117cdfc49638",
+              "core_override_sha256": "694c7d1c664badf9c5a9144d181ba0bb20409adadadbfd96549ec273dc370b4a",
+              "adapter_sha256": "25131c753bdc97c14d24c1340c39189de6374ed6143c395755ae2b923fa584ad",
+              "consumer": "The installed AAOS command read the actual migrated EDN and stored the matching native asset block and PNG Source. The one-file overlay is bound to source c07d12ba50f19869b8634cb2938349d22f8fdcaa.",
+              "restart": "The second installed Core session resolved the same fixed attachment relation and Source after normal shutdown.",
+              "export": "The installed Core served the fixed 12,170-byte PNG original byte for byte.",
+              "loss_report": "The upstream validator reported four dangling UUIDs and nine missing asset targets. This scope covers the one-way CLI migration and one native image. Logseq desktop migration, reverse conversion and incremental conflict behavior remain unverified."
+            }
+          ],
           "additional_local_observations": [
             "logseq_db_official_files_native_migration",
             "logseq_db_migrated_graph_source_core",
@@ -7620,154 +8259,393 @@
   "source_identity_mapping": [
     {
       "source_identity": "Markdown",
-      "platform_key": "markdown"
+      "platform_key": "markdown",
+      "v3_source_plan": {
+        "csv_line": 2,
+        "tier": "核心闭环",
+        "personal_features": "frontmatter/双链/附件/块引用",
+        "connection_route": "文件开放格式（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Obsidian",
-      "platform_key": "obsidian"
+      "platform_key": "obsidian",
+      "v3_source_plan": {
+        "csv_line": 3,
+        "tier": "核心闭环",
+        "personal_features": "Vault/双链/嵌入/属性/附件/Canvas",
+        "connection_route": "Vault文件与原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "JSON Canvas",
       "platform_key": "json_canvas",
+      "v3_source_plan": {
+        "csv_line": 4,
+        "tier": "核心闭环",
+        "personal_features": "节点/边/分组/坐标/文件引用",
+        "connection_route": "开放JSON格式（接入方向，不声明已可调用）"
+      },
       "profile": "canvas_format"
     },
     {
       "source_identity": "思源",
-      "platform_key": "siyuan"
+      "platform_key": "siyuan",
+      "v3_source_plan": {
+        "csv_line": 5,
+        "tier": "默认配套能力",
+        "personal_features": "块ID/双链/嵌入/资源",
+        "connection_route": "开放格式或官方API（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Joplin",
-      "platform_key": "joplin"
+      "platform_key": "joplin",
+      "v3_source_plan": {
+        "csv_line": 6,
+        "tier": "默认配套能力",
+        "personal_features": "笔记本/标签/资源/链接",
+        "connection_route": "开放导出或官方API（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Logseq文件版",
       "platform_key": "logseq",
+      "v3_source_plan": {
+        "csv_line": 7,
+        "tier": "默认配套能力",
+        "personal_features": "块层级/块ID/属性/查询",
+        "connection_route": "文件格式与原软件联动（接入方向，不声明已可调用）"
+      },
       "profile": "file_graph"
     },
     {
       "source_identity": "LogseqDB版",
       "platform_key": "logseq_db",
+      "v3_source_plan": {
+        "csv_line": 8,
+        "tier": "可选扩展",
+        "personal_features": "DB对象/块引用/属性",
+        "connection_route": "版本专属官方导出/API，不能套文件版（接入方向，不声明已可调用）"
+      },
       "profile": "db_graph"
     },
     {
       "source_identity": "Zotero",
-      "platform_key": "zotero"
+      "platform_key": "zotero",
+      "v3_source_plan": {
+        "csv_line": 9,
+        "tier": "默认配套能力",
+        "personal_features": "条目/附件/批注/引文键",
+        "connection_route": "官方API/开放书目格式（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Anki",
-      "platform_key": "anki"
+      "platform_key": "anki",
+      "v3_source_plan": {
+        "csv_line": 10,
+        "tier": "默认配套能力",
+        "personal_features": "牌组/卡片模板/媒体/复习记录",
+        "connection_route": "原软件插件/开放导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Trilium",
-      "platform_key": "trilium"
+      "platform_key": "trilium",
+      "v3_source_plan": {
+        "csv_line": 11,
+        "tier": "可选扩展",
+        "personal_features": "树/克隆/属性/关系",
+        "connection_route": "官方导出/API（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Notion",
-      "platform_key": "notion"
+      "platform_key": "notion",
+      "v3_source_plan": {
+        "csv_line": 12,
+        "tier": "可选扩展",
+        "personal_features": "块/数据库/属性/关系/附件",
+        "connection_route": "官方API/导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "AFFiNE",
-      "platform_key": "affine"
+      "platform_key": "affine",
+      "v3_source_plan": {
+        "csv_line": 13,
+        "tier": "可选扩展",
+        "personal_features": "文档/白板/对象关系",
+        "connection_route": "官方导出或原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "AppFlowy",
-      "platform_key": "appflowy"
+      "platform_key": "appflowy",
+      "v3_source_plan": {
+        "csv_line": 14,
+        "tier": "可选扩展",
+        "personal_features": "文档/数据库/关系",
+        "connection_route": "官方导出或原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Outline",
-      "platform_key": "outline"
+      "platform_key": "outline",
+      "v3_source_plan": {
+        "csv_line": 15,
+        "tier": "可选扩展",
+        "personal_features": "集合/文档/权限",
+        "connection_route": "官方API/导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Docmost",
-      "platform_key": "docmost"
+      "platform_key": "docmost",
+      "v3_source_plan": {
+        "csv_line": 16,
+        "tier": "可选扩展",
+        "personal_features": "空间/页面/附件",
+        "connection_route": "官方导出或原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Wiki.js",
-      "platform_key": "wikijs"
+      "platform_key": "wikijs",
+      "v3_source_plan": {
+        "csv_line": 17,
+        "tier": "可选扩展",
+        "personal_features": "页面/资源/历史",
+        "connection_route": "官方API/导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "BookStack",
-      "platform_key": "bookstack"
+      "platform_key": "bookstack",
+      "v3_source_plan": {
+        "csv_line": 18,
+        "tier": "可选扩展",
+        "personal_features": "书架/书/章节/页",
+        "connection_route": "官方API/导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Anytype",
-      "platform_key": "anytype"
+      "platform_key": "anytype",
+      "v3_source_plan": {
+        "csv_line": 19,
+        "tier": "可选扩展",
+        "personal_features": "对象/类型/关系/集合",
+        "connection_route": "官方导出或原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Evernote",
-      "platform_key": "evernote"
+      "platform_key": "evernote",
+      "v3_source_plan": {
+        "csv_line": 20,
+        "tier": "可选扩展",
+        "personal_features": "笔记/标签/附件/内部链接",
+        "connection_route": "官方导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "OneNote",
-      "platform_key": "onenote"
+      "platform_key": "onenote",
+      "v3_source_plan": {
+        "csv_line": 21,
+        "tier": "可选扩展",
+        "personal_features": "笔记本/分区/页/手写与附件",
+        "connection_route": "官方接口或原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "语雀",
-      "platform_key": "yuque"
+      "platform_key": "yuque",
+      "v3_source_plan": {
+        "csv_line": 22,
+        "tier": "可选扩展",
+        "personal_features": "知识库/文档/目录/附件",
+        "connection_route": "官方API/导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "飞书",
-      "platform_key": "feishu"
+      "platform_key": "feishu",
+      "v3_source_plan": {
+        "csv_line": 23,
+        "tier": "可选扩展",
+        "personal_features": "文档/表格/多维表/权限",
+        "connection_route": "官方API/导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Confluence",
-      "platform_key": "confluence"
+      "platform_key": "confluence",
+      "v3_source_plan": {
+        "csv_line": 24,
+        "tier": "可选扩展",
+        "personal_features": "空间/页/附件/宏",
+        "connection_route": "官方API/导出（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Apple Notes",
-      "platform_key": "apple_notes"
+      "platform_key": "apple_notes",
+      "v3_source_plan": {
+        "csv_line": 25,
+        "tier": "可选扩展",
+        "personal_features": "文件夹/笔记/扫描/附件",
+        "connection_route": "原软件导出联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Bear",
-      "platform_key": "bear"
+      "platform_key": "bear",
+      "v3_source_plan": {
+        "csv_line": 26,
+        "tier": "可选扩展",
+        "personal_features": "标签/双链/附件",
+        "connection_route": "官方导出/原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Craft",
-      "platform_key": "craft"
+      "platform_key": "craft",
+      "v3_source_plan": {
+        "csv_line": 27,
+        "tier": "可选扩展",
+        "personal_features": "块/链接/附件",
+        "connection_route": "官方导出/原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Heptabase",
-      "platform_key": "heptabase"
+      "platform_key": "heptabase",
+      "v3_source_plan": {
+        "csv_line": 28,
+        "tier": "可选扩展",
+        "personal_features": "白板/卡片/关系/位置",
+        "connection_route": "官方导出/原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Tana",
-      "platform_key": "tana"
+      "platform_key": "tana",
+      "v3_source_plan": {
+        "csv_line": 29,
+        "tier": "未来方向",
+        "personal_features": "节点/超标签/属性",
+        "connection_route": "官方导出/原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Capacities",
-      "platform_key": "capacities"
+      "platform_key": "capacities",
+      "v3_source_plan": {
+        "csv_line": 30,
+        "tier": "未来方向",
+        "personal_features": "对象/类型/关系",
+        "connection_route": "官方导出/原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "RemNote",
-      "platform_key": "remnote"
+      "platform_key": "remnote",
+      "v3_source_plan": {
+        "csv_line": 31,
+        "tier": "未来方向",
+        "personal_features": "知识树/双链/卡片",
+        "connection_route": "官方导出/原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Roam",
-      "platform_key": "roam"
+      "platform_key": "roam",
+      "v3_source_plan": {
+        "csv_line": 32,
+        "tier": "未来方向",
+        "personal_features": "块/引用/图谱",
+        "connection_route": "官方导出/原软件联动（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "RAGFlow",
-      "platform_key": "ragflow"
+      "platform_key": "ragflow",
+      "v3_source_plan": {
+        "csv_line": 33,
+        "tier": "可选扩展",
+        "personal_features": "语料/解析块/来源/索引版本",
+        "connection_route": "官方API/外部服务（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "FastGPT",
-      "platform_key": "fastgpt"
+      "platform_key": "fastgpt",
+      "v3_source_plan": {
+        "csv_line": 34,
+        "tier": "可选扩展",
+        "personal_features": "知识库/工作流产物/引用",
+        "connection_route": "官方API/外部服务（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "MaxKB",
-      "platform_key": "maxkb"
+      "platform_key": "maxkb",
+      "v3_source_plan": {
+        "csv_line": 35,
+        "tier": "可选扩展",
+        "personal_features": "知识库/问答产物/引用",
+        "connection_route": "官方API/外部服务（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Dify",
-      "platform_key": "dify"
+      "platform_key": "dify",
+      "v3_source_plan": {
+        "csv_line": 36,
+        "tier": "可选扩展",
+        "personal_features": "知识库/工作流产物/引用",
+        "connection_route": "官方API/外部服务（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "WeKnora",
-      "platform_key": "weknora"
+      "platform_key": "weknora",
+      "v3_source_plan": {
+        "csv_line": 37,
+        "tier": "可选扩展",
+        "personal_features": "知识库/文档/引用",
+        "connection_route": "官方API/外部服务（接入方向，不声明已可调用）"
+      }
     },
     {
       "source_identity": "Git/研发资料",
-      "platform_key": "git"
+      "platform_key": "git",
+      "v3_source_plan": {
+        "csv_line": 38,
+        "tier": "可选扩展",
+        "personal_features": "提交/文件/版本差异/源码引用",
+        "connection_route": "Git CLI/开放格式（接入方向，不声明已可调用）"
+      }
     }
-  ]
+  ],
+  "v3_interop_plan_source": {
+    "selection": "workspace/intake/20261101-positioning-loop-update/SOURCE-BINDING.json",
+    "member": "AAOS-Cloud-Integration-20261031/deliverable/mappings/06-interop-disposition.csv",
+    "sha256": "1a0b9a423927e57ac174c62bf73e42ba4d721387f939b6abcc74cb315be44e49",
+    "tier_column": "最新四层归属",
+    "report_member": "AAOS-Cloud-Integration-20261031/deliverable/REPORT.zh.md",
+    "report_line": 17,
+    "operational_cells_unfilled": [
+      "数据保全",
+      "特色可操作",
+      "正向往返",
+      "反向往返",
+      "增量冲突"
+    ],
+    "scope": "原表四层描述产品分层，连接方式是拟接路径。具体方向、首版必备操作及验收以现行闭环、具名决定和逐操作证据核定。已有接线、实测和损失记录保留原证据层次。",
+    "authority": "docs/truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则"
+  }
 }

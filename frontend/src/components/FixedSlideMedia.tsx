@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { readFixedNarration, readFixedSlideMedia, readFixedSlidePoster, type FixedSlideSource, type SavedSlideMedia } from "../presentation/fixedSlideMedia";
+
+function useFixedSlideBlob<T>(media: T | undefined, read: (item: T, signal: AbortSignal) => Promise<Blob>) {
+  const [loaded, setLoaded] = useState<{ media: T; preview: { url: string; release: () => void } | null }>();
+  const preview = loaded?.media === media ? loaded?.preview : undefined;
+  useEffect(() => {
+    if (media === undefined) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    const release = () => {
+      if (url) URL.revokeObjectURL(url);
+      url = undefined;
+    };
+    void read(media, controller.signal).then(blob => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      setLoaded({ media, preview: { url, release } });
+    }).catch(() => { if (!controller.signal.aborted) setLoaded({ media, preview: null }); });
+    return () => { controller.abort(); release(); };
+  }, [media, read]);
+  return { preview, unavailable: () => {
+    if (media === undefined) return;
+    preview?.release();
+    setLoaded({ media, preview: null });
+  } };
+}
+
+export function FixedSlideImage({ image, style, focused }: { image: SavedSlideMedia; style: CSSProperties; focused?: boolean }) {
+  const { preview, unavailable } = useFixedSlideBlob(image, readFixedSlideMedia);
+  return <div style={{ ...style, position: "absolute" }} data-focused={focused || undefined}>
+    {preview ? <img src={preview.url} alt="课件中的本地图片" draggable={false}
+      style={{ display: "block", width: "100%", height: "100%" }}
+      onError={unavailable} /> :
+      <span role="status">{preview === null ? "本地图片不可用" : "正在核对本地图片…"}</span>}
+  </div>;
+}
+
+export type VideoOutcome = "ended" | "skipped";
+
+export function FixedVideoPlayer({ media, playback, renderSlide }: {
+  media: SavedSlideMedia; playback: { outcome?: VideoOutcome; disabled: boolean; finish: (outcome: VideoOutcome) => void }; renderSlide: (player: ReactNode) => ReactNode;
+}) {
+  const { preview, unavailable } = useFixedSlideBlob(media, readFixedSlideMedia);
+  const { preview: poster } = useFixedSlideBlob(media.poster, readFixedSlidePoster);
+  const video = useRef<HTMLVideoElement>(null);
+  const attempt = useRef<"idle" | "active" | "ended">("idle");
+  const [ready, setReady] = useState(false), [active, setActive] = useState(false);
+  useEffect(() => {
+    const player = video.current;
+    const stop = () => {
+      attempt.current = "idle";
+      if (player && !player.paused) player.pause();
+      player?.removeAttribute("src");
+    };
+    window.addEventListener("pagehide", stop);
+    return () => { window.removeEventListener("pagehide", stop); stop(); };
+  }, [preview]);
+  function failed() {
+    if (attempt.current === "ended") return;
+    attempt.current = "idle";
+    setActive(false);
+    unavailable();
+  }
+  async function play() {
+    const player = video.current;
+    if (!player || !ready || player.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || attempt.current !== "idle") return;
+    attempt.current = "active";
+    setActive(true);
+    try { await player.play(); }
+    catch { if (video.current === player && attempt.current === "active") failed(); }
+  }
+  return <>
+    {renderSlide(preview ? <video ref={video} src={preview.url} poster={poster?.url} aria-label="课件中的本地视频" playsInline preload="auto"
+      style={{ display: "block", width: "100%", height: "100%" }}
+      onCanPlay={() => setReady(true)} onError={failed} onEnded={event => {
+        if (attempt.current !== "active" || !event.currentTarget.ended) return;
+        attempt.current = "ended";
+        setActive(false);
+        playback.finish("ended");
+      }} /> : <span role="status">{preview === null ? "本地视频不可用" : "正在核对本地视频…"}</span>)}
+    {!playback.outcome && <>
+      {preview && !active && <button type="button" disabled={!ready || playback.disabled} onClick={() => void play()}>播放本地视频</button>}
+      <button type="button" disabled={playback.disabled} onClick={() => playback.finish("skipped")}>
+        {active ? "退出本次视频播放" : "跳过本次视频"}
+      </button>
+    </>}
+  </>;
+}
+
+export function FixedNarrationPlayer({ source, text }: { source: FixedSlideSource; text: string }) {
+  const { preview, unavailable } = useFixedSlideBlob(source, readFixedNarration);
+  const sound = useRef<HTMLAudioElement>(null);
+  const [finished, setFinished] = useState(false);
+  useEffect(() => {
+    const playback = sound.current;
+    const pause = () => { if (playback && !playback.paused) playback.pause(); };
+    const cleanup = () => { pause(); playback?.removeAttribute("src"); };
+    window.addEventListener("pagehide", pause);
+    return () => { window.removeEventListener("pagehide", pause); cleanup(); };
+  }, [preview]);
+  return <section aria-label="固定课堂讲解">
+    <p>{text}</p>
+    {preview ? <audio ref={sound} controls src={preview.url} preload="metadata" aria-label="课件中的本地讲解语音"
+      onPlay={() => setFinished(false)} onError={unavailable}
+      onEnded={event => { if (event.currentTarget.ended) setFinished(true); }} /> :
+      <p role="status">{preview === null ? "本地讲解语音不可用，仍可阅读文字。" : "正在核对本地讲解语音…"}</p>}
+    {preview && finished ? <p role="status">本地讲解语音已播放完毕。</p> : null}
+  </section>;
+}

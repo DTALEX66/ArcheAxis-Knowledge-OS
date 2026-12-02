@@ -132,7 +132,7 @@ def pause_first_use_guide(page) -> None:
     guide.get_by_role("button", name="暂时跳过，暂停并关闭首次使用引导", exact=True).click()
     guide.wait_for(state="hidden")
     if opened_by_user:
-        page.wait_for_function("document.activeElement?.matches('.fusion-help')")
+        page.wait_for_function("document.activeElement?.matches('[data-fusion-help]')")
 
 
 def check_menu_text(menu) -> dict[str, object]:

@@ -1,11 +1,12 @@
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { StitchResearchOutlet } from "../components/StitchWorkspaceChrome";
 import { coreCommand } from "../api/core";
 import { OriginalTextCitation } from "../components/OriginalTextCitation";
+import { StructureCitations } from "../components/StructureCitations";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { ConversationPanel } from "../components/ConversationPanel";
 import { CompanionSessionProvider } from "../companion/CompanionSessionProvider";
@@ -16,7 +17,7 @@ import { appendEvidenceComparisons, type EvidenceComparison } from "../presentat
 import type { PublicResearchSelectionDto } from "../api/generated/core-contract";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
-import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, SourcesListDto, SourceDto, OriginalDto, SearchDto, DocumentExportDto, AnchorDto, AnchorResolutionDto } from "../api/generated/core-contract";
+import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, SourcesListDto, SourceDto, SourceJobsDto, OriginalDto, SearchDto, DocumentExportDto, AnchorDto, AnchorResolutionDto } from "../api/generated/core-contract";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 import { AaosDialog } from "../design-system/AaosPrimitives";
@@ -33,7 +34,35 @@ type EntrySection = "hypotheses" | "methods" | "experiments" | "counterevidence"
 type Target = { kind: "material" } | { kind: EntrySection; id: string } | { kind: "conclusion"; id: string; field: "sources" | "basis" };
 type Attempt = { operation: "document_create" | "document_draft"; payload: Record<string, unknown>; editor: Record<string, unknown>; serial: number; version: number; expectedDocumentId?: string };
 type Buffer = { value: ResearchValue; envelope: Record<string, unknown>; title: string; base: DocumentDto | null; serial: number; dirty: boolean; attempt?: Attempt };
-type CitationRead = { key:string; epoch:number; generation:number; state:"reading"|"read"|"failed"; result?:AnchorResolutionDto; observed_at:string };
+type CitationRead = { key:string; epoch:number; generation:number; state:"reading"|"read"|"failed"; result?:AnchorResolutionDto; pdfPage?:number; observed_at:string };
+type SourceRead = { ref:Extract<ResearchReference,{kind:"source"}>; name:string; mediaType:string; sha256:string; length:number; raw:Uint8Array; materialId?:string; owner:string; text?:string; focusOrigin:Element|null };
+const PdfReader = lazy(() => import("../components/PdfReader").then(module => ({ default: module.PdfReader })));
+
+function PdfMaterialCitation({sourceId, revision, onAnchor}: {sourceId:string; revision:string; onAnchor:(anchor:AnchorDto, quote:string)=>void}) {
+  const [job, setJob] = useState<string | null>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    coreCommand<SourceJobsDto>("source_jobs", {source_id:sourceId}).then(result => {
+      if (result.source_id !== sourceId) throw new Error("PDF job list belongs to another source");
+      const match = result.jobs.find(row => row.kind === "pdf" && row.state === "succeeded" && row.input_ref === sourceId);
+      if (active) setJob(match?.job_id ?? null);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [sourceId]);
+  if (failed) return <p role="status">未能读取 PDF 处理记录。</p>;
+  if (job === undefined) return <p role="status">正在读取 PDF 处理记录…</p>;
+  if (!job) return <p>先在阅读页完成 PDF 正文提取，再添加页行引文。</p>;
+  return <StructureCitations sourceId={sourceId} revision={revision} jobId={job} kind="pdf_line" onQuote={onAnchor}/>;
+}
+
+function pdfPageFromPosition(raw: string): number | undefined {
+  const position = JSON.parse(raw);
+  const path = position?.type === "pdf_line" && position.path?.[0];
+  if (typeof path !== "string" || !/^page-[1-9]\d*$/.test(path)) return undefined;
+  const page = Number(path.slice(5));
+  return Number.isSafeInteger(page) ? page : undefined;
+}
 type ConversationBinding =
   | { state: "reading" | "failed" }
   | { state: "ready"; title: string; material: Extract<MaterialContextDto, {kind: "document"}> };
@@ -95,7 +124,8 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
   const originalRegion = useRef<HTMLElement>(null);
   const [, redraw]=useState(0); const [rows,setRows]=useState<DocumentSummaryDto[]>([]),[cursor,setCursor]=useState<string|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false);
   const [message,setMessage]=useState("读取研究文档…"),[error,setError]=useState(false),[switchTo,setSwitchTo]=useState<string|null>(null),[history,setHistory]=useState<DocumentDto|null>(null),[unsupported,setUnsupported]=useState<DocumentDto|null>(null),[historyVersion,setHistoryVersion]=useState("1");
-  const [target,setTarget]=useState<Target|null>(null),[materialNote,setMaterialNote]=useState(""),[picked,setPicked]=useState<ResearchReference|null>(null),[pickedDoc,setPickedDoc]=useState<DocumentDto|null>(null),[documentBusy,setDocumentBusy]=useState(false),[searchBusy,setSearchBusy]=useState(false),[sources,setSources]=useState<SourceDto[]>([]),[query,setQuery]=useState(""),[knowledgeRows,setKnowledgeRows]=useState<SearchDto["items"]>([]),[sourceRead,setSourceRead]=useState<{ref:ResearchReference;name:string;sha256:string;length:number;raw:Uint8Array;materialId?:string;owner:string;text?:string;focusOrigin:Element|null}|null>(null);
+  const [target,setTarget]=useState<Target|null>(null),[materialNote,setMaterialNote]=useState(""),[picked,setPicked]=useState<ResearchReference|null>(null),[pickedDoc,setPickedDoc]=useState<DocumentDto|null>(null),[documentBusy,setDocumentBusy]=useState(false),[searchBusy,setSearchBusy]=useState(false),[sources,setSources]=useState<SourceDto[]>([]),[query,setQuery]=useState(""),[knowledgeRows,setKnowledgeRows]=useState<SearchDto["items"]>([]),[sourceRead,setSourceRead]=useState<SourceRead|null>(null);
+  const [pdfPreviewPage, setPdfPreviewPage] = useState(1);
   const [pinnedRead,setPinnedRead]=useState<ResearchReference|null>(null);
   const pinnedOpener=useRef<HTMLElement|null>(null);
   const [materialSelection,setMaterialSelection]=useState<{owner:string;id:string}|null>(null);
@@ -190,7 +220,24 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
   function cancelPick(){pickerSession.current++;referenceRequest.current++;searchRequest.current++;setTarget(null);setPicked(null);setPickedDoc(null);setMaterialNote("");setDocumentBusy(false);setSearchBusy(false);}
   function addPicked(){if(!target||!picked||pickerBusy)return;const next=structuredClone(b.value);if(target.kind==="material")next.materials.push({id:crypto.randomUUID(),note:materialNote,reference:picked});else if(target.kind==="conclusion"){const item=next.conclusions.find(v=>v.id===target.id);if(item)item[target.field].push(picked);}else{const item=next[target.kind].find(v=>v.id===target.id);if(item)item.references.push(picked);}if(!parseResearch(next)){note("研究条目或引用超过保存限制；临时选择保留。",true);return;}edit(next);cancelPick();}
   function keepUnboundMaterial(){if(!target||target.kind!=="material")return;const next=structuredClone(b.value);next.unresolved.push({id:crypto.randomUUID(),text:materialNote,references:[]});if(!parseResearch(next)){note("待整理材料说明超过限制，原输入保留。",true);return;}edit(next);cancelPick();note("说明已保留为未决草稿；未伪造材料来源。");}
-  async function readSource(ref:Extract<ResearchReference,{kind:"source"}>,materialId?:string){const request=epoch.current,serial=++sourceRequest.current,focusOrigin=document.activeElement;relatedOutlet?.onPreview?.();setPinnedRead(null);pinnedOpener.current=null;setSourceRead(null);try{const original=await coreCommand<OriginalDto>("source_original",{source_id:ref.source_id});if(original.source_id!==ref.source_id||original.sha256!==ref.sha256)throw new Error("CAS identity");const raw=Uint8Array.from(atob(original.content_base64),c=>c.charCodeAt(0));const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",raw))).map(n=>n.toString(16).padStart(2,"0")).join("");if(hash!==ref.sha256)throw new Error("CAS bytes");if(request===epoch.current&&serial===sourceRequest.current&&mounted.current)setSourceRead({ref,name:original.name,sha256:hash,length:raw.length,raw,materialId,owner:active.current,focusOrigin,...(original.media_type.startsWith("text/")?{text:new TextDecoder().decode(raw)}:{})});}catch{if(request===epoch.current&&serial===sourceRequest.current)note("原件读取或内容指纹核对失败，未显示未经核对的内容。",true);}}
+  async function readSource(ref:Extract<ResearchReference,{kind:"source"}>,materialId?:string,pdfPage?:number){
+    const request=epoch.current,serial=++sourceRequest.current,focusOrigin=document.activeElement;
+    relatedOutlet?.onPreview?.();setPinnedRead(null);pinnedOpener.current=null;setSourceRead(null);
+    try {
+      const original=await coreCommand<OriginalDto>("source_original",{source_id:ref.source_id});
+      if(original.source_id!==ref.source_id||original.sha256!==ref.sha256)throw new Error("CAS identity");
+      const raw=Uint8Array.from(atob(original.content_base64),c=>c.charCodeAt(0));
+      const hash=await sha256(raw);
+      if(hash!==ref.sha256)throw new Error("CAS bytes");
+      if(request!==epoch.current||serial!==sourceRequest.current||!mounted.current)return;
+      if(pdfPage!==undefined&&original.media_type!=="application/pdf")throw new Error("PDF original identity");
+      setPdfPreviewPage(pdfPage??1);
+      setSourceRead({ref,name:original.name,sha256:hash,length:raw.length,raw,materialId,owner:active.current,focusOrigin,
+        mediaType:original.media_type,...(original.media_type.startsWith("text/")?{text:new TextDecoder().decode(raw)}:{})});
+    } catch {
+      if(request===epoch.current&&serial===sourceRequest.current)note("原件读取或内容指纹核对失败，未显示未经核对的内容。",true);
+    }
+  }
   async function exportSaved(){if(!b.base||saving.current)return;const base=b.base;saving.current=true;setBusy(true);publish();try{const result=await coreCommand<DocumentExportDto>("document_export",{document_id:base.document_id,format:"markdown"});if(result.document_id!==base.document_id||result.version!==base.version)throw new Error("export version");const artifact={schema:"archeaxis.authored-research-snapshot/v1",document:base,projection:result,role:"authored_not_verified"};const url=URL.createObjectURL(new Blob([JSON.stringify(artifact,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=`research-${base.document_id}-v${base.version}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),0);note("已导出保存版本与引用；未保存草稿不在此快照，未打包原件或传给外部检索。");}catch{note("导出失败或版本已变化；没有报告导出成功。",true);}finally{saving.current=false;if(mounted.current){setBusy(false);publish();}}}
   function openPinned(ref:ResearchReference, opener?:HTMLElement) {
     sourceRequest.current++;
@@ -221,16 +268,24 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
     }catch{if(mounted.current&&ticket===sourceNavigation.current&&request===epoch.current&&key===active.current)note("材料来源读取或版本核对失败；未切换到其他原件。请保留研究后重试。",true);}
     finally{if(mounted.current&&ticket===sourceNavigation.current)setSourceNavigationBusy(false);}
   }
-  async function captureMaterial(anchor:AnchorDto){
-    const read=sourceRead,request=epoch.current;
+  async function captureMaterial(anchor:AnchorDto,pdfQuote?:string){
+    const read=sourceRead,request=epoch.current,sourceSerial=sourceRequest.current;
     if(!read?.materialId||read.ref.kind!=="source"||read.owner!==active.current||saving.current||b.attempt||history||unsupported)return;
     try{
       const position=JSON.parse(anchor.position),start=position.start,end=position.end;
-      if(anchor.source_id!==read.ref.source_id||anchor.source_revision!==read.sha256||anchor.location_status!=="located"||position.type!=="text"||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>read.raw.length)throw new Error("capture identity");
-      const selected=read.raw.slice(start,end),quote=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(selected);
+      if(anchor.source_id!==read.ref.source_id||anchor.source_revision!==read.sha256||anchor.location_status!=="located")throw new Error("capture identity");
+      let selected:Uint8Array,quote:string;
+      if(pdfQuote!==undefined && read.mediaType==="application/pdf" && pdfPageFromPosition(anchor.position)!==undefined){
+        quote=pdfQuote;
+        selected=new TextEncoder().encode(quote);
+      } else {
+        if(position.type!=="text"||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>read.raw.length)throw new Error("capture span");
+        selected=read.raw.slice(start,end);
+        quote=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(selected);
+      }
       const quoteSha=await sha256(selected),positionSha=await sha256(new TextEncoder().encode(anchor.position));
       if(position.checksum!==quoteSha||quote.length===0||selected.length>16384)throw new Error("capture checksum");
-      if(request!==epoch.current||read.owner!==active.current||!mounted.current)return;
+      if(request!==epoch.current||sourceSerial!==sourceRequest.current||read.owner!==active.current||!mounted.current)return;
       const current=buffers.current.get(active.current)!;
       if(current.attempt||saving.current)return;
       const item=current.value.materials.find(m=>m.id===read.materialId);
@@ -252,7 +307,8 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
       if(!current())return;
       if(result.source_id!==ref.source_id||result.anchor_id!==captured.anchor_id||result.source_revision!==captured.source_sha256||result.scope!=="locator_provenance_only"||typeof result.position!=="string"||await sha256(new TextEncoder().encode(result.position))!==captured.anchor_position_sha256)throw new Error("resolution identity");
       if(!current())return;
-      setCitationRead({key,epoch:request,generation,state:"read",result,observed_at:new Date().toISOString()});
+      const pdfPage=result.status==="CURRENT"?pdfPageFromPosition(result.position):undefined;
+      setCitationRead({key,epoch:request,generation,state:"read",result,pdfPage,observed_at:new Date().toISOString()});
       if(messageRevision.current===notice)note(citationStatusText[result.status],result.status!=="CURRENT");
     }catch{if(current()){
       setCitationRead({key,epoch:request,generation,state:"failed",result,observed_at:new Date().toISOString()});
@@ -262,10 +318,12 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
   function showCitation(captured:ResearchCitation|undefined,ref:ResearchReference){
     if(!captured)return null;
     const observation=citationRead?.key===JSON.stringify([ref,captured])&&citationRead.epoch===epoch.current&&citationRead.generation===historyGeneration.current?citationRead:null;
+    const pdfPage=observation?.pdfPage;
     return <aside className="research-citation" aria-label="已保存版本的引文快照"><blockquote style={{whiteSpace:"pre-wrap"}}>{captured.quote}</blockquote><p>引文保留所选原件版本与位置；当前定位有效性需重新核验。</p>
       {observation?<p>{observation.state==="reading"?"正在核验当前引文定位…":`最近一次定位核验：${observation.state==="read"&&observation.result?citationStatusText[observation.result.status]:"定位尚未确认，历史快照仍保留。"}`}</p>:null}
       <div className="research-reference-actions"><RawReceiptButton label="研究引文原始记录" payload={{reference:ref,citation:captured}} category="data"/>
         <button type="button" disabled={ref.kind!=="source"||observation?.state==="reading"} onClick={()=>void replayCitation(captured,ref)}>重新核验引文定位</button>
+        {ref.kind==="source"&&pdfPage!==undefined?<button type="button" onClick={()=>void readSource(ref,undefined,pdfPage)}>打开 PDF 第 {pdfPage} 页</button>:null}
         {observation&&observation.state!=="reading"?<RawReceiptButton label="引文定位核验记录" payload={{reference:ref,citation:captured,result:observation.result??null,observed_at:observation.observed_at,outcome:observation.state}} category="data"/>:null}
       </div></aside>;
   }
@@ -349,7 +407,25 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
     paneFocus.current = null;
     focusResearchTarget(element);
   }
-  const sourcePreview = sourceRead?<section ref={originalRegion} className="research-original-view" tabIndex={-1} data-research-pane="original" aria-label="已读取并核对指纹的原件"><header><h4>{sourceRead.name}</h4><button type="button" onClick={() => {setSourceRead(null);focusVisibleTarget(sourceRead.focusOrigin instanceof HTMLElement?sourceRead.focusOrigin:null,researchRegion.current);}} aria-label="关闭原件预览">关闭</button></header><p>{sourceRead.length} 字节 · 内容指纹已核对</p><RawReceiptButton label="研究原件读取记录" payload={{reference:sourceRead.ref,name:sourceRead.name,sha256:sourceRead.sha256,byte_length:sourceRead.length}} category="data"/>{sourceRead.text!==undefined?<>{sourceRead.materialId&&!readonly&&!b.attempt?<OriginalTextCitation sourceId={sourceRead.ref.kind==="source"?sourceRead.ref.source_id:""} revision={sourceRead.sha256} bytes={sourceRead.raw} onAnchor={anchor=>void captureMaterial(anchor)}/>:<p style={{whiteSpace:"pre-wrap"}}>{sourceRead.text}</p>}</>:<p>保留二进制原件，当前不执行或伪造正文。</p>}</section>:null;
+  const canCite = Boolean(sourceRead?.materialId && !readonly && !b.attempt);
+  const sourcePreview = sourceRead ? (
+    <section ref={originalRegion} className="research-original-view" tabIndex={-1} data-research-pane="original" aria-label="已读取并核对指纹的原件">
+      <header><h4>{sourceRead.name}</h4><button type="button" onClick={() => {
+        sourceRequest.current++;
+        setSourceRead(null);
+        focusVisibleTarget(sourceRead.focusOrigin instanceof HTMLElement?sourceRead.focusOrigin:null,researchRegion.current);
+      }} aria-label="关闭原件预览">关闭</button></header>
+      <p>{sourceRead.length} 字节 · 内容指纹已核对</p>
+      <RawReceiptButton label="研究原件读取记录" payload={{reference:sourceRead.ref,name:sourceRead.name,sha256:sourceRead.sha256,byte_length:sourceRead.length}} category="data"/>
+      {sourceRead.mediaType==="application/pdf" ? <>
+        {canCite?<PdfMaterialCitation key={sourceRead.ref.source_id} sourceId={sourceRead.ref.source_id} revision={sourceRead.sha256} onAnchor={(anchor,quote)=>void captureMaterial(anchor,quote)}/>:null}
+        <Suspense fallback={<p role="status">正在加载 PDF 阅读器…</p>}><PdfReader bytes={sourceRead.raw} page={pdfPreviewPage} onPageChange={setPdfPreviewPage}/></Suspense>
+      </> : sourceRead.text!==undefined ? (
+        canCite ? <OriginalTextCitation sourceId={sourceRead.ref.source_id} revision={sourceRead.sha256} bytes={sourceRead.raw} onAnchor={anchor=>void captureMaterial(anchor)}/>
+          : <p style={{whiteSpace:"pre-wrap"}}>{sourceRead.text}</p>
+      ) : <p>已保留原件。</p>}
+    </section>
+  ) : null;
   const currentMaterial = b.value.materials.find(item => item.id === selectedMaterialId);
   const relatedMaterials = <aside className="research-related-materials" aria-label="相关资料">
       <header><h3>相关资料 ({b.value.materials.length})</h3><span>当前研究草稿</span></header>

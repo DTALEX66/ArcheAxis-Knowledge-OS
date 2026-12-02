@@ -6,7 +6,7 @@ import { assertCoreDto, type DocumentDto, type DocumentPackageDto, type Document
 import { downloadBytes, sameValue } from "../presentation/exchangeProof";
 
 /** File selection grants only a new ordinary document; never knowledge approval. */
-export function PortableDocumentExchange({ saved, onImported }: { saved: DocumentDto|null; onImported?: (id:string)=>void }) {
+export function PortableDocumentExchange({ saved, onImported, exportOnly = false }: { saved: DocumentDto|null; onImported?: (id:string)=>void; exportOnly?: boolean }) {
   const [selected,setSelected]=useState<DocumentPackageDto|null>(null);
   const [pending,setPending]=useState<{request_id:string;package:DocumentPackageDto}|null>(null);
   const [message,setMessage]=useState(""); const [busy,setBusy]=useState(false); const flight=useRef(false);
@@ -27,7 +27,7 @@ export function PortableDocumentExchange({ saved, onImported }: { saved: Documen
   }
   async function exportPackage() {
     if(!saved||flight.current)return;flight.current=true;setBusy(true);setFailure(null);
-    try {const value=await coreCommand<DocumentPackageDto>("document_package_export",{document_id:saved.document_id});
+    try {const value=await coreCommand<DocumentPackageDto>("document_package_export",{document_id:saved.document_id,version:saved.version});
       if(!sameValue(value.document,saved))throw new Error("文档版本变化，请重新读取后导出。");
       if(!alive.current||!sameValue(currentSaved.current,saved))return;
       downloadBytes(JSON.stringify(value),`${saved.document_id}-v${saved.version}.aak-document.json`,"application/json");
@@ -47,12 +47,18 @@ export function PortableDocumentExchange({ saved, onImported }: { saved: Documen
       setPending(null);setSelected(null);setMessage("已保存为新文档；尚未加入知识库，旧引用位置需要重新核对。");onImported?.(read.document_id);
     }catch(error){if(alive.current)fail(error);}finally{flight.current=false;if(alive.current)setBusy(false);}
   }
+  const exportButton = <button disabled={!saved||busy||!!pending} onClick={()=>void exportPackage()}>
+    {exportOnly && saved ? '下载第 ' + saved.version + ' 版文档与媒体便携包' : "下载文档与媒体便携包"}
+  </button>;
+  const status = <>{message?<p role="status">{message}</p>:null}{failure!==null?<RawReceiptButton label="文档便携包错误详细信息" payload={failure}/>:null}</>;
+  if (exportOnly) return <>{exportButton}{status}</>;
+
   return <section aria-label="文档与附件导入导出"><h3>文档与附件导入导出</h3>
     <p>文档包包含已保存的内容、绑定的原件和媒体文件。原文件总量上限为 8 MiB，JSON 包上限为 40 MiB；它只能恢复这份文档，不能恢复整个工作区。</p>
-    <button disabled={!saved||busy||!!pending} onClick={()=>void exportPackage()}>下载文档与媒体便携包</button>
+    {exportButton}
     <label>选择本地文档包<input type="file" accept=".json,application/json" disabled={busy||!!pending} onChange={event=>void choose(event.target.files?.[0])}/></label>
     {selected?<p>待保存：{selected.document.title}；{selected.objects.length} 个绑定原件／媒体。模型核验不是保存前置。</p>:null}
     <button disabled={busy||(!selected&&!pending)} onClick={()=>void importPackage()}>{pending?"检查结果并重试同一次导入":"确认保存为新普通文档"}</button>
-    {message?<p role="status">{message}</p>:null}{failure!==null?<RawReceiptButton label="文档便携包错误详细信息" payload={failure}/>:null}
+    {status}
   </section>;
 }

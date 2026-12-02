@@ -1,6 +1,7 @@
 import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { useDiagnostics } from "../presentation/diagnostics";
 import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
 const mock = vi.hoisted(() => ({ call:vi.fn(), working:null as any }));
@@ -13,6 +14,8 @@ import { sha256 } from "../presentation/exchangeProof";
 const json=<T,>(value:T):T=>JSON.parse(JSON.stringify(value));
 const material:DocumentDto={document_id:"doc_material",version:1,content_sha256:"a".repeat(64),source_id:null,source_revision:null,title:"测试材料",editor_json:{type:"doc",content:[]},text_projection:"材料",blocks:[]};
 const scope={workspace_id:"workspace_test",restore_epoch:"epoch_test"};
+const guideSource={source_id:"src_practice_guide",source_revision:"169eaccb329eabc3b56381a6db3036186603028f163abb0cf65a33ebcf1c3090",original_name:"PRACTICE-guide-example.json",imported_at:"2026-12-02T00:00:00Z"};
+const guideQuestion={question:"哪些是质数？",question_type:"multi_choice",options:{A:"2",B:"3",C:"4"}};
 const hash=(value:string)=>sha256(new TextEncoder().encode(value));
 const requestHash=(body:Record<string,unknown>)=>hash(JSON.stringify(body,(_key,value)=>value&&typeof value==="object"&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a<b?-1:a>b?1:0)):value));
 let documents:Map<string,DocumentDto>, events:string[], activities:Map<string,any>, attempts:Map<string,any>;
@@ -21,6 +24,8 @@ let candidateOptions:any={A:"一",B:"二",C:"三",D:"四"};
 function doc(id:string,editor:unknown,version=1):DocumentDto{return {...material,document_id:id,version,editor_json:json(editor),content_sha256:String(version%10).repeat(64)};}
 async function transport(operation:string,payload:any={}) {
   payload=json(payload);events.push(operation);const body=payload.body;
+  if(operation==="sources_list")return {sources:[{...guideSource,sha256:guideSource.source_revision},{...guideSource,source_id:"other",original_name:"unrelated.pdf"}]};
+  if(operation==="document_version")return transport("document_get",{document_id:payload.document_id});
   if(operation==="document_get") {const result=documents.get(payload.document_id);if(!result)throw new ApiError(404,"missing");return json(result);}
   if(operation==="document_create"||operation==="document_draft") {
     const id=operation==="document_create"?`doc_req_${await hash(body.create_request_id)}`:payload.document_id;
@@ -36,7 +41,14 @@ async function transport(operation:string,payload:any={}) {
     const id=`doc_req_${await hash(`deeptutor_question_accept_${await hash(body.create_request_id)}`)}`;
     const result=doc(id,{type:"doc",content:[],attrs:{archeaxis_deeptutor_question_acceptance:{create_request_id:body.create_request_id,request_sha256:await requestHash(body),accepted_from:{candidate:body.candidate}},archeaxis_deeptutor_question:{question:{question_id:"q1",question:"材料中的结论？",question_type:"choice",options:{A:"一",B:"二",C:"三",D:"四"},correct_answer:body.correct_answer}}}});documents.set(id,result);return {document:json(result)};
   }
-  if(operation==="learning_deeptutor_question_view")return {schema:"archeaxis.deeptutor-question-view/v1",question_document:body.question_document,source_material:snapshot(material),question_version:"sha256:"+"b".repeat(64),independent_mastery:"not_established",question:{question_id:"q1",question:"材料中的结论？",question_type:"choice",options:{A:"一",B:"二",C:"三",D:"四"}}};
+  if(operation==="learning_deeptutor_practice_import") {
+    const id=`doc_req_${await hash(body.create_request_id)}`;
+    const result={...doc(id,{type:"doc",content:[],attrs:{private_answer:"A,B"}}),source_id:body.source_id,source_revision:body.source_sha256,title:body.title};
+    documents.set(id,result);
+    importedQuestion={...guideQuestion,question_id:body.question_id};
+    return {schema:"archeaxis.deeptutor-practice-import-result/v1",question_document:snapshot(result),provider_execution:"NOT_INVOKED",question_view:{question_version:"sha256:"+"b".repeat(64)}};
+  }
+  if(operation==="learning_deeptutor_question_view")return {schema:"archeaxis.deeptutor-question-view/v1",question_document:body.question_document,source_material:snapshot(material),question_version:"sha256:"+"b".repeat(64),independent_mastery:"not_established",question_document_origin:"unverified",question:importedQuestion??{question_id:"q1",question:"材料中的结论？",question_type:"choice",options:{A:"一",B:"二",C:"三",D:"四"}}};
   if(operation==="learning_provider_activity_create"){activities.set(body.activity_id,body);return body;}
   if(operation==="learning_provider_activity_get")return {schema:"archeaxis.provider-learning-history/v1",activity:activities.get(payload.activity_id),attempts:[...attempts.values()].filter(row=>row.activity_id===payload.activity_id),next_cursor:null};
   if(operation==="learning_provider_attempt_start"){attempts.set(body.attempt_id,{activity_id:payload.activity_id,attempt_id:body.attempt_id,state:"pending"});return {};}
@@ -48,8 +60,10 @@ async function transport(operation:string,payload:any={}) {
   }
   throw new Error("Unexpected operation "+operation);
 }
+let importedQuestion:(typeof guideQuestion&{question_id:string})|null=null;
 beforeEach(()=>{
   vi.stubGlobal("crypto",webcrypto);documents=new Map([[material.document_id,json(material)]]);events=[];activities=new Map();attempts=new Map();generationUnknown=false;candidateOptions={A:"一",B:"二",C:"三",D:"四"};mock.call.mockReset().mockImplementation(transport);
+  importedQuestion=null;
   mock.working={server:{...scope,schema:"archeaxis.ui-working-state/v1",recovery_requires_confirmation:false,state:{unrelatedDraft:"private"}},status:"ready",state:{drafts:{}},session:{getSnapshot:()=>mock.working,rememberDraft:vi.fn((id,editor,base)=>{mock.working.state.drafts[id]={base_version:base,editor_json:json(editor)};}),flush:vi.fn().mockResolvedValue(undefined),clearSaved:vi.fn().mockImplementation(async(id:string,sent:any,version:number)=>{
     const saved=documents.get(id)!;
     if(version!==sent.base_version+1||JSON.stringify(saved.editor_json)!==JSON.stringify(sent.editor_json))throw new Error("draft save proof mismatch");
@@ -59,6 +73,177 @@ beforeEach(()=>{
 async function journal(){const session=new DeepTutorJourneySession(snapshot(material),scope,mock.call);await session.load();await session.save();return session;}
 
 describe("new material teaching UI recovery boundaries",()=>{
+  it("recovers only the exact committed unscored grade without replaying it",async()=>{
+    const saved=await journal();
+    await saved.act("import_practice","",{source_id:guideSource.source_id,sha256:guideSource.source_revision,format:"json",row:1});
+    if(!importedQuestion)throw new Error("expected imported question");
+    importedQuestion={...importedQuestion,question:"请解释质数的定义。",question_type:"short_answer",options:{A:"",B:"",C:""}};
+    await saved.act("material_grant","明确授权材料用于练习");
+    await saved.act("question_grant","明确授权导入题目用于评分");
+    await saved.act("activity");
+    await saved.act("start");
+    saved.value.answer="只有 1 和本身两个正因数。";
+    mock.call.mockImplementation(async(op,payload)=>{
+      const response=await transport(op,payload);
+      if(op==="learning_deeptutor_practice_grade"){
+        attempts.get(payload.body.attempt_id).result.provider_correct=null;
+        throw new ApiError(502,"grade response lost");
+      }
+      return response;
+    });
+    await expect(saved.act("grade")).rejects.toThrow("grade response lost");
+    const attemptId=saved.value.attempt_id;
+    if(!attemptId)throw new Error("the graded journey has no attempt ID");
+    const row=attempts.get(attemptId);
+    const event=row.result.client_event_id;
+    row.result.client_event_id="different_event";
+    const first=render(<DeepTutorLearningPanel document={material}/>);
+    const query=screen.getByRole("button",{name:"查询原请求与已保存记录"});
+    await waitFor(()=>expect(query).toBeEnabled());
+    fireEvent.click(query);
+    await screen.findByRole("heading",{name:"原请求执行结果未知"});
+    expect(screen.queryByText(/作答已保存，未评定正误/)).not.toBeInTheDocument();
+    row.result.client_event_id=event;
+    await waitFor(()=>expect(query).toBeEnabled());
+    fireEvent.click(query);
+    await screen.findByText(/作答已保存，未评定正误/);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(()=>expect(screen.getByRole("button",{name:"保存学习草稿"})).toBeEnabled());
+    first.unmount();
+    render(<DeepTutorLearningPanel document={material}/>);
+    await screen.findByText(/作答已保存，未评定正误/);
+    expect(screen.getByRole("button",{name:"保存作答并评分"})).toBeDisabled();
+    expect(events.filter(op=>op==="learning_deeptutor_practice_grade")).toHaveLength(1);
+  });
+  it("imports a pinned local donor question, recovers a lost receipt by readback and grades multiple selected answers",async()=>{
+    mock.call.mockImplementation(async(op,payload)=>{
+      if(op==="learning_deeptutor_practice_import"&&payload.body.source_row===2){
+        const error=new ApiError(503,"题库格式或题目位置未通过校验。");
+        error.deeptutorImportRejected=true;
+        throw error;
+      }
+      const result=await transport(op,payload);
+      if(op==="learning_deeptutor_practice_import")throw new ApiError(502,"import response lost");
+      return result;
+    });
+    const first=render(<DeepTutorLearningPanel document={material}/>);
+    await waitFor(()=>expect(screen.getByRole("button",{name:"保存学习草稿"})).toBeEnabled());
+    fireEvent.click(screen.getByText("从本地题库选择练习"));
+    fireEvent.click(screen.getByRole("button",{name:"浏览已导入的题库"}));
+    const file=await screen.findByRole("option",{name:/PRACTICE-guide-example/});
+    expect(screen.queryByRole("option",{name:/unrelated/})).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("题库原件"),{target:{value:(file as HTMLOptionElement).value}});
+    fireEvent.change(screen.getByLabelText("题目位置"),{target:{value:"2"}});
+    fireEvent.click(screen.getByRole("button",{name:"导入所选题目"}));
+    await screen.findByText("题库格式或题目位置未通过校验。");
+    fireEvent.change(screen.getByLabelText("题目位置"),{target:{value:"1"}});
+    fireEvent.click(screen.getByRole("button",{name:"导入所选题目"}));
+    const query=screen.getByRole("button",{name:"查询原请求与已保存记录"});
+    await screen.findByRole("alert");
+    await waitFor(()=>expect(query).toBeEnabled());
+    const frozen=mock.call.mock.calls.filter(([op])=>op==="learning_deeptutor_practice_import").at(-1)?.[1].body;
+    expect(frozen).toMatchObject({source_id:guideSource.source_id,source_sha256:guideSource.source_revision,source_row:1,source_format:"json",material_snapshot:snapshot(material)});
+    fireEvent.click(query);
+    await screen.findByRole("heading",{name:guideQuestion.question});
+    expect(screen.queryByText("A,B")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button",{name:"生成一道题目候选"})).not.toBeInTheDocument();
+    expect(mock.call.mock.calls.filter(([op])=>op==="learning_deeptutor_practice_import")).toHaveLength(2);
+    await waitFor(()=>expect(screen.getByLabelText("允许使用此材料固定版本进行本地出题与练习")).toBeEnabled());
+    first.unmount();
+    render(<DeepTutorLearningPanel document={material}/>);
+    await screen.findByRole("heading",{name:guideQuestion.question});
+    fireEvent.click(screen.getByLabelText("允许使用此材料固定版本进行本地出题与练习"));
+    fireEvent.click(screen.getByRole("button",{name:"保存材料授权"}));
+    const grant=screen.getByLabelText("允许使用此导入题目固定版本进行本地评分");
+    await waitFor(()=>expect(grant).toBeEnabled());
+    fireEvent.click(grant);
+    fireEvent.click(screen.getByRole("button",{name:"保存题目授权"}));
+    const create=screen.getByRole("button",{name:"建立本次材料练习"});
+    await waitFor(()=>expect(create).toBeEnabled());
+    fireEvent.click(create);
+    const start=await screen.findByRole("button",{name:"开始本次作答"});
+    await waitFor(()=>expect(start).toBeEnabled());
+    fireEvent.click(start);
+    const answer=await screen.findByRole("checkbox",{name:"A · 2"});
+    await waitFor(()=>expect(answer).toBeEnabled());
+    fireEvent.click(screen.getByRole("checkbox",{name:"B · 3"}));
+    fireEvent.click(answer);
+    fireEvent.click(screen.getByRole("button",{name:"保存作答并评分"}));
+    await screen.findByText(/与题库参考答案一致/);
+    expect(mock.call.mock.calls.find(([op])=>op==="learning_deeptutor_practice_grade")?.[1].body.request.answer).toBe("A,B");
+    expect(events).not.toContain("learning_deeptutor_question_turn");
+  });
+  it("retries the same fixed wrong question once, recovers a lost start response, and keeps both cold results",async()=>{
+    const seed=await journal();
+    await seed.act("import_practice","",{source_id:guideSource.source_id,sha256:guideSource.source_revision,format:"json",row:1});
+    await seed.act("material_grant","明确授权材料用于练习");
+    await seed.act("question_grant","明确授权导入题目用于评分");
+    await seed.act("activity");
+    await seed.act("start");
+    const firstAttempt=seed.value.attempt_id;
+    const fixedQuestion=seed.value.question;
+    mock.call.mockImplementation(async(op,payload)=>{
+      const response=await transport(op,payload);
+      if(op==="learning_deeptutor_practice_grade" && payload.body.request.answer==="C") {
+        attempts.get(payload.body.attempt_id).result.provider_correct=false;
+      }
+      return response;
+    });
+    seed.value.answer="C";
+    await seed.act("grade");
+    mock.call.mockImplementation(async(op,payload)=>{
+      const response=await transport(op,payload);
+      if(op==="learning_provider_attempt_start")throw new ApiError(502,"start response lost");
+      return response;
+    });
+    const warm=render(<DeepTutorLearningPanel document={material}/>);
+    const retry=await screen.findByRole("button",{name:"复练这道错题"});
+    await waitFor(()=>expect(retry).toBeEnabled());
+    expect(screen.getByRole("checkbox",{name:"C · 4"})).toBeChecked();
+    fireEvent.click(retry);
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button",{name:"复练这道错题"})).not.toBeInTheDocument();
+    warm.unmount();
+
+    const resumed=render(<DeepTutorLearningPanel document={material}/>);
+    const query=await screen.findByRole("button",{name:"查询原请求与已保存记录"});
+    await waitFor(()=>expect(query).toBeEnabled());
+    fireEvent.click(query);
+    const previous=await screen.findByRole("region",{name:"同题复练记录"});
+    expect(previous).toHaveTextContent("第 1 次作答：C，与题库参考答案不同");
+    expect(previous).toHaveTextContent("当前为第 2 次作答。");
+    expect(screen.getByRole("checkbox",{name:"C · 4"})).not.toBeChecked();
+    const answerA=screen.getByRole("checkbox",{name:"A · 2"});
+    await waitFor(()=>expect(answerA).toBeEnabled());
+    fireEvent.click(screen.getByRole("checkbox",{name:"B · 3"}));
+    fireEvent.click(answerA);
+    fireEvent.click(screen.getByRole("button",{name:"保存作答并评分"}));
+    await screen.findByText(/与题库参考答案一致/);
+    await waitFor(()=>expect(screen.getByRole("button",{name:"保存学习草稿"})).toBeEnabled());
+    resumed.unmount();
+
+    const callsBeforeCold=events.length;
+    render(<DeepTutorLearningPanel document={material}/>);
+    const coldHistory=await screen.findByRole("region",{name:"同题复练记录"});
+    expect(coldHistory).toHaveTextContent("第 1 次作答：C，与题库参考答案不同");
+    expect(screen.getByText(/与题库参考答案一致/)).toHaveTextContent("这不表示独立掌握，未自动安排复习。");
+    expect(screen.getByRole("checkbox",{name:"A · 2"})).toBeChecked();
+    expect(screen.getByRole("checkbox",{name:"B · 3"})).toBeChecked();
+    expect(screen.queryByRole("button",{name:"复练这道错题"})).not.toBeInTheDocument();
+    expect(events.slice(callsBeforeCold)).not.toContain("learning_deeptutor_practice_grade");
+    expect(events).not.toContain("learning_deeptutor_question_turn");
+    expect(events.filter(op=>op==="learning_deeptutor_practice_import")).toHaveLength(1);
+    const starts=mock.call.mock.calls.filter(([op])=>op==="learning_provider_attempt_start").map(([,p])=>p);
+    const grades=mock.call.mock.calls.filter(([op])=>op==="learning_deeptutor_practice_grade").map(([,p])=>p.body);
+    expect(starts).toHaveLength(2);
+    expect(starts[0].body.attempt_id).toBe(firstAttempt);
+    expect(starts[1].body.attempt_id).not.toBe(firstAttempt);
+    expect(grades.map(g=>[g.activity_id,g.attempt_id,g.request.question_document,g.request.answer])).toEqual([
+      [seed.value.activity?.activity_id,starts[0].body.attempt_id,fixedQuestion,"C"],
+      [seed.value.activity?.activity_id,starts[1].body.attempt_id,fixedQuestion,"A,B"],
+    ]);
+    expect(grades[0].request.client_event_id).not.toBe(grades[1].request.client_event_id);
+  });
   it("restores editable input without promoting a working draft into granted lifecycle state",async()=>{
     const saved=await journal();const fake={...saved.value,purpose:"恢复的输入",material_grant:snapshot(material),question:snapshot(material)};
     mock.working.state.drafts[saved.document!.document_id]={base_version:1,editor_json:journeyEditor(fake)};
@@ -105,7 +290,10 @@ describe("new material teaching UI recovery boundaries",()=>{
       if(op==="document_draft"&&lost){lost=false;throw new ApiError(503,"save response lost");}return result;
     });
     fireEvent.click(screen.getByRole("button",{name:"保存学习草稿"}));
-    await screen.findByText("save response lost");
+    await screen.findByRole("heading", {name:"学习记录保存尚未确认"});
+    const diagnostics=renderHook(useDiagnostics);
+    fireEvent.click(screen.getByRole("button",{name:"状态与诊断：材料练习操作详情"}));
+    expect(diagnostics.result.current[0].payload).toMatchObject({error:"save response lost"});
     expect(mock.working.state.drafts[original.document!.document_id]).toBeDefined();
     const writes=events.filter(op=>op==="document_draft").length;
     fireEvent.click(screen.getByRole("button",{name:"查询原请求与已保存记录"}));

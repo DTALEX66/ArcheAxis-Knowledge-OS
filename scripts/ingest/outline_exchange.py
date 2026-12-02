@@ -271,6 +271,39 @@ def editor_body(editor):
     return nodes[0]["text"]
 
 
+def image_replacement(path, note, body, data):
+    original = markdown_links(note["body"])
+    revised = markdown_links(body)
+    if original == revised:
+        return None
+    if len(original) != len(revised):
+        raise ValueError("Outline return preserves reference count and order")
+    changed = [(before, after) for before, after in zip(original, revised, strict=True) if before != after]
+    if len(changed) != 1 or not all(is_image for is_image, _ in changed[0]):
+        raise ValueError("Outline return preserves original link destinations or changes one archived PNG image")
+    (_, previous), (_, selected) = changed[0]
+    old_token, new_token = f"]({previous})", f"]({selected})"
+    if note["body"].count(old_token) != 1 or note["body"].replace(old_token, new_token, 1) != body:
+        raise ValueError("change only one unambiguous inline Outline image destination")
+    files = visible_members(data)
+    prefix = note["collection"] + "/uploads/"
+    targets = []
+    for target in (previous, selected):
+        url = urlsplit(target)
+        if url.scheme or url.netloc or url.query or url.fragment:
+            raise ValueError("Outline PNG replacement needs a plain local upload path")
+        member, _ = resolve_path(path, target, files, note["collection"])
+        if (not member or not member.startswith(prefix) or not member.lower().endswith(".png")
+                or not files[member].startswith(b"\x89PNG\r\n\x1a\n")):
+            raise ValueError("both Outline PNGs must be present in the same archived collection's uploads")
+        targets.append(member)
+    previous_member, selected_member = targets
+    if previous_member == selected_member:
+        raise ValueError("select a different archived Outline PNG")
+    return {"previous_member": previous_member, "selected_member": selected_member,
+            "selected_sha256": digest(files[selected_member])}
+
+
 def export_archive(call, document, version, output):
     if output.suffix.lower() != ".zip":
         raise ValueError("choose a new ZIP file")
@@ -297,8 +330,7 @@ def export_archive(call, document, version, output):
     patched_shape = {**edited, "content": [{**edited["content"][0], "content": baseline["content"][0]["content"]}]}
     if patched_shape != baseline or page_title(body, path) != note["title"]:
         raise ValueError("Outline return preserves the Markdown block and source title")
-    if markdown_links(body) != markdown_links(note["body"]):
-        raise ValueError("Outline return preserves original link destinations")
+    image = image_replacement(path, note, body, data)
     replaced = markdown_bytes(body, data[path])
     if len(replaced) > MAX_TEXT:
         raise ValueError("Outline return exceeds the Markdown member budget")
@@ -319,8 +351,15 @@ def export_archive(call, document, version, output):
             stream.close()
             output.unlink(missing_ok=True)
             raise
-    return {"schema": SCHEMA, "document_id": document, "version": version, "archive": archive,
-            "sha256": digest(raw), "changed_members": [path] if changed else [], "losses": LOSSES}
+    result = {"schema": SCHEMA, "document_id": document, "version": version, "archive": archive,
+              "sha256": digest(raw), "changed_members": [path] if changed else [], "losses": LOSSES}
+    if image is not None:
+        result["image_replacement"] = image
+        result["losses"] = LOSSES[:-1] + (
+            "Selected return replaces one archived PNG destination. Remaining link destinations and members stay fixed.",
+            "Outline application restore, sharing and live synchronization are outside this operation.",
+        )
+    return result
 
 
 def main(argv=None, *, session=None):

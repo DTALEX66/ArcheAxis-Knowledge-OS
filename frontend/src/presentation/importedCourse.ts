@@ -1,3 +1,5 @@
+import type { SavedSlider } from "./sliderActivity";
+
 /** Neutral imported learning content. References are external candidates, never accepted knowledge. */
 export type ImportedQuestion = {
   id: string; type: "single" | "multiple" | "short_answer"; question: string;
@@ -15,7 +17,7 @@ export type ImportedTextSlide = Record<string, unknown> & {
 };
 export type CourseImportDraft = {
   title: string; scenes: { title: string; order: number; questions: ImportedQuestion[];
-    kind?: "slide" | "quiz"; slide?: ImportedTextSlide }[];
+    kind?: "slide" | "quiz" | "interactive"; slide?: ImportedTextSlide }[];
   report: string[];
 };
 export type ImportedCourse = CourseImportDraft & {
@@ -24,11 +26,35 @@ export type ImportedCourse = CourseImportDraft & {
   provenance: { adapter: "openmaic-manifest/v1"; upstream_commit: string; file_name: string;
     source_id: string; sha256: string; byte_length: number };
 };
+type ArchiveMember = { source_id: string; sha256: string; member: string };
+export type ArchivePlacement = { id: string; index: number; left: number; top: number; width: number; height: number; rotate: number };
+export type ArchiveScene = { order: number; videoActions: string[];
+  placements: (ArchivePlacement & { type: "image" | "video"; memberPath: string; posterMemberPath?: string })[] };
+export type ArchiveNarration = { order: number; actionId: string; text: string;
+  memberPath: string; durationSeconds: number };
+export type ArchiveSlider = SavedSlider & { order: number };
+type MediaArchive = { job_id: string; manifest: ArchiveMember; media: ArchiveMember[]; scenes: ArchiveScene[] };
 export type ImportedCourseV2 = CourseImportDraft & {
   schema: "archeaxis.imported-course/v2"; status: "candidate"; grounding: "external_unverified";
   human_review_required: true;
-  provenance: { adapter: "openmaic-1.3.0-manifest/v2"; adapter_upstream_version: "1.3.0";
-    file_name: string; source_id: string; sha256: string; byte_length: number };
+  provenance: { file_name: string; source_id: string; sha256: string; byte_length: number; adapter_upstream_version: "1.3.0" } & (
+    { adapter: "openmaic-1.3.0-manifest/v2" } |
+    { adapter: "openmaic-1.3.0-archive/v1"; archive: {
+      job_id: string;
+      manifest: ArchiveMember;
+      media: ArchiveMember;
+      image: ArchivePlacement;
+    } } |
+    { adapter: "openmaic-1.3.0-archive/v2"; archive: MediaArchive } |
+    { adapter: "openmaic-1.3.0-archive/v3"; archive: MediaArchive & { sliders: ArchiveSlider[] } } |
+    { adapter: "openmaic-1.3.0-archive/v4"; archive: MediaArchive } |
+    { adapter: "openmaic-1.3.0-archive/v5"; archive: MediaArchive & {
+      audio: ArchiveMember; narration: ArchiveNarration;
+    } } |
+    { adapter: "openmaic-1.3.0-archive/v6"; archive: MediaArchive & {
+      narrations: (ArchiveNarration & {audio: ArchiveMember})[];
+    } }
+  );
 };
 export type AnyImportedCourse = ImportedCourse | ImportedCourseV2;
 

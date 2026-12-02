@@ -6,7 +6,10 @@ file's own cached results and the receipt says so; a series whose data lives onl
 workbook is named as carrying no cached values rather than guessed at.
 """
 
+import base64
+import hashlib
 import importlib.util
+import io
 import os
 import tempfile
 import unittest
@@ -74,6 +77,33 @@ class PptxChartDataTests(unittest.TestCase):
     def _tmp(self):
         return tempfile.TemporaryDirectory(dir=os.environ["ARCHEAXIS_RUN_ROOT"])
 
+    def test_picture_only_slides_keep_shape_and_original_image_identity(self):
+        with self._tmp() as box:
+            path = Path(box) / "pictures.pptx"
+            picture_only_pptx(path)
+            with zipfile.ZipFile(path) as archive:
+                digest = hashlib.sha256(archive.read("ppt/media/image1.png")).hexdigest()
+            out = self.worker.extract(str(path))
+            rows = out["structure"]
+            self.assertEqual(out["text"].splitlines(), [
+                "Image: First pixel", "Image: ppt/media/image1.png", "Linked image: Remote pixel",
+            ])
+            for slide, row in enumerate(rows[:2], 1):
+                self.assertEqual(row["kind"], "embedded_image")
+                self.assertEqual(row["path"], [f"slide-{slide}", "shape-2", "embedded_image"])
+                self.assertEqual(row["slide_part"], f"ppt/slides/slide{slide}.xml")
+                self.assertEqual(row["shape_id"], 2)
+                self.assertEqual(row["relationship_id"], "rId2")
+                self.assertEqual(row["member_path"], "ppt/media/image1.png")
+                self.assertEqual(row["member_sha256"], digest)
+            self.assertEqual(rows[2]["path"], ["slide-2", "shape-3", "linked_image"])
+            self.assertEqual(rows[2]["resolution"], "external_unresolved")
+            self.assertNotIn("member_sha256", rows[2])
+            self.assertNotIn("member_path", rows[2])
+            self.assertEqual(out["loss_receipt"]["params"]["images"], 3)
+            for row, line in zip(rows, out["text"].splitlines(), strict=True):
+                self.assertEqual(out["text"][row["char_start"]:row["char_end"]], line)
+
     def test_chart_categories_and_values_are_projected_with_an_anchor(self):
         with self._tmp() as box:
             path = _pptx_with_chart(Path(box) / "chart.pptx")
@@ -111,6 +141,25 @@ class PptxChartDataTests(unittest.TestCase):
             self.assertNotIn("Q1=41", out["text"])
             self.assertIn("never recomputed", out["loss_receipt"]["loss_note"])
 
+    def test_reordered_slides_bind_charts_and_pictures_to_the_original_parts(self):
+        with self._tmp() as box:
+            path = Path(box) / "reordered.pptx"
+            reordered_chart_pptx(path)
+            out = self.worker.extract(str(path))
+            charts = [row for row in out["structure"] if row["kind"] == "slide_chart"]
+            pictures = [row for row in out["structure"] if row["kind"] == "embedded_image"]
+            self.assertEqual(len(charts), 2)
+            self.assertEqual(len(pictures), 2)
+            for index, original, shape_id in [(1, 2, 4), (2, 1, 3)]:
+                chart, picture = charts[index - 1], pictures[index - 1]
+                text = out["text"][chart["char_start"]:chart["char_end"]]
+                self.assertIn(f"Total={original * 11}", text)
+                self.assertEqual(chart["chart_part"], f"ppt/charts/chart{original}.xml")
+                self.assertEqual(chart["shape_id"], shape_id)
+                self.assertEqual(chart["slide_part"], f"ppt/slides/slide{original}.xml")
+                self.assertEqual(picture["slide_part"], chart["slide_part"])
+                self.assertEqual(chart["path"][0], f"slide-{index}")
+
     def test_a_package_without_charts_reports_no_chart_reads(self):
         with self._tmp() as box:
             from pptx import Presentation
@@ -125,6 +174,51 @@ class PptxChartDataTests(unittest.TestCase):
             self.assertEqual(params["charts"], 0)
             self.assertEqual(params["charts_with_cached_values"], 0)
             self.assertNotIn("slide_chart", [item["kind"] for item in out["structure"]])
+
+
+def reordered_chart_pptx(path: Path):
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE
+
+    pictures = io.BytesIO()
+    picture_only_pptx(pictures)
+    deck = Presentation(pictures)
+    for original, slide in enumerate(deck.slides, 1):
+        data = CategoryChartData()
+        data.categories = ["Total"]
+        data.add_series(f"Series {original}", (original * 11,))
+        slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, 0, 0, 1000000, 1000000, data)
+    # A slide-sorter move changes only presentation order, leaving the original part names in place.
+    order = deck.element.sldIdLst
+    order.insert(0, order[-1])
+    deck.save(path)
+
+
+def picture_only_pptx(path: Path):
+    from pptx import Presentation
+    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    from pptx.oxml.ns import qn
+
+    pixel = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4v1ILAAR9AdOo2L5KAAAAAElFTkSuQmCC"
+    )
+    deck = Presentation()
+    for label in ("First pixel", ""):
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        picture = slide.shapes.add_picture(io.BytesIO(pixel), 0, 0)
+        picture._element.nvPicPr.cNvPr.set("descr", label)
+    linked = slide.shapes.add_picture(io.BytesIO(pixel), 500000, 0)
+    linked._element.nvPicPr.cNvPr.set("descr", "Remote pixel")
+    blip = linked._element.blipFill.blip
+    del blip.attrib[qn("r:embed")]
+    external = slide.part.relate_to("https://example.invalid/pixel.png", RT.IMAGE, is_external=True)
+    blip.set(qn("r:link"), external)
+    source = io.BytesIO()
+    deck.save(source)
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(path, "w") as fixed:
+        for member in sorted(original.namelist()):
+            fixed.writestr(zipfile.ZipInfo(member), original.read(member), zipfile.ZIP_DEFLATED)
 
 
 if __name__ == "__main__":

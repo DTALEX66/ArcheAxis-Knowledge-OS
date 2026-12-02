@@ -23,7 +23,15 @@ function EmbedPage({ relations, onOpenReference }: { relations: RelationDto[]; o
     <p aria-live="polite">第 {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, relations.length)} 项，共 {relations.length} 项</p>
     {visible.map(relation => <article key={relation.id} className="ui-document-embed" tabIndex={-1} ref={node => { if (node) cards.current.set(relation.id, node); else cards.current.delete(relation.id); }}>
       <header><h4>{embedTitle(relation)}</h4>{onOpenReference && <button type="button" onClick={() => onOpenReference(relation.target)}>打开固定引用</button>}</header>
-      {embedTitle(relation) !== relation.label && <details><summary>原始关系说明</summary><p>{relation.label}</p></details>}
+      {embedTitle(relation) !== relation.label && <details>
+        <summary>原始关系说明</summary>
+        <p>
+          {relation.target.kind === "document" && relation.target.block_id &&
+            / \(human-selected block\)(?= \| |$)/.test(relation.label) &&
+            <span>旧版标签表示此处是固定块引用。导入器也会建立这种绑定。{" "}</span>}
+          <span>{relation.label}</span>
+        </p>
+      </details>}
       {collapsed.has(relation.id)
         ? <button type="button" onClick={() => setCollapsed(previous => { const next = new Set(previous); next.delete(relation.id); return next; })}>展开嵌入 {embedTitle(relation)}</button>
         : <PinnedReferencePanel embedded reference={relation.target} onOpenReference={onOpenReference} onClose={() => { setCollapsed(previous => new Set(previous).add(relation.id)); cards.current.get(relation.id)?.focus(); }}/>}

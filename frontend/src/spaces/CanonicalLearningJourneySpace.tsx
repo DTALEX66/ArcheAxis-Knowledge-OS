@@ -155,7 +155,9 @@ export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTra
         <ul className="stitch-learning-course-list" aria-label="课程来源搜索结果">{results.map(row => <li key={row.knowledge_id}><button disabled={searching} onClick={() => void chooseKnowledge(row)}>{row.head}</button></li>)}</ul>
       </section>
       <section tabIndex={-1} hidden={learningPane !== "imports"} className="stitch-learning-stage" aria-label="外部课程内容槽">
-        {classroomVisited && <Suspense fallback={<p role="status">正在打开课堂…</p>}><OpenMaicScenePanel /></Suspense>}
+        {classroomVisited && <Suspense fallback={<p role="status">正在打开课堂…</p>}>
+          <OpenMaicScenePanel onOpenPractice={onOpenPage ? () => onOpenPage("08") : undefined} />
+        </Suspense>}
         <details className="fusion-course-import" onToggle={event => { if(event.currentTarget.open)setExternalCourseOpen(true); }}>
           <summary>导入或打开外部课程</summary>
           {externalCourseOpen && <Suspense fallback={<p role="status">正在打开课程…</p>}><ImportedCoursePanel /></Suspense>}

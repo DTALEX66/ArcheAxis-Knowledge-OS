@@ -102,5 +102,7 @@ def test_search_has_no_paging_parameters():
     assert "no** `limit`, `offset`" in contract or "no** `limit`" in contract, (
         "the contract must state that search has no paging parameters")
     source = LIB.read_text(encoding="utf-8")
-    assert re.search(r"search::search\(conn,\s*&query\.q,\s*20\)", source), (
+    assert re.search(
+        r"search::search_with_currentness\(conn,\s*&query\.q,\s*20,\s*query\.active_only\)", source,
+    ), (
         "the hardcoded search limit changed; the contract states it is 20")

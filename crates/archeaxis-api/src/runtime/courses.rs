@@ -185,9 +185,11 @@ fn openmaic_refusal_response(refusal: &Value) -> Response {
     (
         StatusCode::UNPROCESSABLE_ENTITY,
         Json(json!({"code":"AAK-VAL-001",
-        "message":"this offline slide/quiz slice cannot build the declared OpenMAIC scene",
+        "message":"this offline slice cannot build the declared OpenMAIC scene",
         "retryable":false,"refusal":refusal,
         "supported_scene_types":["slide","quiz"],
+        "supported_interactive_widget_types":["diagram"],
+        "supported_data_only_scene_types":["pbl"],
         "supported_scene_versions":[1]})),
     )
         .into_response()
@@ -223,6 +225,7 @@ pub(super) async fn create_openmaic_scene(
                 course::prepare_openmaic_question_scene(conn, &lookup_id, request, &snapshot)
             }
             None => {
+                let request = course::complete_openmaic_direct_frame(request);
                 let prepared = course::prepare_openmaic_scene(conn, &lookup_id, &request)?;
                 Ok((request, prepared))
             }

@@ -24,7 +24,7 @@ it("opens the searched version and fingerprint while recent documents still open
   });
   const openLatest = vi.fn(), openReference = vi.fn();
   render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onOpenDocument={openLatest} onOpenReference={openReference}/>);
-  fireEvent.click(screen.getByRole("button", { name: "查找本地文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "查找文档" }));
   submit("本地");
   const results = await screen.findByRole("list", { name: "本地文档搜索结果" });
   fireEvent.click(await within(results).findByRole("button", { name: "本地文档 · v3" }));

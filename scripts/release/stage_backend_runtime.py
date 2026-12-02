@@ -26,6 +26,7 @@ recorded by version and content hash in the manifest.
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import hashlib
 import importlib.util
@@ -77,6 +78,22 @@ COURSE_DONORS = ("app/contracts/courseware_v1.py", "app/contracts/general_learni
 # from the same explicit --dep-source used by the other packaged workers.
 COURSE_DISTRIBUTIONS = ("pydantic", "pydantic-core", "annotated-types",
                         "typing-extensions", "typing-inspection")
+
+MCP_DIRECTORY = "shared/mcp"
+MCP_ENTRY = "scripts/mcp/launch_installed_mcp.py"
+MCP_FILES = (MCP_ENTRY, "scripts/mcp/archeaxis_mcp_server.py", "shared/mcp_surface.py", "shared/core_client.py")
+# This Windows closure was resolved against the retained MCP 1.30.0 installation.
+# Keep the version of the actual donor when the developer environment advances.
+MCP_DISTRIBUTIONS = {
+    "annotated-types": "0.7.0", "anyio": "4.14.2", "attrs": "26.1.0", "certifi": "2026.10.19",
+    "cffi": "2.1.0", "click": "8.4.2", "colorama": "0.4.6", "cryptography": "49.0.0",
+    "h11": "0.16.0", "httpcore": "1.0.9", "httpx": "0.28.1", "httpx-sse": "0.4.3", "idna": "3.18",
+    "jsonschema": "4.26.0", "jsonschema-specifications": "2025.9.1", "mcp": "1.30.0", "pycparser": "3.0",
+    "pydantic": "2.13.4", "pydantic-core": "2.46.4", "pydantic-settings": "2.15.0", "pyjwt": "2.13.0",
+    "python-dotenv": "1.2.2", "python-multipart": "0.0.32", "pywin32": "312", "referencing": "0.37.0",
+    "rpds-py": "2026.6.3", "sse-starlette": "3.4.11", "starlette": "1.3.1", "typing-extensions": "4.16.0",
+    "typing-inspection": "0.4.2", "uvicorn": "0.51.0",
+}
 
 DOCUMENT_CHECK_SCRIPT = "machine/document_check.py"
 DOCUMENT_CHECK_PACKAGES = ("beautifulsoup4", "trafilatura", "litellm")
@@ -878,13 +895,17 @@ def reader_dependency_additions(workers: Path, runtime: Path, source: Path | Non
     installed = runtime / "Lib/site-packages"
     selected = {canonical_distribution_name(name) for name in dependencies}
     missing = []
-    for worker, dependency in (("document/worker_light_formats.py", "striprtf"),
-                               ("document/worker_office.py", "xlrd")):
+    reader_dependencies = [("document/worker_light_formats.py", "striprtf")]
+    reader_dependencies.extend(
+        (script.removeprefix("workers/"), "xlrd") for script in ROUTE_SCRIPTS["office.structure"]
+    )
+    for worker, dependency in reader_dependencies:
         if ((workers / worker).is_file() and dependency not in selected
                 and distribution_files(dependency, installed) is None):
             if source is None or distribution_files(dependency, source) is None:
                 raise ValueError(f"{worker} needs {dependency} in the bundled runtime or --dep-source")
             missing.append(dependency)
+            selected.add(dependency)
     return missing
 
 
@@ -1072,6 +1093,79 @@ def stage_exchange_client(root: Path, sources: dict[str, Path], dependencies: li
     if dependencies and dep_source is None:
         raise ValueError("knowledge exchange needs a source for missing Python distributions")
     return [copy_distribution(name, dep_source, target) for name in dependencies]
+
+
+def plan_installed_mcp(repository: Path, runtime: Path, dep_source: Path | None) -> dict:
+    """Pin project sources and missing Windows distribution members for an opt-in MCP installation."""
+    def distributions(site):
+        found = {}
+        if site is None:
+            return found
+        reject_reparse(site)
+        for dist in metadata.distributions(path=[str(site)]):
+            name = canonical_distribution_name(dist.name)
+            if name in MCP_DISTRIBUTIONS:
+                if name in found:
+                    raise ValueError(f"MCP runtime has duplicate distributions for {name}")
+                found[name] = dist
+        return found
+
+    installed = distributions(runtime / "Lib/site-packages")
+    donors = distributions(dep_source)
+    files = {}
+    additions = {}
+
+    def add(member, source, record=None):
+        if member.casefold() in reserved:
+            raise ValueError(f"MCP installation collides with an existing runtime member: {member}")
+        identity = growth.row(source)
+        if record is not None:
+            digest = base64.urlsafe_b64encode(bytes.fromhex(identity["sha256"])).decode().rstrip("=")
+            if ((record.hash and (record.hash.mode, record.hash.value) != ("sha256", digest))
+                    or (record.size is not None and record.size != identity["bytes"])):
+                raise ValueError(f"MCP dependency member does not match its RECORD: {member}")
+        reserved.add(member.casefold())
+        files[member] = (source, identity)
+
+    reserved = set()
+    site = runtime / "Lib/site-packages"
+    for name, version in MCP_DISTRIBUTIONS.items():
+        dist = installed.get(name) or donors.get(name)
+        if dist is None or dist.version != version or dist.files is None:
+            raise ValueError(f"MCP requires {name}=={version} with RECORD in the runtime or explicit --dep-source")
+        if name in installed:
+            continue
+        additions[name] = version
+        for relative in dist.files:
+            if (relative.is_absolute() or ".." in relative.parts or "__pycache__" in relative.parts
+                    or relative.suffix in {".pyc", ".pyo"}):
+                continue
+            source = dist.locate_file(relative)
+            reject_links_along(source)
+            if not source.is_file() or (site / relative).exists():
+                raise ValueError(f"MCP dependency member is missing or already exists: {relative}")
+            add(f"runtime/Lib/site-packages/{relative.as_posix()}", source, relative)
+    for relative in MCP_FILES:
+        source = repository / relative
+        reject_reparse(source)
+        add(f"{MCP_DIRECTORY}/{relative}", source)
+    return {"files": files, "additions": additions, "distributions": dict(MCP_DISTRIBUTIONS)}
+
+
+def stage_installed_mcp(root: Path, plan: dict) -> dict:
+    """Copy the planned additions into a new runtime or an empty update overlay."""
+    staged = {}
+    for name, (source, expected) in sorted(plan["files"].items()):
+        destination = root / name
+        reject_links_along(destination)
+        if destination.exists():
+            raise ValueError(f"MCP staging would replace an existing member: {name}")
+        filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)
+        growth.copy2(source, destination, identity=expected)
+        staged[name] = expected
+    return {"status": "INCLUDED", "entrypoint": f"{MCP_DIRECTORY}/{MCP_ENTRY}", "transport": "stdio",
+            "sdk_version": plan["distributions"]["mcp"], "distributions": plan["distributions"],
+            "added_distributions": plan["additions"], "files": staged}
 
 
 def write_launcher(root: Path) -> Path:
@@ -1502,6 +1596,17 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
         validate_fixed_webview2(args.webview2_runtime.absolute(), args.webview2_manifest.absolute())
         tree(args.webview2_runtime, None)
         add(args.webview2_manifest)
+    args._mcp_plan = None
+    if getattr(args, "include_mcp", False):
+        if in_place:
+            raise ValueError("--include-mcp requires a prebuilt Windows runtime and its approved dependency inventory")
+        if provider_repository is None:
+            raise ValueError("--include-mcp requires the repository containing the MCP entrypoint")
+        args._mcp_plan = plan_installed_mcp(provider_repository, args.runtime, args.dep_source)
+        args.dep = [name for name in args.dep if canonical_distribution_name(name) not in MCP_DISTRIBUTIONS]
+        for source, identity in args._mcp_plan["files"].values():
+            inputs[growth.plain(source)] = identity
+            total += identity["bytes"]
     for name in [*args.dep, *args._exchange_deps]:
         if args.dep_source is None:
             raise ValueError("--dep requires --dep-source")
@@ -1543,6 +1648,8 @@ def main(argv: list[str] | None = None, *, _runtime_preparer=None, _runtime_envi
                         help="scheduler donor; defaults to <workers>/../shared/learning_scheduler.py")
     parser.add_argument("--dep-source", type=Path,
                         help="site-packages the approved dependencies are copied from")
+    parser.add_argument("--include-mcp", action="store_true",
+                        help="stage the pinned Windows MCP stdio entrypoint and dependencies")
     parser.add_argument("--dep", action="append", default=[],
                         help="distribution name to stage into the runtime (repeatable)")
     parser.add_argument("--out", required=True, type=Path)
@@ -1612,6 +1719,7 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     detector_plan = getattr(args, "_detector_plan", None)
     practice_plan = getattr(args, "_practice_plan", None)
     openmaic_plan = getattr(args, "_openmaic_plan", None)
+    mcp_plan = getattr(args, "_mcp_plan", None)
     if openmaic_plan is not None:
         verify_openmaic_plan(openmaic_plan)
     if practice_plan is not None and practice_source_rows(practice_plan["repository"]) != practice_plan["files"]:
@@ -1774,6 +1882,17 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         for name in args.dep:
             dependencies.append(copy_distribution(name, args.dep_source, site_packages))
 
+    mcp = None
+    if mcp_plan is not None:
+        mcp = stage_installed_mcp(root, mcp_plan)
+        check = subprocess.run([str(root / "runtime/python.exe"), "-I", "-B", "-c",
+                                "import win32event; from mcp.server import Server; "
+                                "from mcp.server.stdio import stdio_server; "
+                                "from importlib.metadata import version; print(version('mcp'))"],
+                               cwd=root, capture_output=True, text=True, timeout=30)
+        if check.returncode or check.stdout.strip() != mcp["sdk_version"]:
+            raise ValueError("Bundled MCP cannot load its pinned Windows SDK: " + check.stderr.strip()[-600:])
+
     if prepared_files is None and (root / SCHEDULER_WORKER_RELATIVE).is_file():
         check = subprocess.run([str(root / "runtime/python.exe"), "-I", "-B", "-c",
                                 "from fsrs import Card, Rating, Scheduler, State"], cwd=root,
@@ -1891,6 +2010,8 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         for name, (_, identity) in lmstudio_plan.items()
     ):
         raise ValueError("LM Studio SDK staged manifest inventory changed")
+    if mcp is not None and any(files.get(name) != identity for name, identity in mcp["files"].items()):
+        raise ValueError("MCP staged manifest inventory changed")
 
     manifest = {
         "schema": MANIFEST_SCHEMA,
@@ -1944,6 +2065,7 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
              "note": asr_model.get("reason") or "shipped with the runtime; discovered by the transcribe worker"},
         ],
         "dependencies": dependencies,
+        **({"installed_mcp": {key: value for key, value in mcp.items() if key != "files"}} if mcp else {}),
         "knowledge_exchange": {
             "status": "INCLUDED" if args._exchange_sources else "NOT_INCLUDED",
             "path": "shared/exchange" if args._exchange_sources else None,

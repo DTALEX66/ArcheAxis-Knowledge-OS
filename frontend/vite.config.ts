@@ -1,5 +1,6 @@
 /// <reference types="vitest" />
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -31,6 +32,19 @@ export default defineConfig(({ command }) => {
   cacheDir: viteCacheRoot,
   plugins: [react(), { name: "canonical-frontend-output", apply: "build", configResolved(config) {
     if (resolve(config.build.outDir) !== resolve(frontendDist!)) throw new Error("Vite output override rejected by the project run router");
+  } }, { name: "frontend-license-notices", apply: "build", generateBundle() {
+    const notices = {
+      "KaTeX-LICENSE.txt": "katex/LICENSE",
+      "ECharts-LICENSE.txt": "echarts/LICENSE",
+      "ECharts-NOTICE.txt": "echarts/NOTICE",
+      "ECharts-d3-LICENSE.txt": "echarts/licenses/LICENSE-d3",
+      "ZRender-LICENSE.txt": "zrender/LICENSE",
+      "ECharts-tslib-LICENSE.txt": "echarts/node_modules/tslib/LICENSE.txt",
+      "ECharts-tslib-CopyrightNotice.txt": "echarts/node_modules/tslib/CopyrightNotice.txt",
+    };
+    for (const [fileName, path] of Object.entries(notices)) {
+      this.emitFile({ type: "asset", fileName, source: readFileSync(join(frontendRoot, "node_modules", path)) });
+    }
   } }],
   server: {
     host: "127.0.0.1",

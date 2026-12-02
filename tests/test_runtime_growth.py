@@ -14,12 +14,13 @@ from scripts.release import runtime_growth as growth
 from scripts.runtime import runtime_resources as resources
 
 
-def core_pair(tmp_path, monkeypatch, name="archeaxis_api.exe"):
+def core_pair(tmp_path, monkeypatch, name="archeaxis_api.exe", directory="release/deps"):
     """Real tiny hardlinks; the name enumerator alone is synthetic on POSIX."""
     root = tmp_path / ".project-local/build/cargo"
     source = root / "release/archeaxis-api.exe"
-    pair = root / "release/deps" / name
+    pair = root / directory / name
     pair.parent.mkdir(parents=True)
+    source.parent.mkdir(exist_ok=True)
     source.write_bytes(b"tiny Core; never executed")
     os.link(source, pair)
     monkeypatch.setattr(growth.portable, "REPO", tmp_path)
@@ -30,10 +31,14 @@ def core_pair(tmp_path, monkeypatch, name="archeaxis_api.exe"):
     return source, pair
 
 
-@pytest.mark.parametrize("name", ["archeaxis_api.exe", "archeaxis_api-1234567890abcdef.exe"])
-def test_core_only_materializes_exact_cargo_pair(tmp_path, monkeypatch, name):
+@pytest.mark.parametrize(("name", "directory"), [
+    ("archeaxis_api.exe", "release/deps"), ("archeaxis_api-1234567890abcdef.exe", "release/deps"),
+    ("archeaxis-api.exe", "release/deps"), ("archeaxis-api-1234567890abcdef.exe", "release/deps"),
+    pytest.param("archeaxis_api.exe", "release/build/archeaxis-api/247f76e1fe8778bf/out", id="ci-build-output"),
+])
+def test_core_only_materializes_exact_cargo_pair(tmp_path, monkeypatch, name, directory):
     from desktop.scripts.prepare_bundle import install_core
-    source, pair = core_pair(tmp_path, monkeypatch, name)
+    source, pair = core_pair(tmp_path, monkeypatch, name, directory)
     with pytest.raises(ValueError, match="independent"):
         growth.row(source)
     target = tmp_path / "output"
@@ -45,7 +50,7 @@ def test_core_only_materializes_exact_cargo_pair(tmp_path, monkeypatch, name):
 
 
 @pytest.mark.parametrize("change", ["third", "missing", "different-inode", "foreign-pair", "foreign-root",
-                                    "wrong-name", "directory", "symbolic", "enumeration-error"])
+                                    "wrong-directory", "wrong-name", "directory", "symbolic", "enumeration-error"])
 def test_core_pair_role_rejects_unqualified_links(tmp_path, monkeypatch, change):
     source, pair = core_pair(tmp_path, monkeypatch)
     names = [source, pair]
@@ -64,6 +69,9 @@ def test_core_pair_role_rejects_unqualified_links(tmp_path, monkeypatch, change)
         names = [source, pair]
     elif change == "foreign-root":
         source = source.rename(source.with_name("foreign.exe"))
+        names = [source, pair]
+    elif change == "wrong-directory":
+        pair = pair.rename(pair.parent.parent / pair.name)
         names = [source, pair]
     elif change == "wrong-name":
         pair = pair.rename(pair.with_name("different.exe"))
@@ -87,6 +95,24 @@ def test_core_pair_role_rejects_unqualified_links(tmp_path, monkeypatch, change)
     with pytest.raises((ValueError, OSError)) as caught:
         growth.core_row(source)
     assert any("Core input public lstat" in note for note in caught.value.__notes__)
+    if change == "foreign-pair":
+        assert str(caught.value) == "Cargo Core pair is outside the Cargo root"
+    elif change == "wrong-directory":
+        assert str(caught.value) == "Unexpected Cargo Core output directory: release/archeaxis_api.exe"
+    elif change == "wrong-name":
+        assert str(caught.value) == "Unexpected Cargo Core binary basename: release/deps/different.exe"
+
+
+@pytest.mark.parametrize("directory", [
+    "release/build/other-crate/247f76e1fe8778bf/out",
+    "debug/build/archeaxis-api/247f76e1fe8778bf/out",
+    "release/build/archeaxis-api/short/out",
+    "release/build/archeaxis-api/247f76e1fe8778bf/out/nested",
+])
+def test_core_rejects_other_build_directories(tmp_path, monkeypatch, directory):
+    source, _ = core_pair(tmp_path, monkeypatch, directory=directory)
+    with pytest.raises(ValueError, match="Unexpected Cargo Core output directory"):
+        growth.core_row(source)
 
 
 @pytest.mark.parametrize("change", ["inode", "same-size", "grow", "short", "destination-hardlink", "destination-exists"])

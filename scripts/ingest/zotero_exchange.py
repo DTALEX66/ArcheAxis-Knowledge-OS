@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import hashlib
 import http.client
 import json
@@ -14,11 +15,13 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from app.adapters.anki_zotero import parse_zotero_json
+from scripts.ingest.obsidian_vault import original_bytes
 from scripts.ingest.zotero_public import PublicGroup
 from shared import core_client
 
 FORMATS = ("csljson", "ris", "bibtex", "biblatex")
 BIB_SUFFIXES = {".bib": "biblatex", ".bibtex": "bibtex", ".biblatex": "biblatex"}
+SOURCE_LIMIT = 64 * 1024 * 1024
 
 
 def encoded(value) -> bytes:
@@ -133,6 +136,61 @@ def import_public(call, group: PublicGroup, keys, collection=None):
             "attachment_scope": "Records and parent relationships; file contents must be separately supplied."}
 
 
+def attach_local_file(call, document_id, expected_version, attachment_key, path):
+    route = "/api/v1/documents/" + quote(document_id, safe="")
+    selected = call("GET", route + f"/versions/{expected_version}")
+    editor = deepcopy(selected["editor_json"])
+    attrs = editor["attrs"]
+    record = attrs.get("bibliography", {})
+    if record.get("format") != "zotero-web-v3":
+        raise ValueError("select a saved Zotero Web API bibliography version")
+    matches = [child for child in record["children"] if child["key"] == attachment_key]
+    if len(matches) != 1:
+        raise ValueError("select one attachment key from this bibliography's saved child records")
+    child = matches[0]
+    source_info = {"kind": "source", "source_id": child["source_id"], "sha256": child["source_sha256"]}
+    native = json.loads(original_bytes(call, source_info["source_id"], source_info["sha256"]))
+    data = native["data"]
+    if (native["key"] != attachment_key or native["version"] != child["version"]
+            or native["library"]["type"] != "group" or native["library"]["id"] != record["group"]
+            or data.get("parentItem") != record["key"] or data.get("itemType") != "attachment"
+            or data.get("linkMode") not in {"imported_file", "imported_url"}):
+        raise ValueError("the pinned child is not a stored file of this Zotero reference")
+
+    with path.open("rb") as stream:
+        raw = stream.read(SOURCE_LIMIT + 1)
+    if not 0 < len(raw) <= SOURCE_LIMIT:
+        raise ValueError("select a nonempty source file up to 64 MiB")
+    content_hash = digest(raw)
+    native_hash = data.get("md5")
+    if native_hash and hashlib.md5(raw, usedforsecurity=False).hexdigest() != native_hash:
+        raise ValueError("the file differs from the hash in the saved Zotero attachment metadata")
+    if data.get("contentType") == "application/pdf" and not raw.startswith(b"%PDF-"):
+        raise ValueError("the selected Zotero attachment expects a PDF source")
+
+    binding_id = "zotero-file-" + digest(encoded([record["group"], attachment_key, child["version"]]))[:24]
+    current = call("GET", route)
+    bindings = current["editor_json"].get("attrs", {}).get("zotero_attachment_files", {})
+    present = bindings.get(binding_id)
+    if present is not None:
+        if present["source"]["sha256"] != content_hash or present["metadata_source"] != source_info:
+            raise ValueError("this Zotero attachment revision already has a different local file association")
+        return {"document_id": document_id, "document_version": current["version"], "attachment": present}
+    if current["version"] != expected_version:
+        raise ValueError("the bibliography changed; select its current version to attach a new file")
+
+    source = preserve(call, path.name, raw)
+    target = {"kind": "source", "source_id": source["source_id"], "sha256": source["sha256"]}
+    attachment = {"key": attachment_key, "version": child["version"], "source": target,
+                  "metadata_source": source_info, "name": path.name,
+                  "verification": "zotero_md5_matches" if native_hash else "selected_file_without_zotero_hash"}
+    attrs.setdefault("zotero_attachment_files", {})[binding_id] = attachment
+    relations = attrs.setdefault("archeaxis_relations", {"schema": "archeaxis.relations/v1", "relations": []})
+    relations["relations"].append({"id": binding_id, "kind": "related", "label": path.name, "target": target})
+    saved = call("PUT", route + "/draft", {"expected_version": expected_version, "editor_json": editor})
+    return {"document_id": document_id, "document_version": saved["version"], "attachment": attachment}
+
+
 def _native_citekey(item):
     if item.get("citationKey"):
         return item["citationKey"]
@@ -204,13 +262,17 @@ def _block_text(node):
     return "".join(parts)
 
 
-def export_documents(call, document_ids, output, fmt, translator):
+def export_documents(call, document_ids, output, fmt, translator, *, version=None):
     if not document_ids or fmt not in FORMATS:
         raise ValueError("select reference documents and a supported format")
+    if version is not None and (len(document_ids) != 1 or not 1 <= version <= 2**63 - 1):
+        raise ValueError("a fixed version requires one document and a positive version number")
     records, native_items, versions, identifiers = [], [], [], set()
     for doc_id in document_ids:
         route = "/api/v1/documents/" + quote(doc_id, safe="")
-        doc = call("GET", route)
+        doc = call("GET", route if version is None else route + "/versions/" + str(version))
+        if version is not None and (doc["document_id"] != doc_id or doc["version"] != version):
+            raise ValueError("the returned bibliography does not match its selected saved version")
         original = call("GET", route + "/versions/1")
         binding = original["editor_json"].get("attrs", {}).get("bibliography")
         if not binding or doc["source_id"] != original["source_id"] or doc["source_revision"] != original["source_revision"]:
@@ -268,8 +330,14 @@ def main(argv=None, *, session=None):
     select.add_argument("--collection")
     public.add_argument("--page-size", default=50, type=int)
     actions.add_parser("import-file").add_argument("path", type=Path)
+    attach = actions.add_parser("attach-local", help="connect an explicitly selected file to saved Zotero metadata")
+    attach.add_argument("--document", required=True)
+    attach.add_argument("--from-version", required=True, type=int)
+    attach.add_argument("--attachment", required=True, help="Zotero attachment item key")
+    attach.add_argument("path", type=Path)
     export = actions.add_parser("export")
     export.add_argument("--document", required=True, action="append")
+    export.add_argument("--version", type=int, help="fixed saved version when exporting one document")
     export.add_argument("--format", choices=FORMATS, required=True)
     export.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -287,8 +355,11 @@ def main(argv=None, *, session=None):
             result = import_public(call, PublicGroup(args.group, args.page_size), args.item, args.collection)
         elif args.action == "import-file":
             result = import_file(call, args.path, LocalTranslator(args.translator), args.pandoc)
+        elif args.action == "attach-local":
+            result = attach_local_file(call, args.document, args.from_version, args.attachment, args.path)
         else:
-            result = export_documents(call, args.document, args.output, args.format, LocalTranslator(args.translator))
+            result = export_documents(call, args.document, args.output, args.format, LocalTranslator(args.translator),
+                                      version=args.version)
     except (ValueError, OSError, http.client.HTTPException) as exc:
         print(str(exc), file=sys.stderr)
         return 1

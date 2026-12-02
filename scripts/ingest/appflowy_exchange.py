@@ -27,6 +27,8 @@ ZIP_LIMIT = 16 * 1024 * 1024
 DB_LIMIT = 8 * 1024 * 1024
 SNAPSHOT_LIMIT = 1024 * 1024
 MAX_VIEWS = 100
+STATE_TRASHED = "Recorded in historical trash."
+STATE_ACTIVE = "No matching record in historical trash."
 SCOPE = (
     "Historical SQLite collab_snapshot Folder profile with one workspace and plain views.",
     "Native hierarchy, trash membership, and the last-opened pointer are separate historical facts.",
@@ -226,8 +228,7 @@ def import_folder(call, input_path, member, node, yjs):
         else:
             attrs.update({"native_parent": item["bid"], "in_trash": ident in trash,
                           "trash_recorded_at": trash.get(ident), "native_layout": native_integer(item["layout"])})
-            content.append(paragraph("state", "Recorded in historical trash." if ident in trash
-                                     else "No matching record in historical trash."))
+            content.append(paragraph("state", STATE_TRASHED if ident in trash else STATE_ACTIVE))
             if item["desc"]:
                 content.append(paragraph("description", item["desc"]))
         attrs["created_at"] = native_integer(item["created_at"])
@@ -260,6 +261,20 @@ def saved_view_name(base, selected):
     if candidate != before:
         raise ValueError("the selected version must change only the AppFlowy view name")
     return native_uuid(marker["uuid"]), bounded_name(text.removeprefix(prefix))
+
+
+def saved_trash_restore(base, selected):
+    before = base["editor_json"]
+    marker = before["attrs"]["appflowy_legacy_folder"]
+    if marker.get("in_trash") is not True or len(before["content"]) < 2:
+        return None
+    if before["content"][1] != paragraph("state", STATE_TRASHED):
+        return None
+    updated = deepcopy(before)
+    updated["content"][1] = paragraph("state", STATE_ACTIVE)
+    if updated != selected["editor_json"]:
+        return None
+    return native_uuid(marker["uuid"])
 
 
 def updated_database(raw, snapshot, update):
@@ -313,13 +328,16 @@ def export_folder(call, document, version, output, node, yjs):
         raise ValueError("saved AppFlowy document does not match its original Folder update")
     raw = original_bytes(call, sources["zip"]["source_id"], sources["zip"]["sha256"])
     changed = None
+    restored = None
     if version > 1:
         if yjs is None:
             raise ValueError("the edited AppFlowy return requires --yjs")
         selected = call("GET", prefix + str(version))
         if (selected["source_id"], selected["source_revision"]) != (revision["source_id"], revision["sha256"]):
             raise ValueError("selected AppFlowy version changed its Folder source")
-        view, name = saved_view_name(original, selected)
+        restored = saved_trash_restore(original, selected)
+        if restored is None:
+            view, name = saved_view_name(original, selected)
         member = provenance["sqlite_member"]
         database = archive_member(raw, member)
         snapshot, update = read_snapshot(database)
@@ -327,14 +345,22 @@ def export_folder(call, document, version, output, node, yjs):
                 or digest(database) != sources["sqlite"]["sha256"] or digest(update) != revision["sha256"]):
             raise ValueError("original AppFlowy archive, database and Folder update do not agree")
         folder = decode_update(update, node, yjs)
-        normalize(folder, snapshot["object_id"])
-        if name != folder["views"][view]["name"]:
-            edited = transform_update(update, node, yjs, "rename", view, name)
+        _, _, _, trash, _, _ = normalize(folder, snapshot["object_id"])
+        operation = None
+        if restored is not None:
+            if restored not in trash or trash[restored] != marker["trash_recorded_at"]:
+                raise ValueError("saved AppFlowy state does not match its original trash record")
+            operation = ("restore", restored)
+            folder["trash"] = [item for item in folder["trash"] if item["id"] != restored]
+        elif name != folder["views"][view]["name"]:
+            operation = ("rename", view, name)
             folder["views"][view]["name"] = name
-            if decode_update(edited, node, yjs) != folder:
-                raise ValueError("AppFlowy Folder rename changed another native field")
-            raw = rewrite_archive(raw, member, updated_database(database, snapshot, edited))
             changed = view
+        if operation is not None:
+            edited = transform_update(update, node, yjs, *operation)
+            if decode_update(edited, node, yjs) != folder:
+                raise ValueError("AppFlowy Folder return changed another native field")
+            raw = rewrite_archive(raw, member, updated_database(database, snapshot, edited))
     with output.open("xb") as stream:
         try:
             stream.write(raw)
@@ -342,8 +368,12 @@ def export_folder(call, document, version, output, node, yjs):
             stream.close()
             output.unlink(missing_ok=True)
             raise
-    return {"schema": SCHEMA, "document_id": document, "version": version, "sha256": digest(raw),
-            "renamed_view": changed, "scope": SCOPE}
+    report = {"schema": SCHEMA, "document_id": document, "version": version, "sha256": digest(raw),
+              "renamed_view": changed, "scope": SCOPE}
+    if restored is not None:
+        report["restored_view"] = restored
+        report["scope"] = (*SCOPE[:2], "Removed one original trash entry. View identity and hierarchy stay fixed.", SCOPE[3])
+    return report
 
 
 def main(argv=None, *, session=None):
@@ -357,7 +387,8 @@ def main(argv=None, *, session=None):
     importer.add_argument("--yjs", required=True, type=Path, help="local yjs 13.6.28 npm package directory")
     exporter = commands.add_parser("export")
     exporter.add_argument("--document", required=True)
-    exporter.add_argument("--version", type=int, default=1)
+    exporter.add_argument("--version", type=int, default=1,
+                          help="saved revision with one view rename or one original trash state restored")
     exporter.add_argument("--output", required=True, type=Path)
     exporter.add_argument("--node", default="node", help="Node.js executable for an edited return")
     exporter.add_argument("--yjs", type=Path, help="local yjs 13.6.28 directory for an edited return")

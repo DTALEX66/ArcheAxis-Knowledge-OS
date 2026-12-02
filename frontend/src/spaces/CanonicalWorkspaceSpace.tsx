@@ -60,7 +60,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         <div className="stitch-workbench-actions" aria-label="工作台快捷操作">
           <button type="button" className="stitch-workbench-primary" onClick={() => onNavigate("intake")}><AaosIcon name="ImportDocument" size={16}/>{empty ? "导入第一份资料" : "导入资料"}</button>
           <button type="button" aria-label="新建笔记与阅读" onClick={() => onNavigate("library")}><AaosIcon name="Write" size={16}/>新建笔记</button>
-          <button type="button" aria-label="查找本地文档" onClick={focusSearch}><AaosIcon name="Source" size={16}/>查找文档</button>
+          <button type="button" onClick={focusSearch}><AaosIcon name="Source" size={16}/>查找文档</button>
           <button type="button" aria-label="打开学习空间" onClick={() => onNavigate("learning")}><AaosIcon name="Review" size={16}/>学习</button>
         </div>
       </div>

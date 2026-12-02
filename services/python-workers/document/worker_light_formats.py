@@ -13,12 +13,29 @@ import zipfile
 from datetime import date, datetime, time
 from email.parser import BytesParser
 from html.parser import HTMLParser
+from typing import NamedTuple
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
 MAX_BYTES = 16 * 1024 * 1024
 MAX_LOCATIONS = 2000
 MAX_DEPTH = 64
+
+
+class _JsonNumber(NamedTuple):
+    value: int | float
+    lexeme: str
+
+
+def _json_locations(text):
+    parsed = json.loads(text, parse_int=lambda token: _JsonNumber(int(token), token),
+                        parse_float=lambda token: _JsonNumber(float(token), token))
+    locations = leaves(parsed)
+    for location in locations:
+        value = location["value"]
+        if isinstance(value, bool) or value is None:
+            location["source_lexeme"] = json.dumps(value)
+    return locations
 
 
 def leaves(value, path="", depth=0, seen=None):
@@ -37,6 +54,9 @@ def leaves(value, path="", depth=0, seen=None):
             if len(out) > MAX_LOCATIONS:
                 raise ValueError("structured input exceeds 2000 leaf locations")
         return out
+    number = value if isinstance(value, _JsonNumber) else None
+    if number is not None:
+        value = number.value
     if isinstance(value, float) and not math.isfinite(value):
         raise ValueError("non-finite structured values are not supported")
     if isinstance(value, (date, datetime, time)):
@@ -44,7 +64,10 @@ def leaves(value, path="", depth=0, seen=None):
                  "value_type": type(value).__name__}]
     if not isinstance(value, (str, int, float, bool, type(None))):
         raise ValueError("unsupported structured scalar type")
-    return [{"kind": "object_path", "path": path or "/", "value": value}]
+    row = {"kind": "object_path", "path": path or "/", "value": value}
+    if number is not None:
+        row["source_lexeme"] = number.lexeme
+    return [row]
 
 
 def xml(raw):
@@ -1016,8 +1039,8 @@ def parse(raw, media):
         lines = [line for line in text.splitlines() if line.strip()]
         if len(lines) > MAX_LOCATIONS:
             raise ValueError("JSONL record budget exceeded")
-        values = [json.loads(line) for line in lines]
-        locations = [{**loc, "record": index} for index, value in enumerate(values, 1) for loc in leaves(value)]
+        locations = [{**loc, "record": index} for index, line in enumerate(lines, 1)
+                     for loc in _json_locations(line)]
         name = "jsonl"
     elif media in ("application/yaml", "text/x-yaml"):
         import yaml
@@ -1027,7 +1050,7 @@ def parse(raw, media):
         locations = leaves(tomllib.loads(text))
         name = "toml"
     elif media == "application/json":
-        locations = leaves(json.loads(text))
+        locations = _json_locations(text)
         name = "json"
     elif media in ("application/xml", "text/xml"):
         _, locations = xml(raw)

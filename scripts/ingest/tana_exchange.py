@@ -16,6 +16,7 @@ from shared import core_client
 FORMAT = "TanaIntermediateFile V2.1"
 SCHEMA = "archeaxis.tana-tif/v1"
 TITLE = "Tana workspace (TIF 2.1)"
+RELATIONS_TITLE = "Tana native relations"
 MAX_BYTES = 512 * 1024
 ROOTS = ("schema", "workspace", "inbox", "library")
 LOSSES = [
@@ -161,6 +162,18 @@ def parse(raw):
     return item, editor, nodes, edges
 
 
+def relations_editor(document, edges):
+    def target(block):
+        return {"kind": "document", "document_id": document, "version": 1, "block_id": block}
+
+    records = [{"record_id": f"edge-{i}", "reference": target(origin), "values": {"target": [target(dest)]},
+                "source_payload": {"tana_role": role}} for i, (origin, role, dest) in enumerate(edges, 1)]
+    collection = {"schema": "archeaxis.collection/v1", "records": records,
+                  "properties": [{"property_id": "target", "name": "Tana local target", "kind": "relation"}],
+                  "views": [{"view_id": "all", "name": "Native relations", "kind": "table"}]}
+    return {"type": "doc", "attrs": {"archeaxis_collection": collection}, "content": []}
+
+
 def import_tif(call, path):
     with path.open("rb") as file:
         raw = file.read(MAX_BYTES + 1)
@@ -178,15 +191,7 @@ def import_tif(call, path):
 
     document = save(TITLE, "outline", editor)
 
-    def target(block):
-        return {"kind": "document", "document_id": document, "version": 1, "block_id": block}
-
-    records = [{"record_id": f"edge-{i}", "reference": target(origin), "values": {"target": [target(dest)]},
-                "source_payload": {"tana_role": role}} for i, (origin, role, dest) in enumerate(edges, 1)]
-    collection = {"schema": "archeaxis.collection/v1", "records": records,
-                  "properties": [{"property_id": "target", "name": "Tana local target", "kind": "relation"}],
-                  "views": [{"view_id": "all", "name": "Native relations", "kind": "table"}]}
-    graph = save("Tana native relations", "relations", {"type": "doc", "attrs": {"archeaxis_collection": collection}, "content": []})
+    graph = save(RELATIONS_TITLE, "relations", relations_editor(document, edges))
     return {"schema": SCHEMA, **source, "document_id": document, "relations_document_id": graph,
             "node_count": len(nodes), "relation_count": len(edges), "losses": LOSSES}
 
@@ -195,13 +200,100 @@ def plain(value):
     return bool(value.strip()) and not any(c in value for c in "[]*_`~^\\\r\n")
 
 
+def replace_option_token(raw, native, reference, key, new_value):
+    from scripts.ingest.siyuan_exchange import string_fields
+
+    source = raw.decode("utf8")
+    decoder = json.JSONDecoder()
+    cursor = 0
+    for expected, field in string_fields(native):
+        start = source.index('"', cursor)
+        actual, cursor = decoder.raw_decode(source, start)
+        if actual != expected:
+            raise ValueError("Tana source token order disagrees with the selected reference")
+        if field == (id(reference), key):
+            replacement = json.dumps(new_value, ensure_ascii=False)
+            return (source[:start] + replacement + source[cursor:]).encode("utf8")
+    raise ValueError("Tana option reference token not found")
+
+
+def field_selection(call, first, selected, raw):
+    native, outline_editor, nodes, edges = parse(raw)
+    before = first["editor_json"]["attrs"]["archeaxis_collection"]["records"]
+    if not before:
+        raise ValueError("select a Tana relations document with an original field edge")
+    outline_id = before[0]["reference"]["document_id"]
+    outline = call("GET", DOCUMENTS + "/" + quote(outline_id, safe="") + "/versions/1")
+    if (outline["title"] != TITLE or outline["editor_json"] != outline_editor
+            or any(outline[key] != first[key] for key in ("source_id", "source_revision"))
+            or first["editor_json"] != relations_editor(outline_id, edges)):
+        raise ValueError("Tana saved relations do not match their pinned original outline")
+    expected = deepcopy(first["editor_json"])
+    records = expected["attrs"]["archeaxis_collection"]["records"]
+    edited = selected["editor_json"]["attrs"]["archeaxis_collection"]["records"]
+    if len(edited) != len(records):
+        raise ValueError("Tana writeback keeps the original relation records")
+    changed = [i for i, (old, new) in enumerate(zip(records, edited, strict=True)) if old != new]
+    if not changed and expected == selected["editor_json"]:
+        return raw, []
+    if len(changed) != 1:
+        raise ValueError("select one changed Tana fixed-option relation")
+    i = changed[0]
+    origin, role, former = edges[i]
+    [new_target] = edited[i]["values"]["target"]
+    wanted = new_target.get("block_id")
+    if role != "value" or wanted == former:
+        raise ValueError("only an existing Tana field value relation may be retargeted")
+    records[i]["values"]["target"] = [{"kind": "document", "document_id": outline_id, "version": 1, "block_id": wanted}]
+    if json.dumps(expected, sort_keys=True) != json.dumps(selected["editor_json"], sort_keys=True):
+        raise ValueError("preserve other relations and select a fixed block of the original Tana outline")
+
+    by_block = {block["attrs"]["block_id"]: node for block, node in zip(outline_editor["content"], nodes, strict=True)}
+    [definition] = [by_block[target] for source, role, target in edges if source == origin and role == "field"]
+    [reference] = by_block[origin]["values"]
+    [key_pair] = identities(reference)
+    key, _ = key_pair
+    option = by_block.get(wanted, {})
+    new_value = option.get(key)
+    options = [identity for ref in definition.get("fixedOptionIds", []) for identity in identities(ref)]
+    if (definition.get("dataType") != "options" or option.get("type", "node") != "node"
+            or option.get("isRef") is True or key_pair not in options or (key, new_value) not in options):
+        raise ValueError("the new target must be a declared fixed option of this same Tana field")
+    result = replace_option_token(raw, native, reference, key, new_value)
+    reference[key] = new_value
+    reparsed, _, _, updated_edges = parse(result)
+    expected_edges = edges[:]
+    expected_edges[i] = (origin, "value", wanted)
+    if reparsed != native or updated_edges != expected_edges:
+        raise ValueError("Tana option writeback did not preserve the original graph")
+    return result, [origin]
+
+
+def write_tif(output, raw):
+    with output.open("xb") as file:
+        try:
+            file.write(raw)
+            file.flush()
+        except OSError:
+            file.close()
+            output.unlink(missing_ok=True)
+            raise
+
+
 def export_tif(call, document, version, output):
     route = DOCUMENTS + "/" + quote(document, safe="") + "/versions/"
     first = call("GET", route + "1")
     selected = first if version == 1 else call("GET", route + str(version))
-    if first["title"] != TITLE or any(first[k] != selected[k] for k in ("title", "source_id", "source_revision")):
+    if (first["title"] not in {TITLE, RELATIONS_TITLE}
+            or any(first[k] != selected[k] for k in ("title", "source_id", "source_revision"))):
         raise ValueError("select a version of the original Tana outline document")
     raw = original_bytes(call, first["source_id"], first["source_revision"])
+    if first["title"] == RELATIONS_TITLE:
+        returned, changed = field_selection(call, first, selected, raw)
+        write_tif(output, returned)
+        return {"schema": SCHEMA, "document_id": document, "version": version, "changed_blocks": changed,
+                "sha256": digest(returned), "direction": "selected_fixed_option",
+                "losses": LOSSES[:2] + ["A single existing value relation can select another fixed option of the same field."]}
     item, baseline, nodes, _ = parse(raw)
     saved = deepcopy(selected["editor_json"])
     if baseline != first["editor_json"] or len(saved["content"]) != len(nodes):
@@ -247,14 +339,7 @@ def export_tif(call, document, version, output):
                     node["name"] = text
         raw = encode(item) + b"\n"
         parse(raw)
-    with output.open("xb") as file:
-        try:
-            file.write(raw)
-            file.flush()
-        except OSError:
-            file.close()
-            output.unlink(missing_ok=True)
-            raise
+    write_tif(output, raw)
     return {"schema": SCHEMA, "document_id": document, "version": version,
             "changed_blocks": [block for block, _, _, _ in changed],
             "sha256": digest(raw), "losses": LOSSES}

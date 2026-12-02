@@ -159,11 +159,13 @@ fn request(material: &Value, kind: &str) -> Value {
 fn result(request: &Value, random_canvas_id: &str) -> Value {
     let mut input = serde_json::to_vec(request).unwrap();
     input.push(b'\n');
-    let content = if request["outline"]["type"] == "slide" {
-        json!({"type":"slide","canvas":{"id":random_canvas_id,"elements":request["content"]["elements"],
+    let content = match request["outline"]["type"].as_str() {
+        Some("slide") => {
+            json!({"type":"slide","canvas":{"id":random_canvas_id,"elements":request["content"]["elements"],
             "background":request["content"]["background"]}})
-    } else {
-        json!({"type":"quiz","questions":request["content"]["questions"]})
+        }
+        Some("pbl") => json!({"type":"pbl","projectV2":request["content"]["projectV2"]}),
+        _ => json!({"type":"quiz","questions":request["content"]["questions"]}),
     };
     json!({"schema":"archeaxis.openmaic-scene-build-result/v1", "status":"CANDIDATE",
         "request_id":request["request_id"],"attempt":request["attempt"],
@@ -182,6 +184,86 @@ fn pending(conn: &mut Connection, id: &str, request: &Value) -> OpenMaicPending 
         OpenMaicPreparation::Pending(value) => value,
         OpenMaicPreparation::Existing(_) => panic!("expected a fresh request"),
     }
+}
+
+#[test]
+fn initial_pbl_project_roundtrips_exactly_and_runtime_state_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("workspace.sqlite");
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    let mut frame = request(&material(&mut conn), "pbl");
+    // Native OpenMAIC PBL 1.3.0 planner skeleton and its empty runtime seeds.
+    frame["content"] = json!({"projectV2":{
+        "uiPhase":"hero","title":"Build a weather station","description":"Record sensor readings.",
+        "learningObjective":"Explain observations.","gains":["Read sensors"],"tags":["science"],
+        "language":"en-US","proficiency":"beginner","status":"active",
+        "roles":[{"id":"role_a-1","type":"instructor","name":"Instructor","systemPrompt":"Guide the exercise."}],
+        "threads":[{"agentId":"role_a-1","messages":[]}],
+        "milestones":[{"id":"ms_a-1","title":"Assemble station","status":"active","order":0,
+            "briefing":"","microtasks":[{"id":"mt_a-1","title":"Connect sensor","status":"todo",
+                "assignee":"user","hints":["Check pin numbers"],"order":0}],
+            "documents":[{"id":"doc-a","title":"Wiring guide","content":"# Sensor wiring","docType":"markdown"}]}],
+        "submissions":[],"evaluations":[],"engagementEvents":[],
+        "createdAt":"2026-12-02T00:00:00.000Z","updatedAt":"2026-12-02T00:00:00.000Z"
+    }});
+    assert!(course::openmaic_refusal(&frame).is_none());
+    for (pointer, rejected) in [
+        ("/actions", json!([{"id":"x","type":"discussion"}])),
+        (
+            "/content/projectV2/threads/0/messages",
+            json!([{"role":"assistant"}]),
+        ),
+        ("/content/projectV2/milestones/0/status", json!("completed")),
+        (
+            "/content/projectV2/milestones/0/microtasks/0",
+            json!({"id":"x","run":"shell"}),
+        ),
+    ] {
+        let mut invalid = frame.clone();
+        *invalid.pointer_mut(pointer).unwrap() = rejected;
+        assert_eq!(
+            course::openmaic_refusal(&invalid).unwrap()["reason"],
+            "UNSUPPORTED_PBL_TEMPLATE"
+        );
+        assert!(course::prepare_openmaic_scene(&mut conn, "practice_wrong", &invalid).is_err());
+    }
+    let mut scenario = frame.clone();
+    scenario["content"]["projectV2"]["scenario"] = json!({"setting":"Role play"});
+    assert_eq!(
+        course::openmaic_refusal(&scenario).unwrap()["reason"],
+        "UNSUPPORTED_PBL_TEMPLATE"
+    );
+    let ticket = pending(&mut conn, "practice", &frame);
+    let worker = result(&frame, "unused");
+    let mut changed = worker.clone();
+    changed["scene"]["content"]["projectV2"]["title"] = json!("Changed");
+    assert!(
+        course::commit_openmaic_scene(&mut conn, "practice", &frame, &ticket, &changed).is_err()
+    );
+    let saved =
+        course::commit_openmaic_scene(&mut conn, "practice", &frame, &ticket, &worker).unwrap();
+    let id = saved["document"]["document_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    drop(conn);
+
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    let cold = document::read(&conn, &id, Some(1)).unwrap();
+    let receipt = &cold["editor_json"]["attrs"][NAMESPACE];
+    assert_eq!(receipt["worker_document"], worker);
+    assert_eq!(
+        serde_json::from_str::<Value>(receipt["request_frame"].as_str().unwrap()).unwrap(),
+        frame
+    );
+    let projection = course::openmaic_package_projection(&conn, &[id]).unwrap();
+    assert_eq!(projection["scenes"][0]["scene_type"], "pbl");
+    assert_eq!(projection["scenes"][0]["playability"], "not_playable");
+    assert!(projection["scenes"][0]["renderer"].is_null());
+    assert!(matches!(
+        course::prepare_openmaic_scene(&mut conn, "practice", &frame).unwrap(),
+        OpenMaicPreparation::Existing(_)
+    ));
 }
 
 #[test]
@@ -591,6 +673,152 @@ fn playable_slide_and_quiz_are_distinguished_from_unplayable_content() {
     assert_eq!(
         render["unsupported"][0]["reason"],
         "only single/multiple/short_answer questions are scored"
+    );
+}
+
+#[test]
+fn one_fixed_png_slide_checks_the_source_and_cas_before_dispatch_and_publish() {
+    use archeaxis_domain::source::{self, ImportOutcome};
+    use archeaxis_store_sqlite::raw_objects;
+    use base64::{Engine, engine::general_purpose::STANDARD};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("workspace.sqlite");
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    let material = material(&mut conn);
+    let png = STANDARD.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aBY8AAAAASUVORK5CYII=").unwrap();
+    let register = |conn: &mut Connection, bytes: &[u8]| match source::import_source(
+        conn,
+        bytes,
+        "picture.png",
+        None,
+    )
+    .unwrap()
+    {
+        ImportOutcome::Imported { source_id, sha256 }
+        | ImportOutcome::Duplicate { source_id, sha256 } => (source_id, sha256),
+    };
+    let (source_id, sha256) = register(&mut conn, &png);
+    let mut slide = request(&material, "slide");
+    let picture = json!({"id":"image_1","type":"image","src":"donor_asset_1","left":10,"top":20,"width":320,"height":200,
+        "rotate":0,"fixedRatio":true,"source_reference":{"kind":"source","source_id":source_id,"sha256":sha256}});
+    slide["content"]["elements"] = json!([picture]);
+
+    let mut mismatch = slide.clone();
+    mismatch["content"]["elements"][0]["source_reference"]["sha256"] = json!("0".repeat(64));
+    assert!(course::prepare_openmaic_scene(&mut conn, "wrong_picture_pin", &mismatch).is_err());
+    let mut second = slide.clone();
+    second["content"]["elements"] = json!([picture, picture]);
+    assert!(course::prepare_openmaic_scene(&mut conn, "two_pictures", &second).is_err());
+    let mut wide_png = png.clone();
+    wide_png[16..20].copy_from_slice(&4097_u32.to_be_bytes());
+    let (wide_id, wide_sha) = register(&mut conn, &wide_png);
+    let mut wide = slide.clone();
+    wide["content"]["elements"][0]["source_reference"] =
+        json!({"kind":"source","source_id":wide_id,"sha256":wide_sha});
+    assert!(course::prepare_openmaic_scene(&mut conn, "wide_picture", &wide).is_err());
+
+    let id = "fixed_slide_picture";
+    let ticket = pending(&mut conn, id, &slide);
+    let worker = result(&slide, "bound_picture");
+    let path_in_cas = raw_objects::root(&conn).unwrap().join(&sha256);
+    std::fs::write(&path_in_cas, b"not the registered bytes").unwrap();
+    assert!(course::commit_openmaic_scene(&mut conn, id, &slide, &ticket, &worker).is_err());
+    let document_id = course::openmaic_scene_document_id(id);
+    assert!(matches!(
+        document::read(&conn, &document_id, None),
+        Err(document::Error::NotFound)
+    ));
+    std::fs::write(&path_in_cas, &png).unwrap();
+    let stored = course::commit_openmaic_scene(&mut conn, id, &slide, &ticket, &worker).unwrap();
+    assert_eq!(
+        stored["render"]["report"]["renderer"],
+        "openmaic-canvas-static"
+    );
+    assert_eq!(stored["render"]["report"]["playable"], true);
+    assert_eq!(stored["render"]["report"]["unsupported"], json!([]));
+    drop(conn);
+    let cold = init_workspace(path.to_str().unwrap()).unwrap();
+    let doc = document::read(&cold, &document_id, Some(1)).unwrap();
+    assert_eq!(
+        doc["editor_json"]["attrs"][NAMESPACE]["worker_document"]["scene"]["content"]["canvas"]["elements"]
+            [0],
+        picture
+    );
+    let report = course::openmaic_package_projection(&cold, &[document_id]).unwrap();
+    assert_eq!(report["scenes"][0]["renderer"], "openmaic-canvas-static");
+    assert_eq!(report["renderer_executed"], false);
+}
+
+#[test]
+fn fixed_mp4_slide_preserves_one_bound_manual_playback_step() {
+    use archeaxis_domain::source::{self, ImportOutcome};
+    use archeaxis_store_sqlite::raw_objects;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("workspace.sqlite");
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    let material = material(&mut conn);
+    let mp4 = include_bytes!("../../../tests/fixtures/golden/golden-video-anchor.mp4");
+    let ImportOutcome::Imported { source_id, sha256 } =
+        source::import_source(&mut conn, mp4, "fixed.mp4", None).unwrap()
+    else {
+        panic!("fresh workspace must register the exact MP4");
+    };
+    let video = json!({"id":"video_1","type":"video","src":"donor_movie","autoplay":false,"ext":"mp4",
+        "left":10,"top":20,"width":320,"height":200,"rotate":0,
+        "source_reference":{"kind":"source","source_id":source_id,"sha256":sha256}});
+    let action = json!({"id":"play_1","type":"play_video","elementId":"video_1"});
+    let mut slide = request(&material, "slide");
+    slide["content"]["elements"] = json!([video]);
+    slide["actions"] = json!([action]);
+
+    let mut wrong = slide.clone();
+    wrong["actions"][0]["elementId"] = json!("other");
+    assert!(course::prepare_openmaic_scene(&mut conn, "wrong_video_target", &wrong).is_err());
+    let mut auto = slide.clone();
+    auto["content"]["elements"][0]["autoplay"] = json!(true);
+    assert!(course::prepare_openmaic_scene(&mut conn, "video_autoplay", &auto).is_err());
+    let mut two = slide.clone();
+    two["content"]["elements"] = json!([video, video]);
+    assert!(course::prepare_openmaic_scene(&mut conn, "two_videos", &two).is_err());
+    let mut bad_file = mp4.to_vec();
+    bad_file[4..8].copy_from_slice(b"free");
+    let ImportOutcome::Imported {
+        source_id: bad_id,
+        sha256: bad_sha,
+    } = source::import_source(&mut conn, &bad_file, "fake.mp4", None).unwrap()
+    else {
+        panic!("distinct bytes must register a distinct source");
+    };
+    let mut bad = slide.clone();
+    bad["content"]["elements"][0]["source_reference"] =
+        json!({"kind":"source","source_id":bad_id,"sha256":bad_sha});
+    assert!(course::prepare_openmaic_scene(&mut conn, "fake_mp4", &bad).is_err());
+
+    let id = "fixed_video_slide";
+    let ticket = pending(&mut conn, id, &slide);
+    let worker = result(&slide, "bound_video");
+    let path_in_cas = raw_objects::root(&conn).unwrap().join(&sha256);
+    std::fs::write(&path_in_cas, &bad_file).unwrap();
+    assert!(course::commit_openmaic_scene(&mut conn, id, &slide, &ticket, &worker).is_err());
+    std::fs::write(&path_in_cas, mp4).unwrap();
+    let stored = course::commit_openmaic_scene(&mut conn, id, &slide, &ticket, &worker).unwrap();
+    assert_eq!(
+        stored["render"]["report"]["renderer"],
+        "openmaic-canvas-static"
+    );
+    assert_eq!(stored["render"]["report"]["playable"], true);
+    drop(conn);
+    let cold = init_workspace(path.to_str().unwrap()).unwrap();
+    let document_id = course::openmaic_scene_document_id(id);
+    let doc = document::read(&cold, &document_id, Some(1)).unwrap();
+    let scene = &doc["editor_json"]["attrs"][NAMESPACE]["worker_document"]["scene"];
+    assert_eq!(scene["content"]["canvas"]["elements"][0], video);
+    assert_eq!(scene["actions"], json!([action]));
+    assert_eq!(
+        course::openmaic_package_projection(&cold, &[document_id]).unwrap()["renderer_executed"],
+        false
     );
 }
 

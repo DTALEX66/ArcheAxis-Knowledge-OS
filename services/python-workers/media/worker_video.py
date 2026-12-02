@@ -444,6 +444,10 @@ def extract_job(path: Path, out_dir: Path, model_path: str | None, language: str
                     item["reason"] = "model_output_truncated"
             except Exception as exc:
                 item.update(state="failed", reason="visual_sample_failed", error_type=type(exc).__name__)
+                if isinstance(exc, getattr(caption, "CaptionError", ())):
+                    item["caption_error_code"] = exc.code
+                    if exc.http_status is not None:
+                        item["caption_http_status"] = exc.http_status
             visual.append(item)
         stages["visual"] = {"state": "succeeded" if visual and all(item["state"] == "succeeded" for item in visual) else "partial" if any(item["state"] in {"succeeded", "partial"} for item in visual) else "failed"}
     if _sha256(path) != source_sha:

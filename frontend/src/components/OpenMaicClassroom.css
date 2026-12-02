@@ -33,7 +33,28 @@
 .fusion-scene-stage > p, .fusion-stage-empty, .fusion-scene-companion > p { color: var(--workspace-muted, var(--ax-fg-secondary)); }
 .fusion-stage-empty { align-self: center; justify-self: center; padding: 24px; }
 .fusion-scene-transcript { padding-block: 12px; border-block: 1px solid var(--workspace-line, var(--ax-border-strong)); }
-.fusion-scene-transcript h6 { margin: 0 0 6px; font-size: .87rem; }
+.fusion-scene-transcript h6, .fusion-scene-whiteboard h6 { margin: 0 0 6px; font-size: .87rem; }
+.fusion-scene-whiteboard-canvas {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--workspace-panel, var(--ax-panel));
+  border: 1px solid var(--workspace-line, var(--ax-border-strong));
+}
+.fusion-scene-whiteboard-canvas > p {
+  position: absolute;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fusion-scene-whiteboard-geometry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.fusion-scene-whiteboard-shape { color: #5b9bd5; }
 .fusion-scene-transcript nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .fusion-scene-companion { border-inline-start: 1px solid var(--workspace-line, var(--ax-border-strong)); }
 .fusion-scene-companion > p { margin-bottom: 10px; }

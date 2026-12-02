@@ -17,7 +17,7 @@ import tempfile
 from urllib.parse import quote, unquote, urlsplit
 
 from scripts.ingest.directory_batch import iter_files
-from scripts.ingest.logseq_outline import block_text, native_uuid, page_name, split_outline, write_outline
+from scripts.ingest.logseq_outline import block_text, native_uuid, outline_identity, page_name, split_outline, write_outline
 from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, digest, original_bytes
 from shared import core_client
 
@@ -31,7 +31,7 @@ def encoded(value):
 
 
 @contextmanager
-def parser_session(node, module):
+def parser_session(node, module, *, include_properties=False):
     driver = Path(__file__).with_name("logseq_parser.cjs")
     if not node:
         # In a staged full backend the existing course provider already supplies Node.
@@ -57,7 +57,7 @@ def parser_session(node, module):
             def parse(data, fmt):
                 proc.stdin.write(encoded({"format": fmt, "text": data.decode("utf-8-sig")}) + b"\n")
                 proc.stdin.flush()
-                return split_outline(data, reply()["ast"], fmt)
+                return split_outline(data, reply()["ast"], fmt, include_properties=include_properties)
 
             yield parse
         finally:
@@ -283,6 +283,59 @@ def select_block(call, graph, ident, text=None):
             "source_version": original["source_revision"], "text": body}
 
 
+def property_query(expression):
+    clause = re.fullmatch(r"\(property\s+([\w-]{1,120})\s+([\w-]{1,120})\)", expression)
+    if not clause:
+        raise ValueError("supported Logseq file query: (property KEY ONE-WORD-VALUE)")
+    return clause[1].casefold().replace("_", "-"), clause[2].casefold()
+
+
+def query_graph(call, graph, expression, parse):
+    key, value = property_query(expression)
+    matches, skipped = [], []
+    checked = total_matches = 0
+    for name, member in sorted(graph["members"].items()):
+        fmt = member_format(name)
+        if not fmt:
+            continue
+        if "document_id" not in member:
+            skipped.append({"path": name, "reason": "no saved page projection"})
+            continue
+        original, saved = page_snapshot(call, graph, name)
+        raw = original_bytes(call, member["source_id"], member["sha256"])
+        try:
+            before = original["editor_json"]["content"]
+            rendered = write_outline(raw, before, saved["editor_json"]["content"])
+            blocks, _, _ = parse(rendered, fmt)
+            if outline_identity(blocks) != outline_identity(before):
+                raise ValueError("saved edit changes the native outline or block identities")
+        except ValueError as exc:
+            skipped.append({"path": name, "reason": str(exc)})
+            continue
+        checked += 1
+        for block in blocks:
+            attrs = block["attrs"]
+            if not attrs["level"]:
+                continue
+            props = {k.replace("_", "-"): v for k, v in attrs["logseq_properties"].items()}
+            raw_value = props.get(key, "").strip()
+            page_ref = re.fullmatch(r"\[\[([\w-]{1,120})\]\]", raw_value)
+            if (page_ref[1] if page_ref else raw_value).casefold() != value:
+                continue
+            total_matches += 1
+            if len(matches) < 1000:
+                matches.append({
+                    "path": name, "document_id": saved["document_id"], "version": saved["version"],
+                    "content_sha256": saved["content_sha256"], "source_revision": member["sha256"],
+                    "block_id": attrs["block_id"], "native_id": attrs["native_id"], "property_value": raw_value,
+                })
+    return {
+        "schema": "archeaxis.logseq-file-property-query/v1", "expression": expression,
+        "match_count": total_matches, "results_truncated": total_matches > len(matches), "matches": matches,
+        "pages_checked": checked, "pages_skipped": skipped, "complete": not skipped,
+    }
+
+
 def export_graph(call, graph, destination, parser):
     if destination.exists():
         raise ValueError("choose a new directory for the exported graph")
@@ -304,9 +357,7 @@ def export_graph(call, graph, destination, parser):
                     if parse is None:
                         parse = stack.enter_context(parser())
                     after, _, _ = parse(rendered, member_format(name))
-                    def structure(blocks):
-                        return [(b["attrs"]["block_id"], b["attrs"]["level"], b["attrs"]["parent"]) for b in blocks]
-                    if structure(after) != structure(before):
+                    if outline_identity(after) != outline_identity(before):
                         raise ValueError(f"the edit changes the native outline or block identities in {name}")
                 data = rendered
             target = folder / name
@@ -318,6 +369,14 @@ def export_graph(call, graph, destination, parser):
     return {"schema": GRAPH, "output": str(destination), "files": saved}
 
 
+def property_query_argument(expression):
+    try:
+        property_query(expression)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+    return expression
+
+
 def main(argv=None, *, session=None):
     cli = argparse.ArgumentParser(description=__doc__)
     token = core_client.configure_cli_connection(cli, session)
@@ -327,7 +386,10 @@ def main(argv=None, *, session=None):
     exp = commands.add_parser("export")
     exp.add_argument("--graph", required=True)
     exp.add_argument("--output", type=Path, required=True)
-    for sub in (imp, exp):
+    query = commands.add_parser("query", help="read a bounded block property query from a saved file graph")
+    query.add_argument("--graph", required=True)
+    query.add_argument("expression", type=property_query_argument)
+    for sub in (imp, exp, query):
         sub.add_argument("--node", help="local Node executable")
         sub.add_argument("--mldoc", default=os.environ.get("ARCHEAXIS_LOGSEQ_MLDOC"),
                          help="local mldoc 1.5.7 index.js")
@@ -351,8 +413,13 @@ def main(argv=None, *, session=None):
                 result = import_graph(call, args.folder, parse)
         else:
             graph = load_graph(call, args.graph)
-            result = (select_block(call, graph, args.uuid, args.text) if args.action == "block" else
-                      export_graph(call, graph, args.output, lambda: parser_session(args.node, args.mldoc)))
+            if args.action == "block":
+                result = select_block(call, graph, args.uuid, args.text)
+            elif args.action == "query":
+                with parser_session(args.node, args.mldoc, include_properties=True) as parse:
+                    result = query_graph(call, graph, args.expression, parse)
+            else:
+                result = export_graph(call, graph, args.output, lambda: parser_session(args.node, args.mldoc))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (OSError, ValueError, KeyError) as exc:

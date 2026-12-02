@@ -7,12 +7,21 @@ import type { AnchorDto } from "../api/generated/core-contract";
 // Copy only identity fields the existing workers report. A UI ordinal is not a
 // persisted locator, and equal text is not enough to choose between two records.
 const LOCATION_DISCRIMINATORS=["record","position","name","line","symbol_kind","sheet","row","column","coordinate","column_name","level"] as const;
-function nativeWhere(entries:unknown[],node:Record<string,unknown>):Record<string,string|number>|undefined {
+function nativeQuote(node:Record<string,unknown>,format:unknown):string|null {
+ const {value,source_lexeme:lexeme}=node;
+ if(typeof value==="string")return value.trim()?value:null;
+ if((format!=="json"&&format!=="jsonl")||node.kind!=="object_path"||typeof lexeme!=="string"||!lexeme
+  ||!(value===null||typeof value==="boolean"||typeof value==="number"&&Number.isFinite(value)))return null;
+ try{return JSON.parse(lexeme)===value?lexeme:null;}catch{return null;}
+}
+function nativeWhere(entries:unknown[],node:Record<string,unknown>,format:unknown):Record<string,string|number>|undefined {
  const matches=entries.filter((entry):entry is Record<string,unknown>=>Boolean(entry)&&typeof entry==="object"&&!Array.isArray(entry)
   &&(entry as Record<string,unknown>).kind===node.kind&&(entry as Record<string,unknown>).path===node.path);
- if(matches.length===1)return undefined;
+ const recordOnly=format==="jsonl"&&typeof node.value!=="string";
+ if(matches.length===1&&!recordOnly)return undefined;
+ if(recordOnly&&(typeof node.record!=="number"||!Number.isSafeInteger(node.record)||node.record<1))throw new Error("JSONL record missing");
  const where:Record<string,string|number>={};
- for(const field of LOCATION_DISCRIMINATORS){
+ for(const field of recordOnly?["record"] as const:LOCATION_DISCRIMINATORS){
   const value=node[field];
   if(typeof value==="string"&&value.length>0||typeof value==="number"&&Number.isSafeInteger(value))where[field]=value;
  }
@@ -28,7 +37,7 @@ function sameNativeWhere(actual:unknown,expected:unknown):boolean {
   &&(typeof wanted[key]==="string"||typeof wanted[key]==="number")&&received[key]===wanted[key]);
 }
 
-export function StructureCitations({sourceId, revision, jobId, kind, onAnchor}:{sourceId:string;revision:string;jobId:string;kind:"worker_structure"|"pdf_line"|"ocr_line"|"format_location";onAnchor?:(anchor:AnchorDto)=>void}) {
+export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, onQuote}:{sourceId:string;revision:string;jobId:string;kind:"worker_structure"|"pdf_line"|"ocr_line"|"format_location";onAnchor?:(anchor:AnchorDto)=>void;onQuote?:(anchor:AnchorDto, quote:string)=>void}) {
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");const epoch=useRef(0);
  const [ordinal,setOrdinal]=useState("1");
  const [preview,setPreview]=useState<{path:string;content:string;binding:string}|null>(null);
@@ -40,23 +49,25 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor}:{
    const [text,structure,loss]=await Promise.all([verifiedJobOutput(textRaw,"text"),verifiedJobOutput(structureRaw,"document_structure"),verifiedJobOutput(lossRaw,"loss_report")]);
    if(current!==epoch.current)return;
    if(state.job_id!==jobId||state.input_ref!==sourceId||state.state!=="succeeded"||!Number.isSafeInteger(state.attempt)||Number(state.attempt)<1)throw new Error("task identity");
-   const entries=kind==="format_location"?JSON.parse(loss.content)?.params?.format?.locations:kind==="worker_structure"?JSON.parse(loss.content)?.params?.worker_structure:JSON.parse(structure.content);
+   const formatFacts=kind==="format_location"?JSON.parse(loss.content)?.params?.format:null;
+   const entries=kind==="format_location"?formatFacts?.locations:kind==="worker_structure"?JSON.parse(loss.content)?.params?.worker_structure:JSON.parse(structure.content);
    const chars=Array.from(text.content);
    if(!Array.isArray(entries))throw new Error("structure missing");
-   const valid=entries.filter(n=>kind==="format_location"?n&&typeof n.kind==="string"&&typeof n.path==="string"&&n.path&&typeof n.value==="string"&&n.value.trim():n&&typeof n.kind==="string"&&Array.isArray(n.path)&&n.path.length&&Number.isSafeInteger(n.char_start)&&Number.isSafeInteger(n.char_end)&&n.char_start>=0&&n.char_end>n.char_start&&n.char_end<=chars.length&&chars.slice(n.char_start,n.char_end).join("").trim());
+   const valid=entries.filter(n=>kind==="format_location"?n&&typeof n.kind==="string"&&typeof n.path==="string"&&n.path&&nativeQuote(n,formatFacts?.format):n&&typeof n.kind==="string"&&Array.isArray(n.path)&&n.path.length&&Number.isSafeInteger(n.char_start)&&Number.isSafeInteger(n.char_end)&&n.char_start>=0&&n.char_end>n.char_start&&n.char_end<=chars.length&&chars.slice(n.char_start,n.char_end).join("").trim());
    const index=Number(ordinal)-1;if(!Number.isSafeInteger(index)||index<0)throw new Error("invalid selection");
    const node=valid[index];
    if(!node)throw new Error("locatable content missing");
-   const where=kind==="format_location"?nativeWhere(entries,node):undefined;
-   if(kind==="format_location"&&!text.content.includes(node.value))throw new Error("native value missing from projection");
-   const checksum=await utf8Sha256(kind==="format_location"?node.value:chars.slice(node.char_start,node.char_end).join(""));
+   const where=kind==="format_location"?nativeWhere(entries,node,formatFacts?.format):undefined;
+   const quote=kind==="format_location"?nativeQuote(node,formatFacts?.format):chars.slice(node.char_start,node.char_end).join("");
+   if(!quote||(kind==="format_location"&&!text.content.includes(quote)))throw new Error("native value missing from projection");
+   const checksum=await utf8Sha256(quote);
    const position:Record<string,unknown>={type:kind,job_id:jobId,attempt:state.attempt,kind:node.kind,path:node.path};
    if(where)position.where=where;
    if(kind==="pdf_line"||kind==="ocr_line")Object.assign(position,{char_start:node.char_start,char_end:node.char_end,result_sha256:structure.metadata.sha256});
    if(kind==="ocr_line")position.loss_sha256=loss.metadata.sha256;
    if(current!==epoch.current)return;
    const binding=JSON.stringify({sourceId,revision,position,checksum,text_sha256:text.metadata.sha256,structure_sha256:structure.metadata.sha256,loss_sha256:loss.metadata.sha256});
-   if(previewOnly){setPreview({path:Array.isArray(node.path)?node.path.join(" / "):node.path,content:kind==="format_location"?node.value:chars.slice(node.char_start,node.char_end).join(""),binding});setMessage("所选位置已读取，尚未保存引用。");return;}
+   if(previewOnly){setPreview({path:Array.isArray(node.path)?node.path.join(" / "):node.path,content:quote,binding});setMessage("所选位置已读取，尚未保存引用。");return;}
    if(preview&&preview.binding!==binding)throw new Error("preview changed");
    const anchor=await coreCommand<AnchorDto>("anchor_create",{source_id:sourceId,body:{revision,position:JSON.stringify(position),checksum}});
    if(current!==epoch.current)return;
@@ -66,7 +77,7 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor}:{
    const resolved=await coreCommand<Record<string,unknown>>("anchor_resolve",{source_id:sourceId,anchor_id:anchor.anchor_id});
    if(current!==epoch.current)return;
    if(resolved.status!=="CURRENT"||resolved.scope!=="locator_provenance_only"||resolved.source_id!==sourceId||resolved.anchor_id!==anchor.anchor_id||resolved.source_revision!==revision||resolved.current_source_revision!==revision)throw new Error("resolution unverified");
-   setMessage(`第 ${index+1} 个非空结构位置引用已保存并解析；定位校验不代表内容正确。`);onAnchor?.(anchor);
+   setMessage(`第 ${index+1} 个非空结构位置引用已保存并解析；定位校验不代表内容正确。`);onAnchor?.(anchor);onQuote?.(anchor,quote);
   }catch{if(current===epoch.current)setMessage("结构位置引用未确认；保留原件和任务结果后重试。");}
   finally{if(current===epoch.current)setBusy(false);}
  }

@@ -1,11 +1,16 @@
 import { coreCommand } from "../api/core";
+import { ApiError } from "../api/client";
 import type { DocumentDto, OriginalDto } from "../api/generated/core-contract";
 import { parseOpenMaicCourse, OPENMAIC_COMMIT, COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
 import { isOpenMaic13Manifest, OPENMAIC_13_ADAPTER, OPENMAIC_13_VERSION, parseOpenMaicCourseV2 } from "../adapters/openmaicCourseV2";
 import { documentRequestIdentity } from "./documentRequestIdentity";
 import { confirmedImport } from "./importReceipt";
 import { object, pinnedDocument, sameValue, sha256 } from "./exchangeProof";
-import { slideText, type AnyImportedCourse, type CourseImportDraft, type ImportedCourse, type ImportedCourseV2 } from "./importedCourse";
+import { slideText, type AnyImportedCourse, type ArchiveSlider, type CourseImportDraft, type ImportedCourse, type ImportedCourseV2 } from "./importedCourse";
+import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, OPENMAIC_MEDIA_ARCHIVE_ADAPTER,
+  OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_POSTER_ARCHIVE_ADAPTER, OPENMAIC_SLIDER_ARCHIVE_ADAPTER, preserveCourseArchive, readCourseArchive, readCourseMediaArchive,
+  type CourseArchiveOriginal, type CourseArchivePick, type OpenMaicArchiveAdapter } from "./importedCourseArchive";
+import { validSliderProgress, type SliderProgress } from "./sliderActivity";
 
 export type PreparedCourseImport = { bytes: Uint8Array; fileName: string; sha256: string;
   adapter: "openmaic-manifest/v1" | typeof OPENMAIC_13_ADAPTER;
@@ -33,6 +38,12 @@ export function importedCourseEditor(course: AnyImportedCourse) {
   const lines = [course.title, "外部课程候选 · 参考答案未核验 · 不记录掌握", ...course.report];
   for (const scene of [...course.scenes].sort((a, b) => a.order - b.order)) {
     lines.push(scene.title);
+    if (course.provenance.adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER
+      && course.provenance.archive.narration.order === scene.order) lines.push(course.provenance.archive.narration.text);
+    if (course.provenance.adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER) {
+      const narration = course.provenance.archive.narrations.find(row => row.order === scene.order);
+      if (narration) lines.push(narration.text);
+    }
     if (scene.slide) for (const element of scene.slide.elements) lines.push(slideText(element.content) || "（空文本）");
     for (const q of scene.questions) {
       lines.push(q.question);
@@ -55,18 +66,22 @@ async function originalBytes(id: string, hash: string, length: number): Promise<
   if (bytes.length !== length || await sha256(bytes) !== hash) throw new Error("原件实际字节与 SHA 不符。");
   return bytes;
 }
-function provenance(value: unknown): ImportedCourse["provenance"] | ImportedCourseV2["provenance"] {
-  const p = object(value);
-  if (!((p.adapter === "openmaic-manifest/v1" && p.upstream_commit === OPENMAIC_COMMIT)
-      || (p.adapter === OPENMAIC_13_ADAPTER && p.adapter_upstream_version === OPENMAIC_13_VERSION))
-    || typeof p.file_name !== "string" || !p.file_name.trim() || p.file_name.length > 240
+function sourceOrigin(p: Record<string, unknown>, maximum: number): CourseArchiveOriginal {
+  if (typeof p.file_name !== "string" || !p.file_name.trim() || p.file_name.length > 240
     || /[\u0000-\u001f/\\]/.test(p.file_name) || typeof p.source_id !== "string" || !p.source_id.trim()
     || typeof p.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(p.sha256)
-    || !Number.isSafeInteger(p.byte_length) || (p.byte_length as number) < 1 || (p.byte_length as number) > COURSE_IMPORT_MAX_BYTES)
+    || !Number.isSafeInteger(p.byte_length) || (p.byte_length as number) < 1 || (p.byte_length as number) > maximum)
     throw new Error("候选原件身份无效。");
-  const common = { file_name: p.file_name, source_id: p.source_id, sha256: p.sha256, byte_length: p.byte_length as number };
-  return p.adapter === "openmaic-manifest/v1" ? { ...common, adapter: "openmaic-manifest/v1", upstream_commit: OPENMAIC_COMMIT }
-    : { ...common, adapter: OPENMAIC_13_ADAPTER, adapter_upstream_version: OPENMAIC_13_VERSION };
+  return { file_name: p.file_name, source_id: p.source_id, sha256: p.sha256, byte_length: p.byte_length as number };
+}
+function provenance(p: Record<string, unknown>) {
+  if (!((p.adapter === "openmaic-manifest/v1" && p.upstream_commit === OPENMAIC_COMMIT)
+      || (p.adapter === OPENMAIC_13_ADAPTER && p.adapter_upstream_version === OPENMAIC_13_VERSION)))
+    throw new Error("候选原件身份无效。");
+  const common = sourceOrigin(p, COURSE_IMPORT_MAX_BYTES);
+  return p.adapter === "openmaic-manifest/v1"
+    ? { ...common, adapter: "openmaic-manifest/v1", upstream_commit: OPENMAIC_COMMIT } as const
+    : { ...common, adapter: OPENMAIC_13_ADAPTER, adapter_upstream_version: OPENMAIC_13_VERSION } as const;
 }
 /** Explicitly preserve an unsupported manifest as a source, without creating a course. */
 export async function preserveCourseOriginal(selected: Uint8Array, fileName: string): Promise<{ sourceId: string; sha256: string }> {
@@ -97,31 +112,194 @@ export async function saveCourseImport(prepared: PreparedCourseImport,
     const course = candidate(prepared.draft, prepared.adapter === "openmaic-manifest/v1"
       ? { ...shared, adapter: "openmaic-manifest/v1", upstream_commit: OPENMAIC_COMMIT }
       : { ...shared, adapter: OPENMAIC_13_ADAPTER, adapter_upstream_version: OPENMAIC_13_VERSION });
-    const editor = importedCourseEditor(course);
-    submitted = true; checkpoint?.("document_submitted");
-    const created = pinnedDocument(await coreCommand<DocumentDto>("document_create", { body: { create_request_id: prepared.requestId,
-      source_id: sourceId, source_revision: prepared.sha256, title: `外部课程候选 · ${course.title}`, editor_json: editor } }), prepared.documentId);
-    if (created.version !== 1 || created.source_id !== sourceId || created.source_revision !== prepared.sha256
-      || created.title !== `外部课程候选 · ${course.title}` || !sameValue(created.editor_json, editor)) throw new Error("创建回执不一致。");
-    const saved = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: created.document_id }), created.document_id);
-    if (!sameValue(created, saved)) throw new Error("创建与读回不一致。");
-    return { document: saved, course };
+    return await writeCourseCandidate(course, prepared.requestId, prepared.documentId, () => {
+      submitted = true; checkpoint?.("document_submitted");
+    });
   } catch {
     throw new CourseImportFailure(submitted ? "原件已保全；课程保存结果待核对。请保留原请求，重新核对或同请求重试。"
       : originalConfirmed ? "原件已保全；课程尚未保存。请保留原请求。"
       : "原件保全结果尚未确认；未提交课程文档。请保留文件并重新核对。", originalConfirmed, sourceId);
   }
 }
+
+async function writeCourseCandidate(course: AnyImportedCourse, requestId: string, documentId: string, submitting?: () => void): Promise<StoredCourseImport> {
+  const { source_id, sha256: source_revision } = course.provenance;
+  const editor_json = importedCourseEditor(course);
+  const title = `外部课程候选 · ${course.title}`;
+  submitting?.();
+  const created = pinnedDocument(await coreCommand<DocumentDto>("document_create", { body: {
+    create_request_id: requestId, source_id, source_revision, title, editor_json,
+  } }), documentId);
+  if (created.version !== 1 || created.source_id !== source_id || created.source_revision !== source_revision
+    || created.title !== title || !sameValue(created.editor_json, editor_json)) throw new Error("创建回执不一致。");
+  const saved = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: created.document_id }), created.document_id);
+  if (!sameValue(created, saved)) throw new Error("创建与读回不一致。");
+  return { document: saved, course };
+}
+
+async function archiveCandidate(origin: CourseArchiveOriginal, execute: boolean, adapter?: OpenMaicArchiveAdapter) {
+  const identity = { ...origin, adapter_upstream_version: OPENMAIC_13_VERSION };
+  if (adapter === OPENMAIC_ARCHIVE_ADAPTER) {
+    const { draft, jobId, manifest, media, image } = await readCourseArchive(origin, execute);
+    return candidate(draft, { ...identity, adapter, archive: { job_id: jobId, manifest, media, image } });
+  }
+  const result = await readCourseMediaArchive(origin, execute, adapter);
+  if (result.kind === "multi-narration") {
+    const { draft, jobId, manifest, media, scenes, narrations } = result;
+    return candidate(draft, { ...identity, adapter: OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER,
+      archive: { job_id: jobId, manifest, media, scenes, narrations } });
+  }
+  if (result.kind === "narration") {
+    const { draft, jobId, manifest, media, scenes, audio, narration } = result;
+    return candidate(draft, { ...identity, adapter: OPENMAIC_NARRATION_ARCHIVE_ADAPTER,
+      archive: { job_id: jobId, manifest, media, scenes, audio, narration } });
+  }
+  const { draft, jobId, manifest, media, scenes, sliders, withPoster } = result;
+  const archive = { job_id: jobId, manifest, media, scenes };
+  if (sliders)
+    return candidate(draft, { ...identity, adapter: OPENMAIC_SLIDER_ARCHIVE_ADAPTER, archive: { ...archive, sliders } });
+  return candidate(draft, { ...identity,
+    adapter: withPoster ? OPENMAIC_POSTER_ARCHIVE_ADAPTER : OPENMAIC_MEDIA_ARCHIVE_ADAPTER, archive });
+}
+
+export async function saveCourseArchive(pick: CourseArchivePick): Promise<StoredCourseImport> {
+  const requestFor = async (adapter: string) => "course_import_" + await sha256(new TextEncoder().encode(JSON.stringify([
+    adapter, pick.sha256, pick.fileName,
+  ])));
+  const previousId = await documentRequestIdentity(await requestFor(OPENMAIC_ARCHIVE_ADAPTER));
+  let previous: DocumentDto | undefined;
+  try {
+    previous = await coreCommand<DocumentDto>("document_get", { document_id: previousId });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+  }
+  if (previous) {
+    if (await sha256(pick.bytes) !== pick.sha256) throw new Error("所选课包字节已变化，请重新选择。");
+    return reopenStoredCourse(pinnedDocument(previous, previousId));
+  }
+  const origin = await preserveCourseArchive(pick);
+  const course = await archiveCandidate(origin, true);
+  const requestId = await requestFor(course.provenance.adapter);
+  return writeCourseCandidate(course, requestId, await documentRequestIdentity(requestId));
+}
+
 export async function reopenCourseImport(id: string): Promise<StoredCourseImport> {
-  const document = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: id }), id);
+  return reopenStoredCourse(pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: id }), id));
+}
+
+async function reopenStoredCourse(document: DocumentDto): Promise<StoredCourseImport> {
   const editor = object(document.editor_json), attrs = object(editor.attrs), stored = object(attrs.archeaxis_imported_course);
-  const origin = provenance(stored.provenance);
+  const rawOrigin = object(stored.provenance);
+  const adapter = rawOrigin.adapter;
+  const archive = adapter === OPENMAIC_ARCHIVE_ADAPTER || adapter === OPENMAIC_MEDIA_ARCHIVE_ADAPTER
+    || adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER || adapter === OPENMAIC_POSTER_ARCHIVE_ADAPTER
+    || adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER || adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER;
+  const manifest = archive ? null : provenance(rawOrigin);
+  const origin = manifest ?? sourceOrigin(rawOrigin, COURSE_ARCHIVE_MAX_BYTES);
   if (document.source_id !== origin.source_id || document.source_revision !== origin.sha256) throw new Error("文档来源与课程原件不匹配。");
-  const raw = await originalBytes(origin.source_id, origin.sha256, origin.byte_length);
-  // The stored schema/adapter selects its original reader, even if a legacy v1
-  // document's input happened to declare appVersion 1.3.0.
-  const course = candidate(origin.adapter === "openmaic-manifest/v1" ? parseOpenMaicCourse(raw) : parseOpenMaicCourseV2(raw), origin);
+  let course: AnyImportedCourse;
+  if (manifest) {
+    const raw = await originalBytes(manifest.source_id, manifest.sha256, manifest.byte_length);
+    course = candidate(manifest.adapter === "openmaic-manifest/v1" ? parseOpenMaicCourse(raw) : parseOpenMaicCourseV2(raw), manifest);
+  } else if (archive) {
+    if (!isOpenMaicArchive(origin.file_name)) throw new Error("原件不是可核对的 OpenMAIC 课包。");
+    course = await archiveCandidate(origin, false, adapter);
+  } else throw new Error("找不到课包适配器。");
   if (!sameValue(stored, course) || !sameValue(editor, importedCourseEditor(course))
     || document.title !== `外部课程候选 · ${course.title}`) throw new Error("课程候选与原件不一致，未展示或替换内容。原件仍保全。");
   return { document, course };
+}
+
+export type ImportedSliderPosition = SliderProgress & { scene_order: number; html_sha256: string };
+
+/** Position is a separate Core document; course contents and attempts keep their own identities. */
+export class ImportedCoursePosition {
+  private version:number|null=null;
+  private pending:{editor:ReturnType<ImportedCoursePosition["editor"]>;version:number;sha256?:string}|null=null;
+  private savedSliders: ImportedSliderPosition[] = [];
+
+  private constructor(private binding:Pick<DocumentDto,"document_id"|"version"|"content_sha256">,
+    private workspaceId:string,private orders:number[],private title:string,private requestId:string,private documentId:string,
+    private sliders: ArchiveSlider[]) {}
+
+  static async open({document,course}:StoredCourseImport,workspaceId:string) {
+    pinnedDocument(document,document.document_id);
+    if (course.schema!=="archeaxis.imported-course/v2" || !/^[A-Za-z0-9_-]{1,128}$/.test(workspaceId)) throw new Error("课程或工作区位置身份无效。");
+    const binding={document_id:document.document_id,version:document.version,content_sha256:document.content_sha256};
+    const orders=course.scenes.map(scene=>scene.order).sort((a,b)=>a-b);
+    if (!orders.length || orders.some(order=>!Number.isSafeInteger(order)||order<0) || new Set(orders).size!==orders.length) throw new Error("课程场景顺序无法核对。");
+    const requestId=`imported_course_position_${await sha256(new TextEncoder().encode(JSON.stringify([workspaceId,binding])))}`;
+    const sliders = course.provenance.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? course.provenance.archive.sliders : [];
+    return new ImportedCoursePosition(binding,workspaceId,orders,`课程阅读位置 · ${course.title}`,requestId,
+      await documentRequestIdentity(requestId), sliders);
+  }
+
+  private editor(order:number, sliderProgress: readonly ImportedSliderPosition[] = []) {
+    if (!this.orders.includes(order)) throw new Error("已保存位置不属于此课程版本。");
+    const used = new Set<number>();
+    const sliders = sliderProgress.map(progress => {
+      const slider = this.sliders.find(item => item.order === progress.scene_order);
+      if (!slider || used.has(slider.order) || progress.html_sha256 !== slider.htmlSha256 || !validSliderProgress(slider, progress))
+        throw new Error("实验进度与固定场景不符。");
+      used.add(slider.order);
+      const { value, drawn, paused } = progress;
+      return { scene_order: slider.order, html_sha256: slider.htmlSha256, value, drawn, paused };
+    }).sort((left, right) => left.scene_order - right.scene_order);
+    return {type:"doc",content:[],attrs:{archeaxis_imported_course_position:{
+      schema:this.sliders.length ? "archeaxis.imported-course-position/v2" : "archeaxis.imported-course-position/v1",
+      workspace_id:this.workspaceId,course:this.binding,scene_order:order,learning_evidence:"NONE",
+      ...(this.sliders.length ? { sliders } : {}),
+    }}};
+  }
+
+  get unresolved(){return this.pending!==null;}
+  get sliderProgress(): readonly ImportedSliderPosition[] { return this.savedSliders; }
+
+  async read():Promise<number> {
+    let document:DocumentDto;
+    try { document=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:this.documentId}),this.documentId); }
+    catch(error) {
+      if (!this.pending && error instanceof ApiError && error.status===404) {
+        this.version=0; this.savedSliders=[]; return this.orders[0];
+      }
+      throw error;
+    }
+    const editor=object(document.editor_json), record=object(object(editor.attrs).archeaxis_imported_course_position);
+    const order=record.scene_order;
+    const sliders = this.sliders.length && Array.isArray(record.sliders) ? record.sliders.map(item => {
+      const { scene_order, html_sha256, value, drawn, paused } = object(item);
+      if (typeof scene_order !== "number" || typeof html_sha256 !== "string" || typeof value !== "number"
+        || typeof drawn !== "number" || typeof paused !== "boolean") throw new Error("已保存实验进度无法核对。");
+      return { scene_order, html_sha256, value, drawn, paused };
+    }) : [];
+    if (typeof order!=="number" || document.title!==this.title || !sameValue(editor,this.editor(order, sliders))) throw new Error("已保存位置与固定课程或工作区不符。");
+    if (this.pending && (document.version!==this.pending.version+1 || !sameValue(editor,this.pending.editor)
+      || this.pending.sha256!==undefined && document.content_sha256!==this.pending.sha256)) throw new Error("课程位置保存尚未确认，请核对原记录。");
+    this.version=document.version;
+    this.pending=null;
+    this.savedSliders=sliders;
+    return order;
+  }
+
+  async save(order:number, sliders: readonly ImportedSliderPosition[] = this.savedSliders):Promise<number> {
+    if (this.pending) throw new Error("上次课程位置保存尚未确认，请先重新读取。");
+    if(this.version===null)throw new Error("请先读取课程的已保存位置。");
+    const editor=this.editor(order, sliders),version=this.version;
+    const pending:NonNullable<ImportedCoursePosition["pending"]>={editor,version};
+    this.pending=pending;
+    let receipt:DocumentDto;
+    try {
+      receipt=await coreCommand<DocumentDto>(version?"document_draft":"document_create",version
+        ? {document_id:this.documentId,body:{expected_version:version,editor_json:editor}}
+        : {body:{create_request_id:this.requestId,title:this.title,editor_json:editor}});
+    } catch(error) {
+      // Core rejected an existing-document CAS before writing. The next save still requires re-reading.
+      if(version && error instanceof ApiError && error.status===409){this.pending=null;this.version=null;}
+      throw error;
+    }
+    const written=pinnedDocument(receipt,this.documentId);
+    if (written.version!==version+1 || written.title!==this.title || !sameValue(written.editor_json,editor)) throw new Error("课程位置保存回执无法核对。");
+    pending.sha256=written.content_sha256;
+    return this.read();
+  }
 }

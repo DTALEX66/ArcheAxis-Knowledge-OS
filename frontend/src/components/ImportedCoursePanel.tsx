@@ -1,14 +1,23 @@
 import { userErrorMessage } from "../presentation/labels";
 import { RawReceiptButton } from "./DiagnosticConsole";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, DocumentsListDto } from "../api/generated/core-contract";
 import { COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
 import { referenceFeedback, slideText, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
 import { cancelCourseAttempt, courseActivity, courseAnswerValues, freezeCourseAnswer, newCourseAttempt, readCourseHistory,
   startCourseAttempt, submitCourseAttempt, type CourseAttempt, type CourseHistoryRow, type MaterialStatus } from "../presentation/importedCourseAttempts";
-import { prepareCourseImport, preserveCourseOriginal, reopenCourseImport, saveCourseImport,
-  type PreparedCourseImport, type StoredCourseImport } from "../presentation/importedCourseStorage";
+import { ImportedCoursePosition, prepareCourseImport, preserveCourseOriginal, reopenCourseImport, saveCourseArchive, saveCourseImport,
+  type ImportedSliderPosition, type PreparedCourseImport, type StoredCourseImport } from "../presentation/importedCourseStorage";
+import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, OPENMAIC_MEDIA_ARCHIVE_ADAPTER,
+  OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_POSTER_ARCHIVE_ADAPTER, OPENMAIC_SLIDER_ARCHIVE_ADAPTER, prepareCourseArchive,
+  type CourseArchivePick } from "../presentation/importedCourseArchive";
+import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import { FixedNarrationPlayer, FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
+import { SliderActivity } from "./SliderActivity";
+import { initialSliderProgress } from "../presentation/sliderActivity";
+import type { SavedSlideMedia } from "../presentation/fixedSlideMedia";
+import type { ReactNode } from "react";
 import "./ImportedCoursePanel.css";
 
 function courseFailureMessage(failure: string, pendingSave: boolean) {
@@ -140,39 +149,172 @@ function CoursePreview({ course, identity, stored }: { course: CourseImportDraft
       {scene.questions.map(q => <Question key={`${identity}:${scene.order}:${q.id}`} group={`${identity}:${scene.order}:${q.id}`} question={q} />)}</section>)}
   </article>;
 }
-export function TextSlide({ slide, focusElement }: { slide: ImportedTextSlide; focusElement?: string }) {
+type CourseSlideMedia = SavedSlideMedia & { index: number };
+type CourseSceneMedia = { placements: CourseSlideMedia[]; videoActions: string[] };
+export function TextSlide({ slide, focusElement, media = [], player }: {
+  slide: ImportedTextSlide; focusElement?: string; media?: readonly CourseSlideMedia[];
+  player?: { id: string; element: ReactNode };
+}) {
   const background = slide.background as Record<string, unknown> | undefined;
   const backgroundColor = typeof background?.color === "string" ? background.color : String(slide.theme.backgroundColor);
   const height = slide.viewportSize * slide.viewportRatio;
-  return <div className="imported-course-slide" aria-label="文本幻灯片" style={{ aspectRatio: `${1 / slide.viewportRatio}`, backgroundColor }}>
-    {slide.elements.map(element => <div key={element.id} className="imported-course-slide-text" data-focused={element.id === focusElement ? "true" : undefined} style={{
+  const geometry = (element: Pick<SavedSlideMedia, "left" | "top" | "width" | "height" | "rotate">) => ({
       left: `${element.left / slide.viewportSize * 100}%`, top: `${element.top / height * 100}%`,
       width: `${element.width / slide.viewportSize * 100}%`, height: `${element.height / height * 100}%`,
-      transform: `rotate(${element.rotate}deg)`, color: element.defaultColor,
+      transform: `rotate(${element.rotate}deg)`,
+  });
+  const elements = slide.elements.map(element => <div key={element.id} className="imported-course-slide-text" data-focused={element.id === focusElement ? "true" : undefined} style={{
+      ...geometry(element), color: element.defaultColor,
       outline: element.id === focusElement ? "3px solid currentColor" : undefined,
-    }}>{slideText(element.content)}</div>)}
+    }}>{slideText(element.content)}</div>);
+  for (const item of media) {
+    elements.splice(item.index, 0, item.type === "image"
+      ? <FixedSlideImage key={item.id} image={item} style={geometry(item)} />
+      : <div key={item.id} style={{ ...geometry(item), position: "absolute" }}>
+        {player?.id === item.id ? player.element : <span>课件中的本地视频</span>}
+      </div>);
+  }
+  return <div className="imported-course-slide" aria-label={media.length ? "静态幻灯片" : "文本幻灯片"}
+    style={{ aspectRatio: `${1 / slide.viewportRatio}`, backgroundColor }}>
+    {elements}
   </div>;
 }
-/** Limited text-canvas view. It does not execute HTML, media, narration, or animation. */
+
+function ArchiveMediaSlide({ slide, media, disabled }: { slide: ImportedTextSlide; media: CourseSceneMedia; disabled: boolean }) {
+  const [step, setStep] = useState(0);
+  const [outcome, setOutcome] = useState<VideoOutcome>();
+  const order = [...media.videoActions, ...media.placements.filter(p => p.type === "video" && !media.videoActions.includes(p.id)).map(p => p.id)];
+  const video = media.placements.find(p => p.id === order[step] && p.type === "video");
+  const renderSlide = (element?: ReactNode) => <TextSlide slide={slide} media={media.placements}
+    player={video && element ? { id: video.id, element } : undefined} />;
+  return <>
+    {video && outcome !== "skipped"
+      ? <FixedVideoPlayer key={step} media={video} playback={{ outcome, disabled, finish: setOutcome }} renderSlide={renderSlide} />
+      : renderSlide()}
+    {outcome && <p role="status">{outcome === "ended" ? "本地视频已播放完毕。" : "本次视频未完成播放。"}</p>}
+    {outcome && step + 1 < order.length ? <button type="button" disabled={disabled} onClick={() => {
+      setOutcome(undefined); setStep(step + 1);
+    }}>下一段视频</button> : null}
+  </>;
+}
+
+/** Use local plaintext and verified archive media in the existing course player. */
 function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft; identity: string; stored?: StoredCourseImport }) {
   const [current, setCurrent] = useState(0);
+  const [positionBusy,setPositionBusy]=useState(false),[positionReady,setPositionReady]=useState(false);
+  const [positionMessage,setPositionMessage]=useState(""),[positionError,setPositionError]=useState("");
+  const [sliderProgress, setSliderProgress] = useState<readonly ImportedSliderPosition[]>([]);
+  const position=useRef<ImportedCoursePosition|null>(null),positionEpoch=useRef(0),positionLock=useRef(false);
+  const working=useOptionalCoreWorkingState();
+  const {workspace_id:workspaceId,restore_epoch:restoreEpoch,recovery_requires_confirmation:recoveryRequired}=working?.server??{};
   const scenes = [...course.scenes].sort((a, b) => a.order - b.order);
+  const origin = stored?.course.provenance;
+  const mediaByOrder = useMemo(() => {
+    const result = new Map<number, CourseSceneMedia>();
+    if (origin?.adapter === OPENMAIC_ARCHIVE_ADAPTER) {
+      result.set(course.scenes[0].order, { videoActions: [],
+        placements: [{ ...origin.archive.image, type: "image", source: origin.archive.media }] });
+    } else if (origin?.adapter === OPENMAIC_MEDIA_ARCHIVE_ADAPTER || origin?.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER
+      || origin?.adapter === OPENMAIC_POSTER_ARCHIVE_ADAPTER || origin?.adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER || origin?.adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER) {
+      const sources = new Map(origin.archive.media.map(member => [member.member, member]));
+      for (const { order, placements, videoActions } of origin.archive.scenes) {
+        result.set(order, { videoActions, placements: placements.map(({ memberPath, posterMemberPath, ...placement }) => {
+          const source = sources.get(memberPath);
+          const poster = posterMemberPath ? sources.get(posterMemberPath) : undefined;
+          if (!source || (posterMemberPath && !poster)) throw new Error("课包的固定素材来源缺失。");
+          return { ...placement, source, ...(poster ? { poster } : {}) };
+        }) });
+      }
+    }
+    return result;
+  }, [course, origin]);
+  const narrations = origin?.adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER ? origin.archive.narrations
+    : origin?.adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER ? [{...origin.archive.narration, audio: origin.archive.audio}] : [];
+  const narration = narrations.find(row => row.order === scenes[current]?.order);
+  const sliders = origin?.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? origin.archive.sliders : [];
+  useEffect(()=>{
+    const epoch=++positionEpoch.current;
+    position.current=null;positionLock.current=false;
+    setCurrent(0);setPositionReady(false);setPositionBusy(false);setPositionError("");setPositionMessage("");setSliderProgress([]);
+    if (!stored || !workspaceId || recoveryRequired) return;
+    positionLock.current=true;setPositionBusy(true);
+    void (async()=>{
+      try {
+        const record=await ImportedCoursePosition.open(stored,workspaceId);
+        if(epoch!==positionEpoch.current)return;
+        position.current=record;
+        const order=await record.read();
+        if(epoch!==positionEpoch.current)return;
+        setCurrent(scenes.findIndex(scene=>scene.order===order));setPositionReady(true);setSliderProgress(record.sliderProgress);
+      } catch {
+        if(epoch===positionEpoch.current)setPositionError("已保存位置暂时无法核对；可以继续阅读，重新读取后再保存位置。");
+      } finally {
+        if(epoch===positionEpoch.current){positionLock.current=false;setPositionBusy(false);}
+      }
+    })();
+    return()=>{positionEpoch.current++;};
+  },[stored,workspaceId,restoreEpoch,recoveryRequired]);
+  async function updatePosition(save:boolean){
+    const record=position.current;
+    if (!record || positionLock.current || !working?.server || recoveryRequired
+      || (save && (working.status!=="ready" || !positionReady || record.unresolved))) return;
+    const epoch=positionEpoch.current;
+    positionLock.current=true;setPositionBusy(true);setPositionMessage("");setPositionError("");
+    try {
+      const order=await (save?record.save(scenes[current].order,sliderProgress):record.read());
+      if(epoch!==positionEpoch.current)return;
+      setCurrent(scenes.findIndex(scene=>scene.order===order));setPositionReady(true);setSliderProgress(record.sliderProgress);
+      setPositionMessage(save?"课程位置已保存并读回。":"已读取保存的课程位置。");
+    } catch {
+      if(epoch===positionEpoch.current){
+        setPositionReady(false);
+        setPositionError("课程位置结果尚未确认；保留当前场景，请重新读取后再保存。");
+      }
+    } finally {
+      if(epoch===positionEpoch.current){positionLock.current=false;setPositionBusy(false);}
+    }
+  }
   return <article aria-label="外部课程候选预览"><h4>{course.title}</h4>
     <p>外部课程候选 · 来源与参考答案未核验 · {stored ? "可记录作答，不记录掌握" : "预览作答暂不保存，也不记录掌握"}</p>
     <details><summary>转换与呈现说明</summary><ul>{course.report.map(item => <li key={item}>{item}</li>)}</ul></details>
-    <nav aria-label="课程场景"><button type="button" disabled={current === 0} onClick={() => setCurrent(index => index - 1)}>上一节</button>
+    <nav aria-label="课程场景"><button type="button" disabled={positionBusy || current === 0} onClick={() => setCurrent(index => index - 1)}>上一节</button>
       <span aria-live="polite">第 {current + 1} / {scenes.length} 节</span>
-      <button type="button" disabled={current === scenes.length - 1} onClick={() => setCurrent(index => index + 1)}>下一节</button></nav>
-    {scenes.map((scene, index) => <section key={scene.order} hidden={index !== current}><h5>{scene.title}</h5>
-      {scene.kind === "slide" && scene.slide ? <TextSlide slide={scene.slide} /> : null}
-      {scene.kind === "quiz" ? scene.questions.map(q => <Question key={`${identity}:${scene.order}:${q.id}`}
-        group={`${identity}:${scene.order}:${q.id}`} question={q} stored={stored} order={scene.order} />) : null}</section>)}
+      <button type="button" disabled={positionBusy || current === scenes.length - 1} onClick={() => setCurrent(index => index + 1)}>下一节</button>
+      {stored?<><button type="button" disabled={positionBusy || !positionReady || working?.status!=="ready" || recoveryRequired} onClick={()=>void updatePosition(true)}>保存课程位置</button>
+        <button type="button" disabled={positionBusy || !position.current || recoveryRequired} onClick={()=>void updatePosition(false)}>重新读取课程位置</button></>:null}
+    </nav>
+    {positionMessage?<p role="status">{positionMessage}</p>:null}
+    {positionError?<p role="alert">{positionError}</p>:null}
+    {scenes.map((scene, index) => {
+      const media = mediaByOrder.get(scene.order);
+      const slider = sliders.find(item => item.order === scene.order);
+      return <section key={scene.order} hidden={index !== current}><h5>{scene.title}</h5>
+        {scene.kind === "slide" && scene.slide && (!media || index === current)
+          ? media ? <ArchiveMediaSlide slide={scene.slide} media={media} disabled={positionBusy} />
+            : <TextSlide slide={scene.slide} /> : null}
+        {narration && index === current
+          ? <FixedNarrationPlayer key={JSON.stringify([narration.order, narration.actionId, narration.audio.source_id, narration.audio.sha256])}
+            source={narration.audio} text={narration.text} /> : null}
+        {scene.kind === "interactive" && slider && index === current ? <SliderActivity
+          slider={slider}
+          progress={sliderProgress.find(item => item.scene_order === scene.order) ?? initialSliderProgress(slider)}
+          disabled={positionBusy || Boolean(position.current?.unresolved)}
+          onChange={next => setSliderProgress(previous => [
+            ...previous.filter(item => item.scene_order !== scene.order),
+            { ...next, scene_order: scene.order, html_sha256: slider.htmlSha256 },
+          ])}
+        /> : null}
+        {scene.kind === "quiz" ? scene.questions.map(q => <Question key={`${identity}:${scene.order}:${q.id}`}
+          group={`${identity}:${scene.order}:${q.id}`} question={q} stored={stored} order={scene.order} />) : null}
+      </section>;
+    })}
   </article>;
 }
 
 /** Optional content adapter UI, mounted by the existing learning space; no new product shell. */
 export function ImportedCoursePanel() {
   const [prepared, setPrepared] = useState<PreparedCourseImport>();
+  const [archive, setArchive] = useState<CourseArchivePick>();
   const [stored, setStored] = useState<StoredCourseImport>();
   const [unsupported, setUnsupported] = useState<{ bytes: Uint8Array; fileName: string }>();
   const [busy, setBusy] = useState(false), [attempted, setAttempted] = useState(false);
@@ -189,9 +331,16 @@ export function ImportedCoursePanel() {
   }
   async function select(file: File) {
     await action(async current => {
-      setPrepared(undefined); setStored(undefined); setUnsupported(undefined); setAttempted(false);
-      if (file.size > COURSE_IMPORT_MAX_BYTES) throw new Error("文件超过 256 KiB；未读取或截断。");
+      setPrepared(undefined); setArchive(undefined); setStored(undefined); setUnsupported(undefined); setAttempted(false);
+      const zipped = isOpenMaicArchive(file.name);
+      if (file.size > (zipped ? COURSE_ARCHIVE_MAX_BYTES : COURSE_IMPORT_MAX_BYTES))
+        throw new Error(zipped ? "课包超过 8 MiB，未读取。" : "文件超过 256 KiB；未读取或截断。");
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (zipped) {
+        const selected = await prepareCourseArchive(bytes, file.name);
+        if (current()) { setArchive(selected); setMessage("已选择 OpenMAIC 课包。确认后使用本地归档读取。"); }
+        return;
+      }
       let selected: PreparedCourseImport;
       try { selected = await prepareCourseImport(bytes, file.name); }
       catch (error) { if (current() && bytes.length) setUnsupported({ bytes: bytes.slice(), fileName: file.name }); throw error; }
@@ -206,13 +355,13 @@ export function ImportedCoursePanel() {
     });
   }
   async function save() {
-    if (!prepared) return;
+    if (!prepared && !archive) return;
     await action(async current => {
       setAttempted(true);
-      const saved = await saveCourseImport(prepared, phase => {
+      const saved = archive ? await saveCourseArchive(archive) : await saveCourseImport(prepared!, phase => {
         if (current()) setMessage(phase === "original_confirmed" ? "原件已保全，正在保存课程候选…" : "课程保存已提交，正在核对结果…");
       });
-      if (current()) { setStored(saved); setPrepared(undefined); setMessage("候选已保存并读回核对；内容与参考答案仍待复核。"); }
+      if (current()) { setStored(saved); setPrepared(undefined); setArchive(undefined); setMessage("候选已保存并读回核对；内容与参考答案仍待复核。"); }
     });
   }
   async function list(more = false) {
@@ -234,7 +383,7 @@ export function ImportedCoursePanel() {
   }
   async function open(id: string) {
     await action(async current => {
-      setStored(undefined); setPrepared(undefined); setUnsupported(undefined);
+      setStored(undefined); setPrepared(undefined); setArchive(undefined); setUnsupported(undefined);
       try {
         const saved = await reopenCourseImport(id);
         if (current()) { setStored(saved); setAttempted(false); setMessage("已从保存的原件与文档重新核对；仍是未核验课程候选。"); }
@@ -242,12 +391,12 @@ export function ImportedCoursePanel() {
     });
   }
   return <section className="imported-course-panel" aria-label="外部课程候选">
-    <p>导入 OpenMAIC 导出的 manifest.json。支持测验及 1.3.0 文本幻灯片的有限呈现；完整 ZIP、媒体、互动与讲解尚未接入。保存课程后可记录作答。</p>
-    <label>选择课程 manifest.json<input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
+    <p>可导入 OpenMAIC 的 manifest.json。原版 .maic.zip 还支持本地 PNG、MP4 和已适配的滑块实验，保存课程位置时会一并保存实验状态。</p>
+    <label>选择课程 manifest.json<input type="file" aria-description="也可选择 .maic.zip" accept=".json,.maic.zip,application/json,application/zip" disabled={busy} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
     }} /></label>
-    {prepared ? <div><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
-      <button disabled={busy} onClick={() => { setPrepared(undefined); setMessage("已清除预览；不会删除已保全原件或撤销已提交保存。"); setFailure(""); }}>清除预览</button></div> : null}
+    {prepared || archive ? <div><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
+      <button disabled={busy} onClick={() => { setPrepared(undefined); setArchive(undefined); setMessage("已清除预览；不会删除已保全原件或撤销已提交保存。"); setFailure(""); }}>清除预览</button></div> : null}
     {busy ? <p role="status">正在核对课程；关闭面板不会撤销已经提交的保存。</p> : null}
     {message ? <p role="status">{message}</p> : null}{failure ? <><p role="alert">{courseFailureMessage(failure, attempted)}</p><RawReceiptButton label="课程导入错误详细信息" payload={{error:failure}}/></> : null}
     {unsupported ? <div><p>课程无法按当前支持范围转换。可单独保全所选原件；这不会创建课程或执行其中的内容。</p>

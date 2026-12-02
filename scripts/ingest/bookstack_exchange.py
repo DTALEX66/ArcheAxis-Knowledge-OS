@@ -7,7 +7,7 @@ import json
 import re
 import stat
 import sys
-from copy import copy
+from copy import copy, deepcopy
 from html import escape
 from html.parser import HTMLParser
 from io import BytesIO
@@ -311,6 +311,27 @@ def editor_blocks(paragraphs):
              "content": [{"type": "text", "text": text}]} for ordinal, text in enumerate(paragraphs, 1)]
 
 
+def tag_collection(notes, reference):
+    records = []
+    for key, note in notes.items():
+        if note["kind"] != "page":
+            continue
+        for slot, tag in enumerate(note["tags"]):
+            if not isinstance(tag["name"], str) or not isinstance(tag["value"], str):
+                continue
+            records.append({"record_id": "tag-" + digest(encoded([key, slot]))[:24], "reference": reference(key),
+                            "values": {"page": note["title"], "name": tag["name"], "value": tag["value"]},
+                            "source_payload": {"key": key, "slot": slot}})
+            if len(records) > 128:
+                return None
+    if not records:
+        return None
+    properties = [{"property_id": key, "name": label, "kind": "text"}
+                  for key, label in (("page", "Page"), ("name", "Tag"), ("value", "Value"))]
+    return {"schema": "archeaxis.collection/v1", "properties": properties, "records": records,
+            "views": [{"view_id": "tags", "name": "BookStack page tags", "kind": "table"}]}
+
+
 def import_zip(call, path):
     if path.suffix.lower() != ".zip":
         raise ValueError("select a BookStack Portable ZIP")
@@ -360,7 +381,13 @@ def import_zip(call, path):
     index = save(call, archive, ["index"], "BookStack Portable ZIP index", {
         "bookstack_archive": marker, "archeaxis_collection": collection,
     }, [])
-    return {**marker, "index": index, "documents": documents, "assets": originals, "losses": LOSSES}
+    report = {**marker, "index": index, "documents": documents, "assets": originals, "losses": LOSSES}
+    tags = tag_collection(notes, ref)
+    if tags is not None:
+        report["tags"] = save(call, archive, ["page-tags"], "BookStack page tags", {
+            "bookstack_tags": {**marker, "index": index}, "archeaxis_collection": tags,
+        }, [])
+    return report
 
 
 def replace_html(html, baseline, edited):
@@ -409,6 +436,10 @@ def edited_archive(raw, graph, first, current, marker):
     if html == node["html"]:
         return raw, []
     node["html"] = html
+    return rewrite_manifest(raw, graph), [marker["path"]]
+
+
+def rewrite_manifest(raw, graph):
     manifest = encoded(graph)
     if len(manifest) > FILE_LIMIT:
         raise ValueError("updated BookStack data.json exceeds the member budget")
@@ -419,7 +450,53 @@ def edited_archive(raw, graph, first, current, marker):
             target.writestr(copy(entry), manifest if entry.filename == "data.json" else source.read(entry))
     updated = result.getvalue()
     archive_data(updated)
-    return updated, [marker["path"]]
+    return updated
+
+
+def edited_tag(call, raw, graph, files, first, current, marker):
+    keys = ("document_id", "source_id", "source_revision", "title")
+    if any(first[key] != current[key] for key in keys) or first["title"] != "BookStack page tags":
+        raise ValueError("BookStack tag return keeps its original identity")
+    ref = marker["index"]
+    original_index = call("GET", DOCUMENTS + "/" + quote(ref["document_id"], safe="") + "/versions/1")
+    if (any(original_index[key] != ref[key] for key in ("document_id", "version", "content_sha256"))
+            or original_index["editor_json"]["attrs"]["bookstack_archive"] != {key: value for key, value in marker.items() if key != "index"}):
+        raise ValueError("BookStack tag return requires the original archive index")
+    refs = {row["record_id"]: row["reference"]
+            for row in original_index["editor_json"]["attrs"]["archeaxis_collection"]["records"]}
+    notes = plan(graph, files)
+    original = first["editor_json"]
+    old_collection = tag_collection(notes, refs.__getitem__)
+    edited = current["editor_json"]
+    if old_collection is None or original != {"type": "doc", "attrs": {"bookstack_tags": marker,
+            "archeaxis_collection": old_collection}, "content": []}:
+        raise ValueError("saved BookStack tag projection differs from the original archive")
+    before, after = old_collection["records"], edited["attrs"]["archeaxis_collection"]["records"]
+    if len(before) != len(after):
+        raise ValueError("BookStack tag return keeps every original tag row")
+    changes = [i for i, (a, b) in enumerate(zip(before, after, strict=True)) if a != b]
+    if not changes and edited == original:
+        return raw, [], None
+    if len(changes) != 1:
+        raise ValueError("BookStack tag return changes one existing value")
+    index = changes[0]
+    value = after[index]["values"]["value"]
+    if not isinstance(value, str) or len(value.encode()) > 255 or any(ord(c) < 32 for c in value):
+        raise ValueError("BookStack tag values must be bounded plain text")
+    expected = deepcopy(original)
+    expected["attrs"]["archeaxis_collection"]["records"][index]["values"]["value"] = value
+    if expected != edited:
+        raise ValueError("BookStack tag return keeps tag names, page identities and order")
+    row = before[index]
+    if value == row["values"]["value"]:
+        raise ValueError("select an existing BookStack tag with a changed value")
+    key, slot = (row["source_payload"][name] for name in ("key", "slot"))
+    path = notes[key]["path"]
+    node = graph
+    for segment in path:
+        node = node[segment]
+    node["tags"][slot]["value"] = value
+    return rewrite_manifest(raw, graph), [path], {"page": key, "name": row["values"]["name"], "slot": slot}
 
 
 def export_zip(call, document, output, version=1):
@@ -428,16 +505,20 @@ def export_zip(call, document, output, version=1):
     route = DOCUMENTS + "/" + quote(document, safe="") + "/versions/"
     snapshot = call("GET", route + "1")
     attrs = snapshot["editor_json"].get("attrs", {})
-    marker = attrs.get("bookstack_archive") or attrs.get("bookstack", {})
+    marker = attrs.get("bookstack_archive") or attrs.get("bookstack_tags") or attrs.get("bookstack", {})
     source = {"source_id": snapshot["source_id"], "sha256": snapshot["source_revision"]}
     if marker.get("schema") != SCHEMA or marker.get("archive") != source:
         raise ValueError("select the index or a page of an imported BookStack Portable ZIP")
     raw = original_bytes(call, source["source_id"], source["sha256"])
-    graph, _ = archive_data(raw)
+    graph, files = archive_data(raw)
     changed = []
+    tag = None
     if version != 1:
         current = call("GET", route + str(version))
-        raw, changed = edited_archive(raw, graph, snapshot, current, marker)
+        if "bookstack_tags" in attrs:
+            raw, changed, tag = edited_tag(call, raw, graph, files, snapshot, current, marker)
+        else:
+            raw, changed = edited_archive(raw, graph, snapshot, current, marker)
     with output.open("xb") as stream:
         try:
             stream.write(raw)
@@ -445,8 +526,11 @@ def export_zip(call, document, output, version=1):
             stream.close()
             output.unlink(missing_ok=True)
             raise
-    return {"schema": SCHEMA, "archive": source, "sha256": digest(raw), "version": version,
-            "changed_entities": changed, "losses": LOSSES}
+    report = {"schema": SCHEMA, "archive": source, "sha256": digest(raw), "version": version,
+              "changed_entities": changed, "losses": LOSSES}
+    if tag is not None:
+        report["changed_tag"] = tag
+    return report
 
 
 def main(argv=None, *, session=None):
@@ -456,7 +540,7 @@ def main(argv=None, *, session=None):
     incoming = actions.add_parser("import")
     incoming.add_argument("zip", type=Path)
     outgoing = actions.add_parser("export")
-    outgoing.add_argument("--document", required=True, help="BookStack import index or HTML page document ID")
+    outgoing.add_argument("--document", required=True, help="BookStack import index, HTML page or native page tags document ID")
     outgoing.add_argument("--version", type=int, default=1, help="page version for finite edited return")
     outgoing.add_argument("--output", type=Path, required=True, help="new output ZIP")
     args = cli.parse_args(argv)

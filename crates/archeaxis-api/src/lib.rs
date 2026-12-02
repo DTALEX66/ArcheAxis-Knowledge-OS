@@ -1693,7 +1693,8 @@ fn verify_format_location_anchor(
         return Some(false);
     }
     let loss: serde_json::Value = serde_json::from_str(&loss).ok()?;
-    let entries = loss["params"]["format"]["locations"].as_array()?;
+    let format = &loss["params"]["format"];
+    let entries = format["locations"].as_array()?;
     // Several families reuse one path for many locations - every import in a Python source is
     // `/symbols/import`, for instance - so an optional `where` of reported fields can narrow the
     // match. It compares what the receipt said, field for field; it invents no new discriminator.
@@ -1715,11 +1716,86 @@ fn verify_format_location_anchor(
     if matching.len() != 1 {
         return Some(false);
     }
-    let value = matching[0]["value"].as_str()?;
-    if value.trim().is_empty() || !text.contains(value) {
+    let entry = matching[0];
+    let value = entry.get("value")?;
+    if let Some(value) = value.as_str() {
+        return Some(
+            !value.trim().is_empty()
+                && text.contains(value)
+                && format!("{:x}", Sha256::digest(value.as_bytes())) == checksum,
+        );
+    }
+
+    let projected = match (kind, format["format"].as_str()) {
+        ("object_path", Some("json")) => text.as_str(),
+        ("object_path", Some("jsonl")) => {
+            let record = usize::try_from(where_map.get("record")?.as_u64()?).ok()?;
+            // Match the worker's splitlines() numbering, including prior nonstandard inputs.
+            text.split([
+                '\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}',
+                '\u{2029}',
+            ])
+            .filter(|line| !line.trim().is_empty())
+            .nth(record.checked_sub(1)?)?
+        }
+        _ => return Some(false),
+    };
+    let lexeme = entry.get("source_lexeme")?.as_str()?;
+    if lexeme.is_empty() || lexeme.trim() != lexeme {
         return Some(false);
     }
-    Some(format!("{:x}", Sha256::digest(value.as_bytes())) == checksum)
+    let token: serde_json::Value = serde_json::from_str(lexeme).ok()?;
+    let matches_value = match (&token, value) {
+        (serde_json::Value::Number(parsed), serde_json::Value::Number(reported)) => {
+            if lexeme.contains(['.', 'e', 'E']) {
+                // The worker reports a finite floating-point number. Compare the parsed values
+                // without rewriting the original decimal or exponent spelling used by the anchor.
+                lexeme.parse::<f64>().ok() == reported.as_f64()
+            } else if let Ok(integer) = lexeme.parse::<i64>() {
+                reported.as_i64() == Some(integer)
+            } else if let Ok(integer) = lexeme.parse::<u64>() {
+                reported.as_u64() == Some(integer)
+            } else {
+                // Outside the native integer range, compare Core's finite numeric
+                // representations. The checksum below still binds the exact literal.
+                parsed.as_f64() == reported.as_f64()
+            }
+        }
+        (serde_json::Value::Bool(token), serde_json::Value::Bool(reported)) => token == reported,
+        (serde_json::Value::Null, serde_json::Value::Null) => true,
+        _ => false,
+    };
+    if !matches_value || format!("{:x}", Sha256::digest(lexeme.as_bytes())) != checksum {
+        return Some(false);
+    }
+
+    // Ignore apparent tokens in quoted strings, longer literals and other JSONL records.
+    let bytes = projected.as_bytes();
+    let mut quoted = false;
+    let mut escaped = false;
+    for (index, &byte) in bytes.iter().enumerate() {
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == b'"' {
+                quoted = false;
+            }
+        } else if byte == b'"' {
+            quoted = true;
+        } else if (index == 0
+            || bytes[index - 1].is_ascii_whitespace()
+            || matches!(bytes[index - 1], b':' | b'[' | b','))
+            && bytes[index..].starts_with(lexeme.as_bytes())
+            && bytes.get(index + lexeme.len()).is_none_or(|byte| {
+                byte.is_ascii_whitespace() || matches!(*byte, b',' | b']' | b'}')
+            })
+        {
+            return Some(true);
+        }
+    }
+    Some(false)
 }
 
 /// Shared by anchor creation and independent read-time resolution. Verification establishes

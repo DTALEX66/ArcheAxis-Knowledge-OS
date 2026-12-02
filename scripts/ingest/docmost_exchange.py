@@ -7,6 +7,7 @@ from io import BytesIO
 import json
 from pathlib import Path, PurePosixPath
 import posixpath
+import re
 import sys
 from urllib.parse import quote, unquote, urlsplit
 from zipfile import BadZipFile, ZipFile
@@ -19,6 +20,8 @@ from shared import core_client
 
 SCHEMA = "archeaxis.docmost-html-zip/v1"
 LIMIT = 4 * 1024 * 1024
+FILE_ID = r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+NATIVE_ATTACHMENT = re.compile(rf"((?:[^/]+/)*)/files((?:/{FILE_ID}(?:/[^/]+)?)?)")
 
 
 class PageHTML(BookHtml):
@@ -27,6 +30,7 @@ class PageHTML(BookHtml):
     def __init__(self, raw):
         self.html = raw.decode("utf-8-sig")
         self.hrefs = []
+        self.image_urls = []
         super().__init__(self.html)
         self.feed(self.html)
         self.close()
@@ -36,9 +40,13 @@ class PageHTML(BookHtml):
 
     def handle_starttag(self, tag, attrs):
         super().handle_starttag(tag, attrs)
-        href = dict(attrs).get("href")
+        values = dict(attrs)
+        href = values.get("href")
         if not self.hidden and tag == "a" and isinstance(href, str):
             self.hrefs.append(href)
+        src = values.get("src")
+        if not self.hidden and tag == "img" and isinstance(src, str) and src.startswith("files/"):
+            self.image_urls.append(src)
 
 
 def member_path(key):
@@ -52,7 +60,18 @@ def member_path(key):
 def analyze(raw):
     if not 0 < len(raw) <= LIMIT:
         raise ValueError("select a Docmost ZIP no larger than 4 MiB")
-    files = read_members(raw)
+    attachments = set()
+
+    def member_key(name):
+        match = NATIVE_ATTACHMENT.fullmatch(name)
+        if match is None:
+            return name
+        # The native exporter starts its attachment path with "/" even inside a page folder.
+        member = match[1] + "files" + match[2]
+        attachments.add(member)
+        return member
+
+    files = read_members(raw, member_key=member_key)
     manifest = json.loads(files["docmost-metadata.json"], object_pairs_hook=object_keys)
     if not isinstance(manifest, dict):
         raise ValueError("Docmost metadata must be a JSON object")
@@ -74,13 +93,19 @@ def analyze(raw):
             raise ValueError("Docmost parentPath and archive hierarchy differ")
         ids.add(uid)
         slugs.add(slug)
-        parsed[path] = PageHTML(files[path])
+        parser = PageHTML(files[path])
+        wanted = (posixpath.join(posixpath.dirname(path), unquote(src)) for src in parser.image_urls)
+        parser.attachments = list(dict.fromkeys(member for member in wanted if member in attachments and member in files))
+        parsed[path] = parser
     return files, manifest, parsed
 
 
-def page_editor(key, meta, parser, bundle):
-    return {"type": "doc", "attrs": {"docmost_page": {"schema": SCHEMA, "native_path": key, "archive_sha256": bundle,
-            "metadata": meta}}, "content": [paragraph(f"docmost-text-{i}", value) for i, value in enumerate(parser.paragraphs, 1)]}
+def page_editor(key, meta, parser, bundle, attachment_relations=None):
+    attrs = {"docmost_page": {"schema": SCHEMA, "native_path": key, "archive_sha256": bundle, "metadata": meta}}
+    if attachment_relations:
+        attrs["archeaxis_relations"] = attachment_relations
+    return {"type": "doc", "attrs": attrs,
+            "content": [paragraph(f"docmost-text-{i}", value) for i, value in enumerate(parser.paragraphs, 1)]}
 
 
 def links(path, parser, docs):
@@ -105,6 +130,8 @@ def import_archive(call, path):
     files, manifest, pages = analyze(raw)
     archive = store_source(call, path.name, raw)
     checksum = archive["sha256"]
+    attached = dict.fromkeys(member for page in pages.values() for member in page.attachments)
+    originals = {name: store_source(call, name, files[name]) for name in attached}
 
     def save(role, source, title, editor):
         saved = call("POST", DOCUMENTS, {"create_request_id": "docmost-" + digest(json.dumps([checksum, role]).encode()),
@@ -115,8 +142,14 @@ def import_archive(call, path):
     docs, records = {}, []
     for key, meta in manifest["pages"].items():
         name = member_path(key)
+        parser = pages[name]
         source = store_source(call, PurePosixPath(name).name, files[name])
-        docs[name] = save(key, source, pages[name].paragraphs[0][:120], page_editor(key, meta, pages[name], checksum))
+        refs = [{"id": "docmost-file-" + digest(member.encode())[:24], "kind": "related",
+                 "label": PurePosixPath(member).name, "target": {"kind": "source", **originals[member]}}
+                for member in parser.attachments]
+        attachment_relations = {"schema": "archeaxis.relations/v1", "relations": refs} if refs else None
+        docs[name] = save(key, source, parser.paragraphs[0][:120],
+                          page_editor(key, meta, parser, checksum, attachment_relations))
     for key, meta in manifest["pages"].items():
         name = member_path(key)
         parent = meta["parentPath"]
@@ -156,7 +189,8 @@ def export_archive(call, collection, output, page=None, version=None):
         parser = pages[path]
         ref = row["reference"]
         base, edit = read(ref["document_id"], 1), read(ref["document_id"], version)
-        expected = page_editor(key, meta, parser, digest(raw))
+        attachments = base["editor_json"]["attrs"].get("archeaxis_relations") if parser.attachments else None
+        expected = page_editor(key, meta, parser, digest(raw), attachments)
         if (meta["pageId"] != page or ref != {"kind": "document", "document_id": base["document_id"], "version": 1}
                 or base["editor_json"] != expected or base["source_revision"] != digest(files[path])
                 or edit["version"] != version or any(edit[k] != base[k] for k in ("title", "source_id", "source_revision", "document_id"))):
@@ -174,7 +208,7 @@ def export_archive(call, collection, output, page=None, version=None):
         start, end = parser.plain_regions[i]
         revised = (parser.html[:start] + escape(value, quote=False) + parser.html[end:]).encode(
             "utf-8-sig" if files[path].startswith(b'\xef\xbb\xbf') else "utf-8")
-        if page_editor(key, meta, PageHTML(revised), digest(raw)) != edit["editor_json"]:
+        if page_editor(key, meta, PageHTML(revised), digest(raw), attachments) != edit["editor_json"]:
             raise ValueError("the edited paragraph cannot be represented by this HTML profile")
         result = BytesIO()
         with ZipFile(BytesIO(raw)) as old, ZipFile(result, "w") as new:

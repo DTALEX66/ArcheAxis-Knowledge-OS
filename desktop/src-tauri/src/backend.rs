@@ -956,6 +956,11 @@ impl BackendProcess {
         let document = configured_core_launch_document(&token, &machine_token, &session_id, spec);
         let logs = new_log_buffer();
         let mut command = Command::new(&spec.executable);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000); // CREATE_NO_WINDOW keeps focus on the desktop client.
+        }
         command
             .arg(&spec.workspace_db)
             .arg(port.to_string())
@@ -1106,6 +1111,11 @@ impl BackendProcess {
                     .map(|status| format!("desktop Core exited with {status}\n{}", self.log_tail()))
             })
             .map_err(|error| format!("failed to inspect desktop Core: {error}"))
+    }
+
+    pub fn exit_wait_handle(&self) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+        use std::os::windows::io::AsHandle;
+        self.child.as_handle().try_clone_to_owned()
     }
 }
 

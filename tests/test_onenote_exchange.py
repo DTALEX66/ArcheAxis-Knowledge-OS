@@ -24,6 +24,17 @@ def test_native_section_paragraphs_preserve_order_and_repetitions():
     )
 
 
+def test_empty_embedded_markers_are_located_without_becoming_paragraphs():
+    positions = []
+    paragraphs, _ = exchange.parse_xhtml(
+        xhtml(body='<div class="embedded"/><p>正文</p><div class="embedded"/>'),
+        50,
+        embedded_positions=positions,
+    )
+    assert paragraphs == ["正文"]
+    assert positions == [0, 1]
+
+
 @pytest.mark.parametrize("input_xml,error", [
     (xhtml(length=49), "intact native OneNote"),
     (xhtml(media="text/html"), "intact native OneNote"),

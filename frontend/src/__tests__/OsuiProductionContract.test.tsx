@@ -123,6 +123,34 @@ describe("OSUI v3 production contract", () => {
     expect(screen.getByRole("main", { name: "当前空间内容" }).closest(".fusion-desk")).toBeInTheDocument();
     expect(document.querySelector(".dock-workspace, .space-view[data-motion='enter']")).toBeInTheDocument();
   });
+
+  it("moves focus and activates the persistent workspace entry with navigation keys", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const rail = within(screen.getByRole("navigation", { name: "工作区入口" }));
+    const workbench = rail.getByRole("button", { name: "工作台" });
+    const sources = rail.getByRole("button", { name: "资料与知识" });
+    const agent = rail.getByRole("button", { name: "AI 助手" });
+    await user.click(workbench);
+
+    await user.keyboard("{ArrowDown}");
+    expect(sources).toHaveFocus();
+    expect(sources).toHaveAttribute("aria-current", "page");
+    await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
+    expect(sources).toHaveFocus();
+    expect(sources).toHaveAttribute("aria-current", "page");
+    await user.keyboard("{End}");
+    expect(agent).toHaveFocus();
+    expect(agent).toHaveAttribute("aria-current", "page");
+    await user.keyboard("{ArrowRight}");
+    expect(workbench).toHaveFocus();
+    expect(workbench).toHaveAttribute("aria-current", "page");
+    await user.keyboard("{ArrowLeft}");
+    expect(agent).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(workbench).toHaveFocus();
+    expect(workbench).toHaveAttribute("aria-current", "page");
+  });
 });
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.

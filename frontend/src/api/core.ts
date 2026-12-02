@@ -154,6 +154,22 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       if (admission) throw new ApiError(409, "能力已禁用，原请求未受理；启用后可显式同请求重试。", "unavailable", undefined, admission);
     }
     const refusal = response.body as Record<string,unknown> | null;
+    if (operation==="learning_deeptutor_practice_import" && refusal?.code==="DEEPTUTOR_PRACTICE_IMPORT") {
+      const rejected =
+        response.status===503 && ["practice_worker_input_invalid","practice_worker_rejected"].includes(String(refusal.reason))
+          ? "题库格式或题目位置未通过校验。请核对原件并另选题目。"
+          : response.status===503 && ["practice_worker_unavailable","practice_worker_identity_mismatch"].includes(String(refusal.reason))
+          ? "本地题库工具暂不可用。请检查应用运行状态后再试。"
+          : response.status===404 && refusal.reason==="source_or_material_unavailable"
+          || response.status===409 && refusal.reason==="invalid_or_changed_source_or_material"
+          ? "题库或材料版本已变化或不可用。请重新读取后再选择。"
+          : null;
+      if (rejected) {
+        const error=new ApiError(response.status,rejected);
+        error.deeptutorImportRejected=true;
+        throw error;
+      }
+    }
     if (["learning_deeptutor_question_turn", "learning_deeptutor_question_turn_status", "learning_deeptutor_question_turn_cancel"].includes(operation)
       && response.status === 409 && refusal?.code === "DEEPTUTOR_QUESTION_TURN" && refusal.retryable === false
       && refusal.prior_execution === "UNVERIFIED") {

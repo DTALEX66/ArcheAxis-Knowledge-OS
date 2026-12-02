@@ -610,11 +610,17 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 None,
             )
         }
-        DocumentPackageExport => (
-            "GET",
-            format!("/api/v1/documents/{}/package", id(p, "document_id")?),
-            None,
-        ),
+        DocumentPackageExport => {
+            let mut path = format!("/api/v1/documents/{}/package", id(p, "document_id")?);
+            if let Some(value) = p.get("version") {
+                let version = value
+                    .as_i64()
+                    .filter(|version| *version > 0)
+                    .ok_or("CORE_COMMAND_VERSION_INVALID")?;
+                path.push_str(&format!("?version={version}"));
+            }
+            ("GET", path, None)
+        }
         DocumentPackageImport => (
             "POST",
             "/api/v1/document-packages/import".into(),
@@ -629,10 +635,16 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 .and_then(Value::as_str)
                 .filter(|v| matches!(*v, "markdown" | "obsidian" | "canvas"))
                 .ok_or("CORE_EXPORT_FORMAT_INVALID")?;
+            let bound_files =
+                if matches!(format, "canvas" | "markdown") && matches!(request.operation, DocumentExportSave) {
+                    "&include_bound_files=true"
+                } else {
+                    ""
+                };
             (
                 "GET",
                 format!(
-                    "/api/v1/documents/{}/export?format={format}",
+                    "/api/v1/documents/{}/export?format={format}{bound_files}",
                     id(p, "document_id")?
                 ),
                 None,
@@ -1574,10 +1586,92 @@ pub fn save_export_for_request(
             return Err("CORE_EXPORT_CONTENT_CHANGED".into());
         }
     }
-    save_export(root, reply)
+    save_export(root, reply, &manifest)
 }
 
-fn save_export(root: &std::path::Path, reply: &Reply) -> Result<Value, String> {
+fn verified_export_resources(
+    body: &Value,
+    manifest: &Value,
+    canvas: Option<&str>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    use archeaxis_contracts::canvas_export::{
+        conflicting_paths, valid_resource_path, MAX_RESOURCES, MAX_RESOURCE_BYTES,
+    };
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use sha2::{Digest, Sha256};
+    use std::collections::BTreeSet;
+    let invalid = "CORE_EXPORT_BOUND_FILES_INVALID";
+    let Some(resources) = body.get("resources") else {
+        if manifest.get("bound_dependencies").is_some()
+            || manifest.get("dependency_omissions").is_some()
+        {
+            return Err(invalid.into());
+        }
+        return Ok(Vec::new());
+    };
+    let resources = resources
+        .as_array()
+        .filter(|r| r.len() <= MAX_RESOURCES)
+        .ok_or(invalid)?;
+    let metadata = manifest["bound_dependencies"]
+        .as_array()
+        .filter(|m| m.len() == resources.len())
+        .ok_or(invalid)?;
+    if !manifest["dependency_omissions"].is_array() {
+        return Err(invalid.into());
+    }
+    let canvas = canvas.map(serde_json::from_str::<Value>).transpose().map_err(|_| invalid)?;
+    let declared: BTreeSet<_> = canvas.as_ref().and_then(|value| value["nodes"].as_array())
+        .into_iter()
+        .flatten()
+        .filter(|node| node["type"] == "file")
+        .filter_map(|node| {
+            node["file"]
+                .as_str()
+                .filter(|path| valid_resource_path(path))
+        })
+        .collect();
+    let collisions = if canvas.is_some() {
+        conflicting_paths(declared.iter().copied())
+    } else {
+        conflicting_paths(resources.iter().filter_map(|entry| entry["path"].as_str()).chain(["document.md"]))
+    };
+    let mut seen = BTreeSet::new();
+    let mut verified = Vec::new();
+    let mut remaining = MAX_RESOURCE_BYTES;
+    for (resource, member) in resources.iter().zip(metadata) {
+        let path = resource["path"]
+            .as_str()
+            .filter(|path| {
+                valid_resource_path(path)
+                    && (canvas.is_none() || declared.contains(path))
+                    && (canvas.is_some() || *path != "document.md")
+                    && !collisions.contains(path)
+                    && seen.insert(*path)
+            })
+            .ok_or(invalid)?;
+        let len = member["byte_length"]
+            .as_u64()
+            .filter(|len| *len <= remaining as u64)
+            .ok_or(invalid)? as usize;
+        let encoded = resource["content_base64"]
+            .as_str()
+            .filter(|data| data.len() == len.div_ceil(3) * 4)
+            .ok_or(invalid)?;
+        let bytes = STANDARD.decode(encoded).map_err(|_| invalid)?;
+        if member["path"] != path
+            || bytes.len() != len
+            || member["sha256"] != format!("{:x}", Sha256::digest(&bytes))
+        {
+            return Err(invalid.into());
+        }
+        remaining -= len;
+        verified.push((path.to_owned(), bytes));
+    }
+    Ok(verified)
+}
+
+fn save_export(root: &std::path::Path, reply: &Reply, manifest: &Value) -> Result<Value, String> {
     if reply.status != 200 {
         return Err("CORE_EXPORT_UNAVAILABLE".into());
     }
@@ -1620,35 +1714,97 @@ fn save_export(root: &std::path::Path, reply: &Reply) -> Result<Value, String> {
             return Err("CORE_EXPORT_INVALID".into());
         }
     }
+    let resources = if format == "canvas" {
+        let canvas = files
+            .iter()
+            .find(|file| file["path"] == content_name)
+            .unwrap();
+        verified_export_resources(&reply.body, manifest, canvas["content"].as_str())?
+    } else if format == "markdown" {
+        verified_export_resources(&reply.body, manifest, None)?
+    } else {
+        if reply.body.get("resources").is_some() {
+            return Err("CORE_EXPORT_BOUND_FILES_INVALID".into());
+        }
+        Vec::new()
+    };
     let mut random = [0u8; 8];
     getrandom::fill(&mut random).map_err(|_| "CORE_EXPORT_UNAVAILABLE")?;
     let suffix: String = random.iter().map(|value| format!("{value:02x}")).collect();
-    let relative = format!("exports/{document}/{format}/v{version}-{suffix}");
+    let parent = format!("exports/{document}/{format}");
+    let relative = format!("{parent}/v{version}-{suffix}");
     let mut directory = root.to_path_buf();
     reject_link(&directory)?;
-    for part in relative.split('/') {
+    for part in parent.split('/') {
         directory.push(part);
+        if !directory.exists() {
+            match std::fs::create_dir(&directory) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(_) => return Err("CORE_EXPORT_DIRECTORY_FAILED".into()),
+            }
+        }
+        reject_link(&directory)?;
+    }
+    let pending = tempfile::Builder::new()
+        .prefix(".pending-")
+        .tempdir_in(&directory)
+        .map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
+    reject_link(pending.path())?;
+    let all_files = files
+        .iter()
+        .map(|file| {
+            (
+                file["path"].as_str().unwrap(),
+                file["content"].as_str().unwrap().as_bytes(),
+            )
+        })
+        .chain(
+            resources
+                .iter()
+                .map(|(path, bytes)| (path.as_str(), bytes.as_slice())),
+        );
+    let mut names = Vec::new();
+    for (path, bytes) in all_files {
+        write_export_file(pending.path(), path, bytes)?;
+        names.push(path);
+    }
+    let target = directory.join(format!("v{version}-{suffix}"));
+    if std::fs::symlink_metadata(&target).is_ok() {
+        return Err("CORE_EXPORT_DIRECTORY_FAILED".into());
+    }
+    std::fs::rename(pending.path(), target).map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
+    let mut receipt = serde_json::json!({"directory":relative,"files":names,"document_id":document,"version":version,"format":format});
+    if manifest["bound_dependencies"].is_array() {
+        let report_key = if format == "canvas" { "canvas_dependency_report" } else { "markdown_dependency_report" };
+        receipt[report_key] = serde_json::json!({
+            "bound_dependencies":manifest["bound_dependencies"],
+            "dependency_omissions":manifest["dependency_omissions"],
+            "loss":manifest["loss"],
+        });
+    }
+    Ok(receipt)
+}
+
+fn write_export_file(root: &std::path::Path, path: &str, bytes: &[u8]) -> Result<(), String> {
+    let mut directory = root.to_path_buf();
+    let (parents, name) = path.rsplit_once('/').unwrap_or(("", path));
+    for component in parents.split('/').filter(|value| !value.is_empty()) {
+        directory.push(component);
         if !directory.exists() {
             std::fs::create_dir(&directory).map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
         }
         reject_link(&directory)?;
     }
-    for file in files {
-        let name = file["path"].as_str().ok_or("CORE_EXPORT_INVALID")?;
-        let mut target = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(directory.join(name))
-            .map_err(|_| "CORE_EXPORT_WRITE_FAILED")?;
-        use std::io::Write;
-        target
-            .write_all(file["content"].as_str().unwrap().as_bytes())
-            .and_then(|_| target.sync_all())
-            .map_err(|_| "CORE_EXPORT_WRITE_FAILED")?;
-    }
-    Ok(
-        serde_json::json!({"directory":relative,"files":[content_name,"manifest.json"],"document_id":document,"version":version,"format":format}),
-    )
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(directory.join(name))
+        .map_err(|_| "CORE_EXPORT_WRITE_FAILED")?;
+    use std::io::Write;
+    file.write_all(bytes)
+        .and_then(|_| file.sync_all())
+        .map_err(|_| "CORE_EXPORT_WRITE_FAILED".into())
 }
 
 fn reject_link(path: &std::path::Path) -> Result<(), String> {
@@ -1757,7 +1913,10 @@ fn response_byte_limit(operation: &Operation) -> usize {
         65_536
     } else if matches!(operation, Operation::SourceOriginal) {
         90 * 1024 * 1024
-    } else if matches!(operation, Operation::DocumentPackageExport) {
+    } else if matches!(
+        operation,
+        Operation::DocumentPackageExport | Operation::DocumentExportSave
+    ) {
         40 * 1024 * 1024
     } else {
         24 * 1024 * 1024
@@ -1920,7 +2079,18 @@ mod v3_cancel_and_canvas_native {
             assert!(route(&command)
                 .unwrap()
                 .1
-                .ends_with(&format!("?format={format}")));
+                .ends_with(&if matches!(format, "canvas" | "markdown") {
+                    format!("?format={format}&include_bound_files=true")
+                } else {
+                    format!("?format={format}")
+                }));
+            assert!(route(&Request {
+                operation: Operation::DocumentExport,
+                payload: json!({"document_id":"doc_canvas_native","format":format})
+            })
+            .unwrap()
+            .1
+            .ends_with(&format!("?format={format}")));
             assert!(route(&Request {
                 operation: Operation::DocumentExportSave,
                 payload: json!({"document_id":"doc_canvas_native","format":format})
@@ -1956,6 +2126,68 @@ mod v3_cancel_and_canvas_native {
             assert!(!root.path().join("exports").exists());
         }
     }
+
+    #[test]
+    fn canvas_export_saves_verified_bound_files_below_the_new_folder() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        use sha2::{Digest, Sha256};
+        let contents = [0x00, 0xba, 0xff];
+        let bundle = |path: &str| {
+            let mut reply = export("canvas");
+            let canvas = json!({"nodes":[{"id":"file","type":"file","file":path}]}).to_string();
+            let mut manifest: Value =
+                serde_json::from_str(reply.body["files"][1]["content"].as_str().unwrap()).unwrap();
+            manifest["canvas_sha256"] = json!(format!("{:x}", Sha256::digest(canvas.as_bytes())));
+            manifest["bound_dependencies"] = json!([{"path":path,"byte_length":contents.len(),
+                "sha256":format!("{:x}", Sha256::digest(contents))}]);
+            manifest["dependency_omissions"] = json!([]);
+            manifest["loss"] = json!([]);
+            reply.body["files"][0]["content"] = json!(canvas);
+            reply.body["files"][1]["content"] = json!(manifest.to_string());
+            reply.body["resources"] =
+                json!([{"path":path,"content_base64":STANDARD.encode(contents)}]);
+            reply
+        };
+        let root = tempfile::tempdir().unwrap();
+        let path = "assets/中文.png";
+        let reply = bundle(path);
+        let saved = save_export_for_request(root.path(), &reply, &binding("canvas")).unwrap();
+        assert_eq!(
+            saved["files"],
+            json!(["document.canvas", "manifest.json", path])
+        );
+        assert_eq!(
+            saved["canvas_dependency_report"]["bound_dependencies"][0]["path"],
+            path
+        );
+        let output = root.path().join(saved["directory"].as_str().unwrap());
+        assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
+        assert!(output.join("manifest.json").is_file());
+        for path in [
+            "../outside",
+            "MANIFEST.JSON/asset.png",
+            "AUX/note.md",
+            "assets/x.png:record",
+            "a//b",
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            assert_eq!(
+                save_export_for_request(root.path(), &bundle(path), &binding("canvas"))
+                    .unwrap_err(),
+                "CORE_EXPORT_BOUND_FILES_INVALID"
+            );
+            assert!(!root.path().join("exports").exists());
+        }
+        let root = tempfile::tempdir().unwrap();
+        let mut tampered = reply;
+        tampered.body["resources"][0]["content_base64"] = json!(STANDARD.encode([1, 2, 3]));
+        assert_eq!(
+            save_export_for_request(root.path(), &tampered, &binding("canvas")).unwrap_err(),
+            "CORE_EXPORT_BOUND_FILES_INVALID"
+        );
+        assert!(!root.path().join("exports").exists());
+    }
+
     #[test]
     fn a_changed_second_canvas_response_is_rejected_before_disk_even_with_the_selected_version() {
         let root = tempfile::tempdir().unwrap();
@@ -2462,7 +2694,7 @@ mod tests {
             status: 200,
             body: serde_json::json!({"document_id":"doc-safe","format":"markdown","version":1,"files":[{"path":"../private","content":"x"},{"path":"manifest.json","content":"{}"}]}),
         };
-        assert!(save_export(root.path(), &reply).is_err());
+        assert!(save_export(root.path(), &reply, &Value::Null).is_err());
         assert!(!root.path().join("exports").exists());
     }
     #[test]

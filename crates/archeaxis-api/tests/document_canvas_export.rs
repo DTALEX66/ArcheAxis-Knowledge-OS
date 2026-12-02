@@ -119,6 +119,33 @@ async fn edited_canvas_preserves_structure_source_and_current_text_across_restar
             .iter()
             .any(|v| v["code"] == "references_only")
     );
+    let (status, with_files) = call(
+        &app,
+        "GET",
+        &format!("{export_path}&include_bound_files=true"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(with_files["files"][0], export["files"][0]);
+    assert_eq!(with_files["resources"], json!([]));
+    let with_files_manifest: Value =
+        serde_json::from_str(with_files["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(with_files_manifest["bound_dependencies"], json!([]));
+    let omissions = with_files_manifest["dependency_omissions"]
+        .as_array()
+        .unwrap();
+    assert_eq!(omissions.len(), 2);
+    assert!(
+        omissions
+            .iter()
+            .any(|loss| loss["reason"] == "group_background_not_bound")
+    );
+    assert!(
+        omissions
+            .iter()
+            .any(|loss| loss["reason"] == "unsafe_or_conflicting_path")
+    );
     let original_path = format!(
         "/api/v1/sources/{}/original",
         source["source_id"].as_str().unwrap()

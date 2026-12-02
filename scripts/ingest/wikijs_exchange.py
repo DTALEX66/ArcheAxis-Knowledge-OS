@@ -9,6 +9,7 @@ import posixpath
 import re
 import stat
 import sys
+from copy import deepcopy
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote, unquote, urlsplit
 
@@ -25,6 +26,11 @@ from scripts.ingest.obsidian_vault import (
 from shared import core_client
 
 SCHEMA = "archeaxis.wikijs-3-markdown-storage/v1"
+GALLERY_SCHEMA = "archeaxis.wikijs-3-gallery/v1"
+GALLERY_OPEN = re.compile(r' {0,3}::block-gallery(?:\{([^{}\r\n]*)\})?[ \t]*')
+GALLERY_ATTR = re.compile(r'([A-Za-z][A-Za-z0-9]*)="([^"\\<>\r\n]*)"')
+GALLERY_IMAGE = re.compile(r'[ \t]*!\[([^\]\\\r\n]*)\]\(([^()\s<>]+)\)[ \t]*')
+GALLERY_BARE = re.compile(r'[ \t]*(/[^\s<>]+)[ \t]*')
 MAX_FILES = 64
 MAX_TOTAL = 8 * 1024 * 1024
 MAX_FILE = 2 * 1024 * 1024
@@ -237,6 +243,66 @@ def save(call, source, identity, member, title, attrs, blocks):
     return {key: result[key] for key in ("document_id", "version", "content_sha256")}
 
 
+def gallery_items(body):
+    ignored = {line for token in MARKDOWN.parse(body) if token.type in {"fence", "code_block", "blockquote_open"}
+               and token.map for line in range(*token.map)}
+    group = None
+    offset = 0
+    group_order = 0
+    for number, raw in enumerate(body.splitlines(keepends=True)):
+        line = raw.rstrip("\r\n")
+        if number in ignored:
+            group = None
+        elif opening := GALLERY_OPEN.fullmatch(line):
+            options = opening[1] or ""
+            matches = list(GALLERY_ATTR.finditer(options))
+            if GALLERY_ATTR.sub("", options).strip() or len({match[1] for match in matches}) != len(matches):
+                group = None
+            else:
+                group_order += 1
+                group = {"order": group_order, "options": dict(match.groups() for match in matches), "items": []}
+        elif group is not None:
+            image = GALLERY_IMAGE.fullmatch(line)
+            bare = GALLERY_BARE.fullmatch(line)
+            if line.strip() == "::":
+                if group["items"]:
+                    yield group
+                group = None
+            elif image or bare:
+                match, slot = (image, 2) if image else (bare, 1)
+                start, end = match.span(slot)
+                group["items"].append({"target": match[slot], "label": image[1] if image else "",
+                                      "start": offset + start, "end": offset + end})
+            elif line.strip():
+                group = None
+        offset += len(raw)
+
+
+def gallery_collection(notes, sources, page_refs):
+    locales = {path.split("/", 1)[0] for path in sources}
+    records = []
+    for member, note in notes.items():
+        for gallery in gallery_items(note["body"]):
+            for position, item in enumerate(gallery["items"], 1):
+                ident = "gallery-" + digest(encoded([member, gallery["order"], position]))[:32]
+                target, reason = target_member(member, item["target"], sources, locales)
+                if target and target.endswith(".md"):
+                    target, reason = None, "not_an_asset"
+                records.append({"record_id": ident, "reference": page_refs[member],
+                                "values": {"gallery": gallery["order"], "position": position,
+                                           "label": item["label"], "asset": [{"kind": "source", **sources[target]}] if target else []},
+                                "source_payload": {"member": member, "native_target": item["target"], "target_member": target,
+                                                   "options": gallery["options"], "unresolved_reason": reason}})
+    if not 1 <= len(records) <= 128:
+        return None
+    properties = [{"property_id": key, "name": label, "kind": kind} for key, label, kind in (
+        ("gallery", "Gallery order", "number"), ("position", "Image order", "number"),
+        ("label", "Image description", "text"), ("asset", "Wiki.js gallery asset", "relation"),
+    )]
+    return {"schema": "archeaxis.collection/v1", "records": records, "properties": properties,
+            "views": [{"view_id": "gallery", "name": "Wiki.js 3 galleries", "kind": "table"}]}
+
+
 def import_tree(call, directory):
     members = read_tree(directory)
     notes = inspect_tree(members)
@@ -279,8 +345,18 @@ def import_tree(call, directory):
     index = save(call, manifest_ref, identity, "", "Wiki.js 3 storage index", {
         "wikijs_storage": {"schema": SCHEMA, "manifest": manifest_ref}, "archeaxis_collection": collection,
     }, [])
-    return {"schema": SCHEMA, "manifest": manifest_ref, "index": index, "pages": pages, "files": len(members),
-            "losses": LOSSES}
+    report = {"schema": SCHEMA, "manifest": manifest_ref, "index": index, "pages": pages, "files": len(members),
+              "losses": LOSSES}
+    gallery = gallery_collection(notes, sources, {member: reference(member) for member in notes})
+    if gallery is not None:
+        marker = {"schema": GALLERY_SCHEMA, "index": index, "manifest": manifest_ref}
+        report["galleries"] = save(call, manifest_ref, identity, ["gallery"], "Wiki.js 3 galleries",
+                                  {"wikijs_gallery": marker, "archeaxis_collection": gallery}, [])
+        report["losses"] = LOSSES[:2] + (
+            "Gallery asset order and native options are preserved for simple Markdown image or bare local-path rows.",
+            "Unsupported markup is retained in original files. Database IDs, permissions and live sync are outside this operation.",
+        ) + LOSSES[3:]
+    return report
 
 
 def page_body(editor):
@@ -335,7 +411,77 @@ def edited_member(call, index, manifest, files, document, version):
     return member, result
 
 
-def export_tree(call, document, destination, page=None, version=None):
+def edited_gallery_asset(call, index, manifest, files, document, version):
+    index_attrs = index["editor_json"]["attrs"]
+    refs = {row["source_payload"]["member"]: row["reference"]
+            for row in index_attrs["archeaxis_collection"]["records"]}
+    sources = manifest["files"]
+    notes = inspect_tree(files)
+    collection = gallery_collection(notes, sources, refs)
+    if collection is None:
+        raise ValueError("select a stored Wiki.js gallery collection")
+    marker = {"schema": GALLERY_SCHEMA,
+              "index": {key: index[key] for key in ("document_id", "version", "content_sha256")},
+              "manifest": index_attrs["wikijs_storage"]["manifest"]}
+    original = {"type": "doc", "attrs": {"wikijs_gallery": marker, "archeaxis_collection": collection}, "content": []}
+    route = DOCUMENTS + "/" + quote(document, safe="") + "/versions/"
+    initial = call("GET", route + "1")
+    selected = call("GET", route + str(version))
+    if initial["editor_json"] != original or any(
+        result["document_id"] != document or result["version"] != expected_version
+        or result["title"] != "Wiki.js 3 galleries" or result["source_id"] != marker["manifest"]["source_id"]
+        or result["source_revision"] != marker["manifest"]["sha256"]
+        for result, expected_version in ((initial, 1), (selected, version))
+    ):
+        raise ValueError("Wiki.js gallery must keep its original storage identity")
+    current = selected["editor_json"]
+    rows = current["attrs"]["archeaxis_collection"]["records"]
+    if len(rows) != len(collection["records"]):
+        raise ValueError("Wiki.js gallery return keeps all stored rows")
+    changed = [i for i, (old, new) in enumerate(zip(collection["records"], rows)) if old != new]
+    if not changed and current == original:
+        return None, None, None
+    if len(changed) != 1:
+        raise ValueError("Wiki.js gallery return changes one asset relation")
+    slot = changed[0]
+    new_relation = rows[slot]["values"]["asset"]
+    allowed = deepcopy(original)
+    allowed["attrs"]["archeaxis_collection"]["records"][slot]["values"]["asset"] = new_relation
+    if allowed != current:
+        raise ValueError("Wiki.js gallery return keeps options, order and other fields")
+    row = collection["records"][slot]
+    payload = row["source_payload"]
+    old_asset = payload["target_member"]
+    png = b"\x89PNG\r\n\x1a\n"
+    if not old_asset or not old_asset.endswith(".png") or not files[old_asset].startswith(png):
+        raise ValueError("select a resolved source PNG in this Wiki.js gallery")
+    candidates = [name for name, source in sources.items()
+                  if name.endswith(".png") and files[name].startswith(png) and name != old_asset
+                  and posixpath.dirname(name) == posixpath.dirname(old_asset)
+                  and new_relation == [{"kind": "source", **source}]]
+    if len(candidates) != 1:
+        raise ValueError("select one uniquely resolved sibling PNG from the retained storage")
+    new_asset = candidates[0]
+    member = payload["member"]
+    body = notes[member]["body"]
+    gallery = next(group for group in gallery_items(body) if group["order"] == row["values"]["gallery"])
+    item = gallery["items"][row["values"]["position"] - 1]
+    url = urlsplit(item["target"])
+    if url.query or url.fragment:
+        raise ValueError("Wiki.js gallery PNG return requires a plain local path")
+    prefix, separator, _ = item["target"].rpartition("/")
+    revised_target = prefix + separator + quote(posixpath.basename(new_asset), safe="")
+    if target_member(member, revised_target, files, {name.split("/", 1)[0] for name in files}) != (new_asset, None):
+        raise ValueError("Wiki.js gallery replacement must resolve to its pinned PNG")
+    raw = files[member]
+    body_start = len(raw) - len(body.encode("utf8"))
+    revised = raw[:body_start] + (body[:item["start"]] + revised_target + body[item["end"]:]).encode("utf8")
+    if parse_page(revised)[0] != notes[member]["frontmatter"]:
+        raise ValueError("Wiki.js gallery return preserves original front matter")
+    return member, revised, {"record_id": row["record_id"], "old_asset": old_asset, "asset": new_asset}
+
+
+def export_tree(call, document, destination, page=None, version=None, gallery=None):
     index = call("GET", DOCUMENTS + "/" + quote(document, safe="") + "/versions/1")
     marker = index["editor_json"].get("attrs", {}).get("wikijs_storage", {})
     if marker.get("schema") != SCHEMA or marker.get("manifest") != {
@@ -354,11 +500,19 @@ def export_tree(call, document, destination, page=None, version=None):
         if not 0 < len(raw) <= MAX_FILE or total > MAX_TOTAL:
             raise ValueError("Wiki.js storage manifest exceeds the file byte budget")
         files[member] = raw
-    if (page is None) != (version is None) or (version is not None and version < 2):
+    if page is not None and gallery is not None:
+        raise ValueError("select one Wiki.js page or gallery collection")
+    if ((page is None and gallery is None) != (version is None)) or (version is not None and version < 2):
         raise ValueError("select a page and its saved version of 2 or later for edited return")
     changed = None
+    gallery_edit = None
     if page is not None:
         member, revised = edited_member(call, index, manifest, files, page, version)
+    elif gallery is not None:
+        member, revised, gallery_edit = edited_gallery_asset(call, index, manifest, files, gallery, version)
+    else:
+        member = None
+    if member is not None:
         if total - len(files[member]) + len(revised) > MAX_TOTAL:
             raise ValueError("Wiki.js return exceeds the tree byte budget")
         if revised != files[member]:
@@ -388,6 +542,12 @@ def export_tree(call, document, destination, page=None, version=None):
               "files": {member: digest(raw) for member, raw in files.items()}, "losses": LOSSES}
     if page is not None:
         report.update(page_document_id=page, page_version=version, changed_member=changed)
+    if gallery is not None:
+        report.update(gallery_document_id=gallery, gallery_version=version, changed_member=changed,
+                      gallery_asset=gallery_edit, losses=LOSSES[:2] + (
+                          "A selected gallery version can change one stored sibling PNG reference. Other storage bytes are retained.",
+                          "Database IDs, permissions and live Wiki.js sync are outside this operation.",
+                      ))
     return report
 
 
@@ -400,7 +560,8 @@ def main(argv=None, *, session=None):
     export.add_argument("--document", required=True, help="Wiki.js storage index document ID")
     export.add_argument("--output", required=True, type=Path, help="new directory")
     export.add_argument("--page-document", help="page document ID for an edited return")
-    export.add_argument("--version", type=int, help="saved page version, used with --page-document")
+    export.add_argument("--gallery-document", help="gallery collection document ID for a selected PNG return")
+    export.add_argument("--version", type=int, help="saved page or gallery version")
     args = parser.parse_args(argv)
     if not args.core:
         parser.error("pass --core or set ARCHEAXIS_CORE_BASE")
@@ -413,7 +574,7 @@ def main(argv=None, *, session=None):
 
     try:
         result = (import_tree(call, args.directory) if args.action == "import"
-                  else export_tree(call, args.document, args.output, args.page_document, args.version))
+                  else export_tree(call, args.document, args.output, args.page_document, args.version, args.gallery_document))
     except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError) as error:
         print(str(error), file=sys.stderr)
         return 1

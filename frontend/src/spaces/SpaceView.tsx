@@ -62,7 +62,7 @@ export function SpaceView({
   onInspect,
   onNavigate,
   onOpenCapability, onOpenPage,
-  navigation,
+  navigation, keepRailFocus,
   selectedCapabilityId, uiPageId, initialDocumentId, onOpenDocument, hasUnsavedDrafts,
   onTrail,
   initialLearningItemKey, onReviewItem,
@@ -73,6 +73,7 @@ export function SpaceView({
   onNavigate: (id: SpaceId) => void;
   onOpenCapability?: (id: string) => void; onOpenPage?: (id:string)=>boolean|void;
   navigation?: SpaceNavigation;
+  keepRailFocus?: boolean;
   selectedCapabilityId?: string | null;
   uiPageId?: string; initialDocumentId?: string; onOpenDocument?: (id:string)=>void;
   hasUnsavedDrafts?: boolean;
@@ -139,7 +140,7 @@ export function SpaceView({
   if (selectedCapabilityId) {
     return <CanonicalCapabilitiesSpace onNavigate={onNavigate} onOpenPage={onOpenPage} selectedCapabilityId={selectedCapabilityId} navigation={navigation} onTrail={onTrail} />;
   }
-  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} initialDocumentId={initialDocumentId} onOpenDocument={openJourneyDocument} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={{section:"documents",sequence:1}} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
+  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} initialDocumentId={initialDocumentId} onOpenDocument={openJourneyDocument} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={uiPageId === "02" && keepRailFocus ? undefined : {section:"documents",sequence:1}} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
     expanded: knowledgeLedger === "open",
     onToggle: () => setKnowledgeLedger(mode => mode === "open" ? "closed" : "open"),
     panel: knowledgeLedger !== "new" && <CanonicalKnowledgeSpace embeddedLedgerOpen={knowledgeLedger === "open"}

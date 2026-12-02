@@ -1,8 +1,9 @@
-"""Edit plain native blocks of a saved SiYuan document and export a new .sy copy."""
+"""Save and link SiYuan documents, edit native text and export new .sy copies."""
 
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 import json
 import ntpath
 import os
@@ -17,6 +18,12 @@ from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, batch_members, d
 from shared import core_client
 
 ID = re.compile(r"[0-9]{14}-[a-z0-9]{7}")
+SHA256 = re.compile(r"[a-f0-9]{64}")
+QUERY_RELATION = re.compile(rf"siyuan-query-({ID.pattern})-{ID.pattern}")
+EMBED_ID = re.compile(
+    rf"\s*select\s+\*\s+from\s+blocks\s+where\s+id\s*=\s*(['\"])((?-i:{ID.pattern}))\1\s*;?\s*",
+    re.IGNORECASE | re.ASCII,
+)
 CONTAINERS = {"NodeDocument", "NodeSuperBlock", "NodeList", "NodeListItem", "NodeBlockquote",
               "NodeCallout", "NodeTabs", "NodeTabItem"}
 
@@ -141,7 +148,7 @@ def render(raw, tree, leaves, edits):
     return "".join(parts).encode("utf-8")
 
 
-def save_conversion(call, job_id):
+def load_conversion(call, job_id):
     job_path = "/api/v1/jobs/" + quote(job_id, safe="")
     job = call("GET", job_path)
     if job["state"] != "succeeded":
@@ -171,10 +178,272 @@ def save_conversion(call, job_id):
         if fact["node_type"] == "NodeHeading":
             kind, attrs["level"] = "heading", fact["heading_level"]
         blocks.append({"type": kind, "attrs": attrs, "content": [{"type": "text", "text": text[start:stop]}]})
-    doc = call("POST", DOCUMENTS, {"create_request_id": "siyuan-" + revision,
-               "source_id": source, "source_revision": revision, "title": tree["Properties"]["title"],
-               "editor_json": {"type": "doc", "content": blocks}})
-    return {"document_id": doc["document_id"], "version": doc["version"], "source_id": source}
+    return {"create_request_id": "siyuan-" + revision, "source_id": source, "source_revision": revision,
+            "title": tree["Properties"]["title"], "editor_json": {"type": "doc", "content": blocks}}, facts, tree
+
+
+def save_conversion(call, job_id):
+    payload, _, _ = load_conversion(call, job_id)
+    doc = call("POST", DOCUMENTS, payload)
+    return {"document_id": doc["document_id"], "version": doc["version"], "source_id": payload["source_id"]}
+
+
+def bind_initial_references(call, first, relations):
+    route = DOCUMENTS + "/" + quote(first["document_id"], safe="")
+    original = first["editor_json"]
+    bundle = {"schema": "archeaxis.relations/v1", "relations": relations}
+    editor = {**original, "attrs": {**original.get("attrs", {}), "archeaxis_relations": bundle}}
+    if len(json.dumps(editor, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 1024 * 1024:
+        return "editor_limit"
+    current = call("GET", route)
+    if current["version"] == 1:
+        try:
+            current = call("PUT", route + "/draft", {"expected_version": 1, "editor_json": editor})
+        except CoreError as exc:
+            if exc.status != 409:
+                raise
+            current = call("GET", route)
+    projected = call("GET", route + "/versions/2") if current["version"] > 2 else current
+    if projected["version"] != 2 or projected["editor_json"] != editor:
+        return "document_edited_before_reference_binding"
+    return None
+
+
+def native_embeds(tree, blocks):
+    """Translate the native single-ID embed form without executing its query."""
+    ids = {block["id"] for block in blocks if block["node_type"] == "NodeBlockQueryEmbed"}
+    pending = [tree] if ids else []
+    while pending:
+        node = pending.pop()
+        ident = node.get("ID")
+        children = node.get("Children", [])
+        if ident in ids and node.get("Type") == "NodeBlockQueryEmbed":
+            scripts = [child.get("Data") for child in children if child.get("Type") == "NodeBlockQueryEmbedScript"]
+            script = scripts[0] if len(scripts) == 1 and isinstance(scripts[0], str) else None
+            match = EMBED_ID.fullmatch(script) if script is not None else None
+            yield ident, match[2] if match else None, digest(script.encode("utf-8")) if script is not None else None
+            ids.remove(ident)
+        elif node.get("Type") in CONTAINERS:
+            pending.extend(reversed(children))
+    for missing in sorted(ids):
+        yield missing, None, None
+
+
+def read_embed_results(path):
+    with path.open("rb") as stream:
+        raw = stream.read(256 * 1024 + 1)
+    if len(raw) > 256 * 1024:
+        raise ValueError("SiYuan embed result file exceeds 256 KiB")
+    receipt = json.loads(raw, object_pairs_hook=unique_object)
+    if not isinstance(receipt, dict) or receipt.get("schema") != "archeaxis.siyuan-embed-results/v1":
+        raise ValueError("expected a SiYuan embed result file")
+    runtime, captures = receipt.get("runtime_version"), receipt.get("captures")
+    if (not isinstance(runtime, str) or not 1 <= len(runtime.strip()) <= 120
+            or not isinstance(captures, list) or not 1 <= len(captures) <= 256):
+        raise ValueError("invalid SiYuan runtime version or embed capture count")
+    indexed = {}
+    for row in captures:
+        if not isinstance(row, dict):
+            raise ValueError("invalid SiYuan embed capture")
+        source, block, query, targets = (row.get(key) for key in ("source_sha256", "block_id", "query_sha256", "block_ids"))
+        if (not isinstance(source, str) or not SHA256.fullmatch(source) or not isinstance(query, str)
+                or not SHA256.fullmatch(query) or not isinstance(block, str) or not ID.fullmatch(block)
+                or not isinstance(targets, list) or len(targets) > 256
+                or not all(isinstance(item, str) and ID.fullmatch(item) for item in targets)
+                or len(set(targets)) != len(targets) or (source, block) in indexed):
+            raise ValueError("invalid or duplicate SiYuan embed capture identity")
+        indexed[source, block] = (query, targets)
+    return runtime, indexed
+
+
+def sync_query_embeds(call, first, captures):
+    """Replace only the result rows belonging to explicitly refreshed embed nodes."""
+    route = DOCUMENTS + "/" + quote(first["document_id"], safe="")
+    current = call("GET", route)
+    editor = current["editor_json"]
+    attrs = editor.get("attrs", {})
+    bundle = attrs.get("archeaxis_relations", {"schema": "archeaxis.relations/v1", "relations": []})
+    existing = bundle["relations"]
+    pending = dict(captures)
+    replacement = []
+    for row in existing:
+        match = QUERY_RELATION.fullmatch(row["id"])
+        if match and match[1] in captures:
+            replacement.extend(pending.pop(match[1], ()))
+        else:
+            replacement.append(row)
+    for rows in pending.values():
+        replacement.extend(rows)
+    if replacement == existing:
+        return current["version"], None
+    if len(replacement) > 256:
+        return current["version"], "relation_limit"
+    updated = {**editor, "attrs": {**attrs, "archeaxis_relations": {**bundle, "relations": replacement}}}
+    if len(json.dumps(updated, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 1024 * 1024:
+        return current["version"], "editor_limit"
+    try:
+        saved = call("PUT", route + "/draft", {"expected_version": current["version"], "editor_json": updated})
+    except CoreError as exc:
+        if exc.status != 409:
+            raise
+        return current["version"], "document_changed_during_embed_binding"
+    return saved["version"], None
+
+
+def bind_embeds(call, first, embeds):
+    route = DOCUMENTS + "/" + quote(first["document_id"], safe="")
+    current = call("GET", route)
+    editor = current["editor_json"]
+    attrs = editor.get("attrs", {})
+    bundle = attrs.get("archeaxis_relations", {"schema": "archeaxis.relations/v1", "relations": []})
+    saved = {row["id"]: row for row in bundle["relations"]}
+    additions = []
+    rejected = {}
+    for row in embeds:
+        ident = row["id"]
+        if ident in saved:
+            if saved[ident] != row:
+                rejected[ident] = "embed_relation_changed"
+        elif len(saved) + len(additions) == 256:
+            rejected[ident] = "relation_limit"
+        else:
+            additions.append(row)
+    if not additions:
+        return current["version"], rejected
+
+    replacement = {**bundle, "relations": [*bundle["relations"], *additions]}
+    updated = {**editor, "attrs": {**attrs, "archeaxis_relations": replacement}}
+    if len(json.dumps(updated, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 1024 * 1024:
+        return current["version"], {**rejected, **dict.fromkeys((row["id"] for row in additions), "editor_limit")}
+    try:
+        current = call("PUT", route + "/draft", {"expected_version": current["version"], "editor_json": updated})
+    except CoreError as exc:
+        if exc.status != 409:
+            raise
+        current = call("GET", route)
+        persisted = current["editor_json"].get("attrs", {}).get("archeaxis_relations", {}).get("relations", [])
+        rejected.update((row["id"], "document_changed_during_embed_binding") for row in additions if row not in persisted)
+    return current["version"], rejected
+
+
+def save_batch_references(call, batch_id, job_ids, embed_results=None):
+    _, workspace, members = batch_members(call, batch_id)
+    selected = set(job_ids)
+    notes = [member for member in members if member["job_id"] in selected
+             and member["relative_path"].endswith(".sy")]
+    if len(notes) != len(job_ids) or {note["job_id"] for note in notes} != selected:
+        raise ValueError("select distinct SiYuan conversion jobs from this batch")
+
+    sources = []
+    for note in notes:
+        payload, facts, tree = load_conversion(call, note["job_id"])
+        if (payload["source_id"], payload["source_revision"]) != (note["source_id"], note["source_revision"]):
+            raise ValueError("the SiYuan conversion differs from the selected batch revision")
+        sources.append((note, payload, facts, list(native_embeds(tree, facts["blocks"]))))
+    runtime, captures = read_embed_results(embed_results) if embed_results is not None else (None, {})
+    available = {(payload["source_revision"], source): query for _, payload, _, embeds in sources
+                 for source, target, query in embeds if target is None and query is not None}
+    if any(available.get(key) != query for key, (query, _) in captures.items()):
+        raise ValueError("SiYuan embed capture differs from the exact selected original or query")
+
+    targets = defaultdict(list)
+    documents = []
+    for note, payload, facts, embeds in sources:
+        first = call("POST", DOCUMENTS, payload)
+        if first["version"] != 1 or (first["source_id"], first["source_revision"]) != (
+                payload["source_id"], payload["source_revision"]):
+            raise ValueError("the Core did not return the initial SiYuan source projection")
+        projected = {node["attrs"]["block_id"] for node in first["editor_json"]["content"]}
+        documents.append((note, facts, first, projected, embeds))
+        for fact in facts["blocks"]:
+            block_id = fact["id"]
+            targets[block_id].append(first["document_id"] if block_id in projected else None)
+
+    bound, omissions, result = [], [], []
+    embed_bound, embed_omissions, captured = [], [], []
+    for note, facts, first, projected, embeds in documents:
+        doc = {"job_id": note["job_id"], "path": note["relative_path"], "native_id": facts["document_id"],
+               "document_id": first["document_id"], "version": 1, "source_id": first["source_id"]}
+        result.append(doc)
+        relations = []
+        references = dict.fromkeys((ref["source_block_id"], ref["target_block_id"])
+                                   for ref in facts["block_references"])
+        for source, target in references:
+            matches = targets[target]
+            if source not in projected:
+                reason = "source_block_not_projected"
+            elif len(matches) != 1:
+                reason = "target_ambiguous" if matches else "target_absent"
+            elif matches[0] is None:
+                reason = "target_block_not_projected"
+            elif len(relations) == 256:
+                reason = "relation_limit"
+            else:
+                relations.append({"id": f"siyuan-{source}-{target}", "kind": "related",
+                                  "label": f"SiYuan {source} → {target}",
+                                  "target": {"kind": "document", "document_id": matches[0],
+                                             "version": 1, "block_id": target}})
+                continue
+            omissions.append({"path": doc["path"], "source_block_id": source, "target_block_id": target,
+                              "reason": reason})
+        if relations:
+            reason = bind_initial_references(call, first, relations)
+            if reason:
+                omissions.append({"path": doc["path"], "reason": reason})
+            else:
+                bound.append({"document_id": doc["document_id"], "version": 2, "relations": len(relations)})
+        embed_rows = {}
+        query_groups, query_receipts = {}, {}
+        for source, target, query in embeds:
+            capture = captures.get((first["source_revision"], source))
+            if capture is not None:
+                result_ids = capture[1]
+                missing = [item for item in result_ids if len(targets.get(item, [])) != 1 or targets[item][0] is None]
+                query_receipts[source] = {"path": doc["path"], "source_sha256": first["source_revision"],
+                                          "block_id": source, "query_sha256": query, "block_ids": result_ids}
+                if missing:
+                    query_receipts[source].update(status="unresolved", reason="capture_targets_incomplete", missing=missing)
+                else:
+                    query_groups[source] = [
+                        {"id": f"siyuan-query-{source}-{item}", "kind": "related", "presentation": "embed",
+                         "label": f"思源查询嵌入 {source} → {item}", "target": {"kind": "document",
+                         "document_id": targets[item][0], "version": 1, "block_id": item}}
+                        for item in result_ids]
+                continue
+            matches = targets.get(target, [])
+            record = {"path": doc["path"], "source_block_id": source, "target_block_id": target}
+            if target is None:
+                reason = "query_not_supported"
+            elif len(matches) != 1:
+                reason = "target_ambiguous" if matches else "target_absent"
+            elif matches[0] is None:
+                reason = "target_block_not_projected"
+            else:
+                ident = f"siyuan-embed-{source}-{target}"
+                row = {"id": ident, "kind": "related", "presentation": "embed",
+                       "label": f"思源嵌入 {source} → {target}",
+                       "target": {"kind": "document", "document_id": matches[0], "version": 1, "block_id": target}}
+                embed_rows[ident] = row, record
+                continue
+            embed_omissions.append({**record, "reason": reason})
+        if embed_rows:
+            version, rejected = bind_embeds(call, first, [row for row, _ in embed_rows.values()])
+            embed_omissions.extend({**embed_rows[ident][1], "reason": reason} for ident, reason in rejected.items())
+            if count := len(embed_rows) - len(rejected):
+                embed_bound.append({"document_id": doc["document_id"], "version": version, "relations": count})
+        if query_groups:
+            version, reason = sync_query_embeds(call, first, query_groups)
+            for source in query_groups:
+                if reason:
+                    query_receipts[source].update(status="unresolved", reason=reason)
+                else:
+                    query_receipts[source].update(status="bound", version=version)
+        captured.extend(query_receipts.values())
+    embeds = {"bound": embed_bound, "omissions": embed_omissions}
+    if runtime is not None:
+        embeds["external_results"] = {"runtime_version": runtime, "captures": captured}
+    return {"workspace_id": workspace, "batch_id": batch_id, "documents": result,
+            "block_references": {"bound": bound, "omissions": omissions}, "block_embeds": embeds}
 
 
 def mapped_blocks(first, current, leaves):
@@ -298,10 +567,16 @@ def export_folder(call, args, doc, native_id, data):
 def exchange(call, args):
     if args.action == "save":
         return save_conversion(call, args.job_id)
+    if args.action == "save-batch-references":
+        return save_batch_references(call, args.batch, args.job_ids, getattr(args, "embed_results", None))
     route = DOCUMENTS + "/" + quote(args.document, safe="")
     first = call("GET", route + "/versions/1")
-    doc = call("GET", route)
-    if (not first["source_id"] or first["source_id"] != doc["source_id"]
+    version = getattr(args, "version", None)
+    if version is not None and version < 1:
+        raise ValueError("select a positive SiYuan document version")
+    doc = call("GET", route + f"/versions/{version}" if version is not None else route)
+    if (first["document_id"] != doc["document_id"]
+            or not first["source_id"] or first["source_id"] != doc["source_id"]
             or first["source_revision"] != doc["source_revision"]):
         raise ValueError("document requires a fixed SiYuan source revision")
     raw = original_bytes(call, doc["source_id"], doc["source_revision"])
@@ -339,6 +614,10 @@ def main(argv=None, *, session=None):
     token = core_client.configure_cli_connection(cli, session)
     commands = cli.add_subparsers(dest="action", required=True)
     commands.add_parser("save", help="save the projection of an existing .sy text conversion").add_argument("job_id")
+    references = commands.add_parser("save-batch-references", help="save notes and pin their native block references")
+    references.add_argument("batch", help="existing folder import batch")
+    references.add_argument("job_ids", nargs="+", metavar="JOB_ID", help="completed .sy conversion jobs in this batch")
+    references.add_argument("--embed-results", type=Path, help="explicit snapshot of results observed in SiYuan")
     blocks = commands.add_parser("blocks", help="list mapped, editable native blocks")
     block = commands.add_parser("block", help="read a native block or update its plain text")
     export = commands.add_parser("export", help="write a native copy to a new file")
@@ -348,8 +627,9 @@ def main(argv=None, *, session=None):
         sub.add_argument("--document", required=True)
     block.add_argument("block_id")
     block.add_argument("--text")
-    export.add_argument("--output", type=Path, required=True)
-    folder.add_argument("--output", type=Path, required=True)
+    for outgoing in (export, folder):
+        outgoing.add_argument("--version", type=int, help="saved document version (default: latest)")
+        outgoing.add_argument("--output", type=Path, required=True)
     args = cli.parse_args(argv)
     if not args.core:
         cli.error("pass --core or set ARCHEAXIS_CORE_BASE")

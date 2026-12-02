@@ -346,13 +346,10 @@ const OPENMAIC_CONTRACT_SCHEMA: &str = "archeaxis.openmaic-scene-projection/v2";
 const OPENMAIC_RENDER_SCHEMA: &str = "archeaxis.openmaic-scene-render/v1";
 const OPENMAIC_CAPABILITY: &str = "course.openmaic.scene-build";
 const OPENMAIC_MAX_FRAME: usize = 256_000;
-/// Scene kinds the direct caller-declared route builds and persists. The
-/// outline-to-scene chains write an `interactive` candidate through the same
-/// writer after the interactive normalize adapter has checked the HTML, so this
-/// list stays the set a caller may post without that stage.
+/// Scene kinds that Core can record with a renderer or an explicit reading boundary.
 const OPENMAIC_SCENE_TYPES: [&str; 2] = ["slide", "quiz"];
 /// Content kinds the scene writer accepts from a Core-built chain frame.
-const OPENMAIC_WRITER_SCENE_TYPES: [&str; 3] = ["slide", "quiz", "interactive"];
+const OPENMAIC_WRITER_SCENE_TYPES: [&str; 4] = ["slide", "quiz", "interactive", "pbl"];
 /// The ordinary interactive widgets both the prompt and normalize adapters admit.
 const OPENMAIC_WIDGET_TYPES: [&str; 5] =
     ["simulation", "diagram", "code", "game", "visualization3d"];
@@ -503,6 +500,26 @@ pub fn openmaic_scene_document_id(create_request_id: &str) -> String {
     format!("doc_req_{}", openmaic_digest(internal_id.as_bytes()))
 }
 
+fn openmaic_structured_diagram(request: &Value) -> bool {
+    let content = &request["content"];
+    let config = &content["widgetConfig"];
+    request["outline"]["type"] == "interactive"
+        && content["widgetType"] == "diagram"
+        && content.get("html").is_none()
+        && config["type"] == "diagram"
+        && config["nodes"].is_array()
+        && config["edges"].is_array()
+}
+
+/// The upstream scene builder requires HTML even when the desktop consumes only
+/// widgetConfig. Supply a fixed shell; callers of this route cannot provide HTML.
+pub fn complete_openmaic_direct_frame(mut request: Value) -> Value {
+    if openmaic_structured_diagram(&request) {
+        request["content"]["html"] = json!("<!doctype html><html><body></body></html>");
+    }
+    request
+}
+
 /// Recognise the contract version and scene kind a request declares, and name what
 /// this offline slice cannot build. `None` means "no explicit version or kind
 /// refusal"; the remaining shape checks still run in [`openmaic_frame`]. A caller
@@ -517,17 +534,25 @@ pub fn openmaic_refusal(request: &Value) -> Option<Value> {
     }
     let outline = request.get("outline")?;
     let kind = outline.get("type").and_then(Value::as_str)?;
-    if !OPENMAIC_SCENE_TYPES.contains(&kind) {
+    if !OPENMAIC_SCENE_TYPES.contains(&kind)
+        && !openmaic_structured_diagram(request)
+        && kind != "pbl"
+    {
         return Some(json!({"reason":"UNSUPPORTED_SCENE","scene_type":kind,
             "supported_scene_types":OPENMAIC_SCENE_TYPES}));
     }
-    let content = request.get("content")?.as_object()?;
-    if let Some(declared) = content.get("schemaVersion")
+    if let Some(declared) = request["content"].get("schemaVersion")
         && declared.as_i64() != Some(1)
     {
         return Some(
             json!({"reason":"UNSUPPORTED_SCENE_VERSION","scene_type":kind,
             "declared":declared,"supported_scene_versions":[1]}),
+        );
+    }
+    if kind == "pbl" && !crate::openmaic_pbl::initial_scene(request) {
+        return Some(
+            json!({"reason":"UNSUPPORTED_PBL_TEMPLATE","scene_type":kind,
+            "supported":"initial data-only projectV2 with no scene actions or runtime progress"}),
         );
     }
     None
@@ -573,6 +598,14 @@ fn openmaic_number(value: &Value, min: f64, max: f64) -> bool {
         .is_some_and(|number| number.is_finite() && (min..=max).contains(&number))
 }
 
+fn openmaic_canvas_geometry(element: &Value) -> bool {
+    openmaic_number(&element["left"], -10_000.0, 10_000.0)
+        && openmaic_number(&element["top"], -10_000.0, 10_000.0)
+        && openmaic_number(&element["width"], 0.01, 10_000.0)
+        && openmaic_number(&element["height"], 0.01, 10_000.0)
+        && openmaic_number(&element["rotate"], -3_600.0, 3_600.0)
+}
+
 /// A slide element the text renderer can actually draw. Anything else is listed
 /// as unsupported so a consumer can refuse the scene instead of drawing a blank.
 fn openmaic_text_element_defect(element: &Value) -> Option<&'static str> {
@@ -597,15 +630,224 @@ fn openmaic_text_element_defect(element: &Value) -> Option<&'static str> {
             return Some("active content is not executed");
         }
     }
-    if !openmaic_number(&element["left"], -10_000.0, 10_000.0)
-        || !openmaic_number(&element["top"], -10_000.0, 10_000.0)
-        || !openmaic_number(&element["width"], 0.01, 10_000.0)
-        || !openmaic_number(&element["height"], 0.01, 10_000.0)
-        || !openmaic_number(&element["rotate"], -3_600.0, 3_600.0)
-    {
+    if !openmaic_canvas_geometry(element) {
         return Some("element needs bounded canvas geometry");
     }
     None
+}
+
+fn openmaic_slide_media_reference(element: &Value) -> Option<crate::object_reference::Reference> {
+    use crate::object_reference::{Reference, validate_shape};
+
+    let fields = [
+        "type",
+        "id",
+        "src",
+        "source_reference",
+        "left",
+        "top",
+        "width",
+        "height",
+        "rotate",
+    ];
+    let supported = match element["type"].as_str() {
+        Some("image") => element.get("fixedRatio").is_none_or(Value::is_boolean),
+        Some("video") => {
+            element["autoplay"] == false && element.get("ext").is_none_or(|value| value == "mp4")
+        }
+        _ => false,
+    };
+    if !supported
+        || !element.as_object()?.keys().all(|key| {
+            fields.contains(&key.as_str())
+                || match element["type"].as_str() {
+                    Some("image") => key == "fixedRatio",
+                    Some("video") => key == "autoplay" || key == "ext",
+                    _ => false,
+                }
+        })
+        || !openmaic_bounded_text(&element["id"], 128)
+        || !openmaic_bounded_text(&element["src"], 256)
+        || !openmaic_canvas_geometry(element)
+    {
+        return None;
+    }
+    let reference: Reference = serde_json::from_value(element["source_reference"].clone()).ok()?;
+    matches!(&reference, Reference::Source { .. }).then_some(())?;
+    validate_shape(&reference).ok()?;
+    Some(reference)
+}
+
+fn openmaic_png_header(bytes: &[u8]) -> bool {
+    if bytes.len() < 33 || !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
+        return false;
+    }
+    let dimension = |offset| {
+        let encoded = [
+            bytes[offset],
+            bytes[offset + 1],
+            bytes[offset + 2],
+            bytes[offset + 3],
+        ];
+        (1..=4096).contains(&u32::from_be_bytes(encoded))
+    };
+    dimension(16) && dimension(20) && bytes[26] == 0 && bytes[27] == 0 && bytes[28] <= 1
+}
+
+fn openmaic_mp4_box(bytes: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
+    let header = bytes.get(..8)?;
+    let size = u32::from_be_bytes(header[..4].try_into().ok()?) as usize;
+    Some((&header[4..], bytes.get(8..size)?, bytes.get(size..)?))
+}
+
+fn openmaic_mp4_video_track(mut bytes: &[u8], path: &[&[u8; 4]]) -> bool {
+    let Some((wanted, remaining)) = path.split_first() else {
+        // hdlr FullBox version/flags and pre_defined precede handler_type.
+        return bytes.get(8..12) == Some(b"vide".as_slice());
+    };
+    while let Some((kind, payload, next)) = openmaic_mp4_box(bytes) {
+        if kind == *wanted && openmaic_mp4_video_track(payload, remaining) {
+            return true;
+        }
+        bytes = next;
+    }
+    false
+}
+
+fn openmaic_mp4_container(mut bytes: &[u8]) -> bool {
+    let mut has_movie = false;
+    let mut has_samples = false;
+    let mut first = true;
+    while !bytes.is_empty() {
+        let Some((kind, payload, next)) = openmaic_mp4_box(bytes) else {
+            return false;
+        };
+        let size = 8 + payload.len();
+        if first {
+            if kind != b"ftyp"
+                || size < 16
+                || size > 1024
+                || size % 4 != 0
+                || !payload[..4]
+                    .chunks_exact(4)
+                    .chain(payload[8..].chunks_exact(4))
+                    .any(|brand| {
+                        matches!(
+                            brand,
+                            b"isom"
+                                | b"iso2"
+                                | b"iso4"
+                                | b"iso5"
+                                | b"iso6"
+                                | b"mp41"
+                                | b"mp42"
+                                | b"avc1"
+                        )
+                    })
+            {
+                return false;
+            }
+            first = false;
+        }
+        has_movie |=
+            kind == b"moov" && openmaic_mp4_video_track(payload, &[b"trak", b"mdia", b"hdlr"]);
+        has_samples |= kind == b"mdat" && size > 8;
+        bytes = next;
+    }
+    has_movie && has_samples
+}
+
+/// A donor `src` remains inert. Only an explicitly attached canonical Source
+/// can supply the bytes, and Core verifies the same immutable binding at publish.
+fn openmaic_check_slide_media(
+    conn: &Connection,
+    request: &Value,
+) -> Result<(), crate::document::Error> {
+    use crate::object_reference::{self, Reference};
+    use archeaxis_store_sqlite::raw_objects;
+
+    if request["outline"]["type"] != "slide" {
+        return Ok(());
+    }
+    let mut media = request["content"]["elements"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|element| element.get("source_reference").is_some());
+    let first = media.next();
+    let mut playback = request["actions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|action| action["type"] == "play_video");
+    if let Some(action) = playback.next() {
+        let target = first
+            .filter(|element| element["type"] == "video")
+            .and_then(|element| element["id"].as_str());
+        if playback.next().is_some()
+            || !target.is_some_and(|id| {
+                crate::openmaic_slide_actions::bound_video_action(action, id)
+                    && request["content"]["elements"]
+                        .as_array()
+                        .is_some_and(|elements| {
+                            elements
+                                .iter()
+                                .filter(|element| element["id"] == id)
+                                .count()
+                                == 1
+                        })
+            })
+        {
+            return Err(openmaic_invalid(
+                "OpenMAIC play_video must target the one bound slide video",
+            ));
+        }
+    }
+    let Some(element) = first else {
+        return Ok(());
+    };
+    if media.next().is_some() {
+        return Err(openmaic_invalid(
+            "only one pinned media element is supported per OpenMAIC slide",
+        ));
+    }
+    let Some(reference) = openmaic_slide_media_reference(element) else {
+        return Err(openmaic_invalid(
+            "invalid OpenMAIC slide media reference or geometry",
+        ));
+    };
+    let Reference::Source { sha256, .. } = &reference else {
+        return Err(openmaic_invalid(
+            "OpenMAIC slide media must reference a Source",
+        ));
+    };
+    let source = object_reference::resolve(conn, &reference)
+        .map_err(|_| openmaic_invalid("OpenMAIC slide media Source does not match"))?;
+    if element["type"] == "video"
+        && !source["title"]
+            .as_str()
+            .and_then(|name| name.rsplit_once('.'))
+            .is_some_and(|(_, ext)| {
+                ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("m4v")
+            })
+    {
+        return Err(openmaic_invalid(
+            "OpenMAIC slide video Source must be registered as video/mp4",
+        ));
+    }
+    let bytes = raw_objects::read_bounded(conn, sha256, 8 * 1024 * 1024).map_err(|_| {
+        openmaic_invalid("OpenMAIC slide media CAS is unavailable or out of bounds")
+    })?;
+    if !(if element["type"] == "image" {
+        openmaic_png_header(&bytes)
+    } else {
+        openmaic_mp4_container(&bytes)
+    }) {
+        return Err(openmaic_invalid(
+            "OpenMAIC slide media does not match its bounded PNG or MP4 format",
+        ));
+    }
+    Ok(())
 }
 
 fn openmaic_question_defect(question: &Value) -> Option<&'static str> {
@@ -670,8 +912,21 @@ pub fn openmaic_render_contract(scene: &Value) -> Value {
                 .map(Vec::as_slice)
                 .unwrap_or_default();
             elements = list.len();
+            let mut media = false;
             for (index, element) in list.iter().enumerate() {
-                if let Some(reason) = openmaic_text_element_defect(element) {
+                let defect = if matches!(element["type"].as_str(), Some("image" | "video"))
+                    && element.get("source_reference").is_some()
+                {
+                    if media || openmaic_slide_media_reference(element).is_none() {
+                        Some("media needs one valid local Source reference and bounded geometry")
+                    } else {
+                        media = true;
+                        None
+                    }
+                } else {
+                    openmaic_text_element_defect(element)
+                };
+                if let Some(reason) = defect {
                     unsupported.push(
                         json!({"path":format!("content.canvas.elements[{index}]"),"reason":reason}),
                     );
@@ -685,7 +940,11 @@ pub fn openmaic_render_contract(scene: &Value) -> Value {
                     json!({"path":"content.canvas.animations","reason":"animation is not played"}),
                 );
             }
-            "openmaic-canvas-text"
+            if media {
+                "openmaic-canvas-static"
+            } else {
+                "openmaic-canvas-text"
+            }
         }
         "quiz" => {
             let list = scene["content"]["questions"]
@@ -730,6 +989,11 @@ pub fn openmaic_render_contract(scene: &Value) -> Value {
             }
             unsupported.push(json!({"path":"content.html",
                 "reason":"interactive HTML is neither executed nor served by this backend"}));
+            ""
+        }
+        "pbl" => {
+            unsupported.push(json!({"path":"content.projectV2",
+                "reason":"PBL template data is retained for external practice; the donor runtime is not executed"}));
             ""
         }
         _ => {
@@ -811,8 +1075,8 @@ fn openmaic_frame(
     {
         return Err(openmaic_invalid("invalid OpenMAIC outline or content"));
     }
-    // Only the scene kinds the chains can build are stored. An interactive frame
-    // reaches this writer only after Core's normalize adapter admitted its HTML.
+    // Interactive frames here carry either the fixed shell of a structured
+    // diagram request or HTML admitted by Core's generation normalize adapter.
     // The request is retained in full, including fields the upstream scene
     // projection does not carry.
     let valid_content = match outline["type"].as_str() {
@@ -829,6 +1093,7 @@ fn openmaic_frame(
                 .as_str()
                 .is_some_and(|widget| OPENMAIC_WIDGET_TYPES.contains(&widget))
         }
+        Some("pbl") => crate::openmaic_pbl::initial_scene(request),
         _ => false,
     };
     if !valid_content
@@ -919,6 +1184,7 @@ fn openmaic_check_result(
                 && scene["content"]["widgetType"] == request["content"]["widgetType"]
                 && scene["content"]["widgetConfig"] == request["content"]["widgetConfig"]
         }
+        Some("pbl") => scene["content"]["projectV2"] == request["content"]["projectV2"],
         _ => false,
     };
     if !content_matches {
@@ -1186,6 +1452,7 @@ fn prepare_openmaic_scene_mode(
         return Ok(OpenMaicPreparation::Existing(receipt));
     }
     openmaic_material_current(&tx, &material)?;
+    openmaic_check_slide_media(&tx, request)?;
     let restore_epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(&tx)?;
     // Existing Core UI-state identity is also the workspace identity used by
     // other long-lived operations. Initialize it once for a fresh workspace.
@@ -1273,6 +1540,7 @@ pub fn commit_openmaic_scene_with(
         tx.commit()?;
         return Ok(existing);
     }
+    openmaic_check_slide_media(&tx, request)?;
     let outline_title = request["outline"]["title"]
         .as_str()
         .ok_or(openmaic_invalid("OpenMAIC title missing"))?;

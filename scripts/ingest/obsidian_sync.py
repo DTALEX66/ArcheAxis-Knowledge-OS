@@ -221,6 +221,13 @@ def changed_block(previous, text):
     if len(previous) == 1:
         old = previous[0]
         if old["type"] == "paragraph":
+            old_attrs = old.get("attrs", {})
+            if old_attrs.get("obsidian_block_suffix"):
+                blocks, fragments = vault.named_paragraphs(text)
+                if len(blocks) == 1 and old_attrs.get("block_id") in fragments.values():
+                    block = blocks[0]
+                    return {**block, "attrs": {**old_attrs, **block["attrs"]}}
+                return vault.literal_paragraph(text)
             node = dict(old)
             prefix = vault._markdown({"content": previous})
             if prefix and text.startswith(prefix):
@@ -240,9 +247,12 @@ def changed_block(previous, text):
 def updated_editor(editor, text, raw_source):
     """Keep untouched blocks, their identities, and unrelated document attributes when importing an edit."""
     attrs = {**editor.get("attrs", {}), "obsidian_sync_source": raw_source}
+    blocks = editor["content"]
+    if "\r\n" in text and "\n" not in text.replace("\r\n", "") and any(
+            block.get("attrs", {}).get("obsidian_block_suffix") for block in blocks):
+        text = text.replace("\r\n", "\n")
     if vault._markdown(editor) == text:
         return {**editor, "attrs": attrs}
-    blocks = editor["content"]
     before, after = [], []
     first, last = 0, len(blocks)
     while first < last:
@@ -334,7 +344,7 @@ def external_add(call, state, name, data, role):
         except UnicodeDecodeError:
             text = None
         if text is not None:
-            doc = vault._save_note(call, blob, name, text, state["batch_id"])
+            doc = vault._save_note(call, blob, name, text, state["batch_id"], project_blocks=True)
     return {"origin": blob, "blob": blob, "common": blob["sha256"],
             "doc": doc["document_id"] if doc else None, "version": doc["version"] if doc else None}
 
@@ -347,9 +357,16 @@ def observed_bytes(path, expected):
     return data if vault.digest(data) == expected else None
 
 
-def reconcile_file(call, root, directory, batch, name, row, external, version, previous, resolution):
+def conflict_id(root, connection, name, snapshot):
+    scope = [os.path.normcase(root), *connection, name]
+    data = json.dumps([scope, snapshot], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return vault.digest(data.encode("utf-8"))
+
+
+def reconcile_file(call, root, directory, connection, name, row, external, version, previous, resolution):
     """Compare both sides with the last common bytes, then apply at most one direction."""
     path = member_path(root, name)
+    batch = connection[2]
     common, doc_id = row["common"], row["doc"]
     doc = body = raw = None
     local = common
@@ -358,7 +375,7 @@ def reconcile_file(call, root, directory, batch, name, row, external, version, p
         version = doc["version"]
         body = rendered(call, row, doc)
         local = vault.digest(body)
-    if external == local:
+    if external == local and resolution is None:
         action = "converged" if common != local or row.get("detached") else "unchanged"
         if common != local and external is not None:
             raw = observed_bytes(path, external)
@@ -374,19 +391,23 @@ def reconcile_file(call, root, directory, batch, name, row, external, version, p
         if raw is None:
             return {"action": "retry"}
 
-    conflict = ((local != common and external != common) or bool(previous.get("reason"))
-                or (external is None and row.get("detached") and local != common))
+    conflict = external != local and ((local != common and external != common) or bool(previous.get("reason"))
+                                     or (external is None and row.get("detached") and local != common))
     take_vault = local == common
     conflict_info = {"common_sha256": common, "vault_sha256": external, "aaos_sha256": local,
                      "document_id": doc_id, "version": version}
     if conflict:
-        observed = (previous.get("vault_sha256"), previous.get("aaos_sha256"), previous.get("version"))
-        if resolution is None or observed != (external, local, version):
+        current_id = conflict_id(root, connection, name, conflict_info)
+        if resolution is None or resolution[1] != current_id or previous.get("conflict_id") != current_id:
             kept = previous.get("vault_source") if previous.get("vault_sha256") == external else None
             blob = (kept or source(call, batch, name, raw)) if raw is not None else None
-            return {"action": "conflict", **conflict_info, "vault_source": blob,
+            return {"action": "conflict", **conflict_info, "vault_source": blob, "conflict_id": current_id,
+                    **({"resolution_status": "stale"} if resolution is not None else {}),
                     **({"reason": previous["reason"]} if "reason" in previous else {})}
-        take_vault = resolution == "vault"
+        take_vault = resolution[0] == "vault"
+    elif resolution is not None:
+        return {"action": "retry", "reason": "the selected conflict changed; run sync to review the current file"}
+
     if take_vault and external is None:
         action = "unchanged" if row.get("detached") else "removed_from_vault"
         row.update(detached=True, common=local, version=version)
@@ -407,6 +428,7 @@ def reconcile_file(call, root, directory, batch, name, row, external, version, p
                     if exc.status not in {400, 413, 422}:
                         raise
                 return {"action": "conflict", **conflict_info, "vault_source": blob,
+                        "conflict_id": conflict_id(root, connection, name, conflict_info),
                         "reason": "original bytes retained; " + str(exc)[:220]}
         elif PurePosixPath(name).suffix.casefold() in {".md", ".markdown"}:
             # A formerly source-only note can become editable when its encoding or size changes.
@@ -435,7 +457,7 @@ def reconcile_file(call, root, directory, batch, name, row, external, version, p
 
 def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None):
     resolutions, additions = resolutions or {}, additions or {}
-    if any(side not in {"vault", "aaos"} for side in resolutions.values()):
+    if any(side not in {"vault", "aaos"} for side, _ in resolutions.values()):
         raise ValueError("choose vault or aaos for each conflict")
     root = source_folder(root)
     identity = call("GET", vault.BATCHES + "?limit=1")
@@ -455,6 +477,7 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
         if (state["schema"] != SCHEMA or (receipt is not None and receipt["batch_id"] != batch)
                 or any(state[key] != identity[key] for key in ("workspace_id", "restore_epoch"))):
             raise ValueError("the connected Vault and the current workspace or restore epoch differ")
+        connection = (identity["workspace_id"], identity["restore_epoch"], batch)
         if fresh:
             for name in state["files"]:
                 member_path(root, name)
@@ -497,7 +520,7 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
             doc_id = row["doc"]
             version = summaries[doc_id]["version"] if doc_id else None
             try:
-                change = reconcile_file(call, root, directory, batch, name, row, external, version,
+                change = reconcile_file(call, root, directory, connection, name, row, external, version,
                                         state["conflicts"].get(name, {}), resolutions.get(name))
             except vault.UnsupportedMarkdownError as exc:
                 issues[name] = {"document_id": doc_id, "version": version, "reason": str(exc)}
@@ -511,6 +534,8 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                 conflicts[name] = change
             elif action == "retry":
                 retry.append(name)
+                if "reason" in change:
+                    issues[name] = {"document_id": doc_id, "version": version, "reason": change["reason"]}
                 if change.get("intervening_source"):
                     actions.append({"action": "intervening_file_change", **change})
             else:

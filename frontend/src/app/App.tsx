@@ -1,4 +1,4 @@
-import { CoreWorkingStateSession, type WorkingRead } from "../presentation/coreWorkingState";
+import { CoreWorkingStateSession, teachingDraftNeedsProtection, type WorkingRead } from "../presentation/coreWorkingState";
 import { CoreWorkingStateProvider, useCoreWorkingState } from "../presentation/useCoreWorkingState";
 import {CompanionSessionProvider} from "../companion/CompanionSessionProvider";
 import {ConversationPanel} from "../components/ConversationPanel";
@@ -39,6 +39,7 @@ import { EFFECTIVE_NAVIGATION_ENTRIES, resolveNavigationHash } from "../presenta
 import {
   enterRecoverySafeMode,
   getRecoveryStatus,
+  waitForCoreExit,
   getStatus,
   resetRuntimeClient,
   restoreRecoveryBackup,
@@ -103,6 +104,7 @@ function AppBody() {
   const [openedDocumentId,setOpenedDocumentId] = useState<string|undefined>();
   const [activeDockPanelId,setActiveDockPanelId] = useState<string>();
   const [dockNavigationRevision,setDockNavigationRevision] = useState(0);
+  const [railKeyboardPage, setRailKeyboardPage] = useState<string | null>(null);
   const requestDockNavigation = useCallback(() => {setActiveDockPanelId(undefined);setDockNavigationRevision(value=>value+1);},[]);
   const [initialLearningItemKey, setInitialLearningItemKey] = useState<string|undefined>();
   const composing = useRef(false);
@@ -296,6 +298,7 @@ function AppBody() {
     if (restoringRef.current || recoveryBarrier.current || composing.current) return false;
     if (draftDirty.current && !window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？")) return false;
     requestDockNavigation();
+    setRailKeyboardPage(null);
     setNavigationOpen(false);
     setUiPageId(id === "workspace" ? "01" : undefined);
     setActiveSpace(id);
@@ -310,11 +313,12 @@ function AppBody() {
     return true;
   }, [learningFocus, workspaceRestoring]);
 
-  const openPage = useCallback((id:string) => {
+  const openPage = useCallback((id:string, keepRailFocus = false) => {
     const page=findUiPage(id);
     if (!page || restoringRef.current || recoveryBarrier.current || composing.current) return false;
     if (uiPageId === id && activeSpace === page.space && !selectedCapabilityId) {
       requestDockNavigation();
+      setRailKeyboardPage(keepRailFocus ? id : null);
       setNavigationOpen(false);
       const hash=`#page=${encodeURIComponent(id)}`;
       if(window.location.hash!==hash) window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
@@ -328,6 +332,7 @@ function AppBody() {
       activeSpace === "ai-assets" && page.space === "ai-assets" && !selectedCapabilityId;
     if (retainedAiJourney) {setNavigationOpen(false);requestDockNavigation();}
     else if (!navigate(page.space)) return false;
+    setRailKeyboardPage(keepRailFocus ? id : null);
     setUiPageId(id);
     const hash=`#page=${encodeURIComponent(id)}`;
     window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
@@ -342,6 +347,7 @@ function AppBody() {
     const same=uiPageId===page.id&&activeSpace===target.spaceId&&selectedCapabilityId===capability&&(!reader||openedDocumentId===target.initialDocumentId);
     const retainedAiJourney=uiPageId!==undefined&&["13","14","22"].includes(uiPageId)&&["13","14","22"].includes(page.id)&&activeSpace==="ai-assets"&&target.spaceId==="ai-assets"&&!selectedCapabilityId&&!capability;
     if(!same&&!retainedAiJourney&&draftDirty.current&&!window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？"))return false;
+    setRailKeyboardPage(null);
     // Dock 已完成激活；这里只采纳显示状态，保留完整对象面板身份，不发送打开请求。
     setActiveDockPanelId(target.panelId);setUiPageId(page.id);setActiveSpace(target.spaceId);setSelectedCapabilityId(capability);
     if(reader)setOpenedDocumentId(target.initialDocumentId);
@@ -401,6 +407,7 @@ function AppBody() {
       if(target.spaceId!=="learning"&&learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
       navigationHash.current = window.location.hash;
       requestDockNavigation();
+      setRailKeyboardPage(null);
       setUiPageId(target.capabilityId ? "18" : target.pageId);
       setActiveSpace(target.spaceId);
       setSelectedCapabilityId(target.capabilityId);
@@ -646,6 +653,20 @@ function AppBody() {
       schedule();
     };
 
+    // The native snapshot arrives without enumerating backups. Show the
+    // interruption first, then populate backup choices for this recovery epoch.
+    void (async () => {
+      try {
+        const status = await waitForCoreExit();
+        if (!loopIsCurrent() || isRecoveryReady(status)) return;
+        const claim = claimRecovery(status, false);
+        if (!claim) return;
+        const detail = await getRecoveryStatus();
+        if (recoveryIsCurrent(claim)) setRecoveryStatus(detail);
+      } catch {
+        // Older hosts and unavailable wait handles retain the authenticated timer.
+      }
+    })();
     schedule();
     return () => {
       if (liveness.current.timeout !== null) {
@@ -782,7 +803,7 @@ function AppBody() {
     if(!desktop)return;
     // Scene CAS status also includes page/opened-object bookkeeping. Only actual
     // content drafts or a frozen create request own the content navigation guard.
-    const dirty=Object.keys(working.state.teaching_drafts??{}).length>0||Object.keys(working.state.drafts).length>0||Boolean(working.state.pending_original)||Object.keys(working.state.pending_jobs??{}).length>0||Object.keys(working.state.pending_reviews??{}).length>0||Object.keys(working.state.learning_drafts??{}).length>0||Object.keys(working.state.pending_machine??{}).length>0;
+    const dirty=Object.values(working.state.teaching_drafts??{}).some(teachingDraftNeedsProtection)||Object.keys(working.state.drafts).length>0||Boolean(working.state.pending_original)||Object.keys(working.state.pending_jobs??{}).length>0||Object.keys(working.state.pending_reviews??{}).length>0||Object.keys(working.state.learning_drafts??{}).length>0||Object.keys(working.state.pending_machine??{}).length>0;
     if(dirty)draftOwners.current.add("core-working-state");else draftOwners.current.delete("core-working-state");
     draftDirty.current=draftOwners.current.size>0;setUnsavedDrafts(draftDirty.current);
   },[desktop,working.state,working.status,workspaceEpoch]);
@@ -883,7 +904,7 @@ function AppBody() {
         <div className="fusion-brand"><img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} /></div>
         <div className="fusion-location" aria-label="当前工作位置">个人工作区 <span aria-hidden="true">/</span> {findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</div>
         {!learningFocus && <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={toggleCompanion}><AaosIcon name="HumanAi" size={17} /></button>}
-        {!learningFocus && <button type="button" className="fusion-help" onClick={requestFirstUseGuide}>使用引导</button>}
+        {!learningFocus && <button type="button" data-fusion-help="" onClick={requestFirstUseGuide}>使用引导</button>}
       <StatusBar
         key={desktopReady ? "connected-tools" : "unavailable-tools"}
         activeSpace={activeSpace}
@@ -921,11 +942,11 @@ function AppBody() {
 
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
-          {contentEntered?(desktop?<DockWorkspace activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):<p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+          {contentEntered?(desktop?<DockWorkspace activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):<p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
         {referenceVisible && <div className="fusion-reference"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); closeReference(); } }}>
-          {showResearchPreview ? <section aria-label="研究原件预览"><div className="fusion-panel-bar"><strong>资料对照</strong><button type="button" aria-label="关闭相关资料" onClick={closeReference}>收起 <span aria-hidden="true">›</span></button></div><div className="fusion-reference-content" ref={setResearchMaterialsHost} /></section> : <Inspector target={inspectionTarget} onClose={closeReference} />}
+          {showResearchPreview ? <section aria-label="研究原件预览"><div className="fusion-panel-bar"><strong>资料对照</strong><button type="button" aria-label="关闭相关资料" onClick={closeReference}>收起 <span aria-hidden="true">›</span></button></div><div ref={setResearchMaterialsHost} /></section> : <Inspector target={inspectionTarget} onClose={closeReference} />}
         </div>}
         {contentEntered && <aside className="fusion-reference fusion-companion" ref={companionPanel} tabIndex={-1} hidden={!companionVisible} aria-label="伴学会话"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); toggleCompanion(); } }}>

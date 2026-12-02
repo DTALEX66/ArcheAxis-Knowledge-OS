@@ -2,6 +2,8 @@
   max-height: min(45vh, 360px);
   overflow: auto;
   overflow-anchor: none;
+  /* Keep native wheel scrolling on the compositor between row updates. */
+  will-change: transform;
 }
 
 .knowledge-ledger-list {

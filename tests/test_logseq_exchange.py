@@ -3,11 +3,53 @@
 import codecs
 from copy import deepcopy
 
+import pytest
+
+from scripts.ingest import logseq_exchange
+
 from scripts.ingest.logseq_exchange import relation_target
 from scripts.ingest.logseq_outline import references, split_outline, write_outline
 
 
 BLOCK = "60ab6f5b-4bdc-4ef0-a0f8-6cad9dcad2b2"
+
+
+def test_file_graph_property_query_joins_saved_block_and_explains_coverage(monkeypatch):
+    raw = b"type:: book\n- Book\n  type:: [[book]]\n- Other block\n"
+    nodes = [
+        (["Property_Drawer", [["type", "book", []]]], len(b"type:: book\n")),
+        (["Heading", {"level": 1}], len(b"- Book\n")),
+        (["Property_Drawer", [["type", "[[book]]", []]]], len(b"  type:: [[book]]\n")),
+        (["Heading", {"level": 1}], len(b"- Other block\n")),
+    ]
+    ast, offset = [], 0
+    for node, width in nodes:
+        ast.append((node, {"start_pos": offset, "end_pos": offset + width}))
+        offset += width
+    ordinary, _, _ = split_outline(raw, ast, "Markdown")
+    assert "logseq_properties" not in ordinary[1]["attrs"]
+    doc = {"document_id": "doc", "version": 2, "content_sha256": "b" * 64, "editor_json": {"content": ordinary}}
+    graph = {"members": {
+        "pages/Books.md": {"document_id": "doc", "source_id": "source", "sha256": "a" * 64},
+        "pages/Unprojected.org": {},
+        "assets/Reference.png": {},
+    }}
+    monkeypatch.setattr(logseq_exchange, "page_snapshot", lambda call, graph, name: (doc, doc))
+    monkeypatch.setattr(logseq_exchange, "original_bytes", lambda call, source, sha: raw)
+    result = logseq_exchange.query_graph(None, graph, "(property type book)", lambda data, fmt:
+        split_outline(data, ast, fmt, include_properties=True))
+    assert result["pages_checked"] == 1
+    assert result["pages_skipped"] == [{"path": "pages/Unprojected.org", "reason": "no saved page projection"}]
+    assert not result["complete"]
+    assert result["match_count"] == 1
+    assert result["matches"] == [{
+        "path": "pages/Books.md", "document_id": "doc", "version": 2, "content_sha256": "b" * 64,
+        "source_revision": "a" * 64, "block_id": ordinary[1]["attrs"]["block_id"],
+        "native_id": None, "property_value": "[[book]]",
+    }]
+    with pytest.raises(ValueError, match="supported Logseq file query"):
+        logseq_exchange.property_query("(and (property type book))")
+
 
 
 def test_utf8_positions_preserve_bom_drawer_hierarchy_and_crlf_on_edit():

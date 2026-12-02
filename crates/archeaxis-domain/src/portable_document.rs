@@ -128,6 +128,21 @@ fn research_quote(material: &Value) -> Option<Value> {
         "source_id":material["reference"]["source_id"],"citation":citation})
     })
 }
+
+fn attach_pdf_position(conn: &Connection, quote: &mut Value) -> Result<(), Error> {
+    let citation = &quote["citation"];
+    if let Some(anchor_id) = citation["anchor_id"].as_str()
+        && let Some((source_id, revision, position)) = crate::anchor::get_anchor(conn, anchor_id)?
+        && quote["source_id"] == source_id
+        && citation["source_sha256"] == revision
+        && citation["anchor_position_sha256"] == hash(position.as_bytes())
+        && let Ok(locator) = serde_json::from_str::<Value>(&position)
+        && locator["type"] == "pdf_line"
+    {
+        quote["pdf_line_position"] = json!(position);
+    }
+    Ok(())
+}
 /// Only the declared historical citation shape grants a source dependency.
 /// Unknown historical metadata stays opaque and cannot request local CAS bytes.
 fn historical_refs(
@@ -152,6 +167,19 @@ fn historical_refs(
             || citation["read_snapshot_sha256"] != digest
         {
             return Err(bad("historical source snapshot identity invalid"));
+        }
+        if let Some(position) = anchor.get("pdf_line_position") {
+            let raw = position
+                .as_str()
+                .ok_or(bad("invalid historical PDF position"))?;
+            let locator: Value =
+                serde_json::from_str(raw).map_err(|_| bad("invalid historical PDF position"))?;
+            if locator["type"] != "pdf_line"
+                || citation["anchor_position_sha256"] != hash(raw.as_bytes())
+                || locator["checksum"] != citation["quote_sha256"]
+            {
+                return Err(bad("historical PDF position differs from its quote"));
+            }
         }
         if references
             .insert(id.to_owned(), digest.to_owned())
@@ -371,7 +399,15 @@ fn read_object(
 }
 
 pub fn export(conn: &Connection, id: &str) -> Result<Package, Error> {
-    let snapshot = document::read(conn, id, None)?;
+    export_version(conn, id, None)
+}
+
+pub fn export_version(
+    conn: &Connection,
+    id: &str,
+    requested: Option<i64>,
+) -> Result<Package, Error> {
+    let snapshot = document::read(conn, id, requested)?;
     let mut historical_anchors = if let Some(source) = snapshot["source_id"].as_str() {
         let mut stmt=conn.prepare("SELECT anchor_id,source_revision,position FROM anchors WHERE source_id=?1 ORDER BY anchor_id LIMIT 5001")?;
         let rows=stmt.query_map([source],|r| Ok(json!({"anchor_id":r.get::<_,String>(0)?,"source_revision":r.get::<_,String>(1)?,"position":r.get::<_,String>(2)?})))?.collect::<Result<Vec<_>,_>>()?;
@@ -385,7 +421,10 @@ pub fn export(conn: &Connection, id: &str) -> Result<Package, Error> {
     if let Some(materials) =
         snapshot["editor_json"]["attrs"]["archeaxis_research"]["materials"].as_array()
     {
-        historical_anchors.extend(materials.iter().filter_map(research_quote));
+        for mut quote in materials.iter().filter_map(research_quote) {
+            attach_pdf_position(conn, &mut quote)?;
+            historical_anchors.push(quote);
+        }
     }
     // Imported locations remain historical. Carry them through subsequent
     // exchanges without promoting them to this workspace's active anchors.
@@ -677,7 +716,11 @@ pub fn import(
                 // Preserve the complete quote in the import receipt, without
                 // minting a current Core anchor or losing its original identity.
                 if let Some(quote) = research_quote(material) {
-                    if !package.historical_anchors.contains(&quote) {
+                    if !package.historical_anchors.iter().any(|other| {
+                        ["kind", "material_id", "source_id", "citation"]
+                            .iter()
+                            .all(|key| other[*key] == quote[*key])
+                    }) {
                         package.historical_anchors.push(quote);
                     }
                     material

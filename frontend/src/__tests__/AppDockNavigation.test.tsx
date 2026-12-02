@@ -26,7 +26,14 @@ beforeEach(()=>{
  window.history.replaceState(null,"","#page=01");
  read={schema:"archeaxis.ui-working-state/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:0,state:{drafts:{},opened_documents:[],active_document:null,page_id:"01",pending_original:null},draft_digests:{},pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
  bridge.call.mockReset();bridge.call.mockImplementation(async(op:string,p:{body?:{state:WorkingState}}={})=>{if(op==="ui_state_read")return structuredClone(read);if(op==="ui_state_write"){read={...read,state_revision:read.state_revision+1,state:structuredClone(p.body!.state)};return structuredClone(read);}return {};});
- const layout=new Promise(resolve=>{resolveLayout=resolve;});window.__TAURI__={core:{invoke:vi.fn().mockReturnValue(layout)}};
+ const layout=new Promise(resolve=>{resolveLayout=resolve;});
+ const coreExit=new Promise<never>(()=>{});
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+   if(command==="wait_for_core_exit")return coreExit;
+   const request=args?.request as {operation?:string}|undefined;
+   if(command==="core_command"&&request?.operation==="layout_read")return layout;
+   throw new Error(`Unexpected native command: ${command} (${request?.operation??""})`);
+ }}};
 });
 afterEach(()=>{delete window.__TAURI__;vi.unstubAllGlobals();vi.restoreAllMocks();window.history.replaceState(null,"","#page=01");});
 async function start(hydrate=true){const view=render(<App/>);await waitFor(()=>expect(screen.getByLabelText("draft-01")).toBeVisible());if(hydrate){await act(async()=>resolveLayout(layoutReply()));await waitFor(()=>expect(screen.getByLabelText("draft-01")).toBeVisible());}return view;}

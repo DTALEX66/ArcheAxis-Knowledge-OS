@@ -81,7 +81,7 @@ def descriptor(raw):
     return fields
 
 
-def read_members(raw):
+def read_members(raw, *, member_key=None):
     if not 0 < len(raw) <= LIMIT_ZIP:
         raise ValueError("select a Confluence ZIP up to 32 MiB")
     with ZipFile(BytesIO(raw)) as archive:
@@ -92,6 +92,8 @@ def read_members(raw):
         keys = set()
         for item in infos:
             name = item.filename.removesuffix("/")
+            if member_key is not None:
+                name = member_key(name)
             parts = name.split("/")
             if (any(part in {"", ".", ".."} for part in parts) or re.search(r"[\x00-\x1f\\]", name)
                     or len(name.encode("utf-8")) > 512 or name.casefold() in keys

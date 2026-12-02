@@ -2,15 +2,13 @@
 
 ## 当前状态读取方式
 
-先读根[PROJECT_CURRENT.md当前入口](PROJECT_CURRENT.md)，再读其所指AUTHORITY、产品身份、唯一闭环和活动指针；相关历史原文随后沿[统一归档对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)定位。PROJECT_CURRENT只是薄入口，不能另定产品真值、任务队列或实时进度；新的决定、实现或验收变化须同步规范、活动指针、根入口与唯一执行记录，并运行现有文档门禁。
+接手从根[PROJECT_CURRENT.md 当前入口](PROJECT_CURRENT.md)开始。涉及项目定位、定义、闭环或范围时，完整读取[AUTHORITY 第 0 节](AUTHORITY.md#0-当前定位定义与最近决定)及其所指产品身份和唯一闭环。日常任务按实际涉及的合同、源码与证据读取。原话和历史包按问题查[历史来源对照](docs/history/owner-dialogue-20261101-current-goals/README.md)及[统一归档对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)，保留现有历史和原件。
 
-接手或核对项目定位、描述、定义、闭环与范围时，先完整读取根[项目总纲与权威总入口第0节](AUTHORITY.md#0-当前定位定义与最近决定)及其所指产品身份/唯一闭环，再沿活动指针接续；最近对话与包内定义统一查[近两日来源总对照](docs/history/owner-dialogue-20261101-current-goals/README.md)。不得用旧会话摘要、历史包标题或关键词命中代替现行规范。新的Owner定义须同步唯一规范、总入口、活动指针、决定/替代关系及来源，不能只追加分散交接。
+当前执行先读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `owner_scope_current` 所选决定和 `execution_control` 对应条目，再沿 `active_progress` 查已有验收与下一步。涉及权限恢复、额度或监控的操作，才核对应实时条件。有日期的记录按其日期和替代关系解释，OpenViking 用于定位原话，产品结论以现行规范与实际证据为准。
 
-当前授权范围、执行控制、权限检查、监控状态和实际进度，读取[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)及其指向的[Owner决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md)、[当前交接](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)和唯一执行记录。分别核对 `owner_scope_current`、`execution_control`、`execution_control.permission_recovery_current`、`execution_control.allowance_guard` 与 `active_progress`，入口不维护第二份可变状态。
+实际实现和验收只写唯一执行记录。Owner 更改定义时更新相应规范、决定、替代关系和来源，入口或指针仅在导航或所选决定变化时更新。执行授权和状态变更写活动指针。改动规范、来源、执行指针或导航时跑现有文档门禁。无需为日常进度在四处重复维护状态。
 
-历史恢复、暂停和权限事件只说明对应时点，不自行产生当前授权或完成结论；权限恢复不等于产品完成，监控暂停不等于产品暂停，归档完成不等于后继开发已执行。冲突按既有替代账本解析，证据不足标为未确认。Markdown链接只是导航，Agent须按任务实际读取目标；客户端全文加载由其原生导入机制负责。
-
-日常状态、定位和任务检索先限于活动指针、现行规范、当前源码及选定来源，不把全量历史文档作为默认搜索范围。Owner要求保留2026-10及之后历史、清理更早记录；归档前需分辨现行合同/程序消费者并保全原字节。默认文本搜索的`.ignore`隔离历史树和原文副本，明确需要旧日期/证据时才指定精确路径并覆盖ignore；`git grep`须显式限制当前目录，历史索引不当现行事实。
+按用户目标、实际权限和当前技术依赖确定验收范围。复用候选及等价证据，只补未覆盖、失败或受改动影响的操作。可逆日常工作直接推进。容量、发布、真实库写入、Green、批量删除等按对应操作的既有边界核实，影响单项时记录原因并继续独立工作。未经 Owner 选中的旧测试组合、清单和治理任务只用于按需参考。
 
 旧文件身份先查[项目路由登记](docs/current/AAOS-AUTHORITY-ROUTES.json)；Owner历史来源查[冻结对话摘录与映射](docs/history/owner-dialogue-20261019/README.md)。登记与摘录用于核实来源，不另授权执行。
 

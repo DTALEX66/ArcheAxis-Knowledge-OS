@@ -44,6 +44,7 @@ export type JobAdmissionRefusal = {
 export class ApiError extends Error {
   /** Finite public reason only; never retain the provider response or prompt. */
   public deeptutorReason?: "question_turn_execution_outcome_unresolved" | "question_turn_request_id_conflict";
+  public deeptutorImportRejected?: true;
   constructor(
     public status: number,
     message: string,

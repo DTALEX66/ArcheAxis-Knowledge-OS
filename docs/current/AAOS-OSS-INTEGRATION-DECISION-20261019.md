@@ -510,3 +510,9 @@ Owner明确：“两个项目先全量吸收进来，全量融入进来”。这
 <a id="owner-vector-brand-20261128"></a>
 
 决定 `OWNER-VECTOR-BRAND-20261128`（SUP-038）。Owner 指定「矢量LOGO」目录是最新品牌来源。正式融合工作区的标题栏使用该目录中的完整横版母版。原文件身份、主题渲染和可读名称归[命名契约的现行品牌矢量源](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)。此前 PNG 及对应截图随原构建留档。新版窗口验收归唯一执行记录。
+
+## 三十四、澄清首版窗口适配范围（2026-11-30）
+
+<a id="owner-window-fit-20261130"></a>
+
+Owner 在本次会话澄清「这条是我最开始说的适配窗口缩放，我从来没提过双屏的开发」。原要求见[活动指针 `native_window_policy.latest_owner_clarification`](AAOS-ACTIVE-EXECUTION.json)，可在 OpenViking 项目记录 `2026/10/28/窗口适配方案修正.md` 复核。SUP-039 纠正此前将 AXW-UI-804 的混合双屏组合当作首版阻塞的执行解释。按[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则)验收应用窗口适配，双屏预检作为[历史观察](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-native-display-scope)保留。

@@ -5124,6 +5124,42 @@ Owner 在对话中确认了无配对正文的 AppleDouble 成员应在本样本�
 
 另一个双成员 ZIP 使用逐项布尔字段表达“能否判断”和“判断值”。正式 R8 一次答对真 `.DS_Store` 与无配对 AppleDouble 的保全方式，并对 ZIP 无法证实的删除原因弃答。3 项判断和 6 个字段符合事前冻结标准。模型实际收到 v6 规则和经审核的 C 个案，回答、评分、来源和授权在冷重开后可读。回执 `station-boolean-transfer-1128/artifacts/j4-station-booleans.json`，SHA-256 `390c00b0c97e90fc6e8c59a2bfd222752923ac224480a4bf5b35c6cf5bbb4704`。3/3 限于这一新题，先前实测保留原评价。
 
+<a id="j4-scoped-correction-retention"></a>
+
+### 原题六项纠错复测（J4）
+
+隔离复制同一合成博物馆档案工作库，经正式知识审查流程创建 C 个案的后继。后继分别呈现已采用的 v6 通用规则与 Owner 已确认的 C 个案原文，记录 Codex 为隔离工程复核人。正式准备阶段冻结同题、同输出结构、六项原量规 `32e14017` 和仅该样本的本地复测授权，派发数为 0。首次准备读取了无关深层路径而退出，正式准备只绑定实际机器路由。当前 Core `98c018a1`、LM Studio SDK 2.0.0 和正式 `fast-local` 使用与当前累计包相同的 902 个路由成员。[加载回执](../../.project-local/runs/be268a2d33/j4-retention-fast-local-load-1201/artifacts/lm-studio-profile/413dfe2a33794949a488b805e81c023e/load.json) · [冻结准备](../../.project-local/runs/be268a2d33/j4-correction-retention-prepare-r2-1201/artifacts/prepared.json)
+
+同一 `aaos-fast-4b` 对原题仅正式调用一次。冻结六项全部通过，恢复 A 的两项同时保住 B 和 C 四项。原 5/6 与前次 4/6、当前 6/6 的回答和评分各自保留。关闭重开后读取新旧回答、原量规、三个评分、后继和原件，源库逐文件摘要一致。该回执覆盖这个原题的纠错留存。另见上文独立迁移样本的各自结果。[六项冷开复测](../../.project-local/runs/be268a2d33/j4-correction-retention-dispatch-1201/artifacts/retention-retest.json) · [执行回执](../../.project-local/runs/be268a2d33/j4-correction-retention-dispatch-1201/artifacts/execution.json)
+
+<a id="j4-five-member-boolean-transfer-verdict"></a>
+
+### 五成员独立迁移按布尔合同复测（J4）
+
+沿用原五成员 ZIP，对同一试验库制作冷副本。实际转换已确认三份独立子来源、两份容器元数据和原件字节。把此前无法评分的逐项不确定表示改为独立布尔字段，事前将十项判断和二十个布尔字段冻结。仅通用 v6 规则适用于独立迁移，原博物馆个案仍限定在原题。现行 Core `98c018a1` 和同一 `aaos-fast-4b` 只执行一次，响应有效、无截断。十项判断答对七项，二十个字段答对十七项，正式判定失败。无确切正文的 M 错失独立子来源判断，有确切正文的 Q 两项都判错。原 `unmeasured` 评分和本次失败均经冷开读回，原库摘要一致。工程执行回执为 `LOCAL_PASS`，模型迁移质量保留失败。[零推理冻结](../../.project-local/runs/be268a2d33/j4-five-boolean-prepare-1201/artifacts/prepared.json) · [正式评分](../../.project-local/runs/be268a2d33/j4-five-boolean-dispatch-1201/artifacts/five-boolean-transfer.json)
+
+从新版 ZIP Worker 的实际转换读出候选正文路径和非目录表项存在性，经现有 AI 资产的审核及本地材料授权封存，与原 ZIP SHA、产物 SHA 及执行轮次相连。材料只含原路径、文件头和两条路径事实，原题和十项量规复用。首次带该材料的正式调用输入 2,568 tokens，输出仅 1,528 tokens 推理内容，达到 4,096 上下文而停。Core 返回 HTTP 503 `NO_FINAL_ANSWER`，未发表回答，质量记为未测。失败与原未测、7/10 评分分别保留并冷读。[正式材料准备](../../.project-local/runs/be268a2d33/j4-five-neutral-prepare-1201/artifacts/prepared.json) · [未发表失败](../../.project-local/runs/be268a2d33/j4-five-neutral-dispatch-1201/artifacts/failure.json) · [失败冷读](../../.project-local/runs/be268a2d33/j4-five-neutral-dispatch-1201/artifacts/cold-failure.json)
+
+预算修复使用已采用 v6 的原通则正文及两条路径事实，博物馆个案仍留在原题。向同一本地实例进行零生成分词，释放 1,097 个输入 tokens。模型实际输入 1,471，生成 1,738，停止正常、无截断、输出合同有效。原题十项量规只答对 1 项，20 个布尔字段答对 7 个，正式质量判定失败。关闭重开后读回此次回答与评分，前序 7/10、未测与未发表回执保留。现有预算问题已修复，原通则与这两条材料在此模型此条件下不足以保证独立迁移。未再派发。[分词预算](../../.project-local/runs/be268a2d33/j4-five-compact-prepare-1201/artifacts/token-budget.json) · [精简材料正式评分](../../.project-local/runs/be268a2d33/j4-five-compact-dispatch-1201/artifacts/five-compact-transfer.json)
+
+在相同原件、精简材料、原问题、20 字段及同一十项量规上，只更换为本机已登记的 `qwen2.5-vl-7b-instruct` 和其正式 OpenAI 兼容通路。物理两小时采样结束后，经 LM Studio 临时分配 4,096 上下文和 CPU 实例 `aaos-j4-review-7b`，实例读回前后其余已载实例一致。该请求只调用一次，28.87 秒正常完成，输出合同有效。业务答对 3/10，20 个字段答对 10 个，有四项不必要弃答和三项明确答反。原 4B 路线与本地 7B 各自保留原生评分与冷开读回，源库字节不变。两个模型采用不同传输的实际对照，整体迁移质量仍为失败。[临时实例](../../.project-local/runs/be268a2d33/j4-local-7b-load-1201/artifacts/loaded-review-model.json) · [同材料冻结](../../.project-local/runs/be268a2d33/j4-five-7b-prepare-1201/artifacts/prepared.json) · [7B 正式评分](../../.project-local/runs/be268a2d33/j4-five-7b-dispatch-1201/artifacts/seven-review.json)
+
+同一 7B、原件及模型材料上，正式接口再以逐项 `yes`、`no`、`unknown` 表达十项判断。新问题只改输出说明，三个标签分别映射原评分中的确定为真、确定为假、无法确定。量规和原答不变。一次真实请求正常结束、无截断、十项合法可评。4 项正确、3 项不必要弃答、3 项明确答反，正式结果 4/10。输出形状更清楚，迁移质量仍未通过。冷开分别读回原布尔 3/10 和新三态 4/10，源库原字节。[三态冻结](../../.project-local/runs/be268a2d33/j4-five-7b-tristate-prepare-1201/artifacts/prepared.json) · [实际评分](../../.project-local/runs/be268a2d33/j4-five-7b-tristate-dispatch-1201/artifacts/seven-tristate.json)
+
+同一 7B 以工程审核采用的决策表重写原通则，保留原问题、配对事实、阅览范围和十项评分。决策表仅列适用条件与处理结果。真实接口一次派发，22.89 秒正常完成，十项合法可评。4 项正确、1 项不必要弃答、5 项明确答反，正式结果 4/10。新旧结果均已冷开读回，源库原字节。决策表改善了规则的可核查性，实测得分持平。[决策表和冻结材料](../../.project-local/runs/be268a2d33/j4-five-7b-table-prepare-1201/artifacts/prepared.json) · [正式评分](../../.project-local/runs/be268a2d33/j4-five-7b-table-dispatch-1201/artifacts/seven-table.json)
+
+<a id="j4-five-member-27b-structured"></a>
+
+27B 使用独立实例 `aaos-j4-deep-27b-25gpu`，临时设 GPU 比例 0.25，登记的 0.4 配置原样保留。实际加载读回 2,048 上下文、MTP 和 KV 配置，未替换其他模型。首轮 SDK 分词请求报内部 `fetch failed`，改用同版 SDK 的原生批量分词，完整聊天模板 1,565 tokens，在格式、协议和 256 个生成 tokens 预留后尚余 68。以现行 Core 的正式显式 Worker 入口选择相同发布字节的结构化 SDK，在隔离试验库采用 96 个思考 tokens。完整问题、规则、原件事实和十项评分保持原样。此配置覆盖独立后端会话。[真实加载回执](../../.project-local/runs/be268a2d33/j4-five-27b-25gpu-load-1201/artifacts/temporary-deep-mtp-load.json) · [首次预检错误](../../.project-local/runs/be268a2d33/j4-five-27b-25gpu-token-1201/artifacts/failure.json) · [实际分词](../../.project-local/probes/j4-27b-token-stages-1201/batch-counts.json) · [同字节 Worker 的隔离配置](../../.project-local/runs/be268a2d33/j4-five-27b-structured-stage-r1-1201/artifacts/staged-worker.json)
+
+正式 Core 实际派发一次。SDK 回执为 1,565 输入、172 生成 tokens，68.58 秒正常结束，无截断，十字段结构有效。N、P、Q、R 的两项各正确。M 有异目录同名文件且无同路径配对，模型把独立来源与元数据两项均判反，最终 8/10，质量仍未通过。原答案及量规落盘、关闭后读回，两个 Core 会话均正常退出 0，试验源库 SQLite/CAS 字节保持一致。本次实测范围为显式 SDK Worker 的隔离后端会话。[正式原答](../../.project-local/runs/be268a2d33/j4-five-27b-structured-dispatch-1201/artifacts/original-response.json) · [正式评分与冷开](../../.project-local/runs/be268a2d33/j4-five-27b-structured-dispatch-1201/artifacts/structured-deep-table.json) · [执行回执](../../.project-local/runs/be268a2d33/j4-five-27b-structured-dispatch-1201/artifacts/execution.json)
+
+<a id="j4-fresh-heldout-source-rows"></a>
+
+上一份 8/10 的提示实际包含缺失的精确配对路径与 `false`，候选标签和事实位于提示不同位置。全新 ZIP 原件为 `5dafb65a66777413dc2d10624d6f442d636bb6256471a598a994881ab602a2ae`，使用不同路径、标签和成员顺序。导入前冻结十项预期。正式 Core 与 ZIP Worker 核对原件、成员和独立来源。经工程审核和本地授权，模型所收材料按每个成员同一行给出标签、完整路径、前八字节、派生配对路径和配对存在性。评分预期单独保全。旧样本的 8/10 和适用规则均保留。[原标题集证据](../../.project-local/probes/j4-27b-token-stages-1201/rendered.txt) · [全新样本与转换](../../.project-local/runs/be268a2d33/j4-new-heldout-material-1201/artifacts/material-receipt.json) · [授权与冻结](../../.project-local/runs/be268a2d33/j4-new-heldout-prepare-1201/artifacts/prepared.json)
+
+同一实际 27B 与正式显式 SDK Worker 对全新样本派发一次。句式配合证据行，沿用已采用规则、96 个思考 tokens、256 个生成 tokens 与两分钟时限。实际 1,408 输入、160 生成 tokens，54.93 秒正常结束，十项全对。覆盖跨目录同名、真实配对但文件头错误、头匹配但文件名不同和正确配对。Core 落盘原答和量规，关闭后读回一致，两次正常退出 0，源试验库 SQLite/CAS 保持原字节。此项本地通过范围为正式独立后端上的 ZIP 规则及该冻结样本。[实测分词](../../.project-local/runs/be268a2d33/j4-new-heldout-token-1201/artifacts/token-preflight.json) · [正式原答](../../.project-local/runs/be268a2d33/j4-new-heldout-dispatch-1201/artifacts/original-response.json) · [正式 10/10 评分](../../.project-local/runs/be268a2d33/j4-new-heldout-dispatch-1201/artifacts/fresh-heldout-result.json)
+
 ### 2026-11-27 统一暗黑的三项目设计参考
 
 <a id="unified-dark-design-reference"></a>
@@ -6089,6 +6125,10 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 
 在全新的 Edge 上下文，以随包命令实际返回的 JSON 原字节初始化独立 `h5p-standalone 3.8.2`，可见原选择 `More than 50` 且播放器仍读到 `answers: [1]`。只有播放器初始化的 `attempted` 事件，无答题、完成、用户输入或外网请求。播放器和课件沿已有许可记录。首轮浏览器探针额外要求嵌入式课件的 Check 按钮可见，断言失败；去掉与续做无关的断言后，复用了同一安装态选项，在独立浏览器验证通过。[播放器许可与首次观测](#h5p-official-external-player) · [外部播放器回执](../../.project-local/runs/be268a2d33/integrated-h5p-renderer-r2-1130/artifacts/h5p-product-external-reopen.json) · [恢复实图](../../.project-local/runs/be268a2d33/integrated-h5p-renderer-r2-1130/artifacts/h5p-product-external-reopen.png)
 
+使用同一安装态返回的初始化实物，固定外部播放器在新 Edge 会话恢复原选项。没有重选，用户动作探针只点击一次实际核对按钮，按钮记录可信 pointerdown 与 click，随后发出一条新的 `answered`，外部结果 1/1、`completion=true`、`success=true`。初始化仍只有 `attempted`，未观测页面错误或外网请求。首次探针未捕获嵌套框架的点击，保留原失败。第二轮改在实际按钮捕获事件。该实测是恢复后提交的播放器行为，AAOS 既有未计分观察保持原样。[恢复后提交回执](../../.project-local/runs/be268a2d33/h5p-installed-resume-check-r2-1130/artifacts/h5p-installed-resume-check.json)
+
+以同一冻结外部作答捕获，在 `542f3c16` 精确组件及隔离工作区执行正式 `h5p-observation` 保存。以旧尝试 ID 提交新捕获返回 409，旧观察保持。使用独立尝试 ID 可保存新观察，冷开从同一固定知识版本读回旧 `PT0.14S` 和新 `PT0.12S` 两条实物，各保留播放器评分 1/1，Core 均为 `not_scored`，未新增正式活动、评分或复习事件。首轮探针将正式导入的 202 误判失败，未写观察。第二轮两个 Core 正常退出，原库摘要不变。[作答观察共存回执](../../.project-local/runs/be268a2d33/h5p-resumed-observation-distinct-attempt-r2-1130/artifacts/resumed-h5p-observation.json)
+
 ### 2026-11-30 Tana TIF 2.1 选版回送清单勾选状态（J3／X6）
 
 <a id="tana-selected-checklist-tif21"></a>
@@ -6342,3 +6382,1567 @@ Release Core `1bd31498`（SHA-256 `698481d21ddeaf5029226ddc191c3d39e0e5997763a19
 安装原运行时后先保存原件和笔记 v1。应用增量及固定宿主后读回 v1 与字节相同的原件、保存 v2，并继续读回两版。原位撤回增量后，旧宿主和旧 Core 按原摘要恢复，仍读回同一原件与 v1／v2。三阶段和包装器正常退出。正式 Trilium 随包命令用相同合并安装打开官方 ZIP，冷读五个顺序块、固定 PDF，原 HTML 与 49,359 字节 PDF 均相同，并从 v1 原字节回送 ZIP，三个 Core 会话退出 0。[保存与原位回退](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/return/workspace-rollback.json) · [Trilium 安装态](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/return/trilium-included-pdf.json)
 
 同一安装使用 Windows `SendInput`，事件只发给已核定前台窗口。采样时 CDP 只观察，实际页面收到 100 次可信滚轮和 100 次滚动，实际位移 4,950.4 px，和 R8 的视口与位移可比较。账本计分 24.08 FPS，明确低于 30；现象在 Windows 滚轮路径上也出现。来宾关闭，工作区回退和测量证据分别保全。当前存量相对固定基线仍触发增长复核，未授予新增删除范围。[真实 OS 输入回执](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/return/native-ledger-os-wheel.json) · [增长计量](../../.project-local/runs/be268a2d33/unified-native-candidate-installed-r1-1130/artifacts/storage-after.json)
+
+<a id="ledger-same-host-environment-and-containment"></a>
+
+### 2026-11-30 同宿主滚动环境差异与样式对照（J6）
+
+清单 `46483f98` 的同字节宿主、前端和 Core 在本机隔离桌面使用系统 Evergreen `158.0.4370.45`，沿原 CDP 受信滚轮输入测得 59.45 FPS。随包固定 WebView2 `156.0.4314.42` 的隔离安装态使用真实 OS 滚轮仍为 24.08 FPS。两次环境和输入路径均有差异，当前不能单独归因于 WebView2 版本。[本机 Evergreen 实测](../../.project-local/runs/be268a2d33/unified-private-evergreen-ledger-r1-1130/artifacts/private-evergreen-ledger.json) · [原隔离安装评分](#unified-installed-candidate-4648)
+
+再用同一隔离桌面、同字节宿主、同样的 CDP 输入及 NVIDIA D3D11，直接加载已登记的固定引擎 `156.0.4314.42`。实际浏览器进程路径及版本已核，100 次受信输入全部移动，位移 4,949.6 px，测得 60.00 FPS。固定引擎自身不足以解释来宾结果。包装器退出 0，两次均按实际环境登记，沿用原隔离安装的真实滚轮评分。[本机固定引擎实测](../../.project-local/runs/be268a2d33/unified-private-fixed-ledger-r1-1130/artifacts/private-fixed-ledger.json)
+
+在原隔离安装中以同一前台原生窗口配对采样，每组 32 次受信 OS 滚轮，位移 1,600 px。给账本视口临时增加 `contain: layout paint` 后，视口与焦点样式一致。文档根布局失效两组各 9 次，均紧随相同的虚拟列表窗口边界。完整布局耗时 7.947 与 7.944 ms，文档绘制耗时 9.553 与 6.648 ms。短追踪帧率 24.08 与 24.00 FPS，样式已撤回，正式验收仍未达到 30 FPS。来宾和包装器退出 0 仅确认诊断及清理完成。[成对追踪](../../.project-local/runs/be268a2d33/unified-native-ledger-containment-r1-1130/artifacts/return/native-ledger-containment.json) · [来宾回执](../../.project-local/runs/be268a2d33/unified-native-ledger-containment-r1-1130/artifacts/qualification.json)
+
+<a id="openmaic-provider-withdraw-reenable"></a>
+
+### 2026-11-30 OpenMAIC 停用、冷读与恢复（J5）
+
+从此前真实两场景正式产物的隔离副本起步，逐项核对 `46483f98` 清单中的 Core、Node 等十一项运行时成员。开放状态经正式查询握手 Ready。保存停用后，新场景请求返回 503，预计候选 ID 查无对象，重复旧请求仅回读既有场景。原材料、两场景、课程及作答保持同值，冷开仍停用。[停用阶段回执](../../.project-local/runs/be268a2d33/integrated-openmaic-withdraw-r3-1130/artifacts/openmaic-withdrawal.json)
+
+第一段将启用操作提前返回的 `declared` 当成握手失败，实际启用已写入。续验同一隔离库，通过正式查询重新握手 Ready，原被拒请求由真实 Worker 返回新候选（HTTP 200）。冷开后新候选及旧对象均可访问，原样本库摘要未变。四次 Core 正常退出，共零次模型调用。这是分段串接的发布组件证据，Windows 安装态独立验收。[恢复启用回执](../../.project-local/runs/be268a2d33/integrated-openmaic-withdraw-reactivate-r2-1130/artifacts/openmaic-reactivation.json)
+
+<a id="roam-selected-native-block-reference"></a>
+
+### 2026-11-30 Roam 指定版本的原生块引用回送（J3／X6）
+
+普通 Roam 本地 JSON 回送处理独占一个块的 `((UID))` 引用。原文本和已有原生引用字段一致时，可将引用改向同一份固定图中的另一个存量数据块。回送复制原结构，只改该块的 `string` 和已有引用数组中的目标 UID。页面引用、缺失目标及混合语法仍保留在原件中。
+
+公开 Help 图在真实 `f8b5` release Core 上保存 v2、v3。CLI 在已有 v3 时导出选定 v2，原 v1 可逐字节取回。独立 JSON 对照只找到三处预期字段变化。正式重导和冷开定位到新的块 UID `iYpGdGk0B`，对应目标 `Dropdown List` 的固定 v1，三个 Core 正常退出。同一 Python 语法树按仓库规则保存为 LF，追踪适配器摘要 `54c9ead9d68acb7d07362bcfef648c7baa3e07cab44209078d59bd575ad063b7`。四项定向回归通过，覆盖既有普通文字返回与拒绝未支持的关系改动。[业务回执](../../.project-local/runs/be268a2d33/roam-selected-direct-ref-1130/core-proof-ekq4x46k/business.json) · [六个边界样本](../../.project-local/runs/be268a2d33/roam-selected-direct-ref-1130/bounds.json) · [回归回执](../../.project-local/runs/be268a2d33/roam-selected-writeback-compat-1130/artifacts/execution.json)
+
+以同一保存的 NSIS 在隔离 Windows 应用 `46483f98` 组合，再使用 937,069 字节单成员增量升到 `97df3835`。随包 `start-backend.cmd exchange roam` 验证上述固定关系、v1 字节、v2 选版及重导冷读。实际 Core SHA-256 `698481d21ddeaf5029226ddc191c3d39e0e5997763a19f42a6259c649ca77455`，宿主沿用原组合。独立核对新旧清单和单成员回退，回退后确认 `46483f98` 及原适配器字节恢复，六个 Core 会话退出 0，来宾关闭。当前封存的是可安装增量，Roam 应用内往返独立待证。[增量与清单](../../.project-local/runs/be268a2d33/integrated-roam-successor-1130/artifacts/plan.json) · [安装态业务](../../.project-local/runs/be268a2d33/integrated-roam-installed-r1-1130/artifacts/return/roam-direct-reference.json) · [安装与回退](../../.project-local/runs/be268a2d33/integrated-roam-installed-r1-1130/artifacts/qualification.json)
+
+<a id="cloud-offline-recovery-97df-and-research-binding"></a>
+
+### 2026-11-30 现候选云端接口与外部研究证据（CL-06／J2／X5）
+
+按 `97df3835` 核对同一 release Core、随包 Python、正式云端 Worker 等十个运行成员。离线传输失败仅派发一次，失败记录不含回答，同 ID 重试只回读，变更请求内容返回 409。普通文档继续保存 v2。对固定 v1 发起恢复，旧确认返回 403，缺材料授权返回 422，正式重新确认后才派发一次。冷重启一致读回 v1、v2、失败和恢复结果，三个 Core 与包装器均退出 0。使用凭据解析和传输的离线替身，外部请求、真实凭据访问和真实推理均为零。[现候选云端接口实测](../../.project-local/runs/be268a2d33/cl06-97df-offline-recovery-1130/artifacts/cloud-interface/receipt.json)
+
+百科 DBpedia、社区 Stack Exchange、学术 OpenAlex 的真实访问与恢复沿已验 `f8b5` 安装态回执。与 `46483f98`、`97df3835` 对照，检索 Worker、代理、来源身份、Python、启动器与配置摘要一致，Core 的研究路由、执行和存储实现无差异。按 V3 继承该检索范围及当时默认 Wikipedia 路由失败的证据。本次审计未向外部服务重发请求。[三路检索原实测](#installed-three-family-research-gateway-restore)
+
+<a id="native-docmost-attachments-and-anyblock-choice"></a>
+
+### 2026-11-30 Docmost 原生图片和 Anytype 单选属性（J3／X6）
+
+固定 Docmost 0.98.0 导出函数用官文和隔离夹具的两张同名 PNG 生成父、子页归档。旧交换客户端拒绝导出器生成的 `/files/…` 和 `页面目录//files/…` 成员。修复在读取时识别这两种原生附件路径，检查每个实际成员，把显式图片链接解析为对应页面的固定原件关系。原 ZIP 保持原字节。实际 `698481d2` release Core、随包 Python 和候选适配器，验证同名图片绑定不同原件、父子关系、同样本重提、冷开读回、指定段落 v2 及重导。返回件只改一份 HTML，原附件成员路径和字节一致，三个 Core 正常退出。导出器以隔离存储和图像节点夹具运行，完整 Docmost 服务仍属独立验收。[实际导出函数](../../.project-local/runs/be268a2d33/docmost-media-native-1130/artifacts/exporter-observation.json) · [旧版拒绝](../../.project-local/runs/be268a2d33/docmost-media-native-1130/artifacts/original-rejection.json) · [Core 往返回执](../../.project-local/runs/be268a2d33/docmost-media-current-core-r3-1130/artifacts/docmost-media.json)
+
+同一 release Core 上，用 AnyBlock 2.0 官方八成员目录，将固定集合 v2 的 Weather 从 Rain 保存为 Clear。普通交换命令在已有 v3 时只返回所选 v2，原件可逐字节重建。返回件仅替换目标 JSON 的三个字符串，更新显示值和原生选项 ID，另外七件逐字节相同。官方 JSON Schema 和正式重导通过，冷开筛选为 Clear 一条、Rain 零条，保留 Notebook 关系、缺失目标 ID 与 PNG 原件。三个 Core 退出 0。Anytype 桌面内打开返回件及新增适配器的安装态独立待验。[单选回送与冷读](../../.project-local/runs/be268a2d33/anyblock-select-property-1130/core-proof-u9jorc2z/business.json)
+
+<a id="webvtt-cue-source-metadata"></a>
+
+### 2026-11-30 WebVTT 源提示标识和布局设置（J1／X6）
+
+实际 `698481d2` Core 的字幕作业用同样本复现原 Worker 丢失提示标识及布局设置。修复后，正式产物与冷读保留 `first`、`second` 和 `align:start position:0%`。原件、正文、行定位和固定时间锚保持一致。[两份固定输入和回读](../../.project-local/runs/be268a2d33/vtt-j1-cue-r1-1130/artifacts/webvtt-cue-metadata.json)
+
+追加结构信息若导致损失报告超过现有字节上限，只省略新增字段并明确记录原因，保留原件、时间锚和其他可交付产物。缩比测试通过真实 Worker 与传输，正常 VTT 的三份产物与首次通过的回执逐字相等，SRT 输出维持原值。布局设置用于来源查验，播放器应用和实体字符解码待验。[边界及输出对照](../../.project-local/runs/be268a2d33/vtt-j1-cue-budget-r1-1130/artifacts/webvtt-bounded-metadata.json)
+
+<a id="offline-five-member-0859"></a>
+
+### 2026-11-30 五成员离线增量（J1／J3／J6）
+
+从 `97df3835` 到 `0859d210` 的离线增量包含 Docmost 和 Confluence 共用读取器、Anytype、字幕 Worker 与文字传输五份源码工作字节。ZIP 为 973,373 字节，SHA-256 `1017dae978016df4819c38244cc8d98786078ecd620fce9a7b6905a61ab3ab05`。正式更新器在只含准确旧成员和完整清单的隔离目录通过应用、读回和原字节回退。保留原 Core 和宿主摘要。四项定向回归验证既有 Docmost、Confluence 和 Anytype 入口。当前封包及隔离更新状态已核，五个新成员的安装态业务独立验收。[增量清单](../../.project-local/runs/be268a2d33/integrated-reviewed-exchange-workers-delta-1130/artifacts/plan.json) · [更新和回退](../../.project-local/runs/be268a2d33/integrated-reviewed-exchange-workers-delta-1130/artifacts/updater-shadow.json) · [定向回归](../../.project-local/runs/be268a2d33/interop-five-source-compat-1130/artifacts/execution.json)
+
+隔离 Windows 在保留安装器上顺序应用增量，到达清单 `0859d210`。正式随包命令分别验证 Docmost 同名图片关系及 v2 回送、Anytype 集合 v2 单选回送及冷筛选，固定原件和重新导入均从实际 Core 读回。正式字幕作业验证这两份 WebVTT 文件的源标识、布局设置、固定时间锚和原件。三个业务回执分别完成，记录的 13 次 Core 会话均退出 0。五文件增量回退到 `97df3835` 的实际清单已核，沙盒已关闭。[Docmost 安装态](../../.project-local/runs/be268a2d33/integrated-reviewed-five-installed-r1-1130/artifacts/return/docmost-installed.json) · [Anytype 安装态](../../.project-local/runs/be268a2d33/integrated-reviewed-five-installed-r1-1130/artifacts/return/anytype-installed.json) · [WebVTT 安装态](../../.project-local/runs/be268a2d33/integrated-reviewed-five-installed-r1-1130/artifacts/return/webvtt-installed.json)
+
+原客体汇总无法从 PowerShell 进程对象读取三项外层子进程退出码，三项记为 null，客体终态为 `PARTIAL`，host 包装器退出 1。用已知退出码 7 的本地短进程复现了缺失退出码，持有进程句柄后正确读回 7，已修正后续探针。此处保留原始终态及退出码，各业务及回退按实际回执登记。该组合为旧安装器应用已核增量，尚无新合一安装器或精确提交 CI。[原始汇总](../../.project-local/runs/be268a2d33/integrated-reviewed-five-installed-r1-1130/artifacts/qualification.json) · [退出码复现与修复](../../.project-local/runs/be268a2d33/reviewed-five-installed-kit-1130/exit-tracking.json) · [回退回执](../../.project-local/runs/be268a2d33/integrated-reviewed-five-installed-r1-1130/artifacts/return/reviewed-five-rolled-back.json)
+
+<a id="installed-microsoft-pinyin-preedit-97df"></a>
+
+### 2026-11-30 安装态微软拼音组合输入（J6）
+
+隔离 Windows 上安装 `97df3835`。系统已注册微软拼音，目标宿主的实际窗口使用 0804 输入法配置。实际系统 Ctrl+K 打开全局命令，受信物理路径的字母键触发一次 `compositionstart` 和五次 `compositionupdate`，最终预编辑读为 `ni'hao`。空格触发受信 `Process` 事件，观察期间未收到组合结束及汉字提交。UIA 已遍历实际窗口和 WebView 节点，目标关闭按钮的 Invoke 仍未通过。保留早期两次探针的输入法字段识别和发送函数命名错误，这次确认的是实际预编辑。完整提交、UIA 调用与讲述人验收仍待完成。来宾退回 `46483f98` 成功，包装器退出 1，数据保留。[原生输入与 UIA](../../.project-local/runs/be268a2d33/integrated-final-native-ime-uia-r3-1130/artifacts/return/native-ime-uia.json) · [来宾回退](../../.project-local/runs/be268a2d33/integrated-final-native-ime-uia-r3-1130/artifacts/qualification.json)
+
+<a id="installed-pinyin-candidate-uia-0859"></a>
+
+### 2026-11-30 微软拼音选字和默认 Windows UIA 调用（J6）
+
+实际 `0859d210` 安装运行在隔离 Windows，核对同字节 Host、Core 及固定 WebView2。微软拼音预编辑 `ni'hao` 后，原生数字键 1 选中「你好」。真实搜索框收到含「你好」且 `isTrusted=true` 的 `beforeinput` 与 `input`，两秒后实际值仍为「你好」。观察到的数据相同的 `compositionend` 标为 `isTrusted=false`，输入事件仍是 `isComposing=true`。因此登记选字和输入框读回，可信结束和后续查询待证。[原生选字事件](../../.project-local/runs/be268a2d33/integrated-final-native-ime-0859-r1-1130/artifacts/return/native-ime-uia.json)
+
+默认 Windows UIA 可定位到该窗口 Web 内容树和关闭按钮。通过 `InvokePattern` 调用后实际命令窗口消失。Host 和 Core 正常退出，末层增量回退与来宾清理通过，包装器退出 0。该次未运行讲述人或另做关闭后的物理键盘操作。[安装与回退](../../.project-local/runs/be268a2d33/integrated-final-native-ime-0859-r1-1130/artifacts/qualification.json)
+
+<a id="native-ledger-compositor-state"></a>
+
+### 2026-11-30 账本已有合成轨迹复核（J6）
+
+复核 R6 两路旧轨迹，账本与普通滚动区的 `Scheduler::BeginFrame` 均为 31,250 微秒间隔。账本未提交帧事件中有 23 次标记等待主线程，另一次只标记待激活树。普通滚动区 39 次未提交事件均无这两个标记。真实系统滚轮的 containment 对照也使用相同间隔，等待主线程分别为 37 和 41 次。标签反映合成器当时状态，具体瓶颈尚未定位。24.08 FPS 的原安装态评分继续有效。[四份原轨迹的复核](../../.project-local/runs/be268a2d33/native-pipeline-existing-trace-1130/artifacts/pipeline-readback.json) · [Chromium 调度记录定义](https://chromium.googlesource.com/chromium/src/+/master/cc/scheduler/scheduler.cc)
+
+<a id="direct-backend-update-f8b5-0859"></a>
+
+### 2026-11-30 原安装基础的单次后端离线更新（J6）
+
+将三个已核增量按清单顺序合并为从 `f8b5c295` 直接到相同 `0859d210` 的单 ZIP，共 18 个变化成员，其中一项新增，目标清单逐字节相同。ZIP 8,666,639 字节，SHA-256 `51f1b46c74d83681ccb511d2e8b3d3ec77a9154497dd10e7d1ca8e4ca6c64317`。正式更新器在包含已核旧成员的隔离目录一次完成更新、逐成员读回、旧字节恢复与新增文件撤回。保留同一原生宿主为独立文件，未新建完整安装介质。单次方案的实际安装证据另记。[直接更新与回退回执](../../.project-local/runs/be268a2d33/cumulative-0859-direct-update-1130/artifacts/direct-plan.json)
+
+<a id="obsidian-property-aliases-1-13-7"></a>
+
+### 2026-11-30 Obsidian 新旧属性分立与返回（J3／X6）
+
+实际 Obsidian 1.13.7 的三个隔离文件证明旧 `tag`、`alias`、`cssclass` 可原样读为普通属性。混合文件中现代 `tags`、`aliases`、`cssclasses` 分别用于标签、别名和阅读样式，旧键继续分立。正式 Vault 启动配置下用 `698481d2` Core 与 `0859d210` 同字节客户端导入。固定 v1、v2 可读，默认返回逐字节重建四件原文件。选定 v2 仅修改现代 `aliases`，正式重导冷读通过。真实 Obsidian 再打开返回的文件并验证新别名和旧键。AAOS 已有属性读回可用，旧版 Obsidian 行为及在 AAOS 应用原生 CSS 仍为独立范围。[原生初读](../../.project-local/runs/be268a2d33/obsidian-property-aliases-native-r4-1130/artifacts/native-properties.json) · [Core 往返](../../.project-local/runs/be268a2d33/obsidian-property-aliases-core-r2-1130/artifacts/core-properties.json) · [原生返回读回](../../.project-local/runs/be268a2d33/obsidian-property-aliases-native-return-r1-1130/artifacts/native-properties.json)
+
+<a id="commonmark-vault-fence-release"></a>
+
+### 2026-11-30 CommonMark 围栏歧义与 Vault 链接（J3／X6）
+
+用 CommonMark 0.31.2 固定例 145 的反引号形态衍生一份公开输入。普通 Markdown 作业及 Pandoc 3.10 都识别为行内代码和正常段落，既有 Vault 路线却误开围栏，漏掉后续 Wiki 与 Markdown 两条真实链接。修复只调整反引号围栏的开头判断，真实反引号及波浪号代码围栏继续排除其中的示例链接。定向 Rust 回归通过。离线锁定构建的 Core `32eebb4a` 通过正式 Vault 导入和两次会话，准确绑定两个关系，冷开一致读回，原件逐字节保留。[固定规范示例](https://spec.commonmark.org/0.31.2/#example-145) · [旧版对照](../../.project-local/runs/be268a2d33/md-dialect-collision-r1-1130/artifacts/markdown-dialect-boundary.json) · [新 Core 实测](../../.project-local/runs/be268a2d33/md-dialect-actual-release-run-1130/artifacts/md-release-vault.json)
+
+`0859d210` 的 Core 单文件增量生成目标 `7fa99b36`，8,541,655 字节。正式更新器对已核旧 Core 实测更新及回退。宿主和所有其他运行成员保持同字节。新清单上的安装态 Vault 差额单独登记。[精确构建](../../.project-local/runs/be268a2d33/md-dialect-release-core-r2-1130/artifacts/execution.json) · [Core 增量包计划](../../.project-local/runs/be268a2d33/integrated-commonmark-core-delta-1130/artifacts/plan.json)
+
+<a id="installed-direct-cumulative-commonmark-7fa9"></a>
+
+### 2026-11-30 单次累计更新与新 Core 的安装态 Vault（J3／J6／X6）
+
+隔离 Windows 上从保留 NSIS 的 `f8b5c295` 清单应用 18 成员累计 ZIP，一次达到 `0859d210`。逐项核对变更文件后再应用 Core 单文件增量，到达 `7fa99b36`。正式随包 `start-backend.cmd exchange … obsidian import` 退出 0。实际 `collision.md` v2 恢复两个固定关系，Wiki 和 Markdown 均指向 `atomic.md` v1。图中只有这两条关系，两份原件字节相同，两次独立冷读一致，三个 Core 会话正常退出。该段运行后台命令，原桌面宿主保留为安装基线。[安装态 Vault 回执](../../.project-local/runs/be268a2d33/integrated-cumulative-md-installed-r1-1130/artifacts/return/installed-markdown.json)
+
+先撤回 Core 增量并核对 `0859d210`，再撤回累计增量并核对 `f8b5c295`、原文件及新增成员的清除。六个来宾步骤与外层均退出 0，源码一致，沙盒已关闭。[隔离 Windows 更新与回退](../../.project-local/runs/be268a2d33/integrated-cumulative-md-installed-r1-1130/artifacts/qualification.json)
+
+本轮 Rust release 构建及定向回归后，`build/` 的可读增长较拼音验收时增加 3,128,108,592 字节。用例本身只有一项运行，Cargo 同时编译了该 crate 的其他测试目标。最终容量回执为 `PARTIAL / REVIEW_REQUIRED`，总可读净增 7,816,750,735 字节，超过登记的 2,147,483,648 字节复核线。继续单一库内用例时使用 Cargo 的库目标限定。新合一安装器仍待容量复核。[本轮容量回执](../../.project-local/runs/be268a2d33/integrated-cumulative-md-installed-r1-1130/artifacts/storage-after.json)
+
+<a id="ledger-scroll-layer-promotion"></a>
+
+### 2026-11-30 账本独立合成层对照（J6）
+
+正式安装与同字节宿主的隔离 Windows 内，对真实账本视口暂加 `will-change: transform`，核实对应 DOM 节点进入独立合成层并启用加速滚动。对照和处理各收到 32 次可信系统滚轮、移动 1,600 px，几何和焦点样式相同。短追踪从 23.42 升到 27.25 FPS，长帧间隔从 26 次降到 15 次。光栅化耗时从 13.64 降到 2.84 ms，文档根布局失效各 9 次。仍低于 30 FPS，正式 100 次滚轮评分沿原回执。临时样式已撤回，安装回退并关闭来宾。首次来宾因合成观察未返回快照而结束，没有发送滚轮。[新变量成对回执](../../.project-local/runs/be268a2d33/integrated-native-ledger-layer-promotion-r2-1130/artifacts/return/native-ledger-layer-promotion.json) · [环境与回退](../../.project-local/runs/be268a2d33/integrated-native-ledger-layer-promotion-r2-1130/artifacts/qualification.json)
+
+<a id="webvtt-named-cue-references"></a>
+
+### 2026-11-30 WebVTT 正文字符引用（J1／X6）
+
+在 `7fa99b36` 绑定的实际 Core 上，只替换字幕 Worker 与传输的损失说明。正式作业将六种常用 WebVTT 命名引用解码一次。规范派生样本证实转义标签保留为字面文字，跨标签拼接不会产生新引用。原件、cue ID、布局设置和两段时间锚保持一致，冷开读回解码后的正文。旧正文的定位摘要被明确拒绝，SRT 产物沿原语义。三个 Core 正常退出。其他命名及数字引用继续留在正文的原编码，布局应用独立待验。[W3C cue 文本解析](https://www.w3.org/TR/2026/CRD-webvtt1-20260520/#webvtt-cue-text-parsing-rules) · [改动与冷读回执](../../.project-local/runs/be268a2d33/vtt-j1-entity-r1-1130/artifacts/webvtt-reference-cold.json)
+
+<a id="zotero-local-file-and-notion-capture"></a>
+
+### 2026-11-30 Zotero 固定文件关联与 Notion 版本化响应导入（J3／X6）
+
+Zotero 隔离库使用真实公开 API v3 的既有书目和原始附件对象。新命令将经核 DOI 匹配的出版方 PDF 挂到该书目当前 v2，保存 v3，固定到条目原生附件键与版本、原附件元数据和独立文件 Source。重提返回同一 v3，v1、v2 均保留。冷开读回确切关系、原元数据和 1,630,715 字节 PDF。原附件元数据没有 Zotero MD5，因此记录为用户选定文件，Zotero 远程文件原字节仍未核。[出版方开放原文](https://link.springer.com/article/10.1186/1741-7015-10-73) · [附件与冷读](../../.project-local/runs/be268a2d33/zotero-selected-file-actual-r2-1130/artifacts/zotero-local-file.json)
+
+Notion `2026-03-11` 离线响应入口用官方公开页面、区块和属性项示例，另用明确标注的测试续页。实际 `698481d2` Core 导入三页，保留数据源、区块和属性身份，关系分页后的已捕获目标固定到对应 v1，缺失目标可查。冷读和同包重提通过，包括清单在内的八个文件可逐字节回取。版本不符、401、缺续页及单值属性收到列表均在写入前拒绝。真实账户鉴权和在线服务单独待验。[版本合同](https://developers.notion.com/reference/versioning) · [样本来源](../../.project-local/runs/be268a2d33/notion-api-2026-03-11-1130/fixture-provenance.json) · [Core 实测](../../.project-local/runs/be268a2d33/notion-api-2026-03-11-1130/pre-integration/core-proof-swyriero/business.json)
+
+<a id="installed-notion-zotero-webvtt-b6d8"></a>
+
+### 2026-11-30 Notion、Zotero 和 WebVTT 的同候选安装复验（J1／J3／J6）
+
+在固定安装器及原累计更新上，用仅变更两份交换客户端和两份字幕处理代码的增量，从 `7fa99b36` 升到 `b6d84ce3`。ZIP 为 967,538 字节，SHA-256 `9f87f0d5502bd45e8359900424312452c61be80f6f9652dc7e9b5d13407dc113`，Core 为已验 `32eebb4a`。[四成员增量及来源](../../.project-local/runs/be268a2d33/integrated-notion-zotero-webvtt-delta-1130/artifacts/plan.json)
+
+正式随包 Notion 命令保存八份原件，冷开读回 v1、两个有序区块、分页所得固定关系及缺失目标。正式 Zotero 命令用同一公开书目保存 v3，保留 v1 和 v2，冷读 PDF、固定关系及原附件元数据。正式 WebVTT 作业核对一次解码、三个固定输出摘要、原件和当前时间锚。实际 Notion 账户与 Zotero 远程附件的边界沿各自记录。五个 Core 会话正常退出，八个来宾步骤退出 0。四个变更成员回退到 `7fa99b36`，来宾关闭。[Notion 安装态](../../.project-local/runs/be268a2d33/integrated-four-successor-installed-r1-1130/artifacts/return/notion-installed.json) · [Zotero 安装态](../../.project-local/runs/be268a2d33/integrated-four-successor-installed-r1-1130/artifacts/return/zotero-installed.json) · [WebVTT 安装态](../../.project-local/runs/be268a2d33/integrated-four-successor-installed-r1-1130/artifacts/return/vtt-installed.json) · [安装与回退](../../.project-local/runs/be268a2d33/integrated-four-successor-installed-r1-1130/artifacts/qualification.json)
+
+<a id="tana-selected-fixed-option-tif21"></a>
+
+### 2026-11-30 Tana TIF 2.1 选版回送固定选项（J3／X6）
+
+正式 `tana export --document … --version 2` 可从已有原生关系集合回送一次同字段固定选项修改。官方样本 `Status` 只把原有值 `planned` 改为 `active`，其余字节一致，v1 原件完整返回。选定 v2 时已有 v3，v3 指向已有但未列为选项的 `Notes`，出口拒绝且未落文件。原件和返回件均通过固定官方类型检查。`32eebb4a` Core 正式重导并冷开，读回 `Active` 和全部七条关系，三次 Core 正常退出。隔离请求对照确认旧进口的三份请求及回执保持一致。实测适配器已原字节合入本地源码，Tana 应用内导入仍待验。[本地 Core 与原件回送](../../.project-local/runs/be268a2d33/tana-fixed-option-1130/core-proof-zdzycgrs/business.json)
+
+正式更新器生成 `b6d84ce3` 至 `542f3c16` 的单成员离线增量，939,330 字节。以旧清单和原成员在隔离影子目录逐项核对，更新与回退均通过，回退后旧 Tana 文件和 `b6d84ce3` 清单摘要一致。宿主及 Core 保持原身份。[增量构件](../../.project-local/runs/be268a2d33/integrated-tana-option-delta-1130/artifacts/plan.json) · [更新及回退](../../.project-local/runs/be268a2d33/integrated-tana-option-delta-1130/artifacts/updater-shadow.json)
+
+全新隔离 Windows 经现有安装器和历次离线更新达到 `542f3c16`。随包 `start-backend.cmd exchange` 在已有 v3 时回送指定 v2，只有选项 token 改动，返回摘要与本机实测一致。重新导入后冷开读回 `Active` 和七条关系，核对 v1 原件，六次 Core 正常退出。七个来宾步骤和外层运行均退出 0。回退恢复 `b6d84ce3` 清单和旧适配器摘要，随后关闭隔离环境。[安装态业务](../../.project-local/runs/be268a2d33/integrated-tana-option-installed-r1-1130/artifacts/return/tana-option-installed.json) · [升级及回退总回执](../../.project-local/runs/be268a2d33/integrated-tana-option-installed-r1-1130/artifacts/qualification.json)
+
+<a id="zotero-selected-pdf-research-study"></a>
+
+### 2026-11-30 Zotero 附件进入 PDF 研究与学习（J1／J2／J3／X7）
+
+复制既有 Zotero 书目 v3 的隔离保全库，用 `b6d84ce3` 清单校验过的 `32eebb4a` Core、随包 PDF Worker、传输和 PyMuPDF 执行真实 PDF 作业。出版方 PDF 原件保留，第 1 页第 14 行的 Core 页行锚为 `CURRENT`。同一文本投影创建来源绑定的知识候选。研究记录固定 PDF 原件与书目 v3 的摘要区块，页行锚记在材料说明；结构化逐字引文仍是原始文本锚合同。正式研究包携带逐字节相同的 PDF，Markdown 导出含文档清单，学习需求与草案绑定同版知识候选且未评分。独立冷开读回页行锚、候选、研究包、导出和两条学习记录，两次 Core 正常退出。此段为本机精确组件实测，Zotero 远程附件原字节沿既有未核范围。[作业与冷读回执](../../.project-local/runs/be268a2d33/zotero-fulltext-research-r1-1130/artifacts/zotero-pdf-research.json)
+
+对该研究工作区的独立副本调用正式备份接口，由同哈希 Core 的维护入口恢复到空工作区。恢复后的五项读取与备份前完全一致，覆盖 PDF 页行锚、研究包、知识候选、学习需求和草案，研究包内 PDF 摘要一致。原测试工作区保持同一摘要，维护命令及两次 Core 会话退出 0。[独立恢复](../../.project-local/runs/be268a2d33/zotero-fulltext-restore-r1-1130/artifacts/zotero-pdf-restore.json)
+
+<a id="x5-owned-worker-interruption"></a>
+
+### 2026-11-30 单个普通 Worker 中断与显式重试（J6／X5）
+
+用 `b6d84ce3` 清单绑定的真实字幕 Worker 和 `32eebb4a` Core，在三件临时结果已生成、应答尚未交给 Core 时终止本次专属 Worker。原 Core 持续运行，记录真实 stdout 中断，未提交半成品。旧请求键读回首次失败，另一排队作业没有被启动，普通文档正常保存 v2。用新请求键显式重试后，另一 Worker 在同一 Core 成功，三件产物与既有独立参考一致。独立冷开仍能读回失败与成功的尝试、原件、时间锚和普通文档两版。两个 Core 正常退出。首轮探针缺少导入语句，在提交作业前退出。此段为本机精确组件实测。[故障与恢复回执](../../.project-local/runs/be268a2d33/x5-vtt-owned-worker-loss-r2-1130/artifacts/worker-only-interruption.json)
+
+<a id="ledger-window8-preflight"></a>
+
+### 2026-11-30 账本八行虚拟窗口诊断（J6）
+
+`b6d84ce3` 安装态的两次隔离诊断均读回实际执行的八行虚拟窗口脚本摘要。首轮重载后点击未展开账本，次轮验证正式窗口和账本按钮焦点后发送 Enter，五秒内未观察到受信激活事件。两轮均停在准备阶段，未发系统滚轮、没有新 FPS 数据。仍沿原 24.08 FPS 计分与合成层 27.25 FPS 短测。诊断无正式前端修改，宿主及后端回退已核验，沙盒关闭。[次轮终态及回退](../../.project-local/runs/be268a2d33/integrated-native-ledger-window8-r2-1130/artifacts/qualification.json)
+
+对 27.25 FPS 的既有提升组逐帧对齐，15 个长帧间隔都未覆盖实际滚动事件、虚拟窗口切换或布局开始。每处均有渲染器 `NO_UPDATE`，合成器当时等待主线程且无待提交树。此结果提示优先核对真实离散输入之间的帧调度。V8 在独立 ES 模块的免重载替换已验证，对正式 WebView2 仍无新结论。[逐帧对照](../../.project-local/runs/be268a2d33/release-integrated-tools-1130/tmp/ledger-window8-offline-attribution/anchor-frame-attribution.json)
+
+<a id="pdf-research-line-citation"></a>
+
+### 2026-11-30 PDF 页行引文、导出和独立恢复（J1／J2／X8）
+
+沿已有 PDF 作业和固定原件验证研究字段。旧 `32eebb4a` 为同一已核页行引文返回 400。离线锁定构建 `dc8de065` 保存第 1 页第 14 行的确切引文，同时拒绝替换过的引文。Markdown 保留源位置，研究包含原 PDF 与完整页行位置。原生维护入口把备份恢复到空工作区后，文档、包和 `CURRENT` 锚全部一致。将研究包导入另一独立库，仍可冷读历史引文、位置与原 PDF，篡改页码被拒，导入未注册当地活动锚。五个 Core 正常退出。现行研究面板在原有槽位复用结构选择与 PDF 阅读器，提供保存页行引文和定位核验后打开原页；布局、主题和矢量品牌沿冻结基线。[构建摘要](../../.project-local/runs/be268a2d33/pdf-research-citation-core-r2-1130/artifacts/execution.json) · [Core 实测](../../.project-local/runs/be268a2d33/pdf-research-citation-actual-r2-1130/artifacts/pdf-research-citation.json)
+
+现有研究和结构锚定向前端用例 84 项通过，类型检查通过。新增单项用例复核保存 PDF 页行引文、重新验证位置，并将阅读器打开到指定第 3 页。该用例使用测试桥接与阅读器占位。正式 Vite 构建通过，构建中 Owner 标志的摘要与指定目录母版一致。实际 Core 引文链见上，Windows 原生新宿主待验。[前端回归](../../.project-local/runs/be268a2d33/pdf-research-citation-ui-r2-1130/artifacts/execution.json) · [页行操作用例](../../.project-local/runs/be268a2d33/pdf-research-citation-ui-r3-1130/artifacts/execution.json) · [正式前端构建](../../.project-local/runs/be268a2d33/0317ad40217b/artifacts/frontend-build.json)
+
+<a id="wikijs-native-gallery-return"></a>
+
+### 2026-11-30 Wiki.js 3 原生图库选版回送（J3／X6）
+
+实际 `32eebb4a` Core 用官方固定提交的 10 个存储文件生成独立图库集合，三个条目保留有序原生配置及原页面固定引用，其中一个确实缺文件的条目仍未解析。通常的存储回送 10 个原件逐字节一致。已有 v3 时指定回送图库 v2，只改一个同目录已保全 PNG 路径。重导冷开核对图库条目、配置、归属页面和 PNG 原件，三个 Core 正常退出。原有 18 个导入请求逐项一致，新增集合独立保存。实测适配器原字节合入本地源码，Wiki.js 服务内运行仍待验。[Core 业务回执](../../.project-local/runs/be268a2d33/wikijs-gallery-1130/core-proof-btw8_f6u/business.json) · [兼容请求对照](../../.project-local/runs/be268a2d33/wikijs-gallery-1130/compatibility.json)
+
+以已实装 `542f3c16` 为基线，将实测 PDF Core 与 Wiki.js 适配器做成目标 `ee539edb` 的双成员后端增量。ZIP 8,545,663 字节，SHA-256 `420375c0fb79c4357b7afcbf1b0fbfd5f1ebeb6df9325abf7e2de95c4f9cfd70`。正式更新器在隔离影子目录应用两个成员并精确回退原清单与两文件。此包包含两个后端成员，安装证据见下。[离线增量和回执](../../.project-local/runs/be268a2d33/integrated-pdf-wikijs-delta-1130/artifacts/plan.json) · [更新及回退](../../.project-local/runs/be268a2d33/integrated-pdf-wikijs-delta-1130/artifacts/updater-shadow.json)
+
+<a id="pdf-wikijs-ee539-installed"></a>
+
+### 2026-11-30 PDF 与 Wiki.js 同候选安装验收（J1／J3／J6）
+
+断网 Windows 沙盒用保留的 `f8b5c295` 安装器及已核增量达到 `ee539edb`。安装态 Core 保存固定 Zotero PDF 第 1 页的页行引文，冷开读回、核原件及 Markdown 页行记录。随包 Wiki.js 命令导入官方十个文件，在 v3 已存在时回送 v2，只改变一个图库 PNG 路径，重新导入冷开核图库配置、原件和固定页面。九个来宾步骤和宿主进程退出 0。正式更新器回退 `542f3c16` 后，两个旧文件与旧清单摘要一致，沙盒关闭。安装验收使用现有宿主和本次后端增量。[PDF 安装态](../../.project-local/runs/be268a2d33/integrated-pdf-wikijs-installed-r1-1130/artifacts/return/pdf-research-installed.json) · [Wiki.js 安装态](../../.project-local/runs/be268a2d33/integrated-pdf-wikijs-installed-r1-1130/artifacts/return/wikijs-installed.json) · [回退总回执](../../.project-local/runs/be268a2d33/integrated-pdf-wikijs-installed-r1-1130/artifacts/qualification.json)
+
+<a id="pdf-research-page-native-webview"></a>
+
+### 2026-11-30 研究引文打开实际 PDF 页（J1／J2／J6）
+
+私有桌面启动保留的真实 Tauri 宿主 `bffa6c6f` 和 `ee539edb` 对应的 `dc8de065` Core。WebView2 从应用原有本地地址载入正式 Vite 构建资源，核对 JavaScript、PDF 阅读器和 `AAOS-2.svg`。从隔离文档 v1 的已有 PDF 作业选择 `page-2/line-61`，在正式研究面板保存 v2，通过 Core 读回相同引句、位置摘要与 `CURRENT` 锚。重新核验之后点击打开第 2 页，PDF.js 实际绘制第 2／10 页，画布 595 × 793 且采样到正文墨迹。已实际查看截图，左右面板沿统一暗黑主题，PDF 纸面按原件绘制。首轮启动缺少传输入口导致输出路由返回 404，未进入研究写入。第二轮补齐同哈希资源后通过，宿主与 Core 退出 0。该回执覆盖真实 WebView2 和新版资源，单独构建新宿主及随包验收仍待完成。[原生实测](../../.project-local/runs/be268a2d33/ee539-native-pdf-r2-1201/artifacts/observed/receipt.json) · [第 2 页实图](../../.project-local/runs/be268a2d33/ee539-native-pdf-r2-1201/artifacts/observed/native-pdf-page-2.png)
+
+<a id="ledger-dwm-cadence"></a>
+
+### 2026-11-30 账本滚轮的显示时序对照（J6）
+
+同一类隔离 Windows 来宾在业务和回退后，用 DWM 时序接口读到显示刷新与合成标称频率均为 32 Hz，周期 31.25 ms，吻合既有 Chromium `BeginFrame` 样本的周期。现场物理主机显示为 60 Hz，只有一个已活动输入会话。本次只读取来宾时序。正式真实滚轮计分保留原结果，独立 60 Hz 输入会话下的正式复测待执行。[来宾 DWM 回执](../../.project-local/runs/be268a2d33/integrated-pdf-wikijs-installed-r1-1130/artifacts/return/dwm-timing.json) · [既有逐帧对照](#ledger-window8-preflight)
+
+<a id="openmaic-mixed-shape-fallback"></a>
+
+### 2026-11-30 OpenMAIC 单节渲染不足时的正式后端降级（X4）
+
+在 `ee539edb` 绑定的 release Core、正式 Node 与 Worker 上，以固定公开 OpenMAIC `el-shape` 对象补充同资料的文本幻灯片。真实候选与正式传输保留完整图形及其内嵌文本。Core 逐节投影为可播放、不可播放、可播放，明确定位 `content.canvas.elements[2]` 与当前只渲染文本元素的原因。既有文本幻灯片、测验及原作答保持固定版本，独立冷开读回相同投影、候选和公开原件，两次 Core 正常退出。确认为后端渲染资格和降级报告，实际新课堂窗口未执行渲染。[降级与冷读回执](../../.project-local/runs/be268a2d33/openmaic-mixed-render-fallback-r1-1201/artifacts/openmaic-mixed-render-fallback.json)
+
+私有原生 Tauri/WebView2 启动 `bffa6c6f` 宿主和 `dc8de065` Core，用同一份生产前端资源打开已保全课堂。实际画面显示场景暂无法呈现和原件保全提示，另两节仍能读到原文本和包含两选项的测验与既有作答。资料库读回固定候选 v1，原件目录核对 82,706 字节的上游文件并显示下载按钮。元素级原因在 Core 回执，普通课堂给出通用提示，未触发下载。学习表计数与原库摘要一致，两进程正常退出，五张截图已实际查看。[窗口与原件回执](../../.project-local/runs/be268a2d33/ee539-native-openmaic-fallback-r1-1201/artifacts/observed/receipt.json) · [课堂实图](../../.project-local/runs/be268a2d33/ee539-native-openmaic-fallback-r1-1201/artifacts/observed/openmaic-fallback.png)
+
+后续源码在同一固定文档版本的 Core 诊断与存储报告一致时，直接显示「第 3 个画布元素不是文本，当前课堂只呈现文本元素」，并保留原件指引。复用原课堂提示槽。定向测试及生产前端构建通过，CSS 与当前 Logo 逐字节吻合。私有桌面实际启动 `ec7921e9` 及 `dc8de065`，确认内嵌原课堂资源身份后，从应用同源读取本次 Vite 资源。实际课堂在固定 v1 显示具体原因，原保全库摘要不变，两进程退出 0。首轮文字已显示但宿主未正常退出，原始回执保留。第二轮关闭前撤除探针路由后正常退出。新增文案的资格覆盖真实原生窗口的 Vite 资产验证，当前合一安装器仍内嵌此前课堂资源。[隔离定向测试](../../.project-local/runs/be268a2d33/openmaic-isolated-fallback-checks-r1-1201/artifacts/isolated-fallback-checks.json) · [正式构建](../../.project-local/runs/be268a2d33/daa9bafd9888/artifacts/frontend-build.json) · [首轮回执](../../.project-local/runs/be268a2d33/openmaic-specific-fallback-native-r1-1201/artifacts/observed/receipt.json) · [窗口实读](../../.project-local/runs/be268a2d33/openmaic-specific-fallback-native-r2-1201/artifacts/observed/receipt.json) · [课堂实图](../../.project-local/runs/be268a2d33/openmaic-specific-fallback-native-r2-1201/artifacts/observed/openmaic-specific-fallback.png)
+
+<a id="direct-backend-ee539"></a>
+
+### 2026-11-30 单次累计后端更新至 ee539edb（J6）
+
+从已实装 `f8b5c295` 基线重建一个累计 ZIP。沿原五层逐项核对文件清单与摘要，最终仅包含 21 个不同成员和目标清单 `ee539edb`。包 8,688,666 字节，SHA-256 `49dbd2747c9fc4a6599c0415bd626891040e01502d17975d2f3028e6e1835f61`。正式更新器在隔离目录从原成员一次应用，再回退，核旧成员与清单并确认新增成员撤回。安装态业务证据沿相同目标的五层回执，单次累计路径的独立安装待验。[累计更新计划](../../.project-local/runs/be268a2d33/cumulative-ee539-direct-update-r1-1130/artifacts/direct-plan.json) · [同目标安装](#pdf-wikijs-ee539-installed)
+
+<a id="affine-marked-selected-run"></a>
+
+### 2026-11-30 AFFiNE 富文本选版回送（J3／X6）
+
+`dc8de065` Core 导入官方 `90d093f4` BlockSuite 快照，在同一隔离库通过 `--marked-text` 投影链接、斜体和相邻文字，原导入入口与 ID 并存。冷开从 v3 指定回送 v2，原生快照仅替换一个链接的显示文字，固定块锚、链接地址、斜体、其他文字及三份附件保留。重导冷开逐项核对，试图改链接地址的回送被拒。原件导出及其余四个 ZIP 成员保持原字节，三个 Core 正常退出。Tiptap 3.31.4 编解码读回四个文字段及原格式。已验证的适配器合入源码，未运行 AFFiNE 客户端及新安装包。[Core 及原生快照回执](../../.project-local/runs/be268a2d33/affine-marked-text-1130/core-proof-e40a8to9/business.json) · [编辑器编解码](../../.project-local/runs/be268a2d33/affine-marked-text-1130/tiptap-codec.json)
+
+从已验 `ee539edb` 另封只替换 AFFiNE 适配器的 `2f2aaaa7` 累计后继。923,359 字节，SHA-256 `eec42bec8b0ef36405034138dcaedb58c5d5f2bd78a40815427443ae70b028fa`。正式更新器在隔离影子目录应用、回退均退出 0，恢复原清单和旧适配器原字节。上述富文本业务沿单适配器回执，更新包的实际安装待验。[单成员增量计划](../../.project-local/runs/be268a2d33/integrated-affine-marked-delta-1201/artifacts/plan.json) · [更新与回退](../../.project-local/runs/be268a2d33/integrated-affine-marked-delta-1201/artifacts/updater-shadow.json)
+
+<a id="integrated-ec7921e9-ee539-setup"></a>
+
+### 2026-11-30 新宿主与 ee539 后端合一安装及保留资料（J6）
+
+在隔离 Windows 从逐文件核对的资源编译单 EXE，551,733,644 字节，SHA-256 `701b0bad4ef86908bcc8382bfedb34843758b440afe12122ff1d482335463030`。以 `ec7921e9`、`dc8de065` 和 `ee539edb` 绑定宿主、Core 与后端。清装核对 17,879 个运行文件。通过正式随包运行方式保存一个普通文档，正常关闭 Core。卸载后原工作库保留，按原身份重装，冷读同一 v1 与摘要一致。两次 Core、包装器和沙盒连接退出 0，收尾确认沙盒已关闭。容量预检、回传实测和收尾均未触发新增长复核。计量原有读取例外保留为 `PARTIAL`。[本地安装器](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-ec7921e9-ee539edb-setup.exe) · [安装实物](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/installer.json) · [来宾终态](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/return/terminal.json) · [容量收尾](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/portable-storage-receipt.json)
+
+<a id="integrated-ee539-cross-version-clean-return"></a>
+
+### 2026-11-30 ee539 合一安装器跨版本换装与清洁回退（X2／J6）
+
+断网隔离 Windows 按实物摘要安装旧 `0.6.14`，保存 v1、固定原件和备份。以同一实际 `0.1.00` 合一安装器换装，读回 v1 并保存 v2。先正式卸载新版并保留资料，确认应用程序文件及目录均为零，再使用原旧安装器重装。旧程序树 8,292 个文件与 823 个目录按路径、长度和 SHA-256 逐项等于首装。新版保存后的业务目录在卸载到重装期间逐字节一致。旧 Core 冷开读回同一文档 v1、v2、46 字节原件和既有备份。七个来宾子过程与包装器退出 0，确认沙盒关闭。此前直接覆盖回退有文件残留，沿原回执保留。[新版换装及回退终态](../../.project-local/runs/be268a2d33/cross-version-clean-return-r1-1201/artifacts/return/terminal.json) · [旧直接覆盖记录](#windows-f405-clean-rollback)
+
+<a id="fused-ee539-embedded-host"></a>
+
+### 2026-11-30 新版 0.1.00 宿主内嵌融合界面及研究引文冷读（J1／J2／J6）
+
+容量门禁通过后，复用暖缓存正式编译宿主 `ec7921e967c06d2ca4640defc0170f8c52477066aa5c1110d0a98c41108ed695`。构件 49,984,000 字节，PE 文件及产品版本 `0.1.0`，交付标签 `0.1.00`。隔离私有桌面用 `ee539edb` 配对的 `dc8de065` Core。实际 WebView2 从 Tauri 内嵌地址读取入口，JavaScript、CSS、PDF 阅读器及其 Worker 都逐字节吻合正式生产前端。标题栏实际加载 Owner 指定的 `AAOS-2.svg`，与母版一致。首轮探针要求框架序列化后的 HTML 与 Vite 原始 HTML 同字节而停止，原回执保留。第二轮比对解析后元素、属性和文本等价及实际 CSP 响应，验证其余资源的原始 SHA-256。[宿主构建](../../.project-local/runs/be268a2d33/host-0317-0100-r1-1201/artifacts/host.json) · [首轮回执](../../.project-local/runs/be268a2d33/ee539-embedded-host-pdf-r1-1201/artifacts/observed/receipt.json)
+
+新宿主冷开已保存的研究 v2，核同一固定引文摘要和锚，实际从工作区打开 PDF 第 2／10 页并绘出正文。隔离读回未修改原库，两个进程退出 0，截图已实际查看。应用面为统一暗黑，白色纸面来自 PDF 原件。旧壳运行同版资源的写入验证沿原回执。[新宿主实读回执](../../.project-local/runs/be268a2d33/ee539-embedded-host-pdf-r2-1201/artifacts/observed/receipt.json) · [新宿主 PDF 实图](../../.project-local/runs/be268a2d33/ee539-embedded-host-pdf-r2-1201/artifacts/observed/embedded-pdf-page-2.png) · [原宿主的引文写入](#pdf-research-page-native-webview)
+
+<a id="openmaic-portable-embedded-fallback"></a>
+
+### 2026-11-30 OpenMAIC 图形降级对象跨库及内嵌课堂（J5／X4）
+
+`ee539edb` 的正式 Core 将带不支持图形的场景 v1 导出为 6,634 字节的 `.aak-document.json`，在全新的隔离库经正式文档包入口导入。固定编辑摘要、原图形与内嵌文字、生成请求和降级报告均保留。重复导入返回同一个回执，机器身份尝试导入返回 403。第三次 Core 冷开后仍一致。单篇包带原材料引用标识，目标库中相关材料实际返回 404，未写活动、作答、评分或复习。三次 Core 退出 0。[跨库终态](../../.project-local/runs/be268a2d33/openmaic-portable-fallback-r1-1201/artifacts/openmaic-portable-fallback.json)
+
+按正式生产构建完成 49,984,512 字节的 `0.1.00` 后继宿主，SHA-256 `f102b78b54c116fd68a9ffb6bc54b78390a1a105191499fca181610f69a77551`。原生 WebView2 从内嵌资源实际加载新课堂 JS 与 Owner 的 `AAOS-2.svg`。私有界面打开跨库导入后的场景 v1，显示第 3 个画布元素的具体原因。点击原材料得到可见的找不到提示，原材料固定身份保留。无 Vite 注入或请求拦截，两个进程退出 0，隔离输入摘要未变。现有合一安装器的身份沿其独立回执。[守门构建](../../.project-local/runs/be268a2d33/host-classroom-0100-r1-1201/artifacts/host.json) · [内嵌窗口及资源回执](../../.project-local/runs/be268a2d33/openmaic-embedded-portable-fallback-r1-1201/artifacts/observed/receipt.json) · [课堂实图](../../.project-local/runs/be268a2d33/openmaic-embedded-portable-fallback-r1-1201/artifacts/observed/openmaic-embedded-specific-fallback.png)
+
+<a id="installed-affine-marked-2f2a"></a>
+
+### 2026-11-30 AFFiNE 单适配器增量的安装态回送（J3／J6／X6）
+
+断网 Windows 沙盒使用 `ec7921e9` 合一安装器，应用单成员增量到 `2f2aaaa7`。实际随包交换命令通过同一已安装 Core 读入官方快照。在已有 v3 时导出选定 v2，冷重导仍保留原生块身份、链接地址、斜体和三个附件。拒绝将 v3 修改过的链接地址回送，拒绝覆盖用户已存在文件，源 ZIP 摘要一致。七个 Core 会话正常退出。按正式更新器精确回退 `ee539edb`，来宾和宿主退出 0，沙盒已确认关闭。[实装业务](../../.project-local/runs/be268a2d33/integrated-affine-marked-installed-r1-1201/artifacts/return/affine-marked-installed.json) · [安装与回退](../../.project-local/runs/be268a2d33/integrated-affine-marked-installed-r1-1201/artifacts/qualification.json)
+
+<a id="onenote-empty-embedded-markers"></a>
+
+### 2026-11-30 带空嵌入标记的 OneNote 原节可读（J3／X6）
+
+对已封存的真实 Tika 上游 `testOneNote.one`，原适配器在 Tika 4.1.0 返回三个空嵌入标记时拒绝导入，退出 1，Core 未新增文档或来源。现行适配器保留完整原节及派生 XHTML，以可读正文为 64 个顺序段，以段落序号记录三个标记。固定 v1 在独立 Core 冷开后保留正文、标记、原件和派生 XHTML。空标记的内容未提取，四种非空或异常结构仍拒绝。真实旧版与新版各有原退出记录。首轮探针误把 Tika 中的原文件名和适配器临时文件名当成相同字符串，保留原失败；第二轮单独验证该字段，独立核对 Core 内保存的 XHTML 和原件。通过的是现行源码、正式 `ee539edb` Core 和实际 Tika。[真实样本和冷读](../../.project-local/runs/be268a2d33/onenote-embedded-markers-ee539-r2-1201/artifacts/business.json) · [段落与标记合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#42-onenote-native-section-paragraphs)
+
+在 `f102b78b` 原生窗口实际打开该 OneNote 固定 v1，读回 64 段顺序、三个标记、原节与已保存 XHTML 的关系。在研究界面保存第 1 段的固定引用。重新独立启动宿主及 Core 后，从研究稿再次回到 `onenote-paragraph-1`，读到相同固定 v1 和原件。两次宿主与 Core 退出 0，源库未改动。首轮按文本查找时碰到正文中的重复标题，第二轮绑定实际块 ID。[研究保存](../../.project-local/runs/be268a2d33/onenote-embedded-native-research-r2-1201/artifacts/save/receipt.json) · [独立冷读](../../.project-local/runs/be268a2d33/onenote-embedded-native-research-r2-1201/artifacts/cold/receipt.json)
+
+从 `f102b78b / 6137221d` 完整安装器独立清装，经随包入口调用登记的实际 Java `21.0.12.1` 和 Tika `4.1.0`，核对 Java、Tika 启动器和 Microsoft 解析器的文件摘要。正式导入、独立冷开固定 v1，再调用随包原件导出。实际读回 64 段、三个位置为 64 的空嵌入标记及与 XHTML 的关系，导出 30,288 字节原节与输入逐字节一致。两次命令、三个 Core 和沙盒连接均退出 0。首轮探针错误地要求 Java 版本为 `21.0.12`，业务命令未启动，原失败保留。复测在断言前封存实际 JVM 输出并核对完整版本号。[实装业务终态](../../.project-local/runs/be268a2d33/installed-onenote-markers-6137-r2-1201/artifacts/return/onenote-installed.json) · [首轮版本断言回执](../../.project-local/runs/be268a2d33/installed-onenote-markers-6137-r1-1201/artifacts/return/onenote-installed.json)
+
+<a id="direct-compatibility-backend-6137"></a>
+
+### 2026-11-30 AFFiNE 与 OneNote 的双文件累计后端更新（J6）
+
+将两份单适配器更新合为一次 `ee539edb → 6137221d`，Core 不变，运行清单仅两个适配器的字节不同。累计 ZIP 946,627 字节，SHA-256 `1c9b2001ab03892be2c0cc0262f8216c5d44405136968b6020a8135f718e68d4`。使用前一实际安装器输入的两份原成员，正式更新器在影子目录一次应用，再回退核对旧清单与原字节。[双文件增量](../../.project-local/runs/be268a2d33/classroom-cumulative-backend-r1-1201/artifacts/AAOS-Backend-ee539edb-to-6137221d-Compatibility-update.zip) · [应用回退计划](../../.project-local/runs/be268a2d33/classroom-cumulative-backend-r1-1201/artifacts/direct-plan.json)
+
+<a id="integrated-classroom-6137-setup"></a>
+
+### 2026-11-30 内嵌课堂与两项互通的 Windows 合一安装（J6）
+
+现行单 EXE 将 `f102b78b` 原生宿主和 `6137221d` 后端合一，Core 为 `dc8de065`。隔离 Windows 实际编译后回传 EXE 551,682,510 字节，SHA-256 `94c5b4c05b4b61a088ecd3c8571ba865d05dbf8faf7afff5cc818a40c09968c9`。清装逐项核对 17,879 个载荷文件，实际完成文档保存、卸载保留工作库与重装冷读。包装器正常退出，沙盒已关闭。此前的原生业务和 AFFiNE 实装使用相同的资产和适配器；同一 EXE 另做了实际 OneNote 引擎的导入、冷读和原件导出。[本地 EXE](../../.project-local/runs/be268a2d33/integrated-classroom-0100-setup-r1-1201/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-f102b78b-6137221d-setup.exe) · [安装回执](../../.project-local/runs/be268a2d33/integrated-classroom-0100-setup-r1-1201/artifacts/installer.json) · [来宾终态](../../.project-local/runs/be268a2d33/integrated-classroom-0100-setup-r1-1201/artifacts/return/terminal.json) · [同包 OneNote 业务](#onenote-empty-embedded-markers)
+
+<a id="aaos-authored-json-canvas-export-gap"></a>
+
+### 2026-11-30 AAOS 原创表达画布导出、重导与冷读（J3／X6）
+
+正式 `ee539edb` Core 实际保存由 AAOS 新建的表达画布，读回固定 v1 的两个文字节点、坐标和一条有向关系。Markdown 快照保留完整表达数据。请求原生 JSON Canvas 导出返回 HTTP 400，原因是旧入口要求 `.canvas` 原始来源。[修复前回执](../../.project-local/runs/be268a2d33/aaos-authored-canvas-gap-r1-1201/artifacts/authored-canvas-export.json)
+
+新版 Core `4d566565` 在相同导出合同内增加保存状态的原创静态表达。文字、节点顺序、整数几何和有向连线进入 `document.canvas`，`manifest.json` 绑定完整固定文档。媒体说明作为文字投影，原媒体身份和上下文留在快照。导入画布原件的固定映射回送沿原分支。页面 21 在原有操作区启用固定版本导出，原生二次读取核内容摘要再落盘。Canvas 导出允许原创文档的空来源版本，已重建 DTO 和引用该契约摘要的内置 PDF 能力说明投影。定向前端 4 项、能力合约 127 项与生产构建通过。[Core 编译](../../.project-local/runs/be268a2d33/authored-canvas-core-guard-r1-1201/artifacts/core.json) · [前端定向检查](../../.project-local/runs/be268a2d33/authored-canvas-ui-focused-r2-1201/artifacts/execution.json) · [合约检查](../../.project-local/runs/be268a2d33/authored-canvas-capability-contract-r1-1201/artifacts/execution.json) · [生产前端](../../.project-local/runs/be268a2d33/f8564fb1285a/artifacts/frontend-build.json)
+
+容量预检挡住了额外保留一份 EXE 的编译方案。经实际预检改用暖缓存原位构建，Host `ccc515e8` 含新前端，同一目录只保留当前构建输出，旧可下载安装器沿独立实物。私有原生 WebView2 使用实际内嵌资源保存 v1，再保留一段未保存的编辑，导出文件中只出现保存版。实际图包含两节点、两组取整坐标和一条带箭头的有向连线，Canvas SHA-256 `b0b76f38c6c164ba9d9f3588d74c09497b30923165882fc270b5a9b4d6eb7ac9`。首次启动因暖缓存的一个 Worker 脚本未齐，补足已核同哈希的临时运行成员后进入业务。作者会话的未保存保护挡住直接跳转重导页，记录保留原退出。原生临时运行成员关闭后恢复旧字节。[容量拦截](../../.project-local/runs/be268a2d33/host-authored-canvas-0100-r1-1201/artifacts/portable-storage-receipt.json) · [原位 Host](../../.project-local/runs/be268a2d33/host-authored-canvas-0100-r2-1201/artifacts/host.json) · [原生落盘](../../.project-local/runs/be268a2d33/authored-canvas-native-embedded-r2-1201/artifacts/author/receipt.json)
+
+独立会话沿正常导入界面导入同一个落盘文件，核对原件 SHA 并创建同源映射。首轮重导探针在保存应答尚未读回时过早读取，SQLite 与后继 Core 冷开证实同源文档已经提交。冷开时独立读取作者版和映射版固定 v1。将已导入的映射版再交给原导出接口，仍收到 `TEXT_NODE_PLAIN_TEXT_ONLY` 与非空的固定来源摘要。具名的保存版和不可变原件区域分别显示相同的两节点与一条有向边。最终宿主和 Core 正常退出 0，三个旧文件逐项恢复，临时链接回收，确认没有残留进程。前几轮原始退出记录保留。[正式重导](../../.project-local/runs/be268a2d33/authored-canvas-native-embedded-r3-1201/artifacts/resume_import/receipt.json) · [最终冷读](../../.project-local/runs/be268a2d33/authored-canvas-native-embedded-r5-1201/artifacts/cold/receipt.json) · [保存版图](../../.project-local/runs/be268a2d33/authored-canvas-native-embedded-r5-1201/artifacts/cold/canvas-native-cold-saved.png) · [恢复回执](../../.project-local/runs/be268a2d33/authored-canvas-native-embedded-r5-1201/artifacts/runtime-link-cleanup.json)
+
+<a id="outline-selected-archived-png"></a>
+
+### 2026-11-30 Outline 固定版本的归档图片换链（J3／X6）
+
+源适配器以正式 Core 处理官方 `754672e9` ZIP。在 v3 存在时回送固定 v2，单个 Markdown 页仅替换一处图片路径，选中同集合内另一张已归档 PNG。附件字节、另外 50 个原 ZIP 条目以及原 ZIP 保留。重新导入并冷开，图关系绑定选中图片的原件摘要。指向非本地图片的 v3 被拒绝。两成员更新 `6137221d → 4cfad125` 包含 `4d566565` Core 与已验 Outline 适配器，并通过正式更新器在影子目录应用及回退。[实际 Core 业务](../../.project-local/runs/be268a2d33/outline-selected-image-1201/core-proof-slaax7jn/business.json) · [双成员计划](../../.project-local/runs/be268a2d33/integrated-canvas-outline-delta-1201/artifacts/plan.json)
+
+Windows Sandbox 将该双成员更新安装到已验 `6137221d`。第二轮实际随包命令与七次 Core 会话完成导入、v2 回送、v3 拒绝、重导冷读及正式回退。测试在写最终汇总时引用错误变量，宿主退出 1，安装态总回执保持 `PARTIAL`。第一轮同一工作区同时启动两个 Core，业务尚未开始。两轮原回执分别保存，正式回退均确认恢复 `6137221d`。[首轮](../../.project-local/runs/be268a2d33/integrated-outline-png-installed-r1-1201/artifacts/qualification.json) · [第二轮动作回执](../../.project-local/runs/be268a2d33/integrated-outline-png-installed-r2-1201/artifacts/return/outline-png-installed.json) · [正式回退](../../.project-local/runs/be268a2d33/integrated-outline-png-installed-r2-1201/artifacts/return/outline-rolled-back.json)
+
+<a id="x7-practice-restore-replay-6137"></a>
+
+### 2026-11-30 外部实践独立恢复及请求重放（X7）
+
+使用 `6137221d` 对应的 Core、正式 Launcher 与绑定输入。由公开论文样本的七条已保留记录做正式备份，经 Core 维护入口恢复到新的工作区。固定来源、原件、锚点及七条记录保持一致。原计划用同一 `record_id` 和相同内容重放返回 200 与重复标记；同 ID 不同内容返回 409。恢复库以新 ID 保存显式的文字调整，无成果文件，独立冷开仍可读回。原库及封存输入不变，三次 Core 正常退出。首轮包装器遇到并行源码变化，第二轮在冻结窗口完成。[恢复业务](../../.project-local/runs/be268a2d33/x7-practice-restore-6137-r2-1201/artifacts/practice-restore.json) · [执行回执](../../.project-local/runs/be268a2d33/x7-practice-restore-6137-r2-1201/artifacts/execution.json)
+
+<a id="appflowy-historical-trash-restore"></a>
+
+### 2026-11-30 AppFlowy 历史视图恢复与重导（J3／X6）
+
+用官方 `8fcee27d` 样本、Yjs 13.6.28 和 `4d566565` Release Core 实测。v3 改名已保存后，冷开仍能指定 v2 回送其回收站恢复。独立 Yjs 解码证实仅移除目标的原生条目，视图 UUID、父视图、顺序、最近打开指针、SQLite 其余内容及 19 个其他 ZIP 条目保持一致。重导到独立工作区并冷读恢复状态，仍能读原件。既有改名支持沿旧回执。回收站测试使用确切两份新适配器，本地 Core 证据已通过，实时 AppFlowy 同步和当代存储格式另验。[业务回执](../../.project-local/runs/be268a2d33/appflowy-trash-restore-1201/core-proof-qq66z4zp/business.json) · [交换合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#41-appflowy-historical-folder-exchange)
+
+<a id="integrated-canvas-appflowy-transient-setup"></a>
+
+### 2026-11-30 画布、Outline 与 AppFlowy 合一候选实装（J3／J6）
+
+`ccc515e8` 原生宿主、`4d566565` Core、Outline 换图及 AppFlowy 两个恢复组件使用 `5d799829` 清单合一。实际 NSIS 在隔离 Windows 生成，551,734,111 字节，SHA-256 `8d2aab75b7475d66ac2acd74d35bdb4db798b37e1b95432461cd68583ce4db02`。清装逐个校验 17,879 个运行载荷（安装表另含清单）；随包 Python、Node 和 Core 完成 AppFlowy v2 恢复、拒绝混合编辑、独立重导冷读及原件核对。正常卸载保留资料，重装冷读同一已保存文档。来宾和包装器正常退出。新 EXE 在临时来宾内使用，主机回传摘要和回执；保留可下载 `f102b78b / 6137221d` 实物。存储量测仍要求复核，未增加主机整包副本。画布实际界面动作与 Outline 选版回送沿各自既有回执；本次专项运行 AppFlowy。[来宾终态](../../.project-local/runs/be268a2d33/canvas-guest-only-nsis-r1-1201/artifacts/return/terminal.json) · [AppFlowy 实装业务](../../.project-local/runs/be268a2d33/canvas-guest-only-nsis-r1-1201/artifacts/return/appflowy-restore.json) · [编译与来宾关闭](../../.project-local/runs/be268a2d33/canvas-guest-only-nsis-r1-1201/artifacts/guest-transient-receipt.json)
+
+<a id="x8-restored-successor-live-answer-4cfad"></a>
+
+### 2026-11-30 四消费者恢复库上的后继授权与真实回答（J4／X8）
+
+在精确 `4cfad125 / 4d566565` 本地组件上，对已独立恢复的样本库发放只用于后继知识的授权。首轮握手正常，Core 在模型选择处因本地库存未验证返回 503，未发表答案。沿既有 `fast-local` 配置加载 `aaos-fast-4b`，复核原有嵌入模型的身份保持一致；临时实例按原配置保留 30 分钟。第二轮沿已签发授权实际推理一次，HTTP 200，模型匹配冻结的两项判断。第二次冷开读回同一回答、固定原件及来源锚；历史资料、研究、学习和 AI 记录逐项一致。原恢复种子及第一轮工作区保持原样。本项以本机组件验收，安装态和独立质量仍由各自证据判定。[库存未就绪首轮](../../.project-local/runs/be268a2d33/x8-post-restore-answer-4cfad-r1-1201/artifacts/post-restore-x8.json) · [模型加载读回](../../.project-local/runs/be268a2d33/x8-fast-local-recovery-load-1201/artifacts/loaded-instance-readback.json) · [推理及冷读](../../.project-local/runs/be268a2d33/x8-post-restore-answer-4cfad-r2-1201/artifacts/post-restore-x8.json)
+
+<a id="h5p-observation-withdrawn-cold-resume"></a>
+
+### 2026-11-30 H5P 撤回的作答观察冷开拒绝续做（J5／X3）
+
+精确 `4cfad125 / 4d566565` 本地组件依托官方 Berries 原件和两个真实播放器捕获。机器撤回返回 403，人类撤回返回 201，同 ID 重放返回 200 幂等。重启后，撤回项经随包 `resume` 命令退出 1，输出 0 字节；另一独立观察仍可取回 3.8.2 的原选择，保留 `not_scored`。两条原观察与捕获仍可追溯，正式活动、尝试、学习和复习事件均为零。两个 Core 正常退出，旧库和样本摘要不变。范围是 AAOS 停止签发续做选项，外部播放器和 H5P 正式活动接线另验。[撤回与冷读](../../.project-local/runs/be268a2d33/h5p-withdrawn-cold-resume-r1-1201/artifacts/h5p-withdrawn-resume.json)
+
+<a id="desktop-compact-update-bookstack"></a>
+
+### 2026-11-30 单一桌面离线更新与 BookStack 标签实装（J3／J6／X6）
+
+`f102b78b / 6137221d` 安装态可一步更新至 `ccc515e8 / a0c0f060`。单一 ZIP 为 11,166,883 字节，SHA-256 `3014e1edd1c1ea9b81e71009cf38c6ed7d06277a1b431906218e7ae028dc630a`。随包 Python 读取 Git 二进制差分格式，在本地逐字节重建两个固定宿主；同一更新另含五个正式后端变更和固定清单。系统 MSDelta 的两种整文件方式在当前宿主输入上返回 WinError 13，最终未采用。[离线更新 ZIP](../../.project-local/runs/be268a2d33/integrated-desktop-offline-update-r2-1201/artifacts/AAOS-Desktop-0.1.00-f102b78b-6137221d-to-ccc515e8-a0c0f060-update.zip) · [打包回执](../../.project-local/runs/be268a2d33/integrated-desktop-offline-update-r2-1201/artifacts/package.json) · [宿主双向读回](../../.project-local/runs/be268a2d33/native-host-git-delta-f102-to-ccc5-1201/artifacts/host-delta.json) · [Git 差分格式](https://git-scm.com/docs/gitformat-pack)
+
+隔离 Windows 从已保留的合一 EXE 安装，应用更新后核对了实际新宿主、清单和五个运行文件。安装后的 BookStack 命令用官方演示 ZIP 验证标签表可查询，已有 v3 时按固定 v2 回送 `Level=B → C`，改名请求被拒绝。独立检查确认只改原生标签值，其他六个 ZIP 条目不变，重导冷开读回标签、固定页面及原件。回退恢复旧宿主、清单与五个运行文件，核对工作区字节未变，来宾、命令和包装器均正常退出。首轮来宾 PowerShell 的归档模块加载失败，未应用更新，第二轮改用随包 Python 解压。[首轮](../../.project-local/runs/be268a2d33/compact-desktop-update-installed-r1-1201/artifacts/return/terminal.json) · [应用回执](../../.project-local/runs/be268a2d33/compact-desktop-update-installed-r2-1201/artifacts/return/apply.json) · [BookStack 实装](../../.project-local/runs/be268a2d33/compact-desktop-update-installed-r2-1201/artifacts/return/bookstack-tags.json) · [回退及工作区](../../.project-local/runs/be268a2d33/compact-desktop-update-installed-r2-1201/artifacts/installed-qualification.json)
+
+关闭 AAOS 后，从解压后的更新目录运行。`$Runtime` 指已安装的确切 `f102b78b / 6137221d`，`$Rollback` 指程序目录之外的新 ZIP。
+
+```powershell
+& "$Runtime\runtime\python.exe" -I -B -X utf8 .\desktop_update.py apply --runtime $Runtime --rollback-file $Rollback
+& "$Runtime\runtime\python.exe" -I -B -X utf8 .\desktop_update.py rollback --runtime $Runtime --rollback-file $Rollback
+```
+
+<a id="mcp-lost-receipt-cold-recovery-5d799"></a>
+
+### 2026-11-30 MCP 提交后丢失回执及独立冷开（J5／X5）
+
+精确 `5d799829 / 4d566565` Core 和仓内正式 MCP 服务使用 SDK 1.30.0。首个 stdio 调用者提交实际任务、未读取回复。Core 读口确认已入库，首次服务正常退出。独立冷开后，新 MCP 客户端按同一任务 ID 读回原 `unmeasured` 回执；原样重提与改值重提均返回 400，保持唯一一条记录。两次 Core 正常退出，公开输入不变。本项验证仓内消费与查询恢复。[冷开业务回执](../../.project-local/runs/be268a2d33/mcp-lost-receipt-5d799-r1-1201/artifacts/mcp-lost-receipt.json) · [进程终态](../../.project-local/runs/be268a2d33/mcp-lost-receipt-5d799-r1-1201/artifacts/execution.json)
+
+<a id="a0c0-installed-native-canvas-x8"></a>
+
+### 2026-11-30 合一升级后的原生画布与 AI 回答冷开（J3／J4／J6／X8）
+
+从已留存安装器和单一离线 ZIP 得到 `ccc515e8 / a0c0f060`。第一轮实际内嵌 WebView2 从独立克隆的画布工作库分别打开已保存版与不可变原件，核对两个节点的文字、坐标及有向连线。页面 21 通过真实点击导出固定 v1，`document.canvas` 和 `manifest.json` 摘要与此前本机验证一致，保留坐标取整、媒体引用和上下文的损失说明。该用例退出 0，原测试种子未改变。[安装态画布](../../.project-local/runs/be268a2d33/installed-a0c0-native-convergence-r1-1201/artifacts/return/installed-canvas.json) · [原生实图](../../.project-local/runs/be268a2d33/installed-a0c0-native-convergence-r1-1201/artifacts/return/installed-canvas-export.png)
+
+同一轮 AI 任务页实际读到了原回答，探针却把固定引用中的 `@v1` 当成不应出现的后缀，原汇总失败保留。第二轮只补回答，在页面 22 读到恢复后实际生成的回答和精确知识版本 `k_9b52eef3599543b77aea693e@v1`，回答摘要与原推理回执相同。渲染的是安装态固定 WebView2，内嵌前端 JS 与指定 LOGO 的摘要一致。未再运行模型或画布流程。宿主退出 0，已核实其 Core 子进程退出和来宾关闭。[首轮终态](../../.project-local/runs/be268a2d33/installed-a0c0-native-convergence-r1-1201/artifacts/return/terminal.json) · [AI 任务回执](../../.project-local/runs/be268a2d33/installed-a0c0-native-convergence-r2-1201/artifacts/return/native-x8-installed.json) · [任务与版本实图](../../.project-local/runs/be268a2d33/installed-a0c0-native-convergence-r2-1201/artifacts/return/native-x8-installed-post-restore-answer.png)
+
+<a id="a0c0-public-testing-effect-research"></a>
+
+### 2026-11-30 三类公开检索与冷开出口（J2）
+
+精确 `a0c0f060 / 4d566565` 本地组件用 `testing effect` 实际发起一次公开检索。Wikipedia、Stack Exchange 和 OpenAlex 返回完整结果，三份原始响应及三份所选材料、锚点和摘要均受核对。研究比较保留方法讨论和实际来源的不同用途及未核验内容。所选 OpenAlex 摘录经真实文本任务转为知识候选、由工程人类角色明确接纳。冷开时将本轮外联配置指向关闭的本地端口，仍读回原知识、原件、派生材料及固定锚，并核对 Markdown 和便携包。两次 Core 退出 0。本项覆盖现行本地组件和真实公开接口，工程人类角色有实际写入，Owner 验收另记。[公开检索回执](../../.project-local/runs/be268a2d33/j2-public-testing-effect-a0c0-r1-1201/artifacts/public-search-receipt.json) · [完整业务及冷开](../../.project-local/runs/be268a2d33/j2-public-testing-effect-a0c0-r1-1201/artifacts/research-business.json)
+
+<a id="t3-existing-learning-item-chooser"></a>
+
+### 2026-11-30 T3 从正式队列关联已有学习项（J5／X7）
+
+T3 模板可从现有 Core 学习队列按标题选择；同名项补充身份，旧版本的手动编号及绑定校验继续可用。新增的单条前端定向检查通过，覆盖选择、保存 v2、重新打开后读回选项及历史，使用 Core 桥接替身。生产 TypeScript 与 Vite 构建已通过，样式与正式矢量标志逐字节一致。本项最新证据为源码和生产前端资源，现有 `a0c0f060` 安装组合沿各自回执。[定向检查](../../.project-local/runs/be268a2d33/t3-learning-picker-1201/focused-vitest.txt) · [生产前端回执](../../.project-local/runs/be268a2d33/b2c7dcdf9a5d/artifacts/frontend-build.json)
+
+独立 Core 实测复用了官方 BookStack 的固定页面，在隔离库建立一个普通学习卡。`a0c0f060 / 4d566565` 的正式队列返回计数 1、具体标题及完整 `item_key`；该键随 T3 固定定义保存到 v2。冷开按原键读回绑定、学习状态及历史，v1 仍未关联。两次 Core 正常退出，封存工作库摘要一致。本项核对选择器所消费的真实后端合同，桌面新版控件尚待收包。[真实 Core 回执](../../.project-local/runs/be268a2d33/t3-learning-picker-1201/actual-core-jqazd9hh/business.json)
+
+<a id="t3-bound-native-choice-and-reopen"></a>
+
+### 2026-11-30 T3 在真实 Windows 窗口保存与冷开（J5／X7）
+
+宿主编译预检相对固定检查点净增 2,240,446,592 字节，超过 2,147,483,648 字节复核线。保留该容量状态及 `ccc515e8` 宿主。隔离 Windows 从正式离线更新得到 `ccc515e8 / a0c0f060`，在原生窗口的本地来源绑定生产前端构建 `b2c7dcdf9a5d`。记录实际送达的脚本、样式与标志摘要。桌面安装包仍沿原内嵌资源。[容量预检](../../.project-local/runs/be268a2d33/t3-native-host-storage-preflight-1201/artifacts/t3-host-preflight.json) · [生产前端](../../.project-local/runs/be268a2d33/b2c7dcdf9a5d/artifacts/frontend-build.json)
+
+从公开 BookStack 样本的固定 T3 v2 打开真实题目与历史，用受信键盘清除关联并保存 v3。第二次启动读回 v3，按标题重新选择 `Mixed Content Example Page` 并保存 v4，回读原 `item_key`，核对旧 v2、v3 和学习状态及历史。两个原生宿主正常退出，所属 Core 已停止，种子摘要和零条复习事件保持一致。范围为实际安装宿主与 Core 加生产前端资源的诊断，内嵌宿主收包未验。[真实选择与冷开](../../.project-local/runs/be268a2d33/installed-t3-bound-zotero-r1-1201/artifacts/return/installed-t3.json) · [窗口实图](../../.project-local/runs/be268a2d33/installed-t3-bound-zotero-r1-1201/artifacts/return/installed-t3-cold.png)
+
+<a id="zotero-fixed-bibliography-installed"></a>
+
+### 2026-11-30 Zotero 固定版本书目导出、重导与安装回退（J3／X6）
+
+一个适配器的离线更新把现有 `a0c0f060` 运行清单变为 `64ebd14e`。ZIP 为 942,236 字节，SHA-256 `0bba9fe839c04f1022c9ae574d140314b962c0b96ccec7c2b4687fb8228cabd8`。真实 Windows 安装态以封存的公共 Zotero 书目为源，在 v5 已存在时从随包命令导出固定 v4 的 CSL JSON。确认为 v4 的题名及摘要，保留作者、DOI、引用 ID 和其余 CSL 元数据。默认命令读最新 v5，不存在的版本拒绝生成文件；正式 CSL 重导与独立冷开读回相同元数据。七次 Core 会话正常退出。应用及回退核对原清单和原适配器，沙盒正常关闭。其他导出格式既有翻译器范围沿原证据。[单文件离线更新](../../.project-local/runs/be268a2d33/integrated-zotero-fixed-delta-1201/artifacts/AAOS-Backend-a0c0f060-to-64ebd14e-Zotero-fixed-bibliography-update.zip) · [安装业务](../../.project-local/runs/be268a2d33/installed-t3-bound-zotero-r1-1201/artifacts/return/zotero-fixed.json) · [回退](../../.project-local/runs/be268a2d33/installed-t3-bound-zotero-r1-1201/artifacts/return/zotero-rollback.json)
+
+<a id="j1-recovered-selected-member-repair"></a>
+
+### 2026-11-30 多格式批次恢复后单独修复失败成员（J1／X5）
+
+精确 `a0c0f060 / 4d566565` 本地组件与随包 Office Worker 使用两个工程样本。首批普通文本成功，损坏的 DOCX 返回 `AAK-WORKER-003`。正式备份核验并独立恢复后，旧序号提交同长度但不同字节的 DOCX 得 409。显式创建单成员新批次，修复后的 DOCX 实际转换，生成能从候选返查到原件的引文。冷开后三份源字节、原失败状态与成功兄弟成员执行次数一致，原工作区未改变。三次 Core 都退出 0。[批次恢复与单项修复](../../.project-local/runs/be268a2d33/j1-restored-selected-repair-a0c0-r1-1201/artifacts/j1-batch-repair.json) · [执行回执](../../.project-local/runs/be268a2d33/j1-restored-selected-repair-a0c0-r1-1201/artifacts/execution.json)
+
+<a id="a0c0-installed-j1-selected-recovery"></a>
+
+### 2026-11-30 安装态从正式备份恢复并单独修复 DOCX（J1／J6）
+
+在实装 `ccc515e8 / a0c0f060` 用已封存的正式备份独立恢复。核对已保存的成功及失败成员，只对修复的 DOCX 执行新任务，旧序号拒绝替换不同字节。冷开读回原始三份来源、成功成员次数、原失败记录和修复后的固定引文。实际随包 Office Worker 运行，两次业务 Core 正常退出。同行账本探针首轮因寻找入口的选择器范围不对，尚未发送任何滚轮，原汇总保留失败。J1 子流程正常退出，后轮仅补账本和思源新事项。[J1 安装业务](../../.project-local/runs/be268a2d33/installed-a0c0-j1-ledger-matched-r1-1201/artifacts/return/j1-repair-installed.json) · [首轮来宾终态](../../.project-local/runs/be268a2d33/installed-a0c0-j1-ledger-matched-r1-1201/artifacts/return/terminal.json)
+
+<a id="siyuan-zotero-installed-joint-update"></a>
+
+### 2026-11-30 思源、Zotero 固定版本合并实装（J3／X6）
+
+联合 ZIP 将 `a0c0f060` 更新至 `75688139`，只换两份已独立核对的适配器，Core 维持 `4d566565`。隔离来宾用实际随包命令测试思源：在 v3 已存在时回送固定 v2，思源上游读取器核对 96 块及同一 PNG。v1 原笔记逐字节一致，既有默认选择读取最新版本。Zotero 更新成员与既有实装验证完全同字节，沿用其已验证的业务回执。本轮用正式更新器将两成员和清单回退至 `a0c0f060`，包装器和来宾正常退出。[联合 ZIP](../../.project-local/runs/be268a2d33/integrated-siyuan-zotero-fixed-delta-1201/artifacts/AAOS-Backend-a0c0f060-to-75688139-SiYuan-Zotero-fixed-version-update.zip) · [思源安装回执](../../.project-local/runs/be268a2d33/installed-siyuan-joint-ledger-r2-1201/artifacts/return/siyuan-fixed.json) · [双成员回退](../../.project-local/runs/be268a2d33/installed-siyuan-joint-ledger-r2-1201/artifacts/return/joint-rollback.json)
+
+<a id="installed-ledger-matched-os-control"></a>
+
+### 2026-11-30 实装账本与普通滚动的同输入对照（J6）
+
+在回退后的同一 `ccc515e8 / a0c0f060` 来宾，DWM 为 32 Hz。账本首帧 280.7 ms，低于 500 ms。原账本和等尺寸普通列表分别收到 100 次可信 Windows 系统滚轮，各移动至 5,000 CSS px。按原评分得到 **24.28 FPS** 和 **27.17 FPS**，两者均低于 30 FPS。账本的 46 个滚动事件跨双帧区间，普通列表全部落入单帧区间。历史短轨迹重新对齐了六组各 32 次手势的提交及呈现，证明先前临时合成优化主要缩短提交前等待。当前证据同时支持测试环境节奏和账本自身等待两个差异，正式 30 FPS 保持未达标。宿主与 Core 正常退出。[真实输入对照](../../.project-local/runs/be268a2d33/installed-siyuan-joint-ledger-r2-1201/artifacts/return/ledger-matched-os.json) · [提交与呈现原轨迹复算](../../.project-local/runs/be268a2d33/ledger-native-input-presentation-join-1201/artifacts/input-presentation-join.json)
+
+<a id="ledger-workspace-display-mode-1201"></a>
+
+### 2026-11-30 账本验收环境的显示模式核对（J6）
+
+独立的启用 vGPU 的 Windows Sandbox 枚举到一个显示模式，2030×1102、32 位、32 Hz。Win32 DWM 同时报告刷新与合成 32 Hz，客户机正常关闭。没有可切换的 60 Hz 模式，因此未安装应用或重跑滚轮。原系统滚轮 24.08 FPS 的评分继续有效。宿主 60 Hz 只核实到一个已活动输入会话。[显示和 DWM 原始回执](../../.project-local/runs/be268a2d33/ledger-sandbox-refresh-modes-r2-1201/artifacts/return/display.json) · [运行终态](../../.project-local/runs/be268a2d33/ledger-sandbox-refresh-modes-r2-1201/artifacts/display-preflight.json) · [Windows 显示模式 API](https://learn.microsoft.com/en-us/windows/desktop/api/winuser/nf-winuser-enumdisplaysettingsw)
+
+<a id="t3-final-installer-retention"></a>
+
+### 2026-11-30 整包与回退来源的保留复核
+
+相对 ee539 固定检查点，首测净增 2,260,382,373 字节。83 个当窗登记运行目录实查 2,158,511,149 字节，与 `runs/` 增量的差额 91,847,326 字节保留为待归因。独立复核重算当前安装器和跨版本回退安装器的完整摘要，再核对保留的桌面与后端离线更新、业务和原失败回执。当批保留原位，没有移动或删除。后测为 114,024,446,658 可读字节，674 条计量问题和 43 个目录例外逐项一致。对原检查点的 2,260,944,380 字节增长仍为 `REVIEW_REQUIRED`。已将实审后的后测登记为固定检查点，暖缓存宿主与单一 EXE 继续各自执行实时前测、投影和后测。[原对照](../../.project-local/runs/be268a2d33/t3-final-retention-footprint-r2-1201/artifacts/storage.json) · [保留回执](../../.project-local/runs/be268a2d33/t3-final-retention-footprint-r2-1201/artifacts/retention-review.json) · [固定后测](../../.project-local/runs/be268a2d33/t3-final-retention-post-1201/artifacts/storage.json)
+
+<a id="integrated-t3-7568-setup"></a>
+
+### 2026-11-30 T3 与最新后端的 Windows 单文件安装（J5／J6／X3／X5）
+
+暖缓存生成 `145068f3` 宿主，内嵌 T3 的标题选择器、正式融合工作区和账本滚动合成层优化。两个生产构建阶段均退出 0。安装器使用 `75688139` 后端清单和 `4d566565` Core。和 `6137221d` 安装基础相比，三层已验增量累计替换 Core 和六个适配文件，清单仍有 17,879 个运行文件。15 个当前互通源码和 2 个 Worker 的原字节已与末态清单逐项比对。重新核对指定标志原件及产物的 SHA-256 均为 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`。滚动优化沿合成层短测证据，仍需合格显示环境的正式 30 FPS 结果。[前端构建](../../.project-local/runs/be268a2d33/t3-final-frontend-1201/artifacts/execution.json) · [宿主构建](../../.project-local/runs/be268a2d33/t3-final-native-host-1201/artifacts/host.json) · [滚动证据](#installed-ledger-matched-os-control)
+
+隔离 Windows 编译并回传 Windows `0.1.00` 单 EXE，551,680,375 字节，SHA-256 `aff838b8025326a2befb8be739d2268252db08e81a690504334a7fb8221f4154`。清装后核对全部运行文件，创建文档，卸载保留资料，重装冷读同一文档。包装器和来宾操作正常退出，前后存储门禁经现行检查点核对。同一安装的 OpenMAIC 专项实际调用随包 Node，三次隔离 Core 会话验证停用后拒绝新请求且旧课堂与活动冷读可用、重新启用后生成候选并再次冷读，模型请求为零。[单文件安装器](../../.project-local/runs/be268a2d33/t3-final-setup-1201/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-145068f3-75688139-setup.exe) · [安装回执](../../.project-local/runs/be268a2d33/t3-final-setup-1201/artifacts/installer.json) · [OpenMAIC 回执](../../.project-local/runs/be268a2d33/t3-final-setup-1201/artifacts/return/openmaic-provider.json)
+
+<a id="integrated-t3-7568-cross-version"></a>
+
+### 2026-11-30 `0.6.14` 升到 `0.1.00` 与原版回退（J6／X2）
+
+同一新 EXE 与封存的旧 `0.6.14` 安装器在独立 Windows 来宾验证。旧版创建 v1，升级后的 `145068f3 / 75688139` 保存 v2 和正式备份。卸载新版保留资料并重装旧版。核对新旧两版文档、46 字节原件及正式备份的摘要。旧版程序树增加、移除、修改的文件和目录均为零。包装器子进程退出 0，沙盒已停止。[跨版本回执](../../.project-local/runs/be268a2d33/t3-final-upgrade-1201/artifacts/cross-version-clean-return.json) · [来宾终态](../../.project-local/runs/be268a2d33/t3-final-upgrade-1201/artifacts/return/terminal.json)
+
+<a id="j3-backlink-page-source-retention"></a>
+
+### 2026-11-30 反链翻页保留前页固定版本（J3／X6）
+
+普通阅读页原先在获取下一页时覆盖节点表，前页已有的反链会失去打开固定版本的操作。更新让反链和当前页解析出的来源版本一起保存。重读仍清空上次分页。定向 Vitest 4 项通过，覆盖翻页后仍能打开第一页 `v2`，以及重读重置。TypeScript、Vite 与 Windows 宿主重建均通过。新宿主 `147c64d5` 复用原黑白样式文件和 Owner 的 `AAOS-2.svg`。[定向回归](../../.project-local/runs/be268a2d33/j3-backlinks-pagination-verify-1201/artifacts/execution.json) · [新宿主](../../.project-local/runs/be268a2d33/j3-final-native-host-1201/artifacts/host.json)
+
+1,669,241 字节的单 ZIP 从 `145068f3` 正向重建 `147c64d5`，反向恢复原宿主。SHA-256 `25acbbf4284588cfdb37c5f362c4996c0705bd49df6d613bd73d55b65e63b748`。在独立 Windows 目录，以确切安装输入和随包解释器运行正反向命令，均退出 0，后端清单、Core 和目录外工作区试验文件摘要相等。[反链更新 ZIP](../../.project-local/runs/be268a2d33/j3-host-only-update-1201/artifacts/AAOS-Host-0.1.00-145068f3-to-147c64d5-J3-update.zip) · [正反向实测](../../.project-local/runs/be268a2d33/j3-host-only-update-shadow-1201/artifacts/host-only-shadow.json)
+
+<a id="j3-backlink-installed-v2-after-v3"></a>
+
+发布用单 EXE 实装后应用该 ZIP，核实 `147c64d5 / 75688139 / 4d566565`、随包固定 WebView2 与实际脚本摘要。官方 Core 创建 22 篇工程样本。原生窗口以程序激活可见的正式控件，加载两页，确认第一页的来源 v2 仍可点击。将该笔记保存成 v3 后，点击缓存的 v2 反链，固定引用面板显示 v2 正文，独立核对其版本摘要。宿主正常退出，所属 Core 已关闭。增量回退恢复确切的 `145068f3`，安装清单、Core 与隔离工作库摘要一致。首两轮探针分别错用数据库名和未开启阅读辅助面板，第三轮未能通过合成输入在来宾打开面板，原回执保留。第四轮完成产品业务，交互范围为实际原生窗口中的可见控件程序激活。[安装态固定版本](../../.project-local/runs/be268a2d33/j3-true-installed-r4-1201/artifacts/return/installed-backlinks.json) · [安装更新与回退](../../.project-local/runs/be268a2d33/j3-true-installed-r4-1201/artifacts/qualification.json)
+
+<a id="j6-ledger-147c64d5-foreground"></a>
+
+同一新安装态已核实 `147c64d5` 的实际 WebView2 脚本和一万条工程样本。打开真实账本并加载 150 条后，准备测量的 Windows 来宾窗口未取得前台焦点。没有发送计分滚轮或产出新帧率，仍沿既有同输入评分。该次结果用于区分界面可读与真实操作系统输入的测量前提。[新版账本诊断](../../.project-local/runs/be268a2d33/j3-true-installed-r3-1201/artifacts/return/ledger-exact-cadence.json) · [上一次有效评分](#installed-ledger-matched-os-control)
+
+<a id="j3-canvas-fixed-member-core"></a>
+
+### 2026-11-30 Canvas 文件节点绑定批次内的固定笔记版本（J3／X6）
+
+沿既有批次关系写入接口，Core 从已保存画布绑定的不可变 JSON Canvas 原件读取文件节点。只将批次根目录下精确匹配、无大小写冲突的 Markdown 路径绑定到用户明确选定的固定文档版本。缺失目标、歧义、未经绑定的目标和受限的子路径逐条记为未解析。仓库 Vault 样本中的 `n-atomic` 保留 `notes/atomic.md`，即使 Markdown 已有 v2 仍绑定所选 v1。真实 SQLite 回归覆盖冷开重读、原件字节、关系提交复用和导出文件声明。定向域套件 22 项均通过，沿用同一生产路由，当前证据属于源码域层。[API 合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#17-original-cas-directory-link-consumer-api-slice) · [定向域验证](../../.project-local/runs/be268a2d33/j3-canvas-core-test-1201/artifacts/execution.json)
+
+正式批次选择器接受原始 Canvas 成员，正式阅读页从已经保存的节点关系打开固定笔记。相关 3 个前端套件 40 项通过，生产前端与 `435df715` release Core 在同一源码补丁身份下构建。真实 HTTP 用仓库 Vault 样本执行写入、固定版本绑定、目标更新、两次 Core 会话、反链和导出。重启后读取 `notes/atomic.md` 的 v1、当前 v2 与五个原件，Canvas 导出所含文件声明保持。该回执使用确切 release Core 和已核对的随包启动器及 Worker 声明。[前端验证](../../.project-local/runs/be268a2d33/j3-canvas-file-reader-verified-1201/artifacts/execution.json) · [生产前端](../../.project-local/runs/be268a2d33/j3-canvas-pinned-frontend-1201/artifacts/execution.json) · [真实 HTTP](../../.project-local/runs/be268a2d33/j3-canvas-http-exact-r1-1201/artifacts/canvas-http.json)
+
+<a id="j3-canvas-fixed-member-installed"></a>
+
+### 2026-11-30 Canvas 和反链的单次 Windows 桌面更新
+
+11,139,464 字节的 ZIP 从 `145068f3 / 75688139` 一次更新到 `5f641806 / 7f921a88 / 435df715`，SHA-256 `10ea4d8b0824f050e6367411cc571f178ae67ee1a8348d47e7a5387370044916`。正反向宿主差分和 Core 更换均已读回。隔离 Windows 实装原单 EXE 后运行正向更新。生产原生窗口以程序激活可见的正式控件，从 `vault.canvas` 的文件节点 `n-atomic` 打开 `notes/atomic.md · v1`，同时核对该笔记的当前版是 v2、固定版正文及摘要正确。窗口实际显示的 `AAOS-2.svg` 与 Owner 指定的源摘要相同。宿主正常退出且所属 Core 已关闭。按逆向更新恢复原宿主、Core、清单和独立工作库的摘要。安装、应用、阅读验证、回退均退出 0。[桌面更新 ZIP](../../.project-local/runs/be268a2d33/j3-canvas-linked-desktop-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-5f641806-7f921a88-update.zip) · [生产宿主](../../.project-local/runs/be268a2d33/j3-canvas-linked-native-host-1201/artifacts/host.json) · [安装态阅读与品牌](../../.project-local/runs/be268a2d33/j3-canvas-installed-native-r1-1201/artifacts/return/installed-canvas-reader.json) · [安装更新回退](../../.project-local/runs/be268a2d33/j3-canvas-installed-native-r1-1201/artifacts/qualification.json)
+
+<a id="j3-backlinks-partial-coverage"></a>
+
+普通阅读页同步修复跨页结果的覆盖提示。超过 1,000 条的显示上限，或较早页面发生截断、来源元数据暂不支持时，读到最后一页仍显示结果不完整。重新读取重置覆盖状态。5 项定向回归通过，生产代码随 `5f641806` 宿主交付。[提示覆盖回归](../../.project-local/runs/be268a2d33/j3-cumulative-backlink-1201/artifacts/execution.json) · [同批桌面更新](#j3-canvas-fixed-member-installed)
+
+<a id="j2-j3-canvas-subpath-and-dbpedia"></a>
+
+### 2026-11-30 Canvas 固定附件和块与研究回退（J2／J3）
+
+正式批次关系入口新增 Canvas 原件上的两类读取。第一类是精确映射到同批原件的附件。第二类是原笔记有唯一匹配定义、经用户明确选定的固定版本标题或块。域回归验证 PNG 原件、两个固定块关系、冷开及文件声明导出。研究页的响应合同与来源链接增加 DBpedia，支持百科、科研均发生回退时仍保留五个通道及各自状态。同一份真实 `public-loop-b4693ff56c6043ebaa1058ed5b0ae639` 回执离线回放，旧合同拒绝，新合同保留 `partial` 与 DBpedia 原文，无外部重发。[原三类公开研究实测](#installed-three-family-research-gateway-restore) · [23 项 Rust 定向验证](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-domain-1201/artifacts/execution.json) · [87 项前端定向验证](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-react-1201/artifacts/execution.json) · [生产前端](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-frontend-build-1201/artifacts/execution.json)
+
+`d8f48641` 正式 Core 构建退出 0。8,549,071 字节离线增量只更换 Core，17,879 个已登记运行文件的清单从 `75688139` 变为 `7da8c179`。临时程序目录应用及回退均核对原件摘要，Windows 安装态范围沿专项回执登记。[Core 构建](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-core-release-r2-1201/artifacts/execution.json) · [仅 Core 增量 ZIP](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-core-delta-r2-seal-1201/artifacts/AAOS-Backend-75688139-to-7da8c179-Canvas-Subpath-Core-update.zip) · [应用与回退](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-core-delta-r2-seal-1201/artifacts/updater-shadow.json)
+
+<a id="j2-j3-installed-canvas-dbpedia-update"></a>
+
+### 2026-11-30 Canvas 和公开研究的正式安装态更新（J2／J3／J6）
+
+12,487,366 字节的单 ZIP 从 `145068f3 / 75688139` 更新至 `098f100f / 7da8c179 / d8f48641`，SHA-256 `d0f7c6c500f7631e36d37389eb565706e4c5d7728950fa7f1c1f9e1086ae63e9`。Windows 实装用正式 Core 建立 Canvas 同批绑定。独立冷开客户端后，激活可见 `n-diagram` 控件核对 PNG 渲染原件及其 SHA-256，激活 `n-index` 核对固定 v1 与选定块身份。实际显示的 `AAOS-2.svg` 为 Owner 母版的 18,083 字节。独立研究库第一次探针沿旧恢复作用域请求，得到 409。修正探针后，在同一候选的第二轮装包仅重跑研究与滚动。研究页读取原请求，展示五个通道及 DBpedia 原文回跳，回执字节未改变。两轮回退恢复旧程序和清单，并核实所用工作库摘要。原生回执针对这两个流程，外部 Canvas 应用往返仍待验证。[桌面增量 ZIP](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-desktop-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-098f100f-7da8c179-update.zip) · [打包与正反向核对](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-desktop-1201/artifacts/package.json) · [Canvas 阅读回执](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-installed-r1-1201/artifacts/return/installed-canvas-reader.json) · [固定块实图](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-installed-r1-1201/artifacts/return/canvas-selected-fixed-block.png) · [旧研究回读](../../.project-local/runs/be268a2d33/j2j6-canvas-subpath-installed-r2-1201/artifacts/return/installed-j2-offline-replay.json) · [实装与回退一](../../.project-local/runs/be268a2d33/j2j3-canvas-subpath-installed-r1-1201/artifacts/qualification.json) · [实装与回退二](../../.project-local/runs/be268a2d33/j2j6-canvas-subpath-installed-r2-1201/artifacts/qualification.json)
+
+<a id="j6-core-console-foreground"></a>
+
+### 2026-11-30 Core 控制台占用原生前台（J6）
+
+隔离安装 `5f641806 / 7f921a88 / 435df715` 时，探针确认 Tauri 先取得前台。WebView2 就绪后第一次点击之前，前台变为同一宿主启动的 Core PID 所持有的 `ConsoleWindowClass`，`document.hasFocus()` 为 false。调用者与目标都在 `WinSta0/Default`，因此已定位本次失败的前台归属。滚轮发送 0 次，未产生新帧率。正式宿主为 Windows Core 增加与既有维护子进程相同的 `CREATE_NO_WINDOW` 启动参数。修后的前台与滚动评分按新原生回执判断。[窗口身份与输入计数](../../.project-local/runs/be268a2d33/j6-focus-first-ledger-r1-1201/artifacts/return/focus-first-ledger.json) · [原计分](#installed-ledger-matched-os-control) · [Windows 进程创建参数](https://learn.microsoft.com/en-us/windows/win32/procthread/process-creation-flags)
+
+`098f100f / 7da8c179` 实装的 Canvas 宿主在 WebView2 就绪时仍在前台。另一次隐藏启动的账本探针观察到 Windows 桌面 `Progman` 仍在前台，Core 无可见控制台接管。用经过命中检查的一次 Windows 点击激活同一 Tauri 窗口，再核实真实指针命中。发送 1 次校准和两组各 100 次真实滚轮，两个区域保持同样的视口、距离和负载。32 Hz 来宾的账本首条 84 ms，滚动 28.15 FPS，普通列表 27.67 FPS。首行小于 500 ms，通过该项。账本仍低于 30 FPS，J6 性能未通过。宿主与 Core 正常退出，隔离安装和逆向更新均退出 0。[当前同输入回执](../../.project-local/runs/be268a2d33/j2j6-canvas-subpath-installed-r2-1201/artifacts/return/focus-first-ledger.json) · [隔离终态](../../.project-local/runs/be268a2d33/j2j6-canvas-subpath-installed-r2-1201/artifacts/return/terminal.json)
+
+<a id="j6-ledger-physical-60hz-098f"></a>
+
+### 2026-11-30 当前候选在 60 Hz 物理显示器上的真实滚轮（J6）
+
+将 `098f100f / 7da8c179 / d8f48641` 的性能相关运行实物置于独立试验目录，逐项核对固定 WebView2 的 257 个成员。实际工作负载在 60 Hz、125% 缩放的物理 Windows 私有输入桌面运行，两组各收到 100 次可信 Windows 滚轮，单次增量 50 CSS px，均从 0 滚到 5,000 CSS px。视口 `1086×332` 和总高度 6,600 CSS px 一致。1 万行账本首行 40.3 ms，运动期间账本 59.9992 FPS、同尺寸普通列表 59.9996 FPS。本环境实测达到 30 FPS 和 500 ms 数值要求。原桌面 24.154 秒后恢复，宿主及 Core 正常退出。前两轮分别在测试包装器变量及起始偏移处停止，未取得完整滚动分数。[验收基线](../design/AXW-UI-804-a11y-performance.md#2-性能验收) · [精确成员](../../.project-local/runs/be268a2d33/j6-physical-current-app-r1-1201/artifacts/staging.json) · [完整逐帧记录](../../.project-local/runs/be268a2d33/j6-physical-ledger-60hz-r3-1201/artifacts/physical-matched-ledger.json) · [桌面恢复](../../.project-local/runs/be268a2d33/j6-physical-ledger-60hz-r3-1201/artifacts/display-session.json)
+
+60 Hz 物理机的平滑滚动产生账本 606、普通列表 607 个偏移事件。账本的 604 个计分帧间隔全部为一个刷新周期。历史对照程序要求每次滚轮只出现一次偏移事件，并按首末两个事件之差比较位移，因此原始历史等价和自动门禁字段仍为 false。32 Hz 沙盒同候选的原分数为 28.15 FPS。物理机覆盖当前字节的运行组件和 125% 缩放，完整物理环境的安装生命周期待验。旧 100%、150% 和混合双屏显示组合未覆盖，现行范围见[窗口验收](#j6-native-display-scope)。[原 32 Hz 评分](#j6-core-console-foreground)
+
+<a id="j3-external-canvas-affine-7da8"></a>
+
+### 2026-11-30 当前候选的 Obsidian Canvas 和 BlockSuite 归档往返（J3／X6）
+
+`7da8c179 / d8f48641` 的实际 Core 从固定 AAOS 版本导出 JSON Canvas。Obsidian Desktop 1.13.7 在独立 Windows 桌面打开该画布，显示原 PNG 和 Markdown 标题及段落，原生编辑并保存一个文本节点。独立 AAOS 工作库重导后核实固定 v1 标题、Canvas 与 PNG 原件，再导出给新的 Obsidian 进程冷开。四个节点、两条边、顺序、坐标、文件声明和标题子路径均保持。画布导出包含 `.canvas` 和 `manifest.json`，测试的 Markdown、PNG 由试验库另行提供。[双向业务回执](../../.project-local/runs/be268a2d33/j3-obsidian-canvas-external-r1-1201/artifacts/canvas-external-roundtrip.json) · [执行与源码身份](../../.project-local/runs/be268a2d33/j3-obsidian-canvas-external-r1-1201/artifacts/execution.json)
+
+同一 Core 使用随包 AFFiNE 适配器，在已有 v3 时选出固定 v2。官方 BlockSuite `90d093f4` 的 `Unzip`、`Zip` 和 `ZipTransformer.importDocs` 实际读回 49 个块、3 个原附件，所选 Unicode 链接显示文字改变，原 href 与相邻斜体均保留。官方代码重新打包后 AAOS 重导并冷开，三次 Core 会话正常退出。执行范围是官方归档读取、内存导入及回打包，AFFiNE 桌面工作区写入与同步待验。[AAOS 业务与字节](../../.project-local/runs/be268a2d33/j3-affine-official-rich-r2-1201/artifacts/business.json) · [官方归档读写回执](../../.project-local/runs/be268a2d33/j3-affine-official-rich-r2-1201/artifacts/official.json)
+
+<a id="j1-j3-j5-eml-transclusion-mcp-7da8"></a>
+
+### 2026-11-30 EML 双快照、Obsidian 原生转引和 MCP 重连（J1／J3／J5）
+
+同一 `d8f48641` Core 复用已解析的工程邮件原件。编辑前导出 v1，编辑后导出 v2，分别导入两个独立空库并冷开。两库分别读回对应正文，新库文档都从 v1 编号。两份原 EML 摘要一致。Python 标准库 MIME 解析器逐字节核对主附件和转发内部附件。全部五次 Core 会话正常退出。本项覆盖编辑前后分别导出，已有 v2 后回选导出 v1 另验。[EML 回执](../../.project-local/runs/be268a2d33/j1-eml-version-portable-r1-1201/artifacts/eml-portable.json)
+
+Obsidian 1.13.7 原生阅读视图打开 `![[Target#^pinned-handoff]]`，只显示命名段落。原生编辑后转引实时更新。AAOS 初读保留语法，明确映射后固定到目标 v1。当目标在 AAOS 已有 v2 时，冷开仍读回固定 v1；导出的 Vault 被另一个 Obsidian 进程冷开，按该客户端规则显示当前 v2。当前 Vault 导入将整篇 Markdown 保存为一个 `vault-markdown` 块，AAOS 内部的段落级映射和原位 UI 呈现仍待验证。两个 Core 和两个 Obsidian 进程均正常退出。[转引与冷开回执](../../.project-local/runs/be268a2d33/j3-obsidian-block-transclusion-r2-1201/artifacts/transclusion.json)
+
+同一真实 MCP stdio 会话先通过 `archeaxis_qualification` 读固定知识。Core 停止后，返回可观察的连接错误 `WinError 10061`。同端口、同授权重启后，重复原只读请求的完整回包与停机前相同。两次 Core 正常退出，工程样本摘要保持。本项为正式 MCP 与本机候选 Core，安装态 MCP 生命周期另验。[MCP 中断恢复](../../.project-local/runs/be268a2d33/j5-mcp-core-outage-r1-1201/artifacts/mcp-core-outage.json)
+
+<a id="j1-eml-fixed-package-after-edit"></a>
+
+### EML 已有后继版本时的便携包选版（J1）
+
+在旧 `d8f48641` Core 上，请求 `/package?version=1` 返回 HTTP 200 和最新版 v2。正式出口现通过既有固定版本读取构建便携包。省略 `version` 时导出当前版本，未知参数与无效版本返回错误。正文与绑定原件版本均按该快照选定。来源层历史锚点沿既有合同收集。[原问题](../../.project-local/runs/be268a2d33/j1-eml-fixed-package-r1-1201/artifacts/eml-fixed-package.json) · [接口合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#12-2026-10-13-bounded-ordinary-document-package)
+
+离线锁定的 release Core `1e36c48c720e51ce735ee245314b6b359074bcc6b6ab11782ce74d12555569b4` 实测选出已有 v2 文档的固定 v1，省略参数读回 v2。把 v1 包导入空库并冷开后，正文与 v1 一致，邮件原件摘要匹配。三个 Core 进程退出 0，原工程库摘要一致。一个路由回归通过。新版 Core 尚未进入本轮独立后端 ZIP 或桌面增量。[构建](../../.project-local/runs/be268a2d33/j1-fixed-package-core-release-1201/artifacts/execution.json) · [真实 Core 导出与恢复](../../.project-local/runs/be268a2d33/j1-fixed-package-eml-proof-1201/artifacts/fixed-version-eml.json) · [路由回归](../../.project-local/runs/be268a2d33/j1-fixed-package-http-test-1201/artifacts/execution.json)
+
+<a id="j6-fusion-keyboard-a11y-current"></a>
+
+### 融合工作区的键盘、窄视口与安装回退（J6）
+
+在本机 125% 私有桌面用实际 Windows 键盘输入复现左栏焦点停留。修复后的 `4b03bd8a` 宿主验证方向键切页、Home 和 End 定位，Tab 和 Shift+Tab 在模态框内循环，Esc 返回「全部页面」。Windows UIA 核对返回按钮名称和实际焦点。工作台原扫描报告「查找文档」可见名和读屏名不一致。后继宿主去掉重复名称，并修正停靠布局的 8 CSS px 横向溢出。[真实键盘](../../.project-local/runs/be268a2d33/j6-current-keyboard-uia-r3-1201/artifacts/native-keyboard.json) · [窄布局对照](../../.project-local/runs/be268a2d33/j6-dock-scrollbar-clip-trial-1201/artifacts/layout-geometry.json)
+
+11,757,633 字节的离线 ZIP SHA-256 为 `96398a5be83d8c8719dd549482a0bf6d4087af01cb45f74b91b1ed012bbc8d7b`。从 `145068f3 / 75688139` 实装一次到 `79137eb8 / 7da8c179 / d8f48641`。在 1280×720、960×540、640×480 的 CSS 视口中，工作台未出现页面或主工作区横向溢出。axe 4.14.0 扫描该工作台，25 规则通过、0 违规、3 个规则待人工确认。Host 退出 0，Core 随宿主关闭。安装、应用、读取与回退步骤均退出 0，回退了原程序清单并保全试验工作库。该次未覆盖旧基线的 Windows DPI、混合双屏及朗读器；后续按[现行窗口验收范围](#j6-native-display-scope)及[读屏回执](#j6-nvda-silent-escape-current)核对。[新离线增量](../../.project-local/runs/be268a2d33/j6-fusion-a11y-desktop-1201/artifacts/package.json) · [原生实装与扫描](../../.project-local/runs/be268a2d33/j6-fusion-a11y-installed-r1-1201/artifacts/return/installed-a11y.json) · [实图](../../.project-local/runs/be268a2d33/j6-fusion-a11y-installed-r1-1201/artifacts/return/native-ledger-a11y-960.png) · [隔离终态](../../.project-local/runs/be268a2d33/j6-fusion-a11y-installed-r1-1201/artifacts/return/terminal.json)
+
+<a id="v3-closure-current-scope-readback"></a>
+
+### V3 后端与产品当前剩余验收
+
+本节为阶段回执。接手时先读[2026-11-30 闭环对账与接续动作](#v3-handoff-reconciliation-20261130)，沿对应候选和证据回查。
+
+独立后端整包、三类公开检索、本地模型、资料与学习保存、安装和恢复各有可追溯实测。V3 整体仍为 `PARTIAL`。J4 原题在现行 Core 复测 6/6，27B 在全新五成员 ZIP 独立复测 10/10，原答和评分均冷开回读。现行宿主的 Esc 回焦与 NVDA 自动朗读已通过。物理显示实测 125% 和 60 Hz。首版按 [Owner 确认的窗口验收范围](#j6-native-display-scope)核对正式候选尚缺的普通小窗、1920×1080 满屏及窗口缩放证据。云端专业接口已有生产协议、失败和重开的离线传输替身证据，真实云推理按本地首版决定列为后续。[独立后端包](#backend-full-after-retirement-20261122) · [J4 原题](#j4-scoped-correction-retention) · [J4 全新样本](#j4-fresh-heldout-source-rows) · [旧样本 8/10](#j4-five-member-27b-structured) · [现行备份恢复](#x8-current-exact-backup-restore-246b1ac6) · [静默读屏](#j6-nvda-silent-escape-current) · [物理显示](#j6-ledger-physical-60hz-098f) · [云端专业接口](#professional-cloud-failure-journal)
+
+最终候选沿用运行成员与条件等价的通过证据，定向补受改动影响的实装和仍缺的必备操作。原表 22 格式分为 13 核心、6 默认、3 可选。核心 XLSX 的公式与已保存结果已完成安装态冷读验证，精确 Excel 样式渲染仍有边界。精确源码的 CI、安装与独立质量验收分别记账。[本次 XLSX 实装及范围](#v3-xlsx-cached-and-obsidian-native) · [V3 完成规则](../truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则) · [格式原表绑定](../../workspace/intake/20261101-positioning-loop-update/SOURCE-BINDING.json) · [互通分层](#v3-interop-source-tier-binding)
+
+Owner 要求先完成本地闭环，再处理 GitHub 与 CI。继续复用已验的运行成员和条件，优先补能影响使用的必备操作及物理正式安装验收。现行融合布局、暗黑和纯白配色与 Owner 矢量标志沿用。[现行桌面路径](#j1-installed-docx-body-pictures) · [性能与设备条件](../design/AXW-UI-804-a11y-performance.md)
+
+`88f59cef / 246b1ac6` 在物理 NVMe 冷启至第二帧 1.607 秒，两小时 121 个样本有效，私有工作集峰值 204.73 MB。后继宿主 `44d3d41e` 隔离实装 3.351 秒，同字节临时文件在物理 NVMe 测得 1.414 秒，首样 145.05 MB。该次物理环境为一台 2560×1440、125% 活动显示器。[原宿主两小时](#j6-current-exact-idle-246b1ac6) · [后继物理冷启动](#j6-reader-host-physical-startup) · [窗口验收范围](#j6-native-display-scope)
+
+<a id="j6-native-display-scope"></a>
+
+### J6 首版窗口适配及旧显示基线核对
+
+2026-11-30 根据 [Owner 澄清](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-fit-20261130)纠正范围。此前把 AXW-UI-804 的混合双屏兼容组合当成了首版阻塞。首版以同一套正式融合布局验收普通偏小的非最大化窗口、1920×1080 满屏，以及拖拽时自然重排、过小时整体缩放。可在一块屏幕取证。最终候选须核对已有证据与受改动影响的状态。前序安装态 1280×720、960×540、640×480 视口无横向溢出，证据限于该次布局和候选。[前序窄视口及原生操作](#j6-fusion-keyboard-a11y-current) · [唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则)
+
+此前为旧显示组合做了两次 Windows Sandbox 显示设置预检，分别用时 35.105 秒和 32.973 秒。两次均只确认来宾未观察到请求的显示设置。物理机用只读显示器枚举确认单块 2560×1440、125% 活动屏。此支线没有产出跨屏实测或双屏功能。AXW-UI-804 的显示组合与会话预检保留为兼容性参考，不作为首版关卡。[历史显示基线](../design/AXW-UI-804-a11y-performance.md#1-标准硬件基线) · [预检 1](../../.project-local/runs/be268a2d33/j6-sandbox-dpi-options-r1-1201/artifacts/execution.json) · [预检 2](../../.project-local/runs/be268a2d33/j6-sandbox-dpi-options-r2-1201/artifacts/execution.json)
+
+当时的环境调查记录。 Windows Sandbox 的公开配置和 CLI 未提供原生显示比例或多屏拓扑参数。连接命令使用远程桌面，Microsoft 的远程 IddCx 文档说明拓扑由远程显示驱动和客户端控制，来宾应用的 `SetDisplayConfig` 不适用于该会话。官方仓库的单屏比例与多屏不同 DPI 两项功能请求均为开放状态，支持本机预检缺少入口的判断。通用虚拟显示驱动能创建 Windows 显示目标，其接入现有 Sandbox 连接与产生真实 DPI 切换仍缺证据。[Sandbox 配置](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file) · [Sandbox CLI](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-cli) · [远程 IddCx](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/iddcx1.4-updates-for-remote-idds#display-api-changes-in-an-indirect-display-remote-session) · [来宾缩放请求](https://github.com/microsoft/Windows-Sandbox/issues/133) · [混合 DPI 请求](https://github.com/microsoft/Windows-Sandbox/issues/134)
+
+<a id="v3-interop-source-tier-binding"></a>
+
+### 恢复 v3 原任务包的互通分层
+
+从 SUP-030 选定原包读取 `06-interop-disposition.csv`，成员 SHA-256 为 `1a0b9a423927e57ac174c62bf73e42ba4d721387f939b6abcc74cb315be44e49`。逐行恢复 3 项核心闭环（Markdown、Obsidian、JSON Canvas）、5 项默认配套（思源、Joplin、Logseq 文件版、Zotero、Anki）、25 项可选扩展及 4 项未来方向（Tana、Capacities、RemNote、Roam）。现行互通矩阵保留原证据和状态，另登记原表行号、特色范围和拟接方式。原表的数据保全、特色可操作、正向往返、反向往返和增量冲突五列为空。每项方向仍按 V3、后续具名承诺和实际操作核定。第一条高保真纵切仍沿正式互通策略，优先处理会丢内容、版本、关系或恢复能力的具体断点。[Owner 选定来源](../../workspace/intake/20261101-positioning-loop-update/README.md) · [37 项来源映射](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json) · [第一条高保真纵切](../architecture/OPEN_INTEROP_AND_ADAPTER_POLICY_V1.md#1-第一高保真纵切h3)
+
+<a id="j3-logseq-file-property-query"></a>
+
+### Logseq 文件图谱的块属性查询（J3）
+
+正式交换命令新增 `exchange logseq query --graph … '(property type book)'`。沿既有 mldoc 1.5.7 解析路径读取已保存版本，以原图谱渲染检验块身份和层级，返回固定文档、版本、块、内容和原件摘要。支持块级单值属性等值查询，结果包含检查范围、未投影页面与截断状态。导入资料和已存图谱无需迁移。官方公开样本在真实 Core `140e3801` 上检查了九页，返回 `Properties.md` v2 的两条固定块。超出查询范围的嵌套表达式退出 2。Core 退出 0，原库摘要一致。合入源码后的定向测试和随后实装均通过。[公开样本实测](../../.project-local/runs/be268a2d33/logseq-file-graph-upstream-20261122/tmp/property-query-proposal/public-properties-query-proof.json) · [定向测试](../../.project-local/runs/be268a2d33/j3-logseq-property-targeted-1201/artifacts/execution.json) · [实装](#j1-j3-combined-installed-current)
+
+<a id="j1-j3-fixed-package-retention"></a>
+
+### 历史便携包及 Logseq 合并候选的容量保留复核
+
+历史便携包的下载操作已接到现有资料历史详情，正式构建及一次定向前端测试通过。第一次原生构建在编译前触发存储复核，净增 2,268,097,768 可读字节。独立按窗口核算 115 个已登记运行目录，核对主要产物和两类暖编译目标，重算当前安装器、回退来源、更新及失败证据的摘要。全部原地保留。复核后重新实测为 116,294,960,768 可读字节，较原固定基线增 2,270,514,110 字节，原判定保留 `REVIEW_REQUIRED`。新的检查点取本次实际复核后的字节范围，计量仍为 `PARTIAL`。[首次门禁](../../.project-local/runs/be268a2d33/j1-fixed-package-native-host-1201/artifacts/portable-storage-receipt.json) · [独立保留复核](../../.project-local/runs/be268a2d33/j1-fixed-package-native-host-1201/artifacts/independent-retention-attribution.json) · [实际复核后测](../../.project-local/runs/be268a2d33/j1j3-retention-post-1201/artifacts/storage.json)
+
+<a id="j1-j3-combined-installed-current"></a>
+
+### EML 历史下载与 Logseq 查询合并实装（J1／J3／J6）
+
+一次离线更新从 `145068f3 / 75688139` 到 `aa8818b8 / e91dd500 / 1e36c48c`。ZIP 为 13,342,672 字节，SHA-256 `002c8153f2c6502a604164d3b9cc3757fbf7d696b0260a3816e4acbd28464ccd`。更新含融合宿主、Core 和两个 Logseq 文件版适配器，沿用 Owner 标志原字节。正式更新器在影子目录逐项核对应用与回退。首次封包的正反两份宿主差分超过 4 MiB 临时上限。复核实物后仅调整成对压缩体积上限，每条解码限额保持 4 MiB，整个 ZIP 小于 15 MiB。[离线 ZIP](../../.project-local/runs/be268a2d33/j1j3-fixed-package-desktop-r2-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-aa8818b8-e91dd500-update.zip) · [封包及回退回执](../../.project-local/runs/be268a2d33/j1j3-fixed-package-desktop-r2-1201/artifacts/package.json)
+
+隔离 Windows 的正式资料阅读页在已有 v2 时打开历史 v1，点击便携包下载。WebView2 实际写入 JSON 文件，历史正文、版本和原 EML 摘要与 v1 一致。宿主退出 0，Core 随宿主关闭，安装、应用、业务、回退均退出 0。回退恢复原程序并核对工作库。先前两轮探针分别漏开「版本」面板和抓取了错误的状态控件，原始失败保留。[落盘回执](../../.project-local/runs/be268a2d33/j1-fixed-package-installed-r3-1201/artifacts/return/installed-eml-history.json) · [安装终态](../../.project-local/runs/be268a2d33/j1-fixed-package-installed-r3-1201/artifacts/return/terminal.json) · [原生实图](../../.project-local/runs/be268a2d33/j1-fixed-package-installed-r3-1201/artifacts/return/native-ledger-eml-history-package.png)
+
+同一字节候选的另一轮实装，随包交换命令从公开 Logseq 文件图谱的副本检查九页，返回两条确切 v2 块，原件与内容摘要相符。实际命令、Core 均退出 0，外层 PowerShell 未记录此子探针的退出码。mldoc 1.5.7 是独立试验输入。该轮 Narrator 已启动，纠正窗口识别后仍未取得来宾前台，未留下朗读词句。读屏和标准物理显示环境仍待验。[Logseq 实装回执](../../.project-local/runs/be268a2d33/j1j3-fixed-package-installed-r1-1201/artifacts/return/logseq-file-property-query.json) · [读屏原始回执](../../.project-local/runs/be268a2d33/j1j6-fixed-package-installed-r2-1201/artifacts/return/installed-narrator.json)
+
+<a id="j3-obsidian-stale-conflict-repro"></a>
+
+### Obsidian 过期冲突选择复现（J3）
+
+使用真实 release Core `1e36c48c`、修复前的正式 Vault CLI 和新合成库。用户在冲突 A 时准备的选择 `--resolve Note.md aaos`，在另一次普通同步已记录冲突 B 后仍退出 0，按 AAOS v2 覆盖 Vault 上 B 的磁盘正文，并清空冲突。B 原件仍能在 Core 回读。当时命令只绑定路径和选边。[实际过程与两份版本摘要](../../.project-local/runs/be268a2d33/v3-obsidian-stale-choice-repro/artifacts/result.json) · [当前修复和实装](#v3-installed-obsidian-conflict-anki-template)
+
+<a id="v3-installed-obsidian-conflict-anki-template"></a>
+
+### Obsidian 冲突版本绑定与 Anki 标准模板合并实装（J3／J6）
+
+Obsidian 的同步结果新增 `conflict_id`，明确解决冲突需带上用户已经看到的回执 ID。真实 release Core `1e36c48c` 实测 A 过期后退出 2，磁盘 B、Core 文档版本和当前冲突保持。随后使用 B 的 ID 退出 0，只写入一次。A、B 原件均可按摘要读回。旧版没有 ID 的游标通过正常同步取得当前 ID。[修复实测](../../.project-local/runs/be268a2d33/v3-obsidian-stale-choice-fix-host/artifacts/result.json) · [命令合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#30-incremental-obsidian-vault-sync)
+
+Anki 的归档投影保留正反面模板、浏览器显示配置、CSS 与原来已有的牌组和调度。正式命令以惰性文字展开常规模板的字段和 `FrontSide`，使用选定的文档版本，保留源包摘要。真实现代原生包在 Core 重开后核对反向卡 v1、v2 和正向卡 v1，12 项定向测试通过。条件、填空、过滤器和 CSS 渲染仍属未支持范围。[现代包实测](../../.project-local/runs/be268a2d33/anki-template-core-1130-v1/artifacts/proof/anki-template-receipt.json) · [定向测试](../../.project-local/runs/be268a2d33/anki-template-regress-1130-v2/artifacts/execution.json)
+
+从 `145068f3 / 75688139` 一次离线更新至 `aa8818b8 / 5431b491 / 1e36c48c`。整包 13,378,785 字节，SHA-256 `24174513cc84f11e78fd94340ab4c97ff93d5ff11cee6cea84780fa00b6a813e`。复用已验的宿主及 EML、Logseq 成员，覆盖六个实际变更的互通脚本。隔离 Windows 的旧版实际写出无 ID 的 Vault 游标，应用新包后在同一库刷新并按新 ID 完成选择，原件可读。旧格式原生 Anki 包在同一次安装中导入、保存 v2、重开并通过三种选版预览。安装、应用、业务和回退均退出 0，两个试验工作库的摘要在回退前后一致。[新离线 ZIP](../../.project-local/runs/be268a2d33/v3-exchange-delta-obsidian-anki-1130/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-aa8818b8-5431b491-update.zip) · [旧游标](../../.project-local/runs/be268a2d33/v3-exchange-installed-obsidian-anki-r1-1130/artifacts/return/obsidian-legacy-before.json) · [升级后](../../.project-local/runs/be268a2d33/v3-exchange-installed-obsidian-anki-r1-1130/artifacts/return/obsidian-legacy-after.json) · [Anki 旧格式实装](../../.project-local/runs/be268a2d33/v3-exchange-installed-obsidian-anki-r1-1130/artifacts/return/anki-template-installed.json) · [回退终态](../../.project-local/runs/be268a2d33/v3-exchange-installed-obsidian-anki-r1-1130/artifacts/return/terminal.json)
+
+<a id="j3-obsidian-named-paragraph-anki-cloze"></a>
+
+### Obsidian 固定段落与 Anki 条件和填空（J3／X6）
+
+普通 Vault 导入识别独立 Markdown 段落末尾的有效块 ID。目标段落单独投影，正文保留于固定块，原 Markdown 标记和 BOM／CRLF 仍可导出。Core 以原件确认唯一块定义。旧版本维持原固定块，不能解析的容器、歧义和历史布局沿原件保全路径。使用 Obsidian 1.13.7 样本与 release Core 验证命名段落 v1、目标编辑至 v2 后冷开、独立恢复、收据导出与重导。后续专项检查覆盖保持、去除、替换块 ID 时同步还原原 Markdown。复杂块定义与 AAOS 原生面板呈现另验。[Core 行为回执](../../.project-local/runs/be268a2d33/obsidian-fixed-block-replay-r2-1201/artifacts/obsidian-fixed-block-replay.json)
+
+Anki 随包命令支持正向、反向和嵌套条件，并按原卡编号展开平面填空。来自 Anki 26.09.4 的现代 APKG 由实际 release Core 导入，冷开后四张卡的八面惰性标记与官方引擎逐字一致。包括重复 c1、跳号 c3、提示及 HTML 属性。高级填空、其他过滤器和 CSS 显示仍按各自范围核定。[Core 与 Anki 回执](../../.project-local/runs/be268a2d33/anki-cloze-core-1130/artifacts/proof/anki-cloze-receipt.json) · [Anki 原生输出](../../.project-local/runs/be268a2d33/anki-cloze-native-r2-1130/artifacts/native.json)
+
+合并离线包从 `145068f3 / 75688139` 更新至 `aa8818b8 / 7b1ac78b / 1e36c48c`。ZIP 为 13,381,632 字节，SHA-256 `9550a7f68176b67b4fafd1cf033e710d9e1e26d02effb2d6ff8f1f30d87ded3f`。复用同一融合宿主和 Core。正式更新器已在影子目录应用及回退。[更新 ZIP](../../.project-local/runs/be268a2d33/v3-exchange-delta-named-cloze-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-aa8818b8-7b1ac78b-update.zip) · [封包回执](../../.project-local/runs/be268a2d33/v3-exchange-delta-named-cloze-1201/artifacts/package.json)
+
+同一次隔离 Windows 实装校验 ZIP、宿主、Core 和变化成员摘要，只执行两项新增业务。Obsidian 固定段落在独立恢复和重导后可读，Anki 四张卡的八面仍与原生输出逐字一致。安装、应用、两条业务与回退均退出 0，33 个试验数据文件经回退仍逐字节一致。外层源码包装器捕获工作树指纹变化，状态为 `INVALIDATED`、退出 3，聚合指纹未记录具体变动文件。来宾证据绑定实际安装的运行成员，整个工作树的一致性检查仍记为无效。[实装摘要](../../.project-local/runs/be268a2d33/v3-exchange-installed-named-cloze-r1-1201/artifacts/qualification.json) · [九个运行成员对账](../../.project-local/runs/be268a2d33/v3-exchange-installed-named-cloze-r1-1201/artifacts/runtime-member-reconciliation.json) · [Obsidian](../../.project-local/runs/be268a2d33/v3-exchange-installed-named-cloze-r1-1201/artifacts/return/obsidian-named-installed.json) · [Anki](../../.project-local/runs/be268a2d33/v3-exchange-installed-named-cloze-r1-1201/artifacts/return/anki-cloze-installed.json) · [包装器原始状态](../../.project-local/runs/be268a2d33/v3-exchange-installed-named-cloze-r1-1201/artifacts/execution.json)
+
+<a id="v3-xlsx-cached-and-obsidian-native"></a>
+
+### XLSX 公式已保存结果与 Obsidian 原生固定段落（J1／J3／X6）
+
+正式 XLSX 转换保留工作表、坐标、原公式与可读的已保存结果。有实际缓存时将其带入可读正文，原定位短语保持可引用。精确的 `303c645d` 安装态通过 Core HTTP 导入两张工作表，源样本特意将 `=99` 保存为 `0`，实测保留该结果，也区分 `false`、文字、Excel 错误、另一表同坐标及缺缓存。6 个公式中 5 个有缓存。两次 Core 正常退出，冷开后正文、结构、损失与原件摘要一致。缓存可能陈旧，公式未重新计算，Excel 显示样式及空字符串缓存的区别限于现有读取器表示。[定向 worker 验证](../../.project-local/runs/be268a2d33/xlsx-saved-formula-20261130/artifacts/execution.json) · [实装业务及冷读](../../.project-local/runs/be268a2d33/v3-installed-xlsx-cold-r2-1201/artifacts/return/xlsx-saved-formulas-installed.json)
+
+同候选通过正式 Tauri／WebView2 打开先前的独立恢复库。目标文档当前为 v2，资料页的独立嵌入卡片显示 `Target · v1` 及固定段落全文，保持原 Markdown 中的转引声明。卡片展开后沿用历史原始关系说明 `human-selected block`，该文字未反映本轮由导入自动绑定。宿主和 Core 正常退出。首轮 XLSX 探针误将输出名写为 `structure`，返回 404。修正为 `document_structure` 后只重验 XLSX，保留本轮原生 Obsidian 结果。[原生回执](../../.project-local/runs/be268a2d33/v3-installed-native-obsidian-xlsx-r1-1201/artifacts/return/obsidian-named-native.json) · [桌面实图](../../.project-local/runs/be268a2d33/v3-installed-native-obsidian-xlsx-r1-1201/artifacts/return/native-ledger-obsidian-named-native.png) · [首轮 XLSX 原错误](../../.project-local/runs/be268a2d33/v3-installed-native-obsidian-xlsx-r1-1201/artifacts/return/xlsx-stderr.txt)
+
+<a id="j3-legacy-pinned-block-provenance"></a>
+
+阅读器「原始关系说明」为符合旧导入标记的固定文档块解释标签含义和导入器的自动绑定行为。旧标签原文、固定引用和人工自定义标题均保留。现有组件的定向测试检查说明与原文可见、固定块读回和保存对象字节相同，实际执行 1 项通过，其余按条件跳过。[阅读器源码](../../frontend/src/components/DocumentEmbeds.tsx) · [单项执行回执](../../.project-local/runs/be268a2d33/j3-reader-provenance-focused-1201/artifacts/execution.json)
+
+生产前端及正式宿主构建通过。归一构建哈希引用后，主包的唯一内容差异位于此说明，官方矢量标志与 CSS 逐字节一致。累计离线增量从 `145068f3 / 75688139` 到 `44d3d41e / 246b1ac6`，共 14,029,577 字节，SHA-256 `e056f3a9312970e0c73e2c4cbe7d01f5d605bee43e1e7d133514ad0a5fb0f33c`。宿主正反向重建核对通过，后端 ZIP 和两件更新器逐字节复用。完整影子投影超出现行增长复核线，本次用后续实际隔离安装检验更新与回退，封包收据保留影子未执行状态。[生产前端](../../.project-local/runs/be268a2d33/j3-reader-provenance-frontend-1201/artifacts/execution.json) · [宿主构建](../../.project-local/runs/be268a2d33/j3-reader-provenance-host-1201/artifacts/host.json) · [离线增量](../../.project-local/runs/be268a2d33/j3-reader-provenance-desktop-delta-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-44d3d41e-246b1ac6-update.zip) · [封包与空间](../../.project-local/runs/be268a2d33/j3-reader-provenance-desktop-delta-1201/artifacts/package.json)
+
+隔离 Windows 首轮安装、更新和回退退出 0，阅读探针在说明折叠区仍闭合时超时。次轮基于同一包，确认「原始关系说明」焦点后按真实 Enter，读取新说明、逐字旧标签及同卡固定 `Target · v1` 正文，目标当前版本为 v2。安装、更新、读取和回退全退出 0，宿主和 Core 正常退出，六个试验文件保持原字节，隔离会话关闭。实图已检查。新宿主入口 JS 的 SHA 变更为 `b4783a97…`，新宿主另通过物理冷启动及首样，完整两小时测量归 `88f59cef`。[原探针失败](../../.project-local/runs/be268a2d33/j3-reader-provenance-installed-1201/artifacts/qualification.json) · [定向实装与回退](../../.project-local/runs/be268a2d33/j3-reader-provenance-installed-r2-1201/artifacts/qualification.json) · [原生实图](../../.project-local/runs/be268a2d33/j3-reader-provenance-installed-r2-1201/artifacts/return/native-ledger-obsidian-reader-provenance.png) · [新宿主物理启动](#j6-reader-host-physical-startup)
+
+从 `145068f3 / 75688139` 一次更新至 `aa8818b8 / 303c645d / 1e36c48c`。ZIP 大小 13,396,725 字节，SHA-256 `c3926e68011058ab8734dcf7b0d5063b8e5f4df90ecedf78e8428708c055cbe8`。复用同一桌面宿主、Core 与上一离线更新的其他运行成员。两轮隔离安装、应用和回退均退出 0。第二轮 XLSX 业务、源码包装器均退出 0，运行期源码指纹与封包一致，回退保留 3 个 XLSX 试验文件。[离线 ZIP](../../.project-local/runs/be268a2d33/v3-exchange-delta-xlsx-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-aa8818b8-303c645d-update.zip) · [实装终态](../../.project-local/runs/be268a2d33/v3-installed-xlsx-cold-r2-1201/artifacts/qualification.json) · [执行与源码](../../.project-local/runs/be268a2d33/v3-installed-xlsx-cold-r2-1201/artifacts/execution.json)
+
+<a id="j6-narrator-foreground-r4"></a>
+
+### Windows 讲述人实际前台与语音证据（J6）
+
+隔离 Windows 以 `aa8818b8 / 5431b491` 实装。最小化当前来宾的「讲述人更新」窗口后，按命中验证点击 AAOS，真实前台与 WebView 焦点均正确。四个键盘状态成功到达，四次读取最近朗读内容均未返回有效词句，朗读未能验收。安装、应用和回退退出 0，工作库摘要检查通过，来宾关闭。[讲述人回执](../../.project-local/runs/be268a2d33/j6-narrator-spoken-r4-1201/artifacts/qualification.json)
+
+<a id="j6-nvme-reconnect-303c"></a>
+
+### 物理 NVMe 进程冷启动和 Core 中断提示（J6）
+
+以 `aa8818b8 / 303c645d / 1e36c48c` 的精确宿主、Core 和固定 WebView2 在物理 NVMe 私有桌面运行，工作库和 WebView 状态从空目录建立。第二轮宿主启动后 472.267 ms 首次观察到恢复界面，工作台第二个渲染帧为 1,336.026 ms，主进程单调时钟观测上界为 1,361.825 ms。本轮使用已核对的最小运行文件和现有系统缓存。正式安装器 L4 和物理屏成像不由此记分。[物理诊断](../../.project-local/runs/be268a2d33/j6-nvme-start-reconnect-r2-1201/artifacts/startup-reconnect.json)
+
+只结束探针拥有的 Core，确认旧进程退出 73。同一个窗口在 8,860.260 ms 后出现恢复界面，第二个渲染帧最晚 8,881.960 ms，超过 1 秒要求。用现有「重试启动」在同窗接回新 Core 并核对认证。宿主正常退出，输入桌面仍为 `Default`。既有后台轮询为 10 秒。首轮句柄少了查询退出码权限，且工作树指纹有变化，以上值使用源码一致、执行退出 0 的第二轮。[执行回执](../../.project-local/runs/be268a2d33/j6-nvme-start-reconnect-r2-1201/artifacts/execution.json) · [AXW-UI-804 验收线](../design/AXW-UI-804-a11y-performance.md#2-性能验收)
+
+<a id="v3-public-source-candidate-7d92"></a>
+
+### V3 公开源码候选与精确提交 CI
+
+以远端 `main@fc53d39d5d3e88f1ee9fc820fb7c7b48a4a6e0df` 为父提交，临时 Git index 冻结当前工作树相对 main 的 335 条受跟踪公开源码和记录路径。正式源码重点文件和现行工作树保留。候选净差没有二进制成员，敏感签名检查无命中。第一次净差检查发现思源独立探针结尾一个空行，去掉该空行后通过。使用单父提交 `7d92ccc55a52df7d9d9b7fd0335240b7880dc285`，正常推送 `codex/v3-public-candidate-20261130` 并读回同一 SHA。工作分支及历史保留。[本地候选树](../../.project-local/runs/be268a2d33/v3-public-source-freeze-r2-1201/artifacts/candidate-tree.json) · [远端读回](../../.project-local/runs/be268a2d33/v3-public-source-freeze-r2-1201/artifacts/push-readback.json)
+
+在该分支显式启动主 CI 的 `force_full`。回读运行 `46370184418` 的 `headSha` 与候选完全一致，首次记录为 `in_progress`。该运行归属修复前的源码候选，安装资格及后继修改各有自身证据。[精确候选 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46370184418)
+
+首轮最终在路由验证索引、资格目录固定来源与 UI 宿主生成文件三处预检停止。校正实际合同与生成物，原三项在本地通过，修复后的 Git blob 格式检查发现 0 项差异。后继 `1faa0f32db8065d28eadace5e43bfffbf4925dc2` 已推送并与远端读回一致，精确运行 `46372007197` 的预检已通过。下游已确认 Rust 格式、XLSX 与 WebVTT 历史断言、知识账本和研究合同断言还有差异。凭证扫描报告中的唯一位置是 Apple Notes 工具调用中的 Protobuf 字段标签代码，核实该行由变量和符号常量组成。本期完整 CI 结论继续按实际作业读回。[本地预检](../../.project-local/runs/be268a2d33/v3-ci-contract-repair-1201/artifacts/local-ci.json) · [后继 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46372007197)
+
+该运行最终 12 项成功、7 项失败、1 项跳过。另有桌面构建的前端回归（2,678 通过、28 失败）与 Windows 运行时打包的 Cargo 输出配对检查。根 Rust 与 Tauri 格式检查在本地修正后通过，Worker／合同原 5 个失败的 7 项定向验证已通过。凭证扫描的本地规则只限定原文件的原代码整行，待精确候选运行扫描器验证。桌面两项的原始失败继续接续，现行 CI 仍未达标。[远端终态](../../.project-local/runs/be268a2d33/v3-public-source-repaired-1201/artifacts/ci-terminal.json) · [Worker 与合同定向回执](../../.project-local/runs/be268a2d33/v3-ci-contract-worker-focused-1201/artifacts/execution.json) · [桌面前端作业](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46372007197/job/141691363605) · [Windows 打包作业](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46372007197/job/141691363692)
+
+<a id="v3-ci-desktop-focused-repairs"></a>
+
+### 前端回归与 Windows Cargo 产物配对（V3）
+
+上一精确 CI 的 28 个前端失败逐项定向处理。导航 11 项的测试替身正确区分布局读取和后台退出等待，保留实际导航、草稿及稳定对象身份断言。教学、课程和复习等 12 项适配现行只读检查和原记录回读，首次 11 项通过，最后一项改用实际的同一记录 ID 核对并独立通过，断言只写一次。其余五个失败归于原生 Canvas 可没有外部来源、测试文件未纳入产品源码扫描、读取失败的现有状态文案、无样式探针标记和知识区容器。五项及相邻扫描用例共六项通过。测试期间保留同一布局、主题和 Logo。[导航回执](../../.project-local/runs/be268a2d33/dock-ci-1130-regression/artifacts/execution.json) · [学习回执](../../.project-local/runs/be268a2d33/v3-ci-learning-ui-12-1201/artifacts/execution.json) · [单项补验](../../.project-local/runs/be268a2d33/v3-ci-learning-ui-readback-1201/artifacts/execution.json) · [剩余五项及扫描验证](../../.project-local/runs/be268a2d33/v3-ci-frontend-contract-guards-1201/artifacts/execution.json)
+
+Windows 云端 Core 已成功编译，旧规则拒绝其第二个 Cargo 硬链接。现行规则接受 `archeaxis-api` 与 `archeaxis_api` 及各自有效的 Cargo 后缀，仍核对直属 `release/deps`、两个链接及同一文件身份。4 个真实 Windows 硬链接形态和 10 个拒绝情形通过。云端原回执只有主路径，确切第二名称未观察到，后继 CI 将核对实际成对结果。[Windows 定向回执](../../.project-local/runs/be268a2d33/ci-core-cargo-pair-1201/artifacts/execution.json)
+
+后继公开提交 `2f41165b76b760aa39a61a54d8f96bcca28cd5d3` 与远端一致，精确运行 `46374937684` 中前端 246 文件、2,706 项全部通过，凭证扫描、Worker 和合同作业通过。Windows 两项打包均返回第二链接的实际相对位置 `release/build/archeaxis-api/247f76e1fe8778bf/out/archeaxis_api.exe`。补充接纳限定于该 crate 的 release 产物目录和 16 位小写十六进制指纹，并沿用真实文件身份校验。本地真实 Windows 链接和相邻拒绝等 7 项通过，远端新源码的安装资格待定。[精确 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46374937684) · [实际 Windows 作业](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46374937684/job/141700820609) · [实际目录回归](../../.project-local/runs/be268a2d33/ci-core-build-output-1201/artifacts/execution.json)
+
+该次 Python 作业执行约 20 分 30 秒，8,914 通过、38 失败、607 跳过。27 个失败有同一个原因，解析器的代理错误映射改变了文件字节，身份绑定仍是旧摘要。更新到当前解析器后，本地定向验证覆盖这 27 项，合计 70 通过、2 项符号链接用例因环境跳过。按 Owner 更新的执行顺序，后继 GitHub 与 CI 等本地闭环完成再处理。[原 Python 作业](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/46374937684/job/141700820551) · [本地研究身份定向回执](../../.project-local/runs/be268a2d33/v3-public-research-identity-pin-1201/logs/execution.log)
+
+<a id="j1-installed-docx-body-pictures"></a>
+
+### DOCX 正文图片定位与安装态冷读（J1／X6）
+
+旧 Office worker 对纯图片正文报没有可提取文本。新版按正文段落和绘图关系记录内嵌图片，保留包内成员路径、关系 ID 和原图片摘要。原有文本段落和表格行的引用保持，外链保留为未解析。正式 worker 定向验证 7 项通过。[源码验证](../../.project-local/runs/be268a2d33/docx-body-pictures-worker-1201/artifacts/execution.json)
+
+在 `d10a393a / 9462b1c7 / 1e36c48c` 隔离安装，Core 转换并冷开后读回两个不同段落的图片位置，均绑定同一原包成员。原 DOCX 及重新从该文档取出的 PNG 摘要均一致。回执区分两个媒体成员、两处正文引用和一条未解析引用。两次 Core 正常退出，安装、更新、读取和回退退出 0，三个试验文件字节一致。此项验收覆盖图片身份、位置及源包保全，AAOS 独立图片渲染仍待验。[业务回执](../../.project-local/runs/be268a2d33/v3-installed-docx-body-pictures-r1-1201/artifacts/return/docx-body-pictures-installed.json) · [安装与回退](../../.project-local/runs/be268a2d33/v3-installed-docx-body-pictures-r1-1201/artifacts/qualification.json)
+
+该次离线 ZIP 为 13,998,577 字节，SHA-256 `0d2b80366ac61820ebaade22f0c000f89556b16256cedfa73e604755ea5281f2`。复用已装验的宿主及 Core，新增变更限于随包 Office worker。[离线 ZIP](../../.project-local/runs/be268a2d33/v3-office-docx-body-pictures-delta-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-d10a393a-9462b1c7-update.zip) · [封包回执](../../.project-local/runs/be268a2d33/v3-office-docx-body-pictures-delta-1201/artifacts/package.json)
+
+同一安装组合的桌面页面实际打开第 2 处结构位置，显示 `body-paragraph-2 / drawing-1 / blip-1` 与 `word/media/used.png`，保存绑定确切来源版本和位置的引用。点击下载后，WebView 写出 4,444 字节，SHA-256 与原 DOCX 完全一致。隔离来宾安装、应用、业务和回退均退出 0，180 个试验文件保持原字节。外层包装器因工作树并行改动判为 `INVALIDATED`，上述事实以固定运行成员、内嵌前端摘要和来宾原始退出码为据。[桌面原件与引用回执](../../.project-local/runs/be268a2d33/v3-installed-docx-structure-download-r1-1201/artifacts/return/docx-structure-download-native.json) · [来宾原始终态](../../.project-local/runs/be268a2d33/v3-installed-docx-structure-download-r1-1201/artifacts/return/terminal.json)
+
+<a id="v3-candidate-equivalence-receipts"></a>
+
+### 现行候选的既有验收复用范围（J1／J6）
+
+逐个重算 `303c645d`、`9462b1c7`、`17bedc3d` 与 `df058f0c` 原更新 ZIP、内嵌清单及相同宿主差分。四个清单各有 17,879 个运行成员，Core 和固定 WebView2 同字节。`df058f0c` 从 `17bedc3d` 只改 PDF worker，PPTX 重排、微软拼音及物理冷启路径沿原实测。DOCX 证据之后 Office 只改 PPTX 专用函数，XLSX 证据之后新增 DOCX 专用导入，其余初始化和 XLSX 函数相同。XLSX 此次复核覆盖 worker/Core，沿其独立的原生宿主实测。文件复核退出 0，未重跑这些业务。[成员复核回执](../../.project-local/runs/be268a2d33/v3-current-release-evidence-equivalence-1201/artifacts/release-evidence-equivalence.json)
+
+<a id="v3-j2-current-cold-core"></a>
+
+### 当前 Core 冷读原三类公开研究结果（J2）
+
+已通过百科、社区和论文真实检索的旧隔离库使用 `4d566565`。复制这个原试验库，以 `df058f0c` 内字节完全一致的现 Core `1e36c48c` 冷开，仅访问环回。Wikipedia、Stack Exchange、OpenAlex 的既有回执、六份原件与摘录、三条固定锚、带反证的 v1 比较和工程接纳记录仍可读。便携包含六个对应对象，Markdown 与旧记录逐字节一致。新 Core 正常退出，旧库七个资料文件未改变；本轮没有再次派发三类检索。[新 Core 冷读](../../.project-local/runs/be268a2d33/j2-current-cold-research-r1-1201/artifacts/j2-current-cold-research.json) · [原三类真实请求](#a0c0-public-testing-effect-research)
+
+<a id="v3-json-typed-anchors-development"></a>
+
+### JSON 和 JSONL 标量的原文引用（J1／X6）
+
+前一组合 `df058f0c` 的 JSON 结构能读到数字和布尔值，桌面引用入口及 Core 格式锚当时只接受字符串。新版新增数字、布尔与空值的原文字面量，保留数值原类型、JSONL 记录号和原正文，桌面引用按 `1.20e-2` 等实际原文预览和取摘要。Worker 两项定向、界面一项定向通过。暖编译首次前测实际净增 2,299,295,146 字节，256 MiB 投影触发容量复核。[Worker 定向](../../.project-local/runs/be268a2d33/json-scalar-source-lexemes-worker-1201/artifacts/execution.json) · [界面定向](../../.project-local/runs/be268a2d33/frontend-jsonl-source-lexeme-1201/artifacts/execution.json) · [暖编译投影](../../.project-local/runs/be268a2d33/v3-json-scalar-core-build-pre-r2-1201/artifacts/core-build-projection.json)
+
+首次前端命令误触 pnpm 的依赖准备，测试未启动。已恢复 npm 锁固定的 32 个原模块并把新生成的 pnpm 锁和工作区文件移回本轮证据目录。随后直接使用既有 Node 和原 npm 模块执行定向测试，原仓库前端依赖声明及 npm 锁未变。[恢复回执](../../.project-local/runs/be268a2d33/frontend-npm-recovery-1201/artifacts/pnpm-attempt/recovery.json)
+
+前端类型检查和 Vite 正式构建退出 0。随后按一次实际保留批次复核原 NSIS、当前 `df058f0c` 回退包、正在采样的物理程序树、签名试验工具及 npm 恢复记录。运行目录新增 1,966,055,194 字节，逐项归因 1,801,210,469 字节，剩余 164,844,725 字节未逐文件归因。总可读 119,190,149,708 字节，计量问题 674 项、布局例外 43 项，均与旧检查点相同。原运行和投影超线记录继续保留。该批保留复核不删除或移动文件，经活动指针固定 Core 与宿主构建前的检查点，仍执行现场前测和后测。[正式前端构建](../../.project-local/runs/be268a2d33/v3-json-scalar-frontend-build-1201/artifacts/execution.json) · [独立保留复核](../../.project-local/runs/be268a2d33/v3-json-scalar-storage-retention-1201/artifacts/retention-review.json)
+
+复核后 Core `98c018a1` 和 Windows 宿主 `88f59cef` 正式编译均退出 0，容量后测为 `NO_NEW_GROWTH_TRIGGER`。正式 Core 配合生产文本 Worker 验证六处引用，包含原数值、布尔、空值和原有字符串。原值相等的两条记录仍各自指向原写法，错误记录或改写摘要的三次请求均返回 400。关闭重开后六个引用均为 `CURRENT`，回读原件字节一致。首次探针重复声明默认文本路由，Core 在业务操作之前拒绝启动，修正探针后执行一次完整业务验证。[Core 构建](../../.project-local/runs/be268a2d33/v3-json-scalar-core-build-1201/artifacts/execution.json) · [宿主构建](../../.project-local/runs/be268a2d33/v3-json-scalar-host-build-1201/artifacts/host.json) · [容量后测](../../.project-local/runs/be268a2d33/v3-json-scalar-host-build-1201/artifacts/portable-storage-receipt.json) · [Core 冷开](../../.project-local/runs/be268a2d33/jsonl-native-scalar-anchors-core-r2-1201/artifacts/jsonl-native-scalar-anchors-core.json)
+
+<a id="v3-installed-jsonl-literal-f2be66fd"></a>
+
+### JSONL 原文字面量与实装回退
+
+Windows 0.1.00 从正式安装器基线 `145068f3 / 75688139` 一次离线更新至 `88f59cef / f2be66fd / 98c018a1`。累计包 14,036,093 字节，SHA-256 `49187ded8e25caf68d8b3ae5a2801196ac5e90c67da04601d31abede408dac84`。相对 `df058f0c` 更新宿主、Core 和轻格式 Worker，前序 PDF、Office 与研究运行成员继续原字节。宿主正反向重构逐字节比对通过。[离线更新包](../../.project-local/runs/be268a2d33/v3-json-scalar-desktop-delta-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-88f59cef-f2be66fd-update.zip) · [封包回执](../../.project-local/runs/be268a2d33/v3-json-scalar-desktop-delta-1201/artifacts/package.json)
+
+隔离 Windows 用正式安装器和随包 Core 转换独立 JSONL 样本，实际 WebView2 从原件页预览第 2 条 `/rate` 为 `1.20e-2` 并保存引用。Core 记下原字面量摘要和 `where.record=2`，正式界面显示解析成功。安装、更新、原生读取和回退均退出 0，回退保全 179 个试验库文件的字节。[原生引用回执](../../.project-local/runs/be268a2d33/v3-installed-jsonl-literal-1201/artifacts/return/jsonl-native-literal.json) · [实装与回退](../../.project-local/runs/be268a2d33/v3-installed-jsonl-literal-1201/artifacts/qualification.json)
+
+<a id="v3-current-host-renderer-static-scope"></a>
+
+两次宿主构建的原生输入只有 `src-tauri/src/main.rs` 字节变化，实物构建副本的差别是等待 Core 退出的代码换行。两套前端的 28 个资源身份均可对齐，黑白样式和指定品牌资源字节一致。解析两份生产入口并按实际变量绑定归一后，1,945 条顶层语句相同。引用组件之外，仅保留课程读取失败分支的等价写法，以及帮助按钮和研究预览的两个未使用样式标记改动。首轮检查漏列了研究预览标记，在报告通过前补核了两套 CSS 和具体产物差异。此证据覆盖前端与宿主静态差异，物理空闲与 Core 各自按实际测量记录。[生产产物静态对照](../../.project-local/runs/be268a2d33/v3-frontend-candidate-scope-r2-1201/artifacts/frontend-candidate-scope.json)
+
+<a id="v3-installed-zip-counterpart-246b1ac6"></a>
+
+### ZIP 候选正文路径与目录误判修复（J1／J4）
+
+普通 ZIP 的 `._name` 保留其候选正文路径及该路径是否有非目录表项。候选计算与 Finder 识别共用，保持路径大小写和目录层级。只有同名目录时，带 AppleDouble 文件头的侧车保留为独立来源。新回归在旧代码上复现，修正后定向通过。首次 Core 探针把 Worker 放在缺少相邻传输模块的路径，修正隔离布局后真实 Core `98c018a1` 通过原件、三个子来源及配对／异目录／仅目录三项事实的冷开核对。[定向回归](../../.project-local/runs/be268a2d33/j4-archive-counterpart-green-1201/artifacts/execution.json) · [Core 冷开](../../.project-local/runs/be268a2d33/j4-zip-counterpart-core-r2-1201/artifacts/zip-counterpart-core.json)
+
+Windows 0.1.00 一次累计更新至 `88f59cef / 246b1ac6 / 98c018a1`，较上一组合只更新归档 Worker。14,036,188 字节，SHA-256 `24b34106f73bb7709549e32caf31a5223d5410fdca6706970696839a9a19ae97`。隔离 Windows 的原件页从真实处理记录读回三项路径事实。安装、应用、读取和回退均退出 0，185 个试验文件回退保全。宿主、Core、WebView2 与上一组合字节一致，可沿用依赖这些相同成员的 JSONL 和静默读屏回执。[离线更新包](../../.project-local/runs/be268a2d33/v3-zip-worker-counterpart-delta-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-88f59cef-246b1ac6-update.zip) · [封包](../../.project-local/runs/be268a2d33/v3-zip-worker-counterpart-delta-1201/artifacts/package.json) · [实装回退](../../.project-local/runs/be268a2d33/v3-installed-zip-counterpart-1201/artifacts/qualification.json)
+
+<a id="x8-current-exact-backup-restore-246b1ac6"></a>
+
+### 现行 Core 四消费者读回与独立恢复（J1／X8）
+
+现行 `246b1ac6 / 98c018a1` 冷开既有公共试验库的独立 SQLite 与六份 CAS。资料及知识、研究、学习、AI 四个消费者逐键对照通过。历史知识仍可读，当前版本进入活动检索，研究指向原有历史版本，旧课程仍标记过期，当前课程及实践记录可读。589 字节原件、固定锚以及历史和后继真实回答的摘要均一致。研究便携包本身无内嵌原件，试验库从 Source/CAS 读回原件。[现行 Core 冷读](../../.project-local/runs/be268a2d33/x8-current-cold-246b-r1-1201/artifacts/current-core-j1-x8.json)
+
+同一现行 Core 生成新备份并核对六份 CAS，经正式兼容预览及维护恢复命令在独立目录冷启。四个消费者快照、原件、锚与已存真实回答摘要一致。新恢复代次把旧有效授予纳入六个封锁 ID，原授权文档可读。围栏用恢复后落盘状态和 HTTP 核对，模型和公网检索提交均为零。原试验库七个文件字节不变，两次 Core 正常退出。此项覆盖现行 Core 的指定试验库，Windows WebView2 界面按对应实装证据单列。[正式备份独立恢复](../../.project-local/runs/be268a2d33/x8-current-restore-246b-r1-1201/artifacts/current-core-x8-independent-restore.json)
+
+<a id="j6-current-exact-physical-start-246b1ac6"></a>
+
+### 现行完整程序树的物理冷启动（J6）
+
+沿用已实装验证的 `88f59cef / 246b1ac6 / 98c018a1`。以已验旧物理树为只读源，用密封包内四件后端文件、目标清单和逐字验证的正式 Host 前向差分物化独立程序树。完整校验 17,884 件、1,556,389,972 字节。物理 D 盘 NVMe 私有桌面以全新进程和独立数据目录认证 Core，恢复界面 751.388 ms，工作台 DOM 1,578.832 ms，第二帧上界 1,607.171 ms，低于 5 秒。系统文件缓存保留，前置哈希检查在计时前。首样私有工作集 145,117,184 字节，总工作集 488,620,032 字节。宿主正常退出 0，旧树、主机输入桌面与安装登记一致。容量前测、投影和后测均在现行固定点内。现行树覆盖冷启及首样，前序候选两小时另记。[现行物理启动](../../.project-local/runs/be268a2d33/j6-l4-physical-246b1ac6-direct-run-1201/artifacts/physical-startup.json) · [容量前后测](../../.project-local/runs/be268a2d33/j6-l4-physical-246b1ac6-direct-run-1201/artifacts/portable-storage-receipt.json)
+
+<a id="j6-current-exact-idle-246b1ac6"></a>
+
+### 现行完整程序树的两小时空闲采样（J6）
+
+2026-11-30 19:46（北京时间）在物理 NVMe 私有桌面启动 `88f59cef / 246b1ac6 / 98c018a1`，原程序树只读复用，试验库单独设置。19:46:16 开始连续取样。准确持续 7,201.124 秒，初样和 120 个分钟样本全部有效，宿主 PID 28692 和 Core PID 13848 的创建身份贯穿全过程。私有工作集初值 144.74 MB、峰值 204.73 MB、末次 197.86 MB，低于任务管理器私有工作集口径的 400 MB 基线。私有提交的全程峰值为初样 349.91 MB，末次 345.80 MB，四个半小时中位数分别为 342.28、342.76、345.33、345.54 MB。该次观测未见明显泄漏。含共享页的总工作集求和峰值 555.97 MB 单独记录。共享主机期间有独立模型及 Sandbox 活动，受测工作台保持空闲。[完整测量回执](../../.project-local/runs/be268a2d33/j6-current-idle-120min-246b1ac6-1201/artifacts/physical-idle-120min.json) · [原始样本](../../.project-local/runs/be268a2d33/j6-current-idle-120min-246b1ac6-1201/artifacts/physical-idle-samples.json) · [Microsoft 内存口径](https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-memory-leaks)
+
+独立长期探针和宿主退出 0，受测进程无残留。17,884 个程序文件、用户安装登记和输入桌面前后一致，容量前测、投影、后测均未触发新增复核。上述两小时数字逐项绑定 `88f59cef` 宿主实物。后继 `44d3d41e` 复用已核等价的工作台空闲路径与同一后端，另有自己的短测和阅读器实装证据。[退出回执](../../.project-local/runs/be268a2d33/j6-current-idle-120min-246b1ac6-1201/artifacts/physical-idle-terminal.json) · [容量前后测](../../.project-local/runs/be268a2d33/j6-current-idle-120min-246b1ac6-1201/artifacts/portable-storage-receipt.json) · [后继物理启动](#j6-reader-host-physical-startup)
+
+<a id="j6-reader-host-guest-startup"></a>
+
+### 阅读器修复宿主的隔离实装冷启动（J6）
+
+从 `145068f3 / 75688139` 单 EXE 清装并施加离线增量，以 `44d3d41e / 246b1ac6 / 98c018a1` 和全新数据目录在隔离 Windows 启动。计时从创建宿主进程前开始。经 Core 认证的工作台 DOM 在 3,185.729 ms 内可读，工作台第二帧观测上界 3,351.128 ms，低于 5 秒。早期 DOM 未取到可核的恢复界面阶段时点。实际工作台视口 1280×738，DPR 1.25，固定 WebView2 和入口 JS 分别核对。宿主、Core、安装、更新及回退正常退出，四个试验数据文件字节一致。此项是新宿主的来宾冷启动实测，物理机 1.607 秒及连续内存取样按旧宿主实物保留。[真实冷启动](../../.project-local/runs/be268a2d33/j6-reader-guest-cold-start-1201/artifacts/return/installed-guest-cold-start.json) · [安装与回退](../../.project-local/runs/be268a2d33/j6-reader-guest-cold-start-1201/artifacts/qualification.json)
+
+<a id="j6-reader-host-physical-startup"></a>
+
+### 阅读器修复宿主的物理 NVMe 冷启动（J6）
+
+前一物理进程测试正常结束并核验完整程序树后，在同一 NVMe 目录新增临时 `AAOS-44d3d41e-benchmark.exe`。副本与通过隔离实装的 `44d3d41e` 宿主逐字相同，使用原安装资源 `246b1ac6 / 98c018a1`、固定 WebView2 和独立试验库。启动全新进程，系统文件缓存保留。恢复界面 555.836 ms、工作台 DOM 1,349.154 ms、第二帧观测上界 1,414.462 ms。首样私有工作集 145,047,552 字节。实测包括临时文件名、实际父子进程和入口 JS 摘要，安装生命周期由该宿主的隔离实装覆盖。[物理冷启动与首样](../../.project-local/runs/be268a2d33/j6-reader-physical-sibling-44d3d-1201/artifacts/physical-startup.json) · [同宿主安装回执](../../.project-local/runs/be268a2d33/j3-reader-provenance-installed-r2-1201/artifacts/qualification.json)
+
+宿主正常退出 0、无强制终止。探针验证并移除单个临时副本，原程序树和用户安装登记核对一致，正式包装器退出 0。空间前测、投影和后测均未触发新增复核。此结果覆盖新宿主在本机的启动和首样，完整两小时记录指向执行时的旧宿主。[执行回执](../../.project-local/runs/be268a2d33/j6-reader-physical-sibling-44d3d-1201/artifacts/execution.json) · [容量与清场回执](../../.project-local/runs/be268a2d33/j6-reader-physical-sibling-44d3d-1201/artifacts/portable-storage-receipt.json) · [两小时实测](#j6-current-exact-idle-246b1ac6)
+
+<a id="v3-installed-pptx-research-171ceca0"></a>
+
+### 纯图片 PPTX 与研究解析器的合并实装（J1／J2／X6）
+
+固定两页 PPTX 在旧 Office worker 报没有可提取文字。新版沿用 `python-pptx`，按幻灯片顺序记录图片对象、形状位置、关系和包内原图 SHA-256。两页共享同一张 PNG 时各保留一个位置，外链单独标为未解析。四项图片和图表定向检查通过。正式 Core 写入两个位置，重启后逐一读回当前引用，独立核对原 PPTX 与内嵌 PNG 的字节。[Worker 回执](../../.project-local/runs/be268a2d33/pptx-object-positions-worker-1201/artifacts/execution.json) · [本地 Core](../../.project-local/runs/be268a2d33/v3-pptx-picture-only-core-r1-1201/artifacts/pptx-picture-only-core.json)
+
+0.1.00 的合并离线更新为 14,004,127 字节，SHA-256 `d0ee89bd611c8866d0deec97f3a4771888fe4ee309466f2eb5c47f3d0a57bb76`。从原安装器一次更新至 `d10a393a / 171ceca0 / 1e36c48c`。隔离 Windows 的桌面实际预览第二页的 `slide-2 / shape-2 / embedded_image`，并核对随包研究身份与解析器摘要为已定向通过的一对。安装、应用、Core 冷读、桌面和回退全部退出 0，181 个试验文件保持原字节。此项覆盖图片对象定位及原件保全，研究部分覆盖实际安装成员的身份配对。[离线更新](../../.project-local/runs/be268a2d33/v3-office-research-worker-delta-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-d10a393a-171ceca0-update.zip) · [实装与回退](../../.project-local/runs/be268a2d33/v3-installed-pptx-research-r1-1201/artifacts/qualification.json)
+
+<a id="v3-reordered-pptx-and-ime-17bedc3d"></a>
+
+### 重排 PPTX 图表和原生拼音检索（J1／J6／X6）
+
+旧 Office worker 以包内 `slideN.xml` 编号对接展示页码。拖动两页的顺序后，首页应读图表 22，旧 worker 却读成 11。新版采用原件的展示关系顺序，把图表值与实际幻灯片、形状及资源绑定。8 项定向验证通过。与上一包逐函数核对，改动限于 PPTX；正向应用与回退均退出 0。累计离线 ZIP SHA-256 `bfe8162d7c1c2bb1e10671fe13dc4963ba77a5e41c3445483eeda8e0ffa373cb`，目标 `d10a393a / 17bedc3d / 1e36c48c`。[定向验证](../../.project-local/runs/be268a2d33/pptx-reordered-chart-green-1201/artifacts/execution.json) · [离线更新](../../.project-local/runs/be268a2d33/v3-office-research-reordered-chart-delta-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-d10a393a-17bedc3d-update.zip) · [封包与回退](../../.project-local/runs/be268a2d33/v3-office-research-reordered-chart-delta-1201/artifacts/package.json)
+
+同一次 Windows 安装实际保存两个图表位置，Core 冷开读到 22、11 及各自的原件位置，取回 PPTX 原包逐字节一致。微软拼音在工作台的本地文档搜索提交「你好」，真实 Enter 查询命中唯一的固定 v1，界面返回原文档 ID。两项均退出 0。[实装 PPTX 冷读](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/return/j6-pptx-reordered-chart.json) · [实装微软拼音](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/return/j6-native-ime-document-search.json)
+
+<a id="v3-installed-pdf-annotations-df058f0c"></a>
+
+### PDF 内嵌批注的正式桌面读回（J1／J3／X6）
+
+旧版转换提取了被高亮的正文，产物和损失报告均遗漏 PDF 中的评论。新版通过既有 PyMuPDF 读取原件内嵌批注，在处理回执保留页、对象、类型、几何和评论，同时保留原件及原有正文行锚。对超限或无法完整读取的批注明示损失。Zotero 中仅存于数据库的批注，通过 Zotero 导出带内嵌批注的 PDF 后，再走本地原件导入。[Worker 定向验证](../../.project-local/runs/be268a2d33/pdf-embedded-annotation-worker-1201/artifacts/execution.json) · [本地 Core 冷读](../../.project-local/runs/be268a2d33/pdf-embedded-annotation-core-r1-1201/artifacts/pdf-annotation-core.json) · [Zotero 官方导出说明](https://www.zotero.org/support/kb/annotations_in_database#interacting_with_embedded_annotations)
+
+0.1.00 累计离线更新从原安装器一次应用至 `d10a393a / df058f0c / 1e36c48c`，相比 `17bedc3d` 仅 PDF worker 变更。Windows 隔离实装中，Core 重开后读回三个产物和原 PDF 字节，从原件目录打开「损失、引擎与处理记录」可见第 1 页的 `Highlight`、四顶点和评论 `Check the denominator`。安装、应用、Core、界面及回退退出 0，主程序内嵌前端摘要保持一致。[累计更新](../../.project-local/runs/be268a2d33/v3-office-research-pdf-annotations-delta-1201/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-d10a393a-df058f0c-update.zip) · [安装回执](../../.project-local/runs/be268a2d33/v3-installed-pdf-annotations-focus-r1-1201/artifacts/qualification.json) · [界面读回](../../.project-local/runs/be268a2d33/v3-installed-pdf-annotations-focus-r1-1201/artifacts/return/pdf-annotation-native.json)
+
+同一原生窗口用实际键盘 Enter 打开产品导航，焦点到「关闭导航」，NVDA 此时读出了对话框及按钮。实际 Esc 关闭后焦点回到「全部页面，打开产品导航」，Win32 核对两步都在同一宿主窗口。该次未捕捉到回焦时的 NVDA 词句，独立读屏序列仍保留 `PARTIAL`。窗口 DPI 120（125%）。[独立焦点与朗读回执](../../.project-local/runs/be268a2d33/v3-installed-pdf-annotations-focus-r1-1201/artifacts/return/pdf-navigation-focus.json)
+
+<a id="v3-zotero-native-embedded-annotation"></a>
+
+### Zotero 本地数据库批注经官方 PDF 导出后进入 AAOS（J3／X6）
+
+在无网络 Windows 的全新 Zotero 10.0.8 库中，将高亮及评论创建为正式数据库批注，再以 Zotero 的 `Export File` 保存对话框导出。导出前的 Zotero 附件与初始 PDF 逐字节一致，均无内嵌标注。正式导出 PDF 为 1,725 字节，独立读取确认第一页高亮、评论 `Compare the calibration interval.` 及坐标，来宾正常结束。[真实 Zotero 导出和原件对照](../../.project-local/runs/be268a2d33/zotero-native-pdf-export-r2-1201/artifacts/verified-export.json)
+
+AAOS 用 `df058f0c` ZIP 中的精确 PDF worker、正式 Core 及现有安装候选的同字节 Python 运行时导入该导出 PDF。关闭重开读回正文、行锚、评论与四顶点，取回的这份导出 PDF 与导入文件逐字节一致。两次 Core 正常退出，命令包装器退出 0。此项证据覆盖 Windows 桌面 Zotero 的离线导出及 AAOS Core 的接收，产品界面查看路径由同一封存 worker 的独立安装回执覆盖。[真实 Zotero PDF 的 AAOS 冷开回执](../../.project-local/runs/be268a2d33/zotero-native-pdf-export-core-r1-1201/artifacts/zotero-native-export-core.json) · [安装态界面回执](#v3-installed-pdf-annotations-df058f0c)
+
+<a id="j6-physical-full-start-17bedc3d"></a>
+
+### 正式安装器程序树在物理 NVMe 上的完整冷启动（J6）
+
+隔离 Windows 由固定 NSIS 安装并一次应用 `17bedc3d`，逐件核对 17,884 个文件、1,556,378,051 字节，含正式更新器留存的两个空锁文件。复制到物理 D 盘 NVMe 后完整复核，并在物理私有桌面、全新工作库和 WebView 配置下启动。712.819 ms 观察到恢复界面，1,548.129 ms 到达工作台 DOM，第二个渲染帧的进程观察上界 1,671.873 ms，低于 5 秒。此轮 Core 认证成功。正式安装登记留在隔离来宾，物理日常客户端登记保持原值。初始进程树私有工作集 144,158,720 字节，总工作集 476,631,040 字节。首次完整树验证误用 Windows `DirEntry` 的链接数，第二次发现更新器自留的两个锁文件，两次均未到达物理启动，原失败保留。[来宾终态](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/return/terminal.json) · [物理冷启动原始回执](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/physical-initial.json)
+
+<a id="j6-physical-120min-17bedc3d"></a>
+
+### 物理正式安装目录连续两小时取样（J6）
+
+同一物理宿主 PID 和创建时刻持续 7,201.224 秒，120 个每分钟样本有效。私有工作集初始 144.16 MB，峰值 220.50 MB，随后回落，末次 151.87 MB。总工作集从 476.63 MB 至末次 497.65 MB。第 87 与 117 分钟的 WebView2 私有提交量合计约 326.34 与 325.24 MB，同一 GPU 子进程两次均为 193.41 MB。这次窗口内观测到台阶、平台和回落，全程私有工作集低于 400 MB，未见持续单向增长。宿主正常退出 0，末次进程树逐项核对无残留，程序字节、物理主机的输入桌面和日常安装登记保持一致。结果绑定 `d10a393a / 17bedc3d` 的实际程序树，现行 `246b1ac6` 的实装和静默读屏各有同候选回执。[物理终态](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/physical-startup.json) · [120 次实际采样](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/physical-idle-samples.json) · [前次私有提交量](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/physical-idle-private-commit-current.json) · [末段私有提交量](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/physical-idle-private-commit-near-end.json)
+
+原测外层在当时固定点上因容量后测净增 2,599,116,423 字节触发复核，子执行退出 1。并行权威记录及源码变动使外层源指纹不同，原始 `INVALIDATED` 退出 3 保留。独立的物理进程、实物摘要和定时器采样分别保全。按当前固定点 119,190,149,708 字节只读重算，旧物理后测差值 299,821,277 字节。最新 ZIP 自身前测、投影、后测绑定当前固定点，均为 `NO_NEW_GROWTH_TRIGGER`。两次时间窗口分别记录，计量仍为 `PARTIAL`。[旧物理外层](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/execution.json) · [旧物理容量后测](../../.project-local/runs/be268a2d33/j6-l4-physical-installer-tree-r3-1201/artifacts/portable-storage-receipt.json) · [最新 ZIP 容量](../../.project-local/runs/be268a2d33/v3-zip-worker-counterpart-delta-1201/artifacts/portable-storage-receipt.json)
+
+<a id="j6-physical-install-retention"></a>
+
+### 物理安装资格的原地保留复核（J6）
+
+完整非日常隔离目录在旧固定基线上的投影净增 2,195,893,794 字节，触发复核，未复制。复核核对 595,893,794 字节实际净增，其中运行目录增加 583,745,143 字节。新登记运行现存 475,426,560 字节，较运行目录净增仍有 108,318,583 字节未逐项归因。原 NSIS、三个可回退增量及其历史证据已逐一重算并原地保留。当前检查点 116,890,854,562 可读字节，674 个计量问题和 43 条布局例外与旧检查点相同。保留原投影 `REVIEW_REQUIRED` 和计量 `PARTIAL`，未删除或移动文件。继续按新固定检查点及实际载荷执行复制前后门禁。[保留复核](../../.project-local/runs/be268a2d33/j6-physical-install-retention-1201/artifacts/retention-review.json) · [原投影](../../.project-local/runs/be268a2d33/j6-l4-storage-review-1201/artifacts/physical-l4-storage-projection.json)
+
+<a id="j6-narrator-uia-etw-d10a"></a>
+
+### 讲述人 ETW 与 AAOS 目标词句（J6）
+
+在隔离 Windows 上启用单一讲述人语音事件跟踪，记录的系统进程发出 17 条 `SapiTextSpeak` 事件。直接 UI Automation 聚焦「查找文档」时，该窗口与 DOM 焦点均确认。但目标时段未匹配期望词句，而且当前导航控件未按选定的名称找到可聚焦 UIA 元素。来宾验证结论仍为 `PARTIAL`。同一运行核对精确 ZIP、宿主、Core 与后端清单，安装、更新和回退退出 0。外层源码快照因并行改动失效，保留实际来宾退出码及非成功结论。[事件与原生控件回执](../../.project-local/runs/be268a2d33/j6-installed-narrator-uia-etw-d10a393a-r1-1201/artifacts/return/installed-narrator-etw.json) · [来宾清场与回退](../../.project-local/runs/be268a2d33/j6-installed-narrator-uia-etw-d10a393a-r1-1201/artifacts/qualification.json)
+
+<a id="j6-nvda-spoken-controls"></a>
+
+### NVDA 实际读出工作台控件和状态（J6）
+
+隔离来宾中讲述人的语音回顾窗口可以打开，独立 WinForms 校准控件未得到朗读文本。随后选用签名与官方摘要一致的便携 NVDA 2026.3.1，在 `171ceca0` 实际运行。其语音日志读出「查找文档」「全部页面，打开产品导航」、主内容地标及「工作台」当前页状态。`17bedc3d` 沿用相同桌面宿主、内嵌前端和 WebView2 字节。同次 UIA 对象焦点精确比较失败，原始 runner 退出 2。安装、应用和回退均退出 0。语音词句及角色已有实证，完整逐控件焦点序列仍待验证。[NVDA 官方发布与摘要](https://www.nvaccess.org/post/nvda-2026-3-1/) · [实际朗读记录](../../.project-local/runs/be268a2d33/j6-installed-nvda-speech-r1-1201/artifacts/nvda-observed-speech.json) · [讲述人校准](../../.project-local/runs/be268a2d33/j6-installed-narrator-recap-v2-1201/artifacts/return/narrator-recap-calibration.json)
+
+<a id="j6-nvda-escape-current-precondition"></a>
+
+`88f59cef / f2be66fd` 的隔离安装中，签名有效的便携 NVDA 实测读出初始导航按钮名称及按钮角色。探针用 Enter 打开导航时被 NVDA 浏览模式接管，未进入 Escape 测量。安装、更新、回退正常退出，4 个试验库文件字节一致，隔离来宾已正常退出。原 Escape 前置和朗读日志均保留。[读屏测量回执](../../.project-local/runs/be268a2d33/j6-installed-nvda-escape-return-1201/artifacts/return/nvda-escape-return.json) · [实际朗读日志](../../.project-local/runs/be268a2d33/j6-installed-nvda-escape-return-1201/artifacts/return/nvda-return-native.log) · [执行回执](../../.project-local/runs/be268a2d33/j6-installed-nvda-escape-return-1201/artifacts/qualification.json)
+
+<a id="j6-nvda-silent-escape-current"></a>
+
+现行 `88f59cef / f2be66fd` 已通过 Esc 回焦与 NVDA 实测。来宾的唯一活动播放端点在安装前、探针前后均确认静音，NVDA 运行时实际加载内置 `silence` 合成器。用可信指针开启导航作为前置，再按真实 Esc。约 11 毫秒后可信焦点事件回到同一窗口的「全部页面，打开产品导航」，对应无障碍节点为已聚焦且可见的按钮。约 148 毫秒后 NVDA 自动生成该名称和按钮角色的语音日志。安装、更新、探针、回退均退出 0，4 个试验文件摘要一致，来宾正常关闭。首次静默前置因探针使用错误 COM 接口标识在安装前停止，按 Windows SDK 修正并只读预检后执行此项。[静默读屏回执](../../.project-local/runs/be268a2d33/j6-installed-nvda-silent-return-r2-1201/artifacts/return/nvda-escape-return.json) · [自动朗读日志](../../.project-local/runs/be268a2d33/j6-installed-nvda-silent-return-r2-1201/artifacts/return/nvda-escape-automatic.log) · [实装回退](../../.project-local/runs/be268a2d33/j6-installed-nvda-silent-return-r2-1201/artifacts/qualification.json)
+
+<a id="j6-installed-core-exit-d10a"></a>
+
+### Windows 安装态 Core 中断通知与同窗重连（J6）
+
+Windows 宿主在就绪期间等待当前 Core 的进程句柄。收到退出信号后复核当时的 Core，马上返回恢复状态，备份列表随后读取。原 10 秒认证检查作为兜底。恢复和草稿保留的两个目标测试文件 30 项通过，正式前端构建及 Windows 0.1.00 宿主编译退出 0。[定向测试](../../.project-local/runs/be268a2d33/j6-core-exit-ui-1201/artifacts/execution.json) · [宿主构建](../../.project-local/runs/be268a2d33/j6-exit-notification-host-1201/artifacts/host.json)
+
+精确宿主 `d10a393a` 与原 `303c645d / 1e36c48c` 的 Core 成员运行。物理 NVMe 私有桌面在最近一次健康检查后立即结束本轮子进程，确认结束后 16.332 ms 出现恢复界面，第二个渲染帧观测上界 45.503 ms，同窗重试接回新 Core。隔离 Windows 从正式安装器更新后复测，确认结束后 20.131 ms 出现恢复界面，第二个渲染帧观测上界 51.921 ms，同窗接回新 Core，达到 1 秒要求。安装、更新、读取和回退退出 0，试验库摘要一致。隔离客体首次观察到工作台 3.196 秒，物理 SSD 的正式安装器 L4 另验。首轮客体探针的模块路径在扁平安装目录失效，未启动 AAOS，修正后只补本项。[物理回执](../../.project-local/runs/be268a2d33/j6-nvme-exit-notification-retest-1201/artifacts/replacement-reconnect.json) · [安装态回执](../../.project-local/runs/be268a2d33/j6-installed-liveness-d10a393a-r2-1201/artifacts/return/installed-reconnect.json) · [安装与回退](../../.project-local/runs/be268a2d33/j6-installed-liveness-d10a393a-r2-1201/artifacts/qualification.json)
+
+离线包从原安装器 `145068f3 / 75688139` 一次更新至 `d10a393a / 303c645d`。ZIP 为 13,997,055 字节，SHA-256 `e4f2c99cf97f24149c4825370e38b1cc47f09e9f388609e6963248662bf420d7`。旧正反差分的通用限额不足，新封包将两路限额固定在这个宿主对的实测尺寸。核对了正反向逐字节重建、同一个后端 ZIP、两个正式更新器和 10 个更新成员，影子应用和回退退出 0，最终小于 15 MiB。[本地离线更新](../../.project-local/runs/be268a2d33/j6-liveness-desktop-d10a393a-r2/artifacts/AAOS-Desktop-0.1.00-145068f3-75688139-to-d10a393a-303c645d-update.zip) · [封包回执](../../.project-local/runs/be268a2d33/j6-liveness-desktop-d10a393a-r2/artifacts/package.json)
+
+<a id="ee539-host-storage-retention"></a>
+
+### 2026-11-30 ee539 新宿主的非删除保留治理
+
+原基线后第一次实测净增 8,124,183,343 字节。受保护编译缓存净增 4,436,602,192 字节。新登记运行目录的实测体积为 3,404,940,174 字节，和 `runs/` 净增相差 256,373,140 字节，差值保留为未逐项归因。独立复核重算六项保留实物和两份原失败，核对现有安装器、累计包、新版 PDF 与 OpenMAIC 原生业务及回退用途。没有删除或移动。独立后测为 111,763,502,278 可读字节，计量仍为 `PARTIAL`，674 项计量问题和 43 目录例外逐项相同。对原固定基线的 8,218,048,705 字节净增仍为 `REVIEW_REQUIRED`，原始对照、文件和门禁留存。实际保留批次完成后，活动指针登记本批后测作为固定检查点。计划仅尝试一次 256 MiB 暖缓存宿主编译，启动和收尾继续走项目生产门禁。[首次实测](../../.project-local/runs/be268a2d33/ee539-retention-measure-1130/artifacts/footprint.json) · [归因](../../.project-local/runs/be268a2d33/ee539-retention-review-1130/artifacts/retention-review.json) · [独立复核](../../.project-local/runs/be268a2d33/ee539-retention-review-1130/artifacts/retention-independent.json) · [固定后测](../../.project-local/runs/be268a2d33/ee539-retention-post-1130/artifacts/storage.json)
+
+<a id="v3-handoff-reconciliation-20261130"></a>
+
+## 2026-11-30 闭环对账与新会话接续
+
+现行目标仍为 `AAOS-SHORTEST-COMPLETE-LOOP-V3`，总体 `PARTIAL`。项目执行控制沿活动指针选中的 Owner 恢复决定。旧会话因双屏产生的阻塞标记按 SUP-039 的纠偏理解。首版当前执行以本地产品闭环优先，随后按授权处理 GitHub 和精确 SHA CI。此处对账沿用原测试记录；2026-11-30 整理交接未新跑产品验收。[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md) · [活动指针](AAOS-ACTIVE-EXECUTION.json) · [窗口纠偏](#j6-native-display-scope)
+
+### 候选身份
+
+| 用途 | 可取用实物和证据 |
+| --- | --- |
+| Windows 单文件基座 | `0.1.00`、Host `145068f3`、后端清单 `75688139`、Core `4d566565`，EXE 摘要 `aff838b8025326a2befb8be739d2268252db08e81a690504334a7fb8221f4154`。已核隔离清装、卸载保留资料、重装、`0.6.14→0.1.00` 升级及回退。[单 EXE](#integrated-t3-7568-setup) · [跨版本](#integrated-t3-7568-cross-version) |
+| 后继累计组合 | 上述基座有单次离线更新到 Host `44d3d41e`、清单 `246b1ac6`、Core `98c018a1` 的记录。已核隔离实装、固定块解释和回退。后继宿主另有同字节物理启动记录。两小时记录属于前一 Host `88f59cef`，证据复用限于可核的等价路径。选择下一候选时核对这套实物和仍需纳入的改动。[累计更新](#j3-legacy-pinned-block-provenance) · [隔离冷启](#j6-reader-host-guest-startup) · [物理冷启](#j6-reader-host-physical-startup) · [两小时](#j6-current-exact-idle-246b1ac6) |
+| 独立后端和前序联合证据 | 独立 Windows ZIP 已有整包冷开与运行证据。前序 `46483f98` 验证联装、Trilium、回退，并逐件绑定 DeepTutor 用到的八项组件。模型实时验收在独立 release Core 会话。该清单和后继 `246b1ac6` 隶属不同组合，复用前核对组件。[独立后端](#backend-full-after-retirement-20261122) · [前序联合组合](#unified-installed-candidate-4648) |
+| 源码与交付 | 本次整理以本地 `acc99d55` 加既有未提交工作为核对基准。历史源码候选 `2f41165b` 通过有关前端、凭证、Worker 和合同检查，Windows 打包配对已有本地修复记录。最终源码、最终安装态、真实模型与 Owner 接受分别核定。[源码 CI 与后续修复](#v3-ci-desktop-focused-repairs) |
+
+### 已有证据与真正剩余范围
+
+| V3 范围 | 已验边界与当前继续条件 |
+| --- | --- |
+| CL-01／J1、X8｜对象、版本和恢复 | 现行 Core 已从正式备份独立恢复，四消费者、固定原件锚和既有真实回答读回一致。同一最终候选用同一资料和版本贯穿界面；旧引用及旧评测沿原版本。已验 Core 路径和保持同字节的结果可复用。[四消费者](#x8-current-exact-backup-restore-246b1ac6) |
+| CL-02／J1、X6｜多格式 | 批量失败定位与恢复后的失败成员单独修复已有实装。DOCX 图片、PPTX 图表、PDF 批注、XLSX 已保存的公式结果、JSONL 原文字面量、ZIP 配对有各自回执。逐项核对本期方向及原件、位置、损失和恢复；只补有缺证或受改动影响的格式。同一语音能力的已有转写或恢复证据等价时直接复用。[批次恢复](#a0c0-installed-j1-selected-recovery) · [DOCX](#j1-installed-docx-body-pictures) · [JSONL](#v3-installed-jsonl-literal-f2be66fd) · [ZIP](#v3-installed-zip-counterpart-246b1ac6) · [成员等价实例](#v3-candidate-equivalence-receipts) |
+| CL-03／J2｜外部研究 | 已实际检索百科、社区、科研三类来源，保存比较与工程接纳，并有新 Core 冷读原结果、原件与导出。后继修复仅补变动供应商、解析器或受影响界面，不因归档而重复发请求。[真实三路](#a0c0-public-testing-effect-research) · [后继冷读](#v3-j2-current-cold-core) |
+| CL-04／J3、X6｜成熟知识库互通 | V3 原包为 3 核心、5 默认配套、25 可选和 4 未来方向。各软件从矩阵取具体版本、特色和方向，再核新候选覆盖及后继已承诺的范围。Markdown、Obsidian、JSON Canvas、思源/Zotero 固定版本及其他已验路径保留对应回执。按方向验接入、回送与损失，未承诺的扩展结合收益后排。[原表分层](#v3-interop-source-tier-binding) · [兼容矩阵](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json) · [固定转引](#j1-j3-j5-eml-transclusion-mcp-7da8) · [思源／Zotero](#siyuan-zotero-installed-joint-update) |
+| CL-05／J5、X1—X5、X7｜学习和扩展 | DeepTutor 真实 `qwen3.5-4b` 出题、测试角色核定、评分、重放和冷读已验一个固定材料场景。OpenMAIC 有真实供体构建器、slide/quiz 冷开、本地模型单题和原生降级，基座已验证提供方停用后保留旧课堂、恢复后生成。T3 标题选择、H5P、MCP 和 L0 外部实践有具名回执。按 SUP-034 对每项所需活动查真实消费者、来源和中断/续做，未验的完整播放器、互动与学习改善保持可见。真人学习效果和 Owner 接受另取证。[DeepTutor](#deeptutor-completed-json-fence) · [OpenMAIC 两场景](#openmaic-two-native-scenes-7cb) · [实装提供方](#integrated-t3-7568-setup) · [原生降级](#openmaic-portable-embedded-fallback) · [T3 冷开](#t3-bound-native-choice-and-reopen) · [MCP 丢回执](#mcp-lost-receipt-cold-recovery-5d799) · [L0 恢复](#x7-practice-restore-replay-6137) |
+| CL-06／J4｜本地与云端 | 原纠错题 6/6，27B 在新的五成员 ZIP 独立复测 10/10，冷开回读。新旧样本分开保留。专业云接口已有协议与离线替身的失败/重开证据，按本期约定补接口尚缺边界，真实云推理已延期。[纠错](#j4-scoped-correction-retention) · [新题](#j4-fresh-heldout-source-rows) · [专业云接口](#professional-cloud-failure-journal) |
+| CL-07／J6｜安装态和日常体验 | 隔离清装、跨版本及回退、正式工作区备份、Core 中断提示、键盘与静默 NVDA、物理冷启动和两小时已有分候选证据。最终候选待补精确窗口两状态、拖拽适配、必要实际操作及物理机安装/升级回退中仍缺的证明。隔离真实滚轮曾测 24.08 FPS，前序 60 Hz 物理真实滚轮约 60 FPS，两者环境和口径有差异。以最终候选在合适刷新率下的真实操作补一次缺口，保留原失败和上下文。[当前窗口](#j6-native-display-scope) · [隔离滚轮](#unified-installed-candidate-4648) · [60 Hz 实测](#j6-ledger-physical-60hz-098f) · [Core 中断](#j6-installed-core-exit-d10a) · [NVDA](#j6-nvda-silent-escape-current) |
+
+### 接手后的执行顺序
+
+1. **先锁定候选。** 在现有工作树保护未提交修改。比对可直接复用的单 EXE、累计离线更新和当前源码，明确仓库差异中哪些改动会影响 J1—J6。优先用验证过的基座与增量。只有必须交付的差异或验收要求才新构建。先判断实际组件的等价范围，把剩余问题落实为具体按钮、输入、对象、版本和预期结果。
+2. **并行补缺口。** 一路处理影响保存、资料/学习续做、版本、权限或恢复的实际断点，另一路用同一候选核正式融合界面的两种窗口状态、拖拽缩放和需要复核的性能。可先用可逆的隔离库做验收。沿使用路径一次核清相关受影响操作，对未变的语音、模型、启动和备份直接引用已有合格证据。物理产品替换如涉及用户日常安装或 Green，沿有效授权与既有回退条件执行。
+3. **以同一产品收尾。** 核 CL-01—07、J1—6、X1—X8 的所有本期必备项及明确例外。安排真人学习效果及 Owner 验收时，工程线继续独立推进，缺证维持原状态。完成本地要求后才按授权推进 GitHub／精确 SHA CI。任何单一失败只阻塞受影响的项，记录具名原因、可继续部分和解除条件。
+
+### 本轮记录整理与保护
+
+根入口和交接已经缩减为导航与接续资料。产品定义修订写入相应规范与替代关系，授权或执行状态变化更新活动指针，日常实现和验收写本账本。旧文档和回执用于溯源，按需读取。容量和额度按实际触发核对，只约束其影响的动作；继续利用已有证据和轻量操作。批量删除、发布、Green 替换和真实库写入沿各自授权。历史演练、旧暂停、归档或未获授权操作不自动阻断无关工程。
+
+改前导航和规则字节、当时脏工作树路径清单与摘要留存于[本地对账保全清单](../../.project-local/runs/be268a2d33/handoff-reconciliation-20261130/artifacts/previous-navigation/manifest.json)。旧执行记录主体、历史源、产品及安装实物仍在原位置。
+
+<a id="candidate-readback-allowance-stop-20261201"></a>
+
+## 2026-12-01 候选实物回读与额度检查点
+
+Owner 要求继续推进。本地分支 `codex/siyuan-exchange-review-20261123` 在 `acc99d55`，开始时有 143 个已修改或未跟踪路径。官方用量由 89% 已用到 90% 已用，主窗口余额 10%，次窗口未知。按活动指针停止启动新阶段，三路只读核对收束。项目 V3 仍为 `PARTIAL`，新构建、安装、测试与远端交付均未启动。
+
+Windows `0.1.00` 单 EXE（551,680,375 字节）回读为 `aff838b8025326a2befb8be739d2268252db08e81a690504334a7fb8221f4154`，累计 ZIP（14,029,577 字节）回读为 `e056f3a9312970e0c73e2c4cbe7d01f5d605bee43e1e7d133514ad0a5fb0f33c`。候选为 Host `44d3d41e`、后端清单 `246b1ac6`、Core `98c018a1`，入口 JS 以 `b4783a97` 开头。缓存 Host 与 Core 各自重算的完整摘要均匹配封包。29 项本地宿主输入与回执实际构建字节一致。当前 Core 和前端源码的完整等价性待核。优先复用这套候选，是否需要后继组合由待交付差异决定。[原安装器](#integrated-t3-7568-setup) · [累计包及实装回执](#j3-legacy-pinned-block-provenance)
+
+恢复后先补源码与候选成员对齐。J6 复用断网隔离安装设施，在同一候选测默认非最大化、原生边缘拖拽及极小尺寸缩放、实际 1920×1080 单屏满屏。记录 Win32 窗口与客户区、DPI、DOM 和实图。滚轮在合适刷新率下复用物理探针并重绑候选摘要。J1／X8 复用 Core 冷读，补同一资料版本穿过界面四消费者。J4 保留小模型 7/10 与 27B 独立样本 10/10 的分立结果。[窗口口径](#j6-native-display-scope) · [四消费者冷读](#x8-current-exact-backup-restore-246b1ac6) · [独立复测](#j4-fresh-heldout-source-rows)
+
+<a id="candidate-native-x8-cloud-qualification-20261201"></a>
+
+## 2026-12-01 同一 Windows 候选的四消费者、窗口与云端接口验证
+
+Owner 明确「继续推进  忽略额度」，本轮恢复执行。沿用 `0.1.00` 单 EXE 及累计更新，目标 Host `44d3d41e`、清单 `246b1ac6`、Core `98c018a1`。正式前端类型检查及生产构建通过，28 个输出文件与候选的留存构建逐字节一致，包括实际内嵌入口 `b4783a97…`。8 个累计包成员、29 项宿主输入和 29 项有改动的运行源码逐项匹配。唯一随包内容差异是一份研究解析器说明，实际解析器及身份代码字节已匹配。Core 缓存可执行与包内同字节，139 个仓库依赖的修改时间均早于历史构建，作为复用的辅助证据。未重新构建 Core，整树指纹与历史编译快照有别。[候选字节核对](../../.project-local/runs/be268a2d33/v3-resume-candidate-reuse-1201/artifacts/candidate-reuse.json) · [正式前端构建](../../.project-local/runs/be268a2d33/v3-resume-frontend-bytecheck-1201/artifacts/execution.json)
+
+**J1／X8 四消费者通过指定场景。** 在断网 Windows Sandbox 从单 EXE 清装并应用累计包，用独立恢复的试验 SQLite 和六份 CAS。两轮独立 Host/Core 启动间验证四个正式界面：资料与知识打开历史和当前版本，并查看同一份 589 字节固定原件；研究保存并冷读同一 v2 历史引用；学习打开历史和当前课程、评测及复习；AI 读回既有真实模型回答及固定知识版本。原件和研究内容的冷读摘要一致，当轮模型提交为零。安装、更新、探针、回退退出 0，回退保留 10 个试验数据文件字节，隔离来宾关闭。[实装与回退](../../.project-local/runs/be268a2d33/x8-installed-four-consumers-1201-r1/artifacts/qualification.json) · [四消费者检查](../../.project-local/runs/be268a2d33/x8-installed-four-consumers-1201-r1/artifacts/return/native-x8-progress.json)
+
+**J6 原生窗口通过指定尺寸。** 在真实报告 1920×1080 的单屏来宾、125% 显示比例下，默认非最大化客户区 1280×720 CSS。用 Windows 原生边缘拖拽到 1060×616，再到 640×480；原生最大化客户区为 1920×991 物理像素（含系统工作区约束），还原回 640×480 CSS。五个状态保持同一正式工作台，查找入口可见，横向溢出 0。最小窗用响应式重排，整体倍率实测为 1。仅调整该隔离会话的连接窗口，物理机显示设置未动。安装、更新、探针、回退退出 0，4 个试验数据文件保持原字节，来宾关闭。首轮探针因同进程存在两个可见 HWND 停止，次轮通过原生拖拽但来宾为 2030×1102，原回执保留。物理机真实滚轮性能及最终候选的物理安装生命周期另验。[精确窗口验收](../../.project-local/runs/be268a2d33/j6-owner-window-native-1201-r3/artifacts/qualification.json) · [窗口测量](../../.project-local/runs/be268a2d33/j6-owner-window-native-1201-r3/artifacts/return/installed-owner-window.json) · [首轮](../../.project-local/runs/be268a2d33/j6-owner-window-native-1201-r1/artifacts/return/installed-owner-window.json) · [次轮](../../.project-local/runs/be268a2d33/j6-owner-window-native-1201-r2/artifacts/return/installed-owner-window.json)
+
+**J4 云端专业接口的离线失败与恢复通过。** 对照候选清单的十个运行成员，在正式 Core 和 Worker 使用离线凭据、传输替身。一次传输中断保留失败且不发布答案，同 ID 重提不重复派发，普通文档仍可保存 v2。恢复固定 v1 时，旧确认返回 403，分别缺材料外发或未知费用确认均返回 422。重新确认后派发一次，关闭重开读回失败、恢复结果及两个文档版本。共 34 次本地 HTTP 检查，三次 Core 和包装器正常退出。外部请求、真实凭据访问及真实云推理均为零。[候选接口回执](../../.project-local/runs/be268a2d33/v3-resume-current-cloud-offline-1201/artifacts/cloud-interface/receipt.json)
+
+V3 仍为 `PARTIAL`。同候选证据优先复用于后续检查。OpenMAIC 的完整播放器仍有实际差距，例如保存的白板动作还不能在正式阅读器播放。互通按已承诺方向逐项验收，真人学习效果与 Owner 验收分别取证。本轮没有产品源码改动、远端发布或日常安装替换。
+
+物理机滚轮复测前，以现行固定基线实测净增长 2,095,250,112 字节，距 2 GiB 复核线 52,233,536 字节，计量仍为 `PARTIAL`。既有同字节物理探针仅宿主副本和基本配置日志的投影就需 83,563,520 字节，因此沿该路径会跨复核线。本轮未启动物理滚轮测量，已有证据原地保留。[容量实测](../../.project-local/runs/be268a2d33/v3-resume-storage-before-physical-1201/artifacts/footprint.json)
+
+<a id="markdown-aaos-pandoc-return-20261201"></a>
+
+### 2026-12-01 AAOS 原创 Markdown 经外部编辑后回流（J3／X6）
+
+用 `246b1ac6 / 98c018a1` Windows Release Core 创建带标题、标签及链接的试验笔记，经正式 Markdown 导出 API、Pandoc 3.10 修改、生产 Vault 文件夹导入接回独立文档。两次 Core 正常退出，冷开后的 CommonMark 扩展语法树与返回文件一致，返回原件 SHA 和字节一致，原 AAOS 文档 v1 内容不变。首轮探针误用 Unicode 长横线作逐字比较，Pandoc 将它序列化为三个连字符。保留原失败，后继分别比较独立解析后的结构和实际返回文件原字节。该例只覆盖一篇笔记的明确往返，附件、复杂格式、一般编辑器兼容及增量同步另验。[通过回执](../../.project-local/runs/be268a2d33/v3-aaos-pandoc-return-1201-r2/artifacts/markdown-return.json) · [首轮回执](../../.project-local/runs/be268a2d33/v3-aaos-pandoc-return-1201-r1/artifacts/markdown-return.json)
+
+<a id="openmaic-text-whiteboard-installed-20261201"></a>
+
+### 2026-12-01 OpenMAIC 讲解白板保存与实装冷开（J5／X3／J6）
+
+正式课堂按已保存的步骤播放白板打开、关闭、纯文字、清空及按元素删除。回退步骤与冷开从同一场景版本重建白板。文本经现有纯文本处理呈现，保留原动作和固定材料。图形、公式、媒体、富文本样式及动画仍不执行。定向测试 13 项通过，类型检查通过。正式 Core 和字节核对过的随包场景 Worker 实际保存六个动作，另起 Core 冷读场景与材料，并重放同一请求，无再次 Worker 派发或模型调用。[定向回执](../../.project-local/runs/be268a2d33/j5-openmaic-whiteboard-1201/artifacts/execution.json) · [真实 Core 与 Worker](../../.project-local/runs/be268a2d33/j5-whiteboard-core-seed-1201/artifacts/openmaic-whiteboard-core.json)
+
+生产前端和新 Host 均通过。28 个前端资产对比确认实际内容改动限于白板 JS／CSS，其他变动为产物引用和现有文本函数的显式导出。首次隔离 Host 预检把该导出判为课件代码变化，原失败保留，第二轮只容许逐字节验证过的导出变化。Windows `0.1.00` 从单 EXE 基座一次离线更新到 Host `becd9011`、后端 `246b1ac6`、Core `98c018a1`。更新 ZIP 14,016,365 字节，SHA-256 `6b75c71c93beec9537540a15b23d6a147afd43ceaa7fb225ff8cfcbcf813163c`。复用同字节后端 ZIP 和更新器，正反差分逐字节还原。构建与封包现行容量前测、投影和后测均未新增触发。[首次预检](../../.project-local/runs/be268a2d33/j5-openmaic-whiteboard-host-1201/artifacts/execution.json) · [生产 Host](../../.project-local/runs/be268a2d33/j5-openmaic-whiteboard-host-1201-r2/artifacts/host.json) · [封包](../../.project-local/runs/be268a2d33/j5-openmaic-whiteboard-delta-1201/artifacts/package.json)
+
+断网 Sandbox 清装、更新后在固定 WebView2 操作六个步进状态，回退一步并保存第 4 步。第二次独立 Host/Core 冷启仍打开固定场景 v1，恢复两段白板文字及位置。模型派发为零。清装、更新、探针、回退均退出 0，回退后 4 个试验文件字节不变，Sandbox 已关闭。正式窗口、X8 四消费者和云端接口的前序回执按未变成员和路径复用，未在后继宿主重复运行整套场景。[精确实装与回退](../../.project-local/runs/be268a2d33/j5-whiteboard-native-1201-r1/artifacts/qualification.json) · [白板操作及冷读](../../.project-local/runs/be268a2d33/j5-whiteboard-native-1201-r1/artifacts/return/native-whiteboard-progress.json)
+
+### 2026-12-01 存储保留与物理滚轮复测条件（J6）
+
+在既有存储治理授权下完成原地保留复核，确认原安装器、累计包、固定物理程序树、签名工具、前端和实装回退证据。实测可读下界 121,285,399,820 字节，相对原固定点变化 2,095,250,112 字节，674 项计量异常与 43 项布局例外均未变。79 个新增规范运行目录可归因，跨时点剩余差值 1,187,430 字节。登记一次固定检查点，原投影与计量 `PARTIAL` 保留。未删除、搬移或改权限。[保留复核](../../.project-local/runs/be268a2d33/v3-whiteboard-retention-review-1201/artifacts/retention-review.json)
+
+前序 `44d3d41e` 的物理滚轮探针采用同卷临时调整一个重复 Host 文件名，32 MiB 投影通过，物理显示为 60.00024 Hz。工作站持续有输入，未达到既有 60 秒空闲前置条件。探针在切换桌面和发送滚轮前停止，程序路径及原文件身份恢复并核对，物理程序树和安装登记一致。此项解决容量投影，仍无后继候选的实际滚轮帧率或物理机安装生命周期通过回执。V3 仍为 `PARTIAL`，完整课堂播放器、已承诺互通方向和真人／Owner 验收保留。[物理探针](../../.project-local/runs/be268a2d33/j6-reader-physical-wheel-current-1201/artifacts/physical-wheel-ownership.json) · [原始停止回执](../../.project-local/runs/be268a2d33/j6-reader-physical-wheel-current-1201/artifacts/display-session.json)
+
+<a id="geometry-docx-candidate-20261201"></a>
+
+### 2026-12-01 DOCX 图片与 OpenMAIC 白板几何的 Windows 后继（J1／J5／J6）
+
+复用 OpenMAIC 1.3.0 内置形状、箭头和动作坐标，正式课件支持矩形、圆形、三角形、实线、虚线和箭头。既有步进、删除、清空、倒退和位置保存链路统一重建已保存的几何。两项定向测试通过，正式 Core 与随包 Worker 保存并冷读真实场景。断网实装在 `6033aabc / 312df52f / 98c018a1` 上通过白板逐步验证和第二次启动读回。该轮 DOCX 探针覆盖 Worker 的转换与成员登记，关闭时错误覆盖了试验 Core 句柄，经隔离来宾内定向终止试验 Core 后，回退保持 11 个数据文件字节，保留失败终态。[几何保存及冷读](../../.project-local/runs/be268a2d33/j5-whiteboard-geometry-seed-1201/artifacts/openmaic-whiteboard-core.json) · [几何实装](../../.project-local/runs/be268a2d33/j1j5-geometry-docx-native-1201-r1/artifacts/return/native-whiteboard-progress.json) · [首轮终态](../../.project-local/runs/be268a2d33/j1j5-geometry-docx-native-1201-r1/artifacts/return/terminal.json)
+
+DOCX 复用随包 Office Worker 的原包关系、通用成员传输、Core 来源成员入库及原件读取。按来源、路径、摘要和正文位置预览受支持的包内光栅图片，外链仍未加载，旧记录可按现有转换入口重做。真实 Core 对同一 PNG 的两个正文位置只登记一份成员，冷启时原包和图片字节均匹配。实装发现桌面生成契约缺少 Core 已返回的两项容器嵌套状态，导致预览无法读取成员。同步可选字段、生成类型和受影响的能力包固定摘要，真实响应形状定向回归 1 项、能力包契约 127 项及生产前端构建通过。定位和输入的探针失败均原样保留，末轮在实际 WebView2 通过可见控件的 DOM 激活，分别渲染两个 1×1 PNG 预览，各自位置正确且图像 SHA-256 相同。此项覆盖 PNG，其他支持类型的实装证据单列。[Core 成员冷读](../../.project-local/runs/be268a2d33/j1-docx-native-member-1201-r1/artifacts/docx-body-member-core.json) · [原生契约反例](../../.project-local/runs/be268a2d33/j1j5-geometry-docx-native-1201-r2/artifacts/return/docx-body-image-native.json) · [定向回归](../../.project-local/runs/be268a2d33/v3-docx-member-contract-test-1201-r2/artifacts/execution.json) · [实装图片](../../.project-local/runs/be268a2d33/j1j5-geometry-docx-native-1201-r5/artifacts/return/docx-body-image-native.json)
+
+正本 Windows `0.1.00` 单文件安装基座一次累计更新到 `a86563a6 / 312df52f / 98c018a1`。累计更新 14,051,599 字节，SHA-256 `5590da529a88cf4395c984cfcd15c45f63e4c026019c1fd1651961f7a9658784`。Host 正反差分字节验证通过。前序几何／DOCX 累计包首次封包误用成员名作为输出名，修正后包和实装证据均保留。最终后端 ZIP、更新器和前序包同字节。正式前端对比仅桌面入口脚本更改契约与投影，白板模块只更新资产引用。清装、更新、DOCX UI 和回退退出 0，保留 8 个试验文件原字节，Sandbox 已关闭。几何沿前序实装回执及本轮资产等价证据，不重复播放器场景。未启动远端流程。[封包失败](../../.project-local/runs/be268a2d33/v3-geometry-docx-delta-1201/artifacts/execution.json) · [最终封包](../../.project-local/runs/be268a2d33/v3-docx-member-contract-delta-1201/artifacts/package.json) · [最终实装](../../.project-local/runs/be268a2d33/j1j5-geometry-docx-native-1201-r5/artifacts/qualification.json)
+
+本轮还以同一 `98c018a1` Core 冷读百科、社区和论文既有研究材料，六份原件、固定锚、比较和导出读回一致，外部检索请求为零。OpenMAIC 任意交互 HTML 仍有独立隔离缺口。前序 Host 的实际 WebView2 在断网来宾加载隔离的 srcdoc 和 blob 子帧，未观察到内联脚本执行，子帧原生桥接可见性因此未获确认。预检来宾各阶段退出 0，宿主阶段日志读取竞态仍记录为失败。V3 继续 `PARTIAL`。[三路研究冷读](../../.project-local/runs/be268a2d33/j2-becd-cold-research-1201/artifacts/j2-current-cold-research.json) · [交互隔离预检](../../.project-local/runs/be268a2d33/j1j5-geometry-docx-native-j5-iframe-1201/artifacts/return/interactive-iframe-platform.json)
+
+<a id="openmaic-slider-table-bound-canvas-20261201"></a>
+
+### 2026-12-01 课堂滑杆、白板表格与随附文件的 Canvas 导出（J3／J5／J6）
+
+OpenMAIC 1.3.0 的固定滑杆范例经正式 Core 与随包 Worker 保存，另启 Core 后读回同一场景、材料和 HTML 摘要。生成使用两次固定环回响应，外部调用为零，原 HTML 保留且未执行。正式课堂以桌面原生预览提供滑杆、暂停自动绘制和手动更新数值，关闭及冷启动后复位。白板按固定步骤显示表格，首行为列标题，单元格以纯文本呈现。真实 Worker 保存表格与删除动作，冷读一致。课堂定向测试 18 项和前端类型检查通过。[固定滑杆 Core](../../.project-local/runs/be268a2d33/j5-interactive-slider-core-1201-r1/artifacts/interactive-slider-core.json) · [表格 Worker 冷读](../../.project-local/runs/be268a2d33/j5-whiteboard-table-core-1201-r3/artifacts/whiteboard-table-core.json) · [定向测试](../../.project-local/runs/be268a2d33/j5-openmaic-whiteboard-table-1201-scoped/artifacts/execution.json)
+
+断网安装的 `038012c8 / 655991b6 / 478442d2` 通过滑杆的显式打开、真实键盘调整、暂停后手动绘制、关闭重开复位和第二次冷启。白板通过绘制、删除、回退至表格、保存位置和第二次冷启读回。本轮画布探针在折叠的内容详情面板前停止，原失败和回退回执保留，12 个试验数据文件字节一致。修正版提示从「属性与引用」导出。源码核对只涉及画布说明，归一化移除 Vite 资产文件名差异后，课堂脚本逐字节一致。后继保留课堂原实装结果。[课堂原生回执](../../.project-local/runs/be268a2d33/j5-interactive-slider-native-j3-1201/artifacts/return/native-slider-progress.json) · [首次画布终态](../../.project-local/runs/be268a2d33/j5-interactive-slider-native-j3-1201/artifacts/return/terminal.json) · [源码等价记录](../../.project-local/probes/canvas-copy-equivalence-1201.json)
+
+正式 Core 从 Canvas 已保存版本核对直接绑定的笔记和附件，随宿主导出保持相对路径，清单记录摘要和遗漏。当前界限为 128 个随附文件和 8 MiB，无法核对的直接引用显示遗漏。普通 Canvas 预览保持既有返回合同。精确 Release Core 冷启验证在两篇笔记都有新版本时仍附带固定的 v1。断网 Windows 实装从「属性与引用 → 导出已保存文档」保存五个文件，随附两篇固定笔记及一个 PNG，遗漏为零。Obsidian 1.13.7 直接打开这个导出目录，读到 4 个节点、2 条连线、指定标题片段、整篇笔记、可解码的 PNG 和已保存的画布文字。五个文件开读前后 SHA-256 一致，Obsidian 正常退出。[精确 Core 冷读](../../.project-local/runs/be268a2d33/j3-canvas-bound-release-core-1201/artifacts/canvas-bound-exact-core.json) · [Windows 导出](../../.project-local/runs/be268a2d33/j5-interactive-slider-native-j3-1201-r2/artifacts/return/installed-canvas-bound.json) · [Obsidian 回读](../../.project-local/runs/be268a2d33/j3-canvas-bound-obsidian-native-1201/artifacts/installed-canvas-obsidian.json)
+
+Windows `0.1.00` 从保留的单 EXE 安装基座一次累计更新至 `212455fb / 655991b6 / 478442d2`。离线 ZIP 为 14,238,741 字节，SHA-256 `9b3824400fea635dd1585376ce2c2563b02f4b8325e65bcf7f7a2a5a616441e6`。正反差分逐字节复原，后端 ZIP 和两份更新器与前序候选字节一致。前测、投影和后测均未新增容量触发。清装、更新、画布验证和回退各退出 0，13 个试验库文件保持原字节，隔离来宾已关闭。[离线封包](../../.project-local/runs/be268a2d33/v3-canvas-copy-delta-1201/artifacts/package.json) · [实装与回退](../../.project-local/runs/be268a2d33/j5-interactive-slider-native-j3-1201-r2/artifacts/qualification.json)
+
+当前候选的实体 Windows 滚轮探针只读核对三个替换成员与清单共 27,225,065 字节。首轮在 61.641 秒空闲时进入预检，发现探针仍假定清单中的 Core 履历不变，停止于程序树变更前。按正本清单核准唯一 Core 摘要及对应构建履历后，第二轮 90 秒内 31 次真实采样的最大空闲为 29.375 秒，低于 60 秒前置，未切换桌面或发送滚轮。修正后的成员预检单独通过。当前没有该候选实体滚轮帧率结果。[首轮空闲记录](../../.project-local/runs/be268a2d33/j6-canvas-final-physical-wheel-1201/artifacts/initial-idle.json) · [第二轮空闲记录](../../.project-local/runs/be268a2d33/j6-canvas-final-physical-wheel-1201-r2/artifacts/initial-idle.json) · [成员预检](../../.project-local/runs/be268a2d33/j6-canvas-final-physical-inputs-1201/artifacts/overlay-inputs.json)
+
+V3 保持 `PARTIAL`。任意课件交互、其余已承诺互通方向、实体滚轮性能、真人学习验证与 Owner 验收仍需各自证据。本轮验收在本地进行。
+
+
+<a id="native-canvas-obsidian-return-20261201"></a>
+
+### 2026-12-01 原生 Obsidian 改写并返回当前 Core（J3／X6）
+
+以 `212455fb / 655991b6 / 478442d2` Windows 实装导出的五份文件建立一次性副本，原包逐件核对。Obsidian 1.13.7 打开该副本，用原生 Canvas 保存一个文本节点的修改，并正常退出。保留节点、连线、顺序、几何和相对路径，两个 Markdown 文件和 PNG 字节一致。将 Obsidian 写出的 Canvas 和随附文件交给同包正式 Core 的批量导入、文档与关系接口，建立三个固定绑定。关闭后以同一 Release Core 冷开，读取改写后的正文和逐字节一致的 Obsidian 原件。再次导出含全部三个随附文件，字节一致，遗漏为零。首轮探针将清单中含来源版本的完整快照与精简对象直接比较，原失败保留。复核复用了原生编辑和保存结果，仅冷开副本核对快照字段及来源版本。[原生编辑与入库](../../.project-local/runs/be268a2d33/j3-canvas-bound-native-return-1201/artifacts/canvas-native-return.json) · [冷开与再导出](../../.project-local/runs/be268a2d33/j3-canvas-bound-native-return-1201-r2/artifacts/canvas-native-return.json)
+
+### 2026-12-01 当前候选实体滚轮实际进入测量（J6）
+
+同候选第三次实体试验达到空闲前置，切换到绑定本次 Tauri 窗口的私有桌面。进入台账测量，收到可信输入后观测首次绘制 41.1 ms。送出 31 次原生滚轮时，指针位置校验失败，探针立即停止，该序列没有有效帧率。已核对恢复原输入桌面、后端替换成员、缓存链接、试验程序树及正式登记。保留原退出状态 1。[桌面与恢复](../../.project-local/runs/be268a2d33/j6-canvas-final-physical-wheel-1201-r3/artifacts/display-session.json) · [测量终态](../../.project-local/runs/be268a2d33/j6-canvas-final-physical-wheel-1201-r3/artifacts/physical-matched-ledger.json) · [程序保全](../../.project-local/runs/be268a2d33/j6-canvas-final-physical-wheel-1201-r3/artifacts/physical-wheel-ownership.json)
+
+
+<a id="docx-jpeg-webp-installed-20261201"></a>
+
+### 2026-12-01 DOCX 内嵌 JPEG 与 WebP 的断网实装验收（J1／X6／J6）
+
+在现行 `212455fb / 655991b6 / 478442d2` 候选，从单 EXE 清装并应用已封存的累计包。通过随包 Office Worker 转换一份合成 DOCX，Core 返回两个相互独立的来源成员和原件。在第二个 Core 会话打开正式桌面阅读器，分别点击第 1 段的 JPEG 和第 2 段的 WebP。固定 WebView2 实际解码为 2×3 和 4×2。可见图片的正文位置、包内路径和字节 SHA-256 均与原包匹配，原 DOCX 取回字节一致。前序 PNG 回执保留，未重跑。清装、更新、读取和回退各退出 0，9 个试验数据文件字节一致，Sandbox 已关闭。[图片实装回执](../../.project-local/runs/be268a2d33/j1-installed-docx-raster-types-1201/artifacts/return/docx-raster-types-native.json) · [精确候选与回退](../../.project-local/runs/be268a2d33/j1-installed-docx-raster-types-1201/artifacts/qualification.json)
+
+
+<a id="openmaic-structured-diagram-20261201"></a>
+
+### 2026-12-01 OpenMAIC 结构化图表保存与课堂预览（J5／X3／X4）
+
+用现行 `655991b6 / 478442d2` Release Core 与随包 OpenMAIC Worker，经正式大纲及场景生成接口保存符合供体 DiagramConfig 的层级图。使用两次环回测试响应，外部请求为零。冷启动读回同一场景和材料，重提同一请求未再派发。独立解析确认节点、位置、连线和显示顺序完整保留于归一化 HTML 的惰性 JSON，Core 与 Worker 没有单独返回 `widgetConfig` 字段。保留原报告的渲染授权状态。[精确 Core 和 Worker 回执](../../.project-local/runs/be268a2d33/j5-diagram-config-cold-1201/artifacts/diagram-config-cold.json)
+
+正式课堂从固定场景与材料读取图表数据，支持逐步显示与收起节点、查看连线及节点说明，关闭后重置。仅消费经检查的图表字段，原 HTML 不挂载，拒绝重复配置、失配引用或无法获取的固定材料。图表与受影响的固定滑杆定向测试共 4 项通过，类型检查与生产 Vite 构建通过。当前为 Core 冷读、前端定向测试和构建证据，新图表尚待同候选 Windows 实装。任意 HTML 课件交互仍待验。[定向测试](../../.project-local/runs/be268a2d33/j5-diagram-reader-focused-1201/artifacts/execution.json) · [生产前端构建](../../.project-local/runs/be268a2d33/j5-diagram-reader-frontend-1201/artifacts/execution.json)
+
+
+<a id="openmaic-diagram-installed-20261201"></a>
+
+### 2026-12-01 OpenMAIC 结构化图表断网实装与回退（J5／J6／X3／X4）
+
+生产前端复核 28 个资产，实际内容差分限于正式课堂模块，五项文件只更新资源名引用。复用 `655991b6 / 478442d2` 后端及两份更新器，Windows 0.1.00 从保留基座一次更新至 `a6225575 / 655991b6 / 478442d2`。累计 ZIP 为 14,186,211 字节，SHA-256 `680c9bdd38c0e30d402389356f44d06bbb9ebb9d1d63b2809e4035cd4aab957c`。Host 正向和反向差分逐字节还原，容量前测、投影、后测均未新增触发。[生产宿主](../../.project-local/runs/be268a2d33/j5-diagram-installed-host-1201/artifacts/host.json) · [累计封包](../../.project-local/runs/be268a2d33/j5-diagram-installed-delta-1201/artifacts/package.json)
+
+断网 Windows 隔离来宾从正式课堂打开同一 v1 场景。首次打开课件时图表保持关闭，用户启动后显示首节点。后续操作显示第二节点及带标签的有向连线，点选后查看节点说明，再收起节点。关闭后再次打开，图表回到首节点。另启 Host 和 Core 仍可读回同一版本，预览可显式打开。未提交模型生成请求。清装、更新、操作与回退退出 0，4 个试验文件回退前后字节相同，Sandbox 已关闭。首轮探针的安装准备适配提前关闭了用于核对的 ZIP，修正后复用同一封包完成安装。结构化图表已有实装证据，原 HTML 的其他交互及 V3 全量验收仍待完成。[实装与回退](../../.project-local/runs/be268a2d33/j5-diagram-exact-native-1201-r2/artifacts/qualification.json) · [课堂操作与冷读](../../.project-local/runs/be268a2d33/j5-diagram-exact-native-1201-r2/artifacts/return/native-diagram-progress.json) · [首轮预检](../../.project-local/runs/be268a2d33/j5-diagram-exact-native-1201/artifacts/qualification.json)
+
+
+<a id="openmaic-whiteboard-code-20261201"></a>
+
+### 2026-12-01 OpenMAIC 白板代码行回放（J5／X3／X4）
+
+复用供体 1.3.0 的 `wb_draw_code` 和 `wb_edit_code` 动作字段，正式课堂通过已保存行号逐步回放前插、后插、删除和替换。按固定场景重新生成图层，倒退可恢复修改前的文本。代码用纯文本呈现，找不到编辑锚点时保留当前文本。精确 Release Core `478442d2` 与 `655991b6` 随包 Worker 保存并冷读包含四种操作的课件，动作字节语义一致，重提没有再次派发。定向回放与界面测试共 2 项通过，类型检查和生产前端构建通过。代码回放仍待 Windows 实装。[Core 与 Worker 冷读](../../.project-local/runs/be268a2d33/j5-whiteboard-code-seed-1201/artifacts/whiteboard-code-core.json) · [回放定向测试](../../.project-local/runs/be268a2d33/j5-whiteboard-code-focused-1201/artifacts/execution.json) · [呈现定向测试](../../.project-local/runs/be268a2d33/j5-whiteboard-code-ui-1201/artifacts/execution.json) · [生产构建](../../.project-local/runs/be268a2d33/j5-whiteboard-code-frontend-1201/artifacts/execution.json)
+
+### 2026-12-01 图表候选实体滚轮前置复测（J6）
+
+针对已完成断网实装的 `a6225575` 候选，90 秒内对物理 Windows 做 31 次空闲采样，最大值 30.5 秒，未达到 60 秒前置。未切换桌面、发送滚轮或复制替换成员。实体帧率仍无当前候选的合格证据，V3 保持 `PARTIAL`。[原始采样](../../.project-local/runs/be268a2d33/j6-diagram-physical-wheel-1201/artifacts/initial-idle.json)
+
+
+<a id="openmaic-whiteboard-code-installed-20261201"></a>
+
+### 2026-12-01 OpenMAIC 白板代码断网实装与阅读位置恢复（J5／J6／X3／X4）
+
+Windows 0.1.00 从保留基座一次更新至 `c733101e / 655991b6 / 478442d2`。离线 ZIP 为 14,229,444 字节，SHA-256 `28d097755efa7b69870669b9c461f82cab2f0518763a66e5830c0942b8c7ed39`。实际前端内容差分限于课堂模块。后端 ZIP 及两份更新器与图表候选逐字节一致，宿主正向和反向差分复原通过。[生产宿主](../../.project-local/runs/be268a2d33/j5-code-installed-host-1201/artifacts/host.json) · [累计封包](../../.project-local/runs/be268a2d33/j5-code-installed-delta-1201/artifacts/package.json)
+
+断网 Windows 实装从正式课堂打开随包 Worker 已保存的 v1 场景，逐步核对初始代码、前插、后插、替换和删除。恢复上一步后保存第 5 步，独立冷启 Host 和 Core 读回同一场景版本、步骤和四行代码。尖括号内容显示为纯文本。清装、更新、课堂操作、回退退出 0，4 个试验文件在回退前后字节相同，Sandbox 已关闭。实体滚轮、其他 HTML 课件交互与 V3 全量验收仍待完成。[课堂操作与冷读](../../.project-local/runs/be268a2d33/j5-code-exact-native-1201/artifacts/return/native-code-progress.json) · [实装与回退](../../.project-local/runs/be268a2d33/j5-code-exact-native-1201/artifacts/qualification.json)
+
+
+<a id="openmaic-diagram-action-closure-20261201"></a>
+
+### 2026-12-01 OpenMAIC 图表动作保存、实装回放与回退（J5／J6／X3／X4）
+
+正式场景接口新增结构化图表请求，复用 OpenMAIC 1.3.0 的图表配置、动作字段和 0.3.28 场景构建器。Core 为 Worker 提供固定空壳，调用方提交图表数据和动作。实际 Release Core `d9856077` 和现行随包 Worker 拒绝带自定义 HTML 的请求，成功保存显示节点、高亮和注释三种动作。另启 Core 后读回同一场景、来源版本和 Worker 原样动作，重提没有再次派发。前端三项定向测试、类型检查、生产构建通过。静态图表仍可手动展开；动作按节点 ID 匹配，注释用纯文本显示。[保存与冷读](../../.project-local/runs/be268a2d33/j5-diagram-actions-seed-r2-1201/artifacts/diagram-actions-core.json) · [定向测试](../../.project-local/runs/be268a2d33/j5-diagram-actions-focused-1201/artifacts/execution.json) · [生产前端构建](../../.project-local/runs/be268a2d33/j5-diagram-actions-frontend-1201/artifacts/execution.json)
+
+Windows 0.1.00 从 `145068f3 / 75688139` 一次离线更新至 `e752bf02 / 9a3fc0e6 / d9856077`。累计 ZIP 为 14,286,815 字节，SHA-256 `abc122ededa8797e0af8c7702645973f195d512a35a3021194cff8987f529a85`。宿主正反向差分逐字节还原，后端清单相对上一候选只替换 Core 文件。生产前端复核 28 个资产，内容变化限于课堂模块。首轮封包检查把前端构建和 Core 构建的源码快照误设为同一标识，校对各自回执后复用原构建完成封包。[封包](../../.project-local/runs/be268a2d33/j5-diagram-actions-delta-r2-1201/artifacts/package.json) · [宿主](../../.project-local/runs/be268a2d33/j5-diagram-actions-host-1201/artifacts/host.json)
+
+断网 Windows 来宾通过正式课堂打开固定场景，依次验证显示分支和连线、节点高亮、纯文本注释，再逐步倒退，图表恢复到首节点。第二次冷开仍读到同一场景版本，预览从首节点开始。清装、更新、读回与回退均退出 0，4 个试验文件字节保持，Sandbox 已关闭。首轮来宾在映射目录写阶段标记时碰到读共享冲突，修正探针轮询后复用同一封包通过。实体滚轮、其他课件交互及 V3 全量验收仍待完成。[断网课堂](../../.project-local/runs/be268a2d33/j5-diagram-actions-installed-r2-1201/artifacts/return/native-diagram-actions-progress.json) · [实装与回退](../../.project-local/runs/be268a2d33/j5-diagram-actions-installed-r2-1201/artifacts/qualification.json) · [首轮实装探针](../../.project-local/runs/be268a2d33/j5-diagram-actions-installed-1201/artifacts/qualification.json)
+
+<a id="openmaic-diagram-resume-20261201"></a>
+
+### 2026-12-01 图表讲解固定版本续做（J5／J6／X7）
+
+图表动作复用课堂阅读位置的 Core 文档及版本核对，记录按工作区和固定场景版本区分。显式保存后可重启续做，动作重放恢复节点、高亮与注释状态。保存结果标记 `learning_evidence: NONE`。无讲解动作的图表仍可手动浏览节点。6 项受影响的定向测试通过，类型检查与生产构建通过。[定向测试](../../.project-local/runs/be268a2d33/j5-diagram-resume-focused-1201/artifacts/execution.json) · [生产构建](../../.project-local/runs/be268a2d33/j5-diagram-resume-frontend-1201/artifacts/execution.json)
+
+Windows 0.1.00 从保留基座一次更新至 `af82c9cd / 9a3fc0e6 / d9856077`。累计 ZIP 为 14,022,214 字节，SHA-256 `91fac3cdef9216b4beaa0bbb80172512a180e7b3548b6f4ec5e3e5f6ef8ff4ae`。后端及两份更新器逐字节复用，宿主正向与反向差分复原通过。断网 Windows 实测打开同一场景 v1，播放到注释，倒退并保存第 2 步。独立重启 Host 和 Core 后，图表显示同一节点、连线和高亮，未重新显示后续注释。四阶段均退出 0，4 个试验文件回退前后同字节，Sandbox 已关闭。[累计封包](../../.project-local/runs/be268a2d33/j5-diagram-resume-delta-1201/artifacts/package.json) · [冷开续做](../../.project-local/runs/be268a2d33/j5-diagram-resume-installed-1201/artifacts/return/native-diagram-resume-progress.json) · [实装回退](../../.project-local/runs/be268a2d33/j5-diagram-resume-installed-1201/artifacts/qualification.json)
+
+同候选实体滚轮尝试起始达到 60.578 秒空闲。核对物理试验程序和存储后，置入临时成员前再次观测到 0.218 秒，探针退出 1。未置入成员、切换桌面或发送滚轮，试验程序及登记校验一致。实体滚轮帧率仍无本候选合格证据。[前置采样](../../.project-local/runs/be268a2d33/j6-diagram-resume-physical-wheel-1201/artifacts/initial-idle.json) · [停止与保全](../../.project-local/runs/be268a2d33/j6-diagram-resume-physical-wheel-1201/artifacts/physical-wheel-ownership.json)
+
+<a id="j3-markdown-authored-attachment-omission-20261201"></a>
+
+### 2026-12-01 原创 Markdown 附件导出反例（J3／X6）
+
+在当前 `d9856077` Release Core 的新试验库导入图片原件，创建带固定来源摘要与嵌入关系的原创笔记。Markdown 导出保留 `attachments/pixel.png` 及清单中的关系，但只输出 `document.md` 和 `manifest.json`，带文件请求返回 400。独立重开后，固定文档版本和图片原件可按摘要读回。现有无附件原创往返及外部带附件导入各自保留，原创携带原件向外导出再独立回流仍待实现与验证。[实际 Core 反例](../../.project-local/runs/be268a2d33/j3-markdown-authored-attachment-repro-r2-1201/artifacts/markdown-attachment.json)
+
+<a id="j3-markdown-authored-attachment-roundtrip-20261201"></a>
+
+### 2026-12-01 原创 Markdown 附件导出与独立回流（J3／J6／X6）
+
+资料阅读页的 Markdown 导出将正文、清单和已绑定附件写入同一产品目录。Core 复用既有 Markdown/Vault 链接解析、固定来源引用与原件库。按相对嵌入路径、名称和标签匹配唯一来源，可携带的文件保留原路径与字节，省略项进入清单。只读文本投影接口仍可单独读取。实际 Release Core `d109ebfb` 验证大小写别名冲突、越界路径及标签不符不会生成文件，外链和行内代码不读取。两项资料导出定向测试及生产前端构建通过。[实际省略检查](../../.project-local/runs/be268a2d33/j3-markdown-bundle-omissions-1201/artifacts/markdown-export-omissions.json) · [定向测试](../../.project-local/runs/be268a2d33/j3-markdown-bundle-frontend-focused-1201/artifacts/execution.json) · [生产前端构建](../../.project-local/runs/be268a2d33/j3-markdown-bundle-frontend-r2-1201/artifacts/execution.json)
+
+实际 Core 将原创 v1 笔记及 `attachments/pixel.png` 导出，Pandoc 3.10 读到相对图片目标和 frontmatter，编辑正文后经随包同字节的 Vault 目录适配器导入独立库。另启 Core 后读回新增正文、重建的嵌入关系和同 SHA-256 图片原件。该路径证明固定附件的 Markdown 原创回流，其他嵌入类型与全部 Markdown 特色仍按矩阵验收。[独立库冷读](../../.project-local/runs/be268a2d33/j3-markdown-bundle-roundtrip-1201/artifacts/markdown-attachment-roundtrip.json)
+
+Windows 0.1.00 从保留基座一次更新至 `a19625ef / c7d65cc7 / d109ebfb`，累计 ZIP 为 14,210,982 字节，SHA-256 `ea6cad8e980a9f3c96974df151279f7d23b346a21353c2052f3d1c4fad8c3c10`。断网 Windows 来宾从正式资料阅读页操作导出，实际写出三个文件。第二次独立启动读取同一笔记与同一组文件摘要。清装、更新、操作、回退退出 0，8 个试验文件回退前后字节一致，Sandbox 已关闭。首轮探针遗漏开启「属性与引用」，在点击导出前停止并回退，第二轮复用同一包完成操作。实体滚轮及其他 V3 缺口仍待验。[封包](../../.project-local/runs/be268a2d33/j3-markdown-bundle-delta-1201/artifacts/package.json) · [实际导出文件](../../.project-local/runs/be268a2d33/j3-markdown-bundle-installed-r2-1201/artifacts/return/markdown-export/manifest.json) · [实装和回退](../../.project-local/runs/be268a2d33/j3-markdown-bundle-installed-r2-1201/artifacts/qualification.json) · [首轮回执](../../.project-local/runs/be268a2d33/j3-markdown-bundle-installed-1201/artifacts/qualification.json)
+
+<a id="j4-x5-current-late-cloud-withdrawal-20261201"></a>
+
+### 2026-12-01 最新候选在途撤权与冷启幂等（J4／X5）
+
+从已实装 `a19625ef / c7d65cc7 / d109ebfb` 回读并核对本案所用 10 个运行成员。Release Core 在一个普通资料请求派发到生产 Worker 后，接受了撤回模型绑定和同一资料的普通 v2 保存。随后生产 Worker 解析离线替身的迟到成功响应，Core 保留原计划与 `UNKNOWN`，没有发布答案。重开后状态一致，原请求重提交两次都返回 409，总派发一次，v1 和 v2 均可冷读。凭据和传输使用离线替身，外部请求零，未使用真实云模型。[成员身份、时序与冷启回执](../../.project-local/runs/be268a2d33/j4-markdown-candidate-cloud-withdrawal-1201/artifacts/late-cloud-publication.json)
+
+<a id="j1-markdown-bundle-independent-restore-20261201"></a>
+
+### 2026-12-01 Markdown 附件备份、独立恢复与重导出（J1／J6）
+
+使用同一 Release Core 从试验副本创建正式备份，预检通过并核对备份 SQLite 及图片原件。通过 Core 维护入口恢复到新空目录，产生新的恢复纪元。独立冷启读回固定笔记 v1，再导出正文、清单及图片，三个文件的摘要与上一轮断网 Windows 实装导出一致。原试验库字节保持。[备份、恢复与逐文件摘要](../../.project-local/runs/be268a2d33/j1-markdown-bundle-restore-1201/artifacts/markdown-backup-restore.json)
+
+<a id="j6-markdown-bundle-physical-preparation-20261201"></a>
+
+### 2026-12-01 最新候选实体机滚轮前置检查（J6）
+
+在验证候选实装回执、临时试验程序、运行成员和存储条件后，再做空闲采样。90 秒内共 31 次，最大 2.156 秒。未满足切换前 60 秒条件，退出 1；未置入临时成员、切换桌面或发送滚轮。试验程序及登记核对一致。该次没有帧率证据，实体滚轮与剩余 V3 验收继续保持待完成。[原始采样](../../.project-local/runs/be268a2d33/j6-markdown-bundle-physical-wheel-r2-1201/artifacts/idle-after-preparation.json) · [执行与保全](../../.project-local/runs/be268a2d33/j6-markdown-bundle-physical-wheel-r2-1201/artifacts/physical-wheel-ownership.json)
+
+<a id="j4-x8-latest-candidate-fresh-authorization-20261201"></a>
+
+### 2026-12-01 恢复后重新授权、本地推理与正式任务页冷读（J4／X5／X8）
+
+从已验证独立恢复库复制 7 个固定文件，沿当前 `a19625ef / c7d65cc7 / d109ebfb` 候选核对 Release Core、随包运行成员和 894 个 SDK 文件。正式机器回答入口拒绝旧授予，返回 403、`RESTORED_GRANT_FENCED` 和 `NOT_EXECUTED`。随后在试验库以人类接口新建候选 v1、显式保存授权 v2，以新授予提交一次实际本地 `qwen3.5-4b / aaos-fast-4b` 推理。两条预置判断均符合预期，独立冷启读回新旧授予及新旧回答。原恢复样例未改变。本次是固定样例，独立质量与 Owner 接受仍单列。[实际推理和冷读](../../.project-local/runs/be268a2d33/j4-candidate-regrant-local-1201/artifacts/current-regrant.json) · [原固定模型配置的加载回执](../../.project-local/runs/be268a2d33/j4-candidate-regrant-model-1201/artifacts/lm-studio-profile/60275b9d958a40d6b93d2d4db309cc1d/load.json)
+
+断网 Windows 以同一离线候选从正式 AI 任务页打开这次真实回答，核对页面显示、回答摘要和 `k_9b52eef3599543b77aea693e@v1`。另启 Host 和 Core 仍显示同一记录。来宾未发模型请求，清装、更新、操作、回退全部退出 0，10 个试验文件前后字节一致，Sandbox 已关闭。物理桌面在开始和结束时都观测到不足 1 秒空闲，本轮未启动滚轮探针。[正式任务页](../../.project-local/runs/be268a2d33/j4-candidate-regrant-installed-1201/artifacts/return/native-regrant-answer-progress.json) · [实装和回退](../../.project-local/runs/be268a2d33/j4-candidate-regrant-installed-1201/artifacts/qualification.json)
+
+<a id="j3-joplin-pinned-note-links-20261201"></a>
+
+### 2026-12-01 Joplin 笔记链接、固定版本与反链（J3）
+
+Joplin 适配器识别同一归档中指向其他已导入笔记的原生 Markdown 链接，保留原正文版本，再将关系保存到来源笔记 v2，固定指向目标笔记 v1。缺失目标进入 `note_links.omissions`。图片、资源和代码样式的标记保留原有语义。使用公开 RAW 样例的试验副本加一条实际笔记链接和相应对照项，在 Release Core 验证出链、反链、来源和目标继续编辑、重放及冷启读回。修改后的 JEX 保留原生 `:/<id>` 链接，只改动选中的笔记成员。既有标签回归 1 项通过。独立 Joplin 客户端本轮未打开。[Core 与 JEX 回执](../../.project-local/runs/be268a2d33/j3-joplin-note-links-core-r2-1201/artifacts/joplin-note-links.json) · [标签回归](../../.project-local/runs/be268a2d33/j3-joplin-note-links-tag-regression-1201/artifacts/execution.json)
+
+Windows 0.1.00 累计候选为 `a19625ef / 8cf35b04 / d109ebfb`，更新 ZIP 14,217,967 字节，SHA-256 `0d5965850d496d5eeec8b60e2b2e2956d2fc629110c274e2613abf82ed62f779`。断网实装验证随包命令重放，再在正式资料页两次独立启动打开 `Note 2 · v3` 的固定引用。目标当前为 v2，阅读面板与反链查询仍对应 v1。清装、更新、操作、回退均退出 0，10 个试验文件回退前后字节一致，Sandbox 已关闭。实体滚轮、其余 V3 验收及 Owner 接受继续待完成。[封包](../../.project-local/runs/be268a2d33/j3-joplin-note-links-delta-1201/artifacts/package.json) · [界面与随包命令](../../.project-local/runs/be268a2d33/j3-joplin-note-links-installed-1201/artifacts/return/native-joplin-links-progress.json) · [实装和回退](../../.project-local/runs/be268a2d33/j3-joplin-note-links-installed-1201/artifacts/qualification.json)
+
+<a id="j3-joplin-official-link-and-photo-return-20261202"></a>
+
+### 2026-12-02 Joplin 官方客户端回送笔记链接与照片（J3／X6）
+
+首次官方客户端导入已能点击 `Note 2 → Note 1`，同时报告试验 RAW 缺照片。复核发现探针将上游素材名 `photo.jpg` 当成了 RAW 成员名。按原生资源 ID 修正试验副本后，六个成员均进入归档。新建隔离浏览器配置，使用此前保留的官方 Joplin Web 3.7.0 应用字节在回环地址启动，断网完成导入、链接点击和 JEX 导出。页面打开 Note 1 并实际解码 123×114 照片。返回 JEX 的照片仍为 2,720 字节，SHA-256 `d5b60a0376102a393f2c5698f8237dda69f91e245c2408c0e929a5b1c3da5ecd`。Release Core 在独立库接回官方导出，按客户端重新分配的笔记 ID 绑定固定 v1，冷启确认反链。测试范围为 Joplin Web 的离线文件往返。[官方导入与操作](../../.project-local/runs/be268a2d33/j3-joplin-official-link-return-1201/artifacts/with-photo-import.txt) · [图像解码](../../.project-local/runs/be268a2d33/j3-joplin-official-link-return-1201/artifacts/with-photo-loaded.txt) · [完整回送与冷读](../../.project-local/runs/be268a2d33/j3-joplin-official-download-core-r2-1202/artifacts/official-joplin-loop.json)
+
+<a id="j3-siyuan-native-block-reference-20261202"></a>
+
+### 2026-12-02 思源原生跨文档块引用与反链（J3／X6）
+
+随包 `siyuan save-batch-references` 在同一文件夹批次中连接明确选择、已完成转换的 `.sy` 文档，保留原正文版本。使用官方指南的两份原件，在 Release Core 将「请从这里开始」中的引用固定到「资源文件」的 v1 原生块。其余 74 个不同的源块与目标组合因试验批次内缺少目标而逐项报告。目标后续编辑后，重放保持原引用，冷启读回出链与反链，源笔记原生回送逐字节等于原件。定向回归 12 项通过。动态嵌入查询依旧保留原件，未执行。[Release Core 与原生回送](../../.project-local/runs/be268a2d33/j3-siyuan-native-block-ref-core-r3-1202/artifacts/siyuan-native-block-ref.json) · [定向回归](../../.project-local/runs/be268a2d33/j3-siyuan-block-ref-regression-1202/artifacts/execution.json)
+
+Windows 0.1.00 最新实装候选为 `a19625ef / 020fc23c / d109ebfb`，累计离线 ZIP 14,225,148 字节，SHA-256 `0d5a61491e848d87ad2df74829b13edc8043b2b8319138f87aca139765d1c5e9`。该包在上一候选上替换思源交换适配器，沿用同一 Host 和 Core。断网实装验证随包命令，在正式资料页两次独立启动读到同一固定块及反链。清装、更新、操作与回退均退出 0，6 个试验文件回退前后字节相同，Sandbox 已关闭。实体滚轮和其他 V3 缺项继续待验。[封包](../../.project-local/runs/be268a2d33/j3-siyuan-native-block-ref-delta-1202/artifacts/package.json) · [实装功能](../../.project-local/runs/be268a2d33/j3-siyuan-native-block-ref-installed-1202/artifacts/return/native-siyuan-block-progress.json) · [实装和回退](../../.project-local/runs/be268a2d33/j3-siyuan-native-block-ref-installed-1202/artifacts/qualification.json)
+
+<a id="j3-siyuan-fixed-native-embed-20261202"></a>
+
+### 2026-12-02 思源原生固定块嵌入和冷启（J3／X6）
+
+按固定版思源复制逻辑，选中多个块会生成多个单 ID 嵌入节点。`siyuan save-batch-references` 按节点顺序将其映射到同一导入批次的 v1 原生块。Release Core 使用按原生格式构造的资料副本与官方「资源文件」原件，验证普通节点和列表嵌套节点的两个固定嵌入、两条反链和冷启。绑定前已编辑的来源正文保留，目标后来改版后引用保持固定。另以未改的官方教程原件验证四条动态查询均给出 `query_not_supported`，导出的原文件字节一致。此处验证原生复制形成的固定块嵌入，动态查询执行仍待完成。[上游多选实现](https://github.com/siyuan-note/siyuan/blob/e6794a0c44976269591c2e1633c29dc44ca379e4/app/src/protyle/toolbar/util.ts#L391-L429) · [Release Core](../../.project-local/runs/be268a2d33/j3-siyuan-native-embed-core-1202/artifacts/siyuan-native-embed.json) · [12 项定向回归](../../.project-local/runs/be268a2d33/j3-siyuan-embed-exchange-tests-1202/artifacts/execution.json)
+
+Windows 后继候选为 `a19625ef / a1fa6a9c / d109ebfb`，累计离线 ZIP 14,226,137 字节，SHA-256 `36c2245db0183e7eedea900d67804b5089dce05dcfa15889b2b2c4370fed681d`。复用同一 Host 和 Core。断网实装的随包命令读回原绑定，正式正文页两次独立启动均显示两个固定块，并实际收起、展开第一项。清装、更新、操作及回退均退出 0，8 个试验文件字节一致，Sandbox 已关闭。同一候选的实体滚轮替换成员与还原输入已完成只读核对。[封包](../../.project-local/runs/be268a2d33/j3-siyuan-native-embed-delta-1202/artifacts/package.json) · [实装和回退](../../.project-local/runs/be268a2d33/j3-siyuan-native-embed-installed-1202/artifacts/qualification.json) · [实体输入核对](../../.project-local/runs/be268a2d33/j6-siyuan-embed-physical-overlay-check-1202/artifacts/physical-overlay-inputs.json)
+
+<a id="j6-siyuan-embed-physical-ledger-20261202"></a>
+
+### 2026-12-02 后继候选实体滚轮与账本性能（J6）
+
+同一 `a19625ef / a1fa6a9c / d109ebfb` 候选在 60 Hz、125% 缩放的物理 Windows 私有输入桌面，通过 1 万行知识账本发出两组真实滚轮。账本与同尺寸普通列表各收到 100 次可信系统输入，每次 50 CSS px，均滚至 5,000 CSS px。首行 35.3 ms，运动期间分别为 59.9998 和 59.9992 FPS。对原始样本独立复算达到 AXW-UI-804 的 30 FPS 和 500 ms 两个数值门槛。平滑滚动各产生 606 个中间偏移记录，历史 R8 比较器要求偏移数等于输入数，其等价与自动门禁字段仍为 false，原结果保留。宿主、Core 与试验进程正常退出，24.069 秒后恢复原桌面，程序、临时运行成员及安装登记均已核对。物理安装生命周期及其余 V3 验收仍单列。[性能门槛](../design/AXW-UI-804-a11y-performance.md#2-性能验收) · [原始滚轮与逐帧记录](../../.project-local/runs/be268a2d33/j6-siyuan-embed-physical-wheel-1202/artifacts/physical-matched-ledger.json) · [数值复算](../../.project-local/runs/be268a2d33/j6-siyuan-embed-physical-axw-audit-1202/artifacts/physical-axw-numeric.json) · [桌面恢复](../../.project-local/runs/be268a2d33/j6-siyuan-embed-physical-wheel-1202/artifacts/display-session.json) · [程序与登记](../../.project-local/runs/be268a2d33/j6-siyuan-embed-physical-wheel-1202/artifacts/physical-wheel-ownership.json)
+
+<a id="j6-physical-cumulative-update-rollback-20261202"></a>
+
+### 2026-12-02 物理 NVMe 上的正式累计更新、冷启动与回退（J6）
+
+在项目自有的隔离试验目录复用完整程序树。核对正式 NSIS 摘要后定向提取 13 个后端差异成员，和同一安装器绑定的宿主、清单合成 `145068f3 / 75688139 / 4d566565` 基座，逐项验完 17,884 个文件。实际运行累计包中的桌面更新器及随包 Python，到达 `a19625ef / a1fa6a9c / d109ebfb`，全量程序复核通过。固定 WebView2 与认证 Core 在全新试验库和私有桌面中启动，1,259.740 ms 到达工作台，第二渲染帧观察上界 1,292.048 ms。宿主正常退出，正式逆向更新恢复基座，再全量核对，并恢复原先的 `246b1ac6` 试验程序树。两次更新器退出码均为 0，物理主机日常登记保持一致。首次探针在项目容量检查处因使用临时子目录而停止，未写程序树，第二次将暂存放到正式的运行产物位置。同候选的 NSIS 清装留在前述断网 Sandbox 回执。此次物理证据覆盖累计更新、完整程序冷启动与逆向回退。[物理生命周期回执](../../.project-local/runs/be268a2d33/j6-physical-cumulative-update-r2-1202/artifacts/lifecycle.json) · [执行终态](../../.project-local/runs/be268a2d33/j6-physical-cumulative-update-r2-1202/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/j6-physical-cumulative-update-r2-1202/artifacts/portable-storage-receipt.json) · [首轮原退出](../../.project-local/runs/be268a2d33/j6-physical-cumulative-update-1202/artifacts/execution.json)
+
+<a id="j3-siyuan-query-result-import-20261202"></a>
+
+### 2026-12-02 思源查询结果文件回接与固定块阅读（J3／X6）
+
+`siyuan save-batch-references --embed-results` 接收明确选择的外部结果文件，在写入前校对同批选定 `.sy` 原件、原生嵌入块和查询摘要。按给定顺序保存目标 v1 展示。刷新只替换该嵌入的结果，空结果可撤下当前展示，历史版本仍可读。目标缺失或歧义时保留当前已存结果并报告原因。Release Core 使用官方教程原件及人工构造的结果记录验证拒绝旧查询摘要、顺序、重放、刷新、空结果、冷启、反链及原件字节回送。既有 SiYuan 定向回归 12 项通过。官方 v3.8.12 Windows 发行资产下载多次超时或被重置，Linux 路径的 WSL 注册磁盘缺失，本轮未启动思源内核或取得原生查询结果。[结果文件合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#38-reading-a-siyuan-block-document) · [Release Core 验证](../../.project-local/runs/be268a2d33/j3-siyuan-query-result-core-1202/artifacts/siyuan-query-result.json) · [原生运行失败回执](../../.project-local/runs/be268a2d33/j3-siyuan-official-runtime-extract-r4-1202/artifacts/blocked-runtime-capture.json)
+
+Windows 当前候选为 `a19625ef / a3731b67 / d109ebfb`，累计离线 ZIP 14,227,335 字节，SHA-256 `90973446482f32fd1e514c64ebaa5f9aa3fe852237a918cb4453a31c2b6096a3`。断网实装使用随包命令读回同一结果文件，两个独立启动均在正式正文页按顺序显示固定块。清装、更新、操作及回退均退出 0，9 个试验文件回退前后相同，Sandbox 已关闭。与前一物理候选逐项比较只改变思源交换适配器，Host、Core、内嵌前端与其他 17,878 个运行成员相同，复用冷启动及滚轮的同路径证据。新 ZIP 的实体机运行与原生查询执行仍分别待验。[离线包](../../.project-local/runs/be268a2d33/j3-siyuan-query-result-delta-1202/artifacts/package.json) · [断网实装与回退](../../.project-local/runs/be268a2d33/j3-siyuan-query-result-installed-1202/artifacts/qualification.json) · [物理路径成员等价](../../.project-local/runs/be268a2d33/j6-siyuan-query-result-physical-equivalence-1202/artifacts/physical-equivalence.json)
+
+<a id="j5-openmaic-slider-resume-20261202"></a>
+
+### 2026-12-02 OpenMAIC 固定滑杆实验保存与续做（J5／X7）
+
+正式课堂可显式保存滑杆值、上次绘制值和暂停状态。复用阅读位置的 Core 文档、版本前置条件及保存后读回。记录绑定工作区、固定场景版本和 OpenMAIC 官方样例 HTML 摘要。无记录时从初始值打开，有记录时恢复已保存实验；本地未保存调整随关闭丢弃。记录标记 `learning_evidence: NONE`。25 项课堂定向测试通过，其中一项模拟保存应答丢失后读回及重新挂载；独立类型检查和生产构建通过。[定向测试](../../.project-local/runs/be268a2d33/j5-slider-resume-focused-1202/artifacts/execution.json) · [生产构建](../../.project-local/runs/be268a2d33/j5-slider-resume-frontend-1202/artifacts/execution.json)
+
+Windows 当前候选为 `c4db5cde / a3731b67 / d109ebfb`，累计离线 ZIP 14,323,980 字节，SHA-256 `6234496b06780f62fddbadf7d5380e4ecf7703abcf330c0c84c325af7eba8614`。仅课堂模块的生产内容有差异。后端 ZIP 和更新器逐字节复用，Host 正反向重建通过。断网实装使用上游固定滑杆样例，实际用键盘绘制到 4，暂停后移到 7，保存时仍显示上次绘制值 4。关闭预览并重开后读到同一状态，另启 Host 与 Core 仍读到同一 v1 实验记录，可手动继续绘制到 7。四阶段均退出 0，4 个试验文件回退前后字节一致，Sandbox 已关闭。模型调用为零。其他交互课件、真人学习效果及 V3 总验收仍分开记录。[宿主与资产差异](../../.project-local/runs/be268a2d33/j5-slider-resume-host-1202/artifacts/host.json) · [封包](../../.project-local/runs/be268a2d33/j5-slider-resume-delta-1202/artifacts/package.json) · [实际课堂操作与冷启](../../.project-local/runs/be268a2d33/j5-slider-resume-installed-1202/artifacts/return/native-slider-resume-progress.json) · [实装和回退](../../.project-local/runs/be268a2d33/j5-slider-resume-installed-1202/artifacts/qualification.json)
+
+<a id="j5-openmaic-whiteboard-latex-20261202"></a>
+
+### 2026-12-02 OpenMAIC 白板公式固定回放与冷启（J5／X3／X7）
+
+正式课堂沿 OpenMAIC 1.3.0 的 `wb_draw_latex` 动作读取公式和位置。前端锁定 MIT 许可的 KaTeX `0.18.2`，用本地 MathML 排版并禁止有外部链接、图片等能力的命令。不能排版时显示原公式文本。Release Core 与随包 Node Worker 原样保存三个动作，冷开读回及同一请求重放均通过，模型派发为零。最终依赖上的回归验证分数、指数、删除、回退和外部图片命令的文本降级。类型检查、生产构建通过，包内保留 KaTeX 原许可字节。[KaTeX 修复版本](https://github.com/KaTeX/KaTeX/security/advisories/GHSA-238p-pmpm-9mq7) · [Core 和 Worker](../../.project-local/runs/be268a2d33/j5-whiteboard-latex-seed-1202/artifacts/whiteboard-latex-core.json) · [针对性测试](../../.project-local/runs/be268a2d33/j5-whiteboard-latex-test-r3-1202/artifacts/execution.json) · [生产构建](../../.project-local/runs/be268a2d33/j5-whiteboard-latex-frontend-r2-1202/artifacts/execution.json)
+
+Windows 候选 `5c3a64b0 / a3731b67 / d109ebfb` 的累计离线 ZIP 为 14,390,304 字节，SHA-256 `fb4081709839c6c5205427ec33be7184d99fdbdb993fede6af481e870d52fe71`。相对滑杆候选仅替换 Host，后端和更新器字节相同；前端变化集中在课堂模块和新增许可文件。断网 Windows 实装使用固定公式 `\frac{1}{2}+x^2`，原生 WebView2 显示 MathML 分数和指数，下一步移除公式，上一步恢复。保存阅读位置后，独立 Host 与 Core 冷启恢复同一场景 v1 和第 2 步。实装内返回的 KaTeX 许可字节与上游包一致。安装、更新、课堂操作和回退均退出 0，4 个试验数据文件字节一致，Sandbox 已关闭。两小时空闲内存与其他 V3 缺项另行验收。[Host 收据](../../.project-local/runs/be268a2d33/j5-whiteboard-latex-host-r2-1202/artifacts/host.json) · [封包](../../.project-local/runs/be268a2d33/j5-whiteboard-latex-delta-1202/artifacts/package.json) · [Windows 课堂回执](../../.project-local/runs/be268a2d33/j5-whiteboard-latex-installed-1202/artifacts/return/native-latex-progress.json) · [实装和回退](../../.project-local/runs/be268a2d33/j5-whiteboard-latex-installed-1202/artifacts/qualification.json)
+
+<a id="j6-physical-idle-latex-20261202"></a>
+
+### 2026-12-02 物理空闲两小时、回退与两项独立收尾（J3／J5／J6）
+
+- 对 `5c3a64b0 / a3731b67 / d109ebfb` 在项目专用 NVMe 试验程序树应用正式累计包。前后核对认证工作台、同一隔离库、WebView2 和内嵌入口摘要。7,201.151 秒的 121 个样本全部有效。私有工作集峰值 147,255,296 字节，末值 144,248,832 字节，半小时中位值约为 140.29、141.06、143.33、143.55 MB；本窗口内无明显泄漏，符合 400 MB 门槛。正式更新与回退均退出 0，全量核对基座及试验程序树已还原，系统登记相同。[物理终态](../../.project-local/runs/be268a2d33/j6-current-idle-120min-latex-final-1202/artifacts/physical-idle-120min.json) · [原始采样](../../.project-local/runs/be268a2d33/j6-current-idle-120min-latex-final-1202/artifacts/physical-idle-samples.json)
+- 物理后测可读下界 123,277,401,070 字节，旧检查点净增 1,992,001,250 字节。两个 300 MiB 预测触发复核。逐项重算相邻候选、安装器、逆向包和恢复成员后，按既有授权登记物理后测为固定检查点。保留原预测、日期、674 项计量错误、43 项布局例外，以及 183,582,284 字节跨时点运行目录差额。复核期间无删除、移动或权限变更，后续构建仍跑实时计量。[原地保留复核](../../.project-local/runs/be268a2d33/j6-post-idle-retention-review-1202/artifacts/post-idle-retention-review.json)
+- Anki `preview-card` 可报告固定卡片正反面引用的归档图片，指定名称和新文件路径后通过 Core 读取已核对的原件。定向回归通过。用原生 APKG 和同一实际 Release Core，在独立冷启且卡片已编辑到 v2 后，从固定 v1 导出了相同的 68 字节 `示意图.png`。v2 没有该引用，错误路径未写文件，已有输出保持原字节。更新后的适配器尚待 Windows 随包验收。[定向回归](../../.project-local/runs/be268a2d33/j3-anki-card-media-focused-1202/artifacts/execution.json) · [Release Core 与冷启](../../.project-local/runs/be268a2d33/j3-anki-card-media-core-1202/artifacts/anki-card-media.json)
+- OpenMAIC PBL 初始数据进入固定场景；课堂按顺序读取项目目标、里程碑和任务。选中里程碑可显式保存普通实践准备正文，记录场景、材料和里程碑的固定身份，再转到既有教学需求入口。普通准备正文可以先保存，教学记录仍走原知识和父记录准入。前端定向测试和类型检查通过。Core 的新场景定向测试已编写，尚未编译或执行，当前实装候选尚未包含本项。[前端回归](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-front-focused-1202/artifacts/execution.json) · [类型检查](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-tsc-r2-1202/artifacts/execution.json)
+
+<a id="j5-pbl-anki-installed-20261202"></a>
+
+### 2026-12-02 PBL 实践准备正文与 Anki 卡片媒体的联合实装（J3／J5／X6／X7）
+
+Windows `0.1.00` 后继候选 `1715206d / a5911e51 / c5c3de22`，累计更新 ZIP 14,473,643 字节，SHA-256 `438dc12eb230ee83a49a3da9439af00183521a9d9b8a8d9b58c867736ee20d3a`。首次应用被更新器残留的旧目标清单指纹拒绝，修补包只更新该指纹。后续实装打开已保存正文时，工作状态将其误计为未保存草稿并等待退出确认。修复后按正文快照及未确认写入判定，已打开的原样正文可以正常退出，尚未保存的删除和在途操作仍须保护。相关回归、生产前端、Host、正式 Core 以及原始失败回执均已保留。[Core 回归](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-domain-guard-1202/artifacts/test.json) · [关闭回归](../../.project-local/runs/be268a2d33/j5-pbl-preparation-close-focus-1202/artifacts/execution.json) · [首轮更新失败](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-installed-1202/artifacts/return/terminal.json) · [关闭失败](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-installed-r4-1202/artifacts/return/native-pbl-preparation-progress.json) · [最终封包](../../.project-local/runs/be268a2d33/j5-pbl-preparation-close-delta-1202/artifacts/package.json)
+
+- 正式 Core 与随包 Node Worker 按固定来源保存上游气象站项目，拒绝动作或运行进度，原项目数据可冷读并幂等重放。断网 Windows 课堂读取同一场景 v1，项目目标、里程碑和任务可见，讲师指令仅随原件保留。两次保存同一里程碑都读回同一个 v1 普通准备文档。通过正式教学入口打开正文，独立 Host 与 Core 冷启后再次读回同一内容。两个 Host 均正常退出，原生退出回执中未保存状态均为 `false`，学习成绩及正式教学记录为零。[Release Core 和 Worker](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-seed-1202/artifacts/pbl-core.json) · [Windows 课堂与冷启](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-installed-close-1202/artifacts/return/native-pbl-preparation-progress.json) · [冷启后正常关闭](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-installed-close-1202/artifacts/return/host-close-cold.json)
+- 同一断网安装中，随包 Anki 命令在独立工作区打开原生 APKG 卡片、编辑到 v2 并冷启。指定原卡片 v1 时仍导出字节相同的 68 字节图片；无引用的 v2 不生成文件，已有输出不被覆盖。安装、更新、两项业务操作与正式回退均退出 0，回退前后 11 个试验文件字节一致，Sandbox 已关闭。物理两小时数据仍绑定前述实测宿主组合。[随包 Anki](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-installed-close-1202/artifacts/return/native-anki-card-media.json) · [联合实装及回退](../../.project-local/runs/be268a2d33/j5-openmaic-pbl-installed-close-1202/artifacts/qualification.json)
+
+<a id="j3-siyuan-official-query-return-20261202"></a>
+
+### 2026-12-02 思源官方内核真实查询回接 AAOS（J3／X6）
+
+从 B3log 官网列出的 CDN 取得思源 3.8.12 Windows 发行版。发行资产完整 SHA-256 和字节数与发布者清单一致。隔离提取 33 个运行成员，通过回环接口在公开原件副本中实际执行查询，得到 7 个段落 ID 和原始显示顺序。内核退出 0，原 `.sy` 字节保持一致。使用联合候选的 `c5c3de22` Release Core 与随包思源适配器导入真实结果，按原顺序固定到 7 个 v1 块。独立 Core 冷启后关系一致，导出的 36,156 字节 `.sy` 与官方原件逐字节相同。本次补齐之前未执行的官方查询，已有更新、撤下和拒绝过期结果的定向证据继续沿用。[思源官方下载](https://b3log.org/siyuan/en/download.html) · [原生查询回执](../../.project-local/runs/be268a2d33/j3-siyuan-official-cdn-query-r3-1202/artifacts/native-receipt.json) · [最新 Core 回接和冷启](../../.project-local/runs/be268a2d33/j3-siyuan-official-result-core-1202/artifacts/siyuan-official-query-core.json)
+
+### 2026-12-02 联合候选的变更路径物理补验（J6）
+
+同一 `1715206d / a5911e51 / c5c3de22` 正式累计包在项目专用的物理 NVMe 程序树应用。校验 17,884 个程序成员、认证 Core、WebView2 与内嵌前端。实际冷启 1,275.022 ms 到达工作台，第二渲染帧观测上界 1,351.071 ms，初始私有工作集 144,941,056 字节。正式应用、宿主退出和回退均退出 0，程序树与登记完整恢复。此处仅补新宿主及 Core 的物理冷启和首样，两小时观察仍按已有精确候选记录。[物理冷启和回退](../../.project-local/runs/be268a2d33/j6-final-1715206d-physical-delta-1202/artifacts/lifecycle.json) · [执行终态](../../.project-local/runs/be268a2d33/j6-final-1715206d-physical-delta-1202/artifacts/execution.json)
+
+<a id="j5-openmaic-whiteboard-chart-20261202"></a>
+
+### 2026-12-02 OpenMAIC 白板图表回放、冷启与正式回退（J5／X3／X7）
+
+课堂沿用现有白板槽位。跟随图表动作按需载入 ECharts 6.1.0 SVG 渲染器，并附对应数据表。定向测试运行真实 SVG 渲染，覆盖上游八种图表与无效输入；生产前端通过。正式 Core 和 Node Worker 保留白板开场、图表及删除三个动作，独立重启后读回同一场景 v1。[图表渲染测试](../../.project-local/runs/be268a2d33/j5-whiteboard-chart-render-r2-1202/artifacts/execution.json) · [生产前端](../../.project-local/runs/be268a2d33/j5-whiteboard-chart-frontend-1202/artifacts/execution.json) · [Core 冷启](../../.project-local/runs/be268a2d33/j5-whiteboard-chart-seed-r2-1202/artifacts/whiteboard-chart-core.json)
+
+Windows 当前实装候选为 `9c503ab1 / a5911e51 / c5c3de22`，累计更新 ZIP 14,665,112 字节，SHA-256 `f5d572629b36193d45fb9e4e91c8b660fecd9679bee44c2d4d361b1d04e9d85d`。断网固定 WebView2 验证横向柱图的真实绘制、两组颜色、三类中文标签与数值，执行删除、回退步骤并保存播放位置。独立 Host 和 Core 冷启后读回同一固定场景和图表，两个宿主均正常退出。清装、正式应用、业务操作和正式回退退出码均为 0，4 个试验数据文件逐字节保留，Sandbox 已关闭。首次预检因试验脚本缺少 Anki 差异成员停止，补齐脚本后使用同一候选 ZIP 完成。正式 Core、适配器与上一实装候选相同。物理冷启动及两小时实测继续引用其各自的精确候选记录。[封包](../../.project-local/runs/be268a2d33/j5-whiteboard-chart-delta-1202/artifacts/package.json) · [Windows 白板操作](../../.project-local/runs/be268a2d33/j5-whiteboard-chart-installed-r2-1202/artifacts/return/native-whiteboard-chart-progress.json) · [清装、应用、冷启和回退](../../.project-local/runs/be268a2d33/j5-whiteboard-chart-installed-r2-1202/artifacts/qualification.json)
+
+<a id="x7-openmaic-pbl-text-practice-feedback-20261202"></a>
+
+### 2026-12-02 OpenMAIC 项目到文字实践反馈（J5／X7）
+
+沿用 `9c503ab1 / a5911e51 / c5c3de22` 候选。正式工作台从固定气象站项目打开普通准备正文，再选择以同一材料固定版本建立的知识候选。测试者将准备正文的 ID、版本和摘要写入需求正文，使用现有控件依次保存需求、计划、过程和反馈。独立 Host/Core 冷启再次打开反馈，四条记录、固定知识版本及父关系一致，均为 `not_scored`。这个路径使用人工填写的引用和文字样例，没有外部工具连接、成果文件、模型调用或独立掌握评价。安装、正式应用、业务与回退退出码均为 0，5 个试验文件逐字节保留。首轮测试脚本在保存需求后把计划记录类型误用作样例字典键，修正脚本后同一候选通过。[Windows 业务与冷启](../../.project-local/runs/be268a2d33/x7-pbl-practice-installed-r2-1202/artifacts/return/native-pbl-practice-progress.json) · [实装与回退](../../.project-local/runs/be268a2d33/x7-pbl-practice-installed-r2-1202/artifacts/qualification.json)
+
+<a id="j5-openmaic-diagram-node-state-20261202"></a>
+
+### 2026-12-02 OpenMAIC 结构化图表的节点状态与冷启（J5／X3／X7）
+
+现有图表槽位按 OpenMAIC 1.3.0 的节点 ID 和透明度约定回放 `widget_setState`。仅接收已知节点的布尔状态。部分更新保留其他节点的状态，显隐仍由独立动作控制。遇到未知节点或非布尔值整步保留为不支持，原动作继续可读。节点按钮同时提供对应的状态描述。正式 Release Core 与 Node Worker 保存和冷读原动作，定向回归、类型检查和生产构建通过。[定向回归](../../.project-local/runs/be268a2d33/j5-diagram-widget-state-focus-1202/artifacts/execution.json) · [生产前端](../../.project-local/runs/be268a2d33/j5-diagram-widget-state-frontend-1202/artifacts/execution.json) · [Core 和 Worker](../../.project-local/runs/be268a2d33/j5-diagram-widget-state-seed-1202/artifacts/diagram-widget-state-core.json)
+
+最新 Windows `0.1.00` 实装候选为 `c5bf99f0 / a5911e51 / c5c3de22`。累计包 14,664,137 字节，SHA-256 `d8637b4d332ca0190dc12eaf0d665ab305db678e9bdceacff0ab1dde019cbf48`。首轮宿主构建前置检查把图表资源的旧文件名当作固定值，修正后逐字节比较归一化内容，确认只有课堂模块业务内容变化。白板图表模块只更新打包引用，Core 与全部后端成员复用上一候选。断网实装验证独立显隐、部分状态覆盖、未知节点整步拒绝、回退并保存第 2 步。不同 Host/Core 冷启后，节点透明度、无障碍描述和详情一致。清装、更新、操作及回退均退出 0，4 个试验文件字节一致，Sandbox 已关闭。实体冷启与两小时仍绑定各自实测宿主。完整供体播放器、其余承诺互通方向、真人学习效果和 Owner 验收仍待补。[首轮前检](../../.project-local/runs/be268a2d33/j5-diagram-widget-state-host-1202/artifacts/execution.json) · [封包](../../.project-local/runs/be268a2d33/j5-diagram-widget-state-delta-1202/artifacts/package.json) · [Windows 操作与冷启](../../.project-local/runs/be268a2d33/j5-diagram-widget-state-installed-1202/artifacts/return/native-diagram-widget-state-progress.json) · [实装与回退](../../.project-local/runs/be268a2d33/j5-diagram-widget-state-installed-1202/artifacts/qualification.json)
+
+<a id="j3-obsidian-genre-fixed-collection-20261202"></a>
+
+### 2026-12-02 Obsidian 命名视图固定集合、原件回送及 Windows 实装（J3／X6）
+
+Obsidian 1.13.7 在隔离 Vault 中实际打开 `Jazz.md` 的 `Albums.base#Genre`。可见表格只有 Bass on Top，原生属性读取 Paul Chambers、Jazz、年份 1957 和评分 7。用同一 `.base` 打开另一上下文，无匹配行。原输入和六个试验成员字节保持一致，Obsidian 正常退出。首轮探针发现早期种子中录音笔记曾被历史原生测试编辑，改用已封存的回送副本。下一轮将数值控件误当作可直接读取的文本，修正为读取原生属性。[Obsidian 原生表格](../../.project-local/runs/be268a2d33/j3-obsidian-genre-native-r3-1202/artifacts/native.json) · [原生首轮显示回执](../../.project-local/runs/be268a2d33/j3-obsidian-genre-native-r2-1202/artifacts/native.json)
+
+`obsidian project-base` 使用同批固定 `.base` 与嵌入笔记，经 Core 保存独立集合。首次真实 Core 验证发现无关的 `People` 链接没有目标，修正为记录这项未匹配链接，同时拒绝歧义目标。最终 Release Core 用相同六成员 Vault 验证表格值、原笔记 v1 引用、幂等和独立冷启，导出六文件逐字节一致。50 项适配器回归通过。范围是该类命名表格的固定集合快照。通用公式、实时刷新、原笔记内显示及 Bases 写回另验。[Release Core 和逐字节回送](../../.project-local/runs/be268a2d33/j3-obsidian-named-base-core-r3-1202/artifacts/obsidian-genre.json) · [命令用法](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#29-obsidian-vault-folder-exchange)
+
+最新实装候选为 `c5bf99f0 / 399d8ab8 / c5c3de22`。累计更新 ZIP 14,667,427 字节，SHA-256 `ef5f71e18dd85b9b251cf4136e70541cb3d5d8ca0a3e5ece8916ddaaa64faabb`。承接已验课堂 Host 与 Core，后端业务差异仅 Obsidian 适配器。两次实装命令回执逐字节一致。断网固定 WebView2 从正式资料页打开集合，点击读取视图，前后两次独立 Host/Core 读回同一集合 v1、五列同值、固定原笔记引用。安装、更新、业务和回退均退出 0，10 个试验文件原字节保留，Sandbox 已关闭。[封包](../../.project-local/runs/be268a2d33/j3-obsidian-named-base-delta-1202/artifacts/package.json) · [Windows 固定集合与冷启](../../.project-local/runs/be268a2d33/j3-obsidian-genre-installed-1202/artifacts/return/native-obsidian-genre-progress.json) · [实装与回退](../../.project-local/runs/be268a2d33/j3-obsidian-genre-installed-1202/artifacts/qualification.json)
+
+<a id="j5-deeptutor-direct-practice-20261202"></a>
+
+### 2026-12-02 DeepTutor 本地题库、作答和冷启（J5／X3／X7）
+
+正式资料阅读器复用随包 DeepTutor 1.7.1 导入链。可从已登记的 JSON、CSV 或 TSV 题库选择条目，按原件 SHA-256 和当前材料固定版本保存一道题。导入不调用模型。已知的提交前拒绝可重选，回执不明确时查询原请求。已保存的无分作答按固定活动、作答、事件和答案核对后读回，保持未判分。新增定向测试覆盖错误位置重选、原请求只读恢复、多选排序及无分冷读。[导入与恢复](../../.project-local/runs/be268a2d33/j5-deeptutor-local-practice-front-1202/artifacts/execution.json) · [无分回执](../../.project-local/runs/be268a2d33/j5-deeptutor-unscored-front-1202/artifacts/execution.json)
+
+使用官方公开指南原样提取的多选题。前两轮试验脚本在控件继承禁用期间点击，加入实际启用检查。后继实装已成功导入并按 `A,B` 判对，退出过程仍出现确认。关闭回执显示 Core 无工作草稿，但前端返回 `dirty:true`。资料页曾把 DeepTutor 内部工作草稿复制为普通正文草稿，Core 清除原记录后仍被资料页保留。修复后学习面板和全局工作状态保留各自的草稿保护。回归覆盖初始和新建的学习草稿，以及普通正文草稿仍能触发保护。[官方原件和 Release Core 种子](../../.project-local/runs/be268a2d33/j5-deeptutor-direct-practice-seed-1202/artifacts/deeptutor-direct-practice-seed.json) · [修复前关闭跟踪](../../.project-local/runs/be268a2d33/j5-deeptutor-direct-practice-installed-r4-1202/artifacts/return/host-close-warm.json) · [草稿保护回归](../../.project-local/runs/be268a2d33/j5-deeptutor-library-draft-owner-r2-1202/artifacts/execution.json)
+
+最新 Windows `0.1.00` 实装候选 `b735d70d / 399d8ab8 / c5c3de22`。累计更新 ZIP 为 14,670,792 字节，SHA-256 `cec07c8bd322d7b87e6c5e8f3916f5b48fe4e3bff0e5bffcc53dbbd9e06f22ba`。生产前端通过，并逐件核对业务差异集中在主入口模块。正式 Core 和后端文件沿用上一候选。断网实装选定同一材料和官方题，确认答案和解释未展示。分别授权材料与题目，先选 B 再选 A，随包 Worker 对 `A,B` 判对并保存一条作答。独立 Host/Core 冷启读回同一题目、授权、活动和评分。前后关闭均返回 `dirty:false`，Core 和 Host 正常退出。模型调用为零。本轮样题反馈不含独立掌握评价。清装、正式应用、业务及回退均退出 0，5 个试验文件逐字节保留，Sandbox 已关闭。[生产前端](../../.project-local/runs/be268a2d33/j5-deeptutor-practice-import-frontend-r6-1202/artifacts/execution.json) · [封包](../../.project-local/runs/be268a2d33/j5-deeptutor-practice-import-delta-r2-1202/artifacts/package.json) · [实装和回退](../../.project-local/runs/be268a2d33/j5-deeptutor-direct-practice-installed-r5-1202/artifacts/qualification.json) · [冷启关闭跟踪](../../.project-local/runs/be268a2d33/j5-deeptutor-direct-practice-installed-r5-1202/artifacts/return/host-close-cold.json)
+
+### 2026-12-02 DeepTutor 同一候选的实体冷启动与更新回退（J6）
+
+同一 `b735d70d / 399d8ab8 / c5c3de22` 累计更新在项目的物理 NVMe 隔离程序树实际应用。核对 17,884 个程序成员、认证 Core、固定 WebView2 和当前内嵌入口。冷启动 1,243.438 ms 到达工作台，第二渲染帧观测上界 1,320.757 ms，首次私有工作集 148,406,272 字节。正式应用和回退退出码均为 0，基座、借用的原试验程序树和系统登记保持一致。两小时和实体滚轮继续绑定各自原实测候选。完整供体功能、剩余承诺互通方向、真人学习与 Owner 验收仍待完成，V3 为 `PARTIAL`。[实体冷启、更新与回退](../../.project-local/runs/be268a2d33/j6-final-deeptutor-physical-delta-1202/artifacts/lifecycle.json) · [执行终态](../../.project-local/runs/be268a2d33/j6-final-deeptutor-physical-delta-1202/artifacts/execution.json)
+
+<a id="j5-openmaic-imported-course-continuation-20261202"></a>
+
+### 2026-12-02 OpenMAIC 导入课程的跨场景续学（J5／X3／X7）
+
+现有课堂回到同一工作区、同一固定课件版本上次显式保存的场景。位置作为独立 Core 文档，绑定课程 ID、版本和摘要，保存场景原始顺序值。明确的保存版本冲突要求重新读取。应答不明时查询原记录，保留当时的可见片段。测验活动和位置分别读回。定向测试覆盖切换不触发写入、稀疏顺序、原作答读回和工作区隔离。[定向回归](../../.project-local/runs/be268a2d33/j5-openmaic-imported-course-position-front-1202/artifacts/execution.json)
+
+Windows 最新候选 `94d48458 / 399d8ab8 / c5c3de22`，累计包 14,616,644 字节，SHA-256 `7728618b3713f76c3559cd3e244521096c981bb1c5c4e22661605bd5d9d99700`。断网实装从正式课堂导入根据冻结供体投影片和题目组合的 998 字节清单，逐字节核对原件。先后打开两节并提交一次测验，再保存第二节的原始顺序值 2，回到第一节后显式读取位置。独立 Host/Core 冷启重新打开同一课程 v1，自动回到第二节，位置 v1 与原作答历史一致。位置的 `learning_evidence` 为 `NONE`。两次宿主正常退出，模型调用为零。清装、更新、业务和回退均退出 0，6 个试验文件字节保持，Sandbox 已关闭。[正式输入和原件](../../.project-local/runs/be268a2d33/j5-openmaic-imported-continuation-seed-1202/artifacts/openmaic-imported-continuation-seed.json) · [生产前端](../../.project-local/runs/be268a2d33/j5-openmaic-course-continuation-frontend-1202/artifacts/execution.json) · [封包](../../.project-local/runs/be268a2d33/j5-openmaic-course-continuation-delta-1202/artifacts/package.json) · [Windows 续学及回退](../../.project-local/runs/be268a2d33/j5-openmaic-imported-continuation-installed-1202/artifacts/qualification.json)
+
+后端成员沿用上一候选。生产前端业务变化局限于导入课程模块，主入口仅调整打包引用。实体启动与两小时回执继续绑定各自实测的候选。
+
+<a id="j5-openmaic-bound-local-image-20261202"></a>
+
+### 2026-12-02 OpenMAIC 已保存投影片的固定本地图片（J5／X3／X4）
+
+通过 Core 接口保存的投影片可绑定一张已登记的本地 PNG。Core 在调用 Worker 前和提交前核对来源、摘要及实际原件，来路不符即拒绝保存。在正式课堂，图片由固定原件读取，校验通过后才显示。原件不可读或摘要不匹配时，保留可读正文并提示图片状态。定向回归覆盖错误摘要、第二个绑定、越界尺寸、提交前原件变化，以及恢复原件后冷读。[Core 回归](../../.project-local/runs/be268a2d33/j5-openmaic-bound-image-domain-guard-1202/artifacts/test.json) · [生产前端](../../.project-local/runs/be268a2d33/j5-openmaic-bound-image-frontend-1202/artifacts/execution.json) · [保存与 Release Core 冷读](../../.project-local/runs/be268a2d33/j5-openmaic-bound-png-seed-1202/artifacts/openmaic-bound-png-seed.json)
+
+Windows 实装候选为 `7e06e3b1 / 5e9e6c9e / d4bdba29`。累计更新 ZIP 为 14,669,769 字节，SHA-256 `238a156724f7a67718d943c22cc84b674c658e6e265eb7f885b4d46d6e7b4035`。相对上一候选，后端业务成员仅 Core 变化，前端业务变化集中在课堂场景模块。断网实装两次独立打开 Host/Core，从正式课堂读到同一投影片、正文及绑定原件。固定 WebView2 实际解码 2×2 PNG，四个像素及显示几何均通过检查，两次宿主正常退出。清装、更新、业务和回退退出码均为 0，5 个试验文件字节不变，Sandbox 已关闭。模型调用为零。[封包](../../.project-local/runs/be268a2d33/j5-openmaic-bound-image-delta-1202/artifacts/package.json) · [原生像素与冷启](../../.project-local/runs/be268a2d33/j5-openmaic-bound-png-installed-1202/artifacts/return/native-openmaic-bound-png-progress.json) · [实装与回退](../../.project-local/runs/be268a2d33/j5-openmaic-bound-png-installed-1202/artifacts/qualification.json)
+
+该候选验证了单张固定本地 PNG 的保存及课堂阅读。素材包导入、素材生成和界面内绑定仍需对应能力与运行证据。当前实装回执独立于前序实体性能回执。
+
+<a id="j5-openmaic-bound-local-video-20261202"></a>
+
+### 2026-12-02 OpenMAIC 已保存投影片的固定本地视频（J5／X3／X4）
+
+固定投影片复用现有来源与 CAS，可绑定一段本地 MP4 以及指向该元素的单个 `play_video`。Core 在派发前和提交时核对摘要、容器及视频轨道。WebView2 就绪后由用户手动播放，实际播放完才显示完成。退出本次播放会停止并解除视频源，保留未完成状态。已保存的阅读位置冷启后恢复到同一步，保持暂停。Core 定向回归和三项视频前端定向测试通过，受共用读取代码改动影响的两项 PNG 回归通过。素材包导入、模型生成、界面内绑定、其他媒体格式和独立学习评价仍待各自验证。[Core 定向回归](../../.project-local/runs/be268a2d33/j5-openmaic-bound-image-domain-guard-video-1202/artifacts/test.json) · [前端定向回归](../../.project-local/runs/be268a2d33/j5-openmaic-bound-video-frontend-focused-1202/artifacts/execution.json) · [共用读取的 PNG 回归](../../.project-local/runs/be268a2d33/j5-openmaic-png-shared-blob-after-video-1202/artifacts/execution.json) · [实际 Worker 保存与 Release Core 冷读](../../.project-local/runs/be268a2d33/j5-openmaic-bound-mp4-seed-1202/artifacts/openmaic-bound-mp4-seed.json)
+
+Windows 实装候选为 `517db704 / 2bbacd7c / 41943052`。累计更新 ZIP 为 14,683,602 字节，SHA-256 `842d1c02f3759f513f55237cd86c4d3ff97612db011e5f69882f79592ede4f44`。相对上一候选仅 Host 和 Core 的程序内容变化，前端业务差异集中在课堂场景模块。使用同一 96×64、3 秒合成 H.264 原件。暖开保存第二步，实际解码红帧后退出并解除来源。独立 Host/Core 冷启仍在第二步且初始暂停，手动重播解码蓝帧，实际到达 3 秒后才开放下一步。使用者执行来自自动探针，模型调用为零。两次宿主正常退出，清装、更新、业务和回退均退出 0，5 个试验文件字节保持，Sandbox 已关闭。[封包](../../.project-local/runs/be268a2d33/j5-openmaic-bound-video-delta-1202/artifacts/package.json) · [原生播放与回退](../../.project-local/runs/be268a2d33/j5-openmaic-bound-mp4-installed-r3-1202/artifacts/qualification.json)
+
+首轮探针误在课件正文内查找伴学区的保存回执。第二轮已访问真实红、蓝帧及不同的退出、播完结果，继承的比较条件错误地要求两次业务结果相同，原退出码 1 保留。最终轮仅修订探针，用同一生产候选核对固定内容与各次应有的播放结果。前序实体性能沿各自候选。V3 为 `PARTIAL`，完整供体播放器、剩余承诺互通方向、真人学习效果和 Owner 验收继续取证。[首轮原始回执](../../.project-local/runs/be268a2d33/j5-openmaic-bound-mp4-installed-1202/artifacts/return/native-openmaic-bound-mp4-progress.json) · [第二轮原始回执](../../.project-local/runs/be268a2d33/j5-openmaic-bound-mp4-installed-r2-1202/artifacts/return/native-openmaic-bound-mp4-progress.json)
+
+<a id="j5-openmaic-stock-archive-core-20261202"></a>
+
+### 2026-12-02 OpenMAIC 原版导出课包的归档和固定成员（J5／X3）
+
+使用冻结的 OpenMAIC 1.3.0 原版导出、媒体收集及解析函数和锁定的 JSZip 3.10.1 生成 2,110 字节 `.maic.zip`。试验课件为本轮自编的文字和 2×2 PNG，供体存储由隔离样本提供。清单的 `mediaIndex` 将画布中的 `legacy_media_1` 唯一对应到 `media/asset-1.png`。本次运行没有访问外部素材。[导出回执](../../.project-local/runs/be268a2d33/j5-openmaic-stock-archive-r2-1202/artifacts/stock-export-receipt.json) · [原版导出函数生成的课包](../../.project-local/runs/be268a2d33/j5-openmaic-stock-archive-r2-1202/artifacts/Fixed-local-PNG.maic.zip)
+
+使用同一 Windows 候选的 Core `41943052` 及随包归档 Worker，登记完整 ZIP 后实际完成标准归档任务，核对原包、成员清单、损失回执及两个子 Source 的路径、摘要和原件字节。独立 Core 冷启读取的包、清单和 PNG 均一致，两个进程正常退出。模型调用为零。该次验收覆盖归档与固定来源。[Core 导入与冷读验收](../../.project-local/runs/be268a2d33/j5-openmaic-stock-archive-core-1202/artifacts/stock-archive-core.json)
+
+<a id="j3-logseq-native-files-roundtrip-20261202"></a>
+
+### 2026-12-02 Logseq Files 原生属性查询与回送（J3／X6）
+
+官方 Logseq Desktop 0.10.15 Windows Files 版从本地隔离副本打开 AAOS 从公开 Logseq 文档返出的 11 文件图谱。官方发行 ZIP 摘要为 `05fd9eee843347fc4fbb3e9993a2ca219915b87fbf8df91f3d87aaa3a4f11f0d`。正式界面在 `Properties` 页实际内联执行 `{{query (property type book)}}`，显示 `How to take smart notes` 和 `How to solve it`。原生桌面编辑加入试验标记，展开目标块同时移除原折叠属性。其他 10 个文件字节保持，源图谱处于只读映射，官方应用和隔离来宾退出 0。早期探针保留了选目录与未聚焦查询视口的失败，最终通过实际激活的视口读取结果。[发布包校验](../../.project-local/runs/be268a2d33/j3-logseq-files-desktop-download-r2-1202/artifacts/archive.json) · [原生查询和写入](../../.project-local/runs/be268a2d33/j3-logseq-files-desktop-stage-r13-1202/artifacts/return/native.json)
+
+保留候选 Core `58325dca` 及已核对的 Logseq 适配器在新隔离库实际导入该 11 文件回送，保留 21 个原生块 ID。保存的 v2 编辑文档及纯文本均可读回试验标记。第二个 Core 进程冷启动后查询仍命中 `logseq-27` 和 `logseq-28`，第三个进程重新导出，11 文件均与原生写回包逐字节一致。各 Core 进程正常退出。此回执覆盖已测试的 Files 图谱和简单属性查询，DB 图谱及通用查询语义保留各自验收。[回送、冷读与再导出](../../.project-local/runs/be268a2d33/j3-logseq-files-desktop-core-return-1202/artifacts/core-return.json)
+
+<a id="j5-openmaic-stock-archive-installed-20261202"></a>
+
+### 2026-12-02 OpenMAIC 原版课包的正式课堂导入与冷启（J5／X3／X4）
+
+正式第 07 页可选择含一页文字和一张 PNG 的 `.maic.zip`。确认后复用 Core 的归档任务，保存原 ZIP 并将课程候选固定到清单、图片、归档任务与源摘要。拒绝重复或缺失的归档成员，受支持图片由固定来源验证后按原位置及绘制顺序呈现。已有 JSON 导入继续沿原适配器。三项课包解析和两项受共用保存影响的 JSON 回归通过。提取共用媒体读取后，两项 PNG 和三项 MP4 回归通过。[课包和 JSON 定向回归](../../.project-local/runs/be268a2d33/j5-openmaic-archive-adapter-focused-1202/artifacts/execution.json) · [共用媒体读取回归](../../.project-local/runs/be268a2d33/j5-openmaic-stock-archive-shared-media-1202/artifacts/execution.json)
+
+当前 Windows 候选为 `50d5fd00 / 2bbacd7c / 41943052`。累计离线 ZIP 为 14,684,025 字节，SHA-256 `5a0201ef011664ff77ef676707f07d3e973bc074b4e7f6c3af289eaa1b4b2391`。只更新宿主，Core、归档 Worker 和其余后端成员沿用固定视频候选。前端业务变化集中在课包与场景模块，主入口业务字节经打包引用和导出别名归一化后相同。断网实装从实际文件控件选择原版导出包，选择时保持空库，显式保存后读到原 ZIP、清单和 PNG 三个精确原件。固定 WebView2 展示原文并实际解码 2×2 PNG 的全部四个像素。独立 Host/Core 冷启从已保存课程打开同一 v1，归档任务仍为一次，原件、正文、图片和顺序一致。两次宿主正常退出，模型调用为零。清装、更新、业务和回退退出码均为 0，回退前后的 10 个试验库文件逐字节一致，Sandbox 已关闭。[生产前端](../../.project-local/runs/be268a2d33/j5-openmaic-stock-archive-frontend-r2-1202/artifacts/execution.json) · [封包](../../.project-local/runs/be268a2d33/j5-openmaic-stock-archive-delta-1202/artifacts/package.json) · [Windows 原生导入与回退](../../.project-local/runs/be268a2d33/j5-openmaic-stock-zip-installed-1202/artifacts/qualification.json)
+
+本次原版课包导入范围为单页文字与一张 PNG。多媒体素材包、完整供体能力、其余承诺互通方向、真人学习效果和 Owner 验收仍待完成，V3 保持 `PARTIAL`。实体性能继续沿各自实测候选查阅。
+
+<a id="j6-stock-archive-physical-nvme-20261202"></a>
+
+### 2026-12-02 单 PNG 课包候选的物理冷启动和回退（J6）
+
+将 Windows 候选 `50d5fd00 / 2bbacd7c / 41943052` 的正式累计更新应用到项目内物理 NVMe 隔离程序树，核对 17,884 个基座程序文件，实际启动固定 WebView2 和认证 Core。冷启 1,251.559 ms 到达工作台，第二帧观测上界 1,331.401 ms，首次私有工作集 147,156,992 字节。Host 正常退出，正式回退后基座及借用的前序程序树逐字节恢复，物理安装登记一致。测量覆盖此候选的冷启动和更新回退。实体滚轮与两小时测量各自绑定对应候选。[物理生命周期](../../.project-local/runs/be268a2d33/j6-stock-archive-physical-delta-1202/artifacts/lifecycle.json) · [执行终态](../../.project-local/runs/be268a2d33/j6-stock-archive-physical-delta-1202/artifacts/execution.json)
+
+<a id="j3-zotero-native-bibliography-roundtrip-20261202"></a>
+
+### 2026-12-02 Zotero 固定书目的官方桌面回送（J3／X6）
+
+断网 Windows Sandbox 内的官方 Zotero Desktop 10.0.8 通过自带脚本入口调用真实书目导入、条目保存和 CSL JSON 导出。导入 AAOS 先前固定 v4 书目，在独立库将单条文献题名更新后导出。原作者、DOI、摘要及书目类型保持。Zotero 将引文 ID 改为本地条目 URI，将两个年份从数字写成字符串，并省略与 `title-short` 等值的重复 `shortTitle`。这些转换与预期题名编辑分别核对。应用和隔离环境正常退出。[官方桌面回执](../../.project-local/runs/be268a2d33/j3-zotero-native-bib-stage-r2-1202/artifacts/return/native-facts.json)
+
+随包 Core `41943052` 经现有适配器把发送书目和 Zotero 回送书目分别保存为独立来源与文档。冷启读回两份精确原件，按回送 v1 导出，原生回送的书目语义一致。两次 Core 正常退出。验收覆盖该条 CSL JSON 文献的原生持久化与回送，PDF 批注沿原回执，Library 同步和附件无变更。[回送、冷读和再导出](../../.project-local/runs/be268a2d33/j3-zotero-native-bib-core-r4-1202/artifacts/core-return.json)
+
+<a id="j3-siyuan-native-fixed-write-return-20261202"></a>
+
+### 2026-12-02 思源固定版本的官方内核编辑与回送（J3／X6）
+
+用已校验的思源 3.8.12 官方内核，在独立试验笔记本读取 AAOS 导出的固定 v2 笔记，通过原生 `block/updateBlock` 编辑一个普通段落，编辑前后均由原生 Kramdown 读取核对。原件继续保留，官方内核生成已编辑的后继副本。96 个原生块 ID、类型及顺序保持，除修改内容及更新时间外其余结构一致，链接的 1,589 字节 PNG 保持原字节。官方内核正常退出。[原生编辑回执](../../.project-local/runs/be268a2d33/j3-siyuan-native-write-r1-1202/artifacts/native-write.json)
+
+随包 Core `41943052` 及固定思源适配器在新试验工作区分别导入原 v2 副本和内核编辑后的笔记，形成独立来源与文档。两份导入文档在新库各为 v1。独立冷启读回对应原文、新段落和附件，然后分别导出，两个文件夹的原件与 PNG 均逐字节一致。两个 Core 正常退出。范围覆盖该固定笔记的单段编辑与回送，桌面界面和同步沿各自验收。[冷读与逐字节回送](../../.project-local/runs/be268a2d33/j3-siyuan-native-return-r1-1202/artifacts/core-return.json)
+
+<a id="j5-openmaic-stock-mixed-archive-installed-20261202"></a>
+
+### 2026-12-02 OpenMAIC 双场景课包、多媒体和冷启续学（J5／X3／X4／X7）
+
+既有第 07 页支持同一 `.maic.zip` 的多个静态场景及所支持的测验清单。固定本地 PNG 或 MP4 通过归档子来源核对，多个场景可复用同一来源。绘制使用原位置和顺序，`play_video` 只作用于本场景的固定视频，浏览器就绪后仍需手动播放。切节或退出解除当前播放资源，不记录成绩或掌握。课程位置沿既有保存机制处理。此前保存的单 PNG 课包保留原适配器及读回身份，同原件重选复用旧候选。定向解析 6 项通过，共用图片和视频播放器 5 项通过。[课包解析](../../.project-local/runs/be268a2d33/j5-openmaic-stock-mixed-parser-focused-1202/artifacts/execution.json) · [播放器回归](../../.project-local/runs/be268a2d33/j5-openmaic-stock-mixed-media-regression-1202/artifacts/execution.json)
+
+冻结的原版 OpenMAIC 1.3.0 导出器实际生成 6,257 字节课包，包含顺序 `0`、`2` 两节及自编的 PNG 与短 MP4。两个场景都指向同一张 86 字节 PNG，第二节有 2,053 字节 MP4 及指向该视频的原动作。使用随包 Core 排入真实归档任务，确认清单和两个媒体子原件的路径、类型、内容摘要、来源关系及独立冷启后原字节一致。[原版导出样本](../../.project-local/runs/be268a2d33/j5-openmaic-stock-mixed-export-r2-1202/artifacts/Fixed-local-PNG-and-MP4.maic.zip) · [Core 归档与冷读](../../.project-local/runs/be268a2d33/j5-openmaic-stock-mixed-core-1202/artifacts/stock-mixed-archive-core.json)
+
+最新 Windows 候选 `80fc693d / 2bbacd7c / 41943052` 的累计更新 ZIP 为 14,635,761 字节，SHA-256 `033739d0c68f03ff9c11847dba6cac9a42358cac96add88e5018e38577a8aae8`。后端逐字节沿用前序候选，前端业务差异集中于课件两模块，主入口只更新打包文件名引用。断网实装从正式文件控件导入，两个场景均展示同一来源的 2×2 PNG，保存第二节位置后实际手动播放并退出。独立 Host/Core 冷启回到顺序 2，视频保持暂停，手动播放才实际解码并到达结尾。课包和三个成员原件核对一致，归档任务仍为首轮。两次 Host 正常退出，模型调用为零，安装、更新、业务及回退均退出 0，12 个试验库文件字节保持，Sandbox 已关闭。[封包](../../.project-local/runs/be268a2d33/j5-openmaic-stock-mixed-delta-1202/artifacts/package.json) · [实装和回退](../../.project-local/runs/be268a2d33/j5-openmaic-stock-mixed-installed-1202/artifacts/qualification.json)
+
+原版课包实装验证覆盖双静态场景、共享 PNG 和明确手动播放的一段 MP4。生成视频清单、独立海报、其他媒体格式、互动课件与完整供体能力仍分项处理。其余承诺互通方向、真人学习效果和 Owner 验收仍待完成，V3 保持 `PARTIAL`。
+
+<a id="x8-mixed-candidate-native-restore-20261202"></a>
+
+### 2026-12-02 当前混合课包候选的四消费者独立恢复（J1／J6／X8）
+
+从累计包逐字节核对 Core `41943052` 及实际使用的启动依赖。新 Core 冷开封存的公共试验库，逐键核对资料与知识、研究、学习和 AI 的历史与当前关系、589 字节原件、固定锚及已保存真实回答。随后实际创建产品备份，以正式维护命令恢复到独立目录，六份 CAS、四消费者状态和原授权记录一致，旧授予按恢复代次封锁。原试验库不变。本轮未派发模型或联网检索。[当前 Core 冷读](../../.project-local/runs/be268a2d33/x8-current-cold-2bbacd7c-1202/artifacts/current-core-j1-x8.json) · [独立备份恢复和授予围栏](../../.project-local/runs/be268a2d33/x8-current-restore-2bbacd7c-1202/artifacts/current-core-x8-independent-restore.json)
+
+同一 `80fc693d / 2bbacd7c / 41943052` 实际清装、升级，带独立恢复库从正式 Windows 界面读取四个消费者。暖开核对历史与当前资料、固定的研究来源及学习状态和既有模型作答。两个独立 Host/Core 会话间冷读同一固定原件及关系，Host 正常退出。清装、更新、业务和回退退出 0，保留 10 个试验文件原字节。模型派发为零，已保存结果沿原模型运行回执。[Windows 四消费者和回退](../../.project-local/runs/be268a2d33/x8-installed-four-consumers-2bbacd7c-1202/artifacts/qualification.json)
+
+<a id="j3-anki-native-same-name-media-return-20261202"></a>
+
+### 2026-12-02 Anki 同名媒体替换的原生往返（J3／X6）
+
+锁定的官方 Anki 26.09.4 无界面引擎导入合成试验 APKG，在隔离集合里仅替换 `示意图.png` 的原字节并用实际引擎再导出。重开保持卡片 ID、笔记 GUID、文本、标签和原图片引用。随包 Core `41943052` 把两个 APKG 作为独立来源导入并冷开。同一卡片引用分别读回旧版 68 字节和新版 74 字节 PNG，两个包原件逐字节保持，两个 Core 会话退出 0。这次验收覆盖同名媒体替换及历史固定读取，Desktop 显示和集合同步沿各自回执。[实际 Anki 输出、Core 冷读及媒体对照](../../.project-local/runs/be268a2d33/j3-anki-native-media-return-r1-1202/artifacts/native-media-return.json)
+
+<a id="j5-openmaic-stock-slider-installed-20261202"></a>
+
+### 2026-12-02 OpenMAIC 原版滑块课包导入和互动续做（J5／X3／X4／X7）
+
+冻结的 OpenMAIC 1.3.0 原版导出器实际运行互动 HTML 内联和后处理，生成 3,637 字节 `.maic.zip`。独立样本包括第一节静态图片和顺序 `2` 的公开滑块实验。原实验 HTML 为 1,251 字节，SHA-256 `ea1caf198bab5cf3aeed7432a8b72d00209a5f2b3ea016bbb84de4ea20826767`。随包 Core 冷开验证课包、清单、PNG 及清单内 HTML 原字节。正式第 07 页按固定哈希识别该实验，复用已有原生滑块控件。供体 HTML 随原件保全，运行由原生控件承担。此前两版课包适配器沿原持久化结构读回。新实验的场景、当前值、上次绘制值和暂停状态随课程位置一次写入同一 Core 文档。定向解析 8 项和受影响的 2 项原生控件回归通过。已有课件位置测试补齐标准课件来源字段后通过，修正只涉及测试文件，封存生产成员未变。[原版导出](../../.project-local/runs/be268a2d33/j5-openmaic-stock-slider-export-1202/artifacts/stock-export-receipt.json) · [Core 归档与冷读](../../.project-local/runs/be268a2d33/j5-openmaic-stock-slider-core-1202/artifacts/stock-slider-archive-core.json) · [定向解析](../../.project-local/runs/be268a2d33/j5-openmaic-stock-slider-parser-focused-1202/artifacts/execution.json) · [共用控件回归](../../.project-local/runs/be268a2d33/j5-openmaic-slider-shared-position-regression-1202/logs/execution.log) · [旧课程位置修正后回归](../../.project-local/runs/be268a2d33/j5-openmaic-slider-legacy-position-regression-r2-1202/artifacts/execution.json)
+
+最新 Windows 候选为 `c8bdd92b / 2bbacd7c / 41943052`。累计离线包 14,684,958 字节，SHA-256 `3b3714261ff4947a1e3057f88b6e436c89a82a25d509020338e1dc1817c7b6c9`。后端与前序候选逐字节一致。前端生产差异集中在课件两模块，主入口只调整打包文件名引用。断网 Windows 实装从正式选择框导入，打开顺序 2 的滑块实验。实际键盘调到 8，暂停状态下绘制值保持 1。显式保存后读取位置与实验数据，再冷启独立 Host/Core，自动打开同一节并恢复 8／1 和暂停。明确点击绘制才更新为 8，已保存快照仍为 8／1，`learning_evidence` 保持 `NONE`。同一课包、清单和 PNG 逐字节读回，HTML 未变，归档任务只运行首轮，模型调用为零。两次宿主退出 0，清装、更新、业务和回退退出 0，10 个试验文件字节保持，Sandbox 已关闭。[封包](../../.project-local/runs/be268a2d33/j5-openmaic-stock-slider-delta-1202/artifacts/package.json) · [原生续做及回退](../../.project-local/runs/be268a2d33/j5-openmaic-stock-slider-installed-r2-1202/artifacts/qualification.json)
+
+首轮沙盒在应用更新阶段退出 1，尚未进入界面，原回执没有保留更新器错误输出。对同一 ZIP 的后继试验有独立 stdout、stderr 和退出码，正式应用退出 0、stderr 为空，原失败未复现。当前范围是这一已核对的原版交互实验。其他互动类型、生成媒体及海报、剩余承诺互通、真人学习效果和 Owner 验收仍待完成，V3 为 `PARTIAL`。[首轮失败终态](../../.project-local/runs/be268a2d33/j5-openmaic-stock-slider-installed-1202/artifacts/return/terminal.json) · [后继更新器回执](../../.project-local/runs/be268a2d33/j5-openmaic-stock-slider-installed-r2-1202/artifacts/return/apply-stdout.txt)
+
+<a id="j3-canvas-native-edge-label-return-20261202"></a>
+
+### 2026-12-02 JSON Canvas 连线标签的原生回送（J3／X6）
+
+隔离 Obsidian 1.13.7 桌面从 AAOS 固定五文件导出读取画布，通过原生 `CanvasEdge.setLabel` 与保存入口，只改写 `e-index-atomic` 的连线标签。节点、连线顺序、几何、两端挂接位置及配套文件保持一致。随包 Core `41943052` 导入回送原件和配套文件，冷读后再导出，画布语义一致，三个配套文件逐字节一致，遗漏数为零。Obsidian 与两次 Core 会话正常退出。[原生保存、Core 冷读及再导出](../../.project-local/runs/be268a2d33/j3-canvas-native-edge-return-r1-1202/artifacts/edge-return.json)
+
+### 2026-12-02 OpenMAIC 视频海报的原件保全（J5／X3／X4）
+
+OpenMAIC 1.3.0 原版导出器以本地试验 MP4 和 JPEG 生成带海报课包，清单保存原版生成配方和视频媒体引用。随包 Core `41943052` 冷启后保留索引内的 `media/asset-2.jpg` 和同视频文件名的 `media/asset-1.poster.jpg` 两条归档位置。两者共用同一 Source，均能读回同一份 260 字节 `image/jpeg`，MP4 和课包原件也逐字节一致。界面显示海报、旧课包回退策略和模型生成仍待各自验证。[原版课包](../../.project-local/runs/be268a2d33/j5-openmaic-stock-poster-export-r3-1202/artifacts/Generated-video-with-poster.maic.zip) · [Core 保全与冷读](../../.project-local/runs/be268a2d33/j5-openmaic-stock-poster-core-1202/artifacts/stock-poster-archive-core.json)
+
+<a id="j1-wav-default-word-alignment-installed-20261202"></a>
+
+### 2026-12-02 普通 WAV 阅读入口的逐词定位（J1／X6）
+
+普通 WAV 的手动整段和分段转写使用随包引擎的逐词对齐，后继分段沿用已冻结请求的选项。MP3 及其他格式保留原有请求参数，界面布局和按钮保持。三项定向回归、生产前端及 Windows 宿主构建通过。前端实际业务差异仅在主入口，其他生产模块归一化文件名引用后逐字节一致。[定向回归](../../.project-local/runs/be268a2d33/j1-wav-default-word-alignment-focused-1202/artifacts/execution.json) · [生产构建](../../.project-local/runs/be268a2d33/j1-wav-default-word-alignment-host-1202/artifacts/host.json)
+
+最新合格范围为 Windows 候选 `ececabd6 / 2bbacd7c / 41943052`，累计离线更新 ZIP 为 14,683,903 字节，SHA-256 `25066bef07664f067f48dda2dd1ac92ee57e7a09478a30e1800ccd7e84d5b74e`。后端与前序滑块候选逐字节一致。断网 Windows 实装通过正式文件控件导入既有 11.735 秒试验 WAV，从阅读页点击“执行真实语音转写”。随包 faster-whisper-base 实际完成首轮整段请求，Core 回执确认 `words:true`。四段时间为 0–1.940、2.440–5.000、5.660–7.420、8.400–10.700 秒。第四段在界面创建定位引用；独立 Host/Core 冷启后，同一原件、三份产物、四段时序及第四段引用均读回一致。两次宿主正常退出，清装、应用、业务和回退均退出 0，6 个试验文件逐字节保持。这次实装覆盖该录音的整段转写与定位，分段续跑沿定向测试，识别准确度和其他录音另验。[累计封包](../../.project-local/runs/be268a2d33/j1-wav-default-word-alignment-delta-r4-1202/artifacts/package.json) · [实装、冷读及回退](../../.project-local/runs/be268a2d33/j1-wav-ui-installed-r3-1202/artifacts/qualification.json)
+
+两次早期 Windows 探针均完成安装及回退，转写之前因选择器未匹配正式阅读按钮而停止。最终在相同 ZIP 上按可见按钮重验通过。[原探针终态](../../.project-local/runs/be268a2d33/j1-wav-ui-installed-r2-1202/artifacts/return/terminal.json)
+
+<a id="j3-joplin-notebook-move-20261202"></a>
+
+### 2026-12-02 Joplin 笔记本移动的原生回送（J3／X6）
+
+断网官方 Joplin Web 3.7.0 在隔离试验库用实际菜单把 Note 2 从子笔记本移到父笔记本，浏览器重开后读取到新归属，并实际导出 505,856 字节 JEX。随包 Core `41943052` 独立导入原包和回送包，冷启读回两种原件和各自归属。正文、固定笔记链接和图片保持，Joplin 重新分配的原生 ID 以新包内的关系核对。范围为官方 Web 的本次单笔记移动及 AAOS 读取，Desktop 和 AAOS 反向移动各自取证。[JEX 与 Core 冷读](../../.project-local/runs/be268a2d33/j3-joplin-notebook-core-1202/artifacts/joplin-notebook-move.json)
+
+<a id="j3-obsidian-bases-inline-genre-gap-20261202"></a>
+
+### 2026-12-02 Obsidian Bases 原位视图差异（J3／X6）
+
+官方 Obsidian 1.13.7 在隔离公开样本派生副本中，把 `Genre` 集合的 `Bass on Top` 行展示在 `Jazz.md` 指定的前后两段之间。随包 Core 冷开同源已验证工作库的副本，`Jazz` v1 保留原标记和反链，实际行可在独立保存的 `Genre · Jazz` 集合查询。阅读页原位绑定仍缺。当前可复用固定文档版本关系和集合读取，历史 v1 继续保留原标记。[Obsidian 原位 DOM](../../.project-local/runs/be268a2d33/j3-obsidian-genre-native-inline-1202/artifacts/native.json) · [同源 Core 冷读](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-core-r2-1202/artifacts/inline-core.json)
+
+<a id="j5-openmaic-stock-poster-installed-20261202"></a>
+
+### 2026-12-02 OpenMAIC 固定视频海报的双格式实装（J5／X3／X4）
+
+既有第 07 页在固定视频中优先使用归档内显式索引的 JPEG，可读取同时保留于归档内的精确同名旧格式海报。归档来源按实际成员路径核对，故相同的 JPEG 可以共用 Source，同时保留各自来源位置。延用原生播放器与手动播放，读取精确字节、媒体类型及摘要后，通过原生 `video.poster` 展示。原版生成配方留在原件中。三项定向解析、两项独立播放器检查以及生产构建通过。生产业务差异集中于课件模块，其他模块只更新资源文件名引用。[解析](../../.project-local/runs/be268a2d33/j5-openmaic-stock-poster-parser-focused-1202/artifacts/execution.json) · [宿主](../../.project-local/runs/be268a2d33/j5-openmaic-stock-poster-host-r2-1202/artifacts/host.json)
+
+Windows 候选 `18199fb9 / 2bbacd7c / 41943052` 的累计离线包为 14,672,752 字节，SHA-256 `d303c199739b0986cc5e3e4df98b20f507586bc3c854ca8eee4471f3d6473d4f`。断网实装通过正式文件控件导入两份原版课包。保存和冷启后仍分别选中 `media/asset-2.jpg` 与 `media/asset-1.poster.jpg`，暖冷四次均在 WebView2 实际解码同 SHA-256 的 96×64、260 字节 JPEG。视频起始均暂停，显式手动操作后播放到结束。归档首轮、课包和媒体原件、成员来源关系冷读一致。两个 Host 正常退出，安装、更新、验证和回退退出 0，19 个试验数据文件保持原字节，模型调用为零，Sandbox 已关闭。范围覆盖两份本地原版课包的静态海报和 MP4，供体模型生成、剩余互通方向及真人和 Owner 验收仍分项取证。[累计封包](../../.project-local/runs/be268a2d33/j5-openmaic-stock-poster-delta-1202/artifacts/package.json) · [原生双格式、冷读及回退](../../.project-local/runs/be268a2d33/j5-openmaic-stock-poster-installed-r1-1202/artifacts/qualification.json)
+
+首次宿主前测未过投影复核线，编译未启动。完成既有容量治理下的非删除复核，逐件重新核安装器、两个独立安装通过的累计包及回退回执，并登记固定检查点。计量仍为 `PARTIAL`，原始投影及归属差额继续保留。重新构建与封包的前测、投影、后测均无新增触发。[首轮容量](../../.project-local/runs/be268a2d33/j5-openmaic-stock-poster-host-1202/artifacts/portable-storage-receipt.json) · [非删除检查点复核](../../.project-local/runs/be268a2d33/j5-poster-host-retention-review-1202/artifacts/retention.json) · [封包容量](../../.project-local/runs/be268a2d33/j5-openmaic-stock-poster-delta-1202/artifacts/portable-storage-receipt.json)
+
+<a id="j3-obsidian-bases-inline-genre-installed-20261202"></a>
+
+### 2026-12-02 Obsidian Bases 固定 Genre 视图原位实装（J3／X6）
+
+在已保存 Vault 的 `project-base` 命令中显式添加 `--bind-context`，复用原 Base 限定解析、独立集合和 Core 预期版本保存。选中的 `Jazz.md` 从 v1 新建 v2，保存原位标记及集合 v1 的固定身份和摘要，同一命令重放读回 v2。资料阅读页在唯一原标记处自动用现有集合控件读取固定 `Genre` 视图。原笔记编辑仍可打开，旧版及无法核对位置时可读原文。适配器一项、阅读器两项定向测试通过。正式前端的内容差异只在主入口脚本，样式表逐字节一致。[适配器测试](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-adapter-focused-1202/artifacts/execution.json) · [阅读器测试](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-reader-focused-1202/artifacts/execution.json) · [宿主与资产](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-host-1202/artifacts/host.json)
+
+真实随包 Core `41943052` 读回官方公开样本派生库的同源 v1、v2 及唯一 `Bass on Top` 记录，独立冷开后再次核对，六个 Vault 导出文件逐字节一致，两次 Core 退出 0。Windows 候选为 `15756882 / c93d6bec / 41943052`，14,640,896 字节累计 ZIP SHA-256 `9e2035e9ec6ea32c76c200ab1e1a3412983d3ae71dc3de8b8864ac50195a2de5`。后端文件仅替换一份随包 Obsidian 适配器，Core 与前序逐字节一致。断网实装执行该适配器成功，保持精确 Jazz v2 及 Genre v1。[真实导入、冷开与导出](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-ui-seed-r2-1202/artifacts/obsidian-genre-inline-ui-seed.json) · [累计封包](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-delta-1202/artifacts/package.json) · [实装 CLI](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-installed-r1-1202/artifacts/return/obsidian-inline-installed-cli.json)
+
+同一 ZIP 的正式资料入口在暖态和独立冷态均自动把 `Bass on Top` 表格放在两段见证正文之间。原文可编辑，历史 v1 保留原始标记，固定行引用、两版关系及同源原件字节一致。两次 Host 正常退出，安装、应用、业务验证和回退均退出 0，10 个试验文件保持原字节。首轮实装 CLI 通过后，其试验 SQLite 会话元数据已变化，UI 探针在检查种子时停止。后继 UI 运行复用独立 CLI 回执，并从精确原种子启动。范围为这一已核验的 `Genre` 表格形态，其他 Bases 表达式及所有必备互通仍按各自证据验收。[原生 UI、冷读及回退](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-installed-r2-1202/artifacts/qualification.json) · [首轮终态](../../.project-local/runs/be268a2d33/j3-obsidian-genre-inline-installed-r1-1202/artifacts/return/terminal.json)
+
+### 2026-12-02 MCP 独立安装的成员缺口（J5）
+
+前序候选 `15756882 / c93d6bec / 41943052` 未包含现有 stdio 服务和固定 MCP SDK。该候选的实物清单与本地分发 RECORD 对照显示，18 个依赖分发可复用，需封装另 12 个分发和三个既有项目文件，初步共计 1,080 个文件、28,244,814 字节。以下实装新增了第四个项目文件作为独立启动器。既有仓库侧故障恢复回执继续有效。[安装成员差异](../../.project-local/probes/j5-mcp-sdk-closure-1202.json)
+
+<a id="j5-installed-mcp-and-physical-20261202"></a>
+
+### 2026-12-02 Windows 随包 MCP 的独立启动、读写与回退（J5／J6）
+
+Windows 累计候选为 `15756882 / 1895d70e / 41943052`，26,137,989 字节 ZIP SHA-256 `1b489633bc1a678739a4ab0c6c474aede1cceda5d770fe7ba25d40c0cc9c6e2c`。Host、Core 和前序程序成员保持原字节，清单登记 MCP stdio 入口及固定 SDK 1.30.0。新增 1,081 个文件、28,248,147 字节，依赖按已核验 RECORD 取字节并保留随附许可证。正式预构建运行时的 stager 可用 `--include-mcp` 纳入该功能。首次阶段因 donor 来自 uv 硬链接而被阻止，独立校验副本随后通过。更新包以已安装的 Obsidian 候选为直接前序，SDK staging 基础与该前序仅有已核验的 Obsidian 文件差异。[定向权限测试](../../.project-local/runs/be268a2d33/j5-mcp-installed-mode-focused-1202/artifacts/execution.json) · [stager 回执](../../.project-local/runs/be268a2d33/j5-mcp-installed-stage-r2-1202/artifacts/mcp-stage.json) · [累计封包](../../.project-local/runs/be268a2d33/j5-mcp-installed-delta-r3-1202/artifacts/package.json)
+
+外部 MCP 客户端的 stdio 命令可从已更新的后端目录配置如下。将最后一个参数换成已有 `archeaxis.sqlite` 的工作区目录，若 AAOS 正在使用同一库，先关闭该会话。启动器用现有 Core 启动和退出流程，凭证留在进程内，stdout 供 MCP 协议使用。显式附加 `--allow-task-receipts` 才启用机器任务回执写入。
+
+```powershell
+.\runtime\python.exe -I -B -X utf8 .\shared\mcp\scripts\mcp\launch_installed_mcp.py --data-root "<工作区绝对目录>"
+```
+
+断网 Windows Sandbox 实际清装及累计更新后，官方 SDK 客户端从随包入口列出默认三项读取工具，返回固定知识的资格记录。默认写入被拒绝，任务表不变。stdio EOF 后 launcher 正常退出且 Core 无残留。安装、更新、业务和回退退出 0，回退撤除全部 1,081 个新增文件，8 个独立试验文件保持原字节。同一包另在按清单逐件核验的独立运行目录显式启用机器任务回执，实际写入一次 `unmeasured`（HTTP 201），更换 launcher/Core 后用默认读取模式读回（HTTP 200），知识和人工审查表及 6 个 CAS 对象未变化，两次正常退出。第一轮该独立探针漏取 `rpds`，修正物料范围后通过，正式包无需改动。[断网实装](../../.project-local/runs/be268a2d33/j5-mcp-installed-native-r1-1202/artifacts/qualification.json) · [显式写入与冷读](../../.project-local/runs/be268a2d33/j5-mcp-opt-in-roundtrip-r2-1202/artifacts/mcp-sdk-opt-in.json)
+
+同一 ZIP 在物理 NVMe 隔离程序树正式应用，核 18,965 个文件。私有桌面冷启到认证工作台为 1,324.782 ms，两帧观察为 1,448.527 ms，首次私有工作集为 144,433,152 字节。应用、Host 和正式回退退出 0，撤除全部新文件，基座和借用程序树逐字节恢复，物理安装登记及用户输入桌面保持。容量前测、投影、后测均无新增触发。当前物理回执覆盖启动和首样，滚轮、长时间空闲、读屏等沿各自候选和后续取证。V3 整体保持 `PARTIAL`。[物理生命周期](../../.project-local/runs/be268a2d33/j6-mcp-physical-delta-1202/artifacts/lifecycle.json) · [执行终态](../../.project-local/runs/be268a2d33/j6-mcp-physical-delta-1202/artifacts/execution.json)
+
+<a id="j6-current-window-and-genre-nvda-20261202"></a>
+
+### 2026-12-02 同候选窗口适配、Genre 键盘与静默读屏（J6）
+
+对同一累计包 `15756882 / 1895d70e / 41943052`，在真实 1920×1080 单屏、DPI 120 的断网 Windows 来宾测量五个状态。默认普通窗为 1280×720 CSS px。两次非客户区可信拖边缩至 1060×616 和 640×480。实际最大化时原生客户区为 1920×991 物理像素，之后恢复 640×480 CSS px。逐张检查五张工作台截图，工作台与查找入口可见，页面横向溢出均为零，小窗正文可纵向滚动。安装、应用、窗口验证和回退退出 0，11 个试验文件原字节保持，回退移除全部 1,081 个新增成员。[窗口回执](../../.project-local/runs/be268a2d33/j6-mcp-exact-window-r1-1202/artifacts/qualification.json) · [五态测量](../../.project-local/runs/be268a2d33/j6-mcp-exact-window-r1-1202/artifacts/return/installed-owner-window.json)
+
+同一候选在正式资料入口打开 `Jazz`。用原生 Tab、Shift+Tab、Tab 到达并返回 Genre 固定行的「查看文档 v1」，聚焦样式为实线，宽度约 2 物理像素。NVDA 2026.3.1 使用已确认静音的来宾播放端点及内置 `silence`，语音日志在同一会话实际生成表格角色、五个字段标题及固定行 `Bass on Top`、`Paul Chambers`、`7`、`1957`、`Jazz`。Host、Core、NVDA 正常退出，安装、应用、验证和回退均退出 0，10 个试验文件原字节保持，来宾已关闭。首轮探针将 2 物理像素误设为 2 CSS 像素，第二轮附加扩展键的映射停止了探针，原语音与失败回执保留。第三轮保留实际键盘与读屏，正常退出通过。[键盘、语音与回退](../../.project-local/runs/be268a2d33/j3-genre-nvda-installed-r3-1202/artifacts/qualification.json) · [当前语音](../../.project-local/runs/be268a2d33/j3-genre-nvda-installed-r3-1202/artifacts/return/nvda-reverse-tab.log)
+
+首轮对同一原位区域的 axe-core 4.14.0 检查报告 0 违规、19 条通过，1 条对比度无法自动判定，涉及 6 个受背景伪元素影响的节点。另从原生截图对暗色表头、固定行值和后文独立取样，分别测得 8.117:1、15.018:1、15.018:1。这些测量只覆盖该截图样本，原自动未判定项保留。较早的物理滚轮和两小时测量继续绑定各自候选，整体 V3 仍为 `PARTIAL`。[自动检查](../../.project-local/runs/be268a2d33/j3-genre-nvda-installed-r1-1202/artifacts/return/axe-genre-section.json) · [截图像素测量](../../.project-local/runs/be268a2d33/j3-genre-raster-contrast-1202/artifacts/sampled-contrast.json)
+
+<a id="x7-h5p-two-external-observations-restored-20261202"></a>
+
+### 2026-12-02 H5P 同题双观察的正式备份与独立恢复（X7／X8）
+
+从包含同一 Berries 官方题目两次真实外部 `1/1` 观察的隔离库，使用随包 Core `41943052` 创建正式备份。维护命令退出 0，三个 CAS 原件恢复到独立库。冷启动核对同一知识版本、两次不同的作答、原始捕获、分数、来源锚点和 H5P 3.8.2 的续做参数，原种子保持。外部评分仍可读，两个 Core 记录保留 `not_scored`。正式学习、复习、活动和尝试均无新增。恢复代次变化后需重新授予。两个 Core 正常退出，本次沿用已封存的播放器回执和答案。[备份、恢复和冷读](../../.project-local/runs/be268a2d33/x7-h5p-two-observations-restore-1202/artifacts/h5p-two-external-results-independent-restore.json)
+
+### 2026-12-02 物理滚轮采样标准校正（J6）
+
+对前序隔离实体滚轮保留的原轨迹，复算每组 100 次可信系统滚轮及对应的 100 个输入序号。平滑滚动产生 606 次中间偏移回调，账本和对照的测量终点均为 5,000 CSS px，约 59.9998 和 59.9992 FPS。新版探针显式采集起始 `scrollTop`，分别计系统输入和中间回调。原历史比较器状态保留。这次使用封存数据核对评分，当前候选的最新滚轮实测另行执行。[计分和原轨迹身份](../../.project-local/runs/be268a2d33/j6-mcp-physical-wheel-scorer-r1-1202/artifacts/physical-wheel-score.json)
+
+
+<a id="j1-current-package-structured-cold-read-20261202"></a>
+
+### 2026-12-02 当前随包结构化路径与冷读（J1／X6）
+
+当前累计候选的 Core `41943052`、四个文本处理成员、解释器和 YAML 依赖均与清单 `1895d70e` 的摘要吻合。对四份试验原件实际执行正式文本作业。TSV 带引号的内嵌制表符定位于 `tsv!B2`，YAML 与 TOML 字符串分别定位于各自的 `/labels/note`，XML 的第二个同名节点定位于 `/root[1]/entry[2]`。两个进程正常退出，冷读核回四份原件、十二份派生产物及四条固定锚，所有锚均为 `CURRENT`。此次覆盖随包组件和字符串引用，沿用正式 Core 本地入口。未重跑 JSONL 或其他已过样本。[业务回执](../../.project-local/runs/be268a2d33/j1-current-structured-paths-1202/artifacts/structured-paths.json) · [执行回执](../../.project-local/runs/be268a2d33/j1-current-structured-paths-1202/artifacts/execution.json)
+
+<a id="j1-current-package-video-worker-binding-20261202"></a>
+
+### 2026-12-02 当前随包视频与视觉组件复用（J1／X1）
+
+当前清单 `1895d70e` 的五个视频解码和视觉路径成员，以及 328 个 PyAV 与 Pillow 的随包成员，与此前真实视觉调用和容器时间戳专项的适用证据吻合。前序实际取帧和回答保留各自运行身份。当前本机视觉模型就绪未得到确认，本次模型请求为零，当前 Core 的整条视频视觉链仍需联合验证。[组件摘要及本地探测](../../.project-local/runs/be268a2d33/j1-current-video-vision-path-pin-1202/artifacts/video-path-pin.json)
+
+同一候选与 H5P 两次外部观察备份恢复所用的六个运行成员逐件匹配。本次复用该独立恢复回执，H5P 外部评分和 Core 的 `not_scored` 状态各自保留。[成员等价回执](../../.project-local/runs/be268a2d33/x7-h5p-current-mcp-equivalence-1202/artifacts/h5p-member-equivalence.json)
+<a id="j3-canvas-native-move-return-20261202"></a>
+
+### 2026-12-02 Obsidian Canvas 节点移动与再导回（J3／X6）
+
+用原五文件试验导出，在隔离 Obsidian 1.13.7 通过原生节点移动将 `n-index` 从 `(-240,-120)` 移到 `(-80,-24)`。新原件除这一节点的两个坐标外语义保持，原试验导出和两个 Markdown、一个 PNG 字节保持。随包 Core `41943052` 实际导入、建立固定关系并冷启再导出，未遗漏依赖。第二次独立打开 Obsidian，实际读回同一坐标、尺寸和笔记标题绑定，两次 Core 与两次 Obsidian 正常退出。已验 Obsidian 原生移动与 AAOS 回送，AAOS 阅读页仍使用位置示意与既有文本节点编辑。[移动、冷读及原生重开回执](../../.project-local/runs/be268a2d33/j3-canvas-native-move-return-r1-1202/artifacts/node-move-return.json)
+<a id="j6-mcp-installed-live-draft-recovery-20261202"></a>
+
+### 2026-12-02 同候选实装故障后的工作草稿恢复（J6／X5）
+
+断网 Windows 实装同一候选 `15756882 / 1895d70e / 41943052`，故障前再次从 Core 读到已保存 v2，编辑内容仍在独立工作草稿。仅终止已核对父进程和路径的本次 Core，正式读者页在同一 Host 及 HWND 上于 23.543 ms 显示恢复状态，双帧观察上界 92.580 ms。近即时健康读到终止确认历时 2.771 ms。重连后既有自动保存提交唯一 v3，同窗再点一次保存未产生 v4。独立 Host、WebView 配置和 Core 冷开读回精确 v3，v1/v2 摘要核对一致，工作草稿已清。安装、应用、业务和正式回退全部退出 0，退去 1,081 个更新成员，11 个试验文件原字节保持，Sandbox 已关闭。早期探针先误把自动保存视为失败，其后因故障注入前探针耗时超过自动保存窗口触发保护断言。两次原回执均保存。[独立正式实装及回退](../../.project-local/runs/be268a2d33/j6-mcp-draft-reconnect-r3-1202/artifacts/qualification.json) · [操作与冷读回执](../../.project-local/runs/be268a2d33/j6-mcp-draft-reconnect-r3-1202/artifacts/return/installed-draft-reconnect.json)
+
+11.735 秒音视频联合试验原件已准备。它复用真实视觉样本的原 H.264 包和独立实装验证过的语音，压入同一容器。核对两个轨道及预期取样时间 0、3.911、7.822 秒；生成原件不派发模型。[样本与轨道回执](../../.project-local/runs/be268a2d33/j1-video-speech-combined-fixture-r2-1202/artifacts/fixture.json)
+<a id="j2-mcp-package-cold-public-evidence-20261202"></a>
+
+### 2026-12-02 当前候选冷读既有三类公开研究（J2）
+
+用当前包 `1895d70e` 中的 Core `41943052`、启动器与文本传输成员，冷开原三路公开研究库的副本。百科、社区与科研三路回执原值、六份原件和摘录、三条固定锚、v1 对比及既有工程接纳一致。便携包含六个对象，Markdown 与原实际检索导出逐字节一致。Core 退出 0，源库七件文件保持，本次外部请求为零。[同包 Core 冷读和导出](../../.project-local/runs/be268a2d33/j2-mcp-package-cold-research-1202/artifacts/j2-current-cold-research.json)
+<a id="j3-joplin-notebook-shadow-fixed-return-20261202"></a>
+
+### 2026-12-02 Joplin 固定版笔记归属回送验证（J3／X6）
+
+以准备中的适配器和当前随包 Core `41943052` 执行真实普通保存。固定 v2 将同源 Note 2 移到已存在的父笔记本，改所选原生记录的父 ID 和两项更新时间，其余五个 JEX 成员原字节保持。v1 重导等于原包，v3 正文和标签仍可走普通另存导出。断网官方 Joplin Web 3.7.0 实际导入 v2，重启后的归属仍为 `import test`。官方再导出后，经独立 Core 冷读归属和 Note 1 固定 v1 链接、照片，重导与官方返包逐字节一致。三个 Core 会话正常退出。原浏览器探针把按钮箭头计入名字，保留原失败，按暖冷两份实际无障碍名称和原生下载复核。实现和局部测试暂存忽略区，尚未应用到生产源码或封入交付包。[实际原生往返与 Core 冷读](../../.project-local/runs/be268a2d33/j3-joplin-notebook-shadow-return-1202/artifacts/joplin-shadow-roundtrip.json) · [待整合补丁](../../.project-local/probes/j3-joplin-notebook-writeback-1202.patch)
+<a id="j1-mcp-joint-video-partial-20261202"></a>
+
+### 2026-12-02 同候选真实视频、音轨及有限视觉（J1／X1）
+
+用当前清单 `1895d70e` 的 5,043 个已核对成员、Core `41943052` 和固定 11.735 秒 H.264/AAC 原件，实际执行单独的首轮作业和一次联合重试。随包 faster-whisper-base 保留四句完整语音，PyAV 取到 0、4000、7875 ms 三个容器 PTS。前三条时间锚冷启仍为 `CURRENT`。末条完整 cue 偏过容器结束 25 ms，Core 对该确切定位回绝 400，原语音及时间保留。首轮三帧视觉均失败，探针另误以为结构产物有 `engine` 字段，原作业已落盘，后续在 863,411 字节试验库副本复核结构和冷读，未重复推理。独立随包视觉组件在固定首帧实际完成红方块。联合作业重试同一模型在 0 和 7875 ms 完成红方块与绿三角的描述，中间帧仍失败；该固定中间帧单独同模型实际完成蓝圆描述。当前联合视觉结果明确为 `partial`，原始和重试回执均保存，未改全局模型配置。[首轮及探针失败](../../.project-local/runs/be268a2d33/j1-current-video-combined-real-1202/artifacts/video-joint-current.json) · [首轮冷读](../../.project-local/runs/be268a2d33/j1-current-video-combined-readback-r2-1202/artifacts/video-joint-readback.json) · [联合重试](../../.project-local/runs/be268a2d33/j1-current-video-combined-retry-real-1202/artifacts/video-joint-retry.json) · [中间帧实际单独调用](../../.project-local/runs/be268a2d33/j1-video-vision-middle-diagnostic-1202/artifacts/vision-response-diagnostic.json)
+<a id="j1-mcp-joint-video-observed-provider-20261202"></a>
+
+### 2026-12-02 同候选视频在本地观察路径联合作业通过（J1／X1）
+
+沿正式 Core 作业使用同一候选程序和试验 MP4。仅把本次进程的 OpenAI 兼容地址指向本机临时观察层，按三张固定图的 SHA 转发原请求给同一 LM Studio 模型，原响应返回正式 Worker。0、4000、7875 ms 的三次真实请求均 HTTP 200、模型身份一致、`finish_reason=stop`，分别实际回答红方块、蓝圆和绿三角。音轨解码、语音转写、三帧视觉返回与联合状态均为 `succeeded`，两次 Core 正常退出，独立冷读原件、三产物摘要和三条时间锚。末条语音同样保留原区间，25 ms 越界定位仍返回 400。正式直接连接的历史两次故障没有在观察路径复现，未确认原因，旧回执仍保留。没有修改程序、全局模型或端点配置，也未重封交付包。[真实模型响应与独立冷读](../../.project-local/runs/be268a2d33/j1-current-video-combined-retry-observation-1202/artifacts/video-provider-observation.json)
+<a id="j5-openmaic-stock-narration-custody-20261202"></a>
+
+### 2026-12-02 OpenMAIC 原版讲解录音的固定归档（J5／X3／X7）
+
+冻结的 OpenMAIC 1.3.0 TypeScript 导出器实际生成两页课包。第二页「固定讲解」的 `speech-1` 使用原生 `audioRef` 指向 2.2 秒 WAV。原声、manifest、媒体索引及原 ZIP 按摘要封存。当前累计候选的 Core `41943052` 与归档 Worker 执行一次正式归档任务，将该路径登记为固定 `audio/wav` 子源。首轮探针误以为供体保留输入场景 ID，并在读完原件及两个子源后退出。更正为供体真实场景标题和顺序，在试验库小副本复用原任务独立冷读，核对原 ZIP、固定成员、音轨字节和讲解动作；没有重跑归档或派发模型。课堂播放与冷启续做另待新前端实装。[原版导出](../../.project-local/runs/be268a2d33/j5-openmaic-stock-narration-export-1202/artifacts/stock-export-receipt.json) · [同候选 Core 原件与冷读](../../.project-local/runs/be268a2d33/j5-openmaic-stock-narration-core-cold-r2-1202/artifacts/stock-narration-core.json)
+<a id="j5-openmaic-stock-narration-with-image-draft-20261202"></a>
+
+### 2026-12-02 原版讲解与插图同页的组合验证（J5／X3／X7）
+
+供体原版导出器额外生成含插图和讲解的正式组合样本。两页引用同一张 2×2 PNG，第二页还包含同一个 2.2 秒 WAV 和固定讲解动作。当前 Core 实际入库后，两个独立会话按原生成员路径验证原包、索引、PNG 与 WAV，全部原字节保持。待整合前端补丁复用已有插图或 MP4 投影及固定素材链，在对应页增加原生音频播放。影子前端类型检查、6 项定向及额外 1 项双目录与固定来源绑定验证通过。现阶段已验真实原件、Core 冷读和影子前端，Windows 正常播放和冷启的实装探针已离线就绪。[组合原版导出](../../.project-local/runs/be268a2d33/j5-openmaic-narration-visual-export-1202/artifacts/stock-export-receipt.json) · [同候选 Core](../../.project-local/runs/be268a2d33/j5-openmaic-narration-visual-core-1202/artifacts/narration-visual-core.json) · [前端定向](../../.project-local/runs/be268a2d33/j5-openmaic-narration-visual-focused-1202/artifacts/execution.json) · [固定成员绑定](../../.project-local/runs/be268a2d33/j5-openmaic-narration-visual-binding-focused-1202/artifacts/execution.json) · [待整合补丁](../../.project-local/probes/j5-openmaic-narration-visual-1202.patch)
+<a id="j5-deeptutor-fixed-retry-core-draft-20261202"></a>
+
+### 2026-12-02 DeepTutor 固定错题的第二次作答（J5／X7）
+
+当前随包 Core `41943052` 对官方公开题库的一道固定题，仅导入一次。沿同一材料、题目版本及活动，第一次选 C 判错，第二次选 A、B 判对；两条作答和事件各有身份，关闭重开全部读回。未召回模型，掌握度为 `not_established`。待整合前端补丁在确认已评分错题后显示「复练这道错题」。新作答已从 Core 读到才清选择，保留旧结果。影子类型检查与丢失回包、重开仅查原请求的定向测试通过，正式安装态另验。[同包 Core 暖冷实测](../../.project-local/runs/be268a2d33/j5-deeptutor-fixed-retry-core-r3-1202/artifacts/fixed-retry-core.json) · [待整合复练补丁](../../.project-local/probes/j5-deeptutor-fixed-retry-draft-1202/deep-tutor-fixed-retry.patch)
+
+视频组件的失败分类补丁另经 20 项定向测试确认，仅增加安全固定分类和适用 HTTP 状态，保持每帧请求次数、原时限、ASR 及部分结果语义。它并未在观察路径找到先前直连故障的根因。[待整合分类补丁](../../.project-local/probes/j1-video-caption-error-classification-1202.patch)
+<a id="j1-html-snapshot-anchor-ownership-20261202"></a>
+
+### 2026-12-02 普通 HTML 快照中的标题与链接归属（J1／X6）
+
+用当前封存的 Core 和 HTML worker 实测两处问题。嵌套链接只读到第一段文字，空链接误取链接结束后的普通正文。修复后用同一正式 Core 和相同的传输层运行影子 worker，正确读回网页标题、两条链接的原标签和原地址。两个 Core 会话正常退出，独立冷读三份产物及原件，正文固定引用仍为 `CURRENT`。同一补丁在正常阅读面板显示快照标题和不激活的链接地址，既有回执可看地址，旧标签标为未核对。影子类型检查与两项定向界面回归通过，正式安装态仍待验。[旧版复现](../../.project-local/runs/be268a2d33/j1-html-snapshot-baseline-r2-1202/artifacts/html-snapshot.json) · [修复后实际转换和冷读](../../.project-local/runs/be268a2d33/j1-html-snapshot-fixed-shadow-1202/artifacts/html-snapshot.json) · [待整合补丁](../../.project-local/probes/j1-html-snapshot-draft-1202/html-snapshot.patch)
+
+<a id="v3-combined-successor-shadow-20261202"></a>
+
+### 2026-12-02 联合后继候选的隔离构建与更新成员核对
+
+把 OpenMAIC 讲解、DeepTutor 复练和 HTML 快照补丁叠入同一隔离前端。使用正式构建入口同样的相对资源基址，在内存生成 36 个资源，三个正式入口可在对应产物中定位，四份 CSS 与上一已验宿主逐字节一致。早期影子构建的配置漏传相对基址，留原结果，最终配置补齐后重验。同一批后端以现行 MCP 累计包为底，实际在内存按正式更新逻辑重封并回读。只有 Joplin 适配器、视频处理、视觉处理和 HTML 四个运行文件变化，Core 与 MCP 清单保持原身份。预计清单 `dad5597a` 属于影子重封回执，尚未交付新安装包。讲解与复练的单次安装、独立业务库和回退探针已离线就绪。[联合构建](../../.project-local/runs/be268a2d33/j5-combined-learning-bundle-final-shadow-1202/artifacts/combined-learning-build.json) · [CSS 字节核对](../../.project-local/runs/be268a2d33/j5-combined-learning-bundle-final-shadow-1202/artifacts/styles-comparison.json) · [后端重封回读](../../.project-local/runs/be268a2d33/j5-combined-backend-repack-html-preflight-1202/artifacts/combined-backend-preflight.json) · [Windows 探针准备](../../.project-local/runs/be268a2d33/j5-openmaic-stock-narration-installed-with-deeptutor-check-1202/artifacts/qualification.json)
+
+<a id="j6-interrupted-idle-formal-recovery-20261202"></a>
+
+### 2026-12-02 物理长测中断与隔离程序树恢复（J6）
+
+本轮累计候选在私有桌面记录 87 个有效样本，最后一次为 5,160 秒。其后原监督进程、Host 与 Core 均退出，原运行没有正常生成终态，原因尚未确认。恢复前核对进程身份和路径、当前实物、更新器与原正式回退包。正式回退退出 0，撤去 1,081 个 MCP 更新成员，核对安装基座并将借用隔离树恢复为原有全部字节。恢复期间物理安装登记一致。两小时资格及滚轮实测仍未完成。[正式恢复](../../.project-local/runs/be268a2d33/j6-mcp-interrupted-recovery-r3-1202/artifacts/interrupted-idle-recovery.json) · [保留的原始采样](../../.project-local/runs/be268a2d33/j6-mcp-physical-idle-r3-120min-1202/artifacts/physical-idle-samples.json)
+
+恢复后，已将 HTML 快照、DeepTutor 错题复练、Joplin 笔记簿回送和视频错误分类四项互不重叠的已验证补丁合入当前源码。该合入未更新安装包。另用原版 OpenMAIC 导出器生成两页各一段不同录音、共用一张插图的课包。当前 Core 暖冷两次按清单核对两段 WAV、PNG 和两个讲解动作，原件字节一致，影子多页播放仍单独取证。[原版双讲解和当前 Core 冷读](../../.project-local/runs/be268a2d33/j5-openmaic-two-narrations-core-1202/artifacts/two-narrations-core.json)
+
+<a id="v3-combined-candidate-local-install-20261202"></a>
+
+### 2026-12-02 联合候选同次安装、独立冷读与正式回退（J1／J3／J5／J6）
+
+正式前端与 Windows Host 构建通过。Host `3c768e12`、运行清单 `dad5597a`、Core `41943052` 的累计 ZIP 为 26,208,403 字节，SHA-256 为 `ba3f85122de68c849668e54b07bf93f38fa56a009281e0902c1fb813d355ebbf`。四份 CSS 与前序逐字节一致，后端变化限于 Joplin、视频、视觉和 HTML 四个运行文件。正式更新器的正反向重建均检查了原字节。[生产前端](../../.project-local/runs/be268a2d33/j5-combined-learning-frontend-1202/artifacts/execution.json) · [生产 Host](../../.project-local/runs/be268a2d33/j5-combined-learning-host-1202/artifacts/host.json) · [累计包](../../.project-local/runs/be268a2d33/j5-combined-learning-delta-1202/artifacts/package.json)
+
+断网 Windows Sandbox 从单 EXE 清装及一次应用累计包，并在同一次安装内用三个独立试验库验收。OpenMAIC 原版两页显示同一实际解码 PNG，2.2 秒及 3 秒讲解绑定各自固定 WAV。切页释放前页音频，第二页实际手动播放至结束，独立冷开第二页从 0 秒暂停。DeepTutor 同一固定题第一次选 C 判错，第二次选 A、B 判对，两条作答均独立冷读。HTML 从正式导入入口处理，冷开仍读回标题、两条完整链接标签及地址和固定正文锚点，地址不自动打开。清装、更新、业务和回退退出 0，撤去 1,081 个更新成员，24 个试验文件回退前后原字节一致，Sandbox 已关闭。首轮探针误用 CSP 禁止的 `fetch(blob:)`，保留失败及正常回退。复验探针记录播放器创建媒体地址时提交的 Blob，逐字核对后再验证实际解码和播放，产品的安全策略保持。[联合实装回执](../../.project-local/runs/be268a2d33/j5-openmaic-stock-narration-installed-v6-full-r2-1202/artifacts/qualification.json) · [首次探针失败](../../.project-local/runs/be268a2d33/j5-openmaic-stock-narration-installed-v6-full-1202/artifacts/return/terminal.json)
+
+按累计包目标清单核对 18,960 个成员的字节身份，使用其 Python、正式 `exchange joplin export` 与 Core 运行四次独立冷会话，均正常退出。固定 v1 与原包原字节一致，v2 仅改父笔记簿 ID 和两项更新时间，其余五个成员原字节保持。v3 正文与标签仍可回送。先前官方 Joplin Web 3.7.0 的实际返包经正式入口原字节重导。这次复用了原生客户端证据。首轮隔离运行环境漏取包内 `markdown_it`，补齐包内依赖后通过。[随包命令与冷读](../../.project-local/runs/be268a2d33/j3-joplin-combined-formal-r2-1202/artifacts/joplin-formal-cold.json)
+
+实体测试前按旧基线复核实际净增 1,845,934,118 字节，滚轮投影净增 2,227,615,782 字节触发容量复核。核对需要保留的安装器、新旧累计包、旧物理中断的逆向包及恢复证据和新候选 Windows 回执，未移动或删除。登记实测 127,206,647,573 可读字节为检查点，仍有相同的 674 项计量异常和 43 项布局例外。实体冷启动、滚轮和新两小时终态分别验收。[非删除容量复核](../../.project-local/runs/be268a2d33/j6-combined-physical-retention-review-1202/artifacts/wheel-retention-review.json)
+
+
+<a id="v3-combined-candidate-local-closure-20261202"></a>
+
+### 2026-12-02 联合候选研究、模型、四消费者与实体可靠性验收
+
+**研究与互通。** 本轮同一 `dad5597a / 41943052` 从正式公开检索入口发送一个公开查询，由 Wikipedia、Academia Stack Exchange 和 OpenAlex 各取得一条真实结果。三方响应、选中原件和固定锚点离线冷开一致，两次 Core 正常退出。比较、冲突、人工工程接纳、六原件打包和 Markdown 沿既有实测，核本轮 Core、启动器、Python、配置和文本传输五个消费成员与最近一次冷读逐字匹配。Logseq Files 用随包正式命令重查保存的九页图谱，返回 `Properties.md` v2 的两条固定块、原件及内容摘要，与官方实测结果一致，原 SQLite、WAL 和 CAS 字节保持。GUI 的完整 Logseq 渲染仍按兼容矩阵的范围解释。[本轮三类真实公开检索](../../.project-local/runs/be268a2d33/j2-combined-actual-public-1202/artifacts/current-j2-public.json) · [研究冷读等价](../../.project-local/runs/be268a2d33/j2-combined-cold-equivalence-1202/artifacts/j2-cold-equivalence.json) · [Logseq 随包冷查](../../.project-local/runs/be268a2d33/j3-logseq-combined-query-r1-1202/artifacts/logseq-cold-query.json)
+
+**本地真实模型与云端接口。** 当前 Core 拒绝恢复前的旧授予。对固定试验知识重新显式授权，经过随包 LM Studio SDK 向同一已登记 `aaos-fast-4b / qwen3.5-4b` 派发一次真实本地推理，两项预先固定的判断均与预期一致。两次 Core 正常退出，独立冷读新旧答案和授予，原夹具字节保持。首轮使用项目 Python 被随包解释器断言拦截，派发为零。另用当前 Core、文本传输、云适配器及断网替身完成 34 项 HTTP 检查，传输中断不发布、同 ID 重提不重复派发、普通 v2 可保存、恢复固定 v1 所需新确认和授权、冷开读回均通过。外发、真实凭据及真实云推理为零，真实云推理仍按首版决定延期。[真实本地推理和冷读](../../.project-local/runs/be268a2d33/j4-current-combined-local-4b-real-r2-1202/artifacts/current-regrant.json) · [云端接口离线验收](../../.project-local/runs/be268a2d33/j4-current-combined-cloud-offline-1202/artifacts/cloud-interface/receipt.json)
+
+**四消费者。** 同一 `3c768e12 / dad5597a / 41943052` 在断网 Windows 隔离清装、升级、冷启。一次独立 Host/Core 冷开实际读取资料与知识、研究、学习和 AI 四端，核对历史及当前知识版本、既有研究 v2、固定原件和锚点、课程及复习状态和已保存真实回答。本轮该场景模型调用为零。安装、应用、业务及回退退出 0，撤去 1,081 个更新成员，10 个试验数据文件与独立种子原字节保持，Sandbox 关闭。备份恢复沿同一 Core 和运行成员已有独立回执。[本轮 Windows 四消费者](../../.project-local/runs/be268a2d33/x8-combined-one-cold-execute-r1-1202/artifacts/qualification.json) · [独立备份恢复](../../.project-local/runs/be268a2d33/x8-current-restore-2bbacd7c-1202/artifacts/current-core-x8-independent-restore.json)
+
+**实体运行。** 正式累计更新应用于同一借用的隔离 NVMe 程序树。实际冷启动 1,297.335 ms 打开已认证工作台，1,373.636 ms 完成双帧观察，满足 5 秒门槛。独立私有桌面持续空闲 7,201.168 秒，121 个有效样本，私有工作集峰值 145,174,528 字节，低于 400,000,000 字节门槛。实体 60 Hz 设备上，10,000 行账本首次显示 43.9 ms，100 次实际可信滚轮输入下平均约 60.00 FPS，稳定在 5,000 CSS 像素，匹配对照约 60.00 FPS。原轮测外层误将 Python 的整数键与落盘 JSON 的字符串键直接比较，保留该次原失败。用独立进程复算原始录制，按同一 JSON 表示严格相等，未重发输入。三次正式回退均恢复原隔离树和登记，滚轮结束恢复默认输入桌面。首轮长测的遗留来宾步骤断言在应用前停止，本次修正后完整采满。[实体冷启动](../../.project-local/runs/be268a2d33/j6-mcp-physical-combined-cold-1202/artifacts/lifecycle.json) · [两小时实体长测](../../.project-local/runs/be268a2d33/j6-mcp-physical-combined-idle-120min-r2-1202/artifacts/lifecycle.json) · [实体滚轮独立复算](../../.project-local/runs/be268a2d33/j6-combined-wheel-readback-r2-1202/artifacts/physical-wheel-revalidated.json)
+
+V3 保持 `PARTIAL`。本地正式候选完成上述范围的工程验收。独立真人学习效果与 Owner 接受仍待取证。视频直连的间歇失败原因未确认，观察路径的三帧真实成功和正式直连的部分结果均保留。原转写末句超出容器 25 ms，Core 拒绝定位，保留原文及范围。提示改进仅在独立影子中通过定向验证，尚未封入候选。云端真实推理按首版决定延期。本轮 CI、发布与日常安装替换未执行。[既有视频观察回执](../../.project-local/runs/be268a2d33/j1-current-video-combined-retry-observation-1202/artifacts/video-provider-observation.json) · [越界提示影子补丁](../../.project-local/probes/j1-video-tail-cue-draft-1202/j1-video-tail-cue-1202.patch)
+
+
+<a id="v3-transcript-envelope-and-linked-retest-20261202"></a>
+
+### 2026-12-02 真实视频转写回执、直连诊断及 J4 关联复测
+
+**视频转写。** 首次后继包 `85eaaed6 / dad5597a` 的隔离清装和正式更新通过。正常视频阅读页读到原件及成功作业后，在转写表显示前停止。真实视频损失回执将 ASR 的 400 ms 容差写在 `params.asr.params`，前端按音频 Worker 的结构读取，导致容差被当作零，合法片段和越界末句一起被拒。首轮 Sandbox 正式回退退出 0，撤去 1,081 个更新成员，保全九个试验数据文件和原种子。[首轮正式安装及实际读取失败](../../.project-local/runs/be268a2d33/j1-video-tail-cue-installed-execute-r1-1202/artifacts/qualification.json)
+
+修复后的生产读者从已核摘要的视频回执读取声明容差，保留旧回执兼容路径。原样显示 `8.560–11.760` 秒文字和超出容器 25 ms 的原因，允许定位到有效起点，越界段不发起固定引用。Core 的时长范围约束照常生效。使用真实回执结构的定向回归共 12 项通过。正式前端构建及 Windows Host `bef23fe9` 已通过。新累计包 SHA-256 `ec27b22941b725678b792beed71ef275514f8e4663353208f46fc34cbd5ba6e7`，26,180,627 字节。仅前端入口正文变更，样式表一致，清单、Core 和后台归档分别沿 `dad5597a`、`41943052` 和本地已验的相同字节。正反差分及更新器计划核验通过。此精确包的隔离来宾业务验证仍待运行。[12 项定向测试](../../.project-local/runs/be268a2d33/j1-video-tail-cue-production-focused-r2-1202/artifacts/execution.json) · [Windows Host](../../.project-local/runs/be268a2d33/j1-video-tail-cue-host-r3-1202/artifacts/host.json) · [修正版累计包](../../.project-local/runs/be268a2d33/j1-video-tail-cue-delta-r2-1202/artifacts/package.json)
+
+宿主续建曾在装配前触发容量复核。复核记录 129,636,256,445 可读字节，净增 2,429,608,872 字节和 64 MiB 构建投影，计量异常和布局例外集合保持一致。核对安装器、累计包、刚完成的回退和实体运行证据后登记实测检查点，未移动文件或删除。新宿主与封包各自容量前后复核无新增触发。[容量保留复核](../../.project-local/runs/be268a2d33/j1-video-tail-cue-r2-retention-1202/artifacts/retention.json)
+
+**视觉直连。** 同一正式后端 `dad5597a` 用同一原视频执行一次正式本地直连。首帧报告 `transport_timeout`，其余两帧成功，音轨、原转写、三产物及锚点独立冷读成功。原回执顶层的旧包身份属于前置保全，实际运行包与 SQLite 持久化内容已独立核对。隔离试验把首帧等待上限加到 45 秒，首帧约 13.6 秒即成功，同一固定中间帧仍收到 HTTP 400，联合作业依然 2/3。该试验外层因主源码同时修复视频回执读取而为 `INVALIDATED`，仅引用其独立冷读复核的诊断事实。延长等待的收益和供应端拒绝原因均未证实，试验补丁未合入。[正式直连](../../.project-local/runs/be268a2d33/j1-current-video-combined-retry-v3/artifacts/video-joint-current-direct.json) · [实际成员身份勘误](../../.project-local/runs/be268a2d33/j1-video-direct-binding-correction-1202/artifacts/runtime-binding-correction.json) · [影子诊断](../../.project-local/runs/be268a2d33/j1-current-video-combined-retry-v45/artifacts/video-joint-current-direct.json)
+
+**J4 关联纠错与独立复测。** 在独立合成档案试验库用当前随包 Core `41943052`、正式 SDK 和已登记 `qwen3.5-4b` 重放之前确认的 C 个案纠错，产生与原答案关联的新纠错，审核采用受该个案约束的知识后继，再按预先固定的标准实际派发一次关联复测。原答 5/6 保留，独立评分的新答为 6/6。另一次 Core 冷读核对原件、新旧答案、纠错历史、后继知识、授予和独立评分，两次 Core 正常退出，原有试验种子字节一致。结论限该合成用例。V3 仍为 `PARTIAL`，真实学习效果和 Owner 验收待证。[实际纠错、复测、评分及冷读](../../.project-local/runs/be268a2d33/j4-current-linked-correction-dispatch-r1-1202/artifacts/j4-correction-retest.json)

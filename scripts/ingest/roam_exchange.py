@@ -22,11 +22,14 @@ MAX_DEPTH = 32
 MAX_REF_ROWS = 400
 MAX_REFS = 1000
 UID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
+DIRECT_REFERENCE = re.compile(r"\(\(([A-Za-z0-9_-]{1,128})\)\)")
+REFERENCE_ARRAYS = (("refs", "uid"), (":block/refs", ":block/uid"))
 PLAIN_SYNTAX = frozenset("[]{}()#*_^\\`~<>$\r\n")
 LOSSES = (
     "Roam syntax and outline order are kept. AAOS does not execute Roam queries, embeds or macros.",
     "The relation graph binds only the explicit native UID reference arrays in the supplied JSON.",
-    "Return copies can change plain single-line block text without native references. Other fields and pages remain as in the source, including native timestamps.",
+    "Return copies can change plain single-line block text or retarget a standalone direct block reference "
+    "whose text and native UID arrays agree. Other fields and pages stay as in the source, including native timestamps.",
     "Attachment URLs remain in the source. This adapter does not fetch attachments or connect to a live Roam graph.",
 )
 
@@ -51,7 +54,7 @@ def uid(value):
 def native_refs(node):
     """Use the native arrays, which can both represent the same source references."""
     refs = []
-    for name, key in (("refs", "uid"), (":block/refs", ":block/uid")):
+    for name, key in REFERENCE_ARRAYS:
         if name not in node:
             continue
         items = node[name]
@@ -189,8 +192,23 @@ def plain_text(text):
     return bool(text.strip()) and "::" not in text and not PLAIN_SYNTAX.intersection(text)
 
 
-def edited_payload(snapshot, original, entries):
-    """Only a literal string in a plain, reference-free block may change."""
+def direct_retarget(native, text, targets):
+    before = DIRECT_REFERENCE.fullmatch(native["string"])
+    after = DIRECT_REFERENCE.fullmatch(text)
+    if not before or not after or targets is None:
+        return None
+    former, target = before[1], after[1]
+    if (target == native["uid"] or former not in targets or target not in targets
+            or targets[former][1] is None or targets[target][1] is None):
+        return None
+    arrays = [(name, key) for name, key in REFERENCE_ARRAYS if name in native]
+    if not arrays or any(native[name] != [{key: former}] for name, key in arrays):
+        return None
+    return target
+
+
+def edited_payload(snapshot, original, entries, targets=None):
+    """Plan ordinary text edits and retargeting of standalone direct block references."""
     editor = deepcopy(snapshot)
     expected = original["content"]
     if not isinstance(editor.get("content"), list) or len(editor["content"]) != len(expected):
@@ -203,10 +221,12 @@ def edited_payload(snapshot, original, entries):
         if not isinstance(new_content, list) or len(new_content) != 1 or not isinstance(new_content[0], dict):
             raise ValueError("Roam writeback supports one plain text node per edited block")
         text = new_content[0].get("text")
-        if (not isinstance(text, str) or new_content != [{"type": "text", "text": text}]
-                or not plain_text(text) or not plain_text(native["string"]) or native_refs(native)):
+        if not isinstance(text, str) or new_content != [{"type": "text", "text": text}]:
+            raise ValueError("Roam writeback supports one plain text node per edited block")
+        target = direct_retarget(native, text, targets)
+        if target is None and (not plain_text(text) or not plain_text(native["string"]) or native_refs(native)):
             raise ValueError("Roam writeback supports only plain single-line text without native references")
-        changed.append((native, text))
+        changed.append((native, text, target))
         block["content"] = baseline["content"]
     if editor != original:
         raise ValueError("Roam writeback keeps the imported block IDs and structural metadata")
@@ -223,16 +243,20 @@ def export_graph(call, document_id, version, output):
     if any(first[key] != selected[key] for key in ("title", "source_id", "source_revision")):
         raise ValueError("Roam writeback keeps the imported page title and source")
     raw = original_bytes(call, first["source_id"], first["source_revision"])
-    graph, entries, _, _ = parse_graph(raw)
+    graph, entries, targets, _ = parse_graph(raw)
     page = next((item for item in graph if item["uid"] == marker.get("page_uid")), None)
     if page is None:
         raise ValueError("the saved Roam UID does not identify a page in the source")
     source_editor = editor_for(page, entries[page["uid"]], first["source_revision"])
     if first["title"] != page["title"] or first["editor_json"] != source_editor:
         raise ValueError("the initial page does not match its pinned Roam graph source")
-    changed = edited_payload(selected["editor_json"], source_editor, entries[page["uid"]])
-    for node, text in changed:
+    changed = edited_payload(selected["editor_json"], source_editor, entries[page["uid"]], targets)
+    for node, text, target in changed:
         node["string"] = text
+        if target is not None:
+            for name, key in REFERENCE_ARRAYS:
+                if name in node:
+                    node[name][0][key] = target
     if changed:
         raw = encode(graph, indent=2) + b"\n"
         parse_graph(raw)
@@ -244,7 +268,7 @@ def export_graph(call, document_id, version, output):
             output.unlink(missing_ok=True)
             raise
     return {"schema": SCHEMA, "page_uid": page["uid"], "document_id": document_id, "version": version,
-            "sha256": digest(raw), "changed_block_uids": [node["uid"] for node, _ in changed], "losses": LOSSES}
+            "sha256": digest(raw), "changed_block_uids": [node["uid"] for node, _, _ in changed], "losses": LOSSES}
 
 
 def main(argv=None, *, session=None):

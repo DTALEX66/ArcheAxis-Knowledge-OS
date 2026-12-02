@@ -53,7 +53,7 @@ def read_one(path):
     return raw
 
 
-def parse_xhtml(raw, expected_bytes):
+def parse_xhtml(raw, expected_bytes, *, embedded_positions=None):
     if not 0 < len(raw) <= MAX_XHTML:
         raise ValueError("OneNote XHTML projection is empty or exceeds 2 MiB")
     root = ElementTree.fromstring(raw)
@@ -71,7 +71,14 @@ def parse_xhtml(raw, expected_bytes):
     if body is None or (body.text or "").strip():
         raise ValueError("Tika OneNote output is not a supported section paragraph stream")
     paragraphs = []
+    markers = []
     for element in body:
+        if (element.tag == XHTML + "div" and element.attrib == {"class": "embedded"}
+                and not len(element) and not (element.text or "").strip() and not (element.tail or "").strip()):
+            markers.append(len(paragraphs))
+            if len(markers) > MAX_PARAGRAPHS:
+                raise ValueError("Tika OneNote section exceeds the embedded marker budget")
+            continue
         if element.tag != XHTML + "p" or len(element) or (element.tail or "").strip():
             raise ValueError("Tika OneNote output contains content outside plain paragraphs")
         value = element.text or ""
@@ -84,6 +91,8 @@ def parse_xhtml(raw, expected_bytes):
         value = meta.get("onenote:" + name, [])
         if len(value) == 1 and re.fullmatch(r"0x[0-9a-f]{1,16}", value[0], re.I):
             native[name] = value[0]
+    if embedded_positions is not None:
+        embedded_positions.extend(markers)
     return paragraphs, native
 
 
@@ -135,12 +144,19 @@ def store(call, name, raw):
 def import_section(call, path, java, jar, staging=None):
     raw = read_one(path)
     xhtml, engine = convert_section(raw, java, jar, staging)
-    paragraphs, native = parse_xhtml(xhtml, len(raw))
+    embedded_positions = []
+    paragraphs, native = parse_xhtml(xhtml, len(raw), embedded_positions=embedded_positions)
     original = store(call, path.name, raw)
     projection = store(call, path.stem + ".tika.xhtml", xhtml)
     proof = {"schema": SCHEMA, "original": original, "tika_xhtml": projection,
              "engine": engine, "native_header_metadata": native,
              "position_scope": "EXTRACTED_SECTION_PARAGRAPH_ORDINAL", "losses": LOSSES}
+    if embedded_positions:
+        proof["embedded_placeholders"] = {
+            "position_scope": "TIKA_XHTML_AFTER_READABLE_PARAGRAPH_ORDINAL",
+            "positions": embedded_positions,
+            "content_extracted": False,
+        }
     content = [{"type": "paragraph", "attrs": {"block_id": f"onenote-paragraph-{ordinal}"},
                 "content": [{"type": "text", "text": value}]}
                for ordinal, value in enumerate(paragraphs, 1)]
