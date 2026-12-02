@@ -32,6 +32,7 @@ pub mod openmaic_interactive;
 pub mod openmaic_interactive_outline;
 pub mod openmaic_outline;
 mod openmaic_pbl;
+pub mod openmaic_pptx;
 pub mod openmaic_quiz;
 pub mod openmaic_quiz_actions;
 pub mod openmaic_slide;
