@@ -32,6 +32,7 @@ WORKERS = (
     "interactive-prompt-worker.mjs",
     "interactive-normalize-worker.mjs",
     "interactive-outline-worker.mjs",
+    "pptx-import-worker.mjs",
 )
 
 # The exact donor and locked-dependency closures those adapters import. Only
@@ -46,7 +47,20 @@ VENDORS = (
     "vendor/generation-0.3.28-slide-actions",
     "vendor/prompts-1.3.0-interactive-outline",
     "vendor/npm",
+    "vendor/pptx-importer-0.3.1",
+    "vendor/pptx-dom-25.0.1",
 )
+
+PPTX_REQUIRED = {
+    "pptx-import-worker.mjs": "cd06484f38e9e5cb8096593eecf00167a0c08e62816bce4a1931b0c257390d12",
+    "vendor/pptx-importer-0.3.1/index.mjs": "6a15b9cde267a1bead50772fc789e50204094007399ee23c5d1e9b5503b77405",
+    "vendor/pptx-importer-0.3.1/LICENSE": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19",
+    "vendor/pptx-importer-0.3.1/ORIGINALS.json": "81265056a4a4b115207ce49a5f88ce2b016b7195bb7e89203d578f986bf213a1",
+    "vendor/pptx-dom-25.0.1/dom-host.cjs": "1a8de62b6336e1eb96c44ead682055a3baef692c826f4762ad0e9975aba60a32",
+    "vendor/pptx-dom-25.0.1/xhr-sync-worker.js": "a0498e247544e66795565a474d50a6b1566acacafc1339bcc43587ca1f9a9a50",
+    "vendor/pptx-dom-25.0.1/THIRD_PARTY_LICENSES.txt": "f31db8a619f7968eb39b109ac6cc1877acfae33dd5638fa5205d07d235541e9a",
+    "vendor/pptx-dom-25.0.1/ORIGINALS.json": "a5c944879df11c652ca5f310b49eb89e896707b72fbac37740ac6bad020ba15e",
+}
 
 
 def row(path: Path) -> dict[str, object]:
@@ -70,8 +84,16 @@ def selected_files() -> list[str]:
     return sorted(files)
 
 
+def verify_pptx_members(files: dict[str, dict[str, object]]) -> dict[str, dict[str, object]]:
+    for relative, digest in PPTX_REQUIRED.items():
+        member = files.get(relative)
+        if not isinstance(member, dict) or member.get("sha256") != digest:
+            raise ValueError(f"Missing or changed OpenMAIC PPTX import member: {relative}")
+    return files
+
+
 def rows() -> dict[str, dict[str, object]]:
-    return {relative: row(SOURCE / relative) for relative in selected_files()}
+    return verify_pptx_members({relative: row(SOURCE / relative) for relative in selected_files()})
 
 
 def document() -> dict[str, object]:
@@ -88,7 +110,7 @@ def load(path: Path = MANIFEST) -> dict[str, dict[str, object]]:
     document_value = json.loads(path.read_text(encoding="utf-8"))
     if document_value.get("schema") != SCHEMA or not isinstance(document_value.get("files"), dict):
         raise ValueError("OpenMAIC runtime closure manifest is invalid")
-    return document_value["files"]
+    return verify_pptx_members(document_value["files"])
 
 
 if __name__ == "__main__":

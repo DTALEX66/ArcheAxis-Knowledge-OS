@@ -73,3 +73,28 @@ it("SIMULATED refuses over-budget JSON before parsing and aggregate originals be
   fireEvent.change(screen.getByLabelText("选择本地文档包"),{target:{files:[selected]}});
   await screen.findByText("媒体和原件总字节超过 8 MiB 上限。");expect(coreCommand).not.toHaveBeenCalled();
 },15000);
+
+it("allows the fixed visual PPTX projection and embedded raster above the ordinary original byte budget", async () => {
+  const source = { source_id: "pptx", sha256: "b".repeat(64) };
+  const projection = { source_id: "projection", sha256: "c".repeat(64) };
+  const raster = { source_id: "raster", sha256: "d".repeat(64) };
+  const value = {
+    ...bundle,
+    document: { ...doc, source_id: source.source_id, source_revision: source.sha256,
+      title: "视觉 PPTX 课堂 · sample", editor_json: { type: "doc", content: [], attrs: {
+        archeaxis_visual_pptx_course: { schema: "archeaxis.visual-pptx-course/v1", source, projection,
+          profile: "embedded-images/v1", images: [{ ...raster, media_type: "image/png" }] },
+      } } },
+    objects: [
+      { ...source, original_name: "sample.pptx", bytes: Array(8 * 1024 * 1024).fill(0) },
+      { ...projection, original_name: "openmaic-pptx-visual.json", bytes: [123, 125] },
+      { ...raster, original_name: "image.png", bytes: Array(1024 * 1024).fill(0) },
+    ],
+  };
+  const selected = new File([], "visual.json", { type: "application/json" });
+  Object.defineProperty(selected, "text", { value: async () => JSON.stringify(value) });
+  render(<PortableDocumentExchange saved={null}/>);
+  fireEvent.change(screen.getByLabelText("选择本地文档包"), { target: { files: [selected] } });
+  await screen.findByText(/待保存：视觉 PPTX 课堂 · sample/);
+  expect(coreCommand).not.toHaveBeenCalled();
+}, 15000);

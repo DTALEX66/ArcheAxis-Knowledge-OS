@@ -10,7 +10,7 @@ use([BarChart, LineChart, PieChart, RadarChart, ScatterChart, GridComponent, Leg
 const chartNames = { bar: "柱状图", column: "条形图", line: "折线图", pie: "饼图", ring: "环形图",
   area: "面积图", radar: "雷达图", scatter: "散点图" };
 
-function ChartValues({ chart }: { chart: WhiteboardChartData }) {
+export function OpenMaicChartValues({ chart }: { chart: WhiteboardChartData }) {
   const { labels, legends, chartType, series } = chart;
   if (chartType === "scatter") {
     return <table aria-label="散点坐标"><thead><tr><th scope="col">X</th><th scope="col">Y</th></tr></thead>
@@ -23,7 +23,7 @@ function ChartValues({ chart }: { chart: WhiteboardChartData }) {
       <td key={column}>{row[index]}</td>)}</tr>)}</tbody></table>;
 }
 
-export function OpenMaicWhiteboardChart({ chart }: { chart: WhiteboardChartData }) {
+export function OpenMaicChartPlot({ chart, label }: { chart: WhiteboardChartData; label: string }) {
   const plot = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const target = plot.current;
@@ -34,8 +34,12 @@ export function OpenMaicWhiteboardChart({ chart }: { chart: WhiteboardChartData 
     size.observe(target);
     return () => { size.disconnect(); rendered.dispose(); };
   }, [chart]);
+  return <div ref={plot} role="img" aria-label={label} style={{ width: "100%", height: "100%" }} />;
+}
+
+export function OpenMaicWhiteboardChart({ chart }: { chart: WhiteboardChartData }) {
   return <>
-    <div ref={plot} role="img" aria-label={`白板${chartNames[chart.chartType]}`} style={{ width: "100%", height: "100%" }} />
-    <details><summary>查看图表数据</summary><ChartValues chart={chart} /></details>
+    <OpenMaicChartPlot chart={chart} label={`白板${chartNames[chart.chartType]}`} />
+    <details><summary>查看图表数据</summary><OpenMaicChartValues chart={chart} /></details>
   </>;
 }

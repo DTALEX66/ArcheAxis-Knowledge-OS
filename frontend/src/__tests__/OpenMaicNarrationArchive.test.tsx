@@ -16,7 +16,7 @@ const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 const working = vi.hoisted(() => ({ enabled: false, server: { workspace_id: "workspace_1", restore_epoch: "initial", recovery_requires_confirmation: false } }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
 vi.mock("../presentation/useCoreWorkingState", () => ({
-  useOptionalCoreWorkingState: () => working.enabled ? { status: "ready", server: working.server } : undefined,
+  useOptionalCoreWorkingState: () => working.enabled ? { status: "ready", server: working.server } : null,
 }));
 
 const path = "audio/audio-1.wav";

@@ -8302,3 +8302,57 @@ V3 保持 `PARTIAL`。独立真人学习效果与 Owner 接受待验。
 **Windows 实装。** 候选 `cc16cbb1 / 253c8f71 / 81c7d87c`，ZIP 26,295,970 B，SHA-256 `8036325a0c1b50aedb65a85761efe01c5ece896180abd42571f122352a89bfb5`。相对上一包只替换宿主，后端程序及清单字节相同。正式更新器及容量前测、投影、后测均通过。断网 Windows Sandbox 在真实界面导入样本、打开编辑副本并在第 2 页实际新增、修改、移动文本框。保存到 v2 后独立冷启，从已保存列表重新打开，界面显示相同的字面文字和位置。原课堂、空白的编辑副本 v1、PPTX 原件及唯一一次 Office 尝试仍可核对。安装、应用、业务和回退均退出 0，回退撤去 1,082 个新增成员，保全 5 个试验文件，Sandbox 已退出。[累计包](../../.project-local/runs/be268a2d33/v3pptxeditup/artifacts/package.json) · [实装回执](../../.project-local/runs/be268a2d33/j5-openmaic-editable-pptx-wsb-1202/artifacts/qualification.json)，SHA-256 `49b530861105c0fc156268593ed32105c8ed7a5144877c74a09a9cf95f74dbde`。
 
 V3 保持 `PARTIAL`。该里程碑覆盖文本课堂的可编辑副本。原版视觉导入器的产品接入、视觉表格与媒体呈现、独立真人学习效果和 Owner 接受仍待完成。
+
+
+<a id="v3-openmaic-visual-pptx-table-20261203"></a>
+
+### 2026-12-03 OpenMAIC 视觉 PPTX 课堂与表格
+
+**J5／X3 和 X8。** 既有外部课程入口新增明确的视觉 PPTX 导入操作。OpenMAIC `@openmaic/importer 0.3.1` 正式发行物由本地隔离 Node Worker 调用，闭包包含锁定的发行物、DOM 运行依赖及许可。Worker 仅投影文字、表格及位置，Core 核对原件和结果，原子提交绑定原件的普通课程文档和固定的 JSON 投影。界面按页显示表格和文字位置，可下载原件、保存课程位置，独立冷开仅依赖已保存对象。视觉路线限每文件 8 MiB、64 页。原始样式、备注、未投影媒体和表格合并方式仍可回查原件。[生产合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md) · [正式 staging 和真实 Node 测试](../../.project-local/probes/openmaic-pptx-closure-1202/installed-node-r1.json)，SHA-256 `6190ccd1a7f2987755f8ef3fc5fcfb4a9cff2aee158e244662585ac336b1384f`。
+
+**本地实际链路。** 真实样本第 1 页读出标题正文，第 2 页表格顺序为 `A, B / 1, 2`，几何为 `(96, 96, 384, 144)`。固定投影为 `application/json`。实际前端保存函数经有限 Tauri 通信替身调用 Core 与原版 Worker，保存第 2 页位置。未配置 Node 的独立 Core 只发读取请求，核对课程 v1、投影、原件和第 2 页位置。正式工作区备份包含两份 CAS，经正式隔离恢复后工作区身份保留、恢复代次更新，独立冷启再次读回表格和位置。原试验载荷字节保持。Rust 定向 2 项、桌面桥接定向、前端交互与受影响位置回归通过，生产前端与 Release Core 构建通过。[Rust 定向](../../.project-local/runs/be268a2d33/j5-pptx-visual-core-api-r2-1203/artifacts/execution.json) · [桌面桥接](../../.project-local/runs/be268a2d33/j5-visual-pptx-tauri-bridge-r2-1203/artifacts/execution.json) · [前端保存与冷读](../../.project-local/runs/be268a2d33/j5-openmaic-visual-pptx-position-1203/artifacts/pptx-visual-position.json)，SHA-256 `934994e5bf8e1123f7e7732f261e7033dfa758810cd3a1c6fa400a544b89f67b` · [备份恢复](../../.project-local/runs/be268a2d33/j5-openmaic-visual-pptx-restore-1203/artifacts/pptx-visual-restore.json)，SHA-256 `23597ecce645204be55214136420721075ee8b6934a8bb06f9135a92cd2f5b5a`。
+
+**累计包与断网实装。** Host `bd7cea5e`、清单 `a62aae88`、Release Core `07bc877b`。离线更新 ZIP 为 27,738,988 B，SHA-256 `f956f42d308c188a546baa4341b474065b4b4bf86191339557ed52128786a0e2`。相对上一累计包更换 Host 与 Core 并新增 8 个视觉导入运行成员。正式更新器核对 1,109 个目标成员，基座回退恢复 19 个变更成员并撤去 1,090 个新增成员。容量检查没有触发新的增长复核，计量仍记为 `PARTIAL`。断网 Windows Sandbox 通过实际 WebView2 选择双页样本并导入，保存第 2 页，从独立 Host 和 Core 冷启的正常列表打开同一课堂。两次可见表格的顺序、单元格、几何和位置一致，截图已查看。原件和固定投影摘要一致，冷启前后业务表快照一致，转换任务与模型任务计数均为零。原生调用对象无法附加逐请求跟踪，逐请求冷读证据沿上述本地前端回执。正式安装、应用、业务及回退均退出 0，保全 8 个隔离试验文件，Sandbox 已退出。[累计包](../../.project-local/runs/be268a2d33/v3pptxvisup/artifacts/package.json) · [实装回执与截图索引](../../.project-local/runs/be268a2d33/j5-openmaic-visual-pptx-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `5545048a721707cb678a8580f34cfdd028ddda6edc15b48d5bfb60f661b26e7a`。
+
+V3 保持 `PARTIAL`。视觉表格和页位已验。图片与其他视觉媒体、单课程便携包的双来源重绑、独立真人学习效果及 Owner 接受仍待完成。当前工作区整体备份与恢复已覆盖两份来源，单文档便携包尚无同等回读保证。
+
+
+<a id="v3-openmaic-pptx-portable-classroom-20261203"></a>
+
+### 2026-12-03 视觉 PPTX 单课堂便携迁移
+
+**J5／X8。** 视觉课堂沿现有「文档与媒体便携包」导出和导入，包内包含 SHA-256 固定的原始 PPTX 和 JSON 投影。Core 校验两份对象和投影生成身份，在同一次事务把两份来源重绑到目的工作区并创建普通课程文档。后续转出继续保留首次生成身份与投影原始字节。工作区的阅读位置由各库自行保存。普通包沿用 8 MiB 原件与媒体预算，视觉课堂仅对固定投影另给 512 KiB，JSON 上限仍为 40 MiB。现有课堂提供文档包下载，目的地从资料交换的文档包入口导入，再从课堂列表打开。[HTTP 合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md) · [Rust 视觉与原有便携回归 16 项](../../.project-local/runs/be268a2d33/j5-pptx-visual-portable-core-1203/artifacts/execution.json) · [界面重绑与预算](../../.project-local/runs/be268a2d33/j5-pptx-portable-frontend-1203/artifacts/execution.json) · [投影额外配额](../../.project-local/runs/be268a2d33/j5-pptx-portable-budget-1203/artifacts/execution.json)。
+
+**真实双跳。** 从已验证恢复副本 A 用正式 Core 导出，独立工作区 B 导入后再导出到 C。三库各自身份不同，两个包均逐字节保留原件和投影，首次生成身份不变。正式前端函数经有限 Tauri 通信替身读取实际第 2 页表格，在 B 和 C 各保存本库位置，独立 Core 冷启读回。B 冷启后同包重试仍回同一回执，C 缺投影的包返回 HTTP 400，文档、来源和 CAS 没有新增。五个 Core 进程均使用隔离数据，无 Node 导入器或模型调用，A 的复制载荷保持。首轮探针发现原种子有 WAL 边车，改用已核验恢复副本，另一轮修正了包的 API 方法；实际业务结论以第三轮回执为准。[双跳回执](../../.project-local/runs/be268a2d33/j5-openmaic-visual-pptx-portable-r3-1203/artifacts/pptx-visual-portable.json)，SHA-256 `406daefecaa8982a4653ad4bd16cf3f25043348f63bc9b3a135132f8d92c5030`。
+
+**容量与累计包。** 首轮投影增长 2,356,746,001 B，触发复核并在复制前停止。重新核对原安装器、前一累计包与实装回退回执、当前构建和双跳证据。登记 135,843,062,748 可读字节，保留原有异常和 `PARTIAL` 计量。复验前测、投影及后测均无新增触发。候选 Host `b315aa96`、清单 `7f39056f`、Release Core `225dc330`，离线 ZIP 27,757,248 B，SHA-256 `a469b31bd00e438d0da475526c3e3205e788e470819290ae1b3514539007898e`。相对视觉表格候选只换 Host 与 Core，8 个导入运行成员字节一致。正式更新器在隔离基座变更子集上应用、回退均退出 0，复核 1,109 个目标成员，恢复 19 个基座成员并撤去 1,090 个新增成员。[不删除复核](../../.project-local/runs/be268a2d33/j5-pptx-portable-retention-review-1203/artifacts/retention-review.json) · [累计更新包](../../.project-local/runs/be268a2d33/v3pptxportup2/artifacts/package.json)。
+
+**断网实装。** Windows Sandbox 完成正式安装和累计更新。实际工作区 A 从课堂界面下载第 1 版文档包，生成 124,577 B 的文件。空工作区 B 通过「导入导出与互通」实际选包并确认保存，从课堂列表打开，默认在第 1 页，随后独立保存第 2 页。两边第 2 页均显示 `A, B / 1, 2`，可见几何一致，两张截图已查看。课程及位置身份分开，原件和固定场景投影逐字节一致，原试验输入保持。安装、更新、业务及回退均成功，撤去 1,090 个新增路径，保全跨两库的 16 个试验文件，Sandbox 已退出。[实装验收](../../.project-local/runs/be268a2d33/j5-openmaic-pptx-portable-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `69745d955695ead166ff09b958ff3e48818b77ff8350729c43483671a0905bc1` · [实际下载包](../../.project-local/runs/be268a2d33/j5-openmaic-pptx-portable-wsb-r1-1203/artifacts/installed/return/A-to-B.aak-document.json)。
+
+V3 保持 `PARTIAL`。单课堂迁移已验证文本与表格。图片与其他视觉媒体呈现、独立真人学习效果及 Owner 接受仍待完成。真实供体隔离探针已用两页样本核对三个图片位置、两个逐字节匹配的 PNG/JPEG 对象及矩形裁切，产品媒体保存、显示与迁移待实现。[图片供体回执](../../.project-local/probes/openmaic-visual-pptx-image-r4-1203/observation.json)，SHA-256 `2351140d7ac8978e68246fdccd58497f32ab5ca559ed64edc04e62851561afc4`。
+
+
+<a id="v3-openmaic-visual-pptx-images-20261203"></a>
+
+### 2026-12-03 视觉 PPTX 内嵌 PNG 与 JPEG
+
+**J5／X3 和 X8。** 既有视觉 PPTX 导入使用显式图片模式。该模式拥有独立且固定的请求标识，已有文字与表格课堂沿原标识和投影读回。隔离 Worker 核验嵌入的 PNG 和 JPEG 字节，保留坐标、旋转、翻转与矩形裁切，重复放置共享原件摘要。图片来源最多 32 个，原始字节合计最多 1 MiB，单边尺寸最多 4,096 像素。超限和不支持的图片回报损失并保留 PPTX 原件。Core 原子提交图片、投影和课程，投影使用摘要引用。界面核对来源后以本地 Blob 显示，并在移出页面时回收。单课便携包带上独立图片对象，目标工作区只重绑来源，投影内容与图片字节不变。[图片 Worker 真样本](../../.project-local/probes/openmaic-visual-pptx-images-product-1203/worker-images.json)，SHA-256 `b4a887ae3ad4dbc0862f5f1d01be4eddc12e375ff7bef1a095081e828b4a8215` · [Rust 定向及回归 18 项](../../.project-local/runs/be268a2d33/j5-pptx-embedded-images-core-1203/artifacts/execution.json) · [前端图像与裁切](../../.project-local/runs/be268a2d33/j5-visual-pptx-images-front-test-r2-1203/artifacts/execution.json)。
+
+**真实导入、迁移和冷读。** 来自 PPTX ZIP 的一份 PNG 和一份 JPEG 分别逐字节匹配两份 Core 来源及前端 Blob。两页有三个放置，PNG 重复，两个布局含 12° 旋转，JPEG 保留右侧 20% 裁切。正式前端函数通过有限 Tauri 通信替身连实际 Core 和封包 Node Worker，单课包恰含 PPTX、投影、PNG、JPEG 四份对象。目标库导入重试幂等，随后无 Worker 的独立 Core 只发读取请求，逐一核对四份对象、几何和投影摘要，三个 Core 均正常退出。前端首轮只有新用例因测试清理顺序失败，修正测试后通过，其他定向用例保留首轮结果。[真实迁移回执](../../.project-local/runs/be268a2d33/j5-openmaic-visual-pptx-images-portable-1203/artifacts/pptx-visual-images-portable.json)，SHA-256 `e1e00d2113c63d456c798bbc34b188b6919e2aa80e0690197c503f8bdb1ba6ca`。
+
+**累计包与实装。** Host `626ae11d`、清单 `93746fcf`、Release Core `680ef87d`。ZIP 为 27,803,530 B，SHA-256 `10db4672bc36e715ade4722d58fba2e9b7c3ec2457b15d555e31948ca9a56c06`。相对上一包替换 Host、Core 和 PPTX Worker，闭包其余七个成员字节保持。容量三阶段无新增触发，正式更新器和回退验证通过。断网 Windows Sandbox 以可见控件导入、显示、下载课程包并迁入空工作区。实际 WebView2 解码、Blob 字节、像素、旋转和矩形裁切均通过，目标库独立冷启恢复第 2 页。四张截图已查看。首轮探针的 Blob fetch 被内容安全策略拒绝，正式回退通过。复验观察原始 Blob 对象和实际图像解码。安装、应用、业务、回退均成功，撤去 1,090 个新增成员，保全 20 个试验文件，Sandbox 已退出。[更新包](../../.project-local/runs/be268a2d33/v3pptximgup/artifacts/package.json) · [实装验收与截图](../../.project-local/runs/be268a2d33/j5-openmaic-pptx-images-wsb-r2-1203/artifacts/qualification.json)，SHA-256 `749b569b4f06d77e04850ef469234c79aa65372ef05c1e77442965a038cf9607`。
+
+V3 保持 `PARTIAL`。图表、嵌入音视频、独立真人学习效果与 Owner 接受待完成。图表供体实测在重排双图中正确读出首页 22、次页 11，并保留单绘图区柱图的三个序列。复合柱线图只返回折线，原件中的两个柱系列没有出现在供体投影。产品接入需以 OOXML 原图关系核对绘图区，明确报告不支持的复合图。[供体图表对照](../../.project-local/runs/be268a2d33/j5-openmaic-visual-pptx-chart-donor-1203/artifacts/chart-donor-observation.json)，SHA-256 `f38631eb6e329f7e644bf70c4440ad7756b730290f85827b76f5cd3fc1ccde6d`。
+
+
+<a id="v3-openmaic-visual-pptx-charts-20261203"></a>
+
+### 2026-12-03 视觉 PPTX 柱状图和条形图
+
+**J5／X3 和 X8。** 新的视觉导入模式保留原先的文本、表格、PNG 与 JPEG，新增普通单绘图区柱状图和条形图。Worker 沿原始幻灯片关系核对图表缓存、类别、系列、数值和坐标，再与固定 OpenMAIC 导入器输出对照。堆叠、复合、缓存不全或无法对应的图表记录导入损失并保留原件。图表的类别、系列和数值进入 Core 文档检索。课堂复用现有 ECharts 渲染和数据表，包内以固定 JSON 保存图表。旧文字／表格与纯图片课堂按原标识读回。[固定 Worker 实测](../../.project-local/probes/openmaic-visual-pptx-charts-product-1203/worker-charts.json)，SHA-256 `0c2f52e8aaeb4fc9596eb04d6e0224d70d86f554d02952c788dad6019f451861` · [Rust 定向及回归 20 项](../../.project-local/runs/be268a2d33/j5-pptx-chart-core-r3-1203/artifacts/execution.json) · [课堂数据表定向](../../.project-local/runs/be268a2d33/j5-pptx-charts-front-test-r2-1203/artifacts/execution.json)。
+
+**真实跨库和冷读。** 重排课件第 1 页读取 `Series 2 / Total / 22`，第 2 页读取 `Series 1 / Total / 11`。单绘图区课件保留三个系列。复合柱线图回报 `unsupported_element:chart` 并保留完整原件。通过正式前端函数、Core 与固定 Worker 保存，实际包跨隔离库迁移。目标库不配置 Worker，同包三组重试保持幂等，独立 Core 冷读只发读取请求。重排样本自带 PNG，原件、图表投影和图片字节均随包保持。首轮探针漏计已有图片，修正该期望后通过。[真实业务回执](../../.project-local/runs/be268a2d33/j5-openmaic-visual-pptx-charts-portable-r2-1203/artifacts/pptx-visual-charts-portable.json)，SHA-256 `dccca540f292b73cf94996cc29af5a9232c1c26400c74fe32aa5ed4830e2045b`。
+
+**累计包与实装。** Host `41783fb0`、清单 `cedfeece`、Release Core `3f4311fd`。离线 ZIP 为 27,798,936 B，SHA-256 `31de4a3b99f6427e3c95e0e4684b1d0084cf1465a93169e3236cd6fb4999811c`。相对图片版只替换 Host、Core 和 PPTX Worker，容量三个阶段无新增触发，正式更新器应用、回退均通过。断网 Windows Sandbox 经课堂正常入口导入重排双页，实际 ECharts 图与数据表显示首页 `22` 和次页 `11`。实际下载单课包，经资料交换导入空工作区，独立启动 Host 和 Core 并打开同一隔离库 恢复至第 2 页并读回数值和三份 CAS。安装、应用、业务和回退均退出 0，撤去 1,090 个新增路径，保全 18 个试验文件，Sandbox 已退出。深色主题的图表轴标签对比偏低，数据表可读。此次实装覆盖普通柱状图，条形和复合损失取证于上述本地链路。[累计包](../../.project-local/runs/be268a2d33/v3pptxchartup/artifacts/package.json) · [实装回执和截图](../../.project-local/runs/be268a2d33/j5-openmaic-pptx-charts-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `16e7bd4ca762a7af135ef2e8a0dcc5347716c32c6e5986b00798723c1fda60fe`。
+
+V3 保持 `PARTIAL`。深色图表轴标签、其余图表形态、嵌入音视频、真人学习效果与 Owner 接受仍需收尾。固定导入器已从本地 PPTX 离线逐字节读到内嵌 MP4、MP3 和视频 JPEG 封面，正式课堂音视频接入待完成。[音视频供体实测](../../.project-local/runs/be268a2d33/j5-openmaic-visual-pptx-av-donor-r2-1203/artifacts/av-donor-observation.json)，SHA-256 `6cd4fb4b3249fe06d71f8df6b8f60f8cb000ee13333e412deb0101c8381ac743`。

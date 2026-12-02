@@ -7,8 +7,17 @@ mod local_model_cancel;
 
 const MAX_INPUT: usize = 256_000;
 const MAX_OUTPUT: usize = 1_000_000;
+const MAX_PPTX_OUTPUT: usize = 2 * 1024 * 1024;
 const MAX_ERROR: usize = 8192;
 const MAX_OPENMAIC_SOURCE: u64 = 1_000_000;
+const PPTX_WORKER_BYTES: u64 = 25_950;
+const PPTX_WORKER_SHA256: &str = "cd06484f38e9e5cb8096593eecf00167a0c08e62816bce4a1931b0c257390d12";
+
+fn pinned_pptx_worker(path: &Path) -> bool {
+    std::fs::File::open(path).is_ok_and(|mut file| {
+        bounded_openmaic_source_matches(&mut file, PPTX_WORKER_BYTES, PPTX_WORKER_SHA256)
+    })
+}
 
 pub(super) fn supported(capability: &str) -> bool {
     matches!(
@@ -216,6 +225,7 @@ enum OpenMaicScript {
     InteractivePrompt,
     InteractiveNormalize,
     InteractiveOutline,
+    PptxImport,
 }
 
 impl OpenMaicScript {
@@ -233,6 +243,7 @@ impl OpenMaicScript {
             Self::InteractivePrompt => Some("interactive-prompt-worker.mjs"),
             Self::InteractiveNormalize => Some("interactive-normalize-worker.mjs"),
             Self::InteractiveOutline => Some("interactive-outline-worker.mjs"),
+            Self::PptxImport => Some("pptx-import-worker.mjs"),
         }
     }
 
@@ -250,6 +261,7 @@ impl OpenMaicScript {
             Self::InteractivePrompt => "interactive_prompt",
             Self::InteractiveNormalize => "interactive_normalize",
             Self::InteractiveOutline => "interactive_outline",
+            Self::PptxImport => "pptx_visual_import",
         }
     }
 }
@@ -393,6 +405,7 @@ impl Executor {
                 None,
                 OpenMaicScript::Scene,
                 Some(cancel),
+                None,
             )
             .await;
         lease.disarm();
@@ -415,6 +428,36 @@ impl Executor {
             Some(expected_generation),
         )
         .await
+    }
+
+    /// Run only the fixed PPTX sibling with one exact source staged privately.
+    pub async fn openmaic_pptx_with_generation(
+        &self,
+        expected_generation: u64,
+        request: Value,
+        source: Vec<u8>,
+        timeout: Duration,
+    ) -> Result<Value, String> {
+        use archeaxis_domain::openmaic_pptx;
+        if source.len() > openmaic_pptx::MAX_INPUT_BYTES
+            || source.len() < 4
+            || request["schema"] != openmaic_pptx::INPUT_SCHEMA
+            || request["source_sha256"] != hex::encode(Sha256::digest(&source))
+        {
+            return Err("invalid staged PPTX input".into());
+        }
+        let result = self
+            .derived_json_checked_script_cancel(
+                "course.openmaic.scene-build",
+                request,
+                timeout,
+                Some(expected_generation),
+                OpenMaicScript::PptxImport,
+                None,
+                Some(source),
+            )
+            .await?;
+        Ok(result["document"].clone())
     }
 
     /// The outline replay adapter shares the scene launch: same Node executable,
@@ -630,6 +673,7 @@ impl Executor {
             expected_generation,
             script_kind,
             None,
+            None,
         )
         .await
     }
@@ -642,6 +686,7 @@ impl Executor {
         expected_generation: Option<u64>,
         script_kind: OpenMaicScript,
         cancel: Option<Cancellation>,
+        pptx: Option<Vec<u8>>,
     ) -> Result<Value, String> {
         local_model_cancel::check(&cancel)?;
         let deadline = Instant::now() + timeout.min(Duration::from_secs(120));
@@ -764,6 +809,7 @@ impl Executor {
                 !executable_matches(&program, &configured.executable_sha256)
                     || match script_kind {
                         OpenMaicScript::Scene => !openmaic_worker_matches(&worker),
+                        OpenMaicScript::PptxImport => !pinned_pptx_worker(&worker),
                         other => {
                             openmaic_script(&configured.script, other).as_deref()
                                 != Some(worker.as_path())
@@ -809,7 +855,15 @@ impl Executor {
                 return Err("derived worker timed out before spawn".into());
             }
             let result = if node.is_some() {
-                run_node(&staging, &program, &worker, bytes, timeout, spawn_guard)?
+                run_node(
+                    &staging,
+                    &program,
+                    &worker,
+                    bytes,
+                    timeout,
+                    spawn_guard,
+                    pptx,
+                )?
             } else if capability == "course.openmaic.outline-model" {
                 // The local-model route is the one derived route whose operator
                 // endpoint override must reach the worker; every other derived
@@ -872,6 +926,26 @@ impl Executor {
                     }
                     OpenMaicScript::InteractiveOutline => {
                         validate_openmaic_interactive_outline_result(&result)?
+                    }
+                    OpenMaicScript::PptxImport => {
+                        let output = &result["document"];
+                        if output["schema"] != archeaxis_domain::openmaic_pptx::PROJECTION_SCHEMA
+                            || output["request_id"] != request["request_id"]
+                            || output["source_sha256"] != request["source_sha256"]
+                            || (output["status"] == "CANDIDATE"
+                                && output.get("profile") != request.get("profile"))
+                            || output["importer_version"]
+                                != archeaxis_domain::openmaic_pptx::IMPORTER_VERSION
+                            || output["importer_sha256"]
+                                != archeaxis_domain::openmaic_pptx::IMPORTER_SHA256
+                            || !matches!(
+                                (output["status"].as_str(), result["exit_code"].as_i64()),
+                                (Some("CANDIDATE"), Some(0))
+                                    | (Some("REFUSED" | "UNAVAILABLE"), Some(0 | 2))
+                            )
+                        {
+                            return Err("OpenMAIC PPTX worker response binding differs".into());
+                        }
                     }
                     other => validate_openmaic_slide_result(&result, other)?,
                 }
@@ -1393,6 +1467,7 @@ fn run_node(
     input: Vec<u8>,
     timeout: Duration,
     spawn_admission: Option<tokio::sync::OwnedMutexGuard<u64>>,
+    pptx: Option<Vec<u8>>,
 ) -> Result<Value, String> {
     run_mode(
         staging,
@@ -1400,7 +1475,10 @@ fn run_node(
         worker,
         Some(input),
         timeout,
-        DerivedMode::Node { spawn_admission },
+        DerivedMode::Node {
+            spawn_admission,
+            pptx,
+        },
     )
 }
 
@@ -1418,6 +1496,7 @@ pub(super) fn node_hello(
         timeout,
         DerivedMode::Node {
             spawn_admission: None,
+            pptx: None,
         },
     )
 }
@@ -1477,6 +1556,7 @@ enum DerivedMode<'a> {
     },
     Node {
         spawn_admission: Option<tokio::sync::OwnedMutexGuard<u64>>,
+        pptx: Option<Vec<u8>>,
     },
 }
 
@@ -1488,14 +1568,17 @@ fn run_mode(
     timeout: Duration,
     mode: DerivedMode<'_>,
 ) -> Result<Value, String> {
-    let (site, inventory, profile, machine_env, node, spawn_admission) = match mode {
+    let (site, inventory, profile, machine_env, node, spawn_admission, pptx) = match mode {
         DerivedMode::Python {
             site,
             inventory,
             profile,
             machine_env,
-        } => (site, inventory, profile, machine_env, false, None),
-        DerivedMode::Node { spawn_admission } => (false, false, None, false, true, spawn_admission),
+        } => (site, inventory, profile, machine_env, false, None, None),
+        DerivedMode::Node {
+            spawn_admission,
+            pptx,
+        } => (false, false, None, false, true, spawn_admission, pptx),
     };
     let dir = tempfile::tempdir_in(staging).map_err(|_| "derived staging unavailable")?;
     let mut command = Command::new(python);
@@ -1540,7 +1623,31 @@ fn run_mode(
             command.arg("-S");
         }
     }
-    command.arg(worker);
+    let stdout_limit = if pptx.is_some() {
+        MAX_PPTX_OUTPUT
+    } else {
+        MAX_OUTPUT
+    };
+    if let Some(original) = pptx {
+        let root = worker.parent().ok_or("OpenMAIC PPTX worker path invalid")?;
+        let staged = dir.path().join("input.pptx");
+        if !staged.is_absolute() || !root.is_absolute() {
+            return Err("OpenMAIC PPTX requires absolute private paths".into());
+        }
+        std::fs::write(&staged, original).map_err(|_| "unable to stage verified PPTX original")?;
+        let allow = |path: &Path| {
+            let mut value = std::ffi::OsString::from("--allow-fs-read=");
+            value.push(path.as_os_str());
+            value
+        };
+        command
+            .arg("--permission")
+            .arg(allow(root))
+            .arg(allow(&staged));
+        command.arg(worker).arg("--input").arg(staged);
+    } else {
+        command.arg(worker);
+    }
     if input.is_none() {
         command.arg(if inventory { "--probe" } else { "--hello" });
     }
@@ -1599,7 +1706,7 @@ fn run_mode(
             None
         }
     };
-    let stdout = reader(out_stream, MAX_OUTPUT, overflow.clone());
+    let stdout = reader(out_stream, stdout_limit, overflow.clone());
     let stderr = reader(err_stream, MAX_ERROR, overflow.clone());
     let started = Instant::now();
     let status = loop {
@@ -1706,7 +1813,7 @@ fn run_mode(
     let err = err
         .map_err(|_| "derived stderr task failed")?
         .map_err(|_| "derived stderr read failed")?;
-    if out.len() > MAX_OUTPUT || err.len() > MAX_ERROR {
+    if out.len() > stdout_limit || err.len() > MAX_ERROR {
         return Err("derived worker output exceeds bound".into());
     }
     let document: Value =

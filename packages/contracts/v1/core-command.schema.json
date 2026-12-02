@@ -49,6 +49,7 @@
         "course_render",
         "course_openmaic_scene_create",
         "course_openmaic_package_projection",
+        "course_openmaic_pptx_visual_import",
         "learning_items",
         "learning_state",
         "learning_history",

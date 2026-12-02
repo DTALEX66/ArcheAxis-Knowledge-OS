@@ -2,7 +2,7 @@ import type { EChartsOption } from "echarts";
 import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 
 const chartTypes = ["bar", "column", "line", "pie", "ring", "area", "radar", "scatter"] as const;
-const defaultColors = ["#5b9bd5", "#ed7d31", "#a5a5a5", "#ffc000", "#4472c4"];
+export const defaultOpenMaicChartColors = ["#5b9bd5", "#ed7d31", "#a5a5a5", "#ffc000", "#4472c4"];
 const maxSeries = 12;
 const maxPoints = 128;
 
@@ -51,7 +51,7 @@ export function parseWhiteboardChartData(action: unknown): WhiteboardChartData |
   return {
     chartType, labels: [...labels], legends: [...legends],
     series: series.map(values => [...values]),
-    themeColors: [...(themeColors ?? defaultColors)],
+    themeColors: [...(themeColors ?? defaultOpenMaicChartColors)],
   };
 }
 

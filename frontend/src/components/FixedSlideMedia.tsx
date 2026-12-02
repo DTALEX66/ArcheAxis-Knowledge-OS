@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { readFixedNarration, readFixedSlideMedia, readFixedSlidePoster, type FixedSlideSource, type NarrationMime, type SavedSlideMedia } from "../presentation/fixedSlideMedia";
+import type { VisualPptxImage } from "../presentation/visualPptxCourse";
 
 function useFixedSlideBlob<T>(media: T | undefined, read: (item: T, signal: AbortSignal) => Promise<Blob>) {
   const [loaded, setLoaded] = useState<{ media: T; preview: { url: string; release: () => void } | null }>();
@@ -33,6 +34,27 @@ export function FixedSlideImage({ image, style, focused }: { image: SavedSlideMe
       style={{ display: "block", width: "100%", height: "100%" }}
       onError={unavailable} /> :
       <span role="status">{preview === null ? "本地图片不可用" : "正在核对本地图片…"}</span>}
+  </div>;
+}
+
+async function savedRaster(blob: Blob) {
+  return blob;
+}
+
+export function FixedPptxImage({ placement, blob, style }: {
+  placement: VisualPptxImage; blob: Blob | undefined; style: CSSProperties;
+}) {
+  const { preview, unavailable } = useFixedSlideBlob(blob, savedRaster);
+  const { crop, flip_h, flip_v } = placement;
+  const sx = crop ? (crop.right - crop.left) / 100 : 1;
+  const sy = crop ? (crop.bottom - crop.top) / 100 : 1;
+  return <div style={{ ...style, position: "absolute", overflow: "hidden" }}>
+    {preview ? <div style={{ position: "absolute", inset: 0, transform: `scale(${flip_h ? -1 : 1}, ${flip_v ? -1 : 1})` }}>
+      <img src={preview.url} alt="PowerPoint 内嵌图片" draggable={false} onError={unavailable}
+        style={{ position: "absolute", maxWidth: "none", maxHeight: "none",
+          left: `${-(crop?.left ?? 0) / sx}%`, top: `${-(crop?.top ?? 0) / sy}%`,
+          width: `${100 / sx}%`, height: `${100 / sy}%` }} />
+    </div> : <span role="status">{blob && preview !== null ? "正在显示内嵌图片…" : "内嵌图片不可用"}</span>}
   </div>;
 }
 

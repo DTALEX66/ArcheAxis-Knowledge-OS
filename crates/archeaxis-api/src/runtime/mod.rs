@@ -32,6 +32,7 @@ mod model_configuration;
 mod public_research;
 pub mod readiness;
 mod semantic;
+mod visual_pptx;
 mod withheld;
 use colearning::{machine_answer, record_correction, run_retest};
 
@@ -561,6 +562,10 @@ pub fn router(executor: Executor) -> Router {
             "/api/v1/courses/openmaic/package-projection",
             post(courses::openmaic_package_projection)
                 .layer(axum::extract::DefaultBodyLimit::max(65_536)),
+        )
+        .route(
+            "/api/v1/courses/openmaic/pptx-visual-import",
+            post(visual_pptx::import).layer(axum::extract::DefaultBodyLimit::max(8192)),
         )
         .route(
             "/api/v1/courses/from-knowledge",

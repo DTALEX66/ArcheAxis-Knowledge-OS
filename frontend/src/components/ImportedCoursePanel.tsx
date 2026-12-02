@@ -15,6 +15,9 @@ import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, 
 import { OPENMAIC_PPTX_TEXT_ADAPTER, PPTX_COURSE_MAX_BYTES, isCoursePptx, prepareCoursePptx } from "../presentation/importedCoursePptx";
 import { createEditablePptxCourse, EDITABLE_PPTX_COURSE_TITLE_PREFIX, reopenEditablePptxCourse,
   type StoredEditablePptxCourse } from "../presentation/editablePptxCourse";
+import { reopenVisualPptxCourse, saveVisualPptxCourse, VISUAL_PPTX_COURSE_TITLE_PREFIX,
+  type StoredVisualPptxCourse } from "../presentation/visualPptxCourse";
+import { VisualPptxCourse } from "./VisualPptxCourse";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { FixedNarrationPlayer, FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
 import { SliderActivity } from "./SliderActivity";
@@ -361,6 +364,7 @@ export function ImportedCoursePanel() {
   const [binary, setBinary] = useState<{ kind: "archive" | "pptx"; pick: CourseArchivePick }>();
   const [stored, setStored] = useState<StoredCourseImport>();
   const [editable, setEditable] = useState<StoredEditablePptxCourse>();
+  const [visual, setVisual] = useState<StoredVisualPptxCourse>();
   const [unsupported, setUnsupported] = useState<{ bytes: Uint8Array; fileName: string }>();
   const [busy, setBusy] = useState(false), [attempted, setAttempted] = useState(false);
   const [message, setMessage] = useState(""), [failure, setFailure] = useState("");
@@ -376,7 +380,7 @@ export function ImportedCoursePanel() {
   }
   async function select(file: File) {
     await action(async current => {
-      setPrepared(undefined); setBinary(undefined); setStored(undefined); setUnsupported(undefined); setAttempted(false);
+      setPrepared(undefined); setBinary(undefined); setStored(undefined); setVisual(undefined); setUnsupported(undefined); setAttempted(false);
       const zipped = isOpenMaicArchive(file.name);
       const pptx = isCoursePptx(file.name);
       const limit = zipped ? COURSE_ARCHIVE_MAX_BYTES : pptx ? PPTX_COURSE_MAX_BYTES : COURSE_IMPORT_MAX_BYTES;
@@ -388,7 +392,7 @@ export function ImportedCoursePanel() {
         if (current()) {
           setBinary({ kind: zipped ? "archive" : "pptx", pick });
           setMessage(zipped ? "已选择 OpenMAIC 课包。确认后使用本地归档读取。"
-            : "已选择 PowerPoint。确认后在本地按页提取文本并生成课堂候选。");
+            : "已选择 PowerPoint。可在本地生成文本课件，或保留文本位置和表格的视觉课件。");
         }
         return;
       }
@@ -435,8 +439,27 @@ export function ImportedCoursePanel() {
       }
     });
   }
+  async function saveVisual() {
+    if (binary?.kind !== "pptx") return;
+    await action(async current => {
+      const saved = await saveVisualPptxCourse(binary.pick);
+      if (current()) {
+        setVisual(saved); setStored(undefined); setPrepared(undefined); setBinary(undefined);
+        setAttempted(false); setMessage("视觉课堂已保存，原件和投影已读回核对。");
+      }
+    });
+  }
   async function open(id: string, title?: string) {
     await action(async current => {
+      setVisual(undefined);
+      if (title?.startsWith(VISUAL_PPTX_COURSE_TITLE_PREFIX)) {
+        const saved = await reopenVisualPptxCourse(id);
+        if (current()) {
+          setStored(undefined); setPrepared(undefined); setBinary(undefined); setUnsupported(undefined);
+          setVisual(saved); setAttempted(false);
+        }
+        return;
+      }
       if (title?.startsWith(EDITABLE_PPTX_COURSE_TITLE_PREFIX)) {
         const copy = await reopenEditablePptxCourse(id);
         if (current()) {
@@ -460,11 +483,12 @@ export function ImportedCoursePanel() {
       onClose={() => setEditable(undefined)} renderSlide={(slide, selected) => <TextSlide slide={slide} focusElement={selected} />} />
   </Suspense>;
   return <section className="imported-course-panel" aria-label="外部课程候选">
-    <p>支持 OpenMAIC 清单、课包和 PowerPoint。PPTX 按页生成文本课件并保留原件。</p>
+    <p>支持 OpenMAIC 清单、课包和 PowerPoint。PPTX 保留原件，可生成文本课件或带表格的视觉课件。</p>
     <label>选择课程文件<input type="file" aria-description="支持 manifest.json、.maic.zip 和 .pptx" accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
     }} /></label>
     {prepared || binary ? <div><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
+      {binary?.kind === "pptx" ? <button disabled={busy || !canCreateCopy} onClick={() => void saveVisual()}>导入视觉 PPTX 课堂</button> : null}
       <button disabled={busy} onClick={() => { setPrepared(undefined); setBinary(undefined); setMessage("已清除预览；不会删除已保全原件或撤销已提交保存。"); setFailure(""); }}>清除预览</button></div> : null}
     {busy ? <p role="status">正在核对课程；关闭面板不会撤销已经提交的保存。</p> : null}
     {message ? <p role="status">{message}</p> : null}{failure ? <><p role="alert">{courseFailureMessage(failure, attempted)}</p><RawReceiptButton label="课程导入错误详细信息" payload={{error:failure}}/></> : null}
@@ -472,6 +496,7 @@ export function ImportedCoursePanel() {
       <button disabled={busy} onClick={() => void preserveOriginal()}>仅保全课程原件</button></div> : null}
     {stored || prepared ? <CoursePreview key={stored?.document.document_id ?? prepared?.requestId} course={(stored?.course ?? prepared!.draft)}
       identity={stored?.document.document_id ?? prepared!.requestId} stored={stored?.course.schema === "archeaxis.imported-course/v2" ? stored : undefined} /> : null}
+    {visual ? <VisualPptxCourse key={visual.document.document_id} saved={visual} /> : null}
     {stored ? <button disabled={busy} onClick={() => void open(stored.document.document_id)}>重新核对已保存课程</button> : null}
     {stored?.course.provenance?.adapter === OPENMAIC_PPTX_TEXT_ADAPTER
       ? <button disabled={busy || !canCreateCopy} onClick={() => void action(async current => {
