@@ -10,6 +10,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+const RELATION_SOURCE_BYTES: usize = 256 * 1024;
+const PULL_SOURCE_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Debug)]
 pub enum Error {
@@ -73,6 +77,17 @@ pub struct Apply {
     pub targets: Vec<Target>,
     #[serde(default)]
     pub fragment_bindings: Vec<FragmentBinding>,
+    pub vault_pull: Option<VaultPull>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct VaultPull {
+    pub source_id: String,
+    pub source_revision: String,
+    pub editor_json: Value,
+    pub revision_basis: Value,
+    pub visible_ordinals: BTreeSet<i64>,
 }
 fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -302,6 +317,376 @@ fn resolve(
     }
 }
 
+fn batch_paths(conn: &Connection, batch: &str) -> Result<BTreeMap<i64, String>, Error> {
+    let mut stmt = conn.prepare(
+        "SELECT ordinal,relative_path FROM ingest_batch_members WHERE batch_id=?1 ORDER BY ordinal",
+    )?;
+    Ok(stmt
+        .query_map([batch], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<_, _>>()?)
+}
+
+fn markdown_relation_id(
+    batch: &str,
+    ordinal: i64,
+    source: &str,
+    revision: &str,
+    index: usize,
+) -> String {
+    format!(
+        "ingest_{}",
+        digest(format!("{batch}|{ordinal}|{source}|{revision}|{index}").as_bytes())
+    )
+}
+
+fn pull_source_bytes(
+    conn: &Connection,
+    batch: &str,
+    path: &str,
+    source: &str,
+    revision: &str,
+) -> Result<Vec<u8>, Error> {
+    object_reference::validate(
+        conn,
+        &Reference::Source {
+            source_id: source.into(),
+            sha256: revision.into(),
+        },
+    )?;
+    let mut origin = format!("vault/{batch}/");
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.~/".contains(&byte) {
+            origin.push(char::from(byte));
+        } else {
+            write!(origin, "%{byte:02X}").unwrap();
+        }
+    }
+    if !crate::source::list_origins(conn, source)?
+        .iter()
+        .any(|(kind, value, name, _)| {
+            kind == "path" && value == &origin && name.as_deref() == Some(path)
+        })
+    {
+        return Err(Error::Invalid(
+            "pull source is not registered for this Vault member",
+        ));
+    }
+    Ok(archeaxis_store_sqlite::raw_objects::read_bounded(
+        conn,
+        revision,
+        PULL_SOURCE_BYTES,
+    )?)
+}
+
+fn fixed_vault_target(
+    conn: &Connection,
+    batch: &str,
+    ordinal: i64,
+) -> Result<Result<Reference, &'static str>, Error> {
+    let member = match batches::executable_member(conn, batch, ordinal) {
+        Ok(member) => member,
+        Err(batches::Error::Invalid(_)) | Err(batches::Error::NotFound) => {
+            return Ok(Err("missing_target"));
+        }
+        Err(error) => return Err(batch_error(error)),
+    };
+    let (Some(source_id), Some(source_revision)) = (member.source_id, member.revision) else {
+        return Ok(Err("target_binding_required"));
+    };
+    let source = Reference::Source {
+        source_id: source_id.clone(),
+        sha256: source_revision.clone(),
+    };
+    object_reference::validate(conn, &source)?;
+    if !note(&member.path) {
+        return Ok(Ok(source));
+    }
+    let mut stmt = conn.prepare(
+        "SELECT d.document_id FROM documents d JOIN document_versions v
+           ON v.document_id=d.document_id AND v.version=1
+         WHERE d.source_id=?1 AND d.source_revision=?2
+           AND json_extract(v.editor_json,'$.attrs.obsidian_batch')=?3
+           AND json_extract(v.editor_json,'$.attrs.obsidian_path')=?4
+         ORDER BY d.document_id LIMIT 2",
+    )?;
+    let ids = stmt
+        .query_map(
+            rusqlite::params![source_id, source_revision, batch, member.path],
+            |row| row.get::<_, String>(0),
+        )?
+        .collect::<Result<Vec<_>, _>>()?;
+    match ids.as_slice() {
+        [id] => Ok(Ok(Reference::Document {
+            document_id: id.clone(),
+            version: 1,
+            block_id: None,
+        })),
+        [] => Ok(Err("note_document_binding_required")),
+        _ => Ok(Err("ambiguous_target")),
+    }
+}
+
+struct VaultIndex<'a> {
+    conn: &'a Connection,
+    batch: &'a str,
+    ordinal: i64,
+    path: &'a str,
+    paths: BTreeMap<i64, String>,
+    targets: BTreeMap<i64, Result<Reference, &'static str>>,
+}
+
+impl VaultIndex<'_> {
+    fn project(
+        &mut self,
+        source: &str,
+        revision: &str,
+        bytes: &[u8],
+        visible: Option<&BTreeSet<i64>>,
+    ) -> Result<(Vec<Value>, Vec<Value>, &'static str), Error> {
+        let text = std::str::from_utf8(bytes)
+            .map_err(|_| Error::Invalid("pull Markdown must be UTF-8"))?;
+        if bytes.len() > RELATION_SOURCE_BYTES {
+            return Ok((vec![], vec![], "source_above_relation_byte_budget"));
+        }
+        let links = vault::links_with_external(text);
+        if links.len() > 256 {
+            return Ok((vec![], vec![], "source_above_relation_count_budget"));
+        }
+        let mut reports = Vec::new();
+        let mut relations = Vec::new();
+        for (index, link) in links.iter().enumerate() {
+            // Fragment mappings can carry an explicit human-selected block. Keep
+            // that original provenance until a separate fixed fragment pull exists.
+            if link.syntax != "wiki" || link.fragment.is_some() {
+                continue;
+            }
+            let mut report = json!({"ordinal":index,"target":link.target,"label":link.label,"syntax":link.syntax,
+                "embed":link.embed,"fragment":null,"fragment_is_block":false,"status":"unresolved",
+                "reason":null,"relation_id":null,"target_ordinal":null});
+            if link.target.len() > 1024 || link.label.as_ref().is_some_and(|v| v.len() > 1024) {
+                report["target"] = Value::Null;
+                report["label"] = Value::Null;
+                report["reason"] = json!("link_fields_exceed_relation_budget");
+                reports.push(report);
+                continue;
+            }
+            let result = match resolve(link, self.path, &self.paths) {
+                Ok(ordinal) if visible.is_none_or(|rows| rows.contains(&ordinal)) => {
+                    report["target_ordinal"] = json!(ordinal);
+                    if let std::collections::btree_map::Entry::Vacant(entry) =
+                        self.targets.entry(ordinal)
+                    {
+                        entry.insert(fixed_vault_target(self.conn, self.batch, ordinal)?);
+                    }
+                    self.targets[&ordinal].as_ref().map_err(|reason| *reason)
+                }
+                Ok(_) => Err("target_not_connected"),
+                Err(reason) => Err(reason),
+            };
+            match result {
+                Ok(target) => {
+                    let id =
+                        markdown_relation_id(self.batch, self.ordinal, source, revision, index);
+                    let label = format!(
+                        "Original CAS {revision} · {}{}{}",
+                        if link.embed { "embed: " } else { "link: " },
+                        link.target,
+                        link.label
+                            .as_ref()
+                            .map(|value| format!(" | {value}"))
+                            .unwrap_or_default()
+                    );
+                    if label.len() > 1024 {
+                        report["reason"] = json!("link_fields_exceed_relation_budget");
+                        reports.push(report);
+                        continue;
+                    }
+                    let mut relation =
+                        json!({"id":id,"kind":"related","label":label,"target":target});
+                    if link.embed {
+                        relation["presentation"] = json!("embed");
+                        report["reason"] = json!("embed_presentation_requested");
+                    }
+                    report["status"] = json!("resolved_reference");
+                    report["relation_id"] = json!(id);
+                    relations.push(relation);
+                }
+                Err(reason) => report["reason"] = json!(reason),
+            }
+            reports.push(report);
+        }
+        Ok((relations, reports, "projected"))
+    }
+}
+
+fn original_generated_relation(stored: &Value, generated: &Value) -> bool {
+    if stored == generated {
+        return true;
+    }
+    if generated["presentation"] != "embed" {
+        return false;
+    }
+    let mut legacy = generated.clone();
+    legacy.as_object_mut().unwrap().remove("presentation");
+    legacy["label"] = json!(generated["label"].as_str().unwrap().replacen(
+        "embed: ",
+        "embed reference (not rendered): ",
+        1
+    ));
+    stored == &legacy
+}
+
+fn save_vault_pull(
+    tx: &rusqlite::Transaction<'_>,
+    batch: &str,
+    ordinal: i64,
+    member: &batches::StoredMember,
+    original: &[u8],
+    current: &Value,
+    input: &Apply,
+    pull: &VaultPull,
+) -> Result<Value, Error> {
+    if !batch.starts_with("vault-")
+        || !note(&member.path)
+        || !input.targets.is_empty()
+        || !input.fragment_bindings.is_empty()
+        || !pull.visible_ordinals.contains(&ordinal)
+    {
+        return Err(Error::Invalid("invalid connected Vault Markdown pull"));
+    }
+    let old_attrs = &current["editor_json"]["attrs"];
+    let new_attrs = &pull.editor_json["attrs"];
+    let pin = json!({"source_id":pull.source_id,"sha256":pull.source_revision});
+    if old_attrs["obsidian_batch"] != batch
+        || old_attrs["obsidian_path"] != member.path
+        || new_attrs["obsidian_batch"] != old_attrs["obsidian_batch"]
+        || new_attrs["obsidian_path"] != old_attrs["obsidian_path"]
+        || new_attrs["obsidian_sync_source"] != pin
+        || pull.revision_basis["reference_version"] != input.expected_version
+        || pull.revision_basis["position"]["vault_path"] != member.path
+        || pull.revision_basis["position"]["source_id"] != pin["source_id"]
+        || pull.revision_basis["position"]["sha256"] != pin["sha256"]
+    {
+        return Err(Error::Invalid(
+            "pull editor and Vault manifest binding differ",
+        ));
+    }
+    let bytes = pull_source_bytes(
+        tx,
+        batch,
+        &member.path,
+        &pull.source_id,
+        &pull.source_revision,
+    )?;
+    let paths = batch_paths(tx, batch)?;
+    if !pull
+        .visible_ordinals
+        .iter()
+        .all(|ordinal| paths.contains_key(ordinal))
+    {
+        return Err(Error::Invalid(
+            "connected member is absent from the Vault manifest",
+        ));
+    }
+    let mut index = VaultIndex {
+        conn: tx,
+        batch,
+        ordinal,
+        path: &member.path,
+        paths,
+        targets: BTreeMap::new(),
+    };
+    let (mut owned, _, _) =
+        index.project(&input.source_id, &input.source_revision, original, None)?;
+    if let (Some(source), Some(revision)) = (
+        old_attrs["obsidian_sync_source"]["source_id"].as_str(),
+        old_attrs["obsidian_sync_source"]["sha256"].as_str(),
+    ) && source != input.source_id
+    {
+        object_reference::validate(
+            tx,
+            &Reference::Source {
+                source_id: source.into(),
+                sha256: revision.into(),
+            },
+        )?;
+        let previous =
+            archeaxis_store_sqlite::raw_objects::read_bounded(tx, revision, PULL_SOURCE_BYTES)?;
+        owned.extend(index.project(source, revision, &previous, None)?.0);
+    }
+    let (projected, mut reports, projection_status) = index.project(
+        &pull.source_id,
+        &pull.source_revision,
+        &bytes,
+        Some(&pull.visible_ordinals),
+    )?;
+    let mut relations = old_attrs["archeaxis_relations"]["relations"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut removed = 0;
+    relations.retain(|stored| {
+        let superseded = owned
+            .iter()
+            .any(|generated| original_generated_relation(stored, generated));
+        removed += usize::from(superseded);
+        !superseded
+    });
+    let source_relation_id = format!(
+        "obsidian_sync_{}",
+        &digest(input.document_id.as_bytes())[..32]
+    );
+    relations.retain(|stored| stored["id"] != source_relation_id);
+    if relations.len() < 256 {
+        relations.push(json!({"id":source_relation_id,"kind":"related","label":format!("Obsidian Vault · {}", member.path),
+            "target":{"kind":"source","source_id":pull.source_id,"sha256":pull.source_revision}}));
+    }
+    let mut added = 0;
+    for relation in projected {
+        let reason = if relations.len() == 256 {
+            Some("combined_relation_budget_exceeded")
+        } else if relations
+            .iter()
+            .any(|stored| stored["id"] == relation["id"])
+        {
+            Some("relation_identity_conflict")
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
+            if let Some(report) = reports
+                .iter_mut()
+                .find(|report| report["relation_id"] == relation["id"])
+            {
+                report["status"] = json!("unresolved");
+                report["reason"] = json!(reason);
+                report["relation_id"] = Value::Null;
+            }
+            continue;
+        }
+        relations.push(relation);
+        added += 1;
+    }
+    let mut editor = pull.editor_json.clone();
+    editor["attrs"]["archeaxis_relations"] =
+        json!({"schema":"archeaxis.relations/v1","relations":relations});
+    document::save_tx(
+        tx,
+        &input.document_id,
+        input.expected_version,
+        editor,
+        Some(pull.revision_basis.clone()),
+    )?;
+    let saved = document::read(tx, &input.document_id, None)?;
+    Ok(
+        json!({"schema":"archeaxis.ingest-relations/v1","workspace_id":input.workspace_id,"restore_epoch":input.restore_epoch,
+        "batch_id":batch,"ordinal":ordinal,"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
+        "source_revision":pull.source_revision,"relative_path":member.path,"document":saved,"added_relations":added,
+        "removed_relations":removed,"updated_relations":0,"projection_status":projection_status,"links":reports,
+        "loss":["only_same_batch_connected_wikilinks_without_fragments","no_worker_conversion_or_knowledge_admission"]}),
+    )
+}
+
 pub fn apply(
     conn: &mut Connection,
     batch: &str,
@@ -317,7 +702,7 @@ pub fn apply(
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     batches::guard(&tx, &input.workspace_id, &input.restore_epoch).map_err(batch_error)?;
     let mut total = 0;
-    let (member, _) = bound_member(
+    let (member, bytes) = bound_member(
         &tx,
         batch,
         ordinal,
@@ -327,7 +712,9 @@ pub fn apply(
         true,
     )?;
     let canvas = member.path.to_ascii_lowercase().ends_with(".canvas");
-    if (!note(&member.path) && !canvas) || member.byte_length > 256 * 1024 {
+    if (!note(&member.path) && !canvas)
+        || (input.vault_pull.is_none() && member.byte_length as usize > RELATION_SOURCE_BYTES)
+    {
         return Err(Error::Invalid(
             "bounded original Markdown or Canvas member required",
         ));
@@ -346,8 +733,12 @@ pub fn apply(
         &input.source_id,
         &input.source_revision,
     )?;
-    let bytes =
-        archeaxis_store_sqlite::raw_objects::read_bounded(&tx, &input.source_revision, 256 * 1024)?;
+    if let Some(pull) = &input.vault_pull {
+        let receipt =
+            save_vault_pull(&tx, batch, ordinal, &member, &bytes, &current, &input, pull)?;
+        tx.commit()?;
+        return Ok(receipt);
+    }
     let links: Vec<(vault::Link, Option<CanvasResourceNode>)> = if canvas {
         let original =
             serde_json::from_slice(bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&bytes))
@@ -433,13 +824,7 @@ pub fn apply(
         let supported_background = canvas && canvas_export::supported_canvas_background(&raw);
         targets.insert(target.ordinal, (target, m, supported_background));
     }
-    let paths = {
-        let mut stmt = tx.prepare("SELECT ordinal,relative_path FROM ingest_batch_members WHERE batch_id=?1 ORDER BY ordinal")?;
-        stmt.query_map([batch], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-        })?
-        .collect::<Result<BTreeMap<_, _>, _>>()?
-    };
+    let paths = batch_paths(&tx, batch)?;
     if links.len() > 256 {
         return Err(Error::Invalid(
             "original link count exceeds relation budget",
@@ -582,15 +967,12 @@ pub fn apply(
             let kind = if background { "background" } else { "file" };
             format!("canvas_{kind}_{}", digest(&identity))
         } else {
-            format!(
-                "ingest_{}",
-                digest(
-                    format!(
-                        "{batch}|{ordinal}|{}|{}|{index}",
-                        input.source_id, input.source_revision
-                    )
-                    .as_bytes()
-                )
+            markdown_relation_id(
+                batch,
+                ordinal,
+                &input.source_id,
+                &input.source_revision,
+                index,
             )
         };
         if !seen_ids.insert(id.clone()) {

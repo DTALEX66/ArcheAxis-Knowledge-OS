@@ -10,11 +10,21 @@ import { OriginalNoteRefused, type OriginalNoteAttempt } from "./originalNoteWri
 export const CANVAS_ORIGINAL_LIMIT = 8 * 1024 * 1024;
 export const CANVAS_EDITOR_LIMIT = 262_144;
 const namespace = "archeaxis.canvas-document/v1";
+const positionNamespace = "archeaxis.canvas-positions/v1";
+const edgeNamespace = "archeaxis.canvas-edge-endpoints/v1";
+const textScope = "TEXT_NODE_PLAIN_TEXT_ONLY";
+const positionScope = "TEXT_NODE_PLAIN_TEXT_AND_POSITIONS";
+const edgeScope = "TEXT_NODE_PLAIN_TEXT_AND_EDGE_ENDPOINTS";
+const combinedScope = "TEXT_NODE_PLAIN_TEXT_POSITIONS_AND_EDGE_ENDPOINTS";
+const positionAttribute = "archeaxis_canvas_positions";
+const edgeAttribute = "archeaxis_canvas_edge_endpoints";
 const encodedSize = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 function refuse(message: string): never { throw new Error(message); }
 export type CanvasNode = Record<string, unknown> & { id: string; type: "text"|"file"|"link"|"group"; x: number; y: number; width: number; height: number };
 export type CanvasEdge = Record<string, unknown> & { id: string; fromNode: string; toNode: string };
 export type CanvasSource = { raw: Record<string, unknown>; nodes: CanvasNode[]; edges: CanvasEdge[] };
+export type CanvasPosition = { x: number; y: number };
+export type CanvasEdgeEndpoints = Pick<CanvasEdge, "fromNode" | "toNode">;
 export function isCanvasSource(source: SourceDto | null) { return Boolean(source && /\.canvas$/i.test(source.original_name)); }
 /** Guard before base64 allocation in shared source readers; other formats retain their limits. */
 export function assertCanvasOriginalSize(source: SourceDto, original: OriginalDto, decoded?: Uint8Array): void {
@@ -86,7 +96,102 @@ export function assertCanvasBudget(editor: unknown, state?: WorkingState, pendin
   }
 }
 function marker(source: Pick<SourceDto, "source_id"|"source_revision">) {
-  return { schema: namespace, source_id: source.source_id, source_revision: source.source_revision, scope: "TEXT_NODE_PLAIN_TEXT_ONLY" };
+  return { schema: namespace, source_id: source.source_id, source_revision: source.source_revision, scope: textScope };
+}
+
+type CanvasIdentity = Pick<SourceDto, "source_id" | "source_revision">;
+type CanvasSnapshot = Pick<DocumentDto, "editor_json" | "source_id" | "source_revision">;
+
+function canvasAttribute(document: CanvasSnapshot, attribute: string) {
+  return (document.editor_json as JSONContent | null)?.attrs?.[attribute];
+}
+
+function editRows(document: CanvasSnapshot, source: CanvasIdentity, attribute: string, schema: string, field: string, maxRows: number): unknown[] {
+  const input = canvasAttribute(document, attribute);
+  if (input === undefined) return [];
+  if (document.source_id !== source.source_id || document.source_revision !== source.source_revision) refuse("画布修改未绑定此固定原件。");
+  const envelope = object(input), rows = envelope[field];
+  if (envelope.schema !== schema || envelope.source_id !== source.source_id || envelope.source_revision !== source.source_revision
+    || Object.keys(envelope).length !== 4 || !Array.isArray(rows) || !rows.length || rows.length > maxRows) refuse("画布修改声明无法核对。");
+  return rows;
+}
+
+function validPosition(node: CanvasNode, x: unknown, y: unknown): x is number {
+  return typeof x === "number" && typeof y === "number" && Number.isSafeInteger(x) && Number.isSafeInteger(y)
+    && Number.isSafeInteger(x + node.width) && Number.isSafeInteger(y + node.height);
+}
+
+export function mappedCanvasPositions(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot): Map<string, CanvasPosition> {
+  const positions = new Map<string, CanvasPosition>();
+  const rows = editRows(document, source, positionAttribute, positionNamespace, "positions", canvas.nodes.length);
+  if (!rows.length) return positions;
+  const nodes = new Map(canvas.nodes.map(node => [node.id, node]));
+  for (const entry of rows) {
+    const row = object(entry);
+    const node = typeof row.node_id === "string" ? nodes.get(row.node_id) : undefined;
+    if (!node || positions.has(node.id) || Object.keys(row).length !== 3 || !validPosition(node, row.x, row.y)) refuse("画布节点或坐标无法核对。");
+    positions.set(node.id, {x: row.x, y: row.y as number});
+  }
+  return positions;
+}
+
+export function withCanvasNodePosition(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot, nodeId: string, position: CanvasPosition): JSONContent {
+  mappedCanvasTexts(canvas, source, document);
+  const positions = mappedCanvasPositions(canvas, source, document);
+  const node = canvas.nodes.find(item => item.id === nodeId);
+  if (!node || !validPosition(node, position.x, position.y)) refuse("请输入可准确保存的整数坐标。");
+  const editor = document.editor_json as JSONContent;
+  const previous = positions.get(node.id) ?? node;
+  if (position.x === previous.x && position.y === previous.y) return editor;
+  const attrs = {...editor.attrs};
+  if (position.x === node.x && position.y === node.y) positions.delete(node.id);
+  else positions.set(node.id, position);
+  if (positions.size) {
+    attrs[positionAttribute] = {
+      schema: positionNamespace, source_id: source.source_id, source_revision: source.source_revision,
+      positions: canvas.nodes.filter(item => positions.has(item.id)).map(item => ({node_id: item.id, ...positions.get(item.id)!})),
+    };
+  } else delete attrs[positionAttribute];
+  return {...editor, attrs};
+}
+
+export function mappedCanvasEdgeEndpoints(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot): Map<string, CanvasEdgeEndpoints> {
+  const endpoints = new Map<string, CanvasEdgeEndpoints>();
+  const rows = editRows(document, source, edgeAttribute, edgeNamespace, "edges", canvas.edges.length);
+  if (!rows.length) return endpoints;
+  const edges = new Set(canvas.edges.map(edge => edge.id));
+  const nodes = new Set(canvas.nodes.map(node => node.id));
+  for (const value of rows) {
+    const row = object(value);
+    const id = string(row.edge_id, "连线编号");
+    const fromNode = string(row.from_node_id, "连线起点"), toNode = string(row.to_node_id, "连线终点");
+    if (Object.keys(row).length !== 3 || !edges.has(id) || endpoints.has(id) || !nodes.has(fromNode) || !nodes.has(toNode)) refuse("画布连线或端点无法核对。");
+    endpoints.set(id, {fromNode, toNode});
+  }
+  return endpoints;
+}
+
+export function withCanvasEdgeEndpoints(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot, edgeId: string, endpoints: CanvasEdgeEndpoints): JSONContent {
+  mappedCanvasTexts(canvas, source, document);
+  const edits = mappedCanvasEdgeEndpoints(canvas, source, document);
+  const edge = canvas.edges.find(item => item.id === edgeId);
+  if (!edge || !canvas.nodes.some(node => node.id === endpoints.fromNode) || !canvas.nodes.some(node => node.id === endpoints.toNode)) refuse("请选择画布中已有的连线和端点。");
+  const editor = document.editor_json as JSONContent;
+  const previous = edits.get(edgeId) ?? edge;
+  if (endpoints.fromNode === previous.fromNode && endpoints.toNode === previous.toNode) return editor;
+  if (endpoints.fromNode === edge.fromNode && endpoints.toNode === edge.toNode) edits.delete(edgeId);
+  else edits.set(edgeId, endpoints);
+  const attrs = {...editor.attrs};
+  if (edits.size) {
+    attrs[edgeAttribute] = {
+      schema: edgeNamespace, source_id: source.source_id, source_revision: source.source_revision,
+      edges: canvas.edges.flatMap(item => {
+        const edit = edits.get(item.id);
+        return edit ? [{edge_id: item.id, from_node_id: edit.fromNode, to_node_id: edit.toNode}] : [];
+      }),
+    };
+  } else delete attrs[edgeAttribute];
+  return {...editor, attrs};
 }
 function blockText(node: JSONContent): string {
   if (!["paragraph", "codeBlock"].includes(node.type ?? "") || (node.content !== undefined && !Array.isArray(node.content))) refuse("画布文本映射已改变；普通文档仍可保存，暂不能重建画布。");
@@ -200,12 +305,30 @@ export async function confirmCanvasDocument(attempt: OriginalNoteAttempt, readOn
   if (ack && ack.content_sha256 !== saved.content_sha256) refuse("画布创建回执与读回指纹不同；请求仍保留。");
   return saved;
 }
-export async function verifyCanvasExport(saved: DocumentDto, input: unknown): Promise<void> {
+export async function verifyCanvasExport(saved: DocumentDto, input: unknown, original?: CanvasSource): Promise<void> {
   const proof = object(input);
   if (proof.document_id !== saved.document_id || proof.version !== saved.version || proof.format !== "canvas" || proof.source_revision !== saved.source_revision || !saved.source_revision || !Array.isArray(proof.files) || proof.files.length !== 2) refuse("画布导出不是所选已保存版本。");
   const files = proof.files.map(object);
   if (files.filter(f => f.path === "document.canvas").length !== 1 || files.filter(f => f.path === "manifest.json").length !== 1 || files.some(f => f.media_type !== "application/json" || typeof f.content !== "string" || new TextEncoder().encode(f.content).length > 24 * 1024 * 1024)) refuse("画布导出文件或格式无法核对。");
   const canvas = files.find(f => f.path === "document.canvas")!, manifest = object(JSON.parse(files.find(f => f.path === "manifest.json")!.content as string));
-  if (manifest.schema !== "archeaxis-canvas-export/v1" || manifest.reconstruction_scope !== "TEXT_NODE_PLAIN_TEXT_ONLY" || !sameValue(manifest.document, saved) || !Array.isArray(manifest.loss) || !["json_serialization", "text_node_plain_projection", "references_only"].every(code => (manifest.loss as unknown[]).some(v => { const loss = object(v); return loss.code === code && typeof loss.message === "string" && loss.message.length > 0; }))) refuse("画布导出快照或内容损失说明不完整。");
+  const hasPositions = canvasAttribute(saved, positionAttribute) !== undefined;
+  const hasEndpoints = canvasAttribute(saved, edgeAttribute) !== undefined;
+  const scope = hasEndpoints ? (hasPositions ? combinedScope : edgeScope) : (hasPositions ? positionScope : textScope);
+  const lossCodes = ["json_serialization", "text_node_plain_projection", "references_only"];
+  if (hasPositions) lossCodes.push("node_positions_projected");
+  if (hasEndpoints) lossCodes.push("edge_endpoints_projected");
+  if (manifest.schema !== "archeaxis-canvas-export/v1" || manifest.reconstruction_scope !== scope || !sameValue(manifest.document, saved) || !Array.isArray(manifest.loss) || !lossCodes.every(code => (manifest.loss as unknown[]).some(v => { const loss = object(v); return loss.code === code && typeof loss.message === "string" && loss.message.length > 0; }))) refuse("画布导出快照或内容损失说明不完整。");
   if (await sha256(new TextEncoder().encode(canvas.content as string)) !== manifest.canvas_sha256) refuse("画布导出内容指纹不符。");
+  if (original && saved.source_id) {
+    const source = {source_id: saved.source_id, source_revision: saved.source_revision};
+    const texts = mappedCanvasTexts(original, source, saved);
+    const positions = mappedCanvasPositions(original, source, saved);
+    const endpoints = mappedCanvasEdgeEndpoints(original, source, saved);
+    const expected = {...original.raw};
+    if (Object.hasOwn(original.raw, "nodes")) expected.nodes = original.nodes.map(node => ({
+      ...node, ...positions.get(node.id), ...(texts.has(node.id) ? {text: texts.get(node.id)} : {}),
+    }));
+    if (Object.hasOwn(original.raw, "edges")) expected.edges = original.edges.map(edge => ({...edge, ...endpoints.get(edge.id)}));
+    if (!sameValue(JSON.parse(canvas.content as string), expected)) refuse("导出画布与固定原件及当前保存的映射不一致。");
+  }
 }

@@ -285,9 +285,7 @@ def updated_editor(editor, text, raw_source):
     return {**editor, "attrs": attrs, "content": [*before, *middle, *reversed(after)]}
 
 
-def save_external(call, row, name, data, blob, doc):
-    if not row["doc"]:
-        return None
+def save_external(call, row, name, data, blob, doc, connection, link_members):
     editor = updated_editor(doc["editor_json"], data.decode("utf-8-sig"), blob)
     bundle = editor["attrs"].get("archeaxis_relations", {"schema": "archeaxis.relations/v1", "relations": []})
     link_id = "obsidian_sync_" + vault.digest(row["doc"].encode())[:32]
@@ -295,11 +293,31 @@ def save_external(call, row, name, data, blob, doc):
     links.append({"id": link_id, "kind": "related", "label": "Obsidian Vault · " + name,
                   "target": {"kind": "source", **blob}})
     editor["attrs"]["archeaxis_relations"] = {**bundle, "relations": links}
+    basis = {"reference_version": doc["version"], "rationale": "Updated from the connected Obsidian Vault.",
+             "position": {"vault_path": name, **blob}}
+    workspace, restore_epoch, batch = connection
+    attrs = editor["attrs"]
+    if row["origin"] and attrs.get("obsidian_batch") == batch and attrs.get("obsidian_path") == name:
+        route, members = link_members()
+        member = members.get(name)
+        if member and row["origin"] == {"source_id": member["source_id"], "sha256": member["source_revision"]}:
+            result = call("PUT", route + f"/members/{member['ordinal']}/relations", {
+                "workspace_id": workspace, "restore_epoch": restore_epoch,
+                "source_id": member["source_id"], "source_revision": member["source_revision"],
+                "document_id": row["doc"], "expected_version": doc["version"],
+                "content_sha256": doc["content_sha256"], "targets": [],
+                "vault_pull": {"source_id": blob["source_id"], "source_revision": blob["sha256"],
+                               "editor_json": editor, "revision_basis": basis,
+                               "visible_ordinals": sorted(value["ordinal"] for value in members.values())},
+            })
+            projection = {"links": result["links"]}
+            for key in ("removed_relations", "loss", "projection_status"):
+                if key in result:
+                    projection[key] = result[key]
+            return result["document"]["version"], {"link_projection": projection}
     saved = call("PUT", vault.DOCUMENTS + "/" + quote(row["doc"], safe="") + "/draft", {
-        "expected_version": doc["version"], "editor_json": editor,
-        "revision_basis": {"reference_version": doc["version"], "rationale": "Updated from the connected Obsidian Vault.",
-                           "position": {"vault_path": name, **blob}}})
-    return saved["version"]
+        "expected_version": doc["version"], "editor_json": editor, "revision_basis": basis})
+    return saved["version"], {}
 
 
 def inventory(call, root):
@@ -363,7 +381,7 @@ def conflict_id(root, connection, name, snapshot):
     return vault.digest(data.encode("utf-8"))
 
 
-def reconcile_file(call, root, directory, connection, name, row, external, version, previous, resolution):
+def reconcile_file(call, root, directory, connection, name, row, external, version, previous, resolution, link_members):
     """Compare both sides with the last common bytes, then apply at most one direction."""
     path = member_path(root, name)
     batch = connection[2]
@@ -415,12 +433,13 @@ def reconcile_file(call, root, directory, connection, name, row, external, versi
 
     if take_vault:
         blob = source(call, batch, name, raw)
+        link_projection = {}
         if doc_id:
             doc = doc or call("GET", vault.DOCUMENTS + "/" + quote(doc_id, safe=""))
             if doc["version"] != version:
                 return {"action": "retry"}
             try:
-                version = save_external(call, row, name, raw, blob, doc)
+                version, link_projection = save_external(call, row, name, raw, blob, doc, connection, link_members)
             except (UnicodeDecodeError, vault.CoreError) as exc:
                 if isinstance(exc, vault.CoreError):
                     if exc.status == 409:
@@ -438,7 +457,7 @@ def reconcile_file(call, root, directory, connection, name, row, external, versi
                     doc_id, version = attached["document_id"], attached["version"]
                     row.update(doc=doc_id, origin=blob)
         row.update(blob=blob, common=external, version=version)
-        change = {"action": "pulled", "source": blob, "document_id": doc_id, "version": version}
+        change = {"action": "pulled", "source": blob, "document_id": doc_id, "version": version, **link_projection}
     else:
         doc = doc or call("GET", vault.DOCUMENTS + "/" + quote(doc_id, safe=""))
         if doc["version"] != version:
@@ -489,6 +508,24 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
         if set(resolutions) - state["conflicts"].keys():
             raise ValueError("only a previously reported conflict can be resolved")
         bind_moves(files, disk, excluded, actions)
+        relation_manifest = None
+
+        def link_members():
+            nonlocal relation_manifest
+            if relation_manifest is None:
+                route, workspace, members = vault.batch_members(call, batch)
+                if workspace != connection[0]:
+                    raise ValueError("the Vault manifest belongs to another Core workspace")
+                visible = {}
+                for member in members:
+                    name = member["relative_path"]
+                    row = files.get(name)
+                    if (name in disk and row and member["source_id"] and row["origin"] == {
+                            "source_id": member["source_id"], "sha256": member["source_revision"]}):
+                        visible[name] = member
+                relation_manifest = route, visible
+            return relation_manifest
+
         attached = {row["doc"] for row in files.values() if row["doc"]}
         for name, doc_id in additions.items():
             member_path(root, name)
@@ -521,7 +558,7 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
             version = summaries[doc_id]["version"] if doc_id else None
             try:
                 change = reconcile_file(call, root, directory, connection, name, row, external, version,
-                                        state["conflicts"].get(name, {}), resolutions.get(name))
+                                        state["conflicts"].get(name, {}), resolutions.get(name), link_members)
             except vault.UnsupportedMarkdownError as exc:
                 issues[name] = {"document_id": doc_id, "version": version, "reason": str(exc)}
                 if name in state["conflicts"]:

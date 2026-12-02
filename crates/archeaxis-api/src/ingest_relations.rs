@@ -3,17 +3,21 @@ use crate::AppState;
 use axum::{
     Json,
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
 };
 pub(crate) async fn apply(
     State(state): State<AppState>,
     Path((batch, ordinal)): Path<(String, i64)>,
+    method: Method,
     headers: HeaderMap,
     Json(body): Json<archeaxis_domain::ingest_relations::Apply>,
 ) -> Response {
     if crate::request_actor(&headers) != Ok("human") {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    if (method == Method::PUT) != body.vault_pull.is_some() {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
     crate::with_store(
         state,

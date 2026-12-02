@@ -163,7 +163,9 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
         )
         .route(
             "/api/v1/ingest-batches/:batch_id/members/:ordinal/relations",
-            post(ingest_relations::apply).layer(axum::extract::DefaultBodyLimit::max(256 * 1024)),
+            post(ingest_relations::apply)
+                .layer(axum::extract::DefaultBodyLimit::max(256 * 1024))
+                .merge(put(ingest_relations::apply)),
         )
         .route(
             "/api/v1/project-handoff/preview",

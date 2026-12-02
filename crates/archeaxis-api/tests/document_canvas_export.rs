@@ -51,6 +51,133 @@ fn exported_canvas(value: &Value) -> Value {
 }
 
 #[tokio::test]
+async fn signed_canvas_positions_save_on_fixed_source_and_round_trip_after_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("position.sqlite");
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    let original = canvas();
+    let raw = serde_json::to_vec(&original).unwrap();
+    let (status, source) = call(&app, "POST", "/api/v1/imports", json!({
+        "name":"positions.canvas","content_base64":base64::engine::general_purpose::STANDARD.encode(&raw)
+    })).await;
+    assert_eq!(status, 202, "{source}");
+    let editor = editor("原第一段🙂", "原第二段");
+    let (status, first) = call(&app, "POST", "/api/v1/documents", json!({
+        "title":"Position edits","source_id":source["source_id"],"source_revision":source["sha256"],"editor_json":editor
+    })).await;
+    assert_eq!(status, 201, "{first}");
+    let route = format!(
+        "/api/v1/documents/{}",
+        first["document_id"].as_str().unwrap()
+    );
+    let draft = format!("{route}/draft");
+    let mut edited = first["editor_json"].clone();
+    edited["attrs"]["archeaxis_canvas_positions"] = json!({
+        "schema":"archeaxis.canvas-positions/v1","source_id":source["source_id"],"source_revision":source["sha256"],
+        "positions":[{"node_id":"first","x":-80,"y":-24},{"node_id":"group","x":-20,"y":40},
+                     {"node_id":"file","x":24,"y":-90},{"node_id":"link","x":-1,"y":150}]
+    });
+    for positions in [
+        json!([{"node_id":"missing","x":0,"y":0}]),
+        json!([{"node_id":"group","x":0,"y":0},{"node_id":"group","x":1,"y":1}]),
+        json!([{"node_id":"group","x":9007199254740991_i64,"y":0}]),
+        json!([{"node_id":"group","x":0.1,"y":0}]),
+    ] {
+        let mut invalid = edited.clone();
+        invalid["attrs"]["archeaxis_canvas_positions"]["positions"] = positions;
+        let (status, value) = call(
+            &app,
+            "PUT",
+            &draft,
+            json!({"expected_version":1,"editor_json":invalid}),
+        )
+        .await;
+        assert_eq!(status, 400, "{value}");
+    }
+    let mut wrong_source = edited.clone();
+    wrong_source["attrs"]["archeaxis_canvas_positions"]["source_id"] = json!("src_unrelated");
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &draft,
+            json!({"expected_version":1,"editor_json":wrong_source})
+        )
+        .await
+        .0,
+        400
+    );
+    assert_eq!(call(&app, "GET", &route, Value::Null).await.1, first);
+    let (status, current) = call(
+        &app,
+        "PUT",
+        &draft,
+        json!({"expected_version":1,"editor_json":edited}),
+    )
+    .await;
+    assert_eq!(status, 200, "{current}");
+    assert_eq!(current["version"], 2);
+    assert_eq!(
+        current["editor_json"]["attrs"]["archeaxis_canvas_positions"],
+        edited["attrs"]["archeaxis_canvas_positions"]
+    );
+    drop(app);
+
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    assert_eq!(call(&app, "GET", &route, Value::Null).await.1, current);
+    let export = format!("{route}/export?format=canvas");
+    let historical = {
+        let reader = rusqlite::Connection::open(&db).unwrap();
+        let id = first["document_id"].as_str().unwrap();
+        let pinned = archeaxis_domain::document::read(&reader, id, Some(1)).unwrap();
+        assert_eq!(pinned, first);
+        // The public document export route selects the current version. Check
+        // historical projection through the same exporter on the pinned DTO.
+        archeaxis_domain::canvas_export::export(&reader, &pinned).unwrap()
+    };
+    assert_eq!(historical["version"], 1);
+    assert_eq!(exported_canvas(&historical), original);
+    let old_manifest: Value =
+        serde_json::from_str(historical["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        old_manifest["reconstruction_scope"],
+        "TEXT_NODE_PLAIN_TEXT_ONLY"
+    );
+    let (status, exported) = call(&app, "GET", &export, Value::Null).await;
+    assert_eq!(status, 200, "{exported}");
+    let mut expected = original;
+    for (index, x, y) in [(0, -80, -24), (1, -20, 40), (3, 24, -90), (4, -1, 150)] {
+        expected["nodes"][index]["x"] = json!(x);
+        expected["nodes"][index]["y"] = json!(y);
+    }
+    assert_eq!(exported_canvas(&exported), expected);
+    let manifest: Value =
+        serde_json::from_str(exported["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        manifest["reconstruction_scope"],
+        "TEXT_NODE_PLAIN_TEXT_AND_POSITIONS"
+    );
+    assert!(
+        manifest["loss"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["code"] == "node_positions_projected")
+    );
+    let route = format!(
+        "/api/v1/sources/{}/original",
+        source["source_id"].as_str().unwrap()
+    );
+    let immutable = call(&app, "GET", &route, Value::Null).await.1;
+    assert_eq!(
+        base64::engine::general_purpose::STANDARD
+            .decode(immutable["content_base64"].as_str().unwrap())
+            .unwrap(),
+        raw
+    );
+}
+
+#[tokio::test]
 async fn edited_canvas_preserves_structure_source_and_current_text_across_restart_and_package_restore()
  {
     let dir = tempfile::tempdir().unwrap();
@@ -273,6 +400,9 @@ async fn pinned_group_background_and_file_node_share_one_exact_canvas_export() {
         "id":"missing","type":"group","x":0,"y":610,"width":100,"height":100,
         "background":"assets/missing.png","backgroundStyle":"repeat"
     }));
+    original["edges"].as_array_mut().unwrap().push(json!({
+        "id":"untouched","fromNode":"second","toNode":"link","fromEnd":"arrow"
+    }));
     let raw = serde_json::to_vec(&original).unwrap();
     let png = base64::engine::general_purpose::STANDARD
         .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jMioAAAAASUVORK5CYII=")
@@ -348,5 +478,115 @@ async fn pinned_group_background_and_file_node_share_one_exact_canvas_export() {
     assert_eq!(
         manifest["dependency_omissions"],
         json!([{"node_id":"missing","path":"assets/missing.png","reason":"group_background_not_bound"}])
+    );
+
+    let positioned = {
+        let mut editor = call(&app, "GET", &route, Value::Null).await.1["editor_json"].clone();
+        editor["attrs"]["archeaxis_canvas_positions"] = json!({
+            "schema":"archeaxis.canvas-positions/v1","source_id":sources[0]["source_id"],
+            "source_revision":sources[0]["sha256"],"positions":[{"node_id":"group","x":-80,"y":15}]
+        });
+        let (status, value) = call(
+            &app,
+            "PUT",
+            &format!("{route}/draft"),
+            json!({"expected_version":2,"editor_json":editor}),
+        )
+        .await;
+        assert_eq!(status, 200, "{value}");
+        assert_eq!(value["version"], 3);
+        value
+    };
+    let endpoint_attr = "archeaxis_canvas_edge_endpoints";
+    let mut edited = positioned["editor_json"].clone();
+    edited["attrs"][endpoint_attr] = json!({
+        "schema":"archeaxis.canvas-edge-endpoints/v1","source_id":sources[0]["source_id"],
+        "source_revision":sources[0]["sha256"],
+        "edges":[{"edge_id":"edge","from_node_id":"group","to_node_id":"second"}]
+    });
+    for (field, invalid_id) in [
+        ("edge_id", "unknown-edge"),
+        ("from_node_id", "unknown-source-node"),
+        ("to_node_id", "unknown-target-node"),
+    ] {
+        let mut invalid = edited.clone();
+        invalid["attrs"][endpoint_attr]["edges"][0][field] = json!(invalid_id);
+        let (status, value) = call(
+            &app,
+            "PUT",
+            &format!("{route}/draft"),
+            json!({"expected_version":3,"editor_json":invalid}),
+        )
+        .await;
+        assert_eq!(status, 400, "{value}");
+    }
+    assert_eq!(call(&app, "GET", &route, Value::Null).await.1, positioned);
+    let (status, retargeted) = call(
+        &app,
+        "PUT",
+        &format!("{route}/draft"),
+        json!({"expected_version":3,"editor_json":edited}),
+    )
+    .await;
+    assert_eq!(status, 200, "{retargeted}");
+    assert_eq!(retargeted["version"], 4);
+    drop(app);
+
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    assert_eq!(call(&app, "GET", &route, Value::Null).await.1, retargeted);
+    let (status, combined) = call(&app, "GET", &path, Value::Null).await;
+    assert_eq!(status, 200, "{combined}");
+    let mut original_positioned = original.clone();
+    original_positioned["nodes"][1]["x"] = json!(-80);
+    original_positioned["nodes"][1]["y"] = json!(15);
+    let mut expected = original_positioned.clone();
+    expected["edges"][0]["fromNode"] = json!("group");
+    expected["edges"][0]["toNode"] = json!("second");
+    assert_eq!(exported_canvas(&combined), expected);
+    assert_eq!(combined["resources"], output["resources"]);
+    let projected: Value =
+        serde_json::from_str(combined["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        projected["bound_dependencies"],
+        manifest["bound_dependencies"]
+    );
+    assert_eq!(
+        projected["dependency_omissions"],
+        manifest["dependency_omissions"]
+    );
+    assert_eq!(
+        projected["reconstruction_scope"],
+        "TEXT_NODE_PLAIN_TEXT_POSITIONS_AND_EDGE_ENDPOINTS"
+    );
+    for code in ["node_positions_projected", "edge_endpoints_projected"] {
+        assert!(
+            projected["loss"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|loss| loss["code"] == code)
+        );
+    }
+
+    let reader = rusqlite::Connection::open(&db).unwrap();
+    let id = retargeted["document_id"].as_str().unwrap();
+    for (version, expected) in [(1, &original), (2, &original), (3, &original_positioned)] {
+        let pinned = archeaxis_domain::document::read(&reader, id, Some(version)).unwrap();
+        let exported = archeaxis_domain::canvas_export::export(&reader, &pinned).unwrap();
+        assert_eq!(&exported_canvas(&exported), expected);
+    }
+    let mut edge_only = retargeted;
+    edge_only["editor_json"]["attrs"]
+        .as_object_mut()
+        .unwrap()
+        .remove("archeaxis_canvas_positions");
+    let edge_only = archeaxis_domain::canvas_export::export(&reader, &edge_only).unwrap();
+    expected["nodes"] = original["nodes"].clone();
+    assert_eq!(exported_canvas(&edge_only), expected);
+    let edge_only_manifest: Value =
+        serde_json::from_str(edge_only["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        edge_only_manifest["reconstruction_scope"],
+        "TEXT_NODE_PLAIN_TEXT_AND_EDGE_ENDPOINTS"
     );
 }

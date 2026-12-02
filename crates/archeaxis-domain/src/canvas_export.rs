@@ -8,9 +8,96 @@ use archeaxis_contracts::canvas_export::{
 use archeaxis_store_sqlite::raw_objects;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use rusqlite::{Connection, OptionalExtension};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+const POSITION_ATTR: &str = "archeaxis_canvas_positions";
+const POSITION_SCHEMA: &str = "archeaxis.canvas-positions/v1";
+const EDGE_ENDPOINT_ATTR: &str = "archeaxis_canvas_edge_endpoints";
+const EDGE_ENDPOINT_SCHEMA: &str = "archeaxis.canvas-edge-endpoints/v1";
+const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PositionEdits {
+    schema: String,
+    source_id: String,
+    source_revision: String,
+    positions: Vec<NodePosition>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NodePosition {
+    node_id: String,
+    x: i64,
+    y: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EdgeEndpointEdits {
+    schema: String,
+    source_id: String,
+    source_revision: String,
+    edges: Vec<EdgeEndpoint>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EdgeEndpoint {
+    edge_id: String,
+    from_node_id: String,
+    to_node_id: String,
+}
+
+struct CanvasEdits {
+    positions: Option<PositionEdits>,
+    edge_endpoints: Option<EdgeEndpointEdits>,
+}
+
+impl CanvasEdits {
+    fn read(editor: &Value) -> Result<Self, Error> {
+        Ok(Self {
+            positions: position_edits(editor)?,
+            edge_endpoints: edge_endpoint_edits(editor)?,
+        })
+    }
+
+    fn require_source(&self, source_id: &str, revision: &str) -> Result<(), Error> {
+        if self
+            .positions
+            .as_ref()
+            .is_some_and(|edits| edits.source_id != source_id || edits.source_revision != revision)
+        {
+            return Err(invalid(
+                "Canvas position edits require the document's fixed .canvas source",
+            ));
+        }
+        if self
+            .edge_endpoints
+            .as_ref()
+            .is_some_and(|edits| edits.source_id != source_id || edits.source_revision != revision)
+        {
+            return Err(invalid(
+                "Canvas edge endpoint edits require the document's fixed .canvas source",
+            ));
+        }
+        Ok(())
+    }
+
+    fn apply(self, canvas: &mut Value) -> Result<(), Error> {
+        if let Some(positions) = self.positions {
+            apply_positions(canvas, positions)?;
+        }
+        if let Some(edge_endpoints) = self.edge_endpoints {
+            apply_edge_endpoints(canvas, edge_endpoints)?;
+        }
+        Ok(())
+    }
+}
 
 fn invalid(message: &'static str) -> Error {
     Error::Invalid(message)
@@ -157,10 +244,175 @@ fn block_text(node: &Value, depth: usize) -> Result<String, Error> {
     }
 }
 
+fn position_edits(editor: &Value) -> Result<Option<PositionEdits>, Error> {
+    let Some(value) = editor["attrs"].get(POSITION_ATTR) else {
+        return Ok(None);
+    };
+    let edits: PositionEdits = serde_json::from_value(value.clone())
+        .map_err(|_| invalid("invalid Canvas position edits"))?;
+    if edits.schema != POSITION_SCHEMA || edits.positions.is_empty() || edits.positions.len() > 5000
+    {
+        return Err(invalid("invalid Canvas position edit schema or count"));
+    }
+    Ok(Some(edits))
+}
+
+fn apply_positions(canvas: &mut Value, edits: PositionEdits) -> Result<(), Error> {
+    let mut positions = BTreeMap::new();
+    for position in edits.positions {
+        if position.node_id.is_empty()
+            || positions
+                .insert(position.node_id, (position.x, position.y))
+                .is_some()
+        {
+            return Err(invalid(
+                "Canvas position node IDs must be unique and nonempty",
+            ));
+        }
+    }
+    for node in canvas
+        .get_mut("nodes")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        let id = string(node, "id")?;
+        let Some((x, y)) = positions.remove(id) else {
+            continue;
+        };
+        for (start, dimension) in [(x, "width"), (y, "height")] {
+            let size = node[dimension]
+                .as_i64()
+                .ok_or(invalid("canvas size must be positive"))?;
+            let safe = -MAX_SAFE_INTEGER..=MAX_SAFE_INTEGER;
+            if !safe.contains(&start)
+                || !start
+                    .checked_add(size)
+                    .is_some_and(|end| safe.contains(&end))
+            {
+                return Err(invalid("Canvas position exceeds safe integer bounds"));
+            }
+        }
+        node["x"] = json!(x);
+        node["y"] = json!(y);
+    }
+    if !positions.is_empty() {
+        return Err(invalid(
+            "Canvas position identifies an unknown original node",
+        ));
+    }
+    Ok(())
+}
+
+fn edge_endpoint_edits(editor: &Value) -> Result<Option<EdgeEndpointEdits>, Error> {
+    let Some(value) = editor["attrs"].get(EDGE_ENDPOINT_ATTR) else {
+        return Ok(None);
+    };
+    let edits: EdgeEndpointEdits = serde_json::from_value(value.clone())
+        .map_err(|_| invalid("invalid Canvas edge endpoint edits"))?;
+    if edits.schema != EDGE_ENDPOINT_SCHEMA || edits.edges.is_empty() || edits.edges.len() > 10000 {
+        return Err(invalid("invalid Canvas edge endpoint edit schema or count"));
+    }
+    Ok(Some(edits))
+}
+
+fn apply_edge_endpoints(canvas: &mut Value, edits: EdgeEndpointEdits) -> Result<(), Error> {
+    let node_ids: HashSet<_> = canvas["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|node| node["id"].as_str())
+        .collect();
+    let mut replacements = BTreeMap::new();
+    for edit in edits.edges {
+        if !node_ids.contains(edit.from_node_id.as_str())
+            || !node_ids.contains(edit.to_node_id.as_str())
+        {
+            return Err(invalid(
+                "Canvas edge endpoint identifies an unknown original node",
+            ));
+        }
+        let endpoints = (edit.from_node_id, edit.to_node_id);
+        if edit.edge_id.is_empty() || replacements.insert(edit.edge_id, endpoints).is_some() {
+            return Err(invalid("Canvas edge edit IDs must be unique and nonempty"));
+        }
+    }
+    for edge in canvas
+        .get_mut("edges")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        if let Some((from, to)) = replacements.remove(string(edge, "id")?) {
+            edge["fromNode"] = json!(from);
+            edge["toNode"] = json!(to);
+        }
+    }
+    if !replacements.is_empty() {
+        return Err(invalid(
+            "Canvas endpoint edit identifies an unknown original edge",
+        ));
+    }
+    Ok(())
+}
+
+fn load_original(conn: &Connection, source_id: &str, revision: &str) -> Result<Value, Error> {
+    let source: Option<(String, String)> = conn
+        .query_row(
+            "SELECT sha256,original_name FROM sources WHERE source_id=?1",
+            [source_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let (digest, name) = source.ok_or(Error::NotFound)?;
+    if revision != digest || !name.to_lowercase().ends_with(".canvas") {
+        return Err(invalid(
+            "canvas export requires the matching .canvas source revision",
+        ));
+    }
+    let raw = raw_objects::read_bounded(conn, &digest, 8 * 1024 * 1024)?;
+    serde_json::from_slice(raw.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&raw))
+        .map_err(|_| invalid("original canvas is not valid JSON"))
+}
+
+pub(crate) fn validate_canvas_editor(
+    conn: &Connection,
+    id: &str,
+    editor: &Value,
+) -> Result<(), Error> {
+    let edits = CanvasEdits::read(editor)?;
+    if edits.positions.is_none() && edits.edge_endpoints.is_none() {
+        return Ok(());
+    }
+    let (source_id, revision): (Option<String>, Option<String>) = conn.query_row(
+        "SELECT source_id,source_revision FROM documents WHERE document_id=?1",
+        [id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let (Some(source_id), Some(revision)) = (source_id, revision) else {
+        return Err(invalid(
+            "Canvas edits require the document's fixed .canvas source",
+        ));
+    };
+    edits.require_source(&source_id, &revision)?;
+    let mut canvas = load_original(conn, &source_id, &revision)?;
+    validate(&canvas)?;
+    edits.apply(&mut canvas)
+}
+
 /// `attrs.canvas_node_id` on every current top-level text block is mandatory.
 /// A missing/deleted/duplicate/extra mapping fails instead of reverting old text.
-pub fn rebuild(mut canvas: Value, editor: &Value) -> Result<Value, Error> {
+pub fn rebuild(canvas: Value, editor: &Value) -> Result<Value, Error> {
+    rebuild_with_edits(canvas, editor, CanvasEdits::read(editor)?)
+}
+
+fn rebuild_with_edits(
+    mut canvas: Value,
+    editor: &Value,
+    edits: CanvasEdits,
+) -> Result<Value, Error> {
     validate(&canvas)?;
+    edits.apply(&mut canvas)?;
     let mut replacements = BTreeMap::new();
     for block in editor["content"]
         .as_array()
@@ -229,33 +481,48 @@ fn export_document(
     let source_id = snapshot["source_id"]
         .as_str()
         .ok_or(invalid("canvas export requires an immutable source"))?;
-    let source: Option<(String, String)> = conn
-        .query_row(
-            "SELECT sha256,original_name FROM sources WHERE source_id=?1",
-            [source_id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    let (digest, name) = source.ok_or(Error::NotFound)?;
-    if snapshot["source_revision"] != digest || !name.to_lowercase().ends_with(".canvas") {
-        return Err(invalid(
-            "canvas export requires the matching .canvas source revision",
-        ));
+    let revision = string(snapshot, "source_revision")?;
+    let editor = &snapshot["editor_json"];
+    let edits = CanvasEdits::read(editor)?;
+    edits.require_source(source_id, revision)?;
+    let has_positions = edits.positions.is_some();
+    let has_edge_endpoints = edits.edge_endpoints.is_some();
+    let rebuilt = rebuild_with_edits(load_original(conn, source_id, revision)?, editor, edits)?;
+    let mut loss = json!([{"code":"json_serialization","message":"JSON whitespace and key ordering may differ; node and edge array order and unknown fields are preserved."},
+        {"code":"text_node_plain_projection","message":"Mapped paragraph/code-block visible text and hard breaks replace Canvas Markdown text; link hrefs, bold/other rich-text marks and code-block language are not serialized as Markdown formatting. Exact editor JSON is retained in this manifest."},
+        {"code":"references_only","message":"File, link and background declarations are preserved without opening targets or packaging attachments."}]);
+    if has_positions {
+        let message = if has_edge_endpoints {
+            "Only explicitly saved node x/y positions replace original coordinates. Node sizes, asset references and unknown fields are preserved."
+        } else {
+            "Only explicitly saved node x/y positions replace original coordinates. Node sizes, edges, asset references and unknown fields are preserved."
+        };
+        loss.as_array_mut()
+            .unwrap()
+            .push(json!({"code":"node_positions_projected","message":message}));
     }
-    let raw = archeaxis_store_sqlite::raw_objects::read_bounded(conn, &digest, 8 * 1024 * 1024)?;
-    let original =
-        serde_json::from_slice::<Value>(raw.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&raw))
-            .map_err(|_| invalid("original canvas is not valid JSON"))?;
-    let rebuilt = rebuild(original, &snapshot["editor_json"])?;
-    let mut exported = response(
-        snapshot,
-        &rebuilt,
-        "TEXT_NODE_PLAIN_TEXT_ONLY",
-        "immutable_source_structure_with_current_explicit_text_node_mappings",
-        json!([{"code":"json_serialization","message":"JSON whitespace and key ordering may differ; node and edge array order and unknown fields are preserved."},
-            {"code":"text_node_plain_projection","message":"Mapped paragraph/code-block visible text and hard breaks replace Canvas Markdown text; link hrefs, bold/other rich-text marks and code-block language are not serialized as Markdown formatting. Exact editor JSON is retained in this manifest."},
-            {"code":"references_only","message":"File, link and background declarations are preserved without opening targets or packaging attachments."}]),
-    )?;
+    if has_edge_endpoints {
+        loss.as_array_mut().unwrap().push(json!({"code":"edge_endpoints_projected","message":"Only explicitly saved fromNode and toNode IDs replace original endpoints. Edge sides, end styles, labels, order and unknown fields are preserved."}));
+    }
+    let (scope, mapping) = match (has_positions, has_edge_endpoints) {
+        (true, true) => (
+            "TEXT_NODE_PLAIN_TEXT_POSITIONS_AND_EDGE_ENDPOINTS",
+            "immutable_source_structure_with_current_explicit_text_position_and_edge_endpoint_mappings",
+        ),
+        (false, true) => (
+            "TEXT_NODE_PLAIN_TEXT_AND_EDGE_ENDPOINTS",
+            "immutable_source_structure_with_current_explicit_text_and_edge_endpoint_mappings",
+        ),
+        (true, false) => (
+            "TEXT_NODE_PLAIN_TEXT_AND_POSITIONS",
+            "immutable_source_structure_with_current_explicit_text_and_position_mappings",
+        ),
+        (false, false) => (
+            "TEXT_NODE_PLAIN_TEXT_ONLY",
+            "immutable_source_structure_with_current_explicit_text_node_mappings",
+        ),
+    };
+    let mut exported = response(snapshot, &rebuilt, scope, mapping, loss)?;
     if include_bound_files {
         include_dependencies(conn, snapshot, &rebuilt, &mut exported)?;
     }

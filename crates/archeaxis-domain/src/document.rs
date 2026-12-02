@@ -241,6 +241,7 @@ fn append(
     crate::ai_asset::validate_editor(tx, id, &editor)?;
     crate::asset_context_grant::validate_editor(tx, id, &editor)?;
     crate::machine_evaluation::validate_transition(tx, id, expected, &editor)?;
+    crate::canvas_export::validate_canvas_editor(tx, id, &editor)?;
     let (editor, blocks, projection) = codec(id, version, editor)?;
     let encoded = editor.to_string();
     let digest = hex::encode(Sha256::digest(encoded.as_bytes()));

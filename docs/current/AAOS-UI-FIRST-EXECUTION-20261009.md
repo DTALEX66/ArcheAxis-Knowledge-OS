@@ -8186,3 +8186,73 @@ Windows 累计候选 `9a4f7125 / df02b652 / 910c5155`。离线 ZIP 为 26,193,67
 **J5／X5 启停与续用。** 断网 Windows Sandbox 中，在正式资源页切换已声明的 `deeptutor.question.turn`。停用时，同一项新请求在暖开和独立冷启均明确返回未受理，出题 Worker 与模型派发均为零。两次均能重放原固定出题结果。冷启后经同一界面重新启用，给同一固定试验资料签发隔离授权，原未受理请求产生一份新 v1。沙盒本机回环替身只收到一次 `/v1/chat/completions` 请求，重复提交读回同一版本。未执行新一轮真实模型推理。两次 Host 和 Core 均正常退出。首轮脚本模拟点击未使 Radix 标签选中，业务在修改开关前超时，保留原失败。复验改用实际指针点击并验证选中状态。两轮安装、应用和回退均退出 0，各保全四个试验文件的原字节，撤去 1,082 个新增程序成员，Sandbox 均已关闭。[首次导航未通过](../../.project-local/runs/be268a2d33/v3-dt-native-1202/artifacts/qualification.json) · [实装与回退通过](../../.project-local/runs/be268a2d33/v3-dt-native-r2-1202/artifacts/qualification.json) · [业务回执](../../.project-local/runs/be268a2d33/v3-dt-native-r2-1202/artifacts/installed/return/deeptutor-question-lifecycle-native.json)
 
 V3 保持 `PARTIAL`。出题启停证据限这一项能力。DeepTutor 已保存反馈仍缺少显式进入同一固定资料版本所关联复习评估的入口。独立真人学习效果及 Owner 接受待验。
+
+<a id="v3-deeptutor-pinned-feedback-review-20261202"></a>
+
+### 2026-12-02 DeepTutor 反馈绑定既有复习
+
+源码 `9ae373f0385b347730625928789e30db2c434866` 已接通手动绑定。已保存反馈和已提交作答可以绑定到同一固定资料版本明确关联的知识及其现行复习评估。打开时重新核对版本。保存绑定与打开评估沿用现有学习记录和复习页面，用户可自行决定何时提交复习。前端定向测试 17 项及类型检查通过，Core 新增定向用例通过。
+
+**J5／X8 本地 Core 验证。** 以当次源码构建的 Core `ff2a7fe7dc3b66ab219a7c4c453f6c395a1851cff2fde0eacc259dea236ce6fe` 与已核验的随包 DeepTutor worker，使用既有 X8 工作区的隔离副本及公开固定题库。经实际 HTTP 路由完成授权、作答、规则反馈和手动绑定。错误评估返回 400，原记录仍为 v1。正确评估保存为 v2，独立冷启读回两个记录版本、既有评估、实际反馈和已提交作答。既有的一条复习事件保持原样。两次 Core 会话退出 0，模型派发与外网请求均为零，隔离来源文件的原始哈希复核通过。[Core 构建回执](../../.project-local/runs/be268a2d33/j5-dt-review-debug-core-1202/artifacts/execution.json) · [本地业务回执](../../.project-local/runs/be268a2d33/j5-deeptutor-review-binding-core-1202/artifacts/deeptutor-review-binding.json)，SHA-256 `bd61af4b4210ee1cb36a78983edfb18144c3f4adf7429b48f528f06f76859b3c`。
+
+**J5／X8 Windows 实装和冷启。** 累计候选 Host `01be3226`、目标清单 `442679cc`、Release Core `c7e55427`。离线 ZIP 为 26,206,445 B，SHA-256 `cafef4456012b7e83f56b61d4ef9be8815cea97ffe9a00338b927f1d59042335`。相对上一候选只替换 Host、Core。定向校验内嵌前端，发现主样式有一处原字节整段重排，声明未改。正式更新器逐项核对 1,101 个目标成员，回退恢复 19 个基座成员并撤去 1,082 个新增成员。容量前测、投影、后测均无新增触发。[Host 构建](../../.project-local/runs/be268a2d33/v3-dt-review-host-r4-1202/artifacts/host.json) · [累计封包](../../.project-local/runs/be268a2d33/v3dtrupd/artifacts/package.json)
+
+断网 Windows Sandbox 内，正式工作台分别在暖开和独立冷启时从同一资料打开已保存反馈，点击复习入口后均读回同一题目与六项固定评估字段。复习、作答和教学反馈数据保持原样，新增复习事件为零。真实安装、更新及回退均退出 0，回退前后 11 个试验数据文件原字节相同，试验输入哈希一致且 Sandbox 已退出。[实装和回退回执](../../.project-local/runs/be268a2d33/v3-dt-review-wsb-1202/artifacts/qualification.json)，SHA-256 `fd6b3ec0b1d31d421dd90add4c0e3e0baf9ae6d0bba244b0eeb3e5e97b4e535c`。[业务回执](../../.project-local/runs/be268a2d33/v3-dt-review-wsb-1202/artifacts/installed/return/deeptutor-feedback-review-installed.json)
+
+V3 保持 `PARTIAL`。本节证明从已保存反馈进入同一固定资料的既有复习。JSON Canvas 的 AAOS 内移动节点并回送坐标、独立真人学习效果与 Owner 接受仍待验。
+
+<a id="v3-canvas-aaos-position-return-20261202"></a>
+
+### 2026-12-02 JSON Canvas 节点位置保存与 Obsidian 回读
+
+**J3／X6 本地产品路径。** 已保存的导入画布可以选择已有文本、文件、链接或分组节点，输入有符号整数 `x`、`y`，通过现有文档写入权和工作草稿事务保存新版本。历史版本只读。坐标覆盖只作用于匹配该固定画布原件的现有节点，原节点尺寸、连线、附件声明和未知字段保留。前端阅读器回归验证保存 v2、续编正文 v3 保留坐标、历史 v1 几何、已保存版导出和独立会话读回。Canvas Core 目标测试 4 项及 TypeScript 检查通过。[前端路径回执](../../.project-local/runs/be268a2d33/j3-canvas-position-ui-r3-1202/artifacts/execution.json) · [Core 测试回执](../../.project-local/runs/be268a2d33/j3-canvas-position-api-1202/artifacts/execution.json)
+
+**实际回送。** 以当次构建的本地 Core `9259ba975151a5e69a353fb0a380690ea60e784ce3e1935f327e2cba456d556c`，通过正式 HTTP 路由把文件节点 `n-index` 从 `(-240, -120)` 保存为 `(-48, -192)`，无效节点返回 400，过期版本写入返回 409。独立冷启读回 v1、v2 和绑定依赖后的 v4。导出的画布与固定原件只有该节点 `x`、`y` 两处值变化。`notes/index.md`、`notes/atomic.md` 和 `attachments/diagram.png` 三个导出依赖哈希不变。隔离 Obsidian 1.13.7 打开束内画布，读回同一坐标及原有标题引用后正常退出。[Core 与 Obsidian 回执](../../.project-local/runs/be268a2d33/j3-canvas-aaos-position-return-1202/artifacts/aaos-position-return.json)，SHA-256 `b431c9868573492d97d827efe42db231960b321ff7282d38c8ea40423d69e96f`。
+
+**同一 Windows 候选实装与原生回送。** 带坐标编辑的累计候选为 Host `aea0715c`、清单 `8dece7b0`、Release Core `7fda12ff`。离线包 26,235,606 B，SHA-256 `6e12e53b9da5b18ddaf7642f09d60fab177da8e31ec5dd81ca712f6ec6211bb8`。相对上一候选只替换 Host、Core，框架样式与其余原生输入沿用。正式更新器应用和回退均通过，容量前测、投影、后测均无新增触发。[累计包](../../.project-local/runs/be268a2d33/v3canposup/artifacts/package.json)
+
+断网 Windows Sandbox 中，通过可见控件把同一文件节点从 `(-48, -192)` 保存到 `(-388, 96)`，并在独立冷启后读回 v5、只读 v4 和各自坐标。正式导出保留旧尺寸、连线、标题引用和三份绑定文件。将同一 v5 导出包带入独立 Obsidian 1.13.7，实际读得 `(-388, 96)` 与原有标题引用，五个导出文件的原始哈希均一致。复验安装、更新、回退均退出 0，回退时撤去 1,082 个新增程序成员，保全 13 个试验文件，Sandbox 已退出。首轮因探针的中文选择器转义错误在打开文档前超时，正式回退退出 0，原失败保留。[首轮失败](../../.project-local/runs/be268a2d33/v3-canpos-wsb-1202/artifacts/qualification.json) · [实装复验](../../.project-local/runs/be268a2d33/v3-canpos-wsb-r2-1202/artifacts/qualification.json) · [同一实装导出包的 Obsidian 回读](../../.project-local/runs/be268a2d33/j3-canvas-position-installed-obsidian-1202/artifacts/canvas-native-return.json)。后两项 SHA-256 为 `4051293ae60ec2c07a6d04c49655d544dfdadae45b9781571a88b37af54fd9ed`、`60b5eb07c9f9e29f940b474eec1dcb15a5e4f6c037958484b6f79061866234f5`。
+
+V3 保持 `PARTIAL`。本节覆盖节点坐标保存与回送。AAOS 发起的连线端点修改与回送、独立真人学习效果及 Owner 接受仍待验。
+
+<a id="v3-canvas-edge-native-ime-20261202"></a>
+
+### 2026-12-02 JSON Canvas 连线端点回送与原生拼音正文保存
+
+**J3／X6 连线编辑。** 对既有连线可分别选择已有节点作起点和终点，在同一固定 `.canvas` 原件下新建文档版本。旧端点和已保存坐标均可按版本读回。Core 保留原件及未编辑的连线方向、尺寸、侧边样式、标注、数组顺序和未知字段。前端定向回归 27 项、类型检查及 Core 定向 4 项通过。实际本地 Core 从 v4 改接一端保存 v5，拒绝未知连线、未知节点及过期版本，冷启核对并在独立 Obsidian 读回。[API 验证](../../.project-local/runs/be268a2d33/j3-canvas-edge-api-1202/artifacts/execution.json) · [前端验证](../../.project-local/runs/be268a2d33/j3-canvas-edge-ui-1202/artifacts/execution.json) · [本地 Core 与 Obsidian](../../.project-local/runs/be268a2d33/j3-canvas-aaos-edge-return-1202/artifacts/aaos-edge-return.json)
+
+**同一候选实装和往返。** 累计候选 Host `a2d3d1f0`、清单 `c71c2f46`、Release Core `4f9715a4`。离线 ZIP 26,252,969 B，SHA-256 `bdbb4015486c7cea9bb3a11836aef6f421ac8f0f032998f230817d572c2a19c4`。相对上一候选只替换 Host、Core。正式更新器应用、回退和容量前后检查通过。断网 Windows Sandbox 在可见界面把 `e-index-atomic` 从 `n-index → n-atomic` 改为 `n-diagram → n-text`，独立冷启读回 v5 新连线和 v4 旧连线，同时保留原已移动节点坐标。在 Obsidian 1.13.7 实际打开同一安装版导出包，核对全部连线和节点及五个导出文件哈希，三份依赖字节保持一致。联合验收的连线个案、正式安装、更新及回退均退出 0，回退保全 17 个试验文件并撤去 1,082 个新增程序成员。[累计包](../../.project-local/runs/be268a2d33/v3canedgeup/artifacts/package.json) · [联合原始回执](../../.project-local/runs/be268a2d33/v3-canedge-ime-combined-1202/artifacts/qualification.json) · [同一实装导出包的 Obsidian 回读与连线个案核验](../../.project-local/runs/be268a2d33/j3-canedge-product-obsidian-1202/artifacts/canvas-edge-product-obsidian.json)，SHA-256 `15b3a41e7bc1470fa31d4c85985f7475e80f02935a9e1208bb2a273658f5ecc4`。
+
+**J6／UF03 正文中文输入。** 联合探针的拼音阶段在任何按键前未取得目标前台，联合外层保留退出 1。使用同一包独立复验，核对来宾前台窗口与 Host 进程及已激活微软拼音 `0804`。实际键入 `nihao` 并选择候选，将 `固定正文：` 保存为 `固定正文：你好`，只生成正文 v2。独立 Host 和 Core 冷启读回相同正文、块和摘要，v1 原样。独立验证的安装、更新及回退均退出 0，4 个试验文件原字节保全，两个 Sandbox 均已退出。[拼音独立复验](../../.project-local/runs/be268a2d33/v3-canedge-ime-wsb-r2-1202/artifacts/qualification.json)，SHA-256 `8dc66113a017a90cf2f37fd6dfb999669fa6e028491b9a308fd2fcc43d803aab`。
+
+V3 保持 `PARTIAL`。本节证明连线端点往返及隔离安装中的原生中文正文输入。独立真人学习效果及 Owner 接受仍待验。
+
+<a id="v3-canedge-candidate-cold-restore-window-20261202"></a>
+
+### 2026-12-02 同一候选四端冷读、AI 历史恢复和实体启动
+
+沿用累计候选 `a2d3d1f0 / c71c2f46 / 4f9715a4`，离线 ZIP 摘要 `bdbb4015486c7cea9bb3a11836aef6f421ac8f0f032998f230817d572c2a19c4`。
+
+**X8／J6 四端冷读。** 断网 Windows Sandbox 独立冷启读取资料与知识的历史与现行版本、研究 v2 及固定原件与定位、既有课程和评估复习记录、已保存的真实 AI 回答及其绑定知识。处于同一候选身份，未重新生成答案或触发研究。正式安装、更新、业务及回退均退出 0，回退撤去 1,082 个新增程序成员，原 10 个试验文件字节一致，Sandbox 已退出。[四端实装回执](../../.project-local/runs/be268a2d33/v3-canedge-x8-native-1202/artifacts/qualification.json)，SHA-256 `cd211d1123c019c9eeb8d07205d8137326d492b4d16f38156d5dadfa056eca03`。
+
+**J4 AI 历史独立恢复。** 当前 Release Core 核对随包正式 SDK 及文本传输，使用封存合成案例的隔离副本，经正式备份、预检、独立目录恢复及冷启读回。19 个 CAS 原件、原答 5/6、后继知识、独立复测 6/6 的原答案和评分保持一致，原试验库字节一致。恢复代次变更，两种旧授权进入阻止集合，历史文档仍可读。两次 Core 正常退出，新增模型派发为零。首轮探针把关联复测的旧评估 ID 当成原答案 ID，修正口径后通过。[首次口径失败](../../.project-local/runs/be268a2d33/j4-canedge-correction-restore-1202/artifacts/execution.json) · [备份恢复回执](../../.project-local/runs/be268a2d33/j4-canedge-correction-restore-r2-1202/artifacts/j4-current-correction-restore.json)，SHA-256 `b525727d6adc0a227a884b0bd15445bf15e5324a6f81cf4f34fd93dccaf4ecf3`。
+
+**J6 窗口五态。** 断网 Windows 来宾以实际 1920×1080 单屏、DPI 120 打开普通窗 1280×720 CSS px。两次真实拖边得到 1060×616 和 640×480，最大化时客户区为 1920×991 物理像素，还原回 640×480 CSS px。已查看五张实际截图。小窗导航换行，正文可纵向滚动，五个状态均无横向溢出且保留查找入口。安装、更新、验证及回退退出 0，回退撤去 1,082 个新增程序成员并保全 11 个试验文件。[窗口回执及五态截图](../../.project-local/runs/be268a2d33/v3-canedge-window-native-1202/artifacts/qualification.json)，SHA-256 `5b9c9cbb7f26fab6f4518d87479d08da03d757878516ca266200682fa832cf2e`。
+
+**J6 实体启动与回退。** 首轮容量投影为 2,245,106,143 B，触发复核并停在正式应用前。重新核对被保全的安装器、更新包、回退物料和隔离程序树，登记 133,753,915,794 可读字节的实测检查点，计量仍为 `PARTIAL`。复验前测、投影及后测无新增触发。实体 NVMe 私有桌面实际应用同一候选，1,579.129 ms 打开认证工作台，1,705.682 ms 观测到双帧，首次私有工作集 147,726,336 B。应用与回退退出 0，原程序树、物理安装登记和默认输入桌面保持。滚轮与两小时空闲继续引用具名前序候选数据。[非删除复核](../../.project-local/runs/be268a2d33/j6-canedge-physical-retention-review-1202/artifacts/retention-review.json) · [实体生命周期](../../.project-local/runs/be268a2d33/j6-mcp-physical-canedge-cold-r2-1202/artifacts/lifecycle.json)，SHA-256 `98841fae2d7039b1715c49a4bb6c92a308f3f0a7ba81081e2a6e010998af23b7`。
+
+**J3 后续缺口。** 用此候选实际随包 Core 与 Obsidian Exchange 在隔离试验副本复现，增量拉取 `[[atomic]] → [[index]]` 后保存 v3，新正文与回送 Vault 一致。独立冷启后，出向关系和旧目标的反链仍指向 `atomic`，新目标缺少反链。v2 完整保留。试验使用独立文件副本模拟 Obsidian 外部编辑，未启动 Obsidian 桌面。应沿固定新来源在同一文档事务更新关系并保留旧历史与手工关系。[缺陷复现](../../.project-local/runs/be268a2d33/j3-obsidian-wikilink-retarget-r2-1202/artifacts/obsidian-wikilink-retarget.json)，SHA-256 `327ff5bba13b3d679c17e6005a1bc7a921dc039c2cc585511d78fd07229c5b5c`。
+
+V3 保持 `PARTIAL`。Obsidian 增量 WikiLink 关系更新、独立真人学习效果和 Owner 接受待完成。
+
+<a id="v3-obsidian-incremental-wikilink-refresh-20261202"></a>
+
+### 2026-12-02 Obsidian 增量 WikiLink 关系与反链修复
+
+**J3／X6 原子保存。** 已接入的原清单 Markdown 笔记原地增量拉取时，Core 依据本次固定原件重新解析指向同一清单下当前可见文件的无片段 WikiLink。同一次版本保存更新正文和系统生成关系。改指向、找不到目标及删除链接均撤下相应的旧自动关系，历史快照与手工关系保留。超过关系解析预算时仍保存正文与原件，并回报投影状态。新纳入、移动和片段链接沿既有流程。[生产 HTTP 合同](AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md) · [Core HTTP 测试 5 项](../../.project-local/runs/be268a2d33/j3-obsidian-links-api-1202/artifacts/execution.json) · [同步测试 6 项](../../.project-local/runs/be268a2d33/j3-obsidian-links-python-1202/artifacts/execution.json)
+
+**实际增量、独立冷启与原生回送。** Release Core `3a42b6cf` 和现行同步脚本在隔离 Vault 依次拉取 `[[index]]`、未知目标、删除链接，核对正文、原始字节、固定目标版本、当前反链及一次手工关系。重复同步没有新增版本，独立 Core 冷启读回 v1–v6，原始试验 Vault 字节一致，两次 Core 均正常退出。Obsidian 1.13.7 独立打开原样回送的改链 Vault，读回 `[[index]]`，原生链接缓存记录新目标 1 条、旧目标 0 条，返回文件哈希一致。首轮原生探针的表达式无法执行，改用原生读取命令与同步元数据查询后退出 0。[Release 构建](../../.project-local/runs/be268a2d33/v3-obsidian-links-release-1202/artifacts/execution.json) · [业务往返](../../.project-local/runs/be268a2d33/j3-obsidian-wikilink-refresh-1202/artifacts/obsidian-wikilink-refresh.json)，SHA-256 `a9e7ae0343c63eaf7cb90db7e0e115e5328bc1c1811c9d83fcc8479661ea8ecb` · [原生回读复验](../../.project-local/runs/be268a2d33/j3-obsidian-wikilink-native-return-r2-1202/artifacts/native-wikilink-return.json)，SHA-256 `f85ce0ad40e2d5108c0a230d6ff74c4c182c41a078b0d54cd676940c71102f46`。
+
+**累计离线包。** Host `a2d3d1f0`、清单 `96e29f69`、Release Core `3a42b6cf`。ZIP 为 26,265,879 B，SHA-256 `9ebcb5186bee073d2a0896423744e931401b5bb350b6c2bbca1fbdf8d81e43be`。相对上一包仅替换 Core 与 Obsidian 同步脚本，Host 及双向差分相同。正式更新器在隔离的基座变更子集上应用、回退均退出 0，核对 1,101 个目标成员，回退恢复 19 个基座成员、撤去 1,082 个新增成员。容量前测、投影和后测通过。[累计包及正式更新器回执](../../.project-local/runs/be268a2d33/v3obslinksup/artifacts/package.json)
+
+V3 保持 `PARTIAL`。独立真人学习效果与 Owner 接受待验。

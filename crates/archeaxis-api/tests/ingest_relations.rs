@@ -7,6 +7,203 @@ use sha2::{Digest, Sha256};
 use tower::ServiceExt;
 
 #[tokio::test]
+async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("vault-wikilink-pull.sqlite");
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    let (_, scope) = call(&app, "GET", "/api/v1/ingest-batches", Value::Null).await;
+    let batch = "vault-pull-links";
+    let batch_route = format!("/api/v1/ingest-batches/{batch}");
+    let relation_route = format!("{batch_route}/members/0/relations");
+    let file_entries = [
+        ("notes/From.md", "[[Agent A]]"),
+        ("notes/Agent A.md", "A."),
+        ("notes/Agent B.md", "B."),
+    ];
+    let members: Vec<_> = file_entries.iter().enumerate().map(|(i,(name,body))|
+        json!({"ordinal":i,"relative_path":name,"byte_length":body.len(),"disposition":"pending"})).collect();
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            "/api/v1/ingest-batches",
+            json!({"workspace_id":scope["workspace_id"],"restore_epoch":scope["restore_epoch"],
+        "batch_id":batch,"folder_label":"connected-vault","expected_members":3,"members":members})
+        )
+        .await
+        .0,
+        200
+    );
+    let editor = |name: &str, body: &str| {
+        json!({"type":"doc","attrs":{"obsidian_batch":batch,"obsidian_path":name},
+        "content":[{"type":"paragraph","content":[{"type":"text","text":body}]}]})
+    };
+    let mut original = Vec::new();
+    let mut docs = Vec::new();
+    for (i, (name, text)) in file_entries.iter().enumerate() {
+        let (status, source) = call(&app,"POST",&format!("{batch_route}/imports"),json!({"workspace_id":scope["workspace_id"],
+            "restore_epoch":scope["restore_epoch"],"ordinal":i,"expected_sha256":format!("{:x}",Sha256::digest(text.as_bytes())),
+            "content_base64":base64::engine::general_purpose::STANDARD.encode(text)})).await;
+        assert_eq!(status, 202, "{source}");
+        let (status, doc) = call(
+            &app,
+            "POST",
+            "/api/v1/documents",
+            json!({"title":name,"source_id":source["source_id"],
+            "source_revision":source["sha256"],"editor_json":editor(name,text)}),
+        )
+        .await;
+        assert_eq!(status, 201, "{doc}");
+        original.push(source);
+        docs.push(doc);
+    }
+    let document_id = docs[0]["document_id"].as_str().unwrap();
+    let route = format!("/api/v1/documents/{document_id}");
+    let target_a = docs[1]["document_id"].as_str().unwrap();
+    let target_b = docs[2]["document_id"].as_str().unwrap();
+    let graph_a = format!("/api/v1/documents/{target_a}/relations?version=1");
+    let graph_b = format!("/api/v1/documents/{target_b}/relations?version=1");
+    let envelope = |prior: &Value, targets: Value| {
+        json!({"workspace_id":scope["workspace_id"],"restore_epoch":scope["restore_epoch"],
+        "source_id":original[0]["source_id"],"source_revision":original[0]["sha256"],"document_id":document_id,
+        "expected_version":prior["version"],"content_sha256":prior["content_sha256"],"targets":targets})
+    };
+    let (status, indexed) = call(
+        &app,
+        "POST",
+        &relation_route,
+        envelope(
+            &docs[0],
+            json!([{"ordinal":1,
+        "source_id":original[1]["source_id"],"source_revision":original[1]["sha256"],"document":{
+            "document_id":target_a,"version":1,"content_sha256":docs[1]["content_sha256"]}}]),
+        ),
+    )
+    .await;
+    assert_eq!(status, 200, "{indexed}");
+    assert_eq!(indexed["document"]["version"], 2);
+    let mut manual_editor = indexed["document"]["editor_json"].clone();
+    let manual = json!({"id":"manual_link","label":"Manual citation","kind":"supports","target":{"kind":"document",
+        "document_id":target_a,"version":1,"block_id":null}});
+    manual_editor["attrs"]["archeaxis_relations"]["relations"]
+        .as_array_mut()
+        .unwrap()
+        .push(manual.clone());
+    let (status, fixed) = call(
+        &app,
+        "PUT",
+        &format!("{route}/draft"),
+        json!({"expected_version":2,"editor_json":manual_editor}),
+    )
+    .await;
+    assert_eq!(status, 200, "{fixed}");
+    let back = |graph: &Value, expected: &str| {
+        graph["edges"].as_array().unwrap().iter().any(|edge| {
+            edge["direction"] == "backlink"
+                && edge["source_snapshot"]["document_id"] == document_id
+                && edge["relation"]["id"] == expected
+        })
+    };
+    let legacy_id = indexed["links"][0]["relation_id"].as_str().unwrap();
+    let (_, graph) = call(&app, "GET", &graph_a, Value::Null).await;
+    assert!(back(&graph, legacy_id) && back(&graph, "manual_link"));
+
+    let large = format!("[[Agent A]]\n{}", "x".repeat(256 * 1024));
+    let mut current = fixed.clone();
+    let mut historic = vec![fixed];
+    let mut successor_id = String::new();
+    for (step, (body, reason, visible)) in [
+        ("[[Agent B]]", "", vec![0, 1, 2]),
+        ("[[absent]]", "missing_target", vec![0, 1, 2]),
+        ("No wikilink.", "", vec![0, 1, 2]),
+        ("[[Agent B]] detached", "target_not_connected", vec![0, 1]),
+        (
+            large.as_str(),
+            "source_above_relation_byte_budget",
+            vec![0, 1, 2],
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (status, edited_source) = call(
+            &app,
+            "POST",
+            "/api/v1/imports",
+            json!({"name":file_entries[0].0,"origin_kind":"path",
+            "origin_ref":format!("vault/{batch}/notes/From.md"),"origin_name":file_entries[0].0,
+            "content_base64":base64::engine::general_purpose::STANDARD.encode(body)}),
+        )
+        .await;
+        assert_eq!(status, 202, "{edited_source}");
+        let mut request = envelope(&current, json!([]));
+        let mut edited = editor(file_entries[0].0, body);
+        edited["attrs"]["obsidian_sync_source"] =
+            json!({"source_id":edited_source["source_id"],"sha256":edited_source["sha256"]});
+        // Caller attempts to overwrite the stored manual bundle. Only the Core-owned projection may change.
+        edited["attrs"]["archeaxis_relations"] =
+            json!({"schema":"archeaxis.relations/v1","relations":[]});
+        request["vault_pull"] = json!({"source_id":edited_source["source_id"],"source_revision":edited_source["sha256"],
+            "editor_json":edited,"visible_ordinals":visible,"revision_basis":{"reference_version":current["version"],
+            "rationale":"Updated from the connected Obsidian Vault.","position":{"vault_path":file_entries[0].0,
+            "source_id":edited_source["source_id"],"sha256":edited_source["sha256"]}}});
+        let (status, saved) = call(&app, "PUT", &relation_route, request.clone()).await;
+        assert_eq!(status, 200, "{}", saved["message"]);
+        assert_eq!(
+            saved["document"]["version"],
+            current["version"].as_i64().unwrap() + 1
+        );
+        assert_eq!(saved["document"]["text_projection"], body);
+        assert_eq!(call(&app, "PUT", &relation_route, request).await.0, 409);
+        assert_eq!(
+            call(&app, "GET", &route, Value::Null).await.1,
+            saved["document"]
+        );
+        let edges = saved["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
+            .as_array()
+            .unwrap();
+        assert!(edges.contains(&manual));
+        assert!(!edges.iter().any(|edge| edge["id"] == legacy_id));
+        let (_, graph) = call(&app, "GET", &graph_a, Value::Null).await;
+        assert!(back(&graph, "manual_link") && !back(&graph, legacy_id));
+        let (_, graph) = call(&app, "GET", &graph_b, Value::Null).await;
+        if step == 0 {
+            assert_eq!(saved["removed_relations"], 1);
+            successor_id = saved["links"][0]["relation_id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            assert!(back(&graph, &successor_id));
+        } else {
+            assert!(!back(&graph, &successor_id));
+            if step == 1 || step == 3 {
+                assert_eq!(saved["links"][0]["reason"], reason);
+            } else {
+                assert_eq!(saved["links"], json!([]));
+            }
+        }
+        if step == 4 {
+            assert_eq!(saved["projection_status"], reason);
+        }
+        current = saved["document"].clone();
+        historic.push(current.clone());
+    }
+    for version in historic {
+        assert_eq!(
+            call(
+                &app,
+                "GET",
+                &format!("{route}/versions/{}", version["version"]),
+                Value::Null
+            )
+            .await
+            .1,
+            version
+        );
+    }
+}
+
+#[tokio::test]
 async fn fragment_review_invalid_targets_leave_the_same_store_writer_usable() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("parser-review.sqlite");
