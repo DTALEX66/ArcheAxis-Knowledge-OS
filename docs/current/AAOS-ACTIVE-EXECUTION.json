@@ -1596,12 +1596,18 @@
       },
       "operator_storage_checkpoint": {
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "path": ".project-local/runs/be268a2d33/v3pptxportup/artifacts/portable-storage-post.json",
+        "path": ".project-local/runs/be268a2d33/v3maicdispatchup/artifacts/portable-storage-post.json",
         "bytes": 836372,
-        "sha256": "7322d7273af22b164ee67450063968d28af02a0819b119c908775cd860460fe1",
+        "sha256": "03e1376c25b140c6340873937e338488c38234b19a1c4ea8e2424ede7d47121b",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Completed the non-deletion retention review after the visual PPTX portable package projection triggered review before copying. Rehashed the base installer, retained a62aae88 update and installed rollback evidence, new build outputs and verified two-hop receipt. Review: .project-local/runs/be268a2d33/j5-pptx-portable-retention-review-1203/artifacts/retention-review.json (141976da2e18240ff3ef0cda72e58bcf7743dbe577fb6f1d8600d4a06c686d30).",
-        "measurement_scope": "135843062748 readable bytes across 1378258 files, PARTIAL with unchanged exception sets including 674 measurement errors and 43 layout exceptions. Observed pre-growth 2088310545 bytes and post-growth 2089146954 bytes remain recorded against the previous checkpoint. Projected growth 2356746001 bytes triggered REVIEW_REQUIRED and stopped before copying. Observed build and runs growth were 1502011303 and 550850340 logical bytes. No deletion, movement or permission change. Subsequent producers independently measure pre, projection and post."
+        "recorded_by": "Completed the non-deletion retention review after OpenMAIC dispatch packaging stopped at the projected-growth check. Rehashed the base installer, latest heading archive, installed and sparse rollback evidence, and the new Core and dispatch receipts. Review: .project-local/runs/be268a2d33/j5-openmaic-dispatch-retention-review-1203/artifacts/retention-review.json (8f9bad15693b9c8700545bb4bfc197a00c6ad3c543d9d00d4dd893f91244d737).",
+        "measurement_scope": "137860304991 readable bytes across 1392610 files. Measurement remains PARTIAL with unchanged exception sets including 674 measurement errors and 43 layout exceptions. Pre-growth 2016405871 bytes and post-growth 2017242243 bytes were measured against the previous checkpoint. Projected growth 2284841327 bytes triggered REVIEW_REQUIRED before copying. Build and runs growth were 638404625 and 1347941076 logical bytes. Subsequent producers measure pre, projection and post."
+      },
+      "openmaic_dispatch_retention_review_20261203": {
+        "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
+        "review": ".project-local/runs/be268a2d33/j5-openmaic-dispatch-retention-review-1203/artifacts/retention-review.json",
+        "review_sha256": "8f9bad15693b9c8700545bb4bfc197a00c6ad3c543d9d00d4dd893f91244d737",
+        "prior_checkpoint_sha256": "7322d7273af22b164ee67450063968d28af02a0819b119c908775cd860460fe1"
       },
       "portable_pptx_retention_review_20261203": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",

@@ -314,6 +314,82 @@ pub fn unique_fragment_definition(markdown: &str, fragment: &str, is_block: bool
     count == 1
 }
 
+/// Returns the level of one plain top-level ATX heading. Parsed aliases of the
+/// same visible title also count against uniqueness, including rich and Setext headings.
+pub(crate) fn unique_plain_atx_heading(markdown: &str, fragment: &str) -> Option<u8> {
+    use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+
+    struct Heading<'a> {
+        level: u8,
+        top_level: bool,
+        source: &'a str,
+        title: String,
+    }
+
+    if fragment.is_empty() || fragment.contains('#') || fragment.chars().any(char::is_control) {
+        return None;
+    }
+    let normalized_title = |text: &str| {
+        text.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase()
+    };
+    let wanted = normalized_title(fragment);
+    let markdown = markdown.strip_prefix('\u{feff}').unwrap_or(markdown);
+    let mut depth = 0;
+    let mut heading: Option<Heading<'_>> = None;
+    let mut matching_headings = 0;
+    let mut level = None;
+    for (event, range) in
+        Parser::new_ext(markdown, Options::ENABLE_YAML_STYLE_METADATA_BLOCKS).into_offset_iter()
+    {
+        match event {
+            Event::Start(tag) => {
+                if let Tag::Heading { level, .. } = tag {
+                    heading = Some(Heading {
+                        level: level as u8,
+                        top_level: depth == 0,
+                        source: markdown[range].trim_end_matches(['\r', '\n']),
+                        title: String::new(),
+                    });
+                }
+                depth += 1;
+            }
+            Event::End(tag) => {
+                depth -= 1;
+                if matches!(tag, TagEnd::Heading(_)) {
+                    let entry = heading.take().expect("Markdown heading start");
+                    if normalized_title(&entry.title) == wanted {
+                        matching_headings += 1;
+                        if entry.top_level
+                            && entry.title == fragment
+                            && entry.source
+                                == format!("{} {fragment}", "#".repeat(entry.level.into()))
+                        {
+                            level = Some(entry.level);
+                        }
+                    }
+                }
+            }
+            // HTML can contribute headings outside the Markdown heading events.
+            Event::Html(_) | Event::InlineHtml(_) => return None,
+            Event::Text(text) | Event::Code(text) => {
+                if let Some(entry) = &mut heading {
+                    entry.title.push_str(&text);
+                }
+            }
+            Event::SoftBreak | Event::HardBreak => {
+                if let Some(entry) = &mut heading {
+                    entry.title.push(' ');
+                }
+            }
+            _ => {}
+        }
+    }
+    (matching_headings == 1).then_some(level).flatten()
+}
+
 /// A Markdown inline link starting at `index`, which points at `[`.
 fn markdown_link(bytes: &[char], index: usize) -> Option<(Link, usize)> {
     let mut cursor = index + 1;

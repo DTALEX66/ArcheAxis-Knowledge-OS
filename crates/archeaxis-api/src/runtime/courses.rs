@@ -1334,6 +1334,60 @@ fn openmaic_interactive_receipt_response(receipt: &Value, worker_invoked: bool) 
     .into_response()
 }
 
+fn openmaic_interactive_failure_response(
+    failure: &openmaic_interactive::DispatchFailure,
+) -> Response {
+    let status = StatusCode::from_u16(failure.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let code = if status == StatusCode::UNPROCESSABLE_ENTITY {
+        "AAK-VAL-001"
+    } else {
+        "AAK-WORKER-001"
+    };
+    (
+        status,
+        Json(
+            json!({"code":code,"message":failure.message,"retryable":false,
+        "stage":failure.stage,"worker_outcome":failure.worker_outcome}),
+        ),
+    )
+        .into_response()
+}
+
+fn openmaic_interactive_claimed_failure(
+    status: StatusCode,
+    stage: &str,
+    message: &str,
+    worker_outcome: Value,
+) -> Response {
+    let failure = openmaic_interactive::DispatchFailure {
+        status: status.as_u16(),
+        stage: stage.into(),
+        message: message.into(),
+        worker_outcome,
+    };
+    let mut response = openmaic_interactive_failure_response(&failure);
+    response.extensions_mut().insert(failure);
+    response
+}
+
+fn openmaic_interactive_disposition(
+    disposition: openmaic_interactive::DispatchDisposition,
+) -> Response {
+    match disposition {
+        openmaic_interactive::DispatchDisposition::Failed(failure) => {
+            openmaic_interactive_failure_response(&failure)
+        }
+        openmaic_interactive::DispatchDisposition::Unknown => {
+            openmaic_interactive_failure_response(&openmaic_interactive::DispatchFailure {
+                status: 409,
+                stage: "local_model".into(),
+                message: "OpenMAIC interactive model dispatch has no confirmed result".into(),
+                worker_outcome: json!({"status":"UNKNOWN","reason":"INTERACTIVE_MODEL_DISPATCH_UNRESOLVED"}),
+            })
+        }
+    }
+}
+
 /// One named refusal from a domain read or write. A conflict is answered as `409`
 /// and every content refusal as `422`, with the reason kept verbatim.
 fn openmaic_interactive_error(failure: archeaxis_domain::document::Error) -> Response {
@@ -1353,6 +1407,7 @@ fn openmaic_interactive_error(failure: archeaxis_domain::document::Error) -> Res
                 "INTERACTIVE_REQUEST_CONFLICT"
                     | "INTERACTIVE_REQUEST_CHANGED"
                     | "INTERACTIVE_WORKSPACE_CHANGED"
+                    | "INTERACTIVE_MODEL_DISPATCH_UNRESOLVED"
                     | "OUTLINE_DOCUMENT_CHANGED"
                     | "SOURCE_SNAPSHOT_NOT_CURRENT"
             );
@@ -1446,15 +1501,25 @@ pub(super) async fn generate_openmaic_scene_from_outline(
     // outline title, description or key points again.
     let lookup_document = body.outline_document_id.clone();
     let lookup_index = body.outline_index;
+    let scoped_request_id = create_request_id.clone();
     let selection = match runtime
         .executor
         .store()
         .submit_wait(move |conn| {
-            openmaic_slide::read_outline_candidate(conn, &lookup_document, lookup_index)
+            let selection =
+                openmaic_slide::read_outline_candidate(conn, &lookup_document, lookup_index)?;
+            let claimed = selection["outline"]["type"] != "interactive"
+                && openmaic_interactive::interactive_dispatch_exists(conn, &scoped_request_id)?;
+            Ok::<_, archeaxis_domain::document::Error>((selection, claimed))
         })
         .await
     {
-        Ok(Ok(value)) => value,
+        Ok(Ok((_, true))) => {
+            return openmaic_interactive_error(archeaxis_domain::document::Error::Invalid(
+                "INTERACTIVE_REQUEST_CONFLICT",
+            ));
+        }
+        Ok(Ok((value, false))) => value,
         Ok(Err(failure)) => return openmaic_slide_error(failure),
         _ => {
             return error(
@@ -2715,6 +2780,9 @@ async fn openmaic_interactive_chain(
             // worker runs again.
             return openmaic_interactive_receipt_response(&receipt, false);
         }
+        openmaic_interactive::OpenMaicInteractivePreparation::Dispatched(disposition) => {
+            return openmaic_interactive_disposition(disposition);
+        }
         openmaic_interactive::OpenMaicInteractivePreparation::Pending(pending) => pending,
     };
     if let Some(stage) = openmaic_interactive_script_gap(&runtime) {
@@ -2794,257 +2862,339 @@ async fn openmaic_interactive_chain(
             );
         }
     };
-    // Stage 2: the declared local model, through the same capability and worker
-    // as the outline route. An unregistered or disabled capability is named.
-    let model_request =
-        openmaic_interactive::openmaic_interactive_model_request(&binding, &request["model"]);
-    let model = match runtime
+    let model_capability = openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY;
+    if !runtime
         .executor
-        .derived_json(
-            openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
-            model_request,
-            Duration::from_secs(120),
-        )
-        .await
+        .providers_for(model_capability)
+        .iter()
+        .any(|(_, usable)| *usable)
     {
-        Ok(value) => value,
-        Err(reason) => {
-            return openmaic_stage_failure(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "local_model",
-                &format!("local model capability unavailable: {reason}"),
-                Value::Null,
-            );
-        }
-    };
-    let model_outcome = openmaic_stage_outcome(&model);
-    if model["exit_code"] != 0 || model["document"]["status"] != "REPLY" {
-        let named = model["document"]["status"].as_str().unwrap_or("");
-        let status = match named {
-            "INVALID_MODEL_OUTPUT" | "MODEL_REJECTED" => StatusCode::UNPROCESSABLE_ENTITY,
-            "MODEL_TIMEOUT" | "NO_FINAL_ANSWER" => StatusCode::GATEWAY_TIMEOUT,
-            _ => StatusCode::SERVICE_UNAVAILABLE,
-        };
         return openmaic_stage_failure(
-            status,
+            StatusCode::SERVICE_UNAVAILABLE,
             "local_model",
-            "the local model did not produce a usable interactive reply",
-            model_outcome,
+            "local model capability is unavailable or disabled",
+            Value::Null,
         );
     }
-    let Some(content) =
-        openmaic_outline::openmaic_outline_model_content(&model["document"]).map(str::to_owned)
-    else {
-        return openmaic_stage_failure(
-            StatusCode::BAD_GATEWAY,
-            "local_model",
-            "local model receipt is inconsistent",
-            model_outcome,
-        );
-    };
-    // Stage 3: the interactive normalize adapter. It extracts one HTML document,
-    // compiles (never runs) the classic inline scripts and applies the donor
-    // post-processor. A rejected reply keeps the worker's own status and reason.
-    let normalize_request_id =
-        openmaic_interactive::openmaic_interactive_normalize_request_id(&create_request_id);
-    let normalize_request = match openmaic_interactive::openmaic_interactive_normalize_request(
-        &create_request_id,
-        &widget,
-        &content,
-    ) {
-        Ok(value) => value,
-        Err(archeaxis_domain::document::Error::Invalid(reason)) => {
-            return openmaic_stage_failure(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "interactive_normalize",
-                "the local model reply exceeds the interactive normalize budget",
-                json!({"status":"MODEL_REPLY_EXCEEDS_BOUND","reason":reason,
-                    "exit_code":model["exit_code"]}),
-            );
-        }
-        Err(_) => {
-            return openmaic_stage_failure(
-                StatusCode::BAD_GATEWAY,
-                "interactive_normalize",
-                "the local model reply cannot be replayed",
-                model_outcome,
-            );
-        }
-    };
-    let normalize = match runtime
-        .executor
-        .openmaic_interactive_with_generation(
-            OpenMaicInteractiveStage::Normalize,
-            generation,
-            normalize_request,
-            Duration::from_secs(30),
-        )
-        .await
-    {
-        Ok(value) => value,
-        Err(_) => {
-            return openmaic_stage_failure(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "interactive_normalize",
-                "OpenMAIC interactive normalize worker unavailable",
-                Value::Null,
-            );
-        }
-    };
-    let normalize_outcome = openmaic_stage_outcome(&normalize);
-    let normalized = match openmaic_interactive::openmaic_interactive_normalized(
-        &normalize["document"],
-        &normalize_request_id,
-        &widget,
-        &content,
-    ) {
-        Ok(Some(value)) => value,
-        Ok(None) => {
-            return openmaic_stage_failure(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "interactive_normalize",
-                "the donor normalize adapter did not admit the model HTML",
-                normalize_outcome,
-            );
-        }
-        Err(archeaxis_domain::document::Error::Invalid(reason)) => {
-            let mut outcome = normalize_outcome.clone();
-            outcome["receipt_refusal"] = json!(reason);
-            return openmaic_stage_failure(
-                StatusCode::BAD_GATEWAY,
-                "interactive_normalize",
-                "OpenMAIC interactive normalize receipt is inconsistent",
-                outcome,
-            );
-        }
-        Err(_) => {
-            return openmaic_stage_failure(
-                StatusCode::BAD_GATEWAY,
-                "interactive_normalize",
-                "OpenMAIC interactive normalize receipt is inconsistent",
-                normalize_outcome,
-            );
-        }
-    };
-    // Stage 4: the existing scene builder and the existing v2 candidate writer.
-    let scene_request = match openmaic_interactive::openmaic_interactive_scene_build_request(
-        &create_request_id,
-        &selection,
-        &normalized,
-        &request["source"],
-    ) {
-        Ok(value) => value,
-        Err(failure) => return openmaic_interactive_error(failure),
-    };
-    let scene_prepare_id = create_request_id.clone();
-    let scene_prepare_request = scene_request.clone();
-    let scene_prepared = match runtime
+    let reserve_pending = pending.clone();
+    let system_sha = binding["system_sha256"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    let user_sha = binding["user_sha256"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    let claim = match runtime
         .executor
         .store()
         .submit_wait(move |conn| {
-            course::prepare_openmaic_scene(conn, &scene_prepare_id, &scene_prepare_request)
+            openmaic_interactive::reserve_dispatch(conn, &reserve_pending, &system_sha, &user_sha)
         })
         .await
     {
-        Ok(Ok(value)) => value,
-        Ok(Err(archeaxis_domain::document::Error::NotFound)) => {
-            return error(
-                StatusCode::NOT_FOUND,
-                "OpenMAIC source document is unavailable",
-            );
+        Ok(Ok(openmaic_interactive::DispatchAdmission::Reserved(claim))) => claim,
+        Ok(Ok(openmaic_interactive::DispatchAdmission::Existing(disposition))) => {
+            return openmaic_interactive_disposition(disposition);
         }
-        Ok(Err(_)) => {
-            return error(
-                StatusCode::CONFLICT,
-                "OpenMAIC interactive request or source snapshot is invalid or changed",
-            );
+        Ok(Ok(openmaic_interactive::DispatchAdmission::Completed(receipt))) => {
+            return openmaic_interactive_receipt_response(&receipt, false);
         }
-        _ => {
-            return error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "OpenMAIC scene preparation failed",
-            );
-        }
-    };
-    let scene_pending = match scene_prepared {
-        course::OpenMaicPreparation::Existing(_) => {
-            return error(
-                StatusCode::CONFLICT,
-                "this create request ID already owns a scene candidate without the outline-interactive record",
-            );
-        }
-        course::OpenMaicPreparation::Pending(pending) => pending,
-    };
-    let scene_build = match runtime
-        .executor
-        .openmaic_scene_with_generation(generation, scene_request.clone(), Duration::from_secs(30))
-        .await
-    {
-        Ok(value) => value,
-        Err(_) => {
+        Ok(Ok(openmaic_interactive::DispatchAdmission::Unavailable)) => {
             return openmaic_stage_failure(
                 StatusCode::SERVICE_UNAVAILABLE,
-                "scene_build",
-                "OpenMAIC scene builder unavailable",
+                "local_model",
+                "local model capability is unavailable or disabled",
                 Value::Null,
             );
         }
+        Ok(Err(failure)) => return openmaic_interactive_error(failure),
+        Err(_) => {
+            return error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "OpenMAIC dispatch reservation failed",
+            );
+        }
     };
-    let scene_outcome = openmaic_stage_outcome(&scene_build);
-    if scene_build["exit_code"] != 0 || scene_build["document"]["status"] != "CANDIDATE" {
-        return openmaic_stage_failure(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "scene_build",
-            "OpenMAIC scene builder did not produce a candidate",
-            scene_outcome,
-        );
-    }
-    let record = openmaic_interactive::openmaic_interactive_record(
-        &create_request_id,
-        &openmaic_interactive::openmaic_interactive_request_sha256(&request, &selection),
-        &selection,
-        &binding,
-        &model["document"],
-        &normalize["document"],
-    );
-    let generation_chain = openmaic_interactive::OpenMaicInteractiveGeneration {
-        scene_request: scene_request.clone(),
-        record,
-    };
-    let commit_id = create_request_id.clone();
-    let commit_request = request.clone();
-    let worker_document = scene_build["document"].clone();
-    let committed = runtime
-        .executor
-        .commit_openmaic_if_current(generation, move |conn| {
-            openmaic_interactive::commit_openmaic_interactive_candidate(
-                conn,
-                &commit_id,
-                &commit_request,
-                &pending,
-                &scene_pending,
-                &worker_document,
-                &generation_chain,
+    let response = async {
+        // Stage 2: the declared local model, through the same capability and worker
+        // as the outline route. An unregistered or disabled capability is named.
+        let model_request =
+            openmaic_interactive::openmaic_interactive_model_request(&binding, &request["model"]);
+        let model = match runtime
+            .executor
+            .derived_json(
+                openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
+                model_request,
+                Duration::from_secs(120),
             )
-        })
-        .await;
-    match committed {
-        Ok(Ok(receipt)) => openmaic_interactive_receipt_response(&receipt, true),
-        Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
-        | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
-        | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(
-            StatusCode::CONFLICT,
-            "OpenMAIC interactive request, capability or workspace changed",
-        ),
-        Ok(Err(_)) => error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "OpenMAIC interactive candidate persistence failed",
-        ),
-        Err(_) => error(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "OpenMAIC interactive capability unavailable or withdrawn",
-        ),
+            .await
+        {
+            Ok(value) => value,
+            Err(reason) => {
+                // These executor results are emitted before a worker process can start.
+                // Any other error leaves the durable dispatch result unconfirmed.
+                if matches!(reason.as_str(), "derived capability is disabled"
+                    | "derived capability was disabled while queued"
+                    | "derived capability was disabled before spawn"
+                    | "derived worker is not registered"
+                    | "derived worker timed out before spawn") {
+                    let pending = pending.clone();
+                    let claim = claim.clone();
+                    if matches!(runtime.executor.store().submit_wait(move |conn| {
+                        openmaic_interactive::abandon_before_spawn(conn, &pending, &claim)
+                    }).await, Ok(Ok(()))) {
+                        return openmaic_stage_failure(StatusCode::SERVICE_UNAVAILABLE, "local_model",
+                            "local model capability is unavailable or disabled", Value::Null);
+                    }
+                }
+                return openmaic_interactive_disposition(openmaic_interactive::DispatchDisposition::Unknown);
+            }
+        };
+        let model_outcome = openmaic_stage_outcome(&model);
+        if model["exit_code"] != 0 || model["document"]["status"] != "REPLY" {
+            let named = model["document"]["status"].as_str().unwrap_or("");
+            let status = match named {
+                "INVALID_MODEL_OUTPUT" | "MODEL_REJECTED" => StatusCode::UNPROCESSABLE_ENTITY,
+                "MODEL_TIMEOUT" | "NO_FINAL_ANSWER" => StatusCode::GATEWAY_TIMEOUT,
+                _ => StatusCode::SERVICE_UNAVAILABLE,
+            };
+            return openmaic_interactive_claimed_failure(
+                status,
+                "local_model",
+                "the local model did not produce a usable interactive reply",
+                model_outcome,
+            );
+        }
+        let Some(content) =
+            openmaic_outline::openmaic_outline_model_content(&model["document"]).map(str::to_owned)
+        else {
+            return openmaic_interactive_claimed_failure(
+                StatusCode::BAD_GATEWAY,
+                "local_model",
+                "local model receipt is inconsistent",
+                model_outcome,
+            );
+        };
+        // Stage 3: the interactive normalize adapter. It extracts one HTML document,
+        // compiles (never runs) the classic inline scripts and applies the donor
+        // post-processor. A rejected reply keeps the worker's own status and reason.
+        let normalize_request_id =
+            openmaic_interactive::openmaic_interactive_normalize_request_id(&create_request_id);
+        let normalize_request = match openmaic_interactive::openmaic_interactive_normalize_request(
+            &create_request_id,
+            &widget,
+            &content,
+        ) {
+            Ok(value) => value,
+            Err(archeaxis_domain::document::Error::Invalid(reason)) => {
+                return openmaic_interactive_claimed_failure(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "interactive_normalize",
+                    "the local model reply exceeds the interactive normalize budget",
+                    json!({"status":"MODEL_REPLY_EXCEEDS_BOUND","reason":reason,
+                        "exit_code":model["exit_code"]}),
+                );
+            }
+            Err(_) => {
+                return openmaic_interactive_claimed_failure(
+                    StatusCode::BAD_GATEWAY,
+                    "interactive_normalize",
+                    "the local model reply cannot be replayed",
+                    model_outcome,
+                );
+            }
+        };
+        let normalize = match runtime
+            .executor
+            .openmaic_interactive_with_generation(
+                OpenMaicInteractiveStage::Normalize,
+                generation,
+                normalize_request,
+                Duration::from_secs(30),
+            )
+            .await
+        {
+            Ok(value) => value,
+            Err(_) => {
+                return openmaic_interactive_claimed_failure(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "interactive_normalize",
+                    "OpenMAIC interactive normalize worker unavailable",
+                    Value::Null,
+                );
+            }
+        };
+        let normalize_outcome = openmaic_stage_outcome(&normalize);
+        let normalized = match openmaic_interactive::openmaic_interactive_normalized(
+            &normalize["document"],
+            &normalize_request_id,
+            &widget,
+            &content,
+        ) {
+            Ok(Some(value)) => value,
+            Ok(None) => {
+                return openmaic_interactive_claimed_failure(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "interactive_normalize",
+                    "the donor normalize adapter did not admit the model HTML",
+                    normalize_outcome,
+                );
+            }
+            Err(archeaxis_domain::document::Error::Invalid(reason)) => {
+                let mut outcome = normalize_outcome.clone();
+                outcome["receipt_refusal"] = json!(reason);
+                return openmaic_interactive_claimed_failure(
+                    StatusCode::BAD_GATEWAY,
+                    "interactive_normalize",
+                    "OpenMAIC interactive normalize receipt is inconsistent",
+                    outcome,
+                );
+            }
+            Err(_) => {
+                return openmaic_interactive_claimed_failure(
+                    StatusCode::BAD_GATEWAY,
+                    "interactive_normalize",
+                    "OpenMAIC interactive normalize receipt is inconsistent",
+                    normalize_outcome,
+                );
+            }
+        };
+        // Stage 4: the existing scene builder and the existing v2 candidate writer.
+        let scene_request = match openmaic_interactive::openmaic_interactive_scene_build_request(
+            &create_request_id,
+            &selection,
+            &normalized,
+            &request["source"],
+        ) {
+            Ok(value) => value,
+            Err(failure) => return openmaic_interactive_error(failure),
+        };
+        let scene_prepare_id = create_request_id.clone();
+        let scene_prepare_request = scene_request.clone();
+        let scene_prepared = match runtime
+            .executor
+            .store()
+            .submit_wait(move |conn| {
+                course::prepare_openmaic_scene(conn, &scene_prepare_id, &scene_prepare_request)
+            })
+            .await
+        {
+            Ok(Ok(value)) => value,
+            Ok(Err(archeaxis_domain::document::Error::NotFound)) => {
+                return error(
+                    StatusCode::NOT_FOUND,
+                    "OpenMAIC source document is unavailable",
+                );
+            }
+            Ok(Err(_)) => {
+                return error(
+                    StatusCode::CONFLICT,
+                    "OpenMAIC interactive request or source snapshot is invalid or changed",
+                );
+            }
+            _ => {
+                return error(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "OpenMAIC scene preparation failed",
+                );
+            }
+        };
+        let scene_pending = match scene_prepared {
+            course::OpenMaicPreparation::Existing(_) => {
+                return error(
+                    StatusCode::CONFLICT,
+                    "this create request ID already owns a scene candidate without the outline-interactive record",
+                );
+            }
+            course::OpenMaicPreparation::Pending(pending) => pending,
+        };
+        let scene_build = match runtime
+            .executor
+            .openmaic_scene_with_generation(generation, scene_request.clone(), Duration::from_secs(30))
+            .await
+        {
+            Ok(value) => value,
+            Err(_) => {
+                return openmaic_interactive_claimed_failure(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "scene_build",
+                    "OpenMAIC scene builder unavailable",
+                    Value::Null,
+                );
+            }
+        };
+        let scene_outcome = openmaic_stage_outcome(&scene_build);
+        if scene_build["exit_code"] != 0 || scene_build["document"]["status"] != "CANDIDATE" {
+            return openmaic_interactive_claimed_failure(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "scene_build",
+                "OpenMAIC scene builder did not produce a candidate",
+                scene_outcome,
+            );
+        }
+        let record = openmaic_interactive::openmaic_interactive_record(
+            &create_request_id,
+            &openmaic_interactive::openmaic_interactive_request_sha256(&request, &selection),
+            &selection,
+            &binding,
+            &model["document"],
+            &normalize["document"],
+        );
+        let generation_chain = openmaic_interactive::OpenMaicInteractiveGeneration {
+            scene_request: scene_request.clone(),
+            record,
+        };
+        let commit_claim = claim.clone();
+        let commit_pending = pending.clone();
+        let commit_request = request.clone();
+        let worker_document = scene_build["document"].clone();
+        let committed = runtime
+            .executor
+            .commit_openmaic_if_current(generation, move |conn| {
+                openmaic_interactive::commit_dispatched_interactive_candidate(
+                    conn,
+                    &commit_request,
+                    &commit_pending,
+                    &commit_claim,
+                    &scene_pending,
+                    &worker_document,
+                    &generation_chain,
+                )
+            })
+            .await;
+        match committed {
+            Ok(Ok(receipt)) => openmaic_interactive_receipt_response(&receipt, true),
+            Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
+            | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
+            | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(
+                StatusCode::CONFLICT,
+                "OpenMAIC interactive request, capability or workspace changed",
+            ),
+            Ok(Err(_)) => error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "OpenMAIC interactive candidate persistence failed",
+            ),
+            Err(_) => error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "OpenMAIC interactive capability unavailable or withdrawn",
+            ),
+        }
+    }.await;
+    if let Some(failure) = response
+        .extensions()
+        .get::<openmaic_interactive::DispatchFailure>()
+        .cloned()
+    {
+        let _ = runtime
+            .executor
+            .store()
+            .submit_wait(move |conn| {
+                openmaic_interactive::finish_dispatch(conn, &pending, &claim, failure)
+            })
+            .await;
     }
+    response
 }
 
 #[derive(Deserialize)]

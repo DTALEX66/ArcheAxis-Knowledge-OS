@@ -309,8 +309,22 @@ it("applies saved diagram node state without revealing nodes and restores state 
   expect(screen.queryByRole("button", { name: "Branch" })).toBeNull();
 });
 
-it("renders saved diagram data with explicit step and detail controls, leaving HTML inert", async () => {
-  serveSlider(diagramFixture(`<img src="https://example.invalid/image">${graphScript(graph)}<script>throw 'must stay inert'</script>`));
+const donorGraph = { nodes: [{ id: "root", label: "System" },
+  { id: "branch", label: "Branch", details: "One subsystem." }],
+  edges: [{ from: "root", to: "branch", label: "Contains" }],
+  revealOrder: graph.revealOrder };
+const compactGraph = { ...donorGraph, nodes: [{ ...donorGraph.nodes[0], details: "" }, donorGraph.nodes[1]] };
+
+it.each([[
+  "strict HTML configuration", graphScript(graph), "contains",
+], [
+  "frozen SVG donor configuration", `<svg>${graphScript(donorGraph)}</svg>`, "donor-edge-1",
+], [
+  "compact configuration directly after SVG", `<svg></svg>${graphScript(compactGraph)}`, "donor-edge-1",
+]])("renders %s with step and detail controls, leaving HTML inert", async (_name, config, edgeId) => {
+  const f = diagramFixture(`<img src="https://example.invalid/image">${config}<script>throw 'must stay inert'</script>`);
+  serveSlider(f);
+  expect((await readSceneCandidate(f.doc.document_id)).diagram?.edges.map(edge => edge.id)).toEqual([edgeId]);
   render(<OpenMaicScenePanel />);
   fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
@@ -377,6 +391,16 @@ it("keeps a saved diagram inert with duplicate JSON, unresolved edges, or a miss
   for (const [html, material] of [
     [graphScript(graph).repeat(2), "current"],
     [graphScript({ ...graph, edges: [{ id: "missing", from: "root", to: "unknown" }] }), "current"],
+    [graphScript(donorGraph), "current"],
+    [`<svg></svg><p></p>${graphScript(compactGraph)}`, "current"],
+    [`<div><svg></svg>${graphScript(compactGraph)}</div>`, "current"],
+    [`<svg></svg>${graphScript({ ...compactGraph, diagramType: "unsupported" })}`, "current"],
+    [`<svg></svg>${graphScript({ ...compactGraph, edges: [graph.edges[0], ...compactGraph.edges] })}`, "current"],
+    [`<svg></svg>${graphScript(compactGraph).replace("<script ", '<script src="ignored" ')}`, "current"],
+    [`<svg>${graphScript({ ...donorGraph, diagramType: "unsupported" })}</svg>`, "current"],
+    [`<svg>${graphScript({ ...donorGraph, edges: [graph.edges[0], ...donorGraph.edges] })}</svg>`, "current"],
+    [`<svg><g>${graphScript(donorGraph)}</g></svg>`, "current"],
+    [`<svg>${graphScript(donorGraph).replace("<script ", '<script xlink:href="ignored" ')}</svg>`, "current"],
     [graphScript(graph), "missing"],
   ] as const) {
     const f = diagramFixture(html);

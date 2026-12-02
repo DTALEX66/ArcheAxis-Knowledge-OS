@@ -29,7 +29,7 @@ RUNNER = SERVICE / "interactive_prompt_runner.py"
 NODE = os.environ.get("ARCHEAXIS_TEST_NODE")
 requires_node = pytest.mark.skipif(not NODE, reason="explicit preverified ARCHEAXIS_TEST_NODE is required")
 SCHEMA = "archeaxis.openmaic-interactive-prompt/v1"
-WORKER_SHA256 = "cb9ed8a1ae129e1bf3fa389976adeebd4157c626e12458f05495b28d7711b37d"
+WORKER_SHA256 = "eebfc14cb8ecff1d3ca126deedd819fb8d1683023cd9817fbb2836ad5f2796c2"
 ORIGINALS = {
     "ORIGINALS.json": "5679a80166d41114448ab35a1e2128a56baca7c9611218af590c81f3889d1ce3",
     "package.json": "5308b268d06dd27e592de00f02d57b046588df0d6e160f4179788388d5a806d1",
@@ -61,7 +61,7 @@ WIDGET_OUTLINES = {
 PINNED = {
     "simulation": ("ed26023031ecdbf6a806e9254e6623ca07f7d345d99f37b04dae4f9e3b5fd17b",
                    "985dfde39d20ce4ae394eac13a09934cc61763e7d02ce30c5c54c2ef9644815a"),
-    "diagram": ("f1dff8c675b94aac9257c51cbf406f0eb15909d17ea59a7fca258e052b00e2a8",
+    "diagram": ("8fd3c370edb8d708918bac9c1bc81954bc22e2798366bfd11c7dd1320c93ce79",
                 "7a8611d5ff0d40cf32864f1e8ef66accde925419d3c120fec0bc33d382cdd31d"),
     "code": ("07983e9092436cac193f2dca5f9ba4becb2d0d0b0d4996ce7026eee8e435002c",
              "2c3afa8bf8d6b16029e7b483d78a6038adef504337fa2b59a75ccaed27a3ee8f"),
@@ -136,6 +136,13 @@ def test_each_widget_builds_its_pinned_prompt(stage, runner, widget):
     assert digest(doc["private"]["user"].encode("utf-8")) == PINNED[widget][1]
     assert "使用简体中文" in doc["private"]["user"]
     assert "一号\n二号" in doc["private"]["user"]
+    system = doc["private"]["system"]
+    assert ("Create a compact AAOS diagram" in system) == (widget == "diagram")
+    if widget == "diagram":
+        assert "Directly inside the SVG" in system
+        assert 'type="application/json" id="widget-config"' in system
+        assert "Do not add layout CSS or JavaScript" in system
+        assert len(system.encode("utf-8")) < 1000
     if widget == "simulation":
         assert "弹性碰撞" in doc["private"]["user"] and "质量, 速度" in doc["private"]["user"]
     else:

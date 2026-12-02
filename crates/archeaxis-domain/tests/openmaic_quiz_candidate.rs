@@ -275,7 +275,7 @@ fn prepare_and_commit(
     .unwrap()
     {
         OpenMaicQuizPreparation::Pending(value) => value,
-        OpenMaicQuizPreparation::Existing(_) => panic!("expected a fresh request"),
+        _ => panic!("expected a fresh request"),
     };
     let scene_pending =
         match course::prepare_openmaic_scene(conn, create_request_id, &scene_request).unwrap() {
@@ -493,7 +493,7 @@ fn a_failed_or_mismatched_chain_writes_nothing() {
     .unwrap()
     {
         OpenMaicQuizPreparation::Pending(value) => value,
-        OpenMaicQuizPreparation::Existing(_) => panic!("expected a fresh request"),
+        _ => panic!("expected a fresh request"),
     };
     let scene_request = openmaic_quiz::openmaic_quiz_scene_build_request(
         "quiz_1",

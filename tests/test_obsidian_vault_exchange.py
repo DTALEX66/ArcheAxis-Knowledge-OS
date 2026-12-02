@@ -1,10 +1,43 @@
 import codecs
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
 from scripts.ingest import obsidian_vault as vault
 from scripts.ingest.obsidian_vault import _edited_note
+
+
+def test_projects_plain_atx_from_local_fixture_without_changing_markdown():
+    fixture = Path(__file__).resolve().parents[1] / "crates/archeaxis-archive/tests/fixtures/obsidian-vault/notes/atomic.md"
+    text = fixture.read_text(encoding="utf-8")
+    blocks, named = vault.named_paragraphs(text, headings=True)
+    assert vault._markdown({"content": blocks}) == text
+    headings = [block for block in blocks if block["type"] == "heading"]
+    assert [(block["attrs"]["level"], block["attrs"]["obsidian_heading_fragment"]) for block in headings] == [
+        (1, "Atomic notes"), (2, "Why this matters"),
+    ]
+    assert named == vault.named_paragraphs(text)[1]
+    duplicates = "# Repeated\n\nBody\n\n## repeated\n\nEnd.\n"
+    assert vault.named_paragraphs(duplicates, headings=True) == ([], {})
+
+
+def test_reimport_replays_older_named_block_snapshot_without_moving_it():
+    text = "# Section\n\nFirst named paragraph. ^first\n\nOriginal notes.\n"
+    older_blocks, earlier_named = vault.named_paragraphs(text)
+    source = {"source_id": "source", "sha256": vault.digest(text.encode())}
+    events = []
+
+    def call(method, path, payload):
+        events.append(payload)
+        if payload["editor_json"]["content"] != older_blocks:
+            raise vault.CoreError(method, path, 409, "existing request")
+        return {"document_id": "doc", "version": 1, "content_sha256": "earlier"}
+
+    saved = vault._save_note(call, source, "Fixed.md", text, "vault-example", project_blocks=True)
+    assert saved == {"document_id": "doc", "version": 1, "content_sha256": "earlier", "fragment_blocks": earlier_named}
+    assert len(events) == 2
+    assert events[0]["create_request_id"] == events[1]["create_request_id"]
 
 
 def test_edit_preserves_vault_bom_crlf_and_the_editors_bold_mark():

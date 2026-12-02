@@ -11,6 +11,7 @@ export const CANVAS_ORIGINAL_LIMIT = 8 * 1024 * 1024;
 export const CANVAS_EDITOR_LIMIT = 262_144;
 const namespace = "archeaxis.canvas-document/v1";
 const positionNamespace = "archeaxis.canvas-positions/v1";
+const sizeNamespace = "archeaxis.canvas-node-sizes/v1";
 const edgeNamespace = "archeaxis.canvas-edge-endpoints/v1";
 const orderNamespace = "archeaxis.canvas-node-order/v1";
 const textScope = "TEXT_NODE_PLAIN_TEXT_ONLY";
@@ -18,6 +19,7 @@ const positionScope = "TEXT_NODE_PLAIN_TEXT_AND_POSITIONS";
 const edgeScope = "TEXT_NODE_PLAIN_TEXT_AND_EDGE_ENDPOINTS";
 const combinedScope = "TEXT_NODE_PLAIN_TEXT_POSITIONS_AND_EDGE_ENDPOINTS";
 const positionAttribute = "archeaxis_canvas_positions";
+const sizeAttribute = "archeaxis_canvas_node_sizes";
 const edgeAttribute = "archeaxis_canvas_edge_endpoints";
 const orderAttribute = "archeaxis_canvas_node_order";
 const encodedSize = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
@@ -26,6 +28,8 @@ export type CanvasNode = Record<string, unknown> & { id: string; type: "text"|"f
 export type CanvasEdge = Record<string, unknown> & { id: string; fromNode: string; toNode: string };
 export type CanvasSource = { raw: Record<string, unknown>; nodes: CanvasNode[]; edges: CanvasEdge[] };
 export type CanvasPosition = { x: number; y: number };
+export type CanvasNodeSize = { width: number; height: number };
+export type CanvasGeometryEdit = { position?: CanvasPosition; size?: CanvasNodeSize };
 export type CanvasEdgeEndpoints = Pick<CanvasEdge, "fromNode" | "toNode">;
 export function isCanvasSource(source: SourceDto | null) { return Boolean(source && /\.canvas$/i.test(source.original_name)); }
 /** Guard before base64 allocation in shared source readers; other formats retain their limits. */
@@ -118,42 +122,78 @@ function editRows(document: CanvasSnapshot, source: CanvasIdentity, attribute: s
   return rows;
 }
 
-function validPosition(node: CanvasNode, x: unknown, y: unknown): x is number {
-  return typeof x === "number" && typeof y === "number" && Number.isSafeInteger(x) && Number.isSafeInteger(y)
-    && Number.isSafeInteger(x + node.width) && Number.isSafeInteger(y + node.height);
+function isInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value);
 }
 
-export function mappedCanvasPositions(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot): Map<string, CanvasPosition> {
+function validGeometry(position: CanvasPosition, size: CanvasNodeSize): boolean {
+  return isInteger(position.x) && isInteger(position.y) && isInteger(size.width) && isInteger(size.height)
+    && size.width > 0 && size.height > 0
+    && Number.isSafeInteger(position.x + size.width) && Number.isSafeInteger(position.y + size.height);
+}
+
+export function mappedCanvasGeometry(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot) {
   const positions = new Map<string, CanvasPosition>();
-  const rows = editRows(document, source, positionAttribute, positionNamespace, "positions", canvas.nodes.length);
-  if (!rows.length) return positions;
+  const sizes = new Map<string, CanvasNodeSize>();
+  const positionRows = editRows(document, source, positionAttribute, positionNamespace, "positions", canvas.nodes.length);
+  const sizeRows = editRows(document, source, sizeAttribute, sizeNamespace, "sizes", canvas.nodes.length);
+  if (!positionRows.length && !sizeRows.length) return {positions, sizes};
   const nodes = new Map(canvas.nodes.map(node => [node.id, node]));
-  for (const entry of rows) {
+  for (const entry of positionRows) {
     const row = object(entry);
-    const node = typeof row.node_id === "string" ? nodes.get(row.node_id) : undefined;
-    if (!node || positions.has(node.id) || Object.keys(row).length !== 3 || !validPosition(node, row.x, row.y)) refuse("画布节点或坐标无法核对。");
-    positions.set(node.id, {x: row.x, y: row.y as number});
+    const id = string(row.node_id, "画布节点编号");
+    if (!nodes.has(id) || positions.has(id) || Object.keys(row).length !== 3 || !isInteger(row.x) || !isInteger(row.y)) refuse("画布节点或坐标无法核对。");
+    positions.set(id, {x: row.x, y: row.y});
   }
-  return positions;
+  for (const entry of sizeRows) {
+    const row = object(entry);
+    const id = string(row.node_id, "画布节点编号");
+    if (!nodes.has(id) || sizes.has(id) || Object.keys(row).length !== 3 || !isInteger(row.width) || !isInteger(row.height)) refuse("画布节点或尺寸无法核对。");
+    sizes.set(id, {width: row.width, height: row.height});
+  }
+  for (const id of new Set([...positions.keys(), ...sizes.keys()])) {
+    const node = nodes.get(id)!;
+    if (!validGeometry(positions.get(id) ?? node, sizes.get(id) ?? node)) refuse("画布位置或尺寸超出有效范围。");
+  }
+  return {positions, sizes};
 }
 
-export function withCanvasNodePosition(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot, nodeId: string, position: CanvasPosition): JSONContent {
+export function withCanvasNodeGeometry(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot, nodeId: string, edit: CanvasGeometryEdit): JSONContent {
   mappedCanvasTexts(canvas, source, document);
-  const positions = mappedCanvasPositions(canvas, source, document);
+  const {positions, sizes} = mappedCanvasGeometry(canvas, source, document);
   const node = canvas.nodes.find(item => item.id === nodeId);
-  if (!node || !validPosition(node, position.x, position.y)) refuse("请输入可准确保存的整数坐标。");
+  if (!node) refuse("请选择画布中已有的节点。");
+  const previousPosition = positions.get(nodeId) ?? node;
+  const previousSize = sizes.get(nodeId) ?? node;
+  const position = edit.position ?? previousPosition;
+  const size = edit.size ?? previousSize;
+  if (!validGeometry(position, size)) refuse("请输入有效的整数坐标和正整数尺寸。");
+  const positionChanged = position.x !== previousPosition.x || position.y !== previousPosition.y;
+  const sizeChanged = size.width !== previousSize.width || size.height !== previousSize.height;
   const editor = document.editor_json as JSONContent;
-  const previous = positions.get(node.id) ?? node;
-  if (position.x === previous.x && position.y === previous.y) return editor;
+  if (!positionChanged && !sizeChanged) return editor;
   const attrs = {...editor.attrs};
-  if (position.x === node.x && position.y === node.y) positions.delete(node.id);
-  else positions.set(node.id, position);
-  if (positions.size) {
-    attrs[positionAttribute] = {
+  if (positionChanged) {
+    if (position.x === node.x && position.y === node.y) positions.delete(nodeId);
+    else positions.set(nodeId, {x: position.x, y: position.y});
+    if (positions.size) attrs[positionAttribute] = {
       schema: positionNamespace, source_id: source.source_id, source_revision: source.source_revision,
       positions: canvas.nodes.filter(item => positions.has(item.id)).map(item => ({node_id: item.id, ...positions.get(item.id)!})),
     };
-  } else delete attrs[positionAttribute];
+    else delete attrs[positionAttribute];
+  }
+  if (sizeChanged) {
+    if (size.width === node.width && size.height === node.height) sizes.delete(nodeId);
+    else sizes.set(nodeId, {width: size.width, height: size.height});
+    if (sizes.size) attrs[sizeAttribute] = {
+      schema: sizeNamespace, source_id: source.source_id, source_revision: source.source_revision,
+      sizes: canvas.nodes.flatMap(item => {
+        const edit = sizes.get(item.id);
+        return edit ? [{node_id: item.id, ...edit}] : [];
+      }),
+    };
+    else delete attrs[sizeAttribute];
+  }
   return {...editor, attrs};
 }
 
@@ -347,22 +387,26 @@ export async function verifyCanvasExport(saved: DocumentDto, input: unknown, ori
   const hasPositions = canvasAttribute(saved, positionAttribute) !== undefined;
   const hasEndpoints = canvasAttribute(saved, edgeAttribute) !== undefined;
   const hasOrder = canvasAttribute(saved, orderAttribute) !== undefined;
+  const hasSizes = canvasAttribute(saved, sizeAttribute) !== undefined;
   const baseScope = hasEndpoints ? (hasPositions ? combinedScope : edgeScope) : (hasPositions ? positionScope : textScope);
-  const scope = hasOrder ? `${baseScope === textScope ? "TEXT_NODE_PLAIN_TEXT" : baseScope}_AND_NODE_ORDER` : baseScope;
+  const orderSuffix = hasOrder ? "_AND_NODE_ORDER" : "";
+  const sizeSuffix = hasSizes ? "_AND_NODE_SIZES" : "";
+  const scope = `${baseScope === textScope && (hasOrder || hasSizes) ? "TEXT_NODE_PLAIN_TEXT" : baseScope}${orderSuffix}${sizeSuffix}`;
   const lossCodes = ["json_serialization", "text_node_plain_projection", "references_only"];
   if (hasPositions) lossCodes.push("node_positions_projected");
   if (hasEndpoints) lossCodes.push("edge_endpoints_projected");
   if (hasOrder) lossCodes.push("node_order_projected");
+  if (hasSizes) lossCodes.push("node_sizes_projected");
   if (manifest.schema !== "archeaxis-canvas-export/v1" || manifest.reconstruction_scope !== scope || !sameValue(manifest.document, saved) || !Array.isArray(manifest.loss) || !lossCodes.every(code => (manifest.loss as unknown[]).some(v => { const loss = object(v); return loss.code === code && typeof loss.message === "string" && loss.message.length > 0; }))) refuse("画布导出快照或内容损失说明不完整。");
   if (await sha256(new TextEncoder().encode(canvas.content as string)) !== manifest.canvas_sha256) refuse("画布导出内容指纹不符。");
   if (original && saved.source_id) {
     const source = {source_id: saved.source_id, source_revision: saved.source_revision};
     const texts = mappedCanvasTexts(original, source, saved);
-    const positions = mappedCanvasPositions(original, source, saved);
+    const {positions, sizes} = mappedCanvasGeometry(original, source, saved);
     const endpoints = mappedCanvasEdgeEndpoints(original, source, saved);
     const expected = {...original.raw};
     if (Object.hasOwn(original.raw, "nodes")) expected.nodes = mappedCanvasNodeOrder(original, source, saved).map(node => ({
-      ...node, ...positions.get(node.id), ...(texts.has(node.id) ? {text: texts.get(node.id)} : {}),
+      ...node, ...positions.get(node.id), ...sizes.get(node.id), ...(texts.has(node.id) ? {text: texts.get(node.id)} : {}),
     }));
     if (Object.hasOwn(original.raw, "edges")) expected.edges = original.edges.map(edge => ({...edge, ...endpoints.get(edge.id)}));
     if (!sameValue(JSON.parse(canvas.content as string), expected)) refuse("导出画布与固定原件及当前保存的映射不一致。");

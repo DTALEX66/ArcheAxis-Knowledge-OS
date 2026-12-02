@@ -15,6 +15,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 const POSITION_ATTR: &str = "archeaxis_canvas_positions";
 const POSITION_SCHEMA: &str = "archeaxis.canvas-positions/v1";
+const NODE_SIZES_ATTR: &str = "archeaxis_canvas_node_sizes";
+const NODE_SIZES_SCHEMA: &str = "archeaxis.canvas-node-sizes/v1";
 const EDGE_ENDPOINT_ATTR: &str = "archeaxis_canvas_edge_endpoints";
 const EDGE_ENDPOINT_SCHEMA: &str = "archeaxis.canvas-edge-endpoints/v1";
 const NODE_ORDER_ATTR: &str = "archeaxis_canvas_node_order";
@@ -36,6 +38,23 @@ struct NodePosition {
     node_id: String,
     x: i64,
     y: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SizeEdits {
+    schema: String,
+    source_id: String,
+    source_revision: String,
+    sizes: Vec<NodeSize>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NodeSize {
+    node_id: String,
+    width: i64,
+    height: i64,
 }
 
 #[derive(Deserialize)]
@@ -66,6 +85,7 @@ struct NodeOrder {
 
 struct CanvasEdits {
     positions: Option<PositionEdits>,
+    sizes: Option<SizeEdits>,
     edge_endpoints: Option<EdgeEndpointEdits>,
     node_order: Option<NodeOrder>,
 }
@@ -74,6 +94,7 @@ impl CanvasEdits {
     fn read(editor: &Value) -> Result<Self, Error> {
         Ok(Self {
             positions: position_edits(editor)?,
+            sizes: size_edits(editor)?,
             edge_endpoints: edge_endpoint_edits(editor)?,
             node_order: node_order(editor)?,
         })
@@ -87,6 +108,15 @@ impl CanvasEdits {
         {
             return Err(invalid(
                 "Canvas position edits require the document's fixed .canvas source",
+            ));
+        }
+        if self
+            .sizes
+            .as_ref()
+            .is_some_and(|edits| edits.source_id != source_id || edits.source_revision != revision)
+        {
+            return Err(invalid(
+                "Canvas size edits require the document's fixed .canvas source",
             ));
         }
         if self
@@ -111,8 +141,8 @@ impl CanvasEdits {
     }
 
     fn apply(self, canvas: &mut Value) -> Result<(), Error> {
-        if let Some(positions) = self.positions {
-            apply_positions(canvas, positions)?;
+        if self.positions.is_some() || self.sizes.is_some() {
+            apply_geometry(canvas, self.positions, self.sizes)?;
         }
         if let Some(edge_endpoints) = self.edge_endpoints {
             apply_edge_endpoints(canvas, edge_endpoints)?;
@@ -282,9 +312,25 @@ fn position_edits(editor: &Value) -> Result<Option<PositionEdits>, Error> {
     Ok(Some(edits))
 }
 
-fn apply_positions(canvas: &mut Value, edits: PositionEdits) -> Result<(), Error> {
+fn size_edits(editor: &Value) -> Result<Option<SizeEdits>, Error> {
+    let Some(value) = editor["attrs"].get(NODE_SIZES_ATTR) else {
+        return Ok(None);
+    };
+    let edits: SizeEdits =
+        serde_json::from_value(value.clone()).map_err(|_| invalid("invalid Canvas size edits"))?;
+    if edits.schema != NODE_SIZES_SCHEMA || !(1..=5000).contains(&edits.sizes.len()) {
+        return Err(invalid("invalid Canvas size edit schema or count"));
+    }
+    Ok(Some(edits))
+}
+
+fn apply_geometry(
+    canvas: &mut Value,
+    position_edits: Option<PositionEdits>,
+    size_edits: Option<SizeEdits>,
+) -> Result<(), Error> {
     let mut positions = BTreeMap::new();
-    for position in edits.positions {
+    for position in position_edits.into_iter().flat_map(|edits| edits.positions) {
         if position.node_id.is_empty()
             || positions
                 .insert(position.node_id, (position.x, position.y))
@@ -295,6 +341,21 @@ fn apply_positions(canvas: &mut Value, edits: PositionEdits) -> Result<(), Error
             ));
         }
     }
+    let mut sizes = BTreeMap::new();
+    for size in size_edits.into_iter().flat_map(|edits| edits.sizes) {
+        if !(1..=MAX_SAFE_INTEGER).contains(&size.width)
+            || !(1..=MAX_SAFE_INTEGER).contains(&size.height)
+        {
+            return Err(invalid("Canvas node sizes must be positive safe integers"));
+        }
+        if size.node_id.is_empty()
+            || sizes
+                .insert(size.node_id, (size.width, size.height))
+                .is_some()
+        {
+            return Err(invalid("Canvas size node IDs must be unique and nonempty"));
+        }
+    }
     for node in canvas
         .get_mut("nodes")
         .and_then(Value::as_array_mut)
@@ -302,29 +363,46 @@ fn apply_positions(canvas: &mut Value, edits: PositionEdits) -> Result<(), Error
         .flatten()
     {
         let id = string(node, "id")?;
-        let Some((x, y)) = positions.remove(id) else {
+        let position = positions.remove(id);
+        let size = sizes.remove(id);
+        if position.is_none() && size.is_none() {
             continue;
-        };
-        for (start, dimension) in [(x, "width"), (y, "height")] {
-            let size = node[dimension]
-                .as_i64()
-                .ok_or(invalid("canvas size must be positive"))?;
+        }
+        // The source passed validate(), so its original geometry is integral.
+        let (x, y) =
+            position.unwrap_or_else(|| (node["x"].as_i64().unwrap(), node["y"].as_i64().unwrap()));
+        let (width, height) = size.unwrap_or_else(|| {
+            (
+                node["width"].as_i64().unwrap(),
+                node["height"].as_i64().unwrap(),
+            )
+        });
+        for (start, size) in [(x, width), (y, height)] {
             let safe = -MAX_SAFE_INTEGER..=MAX_SAFE_INTEGER;
             if !safe.contains(&start)
                 || !start
                     .checked_add(size)
                     .is_some_and(|end| safe.contains(&end))
             {
-                return Err(invalid("Canvas position exceeds safe integer bounds"));
+                return Err(invalid("Canvas geometry exceeds safe integer bounds"));
             }
         }
-        node["x"] = json!(x);
-        node["y"] = json!(y);
+        if position.is_some() {
+            node["x"] = json!(x);
+            node["y"] = json!(y);
+        }
+        if size.is_some() {
+            node["width"] = json!(width);
+            node["height"] = json!(height);
+        }
     }
     if !positions.is_empty() {
         return Err(invalid(
             "Canvas position identifies an unknown original node",
         ));
+    }
+    if !sizes.is_empty() {
+        return Err(invalid("Canvas size identifies an unknown original node"));
     }
     Ok(())
 }
@@ -449,7 +527,11 @@ pub(crate) fn validate_canvas_editor(
     editor: &Value,
 ) -> Result<(), Error> {
     let edits = CanvasEdits::read(editor)?;
-    if edits.positions.is_none() && edits.edge_endpoints.is_none() && edits.node_order.is_none() {
+    if edits.positions.is_none()
+        && edits.sizes.is_none()
+        && edits.edge_endpoints.is_none()
+        && edits.node_order.is_none()
+    {
         return Ok(());
     }
     let (source_id, revision): (Option<String>, Option<String>) = conn.query_row(
@@ -554,6 +636,7 @@ fn export_document(
     let edits = CanvasEdits::read(editor)?;
     edits.require_source(source_id, revision)?;
     let has_positions = edits.positions.is_some();
+    let has_sizes = edits.sizes.is_some();
     let has_edge_endpoints = edits.edge_endpoints.is_some();
     let has_node_order = edits.node_order.is_some();
     let rebuilt = rebuild_with_edits(load_original(conn, source_id, revision)?, editor, edits)?;
@@ -561,7 +644,9 @@ fn export_document(
         {"code":"text_node_plain_projection","message":"Mapped paragraph/code-block visible text and hard breaks replace Canvas Markdown text; link hrefs, bold/other rich-text marks and code-block language are not serialized as Markdown formatting. Exact editor JSON is retained in this manifest."},
         {"code":"references_only","message":"File, link and background declarations are preserved without opening targets or packaging attachments."}]);
     if has_positions {
-        let message = if has_edge_endpoints {
+        let message = if has_sizes {
+            "Explicitly saved node x/y positions replace original coordinates independently of the saved size projection."
+        } else if has_edge_endpoints {
             "Only explicitly saved node x/y positions replace original coordinates. Node sizes, asset references and unknown fields are preserved."
         } else {
             "Only explicitly saved node x/y positions replace original coordinates. Node sizes, edges, asset references and unknown fields are preserved."
@@ -578,6 +663,9 @@ fn export_document(
             "JSON whitespace and key ordering may differ. Edge array order and unknown fields are preserved."
         );
         loss.as_array_mut().unwrap().push(json!({"code":"node_order_projected","message":"The explicitly saved complete node order replaces the source node array order. The nodes retain their IDs and other saved or original values."}));
+    }
+    if has_sizes {
+        loss.as_array_mut().unwrap().push(json!({"code":"node_sizes_projected","message":"Explicitly saved width and height replace dimensions on matching original nodes. Asset declarations and unknown fields are preserved."}));
     }
     let (scope, mapping) = match (has_positions, has_edge_endpoints) {
         (true, true) => (
@@ -605,6 +693,15 @@ fn export_document(
         )
     } else {
         (scope.to_owned(), mapping.to_owned())
+    };
+    let (scope, mapping) = if has_sizes {
+        let scope = scope.strip_suffix("_ONLY").unwrap_or(&scope);
+        (
+            format!("{scope}_AND_NODE_SIZES"),
+            format!("{mapping}_and_node_sizes"),
+        )
+    } else {
+        (scope, mapping)
     };
     let mut exported = response(snapshot, &rebuilt, &scope, &mapping, loss)?;
     if include_bound_files {

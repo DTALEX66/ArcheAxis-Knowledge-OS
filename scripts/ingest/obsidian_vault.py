@@ -28,6 +28,7 @@ RELATION_NOTE_BYTES = 256 * 1024
 RELATION_MEMBER_BYTES = 2 * 1024 * 1024
 RELATION_BATCH_BYTES = 8 * 1024 * 1024
 BLOCK_SUFFIX = re.compile(r"[ \t]+\^([A-Za-z0-9-]{1,1024})[ \t]*\n?\Z")
+PLAIN_HEADING = re.compile(r"(#{1,6}) ([^\n]+)")
 PROPERTY_TYPES_PATH = Path(".obsidian/types.json")
 PROPERTY_TYPES_MAX_BYTES = 64 * 1024
 PROPERTY_TYPES = frozenset({"checkbox", "date", "datetime", "text"})
@@ -82,9 +83,9 @@ def literal_paragraph(text, **attrs):
             "content": [{"type": "text", "text": text}] if text else []}
 
 
-def named_paragraphs(text):
-    """Project standalone native block definitions while preserving literal Markdown around them."""
-    if "^" not in text or len(text.encode("utf-8")) > RELATION_NOTE_BYTES:
+def named_paragraphs(text, *, headings=False):
+    """Project source-backed blocks while preserving literal Markdown around them."""
+    if ("^" not in text and (not headings or "#" not in text)) or len(text.encode("utf-8")) > RELATION_NOTE_BYTES:
         return [], {}
     normalized = text.replace("\r\n", "\n")
     if "\r" in normalized or ("\r\n" in text and "\n" in text.replace("\r\n", "")):
@@ -93,8 +94,9 @@ def named_paragraphs(text):
     frontmatter_end = (re.match(r"\A---[ \t]*\n.*?^---[ \t]*(?:\n|\Z)", normalized, re.M | re.S)
                        if normalized.startswith("---") else None)
     found = []
-    for token in MarkdownIt("commonmark").parse(normalized):
-        if token.type != "paragraph_open" or token.level != 0:
+    tokens = MarkdownIt("commonmark").parse(normalized)
+    for index, token in enumerate(tokens):
+        if token.level != 0 or (token.type != "paragraph_open" and not (headings and token.type == "heading_open")):
             continue
         start, end = (offsets[line] for line in token.map)
         if frontmatter_end and start < frontmatter_end.end():
@@ -105,19 +107,33 @@ def named_paragraphs(text):
                 end < len(normalized) and normalized[end:end + 2] != "\n\n"):
             continue
         raw = normalized[start:end]
-        match = BLOCK_SUFFIX.search(raw)
-        if match and raw[:match.start()].strip():
-            found.append((start, end, raw[:match.start()], match[0], match[1]))
-    counts = Counter(fragment for _, _, _, _, fragment in found)
+        if token.type == "heading_open":
+            match = PLAIN_HEADING.fullmatch(raw)
+            inline = tokens[index + 1]
+            if match and inline.type == "inline" and inline.content == match[2] and all(
+                    child.type == "text" for child in inline.children or ()) and "".join(
+                        child.content for child in inline.children or ()) == match[2]:
+                found.append((start, end, match[2], str(len(match[1])), match[2], "heading"))
+        else:
+            match = BLOCK_SUFFIX.search(raw)
+            if match and raw[:match.start()].strip():
+                found.append((start, end, raw[:match.start()], match[0], match[1], "paragraph"))
+    counts = Counter((kind, fragment.lower() if kind == "heading" else fragment)
+                     for _, _, _, _, fragment, kind in found)
     blocks, fragments, cursor = [], {}, 0
-    for start, end, body, suffix, fragment in found:
-        if counts[fragment] != 1:
+    for start, end, body, detail, fragment, kind in found:
+        if counts[(kind, fragment.lower() if kind == "heading" else fragment)] != 1:
             continue
         if start > cursor:
             blocks.append(literal_paragraph(normalized[cursor:start - 2]))
-        block_id = "vault-block-" + digest(fragment.encode("ascii"))[:32]
-        blocks.append(literal_paragraph(body, block_id=block_id, obsidian_block_suffix=suffix))
-        fragments[fragment] = block_id
+        if kind == "heading":
+            block_id = "vault-heading-" + digest(fragment.encode("utf-8"))[:32]
+            block = literal_paragraph(body, block_id=block_id, level=int(detail), obsidian_heading_fragment=fragment)
+            blocks.append({**block, "type": "heading"})
+        else:
+            block_id = "vault-block-" + digest(fragment.encode("ascii"))[:32]
+            blocks.append(literal_paragraph(body, block_id=block_id, obsidian_block_suffix=detail))
+            fragments[fragment] = block_id
         cursor = end + 2
     if not blocks:
         return [], {}
@@ -207,10 +223,10 @@ def _save_note(call, source, name, text, batch_id, *, project_blocks=False, prop
     if property_types:
         attrs[PROPERTY_TYPES_ATTR] = {"schema": PROPERTY_TYPES_SCHEMA, "types": property_types}
     legacy = {"type": "doc", "attrs": attrs, "content": [literal_paragraph(text, block_id="vault-markdown")]}
-    blocks, fragments = named_paragraphs(text) if project_blocks else ([], {})
+    blocks, fragments = named_paragraphs(text, headings=True) if project_blocks else ([], {})
     editor = {**legacy, "content": blocks} if blocks else legacy
     if blocks and _markdown(editor) != text.replace("\r\n", "\n"):
-        raise ValueError("the named paragraph projection changed the original Markdown")
+        raise ValueError("the native block projection changed the original Markdown")
     if len(json.dumps(editor, ensure_ascii=False, separators=(",", ":")).encode()) > 1024 * 1024:
         if not blocks or len(json.dumps(legacy, ensure_ascii=False, separators=(",", ":")).encode()) > 1024 * 1024:
             return None  # Core still holds the complete source when it exceeds the editor's limit.
@@ -220,11 +236,22 @@ def _save_note(call, source, name, text, batch_id, *, project_blocks=False, prop
     try:
         doc = call("POST", DOCUMENTS, body)
     except CoreError as exc:
-        if not fragments or exc.status != 409:
+        if not blocks or exc.status != 409 or editor == legacy:
             raise
-        # These older imports already have a pinned v1. Replay their exact request.
-        doc = call("POST", DOCUMENTS, {**body, "editor_json": legacy})
-        fragments = {}
+        # Replay the exact older v1 shape, retaining its original block identities.
+        prior_blocks, prior_fragments = named_paragraphs(text)
+        if prior_blocks and prior_blocks != blocks:
+            try:
+                doc = call("POST", DOCUMENTS, {**body, "editor_json": {**legacy, "content": prior_blocks}})
+                fragments = prior_fragments
+            except CoreError as prior:
+                if prior.status != 409:
+                    raise
+                doc = call("POST", DOCUMENTS, {**body, "editor_json": legacy})
+                fragments = {}
+        else:
+            doc = call("POST", DOCUMENTS, {**body, "editor_json": legacy})
+            fragments = {}
     # Original link targets pin the original document revision, including on replay after editing.
     return {**{key: doc[key] for key in ("document_id", "version", "content_sha256")},
             "fragment_blocks": fragments}

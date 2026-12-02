@@ -51,6 +51,167 @@ fn exported_canvas(value: &Value) -> Value {
 }
 
 #[tokio::test]
+async fn canvas_node_sizes_compose_with_saved_positions_and_can_be_reset_independently() {
+    const SIZES: &str = "archeaxis_canvas_node_sizes";
+    const POSITIONS: &str = "archeaxis_canvas_positions";
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("node-sizes.sqlite");
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    let original = canvas();
+    let raw = serde_json::to_vec(&original).unwrap();
+    let (status, source) = call(&app, "POST", "/api/v1/imports", json!({
+        "name":"node-sizes.canvas","content_base64":base64::engine::general_purpose::STANDARD.encode(&raw)
+    })).await;
+    assert_eq!(status, 202, "{source}");
+    let (status, first) = call(&app, "POST", "/api/v1/documents", json!({
+        "title":"Canvas size edits","source_id":source["source_id"],"source_revision":source["sha256"],
+        "editor_json":editor("原第一段🙂", "原第二段")
+    })).await;
+    assert_eq!(status, 201, "{first}");
+    let route = format!(
+        "/api/v1/documents/{}",
+        first["document_id"].as_str().unwrap()
+    );
+    let draft = format!("{route}/draft");
+    let export = format!("{route}/export?format=canvas");
+    let mut changed = first["editor_json"].clone();
+    changed["attrs"][POSITIONS] = json!({"schema":"archeaxis.canvas-positions/v1",
+        "source_id":source["source_id"],"source_revision":source["sha256"],"positions":[{"node_id":"first","x":-40,"y":15}]});
+    changed["attrs"][SIZES] = json!({"schema":"archeaxis.canvas-node-sizes/v1",
+        "source_id":source["source_id"],"source_revision":source["sha256"],"sizes":[{"node_id":"first","width":320,"height":100}]});
+    for (field, invalid_value) in [
+        ("source_revision", json!("f".repeat(64))),
+        ("schema", json!("archeaxis.canvas-node-sizes/v2")),
+        ("sizes", json!([])),
+        ("sizes", json!([{"node_id":"first","width":0,"height":100}])),
+        (
+            "sizes",
+            json!([{"node_id":"first","width":2.5,"height":100}]),
+        ),
+        ("sizes", json!([{"node_id":"first","width":300}])),
+        (
+            "sizes",
+            json!([{"node_id":"first","width":300,"height":9007199254740991_u64}]),
+        ),
+        (
+            "sizes",
+            json!([{"node_id":"foreign","width":300,"height":100}]),
+        ),
+        (
+            "sizes",
+            json!([{"node_id":"first","width":300,"height":100},{"node_id":"first","width":100,"height":150}]),
+        ),
+    ] {
+        let mut input = changed.clone();
+        input["attrs"][SIZES][field] = invalid_value;
+        let (status, response) = call(
+            &app,
+            "PUT",
+            &draft,
+            json!({"expected_version":1,"editor_json":input}),
+        )
+        .await;
+        assert_eq!(status, 400, "{field}: {response}");
+    }
+    assert_eq!(call(&app, "GET", &route, Value::Null).await.1, first);
+    let (status, second) = call(
+        &app,
+        "PUT",
+        &draft,
+        json!({"expected_version":1,"editor_json":changed}),
+    )
+    .await;
+    assert_eq!(status, 200, "{second}");
+    assert_eq!(second["version"], 2);
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &draft,
+            json!({"expected_version":1,"editor_json":changed})
+        )
+        .await
+        .0,
+        409
+    );
+    drop(app);
+
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    let (status, exported) = call(&app, "GET", &export, Value::Null).await;
+    assert_eq!(status, 200, "{exported}");
+    let mut expected = original.clone();
+    expected["nodes"][0]["x"] = json!(-40);
+    expected["nodes"][0]["width"] = json!(320);
+    assert_eq!(exported_canvas(&exported), expected);
+    let manifest: Value =
+        serde_json::from_str(exported["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        manifest["reconstruction_scope"],
+        "TEXT_NODE_PLAIN_TEXT_AND_POSITIONS_AND_NODE_SIZES"
+    );
+    assert!(
+        manifest["loss"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["code"] == "node_sizes_projected")
+    );
+    assert_eq!(
+        call(&app, "GET", &format!("{route}/versions/1"), Value::Null)
+            .await
+            .1,
+        first
+    );
+    assert_eq!(
+        call(&app, "GET", &format!("{route}/versions/2"), Value::Null)
+            .await
+            .1,
+        second
+    );
+
+    let mut reset = second["editor_json"].clone();
+    reset["attrs"].as_object_mut().unwrap().remove(SIZES);
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &draft,
+            json!({"expected_version":2,"editor_json":reset})
+        )
+        .await
+        .0,
+        200
+    );
+    expected["nodes"][0]["width"] = json!(200);
+    assert_eq!(
+        exported_canvas(&call(&app, "GET", &export, Value::Null).await.1),
+        expected
+    );
+
+    let mut paired = changed;
+    paired["attrs"][POSITIONS]["positions"][0]["x"] = json!(9007199254740991_i64 - 40);
+    paired["attrs"][SIZES]["sizes"][0]["width"] = json!(30);
+    // The new origin only fits using the same version's narrower width.
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &draft,
+            json!({"expected_version":3,"editor_json":paired})
+        )
+        .await
+        .0,
+        200
+    );
+    expected["nodes"][0]["x"] = json!(9007199254740991_i64 - 40);
+    expected["nodes"][0]["width"] = json!(30);
+    assert_eq!(
+        exported_canvas(&call(&app, "GET", &export, Value::Null).await.1),
+        expected
+    );
+}
+
+#[tokio::test]
 async fn canvas_node_order_is_a_complete_source_bound_permutation_saved_across_restart() {
     const ORDER: &str = "archeaxis_canvas_node_order";
     let dir = tempfile::tempdir().unwrap();

@@ -426,12 +426,13 @@ fn fixed_vault_target(
     }
 }
 
-fn fixed_vault_block(
+fn fixed_vault_fragment(
     conn: &Connection,
     batch: &str,
     ordinal: i64,
     target: &Reference,
     fragment: &str,
+    is_block: bool,
 ) -> Result<Result<Reference, &'static str>, Error> {
     let Reference::Document {
         document_id,
@@ -441,13 +442,6 @@ fn fixed_vault_block(
     else {
         return Ok(Err("fragment_target_not_markdown"));
     };
-    if fragment.is_empty()
-        || !fragment
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    {
-        return Ok(Err("fragment_definition_unavailable"));
-    }
     let member = batches::executable_member(conn, batch, ordinal).map_err(batch_error)?;
     if member.byte_length as usize > RELATION_SOURCE_BYTES {
         return Ok(Err("fragment_target_above_relation_byte_budget"));
@@ -460,22 +454,51 @@ fn fixed_vault_block(
     let Ok(original) = std::str::from_utf8(&bytes) else {
         return Ok(Err("fragment_definition_unavailable"));
     };
-    if !vault::unique_fragment_definition(original, fragment, true) {
-        return Ok(Err("fragment_definition_unavailable"));
-    }
-    let id = format!("vault-block-{}", &digest(fragment.as_bytes())[..32]);
+    let (kind, level) = if is_block {
+        if !vault::unique_fragment_definition(original, fragment, true) {
+            return Ok(Err("fragment_definition_unavailable"));
+        }
+        ("paragraph", None)
+    } else {
+        let Some(level) = vault::unique_plain_atx_heading(original, fragment) else {
+            return Ok(Err("fragment_definition_unavailable"));
+        };
+        ("heading", Some(level))
+    };
+    let prefix = if is_block {
+        "vault-block"
+    } else {
+        "vault-heading"
+    };
+    let id = format!("{prefix}-{}", &digest(fragment.as_bytes())[..32]);
     let document = document::read(conn, document_id, Some(1))?;
     let projected = document["blocks"]
         .as_array()
         .into_iter()
         .flatten()
-        .find(|block| block["block_id"] == id && block["kind"] == "paragraph");
+        .find(|block| block["block_id"] == id && block["kind"] == kind);
     let Some(block) = projected else {
         return Ok(Err("fragment_target_not_projected"));
     };
-    let suffix = block["node_json"]["attrs"]["obsidian_block_suffix"]
-        .as_str()
-        .unwrap_or_default();
+    let reference = Reference::Document {
+        document_id: document_id.clone(),
+        version: 1,
+        block_id: Some(id),
+    };
+    let attrs = &block["node_json"]["attrs"];
+    if let Some(level) = level {
+        return Ok(
+            if attrs["obsidian_heading_fragment"] == fragment
+                && attrs["level"] == level
+                && block["text_projection"] == fragment
+            {
+                Ok(reference)
+            } else {
+                Err("fragment_target_not_projected")
+            },
+        );
+    }
+    let suffix = attrs["obsidian_block_suffix"].as_str().unwrap_or_default();
     let trimmed = suffix.trim_start_matches([' ', '\t']);
     let body = block["text_projection"].as_str().unwrap_or_default();
     if body.trim().is_empty()
@@ -501,11 +524,7 @@ fn fixed_vault_block(
     }) {
         return Ok(Err("fragment_target_not_projected"));
     }
-    Ok(Ok(Reference::Document {
-        document_id: document_id.clone(),
-        version: 1,
-        block_id: Some(id),
-    }))
+    Ok(Ok(reference))
 }
 
 fn pulled_link_label(revision: &str, link: &vault::Link, block_description: &str) -> String {
@@ -515,7 +534,10 @@ fn pulled_link_label(revision: &str, link: &vault::Link, block_description: &str
         link.target,
         link.fragment
             .as_ref()
-            .map(|fragment| format!("#^{fragment} ({block_description})"))
+            .map(|fragment| {
+                let prefix = if link.fragment_is_block { "#^" } else { "#" };
+                format!("{prefix}{fragment} ({block_description})")
+            })
             .unwrap_or_default(),
         link.label
             .as_ref()
@@ -536,7 +558,7 @@ struct VaultIndex<'a> {
     path: &'a str,
     paths: BTreeMap<i64, String>,
     targets: BTreeMap<i64, Result<Reference, &'static str>>,
-    blocks: BTreeMap<(i64, String), Result<Reference, &'static str>>,
+    fragments: BTreeMap<(i64, String, bool), Result<Reference, &'static str>>,
 }
 
 impl VaultIndex<'_> {
@@ -576,8 +598,8 @@ impl VaultIndex<'_> {
                 reports.push(report);
                 continue;
             }
-            if link.fragment.is_some() && !link.fragment_is_block {
-                report["reason"] = json!("heading_fragment_not_supported");
+            if link.fragment.is_some() && !link.fragment_is_block && link.embed {
+                report["reason"] = json!("heading_transclusion_not_supported");
                 reports.push(report);
                 continue;
             }
@@ -591,15 +613,20 @@ impl VaultIndex<'_> {
                     }
                     match (&self.targets[&ordinal], &link.fragment) {
                         (Ok(target), Some(fragment)) => {
-                            let key = (ordinal, fragment.clone());
+                            let key = (ordinal, fragment.clone(), link.fragment_is_block);
                             if let std::collections::btree_map::Entry::Vacant(entry) =
-                                self.blocks.entry(key.clone())
+                                self.fragments.entry(key.clone())
                             {
-                                entry.insert(fixed_vault_block(
-                                    self.conn, self.batch, ordinal, target, fragment,
+                                entry.insert(fixed_vault_fragment(
+                                    self.conn,
+                                    self.batch,
+                                    ordinal,
+                                    target,
+                                    fragment,
+                                    link.fragment_is_block,
                                 )?);
                             }
-                            self.blocks[&key].as_ref().map_err(|reason| *reason)
+                            self.fragments[&key].as_ref().map_err(|reason| *reason)
                         }
                         (target, None) => target.as_ref().map_err(|reason| *reason),
                         (Err(reason), Some(_)) => Err(*reason),
@@ -612,7 +639,12 @@ impl VaultIndex<'_> {
                 Ok(target) => {
                     let id =
                         markdown_relation_id(self.batch, self.ordinal, source, revision, index);
-                    let label = pulled_link_label(revision, link, "fixed Obsidian block");
+                    let description = if link.fragment_is_block {
+                        "fixed Obsidian block"
+                    } else {
+                        "fixed Obsidian heading"
+                    };
+                    let label = pulled_link_label(revision, link, description);
                     if label.len() > 1024 {
                         report["reason"] = json!("link_fields_exceed_relation_budget");
                         reports.push(report);
@@ -629,9 +661,8 @@ impl VaultIndex<'_> {
                     relations.push(ProjectedVaultRelation {
                         value: relation,
                         original_fragment_label: link
-                            .fragment
-                            .as_ref()
-                            .map(|_| pulled_link_label(revision, link, "human-selected block")),
+                            .fragment_is_block
+                            .then(|| pulled_link_label(revision, link, "human-selected block")),
                     });
                 }
                 Err(reason) => report["reason"] = json!(reason),
@@ -730,7 +761,7 @@ fn save_vault_pull(
         path: &member.path,
         paths,
         targets: BTreeMap::new(),
-        blocks: BTreeMap::new(),
+        fragments: BTreeMap::new(),
     };
     let (mut owned, _, _) =
         index.project(&input.source_id, &input.source_revision, original, None)?;
@@ -819,7 +850,7 @@ fn save_vault_pull(
         "batch_id":batch,"ordinal":ordinal,"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
         "source_revision":pull.source_revision,"relative_path":member.path,"document":saved,"added_relations":added,
         "removed_relations":removed,"updated_relations":0,"projection_status":projection_status,"links":reports,
-        "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks","heading_fragments_not_resolved","no_worker_conversion_or_knowledge_admission"]}),
+        "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks_or_plain_atx_heading_jumps","heading_transclusion_not_supported","no_worker_conversion_or_knowledge_admission"]}),
     )
 }
 
@@ -1036,6 +1067,9 @@ pub fn apply(
     let mut added = 0;
     let mut updated = 0;
     let mut seen_ids = BTreeSet::new();
+    let vault_note = batch.starts_with("vault-")
+        && editor["attrs"]["obsidian_batch"] == batch
+        && editor["attrs"]["obsidian_path"].as_str() == Some(&member.path);
     for (index, (link, canvas_node)) in links.iter().enumerate() {
         if link.target.len() > 1024
             || link.label.as_ref().is_some_and(|v| v.len() > 1024)
@@ -1061,7 +1095,14 @@ pub fn apply(
         let background = canvas_node.as_ref().is_some_and(|node| node.background);
         let has_fragment =
             link.fragment.is_some() || canvas_node.as_ref().is_some_and(|node| node.has_subpath);
-        if has_fragment && !fragments.contains_key(&index) {
+        let automatic_heading = vault_note
+            && !canvas
+            && link.syntax == "wiki"
+            && !link.embed
+            && link.fragment.is_some()
+            && !link.fragment_is_block
+            && !fragments.contains_key(&index);
+        if has_fragment && !automatic_heading && !fragments.contains_key(&index) {
             report["reason"] = json!("fragment_resolution_not_supported");
             reports.push(report);
             continue;
@@ -1079,6 +1120,24 @@ pub fn apply(
         }
         let reference = if let Some(reference) = fragments.get(&index) {
             reference.clone()
+        } else if automatic_heading {
+            let matched = match fixed_vault_target(&tx, batch, target_ordinal)? {
+                Ok(target_reference @ Reference::Document { .. })
+                    if target.document.as_ref().is_some_and(|binding| {
+                        matches!(&target_reference, Reference::Document {document_id, version: 1, ..}
+                            if binding.version == 1 && &binding.document_id == document_id)
+                    }) => fixed_vault_fragment(&tx, batch, target_ordinal, &target_reference, link.fragment.as_deref().unwrap(), false)?,
+                Ok(_) => Err("fragment_target_not_projected"),
+                Err(reason) => Err(reason),
+            };
+            match matched {
+                Ok(reference) => reference,
+                Err(reason) => {
+                    report["reason"] = json!(reason);
+                    reports.push(report);
+                    continue;
+                }
+            }
         } else if note(&target_member.path) {
             let Some(binding) = &target.document else {
                 report["reason"] = json!("note_document_binding_required");
@@ -1114,32 +1173,36 @@ pub fn apply(
         if !seen_ids.insert(id.clone()) {
             return Err(Error::Invalid("duplicate generated relation identity"));
         }
-        let label = format!(
-            "Original CAS {} · {}{}{}{}",
-            input.source_revision,
-            if background {
-                "Canvas background: "
-            } else if canvas {
-                "Canvas file: "
-            } else if link.embed {
-                "embed: "
-            } else {
-                "link: "
-            },
-            link.target,
-            link.fragment
-                .as_ref()
-                .map(|fragment| format!(
-                    "#{}{} (human-selected block)",
-                    if link.fragment_is_block { "^" } else { "" },
-                    fragment
-                ))
-                .unwrap_or_default(),
-            link.label
-                .as_ref()
-                .map(|s| format!(" | {s}"))
-                .unwrap_or_default()
-        );
+        let label = if automatic_heading {
+            pulled_link_label(&input.source_revision, link, "fixed Obsidian heading")
+        } else {
+            format!(
+                "Original CAS {} · {}{}{}{}",
+                input.source_revision,
+                if background {
+                    "Canvas background: "
+                } else if canvas {
+                    "Canvas file: "
+                } else if link.embed {
+                    "embed: "
+                } else {
+                    "link: "
+                },
+                link.target,
+                link.fragment
+                    .as_ref()
+                    .map(|fragment| format!(
+                        "#{}{} (human-selected block)",
+                        if link.fragment_is_block { "^" } else { "" },
+                        fragment
+                    ))
+                    .unwrap_or_default(),
+                link.label
+                    .as_ref()
+                    .map(|s| format!(" | {s}"))
+                    .unwrap_or_default()
+            )
+        };
         if label.len() > 1024 {
             return Err(Error::Invalid(
                 "original link label exceeds relation budget",
@@ -1158,7 +1221,11 @@ pub fn apply(
         }
         if let Some(existing) = relations.iter_mut().find(|r| r["id"] == id) {
             if existing != &relation {
-                if link.embed && *existing == legacy {
+                if automatic_heading {
+                    report["reason"] = json!("relation_identity_conflict");
+                    reports.push(report);
+                    continue;
+                } else if link.embed && *existing == legacy {
                     *existing = relation;
                     updated += 1;
                 } else {

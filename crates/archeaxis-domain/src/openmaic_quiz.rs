@@ -9,6 +9,10 @@
 //! metadata Core stores beside the existing scene candidate Document.
 use crate::course;
 use crate::document::{self, Error};
+use crate::openmaic_interactive::{
+    DispatchAdmission, DispatchClaim, DispatchDisposition, DispatchFailure,
+    dispatch::{self, SceneDispatchPending},
+};
 use crate::openmaic_slide;
 use crate::provider_material_grant::Snapshot;
 use rusqlite::Connection;
@@ -594,11 +598,7 @@ fn quiz_existing(
 /// Captured by Core before dispatch and checked again when admitting the result.
 #[derive(Clone)]
 pub struct OpenMaicQuizPending {
-    restore_epoch: Option<String>,
-    workspace_id: String,
-    request_sha256: String,
-    create_request_id: String,
-    selection: Value,
+    dispatch: SceneDispatchPending,
     source_excerpt: Option<String>,
 }
 
@@ -619,6 +619,7 @@ impl OpenMaicQuizPending {
 #[derive(Clone)]
 pub enum OpenMaicQuizPreparation {
     Existing(Value),
+    Dispatched(DispatchDisposition),
     Pending(OpenMaicQuizPending),
 }
 
@@ -641,22 +642,10 @@ pub fn prepare_openmaic_quiz_candidate(
     let material: Snapshot = serde_json::from_value(request["source"].clone())
         .map_err(|_| invalid("INVALID_SOURCE_SNAPSHOT"))?;
     let request_sha256 = openmaic_slide::openmaic_slide_request_sha256(request, selection);
-    let document_id = selection["document_id"]
-        .as_str()
-        .ok_or(invalid("OUTLINE_DOCUMENT_ID_INVALID"))?;
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let current = document::read_verified(&tx, document_id, None)?;
-    if current["version"] != selection["version"]
-        || current["content_sha256"] != selection["content_sha256"]
-    {
-        return Err(invalid("OUTLINE_DOCUMENT_CHANGED"));
-    }
-    let source = document::read_verified(&tx, &material.document_id, None)?;
-    if source["version"].as_i64() != Some(material.version)
-        || source["content_sha256"].as_str() != Some(material.content_sha256.as_str())
-    {
-        return Err(invalid("SOURCE_SNAPSHOT_NOT_CURRENT"));
-    }
+    let dispatch =
+        SceneDispatchPending::capture(&tx, create_request_id, request_sha256, selection, material)?;
+    let (current, source) = dispatch.current_documents(&tx)?;
     let source_excerpt = if request["ground_in_source"] == true {
         let excerpt = openmaic_slide::outline_source_excerpt(&current)?;
         if !source["text_projection"]
@@ -669,20 +658,19 @@ pub fn prepare_openmaic_quiz_candidate(
     } else {
         None
     };
-    if let Some(receipt) = quiz_existing(&tx, create_request_id, &request_sha256, selection)? {
+    if let Some(receipt) =
+        quiz_existing(&tx, create_request_id, &dispatch.request_sha256, selection)?
+    {
         tx.commit()?;
         return Ok(OpenMaicQuizPreparation::Existing(receipt));
     }
-    let restore_epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(&tx)?;
-    let workspace_id = crate::ui_state::workspace_id(&tx)
-        .map_err(|_| invalid("OpenMAIC quiz workspace identity unavailable"))?;
+    let dispatched = dispatch::disposition(&tx, &dispatch)?;
     tx.commit()?;
+    if let Some(disposition) = dispatched {
+        return Ok(OpenMaicQuizPreparation::Dispatched(disposition));
+    }
     Ok(OpenMaicQuizPreparation::Pending(OpenMaicQuizPending {
-        restore_epoch,
-        workspace_id,
-        request_sha256,
-        create_request_id: create_request_id.to_owned(),
-        selection: selection.clone(),
+        dispatch,
         source_excerpt,
     }))
 }
@@ -698,6 +686,62 @@ pub struct OpenMaicQuizGeneration {
 /// Persist the existing scene candidate together with the Core-derived chain
 /// record in one transaction. The worker document is re-checked against the exact
 /// scene-build frame Core sent by `course::commit_openmaic_scene_with`.
+
+pub fn reserve_dispatch(
+    conn: &mut Connection,
+    pending: &OpenMaicQuizPending,
+    system_sha: &str,
+    user_sha: &str,
+) -> Result<DispatchAdmission, Error> {
+    let pending = &pending.dispatch;
+    dispatch::reserve(conn, pending, system_sha, user_sha, |conn| {
+        quiz_existing(
+            conn,
+            &pending.create_request_id,
+            &pending.request_sha256,
+            &pending.selection,
+        )
+    })
+}
+
+pub fn finish_dispatch(
+    conn: &mut Connection,
+    pending: &OpenMaicQuizPending,
+    claim: &DispatchClaim,
+    failure: DispatchFailure,
+) -> Result<(), Error> {
+    dispatch::finish(conn, &pending.dispatch, claim, failure)
+}
+
+pub fn abandon_before_spawn(
+    conn: &mut Connection,
+    pending: &OpenMaicQuizPending,
+    claim: &DispatchClaim,
+) -> Result<(), Error> {
+    dispatch::abandon_before_spawn(conn, &pending.dispatch, claim)
+}
+
+pub fn commit_dispatched_candidate(
+    conn: &mut Connection,
+    request: &Value,
+    pending: &OpenMaicQuizPending,
+    claim: &DispatchClaim,
+    scene_pending: &course::OpenMaicPending,
+    worker_document: &Value,
+    generation: &OpenMaicQuizGeneration,
+) -> Result<Value, Error> {
+    dispatch::assert_owned(conn, claim, &pending.dispatch)?;
+    commit_openmaic_quiz_candidate(
+        conn,
+        &pending.dispatch.create_request_id,
+        request,
+        pending,
+        scene_pending,
+        worker_document,
+        generation,
+    )
+}
+
 pub fn commit_openmaic_quiz_candidate(
     conn: &mut Connection,
     create_request_id: &str,
@@ -707,32 +751,33 @@ pub fn commit_openmaic_quiz_candidate(
     worker_document: &Value,
     generation: &OpenMaicQuizGeneration,
 ) -> Result<Value, Error> {
-    if create_request_id != pending.create_request_id.as_str()
-        || openmaic_slide::openmaic_slide_request_sha256(request, &pending.selection)
-            != pending.request_sha256
+    if create_request_id != pending.dispatch.create_request_id.as_str()
+        || openmaic_slide::openmaic_slide_request_sha256(request, &pending.dispatch.selection)
+            != pending.dispatch.request_sha256
         || generation.record["schema"].as_str() != Some(OPENMAIC_QUIZ_RECORD_SCHEMA)
         || generation.record["create_request_id"].as_str() != Some(create_request_id)
-        || generation.record["request_sha256"].as_str() != Some(pending.request_sha256.as_str())
-        || generation.record["outline_document_id"] != pending.selection["document_id"]
-        || generation.record["outline_index"] != pending.selection["index"]
+        || generation.record["request_sha256"].as_str()
+            != Some(pending.dispatch.request_sha256.as_str())
+        || generation.record["outline_document_id"] != pending.dispatch.selection["document_id"]
+        || generation.record["outline_index"] != pending.dispatch.selection["index"]
     {
         return Err(invalid("QUIZ_REQUEST_CHANGED"));
     }
     let epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(conn)?;
     let workspace_id = crate::ui_state::existing_workspace_id(conn)
         .map_err(|_| invalid("OpenMAIC quiz workspace identity unavailable"))?;
-    if epoch != pending.restore_epoch
-        || workspace_id.as_deref() != Some(pending.workspace_id.as_str())
+    if epoch != pending.dispatch.restore_epoch
+        || workspace_id.as_deref() != Some(pending.dispatch.workspace_id.as_str())
     {
         return Err(invalid("QUIZ_WORKSPACE_CHANGED"));
     }
     if let Some(source_context) = pending.source_context(&request["source"]) {
-        let outline_id = pending.selection["document_id"]
+        let outline_id = pending.dispatch.selection["document_id"]
             .as_str()
             .ok_or(invalid("OUTLINE_DOCUMENT_ID_INVALID"))?;
         let current = document::read_verified(conn, outline_id, None)?;
-        if current["version"] != pending.selection["version"]
-            || current["content_sha256"] != pending.selection["content_sha256"]
+        if current["version"] != pending.dispatch.selection["version"]
+            || current["content_sha256"] != pending.dispatch.selection["content_sha256"]
             || generation.record["source_context"] != source_context
         {
             return Err(invalid("QUIZ_SOURCE_CONTEXT_CHANGED"));

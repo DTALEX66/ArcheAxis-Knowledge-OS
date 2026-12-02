@@ -11,7 +11,7 @@ import { DocumentJournalError } from "../presentation/documentSaveStage";
 import { confirmedImport } from "../presentation/importReceipt";
 import { sameValue, sha256 } from "../presentation/exchangeProof";
 import { JOURNEY_NAMESPACE, JOURNEY_SCHEMA } from "../presentation/deepTutorJourney";
-import { assertCanvasBudget, assertCanvasOriginalSize, confirmCanvasDocument, isCanvasEditor, isCanvasSource, mappedCanvasTexts, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport, withCanvasEdgeEndpoints, withCanvasNodeInFront, withCanvasNodePosition, type CanvasSource } from "../presentation/canvasDocument";
+import { assertCanvasBudget, assertCanvasOriginalSize, confirmCanvasDocument, isCanvasEditor, isCanvasSource, mappedCanvasTexts, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport, withCanvasEdgeEndpoints, withCanvasNodeGeometry, withCanvasNodeInFront, type CanvasSource } from "../presentation/canvasDocument";
 import { preserveBlockIdentities } from "../presentation/blockIdentity";
 import { CanvasDocumentPanel } from "../components/CanvasDocumentPanel";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -828,7 +828,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     && saved.source_id === documentSource.source_id && saved.source_revision === documentSource.source_revision
     ? <CanvasDocumentPanel source={documentSource} original={documentOriginal} bytes={documentBytes} document={saved} onOpenReference={onOpenReference}
         positionBlocked={current && canvasEditBlocked ? "工作区草稿核对完成后可修改画布。" : undefined}
-        onSavePosition={current && documentLease.canWrite ? (canvas, nodeId, position) => saveCanvasEdit((source, target) => withCanvasNodePosition(canvas, source, target, nodeId, position)) : undefined}
+        onSaveGeometry={current && documentLease.canWrite ? (canvas, nodeId, edit) => saveCanvasEdit((source, target) => withCanvasNodeGeometry(canvas, source, target, nodeId, edit)) : undefined}
         onSaveEdgeEndpoints={current && documentLease.canWrite ? (canvas, edgeId, endpoints) => saveCanvasEdit((source, target) => withCanvasEdgeEndpoints(canvas, source, target, edgeId, endpoints)) : undefined}
         onMoveNodeToFront={current && documentLease.canWrite ? (canvas, nodeId) => saveCanvasEdit((source, target) => withCanvasNodeInFront(canvas, source, target, nodeId)) : undefined}/> : null;
   const savedCanvas = document ? canvasPanelFor(document, purpose !== "history") : null;

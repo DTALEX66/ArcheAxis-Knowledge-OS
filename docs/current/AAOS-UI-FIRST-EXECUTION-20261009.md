@@ -8438,3 +8438,93 @@ V3 整体保持 `PARTIAL`。其余矩阵必验项、独立真人学习效果及 
 **J5／X4，部分通过。** 可从正式课程入口显式打开通过摘要核对的官方滑杆 HTML。前端定向 3 项和 Windows 宿主定向 2 项通过。断网安装的测试 Host `275e35c7` 实际打开独立 InPrivate 预览窗，并拒绝未知 HTML。第二轮确认内容区白屏，等待 6 秒仍无滑杆、Pause 或 Draw 控件。两轮安装、应用和回退均为 0，回退保全 183 个试验文件。该测试包未取得互动资格。最近取得相应实装资格的累计包仍是上一节 Host `08145a9a`。[第二轮失败回执](../../.project-local/runs/be268a2d33/j5-openmaic-original-slider-wsb-r2-1203/artifacts/qualification.json)，SHA-256 `0c39f1e798fad849e76e8cb63278f86ed94815792fa1eca41c59c27194d65c69`。
 
 独立的真实本地模型试验在大纲校验收到 HTTP 422 `OUTLINE_REFUSED`。两项含额外的 `widgetOutline`、`widgetType` 字段。隔离库只保留输入，未生成场景或 HTML。下一步先确认原始课件在隔离 WebView 的文档加载结果，再验证滑杆交互。真实模型路径需另行修正输出合同。V3 整体仍为 `PARTIAL`。[真实模型回执](../../.project-local/runs/be268a2d33/j5-openmaic-real-diagram-1203/artifacts/real-diagram.json)，SHA-256 `51504a07a51555fecd574589c42c6089e175869175baa2823fc4d206efd6c64b`。
+
+**R3 断网实装通过。** Windows 宿主改用 WebView2 本地拦截响应，仅由内存返回经摘要核对的原始课件。宿主以实际导航完成、滑杆控件和脚本初始结果确认预览就绪。其他资源请求返回 403，未知 HTML 不进入预览。宿主定向 3 项通过，前端生产构建与上一候选的 42 个成员逐字节一致。正常课程入口打开官方滑杆，真实键盘与 UI Automation 读回依次为 1/1、4/4、暂停后 7/4、Draw 后 7/7，关闭重开回到 1/1 且未暂停。三篇文档和学习记录保持。正式安装、应用、业务和回退均为 0，回退移除 1,090 个新增程序成员并保全 184 个试验文件，Sandbox 已退出。[宿主定向](../../.project-local/runs/be268a2d33/j5-openmaic-html-preview-host-r5-1203/artifacts/execution.json) · [实装验收](../../.project-local/runs/be268a2d33/j5-openmaic-original-slider-wsb-r3-1203/artifacts/qualification.json)，SHA-256 `7cabd8106dccdf831bcfe2fbe740e5891a88bc9de2bd9ea0cfbe60e7008ba79e`。
+
+**累计包。** Host `1977aa3e`、后端清单 `5d3bd767`、Core `93bc10e2`。ZIP 27,961,362 B，SHA-256 `2bb4fe348989c573991f33da65021c05f17140ec3be8f52d16e86656af78fda7`。仅更换 Host，后端包逐字节保持。原始互动资格覆盖已核对的官方滑杆版本。[封包回执](../../.project-local/runs/be268a2d33/v3sliderpreviewfixup/artifacts/package.json)，SHA-256 `b0d44523a5ca930208b7f68413afd0149ff29235b8451f6eea3bf068255b6891`。
+
+<a id="v3-openmaic-real-diagram-installed-20261203"></a>
+
+### 2026-12-03 OpenMAIC 真实模型图表的原生冷读
+
+**真实大纲与图表。** 原本机模型 `qwen2.5-vl-7b-instruct` 在同一生产 Release Core `93bc10e2` 通过修订后的大纲提示词生成 `interactive/diagram`，HTTP 200。独立 Core 在无 Node、无模型路由状态下读回同一大纲 v1。随后用原有场景 worker 真实生成 diagram，HTTP 200，独立 Core 冷读场景、原材料和大纲，原 HTML 3535 B，SHA-256 `75cf13b8c9844739aad24a5b28e8def647176e653f4350a43fd102b8676ef5d0`。旧前端按原合同回退，供体 SVG 示例省略 `diagramType` 和边 ID，节点坐标也是可选项。
+
+**前端兼容和验证。** 在惰性模板中读取直接位于 SVG 下的唯一内嵌 JSON，沿现有对象、版本和来源检查提供原生图表。保留明示的类型验证，缺省边 ID 按原次序生成，源 HTML 仍保留且不执行。定向 Python 91 项、前端 4 项通过。生产解析器处理已保存真实课件，实际读到 3 个节点、2 条边和原展开次序。调整图表生成提示词后的另一轮真实请求返回 HTTP 504，未产生新课件。累计实装的图表读回使用已经真实生成并保存的固定课件。[大纲](../../.project-local/runs/be268a2d33/j5-openmaic-real-diagram-outline-r3-1203/artifacts/real-diagram-outline.json) · [原始场景](../../.project-local/runs/be268a2d33/j5-openmaic-real-diagram-scene-r2-1203/artifacts/real-diagram-scene.json) · [实际解析](../../.project-local/runs/be268a2d33/j5-maic-diagram-parser-compatible-r2-1203/artifacts/parser.json) · [新请求超时](../../.project-local/runs/be268a2d33/j5-openmaic-real-diagram-scene-corrected-r3-1203/artifacts/real-diagram-scene.json)。
+
+**断网实装与最终累计包。** 修订后 Host `0702ba95`、清单 `98cbd934`、Core `93bc10e2`。只替换 Host 与两份 OpenMAIC 模型提示词 Worker。首轮 Host 构建期间并入可选坐标修复，源码固定检查判为 `INVALIDATED`，重建后的产物用于封包。Windows 从正式课程入口暖开及独立重开，均逐步读到同一 v1 的 3 个节点、2 条边与连接几何。源 HTML 固定摘要一致。观察记录中未发现原课件脚本执行、嵌入 frame、外部请求或模型调用，两次图表全图逐字节相同。正式安装、应用、业务及回退均退出 0，回退移除 1090 个新增程序成员并保全 6 个试验文件，Sandbox 已退出。ZIP 27,974,084 B，SHA-256 `7baa1e5ace2af26c7c072187e0af450749ca972b5eec1d76fbbbf2917b2345f8`。[实装资格](../../.project-local/runs/be268a2d33/j5-openmaic-real-diagram-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `22b3ffd7f3bed7dec5d1977fe96a7d7f0710868b395389b7dfba93e286999f02` · [封包](../../.project-local/runs/be268a2d33/v3maicdiagramup/artifacts/package.json)。
+
+本轮覆盖固定官方滑杆的原始互动，以及一份真实模型课件的结构化图表读回。真实模型修订后的场景重生成仍待成功取证，V3 整体保持 `PARTIAL`。
+
+<a id="v3-maic-physical-and-cloud-interface-20261203"></a>
+
+### 2026-12-03 当前候选的实体冷启、专业云接口和场景超时
+
+**J6 实体生命周期。** 精确累计包 `0702ba95 / 98cbd934 / 93bc10e2` 通过 Windows 实体 NVMe 隔离程序树的正式应用、私有桌面冷启动及回退。认证工作台 1,290.006 ms，首次观察到两帧 1,353.904 ms。原安装器基线与先前保留的程序树均按摘要恢复，正式回退移除 1,090 个新增成员，物理安装登记不变。套件退出 0，输入源码一致。[实体回执](../../.project-local/runs/be268a2d33/j6-openmaic-physical-cold-1203/artifacts/lifecycle.json)，SHA-256 `f3a05cb71a86f97a8c436742e46d2d31d49af99af151b8f21ba510473dcaf25e`。
+
+**J4／X5 专业云接口。** 在同一清单的正式 Core 与九个核对同字节的依赖上追加 37 项本地 HTTP 检查，三个 Core 进程均正常退出。取消后的回执无回答，提供方停止为 `UNKNOWN`，迟到响应未被读取，同一个请求冷开重提保持原回执。普通文档继续保存成 v2，旧批准以及分别缺少上传确认、费用确认的新请求均未派发。明确重新批准的请求对固定 v1 派发一次，冷启动读回两份回执和两个文档版本。两次实际派发均走断网合成传输，真实云调用和实际凭据访问均为零。[接口回执](../../.project-local/runs/be268a2d33/j4-current-cloud-diagram-r1-1203/artifacts/cloud-interface/receipt.json)，SHA-256 `986a047fcaf1d711f685e6c1669c0ceec915f289f589cb61642c8b3782a99fca`。
+
+**OpenMAIC 真实重生成。** 在当前封包的同一 Core 和同一本机模型上，只将图表提示词替换回原供体的精确版本，单次真实请求仍在 110 秒请求期限处返回 HTTP 504 `MODEL_REQUEST_TIMEOUT`。独立只读核对仅有已绑定的大纲 v1 与固定合成材料 v1。未生成新场景，已通过原生读回的历史课件原件保持。两份提示词均出现超时，现有证据不足以将超时归因于提示词。V3 整体仍为 `PARTIAL`。[真实重生成回执](../../.project-local/runs/be268a2d33/j5-openmaic-real-diagram-scene-donor-restored-1203/artifacts/real-diagram-scene.json)，SHA-256 `ec12c071bcffd4b4e20bb02e98c802d68f3ccf39b7684765d6c49e5ffb0eab38`。
+
+<a id="v3-canvas-node-sizes-20261203"></a>
+
+### 2026-12-03 JSON Canvas 节点宽高与坐标原生往返
+
+**J3／X6。** 在现有节点选择和位置控件加入宽高输入，由正式文档保存路径处理。位置和尺寸可一次保存，也可单独更新。恢复原宽高只去掉该节点的尺寸覆盖，已保存坐标及旧版保持。Core 校验来源、已知节点、尺寸正整数和组合后的几何边界，拒绝过期版本；导出保留原件、边、层序和未知字段。前端 30 项、API 定向 6 项及类型检查通过。[定向前端](../../.project-local/runs/be268a2d33/j3-canvas-node-sizes-front-r2-1203/artifacts/execution.json) · [定向 Core](../../.project-local/runs/be268a2d33/j3-canvas-node-sizes-core-1203/artifacts/execution.json)。
+
+**实际 Obsidian。** 使用原先隔离保存的 Joplin 画布样本，从生产前端映射到 Release Core `cd1fac56`。两次独立会话依次读到 v1 为 `(0,100,100)`，v2 为 `(-30,160,140)`，复位后的 v3 为 `(-30,100,100)`，顺序为横坐标、宽、高。Obsidian 1.13.7 对导出的实际节点读到相对未修改节点 1.6 倍宽、1.4 倍高，回送复位版为 1 倍宽高。原件、历史版本和另一个节点保持。两次 Core 与 Obsidian 均正常退出。[原生往返回执](../../.project-local/runs/be268a2d33/j3-canvas-node-sizes-release-r1-1203/artifacts/canvas-node-sizes.json)，SHA-256 `3f0d6ba9a1c8627746c2582a461c9e776d4fc64e33acf4b6d4a4dcfaddbd54c5`。
+
+**累计包。** Host `e5e3e2bc`、清单 `8155195e`、Core `cd1fac56`。ZIP 27,981,315 B，SHA-256 `8c705fc65d354221963a69169d823684b7a04c3c002e7b0bea514659e1e9eb05`。仅更换 Host 和 Core，前一候选的两个 OpenMAIC Worker、PPTX 及 Obsidian 适配成员同字节。官方稀疏更新和回退均退出 0，恢复 21 个安装器原件并移除 1,090 个新增成员。[封包回执](../../.project-local/runs/be268a2d33/v3canvassizeup/artifacts/package.json)，SHA-256 `1ce90437ef94c663547e78bafb8ca10c18850252fc654f2d79fd016deeac103f`。
+
+**断网 Windows 实装。** 从常规入口导入重叠节点画布并建立 v1。对连线起点 `middle-text` 操作，宽度为 0 时未写入新版本。v2 单独保存 `315×185`，v3 一次保存位置 `(-45,26)` 与尺寸 `325×177`，实际 SVG 和正式导出均核对连线端点。v4 恢复原尺寸 `250×142`，保留新坐标，独立冷启后读到相同 v4，并可查看只读 v3 和导出 v4。首轮在点击创建后抢先读列表，未等待 v1 创建完成，保留失败回执。第二轮等待正式界面显示 v1 后通过。安装、应用、业务及回退均退出 0，撤去 1,090 个新增程序成员并保全 9 个试验文件，Sandbox 已退出。[实装回执](../../.project-local/runs/be268a2d33/j3-canvas-node-size-wsb-r2-1203/artifacts/qualification.json)，SHA-256 `78a7cf807448d6ed18132dc0ebae2a9c1beb9d69791a993cca0cb3c1638fe612` · [首轮回执](../../.project-local/runs/be268a2d33/j3-canvas-node-size-wsb-r1-1203/artifacts/qualification.json)。
+
+V3 整体仍为 `PARTIAL`。此处通过的是具名的 Canvas 几何编辑与往返，其他未齐的矩阵操作和独立真人学习、Owner 验收按现行定义继续。
+
+<a id="v3-direct-update-and-x8-current-20261203"></a>
+
+### 2026-12-03 前一累计包直更与四工作区冷读
+
+**X2／J6 直接更新。** 由两份已验收累计包构建从 `0702ba95 / 98cbd934` 到 `e5e3e2bc / 8155195e` 的直接更新。官方更新器在隔离稀疏程序树由精确上一版 Host 与 Core 开始，应用、逆向回退均退出 0。清单和两个二进制逐字节恢复，隔离数据见证文件保持。只覆盖直更所变更的成员和官方回退。ZIP 12,339,932 B，SHA-256 `751da1b73fc7cae79bd747ba84575ca81df49ef8dc362fce071fa5b0a2f15254`。[直更回执](../../.project-local/runs/be268a2d33/v3canvassize-direct-up-1203/artifacts/direct-update.json)，SHA-256 `1b2d3f2b96090a042f5575fd2ed51f1a96d81ee93bacae2245202a0e31ad76d3`。
+
+**X8／J6 四工作区。** 使用 `e5e3e2bc / 8155195e / cd1fac56` 累计包，在断网 Windows 正式安装并独立冷启。资料与知识、研究、学习及 AI 消费者均读回同一份已恢复材料的当前和历史固定记录。当前与历史关系共享来源、锚点与来源版本，两个旧授权记录保持可查且仍位于恢复阻止集合。恢复阻止集合共五条旧授权 ID。仅走读取，模型请求为零。安装、更新、业务和回退均退出 0，回退撤去 1,090 个新增程序成员，保全 10 个试验文件，Sandbox 已退出。[四工作区回执](../../.project-local/runs/be268a2d33/x8-canvassize-four-consumers-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `94d641462fc548223abce3207e351b5433956a53c5aaf98ca6e5aa53cb36a4fa`。
+
+<a id="v3-openmaic-compact-diagram-installed-20261203"></a>
+
+### 2026-12-03 OpenMAIC 精简图表的真实生成与原生冷读
+
+**J5／X4 真实生成。** 保持同一份固定大纲、材料和 `qwen2.5-vl-7b-instruct` 本机路线。只修改 diagram 系统提示词，以紧凑图表数据支持现有原生阅读器，其他类型继续使用原供体输出。固定用户提示词不变。配对复验使用前一图表候选 Core `93bc10e2` 和精简 Worker `eebfc14c`，正式接口返回 HTTP 200，独立 Core 在无模型路由状态下冷读同一 v1。总执行 33.09 秒，实测模型报告 391 输入与 257 输出 tokens。旧成功样本曾报告 3,572 与 848 tokens，两份长提示词各有 110 秒超时证据。新课件原始 HTML 长 876 B，SHA-256 `18a278c1ef4627bfa43c7035e1a4a5a01a713b8e7d85da544152e401cf49d308`。[真实生成与冷读](../../.project-local/runs/be268a2d33/j5-openmaic-real-diagram-scene-compact-r2-1203/artifacts/real-diagram-scene.json)，SHA-256 `5a8f0766f400692dd564ba6ab7d80003869b19fbcf93471082b4926a649e8995`。
+
+**生产读取器。** 实际新课件把单一内嵌 JSON 放在 SVG 紧随其后的 HTML 脚本节点。阅读器仅在惰性模板读取其数据，允许精确的相邻布局和空可选说明；未知显式类型、混合边 ID、外部资源地址和无对应 SVG 的省略配置仍受验证。读出 3 个节点、2 条边及原次序。原始 HTML 保全，未挂载或执行。Worker 定向 68 项、前端定向 7 项、生产构建通过，702 个成员闭包与声明一致。[实际生产解析](../../.project-local/runs/be268a2d33/j5-maic-compact-real-parser-1203/artifacts/parser.json)，SHA-256 `9f3788bf0285ac94bf4e2f4074db9ba2bf01555c0a99fed59b60e9ee73756249`。
+
+**累计包及断网实装。** Host `c256150a`、清单 `bfdfd20e`、Core `cd1fac56`。相对前一累计包仅更换 Host 和场景提示词 Worker，Core 和其余 18,968 个后端成员同字节。断网 Windows 从常规课堂入口暖开与独立冷开，确实读回该真实模型场景 v1，逐步展开同样的 3 个节点、2 条连线。没有新模型派发。安装、更新、业务和回退均为 0，回退移除 1,090 个新增成员并保全 6 个试验文件，Sandbox 已退出。当前实装使用新 Core 读取精确生成场景，单次真实生成发生在前一 Core 的配对环境。ZIP 27,978,124 B，SHA-256 `f1d44639e7229f77cbf0a637b48b82618765da2ecfcbd194015b6e6b9356e92b`。[封包](../../.project-local/runs/be268a2d33/v3maiccompactup/artifacts/package.json) · [实装回执](../../.project-local/runs/be268a2d33/j5-openmaic-compact-diagram-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `a86a16e11700e434912c39b5be3bcc6e1940c1d4624dee5bdfe3d072b7fcbe44`。
+
+精简图表的真实生成、独立冷读和原生图表验收覆盖此固定样本。V3 整体仍为 `PARTIAL`，其余矩阵操作、独立真人学习及 Owner 验收继续。
+
+<a id="v3-obsidian-heading-link-20261203"></a>
+
+### 2026-12-03 Obsidian 同库标题链接、增量改指与固定版本读回
+
+**J3／X6。** 正式 Vault 导入为同库 `[[笔记#标题]]` 的唯一普通 ATX 标题绑定固定版本和块 ID。Core 对照原始 Markdown 与投影块的同一标题、层级和 ID；同名歧义及无匹配标题保持未解析，显式映射优先。普通标题跳转及旧命名块继续走原关系机制，标题整段嵌入仍待实现。增量改指只更新受影响的现行关系，保留原始字节、历史关系和手工映射。Core 定向 5 项，Python 定向 18 项通过。
+
+**源 Vault 真实往返。** Release Core `0d17f0b3` 在隔离副本将来源笔记从 v2 更新到 v3，把关系从 `Atomic notes` 改指 `Why this matters`。两个目标均固定为原笔记 v1 的各自标题块；独立 Core 冷启复核历史关系和现行反链，重复同步没有再次写入。正式回送中源正文及固定目标文件摘要保持。Obsidian 1.13.7 原生打开 `notes/atomic.md`，光标所在行与二级标题所在行一致。两个 Core 和 Obsidian 正常退出。[往返回执](../../.project-local/runs/be268a2d33/j3-obsidian-heading-jump-release-r1-1203/artifacts/obsidian-heading-jump.json)，SHA-256 `4677f937766fc51e60270fd64e6ffb0c9ddc8d9311b8d347f7adbe979eea606a`。
+
+**Windows 实装。** 候选 `c256150a / b57c7602 / 0d17f0b3` 复用前一版 Host，仅更换 Core 和 Vault 转换脚本。实际从常规关系入口打开现行 v3 与历史 v2 的链接，暖开和独立冷启的四次操作均读取目标笔记 v1 的对应标题块，即使目标已有 v2。参考面板获得键盘焦点并读出正确标题，元素框和视口下沿相交。截图未完整显示标题文字，完整自动滚入视区尚未验证。首轮探针误把来源引用当作文档引用，修正检查后同包通过。安装、更新、业务和回退均退出 0，撤去 1,090 个新增成员并保全 14 个试验文件。ZIP 27,973,565 B，SHA-256 `6cdb936276b3f8ba58cd3f8dafafd7f0e9165d235b7368ae97ae5d3e6e1f13af`。[实装验收](../../.project-local/runs/be268a2d33/j3-obsidian-heading-wsb-r2-1203/artifacts/qualification.json)，SHA-256 `3ddb485940d18c99917d9c52d5f97da8f386e8913788847004eb375c329a6889` · [封包回执](../../.project-local/runs/be268a2d33/v3obsheadingup/artifacts/package.json) · [首轮探针记录](../../.project-local/runs/be268a2d33/j3-obsidian-heading-wsb-r1-1203/artifacts/qualification.json)。
+
+<a id="v3-openmaic-duplicate-dispatch-20261203"></a>
+
+### 2026-12-03 OpenMAIC 超时后重复派发缺口
+
+**X5 实际复现。** 在原样前驱安装组件 `c256150a / bfdfd20e / cd1fac56` 和本机受控合成模型传输上，同一固定材料、大纲与请求 ID 的并发请求各触发一次模型传输，均在约 111 秒返回 HTTP 504 `MODEL_REQUEST_TIMEOUT`。普通文档保存期间返回 201。完全重启 Core 后用同一 ID 重提又触发第三次传输，并创建场景。三次模型请求内容摘要一致，两个 Core 正常退出。该结果证明真实请求路径只对已经创建的场景去重。后续需在派发前持久记录同一请求的状态，超时与重启后读回结果或未知状态，并保留明确的新请求入口。此缺口尚未修复，未触发真实模型或外部请求。V3 整体仍为 `PARTIAL`。[复现回执](../../.project-local/runs/be268a2d33/j5-openmaic-duplicate-dispatch-r2-1203/artifacts/duplicate-dispatch.json)，SHA-256 `2314966a14d32b8b6bc6c6ae6e75bbbb411dc130d09b5ce4ec7111d19dcb14de`。
+
+<a id="v3-openmaic-durable-dispatch-20261203"></a>
+
+### 2026-12-03 OpenMAIC 交互场景超时的持久派发记录
+
+**X5 行为。** Core 在交互场景的提示词和提供方条件通过后、调用模型前，在原工作区记录请求和固定输入摘要。并发或重启时，原 ID 不再派发一次。已知失败返回原阶段和结果，未确认派发返回 409 `UNKNOWN`。恢复代次变化的旧派发记录阻止再次派发，并报告未确认。前置阶段明确未启动 Worker 时仍可使用原 ID，新一次模型尝试需明确使用新 ID。旧数据中的已保存成功场景依然按原响应读回。此次修复覆盖交互场景，Slide 和 Quiz 的失败派发去重仍需独立补齐。
+
+**实际模型传输边界。** Release Core `679ddbc8` 与精确上一累计包的实际 Worker，使用本机受控模型传输。首个请求经过 110.604 秒返回真实 Worker 的 HTTP 504 `MODEL_REQUEST_TIMEOUT`。同 ID 并发返回 409 `UNKNOWN`，普通文档保存成功。暖读及独立 Core 重启后以原 ID 重提均返回同一份 504，计数始终为 1。明确新 ID 后只新增一次传输并生成场景，成功重提时再次零派发。证明也检查升级前已有的成功场景在新 Core 下直接重放。三个 Core 正常退出，未调用真实模型或外部服务。API 1 项和 Domain 7 项通过，含恢复代次变化及成功结果的迟到读回。[实际超时](../../.project-local/runs/be268a2d33/j5-openmaic-durable-dispatch-r1-1203/artifacts/duplicate-dispatch.json)，SHA-256 `377ac9ea41faac81f6006fd362afd4546d0c8f671467e2d05024211094424bdc` · [定向测试](../../.project-local/runs/be268a2d33/j5-openmaic-interactive-claim-final-r2-1203/artifacts/execution.json)。
+
+**累计封包。** Host `c256150a`、清单 `86777f81`、Core `679ddbc8`。相对上一通过候选只换 Core。首轮容量投影 2,284,841,327 B 在复制前触发复核，原件和回执全部保留。以实际测量更新容量检查点后重新执行。测试修订和文档更改后的正式 Release 重新核对，Core 与实际超时验收的二进制逐字节相同。正式更新与回退均退出 0，回退恢复 21 个安装器原件并撤去 1,090 个新增成员。回退旧 Core 保数据字节，旧程序不识别新增的派发记录。ZIP 27,986,405 B，SHA-256 `57a7cb54a7cdf7cc3ec28e585c2110ee265607598a8689b62df686e5fcd01381`。[容量复核](../../.project-local/runs/be268a2d33/j5-openmaic-dispatch-retention-review-1203/artifacts/retention-review.json) · [封包](../../.project-local/runs/be268a2d33/v3maicdispatchup-r2/artifacts/package.json)，SHA-256 `20a1727fbf6e5f980c2fe557f1204b0d68c5b0b0c628f1cf42e224e31f09f2a6`。
+
+**断网 Windows 实装。** 使用正式安装并更新的 Core，模型路线未配置。以原 ID 读回一模一样的 504，改变同 ID 的绑定返回 409，已完成请求返回 200 且 Worker 未调用。独立 Host 和 Core 冷开后，课堂打开该次恢复产生的固定场景，普通文档 v1 通过桌面桥接读取。请求、版本及工作任务保持。安装、应用、业务与回退均退出 0，撤去 1,090 个新增成员并保全 6 个试验文件，Sandbox 已退出。[实装验收](../../.project-local/runs/be268a2d33/j5-openmaic-durable-dispatch-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `f12ccd1c16549b409de223a84015a1c6d973d7efad1fae0aca239f0a60763b01`。
+
+V3 整体仍为 `PARTIAL`。

@@ -18,15 +18,15 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
     let file_entries = [
         (
             "notes/From.md",
-            "[[Agent A]]\n![[Agent A#^first]]\n![[Agent A#^human]]",
+            "[[Agent A]]\n![[Agent A#^first]]\n![[Agent A#^human]]\n[[Agent A#Starting heading]]\n[[Agent A#Manual heading]]",
         ),
         (
             "notes/Agent A.md",
-            "First source. ^first\n\nUnique human source. ^human\n\nManual target.",
+            "First source. ^first\n\nUnique human source. ^human\n\nManual target.\n\n## Starting heading\n\n## Manual heading",
         ),
         (
             "notes/Agent B.md",
-            "Second source. ^second\n\nUnmatched stored projection. ^forged",
+            "Second source. ^second\n\nUnmatched stored projection. ^forged\n\n## Replacement heading\n\n## Repeated\n\nREPEATED\n--------",
         ),
     ];
     let members: Vec<_> = file_entries.iter().enumerate().map(|(i,(name,body))|
@@ -58,6 +58,17 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
         "attrs":{"block_id":block_id(fragment),"obsidian_block_suffix":suffix},
         "content":[{"type":"text","text":body}]})
     };
+    let heading_id = |fragment: &str| {
+        format!(
+            "vault-heading-{}",
+            &format!("{:x}", Sha256::digest(fragment.as_bytes()))[..32]
+        )
+    };
+    let heading = |title: &str| {
+        json!({"type":"heading",
+        "attrs":{"block_id":heading_id(title),"level":2,"obsidian_heading_fragment":title},
+        "content":[{"type":"text","text":title}]})
+    };
     let mut original = Vec::new();
     let mut docs = Vec::new();
     for (i, (name, text)) in file_entries.iter().enumerate() {
@@ -69,11 +80,14 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
         if i == 1 {
             note["content"] = json!([named("first", "First source.", " ^first"),
                 named("human", "Unique human source.", " ^human"),
-                {"type":"paragraph","attrs":{"block_id":"manual-target"},"content":[{"type":"text","text":"Manual target."}]}]);
+                {"type":"paragraph","attrs":{"block_id":"manual-target"},"content":[{"type":"text","text":"Manual target."}]},
+                heading("Starting heading"),heading("Manual heading")]);
         } else if i == 2 {
             note["content"] = json!([
                 named("second", "Second source.", " ^second"),
-                named("forged", "Invented paragraph.", " ^forged")
+                named("forged", "Invented paragraph.", " ^forged"),
+                heading("Replacement heading"),
+                heading("Repeated")
             ]);
         }
         let (status, doc) = call(
@@ -107,7 +121,8 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
     );
     index_request["fragment_bindings"] = json!([
         {"link_ordinal":1,"target_ordinal":1,"fragment":"first","fragment_is_block":true,"block_id":block_id("first")},
-        {"link_ordinal":2,"target_ordinal":1,"fragment":"human","fragment_is_block":true,"block_id":"manual-target"}
+        {"link_ordinal":2,"target_ordinal":1,"fragment":"human","fragment_is_block":true,"block_id":"manual-target"},
+        {"link_ordinal":4,"target_ordinal":1,"fragment":"Manual heading","fragment_is_block":false,"block_id":heading_id("Manual heading")}
     ]);
     let (status, indexed) = call(&app, "POST", &relation_route, index_request).await;
     assert_eq!(status, 200, "{indexed}");
@@ -137,6 +152,36 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
     let legacy_id = indexed["links"][0]["relation_id"].as_str().unwrap();
     let legacy_block_id = indexed["links"][1]["relation_id"].as_str().unwrap();
     let selected_mapping_id = indexed["links"][2]["relation_id"].as_str().unwrap();
+    let legacy_heading_id = indexed["links"][3]["relation_id"].as_str().unwrap();
+    let selected_heading_id = indexed["links"][4]["relation_id"].as_str().unwrap();
+    let indexed_relations =
+        indexed["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
+            .as_array()
+            .unwrap();
+    let original_heading = indexed_relations
+        .iter()
+        .find(|link| link["id"] == legacy_heading_id)
+        .unwrap();
+    assert_eq!(
+        original_heading["target"]["block_id"],
+        heading_id("Starting heading")
+    );
+    assert!(
+        original_heading["label"]
+            .as_str()
+            .unwrap()
+            .ends_with("#Starting heading (fixed Obsidian heading)")
+    );
+    let selected_heading = indexed_relations
+        .iter()
+        .find(|link| link["id"] == selected_heading_id)
+        .unwrap();
+    assert!(
+        selected_heading["label"]
+            .as_str()
+            .unwrap()
+            .ends_with("#Manual heading (human-selected block)")
+    );
     let selected_mapping =
         indexed["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
             .as_array()
@@ -150,7 +195,9 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
     assert!(
         back(&graph, legacy_id)
             && back(&graph, legacy_block_id)
+            && back(&graph, legacy_heading_id)
             && back(&graph, selected_mapping_id)
+            && back(&graph, selected_heading_id)
             && back(&graph, "manual_link")
     );
 
@@ -159,10 +206,11 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
     let mut historic = vec![fixed];
     let mut successor_id = String::new();
     let mut successor_block_id = String::new();
+    let mut successor_heading_id = String::new();
     for (step, (body, reason, visible)) in [
-        ("[[Agent B]]\n![[Agent B#^second]]", "", vec![0, 1, 2]),
+        ("[[Agent B]]\n![[Agent B#^second]]\n[[Agent B#Replacement heading]]", "", vec![0, 1, 2]),
         (
-            "[[absent]]\n![[Agent B#^missing]]\n[[Agent B#Heading]]\n![[Agent B#^forged]]",
+            "[[absent]]\n![[Agent B#^missing]]\n[[Agent B#Repeated]]\n![[Agent B#^forged]]\n![[Agent B#Replacement heading]]",
             "missing_target",
             vec![0, 1, 2],
         ),
@@ -215,18 +263,22 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
             .unwrap();
         assert!(edges.contains(&manual));
         assert!(edges.contains(&selected_mapping));
+        assert!(edges.contains(selected_heading));
         assert!(!edges.iter().any(|edge| edge["id"] == legacy_id));
         assert!(!edges.iter().any(|edge| edge["id"] == legacy_block_id));
+        assert!(!edges.iter().any(|edge| edge["id"] == legacy_heading_id));
         let (_, graph) = call(&app, "GET", &graph_a, Value::Null).await;
         assert!(
             back(&graph, "manual_link")
                 && back(&graph, selected_mapping_id)
+                && back(&graph, selected_heading_id)
                 && !back(&graph, legacy_id)
                 && !back(&graph, legacy_block_id)
+                && !back(&graph, legacy_heading_id)
         );
         let (_, graph) = call(&app, "GET", &graph_b, Value::Null).await;
         if step == 0 {
-            assert_eq!(saved["removed_relations"], 2);
+            assert_eq!(saved["removed_relations"], 3);
             successor_id = saved["links"][0]["relation_id"]
                 .as_str()
                 .unwrap()
@@ -237,6 +289,11 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
                 .unwrap()
                 .to_owned();
             assert!(back(&graph, &successor_block_id));
+            successor_heading_id = saved["links"][2]["relation_id"].as_str().unwrap().to_owned();
+            assert!(back(&graph, &successor_heading_id));
+            let next_heading = edges.iter().find(|edge| edge["id"] == successor_heading_id).unwrap();
+            assert_eq!(next_heading["target"], json!({"kind":"document","document_id":target_b,"version":1,"block_id":heading_id("Replacement heading")}));
+            assert!(next_heading.get("presentation").is_none());
             let projected = edges
                 .iter()
                 .find(|edge| edge["id"] == successor_block_id)
@@ -255,6 +312,7 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
         } else {
             assert!(!back(&graph, &successor_id));
             assert!(!back(&graph, &successor_block_id));
+            assert!(!back(&graph, &successor_heading_id));
             if step == 1 || step == 3 {
                 assert_eq!(saved["links"][0]["reason"], reason);
             } else {
@@ -262,16 +320,17 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
             }
         }
         if step == 1 {
-            assert_eq!(saved["removed_relations"], 2);
+            assert_eq!(saved["removed_relations"], 3);
             assert_eq!(
                 saved["links"][1]["reason"],
                 "fragment_definition_unavailable"
             );
             assert_eq!(
                 saved["links"][2]["reason"],
-                "heading_fragment_not_supported"
+                "fragment_definition_unavailable"
             );
             assert_eq!(saved["links"][3]["reason"], "fragment_target_not_projected");
+            assert_eq!(saved["links"][4]["reason"], "heading_transclusion_not_supported");
         }
         if step == 4 {
             assert_eq!(saved["projection_status"], reason);

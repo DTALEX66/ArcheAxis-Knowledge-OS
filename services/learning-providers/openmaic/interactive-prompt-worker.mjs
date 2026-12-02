@@ -256,6 +256,9 @@ function fixed(status, widgetType) {
     html_output: 'NOT_PRODUCED', full_generation: 'NOT_PERFORMED', core_authorization: 'NOT_ESTABLISHED',
     resource_availability: 'NOT_VERIFIED', network_isolation: 'NOT_ESTABLISHED', private: null };
 }
+const COMPACT_DIAGRAM_SYSTEM = `Create a compact AAOS diagram from the outline. Return only a complete HTML document with one SVG in the body. Directly inside the SVG put exactly one <script type="application/json" id="widget-config"> containing valid JSON. Do not include other scripts, styles, links, external assets, or event attributes. The native reader supplies navigation and rendering.
+The object has "nodes" (use the outline count when specified, up to 64; each with unique string id, meaningful label and optional short details), "edges" (from and to must be existing node IDs, optional short label), and "revealOrder" (node IDs in display order). Do not add layout CSS or JavaScript. Use the requested teaching language and keep the labels and details concise.`;
+
 async function main() {
   verifyNode();
   let size = 0; const chunks = [];
@@ -285,12 +288,14 @@ async function main() {
     prompt = buildPrompt(promptId, variablesFor(request.outline, request.language_directive));
   } finally { fs.readFileSync = oldRead; syncBuiltinESMExports(); }
   if (JSON.stringify(seen) !== JSON.stringify(reads) || !exact(prompt, ['system', 'user']) ||
-      typeof prompt.system !== 'string' || typeof prompt.user !== 'string' ||
-      Buffer.byteLength(prompt.system, 'utf8') > 65536 || Buffer.byteLength(prompt.user, 'utf8') > 32768)
+      typeof prompt.system !== 'string' || typeof prompt.user !== 'string')
+    reject('UNEXPECTED_UPSTREAM_RESULT');
+  const system = request.outline.widget_type === 'diagram' ? COMPACT_DIAGRAM_SYSTEM : prompt.system;
+  if (Buffer.byteLength(system, 'utf8') > 65536 || Buffer.byteLength(prompt.user, 'utf8') > 32768)
     reject('UNEXPECTED_UPSTREAM_RESULT');
   const out = fixed('BUILT', request.outline.widget_type);
-  if (frame.include_private) out.private = { system: prompt.system, user: prompt.user,
-    system_sha256: sha256(Buffer.from(prompt.system, 'utf8')), user_sha256: sha256(Buffer.from(prompt.user, 'utf8')) };
+  if (frame.include_private) out.private = { system, user: prompt.user,
+    system_sha256: sha256(Buffer.from(system, 'utf8')), user_sha256: sha256(Buffer.from(prompt.user, 'utf8')) };
   return out;
 }
 try {

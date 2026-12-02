@@ -2,12 +2,9 @@ import type { JSONContent } from "@tiptap/core";
 import { useEffect, useId, useRef, useState } from "react";
 import type { DocumentDto, ObjectReferenceDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
 import {
-  canvasFileTargets, mappedCanvasEdgeEndpoints, mappedCanvasNodeOrder, mappedCanvasPositions, mappedCanvasTexts, readCanvasBackground,
-  verifiedCanvas, type CanvasEdgeEndpoints, type CanvasSource,
+  canvasFileTargets, mappedCanvasEdgeEndpoints, mappedCanvasGeometry, mappedCanvasNodeOrder, mappedCanvasTexts, readCanvasBackground,
+  verifiedCanvas, type CanvasEdgeEndpoints, type CanvasGeometryEdit, type CanvasSource,
 } from "../presentation/canvasDocument";
-
-type CanvasPosition = { x: number; y: number };
-type SaveCanvasPosition = (canvas: CanvasSource, nodeId: string, position: CanvasPosition) => Promise<void>;
 
 function webLink(value: string): URL | undefined {
   const authority = /^https?:\/\/([^/?#]+)/i.exec(value)?.[1];
@@ -34,36 +31,42 @@ function CanvasWebLink({ address }: { address: string }) {
   </p>;
 }
 
-function coordinate(value: string) {
+function canvasInteger(value: string) {
   const text = value.trim();
   const number = Number(text);
   return /^[+-]?\d+$/.test(text) && Number.isSafeInteger(number) ? number : undefined;
 }
 
-function CanvasPositionEditor({ nodes, blocked, save, moveToFront }: {
+function CanvasGeometryEditor({ nodes, blocked, save, moveToFront }: {
   nodes: CanvasSource["nodes"];
   blocked?: string;
-  save: (nodeId: string, position: CanvasPosition) => Promise<void>;
+  save: (nodeId: string, edit: CanvasGeometryEdit) => Promise<void>;
   moveToFront?: (nodeId: string) => Promise<void>;
 }) {
   const [nodeId, setNodeId] = useState("");
-  const [draft, setDraft] = useState({ x: "", y: "" });
+  const [draft, setDraft] = useState({ x: "", y: "", width: "", height: "" });
   const [status, setStatus] = useState<{ kind: "error" | "saved"; text: string }>();
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const node = nodes.find(item => item.id === nodeId);
-  const x = coordinate(draft.x), y = coordinate(draft.y);
-  const unchanged = node && x === node.x && y === node.y;
+  const x = canvasInteger(draft.x), y = canvasInteger(draft.y);
+  const width = canvasInteger(draft.width), height = canvasInteger(draft.height);
+  const positionChanged = node && (x !== node.x || y !== node.y);
+  const sizeChanged = node && (width !== node.width || height !== node.height);
+  const changed = positionChanged || sizeChanged;
+  const saveLabel = sizeChanged ? (positionChanged ? "保存位置与尺寸" : "保存节点尺寸") : "保存节点位置";
 
   function select(id: string) {
     const selection = nodes.find(item => item.id === id);
     setNodeId(id);
-    setDraft(selection ? { x: String(selection.x), y: String(selection.y) } : { x: "", y: "" });
+    setDraft(selection
+      ? { x: String(selection.x), y: String(selection.y), width: String(selection.width), height: String(selection.height) }
+      : { x: "", y: "", width: "", height: "" });
     setStatus(undefined);
   }
 
-  function edit(axis: "x" | "y", value: string) {
-    setDraft(previous => ({ ...previous, [axis]: value }));
+  function edit(field: keyof typeof draft, value: string) {
+    setDraft(previous => ({ ...previous, [field]: value }));
     setStatus(undefined);
   }
 
@@ -84,12 +87,15 @@ function CanvasPositionEditor({ nodes, blocked, save, moveToFront }: {
   }
 
   function apply() {
-    if (!node || unchanged) return;
-    if (x === undefined || y === undefined || !Number.isSafeInteger(x + node.width) || !Number.isSafeInteger(y + node.height)) {
-      setStatus({ kind: "error", text: "请输入可准确保存的整数坐标，位置与节点尺寸须在有效范围内。" });
+    if (!node || !changed) return;
+    if (x === undefined || y === undefined || width === undefined || height === undefined || width < 1 || height < 1
+      || !Number.isSafeInteger(x + width) || !Number.isSafeInteger(y + height)) {
+      setStatus({ kind: "error", text: sizeChanged ? "请输入有效的整数坐标和正整数尺寸。" : "请输入可准确保存的整数坐标，位置与节点尺寸须在有效范围内。" });
       return;
     }
-    void submit(() => save(node.id, { x, y }), "节点位置已保存。", "节点位置保存未确认，已保留输入。");
+    const edit = { position: positionChanged ? { x, y } : undefined, size: sizeChanged ? { width, height } : undefined };
+    const success = sizeChanged ? (positionChanged ? "节点位置与尺寸已保存。" : "节点尺寸已保存。") : "节点位置已保存。";
+    void submit(() => save(node.id, edit), success, "节点修改保存未确认，已保留输入。");
   }
 
   return <fieldset disabled={saving || Boolean(blocked)}>
@@ -101,8 +107,10 @@ function CanvasPositionEditor({ nodes, blocked, save, moveToFront }: {
     {node ? <>
       <label>X 坐标<input type="text" value={draft.x} onChange={event => edit("x", event.target.value)} /></label>
       <label>Y 坐标<input type="text" value={draft.y} onChange={event => edit("y", event.target.value)} /></label>
-      <button type="button" disabled={unchanged} onClick={apply}>保存节点位置</button>
-      {moveToFront && nodes.length > 1 ? <button type="button" disabled={node.id === nodes.at(-1)?.id}
+      <label>节点宽度<input type="text" inputMode="numeric" value={draft.width} onChange={event => edit("width", event.target.value)} /></label>
+      <label>节点高度<input type="text" inputMode="numeric" value={draft.height} onChange={event => edit("height", event.target.value)} /></label>
+      <button type="button" disabled={!changed} onClick={apply}>{saveLabel}</button>
+      {moveToFront && nodes.length > 1 ? <button type="button" disabled={changed || node.id === nodes.at(-1)?.id}
         onClick={() => void submit(() => moveToFront(node.id), "节点叠放顺序已保存。", "节点叠放顺序保存未确认。")}>移到顶层</button> : null}
     </> : null}
     {saving ? <p role="status">正在保存画布修改…</p> : null}
@@ -169,13 +177,13 @@ function CanvasEdgeEditor({ edges, nodes, blocked, save }: {
 }
 
 /** Saved-source projection. Bound references open through the same fixed-version reader. */
-export function CanvasDocumentPanel({ source, original, bytes, document, onOpenReference, onSavePosition, onSaveEdgeEndpoints, onMoveNodeToFront, positionBlocked }: {
+export function CanvasDocumentPanel({ source, original, bytes, document, onOpenReference, onSaveGeometry, onSaveEdgeEndpoints, onMoveNodeToFront, positionBlocked }: {
   source: SourceDto;
   original: OriginalDto;
   bytes: Uint8Array;
   document?: DocumentDto;
   onOpenReference?: (target: ObjectReferenceDto) => void;
-  onSavePosition?: SaveCanvasPosition;
+  onSaveGeometry?: (canvas: CanvasSource, nodeId: string, edit: CanvasGeometryEdit) => Promise<void>;
   onSaveEdgeEndpoints?: (canvas: CanvasSource, edgeId: string, endpoints: CanvasEdgeEndpoints) => Promise<void>;
   onMoveNodeToFront?: (canvas: CanvasSource, nodeId: string) => Promise<void>;
   positionBlocked?: string;
@@ -185,7 +193,7 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
     identity: string;
     canvas?: CanvasSource;
     texts?: Map<string, string>;
-    positions?: Map<string, CanvasPosition>;
+    geometry?: ReturnType<typeof mappedCanvasGeometry>;
     orderedNodes?: CanvasSource["nodes"];
     edgeEndpoints?: Map<string, CanvasEdgeEndpoints>;
     targets?: Awaited<ReturnType<typeof canvasFileTargets>>;
@@ -215,12 +223,12 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
     setState({ identity });
     void verifiedCanvas(source, original, bytes).then(async canvas => {
       const texts = document ? mappedCanvasTexts(canvas, source, document) : new Map(canvas.nodes.filter(n => n.type === "text").map(n => [n.id, n.text as string]));
-      const positions = document ? mappedCanvasPositions(canvas, source, document) : undefined;
+      const geometry = document ? mappedCanvasGeometry(canvas, source, document) : undefined;
       const orderedNodes = document ? mappedCanvasNodeOrder(canvas, source, document) : undefined;
       const edgeEndpoints = document ? mappedCanvasEdgeEndpoints(canvas, source, document) : undefined;
       const metadata = (document?.editor_json as JSONContent | undefined)?.attrs?.archeaxis_relations;
       const targets = document && metadata ? await canvasFileTargets(canvas, document) : undefined;
-      if (alive) setState({ identity, canvas, texts, positions, orderedNodes, edgeEndpoints, targets });
+      if (alive) setState({ identity, canvas, texts, geometry, orderedNodes, edgeEndpoints, targets });
     }).catch(error => { if (alive) setState({ identity, error: error instanceof Error ? error.message : "画布读取未确认；原件仍保留。" }); });
     return () => { alive = false; };
   }, [identity, source, original, bytes, document]);
@@ -228,10 +236,9 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
   const canvas = shown.canvas;
   const active = selection?.identity === identity && background?.selection === selection ? background : undefined;
   if (!canvas) return <section aria-label="只读画布"><p role={shown.error ? "alert" : "status"}>{shown.error ?? "正在核对固定画布原件…"}</p></section>;
-  const positionedNodes = (shown.orderedNodes ?? canvas.nodes).map(node => {
-    const position = shown.positions?.get(node.id);
-    return position ? { ...node, ...position } : node;
-  });
+  const positionedNodes: CanvasSource["nodes"] = (shown.orderedNodes ?? canvas.nodes).map(node => ({
+    ...node, ...shown.geometry?.positions.get(node.id), ...shown.geometry?.sizes.get(node.id),
+  }));
   const projectedEdges = canvas.edges.map(edge => {
     const endpoints = shown.edgeEndpoints?.get(edge.id);
     return endpoints ? { ...edge, ...endpoints } : edge;
@@ -240,8 +247,8 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
   const width = Math.max(1, ...positionedNodes.map(n => n.x + n.width - minX)), height = Math.max(1, ...positionedNodes.map(n => n.y + n.height - minY));
   const nodes = new Map(positionedNodes.map(n => [n.id, n]));
   return <>
-    {document && onSavePosition && positionedNodes.length ? <CanvasPositionEditor key={identity} nodes={positionedNodes}
-      blocked={positionBlocked} save={(nodeId, position) => onSavePosition(canvas, nodeId, position)}
+    {document && onSaveGeometry && positionedNodes.length ? <CanvasGeometryEditor key={identity} nodes={positionedNodes}
+      blocked={positionBlocked} save={(nodeId, edit) => onSaveGeometry(canvas, nodeId, edit)}
       moveToFront={onMoveNodeToFront && (nodeId => onMoveNodeToFront(canvas, nodeId))} /> : null}
     {document && onSaveEdgeEndpoints && projectedEdges.length ? <CanvasEdgeEditor key={`${identity}:edges`} edges={projectedEdges} nodes={positionedNodes}
       blocked={positionBlocked} save={(edgeId, endpoints) => onSaveEdgeEndpoints(canvas, edgeId, endpoints)} /> : null}

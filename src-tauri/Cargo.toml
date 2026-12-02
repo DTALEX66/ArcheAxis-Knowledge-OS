@@ -30,7 +30,7 @@ url = "=2.5.8"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "=0.38.2"
-windows_webview2 = { package = "windows", version = "=0.61.3", features = ["Win32_System_Com"] }
+windows_webview2 = { package = "windows", version = "=0.61.3", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }
 windows = { version = "=0.62.2", features = [
   "Win32_Foundation",
   "Win32_Security",

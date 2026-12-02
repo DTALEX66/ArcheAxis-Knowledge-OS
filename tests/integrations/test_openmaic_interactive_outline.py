@@ -24,7 +24,7 @@ PROMPTS = SERVICE / "vendor/prompts-1.3.0-interactive-outline"
 NODE = os.environ.get("ARCHEAXIS_TEST_NODE")
 requires_node = pytest.mark.skipif(not NODE, reason="explicit preverified ARCHEAXIS_TEST_NODE is required")
 SCHEMA = "archeaxis.openmaic-interactive-outline/v1"
-WORKER_SHA256 = "069868efd957b9bfce5e74e7d606c906e3fcffeedca3517272c5486c16af0647"
+WORKER_SHA256 = "0d801386c183c52fdc5070cace76ee122ab30082c980b9851fb2fbacc273000f"
 PROMPT_ORIGINALS = {
     "LICENSE": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19",
     "README.md": "39c85ecccdc6d3a534f3d955ea4b1668fcd2ff94a4cade8fb1365ece7f2ff31b",
@@ -35,7 +35,7 @@ PROMPT_ORIGINALS = {
     "snippets/media-safety-guidelines.md": "3affbe74b1621faa3fd4cec7587063fcbca374b07f13e91129c74cac8d4c611c",
 }
 # Render of the fixed capture request below against the pinned template.
-PINNED_SYSTEM = "7794e3fdf53d7588e1f0fd22a9c6d79855631fc17eb4488b4983f9883d37ca78"
+PINNED_SYSTEM = "9e19e33a714c2ba0b1286e47cde69ca76f3241c01dbde9af744e1cc55c727c2c"
 PINNED_USER = "666c7215359c11de76b4810555a223ff30825ca1074bc7635f81ddf3e66835a6"
 CAPTURE = {"schema": SCHEMA, "stage": "capture", "request_id": "request_1",
            "requirement": "用本地材料准备交互课程", "source_text": "合成来源材料"}
@@ -96,6 +96,9 @@ def test_capture_renders_the_donor_interactive_template_with_pinned_digests(runn
     assert binding["worker_sha256"] == WORKER_SHA256
     assert digest(binding["system"].encode("utf-8")) == PINNED_SYSTEM
     assert digest(binding["user"].encode("utf-8")) == PINNED_USER
+    assert '- "type": "slide": omit both "widgetType" and "widgetOutline".' in binding["system"]
+    assert '- "type": "interactive": include both "widgetType" and "widgetOutline".' in binding["system"]
+    assert 'only as values of "widgetType", never of "type".' in binding["system"]
     assert "用本地材料准备交互课程" in binding["user"]
     assert "合成来源材料" in binding["user"]
     # Media instructions were conditional on capabilities this adapter does not have.
@@ -176,7 +179,9 @@ def test_repair_and_assignment_are_reported_as_transformations(runner, captured)
     ([{"id": "p", "type": "interactive", "title": "T", "description": "D", "keyPoints": [], "order": 1,
        "widgetType": "procedural-skill", "widgetOutline": {"task": "x"}}], "OUTLINE_CONTENT_UNSUPPORTED"),
     ([{"id": "s", "type": "slide", "title": "T", "description": "D", "keyPoints": [], "order": 1,
-       "widgetType": "diagram"}], "UNKNOWN_OUTLINE_FIELDS"),
+       "widgetType": "diagram", "widgetOutline": {"diagramType": "flowchart"}}], "UNKNOWN_OUTLINE_FIELDS"),
+    ([{"id": "d", "type": "diagram", "title": "T", "description": "D", "keyPoints": [], "order": 1,
+       "widgetType": "diagram", "widgetOutline": {"diagramType": "flowchart"}}], "UNKNOWN_OUTLINE_FIELDS"),
     ([{"id": "d", "type": "interactive", "title": "T", "description": "D", "keyPoints": [], "order": 1,
        "widgetType": "diagram", "widgetOutline": {"nodes": [{"id": "n1", "label": "node"}]}}],
      "OUTLINE_CONTENT_UNSUPPORTED"),

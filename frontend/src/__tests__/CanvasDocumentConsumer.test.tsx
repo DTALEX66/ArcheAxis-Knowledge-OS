@@ -10,7 +10,7 @@ import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { decodeEditorContent } from "../components/DocumentEditor";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import { CoreWorkingStateSession, type WorkingRead, type WorkingState, type WorkingTransport } from "../presentation/coreWorkingState";
-import { assertCanvasBudget, assertCanvasOriginalSize, CANVAS_ORIGINAL_LIMIT, confirmCanvasDocument, mappedCanvasEdgeEndpoints, mappedCanvasNodeOrder, mappedCanvasPositions, mappedCanvasTexts, parseCanvas, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport } from "../presentation/canvasDocument";
+import { assertCanvasBudget, assertCanvasOriginalSize, CANVAS_ORIGINAL_LIMIT, confirmCanvasDocument, mappedCanvasEdgeEndpoints, mappedCanvasGeometry, mappedCanvasNodeOrder, mappedCanvasTexts, parseCanvas, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport } from "../presentation/canvasDocument";
 import type { OriginalNoteAttempt } from "../presentation/originalNoteWrite";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
@@ -42,7 +42,7 @@ function ack(attempt: OriginalNoteAttempt, version = 1): DocumentDto {
 function exportProof(saved: DocumentDto, raw: ReturnType<typeof fixture>["raw"]) {
   const original = parseCanvas(new TextEncoder().encode(JSON.stringify(raw)));
   const source = { source_id: saved.source_id!, source_revision: saved.source_revision! };
-  const mapped = mappedCanvasTexts(original, source, saved), positions = mappedCanvasPositions(original, source, saved);
+  const mapped = mappedCanvasTexts(original, source, saved), {positions, sizes} = mappedCanvasGeometry(original, source, saved);
   const endpoints = mappedCanvasEdgeEndpoints(original, source, saved);
   const order = mappedCanvasNodeOrder(original, source, saved).map(node => node.id);
   const rebuilt = structuredClone(raw);
@@ -50,6 +50,8 @@ function exportProof(saved: DocumentDto, raw: ReturnType<typeof fixture>["raw"])
     if (node.type === "text") node.text = mapped.get(node.id)!;
     const position = positions.get(node.id);
     if (position) Object.assign(node, position);
+    const size = sizes.get(node.id);
+    if (size) Object.assign(node, size);
   });
   rebuilt.edges.forEach(edge => {
     const next = endpoints.get(edge.id);
@@ -62,7 +64,9 @@ function exportProof(saved: DocumentDto, raw: ReturnType<typeof fixture>["raw"])
     ? (positions.size ? "TEXT_NODE_PLAIN_TEXT_POSITIONS_AND_EDGE_ENDPOINTS" : "TEXT_NODE_PLAIN_TEXT_AND_EDGE_ENDPOINTS")
     : (positions.size ? "TEXT_NODE_PLAIN_TEXT_AND_POSITIONS" : "TEXT_NODE_PLAIN_TEXT_ONLY");
   const hasOrder = order.some((id, index) => id !== original.nodes[index].id);
-  const scope = hasOrder ? `${baseScope === "TEXT_NODE_PLAIN_TEXT_ONLY" ? "TEXT_NODE_PLAIN_TEXT" : baseScope}_AND_NODE_ORDER` : baseScope;
+  const projectedScope = hasOrder || sizes.size ? baseScope.replace(/_ONLY$/, "") : baseScope;
+  const scope = `${projectedScope}${hasOrder ? "_AND_NODE_ORDER" : ""}${sizes.size ? "_AND_NODE_SIZES" : ""}`;
+  if (sizes.size) loss.push("node_sizes_projected");
   if (hasOrder) {
     loss.push("node_order_projected");
     const nodes = new Map(rebuilt.nodes.map(node => [node.id, node]));
@@ -133,7 +137,7 @@ it("opens the fixed Canvas web URL only on activation without changing the decla
 it("accepts signed integer positions for every node kind and retains rejected input", async () => {
   const f = fixture(), document = ack(await prepareCanvasDocument(f.source, f.original, f.bytes));
   const save = vi.fn().mockRejectedValueOnce(new Error("保存需要重新核对当前版本。"));
-  const view = render(<CanvasDocumentPanel source={f.source} original={f.original} bytes={f.bytes} document={document} onSavePosition={save} />);
+  const view = render(<CanvasDocumentPanel source={f.source} original={f.original} bytes={f.bytes} document={document} onSaveGeometry={save} />);
   const controls = within(await screen.findByRole("group", { name: "移动画布节点" }));
   const picker = controls.getByRole("combobox", { name: "要移动的节点" });
   expect(picker).toHaveValue("");
@@ -151,7 +155,7 @@ it("accepts signed integer positions for every node kind and retains rejected in
   fireEvent.change(y, { target: { value: "+35" } });
   fireEvent.click(apply);
   expect(await controls.findByRole("alert")).toHaveTextContent("保存需要重新核对当前版本。");
-  expect(save).toHaveBeenCalledWith(parseCanvas(f.bytes), "l", { x: -70, y: 35 });
+  expect(save).toHaveBeenCalledWith(parseCanvas(f.bytes), "l", { position: { x: -70, y: 35 }, size: undefined });
   expect(x).toHaveValue("-70"); expect(y).toHaveValue("+35");
   view.rerender(<CanvasDocumentPanel source={f.source} original={f.original} bytes={f.bytes} document={document} />);
   expect(screen.queryByRole("group", { name: "移动画布节点" })).not.toBeInTheDocument();
@@ -447,6 +451,63 @@ it("SIMULATED: a node move saves a new document version, survives text editing, 
   expect(reopenedShape).toHaveAttribute("x", "-90"); expect(reopenedShape).toHaveAttribute("y", "30");
   expect(await screen.findByRole("textbox", { name: "文档草稿" })).toHaveTextContent("位置已保存。中文🙂");
 });
+it("SIMULATED: saves and reopens node position and size together, then resets only the size", async () => {
+  const f = productFixture(), session = f.session();
+  await session.load();
+  const view = mount(session);
+  fireEvent.click(await screen.findByRole("button", { name: "创建可编辑草稿" }));
+  const controls = within(await screen.findByRole("group", { name: "移动画布节点" }));
+  const picker = controls.getByRole("combobox", { name: "要移动的节点" });
+  await waitFor(() => expect(picker).toBeEnabled());
+  const v1 = [...f.records.values()][0];
+  fireEvent.change(picker, { target: { value: "t1" } });
+  const x = controls.getByRole("textbox", { name: "X 坐标" });
+  const width = controls.getByRole("textbox", { name: "节点宽度" });
+  expect(width).toHaveValue("200");
+  fireEvent.change(width, { target: { value: "0" } });
+  fireEvent.click(controls.getByRole("button", { name: "保存节点尺寸" }));
+  expect(controls.getByRole("alert")).toHaveTextContent("正整数尺寸");
+  expect(bridge.call.mock.calls.some(([op]) => op === "document_draft")).toBe(false);
+  fireEvent.change(x, { target: { value: "-41" } });
+  fireEvent.change(width, { target: { value: "280" } });
+  fireEvent.click(controls.getByRole("button", { name: "保存位置与尺寸" }));
+  const saved = await screen.findByRole("heading", { name: "已保存版画布 · v2" });
+  const shape = (heading: HTMLElement) => within(heading.closest("section")!).getByText("t1").parentElement!.querySelector("rect");
+  expect(shape(saved)).toHaveAttribute("x", "-41");
+  expect(shape(saved)).toHaveAttribute("width", "280");
+  expect(shape(saved)).toHaveAttribute("height", "100");
+  const v2 = f.records.get(v1.document_id)!;
+  const v2Editor = v2.editor_json as JSONContent;
+  expect(v2Editor.attrs?.archeaxis_canvas_node_sizes).toMatchObject({
+    schema: "archeaxis.canvas-node-sizes/v1", source_id: f.source.source_id, source_revision: f.source.source_revision,
+    sizes: [{node_id: "t1", width: 280, height: 100}],
+  });
+  expect((v2Editor.attrs?.archeaxis_canvas_positions as {positions: unknown[]}).positions).toEqual([{node_id: "t1", x: -41, y: 0}]);
+  expect(bridge.call.mock.calls.filter(([op]) => op === "document_draft")).toHaveLength(1);
+  const original = parseCanvas(f.bytes);
+  await expect(verifyCanvasExport(v2, exportProof(v2, f.raw), original)).resolves.toBeUndefined();
+  await waitFor(() => expect(session.getSnapshot().state.drafts[v1.document_id]).toBeUndefined());
+  view.unmount();
+
+  const cold = f.session(); await cold.load(); mount(cold);
+  const reopened = await screen.findByRole("heading", { name: "已保存版画布 · v2" });
+  expect(shape(reopened)).toHaveAttribute("width", "280");
+  const reopenedControls = within(screen.getByRole("group", { name: "移动画布节点" }));
+  const reopenedPicker = reopenedControls.getByRole("combobox", { name: "要移动的节点" });
+  await waitFor(() => expect(reopenedPicker).toBeEnabled());
+  fireEvent.change(reopenedPicker, { target: { value: "t1" } });
+  expect(reopenedControls.getByRole("textbox", { name: "节点宽度" })).toHaveValue("280");
+  fireEvent.change(reopenedControls.getByRole("textbox", { name: "节点宽度" }), { target: { value: "200" } });
+  fireEvent.click(reopenedControls.getByRole("button", { name: "保存节点尺寸" }));
+  const reset = await screen.findByRole("heading", { name: "已保存版画布 · v3" });
+  expect(shape(reset)).toHaveAttribute("x", "-41");
+  expect(shape(reset)).toHaveAttribute("width", "200");
+  const v3 = f.records.get(v1.document_id)!;
+  expect((v3.editor_json as JSONContent).attrs?.archeaxis_canvas_node_sizes).toBeUndefined();
+  expect((v3.editor_json as JSONContent).attrs?.archeaxis_canvas_positions).toEqual(v2Editor.attrs?.archeaxis_canvas_positions);
+  await expect(verifyCanvasExport(v3, exportProof(v3, f.raw), original)).resolves.toBeUndefined();
+});
+
 it("SIMULATED: saves a node at the top of the Canvas stack and reads it back after reopening", async () => {
   const f = productFixture(), session = f.session();
   await session.load();
