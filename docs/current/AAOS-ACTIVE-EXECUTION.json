@@ -1596,12 +1596,26 @@
       },
       "operator_storage_checkpoint": {
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "bytes": 834670,
-        "sha256": "66850e89db6ae64127dfe36b79b80667d3bdfb4411a7a751f1085b5bf140312c",
-        "path": ".project-local/runs/be268a2d33/j1-video-tail-cue-host-r2-1202/artifacts/portable-storage-pre.json",
+        "path": ".project-local/runs/be268a2d33/v3sdkd2/artifacts/portable-storage-post.json",
+        "bytes": 836372,
+        "sha256": "8b209da26c001c7a227ede38ca842e9bf5a3ea83307c6f1ba609148fd08dc012",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Completed the non-deletion retention review after the transcript-envelope Host build halted before assembly. Rechecked retained installer, qualified cumulative package, prior Host recovery archive and exact rollback, physical and correction evidence. Receipt: .project-local/runs/be268a2d33/j1-video-tail-cue-r2-retention-1202/artifacts/retention.json (73777334513bd6a9b77a9f93ac1d8fe991fcbf0bf7256e7060c05efd02245db8).",
-        "measurement_scope": "129636256445 readable bytes, PARTIAL with unchanged measurement and layout exception sets. Net growth 2429608872 bytes and 64 MiB build projection to 2496717736 bytes remain recorded against the prior checkpoint. Attribution residual across concurrent runs remains unassigned. No deletion, move or permission change. Subsequent producers independently measure pre, projection and post."
+        "recorded_by": "Completed the non-deletion retention review after the cumulative update producer hit the growth review line before apply. Rehashed the retained base installer, qualified 0256e7db update and WAV v5 recovery, and formal SDK video Core receipts. Review: .project-local/runs/be268a2d33/j1-sdk-r2-retention-review-1202/artifacts/retention-review.json (bb8de12eb01092b107118e51b86d0eb3eed3334c9e65003d518d2beb0936dc73).",
+        "measurement_scope": "131826056970 readable bytes across 1372129 files, PARTIAL with unchanged exception sets including 674 measurement errors and 43 layout exceptions. Observed growth 2189800525 bytes and projected growth 2388177964 bytes remain REVIEW_REQUIRED against the prior checkpoint. The SDK Core test stage accounts for 593947957 logical bytes, including 589978638 bytes on hardlinked paths, and 4353526 bytes of interval runs growth remain unassigned. No deletion, move, permission change or newer installed candidate. Subsequent producers independently measure pre, projection and post."
+      },
+      "video_sdk_retention_review_20261202": {
+        "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
+        "review": ".project-local/runs/be268a2d33/j1-sdk-r2-retention-review-1202/artifacts/retention-review.json",
+        "review_sha256": "bb8de12eb01092b107118e51b86d0eb3eed3334c9e65003d518d2beb0936dc73",
+        "prior_fixed_checkpoint": {
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "bytes": 834670,
+          "sha256": "66850e89db6ae64127dfe36b79b80667d3bdfb4411a7a751f1085b5bf140312c",
+          "path": ".project-local/runs/be268a2d33/j1-video-tail-cue-host-r2-1202/artifacts/portable-storage-pre.json",
+          "report_schema": "aaos.storage-footprint/v2",
+          "recorded_by": "Completed the non-deletion retention review after the transcript-envelope Host build halted before assembly. Rechecked retained installer, qualified cumulative package, prior Host recovery archive and exact rollback, physical and correction evidence. Receipt: .project-local/runs/be268a2d33/j1-video-tail-cue-r2-retention-1202/artifacts/retention.json (73777334513bd6a9b77a9f93ac1d8fe991fcbf0bf7256e7060c05efd02245db8).",
+          "measurement_scope": "129636256445 readable bytes, PARTIAL with unchanged measurement and layout exception sets. Net growth 2429608872 bytes and 64 MiB build projection to 2496717736 bytes remain recorded against the prior checkpoint. Attribution residual across concurrent runs remains unassigned. No deletion, move or permission change. Subsequent producers independently measure pre, projection and post."
+        }
       },
       "transcript_envelope_retention_review_20261202": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",

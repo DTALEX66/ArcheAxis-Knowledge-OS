@@ -264,9 +264,25 @@ fn export_document(
 
 /// Read the exact reference saved by Canvas import, with the same ID and label
 /// derivation as ingestion. Do not resolve by path, title, or current version.
+pub(crate) fn canvas_background_path(path: &str) -> bool {
+    valid_resource_path(path) && path.to_ascii_lowercase().ends_with(".png")
+}
+
+pub(crate) fn supported_canvas_background(bytes: &[u8]) -> bool {
+    const HEADER: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR";
+    (33..=8 * 1024 * 1024).contains(&bytes.len())
+        && bytes.starts_with(HEADER)
+        && [16, 20].into_iter().all(|offset| {
+            let size = u32::from_be_bytes(bytes[offset..offset + 4].try_into().unwrap());
+            (1..=4096).contains(&size)
+        })
+}
+
 fn bound_reference(revision: &str, node: &Value, relation: &Value) -> Option<Reference> {
-    let path = node["file"].as_str()?;
-    let suffix = match node["subpath"].as_str() {
+    let background = node["type"] == "group";
+    let path = node[if background { "background" } else { "file" }].as_str()?;
+    let field = if background { "background" } else { "file" };
+    let suffix = match (!background).then(|| node["subpath"].as_str()).flatten() {
         Some(subpath) => {
             crate::ingest_relations::canvas_fragment(subpath)?;
             format!("{subpath} (human-selected block)")
@@ -275,12 +291,16 @@ fn bound_reference(revision: &str, node: &Value, relation: &Value) -> Option<Ref
     };
     if relation["kind"] != "related"
         || !relation["presentation"].is_null()
-        || relation["label"] != format!("Original CAS {revision} · Canvas file: {path}{suffix}")
+        || relation["label"] != format!("Original CAS {revision} · Canvas {field}: {path}{suffix}")
     {
         return None;
     }
     let target: Reference = serde_json::from_value(relation["target"].clone()).ok()?;
     object_reference::validate_shape(&target).ok()?;
+    if background {
+        return (canvas_background_path(path) && matches!(&target, Reference::Source { .. }))
+            .then_some(target);
+    }
     match &target {
         Reference::Document { block_id, .. }
             if path.to_ascii_lowercase().ends_with(".md")
@@ -404,9 +424,16 @@ fn include_dependencies(
             .as_str()
             .filter(|_| node["type"] == "group")
         {
-            omissions.push(
-                json!({"node_id":node["id"],"path":path,"reason":"group_background_not_bound"}),
-            );
+            if !canvas_background_path(path) {
+                let reason = if valid_resource_path(path) {
+                    "unsupported_group_background"
+                } else {
+                    "unsafe_or_conflicting_path"
+                };
+                omissions.push(json!({"node_id":node["id"],"path":path,"reason":reason}));
+                continue;
+            }
+            nodes_by_path.entry(path).or_default().push(node);
         }
     }
     let collisions = conflicting_paths(
@@ -431,13 +458,22 @@ fn include_dependencies(
         let mut file_targets = BTreeSet::new();
         let mut bound = Vec::new();
         for node in nodes {
+            let background = node["type"] == "group";
             let identity = serde_json::to_vec(&(revision, string(node, "id")?)).unwrap();
-            let id = format!("canvas_file_{:x}", Sha256::digest(identity));
+            let kind = if background { "background" } else { "file" };
+            let id = format!("canvas_{kind}_{:x}", Sha256::digest(identity));
             let Some(target) = relations
                 .get(id.as_str())
                 .and_then(|relation| bound_reference(revision, node, relation))
             else {
-                add_omission(node, "pinned_relation_unavailable");
+                add_omission(
+                    node,
+                    if background {
+                        "group_background_not_bound"
+                    } else {
+                        "pinned_relation_unavailable"
+                    },
+                );
                 continue;
             };
             match &target {
@@ -500,6 +536,20 @@ fn include_dependencies(
                 })
                 .map_err(|_| "pinned_source_unavailable_or_over_budget"),
         };
+        if let Ok(raw) = &bytes {
+            if bound.iter().any(|(node, _)| node["type"] == "group")
+                && !supported_canvas_background(raw)
+            {
+                bound.retain(|(node, _)| {
+                    if node["type"] == "group" {
+                        add_omission(node, "unsupported_group_background");
+                        false
+                    } else {
+                        true
+                    }
+                });
+            }
+        }
         match bytes {
             Ok(bytes) if bytes.len() <= remaining_bytes && !bound.is_empty() => {
                 remaining_bytes -= bytes.len();
@@ -523,7 +573,7 @@ fn include_dependencies(
     let mut manifest: Value = serde_json::from_str(descriptor.as_str().unwrap()).unwrap();
     manifest["bound_dependencies"] = json!(metadata);
     manifest["dependency_omissions"] = json!(omissions);
-    manifest["loss"][2] = json!({"code":"direct_bound_files_only","message":"The export includes available direct file-node dependencies in their pinned versions. External URLs, group backgrounds and links inside note content are preserved as declarations."});
+    manifest["loss"][2] = json!({"code":"direct_bound_files_only","message":"The export includes available pinned file-node dependencies and supported group backgrounds. External URLs and links inside note content are retained as declarations."});
     *descriptor = json!(serde_json::to_string_pretty(&manifest).unwrap());
     exported["resources"] = json!(resources);
     Ok(())

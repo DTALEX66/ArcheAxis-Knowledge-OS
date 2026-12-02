@@ -76,7 +76,7 @@ it("materializes Crossref using its own raw source while keeping the failed Open
  const selection={schema:"archeaxis.public-research-selection/v1",request_id:returned.request_id,family:"research",hit_id:crossrefHit.id,reference:{kind:"source",source_id:"derived_crossref",sha256:"d".repeat(64)},raw_reference:fallbackRaw,title:crossrefHit.title,representation:"metadata",truncated:false,note:"Synthetic fallback metadata",knowledge_admission:"not_executed"};
  const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:any)=>op==="public_research_materialize"?Promise.resolve(selection):previous(op,p));
  await act(async()=>{await result.current.materialize(crossrefHit);});
- expect(accept).toHaveBeenCalledWith(selection);
+ expect(accept).toHaveBeenCalledWith(selection,expect.stringMatching(/^[a-f0-9]{64}$/));
  expect(result.current.receipt?.channels?.[0]).toMatchObject({provider:"openalex",status:"limited",hits:[]});
  expect(result.current.receipt?.channels?.[1].raw_source).toEqual(fallbackRaw);
 });
@@ -103,7 +103,7 @@ it("uses fresh actor scope to list, read and materialize frozen historical recei
  const {result}=renderHook(()=>usePublicResearch("a",accept));
  await act(async()=>{await result.current.list();});expect(result.current.journal).toEqual([saved,older]);expect(result.current.receipt).toBeNull();
  await act(async()=>{await result.current.read(saved);});expect(result.current.receipt).toEqual(saved);expect(result.current.target?.restore_epoch).toBe("initial");
- await act(async()=>{await result.current.materialize(hit);});expect(accept).toHaveBeenCalledWith(selected);expect(result.current.receipt).toEqual(saved);
+ await act(async()=>{await result.current.materialize(hit);});expect(accept).toHaveBeenCalledWith(selected,expect.stringMatching(/^[a-f0-9]{64}$/));expect(result.current.receipt).toEqual(saved);
  expect(bridge.call.mock.calls.filter(([op])=>op==="public_research_search"||op==="public_research_cancel")).toHaveLength(0);
  expect(bridge.call.mock.calls.filter(([op])=>op==="ui_state_read")).toHaveLength(4);
 });

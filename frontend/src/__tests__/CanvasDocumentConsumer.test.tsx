@@ -87,6 +87,38 @@ it("renders references and markup as inert text with no external fetch or editin
   expect(document.querySelector("iframe,img,a,script[src],textarea,input")).toBeNull();
   expect(screen.queryByRole("button")).not.toBeInTheDocument(); expect(fetch).not.toHaveBeenCalled(); expect(bridge.call).not.toHaveBeenCalled();
 });
+it("opens only the exact pinned group background and releases the preview on close", async () => {
+  const { raw, source: seed, original: seedOriginal } = fixture();
+  raw.nodes[1].background = "assets/pixel.png";
+  const bytes = new TextEncoder().encode(JSON.stringify(raw));
+  const revision = createHash("sha256").update(bytes).digest("hex");
+  const source = { ...seed, source_revision: revision, sha256: revision };
+  const original = { ...seedOriginal, sha256: revision, content_base64: Buffer.from(bytes).toString("base64") };
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jMioAAAAASUVORK5CYII=";
+  const sha256 = createHash("sha256").update(Buffer.from(png, "base64")).digest("hex");
+  const target = { kind: "source", source_id: "src_background", sha256 };
+  const attempt = await prepareCanvasDocument(source, original, bytes);
+  attempt.body.editor_json.attrs!.archeaxis_relations = { schema: "archeaxis.relations/v1", relations: [{
+    id: `canvas_background_${digest([revision, "g"])}`, kind: "related", target,
+    label: `Original CAS ${revision} · Canvas background: assets/pixel.png`,
+  }] };
+  bridge.call.mockResolvedValue({ ...target, media_type: "image/png", name: "pixel.png", content_base64: "AAAA" });
+  const create = vi.fn(() => "blob:pinned-canvas-background"), revoke = vi.fn();
+  vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: create, revokeObjectURL: revoke }));
+  const view = render(<CanvasDocumentPanel source={source} original={original} bytes={bytes} document={ack(attempt)}/>);
+  const show = await screen.findByRole("button", { name: "显示固定分组背景" });
+  expect(bridge.call).not.toHaveBeenCalled();
+  fireEvent.click(show);
+  await screen.findByText("无法读取固定分组背景。");
+  expect(create).not.toHaveBeenCalled();
+  bridge.call.mockResolvedValue({ ...target, media_type: "image/png", name: "pixel.png", content_base64: png });
+  fireEvent.click(show);
+  await screen.findByText("已读取固定分组背景。");
+  expect(bridge.call).toHaveBeenLastCalledWith("source_original", { source_id: target.source_id });
+  expect(view.container.querySelector("image")).toHaveAttribute("href", "blob:pinned-canvas-background");
+  view.unmount();
+  expect(revoke).toHaveBeenCalledWith("blob:pinned-canvas-background");
+});
 it("opens only the saved Markdown version bound to the verified Vault file node", async () => {
   const bytes = new TextEncoder().encode(vaultCanvas);
   const revision = createHash("sha256").update(bytes).digest("hex");

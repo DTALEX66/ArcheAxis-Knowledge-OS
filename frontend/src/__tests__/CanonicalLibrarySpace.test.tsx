@@ -41,7 +41,7 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="job_enqueue")).toBe(false);
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-layout");
   });
-  it("seeks to the persisted video tail from the ordinary reader without playing or creating an anchor", async () => {
+  it("seeks to the persisted video tail and actual frame from the ordinary reader without playing or creating an anchor", async () => {
     const videoSource = { ...source, original_name: "fixed-colors-with-speech.mp4" };
     const tail = { start_ms: 8560, end_ms: 11760, text: "The blue circle contains seven notes." };
     const job = { job_id: "saved-video", kind: "video", input_ref: videoSource.source_id, state: "succeeded", attempt: 1 };
@@ -50,7 +50,11 @@ describe("canonical content sample", () => {
       document_structure: "[]",
       loss_report: JSON.stringify({ params: {
         asr: { params: { cue_duration_tolerance_ms: 400 } },
-        worker_output: { duration_ms: 11735, cues: [tail] },
+        worker_output: { duration_ms: 11735, cues: [tail], visual_results: [{
+          state: "succeeded", source_sha256: hash, frame_sha256: "c".repeat(64),
+          timing_precision: "container_pts", actual_pts_ms: 4000, sampling_seek_requested_ms: 3911,
+          description: "A blue circle.",
+        }] },
       } }),
     };
     const previous = bridge.call.getMockImplementation()!;
@@ -91,6 +95,8 @@ describe("canonical content sample", () => {
       expect(video.currentTime).toBe(0);
       await user.click(row.getByRole("button", { name: "定位到媒体时间" }));
       expect(video.currentTime).toBeCloseTo(8.56, 3);
+      await user.click(screen.getByRole("button", { name: "定位到第 1 帧" }));
+      expect(video.currentTime).toBeCloseTo(4, 3);
       expect(video.paused).toBe(true);
       expect(play).not.toHaveBeenCalled();
       expect(bridge.call.mock.calls.some(([op]) => op === "anchor_create")).toBe(false);

@@ -1624,11 +1624,15 @@ fn verified_export_resources(
     let declared: BTreeSet<_> = canvas.as_ref().and_then(|value| value["nodes"].as_array())
         .into_iter()
         .flatten()
-        .filter(|node| node["type"] == "file")
         .filter_map(|node| {
-            node["file"]
-                .as_str()
-                .filter(|path| valid_resource_path(path))
+            let path = match node["type"].as_str()? {
+                "file" => node["file"].as_str()?,
+                "group" => node["background"]
+                    .as_str()
+                    .filter(|path| path.to_ascii_lowercase().ends_with(".png"))?,
+                _ => return None,
+            };
+            valid_resource_path(path).then_some(path)
         })
         .collect();
     let collisions = if canvas.is_some() {
@@ -2132,9 +2136,14 @@ mod v3_cancel_and_canvas_native {
         use base64::{engine::general_purpose::STANDARD, Engine};
         use sha2::{Digest, Sha256};
         let contents = [0x00, 0xba, 0xff];
-        let bundle = |path: &str| {
+        let bundle = |path: &str, group: bool| {
             let mut reply = export("canvas");
-            let canvas = json!({"nodes":[{"id":"file","type":"file","file":path}]}).to_string();
+            let node = if group {
+                json!({"id":"group","type":"group","background":path})
+            } else {
+                json!({"id":"file","type":"file","file":path})
+            };
+            let canvas = json!({"nodes":[node]}).to_string();
             let mut manifest: Value =
                 serde_json::from_str(reply.body["files"][1]["content"].as_str().unwrap()).unwrap();
             manifest["canvas_sha256"] = json!(format!("{:x}", Sha256::digest(canvas.as_bytes())));
@@ -2150,7 +2159,7 @@ mod v3_cancel_and_canvas_native {
         };
         let root = tempfile::tempdir().unwrap();
         let path = "assets/中文.png";
-        let reply = bundle(path);
+        let reply = bundle(path, false);
         let saved = save_export_for_request(root.path(), &reply, &binding("canvas")).unwrap();
         assert_eq!(
             saved["files"],
@@ -2163,6 +2172,11 @@ mod v3_cancel_and_canvas_native {
         let output = root.path().join(saved["directory"].as_str().unwrap());
         assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
         assert!(output.join("manifest.json").is_file());
+        let root = tempfile::tempdir().unwrap();
+        let saved = save_export_for_request(root.path(), &bundle(path, true), &binding("canvas"))
+            .unwrap();
+        let output = root.path().join(saved["directory"].as_str().unwrap());
+        assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
         for path in [
             "../outside",
             "MANIFEST.JSON/asset.png",
@@ -2172,12 +2186,19 @@ mod v3_cancel_and_canvas_native {
         ] {
             let root = tempfile::tempdir().unwrap();
             assert_eq!(
-                save_export_for_request(root.path(), &bundle(path), &binding("canvas"))
+                save_export_for_request(root.path(), &bundle(path, false), &binding("canvas"))
                     .unwrap_err(),
                 "CORE_EXPORT_BOUND_FILES_INVALID"
             );
             assert!(!root.path().join("exports").exists());
         }
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(
+            save_export_for_request(root.path(), &bundle("assets/cover.html", true), &binding("canvas"))
+                .unwrap_err(),
+            "CORE_EXPORT_BOUND_FILES_INVALID"
+        );
+        assert!(!root.path().join("exports").exists());
         let root = tempfile::tempdir().unwrap();
         let mut tampered = reply;
         tampered.body["resources"][0]["content_base64"] = json!(STANDARD.encode([1, 2, 3]));

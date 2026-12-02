@@ -1,12 +1,31 @@
 import type { JSONContent } from "@tiptap/core";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { DocumentDto, ObjectReferenceDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
-import { canvasFileTargets, mappedCanvasTexts, verifiedCanvas, type CanvasSource } from "../presentation/canvasDocument";
+import { canvasFileTargets, mappedCanvasTexts, readCanvasBackground, verifiedCanvas, type CanvasSource } from "../presentation/canvasDocument";
 
 /** Saved-source projection. Bound references open through the same fixed-version reader. */
 export function CanvasDocumentPanel({ source, original, bytes, document, onOpenReference }: { source: SourceDto; original: OriginalDto; bytes: Uint8Array; document?: DocumentDto; onOpenReference?: (target: ObjectReferenceDto) => void }) {
   const identity = JSON.stringify([source.source_id, source.source_revision, document?.document_id, document?.version, document?.content_sha256]);
   const [state, setState] = useState<{ identity: string; canvas?: CanvasSource; texts?: Map<string, string>; targets?: Awaited<ReturnType<typeof canvasFileTargets>>; error?: string }>({ identity });
+  const patternId = useId();
+  const [selection, setSelection] = useState<{identity: string; nodeId: string; target: Extract<ObjectReferenceDto, {kind:"source"}>}>();
+  const [background, setBackground] = useState<{selection: typeof selection; url?: string; width?: number; height?: number; error?: string}>();
+  useEffect(() => {
+    if (!selection || selection.identity !== identity) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    void readCanvasBackground(selection.target, controller.signal).then(({blob,width,height}) => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      setBackground({selection,url,width,height});
+    }).catch(() => {
+      if (!controller.signal.aborted) setBackground({selection,error:"无法读取固定分组背景。"});
+    });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [identity, selection]);
   useEffect(() => {
     let alive = true;
     setState({ identity });
@@ -20,6 +39,7 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
   }, [identity, source, original, bytes, document]);
   const shown: typeof state = state.identity === identity ? state : { identity };
   const canvas = shown.canvas;
+  const active = selection?.identity === identity && background?.selection === selection ? background : undefined;
   if (!canvas) return <section aria-label="只读画布"><p role={shown.error ? "alert" : "status"}>{shown.error ?? "正在核对固定画布原件…"}</p></section>;
   const minX = Math.min(0, ...canvas.nodes.map(n => n.x)), minY = Math.min(0, ...canvas.nodes.map(n => n.y));
   const width = Math.max(1, ...canvas.nodes.map(n => n.x + n.width - minX)), height = Math.max(1, ...canvas.nodes.map(n => n.y + n.height - minY));
@@ -30,14 +50,35 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
     {document ? <p>可编辑文本节点的文字，导出使用纯文本。通过「属性与引用」导出已保存版，可随附已绑定且可读取的笔记和附件。</p> : null}
     <svg role="img" aria-label="画布位置与连线示意" viewBox={`${minX} ${minY} ${width} ${height}`} style={{ width: "100%", height: 280, border: "1px solid var(--ax-border)" }}>
       {canvas.edges.map(edge => { const from = nodes.get(edge.fromNode)!, to = nodes.get(edge.toNode)!; return <line key={edge.id} x1={from.x + from.width / 2} y1={from.y + from.height / 2} x2={to.x + to.width / 2} y2={to.y + to.height / 2} stroke="currentColor"><title>{edge.id}{typeof edge.label === "string" ? ` · ${edge.label}` : ""}</title></line>; })}
-      {canvas.nodes.map(node => <g key={node.id}><rect x={node.x} y={node.y} width={node.width} height={node.height} fill="var(--ax-bg-inset, transparent)" stroke="currentColor"/><text x={node.x + 4} y={node.y + 16} fill="currentColor" fontSize={14}>{node.id}</text></g>)}
+      {canvas.nodes.map(node => {
+        const image = active?.selection?.nodeId === node.id ? active : undefined;
+        const loaded = image?.url && !image.error;
+        const repeat = loaded && node.backgroundStyle === "repeat";
+        const fail = () => setBackground(previous => previous && previous === image ? {...previous, error:"无法显示固定分组背景。"} : previous);
+        return <g key={node.id}>
+          {repeat ? <defs><pattern id={patternId} x={node.x} y={node.y} width={image?.width} height={image?.height} patternUnits="userSpaceOnUse">
+            <image href={image?.url} width={image?.width} height={image?.height} onError={fail} />
+          </pattern></defs> : null}
+          <rect x={node.x} y={node.y} width={node.width} height={node.height} fill={repeat ? `url(#${patternId})` : "var(--ax-bg-inset, transparent)"} stroke="currentColor" />
+          {loaded && !repeat ? <svg x={node.x} y={node.y} width={node.width} height={node.height} overflow="hidden">
+            <image href={image?.url} width={node.width} height={node.height}
+              preserveAspectRatio={node.backgroundStyle === "ratio" ? "xMidYMid meet" : "xMidYMid slice"} onError={fail} />
+          </svg> : null}
+          <text x={node.x + 4} y={node.y + 16} fill="currentColor" fontSize={14}>{node.id}</text>
+        </g>;
+      })}
     </svg>
-    <p>{canvas.nodes.length} 个节点 · {canvas.edges.length} 条连线；颜色、边端样式和分组背景未在示意图复现。</p>
+    <p>{canvas.nodes.length} 个节点 · {canvas.edges.length} 条连线；颜色和边端样式未在示意图复现。</p>
     <ol>{canvas.nodes.map(node => {
       const target = shown.targets?.get(node.id);
       const openLabel = target?.kind === "document" ? `打开笔记 v${target.version}${target.block_id ? " 的引用块" : ""}` : "打开附件原件";
       return <li key={node.id}><strong>{node.id} · {node.type}</strong>
-      {node.type === "text" ? <pre style={{ whiteSpace: "pre-wrap" }}>{shown.texts?.get(node.id)}</pre> : node.type === "file" ? <p>文件声明：{String(node.file)}{typeof node.subpath === "string" ? node.subpath : ""}{target && onOpenReference ? <button type="button" onClick={() => onOpenReference(target)}>{openLabel}</button> : "（未打开）"}</p> : node.type === "link" ? <p>链接声明：{String(node.url)}（未打开）</p> : <p>分组：{typeof node.label === "string" ? node.label : "未命名"}{typeof node.background === "string" ? `；背景声明：${node.background}（未打开）` : ""}</p>}
+      {node.type === "text" ? <pre style={{ whiteSpace: "pre-wrap" }}>{shown.texts?.get(node.id)}</pre> : node.type === "file" ? <p>文件声明：{String(node.file)}{typeof node.subpath === "string" ? node.subpath : ""}{target && onOpenReference ? <button type="button" onClick={() => onOpenReference(target)}>{openLabel}</button> : "（未打开）"}</p> : node.type === "link" ? <p>链接声明：{String(node.url)}（未打开）</p> : <p>分组：{typeof node.label === "string" ? node.label : "未命名"}{typeof node.background === "string" ? `；背景声明：${node.background}` : ""}
+        {node.type === "group" && typeof node.background === "string" ? target?.kind === "source" ?
+          <button type="button" onClick={() => setSelection({identity,nodeId:node.id,target})}>显示固定分组背景</button> : "（背景未绑定）" : null}
+        {node.type === "group" && selection?.identity === identity && selection.nodeId === node.id ?
+          active?.error ? <span role="alert">{active.error}</span> : <span role="status">{active?.url ? "已读取固定分组背景。" : "正在读取固定分组背景…"}</span> : null}
+      </p>}
     </li>; })}</ol>
     {canvas.edges.length ? <details><summary>连线声明</summary><ul>{canvas.edges.map(edge => <li key={edge.id}>{edge.id}：{edge.fromNode} → {edge.toNode}{typeof edge.label === "string" ? ` · ${edge.label}` : ""}</li>)}</ul></details> : null}
   </section>;

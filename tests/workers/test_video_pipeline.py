@@ -1,4 +1,6 @@
 import importlib.util
+import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,6 +22,10 @@ import pytest
         "asr_processing_partial",
         "default_local",
         "visual_truncated",
+        "sdk_success",
+        "sdk_failure",
+        "sdk_missing_instance",
+        "explicit_http",
     ],
 )
 def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
@@ -33,6 +39,7 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         "caption_for_diagnostics", Path(__file__).resolve().parents[2] / "services/python-workers/vision/worker_caption.py"
     )
     caption_calls = []
+    sdk_calls = []
     source = tmp_path / "video.mp4"
     source.write_bytes(b"video fixture")
     image = tmp_path / "frame.jpg"
@@ -56,6 +63,9 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         "frame_errors": [],
         "loss_receipt": {},
     }
+    if mode == "sdk_missing_instance":
+        decoded["frames"].append({**decoded["frames"][0], "sampling_seek_requested_ms": 100,
+                                  "offset_ms": 100})
     monkeypatch.setattr(worker, "_ffmpeg", lambda: "controlled-ffmpeg")
     monkeypatch.setattr(worker, "_probe_duration", lambda *a: 83081)
     monkeypatch.setattr(worker, "extract", lambda *a, **k: decoded)
@@ -98,6 +108,26 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
             },
         }
 
+    def sdk_node():
+        if mode in {"sdk_success", "sdk_failure", "sdk_missing_instance"}:
+            return Path("controlled-node.exe")
+        assert mode != "explicit_http", "an explicit endpoint must bypass SDK discovery"
+        return None
+
+    def describe_sdk(node, image, sha, caption, timeout_s):
+        sdk_calls.append((node, image, sha, timeout_s))
+        if mode == "sdk_missing_instance":
+            raise caption.CaptionError("model_unavailable", "controlled preflight refusal")
+        if mode == "sdk_failure":
+            raise caption.CaptionError("transport_timeout", "controlled SDK timeout")
+        return {
+            "description": "sampled by SDK",
+            "engine_receipt": {"actual_model": caption.OPENAI_MODEL,
+                               "completion_state": "complete", "protocol": "lmstudio-sdk"},
+        }
+
+    monkeypatch.setattr(worker, "_vision_sdk_node", sdk_node)
+    monkeypatch.setattr(worker, "_describe_sdk_frame", describe_sdk)
     monkeypatch.setattr(worker, "_run_asr", asr)
     monkeypatch.setattr(
         worker,
@@ -116,7 +146,7 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     )
     if mode == "not_configured":
         monkeypatch.setenv("ARCHEAXIS_CAPTION_ENDPOINT", "http://example.invalid/v1")
-    if mode == "default_local":
+    if mode in {"default_local", "sdk_success", "sdk_failure", "sdk_missing_instance"}:
         for key in ["ARCHEAXIS_CAPTION_ENDPOINT", "ARCHEAXIS_CAPTION_MODEL", "ARCHEAXIS_CAPTION_PROTOCOL"]:
             monkeypatch.delenv(key)
     result = worker.extract_job(source, tmp_path, None, "auto", "cpu")
@@ -126,15 +156,38 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     assert result["source_sha256"] == worker._sha256(source)
     assert result["loss_receipt"]["params"]["sampling"]["continuous_coverage"] is False
     assert result["loss_receipt"]["params"]["sampling"]["actual_pts_available"] is (frame_pts is not None)
-    if mode in {"success", "default_local"}:
+    if mode in {"success", "default_local", "explicit_http", "sdk_missing_instance"}:
         assert result["pipeline_state"] == "succeeded"
         item = result["visual_results"][0]
         assert item["frame_sha256"] == sha and item["source_sha256"] == worker._sha256(source)
         assert item["sampling_seek_requested_ms"] == 0
         assert item["actual_pts_ms"] == frame_pts and item["timing_precision"] == timing_precision
         assert item["engine_receipt"]["actual_model"] == "actual-model"
+    elif mode == "sdk_success":
+        assert result["pipeline_state"] == "succeeded"
+        assert result["visual_results"][0]["description"] == "sampled by SDK"
+        assert result["visual_results"][0]["engine_receipt"]["protocol"] == "lmstudio-sdk"
     else:
         assert result["pipeline_state"] == "partial"
+    if mode in {"sdk_success", "sdk_failure"}:
+        assert sdk_calls == [(Path("controlled-node.exe"), image, sha, 60)]
+        assert not caption_calls
+        sampling = result["loss_receipt"]["params"]["sampling"]
+        assert (sampling["visual_timeout_seconds"], sampling["visual_transports"]) == (60, ["lmstudio-sdk"])
+    if mode == "sdk_failure":
+        assert result["visual_results"][0]["caption_error_code"] == "transport_timeout"
+        assert result["stages"]["asr"]["state"] == "succeeded"
+    if mode == "sdk_missing_instance":
+        assert sdk_calls == [(Path("controlled-node.exe"), image, sha, 60)]
+        assert caption_calls == [True, True]
+        first, second = result["visual_results"]
+        assert first["visual_sdk_preflight"] == "model_unavailable"
+        assert "visual_sdk_preflight" not in second
+        assert first["visual_transport"] == second["visual_transport"] == "openai"
+        assert result["loss_receipt"]["params"]["sampling"]["visual_transports"] == ["openai"]
+    if mode == "explicit_http":
+        assert caption_calls == [True] and not sdk_calls
+        assert result["loss_receipt"]["params"]["sampling"]["visual_timeout_seconds"] == 30
     if mode == "asr_processing_partial":
         assert result["stages"]["asr"]["state"] == "partial"
         assert result["stages"]["asr"]["reason"] == "asr_processing_interrupted"
@@ -289,3 +342,73 @@ def test_video_duration_uses_precise_probe_instead_of_rounded_console_duration(t
 
     monkeypatch.setattr(worker.subprocess, "run", run)
     assert worker._probe_duration(str(tmp_path / "ffmpeg.exe"), tmp_path / "source.mp4") == 83046
+
+
+
+@pytest.mark.parametrize(("case", "finish", "error"), [
+    ("stop", "stop", None),
+    ("length", "length", None),
+    ("wrong_model", None, "response_identity_unverified"),
+    ("missing_model", None, "model_unavailable"),
+    ("upload_timeout", None, "transport_timeout"),
+])
+def test_video_sdk_child_uses_exact_bytes_and_returns_only_final_content(tmp_path, monkeypatch, case, finish, error):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is needed for the offline SDK child contract test")
+    root = Path(__file__).resolve().parents[2] / "services/python-workers"
+    spec = importlib.util.spec_from_file_location("video_sdk_child", root / "media/worker_video.py")
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+    caption = worker._load_worker("caption_sdk_child", root / "vision/worker_caption.py")
+
+    media = tmp_path / "workers/media"
+    media.mkdir(parents=True)
+    worker.__file__ = str(media / "worker_video.py")
+    shutil.copyfile(root / "media/lmstudio_video_caption.mjs", media / "lmstudio_video_caption.mjs")
+    sdk = tmp_path / "workers/machine/lmstudio-sdk/node_modules/@lmstudio/sdk"
+    (sdk / "dist").mkdir(parents=True)
+    (sdk / "package.json").write_text('{"name":"@lmstudio/sdk","version":"2.0.0"}', encoding="utf-8")
+    (sdk / "dist/index.mjs").write_text(r"""
+export class LMStudioClient {
+  constructor(config) {
+    if (config.baseUrl !== 'ws://127.0.0.1:1234' || process.env.NODE_OPTIONS)
+      throw Error('wrong endpoint or inherited Node options');
+    const model = 'qwen2.5-vl-7b-instruct';
+    const expected = EXPECTED_PROMPT;
+    const test = CASE;
+    const respond = async (prompt, settings) => {
+      if (settings.maxTokens !== 400 || !settings.signal || prompt[0].content !== expected
+          || prompt[0].images[0] !== 'verified-handle') throw Error('invalid prediction arguments');
+      return {content: 'full with private thinking', nonReasoningContent: 'visible final description',
+        stats: {stopReason: test === 'length' ? 'maxPredictedTokensReached' : 'eosFound'},
+        modelInfo: {identifier: test === 'wrong_model' ? 'not-selected' : model}};
+    };
+    this.llm = {listLoaded: async () => [{identifier: model,
+      modelKey: test === 'missing_model' ? 'other-model-key' : model, respond}]};
+    this.files = {prepareImageBase64: async (name, image) => {
+      if (name !== 'frame.jpg' || Buffer.from(image, 'base64').toString() !== 'exact-frame')
+        throw Error('wrong frame');
+      if (test === 'upload_timeout') await new Promise(() => {});
+      return 'verified-handle';
+    }};
+  }
+}
+""".replace("EXPECTED_PROMPT", json.dumps(caption.PROMPT_TEMPLATE)).replace("CASE", json.dumps(case)),
+        encoding="utf-8")
+    frame = media / "opaque-input.jpg"
+    frame.write_bytes(b"exact-frame")
+    # The explicit bundled subprocess must not accept a parent customization.
+    monkeypatch.setenv("NODE_OPTIONS", "intentionally-invalid-do-not-inherit")
+    args = Path(node), frame, worker._sha256(frame), caption, 1.2 if case == "upload_timeout" else 5
+    if error:
+        with pytest.raises(caption.CaptionError) as caught:
+            worker._describe_sdk_frame(*args)
+        assert caught.value.code == error
+    else:
+        result = worker._describe_sdk_frame(*args)
+        assert result["description"] == "visible final description"
+        receipt = result["engine_receipt"]
+        assert receipt["actual_model"] == caption.OPENAI_MODEL
+        assert receipt["finish_reason"] == finish
+        assert receipt["completion_state"] == ("complete" if finish == "stop" else "partial")

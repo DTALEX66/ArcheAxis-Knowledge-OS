@@ -6,7 +6,8 @@ import { isOpenMaic13Manifest, OPENMAIC_13_ADAPTER, OPENMAIC_13_VERSION, parseOp
 import { documentRequestIdentity } from "./documentRequestIdentity";
 import { confirmedImport } from "./importReceipt";
 import { object, pinnedDocument, sameValue, sha256 } from "./exchangeProof";
-import { slideText, type AnyImportedCourse, type ArchiveSlider, type CourseImportDraft, type ImportedCourse, type ImportedCourseV2 } from "./importedCourse";
+import { slideText, type AnyImportedCourse, type ArchiveNarration, type ArchiveSlider, type CourseImportDraft, type ImportedCourse, type ImportedCourseV2 } from "./importedCourse";
+import type { FixedSlideSource } from "./fixedSlideMedia";
 import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, OPENMAIC_MEDIA_ARCHIVE_ADAPTER,
   OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_POSTER_ARCHIVE_ADAPTER, OPENMAIC_SLIDER_ARCHIVE_ADAPTER, preserveCourseArchive, readCourseArchive, readCourseMediaArchive,
   type CourseArchiveOriginal, type CourseArchivePick, type OpenMaicArchiveAdapter } from "./importedCourseArchive";
@@ -212,16 +213,31 @@ async function reopenStoredCourse(document: DocumentDto): Promise<StoredCourseIm
 }
 
 export type ImportedSliderPosition = SliderProgress & { scene_order: number; html_sha256: string };
+export type ImportedNarrationPosition = {
+  scene_order: number;
+  action_id: string;
+  audio_sha256: string;
+  offset_ms: number;
+};
+type CourseNarration = ArchiveNarration & { audio: FixedSlideSource };
+
+export function courseNarrations(course: AnyImportedCourse): CourseNarration[] {
+  const origin = course.provenance;
+  if (origin.adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER) return origin.archive.narrations;
+  if (origin.adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER) return [{ ...origin.archive.narration, audio: origin.archive.audio }];
+  return [];
+}
 
 /** Position is a separate Core document; course contents and attempts keep their own identities. */
 export class ImportedCoursePosition {
   private version:number|null=null;
   private pending:{editor:ReturnType<ImportedCoursePosition["editor"]>;version:number;sha256?:string}|null=null;
   private savedSliders: ImportedSliderPosition[] = [];
+  private savedNarration: ImportedNarrationPosition | null = null;
 
   private constructor(private binding:Pick<DocumentDto,"document_id"|"version"|"content_sha256">,
     private workspaceId:string,private orders:number[],private title:string,private requestId:string,private documentId:string,
-    private sliders: ArchiveSlider[]) {}
+    private sliders: ArchiveSlider[], private narrations: CourseNarration[]) {}
 
   static async open({document,course}:StoredCourseImport,workspaceId:string) {
     pinnedDocument(document,document.document_id);
@@ -232,10 +248,10 @@ export class ImportedCoursePosition {
     const requestId=`imported_course_position_${await sha256(new TextEncoder().encode(JSON.stringify([workspaceId,binding])))}`;
     const sliders = course.provenance.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? course.provenance.archive.sliders : [];
     return new ImportedCoursePosition(binding,workspaceId,orders,`课程阅读位置 · ${course.title}`,requestId,
-      await documentRequestIdentity(requestId), sliders);
+      await documentRequestIdentity(requestId), sliders, courseNarrations(course));
   }
 
-  private editor(order:number, sliderProgress: readonly ImportedSliderPosition[] = []) {
+  private editor(order:number, sliderProgress: readonly ImportedSliderPosition[], narration: ImportedNarrationPosition | null) {
     if (!this.orders.includes(order)) throw new Error("已保存位置不属于此课程版本。");
     const used = new Set<number>();
     const sliders = sliderProgress.map(progress => {
@@ -246,22 +262,31 @@ export class ImportedCoursePosition {
       const { value, drawn, paused } = progress;
       return { scene_order: slider.order, html_sha256: slider.htmlSha256, value, drawn, paused };
     }).sort((left, right) => left.scene_order - right.scene_order);
+    if (narration) {
+      const segment = this.narrations.find(item => item.order === order && item.actionId === narration.action_id);
+      if (!segment || narration.scene_order !== order || narration.audio_sha256 !== segment.audio.sha256
+        || !Number.isSafeInteger(narration.offset_ms) || narration.offset_ms < 0
+        || narration.offset_ms > Math.floor(segment.durationSeconds * 1000)) throw new Error("讲解进度与固定片段不符。");
+    }
     return {type:"doc",content:[],attrs:{archeaxis_imported_course_position:{
-      schema:this.sliders.length ? "archeaxis.imported-course-position/v2" : "archeaxis.imported-course-position/v1",
+      schema:narration ? "archeaxis.imported-course-position/v3"
+        : this.sliders.length ? "archeaxis.imported-course-position/v2" : "archeaxis.imported-course-position/v1",
       workspace_id:this.workspaceId,course:this.binding,scene_order:order,learning_evidence:"NONE",
       ...(this.sliders.length ? { sliders } : {}),
+      ...(narration ? { narration } : {}),
     }}};
   }
 
   get unresolved(){return this.pending!==null;}
   get sliderProgress(): readonly ImportedSliderPosition[] { return this.savedSliders; }
+  get narrationProgress(): ImportedNarrationPosition | null { return this.savedNarration; }
 
   async read():Promise<number> {
     let document:DocumentDto;
     try { document=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:this.documentId}),this.documentId); }
     catch(error) {
       if (!this.pending && error instanceof ApiError && error.status===404) {
-        this.version=0; this.savedSliders=[]; return this.orders[0];
+        this.version=0; this.savedSliders=[]; this.savedNarration=null; return this.orders[0];
       }
       throw error;
     }
@@ -273,19 +298,28 @@ export class ImportedCoursePosition {
         || typeof drawn !== "number" || typeof paused !== "boolean") throw new Error("已保存实验进度无法核对。");
       return { scene_order, html_sha256, value, drawn, paused };
     }) : [];
-    if (typeof order!=="number" || document.title!==this.title || !sameValue(editor,this.editor(order, sliders))) throw new Error("已保存位置与固定课程或工作区不符。");
+    let narration: ImportedNarrationPosition | null = null;
+    if (record.narration !== undefined) {
+      const { scene_order, action_id, audio_sha256, offset_ms } = object(record.narration);
+      if (typeof scene_order !== "number" || typeof action_id !== "string"
+        || typeof audio_sha256 !== "string" || typeof offset_ms !== "number") throw new Error("已保存讲解进度无法核对。");
+      narration = { scene_order, action_id, audio_sha256, offset_ms };
+    }
+    if (typeof order!=="number" || document.title!==this.title || !sameValue(editor,this.editor(order, sliders, narration))) throw new Error("已保存位置与固定课程或工作区不符。");
     if (this.pending && (document.version!==this.pending.version+1 || !sameValue(editor,this.pending.editor)
       || this.pending.sha256!==undefined && document.content_sha256!==this.pending.sha256)) throw new Error("课程位置保存尚未确认，请核对原记录。");
     this.version=document.version;
     this.pending=null;
     this.savedSliders=sliders;
+    this.savedNarration=narration;
     return order;
   }
 
-  async save(order:number, sliders: readonly ImportedSliderPosition[] = this.savedSliders):Promise<number> {
+  async save(order:number, sliders: readonly ImportedSliderPosition[] = this.savedSliders,
+    narration: ImportedNarrationPosition | null = null):Promise<number> {
     if (this.pending) throw new Error("上次课程位置保存尚未确认，请先重新读取。");
     if(this.version===null)throw new Error("请先读取课程的已保存位置。");
-    const editor=this.editor(order, sliders),version=this.version;
+    const editor=this.editor(order, sliders, narration),version=this.version;
     const pending:NonNullable<ImportedCoursePosition["pending"]>={editor,version};
     this.pending=pending;
     let receipt:DocumentDto;

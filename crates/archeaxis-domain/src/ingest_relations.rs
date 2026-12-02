@@ -97,7 +97,7 @@ fn bound_member(
     revision: &str,
     total: &mut usize,
     origin: bool,
-) -> Result<batches::StoredMember, Error> {
+) -> Result<(batches::StoredMember, Vec<u8>), Error> {
     let member = batches::executable_member(conn, batch, ordinal).map_err(batch_error)?;
     if member.source_id.as_deref() != Some(source) || member.revision.as_deref() != Some(revision) {
         return Err(Error::Invalid(
@@ -149,7 +149,7 @@ fn bound_member(
             }
         }
     }
-    Ok(member)
+    Ok((member, bytes))
 }
 fn bound_document(
     conn: &Connection,
@@ -174,9 +174,10 @@ fn bound_document(
     Ok(doc)
 }
 
-struct CanvasFileNode {
+struct CanvasResourceNode {
     id: String,
     has_subpath: bool,
+    background: bool,
 }
 
 pub(crate) fn canvas_fragment(subpath: &str) -> Option<(&str, bool)> {
@@ -316,7 +317,7 @@ pub fn apply(
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     batches::guard(&tx, &input.workspace_id, &input.restore_epoch).map_err(batch_error)?;
     let mut total = 0;
-    let member = bound_member(
+    let (member, _) = bound_member(
         &tx,
         batch,
         ordinal,
@@ -347,24 +348,38 @@ pub fn apply(
     )?;
     let bytes =
         archeaxis_store_sqlite::raw_objects::read_bounded(&tx, &input.source_revision, 256 * 1024)?;
-    let links: Vec<(vault::Link, Option<CanvasFileNode>)> = if canvas {
+    let links: Vec<(vault::Link, Option<CanvasResourceNode>)> = if canvas {
         let original =
             serde_json::from_slice(bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&bytes))
                 .map_err(|_| Error::Invalid("original Canvas must be JSON"))?;
         let canvas = canvas_export::rebuild(original, &current["editor_json"])?;
-        canvas["nodes"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|node| node["type"] == "file")
+        let nodes = canvas["nodes"].as_array().unwrap();
+        // Keep existing file-node ordinals stable for explicit fragment mappings.
+        let files = nodes.iter().filter(|node| node["type"] == "file");
+        let background_budget = 256usize.saturating_sub(files.clone().count());
+        files
+            .chain(
+                nodes
+                    .iter()
+                    .filter(|node| {
+                        node["type"] == "group"
+                            && node["background"]
+                                .as_str()
+                                .is_some_and(canvas_export::canvas_background_path)
+                    })
+                    .take(background_budget),
+            )
             .map(|node| {
-                // rebuild validated the complete structure and every file and ID.
+                // rebuild validated resource paths as strings, and every node ID.
+                let background = node["type"] == "group";
                 let id = node["id"].as_str().unwrap();
                 if id.len() > 1024 {
                     return Err(Error::Invalid("Canvas node ID exceeds receipt budget"));
                 }
-                let target = node["file"].as_str().unwrap();
-                let subpath = node["subpath"].as_str();
+                let target = node[if background { "background" } else { "file" }]
+                    .as_str()
+                    .unwrap();
+                let subpath = (!background).then(|| node["subpath"].as_str()).flatten();
                 if subpath.is_some_and(|value| value.len() > 1024) {
                     return Err(Error::Invalid("Canvas subpath exceeds receipt budget"));
                 }
@@ -382,9 +397,10 @@ pub fn apply(
                         fragment_is_block: fragment.is_some_and(|(_, is_block)| is_block),
                         syntax: "canvas_file",
                     },
-                    Some(CanvasFileNode {
+                    Some(CanvasResourceNode {
                         id: id.to_owned(),
                         has_subpath: subpath.is_some(),
+                        background,
                     }),
                 ))
             })
@@ -402,7 +418,7 @@ pub fn apply(
         if targets.contains_key(&target.ordinal) {
             return Err(Error::Invalid("duplicate target ordinal"));
         }
-        let m = bound_member(
+        let (m, raw) = bound_member(
             &tx,
             batch,
             target.ordinal,
@@ -414,7 +430,8 @@ pub fn apply(
         if let Some(binding) = &target.document {
             bound_document(&tx, binding, &target.source_id, &target.source_revision)?;
         }
-        targets.insert(target.ordinal, (target, m));
+        let supported_background = canvas && canvas_export::supported_canvas_background(&raw);
+        targets.insert(target.ordinal, (target, m, supported_background));
     }
     let paths = {
         let mut stmt = tx.prepare("SELECT ordinal,relative_path FROM ingest_batch_members WHERE batch_id=?1 ORDER BY ordinal")?;
@@ -452,7 +469,7 @@ pub fn apply(
                 "fragment mapping target differs from original link",
             ));
         }
-        let (target, target_member) = targets
+        let (target, target_member, _) = targets
             .get(&resolved)
             .ok_or(Error::Invalid("fragment target binding required"))?;
         if !note(&target_member.path) || target_member.byte_length > 256 * 1024 {
@@ -520,6 +537,7 @@ pub fn apply(
             }
         };
         report["target_ordinal"] = json!(target_ordinal);
+        let background = canvas_node.as_ref().is_some_and(|node| node.background);
         let has_fragment =
             link.fragment.is_some() || canvas_node.as_ref().is_some_and(|node| node.has_subpath);
         if has_fragment && !fragments.contains_key(&index) {
@@ -527,11 +545,17 @@ pub fn apply(
             reports.push(report);
             continue;
         }
-        let Some((target, target_member)) = targets.get(&target_ordinal) else {
+        let Some((target, target_member, supported_background)) = targets.get(&target_ordinal)
+        else {
             report["reason"] = json!("target_binding_required");
             reports.push(report);
             continue;
         };
+        if background && !supported_background {
+            report["reason"] = json!("unsafe_or_unsupported_target");
+            reports.push(report);
+            continue;
+        }
         let reference = if let Some(reference) = fragments.get(&index) {
             reference.clone()
         } else if note(&target_member.path) {
@@ -555,7 +579,8 @@ pub fn apply(
             // A saved Canvas reader can reconstruct this key from the immutable original.
             let identity = serde_json::to_vec(&(&input.source_revision, &node.id))
                 .map_err(|_| Error::Invalid("invalid Canvas node identity"))?;
-            format!("canvas_file_{}", digest(&identity))
+            let kind = if background { "background" } else { "file" };
+            format!("canvas_{kind}_{}", digest(&identity))
         } else {
             format!(
                 "ingest_{}",
@@ -574,7 +599,9 @@ pub fn apply(
         let label = format!(
             "Original CAS {} · {}{}{}{}",
             input.source_revision,
-            if canvas {
+            if background {
+                "Canvas background: "
+            } else if canvas {
                 "Canvas file: "
             } else if link.embed {
                 "embed: "

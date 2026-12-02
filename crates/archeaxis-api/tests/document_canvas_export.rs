@@ -254,3 +254,99 @@ async fn canvas_export_refuses_ambiguous_editor_without_blocking_ordinary_save_o
         400
     );
 }
+
+#[tokio::test]
+async fn pinned_group_background_and_file_node_share_one_exact_canvas_export() {
+    use sha2::{Digest, Sha256};
+    let directory = tempfile::tempdir().unwrap();
+    let db = directory.path().join("group-background.sqlite");
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    let (_, scope) = call(&app, "GET", "/api/v1/ingest-batches", Value::Null).await;
+    let mut original = canvas();
+    original["nodes"][1]["background"] = json!("assets/pixel.png");
+    original["nodes"][3]["file"] = json!("assets/pixel.png");
+    original["nodes"][3]
+        .as_object_mut()
+        .unwrap()
+        .remove("subpath");
+    original["nodes"].as_array_mut().unwrap().push(json!({
+        "id":"missing","type":"group","x":0,"y":610,"width":100,"height":100,
+        "background":"assets/missing.png","backgroundStyle":"repeat"
+    }));
+    let raw = serde_json::to_vec(&original).unwrap();
+    let png = base64::engine::general_purpose::STANDARD
+        .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jMioAAAAASUVORK5CYII=")
+        .unwrap();
+    let inputs = [("book.canvas", raw), ("assets/pixel.png", png)];
+    let members: Vec<_> = inputs.iter().enumerate().map(|(i,(path,bytes))|
+        json!({"ordinal":i,"relative_path":path,"byte_length":bytes.len(),"disposition":"pending"})).collect();
+    let batch = "/api/v1/ingest-batches/canvas-background";
+    let (status, _) = call(&app,"POST","/api/v1/ingest-batches",json!({
+        "workspace_id":scope["workspace_id"],"restore_epoch":scope["restore_epoch"],
+        "batch_id":"canvas-background","folder_label":"Canvas group test","expected_members":2,"members":members
+    })).await;
+    assert_eq!(status, 200);
+    let mut sources = Vec::new();
+    for (i, (_, bytes)) in inputs.iter().enumerate() {
+        let (status,source) = call(&app,"POST",&format!("{batch}/imports"),json!({
+            "workspace_id":scope["workspace_id"],"restore_epoch":scope["restore_epoch"],"ordinal":i,
+            "expected_sha256":format!("{:x}",Sha256::digest(bytes)),
+            "content_base64":base64::engine::general_purpose::STANDARD.encode(bytes)
+        })).await;
+        assert_eq!(status, 202, "{source}");
+        sources.push(source);
+    }
+    let (status, doc) = call(
+        &app,
+        "POST",
+        "/api/v1/documents",
+        json!({
+            "source_id":sources[0]["source_id"],"source_revision":sources[0]["sha256"],
+            "title":"Canvas background","editor_json":editor("原第一段🙂","原第二段")
+        }),
+    )
+    .await;
+    assert_eq!(status, 201, "{doc}");
+    let route = format!("/api/v1/documents/{}", doc["document_id"].as_str().unwrap());
+    let (status,bound) = call(&app,"POST",&format!("{batch}/members/0/relations"),json!({
+        "workspace_id":scope["workspace_id"],"restore_epoch":scope["restore_epoch"],
+        "source_id":sources[0]["source_id"],"source_revision":sources[0]["sha256"],
+        "document_id":doc["document_id"],"expected_version":1,"content_sha256":doc["content_sha256"],
+        "targets":[{"ordinal":1,"source_id":sources[1]["source_id"],"source_revision":sources[1]["sha256"]}]
+    })).await;
+    assert_eq!(status, 200, "{bound}");
+    assert_eq!(bound["added_relations"], 2);
+    assert_eq!(bound["links"][0]["canvas_node_id"], "file");
+    assert_eq!(bound["links"][1]["canvas_node_id"], "group");
+    assert!(
+        bound["links"][1]["relation_id"]
+            .as_str()
+            .unwrap()
+            .starts_with("canvas_background_")
+    );
+    assert_eq!(bound["links"][2]["reason"], "missing_target");
+    drop(app);
+
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    let path = format!("{route}/export?format=canvas&include_bound_files=true");
+    let (status, output) = call(&app, "GET", &path, Value::Null).await;
+    assert_eq!(status, 200, "{output}");
+    assert_eq!(output["version"], 2);
+    assert_eq!(exported_canvas(&output), original);
+    assert_eq!(
+        output["resources"],
+        json!([{"path":"assets/pixel.png",
+        "content_base64":base64::engine::general_purpose::STANDARD.encode(&inputs[1].1)}])
+    );
+    let manifest: Value =
+        serde_json::from_str(output["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(manifest["bound_dependencies"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        manifest["bound_dependencies"][0]["sha256"],
+        sources[1]["sha256"]
+    );
+    assert_eq!(
+        manifest["dependency_omissions"],
+        json!([{"node_id":"missing","path":"assets/missing.png","reason":"group_background_not_bound"}])
+    );
+}

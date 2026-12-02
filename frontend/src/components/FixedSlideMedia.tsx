@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { readFixedNarration, readFixedSlideMedia, readFixedSlidePoster, type FixedSlideSource, type NarrationMime, type SavedSlideMedia } from "../presentation/fixedSlideMedia";
 
 function useFixedSlideBlob<T>(media: T | undefined, read: (item: T, signal: AbortSignal) => Promise<Blob>) {
@@ -88,10 +88,13 @@ export function FixedVideoPlayer({ media, playback, renderSlide }: {
   </>;
 }
 
-export function FixedNarrationPlayer({ source, text, mime = "audio/wav" }: { source: FixedSlideSource; text: string; mime?: NarrationMime }) {
+export function FixedNarrationPlayer({ source, text, mime = "audio/wav", resumeAtMs = 0, playerRef }: {
+  source: FixedSlideSource; text: string; mime?: NarrationMime; resumeAtMs?: number; playerRef?: RefObject<HTMLAudioElement>;
+}) {
   const read = useCallback((item: FixedSlideSource, signal: AbortSignal) => readFixedNarration(item, signal, mime), [mime]);
   const { preview, unavailable } = useFixedSlideBlob(source, read);
-  const sound = useRef<HTMLAudioElement>(null);
+  const localSound = useRef<HTMLAudioElement>(null);
+  const sound = playerRef ?? localSound;
   const [finished, setFinished] = useState(false);
   useEffect(() => {
     const playback = sound.current;
@@ -99,10 +102,14 @@ export function FixedNarrationPlayer({ source, text, mime = "audio/wav" }: { sou
     const cleanup = () => { pause(); playback?.removeAttribute("src"); };
     window.addEventListener("pagehide", pause);
     return () => { window.removeEventListener("pagehide", pause); cleanup(); };
-  }, [preview]);
+  }, [preview, sound]);
   return <section aria-label="固定课堂讲解">
     <p>{text}</p>
     {preview ? <audio ref={sound} controls src={preview.url} preload="metadata" aria-label="课件中的本地讲解语音"
+      onLoadedMetadata={event => {
+        const player = event.currentTarget;
+        if (resumeAtMs > 0 && Number.isFinite(player.duration)) player.currentTime = Math.min(resumeAtMs / 1000, player.duration);
+      }}
       onPlay={() => setFinished(false)} onError={unavailable}
       onEnded={event => { if (event.currentTarget.ended) setFinished(true); }} /> :
       <p role="status">{preview === null ? "本地讲解语音不可用，仍可阅读文字。" : "正在核对本地讲解语音…"}</p>}

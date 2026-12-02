@@ -1,11 +1,11 @@
 import { OPENMAIC_NARRATION_ARCHIVE_ADAPTER, readCourseMediaArchive } from "../presentation/importedCourseArchive";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { parseOpenMaicNarrationArchive } from "../adapters/openmaicCourseV2";
 import { ApiError } from "../api/client";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { prepareCourseArchive } from "../presentation/importedCourseArchive";
-import { saveCourseArchive, reopenCourseImport } from "../presentation/importedCourseStorage";
+import { ImportedCoursePosition, saveCourseArchive, reopenCourseImport } from "../presentation/importedCourseStorage";
 import { ImportedCoursePanel } from "../components/ImportedCoursePanel";
 import { FixedNarrationPlayer } from "../components/FixedSlideMedia";
 import { sha256 } from "../presentation/exchangeProof";
@@ -13,7 +13,11 @@ import { fixedWavDuration, readFixedNarration } from "../presentation/fixedSlide
 import { openMaic13Fixture } from "../test/fixtures/openmaicV2";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
+const working = vi.hoisted(() => ({ enabled: false, server: { workspace_id: "workspace_1", restore_epoch: "initial", recovery_requires_confirmation: false } }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
+vi.mock("../presentation/useCoreWorkingState", () => ({
+  useOptionalCoreWorkingState: () => working.enabled ? { status: "ready", server: working.server } : undefined,
+}));
 
 const path = "audio/audio-1.wav";
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
@@ -37,6 +41,7 @@ function wav() {
 
 afterEach(() => {
   bridge.call.mockReset();
+  working.enabled = false;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -191,6 +196,7 @@ it.each(["different scenes", "same scene"])("saves and cold-reopens %s narration
     members: ["manifest.json", "audio/", path, second, "media/", "media/asset-1.png"].map(name => ({ name })) } } });
   const lossSha = await sha256(new TextEncoder().encode(loss));
   let document: Record<string, unknown> | undefined;
+  let positionDocument: { document_id: string; title: string; editor_json: unknown; version: number; content_sha256: string; text_projection: string; blocks: unknown[] } | undefined;
   bridge.call.mockImplementation(async (op, request) => {
     if (op === "source_import") return { source_id: "src_zip", sha256: files[0].sha256, duplicate: false };
     if (op === "source_original") return files.find(file => file.source_id === request.source_id);
@@ -202,14 +208,35 @@ it.each(["different scenes", "same scene"])("saves and cold-reopens %s narration
         version: 1, content_sha256: "a".repeat(64), text_projection: "slides", blocks: [] };
       return structuredClone(document);
     }
+    if (op === "document_draft" && positionDocument && positionDocument.document_id === request.document_id) {
+      expect(request.body.expected_version).toBe(positionDocument.version);
+      positionDocument = { ...positionDocument, version: positionDocument.version + 1,
+        content_sha256: "c".repeat(64), editor_json: request.body.editor_json };
+      return structuredClone(positionDocument);
+    }
     if (op === "document_get") {
       if (document?.document_id === request.document_id) return structuredClone(document);
+      if (positionDocument?.document_id === request.document_id) return structuredClone(positionDocument);
       throw new ApiError(404, "missing");
     }
     if (op === "documents_list") return { documents: [document], next_cursor: null };
     throw new Error("unexpected operation: " + op);
   });
   const saved = await saveCourseArchive(await prepareCourseArchive(zip, "Mixed.maic.zip"));
+  if (sameScene) {
+    const { document_id, version, content_sha256 } = saved.document;
+    const binding = { document_id, version, content_sha256 };
+    const requestId = `imported_course_position_${await sha256(encode([working.server.workspace_id, binding]))}`;
+    positionDocument = {
+      document_id: await documentRequestIdentity(requestId), version: 1, content_sha256: "b".repeat(64),
+      title: `课程阅读位置 · ${saved.course.title}`, text_projection: "", blocks: [],
+      editor_json: { type: "doc", content: [], attrs: { archeaxis_imported_course_position: {
+        schema: "archeaxis.imported-course-position/v1", workspace_id: working.server.workspace_id, course: binding,
+        scene_order: 2, learning_evidence: "NONE",
+      } } },
+    };
+    working.enabled = true;
+  }
   expect(saved.course.provenance).toMatchObject({ adapter: "openmaic-1.3.0-archive/v6", archive:{narrations:[
     {order: sameScene ? later.order : intro.order, actionId:"speech-1", memberPath:path, audio:{source_id:"src_audio",sha256:files[3].sha256}},
     {order: 2, actionId:"speech-2", memberPath:second, audio:{source_id:"src_audio2",sha256:files[4].sha256}},
@@ -218,16 +245,15 @@ it.each(["different scenes", "same scene"])("saves and cold-reopens %s narration
   expect(editor).toContain(firstText);
   expect(editor).toContain(nextText);
   expect((await reopenCourseImport(saved.document.document_id)).course).toEqual(saved.course);
-  const revokeObjectURL = vi.fn(), createObjectURL = vi.fn().mockReturnValueOnce("blob:first").mockReturnValueOnce("blob:second");
+  const revokeObjectURL = vi.fn(), createObjectURL = vi.fn().mockReturnValueOnce("blob:first").mockReturnValue("blob:second");
   vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
   const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
   const player = render(<ImportedCoursePanel />);
   fireEvent.click(screen.getByRole("button",{name:"浏览已保存文档"}));
   fireEvent.click(await screen.findByRole("button",{name:/打开 外部课程候选/}));
   if (sameScene) {
-    await screen.findByRole("button",{name:"下一节"});
-    expect(screen.queryByLabelText("课件中的本地讲解语音")).toBeNull();
-    fireEvent.click(screen.getByRole("button",{name:"下一节"}));
+    await waitFor(() => expect(screen.getByRole("button", { name: "保存课程位置" })).toBeEnabled());
+    expect(screen.getByLabelText("讲解片段")).toHaveValue("0");
   }
   const first = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
   expect(first).toHaveAttribute("src","blob:first");
@@ -245,5 +271,37 @@ it.each(["different scenes", "same scene"])("saves and cold-reopens %s narration
   expect(revokeObjectURL).toHaveBeenCalledWith("blob:first");
   expect(play).not.toHaveBeenCalled();
   expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+  if (sameScene) {
+    Object.defineProperties(other, { readyState: { value: HTMLMediaElement.HAVE_METADATA }, duration: { value: 1 } });
+    other.currentTime = .625;
+    fireEvent.click(screen.getByRole("button", { name: "保存课程位置" }));
+    expect(await screen.findByText("课程位置已保存并读回。")).toBeVisible();
+    const recorded = { scene_order: 2, action_id: "speech-2", audio_sha256: files[4].sha256, offset_ms: 625 };
+    expect(positionDocument?.editor_json).toMatchObject({ attrs: { archeaxis_imported_course_position: {
+      schema: "archeaxis.imported-course-position/v3", learning_evidence: "NONE", narration: recorded,
+    } } });
+    player.unmount();
+    const reopened = render(<ImportedCoursePanel />);
+    fireEvent.click(screen.getByRole("button", { name: "浏览已保存文档" }));
+    fireEvent.click(await screen.findByRole("button", { name: /打开 外部课程候选/ }));
+    const cold = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
+    expect(screen.getByText(nextText)).toBeVisible();
+    expect(screen.getByLabelText("讲解片段")).toHaveValue("1");
+    expect(cold.currentTime).toBe(0);
+    Object.defineProperty(cold, "duration", { value: 1 });
+    fireEvent.loadedMetadata(cold);
+    expect(cold.currentTime).toBe(.625);
+    expect(cold.paused).toBe(true);
+    expect(play).not.toHaveBeenCalled();
+    expect(bridge.call.mock.calls.filter(([op]) => op === "document_draft")).toHaveLength(1);
+    reopened.unmount();
+    const position = await ImportedCoursePosition.open(saved, working.server.workspace_id);
+    expect(await position.read()).toBe(2);
+    expect(position.narrationProgress).toEqual(recorded);
+    await expect(position.save(2, [], { ...recorded, audio_sha256: "e".repeat(64) })).rejects.toThrow("固定片段");
+    await expect(position.save(2, [], { ...recorded, offset_ms: 1001 })).rejects.toThrow("固定片段");
+    expect(bridge.call.mock.calls.filter(([op]) => op === "document_draft")).toHaveLength(1);
+    return;
+  }
   player.unmount();
 });

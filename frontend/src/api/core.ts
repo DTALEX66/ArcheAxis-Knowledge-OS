@@ -170,6 +170,18 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
         throw error;
       }
     }
+    if (operation === "learning_deeptutor_question_turn" && response.status === 409
+      && refusal?.code === "DEEPTUTOR_QUESTION_TURN" && refusal.reason === "question_turn_capability_disabled"
+      && refusal.retryable === false && refusal.prior_execution === "NOT_ADMITTED"
+      && typeof refusal.request_id === "string"
+      && refusal.request_id === (payload.body as {create_request_id?: string}).create_request_id) {
+      const invocation = refusal.current_invocation as Record<string, unknown> | undefined;
+      if (invocation?.worker_invoked === false && invocation.model_invoked === false) {
+        const error = new ApiError(409, "DeepTutor 出题已停用。本次未启动，可在资源管理启用后再生成。");
+        error.deeptutorReason = "question_turn_capability_disabled";
+        throw error;
+      }
+    }
     if (["learning_deeptutor_question_turn", "learning_deeptutor_question_turn_status", "learning_deeptutor_question_turn_cancel"].includes(operation)
       && response.status === 409 && refusal?.code === "DEEPTUTOR_QUESTION_TURN" && refusal.retryable === false
       && refusal.prior_execution === "UNVERIFIED") {

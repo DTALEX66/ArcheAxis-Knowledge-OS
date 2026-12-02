@@ -35,6 +35,15 @@ export interface TranscriptionProof {
   sourceId: string; revision: string; jobId: string; attempt: number; resultSha256: string;
   durationMs: number; cueToleranceMs: number; cues: Array<{ start_ms: number; end_ms: number; text: string }>; pipeline?: Record<string,unknown>;
 }
+
+function verifiedFrameTime(item: Record<string, unknown>, proof: TranscriptionProof): number | undefined {
+  const time = item.actual_pts_ms;
+  if (item.timing_precision !== "container_pts" || item.source_sha256 !== proof.revision
+    || typeof item.frame_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(item.frame_sha256)
+    || typeof time !== "number" || !Number.isSafeInteger(time) || time < 0 || time >= proof.durationMs) return;
+  return time / 1000;
+}
+
 export async function utf8Sha256(text: string): Promise<string> {
   const bytes = new TextEncoder().encode(text);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
@@ -101,7 +110,26 @@ export function TranscriptionCues({proof,onTimeSeek,onAnchor}:{proof:Transcripti
         :<span>{outside?"结束时间超出媒体时长，无法建立固定时间引用。":"媒体时长未确认，暂无法建立固定时间引用。"}</span>}</td></tr>;})}</tbody></table>{proof.cues.length>30?<nav aria-label="转写时间段分页"><button disabled={page===0} onClick={()=>setPage(value=>value-1)}>上一组时间段</button><span>{page+1} / {Math.ceil(proof.cues.length/30)}</span><button disabled={(page+1)*30>=proof.cues.length} onClick={()=>setPage(value=>value+1)}>下一组时间段</button></nav>:null}</>:<p>没有通过时间范围校验的语音片段；原始文本与无法定位记录仍在损失回执，不能据此判断没有语音。</p>}
     {proof.pipeline?<section aria-label={Array.isArray(proof.pipeline.visual_results)?"独立视频帧识别结果":"转写定位状态"}>
       <p>处理状态：{processingStateLabel(proof.pipeline.pipeline_state??proof.pipeline.processing_status??proof.pipeline.alignment_status)}；未定位片段：{Array.isArray(proof.pipeline.alignment_issues)?proof.pipeline.alignment_issues.length:0}。</p>
-      {Array.isArray(proof.pipeline.visual_results)?<><p>抽样帧描述与语音原文独立；请求时间近似，未覆盖区间没有视觉分析，不代表连续视频理解。</p><ul>{proof.pipeline.visual_results.map((entry:unknown,index:number)=>{const item=entry&&typeof entry==="object"?entry as Record<string,unknown>:{};return <li key={index}><p>帧 {index+1}：{processingStateLabel(item.state)}；请求时间 {typeof item.sampling_seek_requested_ms==="number"&&Number.isFinite(item.sampling_seek_requested_ms)?(Number(item.sampling_seek_requested_ms)/1000).toFixed(3):"未知"} 秒（近似）。</p>{typeof item.description==="string"?<p>{item.description}</p>:null}{item.state!=="succeeded"?<p>疑点：{frameReasonLabel(item)}；可用语音原文仍保留。</p>:<p>模型描述仍需语义核验。</p>}</li>;})}</ul></>:null}
+      {Array.isArray(proof.pipeline.visual_results) ? <>
+        <p>抽样帧描述与语音原文独立；未抽样区间没有视觉分析。</p>
+        <ul>{proof.pipeline.visual_results.map((entry: unknown, index: number) => {
+          const item = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
+          const frameTime = hasDuration ? verifiedFrameTime(item, proof) : undefined;
+          const requested = item.sampling_seek_requested_ms;
+          return <li key={index}>
+            <p>帧 {index + 1}：{processingStateLabel(item.state)}。{frameTime !== undefined
+              ? `实际帧时间 ${frameTime.toFixed(3)} 秒。`
+              : typeof requested === "number" && Number.isFinite(requested)
+                ? `请求时间 ${(requested / 1000).toFixed(3)} 秒（近似）。`
+                : "帧时间未知。"}</p>
+            {onTimeSeek && frameTime !== undefined
+              ? <button onClick={() => onTimeSeek(frameTime)}>定位到第 {index + 1} 帧</button> : null}
+            {typeof item.description === "string" ? <p>{item.description}</p> : null}
+            {item.state !== "succeeded" ? <p>疑点：{frameReasonLabel(item)}；可用语音原文仍保留。</p>
+              : <p>模型描述仍需语义核验。</p>}
+          </li>;
+        })}</ul>
+      </> : null}
       {Array.isArray(proof.pipeline.alignment_issues)&&proof.pipeline.alignment_issues.length?<p>原始转写含无法定位的片段；正文没有截断，不提供这些片段的时间引用。</p>:null}
       <RawReceiptButton label="阶段与原始定位记录" payload={{state:proof.pipeline.pipeline_state,processing_status:proof.pipeline.processing_status,alignment_status:proof.pipeline.alignment_status,stages:proof.pipeline.stages,processing_error:proof.pipeline.processing_error,alignment_issues:proof.pipeline.alignment_issues,visual_results:proof.pipeline.visual_results}} />
     </section>:null}

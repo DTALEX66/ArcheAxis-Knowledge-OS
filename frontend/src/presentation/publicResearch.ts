@@ -3,7 +3,7 @@ import { coreCommand } from "../api/core";
 import { assertCoreDto, type PublicResearchRequest, type PublicResearchTarget, type PublicResearchReceiptDto, type PublicResearchJournalDto, type PublicResearchCancelDto, type PublicResearchSelectionDto, type PublicResearchHitDto } from "../api/generated/core-contract";
 import { assertUiWorkingState, type UiWorkingStateRead } from "../api/generated/ui-working-state-contract";
 import type { PublicResearchCommunitySite, PublicResearchFamily, PublicResearchSnapshot } from "../components/PublicResearchPanel";
-import { captureEvidenceComparisons, type ComparisonChoice, type EvidenceComparison } from "./publicEvidenceComparison";
+import { captureEvidenceComparisons, evidenceHash, type ComparisonChoice, type EvidenceComparison } from "./publicEvidenceComparison";
 
 type Phase="idle"|"loading"|"read"|"failed"|"cancelled";
 type State={phase:Phase;target:PublicResearchTarget|null;frozen:PublicResearchRequest|null;receipt:PublicResearchReceiptDto|null;journal:PublicResearchReceiptDto[];message:string;acting:boolean};
@@ -14,7 +14,7 @@ function boundReceipt(value:unknown,target:PublicResearchTarget,frozen:PublicRes
 
 // Every asynchronous continuation belongs to one view generation. Core owns the
 // durable journal; mounting, page switches and cancellation never retry a query.
-export function usePublicResearch(owner:string,onMaterialize:(selection:PublicResearchSelectionDto)=>boolean,onCompare?:(bindings:readonly EvidenceComparison[])=>boolean){
+export function usePublicResearch(owner:string,onMaterialize:(selection:PublicResearchSelectionDto,identity:string)=>boolean|"already-present",onCompare?:(bindings:readonly EvidenceComparison[])=>boolean){
  const store=useRef(new Map<string,State>()),current=useRef(owner),generation=useRef(0),alive=useRef(true),callback=useRef(onMaterialize),comparisonCallback=useRef(onCompare);
  const [,redraw]=useState(0);callback.current=onMaterialize;comparisonCallback.current=onCompare;
  if(current.current!==owner){
@@ -55,8 +55,18 @@ export function usePublicResearch(owner:string,onMaterialize:(selection:PublicRe
    const raw=matches[0].channel.raw_source;
    if(result.request_id!==target.request_id||result.family!==hit.family||result.hit_id!==hit.id||result.representation!==hit.representation||result.truncated!==hit.truncated||!raw||result.raw_reference.source_id!==raw.source_id||result.raw_reference.sha256!==raw.sha256)throw Error("selection identity");
    if(!valid(run))return;
+   const {reference,raw_reference}=result;
+   const materialIdentity=await evidenceHash(new TextEncoder().encode(JSON.stringify([
+    result.request_id,result.family,result.hit_id,reference.source_id,reference.sha256,
+    raw_reference.source_id,raw_reference.sha256,
+   ])));
+   if(!valid(run))return;
    const beforeAppend=await scope();if(beforeAppend.workspace_id!==identity.workspace_id||beforeAppend.restore_epoch!==identity.restore_epoch)throw Error("draft scope changed");
-   if(valid(run))update({message:callback.current(result)?"已将派生快照与原始 API 加入材料草稿；未核验，仍需保存。":"固定快照已保全，材料草稿未改变；请处理保存限制后显式再加入。"});
+   if(!valid(run))return;
+   const kept=callback.current(result,materialIdentity);
+   update({message:kept==="already-present"?"这条公开结果的固定快照和原始 API 已在研究材料中。"
+    :kept?"已将派生快照与原始 API 加入材料草稿；未核验，仍需保存。"
+    :"固定快照已保全，材料草稿未改变；请处理保存限制后显式再加入。"});
   }catch{if(valid(run))update({message:"固定材料加入未确认；输入与已取得结果保留，没有自动重试。"});}finally{if(valid(run))update({acting:false});}
  }
  async function compare(choices:readonly ComparisonChoice[]):Promise<boolean>{

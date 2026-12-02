@@ -56,7 +56,7 @@ async function transport(operation:string,payload:any={}) {
   if(operation==="learning_deeptutor_teaching_feedback") {
     const id=`doc_req_${await hash(`deeptutor_teaching_feedback_${await hash(body.create_request_id)}`)}`;
     const frame={schema:"archeaxis.deeptutor-teaching-feedback/v1",request_id:body.create_request_id,session_id:body.session_id,turn_id:body.turn_id,profile:{},current_message:body.current_message,objective_ids:body.objective_ids,focus_objective_id:body.focus_objective_id,updates:body.updates,include_history:body.include_history};
-    const result=doc(id,{type:"doc",content:[],attrs:{archeaxis_deeptutor_teaching_feedback_candidate:{schema:"archeaxis.deeptutor-teaching-feedback-document/v1",create_request_id:body.create_request_id,generation_request_sha256:await requestHash(body),request_frame:JSON.stringify(frame)+"\n",profile_source:body.profile,guidance:{teaching_observations:{practice_objective:{text:body.current_message}}}}}});documents.set(id,result);return {document:json(result)};
+    const result=doc(id,{type:"doc",content:[],attrs:{archeaxis_deeptutor_teaching_feedback_candidate:{schema:"archeaxis.deeptutor-teaching-feedback-document/v1",create_request_id:body.create_request_id,session_id:body.session_id,generation_request_sha256:await requestHash(body),request_frame:JSON.stringify(frame)+"\n",profile_source:body.profile,guidance:{teaching_observations:{practice_objective:{text:body.current_message}}}}}});documents.set(id,result);return {document:json(result)};
   }
   throw new Error("Unexpected operation "+operation);
 }
@@ -73,6 +73,78 @@ beforeEach(()=>{
 async function journal(){const session=new DeepTutorJourneySession(snapshot(material),scope,mock.call);await session.load();await session.save();return session;}
 
 describe("new material teaching UI recovery boundaries",()=>{
+  it("binds confirmed feedback to the selected existing item and opens that pinned review on request",async()=>{
+    const relatedMaterial={...material,editor_json:{type:"doc",content:[],attrs:{archeaxis_relations:{
+      schema:"archeaxis.relations/v1",relations:[{id:"material_review",kind:"related",target:{kind:"knowledge",knowledge_id:"knowledge_existing"}}],
+    }}}};
+    documents.set(material.document_id,relatedMaterial);
+    const saved=await journal();
+    saved.value.purpose="核对这份资料对应的原有证据。";
+    await saved.act("import_practice","",{source_id:guideSource.source_id,sha256:guideSource.source_revision,format:"json",row:1});
+    await saved.act("material_grant","明确授权材料用于练习");
+    await saved.act("question_grant","明确授权导入题目用于评分");
+    await saved.act("activity");
+    await saved.act("start");
+    saved.value.answer="A,B";
+    await saved.act("grade");
+    const item={item_key:"existing_review",display_title:"既有证据复习",next_review:null};
+    const assessment={item_key:item.item_key,assessment_id:"assessment_existing",knowledge_id:"knowledge_existing",
+      knowledge_version:"knowledge_existing",source_id:null,anchor_id:null,question:"此前保存的复习题？",content:"此前保存的参考正文"};
+    let currentKnowledge=true;
+    mock.call.mockImplementation(async(operation,payload:any={})=>{
+      if(operation==="ui_state_read"){events.push(operation);return mock.working.server;}
+      if(operation==="learning_items"){events.push(operation);return {count:2,items:[item,{item_key:"other_review",display_title:"另一个既有条目",next_review:null}]};}
+      if(operation==="assessment_get"){events.push(operation);expect(payload.item_key).toBe(item.item_key);return assessment;}
+      if(operation==="knowledge_get"){events.push(operation);expect(payload.id).toBe(assessment.knowledge_id);return {knowledge_id:assessment.knowledge_id,status:"accepted",source_id:null,anchor_id:null};}
+      if(operation==="knowledge_qualification"){
+        events.push(operation);
+        expect(payload.id).toBe(assessment.knowledge_id);
+        return {knowledge_id:assessment.knowledge_id,active:currentKnowledge,status:"accepted",currentness:currentKnowledge?"current":"superseded"};
+      }
+      if(operation==="learning_state"){events.push(operation);expect(payload.item_key).toBe(item.item_key);return {item_key:item.item_key,learner:{assessment},machine:{status:"not_recorded"}};}
+      if(operation==="learning_history"){events.push(operation);expect(payload.item_key).toBe(item.item_key);return {events:[]};}
+      return transport(operation,payload);
+    });
+
+    const first=render(<DeepTutorLearningPanel document={relatedMaterial}/>);
+    await waitFor(()=>expect(screen.getByLabelText("本人的反馈与学习需要")).toBeEnabled());
+    expect(screen.queryByRole("button",{name:"读取已有学习条目"})).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("本人的反馈与学习需要"),{target:{value:"下一次想核对原有证据。"}});
+    fireEvent.click(screen.getByRole("button",{name:"保存反馈与教学策略"}));
+    const list=await screen.findByRole("button",{name:"读取已有学习条目"});
+    expect(events).not.toContain("learning_items");
+    fireEvent.click(list);
+    const selector=await screen.findByRole("combobox",{name:"已有学习条目"});
+    expect(selector).toHaveValue("");
+    expect(screen.getByRole("button",{name:"绑定反馈到所选条目"})).toBeDisabled();
+    expect(events).not.toContain("assessment_get");
+    fireEvent.change(selector,{target:{value:item.item_key}});
+    fireEvent.click(screen.getByRole("button",{name:"绑定反馈到所选条目"}));
+    const open=await screen.findByRole("button",{name:"打开已绑定的复习"});
+    await waitFor(()=>expect(open).toBeEnabled());
+    expect(screen.getByRole("button",{name:"绑定反馈到所选条目"})).toBeEnabled();
+    expect(events).not.toContain("learning_state");
+    fireEvent.click(open);
+    expect(await screen.findByText(assessment.question)).toBeVisible();
+    expect(events.filter(op=>op==="learning_deeptutor_practice_grade")).toHaveLength(1);
+    expect(events).not.toContain("learning_review");
+
+    first.unmount();
+    currentKnowledge=false;
+    render(<DeepTutorLearningPanel document={relatedMaterial}/>);
+    const coldOpen=await screen.findByRole("button",{name:"打开已绑定的复习"});
+    expect(events.filter(op=>op==="learning_state")).toHaveLength(1);
+    fireEvent.click(coldOpen);
+    expect(await screen.findByText("该知识版本已失效或无法核对，请重新选择固定复习目标。")).toBeVisible();
+    expect(screen.queryByText(assessment.question)).not.toBeInTheDocument();
+    expect(events.filter(op=>op==="learning_state")).toHaveLength(1);
+    currentKnowledge=true;
+    fireEvent.click(coldOpen);
+    expect(await screen.findByText(assessment.question)).toBeVisible();
+    expect(events.filter(op=>op==="learning_deeptutor_practice_grade")).toHaveLength(1);
+    expect(events).not.toContain("learning_review");
+  });
+
   it("recovers only the exact committed unscored grade without replaying it",async()=>{
     const saved=await journal();
     await saved.act("import_practice","",{source_id:guideSource.source_id,sha256:guideSource.source_revision,format:"json",row:1});
@@ -373,6 +445,29 @@ describe("new bounded teaching journey with JSON transport",()=>{
     expect(events).toEqual(["document_get"]);
     session.value.reflection="例子";session.value.feedback={...snapshot(material),version:0};events=[];
     await expect(session.act("feedback")).rejects.toThrow("CORE_DTO_INVALID");expect(session.value.pending).toBeUndefined();expect(events).toEqual(["document_get"]);
+  });
+
+  it("retains the study goal after confirmed disabled generation and waits for the next explicit attempt",async()=>{
+    const session=await journal();
+    session.value.purpose="保留学习目标";
+    await session.act("material_grant","本人同意为此材料出题");
+    mock.call.mockImplementation(async(op,payload)=>{
+      if(op==="learning_deeptutor_question_turn"){
+        const error=new ApiError(409,"DeepTutor 出题已停用");
+        error.deeptutorReason="question_turn_capability_disabled";
+        throw error;
+      }
+      return transport(op,payload);
+    });
+    await expect(session.act("generate")).rejects.toThrow("已停用");
+    expect(session.unresolved).toBe(false);
+    expect(session.value.purpose).toBe("保留学习目标");
+    expect(session.value.pending).toBeUndefined();
+    expect(mock.call.mock.calls.filter(([op])=>op==="learning_deeptutor_question_turn")).toHaveLength(1);
+    mock.call.mockImplementation(transport);
+    await session.act("generate");
+    expect(session.value.candidate).toBeDefined();
+    expect(mock.call.mock.calls.filter(([op])=>op==="learning_deeptutor_question_turn")).toHaveLength(2);
   });
   it("keeps local input when an unknown save reads back a conflicting journal",async()=>{
     const session=new DeepTutorJourneySession(snapshot(material),scope,mock.call);await session.load();session.value.purpose="必须保留的本人输入";

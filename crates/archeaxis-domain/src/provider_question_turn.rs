@@ -22,6 +22,7 @@ mod claim;
 
 /// An existing dispatch intent has no confirmed replay permission. It is not a live-worker claim.
 pub const QUESTION_TURN_EXECUTION_UNRESOLVED: &str = "question turn execution outcome unresolved";
+pub const QUESTION_TURN_CAPABILITY_DISABLED: &str = "question turn capability disabled";
 /// Admission inspected its finite candidate window; authorization beyond it was not evaluated.
 pub const QUESTION_TURN_GRANT_SCAN_EXHAUSTED: &str = "question turn grant scan budget exhausted";
 const MAX_GRANT_CANDIDATES: usize = 64;
@@ -507,6 +508,11 @@ pub fn prepare_question_turn(
         return Ok(QuestionTurnPreparation::Existing(value));
     }
     claim::refuse_existing(&tx, &request.create_request_id, &request_sha256)?;
+    // The enable decision and this fresh dispatch reservation share the Core writer.
+    // Historical results and already reserved requests keep their existing behavior.
+    if !archeaxis_store_sqlite::capability_settings::is_enabled(&tx, WORKER_CAPABILITY)? {
+        return Err(Error::Invalid(QUESTION_TURN_CAPABILITY_DISABLED));
+    }
     grant::assert_material(&tx, &request.material)?;
     let material_grant = consume_material_grant(&tx, &request.material)?;
     let restore_epoch = authorization_fence::authorization_epoch(&tx)?;

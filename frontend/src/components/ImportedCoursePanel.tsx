@@ -4,11 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, DocumentsListDto } from "../api/generated/core-contract";
 import { COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
-import { referenceFeedback, slideText, type ArchiveNarration, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
+import { referenceFeedback, slideText, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
 import { cancelCourseAttempt, courseActivity, courseAnswerValues, freezeCourseAnswer, newCourseAttempt, readCourseHistory,
   startCourseAttempt, submitCourseAttempt, type CourseAttempt, type CourseHistoryRow, type MaterialStatus } from "../presentation/importedCourseAttempts";
-import { ImportedCoursePosition, prepareCourseImport, preserveCourseOriginal, reopenCourseImport, saveCourseArchive, saveCourseImport,
-  type ImportedSliderPosition, type PreparedCourseImport, type StoredCourseImport } from "../presentation/importedCourseStorage";
+import { courseNarrations, ImportedCoursePosition, prepareCourseImport, preserveCourseOriginal, reopenCourseImport, saveCourseArchive, saveCourseImport,
+  type ImportedNarrationPosition, type ImportedSliderPosition, type PreparedCourseImport, type StoredCourseImport } from "../presentation/importedCourseStorage";
 import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, OPENMAIC_MEDIA_ARCHIVE_ADAPTER,
   OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_POSTER_ARCHIVE_ADAPTER, OPENMAIC_SLIDER_ARCHIVE_ADAPTER, prepareCourseArchive,
   type CourseArchivePick } from "../presentation/importedCourseArchive";
@@ -16,8 +16,8 @@ import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState
 import { FixedNarrationPlayer, FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
 import { SliderActivity } from "./SliderActivity";
 import { initialSliderProgress } from "../presentation/sliderActivity";
-import type { FixedSlideSource, SavedSlideMedia } from "../presentation/fixedSlideMedia";
-import type { ReactNode } from "react";
+import type { SavedSlideMedia } from "../presentation/fixedSlideMedia";
+import type { ReactNode, RefObject } from "react";
 import "./ImportedCoursePanel.css";
 
 function courseFailureMessage(failure: string, pendingSave: boolean) {
@@ -140,14 +140,16 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     </div> : null}
   </fieldset>;
 }
-function SceneNarration({ segments }: { segments: (ArchiveNarration & { audio: FixedSlideSource })[] }) {
-  const [current, setCurrent] = useState(0);
+function SceneNarration({ segments, current, resumeAtMs, playerRef, disabled, onChange }: {
+  segments: ReturnType<typeof courseNarrations>; current: number; resumeAtMs: number;
+  playerRef: RefObject<HTMLAudioElement>; disabled: boolean; onChange: (index: number) => void;
+}) {
   const segment = segments[current];
   return <>
-    {segments.length > 1 ? <label>讲解片段<select value={current} onChange={event => setCurrent(Number(event.target.value))}>
+    {segments.length > 1 ? <label>讲解片段<select value={current} disabled={disabled} onChange={event => onChange(Number(event.target.value))}>
       {segments.map(({actionId}, index) => <option key={actionId} value={index}>第 {index + 1} 段</option>)}
     </select></label> : null}
-    <FixedNarrationPlayer key={segment.actionId} source={segment.audio} text={segment.text}
+    <FixedNarrationPlayer key={segment.actionId} source={segment.audio} text={segment.text} playerRef={playerRef} resumeAtMs={resumeAtMs}
       mime={segment.memberPath.endsWith(".mp3") ? "audio/mpeg" : "audio/wav"} />
   </>;
 }
@@ -216,6 +218,9 @@ function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft;
   const [positionBusy,setPositionBusy]=useState(false),[positionReady,setPositionReady]=useState(false);
   const [positionMessage,setPositionMessage]=useState(""),[positionError,setPositionError]=useState("");
   const [sliderProgress, setSliderProgress] = useState<readonly ImportedSliderPosition[]>([]);
+  const [narrationProgress, setNarrationProgress] = useState<ImportedNarrationPosition | null>(null);
+  const [narrationRead, setNarrationRead] = useState(0);
+  const narrationAudio = useRef<HTMLAudioElement>(null);
   const position=useRef<ImportedCoursePosition|null>(null),positionEpoch=useRef(0),positionLock=useRef(false);
   const working=useOptionalCoreWorkingState();
   const {workspace_id:workspaceId,restore_epoch:restoreEpoch,recovery_requires_confirmation:recoveryRequired}=working?.server??{};
@@ -240,14 +245,19 @@ function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft;
     }
     return result;
   }, [course, origin]);
-  const narrations = origin?.adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER ? origin.archive.narrations
-    : origin?.adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER ? [{...origin.archive.narration, audio: origin.archive.audio}] : [];
+  const narrations = stored ? courseNarrations(stored.course) : [];
   const sceneNarrations = narrations.filter(row => row.order === scenes[current]?.order);
+  const activeNarrationIndex = Math.max(0, sceneNarrations.findIndex(row => row.order === narrationProgress?.scene_order
+    && row.actionId === narrationProgress.action_id && row.audio.sha256 === narrationProgress.audio_sha256));
+  const activeNarration = sceneNarrations[activeNarrationIndex];
+  const activeOffset = activeNarration && activeNarration.order === narrationProgress?.scene_order
+    && activeNarration.actionId === narrationProgress.action_id && activeNarration.audio.sha256 === narrationProgress.audio_sha256
+    ? narrationProgress.offset_ms : 0;
   const sliders = origin?.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? origin.archive.sliders : [];
   useEffect(()=>{
     const epoch=++positionEpoch.current;
     position.current=null;positionLock.current=false;
-    setCurrent(0);setPositionReady(false);setPositionBusy(false);setPositionError("");setPositionMessage("");setSliderProgress([]);
+    setCurrent(0);setPositionReady(false);setPositionBusy(false);setPositionError("");setPositionMessage("");setSliderProgress([]);setNarrationProgress(null);
     if (!stored || !workspaceId || recoveryRequired) return;
     positionLock.current=true;setPositionBusy(true);
     void (async()=>{
@@ -258,6 +268,7 @@ function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft;
         const order=await record.read();
         if(epoch!==positionEpoch.current)return;
         setCurrent(scenes.findIndex(scene=>scene.order===order));setPositionReady(true);setSliderProgress(record.sliderProgress);
+        setNarrationProgress(record.narrationProgress);setNarrationRead(value=>value+1);
       } catch {
         if(epoch===positionEpoch.current)setPositionError("已保存位置暂时无法核对；可以继续阅读，重新读取后再保存位置。");
       } finally {
@@ -273,9 +284,20 @@ function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft;
     const epoch=positionEpoch.current;
     positionLock.current=true;setPositionBusy(true);setPositionMessage("");setPositionError("");
     try {
-      const order=await (save?record.save(scenes[current].order,sliderProgress):record.read());
+      let narration: ImportedNarrationPosition | null = null;
+      if (save && activeNarration) {
+        const player = narrationAudio.current;
+        const offset = player && player.readyState >= HTMLMediaElement.HAVE_METADATA && Number.isFinite(player.currentTime)
+          ? Math.max(0, Math.min(Math.floor(player.currentTime * 1000), Math.floor(activeNarration.durationSeconds * 1000)))
+          : activeOffset;
+        narration = { scene_order: activeNarration.order, action_id: activeNarration.actionId,
+          audio_sha256: activeNarration.audio.sha256, offset_ms: offset };
+      }
+      const order=await (save?record.save(scenes[current].order,sliderProgress,narration):record.read());
       if(epoch!==positionEpoch.current)return;
       setCurrent(scenes.findIndex(scene=>scene.order===order));setPositionReady(true);setSliderProgress(record.sliderProgress);
+      setNarrationProgress(record.narrationProgress);
+      if (!save) setNarrationRead(value=>value+1);
       setPositionMessage(save?"课程位置已保存并读回。":"已读取保存的课程位置。");
     } catch {
       if(epoch===positionEpoch.current){
@@ -305,7 +327,13 @@ function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft;
           ? media ? <ArchiveMediaSlide slide={scene.slide} media={media} disabled={positionBusy} />
             : <TextSlide slide={scene.slide} /> : null}
         {sceneNarrations.length && index === current
-          ? <SceneNarration segments={sceneNarrations} /> : null}
+          ? <SceneNarration key={narrationRead} segments={sceneNarrations} current={activeNarrationIndex}
+            resumeAtMs={activeOffset} playerRef={narrationAudio} disabled={positionBusy}
+            onChange={segmentIndex => {
+              const segment = sceneNarrations[segmentIndex];
+              if (segment) setNarrationProgress({ scene_order: segment.order, action_id: segment.actionId,
+                audio_sha256: segment.audio.sha256, offset_ms: 0 });
+            }} /> : null}
         {scene.kind === "interactive" && slider && index === current ? <SliderActivity
           slider={slider}
           progress={sliderProgress.find(item => item.scene_order === scene.order) ?? initialSliderProgress(slider)}

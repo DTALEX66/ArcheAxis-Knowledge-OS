@@ -4,7 +4,7 @@ import { ApiError } from "../api/client";
 import { assertCoreDto, type DocumentDto, type DocumentRelationsDto, type ObjectReferenceDto, type OriginalDto, type SourceDto } from "../api/generated/core-contract";
 import type { PendingOriginal, WorkingState } from "./coreWorkingState";
 import { documentRequestIdentity } from "./documentRequestIdentity";
-import { object, sameValue, sha256 } from "./exchangeProof";
+import { object, sameValue, sha256, verifiedOriginal } from "./exchangeProof";
 import { OriginalNoteRefused, type OriginalNoteAttempt } from "./originalNoteWrite";
 
 export const CANVAS_ORIGINAL_LIMIT = 8 * 1024 * 1024;
@@ -107,7 +107,7 @@ export function mappedCanvasTexts(canvas: CanvasSource, source: Pick<SourceDto, 
   if (texts.size !== expected.size) refuse("画布原文本节点没有完整映射；未使用旧文本补齐。");
   return texts;
 }
-/** File node IDs and paths come from the already verified original Canvas. */
+/** File nodes and group background paths come from the already verified original Canvas. */
 export async function canvasFileTargets(canvas: CanvasSource, document: DocumentDto) {
   const result = new Map<string, ObjectReferenceDto>();
   const revision = document.source_revision;
@@ -123,17 +123,19 @@ export async function canvasFileTargets(canvas: CanvasSource, document: Document
   if (relations.size !== envelope.relations.length || relations.size > 256) return result;
   const labels = new Set(envelope.relations.map(relation => relation.label));
   await Promise.all(canvas.nodes.map(async node => {
-    if (node.type !== "file" || typeof node.file !== "string") return;
-    const path = node.file;
+    const background = node.type === "group";
+    const path = background ? node.background : node.type === "file" ? node.file : undefined;
+    if (typeof path !== "string" || (background && !/\.png$/i.test(path))) return;
     if (/[\\:\0?%]/.test(path) || path.split("/").some(part => !part || part === "." || part === "..")) return;
     const isNote = /\.(md|markdown)$/i.test(path);
-    const subpath = node.subpath;
+    const subpath = background ? undefined : node.subpath;
     if (subpath !== undefined && (!isNote || typeof subpath !== "string" || !subpath.startsWith("#") || !subpath.replace(/^#\^?/u, "").trim())) return;
     const fragmentLabel = subpath === undefined ? "" : `${subpath} (human-selected block)`;
-    const label = `Original CAS ${revision} · Canvas file: ${path}${fragmentLabel}`;
+    const field = background ? "background" : "file";
+    const label = `Original CAS ${revision} · Canvas ${field}: ${path}${fragmentLabel}`;
     if (!labels.has(label)) return;
     const encoded = new TextEncoder().encode(JSON.stringify([revision, node.id]));
-    const relation = relations.get(`canvas_file_${await sha256(encoded)}`);
+    const relation = relations.get(`canvas_${field}_${await sha256(encoded)}`);
     if (relation?.kind !== "related" || relation.label !== label || relation.presentation !== undefined) return;
     const target = relation.target;
     if (isNote && target.kind === "document" && Number.isSafeInteger(target.version) && Boolean(target.block_id) === (subpath !== undefined)) result.set(node.id, target);
@@ -141,6 +143,31 @@ export async function canvasFileTargets(canvas: CanvasSource, document: Document
   }));
   return result;
 }
+
+const BACKGROUND_LIMIT = 8 * 1024 * 1024;
+const PNG_HEADER = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
+
+export async function readCanvasBackground(target: Extract<ObjectReferenceDto, {kind:"source"}>, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const original = await coreCommand<OriginalDto>("source_original", { source_id: target.source_id });
+  signal.throwIfAborted();
+  if (original.media_type !== "image/png" || typeof original.content_base64 !== "string"
+    || original.content_base64.length > Math.ceil(BACKGROUND_LIMIT / 3) * 4) {
+    throw new Error("分组背景无法以固定 PNG 读取。");
+  }
+  const bytes = await verifiedOriginal(target, original);
+  signal.throwIfAborted();
+  if (bytes.length < 33 || bytes.length > BACKGROUND_LIMIT || PNG_HEADER.some((byte,i) => bytes[i] !== byte)) {
+    throw new Error("分组背景无法以固定 PNG 读取。");
+  }
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = header.getUint32(16), height = header.getUint32(20);
+  if (width < 1 || width > 4096 || height < 1 || height > 4096) {
+    throw new Error("分组背景 PNG 尺寸不受支持。");
+  }
+  return {blob:new Blob([new Uint8Array(bytes).buffer], {type:"image/png"}), width, height};
+}
+
 
 export async function prepareCanvasDocument(source: SourceDto, original: OriginalDto, bytes: Uint8Array): Promise<OriginalNoteAttempt> {
   const canvas = await verifiedCanvas(source, original, bytes), request = `canvas_${crypto.randomUUID()}`;

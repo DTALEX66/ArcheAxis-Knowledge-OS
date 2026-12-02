@@ -237,6 +237,7 @@ fn append(
     crate::collection::validate_document(tx, &editor)?;
     crate::context_grant::validate_editor(tx, id, &editor)?;
     crate::provider_material_grant::validate_editor(tx, id, &editor)?;
+    crate::provider_review_target::validate_transition(tx, id, expected, &editor)?;
     crate::ai_asset::validate_editor(tx, id, &editor)?;
     crate::asset_context_grant::validate_editor(tx, id, &editor)?;
     crate::machine_evaluation::validate_transition(tx, id, expected, &editor)?;

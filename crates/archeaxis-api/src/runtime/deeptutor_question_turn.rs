@@ -340,6 +340,22 @@ pub(super) async fn question_turn(
         }
         Ok(Ok(turn::QuestionTurnPreparation::Pending(pending))) => pending,
         Ok(Err(archeaxis_domain::document::Error::Invalid(
+            turn::QUESTION_TURN_CAPABILITY_DISABLED,
+        ))) => {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "code": "DEEPTUTOR_QUESTION_TURN",
+                    "reason": "question_turn_capability_disabled",
+                    "request_id": request.create_request_id,
+                    "prior_execution": "NOT_ADMITTED",
+                    "retryable": false,
+                    "current_invocation": {"worker_invoked": false, "model_invoked": false},
+                })),
+            )
+                .into_response();
+        }
+        Ok(Err(archeaxis_domain::document::Error::Invalid(
             turn::QUESTION_TURN_EXECUTION_UNRESOLVED,
         ))) => {
             return claim_refusal("question_turn_execution_outcome_unresolved");

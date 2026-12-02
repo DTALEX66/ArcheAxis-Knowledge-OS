@@ -9,6 +9,8 @@ import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { downloadBytes, object, sameValue } from "../presentation/exchangeProof";
 import { failureMessage } from "../presentation/labels";
+import type { LearningJourneyTarget } from "../presentation/learningJourney";
+import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
 
 function practiceFormat(name:string):PracticeSourceSelection["format"]|undefined {
   const extension=name.split(".").pop()?.toLowerCase();
@@ -22,6 +24,65 @@ function optionEntries(raw:unknown):[string,unknown][]{
   if(Array.isArray(raw))return raw.map((text,index)=>[String.fromCharCode(65+index),text]);
   if(raw&&typeof raw==="object")return Object.entries(raw as Record<string,unknown>);
   return [];
+}
+
+function FeedbackReview({session,unavailable,canBind,onBind}:{
+  session:DeepTutorJourneySession;
+  unavailable:boolean;
+  canBind:boolean;
+  onBind:(itemKey:string)=>void;
+}) {
+  const [items,setItems]=useState<Awaited<ReturnType<DeepTutorJourneySession["listFeedbackReviewItems"]>>>([]);
+  const [selected,setSelected]=useState("");
+  const [reading,setReading]=useState(false), [message,setMessage]=useState("");
+  const [opened,setOpened]=useState<{binding:string;target:LearningJourneyTarget}|null>(null);
+  const request=useRef(0), readingRef=useRef(false);
+  const openButton=useRef<HTMLButtonElement>(null), reviewRegion=useRef<HTMLElement>(null);
+  const bound=session.feedbackReview;
+  const binding=JSON.stringify(bound);
+  const target=opened?.binding===binding?opened.target:null;
+  useEffect(()=>()=>{request.current++;},[]);
+  useEffect(()=>{if(target)reviewRegion.current?.focus();},[target]);
+
+  async function read<T>(operation:()=>Promise<T>, receive:(result:T)=>void) {
+    if(unavailable||readingRef.current)return;
+    const current=++request.current;
+    readingRef.current=true;setReading(true);setMessage("");
+    try {
+      const result=await operation();
+      if(current===request.current)receive(result);
+    } catch(error) {
+      if(current===request.current)setMessage(error instanceof Error?error.message:failureMessage(error));
+    } finally {
+      if(current===request.current){readingRef.current=false;setReading(false);}
+    }
+  }
+
+  return <section aria-label="从已保存反馈进入复习">
+    <h4>从已保存反馈进入复习</h4>
+    <p>从已有条目选题，将本人反馈与这道题的固定版本关联。</p>
+    <button type="button" disabled={unavailable||reading||!canBind} onClick={()=>void read(()=>session.listFeedbackReviewItems(), rows=>{
+      setItems(rows);setSelected("");
+      if(!rows.length)setMessage("当前没有可关联的已有学习条目。");
+    })}>读取已有学习条目</button>
+    {items.length>0?<>
+      <label>已有学习条目<select disabled={unavailable||reading||!canBind} value={selected} onChange={event=>setSelected(event.target.value)}>
+        <option value="">请选择</option>
+        {items.map(item=><option key={item.item_key} value={item.item_key}>{item.display_title?item.display_title+" · "+item.item_key:item.item_key}</option>)}
+      </select></label>
+      <button type="button" disabled={unavailable||reading||!canBind||!selected}
+        onClick={()=>onBind(selected)}>绑定反馈到所选条目</button>
+    </>:null}
+    {bound?<><p>已绑定学习条目 {items.find(item=>item.item_key===bound.item_key)?.display_title||bound.item_key}</p>
+      <button ref={openButton} type="button" disabled={unavailable||reading||!!target}
+        onClick={()=>void read(()=>session.openFeedbackReview(),result=>setOpened({binding,target:result}))}>打开已绑定的复习</button>
+    </>:null}
+    {message?<p role="status">{message}</p>:null}
+    {target?<section ref={reviewRegion} tabIndex={-1} aria-label="已绑定学习条目的复习">
+      <button type="button" onClick={()=>{setOpened(null);requestAnimationFrame(()=>openButton.current?.focus());}}>返回材料练习</button>
+      <CanonicalLearningSpace key={target.assessment_id} initialItemKey={target.item_key} expectedJourney={target}/>
+    </section>:null}
+  </section>;
 }
 
 /** Existing reading workspace's bounded teaching slice. It neither changes the shell nor infers mastery. */
@@ -237,6 +298,10 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
       {result?<p role="status">{unscored?"作答已保存，未评定正误":result.provider_correct===true?`本地供体评分：与${answerBasis}一致`:result.provider_correct===false?`本地供体评分：与${answerBasis}不同`:"本地供体评分：尚未确认"}。这不表示独立掌握，未自动安排复习。</p>:null}
     </>:null}
     {value?.attempt_id?<fieldset disabled={blocked}><legend>反馈与下一步学习</legend><label>本人的反馈与学习需要<textarea maxLength={300} value={value.reflection} onChange={e=>edit("reflection",e.target.value)}/></label><p>300字以内。作为本人自报观察交给教学规则，保留未核验状态；不会自动增加掌握度或写入复习成绩。</p><button type="button" disabled={!value.reflection.trim()} onClick={()=>act("feedback")}>保存反馈与教学策略</button>{guidance.length?<div aria-label="已保存的本人反馈"><h4>已保存的本人反馈</h4>{guidance.map((text,index)=><p key={index}>{text}</p>)}</div>:null}{strategies.length?<details><summary>DeepTutor 返回的教学策略原文</summary><p>这是供体规则返回的策略提示，不是新生成的讲解正文，也不证明已经学会。</p>{strategies.map((text,index)=><p key={index}>{text}</p>)}</details>:null}</fieldset>:null}
+    {ready&&session?.canBindFeedbackReview&&working?.status==="ready"&&!identity?.recovery_requires_confirmation?
+      <FeedbackReview key={JSON.stringify([identity?.workspace_id,identity?.restore_epoch,session.material,value?.attempt_id,value?.feedback])}
+        session={session} unavailable={busy||cancelling||dirty||session.unresolved} canBind={lease.canWrite}
+        onBind={itemKey=>void run(()=>session.bindFeedbackReview(itemKey))}/>:null}
     {recoveryCopy?<section aria-label="原请求恢复状态" aria-live="polite"><h4>{recoveryCopy.title}</h4><p>{recoveryCopy.detail}</p>{typeof frozenGoal==="string"?<p>原学习目标：{frozenGoal}</p>:null}{recoveryState==="failed"?<button type="button" disabled={busy||!lease.canWrite} onClick={()=>void run(()=>session!.closeFailedRequest())}>保留失败记录并结束本次任务</button>:null}</section>:null}
     <div><button type="button" disabled={blocked} onClick={()=>void run(()=>session!.save())}>保存学习草稿</button>
       <button type="button" disabled={initialReading||busy||cancelling||!session||dirty&&!session.unresolved||!lease.canWrite} onClick={()=>void run(()=>session!.recover())}>查询原请求与已保存记录</button>

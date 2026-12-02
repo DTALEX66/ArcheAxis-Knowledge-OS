@@ -329,14 +329,28 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
   }
   function showRefs(refs:ResearchReference[],remove?:(index:number)=>void){return <ul className="research-reference-list">{refs.map((ref,i)=><li key={`${JSON.stringify(ref)}-${i}`}><span className="research-reference-name">{refName(ref)}</span><RawReceiptButton label={`研究引用 ${i+1} 的原始身份`} payload={ref} category="data"/>{ref.kind!=="knowledge"||onOpenReference?<button type="button" onClick={()=>navigateRef(ref)}>{ref.kind==="source"?"读取校验原件":ref.kind==="knowledge"?"打开不变知识版本":"打开固定版本"}</button>:<span>作者引用；不表示知识已接受或AI资格</span>}{ref.kind==="knowledge"?<KnowledgeCurrentnessNotice knowledgeId={ref.knowledge_id} onOpenReference={onOpenReference}/>:null}{remove?<button type="button" onClick={()=>remove(i)} aria-label={`删除引用 ${i+1}`}>删除引用</button>:null}</li>)}</ul>;}
   const readonly=!!history||!!unsupported||!documentLease.canWrite;const shown=history??unsupported;const shownValue=shown?decode(shown):null;
-  function keepPublicMaterial(selection:PublicResearchSelectionDto):boolean {
+  function keepPublicMaterial(selection:PublicResearchSelectionDto,identity:string):boolean|"already-present" {
     if(readonly||busy||b.attempt||pending.current||saving.current)return false;
     const content=selection.representation==="metadata"?"仅元数据；未取得摘要或全文":`${selection.representation}${selection.truncated?"；已截断":""}`;
     const relation=`请求 ${selection.request_id} / ${selection.family} / ${selection.hit_id}`;
-    const next={...b.value,materials:[...b.value.materials,
-      {id:crypto.randomUUID(),reference:structuredClone(selection.reference),note:`公开资料派生快照（未核验，未知识采用）\n${selection.title}\n${content}\n${selection.note}\n${relation}\n对应原始 API：${selection.raw_reference.source_id} / ${selection.raw_reference.sha256}`},
-      {id:crypto.randomUUID(),reference:structuredClone(selection.raw_reference),note:`原始 API 响应字节已保全（未核验；不是文章全文）\n${relation}\n对应派生快照：${selection.reference.source_id} / ${selection.reference.sha256}`},
-    ]};
+    const derivedLink=`对应原始 API：${selection.raw_reference.source_id} / ${selection.raw_reference.sha256}`;
+    const rawLink=`对应派生快照：${selection.reference.source_id} / ${selection.reference.sha256}`;
+    const derived={id:`public_snapshot_${identity}`,reference:structuredClone(selection.reference),
+      note:`公开资料派生快照（未核验，未知识采用）\n${selection.title}\n${content}\n${selection.note}\n${relation}\n${derivedLink}`};
+    const raw={id:`public_raw_${identity}`,reference:structuredClone(selection.raw_reference),
+      note:`原始 API 响应字节已保全（未核验；不是文章全文）\n${relation}\n${rawLink}`};
+    const existing=b.value.materials;
+    if([derived,raw].some(item=>existing.some(entry=>entry.id===item.id&&!same(entry.reference,item.reference))))return false;
+    const contains=(item:typeof derived,link:string)=>existing.some(entry=>{
+      if(entry.id===item.id)return true;
+      // Earlier direct additions had random IDs but saved the complete frozen pair in the note.
+      if(!/^[0-9a-f-]{36}$/i.test(entry.id))return false;
+      const lines=entry.note.split(/\r?\n/);
+      return same(entry.reference,item.reference)&&lines.includes(relation)&&lines.includes(link);
+    });
+    const added=[...(contains(derived,derivedLink)?[]:[derived]),...(contains(raw,rawLink)?[]:[raw])];
+    if(!added.length)return "already-present";
+    const next={...b.value,materials:[...existing,...added]};
     if(!parseResearch(next))return false;
     edit(next);return true;
   }

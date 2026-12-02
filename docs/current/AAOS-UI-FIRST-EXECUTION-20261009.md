@@ -8112,3 +8112,77 @@ V3 保持 `PARTIAL`。以上安装资格覆盖思源同文档的单固定嵌入�
 **J1 视觉 SDK。** 用 LM Studio 官方 SDK 的 WebSocket 连接和现有 Worker 提示词，`qwen2.5-vl-7b-instruct` 成功识别三个既有合成画面中的红色方块、蓝色圆形和绿色三角形，均正常停止。单帧含准备和上传约 40–44 秒。结果仅覆盖本次 SDK 探针，正式产品仍使用原路径，HTTP 失败原因和稳定性待验证。[实测证据](../../.project-local/runs/be268a2d33/j1-video-vision-sdk-transport-1202/artifacts/video-vision-sdk-transport.json)
 
 **J5／J6 候选与迁移。** 字节核对确认当前候选沿用此前 MP3 实装所涉及的 Host、Core、WebView2、启动器、运行配置和 Python 运行时。旧版单旁白 WAV v5 的实际迁移仍待验证。首轮 Windows Sandbox 成功安装旧候选并验证回退，探针读取未预置的字段，在选择档案前停止。尚未保存 WAV v5 或启动新候选读取该档案。[运行时字节核对](../../.project-local/runs/be268a2d33/j6-siyuan-native-return-runtime-equivalence-1202/artifacts/runtime-storage-equivalence.json) · [WAV 首轮结果](../../.project-local/runs/be268a2d33/j5-openmaic-wav-v5-native-execute-1202/artifacts/qualification.json)
+
+**J5／J6 单旁白 WAV v5 迁移通过。** 修正探针后，断网 Windows Sandbox 从基座安装旧候选 `19251f93 / dad5597a`，经正式界面保存 `openmaic-1.3.0-archive/v5` 课程。旧进程正常关闭并执行回退，再应用当前候选 `d0d9dfeb / 0256e7db / 41943052`。新进程冷启动前，SQLite 文件与旧进程关闭后的 SHA-256 一致。新候选直接读回同一文档 v1 和课程清单，未重发课程或发起模型调用。WebView2 实际解码 `audio/wav`，原字节为 70,444 B，SHA-256 `7312a9d59af1ee7f09b44e81ee354478216db6f59d80dea25336d1c61c017786`，时长 2.2 秒，停在 0 秒等待用户播放。两次官方更新与回退均退出 0，每次撤去 1,081 个新增成员并保留九个试验文件的字节，Sandbox 已退出。该证据覆盖已保存单旁白 WAV v5 的迁移。[安装、冷读与回退](../../.project-local/runs/be268a2d33/j5-openmaic-wav-v5-native-execute-r2-1202/artifacts/qualification.json) · [WebView2 冷读](../../.project-local/runs/be268a2d33/j5-openmaic-wav-v5-native-execute-r2-1202/artifacts/return/cold-wav-v5-native.json)
+
+<a id="v3-video-sdk-core-and-candidate-attempts-20261202"></a>
+
+### 2026-12-02 默认视频视觉接入与累计更新封装尝试
+
+**J1／J4 默认视频视觉。** 视频任务在随包 Node 与 SDK 2.0.0 可用时，复用本机 LM Studio 中已加载的指定实例。只在 SDK 确认实例未加载且尚未上传或推理时走现有 HTTP 路径，显式配置沿用原路径。SDK 单帧上限为 60 秒，视频任务总预算仍为 270 秒。针对真实 Node 子进程的终止、路径选择、最终内容和模型身份等，本源码定向回归 8 项通过。[源码定向回归](../../.project-local/runs/be268a2d33/j1-video-sdk-focused-1202/artifacts/execution.json)
+
+**J1 正式 Core 实测。** 在隔离工作区以源代码构造目标清单 `510467d46a23cefa9691d44fd7f88491ac6051be2771dc94ef04a54700af882e`，核对 5,938 个实际使用的程序成员，再运行 `41943052` Core 的一次正式视频任务。随包 PyAV 解码与本地 ASR 成功。同一任务使用真实 `qwen2.5-vl-7b-instruct`，在 0、4,000、7,875 ms 的画面各识别目标色形，三次均通过 SDK 并正常停止。独立冷启读回同一原视频、单次任务、三项输出摘要和时间定位，两个 Core 均正常退出，临时模型卸载后恢复到调用前状态。外层 `LOCAL_PASS`、退出 0、源码一致。这次运行覆盖该合成视频的正式 Core 路径，属于按目标清单构造的隔离运行时。[业务与冷读回执](../../.project-local/runs/be268a2d33/j1-sdk-core-1202/artifacts/video-sdk-core-readback.json) · [外层回执](../../.project-local/runs/be268a2d33/j1-sdk-core-1202/artifacts/execution.json)
+
+**J3／J6 前两次累计更新封装。** 在 `0256e7db` 基础上替换连续思源返包适配器、视频 Worker，新增 SDK 帮助脚本。首轮一次性临时目录触发 Windows 深层路径错误，更新器回退。第二轮缩短了临时路径，实际封装前由项目存储复核门禁停止。可读数据较当时检查点增加 2,188,948,524 B，超过 2 GiB 复核线 41,464,876 B。两轮均保留原失败退出码，均未输出 ZIP。[首次封装退出](../../.project-local/runs/be268a2d33/j1-j3-video-sdk-siyuan-repeated-return-delta-1202/artifacts/execution.json) · [第二次存储复核](../../.project-local/runs/be268a2d33/v3sdkd2/artifacts/portable-storage-receipt.json)
+
+<a id="v3-video-sdk-siyuan-repeated-installed-20261202"></a>
+
+### 2026-12-02 新累计更新与思源第二次返包实装
+
+**当前候选。** 完成原地保留复核并登记测量检查点，保留原越线记录和阈值。第三轮实时前测、投影、后测均未再触发增长复核，计量仍为 `PARTIAL`。新累计更新 `d0d9dfeb / 510467d4 / 41943052`，ZIP 26,112,478 B，SHA-256 `1ec4daed122db1b1db4f9144b08db9fd01bd7d1a2c30afbeb4e3125c46ee0688`。正式更新器在临时 Windows 程序目录检验 1,101 个变更成员，应用和回退均退出 0。正式视频实测的目标清单、Core、Node、SDK、Worker 与帮助脚本的摘要和包内成员一致。应用前序 WAV v5 迁移证据时，使用同一 Host、Core 和旁白相关成员。[保留复核](../../.project-local/runs/be268a2d33/j1-sdk-r2-retention-review-1202/artifacts/retention-review.json) · [累计包及视频摘要交叉核对](../../.project-local/runs/be268a2d33/v3sdkd3/artifacts/package.json)
+
+**J3／J6 思源重复返包实装。** 断网 Windows Sandbox 从原安装器应用新累计更新，已持久化的 v3 文档接受真实第二次返包成为 v4。同一确认重放仍返回 v4。独立冷启读到 v2、v3、v4 的固定引用路径 A→B→A，分别导出与三份原生 `.sy` 原件字节一致。两个 Core 均正常退出。正式安装、应用、业务和回退均退出 0，移除 1,082 个新增程序文件，12 个试验文件原字节保留，Sandbox 已退出。此轮 Windows 业务覆盖思源，视频推理证据来自此前按相同成员摘要构造的正式 Core 运行环境。[隔离实装与回退](../../.project-local/runs/be268a2d33/j3-siyuan-repeat-wsb-execute-1202/artifacts/qualification.json)
+
+V3 保持 `PARTIAL`。独立真人学习效果、Owner 接受及其他尚未覆盖的必备项仍按本记录逐项验收。
+
+<a id="v3-cloud-cancel-and-video-frame-seek-20261202"></a>
+
+### 2026-12-02 专业云接口取消冷读与视频实际帧定位
+
+**J4／X5 专业云接口取消。** 按 `510467d4` 核对 Core `41943052` 及十个实际用到的随包成员，在断网隔离库执行 19 项 HTTP 检查。唯一一次合成请求进入离线传输后，正式取消接口返回确认。终态为 `material_question_cancelled`，回答及其摘要为空，提供者停止状态保持 `UNKNOWN`。取消后放开的合成回复未被 Worker 读取。同一请求在暖读及独立冷启后均返回原回执，派发数仍为一。两个 Core 正常退出，真实凭据访问与云请求均为零。与同成员的既有配置、授权、中断和成功回执相接，不涉及后续真实云推理。[当前取消与冷读](../../.project-local/runs/be268a2d33/j4-current-cloud-cancel-5104-r1-1202/artifacts/cloud-interface/receipt.json) · [先前专业云接口测试](../../.project-local/runs/be268a2d33/j4-current-combined-cloud-offline-1202/artifacts/cloud-interface/receipt.json)
+
+**J1／X6 视频阅读。** 抽样描述旁显示与当前原件绑定且在时长范围内的实际容器帧时间。普通阅读页复用视频播放器的定位入口，用户点击才跳转。近似请求时间、其他原件或越界帧只显示信息，帧定位不产生固定引用。实际回执中间帧请求在 3.911 秒，容器帧在 4.000 秒，按这一结构的组件与普通阅读入口两项定向用例通过，播放器停在 4.000 秒且未开始播放。首轮另 67 项通过，新用例因 Vitest 版本没有所用匹配器而失败，已换用该版本支持的断言。此次阅读页变更属于本地源码和模拟浏览器用例，尚未纳入 `510467d4`。[定向复验](../../.project-local/runs/be268a2d33/j1-video-verified-frame-seek-r2-1202/artifacts/execution.json)
+
+**J3／X6 Canvas 分组背景。** Core 将同批明确选中的本地 PNG 固定到原分组，导出沿原背景路径保留字节。分组和文件节点共用同一路径时只打包一份，缺失或不受支持的背景保留声明及省略原因。读取经固定源摘要、尺寸和 PNG 头校验，用户选择后显示，离开释放地址。Core 回归覆盖附件与背景共用、缺失项和冷启导出，Tauri 写盘测试覆盖仅由分组声明的 PNG，Canvas 阅读组 23 项通过。以当前 debug Core `c21c5411` 实际保存单分组背景、独立冷启导出后，由隔离 Obsidian 1.13.7 实际打开。读取到同一分组几何、`cover` 样式和原 PNG，并观察到画布使用该资源作为可见背景。两次 Core 与 Obsidian 均正常退出，导出文件字节保持。实测限此 PNG 及分组，尚未封入 Windows 累计候选。[Core 回归](../../.project-local/runs/be268a2d33/j3-canvas-background-http-r3-1202/artifacts/execution.json) · [Tauri 写盘](../../.project-local/runs/be268a2d33/j3-canvas-background-host-write-r2-1202/artifacts/execution.json) · [实际独立冷启与 Obsidian 打开](../../.project-local/runs/be268a2d33/j3-canvas-group-only-roundtrip-r1-1202/artifacts/group-only-roundtrip.json)
+
+**J5／X7 OpenMAIC 同页旁白续做。** 复用已有「保存课程位置」写入片段动作 ID、原音频摘要和毫秒位置，冷开按同一固定片段恢复，播放器保持暂停。旧记录仍可从第一段打开，续做沿原 `learning_evidence=NONE`。9 项定向测试通过，覆盖从旧位置打开、保存第二段 625 ms、冷开恢复并拒绝错误摘要或越界位置。三项前端改动通过正式 TypeScript/Vite 构建。此续做的 Windows 实装验证仍待封包后的 WebView2 实测。[旁白定向测试](../../.project-local/runs/be268a2d33/j5-narration-resume-worktree-1202/artifacts/execution.json) · [正式前端构建](../../.project-local/runs/be268a2d33/265f7fe43f5a/artifacts/frontend-build.json)
+
+<a id="v3-canvas-narration-frame-installed-20261202"></a>
+
+### 2026-12-02 Canvas 分组背景、旁白续做和视频帧定位实装
+
+Windows 累计候选 `9713216f / a42951d0 / 1ed784eb`。离线 ZIP 为 26,202,286 B，SHA-256 `5b687733e21e68e07215feee013e69ed91555dc05d6ee9e8ead4e49df770cb34`。Release Core 与 Host 按同一源状态构建，内嵌前端摘要核对通过。随包程序相对前一候选只变更 Host 和 Core；包清单同步对应摘要。正式更新器临时应用与逆向验证均退出 0，核对 1,101 个变更成员。存储前测、投影和后测无新增增长触发。[Release Core](../../.project-local/runs/be268a2d33/v3-canvas-release-core-1202/artifacts/execution.json) · [封包证明](../../.project-local/runs/be268a2d33/v3cnvupd/artifacts/package.json)
+
+**J5／J6 旁白。** 断网 Windows Sandbox 通过正式课程界面使用原生音频进度条定位到第二段的约 1.217 秒。一次保存形成同一课程的固定片段、原音轨摘要与 `1217` ms 位置，独立冷启同一版本后，WebView2 恢复第二段同一位置且暂停。续做未写入学习成绩，模型派发为零。[旁白实装回执](../../.project-local/runs/be268a2d33/v3-combined-native-1202/artifacts/installed/return/openmaic-narration-resume-native.json)
+
+**J1／J6 视频。** 同次安装使用独立已有视频结果库。普通阅读页读取真实本地视觉任务已保存的三帧结果，点击第二帧从实际时间跳到 `4.000` 秒，播放器保持暂停。原请求时间 `3911` ms 仍保留在回执。未增加固定引用、任务尝试或模型派发。本次在 Windows 使用既有真实视觉结果，真实推理发生在前序候选的正式 Core 环境。[视频实装回执](../../.project-local/runs/be268a2d33/v3-combined-native-1202/artifacts/installed/return/v3-video-frame-native.json)
+
+**J3／J6 Canvas。** 联合首轮 Canvas 已显示并解码分组背景，随后探针的 `fetch(blob:)` 被现有 CSP 拒绝。保留外层失败和同次旁白、视频通过回执。修正探针后在同一 ZIP 仅复验 Canvas。正式阅读页在暖开和独立冷启显示同一 v2、固定关系与 `cover` PNG，实际解码为 1×1。界面导出画布、清单和原始路径下的 69 B PNG，图片摘要与固定原件相同。两轮安装、更新和回退均退出 0，分别保留 29 和 9 个试验文件的字节，均撤去 1,082 个新增程序成员，Sandbox 均已退出。[首次联合回执](../../.project-local/runs/be268a2d33/v3-combined-native-1202/artifacts/qualification.json) · [仅复验 Canvas](../../.project-local/runs/be268a2d33/v3-combined-native-j3-r2-1202/artifacts/qualification.json)
+
+V3 保持 `PARTIAL`。本节为具名的实装工程验收，独立真人学习效果与 Owner 接受仍待验证。
+
+**J2 同一公开结果重复加入。** 在研究工作区复现同一次检索的同一条公开结果重复加入后，原始 API 与派生快照材料由两条变为四条。现在使用请求、渠道、命中项及两份固定原件的身份复用这对材料；人工修改过的说明仍保留，其他命中项可独立加入。既有记录不会被重写。旧实现复现失败，修复后隔离源码两组测试共 48 项通过，工作树上的定向用例和 TypeScript 类型检查分别通过。这项改动尚未纳入上面的 Windows 包。[工作树定向回归](../../.project-local/runs/be268a2d33/j2-repeat-public-material-root-1202/artifacts/execution.json) · [类型检查](../../.project-local/runs/be268a2d33/j2-repeat-public-material-types-1202/artifacts/execution.json)
+
+<a id="v3-public-research-x8-installed-20261202"></a>
+
+### 2026-12-02 研究材料去重与四端冷读实装
+
+Windows 累计候选 `88ca1dd5 / a42951d0 / 1ed784eb`。离线 ZIP 为 26,178,886 B，SHA-256 `8c0c6eda30d29fd5a8f4106aa89dddb81a5537b73e758b2e3467a4a9fe1ee4da`。相对上一候选仅替换 Host，内嵌前端归一后仅主入口正文发生业务变化，后端归档、更新器和 Core 原字节复用。正式更新器临时应用与回退均退出 0，核对 1,101 个目标成员。容量前测、投影和后测均无新增触发。[前端构建](../../.project-local/runs/be268a2d33/49da3f7fbe55/artifacts/frontend-build.json) · [封包证明](../../.project-local/runs/be268a2d33/v3j2upd/artifacts/package.json)
+
+**J2／J6 研究材料。** 断网 Sandbox 从保存的真实三渠道检索回执选择同一百科结果。添加、修改手工材料说明及待核笔记、保存后重复加入，始终只有一对固定材料。独立冷启读回同一文档 v1、两条材料、手工文本和原检索回执，重复加入无新增版本。两次 Host 正常退出，外部检索及模型派发为零。[研究材料实装回执](../../.project-local/runs/be268a2d33/v3-j2-x8-native-1202/artifacts/installed/return/j2-public-research-duplicate-native.json)
+
+**X8／J6 四端冷读。** 首次联合执行的 X8 探针沿用旧挂载路径，在研究原件查验时失败，保留原退出码与 J2 通过回执。修正路径后，用同一 ZIP 只复验四端。在独立固定工作区，实际界面读回资料与知识的现行及历史版本、研究 v2 和固定原件与定位、旧课程和评测／复习记录、原已保存真实 AI 回答及其知识版本。无需重新生成或发布回答，模型派发为零。两轮安装、更新和正式回退均退出 0，撤去 1,082 个新增程序成员，分别保全 20 和 10 个试验文件的原字节，Sandbox 均已退出。[首次联合回执](../../.project-local/runs/be268a2d33/v3-j2-x8-native-1202/artifacts/qualification.json) · [四端单项复验](../../.project-local/runs/be268a2d33/v3-j2-x8-native-x8-r2-1202/artifacts/qualification.json)
+
+**J5／X5 DeepTutor 出题启停。** 已明确声明私有出题能力的 Core 可通过现有能力中心保存启停。停用状态在受理新请求的写事务中检查。固定出题结果重放和已受理请求的显式取消沿旧路径。正式 Rust 集成用真实出题 Worker 和隔离本机模型替身验证停用后零次新派发、冷启保持停用、重新启用后只派发一次，前端两项拒绝处理及 TypeScript 检查通过。该变更只覆盖出题能力，尚未纳入上述 Windows 包。[Core 集成验证](../../.project-local/runs/be268a2d33/j5-deeptutor-question-lifecycle-core-1202/artifacts/execution.json) · [前端定向验证](../../.project-local/runs/be268a2d33/j5-deeptutor-question-lifecycle-target-1202/artifacts/execution.json)
+
+V3 保持 `PARTIAL`。本节覆盖具名工程场景，独立真人学习效果与 Owner 验收仍待验证。
+
+<a id="v3-deeptutor-question-lifecycle-installed-20261202"></a>
+
+### 2026-12-02 DeepTutor 出题启停实装
+
+Windows 累计候选 `9a4f7125 / df02b652 / 910c5155`。离线 ZIP 为 26,193,670 B，SHA-256 `1639de7ba449b0ee706f58580df6bd0c04882279452de1463dc805d249dd9aae`。相对上一候选，程序文件只替换 Host 和 Core。新内嵌前端主入口与构建摘要一致。正式更新器在隔离目录应用和回退均退出 0，核对 1,101 个目标成员，容量前测、投影、后测均无新增触发。[Release Core](../../.project-local/runs/be268a2d33/v3-deeptutor-lifecycle-release-core-1202/artifacts/execution.json) · [累计封包](../../.project-local/runs/be268a2d33/v3tutupd/artifacts/package.json)
+
+**J5／X5 启停与续用。** 断网 Windows Sandbox 中，在正式资源页切换已声明的 `deeptutor.question.turn`。停用时，同一项新请求在暖开和独立冷启均明确返回未受理，出题 Worker 与模型派发均为零。两次均能重放原固定出题结果。冷启后经同一界面重新启用，给同一固定试验资料签发隔离授权，原未受理请求产生一份新 v1。沙盒本机回环替身只收到一次 `/v1/chat/completions` 请求，重复提交读回同一版本。未执行新一轮真实模型推理。两次 Host 和 Core 均正常退出。首轮脚本模拟点击未使 Radix 标签选中，业务在修改开关前超时，保留原失败。复验改用实际指针点击并验证选中状态。两轮安装、应用和回退均退出 0，各保全四个试验文件的原字节，撤去 1,082 个新增程序成员，Sandbox 均已关闭。[首次导航未通过](../../.project-local/runs/be268a2d33/v3-dt-native-1202/artifacts/qualification.json) · [实装与回退通过](../../.project-local/runs/be268a2d33/v3-dt-native-r2-1202/artifacts/qualification.json) · [业务回执](../../.project-local/runs/be268a2d33/v3-dt-native-r2-1202/artifacts/installed/return/deeptutor-question-lifecycle-native.json)
+
+V3 保持 `PARTIAL`。出题启停证据限这一项能力。DeepTutor 已保存反馈仍缺少显式进入同一固定资料版本所关联复习评估的入口。独立真人学习效果及 Owner 接受待验。

@@ -81,6 +81,26 @@ describe("receipt-bound transcription cues",()=>{
   expect(screen.queryByRole("button",{name:"引用时间段"})).not.toBeInTheDocument();
   expect(bridge.call).not.toHaveBeenCalled();
  });
+ it("seeks by the fixed source's actual frame time and leaves approximate or invalid positions informational",async()=>{
+  const frame={state:"succeeded",source_sha256:proof.revision,frame_sha256:"c".repeat(64),
+    timing_precision:"container_pts",sampling_seek_requested_ms:3911,actual_pts_ms:4000};
+  const seek=vi.fn();
+  render(<TranscriptionCues onTimeSeek={seek} proof={{...proof,durationMs:11735,cues:[],pipeline:{visual_results:[
+    frame,
+    {...frame,timing_precision:"requested_seek_approximate"},
+    {...frame,source_sha256:"d".repeat(64)},
+    {...frame,actual_pts_ms:11735},
+  ]}}}/>);
+  const region=screen.getByLabelText("独立视频帧识别结果");
+  expect(region).toHaveTextContent("实际帧时间 4.000 秒");
+  expect(screen.getAllByText(/请求时间 3.911 秒（近似）/)).toHaveLength(3);
+  expect(screen.getAllByRole("button",{name:/定位到第 .* 帧/})).toHaveLength(1);
+  expect(seek).not.toHaveBeenCalled();
+  await userEvent.setup().click(screen.getByRole("button",{name:"定位到第 1 帧"}));
+  expect(seek).toHaveBeenCalledTimes(1);
+  expect(seek).toHaveBeenCalledWith(4);
+  expect(bridge.call).not.toHaveBeenCalled();
+ });
  it("shows verified frame timeout and HTTP status without exposing provider text",()=>{
   render(<TranscriptionCues proof={{...proof,pipeline:{pipeline_state:"partial",visual_results:[
     {state:"failed",reason:"visual_sample_failed",caption_error_code:"transport_timeout"},

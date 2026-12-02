@@ -4,7 +4,7 @@
 
 <a id="new-chat-prompt"></a>
 
-恢复前先查[当前累计候选和 Windows 实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-siyuan-native-return-windows-anki-template-20261202)及[前一宿主的实体冷启动和回退](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-current-obsidian-vision-physical-20261202)，再沿活动指针确认现行执行条件。
+恢复前先查[当前累计候选和 Windows 实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-deeptutor-question-lifecycle-installed-20261202)及[前一宿主的实体冷启动和回退](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-current-obsidian-vision-physical-20261202)，再沿活动指针确认现行执行条件。
 
 ## 新会话可复制提示词
 
