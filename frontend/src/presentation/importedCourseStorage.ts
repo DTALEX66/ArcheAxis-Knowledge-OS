@@ -41,8 +41,9 @@ export function importedCourseEditor(course: AnyImportedCourse) {
     if (course.provenance.adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER
       && course.provenance.archive.narration.order === scene.order) lines.push(course.provenance.archive.narration.text);
     if (course.provenance.adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER) {
-      const narration = course.provenance.archive.narrations.find(row => row.order === scene.order);
-      if (narration) lines.push(narration.text);
+      for (const narration of course.provenance.archive.narrations) {
+        if (narration.order === scene.order) lines.push(narration.text);
+      }
     }
     if (scene.slide) for (const element of scene.slide.elements) lines.push(slideText(element.content) || "（空文本）");
     for (const q of scene.questions) {

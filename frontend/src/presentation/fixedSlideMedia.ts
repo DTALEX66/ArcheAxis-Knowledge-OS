@@ -3,6 +3,7 @@ import type { OriginalDto } from "../api/generated/core-contract";
 import { verifiedOriginal } from "./exchangeProof";
 
 export type FixedSlideSource = { source_id: string; sha256: string };
+export type NarrationMime = "audio/wav" | "audio/mpeg";
 export type SavedSlideMedia = { type: "image" | "video"; id: string; left: number; top: number; width: number; height: number;
   rotate: number; source: FixedSlideSource; poster?: FixedSlideSource };
 
@@ -11,7 +12,7 @@ function invalidMedia(): never { throw new Error("课件固定媒体与来源原
 const mediaLimit = 8 * 1024 * 1024;
 const pngHeader = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
 
-async function readFixedSource(source: FixedSlideSource, mime: "image/png" | "image/jpeg" | "video/mp4" | "audio/wav", signal: AbortSignal) {
+async function readFixedSource(source: FixedSlideSource, mime: "image/png" | "image/jpeg" | "video/mp4" | NarrationMime, signal: AbortSignal) {
   signal.throwIfAborted();
   const original = await coreCommand<OriginalDto>("source_original", { source_id: source.source_id });
   signal.throwIfAborted();
@@ -78,8 +79,31 @@ export function fixedWavDuration(bytes: Uint8Array): number {
   return dataSize / (rate * 2);
 }
 
-export async function readFixedNarration(source: FixedSlideSource, signal: AbortSignal): Promise<Blob> {
-  const bytes = await readFixedSource(source, "audio/wav", signal);
-  fixedWavDuration(bytes);
-  return new Blob([new Uint8Array(bytes).buffer], { type: "audio/wav" });
+/** Measure the same local MP3 through the browser decoder used for playback. */
+export function measuredMp3Duration(bytes: Uint8Array): Promise<number> {
+  const audio = document.createElement("audio");
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: "audio/mpeg" }));
+  return new Promise((resolve, reject) => {
+    function complete(duration?: number) {
+      window.clearTimeout(deadline);
+      audio.onloadedmetadata = null;
+      audio.onerror = null;
+      audio.removeAttribute("src");
+      audio.load();
+      URL.revokeObjectURL(url);
+      if (duration !== undefined && Number.isFinite(duration) && duration > 0 && duration <= 600) resolve(duration);
+      else reject(new Error("无法核对课包 MP3 语音长度。"));
+    }
+    const deadline = window.setTimeout(() => complete(), 8_000);
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => complete(audio.duration);
+    audio.onerror = () => complete();
+    audio.src = url;
+  });
+}
+
+export async function readFixedNarration(source: FixedSlideSource, signal: AbortSignal, mime: NarrationMime = "audio/wav"): Promise<Blob> {
+  const bytes = await readFixedSource(source, mime, signal);
+  if (mime === "audio/wav") fixedWavDuration(bytes);
+  return new Blob([new Uint8Array(bytes).buffer], { type: mime });
 }

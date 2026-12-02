@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from copy import deepcopy
 import json
 import ntpath
 import os
@@ -24,6 +25,9 @@ EMBED_ID = re.compile(
     rf"\s*select\s+\*\s+from\s+blocks\s+where\s+id\s*=\s*(['\"])((?-i:{ID.pattern}))\1\s*;?\s*",
     re.IGNORECASE | re.ASCII,
 )
+RETURN_ATTR = "archeaxis_siyuan_embed_return"
+RETURN_SCHEMA = "archeaxis.siyuan-fixed-embed-return/v1"
+REPEAT_RETURN_SCHEMA = "archeaxis.siyuan-fixed-embed-return/v2"
 CONTAINERS = {"NodeDocument", "NodeSuperBlock", "NodeList", "NodeListItem", "NodeBlockquote",
               "NodeCallout", "NodeTabs", "NodeTabItem"}
 
@@ -564,6 +568,204 @@ def export_folder(call, args, doc, native_id, data):
                        for name, m in assets.items()], "omitted_subtrees": omitted}
 
 
+def fixed_embed_script(tree, owner):
+    pending = [tree]
+    while pending:
+        node = pending.pop()
+        if node.get("ID") == owner and node.get("Type") == "NodeBlockQueryEmbed":
+            scripts = [child for child in node.get("Children", [])
+                       if isinstance(child, dict) and child.get("Type") == "NodeBlockQueryEmbedScript"]
+            if len(scripts) == 1 and isinstance(scripts[0].get("Data"), str):
+                match = EMBED_ID.fullmatch(scripts[0]["Data"])
+                if match:
+                    return scripts[0], match[2]
+            break
+        if node.get("Type") in CONTAINERS:
+            pending.extend(reversed(node.get("Children", [])))
+    raise ValueError("select a native embed with one fixed block ID")
+
+
+def verify_embed_return(original, returned, owner, *, allow_same=False, readopt_original=False):
+    if (original["ID"], original["Spec"]) != (returned["ID"], returned["Spec"]):
+        raise ValueError("the returned native note has a different root or Spec")
+    after = deepcopy(returned)
+    old_script, old_target = fixed_embed_script(original, owner)
+    new_script, new_target = fixed_embed_script(after, owner)
+    if ((old_target == new_target and not allow_same)
+            or new_script["Data"] != old_script["Data"].replace(old_target, new_target)):
+        raise ValueError("the native return must change only the selected fixed embed target")
+    new_script["Data"] = old_script["Data"]
+    before_affected = {node["ID"]: node for node in affected_blocks(original, {owner})}
+    for node in affected_blocks(after, {owner}):
+        if node["ID"] not in before_affected:
+            raise ValueError("the native return changed the selected embed structure")
+        old_props = before_affected[node["ID"]].get("Properties", {})
+        new_props = node.get("Properties", {})
+        old_stamp, new_stamp = old_props.get("updated"), new_props.get("updated")
+        if old_stamp != new_stamp:
+            if (not isinstance(old_stamp, str) or not isinstance(new_stamp, str)
+                    or not re.fullmatch(r"[0-9]{14}", old_stamp)
+                    or not re.fullmatch(r"[0-9]{14}", new_stamp)
+                    or not readopt_original and new_stamp < old_stamp):
+                raise ValueError("the native return changed an unsupported updated timestamp")
+            new_props["updated"] = old_stamp
+    if json.dumps(original, sort_keys=True) != json.dumps(after, sort_keys=True):
+        raise ValueError("the native return changed content or structure outside the selected embed")
+    return old_target, new_target
+
+
+def selected_embed(doc, owner):
+    editor = doc["editor_json"]
+    bundle = editor.get("attrs", {}).get("archeaxis_relations", {})
+    if bundle.get("schema") == "archeaxis.relations/v1":
+        rows = [row for row in bundle["relations"] if row["id"].startswith(
+            (f"siyuan-embed-{owner}-", f"siyuan-query-{owner}-"))]
+        if len(rows) == 1:
+            return bundle, rows[0]
+    raise ValueError("the selected version must contain one managed fixed embed for this native block")
+
+
+def returned_embed(call, before, original, raw, owner, *, allow_same=False, readopt_original=False):
+    tree, leaves = native_blocks(raw)
+    old_target, new_target = verify_embed_return(original, tree, owner, allow_same=allow_same,
+                                                  readopt_original=readopt_original)
+    bundle, old_edge = selected_embed(before, owner)
+    target = old_edge["target"]
+    if (old_edge["id"] != f"siyuan-embed-{owner}-{old_target}" or old_edge["kind"] != "related"
+            or old_edge.get("presentation") != "embed" or target["kind"] != "document"
+            or target.get("block_id") != old_target):
+        raise ValueError("the old native query does not match the managed fixed embed")
+    fixed = call("GET", DOCUMENTS + "/" + quote(target["document_id"], safe="") + f"/versions/{target['version']}")
+    if (fixed["document_id"], fixed["version"]) != (target["document_id"], target["version"]):
+        raise ValueError("the pinned SiYuan target version did not read back")
+    if not target_contains_native_blocks(call, fixed, {old_target, new_target}):
+        raise ValueError("both native target blocks must exist in the same pinned SiYuan document version")
+    edge = {**old_edge, "id": f"siyuan-embed-{owner}-{new_target}", "label": f"思源嵌入 {owner} → {new_target}",
+            "target": {**target, "block_id": new_target}}
+    return tree, leaves, bundle, old_edge, edge
+
+
+def target_contains_native_blocks(call, doc, expected):
+    if not doc["source_id"] or not doc["source_revision"] or expected - {block["block_id"] for block in doc["blocks"]}:
+        return False
+    tree, _ = native_blocks(original_bytes(call, doc["source_id"], doc["source_revision"]))
+    found = set()
+    pending = [tree]
+    while pending:
+        node = pending.pop()
+        if node.get("ID") in expected:
+            found.add(node["ID"])
+        if node.get("Type") in CONTAINERS:
+            pending.extend(reversed(node.get("Children", [])))
+    return found == expected
+
+
+def validate_return_metadata(metadata, first, doc):
+    fields = {"schema", "source_id", "sha256", "embed_block_id", "base_version"}
+    if isinstance(metadata, dict) and metadata.get("schema") == REPEAT_RETURN_SCHEMA:
+        fields.add("anchor_version")
+    if (not isinstance(metadata, dict) or set(metadata) != fields
+            or metadata["schema"] not in (RETURN_SCHEMA, REPEAT_RETURN_SCHEMA)
+            or not isinstance(metadata["source_id"], str) or not metadata["source_id"]
+            or not isinstance(metadata["sha256"], str) or not SHA256.fullmatch(metadata["sha256"])
+            or not isinstance(metadata["embed_block_id"], str) or not ID.fullmatch(metadata["embed_block_id"])
+            or type(metadata["base_version"]) is not int or not 1 <= metadata["base_version"] < doc["version"]):
+        raise ValueError("invalid SiYuan native return provenance")
+    readopts_original = metadata["source_id"] == first["source_id"]
+    if (readopts_original != (metadata["sha256"] == first["source_revision"])
+            or readopts_original and metadata["schema"] == RETURN_SCHEMA):
+        raise ValueError("invalid SiYuan native return original identity")
+    if metadata["schema"] == REPEAT_RETURN_SCHEMA and (
+            type(metadata["anchor_version"]) is not int or not 1 <= metadata["anchor_version"] < metadata["base_version"]):
+        raise ValueError("invalid SiYuan native return anchor version")
+
+
+def return_basis(call, first, doc, version):
+    uri = DOCUMENTS + "/" + quote(doc["document_id"], safe="")
+    basis = call("GET", uri + f"/versions/{version}")
+    if ((basis["document_id"], basis["version"]) != (doc["document_id"], version)
+            or (basis["source_id"], basis["source_revision"]) != (first["source_id"], first["source_revision"])):
+        raise ValueError("the SiYuan native return basis differs from the original revision")
+    return basis
+
+
+def return_marker(doc):
+    return doc["editor_json"].get("attrs", {}).get(RETURN_ATTR)
+
+
+def checked_return_source(call, metadata, first, doc, original):
+    validate_return_metadata(metadata, first, doc)
+    basis = return_basis(call, first, doc, metadata["base_version"])
+    owner = metadata["embed_block_id"]
+    prior = return_marker(basis)
+    if metadata["schema"] == RETURN_SCHEMA:
+        if prior is not None:
+            raise ValueError("the first SiYuan native return basis already has a return")
+    else:
+        validate_return_metadata(prior, first, basis)
+        anchor_version = prior.get("anchor_version", prior["base_version"])
+        if (prior["embed_block_id"] != owner or metadata["anchor_version"] != anchor_version
+                or metadata["sha256"] == prior["sha256"] or metadata["source_id"] == prior["source_id"]):
+            raise ValueError("the repeated SiYuan native return differs from its selected predecessor")
+        anchor = return_basis(call, first, doc, anchor_version)
+        if return_marker(anchor) is not None:
+            raise ValueError("the original SiYuan native return anchor already has a return")
+        # Verify the immediate predecessor against the fixed anchor without traversing its history.
+        prior_raw = original_bytes(call, prior["source_id"], prior["sha256"])
+        previous_tree, _, _, _, previous_edge = returned_embed(
+            call, anchor, original, prior_raw, owner, allow_same=prior["schema"] == REPEAT_RETURN_SCHEMA,
+        )
+        if selected_embed(basis, owner)[1] != previous_edge:
+            raise ValueError("the predecessor fixed embed differs from its recorded SiYuan native return")
+        original = previous_tree
+    raw = original_bytes(call, metadata["source_id"], metadata["sha256"])
+    tree, leaves, _, _, embedded = returned_embed(
+        call, basis, original, raw, owner, readopt_original=metadata["source_id"] == first["source_id"],
+    )
+    if selected_embed(doc, owner)[1] != embedded:
+        raise ValueError("the fixed embed differs from its recorded SiYuan native return")
+    return raw, tree, leaves
+
+
+def apply_native_return(call, args, uri, first, doc, original, leaves):
+    owner = args.embed_block_id
+    readopts_original = args.return_source == first["source_id"]
+    if (not ID.fullmatch(owner) or not SHA256.fullmatch(args.return_sha256)
+            or readopts_original != (args.return_sha256 == first["source_revision"])):
+        raise ValueError("select a distinct fixed SiYuan source revision and a native embed block")
+    editor = doc["editor_json"]
+    attrs = editor.get("attrs", {})
+    prior = return_marker(doc)
+    if readopts_original and prior is None:
+        raise ValueError("select a distinct fixed SiYuan source revision for the first return")
+    if RETURN_ATTR in attrs:
+        validate_return_metadata(prior, first, doc)
+        if prior["embed_block_id"] != owner:
+            raise ValueError("a subsequent SiYuan native return must select the same fixed embed")
+        same = (prior["source_id"], prior["sha256"]) == (args.return_source, args.return_sha256)
+        if same and (doc["version"] == args.expected_version or
+                     doc["version"] == prior["base_version"] + 1 and args.expected_version == prior["base_version"]):
+            checked_return_source(call, prior, first, doc, original)
+            return {"document_id": doc["document_id"], "version": doc["version"], "native_return": prior}
+    if doc["version"] != args.expected_version:
+        raise ValueError("the selected AAOS document version has changed")
+    if prior is not None:
+        if prior["source_id"] == args.return_source or prior["sha256"] == args.return_sha256:
+            raise ValueError("select a distinct SiYuan source revision for the subsequent return")
+        _, original, leaves = checked_return_source(call, prior, first, doc, original)
+    mapped_blocks(first, doc, leaves)
+    raw = original_bytes(call, args.return_source, args.return_sha256)
+    _, _, bundle, old, new = returned_embed(call, doc, original, raw, owner, readopt_original=readopts_original)
+    metadata = {"schema": RETURN_SCHEMA, "source_id": args.return_source, "sha256": args.return_sha256,
+                "embed_block_id": owner, "base_version": doc["version"]}
+    if prior is not None:
+        metadata.update(schema=REPEAT_RETURN_SCHEMA, anchor_version=prior.get("anchor_version", prior["base_version"]))
+    replacement = {**bundle, "relations": [new if row == old else row for row in bundle["relations"]]}
+    editor = {**editor, "attrs": {**attrs, "archeaxis_relations": replacement, RETURN_ATTR: metadata}}
+    doc = call("PUT", uri + "/draft", {"expected_version": doc["version"], "editor_json": editor})
+    return {"document_id": doc["document_id"], "version": doc["version"], "native_return": metadata}
+
+
 def exchange(call, args):
     if args.action == "save":
         return save_conversion(call, args.job_id)
@@ -581,8 +783,16 @@ def exchange(call, args):
         raise ValueError("document requires a fixed SiYuan source revision")
     raw = original_bytes(call, doc["source_id"], doc["source_revision"])
     tree, leaves = native_blocks(raw)
+    if args.action == "apply-native-return":
+        return apply_native_return(call, args, route, first, doc, tree, leaves)
+    attrs = doc["editor_json"].get("attrs", {})
+    effective = doc
+    if RETURN_ATTR in attrs:
+        metadata = attrs[RETURN_ATTR]
+        raw, tree, leaves = checked_return_source(call, metadata, first, doc, tree)
+        effective = {**doc, "source_id": metadata["source_id"], "source_revision": metadata["sha256"]}
     mapped = mapped_blocks(first, doc, leaves)
-    result = {"document_id": doc["document_id"], "source_revision": doc["source_revision"], "version": doc["version"]}
+    result = {"document_id": doc["document_id"], "source_revision": effective["source_revision"], "version": doc["version"]}
     if args.action == "blocks":
         return {**result, "blocks": [{"block_id": key, "text": val["text"]} for key, val in mapped.items()]}
     if args.action == "block":
@@ -602,11 +812,13 @@ def exchange(call, args):
     edits = {key: val["text"] for key, val in mapped.items() if val["text"] != leaves[key]["Data"]}
     data = render(raw, tree, leaves, edits)
     if args.action == "export-folder":
-        exported = export_folder(call, args, doc, tree["ID"], data)
+        exported = export_folder(call, args, effective, tree["ID"], data)
         return {**result, **exported, "output": str(args.output), "sha256": digest(data), "edited_blocks": list(edits)}
     publish_copy(args.output, data)
+    scope = ("Verified fixed-embed return with supported native text edits." if RETURN_ATTR in attrs
+             else "Native text only. Asset paths stay in the note. Attachment files and AAOS metadata are not exported.")
     return {**result, "output": str(args.output), "sha256": digest(data), "edited_blocks": list(edits),
-            "scope": "Native text only. Asset paths stay in the note. Attachment files and AAOS metadata are not exported."}
+            "scope": scope}
 
 
 def main(argv=None, *, session=None):
@@ -623,7 +835,12 @@ def main(argv=None, *, session=None):
     export = commands.add_parser("export", help="write a native copy to a new file")
     folder = commands.add_parser("export-folder", help="write the note and its recorded assets under a new folder")
     folder.add_argument("--batch", required=True, help="folder import batch containing this note and its assets")
-    for sub in (blocks, block, export, folder):
+    native_return = commands.add_parser("apply-native-return", help="accept one fixed embed retarget from a selected SiYuan original")
+    native_return.add_argument("--expected-version", type=int, required=True)
+    native_return.add_argument("--return-source", required=True)
+    native_return.add_argument("--return-sha256", required=True)
+    native_return.add_argument("--embed-block-id", required=True)
+    for sub in (blocks, block, export, folder, native_return):
         sub.add_argument("--document", required=True)
     block.add_argument("block_id")
     block.add_argument("--text")

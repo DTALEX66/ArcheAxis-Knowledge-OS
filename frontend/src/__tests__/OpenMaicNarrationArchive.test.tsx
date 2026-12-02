@@ -49,6 +49,23 @@ it("maps one stock narration action to exact path, scene order and text", () => 
   expect(raw).toEqual(encode(model()));
 });
 
+it("admits stock MP3 paths only with matching MPEG format and a fixed local source", async () => {
+  const mp3 = "audio/audio-1.mp3";
+  const root = model(), [intro, speech] = root.scenes;
+  const index = { ...root.mediaIndex[path], format: "mp3", mimeType: "audio/mpeg" };
+  const manifest = { ...root, scenes: [intro, { ...speech, actions: [{ ...speech.actions![0], audioRef: mp3 }] }],
+    mediaIndex: { [mp3]: index } };
+  expect(parseOpenMaicNarrationArchive(encode(manifest)).audioMembers.get(mp3)).toBe(1);
+  expect(() => parseOpenMaicNarrationArchive(encode({ ...manifest, mediaIndex: { [mp3]: { ...index, mimeType: "audio/wav" } } }))).toThrow();
+  const bytes = new Uint8Array(32).fill(7);
+  const source = { source_id: "mp3-original", sha256: await sha256(bytes) };
+  bridge.call.mockResolvedValue({ ...source, name: "narration.mp3", media_type: "audio/mpeg",
+    content_base64: btoa(String.fromCharCode(...bytes)) });
+  const signal = new AbortController().signal;
+  expect((await readFixedNarration(source, signal, "audio/mpeg")).type).toBe("audio/mpeg");
+  await expect(readFixedNarration(source, signal, "audio/wav")).rejects.toThrow();
+});
+
 it("rejects missing, nonunique or external narration bindings", () => {
   const root = model(), [intro, speech] = root.scenes, actions = speech.actions!;
   expect(() => parseOpenMaicNarrationArchive(encode({ ...root, scenes: [intro, { ...speech,
@@ -143,14 +160,17 @@ it("reads the two fixed archive members and rejects an extra child during cold l
 });
 
 
-it("saves and cold-reopens both scene bindings and mounts only the active verified audio", async () => {
+it.each(["different scenes", "same scene"])("saves and cold-reopens %s narrations and mounts only the active verified audio", async placement => {
   const second = "audio/audio-2.wav", root = illustratedModel(), [intro, later] = root.scenes;
   const firstText = "first page narration", nextText = "second page narration";
+  const firstSpeech = { id: "speech-1", type: "speech", text: firstText, audioRef: path };
+  const secondSpeech = { id: "speech-2", type: "speech", text: nextText, audioRef: second };
+  const sameScene = placement === "same scene";
   const manifest = encode({ ...root,
     mediaIndex: { ...root.mediaIndex, [second]: { ...root.mediaIndex[path], sourceRef: "second_audio" } },
     scenes: [
-      { ...intro, actions: [{ id: "speech-1", type: "speech", text: firstText, audioRef: path }] },
-      { ...later, actions: [{ id: "speech-2", type: "speech", text: nextText, audioRef: second }] },
+      { ...intro, actions: sameScene ? [] : [firstSpeech] },
+      { ...later, actions: sameScene ? [firstSpeech, secondSpeech] : [secondSpeech] },
     ] });
   const zip = new Uint8Array([80,75,3,4]), alternateWav = wav();
   alternateWav[44] = 1;
@@ -191,9 +211,12 @@ it("saves and cold-reopens both scene bindings and mounts only the active verifi
   });
   const saved = await saveCourseArchive(await prepareCourseArchive(zip, "Mixed.maic.zip"));
   expect(saved.course.provenance).toMatchObject({ adapter: "openmaic-1.3.0-archive/v6", archive:{narrations:[
-    {order: intro.order, actionId:"speech-1", memberPath:path, audio:{source_id:"src_audio",sha256:files[3].sha256}},
+    {order: sameScene ? later.order : intro.order, actionId:"speech-1", memberPath:path, audio:{source_id:"src_audio",sha256:files[3].sha256}},
     {order: 2, actionId:"speech-2", memberPath:second, audio:{source_id:"src_audio2",sha256:files[4].sha256}},
   ]}});
+  const editor = JSON.stringify(saved.document.editor_json);
+  expect(editor).toContain(firstText);
+  expect(editor).toContain(nextText);
   expect((await reopenCourseImport(saved.document.document_id)).course).toEqual(saved.course);
   const revokeObjectURL = vi.fn(), createObjectURL = vi.fn().mockReturnValueOnce("blob:first").mockReturnValueOnce("blob:second");
   vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
@@ -201,15 +224,22 @@ it("saves and cold-reopens both scene bindings and mounts only the active verifi
   const player = render(<ImportedCoursePanel />);
   fireEvent.click(screen.getByRole("button",{name:"浏览已保存文档"}));
   fireEvent.click(await screen.findByRole("button",{name:/打开 外部课程候选/}));
+  if (sameScene) {
+    await screen.findByRole("button",{name:"下一节"});
+    expect(screen.queryByLabelText("课件中的本地讲解语音")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"下一节"}));
+  }
   const first = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
   expect(first).toHaveAttribute("src","blob:first");
   expect(first.controls && first.paused).toBe(true);
   expect(screen.getByText(firstText)).toBeVisible();
   expect(screen.queryByText(nextText)).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"下一节"}));
+  if (sameScene) fireEvent.change(screen.getByLabelText("讲解片段"), { target: { value: "1" } });
+  else fireEvent.click(screen.getByRole("button",{name:"下一节"}));
   const other = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
   expect(other).toHaveAttribute("src","blob:second");
   expect(other.controls && other.paused).toBe(true);
+  expect(screen.getAllByLabelText("课件中的本地讲解语音")).toHaveLength(1);
   expect(screen.getByText(nextText)).toBeVisible();
   expect(screen.queryByText(firstText)).toBeNull();
   expect(revokeObjectURL).toHaveBeenCalledWith("blob:first");

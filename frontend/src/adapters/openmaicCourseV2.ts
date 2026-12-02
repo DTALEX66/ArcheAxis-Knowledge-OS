@@ -135,14 +135,16 @@ export function parseOpenMaicNarrationArchive(bytes: Uint8Array) {
   const index = record(root.mediaIndex, "$.mediaIndex");
   const entries = Object.entries(index).filter(([path]) => path.startsWith("audio/"));
   if (!entries.length || entries.length > 64)
-    fail("$.mediaIndex", "需要课包内的 audio/audio-N.wav 讲解原件");
+    fail("$.mediaIndex", "需要课包内的 audio/audio-N.wav 或 audio/audio-N.mp3 讲解原件");
   const audioMembers = new Map(entries.map(([memberPath, item]) => {
     const path = `$.mediaIndex[${JSON.stringify(memberPath)}]`;
-    if (!/^audio\/audio-[1-9]\d{0,3}\.wav$/.test(memberPath)) fail(path, "讲解成员路径无效");
+    const extension = /^audio\/audio-[1-9]\d{0,3}\.(wav|mp3)$/.exec(memberPath)?.[1];
+    if (!extension) fail(path, "讲解成员路径无效");
     const media = record(item, path);
-    if (media.type !== "audio" || media.format !== "wav" || media.mimeType !== "audio/wav"
+    const mediaType = extension === "wav" ? "audio/wav" : "audio/mpeg";
+    if (media.type !== "audio" || media.format !== extension || media.mimeType !== mediaType
       || Object.keys(media).some(key => !["type", "sourceRef", "format", "mimeType", "duration", "voice"].includes(key)))
-      fail(path, "讲解语音需要明确的本地 WAV 索引");
+      fail(path, "讲解语音需要与本地成员一致的 WAV 或 MP3 索引");
     text(media.sourceRef, path + ".sourceRef", 128);
     if (media.voice !== undefined) text(media.voice, path + ".voice", 256);
     return [memberPath, media.duration === undefined ? undefined : number(media.duration, path + ".duration", 0.001, 600)] as const;
@@ -152,15 +154,21 @@ export function parseOpenMaicNarrationArchive(bytes: Uint8Array) {
     const path = `$.scenes[${index}]`, scene = record(item, path);
     const actions = list(scene.actions ?? [], path + ".actions", 256).map((action, index) =>
       record(action, path + ".actions[" + index + "]"));
-    const speeches = actions.filter(action => action.type === "speech");
-    if (!speeches.length) return scene;
-    const [action] = speeches;
-    if (speeches.length !== 1 || scene.type !== "slide" || typeof action.audioRef !== "string" || !audioMembers.has(action.audioRef)
-      || Object.keys(action).some(key => !["id", "type", "text", "audioRef"].includes(key)))
-      fail(path + ".actions", "只支持一条绑定本地讲解原件的幻灯片动作");
-    narrations.push({ order: number(scene.order, path + ".order", 0, Number.MAX_SAFE_INTEGER),
-      actionId: text(action.id, path + ".actions[0].id", 128),
-      text: text(action.text, path + ".actions[0].text", 16000), memberPath: action.audioRef });
+    const speechIds = new Set<string>();
+    for (const [position, action] of actions.entries()) {
+      if (action.type !== "speech") continue;
+      const actionPath = `${path}.actions[${position}]`;
+      if (scene.type !== "slide" || typeof action.audioRef !== "string" || !audioMembers.has(action.audioRef)
+        || Object.keys(action).some(key => !["id", "type", "text", "audioRef"].includes(key)))
+        fail(actionPath, "讲解动作需要绑定幻灯片内的本地语音原件");
+      const actionId = text(action.id, actionPath + ".id", 128);
+      if (speechIds.has(actionId)) fail(actionPath + ".id", "同页讲解动作编号重复");
+      if (narrations.length === 64) fail(actionPath, "课包讲解片段超过 64 段");
+      speechIds.add(actionId);
+      narrations.push({ order: number(scene.order, path + ".order", 0, Number.MAX_SAFE_INTEGER),
+        actionId, text: text(action.text, actionPath + ".text", 16000), memberPath: action.audioRef });
+    }
+    if (!speechIds.size) return scene;
     return { ...scene, actions: actions.filter(action => action.type !== "speech") };
   });
   const used = new Set(narrations.map(row => row.memberPath));

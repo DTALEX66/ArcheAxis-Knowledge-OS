@@ -86,6 +86,32 @@ def test_refuses_structural_edits_and_unknown_native_blocks():
         sy.native_blocks(b'{"Type":"NodeDocument","Type":"NodeParagraph"}')
 
 
+def test_native_embed_return_allows_a_target_change_but_rejects_other_content():
+    raw, _ = setup_note()
+    original, _ = sy.native_blocks(raw)
+    owner = "20200101230003-ddddddd"
+    query = f"select * from blocks where id = '{BLOCK}'"
+    original["Children"].append({
+        "Type": "NodeBlockQueryEmbed", "ID": owner, "Properties": {"updated": "20200101230003"},
+        "Children": [{"Type": "NodeBlockQueryEmbedScript", "Data": query}],
+    })
+    returned = deepcopy(original)
+    returned["Properties"]["updated"] = "20200101230100"
+    returned["Children"][-1]["Properties"]["updated"] = "20200101230100"
+    returned["Children"][-1]["Children"][0]["Data"] = query.replace(BLOCK, MEDIA)
+    assert sy.verify_embed_return(original, returned, owner) == (BLOCK, MEDIA)
+    assert original["Children"][-1]["Children"][0]["Data"] == query
+    with pytest.raises(ValueError, match="updated timestamp"):
+        sy.verify_embed_return(returned, original, owner)
+    assert sy.verify_embed_return(returned, original, owner, readopt_original=True) == (MEDIA, BLOCK)
+    with pytest.raises(ValueError, match="must change only"):
+        sy.verify_embed_return(original, original, owner)
+    assert sy.verify_embed_return(original, original, owner, allow_same=True) == (BLOCK, BLOCK)
+    returned["Children"][0]["Children"][0]["Data"] = "未选中的正文"
+    with pytest.raises(ValueError, match="outside the selected embed"):
+        sy.verify_embed_return(original, returned, owner)
+
+
 def test_save_from_finished_job_keeps_native_ids_and_source_pin():
     raw, doc = setup_note()
     facts = {"format": "siyuan", "parsed": True, "spec": "3", "document_id": ROOT, "blocks": [

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, DocumentsListDto } from "../api/generated/core-contract";
 import { COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
-import { referenceFeedback, slideText, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
+import { referenceFeedback, slideText, type ArchiveNarration, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
 import { cancelCourseAttempt, courseActivity, courseAnswerValues, freezeCourseAnswer, newCourseAttempt, readCourseHistory,
   startCourseAttempt, submitCourseAttempt, type CourseAttempt, type CourseHistoryRow, type MaterialStatus } from "../presentation/importedCourseAttempts";
 import { ImportedCoursePosition, prepareCourseImport, preserveCourseOriginal, reopenCourseImport, saveCourseArchive, saveCourseImport,
@@ -16,7 +16,7 @@ import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState
 import { FixedNarrationPlayer, FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
 import { SliderActivity } from "./SliderActivity";
 import { initialSliderProgress } from "../presentation/sliderActivity";
-import type { SavedSlideMedia } from "../presentation/fixedSlideMedia";
+import type { FixedSlideSource, SavedSlideMedia } from "../presentation/fixedSlideMedia";
 import type { ReactNode } from "react";
 import "./ImportedCoursePanel.css";
 
@@ -140,6 +140,18 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     </div> : null}
   </fieldset>;
 }
+function SceneNarration({ segments }: { segments: (ArchiveNarration & { audio: FixedSlideSource })[] }) {
+  const [current, setCurrent] = useState(0);
+  const segment = segments[current];
+  return <>
+    {segments.length > 1 ? <label>讲解片段<select value={current} onChange={event => setCurrent(Number(event.target.value))}>
+      {segments.map(({actionId}, index) => <option key={actionId} value={index}>第 {index + 1} 段</option>)}
+    </select></label> : null}
+    <FixedNarrationPlayer key={segment.actionId} source={segment.audio} text={segment.text}
+      mime={segment.memberPath.endsWith(".mp3") ? "audio/mpeg" : "audio/wav"} />
+  </>;
+}
+
 function CoursePreview({ course, identity, stored }: { course: CourseImportDraft; identity: string; stored?: StoredCourseImport }) {
   if (course.scenes.some(scene => scene.kind)) return <CoursePlayer course={course} identity={identity} stored={stored} />;
   return <article aria-label="外部课程候选预览"><h4>{course.title}</h4>
@@ -230,7 +242,7 @@ function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft;
   }, [course, origin]);
   const narrations = origin?.adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER ? origin.archive.narrations
     : origin?.adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER ? [{...origin.archive.narration, audio: origin.archive.audio}] : [];
-  const narration = narrations.find(row => row.order === scenes[current]?.order);
+  const sceneNarrations = narrations.filter(row => row.order === scenes[current]?.order);
   const sliders = origin?.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? origin.archive.sliders : [];
   useEffect(()=>{
     const epoch=++positionEpoch.current;
@@ -292,9 +304,8 @@ function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft;
         {scene.kind === "slide" && scene.slide && (!media || index === current)
           ? media ? <ArchiveMediaSlide slide={scene.slide} media={media} disabled={positionBusy} />
             : <TextSlide slide={scene.slide} /> : null}
-        {narration && index === current
-          ? <FixedNarrationPlayer key={JSON.stringify([narration.order, narration.actionId, narration.audio.source_id, narration.audio.sha256])}
-            source={narration.audio} text={narration.text} /> : null}
+        {sceneNarrations.length && index === current
+          ? <SceneNarration segments={sceneNarrations} /> : null}
         {scene.kind === "interactive" && slider && index === current ? <SliderActivity
           slider={slider}
           progress={sliderProgress.find(item => item.scene_order === scene.order) ?? initialSliderProgress(slider)}

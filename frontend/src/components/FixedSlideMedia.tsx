@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { readFixedNarration, readFixedSlideMedia, readFixedSlidePoster, type FixedSlideSource, type SavedSlideMedia } from "../presentation/fixedSlideMedia";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { readFixedNarration, readFixedSlideMedia, readFixedSlidePoster, type FixedSlideSource, type NarrationMime, type SavedSlideMedia } from "../presentation/fixedSlideMedia";
 
 function useFixedSlideBlob<T>(media: T | undefined, read: (item: T, signal: AbortSignal) => Promise<Blob>) {
   const [loaded, setLoaded] = useState<{ media: T; preview: { url: string; release: () => void } | null }>();
@@ -88,8 +88,9 @@ export function FixedVideoPlayer({ media, playback, renderSlide }: {
   </>;
 }
 
-export function FixedNarrationPlayer({ source, text }: { source: FixedSlideSource; text: string }) {
-  const { preview, unavailable } = useFixedSlideBlob(source, readFixedNarration);
+export function FixedNarrationPlayer({ source, text, mime = "audio/wav" }: { source: FixedSlideSource; text: string; mime?: NarrationMime }) {
+  const read = useCallback((item: FixedSlideSource, signal: AbortSignal) => readFixedNarration(item, signal, mime), [mime]);
+  const { preview, unavailable } = useFixedSlideBlob(source, read);
   const sound = useRef<HTMLAudioElement>(null);
   const [finished, setFinished] = useState(false);
   useEffect(() => {

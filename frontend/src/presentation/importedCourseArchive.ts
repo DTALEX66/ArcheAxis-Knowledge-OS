@@ -5,7 +5,7 @@ import { COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
 import { hasOpenMaicInteractiveScene, parseOpenMaicArchiveV2, parseOpenMaicPngArchive,
   parseOpenMaicPosterArchive, parseOpenMaicSliderArchive, parseOpenMaicNarrationArchive } from "../adapters/openmaicCourseV2";
 import { object, sha256, verifiedOriginal } from "./exchangeProof";
-import { fixedWavDuration } from "./fixedSlideMedia";
+import { fixedWavDuration, measuredMp3Duration } from "./fixedSlideMedia";
 import { confirmedImport } from "./importReceipt";
 import { terminalJobState } from "./folderIngestExecution";
 import { pinnedSuccess, verifiedJobOutput } from "./jobContentExecution";
@@ -166,9 +166,11 @@ export async function readCourseMediaArchive(original: CourseArchiveOriginal, ex
     const checkedAudio = new Map<string, {audio: MemberProof; durationSeconds: number}>();
     for (const [path, declaredDuration] of audioMembers) {
       const audio = archiveMember(info, original.source_id, path);
-      const bytes = await checkedOriginal(audio, "audio/wav", COURSE_ARCHIVE_MAX_BYTES);
-      const durationSeconds = fixedWavDuration(bytes);
-      if (declaredDuration !== undefined && Math.abs(declaredDuration - durationSeconds) > 0.05)
+      const mp3 = path.endsWith(".mp3");
+      const bytes = await checkedOriginal(audio, mp3 ? "audio/mpeg" : "audio/wav", COURSE_ARCHIVE_MAX_BYTES);
+      const measured = mp3 ? await measuredMp3Duration(bytes) : fixedWavDuration(bytes);
+      const durationSeconds = mp3 ? (declaredDuration ?? Math.round(measured * 1_000) / 1_000) : measured;
+      if (declaredDuration !== undefined && Math.abs(declaredDuration - measured) > 0.05)
         throw new Error("讲解语音长度与清单不符。");
       checkedAudio.set(path, {audio, durationSeconds});
     }
