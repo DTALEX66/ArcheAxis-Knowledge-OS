@@ -8255,4 +8255,6 @@ V3 保持 `PARTIAL`。Obsidian 增量 WikiLink 关系更新、独立真人学习
 
 **累计离线包。** Host `a2d3d1f0`、清单 `96e29f69`、Release Core `3a42b6cf`。ZIP 为 26,265,879 B，SHA-256 `9ebcb5186bee073d2a0896423744e931401b5bb350b6c2bbca1fbdf8d81e43be`。相对上一包仅替换 Core 与 Obsidian 同步脚本，Host 及双向差分相同。正式更新器在隔离的基座变更子集上应用、回退均退出 0，核对 1,101 个目标成员，回退恢复 19 个基座成员、撤去 1,082 个新增成员。容量前测、投影和后测通过。[累计包及正式更新器回执](../../.project-local/runs/be268a2d33/v3obslinksup/artifacts/package.json)
 
+**同一包断网实装。** 源码提交 `f62f3b6b` 已推送至现有评审分支，GitHub 回读一致。Windows Sandbox 以正式基座安装后应用上述累计包，运行随包 Obsidian 交换命令改接 WikiLink。暖开与独立 Core 冷启均读回新指向及反链，旧固定版本和导出字节通过核对。正式安装、更新、业务、回退均退出 0，回退撤去 1,082 个新增程序成员，保全 15 个试验文件，原输入摘要一致，Sandbox 已退出。[实装回执](../../.project-local/runs/be268a2d33/v3-obs-links-wsb-1202/artifacts/qualification.json)，SHA-256 `0afa43267e5af8f7351e9b66729a6d5caf4f40c70cd11e587efb5c15404b1c5b` · [随包业务回执](../../.project-local/runs/be268a2d33/v3-obs-links-wsb-1202/artifacts/installed/return/obsidian-wikilink-installed.json)，SHA-256 `4587d50cca398b4a7811a5b8b3c408345b1b3c664b71da1601ddec4aea46ee9c`。
+
 V3 保持 `PARTIAL`。独立真人学习效果与 Owner 接受待验。
