@@ -41,6 +41,66 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="job_enqueue")).toBe(false);
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-layout");
   });
+  it("seeks to the persisted video tail from the ordinary reader without playing or creating an anchor", async () => {
+    const videoSource = { ...source, original_name: "fixed-colors-with-speech.mp4" };
+    const tail = { start_ms: 8560, end_ms: 11760, text: "The blue circle contains seven notes." };
+    const job = { job_id: "saved-video", kind: "video", input_ref: videoSource.source_id, state: "succeeded", attempt: 1 };
+    const outputs: Record<string, string> = {
+      text: tail.text,
+      document_structure: "[]",
+      loss_report: JSON.stringify({ params: {
+        asr: { params: { cue_duration_tolerance_ms: 400 } },
+        worker_output: { duration_ms: 11735, cues: [tail] },
+      } }),
+    };
+    const previous = bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async (op: string, payload: Record<string, unknown>) => {
+      switch (op) {
+        case "sources_list": return { sources: [videoSource] };
+        case "documents_list": return { documents: [] };
+        case "source_original": return { ...await previous(op, payload), name: videoSource.original_name, media_type: "video/mp4" };
+        case "source_jobs": return { source_id: videoSource.source_id, jobs: [job] };
+        case "jobs_get": return { ...job, request_id: "saved-video-request" };
+        case "job_output": {
+          const kind = String(payload.kind);
+          const content = outputs[kind];
+          return { content, metadata: { kind, sha256: createHash("sha256").update(content).digest("hex"), byte_length: Buffer.byteLength(content) } };
+        }
+        case "job_quality": return { job_id: job.job_id };
+        case "source_job_transform": return { source_id: videoSource.source_id, job_id: job.job_id, transform_id: 1, raw_sha256: hash, content: tail.text };
+        case "capabilities_list": return {};
+        default: return previous(op, payload);
+      }
+    });
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:fixed-video-fixture",
+      revokeObjectURL: vi.fn(),
+    }));
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const view = render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{ source_id: videoSource.source_id, source_revision: hash, sha256: hash }}/>);
+    try {
+      const video = await screen.findByLabelText<HTMLVideoElement>("视频原件");
+      Object.defineProperties(video, { readyState: { value: 1 }, duration: { value: 11.735 } });
+      fireEvent.loadedMetadata(video);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "整理此来源为知识候选" }));
+      const row = within(await screen.findByRole("row", { name: /8\.560–11\.760/ }));
+      expect(row.getByText(tail.text)).toBeInTheDocument();
+      expect(row.getByText("结束时间超出媒体时长，无法建立固定时间引用。")).toBeInTheDocument();
+      expect(row.queryByRole("button", { name: "引用时间段" })).not.toBeInTheDocument();
+      expect(video.currentTime).toBe(0);
+      await user.click(row.getByRole("button", { name: "定位到媒体时间" }));
+      expect(video.currentTime).toBeCloseTo(8.56, 3);
+      expect(video.paused).toBe(true);
+      expect(play).not.toHaveBeenCalled();
+      expect(bridge.call.mock.calls.some(([op]) => op === "anchor_create")).toBe(false);
+      expect(bridge.call.mock.calls.some(([op]) => op === "job_enqueue" || op === "job_execute")).toBe(false);
+    } finally {
+      view.unmount();
+      play.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
   it("SIMULATED: an empty reader opens the actual import action without changing the URL directly", async () => {
     const previous=bridge.call.getMockImplementation()!,onImport=vi.fn();
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[]}:op==="sources_list"?{sources:[]}:previous(op,payload));

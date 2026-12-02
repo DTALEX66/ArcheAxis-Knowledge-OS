@@ -7946,3 +7946,12 @@ V3 保持 `PARTIAL`。本地正式候选完成上述范围的工程验收。独�
 **视觉直连。** 同一正式后端 `dad5597a` 用同一原视频执行一次正式本地直连。首帧报告 `transport_timeout`，其余两帧成功，音轨、原转写、三产物及锚点独立冷读成功。原回执顶层的旧包身份属于前置保全，实际运行包与 SQLite 持久化内容已独立核对。隔离试验把首帧等待上限加到 45 秒，首帧约 13.6 秒即成功，同一固定中间帧仍收到 HTTP 400，联合作业依然 2/3。该试验外层因主源码同时修复视频回执读取而为 `INVALIDATED`，仅引用其独立冷读复核的诊断事实。延长等待的收益和供应端拒绝原因均未证实，试验补丁未合入。[正式直连](../../.project-local/runs/be268a2d33/j1-current-video-combined-retry-v3/artifacts/video-joint-current-direct.json) · [实际成员身份勘误](../../.project-local/runs/be268a2d33/j1-video-direct-binding-correction-1202/artifacts/runtime-binding-correction.json) · [影子诊断](../../.project-local/runs/be268a2d33/j1-current-video-combined-retry-v45/artifacts/video-joint-current-direct.json)
 
 **J4 关联纠错与独立复测。** 在独立合成档案试验库用当前随包 Core `41943052`、正式 SDK 和已登记 `qwen3.5-4b` 重放之前确认的 C 个案纠错，产生与原答案关联的新纠错，审核采用受该个案约束的知识后继，再按预先固定的标准实际派发一次关联复测。原答 5/6 保留，独立评分的新答为 6/6。另一次 Core 冷读核对原件、新旧答案、纠错历史、后继知识、授予和独立评分，两次 Core 正常退出，原有试验种子字节一致。结论限该合成用例。V3 仍为 `PARTIAL`，真实学习效果和 Owner 验收待证。[实际纠错、复测、评分及冷读](../../.project-local/runs/be268a2d33/j4-current-linked-correction-dispatch-r1-1202/artifacts/j4-correction-retest.json)
+
+
+<a id="v3-video-default-reader-seek-installed-20261202"></a>
+
+### 2026-12-02 默认视频阅读入口跳转与固定引用实装通过
+
+修正版 `bef23fe9` 首次 Windows 实装读回了完整转写和 25 ms 越界提示，业务断言随后发现默认阅读页的来源整理入口没有把跳转连接到播放器。正式回退保全九个试验数据文件。修复复用同源播放位置状态，默认阅读入口和原件视图都发送对应原件的跳转请求。以真实视频回执结构完成一项定向组件回归，前端和 Windows Host 重建通过，CSS 原字节一致。[第二轮诊断与回退](../../.project-local/runs/be268a2d33/j1-video-tail-cue-installed-execute-r2-1202/artifacts/qualification.json) · [跳转回归](../../.project-local/runs/be268a2d33/j1-video-reader-seek-focused-1202/artifacts/execution.json)
+
+最终隔离安装的 Host 为 `54cb3a69`，清单为 `dad5597a`，Core 为 `41943052`。累计包 SHA-256 `e53b7ecde68c473f850f03e1978d2afd5c13780318dcefa99b2660aba2af9356`，26,206,777 字节。实际冷启普通视频阅读页，完整保留尾句和 `8.560–11.760` 秒显示。点击唯一的跳转按钮后，本地视频真实定位到 `8.560` 秒并保持暂停。容器时长 `11.735` 秒，界面说明末句无法建立固定引用。有效首句正常读回既有锚点，三条有效锚点仍为 `CURRENT`。本次模型和转换派发均为零。安装、更新、业务、Host 及正式回退退出 0，九个数据文件和原种子保持原字节，Sandbox 已退出。当前修复覆盖转写阅读与定位，视频视觉直连的间歇故障继续保留在前节。[累计包](../../.project-local/runs/be268a2d33/j1-video-reader-seek-delta-1202/artifacts/package.json) · [Windows 实装及回退](../../.project-local/runs/be268a2d33/j1-video-tail-cue-installed-execute-r3-1202/artifacts/qualification.json)
