@@ -1,6 +1,7 @@
 //! Bounded document exchange, not workspace restore or knowledge approval.
 use crate::{
     document::{self, Error},
+    openmaic_pptx::{MAX_ASSET_BYTES, MAX_PROJECTION_BYTES, PortableBinding},
     public_research::{self, SelectedHit},
     source::{self, ImportOutcome},
 };
@@ -75,7 +76,10 @@ fn portable_refs(editor: &Value) -> Vec<&Value> {
     }
     values
 }
-fn refs(snapshot: &Value) -> Result<BTreeMap<String, String>, Error> {
+fn refs(
+    snapshot: &Value,
+    visual: Option<&PortableBinding>,
+) -> Result<BTreeMap<String, String>, Error> {
     let mut refs = BTreeMap::new();
     if let Some(id) = snapshot["source_id"].as_str() {
         refs.insert(
@@ -117,6 +121,18 @@ fn refs(snapshot: &Value) -> Result<BTreeMap<String, String>, Error> {
                 .is_some_and(|old| old != sha)
             {
                 return Err(bad("conflicting research source identity"));
+            }
+        }
+    }
+    if let Some(visual) = visual {
+        let projection = (&visual.projection.source_id, &visual.projection.sha256);
+        let assets = visual.assets().map(|pin| (&pin.source_id, &pin.sha256));
+        for (source_id, sha256) in std::iter::once(projection).chain(assets) {
+            if refs
+                .insert(source_id.clone(), sha256.clone())
+                .is_some_and(|old| old != *sha256)
+            {
+                return Err(bad("conflicting visual PPTX attachment identity"));
             }
         }
     }
@@ -382,20 +398,94 @@ fn read_object(
     if stored != digest {
         return Err(bad("source identity changed"));
     }
-    let bytes = archeaxis_store_sqlite::raw_objects::read_bounded(conn, &digest, budget)
-            .map_err(|error| match error {
-                // This CAS helper performs no SQL: InvalidQuery denotes its
-                // bounded size/identity rejection, not a writable query. Keep
-                // IO and actual SQL failures distinct from this package error.
-                rusqlite::Error::InvalidQuery => bad("package original exceeds remaining 8 MiB byte budget or CAS integrity check failed"),
-                other => Error::Sql(other),
-            })?;
+    let bytes = archeaxis_store_sqlite::raw_objects::read_bounded(conn, &digest, budget).map_err(
+        |error| match error {
+            // This CAS helper performs no SQL: InvalidQuery denotes its
+            // bounded size/identity rejection, not a writable query. Keep
+            // IO and actual SQL failures distinct from this package error.
+            rusqlite::Error::InvalidQuery => {
+                bad("package object exceeds its byte budget or CAS integrity check failed")
+            }
+            other => Error::Sql(other),
+        },
+    )?;
     Ok(Object {
         source_id,
         sha256: digest,
         original_name: name,
         bytes,
     })
+}
+
+fn validate_visual_objects(binding: &PortableBinding, objects: &[Object]) -> Result<(), Error> {
+    let object = |id: &str| {
+        objects
+            .iter()
+            .find(|object| object.source_id == id)
+            .ok_or(bad("visual PPTX package objects incomplete"))
+    };
+    let original = object(&binding.source.source_id)?;
+    let projection = object(&binding.projection.source_id)?;
+    binding.validate_objects(
+        &original.original_name,
+        &original.bytes,
+        &projection.original_name,
+        &projection.bytes,
+    )?;
+    for image in binding.assets() {
+        let asset = object(&image.source_id)?;
+        if !image.validates(&asset.original_name, &asset.bytes) {
+            return Err(bad("visual PPTX packaged attachment format differs"));
+        }
+    }
+    Ok(())
+}
+
+enum VisualObject {
+    Original,
+    Projection,
+    Asset,
+}
+
+fn visual_object(visual: Option<&PortableBinding>, id: &str) -> Option<VisualObject> {
+    let visual = visual?;
+    if id == visual.source.source_id {
+        Some(VisualObject::Original)
+    } else if id == visual.projection.source_id {
+        Some(VisualObject::Projection)
+    } else if visual.assets().any(|asset| asset.source_id == id) {
+        Some(VisualObject::Asset)
+    } else {
+        None
+    }
+}
+
+#[derive(Default)]
+struct ObjectBudget {
+    ordinary: usize,
+    assets: usize,
+}
+
+impl ObjectBudget {
+    fn remaining(&self, kind: Option<&VisualObject>) -> usize {
+        match kind {
+            Some(VisualObject::Projection) => MAX_PROJECTION_BYTES,
+            Some(VisualObject::Asset) => MAX_ASSET_BYTES - self.assets,
+            _ => MAX_BYTES - self.ordinary,
+        }
+    }
+
+    fn add(&mut self, kind: Option<&VisualObject>, bytes: usize) -> Result<(), Error> {
+        if bytes > self.remaining(kind) {
+            return Err(bad("object identity or byte budget invalid"));
+        }
+        match kind {
+            Some(VisualObject::Projection) => (),
+            Some(VisualObject::Asset) => self.assets += bytes,
+            _ => self.ordinary += bytes,
+        }
+        Ok(())
+    }
 }
 
 pub fn export(conn: &Connection, id: &str) -> Result<Package, Error> {
@@ -408,6 +498,7 @@ pub fn export_version(
     requested: Option<i64>,
 ) -> Result<Package, Error> {
     let snapshot = document::read(conn, id, requested)?;
+    let visual = PortableBinding::read(&snapshot)?;
     let mut historical_anchors = if let Some(source) = snapshot["source_id"].as_str() {
         let mut stmt=conn.prepare("SELECT anchor_id,source_revision,position FROM anchors WHERE source_id=?1 ORDER BY anchor_id LIMIT 5001")?;
         let rows=stmt.query_map([source],|r| Ok(json!({"anchor_id":r.get::<_,String>(0)?,"source_revision":r.get::<_,String>(1)?,"position":r.get::<_,String>(2)?})))?.collect::<Result<Vec<_>,_>>()?;
@@ -443,7 +534,7 @@ pub fn export_version(
     let mut unique = BTreeSet::new();
     historical_anchors
         .retain(|value| value["kind"] != PUBLIC_HIT && unique.insert(value.to_string()));
-    let mut references = refs(&snapshot)?;
+    let mut references = refs(&snapshot, visual.as_ref())?;
     if historical_anchors.len() > 5000 {
         return Err(bad("anchor budget exceeded"));
     }
@@ -452,11 +543,24 @@ pub fn export_version(
         return Err(bad("source count limit exceeded"));
     }
     let mut objects = Vec::new();
-    let mut total = 0usize;
+    let mut budget = ObjectBudget::default();
     for (source_id, digest) in references {
-        let object = read_object(conn, &basis, source_id, digest, MAX_BYTES - total)?;
-        total += object.bytes.len();
+        let kind = visual_object(visual.as_ref(), &source_id);
+        // Visual IDs are current workspace bindings. The import map only
+        // applies to historical identities exported in anchors and locators.
+        let locator = if kind.is_some() { &Value::Null } else { &basis };
+        let object = read_object(
+            conn,
+            locator,
+            source_id,
+            digest,
+            budget.remaining(kind.as_ref()),
+        )?;
+        budget.add(kind.as_ref(), object.bytes.len())?;
         objects.push(object);
+    }
+    if let Some(visual) = &visual {
+        validate_visual_objects(visual, &objects)?;
     }
 
     // Additional locators are optional. Older workers could produce a snapshot
@@ -491,7 +595,9 @@ pub fn export_version(
                 &basis,
                 raw_id,
                 raw_sha,
-                (MAX_BYTES - total).min(public_research::MAX_RESPONSE_BYTES),
+                budget
+                    .remaining(None)
+                    .min(public_research::MAX_RESPONSE_BYTES),
             )
             .ok();
             let Some(raw) = extra.as_ref() else {
@@ -515,7 +621,7 @@ pub fn export_version(
         if historical_anchors.len() > before
             && let Some(raw) = extra
         {
-            total += raw.bytes.len();
+            budget.add(None, raw.bytes.len())?;
             objects.push(raw);
         }
     }
@@ -553,7 +659,8 @@ pub fn import(
     {
         return Err(bad("unsupported or oversized package"));
     }
-    let mut expected = refs(&package.document)?;
+    let visual = PortableBinding::read(&package.document)?;
+    let mut expected = refs(&package.document, visual.as_ref())?;
     let selected: BTreeSet<_> = materials(&package.document)
         .iter()
         .map(|m| &m["reference"])
@@ -574,13 +681,11 @@ pub fn import(
         return Err(bad("source count limit exceeded"));
     }
     let mut seen = BTreeSet::new();
-    let mut total = 0usize;
+    let mut budget = ObjectBudget::default();
     for object in &package.objects {
-        total = total
-            .checked_add(object.bytes.len())
-            .ok_or(bad("byte budget exceeded"))?;
-        if total > MAX_BYTES
-            || object.original_name.len() > 1024
+        let kind = visual_object(visual.as_ref(), &object.source_id);
+        budget.add(kind.as_ref(), object.bytes.len())?;
+        if object.original_name.len() > 1024
             || !seen.insert(object.source_id.clone())
             || expected.get(&object.source_id) != Some(&object.sha256)
             || hash(&object.bytes) != object.sha256
@@ -590,6 +695,9 @@ pub fn import(
     }
     if seen.len() != expected.len() {
         return Err(bad("package objects incomplete"));
+    }
+    if let Some(visual) = &visual {
+        validate_visual_objects(visual, &package.objects)?;
     }
     verify_hit_responses(&hits, &package.objects)?;
     let original_editor = package.document["editor_json"].clone();
@@ -675,6 +783,9 @@ pub fn import(
         mapping.insert(object.source_id.clone(), id);
     }
     let mut editor = original_editor;
+    if let Some(visual) = &visual {
+        visual.rebind(&tx, &mut editor, &mapping)?;
+    }
     if let Some(relations) = editor
         .get_mut("attrs")
         .and_then(|attrs| attrs.get_mut("archeaxis_relations"))

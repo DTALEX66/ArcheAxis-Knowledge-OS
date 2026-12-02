@@ -2,12 +2,37 @@ import type { JSONContent } from "@tiptap/core";
 import { useEffect, useId, useRef, useState } from "react";
 import type { DocumentDto, ObjectReferenceDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
 import {
-  canvasFileTargets, mappedCanvasEdgeEndpoints, mappedCanvasPositions, mappedCanvasTexts, readCanvasBackground,
+  canvasFileTargets, mappedCanvasEdgeEndpoints, mappedCanvasNodeOrder, mappedCanvasPositions, mappedCanvasTexts, readCanvasBackground,
   verifiedCanvas, type CanvasEdgeEndpoints, type CanvasSource,
 } from "../presentation/canvasDocument";
 
 type CanvasPosition = { x: number; y: number };
 type SaveCanvasPosition = (canvas: CanvasSource, nodeId: string, position: CanvasPosition) => Promise<void>;
+
+function webLink(value: string): URL | undefined {
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(value)?.[1];
+  if (!authority || authority.includes("@") || /[\u0000-\u0020\u007f\\]/.test(value)) return;
+  try {
+    return new URL(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function CanvasWebLink({ address }: { address: string }) {
+  const url = webLink(address);
+  const [failed, setFailed] = useState(false);
+  const invoke = window.__TAURI__?.core?.invoke;
+  return <p>链接声明：{address} {url ? invoke
+    ? <button type="button" onClick={() => {
+      setFailed(false);
+      void invoke("open_canvas_web_link", { address: url.href }).catch(() => setFailed(true));
+    }}>打开网页</button>
+    : <a href={url.href} target="_blank" rel="noopener noreferrer">打开网页</a>
+    : "（此地址无法打开）"}
+    {failed && <span role="alert">无法打开网页。可复制上方地址。</span>}
+  </p>;
+}
 
 function coordinate(value: string) {
   const text = value.trim();
@@ -15,10 +40,11 @@ function coordinate(value: string) {
   return /^[+-]?\d+$/.test(text) && Number.isSafeInteger(number) ? number : undefined;
 }
 
-function CanvasPositionEditor({ nodes, blocked, save }: {
+function CanvasPositionEditor({ nodes, blocked, save, moveToFront }: {
   nodes: CanvasSource["nodes"];
   blocked?: string;
   save: (nodeId: string, position: CanvasPosition) => Promise<void>;
+  moveToFront?: (nodeId: string) => Promise<void>;
 }) {
   const [nodeId, setNodeId] = useState("");
   const [draft, setDraft] = useState({ x: "", y: "" });
@@ -41,24 +67,29 @@ function CanvasPositionEditor({ nodes, blocked, save }: {
     setStatus(undefined);
   }
 
-  async function apply() {
-    if (!node || blocked || unchanged || inFlight.current) return;
-    if (x === undefined || y === undefined || !Number.isSafeInteger(x + node.width) || !Number.isSafeInteger(y + node.height)) {
-      setStatus({ kind: "error", text: "请输入可准确保存的整数坐标，位置与节点尺寸须在有效范围内。" });
-      return;
-    }
+  async function submit(operation: () => Promise<void>, success: string, failure: string) {
+    if (blocked || inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
     setStatus(undefined);
     try {
-      await save(node.id, { x, y });
-      setStatus({ kind: "saved", text: "节点位置已保存。" });
+      await operation();
+      setStatus({ kind: "saved", text: success });
     } catch (error) {
-      setStatus({ kind: "error", text: error instanceof Error ? error.message : "节点位置保存未确认，已保留输入。" });
+      setStatus({ kind: "error", text: error instanceof Error ? error.message : failure });
     } finally {
       inFlight.current = false;
       setSaving(false);
     }
+  }
+
+  function apply() {
+    if (!node || unchanged) return;
+    if (x === undefined || y === undefined || !Number.isSafeInteger(x + node.width) || !Number.isSafeInteger(y + node.height)) {
+      setStatus({ kind: "error", text: "请输入可准确保存的整数坐标，位置与节点尺寸须在有效范围内。" });
+      return;
+    }
+    void submit(() => save(node.id, { x, y }), "节点位置已保存。", "节点位置保存未确认，已保留输入。");
   }
 
   return <fieldset disabled={saving || Boolean(blocked)}>
@@ -70,8 +101,11 @@ function CanvasPositionEditor({ nodes, blocked, save }: {
     {node ? <>
       <label>X 坐标<input type="text" value={draft.x} onChange={event => edit("x", event.target.value)} /></label>
       <label>Y 坐标<input type="text" value={draft.y} onChange={event => edit("y", event.target.value)} /></label>
-      <button type="button" disabled={unchanged} onClick={() => void apply()}>{saving ? "正在保存位置…" : "保存节点位置"}</button>
+      <button type="button" disabled={unchanged} onClick={apply}>保存节点位置</button>
+      {moveToFront && nodes.length > 1 ? <button type="button" disabled={node.id === nodes.at(-1)?.id}
+        onClick={() => void submit(() => moveToFront(node.id), "节点叠放顺序已保存。", "节点叠放顺序保存未确认。")}>移到顶层</button> : null}
     </> : null}
+    {saving ? <p role="status">正在保存画布修改…</p> : null}
     {blocked ? <p role="status">{blocked}</p> : null}
     {status ? <p role={status.kind === "error" ? "alert" : "status"}>{status.text}</p> : null}
   </fieldset>;
@@ -135,7 +169,7 @@ function CanvasEdgeEditor({ edges, nodes, blocked, save }: {
 }
 
 /** Saved-source projection. Bound references open through the same fixed-version reader. */
-export function CanvasDocumentPanel({ source, original, bytes, document, onOpenReference, onSavePosition, onSaveEdgeEndpoints, positionBlocked }: {
+export function CanvasDocumentPanel({ source, original, bytes, document, onOpenReference, onSavePosition, onSaveEdgeEndpoints, onMoveNodeToFront, positionBlocked }: {
   source: SourceDto;
   original: OriginalDto;
   bytes: Uint8Array;
@@ -143,6 +177,7 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
   onOpenReference?: (target: ObjectReferenceDto) => void;
   onSavePosition?: SaveCanvasPosition;
   onSaveEdgeEndpoints?: (canvas: CanvasSource, edgeId: string, endpoints: CanvasEdgeEndpoints) => Promise<void>;
+  onMoveNodeToFront?: (canvas: CanvasSource, nodeId: string) => Promise<void>;
   positionBlocked?: string;
 }) {
   const identity = JSON.stringify([source.source_id, source.source_revision, document?.document_id, document?.version, document?.content_sha256]);
@@ -151,6 +186,7 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
     canvas?: CanvasSource;
     texts?: Map<string, string>;
     positions?: Map<string, CanvasPosition>;
+    orderedNodes?: CanvasSource["nodes"];
     edgeEndpoints?: Map<string, CanvasEdgeEndpoints>;
     targets?: Awaited<ReturnType<typeof canvasFileTargets>>;
     error?: string;
@@ -180,10 +216,11 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
     void verifiedCanvas(source, original, bytes).then(async canvas => {
       const texts = document ? mappedCanvasTexts(canvas, source, document) : new Map(canvas.nodes.filter(n => n.type === "text").map(n => [n.id, n.text as string]));
       const positions = document ? mappedCanvasPositions(canvas, source, document) : undefined;
+      const orderedNodes = document ? mappedCanvasNodeOrder(canvas, source, document) : undefined;
       const edgeEndpoints = document ? mappedCanvasEdgeEndpoints(canvas, source, document) : undefined;
       const metadata = (document?.editor_json as JSONContent | undefined)?.attrs?.archeaxis_relations;
       const targets = document && metadata ? await canvasFileTargets(canvas, document) : undefined;
-      if (alive) setState({ identity, canvas, texts, positions, edgeEndpoints, targets });
+      if (alive) setState({ identity, canvas, texts, positions, orderedNodes, edgeEndpoints, targets });
     }).catch(error => { if (alive) setState({ identity, error: error instanceof Error ? error.message : "画布读取未确认；原件仍保留。" }); });
     return () => { alive = false; };
   }, [identity, source, original, bytes, document]);
@@ -191,7 +228,7 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
   const canvas = shown.canvas;
   const active = selection?.identity === identity && background?.selection === selection ? background : undefined;
   if (!canvas) return <section aria-label="只读画布"><p role={shown.error ? "alert" : "status"}>{shown.error ?? "正在核对固定画布原件…"}</p></section>;
-  const positionedNodes = canvas.nodes.map(node => {
+  const positionedNodes = (shown.orderedNodes ?? canvas.nodes).map(node => {
     const position = shown.positions?.get(node.id);
     return position ? { ...node, ...position } : node;
   });
@@ -204,7 +241,8 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
   const nodes = new Map(positionedNodes.map(n => [n.id, n]));
   return <>
     {document && onSavePosition && positionedNodes.length ? <CanvasPositionEditor key={identity} nodes={positionedNodes}
-      blocked={positionBlocked} save={(nodeId, position) => onSavePosition(canvas, nodeId, position)} /> : null}
+      blocked={positionBlocked} save={(nodeId, position) => onSavePosition(canvas, nodeId, position)}
+      moveToFront={onMoveNodeToFront && (nodeId => onMoveNodeToFront(canvas, nodeId))} /> : null}
     {document && onSaveEdgeEndpoints && projectedEdges.length ? <CanvasEdgeEditor key={`${identity}:edges`} edges={projectedEdges} nodes={positionedNodes}
       blocked={positionBlocked} save={(edgeId, endpoints) => onSaveEdgeEndpoints(canvas, edgeId, endpoints)} /> : null}
     <section aria-label="只读画布">
@@ -232,11 +270,11 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
       })}
     </svg>
     <p>{canvas.nodes.length} 个节点 · {canvas.edges.length} 条连线；颜色和边端样式未在示意图复现。</p>
-    <ol>{canvas.nodes.map(node => {
+    <ol>{positionedNodes.map(node => {
       const target = shown.targets?.get(node.id);
       const openLabel = target?.kind === "document" ? `打开笔记 v${target.version}${target.block_id ? " 的引用块" : ""}` : "打开附件原件";
       return <li key={node.id}><strong>{node.id} · {node.type}</strong>
-      {node.type === "text" ? <pre style={{ whiteSpace: "pre-wrap" }}>{shown.texts?.get(node.id)}</pre> : node.type === "file" ? <p>文件声明：{String(node.file)}{typeof node.subpath === "string" ? node.subpath : ""}{target && onOpenReference ? <button type="button" onClick={() => onOpenReference(target)}>{openLabel}</button> : "（未打开）"}</p> : node.type === "link" ? <p>链接声明：{String(node.url)}（未打开）</p> : <p>分组：{typeof node.label === "string" ? node.label : "未命名"}{typeof node.background === "string" ? `；背景声明：${node.background}` : ""}
+      {node.type === "text" ? <pre style={{ whiteSpace: "pre-wrap" }}>{shown.texts?.get(node.id)}</pre> : node.type === "file" ? <p>文件声明：{String(node.file)}{typeof node.subpath === "string" ? node.subpath : ""}{target && onOpenReference ? <button type="button" onClick={() => onOpenReference(target)}>{openLabel}</button> : "（未打开）"}</p> : node.type === "link" ? <CanvasWebLink key={String(node.url)} address={String(node.url)} /> : <p>分组：{typeof node.label === "string" ? node.label : "未命名"}{typeof node.background === "string" ? `；背景声明：${node.background}` : ""}
         {node.type === "group" && typeof node.background === "string" ? target?.kind === "source" ?
           <button type="button" onClick={() => setSelection({identity,nodeId:node.id,target})}>显示固定分组背景</button> : "（背景未绑定）" : null}
         {node.type === "group" && selection?.identity === identity && selection.nodeId === node.id ?

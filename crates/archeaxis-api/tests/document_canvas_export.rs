@@ -51,6 +51,172 @@ fn exported_canvas(value: &Value) -> Value {
 }
 
 #[tokio::test]
+async fn canvas_node_order_is_a_complete_source_bound_permutation_saved_across_restart() {
+    const ORDER: &str = "archeaxis_canvas_node_order";
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("node-order.sqlite");
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    let original = canvas();
+    let raw = serde_json::to_vec(&original).unwrap();
+    let (status, source) = call(&app, "POST", "/api/v1/imports", json!({
+        "name":"node-order.canvas","content_base64":base64::engine::general_purpose::STANDARD.encode(&raw)
+    })).await;
+    assert_eq!(status, 202, "{source}");
+    let (status, first) = call(&app, "POST", "/api/v1/documents", json!({
+        "title":"Canvas layer edits","source_id":source["source_id"],"source_revision":source["sha256"],
+        "editor_json":editor("原第一段🙂", "原第二段")
+    })).await;
+    assert_eq!(status, 201, "{first}");
+    let id = first["document_id"].as_str().unwrap();
+    let route = format!("/api/v1/documents/{id}");
+    let draft = format!("{route}/draft");
+    let export = format!("{route}/export?format=canvas");
+    let mut changed = first["editor_json"].clone();
+    changed["attrs"][ORDER] = json!({"schema":"archeaxis.canvas-node-order/v1","source_id":source["source_id"],
+        "source_revision":source["sha256"],"node_ids":["group","first","second","link","file"]});
+    for (field, bad) in [
+        ("node_ids", json!(["group", "first", "second", "link"])),
+        (
+            "node_ids",
+            json!(["group", "first", "second", "link", "link"]),
+        ),
+        (
+            "node_ids",
+            json!(["group", "first", "second", "link", "foreign"]),
+        ),
+        ("node_ids", json!(["group", "first", "second", "link", 4])),
+        (
+            "node_ids",
+            json!(["first", "group", "second", "file", "link"]),
+        ),
+        ("schema", json!("archeaxis.canvas-node-order/v2")),
+        ("source_id", json!("src_foreign")),
+        ("source_revision", json!("f".repeat(64))),
+    ] {
+        let mut invalid = changed.clone();
+        invalid["attrs"][ORDER][field] = bad;
+        let (status, response) = call(
+            &app,
+            "PUT",
+            &draft,
+            json!({"expected_version":1,"editor_json":invalid}),
+        )
+        .await;
+        assert_eq!(status, 400, "{field}: {response}");
+    }
+    assert_eq!(call(&app, "GET", &route, Value::Null).await.1, first);
+    let (status, second) = call(
+        &app,
+        "PUT",
+        &draft,
+        json!({"expected_version":1,"editor_json":changed}),
+    )
+    .await;
+    assert_eq!(status, 200, "{second}");
+    assert_eq!(second["version"], 2);
+    drop(app);
+    let app = archeaxis_api::app(db.to_str().unwrap()).unwrap();
+    assert_eq!(call(&app, "GET", &route, Value::Null).await.1, second);
+    let mut expected = original.clone();
+    expected["nodes"] = json!([
+        original["nodes"][1],
+        original["nodes"][0],
+        original["nodes"][2],
+        original["nodes"][4],
+        original["nodes"][3]
+    ]);
+    let (status, exported) = call(&app, "GET", &export, Value::Null).await;
+    assert_eq!(status, 200, "{exported}");
+    assert_eq!(exported_canvas(&exported), expected);
+    let manifest: Value =
+        serde_json::from_str(exported["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        manifest["reconstruction_scope"],
+        "TEXT_NODE_PLAIN_TEXT_AND_NODE_ORDER"
+    );
+    assert!(
+        manifest["loss"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|loss| loss["code"] == "node_order_projected")
+    );
+
+    let mut combined = second["editor_json"].clone();
+    combined["attrs"]["archeaxis_canvas_positions"] = json!({"schema":"archeaxis.canvas-positions/v1",
+        "source_id":source["source_id"],"source_revision":source["sha256"],"positions":[{"node_id":"file","x":42,"y":0}]});
+    combined["attrs"]["archeaxis_canvas_edge_endpoints"] = json!({"schema":"archeaxis.canvas-edge-endpoints/v1",
+        "source_id":source["source_id"],"source_revision":source["sha256"],"edges":[{"edge_id":"edge","from_node_id":"link","to_node_id":"file"}]});
+    let (status, third) = call(
+        &app,
+        "PUT",
+        &draft,
+        json!({"expected_version":2,"editor_json":combined}),
+    )
+    .await;
+    assert_eq!(status, 200, "{third}");
+    expected["nodes"][4]["x"] = json!(42);
+    expected["nodes"][4]["y"] = json!(0);
+    expected["edges"][0]["fromNode"] = json!("link");
+    let (status, exported) = call(&app, "GET", &export, Value::Null).await;
+    assert_eq!(status, 200, "{exported}");
+    assert_eq!(exported_canvas(&exported), expected);
+    let manifest: Value =
+        serde_json::from_str(exported["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        manifest["reconstruction_scope"],
+        "TEXT_NODE_PLAIN_TEXT_POSITIONS_AND_EDGE_ENDPOINTS_AND_NODE_ORDER"
+    );
+
+    let mut reset = third["editor_json"].clone();
+    reset["attrs"].as_object_mut().unwrap().remove(ORDER);
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &draft,
+            json!({"expected_version":3,"editor_json":reset})
+        )
+        .await
+        .0,
+        200
+    );
+    expected["nodes"].as_array_mut().unwrap().swap(0, 1);
+    expected["nodes"].as_array_mut().unwrap().swap(3, 4);
+    let output = call(&app, "GET", &export, Value::Null).await.1;
+    assert_eq!(exported_canvas(&output), expected);
+    assert_eq!(
+        call(&app, "GET", &format!("{route}/versions/1"), Value::Null)
+            .await
+            .1,
+        first
+    );
+    assert_eq!(
+        call(&app, "GET", &format!("{route}/versions/2"), Value::Null)
+            .await
+            .1,
+        second
+    );
+    let immutable = call(
+        &app,
+        "GET",
+        &format!(
+            "/api/v1/sources/{}/original",
+            source["source_id"].as_str().unwrap()
+        ),
+        Value::Null,
+    )
+    .await
+    .1;
+    assert_eq!(
+        base64::engine::general_purpose::STANDARD
+            .decode(immutable["content_base64"].as_str().unwrap())
+            .unwrap(),
+        raw
+    );
+}
+
+#[tokio::test]
 async fn signed_canvas_positions_save_on_fixed_source_and_round_trip_after_restart() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("position.sqlite");

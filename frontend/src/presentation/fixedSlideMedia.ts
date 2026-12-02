@@ -3,6 +3,7 @@ import type { OriginalDto } from "../api/generated/core-contract";
 import { verifiedOriginal } from "./exchangeProof";
 
 export type FixedSlideSource = { source_id: string; sha256: string };
+export type SlideRasterMime = "image/png" | "image/jpeg";
 export type NarrationMime = "audio/wav" | "audio/mpeg";
 export type SavedSlideMedia = { type: "image" | "video"; id: string; left: number; top: number; width: number; height: number;
   rotate: number; source: FixedSlideSource; poster?: FixedSlideSource };
@@ -28,8 +29,18 @@ const jpegFrameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9
 
 export async function readFixedSlidePoster(source: FixedSlideSource, signal: AbortSignal): Promise<Blob> {
   const bytes = await readFixedSource(source, "image/jpeg", signal);
+  return verifiedSlideRaster(bytes, "image/jpeg");
+}
+
+export function verifiedSlideRaster(bytes: Uint8Array, mime: SlideRasterMime): Blob {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint16(0) !== 0xffd8 || view.getUint16(bytes.length - 2) !== 0xffd9) invalidMedia();
+  const boundedDimensions = (width: number, height: number) => [width, height].every(size => size >= 1 && size <= 4096);
+  if (mime === "image/png") {
+    if (bytes.length < 33 || pngHeader.some((byte, index) => bytes[index] !== byte)
+      || !boundedDimensions(view.getUint32(16), view.getUint32(20))) invalidMedia();
+    return new Blob([new Uint8Array(bytes).buffer], { type: mime });
+  }
+  if (bytes.length < 16 || view.getUint16(0) !== 0xffd8 || view.getUint16(bytes.length - 2) !== 0xffd9) invalidMedia();
   let offset = 2;
   while (offset + 3 < bytes.length) {
     if (bytes[offset++] !== 0xff) invalidMedia();
@@ -41,8 +52,8 @@ export async function readFixedSlidePoster(source: FixedSlideSource, signal: Abo
     if (jpegFrameMarkers.has(marker)) {
       if (length < 8 || length !== 8 + 3 * bytes[offset + 7]) invalidMedia();
       const height = view.getUint16(offset + 3), width = view.getUint16(offset + 5);
-      if (![height, width].every(size => size >= 1 && size <= 4096)) invalidMedia();
-      return new Blob([new Uint8Array(bytes).buffer], { type: "image/jpeg" });
+      if (!boundedDimensions(width, height)) invalidMedia();
+      return new Blob([new Uint8Array(bytes).buffer], { type: mime });
     }
     offset += length;
   }
@@ -53,14 +64,10 @@ export async function readFixedSlideMedia(media: SavedSlideMedia, signal: AbortS
   const { type, source } = media;
   const mime = type === "image" ? "image/png" : "video/mp4";
   const bytes = await readFixedSource(source, mime, signal);
+  if (type === "image") return verifiedSlideRaster(bytes, "image/png");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (type === "image") {
-    if (bytes.length < 33 || pngHeader.some((byte, index) => bytes[index] !== byte)
-      || ![view.getUint32(16), view.getUint32(20)].every(size => size >= 1 && size <= 4096)) invalidMedia();
-  } else {
-    const ftypSize = view.getUint32(0);
-    if (view.getUint32(4) !== 0x66747970 || ftypSize < 16 || ftypSize > Math.min(1024, bytes.length) || ftypSize % 4 !== 0) invalidMedia();
-  }
+  const ftypSize = view.getUint32(0);
+  if (view.getUint32(4) !== 0x66747970 || ftypSize < 16 || ftypSize > Math.min(1024, bytes.length) || ftypSize % 4 !== 0) invalidMedia();
   return new Blob([new Uint8Array(bytes).buffer], { type: mime });
 }
 

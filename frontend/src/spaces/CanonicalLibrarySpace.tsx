@@ -11,7 +11,7 @@ import { DocumentJournalError } from "../presentation/documentSaveStage";
 import { confirmedImport } from "../presentation/importReceipt";
 import { sameValue, sha256 } from "../presentation/exchangeProof";
 import { JOURNEY_NAMESPACE, JOURNEY_SCHEMA } from "../presentation/deepTutorJourney";
-import { assertCanvasBudget, assertCanvasOriginalSize, confirmCanvasDocument, isCanvasEditor, isCanvasSource, mappedCanvasTexts, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport, withCanvasEdgeEndpoints, withCanvasNodePosition, type CanvasSource } from "../presentation/canvasDocument";
+import { assertCanvasBudget, assertCanvasOriginalSize, confirmCanvasDocument, isCanvasEditor, isCanvasSource, mappedCanvasTexts, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport, withCanvasEdgeEndpoints, withCanvasNodeInFront, withCanvasNodePosition, type CanvasSource } from "../presentation/canvasDocument";
 import { preserveBlockIdentities } from "../presentation/blockIdentity";
 import { CanvasDocumentPanel } from "../components/CanvasDocumentPanel";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -829,7 +829,8 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     ? <CanvasDocumentPanel source={documentSource} original={documentOriginal} bytes={documentBytes} document={saved} onOpenReference={onOpenReference}
         positionBlocked={current && canvasEditBlocked ? "工作区草稿核对完成后可修改画布。" : undefined}
         onSavePosition={current && documentLease.canWrite ? (canvas, nodeId, position) => saveCanvasEdit((source, target) => withCanvasNodePosition(canvas, source, target, nodeId, position)) : undefined}
-        onSaveEdgeEndpoints={current && documentLease.canWrite ? (canvas, edgeId, endpoints) => saveCanvasEdit((source, target) => withCanvasEdgeEndpoints(canvas, source, target, edgeId, endpoints)) : undefined}/> : null;
+        onSaveEdgeEndpoints={current && documentLease.canWrite ? (canvas, edgeId, endpoints) => saveCanvasEdit((source, target) => withCanvasEdgeEndpoints(canvas, source, target, edgeId, endpoints)) : undefined}
+        onMoveNodeToFront={current && documentLease.canWrite ? (canvas, nodeId) => saveCanvasEdit((source, target) => withCanvasNodeInFront(canvas, source, target, nodeId)) : undefined}/> : null;
   const savedCanvas = document ? canvasPanelFor(document, purpose !== "history") : null;
   const canvasExportAction=document&&(isCanvasEditor(document.editor_json)||isCanvasSource(documentSource))?<button type="button" disabled={busy} onClick={()=>void singleWrite(()=>exportDocument("canvas"))}>Canvas 已保存版导出到产品资料目录</button>:null;
   const versionControls = document ? <><div ref={versionNavigation} tabIndex={-1} data-section="versions" aria-label="文档版本导航" className="draft-restore"><label>恢复历史版本 <input type="number" min="1" max={document.version} value={restoreVersion} onChange={(event) => setRestoreVersion(event.target.value)} /></label><button type="button" onClick={() => void readHistory()}>只读查看历史版本</button><button type="button" disabled={busy||!documentLease.canWrite} onClick={() => void singleWrite(restore)}>读取并恢复版本</button></div>

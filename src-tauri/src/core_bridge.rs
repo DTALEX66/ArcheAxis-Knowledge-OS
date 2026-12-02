@@ -80,6 +80,7 @@ pub enum Operation {
     CourseList,
     CourseOpenmaicSceneCreate,
     CourseOpenmaicPackageProjection,
+    CourseOpenmaicPptxVisualImport,
     TeachingList,
     TeachingGet,
     TeachingCreate,
@@ -766,6 +767,7 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
         ),
         CourseOpenmaicSceneCreate
         | CourseOpenmaicPackageProjection
+        | CourseOpenmaicPptxVisualImport
         | LearningDeeptutorPracticeImport
         | LearningDeeptutorPracticeGrade
         | LearningDeeptutorQuestionView
@@ -785,6 +787,7 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             let path = match request.operation {
                 CourseOpenmaicSceneCreate => "/api/v1/courses/openmaic/scenes",
                 CourseOpenmaicPackageProjection => "/api/v1/courses/openmaic/package-projection",
+                CourseOpenmaicPptxVisualImport => "/api/v1/courses/openmaic/pptx-visual-import",
                 LearningDeeptutorPracticeImport => "/api/v1/learning/deeptutor/practice-import",
                 LearningDeeptutorPracticeGrade => "/api/v1/learning/deeptutor/practice-grade",
                 LearningDeeptutorQuestionView => "/api/v1/learning/deeptutor/question-view",
@@ -1853,6 +1856,7 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
         // the Core at 60 + 120 + 60 seconds; allow finite persistence margin.
         Operation::LearningDeeptutorQuestionTurn => 300,
         Operation::LearningDeeptutorTeachingFeedback => 95,
+        Operation::CourseOpenmaicPptxVisualImport => 110,
         Operation::CourseFromKnowledge
         | Operation::CourseRender
         | Operation::CourseOpenmaicSceneCreate => 60,
@@ -1863,6 +1867,8 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
 fn request_byte_limit(operation: &Operation) -> usize {
     if matches!(operation, Operation::CourseOpenmaicSceneCreate) {
         262_144
+    } else if matches!(operation, Operation::CourseOpenmaicPptxVisualImport) {
+        1_024
     } else if matches!(operation, Operation::LearningDeeptutorPracticeGrade) {
         // The Core grading route accepts one bounded answer submission; this is the
         // route's own 32,768-byte body limit, not the larger import envelope.
@@ -1970,6 +1976,7 @@ pub fn execute(port: u16, token: &str, request: Request) -> Result<Reply, String
     let private_provider_response = matches!(
         request.operation,
         Operation::CourseOpenmaicSceneCreate
+            | Operation::CourseOpenmaicPptxVisualImport
             | Operation::LearningDeeptutorPracticeImport
             | Operation::LearningDeeptutorPracticeGrade
             | Operation::LearningDeeptutorQuestionView
@@ -3567,5 +3574,36 @@ mod deeptutor_status_bridge {
             .unwrap();
             assert!(route(&request).is_err());
         }
+    }
+
+    #[test]
+    fn openmaic_visual_pptx_only_uses_the_bounded_fixed_route() {
+        let body = serde_json::json!({
+            "create_request_id": "visual_pptx_course_1",
+            "source": {"source_id": "source_1", "sha256": "a".repeat(64)}
+        });
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation": "course_openmaic_pptx_visual_import", "payload": {"body": body}
+        }))
+        .unwrap();
+        assert_eq!(
+            route(&request).unwrap(),
+            (
+                "POST",
+                "/api/v1/courses/openmaic/pptx-visual-import".into(),
+                Some(body.clone())
+            )
+        );
+        assert_eq!(request_byte_limit(&request.operation), 1_024);
+        assert_eq!(
+            transport_timeout(&request.operation),
+            std::time::Duration::from_secs(110)
+        );
+        let redirected: Request = serde_json::from_value(serde_json::json!({
+            "operation": "course_openmaic_pptx_visual_import",
+            "payload": {"body": body, "url": "https://external.invalid"}
+        }))
+        .unwrap();
+        assert!(route(&redirected).is_err());
     }
 }

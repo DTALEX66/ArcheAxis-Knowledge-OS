@@ -17,6 +17,8 @@ const POSITION_ATTR: &str = "archeaxis_canvas_positions";
 const POSITION_SCHEMA: &str = "archeaxis.canvas-positions/v1";
 const EDGE_ENDPOINT_ATTR: &str = "archeaxis_canvas_edge_endpoints";
 const EDGE_ENDPOINT_SCHEMA: &str = "archeaxis.canvas-edge-endpoints/v1";
+const NODE_ORDER_ATTR: &str = "archeaxis_canvas_node_order";
+const NODE_ORDER_SCHEMA: &str = "archeaxis.canvas-node-order/v1";
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 #[derive(Deserialize)]
@@ -53,9 +55,19 @@ struct EdgeEndpoint {
     to_node_id: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NodeOrder {
+    schema: String,
+    source_id: String,
+    source_revision: String,
+    node_ids: Vec<String>,
+}
+
 struct CanvasEdits {
     positions: Option<PositionEdits>,
     edge_endpoints: Option<EdgeEndpointEdits>,
+    node_order: Option<NodeOrder>,
 }
 
 impl CanvasEdits {
@@ -63,6 +75,7 @@ impl CanvasEdits {
         Ok(Self {
             positions: position_edits(editor)?,
             edge_endpoints: edge_endpoint_edits(editor)?,
+            node_order: node_order(editor)?,
         })
     }
 
@@ -85,6 +98,15 @@ impl CanvasEdits {
                 "Canvas edge endpoint edits require the document's fixed .canvas source",
             ));
         }
+        if self
+            .node_order
+            .as_ref()
+            .is_some_and(|order| order.source_id != source_id || order.source_revision != revision)
+        {
+            return Err(invalid(
+                "Canvas node order requires the document's fixed .canvas source",
+            ));
+        }
         Ok(())
     }
 
@@ -94,6 +116,9 @@ impl CanvasEdits {
         }
         if let Some(edge_endpoints) = self.edge_endpoints {
             apply_edge_endpoints(canvas, edge_endpoints)?;
+        }
+        if let Some(order) = self.node_order {
+            apply_node_order(canvas, order)?;
         }
         Ok(())
     }
@@ -356,6 +381,49 @@ fn apply_edge_endpoints(canvas: &mut Value, edits: EdgeEndpointEdits) -> Result<
     Ok(())
 }
 
+fn node_order(editor: &Value) -> Result<Option<NodeOrder>, Error> {
+    let Some(value) = editor["attrs"].get(NODE_ORDER_ATTR) else {
+        return Ok(None);
+    };
+    let order: NodeOrder =
+        serde_json::from_value(value.clone()).map_err(|_| invalid("invalid Canvas node order"))?;
+    if order.schema != NODE_ORDER_SCHEMA || !(2..=5000).contains(&order.node_ids.len()) {
+        return Err(invalid("invalid Canvas node order schema or count"));
+    }
+    Ok(Some(order))
+}
+
+fn apply_node_order(canvas: &mut Value, order: NodeOrder) -> Result<(), Error> {
+    let nodes = canvas["nodes"]
+        .as_array_mut()
+        .ok_or(invalid("original Canvas nodes are required"))?;
+    let invalid_permutation =
+        || invalid("Canvas node order must contain every original node ID exactly once");
+    if nodes.len() != order.node_ids.len() {
+        return Err(invalid_permutation());
+    }
+    let mut original = nodes
+        .iter()
+        .enumerate()
+        .map(|(index, node)| (node["id"].as_str().unwrap(), index))
+        .collect::<BTreeMap<_, _>>();
+    let indices = order
+        .node_ids
+        .iter()
+        .map(|id| original.remove(id.as_str()).ok_or_else(invalid_permutation))
+        .collect::<Result<Vec<_>, _>>()?;
+    if indices.iter().copied().eq(0..nodes.len()) {
+        return Err(invalid(
+            "omit Canvas node order when using the original order",
+        ));
+    }
+    *nodes = indices
+        .into_iter()
+        .map(|index| std::mem::take(&mut nodes[index]))
+        .collect();
+    Ok(())
+}
+
 fn load_original(conn: &Connection, source_id: &str, revision: &str) -> Result<Value, Error> {
     let source: Option<(String, String)> = conn
         .query_row(
@@ -381,7 +449,7 @@ pub(crate) fn validate_canvas_editor(
     editor: &Value,
 ) -> Result<(), Error> {
     let edits = CanvasEdits::read(editor)?;
-    if edits.positions.is_none() && edits.edge_endpoints.is_none() {
+    if edits.positions.is_none() && edits.edge_endpoints.is_none() && edits.node_order.is_none() {
         return Ok(());
     }
     let (source_id, revision): (Option<String>, Option<String>) = conn.query_row(
@@ -487,6 +555,7 @@ fn export_document(
     edits.require_source(source_id, revision)?;
     let has_positions = edits.positions.is_some();
     let has_edge_endpoints = edits.edge_endpoints.is_some();
+    let has_node_order = edits.node_order.is_some();
     let rebuilt = rebuild_with_edits(load_original(conn, source_id, revision)?, editor, edits)?;
     let mut loss = json!([{"code":"json_serialization","message":"JSON whitespace and key ordering may differ; node and edge array order and unknown fields are preserved."},
         {"code":"text_node_plain_projection","message":"Mapped paragraph/code-block visible text and hard breaks replace Canvas Markdown text; link hrefs, bold/other rich-text marks and code-block language are not serialized as Markdown formatting. Exact editor JSON is retained in this manifest."},
@@ -503,6 +572,12 @@ fn export_document(
     }
     if has_edge_endpoints {
         loss.as_array_mut().unwrap().push(json!({"code":"edge_endpoints_projected","message":"Only explicitly saved fromNode and toNode IDs replace original endpoints. Edge sides, end styles, labels, order and unknown fields are preserved."}));
+    }
+    if has_node_order {
+        loss[0]["message"] = json!(
+            "JSON whitespace and key ordering may differ. Edge array order and unknown fields are preserved."
+        );
+        loss.as_array_mut().unwrap().push(json!({"code":"node_order_projected","message":"The explicitly saved complete node order replaces the source node array order. The nodes retain their IDs and other saved or original values."}));
     }
     let (scope, mapping) = match (has_positions, has_edge_endpoints) {
         (true, true) => (
@@ -522,7 +597,16 @@ fn export_document(
             "immutable_source_structure_with_current_explicit_text_node_mappings",
         ),
     };
-    let mut exported = response(snapshot, &rebuilt, scope, mapping, loss)?;
+    let (scope, mapping) = if has_node_order {
+        let scope = scope.strip_suffix("_ONLY").unwrap_or(scope);
+        (
+            format!("{scope}_AND_NODE_ORDER"),
+            format!("{mapping}_and_node_order"),
+        )
+    } else {
+        (scope.to_owned(), mapping.to_owned())
+    };
+    let mut exported = response(snapshot, &rebuilt, &scope, &mapping, loss)?;
     if include_bound_files {
         include_dependencies(conn, snapshot, &rebuilt, &mut exported)?;
     }

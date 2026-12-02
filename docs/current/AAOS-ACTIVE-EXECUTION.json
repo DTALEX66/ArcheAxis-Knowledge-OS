@@ -1596,12 +1596,18 @@
       },
       "operator_storage_checkpoint": {
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "path": ".project-local/runs/be268a2d33/j6-mcp-physical-canedge-cold-1202/artifacts/portable-storage-post.json",
-        "bytes": 836371,
-        "sha256": "5df4ee9d3c061df817fb9ef0e16a90c705233cbd62015b0df1e4745bfaca25d6",
+        "path": ".project-local/runs/be268a2d33/v3pptxportup/artifacts/portable-storage-post.json",
+        "bytes": 836372,
+        "sha256": "7322d7273af22b164ee67450063968d28af02a0819b119c908775cd860460fe1",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Completed the non-deletion retention review after the physical cold-start projection triggered review before applying the update. Rehashed the retained installer, current c71c2f46 archive, prior physical rollback and isolated runtime, and current IME and X8 qualification receipts. Review: .project-local/runs/be268a2d33/j6-canedge-physical-retention-review-1202/artifacts/retention-review.json (bfdb358fddf212a0b1c65cef56ee85900b0a8c19eed8197ce4106634b557d26b).",
-        "measurement_scope": "133753915794 readable bytes across 1375811 files, PARTIAL with unchanged exception sets including 674 measurement errors and 43 layout exceptions. Observed pre-growth 1901173215 bytes and post-growth 1927858824 bytes remain recorded against the previous checkpoint. Projected growth 2245106143 bytes triggered REVIEW_REQUIRED and stopped before application and Host launch. No deletion, movement or permission change. Subsequent producers independently measure pre, projection and post."
+        "recorded_by": "Completed the non-deletion retention review after the visual PPTX portable package projection triggered review before copying. Rehashed the base installer, retained a62aae88 update and installed rollback evidence, new build outputs and verified two-hop receipt. Review: .project-local/runs/be268a2d33/j5-pptx-portable-retention-review-1203/artifacts/retention-review.json (141976da2e18240ff3ef0cda72e58bcf7743dbe577fb6f1d8600d4a06c686d30).",
+        "measurement_scope": "135843062748 readable bytes across 1378258 files, PARTIAL with unchanged exception sets including 674 measurement errors and 43 layout exceptions. Observed pre-growth 2088310545 bytes and post-growth 2089146954 bytes remain recorded against the previous checkpoint. Projected growth 2356746001 bytes triggered REVIEW_REQUIRED and stopped before copying. Observed build and runs growth were 1502011303 and 550850340 logical bytes. No deletion, movement or permission change. Subsequent producers independently measure pre, projection and post."
+      },
+      "portable_pptx_retention_review_20261203": {
+        "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
+        "review": ".project-local/runs/be268a2d33/j5-pptx-portable-retention-review-1203/artifacts/retention-review.json",
+        "review_sha256": "141976da2e18240ff3ef0cda72e58bcf7743dbe577fb6f1d8600d4a06c686d30",
+        "prior_checkpoint_sha256": "5df4ee9d3c061df817fb9ef0e16a90c705233cbd62015b0df1e4745bfaca25d6"
       },
       "physical_canedge_retention_review_20261202": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",

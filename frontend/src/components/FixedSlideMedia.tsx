@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { readFixedNarration, readFixedSlideMedia, readFixedSlidePoster, type FixedSlideSource, type NarrationMime, type SavedSlideMedia } from "../presentation/fixedSlideMedia";
+import type { VisualPptxImage, VisualPptxPlayback } from "../presentation/visualPptxCourse";
 
 function useFixedSlideBlob<T>(media: T | undefined, read: (item: T, signal: AbortSignal) => Promise<Blob>) {
   const [loaded, setLoaded] = useState<{ media: T; preview: { url: string; release: () => void } | null }>();
@@ -36,7 +37,52 @@ export function FixedSlideImage({ image, style, focused }: { image: SavedSlideMe
   </div>;
 }
 
+async function savedBlob(blob: Blob) {
+  return blob;
+}
+
+export function FixedPptxImage({ placement, blob, style }: {
+  placement: VisualPptxImage; blob: Blob | undefined; style: CSSProperties;
+}) {
+  const { preview, unavailable } = useFixedSlideBlob(blob, savedBlob);
+  const { crop, flip_h, flip_v } = placement;
+  const sx = crop ? (crop.right - crop.left) / 100 : 1;
+  const sy = crop ? (crop.bottom - crop.top) / 100 : 1;
+  return <div style={{ ...style, position: "absolute", overflow: "hidden" }}>
+    {preview ? <div style={{ position: "absolute", inset: 0, transform: `scale(${flip_h ? -1 : 1}, ${flip_v ? -1 : 1})` }}>
+      <img src={preview.url} alt="PowerPoint 内嵌图片" draggable={false} onError={unavailable}
+        style={{ position: "absolute", maxWidth: "none", maxHeight: "none",
+          left: `${-(crop?.left ?? 0) / sx}%`, top: `${-(crop?.top ?? 0) / sy}%`,
+          width: `${100 / sx}%`, height: `${100 / sy}%` }} />
+    </div> : <span role="status">{blob && preview !== null ? "正在显示内嵌图片…" : "内嵌图片不可用"}</span>}
+  </div>;
+}
+
 export type VideoOutcome = "ended" | "skipped";
+
+export function FixedPptxPlayback({ kind, blob, poster, style }: {
+  kind: VisualPptxPlayback["kind"]; blob: Blob | undefined; poster?: Blob; style: CSSProperties;
+}) {
+  const { preview, unavailable } = useFixedSlideBlob(blob, savedBlob);
+  const { preview: cover } = useFixedSlideBlob(poster, savedBlob);
+  const player = useRef<HTMLMediaElement | null>(null);
+  const bind = useCallback((element: HTMLMediaElement | null) => { player.current = element; }, []);
+  useEffect(() => {
+    const element = player.current;
+    const pause = () => { if (element && !element.paused) element.pause(); };
+    window.addEventListener("pagehide", pause);
+    return () => { window.removeEventListener("pagehide", pause); pause(); };
+  }, [preview]);
+  const name = kind === "video" ? "PowerPoint 内嵌视频" : "PowerPoint 内嵌音频";
+  const attributes = { ref: bind, controls: true, preload: "metadata", "aria-label": name, onError: unavailable };
+  return <div style={{ ...style, position: "absolute" }}>
+    {preview ? kind === "video"
+      ? <video {...attributes} src={preview.url} poster={cover?.url} playsInline
+        style={{ display: "block", width: "100%", height: "100%" }} />
+      : <audio {...attributes} src={preview.url} style={{ display: "block", width: "100%", minWidth: 72 }} />
+      : <span role="status">{blob && preview !== null ? `正在读取${name}…` : `${name}无法播放，请查看原件。`}</span>}
+  </div>;
+}
 
 export function FixedVideoPlayer({ media, playback, renderSlide }: {
   media: SavedSlideMedia; playback: { outcome?: VideoOutcome; disabled: boolean; finish: (outcome: VideoOutcome) => void }; renderSlide: (player: ReactNode) => ReactNode;

@@ -10,7 +10,7 @@ import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { decodeEditorContent } from "../components/DocumentEditor";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import { CoreWorkingStateSession, type WorkingRead, type WorkingState, type WorkingTransport } from "../presentation/coreWorkingState";
-import { assertCanvasBudget, assertCanvasOriginalSize, CANVAS_ORIGINAL_LIMIT, confirmCanvasDocument, mappedCanvasEdgeEndpoints, mappedCanvasPositions, mappedCanvasTexts, parseCanvas, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport } from "../presentation/canvasDocument";
+import { assertCanvasBudget, assertCanvasOriginalSize, CANVAS_ORIGINAL_LIMIT, confirmCanvasDocument, mappedCanvasEdgeEndpoints, mappedCanvasNodeOrder, mappedCanvasPositions, mappedCanvasTexts, parseCanvas, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport } from "../presentation/canvasDocument";
 import type { OriginalNoteAttempt } from "../presentation/originalNoteWrite";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
@@ -21,13 +21,13 @@ vi.mock("../components/JobContent", () => ({ JobContent: () => null }));
 vi.mock("../components/DocumentBacklinks", () => ({ DocumentBacklinks: () => null }));
 vi.mock("../templates/TemplateWorkspace", () => ({ TemplateLauncher: () => null }));
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-function fixture() {
+function fixture(url = "javascript:window.SHOULD_NOT_RUN=true") {
   const raw = { "plugin:root": { keep: [true, "扩展"] }, nodes: [
     { id: "t1", type: "text", x: -10, y: 0, width: 200, height: 100, text: "中文🙂\n第二行", "plugin:node": { opaque: 3 } },
     { id: "g", type: "group", x: 0, y: 0, width: 500, height: 400, label: "分组", background: "file:///private/image.png" },
     { id: "empty", type: "text", x: 220, y: 0, width: 200, height: 100, text: "" },
     { id: "f", type: "file", x: 0, y: 150, width: 100, height: 40, file: "../../private.pdf", subpath: "#^block" },
-    { id: "l", type: "link", x: 150, y: 150, width: 100, height: 40, url: "javascript:window.SHOULD_NOT_RUN=true" },
+    { id: "l", type: "link", x: 150, y: 150, width: 100, height: 40, url },
   ], edges: [{ id: "e", fromNode: "t1", toNode: "f", toEnd: "arrow", label: "引用", "plugin:edge": [1, 2] }] };
   const bytes = new TextEncoder().encode(JSON.stringify(raw)), hash = createHash("sha256").update(bytes).digest("hex");
   const source: SourceDto = { source_id: "src_canvas", source_revision: hash, sha256: hash, original_name: "固定.canvas", imported_at: "2026-11-12" };
@@ -44,6 +44,7 @@ function exportProof(saved: DocumentDto, raw: ReturnType<typeof fixture>["raw"])
   const source = { source_id: saved.source_id!, source_revision: saved.source_revision! };
   const mapped = mappedCanvasTexts(original, source, saved), positions = mappedCanvasPositions(original, source, saved);
   const endpoints = mappedCanvasEdgeEndpoints(original, source, saved);
+  const order = mappedCanvasNodeOrder(original, source, saved).map(node => node.id);
   const rebuilt = structuredClone(raw);
   rebuilt.nodes.forEach(node => {
     if (node.type === "text") node.text = mapped.get(node.id)!;
@@ -57,9 +58,16 @@ function exportProof(saved: DocumentDto, raw: ReturnType<typeof fixture>["raw"])
   const loss = ["json_serialization", "text_node_plain_projection", "references_only"];
   if (positions.size) loss.push("node_positions_projected");
   if (endpoints.size) loss.push("edge_endpoints_projected");
-  const scope = endpoints.size
+  const baseScope = endpoints.size
     ? (positions.size ? "TEXT_NODE_PLAIN_TEXT_POSITIONS_AND_EDGE_ENDPOINTS" : "TEXT_NODE_PLAIN_TEXT_AND_EDGE_ENDPOINTS")
     : (positions.size ? "TEXT_NODE_PLAIN_TEXT_AND_POSITIONS" : "TEXT_NODE_PLAIN_TEXT_ONLY");
+  const hasOrder = order.some((id, index) => id !== original.nodes[index].id);
+  const scope = hasOrder ? `${baseScope === "TEXT_NODE_PLAIN_TEXT_ONLY" ? "TEXT_NODE_PLAIN_TEXT" : baseScope}_AND_NODE_ORDER` : baseScope;
+  if (hasOrder) {
+    loss.push("node_order_projected");
+    const nodes = new Map(rebuilt.nodes.map(node => [node.id, node]));
+    rebuilt.nodes = order.map(id => nodes.get(id)!);
+  }
   const content = JSON.stringify(rebuilt), manifest = { schema: "archeaxis-canvas-export/v1", document: saved, canvas_sha256: createHash("sha256").update(content).digest("hex"), reconstruction_scope: scope, loss: loss.map(code => ({ code, message: code })) };
   return { document_id: saved.document_id, version: saved.version, format: "canvas", source_revision: saved.source_revision, files: [{ path: "document.canvas", media_type: "application/json", content }, { path: "manifest.json", media_type: "application/json", content: JSON.stringify(manifest) }] };
 }
@@ -104,6 +112,23 @@ it("renders references and markup as inert text with no external fetch or editin
   expect(screen.getByText(/\.\.\/\.\.\/private.pdf/)).toBeInTheDocument();
   expect(document.querySelector("iframe,img,a,script[src],textarea,input")).toBeNull();
   expect(screen.queryByRole("button")).not.toBeInTheDocument(); expect(fetch).not.toHaveBeenCalled(); expect(bridge.call).not.toHaveBeenCalled();
+});
+it("opens the fixed Canvas web URL only on activation without changing the declaration", async () => {
+  const address = "https://EXAMPLE.org/path?q=a%2Bb#heading";
+  const f = fixture(address), invoke = vi.fn().mockRejectedValueOnce("CANVAS_LINK_OPEN_FAILED").mockResolvedValueOnce(undefined);
+  vi.stubGlobal("__TAURI__", { core: { invoke } });
+  render(<CanvasDocumentPanel source={f.source} original={f.original} bytes={f.bytes} />);
+  const open = await screen.findByRole("button", { name: "打开网页" });
+  expect(invoke).not.toHaveBeenCalled();
+  open.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(invoke).toHaveBeenCalledWith("open_canvas_web_link", { address: "https://example.org/path?q=a%2Bb#heading" });
+  expect(await screen.findByRole("alert")).toHaveTextContent("无法打开网页");
+  await userEvent.click(open);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByText("链接声明：" + address)).toBeInTheDocument();
+  expect(bridge.call).not.toHaveBeenCalled();
 });
 it("accepts signed integer positions for every node kind and retains rejected input", async () => {
   const f = fixture(), document = ack(await prepareCanvasDocument(f.source, f.original, f.bytes));
@@ -421,6 +446,46 @@ it("SIMULATED: a node move saves a new document version, survives text editing, 
   const reopenedShape = within(reopened.closest("section")!).getByText("t1").parentElement!.querySelector("rect");
   expect(reopenedShape).toHaveAttribute("x", "-90"); expect(reopenedShape).toHaveAttribute("y", "30");
   expect(await screen.findByRole("textbox", { name: "文档草稿" })).toHaveTextContent("位置已保存。中文🙂");
+});
+it("SIMULATED: saves a node at the top of the Canvas stack and reads it back after reopening", async () => {
+  const f = productFixture(), session = f.session();
+  await session.load();
+  const view = mount(session);
+  fireEvent.click(await screen.findByRole("button", { name: "创建可编辑草稿" }));
+  const before = await screen.findByRole("heading", { name: "已保存版画布 · v1" });
+  const plotLabels = (heading: HTMLElement) =>
+    Array.from(within(heading.closest("section")!).getByRole("img").querySelectorAll(":scope > g > text"), label => label.textContent);
+  expect(plotLabels(before)).toEqual(["t1", "g", "empty", "f", "l"]);
+  const v1 = [...f.records.values()][0];
+  const controls = within(screen.getByRole("group", { name: "移动画布节点" }));
+  const picker = controls.getByRole("combobox", { name: "要移动的节点" });
+  await waitFor(() => expect(picker).toBeEnabled());
+  const user = userEvent.setup();
+  await user.selectOptions(picker, "l");
+  expect(controls.getByRole("button", { name: "移到顶层" })).toBeDisabled();
+  await user.selectOptions(picker, "t1");
+  const topButton = controls.getByRole("button", { name: "移到顶层" });
+  topButton.focus();
+  await user.keyboard("{Enter}");
+  const v2Heading = await screen.findByRole("heading", { name: "已保存版画布 · v2" });
+  const v2 = f.records.get(v1.document_id)!;
+  const editor = v2.editor_json as JSONContent;
+  const expected = ["g", "empty", "f", "l", "t1"];
+  expect(plotLabels(v2Heading)).toEqual(expected);
+  expect(editor.attrs?.archeaxis_canvas_node_order).toEqual({
+    schema: "archeaxis.canvas-node-order/v1", source_id: f.source.source_id,
+    source_revision: f.source.source_revision, node_ids: expected,
+  });
+  expect(editor.content).toEqual((v1.editor_json as JSONContent).content);
+  expect(bridge.call).toHaveBeenCalledWith("document_draft", { document_id: v1.document_id, body: { expected_version: 1, editor_json: editor } });
+  expect(bridge.call).toHaveBeenCalledWith("document_version", { document_id: v1.document_id, version: 2 });
+  const original = parseCanvas(f.bytes);
+  await expect(verifyCanvasExport(v2, exportProof(v2, f.raw), original)).resolves.toBeUndefined();
+  expect(original.nodes.map(node => node.id)).toEqual(["t1", "g", "empty", "f", "l"]);
+  await waitFor(() => expect(session.getSnapshot().state.drafts[v1.document_id]).toBeUndefined());
+  view.unmount();
+  const cold = f.session(); await cold.load(); mount(cold);
+  expect(plotLabels(await screen.findByRole("heading", { name: "已保存版画布 · v2" }))).toEqual(expected);
 });
 it("SIMULATED: retargets both saved endpoints, preserves history and node geometry, then exports with a later move", async () => {
   const f = productFixture(), session = f.session();

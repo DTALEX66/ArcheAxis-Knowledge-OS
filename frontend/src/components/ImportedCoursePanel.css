@@ -9,3 +9,5 @@
 .imported-course-slide { position:relative; width:100%; max-width:1000px; overflow:hidden; border:1px solid currentColor; }
 .imported-course-slide-text { position:absolute; box-sizing:border-box; overflow:auto; overflow-wrap:anywhere;
   white-space:pre-wrap; font-family:system-ui,"Microsoft YaHei",sans-serif; font-size:clamp(.7rem,1.4vw,1.15rem); }
+.imported-visual-pptx-slide table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
+.imported-visual-pptx-slide td { border:1px solid currentColor; padding:.15em .35em; }

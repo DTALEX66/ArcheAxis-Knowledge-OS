@@ -285,8 +285,10 @@ def updated_editor(editor, text, raw_source):
     return {**editor, "attrs": attrs, "content": [*before, *middle, *reversed(after)]}
 
 
-def save_external(call, row, name, data, blob, doc, connection, link_members):
+def save_external(call, row, name, data, blob, doc, connection, link_members, property_types=None):
     editor = updated_editor(doc["editor_json"], data.decode("utf-8-sig"), blob)
+    if property_types is not None:
+        editor = editor_with_property_types(editor, property_types)
     bundle = editor["attrs"].get("archeaxis_relations", {"schema": "archeaxis.relations/v1", "relations": []})
     link_id = "obsidian_sync_" + vault.digest(row["doc"].encode())[:32]
     links = [link for link in bundle["relations"] if link["id"] != link_id]
@@ -353,18 +355,20 @@ def bind_moves(files, disk, excluded, actions):
                 actions.append({"action": "renamed", "from": old, "path": new, "match": "unique_file_digest"})
 
 
-def external_add(call, state, name, data, role):
+def external_add(call, state, name, data, role, declarations=None):
     blob = source(call, state["batch_id"], name, data)
-    doc = None
+    doc, types = None, {}
     if role == "note":
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = None
         if text is not None:
-            doc = vault._save_note(call, blob, name, text, state["batch_id"], project_blocks=True)
+            types = vault._note_property_types(text, declarations)
+            doc = vault._save_note(call, blob, name, text, state["batch_id"], project_blocks=True, property_types=types)
     return {"origin": blob, "blob": blob, "common": blob["sha256"],
-            "doc": doc["document_id"] if doc else None, "version": doc["version"] if doc else None}
+            "doc": doc["document_id"] if doc else None, "version": doc["version"] if doc else None,
+            **({"property_types": types} if doc and types else {})}
 
 
 def observed_bytes(path, expected):
@@ -381,7 +385,62 @@ def conflict_id(root, connection, name, snapshot):
     return vault.digest(data.encode("utf-8"))
 
 
-def reconcile_file(call, root, directory, connection, name, row, external, version, previous, resolution, link_members):
+def saved_property_types(doc):
+    types = vault._saved_property_types(doc)
+    return vault._note_property_types(vault._markdown(doc["editor_json"]), types) if types else {}
+
+
+def editor_with_property_types(editor, types):
+    attrs = dict(editor.get("attrs", {}))
+    if types:
+        attrs[vault.PROPERTY_TYPES_ATTR] = {"schema": vault.PROPERTY_TYPES_SCHEMA, "types": types}
+    else:
+        attrs.pop(vault.PROPERTY_TYPES_ATTR, None)
+    return {**editor, "attrs": attrs}
+
+
+def reconcile_property_types(call, root, connection, name, row, declarations, previous, resolution):
+    """Pull declarations without replacing the note content or writing Vault settings."""
+    route = vault.DOCUMENTS + "/" + quote(row["doc"], safe="")
+    doc = call("GET", route)
+    if doc["version"] != row["version"]:
+        return {"action": "retry"}
+    local = saved_property_types(doc)
+    common = row["property_types"]
+    external = vault._note_property_types(vault._markdown(doc["editor_json"]), declarations)
+    if local == external:
+        row["property_types"] = local
+        if resolution is not None:
+            return {"action": "retry", "reason": "the selected property type conflict changed"}
+        return {"action": "property_types_converged" if local != common else "unchanged"}
+    snapshot = {"kind": "property_types", "document_id": row["doc"], "version": doc["version"],
+                "content_sha256": doc["content_sha256"], "common": common, "vault": external, "aaos": local}
+    if local != common or resolution is not None:
+        selected = conflict_id(root, connection, name, snapshot)
+        conflict = {"action": "conflict", **snapshot, "conflict_id": selected}
+        if resolution is None or resolution[1] != selected or previous.get("conflict_id") != selected:
+            return {**conflict, **({"resolution_status": "stale"} if resolution else {})}
+        if resolution[0] == "aaos":
+            return {**conflict, "resolution_status": "export_required",
+                    "reason": "export a new Vault to use the AAOS property type declarations"}
+    if vault._read_property_types(root) != declarations or observed_bytes(member_path(root, name), row["common"]) is None:
+        return {"action": "retry", "reason": "the Vault note or property type registry changed during synchronization"}
+    try:
+        saved = call("PUT", route + "/draft", {"expected_version": doc["version"],
+                                                "editor_json": editor_with_property_types(doc["editor_json"], external)})
+    except vault.CoreError as exc:
+        if exc.status != 409:
+            raise
+        return {"action": "retry"}
+    if saved["version"] != doc["version"] + 1 or saved_property_types(saved) != external:
+        raise ValueError("saved Obsidian property type declarations differ from the Vault selection")
+    row.update(property_types=external, version=saved["version"])
+    return {"action": "property_types_pulled", "document_id": row["doc"], "version": saved["version"],
+            "types": external}
+
+
+def reconcile_file(call, root, directory, connection, name, row, external, version, previous, resolution, link_members,
+                   declarations=None):
     """Compare both sides with the last common bytes, then apply at most one direction."""
     path = member_path(root, name)
     batch = connection[2]
@@ -439,7 +498,12 @@ def reconcile_file(call, root, directory, connection, name, row, external, versi
             if doc["version"] != version:
                 return {"action": "retry"}
             try:
-                version, link_projection = save_external(call, row, name, raw, blob, doc, connection, link_members)
+                property_types = None
+                if declarations is not None and saved_property_types(doc) == row.get("property_types", {}):
+                    if vault._read_property_types(root) != declarations:
+                        return {"action": "retry"}
+                    property_types = vault._note_property_types(raw.decode("utf-8-sig"), declarations)
+                version, link_projection = save_external(call, row, name, raw, blob, doc, connection, link_members, property_types)
             except (UnicodeDecodeError, vault.CoreError) as exc:
                 if isinstance(exc, vault.CoreError):
                     if exc.status == 409:
@@ -452,7 +516,8 @@ def reconcile_file(call, root, directory, connection, name, row, external, versi
         elif PurePosixPath(name).suffix.casefold() in {".md", ".markdown"}:
             # A formerly source-only note can become editable when its encoding or size changes.
             with suppress(UnicodeDecodeError):
-                attached = vault._save_note(call, blob, name, raw.decode("utf-8-sig"), batch)
+                text = raw.decode("utf-8-sig")
+                attached = vault._save_note(call, blob, name, text, batch, property_types=vault._note_property_types(text, declarations))
                 if attached:
                     doc_id, version = attached["document_id"], attached["version"]
                     row.update(doc=doc_id, origin=blob)
@@ -479,6 +544,8 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
     if any(side not in {"vault", "aaos"} for side, _ in resolutions.values()):
         raise ValueError("choose vault or aaos for each conflict")
     root = source_folder(root)
+    declarations = vault._read_property_types(root)
+    vault._merge_property_types({}, declarations)
     identity = call("GET", vault.BATCHES + "?limit=1")
     directory = safe_path(root / ".aaos-sync")
     cursor = safe_path(directory / "cursor.json")
@@ -501,11 +568,13 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
             for name in state["files"]:
                 member_path(root, name)
         actions, conflicts, retry, issues = [], {}, [], {}
+        previous_types = state.get("property_type_conflicts", {})
+        type_conflicts = {}
         if (directory / "pending.json").exists():
             actions.append({"action": "recovered_file_write", **finish_write(call, root, directory, batch)})
         disk, roles, excluded, skipped = inventory(call, root)
         files = state["files"]
-        if set(resolutions) - state["conflicts"].keys():
+        if set(resolutions) - state["conflicts"].keys() - previous_types.keys():
             raise ValueError("only a previously reported conflict can be resolved")
         bind_moves(files, disk, excluded, actions)
         relation_manifest = None
@@ -536,6 +605,8 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
             files[name] = {"origin": None, "blob": None, "common": None, "doc": doc_id, "version": None}
             attached.add(doc_id)
         summaries = document_summaries(call, attached)
+        track_types = bool(declarations or previous_types or batch.startswith(vault.PROPERTY_TYPES_BATCH)
+                           or any("property_types" in row for row in files.values()))
         if fresh or additions or actions:
             write_json(cursor, state)
         unchanged = 0
@@ -550,19 +621,34 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                 if raw is None:
                     retry.append(name)
                     continue
-                files[name] = external_add(call, state, name, raw, roles[name]["role"])
+                if track_types and roles[name]["role"] == "note" and vault._read_property_types(root) != declarations:
+                    retry.append(name)
+                    continue
+                files[name] = external_add(call, state, name, raw, roles[name]["role"], declarations)
                 actions.append({"path": name, "action": "added_from_vault", "source": files[name]["blob"],
                                 "document_id": files[name]["doc"]})
                 continue
             doc_id = row["doc"]
             version = summaries[doc_id]["version"] if doc_id else None
+            if track_types and doc_id and "property_types" not in row:
+                baseline = {}
+                if row["version"] is not None:
+                    route = vault.DOCUMENTS + "/" + quote(doc_id, safe="") + f"/versions/{row['version']}"
+                    baseline = saved_property_types(call("GET", route))
+                row["property_types"] = baseline
+            resolution = resolutions.get(name)
+            resolving_types = resolution is not None and name in previous_types and (
+                name not in state["conflicts"] or resolution[1] == previous_types[name]["conflict_id"])
             try:
                 change = reconcile_file(call, root, directory, connection, name, row, external, version,
-                                        state["conflicts"].get(name, {}), resolutions.get(name), link_members)
+                                        state["conflicts"].get(name, {}), None if resolving_types else resolution,
+                                        link_members, declarations if track_types and name not in previous_types else None)
             except vault.UnsupportedMarkdownError as exc:
                 issues[name] = {"document_id": doc_id, "version": version, "reason": str(exc)}
                 if name in state["conflicts"]:
                     conflicts[name] = state["conflicts"][name]
+                if name in previous_types:
+                    type_conflicts[name] = previous_types[name]
                 continue
             action = change.pop("action")
             if action == "unchanged":
@@ -577,10 +663,33 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                     actions.append({"action": "intervening_file_change", **change})
             else:
                 actions.append({"path": name, "action": action, **change})
+            if action in {"conflict", "retry"}:
+                if name in previous_types:
+                    type_conflicts[name] = previous_types[name]
+                continue
+            if not track_types or not row["doc"] or row.get("detached"):
+                continue
+            row.setdefault("property_types", {})
+            change = reconcile_property_types(call, root, connection, name, row, declarations,
+                                              previous_types.get(name, {}), resolution if resolving_types else None)
+            type_action = change.pop("action")
+            if type_action == "conflict":
+                type_conflicts[name] = change
+            elif type_action == "retry":
+                retry.append(name)
+                if "reason" in change:
+                    issues[name] = {"document_id": row["doc"], "version": row["version"], "reason": change["reason"]}
+            elif type_action != "unchanged":
+                actions.append({"path": name, "action": type_action, **change})
+            if action == "unchanged" and type_action != "unchanged":
+                unchanged -= 1
         state["conflicts"] = conflicts
+        if track_types:
+            state["property_type_conflicts"] = type_conflicts
         write_json(cursor, state)
         return {"schema": "archeaxis.vault-sync-result/v1", "cursor": str(cursor), "batch_id": batch,
                 "actions": actions, "unchanged": unchanged, "conflicts": conflicts,
+                **({"property_type_conflicts": type_conflicts} if track_types else {}),
                 "retry": retry, "issues": issues, "excluded": [s for s in skipped if not s.startswith(".aaos-sync ")]}
 
 
@@ -602,7 +711,7 @@ def export_synced(call, cursor, output, after_restore=False):
             if conflict.get("document_id"):
                 row = {**cursor["files"][name], "version": conflict["version"], "common": conflict["aaos_sha256"]}
                 verified_baseline(call, name, row)
-    saved = []
+    saved, property_types = [], {}
     with tempfile.TemporaryDirectory(prefix=".aaos-vault-", dir=output.parent) as tmp:
         folder = Path(tmp) / "vault"
         folder.mkdir()
@@ -616,6 +725,7 @@ def export_synced(call, cursor, output, after_restore=False):
                 raw = rendered(call, row, doc)
                 version = doc["version"]
                 document_sha = doc["content_sha256"]
+                vault._include_exported_property_types(property_types, doc, raw)
             else:
                 raw = vault.original_bytes(call, row["blob"]["source_id"], row["blob"]["sha256"])
             if restored:
@@ -628,7 +738,10 @@ def export_synced(call, cursor, output, after_restore=False):
                 stream.write(raw)
             saved.append({"path": name, "sha256": vault.digest(raw), "document_id": row["doc"], "version": version,
                           "document_sha256": document_sha, "origin": row["origin"], "blob": row["blob"]})
+        registry = vault._write_exported_property_types(folder, property_types)
         folder.rename(output)
     return {"schema": EXPORT_SCHEMA, "workspace_id": actual["workspace_id"], "restore_epoch": actual["restore_epoch"],
             **({"recovered_from_epoch": cursor["restore_epoch"]} if restored else {}),
-            "batch_id": cursor["batch_id"], "path": str(output), "files": saved, "conflicts": cursor["conflicts"]}
+            "batch_id": cursor["batch_id"], "path": str(output), "files": saved, "conflicts": cursor["conflicts"],
+            **({"native_property_types": registry} if registry else {}),
+            **({"property_type_conflicts": cursor["property_type_conflicts"]} if cursor.get("property_type_conflicts") else {})}

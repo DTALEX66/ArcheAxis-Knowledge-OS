@@ -12,12 +12,14 @@ export const CANVAS_EDITOR_LIMIT = 262_144;
 const namespace = "archeaxis.canvas-document/v1";
 const positionNamespace = "archeaxis.canvas-positions/v1";
 const edgeNamespace = "archeaxis.canvas-edge-endpoints/v1";
+const orderNamespace = "archeaxis.canvas-node-order/v1";
 const textScope = "TEXT_NODE_PLAIN_TEXT_ONLY";
 const positionScope = "TEXT_NODE_PLAIN_TEXT_AND_POSITIONS";
 const edgeScope = "TEXT_NODE_PLAIN_TEXT_AND_EDGE_ENDPOINTS";
 const combinedScope = "TEXT_NODE_PLAIN_TEXT_POSITIONS_AND_EDGE_ENDPOINTS";
 const positionAttribute = "archeaxis_canvas_positions";
 const edgeAttribute = "archeaxis_canvas_edge_endpoints";
+const orderAttribute = "archeaxis_canvas_node_order";
 const encodedSize = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 function refuse(message: string): never { throw new Error(message); }
 export type CanvasNode = Record<string, unknown> & { id: string; type: "text"|"file"|"link"|"group"; x: number; y: number; width: number; height: number };
@@ -193,6 +195,37 @@ export function withCanvasEdgeEndpoints(canvas: CanvasSource, source: CanvasIden
   } else delete attrs[edgeAttribute];
   return {...editor, attrs};
 }
+export function mappedCanvasNodeOrder(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot): CanvasNode[] {
+  if (canvasAttribute(document, orderAttribute) === undefined) return canvas.nodes;
+  const rows = editRows(document, source, orderAttribute, orderNamespace, "node_ids", canvas.nodes.length);
+  const nodes = new Map(canvas.nodes.map(node => [node.id, node]));
+  if (rows.length !== nodes.size) refuse("画布叠放顺序缺少固定节点。");
+  const ordered = rows.map(value => {
+    const id = string(value, "画布节点编号");
+    const node = nodes.get(id);
+    if (!node) refuse("画布叠放顺序包含重复或未知节点。");
+    nodes.delete(id);
+    return node;
+  });
+  if (ordered.every((node, index) => node === canvas.nodes[index])) refuse("画布叠放顺序没有实际变更。");
+  return ordered;
+}
+
+export function withCanvasNodeInFront(canvas: CanvasSource, source: CanvasIdentity, document: CanvasSnapshot, nodeId: string): JSONContent {
+  mappedCanvasTexts(canvas, source, document);
+  const order = mappedCanvasNodeOrder(canvas, source, document).map(node => node.id);
+  if (!order.includes(nodeId)) refuse("请选择画布中已有的节点。");
+  const editor = document.editor_json as JSONContent;
+  if (order.at(-1) === nodeId) return editor;
+  const nodeIds = [...order.filter(id => id !== nodeId), nodeId];
+  const attrs = { ...editor.attrs };
+  if (canvas.nodes.every((node, index) => node.id === nodeIds[index])) delete attrs[orderAttribute];
+  else attrs[orderAttribute] = {
+    schema: orderNamespace, source_id: source.source_id, source_revision: source.source_revision, node_ids: nodeIds,
+  };
+  return { ...editor, attrs };
+}
+
 function blockText(node: JSONContent): string {
   if (!["paragraph", "codeBlock"].includes(node.type ?? "") || (node.content !== undefined && !Array.isArray(node.content))) refuse("画布文本映射已改变；普通文档仍可保存，暂不能重建画布。");
   return (node.content ?? []).map(child => child.type === "hardBreak" ? "\n" : child.type === "text" ? string(child.text, "映射文字") : refuse("映射包含非文字内容；未回填原文。")).join("");
@@ -313,10 +346,13 @@ export async function verifyCanvasExport(saved: DocumentDto, input: unknown, ori
   const canvas = files.find(f => f.path === "document.canvas")!, manifest = object(JSON.parse(files.find(f => f.path === "manifest.json")!.content as string));
   const hasPositions = canvasAttribute(saved, positionAttribute) !== undefined;
   const hasEndpoints = canvasAttribute(saved, edgeAttribute) !== undefined;
-  const scope = hasEndpoints ? (hasPositions ? combinedScope : edgeScope) : (hasPositions ? positionScope : textScope);
+  const hasOrder = canvasAttribute(saved, orderAttribute) !== undefined;
+  const baseScope = hasEndpoints ? (hasPositions ? combinedScope : edgeScope) : (hasPositions ? positionScope : textScope);
+  const scope = hasOrder ? `${baseScope === textScope ? "TEXT_NODE_PLAIN_TEXT" : baseScope}_AND_NODE_ORDER` : baseScope;
   const lossCodes = ["json_serialization", "text_node_plain_projection", "references_only"];
   if (hasPositions) lossCodes.push("node_positions_projected");
   if (hasEndpoints) lossCodes.push("edge_endpoints_projected");
+  if (hasOrder) lossCodes.push("node_order_projected");
   if (manifest.schema !== "archeaxis-canvas-export/v1" || manifest.reconstruction_scope !== scope || !sameValue(manifest.document, saved) || !Array.isArray(manifest.loss) || !lossCodes.every(code => (manifest.loss as unknown[]).some(v => { const loss = object(v); return loss.code === code && typeof loss.message === "string" && loss.message.length > 0; }))) refuse("画布导出快照或内容损失说明不完整。");
   if (await sha256(new TextEncoder().encode(canvas.content as string)) !== manifest.canvas_sha256) refuse("画布导出内容指纹不符。");
   if (original && saved.source_id) {
@@ -325,7 +361,7 @@ export async function verifyCanvasExport(saved: DocumentDto, input: unknown, ori
     const positions = mappedCanvasPositions(original, source, saved);
     const endpoints = mappedCanvasEdgeEndpoints(original, source, saved);
     const expected = {...original.raw};
-    if (Object.hasOwn(original.raw, "nodes")) expected.nodes = original.nodes.map(node => ({
+    if (Object.hasOwn(original.raw, "nodes")) expected.nodes = mappedCanvasNodeOrder(original, source, saved).map(node => ({
       ...node, ...positions.get(node.id), ...(texts.has(node.id) ? {text: texts.get(node.id)} : {}),
     }));
     if (Object.hasOwn(original.raw, "edges")) expected.edges = original.edges.map(edge => ({...edge, ...endpoints.get(edge.id)}));

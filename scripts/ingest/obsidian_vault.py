@@ -8,6 +8,7 @@ import hashlib
 import html
 import json
 import re
+import stat
 import sys
 import tempfile
 from collections import Counter
@@ -17,7 +18,7 @@ from urllib.parse import quote
 
 from markdown_it import MarkdownIt
 
-from scripts.ingest.directory_batch import iter_files, sha256_of
+from scripts.ingest.directory_batch import _is_reparse, iter_files, sha256_of
 from shared import core_client
 
 BATCHES = "/api/v1/ingest-batches"
@@ -27,6 +28,12 @@ RELATION_NOTE_BYTES = 256 * 1024
 RELATION_MEMBER_BYTES = 2 * 1024 * 1024
 RELATION_BATCH_BYTES = 8 * 1024 * 1024
 BLOCK_SUFFIX = re.compile(r"[ \t]+\^([A-Za-z0-9-]{1,1024})[ \t]*\n?\Z")
+PROPERTY_TYPES_PATH = Path(".obsidian/types.json")
+PROPERTY_TYPES_MAX_BYTES = 64 * 1024
+PROPERTY_TYPES = frozenset({"checkbox", "date", "datetime", "text"})
+PROPERTY_TYPES_ATTR = "obsidian_property_types"
+PROPERTY_TYPES_SCHEMA = "archeaxis.obsidian-property-types/v1"
+PROPERTY_TYPES_BATCH = "vault-types-"
 
 
 class CoreError(ValueError):
@@ -123,8 +130,82 @@ def _note_request_id(batch_id, path, source_sha):
     return "vault-" + digest(json.dumps([batch_id, path, source_sha], ensure_ascii=False).encode())
 
 
-def _save_note(call, source, name, text, batch_id, *, project_blocks=False):
+def _read_property_types(root):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate Obsidian property type declaration")
+            result[key] = value
+        return result
+
+    registry = root / PROPERTY_TYPES_PATH
+    try:
+        folder_info = registry.parent.lstat()
+        if _is_reparse(folder_info) or not stat.S_ISDIR(folder_info.st_mode):
+            raise ValueError("Obsidian property type registry requires an ordinary .obsidian directory")
+        info = registry.lstat()
+    except FileNotFoundError:
+        return {}
+    if _is_reparse(info) or not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= PROPERTY_TYPES_MAX_BYTES:
+        raise ValueError("Obsidian property type registry is not an ordinary bounded file")
+    with registry.open("rb") as stream:
+        raw = stream.read(PROPERTY_TYPES_MAX_BYTES + 1)
+    if len(raw) != info.st_size:
+        raise ValueError("Obsidian property type registry changed while reading")
+    try:
+        record = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise ValueError("Obsidian property type registry is not valid JSON") from exc
+    if not isinstance(record, dict) or not isinstance(record.get("types"), dict):
+        raise ValueError("Obsidian property type registry requires a types object")
+    return {name: kind for name, kind in record["types"].items()
+            if isinstance(kind, str) and kind in PROPERTY_TYPES and _property_name(name)}
+
+
+def _property_name(name):
+    return isinstance(name, str) and 0 < len(name.encode("utf-8", errors="surrogatepass")) <= 512 and not any(
+        ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in name)
+
+
+def _note_property_types(text, declared):
+    if not declared:
+        return {}
+    import yaml
+
+    block = re.match(r"\A---\n(.*?)^(?:---|\.\.\.)(?:\n|\Z)",
+                     text.removeprefix("\ufeff").replace("\r\n", "\n")[:PROPERTY_TYPES_MAX_BYTES], re.M | re.S)
+    if block is None:
+        return {}
+    try:
+        root = yaml.compose(block.group(1), Loader=yaml.BaseLoader)
+    except (yaml.YAMLError, RecursionError):
+        return {}
+    if not isinstance(root, yaml.MappingNode) or len(root.value) > 64:
+        return {}
+    keys = [key.value for key, _ in root.value if isinstance(key, yaml.ScalarNode)]
+    if len(keys) != len(root.value) or len(set(keys)) != len(keys):
+        return {}
+    relevant = {name.casefold() for name in keys}
+    folded = _merge_property_types({}, {name: kind for name, kind in declared.items() if name.casefold() in relevant})
+    return {name: folded[name.casefold()][1] for name in keys if _property_name(name) and name.casefold() in folded}
+
+
+def _merge_property_types(target, declared):
+    for name, kind in declared.items():
+        key = name.casefold()
+        other = target.get(key)
+        if other is not None and other[1] != kind:
+            raise ValueError(f"conflicting Obsidian property types for {name!r}")
+        if other is None:
+            target[key] = (name, kind)
+    return target
+
+
+def _save_note(call, source, name, text, batch_id, *, project_blocks=False, property_types=None):
     attrs = {"obsidian_batch": batch_id, "obsidian_path": name}
+    if property_types:
+        attrs[PROPERTY_TYPES_ATTR] = {"schema": PROPERTY_TYPES_SCHEMA, "types": property_types}
     legacy = {"type": "doc", "attrs": attrs, "content": [literal_paragraph(text, block_id="vault-markdown")]}
     blocks, fragments = named_paragraphs(text) if project_blocks else ([], {})
     editor = {**legacy, "content": blocks} if blocks else legacy
@@ -245,9 +326,26 @@ def import_vault(call, root: Path):
         inventory.append((name, size, sha256_of(path)))
     if not inventory:
         raise ValueError("the folder contains no supported Vault content")
+    declared = _read_property_types(root)
+    note_types, known_types = {}, {}
+    if declared:
+        for name, _, _ in inventory:
+            if classified[name]["role"] != "note":
+                continue
+            with by_name[name].open("rb") as stream:
+                prefix = stream.read(PROPERTY_TYPES_MAX_BYTES + 1)
+            types = _note_property_types(prefix.decode("utf-8-sig", errors="replace"), declared)
+            if types:
+                _merge_property_types(known_types, types)
+                note_types[name] = types
     info = call("GET", BATCHES + "?limit=1")
     scope = {k: info[k] for k in ("workspace_id", "restore_epoch")}
-    batch_id = "vault-" + digest(json.dumps([root.name, inventory], ensure_ascii=False).encode())
+    basis = [root.name, inventory]
+    prefix = "vault-"
+    if note_types:
+        basis.append(note_types)
+        prefix = PROPERTY_TYPES_BATCH
+    batch_id = prefix + digest(json.dumps(basis, ensure_ascii=False).encode())
     route = BATCHES + "/" + batch_id
     rows = [{"ordinal": i, "relative_path": name, "byte_length": size, "disposition": "pending"}
             for i, (name, size, _) in enumerate(inventory)]
@@ -268,7 +366,7 @@ def import_vault(call, root: Path):
             except UnicodeDecodeError:
                 source_only.append({"path": name, "reason": "non-UTF-8 note kept in original bytes"})
             else:
-                doc = _save_note(call, source, name, text, batch_id, project_blocks=True)
+                doc = _save_note(call, source, name, text, batch_id, project_blocks=True, property_types=note_types.get(name))
                 if doc is None:
                     source_only.append({"path": name, "reason": "note exceeds the Core document limit"})
                 else:
@@ -278,9 +376,12 @@ def import_vault(call, root: Path):
                     notes[i] = name
         bindings.append(bound)
     links, omissions = _bind_links(call, route, scope, bindings, notes, [size for _, size, _ in inventory], named_blocks)
-    return {"schema": "archeaxis.vault-exchange/v1", **scope, "batch_id": batch_id, "documents": documents,
-            "members": len(rows), "excluded": excluded, "source_only": source_only, "original_links": links,
-            "link_omissions": omissions}
+    receipt = {"schema": "archeaxis.vault-exchange/v1", **scope, "batch_id": batch_id, "documents": documents,
+               "members": len(rows), "excluded": excluded, "source_only": source_only, "original_links": links,
+               "link_omissions": omissions}
+    if note_types:
+        receipt["native_property_types"] = {name: note_types[name] for name in documents if name in note_types}
+    return receipt
 
 
 def _inline_markdown(nodes):
@@ -352,7 +453,40 @@ def current_markdown(call, doc, original):
     return markdown_bytes(_markdown(doc["editor_json"]), original)
 
 
-def _edited_note(call, id_, member, raw):
+def _saved_property_types(document):
+    attr = document["editor_json"].get("attrs", {}).get(PROPERTY_TYPES_ATTR)
+    if attr is None:
+        return {}
+    if not isinstance(attr, dict) or set(attr) != {"schema", "types"} or attr["schema"] != PROPERTY_TYPES_SCHEMA:
+        raise ValueError("invalid saved Obsidian property types")
+    types = attr["types"]
+    if not isinstance(types, dict) or len(types) > 64 or not all(
+        _property_name(name) and isinstance(kind, str) and kind in PROPERTY_TYPES for name, kind in types.items()
+    ):
+        raise ValueError("invalid saved Obsidian property types")
+    return types
+
+
+def _include_exported_property_types(target, document, data):
+    types = _saved_property_types(document)
+    if types:
+        _merge_property_types(target, _note_property_types(data.decode("utf-8-sig"), types))
+
+
+def _write_exported_property_types(folder, property_types):
+    if not property_types:
+        return None
+    types = dict(sorted(property_types.values()))
+    content = (json.dumps({"types": types}, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if len(content) > PROPERTY_TYPES_MAX_BYTES:
+        raise ValueError("exported Obsidian property types exceed the supported size")
+    registry = folder / PROPERTY_TYPES_PATH
+    registry.parent.mkdir()
+    registry.write_bytes(content)
+    return {"path": PROPERTY_TYPES_PATH.as_posix(), "sha256": digest(content), "types": types}
+
+
+def _edited_note(call, id_, member, raw, property_types=None):
     route = DOCUMENTS + "/" + quote(id_, safe="")
     original = call("GET", route + "/versions/1")
     latest = call("GET", route)
@@ -366,6 +500,8 @@ def _edited_note(call, id_, member, raw):
         raise ValueError(f"the selected document was not created from the complete Markdown note: {member['relative_path']}")
     unchanged = _markdown(latest["editor_json"]) == initial and not latest["editor_json"].get("attrs", {}).get("obsidian_sync_source")
     data = raw if unchanged else current_markdown(call, latest, raw)
+    if property_types is not None:
+        _include_exported_property_types(property_types, latest, data)
     return data, {"document_id": id_, "version": latest["version"], "content_sha256": latest["content_sha256"]}
 
 
@@ -381,6 +517,7 @@ def export_vault(call, batch_id, output: Path, documents, workspace_id=None):
     if output.exists():
         raise ValueError("choose a new directory for the exported Vault")
     saved, excluded = [], []
+    property_types = {}
     # Publish the folder only after all selected versions and source bytes have been read and written.
     with tempfile.TemporaryDirectory(prefix=".aaos-vault-", dir=output.parent) as temp:
         folder = Path(temp) / "vault"
@@ -401,16 +538,32 @@ def export_vault(call, batch_id, output: Path, documents, workspace_id=None):
             raw = original_bytes(call, member["source_id"], member["source_revision"])
             if len(raw) != member["byte_length"]:
                 raise ValueError(f"source custody check failed for {name}")
-            data, revision = (_edited_note(call, documents[name], member, raw) if name in documents else (raw, None))
+            data, revision = (_edited_note(call, documents[name], member, raw, property_types) if name in documents else (raw, None))
+            if batch_id.startswith(PROPERTY_TYPES_BATCH) and role["role"] == "note" and name not in documents:
+                request_id = _note_request_id(batch_id, name, member["source_revision"])
+                id_ = "doc_req_" + digest(request_id.encode("ascii"))
+                try:
+                    original = call("GET", DOCUMENTS + "/" + id_ + "/versions/1")
+                except CoreError as exc:
+                    if exc.status != 404:
+                        raise
+                else:
+                    if original["source_id"] != member["source_id"] or original["source_revision"] != member["source_revision"]:
+                        raise ValueError("saved Obsidian property types belong to another source")
+                    _include_exported_property_types(property_types, original, data)
             target = folder.joinpath(*relative.parts)
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as stream:
                 stream.write(data)
             saved.append({"path": name, "role": role["role"], "source_sha256": member["source_revision"],
                           "export_sha256": digest(data), "document": revision})
+        settings = _write_exported_property_types(folder, property_types)
         folder.rename(output)
-    return {"schema": "archeaxis.vault-export/v1", "batch_id": batch_id, "workspace_id": workspace,
-            "path": str(output), "files": saved, "excluded": excluded}
+    result = {"schema": "archeaxis.vault-export/v1", "batch_id": batch_id, "workspace_id": workspace,
+              "path": str(output), "files": saved, "excluded": excluded}
+    if settings is not None:
+        result["native_property_types"] = settings
+    return result
 
 
 def _bases_yaml(raw):
@@ -731,7 +884,8 @@ def main(argv=None, *, session=None):
         print(str(exc), file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 2 if args.action == "sync" and (result["conflicts"] or result["retry"] or result["issues"]) else 0
+    unresolved = ("conflicts", "property_type_conflicts", "retry", "issues")
+    return 2 if args.action == "sync" and any(result.get(key) for key in unresolved) else 0
 
 
 if __name__ == "__main__":

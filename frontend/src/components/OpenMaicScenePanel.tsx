@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } fr
 import { render as renderMath } from "katex";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
-import { readSceneCandidate, saveProjectPreparation, ScenePosition, whiteboardAt, WHITEBOARD_HEIGHT, WHITEBOARD_WIDTH,
+import { readReviewedSliderPreview, readSceneCandidate, saveProjectPreparation, ScenePosition, whiteboardAt, WHITEBOARD_HEIGHT, WHITEBOARD_WIDTH,
   type SavedScene, type SavedStaticSlide } from "../presentation/openMaicSceneReader";
 import { slideText } from "../presentation/importedCourse";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
@@ -227,7 +227,7 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
   </>;
 }
 
-/** A human-selected view of stored Core candidates; no generation or active HTML execution. */
+/** A human-selected view of stored Core candidates. Reviewable HTML opens in a separate preview. */
 export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => void } = {}) {
   const working = useOptionalCoreWorkingState(), identity = working?.server;
   const [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null);
@@ -341,6 +341,17 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => 
       if (current()) { setStep(read); resetVideo(); setDirty(false); setPositionReady(true); setMessage("已读取固定场景版本的保存位置。"); }
     });
   }
+  async function openSliderHtml() {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (!scene || !invoke || !previewScope || preview?.scene !== scene || preview.scope !== previewScope) return;
+    await act(async current => {
+      const html = await readReviewedSliderPreview(scene);
+      if (!current()) return;
+      try { await invoke("open_openmaic_html_preview", { html }); }
+      catch { throw new Error("原始互动预览暂时无法打开，可继续使用本页的本地实验。"); }
+      if (current()) setMessage("已打开独立互动预览。需要保存进度时请使用本页实验。");
+    });
+  }
   const action = scene?.steps[step];
   const playback: VideoPlayback | undefined = action?.kind === "video" && action.elementId ? {
     ...videoRun, elementId: action.elementId, disabled: busy,
@@ -406,6 +417,8 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => 
         {previewScope && preview?.scope === previewScope && preview.scene === scene ? <>
           {scene.slider && sliderProgress && <>
             <SliderActivity slider={scene.slider} progress={sliderProgress} disabled={busy || Boolean(position.current?.unresolved)} onChange={setSliderProgress} />
+            {scene.reviewedSliderHtml && typeof window.__TAURI__?.core?.invoke === "function" &&
+              <button type="button" disabled={busy} onClick={() => void openSliderHtml()}>打开原始互动预览</button>}
             <button type="button" disabled={busy || !positionReady || working?.status !== "ready" || !position.current || Boolean(position.current.unresolved)}
               onClick={() => void save()}>保存实验进度</button>
             <button type="button" disabled={busy || !position.current} onClick={() => void resume()}>读取已保存实验进度</button>

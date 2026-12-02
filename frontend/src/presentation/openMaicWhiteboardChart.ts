@@ -2,7 +2,7 @@ import type { EChartsOption } from "echarts";
 import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 
 const chartTypes = ["bar", "column", "line", "pie", "ring", "area", "radar", "scatter"] as const;
-const defaultColors = ["#5b9bd5", "#ed7d31", "#a5a5a5", "#ffc000", "#4472c4"];
+export const defaultOpenMaicChartColors = ["#5b9bd5", "#ed7d31", "#a5a5a5", "#ffc000", "#4472c4"];
 const maxSeries = 12;
 const maxPoints = 128;
 
@@ -51,15 +51,15 @@ export function parseWhiteboardChartData(action: unknown): WhiteboardChartData |
   return {
     chartType, labels: [...labels], legends: [...legends],
     series: series.map(values => [...values]),
-    themeColors: [...(themeColors ?? defaultColors)],
+    themeColors: [...(themeColors ?? defaultOpenMaicChartColors)],
   };
 }
 
 /** Follow the whiteboard's OpenMAIC 1.3.0 chart orientation and series order. */
-export function whiteboardChartOption(chart: WhiteboardChartData): EChartsOption {
+export function whiteboardChartOption(chart: WhiteboardChartData, axisTextColor?: string): EChartsOption {
   const { chartType, labels, legends, series, themeColors } = chart;
   const base = { color: themeColors, animation: false, textStyle: { color: "currentColor" } };
-  const legend = { bottom: 0 };
+  const legend = { bottom: 0, textStyle: axisTextColor ? { color: axisTextColor } : undefined };
   if (chartType === "pie" || chartType === "ring") {
     return {
       ...base, legend,
@@ -85,7 +85,7 @@ export function whiteboardChartOption(chart: WhiteboardChartData): EChartsOption
 
   const grid = { left: "4%", right: "4%", top: "8%", bottom: "12%",
     outerBoundsMode: "same" as const, outerBoundsContain: "axisLabel" as const };
-  const numberAxis = { type: "value" as const };
+  const numberAxis = { type: "value" as const, axisLabel: axisTextColor ? { color: axisTextColor } : undefined };
   if (chartType === "scatter") {
     return {
       ...base, grid, xAxis: numberAxis, yAxis: numberAxis,
@@ -99,7 +99,7 @@ export function whiteboardChartOption(chart: WhiteboardChartData): EChartsOption
   const categoryAxis = {
     type: "category" as const, data: labels,
     boundaryGap: chartType !== "area",
-    axisLabel: { interval: labels.length <= 8 ? 0 : "auto" as const },
+    axisLabel: { interval: labels.length <= 8 ? 0 : "auto" as const, color: axisTextColor },
   };
   const horizontal = chartType === "column";
   const bars = chartType === "bar" || horizontal;

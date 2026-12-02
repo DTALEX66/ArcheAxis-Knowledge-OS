@@ -36,7 +36,7 @@ export type SceneStep = { id: string; kind: "speech" | "spotlight" | "laser" | "
 export type SavedStaticSlide = { canvas: ImportedTextSlide; elements: (ImportedTextElement | SavedSlideMedia)[] };
 export type SavedScene = { document: DocumentDto; title: string; order: number; source: Snapshot; sourceStatus: "current" | "historical" | "unavailable";
   slide?: ImportedTextSlide; questions: ImportedQuestion[]; steps: SceneStep[]; limitations: string[]; fallback?: string;
-  staticSlide?: SavedStaticSlide; slider?: SavedSlider; diagram?: SavedDiagram; diagramSteps?: DiagramStep[]; project?: SavedProject };
+  staticSlide?: SavedStaticSlide; slider?: SavedSlider; reviewedSliderHtml?: string; diagram?: SavedDiagram; diagramSteps?: DiagramStep[]; project?: SavedProject };
 const snapshot = (d: DocumentDto): Snapshot => ({ document_id: d.document_id, version: d.version, content_sha256: d.content_sha256 });
 const bounded = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
 const token = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -392,7 +392,7 @@ export async function readSceneCandidate(id: string): Promise<SavedScene> {
     } catch { return view; }
   }
   if (row.scene_type === "interactive" && row.playability === "not_playable" && row.renderer === null && view.sourceStatus !== "unavailable") {
-    // The stored v1 report remains inert. Preview only a validated data projection.
+    // Preserve the stored renderer report. Native preview separately admits exact reviewed HTML.
     const saved = object(object(object(doc.editor_json).attrs).archeaxis_openmaic_scene_candidate);
     try {
       const frame = object(JSON.parse(saved.request_frame as string)), worker = object(saved.worker_document);
@@ -420,7 +420,10 @@ export async function readSceneCandidate(id: string): Promise<SavedScene> {
         }), view.source.document_id);
         if (!sameValue(snapshot(fixed), view.source)) return view;
       }
-      if (slider) view.slider = { htmlSha256, min: 0, max: 10, initial: 1 };
+      if (slider) {
+        view.slider = { htmlSha256, min: 0, max: 10, initial: 1 };
+        view.reviewedSliderHtml = content.html;
+      }
       if (diagram) {
         view.diagram = diagram;
         view.diagramSteps = diagramSteps(scene.actions, diagram);
@@ -428,6 +431,15 @@ export async function readSceneCandidate(id: string): Promise<SavedScene> {
     } catch { return view; }
   }
   return view;
+}
+
+export async function readReviewedSliderPreview(scene: SavedScene): Promise<string> {
+  if (!scene.reviewedSliderHtml || !scene.slider) mismatch();
+  const checked = await readSceneCandidate(scene.document.document_id);
+  const html = checked.reviewedSliderHtml;
+  if (!sameValue(snapshot(checked.document), snapshot(scene.document))
+    || !sameValue(checked.source, scene.source) || !html || html !== scene.reviewedSliderHtml) mismatch();
+  return html;
 }
 
 /** Prepare an editable local document. The ordinary teaching form owns practice records. */

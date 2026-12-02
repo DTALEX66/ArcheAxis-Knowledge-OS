@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 const storage = vi.hoisted(() => ({ prepare: vi.fn(), save: vi.fn(), savePptx: vi.fn(), reopen: vi.fn(), call: vi.fn(),
   createEditable: vi.fn(), reopenEditable: vi.fn() }));
@@ -9,11 +9,22 @@ vi.mock("../presentation/editablePptxCourse", () => ({ EDITABLE_PPTX_COURSE_TITL
   createEditablePptxCourse: storage.createEditable, reopenEditablePptxCourse: storage.reopenEditable }));
 vi.mock("../components/EditablePptxCourseEditor", () => ({ default: () => <div>已打开幻灯片编辑器</div> }));
 vi.mock("../api/core", () => ({ coreCommand: storage.call }));
+vi.mock("../components/OpenMaicWhiteboardChart", async importOriginal => {
+  const actual = await importOriginal<typeof import("../components/OpenMaicWhiteboardChart")>();
+  const { whiteboardChartOption } = await import("../presentation/openMaicWhiteboardChart");
+  return { ...actual, OpenMaicChartPlot: ({ chart, label }: Parameters<typeof actual.OpenMaicChartPlot>[0]) => {
+    const option = whiteboardChartOption(chart);
+    return <div role="img" aria-label={label} data-axes={JSON.stringify([option.xAxis, option.yAxis])} />;
+  } };
+});
 import { ImportedCoursePanel } from "../components/ImportedCoursePanel";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
 import { parseOpenMaicCourse } from "../adapters/openmaicCourse";
 import { fixtureBytes } from "../test/fixtures/openmaic";
+import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
+import { sha256 } from "../presentation/exchangeProof";
+import type { DocumentDto, OriginalDto } from "../api/generated/core-contract";
 
 const draft = () => parseOpenMaicCourse(fixtureBytes());
 const saved = () => ({ document: { document_id: "doc1", version: 1 }, course: { ...draft(), status: "candidate", grounding: "external_unverified", human_review_required: true } });
@@ -23,6 +34,7 @@ beforeEach(() => {
   storage.prepare.mockResolvedValue({ draft: draft(), requestId: "frozen1" });
   storage.save.mockResolvedValue(saved()); storage.reopen.mockResolvedValue(saved());
 });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 async function select() {
   const file = new File([fixtureBytes()], "manifest.json", { type: "application/json" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => fixtureBytes().slice().buffer });
@@ -51,6 +63,128 @@ describe("optional external course import and reference practice", () => {
     await user.click(screen.getByRole("button", { name: "打开或创建 PPTX 编辑副本" }));
     expect(await screen.findByText("已打开幻灯片编辑器")).toBeInTheDocument();
     expect(storage.createEditable).toHaveBeenCalledWith(expect.objectContaining({ document: parent.document }));
+  });
+  it("reopens migrated PPTX content and local audio with read-only Core calls", async () => {
+    const bytes = new Uint8Array([0x50, 0x4b, 3, 4, 5]);
+    const mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    const source = { source_id: "source_pptx", sha256: await sha256(bytes) };
+    const importer = { version: "0.3.1", sha256: "6a15b9cde267a1bead50772fc789e50204094007399ee23c5d1e9b5503b77405" };
+    const literal = "<img src='example'> A";
+    const profile = "embedded-media-and-charts/v1";
+    const mp3 = new Uint8Array([0xff, 0xfb, 0x90, 0]);
+    const audioHash = await sha256(mp3);
+    let audio = { source_id: "source_audio", sha256: audioHash, media_type: "audio/mpeg" };
+    const png = "iVBORw0KGgoAAAANSUhEUgAAADAAAAAeCAIAAADlxgqWAAAAW0lEQVR4nO3XMQqAUAwE0fmD91ZP/u0Fwc5RfO1CCNkqAzZKJEZiJEZiJEZiJGa5TOZ6d8bYv3whiZEYiZEYiZEYiZEYiZEYiZGY8X8db6tMYiRGYiTGpxc4OwCG/QM94jBeiAAAAABJRU5ErkJggg==";
+    const rasterHash = await sha256(Uint8Array.from(atob(png), value => value.charCodeAt(0)));
+    let raster = { source_id: "source_image", sha256: rasterHash, media_type: "image/png" };
+    const createObjectURL = vi.fn(() => "blob:owned-pptx-test"), revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
+    let savedDocument: DocumentDto, derived: OriginalDto;
+    let localSource = source;
+    storage.call.mockImplementation(async (operation, payload) => {
+      if (operation === "source_import") return { ...source, duplicate: false };
+      if (operation === "course_openmaic_pptx_visual_import") {
+        expect(payload.body).toMatchObject({ source, profile });
+        const request = payload.body.create_request_id;
+        const frame = new TextEncoder().encode(JSON.stringify({
+          schema: "archeaxis.openmaic-pptx-import-result/v1", status: "CANDIDATE", request_id: request, profile,
+          source_sha256: source.sha256, importer_version: importer.version, importer_sha256: importer.sha256,
+          slides: [
+            { order: 1, viewport_width: 960, viewport_height: 720, elements: [] },
+            { order: 2, viewport_width: 960, viewport_height: 720, elements: [
+              { kind: "table", id: "s2-e2", x: 96, y: 96, width: 384, height: 144, rotate: 0,
+                rows: [[literal, "B"], ["1", "2"]] },
+              { kind: "image", id: "s2-e3", x: 500, y: 96, width: 144, height: 90, rotate: 12,
+                sha256: rasterHash, flip_h: true, flip_v: false, crop: { left: 0, top: 0, right: 80, bottom: 100 } },
+              { kind: "image", id: "s2-e4", x: 660, y: 96, width: 144, height: 90, rotate: 0,
+                sha256: rasterHash, flip_h: false, flip_v: false },
+              { kind: "chart", id: "s2-e5", x: 96, y: 280, width: 384, height: 260, rotate: 0,
+                chart_type: "column", categories: ["Total"], series: [{ name: "Actual", values: [22] }, { name: "Plan", values: [11] }] },
+              { kind: "audio", id: "s2-e6", x: 500, y: 300, width: 144, height: 40, rotate: 0, sha256: audioHash },
+            ] },
+          ],
+          losses: [{ code: "formatting_and_notes_not_projected" }, { code: "unsupported_element", kind: "chart", slide_order: 1 }],
+        }));
+        const projection = { source_id: "source_projection", sha256: await sha256(frame) };
+        derived = { ...projection, name: "visual.json", media_type: "application/json", content_base64: btoa(String.fromCharCode(...frame)) };
+        savedDocument = { document_id: await documentRequestIdentity(request), title: "视觉 PPTX 课堂 · Course",
+          source_id: source.source_id, source_revision: source.sha256, version: 1, content_sha256: "a".repeat(64),
+          text_projection: "A B 1 2", blocks: [], editor_json: { attrs: { archeaxis_visual_pptx_course: {
+            schema: "archeaxis.visual-pptx-course/v1", source, projection, importer, slide_count: 2, profile, images: [raster], media: [audio],
+          } } } };
+        return { schema: "archeaxis.visual-pptx-course-persistence/v1", status: "CANDIDATE", worker_invoked: true,
+          document: savedDocument, projection };
+      }
+      if (operation === "document_get") {
+        expect(payload.document_id).toBe(savedDocument.document_id);
+        return savedDocument;
+      }
+      if (operation === "source_original") {
+        if (payload.source_id === audio.source_id)
+          return { ...audio, name: "stored.mp3", content_base64: btoa(String.fromCharCode(...mp3)) };
+        if (payload.source_id === raster.source_id)
+          return { ...raster, name: "previously-saved.bin", media_type: "application/octet-stream", content_base64: png };
+        return payload.source_id === localSource.source_id
+          ? { ...localSource, name: "Course.pptx", media_type: mime, content_base64: btoa(String.fromCharCode(...bytes)) }
+          : derived;
+      }
+      if (operation === "documents_list") return { documents: [savedDocument], next_cursor: null };
+      throw new Error(operation);
+    });
+    const user = userEvent.setup();
+    const first = render(<ImportedCoursePanel />);
+    const file = new File([bytes], "Course.pptx", { type: mime });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => bytes.slice().buffer });
+    await user.upload(screen.getByLabelText("选择课程文件"), file);
+    expect(storage.call).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "导入视觉 PPTX 课堂" }));
+    await user.click(await screen.findByRole("button", { name: "下一页" }));
+    const cells = () => within(screen.getByRole("table", { name: "PowerPoint 表格" })).getAllByRole("cell").map(cell => cell.textContent);
+    expect(cells()).toEqual([literal, "B", "1", "2"]);
+    const pictures = await screen.findAllByRole("img", { name: "PowerPoint 内嵌图片" });
+    expect(pictures).toHaveLength(2);
+    expect(pictures[0]).toHaveAttribute("src", "blob:owned-pptx-test");
+    expect(pictures[0]).toHaveStyle({ width: "125%" });
+    expect(pictures[0].parentElement).toHaveStyle({ transform: "scale(-1, 1)" });
+    expect(pictures[0].parentElement!.parentElement).toHaveStyle({ transform: "rotate(12deg)" });
+    expect(document.querySelector("img[src='example']")).toBeNull();
+    expect(await screen.findByLabelText("PowerPoint 内嵌音频")).toHaveAttribute("controls");
+    expect(screen.getByLabelText("PowerPoint 内嵌音频")).not.toHaveAttribute("autoplay");
+    expect(createObjectURL.mock.calls).toHaveLength(3);
+    expect(screen.getByRole("table").parentElement).toHaveStyle({ left: "10%", width: "40%" });
+    first.unmount();
+    expect(revokeObjectURL).toHaveBeenCalledTimes(3);
+    // A portable copy keeps the producer identity while both lookups use the destination workspace.
+    const producer = { document_id: savedDocument!.document_id, source_id: source.source_id };
+    localSource = { ...source, source_id: "destination_pptx" };
+    raster = { ...raster, source_id: "destination_raster" };
+    audio = { ...audio, source_id: "destination_audio" };
+    derived = { ...derived!, source_id: "destination_projection" };
+    const projection = { source_id: derived.source_id, sha256: derived.sha256 };
+    savedDocument = { ...savedDocument!, document_id: await documentRequestIdentity("portable_import_course"),
+      source_id: localSource.source_id, editor_json: { attrs: { archeaxis_visual_pptx_course: {
+        schema: "archeaxis.visual-pptx-course/v1", source: localSource, projection, importer, slide_count: 2, producer,
+        profile, images: [raster], media: [audio],
+      } } } };
+    storage.call.mockClear();
+    render(<ImportedCoursePanel />);
+    await user.click(screen.getByRole("button", { name: "浏览已保存文档" }));
+    await user.click(await screen.findByRole("button", { name: "打开 视觉 PPTX 课堂 · Course" }));
+    await user.click(await screen.findByRole("button", { name: "下一页" }));
+    expect(cells()).toEqual([literal, "B", "1", "2"]);
+    expect(await screen.findAllByRole("img", { name: "PowerPoint 内嵌图片" })).toHaveLength(2);
+    expect(await screen.findByLabelText("PowerPoint 内嵌音频")).toHaveAttribute("src", "blob:owned-pptx-test");
+    const chart = await screen.findByRole("img", { name: "PowerPoint 柱状图" });
+    expect(JSON.parse(chart.getAttribute("data-axes")!)).toMatchObject([{ type: "category", data: ["Total"] }, { type: "value" }]);
+    await user.click(screen.getByText("查看本页图表数据"));
+    const chartData = await screen.findByRole("table", { name: "图表数据" });
+    expect(within(chartData).getAllByRole("columnheader").map(cell => cell.textContent)).toEqual(["类别", "Actual", "Plan"]);
+    expect(within(chartData).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["22", "11"]);
+    await user.click(screen.getByText("导入范围"));
+    expect(screen.getByText("有图表无法完整导入，请在 PowerPoint 原件中查看。")).toBeVisible();
+    expect(storage.call.mock.calls.map(([op]) => op)).toEqual(["documents_list", "document_get", "source_original", "source_original", "source_original", "source_original"]);
+    expect(storage.call.mock.calls.filter(([op]) => op === "source_original").map(([, payload]) => payload.source_id))
+      .toEqual([localSource.source_id, projection.source_id, raster.source_id, audio.source_id]);
   });
   it("only writes after explicit preview confirmation, uses literal text, and does not record mastery", async () => {
     render(<ImportedCoursePanel />); await select();

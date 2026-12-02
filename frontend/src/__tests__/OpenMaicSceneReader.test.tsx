@@ -518,6 +518,35 @@ it("admits the declarative slider only for exact reviewed bytes and a matching p
   expect((await readSceneCandidate(missing.doc.document_id)).slider).toBeUndefined();
 });
 
+it("launches only the reviewed, still-pinned HTML via the native preview command", async () => {
+  const fixture = sliderFixture("original");
+  serveSlider(fixture);
+  const invoke = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("__TAURI__", { core: { invoke } });
+  try {
+    render(<OpenMaicScenePanel />);
+    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+    fireEvent.click(await screen.findByRole("button", { name: "打开本地交互预览" }));
+    const launch = await screen.findByRole("button", { name: "打开原始互动预览" });
+    expect(invoke).not.toHaveBeenCalled();
+    expect(document.querySelector("iframe")).toBeNull();
+    fireEvent.click(launch);
+    await screen.findByText(/已打开独立互动预览/);
+    const original = JSON.parse(fixture.saved.request_frame).content.html;
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith("open_openmaic_html_preview", { html: original });
+    expect(document.querySelector("iframe")).toBeNull();
+
+    serveSlider(sliderFixture("changed"));
+    fireEvent.click(launch);
+    await screen.findByText(/场景投影与固定文档版本不一致/);
+    expect(invoke).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("runs the declarative slider on explicit launch and resets after close or workspace restore", async () => {
   serveSlider(sliderFixture());
   const { rerender } = render(<OpenMaicScenePanel />);

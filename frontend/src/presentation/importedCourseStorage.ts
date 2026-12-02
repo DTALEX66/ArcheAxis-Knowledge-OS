@@ -272,15 +272,21 @@ export class ImportedCoursePosition {
     private sliders: ArchiveSlider[], private narrations: CourseNarration[]) {}
 
   static async open({document,course}:StoredCourseImport,workspaceId:string) {
+    if (course.schema !== "archeaxis.imported-course/v2") throw new Error("课程位置身份无效。");
+    const sliders = course.provenance.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? course.provenance.archive.sliders : [];
+    return this.forScenes(document, workspaceId, course.scenes, course.title, sliders, courseNarrations(course));
+  }
+
+  static async forScenes(document: DocumentDto, workspaceId: string, scenes: { order: number }[], title: string,
+    sliders: ArchiveSlider[] = [], narrations: CourseNarration[] = []) {
     pinnedDocument(document,document.document_id);
-    if (course.schema!=="archeaxis.imported-course/v2" || !/^[A-Za-z0-9_-]{1,128}$/.test(workspaceId)) throw new Error("课程或工作区位置身份无效。");
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(workspaceId)) throw new Error("课程或工作区位置身份无效。");
     const binding={document_id:document.document_id,version:document.version,content_sha256:document.content_sha256};
-    const orders=course.scenes.map(scene=>scene.order).sort((a,b)=>a-b);
+    const orders=scenes.map(scene=>scene.order).sort((a,b)=>a-b);
     if (!orders.length || orders.some(order=>!Number.isSafeInteger(order)||order<0) || new Set(orders).size!==orders.length) throw new Error("课程场景顺序无法核对。");
     const requestId=`imported_course_position_${await sha256(new TextEncoder().encode(JSON.stringify([workspaceId,binding])))}`;
-    const sliders = course.provenance.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? course.provenance.archive.sliders : [];
-    return new ImportedCoursePosition(binding,workspaceId,orders,`课程阅读位置 · ${course.title}`,requestId,
-      await documentRequestIdentity(requestId), sliders, courseNarrations(course));
+    return new ImportedCoursePosition(binding,workspaceId,orders,`课程阅读位置 · ${title}`,requestId,
+      await documentRequestIdentity(requestId), sliders, narrations);
   }
 
   private editor(order:number, sliderProgress: readonly ImportedSliderPosition[], narration: ImportedNarrationPosition | null) {

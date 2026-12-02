@@ -714,7 +714,7 @@ fn openmaic_mp4_video_track(mut bytes: &[u8], path: &[&[u8; 4]]) -> bool {
     false
 }
 
-fn openmaic_mp4_container(mut bytes: &[u8]) -> bool {
+pub(crate) fn openmaic_mp4_container(mut bytes: &[u8]) -> bool {
     let mut has_movie = false;
     let mut has_samples = false;
     let mut first = true;

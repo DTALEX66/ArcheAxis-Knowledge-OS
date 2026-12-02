@@ -2,8 +2,12 @@
 
 #[cfg(windows)]
 mod core_bridge;
+#[cfg(windows)]
+mod canvas_link;
 mod credentials;
 mod model_inventory;
+#[cfg(windows)]
+mod openmaic_html_preview;
 #[cfg(windows)]
 mod ui_host_bridge;
 
@@ -1799,6 +1803,8 @@ fn main() {
         .manage(ApplicationCloseRequests::default())
         .invoke_handler(tauri::generate_handler![
             core_command,
+            canvas_link::open_canvas_web_link,
+            openmaic_html_preview::open_openmaic_html_preview,
             ui_host_command,
             model_credential_create,
             model_credential_remove,
@@ -1946,6 +1952,9 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == openmaic_html_preview::PREVIEW_LABEL {
+                return;
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // Hold the window and Core until this request is checked. This
                 // handler never blocks the event loop or mirrors draft truth.

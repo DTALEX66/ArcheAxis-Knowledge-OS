@@ -20,6 +20,10 @@
    "bytes": 34395,
    "sha256": "25c1d0f8b9908120cb50fe0dcd3368a9b99344fe3d29ad828d58eef2cd7f60e2"
   },
+  "pptx-import-worker.mjs": {
+   "bytes": 33471,
+   "sha256": "cf488c55685b417097d55e86310e86beb8a06286980095d9668afd54ea9db7af"
+  },
   "quiz-actions-replay-worker.mjs": {
    "bytes": 30900,
    "sha256": "d82ec18513d03af07f7317a668c9b76c412c402d442eda37334315edc56feb51"
@@ -2400,6 +2404,34 @@
    "bytes": 37738,
    "sha256": "b48f0496c07714f229d9281ada329381242e895ab3316556d372c9a6568b1a88"
   },
+  "vendor/pptx-dom-25.0.1/ORIGINALS.json": {
+   "bytes": 31310,
+   "sha256": "a5c944879df11c652ca5f310b49eb89e896707b72fbac37740ac6bad020ba15e"
+  },
+  "vendor/pptx-dom-25.0.1/THIRD_PARTY_LICENSES.txt": {
+   "bytes": 78402,
+   "sha256": "f31db8a619f7968eb39b109ac6cc1877acfae33dd5638fa5205d07d235541e9a"
+  },
+  "vendor/pptx-dom-25.0.1/dom-host.cjs": {
+   "bytes": 3338599,
+   "sha256": "1a8de62b6336e1eb96c44ead682055a3baef692c826f4762ad0e9975aba60a32"
+  },
+  "vendor/pptx-dom-25.0.1/xhr-sync-worker.js": {
+   "bytes": 1641,
+   "sha256": "a0498e247544e66795565a474d50a6b1566acacafc1339bcc43587ca1f9a9a50"
+  },
+  "vendor/pptx-importer-0.3.1/LICENSE": {
+   "bytes": 1065,
+   "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19"
+  },
+  "vendor/pptx-importer-0.3.1/ORIGINALS.json": {
+   "bytes": 1485,
+   "sha256": "81265056a4a4b115207ce49a5f88ce2b016b7195bb7e89203d578f986bf213a1"
+  },
+  "vendor/pptx-importer-0.3.1/index.mjs": {
+   "bytes": 1807302,
+   "sha256": "6a15b9cde267a1bead50772fc789e50204094007399ee23c5d1e9b5503b77405"
+  },
   "vendor/prompts-1.3.0-interactive-outline/LICENSE": {
    "bytes": 1065,
    "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19"
@@ -2787,7 +2819,9 @@
   "vendor/scene-content-0.3.28-original",
   "vendor/generation-0.3.28-slide-actions",
   "vendor/prompts-1.3.0-interactive-outline",
-  "vendor/npm"
+  "vendor/npm",
+  "vendor/pptx-importer-0.3.1",
+  "vendor/pptx-dom-25.0.1"
  ],
  "workers": [
   "scene-build-worker.mjs",
@@ -2801,6 +2835,7 @@
   "slide-actions-replay-worker.mjs",
   "interactive-prompt-worker.mjs",
   "interactive-normalize-worker.mjs",
-  "interactive-outline-worker.mjs"
+  "interactive-outline-worker.mjs",
+  "pptx-import-worker.mjs"
  ]
 }

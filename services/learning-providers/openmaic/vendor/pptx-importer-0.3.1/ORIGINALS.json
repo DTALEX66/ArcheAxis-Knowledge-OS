@@ -1,0 +1,38 @@
+{
+  "archive_sha256": "d9322dd37a1fb3ea59c1ddfa126a7ce0d38aa55417d7d5179aed15d55d7cb819",
+  "declared_dependencies": {
+    "@openmaic/dsl": "^0.11.3",
+    "@xmldom/xmldom": "^0.9.9",
+    "cfb": "1.2.2",
+    "jpegxr": "^0.3.0",
+    "jszip": "^3.10.1",
+    "katex": "^0.16.33",
+    "mathml-to-latex": "1.5.0",
+    "nanoid": "^5.1.6",
+    "omml2mathml": "^1.3.0",
+    "pdfjs-dist": "4.8.69",
+    "pptxtojson": "^1.11.0",
+    "tinycolor2": "1.6.0",
+    "utif": "^3.1.0"
+  },
+  "distribution_receipt_sha256": "5d2144b81cde20f2dffcc2ae3853a5077b1622c24af77728733aca08923070ad",
+  "files": {
+    "LICENSE": {
+      "archive_path": "package/LICENSE",
+      "bytes": 1065,
+      "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19"
+    },
+    "index.mjs": {
+      "archive_path": "package/dist/index.js",
+      "bytes": 1807302,
+      "sha256": "6a15b9cde267a1bead50772fc789e50204094007399ee23c5d1e9b5503b77405"
+    }
+  },
+  "license": "MIT",
+  "name": "@openmaic/importer",
+  "npm_integrity": "sha512-1ZvGVuTHYMAcB8SO63JoDxog8ndZFqn4zR8opUk/RWLcXEqLX1J6uneA3Fk9DxeGpKCmKD3TO/L1osHSnsZ0sA==",
+  "npm_registry_archive": "https://registry.npmjs.org/@openmaic/importer/-/importer-0.3.1.tgz",
+  "provenance_scope": "Exact published npm distribution bytes with original included notice; source build and bundled third-party dependency versions are not separately attested by the npm archive.",
+  "schema": "archeaxis.openmaic-pptx-importer-vendor/v1",
+  "version": "0.3.1"
+}
