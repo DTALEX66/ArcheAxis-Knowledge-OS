@@ -1595,13 +1595,13 @@
         "sha256": "01790bec9e5c9aab3e774febce4699b6bb4bce49ebcd5373807a9263e7f65ca3"
       },
       "operator_storage_checkpoint": {
-        "bytes": 838833,
-        "measurement_scope": "155800339060 readable bytes across 1539485 files. PARTIAL, diagnostic counts recorded in the review. The existing 2 GiB pre, projection and post review threshold remains active.",
-        "path": ".project-local/runs/be268a2d33/epub-h5p-current-retention-r1-1203/artifacts/portable-storage-retention.json",
-        "recorded_by": "Non-deletion retention review after the combined EPUB/H5P seal stopped before copying. Pinned formal Host, prior archive, and real fixtures. Review: .project-local/runs/be268a2d33/epub-h5p-current-retention-r1-1203/artifacts/retention-review.json (58f72f5268ffd9cb8039669e49598dab0ba7c0e1fdb7b85bcefab67478e17bc9).",
+        "bytes": 839342,
+        "measurement_scope": "157854565493 readable bytes across 1569954 files. PARTIAL, diagnostic counts recorded in the review. The existing 2 GiB pre, projection and post review threshold remains active.",
+        "path": ".project-local/runs/be268a2d33/ocr-exif-orientation-seal-r1-1203/artifacts/portable-storage-post.json",
+        "recorded_by": "Non-deletion retention review after the OCR seal stopped before copying. Reused and checked the recorded actual post measurement; no files deleted or moved. Review: .project-local/runs/be268a2d33/ocr-exif-orientation-retention-r1-1203/artifacts/retention-review.json (dfbb04fe12cfe219b910e0f800da1724c4a9c1fbdb2b8cf344f4e814d8be9493).",
         "report_schema": "aaos.storage-footprint/v2",
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "sha256": "f4e573a6b029adf82c9f817838567081856fdde354bb95bdfe2c526501a82923"
+        "sha256": "8c16896ff2948531361f94a8e6768665ec5153252cb6b835af1c30a207887d1e"
       },
       "openmaic_generated_diagram_retention_review_20261203": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",

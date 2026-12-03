@@ -8802,3 +8802,15 @@ V3 仍为 `PARTIAL`。本次补齐上述工程路径。H5P 的实际外部播放
 从 Owner 选定的原始任务包按归档和成员摘要读取 22 类格式。保留 13 类核心、6 类默认配套和 3 类可选。逐行读取 39 条有明确范围的样本观察，涵盖早期原生试验、精确组件回读、外部原生往返和当前安装业务。旧宿主的 18 个合成样本仍按其实际构建身份存档，覆盖其中 15 个格式族。其余本期格式族分别有 YAML／TOML／XML 路径、EPUB 转义成员、EML 历史包和 ZIP／TAR 容器的具名回执。旧 Office、ODF 中的 ODS 和 MHTML 有选择性回执，继续保留为可选范围。
 
 在封包 `9448a22b / e3253a98 / 39a80dbb` 内核实了 HTML 正例的 Core、Worker 与传输摘要、已登记 OCR 组件的 54 项成员，以及新版 EPUB 实装的宿主和清单。已有标准样本的识别回执之外，带 EXIF 6 的实际形式 JPEG 在旧 Tesseract 路线上复现了文本和位置错误。其他操作继续按具体方向和实际执行身份验收。该对账记录证据落点及层次，V3 仍为 `PARTIAL`。[22 行对账回执](../../.project-local/runs/be268a2d33/v3-format-receipt-reconciliation-r1-1203/artifacts/format-receipt-reconciliation.json)，SHA-256 `cb07f2694a2c3bca882d8080d1c73cddaaa41035b0a2284f8ea26abaf798e384` · [JPEG 方向实测反例](../../.project-local/runs/be268a2d33/jpeg-exif-ocr-red-r3-1203/artifacts/jpeg-exif-ocr-red.json)。
+
+<a id="v3-jpeg-exif-ocr-installed-20261203"></a>
+
+### 2026-12-03 手机 JPEG 方向识别与固定框定位
+
+**J1／X1、X6。** 带 EXIF 6 的 JPEG 与去标签版具有相同的存储像素。旧 Tesseract 路线对两者给出同样的 19 个误读区域；按显示方向转正的独立对照能正确读出两行。修复通过随包 Pillow 在需要时规范化 JPEG 方向，向两家 OCR 引擎提供相同的显示坐标空间。原件字节和 `input_sha256` 保持，处理回执另记原方向、处理尺寸、派生栅格摘要及区域坐标口径。无方向标签或方向为 1 的图像沿用原始输入路径。规范化受 50 百万像素及 64 MiB 派生产物上限约束。
+
+实际锁定的 Tesseract 对带标签照片读出与正向对照一致的两个句子和 6 个框。RapidOCR 1.4.4 的三个权重均核对，带标签照片与其正向对照的投影逐字节一致，保留该引擎自身的空格表现；前两次错误使用 Tesseract 空格作为探针断言的记录保留。OCR 定向 7 项通过。[原反例](../../.project-local/runs/be268a2d33/jpeg-exif-ocr-red-r3-1203/artifacts/jpeg-exif-ocr-red.json) · [Tesseract](../../.project-local/runs/1a8ddedc34/jpeg-exif-ocr-tesseract-green-1203/artifacts/jpeg-exif-ocr-tesseract-green.json) · [RapidOCR](../../.project-local/runs/1a8ddedc34/jpeg-exif-ocr-rapidocr-green-r3-1203/artifacts/jpeg-exif-ocr-rapidocr-green.json)。
+
+**累计封包。** 候选 Host `9448a22b` 和 Core `e3253a98` 沿用，仅更换 OCR Worker。后端清单为 `edae74cf`，累计 ZIP 28,348,124 字节，SHA-256 `7a4285c0dbdb8c2229b5f189769f18f857a1c72cbc2f14fb9c905fc4d87825a8`。正式稀疏应用与回退退出 0，核对 1,113 个目标成员。初次投影触发储存复核，复查其已经完成的实际事后测量和新增隔离工作树后登记新检查点。第二轮前测、投影与后测均通过，原件及测量历史均保留。[封包](../../.project-local/runs/be268a2d33/ocr-exif-orientation-seal-r2-1203/artifacts/package.json) · [实际测量复用](../../.project-local/runs/be268a2d33/ocr-exif-orientation-retention-r1-1203/artifacts/retention-review.json)。
+
+**断网 Windows 实装。** 锁定 Tesseract 工具只读挂载，正式安装候选处理正向对照和 EXIF 6 JPEG，原件逐字节读回。独立冷启后通过资料界面激活真实已保存引用，WebView2 实际显示 `880×300` 原图、相同尺寸的 SVG 视口及 `(84,84,612,35)` 的首行高亮。安装、应用和回退均退出 0，移除 1,090 个新增程序成员，6 个试验文件保持原字节，Sandbox 已退出。首轮在沙盒前因沿用旧试验夹具体积限制退出。第二轮正式识别成功，探针误把包含换行的固定引用区间与可见短句比较，保留其失败及成功回退回执，第三轮仅修正探针并通过。[实装回执](../../.project-local/runs/be268a2d33/jpeg-exif-ocr-installed-r3-1203/artifacts/qualification.json)，SHA-256 `9b28f6c939117da9e6a5460eb50204addae6f9348e5dde358382a020277cd9ae`。
