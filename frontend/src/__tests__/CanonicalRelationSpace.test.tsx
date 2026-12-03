@@ -125,7 +125,8 @@ it('previews fixed local materials, reads the stored AI suggestion and adopts on
     if (op==='machine_answer') {
       const digest = await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(p.body.client_request_id));
       const answerId='answer_req_'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
-      saved={task_id:answerId,principal:'machine',scope:'runtime.answer',outcome:'unmeasured',model_version:'synthetic-local',conditions:JSON.stringify({relation_proposal:{
+      saved={task_id:answerId,scope:'runtime.answer',outcome:'unmeasured',model_version:'synthetic-local',knowledge_version:p.body.knowledge_id+'@1',conditions:JSON.stringify({
+        schema:'archeaxis.machine-answer/v1',authority:'candidate',answer_id:answerId,knowledge_id:p.body.knowledge_id,relation_proposal:{
         schema:'archeaxis.relation-proposal/v1',answer_id:answerId,...p.body.relation_proposal,
         target:{kind:'knowledge',knowledge_id:p.body.knowledge_id},suggestion:{kind:'supports',label:'可复核的建议'},
         model:'synthetic-local',output_sha256:'d'.repeat(64),

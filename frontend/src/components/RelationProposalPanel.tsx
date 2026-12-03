@@ -10,6 +10,7 @@ type Candidate = {
   answer_id: string; source: Pin; target: {kind: "knowledge"; knowledge_id: string};
   source_text_sha256: string; suggestion: Pick<RelationDto, "kind" | "label"> | null; model: string;
 };
+type TaskReadback = Pick<MachineTaskRowDto, "task_id" | "scope" | "outcome" | "conditions" | "model_version" | "knowledge_version">;
 
 function pin(document: DocumentDto): Pin {
   return {document_id: document.document_id, version: document.version, content_sha256: document.content_sha256};
@@ -59,10 +60,16 @@ export function RelationProposalPanel({source, enabled, onAdopt}: {
     finally { lock.current = false; setBusy(false); }
   }
   async function readTask(id: string): Promise<Candidate> {
-    const task = await coreCommand<MachineTaskRowDto>("machine_task_get",{task_id:id});
-    if (task.task_id !== id || task.principal !== "machine" || task.scope !== "runtime.answer" || task.outcome !== "unmeasured") throw new Error("RELATION_TASK_MISMATCH");
-    const proposal = readCandidate(JSON.parse(task.conditions).relation_proposal,source);
-    if (proposal.answer_id !== id || proposal.model !== task.model_version || proposal.source_text_sha256 !== await sha256(text)) throw new Error("RELATION_TASK_MISMATCH");
+    const task = await coreCommand<TaskReadback>("machine_task_get",{task_id:id});
+    if (task.task_id !== id || task.scope !== "runtime.answer" || task.outcome !== "unmeasured") throw new Error("RELATION_TASK_MISMATCH");
+    const answer = JSON.parse(task.conditions);
+    const proposal = readCandidate(answer.relation_proposal,source);
+    if (answer.schema !== "archeaxis.machine-answer/v1" || answer.authority !== "candidate"
+      || answer.answer_id !== id || answer.knowledge_id !== proposal.target.knowledge_id
+      || !task.knowledge_version?.startsWith(proposal.target.knowledge_id + "@")
+      || proposal.answer_id !== id || proposal.model !== task.model_version || proposal.source_text_sha256 !== await sha256(text)) {
+      throw new Error("RELATION_TASK_MISMATCH");
+    }
     return proposal;
   }
   const grantPage = () => {
