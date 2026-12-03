@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { OpenMaicLocalGeneration } from "../components/OpenMaicLocalGeneration";
+import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { documentPin } from "../presentation/openMaicGeneration";
 import { CoreWorkingStateSession, type WorkingRead } from "../presentation/coreWorkingState";
@@ -71,7 +72,7 @@ function fixture({ lostOutlineAck = false, missingOutline = false, wrongScene = 
   });
 }
 
-async function mount() {
+async function mount(inClassroom = false) {
   const session = new CoreWorkingStateSession({
     read: async () => structuredClone(savedWorkspace),
     write: async ({ workspace_id, restore_epoch, state_revision, state }) => {
@@ -87,15 +88,15 @@ async function mount() {
   await session.load();
   const open = vi.fn();
   const { container, unmount } = render(<CoreWorkingStateProvider session={session}>
-    <OpenMaicLocalGeneration blocked={false} onBusy={vi.fn()} onOpen={open} />
+    {inClassroom ? <OpenMaicScenePanel /> : <OpenMaicLocalGeneration blocked={false} onBusy={vi.fn()} onOpen={open} />}
   </CoreWorkingStateProvider>);
-  const details = container.querySelector("details")!;
+  const details = container.querySelector("section[aria-label=本地课件生成]")!.closest("details")!;
   details.open = true;
   return { open, unmount };
 }
 
-async function enter() {
-  const mounted = await mount();
+async function enter(inClassroom = false) {
+  const mounted = await mount(inClassroom);
   fireEvent.click(screen.getByRole("button", { name: "读取可用资料" }));
   fireEvent.change(await screen.findByLabelText("用于生成的资料"), { target: { value: material.document_id } });
   fireEvent.change(await screen.findByLabelText("生成目标"), { target: { value: "理解间隔复习" } });
@@ -199,4 +200,21 @@ it.each([false, true])("waits for acknowledgement and checks the same request af
   expect(savedWorkspace.state.pending_openmaic).toEqual(observedTimeout ? pending : undefined);
   expect(calls(outlineOperation)).toHaveLength(1);
   expect(calls(sceneOperation)).toHaveLength(0);
+});
+
+it("keeps the classroom generation controls mounted through journal acknowledgement and cold recovery", async () => {
+  fixture({ lostOutlineAck: true });
+  const warm = await enter(true);
+  fireEvent.click(screen.getByRole("button", { name: "确认在本机生成大纲" }));
+  await screen.findByText(/原请求结果未知/);
+  const pending = savedWorkspace.state.pending_openmaic!;
+  expect(calls(outlineOperation)).toHaveLength(1);
+  warm.unmount();
+
+  await mount(true);
+  expect(screen.getByText(`原请求编号 ${pending.request_id}`)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "核对原生成结果" }));
+  await screen.findByLabelText("要生成的章节");
+  expect(savedWorkspace.state.pending_openmaic).toBeUndefined();
+  expect(calls(outlineOperation)).toHaveLength(1);
 });

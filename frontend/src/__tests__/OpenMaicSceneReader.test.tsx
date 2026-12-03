@@ -12,7 +12,7 @@ import officialInteractiveSource from "../../../services/learning-providers/open
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 const working = vi.hoisted(() => ({ server: { workspace_id: "workspace_1", restore_epoch: "epoch_1", recovery_requires_confirmation: false } }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
-vi.mock("../presentation/useCoreWorkingState", () => ({ useOptionalCoreWorkingState: () => ({ status: "ready", server: working.server }) }));
+vi.mock("../presentation/useCoreWorkingState", () => ({ useOptionalCoreWorkingState: () => ({ status: "ready", server: working.server, state: {} }) }));
 const source = { document_id: "material_1", version: 1, content_sha256: "c".repeat(64) };
 const makeDoc = (id: string, version: number, editor: unknown): DocumentDto => ({ document_id: id, version, content_sha256: String(version).repeat(64),
   title: "候选课件", editor_json: editor, text_projection: "候选课件", blocks: [], source_id: null, source_revision: null });
