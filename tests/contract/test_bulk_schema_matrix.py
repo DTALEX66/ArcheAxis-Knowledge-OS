@@ -9,20 +9,26 @@ P19 business fixtures and transport tests (see the status dict at the bottom).
 import json
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, RefResolver
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "packages" / "contracts" / "v1"
 
 
-def _errors(schema_name: str, payload: dict) -> list:
-    schema = json.loads((CONTRACTS / schema_name).read_text(encoding="utf-8"))
-    registry = {
-        json.loads(p.read_text(encoding="utf-8")).get("$id", p.name):
-        json.loads(p.read_text(encoding="utf-8"))
+def _errors(schema_name: str, payload: object) -> list:
+    schemas = {
+        p.name: json.loads(p.read_text(encoding="utf-8"))
         for p in CONTRACTS.glob("*.schema.json")
     }
-    validator = Draft202012Validator(schema, resolver=RefResolver.from_schema(schema, store=registry))
+    registry = Registry().with_resources(
+        (uri, Resource.from_contents(schema))
+        for name, schema in schemas.items()
+        # Relative references may use the package filename as the retrieval URI
+        # even when the referenced schema declares a different canonical ID.
+        for uri in (f"https://archeaxis.local/contracts/v1/{name}", schema["$id"])
+    )
+    validator = Draft202012Validator(schemas[schema_name], registry=registry)
     return list(validator.iter_errors(payload))
 
 
@@ -183,6 +189,40 @@ LIVE_SCHEMA_CASES = {
         "inventory_scope": "repository_profile",
         "benchmark_status": "not_run",
     },
+    "relation-projection-currentness.schema.json": "superseded",
+    "semantic-search-classifier.schema.json": {
+        "schema": "archeaxis.semantic-search/v1",
+        "q": "Source interpretation",
+        "status": "AVAILABLE",
+        "complete": True,
+        "candidate_count": 1,
+        "candidates": [{
+            "knowledge_id": "knowledge-1",
+            "knowledge_version": "version-1",
+            "body": "A fixed knowledge version.",
+            "status": "accepted",
+            "receipt_hash": "a" * 64,
+            "anchor_id": None,
+            "source_id": None,
+            "source_revision": None,
+            "current_source_revision": None,
+        }],
+        "embedding": {"complete": True, "rank": []},
+        "reranker": {
+            "protocol": "qwen-classifier-pooled-yes/v1",
+            "complete": True,
+            "rank": [{
+                "knowledge_id": "knowledge-1",
+                "knowledge_version": "version-1",
+                "score": 0.92,
+                "anchor_id": None,
+                "source_id": None,
+                "source_revision": None,
+                "score_kind": "qwen-classifier-pooled-yes/v1",
+            }],
+        },
+        "index_persisted": False,
+    },
 }
 
 
@@ -197,6 +237,8 @@ def test_live_schema_matrix_positives_pass():
 
 
 def test_live_schema_matrix_single_field_negatives_hit_expected_subpaths():
+    classifier = LIVE_SCHEMA_CASES["semantic-search-classifier.schema.json"]
+    reranker = classifier["reranker"]
     cases = [
         ("closed-loop.schema.json", {**LIVE_SCHEMA_CASES["closed-loop.schema.json"], "canonical_writer": "other"}, ["canonical_writer"]),
         ("courseware-artifact.schema.json", {**LIVE_SCHEMA_CASES["courseware-artifact.schema.json"], "source_ids": []}, ["source_ids"]),
@@ -207,6 +249,12 @@ def test_live_schema_matrix_single_field_negatives_hit_expected_subpaths():
         ("local-green-identity.schema.json", {**LIVE_SCHEMA_CASES["local-green-identity.schema.json"], "published": True}, ["published"]),
         ("machine-growth.schema.json", {**LIVE_SCHEMA_CASES["machine-growth.schema.json"], "machine_verified": True}, ["machine_verified"]),
         ("model-capability-pool.schema.json", {**LIVE_SCHEMA_CASES["model-capability-pool.schema.json"], "entries": [{**LIVE_SCHEMA_CASES["model-capability-pool.schema.json"]["entries"][0], "status": "unknown"}]}, ["entries", 0, "status"]),
+        ("relation-projection-currentness.schema.json", "unknown", []),
+        (
+            "semantic-search-classifier.schema.json",
+            {**classifier, "reranker": {**reranker, "rank": [{**reranker["rank"][0], "score": 1.01}]}},
+            ["reranker", "rank", 0, "score"],
+        ),
     ]
     for schema_name, payload, expected_path in cases:
         errors = list(_flatten(_errors(schema_name, payload)))
@@ -290,6 +338,8 @@ def test_schema_matrix_coverage_status_is_explicit():
         "local-green-identity.schema.json": "covered (test_live_schema_matrix_positives_pass; test_live_schema_matrix_single_field_negatives_hit_expected_subpaths)",
         "machine-growth.schema.json": "covered (test_live_schema_matrix_positives_pass; test_live_schema_matrix_single_field_negatives_hit_expected_subpaths)",
         "model-capability-pool.schema.json": "covered (test_live_schema_matrix_positives_pass; test_live_schema_matrix_single_field_negatives_hit_expected_subpaths)",
+        "relation-projection-currentness.schema.json": "covered (fixed historic target and invalid currentness in the live schema matrix)",
+        "semantic-search-classifier.schema.json": "covered (classifier response and out-of-range score in the live schema matrix)",
     }
     present = {p.name for p in CONTRACTS.glob("*.schema.json")}
     assert set(status) == present

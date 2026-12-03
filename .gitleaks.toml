@@ -18,6 +18,14 @@ paths = ['''^scripts/ingest/apple_notes_exchange\.py$''']
 regexes = ['''^\s*item = msg\.field\.add\(number=number, name=key, label=kind\.LABEL_REPEATED if repeated else kind\.LABEL_OPTIONAL\)\s*$''']
 
 [[allowlists]]
+description = "Three public CSS tokenizer assignments in the checked-in jsdom bundle"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = ['''^services/learning-providers/openmaic/vendor/pptx-dom-25\.0\.1/dom-host\.cjs$''']
+regexes = ['''^vi\.Close(?:Paren|Square|Curly)=$''']
+
+[[allowlists]]
 description = "deliberately fake credentials in the test fixtures"
 regexTarget = "match"
 regexes = [

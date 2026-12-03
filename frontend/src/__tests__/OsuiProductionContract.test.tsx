@@ -66,6 +66,8 @@ describe("OSUI v3 production contract", () => {
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     options.at(-1)?.focus();
     await user.tab();
+    expect(screen.getByRole("checkbox", { name: "使用本机分类重排" })).toHaveFocus();
+    await user.tab();
     expect(search).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(trigger).toHaveFocus();

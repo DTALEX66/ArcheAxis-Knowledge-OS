@@ -663,6 +663,8 @@ mod async_publication_tests {
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: registry.clone(),
             question_turn_active: Default::default(),
+            semantic_classifier: None,
+            semantic_classifier_slot: Default::default(),
         };
         let lease = super::super::MachineLease {
             registry,
