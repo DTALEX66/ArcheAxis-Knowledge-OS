@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../api/client";
 import { coreCommand } from "../api/core";
-import type { OriginalDto, SearchDto } from "../api/generated/core-contract";
+import type { KnowledgeDto, OriginalDto, SearchDto, SemanticCandidateDto, SemanticSearchDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
 import { coreFailureReason } from "../presentation/labels";
 
@@ -8,12 +9,14 @@ type Result = { key:string;label:string;detail:string;reference?:ObjectReference
 export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;composing?:boolean;onOpen:(reference:ObjectReference,contentSha?:string)=>void}) {
   const [results,setResults]=useState<Result[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const [searched,setSearched]=useState(false);
+  const [mode,setMode]=useState<"text"|"semantic">("text");
+  const [semantic,setSemantic]=useState<SemanticSearchDto>();
   const epoch=useRef(0),composition=useRef(composing);composition.current=composing;
-  useEffect(()=>{epoch.current++;setResults([]);setError("");setBusy(false);setSearched(false);},[query]);
+  useEffect(()=>{epoch.current++;setResults([]);setError("");setBusy(false);setSearched(false);setSemantic(undefined);},[query]);
   useEffect(()=>()=>{epoch.current++;},[]);
   async function search() {
     if(composition.current)return;
-    const value=query.trim(),request=++epoch.current;setResults([]);setError("");setSearched(false);
+    const value=query.trim(),request=++epoch.current;setMode("text");setResults([]);setError("");setSearched(false);
     if(!value)return;
     if(new TextEncoder().encode(value).length>512){setError("搜索文字超过本地检索长度限制，请缩短后重试。");return;}
     setBusy(true);
@@ -35,6 +38,42 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
     } catch(reason){if(request===epoch.current)setError(coreFailureReason(reason)??"本地内容搜索失败，请重试。");}
     finally{if(request===epoch.current)setBusy(false);}
   }
+  async function searchSemantic() {
+    if(composition.current)return;
+    const q=query.trim(),request=++epoch.current;
+    if(!q)return;
+    setMode("semantic");setSemantic(undefined);setError("");setBusy(true);
+    try {
+      const reply=await coreCommand<SemanticSearchDto>("semantic_search",{body:{q}});
+      if(request===epoch.current)setSemantic(reply);
+    } catch(reason) {
+      if(request!==epoch.current)return;
+      if(reason instanceof ApiError&&reason.status===503){
+        setError("本机语义模型或排序服务暂不可用。仍可按文字搜索。");
+      }else if(reason instanceof ApiError&&reason.status===504){
+        setError("本地语义查询超过等待时限。仍可按文字搜索。");
+      }else{
+        setError(coreFailureReason(reason)??"本地语义查询失败，请重试。");
+      }
+    } finally {
+      if(request===epoch.current)setBusy(false);
+    }
+  }
+  async function openSemantic(candidate:SemanticCandidateDto) {
+    const request=++epoch.current;setError("");setBusy(true);
+    try {
+      const saved=await coreCommand<KnowledgeDto>("knowledge_get",{id:candidate.knowledge_id});
+      if(saved.knowledge_id!==candidate.knowledge_version||saved.body!==candidate.body
+        ||saved.anchor_id!==candidate.anchor_id||saved.source_id!==candidate.source_id){
+        throw new Error("语义结果与固定知识身份不一致。");
+      }
+      if(request===epoch.current)onOpen({kind:"knowledge",knowledge_id:candidate.knowledge_version});
+    } catch(reason){
+      if(request===epoch.current)setError(coreFailureReason(reason)??"固定知识未能读回，请刷新语义结果。");
+    } finally {
+      if(request===epoch.current)setBusy(false);
+    }
+  }
   async function open(row:Result) {
     const request=++epoch.current;setError("");setBusy(true);
     try {
@@ -48,10 +87,29 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
     } catch(reason){if(request===epoch.current)setError(coreFailureReason(reason)??"对象打开未完成，请重试。");}
     finally{if(request===epoch.current)setBusy(false);}
   }
-  return <section aria-label="全局本地对象搜索"><button type="button" disabled={busy||composing||!query.trim()} onClick={()=>void search()}>搜索本地内容</button>
-    <p>按当前文字查找本地文档、知识与提取文本，每类最多 20 项；与 AI 语义检索分开。</p>
-    {busy?<p role="status">正在读取本地对象…</p>:null}{error?<p role="alert">{error}</p>:null}
-    {searched?<p role="status">{results.length} 个对象结果；单类达到 20 项时请缩小范围。</p>:null}
-    <ul aria-label="全局本地对象结果">{results.map(row=><li key={row.key}><button disabled={busy} onClick={()=>void open(row)}>{row.label}</button><small>{row.detail}</small></li>)}</ul>
+  const prepared=semantic?new Map(semantic.candidates.map(candidate=>[candidate.knowledge_id,candidate])):undefined;
+  const useReranker=Boolean(semantic&&(semantic.reranker.complete
+    || !semantic.embedding.complete&&semantic.reranker.rank.length>0));
+  const rank=semantic?(useReranker?semantic.reranker.rank:semantic.embedding.rank):[];
+  return <section aria-label="全局本地对象搜索">
+    <button type="button" disabled={busy||composing||!query.trim()} onClick={()=>void search()}>搜索本地内容</button>
+    <button type="button" disabled={busy||composing||!query.trim()} onClick={()=>void searchSemantic()}>语义搜索已接受知识</button>
+    <p>按文字查找本地文档、知识与提取文本，每类最多 20 项。语义查询使用本机模型，只排序已接受的知识。</p>
+    {busy?<p role="status">{mode==="semantic"?"正在读取本地语义结果…":"正在读取本地对象…"}</p>:null}
+    {error?<p role="alert">{error}</p>:null}
+    {mode==="text"?<>
+      {searched?<p role="status">{results.length} 个对象结果；单类达到 20 项时请缩小范围。</p>:null}
+      <ul aria-label="全局本地对象结果">{results.map(row=><li key={row.key}><button disabled={busy} onClick={()=>void open(row)}>{row.label}</button><small>{row.detail}</small></li>)}</ul>
+    </>:semantic?<>
+      {semantic.status==="EMPTY"?<p role="status">工作区暂无已接受的知识。可以按文字搜索资料。</p>:null}
+      {semantic.status==="UNAVAILABLE"?<p role="status">本机语义模型或排序服务暂不可用。仍可按文字搜索。</p>:null}
+      {rank.length>0?<><p role="status">{semantic.status==="PARTIAL"?"语义查询部分可用。":""}{useReranker?"按重排结果显示":"按向量相似度显示"} {rank.length} / {semantic.candidate_count} 条知识。</p>
+        <ol aria-label="本地语义搜索结果">{rank.flatMap(row=>{
+          const candidate=prepared?.get(row.knowledge_id);
+          if(!candidate)return [];
+          const text=candidate.body.replace(/\s+/g," ").trim();
+          return <li key={row.knowledge_id}><button type="button" disabled={busy} onClick={()=>void openSemantic(candidate)}>{text.slice(0,140)}{text.length>140?"…":""}</button></li>;
+        })}</ol></>:null}
+    </>:null}
   </section>;
 }
