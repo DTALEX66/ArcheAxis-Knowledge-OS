@@ -167,6 +167,25 @@ def save(call, material, attempt, capture_source, capture_sha256):
     return {"record_id": rid, "duplicate": receipt["duplicate"], "scoring_status": receipt["item"]["scoring_status"]}
 
 
+def same_observation(left, expected, *, score=False):
+    # Capture scores are finite numbers. JSON producers may serialize the same
+    # number as 1 or 1.0; Python booleans must never compare as scores or choices.
+    if score and type(expected) in (int, float):
+        return type(left) in (int, float) and left == expected
+    if type(left) is not type(expected):
+        return False
+    if isinstance(expected, dict):
+        return left.keys() == expected.keys() and all(
+            same_observation(left[key], value, score=score or key == "score")
+            for key, value in expected.items()
+        )
+    if isinstance(expected, list):
+        return len(left) == len(expected) and all(
+            same_observation(item, value) for item, value in zip(left, expected, strict=True)
+        )
+    return left == expected
+
+
 def read(call, material, attempt, *, package_params=None):
     rid = record_id(material, attempt)
     item = call("GET", RECORDS + "/" + rid)
@@ -181,7 +200,7 @@ def read(call, material, attempt, *, package_params=None):
         raise ValueError("external observation material changed")
     expected = observation(call, material, payload["capture_source"], payload["capture_sha256"],
                            package_params=package_params)
-    if record["content"] != encode(expected):
+    if not same_observation(payload, expected):
         raise ValueError("external observation does not match retained sources")
     draft = expected["external_draft_state"]
     return {"record_id": rid, "material": material, "scoring_status": item["scoring_status"],

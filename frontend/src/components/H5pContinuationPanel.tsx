@@ -5,6 +5,7 @@ import { downloadBytes } from "../presentation/exchangeProof";
 import { isH5pObservation, prepareH5pContinuation } from "../presentation/h5pContinuation";
 import { H5P_PACKAGE_MAX_BYTES } from "../presentation/h5pQuestionPackage";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import { H5pObservationImport } from "./H5pObservationImport";
 
 export function H5pContinuationPanel() {
   const working = useOptionalCoreWorkingState();
@@ -87,6 +88,11 @@ function H5pHistory() {
   return <section aria-label="H5P 外部作答续做">
     <h3>H5P 外部作答</h3>
     <p>从已保存的外部观察续做。配合同一原始课件，可下载 h5p-standalone 3.8.2 的续做配置。</p>
+    <H5pObservationImport onSaved={row => {
+      setRecords(previous => [row, ...previous.filter(item => item.record.record_id !== row.record.record_id)]);
+      setSelected(row);
+      setFile(undefined);
+    }} />
     <button type="button" disabled={busy} onClick={() => void readHistory()}>读取 H5P 历史</button>
     {records.length > 0 && <ul>{records.map(row => <li key={row.record.record_id}>
       <button type="button" disabled={busy} onClick={() => void chooseRecord(row.record.record_id)}>

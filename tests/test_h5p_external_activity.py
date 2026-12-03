@@ -97,6 +97,24 @@ def test_core_roundtrip_scopes_capture_and_retains_distinct_draft(tmp_path):
     assert result["external_answered"]["result"] == capture["events"][0]["result"]
     assert json.loads(result["contentUserData"][0]["state"]) == {"answers": [1]}
     assert result["external_answered"]["result"]["response"] == "0"
+
+    # A desktop-created record retains the same projection despite JSON formatting
+    # and integral score representation differences; booleans are still invalid.
+    old_content = record["content"]
+    projection = json.loads(old_content)
+    projection["external_answered"]["result"]["score"]["raw"] = 0.0
+    record["content"] = json.dumps(projection, indent=2)
+    assert h5p.read(call, material, "attempt") == result
+    projection["external_answered"]["result"]["score"]["raw"] = False
+    record["content"] = json.dumps(projection)
+    with pytest.raises(ValueError, match="does not match retained sources"):
+        h5p.read(call, material, "attempt")
+    projection["external_answered"]["result"]["score"]["raw"] = 0.0
+    projection["external_draft_state"]["answers"][0] = 1.0
+    record["content"] = json.dumps(projection)
+    with pytest.raises(ValueError, match="does not match retained sources"):
+        h5p.read(call, material, "attempt")
+    record["content"] = old_content
     resumed = h5p.resume(call, package, "k_one", material["params_sha256"], "quiz-one", "attempt")
     assert resumed == {"record_id": rid, "material": material, "scoring_status": "not_scored",
                        "player": {"name": "h5p-standalone", "version": "3.8.2",
