@@ -53,8 +53,13 @@ def test_the_allowlist_names_values_not_whole_source_trees() -> None:
         if all(path.startswith("^docs/") and path.endswith("$") for path in paths):
             continue
         assert set(entry) == {"description", "paths", "regexes", "regexTarget", "condition", "targetRules"}
+        assert entry["targetRules"] == ["generic-api-key"]
+        if paths == [r"^services/learning-providers/openmaic/vendor/pptx-dom-25\.0\.1/dom-host\.cjs$"]:
+            assert entry["regexTarget"] == "secret"
+            assert entry["regexes"] == [r"^vi\.Close(?:Paren|Square|Curly)=$"]
+            continue
         assert paths == [r"^scripts/ingest/apple_notes_exchange\.py$"]
-        assert entry["targetRules"] == ["generic-api-key"] and entry["regexTarget"] == "line"
+        assert entry["regexTarget"] == "line"
         assert entry["regexes"] == [
             r"^\s*item = msg\.field\.add\(number=number, name=key, "
             r"label=kind\.LABEL_REPEATED if repeated else kind\.LABEL_OPTIONAL\)\s*$"

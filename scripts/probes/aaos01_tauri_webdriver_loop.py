@@ -1359,7 +1359,9 @@ def installed_format_import_loop(bridge, repo, proofs):
         if name.endswith("epub"):
             facts = loss["params"]["format"]
             assert facts["format"] == "epub" and facts["parsed"] is True
-            assert facts["toc"][0] == {"href": "chapter.xhtml", "title": "Golden"}
+            assert facts["toc"][0] == {
+                "href": "chapter.xhtml", "title": "Golden", "target_path": "OEBPS/chapter.xhtml",
+            }, facts["toc"]
             rows = [row for row in facts["locations"] if row["value"] == "Chapter body 42"]
             assert len(rows) == 1
             row = rows[0]

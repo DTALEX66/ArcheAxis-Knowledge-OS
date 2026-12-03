@@ -323,6 +323,26 @@ def document_check_config(data_root: Path) -> tuple[dict | None, str | None]:
         return None, "invalid_config"
 
 
+def _read_backend_manifest(path: Path, info: os.stat_result) -> bytes:
+    def identity(value: os.stat_result) -> tuple:
+        return value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_nlink
+
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or not 0 < info.st_size <= OPENMAIC_MANIFEST_MAX_BYTES):
+        raise LaunchFailure("backend manifest is unusable")
+    with path.open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode) or identity(before) != identity(info):
+            raise LaunchFailure("backend manifest changed before reading")
+        raw = stream.read(info.st_size + 1)
+        after = os.fstat(stream.fileno())
+        current = path.stat()
+        if (len(raw) != info.st_size or not stat.S_ISREG(after.st_mode) or not stat.S_ISREG(current.st_mode)
+                or identity(after) != identity(before) or identity(current) != identity(before)):
+            raise LaunchFailure("backend manifest changed while reading")
+    return raw
+
+
 def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
     """Read only the fixed staged members; a disabled optional provider says why.
 
@@ -356,9 +376,6 @@ def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
 
     def reject_nonfinite(_value):
         raise ValueError("non-finite backend manifest number")
-
-    def file_identity(value):
-        return value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_nlink
 
     def matches(relative, identity, limit):
         """(ok, reason); reason is None only when the member equals its claim."""
@@ -412,22 +429,7 @@ def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
             info = path.stat()
         except OSError as error:
             return None, classified(error, "absent", "manifest_unreadable", path)
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                or not 0 < info.st_size <= OPENMAIC_MANIFEST_MAX_BYTES):
-            return None, "manifest_unusable"
-        with path.open("rb") as stream:
-            before = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
-                    or file_identity(before) != file_identity(info)):
-                return None, "manifest_unusable"
-            raw = stream.read(info.st_size + 1)
-            after = os.fstat(stream.fileno())
-            current = path.stat()
-            if (len(raw) != info.st_size or not stat.S_ISREG(after.st_mode) or not stat.S_ISREG(current.st_mode)
-                    or file_identity(after) != file_identity(before) or file_identity(current) != file_identity(before)):
-                return None, "manifest_unusable"
-        if len(raw) > OPENMAIC_MANIFEST_MAX_BYTES:
-            return None, "manifest_unusable"
+        raw = _read_backend_manifest(path, info)
         document = json.loads(raw.decode("utf-8"), object_pairs_hook=unique, parse_constant=reject_nonfinite)
         if not isinstance(document, dict) or document.get("schema") != "archeaxis.backend-runtime/v1":
             return None, "manifest_invalid"
@@ -581,11 +583,7 @@ def semantic_classifier_registration(root: Path) -> dict | None:
     """Project the optional installed registration into trusted Core startup input."""
     try:
         manifest = safe_path(root, "backend-runtime-manifest.json")
-        with manifest.open("rb") as handle:
-            raw = handle.read(OPENMAIC_MANIFEST_MAX_BYTES + 1)
-        if len(raw) > OPENMAIC_MANIFEST_MAX_BYTES:
-            return None
-        document = json.loads(raw)
+        document = json.loads(_read_backend_manifest(manifest, manifest.stat()))
         selected = document.get("semantic_classifier") if isinstance(document, dict) else None
         if (not isinstance(selected, dict) or set(selected) != {"schema", "runtime_directory", "model"}
                 or selected["schema"] != SEMANTIC_CLASSIFIER_SCHEMA
