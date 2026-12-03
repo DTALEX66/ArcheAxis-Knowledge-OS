@@ -15,6 +15,9 @@ use std::fmt::Write as _;
 const RELATION_SOURCE_BYTES: usize = 256 * 1024;
 const PULL_SOURCE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_MOVED_MEMBERS: usize = 256;
+const MAX_LATE_NOTES: usize = 256;
+const VAULT_LATE_PROJECTION_ATTR: &str = "archeaxis_obsidian_late_note_projection";
+const VAULT_LATE_PROJECTION_SCHEMA: &str = "archeaxis.obsidian-late-note-projection/v1";
 const VAULT_PATH_PROJECTION_ATTR: &str = "archeaxis_obsidian_vault_path_projection";
 const HEADING_SECTIONS_ATTR: &str = "archeaxis_obsidian_heading_sections";
 const HEADING_SECTIONS_SCHEMA: &str = "archeaxis.obsidian-heading-sections/v1";
@@ -104,6 +107,31 @@ pub struct VaultPull {
     pub visible_ordinals: BTreeSet<i64>,
     #[serde(default)]
     pub moved_members: Vec<VaultMove>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub late_notes: Vec<VaultLateNote>,
+}
+
+/// A note added after the original immutable directory manifest. Its original
+/// Document v1 and Source origin alias supply the binding.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct VaultLateNote {
+    pub document_id: String,
+    pub path: String,
+    pub source_id: String,
+    pub source_revision: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct VaultLateProjection {
+    schema: String,
+    source_id: String,
+    source_revision: String,
+    visible_ordinals: BTreeSet<i64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    moved_members: Vec<VaultMove>,
+    late_notes: Vec<VaultLateNote>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -265,11 +293,11 @@ fn candidates(path: &str) -> Vec<String> {
     }
     names
 }
-fn resolve(
+fn resolve<K: Clone + Ord>(
     link: &vault::Link,
     source_path: &str,
-    paths: &BTreeMap<i64, String>,
-) -> Result<i64, &'static str> {
+    paths: &BTreeMap<K, String>,
+) -> Result<K, &'static str> {
     let target = &link.target;
     // This adapter does not parse Markdown titles or angle destinations. Do not
     // mistake their literal syntax for an existing member with a similar name.
@@ -294,7 +322,7 @@ fn resolve(
             return Err("ambiguous_target");
         }
         return if path == target {
-            Ok(*ordinal)
+            Ok(ordinal.clone())
         } else {
             Err("missing_target")
         };
@@ -334,12 +362,12 @@ fn resolve(
             };
             names.iter().any(|n| n.to_lowercase() == p.to_lowercase())
         })
-        .map(|(i, _)| *i)
+        .map(|(i, _)| i)
         .collect();
     if matches.len() > 1 {
         Err("ambiguous_target")
     } else {
-        matches.first().copied().ok_or("missing_target")
+        matches.into_iter().next().cloned().ok_or("missing_target")
     }
 }
 
@@ -413,6 +441,89 @@ fn verify_vault_source(
         ));
     }
     Ok(())
+}
+
+fn verify_late_note(conn: &Connection, batch: &str, entry: &VaultLateNote) -> Result<(), Error> {
+    let path = &entry.path;
+    if path.len() > 4096
+        || !note(path)
+        || !crate::vault_members::path_problems(path).is_empty()
+        || path.contains(['\\', ':', '?'])
+        || path.chars().any(char::is_control)
+        || path
+            .split('/')
+            .any(|name| name.is_empty() || name.starts_with('.'))
+    {
+        return Err(Error::Invalid("invalid connected Vault late note path"));
+    }
+    verify_vault_source(conn, batch, path, &entry.source_id, &entry.source_revision)?;
+    let fixed = document::read_verified(conn, &entry.document_id, Some(1))?;
+    if fixed["editor_json"]["attrs"]["obsidian_batch"] != batch
+        || fixed["editor_json"]["attrs"]["obsidian_path"] != *path
+        || fixed["source_id"] != entry.source_id
+        || fixed["source_revision"] != entry.source_revision
+    {
+        return Err(Error::Invalid(
+            "connected Vault late note differs from its immutable declaration",
+        ));
+    }
+    Ok(())
+}
+
+fn late_vault_notes(
+    conn: &Connection,
+    batch: &str,
+    original: &BTreeMap<i64, String>,
+    effective: &BTreeMap<i64, String>,
+    notes: &[VaultLateNote],
+) -> Result<BTreeMap<String, VaultLateNote>, Error> {
+    if notes.len() > MAX_LATE_NOTES {
+        return Err(Error::Invalid("connected Vault late note limit exceeded"));
+    }
+    let mut witnesses = BTreeMap::new();
+    let mut paths: BTreeSet<_> = original
+        .values()
+        .chain(effective.values())
+        .cloned()
+        .collect();
+    for note in notes {
+        verify_late_note(conn, batch, note)?;
+        if paths
+            .iter()
+            .any(|other| conflicting_vault_paths(&note.path, other))
+            || witnesses
+                .insert(note.document_id.clone(), note.clone())
+                .is_some()
+        {
+            return Err(Error::Invalid(
+                "connected Vault late note paths or identities collide",
+            ));
+        }
+        paths.insert(note.path.clone());
+    }
+    Ok(witnesses)
+}
+
+fn conflicting_vault_paths(first: &str, second: &str) -> bool {
+    for (first, second) in first.split('/').zip(second.split('/')) {
+        if first == second {
+            continue;
+        }
+        return first.to_lowercase() == second.to_lowercase();
+    }
+    true // Same path or one member would also have to be a directory.
+}
+
+fn vault_path<'a>(
+    owner: &VaultMemberKey,
+    originals: &'a BTreeMap<i64, String>,
+    late: &'a BTreeMap<String, VaultLateNote>,
+) -> Result<&'a str, Error> {
+    match owner {
+        VaultMemberKey::Original(ordinal) => originals.get(ordinal).map(String::as_str),
+        VaultMemberKey::Late(id) => late.get(id).map(|note| note.path.as_str()),
+    }
+    .ok_or(Error::Invalid("Vault pull member is not visible"))
 }
 
 fn fixed_vault_target(
@@ -601,7 +712,8 @@ fn effective_vault_paths(
 fn fixed_vault_fragment(
     conn: &Connection,
     batch: &str,
-    ordinal: i64,
+    key: &VaultMemberKey,
+    late: &BTreeMap<String, VaultLateNote>,
     target: &Reference,
     fragment: &str,
     is_block: bool,
@@ -614,15 +726,32 @@ fn fixed_vault_fragment(
     else {
         return Ok(Err("fragment_target_not_markdown"));
     };
-    let member = batches::executable_member(conn, batch, ordinal).map_err(batch_error)?;
-    if member.byte_length as usize > RELATION_SOURCE_BYTES {
-        return Ok(Err("fragment_target_above_relation_byte_budget"));
-    }
-    let Some(revision) = member.revision else {
-        return Ok(Err("fragment_definition_unavailable"));
+    let bytes = match key {
+        VaultMemberKey::Original(ordinal) => {
+            let member = batches::executable_member(conn, batch, *ordinal).map_err(batch_error)?;
+            if member.byte_length as usize > RELATION_SOURCE_BYTES {
+                return Ok(Err("fragment_target_above_relation_byte_budget"));
+            }
+            let Some(revision) = member.revision else {
+                return Ok(Err("fragment_definition_unavailable"));
+            };
+            archeaxis_store_sqlite::raw_objects::read_bounded(
+                conn,
+                &revision,
+                RELATION_SOURCE_BYTES,
+            )?
+        }
+        VaultMemberKey::Late(id) => {
+            let Ok(bytes) = archeaxis_store_sqlite::raw_objects::read_bounded(
+                conn,
+                &late[id].source_revision,
+                RELATION_SOURCE_BYTES,
+            ) else {
+                return Ok(Err("fragment_definition_unavailable"));
+            };
+            bytes
+        }
     };
-    let bytes =
-        archeaxis_store_sqlite::raw_objects::read_bounded(conn, &revision, RELATION_SOURCE_BYTES)?;
     let Ok(original) = std::str::from_utf8(&bytes) else {
         return Ok(Err("fragment_definition_unavailable"));
     };
@@ -706,39 +835,59 @@ pub(crate) fn verified_heading_section(
     conn: &Connection,
     target: &Reference,
 ) -> Result<bool, document::Error> {
-    let Reference::Document { document_id, version: 1, block_id: Some(block_id) } = target else {
+    let Reference::Document {
+        document_id,
+        version: 1,
+        block_id: Some(block_id),
+    } = target
+    else {
         return Ok(false);
     };
     let note = document::read_verified(conn, document_id, Some(1))?;
     let Some(blocks) = note["editor_json"]["content"].as_array() else {
         return Ok(false);
     };
-    let Some(start) = blocks.iter().position(|b| b["attrs"]["block_id"] == *block_id) else {
+    let Some(start) = blocks
+        .iter()
+        .position(|b| b["attrs"]["block_id"] == *block_id)
+    else {
         return Ok(false);
     };
     let heading = &blocks[start];
     let (Some(fragment), Some(level), Some(revision)) = (
         heading["attrs"]["obsidian_heading_fragment"].as_str(),
-        heading["attrs"]["level"].as_u64().filter(|n| (1..=6).contains(n)),
+        heading["attrs"]["level"]
+            .as_u64()
+            .filter(|n| (1..=6).contains(n)),
         note["source_revision"].as_str(),
     ) else {
         return Ok(false);
     };
-    if heading["type"] != "heading" || *block_id != format!("vault-heading-{}", &digest(fragment.as_bytes())[..32]) {
+    if heading["type"] != "heading"
+        || *block_id != format!("vault-heading-{}", &digest(fragment.as_bytes())[..32])
+    {
         return Ok(false);
     }
-    let Ok(bytes) = archeaxis_store_sqlite::raw_objects::read_bounded(conn, revision, RELATION_SOURCE_BYTES) else {
+    let Ok(bytes) =
+        archeaxis_store_sqlite::raw_objects::read_bounded(conn, revision, RELATION_SOURCE_BYTES)
+    else {
         return Ok(false);
     };
     let Some((source_level, source_section)) = std::str::from_utf8(&bytes)
-        .ok().and_then(|raw| vault::unique_plain_atx_section(raw, fragment)) else {
+        .ok()
+        .and_then(|raw| vault::unique_plain_atx_section(raw, fragment))
+    else {
         return Ok(false);
     };
     let following = blocks[start + 1..].iter().take_while(|b| {
         b["type"] != "heading"
-            || b["attrs"]["level"].as_u64().is_some_and(|n| (1..=6).contains(&n) && n > level)
+            || b["attrs"]["level"]
+                .as_u64()
+                .is_some_and(|n| (1..=6).contains(&n) && n > level)
     });
-    let Some(projected) = canvas_export::literal_markdown(std::iter::once(heading).chain(following)) else {
+    let Some(projected) =
+        canvas_export::literal_markdown(std::iter::once(heading).chain(following))
+    else {
         return Ok(false);
     };
     Ok(source_level as u64 == level
@@ -755,31 +904,56 @@ struct HeadingSections {
     targets: BTreeMap<String, Reference>,
 }
 
-pub(crate) fn heading_sections(attrs: &Value) -> Result<BTreeMap<String, Reference>, document::Error> {
+pub(crate) fn heading_sections(
+    attrs: &Value,
+) -> Result<BTreeMap<String, Reference>, document::Error> {
     let Some(value) = attrs.get(HEADING_SECTIONS_ATTR) else {
         return Ok(BTreeMap::new());
     };
     let invalid = document::Error::Invalid("invalid Obsidian heading section provenance");
     let sections: HeadingSections = serde_json::from_value(value.clone()).map_err(|_| invalid)?;
     if sections.schema != HEADING_SECTIONS_SCHEMA || sections.targets.len() > 256 {
-        return Err(document::Error::Invalid("unsupported Obsidian heading section provenance"));
+        return Err(document::Error::Invalid(
+            "unsupported Obsidian heading section provenance",
+        ));
     }
     for (id, target) in &sections.targets {
-        if !id.strip_prefix("ingest_").is_some_and(|digest| digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
-            || !matches!(target, Reference::Document { version: 1, block_id: Some(_), .. })
-        {
-            return Err(document::Error::Invalid("invalid fixed Obsidian heading section reference"));
+        if !id.strip_prefix("ingest_").is_some_and(|digest| {
+            digest.len() == 64
+                && digest
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        }) || !matches!(
+            target,
+            Reference::Document {
+                version: 1,
+                block_id: Some(_),
+                ..
+            }
+        ) {
+            return Err(document::Error::Invalid(
+                "invalid fixed Obsidian heading section reference",
+            ));
         }
         object_reference::validate_shape(target)?;
     }
     Ok(sections.targets)
 }
 
-fn set_heading_sections(attrs: &mut serde_json::Map<String, Value>, targets: BTreeMap<String, Reference>) {
+fn set_heading_sections(
+    attrs: &mut serde_json::Map<String, Value>,
+    targets: BTreeMap<String, Reference>,
+) {
     if targets.is_empty() {
         attrs.remove(HEADING_SECTIONS_ATTR);
     } else {
-        attrs.insert(HEADING_SECTIONS_ATTR.into(), json!(HeadingSections { schema: HEADING_SECTIONS_SCHEMA.into(), targets }));
+        attrs.insert(
+            HEADING_SECTIONS_ATTR.into(),
+            json!(HeadingSections {
+                schema: HEADING_SECTIONS_SCHEMA.into(),
+                targets
+            }),
+        );
     }
 }
 
@@ -808,30 +982,71 @@ struct ProjectedVaultRelation {
     heading_section: Option<Reference>,
 }
 
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum VaultMemberKey {
+    Original(i64),
+    Late(String),
+}
+
+impl VaultMemberKey {
+    fn ordinal(&self) -> Option<i64> {
+        match self {
+            Self::Original(ordinal) => Some(*ordinal),
+            Self::Late(_) => None,
+        }
+    }
+
+    fn relation_id(&self, batch: &str, source: &str, revision: &str, index: usize) -> String {
+        match self {
+            Self::Original(ordinal) => {
+                markdown_relation_id(batch, *ordinal, source, revision, index)
+            }
+            Self::Late(document_id) => format!(
+                "ingest_{}",
+                digest(
+                    format!("{batch}|late-document|{document_id}|{source}|{revision}|{index}")
+                        .as_bytes()
+                )
+            ),
+        }
+    }
+}
+
 struct VaultIndex<'a> {
     conn: &'a Connection,
     batch: &'a str,
-    ordinal: i64,
+    owner: &'a VaultMemberKey,
     path: &'a str,
-    paths: BTreeMap<i64, String>,
-    targets: BTreeMap<i64, Result<Reference, &'static str>>,
-    fragments: BTreeMap<(i64, String, bool), Result<Reference, &'static str>>,
+    paths: BTreeMap<VaultMemberKey, String>,
+    late: BTreeMap<String, VaultLateNote>,
+    targets: BTreeMap<VaultMemberKey, Result<Reference, &'static str>>,
+    fragments: BTreeMap<(VaultMemberKey, String, bool), Result<Reference, &'static str>>,
 }
 
 impl<'a> VaultIndex<'a> {
     fn new(
         conn: &'a Connection,
         batch: &'a str,
-        ordinal: i64,
+        owner: &'a VaultMemberKey,
         path: &'a str,
         paths: BTreeMap<i64, String>,
+        late: BTreeMap<String, VaultLateNote>,
     ) -> Self {
+        let paths = paths
+            .into_iter()
+            .map(|(key, path)| (VaultMemberKey::Original(key), path))
+            .chain(
+                late.iter()
+                    .map(|(id, note)| (VaultMemberKey::Late(id.clone()), note.path.clone())),
+            )
+            .collect();
         Self {
             conn,
             batch,
-            ordinal,
+            owner,
             path,
             paths,
+            late,
             targets: BTreeMap::new(),
             fragments: BTreeMap::new(),
         }
@@ -875,23 +1090,38 @@ impl<'a> VaultIndex<'a> {
             }
             let heading_section = link.fragment.is_some() && !link.fragment_is_block && link.embed;
             let result = match resolve(link, self.path, &self.paths) {
-                Ok(ordinal) if visible.is_none_or(|rows| rows.contains(&ordinal)) => {
-                    report["target_ordinal"] = json!(ordinal);
+                Ok(member)
+                    if member
+                        .ordinal()
+                        .is_none_or(|value| visible.is_none_or(|rows| rows.contains(&value))) =>
+                {
+                    report["target_ordinal"] = json!(member.ordinal());
                     if let std::collections::btree_map::Entry::Vacant(entry) =
-                        self.targets.entry(ordinal)
+                        self.targets.entry(member.clone())
                     {
-                        entry.insert(fixed_vault_target(self.conn, self.batch, ordinal)?);
+                        let target = match &member {
+                            VaultMemberKey::Original(ordinal) => {
+                                fixed_vault_target(self.conn, self.batch, *ordinal)?
+                            }
+                            VaultMemberKey::Late(id) => Ok(Reference::Document {
+                                document_id: id.clone(),
+                                version: 1,
+                                block_id: None,
+                            }),
+                        };
+                        entry.insert(target);
                     }
-                    match (&self.targets[&ordinal], &link.fragment) {
+                    match (&self.targets[&member], &link.fragment) {
                         (Ok(target), Some(fragment)) => {
-                            let key = (ordinal, fragment.clone(), link.fragment_is_block);
+                            let key = (member.clone(), fragment.clone(), link.fragment_is_block);
                             if let std::collections::btree_map::Entry::Vacant(entry) =
                                 self.fragments.entry(key.clone())
                             {
                                 entry.insert(fixed_vault_fragment(
                                     self.conn,
                                     self.batch,
-                                    ordinal,
+                                    &member,
+                                    &self.late,
                                     target,
                                     fragment,
                                     link.fragment_is_block,
@@ -913,8 +1143,7 @@ impl<'a> VaultIndex<'a> {
                         reports.push(report);
                         continue;
                     }
-                    let id =
-                        markdown_relation_id(self.batch, self.ordinal, source, revision, index);
+                    let id = self.owner.relation_id(self.batch, source, revision, index);
                     let description = if link.fragment_is_block {
                         "fixed Obsidian block"
                     } else if heading_section {
@@ -984,7 +1213,7 @@ fn original_generated_relation(stored: &Value, generated: &ProjectedVaultRelatio
 fn save_vault_pull(
     tx: &rusqlite::Transaction<'_>,
     batch: &str,
-    ordinal: i64,
+    owner: VaultMemberKey,
     member: &batches::StoredMember,
     original: &[u8],
     current: &Value,
@@ -995,7 +1224,9 @@ fn save_vault_pull(
         || !note(&member.path)
         || !input.targets.is_empty()
         || !input.fragment_bindings.is_empty()
-        || !pull.visible_ordinals.contains(&ordinal)
+        || owner
+            .ordinal()
+            .is_some_and(|ordinal| !pull.visible_ordinals.contains(&ordinal))
     {
         return Err(Error::Invalid("invalid connected Vault Markdown pull"));
     }
@@ -1023,10 +1254,8 @@ fn save_vault_pull(
         &pull.visible_ordinals,
         &pull.moved_members,
     )?;
-    let current_path = current_paths
-        .get(&ordinal)
-        .ok_or(Error::Invalid("Vault pull member is not visible"))?
-        .clone();
+    let current_late = late_vault_notes(tx, batch, &paths, &current_paths, &pull.late_notes)?;
+    let current_path = vault_path(&owner, &current_paths, &current_late)?.to_owned();
     if pull.revision_basis["position"]["vault_path"] != current_path {
         return Err(Error::Invalid(
             "pull path differs from its verified connected Vault path",
@@ -1039,7 +1268,14 @@ fn save_vault_pull(
         &pull.source_id,
         &pull.source_revision,
     )?;
-    let mut index = VaultIndex::new(tx, batch, ordinal, &member.path, paths.clone());
+    let mut index = VaultIndex::new(
+        tx,
+        batch,
+        &owner,
+        &member.path,
+        paths.clone(),
+        BTreeMap::new(),
+    );
     let (mut owned, _, _) =
         index.project(&input.source_id, &input.source_revision, original, None)?;
     let previous_paths = old_attrs
@@ -1047,16 +1283,61 @@ fn save_vault_pull(
         .map(|value| serde_json::from_value::<VaultPathProjection>(value.clone()))
         .transpose()
         .map_err(|_| Error::Invalid("saved Vault path projection is invalid"))?;
+    let previous_late = old_attrs
+        .get(VAULT_LATE_PROJECTION_ATTR)
+        .map(|value| serde_json::from_value::<VaultLateProjection>(value.clone()))
+        .transpose()
+        .map_err(|_| Error::Invalid("saved Vault late note projection is invalid"))?;
+    if let Some(previous) = &previous_late {
+        if previous.schema != VAULT_LATE_PROJECTION_SCHEMA || previous.late_notes.is_empty() {
+            return Err(Error::Invalid("invalid saved Vault late note projection"));
+        }
+        let earlier = effective_vault_paths(
+            tx,
+            batch,
+            &paths,
+            &previous.visible_ordinals,
+            &previous.moved_members,
+        )?;
+        let late = late_vault_notes(tx, batch, &paths, &earlier, &previous.late_notes)?;
+        let previous_path = vault_path(&owner, &earlier, &late)?.to_owned();
+        let previous_bytes = pull_source_bytes(
+            tx,
+            batch,
+            &previous_path,
+            &previous.source_id,
+            &previous.source_revision,
+        )?;
+        let mut previous_index = VaultIndex::new(tx, batch, &owner, &previous_path, earlier, late);
+        owned.extend(
+            previous_index
+                .project(
+                    &previous.source_id,
+                    &previous.source_revision,
+                    &previous_bytes,
+                    None,
+                )?
+                .0,
+        );
+    }
     if let (Some(source), Some(revision)) = (
         old_attrs["obsidian_sync_source"]["source_id"].as_str(),
         old_attrs["obsidian_sync_source"]["sha256"].as_str(),
     ) {
-        if let Some(previous) = previous_paths {
+        // An older adapter may have updated the synchronized source while
+        // preserving the opaque late projection. Rebuild both ownership sets.
+        let also_prior = owner.ordinal().is_some()
+            && previous_late
+                .as_ref()
+                .is_none_or(|saved| saved.source_id != source || saved.source_revision != revision);
+        if let Some(previous) = previous_paths.filter(|_| also_prior) {
             if previous.schema != VAULT_PATH_PROJECTION_SCHEMA
                 || previous.source_id != source
                 || previous.source_revision != revision
                 || previous.moved_members.is_empty()
-                || !previous.visible_ordinals.contains(&ordinal)
+                || owner
+                    .ordinal()
+                    .is_some_and(|ordinal| !previous.visible_ordinals.contains(&ordinal))
             {
                 return Err(Error::Invalid(
                     "saved Vault path projection differs from its source",
@@ -1069,13 +1350,17 @@ fn save_vault_pull(
                 &previous.visible_ordinals,
                 &previous.moved_members,
             )?;
-            let previous_path = previous_namespace
-                .get(&ordinal)
-                .ok_or(Error::Invalid("saved Vault pull member is not visible"))?
-                .clone();
+            let previous_path =
+                vault_path(&owner, &previous_namespace, &BTreeMap::new())?.to_owned();
             let previous_bytes = pull_source_bytes(tx, batch, &previous_path, source, revision)?;
-            let mut previous_index =
-                VaultIndex::new(tx, batch, ordinal, &previous_path, previous_namespace);
+            let mut previous_index = VaultIndex::new(
+                tx,
+                batch,
+                &owner,
+                &previous_path,
+                previous_namespace,
+                BTreeMap::new(),
+            );
             owned.extend(
                 previous_index
                     .project(
@@ -1086,7 +1371,7 @@ fn save_vault_pull(
                     )?
                     .0,
             );
-        } else if source != input.source_id {
+        } else if also_prior && source != input.source_id {
             object_reference::validate(
                 tx,
                 &Reference::Source {
@@ -1098,12 +1383,19 @@ fn save_vault_pull(
                 archeaxis_store_sqlite::raw_objects::read_bounded(tx, revision, PULL_SOURCE_BYTES)?;
             owned.extend(index.project(source, revision, &previous, None)?.0);
         }
-    } else if previous_paths.is_some() {
+    } else if previous_paths.is_some() || previous_late.is_some() {
         return Err(Error::Invalid(
             "saved Vault path projection lacks its source",
         ));
     }
-    let mut index = VaultIndex::new(tx, batch, ordinal, &current_path, current_paths);
+    let mut index = VaultIndex::new(
+        tx,
+        batch,
+        &owner,
+        &current_path,
+        current_paths,
+        current_late,
+    );
     let (projected, mut reports, projection_status) = index.project(
         &pull.source_id,
         &pull.source_revision,
@@ -1128,15 +1420,24 @@ fn save_vault_pull(
         &digest(input.document_id.as_bytes())[..32]
     );
     relations.retain(|stored| stored["id"] != source_relation_id);
-    sections.retain(|id, target| relations.iter().any(|stored| {
-        stored["id"] == *id && stored["presentation"] == "embed" && stored["target"] == json!(target)
-    }));
+    sections.retain(|id, target| {
+        relations.iter().any(|stored| {
+            stored["id"] == *id
+                && stored["presentation"] == "embed"
+                && stored["target"] == json!(target)
+        })
+    });
     if relations.len() < 256 {
         relations.push(json!({"id":source_relation_id,"kind":"related","label":format!("Obsidian Vault · {current_path}"),
             "target":{"kind":"source","source_id":pull.source_id,"sha256":pull.source_revision}}));
     }
     let mut added = 0;
-    for ProjectedVaultRelation { value: relation, heading_section, .. } in projected {
+    for ProjectedVaultRelation {
+        value: relation,
+        heading_section,
+        ..
+    } in projected
+    {
         let reason = if relations.len() == 256 {
             Some("combined_relation_budget_exceeded")
         } else if relations
@@ -1168,6 +1469,21 @@ fn save_vault_pull(
     editor["attrs"]["archeaxis_relations"] =
         json!({"schema":"archeaxis.relations/v1","relations":relations});
     set_heading_sections(editor["attrs"].as_object_mut().unwrap(), sections);
+    if pull.late_notes.is_empty() {
+        editor["attrs"]
+            .as_object_mut()
+            .unwrap()
+            .remove(VAULT_LATE_PROJECTION_ATTR);
+    } else {
+        editor["attrs"][VAULT_LATE_PROJECTION_ATTR] = json!(VaultLateProjection {
+            schema: VAULT_LATE_PROJECTION_SCHEMA.into(),
+            source_id: pull.source_id.clone(),
+            source_revision: pull.source_revision.clone(),
+            visible_ordinals: pull.visible_ordinals.clone(),
+            moved_members: pull.moved_members.clone(),
+            late_notes: pull.late_notes.clone(),
+        });
+    }
     if pull.moved_members.is_empty() {
         editor["attrs"]
             .as_object_mut()
@@ -1192,11 +1508,85 @@ fn save_vault_pull(
     let saved = document::read(tx, &input.document_id, None)?;
     Ok(
         json!({"schema":"archeaxis.ingest-relations/v1","workspace_id":input.workspace_id,"restore_epoch":input.restore_epoch,
-        "batch_id":batch,"ordinal":ordinal,"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
+        "batch_id":batch,"ordinal":owner.ordinal(),"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
         "source_revision":pull.source_revision,"relative_path":current_path,"document":saved,"added_relations":added,
         "removed_relations":removed,"updated_relations":0,"projection_status":projection_status,"links":reports,
         "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks_or_plain_atx_heading_sections","unverified_heading_sections_are_unresolved","no_worker_conversion_or_knowledge_admission"]}),
     )
+}
+
+pub fn apply_late(
+    conn: &mut Connection,
+    batch: &str,
+    document_id: &str,
+    input: Apply,
+) -> Result<Value, Error> {
+    let (Some(pull), true) = (&input.vault_pull, document_id == input.document_id) else {
+        return Err(Error::Invalid(
+            "connected Vault late owner does not match the selected document",
+        ));
+    };
+    if input.expected_version < 1
+        || !batch.starts_with("vault-")
+        || pull.late_notes.len() > MAX_LATE_NOTES
+    {
+        return Err(Error::Invalid("invalid connected Vault late owner binding"));
+    }
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    batches::guard(&tx, &input.workspace_id, &input.restore_epoch).map_err(batch_error)?;
+    if batches::read(&tx, batch, None, 1).map_err(batch_error)?["complete"] != true {
+        return Err(Error::ScopeConflict);
+    }
+    let late = pull
+        .late_notes
+        .iter()
+        .find(|note| note.document_id == document_id)
+        .ok_or(Error::Invalid("connected Vault late owner is not visible"))?;
+    if late.source_id != input.source_id || late.source_revision != input.source_revision {
+        return Err(Error::Invalid(
+            "connected Vault late owner original binding changed",
+        ));
+    }
+    let original = pull_source_bytes(
+        &tx,
+        batch,
+        &late.path,
+        &late.source_id,
+        &late.source_revision,
+    )?;
+    let member = batches::StoredMember {
+        path: late.path.clone(),
+        byte_length: original.len() as i64,
+        source_id: Some(input.source_id.clone()),
+        revision: Some(input.source_revision.clone()),
+        job_id: None,
+    };
+    let current = document::read(&tx, document_id, None)?;
+    if current["version"] != input.expected_version {
+        return Err(Error::Conflict(current["version"].as_i64().unwrap()));
+    }
+    bound_document(
+        &tx,
+        &DocumentBinding {
+            document_id: document_id.to_owned(),
+            version: input.expected_version,
+            content_sha256: input.content_sha256.clone(),
+        },
+        &input.source_id,
+        &input.source_revision,
+    )?;
+    let receipt = save_vault_pull(
+        &tx,
+        batch,
+        VaultMemberKey::Late(document_id.to_owned()),
+        &member,
+        &original,
+        &current,
+        &input,
+        pull,
+    )?;
+    tx.commit()?;
+    Ok(receipt)
 }
 
 pub fn apply(
@@ -1246,8 +1636,16 @@ pub fn apply(
         &input.source_revision,
     )?;
     if let Some(pull) = &input.vault_pull {
-        let receipt =
-            save_vault_pull(&tx, batch, ordinal, &member, &bytes, &current, &input, pull)?;
+        let receipt = save_vault_pull(
+            &tx,
+            batch,
+            VaultMemberKey::Original(ordinal),
+            &member,
+            &bytes,
+            &current,
+            &input,
+            pull,
+        )?;
         tx.commit()?;
         return Ok(receipt);
     }
@@ -1409,9 +1807,13 @@ pub fn apply(
         .cloned()
         .unwrap_or_default();
     let mut sections = heading_sections(&editor["attrs"])?;
-    sections.retain(|id, target| relations.iter().any(|stored| {
-        stored["id"] == *id && stored["presentation"] == "embed" && stored["target"] == json!(target)
-    }));
+    sections.retain(|id, target| {
+        relations.iter().any(|stored| {
+            stored["id"] == *id
+                && stored["presentation"] == "embed"
+                && stored["target"] == json!(target)
+        })
+    });
     let mut reports = Vec::new();
     let mut added = 0;
     let mut updated = 0;
@@ -1475,14 +1877,19 @@ pub fn apply(
                     if target.document.as_ref().is_some_and(|binding| {
                         matches!(&target_reference, Reference::Document {document_id, version: 1, ..}
                             if binding.version == 1 && &binding.document_id == document_id)
-                    }) => fixed_vault_fragment(&tx, batch, target_ordinal, &target_reference, link.fragment.as_deref().unwrap(), false)?,
+                    }) => fixed_vault_fragment(&tx, batch, &VaultMemberKey::Original(target_ordinal), &BTreeMap::new(),
+                        &target_reference, link.fragment.as_deref().unwrap(), false)?,
                 Ok(_) => Err("fragment_target_not_projected"),
                 Err(reason) => Err(reason),
             };
             match matched {
                 Ok(reference) => reference,
                 Err(reason) => {
-                    report["reason"] = json!(if heading_section { "fragment_resolution_not_supported" } else { reason });
+                    report["reason"] = json!(if heading_section {
+                        "fragment_resolution_not_supported"
+                    } else {
+                        reason
+                    });
                     reports.push(report);
                     continue;
                 }
@@ -1528,7 +1935,11 @@ pub fn apply(
             return Err(Error::Invalid("duplicate generated relation identity"));
         }
         let label = if heading_section {
-            pulled_link_label(&input.source_revision, link, "fixed Obsidian heading section")
+            pulled_link_label(
+                &input.source_revision,
+                link,
+                "fixed Obsidian heading section",
+            )
         } else if automatic_heading {
             pulled_link_label(&input.source_revision, link, "fixed Obsidian heading")
         } else {

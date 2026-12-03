@@ -14,6 +14,7 @@ type Pending = { kind: JourneyAction; operation: CoreOperation; payload: Json; d
 type FeedbackReviewPin = Pick<LearningJourneyTarget,"item_key"|"assessment_id"|"knowledge_id"|"knowledge_version"|"source_id"|"anchor_id"> & {
   activity_id:string; attempt_id:string; feedback:Snapshot;
 };
+type QuestionReviewAttempt = {activity_id:string; attempt_id:string; client_event_id:string};
 export type Journey = {
   schema: typeof JOURNEY_SCHEMA; material: Snapshot; workspace_id: string; restore_epoch: string;
   purpose: string; correct_answer: string; explanation: string; answer: string; reflection: string;
@@ -168,6 +169,35 @@ export class DeepTutorJourneySession {
       &&!!result&&result.attempt_id===this.value.attempt_id&&result.state==="submitted";
   }
   get feedbackReview():FeedbackReviewPin|null {return this.value.review_target??null;}
+  get questionReviewAttempt():QuestionReviewAttempt|null {
+    const {activity, attempt_id, question} = this.value;
+    const row = this.result;
+    if (!this.active || this.unresolved || !activity || !question || row?.state !== "submitted"
+      || row.attempt_id !== attempt_id || !validAttemptId(activity.activity_id) || !validAttemptId(attempt_id)
+      || !validAttemptId(row.client_event_id) || !row.result || !row.grade_evidence || !row.grade_disposition
+      || object(row.result).client_event_id !== row.client_event_id
+      || object(row.grade_disposition).state !== "COMPLETED"
+      || !sameValue(object(row.grade_evidence).question_document, question)) return null;
+    return {activity_id:activity.activity_id, attempt_id, client_event_id:row.client_event_id};
+  }
+  async readQuestionReview(attempt:QuestionReviewAttempt):Promise<{referenceAnswer:string; explanation:string}> {
+    const question = this.value.question;
+    const activityQuestion = this.value.activity?.question;
+    if (!question || !activityQuestion || !sameValue(attempt, this.questionReviewAttempt))
+      throw new Error("请先确认本次已提交的作答。");
+    const {question_id, question_version} = object(activityQuestion);
+    const review = object(await this.call("learning_deeptutor_question_view", {
+      body:{question_document:question, review_attempt:attempt},
+    }));
+    this.assertActive();
+    if (!sameValue(attempt, this.questionReviewAttempt) || !sameValue(question, this.value.question)
+      || review.schema !== "archeaxis.deeptutor-question-review/v1" || !sameValue(review.question_document, question)
+      || !sameValue(review.source_material, this.material) || !sameValue(review.review_attempt, attempt)
+      || review.question_id !== question_id || review.question_version !== question_version
+      || review.independent_mastery !== "not_established" || typeof review.reference_answer !== "string"
+      || typeof review.explanation !== "string") throw new Error("参考答案与原作答或固定题目版本不符。");
+    return {referenceAnswer:review.reference_answer, explanation:review.explanation};
+  }
   private async read(id: string,version?:number): Promise<DocumentDto> {
     const doc = await this.call(version===undefined?"document_get":"document_version",{document_id:id,...(version===undefined?{}:{version})}) as DocumentDto;
     if (!doc || doc.document_id !== id || !validSnapshot(snapshot(doc)) || version!==undefined&&doc.version!==version) throw new JourneyRecoveryError("conflict","文档读回身份不符。");

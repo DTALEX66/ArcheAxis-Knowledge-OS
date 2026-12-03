@@ -306,21 +306,28 @@ def save_external(call, row, name, data, blob, doc, connection, link_members, pr
              "position": {"vault_path": name, **blob}}
     workspace, restore_epoch, batch = connection
     attrs = editor["attrs"]
+    unproved_late_move = False
     if row["origin"] and attrs.get("obsidian_batch") == batch:
-        route, members, moved, unproved = link_members()
+        route, members, moved, unproved, late = link_members()
         member = members.get(name)
-        if name in unproved:
+        unproved_late_move = name in unproved and bool(row.get("late_note_path"))
+        if name in unproved and not unproved_late_move:
             raise UnprovedVaultMove("the connected note has no verified move baseline; its existing links were kept")
-        if member and attrs.get("obsidian_path") == member["relative_path"] and row["origin"] == {
-                "source_id": member["source_id"], "sha256": member["source_revision"]}:
-            result = call("PUT", route + f"/members/{member['ordinal']}/relations", {
+        late_owner = late.get(name)
+        member_matches = member and attrs.get("obsidian_path") == member["relative_path"] and row["origin"] == {
+            "source_id": member["source_id"], "sha256": member["source_revision"]}
+        if member_matches or (late_owner and late_owner["document_id"] == row["doc"]):
+            endpoint = (route + f"/members/{member['ordinal']}/relations" if member_matches
+                        else route + "/documents/" + quote(row["doc"], safe="") + "/vault-relations")
+            result = call("PUT", endpoint, {
                 "workspace_id": workspace, "restore_epoch": restore_epoch,
-                "source_id": member["source_id"], "source_revision": member["source_revision"],
+                "source_id": row["origin"]["source_id"], "source_revision": row["origin"]["sha256"],
                 "document_id": row["doc"], "expected_version": doc["version"],
                 "content_sha256": doc["content_sha256"], "targets": [],
                 "vault_pull": {"source_id": blob["source_id"], "source_revision": blob["sha256"],
                                "editor_json": editor, "revision_basis": basis,
                                "visible_ordinals": sorted(value["ordinal"] for value in members.values()),
+                               **({"late_notes": list(late.values())} if late else {}),
                                **({"moved_members": moved} if moved else {})},
             })
             projection = {"links": result["links"]}
@@ -330,6 +337,9 @@ def save_external(call, row, name, data, blob, doc, connection, link_members, pr
             return result["document"]["version"], {"link_projection": projection}
     saved = call("PUT", vault.DOCUMENTS + "/" + quote(row["doc"], safe="") + "/draft", {
         "expected_version": doc["version"], "editor_json": editor, "revision_basis": basis})
+    if unproved_late_move:
+        return saved["version"], {"link_projection": {"links": [], "projection_status": "late_path_unverified",
+                                                       "loss": ["existing_fixed_vault_relationships_kept"]}}
     return saved["version"], {}
 
 
@@ -380,6 +390,7 @@ def external_add(call, state, name, data, role, declarations=None):
             doc = vault._save_note(call, blob, name, text, state["batch_id"], project_blocks=True, property_types=types)
     return {"origin": blob, "blob": blob, "common": blob["sha256"],
             "doc": doc["document_id"] if doc else None, "version": doc["version"] if doc else None,
+            **({"late_note_path": name} if doc else {}),
             **({"property_types": types} if doc and types else {})}
 
 
@@ -623,6 +634,19 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
         if set(resolutions) - state["conflicts"].keys() - previous_types.keys():
             raise ValueError("only a previously reported conflict can be resolved")
         bind_moves(files, disk, excluded, actions)
+        # Capture all new source/document identities before projecting any
+        # referrer. A target must be visible regardless of path sort order.
+        added = {}
+        for name in sorted(disk.keys() - files.keys()):
+            path = member_path(root, name)
+            raw = observed_bytes(path, disk[name])
+            if raw is None or (roles[name]["role"] == "note" and vault._read_property_types(root) != declarations):
+                retry.append(name)
+                continue
+            files[name] = external_add(call, state, name, raw, roles[name]["role"], declarations)
+            added[name] = {"path": name, "action": "added_from_vault", "source": files[name]["blob"],
+                           "document_id": files[name]["doc"]}
+            actions.append(added[name])
         relation_manifest = None
 
         def link_members():
@@ -631,7 +655,8 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                 route, workspace, members = vault.batch_members(call, batch)
                 if workspace != connection[0]:
                     raise ValueError("the Vault manifest belongs to another Core workspace")
-                visible, moved, origins, unproved = {}, [], {}, set()
+                visible, moved, origins, unproved, late = {}, [], {}, set(), {}
+                original_paths = {member["relative_path"].casefold() for member in members}
                 for member in members:
                     if member["source_id"]:
                         origins.setdefault((member["source_id"], member["source_revision"]), []).append(member)
@@ -642,6 +667,20 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                     member = next((candidate for candidate in candidates if candidate["relative_path"] == name), None)
                     if member:
                         visible[name] = member
+                        continue
+                    if row.get("doc") and not row.get("late_note_path") and name.casefold() not in original_paths:
+                        fixed = call("GET", vault.DOCUMENTS + "/" + quote(row["doc"], safe="") + "/versions/1")
+                        attrs = fixed["editor_json"].get("attrs", {})
+                        source_path = attrs.get("obsidian_path")
+                        if (attrs.get("obsidian_batch") == batch and source_path == name
+                                and fixed["source_id"] == row["origin"]["source_id"]
+                                and fixed["source_revision"] == row["origin"]["sha256"]):
+                            row["late_note_path"] = name
+                    if row.get("late_note_path") == name:
+                        late[name] = {"path": name, "document_id": row["doc"],
+                                      "source_id": row["origin"]["source_id"], "source_revision": row["origin"]["sha256"]}
+                    elif row.get("late_note_path"):
+                        unproved.add(name)
                     elif candidates and PurePosixPath(name).suffix.casefold() in {".md", ".markdown"}:
                         suffix = PurePosixPath(name).suffix.casefold()
                         if len(candidates) == 1 and PurePosixPath(candidates[0]["relative_path"]).suffix.casefold() == suffix:
@@ -654,12 +693,15 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                         unproved.add(name)
                 if len({member["ordinal"] for member in visible.values()}) != len(visible):
                     raise ValueError("multiple connected Vault paths claim one original manifest member")
-                relation_manifest = route, visible, sorted(moved, key=lambda proof: proof["ordinal"]), unproved
+                relation_manifest = route, visible, sorted(moved, key=lambda proof: proof["ordinal"]), unproved, late
             return relation_manifest
 
         if any(action["action"] == "renamed" for action in actions):
             # Save the path witness with the cursor before any link update can commit.
             link_members()
+        if not state.get("late_note_index_checked") and (not fresh or receipt.get("schema") == EXPORT_SCHEMA):
+            link_members()
+        state["late_note_index_checked"] = True
 
         attached = {row["doc"] for row in files.values() if row["doc"]}
         for name, doc_id in additions.items():
@@ -683,16 +725,8 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
             external = disk.get(name)
             row = files.get(name)
             if row is None:
-                raw = observed_bytes(path, external)
-                if raw is None:
-                    retry.append(name)
-                    continue
-                if track_types and roles[name]["role"] == "note" and vault._read_property_types(root) != declarations:
-                    retry.append(name)
-                    continue
-                files[name] = external_add(call, state, name, raw, roles[name]["role"], declarations)
-                actions.append({"path": name, "action": "added_from_vault", "source": files[name]["blob"],
-                                "document_id": files[name]["doc"]})
+                continue
+            if name in added and not row["doc"]:
                 continue
             doc_id = row["doc"]
             version = summaries[doc_id]["version"] if doc_id else None
@@ -729,6 +763,37 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                     actions.append({"action": "intervening_file_change", **change})
             else:
                 actions.append({"path": name, "action": action, **change})
+            if action == "pulled" and change.get("link_projection") and row.get("late_note_path") == name:
+                row["late_note_indexed"] = True
+            if (action == "unchanged" and external is not None and row.get("late_note_path") == name
+                    and not row.get("late_note_indexed") and resolution is None):
+                raw = observed_bytes(path, external)
+                if raw is None:
+                    retry.append(name)
+                    continue
+                doc = call("GET", vault.DOCUMENTS + "/" + quote(row["doc"], safe=""))
+                previous = doc["editor_json"].get("attrs", {}).get("archeaxis_obsidian_late_note_projection")
+                if previous and previous.get("source_revision") == external:
+                    row["late_note_indexed"] = True
+                elif doc["version"] == row["version"] and row["common"] == external:
+                    blob = row["blob"]
+                    if not blob or blob["sha256"] != external:
+                        blob = source(call, batch, name, raw)
+                    try:
+                        changed_version, projected = save_external(call, row, name, raw, blob, doc, connection, link_members)
+                    except vault.CoreError as exc:
+                        if exc.status not in {400, 409, 413, 422}:
+                            raise
+                        retry.append(name)
+                        issues[name] = {"document_id": doc_id, "version": doc["version"], "reason": str(exc)}
+                        continue
+                    if projected:
+                        row.update(blob=blob, version=changed_version, late_note_indexed=True)
+                        record = {"version": changed_version, **projected}
+                        if name in added:
+                            added[name].update(record)
+                        else:
+                            actions.append({"path": name, "action": "indexed_late_note", "document_id": doc_id, **record})
             if action in {"conflict", "retry"}:
                 if name in previous_types:
                     type_conflicts[name] = previous_types[name]

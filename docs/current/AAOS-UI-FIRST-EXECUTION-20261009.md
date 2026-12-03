@@ -8651,4 +8651,20 @@ V3 整体仍为 `PARTIAL`。后继物理长稳、四工作区和滚动进度见[
 
 **J6 滚动前置复试。** 最新累计包已在隔离 NVMe 程序树正式应用并回退。应用后未取得连续 60 秒的输入静默，流程在切换桌面及发送滚轮前停止。回退退出 0，撤去 1,090 个新增成员，原程序树及注册表复核一致。容量三阶段均未触发新增复核。仍无本候选 FPS 结果。[最新实体回退](../../.project-local/runs/be268a2d33/j6-heading-draft-wheel-r1-1203/artifacts/lifecycle.json)，SHA-256 `bd5236be81845fa244c87ddabf7df02dd827b5e08b579d394f75dfefeee6c496`。
 
-V3 整体仍为 `PARTIAL`。两小时实体证据仍绑定上一候选。60 Hz 实测与独立质量验收待取证。
+**J6 实体滚动。** 同一 `d75bf22d / 5d687d6e / 16df5c15` 候选在物理 60 Hz 屏幕实测。1 万行知识账本首次显示 36.100 ms，账本及对照分别为 59.9996 和 60.0004 FPS。两组各接收 100 次可信 Windows 滚轮输入，均从 0 滚至 5,000 CSS 像素。物理输入桌面恢复为 Default，Host、Core 正常退出，官方更新及回退退出 0，原程序树和注册表复核一致。前序试验分别停在桌面静默门禁与探针缺失引导绑定，均在发送滚轮前退出并完成回退。修正仅限探针，产品字节保持。外层 `LOCAL_PASS`，源码一致。[实体回执](../../.project-local/runs/be268a2d33/j6-heading-draft-wheel-r3-1203/artifacts/lifecycle.json)，SHA-256 `a18242ad8aff2f635eb0f091534016e479e03537ad692670782f9c420e7094ba`。
+
+V3 整体仍为 `PARTIAL`。两小时实体证据仍绑定上一候选，独立质量及 Owner 验收待取证。
+
+<a id="v3-late-vault-and-deeptutor-review-20261203"></a>
+
+### 2026-12-03 后增 Vault 双链与 DeepTutor 作答复盘
+
+**X2 前序直更。** 从上一已验候选 `6b53bb65 / 2f8fb651 / 96356332` 直接更新至 `d75bf22d / 5d687d6e / 16df5c15`。官方更新器在隔离稀疏程序树应用并回退，Host、Core、清单和试验数据见证文件逐字节核对，两个动作均退出 0。ZIP 14,594,064 B，SHA-256 `36e5581719db45c27a2dc9c927650826ac684ea14b6037282f8dcc92855b541f`。[直更回执](../../.project-local/runs/be268a2d33/v3headingdraft-direct-up-r2-1203/artifacts/direct-update.json)。
+
+**J3／X6 后增笔记。** 已连接的 Vault 先采集新笔记的原件与固定文档，再投影本轮改变的链接。Core 核查 v1、来源身份、精确路径以及原始清单成员，保留固定链接、反链和历史版本。在断网实装中，新增笔记与同轮编辑的旧笔记建立双向链接，后续编辑、独立冷启及 Vault 回送均读回。原始清单保持三条，四份回送文件逐字节核对。额外的正式 Core 实测确认 `Progress-100%.md` 可同步，同轮已有笔记仍可保存，冷启读回固定反链，保留 CRLF。该路径的首个探针报告含百分号文件名导致普通同步拒绝，修复后通过。正文未变的旧笔记若早已指向缺失目标，目标后来加入仍不会自动补建关系。后增笔记改名的关系投影保留待验证。[组合实装](../../.project-local/runs/be268a2d33/j5-deeptutor-pinned-review-wsb-r1-1203/artifacts/installed/return/obsidian-late-vault-installed.json) · [百分号文件名复验](../../.project-local/runs/be268a2d33/j3-vault-percent-fixed-r2-1203/artifacts/physical-percent.json)。
+
+**J5／X7 作答复盘。** DeepTutor 已提交的作答可主动查看其固定题目版本的参考答案与解析。Core 核对活动、尝试 ID、事件和已知本地评分回执。答题及复练待提交时保持原视图隐藏规则。断网实装答 C 后显式查看 A、B 及原解析，独立启动再次按原 ID 读回，然后新建复练并答 A、B。两条作答保持，查看前后核对试验数据库记录，未新增评分、复习或模型任务。独立掌握未建立。[实装回执](../../.project-local/runs/be268a2d33/j5-deeptutor-pinned-review-wsb-r1-1203/artifacts/installed/return/deeptutor-pinned-reference-installed.json)。
+
+**同包验证。** 两项业务共用一次断网 Windows 安装、累计更新和官方回退。候选为 Host `d8839037`、后端清单 `09212239`、Core `0201fffc`。安装、更新、业务、回退均退出 0，撤去 1,090 个新程序成员，22 个试验文件字节一致，Sandbox 已退出。前端 17 项、生产类型检查及构建通过。源码冻结的合并 Rust 门禁 7 项通过，百分号修复后重跑受影响的 6 项关系测试通过，Obsidian Python 53 项通过。本轮只重建了受最后修复影响的 Core，复核前端和宿主输入字节沿用已验构建。ZIP 28,138,293 B，SHA-256 `880870c24fd86f94e62c2116ad241feeb712a62ffe216682ee6121e2b2965174`。[封包](../../.project-local/runs/be268a2d33/v3latereviewup/artifacts/package.json) · [断网安装及回退](../../.project-local/runs/be268a2d33/j5-deeptutor-pinned-review-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `900e81db44ed87e3ebeb6894b350c191481b6903ad8c3498a8aaa2120da9e311`。
+
+V3 整体仍为 `PARTIAL`。实体 60 Hz 与两小时证据各绑定先前实测候选。最新候选冷启、长稳及 Core 意外退出后的同窗恢复可合并执行，待最终候选锁定后取证。独立质量和 Owner 验收待完成。

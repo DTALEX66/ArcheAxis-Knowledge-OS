@@ -6,6 +6,7 @@
 //! view; neither its digest nor this workspace is an answer-secrecy boundary.
 use crate::{
     document::{self, Error},
+    provider_learning as learning,
     provider_material_grant::{self as grant, Snapshot},
     provider_question_turn::question_reply_body,
     ui_state,
@@ -91,6 +92,13 @@ fn validate(value: &Candidate, question_document: &Snapshot) -> Result<(), Error
 
 fn sha(value: &Value) -> String {
     hex::encode(Sha256::digest(value.to_string().as_bytes()))
+}
+
+fn question_version(candidate: &Candidate) -> String {
+    // The digest binds the full fixed content, including the fields redacted in practice.
+    let binding = json!({"schema":"archeaxis.deeptutor-question-content/v1",
+        "source_material":&candidate.source_material,"question":&candidate.question});
+    format!("sha256:{}", sha(&binding))
 }
 
 /// A trusted human-facing host supplies this request after Core has imported
@@ -535,10 +543,7 @@ pub fn read_view(conn: &Connection, question_document: &Snapshot) -> Result<Valu
         "historical"
     };
 
-    // The full digest includes the source, all visible fields, answer key and
-    // explanation. It binds content but is not a secret or an origin proof.
-    let binding = json!({"schema":"archeaxis.deeptutor-question-content/v1",
-        "source_material":&candidate.source_material,"question":&candidate.question});
+    let question_version = question_version(&candidate);
     let visible = json!({"question_id":&candidate.question.question_id,
         "question":&candidate.question.question,"question_type":&candidate.question.question_type,
         "options":&candidate.question.options});
@@ -547,9 +552,96 @@ pub fn read_view(conn: &Connection, question_document: &Snapshot) -> Result<Valu
         "source_material":candidate.source_material,"source_snapshot_status":source_snapshot_status,
         "source_reference":"declared_unverified","question_document_origin":question_document_origin,
         "authorization_effect":"none",
-        "question_version":format!("sha256:{}",sha(&binding)),"visible_sha256":sha(&visible),
+        "question_version":question_version,"visible_sha256":sha(&visible),
         "question":visible,"origin":"user_import_unverified","provider_identity":"unverified",
         "provider_executed":false,"independent_mastery":"not_established"}))
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewAttempt {
+    pub activity_id: String,
+    pub attempt_id: String,
+    pub client_event_id: String,
+}
+
+fn review_error(error: learning::Error) -> Error {
+    match error {
+        learning::Error::Storage(error) => Error::Sql(error),
+        learning::Error::NotFound => Error::NotFound,
+        learning::Error::Invalid(reason) | learning::Error::Conflict(reason) => {
+            Error::Invalid(reason)
+        }
+    }
+}
+
+/// Review a stored submission against its fixed reference. Historical grade
+/// evidence stays readable after revocation or restore without reusing either grant.
+pub fn read_review(
+    conn: &Connection,
+    question_document: &Snapshot,
+    attempt: &ReviewAttempt,
+) -> Result<Value, Error> {
+    if [
+        &attempt.activity_id,
+        &attempt.attempt_id,
+        &attempt.client_event_id,
+    ]
+    .iter()
+    .any(|id| !learning::token(id, 128))
+        || !grant::valid_snapshot_shape(question_document)
+    {
+        return Err(Error::Invalid("invalid question review identity"));
+    }
+    let activity = learning::activity(conn, &attempt.activity_id).map_err(review_error)?;
+    let result: Option<(String, String, String)> = conn
+        .query_row(
+            "SELECT origin_restore_epoch,result_json,result_sha256 FROM learning_provider_attempts
+         WHERE activity_id=?1 AND attempt_id=?2 AND client_event_id=?3 AND state='submitted'",
+            rusqlite::params![
+                &attempt.activity_id,
+                &attempt.attempt_id,
+                &attempt.client_event_id
+            ],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let (origin, raw, digest) = result.ok_or(Error::NotFound)?;
+    let stored: learning::StoredResult = serde_json::from_str(&raw)
+        .map_err(|_| Error::Invalid("stored question review result is invalid"))?;
+    if learning::digest(&raw) != digest
+        || stored.request.client_event_id != attempt.client_event_id
+        || stored
+            .grade
+            .as_ref()
+            .is_none_or(|grade| &grade.question_document != question_document)
+    {
+        return Err(Error::Invalid("stored question review identity mismatch"));
+    }
+    crate::provider_grade::validate_stored(
+        conn,
+        &activity,
+        &attempt.attempt_id,
+        &stored,
+        &origin,
+        &raw,
+    )
+    .map_err(review_error)?;
+    let candidate = read_candidate(conn, question_document)?;
+    let version = question_version(&candidate);
+    if candidate.source_material != activity.material
+        || candidate.question.question_id != activity.question.question_id
+        || version != activity.question.question_version
+    {
+        return Err(Error::Invalid(
+            "question review does not match the fixed activity",
+        ));
+    }
+    Ok(json!({"schema":"archeaxis.deeptutor-question-review/v1",
+        "question_document":question_document,"source_material":candidate.source_material,
+        "question_id":candidate.question.question_id,"question_version":version,"review_attempt":attempt,
+        "reference_answer":candidate.question.correct_answer,"explanation":candidate.question.explanation,
+        "independent_mastery":"not_established"}))
 }
 
 /// Compare candidate content with a separately selected local snapshot. This

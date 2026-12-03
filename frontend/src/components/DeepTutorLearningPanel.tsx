@@ -85,6 +85,42 @@ function FeedbackReview({session,unavailable,canBind,onBind}:{
   </section>;
 }
 
+function QuestionReference({session,attempt,unavailable,fromBank}:{
+  session:DeepTutorJourneySession;
+  attempt:NonNullable<DeepTutorJourneySession["questionReviewAttempt"]>;
+  unavailable:boolean;
+  fromBank:boolean;
+}) {
+  const [reference,setReference]=useState<Awaited<ReturnType<DeepTutorJourneySession["readQuestionReview"]>>>();
+  const [reading,setReading]=useState(false),[error,setError]=useState("");
+  const request=useRef(0),pending=useRef(false);
+  useEffect(()=>()=>{request.current++;},[]);
+  async function reveal() {
+    if(unavailable||pending.current)return;
+    const current=++request.current;
+    pending.current=true;setReading(true);setError("");
+    try {
+      const result=await session.readQuestionReview(attempt);
+      if(current===request.current)setReference(result);
+    } catch(error) {
+      if(current===request.current)setError(error instanceof Error?error.message:failureMessage(error));
+    } finally {
+      if(current===request.current){pending.current=false;setReading(false);}
+    }
+  }
+  const wrap={whiteSpace:"pre-wrap",overflowWrap:"anywhere"} as const;
+  return <>
+    <button type="button" disabled={unavailable||reading||!!reference} onClick={()=>void reveal()}>查看参考答案与解析</button>
+    {error?<p role="alert">{error}</p>:null}
+    {reference?<section aria-label={fromBank?"题库参考答案与解析":"已接纳题目的参考答案与解析"} aria-live="polite">
+      <h4>参考答案与解析</h4>
+      <p>来自本次作答绑定的固定题目版本，供本人核对。</p>
+      <p style={wrap}>{reference.referenceAnswer||"原题没有保存参考答案。"}</p>
+      <p style={wrap}>{reference.explanation||"原题没有保存解析。"}</p>
+    </section>:null}
+  </>;
+}
+
 /** Existing reading workspace's bounded teaching slice. It neither changes the shell nor infers mastery. */
 export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: DocumentDto; onDirtyChange?: (dirty:boolean)=>void }) {
   const working = useOptionalCoreWorkingState();
@@ -240,6 +276,7 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
   const selectedOptions=value?.answer.split(",")??[];
   const answerBasis=imported?"题库参考答案":"人工答案键";
   const result=session?.result?.result ? object(session.result.result):null;
+  const questionReview=ready&&working?.status==="ready"&&!identity?.recovery_requires_confirmation?session?.questionReviewAttempt:null;
   const unscored=result?.provider_correct===null && session?.result?.state==="submitted"
     && object(session.result.grade_disposition).state==="COMPLETED" && value?.pending?.kind!=="grade";
   const observations=session?.guidance?.teaching_observations;
@@ -296,6 +333,8 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
         :<label>作答选项<select value={value.answer} onChange={e=>edit("answer",e.target.value)}><option value="">请选择</option>{options.map(([key])=><option key={key} value={key} data-value={key}>{key}</option>)}</select></label>}
         <button type="button" disabled={!value.answer.trim()} onClick={()=>act("grade")}>保存作答并评分</button></fieldset>:null}
       {result?<p role="status">{unscored?"作答已保存，未评定正误":result.provider_correct===true?`本地供体评分：与${answerBasis}一致`:result.provider_correct===false?`本地供体评分：与${answerBasis}不同`:"本地供体评分：尚未确认"}。这不表示独立掌握，未自动安排复习。</p>:null}
+      {session&&questionReview?<QuestionReference key={JSON.stringify(questionReview)} session={session} attempt={questionReview}
+        unavailable={busy||cancelling} fromBank={imported}/>:null}
     </>:null}
     {value?.attempt_id?<fieldset disabled={blocked}><legend>反馈与下一步学习</legend><label>本人的反馈与学习需要<textarea maxLength={300} value={value.reflection} onChange={e=>edit("reflection",e.target.value)}/></label><p>300字以内。作为本人自报观察交给教学规则，保留未核验状态；不会自动增加掌握度或写入复习成绩。</p><button type="button" disabled={!value.reflection.trim()} onClick={()=>act("feedback")}>保存反馈与教学策略</button>{guidance.length?<div aria-label="已保存的本人反馈"><h4>已保存的本人反馈</h4>{guidance.map((text,index)=><p key={index}>{text}</p>)}</div>:null}{strategies.length?<details><summary>DeepTutor 返回的教学策略原文</summary><p>这是供体规则返回的策略提示，不是新生成的讲解正文，也不证明已经学会。</p>{strategies.map((text,index)=><p key={index}>{text}</p>)}</details>:null}</fieldset>:null}
     {ready&&session?.canBindFeedbackReview&&working?.status==="ready"&&!identity?.recovery_requires_confirmation?

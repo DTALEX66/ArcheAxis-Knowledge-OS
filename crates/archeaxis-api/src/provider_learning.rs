@@ -58,9 +58,10 @@ fn result(value: std::result::Result<Value, learning::Error>) -> Response {
 #[serde(deny_unknown_fields)]
 pub(crate) struct QuestionView {
     question_document: Snapshot,
+    review_attempt: Option<provider_question::ReviewAttempt>,
 }
 
-/// Local candidate projection only; it neither authorizes nor invokes DeepTutor.
+/// Local reference projection only; it neither authorizes nor invokes DeepTutor.
 pub(crate) async fn question_view(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -70,7 +71,11 @@ pub(crate) async fn question_view(
         return response;
     }
     with_store(state, move |conn| {
-        match provider_question::read_view(conn, &body.question_document) {
+        let view = match body.review_attempt.as_ref() {
+            Some(attempt) => provider_question::read_review(conn, &body.question_document, attempt),
+            None => provider_question::read_view(conn, &body.question_document),
+        };
+        match view {
             Ok(value) => Json(value).into_response(),
             Err(document::Error::NotFound) => (
                 StatusCode::NOT_FOUND,

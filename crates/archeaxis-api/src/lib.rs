@@ -168,6 +168,10 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
                 .merge(put(ingest_relations::apply)),
         )
         .route(
+            "/api/v1/ingest-batches/:batch_id/documents/:document_id/vault-relations",
+            put(ingest_relations::apply_late),
+        )
+        .route(
             "/api/v1/project-handoff/preview",
             post(project_handoff_preview::preview)
                 .layer(axum::extract::DefaultBodyLimit::max(65_536)),

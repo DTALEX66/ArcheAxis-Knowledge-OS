@@ -7,6 +7,193 @@ use sha2::{Digest, Sha256};
 use tower::ServiceExt;
 
 #[tokio::test]
+async fn connected_vault_late_note_uses_verified_identity_and_fixed_backlinks() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("late-note.sqlite");
+    let app = archeaxis_api::app(path.to_str().unwrap()).unwrap();
+    let (_, scope) = call(&app, "GET", "/api/v1/ingest-batches", Value::Null).await;
+    let batch = "vault-late-note-links";
+    let batch_route = format!("/api/v1/ingest-batches/{batch}");
+    let first = "notes/Index.md";
+    let late = "notes/Z-late.md";
+    let create_batch = |route: &str, name: &str, body: &str| {
+        json!({
+            "workspace_id":scope["workspace_id"], "restore_epoch":scope["restore_epoch"],
+            "batch_id":route, "folder_label":"connected-vault", "expected_members":1,
+            "members":[{"ordinal":0,"relative_path":name,"byte_length":body.len(),"disposition":"pending"}]
+        })
+    };
+    let original_text = "An existing note.";
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            "/api/v1/ingest-batches",
+            create_batch(batch, first, original_text)
+        )
+        .await
+        .0,
+        200
+    );
+    let (status, original) = call(
+        &app,
+        "POST",
+        &format!("{batch_route}/imports"),
+        json!({
+            "workspace_id":scope["workspace_id"],"restore_epoch":scope["restore_epoch"],"ordinal":0,
+            "expected_sha256":format!("{:x}",Sha256::digest(original_text.as_bytes())),
+            "content_base64":base64::engine::general_purpose::STANDARD.encode(original_text)
+        }),
+    )
+    .await;
+    assert_eq!(status, 202, "{original}");
+    let source = async |name: &str, body: &str| {
+        let (status, value) = call(
+            &app,
+            "POST",
+            "/api/v1/imports",
+            json!({"name":name,"origin_kind":"path",
+            "origin_ref":format!("vault/{batch}/{}", name.replace('%', "%25")),"origin_name":name,
+            "content_base64":base64::engine::general_purpose::STANDARD.encode(body)}),
+        )
+        .await;
+        assert_eq!(status, 202, "{value}");
+        value
+    };
+    let editor = |name: &str, body: &str| {
+        json!({"type":"doc","attrs":{"obsidian_batch":batch,"obsidian_path":name},
+        "content":[{"type":"paragraph","content":[{"type":"text","text":body}]}]})
+    };
+    let note = async |name: &str, body: &str, declared: &Value| {
+        let (status, doc) = call(
+            &app,
+            "POST",
+            "/api/v1/documents",
+            json!({"title":name,"source_id":declared["source_id"],
+            "source_revision":declared["sha256"],"editor_json":editor(name, body)}),
+        )
+        .await;
+        assert_eq!(status, 201, "{doc}");
+        doc
+    };
+    let first_doc = note(first, original_text, &original).await;
+    let late_body = "[[Index]]";
+    let late_source = source(late, late_body).await;
+    let late_doc = note(late, late_body, &late_source).await;
+    let late_witness = |name: &str, doc: &Value, source: &Value| {
+        json!({"path":name,
+        "document_id":doc["document_id"],"source_id":source["source_id"],"source_revision":source["sha256"]})
+    };
+    let late_binding = late_witness(late, &late_doc, &late_source);
+    let percent_path = "notes/Progress-100%.md";
+    let percent_body = "A note with a literal percent in its filename.";
+    let percent_source = source(percent_path, percent_body).await;
+    let percent_doc = note(percent_path, percent_body, &percent_source).await;
+    let percent_binding = late_witness(percent_path, &percent_doc, &percent_source);
+    let pull = |name: &str, body: &str, doc: &Value, declaration: &Value, now: &Value| {
+        let mut edit = editor(name, body);
+        edit["attrs"]["obsidian_sync_source"] =
+            json!({"source_id":now["source_id"],"sha256":now["sha256"]});
+        json!({"workspace_id":scope["workspace_id"],"restore_epoch":scope["restore_epoch"],
+            "source_id":declaration["source_id"],"source_revision":declaration["sha256"],"document_id":doc["document_id"],
+            "expected_version":doc["version"],"content_sha256":doc["content_sha256"],"targets":[],
+            "vault_pull":{"source_id":now["source_id"],"source_revision":now["sha256"],"editor_json":edit,
+            "visible_ordinals":[0],"late_notes":[late_binding,percent_binding],"revision_basis":{"reference_version":doc["version"],
+            "rationale":"Updated from the connected Vault.","position":{"vault_path":name,
+            "source_id":now["source_id"],"sha256":now["sha256"]}}}})
+    };
+    let late_id = late_doc["document_id"].as_str().unwrap();
+    let first_id = first_doc["document_id"].as_str().unwrap();
+    let late_route = format!("{batch_route}/documents/{late_id}/vault-relations");
+    let first_route = format!("{batch_route}/members/0/relations");
+    let link_back = pull(late, late_body, &late_doc, &late_source, &late_source);
+    let (status, late_saved) = call(&app, "PUT", &late_route, link_back.clone()).await;
+    assert_eq!(status, 200, "{late_saved}");
+    assert_eq!(late_saved["links"][0]["target_ordinal"], 0);
+    assert_eq!(late_saved["document"]["version"], 2);
+    assert_eq!(call(&app, "PUT", &late_route, link_back).await.0, 409);
+
+    let first_edit = "[[Z-late]]";
+    let first_source = source(first, first_edit).await;
+    let forward = pull(first, first_edit, &first_doc, &original, &first_source);
+    let mut wrong = forward.clone();
+    wrong["vault_pull"]["late_notes"][0]["document_id"] = json!(first_id);
+    assert_eq!(call(&app, "PUT", &first_route, wrong).await.0, 400);
+    let other_path = "Notes/Alternate.md";
+    let other_source = source(other_path, "Case collision.").await;
+    let other_doc = note(other_path, "Case collision.", &other_source).await;
+    let mut collision = forward.clone();
+    collision["vault_pull"]["late_notes"]
+        .as_array_mut()
+        .unwrap()
+        .push(late_witness(other_path, &other_doc, &other_source));
+    let (status, refused) = call(&app, "PUT", &first_route, collision).await;
+    assert_eq!(status, 400, "{refused}");
+    assert!(refused["message"].as_str().unwrap().contains("collide"));
+    let (status, first_saved) = call(&app, "PUT", &first_route, forward).await;
+    assert_eq!(status, 200, "{first_saved}");
+    assert_eq!(first_saved["links"][0]["status"], "resolved_reference");
+    let forward_id = first_saved["links"][0]["relation_id"].as_str().unwrap();
+
+    let late_edit = "[[Index]] with a second revision.";
+    let revised_source = source(late, late_edit).await;
+    let (status, late_revised) = call(
+        &app,
+        "PUT",
+        &late_route,
+        pull(
+            late,
+            late_edit,
+            &late_saved["document"],
+            &late_source,
+            &revised_source,
+        ),
+    )
+    .await;
+    assert_eq!(status, 200, "{late_revised}");
+    assert_eq!(late_revised["removed_relations"], 1);
+    assert_eq!(late_revised["document"]["version"], 3);
+    drop(app);
+    let app = archeaxis_api::app(path.to_str().unwrap()).unwrap();
+    for (center, owner) in [(late_id, first_id), (first_id, late_id)] {
+        let (status, graph) = call(
+            &app,
+            "GET",
+            &format!("/api/v1/documents/{center}/relations?version=1"),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, 200, "{graph}");
+        assert!(
+            graph["edges"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|edge| edge["direction"] == "backlink"
+                    && edge["source_snapshot"]["document_id"] == owner
+                    && edge["relation"]["target"]["version"] == 1)
+        );
+    }
+    let (_, manifest) = call(&app, "GET", &batch_route, Value::Null).await;
+    assert_eq!(manifest["members"].as_array().unwrap().len(), 1);
+    assert_eq!(manifest["members"][0]["relative_path"], first);
+    let (_, graph) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/documents/{late_id}/relations?version=1"),
+        Value::Null,
+    )
+    .await;
+    assert!(
+        graph["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["relation"]["id"] == forward_id)
+    );
+}
+
+#[tokio::test]
 async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_version() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("vault-wikilink-pull.sqlite");

@@ -48,11 +48,28 @@ async function transport(operation:string,payload:any={}) {
     importedQuestion={...guideQuestion,question_id:body.question_id};
     return {schema:"archeaxis.deeptutor-practice-import-result/v1",question_document:snapshot(result),provider_execution:"NOT_INVOKED",question_view:{question_version:"sha256:"+"b".repeat(64)}};
   }
-  if(operation==="learning_deeptutor_question_view")return {schema:"archeaxis.deeptutor-question-view/v1",question_document:body.question_document,source_material:snapshot(material),question_version:"sha256:"+"b".repeat(64),independent_mastery:"not_established",question_document_origin:"unverified",question:importedQuestion??{question_id:"q1",question:"材料中的结论？",question_type:"choice",options:{A:"一",B:"二",C:"三",D:"四"}}};
+  if(operation==="learning_deeptutor_question_view"){
+    if(body.review_attempt){
+      const selected=body.review_attempt;
+      const row=attempts.get(selected.attempt_id);
+      const activity=activities.get(selected.activity_id);
+      if(row?.state!=="submitted"||row.activity_id!==selected.activity_id||row.client_event_id!==selected.client_event_id)
+        throw new ApiError(404,"missing submitted review");
+      expect(body.question_document).toEqual(row.grade_evidence.question_document);
+      return {schema:"archeaxis.deeptutor-question-review/v1",question_document:body.question_document,source_material:activity.material,
+        ...activity.question,review_attempt:selected,reference_answer:"A,B",explanation:"固定解析：2 和 3 都是质数。",independent_mastery:"not_established"};
+    }
+    return {schema:"archeaxis.deeptutor-question-view/v1",question_document:body.question_document,source_material:snapshot(material),question_version:"sha256:"+"b".repeat(64),independent_mastery:"not_established",question_document_origin:"unverified",question:importedQuestion??{question_id:"q1",question:"材料中的结论？",question_type:"choice",options:{A:"一",B:"二",C:"三",D:"四"}}};
+  }
   if(operation==="learning_provider_activity_create"){activities.set(body.activity_id,body);return body;}
   if(operation==="learning_provider_activity_get")return {schema:"archeaxis.provider-learning-history/v1",activity:activities.get(payload.activity_id),attempts:[...attempts.values()].filter(row=>row.activity_id===payload.activity_id),next_cursor:null};
   if(operation==="learning_provider_attempt_start"){attempts.set(body.attempt_id,{activity_id:payload.activity_id,attempt_id:body.attempt_id,state:"pending"});return {};}
-  if(operation==="learning_deeptutor_practice_grade"){attempts.set(body.attempt_id,{activity_id:body.activity_id,attempt_id:body.attempt_id,state:"submitted",result:{client_event_id:body.request.client_event_id,answer:body.request.answer,provider_correct:true},grade_disposition:{state:"COMPLETED"}});return {};}
+  if(operation==="learning_deeptutor_practice_grade"){
+    const {client_event_id,answer,question_document}=body.request;
+    attempts.set(body.attempt_id,{activity_id:body.activity_id,attempt_id:body.attempt_id,state:"submitted",client_event_id,
+      result:{client_event_id,answer,provider_correct:true},grade_evidence:{question_document},grade_disposition:{state:"COMPLETED"}});
+    return {};
+  }
   if(operation==="learning_deeptutor_teaching_feedback") {
     const id=`doc_req_${await hash(`deeptutor_teaching_feedback_${await hash(body.create_request_id)}`)}`;
     const frame={schema:"archeaxis.deeptutor-teaching-feedback/v1",request_id:body.create_request_id,session_id:body.session_id,turn_id:body.turn_id,profile:{},current_message:body.current_message,objective_ids:body.objective_ids,focus_objective_id:body.focus_objective_id,updates:body.updates,include_history:body.include_history};
@@ -245,7 +262,7 @@ describe("new material teaching UI recovery boundaries",()=>{
     expect(mock.call.mock.calls.find(([op])=>op==="learning_deeptutor_practice_grade")?.[1].body.request.answer).toBe("A,B");
     expect(events).not.toContain("learning_deeptutor_question_turn");
   });
-  it("retries the same fixed wrong question once, recovers a lost start response, and keeps both cold results",async()=>{
+  it("reveals the fixed reference only after a submission and preserves both results through retry",async()=>{
     const seed=await journal();
     await seed.act("import_practice","",{source_id:guideSource.source_id,sha256:guideSource.source_revision,format:"json",row:1});
     await seed.act("material_grant","明确授权材料用于练习");
@@ -254,6 +271,10 @@ describe("new material teaching UI recovery boundaries",()=>{
     await seed.act("start");
     const firstAttempt=seed.value.attempt_id;
     const fixedQuestion=seed.value.question;
+    const before=render(<DeepTutorLearningPanel document={material}/>);
+    await waitFor(()=>expect(screen.getByRole("checkbox",{name:"C · 4"})).toBeEnabled());
+    expect(screen.queryByRole("button",{name:"查看参考答案与解析"})).not.toBeInTheDocument();
+    before.unmount();
     mock.call.mockImplementation(async(op,payload)=>{
       const response=await transport(op,payload);
       if(op==="learning_deeptutor_practice_grade" && payload.body.request.answer==="C") {
@@ -269,13 +290,32 @@ describe("new material teaching UI recovery boundaries",()=>{
       return response;
     });
     const warm=render(<DeepTutorLearningPanel document={material}/>);
+    const reveal=await screen.findByRole("button",{name:"查看参考答案与解析"});
+    expect(screen.queryByRole("region",{name:"题库参考答案与解析"})).not.toBeInTheDocument();
+    fireEvent.click(reveal);
+    const reference=await screen.findByRole("region",{name:"题库参考答案与解析"});
+    expect(reference).toHaveTextContent("A,B");
+    expect(reference).toHaveTextContent("固定解析：2 和 3 都是质数。");
+    warm.unmount();
+
+    const reviewedCold=render(<DeepTutorLearningPanel document={material}/>);
+    const coldReveal=await screen.findByRole("button",{name:"查看参考答案与解析"});
+    expect(screen.queryByRole("region",{name:"题库参考答案与解析"})).not.toBeInTheDocument();
+    fireEvent.click(coldReveal);
+    expect(await screen.findByRole("region",{name:"题库参考答案与解析"})).toHaveTextContent("固定解析：2 和 3 都是质数。");
+    const reviewCalls=mock.call.mock.calls.filter(([op,payload])=>op==="learning_deeptutor_question_view"&&payload.body.review_attempt);
+    expect(reviewCalls).toHaveLength(2);
+    expect(reviewCalls[0][1]).toEqual(reviewCalls[1][1]);
+    expect(reviewCalls[0][1].body).toEqual({question_document:fixedQuestion,review_attempt:{
+      activity_id:seed.value.activity?.activity_id,attempt_id:firstAttempt,client_event_id:attempts.get(firstAttempt!).client_event_id,
+    }});
     const retry=await screen.findByRole("button",{name:"复练这道错题"});
     await waitFor(()=>expect(retry).toBeEnabled());
     expect(screen.getByRole("checkbox",{name:"C · 4"})).toBeChecked();
     fireEvent.click(retry);
     await screen.findByRole("alert");
     expect(screen.queryByRole("button",{name:"复练这道错题"})).not.toBeInTheDocument();
-    warm.unmount();
+    reviewedCold.unmount();
 
     const resumed=render(<DeepTutorLearningPanel document={material}/>);
     const query=await screen.findByRole("button",{name:"查询原请求与已保存记录"});
@@ -284,6 +324,8 @@ describe("new material teaching UI recovery boundaries",()=>{
     const previous=await screen.findByRole("region",{name:"同题复练记录"});
     expect(previous).toHaveTextContent("第 1 次作答：C，与题库参考答案不同");
     expect(previous).toHaveTextContent("当前为第 2 次作答。");
+    expect(screen.queryByRole("region",{name:"题库参考答案与解析"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("button",{name:"查看参考答案与解析"})).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox",{name:"C · 4"})).not.toBeChecked();
     const answerA=screen.getByRole("checkbox",{name:"A · 2"});
     await waitFor(()=>expect(answerA).toBeEnabled());
