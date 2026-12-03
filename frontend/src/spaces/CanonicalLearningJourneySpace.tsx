@@ -11,6 +11,7 @@ import "./stitch-learning.css";
 type CourseRow = { manifest_id: string; title: string; stale: boolean; status: "candidate"; human_review_required: true };
 type KnowledgeRow = { knowledge_id: string; head: string };
 const ImportedCoursePanel = lazy(() => import("../components/ImportedCoursePanel").then(module => ({ default: module.ImportedCoursePanel })));
+const H5pContinuationPanel = lazy(() => import("../components/H5pContinuationPanel").then(module => ({ default: module.H5pContinuationPanel })));
 const OpenMaicScenePanel = lazy(() => import("../components/OpenMaicScenePanel").then(module => ({ default: module.OpenMaicScenePanel })));
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid learning projection");
@@ -160,7 +161,10 @@ export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTra
         </Suspense>}
         <details className="fusion-course-import" onToggle={event => { if(event.currentTarget.open)setExternalCourseOpen(true); }}>
           <summary>导入或打开外部课程</summary>
-          {externalCourseOpen && <Suspense fallback={<p role="status">正在打开课程…</p>}><ImportedCoursePanel /></Suspense>}
+          {externalCourseOpen && <Suspense fallback={<p role="status">正在打开课程…</p>}>
+            <ImportedCoursePanel />
+            {pageId === "07" && learningPane === "imports" && <H5pContinuationPanel />}
+          </Suspense>}
         </details>
       </section>
       <section tabIndex={-1} hidden={learningPane !== "context"} className="stitch-learning-stage stitch-learning-glass" aria-label="学习边界与后续能力"><h3>学习计划与能力</h3><p>当前先完成已有课程、课时和复习事件的真实路径。没有模型或证据的项目明确保留为后续缺口。</p>
