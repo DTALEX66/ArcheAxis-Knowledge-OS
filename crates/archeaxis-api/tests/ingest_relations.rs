@@ -226,9 +226,164 @@ async fn connected_vault_late_note_uses_verified_identity_and_fixed_backlinks() 
     assert_eq!(status, 200, "{late_revised}");
     assert_eq!(late_revised["removed_relations"], 1);
     assert_eq!(late_revised["document"]["version"], 3);
+
+    let moved_path = "relocated/Alias.md";
+    let move_baseline = source(moved_path, late_edit).await;
+    let moved_late = json!({"document_id":late_id,"current_path":moved_path,
+        "proof_source_id":move_baseline["source_id"],"proof_sha256":move_baseline["sha256"]});
+    let neighbor_path = "relocated/Neighbor.md";
+    let neighbor_source = source(neighbor_path, "A moved note's neighbor.").await;
+    let neighbor = note(neighbor_path, "A moved note's neighbor.", &neighbor_source).await;
+    let include_move = |request: &mut Value| {
+        request["vault_pull"]["late_notes"]
+            .as_array_mut()
+            .unwrap()
+            .push(late_witness(neighbor_path, &neighbor, &neighbor_source));
+        request["vault_pull"]["moved_late_notes"] = json!([moved_late]);
+    };
+
+    let renamed_link = "[[../relocated/Alias]]";
+    let rename_referrer_source = source(first, renamed_link).await;
+    let mut rewritten = pull(
+        first,
+        renamed_link,
+        &first_saved["document"],
+        &original,
+        &rename_referrer_source,
+    );
+    include_move(&mut rewritten);
+    let mismatched_origin = source(moved_path, "A file with no verified baseline.").await;
+    let mut forged = rewritten.clone();
+    forged["vault_pull"]["moved_late_notes"][0]["proof_source_id"] =
+        mismatched_origin["source_id"].clone();
+    forged["vault_pull"]["moved_late_notes"][0]["proof_sha256"] =
+        mismatched_origin["sha256"].clone();
+    let (status, invalid) = call(&app, "PUT", &first_route, forged).await;
+    assert_eq!(status, 400, "{invalid}");
+    assert!(
+        invalid["message"]
+            .as_str()
+            .unwrap()
+            .contains("saved member bytes")
+    );
+    let collision_source = source(first, late_edit).await;
+    let mut collision = rewritten.clone();
+    collision["vault_pull"]["moved_late_notes"][0]["current_path"] = json!(first);
+    collision["vault_pull"]["moved_late_notes"][0]["proof_source_id"] =
+        collision_source["source_id"].clone();
+    let (status, invalid) = call(&app, "PUT", &first_route, collision).await;
+    assert_eq!(status, 400, "{invalid}");
+    assert!(invalid["message"].as_str().unwrap().contains("collide"));
+    let (status, rewritten) = call(&app, "PUT", &first_route, rewritten).await;
+    assert_eq!(status, 200, "{rewritten}");
+    assert_eq!(rewritten["links"][0]["status"], "resolved_reference");
+    assert_eq!(rewritten["removed_relations"], 1);
+    assert_eq!(
+        rewritten["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"][0],
+        manual
+    );
+    assert!(
+        rewritten["document"]["editor_json"]["attrs"]
+            .get("archeaxis_obsidian_late_note_projection")
+            .is_none()
+    );
+
+    let mut current_moved = late_revised["document"].clone();
+    for body in ["[[./Neighbor]]", "[[./Neighbor]] after a subsequent edit."] {
+        let moved_source = source(moved_path, body).await;
+        let mut request = pull(
+            moved_path,
+            body,
+            &current_moved,
+            &late_source,
+            &moved_source,
+        );
+        request["vault_pull"]["editor_json"]["attrs"]["obsidian_path"] = json!(late);
+        include_move(&mut request);
+        let (status, moved) = call(&app, "PUT", &late_route, request).await;
+        assert_eq!(status, 200, "{moved}");
+        assert_eq!(moved["relative_path"], moved_path);
+        assert_eq!(moved["links"][0]["status"], "resolved_reference");
+        assert_eq!(moved["removed_relations"], 1);
+        let edge_id = &moved["links"][0]["relation_id"];
+        let relationships =
+            moved["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
+                .as_array()
+                .unwrap();
+        let related = relationships
+            .iter()
+            .find(|row| row["id"] == *edge_id)
+            .unwrap();
+        assert_eq!(
+            related["target"],
+            json!({"kind":"document","document_id":neighbor["document_id"],"version":1,"block_id":null})
+        );
+        current_moved = moved["document"].clone();
+    }
+    let authored_body = "[[../relocated/Alias]]\n\nAn AAOS-authored [[../relocated/Neighbor]].";
+    let mut authored_editor = rewritten["document"]["editor_json"].clone();
+    authored_editor["content"] = editor(first, authored_body)["content"].clone();
+    let (status, authored) = call(
+        &app,
+        "PUT",
+        &format!("/api/v1/documents/{first_id}/draft"),
+        json!({"expected_version":rewritten["document"]["version"],"editor_json":authored_editor}),
+    )
+    .await;
+    assert_eq!(status, 200, "{authored}");
+    let authored_source = source(first, authored_body).await;
+    let discovery = |prior: &Value, observed: &Value| {
+        let mut request = pull(first, authored_body, prior, &original, observed);
+        request["vault_pull"]["editor_json"]["content"] = prior["editor_json"]["content"].clone();
+        include_move(&mut request);
+        request["vault_pull"]["refresh_missing_links"] = json!({"links":{},"discover":true,
+            "added_documents":[neighbor["document_id"]]});
+        request
+    };
+    let wrong_source = source(first, "A forged raw file with [[../relocated/Neighbor]].").await;
+    let (status, invalid) = call(
+        &app,
+        "PUT",
+        &first_route,
+        discovery(&authored, &wrong_source),
+    )
+    .await;
+    assert_eq!(status, 400, "{invalid}");
+    let (status, discovered) = call(
+        &app,
+        "PUT",
+        &first_route,
+        discovery(&authored, &authored_source),
+    )
+    .await;
+    assert_eq!(status, 200, "{discovered}");
+    assert_eq!(discovered["added_relations"], 1);
+    assert_eq!(discovered["removed_relations"], 0);
+    assert_eq!(discovered["links"].as_array().unwrap().len(), 1);
+    assert_eq!(discovered["links"][0]["target"], "../relocated/Neighbor");
+    let original_links = authored["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
+        .as_array()
+        .unwrap();
+    let discovered_links =
+        discovered["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"]
+            .as_array()
+            .unwrap();
+    assert_eq!(&discovered_links[..original_links.len()], original_links);
+    let (status, replay) = call(
+        &app,
+        "PUT",
+        &first_route,
+        discovery(&discovered["document"], &authored_source),
+    )
+    .await;
+    assert_eq!(status, 200, "{replay}");
+    assert_eq!(replay["document"], discovered["document"]);
     drop(app);
     let app = archeaxis_api::app(path.to_str().unwrap()).unwrap();
-    for (center, owner) in [(late_id, first_id), (first_id, late_id)] {
+    for (center, owner) in [
+        (late_id, first_id),
+        (neighbor["document_id"].as_str().unwrap(), late_id),
+    ] {
         let (status, graph) = call(
             &app,
             "GET",
@@ -253,7 +408,10 @@ async fn connected_vault_late_note_uses_verified_identity_and_fixed_backlinks() 
     let (_, graph) = call(
         &app,
         "GET",
-        &format!("/api/v1/documents/{late_id}/relations?version=1"),
+        &format!(
+            "/api/v1/documents/{first_id}/relations?version={}",
+            first_saved["document"]["version"]
+        ),
         Value::Null,
     )
     .await;

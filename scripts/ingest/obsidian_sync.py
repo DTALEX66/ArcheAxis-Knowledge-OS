@@ -178,10 +178,8 @@ def initial_state(call, receipt, identity):
                 raise ValueError(f"duplicate exported path: {name}")
             row = {"origin": item["origin"], "blob": item["blob"], "common": item["sha256"],
                    "doc": item["document_id"], "version": item["version"]}
-            if "move_proof" in item:
-                row["move_proof"] = item["move_proof"]
-            if "unresolved_wikilinks" in item:
-                row["unresolved_wikilinks"] = item["unresolved_wikilinks"]
+            row.update({key: item[key] for key in ("move_proof", "late_move_proof", "late_note_path",
+                                                   "late_note_indexed", "unresolved_wikilinks") if key in item})
             if row["doc"] and not item["document_sha256"]:
                 raise ValueError(f"exported document digest is missing for {name}")
             verified_baseline(call, name, row, item["document_sha256"])
@@ -301,22 +299,14 @@ def remember_missing_wikilinks(row, revision, links):
     ]}
 
 
-def discover_original_missing_wikilinks(call, row, name, doc, connection, link_members):
-    workspace, restore_epoch, _ = connection
-    route, visible, _, _, _ = link_members()
-    original = visible.get(name)
-    if not original or original["relative_path"] != name or row["origin"] != {
-        "source_id": original["source_id"], "sha256": original["source_revision"],
-    }:
-        return
-    # Without target bindings this existing Core route reports its exact
-    # original parse and has no eligible relationship to write.
-    projection = call("POST", route + f"/members/{original['ordinal']}/relations", {
-        "workspace_id": workspace, "restore_epoch": restore_epoch,
-        "document_id": row["doc"], "expected_version": doc["version"], "content_sha256": doc["content_sha256"],
-        "source_id": original["source_id"], "source_revision": original["source_revision"], "targets": [],
-    })
-    remember_missing_wikilinks(row, original["source_revision"], projection["links"])
+def uncached_refresh_bytes(path, revision, new_names):
+    raw = observed_bytes(path, revision)
+    if raw is not None and len(raw) <= vault.RELATION_NOTE_BYTES:
+        # Only choose which notes to check; the Core determines the links.
+        literal = raw.decode("utf-8-sig", errors="replace").casefold()
+        if "[[" in literal and any(name in literal for name in new_names):
+            return raw
+    return None
 
 
 def save_external(call, row, name, data, blob, doc, connection, link_members, property_types=None,
@@ -340,7 +330,7 @@ def save_external(call, row, name, data, blob, doc, connection, link_members, pr
     attrs = editor["attrs"]
     unproved_late_move = False
     if row["origin"] and attrs.get("obsidian_batch") == batch:
-        route, members, moved, unproved, late = link_members()
+        route, members, moved, unproved, late, moved_late = link_members()
         member = members.get(name)
         unproved_late_move = name in unproved and bool(row.get("late_note_path"))
         if name in unproved and not unproved_late_move:
@@ -361,6 +351,7 @@ def save_external(call, row, name, data, blob, doc, connection, link_members, pr
                                "visible_ordinals": sorted(value["ordinal"] for value in members.values()),
                                **({"late_notes": list(late.values())} if late else {}),
                                **({"moved_members": moved} if moved else {}),
+                               **({"moved_late_notes": moved_late} if moved_late else {}),
                                **({"refresh_missing_links": refresh} if refresh else {})},
             })
             projection = {"links": result["links"]}
@@ -409,6 +400,7 @@ def bind_moves(files, disk, excluded, actions):
             if PurePosixPath(old).suffix.casefold() == PurePosixPath(new).suffix.casefold():
                 files[new] = files.pop(old)
                 files[new].pop("move_proof", None)
+                files[new].pop("late_move_proof", None)
                 actions.append({"action": "renamed", "from": old, "path": new, "match": "unique_file_digest"})
 
 
@@ -437,14 +429,15 @@ def observed_bytes(path, expected):
     return data if vault.digest(data) == expected else None
 
 
-def moved_member_proof(call, root, batch, name, row, member, revision):
+def moved_member_proof(call, root, batch, name, row, member, revision, *, late=False):
     # Core path aliases require a fixed Markdown Document and the same shape its resolver accepts.
-    if (not row["doc"] or len(name.encode("utf-8")) > 4096 or "?" in name or "%" in name
+    if (not row["doc"] or len(name.encode("utf-8")) > 4096 or "?" in name or (not late and "%" in name)
             or any(category(char) == "Cc" for char in name)):
         return None
-    proof = row.get("move_proof")
-    ordinal = member["ordinal"]
-    if proof and proof["ordinal"] == ordinal and proof["current_path"] == name:
+    proof_key, identity_key = ("late_move_proof", "document_id") if late else ("move_proof", "ordinal")
+    identity = member[identity_key]
+    proof = row.get(proof_key)
+    if proof and proof[identity_key] == identity and proof["current_path"] == name:
         return proof
     common = row["common"]
     if not common or revision != common:
@@ -463,9 +456,9 @@ def moved_member_proof(call, root, batch, name, row, member, revision):
     if raw is None:
         raise ValueError(f"the Vault file moved or changed during synchronization; retry: {name}")
     blob = source(call, batch, name, raw)
-    proof = {"ordinal": ordinal, "current_path": name, "proof_source_id": blob["source_id"],
+    proof = {identity_key: identity, "current_path": name, "proof_source_id": blob["source_id"],
              "proof_sha256": blob["sha256"]}
-    row["move_proof"] = proof
+    row[proof_key] = proof
     return proof
 
 
@@ -701,7 +694,7 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                 route, workspace, members = vault.batch_members(call, batch)
                 if workspace != connection[0]:
                     raise ValueError("the Vault manifest belongs to another Core workspace")
-                visible, moved, origins, unproved, late = {}, [], {}, set(), {}
+                visible, moved, origins, unproved, late, moved_late = {}, [], {}, set(), {}, []
                 original_paths = {member["relative_path"].casefold() for member in members}
                 for member in members:
                     if member["source_id"]:
@@ -718,15 +711,25 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                         fixed = call("GET", vault.DOCUMENTS + "/" + quote(row["doc"], safe="") + "/versions/1")
                         attrs = fixed["editor_json"].get("attrs", {})
                         source_path = attrs.get("obsidian_path")
-                        if (attrs.get("obsidian_batch") == batch and source_path == name
+                        if (attrs.get("obsidian_batch") == batch and isinstance(source_path, str)
+                                and source_path.casefold() not in original_paths
                                 and fixed["source_id"] == row["origin"]["source_id"]
                                 and fixed["source_revision"] == row["origin"]["sha256"]):
-                            row["late_note_path"] = name
-                    if row.get("late_note_path") == name:
-                        late[name] = {"path": name, "document_id": row["doc"],
-                                      "source_id": row["origin"]["source_id"], "source_revision": row["origin"]["sha256"]}
-                    elif row.get("late_note_path"):
-                        unproved.add(name)
+                            row["late_note_path"] = source_path
+                    if original_late_path := row.get("late_note_path"):
+                        note = {"document_id": row["doc"], "source_id": row["origin"]["source_id"],
+                                "source_revision": row["origin"]["sha256"]}
+                        if original_late_path != name:
+                            if PurePosixPath(original_late_path).suffix.casefold() != PurePosixPath(name).suffix.casefold():
+                                unproved.add(name)
+                                continue
+                            proof = moved_member_proof(call, root, batch, name, row,
+                                                       {**note, "relative_path": original_late_path}, disk[name], late=True)
+                            if proof is None:
+                                unproved.add(name)
+                                continue
+                            moved_late.append(proof)
+                        late[name] = {**note, "path": original_late_path}
                     elif candidates and PurePosixPath(name).suffix.casefold() in {".md", ".markdown"}:
                         suffix = PurePosixPath(name).suffix.casefold()
                         if len(candidates) == 1 and PurePosixPath(candidates[0]["relative_path"]).suffix.casefold() == suffix:
@@ -739,7 +742,8 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                         unproved.add(name)
                 if len({member["ordinal"] for member in visible.values()}) != len(visible):
                     raise ValueError("multiple connected Vault paths claim one original manifest member")
-                relation_manifest = route, visible, sorted(moved, key=lambda proof: proof["ordinal"]), unproved, late
+                relation_manifest = (route, visible, sorted(moved, key=lambda proof: proof["ordinal"]), unproved,
+                                     late, sorted(moved_late, key=lambda proof: proof["document_id"]))
             return relation_manifest
 
         if any(action["action"] == "renamed" for action in actions):
@@ -817,7 +821,7 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                 actions.append({"path": name, "action": action, **change})
             if action == "pulled" and change.get("link_projection"):
                 remember_missing_wikilinks(row, external, change["link_projection"]["links"])
-                if row.get("late_note_path") == name:
+                if row.get("late_note_path") and change["link_projection"].get("projection_status") != "late_path_unverified":
                     row["late_note_indexed"] = True
             if (action == "unchanged" and external is not None and row.get("late_note_path") == name
                     and not row.get("late_note_indexed") and resolution is None):
@@ -849,38 +853,20 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                             added[name].update(record)
                         else:
                             actions.append({"path": name, "action": "indexed_late_note", "document_id": doc_id, **record})
-            if (action == "unchanged" and name not in added and doc_id and external and new_names
+            if (action in {"unchanged", "pushed", "converged"} and name not in added and doc_id and row["common"] and new_names
                     and resolution is None and name not in state["conflicts"]):
                 saved = row.get("unresolved_wikilinks", {})
-                if not saved and row["origin"] and row["origin"]["sha256"] == external:
-                    raw = observed_bytes(path, external)
-                    if raw is not None and len(raw) <= vault.RELATION_NOTE_BYTES:
-                        # Older cursors have no Core reports. A literal name match only
-                        # decides whether to request the original parse, never what to link.
-                        literal = raw.decode("utf-8-sig", errors="replace").casefold()
-                        if "[[" in literal and any(key in literal for key in new_names):
-                            doc = call("GET", vault.DOCUMENTS + "/" + quote(doc_id, safe=""))
-                            if doc["version"] != row["version"]:
-                                retry.append(name)
-                                needs_link_retry = True
-                                continue
-                            try:
-                                discover_original_missing_wikilinks(call, row, name, doc, connection, link_members)
-                            except vault.CoreError as exc:
-                                if exc.status == 409:
-                                    retry.append(name)
-                                    needs_link_retry = True
-                                    continue
-                                if exc.status != 400 or "budget" not in str(exc):
-                                    raise
-                            saved = row.get("unresolved_wikilinks", {})
-                interested = {str(link["ordinal"]): link["target"] for link in saved.get("links", ())
-                              if PurePosixPath(link["target"]).name.casefold() in new_names}
-                if saved.get("revision") == external and interested:
-                    _, _, _, unproved, late = link_members()
+                observed = row["common"]
+                cached = saved.get("revision") == observed
+                interested = ({str(link["ordinal"]): link["target"] for link in saved["links"]
+                               if PurePosixPath(link["target"]).name.casefold() in new_names} if cached else {})
+                raw = None if cached or not row["origin"] else uncached_refresh_bytes(path, observed, new_names)
+                if interested or raw is not None:
+                    _, _, _, unproved, late, _ = link_members()
                     fresh_targets = sorted(late[target]["document_id"] for target in pending_links if target in late and target != name)
                     if fresh_targets and name not in unproved:
-                        raw = observed_bytes(path, external)
+                        if raw is None:
+                            raw = observed_bytes(path, observed)
                         if raw is None:
                             retry.append(name)
                             needs_link_retry = True
@@ -894,20 +880,22 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                         try:
                             refreshed_version, projected = save_external(
                                 call, row, name, raw, blob, doc, connection, link_members,
-                                refresh={"links": interested, "added_documents": fresh_targets})
+                                refresh={"links": interested, "added_documents": fresh_targets,
+                                         **({"discover": True} if not cached else {})})
                         except vault.CoreError as exc:
                             if exc.status != 409:
                                 raise
                             retry.append(name)
                             needs_link_retry = True
                             continue
-                        if projected:
+                        if projected and cached:
                             resolved = {link["ordinal"] for link in projected["link_projection"]["links"]
                                         if link.get("status") == "resolved_reference"}
                             saved["links"] = [link for link in saved["links"] if link["ordinal"] not in resolved]
                         if refreshed_version != row["version"]:
                             row["version"] = refreshed_version
-                            unchanged -= 1
+                            if action == "unchanged":
+                                unchanged -= 1
                             actions.append({"path": name, "action": "refreshed_wikilinks", "document_id": doc_id,
                                             "version": refreshed_version, **projected})
             if action in {"conflict", "retry"}:
@@ -982,16 +970,16 @@ def export_synced(call, cursor, output, after_restore=False):
                     verified_baseline(call, name, row)
                 elif vault.digest(raw) != row["common"]:
                     raise ValueError(f"restored bytes differ from the selected Vault baseline for {name}")
-                if "move_proof" in row:
-                    proof = row["move_proof"]
-                    vault.original_bytes(call, proof["proof_source_id"], proof["proof_sha256"])
+                for key in ("move_proof", "late_move_proof"):
+                    if proof := row.get(key):
+                        vault.original_bytes(call, proof["proof_source_id"], proof["proof_sha256"])
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as stream:
                 stream.write(raw)
             saved.append({"path": name, "sha256": vault.digest(raw), "document_id": row["doc"], "version": version,
                           "document_sha256": document_sha, "origin": row["origin"], "blob": row["blob"],
-                          **({"unresolved_wikilinks": row["unresolved_wikilinks"]} if "unresolved_wikilinks" in row else {}),
-                          **({"move_proof": row["move_proof"]} if "move_proof" in row else {})})
+                          **{key: row[key] for key in ("move_proof", "late_move_proof", "late_note_path",
+                                                       "late_note_indexed", "unresolved_wikilinks") if key in row}})
         registry = vault._write_exported_property_types(folder, property_types)
         folder.rename(output)
     return {"schema": EXPORT_SCHEMA, "workspace_id": actual["workspace_id"], "restore_epoch": actual["restore_epoch"],

@@ -8694,3 +8694,17 @@ V3 整体仍为 `PARTIAL`。已存研究结论连同支持、反证和未决来�
 **断网实装。** Rust HTTP 8 项、React 定向 101 项、类型检查以及正式 Host 和 Core 构建通过。候选 `ac837546 / e92d73a2 / e900a048` 在 Windows 断网 Sandbox 以实际界面控件完成 v2 保存、引文选择、候选审核与 v3 保存。两个独立冷启动分别读回旧候选固定 v2 和当前研究 v3，复核七份固定导出对象，公开检索及模型请求均为零。安装、更新、业务和回退退出 0，撤去 1,090 个新增程序成员，11 个试验文件逐字节一致。早期脚本修正涉及夹具路径、读回参数以及对同一面板多个文本框的定位。第 6 轮失败后 Core 持有试验库，阻止回退前校验，Sandbox 随后退出。修正失败退出与控件定位后，同一已封存候选通过正式回退。ZIP 28,191,073 B，SHA-256 `df579f663b7af4b0ae6dd392ac4dbb74c09830f9258201f1b641895e96cf7211`。[封包](../../.project-local/runs/be268a2d33/v3researchcandidateup/artifacts/package.json) · [实装及回退](../../.project-local/runs/be268a2d33/j2-research-candidate-wsb-r8-1203/artifacts/qualification.json)，SHA-256 `85a79da1b2f313f7d1ed15631a04acd22d4e19943c4d69d489b55203a32fb7ca`。
 
 **仍待验。** J3 在前驱精确 Core 与适配器复现后加笔记改名后关系仍使用旧路径，保持同一个文档 ID，原始清单和回送字节完整，修复补丁已准备，待应用及验证。J4 双臂留出试验已冻结规则并用本轮精确 Core 完成无推理准备，真实派发与独立质量待验。V3 仍为 `PARTIAL`，最终冻结候选的实体长稳、同窗恢复和 Owner 验收待完成。[J3 缺口复现](../../.project-local/runs/be268a2d33/j3-vault-late-rename-exact-r1-1203/artifacts/late-origin-rename-gap.json) · [J4 无推理准备](../../.project-local/runs/be268a2d33/j4-tool-lending-prep-j2-r2-1203/artifacts/prepared.json)。
+
+<a id="v3-j3-rename-push-and-j4-blind-20261203"></a>
+
+### 2026-12-03 后加 Vault 笔记改名、推回后补链与 J4 盲测
+
+**J3／X6 后加笔记改名。** 同字节改名保持同一个文档 ID、原件记录及已固定的历史链接。在后续同步中，新入链指向原固定 v1，相对出链按新目录解析，旧路径不再占用名字空间。冷启动保持正反关系，四份回送逐字节一致。单独的前驱兼容试验在复制库用旧 Core 做两次普通保存，保留已有关系。[正式 Release](../../.project-local/runs/be268a2d33/j3-late-origin-rename-release-combined-1203/artifacts/late-origin-rename-release.json) · [旧 Core 读写](../../.project-local/runs/be268a2d33/j3-late-vault-rename-actual-r1-1203/artifacts/late-origin-rename-fixed.json)。
+
+**J3／X6 推回后补链。** 前驱正式 Core 实测两次 AAOS 编辑推回 Vault 和一次同文合并，三个迟到目标入库后原笔记均未补链。后继用同样场景补建三个固定关系，覆盖旧报告过期、旧游标没有报告以及同轮合并。误匹配笔记保持版本，原有固定关系和人工关系保留，冷重启及八份逐字节回送通过。当前只接受 Core 可证明与已保存正文一致的字面 Markdown。AAOS 已支持写回的粗体与硬换行仍待补齐一致性校验。[前驱复现](../../.project-local/runs/be268a2d33/j3-vault-pushed-dormant-actual-baseline-r1-1203/artifacts/pushed-dormant.json) · [正式 Release](../../.project-local/runs/be268a2d33/j3-vault-pushed-dormant-actual-release-r1-1203/artifacts/pushed-dormant.json)。
+
+**同包实装及直更。** Rust 6 项、Python 53 项通过。候选 `ac837546 / 4fee57e5 / 904901f9` 只更新 Core 与同步适配器。两项业务在同一次 Windows 断网安装和累计更新中通过，正式回退退出 0，撤去 1,090 个新增成员，39 个试验文件逐字节一致。包 `28,185,630` B，SHA-256 `698e8d6063a1000970bb15925fdf9d832ffe3d022e3473e960027fa858396dc5`。从已验 J2 前驱经随包官方后端更新器直更，程序两成员、同一 Host 与隔离数据见证均完成逐字节正反核对。第一次封包预计占用触发容量复核。复核并登记已实测检查点后，重试前、预计和重试后的门禁均通过，保留原包、失败及回退证据。[断网实装及回退](../../.project-local/runs/be268a2d33/j3-obsidian-late-rename-push-wsb-r1-1203/artifacts/qualification.json) · [J2 直更](../../.project-local/runs/be268a2d33/v3-late-rename-direct-1203/artifacts/direct-update.json) · [容量复核](../../.project-local/runs/be268a2d33/j3-late-rename-retention-review-r2-1203/artifacts/retention-review.json)。
+
+**J4 真实匹配盲测。** 在已实装 J2 候选的正式 Core `e900a048`，先用独立自编材料执行一次真实演练以取得先验错误。两臂在同一个 `aaos-fast-4b` 实例、同一未见材料、问题、授权资产、2,048 token 输出限制和 1,536 token 推理额度下各派发一次。修订臂使用既有人工审核的纠正后继。先封存匿名评分，再解盲。原规则为 4/6，修订规则为 6/6，两个目标错误均改正，四个对照项保持正确。两个分数和对应原始答案已独立冷启动读回。早期冻结方案的 token 预算检查明确阻断，未发生推理。该结果覆盖一份冻结材料的工程改善，真人独立评价和 Owner 验收仍待完成。[盲测执行](../../.project-local/runs/be268a2d33/j4-tool-lending-actual-v3-r1-1203/artifacts/heldout.json) · [解盲](../../.project-local/runs/be268a2d33/j4-tool-lending-actual-v3-r1-1203/artifacts/unblinded-outcome.json)。
+
+V3 整体仍为 `PARTIAL`。下一物理共同生命周期需覆盖冷启动、两小时长稳、同窗 Core 恢复及 60 Hz 实体滚动，并核对所选最终候选的窗口和键盘／读屏。现有候选已完成该物理流程的只读输入预检。[物理执行入口](../../.project-local/probes/j6-final-physical-wave-1203.md)。

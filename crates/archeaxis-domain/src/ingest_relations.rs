@@ -18,6 +18,7 @@ const MAX_MOVED_MEMBERS: usize = 256;
 const MAX_LATE_NOTES: usize = 256;
 const VAULT_LATE_PROJECTION_ATTR: &str = "archeaxis_obsidian_late_note_projection";
 const VAULT_LATE_PROJECTION_SCHEMA: &str = "archeaxis.obsidian-late-note-projection/v1";
+const VAULT_LATE_MOVE_PROJECTION_ATTR: &str = "archeaxis_obsidian_late_move_projection";
 const VAULT_REFRESHED_RELATIONS_ATTR: &str = "archeaxis_obsidian_refreshed_relations";
 const VAULT_PATH_PROJECTION_ATTR: &str = "archeaxis_obsidian_vault_path_projection";
 const HEADING_SECTIONS_ATTR: &str = "archeaxis_obsidian_heading_sections";
@@ -110,6 +111,8 @@ pub struct VaultPull {
     pub moved_members: Vec<VaultMove>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub late_notes: Vec<VaultLateNote>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moved_late_notes: Vec<VaultLateMove>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_missing_links: Option<VaultMissingLinkRefresh>,
 }
@@ -119,6 +122,8 @@ pub struct VaultPull {
 pub struct VaultMissingLinkRefresh {
     pub links: BTreeMap<usize, String>,
     pub added_documents: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub discover: bool,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -141,6 +146,15 @@ pub struct VaultLateNote {
     pub source_revision: String,
 }
 
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct VaultLateMove {
+    pub document_id: String,
+    pub current_path: String,
+    pub proof_source_id: String,
+    pub proof_sha256: String,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct VaultLateProjection {
@@ -151,6 +165,15 @@ struct VaultLateProjection {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     moved_members: Vec<VaultMove>,
     late_notes: Vec<VaultLateNote>,
+}
+
+/// Stored separately so older readers never parse a moved-owner source pin
+/// using the immutable original path's projection schema.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct VaultLateMoveProjection {
+    projection: VaultLateProjection,
+    moved_late_notes: Vec<VaultLateMove>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -462,17 +485,20 @@ fn verify_vault_source(
     Ok(())
 }
 
-fn verify_late_note(conn: &Connection, batch: &str, entry: &VaultLateNote) -> Result<(), Error> {
-    let path = &entry.path;
-    if path.len() > 4096
-        || !note(path)
-        || !crate::vault_members::path_problems(path).is_empty()
-        || path.contains(['\\', ':', '?'])
-        || path.chars().any(char::is_control)
-        || path
+fn valid_late_note_path(path: &str) -> bool {
+    path.len() <= 4096
+        && note(path)
+        && crate::vault_members::path_problems(path).is_empty()
+        && !path.contains(['\\', ':', '?'])
+        && !path.chars().any(char::is_control)
+        && !path
             .split('/')
             .any(|name| name.is_empty() || name.starts_with('.'))
-    {
+}
+
+fn verify_late_note(conn: &Connection, batch: &str, entry: &VaultLateNote) -> Result<(), Error> {
+    let path = &entry.path;
+    if !valid_late_note_path(path) {
         return Err(Error::Invalid("invalid connected Vault late note path"));
     }
     verify_vault_source(conn, batch, path, &entry.source_id, &entry.source_revision)?;
@@ -495,9 +521,19 @@ fn late_vault_notes(
     original: &BTreeMap<i64, String>,
     effective: &BTreeMap<i64, String>,
     notes: &[VaultLateNote],
+    moves: &[VaultLateMove],
 ) -> Result<BTreeMap<String, VaultLateNote>, Error> {
-    if notes.len() > MAX_LATE_NOTES {
+    if notes.len() > MAX_LATE_NOTES || moves.len() > notes.len() {
         return Err(Error::Invalid("connected Vault late note limit exceeded"));
+    }
+    let mut moved = BTreeMap::new();
+    for movement in moves {
+        if moved
+            .insert(movement.document_id.as_str(), movement)
+            .is_some()
+        {
+            return Err(Error::Invalid("ambiguous connected Vault late note move"));
+        }
     }
     let mut witnesses = BTreeMap::new();
     let mut paths: BTreeSet<_> = original
@@ -507,20 +543,55 @@ fn late_vault_notes(
         .collect();
     for note in notes {
         verify_late_note(conn, batch, note)?;
+        let mut effective_note = note.clone();
+        if let Some(movement) = moved.remove(note.document_id.as_str()) {
+            if movement.current_path == note.path
+                || !valid_late_note_path(&movement.current_path)
+                || !same_markdown_suffix(&note.path, &movement.current_path)
+            {
+                return Err(Error::Invalid(
+                    "invalid connected Vault late note move path",
+                ));
+            }
+            verify_vault_source(
+                conn,
+                batch,
+                &movement.current_path,
+                &movement.proof_source_id,
+                &movement.proof_sha256,
+            )?;
+            verify_vault_move_baseline(
+                conn,
+                batch,
+                &note.path,
+                &note.document_id,
+                Some(&note.source_revision),
+                &movement.proof_sha256,
+            )?;
+            effective_note.path.clone_from(&movement.current_path);
+        }
         if paths
             .iter()
-            .any(|other| conflicting_vault_paths(&note.path, other))
+            .any(|other| conflicting_vault_paths(&effective_note.path, other))
             || witnesses
-                .insert(note.document_id.clone(), note.clone())
+                .insert(note.document_id.clone(), effective_note.clone())
                 .is_some()
         {
             return Err(Error::Invalid(
                 "connected Vault late note paths or identities collide",
             ));
         }
-        paths.insert(note.path.clone());
+        paths.insert(effective_note.path);
+    }
+    if !moved.is_empty() {
+        return Err(Error::Invalid("moved Vault late note is not visible"));
     }
     Ok(witnesses)
+}
+
+fn same_markdown_suffix(first: &str, second: &str) -> bool {
+    first.rsplit('.').next().map(str::to_ascii_lowercase)
+        == second.rsplit('.').next().map(str::to_ascii_lowercase)
 }
 
 fn conflicting_vault_paths(first: &str, second: &str) -> bool {
@@ -604,11 +675,7 @@ fn verify_vault_move(
         || current_path.len() > 4096
         || !note(original_path)
         || !note(current_path)
-        || original_path
-            .rsplit('.')
-            .next()
-            .map(str::to_ascii_lowercase)
-            != current_path.rsplit('.').next().map(str::to_ascii_lowercase)
+        || !same_markdown_suffix(original_path, current_path)
         || current_path.chars().any(char::is_control)
         || current_path.split('/').any(|part| part.starts_with('.'))
         || normalized("", current_path).as_deref() != Some(current_path.as_str())
@@ -630,7 +697,25 @@ fn verify_vault_move(
         &movement.proof_source_id,
         &movement.proof_sha256,
     )?;
-    if member.revision.as_deref() == Some(movement.proof_sha256.as_str()) {
+    verify_vault_move_baseline(
+        conn,
+        batch,
+        original_path,
+        &document_id,
+        member.revision.as_deref(),
+        &movement.proof_sha256,
+    )
+}
+
+fn verify_vault_move_baseline(
+    conn: &Connection,
+    batch: &str,
+    original_path: &str,
+    document_id: &str,
+    original_revision: Option<&str>,
+    proof_sha256: &str,
+) -> Result<(), Error> {
+    if original_revision == Some(proof_sha256) {
         return Ok(());
     }
     // A move can follow an earlier connected pull. Bind that preimage to this
@@ -651,7 +736,7 @@ fn verify_vault_move(
                 AND json_type(revision_basis,'$.position.source_id')='text'
                 AND json_type(revision_basis,'$.position.vault_path')='text'
                ORDER BY version LIMIT 1",
-            rusqlite::params![document_id, batch, original_path, movement.proof_sha256],
+            rusqlite::params![document_id, batch, original_path, proof_sha256],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
@@ -660,13 +745,7 @@ fn verify_vault_move(
             "Vault move proof differs from its saved member bytes",
         ));
     };
-    verify_vault_source(
-        conn,
-        batch,
-        &baseline_path,
-        &baseline_source,
-        &movement.proof_sha256,
-    )
+    verify_vault_source(conn, batch, &baseline_path, &baseline_source, proof_sha256)
 }
 
 fn effective_vault_paths(
@@ -1078,6 +1157,17 @@ impl<'a> VaultIndex<'a> {
         bytes: &[u8],
         visible: Option<&BTreeSet<i64>>,
     ) -> Result<(Vec<ProjectedVaultRelation>, Vec<Value>, &'static str), Error> {
+        self.project_missing(source, revision, bytes, visible, None)
+    }
+
+    fn project_missing(
+        &mut self,
+        source: &str,
+        revision: &str,
+        bytes: &[u8],
+        visible: Option<&BTreeSet<i64>>,
+        earlier_paths: Option<&BTreeMap<VaultMemberKey, String>>,
+    ) -> Result<(Vec<ProjectedVaultRelation>, Vec<Value>, &'static str), Error> {
         let text = std::str::from_utf8(bytes)
             .map_err(|_| Error::Invalid("pull Markdown must be UTF-8"))?;
         if bytes.len() > RELATION_SOURCE_BYTES {
@@ -1091,6 +1181,11 @@ impl<'a> VaultIndex<'a> {
         let mut relations = Vec::new();
         for (index, link) in links.iter().enumerate() {
             if link.syntax != "wiki" {
+                continue;
+            }
+            if earlier_paths
+                .is_some_and(|paths| resolve(link, self.path, paths) != Err("missing_target"))
+            {
                 continue;
             }
             let mut report = json!({"ordinal":index,"target":link.target,"label":link.label,"syntax":link.syntax,
@@ -1272,15 +1367,14 @@ fn refresh_vault_links(
     let mut editor = current["editor_json"].clone();
     let attrs = &editor["attrs"];
     let synchronized = &attrs["obsidian_sync_source"];
-    let source = synchronized["source_id"]
+    let original_source = synchronized["source_id"]
         .as_str()
         .unwrap_or(&input.source_id);
-    let revision = synchronized["sha256"]
+    let original_revision = synchronized["sha256"]
         .as_str()
         .unwrap_or(&input.source_revision);
-    if revision != pull.source_revision
-        || editor["content"] != pull.editor_json["content"]
-        || refresh.links.is_empty()
+    if editor["content"] != pull.editor_json["content"]
+        || refresh.discover != refresh.links.is_empty()
         || refresh.links.len() > 256
         || refresh
             .links
@@ -1296,16 +1390,58 @@ fn refresh_vault_links(
             "Vault link refresh does not match its unchanged source or new targets",
         ));
     }
-    let (projected, mut reports, status) =
-        index.project(source, revision, bytes, Some(&pull.visible_ordinals))?;
-    reports.retain(|row| {
-        row["ordinal"].as_u64().is_some_and(|ordinal| {
-            refresh
-                .links
-                .get(&(ordinal as usize))
-                .is_some_and(|target| row["target"] == *target)
-        })
-    });
+    let (source, revision) = if original_revision == pull.source_revision {
+        (original_source, original_revision)
+    } else {
+        // An AAOS-authored revision may be written to the Vault without
+        // updating the last pull's source pin. Its current editor must itself
+        // prove that the observed CAS bytes encode the same body.
+        let rendered = editor["content"]
+            .as_array()
+            .and_then(|blocks| canvas_export::literal_markdown(blocks.iter()));
+        let Some(rendered) = rendered else {
+            return Ok(VaultPullProjection {
+                editor: None,
+                reports: Vec::new(),
+                status: "authored_markdown_unverified",
+                added: 0,
+                removed: 0,
+            });
+        };
+        let raw = std::str::from_utf8(bytes)
+            .map_err(|_| Error::Invalid("pull Markdown must be UTF-8"))?;
+        let normalize = |text: &str| {
+            text.strip_prefix('\u{feff}')
+                .unwrap_or(text)
+                .replace("\r\n", "\n")
+        };
+        if normalize(&rendered) != normalize(raw) {
+            return Err(Error::Invalid(
+                "Vault link refresh does not match its unchanged Markdown body",
+            ));
+        }
+        (pull.source_id.as_str(), pull.source_revision.as_str())
+    };
+    let earlier_paths = refresh.discover.then(|| index.paths.iter()
+        .filter(|(member, _)| !matches!(member, VaultMemberKey::Late(id) if refresh.added_documents.contains(id)))
+        .map(|(member, path)| (member.clone(), path.clone())).collect());
+    let (projected, mut reports, status) = index.project_missing(
+        source,
+        revision,
+        bytes,
+        Some(&pull.visible_ordinals),
+        earlier_paths.as_ref(),
+    )?;
+    if !refresh.discover {
+        reports.retain(|row| {
+            row["ordinal"].as_u64().is_some_and(|ordinal| {
+                refresh
+                    .links
+                    .get(&(ordinal as usize))
+                    .is_some_and(|target| row["target"] == *target)
+            })
+        });
+    }
     let mut relations = attrs["archeaxis_relations"]["relations"]
         .as_array()
         .cloned()
@@ -1447,7 +1583,14 @@ fn save_vault_pull(
         &pull.visible_ordinals,
         &pull.moved_members,
     )?;
-    let current_late = late_vault_notes(tx, batch, &paths, &current_paths, &pull.late_notes)?;
+    let current_late = late_vault_notes(
+        tx,
+        batch,
+        &paths,
+        &current_paths,
+        &pull.late_notes,
+        &pull.moved_late_notes,
+    )?;
     let current_path = vault_path(&owner, &current_paths, &current_late)?.to_owned();
     if pull.revision_basis["position"]["vault_path"] != current_path {
         return Err(Error::Invalid(
@@ -1493,7 +1636,17 @@ fn save_vault_pull(
         .map(|value| serde_json::from_value::<VaultLateProjection>(value.clone()))
         .transpose()
         .map_err(|_| Error::Invalid("saved Vault late note projection is invalid"))?;
-    if let Some(previous) = &previous_late {
+    let previous_late_moves = old_attrs
+        .get(VAULT_LATE_MOVE_PROJECTION_ATTR)
+        .map(|value| serde_json::from_value::<VaultLateMoveProjection>(value.clone()))
+        .transpose()
+        .map_err(|_| Error::Invalid("saved Vault late move projection is invalid"))?;
+    let snapshots = previous_late.iter().map(|saved| (saved, &[][..])).chain(
+        previous_late_moves
+            .iter()
+            .map(|saved| (&saved.projection, saved.moved_late_notes.as_slice())),
+    );
+    for (previous, moves) in snapshots.clone() {
         if previous.schema != VAULT_LATE_PROJECTION_SCHEMA || previous.late_notes.is_empty() {
             return Err(Error::Invalid("invalid saved Vault late note projection"));
         }
@@ -1504,7 +1657,7 @@ fn save_vault_pull(
             &previous.visible_ordinals,
             &previous.moved_members,
         )?;
-        let late = late_vault_notes(tx, batch, &paths, &earlier, &previous.late_notes)?;
+        let late = late_vault_notes(tx, batch, &paths, &earlier, &previous.late_notes, moves)?;
         let previous_path = vault_path(&owner, &earlier, &late)?.to_owned();
         let previous_bytes = pull_source_bytes(
             tx,
@@ -1532,9 +1685,9 @@ fn save_vault_pull(
         // An older adapter may have updated the synchronized source while
         // preserving the opaque late projection. Rebuild both ownership sets.
         let also_prior = owner.ordinal().is_some()
-            && previous_late
-                .as_ref()
-                .is_none_or(|saved| saved.source_id != source || saved.source_revision != revision);
+            && snapshots
+                .clone()
+                .all(|(saved, _)| saved.source_id != source || saved.source_revision != revision);
         if let Some(previous) = previous_paths.filter(|_| also_prior) {
             if previous.schema != VAULT_PATH_PROJECTION_SCHEMA
                 || previous.source_id != source
@@ -1588,7 +1741,7 @@ fn save_vault_pull(
                 archeaxis_store_sqlite::raw_objects::read_bounded(tx, revision, PULL_SOURCE_BYTES)?;
             owned.extend(index.project(source, revision, &previous, None)?.0);
         }
-    } else if previous_paths.is_some() || previous_late.is_some() {
+    } else if previous_paths.is_some() || snapshots.count() != 0 {
         return Err(Error::Invalid(
             "saved Vault path projection lacks its source",
         ));
@@ -1682,20 +1835,29 @@ fn save_vault_pull(
     editor["attrs"]["archeaxis_relations"] =
         json!({"schema":"archeaxis.relations/v1","relations":relations});
     set_heading_sections(editor["attrs"].as_object_mut().unwrap(), sections);
-    if pull.late_notes.is_empty() {
-        editor["attrs"]
-            .as_object_mut()
-            .unwrap()
-            .remove(VAULT_LATE_PROJECTION_ATTR);
-    } else {
-        editor["attrs"][VAULT_LATE_PROJECTION_ATTR] = json!(VaultLateProjection {
+    let attrs = editor["attrs"].as_object_mut().unwrap();
+    attrs.remove(VAULT_LATE_PROJECTION_ATTR);
+    attrs.remove(VAULT_LATE_MOVE_PROJECTION_ATTR);
+    if !pull.late_notes.is_empty() {
+        let projection = VaultLateProjection {
             schema: VAULT_LATE_PROJECTION_SCHEMA.into(),
             source_id: pull.source_id.clone(),
             source_revision: pull.source_revision.clone(),
             visible_ordinals: pull.visible_ordinals.clone(),
             moved_members: pull.moved_members.clone(),
             late_notes: pull.late_notes.clone(),
-        });
+        };
+        if pull.moved_late_notes.is_empty() {
+            attrs.insert(VAULT_LATE_PROJECTION_ATTR.into(), json!(projection));
+        } else {
+            attrs.insert(
+                VAULT_LATE_MOVE_PROJECTION_ATTR.into(),
+                json!(VaultLateMoveProjection {
+                    projection,
+                    moved_late_notes: pull.moved_late_notes.clone(),
+                }),
+            );
+        }
     }
     if pull.moved_members.is_empty() {
         editor["attrs"]

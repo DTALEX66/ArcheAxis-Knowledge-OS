@@ -1596,12 +1596,26 @@
       },
       "operator_storage_checkpoint": {
         "schema": "aaos.operator-storage-checkpoint/v1",
+        "path": ".project-local/runs/be268a2d33/v3laterenameup/artifacts/portable-storage-post.json",
         "bytes": 836373,
-        "sha256": "4fec7f750ec587a2c0a67dc9d11932b014e6e6138b3d3fcf73262f63a6b48825",
-        "path": ".project-local/runs/be268a2d33/j6-openmaic-quiz-pending-wheel-r1-1203/artifacts/portable-storage-post.json",
+        "sha256": "b63275982cf20086ecbbd6fcf54327abf17cb8d47536277e68b685b45478fb7d",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Reviewed retained installer, predecessor and exact quiz archives, prior Core, physical cold and two-hour idle, rollback and the stopped wheel projection. Review: .project-local/runs/be268a2d33/j6-quiz-wheel-retention-review-1203/artifacts/retention-review.json (dcc963d9d643260e7ba639c584d48fcc3f6006b8a092d4b531ff82fa31ceb5a4).",
-        "measurement_scope": "139666057992 readable bytes across 1397000 files. PARTIAL with unchanged exception sets including 674 measurement errors and 43 layout exceptions. Retained growth 1805753001 bytes and pre-copy projection 2186597501 bytes compared with the previous checkpoint. The same 2 GiB gate is checked by each producer pre, projection and post."
+        "recorded_by": "Reviewed the stopped pre-copy J3 seal, issued J2 package and native rollback, and exact J3 Core and source preservation. Review: .project-local/runs/be268a2d33/j3-late-rename-retention-review-r2-1203/artifacts/retention-review.json (1ab76d28a2e8d8653a28e16fc268923715b030f01d61eda3eab3a2143a810315).",
+        "measurement_scope": "141615278143 readable bytes across 1400768 files. PARTIAL with unchanged exception sets, including 674 measurement errors and 43 layout exceptions. Retained growth 1949220151 bytes and the blocked projection 2191314540 bytes remain recorded against the preceding measurement. The unchanged 2 GiB review gate applies to fresh pre, projection and post measurements."
+      },
+      "late_rename_retention_review_20261203": {
+        "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
+        "review": ".project-local/runs/be268a2d33/j3-late-rename-retention-review-r2-1203/artifacts/retention-review.json",
+        "review_sha256": "1ab76d28a2e8d8653a28e16fc268923715b030f01d61eda3eab3a2143a810315",
+        "prior_fixed_checkpoint": {
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "bytes": 836373,
+          "sha256": "4fec7f750ec587a2c0a67dc9d11932b014e6e6138b3d3fcf73262f63a6b48825",
+          "path": ".project-local/runs/be268a2d33/j6-openmaic-quiz-pending-wheel-r1-1203/artifacts/portable-storage-post.json",
+          "report_schema": "aaos.storage-footprint/v2",
+          "recorded_by": "Reviewed retained installer, predecessor and exact quiz archives, prior Core, physical cold and two-hour idle, rollback and the stopped wheel projection. Review: .project-local/runs/be268a2d33/j6-quiz-wheel-retention-review-1203/artifacts/retention-review.json (dcc963d9d643260e7ba639c584d48fcc3f6006b8a092d4b531ff82fa31ceb5a4).",
+          "measurement_scope": "139666057992 readable bytes across 1397000 files. PARTIAL with unchanged exception sets including 674 measurement errors and 43 layout exceptions. Retained growth 1805753001 bytes and pre-copy projection 2186597501 bytes compared with the previous checkpoint. The same 2 GiB gate is checked by each producer pre, projection and post."
+        }
       },
       "quiz_wheel_retention_review_20261203": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
