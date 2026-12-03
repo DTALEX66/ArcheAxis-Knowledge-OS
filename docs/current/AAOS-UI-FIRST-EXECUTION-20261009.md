@@ -8882,3 +8882,25 @@ V3 整体仍为 `PARTIAL`。已解决固定里程碑跨工作台的实装保存�
 V3 仍为 `PARTIAL`。正式任务批次与语义入口均已运行。真实重排协议、重复扫描页的页级 OCR 状态、余下意图证据、最终实体可靠性、独立真人质量及 Owner 验收待继续闭合。
 
 **J1 重复扫描页实际反例。** 正式 Core `7aba88e9` 将同一 PDF 的两个相同栅格去重为同一个来源，仍保留两个页码与不同识别作业。仅执行第 2 页的 Tesseract 后，第 1 页作业仍排队且无转换结果，第 2 页已成功。独立冷启时，现行列表却把两页都指向第 1 页作业，并带回第 2 页正文。此次只再次读取正式 API，没有重复识别。第一个探针在实际第 2 页识别后错误比较占位文字，原结果和退出码保留。[双页独立冷读反例](../../.project-local/runs/4e1f9a31ab/pdf-same-raster-readback-r2-1203/artifacts/repeated-page-ocr-readback.json)，SHA-256 `057412808b54849b7c2310dcdee033d641b4a180485229d0044b23ac6144f5e7`。
+
+<a id="v3-repeat-pdf-page-ocr-fixed-20261203"></a>
+
+### 2026-12-03 同栅格 PDF 的页级识别回写
+
+**J1／X6。** Core 按 PDF 来源、页码、父任务和派生 OCR 子作业读回，只使用该作业自己的成功转换。相同栅格继续共用原件，页名、作业和正文各自保留。没有可核实的本页作业时，仍能读原图，界面不替选其他任务。API 结构、SQLite 和 OCR Worker 保持兼容。Rust API 3 项、前端定向 19 项和 TypeScript 通过。[Core 定向](../../.project-local/runs/4e1f9a31ab/pdf-repeated-pages-core-check-r1-1203/artifacts/execution.json) · [前端定向](../../.project-local/runs/4e1f9a31ab/pdf-repeated-pages-frontend-check-r2-1203/artifacts/execution.json)。
+
+**正式 Core 冷读。** 对原先已执行第 2 页的隔离库副本只读 API。Core `4eca7915` 读出两页，第 1 页作业仍排队、独立转换为 404、空正文，第 2 页作业成功、转换为 200，固定两行正文只归第 2 页。两个页码与原件关系保持，源库和两个 CAS 原件摘要保持，零新 PDF/OCR 派发。先前探针因继承旧版本二进制的哈希断言，在任何请求前退出，正式 Core 正常关闭，保留原回执。[冷读回执](../../.project-local/runs/be268a2d33/pdf-same-raster-readback-r4-1203/artifacts/repeated-page-ocr-readback.json)，SHA-256 `8df67737e61d7386b8ee9d0162074891c519ffa2248e06f2e7c4889d185139bd`。
+
+**封包。** 源码 `77ef9ce6`，Host `32f81c5e`、Core `4eca7915`、后端清单 `12e37228`。累计 ZIP 28,356,427 字节，SHA-256 `33836cd61b1815cb3e8c4870e294169dbeb8b883d25351c6c7406ae8f2ad9e45`。首轮正式稀疏升级与回退预演通过，封包后测触发 2 GiB 审查。实际审查归因于新工作树、编译与验收材料的累积增长，复用实测 160,336,888,642 可读字节，测量仍为 `PARTIAL`。原材料、门槛与旧回执保留。[容量保留审查](../../.project-local/runs/be268a2d33/pdf-page-specific-retention-r1-1203/artifacts/retention-review.json)。
+
+第二轮按更新的实际复核点重新核对原包成员和已验证回退，使用同卷硬链接沿用相同 ZIP。前测、投影和后测均无新增复核触发。[保留包再资格](../../.project-local/runs/be268a2d33/pdf-page-specific-seal-r2-1203/artifacts/execution.json)，SHA-256 `a5f38ef262247dbec0b1c85c637d68a7fbc5d02ba5ae85d37d36cf7c377a58d5`。
+
+**Windows 实装。** 由正式资料入口打开原 PDF，分别点击第 1 页、第 2 页并回到第 1 页。实际页码、原图和作业均吻合，第 1 页一直排队且无正文，第 2 页保持成功与原两行文字。前后两项作业和 PDF 原字节保持，零新 PDF 或 Tesseract 派发。安装、更新、回退均退出 0，移除 1,090 个新增程序成员，6 个试验文件保留原字节，Sandbox 已退出。[实装验收](../../.project-local/runs/be268a2d33/pdf-repeated-scan-installed-r1-1203/artifacts/qualification.json)，SHA-256 `32e2e816433e1113c4077738f45043bc0513cde4fa0b7def545dd3f743c38165`。
+
+<a id="v3-rerank-classifier-and-intent-followup-20261203"></a>
+
+### 2026-12-03 本地真实重排路线和意图后续对账
+
+**重排运行时。** 受控回环用官方 llama.cpp b12948 Windows CPU 发行件，核对 ZIP SHA-256 和 GitHub SLSA 证明。复用本机既有 Qwen3-Reranker-0.6B Q8_0 分类权重，其双分类头和 yes/no 标签已逐字核对。独立临时进程在 127.0.0.1 对同三条合成文档实际返回 `0.9999548793`、`0.0003287021` 和 `0.0000200639`，顺序与预期一致。进程按探针生命周期回收，模型文件摘要保持。官方接口提供分类分数，和现有 Responses 概率证据不同。产品接线正在独立实施，现有安装候选仍按上一轮向量实测和明确重排降级记账。[独立重排实测](../../.project-local/runs/be268a2d33/qwen3-classifier-loopback-r1-1203/artifacts/rank-compatibility.json)，SHA-256 `5b614602086ec3d1e7a2db022f1f79730c08594068318957eb5c8b8f87ad28fc` · [官方发行](https://github.com/ggml-org/llama.cpp/releases/tag/b12948)。
+
+**剩余 121 项。** 在原 186 意图对账基础上逐项补登记当前去向。36 条是本期必验操作，37 条保留有限承诺及长期原义，23 条可选或长期，19 条走独立平台与方向，5 条外部专业活动保留现有接回，1 条独立真人与 Owner 结果。90 条已补挂明确范围的实测、历史回执或已复现反例，31 条保留现行需求或专门验收入口。索引只证明归属和证据定位，不推定各行已经通过。[121 项追加索引](../../.project-local/artifacts/intent-role-followup-1203/index.json)，SHA-256 `8a339381394a8da07be38c800b29e68098babdd56219aef49378372db908a575`。
