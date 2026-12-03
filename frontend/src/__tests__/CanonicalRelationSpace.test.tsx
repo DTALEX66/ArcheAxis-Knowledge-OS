@@ -108,6 +108,56 @@ it('keeps unregistered edges distinct and declares only the manually added edge 
   expect(body.relation_intent).toEqual({request_id: expect.any(String), declare: [saved[1].id]});
   expect(saved[0].id).toBe('legacy_edge');
 });
+it('previews fixed local materials, reads the stored AI suggestion and adopts only on explicit save', async () => {
+  const call = bridge.call.getMockImplementation()!;
+  const authorization = doc('grant_1',2);
+  authorization.editor_json.attrs.archeaxis_context_grant = {
+    schema:'archeaxis.context-grant/v1', purpose:'关系建议', consumer:'local-machine',
+    operations:['answer'], knowledge_id:'knowledge_1', provenance:[],
+    authorization_basis:'明确授权', expires_at:null, state:'granted',
+  };
+  docs.set('grant_1',authorization);
+  let saved: J | undefined;
+  bridge.call.mockImplementation(async (op: string, p: J) => {
+    if (op==='machine_contexts_list') return {items:[authorization],next_cursor:null};
+    if (op==='knowledge_get') return {knowledge_id:p.id,status:'accepted',head:'目标知识标题',body:'目标知识实际正文'};
+    if (op==='model_configuration_get') return {revision:0};
+    if (op==='machine_answer') {
+      const digest = await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(p.body.client_request_id));
+      const answerId='answer_req_'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+      saved={task_id:answerId,principal:'machine',scope:'runtime.answer',outcome:'unmeasured',model_version:'synthetic-local',conditions:JSON.stringify({relation_proposal:{
+        schema:'archeaxis.relation-proposal/v1',answer_id:answerId,...p.body.relation_proposal,
+        target:{kind:'knowledge',knowledge_id:p.body.knowledge_id},suggestion:{kind:'supports',label:'可复核的建议'},
+        model:'synthetic-local',output_sha256:'d'.repeat(64),
+      }})};
+      return {answer_id:answerId};
+    }
+    if (op==='machine_task_get' && p.task_id===saved?.task_id) return saved;
+    return call(op,p);
+  });
+  render(<CanonicalRelationSpace/>); await open();
+  const summary = screen.getByText('本机 AI 关系建议',{selector:'summary'});
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole('button',{name:'读取已保存的回答授权'}));
+  fireEvent.change(await screen.findByLabelText('目标知识的回答授权'),{target:{value:'grant_1'}});
+  expect(await screen.findByText('目标知识实际正文')).toBeVisible();
+  expect(screen.getByText('body',{selector:'pre'})).toBeVisible();
+  expect(bridge.call.mock.calls.some(([op])=>op==='machine_answer')).toBe(false);
+  fireEvent.click(screen.getByRole('button',{name:'提交所示材料并生成建议'}));
+  const adoption=await screen.findByRole('button',{name:'采用建议并加入草稿'});
+  expect(writes).toHaveLength(0);
+  expect(bridge.call.mock.calls.filter(([op])=>op==='machine_answer')).toHaveLength(1);
+  const body=bridge.call.mock.calls.find(([op])=>op==='machine_answer')![1].body;
+  expect(body.relation_proposal.source).toEqual({document_id:'doc_a',version:1,content_sha256:'a'.repeat(64)});
+  expect(body.relation_proposal.source_text_sha256).toMatch(/^[a-f0-9]{64}$/);
+  fireEvent.click(adoption);
+  expect(writes).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button',{name:'保存关系草稿'}));
+  await screen.findByText('关系已保存并读回核对。');
+  const relation=writes[0].body.editor_json.attrs.archeaxis_relations.relations[0];
+  expect(relation).toMatchObject({kind:'supports',label:'可复核的建议',target:{kind:'knowledge',knowledge_id:'knowledge_1'}});
+  expect(writes[0].body.relation_intent).toMatchObject({declare:[],adopt:[{relation_id:relation.id,answer_id:saved!.task_id}]});
+});
 it('filters the loaded graph and list together without changing pinned references or writing documents', async () => {
   const call = bridge.call.getMockImplementation()!, jump = vi.fn();
   bridge.call.mockImplementation(async (op: string, p: J) => {
