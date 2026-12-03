@@ -57,6 +57,8 @@ OPENMAIC_FILES = {
 }
 OPENMAIC_NODE_MAX_BYTES = 512 * 1024 * 1024
 OPENMAIC_MANIFEST_MAX_BYTES = 16 * 1024 * 1024
+SEMANTIC_CLASSIFIER_DIRECTORY = "runtime/semantic-classifier"
+SEMANTIC_CLASSIFIER_SCHEMA = "archeaxis.semantic-classifier-runtime/v1"
 FAST_LOCAL_WORKER = "workers/machine/worker_machine_fast_local.py"
 FAST_LOCAL_PROFILE_MANIFEST = "fast-local-profile.json"
 FAST_LOCAL_SDK_DIRECTORY = "workers/machine/lmstudio-sdk"
@@ -575,6 +577,39 @@ def fast_local_worker(root: Path, *, python: Path, supplement: Path | None = Non
     return safe_path(resources, FAST_LOCAL_WORKER)
 
 
+def semantic_classifier_registration(root: Path) -> dict | None:
+    """Project the optional installed registration into trusted Core startup input."""
+    try:
+        manifest = safe_path(root, "backend-runtime-manifest.json")
+        with manifest.open("rb") as handle:
+            raw = handle.read(OPENMAIC_MANIFEST_MAX_BYTES + 1)
+        if len(raw) > OPENMAIC_MANIFEST_MAX_BYTES:
+            return None
+        document = json.loads(raw)
+        selected = document.get("semantic_classifier") if isinstance(document, dict) else None
+        if (not isinstance(selected, dict) or set(selected) != {"schema", "runtime_directory", "model"}
+                or selected["schema"] != SEMANTIC_CLASSIFIER_SCHEMA
+                or selected["runtime_directory"] != SEMANTIC_CLASSIFIER_DIRECTORY):
+            return None
+        model = selected["model"]
+        if (not isinstance(model, dict) or set(model) != {"path", "bytes", "sha256"}
+                or not isinstance(model["path"], str) or not Path(model["path"]).is_absolute()
+                or Path(model["path"]).suffix.lower() != ".gguf"
+                or type(model["bytes"]) is not int or model["bytes"] <= 0
+                or not isinstance(model["sha256"], str) or not re.fullmatch(r"[a-f0-9]{64}", model["sha256"])):
+            return None
+        runtime = safe_path(root, SEMANTIC_CLASSIFIER_DIRECTORY)
+        path = safe_path(root, model["path"])
+        if (not runtime.is_dir() or not path.is_file() or path.stat().st_size != model["bytes"]
+                or not (runtime / "llama-server.exe").is_file()):
+            return None
+        # The Core checks the official executable, dependency closure, and model
+        # content pins before use. Optional failure does not block local startup.
+        return {"runtime_directory": str(runtime), "model": str(path)}
+    except (LaunchFailure, OSError, ValueError):
+        return None
+
+
 def start(
     data_root: Path, port: int, *, workspace_name: str = "workspace.sqlite",
     backend_root: Path | None = None, machine_worker: Path | None = None,
@@ -642,6 +677,9 @@ def start(
         launch["document_check_config"] = check_config
     if check_error is not None:
         launch["document_check_config_error"] = check_error
+    semantic_classifier = semantic_classifier_registration(root)
+    if semantic_classifier is not None:
+        launch["semantic_classifier"] = semantic_classifier
     child = subprocess.Popen(
         [str(core), str(workspace), str(port)],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
