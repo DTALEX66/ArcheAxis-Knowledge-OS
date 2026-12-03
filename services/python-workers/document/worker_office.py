@@ -520,6 +520,7 @@ def _pptx_text(path: Path) -> dict:
     chart_count = 0
     charts_with_values = 0
     charts_without_values = 0
+    slides_without_notes_body = 0
     for index, slide_id in enumerate(slide_ids, start=1):
         slide = presentation.part.related_slide(slide_id.rId)
         for shape in slide.shapes:
@@ -536,7 +537,11 @@ def _pptx_text(path: Path) -> dict:
                 charts_without_values += 1
             text_parts.append(chart)
         if slide.has_notes_slide:
-            notes = slide.notes_slide.notes_text_frame.text.strip()
+            notes_frame = slide.notes_slide.notes_text_frame
+            if notes_frame is None:
+                slides_without_notes_body += 1
+                continue
+            notes = notes_frame.text.strip()
             if notes:
                 text_parts.append({"kind": "slide_notes", "index": index, "text": notes, "path": [f"slide-{index}", "notes", "slide_notes"]})
     if not text_parts:
@@ -551,6 +556,24 @@ def _pptx_text(path: Path) -> dict:
         structure.append({**{key: value for key, value in part.items() if key not in ("index", "text")},
                           "char_start": start, "char_end": start + len(part["text"])})
         offset = start + len(part["text"])
+    loss_params = {
+        "slides": len(slide_ids),
+        "images": image_count,
+        "charts": chart_count,
+        "charts_with_cached_values": charts_with_values,
+        "charts_without_cached_values": charts_without_values,
+        "chart_data_source": "cached values stored in the chart part",
+        "engine": "python-pptx",
+    }
+    loss_note = (
+        "slide order preserved; chart data is the file's own cached categories and "
+        "values, never recomputed, and a series that only references a live spreadsheet is "
+        "named as carrying no cached values; image labels refer to shape descriptions or package "
+        "members; linked image bytes are not fetched; slide-image OCR and chart rendering are separate lanes"
+    )
+    if slides_without_notes_body:
+        loss_params["slides_without_notes_body"] = slides_without_notes_body
+        loss_note += "; notes pages without a body placeholder remain in the original"
     return {
         "format": "pptx",
         "text": projection,
@@ -558,19 +581,8 @@ def _pptx_text(path: Path) -> dict:
         "loss_receipt": {
             "engine": ENGINE,
             "engine_version": ENGINE_VERSION,
-            "params": {
-                "slides": len(slide_ids),
-                "images": image_count,
-                "charts": chart_count,
-                "charts_with_cached_values": charts_with_values,
-                "charts_without_cached_values": charts_without_values,
-                "chart_data_source": "cached values stored in the chart part",
-                "engine": "python-pptx",
-            },
-            "loss_note": "slide order preserved; chart data is the file's own cached categories and "
-            "values, never recomputed, and a series that only references a live spreadsheet is "
-            "named as carrying no cached values; image labels refer to shape descriptions or package "
-            "members; linked image bytes are not fetched; slide-image OCR and chart rendering are separate lanes",
+            "params": loss_params,
+            "loss_note": loss_note,
         },
     }
 

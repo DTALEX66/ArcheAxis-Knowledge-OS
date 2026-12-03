@@ -77,6 +77,37 @@ class PptxChartDataTests(unittest.TestCase):
     def _tmp(self):
         return tempfile.TemporaryDirectory(dir=os.environ["ARCHEAXIS_RUN_ROOT"])
 
+    def test_notes_page_without_body_keeps_other_slide_content(self):
+        from pptx import Presentation
+
+        presentation = Presentation()
+        for text in ("Slide with speaker notes", "Slide with a custom notes layout"):
+            slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+            slide.shapes.add_textbox(0, 0, 400000, 200000).text_frame.text = text
+        first, second = presentation.slides
+        first.notes_slide.notes_text_frame.text = "Keep this speaker note"
+        placeholder = second.notes_slide.notes_placeholder
+        placeholder.element.getparent().remove(placeholder.element)
+        with self._tmp() as box:
+            path = Path(box) / "notes-layout.pptx"
+            presentation.save(path)
+            reopened = Presentation(path)
+            self.assertTrue(reopened.slides[1].has_notes_slide)
+            self.assertIsNone(reopened.slides[1].notes_slide.notes_text_frame)
+            original = path.read_bytes()
+
+            out = self.worker.extract(str(path))
+
+            self.assertEqual(out["text"].splitlines(), [
+                "Slide with speaker notes", "Keep this speaker note", "Slide with a custom notes layout",
+            ])
+            [note] = [row for row in out["structure"] if row["kind"] == "slide_notes"]
+            self.assertEqual(note["path"], ["slide-1", "notes", "slide_notes"])
+            self.assertEqual(out["text"][note["char_start"]:note["char_end"]], "Keep this speaker note")
+            self.assertEqual(out["loss_receipt"]["params"]["slides_without_notes_body"], 1)
+            self.assertIn("notes pages without a body placeholder", out["loss_receipt"]["loss_note"])
+            self.assertEqual(path.read_bytes(), original)
+
     def test_picture_only_slides_keep_shape_and_original_image_identity(self):
         with self._tmp() as box:
             path = Path(box) / "pictures.pptx"
