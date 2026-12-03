@@ -58,6 +58,10 @@ def test_the_allowlist_names_values_not_whole_source_trees() -> None:
             assert entry["regexTarget"] == "secret"
             assert entry["regexes"] == [r"^vi\.Close(?:Paren|Square|Curly)=$"]
             continue
+        if paths == [r"^tests/test_axr060_completion_audit\.py$"]:
+            assert entry["regexTarget"] == "secret"
+            assert entry["regexes"] == [r"^2bff3fbf434a9b6514fc882f7e4bc36ade355bcf$"]
+            continue
         assert paths == [r"^scripts/ingest/apple_notes_exchange\.py$"]
         assert entry["regexTarget"] == "line"
         assert entry["regexes"] == [

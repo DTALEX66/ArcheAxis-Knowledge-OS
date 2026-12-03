@@ -26,6 +26,14 @@ paths = ['''^services/learning-providers/openmaic/vendor/pptx-dom-25\.0\.1/dom-h
 regexes = ['''^vi\.Close(?:Paren|Square|Curly)=$''']
 
 [[allowlists]]
+description = "Exact public upstream commit recorded by the AXR060 provenance test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = ['''^tests/test_axr060_completion_audit\.py$''']
+regexes = ['''^2bff3fbf434a9b6514fc882f7e4bc36ade355bcf$''']
+
+[[allowlists]]
 description = "deliberately fake credentials in the test fixtures"
 regexTarget = "match"
 regexes = [
