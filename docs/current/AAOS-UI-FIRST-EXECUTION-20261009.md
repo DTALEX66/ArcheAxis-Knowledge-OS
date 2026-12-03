@@ -8668,3 +8668,17 @@ V3 整体仍为 `PARTIAL`。两小时实体证据仍绑定上一候选，独立�
 **同包验证。** 两项业务共用一次断网 Windows 安装、累计更新和官方回退。候选为 Host `d8839037`、后端清单 `09212239`、Core `0201fffc`。安装、更新、业务、回退均退出 0，撤去 1,090 个新程序成员，22 个试验文件字节一致，Sandbox 已退出。前端 17 项、生产类型检查及构建通过。源码冻结的合并 Rust 门禁 7 项通过，百分号修复后重跑受影响的 6 项关系测试通过，Obsidian Python 53 项通过。本轮只重建了受最后修复影响的 Core，复核前端和宿主输入字节沿用已验构建。ZIP 28,138,293 B，SHA-256 `880870c24fd86f94e62c2116ad241feeb712a62ffe216682ee6121e2b2965174`。[封包](../../.project-local/runs/be268a2d33/v3latereviewup/artifacts/package.json) · [断网安装及回退](../../.project-local/runs/be268a2d33/j5-deeptutor-pinned-review-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `900e81db44ed87e3ebeb6894b350c191481b6903ad8c3498a8aaa2120da9e311`。
 
 V3 整体仍为 `PARTIAL`。实体 60 Hz 与两小时证据各绑定先前实测候选。最新候选冷启、长稳及 Core 意外退出后的同窗恢复可合并执行，待最终候选锁定后取证。独立质量和 Owner 验收待完成。
+
+<a id="v3-dormant-vault-refresh-20261203"></a>
+
+### 2026-12-03 后增 Vault 目标自动补链
+
+**J3／X6。** 后增笔记可补建正文未变的旧笔记中已记录的缺失 Wiki 链接。适配器用既有游标中的 Core 缺失报告定位引用，并提交新笔记的固定来源见证。Core 按原引用的目标、位置和编辑内容核对，只补建本轮确实解析的关系。固定关系、人工关系和历史版本保留原身份。重复执行、目标歧义或仍缺标题时不创建版本。旧游标没有缺失报告时，可从字节仍等于初次导入原件的笔记补取报告。旧版已改过正文且没有留下缺失报告的笔记，以及后增笔记改名的关系投影，仍待覆盖。
+
+**本地与 Release Core。** Rust 关系测试 6 项、Obsidian Python 测试 53 项通过。真实 Release Core、两次独立启动及现行适配器验证原始回执、已修改并留存报告的笔记，以及从旧游标恢复报告的笔记。误匹配和缺失区段保持原版本。移除后仍可读历史，后续正文编辑按绑定退役原生成关系。七个导出文件逐字节一致。[Release 回执](../../.project-local/runs/be268a2d33/j3-vault-dormant-actual-release-r1-1203/artifacts/dormant-wikilink-refresh.json)。
+
+**X2 前序直更。** 从 `d75bf22d / 5d687d6e / 16df5c15` 至 `d8839037 / 09212239 / 0201fffc` 的官方离线直更及逆向回退均退出 0。隔离程序树和试验数据见证文件逐字节核对，外层 `LOCAL_PASS` 且源码一致。ZIP 13,416,555 B，SHA-256 `2950e73cdce0c3aaa3705c24219d9eb25b2cabc2ac7818e3d1f53a5444e9afb5`。[直更回执](../../.project-local/runs/be268a2d33/v3latereview-direct-up-1203/artifacts/direct-update.json)。
+
+**断网实装。** 同一累计候选 `d8839037 / 6506cdfa / eac6e9ba` 安装、更新、补链业务及回退均退出 0。三份引用自动补链，一份误筛选未产生版本，七份 Vault 回送逐字节核对。回退撤去 1,090 个新增程序成员，21 个隔离试验文件保持逐字节一致，Sandbox 已退出。首轮试验的隔离 Python 无法按模块名找到相邻夹具，安装及回退仍成功。修正夹具路径后以同一封存 ZIP 通过，产品字节保持一致。ZIP 28,153,320 B，SHA-256 `447ce0799fe05507289758fcdbfa97622c1d19ca202e35a9e71a8163993a858c`。[封包](../../.project-local/runs/be268a2d33/v3dormantvaultup/artifacts/package.json) · [安装及回退](../../.project-local/runs/be268a2d33/j3-obsidian-dormant-wsb-r2-1203/artifacts/qualification.json)，SHA-256 `aa97b40468a402187eb60004894440a885611ed28336f3f6f043a3fad55b5577`。
+
+V3 整体仍为 `PARTIAL`。已存研究结论连同支持、反证和未决来源进入知识候选仍缺固定版本交接。最终冻结候选的实体冷启、两小时长稳和 Core 同窗恢复待取证。独立质量与 Owner 验收待完成。

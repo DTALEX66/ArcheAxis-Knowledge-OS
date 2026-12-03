@@ -18,6 +18,7 @@ const MAX_MOVED_MEMBERS: usize = 256;
 const MAX_LATE_NOTES: usize = 256;
 const VAULT_LATE_PROJECTION_ATTR: &str = "archeaxis_obsidian_late_note_projection";
 const VAULT_LATE_PROJECTION_SCHEMA: &str = "archeaxis.obsidian-late-note-projection/v1";
+const VAULT_REFRESHED_RELATIONS_ATTR: &str = "archeaxis_obsidian_refreshed_relations";
 const VAULT_PATH_PROJECTION_ATTR: &str = "archeaxis_obsidian_vault_path_projection";
 const HEADING_SECTIONS_ATTR: &str = "archeaxis_obsidian_heading_sections";
 const HEADING_SECTIONS_SCHEMA: &str = "archeaxis.obsidian-heading-sections/v1";
@@ -109,6 +110,24 @@ pub struct VaultPull {
     pub moved_members: Vec<VaultMove>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub late_notes: Vec<VaultLateNote>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_missing_links: Option<VaultMissingLinkRefresh>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct VaultMissingLinkRefresh {
+    pub links: BTreeMap<usize, String>,
+    pub added_documents: BTreeSet<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct RefreshedVaultRelation {
+    ordinal: usize,
+    source_id: String,
+    source_revision: String,
+    relation: Value,
 }
 
 /// A note added after the original immutable directory manifest. Its original
@@ -1210,6 +1229,180 @@ fn original_generated_relation(stored: &Value, generated: &ProjectedVaultRelatio
             })
 }
 
+fn refreshed_vault_relations(
+    attrs: &Value,
+    owner: &VaultMemberKey,
+    batch: &str,
+) -> Result<Vec<RefreshedVaultRelation>, Error> {
+    let Some(value) = attrs.get(VAULT_REFRESHED_RELATIONS_ATTR) else {
+        return Ok(Vec::new());
+    };
+    let bindings: Vec<RefreshedVaultRelation> = serde_json::from_value(value.clone())
+        .map_err(|_| Error::Invalid("saved Vault refreshed relations are invalid"))?;
+    if bindings.len() > 256
+        || bindings.iter().any(|row| {
+            row.ordinal >= 256
+                || row.relation["id"]
+                    != owner.relation_id(batch, &row.source_id, &row.source_revision, row.ordinal)
+        })
+    {
+        return Err(Error::Invalid(
+            "saved Vault refreshed relation identities are invalid",
+        ));
+    }
+    Ok(bindings)
+}
+
+struct VaultPullProjection {
+    editor: Option<Value>,
+    reports: Vec<Value>,
+    status: &'static str,
+    added: usize,
+    removed: usize,
+}
+
+fn refresh_vault_links(
+    mut index: VaultIndex<'_>,
+    current: &Value,
+    input: &Apply,
+    pull: &VaultPull,
+    bytes: &[u8],
+    refresh: &VaultMissingLinkRefresh,
+) -> Result<VaultPullProjection, Error> {
+    let mut editor = current["editor_json"].clone();
+    let attrs = &editor["attrs"];
+    let synchronized = &attrs["obsidian_sync_source"];
+    let source = synchronized["source_id"]
+        .as_str()
+        .unwrap_or(&input.source_id);
+    let revision = synchronized["sha256"]
+        .as_str()
+        .unwrap_or(&input.source_revision);
+    if revision != pull.source_revision
+        || editor["content"] != pull.editor_json["content"]
+        || refresh.links.is_empty()
+        || refresh.links.len() > 256
+        || refresh
+            .links
+            .iter()
+            .any(|(index, target)| *index >= 256 || target.len() > 1024)
+        || refresh.added_documents.is_empty()
+        || refresh
+            .added_documents
+            .iter()
+            .any(|id| !index.late.contains_key(id))
+    {
+        return Err(Error::Invalid(
+            "Vault link refresh does not match its unchanged source or new targets",
+        ));
+    }
+    let (projected, mut reports, status) =
+        index.project(source, revision, bytes, Some(&pull.visible_ordinals))?;
+    reports.retain(|row| {
+        row["ordinal"].as_u64().is_some_and(|ordinal| {
+            refresh
+                .links
+                .get(&(ordinal as usize))
+                .is_some_and(|target| row["target"] == *target)
+        })
+    });
+    let mut relations = attrs["archeaxis_relations"]["relations"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut owned = refreshed_vault_relations(attrs, index.owner, index.batch)?;
+    owned.retain(|entry| relations.contains(&entry.relation));
+    let mut sections = heading_sections(attrs)?;
+    let mut added = 0;
+    for report in &mut reports {
+        let Some(ProjectedVaultRelation {
+            value,
+            heading_section,
+            ..
+        }) = projected
+            .iter()
+            .find(|row| row.value["id"] == report["relation_id"])
+        else {
+            continue;
+        };
+        let target = value["target"]["document_id"].as_str();
+        let reason = if !report["target_ordinal"].is_null()
+            || !target.is_some_and(|id| refresh.added_documents.contains(id))
+        {
+            Some("target_not_newly_connected")
+        } else if relations.contains(value) {
+            continue; // A previous refresh may have committed before its receipt arrived.
+        } else if relations.len() == 256 {
+            Some("combined_relation_budget_exceeded")
+        } else if relations
+            .iter()
+            .any(|existing| existing["id"] == value["id"])
+        {
+            Some("relation_identity_conflict")
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
+            report["status"] = json!("unresolved");
+            report["reason"] = json!(reason);
+            report["relation_id"] = Value::Null;
+            continue;
+        }
+        if let Some(target) = heading_section {
+            sections.insert(value["id"].as_str().unwrap().to_owned(), target.clone());
+        }
+        relations.push(value.clone());
+        owned.push(RefreshedVaultRelation {
+            ordinal: report["ordinal"].as_u64().unwrap() as usize,
+            source_id: source.to_owned(),
+            source_revision: revision.to_owned(),
+            relation: value.clone(),
+        });
+        added += 1;
+    }
+    if added > 0 {
+        editor["attrs"]["archeaxis_relations"] =
+            json!({"schema":"archeaxis.relations/v1","relations":relations});
+        set_heading_sections(editor["attrs"].as_object_mut().unwrap(), sections);
+        editor["attrs"][VAULT_REFRESHED_RELATIONS_ATTR] = json!(owned);
+    }
+    Ok(VaultPullProjection {
+        editor: (added > 0).then_some(editor),
+        reports,
+        status,
+        added,
+        removed: 0,
+    })
+}
+
+fn finish_vault_pull(
+    tx: &rusqlite::Transaction<'_>,
+    batch: &str,
+    owner: &VaultMemberKey,
+    input: &Apply,
+    pull: &VaultPull,
+    path: &str,
+    projection: VaultPullProjection,
+) -> Result<Value, Error> {
+    if let Some(editor) = projection.editor {
+        document::save_tx(
+            tx,
+            &input.document_id,
+            input.expected_version,
+            editor,
+            Some(pull.revision_basis.clone()),
+        )?;
+    }
+    let saved = document::read(tx, &input.document_id, None)?;
+    Ok(
+        json!({"schema":"archeaxis.ingest-relations/v1","workspace_id":input.workspace_id,"restore_epoch":input.restore_epoch,
+        "batch_id":batch,"ordinal":owner.ordinal(),"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
+        "source_revision":pull.source_revision,"relative_path":path,"document":saved,"added_relations":projection.added,
+        "removed_relations":projection.removed,"updated_relations":0,"projection_status":projection.status,"links":projection.reports,
+        "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks_or_plain_atx_heading_sections","unverified_heading_sections_are_unresolved","no_worker_conversion_or_knowledge_admission"]}),
+    )
+}
+
 fn save_vault_pull(
     tx: &rusqlite::Transaction<'_>,
     batch: &str,
@@ -1268,6 +1461,18 @@ fn save_vault_pull(
         &pull.source_id,
         &pull.source_revision,
     )?;
+    if let Some(refresh) = &pull.refresh_missing_links {
+        let index = VaultIndex::new(
+            tx,
+            batch,
+            &owner,
+            &current_path,
+            current_paths,
+            current_late,
+        );
+        let projection = refresh_vault_links(index, current, input, pull, &bytes, refresh)?;
+        return finish_vault_pull(tx, batch, &owner, input, pull, &current_path, projection);
+    }
     let mut index = VaultIndex::new(
         tx,
         batch,
@@ -1407,11 +1612,15 @@ fn save_vault_pull(
         .cloned()
         .unwrap_or_default();
     let mut sections = heading_sections(old_attrs)?;
+    let refreshed = refreshed_vault_relations(old_attrs, &owner, batch)?;
     let mut removed = 0;
     relations.retain(|stored| {
         let superseded = owned
             .iter()
-            .any(|generated| original_generated_relation(stored, generated));
+            .any(|generated| original_generated_relation(stored, generated))
+            || refreshed
+                .iter()
+                .any(|entry| matching_generated_relation(stored, &entry.relation));
         removed += usize::from(superseded);
         !superseded
     });
@@ -1466,6 +1675,10 @@ fn save_vault_pull(
         added += 1;
     }
     let mut editor = pull.editor_json.clone();
+    editor["attrs"]
+        .as_object_mut()
+        .unwrap()
+        .remove(VAULT_REFRESHED_RELATIONS_ATTR);
     editor["attrs"]["archeaxis_relations"] =
         json!({"schema":"archeaxis.relations/v1","relations":relations});
     set_heading_sections(editor["attrs"].as_object_mut().unwrap(), sections);
@@ -1498,20 +1711,20 @@ fn save_vault_pull(
             moved_members: pull.moved_members.clone(),
         });
     }
-    document::save_tx(
+    finish_vault_pull(
         tx,
-        &input.document_id,
-        input.expected_version,
-        editor,
-        Some(pull.revision_basis.clone()),
-    )?;
-    let saved = document::read(tx, &input.document_id, None)?;
-    Ok(
-        json!({"schema":"archeaxis.ingest-relations/v1","workspace_id":input.workspace_id,"restore_epoch":input.restore_epoch,
-        "batch_id":batch,"ordinal":owner.ordinal(),"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
-        "source_revision":pull.source_revision,"relative_path":current_path,"document":saved,"added_relations":added,
-        "removed_relations":removed,"updated_relations":0,"projection_status":projection_status,"links":reports,
-        "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks_or_plain_atx_heading_sections","unverified_heading_sections_are_unresolved","no_worker_conversion_or_knowledge_admission"]}),
+        batch,
+        &owner,
+        input,
+        pull,
+        &current_path,
+        VaultPullProjection {
+            editor: Some(editor),
+            reports,
+            status: projection_status,
+            added,
+            removed,
+        },
     )
 }
 

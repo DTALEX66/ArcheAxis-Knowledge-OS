@@ -180,6 +180,8 @@ def initial_state(call, receipt, identity):
                    "doc": item["document_id"], "version": item["version"]}
             if "move_proof" in item:
                 row["move_proof"] = item["move_proof"]
+            if "unresolved_wikilinks" in item:
+                row["unresolved_wikilinks"] = item["unresolved_wikilinks"]
             if row["doc"] and not item["document_sha256"]:
                 raise ValueError(f"exported document digest is missing for {name}")
             verified_baseline(call, name, row, item["document_sha256"])
@@ -292,8 +294,38 @@ def updated_editor(editor, text, raw_source):
     return {**editor, "attrs": attrs, "content": [*before, *middle, *reversed(after)]}
 
 
-def save_external(call, row, name, data, blob, doc, connection, link_members, property_types=None):
-    editor = updated_editor(doc["editor_json"], data.decode("utf-8-sig"), blob)
+def remember_missing_wikilinks(row, revision, links):
+    row["unresolved_wikilinks"] = {"revision": revision, "links": [
+        {"ordinal": link["ordinal"], "target": link["target"]} for link in links
+        if link.get("syntax") == "wiki" and link.get("reason") == "missing_target"
+    ]}
+
+
+def discover_original_missing_wikilinks(call, row, name, doc, connection, link_members):
+    workspace, restore_epoch, _ = connection
+    route, visible, _, _, _ = link_members()
+    original = visible.get(name)
+    if not original or original["relative_path"] != name or row["origin"] != {
+        "source_id": original["source_id"], "sha256": original["source_revision"],
+    }:
+        return
+    # Without target bindings this existing Core route reports its exact
+    # original parse and has no eligible relationship to write.
+    projection = call("POST", route + f"/members/{original['ordinal']}/relations", {
+        "workspace_id": workspace, "restore_epoch": restore_epoch,
+        "document_id": row["doc"], "expected_version": doc["version"], "content_sha256": doc["content_sha256"],
+        "source_id": original["source_id"], "source_revision": original["source_revision"], "targets": [],
+    })
+    remember_missing_wikilinks(row, original["source_revision"], projection["links"])
+
+
+def save_external(call, row, name, data, blob, doc, connection, link_members, property_types=None,
+                  refresh=None):
+    if refresh:
+        existing = doc["editor_json"]
+        editor = {**existing, "attrs": {**existing["attrs"], "obsidian_sync_source": blob}}
+    else:
+        editor = updated_editor(doc["editor_json"], data.decode("utf-8-sig"), blob)
     if property_types is not None:
         editor = editor_with_property_types(editor, property_types)
     bundle = editor["attrs"].get("archeaxis_relations", {"schema": "archeaxis.relations/v1", "relations": []})
@@ -328,13 +360,16 @@ def save_external(call, row, name, data, blob, doc, connection, link_members, pr
                                "editor_json": editor, "revision_basis": basis,
                                "visible_ordinals": sorted(value["ordinal"] for value in members.values()),
                                **({"late_notes": list(late.values())} if late else {}),
-                               **({"moved_members": moved} if moved else {})},
+                               **({"moved_members": moved} if moved else {}),
+                               **({"refresh_missing_links": refresh} if refresh else {})},
             })
             projection = {"links": result["links"]}
             for key in ("removed_relations", "loss", "projection_status"):
                 if key in result:
                     projection[key] = result[key]
             return result["document"]["version"], {"link_projection": projection}
+    if refresh:
+        return doc["version"], {}
     saved = call("PUT", vault.DOCUMENTS + "/" + quote(row["doc"], safe="") + "/draft", {
         "expected_version": doc["version"], "editor_json": editor, "revision_basis": basis})
     if unproved_late_move:
@@ -631,6 +666,12 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
             actions.append({"action": "recovered_file_write", **finish_write(call, root, directory, batch)})
         disk, roles, excluded, skipped = inventory(call, root)
         files = state["files"]
+        if receipt and receipt.get("schema") == "archeaxis.vault-exchange/v1":
+            for name, reports in receipt.get("original_links", {}).items():
+                row = files.get(name)
+                if (row and "unresolved_wikilinks" not in row and row["origin"]
+                        and row["doc"] == receipt["documents"].get(name) and row["common"] == row["origin"]["sha256"]):
+                    remember_missing_wikilinks(row, row["common"], reports)
         if set(resolutions) - state["conflicts"].keys() - previous_types.keys():
             raise ValueError("only a previously reported conflict can be resolved")
         bind_moves(files, disk, excluded, actions)
@@ -648,6 +689,11 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                            "document_id": files[name]["doc"]}
             actions.append(added[name])
         relation_manifest = None
+        pending_links = set(state.get("pending_late_link_targets", ()))
+        pending_links.update(name for name in added if files[name].get("late_note_path") == name)
+        pending_links.intersection_update(disk)
+        if pending_links:
+            state["pending_late_link_targets"] = sorted(pending_links)
 
         def link_members():
             nonlocal relation_manifest
@@ -702,6 +748,12 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
         if not state.get("late_note_index_checked") and (not fresh or receipt.get("schema") == EXPORT_SCHEMA):
             link_members()
         state["late_note_index_checked"] = True
+
+        # This is only a candidate filter. The Core checks the parsed ordinal,
+        # target text, namespace and immutable source before adding any edge.
+        new_names = {key for name in pending_links for key in
+                     (PurePosixPath(name).stem.casefold(), PurePosixPath(name).name.casefold())}
+        needs_link_retry = False
 
         attached = {row["doc"] for row in files.values() if row["doc"]}
         for name, doc_id in additions.items():
@@ -763,8 +815,10 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                     actions.append({"action": "intervening_file_change", **change})
             else:
                 actions.append({"path": name, "action": action, **change})
-            if action == "pulled" and change.get("link_projection") and row.get("late_note_path") == name:
-                row["late_note_indexed"] = True
+            if action == "pulled" and change.get("link_projection"):
+                remember_missing_wikilinks(row, external, change["link_projection"]["links"])
+                if row.get("late_note_path") == name:
+                    row["late_note_indexed"] = True
             if (action == "unchanged" and external is not None and row.get("late_note_path") == name
                     and not row.get("late_note_indexed") and resolution is None):
                 raw = observed_bytes(path, external)
@@ -789,11 +843,73 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                         continue
                     if projected:
                         row.update(blob=blob, version=changed_version, late_note_indexed=True)
+                        remember_missing_wikilinks(row, external, projected["link_projection"]["links"])
                         record = {"version": changed_version, **projected}
                         if name in added:
                             added[name].update(record)
                         else:
                             actions.append({"path": name, "action": "indexed_late_note", "document_id": doc_id, **record})
+            if (action == "unchanged" and name not in added and doc_id and external and new_names
+                    and resolution is None and name not in state["conflicts"]):
+                saved = row.get("unresolved_wikilinks", {})
+                if not saved and row["origin"] and row["origin"]["sha256"] == external:
+                    raw = observed_bytes(path, external)
+                    if raw is not None and len(raw) <= vault.RELATION_NOTE_BYTES:
+                        # Older cursors have no Core reports. A literal name match only
+                        # decides whether to request the original parse, never what to link.
+                        literal = raw.decode("utf-8-sig", errors="replace").casefold()
+                        if "[[" in literal and any(key in literal for key in new_names):
+                            doc = call("GET", vault.DOCUMENTS + "/" + quote(doc_id, safe=""))
+                            if doc["version"] != row["version"]:
+                                retry.append(name)
+                                needs_link_retry = True
+                                continue
+                            try:
+                                discover_original_missing_wikilinks(call, row, name, doc, connection, link_members)
+                            except vault.CoreError as exc:
+                                if exc.status == 409:
+                                    retry.append(name)
+                                    needs_link_retry = True
+                                    continue
+                                if exc.status != 400 or "budget" not in str(exc):
+                                    raise
+                            saved = row.get("unresolved_wikilinks", {})
+                interested = {str(link["ordinal"]): link["target"] for link in saved.get("links", ())
+                              if PurePosixPath(link["target"]).name.casefold() in new_names}
+                if saved.get("revision") == external and interested:
+                    _, _, _, unproved, late = link_members()
+                    fresh_targets = sorted(late[target]["document_id"] for target in pending_links if target in late and target != name)
+                    if fresh_targets and name not in unproved:
+                        raw = observed_bytes(path, external)
+                        if raw is None:
+                            retry.append(name)
+                            needs_link_retry = True
+                            continue
+                        doc = call("GET", vault.DOCUMENTS + "/" + quote(doc_id, safe=""))
+                        if doc["version"] != row["version"]:
+                            retry.append(name)
+                            needs_link_retry = True
+                            continue
+                        blob = source(call, batch, name, raw)
+                        try:
+                            refreshed_version, projected = save_external(
+                                call, row, name, raw, blob, doc, connection, link_members,
+                                refresh={"links": interested, "added_documents": fresh_targets})
+                        except vault.CoreError as exc:
+                            if exc.status != 409:
+                                raise
+                            retry.append(name)
+                            needs_link_retry = True
+                            continue
+                        if projected:
+                            resolved = {link["ordinal"] for link in projected["link_projection"]["links"]
+                                        if link.get("status") == "resolved_reference"}
+                            saved["links"] = [link for link in saved["links"] if link["ordinal"] not in resolved]
+                        if refreshed_version != row["version"]:
+                            row["version"] = refreshed_version
+                            unchanged -= 1
+                            actions.append({"path": name, "action": "refreshed_wikilinks", "document_id": doc_id,
+                                            "version": refreshed_version, **projected})
             if action in {"conflict", "retry"}:
                 if name in previous_types:
                     type_conflicts[name] = previous_types[name]
@@ -817,6 +933,8 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
         state["conflicts"] = conflicts
         if track_types:
             state["property_type_conflicts"] = type_conflicts
+        if not needs_link_retry:
+            state.pop("pending_late_link_targets", None)
         write_json(cursor, state)
         return {"schema": "archeaxis.vault-sync-result/v1", "cursor": str(cursor), "batch_id": batch,
                 "actions": actions, "unchanged": unchanged, "conflicts": conflicts,
@@ -872,6 +990,7 @@ def export_synced(call, cursor, output, after_restore=False):
                 stream.write(raw)
             saved.append({"path": name, "sha256": vault.digest(raw), "document_id": row["doc"], "version": version,
                           "document_sha256": document_sha, "origin": row["origin"], "blob": row["blob"],
+                          **({"unresolved_wikilinks": row["unresolved_wikilinks"]} if "unresolved_wikilinks" in row else {}),
                           **({"move_proof": row["move_proof"]} if "move_proof" in row else {})})
         registry = vault._write_exported_property_types(folder, property_types)
         folder.rename(output)

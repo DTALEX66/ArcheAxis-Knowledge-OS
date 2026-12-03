@@ -23,7 +23,7 @@ async fn connected_vault_late_note_uses_verified_identity_and_fixed_backlinks() 
             "members":[{"ordinal":0,"relative_path":name,"byte_length":body.len(),"disposition":"pending"}]
         })
     };
-    let original_text = "An existing note.";
+    let original_text = "An existing note with [[Z-late]].";
     assert_eq!(
         call(
             &app,
@@ -113,9 +113,77 @@ async fn connected_vault_late_note_uses_verified_identity_and_fixed_backlinks() 
     assert_eq!(late_saved["document"]["version"], 2);
     assert_eq!(call(&app, "PUT", &late_route, link_back).await.0, 409);
 
-    let first_edit = "[[Z-late]]";
+    let manual = json!({"id":"manual-fixed-witness","kind":"supports","label":"Author's link",
+        "target":{"kind":"document","document_id":percent_doc["document_id"],"version":1,"block_id":null}});
+    let mut edited = first_doc["editor_json"].clone();
+    edited["attrs"]["archeaxis_relations"] =
+        json!({"schema":"archeaxis.relations/v1","relations":[manual]});
+    let (status, first_prior) = call(
+        &app,
+        "PUT",
+        &format!("/api/v1/documents/{first_id}/draft"),
+        json!({"expected_version":first_doc["version"],"editor_json":edited}),
+    )
+    .await;
+    assert_eq!(status, 200, "{first_prior}");
+    let same_source = source(first, original_text).await;
+    let refresh = |doc: &Value| {
+        let mut request = pull(first, original_text, doc, &original, &same_source);
+        request["vault_pull"]["editor_json"]["content"] = doc["editor_json"]["content"].clone();
+        request["vault_pull"]["refresh_missing_links"] =
+            json!({"links":{"0":"Z-late"},"added_documents":[late_id]});
+        request
+    };
+    let mut wrong_target = refresh(&first_prior);
+    wrong_target["vault_pull"]["refresh_missing_links"]["added_documents"] =
+        json!([percent_doc["document_id"]]);
+    let (status, noop) = call(&app, "PUT", &first_route, wrong_target).await;
+    assert_eq!(status, 200, "{noop}");
+    assert_eq!(noop["links"][0]["reason"], "target_not_newly_connected");
+    assert_eq!(noop["document"], first_prior);
+    let mut wrong_body = refresh(&first_prior);
+    wrong_body["vault_pull"]["editor_json"]["content"][0]["content"][0]["text"] =
+        json!("Forged body");
+    assert_eq!(call(&app, "PUT", &first_route, wrong_body).await.0, 400);
+    let duplicate_path = "other/Z-late.md";
+    let duplicate_source = source(duplicate_path, "Another late note.").await;
+    let duplicate_doc = note(duplicate_path, "Another late note.", &duplicate_source).await;
+    let mut ambiguous = refresh(&first_prior);
+    ambiguous["vault_pull"]["late_notes"]
+        .as_array_mut()
+        .unwrap()
+        .push(late_witness(
+            duplicate_path,
+            &duplicate_doc,
+            &duplicate_source,
+        ));
+    let (status, noop) = call(&app, "PUT", &first_route, ambiguous).await;
+    assert_eq!(status, 200, "{noop}");
+    assert_eq!(noop["links"][0]["reason"], "ambiguous_target");
+    assert_eq!(noop["document"], first_prior);
+    let (status, refreshed) = call(&app, "PUT", &first_route, refresh(&first_prior)).await;
+    assert_eq!(status, 200, "{refreshed}");
+    assert_eq!(refreshed["added_relations"], 1);
+    assert_eq!(refreshed["removed_relations"], 0);
+    assert_eq!(refreshed["document"]["text_projection"], original_text);
+    assert_eq!(
+        refreshed["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"][0],
+        manual
+    );
+    let (status, repeated) = call(&app, "PUT", &first_route, refresh(&refreshed["document"])).await;
+    assert_eq!(status, 200, "{repeated}");
+    assert_eq!(repeated["added_relations"], 0);
+    assert_eq!(repeated["document"], refreshed["document"]);
+
+    let first_edit = "Revised [[Z-late]].";
     let first_source = source(first, first_edit).await;
-    let forward = pull(first, first_edit, &first_doc, &original, &first_source);
+    let forward = pull(
+        first,
+        first_edit,
+        &refreshed["document"],
+        &original,
+        &first_source,
+    );
     let mut wrong = forward.clone();
     wrong["vault_pull"]["late_notes"][0]["document_id"] = json!(first_id);
     assert_eq!(call(&app, "PUT", &first_route, wrong).await.0, 400);
@@ -133,6 +201,11 @@ async fn connected_vault_late_note_uses_verified_identity_and_fixed_backlinks() 
     let (status, first_saved) = call(&app, "PUT", &first_route, forward).await;
     assert_eq!(status, 200, "{first_saved}");
     assert_eq!(first_saved["links"][0]["status"], "resolved_reference");
+    assert_eq!(first_saved["removed_relations"], 1);
+    assert_eq!(
+        first_saved["document"]["editor_json"]["attrs"]["archeaxis_relations"]["relations"][0],
+        manual
+    );
     let forward_id = first_saved["links"][0]["relation_id"].as_str().unwrap();
 
     let late_edit = "[[Index]] with a second revision.";
