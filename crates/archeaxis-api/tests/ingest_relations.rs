@@ -615,6 +615,18 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
             .clone();
     assert_eq!(selected_mapping["target"]["block_id"], "manual-target");
     let (_, graph) = call(&app, "GET", &graph_a, Value::Null).await;
+    assert!(graph["edges"].as_array().unwrap().iter().all(|edge| edge.get("provenance").is_none()));
+    let (status, with_provenance) =
+        call(&app, "GET", &format!("{graph_a}&provenance=true"), Value::Null).await;
+    assert_eq!(status, 200, "{with_provenance}");
+    let edges = with_provenance["edges"].as_array().unwrap();
+    let find = |relation| edges.iter().find(|edge| edge["relation"]["id"] == relation).unwrap();
+    assert_eq!(find(legacy_id)["provenance"], json!({
+        "kind":"imported","provider":"obsidian_vault","batch_id":batch,
+        "member_ordinal":0,"link_ordinal":0,"source_id":original[0]["source_id"],
+        "source_sha256":original[0]["sha256"]
+    }));
+    assert_eq!(find("manual_link")["provenance"], json!({"kind":"unknown"}));
     assert!(
         back(&graph, legacy_id)
             && back(&graph, legacy_block_id)
@@ -1154,6 +1166,62 @@ async fn call(app: &Router, method: &str, path: &str, body: Value) -> (u16, Valu
         serde_json::from_slice(&bytes)
             .unwrap_or_else(|_| json!({"error":String::from_utf8_lossy(&bytes)})),
     )
+}
+
+#[tokio::test]
+async fn explicit_relation_declaration_is_atomic_and_version_bound() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("relation-intent.sqlite");
+    let app = archeaxis_api::app(path.to_str().unwrap()).unwrap();
+    let empty = json!({"type":"doc","content":[]});
+    let (status, target) = call(&app, "POST", "/api/v1/documents",
+        json!({"title":"Target","editor_json":empty})).await;
+    assert_eq!(status, 201, "{target}");
+    let reference = json!({"kind":"document","document_id":target["document_id"],"version":1});
+    let editor = json!({"type":"doc","content":[],"attrs":{"archeaxis_relations":{
+        "schema":"archeaxis.relations/v1","relations":[
+            {"id":"explicit","label":"Declaration","kind":"related","target":reference},
+            {"id":"ingest_spoof","label":"AI or imported by label only","kind":"related","target":reference}
+        ]
+    }}});
+    let request = json!({"title":"Relations","editor_json":editor,"create_request_id":"new-relations",
+        "relation_intent":{"request_id":"explicit-choice","declare":["explicit"]}});
+    let (status, created) = call(&app,"POST","/api/v1/documents",request.clone()).await;
+    assert_eq!(status, 201, "{created}");
+    let (status, replay) = call(&app,"POST","/api/v1/documents",request.clone()).await;
+    assert_eq!((status, replay), (201, created.clone()));
+    let mut forged_replay = request;
+    forged_replay["relation_intent"]["declare"] = json!(["ingest_spoof"]);
+    assert_eq!(call(&app,"POST","/api/v1/documents",forged_replay).await.0, 409);
+
+    let path = format!("/api/v1/documents/{}",created["document_id"].as_str().unwrap());
+    let (status, graph) = call(&app,"GET",&format!("{path}/relations"),Value::Null).await;
+    assert_eq!(status,200,"{graph}");
+    assert!(graph["edges"].as_array().unwrap().iter().all(|edge| edge.get("provenance").is_none()));
+    let automatic = json!({"expected_version":1,"editor_json":created["editor_json"]});
+    let (status, saved) = call(&app,"PUT",&format!("{path}/draft"),automatic).await;
+    assert_eq!(status,200,"{saved}");
+    assert_eq!(saved["version"],2);
+    let (_, graph) = call(&app,"GET",&format!("{path}/relations?provenance=true"),Value::Null).await;
+    assert_eq!(graph["edges"][0]["provenance"], json!({
+        "kind":"human_declared", "requested_by":"human", "request_id":"explicit-choice"
+    }));
+    assert_eq!(graph["edges"][1]["provenance"], json!({"kind":"unknown"}));
+
+    let fake = json!({"expected_version":2,"editor_json":saved["editor_json"],
+        "relation_intent":{"request_id":"fake","declare":["ingest_spoof"]}});
+    assert_eq!(call(&app,"PUT",&format!("{path}/draft"),fake).await.0,400);
+    let (_, unchanged) = call(&app,"GET",&path,Value::Null).await;
+    assert_eq!(unchanged["version"],2);
+    let mut edited = saved["editor_json"].clone();
+    edited["attrs"]["archeaxis_relations"]["relations"][0]["label"] = json!("Different relation text");
+    let (status, revised) = call(&app,"PUT",&format!("{path}/draft"),
+        json!({"expected_version":2,"editor_json":edited})).await;
+    assert_eq!(status,200,"{revised}");
+    let (_, latest) = call(&app,"GET",&format!("{path}/relations?provenance=true"),Value::Null).await;
+    assert_eq!(latest["edges"][0]["provenance"],json!({"kind":"unknown"}));
+    let (_, historical) = call(&app,"GET",&format!("{path}/relations?version=1&provenance=true"),Value::Null).await;
+    assert_eq!(historical["edges"][0]["provenance"]["kind"],"human_declared");
 }
 
 #[tokio::test]

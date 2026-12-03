@@ -1530,6 +1530,19 @@ fn finish_vault_pull(
         )?;
     }
     let saved = document::read(tx, &input.document_id, None)?;
+    if let Some(member_ordinal) = owner.ordinal() {
+        if saved["version"] != input.expected_version {
+            let previous = document::read_verified(tx, &input.document_id, Some(input.expected_version))?;
+            crate::relation_provenance::imported(
+                tx, &previous, &saved,
+                crate::relation_provenance::VerifiedImport {
+                    batch_id: batch, member_ordinal, source_id: &pull.source_id,
+                    source_sha256: &pull.source_revision,
+                },
+                &projection.reports,
+            )?;
+        }
+    }
     Ok(
         json!({"schema":"archeaxis.ingest-relations/v1","workspace_id":input.workspace_id,"restore_epoch":input.restore_epoch,
         "batch_id":batch,"ordinal":owner.ordinal(),"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
@@ -2417,6 +2430,16 @@ pub fn apply(
         )?;
     }
     let saved = document::read(&tx, &input.document_id, None)?;
+    if vault_note && saved["version"] != input.expected_version {
+        crate::relation_provenance::imported(
+            &tx, &current, &saved,
+            crate::relation_provenance::VerifiedImport {
+                batch_id: batch, member_ordinal: ordinal, source_id: &input.source_id,
+                source_sha256: &input.source_revision,
+            },
+            &reports,
+        )?;
+    }
     let receipt = json!({"schema":"archeaxis.ingest-relations/v1","workspace_id":input.workspace_id,"restore_epoch":input.restore_epoch,"batch_id":batch,"ordinal":ordinal,
         "input_kind":if canvas {"immutable_original_canvas"} else {"immutable_original_markdown"},"source_id":input.source_id,"source_revision":input.source_revision,"relative_path":member.path,
         "document":saved,"added_relations":added,"updated_relations":updated,"links":reports,

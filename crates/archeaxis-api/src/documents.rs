@@ -232,6 +232,7 @@ pub(crate) struct Create {
     source_revision: Option<String>,
     title: String,
     editor_json: Value,
+    relation_intent: Option<archeaxis_domain::relation_provenance::RelationIntent>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -239,6 +240,7 @@ pub(crate) struct Save {
     expected_version: i64,
     editor_json: Value,
     revision_basis: Option<Value>,
+    relation_intent: Option<archeaxis_domain::relation_provenance::RelationIntent>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -257,13 +259,14 @@ pub(crate) async fn create(
     }
     crate::with_store(
         state,
-        move |conn| match document::create_optional_with_request(
+        move |conn| match document::create_optional_with_relation_intent(
             conn,
             body.source_id.as_deref(),
             body.source_revision.as_deref(),
             &body.title,
             body.editor_json,
             body.create_request_id.as_deref(),
+            body.relation_intent.as_ref(),
         ) {
             Ok(value) => (StatusCode::CREATED, Json(value)).into_response(),
             Err(error) => failure(error),
@@ -281,12 +284,13 @@ pub(crate) async fn save(
         return StatusCode::FORBIDDEN.into_response();
     }
     crate::with_store(state, move |conn| {
-        match document::save_with_basis(
+        match document::save_with_relation_intent(
             conn,
             &id,
             body.expected_version,
             body.editor_json,
             body.revision_basis,
+            body.relation_intent.as_ref(),
         ) {
             Ok(value) => Json(value).into_response(),
             Err(error) => failure(error),
@@ -323,6 +327,8 @@ pub(crate) async fn read(State(state): State<AppState>, Path(id): Path<String>) 
 pub(crate) struct RelationsQuery {
     version: Option<i64>,
     cursor: Option<String>,
+    #[serde(default)]
+    provenance: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -370,11 +376,12 @@ pub(crate) async fn relations(
     }
     crate::with_store(
         state,
-        move |conn| match archeaxis_domain::relation_projection::query(
+        move |conn| match archeaxis_domain::relation_projection::query_with_provenance(
             conn,
             &id,
             query.version,
             query.cursor.as_deref(),
+            query.provenance,
         ) {
             Ok(value) => Json(value).into_response(),
             Err(error) => failure(error),
