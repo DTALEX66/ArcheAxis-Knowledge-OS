@@ -8955,3 +8955,16 @@ Core 正式源码 `26741b1d`，产物 SHA-256 `8d31347878a15c4c54e6ad23c9be8e13a
 两个同名图谱节点在暖开和独立冷启后均打开各自固定 v1，分别核对对象 ID 和内容摘要，两个对象各自已有 v2。列表替代显示 1,000 条并明确提示省略 100 条。现有文档关系和集合关系结构来源可区分，人工、导入及 AI 推断的来源凭据另行实装验证。
 
 安装、更新、业务与正式回退均退出 0，移除 1,122 个新增成员，6 个试验文件保留原字节，Sandbox 已关闭。首轮脚本把旧引用中省略的块字段与 Core 返回的 `null` 作整对象比较，修正为按 ID、固定版本和可空块字段比对后通过，原回执和正式回退证据保留。[实装资格](../../.project-local/runs/be268a2d33/graph-white-reader-installed-r2-1203/artifacts/qualification.json)，SHA-256 `c8fa4a7f0861b5e9f160142c8df2e49633fccda665c10c6ad48988c103ed52fa` · [正式执行](../../.project-local/runs/be268a2d33/graph-white-reader-installed-r2-1203/artifacts/execution.json)，SHA-256 `8165715d185ac9c1e45b7b293d5517f478d29f5feddd8611e70fccd328da9a89`。
+
+
+<a id="v3-trusted-relation-provenance-20261203"></a>
+
+### 2026-12-03 固定版本关系的来源与采用
+
+**CAP-0110:9。** 关系结构兼容既有文档编辑数据，来源由 Core 同事务记录并绑定固定版本、完整边及内容摘要。关系页明确新增留下人工声明，受核验的 Obsidian 导入留下批次、成员、边序及原件指纹。没有可信记录的旧关系显示未登记。独立 Core 定向覆盖人工声明、导入、精准重试、旧响应形状及同边跨版本继承。[人工和导入 API 回执](../../.project-local/runs/c14d467c6d/relation-provenance-api-r1-1203/artifacts/execution.json)。
+
+**AI 建议。** 用户先预览固定正文及已获授权的目标知识。已有本机回答路由绑定实际两侧材料和结构化回包，保存模型建议供查看。采用为独立人工动作，只有明确保存并核对原模型回执后，固定新版图谱才出现对应边。独立测试由正式 Core 及受控工作进程执行，覆盖一次派发、建议阶段零关系写入、拒绝假回执及改写标签、人工采用和幂等重放。前端及桌面桥接定向通过。真实 FAST 模型已按既有配置完成临时加载读回，真实候选请求待实测。[Core 定向](../../.project-local/runs/c14d467c6d/relation-ai-adoption-api-r1-1203/artifacts/execution.json) · [前端定向](../../.project-local/runs/4e1f9a31ab/graph-ai-proposal-frontend-r2-1203/artifacts/execution.json) · [桌面桥接](../../.project-local/runs/4e1f9a31ab/graph-provenance-bridge-r2-1203/artifacts/execution.json)。
+
+**正式候选。** 源码 `93f52302`，Host `c335696d`、Core `46c0f074`、后端清单 `4f678785`，累计 ZIP 49,924,751 字节，SHA-256 `5feb1fc68c43ec266b4220379a7e7c0c6455f5f8cb6012f4f92ac7177f8815df`。首轮封包在官方预演前因容量复核停止，复用实际后测并保留前驱包与新版编译产物，零删除和移动。第二轮复用同一批编译产物，正式更新和回退预演退出 0，核对 1,147 个变化成员，回退撤去 1,122 个新增成员。前测、投影和后测均未触发新增复核。[保留复核](../../.project-local/runs/be268a2d33/graph-provenance-retention-r1-1203/artifacts/retention-review.json) · [正式封包执行](../../.project-local/runs/be268a2d33/graph-provenance-host-core-seal-r2-1203/artifacts/execution.json)，SHA-256 `8e7ad5606b1be00a3b97d1e02a7eb47d1aac2ec81a61386c9a71afc319373199`。
+
+整体仍为 `PARTIAL`。真实采用、独立冷读、最终实体两小时稳定性、同窗恢复、可信滚动与独立真人及 Owner 验收分别续证。
