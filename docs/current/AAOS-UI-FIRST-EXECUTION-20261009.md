@@ -8944,3 +8944,14 @@ V3 仍为 `PARTIAL`。最终候选还需两小时长稳、同窗 Core 恢复、�
 Core 正式源码 `26741b1d`，产物 SHA-256 `8d31347878a15c4c54e6ad23c9be8e13af44b00797c76b587f1654978ca061f1`。对同一隔离旧库两次独立冷启，每次正式接口依次检索“扫描页”、“扫描”、完整中文串及缺席词，目标命中数均为 `1/1/1/0`。三次命中保持原件、提取器和正文身份，原证据库摘要保持，零新 OCR 派发，两次正式 Core 正常退出 0。[正式构建](../../.project-local/runs/ba91beb982/transform-cjk-release-core-r1-1203/artifacts/execution.json) · [两次冷读](../../.project-local/runs/be268a2d33/transform-cjk-release-readback-fixed-r1-1203/artifacts/transform-cjk-release-readback.json)，SHA-256 `5981cda185f32406bae9036250044790e291c04a301126f9e52028d0a32864b`。
 
 累计包 SHA-256 `f0c9edf7bf571030ad8b5af325d244405296634f28f7608bf267b48106917be3`，后端清单 `706aa08b`。逐项对比前驱只更换 Core 程序成员，Host、内嵌前端入口与本机分类配置按原字节复用。正式升级及回退预演均退出 0，核对 1,147 个变化成员，逆向撤回 1,122 个新增成员。容量前测、投影及后测均未触发新增复核。此处完成正式 Core 读回和封包预演，桌面业务、实体长稳、窗口恢复与其余具名验收分别续证。[封包执行](../../.project-local/runs/be268a2d33/transform-cjk-core-seal-r1-1203/artifacts/execution.json)，SHA-256 `20647ab35878d897c1d970e6b59ab76612f73a79ee9a34783cc62dddd56f7d7b`。
+
+
+<a id="v3-cjk-reading-graph-installed-20261203"></a>
+
+### 2026-12-03 中文搜索、纯白正文和局部图谱 Windows 实装
+
+同一断网 Windows 候选 `f0c9edf7`，Host `4e0d65a1`，Core `8d313478`。正式界面搜索“扫描页”命中原有 OCR 提取记录 2，核对固定源、引擎和原中文正文。启动和结束时均为 3 个作业、2 个转换、0 个机器任务，未重派发 OCR 或模型。纯白主题在同一隔离 WebView 资料目录的独立冷启后保留，用户重新打开同一固定正文，进入并退出正文专注视图。冷启保持的是纯白主题偏好，正文专注由用户重新选择。
+
+两个同名图谱节点在暖开和独立冷启后均打开各自固定 v1，分别核对对象 ID 和内容摘要，两个对象各自已有 v2。列表替代显示 1,000 条并明确提示省略 100 条。现有文档关系和集合关系结构来源可区分，人工、导入及 AI 推断的来源凭据另行实装验证。
+
+安装、更新、业务与正式回退均退出 0，移除 1,122 个新增成员，6 个试验文件保留原字节，Sandbox 已关闭。首轮脚本把旧引用中省略的块字段与 Core 返回的 `null` 作整对象比较，修正为按 ID、固定版本和可空块字段比对后通过，原回执和正式回退证据保留。[实装资格](../../.project-local/runs/be268a2d33/graph-white-reader-installed-r2-1203/artifacts/qualification.json)，SHA-256 `c8fa4a7f0861b5e9f160142c8df2e49633fccda665c10c6ad48988c103ed52fa` · [正式执行](../../.project-local/runs/be268a2d33/graph-white-reader-installed-r2-1203/artifacts/execution.json)，SHA-256 `8165715d185ac9c1e45b7b293d5517f478d29f5feddd8611e70fccd328da9a89`。
