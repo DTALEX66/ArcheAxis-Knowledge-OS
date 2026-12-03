@@ -27,9 +27,9 @@ const interoperability=[
 
 /** Read-only source/document inspection plus existing canonical import and teaching actions. */
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
-import type { FolderMemberSelection } from "../presentation/ingestRelations";
+import type { FolderBatchSelection, FolderMemberSelection } from "../presentation/ingestRelations";
 
-export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenPage,onTrail,onReadSource,onSelectRelations}:{onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
+export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenPage,onTrail,onReadSource,onSelectRelations,requestedBatch}:{requestedBatch?:FolderBatchSelection;onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
   const [tab,setTab]=useState<Tab>(initialDocumentId?"documents":"originals"),tabRef=useRef(tab);tabRef.current=tab;
   const [sources,setSources]=useState<SourceDto[]>([]),[sourcesLoaded,setSourcesLoaded]=useState(false),[sourceListError,setSourceListError]=useState<ExchangeFailure|null>(null);
   const [sourceFilter,setSourceFilter]=useState(""),[sourceId,setSourceId]=useState("");
@@ -98,7 +98,7 @@ export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenP
   useEffect(()=>{mounted.current=true;void refreshSources();void loadDocuments();return()=>{mounted.current=false;sourceEpoch.current++;sourceListEpoch.current++;documentEpoch.current++;docListEpoch.current++;docListLock.current=false;};},[]);
   // Apply the document-driven default before observers or explicit tab actions.
   // The asynchronous read must not later overwrite the user's import selection.
-  useLayoutEffect(()=>{if(initialDocumentId)setTab("documents");},[initialDocumentId]);
+  useLayoutEffect(()=>{if(requestedBatch)setTab("originals");else if(initialDocumentId)setTab("documents");},[initialDocumentId,requestedBatch]);
   useEffect(()=>{if(initialDocumentId)void openDocument(initialDocumentId);},[initialDocumentId]);
   useEffect(()=>{if(tab==="teaching")return;onTrail?.(tab==="originals"&&original?[{id:`source:${original.source.source_id}`,label:original.original.name,region:"exchange-original",detail:original.jobId??"原件"}]:tab==="documents"&&saved?[{id:`document:${saved.document_id}`,label:saved.title,region:"exchange-export",detail:`已保存 v${saved.version}`}]:[]);},[tab,original,saved,onTrail]);
   return <section className="stitch-exchange-page" aria-label="导入、导出与互通">
@@ -109,7 +109,7 @@ export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenP
       <section className="exchange-card"><h3>导入自己的资料</h3>
         <details className="exchange-first-steps"><summary>第一次导入：从一份文档开始</summary><ol><li>在“导入原件”选择一份本地文件，等待保存结果。</li><li>点击“打开刚导入的原件”，或从下方“原件目录”选择它，先核对文件。</li><li>点击“阅读此原件与整理知识候选”进入阅读页；需要识别时，再从该来源的整理工具执行转换，也可直接建立草稿写笔记。</li></ol><p>原件是原始文件；识别结果是从中提取的内容。原件保存、识别是否完整、知识是否接纳，分别确认。</p></details>
         <SingleOriginalImport onImported={()=>void refreshSources()} onOpenSource={id=>void openSource(id)}/>
-        <details className="exchange-folder-import"><summary>批量导入文件夹</summary><p>每个文件分别显示结果；结果不明时先检查原任务。导入 Markdown 或 JSON Canvas 后，点该行“映射此原件中的链接”，进入阅读页处理本批链接与附件；历史批次也可继续。</p><FolderIngest onOpenSource={(id,job)=>void openSource(id,job)} onSelectRelations={onSelectRelations}/></details>
+        <details className="exchange-folder-import" open={requestedBatch?true:undefined}><summary>批量导入文件夹</summary><p>每个文件分别显示结果；结果不明时先检查原任务。导入 Markdown 或 JSON Canvas 后，点该行“映射此原件中的链接”，进入阅读页处理本批链接与附件；历史批次也可继续。</p><FolderIngest onOpenSource={(id,job)=>void openSource(id,job)} onSelectRelations={onSelectRelations} requestedBatch={requestedBatch}/></details>
       </section>
       <div className="exchange-columns"><section className="exchange-card"><h3>原件目录</h3><button onClick={()=>void refreshSources()}>刷新原件目录</button>{sourceListError?<><p role="alert">目录读取失败：{sourceListError.message}。保留旧目录，不表示空库。</p><RawReceiptButton label="原件目录读取错误详情" payload={{error:sourceListError.detail}}/></>:null}{!sourcesLoaded&&!sourceListError?<p role="status">正在读取原件目录…</p>:null}
         <label>筛选已读原件<input value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)}/></label><ul className="exchange-object-list">{sources.filter(s=>`${s.original_name} ${s.source_id}`.includes(sourceFilter)).map(s=><li key={s.source_id}><button aria-pressed={original?.source.source_id===s.source_id} onClick={()=>void openSource(s.source_id)}>{s.original_name}</button></li>)}</ul>
