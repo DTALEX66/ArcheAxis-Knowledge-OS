@@ -111,6 +111,25 @@ it("labels partial vector ranking and refuses mismatched saved knowledge", async
   expect(open).not.toHaveBeenCalled();
 });
 
+it("uses the classifier only after an explicit choice and search", async () => {
+  bridge.call.mockResolvedValue({
+    ...baseSemantic,status:"PARTIAL",complete:false,embedding:noRank,
+    reranker:{complete:true,protocol:"qwen-classifier-pooled-yes/v1",
+      rank:[{...semanticRank,score_kind:"qwen-classifier-pooled-yes/v1"}]},
+  });
+  render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
+  const classifier=screen.getByRole("checkbox",{name:"使用本机分类重排"});
+  expect(classifier).not.toBeChecked();
+  fireEvent.click(classifier);
+  expect(bridge.call).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  expect(await screen.findByText("语义查询部分可用。按重排结果显示 1 / 1 条知识。")).toBeInTheDocument();
+  expect(bridge.call).toHaveBeenCalledTimes(1);
+  expect(bridge.call).toHaveBeenCalledWith("semantic_search",{
+    body:{q:"温度",reranker:"local-classifier"},
+  });
+});
+
 it.each([
   ["UNAVAILABLE",baseSemantic,"本机语义模型或排序服务暂不可用。仍可按文字搜索。"],
   ["EMPTY",{...baseSemantic,candidate_count:0,candidates:[]},"工作区暂无已接受的知识。可以按文字搜索资料。"],

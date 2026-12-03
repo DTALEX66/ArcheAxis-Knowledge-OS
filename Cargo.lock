@@ -19,6 +19,7 @@ dependencies = [
  "archeaxis-store-sqlite",
  "axum",
  "base64",
+ "getrandom",
  "http-body-util",
  "rusqlite",
  "serde",

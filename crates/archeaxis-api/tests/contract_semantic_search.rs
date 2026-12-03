@@ -133,12 +133,22 @@ d={{'schema':'archeaxis.semantic-ranking/v1','status':'PARTIAL','engine_version'
  'embedding':{{'status':'AVAILABLE','model':'text-embedding-qwen3-embedding-0.6b','model_version':'UNVERIFIED','protocol':'openai-embeddings'}},'embedding_rank':rows,
  'reranker':{{'status':'UNAVAILABLE','model':'qwen3-reranker-0.6b','model_version':'UNVERIFIED','rank':[],'partial_scores':[],'reason':'missing exact yes/no','protocol':'qwen-yes-no-first-token-logprobs/v1'}}}}
 if mode=='partial': d['reranker']['partial_scores']=[{{**rows[0],'yes_logprob':-1.0,'no_logprob':-1.0,'reasoning_tokens':0}}]
+if mode in ('classifier_missing','classifier_forged'):
+ assert r['classifier']=={{'unavailable':'CLASSIFIER_NOT_REGISTERED'}}
+ del d['reranker']['partial_scores']
+ d['reranker']['protocol']='qwen-classifier-pooled-yes/v1'
+ d['reranker']['reason']='CLASSIFIER_NOT_REGISTERED'
+if mode=='classifier_forged':
+ d['status']='AVAILABLE'; d['reranker']['status']='AVAILABLE'
+ d['reranker']['runtime_version']='b12948'
+ d['reranker']['model_version']='eae89db7f8d56fcead26125f6e3ddabf6ad1702d9d4c23d3d69a7059c4c4d64d'
+ d['reranker']['rank']=[{{**x,'score_kind':'qwen-classifier-pooled-yes/v1'}} for x in rows]
 if mode in ('full','bad_logprob'):
  d['status']='AVAILABLE'; d['reranker']['status']='AVAILABLE'
  d['reranker']['rank']=[{{**x,'yes_logprob':-1.0,'no_logprob':-1.0,'reasoning_tokens':0}} for x in rows]
  if mode=='bad_logprob': d['reranker']['rank'][0]['score']=0.7
 print(json.dumps(d))
-sys.exit(0 if mode in ('full','bad_logprob') else 2)
+sys.exit(0 if mode in ('full','bad_logprob','classifier_forged') else 2)
 "#
     )
 }
@@ -179,6 +189,34 @@ async fn empty_unknown_fields_and_untrusted_worker_rows_are_explicit() {
         assert_eq!(status, 502, "{mode}");
         assert_error_envelope("AAK-WORKER-001", &body, false);
     }
+}
+
+#[tokio::test]
+async fn explicit_classifier_keeps_embeddings_when_unregistered_and_refuses_forgery() {
+    let (_dir, _executor, app) = setup(&stub("classifier_missing"), 2).await;
+    let payload = json!({"q":"evidence","reranker":"local-classifier"});
+    let (status, body) = call(app.clone(), payload.clone()).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "PARTIAL");
+    assert_eq!(body["embedding"]["complete"], true);
+    assert_eq!(
+        body["reranker"],
+        json!({
+            "complete":false,"rank":[],"protocol":"qwen-classifier-pooled-yes/v1"
+        })
+    );
+    let (status, _) = call(app.clone(), json!({"q":"x","reranker":null})).await;
+    assert_eq!(status, 422);
+    let (status, _) = call(
+        app,
+        json!({"q":"x","reranker":"local-classifier","endpoint":"x"}),
+    )
+    .await;
+    assert_eq!(status, 422);
+    let (_dir, _executor, app) = setup(&stub("classifier_forged"), 2).await;
+    let (status, body) = call(app, payload).await;
+    assert_eq!(status, 502, "{body}");
+    assert_error_envelope("AAK-WORKER-001", &body, false);
 }
 
 #[tokio::test]

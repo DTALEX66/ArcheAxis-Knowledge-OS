@@ -532,6 +532,72 @@ fn read_backend_manifest(path: &Path, limit: u64) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
+/// This optional capability is registered only by the staged backend manifest.
+/// Core checks the actual locked closure and model again when use is requested.
+fn semantic_classifier_for(root: &Path) -> Option<serde_json::Value> {
+    use serde_json::Value;
+
+    const DIRECTORY: &str = "runtime/semantic-classifier";
+    const LOCK: &str =
+        include_str!("../../../config/model-profiles/semantic-classifier-win-x64.lock.json");
+
+    #[derive(serde::Deserialize)]
+    struct Manifest {
+        schema: String,
+        semantic_classifier: Option<Registration>,
+        files: std::collections::BTreeMap<String, Value>,
+    }
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Registration {
+        schema: String,
+        runtime_directory: String,
+        model: Model,
+    }
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Model {
+        path: std::path::PathBuf,
+        bytes: u64,
+        sha256: String,
+    }
+
+    let manifest = read_backend_manifest(
+        &root.join("backend-runtime-manifest.json"),
+        MAX_BACKEND_MANIFEST_BYTES,
+    )?;
+    let manifest: Manifest = serde_json::from_slice(&manifest).ok()?;
+    let entry = manifest.semantic_classifier?;
+    let lock: Value = serde_json::from_str(LOCK).ok()?;
+    if manifest.schema != "archeaxis.backend-runtime/v1"
+        || entry.schema != "archeaxis.semantic-classifier-runtime/v1"
+        || entry.runtime_directory != DIRECTORY
+        || lock["model"]["bytes"] != entry.model.bytes
+        || lock["model"]["sha256"] != entry.model.sha256
+        || !local_runtime_path_shape(&entry.model.path)
+    {
+        return None;
+    }
+    let files = lock["files"].as_object()?;
+    let prefix = format!("{DIRECTORY}/");
+    let sealed_members = manifest
+        .files
+        .keys()
+        .filter(|path| path.starts_with(&prefix));
+    if sealed_members.count() != files.len() + 1
+        || manifest.files.get(&format!("{prefix}LICENSE-llama.cpp")) != Some(&lock["license"])
+        || files.iter().any(|(name, identity)| {
+            manifest.files.get(&format!("{prefix}{name}")) != Some(identity)
+        })
+    {
+        return None;
+    }
+    Some(serde_json::json!({
+        "runtime_directory": contract_path(&root.join(DIRECTORY)),
+        "model": contract_path(&entry.model.path),
+    }))
+}
+
 /// Select only the staged fixed paths. The manifest digest binds bytes that
 /// Core checks again; it is not proof of the executable's origin or version.
 fn openmaic_node_worker_for(root: &Path) -> Option<serde_json::Value> {
@@ -636,6 +702,9 @@ fn configured_core_launch_document(
             {
                 if let Some(provider) = core_dir.parent().and_then(openmaic_node_worker_for) {
                     document["openmaic_node_worker"] = provider;
+                }
+                if let Some(provider) = core_dir.parent().and_then(semantic_classifier_for) {
+                    document["semantic_classifier"] = provider;
                 }
             }
         }

@@ -20,7 +20,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "crates/archeaxis-api/Cargo.toml",
-      "sha256": "92aefb0bc36e94865983dfb768bdcc3abb1bbe41c204d503280f693df2da19ad"
+      "sha256": "1402b28014094805712eefcfd0729c5b68f0b5c9d839dc8e5c8c197dc561d792"
     },
     {
       "path": "docs/current/OSS-ABSORPTION-SURFACE-CROSSWALK-20261008.json",

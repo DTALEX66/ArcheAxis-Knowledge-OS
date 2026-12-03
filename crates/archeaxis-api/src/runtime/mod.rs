@@ -32,6 +32,7 @@ mod model_configuration;
 mod public_research;
 pub mod readiness;
 mod semantic;
+mod semantic_classifier;
 mod visual_pptx;
 mod withheld;
 use colearning::{machine_answer, record_correction, run_retest};
@@ -119,6 +120,8 @@ mod machine_cancel_registry_tests {
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
             question_turn_active: Default::default(),
+            semantic_classifier: None,
+            semantic_classifier_slot: Default::default(),
         };
         (dir, runtime)
     }
@@ -341,8 +344,17 @@ struct Runtime {
     colearning_admission: Arc<Mutex<()>>,
     machine_active: Arc<std::sync::Mutex<HashMap<String, MachineActive>>>,
     question_turn_active: deeptutor_question_turn::Registry,
+    semantic_classifier: Option<crate::launch::SemanticClassifierProfile>,
+    semantic_classifier_slot: Arc<Mutex<()>>,
 }
 pub fn router(executor: Executor) -> Router {
+    router_with_semantic_classifier(executor, None)
+}
+
+pub fn router_with_semantic_classifier(
+    executor: Executor,
+    semantic_classifier: Option<crate::launch::SemanticClassifierProfile>,
+) -> Router {
     let projections = crate::projections_base(executor.store().clone(), false);
     Router::new()
         .route(
@@ -589,6 +601,8 @@ pub fn router(executor: Executor) -> Router {
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
             question_turn_active: Default::default(),
+            semantic_classifier,
+            semantic_classifier_slot: Default::default(),
         })
         .merge(projections)
 }
@@ -1441,6 +1455,8 @@ mod cancel_terminal_tests {
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
             question_turn_active: Default::default(),
+            semantic_classifier: None,
+            semantic_classifier_slot: Default::default(),
         };
         (dir, runtime, token)
     }
