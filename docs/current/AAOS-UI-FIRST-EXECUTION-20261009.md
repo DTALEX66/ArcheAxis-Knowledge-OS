@@ -8732,3 +8732,6 @@ V3 整体仍为 `PARTIAL`。下一物理共同生命周期需覆盖冷启动、�
 - 本地 React 定向测试 4 项及既有课件阅读器 36 项通过。生产前端类型检查与 Vite 构建通过，见 `.project-local/runs/be268a2d33/e283ac3b355e/artifacts/frontend-build.json`。Windows Tauri 三条新命令通过宿主对本机 Core 路由的合成回执检查，见 `.project-local/runs/be268a2d33/j5-native-transport-r2-1203/artifacts/execution.json`。
 - 标准与交互大纲的 Rust HTTP 场景通过，覆盖正文不符时零派发、有效来源固定、场景大纲版本不符时零派发，以及重读命中原候选。两项使用合成本机模型。总执行回执记录 `INVALIDATED`，因为运行中只更新了独立的 Vitest mock 清理写法。用 `j5-pinned-http-input-equivalence-1203.py` 重构并匹配前后补丁摘要，确认 Rust 测试输入保持逐字节一致。离线 Release Core 构建通过，二进制 SHA-256 `77aaad77898dd459c9a11d50aee9a0b2a141ecb30c97ea9d05394a0651e124b5`。
 - 正式新版桌面里的真实模型生成、生成结果冷启以及该版安装和回退待验证。既有实装补链和窗口五态仍以其原候选回执为准。NVDA、实体长稳和 Owner 验收仍待闭合。
+
+- 正式新版 Host `89c95ffe…` 接入 Core `77aaad77…` 后，在隔离运行树用 `qwen2.5-vl-7b-instruct` 从课堂发起两次明确操作。大纲与图表均保存并按资料、大纲、请求和模型提示词摘要核对，两次模型均返回 HTTP 200，见 `.project-local/runs/be268a2d33/j5-openmaic-native-real-r3-1203/artifacts/openmaic-native-real-generation.json`。同次更新和回退成功，安装原始 17,879 项逐字节恢复。真实图表的两条边带有空字符串标签，旧阅读器拒绝预览，故该运行总结果为 FAIL。
+- 读取端把这类 SVG JSON 的空可选边标签按缺省处理。新回归用例在修复前复现预览缺失，修复后与三类相关图表用例均通过。生产前端类型检查与构建通过。新版实装可见预览与冷启将复用原两次模型生成的固定候选。

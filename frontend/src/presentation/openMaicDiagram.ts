@@ -45,7 +45,8 @@ function parseDiagramConfig(value: unknown, donorSvg: boolean): SavedDiagram | u
   // are local to the reader and remain stable in the stored array order.
   const assignEdgeIds = donorSvg && config.edges.every(entry => !Object.hasOwn(object(entry), "id"));
   for (const [index, entry] of config.edges.entries()) {
-    const { id = assignEdgeIds ? `donor-edge-${index + 1}` : undefined, from, to, label } = object(entry);
+    const { id = assignEdgeIds ? `donor-edge-${index + 1}` : undefined, from, to, label: rawLabel } = object(entry);
+    const label = donorSvg && rawLabel === "" ? undefined : rawLabel;
     if (!bounded(id, 128) || edgeIds.has(id) || typeof from !== "string" || typeof to !== "string"
       || !nodeIds.has(from) || !nodeIds.has(to) || (label !== undefined && !bounded(label, 256))) return;
     edgeIds.add(id);

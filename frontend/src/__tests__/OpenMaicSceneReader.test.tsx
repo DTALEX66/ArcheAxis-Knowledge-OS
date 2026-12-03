@@ -316,12 +316,16 @@ const donorGraph = { nodes: [{ id: "root", label: "System" },
 const compactGraph = { ...donorGraph, nodes: [{ ...donorGraph.nodes[0], details: "" }, donorGraph.nodes[1]] };
 
 it.each([[
-  "strict HTML configuration", graphScript(graph), "contains",
+  "strict HTML configuration", graphScript(graph), "contains", "System → Branch（Contains）",
 ], [
-  "frozen SVG donor configuration", `<svg>${graphScript(donorGraph)}</svg>`, "donor-edge-1",
+  "frozen SVG donor configuration", `<svg>${graphScript(donorGraph)}</svg>`, "donor-edge-1", "System → Branch（Contains）",
 ], [
-  "compact configuration directly after SVG", `<svg></svg>${graphScript(compactGraph)}`, "donor-edge-1",
-]])("renders %s with step and detail controls, leaving HTML inert", async (_name, config, edgeId) => {
+  "compact configuration directly after SVG", `<svg></svg>${graphScript(compactGraph)}`, "donor-edge-1", "System → Branch（Contains）",
+], [
+  "generated SVG configuration with an empty optional edge label",
+  `<html><body><svg></svg>${graphScript({ ...compactGraph, edges: [{ ...compactGraph.edges[0], label: "" }] })}</body></html>`,
+  "donor-edge-1", "System → Branch",
+]])("renders %s with step and detail controls, leaving HTML inert", async (_name, config, edgeId, edgeText) => {
   const f = diagramFixture(`<img src="https://example.invalid/image">${config}<script>throw 'must stay inert'</script>`);
   serveSlider(f);
   expect((await readSceneCandidate(f.doc.document_id)).diagram?.edges.map(edge => edge.id)).toEqual([edgeId]);
@@ -335,7 +339,7 @@ it.each([[
   fireEvent.click(screen.getByRole("button", { name: "显示下一个节点" }));
   fireEvent.click(screen.getByRole("button", { name: "Branch" }));
   expect(screen.getByText("One subsystem.")).toBeVisible();
-  expect(screen.getByText("System → Branch（Contains）")).toBeVisible();
+  expect(screen.getByText(edgeText)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "收起上一个节点" }));
   expect(screen.queryByText("One subsystem.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "显示下一个节点" }));
