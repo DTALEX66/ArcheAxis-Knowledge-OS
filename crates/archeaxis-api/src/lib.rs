@@ -285,6 +285,10 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             post(create_knowledge_from_transform),
         )
         .route(
+            "/api/v1/knowledge-items/from-research-transform",
+            post(create_knowledge_from_research_transform),
+        )
+        .route(
             "/api/v1/knowledge-items",
             post(create_knowledge).get(knowledge_ledger::list),
         )
@@ -2307,6 +2311,7 @@ fn v3_status(status: &str, has_successor: bool) -> &'static str {
         "accepted" => "accepted",
         "rejected" => "rejected",
         "deprecated" if has_successor => "superseded",
+        "superseded" => "superseded",
         "deprecated" => "rejected",
         _ => "candidate",
     }
@@ -2410,6 +2415,10 @@ async fn knowledge_v3(State(state): State<AppState>, Path(id): Path<String>) -> 
                 |row| row.get::<_, String>(0),
             )
             .unwrap_or_else(|_| created_at.clone());
+        let research_origin = match knowledge::read_verified_research_origin(conn, &knowledge_id, anchor_id.as_deref()) {
+            Ok(origin) => origin,
+            Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+        };
         let (support_level, confidence, risk_level, valid_from, valid_to, external_evidence, requires_human_review) =
             if let Some((_, _, support, confidence, risk, from, to, evidence, review)) = metadata.as_ref() {
                 let evidence = serde_json::from_str::<Vec<String>>(&evidence).unwrap_or_default();
@@ -2428,9 +2437,7 @@ async fn knowledge_v3(State(state): State<AppState>, Path(id): Path<String>) -> 
                     owner == "machine" || status == "candidate",
                 )
             };
-        (
-            StatusCode::OK,
-            Json(serde_json::json!({
+        let mut detail = serde_json::json!({
                 "schema_version": "3.0.0",
                 "source_type": source_type,
                 "owner": owner,
@@ -2452,9 +2459,11 @@ async fn knowledge_v3(State(state): State<AppState>, Path(id): Path<String>) -> 
                 "created_at": created_at,
                 "updated_at": updated_at,
                 "version": knowledge::review_version(conn,&knowledge_id).unwrap_or_default(),
-            })),
-        )
-            .into_response()
+        });
+        if let Some(origin) = research_origin {
+            detail["research_origin"] = serde_json::json!(origin);
+        }
+        (StatusCode::OK, Json(detail)).into_response()
     })
     .await
 }
@@ -2481,6 +2490,13 @@ struct KnowledgeFromTransformBody {
     selection_start_utf16: usize,
     selection_end_utf16: usize,
     quote: String,
+}
+
+#[derive(Deserialize)]
+struct KnowledgeFromResearchTransformBody {
+    #[serde(flatten)]
+    transform: KnowledgeFromTransformBody,
+    research_origin: knowledge::KnowledgeResearchOrigin,
 }
 
 #[derive(Deserialize)]
@@ -2588,6 +2604,23 @@ async fn create_knowledge_from_transform(
     headers: HeaderMap,
     Json(body): Json<KnowledgeFromTransformBody>,
 ) -> impl IntoResponse {
+    create_transform_candidate(state, headers, body, None).await
+}
+
+async fn create_knowledge_from_research_transform(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<KnowledgeFromResearchTransformBody>,
+) -> impl IntoResponse {
+    create_transform_candidate(state, headers, body.transform, Some(body.research_origin)).await
+}
+
+async fn create_transform_candidate(
+    state: AppState,
+    headers: HeaderMap,
+    body: KnowledgeFromTransformBody,
+    origin: Option<knowledge::KnowledgeResearchOrigin>,
+) -> axum::response::Response {
     match request_actor(&headers) {
         Ok("human") => {}
         Ok(_) => {
@@ -2603,7 +2636,12 @@ async fn create_knowledge_from_transform(
         return (StatusCode::BAD_REQUEST, "Candidate body must not be empty").into_response();
     }
     let metadata = knowledge::KnowledgeV3Metadata {
-        source_type: v3_source_type(&body.knowledge_type, "human").to_string(),
+        source_type: if origin.is_some() {
+            "research_result"
+        } else {
+            v3_source_type(&body.knowledge_type, "human")
+        }
+        .to_string(),
         owner: "human".to_string(),
         support_level: "none".to_string(),
         confidence: None,
@@ -2615,7 +2653,7 @@ async fn create_knowledge_from_transform(
     };
     with_store(
         state,
-        move |conn| match knowledge::create_knowledge_v3_from_transform(
+        move |conn| match knowledge::create_transform_candidate(
             conn,
             &body.knowledge_type,
             &body.body,
@@ -2627,21 +2665,24 @@ async fn create_knowledge_from_transform(
             body.selection_end_utf16,
             &body.quote,
             &metadata,
+            origin.as_ref(),
         ) {
-            Ok((knowledge_id, anchor_id, raw_sha256)) => (
-                StatusCode::CREATED,
-                Json(serde_json::json!({
+            Ok((knowledge_id, anchor_id, raw_sha256, status)) => {
+                let mut receipt = serde_json::json!({
                     "knowledge_id": knowledge_id,
                     "anchor_id": anchor_id,
                     "source_id": body.source_id,
                     "job_id": body.job_id,
                     "transform_id": body.transform_id,
                     "raw_sha256": raw_sha256,
-                    "status": "candidate",
+                    "status": v3_status(&status, false),
                     "requires_human_review": true,
-                })),
-            )
-                .into_response(),
+                });
+                if let Some(origin) = origin {
+                    receipt["research_origin"] = serde_json::json!(origin);
+                }
+                (StatusCode::CREATED, Json(receipt)).into_response()
+            }
             Err(error) => (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
         },
     )

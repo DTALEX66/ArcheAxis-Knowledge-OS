@@ -8682,3 +8682,15 @@ V3 整体仍为 `PARTIAL`。实体 60 Hz 与两小时证据各绑定先前实测
 **断网实装。** 同一累计候选 `d8839037 / 6506cdfa / eac6e9ba` 安装、更新、补链业务及回退均退出 0。三份引用自动补链，一份误筛选未产生版本，七份 Vault 回送逐字节核对。回退撤去 1,090 个新增程序成员，21 个隔离试验文件保持逐字节一致，Sandbox 已退出。首轮试验的隔离 Python 无法按模块名找到相邻夹具，安装及回退仍成功。修正夹具路径后以同一封存 ZIP 通过，产品字节保持一致。ZIP 28,153,320 B，SHA-256 `447ce0799fe05507289758fcdbfa97622c1d19ca202e35a9e71a8163993a858c`。[封包](../../.project-local/runs/be268a2d33/v3dormantvaultup/artifacts/package.json) · [安装及回退](../../.project-local/runs/be268a2d33/j3-obsidian-dormant-wsb-r2-1203/artifacts/qualification.json)，SHA-256 `aa97b40468a402187eb60004894440a885611ed28336f3f6f043a3fad55b5577`。
 
 V3 整体仍为 `PARTIAL`。已存研究结论连同支持、反证和未决来源进入知识候选仍缺固定版本交接。最终冻结候选的实体冷启、两小时长稳和 Core 同窗恢复待取证。独立质量与 Owner 验收待完成。
+
+<a id="v3-j2-fixed-research-candidate-20261203"></a>
+
+### 2026-12-03 固定研究结论进入知识候选
+
+**J2／X8。** 从已保存结论选择固定材料，在阅读页选原文并保留知识候选。Core 在同一事务核对研究文档版本、摘要、结论身份、来源及 UTF-16 引文偏移，再写候选、锚点与固定来源。重复请求返回原身份和当前审核状态。同一正文从不同研究版本整理时可独立审核。知识对照可重开原研究版本，显示来源、依据、反证和未决事项。候选初始保留未核验状态，接受使用既有人工流程。
+
+**真实业务与恢复。** 用含百科、社区和科研来源的既有公开样本及自编个人材料，实际保存 v2、创建并接受候选，再保存 v3。篡改摘要与无效结论在 Release 实测被拒绝，HTTP 回归另验证无关来源被拒绝，均未留下孤立记录。相同请求保留已审核候选及锚点。三个正式 Release Core 会话独立启动并正常退出。导出固定 v2 的 portable package 含七份字节核对一致的对象，v3 Markdown 可读。正式备份预览、隔离恢复后读回 v2、v3、候选、固定引文和 CAS 原件，原试验种子的数据库和七个对象哈希一致。[Release 及恢复](../../.project-local/runs/be268a2d33/j2-research-candidate-release-r1-1203/artifacts/j2-research-candidate-release.json)。
+
+**断网实装。** Rust HTTP 8 项、React 定向 101 项、类型检查以及正式 Host 和 Core 构建通过。候选 `ac837546 / e92d73a2 / e900a048` 在 Windows 断网 Sandbox 以实际界面控件完成 v2 保存、引文选择、候选审核与 v3 保存。两个独立冷启动分别读回旧候选固定 v2 和当前研究 v3，复核七份固定导出对象，公开检索及模型请求均为零。安装、更新、业务和回退退出 0，撤去 1,090 个新增程序成员，11 个试验文件逐字节一致。早期脚本修正涉及夹具路径、读回参数以及对同一面板多个文本框的定位。第 6 轮失败后 Core 持有试验库，阻止回退前校验，Sandbox 随后退出。修正失败退出与控件定位后，同一已封存候选通过正式回退。ZIP 28,191,073 B，SHA-256 `df579f663b7af4b0ae6dd392ac4dbb74c09830f9258201f1b641895e96cf7211`。[封包](../../.project-local/runs/be268a2d33/v3researchcandidateup/artifacts/package.json) · [实装及回退](../../.project-local/runs/be268a2d33/j2-research-candidate-wsb-r8-1203/artifacts/qualification.json)，SHA-256 `85a79da1b2f313f7d1ed15631a04acd22d4e19943c4d69d489b55203a32fb7ca`。
+
+**仍待验。** J3 在前驱精确 Core 与适配器复现后加笔记改名后关系仍使用旧路径，保持同一个文档 ID，原始清单和回送字节完整，修复补丁已准备，待应用及验证。J4 双臂留出试验已冻结规则并用本轮精确 Core 完成无推理准备，真实派发与独立质量待验。V3 仍为 `PARTIAL`，最终冻结候选的实体长稳、同窗恢复和 Owner 验收待完成。[J3 缺口复现](../../.project-local/runs/be268a2d33/j3-vault-late-rename-exact-r1-1203/artifacts/late-origin-rename-gap.json) · [J4 无推理准备](../../.project-local/runs/be268a2d33/j4-tool-lending-prep-j2-r2-1203/artifacts/prepared.json)。

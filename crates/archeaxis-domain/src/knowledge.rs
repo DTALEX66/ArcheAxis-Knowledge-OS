@@ -2,6 +2,7 @@
 //! with immutable receipts. Candidates never auto-promote to verified.
 use archeaxis_contracts::KNOWLEDGE_TYPES;
 use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Governance metadata owned by the canonical Rust writer.  The legacy
@@ -38,6 +39,97 @@ const V3_RISK_LEVELS: &[&str] = &["low", "medium", "high", "critical"];
 
 fn v3_error(message: impl Into<String>) -> rusqlite::Error {
     rusqlite::Error::InvalidParameterName(message.into())
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct KnowledgeResearchOrigin {
+    pub document_id: String,
+    pub version: i64,
+    pub content_sha256: String,
+    pub conclusion_id: String,
+}
+
+fn research_origin_key(knowledge_id: &str) -> String {
+    format!("knowledge_research_origin_v1/{knowledge_id}")
+}
+
+fn research_origin(
+    conn: &Connection,
+    knowledge_id: &str,
+) -> rusqlite::Result<Option<KnowledgeResearchOrigin>> {
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT value FROM workspace_meta WHERE key=?1",
+            [research_origin_key(knowledge_id)],
+            |row| row.get(0),
+        )
+        .optional()?;
+    raw.map(|value| {
+        serde_json::from_str(&value).map_err(|_| v3_error("invalid stored research origin"))
+    })
+    .transpose()
+}
+
+pub fn read_verified_research_origin(
+    conn: &Connection,
+    knowledge_id: &str,
+    anchor_id: Option<&str>,
+) -> rusqlite::Result<Option<KnowledgeResearchOrigin>> {
+    let Some(origin) = research_origin(conn, knowledge_id)? else {
+        return Ok(None);
+    };
+    let id = anchor_id.ok_or_else(|| v3_error("research candidate anchor is missing"))?;
+    let (source_id, raw_sha256, _) = crate::anchor::get_anchor(conn, id)?
+        .ok_or_else(|| v3_error("research candidate anchor is unavailable"))?;
+    verify_research_origin(conn, &origin, &source_id, &raw_sha256)?;
+    Ok(Some(origin))
+}
+
+fn verify_research_origin(
+    conn: &Connection,
+    origin: &KnowledgeResearchOrigin,
+    source_id: &str,
+    raw_sha256: &str,
+) -> rusqlite::Result<()> {
+    let snapshot = crate::document::read_verified(conn, &origin.document_id, Some(origin.version))
+        .map_err(|error| v3_error(format!("fixed research snapshot unavailable: {error:?}")))?;
+    if snapshot["content_sha256"].as_str() != Some(&origin.content_sha256) {
+        return Err(v3_error("fixed research snapshot digest does not match"));
+    }
+    let research: crate::research::Research =
+        serde_json::from_value(snapshot["editor_json"]["attrs"]["archeaxis_research"].clone())
+            .map_err(|_| v3_error("fixed document does not contain structured research"))?;
+    if research.schema != crate::research::SCHEMA {
+        return Err(v3_error("fixed research schema is unsupported"));
+    }
+    let mut matched = research
+        .conclusions
+        .iter()
+        .filter(|item| item.id == origin.conclusion_id);
+    let conclusion = matched
+        .next()
+        .filter(|_| matched.next().is_none())
+        .ok_or_else(|| v3_error("fixed research conclusion is unavailable"))?;
+    let selected = crate::object_reference::Reference::Source {
+        source_id: source_id.to_owned(),
+        sha256: raw_sha256.to_owned(),
+    };
+    if !conclusion
+        .sources
+        .iter()
+        .chain(&conclusion.basis)
+        .any(|reference| reference == &selected)
+        || !research
+            .materials
+            .iter()
+            .any(|material| material.reference == selected)
+    {
+        return Err(v3_error(
+            "selected source is not a fixed material for this research conclusion",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_v3(status: &str, metadata: &KnowledgeV3Metadata) -> rusqlite::Result<()> {
@@ -252,6 +344,38 @@ pub fn create_knowledge_v3_from_transform(
     quote: &str,
     metadata: &KnowledgeV3Metadata,
 ) -> rusqlite::Result<(String, String, String)> {
+    let (knowledge_id, anchor_id, raw_sha256, _) = create_transform_candidate(
+        conn,
+        knowledge_type,
+        body,
+        created_by,
+        source_id,
+        job_id,
+        transform_id,
+        selection_start_utf16,
+        selection_end_utf16,
+        quote,
+        metadata,
+        None,
+    )?;
+    Ok((knowledge_id, anchor_id, raw_sha256))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn create_transform_candidate(
+    conn: &mut Connection,
+    knowledge_type: &str,
+    body: &str,
+    created_by: &str,
+    source_id: &str,
+    job_id: &str,
+    transform_id: i64,
+    selection_start_utf16: usize,
+    selection_end_utf16: usize,
+    quote: &str,
+    metadata: &KnowledgeV3Metadata,
+    origin: Option<&KnowledgeResearchOrigin>,
+) -> rusqlite::Result<(String, String, String, String)> {
     if !KNOWLEDGE_TYPES.contains(&knowledge_type) {
         return Err(v3_error(format!(
             "unknown knowledge_type: {knowledge_type}"
@@ -302,11 +426,48 @@ pub fn create_knowledge_v3_from_transform(
         "quote": quote,
     })
     .to_string();
-    let anchor_id = crate::anchor::insert_anchor(&tx, source_id, &raw_sha256, &position)?;
-
     let mut h = Sha256::new();
-    h.update(format!("{knowledge_type}|{body}|{created_by}").as_bytes());
+    if let Some(origin) = origin {
+        verify_research_origin(&tx, origin, source_id, &raw_sha256)?;
+        h.update(b"archeaxis.research-transform-candidate/v1\0");
+        h.update(
+            serde_json::to_vec(&(
+                knowledge_type,
+                body,
+                created_by,
+                source_id,
+                &raw_sha256,
+                &position,
+                origin,
+            ))
+            .map_err(|_| v3_error("invalid research candidate identity"))?,
+        );
+    } else {
+        h.update(format!("{knowledge_type}|{body}|{created_by}").as_bytes());
+    }
     let knowledge_id = format!("k_{}", &hex::encode(h.finalize())[..24]);
+    if let Some(origin) = origin {
+        let existing: Option<(String, String)> = tx.query_row(
+            "SELECT anchor_id, CASE WHEN status='deprecated' AND EXISTS (
+                 SELECT 1 FROM knowledge_supersedes WHERE old_knowledge_id=knowledge.knowledge_id
+             ) THEN 'superseded' ELSE status END
+             FROM knowledge WHERE knowledge_id=?1 AND knowledge_type=?2 AND body=?3 AND created_by=?4",
+            rusqlite::params![knowledge_id, knowledge_type, body, created_by],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        ).optional()?;
+        if let Some((anchor_id, status)) = existing {
+            let expected = (source_id.to_owned(), raw_sha256.clone(), position.clone());
+            if research_origin(&tx, &knowledge_id)?.as_ref() != Some(origin)
+                || crate::anchor::get_anchor(&tx, &anchor_id)?.as_ref() != Some(&expected)
+            {
+                return Err(v3_error(
+                    "stored research candidate binding differs from the original request",
+                ));
+            }
+            return Ok((knowledge_id, anchor_id, raw_sha256, status));
+        }
+    }
+    let anchor_id = crate::anchor::insert_anchor(&tx, source_id, &raw_sha256, &position)?;
     let receipt = receipt_hash(knowledge_type, body, "candidate", Some(&anchor_id));
     tx.execute(
         "INSERT INTO knowledge(knowledge_id, knowledge_type, body, status, evidence_status, anchor_id, created_by, receipt_hash)
@@ -333,8 +494,15 @@ pub fn create_knowledge_v3_from_transform(
             metadata.requires_human_review,
         ],
     )?;
+    if let Some(origin) = origin {
+        let raw = serde_json::to_string(origin).map_err(|_| v3_error("invalid research origin"))?;
+        tx.execute(
+            "INSERT INTO workspace_meta(key,value) VALUES(?1,?2)",
+            rusqlite::params![research_origin_key(&knowledge_id), raw],
+        )?;
+    }
     tx.commit()?;
-    Ok((knowledge_id, anchor_id, raw_sha256))
+    Ok((knowledge_id, anchor_id, raw_sha256, "candidate".to_owned()))
 }
 
 fn utf16_offset_to_byte(text: &str, offset: usize) -> Option<usize> {
@@ -420,7 +588,15 @@ pub fn review_checked(
         // row; nothing is committed unless both succeed.
         let revised_body = new_body.unwrap_or(&old_body).to_string();
         let mut h = Sha256::new();
-        h.update(format!("{kind}|{revised_body}|{reviewer}").as_bytes());
+        if research_origin(&tx, knowledge_id)?.is_some() {
+            h.update(b"archeaxis.research-candidate-revision/v1\0");
+            h.update(
+                serde_json::to_vec(&(knowledge_id, &revised_body, reviewer))
+                    .map_err(|_| v3_error("invalid research candidate revision identity"))?,
+            );
+        } else {
+            h.update(format!("{kind}|{revised_body}|{reviewer}").as_bytes());
+        }
         let kid = format!("k_{}", &hex::encode(h.finalize())[..24]);
         tx.execute(
             "INSERT INTO knowledge(knowledge_id, knowledge_type, body, status, evidence_status, anchor_id, created_by, receipt_hash)
@@ -459,6 +635,10 @@ pub fn review_checked(
                     valid_from, valid_to, external_evidence, requires_human_review
              FROM knowledge_v3_metadata WHERE knowledge_id=?2",
             rusqlite::params![kid, knowledge_id],
+        )?;
+        tx.execute(
+            "INSERT INTO workspace_meta(key,value) SELECT ?1,value FROM workspace_meta WHERE key=?2",
+            rusqlite::params![research_origin_key(&kid), research_origin_key(knowledge_id)],
         )?;
         tx.commit()?;
         return Ok(kid);

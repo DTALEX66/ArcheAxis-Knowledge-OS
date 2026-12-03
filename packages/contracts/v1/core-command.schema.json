@@ -85,6 +85,7 @@
         "machine_task_get",
         "source_job_transform",
         "knowledge_from_transform",
+        "knowledge_from_research_transform",
         "workspace_backup",
         "workspace_backups",
         "ui_state_read",

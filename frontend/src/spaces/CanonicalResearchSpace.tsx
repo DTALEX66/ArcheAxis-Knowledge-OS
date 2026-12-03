@@ -15,7 +15,8 @@ import { PublicResearchPanel } from "../components/PublicResearchPanel";
 import { usePublicResearch } from "../presentation/publicResearch";
 import { appendEvidenceComparisons, appendPublicResearchSelection, type EvidenceComparison } from "../presentation/publicEvidenceComparison";
 import type { PublicResearchSelectionDto } from "../api/generated/core-contract";
-import type { SourceJourneyTarget } from "../presentation/sourceJourney";
+import { parseResearchOrigin, type SourceJourneyTarget } from "../presentation/sourceJourney";
+import { parseResearch } from "../presentation/researchRecord";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, SourcesListDto, SourceDto, SourceJobsDto, OriginalDto, SearchDto, DocumentExportDto, AnchorDto, AnchorResolutionDto } from "../api/generated/core-contract";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
@@ -26,7 +27,8 @@ import type { ObjectTrailLevel } from "../components/NavTrail";
 import "./research.css";
 import "./fusion-research.css";
 
-import type { ObjectReference, ResearchDocument, ResearchCitation } from "../api/generated/research-contract";
+import type { ObjectReference, ResearchDocument, ResearchCitation, ResearchConclusion } from "../api/generated/research-contract";
+export { parseResearch } from "../presentation/researchRecord";
 export type { ResearchEntry, ResearchConclusion } from "../api/generated/research-contract";
 export type ResearchReference = ObjectReference;
 export type ResearchValue = ResearchDocument;
@@ -85,37 +87,35 @@ function focusResearchTarget(element: HTMLElement | null | undefined) {
 }
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 function object(v: unknown): v is Record<string, unknown> { return !!v && typeof v === "object" && !Array.isArray(v); }
-function keys(v: Record<string, unknown>, allowed: string[]) { return Object.keys(v).every(k => allowed.includes(k)); }
-function token(v: unknown, max = 256): v is string { return typeof v === "string" && v.length > 0 && v.length <= max && v !== "." && v !== ".." && /^[A-Za-z0-9_.-]+$/.test(v); }
-function reference(v: unknown): v is ResearchReference {
-  if (!object(v)) return false;
-  if (v.kind === "document") return keys(v,["kind","document_id","version","block_id"]) && token(v.document_id) && Number.isSafeInteger(v.version) && Number(v.version) > 0 && (v.block_id == null || token(v.block_id));
-  if (v.kind === "source") return keys(v,["kind","source_id","sha256"]) && token(v.source_id) && typeof v.sha256 === "string" && /^[a-f0-9]{64}$/.test(v.sha256);
-  return v.kind === "knowledge" && keys(v,["kind","knowledge_id"]) && token(v.knowledge_id);
-}
-function citation(v: unknown): v is ResearchCitation {
-  if (!object(v) || !keys(v,["schema","anchor_id","source_sha256","anchor_position_sha256","quote","quote_sha256","read_snapshot_sha256"])) return false;
-  return v.schema === "archeaxis.research-citation/v1" && token(v.anchor_id) && typeof v.quote === "string" && bytes(v.quote)>0 && bytes(v.quote)<=16384
-    && [v.source_sha256,v.anchor_position_sha256,v.quote_sha256,v.read_snapshot_sha256].every(x=>typeof x==="string" && /^[a-f0-9]{64}$/.test(x));
-}
 async function sha256(value: Uint8Array): Promise<string> { return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",value.slice().buffer)),v=>v.toString(16).padStart(2,"0")).join(""); }
-export function parseResearch(v: unknown): ResearchDocument | null {
-  const fields = ["schema","question","materials","hypotheses","methods","experiments","counterevidence","conclusions","unresolved"];
-  if (!object(v) || !keys(v,fields) || v.schema !== "archeaxis.research/v1" || typeof v.question !== "string" || bytes(v.question) > 16384 || !fields.slice(2).every(k=>Array.isArray(v[k]))) return null;
-  const ids = new Set<string>(); let refCount = 0; let count = 0;
-  function id(item: Record<string, unknown>) { count++; if (!token(item.id,128) || !/^[A-Za-z0-9_-]+$/.test(item.id) || ids.has(item.id)) return false; ids.add(item.id); return true; }
-  function refs(value: unknown) { if (!Array.isArray(value)) return false; refCount += value.length; return value.every(reference); }
-  for (const item of v.materials as unknown[]) if (!object(item) || !keys(item,["id","note","reference","citation"]) || !id(item) || typeof item.note !== "string" || bytes(item.note)>16384 || !refs([item.reference]) || (item.citation!==undefined && !citation(item.citation))) return null;
-  for (const [section] of sections) for (const item of v[section] as unknown[]) if (!object(item) || !keys(item,["id","text","references"]) || !id(item) || typeof item.text !== "string" || bytes(item.text)>16384 || !refs(item.references)) return null;
-  for (const item of v.conclusions as unknown[]) if (!object(item) || !keys(item,["id","text","sources","basis"]) || !id(item) || typeof item.text !== "string" || bytes(item.text)>16384 || !refs(item.sources) || !refs(item.basis)) return null;
-  return count<=256 && refCount<=256 ? v as unknown as ResearchDocument : null;
-}
 function decode(doc: DocumentDto) { if (!object(doc.editor_json) || !object(doc.editor_json.attrs)) return null; return parseResearch(doc.editor_json.attrs.archeaxis_research); }
 function encode(buffer: Buffer) { const e = structuredClone(buffer.envelope); return { ...e, attrs: { ...(object(e.attrs) ? e.attrs : {}), archeaxis_research: structuredClone(buffer.value) } }; }
 function canonical(v: unknown): unknown { return Array.isArray(v) ? v.map(canonical) : object(v) ? Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])) : v; }
 function same(a: unknown,b: unknown) { return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b)); }
 // Core may assign stable block IDs; all sent fields and unknown body data must still survive.
 function preserved(sent: unknown, received: unknown): boolean { return Array.isArray(sent) ? Array.isArray(received) && sent.length===received.length && sent.every((v,i)=>preserved(v,received[i])) : object(sent) ? object(received) && Object.keys(sent).every(k=>preserved(sent[k],received[k])) : sent===received; }
+
+type FixedSource = Extract<ResearchReference,{kind:"source"}>;
+function conclusionSources(conclusion: ResearchConclusion, materials: ResearchValue["materials"]) {
+  const allowed=new Set([...conclusion.sources,...conclusion.basis].flatMap(ref=>ref.kind==="source"?[`${ref.source_id}:${ref.sha256}`]:[]));
+  return materials.flatMap(material=>{
+    const ref=material.reference;
+    return ref.kind==="source" && allowed.delete(`${ref.source_id}:${ref.sha256}`)?[{...material,reference:ref}]:[];
+  });
+}
+
+function ConclusionCandidate({index,options,disabled,refName,onOrganize}:{index:number;options:ReturnType<typeof conclusionSources>;disabled:boolean;refName:(ref:FixedSource)=>string;onOrganize:(ref:FixedSource)=>void}) {
+  const [chosen,setChosen]=useState("");
+  const material=options.find(option=>option.id===chosen)??(options.length===1?options[0]:undefined);
+  if (!options.length) return <p>可为结论添加已绑定的原件来源或依据，再整理为候选。</p>;
+  return <div className="research-reference-actions">
+    <label>候选引用来源 <select aria-label={`结论 ${index}的候选来源`} value={material?.id??""} disabled={disabled} onChange={event=>setChosen(event.target.value)}>
+      <option value="">选择固定原件</option>
+      {options.map((option,i)=><option key={option.id} value={option.id}>{`材料 ${i+1} · ${option.note||refName(option.reference)}`}</option>)}
+    </select></label>
+    <button type="button" aria-label={`从已存结论 ${index}整理候选`} disabled={disabled||!material} onClick={()=>{if(material)onOrganize(material.reference);}}>从已存结论整理候选</button>
+  </div>;
+}
 
 export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onReadSource, onTrail }: { onOpenReference?: (reference: ObjectReference) => void; onOpenDocument?: (id: string, version: number, block?: string) => void; onReadSource?: (target:SourceJourneyTarget)=>boolean|void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
   const buffers = useRef(new Map<string,Buffer>()); if (!buffers.current.size) buffers.current.set("new",{value:blank(),envelope:{type:"doc",content:[]},title:"研究草稿",base:null,serial:0,dirty:false});
@@ -252,19 +252,22 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
     pinnedOpener.current = null;
   }
   function navigateRef(ref:ResearchReference){if(pending.current){note("先完成或取消引用选择，当前输入保留。",true);return;}if(relatedOutlet?.onPreview){openPinned(ref,document.activeElement instanceof HTMLElement?document.activeElement:undefined);return;}if(onOpenReference){onOpenReference(structuredClone(ref));return;}if(ref.kind==="source"){void readSource(ref);return;}if(b.dirty||b.attempt){note("当前研究未保存；请先保存或保留草稿再打开引用。",true);return;}if(ref.kind==="document")onOpenDocument?.(ref.document_id,ref.version,ref.block_id??undefined);}
-  async function organizeSource(ref:Extract<ResearchReference,{kind:"source"}>){
+  async function organizeSource(ref:FixedSource, conclusionId?:string){
     if(!onReadSource||readonly||sourceNavigationBusy||busy||saving.current||pending.current||b.attempt||b.dirty||!b.base)return;
+    const base=b.base;
+    const origin=conclusionId?parseResearchOrigin({document_id:base.document_id,version:base.version,content_sha256:base.content_sha256,conclusion_id:conclusionId}):undefined;
+    if(conclusionId&&!origin){note("研究结论的固定版本未能核对；请重新读取已保存的研究。",true);return;}
     const request=epoch.current,key=active.current,serial=b.serial,version=b.base.version,generation=historyGeneration.current,ticket=++sourceNavigation.current;
     setSourceNavigationBusy(true);
     try{
       const result=await coreCommand<SourcesListDto>("sources_list");
       if(!mounted.current||ticket!==sourceNavigation.current||request!==epoch.current||key!==active.current||generation!==historyGeneration.current)return;
       const current=buffers.current.get(key)!;
-      if(current.serial!==serial||current.base?.version!==version||current.dirty||current.attempt||saving.current||pending.current){note("研究内容已变化；请先保存当前草稿，再在阅读页整理。",true);return;}
+      if(current.serial!==serial||current.base?.version!==version||current.base.content_sha256!==base.content_sha256||current.dirty||current.attempt||saving.current||pending.current){note("研究内容已变化；请先保存当前草稿，再在阅读页整理。",true);return;}
       const matches=Array.isArray(result.sources)?result.sources.filter(source=>source.source_id===ref.source_id):[];
       if(matches.length!==1||matches[0].sha256!==ref.sha256||matches[0].source_revision!==ref.sha256)throw Error("research source identity");
       const source=matches[0];
-      if(onReadSource({source_id:source.source_id,source_revision:source.source_revision,sha256:source.sha256})===false)note("页面切换已取消；研究草稿和原材料保持不变。");
+      if(onReadSource({source_id:source.source_id,source_revision:source.source_revision,sha256:source.sha256,...(origin?{research_origin:origin}:{})})===false)note("页面切换已取消；研究草稿和原材料保持不变。");
     }catch{if(mounted.current&&ticket===sourceNavigation.current&&request===epoch.current&&key===active.current)note("材料来源读取或版本核对失败；未切换到其他原件。请保留研究后重试。",true);}
     finally{if(mounted.current&&ticket===sourceNavigation.current)setSourceNavigationBusy(false);}
   }
@@ -462,7 +465,10 @@ export function CanonicalResearchSpace({ onOpenReference, onOpenDocument, onRead
     <div hidden={researchPane!=="overview"}><details className="research-first-steps" open={!b.base&&!b.value.question}><summary>第一次做研究：先比较一个具体问题</summary><ol><li>写下问题，例如“这两份资料的结论为什么不同？”</li><li>点“资料与证据”添加实际材料，在“证据对比”查看出处。</li><li>在“研究笔记”保留支持、反对或未决问题，再记录结论。</li><li>点底部“保存研究草稿”；保存后从“研究文档与版本”重开。</li></ol><p>“未决”就是还没弄清的问题；“依据”是支持判断的理由。公开检索没接通时，仍可先整理本地材料。</p></details></div>
     <section hidden={researchPane!=="evidence"} className="research-evidence-section" data-research-pane="evidence" tabIndex={-1} aria-label="材料与原文"><h3>材料与原文</h3>{onReadSource&&(b.dirty||!!b.attempt||!b.base)?<p>先保存研究草稿，再从材料卡片进入阅读页整理为知识候选。保存比较不会自动接纳为知识。</p>:null}<button type="button" onClick={()=>void beginPick({kind:"material"})}>添加材料或待整理说明</button><ul className="research-evidence-cards">{b.value.materials.map((m,i)=><li key={m.id} tabIndex={-1} data-research-material={m.id} data-selected={selectedMaterialId===m.id}><div className="research-evidence-heading"><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{setMaterialSelection({owner:active.current,id:m.id});relatedOutlet?.onPreview?.();}}>材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":" · 选择对照"}</button><span>{m.citation?"已有固定引文快照":"尚无摘录定位"}</span></div><p className="research-evidence-preview">{m.citation?.quote||m.note||"尚未填写材料说明"}</p><div className="research-evidence-detail" hidden={selectedMaterialId!==m.id}><label>材料说明 {i+1}<textarea aria-label={`材料说明 ${i+1}`} value={m.note} onChange={e=>changeText(()=>({...b.value,materials:b.value.materials.map(v=>v.id===m.id?{...v,note:e.target.value}:v)}),e.target.value)}/></label>{showRefs([m.reference])}{showCitation(m.citation,m.reference)}{m.reference.kind==="source"?<button type="button" disabled={busy||!!b.attempt} onClick={()=>{if(m.reference.kind==="source")void readSource(m.reference,m.id);}}>摘录材料 {i+1}原文</button>:null}<button type="button" onClick={()=>edit({...b.value,materials:b.value.materials.filter(v=>v.id!==m.id)})}>删除材料 {i+1}</button></div><div className="research-evidence-source"><span>{refName(m.reference)}</span><button type="button" onClick={()=>navigateRef(m.reference)}>查看出处原文</button>{onReadSource&&m.reference.kind==="source"?<button type="button" aria-label={`在阅读页整理材料 ${i+1}`} disabled={readonly||busy||sourceNavigationBusy||b.dirty||!!b.attempt||!b.base||pending.current} onClick={()=>{if(m.reference.kind==="source")void organizeSource(m.reference);}}>在阅读页整理此来源</button>:null}</div></li>)}</ul>{b.value.materials.length===0?<p className="research-empty">尚未绑定材料。添加实际文档、原件或知识引用后，相关资料会同步显示。</p>:null}</section>
     <div hidden={researchPane!=="notes"} className="research-notes" data-research-pane="notes" tabIndex={-1}><h3>研究笔记与论证</h3>{sections.map(([key,label])=><section className="research-note-section" key={key} aria-label={label}><h3>{label}</h3><button type="button" onClick={()=>addEntry(key)}>添加{label}</button>{b.value[key].map((entry,i)=><article key={entry.id}><label>{label} {i+1}<textarea aria-label={`${label} ${i+1}`} value={entry.text} style={{width:"100%",boxSizing:"border-box"}} onChange={e=>changeText(()=>({...b.value,[key]:b.value[key].map(v=>v.id===entry.id?{...v,text:e.target.value}:v)}),e.target.value)}/></label>{showRefs(entry.references,index=>edit({...b.value,[key]:b.value[key].map(v=>v.id===entry.id?{...v,references:v.references.filter((_,i)=>i!==index)}:v)}))}<button type="button" onClick={()=>void beginPick({kind:key,id:entry.id})}>为{label} {i+1}添加引用</button><button type="button" onClick={()=>edit({...b.value,[key]:b.value[key].filter(v=>v.id!==entry.id)})}>删除{label} {i+1}</button></article>)}</section>)}</div>
-    <section hidden={researchPane!=="conclusions"} className="research-conclusion-section" data-research-pane="conclusions" tabIndex={-1} aria-label="结论"><h3>结论 · 作者记录</h3><button type="button" onClick={()=>edit({...b.value,conclusions:[...b.value.conclusions,{id:crypto.randomUUID(),text:"",sources:[],basis:[]}]})}>添加结论</button>{b.value.conclusions.map((c,i)=><article key={c.id}><label>结论 {i+1}<textarea aria-label={`结论 ${i+1}`} value={c.text} style={{width:"100%",boxSizing:"border-box"}} onChange={e=>changeText(()=>({...b.value,conclusions:b.value.conclusions.map(v=>v.id===c.id?{...v,text:e.target.value}:v)}),e.target.value)}/></label>{(["sources","basis"] as const).map(field=><section key={field} aria-label={`结论 ${i+1}${field==="sources"?"来源":"依据"}`}><h4>{field==="sources"?"来源／原文":"依据／论证引用"}</h4>{showRefs(c[field],index=>edit({...b.value,conclusions:b.value.conclusions.map(v=>v.id===c.id?{...v,[field]:v[field].filter((_,i)=>i!==index)}:v)}))}<button type="button" onClick={()=>void beginPick({kind:"conclusion",id:c.id,field})}>为结论 {i+1}添加{field==="sources"?"来源":"依据"}</button></section>)}<button type="button" onClick={()=>edit({...b.value,conclusions:b.value.conclusions.filter(v=>v.id!==c.id)})}>删除结论 {i+1}</button></article>)}</section>
+    <section hidden={researchPane!=="conclusions"} className="research-conclusion-section" data-research-pane="conclusions" tabIndex={-1} aria-label="结论"><h3>结论 · 作者记录</h3><button type="button" onClick={()=>edit({...b.value,conclusions:[...b.value.conclusions,{id:crypto.randomUUID(),text:"",sources:[],basis:[]}]})}>添加结论</button>{b.value.conclusions.map((c,i)=><article key={c.id}><label>结论 {i+1}<textarea aria-label={`结论 ${i+1}`} value={c.text} style={{width:"100%",boxSizing:"border-box"}} onChange={e=>changeText(()=>({...b.value,conclusions:b.value.conclusions.map(v=>v.id===c.id?{...v,text:e.target.value}:v)}),e.target.value)}/></label>{(["sources","basis"] as const).map(field=><section key={field} aria-label={`结论 ${i+1}${field==="sources"?"来源":"依据"}`}><h4>{field==="sources"?"来源／原文":"依据／论证引用"}</h4>{showRefs(c[field],index=>edit({...b.value,conclusions:b.value.conclusions.map(v=>v.id===c.id?{...v,[field]:v[field].filter((_,i)=>i!==index)}:v)}))}<button type="button" onClick={()=>void beginPick({kind:"conclusion",id:c.id,field})}>为结论 {i+1}添加{field==="sources"?"来源":"依据"}</button></section>)}{onReadSource&&c.text.trim()?<ConclusionCandidate key={JSON.stringify([b.base?.document_id,b.base?.version,c.id])}
+        index={i+1} options={conclusionSources(c,b.value.materials)} refName={refName}
+        disabled={readonly||busy||sourceNavigationBusy||b.dirty||!!b.attempt||!b.base||pending.current}
+        onOrganize={ref=>void organizeSource(ref,c.id)}/>:null}<button type="button" onClick={()=>edit({...b.value,conclusions:b.value.conclusions.filter(v=>v.id!==c.id)})}>删除结论 {i+1}</button></article>)}</section>
 </fieldset>
 
 

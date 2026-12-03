@@ -161,6 +161,7 @@ pub enum Operation {
     MachineAnswerSnapshot,
     SourceJobTransform,
     KnowledgeFromTransform,
+    KnowledgeFromResearchTransform,
     WorkspaceBackup,
     WorkspaceBackups,
     LayoutRead,
@@ -1048,6 +1049,11 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
         KnowledgeFromTransform => (
             "POST",
             "/api/v1/knowledge-items/from-transform".into(),
+            Some(body()?),
+        ),
+        KnowledgeFromResearchTransform => (
+            "POST",
+            "/api/v1/knowledge-items/from-research-transform".into(),
             Some(body()?),
         ),
         WorkspaceBackup => (
@@ -2811,6 +2817,23 @@ mod tests {
             )
             .expect("schema and host command contract must agree");
         }
+    }
+    #[test]
+    fn pinned_research_candidate_uses_its_required_origin_route() {
+        let payload = serde_json::json!({
+            "source_id":"src-test",
+            "research_origin": {
+                "document_id":"doc-test", "version":2, "content_sha256": "a".repeat(64),
+                "conclusion_id":"conclusion-test",
+            },
+        });
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation":"knowledge_from_research_transform", "payload":{"body": payload},
+        })).unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/knowledge-items/from-research-transform");
+        assert_eq!(body, Some(payload));
     }
     #[test]
     fn format_qualification_is_a_bounded_read_with_both_validated_ids() {

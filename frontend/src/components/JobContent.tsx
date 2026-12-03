@@ -89,9 +89,9 @@ function ResultTransparency({proof}:{proof:unknown}) {
  const count=Number.isSafeInteger(q.loss_count)&&Number(q.loss_count)>=0?String(q.loss_count):"未提供 / UNVERIFIED";
  return <Section title="转换与损失说明"><p>本次记录 {count} 项内容损失；{field(loss.loss_note)}</p><RawReceiptButton label="转换方式、版本与损失详细信息" category="data" payload={{quality:q,loss}}/><p>结构中的页、段落或字符范围是转换提供的位置事实；未独立核验原件定位，也不表示专业内容正确。</p></Section>;
 }
-import type { CandidateJourneyTarget } from "../presentation/sourceJourney";
+import { matchesResearchOrigin, type CandidateJourneyTarget, type ResearchOrigin } from "../presentation/sourceJourney";
 
-export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge,onDirtyChange,sourceRevision,onTimeSeek,onAnchor,epubSeek,onEpubSeek,mediaDurationSeconds}:{sourceId:string;name:string;pinnedJobId?:string;readOnly?:boolean;onKnowledge?:(target?:CandidateJourneyTarget)=>void;onDirtyChange?:(dirty:boolean)=>void;sourceRevision?:string;onTimeSeek?:(seconds:number)=>void;onAnchor?:(anchor:AnchorDto)=>void;epubSeek?:EpubPosition;onEpubSeek?:(position:EpubPosition)=>void;mediaDurationSeconds?:number}) {
+export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge,onDirtyChange,sourceRevision,onTimeSeek,onAnchor,epubSeek,onEpubSeek,mediaDurationSeconds,researchOrigin}:{sourceId:string;name:string;pinnedJobId?:string;readOnly?:boolean;onKnowledge?:(target?:CandidateJourneyTarget)=>void;onDirtyChange?:(dirty:boolean)=>void;sourceRevision?:string;onTimeSeek?:(seconds:number)=>void;onAnchor?:(anchor:AnchorDto)=>void;epubSeek?:EpubPosition;onEpubSeek?:(position:EpubPosition)=>void;mediaDurationSeconds?:number;researchOrigin?:ResearchOrigin}) {
  const [mhtmlRoot,setMhtmlRoot]=useState<MhtmlRoot|null>(null);
  const [epub,setEpub]=useState<EpubProof|null>(null);
  const [transcription,setTranscription]=useState<TranscriptionProof|null>(null);
@@ -253,9 +253,25 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
  async function createCandidate(){
   if(readOnly||!transform||flight.current||cancelFlight.current||pending.current||selection.end<=selection.start||!candidateBody.trim())return;flight.current=true;publishDirty();const boundIdentity=identity;const generation=loadGeneration.current;const current=()=>alive.current&&currentIdentity.current===boundIdentity&&loadGeneration.current===generation;setBusy(true);const submittedBody=candidateRef.current;
   try{
-   const receipt=record(await coreCommand("knowledge_from_transform",{body:{knowledge_type:"NOTE",body:submittedBody.trim(),source_id:sourceId,job_id:transform.job_id,transform_id:transform.transform_id,selection_start_utf16:selection.start,selection_end_utf16:selection.end,quote:text.slice(selection.start,selection.end)}}));
-   if(receipt.status!=="candidate"||typeof receipt.knowledge_id!=="string"||typeof receipt.anchor_id!=="string")throw new Error("invalid candidate receipt");
-   if(current()){if(receipt.source_id!==sourceId||receipt.raw_sha256!==sourceRevision||receipt.job_id!==transform.job_id||receipt.transform_id!==transform.transform_id)throw new Error("candidate provenance mismatch");const saved=record(await coreCommand("knowledge_get",{id:receipt.knowledge_id}));if(!current())return;if(saved.knowledge_id!==receipt.knowledge_id||saved.source_id!==sourceId||saved.anchor_id!==receipt.anchor_id||saved.body!==submittedBody.trim()||saved.status!=="candidate"||typeof saved.version!=="string"||!saved.version)throw new Error("candidate body readback mismatch");savedCandidateBody.current=submittedBody;setCandidateTarget({source_id:sourceId,source_revision:sourceRevision!,sha256:sourceRevision!,job_id:String(transform.job_id),transform_id:Number(transform.transform_id),knowledge_id:receipt.knowledge_id,anchor_id:receipt.anchor_id});setCandidateId(receipt.knowledge_id);setMessage("已创建来源与引文绑定的知识候选，尚未接受。");}
+   const body={knowledge_type:"NOTE",body:submittedBody.trim(),source_id:sourceId,job_id:transform.job_id,transform_id:transform.transform_id,selection_start_utf16:selection.start,selection_end_utf16:selection.end,quote:text.slice(selection.start,selection.end)};
+   const receipt=record(await (researchOrigin
+    ?coreCommand("knowledge_from_research_transform",{body:{...body,research_origin:researchOrigin}})
+    :coreCommand("knowledge_from_transform",{body})));
+   const statusMatches=(status:unknown)=>status==="candidate"||(researchOrigin&&["accepted","rejected","superseded"].some(value=>value===status));
+   if(!statusMatches(receipt.status)||typeof receipt.knowledge_id!=="string"||typeof receipt.anchor_id!=="string")throw new Error("invalid candidate receipt");
+   if(!current())return;
+   if(receipt.source_id!==sourceId||receipt.raw_sha256!==sourceRevision||receipt.job_id!==transform.job_id||receipt.transform_id!==transform.transform_id
+      ||(researchOrigin&&!matchesResearchOrigin(receipt.research_origin,researchOrigin)))throw new Error("candidate provenance mismatch");
+   const saved=record(await coreCommand("knowledge_get",{id:receipt.knowledge_id}));
+   if(!current())return;
+   if(saved.knowledge_id!==receipt.knowledge_id||saved.source_id!==sourceId||saved.anchor_id!==receipt.anchor_id||saved.body!==submittedBody.trim()
+      ||!statusMatches(saved.status)||typeof saved.version!=="string"||!saved.version
+      ||(researchOrigin&&!matchesResearchOrigin(saved.research_origin,researchOrigin)))throw new Error("candidate body readback mismatch");
+   savedCandidateBody.current=submittedBody;
+   setCandidateTarget({source_id:sourceId,source_revision:sourceRevision!,sha256:sourceRevision!,job_id:String(transform.job_id),transform_id:Number(transform.transform_id),knowledge_id:receipt.knowledge_id,anchor_id:receipt.anchor_id,...(researchOrigin?{research_origin:researchOrigin}:{})});
+   setCandidateId(receipt.knowledge_id);
+   setMessage(!researchOrigin?"已创建来源与引文绑定的知识候选，尚未接受。":saved.status==="candidate"
+    ?"已保留绑定固定研究结论和引文的知识候选，尚未接受。":"已读回绑定固定研究结论的知识条目，保留原有审核决定。");
   }catch{if(current())setMessage("知识候选创建未确认，请保留正文与选区重试。");}finally{if(current()){flight.current=false;setBusy(false);publishDirty();}}
  }
   // These existing text.extract readers report native values in params.format.locations.
