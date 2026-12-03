@@ -1595,13 +1595,13 @@
         "sha256": "01790bec9e5c9aab3e774febce4699b6bb4bce49ebcd5373807a9263e7f65ca3"
       },
       "operator_storage_checkpoint": {
-        "bytes": 840086,
-        "measurement_scope": "162505439335 readable bytes across 1587076 files. PARTIAL. The existing 2 GiB review threshold remains active.",
-        "path": ".project-local/runs/be268a2d33/graph-provenance-host-core-seal-r1-1203/artifacts/portable-storage-post.json",
-        "recorded_by": "Graph provenance candidate non-deletion retention review: .project-local/runs/be268a2d33/graph-provenance-retention-r1-1203/artifacts/retention-review.json (a83faa267aaddfc6677c126fcc0653b5df86ae651c9d653ddd9c254f206d6060).",
+        "bytes": 840087,
+        "measurement_scope": "167929040194 readable bytes across 1635272 files. PARTIAL. The existing 2 GiB review threshold remains active.",
+        "path": ".project-local/runs/be268a2d33/post-rustsec-0100-seal-1204/artifacts/portable-storage-post.json",
+        "recorded_by": "0.1.00 post-RustSec non-deletion retention review: .project-local/runs/be268a2d33/post-rustsec-0100-retention-r2-1204/artifacts/retention-review.json (0f84ff80e5c578b83b14aa1cfeed4ed9ed905a262194be274c6d9803160fcccc).",
         "report_schema": "aaos.storage-footprint/v2",
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "sha256": "60c7e88cc8ab55f1c62277878e477f65dd661ae399f233971caa98052a16e2c1"
+        "sha256": "720612e235ebfe474d9b22ed6c227804c97a3295d06aa618c34a694aa7b9ec23"
       },
       "openmaic_generated_diagram_retention_review_20261203": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
