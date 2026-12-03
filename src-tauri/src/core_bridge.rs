@@ -79,6 +79,9 @@ pub enum Operation {
     CourseGet,
     CourseList,
     CourseOpenmaicSceneCreate,
+    CourseOpenmaicOutlineGenerate,
+    CourseOpenmaicInteractiveOutlineGenerate,
+    CourseOpenmaicSceneGenerate,
     CourseOpenmaicPackageProjection,
     CourseOpenmaicPptxVisualImport,
     TeachingList,
@@ -769,6 +772,9 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             Some(body()?),
         ),
         CourseOpenmaicSceneCreate
+        | CourseOpenmaicOutlineGenerate
+        | CourseOpenmaicInteractiveOutlineGenerate
+        | CourseOpenmaicSceneGenerate
         | CourseOpenmaicPackageProjection
         | CourseOpenmaicPptxVisualImport
         | LearningDeeptutorPracticeImport
@@ -789,6 +795,11 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             }
             let path = match request.operation {
                 CourseOpenmaicSceneCreate => "/api/v1/courses/openmaic/scenes",
+                CourseOpenmaicOutlineGenerate => "/api/v1/courses/openmaic/outlines/generate",
+                CourseOpenmaicInteractiveOutlineGenerate => {
+                    "/api/v1/courses/openmaic/outlines/generate-interactive"
+                }
+                CourseOpenmaicSceneGenerate => "/api/v1/courses/openmaic/scenes/generate",
                 CourseOpenmaicPackageProjection => "/api/v1/courses/openmaic/package-projection",
                 CourseOpenmaicPptxVisualImport => "/api/v1/courses/openmaic/pptx-visual-import",
                 LearningDeeptutorPracticeImport => "/api/v1/learning/deeptutor/practice-import",
@@ -1380,6 +1391,18 @@ mod provider_host_transport_tests {
                 "course_openmaic_scene_create",
                 "/api/v1/courses/openmaic/scenes",
             ),
+            (
+                "course_openmaic_outline_generate",
+                "/api/v1/courses/openmaic/outlines/generate",
+            ),
+            (
+                "course_openmaic_interactive_outline_generate",
+                "/api/v1/courses/openmaic/outlines/generate-interactive",
+            ),
+            (
+                "course_openmaic_scene_generate",
+                "/api/v1/courses/openmaic/scenes/generate",
+            ),
         ] {
             let (port, server) = serve_once(path, 200, r#"{"state":"synthetic"}"#);
             let request: Request = serde_json::from_value(serde_json::json!({
@@ -1877,6 +1900,10 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
         Operation::LearningDeeptutorQuestionTurn => 300,
         Operation::LearningDeeptutorTeachingFeedback => 95,
         Operation::CourseOpenmaicPptxVisualImport => 110,
+        Operation::CourseOpenmaicOutlineGenerate
+        | Operation::CourseOpenmaicInteractiveOutlineGenerate => 210,
+        // The slide chain can use six 30 s donor stages and two 120 s model stages.
+        Operation::CourseOpenmaicSceneGenerate => 450,
         Operation::CourseFromKnowledge
         | Operation::CourseRender
         | Operation::CourseOpenmaicSceneCreate => 60,
@@ -1885,7 +1912,13 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
 }
 
 fn request_byte_limit(operation: &Operation) -> usize {
-    if matches!(operation, Operation::CourseOpenmaicSceneCreate) {
+    if matches!(
+        operation,
+        Operation::CourseOpenmaicSceneCreate
+            | Operation::CourseOpenmaicOutlineGenerate
+            | Operation::CourseOpenmaicInteractiveOutlineGenerate
+            | Operation::CourseOpenmaicSceneGenerate
+    ) {
         262_144
     } else if matches!(operation, Operation::CourseOpenmaicPptxVisualImport) {
         1_024
@@ -1998,6 +2031,9 @@ pub fn execute(port: u16, token: &str, request: Request) -> Result<Reply, String
     let private_provider_response = matches!(
         request.operation,
         Operation::CourseOpenmaicSceneCreate
+            | Operation::CourseOpenmaicOutlineGenerate
+            | Operation::CourseOpenmaicInteractiveOutlineGenerate
+            | Operation::CourseOpenmaicSceneGenerate
             | Operation::CourseOpenmaicPptxVisualImport
             | Operation::LearningDeeptutorPracticeImport
             | Operation::LearningDeeptutorPracticeGrade

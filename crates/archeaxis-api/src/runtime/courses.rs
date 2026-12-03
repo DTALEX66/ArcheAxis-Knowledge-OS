@@ -12,6 +12,7 @@ use archeaxis_domain::openmaic_quiz;
 use archeaxis_domain::openmaic_quiz_actions;
 use archeaxis_domain::openmaic_slide;
 use archeaxis_domain::openmaic_slide_actions;
+use archeaxis_domain::provider_material_grant::Snapshot;
 use rusqlite::OptionalExtension;
 use sha2::{Digest, Sha256};
 use std::time::Duration;
@@ -499,14 +500,21 @@ pub(super) struct OpenMaicOutlineGenerateBody {
     requirement: String,
     source_text: String,
     model: Option<String>,
+    source: Option<Snapshot>,
 }
 
 fn openmaic_outline_generate_request(body: &OpenMaicOutlineGenerateBody) -> Value {
-    json!({"schema":openmaic_outline::OPENMAIC_OUTLINE_GENERATE_REQUEST_SCHEMA,
-        "create_request_id":&body.create_request_id,
-        "requirement":&body.requirement,
-        "source_text":&body.source_text,
-        "model":body.model.clone().map(Value::String).unwrap_or(Value::Null)})
+    openmaic_outline_generation_frame(body, openmaic_outline::OPENMAIC_OUTLINE_GENERATE_REQUEST_SCHEMA)
+}
+
+fn openmaic_outline_generation_frame(body: &OpenMaicOutlineGenerateBody, schema: &str) -> Value {
+    let mut request = json!({"schema":schema,
+        "create_request_id":&body.create_request_id, "requirement":&body.requirement,
+        "source_text":&body.source_text, "model":&body.model});
+    if let Some(source) = &body.source {
+        request["source"] = json!(source);
+    }
+    request
 }
 
 fn openmaic_outline_generate_response(receipt: &Value, worker_invoked: bool) -> Response {
@@ -527,11 +535,9 @@ fn openmaic_outline_generate_response(receipt: &Value, worker_invoked: bool) -> 
 }
 
 fn openmaic_interactive_outline_generate_request(body: &OpenMaicOutlineGenerateBody) -> Value {
-    json!({"schema":openmaic_interactive_outline::OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_SCHEMA,
-        "create_request_id":&body.create_request_id,
-        "requirement":&body.requirement,
-        "source_text":&body.source_text,
-        "model":body.model.clone().map(Value::String).unwrap_or(Value::Null)})
+    openmaic_outline_generation_frame(
+        body, openmaic_interactive_outline::OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_SCHEMA,
+    )
 }
 
 fn openmaic_interactive_outline_generate_response(
@@ -1144,6 +1150,7 @@ pub(super) struct OpenMaicSlideCandidateBody {
     outline_document_id: String,
     outline_index: i64,
     source: Value,
+    outline: Option<Snapshot>,
     model: Option<String>,
     #[serde(default)]
     ground_in_source: bool,
@@ -1629,11 +1636,15 @@ pub(super) async fn generate_openmaic_scene_from_outline(
     // outline title, description or key points again.
     let lookup_document = body.outline_document_id.clone();
     let lookup_index = body.outline_index;
+    let outline_pin = body.outline;
+    let source_pin = body.source;
     let selection = match runtime
         .executor
         .store()
         .submit_wait(move |conn| {
-            openmaic_slide::read_outline_candidate(conn, &lookup_document, lookup_index)
+            openmaic_slide::read_outline_candidate_for_scene(
+                conn, &lookup_document, lookup_index, outline_pin.as_ref(), &source_pin,
+            )
         })
         .await
     {

@@ -12,6 +12,9 @@ import { DeepTutorLearningPanel } from "./DeepTutorLearningPanel";
 import { FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
 import { SliderActivity } from "./SliderActivity";
 import { initialSliderProgress, type SliderProgress } from "../presentation/sliderActivity";
+import { documentPin, type DocumentPin } from "../presentation/openMaicGeneration";
+import { sameValue } from "../presentation/exchangeProof";
+import { OpenMaicLocalGeneration } from "./OpenMaicLocalGeneration";
 import "./OpenMaicClassroom.css";
 
 const OpenMaicWhiteboardChart = lazy(() => import("./OpenMaicWhiteboardChart").then(module => ({ default: module.OpenMaicWhiteboardChart })));
@@ -241,6 +244,7 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => 
   const previewScope = identity && working?.status === "ready" && !identity.recovery_requires_confirmation
     ? JSON.stringify([identity.workspace_id, identity.restore_epoch]) : null;
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState("");
+  const [generationBusy, setGenerationBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [positionReady, setPositionReady] = useState(false), [answersDirty, setAnswersDirty] = useState(false);
   const [companionOpen, setCompanionOpen] = useState(true);
@@ -265,10 +269,10 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => 
     return () => { epoch.current++; };
   }, [identity?.workspace_id, identity?.restore_epoch, identity?.recovery_requires_confirmation]);
   useEffect(() => { setPreview(null); }, [previewScope, scene]);
-  useEffect(() => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: dirty || answersDirty || busy || Boolean(position.current?.unresolved) } })); }, [owner, dirty, answersDirty, busy]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: dirty || answersDirty || busy || generationBusy || Boolean(position.current?.unresolved) } })); }, [owner, dirty, answersDirty, busy, generationBusy]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: false } })); }, [owner]);
   async function act(work: (current: () => boolean) => Promise<void>) {
-    if (lock.current) return;
+    if (lock.current || generationBusy) return;
     lock.current = true; setBusy(true); setError(""); const token = epoch.current;
     const current = () => token === epoch.current;
     try { await work(current); }
@@ -288,11 +292,12 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => 
       setCursor(page.next_cursor); setMessage(page.documents.length ? "选择已保存的生成场景；打开时会核对实际格式和版本。" : "这一页没有文档。");
     });
   }
-  async function open(id: string) {
+  async function open(id: string, expected?: DocumentPin) {
     if (dirty || answersDirty || companionLock.current || position.current?.unresolved) { setError("先保存或核对当前作答、伴学草稿与阅读位置，再切换场景。"); return; }
     await act(async current => {
       const read = await readSceneCandidate(id);
       if (!current()) return;
+      if (expected && !sameValue(documentPin(read.document), expected)) throw new Error("当前结果已变化，保留原先生成的固定版本。");
       let savedPosition: ScenePosition | null = null, savedStep = 0, knownPosition = false;
       let savedSlider = read.slider ? initialSliderProgress(read.slider) : null;
       if ((!read.fallback || read.slider || diagramPlaybackLength(read.diagramSteps)) && identity && working?.status === "ready" && !identity.recovery_requires_confirmation) {
@@ -387,9 +392,12 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => 
     </header>
     <div className="fusion-classroom-body" data-companion={Boolean(scene && companionOpen)}>
     <nav className="fusion-scene-index" aria-label="场景文档"><h4>课程场景</h4>
-    <button type="button" disabled={busy} onClick={() => void list()}>浏览生成场景文档</button>
-    <ul>{rows.map(row => <li key={row.document_id}><button type="button" aria-current={scene?.document.document_id === row.document_id ? "page" : undefined} aria-label={`打开场景 ${row.title}`} disabled={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)} onClick={() => void open(row.document_id)}>{row.title}</button></li>)}</ul>
-    {cursor ? <button type="button" disabled={busy} onClick={() => void list(true)}>读取更多场景文档</button> : null}
+    <button type="button" disabled={busy || generationBusy} onClick={() => void list()}>浏览生成场景文档</button>
+    <ul>{rows.map(row => <li key={row.document_id}><button type="button" aria-current={scene?.document.document_id === row.document_id ? "page" : undefined} aria-label={`打开场景 ${row.title}`} disabled={busy || generationBusy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)} onClick={() => void open(row.document_id)}>{row.title}</button></li>)}</ul>
+    {cursor ? <button type="button" disabled={busy || generationBusy} onClick={() => void list(true)}>读取更多场景文档</button> : null}
+    {previewScope && <OpenMaicLocalGeneration key={previewScope} onBusy={setGenerationBusy}
+      blocked={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)}
+      onOpen={pin => void open(pin.document_id, pin)} />}
     </nav>
     {scene ? <article className="fusion-scene-stage" aria-label="固定版本课件"><h5>{scene.title}</h5>
       <p>场景版本 {scene.document.version} · {scene.sourceStatus === "current" ? "绑定材料仍为当前版本" : scene.sourceStatus === "historical" ? "绑定历史材料，未自动改用新版" : "材料当前性暂未核对"}</p>

@@ -8722,3 +8722,13 @@ V3 整体仍为 `PARTIAL`。下一物理共同生命周期需覆盖冷启动、�
 **J6 NVDA 仍待验。** 针对同一封包单独复验 NVDA。两轮都核对了前台及候选窗口身份，实际 Tab 输入进入工作台。第三轮使用了相邻的可见导航按钮作为起点，NVDA 已读出表格和 Jazz 行内容，但既定行引用未取得焦点，无法证明 Shift+Tab 后返回同一行。两轮官方安装、更新和回退各退出 0，各有 1,891 个试验文件逐字节一致。前序旧 Host 的键盘及读屏结果保留原候选身份。[第二轮](../../.project-local/runs/be268a2d33/j3-rich-nvda-retry-wsb-r2-1203/artifacts/installed/return/terminal.json) · [第三轮](../../.project-local/runs/be268a2d33/j3-rich-nvda-retry-wsb-r3-1203/artifacts/installed/return/terminal.json)。
 
 **J5 与物理验收接续。** SUP-034 所选的 OpenMAIC 本机生成已有 Core 正式 HTTP、持久派发和已生成场景的客户端阅读。现行学习工作台缺少发起本机大纲与场景生成的正式入口。按已有能力发现和实际消费者范围补接并取证，保留冻结布局。最终 Host 锁定后，再合并执行实体冷启、两小时长稳、同窗 Core 恢复与 60 Hz 滚动，避免在已知将变动的 Host 上重复两小时试验。V3 整体仍为 `PARTIAL`。独立真人质量和 Owner 验收待完成。[现行决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md) · [接线和资格入口](../../.project-local/probes/j5-final-openmaic-generation-1203.md) · [实体脚本](../../.project-local/probes/j6-final-physical-wave-1203.md)。
+
+<a id="v3-openmaic-local-generation-entry-20261203"></a>
+
+### J5 正式课堂本地生成入口（2026-12-03）
+
+正式 React/Tauri 课堂加入“从资料生成课件”。用户选定已保存资料版本后分别确认生成大纲和章节。Core 在模型派发前核对资料正文与版本摘要，生成场景前核对大纲和来源。界面从 Core 读回固定候选后交给现有课件阅读器。回执丢失时可以按原请求身份读取，界面不会重新提交。生成入口位于现有课堂侧栏，沿用已有学习页面和阅读器。
+
+- 本地 React 定向测试 4 项及既有课件阅读器 36 项通过。生产前端类型检查与 Vite 构建通过，见 `.project-local/runs/be268a2d33/e283ac3b355e/artifacts/frontend-build.json`。Windows Tauri 三条新命令通过宿主对本机 Core 路由的合成回执检查，见 `.project-local/runs/be268a2d33/j5-native-transport-r2-1203/artifacts/execution.json`。
+- 标准与交互大纲的 Rust HTTP 场景通过，覆盖正文不符时零派发、有效来源固定、场景大纲版本不符时零派发，以及重读命中原候选。两项使用合成本机模型。总执行回执记录 `INVALIDATED`，因为运行中只更新了独立的 Vitest mock 清理写法。用 `j5-pinned-http-input-equivalence-1203.py` 重构并匹配前后补丁摘要，确认 Rust 测试输入保持逐字节一致。离线 Release Core 构建通过，二进制 SHA-256 `77aaad77898dd459c9a11d50aee9a0b2a141ecb30c97ea9d05394a0651e124b5`。
+- 正式新版桌面里的真实模型生成、生成结果冷启以及该版安装和回退待验证。既有实装补链和窗口五态仍以其原候选回执为准。NVDA、实体长稳和 Owner 验收仍待闭合。

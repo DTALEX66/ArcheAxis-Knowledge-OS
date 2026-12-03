@@ -198,11 +198,37 @@ pub fn read_outline_candidate(
     document_id: &str,
     index: i64,
 ) -> Result<Value, Error> {
+    read_outline_candidate_for_scene(conn, document_id, index, None, &Value::Null)
+}
+
+pub fn read_outline_candidate_for_scene(
+    conn: &Connection,
+    document_id: &str,
+    index: i64,
+    outline_pin: Option<&Snapshot>,
+    source: &Value,
+) -> Result<Value, Error> {
     if !token(document_id) {
         return Err(invalid("OUTLINE_DOCUMENT_ID_INVALID"));
     }
     let document = document::read_verified(conn, document_id, None)?;
+    if let Some(pin) = outline_pin {
+        if !valid_snapshot_shape(pin)
+            || pin.document_id != document_id
+            || document["version"].as_i64() != Some(pin.version)
+            || document["content_sha256"].as_str() != Some(pin.content_sha256.as_str())
+        {
+            return Err(Error::Conflict(document["version"].as_i64().unwrap_or(0)));
+        }
+    }
     let stored = outline_metadata(&document).ok_or(invalid("NOT_AN_OUTLINE_CANDIDATE"))?;
+    if !source.is_null()
+        && stored["request_frame"]
+            .get("source")
+            .is_some_and(|bound| bound != source)
+    {
+        return Err(Error::Conflict(document["version"].as_i64().unwrap_or(0)));
+    }
     let worker = &stored["worker_document"];
     if worker["status"].as_str() != Some("CANDIDATE") {
         return Err(invalid("OUTLINE_CANDIDATE_NOT_CURRENT"));
