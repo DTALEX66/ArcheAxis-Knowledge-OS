@@ -56,6 +56,37 @@ describe("SIMULATED generic persisted source-and-attempt binding",()=>{
   await screen.findByLabelText("Core 提取正文");
   expect(screen.queryByRole("region",{name:"HTML 网页快照"})).toBeNull();
  });
+ it.each([
+  {
+   label: "saved scheduling",
+   history: {available: true, total: 1, events: [{id: 1795285972687, cid: 1795284025520, ease: 4, ivl: 3}]},
+   expected: "1795285972687 1795284025520 4 3 天",
+  },
+  {
+   label: "empty scheduling",
+   history: {available: true, total: 0, events: []},
+   expected: "原包的复习日志中没有记录。",
+  },
+  {
+   label: "absent scheduling",
+   history: {available: false, total: null, events: []},
+   expected: "原包未提供复习日志。",
+  },
+ ])("reads Anki $label without dispatching work", async ({history, expected}) => {
+  fixture({listed: {kind: "archive"}, loss: ankiLoss({...history, origin: "imported_from_source"})});
+  view("reviewed.apkg");
+  const section = within(await screen.findByRole("region", {name: "Anki 来源复习记录"}));
+  expect(history.events.length > 0 ? section.getByRole("row", {name: expected}) : section.getByText(expected)).toBeInTheDocument();
+  expect(events()).not.toContain("job_enqueue");
+  expect(events()).not.toContain("job_execute");
+ });
+ it("keeps previous Anki results readable when the review block was missing", async () => {
+  fixture({listed: {kind: "archive"}, loss: ankiLoss(undefined)});
+  view("older.colpkg");
+  await screen.findByLabelText("Core 提取正文");
+  expect(screen.queryByRole("region", {name: "Anki 来源复习记录"})).toBeNull();
+  expect(events()).not.toContain("job_execute");
+ });
  it("legacy fixture upgrade preserves existing wrong metadata so digest negative tests remain effective",async()=>{
   const adapter=jobContentCoreFixture(async()=>({content:"unchanged",metadata:{kind:"text",sha256:"f".repeat(64),byte_length:9}}));const dto=await adapter("job_output",{kind:"text"});await expect(verifiedJobOutput(dto,"text")).rejects.toThrow();
  });
@@ -67,5 +98,16 @@ function htmlLoss(source=revision, labelScope:string|null="anchor-text/v1"){
   source_sha256:source,link_labels:labelScope,worker_output:{title:"Local field guide",links:[
    {href:"#details",text:"Field guide appendix"},{href:"javascript:void(0)",text:""},
   ]},
+ }};
+}
+
+function ankiLoss(history: unknown) {
+ return {engine: "python-worker-archive", params: {
+  container_profile: "anki-package",
+  structure: {anki: {
+   aaos_operation: "read_only_projection",
+   scheduling_origin: "imported_from_source",
+   source_review_history: history,
+  }},
  }};
 }
