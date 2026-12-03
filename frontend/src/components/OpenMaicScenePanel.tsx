@@ -14,6 +14,8 @@ import { SliderActivity } from "./SliderActivity";
 import { initialSliderProgress, type SliderProgress } from "../presentation/sliderActivity";
 import { documentPin, type DocumentPin } from "../presentation/openMaicGeneration";
 import { sameValue } from "../presentation/exchangeProof";
+import { practiceSnapshot } from "../presentation/pblPracticeHandoff";
+import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
 import { OpenMaicLocalGeneration } from "./OpenMaicLocalGeneration";
 import "./OpenMaicClassroom.css";
 
@@ -231,7 +233,7 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
 }
 
 /** A human-selected view of stored Core candidates. Reviewable HTML opens in a separate preview. */
-export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => void } = {}) {
+export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (preparation: PblPracticeSnapshot) => void } = {}) {
   const working = useOptionalCoreWorkingState(), identity = working?.server;
   const [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null);
   const [scene, setScene] = useState<SavedScene | null>(null), [step, setStep] = useState(0);
@@ -421,7 +423,7 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: () => 
         </li>)}</ol>
         {preparation && <>
           <p role="status">已读回准备正文「{preparation.title}」。可在教学需求的本地准备文档中重开并继续记录。</p>
-          {onOpenPractice && <button type="button" onClick={onOpenPractice}>前往教学需求</button>}
+          {onOpenPractice && <button type="button" onClick={() => onOpenPractice(practiceSnapshot(preparation))}>前往教学需求</button>}
         </>}
       </section> : scene.slider || scene.diagram ? <section aria-label={scene.slider ? "数值绘制实验" : "结构化图表"}>
         <p>{scene.slider ? "保存实验进度后，可以在同一场景版本继续操作。"

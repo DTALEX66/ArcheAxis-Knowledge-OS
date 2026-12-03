@@ -16,6 +16,7 @@ import { useAaosTheme } from "../design-system/ThemeProvider";
 import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT } from "../design-system/theme";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import type { ObjectReference } from "../api/generated/research-contract";
+import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
 import { findUiPage, uiEntryForPage, UI_PAGES } from "../presentation/uiPages";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SpaceId, SPACES } from "../spaces/spaces";
@@ -107,6 +108,8 @@ function AppBody() {
   const [railKeyboardPage, setRailKeyboardPage] = useState<string | null>(null);
   const requestDockNavigation = useCallback(() => {setActiveDockPanelId(undefined);setDockNavigationRevision(value=>value+1);},[]);
   const [initialLearningItemKey, setInitialLearningItemKey] = useState<string|undefined>();
+  const [initialPracticePreparation, setInitialPracticePreparation] = useState<PblPracticeSnapshot>();
+  useEffect(()=>{ if (uiPageId !== "08") setInitialPracticePreparation(undefined); }, [uiPageId]);
   const composing = useRef(false);
   // A section chosen inside the drawer runs after the modal has released focus. Radix's
   // close callback is the fast path; the timer is the fallback when it does not fire, so
@@ -339,6 +342,9 @@ function AppBody() {
     navigationHash.current=hash;
     return true;
   },[navigate, uiPageId, activeSpace, selectedCapabilityId]);
+  const openPracticePreparation = useCallback((preparation: PblPracticeSnapshot) => {
+    if (openPage("08")) setInitialPracticePreparation(preparation);
+  }, [openPage]);
   const activateDockView = useCallback((target:DockNavigationTarget) => {
     if(restoringRef.current||recoveryBarrier.current||composing.current)return false;
     const page=findUiPage(target.uiPageId??"");if(!page)return false;
@@ -942,7 +948,7 @@ function AppBody() {
 
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
-          {contentEntered?(desktop?<DockWorkspace activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):<p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+          {contentEntered?(desktop?<DockWorkspace activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):<p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
         {referenceVisible && <div className="fusion-reference"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); closeReference(); } }}>

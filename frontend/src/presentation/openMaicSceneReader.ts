@@ -6,6 +6,8 @@ import { parseOpenMaicTextCanvas } from "../adapters/openmaicCourseV2";
 import { slideText, type ImportedQuestion, type ImportedTextElement, type ImportedTextSlide } from "./importedCourse";
 import { documentRequestIdentity } from "./documentRequestIdentity";
 import { practiceDraft, practicePreparationEditor } from "./externalPractice";
+import { PBL_PREPARATION_ATTR } from "./pblPracticeHandoff";
+import { assertTeachingDto } from "../api/generated/teaching-contract";
 import { object, pinnedDocument, sameValue, sha256 } from "./exchangeProof";
 import { diagramConfig, diagramConfigFromHtml, diagramPlaybackLength, diagramSteps, type DiagramStep, type SavedDiagram } from "./openMaicDiagram";
 import { parseWhiteboardChartData, type WhiteboardChartData } from "./openMaicWhiteboardChart";
@@ -448,13 +450,14 @@ export async function saveProjectPreparation(scene: SavedScene, milestoneId: str
   if (!project || !milestone || !bounded(workspaceId, 128) || scene.sourceStatus === "unavailable") mismatch();
   const scenePin = snapshot(scene.document);
   const key = await sha256(new TextEncoder().encode(JSON.stringify([workspaceId, scenePin, milestoneId])));
-  const requestId = `openmaic_practice_${key}`, id = await documentRequestIdentity(requestId);
+  const requestId = `openmaic_practice_bound_${key}`, id = await documentRequestIdentity(requestId);
   const title = `外部实践准备 · ${Array.from(milestone.title.trim()).slice(0, 120).join("")}`;
-  const text = [project.title, milestone.title,
-    `课件 ${scenePin.document_id} · 第 ${scenePin.version} 版 · ${scenePin.content_sha256}`,
-    `材料 ${scene.source.document_id} · 第 ${scene.source.version} 版 · ${scene.source.content_sha256}`,
-    `里程碑 ${milestone.id}`, "", practiceDraft("requirement").content].join("\n");
-  const editor = practicePreparationEditor(text, index => `${requestId}_${index}`);
+  const text = [project.title, milestone.title, "", practiceDraft("requirement").content].join("\n");
+  const origin = assertTeachingDto("PblPracticePreparation", {
+    schema: "archeaxis.pbl-practice-preparation/v1", scene: scenePin, material: scene.source, milestone_id: milestone.id,
+  });
+  const editor = { ...practicePreparationEditor(text, index => `${requestId}_${index}`),
+    attrs: { [PBL_PREPARATION_ATTR]: origin } };
   function verify(value: DocumentDto) {
     const doc = pinnedDocument(value, id);
     if (doc.version !== 1 || doc.title !== title || doc.source_id !== null || !sameValue(doc.editor_json, editor)) mismatch();

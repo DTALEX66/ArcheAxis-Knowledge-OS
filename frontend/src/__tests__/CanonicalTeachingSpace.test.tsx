@@ -185,3 +185,38 @@ it("Stitch history disclosure preserves the current editor node and unsaved text
  await user.click(screen.getByText("教学历史与记录"));expect(disclosure).toHaveAttribute("open");expect(screen.getByRole("textbox",{name:"内容"})).toBe(input);
  expect(bridge.call.mock.calls.some(([op])=>["teaching_create","teaching_import","document_create","document_draft"].includes(op))).toBe(false);
 });
+
+it("hands off the fixed PBL preparation and reopens the saved origin without editing it",async()=>{
+ const toPin=(doc:Json)=>({document_id:doc.document_id,version:doc.version,content_sha256:doc.content_sha256});
+ const material=preparationSnapshot({title:"材料",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"固定材料"}]}]}},"material",2);
+ const scene=preparationSnapshot({title:"课件",editor_json:{type:"doc",content:[{type:"paragraph"}],attrs:{
+   archeaxis_openmaic_scene_candidate:{worker_document:{scene:{content:{projectV2:{milestones:[{id:"milestone_1",title:"装配仪器"}]}}}}}
+ }}},"scene",1);
+ const prep=preparationSnapshot({title:"装配准备",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"准备提纲"}]}],attrs:{
+   archeaxis_pbl_practice_preparation:{schema:"archeaxis.pbl-practice-preparation/v1",scene:toPin(scene),material:toPin(material),milestone_id:"milestone_1"}
+ }}},"preparation",3);
+ for (const doc of [material,scene,prep]) preparations.set(doc.document_id,doc);
+ const onOpenReference=vi.fn(), user=userEvent.setup();
+ const warm=render(<CanonicalTeachingSpace initialPracticePreparation={toPin(prep)} onOpenReference={onOpenReference}/>);
+ await user.click(screen.getByRole("button",{name:"使用固定里程碑准备正文"}));
+ await screen.findByText(/已读回固定里程碑准备正文/);
+ expect(screen.getByRole("button",{name:"保存准备正文草稿"})).toBeDisabled();
+ await chooseSource(user);
+ await user.clear(screen.getByRole("textbox",{name:"内容"}));
+ await user.type(screen.getByRole("textbox",{name:"内容"}),"登记校准方法");
+ await save(user);
+ expect(JSON.parse(creates[0].content)).toEqual({
+   schema:"archeaxis.pbl-practice-requirement/v1",preparation:toPin(prep),text:"登记校准方法"
+ });
+ expect(bridge.call.mock.calls.some(([op])=>["document_create","document_draft","learning_review"].includes(op))).toBe(false);
+ warm.unmount();
+ render(<CanonicalTeachingSpace onOpenReference={onOpenReference}/>);
+ await user.click(await screen.findByRole("button",{name:"需求 · 装配准备"}));
+ const article=await screen.findByRole("article",{name:"已保存教学记录"});
+ expect(within(article).getByText("登记校准方法")).toBeInTheDocument();
+ await user.click(within(article).getByRole("button",{name:"核对固定实践来源"}));
+ const origin=await within(article).findByRole("region",{name:"固定实践来源"});
+ expect(within(origin).getByText("里程碑 · 装配仪器")).toBeInTheDocument();
+ await user.click(within(origin).getByRole("button",{name:"打开固定材料"}));
+ expect(onOpenReference).toHaveBeenCalledWith({kind:"document",document_id:"material",version:2,block_id:null},material.content_sha256);
+});

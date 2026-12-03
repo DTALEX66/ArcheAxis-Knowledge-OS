@@ -1362,10 +1362,22 @@ pub fn openmaic_scene_candidate(
         return Ok(None);
     }
     let document = crate::document::read_verified(conn, &id, None)?;
+    let material = checked_openmaic_scene_material(&document, create_request_id)?;
+    Ok(Some(openmaic_receipt(conn, document, &material)))
+}
+
+/// Validate the admitted worker result against the request stored in this exact
+/// Document version. Callers choose the pinned version before calling this.
+pub(crate) fn checked_openmaic_scene_material(
+    document: &Value,
+    create_request_id: &str,
+) -> Result<crate::provider_material_grant::Snapshot, crate::document::Error> {
     let saved = &document["editor_json"]["attrs"][OPENMAIC_SCENE_NAMESPACE];
     let stored_schema = saved["schema"].as_str();
-    if !(stored_schema == Some(OPENMAIC_DOCUMENT_SCHEMA_V1)
-        || stored_schema == Some(OPENMAIC_DOCUMENT_SCHEMA_V2))
+    if !openmaic_token(create_request_id)
+        || document["document_id"] != openmaic_scene_document_id(create_request_id)
+        || !(stored_schema == Some(OPENMAIC_DOCUMENT_SCHEMA_V1)
+            || stored_schema == Some(OPENMAIC_DOCUMENT_SCHEMA_V2))
         || saved["create_request_id"] != create_request_id
     {
         return Err(openmaic_invalid(
@@ -1392,7 +1404,7 @@ pub fn openmaic_scene_candidate(
             "OpenMAIC stored projection or render report changed",
         ));
     }
-    Ok(Some(openmaic_receipt(conn, document, &material)))
+    Ok(material)
 }
 
 /// Check a retry and capture the material, workspace and restore epoch in one

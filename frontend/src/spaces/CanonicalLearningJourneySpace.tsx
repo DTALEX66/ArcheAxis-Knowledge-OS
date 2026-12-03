@@ -10,6 +10,8 @@ import "./stitch-learning.css";
 
 type CourseRow = { manifest_id: string; title: string; stale: boolean; status: "candidate"; human_review_required: true };
 type KnowledgeRow = { knowledge_id: string; head: string };
+import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
+
 const ImportedCoursePanel = lazy(() => import("../components/ImportedCoursePanel").then(module => ({ default: module.ImportedCoursePanel })));
 const H5pContinuationPanel = lazy(() => import("../components/H5pContinuationPanel").then(module => ({ default: module.H5pContinuationPanel })));
 const OpenMaicScenePanel = lazy(() => import("../components/OpenMaicScenePanel").then(module => ({ default: module.OpenMaicScenePanel })));
@@ -28,9 +30,10 @@ function coursePage(value: unknown): { items: CourseRow[]; next: string | null }
 }
 
 /** One canonical course/learning journey shared by semantic pages 06 and 07. */
-export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTrail, initialItemKey, onLearningItem }: {
+export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTrail, initialItemKey, onLearningItem, onOpenPracticePreparation }: {
   pageId?: string; onOpenPage?: (id: string) => void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
   initialItemKey?: string; onLearningItem?:(key:string)=>void;
+  onOpenPracticePreparation?: (preparation: PblPracticeSnapshot) => void;
 }) {
   const [learningPane, setLearningPane] = useState<"courses"|"review"|"sources"|"imports"|"context">(pageId === "07" ? "courses" : "review");
   useEffect(() => { setLearningPane(pageId === "07" ? "courses" : "review"); }, [pageId]);
@@ -157,7 +160,7 @@ export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTra
       </section>
       <section tabIndex={-1} hidden={learningPane !== "imports"} className="stitch-learning-stage" aria-label="外部课程内容槽">
         {classroomVisited && <Suspense fallback={<p role="status">正在打开课堂…</p>}>
-          <OpenMaicScenePanel onOpenPractice={onOpenPage ? () => onOpenPage("08") : undefined} />
+          <OpenMaicScenePanel onOpenPractice={onOpenPracticePreparation ?? (onOpenPage ? () => onOpenPage("08") : undefined)} />
         </Suspense>}
         <details className="fusion-course-import" onToggle={event => { if(event.currentTarget.open)setExternalCourseOpen(true); }}>
           <summary>导入或打开外部课程</summary>
