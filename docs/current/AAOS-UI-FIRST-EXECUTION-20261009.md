@@ -8983,3 +8983,13 @@ Core 正式源码 `26741b1d`，产物 SHA-256 `8d31347878a15c4c54e6ad23c9be8e13a
 **第三轮正式 Windows 实装。** 在断网隔离安装中，正式关系页读取同一真实模型建议，先采用加入草稿，再明确保存。独立冷启实读固定 v2、原模型与答复摘要及人工采用记录，界面显示“AI 推断”。普通及带来源的投影都保留相同知识节点的 `currentness=current`，历史 v1 仍空。实际机器回答记录数 1→1，零新模型派发。暖、冷 Host 和 Core 均正常退出，正式安装、应用和回退退出 0，新增 1,122 个成员完整撤回，四个试验文件保留原字节，Sandbox 已关闭。[实装资格](../../.project-local/runs/be268a2d33/graph-provenance-installed-r3-1203/artifacts/qualification.json)，SHA-256 `cac6ab654d109249cd7c2e6927b6117cbc3fd9d9e7202761cf26fe9983a648dd` · [正式执行](../../.project-local/runs/be268a2d33/graph-provenance-installed-r3-1203/artifacts/execution.json)，SHA-256 `1a3dd5678354c2cc7c6029affd7f94b44a7f39400a0e3ded112f9c97bc0c22c9`。
 
 V3 整体仍为 `PARTIAL`。最终实体候选的连续两小时、同窗恢复和可信滚动，与后续精确源码 CI、独立真人质量和 Owner 验收分别续证。
+
+<a id="v3-final-physical-and-x8-20261203"></a>
+
+### 2026-12-03 最终 Windows 实体可靠性与 X8 冷读
+
+**最终实体运行。** 使用同一累计包 `6262eb15`，候选 Host `e9a081cd`、Core `46c0f074`、清单 `4f678785`。实体隔离 NVMe 程序树更新后冷启动，至认证工作台可见耗时 1,358.169 ms，双帧观察 1,464.717 ms。现场空闲实测 7,201.152 秒，共 121 个有效样本和零无效样本，私有工作集峰值 148,578,304 字节，低于 400 MB 门槛。故障使 Core 退出后，同一原生窗口在 253.112 ms 读到恢复状态，保存的文档 v2 及内容摘要保持一致。随后独立工作区在实体 60 Hz 显示器收到 100 次可信滚轮输入，万行账本首行 46.3 ms，滚动约 60.00 FPS。正式应用与回退均退出 0，撤去 1,122 个更新新增成员，原隔离程序树及安装登记恢复，无受测进程残留。前测、投影和后测均未触发新增容量复核。[实体回执](../../.project-local/runs/be268a2d33/j6-final-physical-wave-graph-currentness-r1-1203/artifacts/lifecycle.json)，SHA-256 `a6efb3205c5be7a352c4bdb6c7291b973af878ebc50f05a6900afe7235f60f3e` · [外层执行](../../.project-local/runs/be268a2d33/j6-final-physical-wave-graph-currentness-r1-1203/artifacts/execution.json)，SHA-256 `d093ca5465ce18eedf858dc88203adf01a564ef150b8b0b4ba4137595f7daa58`。
+
+**X8 断网冷读。** 以完全相同的 Host、Core、后端清单和累计包安装，复用已明确退役的隔离夹具。只开一次正式 Windows 会话，在资料与知识、研究、学习和 AI 四处读回同一次退役，保留固定历史引用与先前记录。派发零个模型请求，业务作业和机器任务身份保持。正式安装、应用及回退均退出 0，撤去 1,122 个新增程序成员，10 个测试数据文件原字节保持，Sandbox 已退出。[X8 实装资格](../../.project-local/runs/be268a2d33/x8-native-retired-package-graph-final-1203/artifacts/qualification.json)，SHA-256 `c1d7e8b2734a3abb4ff40b477879edac1d779b5c27a8526933b823b747392e9e` · [外层执行](../../.project-local/runs/be268a2d33/x8-native-retired-package-graph-final-1203/artifacts/execution.json)，SHA-256 `3aa44c3d40e1b45d27b680af344d9def62093fe99fadfe5b702b235882edd51b`。
+
+**本期对账。** 36 项必验操作按各自情形使用原实测及差异补验。旧对账中连续中文检索、同名固定目标及图谱来源、白主题及专注阅读的缺口，分别使用后续正式 Core 与 Windows 回执。普通问答的源码核对确认，新增建议请求未携带时仍使用原有上下文、派发和保存路径。此前真实本机盲测分数沿原候选记录。现行 Windows 可靠性和 X8 的差异补验均已完成。V3 整体仍为 `PARTIAL`，精确 SHA CI、独立真人质量和 Owner 验收单独续证。真实云端推理沿现行范围延期。
