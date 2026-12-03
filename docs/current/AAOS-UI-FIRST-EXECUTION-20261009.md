@@ -8920,3 +8920,18 @@ V3 仍为 `PARTIAL`。正式任务批次与语义入口均已运行。真实重�
 **正式 Release 与 Sandbox 差异。** 同累积封包的精确 Release Core 在宿主隔离库调用同一分类器，通过正式 HTTP 回读，返回与 Debug Core 同样的三条分数和顺序。独立 Core 正常退出，模型子进程已回收。断网 Sandbox 同一正式包成功安装和应用，确认只读模型文件大小及摘要，实际界面明确提示分类重排不可用，没有生成排名。正式回退退出 0，移除 1,122 个新增成员，4 个试验文件保全，Sandbox 已关闭。该结果保留为安装界面的失败边界，实体安装的 Handoff 与进程作用域待独立核对。[精确 Release 真实模型](../../.project-local/runs/be268a2d33/j3-core-classifier-business-release-r1-1203/artifacts/core-classifier.json)，SHA-256 `10ccd10d2b1a101506532bf59364275d4dbaedc207f0ffd2c820813c9090b39f` · [Sandbox 直接回执](../../.project-local/runs/be268a2d33/semantic-classifier-installed-r1-1203/artifacts/installed/return/semantic-classifier-installed.json)，SHA-256 `6c050b3a9fec2df99c0d70f67fa9240bd4e54109f91e9a4ca6630e24fd63da3c`。
 
 V3 仍为 `PARTIAL`。实际实体候选的排序入口、两小时长稳、Core 同窗恢复、实体滚动及完整证据对账仍须闭合。独立真人质量和 Owner 验收继续保留各自实际状态。
+
+
+<a id="v3-classifier-physical-and-cjk-20261203"></a>
+
+### 2026-12-03 实体分类重排、读屏与中文提取检索
+
+**实体分类重排。** 同一累计包 `06e43261` 在实体 Windows 的隔离程序及数据目录应用更新。使用正式顶栏勾选本机分类重排，仅发出一次业务请求。界面显示按重排结果排列的三条已接纳知识，模型的顺序和三个分数与正式 Core 独立实测一致。分类器为该 Core 的子进程，只监听本机回环，应用退出 0，分类子进程回收，零对外推理。正式更新和回退退出 0，基线安装树逐字回读相同，原保留程序和注册状态保持。首轮止于旧容量上限，程序已恢复。第二轮完整核验 19,006 个程序文件及 1,647,251,732 字节，因检测到用户键鼠活动，未进入业务，正式回退通过。第三轮用独立桌面完成业务，容量三项复核通过。此前 Sandbox 的不可用实测仍保留，原因待查。[实体业务](../../.project-local/runs/be268a2d33/j6-final-physical-wave-classifier-r3-1203/artifacts/classifier/physical-classifier.json)，SHA-256 `1669c29a1556d980e5c73467165ac8fad665eec1f2edd9de5a1f1c34a74bb4bb` · [正式执行](../../.project-local/runs/be268a2d33/j6-final-physical-wave-classifier-r3-1203/artifacts/execution.json)，SHA-256 `24298f010e2fac73b1d06cb027ad6af59041dd8069f15d37af8e44a0f557b4e0`。
+
+**NVDA。** 同一 Host 的实际读屏、键盘和回退步骤已保留。原外层验证把应撤销的累计新增成员写为前代的 1,090。独立重读原回执及完整清单，以双方一致的 1,122 校验通过，保留原外层退出 1，不重跑界面。正式安装、应用、回退和原试验数据的证据复用原执行。[独立核验](../../.project-local/runs/be268a2d33/j3-rich-nvda-classifier-reconcile-r1-1203/artifacts/qualification.json)，SHA-256 `d180b148947bf598786395afaf0d438c3e502cc502e7c25e448cc8ede699f931`。
+
+**中文提取检索。** 正式 Core `38a100b1` 在隔离库通过实际搜索接口两次冷开读回。固定合成提取文本能通过完整句命中，“扫描页”和“扫描”均未命中，缺席词未见误报。原试验库未改动，零新 OCR。修复用既有 SQLite 中文索引策略扩展提取文本，覆盖旧库回填、增量更新和原件归属。隔离改动 `697bcfc2` 的领域、API 及既有知识中文排序回归三项定向通过，合入对应提交 `26741b1d`。正式候选 Core 构建和补验仍在进行。[旧正式 Core 反例](../../.project-local/runs/be268a2d33/transform-cjk-release-readback-legacy-r1-1203/artifacts/transform-cjk-release-readback.json)，SHA-256 `23eddd326d206078439fc0fc06d6b04021919e361f7ffd4042257ab32b587204` · [领域测试](../../.project-local/runs/c14d467c6d/transform-cjk-domain-r1-1203/artifacts/execution.json) · [API 测试](../../.project-local/runs/c14d467c6d/transform-cjk-api-r1-1203/artifacts/execution.json)。
+
+**矩阵对账。** 已逐项检查本期 36 项必验操作及此前无直接挂证的 31 项，两者没有交集。保留 22 项可选或长期、7 项独立平台方向和 2 项有限承诺的原范围。最新对账补挂同栅格 PDF、精确 Host 的读屏及既有平台方向；局部图谱与白主题专注冷读仍有具体证据缺口。[逐项对账](../../.project-local/artifacts/intent-mandatory-final-candidate-audit-1203.json)，SHA-256 `7d0c57c8057c763a7312201a46e985fe4f28312fd4a3aef42e647e2e39c47b95`。
+
+V3 仍为 `PARTIAL`。最终候选还需两小时长稳、同窗 Core 恢复、可信 60 Hz 滚动、矩阵余项、独立真人质量和 Owner 验收。
