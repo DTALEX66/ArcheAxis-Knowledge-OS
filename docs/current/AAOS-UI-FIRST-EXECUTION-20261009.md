@@ -8782,3 +8782,15 @@ V3 仍为 `PARTIAL`。两小时长稳与读屏保留各自实测候选的身份�
 **Windows 断网实装。** 从正式课堂入口读取两条历史观察，选择固定 Berries 课件实际下载 646 字节续做配置。完整配置与原播放器实测见证一致，SHA-256 `1ee04d84523fde7f62f3ef9ce883e615bc143c43b893acf7147772c758ddbb57`。13 张业务表的摘要保持，播放器、模型和远端调用为零。Host 和 Core 正常退出，安装、应用、回退均退出 0，移除 1,090 个新增程序成员，9 个隔离试验文件逐字节一致。[断网实装及回退](../../.project-local/runs/be268a2d33/j5-h5p-continuation-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `22d9c9c7ac56042ae708cf43e58b46fdde4f1d018c0d2bd79f16502e2dbde9b6`。
 
 V3 仍为 `PARTIAL`。本次补齐上述工程路径。H5P 的实际外部播放器行为按其既有回执记账，正式课堂的外部配置交接按本次实装记账。本期全矩阵对账、独立真人评价和 Owner 验收继续单独记账。
+
+<a id="v3-epub-toc-and-h5p-capture-20261203"></a>
+
+### 2026-12-03 EPUB 原书目录跳转与 H5P 捕获导入
+
+**J1／X6 EPUB。** 旧 Worker 直接寻找百分号转义后的 ZIP 成员名，导致合法的原书目录成员 `nav%20toc.xhtml` 无法读取。统一目录和正文的内部资源路径解析，只解码一次，不访问外部资源。目录保留原始链接、片段、标题和顺序，能核对到已提取章节的项目另记录真实成员路径。W3C 原件和仅重命名该成员的变体均提取 293,452 字符、3 个章节条目和 1,270 段定位，22 个目录条目的标题、原链接与目标一致。读者可从正式 EPUB 目录跳到对应章节开头，旧结构只读且保留标题，未核实的目标不可跳转。Worker 定向 14 项及前端目录跨页跳转回归通过。[修复前实测](../../.project-local/runs/be268a2d33/epub-escaped-nav-red-r3-1203/artifacts/epub-escaped-nav-red.json) · [修复后样本对照](../../.project-local/runs/ed429dff8e/epub-uri-resolution-w3c-r2-1203/artifacts/epub-escaped-uri-green.json) · [前端定向回执](../../.project-local/runs/9b41b59d6c/epub-toc-frontend-r2-1203/artifacts/execution.json)。
+
+**J5／X3、X7 H5P。** 已核的正式课堂续做入口增加外部捕获导入。用户选择固定资料、原课件和捕获，先预览后明确确认。保存沿既有正式 Core 原件与教学记录接口，保持原始捕获字节，重复提交读回既有观察，撤回后的同一捕获不能另行复活。观察始终为本地 `not_scored`，没有扩大播放器或自动计分范围。用真实 Berries 课件和封存 Core `e3253a98` 的隔离库实测观察由两条增至三条，重复提交仍为三条，独立冷启成功，CLI 读取同一续做配置，正式撤回后保持原记录且拒绝重录。8 个前端、13 个 Python 定向测试及类型检查通过。[真实 Core 回放](../../.project-local/runs/17436b887c/h5p-observation-local-replay-r2-1203/artifacts/h5p-observation-core-replay.json)。
+
+**同候选封包与断网 Windows 验收。** 候选 Host `9448a22b`、Core `e3253a98`、后端清单 `39a80dbb`。累计包 28,334,017 字节，SHA-256 `e570567618eca4b3e4f18a637bf88d61404f01ce6e032cec958e3f9773ababdd`。前序封包在复制前停于存储复核。保留原件并登记实测检查点后，前测、投影、后测均通过。首轮 Windows 预检沿用了旧的前端产物目录布局，在启动前退出。改用封包指向的正式路径与摘要后，同一次隔离安装内完成两项实际业务。EPUB 原件和转义变体逐字节可取回，冷启读到原书 22 项，点击目录定位到第 3 章第 1 段并保存引用。H5P 从正式课堂实际导入，观察数从 2 增至 3，重复选择同一文件仍为 3。安装、应用和回退均退出 0，15 个试验数据文件保持原字节，移除 1,090 个新增程序成员，Sandbox 已退出。[累计包](../../.project-local/runs/be268a2d33/epub-h5p-current-seal-r2-1203/artifacts/package.json) · [存储复核](../../.project-local/runs/be268a2d33/epub-h5p-current-retention-r1-1203/artifacts/retention-review.json) · [同包实装与回退](../../.project-local/runs/be268a2d33/epub-member-uri-installed-joint-r2-1203/artifacts/qualification.json)，SHA-256 `f1525bab49b88288f7b3020322c4aa81a269ba6687629366c8b6b331c793da9b`。
+
+本轮局部证据已覆盖以上操作，完整 V3 继续为 `PARTIAL`。本期矩阵其余证据对账、精确源码 CI、独立真人质量与 Owner 验收分别继续。
