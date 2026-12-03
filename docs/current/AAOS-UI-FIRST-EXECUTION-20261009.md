@@ -8968,3 +8968,18 @@ Core 正式源码 `26741b1d`，产物 SHA-256 `8d31347878a15c4c54e6ad23c9be8e13a
 **正式候选。** 源码 `93f52302`，Host `c335696d`、Core `46c0f074`、后端清单 `4f678785`，累计 ZIP 49,924,751 字节，SHA-256 `5feb1fc68c43ec266b4220379a7e7c0c6455f5f8cb6012f4f92ac7177f8815df`。首轮封包在官方预演前因容量复核停止，复用实际后测并保留前驱包与新版编译产物，零删除和移动。第二轮复用同一批编译产物，正式更新和回退预演退出 0，核对 1,147 个变化成员，回退撤去 1,122 个新增成员。前测、投影和后测均未触发新增复核。[保留复核](../../.project-local/runs/be268a2d33/graph-provenance-retention-r1-1203/artifacts/retention-review.json) · [正式封包执行](../../.project-local/runs/be268a2d33/graph-provenance-host-core-seal-r2-1203/artifacts/execution.json)，SHA-256 `8e7ad5606b1be00a3b97d1e02a7eb47d1aac2ec81a61386c9a71afc319373199`。
 
 整体仍为 `PARTIAL`。真实采用、独立冷读、最终实体两小时稳定性、同窗恢复、可信滚动与独立真人及 Owner 验收分别续证。
+
+
+<a id="v3-real-graph-provenance-installed-20261203"></a>
+
+### 2026-12-03 真实 AI 建议及图谱 Windows 正式采用
+
+**正式 Core 与真实模型。** 用固定合成中文文档及已明确授权的目标知识，沿实际本机 LM Studio SDK 只派发一次 `aaos-fast-4b`，收到结构化 `supports`。建议保存在真实运行回执，原图 v1 无边。人工明确采用后 v2 只有一条关系，记录原模型、建议内容摘要和人工采用。独立冷启读回同边及原请求，历史 v1 仍空。三 Core 正常关闭，工作进程退出。首轮脚本的 profile 相对路径在 Core 启动前即失败，零派发，原回执保留。已保全采用前闭合 SQLite，原始建议可供桌面复验。临时加载的 FAST 模型在读回确认空闲后已卸载，既有 embedding 仍驻留。[真实运行](../../.project-local/runs/be268a2d33/ai-relation-proposal-real-r2-1203/artifacts/ai-relation-proposal-real.json)，SHA-256 `80d510335f79120cbcc4630e537b37b547da43b15f420534eea7270860d345b5` · [采用前夹具](../../.project-local/runs/be268a2d33/ai-relation-proposal-real-r2-1203/artifacts/pre-adoption-fixture.json)。
+
+**两次顺序反例。** Windows 单条任务回执没有列表中的 `principal` 字段，前端曾据此拒读已有建议。修复绑定实际任务范围、候选权限、目标知识修订与模型。第二次已实际采用并保存 v2，但 Core 的知识节点已经返回 `currentness`，严格前端声明遗漏该字段。用同一正式 Core 和采用后旧库做纯 GET，取得普通与来源两种完整响应，确认旧解码器仅因该字段拒绝。新增独立的可选状态合同，普通和来源图谱现均保留该字段，既有 PDF 声明原字节保持。两次原实装失败和正式回退均保留。[首次反例](../../.project-local/runs/be268a2d33/graph-provenance-installed-r1-1203/artifacts/qualification.json) · [第二次反例](../../.project-local/runs/be268a2d33/graph-provenance-installed-r2-1203/artifacts/qualification.json) · [真实回包解码](../../.project-local/runs/ba91beb982/graph-currentness-captured-wire-r1-1203/artifacts/decoder-readback.json)。
+
+**精确最终包。** 源码 `21dd9c8f`，Host `e9a081cd`，Core `46c0f074`，后端清单 `4f678785`。累计 ZIP 49,919,894 字节，SHA-256 `6262eb150902e88271dc0f68e01860a69919039943659b31e458bb9a066eac38`。两次桌面修复均沿原后端，三代包的 `backend.zip`、正式桌面和后端更新脚本逐字节一致。正式更新与回退预演均退出 0，撤回 1,122 个新增程序成员。容量三次复核无新增触发。[最终封包](../../.project-local/runs/be268a2d33/graph-currentness-host-seal-r1-1203/artifacts/execution.json)，SHA-256 `b04cd555d864ee11a42ad3c018292d353ed3d948cd80ce933a71566114877567`。
+
+**第三轮正式 Windows 实装。** 在断网隔离安装中，正式关系页读取同一真实模型建议，先采用加入草稿，再明确保存。独立冷启实读固定 v2、原模型与答复摘要及人工采用记录，界面显示“AI 推断”。普通及带来源的投影都保留相同知识节点的 `currentness=current`，历史 v1 仍空。实际机器回答记录数 1→1，零新模型派发。暖、冷 Host 和 Core 均正常退出，正式安装、应用和回退退出 0，新增 1,122 个成员完整撤回，四个试验文件保留原字节，Sandbox 已关闭。[实装资格](../../.project-local/runs/be268a2d33/graph-provenance-installed-r3-1203/artifacts/qualification.json)，SHA-256 `cac6ab654d109249cd7c2e6927b6117cbc3fd9d9e7202761cf26fe9983a648dd` · [正式执行](../../.project-local/runs/be268a2d33/graph-provenance-installed-r3-1203/artifacts/execution.json)，SHA-256 `1a3dd5678354c2cc7c6029affd7f94b44a7f39400a0e3ded112f9c97bc0c22c9`。
+
+V3 整体仍为 `PARTIAL`。最终实体候选的连续两小时、同窗恢复和可信滚动，与后续精确源码 CI、独立真人质量和 Owner 验收分别续证。
