@@ -8814,3 +8814,25 @@ V3 仍为 `PARTIAL`。本次补齐上述工程路径。H5P 的实际外部播放
 **累计封包。** 候选 Host `9448a22b` 和 Core `e3253a98` 沿用，仅更换 OCR Worker。后端清单为 `edae74cf`，累计 ZIP 28,348,124 字节，SHA-256 `7a4285c0dbdb8c2229b5f189769f18f857a1c72cbc2f14fb9c905fc4d87825a8`。正式稀疏应用与回退退出 0，核对 1,113 个目标成员。初次投影触发储存复核，复查其已经完成的实际事后测量和新增隔离工作树后登记新检查点。第二轮前测、投影与后测均通过，原件及测量历史均保留。[封包](../../.project-local/runs/be268a2d33/ocr-exif-orientation-seal-r2-1203/artifacts/package.json) · [实际测量复用](../../.project-local/runs/be268a2d33/ocr-exif-orientation-retention-r1-1203/artifacts/retention-review.json)。
 
 **断网 Windows 实装。** 锁定 Tesseract 工具只读挂载，正式安装候选处理正向对照和 EXIF 6 JPEG，原件逐字节读回。独立冷启后通过资料界面激活真实已保存引用，WebView2 实际显示 `880×300` 原图、相同尺寸的 SVG 视口及 `(84,84,612,35)` 的首行高亮。安装、应用和回退均退出 0，移除 1,090 个新增程序成员，6 个试验文件保持原字节，Sandbox 已退出。首轮在沙盒前因沿用旧试验夹具体积限制退出。第二轮正式识别成功，探针误把包含换行的固定引用区间与可见短句比较，保留其失败及成功回退回执，第三轮仅修正探针并通过。[实装回执](../../.project-local/runs/be268a2d33/jpeg-exif-ocr-installed-r3-1203/artifacts/qualification.json)，SHA-256 `9b28f6c939117da9e6a5460eb50204addae6f9348e5dde358382a020277cd9ae`。
+
+<a id="v3-pbl-fixed-practice-handoff-20261203"></a>
+
+### 2026-12-03 OpenMAIC 里程碑与教学需求的固定来源
+
+**J5／X7。** 既有课堂的里程碑入口将固定准备正文交给教学需求。Core 在正式写入事务内核对准备正文、课件、材料和里程碑，并验证所选知识的已固定来源与材料一致。沿用教学记录 v2 的文本字段，结构化内容有独立版本；历史自由文本继续读回。通过已有父关系回查根需求和固定来源，不写入评分。源为空的普通准备场景要求精确的纯文本材料可按 SHA 核对至知识锚原件，知识正文相同不足以通过。
+
+用实际旧版气象站课件的隔离副本和精确 Release Core `d37e08cf` 验证：错误里程碑返回 400，错误准备正文摘要和无关有效知识均返回 422，均未产生可读记录。合法需求及子计划返回 201，均为 `not_scored`。独立冷启动读回相同的两条记录及准备正文、课件和材料。明确重复提交返回原记录，两次 Core 正常退出，原夹具保持，零模型派发。38 项 Rust 定向和 88 项前端相关测试、TypeScript 及合同文档检查通过。[Release 实际 HTTP 与冷读](../../.project-local/runs/ba91beb982/pbl-fixed-handoff-release-r1-1203/artifacts/pbl-fixed-handoff-release.json)，SHA-256 `6b3f30bd7012388389ce2412ce782a112a70481c67ab9a1e181fc4c00278676c`。
+
+**首次断网实装。** 候选 Host `9c1ed9bd`、Core `d37e08cf`、后端清单 `eda8ff3a`。由气象站课堂里程碑进入教学需求，选定同源知识，核实内容已输入、保存按钮可用。点击后教学记录仍为空，工作台进入草稿恢复。Core 的草稿冻结校验要求记录正文与表单原文整串相同，阻断了结构化待提交记录。第三轮将显示和 Core 列表独立取证，前两轮保留探针诊断失败记录。第三轮安装、应用和回退均退出 0，移除 1,090 个新增成员，5 个试验数据文件保持原字节。[断网实装反例](../../.project-local/runs/be268a2d33/pbl-fixed-handoff-installed-r3-1203/artifacts/installed/return/pbl-fixed-handoff-installed.json)，SHA-256 `6a12c5e448c86bd26143c1e76c4057b640920157f779f5857e15228d03affa25`。
+
+**修复与兼容。** Core 分别校验用户原文、结构化待提交记录和固定准备来源。确认草稿前在同一事务核对准备文档的版本、摘要及里程碑，继续保留普通教学记录和历史文本的校验方式。17 项 PBL、21 项教学和 22 项工作状态测试通过。新增用例在改动正文、准备 ID 或版本、准备摘要时拒绝写草稿，冷读仍保留同一合法待提交记录，正式保存以前拒绝清除，保存后允许清除。[60 项定向测试](../../.project-local/runs/4e1f9a31ab/pbl-fixed-working-state-r1-1203/artifacts/execution.json)，SHA-256 `0f458cd36ed8e4c0f99c642377e2c43d5c25e306202b654042b90007df7c7773`。
+
+**候选身份。** 源码 `ea002437` 的离线锁定 Release Core 为 `7aba88e9`，Host `9c1ed9bd`、前端及其他运行组件沿用，后端清单为 `a32b605d`。累计 ZIP 28,354,588 字节，SHA-256 `f74bd49f3f1ac36e403b4d1c75998873cd5580516d5d2877c62bc3e8625d70b7`。[Core 构建](../../.project-local/runs/ba91beb982/pbl-working-state-core-r1-1203/artifacts/execution.json) · [封包](../../.project-local/runs/be268a2d33/pbl-fixed-handoff-core-seal-r1-1203/artifacts/package.json)。
+
+正式稀疏应用与回退的候选隔离试验通过，容量前测、投影、后测均未触发新增保留复核。Core 是唯一变更的运行成员，累计包内 Host 补丁及其他运行成员保持原字节。[正式封包终态](../../.project-local/runs/be268a2d33/pbl-fixed-handoff-core-seal-r1-1203/artifacts/execution.json)，SHA-256 `caacab3f3550835133914f6150e83cd12b40a6098d8d2601c7b69dd213cc011a`。
+
+**修复后 Windows 实装。** 在同一气象站练习里正式保存一条需求、一条与其关联的方案，均为 `not_scored`。独立 Host 冷启后，从需求回查固定准备正文和课件 v1，从方案经父记录回查固定材料 v1，三个摘要均实际可见。正式安装、应用与回退均退出 0，1,090 个新增成员已移除，5 个试验文件与原始输入保持字节。Sandbox 已退出。[断网实装与回退](../../.project-local/runs/be268a2d33/pbl-fixed-handoff-installed-r4-1203/artifacts/qualification.json)，SHA-256 `1b8aadbb3550ad7721c3c59a575573219e13d2d5ddcc04d99498f87eea2fa53a`。
+
+**CL-06 同候选离线补验。** 从同一个封包核对 Core 和九个云接口运行成员。在合成传输中实际派发一次后取消，未发布答案，未读取迟到回复。暖读、独立冷启动及同请求标识重放均返回同一取消状态，无重新派发。两次 Core 正常退出。未使用真实外部请求或凭据，提供方实际停止状态保留未知。[当前候选云接口取消和冷读](../../.project-local/runs/be268a2d33/j4-final-pbl-cloud-cancel-r1-1203/artifacts/cloud-interface/receipt.json)，SHA-256 `c3cc4dda9cd01b6e4beb2effdbc7bc5af4fc16e3f2c5ce8e9029146c88495cbf`。
+
+V3 整体仍为 `PARTIAL`。已解决固定里程碑跨工作台的实装保存阻塞。本期其余必验业务与矩阵的现行回执、同候选实体可靠性、独立真人质量及 Owner 验收仍待闭合。
