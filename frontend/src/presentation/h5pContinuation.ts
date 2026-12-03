@@ -11,8 +11,8 @@ const ID = /^[a-zA-Z0-9_.:-]{1,128}$/;
 const KNOWLEDGE_ID = /^[a-zA-Z0-9_.:-]{1,256}$/;
 const LOCAL_JSON_BASE64_MAX = 2_000_000;
 
-type Material = { knowledge_id: string; package_sha256: string; params_sha256: string; subcontent_id: string };
-type Observation = { material: Material; paramsSource: string; captureSource: string; captureSha256: string; payload: Record<string, unknown> };
+export type H5pMaterial = { knowledge_id: string; package_sha256: string; params_sha256: string; subcontent_id: string };
+type Observation = { material: H5pMaterial; paramsSource: string; captureSource: string; captureSha256: string; payload: Record<string, unknown> };
 
 function observation(row: RecordView): Observation {
   const record = row.record;
@@ -44,7 +44,7 @@ export function isH5pObservation(row: RecordView): boolean {
   }
 }
 
-async function retainedJson(source_id: string, sha256: string) {
+export async function retainedH5pSource(source_id: string, sha256: string) {
   const original = await coreCommand<OriginalDto>("source_original", { source_id });
   if (typeof original.content_base64 !== "string" || original.content_base64.length > LOCAL_JSON_BASE64_MAX)
     throw new Error("保全的 H5P 参数或捕获超出核验范围。");
@@ -80,8 +80,7 @@ function projectAnswered(event: Record<string, unknown>, optionCount: number) {
   return { verb: ANSWERED, interaction_type: "choice", result: fields };
 }
 
-function projectCapture(capture: Record<string, unknown>, params: Record<string, unknown>, selected: Observation) {
-  const { material } = selected;
+export function projectH5pCapture(capture: Record<string, unknown>, params: Record<string, unknown>, material: H5pMaterial) {
   if (capture.official_source_archive_sha256 !== material.package_sha256
     || capture.fixed_extracted_params_sha256 !== material.params_sha256
     || capture.original_subcontent_id !== material.subcontent_id) throw new Error("外部捕获不属于所选固定课件。");
@@ -100,13 +99,16 @@ function projectCapture(capture: Record<string, unknown>, params: Record<string,
   const answered = events.filter(event => event.verb === ANSWERED);
   if (answered.length > 1) throw new Error("同一捕获包含多次提交。");
   const draft = { answers: choices as number[] };
-  const projected = {
-    schema: SCHEMA, material, params_source: selected.paramsSource, capture_source: selected.captureSource,
-    capture_sha256: selected.captureSha256, external_draft_state: draft,
-    external_answered: answered.length ? projectAnswered(answered[0], options.length) : null,
-  };
+  return { external_draft_state: draft,
+    external_answered: answered.length ? projectAnswered(answered[0], options.length) : null };
+}
+
+function checkProjection(capture: Record<string, unknown>, params: Record<string, unknown>, selected: Observation) {
+  const projection = projectH5pCapture(capture, params, selected.material);
+  const projected = { schema: SCHEMA, material: selected.material, params_source: selected.paramsSource,
+    capture_source: selected.captureSource, capture_sha256: selected.captureSha256, ...projection };
   if (!sameValue(projected, selected.payload)) throw new Error("观察正文与保全的原始捕获不一致。");
-  return draft;
+  return projection.external_draft_state;
 }
 
 function assertCurrent(row: RecordView, current: RecordView) {
@@ -129,11 +131,11 @@ export async function prepareH5pContinuation(row: RecordView, bytes: Uint8Array)
   if (knowledge.knowledge_id !== selected.material.knowledge_id || knowledge.source_id !== selected.paramsSource
     || typeof knowledge.anchor_id !== "string" || !knowledge.anchor_id) throw new Error("固定知识版本的来源锚点无法核对。");
   const [params, capture] = await Promise.all([
-    retainedJson(selected.paramsSource, selected.material.params_sha256),
-    retainedJson(selected.captureSource, selected.captureSha256),
+    retainedH5pSource(selected.paramsSource, selected.material.params_sha256),
+    retainedH5pSource(selected.captureSource, selected.captureSha256),
   ]);
   if (!sameValue(packageParams, params)) throw new Error("H5P 原件中的选定题目与已保全参数不一致。");
-  const draft = projectCapture(capture, params, selected);
+  const draft = checkProjection(capture, params, selected);
 
   // The capture may have been withdrawn while file and source verification was in flight.
   assertCurrent(first, await coreCommand<RecordView>("teaching_get", { record_id: id }));

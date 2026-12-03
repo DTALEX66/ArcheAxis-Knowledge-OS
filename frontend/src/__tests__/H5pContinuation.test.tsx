@@ -4,6 +4,8 @@ import { deflateRawSync } from "node:zlib";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coreCommand } from "../api/core";
+import { ApiError } from "../api/client";
+import { previewH5pObservation, saveH5pObservation } from "../presentation/h5pObservationImport";
 import type { RecordView } from "../api/generated/teaching-contract";
 import { H5pContinuationPanel } from "../components/H5pContinuationPanel";
 import { downloadBytes } from "../presentation/exchangeProof";
@@ -147,4 +149,113 @@ describe("H5P external continuation", () => {
     await expect(h5pQuestionParameters(questionPackage(params, 2), subcontentId)).rejects.toThrow("原件不是受支持");
     await expect(h5pQuestionParameters(questionPackage(params, 1, 4), subcontentId)).rejects.toThrow("原件不是受支持");
   });
+});
+
+describe("H5P external capture import", () => {
+  function setupImport() {
+    const data = fixture();
+    const writes: string[] = [];
+    const state = { workspace: "workspace-fixed", epoch: "restore-fixed", anchor: "CURRENT",
+      record: undefined as RecordView | undefined, readError: 404, createError: 0, retained: false };
+    const raw = Buffer.from(data.sources[1].content_base64, "base64");
+    const selectedFile = (name: string, bytes: Uint8Array) => ({ name, size: bytes.length,
+      async arrayBuffer() { return Uint8Array.from(bytes).buffer; } } as File);
+    const stage = () => previewH5pObservation(data.material.knowledge_id,
+      selectedFile("Official.h5p", data.bytes), selectedFile("Original.json", raw));
+
+    call.mockImplementation(async (operation, payload) => {
+      switch (operation) {
+        case "ui_state_read": return { workspace_id: state.workspace, restore_epoch: state.epoch, recovery_requires_confirmation: false };
+        case "knowledge_get": return { knowledge_id: data.material.knowledge_id, version: "review-revision",
+          status: "accepted", source_id: "src-params", anchor_id: "anchor-fixed" };
+        case "anchor_resolve": return { source_id: "src-params", anchor_id: "anchor-fixed", status: state.anchor,
+          source_revision: data.material.params_sha256, current_source_revision: data.material.params_sha256 };
+        case "source_original": return data.sources.find(source => source.source_id === payload?.source_id);
+        case "teaching_get":
+          if (state.record?.record.record_id === payload?.record_id) return state.record;
+          throw new ApiError(state.readError, "observation find response");
+        case "teaching_list": return payload?.cursor
+          ? { items: state.record ? [state.record] : [], next_cursor: null }
+          : { items: [], next_cursor: "legacy-page" };
+        case "source_import": {
+          writes.push(operation);
+          expect(payload?.body).toEqual({ name: "Original.json", content_base64: raw.toString("base64") });
+          const duplicate = state.retained;
+          state.retained = true;
+          return { source_id: "src-capture", sha256: hash(raw), duplicate };
+        }
+        case "teaching_create":
+          writes.push(operation);
+          if (state.createError) throw new ApiError(state.createError, "observed write error");
+          state.record = { scoring_status: "not_scored", withdrawn: false, content_sha256: "9".repeat(64),
+            record: payload?.body as RecordView["record"] };
+          return { item: state.record, duplicate: false };
+        default: throw new Error("Unexpected operation " + operation);
+      }
+    });
+    return { stage, state, writes, raw, data };
+  }
+
+  it("previews without writes and preserves the exact capture once across two confirms", async () => {
+    const { stage, writes, raw, data } = setupImport();
+    const preview = await stage();
+    expect(writes).toEqual([]);
+    const material = { knowledge_id: data.material.knowledge_id, package_sha256: data.material.package_sha256,
+      params_sha256: data.material.params_sha256, subcontent_id: data.material.subcontent_id };
+    expect(preview.recordId).toBe("h5p-" + hash(JSON.stringify([material, "desktop-" + hash(raw)])));
+    const saved = await saveH5pObservation(preview, () => true);
+    expect(saved.duplicate).toBe(false);
+    expect(saved.item).toMatchObject({ scoring_status: "not_scored", record: { record_id: preview.recordId,
+      producer_kind: "external_material", scope: "personal", privacy: "local_only" } });
+    expect(JSON.parse(saved.item.record.content)).toMatchObject({ material, capture_sha256: hash(raw),
+      capture_source: "src-capture", external_draft_state: { answers: [0] } });
+    expect(await saveH5pObservation(preview, () => true)).toEqual({ item: saved.item, duplicate: true });
+    expect(writes).toEqual(["source_import", "teaching_create"]);
+  });
+
+  it("keeps the original when create fails and repeats only the same new observation identity", async () => {
+    const { stage, state, writes, raw } = setupImport();
+    const prepared = await stage();
+    state.createError = 503;
+    await expect(saveH5pObservation(prepared, () => true)).rejects.toMatchObject({
+      sourceId: "src-capture", originalSha256: hash(raw),
+    });
+    expect(state.retained).toBe(true);
+    expect(state.record).toBeUndefined();
+    state.createError = 0;
+    const saved = await saveH5pObservation(prepared, () => true);
+    expect(saved.item.record.record_id).toBe(prepared.recordId);
+    expect(writes).toEqual(["source_import", "teaching_create", "source_import", "teaching_create"]);
+  });
+
+  it("refuses withdrawals, stale bindings and non-404 record reads before importing anything else", async () => {
+    const { stage, state, writes } = setupImport();
+    const prepared = await stage();
+    state.readError = 403;
+    await expect(saveH5pObservation(prepared, () => true)).rejects.toMatchObject({ status: 403 });
+    state.readError = 404;
+    state.anchor = "STALE";
+    await expect(saveH5pObservation(prepared, () => true)).rejects.toThrow("参数锚点已失效");
+    state.anchor = "CURRENT";
+    state.epoch = "restore-other";
+    await expect(saveH5pObservation(prepared, () => true)).rejects.toThrow("工作区已变化");
+    state.epoch = "restore-fixed";
+    expect(writes).toEqual([]);
+    const saved = await saveH5pObservation(prepared, () => true);
+    state.record = { ...saved.item, withdrawn: true };
+    await expect(saveH5pObservation(prepared, () => true)).rejects.toThrow("已撤回");
+    expect(writes).toEqual(["source_import", "teaching_create"]);
+  });
+
+  it("finds a legacy attempt by exact capture bytes and cannot reimport it after withdrawal", async () => {
+    const { stage, state, writes, data } = setupImport();
+    const prepared = await stage();
+    state.record = { ...data.row, record: { ...data.row.record, purpose: "external H5P.MultiChoice activity observation" } };
+    expect(state.record.record.record_id).not.toBe(prepared.recordId);
+    expect(await saveH5pObservation(prepared, () => true)).toEqual({ item: state.record, duplicate: true });
+    state.record = { ...state.record, withdrawn: true };
+    await expect(saveH5pObservation(prepared, () => true)).rejects.toThrow("已撤回");
+    expect(writes).toEqual([]);
+  });
+
 });
