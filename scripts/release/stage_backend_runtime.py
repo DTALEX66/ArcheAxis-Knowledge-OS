@@ -1363,6 +1363,62 @@ def stage_lmstudio_sdk(root: Path, files: dict) -> None:
         growth.copy2(source, destination, identity=expected)
 
 
+SEMANTIC_CLASSIFIER_DIRECTORY = "runtime/semantic-classifier"
+SEMANTIC_CLASSIFIER_SCHEMA = "archeaxis.semantic-classifier-runtime/v1"
+SEMANTIC_CLASSIFIER_NOTICE = "LICENSE-llama.cpp"
+
+
+def semantic_classifier_plan(repository: Path, archive: Path, model: Path, notice: Path) -> dict:
+    """Authorize only the explicit, pinned Windows classifier closure and read-only model."""
+    lock_path = repository / "config/model-profiles/semantic-classifier-win-x64.lock.json"
+    locked = json.loads(lock_path.read_bytes())
+    if (locked["release"] != "b12948" or len(locked["files"]) != 31
+            or not all(re.fullmatch(r"[A-Za-z0-9._-]+", name) and name not in (".", "..")
+                       for name in locked["files"])
+            or not {"llama-server.exe", "LICENSE-LLVM-OpenMP"} <= locked["files"].keys()):
+        raise ValueError("semantic classifier lock is not the expected Windows closure")
+    if not all(path.is_absolute() for path in (archive, model, notice)) or model.suffix.lower() != ".gguf":
+        raise ValueError("semantic classifier requires explicit absolute local archive, GGUF, and notice paths")
+    for path in (archive, model, notice):
+        reject_links_along(path)
+    archive, model, notice = (growth.plain(path) for path in (archive, model, notice))
+    observed = {path: growth.row(path) for path in (archive, model, notice)}
+    if (observed[archive]["sha256"] != locked["archive_sha256"] or observed[model] != locked["model"]
+            or observed[notice] != locked["license"]):
+        raise ValueError("semantic classifier supplied bytes do not match the release, model, or license pin")
+    with zipfile.ZipFile(filesystem_path(archive)) as bundle:
+        info = bundle.infolist()
+        selected = [entry for entry in info if entry.filename in locked["files"]]
+        if (len(selected) != len(locked["files"]) or len({entry.filename for entry in selected}) != len(selected)
+                or any(entry.is_dir() or entry.file_size != locked["files"][entry.filename]["bytes"] for entry in selected)):
+            raise ValueError("semantic classifier archive member inventory differs from lock")
+    return {
+        "archive": archive, "notice": notice, "inputs": observed,
+        "files": {**locked["files"], SEMANTIC_CLASSIFIER_NOTICE: locked["license"]},
+        "registration": {"schema": SEMANTIC_CLASSIFIER_SCHEMA, "runtime_directory": SEMANTIC_CLASSIFIER_DIRECTORY,
+                         "model": {"path": str(model), **locked["model"]}},
+    }
+
+
+def stage_semantic_classifier(root: Path, classifier: dict) -> None:
+    archive = classifier["archive"]
+    files = classifier["files"]
+    if growth.row(archive) != classifier["inputs"][archive]:
+        raise ValueError("semantic classifier archive changed after planning")
+    destination = root / SEMANTIC_CLASSIFIER_DIRECTORY
+    filesystem_path(destination).mkdir(parents=True, exist_ok=False)
+    with zipfile.ZipFile(filesystem_path(archive)) as bundle:
+        for name, expected in files.items():
+            target = destination / name
+            if name == SEMANTIC_CLASSIFIER_NOTICE:
+                growth.copy2(classifier["notice"], target, identity=expected)
+                continue
+            with bundle.open(name) as source, filesystem_path(target).open("xb") as output:
+                shutil.copyfileobj(source, output)
+            if growth.row(target) != expected:
+                raise ValueError(f"semantic classifier staged member differs from lock: {name}")
+
+
 def runtime_copy_plan(args, in_place=False, *, repository=None):
     """Enumerate only actual selected donors, never an entire dependency source."""
     inputs = {}
@@ -1568,6 +1624,18 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
         for source, identity in args._lmstudio_plan.values():
             inputs[growth.plain(source)] = identity
             total += identity["bytes"]
+    classifier_inputs = tuple(getattr(args, f"semantic_classifier_{name}", None)
+                              for name in ("archive", "model", "license"))
+    args._semantic_classifier_plan = None
+    if any(classifier_inputs):
+        if not all(classifier_inputs) or provider_repository is None:
+            raise ValueError("semantic classifier staging requires the archive, model, license, and project lock")
+        if not present_worker_script(args.workers, "search.semantic"):
+            raise ValueError("semantic classifier staging requires the registered semantic search worker")
+        classifier = semantic_classifier_plan(provider_repository, *classifier_inputs)
+        inputs.update(classifier["inputs"])
+        total += sum(member["bytes"] for member in classifier["files"].values())
+        args._semantic_classifier_plan = classifier
     args._detector_plan = detector_source_rows() if present_worker_script(args.workers, "document.detect") else None
     if args._detector_plan is not None:
         for relative, identity in args._detector_plan.items():
@@ -1671,6 +1739,12 @@ def main(argv: list[str] | None = None, *, _runtime_preparer=None, _runtime_envi
                         help="licence text asserted for a donor whose upstream terms are not recognised by name")
     parser.add_argument("--lmstudio-sdk-dir", type=Path,
                         help="offline installation of the locked LM Studio JS SDK; reuses the selected OpenMAIC Node")
+    parser.add_argument("--semantic-classifier-archive", type=Path,
+                        help="explicit official Windows CPU archive for the optional semantic classifier")
+    parser.add_argument("--semantic-classifier-model", type=Path,
+                        help="explicit local pinned GGUF model; referenced in the local manifest, never copied")
+    parser.add_argument("--semantic-classifier-license", type=Path,
+                        help="pinned llama.cpp MIT notice for the optional runtime")
     parser.add_argument("--openmaic-node", type=Path,
                         help="explicit local Node executable for the optional OpenMAIC worker")
     parser.add_argument("--openmaic-node-sha256",
@@ -1720,6 +1794,7 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     practice_plan = getattr(args, "_practice_plan", None)
     openmaic_plan = getattr(args, "_openmaic_plan", None)
     mcp_plan = getattr(args, "_mcp_plan", None)
+    classifier = getattr(args, "_semantic_classifier_plan", None)
     if openmaic_plan is not None:
         verify_openmaic_plan(openmaic_plan)
     if practice_plan is not None and practice_source_rows(practice_plan["repository"]) != practice_plan["files"]:
@@ -1810,6 +1885,11 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         app_local_vc = stage_app_local_vc_runtime(args.runtime, root, args.vc_runtime, _runtime_in_place=True)
         prepared_files.update({name: {key: row[key] for key in ("bytes", "sha256")}
                                for name, row in vc_expected.items()})
+    if classifier is not None:
+        stage_semantic_classifier(root, classifier)
+        if prepared_files is not None:
+            prepared_files.update({f"semantic-classifier/{name}": identity
+                                   for name, identity in classifier["files"].items()})
     app_local_webview2 = (stage_fixed_webview2(args.webview2_runtime.absolute(),
                          args.webview2_manifest.absolute(), root) if args.webview2_runtime else None)
     copy_tree(args.workers, root / "workers")
@@ -2012,6 +2092,13 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         raise ValueError("LM Studio SDK staged manifest inventory changed")
     if mcp is not None and any(files.get(name) != identity for name, identity in mcp["files"].items()):
         raise ValueError("MCP staged manifest inventory changed")
+    if classifier is not None:
+        if any(files.get(f"{SEMANTIC_CLASSIFIER_DIRECTORY}/{name}") != identity
+               for name, identity in classifier["files"].items()):
+            raise ValueError("semantic classifier manifest inventory changed")
+        model = Path(classifier["registration"]["model"]["path"])
+        if growth.row(model) != classifier["inputs"][model]:
+            raise ValueError("semantic classifier model changed after planning")
 
     manifest = {
         "schema": MANIFEST_SCHEMA,
@@ -2065,6 +2152,7 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
              "note": asr_model.get("reason") or "shipped with the runtime; discovered by the transcribe worker"},
         ],
         "dependencies": dependencies,
+        **({"semantic_classifier": classifier["registration"]} if classifier else {}),
         **({"installed_mcp": {key: value for key, value in mcp.items() if key != "files"}} if mcp else {}),
         "knowledge_exchange": {
             "status": "INCLUDED" if args._exchange_sources else "NOT_INCLUDED",
