@@ -8836,3 +8836,9 @@ V3 仍为 `PARTIAL`。本次补齐上述工程路径。H5P 的实际外部播放
 **CL-06 同候选离线补验。** 从同一个封包核对 Core 和九个云接口运行成员。在合成传输中实际派发一次后取消，未发布答案，未读取迟到回复。暖读、独立冷启动及同请求标识重放均返回同一取消状态，无重新派发。两次 Core 正常退出。未使用真实外部请求或凭据，提供方实际停止状态保留未知。[当前候选云接口取消和冷读](../../.project-local/runs/be268a2d33/j4-final-pbl-cloud-cancel-r1-1203/artifacts/cloud-interface/receipt.json)，SHA-256 `c3cc4dda9cd01b6e4beb2effdbc7bc5af4fc16e3f2c5ce8e9029146c88495cbf`。
 
 V3 整体仍为 `PARTIAL`。已解决固定里程碑跨工作台的实装保存阻塞。本期其余必验业务与矩阵的现行回执、同候选实体可靠性、独立真人质量及 Owner 验收仍待闭合。
+
+<a id="v3-pbl-exact-window-20261203"></a>
+
+### 2026-12-03 教学交接候选的 Windows 五态窗口
+
+**J6。** 封包 `f74bd49f` 的 Host `9c1ed9bd`、Core `7aba88e9` 和后端清单 `a32b605d` 在 1920×1080 Windows Sandbox 依次核对普通启动、实际拖边后的中间尺寸、最小、最大和恢复五态。实测最大横向溢出为 0。Host 和 Core 正常退出，正式安装、升级、回退均退出 0，移除 1,090 个新增程序成员，4 个试验数据文件保持。Sandbox 已关闭。长稳、滚动和读屏证据保留各自原候选身份。[五态窗口及回退](../../.project-local/runs/be268a2d33/j6-current-exact-window-pbl-r1-1203/artifacts/qualification.json)，SHA-256 `86c2c915f0e927daa7011207f6709a446a6b3f2d6f354df873a589287162c30c`。
