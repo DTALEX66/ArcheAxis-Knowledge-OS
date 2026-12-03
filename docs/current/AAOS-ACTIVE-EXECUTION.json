@@ -1595,13 +1595,13 @@
         "sha256": "01790bec9e5c9aab3e774febce4699b6bb4bce49ebcd5373807a9263e7f65ca3"
       },
       "operator_storage_checkpoint": {
-        "schema": "aaos.operator-storage-checkpoint/v1",
-        "path": ".project-local/runs/be268a2d33/native-combined-checkpoint-r1-1203/artifacts/portable-storage-retention.json",
-        "bytes": 837352,
-        "sha256": "4e79a6421eaf90d23c21d348ba94270763e2186f18991c7fce38f4074d05b70d",
+        "bytes": 837850,
+        "measurement_scope": "152489791455 readable bytes across 1493450 files. PARTIAL, diagnostic counts recorded in the review. The existing 2 GiB pre, projection and post review threshold remains active.",
+        "path": ".project-local/runs/be268a2d33/stable-pptx-notes-retention-r1-1203/artifacts/portable-storage-retention.json",
+        "recorded_by": "Non-deletion retention review after PPTX worker sealing stopped before copying. Pinned completed physical rollback and prior archive. Review: .project-local/runs/be268a2d33/stable-pptx-notes-retention-r1-1203/artifacts/retention-review.json (cb50793056d07327dc64c723a73bfc9e62cb189dcca043d3317da62a7def4735).",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Non-deletion retention review for the native review and OpenMAIC recovery candidate. Pinned the release Host, Core, frontend and actual rollback/reopen evidence. Review: .project-local/runs/be268a2d33/native-combined-checkpoint-r1-1203/artifacts/retention-review.json (0a11b9c8c4ba02d71d87be12838f7e4cffe570c8b34f2b6f8e878cba288d88e0).",
-        "measurement_scope": "150108494369 readable bytes across 1458485 files. PARTIAL, with measured diagnostic counts recorded in the review. Existing pre, projection and post measurements and the 2 GiB review threshold remain active."
+        "schema": "aaos.operator-storage-checkpoint/v1",
+        "sha256": "a247358218b5b696bd48a5af63a72cecdeff0c7665da4deda2c5df52f6d04d2d"
       },
       "openmaic_generated_diagram_retention_review_20261203": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",

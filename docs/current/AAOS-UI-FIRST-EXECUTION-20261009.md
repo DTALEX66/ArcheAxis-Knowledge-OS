@@ -8758,3 +8758,13 @@ V3 仍为 `PARTIAL`。两小时长稳与读屏保留各自实测候选的身份�
 
 
 **J3／X6 Anki 非默认牌组预设。** 使用冻结的 Anki 26.09.4，从同一隔离牌组导出两份 APKG，只切换是否携带牌组预设。两份原件经封存 Core `e3253a98` 保存并独立重启回送，字节分别完全一致。用两个独立的 Anki 目标库导入并重开，携带预设的一组实际生效为新卡每天 7 张、复习每天 39 张，另一组为默认 20／200。卡片 ID、字段和已保存的调度历史保持，无关目标牌组与预设保持。零新增复习、零模型派发。此回执覆盖原包往返和 Anki 生效，AAOS 的投影范围为原件与牌组目录。[双对照冷启动回执](../../.project-local/runs/be268a2d33/j3-anki-deck-preset-r1-1203/artifacts/anki-deck-preset-roundtrip.json)，SHA-256 `a6b2b082044703c1fa0fc0fd2124b0ee4ffedf7532b03c0a9f2b7bbc0dda8af2`。
+
+<a id="v3-stable-physical-and-pptx-notes-20261203"></a>
+
+### 2026-12-03 最新桌面物理冷启与 PPTX 备注页容错
+
+**J6 同包物理冷启。** 已通过断网 OpenMAIC 原请求恢复的封存候选 `99c650bf / e3253a98 / cc83022f` 在物理 Windows 的项目隔离程序树经官方累计更新启动。实际 WebView2 工作台 1,292.502 ms，两帧 1,378.974 ms，验证 18,974 个程序文件。Host 正常退出，更新和回退退出 0，移除 1,090 个新增成员，恢复原隔离程序与基座，Windows 安装登记一致。此次补验冷启，既有两小时长稳仍归原候选。[物理冷启和回退回执](../../.project-local/runs/be268a2d33/j6-stable-generation-physical-cold-r1-1203/artifacts/lifecycle.json)，SHA-256 `f5341d2a477d3acc9f9150a563fb64f0f5f7440f18296930b5a3c84a28e4687a`。
+
+**J1／X6 PPTX。** 合法的备注页可能没有正文占位符。旧 Worker 读取这类文件会抛出异常，中止整份 PPTX 转换。将有正文的标准样本与仅移除备注正文占位符的变体分别交给修复后的 Office Worker 和封存 Core `e3253a98`，两个文件均保留幻灯标题与正文、三个转换产物及原件字节。标准样本保留第 2 页备注锚点，变体明确报告一页备注无正文，占位符缺失不会丢弃幻灯内容。两个 Core 正常退出，独立重启读回原件、转换产物和固定锚点。定向回归先复现失败，修复后通过。前两次 Core 探针分别漏装相邻传输模块和误判备注所属页，均保留，第三次终态通过。[正式 Core 与原件冷读](../../.project-local/runs/ff60be6121/pptx-notes-body-core-r3-1203/artifacts/pptx-notes-body-core.json)，SHA-256 `03105ef4930cb3250f8e11e5e5338b9c66f7b721110b811c082b69d01556388c`。
+
+**累计更新包。** 后继只替换已核的 Office Worker，Host 和 Core 逐字节沿用，后端清单更新为 `b89b9ec0`。正式稀疏更新及回退退出 0，核对 1,111 个目标成员。首次封包在复制前因存储投影触发复核，按实测记录新保留检查点后，第二次的前测、投影及后测均通过，保留旧文件和回退证据。包 SHA-256 `b1510313f8849215328393f7e413df850523b0464738b7397ceff62e060f2eef`。[后继封包](../../.project-local/runs/be268a2d33/stable-pptx-notes-seal-r2-1203/artifacts/package.json) · [未删除复核](../../.project-local/runs/be268a2d33/stable-pptx-notes-retention-r1-1203/artifacts/retention-review.json)。
