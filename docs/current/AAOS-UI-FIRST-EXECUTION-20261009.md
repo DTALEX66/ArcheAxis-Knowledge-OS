@@ -8739,3 +8739,19 @@ V3 整体仍为 `PARTIAL`。下一物理共同生命周期需覆盖冷启动、�
 - 修复后的候选为 `v3maicgraphup-r2`，正式 Host `2e31d2a8…`、Core `77aaad77…`、清单 `058ae693…`。真实模型所生成的同一图表在两个独立正式桌面进程中读回并完整展开，显示 3 节点、2 连线，两个启动共零模型请求，原 R3 数据库及旁车文件保持原摘要。隔离程序正式更新与回退均通过，17,879 个原始成员逐字节相同。见 `.project-local/runs/be268a2d33/j5-openmaic-native-real-cold-r1-1203/artifacts/openmaic-generated-diagram-cold.json`（SHA-256 `6ba46db779dd63a6d68c9bef8a594430eed6c5067ada2db3629468dae5285aa5`）与同目录 `installed-program-qualification.json`。前驱 R3 的原始预览失败及两次真实 HTTP 200 均保留。
 - 同候选的 Windows Sandbox NVDA 单项复验通过。原生 Tab、Shift+Tab、Tab 让焦点从正文区进入、离开并返回同一表格按钮，Windows 前台进程与 WebView 的可信事件一致，保留朗读和静音证据。安装、更新、回退退出码均为 0，1,891 个测试文件保持一致，1,090 个新增成员已移除，Sandbox 已退出。见 `.project-local/runs/be268a2d33/j3-rich-nvda-retry-wsb-r4-1203/artifacts/qualification.json`（SHA-256 `5c38f49f5a1764d7fcc955835c06ba6643b3b9441ee7c60beefafe77148dfe28`）。窗口五态与 Vault 富文本沿用其各自已通过的实装记录。
 - 正式封包的首次投影在复制前触发 2 GiB 保留审查。非删除复核独立核对了 R3 回退、原始安装器、保留归档、两次模型回执和后继 Host/Core。新检查点启用后，重试的实际前置、投影和事后测量均通过。完整 V3 仍为 PARTIAL，实体长稳及 Owner 独立验收待闭合。
+
+<a id="v3-physical-openmaic-recovery-and-review-20261203"></a>
+
+### 2026-12-03 实体长稳、来源固定复核与 OpenMAIC 恢复
+
+**J6 实体运行。** 候选 `2e31d2a8 / 77aaad77 / 058ae693` 连续运行 7,201.325 秒，121 个有效采样。私有工作集峰值 147,292,160 字节，私有提交峰值 338,464,768 字节。Core 退出并在同一个 HWND 恢复，原文档 v2 摘要不变，恢复状态在 265.069 ms 进入 DOM。首次流程在之后独立的滚轮夹具准备阶段因回执字段取错以 FAIL 结束。修正夹具后在同一候选单独补验实际滚轮，显示刷新 60.00024 Hz，账本滚动 60.0004 FPS，首行 44.9 ms。两轮均由正式更新器恢复原程序，未重复两小时采样。[长稳与恢复](../../.project-local/runs/be268a2d33/j6-final-physical-wave-maic-graph-r2-1203/artifacts/lifecycle.json) · [实体滚轮与回退](../../.project-local/runs/be268a2d33/j6-final-physical-wave-maic-wheel-only-r1-1203/artifacts/lifecycle.json)。
+
+**X8、X4 与 Anki 调度原生复核。** 候选 `6607962e / e3253a98 / cc83022f` 读回同一退役固定版本在知识、研究、学习和 AI 回执中的状态，保留历史记录并拒绝恢复前授权，零模型派发。Anki 两条真实 APKG 调度记录分别显示 4 和 3 天。原生预览两次读回同一原件，未知 ZIP 变体保留原字节和摘要，未运行正文渲染、远端请求或成员实际处理。原生组合探针的总状态保留 FAIL，归因于断言漏算合法的两个排队成员。独立核对确认业务表为空、父任务为唯一执行尝试，安装、更新和回退均退出 0。[实装范围复核](../../.project-local/runs/be268a2d33/native-reviewed-scope-reconcile-r1-1203/artifacts/scoped-native-reconciliation.json)。
+
+**X1 和 X2。** 同一封存 Core `e3253a98` 调用 Tesseract 与 RapidOCR 处理同一输入，两份结果均可独立冷读。封存包内 Trafilatura 正常提取并冷读；同一原件在未知 major 2 握手被拒，无执行标记、无新增发布结果，原结果摘要不变。先前同提供方升降版本证据继续按原身份引用。[OCR 提供方](../../.project-local/runs/be268a2d33/x1-final-ocr-sealed-native-review-r1-1203/artifacts/x1-ocr-provider-switch.json) · [HTML 与协议拒绝](../../.project-local/runs/be268a2d33/x2-final-sealed-html-r1-1203/artifacts/x2-final-html.json)。
+
+**X5 原请求恢复。** Core 以单独的持久化记录绑定原请求，旧 Core 可回退后保存普通文档，再升级仍能读取原请求。同一事务保留旧工作区格式。原生前驱试验发现 Core 写入切换状态时课堂生成组件卸载并失去后续处理。修复 `dfee6588` 后，同一工作区代次在保存阶段保留组件，恢复代次变化时仍隔离。先复现正式课堂组件回归，再验证该用例和 37 项相关阅读器测试。新版仅替换受影响前端和 Host，Host 为 `99c650bf`，Core 和后端清单字节保持相同，正式稀疏更新及反向恢复退出 0。封包 SHA-256 `24097c890a054a730af75715549eddcf463ed3d4f6fe4db4bae486037b7100ba`。[Core 升降兼容](../../.project-local/runs/be268a2d33/x5-real-core-rollback-resume-r1-1203/artifacts/openmaic-real-core-recovery.json) · [最新版封包](../../.project-local/runs/be268a2d33/stable-generation-seal-r1-1203/artifacts/package.json)。
+
+断网 Windows 实装使用之前真实生成的课件。热端持久记录原请求，独立桌面重启后从界面显式读取，命中同 ID、同 v1 和同摘要。点击前未查询，冷端零生成派发，明确读回后清除该笔待恢复记录。两个 Host 正常退出并停止各自 Core。安装、更新、回退均退出 0，移除 1,090 个新增程序成员，4 个试验文件逐字节一致。原真实生成数据未经修改。[最新版断网实装及回退](../../.project-local/runs/be268a2d33/native-x5-only-stable-installed-r1-1203/artifacts/qualification.json)，SHA-256 `73bf2607f359cedbb193049266fa532712d7767af80a3ccab6c069efce52168a`。
+
+V3 仍为 `PARTIAL`。两小时长稳与读屏保留各自实测候选的身份。独立真人质量、Owner 验收和本期余下矩阵证据仍须单独记账。

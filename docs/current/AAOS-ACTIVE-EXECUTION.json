@@ -1596,12 +1596,12 @@
       },
       "operator_storage_checkpoint": {
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "path": ".project-local/runs/be268a2d33/v3maicgraphup/artifacts/portable-storage-post.json",
-        "bytes": 836373,
-        "sha256": "f152b2d105f42186d71199a9740cccd809c6a14520ca25c238c2ec16cc44647a",
+        "path": ".project-local/runs/be268a2d33/native-combined-checkpoint-r1-1203/artifacts/portable-storage-retention.json",
+        "bytes": 837352,
+        "sha256": "4e79a6421eaf90d23c21d348ba94270763e2186f18991c7fce38f4074d05b70d",
         "report_schema": "aaos.storage-footprint/v2",
-        "recorded_by": "Completed non-deletion retention review after the OpenMAIC generated-diagram seal stopped before copy. Rehashed the base installer, retained package, restored program, model receipts and new Host. Review: .project-local/runs/be268a2d33/j5-openmaic-graph-retention-review-1203/artifacts/retention-review.json (22dccd1b86947dbe34ef2b4cebd3158027dcf0d75344ff41d9a4e977560dd417).",
-        "measurement_scope": "144803475571 readable bytes across 1420194 files. PARTIAL with measured exception coverage recorded in the review. Retained growth 3188197428 bytes includes the exact 1502254975-byte extracted runtime, retained for reuse in the next cold run. The existing 2 GiB gate remains in force for fresh pre, projection and post measurements."
+        "recorded_by": "Non-deletion retention review for the native review and OpenMAIC recovery candidate. Pinned the release Host, Core, frontend and actual rollback/reopen evidence. Review: .project-local/runs/be268a2d33/native-combined-checkpoint-r1-1203/artifacts/retention-review.json (0a11b9c8c4ba02d71d87be12838f7e4cffe570c8b34f2b6f8e878cba288d88e0).",
+        "measurement_scope": "150108494369 readable bytes across 1458485 files. PARTIAL, with measured diagnostic counts recorded in the review. Existing pre, projection and post measurements and the 2 GiB review threshold remain active."
       },
       "openmaic_generated_diagram_retention_review_20261203": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
