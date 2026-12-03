@@ -2133,7 +2133,9 @@ mod candidate_runtime_tests {
         let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("repository root");
-        let candidate = repository.join(".project-local/rt");
+        let candidate = std::env::var_os("ARCHEAXIS_TEST_RUNTIME_ROOT")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| repository.join(".project-local/rt"));
         let data = tempfile::tempdir().expect("fresh candidate workspace");
         let runtime = crate::runtime::resolve_runtime_with_portable_root(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")),
