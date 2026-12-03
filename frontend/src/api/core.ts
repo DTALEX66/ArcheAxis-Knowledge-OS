@@ -4,7 +4,7 @@ import { ApiError } from "./client";
 import { readMachineFailureDiagnostics } from "./machineFailure";
 import { jobAdmissionRefusal } from "./jobAdmission";
 import { readMachineAdmissionRefusal } from "./machineAdmission";
-import { assertCoreDto, type CoreOperation, type KnowledgeLedgerDto, type SemanticSearchDto } from "./generated/core-contract";
+import { assertCoreDto, type CoreOperation, type KnowledgeLedgerDto, type RelationEdgeDto, type RelationProjectionDto, type SemanticSearchDto } from "./generated/core-contract";
 import { assertAiAssetDto } from "./generated/ai-asset-contract";
 import { assertTeachingDto } from "./generated/teaching-contract";
 import { assertCollectionDto } from "./generated/collection-contract";
@@ -14,6 +14,22 @@ import { assertHandoffDto } from "./generated/project-handoff";
 import { beginDiagnosticObservation, recordDiagnosticFailure } from "../presentation/diagnostics";
 export type { CoreOperation } from "./generated/core-contract";
 export type { KnowledgeLedgerDto, KnowledgeLedgerItemDto } from "./generated/core-contract";
+export type RelationProvenanceKind = "unknown" | "human_declared" | "imported" | "ai_inferred";
+export type ProvenanceRelationProjection = Omit<RelationProjectionDto, "edges"> & {
+  edges: (RelationEdgeDto & {provenance?: {kind: RelationProvenanceKind}})[];
+};
+
+function checkRelationProvenance(value: unknown): void {
+  const projection = value as ProvenanceRelationProjection;
+  const legacyEdges = projection.edges.map(({provenance, ...edge}) => {
+    if (provenance !== undefined && !["unknown", "human_declared", "imported", "ai_inferred"].includes(provenance?.kind)) {
+      throw new Error("CORE_RELATION_PROVENANCE_INVALID");
+    }
+    return edge;
+  });
+  assertCoreDto("RelationProjectionDto", {...projection, edges: legacyEdges});
+}
+
 const teachingResponses: Partial<Record<CoreOperation,string>> = {
   teaching_list:"RecordPage",teaching_get:"RecordView",teaching_create:"WriteReceipt",
   teaching_withdraw:"WithdrawalReceipt",teaching_export:"ExchangeBundle",
@@ -255,6 +271,10 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   if (operation === "semantic_search") {
     try { checkSemanticReadback(response.body, payload.body as {q:string;reranker?:"local-classifier"}); }
     catch { throw new ApiError(502, "语义查询回读不完整或身份不一致。", "incompatible"); }
+  }
+  if (operation === "document_graph" && payload.provenance === true) {
+    try { checkRelationProvenance(response.body); return response.body as T; }
+    catch { throw new ApiError(502, "关系来源回读格式不兼容。", "incompatible"); }
   }
   const schema = responseSchemas[operation];
   if (["ui_state_read", "ui_state_write", "ui_state_clear_saved", "ui_state_clear_job", "ui_state_clear_machine", "ui_state_recover"].includes(operation)) {
