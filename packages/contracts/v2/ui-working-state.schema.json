@@ -223,6 +223,9 @@
             "$ref": "#/$defs/PendingMachine"
           }
         },
+        "pending_openmaic": {
+          "$ref": "#/$defs/PendingOpenMaic"
+        },
         "teaching_drafts": {
           "type": "object",
           "maxProperties": 32,
@@ -657,6 +660,55 @@
         "origin_restore_epoch",
         "body"
       ]
+    },
+    "OpenMaicDocumentPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+        "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "required": ["document_id", "version", "content_sha256"]
+    },
+    "OpenMaicTarget": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["lesson_outline", "interactive_outline"]},
+            "goal_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          },
+          "required": ["kind", "goal_sha256"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "scene"},
+            "outline": {"$ref": "#/$defs/OpenMaicDocumentPin"},
+            "section_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            "section_index": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+          },
+          "required": ["kind", "outline", "section_id", "section_index"]
+        }
+      ]
+    },
+    "OpenMaicObservedFailure": {
+      "enum": ["unauthorized", "invalid", "unavailable", "timeout"]
+    },
+    "PendingOpenMaic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+        "material": {"$ref": "#/$defs/OpenMaicDocumentPin"},
+        "target": {"$ref": "#/$defs/OpenMaicTarget"},
+        "origin_restore_epoch": {"type": "string", "pattern": "^(initial|[0-9a-f]{32})$"},
+        "observed_failure": {"anyOf": [{"$ref": "#/$defs/OpenMaicObservedFailure"}, {"type": "null"}]}
+      },
+      "required": ["request_id", "material", "target", "origin_restore_epoch", "observed_failure"]
     },
     "PendingMachine": {
       "type": "object",

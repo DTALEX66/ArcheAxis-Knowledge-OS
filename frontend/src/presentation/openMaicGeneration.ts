@@ -1,7 +1,8 @@
 import { coreCommand, type CoreOperation } from "../api/core";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { documentRequestIdentity } from "./documentRequestIdentity";
-import { object, pinnedDocument, sameValue } from "./exchangeProof";
+import { object, pinnedDocument, sameValue, sha256 } from "./exchangeProof";
+import type { PendingOpenMaic } from "./coreWorkingState";
 
 export type DocumentPin = Pick<DocumentDto, "document_id" | "version" | "content_sha256">;
 export type OutlineMode = "lesson" | "interactive";
@@ -29,6 +30,8 @@ export type OutlineRequest = { stage: "outline"; id: string; expectedDocument: s
 export type SceneRequest = { stage: "scene"; id: string; expectedDocument: string;
   material: DocumentPin; outline: DocumentPin; choice: OutlineChoice };
 export type GenerationRequest = OutlineRequest | SceneRequest;
+type OutlineIdentity = Omit<OutlineRequest, "sourceText">;
+type SceneIdentity = Omit<SceneRequest, "choice"> & { choice: Pick<OutlineChoice, "id" | "index"> };
 
 export function documentPin(document: DocumentPin): DocumentPin {
   const { document_id, version, content_sha256 } = document;
@@ -44,11 +47,14 @@ export async function readSelectedMaterial(pick: DocumentPin): Promise<DocumentD
   return doc;
 }
 
+async function resultIdentity(id: string, prefix: string) {
+  const first = await documentRequestIdentity(id);
+  return documentRequestIdentity(prefix + first.slice("doc_req_".length));
+}
+
 async function newIdentity(prefix: string) {
   const id = crypto.randomUUID();
-  const first = await documentRequestIdentity(id);
-  const expectedDocument = await documentRequestIdentity(prefix + first.slice("doc_req_".length));
-  return { id, expectedDocument };
+  return { id, expectedDocument: await resultIdentity(id, prefix) };
 }
 
 export async function prepareOutline(material: DocumentDto, requirement: string, mode: OutlineMode): Promise<OutlineRequest> {
@@ -61,7 +67,7 @@ export async function prepareScene(material: DocumentPin, outline: DocumentPin, 
   return { stage: "scene", ...await newIdentity("openmaic_scene_"), material, outline, choice };
 }
 
-export function outlineChoices(document: DocumentDto, request: OutlineRequest): OutlineChoice[] {
+export function outlineChoices(document: DocumentDto, request: OutlineIdentity): OutlineChoice[] {
   const saved = object(object(object(document.editor_json).attrs)[outlines[request.mode].field]);
   const frame = object(saved.request_frame);
   if (saved.schema !== outlines[request.mode].savedSchema || saved.create_request_id !== request.id
@@ -87,11 +93,15 @@ const sceneReceiptSchema: Record<string, string> = {
 
 export const canGenerateScene = (row: OutlineChoice) => Object.hasOwn(sceneReceiptSchema, row.kind);
 
-async function readGenerated(request: GenerationRequest) {
+async function fixedResult(expectedDocument: string) {
   const doc = pinnedDocument(await coreCommand<DocumentDto>("document_version", {
-    document_id: request.expectedDocument, version: 1,
-  }), request.expectedDocument);
+    document_id: expectedDocument, version: 1,
+  }), expectedDocument);
   if (doc.version !== 1) throw new Error("固定生成结果的版本无法核对。");
+  return doc;
+}
+
+function verifyGenerated(doc: DocumentDto, request: OutlineIdentity | SceneIdentity) {
   if (request.stage === "outline") {
     outlineChoices(doc, request);
   } else {
@@ -109,8 +119,32 @@ async function readGenerated(request: GenerationRequest) {
   return doc;
 }
 
-export function checkGeneration(request: GenerationRequest): Promise<DocumentDto> {
-  return readGenerated(request);
+export async function describeGeneration(request: GenerationRequest, origin_restore_epoch: string): Promise<PendingOpenMaic> {
+  const target: PendingOpenMaic["target"] = request.stage === "outline"
+    ? { kind: request.mode === "lesson" ? "lesson_outline" : "interactive_outline",
+        goal_sha256: await sha256(new TextEncoder().encode(request.requirement)) }
+    : { kind: "scene", outline: request.outline, section_id: request.choice.id, section_index: request.choice.index };
+  return { request_id: request.id, material: request.material, target, origin_restore_epoch, observed_failure: null };
+}
+
+export async function checkGeneration(pending: PendingOpenMaic) {
+  const { target, material, request_id: id } = pending;
+  if (target.kind === "scene") {
+    const expectedDocument = await resultIdentity(id, "openmaic_scene_");
+    const doc = verifyGenerated(await fixedResult(expectedDocument), { stage: "scene", id, expectedDocument,
+      material, outline: target.outline, choice: { id: target.section_id, index: target.section_index } });
+    return { stage: "scene" as const, doc };
+  }
+  const mode = target.kind === "lesson_outline" ? "lesson" : "interactive";
+  const expectedDocument = await resultIdentity(id, outlines[mode].prefix);
+  const doc = await fixedResult(expectedDocument);
+  const saved = object(object(object(doc.editor_json).attrs)[outlines[mode].field]);
+  const requirement = object(saved.request_frame).requirement;
+  if (typeof requirement !== "string" || await sha256(new TextEncoder().encode(requirement)) !== target.goal_sha256) {
+    throw new Error("大纲回读与固定生成目标不符。");
+  }
+  const choices = outlineChoices(doc, { stage: "outline", id, expectedDocument, mode, material, requirement });
+  return { stage: "outline" as const, doc, choices };
 }
 
 export async function generateOpenMaic(request: GenerationRequest): Promise<DocumentDto> {
@@ -129,7 +163,7 @@ export async function generateOpenMaic(request: GenerationRequest): Promise<Docu
     throw new Error("生成回执无法核对，请检查已保存的固定结果。");
   }
   const received = pinnedDocument(result.document as DocumentDto, request.expectedDocument);
-  const saved = await readGenerated(request);
+  const saved = verifyGenerated(await fixedResult(request.expectedDocument), request);
   if (!sameValue(documentPin(saved), documentPin(received))) throw new Error("保存的固定版本和生成回执不一致。");
   return saved;
 }

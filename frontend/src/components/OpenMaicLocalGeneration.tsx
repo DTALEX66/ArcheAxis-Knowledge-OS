@@ -2,12 +2,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
-import { canGenerateScene, checkGeneration, documentPin, generateOpenMaic, outlineChoices, prepareOutline,
-  prepareScene, readSelectedMaterial, type DocumentPin, type GenerationRequest, type OutlineChoice,
+import { canGenerateScene, checkGeneration, describeGeneration, documentPin, generateOpenMaic, outlineChoices, prepareOutline,
+  prepareScene, readSelectedMaterial, type DocumentPin, type OutlineChoice,
   type OutlineMode } from "../presentation/openMaicGeneration";
+import type { PendingOpenMaic } from "../presentation/coreWorkingState";
+import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import { sameValue } from "../presentation/exchangeProof";
 
-type Pending = { request: GenerationRequest; refused: boolean };
 type Outline = { doc: DocumentDto; choices: OutlineChoice[] };
+type ObservedFailure = NonNullable<PendingOpenMaic["observed_failure"]>;
 
 type Props = {
   blocked: boolean;
@@ -17,17 +20,27 @@ type Props = {
 
 const sceneKinds: Record<string, string> = { slide: "幻灯片", quiz: "测验", interactive: "交互场景" };
 
-function confirmedFailure(error: unknown): { message: string; refused: boolean } {
+const failureMessages: Record<ObservedFailure, string> = {
+  unauthorized: "生成未获授权。检查工作区权限后可另开请求。",
+  invalid: "资料、大纲或模型输出未通过生成校验。核对设置后可另开请求。",
+  unavailable: "本地模型或课程组件暂不可用。恢复后可另开请求。",
+  timeout: "生成超时，未收到可用结果。可核对原结果或明确另开请求。",
+};
+
+function confirmedFailure(error: unknown): ObservedFailure | null {
   const status = error instanceof ApiError ? error.status : null;
-  if (status === 401 || status === 403) return { message: "生成未获授权。检查工作区权限后可另开请求。", refused: true };
-  if (status === 422) return { message: "资料、大纲或模型输出未通过生成校验。核对设置后可另开请求。", refused: true };
-  if (status === 503) return { message: "本地模型或课程组件暂不可用。恢复后可另开请求。", refused: true };
-  if (status === 504) return { message: "生成超时，未收到可用结果。可核对原结果或明确另开请求。", refused: true };
-  return { message: "生成结果未确认。请核对原请求；关闭或读取本面板不会重新生成。", refused: false };
+  if (status === 401 || status === 403) return "unauthorized";
+  if (status === 422) return "invalid";
+  if (status === 503) return "unavailable";
+  if (status === 504) return "timeout";
+  return null;
 }
 
 export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen }: Props) {
   const id = useId();
+  const working = useOptionalCoreWorkingState();
+  const pending = working?.state.pending_openmaic;
+  const ready = Boolean(working?.server && ["ready", "unsaved"].includes(working.status));
   const [rows, setRows] = useState<DocumentSummaryDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [material, setMaterial] = useState<DocumentDto | null>(null);
@@ -36,7 +49,6 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen }: Props) {
   const [outline, setOutline] = useState<Outline | null>(null);
   const [choice, setChoice] = useState<OutlineChoice | null>(null);
   const [scene, setScene] = useState<DocumentDto | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,20 +106,20 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen }: Props) {
     });
   }
 
-  function accept(request: GenerationRequest, result: DocumentDto) {
-    if (request.stage === "outline") {
-      setOutline({ doc: result, choices: outlineChoices(result, request) });
+  function accept(result: Awaited<ReturnType<typeof checkGeneration>>) {
+    if (result.stage === "outline") {
+      setOutline({ doc: result.doc, choices: result.choices });
       setChoice(null);
       setStatus("大纲已保存并读回。请核对内容并选择一节。");
     } else {
-      setScene(result);
+      setScene(result.doc);
       setStatus("课件已保存并读回。可以打开固定结果。");
     }
-    setPending(null);
   }
 
   async function submit(stage: "outline" | "scene") {
-    if (!material || pending) return;
+    if (!material || pending || !working?.server || !ready) return;
+    const { session, server } = working;
     const goal = requirement.trim();
     const prepare = stage === "outline" && goal ? () => prepareOutline(material, goal, mode)
       : stage === "scene" && outline && choice && canGenerateScene(choice)
@@ -115,39 +127,62 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen }: Props) {
     if (!prepare) return;
     await run(async current => {
       const request = await prepare();
+      const descriptor = await describeGeneration(request, server.restore_epoch);
       if (!current()) return;
-      setPending({ request, refused: false });
-      setStatus(stage === "outline" ? "正在本机生成大纲…" : "正在本机生成课件…");
-      try {
-        const result = await generateOpenMaic(request);
-        if (current()) accept(request, result);
-      } catch (e) {
-        if (!current()) return;
-        const failure = confirmedFailure(e);
-        setPending({ request, refused: failure.refused });
-        setError(failure.message);
-        setStatus("");
+      const scope = session.getSnapshot().server;
+      if (scope?.workspace_id !== server.workspace_id || scope.restore_epoch !== server.restore_epoch) {
+        throw new Error("工作区身份已变化；课件请求尚未发送。");
       }
+      await session.replaceOpenMaic(undefined, descriptor);
+      if (!current()) return;
+      setStatus(stage === "outline" ? "正在本机生成大纲…" : "正在本机生成课件…");
+      let result: DocumentDto;
+      try {
+        result = await generateOpenMaic(request);
+      } catch (e) {
+        const failure = confirmedFailure(e);
+        if (failure) await session.replaceOpenMaic(descriptor, { ...descriptor, observed_failure: failure });
+        if (current()) {
+          setStatus("");
+          if (!failure) setError("生成结果未确认。请核对原请求；关闭或读取本面板不会重新生成。");
+        }
+        return;
+      }
+      if (!current()) return;
+      await session.replaceOpenMaic(descriptor, undefined);
+      if (current()) accept(request.stage === "outline"
+        ? { stage: "outline", doc: result, choices: outlineChoices(result, request) }
+        : { stage: "scene", doc: result });
     });
   }
 
   async function verify() {
-    if (!pending) return;
-    const { request } = pending;
+    if (!pending || !working || !ready) return;
     await run(async current => {
+      let result: Awaited<ReturnType<typeof checkGeneration>>;
       try {
-        const result = await checkGeneration(request);
-        if (current()) accept(request, result);
+        result = await checkGeneration(pending);
       } catch {
         if (current()) setError("仍未读到与原请求一致的固定结果。已保留请求编号。");
+        return;
       }
+      if (!current()) return;
+      const source = result.stage === "outline" && (!material || !sameValue(documentPin(material), pending.material))
+        ? await readSelectedMaterial(pending.material) : null;
+      if (!current()) return;
+      await working.session.replaceOpenMaic(pending, undefined);
+      if (!current()) return;
+      if (source) setMaterial(source);
+      accept(result);
     });
   }
 
-  function allowNewAttempt() {
-    setPending(null);
-    setStatus("可以审阅原设置，准备另一次生成。");
-    setError("");
+  async function allowNewAttempt() {
+    if (!pending?.observed_failure || !working || !ready) return;
+    await run(async current => {
+      await working.session.replaceOpenMaic(pending, undefined);
+      if (current()) setStatus("可以审阅原设置，准备另一次生成。");
+    });
   }
 
   const inputDisabled = blocked || busy || !!pending;
@@ -176,7 +211,7 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen }: Props) {
             <option value="lesson">课程大纲</option><option value="interactive">交互大纲</option>
           </select>
         </label>
-        {!outline && <button type="button" disabled={inputDisabled || !requirement.trim()}
+        {!outline && <button type="button" disabled={inputDisabled || !ready || !requirement.trim()}
           onClick={() => void submit("outline")}>确认在本机生成大纲</button>}
       </>}
       {outline && <>
@@ -190,14 +225,15 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen }: Props) {
             </option>)}
           </select>
         </label>
-        {!scene && <button type="button" disabled={inputDisabled || !choice || !canGenerateScene(choice)}
+        {!scene && <button type="button" disabled={inputDisabled || !ready || !choice || !canGenerateScene(choice)}
           onClick={() => void submit("scene")}>确认在本机生成所选章节</button>}
       </>}
       {scene && <button type="button" disabled={blocked || busy} onClick={() => onOpen(documentPin(scene))}>打开本次生成的课件</button>}
       {pending && !busy && <>
-        <p>原请求编号 {pending.request.id}</p>
-        <button type="button" disabled={blocked} onClick={() => void verify()}>核对原生成结果</button>
-        {pending.refused && <button type="button" disabled={blocked} onClick={allowNewAttempt}>准备新的生成请求</button>}
+        <p>原请求编号 {pending.request_id}</p>
+        <p>{pending.observed_failure ? failureMessages[pending.observed_failure] : "原请求结果未知，等待明确核对。"}</p>
+        <button type="button" disabled={blocked || !ready} onClick={() => void verify()}>核对原生成结果</button>
+        {pending.observed_failure && <button type="button" disabled={blocked || !ready} onClick={() => void allowNewAttempt()}>准备新的生成请求</button>}
       </>}
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}

@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
-import type { UiWorkingStateTeachingDraft, UiWorkingStateLearningDraft, UiWorkingStatePendingJob, UiWorkingStatePendingReview, UiWorkingStatePendingMachine } from "../api/generated/ui-working-state-contract";
+import type { UiWorkingStateTeachingDraft, UiWorkingStateLearningDraft, UiWorkingStatePendingJob, UiWorkingStatePendingReview, UiWorkingStatePendingMachine, UiWorkingStatePendingOpenMaic } from "../api/generated/ui-working-state-contract";
 import { assertUiWorkingState } from "../api/generated/ui-working-state-contract";
 
 export type WorkingEditor = JSONContent & {type:"doc";content:JSONContent[]};
@@ -8,6 +8,7 @@ export type PendingOriginal = {create_request_id:string;title:string;editor_json
 export type PendingJob = UiWorkingStatePendingJob;
 export type PendingReview = UiWorkingStatePendingReview;
 export type PendingMachine = UiWorkingStatePendingMachine;
+export type PendingOpenMaic = UiWorkingStatePendingOpenMaic;
 export type LearningDraft = UiWorkingStateLearningDraft;
 export type TeachingDraft = UiWorkingStateTeachingDraft;
 
@@ -26,7 +27,7 @@ function applyPreparationFinish(state:WorkingState,finish:PreparationFinish):voi
   if(finish.remove&&equal(entry,finish.original)){delete state.teaching_drafts![finish.key];if(!Object.keys(state.teaching_drafts!).length)delete state.teaching_drafts;return;}
   entry.preparation=structuredClone(finish.preparation);entry.saved_preparation=finish.saved;delete entry.preparation_attempt;
 }
-export type WorkingState = {drafts:Record<string,WorkingDraft>;teaching_drafts?:Record<string,TeachingDraft>;learning_drafts?:Record<string,LearningDraft>;opened_documents:string[];active_document:string|null;page_id:string|null;pending_original?:PendingOriginal|null;pending_jobs?:Record<string,PendingJob>;pending_reviews?:Record<string,PendingReview>;pending_machine?:Record<string,UiWorkingStatePendingMachine>};
+export type WorkingState = {drafts:Record<string,WorkingDraft>;teaching_drafts?:Record<string,TeachingDraft>;learning_drafts?:Record<string,LearningDraft>;opened_documents:string[];active_document:string|null;page_id:string|null;pending_original?:PendingOriginal|null;pending_jobs?:Record<string,PendingJob>;pending_reviews?:Record<string,PendingReview>;pending_machine?:Record<string,UiWorkingStatePendingMachine>;pending_openmaic?:PendingOpenMaic};
 export type WorkingRead = {schema:"archeaxis.ui-working-state/v1";workspace_id:string;restore_epoch:string;state_revision:number;state:WorkingState;draft_digests:Record<string,string>;pending_document_id:string|null;recovery_candidates:WorkingState|null;recovery_requires_confirmation:boolean};
 type Basis = Pick<WorkingRead,"workspace_id"|"restore_epoch"|"state_revision">;
 export type WorkingTransport = {
@@ -244,6 +245,19 @@ export class CoreWorkingStateSession {
     const read=await this.flush();
     if(!equal(read.state.pending_machine?.[entry.journal_id],entry))throw new Error("机器请求落盘未确认；尚未发送。");
   }
+  async replaceOpenMaic(previous:PendingOpenMaic|undefined, next:PendingOpenMaic|undefined):Promise<void> {
+    if(next)assertUiWorkingState("PendingOpenMaic",next);
+    const scope=this.view.server;
+    if(this.inFlight)await this.inFlight;
+    const server=this.view.server;
+    if(!scope||!server||!sameWorkspace(scope,server)||!["ready","unsaved"].includes(this.view.status)
+      ||(!previous&&next?.origin_restore_epoch!==server.restore_epoch)
+      ||!equal(this.view.state.pending_openmaic,previous))throw new Error("课件请求身份已变化，请先核对工作状态。");
+    this.change(state=>{if(next)state.pending_openmaic=structuredClone(next);else delete state.pending_openmaic;});
+    const read=await this.flush();
+    if(!sameWorkspace(server,read)||!equal(read.state.pending_openmaic,next)
+      ||!equal(this.view.state.pending_openmaic,next))throw new Error("课件请求落盘未确认。");
+  }
   rememberScene(page:string|null,id?:string):void {this.change(state=>{state.page_id=page;if(id){if(!state.opened_documents.includes(id))state.opened_documents.push(id);state.active_document=id;}});}
   async flush():Promise<WorkingRead> {
     if(this.readFlight)await this.readFlight;
@@ -394,7 +408,7 @@ export class CoreWorkingStateSession {
   async recover(action:"preserve"|"discard"):Promise<void> {
     const server=this.view.server;
     if(!server?.recovery_requires_confirmation||this.inFlight||this.readFlight||this.clearFlight)throw new Error("没有可确认的恢复候选，或请求仍在执行。");
-    if(action==="discard"&&(Object.keys(server.recovery_candidates?.pending_machine??{}).length||Object.keys(server.recovery_candidates?.pending_reviews??{}).length||Object.values(server.recovery_candidates?.teaching_drafts??{}).some(d=>d.pending_record||d.preparation_attempt)))throw new Error("恢复候选含未确认的机器、复习或教学请求；请保留候选后核对回执，不能直接丢弃执行记录。");
+    if(action==="discard"&&(server.recovery_candidates?.pending_openmaic||Object.keys(server.recovery_candidates?.pending_machine??{}).length||Object.keys(server.recovery_candidates?.pending_reviews??{}).length||Object.values(server.recovery_candidates?.teaching_drafts??{}).some(d=>d.pending_record||d.preparation_attempt)))throw new Error("恢复候选含未确认的机器、课件、复习或教学请求；请保留候选后核对回执，不能直接丢弃执行记录。");
     const serial=this.serial;
     const expected=action==="preserve"?server.recovery_candidates:empty();
     const run=this.transport.recover({...basis(server),action});this.inFlight=run;
