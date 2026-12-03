@@ -21,18 +21,35 @@ function OriginalView({ value }: { value: Original }) {
   </>;
 }
 
+type DocumentBlock = DocumentDto["blocks"][number];
+
+function headingRank(block: DocumentBlock): number | undefined {
+  const level = (block.node_json as {attrs?: {level?: unknown}} | null)?.attrs?.level;
+  return block.kind === "heading" && typeof level === "number" && Number.isInteger(level) && level >= 1 && level <= 6 ? level : undefined;
+}
+
+function fixedHeadingSection(blocks: DocumentBlock[], blockId: string): DocumentBlock[] {
+  const start = blocks.findIndex(block => block.block_id === blockId);
+  if (start < 0) throw new Error("此固定版本没有嵌入的标题。");
+  const level = headingRank(blocks[start]);
+  if (level === undefined) throw new Error("此固定区段的标题等级不可用。");
+  const end = blocks.findIndex((block, index) => index > start && block.kind === "heading" && (headingRank(block) ?? 0) <= level);
+  return blocks.slice(start, end < 0 ? blocks.length : end);
+}
+
 /** Read-only object jump in the current surface. Never switches a pinned version to current. */
-export function PinnedReferencePanel({ reference, onClose, onOpenReference, expectedDocumentSha, embedded = false }: { reference:ObjectReference;onClose:()=>void;onOpenReference?:(reference:ObjectReference)=>void;expectedDocumentSha?:string;embedded?:boolean }) {
+export function PinnedReferencePanel({ reference, onClose, onOpenReference, expectedDocumentSha, embedded = false, headingSection = false }: { reference:ObjectReference;onClose:()=>void;onOpenReference?:(reference:ObjectReference)=>void;expectedDocumentSha?:string;embedded?:boolean;headingSection?:boolean }) {
   const region=useRef<HTMLElement>(null);
   const blockText=useRef<HTMLPreElement>(null);
   const selection=useRef(0),sourceLock=useRef(false);
-  const [loadedDocument,setLoadedDocument]=useState<{identity:string;value:DocumentDto}|null>(null);
+  const [loadedDocument,setLoadedDocument]=useState<{identity:string;value:DocumentDto;section?:DocumentBlock[]}|null>(null);
   const [knowledge,setKnowledge]=useState<KnowledgeDto|null>(null),[original,setOriginal]=useState<Original|null>(null);
   const [error,setError]=useState<string|null>(null),[retry,setRetry]=useState(0),[loading,setLoading]=useState(true);
   const [sourceBusy,setSourceBusy]=useState(false),[sourceError,setSourceError]=useState<string|null>(null);
   const [errorDetail,setErrorDetail]=useState<unknown>(null),[sourceErrorDetail,setSourceErrorDetail]=useState<unknown>(null);
-  const identity=JSON.stringify([reference,expectedDocumentSha]);
-  const document=loadedDocument?.identity===identity ? loadedDocument.value : null;
+  const identity=JSON.stringify([reference,expectedDocumentSha,headingSection]);
+  const loaded=loadedDocument?.identity===identity ? loadedDocument : null;
+  const document=loaded?.value;
   const pinnedBlock=reference.kind==="document" && reference.block_id
     ? document?.blocks.find(block=>block.block_id===reference.block_id)
     : undefined;
@@ -47,13 +64,20 @@ export function PinnedReferencePanel({ reference, onClose, onOpenReference, expe
     selection.current++;sourceLock.current=false;setSourceBusy(false);setSourceError(null);
     let alive=true;setLoading(true);setError(null);setLoadedDocument(null);setKnowledge(null);setOriginal(null);
     async function load() {
+      if (headingSection && (!embedded || reference.kind !== "document" || reference.version !== 1 || !reference.block_id)) {
+        throw new Error("固定区段需要文档 v1 的标题引用。");
+      }
       if (reference.kind==="document") {
         const d=await coreCommand<DocumentDto>("document_version",{document_id:reference.document_id,version:reference.version});
         if(d.document_id!==reference.document_id || d.version!==reference.version) throw new Error("返回对象与固定版本引用不符。");
         if(expectedDocumentSha&&d.content_sha256!==expectedDocumentSha)throw new Error("固定版本指纹与搜索观察不一致；未替换为其他版本。");
         if(reference.block_id && !d.blocks.some(b=>b.block_id===reference.block_id)) throw new Error("此固定版本没有引用的块；未替换为当前版本。");
-        if(embedded && (reference.block_id ? d.blocks.find(b=>b.block_id===reference.block_id)?.text_projection.length ?? 0 : d.text_projection.length) > 1024 * 1024) throw new Error("内容超过单个嵌入的阅读预算，请打开固定引用阅读。");
-        if(alive)setLoadedDocument({identity,value:d});
+        const section = headingSection && reference.block_id ? fixedHeadingSection(d.blocks, reference.block_id) : undefined;
+        const length = section
+          ? section.reduce((size, block) => size + block.text_projection.length, 0)
+          : reference.block_id ? d.blocks.find(b=>b.block_id===reference.block_id)?.text_projection.length ?? 0 : d.text_projection.length;
+        if(embedded && length > 1024 * 1024) throw new Error("内容超过单个嵌入的阅读预算，请打开固定引用阅读。");
+        if(alive)setLoadedDocument({identity,value:d,section});
       } else if(reference.kind==="knowledge") {
         const k=await coreCommand<KnowledgeDto>("knowledge_get",{id:reference.knowledge_id});
         if(k.knowledge_id!==reference.knowledge_id)throw new Error("知识身份不符。");
@@ -79,7 +103,7 @@ export function PinnedReferencePanel({ reference, onClose, onOpenReference, expe
       setErrorDetail(e instanceof Error?{...e,name:e.name,message:e.message}:e);
     }}).finally(()=>{if(alive)setLoading(false);});
     return()=>{alive=false;selection.current++;};
-  },[identity,retry,embedded]);
+  },[identity,retry,embedded,headingSection]);
   async function openKnowledgeSource() {
     if(!knowledge?.source_id || !onOpenReference || sourceLock.current)return;
     const generation=selection.current,id=knowledge.source_id;sourceLock.current=true;setSourceBusy(true);setSourceError(null);
@@ -96,7 +120,9 @@ export function PinnedReferencePanel({ reference, onClose, onOpenReference, expe
     <p>{embedded ? "固定版本只读快照；仅展开一层，嵌套嵌入仍保留为引用。" : "此处只读，研究和关系草稿仍保留。"}</p>
     {loading?<p role="status">正在读取固定引用…</p>:error?<><p role="alert">{error}</p><RawReceiptButton label="引用读取错误详细信息" category="data" payload={errorDetail}/><button type="button" onClick={()=>setRetry(v=>v+1)}>重试引用</button></>:null}
     {document?<><h3>{document.title} · v{document.version}</h3>{embedded ? <details><summary>固定版本身份</summary><code>{document.document_id}</code><p>SHA：<code>{document.content_sha256}</code></p></details> : <><code>{document.document_id}</code><p>版本 SHA：<code>{document.content_sha256}</code></p></>}
-      {pinnedBlock ? <section aria-label="引用块"><h4>块 {pinnedBlock.block_id}</h4><pre ref={blockText}>{pinnedBlock.text_projection}</pre></section>:<pre>{document.text_projection}</pre>}
+      {loaded?.section ? <section aria-label="固定标题区段"><h4>{loaded.section[0].text_projection}</h4>{loaded.section.slice(1).map(block =>
+        <pre key={block.block_id}>{block.text_projection}</pre>
+      )}</section> : pinnedBlock ? <section aria-label="引用块"><h4>块 {pinnedBlock.block_id}</h4><pre ref={blockText}>{pinnedBlock.text_projection}</pre></section>:<pre>{document.text_projection}</pre>}
       {document.source_id && document.source_revision?<button type="button" disabled={!onOpenReference} onClick={()=>onOpenReference?.({kind:"source",source_id:document.source_id!,sha256:document.source_revision!})}>读取此版本的来源原件</button>:<p>此版本为独立文档，无来源原件绑定。</p>}
       {!embedded && <RawReceiptButton label={`固定文档 ${document.document_id} v${document.version}`} payload={document}/>}
     </>:null}

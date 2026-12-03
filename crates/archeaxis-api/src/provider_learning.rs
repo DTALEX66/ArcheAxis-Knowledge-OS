@@ -1,6 +1,8 @@
 //! Finite, Core-owned practice observations; no provider invocation occurs here.
 use crate::{AppState, request_actor, with_store};
-use archeaxis_domain::provider_learning::{self as learning, Activity, Cancel, Start, Submission};
+use archeaxis_domain::provider_learning::{
+    self as learning, Activity, AnswerDraftWrite, Cancel, Start, Submission,
+};
 use archeaxis_domain::{document, provider_material_grant::Snapshot, provider_question};
 use axum::{
     Json,
@@ -138,6 +140,35 @@ pub(crate) async fn cancel(
     })
     .await
 }
+pub(crate) async fn read_answer_draft(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((activity, id)): Path<(String, String)>,
+) -> Response {
+    if let Err(response) = allowed(&headers) {
+        return response;
+    }
+    with_store(state, move |conn| match learning::read_answer_draft(conn, &activity, &id) {
+        Ok(body) => Json(body).into_response(),
+        Err(error) => result(Err(error)),
+    }).await
+}
+
+pub(crate) async fn write_answer_draft(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((activity, id)): Path<(String, String)>,
+    Json(body): Json<AnswerDraftWrite>,
+) -> Response {
+    if let Err(response) = allowed(&headers) {
+        return response;
+    }
+    with_store(state, move |conn| match learning::write_answer_draft(conn, &activity, &id, &body) {
+        Ok(body) => Json(body).into_response(),
+        Err(error) => result(Err(error)),
+    }).await
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct HistoryQuery {

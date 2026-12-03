@@ -1,4 +1,8 @@
 import { userErrorMessage } from "../presentation/labels";
+import { ApiError } from "../api/client";
+import { sameValue } from "../presentation/exchangeProof";
+import { createAnswerDraftWrite, readAnswerDraft, writeAnswerDraft,
+  type AnswerDraftBasis, type AnswerDraftWrite } from "../presentation/importedCourseAnswerDraft";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
@@ -48,10 +52,14 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
   const [feedback, setFeedback] = useState<string>();
   const [phase, setPhase] = useState<"idle" | "starting" | "pending" | "submitting" | "saved" | "cancelling" | "cancelled">("idle");
   const [busy, setBusy] = useState(false), [saveMessage, setSaveMessage] = useState(""), [saveError, setSaveError] = useState("");
+  const [savedDraft, setSavedDraft] = useState({ revision: 0, values: [] as string[] });
+  const [draftRetry, setDraftRetry] = useState<AnswerDraftWrite>();
   const [history, setHistory] = useState<CourseHistoryRow[] | null>(null), [cursor, setCursor] = useState<string | null>(null);
   const attempt = useRef<CourseAttempt>(), lock = useRef(false), epoch = useRef(0), seenCursors = useRef(new Set<string>());
   const dirtyCallback = useRef(onDirtyChange); dirtyCallback.current = onDirtyChange;
-  const hasDraft = (phase === "idle" || phase === "pending") && (answer.length > 0 || selected.length > 0);
+  const values = question.type === "short_answer" ? (answer.length ? [answer] : []) : selected;
+  const hasDraft = Boolean(draftRetry) || (phase === "idle" && values.length > 0)
+    || (phase === "pending" && !sameValue(values, savedDraft.values));
   const restoreEpoch = working?.status === "ready" ? working.server?.restore_epoch : undefined;
   const attemptEpoch = attempt.current?.originRestoreEpoch;
   const staleResume = ["pending", "submitting", "cancelling"].includes(phase)
@@ -65,14 +73,15 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     lock.current = true; setBusy(true); setSaveError(""); const request = epoch.current;
     const current = () => epoch.current === request;
     try { await work(current); }
-    catch (error) { if (current()) setSaveError(error instanceof Error && /^(请先填写|短答只能|请选择有效|答案超过|这次未提交的作答属于)/.test(error.message)
+    catch (error) { if (current()) setSaveError(error instanceof Error && /^(请先填写|短答只能|请选择有效|答案超过|这次未提交的作答属于|答题草稿)/.test(error.message)
       ? error.message : "作答操作结果未确认；保留当前请求，可同请求重试或读取已保存记录。"); }
     finally { lock.current = false; if (current()) setBusy(false); }
   }
-  function activeRestoreEpoch() {
+  function activeDraftBasis(): AnswerDraftBasis | undefined {
     const view = working?.session.getSnapshot();
-    return view?.status === "ready" ? view.server?.restore_epoch : undefined;
+    return view?.status === "ready" && view.server ? view.server : undefined;
   }
+  function activeRestoreEpoch() { return activeDraftBasis()?.restore_epoch; }
   function writableAttempt() {
     const current = attempt.current;
     if (current?.originRestoreEpoch !== undefined && current.originRestoreEpoch !== activeRestoreEpoch()) {
@@ -88,12 +97,19 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     if (!stored || order === undefined || !canChooseHistory || !restoreEpoch || row.originRestoreEpoch !== restoreEpoch) return;
     await action(async current => {
       const activity = await courseActivity(stored.document, order, question);
-      const resumed = await resumeCourseAttempt(activity, row, activeRestoreEpoch() ?? "");
+      const basis = activeDraftBasis();
+      const resumed = await resumeCourseAttempt(activity, row, basis?.restore_epoch ?? "");
+      if (!current() || !basis) return;
+      const draft = await readAnswerDraft(resumed, question, basis);
       if (!current()) return;
-      if (resumed.originRestoreEpoch !== activeRestoreEpoch()) throw new Error("这次未提交的作答属于另一恢复代次，不能继续。");
+      checkDraftBasis(basis);
       attempt.current = resumed;
-      setSelected([]); setAnswer(""); setFeedback(undefined); setPhase("pending");
-      setSaveMessage("已继续原尝试；可重新填写并保存，或取消本次作答。");
+      const restored = draft.values ?? [];
+      setSavedDraft({ revision: draft.revision, values: restored });
+      setSelected(question.type === "short_answer" ? [] : restored);
+      setAnswer(question.type === "short_answer" ? restored[0] ?? "" : "");
+      setFeedback(undefined); setPhase("pending");
+      setSaveMessage(draft.values === null ? "已继续原尝试；可填写、保存草稿、提交或取消。" : "已继续原尝试并恢复已保存的答案草稿。");
     });
   }
   async function begin() {
@@ -106,8 +122,46 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
         attempt.current = newCourseAttempt(activity);
       }
       setPhase("starting"); setSaveMessage("正在开始本次作答记录…");
-      const status = await startCourseAttempt(attempt.current, current);
-      if (status) { setPhase("pending"); setSaveMessage(`已开始记录；填写后可保存，也可取消。${materialLabels[status]}`); }
+      const active = attempt.current;
+      const status = await startCourseAttempt(active, current, restore => {
+        if (working) attempt.current = { ...active, originRestoreEpoch: restore };
+      });
+      if (status) {
+        setSavedDraft({ revision: 0, values: [] });
+        setPhase("pending"); setSaveMessage(`已开始记录；可保存草稿、提交或取消。${materialLabels[status]}`);
+      }
+    });
+  }
+  function checkDraftBasis(expected: AnswerDraftBasis) {
+    const current = activeDraftBasis();
+    if (!current || current.workspace_id !== expected.workspace_id || current.restore_epoch !== expected.restore_epoch)
+      throw new Error("答题草稿所属工作区或恢复代次已变化；原输入保留。");
+  }
+  async function saveAnswerDraft() {
+    const active = writableAttempt(), basis = activeDraftBasis();
+    if (!active || !basis || phase !== "pending" || !hasDraft) return;
+    await action(async current => {
+      const request = draftRetry ?? createAnswerDraftWrite(active, question, basis, savedDraft.revision, values);
+      if (request.binding.workspace_id !== basis.workspace_id || request.binding.origin_restore_epoch !== basis.restore_epoch)
+        throw new Error("答题草稿所属工作区或恢复代次已变化；原输入保留。");
+      setDraftRetry(request);
+      let receipt;
+      try { receipt = await writeAnswerDraft(active, question, basis, request); }
+      catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 409) throw error;
+        const observed = await readAnswerDraft(active, question, basis);
+        if (!current()) return;
+        checkDraftBasis(basis);
+        if (observed.revision <= request.expected_revision) throw error;
+        setSavedDraft({ revision: observed.revision, values: observed.values ?? [] });
+        setDraftRetry(undefined);
+        throw new Error("答题草稿已在其他窗口更新；本次输入保留，请核对后再次选择保存。");
+      }
+      if (!current()) return;
+      checkDraftBasis(basis);
+      setSavedDraft({ revision: receipt.revision, values: request.values });
+      setDraftRetry(undefined);
+      setSaveMessage("答案草稿已保存；可以离开并在重开后继续原尝试。");
     });
   }
   async function submit() {
@@ -129,7 +183,10 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     await action(async current => {
       setPhase("cancelling"); setSaveMessage("正在核对取消结果…");
       await cancelCourseAttempt(active);
-      if (current()) { clearHistoryPage(); setPhase("cancelled"); setSaveMessage("本次作答已取消；未将它当作已提交结果。"); }
+      if (current()) {
+        clearHistoryPage(); setDraftRetry(undefined);
+        setPhase("cancelled"); setSaveMessage("本次作答已取消；未将它当作已提交结果。");
+      }
     });
   }
   async function loadHistory(more = false) {
@@ -152,7 +209,7 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     setFeedback(undefined);
     if (phase === "saved" || phase === "cancelled") { attempt.current = undefined; setPhase("idle"); setSaveMessage(""); }
   }
-  const inputLocked = busy || staleResume || phase === "submitting" || phase === "cancelling";
+  const inputLocked = busy || Boolean(draftRetry) || staleResume || phase === "submitting" || phase === "cancelling";
   return <fieldset><legend>{question.question}</legend>
     {question.type === "short_answer" ? <label>你的回答<textarea disabled={inputLocked} value={answer} onChange={event => { setAnswer(event.target.value); changed(); }} /></label>
       : question.options?.map(option => <label key={option.value} className="imported-course-option"><input
@@ -166,7 +223,9 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
       {phase === "idle" || phase === "saved" || phase === "cancelled" || phase === "starting" ? <button type="button" disabled={busy} onClick={() => void begin()}>
         {phase === "starting" ? "重试开始记录" : phase === "idle" && !history?.some(row => row.state === "pending") ? "开始记录本次作答" : "开始新一次作答"}</button> : null}
       {phase === "pending" || phase === "submitting" || phase === "cancelling" ? <>
-        <button type="button" disabled={busy || staleResume || (phase === "cancelling" && !attempt.current?.submission)} onClick={() => void submit()}>
+        {phase === "pending" && working ? <button type="button" disabled={busy || staleResume || !restoreEpoch || !hasDraft} onClick={() => void saveAnswerDraft()}>
+          {draftRetry ? "重试保存同一草稿" : "保存答案草稿"}</button> : null}
+        <button type="button" disabled={busy || Boolean(draftRetry) || staleResume || (phase === "cancelling" && !attempt.current?.submission)} onClick={() => void submit()}>
           {phase === "pending" ? "保存作答" : "重试保存同一作答"}</button>
         <button type="button" disabled={busy || staleResume} onClick={() => void cancel()}>{phase === "cancelling" ? "重试取消" : "取消本次"}</button>
       </> : null}

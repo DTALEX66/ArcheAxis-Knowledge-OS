@@ -94,6 +94,7 @@ impl Fixture {
             content_sha256: original["content_sha256"].as_str().unwrap().into(),
             targets,
             fragment_bindings: vec![],
+            vault_pull: None,
         };
         Self {
             _dir: dir,

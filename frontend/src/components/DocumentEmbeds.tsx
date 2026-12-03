@@ -12,7 +12,7 @@ function embedTitle(relation: RelationDto): string {
   return imported ? `嵌入：${imported[1].replace(/ \(human-selected block\)(?= \| |$)/g, "（已选定块）")}` : relation.label;
 }
 
-function EmbedPage({ relations, onOpenReference }: { relations: RelationDto[]; onOpenReference?: (reference: ObjectReferenceDto) => void }) {
+function EmbedPage({ relations, headingSections, onOpenReference }: { relations: RelationDto[]; headingSections: Set<string>; onOpenReference?: (reference: ObjectReferenceDto) => void }) {
   const [page, setPage] = useState(0);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const cards = useRef(new Map<string, HTMLElement>());
@@ -34,7 +34,7 @@ function EmbedPage({ relations, onOpenReference }: { relations: RelationDto[]; o
       </details>}
       {collapsed.has(relation.id)
         ? <button type="button" onClick={() => setCollapsed(previous => { const next = new Set(previous); next.delete(relation.id); return next; })}>展开嵌入 {embedTitle(relation)}</button>
-        : <PinnedReferencePanel embedded reference={relation.target} onOpenReference={onOpenReference} onClose={() => { setCollapsed(previous => new Set(previous).add(relation.id)); cards.current.get(relation.id)?.focus(); }}/>}
+        : <PinnedReferencePanel embedded headingSection={headingSections.has(relation.id)} reference={relation.target} onOpenReference={onOpenReference} onClose={() => { setCollapsed(previous => new Set(previous).add(relation.id)); cards.current.get(relation.id)?.focus(); }}/>}
     </article>)}
     {relations.length > PAGE_SIZE && <nav aria-label="嵌入分页">
       <button type="button" disabled={page === 0} onClick={() => setPage(value => value - 1)}>上一组嵌入</button>
@@ -46,7 +46,8 @@ function EmbedPage({ relations, onOpenReference }: { relations: RelationDto[]; o
 /** Consume the saved relation envelope, never derive a second graph from labels or
  * edited Markdown. Target readers do not mount this component recursively. */
 export function DocumentEmbeds({ editor, onOpenReference }: { editor: unknown; onOpenReference?: (reference: ObjectReferenceDto) => void }) {
-  const metadata = (editor as { attrs?: { archeaxis_relations?: unknown } } | null)?.attrs?.archeaxis_relations;
+  const attrs = (editor as { attrs?: { archeaxis_relations?: unknown; archeaxis_obsidian_heading_sections?: unknown } } | null)?.attrs;
+  const metadata = attrs?.archeaxis_relations;
   if (metadata === undefined) return null;
   let relations: RelationDto[];
   try {
@@ -57,5 +58,19 @@ export function DocumentEmbeds({ editor, onOpenReference }: { editor: unknown; o
     return <p role="alert">嵌入关系结构不可用；原文保留，未猜测目标或读取其他版本。</p>;
   }
   if (!relations.length) return null;
-  return <EmbedPage key={JSON.stringify(relations)} relations={relations} onOpenReference={onOpenReference}/>;
+  const sections = attrs?.archeaxis_obsidian_heading_sections as {schema?: unknown; targets?: Record<string, Partial<ObjectReferenceDto>>} | undefined;
+  const headingSections = new Set<string>();
+  if (sections?.schema === "archeaxis.obsidian-heading-sections/v1"
+      && sections.targets && typeof sections.targets === "object" && !Array.isArray(sections.targets)
+      && Object.keys(sections.targets).length <= 256) {
+    for (const {id, target} of relations) {
+      const proof = Object.hasOwn(sections.targets, id) ? sections.targets[id] : undefined;
+      if (/^ingest_[a-f0-9]{64}$/.test(id) && target.kind === "document" && target.version === 1 && target.block_id
+          && proof?.kind === "document" && proof.document_id === target.document_id
+          && proof.version === target.version && proof.block_id === target.block_id) {
+        headingSections.add(id);
+      }
+    }
+  }
+  return <EmbedPage key={JSON.stringify([relations, [...headingSections]])} relations={relations} headingSections={headingSections} onOpenReference={onOpenReference}/>;
 }

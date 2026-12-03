@@ -33,6 +33,9 @@ type Result<T> = std::result::Result<T, Error>;
 /// dispatch intent after rechecking both grants, the attempt and the restore
 /// epoch, `complete_observed` persists the fixed worker's exact receipt, and
 /// `abandon_unknown` records an unclear outcome without inventing a result.
+mod answer_draft;
+pub use answer_draft::{AnswerDraftWrite, read_answer_draft, write_answer_draft};
+
 pub mod grade {
     pub use crate::provider_grade::{
         AbandonedFinalization, Admission, DISPATCH_STALE_GRACE, GradeRequest, Prepared, Reconciled,
@@ -380,6 +383,9 @@ pub fn submit(
     let stored_sha = digest(&stored);
     tx.execute("UPDATE learning_provider_attempts SET state='submitted',client_event_id=?1,result_json=?2,result_sha256=?3,completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE activity_id=?4 AND attempt_id=?5 AND state='pending'",params![request.client_event_id,stored,stored_sha,activity_id,attempt_id])?;
     authorize(&tx, &a)?;
+    if a.provider.id == "openmaic" {
+        answer_draft::clear(&tx, activity_id, attempt_id)?;
+    }
     tx.commit()?;
     Ok(result_receipt(
         activity_id,
@@ -423,6 +429,7 @@ pub fn cancel(
         return Err(Error::Conflict("attempt already terminal"));
     }
     tx.execute("UPDATE learning_provider_attempts SET state='cancelled',client_cancel_id=?1,completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE activity_id=?2 AND attempt_id=?3 AND state='pending'",params![request.client_cancel_id,activity_id,attempt_id])?;
+    answer_draft::clear(&tx, activity_id, attempt_id)?;
     tx.commit()?;
     Ok(
         json!({"schema":"archeaxis.provider-learning-cancel/v1","activity_id":activity_id,"attempt_id":attempt_id,"client_cancel_id":request.client_cancel_id,"state":"cancelled","duplicate":false,"provider_stop_state":"unknown"}),

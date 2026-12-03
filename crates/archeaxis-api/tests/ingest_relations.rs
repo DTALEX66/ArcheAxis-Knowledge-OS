@@ -26,7 +26,7 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
         ),
         (
             "notes/Agent B.md",
-            "Second source. ^second\n\nUnmatched stored projection. ^forged\n\n## Replacement heading\n\n## Repeated\n\nREPEATED\n--------",
+            "Second source. ^second\n\nUnmatched stored projection. ^forged\n\n## Replacement heading\n\nInside fixed section.\n\n### Child heading\n\nInside child section.\n\n## Repeated\n\nREPEATED\n--------\n\n## Incomplete section\n\nUnprojected source body.",
         ),
     ];
     let members: Vec<_> = file_entries.iter().enumerate().map(|(i,(name,body))|
@@ -64,11 +64,12 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
             &format!("{:x}", Sha256::digest(fragment.as_bytes()))[..32]
         )
     };
-    let heading = |title: &str| {
+    let atx = |title: &str, level: u8| {
         json!({"type":"heading",
-        "attrs":{"block_id":heading_id(title),"level":2,"obsidian_heading_fragment":title},
+        "attrs":{"block_id":heading_id(title),"level":level,"obsidian_heading_fragment":title},
         "content":[{"type":"text","text":title}]})
     };
+    let heading = |title: &str| atx(title, 2);
     let mut original = Vec::new();
     let mut docs = Vec::new();
     for (i, (name, text)) in file_entries.iter().enumerate() {
@@ -87,7 +88,11 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
                 named("second", "Second source.", " ^second"),
                 named("forged", "Invented paragraph.", " ^forged"),
                 heading("Replacement heading"),
-                heading("Repeated")
+                {"type":"paragraph","content":[{"type":"text","text":"Inside fixed section."}]},
+                atx("Child heading", 3),
+                {"type":"paragraph","content":[{"type":"text","text":"Inside child section."}]},
+                heading("Repeated"),
+                heading("Incomplete section")
             ]);
         }
         let (status, doc) = call(
@@ -210,7 +215,7 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
     for (step, (body, reason, visible)) in [
         ("[[Agent B]]\n![[Agent B#^second]]\n[[Agent B#Replacement heading]]", "", vec![0, 1, 2]),
         (
-            "[[absent]]\n![[Agent B#^missing]]\n[[Agent B#Repeated]]\n![[Agent B#^forged]]\n![[Agent B#Replacement heading]]",
+            "[[absent]]\n![[Agent B#^missing]]\n[[Agent B#Repeated]]\n![[Agent B#^forged]]\n![[Agent B#Replacement heading]]\n![[Agent B#Incomplete section]]",
             "missing_target",
             vec![0, 1, 2],
         ),
@@ -330,7 +335,19 @@ async fn connected_vault_pull_replaces_only_its_wikilinks_in_one_document_versio
                 "fragment_definition_unavailable"
             );
             assert_eq!(saved["links"][3]["reason"], "fragment_target_not_projected");
-            assert_eq!(saved["links"][4]["reason"], "heading_transclusion_not_supported");
+            let section_id = saved["links"][4]["relation_id"].as_str().unwrap();
+            assert_eq!(saved["links"][4]["status"], "resolved_reference");
+            assert!(back(&graph, section_id));
+            let section = edges.iter().find(|edge| edge["id"] == section_id).unwrap();
+            assert_eq!(section["presentation"], "embed");
+            assert_eq!(section["target"], json!({"kind":"document","document_id":target_b,"version":1,"block_id":heading_id("Replacement heading")}));
+            assert_eq!(section.as_object().unwrap().len(), 5);
+            assert_eq!(saved["document"]["editor_json"]["attrs"]["archeaxis_obsidian_heading_sections"],
+                json!({"schema":"archeaxis.obsidian-heading-sections/v1","targets":{(section_id):section["target"]}}));
+            assert_eq!(saved["links"][5]["reason"], "fragment_resolution_not_supported");
+        }
+        if step == 2 {
+            assert!(saved["document"]["editor_json"]["attrs"].get("archeaxis_obsidian_heading_sections").is_none());
         }
         if step == 4 {
             assert_eq!(saved["projection_status"], reason);

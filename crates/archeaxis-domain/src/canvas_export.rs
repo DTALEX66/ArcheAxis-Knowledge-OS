@@ -768,8 +768,12 @@ fn bound_reference(revision: &str, node: &Value, relation: &Value) -> Option<Ref
 }
 
 fn markdown(snapshot: &Value) -> Option<String> {
+    literal_markdown(snapshot["editor_json"]["content"].as_array()?.iter())
+}
+
+pub(crate) fn literal_markdown<'a>(blocks: impl Iterator<Item = &'a Value>) -> Option<String> {
     let mut paragraphs = Vec::new();
-    for block in snapshot["editor_json"]["content"].as_array()? {
+    for block in blocks {
         let mut text = match block["type"].as_str()? {
             "paragraph" => String::new(),
             "heading" => {

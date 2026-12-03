@@ -58,16 +58,19 @@ function activityReceipt(value: unknown, activity: Activity) {
   materialStatus(receipt.material_status);
 }
 /** `current` stops a late response from starting another operation after unmount/reselection. */
-export async function startCourseAttempt(attempt: CourseAttempt, current: () => boolean): Promise<MaterialStatus | null> {
+export async function startCourseAttempt(attempt: CourseAttempt, current: () => boolean,
+  onOrigin?: (restoreEpoch: string) => void): Promise<MaterialStatus | null> {
   activityReceipt(await coreCommand("learning_provider_activity_create", { body: attempt.activity }), attempt.activity);
   if (!current()) return null;
   const receipt = object(await coreCommand("learning_provider_attempt_start", { activity_id: attempt.activity.activity_id,
     body: { attempt_id: attempt.attemptId } }));
   if (receipt.schema !== "archeaxis.provider-learning-attempt/v1" || receipt.activity_id !== attempt.activity.activity_id
-    || receipt.attempt_id !== attempt.attemptId || receipt.state !== "pending" || typeof receipt.origin_restore_epoch !== "string"
+    || receipt.attempt_id !== attempt.attemptId || receipt.state !== "pending" || !validToken(receipt.origin_restore_epoch)
     || typeof receipt.duplicate !== "boolean") invalid();
   const status = materialStatus(receipt.material_status);
-  return current() ? status : null;
+  if (!current()) return null;
+  onOrigin?.(receipt.origin_restore_epoch as string);
+  return status;
 }
 
 function checkedValues(question: ImportedQuestion, selected: string[]): string[] {

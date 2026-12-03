@@ -21,6 +21,63 @@ beforeEach(() => { vi.stubGlobal("crypto", webcrypto); Object.values(storage).fo
 
 const currentRestoreEpoch = "c".repeat(32);
 
+function draftReceipt(activity: Awaited<ReturnType<typeof courseActivity>>, attemptId: string,
+  draft?: { request_id: string; expected_revision: number; values: string[] }) {
+  return { schema: "archeaxis.openmaic-answer-draft/v1", activity_id: activity.activity_id, attempt_id: attemptId,
+    binding: { workspace_id: "b".repeat(32), origin_restore_epoch: currentRestoreEpoch,
+      activity_id: activity.activity_id, attempt_id: attemptId, material: activity.material, ...activity.question },
+    revision: draft ? draft.expected_revision + 1 : 0, request_id: draft?.request_id ?? null, values: draft?.values ?? null };
+}
+
+it("keeps an unconfirmed quiz answer protected, retries exactly, and restores the same input after a cold mount", async () => {
+  const first = await reopenedQuestion();
+  let draft: { request_id: string; expected_revision: number; values: string[] } | undefined;
+  const attemptId = "draft_attempt";
+  storage.call.mockImplementation(async (op, request) => {
+    expect(request.activity_id).toBe(first.activity.activity_id);
+    if (op === "learning_provider_activity_get") return {
+      schema: "archeaxis.provider-learning-history/v1", activity: first.activity, question_binding: "client_declared_unverified",
+      provider_identity: "adapter_declared_unverified", provider_result_verification: "unverified_client_report",
+      independent_mastery: "not_established", material_status: "current", next_cursor: null,
+      attempts: [{ attempt_id: attemptId, origin_restore_epoch: currentRestoreEpoch, state: "pending", result: null,
+        client_event_id: null, client_cancel_id: null, created_at: "now", completed_at: null }],
+    };
+    expect(request.attempt_id).toBe(attemptId);
+    if (op === "learning_provider_answer_draft_read") return draftReceipt(first.activity, attemptId, draft);
+    expect(op).toBe("learning_provider_answer_draft_write");
+    if (!draft) {
+      draft = structuredClone(request.body);
+      throw new Error("dropped draft acknowledgement");
+    }
+    expect(request.body).toEqual(draft);
+    return draftReceipt(first.activity, attemptId, draft);
+  });
+  await first.user.click(screen.getByRole("button", { name: "读取已保存作答" }));
+  await first.user.click(await screen.findByRole("button", { name: "继续此尝试" }));
+  await screen.findByText(/已继续原尝试；/);
+  await first.user.click(screen.getByLabelText("原件"));
+  await waitFor(() => expect(first.onDirtyChange).toHaveBeenLastCalledWith(true));
+  await first.user.click(screen.getByRole("button", { name: "保存答案草稿" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("同请求重试");
+  expect(screen.getByRole("button", { name: "保存作答" })).toBeDisabled();
+  expect(first.onDirtyChange).toHaveBeenLastCalledWith(true);
+  await first.user.click(screen.getByRole("button", { name: "重试保存同一草稿" }));
+  await screen.findByText(/答案草稿已保存/);
+  await waitFor(() => expect(first.onDirtyChange).toHaveBeenLastCalledWith(false));
+  first.mounted.unmount();
+
+  const cold = await reopenedQuestion();
+  await cold.user.click(screen.getByRole("button", { name: "读取已保存作答" }));
+  await cold.user.click(await screen.findByRole("button", { name: "继续此尝试" }));
+  await screen.findByText(/恢复已保存的答案草稿/);
+  expect(screen.getByLabelText("原件")).toBeChecked();
+  expect(cold.onDirtyChange).toHaveBeenLastCalledWith(false);
+  expect(storage.call.mock.calls.map(([op]) => op)).toEqual([
+    "learning_provider_activity_get", "learning_provider_answer_draft_read", "learning_provider_answer_draft_write",
+    "learning_provider_answer_draft_write", "learning_provider_activity_get", "learning_provider_answer_draft_read",
+  ]);
+});
+
 async function reopenedQuestion(onDirtyChange = vi.fn()) {
   const question = parseOpenMaicCourseV2(fixture13Bytes()).scenes[1].questions[0];
   const doc: DocumentDto = {
@@ -65,6 +122,7 @@ describe("saved OpenMAIC pending attempts", () => {
             ...row, state: "submitted", result: submission, client_event_id: submission.client_event_id, completed_at: "now",
           } : cancelled ? { ...row, state: "cancelled", client_cancel_id: cancelled, completed_at: "now" } : row),
       };
+      if (operation === "learning_provider_answer_draft_read") return draftReceipt(activity, request.attempt_id);
       expect(operation).toBe(`learning_provider_attempt_${action}`);
       expect(request.attempt_id).toBe("attempt_b");
       if (++writes === 1) throw new Error("lost acknowledgement");

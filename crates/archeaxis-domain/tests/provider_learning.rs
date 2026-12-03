@@ -1,4 +1,150 @@
 //! Synthetic local persistence tests; no provider, model or human trial is run.
+#[test]
+fn openmaic_answer_draft_survives_cold_retries_and_respects_terminal_and_restore_fences() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("answer-draft.sqlite");
+    let path = database.to_str().unwrap();
+    let mut c = archeaxis_store_sqlite::init_workspace(path).unwrap();
+    let ordinary_before = archeaxis_domain::ui_state::read(&mut c).unwrap();
+    let document = material(&mut c);
+    let a = activity("local_activity", &document, None);
+    learning::create(&mut c, &a).unwrap();
+    for id in ["draft", "cancelled_before_rollback", "restore"] {
+        learning::start(
+            &mut c,
+            &a.activity_id,
+            &Start {
+                attempt_id: id.into(),
+            },
+        )
+        .unwrap();
+    }
+    let absent = learning::read_answer_draft(&mut c, &a.activity_id, "draft").unwrap();
+    assert_eq!(absent["revision"], 0);
+    assert!(absent["values"].is_null());
+    let body: learning::AnswerDraftWrite = serde_json::from_value(json!({
+        "binding": absent["binding"], "expected_revision": 0,
+        "request_id": "saved_request", "values": ["未提交  \n 原始内容"],
+    }))
+    .unwrap();
+    let saved = learning::write_answer_draft(&mut c, &a.activity_id, "draft", &body).unwrap();
+    assert_eq!(saved["revision"], 1);
+    assert_eq!(saved["values"], json!(body.values));
+    assert_eq!(
+        archeaxis_domain::ui_state::read(&mut c).unwrap(),
+        ordinary_before
+    );
+    let history = learning::read(&c, &a.activity_id, None).unwrap();
+    assert!(
+        history["attempts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|attempt| attempt["state"] == "pending"
+                && attempt["result"].is_null()
+                && attempt["client_event_id"].is_null())
+    );
+    assert_eq!(
+        c.query_row("SELECT count(*) FROM learning_events", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    drop(c);
+
+    let mut c = archeaxis_store_sqlite::init_workspace(path).unwrap();
+    assert_eq!(
+        learning::read_answer_draft(&mut c, &a.activity_id, "draft").unwrap(),
+        saved
+    );
+    assert_eq!(
+        learning::write_answer_draft(&mut c, &a.activity_id, "draft", &body).unwrap(),
+        saved
+    );
+    let mut changed: learning::AnswerDraftWrite =
+        serde_json::from_value(serde_json::to_value(&body).unwrap()).unwrap();
+    changed.values = vec!["modified".into()];
+    assert!(matches!(
+        learning::write_answer_draft(&mut c, &a.activity_id, "draft", &changed),
+        Err(learning::Error::Conflict(_))
+    ));
+    changed.request_id = "different_request".into();
+    assert!(matches!(
+        learning::write_answer_draft(&mut c, &a.activity_id, "draft", &changed),
+        Err(learning::Error::Conflict(_))
+    ));
+    changed.expected_revision = 1;
+    changed.binding.question_version = "wrong_question".into();
+    assert!(matches!(
+        learning::write_answer_draft(&mut c, &a.activity_id, "draft", &changed),
+        Err(learning::Error::Conflict(_))
+    ));
+
+    assert!(matches!(
+        learning::write_answer_draft(&mut c, &a.activity_id, "restore", &body),
+        Err(learning::Error::Conflict(_))
+    ));
+    let separate = |id: &str| {
+        let mut raw = serde_json::to_value(&body).unwrap();
+        raw["binding"]["attempt_id"] = json!(id);
+        serde_json::from_value::<learning::AnswerDraftWrite>(raw).unwrap()
+    };
+    for id in ["cancelled_before_rollback", "restore"] {
+        learning::write_answer_draft(&mut c, &a.activity_id, id, &separate(id)).unwrap();
+    }
+    // The previous binary marks a terminal attempt without knowing its new companion key.
+    c.execute("UPDATE learning_provider_attempts SET state='cancelled',client_cancel_id='old_cancel',completed_at='old' WHERE attempt_id='cancelled_before_rollback'", []).unwrap();
+    assert!(matches!(
+        learning::read_answer_draft(&mut c, &a.activity_id, "cancelled_before_rollback"),
+        Err(learning::Error::Conflict(_))
+    ));
+    learning::submit(&mut c, &a.activity_id, "draft", &submission("final_event")).unwrap();
+    let retained = |c: &Connection| {
+        c.query_row(
+            "SELECT count(*) FROM workspace_meta WHERE key LIKE 'openmaic_answer_draft/v1/%'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(retained(&c), 2);
+    assert!(matches!(
+        learning::read_answer_draft(&mut c, &a.activity_id, "draft"),
+        Err(learning::Error::Conflict(_))
+    ));
+
+    let backup_file = dir.path().join("answer-draft-backup.sqlite");
+    backup::backup(&c, backup_file.to_str().unwrap()).unwrap();
+    let restored_file = dir.path().join("answer-draft-restored.sqlite");
+    let mut restored =
+        archeaxis_store_sqlite::init_workspace(restored_file.to_str().unwrap()).unwrap();
+    assert!(backup::restore_authorized(backup_file.to_str().unwrap(), &mut restored).unwrap());
+    assert_eq!(retained(&restored), 2);
+    assert!(matches!(
+        learning::read_answer_draft(&mut restored, &a.activity_id, "restore"),
+        Err(learning::Error::Conflict(_))
+    ));
+    assert!(matches!(
+        learning::write_answer_draft(
+            &mut restored,
+            &a.activity_id,
+            "restore",
+            &separate("restore")
+        ),
+        Err(learning::Error::Conflict(_))
+    ));
+    learning::cancel(
+        &mut c,
+        &a.activity_id,
+        "restore",
+        &Cancel {
+            client_cancel_id: "new_cancel".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(retained(&c), 1);
+}
+
 use archeaxis_domain::{
     backup, document,
     provider_learning::{

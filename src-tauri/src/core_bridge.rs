@@ -106,6 +106,8 @@ pub enum Operation {
     LearningProviderAttemptStart,
     LearningProviderAttemptSubmit,
     LearningProviderAttemptCancel,
+    LearningProviderAnswerDraftRead,
+    LearningProviderAnswerDraftWrite,
     CapabilitiesList,
     CapabilitySetEnabled,
     CapabilityTemplateChange,
@@ -855,6 +857,18 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             ),
             Some(body()?),
         ),
+        LearningProviderAnswerDraftRead | LearningProviderAnswerDraftWrite => {
+            let path = format!(
+                "/api/v1/learning/provider-activities/{}/attempts/{}/answer-draft",
+                id(p, "activity_id")?,
+                id(p, "attempt_id")?
+            );
+            if matches!(request.operation, LearningProviderAnswerDraftRead) {
+                ("GET", path, None)
+            } else {
+                ("PUT", path, Some(body()?))
+            }
+        }
         ConversationSessionCreate => (
             "POST",
             "/api/v1/conversation/sessions".into(),
@@ -1873,6 +1887,8 @@ fn request_byte_limit(operation: &Operation) -> usize {
         // The Core grading route accepts one bounded answer submission; this is the
         // route's own 32,768-byte body limit, not the larger import envelope.
         32_768
+    } else if matches!(operation, Operation::LearningProviderAnswerDraftWrite) {
+        24_576
     } else if matches!(operation, Operation::LearningDeeptutorTeachingFeedback) {
         // Match the Core and donor worker's 128 KiB request envelope.
         131_072

@@ -317,11 +317,18 @@ pub fn unique_fragment_definition(markdown: &str, fragment: &str, is_block: bool
 /// Returns the level of one plain top-level ATX heading. Parsed aliases of the
 /// same visible title also count against uniqueness, including rich and Setext headings.
 pub(crate) fn unique_plain_atx_heading(markdown: &str, fragment: &str) -> Option<u8> {
+    unique_plain_atx_section(markdown, fragment).map(|(level, _)| level)
+}
+
+/// Select the heading and its following source text up to the first peer or
+/// ancestor heading, including rich/Setext boundaries recognized by CommonMark.
+pub(crate) fn unique_plain_atx_section<'a>(markdown: &'a str, fragment: &str) -> Option<(u8, &'a str)> {
     use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
     struct Heading<'a> {
         level: u8,
         top_level: bool,
+        start: usize,
         source: &'a str,
         title: String,
     }
@@ -340,7 +347,8 @@ pub(crate) fn unique_plain_atx_heading(markdown: &str, fragment: &str) -> Option
     let mut depth = 0;
     let mut heading: Option<Heading<'_>> = None;
     let mut matching_headings = 0;
-    let mut level = None;
+    let mut selection = None;
+    let mut end = None;
     for (event, range) in
         Parser::new_ext(markdown, Options::ENABLE_YAML_STYLE_METADATA_BLOCKS).into_offset_iter()
     {
@@ -350,6 +358,7 @@ pub(crate) fn unique_plain_atx_heading(markdown: &str, fragment: &str) -> Option
                     heading = Some(Heading {
                         level: level as u8,
                         top_level: depth == 0,
+                        start: range.start,
                         source: markdown[range].trim_end_matches(['\r', '\n']),
                         title: String::new(),
                     });
@@ -360,6 +369,11 @@ pub(crate) fn unique_plain_atx_heading(markdown: &str, fragment: &str) -> Option
                 depth -= 1;
                 if matches!(tag, TagEnd::Heading(_)) {
                     let entry = heading.take().expect("Markdown heading start");
+                    if entry.top_level && end.is_none()
+                        && selection.is_some_and(|(level, _)| entry.level <= level)
+                    {
+                        end = Some(entry.start);
+                    }
                     if normalized_title(&entry.title) == wanted {
                         matching_headings += 1;
                         if entry.top_level
@@ -367,7 +381,7 @@ pub(crate) fn unique_plain_atx_heading(markdown: &str, fragment: &str) -> Option
                             && entry.source
                                 == format!("{} {fragment}", "#".repeat(entry.level.into()))
                         {
-                            level = Some(entry.level);
+                            selection = Some((entry.level, entry.start));
                         }
                     }
                 }
@@ -387,7 +401,11 @@ pub(crate) fn unique_plain_atx_heading(markdown: &str, fragment: &str) -> Option
             _ => {}
         }
     }
-    (matching_headings == 1).then_some(level).flatten()
+    if matching_headings != 1 {
+        return None;
+    }
+    let (level, start) = selection?;
+    Some((level, &markdown[start..end.unwrap_or(markdown.len())]))
 }
 
 /// A Markdown inline link starting at `index`, which points at `[`.

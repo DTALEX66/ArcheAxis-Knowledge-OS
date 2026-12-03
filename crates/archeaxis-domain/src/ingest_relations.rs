@@ -16,6 +16,8 @@ const RELATION_SOURCE_BYTES: usize = 256 * 1024;
 const PULL_SOURCE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_MOVED_MEMBERS: usize = 256;
 const VAULT_PATH_PROJECTION_ATTR: &str = "archeaxis_obsidian_vault_path_projection";
+const HEADING_SECTIONS_ATTR: &str = "archeaxis_obsidian_heading_sections";
+const HEADING_SECTIONS_SCHEMA: &str = "archeaxis.obsidian-heading-sections/v1";
 const VAULT_PATH_PROJECTION_SCHEMA: &str = "archeaxis.obsidian-vault-path-projection/v1";
 
 #[derive(Debug)]
@@ -697,6 +699,90 @@ fn fixed_vault_fragment(
     Ok(Ok(reference))
 }
 
+/// A rendered section must coincide with the literal source range. A missing
+/// peer heading projection, forged block body or unsupported rich content
+/// cannot make an adjacent section part of this embed.
+pub(crate) fn verified_heading_section(
+    conn: &Connection,
+    target: &Reference,
+) -> Result<bool, document::Error> {
+    let Reference::Document { document_id, version: 1, block_id: Some(block_id) } = target else {
+        return Ok(false);
+    };
+    let note = document::read_verified(conn, document_id, Some(1))?;
+    let Some(blocks) = note["editor_json"]["content"].as_array() else {
+        return Ok(false);
+    };
+    let Some(start) = blocks.iter().position(|b| b["attrs"]["block_id"] == *block_id) else {
+        return Ok(false);
+    };
+    let heading = &blocks[start];
+    let (Some(fragment), Some(level), Some(revision)) = (
+        heading["attrs"]["obsidian_heading_fragment"].as_str(),
+        heading["attrs"]["level"].as_u64().filter(|n| (1..=6).contains(n)),
+        note["source_revision"].as_str(),
+    ) else {
+        return Ok(false);
+    };
+    if heading["type"] != "heading" || *block_id != format!("vault-heading-{}", &digest(fragment.as_bytes())[..32]) {
+        return Ok(false);
+    }
+    let Ok(bytes) = archeaxis_store_sqlite::raw_objects::read_bounded(conn, revision, RELATION_SOURCE_BYTES) else {
+        return Ok(false);
+    };
+    let Some((source_level, source_section)) = std::str::from_utf8(&bytes)
+        .ok().and_then(|raw| vault::unique_plain_atx_section(raw, fragment)) else {
+        return Ok(false);
+    };
+    let following = blocks[start + 1..].iter().take_while(|b| {
+        b["type"] != "heading"
+            || b["attrs"]["level"].as_u64().is_some_and(|n| (1..=6).contains(&n) && n > level)
+    });
+    let Some(projected) = canvas_export::literal_markdown(std::iter::once(heading).chain(following)) else {
+        return Ok(false);
+    };
+    Ok(source_level as u64 == level
+        && source_section.replace("\r\n", "\n").trim_end_matches('\n')
+            == projected.replace("\r\n", "\n").trim_end_matches('\n'))
+}
+
+/// The standard fixed-block embed remains readable by older clients. Only the
+/// new presentation upgrade uses this separately versioned editor attribute.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HeadingSections {
+    schema: String,
+    targets: BTreeMap<String, Reference>,
+}
+
+pub(crate) fn heading_sections(attrs: &Value) -> Result<BTreeMap<String, Reference>, document::Error> {
+    let Some(value) = attrs.get(HEADING_SECTIONS_ATTR) else {
+        return Ok(BTreeMap::new());
+    };
+    let invalid = document::Error::Invalid("invalid Obsidian heading section provenance");
+    let sections: HeadingSections = serde_json::from_value(value.clone()).map_err(|_| invalid)?;
+    if sections.schema != HEADING_SECTIONS_SCHEMA || sections.targets.len() > 256 {
+        return Err(document::Error::Invalid("unsupported Obsidian heading section provenance"));
+    }
+    for (id, target) in &sections.targets {
+        if !id.strip_prefix("ingest_").is_some_and(|digest| digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+            || !matches!(target, Reference::Document { version: 1, block_id: Some(_), .. })
+        {
+            return Err(document::Error::Invalid("invalid fixed Obsidian heading section reference"));
+        }
+        object_reference::validate_shape(target)?;
+    }
+    Ok(sections.targets)
+}
+
+fn set_heading_sections(attrs: &mut serde_json::Map<String, Value>, targets: BTreeMap<String, Reference>) {
+    if targets.is_empty() {
+        attrs.remove(HEADING_SECTIONS_ATTR);
+    } else {
+        attrs.insert(HEADING_SECTIONS_ATTR.into(), json!(HeadingSections { schema: HEADING_SECTIONS_SCHEMA.into(), targets }));
+    }
+}
+
 fn pulled_link_label(revision: &str, link: &vault::Link, block_description: &str) -> String {
     format!(
         "Original CAS {revision} · {}{}{}{}",
@@ -719,6 +805,7 @@ fn pulled_link_label(revision: &str, link: &vault::Link, block_description: &str
 struct ProjectedVaultRelation {
     value: Value,
     original_fragment_label: Option<String>,
+    heading_section: Option<Reference>,
 }
 
 struct VaultIndex<'a> {
@@ -786,11 +873,7 @@ impl<'a> VaultIndex<'a> {
                 reports.push(report);
                 continue;
             }
-            if link.fragment.is_some() && !link.fragment_is_block && link.embed {
-                report["reason"] = json!("heading_transclusion_not_supported");
-                reports.push(report);
-                continue;
-            }
+            let heading_section = link.fragment.is_some() && !link.fragment_is_block && link.embed;
             let result = match resolve(link, self.path, &self.paths) {
                 Ok(ordinal) if visible.is_none_or(|rows| rows.contains(&ordinal)) => {
                     report["target_ordinal"] = json!(ordinal);
@@ -825,10 +908,17 @@ impl<'a> VaultIndex<'a> {
             };
             match result {
                 Ok(target) => {
+                    if heading_section && !verified_heading_section(self.conn, target)? {
+                        report["reason"] = json!("fragment_resolution_not_supported");
+                        reports.push(report);
+                        continue;
+                    }
                     let id =
                         markdown_relation_id(self.batch, self.ordinal, source, revision, index);
                     let description = if link.fragment_is_block {
                         "fixed Obsidian block"
+                    } else if heading_section {
+                        "fixed Obsidian heading section"
                     } else {
                         "fixed Obsidian heading"
                     };
@@ -848,6 +938,7 @@ impl<'a> VaultIndex<'a> {
                     report["relation_id"] = json!(id);
                     relations.push(ProjectedVaultRelation {
                         value: relation,
+                        heading_section: heading_section.then(|| target.clone()),
                         original_fragment_label: link
                             .fragment_is_block
                             .then(|| pulled_link_label(revision, link, "human-selected block")),
@@ -1023,6 +1114,7 @@ fn save_vault_pull(
         .as_array()
         .cloned()
         .unwrap_or_default();
+    let mut sections = heading_sections(old_attrs)?;
     let mut removed = 0;
     relations.retain(|stored| {
         let superseded = owned
@@ -1036,12 +1128,15 @@ fn save_vault_pull(
         &digest(input.document_id.as_bytes())[..32]
     );
     relations.retain(|stored| stored["id"] != source_relation_id);
+    sections.retain(|id, target| relations.iter().any(|stored| {
+        stored["id"] == *id && stored["presentation"] == "embed" && stored["target"] == json!(target)
+    }));
     if relations.len() < 256 {
         relations.push(json!({"id":source_relation_id,"kind":"related","label":format!("Obsidian Vault · {current_path}"),
             "target":{"kind":"source","source_id":pull.source_id,"sha256":pull.source_revision}}));
     }
     let mut added = 0;
-    for relation in projected.into_iter().map(|relation| relation.value) {
+    for ProjectedVaultRelation { value: relation, heading_section, .. } in projected {
         let reason = if relations.len() == 256 {
             Some("combined_relation_budget_exceeded")
         } else if relations
@@ -1063,12 +1158,16 @@ fn save_vault_pull(
             }
             continue;
         }
+        if let Some(target) = heading_section {
+            sections.insert(relation["id"].as_str().unwrap().to_owned(), target);
+        }
         relations.push(relation);
         added += 1;
     }
     let mut editor = pull.editor_json.clone();
     editor["attrs"]["archeaxis_relations"] =
         json!({"schema":"archeaxis.relations/v1","relations":relations});
+    set_heading_sections(editor["attrs"].as_object_mut().unwrap(), sections);
     if pull.moved_members.is_empty() {
         editor["attrs"]
             .as_object_mut()
@@ -1096,7 +1195,7 @@ fn save_vault_pull(
         "batch_id":batch,"ordinal":ordinal,"input_kind":"immutable_vault_pull_markdown","source_id":pull.source_id,
         "source_revision":pull.source_revision,"relative_path":current_path,"document":saved,"added_relations":added,
         "removed_relations":removed,"updated_relations":0,"projection_status":projection_status,"links":reports,
-        "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks_or_plain_atx_heading_jumps","heading_transclusion_not_supported","no_worker_conversion_or_knowledge_admission"]}),
+        "loss":["only_same_batch_connected_wikilinks_and_verified_named_blocks_or_plain_atx_heading_sections","unverified_heading_sections_are_unresolved","no_worker_conversion_or_knowledge_admission"]}),
     )
 }
 
@@ -1309,6 +1408,10 @@ pub fn apply(
         .as_array()
         .cloned()
         .unwrap_or_default();
+    let mut sections = heading_sections(&editor["attrs"])?;
+    sections.retain(|id, target| relations.iter().any(|stored| {
+        stored["id"] == *id && stored["presentation"] == "embed" && stored["target"] == json!(target)
+    }));
     let mut reports = Vec::new();
     let mut added = 0;
     let mut updated = 0;
@@ -1344,7 +1447,6 @@ pub fn apply(
         let automatic_heading = vault_note
             && !canvas
             && link.syntax == "wiki"
-            && !link.embed
             && link.fragment.is_some()
             && !link.fragment_is_block
             && !fragments.contains_key(&index);
@@ -1364,6 +1466,7 @@ pub fn apply(
             reports.push(report);
             continue;
         }
+        let heading_section = automatic_heading && link.embed;
         let reference = if let Some(reference) = fragments.get(&index) {
             reference.clone()
         } else if automatic_heading {
@@ -1379,7 +1482,7 @@ pub fn apply(
             match matched {
                 Ok(reference) => reference,
                 Err(reason) => {
-                    report["reason"] = json!(reason);
+                    report["reason"] = json!(if heading_section { "fragment_resolution_not_supported" } else { reason });
                     reports.push(report);
                     continue;
                 }
@@ -1401,6 +1504,11 @@ pub fn apply(
                 sha256: target.source_revision.clone(),
             }
         };
+        if heading_section && !verified_heading_section(&tx, &reference)? {
+            report["reason"] = json!("fragment_resolution_not_supported");
+            reports.push(report);
+            continue;
+        }
         let id = if let Some(node) = canvas_node {
             // A saved Canvas reader can reconstruct this key from the immutable original.
             let identity = serde_json::to_vec(&(&input.source_revision, &node.id))
@@ -1419,7 +1527,9 @@ pub fn apply(
         if !seen_ids.insert(id.clone()) {
             return Err(Error::Invalid("duplicate generated relation identity"));
         }
-        let label = if automatic_heading {
+        let label = if heading_section {
+            pulled_link_label(&input.source_revision, link, "fixed Obsidian heading section")
+        } else if automatic_heading {
             pulled_link_label(&input.source_revision, link, "fixed Obsidian heading")
         } else {
             format!(
@@ -1478,7 +1588,14 @@ pub fn apply(
                     return Err(Error::Conflict(input.expected_version));
                 }
             }
+            if heading_section && sections.get(&id) != Some(&reference) {
+                sections.insert(id.clone(), reference);
+                updated += 1;
+            }
         } else {
+            if heading_section {
+                sections.insert(id.clone(), reference);
+            }
             relations.push(relation);
             added += 1;
         }
@@ -1504,6 +1621,7 @@ pub fn apply(
             "archeaxis_relations".into(),
             json!({"schema":"archeaxis.relations/v1","relations":relations}),
         );
+        set_heading_sections(attrs, sections);
         document::save_tx(
             &tx,
             &input.document_id,

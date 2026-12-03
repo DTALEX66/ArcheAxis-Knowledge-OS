@@ -32,6 +32,48 @@ it("renders explicit saved embeds at fixed versions/blocks, without writes, nest
   expect(screen.getByRole("button", { name: "Keep typing" })).toHaveFocus();
   expect(bridge.call.mock.calls).toEqual([["document_version", { document_id: "old", version: 1 }], ["document_version", { document_id: "block", version: 1 }]]);
 });
+
+it("renders a fixed heading section with its child content up to the next peer heading", async () => {
+  const heading = (block_id: string, text_projection: string, level: number) =>
+    ({block_id, text_projection, kind:"heading", node_json:{attrs:{level}}});
+  const paragraph = (block_id: string, text_projection: string) =>
+    ({block_id, text_projection, kind:"paragraph", node_json:{}});
+  bridge.call.mockResolvedValueOnce({...doc("vault"), blocks:[
+    paragraph("before", "Outside before"),
+    heading("selected", "Fixed heading", 2),
+    paragraph("body", "Fixed body"),
+    heading("child", "Nested heading", 3),
+    paragraph("sub", "Nested body"),
+    heading("peer", "Next peer", 2),
+    paragraph("after", "Outside after"),
+  ]});
+  const embed = {...relation("vault", "selected"), id:`ingest_${"a".repeat(64)}`};
+  const saved = editor([embed]);
+  const headingSections = {
+    schema:"archeaxis.obsidian-heading-sections/v1", targets:{[embed.id]:embed.target},
+  };
+  render(<DocumentEmbeds editor={{...saved, attrs:{...saved.attrs, archeaxis_obsidian_heading_sections:headingSections}}}/>);
+  await screen.findByRole("region", {name:"固定标题区段"});
+  expect(screen.getByRole("heading", {name:"Fixed heading"})).toBeVisible();
+  expect(screen.getByText("Fixed body")).toBeVisible();
+  expect(screen.getByText("Nested heading")).toBeVisible();
+  expect(screen.getByText("Nested body")).toBeVisible();
+  for (const text of ["Outside before", "Next peer", "Outside after"]) {
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+  }
+  expect(bridge.call.mock.calls).toEqual([["document_version", {document_id:"vault", version:1}]]);
+});
+
+it("uses the existing block embed when a sidecar refers to a different fixed target", async () => {
+  const embed = {...relation("vault", "selected"), id:`ingest_${"a".repeat(64)}`};
+  const saved = editor([embed]);
+  const headingSections = {
+    schema:"archeaxis.obsidian-heading-sections/v1", targets:{[embed.id]:{...embed.target, document_id:"other"}},
+  };
+  render(<DocumentEmbeds editor={{...saved, attrs:{...saved.attrs, archeaxis_obsidian_heading_sections:headingSections}}}/>);
+  expect(await screen.findByText("Block vault")).toBeVisible();
+  expect(screen.queryByRole("region", {name:"固定标题区段"})).not.toBeInTheDocument();
+});
 it("bounds active reads and renders other embeds only on explicit pagination", async () => {
   render(<DocumentEmbeds editor={editor(["a", "b", "c", "d"].map(id => relation(id)))}/>);
   await screen.findByText("Body c"); expect(bridge.call).toHaveBeenCalledTimes(3);

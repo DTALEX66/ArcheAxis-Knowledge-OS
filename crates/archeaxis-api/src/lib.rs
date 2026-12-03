@@ -323,6 +323,12 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             "/api/v1/learning/provider-activities/:activity_id/attempts/:attempt_id/cancel",
             post(provider_learning::cancel),
         )
+        .route(
+            "/api/v1/learning/provider-activities/:activity_id/attempts/:attempt_id/answer-draft",
+            get(provider_learning::read_answer_draft)
+                .put(provider_learning::write_answer_draft)
+                .layer(axum::extract::DefaultBodyLimit::max(24_576)),
+        )
         .route("/api/v1/learning/events/:item_key", get(learning_history))
         .route("/api/v1/learning/items", get(learning_items))
         .route(

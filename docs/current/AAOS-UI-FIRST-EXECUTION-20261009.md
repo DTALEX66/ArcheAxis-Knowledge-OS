@@ -8619,4 +8619,36 @@ V3 整体仍为 `PARTIAL`。
 
 **J6。** 同一累计候选 `6b53bb65 / 2f8fb651 / 96356332` 在隔离 NVMe 程序树执行官方更新、物理冷启和回退。工作台出现用时 1.271 秒，双帧确认用时 1.334 秒。程序自然退出，回退移除 1,090 个新增成员，原程序树字节和注册表复核一致。外层执行 `LOCAL_PASS`，源码一致，子进程与外层退出码均为 0。ZIP 28,054,271 B，SHA-256 `990d2cd0728f50f391e54730a71079d1402e661fe4a08f6274ce48fbdfa595db`。[封包](../../.project-local/runs/be268a2d33/v3maicresumeup/artifacts/package.json) · [物理回执](../../.project-local/runs/be268a2d33/j6-openmaic-quiz-pending-physical-r1-1203/artifacts/lifecycle.json)，SHA-256 `38dcec4e28056b95af8e888fe9a727818db4bf40a392df0580ce8b2a8fcb9085`。
 
-V3 整体仍为 `PARTIAL`。此候选的 60 Hz 滚动及两小时空闲尚未实测。
+V3 整体仍为 `PARTIAL`。后继物理长稳、四工作区和滚动进度见[同候选补验](#v3-openmaic-resume-idle-and-x8-20261203)。
+
+<a id="v3-openmaic-resume-idle-and-x8-20261203"></a>
+
+### 2026-12-03 作答续做候选的实体长稳与四工作区冷读
+
+**J6 实体两小时。** 同一 `6b53bb65 / 2f8fb651 / 96356332` 候选在隔离 NVMe 程序树应用并运行 7,201.337 秒。121 个样本全部有效，私有工作集首样、峰值和末样分别为 144,068,608 B、149,909,504 B 和 141,651,968 B。私有工作集低于 400 MB 门槛。应用及回退退出 0，移除 1,090 个新增程序成员，原程序树、注册表和默认输入桌面保持。无受测进程残留。外层 `LOCAL_PASS`，源码一致。[实体长稳](../../.project-local/runs/be268a2d33/j6-openmaic-quiz-pending-idle-r1-1203/artifacts/lifecycle.json)，SHA-256 `cf171cda19a23a202b36939290eb1f66f392526944b21ee8cf4003139db687ff`。
+
+**X8 四工作区。** 同一累计包在断网 Windows 正式安装，资料与知识、研究、学习及 AI 读回同一恢复对象的当前版本和历史固定引用。两条旧授权仍受恢复围栏约束，任务和作业 ID 保持，模型请求为零。安装、更新、业务和回退退出 0，移除 1,090 个程序成员并保全 10 个试验文件，Sandbox 已退出。[四工作区](../../.project-local/runs/be268a2d33/x8-current-resume-four-consumers-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `e187a00f943aedefe12e4e6cf50a0d983fe96dd7487a95d4001de750cc3f7a0d`。
+
+**J6 滚动前置容量复核。** 首轮投影 2,186,597,501 B 超过 2 GiB 门槛，试验在应用更新前停止。按既有存量规则核对保留安装器、累计包、旧 Core、两小时采样与回退材料，登记实测 139,666,057,992 可读字节。全仓容量计量仍为 `PARTIAL`，674 项权限异常和 43 项布局例外沿原记录保留。未搬移或删除材料。[非删除容量复核](../../.project-local/runs/be268a2d33/j6-quiz-wheel-retention-review-1203/artifacts/retention-review.json)，SHA-256 `dcc963d9d643260e7ba639c584d48fcc3f6006b8a092d4b531ff82fa31ceb5a4`。
+
+**J6 60 Hz 滚动仍待取证。** 登记容量检查点后，第二轮因近期本机输入停在应用前。第三轮通过容量门禁并成功应用，物理屏幕读数为 59.99988 Hz，在切换桌面和发送滚轮前再次观察到 56.328 秒，未满足 60 秒输入静默窗。正式回退退出 0，原程序树和登记复核一致。未记录应用 FPS，保留前序候选独立实测。[第三轮生命周期](../../.project-local/runs/be268a2d33/j6-openmaic-quiz-pending-wheel-r3-1203/artifacts/lifecycle.json)。
+
+**J4 真实本地复测。** 同一发行候选的 Core `96356332`、随包 Worker 和 LM Studio SDK 在隔离合成档案库中实际复测选定的纠正后继 `k_8222cac3bbc24daa9a1bd6f8`。只派发一次，本地 `aaos-fast-4b` 结构化回答为 `VALID`、无截断。固定问题、格式、知识上下文及资产上下文均与预览绑定。独立冷启读回同一结果，两次 Core 正常退出 0。首次准备的探针错误引用旧 Core 路径；更正后预检通过。首次派发前模型未驻留，沿已登记 `fast-local` 配置临时加载后派发。独立真人质量和 Owner 验收未执行。[真实复测及冷读](../../.project-local/runs/be268a2d33/j4-current-explicit-successor-real-r2-1203/artifacts/j4-current-explicit-retest.json)，SHA-256 `e66622b0d756038c4468d587c89ae122f87510feacb29ff2b5d23ad9b27d891d`。
+
+<a id="v3-heading-section-and-answer-draft-20261203"></a>
+
+### 2026-12-03 固定标题区段和 OpenMAIC 答案草稿同包实装
+
+**J3／X6。** Obsidian 标题区段嵌入仍使用既有固定 v1 文档和标题块关系。新版保存与渲染核对同一关系、固定目标及原始 Markdown 区段，在下一个同级或上级标题前停止。区段不完整或标题有歧义时保留原件并报告未解析。已在 Release Core、实装 Host 及固定 WebView2 验证首次导入、改指子标题、排除相邻区段、保留固定标题跳转、独立冷读和两份笔记原样回送。上一版 Core `96356332` 在独立副本普通保存 v3→v4，关系与区段属性均保持。[Core 与旧版保存](../../.project-local/runs/be268a2d33/j3-vault-heading-sections-release-1203/artifacts/heading-sections-acceptance.json) · [实装回执](../../.project-local/runs/be268a2d33/j5-openmaic-answer-draft-wsb-r2-1203/artifacts/installed/return/obsidian-heading-section-installed.json)。
+
+**J5。** OpenMAIC 答案可单独保存为草稿，按原工作区、恢复代次、活动、尝试和题目版本绑定。已保存草稿可离开，尚未确认的输入继续受离开保护。丢失回执时重试同一请求。断网实装在原尝试恢复单选 B 和多选 A/C，再分别提交与取消，只有一次显式新建尝试。旧空白待提交行在试验库中由前序真实回执重建并继续。按正式退出后读取，草稿伴随记录数为 1、1、0，评分、练习与任务表保持一致，模型请求为零。[实装回执](../../.project-local/runs/be268a2d33/j5-openmaic-answer-draft-wsb-r2-1203/artifacts/installed/return/openmaic-answer-draft-installed.json)。
+
+**验证与同包回退。** Rust 定向 50 项，六组前端 82 项与区段嵌入定向 12 项通过。类型检查、生产前端和正式 Host、Core 构建通过。两项业务共用断网 Windows 候选 `d75bf22d / 5d687d6e / 16df5c15` 的一次安装、更新和正式回退，全部退出 0。撤去 1,090 个新程序成员，21 个试验文件字节一致，Sandbox 已退出。首次封包预检混入了与源码比较无关的字段，首次实装预检对 Host delta 动态摘要要求逐字相同，均在启动应用前停止。修正预检后，同一已封存 ZIP 完成实装。ZIP 28,097,401 B，SHA-256 `f7e36f0aa77a5edfb28cebcb77ef7ae1bc22750cc55c09bcbb387be1cc915e1b`。[封包](../../.project-local/runs/be268a2d33/v3headingdraftup-r2/artifacts/package.json) · [组合安装及回退](../../.project-local/runs/be268a2d33/j5-openmaic-answer-draft-wsb-r2-1203/artifacts/qualification.json)，SHA-256 `82af2bd63b131b626d92d92332cac5fa6656c3ef59ec70f6f299fac571ff4867`。
+
+**J3 原生对照。** 用已验回送 Vault 的独立副本，在 Obsidian 1.13.7 阅读视图实际显示固定子标题及正文，父段和相邻区段未进入结果。原链接在编辑视图跳到 `notes/atomic.md` 第 2 行，光标落在固定标题。回送文件和隔离副本哈希保持。程序正常退出，未切换输入桌面。首轮已显示正确区段，但阅读视图无法给出编辑光标位置，保留原失败。[原生回执](../../.project-local/runs/be268a2d33/j3-heading-section-native-only-r2-1203/artifacts/heading-section-obsidian-native.json)，SHA-256 `b108a8d2abe4ac0b1bcf35ef62831d8acbb72933478e0298ea15ddb2bdf631f5`。
+
+**X1 OCR。** 绑定同一累计候选的 Core `16df5c15` 与 754 个必要运行成员。同一份中英试验图只导入一次，分别执行随包 Tesseract 5.5.0 和 RapidOCR 1.4.4。核对两份作业、转换、正文／结构／损失回执及保存的固定文档版本。第三次独立 Core 冷启读回原件与两个结果，三次会话均正常退出。首轮预检使用了探针不接受的运行目录前缀，修正后只执行一次 OCR 业务试验。[OCR 回执](../../.project-local/runs/be268a2d33/x1-final-ocr-heading-draft-r1-1203/artifacts/x1-ocr-provider-switch.json)，SHA-256 `63e968d4db241b0906b42e0d7ec27affe294084242aafc1a34a304473602a336`。
+
+**J6 滚动前置复试。** 最新累计包已在隔离 NVMe 程序树正式应用并回退。应用后未取得连续 60 秒的输入静默，流程在切换桌面及发送滚轮前停止。回退退出 0，撤去 1,090 个新增成员，原程序树及注册表复核一致。容量三阶段均未触发新增复核。仍无本候选 FPS 结果。[最新实体回退](../../.project-local/runs/be268a2d33/j6-heading-draft-wheel-r1-1203/artifacts/lifecycle.json)，SHA-256 `bd5236be81845fa244c87ddabf7df02dd827b5e08b579d394f75dfefeee6c496`。
+
+V3 整体仍为 `PARTIAL`。两小时实体证据仍绑定上一候选。60 Hz 实测与独立质量验收待取证。
