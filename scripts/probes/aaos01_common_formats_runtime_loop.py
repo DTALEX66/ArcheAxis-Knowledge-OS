@@ -78,7 +78,9 @@ def validate_outputs(extension, snapshot):
     if extension == "docx":
         assert params["headers"] and params["media_files"] == 1
         assert "HEADER_OMITTED" not in text
-        assert "header" in loss["loss_note"].lower() and "inventoried" in loss["loss_note"]
+        assert "header/footer text are separate lanes" in loss["loss_note"], loss["loss_note"]
+        assert params["body_image_occurrences"] == 0, "fixture media is not placed in the document body"
+        assert not any(row["kind"] == "embedded_image" for row in params["worker_structure"])
     elif extension == "xlsx":
         assert params["sheets"] == 2 and params["formula_cells"] == 1
         assert "not" in loss["loss_note"].lower() and "calculation" in loss["loss_note"].lower()
