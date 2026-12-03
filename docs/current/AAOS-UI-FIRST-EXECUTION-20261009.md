@@ -8794,3 +8794,11 @@ V3 仍为 `PARTIAL`。本次补齐上述工程路径。H5P 的实际外部播放
 **同候选封包与断网 Windows 验收。** 候选 Host `9448a22b`、Core `e3253a98`、后端清单 `39a80dbb`。累计包 28,334,017 字节，SHA-256 `e570567618eca4b3e4f18a637bf88d61404f01ce6e032cec958e3f9773ababdd`。前序封包在复制前停于存储复核。保留原件并登记实测检查点后，前测、投影、后测均通过。首轮 Windows 预检沿用了旧的前端产物目录布局，在启动前退出。改用封包指向的正式路径与摘要后，同一次隔离安装内完成两项实际业务。EPUB 原件和转义变体逐字节可取回，冷启读到原书 22 项，点击目录定位到第 3 章第 1 段并保存引用。H5P 从正式课堂实际导入，观察数从 2 增至 3，重复选择同一文件仍为 3。安装、应用和回退均退出 0，15 个试验数据文件保持原字节，移除 1,090 个新增程序成员，Sandbox 已退出。[累计包](../../.project-local/runs/be268a2d33/epub-h5p-current-seal-r2-1203/artifacts/package.json) · [存储复核](../../.project-local/runs/be268a2d33/epub-h5p-current-retention-r1-1203/artifacts/retention-review.json) · [同包实装与回退](../../.project-local/runs/be268a2d33/epub-member-uri-installed-joint-r2-1203/artifacts/qualification.json)，SHA-256 `f1525bab49b88288f7b3020322c4aa81a269ba6687629366c8b6b331c793da9b`。
 
 本轮局部证据已覆盖以上操作，完整 V3 继续为 `PARTIAL`。本期矩阵其余证据对账、精确源码 CI、独立真人质量与 Owner 验收分别继续。
+
+<a id="v3-format-source-receipts-reconcile-20261203"></a>
+
+### 2026-12-03 本期格式原表与运行回执对账
+
+从 Owner 选定的原始任务包按归档和成员摘要读取 22 类格式。保留 13 类核心、6 类默认配套和 3 类可选。逐行读取 39 条有明确范围的样本观察，涵盖早期原生试验、精确组件回读、外部原生往返和当前安装业务。旧宿主的 18 个合成样本仍按其实际构建身份存档，覆盖其中 15 个格式族。其余本期格式族分别有 YAML／TOML／XML 路径、EPUB 转义成员、EML 历史包和 ZIP／TAR 容器的具名回执。旧 Office、ODF 中的 ODS 和 MHTML 有选择性回执，继续保留为可选范围。
+
+在封包 `9448a22b / e3253a98 / 39a80dbb` 内核实了 HTML 正例的 Core、Worker 与传输摘要、已登记 OCR 组件的 54 项成员，以及新版 EPUB 实装的宿主和清单。已有标准样本的识别回执之外，带 EXIF 6 的实际形式 JPEG 在旧 Tesseract 路线上复现了文本和位置错误。其他操作继续按具体方向和实际执行身份验收。该对账记录证据落点及层次，V3 仍为 `PARTIAL`。[22 行对账回执](../../.project-local/runs/be268a2d33/v3-format-receipt-reconciliation-r1-1203/artifacts/format-receipt-reconciliation.json)，SHA-256 `cb07f2694a2c3bca882d8080d1c73cddaaa41035b0a2284f8ea26abaf798e384` · [JPEG 方向实测反例](../../.project-local/runs/be268a2d33/jpeg-exif-ocr-red-r3-1203/artifacts/jpeg-exif-ocr-red.json)。
