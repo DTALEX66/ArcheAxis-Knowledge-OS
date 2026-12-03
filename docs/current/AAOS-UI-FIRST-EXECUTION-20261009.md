@@ -8842,3 +8842,43 @@ V3 整体仍为 `PARTIAL`。已解决固定里程碑跨工作台的实装保存�
 ### 2026-12-03 教学交接候选的 Windows 五态窗口
 
 **J6。** 封包 `f74bd49f` 的 Host `9c1ed9bd`、Core `7aba88e9` 和后端清单 `a32b605d` 在 1920×1080 Windows Sandbox 依次核对普通启动、实际拖边后的中间尺寸、最小、最大和恢复五态。实测最大横向溢出为 0。Host 和 Core 正常退出，正式安装、升级、回退均退出 0，移除 1,090 个新增程序成员，4 个试验数据文件保持。Sandbox 已关闭。长稳、滚动和读屏证据保留各自原候选身份。[五态窗口及回退](../../.project-local/runs/be268a2d33/j6-current-exact-window-pbl-r1-1203/artifacts/qualification.json)，SHA-256 `86c2c915f0e927daa7011207f6709a446a6b3f2d6f354df873a589287162c30c`。
+
+<a id="v3-interop-scoped-current-20261203"></a>
+
+### 2026-12-03 本期互通对账与 Logseq 官方回送查询
+
+**J3／X6。** 核对 Owner 绑定原表归档和 CSV 摘要，保留原 37 个行身份及去向（3 核心、5 默认、25 可选、4 未来）。为 Markdown、Obsidian、JSON Canvas、思源、Joplin、Logseq Files、Zotero 与 Anki 汇总 33 条可定位直接回执，并保留其操作方向、候选和限制。补入思源同一文档三次显式返包 A→B→A、Anki 非默认牌组预设双对照、以及下述 Logseq 实装。原表空方向按本期具名承诺判断，已观察方向只证明具名操作。[37 行逐项证据](../../.project-local/probes/j3-interop-receipt-index-1203/interop-receipt-index-final.json)，SHA-256 `708c290fd70ae3d41da62ed1cfec031cfafba00b05abaf97ca4786b65220927f`。
+
+**Logseq Files 官方回送。** 复用 AAOS 正式 Core 之前已有的 v3 隔离回送。11 项回送文件逐字节核对，属性文件从 `type:: [[book]]` 改为 `type:: periodical`，其余 10 文件不变。官方 Logseq 0.10.15 的两次独立运行实际显示，`book` 只命中对照笔记，`periodical` 只命中改过属性的目标笔记，两次查询结果一致。隔离图谱除探针查询页外保持原字节，两个进程正常退出，Sandbox 已关闭。首轮在宿主预检退出，未打开客户端。[官方客户端验收](../../.project-local/runs/be268a2d33/j3-logseq-property-native-r2-1203/artifacts/qualification.json)，SHA-256 `f53b3bedd25b96ee125542a82eac3f92b1fecd92ffb5c7cb52d98700aaa6f982`。
+
+<a id="v3-intent-role-scope-reconcile-20261203"></a>
+
+### 2026-12-03 186 意图与 22 职责证据对账
+
+对照原始两份 CSV 及已登记摘要，逐值核对 186 项及 2,604 个原字段和全部 22 职责身份。21 份本地回执按实际环境与操作绑定，给 65 项意图、19 项职责挂接了局部证据；121 项意图在本次索引中尚未取得逐项验收见证。22 个角色的正式路由注册已核，注册不替代真实操作。当前先处理已查到的两处明确缺口，UF09 的任务记录尚缺文件夹批次来源，CAP-0110:3／:4 的语义合同尚缺正式搜索消费者。原 R6 静态绑定及责任去向保留。[208 行证据索引](../../.project-local/artifacts/intent-role-scoped-audit-1203/index.json)，SHA-256 `e3dd40dca83c2387f444f5ad05d1f2c2872a4b3a579f662bea3c263ee4e823d6`。
+
+<a id="v3-task-sources-folder-20261203"></a>
+
+### 2026-12-03 任务记录定位固定文件夹批次
+
+**UF09／J1、X5。** 现有任务页的 AI 回执和原件处理继续使用原各自入口，新增文件夹批次来源。读取正式 Core 的分段批次列表，区分清单登记完成和未完成。选择时固定批次 ID、工作区和恢复代次，进入既有文件夹导入。明确读取后展示对应成员、原件及任务状态；未上传成员要求重新选择原文件夹。沿用原 Core、传输和数据契约。两项新桥接模拟覆盖准确导航及恢复代次不匹配拒绝，与既有 58 项文件夹、8 项机器回执一同通过；TypeScript 和正式前端构建通过。[68 项定向验证](../../.project-local/runs/4e1f9a31ab/folder-batch-task-journey-r2-1203/artifacts/execution.json) · [正式前端](../../.project-local/runs/ba91beb982/task-sources-frontend-r1-1203/artifacts/frontend-build.json)。
+
+候选源码 `fff1d596` 仅更换 Host `7100ba17`，Core `7aba88e9` 和后端清单 `a32b605d` 逐字节保持。累计包 28,353,662 字节，SHA-256 `601f7cf614eb9ee0e552d6ec12e89c04b2ef9999201ec970b83fc67f362c384b`。隔离官方更新与回退通过。[封包](../../.project-local/runs/be268a2d33/task-sources-host-seal-r1-1203/artifacts/package.json) · [正式封包终态](../../.project-local/runs/be268a2d33/task-sources-host-seal-r1-1203/artifacts/execution.json)。
+
+**Windows 冷启动回查。** 后继整包 `8761e07d / 7aba88e9 / a32b605d` 中，正式 Core 登记一条完整且未上传的批次和一条未登记完整的对照。独立 Host 冷启后从任务页选定目标，进入原导入页并明确读回 `pending-note.md`，界面要求重新选择文件夹。两条清单均与写入时逐值一致，没有上传正文。两个 Host 与 Core 正常退出，安装、应用、回退均退出 0，移除 1,090 个新增成员，5 个试验数据文件保持。前两轮分别在试验登记请求封装与探针 DOM 返回值出错。第三轮业务和回退均通过，外层因套用模型试验专属字段退出；保留原终态，独立按原截图、实装返回和正式回退核对后确认上述范围，未重跑。[Windows 原端回执](../../.project-local/runs/be268a2d33/task-sources-installed-r3-1203/artifacts/installed/return/task-sources-installed.json) · [范围复核](../../.project-local/runs/be268a2d33/task-sources-r3-reconcile-r1-1203/artifacts/qualification.json)，SHA-256 `a7da2afd8b9be88e5d79decfe3f30fac9dbb480d5d944a1e0175aae3e0e48696`。
+
+<a id="v3-semantic-search-consumer-20261203"></a>
+
+### 2026-12-03 正式本地语义搜索与真实模型边界
+
+**CAP-0110:3／:4，CL-04。** 在既有全局搜索添加明确的本地语义操作，只排序 Core 已接受的知识。保留文字查找、来源与固定版本阅读入口。按返回结果分别显示可用、部分可用、缺少已接受知识或本机服务不可用，打开时回查固定知识、正文、锚与来源。74 项定向及桥接测试、TypeScript、正式前端和 Host 构建通过。[定向验证](../../.project-local/runs/4e1f9a31ab/native-semantic-consumer-frontend-r1-1203/artifacts/execution.json) · [正式 Host](../../.project-local/runs/ba91beb982/semantic-consumer-host-r1-1203/artifacts/execution.json)。
+
+候选源码 `87704c09`，Host `8761e07d`、Core `7aba88e9`、后端清单 `a32b605d`，累计 ZIP 28,356,079 字节，SHA-256 `124ee0f4a9c17147da39fc12e85e36c135e0ea9c6d01f17df1b718920c2a0844`。运行后端保持原字节，正式稀疏升级与回退通过，容量前测、投影和事后测量均通过。[现行候选封包](../../.project-local/runs/be268a2d33/semantic-consumer-host-seal-r1-1203/artifacts/package.json)。
+
+**实际本机模型。** 现行 Core 与随包 Worker 实际调用本地环回嵌入模型，获得 1,024 维向量，三条合成知识按相关程度得到 `0.84061`、`0.59852`、`0.30057`，未接纳对照未进入排名，没有持久索引。实际临时加载重排模型后仍为 `PARTIAL`。Responses 的首位置 token 是 `No`，二十个候选中只有精确 `no`，没有精确 `yes`。按 Qwen 官方模板提交原始补全，该接口也未返回所需概率。系统保留已证向量排序，没有发布重排分数。临时重排实例已卸载，原嵌入保持，未改持久配置。原始实际向量运行的外层探针取错回执层级，范围复核沿用原实际响应，未增加模型调用。[真实向量回执](../../.project-local/runs/1a8ddedc34/j3-sealed-semantic-partial-proof-r1-1203/artifacts/semantic-loopback.json) · [原重排回执](../../.project-local/runs/1a8ddedc34/j3-sealed-semantic-rerank-r1-1203/artifacts/semantic-loopback.json) · [协议实测](../../.project-local/runs/1a8ddedc34/j3-reranker-protocol-r1-1203/artifacts/reranker-protocol.json) · [Qwen 模型卡](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B) · [LM Studio 原始补全接口](https://lmstudio.ai/docs/developer/openai-compat/completions)。
+
+**Windows 离线界面。** 从正式顶栏打开全局搜索，对同一自编短语明确触发一次语义和一次文字查找。语义收到正式 Core 的 `UNAVAILABLE`，界面未显示排名，文字随后返回同一固定知识。原机器任务保持，正式安装、升级、回退均退出 0，移除 1,090 个新增项目，4 个试验数据文件保持原字节，Sandbox 已退出。[Windows 实装回执](../../.project-local/runs/be268a2d33/semantic-search-installed-r1-1203/artifacts/qualification.json)，SHA-256 `63387c795b8972698cc4cc7cf83705cd31b09dc87fe0e73751d1d556a0fe2e9a`。
+
+V3 仍为 `PARTIAL`。正式任务批次与语义入口均已运行。真实重排协议、重复扫描页的页级 OCR 状态、余下意图证据、最终实体可靠性、独立真人质量及 Owner 验收待继续闭合。
+
+**J1 重复扫描页实际反例。** 正式 Core `7aba88e9` 将同一 PDF 的两个相同栅格去重为同一个来源，仍保留两个页码与不同识别作业。仅执行第 2 页的 Tesseract 后，第 1 页作业仍排队且无转换结果，第 2 页已成功。独立冷启时，现行列表却把两页都指向第 1 页作业，并带回第 2 页正文。此次只再次读取正式 API，没有重复识别。第一个探针在实际第 2 页识别后错误比较占位文字，原结果和退出码保留。[双页独立冷读反例](../../.project-local/runs/4e1f9a31ab/pdf-same-raster-readback-r2-1203/artifacts/repeated-page-ocr-readback.json)，SHA-256 `057412808b54849b7c2310dcdee033d641b4a180485229d0044b23ac6144f5e7`。
