@@ -1,6 +1,7 @@
 import type {CoreOperation, DocumentDto, IngestBatchDto, IngestBatchMemberDto, IngestRelationsApplyInput, IngestRelationsDto, IngestRelationFragmentBinding, SourceDto} from "../api/generated/core-contract";
 import {sameValue} from "./exchangeProof";
 
+export type FolderBatchSelection = { batch_id:string; workspace_id:string; restore_epoch:string };
 export type FolderMemberSelection = {batch_id:string; ordinal:number; workspace_id:string; restore_epoch:string; source_id:string; source_revision:string};
 export type RelationAttempt = {selection:FolderMemberSelection; body:IngestRelationsApplyInput; before:DocumentDto};
 export type RelationRead = <T>(operation:CoreOperation,payload:Record<string,unknown>)=>Promise<T>;

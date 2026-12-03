@@ -8,10 +8,11 @@ import {parseAiAsset,parseAssetGrant,prepareAssetPacket} from "../api/aiAssets";
 import type {AssetPacketRequest} from "../api/generated/ai-asset-contract";
 import type {ContextConsumptionDto} from "../api/generated/core-contract";
 import type {ObjectReference} from "../api/generated/research-contract";
+import type {FolderBatchSelection} from "../presentation/ingestRelations";
 import "./stitch-ai.css";
 
 /** The three formal pages retain one journey; grants are still explicit Core documents. */
-export function CanonicalControlledAiSpace({pageId,onOpenPage,onOpenReference,initialLearningItemKey}:{pageId:string;onOpenPage?:(id:string)=>void;onOpenReference?:(reference:ObjectReference)=>void;initialLearningItemKey?:string}){
+export function CanonicalControlledAiSpace({pageId,onOpenPage,onOpenReference,initialLearningItemKey,onOpenFolderBatch}:{onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;pageId:string;onOpenPage?:(id:string)=>void;onOpenReference?:(reference:ObjectReference)=>void;initialLearningItemKey?:string}){
  const [visited,setVisited]=useState(()=>new Set([pageId]));
  const [original,setOriginal]=useState<ContextConsumptionDto>();
  const [corrected,setCorrected]=useState<ContextConsumptionDto>();
@@ -39,6 +40,6 @@ export function CanonicalControlledAiSpace({pageId,onOpenPage,onOpenReference,in
    </div>
   </div>:null}
   {(visited.has("14")||pageId==="14")?<div className="stitch-ai-stage" hidden={pageId!=="14"}><div className="stitch-ai-card"><CanonicalAiJourneySpace initialConsumption={original} initialRetestConsumption={corrected} initialAssetConsumption={asset} onOpenContext={openContext} onTask={setTaskId} onOpenReceipts={id=>{setTaskId(id);onOpenPage?.("22");}}/></div><details className="stitch-ai-card"><summary>人物档案与获准记忆</summary><CharacterMemoryPanel/></details></div>:null}
-  {(visited.has("22")||pageId==="22")?<div className="stitch-ai-card" hidden={pageId!=="22"}><CanonicalMachineReceiptsSpace initialTaskId={taskId} active={pageId==="22"}/><button onClick={()=>onOpenPage?.("14")}>返回同一纠正与复测旅程</button></div>:null}
+  {(visited.has("22")||pageId==="22")?<div className="stitch-ai-card" hidden={pageId!=="22"}><CanonicalMachineReceiptsSpace initialTaskId={taskId} active={pageId==="22"} onOpenFolderBatch={onOpenFolderBatch}/><button onClick={()=>onOpenPage?.("14")}>返回同一纠正与复测旅程</button></div>:null}
  </section>;
 }

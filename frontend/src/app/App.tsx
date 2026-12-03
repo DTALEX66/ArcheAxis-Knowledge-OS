@@ -16,6 +16,7 @@ import { useAaosTheme } from "../design-system/ThemeProvider";
 import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT } from "../design-system/theme";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import type { ObjectReference } from "../api/generated/research-contract";
+import type { FolderBatchSelection } from "../presentation/ingestRelations";
 import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
 import { findUiPage, uiEntryForPage, UI_PAGES } from "../presentation/uiPages";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -155,6 +156,9 @@ function AppBody() {
   const restoringRef = useRef(false);
   const [restoreNotice, setRestoreNotice] = useState<{confirmed:boolean;message:string}|null>(null);
   const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
+  const [folderBatch, setFolderBatch] = useState<{selection:FolderBatchSelection;workspaceEpoch:number}>();
+  useEffect(()=>{if(uiPageId!=="16")setFolderBatch(undefined);},[uiPageId]);
+  const requestedBatch=folderBatch?.workspaceEpoch===workspaceEpoch?folderBatch.selection:undefined;
   const researchReference = uiPageId === "05" && contentEntered;
   const showResearchPreview = researchReference && !inspectorOpen;
   const referenceOpen = showResearchPreview ? researchPreviewOpen : inspectorOpen;
@@ -345,6 +349,9 @@ function AppBody() {
   const openPracticePreparation = useCallback((preparation: PblPracticeSnapshot) => {
     if (openPage("08")) setInitialPracticePreparation(preparation);
   }, [openPage]);
+  const openFolderBatch = useCallback((selection:FolderBatchSelection) => {
+    if(openPage("16"))setFolderBatch({selection,workspaceEpoch});
+  }, [openPage,workspaceEpoch]);
   const activateDockView = useCallback((target:DockNavigationTarget) => {
     if(restoringRef.current||recoveryBarrier.current||composing.current)return false;
     const page=findUiPage(target.uiPageId??"");if(!page)return false;
@@ -948,7 +955,7 @@ function AppBody() {
 
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
-          {contentEntered?(desktop?<DockWorkspace activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):<p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+          {contentEntered?(desktop?<DockWorkspace activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):<p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
         {referenceVisible && <div className="fusion-reference"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); closeReference(); } }}>
