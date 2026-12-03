@@ -8735,3 +8735,7 @@ V3 整体仍为 `PARTIAL`。下一物理共同生命周期需覆盖冷启动、�
 
 - 正式新版 Host `89c95ffe…` 接入 Core `77aaad77…` 后，在隔离运行树用 `qwen2.5-vl-7b-instruct` 从课堂发起两次明确操作。大纲与图表均保存并按资料、大纲、请求和模型提示词摘要核对，两次模型均返回 HTTP 200，见 `.project-local/runs/be268a2d33/j5-openmaic-native-real-r3-1203/artifacts/openmaic-native-real-generation.json`。同次更新和回退成功，安装原始 17,879 项逐字节恢复。真实图表的两条边带有空字符串标签，旧阅读器拒绝预览，故该运行总结果为 FAIL。
 - 读取端把这类 SVG JSON 的空可选边标签按缺省处理。新回归用例在修复前复现预览缺失，修复后与三类相关图表用例均通过。生产前端类型检查与构建通过。新版实装可见预览与冷启将复用原两次模型生成的固定候选。
+
+- 修复后的候选为 `v3maicgraphup-r2`，正式 Host `2e31d2a8…`、Core `77aaad77…`、清单 `058ae693…`。真实模型所生成的同一图表在两个独立正式桌面进程中读回并完整展开，显示 3 节点、2 连线，两个启动共零模型请求，原 R3 数据库及旁车文件保持原摘要。隔离程序正式更新与回退均通过，17,879 个原始成员逐字节相同。见 `.project-local/runs/be268a2d33/j5-openmaic-native-real-cold-r1-1203/artifacts/openmaic-generated-diagram-cold.json`（SHA-256 `6ba46db779dd63a6d68c9bef8a594430eed6c5067ada2db3629468dae5285aa5`）与同目录 `installed-program-qualification.json`。前驱 R3 的原始预览失败及两次真实 HTTP 200 均保留。
+- 同候选的 Windows Sandbox NVDA 单项复验通过。原生 Tab、Shift+Tab、Tab 让焦点从正文区进入、离开并返回同一表格按钮，Windows 前台进程与 WebView 的可信事件一致，保留朗读和静音证据。安装、更新、回退退出码均为 0，1,891 个测试文件保持一致，1,090 个新增成员已移除，Sandbox 已退出。见 `.project-local/runs/be268a2d33/j3-rich-nvda-retry-wsb-r4-1203/artifacts/qualification.json`（SHA-256 `5c38f49f5a1764d7fcc955835c06ba6643b3b9441ee7c60beefafe77148dfe28`）。窗口五态与 Vault 富文本沿用其各自已通过的实装记录。
+- 正式封包的首次投影在复制前触发 2 GiB 保留审查。非删除复核独立核对了 R3 回退、原始安装器、保留归档、两次模型回执和后继 Host/Core。新检查点启用后，重试的实际前置、投影和事后测量均通过。完整 V3 仍为 PARTIAL，实体长稳及 Owner 独立验收待闭合。
