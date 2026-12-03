@@ -8770,3 +8770,15 @@ V3 仍为 `PARTIAL`。两小时长稳与读屏保留各自实测候选的身份�
 **累计更新包。** 后继只替换已核的 Office Worker，Host 和 Core 逐字节沿用，后端清单更新为 `b89b9ec0`。正式稀疏更新及回退退出 0，核对 1,111 个目标成员。首次封包在复制前因存储投影触发复核，按实测记录新保留检查点后，第二次的前测、投影及后测均通过，保留旧文件和回退证据。包 SHA-256 `b1510313f8849215328393f7e413df850523b0464738b7397ceff62e060f2eef`。[后继封包](../../.project-local/runs/be268a2d33/stable-pptx-notes-seal-r2-1203/artifacts/package.json) · [未删除复核](../../.project-local/runs/be268a2d33/stable-pptx-notes-retention-r1-1203/artifacts/retention-review.json)。
 
 **PPTX Windows 实装。** 候选 `99c650bf / e3253a98 / b89b9ec0` 由正式界面对两份独立夹具执行转换。正常件原备注定位为第 2 页，变体仍显示幻灯正文定位和缺少备注正文的提示。独立 Host 冷启读回实际预览和逐字节原件，零模型派发。隔离安装、更新及回退均退出 0，移除 1,090 个新增程序成员，6 个试验文件逐字节保持。[断网 Windows 验收](../../.project-local/runs/be268a2d33/pptx-notes-installed-r1-1203/artifacts/qualification.json)，SHA-256 `0efd3f6853fe9c78cd887c69e46175d0c92e0e51cfd078830179428c9b4618f2`。
+
+<a id="v3-h5p-desktop-continuation-20261203"></a>
+
+### 2026-12-03 H5P 正式课堂续做配置
+
+**J5／X3、X7。** 在既有课堂外部课程入口，从教学历史读取已保存的 H5P 外部观察。选择相同的原 `.h5p` 后，按保全的原件摘要、固定知识和参数来源、题目身份、捕获字节及撤回状态核对，再下载 `h5p-standalone 3.8.2` 的续做选项。沿用教学记录及原件通道。该入口提供外部播放器接手的配置。H5P 观察仍为 `not_scored`，界面未新增课件播放、事件写入、评分或观察导入。冻结的 Berries 原件和两条真实历史观察通过只读回放，生成与既有外部播放器实测匹配的配置。React 定向 21 项、TypeScript 和生产前端构建通过。[既有外部播放器恢复后实际提交](../../.project-local/runs/be268a2d33/h5p-installed-resume-check-r2-1130/artifacts/h5p-installed-resume-check.json) · [生产前端构建](../../.project-local/runs/ba91beb982/h5p-continuation-frontend-r1-1203/artifacts/frontend-build.json)。
+
+**封包。** Host `a21a6b99` 嵌入新的课堂入口，沿用 Office Worker、Core `e3253a98` 和后端清单 `b89b9ec0`。累计包 28,158,155 字节，SHA-256 `73fd30c7ef8197e8e238dafb6973abf63c471b570c217f8dc5d46ec1e1e7a9c6`，正式稀疏更新及回退退出 0。容量前测、投影和事后测量均通过。[封包](../../.project-local/runs/be268a2d33/h5p-continuation-seal-r1-1203/artifacts/package.json)。
+
+**Windows 断网实装。** 从正式课堂入口读取两条历史观察，选择固定 Berries 课件实际下载 646 字节续做配置。完整配置与原播放器实测见证一致，SHA-256 `1ee04d84523fde7f62f3ef9ce883e615bc143c43b893acf7147772c758ddbb57`。13 张业务表的摘要保持，播放器、模型和远端调用为零。Host 和 Core 正常退出，安装、应用、回退均退出 0，移除 1,090 个新增程序成员，9 个隔离试验文件逐字节一致。[断网实装及回退](../../.project-local/runs/be268a2d33/j5-h5p-continuation-wsb-r1-1203/artifacts/qualification.json)，SHA-256 `22d9c9c7ac56042ae708cf43e58b46fdde4f1d018c0d2bd79f16502e2dbde9b6`。
+
+V3 仍为 `PARTIAL`。本次补齐上述工程路径。H5P 的实际外部播放器行为按其既有回执记账，正式课堂的外部配置交接按本次实装记账。本期全矩阵对账、独立真人评价和 Owner 验收继续单独记账。
