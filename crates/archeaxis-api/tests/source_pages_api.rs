@@ -6,6 +6,7 @@
 //! suite; this surface test pins what the endpoint reports, including a page nobody has read.
 
 use archeaxis_api::app;
+use archeaxis_application::jobs;
 use archeaxis_domain::source::{self, ImportOutcome, OriginInfo};
 use archeaxis_store_sqlite::init_workspace;
 use axum::{
@@ -51,6 +52,17 @@ fn page_of(conn: &mut rusqlite::Connection, pdf: &str, page: u32, body: &[u8]) -
     }
 }
 
+fn complete_ocr(conn: &mut rusqlite::Connection, job: &str, source_id: &str, text: &str) {
+    let transform =
+        source::record_transform(conn, source_id, "python-worker-ocr", text, Some("none"))
+            .unwrap();
+    conn.execute(
+        "UPDATE jobs SET state = 'succeeded', transform_id = ?1 WHERE job_id = ?2",
+        rusqlite::params![transform, job],
+    )
+    .unwrap();
+}
+
 #[tokio::test]
 async fn a_pdfs_pages_are_listed_with_the_text_read_from_each() {
     let dir = tempfile::tempdir().unwrap();
@@ -64,16 +76,12 @@ async fn a_pdfs_pages_are_listed_with_the_text_read_from_each() {
             ImportOutcome::Imported { source_id, .. } => source_id,
             ImportOutcome::Duplicate { source_id, .. } => source_id,
         };
-        page_of(&mut conn, &pdf_id, 1, b"page one bytes");
+        let unread = page_of(&mut conn, &pdf_id, 1, b"page one bytes");
         let read = page_of(&mut conn, &pdf_id, 2, b"page two bytes");
-        source::record_transform(
-            &mut conn,
-            &read,
-            "python-worker-ocr",
-            "scanned page 6371",
-            Some("none"),
-        )
-        .unwrap();
+        jobs::enqueue(&mut conn, "original-pdf", "pdf", &pdf_id).unwrap();
+        jobs::enqueue(&mut conn, "original-pdf-page-1", "image", &unread).unwrap();
+        jobs::enqueue(&mut conn, "original-pdf-page-2", "image", &read).unwrap();
+        complete_ocr(&mut conn, "original-pdf-page-2", &read, "scanned page 6371");
         pdf_id
     };
 
@@ -107,6 +115,54 @@ async fn a_pdfs_pages_are_listed_with_the_text_read_from_each() {
     let note = payload["note"].as_str().unwrap();
     assert!(note.contains("chains nothing"), "{note}");
     assert!(note.contains("not that the reading is correct"), "{note}");
+}
+
+#[tokio::test]
+async fn equal_page_rasters_keep_separate_ocr_jobs_and_text_after_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("api.sqlite");
+    let (pdf_id, raster_id) = {
+        let mut conn = init_workspace(db.to_str().unwrap()).unwrap();
+        let ImportOutcome::Imported { source_id: pdf, .. } =
+            source::import_source(&mut conn, b"%PDF-1.4 scans", "repeated.pdf", None).unwrap()
+        else {
+            panic!("new workspace should import its PDF");
+        };
+        let raster = page_of(&mut conn, &pdf, 1, b"equal page pixels");
+        assert_eq!(page_of(&mut conn, &pdf, 2, b"equal page pixels"), raster);
+        assert_eq!(page_of(&mut conn, &pdf, 3, b"equal page pixels"), raster);
+        jobs::enqueue(&mut conn, "other-image", "image", &raster).unwrap();
+        complete_ocr(&mut conn, "other-image", &raster, "unrelated image job");
+        jobs::enqueue(&mut conn, "repeat-pdf", "pdf", &pdf).unwrap();
+        jobs::enqueue(&mut conn, "repeat-pdf-page-1", "image", &raster).unwrap();
+        jobs::enqueue(&mut conn, "repeat-pdf-page-2", "image", &raster).unwrap();
+        complete_ocr(&mut conn, "repeat-pdf-page-2", &raster, "only page two");
+        jobs::enqueue(&mut conn, "unrendered-pdf", "pdf", &pdf).unwrap();
+        (pdf, raster)
+    };
+
+    let router = app(db.to_str().unwrap()).unwrap();
+    let (status, payload) = get(&router, &format!("/api/v1/sources/{pdf_id}/pages")).await;
+    assert_eq!(status, StatusCode::OK, "{payload}");
+    assert_eq!(payload["page_count"], 3);
+    assert_eq!(payload["recognised_count"], 1);
+    let pages = payload["pages"].as_array().unwrap();
+    assert_eq!(pages[0]["job_id"], "repeat-pdf-page-1");
+    assert_eq!(pages[0]["recognised"], false);
+    assert_eq!(pages[0]["text"], Value::Null);
+    assert_eq!(pages[1]["job_id"], "repeat-pdf-page-2");
+    assert_eq!(pages[1]["recognised"], true);
+    assert_eq!(pages[1]["text"], "only page two");
+    assert_eq!(pages[2]["job_id"], Value::Null);
+    assert_eq!(pages[2]["recognised"], false);
+    assert_eq!(pages[2]["text"], Value::Null);
+    for (index, page) in pages.iter().enumerate() {
+        let ordinal = index + 1;
+        assert_eq!(page["source_id"], raster_id);
+        assert_eq!(page["sha256"], pages[0]["sha256"]);
+        assert_eq!(page["origin_ref"], format!("{pdf_id}#page-{ordinal}"));
+        assert_eq!(page["original_name"], format!("scan-page-{ordinal}.png"));
+    }
 }
 
 #[tokio::test]
