@@ -16,6 +16,8 @@ pub(super) enum Reason {
     PostcheckUnavailable,
     AssetAuthorizationChanged,
     AssetPacketChanged,
+    RelationProposalSourceChanged,
+    RelationProposalOutputRejected,
 }
 impl Reason {
     fn code(self) -> &'static str {
@@ -26,6 +28,8 @@ impl Reason {
             Self::PostcheckUnavailable => "POSTCHECK_UNAVAILABLE",
             Self::AssetAuthorizationChanged => "ASSET_AUTHORIZATION_CHANGED",
             Self::AssetPacketChanged => "ASSET_PACKET_CHANGED",
+            Self::RelationProposalSourceChanged => "RELATION_PROPOSAL_SOURCE_CHANGED",
+            Self::RelationProposalOutputRejected => "RELATION_PROPOSAL_OUTPUT_REJECTED",
         }
     }
 }

@@ -399,8 +399,22 @@ fn frozen_asset_request(
 
 pub(super) async fn machine_answer(
     State(runtime): State<Runtime>,
+    headers: HeaderMap,
     Json(mut body): Json<MachineAnswerBody>,
 ) -> Response {
+    use archeaxis_domain::relation_proposal;
+
+    if body.relation_proposal.is_some() {
+        if crate::request_actor(&headers) != Ok("human") || body.context_grant.is_none() {
+            return (StatusCode::FORBIDDEN, "relation proposal needs an explicit human preview and knowledge grant").into_response();
+        }
+        if body.client_request_id.is_none() || body.asset_context_grant.is_some()
+            || body.question != relation_proposal::QUESTION || body.response_format.is_some()
+        {
+            return (StatusCode::UNPROCESSABLE_ENTITY, "relation proposal requires its fixed bounded request").into_response();
+        }
+        body.response_format = Some(relation_proposal::format());
+    }
     body.response_format =
         match archeaxis_domain::response_format::optional(body.response_format.as_ref()) {
             Ok(format) => format,
@@ -508,11 +522,17 @@ pub(super) async fn machine_answer(
     if let Some(model) = &body.model {
         base_request["model"] = json!(model);
     }
+    if let Some(proposal) = &body.relation_proposal {
+        base_request["relation_proposal"] = json!(proposal);
+        base_request["relation_proposal_prompt_sha256"] =
+            withheld::digest(relation_proposal::WORKER_QUESTION).into();
+    }
     if let Some(asset) = &body.asset_context_grant {
         base_request["asset_context_grant"] = json!(asset);
         base_request["asset_client_request_id"] = json!(body.client_request_id);
     }
     let selected_configuration = body.model_configuration.clone();
+    let proposal = body.relation_proposal.clone();
     let frozen_input = admission_request_sha256.clone();
     let prepared = runtime.executor.store().submit_wait(move |conn: &mut rusqlite::Connection|
         -> Result<(String,Value,Option<Value>,String),(StatusCode,String)> {
@@ -540,7 +560,16 @@ pub(super) async fn machine_answer(
             request["asset_context"]=asset_proof(packet);
             request["knowledge_context_sha256"]=answer_context_digest(&text).into();
         }
-        let text=merged_asset_context(&text,packet.as_ref())?;
+        let text=if let Some(proposal)=&proposal {
+            let bound = relation_proposal::context(conn,proposal,&wanted,&text)
+                .map_err(|_| (StatusCode::CONFLICT,"RELATION_PROPOSAL_SOURCE_CHANGED_OR_UNAVAILABLE".into()))?;
+            if bound.len() > 128_000 {
+                return Err((StatusCode::UNPROCESSABLE_ENTITY,"combined relation proposal context exceeds supported bounds".into()));
+            }
+            bound
+        } else {
+            merged_asset_context(&text,packet.as_ref())?
+        };
         request["context_sha256"] = answer_context_digest(&text).into();
         frozen_asset_request(conn,asset_grant.as_ref(),&request)?;
         let execution_id = match candidate_id.as_ref() {
@@ -569,10 +598,26 @@ pub(super) async fn machine_answer(
     }
     let claim_id = execution_id.clone();
     let claim_request = request.clone();
+    let claim_proposal = body.relation_proposal.clone();
+    let claim_knowledge = body.knowledge_id.clone();
+    let claim_grant = body.context_grant.clone();
     match runtime
         .executor
         .store()
         .submit_wait(move |conn: &mut rusqlite::Connection| {
+            if let Some(proposal) = &claim_proposal {
+                let refusal = || rusqlite::Error::InvalidParameterName(
+                    "relation source or authorization changed; inference not started".into(),
+                );
+                consume_grant(conn, claim_grant.as_ref(), Operation::Answer, &claim_knowledge)
+                    .map_err(|_| refusal())?;
+                let target = context(conn, &claim_knowledge)?.ok_or_else(refusal)?;
+                let material = relation_proposal::context(conn, proposal, &claim_knowledge, &target)
+                    .map_err(|_| refusal())?;
+                if claim_request["context_sha256"] != answer_context_digest(&material) {
+                    return Err(refusal());
+                }
+            }
             super::execution_claim::admit(conn, &claim_id, &claim_request)
         })
         .await
@@ -604,7 +649,11 @@ pub(super) async fn machine_answer(
                     .executor
                     .machine_answer_with_format_detailed(
                         text,
-                        body.question.clone(),
+                        if body.relation_proposal.is_some() {
+                            relation_proposal::WORKER_QUESTION.into()
+                        } else {
+                            body.question.clone()
+                        },
                         effective_tokens,
                         std::time::Duration::from_secs(effective_timeout),
                         request
@@ -703,8 +752,15 @@ pub(super) async fn machine_answer(
             if request["knowledge_context_sha256"]!=answer_context_digest(&current_text) {return Ok(rejected(conn,Reason::KnowledgeBodyChanged));}
             if request["asset_context"]!=asset_proof(packet) {return Ok(rejected(conn,Reason::AssetPacketChanged));}
         }
-        let combined=match merged_asset_context(&current_text,packet.as_ref()) {
-            Ok(text)=>text,Err(_)=>return Ok(rejected(conn,Reason::AssetPacketChanged)),
+        let combined=if let Some(proposal)=&body.relation_proposal {
+            match relation_proposal::context(conn,proposal,&body.knowledge_id,&current_text) {
+                Ok(text) => text,
+                Err(_) => return Ok(rejected(conn,Reason::RelationProposalSourceChanged)),
+            }
+        } else {
+            match merged_asset_context(&current_text,packet.as_ref()) {
+                Ok(text)=>text,Err(_)=>return Ok(rejected(conn,Reason::AssetPacketChanged)),
+            }
         };
         if request["context_sha256"] != answer_context_digest(&combined) {return Ok(rejected(conn,Reason::KnowledgeBodyChanged));}
         if let Some(cached) = cached_answer(conn,stable_id.as_deref(),&request)? { return Ok(cached); }
@@ -712,7 +768,7 @@ pub(super) async fn machine_answer(
             Some(id) => id,
             None => id(conn,"answer_").map_err(|_|(StatusCode::INTERNAL_SERVER_ERROR,"answer identity unavailable".into()))?,
         };
-        let doc = json!({
+        let mut doc = json!({
             "schema":"archeaxis.machine-answer/v1","answer_id":answer_id,
             "knowledge_id":body.knowledge_id,"question":body.question,"answer":answer,
             "context_authorization":context_authorization,"request":request,
@@ -720,6 +776,13 @@ pub(super) async fn machine_answer(
             "authority":"candidate",
             "note":"model output awaiting human review; it is not accepted knowledge and nothing was promoted"
         });
+        if let Some(proposal) = &body.relation_proposal {
+            let receipt = match relation_proposal::capture(&answer_id, &body.knowledge_id, proposal, &answer) {
+                Ok(receipt) => receipt,
+                Err(_) => return Ok(rejected(conn,Reason::RelationProposalOutputRejected)),
+            };
+            doc["relation_proposal"] = receipt;
+        }
         save(conn,&answer_id,"runtime.answer",&doc,"unmeasured",None,None)
             .map_err(|_|(StatusCode::INTERNAL_SERVER_ERROR,"machine answer registration failed".into()))?;
         Ok(doc)
