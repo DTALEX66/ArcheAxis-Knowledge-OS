@@ -8755,3 +8755,6 @@ V3 整体仍为 `PARTIAL`。下一物理共同生命周期需覆盖冷启动、�
 断网 Windows 实装使用之前真实生成的课件。热端持久记录原请求，独立桌面重启后从界面显式读取，命中同 ID、同 v1 和同摘要。点击前未查询，冷端零生成派发，明确读回后清除该笔待恢复记录。两个 Host 正常退出并停止各自 Core。安装、更新、回退均退出 0，移除 1,090 个新增程序成员，4 个试验文件逐字节一致。原真实生成数据未经修改。[最新版断网实装及回退](../../.project-local/runs/be268a2d33/native-x5-only-stable-installed-r1-1203/artifacts/qualification.json)，SHA-256 `73bf2607f359cedbb193049266fa532712d7767af80a3ccab6c069efce52168a`。
 
 V3 仍为 `PARTIAL`。两小时长稳与读屏保留各自实测候选的身份。独立真人质量、Owner 验收和本期余下矩阵证据仍须单独记账。
+
+
+**J3／X6 Anki 非默认牌组预设。** 使用冻结的 Anki 26.09.4，从同一隔离牌组导出两份 APKG，只切换是否携带牌组预设。两份原件经封存 Core `e3253a98` 保存并独立重启回送，字节分别完全一致。用两个独立的 Anki 目标库导入并重开，携带预设的一组实际生效为新卡每天 7 张、复习每天 39 张，另一组为默认 20／200。卡片 ID、字段和已保存的调度历史保持，无关目标牌组与预设保持。零新增复习、零模型派发。此回执覆盖原包往返和 Anki 生效，AAOS 的投影范围为原件与牌组目录。[双对照冷启动回执](../../.project-local/runs/be268a2d33/j3-anki-deck-preset-r1-1203/artifacts/anki-deck-preset-roundtrip.json)，SHA-256 `a6b2b082044703c1fa0fc0fd2124b0ee4ffedf7532b03c0a9f2b7bbc0dda8af2`。
