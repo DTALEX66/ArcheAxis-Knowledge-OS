@@ -54,8 +54,7 @@ fn page_of(conn: &mut rusqlite::Connection, pdf: &str, page: u32, body: &[u8]) -
 
 fn complete_ocr(conn: &mut rusqlite::Connection, job: &str, source_id: &str, text: &str) {
     let transform =
-        source::record_transform(conn, source_id, "python-worker-ocr", text, Some("none"))
-            .unwrap();
+        source::record_transform(conn, source_id, "python-worker-ocr", text, Some("none")).unwrap();
     conn.execute(
         "UPDATE jobs SET state = 'succeeded', transform_id = ?1 WHERE job_id = ?2",
         rusqlite::params![transform, job],

@@ -112,10 +112,16 @@ print(json.dumps({'answer':'{"kind":"supports","label":"Same explicit basis"}','
             {"type":"paragraph","content":[{"type":"text","text":"SYNTHETIC exact fixed document"}]}
         ]}
     })).await;
-    assert_eq!(status,201,"{source}");
-    let (status, grant) = call(&router, "POST", "/api/v1/documents", "human",
-        json!({"title":"Grant","editor_json":editor(&target,"granted")})).await;
-    assert_eq!(status,201,"{grant}");
+    assert_eq!(status, 201, "{source}");
+    let (status, grant) = call(
+        &router,
+        "POST",
+        "/api/v1/documents",
+        "human",
+        json!({"title":"Grant","editor_json":editor(&target,"granted")}),
+    )
+    .await;
+    assert_eq!(status, 201, "{grant}");
     let request = json!({
         "client_request_id":"fixed-relation-proposal","knowledge_id":target,
         "question":relation_proposal::QUESTION,"context_grant":consumption(&grant),
@@ -125,48 +131,110 @@ print(json.dumps({'answer':'{"kind":"supports","label":"Same explicit basis"}','
     });
     let mut mismatch = request.clone();
     mismatch["relation_proposal"]["source_text_sha256"] = json!("0".repeat(64));
-    assert_eq!(call(&router,"POST","/api/v1/machine/answers","human",mismatch).await.0,409);
-    assert_eq!(call(&router,"POST","/api/v1/machine/answers","machine",request.clone()).await.0,403);
+    assert_eq!(
+        call(
+            &router,
+            "POST",
+            "/api/v1/machine/answers",
+            "human",
+            mismatch
+        )
+        .await
+        .0,
+        409
+    );
+    assert_eq!(
+        call(
+            &router,
+            "POST",
+            "/api/v1/machine/answers",
+            "machine",
+            request.clone()
+        )
+        .await
+        .0,
+        403
+    );
     assert!(!dir.path().join("answer.count").exists());
-    let (status, candidate) = call(&router,"POST","/api/v1/machine/answers","human",request.clone()).await;
-    assert_eq!(status,200,"{candidate}");
-    let proposal=&candidate["relation_proposal"];
-    assert_eq!(proposal["schema"],"archeaxis.relation-proposal/v1");
-    assert_eq!(proposal["source"],request["relation_proposal"]["source"]);
-    assert_eq!(proposal["suggestion"],json!({"kind":"supports","label":"Same explicit basis"}));
-    assert_eq!(proposal["model"],"synthetic/local");
-    let (status, replay) = call(&router,"POST","/api/v1/machine/answers","human",request).await;
-    assert_eq!((status,replay),(200,candidate.clone()));
-    assert_eq!(std::fs::read_to_string(dir.path().join("answer.count")).unwrap(),"1");
+    let (status, candidate) = call(
+        &router,
+        "POST",
+        "/api/v1/machine/answers",
+        "human",
+        request.clone(),
+    )
+    .await;
+    assert_eq!(status, 200, "{candidate}");
+    let proposal = &candidate["relation_proposal"];
+    assert_eq!(proposal["schema"], "archeaxis.relation-proposal/v1");
+    assert_eq!(proposal["source"], request["relation_proposal"]["source"]);
+    assert_eq!(
+        proposal["suggestion"],
+        json!({"kind":"supports","label":"Same explicit basis"})
+    );
+    assert_eq!(proposal["model"], "synthetic/local");
+    let (status, replay) = call(&router, "POST", "/api/v1/machine/answers", "human", request).await;
+    assert_eq!((status, replay), (200, candidate.clone()));
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("answer.count")).unwrap(),
+        "1"
+    );
 
-    let route=format!("/api/v1/documents/{}",source["document_id"].as_str().unwrap());
-    let graph_route=format!("{route}/relations?provenance=true");
-    let (_, before)=call(&router,"GET",&graph_route,"human",Value::Null).await;
-    assert_eq!(before["edges"],json!([]));
-    let mut edited=source["editor_json"].clone();
-    edited["attrs"]=json!({"archeaxis_relations":{"schema":"archeaxis.relations/v1","relations":[
+    let route = format!(
+        "/api/v1/documents/{}",
+        source["document_id"].as_str().unwrap()
+    );
+    let graph_route = format!("{route}/relations?provenance=true");
+    let (_, before) = call(&router, "GET", &graph_route, "human", Value::Null).await;
+    assert_eq!(before["edges"], json!([]));
+    let mut edited = source["editor_json"].clone();
+    edited["attrs"] = json!({"archeaxis_relations":{"schema":"archeaxis.relations/v1","relations":[
         {"id":"chosen_relation","kind":proposal["suggestion"]["kind"],
          "label":proposal["suggestion"]["label"],"target":proposal["target"]}
     ]}});
     let draft = json!({"expected_version":1,"editor_json":edited,"relation_intent":{
         "request_id":"human-adopts","declare":[],"adopt":[{"relation_id":"chosen_relation","answer_id":proposal["answer_id"]}]
     }});
-    let mut forged=draft.clone();
-    forged["relation_intent"]["adopt"][0]["answer_id"]=json!("ordinary-answer");
-    assert_eq!(call(&router,"PUT",&format!("{route}/draft"),"human",forged).await.0,400);
-    let mut changed=draft.clone();
-    changed["editor_json"]["attrs"]["archeaxis_relations"]["relations"][0]["label"]=json!("Different label");
-    assert_eq!(call(&router,"PUT",&format!("{route}/draft"),"human",changed).await.0,400);
-    let (status,saved)=call(&router,"PUT",&format!("{route}/draft"),"human",draft.clone()).await;
-    assert_eq!(status,200,"{saved}");
-    let (status,replay)=call(&router,"PUT",&format!("{route}/draft"),"human",draft).await;
-    assert_eq!((status,replay),(200,saved));
-    let (_,after)=call(&router,"GET",&graph_route,"human",Value::Null).await;
-    assert_eq!(after["edges"][0]["provenance"],json!({
-        "kind":"ai_inferred","answer_id":proposal["answer_id"],"model":"synthetic/local",
-        "output_sha256":proposal["output_sha256"],"adoption":{"requested_by":"human","request_id":"human-adopts"}
-    }));
-    assert_eq!(std::fs::read_to_string(dir.path().join("answer.count")).unwrap(),"1");
+    let mut forged = draft.clone();
+    forged["relation_intent"]["adopt"][0]["answer_id"] = json!("ordinary-answer");
+    assert_eq!(
+        call(&router, "PUT", &format!("{route}/draft"), "human", forged)
+            .await
+            .0,
+        400
+    );
+    let mut changed = draft.clone();
+    changed["editor_json"]["attrs"]["archeaxis_relations"]["relations"][0]["label"] =
+        json!("Different label");
+    assert_eq!(
+        call(&router, "PUT", &format!("{route}/draft"), "human", changed)
+            .await
+            .0,
+        400
+    );
+    let (status, saved) = call(
+        &router,
+        "PUT",
+        &format!("{route}/draft"),
+        "human",
+        draft.clone(),
+    )
+    .await;
+    assert_eq!(status, 200, "{saved}");
+    let (status, replay) = call(&router, "PUT", &format!("{route}/draft"), "human", draft).await;
+    assert_eq!((status, replay), (200, saved));
+    let (_, after) = call(&router, "GET", &graph_route, "human", Value::Null).await;
+    assert_eq!(
+        after["edges"][0]["provenance"],
+        json!({
+            "kind":"ai_inferred","answer_id":proposal["answer_id"],"model":"synthetic/local",
+            "output_sha256":proposal["output_sha256"],"adoption":{"requested_by":"human","request_id":"human-adopts"}
+        })
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("answer.count")).unwrap(),
+        "1"
+    );
 }
 
 #[tokio::test]

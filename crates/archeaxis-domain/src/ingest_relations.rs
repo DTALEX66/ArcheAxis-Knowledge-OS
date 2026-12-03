@@ -1532,11 +1532,16 @@ fn finish_vault_pull(
     let saved = document::read(tx, &input.document_id, None)?;
     if let Some(member_ordinal) = owner.ordinal() {
         if saved["version"] != input.expected_version {
-            let previous = document::read_verified(tx, &input.document_id, Some(input.expected_version))?;
+            let previous =
+                document::read_verified(tx, &input.document_id, Some(input.expected_version))?;
             crate::relation_provenance::imported(
-                tx, &previous, &saved,
+                tx,
+                &previous,
+                &saved,
                 crate::relation_provenance::VerifiedImport {
-                    batch_id: batch, member_ordinal, source_id: &pull.source_id,
+                    batch_id: batch,
+                    member_ordinal,
+                    source_id: &pull.source_id,
                     source_sha256: &pull.source_revision,
                 },
                 &projection.reports,
@@ -2432,9 +2437,13 @@ pub fn apply(
     let saved = document::read(&tx, &input.document_id, None)?;
     if vault_note && saved["version"] != input.expected_version {
         crate::relation_provenance::imported(
-            &tx, &current, &saved,
+            &tx,
+            &current,
+            &saved,
             crate::relation_provenance::VerifiedImport {
-                batch_id: batch, member_ordinal: ordinal, source_id: &input.source_id,
+                batch_id: batch,
+                member_ordinal: ordinal,
+                source_id: &input.source_id,
                 source_sha256: &input.source_revision,
             },
             &reports,

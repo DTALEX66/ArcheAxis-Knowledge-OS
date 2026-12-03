@@ -510,10 +510,13 @@ fn openmaic_recovery_survives_reopen_without_changing_the_legacy_storage_shape()
     write.state.pending_openmaic = Some(serde_json::from_value(pending.clone()).unwrap());
     let saved = ui_state::write(&mut conn, write).unwrap();
     assert_eq!(saved["state"]["pending_openmaic"], pending);
-    let legacy: String = conn.query_row(
-        "SELECT value FROM workspace_meta WHERE key='ui_working_state_v1'",
-        [], |row| row.get(0),
-    ).unwrap();
+    let legacy: String = conn
+        .query_row(
+            "SELECT value FROM workspace_meta WHERE key='ui_working_state_v1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
     let legacy: Value = serde_json::from_str(&legacy).unwrap();
     assert!(legacy["state"].get("pending_openmaic").is_none());
     drop(conn);

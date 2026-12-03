@@ -247,21 +247,24 @@ pub fn pages_of(conn: &Connection, pdf_source_id: &str) -> Result<Vec<PageRow>, 
          FROM ranked WHERE choice = 1
          ORDER BY CAST(page_key AS INTEGER), origin_ref",
     )?;
-    let rows = statement.query_map(rusqlite::params![ORIGIN_KIND, prefix, pdf_source_id], |row| {
-        let page_key: String = row.get(4)?;
-        let text: Option<String> = row.get(6)?;
-        let text = text.filter(|value| !value.trim().is_empty());
-        Ok(PageRow {
-            page: page_key.parse::<u32>().ok().filter(|page| *page > 0),
-            source_id: row.get(0)?,
-            origin_ref: row.get(1)?,
-            original_name: row.get(2)?,
-            sha256: row.get(3)?,
-            recognised: text.is_some(),
-            text,
-            job_id: row.get(5)?,
-        })
-    })?;
+    let rows = statement.query_map(
+        rusqlite::params![ORIGIN_KIND, prefix, pdf_source_id],
+        |row| {
+            let page_key: String = row.get(4)?;
+            let text: Option<String> = row.get(6)?;
+            let text = text.filter(|value| !value.trim().is_empty());
+            Ok(PageRow {
+                page: page_key.parse::<u32>().ok().filter(|page| *page > 0),
+                source_id: row.get(0)?,
+                origin_ref: row.get(1)?,
+                original_name: row.get(2)?,
+                sha256: row.get(3)?,
+                recognised: text.is_some(),
+                text,
+                job_id: row.get(5)?,
+            })
+        },
+    )?;
     rows.collect::<rusqlite::Result<Vec<_>>>()
         .map_err(JobError::from)
 }

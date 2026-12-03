@@ -265,11 +265,15 @@ pub fn validate_editor(conn: &Connection, editor: &Value) -> Result<(), Error> {
         for relation in &r.relations {
             // A deleted or retargeted relation leaves at most dormant provenance.
             // An older editor can round-trip that metadata without keeping it live.
-            if matches!(relation.presentation.as_ref(), Some(RelationPresentation::Embed))
-                && sections.get(&relation.id) == Some(&relation.target)
+            if matches!(
+                relation.presentation.as_ref(),
+                Some(RelationPresentation::Embed)
+            ) && sections.get(&relation.id) == Some(&relation.target)
                 && !crate::ingest_relations::verified_heading_section(conn, &relation.target)?
             {
-                return Err(invalid("heading section does not match the fixed source projection"));
+                return Err(invalid(
+                    "heading section does not match the fixed source projection",
+                ));
             }
         }
     }

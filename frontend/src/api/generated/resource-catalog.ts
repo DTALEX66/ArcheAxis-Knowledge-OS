@@ -15,7 +15,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
     },
     {
       "path": "docs/current/AAOS-RESOURCE-QUALIFICATION-20261010.json",
-      "sha256": "c2830bf944a69b8d8460e97cb80b6001b11961ba0b64a41613ee34ff162b640f"
+      "sha256": "b9cabd125b0b4d36de1935fd1a0a9aa06a38d966c3d91299e0f4976ea0a2cc09"
     },
     {
       "path": "docs/truth/SUPPLY_CHAIN_LEDGER.json",
@@ -239,7 +239,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       },
       {
         "path": "src-tauri/Cargo.lock",
-        "sha256": "915de06fb29b30c61a940410cc772638781306e6676b9caa31a6d6722b9093f3"
+        "sha256": "e82852434c3dfbfee59fb2c5d09028ea78715462bf71a5c5bfb0d298333ebe46"
       },
       {
         "path": "docs/history/oss-absorption-evidence/20261024-resource-source-binding/source/THIRD_PARTY_NOTICES.md",

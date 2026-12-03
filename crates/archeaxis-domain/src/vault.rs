@@ -458,7 +458,10 @@ pub(crate) fn unique_plain_atx_heading(markdown: &str, fragment: &str) -> Option
 
 /// Select the heading and its following source text up to the first peer or
 /// ancestor heading, including rich/Setext boundaries recognized by CommonMark.
-pub(crate) fn unique_plain_atx_section<'a>(markdown: &'a str, fragment: &str) -> Option<(u8, &'a str)> {
+pub(crate) fn unique_plain_atx_section<'a>(
+    markdown: &'a str,
+    fragment: &str,
+) -> Option<(u8, &'a str)> {
     use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
     struct Heading<'a> {
@@ -505,7 +508,8 @@ pub(crate) fn unique_plain_atx_section<'a>(markdown: &'a str, fragment: &str) ->
                 depth -= 1;
                 if matches!(tag, TagEnd::Heading(_)) {
                     let entry = heading.take().expect("Markdown heading start");
-                    if entry.top_level && end.is_none()
+                    if entry.top_level
+                        && end.is_none()
                         && selection.is_some_and(|(level, _)| entry.level <= level)
                     {
                         end = Some(entry.start);

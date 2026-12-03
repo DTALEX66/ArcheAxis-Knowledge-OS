@@ -153,10 +153,13 @@ pub(crate) async fn read_answer_draft(
     if let Err(response) = allowed(&headers) {
         return response;
     }
-    with_store(state, move |conn| match learning::read_answer_draft(conn, &activity, &id) {
-        Ok(body) => Json(body).into_response(),
-        Err(error) => result(Err(error)),
-    }).await
+    with_store(state, move |conn| {
+        match learning::read_answer_draft(conn, &activity, &id) {
+            Ok(body) => Json(body).into_response(),
+            Err(error) => result(Err(error)),
+        }
+    })
+    .await
 }
 
 pub(crate) async fn write_answer_draft(
@@ -168,10 +171,13 @@ pub(crate) async fn write_answer_draft(
     if let Err(response) = allowed(&headers) {
         return response;
     }
-    with_store(state, move |conn| match learning::write_answer_draft(conn, &activity, &id, &body) {
-        Ok(body) => Json(body).into_response(),
-        Err(error) => result(Err(error)),
-    }).await
+    with_store(state, move |conn| {
+        match learning::write_answer_draft(conn, &activity, &id, &body) {
+            Ok(body) => Json(body).into_response(),
+            Err(error) => result(Err(error)),
+        }
+    })
+    .await
 }
 
 #[derive(Deserialize)]

@@ -1,9 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(windows)]
-mod core_bridge;
-#[cfg(windows)]
 mod canvas_link;
+#[cfg(windows)]
+mod core_bridge;
 mod credentials;
 mod model_inventory;
 #[cfg(windows)]

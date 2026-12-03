@@ -190,6 +190,24 @@ def test_architecture_guard_distinguishes_xpath_predicates_from_unc_hosts(tmp_pa
     ]
 
 
+def test_architecture_guard_distinguishes_regex_patterns_from_searched_values(tmp_path: Path):
+    from scripts.check_architecture import scan_architecture
+
+    media_pattern = r"[/\\:\x00-\x1f\x7f]"
+    _write(
+        tmp_path,
+        "scripts/regex_patterns.py",
+        "import re\n"
+        f"re.search({media_pattern!r}, name)\n"
+        f"re.search(pattern={media_pattern!r}, string=name)\n"
+        f"re.compile({media_pattern!r})\n"
+        "re.search('name', '/opt/private/vault')\n",
+    )
+
+    issues = scan_architecture(tmp_path)
+    assert [(issue.line, issue.code) for issue in issues] == [(5, "forbidden-absolute-path")]
+
+
 @pytest.mark.parametrize("lower_path", ["app/core", "app/agent", "shared", "knowledge_base"])
 @pytest.mark.parametrize(
     "statement",

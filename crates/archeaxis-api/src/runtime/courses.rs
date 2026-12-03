@@ -504,7 +504,10 @@ pub(super) struct OpenMaicOutlineGenerateBody {
 }
 
 fn openmaic_outline_generate_request(body: &OpenMaicOutlineGenerateBody) -> Value {
-    openmaic_outline_generation_frame(body, openmaic_outline::OPENMAIC_OUTLINE_GENERATE_REQUEST_SCHEMA)
+    openmaic_outline_generation_frame(
+        body,
+        openmaic_outline::OPENMAIC_OUTLINE_GENERATE_REQUEST_SCHEMA,
+    )
 }
 
 fn openmaic_outline_generation_frame(body: &OpenMaicOutlineGenerateBody, schema: &str) -> Value {
@@ -536,7 +539,8 @@ fn openmaic_outline_generate_response(receipt: &Value, worker_invoked: bool) -> 
 
 fn openmaic_interactive_outline_generate_request(body: &OpenMaicOutlineGenerateBody) -> Value {
     openmaic_outline_generation_frame(
-        body, openmaic_interactive_outline::OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_SCHEMA,
+        body,
+        openmaic_interactive_outline::OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_SCHEMA,
     )
 }
 
@@ -1643,7 +1647,11 @@ pub(super) async fn generate_openmaic_scene_from_outline(
         .store()
         .submit_wait(move |conn| {
             openmaic_slide::read_outline_candidate_for_scene(
-                conn, &lookup_document, lookup_index, outline_pin.as_ref(), &source_pin,
+                conn,
+                &lookup_document,
+                lookup_index,
+                outline_pin.as_ref(),
+                &source_pin,
             )
         })
         .await

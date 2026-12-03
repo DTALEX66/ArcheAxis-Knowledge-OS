@@ -146,7 +146,9 @@ pub(crate) async fn export(
         ));
     }
     if query.include_bound_files && query.format == "obsidian" {
-        return failure(document::Error::Invalid("bound files require markdown or canvas format"));
+        return failure(document::Error::Invalid(
+            "bound files require markdown or canvas format",
+        ));
     }
     crate::with_store(state, move |conn| {
         let snapshot = match document::read(conn,&id,None) {Ok(value)=>value,Err(error)=>return failure(error)};
@@ -283,8 +285,9 @@ pub(crate) async fn save(
     if !human(&headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    crate::with_store(state, move |conn| {
-        match document::save_with_relation_intent(
+    crate::with_store(
+        state,
+        move |conn| match document::save_with_relation_intent(
             conn,
             &id,
             body.expected_version,
@@ -294,8 +297,8 @@ pub(crate) async fn save(
         ) {
             Ok(value) => Json(value).into_response(),
             Err(error) => failure(error),
-        }
-    })
+        },
+    )
     .await
 }
 pub(crate) async fn restore(
@@ -374,9 +377,8 @@ pub(crate) async fn relations(
             "relation center version must be positive",
         ));
     }
-    crate::with_store(
-        state,
-        move |conn| match archeaxis_domain::relation_projection::query_with_provenance(
+    crate::with_store(state, move |conn| {
+        match archeaxis_domain::relation_projection::query_with_provenance(
             conn,
             &id,
             query.version,
@@ -385,8 +387,8 @@ pub(crate) async fn relations(
         ) {
             Ok(value) => Json(value).into_response(),
             Err(error) => failure(error),
-        },
-    )
+        }
+    })
     .await
 }
 pub(crate) async fn version(

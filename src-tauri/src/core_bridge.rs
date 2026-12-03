@@ -651,12 +651,13 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 .and_then(Value::as_str)
                 .filter(|v| matches!(*v, "markdown" | "obsidian" | "canvas"))
                 .ok_or("CORE_EXPORT_FORMAT_INVALID")?;
-            let bound_files =
-                if matches!(format, "canvas" | "markdown") && matches!(request.operation, DocumentExportSave) {
-                    "&include_bound_files=true"
-                } else {
-                    ""
-                };
+            let bound_files = if matches!(format, "canvas" | "markdown")
+                && matches!(request.operation, DocumentExportSave)
+            {
+                "&include_bound_files=true"
+            } else {
+                ""
+            };
             (
                 "GET",
                 format!(
@@ -1675,8 +1676,13 @@ fn verified_export_resources(
     if !manifest["dependency_omissions"].is_array() {
         return Err(invalid.into());
     }
-    let canvas = canvas.map(serde_json::from_str::<Value>).transpose().map_err(|_| invalid)?;
-    let declared: BTreeSet<_> = canvas.as_ref().and_then(|value| value["nodes"].as_array())
+    let canvas = canvas
+        .map(serde_json::from_str::<Value>)
+        .transpose()
+        .map_err(|_| invalid)?;
+    let declared: BTreeSet<_> = canvas
+        .as_ref()
+        .and_then(|value| value["nodes"].as_array())
         .into_iter()
         .flatten()
         .filter_map(|node| {
@@ -1693,7 +1699,12 @@ fn verified_export_resources(
     let collisions = if canvas.is_some() {
         conflicting_paths(declared.iter().copied())
     } else {
-        conflicting_paths(resources.iter().filter_map(|entry| entry["path"].as_str()).chain(["document.md"]))
+        conflicting_paths(
+            resources
+                .iter()
+                .filter_map(|entry| entry["path"].as_str())
+                .chain(["document.md"]),
+        )
     };
     let mut seen = BTreeSet::new();
     let mut verified = Vec::new();
@@ -1835,7 +1846,11 @@ fn save_export(root: &std::path::Path, reply: &Reply, manifest: &Value) -> Resul
     std::fs::rename(pending.path(), target).map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
     let mut receipt = serde_json::json!({"directory":relative,"files":names,"document_id":document,"version":version,"format":format});
     if manifest["bound_dependencies"].is_array() {
-        let report_key = if format == "canvas" { "canvas_dependency_report" } else { "markdown_dependency_report" };
+        let report_key = if format == "canvas" {
+            "canvas_dependency_report"
+        } else {
+            "markdown_dependency_report"
+        };
         receipt[report_key] = serde_json::json!({
             "bound_dependencies":manifest["bound_dependencies"],
             "dependency_omissions":manifest["dependency_omissions"],
@@ -2154,14 +2169,13 @@ mod v3_cancel_and_canvas_native {
                 operation: Operation::DocumentExportSave,
                 payload: binding(format),
             };
-            assert!(route(&command)
-                .unwrap()
-                .1
-                .ends_with(&if matches!(format, "canvas" | "markdown") {
+            assert!(route(&command).unwrap().1.ends_with(
+                &if matches!(format, "canvas" | "markdown") {
                     format!("?format={format}&include_bound_files=true")
                 } else {
                     format!("?format={format}")
-                }));
+                }
+            ));
             assert!(route(&Request {
                 operation: Operation::DocumentExport,
                 payload: json!({"document_id":"doc_canvas_native","format":format})
@@ -2247,8 +2261,8 @@ mod v3_cancel_and_canvas_native {
         assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
         assert!(output.join("manifest.json").is_file());
         let root = tempfile::tempdir().unwrap();
-        let saved = save_export_for_request(root.path(), &bundle(path, true), &binding("canvas"))
-            .unwrap();
+        let saved =
+            save_export_for_request(root.path(), &bundle(path, true), &binding("canvas")).unwrap();
         let output = root.path().join(saved["directory"].as_str().unwrap());
         assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
         for path in [
@@ -2268,8 +2282,12 @@ mod v3_cancel_and_canvas_native {
         }
         let root = tempfile::tempdir().unwrap();
         assert_eq!(
-            save_export_for_request(root.path(), &bundle("assets/cover.html", true), &binding("canvas"))
-                .unwrap_err(),
+            save_export_for_request(
+                root.path(),
+                &bundle("assets/cover.html", true),
+                &binding("canvas")
+            )
+            .unwrap_err(),
             "CORE_EXPORT_BOUND_FILES_INVALID"
         );
         assert!(!root.path().join("exports").exists());
@@ -2874,7 +2892,8 @@ mod tests {
         });
         let request: Request = serde_json::from_value(serde_json::json!({
             "operation":"knowledge_from_research_transform", "payload":{"body": payload},
-        })).unwrap();
+        }))
+        .unwrap();
         let (method, path, body) = route(&request).unwrap();
         assert_eq!(method, "POST");
         assert_eq!(path, "/api/v1/knowledge-items/from-research-transform");
@@ -3292,7 +3311,8 @@ mod teaching_bridge_tests {
         assert!(route(&Request {
             operation: Operation::DocumentGraph,
             payload: json!({"document_id":"doc","provenance":"true"}),
-        }).is_err());
+        })
+        .is_err());
         let collection=route(&Request{operation:Operation::CollectionQuery,payload:serde_json::json!({"document_id":"doc.real","version":2,"view_id":"view.real","offset":20,"limit":10})}).unwrap();
         assert_eq!(collection.0, "GET");
         assert_eq!(

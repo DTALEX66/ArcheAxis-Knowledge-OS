@@ -406,12 +406,22 @@ pub(super) async fn machine_answer(
 
     if body.relation_proposal.is_some() {
         if crate::request_actor(&headers) != Ok("human") || body.context_grant.is_none() {
-            return (StatusCode::FORBIDDEN, "relation proposal needs an explicit human preview and knowledge grant").into_response();
+            return (
+                StatusCode::FORBIDDEN,
+                "relation proposal needs an explicit human preview and knowledge grant",
+            )
+                .into_response();
         }
-        if body.client_request_id.is_none() || body.asset_context_grant.is_some()
-            || body.question != relation_proposal::QUESTION || body.response_format.is_some()
+        if body.client_request_id.is_none()
+            || body.asset_context_grant.is_some()
+            || body.question != relation_proposal::QUESTION
+            || body.response_format.is_some()
         {
-            return (StatusCode::UNPROCESSABLE_ENTITY, "relation proposal requires its fixed bounded request").into_response();
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "relation proposal requires its fixed bounded request",
+            )
+                .into_response();
         }
         body.response_format = Some(relation_proposal::format());
     }
@@ -606,14 +616,22 @@ pub(super) async fn machine_answer(
         .store()
         .submit_wait(move |conn: &mut rusqlite::Connection| {
             if let Some(proposal) = &claim_proposal {
-                let refusal = || rusqlite::Error::InvalidParameterName(
-                    "relation source or authorization changed; inference not started".into(),
-                );
-                consume_grant(conn, claim_grant.as_ref(), Operation::Answer, &claim_knowledge)
-                    .map_err(|_| refusal())?;
+                let refusal = || {
+                    rusqlite::Error::InvalidParameterName(
+                        "relation source or authorization changed; inference not started".into(),
+                    )
+                };
+                consume_grant(
+                    conn,
+                    claim_grant.as_ref(),
+                    Operation::Answer,
+                    &claim_knowledge,
+                )
+                .map_err(|_| refusal())?;
                 let target = context(conn, &claim_knowledge)?.ok_or_else(refusal)?;
-                let material = relation_proposal::context(conn, proposal, &claim_knowledge, &target)
-                    .map_err(|_| refusal())?;
+                let material =
+                    relation_proposal::context(conn, proposal, &claim_knowledge, &target)
+                        .map_err(|_| refusal())?;
                 if claim_request["context_sha256"] != answer_context_digest(&material) {
                     return Err(refusal());
                 }

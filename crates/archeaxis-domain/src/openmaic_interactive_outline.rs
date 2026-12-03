@@ -101,7 +101,9 @@ pub fn openmaic_interactive_outline_refusal(request: &Value) -> Option<Value> {
             "declared":object.get("schema").cloned().unwrap_or(Value::Null),
             "supported":[OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_SCHEMA]}));
     }
-    if object.len() != OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS.len() + usize::from(object.contains_key("source"))
+    if object.len()
+        != OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS.len()
+            + usize::from(object.contains_key("source"))
         || OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))

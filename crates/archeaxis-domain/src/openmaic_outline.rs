@@ -593,7 +593,8 @@ pub fn openmaic_outline_generate_refusal(request: &Value) -> Option<Value> {
             "declared":object.get("schema").cloned().unwrap_or(Value::Null),
             "supported":[OPENMAIC_OUTLINE_GENERATE_REQUEST_SCHEMA]}));
     }
-    if object.len() != OPENMAIC_OUTLINE_GENERATE_FIELDS.len() + usize::from(object.contains_key("source"))
+    if object.len()
+        != OPENMAIC_OUTLINE_GENERATE_FIELDS.len() + usize::from(object.contains_key("source"))
         || OPENMAIC_OUTLINE_GENERATE_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))
@@ -660,7 +661,8 @@ pub(crate) fn verify_generation_source(
     };
     let pin: crate::provider_material_grant::Snapshot = serde_json::from_value(source.clone())
         .map_err(|_| invalid("invalid OpenMAIC outline source snapshot"))?;
-    let source_document = crate::document::read_verified(conn, &pin.document_id, Some(pin.version))?;
+    let source_document =
+        crate::document::read_verified(conn, &pin.document_id, Some(pin.version))?;
     if source_document["content_sha256"].as_str() != Some(pin.content_sha256.as_str())
         || source_document["text_projection"] != request["source_text"]
     {

@@ -127,7 +127,9 @@ impl Projection<'_> {
             edge["property_id"] = json!(property);
         }
         if self.include_provenance {
-            edge["provenance"] = provenance.cloned().unwrap_or_else(|| json!({"kind":"unknown"}));
+            edge["provenance"] = provenance
+                .cloned()
+                .unwrap_or_else(|| json!({"kind":"unknown"}));
         }
         self.edges.push(edge);
     }

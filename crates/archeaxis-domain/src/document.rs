@@ -303,7 +303,13 @@ pub fn create_optional_with_relation_intent(
 ) -> Result<Value, Error> {
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let value = create_initial_tx(
-        &tx, source_id, revision, title, editor, request_id, VersionOrigin::Ordinary(None),
+        &tx,
+        source_id,
+        revision,
+        title,
+        editor,
+        request_id,
+        VersionOrigin::Ordinary(None),
         relation_intent,
     )?;
     tx.commit()?;
@@ -364,7 +370,9 @@ fn create_initial_tx(
     if let Some(intent) = relation_intent {
         intent.validate()?;
         if request_id.is_none() {
-            return Err(Error::Invalid("explicit relation creation requires create_request_id"));
+            return Err(Error::Invalid(
+                "explicit relation creation requires create_request_id",
+            ));
         }
     }
     if title.len() > 1024 {
