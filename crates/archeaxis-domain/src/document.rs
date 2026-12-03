@@ -255,6 +255,7 @@ fn append(
         "UPDATE documents SET current_version=?1 WHERE document_id=?2",
         params![version, id],
     )?;
+    crate::relation_provenance::carry_unchanged(tx, id, expected, version, &editor, &digest)?;
     Ok(())
 }
 
@@ -288,8 +289,23 @@ pub fn create_optional_with_request(
     editor: Value,
     request_id: Option<&str>,
 ) -> Result<Value, Error> {
+    create_optional_with_relation_intent(conn, source_id, revision, title, editor, request_id, None)
+}
+
+pub fn create_optional_with_relation_intent(
+    conn: &mut Connection,
+    source_id: Option<&str>,
+    revision: Option<&str>,
+    title: &str,
+    editor: Value,
+    request_id: Option<&str>,
+    relation_intent: Option<&crate::relation_provenance::RelationIntent>,
+) -> Result<Value, Error> {
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let value = create_optional_tx(&tx, source_id, revision, title, editor, request_id)?;
+    let value = create_initial_tx(
+        &tx, source_id, revision, title, editor, request_id, VersionOrigin::Ordinary(None),
+        relation_intent,
+    )?;
     tx.commit()?;
     Ok(value)
 }
@@ -309,6 +325,7 @@ pub fn create_optional_tx(
         editor,
         request_id,
         VersionOrigin::Ordinary(None),
+        None,
     )
 }
 
@@ -330,6 +347,7 @@ pub(crate) fn create_portable_tx(
         editor,
         Some(request_id),
         VersionOrigin::Portable(basis),
+        None,
     )
 }
 
@@ -341,7 +359,14 @@ fn create_initial_tx(
     editor: Value,
     request_id: Option<&str>,
     origin: VersionOrigin,
+    relation_intent: Option<&crate::relation_provenance::RelationIntent>,
 ) -> Result<Value, Error> {
+    if let Some(intent) = relation_intent {
+        intent.validate()?;
+        if request_id.is_none() {
+            return Err(Error::Invalid("explicit relation creation requires create_request_id"));
+        }
+    }
     if title.len() > 1024 {
         return Err(Error::Invalid("title exceeds limit"));
     }
@@ -404,12 +429,21 @@ fn create_initial_tx(
             {
                 return Err(Error::Conflict(initial["version"].as_i64().unwrap_or(1)));
             }
+            if let Some(intent) = relation_intent {
+                if !crate::relation_provenance::exact_replay(tx, &initial, intent)? {
+                    return Err(Error::Conflict(1));
+                }
+            }
             return Ok(initial);
         }
     }
     tx.execute("INSERT INTO documents(document_id,source_id,source_revision,title,current_version) VALUES(?1,?2,?3,?4,0)",params![id,source_id,revision,title])?;
     append(tx, &id, 0, editor, origin)?;
-    read(tx, &id, None)
+    let saved = read(tx, &id, None)?;
+    if let Some(intent) = relation_intent {
+        crate::relation_provenance::declare(tx, &saved, 0, intent)?;
+    }
+    Ok(saved)
 }
 
 pub fn save(conn: &mut Connection, id: &str, expected: i64, editor: Value) -> Result<Value, Error> {
@@ -423,8 +457,37 @@ pub fn save_with_basis(
     editor: Value,
     basis: Option<Value>,
 ) -> Result<Value, Error> {
+    save_with_relation_intent(conn, id, expected, editor, basis, None)
+}
+
+pub fn save_with_relation_intent(
+    conn: &mut Connection,
+    id: &str,
+    expected: i64,
+    editor: Value,
+    basis: Option<Value>,
+    relation_intent: Option<&crate::relation_provenance::RelationIntent>,
+) -> Result<Value, Error> {
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if let Some(intent) = relation_intent {
+        intent.validate()?;
+        let latest = read_verified(&tx, id, None)?;
+        if latest["version"].as_i64() != Some(expected) {
+            if expected.checked_add(1) == latest["version"].as_i64()
+                && crate::relation_provenance::exact_replay(&tx, &latest, intent)?
+                && latest["revision_basis"] == json!(basis)
+                && codec(id, expected + 1, editor)?.0 == latest["editor_json"]
+            {
+                return Ok(latest);
+            }
+            return Err(Error::Conflict(latest["version"].as_i64().unwrap()));
+        }
+    }
     save_tx(&tx, id, expected, editor, basis)?;
+    if let Some(intent) = relation_intent {
+        let saved = read_verified(&tx, id, None)?;
+        crate::relation_provenance::declare(&tx, &saved, expected, intent)?;
+    }
     tx.commit()?;
     read(conn, id, None)
 }
