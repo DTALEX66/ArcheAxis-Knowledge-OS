@@ -159,7 +159,7 @@ pub fn ensure_transform_fts(conn: &Connection) -> rusqlite::Result<()> {
 pub fn reindex_transforms(conn: &Connection) -> rusqlite::Result<()> {
     ensure_transform_fts(conn)?;
     backfill_transforms(conn)?;
-    Ok(())
+    chinese_search::rebuild_transforms_if_present(conn)
 }
 
 /// R08: search the text extracted by the conversion routes.
@@ -174,6 +174,9 @@ pub fn search_transforms(
     limit: i64,
 ) -> rusqlite::Result<Vec<(i64, String, String, String)>> {
     ensure_transform_fts(conn)?;
+    if chinese_search::has_han(query) {
+        return chinese_search::transform_search(conn, query, limit);
+    }
     let Some(query) = fts_query(query) else {
         return Ok(Vec::new());
     };

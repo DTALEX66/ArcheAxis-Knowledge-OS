@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Result, params};
+use rusqlite::{Connection, Result, Row, params};
 
 // Keep this range aligned with han(). U+F900 must stay a compatibility ideograph.
 const HAS_HAN: &str = "'*[〇㐀-鿿\u{f900}-﫿𠀀-𲎯]*'";
@@ -8,47 +8,91 @@ fn han(c: char) -> bool {
     matches!(c, '〇' | '㐀'..='鿿' | '\u{f900}'..='﫿' | '𠀀'..='𲎯')
 }
 
-fn initialized(conn: &Connection) -> Result<bool> {
-    conn.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='knowledge_han_v1_insert' AND type='trigger')", [], |row| row.get(0))
+pub(super) fn has_han(text: &str) -> bool {
+    text.chars().any(han)
 }
 
-fn setup(conn: &Connection, rebuild: bool) -> Result<()> {
-    let exists = initialized(conn)?;
+struct Index {
+    source: &'static str,
+    text: &'static str,
+    lexical: &'static str,
+    han: &'static str,
+    updated: &'static str,
+}
+
+const KNOWLEDGE: Index = Index {
+    source: "knowledge",
+    text: "body",
+    lexical: "knowledge_fts",
+    han: "knowledge_han_v1",
+    updated: "body",
+};
+const TRANSFORMS: Index = Index {
+    source: "transforms",
+    text: "text",
+    lexical: "transform_fts",
+    han: "transform_han_v1",
+    // transform_id is the INTEGER PRIMARY KEY and also the indexed rowid.
+    updated: "text, transform_id",
+};
+
+fn setup(conn: &Connection, index: &Index, rebuild: bool) -> Result<()> {
+    let Index {
+        source,
+        text,
+        han,
+        updated,
+        ..
+    } = index;
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name=?1 AND type='trigger')",
+        [format!("{han}_insert")],
+        |row| row.get(0),
+    )?;
     if (rebuild && !exists) || (!rebuild && exists) {
         return Ok(());
     }
-    conn.execute_batch("SAVEPOINT knowledge_han_setup")?;
+    conn.execute_batch("SAVEPOINT search_han_setup")?;
     let result = conn.execute_batch(&format!("
-        CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_han_v1 USING fts5(body,content='',contentless_delete=1,tokenize='trigram');
-        CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_han_v1_terms USING fts5vocab(knowledge_han_v1,instance);
-        CREATE TRIGGER IF NOT EXISTS knowledge_han_v1_insert AFTER INSERT ON knowledge
-        WHEN new.body GLOB {HAS_HAN} BEGIN
-            INSERT INTO knowledge_han_v1(rowid,body) VALUES(new.rowid,new.body||'  '); END;
-        CREATE TRIGGER IF NOT EXISTS knowledge_han_v1_delete AFTER DELETE ON knowledge BEGIN
-            DELETE FROM knowledge_han_v1 WHERE rowid=old.rowid; END;
-        CREATE TRIGGER IF NOT EXISTS knowledge_han_v1_update AFTER UPDATE OF body ON knowledge BEGIN
-            DELETE FROM knowledge_han_v1 WHERE rowid=old.rowid;
-            INSERT INTO knowledge_han_v1(rowid,body) SELECT new.rowid,new.body||'  ' WHERE new.body GLOB {HAS_HAN}; END;
-        DELETE FROM knowledge_han_v1;
-        INSERT INTO knowledge_han_v1(rowid,body) SELECT rowid,body||'  ' FROM knowledge WHERE body GLOB {HAS_HAN};
-        RELEASE knowledge_han_setup"));
+        CREATE VIRTUAL TABLE IF NOT EXISTS {han} USING fts5({text},content='',contentless_delete=1,tokenize='trigram');
+        CREATE VIRTUAL TABLE IF NOT EXISTS {han}_terms USING fts5vocab({han},instance);
+        CREATE TRIGGER IF NOT EXISTS {han}_insert AFTER INSERT ON {source}
+        WHEN new.{text} GLOB {HAS_HAN} BEGIN
+            INSERT INTO {han}(rowid,{text}) VALUES(new.rowid,new.{text}||'  '); END;
+        CREATE TRIGGER IF NOT EXISTS {han}_delete AFTER DELETE ON {source} BEGIN
+            DELETE FROM {han} WHERE rowid=old.rowid; END;
+        CREATE TRIGGER IF NOT EXISTS {han}_update AFTER UPDATE OF {updated} ON {source} BEGIN
+            DELETE FROM {han} WHERE rowid=old.rowid;
+            INSERT INTO {han}(rowid,{text}) SELECT new.rowid,new.{text}||'  ' WHERE new.{text} GLOB {HAS_HAN}; END;
+        DELETE FROM {han};
+        INSERT INTO {han}(rowid,{text}) SELECT rowid,{text}||'  ' FROM {source} WHERE {text} GLOB {HAS_HAN};
+        RELEASE search_han_setup"));
     if result.is_err() {
-        conn.execute_batch("ROLLBACK TO knowledge_han_setup; RELEASE knowledge_han_setup")?;
+        conn.execute_batch("ROLLBACK TO search_han_setup; RELEASE search_han_setup")?;
     }
     result
 }
 
 pub(super) fn rebuild_if_present(conn: &Connection) -> Result<()> {
-    setup(conn, true)
+    setup(conn, &KNOWLEDGE, true)
 }
 
-type Hit = (String, String, String);
+pub(super) fn rebuild_transforms_if_present(conn: &Connection) -> Result<()> {
+    setup(conn, &TRANSFORMS, true)
+}
 
-fn collect(conn: &Connection, sql: &str, query: &str, limit: i64) -> Result<Vec<Hit>> {
+type KnowledgeHit = (String, String, String);
+type TransformHit = (i64, String, String, String);
+
+fn collect<T>(
+    conn: &Connection,
+    sql: &str,
+    query: &str,
+    limit: i64,
+    read: impl FnMut(&Row<'_>) -> Result<T>,
+) -> Result<Vec<T>> {
     let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map(params![query, limit], |r| {
-        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-    })?;
+    let rows = stmt.query_map(params![query, limit], read)?;
     rows.collect()
 }
 
@@ -89,7 +133,7 @@ pub(super) fn knowledge_search(
     raw: &str,
     limit: i64,
     active_only: bool,
-) -> Result<Vec<Hit>> {
+) -> Result<Vec<KnowledgeHit>> {
     super::ensure_fts(conn)?;
     let Some(lexical) = super::fts_query(raw) else {
         return Ok(vec![]);
@@ -99,7 +143,8 @@ pub(super) fn knowledge_search(
     } else {
         "1"
     };
-    if !raw.chars().any(han) {
+    let read = |row: &Row<'_>| Ok((row.get(0)?, row.get(1)?, row.get(2)?));
+    if !has_han(raw) {
         if !active_only {
             return collect(
                 conn,
@@ -107,6 +152,7 @@ pub(super) fn knowledge_search(
                 WHERE knowledge_fts MATCH ?1 ORDER BY rank LIMIT ?2",
                 &lexical,
                 limit,
+                read,
             );
         }
         return collect(
@@ -118,9 +164,46 @@ pub(super) fn knowledge_search(
             ),
             &lexical,
             limit,
+            read,
         );
     }
-    setup(conn, false)?;
+    ranked_han(
+        conn,
+        &KNOWLEDGE,
+        raw,
+        limit,
+        "k.knowledge_id,k.status,substr(k.body,1,60)",
+        active,
+        read,
+    )
+}
+
+pub(super) fn transform_search(
+    conn: &Connection,
+    raw: &str,
+    limit: i64,
+) -> Result<Vec<TransformHit>> {
+    ranked_han(
+        conn,
+        &TRANSFORMS,
+        raw,
+        limit,
+        "k.transform_id,k.source_id,k.engine,substr(k.text,1,60)",
+        "1",
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+    )
+}
+
+fn ranked_han<T>(
+    conn: &Connection,
+    index: &Index,
+    raw: &str,
+    limit: i64,
+    columns: &str,
+    filter: &str,
+    read: impl FnMut(&Row<'_>) -> Result<T>,
+) -> Result<Vec<T>> {
+    setup(conn, index, false)?;
     let mut terms = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for term in raw.split_whitespace().filter(|t| seen.insert(*t)) {
@@ -151,26 +234,32 @@ pub(super) fn knowledge_search(
     }
     // A hit on two terms outranks one, even when only one of the matches is a whole
     // unicode61 token. Deduplicate the two matchers for each term before applying LIMIT.
+    let Index {
+        source,
+        lexical,
+        han,
+        ..
+    } = index;
     let sql = format!(
         "WITH terms AS MATERIALIZED (
         SELECT key AS n,value->>0 AS phrase,value->>1 AS mode,value->>2 AS prefix,value->>3 AS upper
         FROM json_each(?1)
     ), hits AS MATERIALIZED (
-        SELECT t.n,f.rowid AS id,1 AS whole,f.rank AS score FROM terms t CROSS JOIN knowledge_fts f
-        WHERE knowledge_fts MATCH t.phrase
+        SELECT t.n,f.rowid AS id,1 AS whole,f.rank AS score FROM terms t CROSS JOIN {lexical} f
+        WHERE {lexical} MATCH t.phrase
         UNION ALL
-        SELECT t.n,f.rowid,0,f.rank FROM terms t CROSS JOIN knowledge_han_v1 f
-        WHERE t.mode='long' AND knowledge_han_v1 MATCH t.phrase
+        SELECT t.n,f.rowid,0,f.rank FROM terms t CROSS JOIN {han} f
+        WHERE t.mode='long' AND {han} MATCH t.phrase
         UNION ALL
-        SELECT DISTINCT t.n,v.doc,0,0 FROM terms t CROSS JOIN knowledge_han_v1_terms v
+        SELECT DISTINCT t.n,v.doc,0,0 FROM terms t CROSS JOIN {han}_terms v
         WHERE t.mode='short' AND v.term>=t.prefix AND v.term<t.upper
     ), per_term AS (
         SELECT id,n,max(whole) AS exact,
                coalesce(min(score) FILTER (WHERE whole=1),min(score)) AS score
         FROM hits GROUP BY id,n
     )
-    SELECT k.knowledge_id,k.status,substr(k.body,1,60) FROM per_term p
-    JOIN knowledge k ON k.rowid=p.id WHERE {active} GROUP BY k.rowid
+    SELECT {columns} FROM per_term p
+    JOIN {source} k ON k.rowid=p.id WHERE {filter} GROUP BY k.rowid
     ORDER BY count(*) DESC,sum(exact) DESC,sum(score),k.rowid LIMIT ?2"
     );
     collect(
@@ -178,5 +267,6 @@ pub(super) fn knowledge_search(
         &sql,
         &serde_json::Value::Array(terms).to_string(),
         limit,
+        read,
     )
 }
