@@ -8,6 +8,7 @@ import { ApiError } from "../api/client";
 import type { DocumentDto, DocumentSummaryDto, DocumentsListDto, RelationDto, ObjectReferenceDto, OriginalDto, RelationNodeDto, RelationEdgeDto } from "../api/generated/core-contract";
 import { ConstellationGraph } from "../components/ConstellationGraph";
 import { ObjectReferencePicker } from "../components/ObjectReferencePicker";
+import { RelationProposalPanel } from "../components/RelationProposalPanel";
 import "./stitch-relations.css";
 import type { ConstellationNode, ConstellationEdge } from "../presentation/neuralGraph";
 import { AaosDialog } from "../design-system/AaosPrimitives";
@@ -31,8 +32,8 @@ function referenceTitle(reference:ObjectReferenceDto,title?:string){
   const name=title??`${targetKindLabels[reference.kind]}（名称尚未读取）`;
   return reference.kind==="document"?`${name} · 第 ${reference.version} 版${reference.block_id?" · 段落":""}`:name;
 }
-type Attempt = { operation: "document_create" | "document_draft"; payload: J; editor: J; serial: number; version:number; expectedDocumentId?:string; declared: string[] };
-type Buffer = { base: DocumentDto | null; envelope: J; relations: RelationDto[]; dirty: boolean; serial: number; attempt?: Attempt; unsupported: boolean; declared?: Set<string> };
+type Attempt = { operation: "document_create" | "document_draft"; payload: J; editor: J; serial: number; version:number; expectedDocumentId?:string; submitted: string[] };
+type Buffer = { base: DocumentDto | null; envelope: J; relations: RelationDto[]; dirty: boolean; serial: number; attempt?: Attempt; unsupported: boolean; declared?: Set<string>; adopted?: Map<string,string> };
 function object(v: unknown): J { if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("无效文档结构"); return v as J; }
 function canonical(v: unknown): unknown { return Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, canonical(x)])) : v; }
 function same(a: unknown, b: unknown) { return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b)); }
@@ -107,22 +108,37 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, render
     (b.declared ??= new Set()).add(relationId);
     change([...b.relations, { id: relationId, kind, label: relationLabel, target }]); clearForm(); note("关系已加入草稿；尚未由本地知识库验证或保存。");
   } catch { note("请填写真实目标与正整数版本 / 来源SHA；输入保留。", true); } }
+  function adopt(relation: Omit<RelationDto, "id">, answerId: string) {
+    if (!b.base || b.unsupported || history || !documentLease.canWrite || locked.current || formDirty) return;
+    if ([...(b.adopted?.values() ?? [])].includes(answerId)) {
+      note("同一条 AI 建议已在草稿中。"); return;
+    }
+    const relationId = `relation_${crypto.randomUUID()}`;
+    (b.adopted ??= new Map()).set(relationId,answerId);
+    change([...b.relations,{id:relationId,...relation}]);
+    setRelationEditorOpen(true);
+    note("已采用建议并加入草稿；保存后将保留 AI 来源和人工采用记录。");
+  }
   async function save() { try{await documentLease.write(saveRelations);}catch(error){note(error instanceof Error?error.message:"此文档视图只读",true);} }
   async function saveRelations() { if (locked.current || b.unsupported || history || formDirty) { if (formDirty) note("未提交关系仍保留；请先添加或取消。", true); return; } locked.current = true; setBusy(true); publish(); const current = b; let writeAcknowledged = false;
     try {
       const attempt: Attempt = current.attempt ?? (() => {
         const e = editor(current);
         const declared = current.relations.filter(relation => current.declared?.has(relation.id)).map(relation => relation.id);
+        const adopt = current.relations.flatMap(relation => {
+          const answerId = current.adopted?.get(relation.id);
+          return answerId ? [{relation_id:relation.id,answer_id:answerId}] : [];
+        });
         const requestId = `relations_${crypto.randomUUID()}`;
         const body = {
           editor_json: e,
-          ...(declared.length ? {relation_intent: {request_id: requestId, declare: declared}} : {}),
+          ...(declared.length || adopt.length ? {relation_intent: {request_id: requestId, declare: declared, ...(adopt.length ? {adopt} : {})}} : {}),
         };
         return {
           operation: current.base ? "document_draft" : "document_create",
           payload: current.base ? {document_id: current.base.document_id, body: {...body, expected_version: current.base.version}}
             : {body: {...body, create_request_id: requestId, title: "关系文档"}},
-          editor: e, serial: current.serial, version: current.base ? current.base.version + 1 : 1, declared,
+          editor: e, serial: current.serial, version: current.base ? current.base.version + 1 : 1, submitted: [...declared,...adopt.map(entry=>entry.relation_id)],
         };
       })();
       current.attempt = attempt;
@@ -131,7 +147,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, render
       if (attempt.operation === "document_create" && (saved.document_id !== attempt.expectedDocumentId || saved.title !== object(attempt.payload.body).title || saved.source_id !== null || saved.source_revision !== null)) throw new Error("新建回执身份不符"); if (current.base && saved.document_id !== current.base.document_id) throw new Error("保存身份不符"); const d = await coreCommand<DocumentDto>("document_get", { document_id: saved.document_id }); if ((attempt.operation === "document_create" && (d.document_id !== attempt.expectedDocumentId || d.title !== object(attempt.payload.body).title || d.source_id !== null || d.source_revision !== null)) || d.document_id !== saved.document_id || d.version !== saved.version || d.version !== attempt.version || d.content_sha256 !== saved.content_sha256 || !same(d.editor_json, attempt.editor)) throw new Error("保存读回不一致"); accept(current, d, attempt); note(current.dirty ? "已保存发送时的版本；随后编辑仍是未保存草稿。" : "关系已保存并读回核对。"); void graph(d);
     } catch (error) { if (!writeAcknowledged && error instanceof ApiError && error.status === 400) { current.attempt = undefined; current.dirty = true; note("本地知识库已明确拒绝此请求，未保存；全部草稿保留，可修改后重新保存。", true); } else note("保存未确认；草稿与本次保存请求保留。冲突需核对，未报告成功。", true); } finally { locked.current = false; if (mounted.current) { setBusy(false); publish(); } }
   }
-  function accept(current: Buffer, d: DocumentDto, attempt: Attempt) { current.base = d; current.attempt = undefined; for (const id of attempt.declared) current.declared?.delete(id); current.dirty = current.serial !== attempt.serial; if (!current.dirty) { current.envelope = structuredClone(object(d.editor_json)); current.relations = fromDoc(d).relations; } buffers.current.set(d.document_id, current); if (mounted.current) setRows(old => [d, ...old.filter(x => x.document_id !== d.document_id)]); }
+  function accept(current: Buffer, d: DocumentDto, attempt: Attempt) { current.base = d; current.attempt = undefined; for (const id of attempt.submitted) { current.declared?.delete(id); current.adopted?.delete(id); } current.dirty = current.serial !== attempt.serial; if (!current.dirty) { current.envelope = structuredClone(object(d.editor_json)); current.relations = fromDoc(d).relations; } buffers.current.set(d.document_id, current); if (mounted.current) setRows(old => [d, ...old.filter(x => x.document_id !== d.document_id)]); }
   async function reconcile() { if (!b.base || locked.current) return; if (pendingInput.current) { note("请先完成或取消未提交关系／集合输入；当前输入保留。", true); return; } locked.current = true; setBusy(true); const current = b, serial = b.serial, key = active.current, token = epoch.current; try { const d = await coreCommand<DocumentDto>("document_get", { document_id: current.base!.document_id }); if (!mounted.current || active.current !== key || epoch.current !== token) return; if (pendingInput.current || current.serial !== serial) { note("核对期间新增输入保留；未切换版本，请完成输入后重新核对。"); return; } if (d.document_id !== current.base!.document_id) throw new Error(); const a = current.attempt; if (a?.operation === "document_draft" && d.version === current.base!.version + 1 && same(d.editor_json, a.editor)) { accept(current, d, a); note("最新保存版本与本次保存内容匹配；随后编辑保留。"); void graph(d); } else if (d.version === current.base!.version) note("保存版本未变化；草稿与本次保存请求保留。"); else { setHistory(d); note("最新版本不同，仅只读比较；原草稿和原保存版本保留。", true); } } catch { note("核对失败；草稿保留。", true); } finally { locked.current = false; setBusy(false); publish(); } }
   async function readHistory() { if (!b.base || locked.current) return; if (pendingInput.current) { note("请先完成或取消未提交关系／集合输入；未进入历史，当前输入保留。", true); return; } const v = Number(version); if (!Number.isSafeInteger(v) || v < 1) { note("历史版本必须是正整数。", true); return; }
     const token = ++epoch.current, key = active.current, current = b, serial = b.serial, id = b.base.document_id, baseVersion = b.base.version;
@@ -188,6 +204,9 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, render
           {targetId ? <p>当前目标：{targetKind==="document"?Number.isSafeInteger(Number(targetVersion))&&Number(targetVersion)>0?displayReference({kind:"document",document_id:targetId,version:Number(targetVersion),...(block?{block_id:block}:{})}):"文档（版本待填写）":displayReference(targetKind==="source"?{kind:"source",source_id:targetId,sha256:sha}:{kind:"knowledge",knowledge_id:targetId})}；尚未加入关系草稿。</p> : <p>从已保存内容选择对象；也可展开下方高级选项手动定位。</p>}
           <details><summary>手动指定对象</summary><p>高级定位：请填写准确的对象编号、文档版本或原件文件指纹。加入草稿后仍需保存并核对，不会自动改用其他对象。</p><label>目标类型<select value={targetKind} onChange={e => setTargetKind(e.target.value as ObjectReferenceDto["kind"])}><option value="document">文档</option><option value="source">来源原件</option><option value="knowledge">知识</option></select></label><label>目标对象ID<input value={targetId} onChange={e => setTargetId(e.target.value)}/></label>{targetKind === "document" && <><label>固定目标版本<input value={targetVersion} onChange={e => setTargetVersion(e.target.value)}/></label><label>目标段落编号<input value={block} onChange={e => setBlock(e.target.value)}/></label></>}{targetKind === "source" && <label>来源文件指纹<input value={sha} onChange={e => setSha(e.target.value)}/></label>}</details><button onClick={add}>加入关系草稿</button><button onClick={clearForm}>取消未提交关系</button>
       <ul aria-label="关系草稿">{shown.map((r,i) => <li key={r.id}>{relationKindLabels[r.kind]} · {r.label} · {displayReference(r.target)}{identityDetails(r.target)} <label><input type="checkbox" aria-label={`嵌入呈现 第 ${i+1} 条关系`} checked={r.presentation === "embed"} onChange={event => change(b.relations.map(item => { if (item.id !== r.id) return item; const next = { ...item }; if (event.target.checked) next.presentation = "embed"; else delete next.presentation; return next; }))}/>在文档中显示固定嵌入</label> <button onClick={() => change(b.relations.filter(x => x.id !== r.id))} aria-label={`删除第 ${i+1} 条关系`}>删除</button></li>)}</ul></fieldset></details>
+        {b.base && !history && !b.unsupported && <RelationProposalPanel
+          key={`${b.base.document_id}:${b.base.version}:${b.base.content_sha256}`} source={b.base}
+          enabled={!busy && !formDirty && !b.attempt && documentLease.canWrite} onAdopt={adopt}/>}
         <section className="stitch-relations-card"><header><h3>历史与只读比较</h3></header><div className="stitch-relations-history"><label>历史版本<input value={version} onChange={e => setVersion(e.target.value)}/></label><button disabled={!b.base || busy} title={!b.base?"需要先打开或保存一份文档":undefined} onClick={() => void readHistory()}>读取历史关系（只读）</button>{history && <><p>只读比较 v{history.version}；未覆盖草稿</p><button onClick={() => { epoch.current++; setHistory(null); if (b.base) void graph(b.base); }}>返回当前草稿</button></>}</div></section>
         <details className="stitch-relations-card"><summary>关系保存与能力范围</summary><p>文档关系由本地知识库保存；图形和列表展示同一份已保存内容。学术检索与图谱增强尚未接入。</p></details>
         {b.unsupported && <details><summary>保留的原始文档（只读）</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(b.envelope, null, 2)}</pre></details>}
