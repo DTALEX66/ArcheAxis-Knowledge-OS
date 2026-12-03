@@ -3,6 +3,27 @@ import { coreCommand, listKnowledgeLedger, verifyCanonicalCore } from "../api/co
 import { ApiError } from "../api/client";
 
 afterEach(() => { delete window.__TAURI__; });
+it.each([false, true])("reads currentness on projected knowledge nodes (provenance %s)", async (provenance) => {
+  const document = {kind:"document", document_id:"doc_center", version:2, block_id:null};
+  const target = {kind:"knowledge", knowledge_id:"knowledge_1"};
+  const center = {document_id:"doc_center", version:2, content_sha256:"a".repeat(64)};
+  const knowledgeNode = {key:"knowledge", reference:target, status:"resolved", currentness:"current", object:{...target}};
+  const body = {
+    schema:"archeaxis.relation-projection/v1", snapshot_sha256:"b".repeat(64), center,
+    derived_only:true, scope:"current_source_versions_to_pinned_center",
+    nodes:[{key:"doc",reference:document,status:"resolved",object:center},knowledgeNode],
+    edges:[{id:"edge",from:"doc",to:"knowledge",direction:"outgoing",origin:"document_relation",
+      relation:{id:"fixed_relation",kind:"supports",label:"来源支持固定知识",target},source_snapshot:center,
+      ...(provenance ? {provenance:{kind:"ai_inferred"}} : {})}],
+    scan:{scanned:1,next_cursor:null,complete:true}, unsupported_sources:[], projection_truncated:false, omitted_edges:0,
+  };
+  const invoke=vi.fn().mockResolvedValue({status:200,body});
+  window.__TAURI__={core:{invoke}};
+  const input={document_id:"doc_center",version:2,...(provenance?{provenance:true}:{})};
+  await expect(coreCommand("document_graph",input)).resolves.toEqual(body);
+  invoke.mockResolvedValueOnce({status:200,body:{...body,nodes:[body.nodes[0],{...knowledgeNode,currentness:"invented"}]}});
+  await expect(coreCommand("document_graph",input)).rejects.toMatchObject({status:502,code:"incompatible"});
+});
 it("SIMULATED saved knowledge ledger forwards a cursor and checks readback and fallback", async () => {
   const item = {knowledge_id:"knowledge_1", status:"accepted", active:true, currentness:"current",
     created_at:"2026-11-30 00:00:00", head:"工程记录"};
