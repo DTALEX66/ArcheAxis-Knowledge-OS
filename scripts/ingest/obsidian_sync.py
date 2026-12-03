@@ -888,8 +888,13 @@ def sync_vault(call, root: Path, receipt=None, resolutions=None, additions=None)
                             retry.append(name)
                             needs_link_retry = True
                             continue
-                        if projected and cached:
-                            resolved = {link["ordinal"] for link in projected["link_projection"]["links"]
+                        link_projection = projected.get("link_projection", {})
+                        if link_projection.get("projection_status") == "authored_markdown_unverified":
+                            issues[name] = {"document_id": doc_id, "version": row["version"],
+                                            "projection_status": "authored_markdown_unverified",
+                                            "reason": "Core could not verify the authored Markdown bytes; existing relationships were kept."}
+                        if link_projection and cached:
+                            resolved = {link["ordinal"] for link in link_projection["links"]
                                         if link.get("status") == "resolved_reference"}
                             saved["links"] = [link for link in saved["links"] if link["ordinal"] not in resolved]
                         if refreshed_version != row["version"]:

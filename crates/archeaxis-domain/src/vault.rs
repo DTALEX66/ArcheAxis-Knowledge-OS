@@ -26,7 +26,143 @@
 //! block is recorded as a link whose fragment is a block id; the definition side is not resolved here.
 
 use rusqlite::{Connection, OptionalExtension};
-use serde_json::json;
+use serde_json::{Value, json};
+use unicode_general_category::{GeneralCategory, get_general_category};
+
+/// Byte projection for the paragraph/heading edits supported by the connected
+/// Vault writer. It proves CAS equality; the returned text is never executed.
+pub(crate) fn authored_markdown(blocks: &[Value]) -> Option<String> {
+    let literal_blocks = blocks
+        .iter()
+        .map(|block| {
+            let spans = match block.get("content") {
+                Some(content) => content.as_array()?.as_slice(),
+                None => &[],
+            };
+            let mut body = authored_inline_markdown(spans)?;
+            if let Some(suffix) = block["attrs"].get("obsidian_block_suffix") {
+                let suffix = suffix.as_str()?;
+                if !suffix.is_empty() {
+                    let block_id = suffix
+                        .strip_suffix('\n')
+                        .unwrap_or(suffix)
+                        .trim_start_matches([' ', '\t'])
+                        .strip_prefix('^')?
+                        .trim_end_matches([' ', '\t']);
+                    if block["type"] != "paragraph"
+                        || !suffix.starts_with([' ', '\t'])
+                        || block_id.is_empty()
+                        || block_id.len() > 1024
+                        || !block_id
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                    {
+                        return None;
+                    }
+                    body.push_str(suffix);
+                }
+            }
+            // Reuse the strict paragraph/heading framing without admitting
+            // rich spans into Canvas dependencies or heading-section proofs.
+            Some(
+                json!({"type":block["type"],"attrs":{"level":block["attrs"]["level"]},
+                         "content":[{"type":"text","text":body}]}),
+            )
+        })
+        .collect::<Option<Vec<_>>>()?;
+    crate::canvas_export::literal_markdown(literal_blocks.iter())
+}
+
+fn authored_inline_markdown(spans: &[Value]) -> Option<String> {
+    let mut text = String::new();
+    let mut group = String::new();
+    let mut group_mark = None;
+    for span in spans {
+        let mark = match span.get("marks") {
+            None | Some(Value::Null) => None,
+            Some(Value::Array(marks)) if marks.is_empty() => None,
+            Some(Value::Array(marks))
+                if marks.len() == 1
+                    && marks[0]["type"] == "bold"
+                    && match marks[0].get("attrs") {
+                        None | Some(Value::Null) => true,
+                        Some(Value::Object(attrs)) => attrs.is_empty(),
+                        _ => false,
+                    } =>
+            {
+                Some(&marks[0])
+            }
+            _ => return None,
+        };
+        if mark != group_mark {
+            append_authored_group(&mut text, &group, group_mark.is_some());
+            group.clear();
+            group_mark = mark;
+        }
+        group.push_str(match span["type"].as_str()? {
+            "text" => span["text"].as_str()?,
+            "hardBreak" => "  \n",
+            _ => return None,
+        });
+    }
+    append_authored_group(&mut text, &group, group_mark.is_some());
+    Some(text)
+}
+
+fn append_authored_group(output: &mut String, group: &str, bold: bool) {
+    if !bold {
+        output.push_str(group);
+        return;
+    }
+    if group.chars().next().is_some_and(vault_alnum)
+        && group.chars().next_back().is_some_and(vault_alnum)
+        && !group.contains(['*', '\n'])
+    {
+        output.push_str("**");
+        output.push_str(group);
+        output.push_str("**");
+    } else {
+        output.push_str("<strong>");
+        for character in group.chars() {
+            match character {
+                '&' => output.push_str("&amp;"),
+                '<' => output.push_str("&lt;"),
+                '>' => output.push_str("&gt;"),
+                _ => output.push(character),
+            }
+        }
+        output.push_str("</strong>");
+    }
+}
+
+fn vault_alnum(character: char) -> bool {
+    // The bundled Python 3.13 Vault writer uses Unicode 15.1. The existing
+    // Rust category table is Unicode 16.0. These are the alphanumeric ranges
+    // added in 16.0, which still take the HTML fallback in the Vault writer.
+    if matches!(character as u32,
+        0x1C89..=0x1C8A | 0xA7CB..=0xA7CD | 0xA7DA..=0xA7DC | 0x105C0..=0x105F3
+        | 0x10D40..=0x10D65 | 0x10D6F..=0x10D85 | 0x10EC2..=0x10EC4 | 0x11380..=0x11389
+        | 0x1138B | 0x1138E | 0x11390..=0x113B5 | 0x113B7 | 0x113D1 | 0x113D3
+        | 0x116D0..=0x116E3 | 0x11BC0..=0x11BE0 | 0x11BF0..=0x11BF9 | 0x13460..=0x143FA
+        | 0x16100..=0x1611D | 0x16130..=0x16139 | 0x16D40..=0x16D6C | 0x16D70..=0x16D79
+        | 0x18CFF | 0x1CCF0..=0x1CCF9 | 0x1E5D0..=0x1E5ED | 0x1E5F0..=0x1E5FA)
+    {
+        return false;
+    }
+    // Python str.isalnum uses letter and numeric categories rather than
+    // Rust char::is_alphanumeric's broader derived Alphabetic property.
+    matches!(
+        get_general_category(character),
+        GeneralCategory::UppercaseLetter
+            | GeneralCategory::LowercaseLetter
+            | GeneralCategory::TitlecaseLetter
+            | GeneralCategory::ModifierLetter
+            | GeneralCategory::OtherLetter
+            | GeneralCategory::DecimalNumber
+            | GeneralCategory::LetterNumber
+            | GeneralCategory::OtherNumber
+    )
+}
 
 /// One relationship a note declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -639,6 +775,49 @@ pub fn knowledge_for_note(conn: &Connection, note_body: &str) -> rusqlite::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn authored_vault_markdown_matches_inline_writeback_bytes() {
+        let blocks = json!([
+            {"type":"heading","attrs":{"level":2,"obsidian_block_suffix":""},"content":[{"type":"text","text":"例"}]},
+            {"type":"paragraph","attrs":{"obsidian_block_suffix":" ^marker\n"},"content":[
+                {"type":"text","text":"双","marks":[{"type":"bold"}]},
+                {"type":"text","text":"链","marks":[{"type":"bold"}]},
+                {"type":"hardBreak"},
+                {"type":"text","text":"<核对&>!'\"","marks":[{"type":"bold","attrs":{}}]},
+                {"type":"text","text":" [[Later]]"}
+            ]}
+        ]);
+        assert_eq!(
+            authored_markdown(blocks.as_array().unwrap()).as_deref(),
+            Some("## 例\n\n**双链**  \n<strong>&lt;核对&amp;&gt;!'\"</strong> [[Later]] ^marker\n")
+        );
+        let marks = json!([{"type":"paragraph","content":[
+            {"type":"text","text":"a\u{0345}","marks":[{"type":"bold"}]},
+            {"type":"text","text":"x*y","marks":[{"type":"bold","attrs":null}]}
+        ]}]);
+        assert_eq!(
+            authored_markdown(marks.as_array().unwrap()).as_deref(),
+            Some("<strong>a\u{0345}</strong><strong>x*y</strong>")
+        );
+        let unicode_16 = json!([{"type":"paragraph","content":[{"type":"text","text":"\u{1c89}","marks":[{"type":"bold"}]}]}]);
+        assert_eq!(
+            authored_markdown(unicode_16.as_array().unwrap()).as_deref(),
+            Some("<strong>\u{1c89}</strong>")
+        );
+    }
+
+    #[test]
+    fn authored_vault_markdown_refuses_unknown_or_attributed_marks() {
+        for marks in [
+            json!([{"type":"italic"}]),
+            json!([{"type":"bold"},{"type":"italic"}]),
+            json!([{"type":"bold","attrs":{"unknown":true}}]),
+        ] {
+            let blocks = json!([{"type":"paragraph","content":[{"type":"text","text":"[[Later]]","marks":marks}]}]);
+            assert!(authored_markdown(blocks.as_array().unwrap()).is_none());
+        }
+    }
 
     #[test]
     fn backticks_in_an_info_string_do_not_swallow_later_vault_links() {

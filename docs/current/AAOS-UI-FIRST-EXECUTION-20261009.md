@@ -8708,3 +8708,17 @@ V3 整体仍为 `PARTIAL`。已存研究结论连同支持、反证和未决来�
 **J4 真实匹配盲测。** 在已实装 J2 候选的正式 Core `e900a048`，先用独立自编材料执行一次真实演练以取得先验错误。两臂在同一个 `aaos-fast-4b` 实例、同一未见材料、问题、授权资产、2,048 token 输出限制和 1,536 token 推理额度下各派发一次。修订臂使用既有人工审核的纠正后继。先封存匿名评分，再解盲。原规则为 4/6，修订规则为 6/6，两个目标错误均改正，四个对照项保持正确。两个分数和对应原始答案已独立冷启动读回。早期冻结方案的 token 预算检查明确阻断，未发生推理。该结果覆盖一份冻结材料的工程改善，真人独立评价和 Owner 验收仍待完成。[盲测执行](../../.project-local/runs/be268a2d33/j4-tool-lending-actual-v3-r1-1203/artifacts/heldout.json) · [解盲](../../.project-local/runs/be268a2d33/j4-tool-lending-actual-v3-r1-1203/artifacts/unblinded-outcome.json)。
 
 V3 整体仍为 `PARTIAL`。下一物理共同生命周期需覆盖冷启动、两小时长稳、同窗 Core 恢复及 60 Hz 实体滚动，并核对所选最终候选的窗口和键盘／读屏。现有候选已完成该物理流程的只读输入预检。[物理执行入口](../../.project-local/probes/j6-final-physical-wave-1203.md)。
+
+<a id="v3-rich-vault-final-core-and-window-20261203"></a>
+
+### 2026-12-03 富文本 Vault 补链、精确 Core 冷读与窗口五态
+
+**J3／X6 富文本推回后补链。** Core 按 Vault 写回规则核对连续粗体、硬换行、标点转义和 Unicode 字符判断。不能证明文件字节与已保存正文一致时，同步保留版本与关系，并报告跳过原因。Rust 序列化 2 项、HTTP 6 项、Python 53 项通过。测试后恢复了两处与行为无关的原格式，以精确文件和测试回执核对等价。正式 Release 和断网实装均使用普通 AAOS 编辑推回 Vault，随后加入迟到目标。旧固定与人工链接保持原 ID，新增链接只产生一版，重复同步不新增版本，两次独立 Core 正常退出。三份回送逐字节一致，富文本原件保留 UTF-8 BOM、CRLF 和 104 字节。[正式 Release](../../.project-local/runs/be268a2d33/j3-rich-vault-actual-release-r1-1203/artifacts/rich-vault-refresh.json) · [断网富文本实装](../../.project-local/runs/be268a2d33/j3-rich-window-nvda-wsb-r1-1203/artifacts/installed/return/obsidian-rich-refresh-installed.json)。
+
+**J4 与 X8 精确冷读。** 断网候选 `ac837546 / a5a83da8 / 63f72115` 只替换 Core 与同步适配器。用其 Core 把 J4 既有两臂原答、评测、授权、固定素材和 CAS 冷读核对，模型派发为零。原 4/6 至 6/6 盲测仍归属此前做真实推理的候选。X8 用两个已保全的来源库分别核对当前／历史、恢复代次围栏和明确退役，四次独立启动、62 次成功 GET。资料、研究、学习和 AI 对同一来源的固定关系保持。X8 的这个回执覆盖 Core，既有原生界面回执仍按其候选身份核对。[J4 冷读](../../.project-local/runs/be268a2d33/j4-final-core-cold-vaultrich-r1-1203/artifacts/j4-final-core-cold.json) · [X8 冷读](../../.project-local/runs/be268a2d33/x8-final-core-cold-vaultrich-r1-1203/artifacts/x8-final-core-cold.json)。
+
+**J6 Windows 五态。** 同一断网实装在 1920×1080 的 Windows 桌面测得初始、拖边后的中间尺寸、最小、最大化和恢复。五份窗口证据核对实际几何，最大横向溢出为 0，Host 与 Core 正常退出。首次组合的富文本与窗口个案通过，NVDA 在按键前未取得精确 Host 前台身份。正式安装、更新和回退皆退出 0，撤去 1,090 个新增成员，1,906 个试验文件逐字节一致。累计包 28,213,299 B，SHA-256 `ba2be4aa0206d215347bd763c9e7a6498d239f6959d9384d203d319ad5df9056`。[封包](../../.project-local/runs/be268a2d33/v3vaultrichup/artifacts/package.json) · [窗口五态](../../.project-local/runs/be268a2d33/j3-rich-window-nvda-wsb-r1-1203/artifacts/installed/return/installed-owner-window.json) · [首次组合及回退](../../.project-local/runs/be268a2d33/j3-rich-window-nvda-wsb-r1-1203/artifacts/installed/return/terminal.json)。
+
+**J6 NVDA 仍待验。** 针对同一封包单独复验 NVDA。两轮都核对了前台及候选窗口身份，实际 Tab 输入进入工作台。第三轮使用了相邻的可见导航按钮作为起点，NVDA 已读出表格和 Jazz 行内容，但既定行引用未取得焦点，无法证明 Shift+Tab 后返回同一行。两轮官方安装、更新和回退各退出 0，各有 1,891 个试验文件逐字节一致。前序旧 Host 的键盘及读屏结果保留原候选身份。[第二轮](../../.project-local/runs/be268a2d33/j3-rich-nvda-retry-wsb-r2-1203/artifacts/installed/return/terminal.json) · [第三轮](../../.project-local/runs/be268a2d33/j3-rich-nvda-retry-wsb-r3-1203/artifacts/installed/return/terminal.json)。
+
+**J5 与物理验收接续。** SUP-034 所选的 OpenMAIC 本机生成已有 Core 正式 HTTP、持久派发和已生成场景的客户端阅读。现行学习工作台缺少发起本机大纲与场景生成的正式入口。按已有能力发现和实际消费者范围补接并取证，保留冻结布局。最终 Host 锁定后，再合并执行实体冷启、两小时长稳、同窗 Core 恢复与 60 Hz 滚动，避免在已知将变动的 Host 上重复两小时试验。V3 整体仍为 `PARTIAL`。独立真人质量和 Owner 验收待完成。[现行决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md) · [接线和资格入口](../../.project-local/probes/j5-final-openmaic-generation-1203.md) · [实体脚本](../../.project-local/probes/j6-final-physical-wave-1203.md)。

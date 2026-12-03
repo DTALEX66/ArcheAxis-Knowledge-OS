@@ -1398,7 +1398,7 @@ fn refresh_vault_links(
         // prove that the observed CAS bytes encode the same body.
         let rendered = editor["content"]
             .as_array()
-            .and_then(|blocks| canvas_export::literal_markdown(blocks.iter()));
+            .and_then(|blocks| vault::authored_markdown(blocks));
         let Some(rendered) = rendered else {
             return Ok(VaultPullProjection {
                 editor: None,
