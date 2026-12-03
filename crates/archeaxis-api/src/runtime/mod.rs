@@ -930,6 +930,7 @@ struct MachineAnswerBody {
     question: String,
     #[serde(default)]
     response_format: Option<serde_json::Value>,
+    relation_proposal: Option<archeaxis_domain::relation_proposal::RelationProposalRequest>,
     #[serde(default)]
     context_grant: Option<archeaxis_domain::context_grant::Consumption>,
     #[serde(default)]

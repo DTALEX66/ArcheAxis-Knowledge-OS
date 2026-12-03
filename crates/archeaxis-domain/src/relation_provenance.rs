@@ -14,15 +14,34 @@ const MAX_RECORD_BYTES: usize = 256 * 1024;
 pub struct RelationIntent {
     pub request_id: String,
     pub declare: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub adopt: Vec<RelationAdoption>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct RelationAdoption {
+    pub relation_id: String,
+    pub answer_id: String,
 }
 
 impl RelationIntent {
     pub(crate) fn validate(&self) -> Result<(), Error> {
         let mut seen = BTreeSet::new();
+        let mut answers = BTreeSet::new();
         if !token(&self.request_id)
-            || self.declare.is_empty()
-            || self.declare.len() > 256
-            || !self.declare.iter().all(|id| token(id) && seen.insert(id))
+            || (self.declare.is_empty() && self.adopt.is_empty())
+            || self.declare.len().saturating_add(self.adopt.len()) > 256
+            || !self
+                .declare
+                .iter()
+                .all(|id| token(id) && seen.insert(id.as_str()))
+            || !self.adopt.iter().all(|adopt| {
+                token(&adopt.relation_id)
+                    && token(&adopt.answer_id)
+                    && seen.insert(&adopt.relation_id)
+                    && answers.insert(&adopt.answer_id)
+            })
         {
             return Err(Error::Invalid("invalid explicit relation declaration"));
         }
@@ -53,6 +72,19 @@ pub(crate) enum Provenance {
         source_id: String,
         source_sha256: String,
     },
+    AiInferred {
+        answer_id: String,
+        model: String,
+        output_sha256: String,
+        adoption: HumanAdoption,
+    },
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HumanAdoption {
+    requested_by: Human,
+    request_id: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -256,6 +288,37 @@ pub(crate) fn declare(
                 origin: Provenance::HumanDeclared {
                     requested_by: Human::Human,
                     request_id: intent.request_id.clone(),
+                },
+            },
+        );
+    }
+    for adoption in &intent.adopt {
+        if prior.contains_key(adoption.relation_id.as_str()) {
+            return Err(Error::Invalid("AI adoption must identify a new relation"));
+        }
+        let edge = next
+            .get(adoption.relation_id.as_str())
+            .ok_or(Error::Invalid(
+                "adopted relation is missing from the saved version",
+            ))?;
+        let proposal = crate::relation_proposal::for_adoption(
+            tx,
+            &adoption.answer_id,
+            &previous_snapshot,
+            edge,
+        )?;
+        receipt.edges.insert(
+            adoption.relation_id.clone(),
+            Entry {
+                edge_sha256: digest(edge),
+                origin: Provenance::AiInferred {
+                    answer_id: adoption.answer_id.clone(),
+                    model: proposal["model"].as_str().unwrap().into(),
+                    output_sha256: proposal["output_sha256"].as_str().unwrap().into(),
+                    adoption: HumanAdoption {
+                        requested_by: Human::Human,
+                        request_id: intent.request_id.clone(),
+                    },
                 },
             },
         );

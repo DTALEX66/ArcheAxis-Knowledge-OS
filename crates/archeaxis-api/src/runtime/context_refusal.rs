@@ -14,6 +14,9 @@ pub(super) fn answer_request(body: &MachineAnswerBody) -> Value {
     if let Some(format) = &body.response_format {
         request["request"]["response_format"] = format.clone();
     }
+    if let Some(proposal) = &body.relation_proposal {
+        request["request"]["relation_proposal"] = json!(proposal);
+    }
     if let Some(model) = &body.model {
         request["request"]["model"] = json!(model);
     }
