@@ -553,6 +553,12 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             if p.get("cursor").is_some() {
                 query.push(format!("cursor={}", reference_id(p, "cursor")?));
             }
+            if let Some(value) = p.get("provenance") {
+                let provenance = value.as_bool().ok_or("CORE_COMMAND_PROVENANCE_INVALID")?;
+                if provenance {
+                    query.push("provenance=true".into());
+                }
+            }
             (
                 "GET",
                 format!(
@@ -3275,6 +3281,18 @@ mod teaching_bridge_tests {
             "/api/v1/documents/doc.real/relations?version=3&cursor=doc.cursor"
         );
         assert!(graph.2.is_none());
+        let graph_with_provenance = route(&Request {
+            operation: Operation::DocumentGraph,
+            payload: json!({"document_id":"doc.real","version":3,"cursor":"doc.cursor","provenance":true}),
+        }).unwrap();
+        assert_eq!(
+            graph_with_provenance.1,
+            "/api/v1/documents/doc.real/relations?version=3&cursor=doc.cursor&provenance=true"
+        );
+        assert!(route(&Request {
+            operation: Operation::DocumentGraph,
+            payload: json!({"document_id":"doc","provenance":"true"}),
+        }).is_err());
         let collection=route(&Request{operation:Operation::CollectionQuery,payload:serde_json::json!({"document_id":"doc.real","version":2,"view_id":"view.real","offset":20,"limit":10})}).unwrap();
         assert_eq!(collection.0, "GET");
         assert_eq!(
