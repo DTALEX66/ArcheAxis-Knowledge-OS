@@ -8935,3 +8935,12 @@ V3 仍为 `PARTIAL`。实际实体候选的排序入口、两小时长稳、Core
 **矩阵对账。** 已逐项检查本期 36 项必验操作及此前无直接挂证的 31 项，两者没有交集。保留 22 项可选或长期、7 项独立平台方向和 2 项有限承诺的原范围。最新对账补挂同栅格 PDF、精确 Host 的读屏及既有平台方向；局部图谱与白主题专注冷读仍有具体证据缺口。[逐项对账](../../.project-local/artifacts/intent-mandatory-final-candidate-audit-1203.json)，SHA-256 `7d0c57c8057c763a7312201a46e985fe4f28312fd4a3aef42e647e2e39c47b95`。
 
 V3 仍为 `PARTIAL`。最终候选还需两小时长稳、同窗 Core 恢复、可信 60 Hz 滚动、矩阵余项、独立真人质量和 Owner 验收。
+
+
+<a id="v3-cjk-release-20261203"></a>
+
+### 2026-12-03 中文提取检索正式 Core 与累计升级
+
+Core 正式源码 `26741b1d`，产物 SHA-256 `8d31347878a15c4c54e6ad23c9be8e13af44b00797c76b587f1654978ca061f1`。对同一隔离旧库两次独立冷启，每次正式接口依次检索“扫描页”、“扫描”、完整中文串及缺席词，目标命中数均为 `1/1/1/0`。三次命中保持原件、提取器和正文身份，原证据库摘要保持，零新 OCR 派发，两次正式 Core 正常退出 0。[正式构建](../../.project-local/runs/ba91beb982/transform-cjk-release-core-r1-1203/artifacts/execution.json) · [两次冷读](../../.project-local/runs/be268a2d33/transform-cjk-release-readback-fixed-r1-1203/artifacts/transform-cjk-release-readback.json)，SHA-256 `5981cda185f32406bae9036250044790e291c04a301126f9e52028d0a32864b`。
+
+累计包 SHA-256 `f0c9edf7bf571030ad8b5af325d244405296634f28f7608bf267b48106917be3`，后端清单 `706aa08b`。逐项对比前驱只更换 Core 程序成员，Host、内嵌前端入口与本机分类配置按原字节复用。正式升级及回退预演均退出 0，核对 1,147 个变化成员，逆向撤回 1,122 个新增成员。容量前测、投影及后测均未触发新增复核。此处完成正式 Core 读回和封包预演，桌面业务、实体长稳、窗口恢复与其余具名验收分别续证。[封包执行](../../.project-local/runs/be268a2d33/transform-cjk-core-seal-r1-1203/artifacts/execution.json)，SHA-256 `20647ab35878d897c1d970e6b59ab76612f73a79ee9a34783cc62dddd56f7d7b`。
