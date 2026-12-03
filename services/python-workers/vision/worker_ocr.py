@@ -22,6 +22,7 @@ import argparse
 import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import math
 import os
@@ -43,6 +44,7 @@ WORKER_IDENTITY = "python-worker-ocr-ndjson"
 
 SUPPORTED = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}
 MAX_IMAGE_BYTES = 64 * 1024 * 1024
+MAX_ORIENTED_JPEG_PIXELS = 50_000_000
 
 
 def _run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
@@ -586,6 +588,48 @@ def probe(lang: str = "eng", tessdata_dir: Path | None = None) -> dict:
         }
 
 
+def _ocr_raster(image_bytes: bytes) -> tuple[bytes, dict]:
+    """Use the displayed JPEG orientation for recognition and its pixel coordinates."""
+    if not image_bytes.startswith(b"\xff\xd8\xff"):
+        return image_bytes, {}
+    from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
+
+    try:
+        image = Image.open(io.BytesIO(image_bytes), formats=("JPEG",))
+    except UnidentifiedImageError:
+        # Preserve the recognizer's existing invalid-image behavior.
+        return image_bytes, {}
+    with image:
+        orientation = image.getexif().get(ExifTags.Base.Orientation)
+        if not isinstance(orientation, int) or orientation not in range(2, 9):
+            return image_bytes, {}
+        source_width, source_height = image.size
+        if source_width * source_height > MAX_ORIENTED_JPEG_PIXELS:
+            raise ValueError("JPEG orientation normalization exceeds the 50-megapixel budget")
+        with ImageOps.exif_transpose(image) as display:
+            engine_width, engine_height = display.size
+            with io.BytesIO() as encoded:
+                if display.mode == "CMYK":
+                    with display.convert("RGB") as rgb:
+                        rgb.save(encoded, format="PNG")
+                else:
+                    display.save(encoded, format="PNG")
+                if encoded.tell() > MAX_IMAGE_BYTES:
+                    raise ValueError("JPEG orientation normalization exceeds the 64 MiB OCR budget")
+                raster = encoded.getvalue()
+    return raster, {
+        "exif_orientation": orientation,
+        "source_width": source_width,
+        "source_height": source_height,
+        "engine_width": engine_width,
+        "engine_height": engine_height,
+        "engine_input_bytes": len(raster),
+        "engine_input_sha256": hashlib.sha256(raster).hexdigest(),
+        "engine_input_media_type": "image/png",
+        "region_coordinate_space": "exif_display_pixels",
+    }
+
+
 def extract(
     path: Path,
     lang: str,
@@ -603,17 +647,18 @@ def extract(
     if path.suffix.lower() not in SUPPORTED:
         raise ValueError(f"unsupported image extension: {path.suffix}")
 
-    # Feed the same bounded image bytes to both renderers. Native Leptonica
+    # Feed the same bounded raster to both renderers. Native Leptonica
     # fopen cannot reliably open extended Windows paths used by Core staging.
     with path.open("rb") as image:
         image_bytes = image.read(MAX_IMAGE_BYTES + 1)
     if not image_bytes or len(image_bytes) > MAX_IMAGE_BYTES:
         raise ValueError("input image is empty or exceeds the 64 MiB OCR budget")
+    engine_image, orientation = _ocr_raster(image_bytes)
 
     warnings: list[dict] = []
     if chosen == "tesseract":
         def image_run(command: list[str]) -> subprocess.CompletedProcess:
-            result = _run(command, input=image_bytes, capture_output=True, timeout=300)
+            result = _run(command, input=engine_image, capture_output=True, timeout=300)
             for field in ("stdout", "stderr"):
                 value = getattr(result, field)
                 if isinstance(value, bytes):
@@ -699,9 +744,9 @@ def extract(
         runtime = "worker-python"
         python_version = sys.version.split()[0]
         try:
-            words, text, rapidocr_version = _rapidocr_words(image_bytes)
+            words, text, rapidocr_version = _rapidocr_words(engine_image)
         except _RapidOCRMissingError:
-            external = _external_rapidocr(image_bytes)
+            external = _external_rapidocr(engine_image)
             words, text, rapidocr_version = external["words"], external["text"], external["version"]
             runtime, python_version = external["runtime"], external["python_version"]
         ordered_words = words
@@ -731,6 +776,8 @@ def extract(
             "fallback_reason": fallback_reason,
             "warnings": warnings,
         }
+    if orientation:
+        engine_params["orientation_normalization"] = orientation
 
     # R08: the Core's projection contract is line-based for every route, so the
     # structure artifact carries the canonical line anchors of the recognised text
@@ -806,6 +853,8 @@ def extract(
         "lowest_score": min(scored) if scored else None,
     }
     losses = [f"subprocess warning: {w['message'][:200]}" for w in warnings]
+    if orientation:
+        losses.append("JPEG EXIF orientation was applied before OCR; regions use displayed image pixels")
     if fallback_reason:
         losses.append(f"tesseract was unavailable; the rapidocr fallback was used: {fallback_reason}")
     if reading_order.get("applied") and reading_order.get("differs_from_engine_order"):
