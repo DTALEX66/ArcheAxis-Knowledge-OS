@@ -14,7 +14,7 @@ from datetime import date, datetime, time
 from email.parser import BytesParser
 from html.parser import HTMLParser
 from typing import NamedTuple
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 MAX_BYTES = 16 * 1024 * 1024
@@ -155,6 +155,24 @@ def epub_reading_units(root):
     return units
 
 
+def epub_resource_path(base, href):
+    """Resolve a local EPUB URI to a ZIP member without opening a filesystem path."""
+    if not href or href.startswith(" ") or re.search(r"[\x00-\x1f\x7f]", href):
+        raise ValueError("invalid EPUB resource URI")
+    reference = urlsplit(href)
+    if reference.scheme or reference.netloc or reference.path.startswith("/"):
+        raise ValueError("EPUB resource URI must be archive-relative")
+    if re.search(r"%(?![0-9a-f]{2})|%2f", reference.path, re.IGNORECASE):
+        raise ValueError("invalid EPUB resource path escape")
+    path = unquote(reference.path, errors="strict")
+    if re.search(r"[\\:\x00-\x1f\x7f]", path) or path.endswith("/"):
+        raise ValueError("invalid EPUB resource path")
+    name = posixpath.normpath(posixpath.join(posixpath.dirname(base), path)) if path else base
+    if name in (".", "..") or name.startswith("../"):
+        raise ValueError("EPUB resource path leaves the archive")
+    return name
+
+
 def epub(raw):
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         infos = archive.infolist()
@@ -183,10 +201,7 @@ def epub(raw):
             item = manifest.get(key)
             if item is None:
                 raise ValueError("EPUB spine item missing")
-            href = item.get("href", "")
-            if ":" in href or href.startswith("/") or ".." in href.split("/"):
-                raise ValueError("EPUB external/traversal chapter is forbidden")
-            name = posixpath.join(posixpath.dirname(rootfile), href)
+            name = epub_resource_path(rootfile, item.get("href", ""))
             chapter_raw = archive.read(name)
             reading_units = epub_reading_units(epub_xhtml(chapter_raw))
             chapter_list.append({"chapter": index, "path": name,
@@ -199,13 +214,12 @@ def epub(raw):
         if not parts:
             raise ValueError("EPUB has no readable spine text")
         toc = []
+        spine_text_paths = {row["path"] for row in locations}
         for item in manifest.values():
             if "nav" not in item.get("properties", "").split():
                 continue
-            href = item.get("href", "")
-            if ":" in href or ".." in href.split("/") or href.startswith("/"):
-                raise ValueError("unsafe EPUB navigation path")
-            nav = epub_xhtml(archive.read(posixpath.join(posixpath.dirname(rootfile), href)))
+            nav_path = epub_resource_path(rootfile, item.get("href", ""))
+            nav = epub_xhtml(archive.read(nav_path))
             xhtml = "{http://www.w3.org/1999/xhtml}"
             role = "{http://www.idpf.org/2007/ops}type"
             sections = nav.findall(f".//{xhtml}nav")
@@ -214,8 +228,18 @@ def epub(raw):
                 # Older books can declare a navigation document with one untyped navigation list.
                 contents = sections
             for section in contents:
-                toc.extend({"href": link.attrib["href"], "title": "".join(link.itertext()).strip()}
-                           for link in section.iter(f"{xhtml}a") if "href" in link.attrib)
+                for link in section.iter(f"{xhtml}a"):
+                    href = link.get("href")
+                    if href is None:
+                        continue
+                    row = {"href": href, "title": "".join(link.itertext()).strip()}
+                    try:
+                        target = epub_resource_path(nav_path, href)
+                    except ValueError:
+                        target = None
+                    if target in spine_text_paths:
+                        row["target_path"] = target
+                    toc.append(row)
         import hashlib
         assets = [{"path": x.filename, "bytes": x.file_size,
                    "sha256": hashlib.sha256(archive.read(x.filename)).hexdigest()} for x in infos
