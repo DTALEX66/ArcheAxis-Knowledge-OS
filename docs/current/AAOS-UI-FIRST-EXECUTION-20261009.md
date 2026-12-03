@@ -8904,3 +8904,19 @@ V3 仍为 `PARTIAL`。正式任务批次与语义入口均已运行。真实重�
 **重排运行时。** 受控回环用官方 llama.cpp b12948 Windows CPU 发行件，核对 ZIP SHA-256 和 GitHub SLSA 证明。复用本机既有 Qwen3-Reranker-0.6B Q8_0 分类权重，其双分类头和 yes/no 标签已逐字核对。独立临时进程在 127.0.0.1 对同三条合成文档实际返回 `0.9999548793`、`0.0003287021` 和 `0.0000200639`，顺序与预期一致。进程按探针生命周期回收，模型文件摘要保持。官方接口提供分类分数，和现有 Responses 概率证据不同。产品接线正在独立实施，现有安装候选仍按上一轮向量实测和明确重排降级记账。[独立重排实测](../../.project-local/runs/be268a2d33/qwen3-classifier-loopback-r1-1203/artifacts/rank-compatibility.json)，SHA-256 `5b614602086ec3d1e7a2db022f1f79730c08594068318957eb5c8b8f87ad28fc` · [官方发行](https://github.com/ggml-org/llama.cpp/releases/tag/b12948)。
 
 **剩余 121 项。** 在原 186 意图对账基础上逐项补登记当前去向。36 条是本期必验操作，37 条保留有限承诺及长期原义，23 条可选或长期，19 条走独立平台与方向，5 条外部专业活动保留现有接回，1 条独立真人与 Owner 结果。90 条已补挂明确范围的实测、历史回执或已复现反例，31 条保留现行需求或专门验收入口。索引只证明归属和证据定位，不推定各行已经通过。[121 项追加索引](../../.project-local/artifacts/intent-role-followup-1203/index.json)，SHA-256 `8a339381394a8da07be38c800b29e68098babdd56219aef49378372db908a575`。
+
+<a id="v3-local-classifier-product-20261203"></a>
+
+### 2026-12-03 正式语义检索使用本地分类重排
+
+**CAP-0110:3／:4。** 全局搜索保留原文字和语义入口，提供明确勾选的本机分类重排。Core 只接纳固定随运行包登记的分类运行时和外置 GGUF，使用请求作用域的本机回环进程，退出后回收。新协议按 Qwen 双分类概率打分，原逐 token 概率协议仍沿用原条件。未登记或失败时保留已有检索结果和可用状态。类型检查、Core 定向 5 项、Worker 37 项、前端及桥接 75 项通过。
+
+**实际查询。** 使用与独立官方探针对照的同三个合成候选，在 Core 的正式本地语义接口显式选择分类。按固定身份核对三行，得到 `0.9999548793`、`0.0003287021` 和 `0.0000200639`。未接纳的对照留在工作区且未进入结果，返回值有独立分类来源字段，没有代填旧协议的概率字段。Core 正常关闭，库无 WAL，分类器伴随请求终止。早期试验引用了会被 Core 拒绝的解释器联接路径，零模型调用，保留其失败回执。[正式 Core 真实模型](../../.project-local/runs/c14d467c6d/j3-core-classifier-business-r3-1203/artifacts/core-classifier.json)，SHA-256 `a2f4a0d9b8b03c7b3ddaba42412cdcb21e4beb600943e5c26999a5977017bd2e`。
+
+**正式候选资源登记。** 32 个锁定运行成员和许可证共 54,379,347 字节。现有共享模型不复制，项目内登记明确的本地文件身份，Tauri 和 Python 启动器分别投影同一种可信启动字段，原 Worker profile 可继续读取。合成分发定向验证覆盖完整成员、未选可执行文件排除和外置模型修改拒绝，实际成员及启动字段也独立读回。[精确运行资源](../../.project-local/runs/ba91beb982/classifier-stage-actual-r1-1203/artifacts/classifier-staging.json) · [最终启动字段核对](../../.project-local/runs/ba91beb982/classifier-stage-launch-proof-r1-1203/artifacts/classifier-launch-binding.json)。
+
+**Windows 累计候选。** 正式源码 `ea3f6d61`，Host `4e0d65a1`、Core `38a100b1`、后端清单 `0c865725`，累计 ZIP 49,819,015 字节，SHA-256 `06e43261dcd91e7a53a26d81a7aae9bc54b1bef0421bb0282da5efd10a808ac6`。新增 32 个分类运行成员，外置模型只登记，未进入 ZIP。正式升级与回退预演核对 1,147 项，回退移除 1,122 个新增成员。首次 Host 包预构建缺少源内锁文件的归档成员，补入后沿用已通过的前端与 Core 构建。首次封包报告把旧清单列表作为对象读取，在正式 ZIP 发出前退出，保留原失败回执。后继重新封包通过。[正式 Host](../../.project-local/runs/ba91beb982/semantic-classifier-host-r2-1203/artifacts/execution.json) · [累计包](../../.project-local/runs/be268a2d33/semantic-classifier-seal-r2-1203/artifacts/package.json)。
+
+**正式 Release 与 Sandbox 差异。** 同累积封包的精确 Release Core 在宿主隔离库调用同一分类器，通过正式 HTTP 回读，返回与 Debug Core 同样的三条分数和顺序。独立 Core 正常退出，模型子进程已回收。断网 Sandbox 同一正式包成功安装和应用，确认只读模型文件大小及摘要，实际界面明确提示分类重排不可用，没有生成排名。正式回退退出 0，移除 1,122 个新增成员，4 个试验文件保全，Sandbox 已关闭。该结果保留为安装界面的失败边界，实体安装的 Handoff 与进程作用域待独立核对。[精确 Release 真实模型](../../.project-local/runs/be268a2d33/j3-core-classifier-business-release-r1-1203/artifacts/core-classifier.json)，SHA-256 `10ccd10d2b1a101506532bf59364275d4dbaedc207f0ffd2c820813c9090b39f` · [Sandbox 直接回执](../../.project-local/runs/be268a2d33/semantic-classifier-installed-r1-1203/artifacts/installed/return/semantic-classifier-installed.json)，SHA-256 `6c050b3a9fec2df99c0d70f67fa9240bd4e54109f91e9a4ca6630e24fd63da3c`。
+
+V3 仍为 `PARTIAL`。实际实体候选的排序入口、两小时长稳、Core 同窗恢复、实体滚动及完整证据对账仍须闭合。独立真人质量和 Owner 验收继续保留各自实际状态。
