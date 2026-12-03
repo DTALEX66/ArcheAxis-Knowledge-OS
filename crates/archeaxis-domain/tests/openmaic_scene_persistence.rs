@@ -246,9 +246,152 @@ fn initial_pbl_project_roundtrips_exactly_and_runtime_state_is_refused() {
         .as_str()
         .unwrap()
         .to_owned();
+
+    use archeaxis_domain::{anchor, knowledge, source, teaching as teaching_records};
+    use teaching_records::{ProducerKind, RecordKind, RecordPrivacy, RecordScope, TeachingRecord};
+    fn snapshot(doc: &Value) -> Value {
+        json!({"document_id":doc["document_id"], "version":doc["version"], "content_sha256":doc["content_sha256"]})
+    }
+    const PRACTICE_PREPARATION_ATTR: &str = "archeaxis_pbl_practice_preparation";
+    let preparation_marker = json!({
+        "schema":"archeaxis.pbl-practice-preparation/v1", "scene":snapshot(&saved["document"]),
+        "material":frame["source"], "milestone_id":"ms_a-1"
+    });
+    let mut preparation_editor = editor("Prepare milestone evidence.");
+    preparation_editor["attrs"][PRACTICE_PREPARATION_ATTR] = preparation_marker;
+    let mut wrong = preparation_editor.clone();
+    wrong["attrs"][PRACTICE_PREPARATION_ATTR]["milestone_id"] = json!("missing");
+    assert!(document::create_optional(&mut conn, None, None, "Wrong milestone", wrong).is_err());
+    let mut wrong = preparation_editor.clone();
+    wrong["attrs"][PRACTICE_PREPARATION_ATTR]["material"] = snapshot(&material(&mut conn));
+    assert!(document::create_optional(&mut conn, None, None, "Wrong material", wrong).is_err());
+    let preparation = document::create_optional(
+        &mut conn,
+        None,
+        None,
+        "Fixed preparation",
+        preparation_editor,
+    )
+    .unwrap();
+
+    let source::ImportOutcome::Imported { source_id, .. } =
+        source::import_source(&mut conn, b"Synthetic source", "evidence.md", None).unwrap()
+    else {
+        panic!("expected source fixture");
+    };
+    let source_hash = hex::encode(Sha256::digest(b"Synthetic source"));
+    let aid = anchor::add_anchor(&mut conn, &source_id, &source_hash, r#"{"line":1}"#).unwrap();
+    let kid = knowledge::create_knowledge(
+        &mut conn,
+        "FACTUAL_CLAIM",
+        "Milestone evidence",
+        "accepted",
+        None,
+        Some(&aid),
+        "human",
+    )
+    .unwrap();
+    let wrong_source = b"Unrelated immutable original";
+    let source::ImportOutcome::Imported {
+        source_id: wrong_source_id,
+        ..
+    } = source::import_source(&mut conn, wrong_source, "unrelated.md", None).unwrap()
+    else {
+        panic!("expected unrelated source fixture");
+    };
+    let wrong_anchor = anchor::add_anchor(
+        &mut conn,
+        &wrong_source_id,
+        &hex::encode(Sha256::digest(wrong_source)),
+        r#"{"line":1}"#,
+    )
+    .unwrap();
+    let wrong_knowledge = knowledge::create_knowledge(
+        &mut conn,
+        "NOTE",
+        "Milestone evidence",
+        "accepted",
+        None,
+        Some(&wrong_anchor),
+        "human",
+    )
+    .unwrap();
+    assert_ne!(kid, wrong_knowledge);
+    let content = json!({"schema":"archeaxis.pbl-practice-requirement/v1", "preparation":snapshot(&preparation),"text":"I will document sensor calibration."});
+    let requirement = TeachingRecord {
+        schema: teaching_records::RECORD_SCHEMA.into(),
+        record_id: "milestone_requirement".into(),
+        kind: RecordKind::Requirement,
+        knowledge_id: kid.clone(),
+        knowledge_version: kid,
+        course_id: None,
+        parent_id: None,
+        purpose: "Prepare the milestone".into(),
+        scope: RecordScope::Personal,
+        privacy: RecordPrivacy::LocalOnly,
+        content: content.to_string(),
+        feedback_class: None,
+        assessment_id: None,
+        rubric_version: None,
+        assisted: false,
+        producer_kind: ProducerKind::HumanAuthored,
+    };
+    let mut bad = requirement.clone();
+    let mut wrong = content.clone();
+    wrong["preparation"]["content_sha256"] = json!("f".repeat(64));
+    bad.content = wrong.to_string();
+    assert!(teaching_records::put(&mut conn, &bad).is_err());
+    bad.content = requirement.content.clone();
+    bad.knowledge_id = wrong_knowledge.clone();
+    bad.knowledge_version = wrong_knowledge;
+    assert!(matches!(teaching_records::put(&mut conn, &bad),
+        Err(teaching_records::TeachingError::Invalid(message)) if message.contains("anchor differs")));
+
+    assert!(
+        teaching_records::get(&conn, &bad.record_id)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        !teaching_records::put(&mut conn, &requirement)
+            .unwrap()
+            .duplicate
+    );
+    let mut proposal = requirement.clone();
+    proposal.record_id = "milestone_proposal".into();
+    proposal.kind = RecordKind::Proposal;
+    proposal.parent_id = Some(requirement.record_id.clone());
+    proposal.content = "Ordinary proposal for the fixed requirement.".into();
+    assert!(
+        !teaching_records::put(&mut conn, &proposal)
+            .unwrap()
+            .duplicate
+    );
     drop(conn);
 
     let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    let teaching = teaching_records::get(&conn, &requirement.record_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(teaching.record, requirement);
+    assert_eq!(teaching.scoring_status, "not_scored");
+    let child = teaching_records::get(&conn, &proposal.record_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(child.record, proposal);
+    assert_eq!(
+        child.record.parent_id.as_deref(),
+        Some(teaching.record.record_id.as_str())
+    );
+    assert!(
+        teaching_records::put(&mut conn, &requirement)
+            .unwrap()
+            .duplicate
+    );
+    let closed_preparation =
+        document::read(&conn, preparation["document_id"].as_str().unwrap(), Some(1)).unwrap();
+    assert_eq!(snapshot(&closed_preparation), content["preparation"]);
+
     let cold = document::read(&conn, &id, Some(1)).unwrap();
     let receipt = &cold["editor_json"]["attrs"][NAMESPACE];
     assert_eq!(receipt["worker_document"], worker);

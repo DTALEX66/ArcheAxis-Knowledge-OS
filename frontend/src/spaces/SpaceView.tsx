@@ -47,6 +47,7 @@ export function canonicalSurface(spaceId: SpaceId, desktop: boolean): CanonicalS
 }
 
 import type { SourceJourneyTarget, CandidateJourneyTarget } from "../presentation/sourceJourney";
+import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
 
 export type SpaceNavigation = { spaceId: SpaceId; section: string; sequence: number };
 
@@ -65,7 +66,7 @@ export function SpaceView({
   navigation, keepRailFocus,
   selectedCapabilityId, uiPageId, initialDocumentId, onOpenDocument, hasUnsavedDrafts,
   onTrail,
-  initialLearningItemKey, onReviewItem,
+  initialLearningItemKey, onReviewItem, initialPracticePreparation, onOpenPracticePreparation,
   activationRevision, sourceJourney,
 }: {
   spaceId: SpaceId;
@@ -79,6 +80,8 @@ export function SpaceView({
   hasUnsavedDrafts?: boolean;
   onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
   initialLearningItemKey?: string; onReviewItem?: (key:string)=>void;
+  initialPracticePreparation?: PblPracticeSnapshot;
+  onOpenPracticePreparation?: (preparation: PblPracticeSnapshot) => void;
   activationRevision?: number;
   sourceJourney?: {target?:SourceJourneyTarget;onChange:(target?:SourceJourneyTarget)=>void};
 }) {
@@ -154,8 +157,9 @@ export function SpaceView({
   if (uiPageId === "05") return <CanonicalResearchSpace onOpenReference={setPinnedReference} onReadSource={readSourceJourney} onTrail={onTrail}/>;
   if(uiPageId&&["13","14","22"].includes(uiPageId))return <CanonicalControlledAiSpace pageId={uiPageId} initialLearningItemKey={initialLearningItemKey ?? pendingReviewItemKey} onOpenPage={onOpenPage} onOpenReference={setPinnedReference}/>;
   if (uiPageId === "15") return <CanonicalResourcesSpace onOpenDocument={onOpenDocument} onOpenCapability={onOpenCapability}/>;
-  if (uiPageId === "06" || uiPageId === "07") return <CanonicalLearningJourneySpace pageId={uiPageId} initialItemKey={initialLearningItemKey} onLearningItem={onReviewItem} onOpenPage={onOpenPage} onTrail={onTrail}/>;
-  if (uiPageId && ["08","09","10","11","12"].includes(uiPageId)) return <CanonicalTeachingSpace pageId={uiPageId} initialItemKey={initialLearningItemKey ?? pendingReviewItemKey} onOpenPage={onOpenPage} onTrail={onTrail}/>;
+  if (uiPageId === "06" || uiPageId === "07") return <CanonicalLearningJourneySpace pageId={uiPageId} initialItemKey={initialLearningItemKey} onLearningItem={onReviewItem} onOpenPage={onOpenPage} onTrail={onTrail} onOpenPracticePreparation={onOpenPracticePreparation}/>;
+  if (uiPageId && ["08","09","10","11","12"].includes(uiPageId)) return <CanonicalTeachingSpace pageId={uiPageId} initialItemKey={initialLearningItemKey ?? pendingReviewItemKey} onOpenPage={onOpenPage} onTrail={onTrail}
+    initialPracticePreparation={uiPageId === "08" ? initialPracticePreparation : undefined} onOpenReference={setPinnedReference}/>;
   if (uiPageId === "16") return <section className="stitch-exchange-workspace" aria-label="互通工作区"><CanonicalExchangeSpace onReadSource={readSourceJourney} onSelectRelations={selection=>readSourceJourney({source_id:selection.source_id,source_revision:selection.source_revision,sha256:selection.source_revision,folder_member:selection})} initialDocumentId={initialDocumentId} onOpenDocument={onOpenDocument} onOpenPage={onOpenPage} onTrail={onTrail}/><details className="exchange-card"><summary>项目交接资料</summary><ProjectHandoffReader /></details></section>;
   const semanticPage = uiPageId ? findUiPage(uiPageId) : undefined;
   if (semanticPage && !semanticPage.implemented) return <section className="ui-pending-page" aria-label={semanticPage.label}><h2>此页面尚未接通</h2><p>能力意图和页面入口已保留；当前没有此页面的完整真实用户路径。</p><p>承接任务 {semanticPage.task} · UI / {semanticPage.id}</p><button onClick={()=>onNavigate("settings")}>查看能力、依赖与系统状态</button></section>;

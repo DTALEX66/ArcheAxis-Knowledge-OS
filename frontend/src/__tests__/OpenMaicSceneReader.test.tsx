@@ -236,10 +236,15 @@ it("opens the fixed PBL project and prepares a local L0 document without submitt
   expect(bridge.call.mock.calls).toContainEqual(["document_version", { document_id: source.document_id, version: 1 }]);
   fireEvent.click(within(project).getByRole("button", { name: "为「比较资料」保存实践准备正文" }));
   fireEvent.click(await within(project).findByRole("button", { name: "前往教学需求" }));
-  expect(onOpenPractice).toHaveBeenCalledOnce();
+  expect(onOpenPractice).toHaveBeenCalledTimes(1);
+  expect(onOpenPractice).toHaveBeenCalledWith({
+    document_id: prepared?.document_id, version: 1, content_sha256: prepared?.content_sha256,
+  });
   expect(prepared?.title).toBe("外部实践准备 · 比较资料");
-  expect(JSON.stringify(prepared?.editor_json)).toContain(source.content_sha256);
-  expect(JSON.stringify(prepared?.editor_json)).toContain(f.doc.content_sha256);
+  expect(prepared?.editor_json).toMatchObject({ attrs: { archeaxis_pbl_practice_preparation: {
+    schema: "archeaxis.pbl-practice-preparation/v1", milestone_id: "compare", material: source,
+    scene: { document_id: f.doc.document_id, version: f.doc.version, content_sha256: f.doc.content_sha256 },
+  } } });
   expect(bridge.call.mock.calls.some(([op]) => op === "teaching_create")).toBe(false);
 });
 

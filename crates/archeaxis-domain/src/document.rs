@@ -234,6 +234,7 @@ fn append(
     };
     crate::expression::validate_editor(tx, &editor)?;
     crate::research::validate_editor(tx, &editor)?;
+    crate::openmaic_pbl::validate_preparation_editor(tx, &editor)?;
     crate::collection::validate_document(tx, &editor)?;
     crate::context_grant::validate_editor(tx, id, &editor)?;
     crate::provider_material_grant::validate_editor(tx, id, &editor)?;

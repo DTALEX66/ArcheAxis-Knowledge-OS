@@ -4,7 +4,13 @@
 //! Core retains the provided tree without running the donor's agent, thread
 //! or assessment operations. Runtime progress belongs to the existing AAOS
 //! external practice flow.
+use crate::document::{self, Error};
+use crate::provider_material_grant::{self, Snapshot};
+use crate::teaching::{RecordKind, RecordPrivacy, RecordScope, TeachingRecord};
+use rusqlite::Connection;
+use serde::Deserialize;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
 fn fields(value: &Value, allowed: &[&str]) -> bool {
@@ -235,4 +241,176 @@ pub(crate) fn initial_scene(request: &Value) -> bool {
     ) && fields(&request["content"], &["projectV2", "schemaVersion"])
         && empty(&request["actions"])
         && initial_project(&request["content"]["projectV2"])
+}
+
+pub const PRACTICE_PREPARATION_ATTR: &str = "archeaxis_pbl_practice_preparation";
+const PREPARATION_SCHEMA: &str = "archeaxis.pbl-practice-preparation/v1";
+const REQUIREMENT_SCHEMA: &str = "archeaxis.pbl-practice-requirement/v1";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PracticePreparation {
+    schema: String,
+    scene: Snapshot,
+    material: Snapshot,
+    milestone_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PracticeRequirement {
+    schema: String,
+    preparation: Snapshot,
+    text: String,
+}
+
+fn exact_document(conn: &Connection, snapshot: &Snapshot) -> Result<Value, Error> {
+    if !provider_material_grant::valid_snapshot_shape(snapshot) {
+        return Err(Error::Invalid("invalid PBL document snapshot"));
+    }
+    let document = document::read_verified(conn, &snapshot.document_id, Some(snapshot.version))?;
+    if document["content_sha256"] != snapshot.content_sha256 {
+        return Err(Error::Invalid("PBL document snapshot hash mismatch"));
+    }
+    Ok(document)
+}
+
+fn preparation_material(conn: &Connection, editor: &Value) -> Result<Option<Value>, Error> {
+    let Some(raw) = editor["attrs"].get(PRACTICE_PREPARATION_ATTR) else {
+        return Ok(None);
+    };
+    let preparation: PracticePreparation = serde_json::from_value(raw.clone())
+        .map_err(|_| Error::Invalid("invalid PBL practice preparation"))?;
+    if preparation.schema != PREPARATION_SCHEMA
+        || native_id(&Value::String(preparation.milestone_id.clone())).is_none()
+    {
+        return Err(Error::Invalid(
+            "invalid PBL preparation schema or milestone",
+        ));
+    }
+    let scene = exact_document(conn, &preparation.scene)?;
+    let stored = &scene["editor_json"]["attrs"][crate::course::OPENMAIC_SCENE_NAMESPACE];
+    let Some(request_id) = stored["create_request_id"].as_str() else {
+        return Err(Error::Invalid("PBL preparation requires an admitted scene"));
+    };
+    let material = crate::course::checked_openmaic_scene_material(&scene, request_id)?;
+    let candidate_scene = &stored["worker_document"]["scene"];
+    if candidate_scene["type"] != "pbl"
+        || material != preparation.material
+        || !candidate_scene["content"]["projectV2"]["milestones"]
+            .as_array()
+            .is_some_and(|milestones| {
+                milestones
+                    .iter()
+                    .any(|row| row["id"] == preparation.milestone_id)
+            })
+    {
+        return Err(Error::Invalid(
+            "PBL preparation scene, material or milestone mismatch",
+        ));
+    }
+    exact_document(conn, &material).map(Some)
+}
+
+pub(crate) fn validate_preparation_editor(conn: &Connection, editor: &Value) -> Result<(), Error> {
+    preparation_material(conn, editor).map(|_| ())
+}
+
+fn single_plain_paragraph(material: &Value) -> Option<&str> {
+    let editor = &material["editor_json"];
+    let [paragraph] = editor["content"].as_array()?.as_slice() else {
+        return None;
+    };
+    let [node] = paragraph["content"].as_array()?.as_slice() else {
+        return None;
+    };
+    let text = node["text"].as_str()?;
+    (editor["type"] == "doc"
+        && fields(editor, &["type", "content"])
+        && paragraph["type"] == "paragraph"
+        && fields(paragraph, &["type", "attrs", "content"])
+        && fields(&paragraph["attrs"], &["block_id"])
+        && node["type"] == "text"
+        && fields(node, &["type", "text"])
+        && material["text_projection"] == text)
+        .then_some(text)
+}
+
+fn validate_material_knowledge(conn: &Connection, material: &Value, id: &str) -> Result<(), Error> {
+    let anchor: Option<String> = conn.query_row(
+        "SELECT anchor_id FROM knowledge WHERE knowledge_id=?1",
+        [id],
+        |row| row.get(0),
+    )?;
+    if let Some(origin) =
+        crate::knowledge::read_verified_research_origin(conn, id, anchor.as_deref())?
+    {
+        return if material["document_id"] == origin.document_id
+            && material["version"] == origin.version
+            && material["content_sha256"] == origin.content_sha256
+        {
+            Ok(())
+        } else {
+            Err(Error::Invalid(
+                "PBL knowledge research origin differs from the fixed material",
+            ))
+        };
+    }
+    let anchor = anchor.ok_or(Error::Invalid(
+        "PBL knowledge needs a fixed material anchor",
+    ))?;
+    let (source, revision, _) = crate::anchor::get_anchor(conn, &anchor)?
+        .ok_or(Error::Invalid("PBL knowledge material anchor is missing"))?;
+    let original: String = conn.query_row(
+        "SELECT sha256 FROM sources WHERE source_id=?1",
+        [&source],
+        |row| row.get(0),
+    )?;
+    let matches = if material["source_id"].is_null() && material["source_revision"].is_null() {
+        let text = single_plain_paragraph(material).ok_or(Error::Invalid(
+            "PBL source-less material must be a single plain paragraph",
+        ))?;
+        revision == hex::encode(Sha256::digest(text.as_bytes()))
+    } else {
+        material["source_id"] == source && material["source_revision"] == revision
+    };
+    if matches && revision == original {
+        Ok(())
+    } else {
+        Err(Error::Invalid(
+            "PBL knowledge anchor differs from the fixed material",
+        ))
+    }
+}
+
+pub(crate) fn validate_teaching_requirement(
+    conn: &Connection,
+    record: &TeachingRecord,
+) -> Result<(), Error> {
+    let Ok(raw) = serde_json::from_str::<Value>(&record.content) else {
+        return Ok(());
+    };
+    if !raw["schema"]
+        .as_str()
+        .is_some_and(|value| value.starts_with("archeaxis.pbl-practice-requirement/"))
+    {
+        return Ok(());
+    }
+    let requirement: PracticeRequirement = serde_json::from_str(&record.content)
+        .map_err(|_| Error::Invalid("invalid PBL practice requirement"))?;
+    if requirement.schema != REQUIREMENT_SCHEMA
+        || record.kind != RecordKind::Requirement
+        || record.scope != RecordScope::Personal
+        || record.privacy != RecordPrivacy::LocalOnly
+        || record.parent_id.is_some()
+        || record.assessment_id.is_some()
+        || !required_text(&Value::String(requirement.text), 65_000)
+    {
+        return Err(Error::Invalid("invalid PBL practice requirement root"));
+    }
+    let preparation = exact_document(conn, &requirement.preparation)?;
+    let material = preparation_material(conn, &preparation["editor_json"])?.ok_or(
+        Error::Invalid("PBL practice requirement preparation is unbound"),
+    )?;
+    validate_material_knowledge(conn, &material, &record.knowledge_id)
 }
