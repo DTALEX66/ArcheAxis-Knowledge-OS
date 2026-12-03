@@ -11,6 +11,7 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
   const [searched,setSearched]=useState(false);
   const [mode,setMode]=useState<"text"|"semantic">("text");
   const [semantic,setSemantic]=useState<SemanticSearchDto>();
+  const [localClassifier,setLocalClassifier]=useState(false);
   const epoch=useRef(0),composition=useRef(composing);composition.current=composing;
   useEffect(()=>{epoch.current++;setResults([]);setError("");setBusy(false);setSearched(false);setSemantic(undefined);},[query]);
   useEffect(()=>()=>{epoch.current++;},[]);
@@ -44,7 +45,9 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
     if(!q)return;
     setMode("semantic");setSemantic(undefined);setError("");setBusy(true);
     try {
-      const reply=await coreCommand<SemanticSearchDto>("semantic_search",{body:{q}});
+      const reply=await coreCommand<SemanticSearchDto>("semantic_search",{
+        body: localClassifier ? {q,reranker:"local-classifier"} : {q},
+      });
       if(request===epoch.current)setSemantic(reply);
     } catch(reason) {
       if(request!==epoch.current)return;
@@ -94,6 +97,8 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
   return <section aria-label="全局本地对象搜索">
     <button type="button" disabled={busy||composing||!query.trim()} onClick={()=>void search()}>搜索本地内容</button>
     <button type="button" disabled={busy||composing||!query.trim()} onClick={()=>void searchSemantic()}>语义搜索已接受知识</button>
+    <label><input type="checkbox" disabled={busy} checked={localClassifier}
+      onChange={event=>setLocalClassifier(event.currentTarget.checked)}/>使用本机分类重排</label>
     <p>按文字查找本地文档、知识与提取文本，每类最多 20 项。语义查询使用本机模型，只排序已接受的知识。</p>
     {busy?<p role="status">{mode==="semantic"?"正在读取本地语义结果…":"正在读取本地对象…"}</p>:null}
     {error?<p role="alert">{error}</p>:null}
@@ -103,6 +108,8 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
     </>:semantic?<>
       {semantic.status==="EMPTY"?<p role="status">工作区暂无已接受的知识。可以按文字搜索资料。</p>:null}
       {semantic.status==="UNAVAILABLE"?<p role="status">本机语义模型或排序服务暂不可用。仍可按文字搜索。</p>:null}
+      {semantic.status!=="EMPTY"&&semantic.reranker.protocol&&!semantic.reranker.complete
+        ?<p role="status">本机分类重排暂不可用。</p>:null}
       {rank.length>0?<><p role="status">{semantic.status==="PARTIAL"?"语义查询部分可用。":""}{useReranker?"按重排结果显示":"按向量相似度显示"} {rank.length} / {semantic.candidate_count} 条知识。</p>
         <ol aria-label="本地语义搜索结果">{rank.flatMap(row=>{
           const candidate=prepared?.get(row.knowledge_id);

@@ -303,7 +303,10 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 .and_then(Value::as_str)
                 .ok_or("CORE_COMMAND_SEMANTIC_PAYLOAD_INVALID")?;
             if fields.len() != 1
-                || body.len() != 1
+                || body.len() != 1 + usize::from(body.contains_key("reranker"))
+                || body
+                    .get("reranker")
+                    .is_some_and(|value| value != "local-classifier")
                 || q.trim().is_empty()
                 || q.chars().count() > 2048
             {
@@ -312,7 +315,7 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             (
                 "POST",
                 "/api/v1/search/semantic".into(),
-                Some(serde_json::json!({"q":q})),
+                Some(Value::Object(body.clone())),
             )
         }
         ProjectHandoffPreview | ProjectHandoffSnapshot => {

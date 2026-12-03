@@ -60,10 +60,13 @@ const responseSchemas: Partial<Record<CoreOperation, string>> = {
 };
 
 // This is a transport readback boundary, not a new ranking implementation.
-function checkSemanticReadback(value: unknown, query: unknown): void {
+function checkSemanticReadback(value: unknown, request: { q: string; reranker?: "local-classifier" }): void {
   const result = assertCoreDto<SemanticSearchDto>("SemanticSearchDto", value);
   const fail = () => { throw new Error("CORE_SEMANTIC_BINDING_INVALID"); };
-  if (result.q !== query || result.candidate_count !== result.candidates.length) fail();
+  if (result.q !== request.q || result.candidate_count !== result.candidates.length) fail();
+  const classifier = request.reranker === "local-classifier";
+  if (classifier !== (result.reranker.protocol === "qwen-classifier-pooled-yes/v1")
+    || result.reranker.rank.some(row => ("score_kind" in row) !== classifier)) fail();
   const candidates = new Map(result.candidates.map(row => [row.knowledge_id, row]));
   if (candidates.size !== result.candidates.length || result.candidates.some(row =>
     row.knowledge_version !== row.knowledge_id || (row.anchor_id !== null && row.source_revision !== row.current_source_revision))) fail();
@@ -250,7 +253,7 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
     catch { throw new ApiError(502, "材料异步受理回执结构不兼容；保留原请求并查询。", "incompatible"); }
   }
   if (operation === "semantic_search") {
-    try { checkSemanticReadback(response.body, (payload.body as {q:string}).q); }
+    try { checkSemanticReadback(response.body, payload.body as {q:string;reranker?:"local-classifier"}); }
     catch { throw new ApiError(502, "语义查询回读不完整或身份不一致。", "incompatible"); }
   }
   const schema = responseSchemas[operation];
