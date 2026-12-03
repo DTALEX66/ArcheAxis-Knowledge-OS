@@ -750,11 +750,23 @@ fn validate(state: &State) -> Result<(), Error> {
             return Err(Error::Invalid("invalid teaching draft"));
         }
         if let Some(record) = &draft.pending_record {
+            let requirement = crate::openmaic_pbl::parse_teaching_requirement(record)
+                .map_err(|_| Error::Invalid("invalid frozen PBL teaching requirement"))?;
+            let content_matches = match requirement {
+                Some(requirement) => {
+                    requirement.text == draft.form.content
+                        && draft.preparation.as_ref().is_some_and(|preparation| {
+                            preparation.document_id == requirement.preparation.document_id
+                                && preparation.version == requirement.preparation.version
+                        })
+                }
+                None => record.content == draft.form.content,
+            };
             if record.schema != crate::teaching::RECORD_SCHEMA
                 || !identity(&record.record_id)
                 || record.kind != draft.form.kind
                 || record.purpose != draft.form.purpose.trim()
-                || record.content != draft.form.content
+                || !content_matches
                 || record.knowledge_id != draft.knowledge_id.as_deref().unwrap_or("")
                 || record.knowledge_version != record.knowledge_id
                 || record.course_id != draft.course_id
@@ -1254,6 +1266,22 @@ pub fn write(conn: &mut Connection, request: Write) -> Result<Value, Error> {
                     "frozen teaching draft requires exact saved record",
                 ));
             }
+        }
+    }
+    for (key, draft) in &request.state.teaching_drafts {
+        let Some(record) = &draft.pending_record else {
+            continue;
+        };
+        if old.state.teaching_drafts.get(key) == Some(draft) {
+            continue;
+        }
+        if let Some(requirement) = crate::openmaic_pbl::parse_teaching_requirement(record)
+            .map_err(|_| Error::Invalid("invalid frozen PBL teaching requirement"))?
+        {
+            // Bind the immutable preparation before acknowledging a new pending record.
+            // Unchanged pending records remain recoverable after restore.
+            crate::openmaic_pbl::requirement_material(&tx, &requirement)
+                .map_err(|_| Error::Invalid("frozen PBL teaching preparation mismatch"))?;
         }
     }
     for (key, draft) in &request.state.learning_drafts {

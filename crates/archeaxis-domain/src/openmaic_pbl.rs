@@ -258,10 +258,10 @@ struct PracticePreparation {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct PracticeRequirement {
+pub(crate) struct PracticeRequirement {
     schema: String,
-    preparation: Snapshot,
-    text: String,
+    pub(crate) preparation: Snapshot,
+    pub(crate) text: String,
 }
 
 fn exact_document(conn: &Connection, snapshot: &Snapshot) -> Result<Value, Error> {
@@ -383,18 +383,17 @@ fn validate_material_knowledge(conn: &Connection, material: &Value, id: &str) ->
     }
 }
 
-pub(crate) fn validate_teaching_requirement(
-    conn: &Connection,
+pub(crate) fn parse_teaching_requirement(
     record: &TeachingRecord,
-) -> Result<(), Error> {
+) -> Result<Option<PracticeRequirement>, Error> {
     let Ok(raw) = serde_json::from_str::<Value>(&record.content) else {
-        return Ok(());
+        return Ok(None);
     };
     if !raw["schema"]
         .as_str()
         .is_some_and(|value| value.starts_with("archeaxis.pbl-practice-requirement/"))
     {
-        return Ok(());
+        return Ok(None);
     }
     let requirement: PracticeRequirement = serde_json::from_str(&record.content)
         .map_err(|_| Error::Invalid("invalid PBL practice requirement"))?;
@@ -404,13 +403,32 @@ pub(crate) fn validate_teaching_requirement(
         || record.privacy != RecordPrivacy::LocalOnly
         || record.parent_id.is_some()
         || record.assessment_id.is_some()
-        || !required_text(&Value::String(requirement.text), 65_000)
+        || requirement.text.trim().is_empty()
+        || !bounded(&requirement.text, 65_000)
+        || !provider_material_grant::valid_snapshot_shape(&requirement.preparation)
     {
         return Err(Error::Invalid("invalid PBL practice requirement root"));
     }
+    Ok(Some(requirement))
+}
+
+pub(crate) fn requirement_material(
+    conn: &Connection,
+    requirement: &PracticeRequirement,
+) -> Result<Value, Error> {
     let preparation = exact_document(conn, &requirement.preparation)?;
-    let material = preparation_material(conn, &preparation["editor_json"])?.ok_or(
-        Error::Invalid("PBL practice requirement preparation is unbound"),
-    )?;
+    preparation_material(conn, &preparation["editor_json"])?.ok_or(Error::Invalid(
+        "PBL practice requirement preparation is unbound",
+    ))
+}
+
+pub(crate) fn validate_teaching_requirement(
+    conn: &Connection,
+    record: &TeachingRecord,
+) -> Result<(), Error> {
+    let Some(requirement) = parse_teaching_requirement(record)? else {
+        return Ok(());
+    };
+    let material = requirement_material(conn, &requirement)?;
     validate_material_knowledge(conn, &material, &record.knowledge_id)
 }

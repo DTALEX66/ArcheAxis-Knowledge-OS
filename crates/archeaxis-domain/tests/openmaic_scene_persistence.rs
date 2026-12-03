@@ -352,11 +352,73 @@ fn initial_pbl_project_roundtrips_exactly_and_runtime_state_is_refused() {
             .unwrap()
             .is_none()
     );
+    use archeaxis_domain::ui_state;
+    let initial = ui_state::read(&mut conn).unwrap();
+    let draft = json!({
+        "page_id":"08", "context_item_key":null, "knowledge_id":requirement.knowledge_id,
+        "course_id":null, "item_key":null, "assessment_id":null, "parent":null,
+        "form":{"kind":"requirement","purpose":requirement.purpose,"content":content["text"],
+            "scope":"personal","privacy":"local_only","assisted":false,
+            "feedback_class":null,"rubric_version":"","producer_kind":"human_authored"},
+        "preparation":{"document_id":preparation["document_id"],"version":1,"title":preparation["title"]},
+        "saved_preparation":"","pending_record":requirement
+    });
+    let mut state = initial["state"].clone();
+    state["page_id"] = json!("08");
+    state["teaching_drafts"]["08:"] = draft.clone();
+    let mut request = json!({
+        "workspace_id":initial["workspace_id"], "restore_epoch":initial["restore_epoch"],
+        "state_revision":initial["state_revision"], "state":state
+    });
+    for (pointer, changed) in [
+        (
+            "/state/teaching_drafts/08:/form/content",
+            json!("Different form text"),
+        ),
+        ("/state/teaching_drafts/08:/preparation/version", json!(2)),
+        (
+            "/state/teaching_drafts/08:/preparation/document_id",
+            json!("different_document"),
+        ),
+        (
+            "/state/teaching_drafts/08:/pending_record/content",
+            json!(wrong.to_string()),
+        ),
+    ] {
+        let mut invalid = request.clone();
+        *invalid.pointer_mut(pointer).unwrap() = changed;
+        assert!(ui_state::write(&mut conn, serde_json::from_value(invalid).unwrap()).is_err());
+        assert_eq!(ui_state::read(&mut conn).unwrap(), initial);
+    }
+
+    let frozen =
+        ui_state::write(&mut conn, serde_json::from_value(request.clone()).unwrap()).unwrap();
+    assert_eq!(frozen["state"]["teaching_drafts"]["08:"], draft);
+    drop(conn);
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    assert_eq!(ui_state::read(&mut conn).unwrap(), frozen);
+    assert!(
+        teaching_records::get(&conn, &requirement.record_id)
+            .unwrap()
+            .is_none()
+    );
+    request["state_revision"] = frozen["state_revision"].clone();
+    request["state"]["teaching_drafts"] = json!({});
+    assert!(ui_state::write(&mut conn, serde_json::from_value(request.clone()).unwrap()).is_err());
     assert!(
         !teaching_records::put(&mut conn, &requirement)
             .unwrap()
             .duplicate
     );
+    let cleared = ui_state::write(&mut conn, serde_json::from_value(request).unwrap()).unwrap();
+    assert!(
+        cleared["state"]["teaching_drafts"].is_null()
+            || cleared["state"]["teaching_drafts"]
+                .as_object()
+                .unwrap()
+                .is_empty()
+    );
+
     let mut proposal = requirement.clone();
     proposal.record_id = "milestone_proposal".into();
     proposal.kind = RecordKind::Proposal;
