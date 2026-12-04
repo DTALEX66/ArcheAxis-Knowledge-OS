@@ -39,7 +39,7 @@ def tree(tmp_path: Path) -> Path:
     shared = tmp_path / "shared-install"
     shared.mkdir()
     (shared / "big.js").write_bytes(b"x" * 5000)
-    worktree = tmp_path / "worktree"
+    worktree = tmp_path / ".project-local" / "wt"
     frontend = worktree / "frontend"
     frontend.mkdir(parents=True)
     (frontend / "app.ts").write_bytes(b"y" * 1000)
@@ -50,6 +50,20 @@ def tree(tmp_path: Path) -> Path:
 def test_a_linked_directory_is_not_counted_as_owned_bytes(tree: Path) -> None:
     assert report.directory_size(tree) == 1000, "the shared install was counted into the worktree"
     assert report.directory_size(tree / "frontend" / "node_modules") == 0
+
+
+def test_allocation_counts_a_hard_link_once_and_skips_a_junction(tree: Path) -> None:
+    source = tree / "frontend" / "app.ts"
+    os.link(source, source.with_name("alias.ts"))
+
+    allocation = report.allocation_measurement(tree.parent.parent, tree)
+
+    assert allocation["measurement_status"] == "PASS"
+    assert allocation["aliases_excluded"] == 1
+    assert allocation["reparse_links_skipped"] == 1
+    assert allocation["groups"]["frontend"]["file_objects"] == 1
+    assert allocation["groups"]["frontend"]["logical_bytes"] == 1000
+    assert allocation["allocated_bytes"] == report.windows_allocated_reader()(source)
 
 
 def test_ordinary_directories_are_still_walked(tmp_path: Path) -> None:

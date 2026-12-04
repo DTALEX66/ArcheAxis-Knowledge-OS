@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import stat
 import sys
 from datetime import datetime, timezone
@@ -212,7 +213,7 @@ def links_under(path: Path) -> list[dict[str, str]]:
     return sorted(directory_measurement(path)["links"], key=lambda item: item["link"])
 
 
-def directory_measurement(path: Path) -> dict:
+def directory_measurement(path: Path, *, account_file=None) -> dict:
     """Bytes owned by *path*, not bytes reachable from it.
 
     A worktree's frontend/node_modules is a link to the single shared install; following it made
@@ -260,6 +261,8 @@ def directory_measurement(path: Path) -> dict:
                         if is_link(entry):
                             result["links"].append({"link": display_path(entry.path), "target": os.readlink(io_path(entry.path))})
                         elif entry.is_file(follow_symlinks=False):
+                            if account_file is not None:
+                                account_file(Path(display_path(entry.path)))
                             result["bytes"] += entry_stat(entry).st_size
                             result["files"] += 1
                         elif entry.is_dir(follow_symlinks=False):
@@ -276,6 +279,98 @@ def directory_measurement(path: Path) -> dict:
 def directory_size(path: Path) -> int:
     """Readable owned bytes only; use directory_measurement for completeness evidence."""
     return directory_measurement(path)["bytes"]
+
+
+def windows_allocated_reader():
+    """Read actual allocation from a metadata handle, including compressed files."""
+    import ctypes
+    from ctypes import wintypes
+
+    class FileStandardInfo(ctypes.Structure):
+        _fields_ = [
+            ("allocation", ctypes.c_longlong), ("length", ctypes.c_longlong),
+            ("links", wintypes.DWORD), ("delete_pending", ctypes.c_ubyte),
+            ("directory", ctypes.c_ubyte),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = (
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    )
+    open_file.restype = wintypes.HANDLE
+    file_info = kernel.GetFileInformationByHandleEx
+    file_info.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD)
+    file_info.restype = wintypes.BOOL
+    close = kernel.CloseHandle
+    close.argtypes = (wintypes.HANDLE,)
+
+    def read(path: Path) -> int:
+        # Read metadata only and open the directory entry itself if redirected.
+        handle = open_file(io_path(path), 0, 7, None, 3, 0x00200000, None)
+        if handle in (None, ctypes.c_void_p(-1).value):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            details = FileStandardInfo()
+            if not file_info(handle, 1, ctypes.byref(details), ctypes.sizeof(details)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return details.allocation
+        finally:
+            close(handle)
+
+    return read
+
+
+def allocation_measurement(repo: Path, scope: Path) -> dict:
+    """Count each reachable file object once without changing logical budget accounting."""
+    repo, scope = safe_path(repo), safe_path(scope)
+    if not scope.is_relative_to(repo / ".project-local"):
+        raise ValueError("allocation scope must remain inside the project development root")
+    if not scope.is_dir():
+        raise ValueError("allocation scope does not exist")
+
+    read_allocated = windows_allocated_reader()
+    groups: dict[str, dict[str, int]] = {}
+    seen: set[tuple[int, int]] = set()
+    aliases = 0
+
+    def account(path: Path) -> None:
+        nonlocal aliases
+        # On Windows DirEntry.stat can omit the file ID and link count.
+        info = os.stat(io_path(path), follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode) or info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise OSError("file changed during allocation measurement")
+        identity = (info.st_dev, info.st_ino)
+        if info.st_nlink > 1 and not info.st_ino:
+            raise OSError("hard-link identity unavailable")
+        if identity in seen:
+            aliases += 1
+            return
+        allocated = read_allocated(path)
+        if info.st_nlink > 1:
+            seen.add(identity)
+        relative = path.relative_to(scope)
+        key = relative.parts[0] if len(relative.parts) > 1 else "(loose files)"
+        group = groups.setdefault(key, {"allocated_bytes": 0, "logical_bytes": 0, "file_objects": 0})
+        group["allocated_bytes"] += allocated
+        group["logical_bytes"] += info.st_size
+        group["file_objects"] += 1
+
+    inventory = directory_measurement(scope, account_file=account)
+    return {
+        "schema": "aaos.storage-allocation/v1",
+        "repository": str(repo),
+        "scope": str(scope),
+        "groups": groups,
+        "allocated_bytes": sum(group["allocated_bytes"] for group in groups.values()),
+        "aliases_excluded": aliases,
+        "excluded_private_count": len(inventory["excluded_private"]),
+        "reparse_links_skipped": len(inventory["links"]),
+        "measurement_errors": inventory["errors"],
+        "measurement_status": "PARTIAL" if inventory["errors"] or inventory["excluded_private"] else "PASS",
+        "byte_semantics": "allocated bytes per reached file object; names outside the scope may share an object",
+    }
 
 
 def protected_bytes(directory: Path, diagnostics: list | None = None) -> int:
@@ -673,15 +768,37 @@ def main() -> int:
     parser.add_argument("--baseline", type=Path, help="same-repository v2 snapshot for growth review")
     parser.add_argument("--check-budgets", action="store_true",
                         help="exit 2 on unreviewed growth/layout or standalone budget review triggers; never delete")
+    parser.add_argument("--allocated", choices=("local", "build", "runs", "wt", "artifacts", "archives", "rt"),
+                        help="measure Windows file allocation under the selected development storage class")
+    parser.add_argument("--checkout", help="limit --allocated runs to a launcher checkout ID")
     # The linked worktrees hold the current scripts while the checked-out repositories hold the
     # dev roots, so measuring a *different* checkout has to be a parameter rather than a reason to
     # copy this file over or to edit the other checkout.
     parser.add_argument("--repo", default=None,
                         help="checkout to measure (default: the repository this script lives in)")
     args = parser.parse_args()
+    if args.checkout and (args.allocated != "runs" or not re.fullmatch(r"[0-9a-f]{10}", args.checkout)):
+        parser.error("--checkout requires --allocated runs and a 10-character launcher checkout ID")
+    if args.allocated and (args.rank_runs or args.baseline or args.check_budgets):
+        parser.error("--allocated cannot be combined with logical ranking or budget review")
     if args.rank_runs and (args.baseline or args.check_budgets):
         parser.error("growth review requires a complete footprint, not --rank-runs")
-    if args.rank_runs:
+    if args.allocated:
+        if os.name != "nt":
+            parser.error("--allocated requires Windows")
+        repo = Path(args.repo) if args.repo else REPO
+        scope = repo / ".project-local"
+        if args.allocated != "local":
+            scope /= args.allocated
+        if args.checkout:
+            scope /= args.checkout
+        try:
+            report = allocation_measurement(repo, scope)
+        except ValueError as error:
+            parser.error(str(error))
+        print(f"allocation {report['measurement_status']}: {report['allocated_bytes']} allocated bytes, "
+              f"{report['aliases_excluded']} hard-link aliases excluded")
+    elif args.rank_runs:
         report = rank_runs(Path(args.repo) if args.repo else REPO)
         print(f"runs measurement {report['measurement_status']}: {report['readable_bytes']} readable bytes")
         for row in report["rows"][:20]:

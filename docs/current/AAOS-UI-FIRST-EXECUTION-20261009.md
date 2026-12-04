@@ -9027,3 +9027,69 @@ V3 整体仍为 `PARTIAL`。最终实体候选的连续两小时、同窗恢复�
 复核对象为本节 Windows `0.1.00` 候选，累计更新包 SHA-256 `0da0c74ede855585fd63e6a67198b6840cb5003a08f338e8e480718ca59647fb`。本机实装、冷启动读取和回退见上文断网 Windows 实装。实体两小时及 X8 四消费者冷读见前序具名候选的回执。云端 [CI 47156968886](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/47156968886) 通过源码 `682e9136`，该提交之后的分支差异限活动指针和本执行记录。
 
 记录 Owner 结论时，引用候选摘要、实际体验或查阅的回执、结论日期、接受范围及保留意见。当前状态为待验收。完整 V3 仍需 J4 独立评阅与 X7 学习效果回执，沿上文两个本地验收包收集。实际云推理沿现行范围延期。
+
+<a id="storage-maintenance-20261204"></a>
+
+### 2026-12-04 历史运行产物清理与归档
+
+复用上一轮[容量与外溢盘点](../../.project-local/artifacts/AAOS-存储清理与外溢追踪-20261204.md)。本轮从四个已经结束的历史运行目录中按后端发布清单核对普通程序文件，压缩 339 件，逐件验证原路径、字节数和 SHA-256。被压缩文件的分配大小减少 938,633,396 B，实测 D 盘可用空间在压缩期间增加 871,002,112 B。117 件多链接或尺寸不符的候选保留原样，真实数据目录未纳入。[逐件结果](../../.project-local/archives/storage-maintenance-20261204/verification.json)
+
+四套后端清单、原执行回执、具名生命周期回执和本次压缩记录合计 14 件，已归档并逐成员校验。独立恢复一份失败运行的原始回执，恢复 SHA-256 与原件一致。原回执继续供现有引用读取。[本地回执归档](../../.project-local/archives/storage-maintenance-20261204/receipts.zip)，SHA-256 `2523429c37b64a1a589bd2db9ef2827134f2b174d241e103851b5393f8367e46`。
+
+另将三份没有发现现行引用的散落探针输出同卷归档，239,656 B 的原路径均已清空，目标文件摘要一致，两份 DBpedia 输出字节相同。94 份具名安装包的同尺寸复核未发现占用独立文件身份的字节重复，唯一同摘要组的两路径指向同一文件身份。[散落输出归位](../../.project-local/archives/storage-maintenance-20261204/relocation-result.json) · [安装包复核](../../.project-local/archives/storage-maintenance-20261204/duplicate-installers.json)
+
+使用 `archive_record_materials.py verify` 复核已有 121 项 Record 原件及压缩重建配方，零失败。使用 `verify_archive_self_contained.py` 复核 865 个本地源对象和 13 条来源记录，外部读取为零。旧 `recover_record_archive.py` 首次接触不存在的历史 `Record` 路径即退出，现行核验沿上述本地入口。三批旧外溢材料的原登记位置与旧迁移目的地均不存在；本地档案可列出的 43 个 ZIP 中未命中具名材料，其中另有一份无法列出的历史 ZIP，其无效容器状态及原字节摘要均已有登记。[旧归档位置复查](../../.project-local/archives/storage-maintenance-20261204/legacy-archive-locators.json)
+
+现有 `storage_report.py` 测量仍为 `PARTIAL`，构建和运行目录超预算。归位之前报告 43 项布局疑点，本轮精确复核其中三项已归位。后续沿 `--rank-runs` 优先核对大型运行目录的证据、展开程序和试验数据，再按发布清单定向处置。[容量现况](../../.project-local/archives/storage-maintenance-20261204/footprint.json)
+
+复核 Cargo 依赖记录及指纹后，另压缩 34 件旧 `.rlib`，逐件 SHA-256 一致，各 crate 的最新构建保留。压缩期间 D 盘可用空间增加 1,834,254,336 B。四套无现行引用的旧 `diag-staging*` 测试夹具已同卷归档，1,797 个文件、10,416,019 B，目录结构和逐文件摘要复验一致。现行容量门禁重新扫描后，布局疑点从 43 项降至 36 项，读数仍为 `PARTIAL`，构建、运行目录继续超预算。[Rust 库压缩](../../.project-local/archives/storage-maintenance-20261204/cargo-library-compression.json) · [夹具归档映射](../../.project-local/archives/storage-maintenance-20261204/legacy-test-fixtures-result.json) · [复测容量](../../.project-local/archives/storage-maintenance-20261204/footprint-followup.json)
+
+在约 2.22 GiB 的旧 `9532b258e2e4/pytest-tmp` 目录内，定位到 SBOM 测试为每个用例复制完整 DeepTutor 和 OpenMAIC 供体树的来源。夹具改为复制当前 SBOM 固定的原文件、许可、清单及清单成员，测试仍使用可独立修改的副本。当前源码下，每份夹具需复制的已跟踪供体文件从 5,178 件、79,691,375 B 减至 667 件、4,004,047 B。`tests/test_release_sbom_coverage.py` 33 项通过，实际产生 32 份供体副本，共 128,129,504 B。该数值描述后续运行生成量，旧路径字节仍保留。[夹具计量](../../.project-local/archives/storage-maintenance-20261204/sbom-fixture-size.json) · [实际运行产物](../../.project-local/archives/storage-maintenance-20261204/sbom-test-fixtures-long-path-measured.json)
+
+旧 SBOM 测试的 32 套完整夹具已做按内容去重的本地归档，165,536 个文件路径和 2,380,761,412 B 原文件字节映射到 5,016 个已验证对象。三类 `sessions` 同名目录经 Git 跟踪路径和原字节复核确认属于公开供体源码后纳入，最终没有排除项。归档 47,279,247 B，SHA-256 `1dce1538b3859a3ca417e240800a569fa56512583568347551ea977cc1b725d2`。独立恢复一整套夹具，5,173 个文件、74,398,639 B 的路径和摘要全部一致。[完整归档](../../.project-local/archives/storage-maintenance-20261204/sbom-legacy-fixture-pack/fixtures-complete.zip) · [恢复工具](../../.project-local/archives/storage-maintenance-20261204/sbom-legacy-fixture-pack/restore.py) · [恢复验证](../../.project-local/archives/storage-maintenance-20261204/sbom-legacy-fixture-pack/restore-case-check.json)
+
+原测试目录保留。对其中 5,580 个较大文本文件做 NTFS 无损压缩，逐文件与归档摘要复验，文件分配大小减少 251,402,590 B。压缩阶段 D 盘可用空间实测增加 261,316,608 B，归档 ZIP 与恢复副本是另计的本地保存开销。[压缩回执](../../.project-local/archives/storage-maintenance-20261204/sbom-legacy-fixture-pack/original-compression.json)
+
+外置模型库两份同大小重排权重的全文件比对发现 264 字节差异，均在偏移 5,927,709–5,928,007 B 内。Qwen 目录文件的 SHA-256 与现行分类器锁及实测回执一致，`runtimes-tmp/reranker-dl.gguf` 仍无确证生成者和独立清理授权。外置库本轮只读。[双权重比对](../../.project-local/archives/storage-maintenance-20261204/model-reranker-compare.json)
+
+按依赖记录及指纹核对 337 个 Rust 集成测试程序和 495 个 Tauri 调试编译缓存。逐文件 NTFS 压缩并对照原 SHA-256，832 项均相同。以文件身份合并 14,512 个硬链接别名后，`.project-local/build` 的实际文件分配量从 42,839,586,728 B 降至 39,607,510,952 B，差额 3,232,075,776 B，与逐文件回执相符。同期 D 盘可用空间增加 3,231,539,200 B。交付安装器、正式程序和业务库未纳入操作。[逐文件回执](../../.project-local/archives/storage-maintenance-20261204/compiler-output-compression.json) · [分配量复测](../../.project-local/archives/storage-maintenance-20261204/build-allocated-after.json)
+
+本机后续可运行 `measure-allocated.py build` 或 `measure-allocated.py runs` 核对 NTFS 文件分配量。已用压缩文件、同一文件的第二个硬链接和私有名排除夹具验证口径。现有 `storage_report.py` 继续按逻辑字节执行预算复审。[本机分配量工具](../../.project-local/archives/storage-maintenance-20261204/measure-allocated.py)
+
+`runs/` 已读文件分配量 61,840,903,488 B，合并 33,603 个硬链接别名，跳过 890 个私有名或重解析入口，另有 718 次拒绝访问。最大 `be268a2d33` 分组约 53.13 GiB，下一轮按组内具名运行和回执核对可退役项。构建前后分配量、运行分配量、逐件压缩回执和复测工具共五件已归档，逐成员摘要复验通过。[运行分配量](../../.project-local/archives/storage-maintenance-20261204/runs-allocated.json) · [计量归档](../../.project-local/archives/storage-maintenance-20261204/allocation-audit.zip)，SHA-256 `be2c49e73b48664bcf5fc3b98a711ff99e2f19e5b6b88429c2fe5793626b27db`。
+
+从 `be268a2d33` 选出十套有终态回执和后端发布清单的历史程序树，限定 `core`、`runtime`、`shared`、`workers` 内的具名二进制。305 个独立文件逐件复核原 SHA-256 后无损压缩，文件分配量减少 478,564,352 B。另有 65 个共享文件身份对应 431 个目录名，逐名核对清单身份和 NTFS 链接计数，确认计划覆盖全部名字后按对象压缩，分配量减少 102,858,752 B。574 个清单成员未在本轮路径展开，另一个共享对象的链接名字覆盖不全，均跳过。两批压缩阶段 D 盘可用空间合计增加 581,410,816 B，另计本地归档体积。原失败与作废运行的结论保留，安装器和数据目录未纳入。[执行计划](../../.project-local/archives/storage-maintenance-20261204/runtime-batch02-plan.json) · [独立文件回执](../../.project-local/archives/storage-maintenance-20261204/runtime-batch02/verification.json) · [硬链接回执](../../.project-local/archives/storage-maintenance-20261204/runtime-batch02-shared/verification.json) · [本机复用工具](../../.project-local/archives/storage-maintenance-20261204/compact-historical-runtime.py)
+
+单次运行排名已可由 `measure-allocated.py runs --checkout be268a2d33` 生成。该组读取到 56,469,951,096 B 的文件分配量，另有 614 次拒绝访问。最大 `9532b258e2e4` 为约 2,316 MiB，旧 SBOM 夹具已有完整去重包和恢复实测，原展开目录仍在。次大的 `cnprep3` 为约 1,949 MiB，包含现行记录明确复用的根，和归档后可退役的夹具分别处理。[单次运行排名](../../.project-local/archives/storage-maintenance-20261204/runs-be268a2d33-allocated-after-batch02.json)
+
+旧 SBOM 夹具的长路径文本改用同一 Windows 文件句柄执行 NTFS 无损压缩。通过独立恢复副本的 264 字符路径小样后，追加压缩 36,852 件并核对原摘要，文件分配量减少 359,964,672 B，压缩期间 D 盘可用空间增加 341,680,128 B。独立重开旧展开目录的 32 套夹具，165,536 个文件的路径和 SHA-256 全部匹配完整归档。其余原展开文件仍有 2,069,979,792 B 的实际文件分配量。已核对本仓及 11 个仓内工作树的程序、配置、测试、打包和 CI 路径引用，未命中该旧运行路径，现场也未见对应测试进程。永久退役须确认清单所列 32 个目录，范围不含 `pytest-0` 的其他样例。[长路径压缩回执](../../.project-local/archives/storage-maintenance-20261204/sbom-legacy-fixture-pack/long-path-compaction-summary.json) · [展开原件全量复验](../../.project-local/archives/storage-maintenance-20261204/sbom-legacy-fixture-pack/originals-full-readback.json) · [精确退役范围](../../.project-local/archives/storage-maintenance-20261204/sbom-legacy-fixture-pack/retirement-scope.json)
+
+沿 SHA-256 固定的既有增量缓存清单复核 612 个旧会话，原文件数和逻辑长度逐目录一致。保留各构建目标最新的 244 个缓存目录。11,438 个独立文件及 9,219 个链接名字全部落在旧会话范围内的共享对象已无损压缩，前后摘要一致，24 个边界不全的共享对象保持。构建目录实测分配量由 39,607,510,952 B 降至 37,966,583,720 B，差额与操作回执一致。两个压缩阶段 D 盘可用空间增加 1,628,004,352 B。未扩大到交付程序或未登记缓存。历史 76 个大文件只读复查得到 22 个仍在、54 个已缺失，仍在文件共 1,402,204,953 逻辑 B。两份明细、两份摘要、构建分配量复测和历史叶级复查已归档，逐成员核验通过。[增量缓存与历史叶级归档](../../.project-local/archives/storage-maintenance-20261204/incremental-cache-audit.zip)，SHA-256 `883af7cbb802765ba5c80ea75eefcf93932280101dc8bd441f69c9c91e5e81f6`。
+
+按本地九套旧 `rt/staged-*` 快照各自清单逐件核对后，无损压缩 495 件独立程序文件。`rt/` 的实际文件分配量从 4,063,232,688 B 降至 3,188,531,888 B。差额 874,700,800 B 与逐件回执相符，压缩阶段 D 盘可用空间增加 874,176,512 B。当前四个 junction 继续绑定 `staged-20261107-interactive`，该快照分配量和文件计数一致，当前 Core SHA-256 与自己的清单一致。九份原发布清单和一份压缩回执均已归档并逐成员验证。[历史快照归档](../../.project-local/archives/storage-maintenance-20261204/staged-runtime-legacy/receipts.zip)，SHA-256 `a107ff7067891a02bab82c22ec1505e1b6657fd0f36cc67a47e44bd8afb21079` · [当前分配量](../../.project-local/archives/storage-maintenance-20261204/rt-allocated-after-staged.json)。
+
+核对 `ade5c714` 的本地 Q12 重放副本，`local-worker-replay` 与 `replay-v2` 之间的 15,678 个清单成员全部是同一组文件对象。第三组名字均绑定于已经结束的 `j6-l4-physical-246b1ac6-direct-run-1201` 历史程序树，共 47,034 个名字，三组内容与同一份发布清单吻合。七处 `data` 子树不在扫描范围。对其中 116 个程序文件对象逐件压缩一次，348 个路径的硬链接归属和 SHA-256 一致。对象分配量减少 281,837,568 B，压缩阶段 D 盘可用空间增加 281,829,376 B。七份原清单、验证记录和本地回执已归档并逐成员核验。[Q12 重放证据归档](../../.project-local/archives/storage-maintenance-20261204/ci-q12-hardlink-closure/receipts.zip)，SHA-256 `93edc0dcf33f0bc35555e4b982561ab5f433dabb3bfe223a7b23c3906d62b6bc`。
+
+对 `final-pytest` 核对 12 个仓内工作树引用、测试夹具来源及两组硬链接后，同卷移入本地档案。1,389 个公开夹具文件摘要、5 个硬链接名字和 7 棵合成 Git 元数据树对应齐全。布局复查由 36 项降为 35 项，余下 30 项有历史路径引用，5 项属于当前使用或保护范围，未新增疑点。[夹具归档复验](../../.project-local/archives/storage-maintenance-20261204/final-pytest-relocation-verification.json) · [当前布局分类](../../.project-local/archives/storage-maintenance-20261204/layout-count-after-final-pytest.json)。
+
+新增 `.project-local` 整体分配量复测。以 NTFS 文件身份去除 82,109 个别名后，可读文件分配量为 123,490,111,128 B，另有 722 次拒绝访问，1,059 个私有名或重解析入口跳过。计量期间有一项同卷夹具归档，因此分组归属按扫描时点解释。分配量按首次遇到的文件身份记入分组，跨组共享的重放成员只有一份分配量。[本地整体分配量](../../.project-local/archives/storage-maintenance-20261204/project-local-allocated-final-current-round.json)。
+
+复核 Git 登记，`ba91beb982` 仍归 `review-x8`，只按 Cargo 依赖记录及指纹压缩其中 698 件编译缓存。原路径已不存在的 `D:/AAOS-IO` 留下 36 个有终态回执的验证程序，本轮按原字节压缩并归档其执行回执。734 件的前后 SHA-256 一致，共享边界不全的一件保持。压缩阶段 D 盘可用空间增加 1,048,104,960 B。构建目录复测为 37,143,873,448 B，较前测减少 822,710,272 B，与本轮构建缓存回执一致。[工作树证据归档](../../.project-local/archives/storage-maintenance-20261204/worktree-build-cache-batch/receipts.zip)，SHA-256 `4beca4e1f012a3045535ef700244c9c477661b9f217f529e178d9098dc3352e3`。
+
+[本机维护汇总](../../.project-local/archives/storage-maintenance-20261204/维护汇总-20261204.md)列出已执行批次、复测命令、恢复入口和精确待退役范围。各独立压缩窗口的 D 盘可用空间增量合计 35,769,298,944 B，归档和恢复副本占用另计。32 个已核验旧夹具目录和两个已合入检出的永久退役仍等待精确范围确认。
+
+主工作区 `cargo/release/deps` 与 `tauri/release/deps` 的 908 件独立编译依赖，按 Cargo 指纹和 `.d` 依赖记录准入后逐文件无损压缩，前后 SHA-256 一致。缺指纹的五件和一件不满足独立文件边界的对象保持。四个顶层程序与清单路径的摘要已复核。构建目录实际分配量降至 36,088,985,512 B，较前次减少 1,054,887,936 B，和文件回执精确相符。本压缩窗口 D 盘可用空间增加 1,054,355,456 B。前后测量和操作回执现已归档。[Release 依赖缓存归档](../../.project-local/archives/storage-maintenance-20261204/primary-release-compiler-cache-receipts.zip)，SHA-256 `dd67deb46dcdbba31b8b95a70a3c9d7e1cefcf3fc6b2de80988c8161129524ef`。
+
+另从已结束的八套历史学习运行中按发布清单核对 161 个独立程序对象，全部无损压缩并逐文件确认原 SHA-256。686 个在本轮路径未展开的清单条目跳过。压缩阶段 D 盘可用空间增加 451,006,464 B，并将 17 份原清单、执行和压缩回执逐成员核验后归档。原路径复查识别 21 组同 SHA-256 的独立程序副本，额外 134 件当前分配 549,576,704 B。抽取一件从对照原件恢复到隔离目录，摘要一致。该映射记录字节等价，历史重放的路径依赖及正式退役仍需各自审查。[历史学习运行归档](../../.project-local/archives/storage-maintenance-20261204/historical-learning-runtime-batch/receipts.zip)，SHA-256 `e590e3c105fe87b27eed9ffef92d295b3975ce2c2ee536a9a64ba7a9f85a21fa` · [重复文件证据](../../.project-local/archives/storage-maintenance-20261204/historical-learning-runtime-batch/duplicate-program-files.json)。
+
+同按终态回执和发布清单处理另外 15 套历史运行，核对并无损压缩 246 个独立程序对象。1,577 个未展开成员和 19 个共享对象未纳入。压缩阶段 D 盘可用空间增加 244,514,816 B，31 份清单及回执归档并逐成员核验。含真实资料标注及回滚原程序成员的候选保留在原位置。[另一批历史运行归档](../../.project-local/archives/storage-maintenance-20261204/historical-additional-runtime-batch/receipts.zip)，SHA-256 `827adc75dc24f0bb1cecb8a40fabab2fd8906cd1a4cf6e1f8424dbd673a209d0`。
+
+对历史学习运行的 134 个独立重复程序文件，逐件重开复核摘要和文件身份，连同 21 个对照原件把 155 个路径映射到 21 个独立归档对象。归档 63,681,555 B，逐对象复验摘要，并从归档恢复一项隔离样本。12 个仓内工作树的程序、测试、配置和打包入口未命中这些八套运行路径，八套均有历史证据引用。原路径保留供历史重放，归档空间单列。[程序对象归档](../../.project-local/archives/storage-maintenance-20261204/historical-learning-runtime-batch/duplicate-program-bytes.zip)，SHA-256 `ddb86f6389cd3341a89b7ef12680c48c2780e13f446f5ff11eacd86fb5184a94` · [重放引用核查](../../.project-local/archives/storage-maintenance-20261204/historical-learning-runtime-batch/duplicate-program-content-consumers.json)。
+
+另外复查大型历史运行中的 29 个嵌套安装包或程序文件，发现四组同摘要的独立 Host 副本，逻辑重复量 200,154,112 B，涉及既有候选、前一构建保全和安装绑定，原路径保留。前一批的 19 个共享对象仍无法从既定范围覆盖全部硬链接名字，也继续保留。[嵌套安装包与程序对账](../../.project-local/archives/storage-maintenance-20261204/large-runtime-nested-installers.json)。
+
+复核 11 个仓内工作树，开始和结束时均无 Git 工作区改动。按各检出自己的跟踪清单压缩 14,670 个 OpenMAIC、DeepTutor 公开供体文本文件，逐件原字节复验。对象分配量减少 240,037,888 B，同期 D 盘可用空间增加 232,202,240 B，`wt` 当前分配量复测为 11,159,546,648 B。[工作树状态审查](../../.project-local/archives/storage-maintenance-20261204/worktree-retention-review.json) · [压缩回执](../../.project-local/archives/storage-maintenance-20261204/worktree-public-vendor-compaction-summary.json) · [工作树分配量](../../.project-local/archives/storage-maintenance-20261204/worktrees-allocated-after-compaction.json)。
+
+已合入的 `openmaic-request-recovery`、`pptx-notes-body` 两处历史检出纳入精确待退役范围，分配量合计 2,024,178,280 B。两处的提交树共涉及 14,490 个唯一 Git blob，逐个从本仓对象库读回并重算 Git 摘要，和归档的原路径映射一致。12 个仓内检出未发现这些工作树绝对或项目相对路径的现行引用。前者唯一的忽略项为指向主仓 `frontend/node_modules` 的 checkout 内 junction，共享目标排除；后者的忽略项为一份 Python 字节码。两个分支和检出目录原位保留。[精确工作树范围](../../.project-local/archives/storage-maintenance-20261204/worktree-retirement-scope/verification.json) · [Git 对象全量读回](../../.project-local/archives/storage-maintenance-20261204/worktree-retirement-scope/git-blob-readback.json)。
+
+项目容量工具新增 `storage_report.py --allocated build` 和 `--allocated runs --checkout <检出 ID>` 等 Windows 分配量复测入口。每个文件身份只计一次，跳过重解析入口并记录排除与读取失败。逻辑容量预算仍按既有报告判定。主工作区 `build` 实测 36,088,985,512 B，排除 14,512 个硬链接别名，与原独立工具结果一致。容量报告和 SBOM 夹具的联合回归共 71 项通过。[实际分配量回执](../../.project-local/archives/storage-maintenance-20261204/build-allocated-via-storage-report.json)。
