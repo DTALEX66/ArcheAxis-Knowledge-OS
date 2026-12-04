@@ -9307,3 +9307,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 将已归档的 27 对旧 Rust 测试程序和调试符号转存为更小的无损容器，验证 3,162,828,800 字节的内部 tar，并逐字节重现旧 xz 容器的 SHA-256。现有成员回执和恢复入口继续可用，恢复命令按需重建旧容器。本批净释放 47,931,392 字节，主仓可读范围实占估算约 27.20 GiB，距 20 GiB 约 7.20 GiB。Git 对象约 636 MiB。未重跑产品测试。[本地归档与恢复回执](../../.project-local/archives/storage-maintenance-20261204/obsolete-debug-pairs-retirement-20261204/container-compaction-20261205.json)。
 
 - 归档两次已结束的 11 月网页与文档 SDK 核验中三处 Python 依赖展开目录。按安装包 RECORD 及 SHA-256 核对内容，归档并验证 7,030 个去重对象，移除 13,840 个展开文件。两份原执行回执原样保留，42 个既登记为恢复来源的成员继续留在原路径，无法读取的路径跳过。本批估算净释放约 94 MiB，主仓可读范围实占估算约 27.11 GiB，距 20 GiB 约 7.11 GiB。未重跑产品测试。[本地依赖归档与恢复回执](../../.project-local/archives/storage-maintenance-20261204/archived-closed-document-sdk-members-20261205/retirement.json)。
+
+- 按原成员清单对保留的 436 份旧 Git 工具静态文件及 581 份历史便携候选静态文件做 NTFS 原位无损压缩。逐件验证原 SHA-256、路径、文件身份和修改时间，原清单保持完整，登记中缺席或无法访问的路径跳过。本批估算净释放 29,851,648 字节，主仓可读范围实占估算 27.08 GiB，距 20 GiB 约 7.08 GiB。未重跑产品测试。[原位压缩与恢复回执](../../.project-local/archives/storage-maintenance-20261204/native-compressed-pinned-static-members-20261205/retirement.json)。
