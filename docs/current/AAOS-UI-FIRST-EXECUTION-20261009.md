@@ -9269,3 +9269,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 旧沙盒 lpinst4 的 Git 对象包改为复用主仓本地对象库。原包的 6,064 个对象中，6,044 个可追溯到已核对的 GitHub 分支提交，20 个沙盒独有对象独立归档。退役重复包后核对全部对象、原提交、目录树和引用，原失败回执保留。指定恢复入口可重建独立对象包。本批净减约 384 MiB，主仓可读范围实占估算约 29.70 GiB，距 20 GiB 目标约 9.70 GiB。未重跑产品测试。[旧沙盒 Git 对象恢复入口](../../.project-local/archives/storage-maintenance-20261204/archived-lpinst4-capsule-git-objects-20261205/retirement.json)。
 
 - 对照两套历史回放的后端清单和微软固定 WebView2 原件清单，逐件核对字节、SHA-256、硬链接归属、权限和数据流。将 179 组同字节只读文件合并到保留原件，358 个回放路径仍可读取。已有文件身份约束的 19 组及 Windows 文件属性不同的 13 组保持独立。合并路径使用保留原件的修改时间，旧时间及拆分方法写入恢复清单。原发布清单和运行回执保持原字节。本批净减约 181 MiB，主仓可读范围实占估算约 29.53 GiB，距 20 GiB 目标约 9.53 GiB。未重跑产品测试。[旧 WebView2 副本恢复入口](../../.project-local/archives/storage-maintenance-20261204/coalesced-historical-fixed-webview-members-20261205/retirement.json)。
+
+- 将 zc1c8 已结束沙盒输入中与已发布历史提交同字节的 5,116 份公开源码副本转入 Git 恢复。原输入清单、私有材料、安装包、PowerShell、正式冲突回放输入和运行回执保留。旧输出的恢复入口已接入对应 Git 对象，可直接还原输出。实测通过旧入口取回 uv.lock，SHA-256 一致，恢复过程中无需重新展开输入副本。本批净减约 207 MiB，主仓可读范围实占估算约 29.33 GiB，距 20 GiB 约 9.33 GiB。未重跑产品测试。[旧沙盒源码恢复入口](../../.project-local/archives/storage-maintenance-20261204/archived-old-sandbox-inputs-from-git-20261205/retirement.json)。
