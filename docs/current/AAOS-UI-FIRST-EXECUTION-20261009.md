@@ -9093,3 +9093,11 @@ V3 整体仍为 `PARTIAL`。最终实体候选的连续两小时、同窗恢复�
 已合入的 `openmaic-request-recovery`、`pptx-notes-body` 两处历史检出纳入精确待退役范围，分配量合计 2,024,178,280 B。两处的提交树共涉及 14,490 个唯一 Git blob，逐个从本仓对象库读回并重算 Git 摘要，和归档的原路径映射一致。12 个仓内检出未发现这些工作树绝对或项目相对路径的现行引用。前者唯一的忽略项为指向主仓 `frontend/node_modules` 的 checkout 内 junction，共享目标排除；后者的忽略项为一份 Python 字节码。两个分支和检出目录原位保留。[精确工作树范围](../../.project-local/archives/storage-maintenance-20261204/worktree-retirement-scope/verification.json) · [Git 对象全量读回](../../.project-local/archives/storage-maintenance-20261204/worktree-retirement-scope/git-blob-readback.json)。
 
 项目容量工具新增 `storage_report.py --allocated build` 和 `--allocated runs --checkout <检出 ID>` 等 Windows 分配量复测入口。每个文件身份只计一次，跳过重解析入口并记录排除与读取失败。逻辑容量预算仍按既有报告判定。主工作区 `build` 实测 36,088,985,512 B，排除 14,512 个硬链接别名，与原独立工具结果一致。容量报告和 SBOM 夹具的联合回归共 71 项通过。[实际分配量回执](../../.project-local/archives/storage-maintenance-20261204/build-allocated-via-storage-report.json)。
+
+历史 UI 归档 `AAOS-UI-HISTORY-76DIRS-20260929.zip` 由本仓目录中的共享对象流式重建 5,434,623,954 B，SHA-256 与原登记一致。另一个已登记的 2026-10-09 前端原 ZIP 仍无法打开，原文件摘要一致。对独立恢复包的 125 个成员逐项读取、核对大小及 SHA-256，并复核本仓 127 个等价位置，全部一致。复验仅产生回执，不展开或新增载荷副本。[UI 归档复验](../../.project-local/archives/storage-maintenance-20261204/exact-ui-recovery-readback.json)。
+
+重新按精确路径查询 12 个旧外溢路径或工作目录，以及三个 2026-09-28 旧迁移目的地，均返回路径不存在。三个迁移批次的后继载荷位置继续待核。该检查只读取路径元数据。[旧路径回读](../../.project-local/archives/storage-maintenance-20261204/exact-spillover-paths-post-sync.json)。
+
+单独从本节登记的 11 个维护 ZIP 读回 5,178 个成员，所有 ZIP 的 SHA-256、成员 CRC 和路径唯一性检查通过。逻辑容量复查仍有 35 个布局复核项，`build/` 和 `runs/` 仍超过既有预算线；相对前测没有新增超线类别、增长触发或新增布局项。累计逻辑字节增长主要来自保全归档和测试临时目录，计量仍有 674 条读取失败与 152 条私有范围排除。[维护 ZIP 回读](../../.project-local/archives/storage-maintenance-20261204/maintenance-zip-independent-readback.json) · [逻辑容量复查](../../.project-local/archives/storage-maintenance-20261204/footprint-post-sync.json)。
+
+使用项目入口复测 `.project-local`，可读取文件实际分配量 120,692,191,208 B（112.40 GiB），其中 `runs/` 59,673,510,464 B、`build/` 36,088,985,512 B。排除 82,110 个硬链接别名、145 个私有入口、136 个重解析入口，另有 736 条拒绝访问，结果为 `PARTIAL`。读数对应本次扫描覆盖范围，不能从前次快照的差额推算磁盘回收量。[全目录分配量复测](../../.project-local/archives/storage-maintenance-20261204/project-local-allocated-post-sync.json)。
