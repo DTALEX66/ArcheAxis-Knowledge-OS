@@ -1566,6 +1566,14 @@
       "id": "OWNER-ARCHIVE-STORAGE-NORMALIZE-BACKEND-PRIORITY-20261030",
       "instruction": "统一归档都本项目仓库里，加入到后端任务优先任务里，先清理项目体积，和项目文件规范化（任何子文件夹/目录/文件/文档/构建/产物/缓存等等），还有现在不断膨胀后续该怎么治理？我去云端GPT继续修正前端界面布局等",
       "source_and_acceptance": "workspace/intake/20261030-cloud-review-and-backend-priority/README.md",
+      "storage_cleanup_continuation_20261204": {
+        "owner_instruction": "持续清理，对照源码云端仓库，将已扫描和清理的范围纳入仓库规范和后续治理。",
+        "state": "CONTINUING",
+        "scope": "Repository-local, project-owned generated files with verified retirement or exact recovery. Keep current usable installer and update, needed rollback, source history, original material, receipts and protected data.",
+        "policy": "docs/DIRECTORY_AUTHORITY_INDEX.md#continued-storage-governance",
+        "reuse": "Use completed batch receipts and affected-scope checks. Preserve the existing fixed growth checkpoint and producer gates; no automatic deletion or external relocation is granted.",
+        "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
+      },
       "spillover_followup": {
         "owner_instruction": "还有外溢数据追踪迁移清理",
         "scope": "Trace project-generated spillover through registered exact paths, producer/configuration/run evidence and consumers; verify ownership, hashes, target and recovery before migration or exact cleanup. No drive-wide scan, shared-library cleanup, private-state access or real-data overwrite.",

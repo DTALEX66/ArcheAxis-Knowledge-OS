@@ -64,6 +64,7 @@ migration history are documented under `docs/truth/` and `workspace/intake/`.
 | Model settings | `config/models.yaml` | Product-internal model/embedding adapter config (not agent provider routing) |
 | Tool registry | `config/tools.yaml` | Product-internal tool names and risk levels |
 | Verification policy | `docs/VERIFICATION_POLICY.md` | Test cadence, review triggers, evidence retention |
+| Directory and storage governance | [Directory Authority Index](docs/DIRECTORY_AUTHORITY_INDEX.md#continued-storage-governance) | Output routing, cleanup evidence and existing growth review |
 | Gate registry | `.worklab/gate-registry.v1.yaml` | Stable Gate IDs |
 | Path risk profile | `.worklab/project-validation.v1.yaml` | Changed-path → risk class → Gate mapping |
 

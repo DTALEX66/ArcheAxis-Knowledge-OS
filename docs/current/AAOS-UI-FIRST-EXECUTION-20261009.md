@@ -5695,7 +5695,7 @@ RAGFlow v0.24.0 官方模板经 `exchange ragflow` 交给正式 Windows Core 保
 
 <a id="windows-7cb31471-install-and-rollback"></a>
 
-新版 `0.1.00` 安装器已返还本机。551,518,534 字节，SHA-256 `cd92b672f2c7501c6b1794d8c7890ebe4a42e4515803195ea9f92dd1c8f553f3`。重跑前用相同打包入口和实际便携 Python 预验修正后的命令，确认它打开指定冷库、完成导出并正常关停。第二轮断网 Sandbox 实际清装，新 Core、宿主、清单与 17,852 个运行时文件核对通过。正式安装的 08 页工作状态保存可用，人工反馈实际入账且未计分，另一份未提交草稿重开可续做。已安装的打包客户端从原固定笔记 v2 返回八成员，逐项哈希匹配。[安装器实物](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-7cb31471-setup.exe) · [实装反馈](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/return/installed-08.json) · [实装业务](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/return/installed-new.json)
+新版 `0.1.00` 安装器已返还本机。551,518,534 字节，SHA-256 `cd92b672f2c7501c6b1794d8c7890ebe4a42e4515803195ea9f92dd1c8f553f3`。重跑前用相同打包入口和实际便携 Python 预验修正后的命令，确认它打开指定冷库、完成导出并正常关停。第二轮断网 Sandbox 实际清装，新 Core、宿主、清单与 17,852 个运行时文件核对通过。正式安装的 08 页工作状态保存可用，人工反馈实际入账且未计分，另一份未提交草稿重开可续做。已安装的打包客户端从原固定笔记 v2 返回八成员，逐项哈希匹配。[旧安装器退役记录](../../.project-local/archives/storage-maintenance-20261204/retired-obsolete-experimental-nsis-20261204/retirement.json) · [实装反馈](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/return/installed-08.json) · [实装业务](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/return/installed-new.json)
 
 新版卸载后复装 e389，实际恢复两份升级前正式备份到独立库，核对 17,809 个旧安装目录成员、原父记录和固定文档。含新版未提交草稿的正向 SQLite 与 CAS 保持原字节。宿主、客体和外层均通过，各自保留原始回执。后测项目可读增长 870,672,164 字节，无新触发，计量覆盖保持 PARTIAL。只保留一份通过的 EXE，Sandbox 已关闭。此项验证本地选定业务和回退路径，精确提交云端 CI、同候选全部业务及 Owner 验收仍待完成。[完整安装回执](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/installer.json) · [隔离回退读回](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/return/installed-old.json) · [容量后测](../../.project-local/runs/be268a2d33/j6-x7-setup-7cb31471-r2/artifacts/portable-storage-receipt.json)
 
@@ -5863,7 +5863,7 @@ RemNote 官方公开的一张基础卡进入实际 `7cb31471` Core。研究固�
 
 源码 `eb68c31f5b332e7887fc071cf5333a7016c276f6` 的宿主只编译最终 Rust 单元，嵌入已验证的中文输入前端。宿主 49,966,592 字节，SHA-256 `77fd5453566d0273bdc891af3d53e3ec93e73983c714614d03a480a22578c53b`。旧宿主可从原独立安装输入恢复。第一次装配按正式规则拒绝宿主硬链接。重新封成独立、字节相同的宿主输入，并将此前两个隔离探针的 702 个共享别名转为独立副本，逐项保持源和探针内容摘要。[宿主编译回执](../../.project-local/runs/be268a2d33/windows-host-eb68-ime-r1/artifacts/host.json) · [第一次装配失败](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r1/artifacts/execution.json) · [独立宿主输入](../../.project-local/runs/be268a2d33/windows-host-eb68-independent-r1/artifacts/independent.json) · [隔离探针别名回执](../../.project-local/runs/be268a2d33/detach-7cb-isolated-probe-aliases-r1/artifacts/retained-probe-aliases.json)
 
-同一离线 NSIS 安装器包含该宿主、已验证的 7cb Core 和 55722818 后端累计增量。实物为 551,652,533 字节，SHA-256 `e000da1fde4617f648802432b07ecd2880da3f32e53d6eff82464a9e9099c676`。离线 Windows Sandbox 首次安装后逐项校验 17,876 个目标后台文件和宿主。实际启动安装目录内的 WebView2 和 Core，在内嵌资源验证 Ctrl+K、组合时 Escape 保留搜索、结束组合后 Escape 关闭。页面读出的 JS 摘要与构建相同，正常退出。宿主与客体回执均通过，包装器 `LOCAL_PASS` 且源一致，容量未触发阈值。新版同候选业务补验、系统级微软拼音及讲述人、精确提交 CI 与 Owner 验收仍待完成。旧 7cb 的实际回退范围沿原回执。[完整安装器](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-eb68c31f-setup.exe) · [安装回执](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/installer.json) · [客体实际回执](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/return/terminal.json) · [执行回执](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/portable-storage-receipt.json)
+同一离线 NSIS 安装器包含该宿主、已验证的 7cb Core 和 55722818 后端累计增量。实物为 551,652,533 字节，SHA-256 `e000da1fde4617f648802432b07ecd2880da3f32e53d6eff82464a9e9099c676`。离线 Windows Sandbox 首次安装后逐项校验 17,876 个目标后台文件和宿主。实际启动安装目录内的 WebView2 和 Core，在内嵌资源验证 Ctrl+K、组合时 Escape 保留搜索、结束组合后 Escape 关闭。页面读出的 JS 摘要与构建相同，正常退出。宿主与客体回执均通过，包装器 `LOCAL_PASS` 且源一致，容量未触发阈值。新版同候选业务补验、系统级微软拼音及讲述人、精确提交 CI 与 Owner 验收仍待完成。旧 7cb 的实际回退范围沿原回执。[旧安装器退役记录](../../.project-local/archives/storage-maintenance-20261204/retired-obsolete-experimental-nsis-20261204/retirement.json) · [安装回执](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/installer.json) · [客体实际回执](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/return/terminal.json) · [执行回执](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/j6-current-setup-eb68-r2/artifacts/portable-storage-receipt.json)
 
 ### 2026-11-29 eb68 原位升级、学习续做及独立回退（J3／J6／X7）
 
@@ -6059,7 +6059,7 @@ OpenViking 健康检查通过。定向读取 AAOS 的 Git 项目记忆 `aaos_fro
 
 <a id="integrated-windows-setup-f8b5"></a>
 
-断网 Windows Sandbox 生成一份 NSIS，551,561,642 字节，SHA-256 `24f4ba2a96caf3caec0ce45bf2e3fafa1a131ace913f2f7b22a401a76468b0cf`。融合宿主来自 `eb68c31f`，SHA-256 `77fd5453…`，内嵌已核黑白主题与 Owner 矢量标志。后端为六层增量的最终字节，运行清单 `f8b5c295a47c65b2adf38db8b2f555a3097ee957d461c1f32cf1ecc1f1857a66`，Core `f8a0128a…`。无需另应用六层更新。清装后逐项核对 17,878 个后端文件及清单和宿主。[安装器](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-eb68c31f-8ada8cc4-setup.exe) · [安装器装配回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/installer.json)
+断网 Windows Sandbox 生成一份 NSIS，551,561,642 字节，SHA-256 `24f4ba2a96caf3caec0ce45bf2e3fafa1a131ace913f2f7b22a401a76468b0cf`。融合宿主来自 `eb68c31f`，SHA-256 `77fd5453…`，内嵌已核黑白主题与 Owner 矢量标志。后端为六层增量的最终字节，运行清单 `f8b5c295a47c65b2adf38db8b2f555a3097ee957d461c1f32cf1ecc1f1857a66`，Core `f8a0128a…`。无需另应用六层更新。清装后逐项核对 17,878 个后端文件及清单和宿主。[旧安装器退役记录](../../.project-local/archives/storage-maintenance-20261204/retired-obsolete-experimental-nsis-20261204/retirement.json) · [安装器装配回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/installer.json)
 
 用安装目录正式 Launcher 启动 Core，在沙盒默认工作区新增一份普通测试文档并读回。正常关闭后，对数据逐项计算摘要。卸载移除了程序，数据保持原字节。重装时同样保留工作区，重新启动读回同一文档 ID、版本、正文和内容 SHA-256。两次 Core 均正常退出，沙盒关闭。本机复算 EXE 摘要匹配。容量实时预检、回传投影及后测均无新增触发，量测覆盖仍为 PARTIAL。包装器退出 0，源码一致。[客体清装与重装](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/return/terminal.json) · [执行回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/execution.json) · [容量回执](../../.project-local/runs/be268a2d33/integrated-windows-setup-r1-1130/artifacts/portable-storage-receipt.json)
 
@@ -6617,7 +6617,7 @@ Notion `2026-03-11` 离线响应入口用官方公开页面、区块和属性项
 
 ### 2026-11-30 新宿主与 ee539 后端合一安装及保留资料（J6）
 
-在隔离 Windows 从逐文件核对的资源编译单 EXE，551,733,644 字节，SHA-256 `701b0bad4ef86908bcc8382bfedb34843758b440afe12122ff1d482335463030`。以 `ec7921e9`、`dc8de065` 和 `ee539edb` 绑定宿主、Core 与后端。清装核对 17,879 个运行文件。通过正式随包运行方式保存一个普通文档，正常关闭 Core。卸载后原工作库保留，按原身份重装，冷读同一 v1 与摘要一致。两次 Core、包装器和沙盒连接退出 0，收尾确认沙盒已关闭。容量预检、回传实测和收尾均未触发新增长复核。计量原有读取例外保留为 `PARTIAL`。[本地安装器](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-ec7921e9-ee539edb-setup.exe) · [安装实物](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/installer.json) · [来宾终态](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/return/terminal.json) · [容量收尾](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/portable-storage-receipt.json)
+在隔离 Windows 从逐文件核对的资源编译单 EXE，551,733,644 字节，SHA-256 `701b0bad4ef86908bcc8382bfedb34843758b440afe12122ff1d482335463030`。以 `ec7921e9`、`dc8de065` 和 `ee539edb` 绑定宿主、Core 与后端。清装核对 17,879 个运行文件。通过正式随包运行方式保存一个普通文档，正常关闭 Core。卸载后原工作库保留，按原身份重装，冷读同一 v1 与摘要一致。两次 Core、包装器和沙盒连接退出 0，收尾确认沙盒已关闭。容量预检、回传实测和收尾均未触发新增长复核。计量原有读取例外保留为 `PARTIAL`。[旧安装器退役记录](../../.project-local/archives/storage-maintenance-20261204/retired-two-superseded-integrated-nsis-20261204/retirement.json) · [安装实物](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/installer.json) · [来宾终态](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/return/terminal.json) · [容量收尾](../../.project-local/runs/be268a2d33/integrated-ee539-0100-setup-r1-1201/artifacts/portable-storage-receipt.json)
 
 <a id="integrated-ee539-cross-version-clean-return"></a>
 
@@ -6667,7 +6667,7 @@ Notion `2026-03-11` 离线响应入口用官方公开页面、区块和属性项
 
 ### 2026-11-30 内嵌课堂与两项互通的 Windows 合一安装（J6）
 
-现行单 EXE 将 `f102b78b` 原生宿主和 `6137221d` 后端合一，Core 为 `dc8de065`。隔离 Windows 实际编译后回传 EXE 551,682,510 字节，SHA-256 `94c5b4c05b4b61a088ecd3c8571ba865d05dbf8faf7afff5cc818a40c09968c9`。清装逐项核对 17,879 个载荷文件，实际完成文档保存、卸载保留工作库与重装冷读。包装器正常退出，沙盒已关闭。此前的原生业务和 AFFiNE 实装使用相同的资产和适配器；同一 EXE 另做了实际 OneNote 引擎的导入、冷读和原件导出。[本地 EXE](../../.project-local/runs/be268a2d33/integrated-classroom-0100-setup-r1-1201/artifacts/ArcheAxis-Knowledge-0.1.00-Windows-x64-f102b78b-6137221d-setup.exe) · [安装回执](../../.project-local/runs/be268a2d33/integrated-classroom-0100-setup-r1-1201/artifacts/installer.json) · [来宾终态](../../.project-local/runs/be268a2d33/integrated-classroom-0100-setup-r1-1201/artifacts/return/terminal.json) · [同包 OneNote 业务](#onenote-empty-embedded-markers)
+现行单 EXE 将 `f102b78b` 原生宿主和 `6137221d` 后端合一，Core 为 `dc8de065`。隔离 Windows 实际编译后回传 EXE 551,682,510 字节，SHA-256 `94c5b4c05b4b61a088ecd3c8571ba865d05dbf8faf7afff5cc818a40c09968c9`。清装逐项核对 17,879 个载荷文件，实际完成文档保存、卸载保留工作库与重装冷读。包装器正常退出，沙盒已关闭。此前的原生业务和 AFFiNE 实装使用相同的资产和适配器；同一 EXE 另做了实际 OneNote 引擎的导入、冷读和原件导出。[旧安装器退役记录](../../.project-local/archives/storage-maintenance-20261204/retired-two-superseded-integrated-nsis-20261204/retirement.json) · [安装回执](../../.project-local/runs/be268a2d33/integrated-classroom-0100-setup-r1-1201/artifacts/installer.json) · [来宾终态](../../.project-local/runs/be268a2d33/integrated-classroom-0100-setup-r1-1201/artifacts/return/terminal.json) · [同包 OneNote 业务](#onenote-empty-embedded-markers)
 
 <a id="aaos-authored-json-canvas-export-gap"></a>
 
@@ -9119,3 +9119,135 @@ Windows 实际分配量入口通过同一个只读元数据句柄读取分配量
 对两处待退役工作树独立执行云端恢复核对。GitHub 确认 `e795989d` 和 `f978e970` 均在已推送分支 `c1b658ae` 的祖先链上。每棵云端 Git 树的 15,146 条路径、文件模式及对象 ID 与本地归档逐项相同，云端还各读回一个不同的文件版本并重算 Git 对象摘要。正式退役仍待确认，仓内工作树及主仓共享目标继续保留。[云端 Git 恢复回执](../../.project-local/archives/storage-maintenance-20261204/worktree-retirement-scope/cloud-recovery-readback.json)。
 
 后续按原 33 套历史运行清单复查共享文本。同一对象的所有链接名字和发布摘要能完整对应时才操作。385 个文件对象的 2,503 个硬链接路径逐一复验一致，文件分配量及本次操作期间 D 盘可用空间分别减少和增加 18,739,200 B。累计可用空间增量为 37,961,932,800 B（35.35 GiB）。另 72 个对象继续保留，系统的硬链接查询将缺少清单绑定的名字定位到本仓历史运行范围。[共享文本归档](../../.project-local/archives/storage-maintenance-20261204/historical-runtime-text-shared/receipts.zip)，SHA-256 `389209aae9f103724be257f8f9d390b45a83443197d55cdcba1b1a39bff8463c` · [剩余链接范围](../../.project-local/archives/storage-maintenance-20261204/shared-runtime-text-unresolved-aliases.json)。
+
+继续清理主检出旧增量缓存。限定 Cargo `debug/incremental` 内 2026-11-27 前已形成完整会话的 867 个单链接 `.bin` 和 `.o` 文件，逐文件无损压缩并与原 SHA-256 复验，零命令失败。文件分配量减少 445,370,368 B，操作窗口 D 盘可用空间增加 444,837,888 B。完整 `build` 复测为 33,679,099,816 B，仍排除 14,512 个硬链接别名。各压缩窗口的可用空间增加量合计 38,406,770,688 B（35.77 GiB）。清单之外的增量缓存、发布包和最新构建文件继续原位保留。[逐文件回执归档](../../.project-local/archives/storage-maintenance-20261204/incremental-pre1127-standalone-20261204/receipts.zip)，SHA-256 `08c13e026255f3fc9fe923a55ff3c6f9526b2d2f1d02b2739f36611ba1762978`。
+
+共享增量缓存复查覆盖 2026-11-27 前完成的 240 个旧文件对象。480 个硬链接均位于已核验的旧会话内，逐对象无损压缩并复验 SHA-256，零命令失败。文件分配量减少 136,249,344 B，操作窗口 D 盘可用空间增加相同字节。`build` 复测为 33,542,850,472 B，保留 14,512 个别名排除。各压缩窗口可用空间增加量合计 38,543,020,032 B（35.90 GiB）。[共享缓存回执](../../.project-local/archives/storage-maintenance-20261204/incremental-pre1127-shared-20261204/verification.json)。
+
+按 Owner 的保留要求编制后续清理清单。按每个 crate 保留最新完整会话与最近七天会话，619 个较旧的独立会话另列，保留 856 个最新或近期会话。按物理文件身份扣除 497,971,200 B 仍被范围外硬链接引用的对象后，619 个会话预计可回收 1,519,013,488 B。仅列入待确认范围。已验证可恢复的 32 个旧 SBOM 夹具和两个历史工作树仍作为独立批次；合计三个候选批次预计可回收 5,613,171,560 B（5.23 GiB）。[清理规则、保留清单与风险](../../.project-local/archives/storage-maintenance-20261204/维护汇总-20261204.md) · [619 个旧增量会话清单](../../.project-local/archives/storage-maintenance-20261204/incremental-cache-retirement-review-20261204.json)。
+
+旧 OpenMAIC 模拟测试临时产物复查限定于 2026-11-06 至 07 的六个历史运行。156 个测试夹具内的 12,402 个单链接供体文本与各运行源码提交的发布清单逐件匹配，普通路径与长路径分批执行 NTFS 无损压缩。所有 SHA-256 逐件复验，六份运行来源元数据摘要保持，54 项内容或类型有差异的普通路径保持原状。文件实际分配量减少 140,820,480 B，两个操作窗口 D 盘可用空间增加 135,516,160 B，各压缩窗口可用空间增量合计 38,678,536,192 B（36.02 GiB）。六个运行缺少正式终态回执，未列入整目录退役清单。[普通路径回执](../../.project-local/archives/storage-maintenance-20261204/old-openmaic-fixture-donor-compaction/verification.json) · [长路径回执](../../.project-local/archives/storage-maintenance-20261204/old-openmaic-fixture-long-path-compaction/verification.json)。
+
+为历史学习运行的重复程序归档补齐按原路径恢复入口。恢复脚本先校验归档和 21 个对象，按原 155 条映射只补缺失文件，原址同摘要文件可重复执行，发现不同内容则保留并退出。隔离环境完整恢复 `back-learning-stage-20261122` 的 18 件、120,392,972 B，并验证重复恢复与冲突保护。该旧运行的 18 件独立副本本地分配量为 74,670,080 B，历史路径仍有回执引用；后续退役须记录按原路径恢复的回放入口及单独授权。其余 116 件较近期副本保留。未对历史原目录执行恢复或删除。[恢复脚本](../../.project-local/archives/storage-maintenance-20261204/historical-learning-runtime-batch/restore_program_archive.py) · [隔离恢复与旧副本核验](../../.project-local/archives/storage-maintenance-20261204/historical-learning-runtime-batch/replay-restoration-check-20261204.json)。
+
+旧 Debug 测试产物按 Cargo `.d`、构建指纹、编译配置以及 PE/PDB 的 GUID 与 Age 配对核验。保留 336 组最新、近期或各编译配置的最后一组产物。27 组旧测试程序及 PDB 均保留原路径，现合计实际分配 1,325,744,128 B；精确符号可能关系到旧崩溃栈诊断，仍列待核保留项。仅对其中 5 个此前未压缩的旧测试 `.exe` 执行无损压缩，两侧文件逐项保持 SHA-256。文件实际分配量和本次 D 盘可用空间增量均为 25,030,656 B，`build` 实测为 33,517,819,816 B。各压缩窗口可用空间增量合计 38,703,566,848 B（36.05 GiB）。[PE/PDB 配对说明](https://releases.llvm.org/19.1.0/docs/PDB/PdbStream.html#matching-a-pdb-to-its-executable) · [旧测试产物清单与回执](../../.project-local/archives/storage-maintenance-20261204/old-debug-test-pairs-20261204/receipts.zip)。
+
+在 `build/cargo/debug/deps` 和 `build/tauri/debug/deps` 内按 Cargo `.d`、构建指纹和编译配置核对旧 `.rlib`、`.rmeta`。保留每种配置最新、近期或唯一的 571 组产物，16 组范围外硬链接及 587 组证据不足的组合继续保留。34 组旧依赖的 55 件逐一核对，24 件未压缩的旧文件原位无损压缩后均重验 SHA-256。文件分配量及 D 盘操作窗口可用空间增量均为 19,054,592 B，`build` 实测为 33,498,765,224 B。旧依赖候选压缩后实占 831,524,864 B，列入独立待确认范围，清除后需重新编译相关旧配置。四批已列出的候选合计预计释放 6,444,696,424 B（6.00 GiB）；截至本轮已执行压缩窗口可用空间增量合计 38,722,621,440 B（36.06 GiB）。[依赖来源、待清理范围及压缩回执](../../.project-local/archives/storage-maintenance-20261204/old-debug-library-dependencies-20261204/plan.json) · [复核结果](../../.project-local/archives/storage-maintenance-20261204/old-debug-library-dependencies-20261204/verification.json)。
+
+四个待确认退役批次已做联合回读。619 个旧增量会话路径及时间、32 个 SBOM 夹具路径和归档 SHA-256、两处历史工作树的登记提交及 55 个旧依赖文件的摘要均对应原清单，预计可释放 6,444,696,424 B。依据当前检出路径核对 `cce67fec13` 与 `ba91beb982` 分别属于 `a0` 和 `review-x8`，实占 419,993,064 B 和 1,346,922,728 B，两者均有在册工作树，保留原位。清理仍待精确授权，执行前还须核对状态与活动进程。[四批范围与来源摘要](../../.project-local/archives/storage-maintenance-20261204/cleanup-confirmation-scope-20261204.json)。
+
+四批退役前置核对补录两处历史工作树的只读 Git 状态。`openmaic-request-recovery` 与 `pptx-notes-body` 登记提交匹配，均无修改或未跟踪文件。前者唯一忽略入口为指向主仓 `frontend/node_modules` 的目录联接，后者唯一忽略入口为含一件 Python 字节码的目录。未来如获退役授权，目录联接只移去别名，主仓共享目录保持，所有项目文档和历史记录保持。实际操作前再次核对状态及锁。 [工作树状态与联接回执](../../.project-local/archives/storage-maintenance-20261204/worktree-retirement-readonly-preflight-20261204.json)。
+
+Owner 确认的四批清理已执行。移除 619 个旧 Cargo 增量会话、32 个有完整归档的 SBOM 测试夹具目录、两个已核对云端恢复的本地历史工作树及 55 个旧 Rust 调试依赖，四批均无执行失败。复核 708 个目标路径均已消失，两个 Git 分支仍指向原提交，主仓共享依赖保持，Windows 0.1.00 封签包和 SBOM 完整 ZIP 的 SHA-256 与登记一致，68 项编译来源与指纹记录摘要一致。四个操作窗口的 D 盘可用空间增加 6,598,000,640 B（6.14 GiB），与本轮较早的无损压缩窗口合计增加 45,320,622,080 B（42.21 GiB）。构建目录的去重分配量从 33,498,765,224 B 降至 31,148,226,872 B（29.01 GiB）。27 组历史测试程序和 PDB、原址仍被引用的历史程序副本及后继未定位的迁移记录继续保留。[四批最终核验](../../.project-local/archives/storage-maintenance-20261204/authorized-four-batch-retirement-20261204/final-verification.json) · [清理规则、保留清单与风险](../../.project-local/archives/storage-maintenance-20261204/维护汇总-20261204.md)。
+
+Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移除 25,053 个确证旧产物文件，另一批 10 个旧 Rust 元数据执行无损压缩。在两套旧后端展开目录按同一个保留的 0.6.14 发布 ZIP 核对并移除 17,507 个同摘要成员，分别试恢复一项，其余文件和八份发布与运行记录原位保留。27 组旧测试程序及符号的 54 个文件压缩归档并逐件读回，隔离恢复一组通过。四轮成功测试的 7,491 个合成 SDK 夹具文件及一件有同摘要保留副本的旧 Core 已移除。最后复验 Windows 0.1.00 累计封签包摘要一致。各操作窗口 D 盘可用空间合计增加 3,125,129,216 B（2.91 GiB），连同此前维护合计 45.12 GiB。主仓 .project-local 可读文件复测实占 100.78 GiB，构建实占 27.76 GiB，主仓整体估算约 104.5 GiB，低于 20 GiB 的目标仍待完成。[清理汇总和保留边界](../../.project-local/archives/storage-maintenance-20261204/维护汇总-20261204.md) · [容量和操作核验](../../.project-local/archives/storage-maintenance-20261204/target20-safe-cleanup-summary-20261204.json)。
+
+本轮核验后移去 19,804 个历史重复文件。D 盘在删除窗口增加 1,058,254,848 B（0.99 GiB），各维护窗口累计增加 46.10 GiB。按上次分配量快照和本批文件分配量估算，主仓剩余约 103.6 GiB。 本批涵盖历史便携依赖、已关闭沙箱的 PowerShell 工具和素材副本，保留件逐字节校验并完成三类恢复抽检。最新 Windows 封签包摘要一致。后续回放前按原路径恢复。低于 20 GiB 的目标仍待完成。[逐项核验](../../.project-local/archives/storage-maintenance-20261204/retired-portable-guest-duplicates-20261204/post-verification.json) · [恢复工具](../../.project-local/archives/storage-maintenance-20261204/retired-portable-guest-duplicates-20261204/restore_retired_portable_guest.py)。
+
+本轮复验移除 32,102 个无需原位保留的回放重复件，另原位无损压缩四件旧调试符号。D 盘各独立操作窗口合计增加 2,118,742,016 B（1.97 GiB），累计增加 48.08 GiB。按上次主仓实测与已核对减量估算，主仓仍约 101.6 GiB。 原试跑失败记录、WAV 结果、DeepTutor R5 验收与原发布清单原位保留。两批统一从保留安装基座回读，同摘要对应关系逐项验证。封签包 SHA-256 保持一致，低于 20 GiB 的目标仍待完成。[清理验收](../../.project-local/archives/storage-maintenance-20261204/target20-retired-replays-post-verification-20261204.json)。
+
+复核后新增清理 25,135 个旧产物路径。D 盘在两个操作窗口合计增加 1,359,396,864 B（1.27 GiB），各维护窗口累计增加 49.34 GiB。沿最近一次全量复测及之后逐批实测的分配量变化估算，主仓剩余约 100.3 GiB。 已结束实体安装、旧 HTML 验收保留原日志与缺陷证据，重复依赖按原路径可恢复。一组已退出当前测试源码的旧程序和 PDB 经完整隔离恢复后仅保留归档。最新 Windows 封签包摘要复核一致。20 GiB 目标仍待完成。[逐项复核](../../.project-local/archives/storage-maintenance-20261204/target20-physical-html-post-verification-20261204.json)。
+
+清理 163,867 个旧测试文件，删除窗口 D 盘可用空间增加 1.04 GiB。复查固定回放清单后原位恢复 783 个仍会被读取的源文件，回添约 0.67 GiB。本批净减文件分配量 390,482,608 B（0.36 GiB），主仓估算约 99.9 GiB。 已复验 606 个历史 Git 对象对应的旧供体，并对实际长路径恢复入口进行两次调用。固定冲突回放和原生回放经正式主机函数完整核验，两组输入保持原路径。20 GiB 目标仍待完成。[清理及修正核验](../../.project-local/archives/storage-maintenance-20261204/target20-older-test-fixtures-and-inputs-post-verification-20261204.json)。
+
+本轮移除 55,819 份旧产物文件并无损压缩 13 份本地核验回执。D 盘独立操作窗口合计增加 710,619,136 B（0.66 GiB），主仓估算实占约 99.3 GiB。 清理批次只涉及可由 Git 或保留完整安装基座恢复的旧程序副本。测试改写件、历史结果及现行封签原位保留。低于 20 GiB 的目标仍待完成。[本轮核验](../../.project-local/archives/storage-maintenance-20261204/target20-staged-and-companion-post-verification-20261204.json)。
+
+本轮原位无损压缩 219 个旧 Cargo 调试符号、3,229 个旧 Tauri 依赖和测试夹具。各实际操作窗口 D 盘可用空间增加 6,190,284,800 B（5.77 GiB）。build 目录复测实占 21.81 GiB，主仓按上次全量读数及本批实测减量估算约 93.4 GiB，低于 20 GiB 的目标仍待完成。 原始字节、路径、写入时间、普通读取和调试符号内存映射均有实测。配套测试程序、编译记录及现行 Windows 更新包摘要保持。[本轮核验](../../.project-local/archives/storage-maintenance-20261204/target20-old-native-symbol-compression-post-verification-20261204.json)。
+
+
+2026-12-04 续清理三套旧运行的 24,255 份同摘要依赖，原位无损压缩 101 个旧 Cargo 测试程序。D 盘两个操作窗口合计释放 1.66 GiB。现行挂接、旧 Core、运行回执、数据及封签更新包经复核，主仓实占估算约 91.8 GiB，20 GiB 目标继续执行。[本地核验](../../.project-local/archives/storage-maintenance-20261204/target20-nov9-runtime-and-test-programs-post-verification-20261204.json)
+
+
+2026-12-04 续清理三个已整合且精确 Git 树可恢复的旧检出，以及 34,215 个旧 OpenMAIC 合成夹具副本。D 盘两个操作窗口合计释放 3.25 GiB，主仓实占估算约 88.7 GiB。原分支、已验证的封签更新包和测试改写件已复核。[本地核验](../../.project-local/archives/storage-maintenance-20261204/target20-integrated-worktrees-and-openmaic-fixtures-post-verification-20261204.json)
+
+
+源码云端对账核对 GitHub 当前分支与本地同一提交的 15,162 项完整文件树。云端源码逻辑量约 0.94 GiB，本地对应 Git 跟踪文件实占约 0.96 GiB。主仓实占估算约 88.7 GiB，后续沿构建、旧工作树和历史运行核对退役范围。[源码容量对账](../../.project-local/archives/storage-maintenance-20261204/cloud-source-vs-local-footprint-20261204.json)
+
+
+2026-12-04 续退役两个云端已有等效补丁且精确 Git 树可恢复的旧检出，删除九个与保留发布物同摘要的临时副本。D 盘两个操作窗口合计释放 2.29 GiB，主仓实占估算约 86.4 GiB。原分支、Vitest 结果和最新 Windows 封签包已复核。[本轮容量与恢复核验](../../.project-local/archives/storage-maintenance-20261204/target20-two-worktrees-and-staged-copies-post-verification-20261204.json)
+
+
+2026-12-04 续退役两个云端已整合的 H5P 旧工作树，归档后清除 76 对旧 Rust 测试 EXE/PDB。旧探针、两条精确分支、较新产物和最新 Windows 封签包经复核。扣除恢复档实占，本轮文件分配量净减 2.55 GiB，主仓估算实占约 83.9 GiB。[本轮容量与恢复证据](../../.project-local/archives/storage-maintenance-20261204/target20-h5p-and-solid-debug-archive-post-verification-20261204.json)
+
+
+2026-12-04 原位无损压缩 612 份旧审计与容量报告，按云端同提交 Git 原件移除 230 张旧前端图片副本。D 盘两个操作窗口可用空间增加 1.16 GiB。完整可读范围实测有 736 个原有访问失败。按开发根外最近读数与本批减量估算主仓实占 82.8 GiB。[容量和证据复核](../../.project-local/archives/storage-maintenance-20261204/target20-historical-audits-and-live-local-post-verification-20261204.json)
+
+
+2026-12-04 续移除 402 张与云端同提交 Git 对象一致的旧前端图片，并退役 24,185 件可重建的旧 Cargo 调试中间缓存。D 盘两个操作窗口实测增加 5.13 GiB。构建目录复测 15.84 GiB，主仓可读范围实占估算 77.7 GiB。现行 EXE/PDB 和 Windows 封签包复核通过。[容量复核和重建证据](../../.project-local/archives/storage-maintenance-20261204/target20-vite-retirement-and-cargo-intermediate-cache-post-verification-20261204.json)
+
+
+2026-12-04 续清理六个旧 Rust 构建配置的 2,055 份可重建中间库及十套被新版替代的前端构建中 110 张云端同摘要图片。D 盘两窗口增加 2.49 GiB，构建实测 13.70 GiB，主仓可读范围估算 75.2 GiB。现行 EXE/PDB、测试回执及封签包均复核。[清理与恢复证据](../../.project-local/archives/storage-maintenance-20261204/target20-other-rust-caches-and-superseded-vite-post-verification-20261204.json)
+
+
+2026-12-04 续退役 141 对可重建的旧集成测试 EXE/PDB，按压缩成员去重保全并完整恢复验证 F405 历史 ZIP。扣除恢复数据后文件分配量净减 4.16 GiB。构建目录复测 10.14 GiB，主仓可读范围实占估算 71.0 GiB。现行 EXE/PDB、历史回执、GitHub 附件记录与最新 Windows 封签均已复核。[实际核验与恢复](../../.project-local/archives/storage-maintenance-20261204/target20-old-test-products-and-exact-f405-zip-post-verification-20261204.json)
+
+- 同批续清理两个已结束的 2026-10-22 隔离 Stitch 浏览器探针的 6,887 件 Chromium HTTP、代码和显卡缓存。D 盘操作窗口可用量增加 374,181,888 B，两份正式回执在内的 24 件既有记录复核摘要一致。主仓可读范围约 70.7 GiB。核验见 .project-local/archives/storage-maintenance-20261204/retired-closed-stitch-browser-cache-20261204.json。
+
+- 同批对已结束旧运行的 127 份报告、清单与回执做 NTFS 原位压缩，逐份复核原字节摘要、文件身份及写入时间并复核最新 Windows 封签包。D 盘操作窗口实测可用量增加 514,134,016 B，主仓可读范围实占估算约 70.2 GiB。证据见 .project-local/archives/storage-maintenance-20261204/historical-run-receipt-file-compression-20261204.json。
+
+- 两批删除已结束运行的 80 份同摘要临时副本，另清理 32 对旧 Cargo 集成测试产物及一份旧 debug .rlib。沿用已有 Windows 离线重建和封签证据，无产品重测。D 盘操作窗口实测增加 4,827,336,704 B，主仓可读范围实占估算约 65.7 GiB。408 份旧 pytest 临时库遇文件系统拒绝而保留。见 .project-local/archives/storage-maintenance-20261204/target20-closed-runs-and-older-cargo-post-verification-20261204.json。
+
+- 存储维护续清：移除 74 对已结束 Rust 测试产物、8,976 个关闭运行的可重建缓存、22 个重复测试二进制文件及 209 张旧前端生成图片。58 份旧更新 ZIP 按原字节去重归档，保留现用包及历史回执，沿用已有产品测试。D 盘操作窗口实测增加 3,950,120,960 B，主仓可读范围估算约 62.0 GiB。核验与恢复见 .project-local/archives/storage-maintenance-20261204/target20-rust-webview-runtime-frontend-and-old-update-post-verification-20261204.json。
+
+- 存储清理续批：删除 495 张与云端 Git 原件一致的旧前端图片和 262 个重复 Vite 模块，逐字节保全 34 份旧更新包，原位压缩 66 件历史二进制和 375 份历史记录。D 盘实测增加 3,559,399,424 B，主仓可读范围实占估算约 58.7 GiB。沿用既有测试，活动指针中的七个旧运行暂存目录仍原位。见 .project-local/archives/storage-maintenance-20261204/target20-closed-probe-frontend-old-records-and-updates-post-verification-20261204.json。
+
+- 移除两棵干净旧 Git 检出，保留 review-x8 原提交及 a0 独立本地分支，a0 的 221 项本地运行记录逐件校验并归档。旧联接指向的主仓 node_modules 保持原位。原位压缩 3,534 件旧运行依赖和工具快照文件，原路径与原字节保持。扣除新增恢复数据，本批估算净释放 2,621,214,592 B，主仓约 56.3 GiB。见 .project-local/archives/storage-maintenance-20261204/target20-old-checkouts-runtime-and-tool-snapshots-post-verification-20261204.json。
+
+- 清理两套已退役检出的 4,501 个编译缓存文件、307 套旧 Cargo 解包缓存、18 个已有完整归档的学习程序和 50,422 个重复合成夹具。另移除 Q12 的 15,678 个重复文件名，保留同一文件对象的主重放树。净减文件分配量 1,252,317,544 B，主仓实占估算约 55.1 GiB。沿用已有产品测试。见 .project-local/archives/storage-maintenance-20261204/target20-retired-build-and-fixtures-with-replay-link-names-post-verification-20261204.json。
+
+- 清理一份已完成 GitHub 全字节回读的旧本地安装器及 342 个同字节旧运行依赖，原位无损压缩旧编译辅助件和固定 WebView2 运行时。本轮文件分配量净减 1,677,864,752 B，主仓估算约 53.5 GiB。两份云端读取超时的安装器本地原件仍留存，沿用已有测试。见 .project-local/archives/storage-maintenance-20261204/target20-cloud-installed-mirror-and-fixed-runtime-compaction-post-verification-20261204.json。
+
+- 续清理关闭运行的 10,500 件旧静态文件，归档后移除 18 个旧测试程序，并移除三组有精确恢复源的旧临时文件对象。两份本地旧安装器在比对 GitHub 已发布 SHA-256、文件大小及每份五段远程字节后移除。另原位压缩 1,046 件旧运行时依赖文件。本轮净减 3.73 GiB，主仓可读范围实占估算约 49.8 GiB。沿用已有产品测试。[清理和恢复证据](../../.project-local/archives/storage-maintenance-20261204/target20-closed-run-compaction-and-solid-host-archive-post-verification-20261204.json)。
+
+- 续清两份已有 GitHub 精确副本的 11 月安装与后端构建、40 件旧第三方下载文件、97 套退出后的 pytest 临时夹具中的 16,378 个文件，以及 2,003 件可重建的旧 Cargo 增量文件。另核对 Zotero 原厂全文件 SHA-256 后移除一份旧下载副本。清除文件实占 2.20 GiB。由开发目录容量实测、Zotero 后续减量和其余目录前次读数估算，主仓约 47.6 GiB。两份 GitHub 附件逐份比对完整 SHA-256 元数据及五段实际字节，原验收回执和最新更新 ZIP 封签保留。沿用已有产品测试。[清理与测量回执](../../.project-local/archives/storage-maintenance-20261204/target20-november-upload-copies-and-old-test-caches-post-verification-20261204.json)。
+
+- 续清 1,306 件旧浏览器渲染缓存、99 张与云端同提交原件一致的前端图片及 9 月隔离 uv 缓存。原位压缩 69 个已结束的合成性能数据库和 14 份旧清理回执。两套 Windows 历史更新归档共享重复字节，34 个旧 ZIP 和原归档存储的完整 SHA-256 均验证一致，原恢复入口已实际还原一件。预计净减 1.52 GiB，主仓可读范围实占约 46.1 GiB。沿用已有产品测试。[容量和恢复回执](../../.project-local/archives/storage-maintenance-20261204/target20-browser-caches-archive-overlap-and-synthetic-receipts-post-verification-20261204.json)。
+
+- 续退役 8 份可从历史更新完整回读的后端 ZIP 展开副本。46 份旧 Windows 更新及隔离回滚 ZIP 共享重复字节并逐份确认 SHA-256，两个新恢复入口均实际还原后清掉校验件。五套 11 月 4 日阶段和旧依赖缓存合计移除 24,152 件同字节副本。保留主运行别名指向及旧探针脚本的示例版本，沿用已有产品验收。扣除恢复数据约净减 1.26 GiB，主仓可读范围实占估算约 44.8 GiB。[本批回执](../../.project-local/archives/storage-maintenance-20261204/target20-historical-windows-archives-and-november-runtime-duplicates-20261204.json)。
+
+- 续清 25,069 个旧 pytest 临时夹具、2,545 个已确认由隔离学习测试生成的 SQLite 文件和 114 个失败 OCR 探针的同字节引擎副本。五个十月旧 Git bundle 已按原始 SHA-256 去重保全，其中一份实际恢复并通过 Git 读头。保留拒绝的路径、测试回执和最新 Windows 更新 ZIP。扣除本轮恢复数据净减 0.90 GiB，主仓实占估算约 43.9 GiB。沿用既有产品测试。[本轮清理与恢复证据](../../.project-local/archives/storage-maintenance-20261204/target20-older-pytest-synthetic-sqlite-and-git-bundle-reuse-20261204.json)。
+
+- 续退役 36 个旧 Host/Core 测试程序并保留 34 份原执行回执；48 份旧正向或反向补丁展开件有存量更新包中的精确原件。删除 12 件旧 Cargo 单元测试生成物及 11 张与云端同提交原件一致的失败前端构建图片副本。两个新恢复入口已实际还原校验，现行 Windows 更新 ZIP 封签及旧回执保留。沿用既有产品测试。扣除新恢复数据净减 0.92 GiB，主仓实占估算约 43.0 GiB。[清理和恢复回执](../../.project-local/archives/storage-maintenance-20261204/target20-older-hosts-extracted-patches-cargo-unit-cache-and-vite-20261204.json)。
+- 续清 25 套可从本机完整原包恢复的 Cargo 解包缓存、29 轮旧运行的 7,889 个 Node 字节码缓存和 2 件旧隔离探针 Core 副本。Astryn 旧 ZIP 75 件原件复用封存字节，完整 ZIP 已实际恢复并匹配原 SHA-256，保留原清单和回执。本地源码提交与 GitHub 同一分支一致，沿用既有产品测试。主仓本轮净减约 0.64 GiB，可读范围实占估算约 42.4 GiB。[清理和恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-live-capacity-cargo-source-cache-and-astryn-originals-20261204.json)。
+
+- 原位压缩 157 件旧审计与构建回执、执行日志、安装脚本及前端生成文件，逐文件保留原路径和字节。清掉 49 个已退出运行中的 963 个 WebView2 缓存文件，保留终止回执。5 份旧实验安装器没有同字节 GitHub 附件，留待无损减量。保留可用完整安装基线和最新更新 ZIP。沿用既有产品测试。本轮净减约 0.53 GiB，可读范围实占估算约 41.9 GiB。[清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-historical-run-text-and-webview-caches-20261204.json)。
+
+- 已退役 3 件确认被取代的旧实验安装器，保留 GitHub 可回查的源码、原验收回执和现行完整安装基线。另清掉 11 件失败构建中与已核对 Git 原件相同的图片，旧 SBOM 部分夹具 ZIP 复用 5,009 件同字节成员，原 ZIP 已按 SHA-256 精确恢复验证。主仓本轮净减估算 1.61 GiB，可读范围实占约 40.3 GiB。目录规范已纳入[持续存储治理](../DIRECTORY_AUTHORITY_INDEX.md#continued-storage-governance)，沿用现有增长门禁和产品测试。[本批清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-superseded-installers-and-governed-storage-20261204.json)。
+
+- 复用已核验的 GitHub 对应提交和安装终态回执，补齐另 2 份合一实验安装器的完整源码身份并退役 EXE，保留原绑定、结果与现行完整安装包及更新 ZIP。清理旧 Tauri 驱动工具目录 63 套锁定原包可复原的 Cargo 解包缓存，保留驱动和原包；另清理 19,524 个旧 OpenMAIC 合成测试展开副本，保留原测试回执。按[持续存储治理](../DIRECTORY_AUTHORITY_INDEX.md#continued-storage-governance)登记，沿用已有产品测试。净减约 1.39 GiB，主仓可读范围实占估算约 38.9 GiB。[本批清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-integrated-installers-native-cargo-and-openmaic-fixtures-20261204.json)。
+
+- 原位压缩 13 件调试符号及 66 件仍被旧胶囊回放引用的 PowerShell 文件，保留原路径、摘要和硬链接。退役三套已结束的后端及 HTML 探针中 15,225 个与保留运行树同字节的展开件，保留终态回执和恢复入口。沿用既有产品测试。主仓净减约 0.64 GiB，可读范围实占估算约 38.2 GiB。[本批清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-symbol-compaction-and-historical-runtime-copies-20261204.json)。
+
+- 退役 6 件已退出旧运行的同字节 Host、Core、Node 或浏览器组件副本，以及 28 件旧前端的 PDF.js worker 副本，保留终态回执和现行副本可回读。旧 Anki 探针的源树 TAR 复用了 617 个仍在的同字节文件，保留四件有差异的原始成员及精确恢复入口，完整 TAR 已实物恢复并核对原 SHA-256。主仓净减约 0.31 GiB，实占估算约 37.9 GiB。沿用已有产品测试。[本轮清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-older-binaries-and-frontend-duplicates-20261204.json)。
+
+- 清理 756 件有锁定原包的第三方 Rust 编译缓存，保留 246 个原包、现行产品可执行文件和调试符号。退役 11 月 6 日旧动作运行快照中 8,074 件与现用阶段完全同字节的依赖，保留原 Core、历史回执和数据目录，旧探针示例已注明如何先恢复依赖。复核本地源码提交与 GitHub 同分支一致。主仓净减估算约 0.96 GiB，实占估算约 36.9 GiB。沿用既有产品验收与离线缓存重建证据。[本批清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-third-party-compiler-cache-and-historical-actions-stage-20261204.json)。
+
+- 重新计量开发目录实占，和前次主仓估算的差为 245,533 B；旧运行记录目录当前批次前约 20.0 GiB。退役两份旧 OpenMAIC 草稿中 47 份与云端对应 Git 提交同字节的静态副本，保留草稿改动，可按 Git 对象恢复。另清掉 4 件旧工具和 Confluence 已有同字节原件的回包副本，原回执与现行安装保留。旧 DeepTutor 报告中的六组已无新可退役的同字节副本，登记后续沿用。沿用已有产品测试。净减约 0.21 GiB，主仓可读范围实占估算约 36.7 GiB。[本批清理及实测](../../.project-local/archives/storage-maintenance-20261204/target20-fresh-allocation-and-older-draft-tool-duplicates-20261204.json)。
+
+- 清理旧 Logseq 与 Zotero 探针中 9,042 个可由锁定 npm 原包恢复的展开件，退役 2 份十月历史验收输出中的同字节 Edge 驱动，保留原包、输入驱动、回执及恢复入口。净减约 154 MiB，主仓实占仍为部分范围估算，约 36.59 GiB。保留运行目录按用途的容量分布，后续沿[持续存储治理](../DIRECTORY_AUTHORITY_INDEX.md#continued-storage-governance)继续复用原清单和测试。[本批清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-older-probe-expansions-and-edge-driver-copies-20261204.json)。
+
+- 退役 284 件已结束探针的 WebView2 生成缓存及 5 份旧安装验证中从封存更新包解出的 backend.zip。四份作为旧恢复原件使用的临时提取件已沿原恢复入口接到封存包，并核对整个更新包及内层 backend.zip 的 SHA-256。保留验收回执和现行安装及更新，已结束产品测试继续复用。本批净减估算约 184 MiB，主仓实占约 36.41 GiB。本地与 GitHub 同分支源码提交相同。[本批回收及恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-later-webview-caches-and-restorable-update-backends-20261204.json)。
+
+- 十份十月浏览器追踪 ZIP 在仓内合并保存重复字节，全部按原 SHA-256 验证可逐包恢复，保留截图和运行回执。退役六件旧测试中有同字节保留原件的 Core 或运行库副本。本批净减估算约 117 MiB，主仓实占约 36.30 GiB。沿用已有产品测试。[清理记录与恢复入口](../../.project-local/archives/storage-maintenance-20261204/target20-october-browser-trace-and-runtime-copy-compaction-20261204.json)。
+
+- 合并 51 组同字节的旧视频回放和 X8／Logseq Node 运行文件，保留 336 条原回放路径、清单及回执。逐件核对原有链接、访问权限及 SHA-256，文件共用后沿用保留件的修改时间，旧时间可按恢复映射还原。本轮净减约 367 MiB，主仓实占估算约 35.94 GiB。复用原产品验证，完成方法已纳入[持续存储治理](../DIRECTORY_AUTHORITY_INDEX.md#continued-storage-governance)。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-immutable-video-node-runtime-coalescing-20261204.json)。
+
+- 按既有清单对 19 件 Q12 固定 WebView2 回放文件、8 件调试符号和 4 件 Rust 发布依赖原位改用 LZX 压缩。逐件核对内容、修改时间、文件身份与全部链接路径。另退役 4 件旧探针的同字节 Core 副本，保留回执与恢复入口。本批净减约 372 MiB，主仓实占估算约 35.57 GiB。沿用原产品验证。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-lzx-runtime-debug-and-terminal-core-copies-20261204.json)。
+
+- 前端现行 npm 安装的 323 项版本与锁定记录一致。重建 20 个命令入口，临时停用旧 pnpm 缓存期间实际核对 Vite、TypeScript、Tauri、esbuild。清理旧缓存的 16,309 件文件，两份 npm 锁保持原字节。原位压缩 29 件旧视频及 Node 回放文件和 113 件历史公共工具链文件，原内容、修改时间、身份和所有路径均一致。本轮净减估算约 507 MiB，主仓实占约 35.08 GiB。已纳入[目录治理规则](../DIRECTORY_AUTHORITY_INDEX.md#continued-storage-governance)。[清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-frontend-pnpm-retirement-and-readonly-runtime-compression-20261204.json)。
+
+- 按 18 份 Python 包记录核对并原位压缩 33 件静态二进制，按现行 npm 锁和包清单原位压缩 21 件前端静态依赖。保留原路径、文件身份、修改时间和内容。本轮净减估算约 386 MiB，主仓实占约 34.70 GiB。实时核对本地与 GitHub 同分支提交一致，沿用已有产品验证。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-locked-python-npm-package-compaction-20261204.json)。
+
+- 实测项目开发目录可读范围实占 31.57 GiB，访问受限 736 项。其中旧运行和当前回放的本地产物占 18.66 GiB，归档占 6.34 GiB。在原清单内压缩 97 件构建与后端运行回放文件、195 件历史回执，内容和原路径及时间均一致。退役三个已失效的 Vite 优化缓存，共 152 件。源码锁文件与旧测试回执保留。本轮净减估算约 544 MiB，主仓实占估算约 34.17 GiB。[清理记录](../../.project-local/archives/storage-maintenance-20261204/target20-live-reconciliation-runtime-audit-and-vite-retirement-20261204.json)。
+
+- 压缩 223 件历史 Python 依赖和 35 件现行本地运行时静态文件，内容、原路径、文件身份和修改时间逐件核对一致，四个本地运行时接入点继续指向已固定的候选。按 92 个本地 npm 原包退役 7,544 件旧 Zotero 引擎探针展开文件，保留锁和结果回执。先索引已有恢复引用，再逐件核对适用范围。本轮净减估算约 164 MiB，主仓实占估算约 34.01 GiB。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-zotero-engine-and-retained-runtime-dependencies-20261205.json)。
+
+- 沿先前的同字节记录移除两份已结束探针的旧 Host／Core 副本，从原 7z 归档逐件回取。对三份历史 Edge 驱动及一份旧 Host 原位压缩，保留原路径、内容和文件身份。恢复探针仍在使用的 J6 Core 按原路径保留。沿用已有产品测试。本轮净减约 99 MiB，主仓实占估算约 33.91 GiB。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-retired-archive-backed-old-host-and-edgedriver-20261205.json)。
+
+- 清理 101 件可从原 wheel 恢复的 RapidOCR 临时副本、27 件同 SHA-256 的旧 Tauri 资源缓存和 9 件审计工具下载片段。保留原 wheel、较新的 Tauri 编译缓存、两份完整工具包和审计结果。两组旧 Tauri 编译记录与同字节恢复映射保留，12 月仍在使用的编译缓存按原路径保留。沿用已有产品测试。本轮净减约 147 MiB，主仓实占估算约 33.77 GiB。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-retired-rapidocr-tauri-and-download-copies-20261205.json)。
+
+- 退役 10 个已结束的 X2 运行所生成的 1,015 件合成 SQLite 临时文件、旧 Vite 构建中 11 件同 Git 原件图片。复用已核实的 pytest 临时目录归属和历史用例，保留运行回执、业务结果和前端恢复映射。九月三组 pytest 的 111 件候选压缩未生效，抽取一件确认 Windows 拒绝，原文件保留。本轮净减约 228 MiB，主仓实占估算约 33.55 GiB。未重跑产品测试。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-retired-old-x2-databases-and-system-frontend-20261205.json)。
+
+- 清除旧沙盒 zc1c8 的 657 件同字节 PowerShell 副本，正式工具输入继续使用 cnprep3。官方当前沙盒清单为空，保留历史配置和验收回执。回放旧沙盒前从保留工具包按恢复入口还原。另退役四件已结束运行的旧恢复供体，先把原恢复入口接到同 SHA-256 的现存 7z 归档。未重跑产品测试。本轮净减约 213 MiB，主仓实占估算约 33.34 GiB。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-retired-sandbox-tools-and-archive-backed-recovery-donors-20261205.json)。
+
+- Astryn 历史包复用两份保留档案的同字节片段，完整还原原 SHA-256 后退役旧整包，原保全清单和可直接读取的源 ZIP 继续保留。从归档目录的恢复入口可还原原 `history.bundle`。9 组 Rust 编译中间件原位压缩，18 条原路径、文件身份、内容和时间一致。本轮净减约 257 MiB，主仓实占估算约 33.09 GiB。未重跑产品测试。[清理与恢复记录](../../.project-local/archives/storage-maintenance-20261204/target20-astryn-history-and-linked-compiler-compaction-20261205.json)。
