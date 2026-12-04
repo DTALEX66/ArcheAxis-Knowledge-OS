@@ -9327,3 +9327,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 对已被后续候选接替的桌面及后端更新包做共享成员归档。逐个重建并验证 12 份原 ZIP 的完整长度及 SHA-256 后移除重复包，保留 5 份完整旧更新包及 17 份原执行回执。已有直接引用的旧包继续保留在原路径。本批估算净释放 76,885,592 字节，主仓可读范围实占估算约 26.44 GiB，距 20 GiB 仍至少约 6.44 GiB。未重跑更新或产品测试。[原更新包归档和恢复回执](../../.project-local/archives/storage-maintenance-20261204/archived-duplicate-superseded-updates-20261205/retirement.json)。
 
 - 按终态运行回执及原 SHA-256 归档三个已结束验证中的宿主或 Core 二进制。对归档逐件解码校验后移除旧副本，另外四个仍被现行流程或恢复清单引用的候选留在原路径。本批估算净释放 57,601,792 字节，主仓可读范围实占估算约 26.39 GiB，距 20 GiB 仍至少约 6.39 GiB。未重跑产品测试。[旧程序归档及恢复回执](../../.project-local/archives/storage-maintenance-20261204/archived-verified-old-host-and-core-binaries-20261205/retirement.json)。
+
+- 从已同步云端分支的祖先提交 0db29842099f2e614c70e252b442b661e08c5543 逐字节重建旧 wheel 验证的整份源码 ZIP，核对原 SHA-256 后移除该 ZIP 及 476 个与归档成员完全一致的展开文件。原目录中的差异、受保护或不可读取文件保留现状。记录源提交、逐文件校验值及恢复入口。本批估算净释放 25,311,408 字节，主仓可读范围实占估算约 26.37 GiB，距 20 GiB 仍至少约 6.37 GiB。未重跑 wheel 或产品测试。[旧源码导出回执](../../.project-local/archives/storage-maintenance-20261204/retired-cloud-exact-wheel-smoke-source-copy-20261205/retirement.json)。
