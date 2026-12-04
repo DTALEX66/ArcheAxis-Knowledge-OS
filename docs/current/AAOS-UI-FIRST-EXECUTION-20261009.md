@@ -9337,3 +9337,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 从已核对发布者摘要的思源 3.8.12 安装器双层容器中重新提取内核，核对原长度 156,040,184 字节和 SHA-256 后移除已结束探针中的本地内核副本。原发布、提取、执行和原生验证回执保留，旧探针如需重放须先按恢复入口联网恢复内核。本批估算净释放 47,136,232 字节，主仓可读范围实占估算约 26.21 GiB，距 20 GiB 仍至少约 6.21 GiB。uv 0.12.18 的 Windows 文件元数据检查受限，Gitleaks 下载包仍是已登记恢复来源，两者留在现有路径。未重跑产品测试。[思源内核恢复回执](../../.project-local/archives/storage-maintenance-20261204/retired-upstream-verified-siyuan-kernel-20261205/retirement.json)。
 
 - 从八处已结束的隔离 WebView 验证中移除 201 个可再生图形缓存和公开 CRX 下载缓存文件，按路径和终态回执确认隔离范围。原 8 份验证回执逐份核对，截图、数据库、正式构建及 1 个已登记的缓存恢复来源保留。本批估算净释放 47,288,320 字节，主仓可读范围实占估算约 26.16 GiB，距 20 GiB 仍至少约 6.16 GiB。未重跑 WebView 或产品验证。[隔离浏览器缓存回执](../../.project-local/archives/storage-maintenance-20261204/retired-additional-isolated-browser-caches-20261205/retirement.json)。
+
+- 对 96 份历史维护清单和归档回执做原位 LZX 无损压缩，逐件核对原文件身份、修改时间及 SHA-256。估算净释放 90,537,984 字节，主仓可读范围实占估算约 26.08 GiB，距 20 GiB 仍至少约 6.08 GiB。[维护记录压缩及恢复回执](../../.project-local/archives/storage-maintenance-20261204/compressed-retained-maintenance-records-20261205/retirement.json)。
