@@ -9309,3 +9309,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 归档两次已结束的 11 月网页与文档 SDK 核验中三处 Python 依赖展开目录。按安装包 RECORD 及 SHA-256 核对内容，归档并验证 7,030 个去重对象，移除 13,840 个展开文件。两份原执行回执原样保留，42 个既登记为恢复来源的成员继续留在原路径，无法读取的路径跳过。本批估算净释放约 94 MiB，主仓可读范围实占估算约 27.11 GiB，距 20 GiB 约 7.11 GiB。未重跑产品测试。[本地依赖归档与恢复回执](../../.project-local/archives/storage-maintenance-20261204/archived-closed-document-sdk-members-20261205/retirement.json)。
 
 - 按原成员清单对保留的 436 份旧 Git 工具静态文件及 581 份历史便携候选静态文件做 NTFS 原位无损压缩。逐件验证原 SHA-256、路径、文件身份和修改时间，原清单保持完整，登记中缺席或无法访问的路径跳过。本批估算净释放 29,851,648 字节，主仓可读范围实占估算 27.08 GiB，距 20 GiB 约 7.08 GiB。未重跑产品测试。[原位压缩与恢复回执](../../.project-local/archives/storage-maintenance-20261204/native-compressed-pinned-static-members-20261205/retirement.json)。
+
+- 将 11 月 22 日已结束的前端布局核验 ZIP 改存为有明确 Git 来源的恢复包。使用已推送提交中的 11 个源码对象恢复 12,871,019 字节，其余字节保留在本地归档。完整重建验证通过原 ZIP 的 SHA-256 后移除旧副本，生产回执保留。本批估算净释放 12,840,960 字节，主仓可读范围实占估算 27.07 GiB，距 20 GiB 约 7.07 GiB。未重跑产品测试。[本地归档与恢复回执](../../.project-local/archives/storage-maintenance-20261204/cloud-backed-nov22-layout-zip-20261205/retirement.json)。
