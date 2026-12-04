@@ -55,15 +55,21 @@ def test_a_linked_directory_is_not_counted_as_owned_bytes(tree: Path) -> None:
 def test_allocation_counts_a_hard_link_once_and_skips_a_junction(tree: Path) -> None:
     source = tree / "frontend" / "app.ts"
     os.link(source, source.with_name("alias.ts"))
+    independent = source.with_name("other.ts")
+    independent.write_bytes(b"z" * 2048)
 
     allocation = report.allocation_measurement(tree.parent.parent, tree)
 
     assert allocation["measurement_status"] == "PASS"
     assert allocation["aliases_excluded"] == 1
     assert allocation["reparse_links_skipped"] == 1
-    assert allocation["groups"]["frontend"]["file_objects"] == 1
-    assert allocation["groups"]["frontend"]["logical_bytes"] == 1000
-    assert allocation["allocated_bytes"] == report.windows_allocated_reader()(source)
+    assert allocation["groups"]["frontend"]["file_objects"] == 2
+    assert allocation["groups"]["frontend"]["logical_bytes"] == 3048
+    read = report.windows_allocation_reader()
+    source_allocated, _, source_identity = read(source)
+    independent_allocated, _, independent_identity = read(independent)
+    assert source_identity is not None and independent_identity is None
+    assert allocation["allocated_bytes"] == source_allocated + independent_allocated
 
 
 def test_ordinary_directories_are_still_walked(tmp_path: Path) -> None:

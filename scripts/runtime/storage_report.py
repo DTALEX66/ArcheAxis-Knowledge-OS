@@ -248,12 +248,12 @@ def directory_measurement(path: Path, *, account_file=None) -> dict:
                     # project evidence, even when it sits below a project-owned worktree.
                     # Sanctioned shared caches are measured instead: a third-party crate's
                     # `.envrc` is not private project state (see `under_shared_cache`).
-                    entry_parts = Path(display_path(entry.path)).parts
-                    if (protected_name(entry.name)
-                            and not under_shared_cache(entry_parts)
-                            and not upstream_env_template(entry_parts, entry.name)):
-                        result["excluded_private"].append(display_path(entry.path))
-                        continue
+                    if protected_name(entry.name):
+                        entry_path = display_path(entry.path)
+                        entry_parts = Path(entry_path).parts
+                        if not under_shared_cache(entry_parts) and not upstream_env_template(entry_parts, entry.name):
+                            result["excluded_private"].append(entry_path)
+                            continue
                     if current.name.casefold() == ".project-local" and entry.name.casefold() == "agents":
                         result["excluded_private"].append(display_path(entry.path))
                         continue
@@ -281,8 +281,8 @@ def directory_size(path: Path) -> int:
     return directory_measurement(path)["bytes"]
 
 
-def windows_allocated_reader():
-    """Read actual allocation from a metadata handle, including compressed files."""
+def windows_allocation_reader():
+    """Read allocation and hard-link identity from a single metadata handle."""
     import ctypes
     from ctypes import wintypes
 
@@ -292,6 +292,12 @@ def windows_allocated_reader():
             ("links", wintypes.DWORD), ("delete_pending", ctypes.c_ubyte),
             ("directory", ctypes.c_ubyte),
         ]
+
+    class FileAttributeTagInfo(ctypes.Structure):
+        _fields_ = [("attributes", wintypes.DWORD), ("reparse_tag", wintypes.DWORD)]
+
+    class FileIdInfo(ctypes.Structure):
+        _fields_ = [("volume_serial", ctypes.c_uint64), ("identifier", ctypes.c_ubyte * 16)]
 
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     open_file = kernel.CreateFileW
@@ -306,16 +312,32 @@ def windows_allocated_reader():
     close = kernel.CloseHandle
     close.argtypes = (wintypes.HANDLE,)
 
-    def read(path: Path) -> int:
-        # Read metadata only and open the directory entry itself if redirected.
-        handle = open_file(io_path(path), 0, 7, None, 3, 0x00200000, None)
+    def query(handle, info_class, buffer):
+        if not file_info(handle, info_class, ctypes.byref(buffer), ctypes.sizeof(buffer)):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def read(path: Path) -> tuple[int, int, tuple[int, bytes] | None]:
+        # FILE_READ_ATTRIBUTES and FILE_FLAG_OPEN_REPARSE_POINT keep the read on the entry itself.
+        handle = open_file(io_path(path), 0x80, 7, None, 3, 0x00200000, None)
         if handle in (None, ctypes.c_void_p(-1).value):
             raise ctypes.WinError(ctypes.get_last_error())
         try:
+            attributes = FileAttributeTagInfo()
+            query(handle, 9, attributes)
+            if attributes.attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise OSError("file changed during allocation measurement")
             details = FileStandardInfo()
-            if not file_info(handle, 1, ctypes.byref(details), ctypes.sizeof(details)):
-                raise ctypes.WinError(ctypes.get_last_error())
-            return details.allocation
+            query(handle, 1, details)
+            if details.directory or details.delete_pending or not details.links:
+                raise OSError("file changed during allocation measurement")
+            identity = None
+            if details.links > 1:
+                file_id = FileIdInfo()
+                query(handle, 18, file_id)
+                if not any(file_id.identifier):
+                    raise OSError("hard-link identity unavailable")
+                identity = (file_id.volume_serial, bytes(file_id.identifier))
+            return details.allocation, details.length, identity
         finally:
             close(handle)
 
@@ -330,31 +352,24 @@ def allocation_measurement(repo: Path, scope: Path) -> dict:
     if not scope.is_dir():
         raise ValueError("allocation scope does not exist")
 
-    read_allocated = windows_allocated_reader()
+    read_allocated = windows_allocation_reader()
     groups: dict[str, dict[str, int]] = {}
-    seen: set[tuple[int, int]] = set()
+    seen: set[tuple[int, bytes]] = set()
     aliases = 0
 
     def account(path: Path) -> None:
         nonlocal aliases
-        # On Windows DirEntry.stat can omit the file ID and link count.
-        info = os.stat(io_path(path), follow_symlinks=False)
-        if not stat.S_ISREG(info.st_mode) or info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-            raise OSError("file changed during allocation measurement")
-        identity = (info.st_dev, info.st_ino)
-        if info.st_nlink > 1 and not info.st_ino:
-            raise OSError("hard-link identity unavailable")
+        allocated, logical, identity = read_allocated(path)
         if identity in seen:
             aliases += 1
             return
-        allocated = read_allocated(path)
-        if info.st_nlink > 1:
+        if identity is not None:
             seen.add(identity)
         relative = path.relative_to(scope)
         key = relative.parts[0] if len(relative.parts) > 1 else "(loose files)"
         group = groups.setdefault(key, {"allocated_bytes": 0, "logical_bytes": 0, "file_objects": 0})
         group["allocated_bytes"] += allocated
-        group["logical_bytes"] += info.st_size
+        group["logical_bytes"] += logical
         group["file_objects"] += 1
 
     inventory = directory_measurement(scope, account_file=account)
