@@ -72,6 +72,29 @@ def test_allocation_counts_a_hard_link_once_and_skips_a_junction(tree: Path) -> 
     assert allocation["allocated_bytes"] == source_allocated + independent_allocated
 
 
+@pytest.mark.parametrize(
+    ("allocated", "private", "status"),
+    [(8, False, "WITHIN_TARGET"), (8, True, "UNVERIFIED"), (24, True, "ABOVE_TARGET")],
+)
+def test_repository_allocation_target_respects_incomplete_measurements(tmp_path, monkeypatch, allocated, private, status):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "tracked.py").write_text("pass\n", encoding="utf-8")
+    if private:
+        (tmp_path / ".env").write_bytes(b"excluded")
+    monkeypatch.setattr(report, "windows_allocation_reader", lambda: lambda path: (allocated, 5, None))
+    monkeypatch.setattr(report, "REPOSITORY_ALLOCATION_TARGET_BYTES", 20)
+
+    measured = report.allocation_measurement(tmp_path, tmp_path)
+
+    assert measured["groups"]["source"]["file_objects"] == 1
+    assert measured["allocated_bytes"] == allocated
+    assert measured["measurement_status"] == ("PARTIAL" if private else "PASS")
+    assert measured["capacity_review"] == {
+        "target_bytes": 20, "minimum_excess_bytes": max(0, allocated - 20), "status": status,
+    }
+
+
 def test_ordinary_directories_are_still_walked(tmp_path: Path) -> None:
     """The companion assertion that keeps the previous test from passing by measuring nothing."""
     nested = tmp_path / "a" / "b"

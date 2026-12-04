@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+REPOSITORY_ALLOCATION_TARGET_BYTES = 20 * 1024 ** 3
 PRIVATE_NAMES = frozenset({".codex", ".hermes", ".zcode", ".mimosa", ".trae", ".dsh", ".ui-task-tree", ".hilo"})
 PRIVATE_FILES = frozenset({".npmrc", ".pypirc", "id_rsa", "id_ed25519"})
 
@@ -347,8 +348,9 @@ def windows_allocation_reader():
 def allocation_measurement(repo: Path, scope: Path) -> dict:
     """Count each reachable file object once without changing logical budget accounting."""
     repo, scope = safe_path(repo), safe_path(scope)
-    if not scope.is_relative_to(repo / ".project-local"):
-        raise ValueError("allocation scope must remain inside the project development root")
+    whole_repository = scope == repo
+    if not whole_repository and not scope.is_relative_to(repo / ".project-local"):
+        raise ValueError("allocation scope must be the repository root or inside its development root")
     if not scope.is_dir():
         raise ValueError("allocation scope does not exist")
 
@@ -373,19 +375,32 @@ def allocation_measurement(repo: Path, scope: Path) -> dict:
         group["file_objects"] += 1
 
     inventory = directory_measurement(scope, account_file=account)
-    return {
+    allocated_bytes = sum(group["allocated_bytes"] for group in groups.values())
+    measurement_status = "PARTIAL" if inventory["errors"] or inventory["excluded_private"] else "PASS"
+    report = {
         "schema": "aaos.storage-allocation/v1",
         "repository": str(repo),
         "scope": str(scope),
         "groups": groups,
-        "allocated_bytes": sum(group["allocated_bytes"] for group in groups.values()),
+        "allocated_bytes": allocated_bytes,
         "aliases_excluded": aliases,
         "excluded_private_count": len(inventory["excluded_private"]),
         "reparse_links_skipped": len(inventory["links"]),
         "measurement_errors": inventory["errors"],
-        "measurement_status": "PARTIAL" if inventory["errors"] or inventory["excluded_private"] else "PASS",
+        "measurement_status": measurement_status,
         "byte_semantics": "allocated bytes per reached file object; names outside the scope may share an object",
     }
+    if whole_repository:
+        excess = max(0, allocated_bytes - REPOSITORY_ALLOCATION_TARGET_BYTES)
+        capacity_status = "ABOVE_TARGET" if excess else "WITHIN_TARGET"
+        if not excess and measurement_status != "PASS":
+            capacity_status = "UNVERIFIED"
+        report["capacity_review"] = {
+            "target_bytes": REPOSITORY_ALLOCATION_TARGET_BYTES,
+            "minimum_excess_bytes": excess,
+            "status": capacity_status,
+        }
+    return report
 
 
 def protected_bytes(directory: Path, diagnostics: list | None = None) -> int:
@@ -783,8 +798,8 @@ def main() -> int:
     parser.add_argument("--baseline", type=Path, help="same-repository v2 snapshot for growth review")
     parser.add_argument("--check-budgets", action="store_true",
                         help="exit 2 on unreviewed growth/layout or standalone budget review triggers; never delete")
-    parser.add_argument("--allocated", choices=("local", "build", "runs", "wt", "artifacts", "archives", "rt"),
-                        help="measure Windows file allocation under the selected development storage class")
+    parser.add_argument("--allocated", choices=("repo", "local", "build", "runs", "wt", "artifacts", "archives", "rt"),
+                        help="measure Windows file allocation for the repository or a development storage class")
     parser.add_argument("--checkout", help="limit --allocated runs to a launcher checkout ID")
     # The linked worktrees hold the current scripts while the checked-out repositories hold the
     # dev roots, so measuring a *different* checkout has to be a parameter rather than a reason to
@@ -802,9 +817,11 @@ def main() -> int:
         if os.name != "nt":
             parser.error("--allocated requires Windows")
         repo = Path(args.repo) if args.repo else REPO
-        scope = repo / ".project-local"
-        if args.allocated != "local":
-            scope /= args.allocated
+        scope = repo
+        if args.allocated != "repo":
+            scope /= ".project-local"
+            if args.allocated != "local":
+                scope /= args.allocated
         if args.checkout:
             scope /= args.checkout
         try:
@@ -813,6 +830,10 @@ def main() -> int:
             parser.error(str(error))
         print(f"allocation {report['measurement_status']}: {report['allocated_bytes']} allocated bytes, "
               f"{report['aliases_excluded']} hard-link aliases excluded")
+        if args.allocated == "repo":
+            review = report["capacity_review"]
+            print(f"repository capacity {review['status']} against the 20 GiB target. "
+                  f"Minimum excess {review['minimum_excess_bytes']} bytes.")
     elif args.rank_runs:
         report = rank_runs(Path(args.repo) if args.repo else REPO)
         print(f"runs measurement {report['measurement_status']}: {report['readable_bytes']} readable bytes")
