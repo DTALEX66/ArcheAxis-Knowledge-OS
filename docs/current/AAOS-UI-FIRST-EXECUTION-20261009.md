@@ -9340,4 +9340,4 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 
 - 对 96 份历史维护清单和归档回执做原位 LZX 无损压缩，逐件核对原文件身份、修改时间及 SHA-256。估算净释放 90,537,984 字节，主仓可读范围实占估算约 26.08 GiB，距 20 GiB 仍至少约 6.08 GiB。[维护记录压缩及恢复回执](../../.project-local/archives/storage-maintenance-20261204/compressed-retained-maintenance-records-20261205/retirement.json)。
 
-- 对 6 份历史部署归属和跨版本回退清单做原位 LZX 无损压缩，逐件验证路径、文件身份、修改时间及 SHA-256。估算净释放 15,630,336 字节，主仓可读范围实占估算约 26.06 GiB，距 20 GiB 仍至少约 6.06 GiB。[历史部署记录压缩及恢复回执](../../.project-local/archives/storage-maintenance-20261204/compressed-historical-artifact-records-20261205/retirement.json）。
+- 对 6 份历史部署归属和跨版本回退清单做原位 LZX 无损压缩，逐件验证路径、文件身份、修改时间及 SHA-256。估算净释放 15,630,336 字节，主仓可读范围实占估算约 26.06 GiB，距 20 GiB 仍至少约 6.06 GiB。分项目录容量快照显示，历史运行约占 13.88 GiB，归档约占 6.40 GiB。本次快照记录 736 个读取错误。[历史部署记录压缩及恢复回执](../../.project-local/archives/storage-maintenance-20261204/compressed-historical-artifact-records-20261205/retirement.json)。
