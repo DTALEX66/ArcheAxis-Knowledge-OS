@@ -9325,3 +9325,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 将 8 份已结束验证中的旧回退 ZIP 改为共享成员归档，保留一份完整旧回退原包及 9 份原执行回执。逐个重建完整 ZIP，并核对原字节长度和 SHA-256 后移除重复展开包。本批估算净释放 74,407,608 字节，主仓可读范围实占估算约 26.51 GiB，距 20 GiB 仍至少约 6.51 GiB。已在现行验证策略登记 20 GiB 容量口径、快照复用和无损恢复回执要求。未重跑安装或产品测试。[旧回退归档与恢复回执](../../.project-local/archives/storage-maintenance-20261204/archived-duplicate-dec3-rollback-members-20261205/retirement.json)。
 
 - 对已被后续候选接替的桌面及后端更新包做共享成员归档。逐个重建并验证 12 份原 ZIP 的完整长度及 SHA-256 后移除重复包，保留 5 份完整旧更新包及 17 份原执行回执。已有直接引用的旧包继续保留在原路径。本批估算净释放 76,885,592 字节，主仓可读范围实占估算约 26.44 GiB，距 20 GiB 仍至少约 6.44 GiB。未重跑更新或产品测试。[原更新包归档和恢复回执](../../.project-local/archives/storage-maintenance-20261204/archived-duplicate-superseded-updates-20261205/retirement.json)。
+
+- 按终态运行回执及原 SHA-256 归档三个已结束验证中的宿主或 Core 二进制。对归档逐件解码校验后移除旧副本，另外四个仍被现行流程或恢复清单引用的候选留在原路径。本批估算净释放 57,601,792 字节，主仓可读范围实占估算约 26.39 GiB，距 20 GiB 仍至少约 6.39 GiB。未重跑产品测试。[旧程序归档及恢复回执](../../.project-local/archives/storage-maintenance-20261204/archived-verified-old-host-and-core-binaries-20261205/retirement.json)。
