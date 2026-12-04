@@ -9345,3 +9345,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 清理 cnprep3 历史沙盒只读源码输入中的重复 PNG。以已同步 GitHub 分支可追溯的提交 c4531c1bb6795ccda208a96ef8cc246a645d0199 核对 Git 对象，并按原清单核对 SHA-256、权限、数据流和文件属性。196 个重复路径复用 74 个保留文件，原路径、原字节、映射及验收回执均保持，原文件时间记录在逐件还原清单。估算净释放 715,804,672 字节，主仓可读范围实占估算约 25.40 GiB，距 20 GiB 至少约 5.40 GiB。[重复素材清理及还原回执](../../.project-local/archives/storage-maintenance-20261204/deduplicated-readonly-native-source-pngs-20261205/retirement.json)。
 
 - 合并 zc1c8 与 cnprep3 两套历史沙盒只读目录中 583 份同字节 PowerShell 工具。原路径、只读映射和清单继续可用，34 份属性不同的文件保持独立。在临时位置从共享源恢复一个代表文件，校验其 SHA-256、独立文件身份及历史修改时间。估算净释放 101,937,152 字节，主仓可读范围实占估算约 25.30 GiB，距 20 GiB 至少约 5.30 GiB。[工具去重和恢复回执](../../.project-local/archives/storage-maintenance-20261204/deduplicated-readonly-sandbox-powershell-20261205/retirement.json)。
+
+- 原位无损压缩 cnprep3 历史只读快照中与 GitHub 可追溯提交完全一致的 374 个源码文本，以及两次已结束合成验证的 4 个素材文件。逐件保留原路径、独立文件身份、修改时间和 SHA-256；未通过本批检查的第五个合成素材保留。原映射和运行回执未变。估算净释放 44,359,680 字节，主仓可读范围实占估算约 25.26 GiB，距 20 GiB 至少约 5.26 GiB。[历史源码及合成素材压缩回执](../../.project-local/archives/storage-maintenance-20261204/compressed-historical-source-and-authored-cas-20261205/retirement.json)。
