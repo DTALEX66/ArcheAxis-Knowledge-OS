@@ -9103,3 +9103,7 @@ V3 整体仍为 `PARTIAL`。最终实体候选的连续两小时、同窗恢复�
 使用项目入口复测 `.project-local`，可读取文件实际分配量 120,692,191,208 B（112.40 GiB），其中 `runs/` 59,673,510,464 B、`build/` 36,088,985,512 B。排除 82,110 个硬链接别名、145 个私有入口、136 个重解析入口，另有 736 条拒绝访问，结果为 `PARTIAL`。读数对应本次扫描覆盖范围，不能从前次快照的差额推算磁盘回收量。[全目录分配量复测](../../.project-local/archives/storage-maintenance-20261204/project-local-allocated-post-sync.json)。
 
 后续调试缓存复查按 Cargo `.d` 依赖记录、构建指纹和输出文件身份核验，压缩 54 个已被较新构建替代的 `.rlib`、`.rmeta` 和测试 `.pdb`，逐项 SHA-256 一致。304 个最新输出保持原状，缺生产记录的一件及多硬链接的一件保留。构建目录复测为 34,124,470,184 B，文件分配量下降 1,964,515,328 B。本操作窗口 D 盘可用空间增加 1,964,457,984 B，各压缩窗口可用空间增量合计 37,733,756,928 B（35.14 GiB）。归档和恢复副本开销另计。[调试缓存压缩回执](../../.project-local/archives/storage-maintenance-20261204/superseded-debug-cargo/receipts.zip)，SHA-256 `388eaacfa7981922dd8be03652f0ac8da253dcd836e0f9388afab970023cd636` · [构建分配量复测](../../.project-local/archives/storage-maintenance-20261204/build-allocated-after-superseded-debug.json)。
+
+全目录分配量报告的 736 条拒绝访问按现存与历史测试源码核对。723 条匹配当前 pytest 夹具命名，11 条匹配历史目录导入冲突测试，2 条匹配含空格及中文路径的 Git 工作树测试；其中 600 条路径的末级为 `.git`。归属依据是测试源码和临时目录结构。未测分配量继续保留为未知，原计量状态仍为 `PARTIAL`。[拒绝访问来源对账](../../.project-local/archives/storage-maintenance-20261204/allocation-denied-classification-final.json)。
+
+外置 Playwright 两份目录的 Chromium 文件逐一核对，SHA-256 一致。Windows 用户级及当前进程的 `PLAYWRIGHT_BROWSERS_PATH` 仍指向历史 `toolchains/playwright`，项目能力登记的显式浏览器路径在 `10-toolchains/playwright`，`dev.py` 启动的测试另用仓内的浏览器缓存。三个入口各有调用条件。历史共享目录仍有现行配置引用，两份共享目录均原位保留。[外置 Playwright 配置和文件回读](../../.project-local/archives/storage-maintenance-20261204/playwright-consumer-scope-20261204.json)。
