@@ -130,7 +130,7 @@ export function SpaceRail({
                 data-navigation-item onKeyDown={onNavigationItemKeyDown}
                 aria-current={activeCapabilityId === capability.atlas.capability_id ? "page" : undefined}
                 onClick={() => activateCapability(capability.atlas.capability_id)} title={`${entry.description} · 查看能力详情`}>
-                <span className="space-rail-icon" aria-hidden="true">◇</span><span>{entry.label}</span>
+                <span className="space-rail-icon" aria-hidden="true"><AaosIcon name="Marker" /></span><span>{entry.label}</span>
               </button></li>;
             })}
           </ul>

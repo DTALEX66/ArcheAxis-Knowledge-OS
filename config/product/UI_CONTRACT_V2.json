@@ -229,6 +229,10 @@
     "brandAuthority": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
     "sharedNewLayout": true,
     "consistentSemanticColorsWithinTheme": true,
+    "statusExpression": "monochrome-icon-and-label",
+    "statusPresentationSource": "frontend/src/presentation/labels.ts",
+    "rootFontSizeScaling": "SUP-039",
+    "designGate": "scripts/ci/check_design_system.py",
     "changesCoreOrKnowledgeData": false,
     "prototypeDataIsBusinessEvidence": false
   },

@@ -4,7 +4,7 @@ import type { DocumentDto, KnowledgeDto, OriginalDto, SourcesListDto } from "../
 import type { ObjectReference } from "../api/generated/research-contract";
 import { MediaReader } from "./MediaReader";
 import { RawReceiptButton } from "./DiagnosticConsole";
-import { failureMessage } from "../presentation/labels";
+import { failureMessage, stateLabel } from "../presentation/labels";
 import { KnowledgeCurrentnessNotice } from "./KnowledgeCurrentnessNotice";
 const PdfReader = lazy(() => import("./PdfReader").then(m => ({ default: m.PdfReader })));
 type Original = { dto: OriginalDto; bytes: Uint8Array; text: string | null };
@@ -16,7 +16,7 @@ function OriginalView({ value }: { value: Original }) {
     return()=>URL.revokeObjectURL(owned);
   },[value]);
   const mime=value.dto.media_type;
-  return <><p>{value.dto.name} · {mime} · {value.bytes.length} bytes</p><code>{value.dto.sha256}</code>
+  return <><p>{value.dto.name} · {mime} · {value.bytes.length} 字节</p><details><summary>内容指纹</summary><code>{value.dto.sha256}</code></details>
     {url ? <img src={url} alt={`原件 ${value.dto.name}`} /> : mime==="application/pdf" ? <Suspense fallback={<p role="status">正在加载原件阅读器…</p>}><PdfReader bytes={value.bytes} page={page} onPageChange={setPage}/></Suspense> : mime.startsWith("audio/") || mime.startsWith("video/") ? <MediaReader bytes={value.bytes} mediaType={mime}/> : value.text!==null ? <pre>{value.text}</pre> : <p>原件已校验；此格式暂无内嵌阅读器。</p>}
   </>;
 }
@@ -119,14 +119,14 @@ export function PinnedReferencePanel({ reference, onClose, onOpenReference, expe
     <header>{embedded ? <h5>嵌入内容</h5> : <h2>引用对象</h2>}<button type="button" onClick={onClose}>{embedded ? "收起嵌入" : "关闭引用"}</button></header>
     <p>{embedded ? "固定版本只读快照；仅展开一层，嵌套嵌入仍保留为引用。" : "此处只读，研究和关系草稿仍保留。"}</p>
     {loading?<p role="status">正在读取固定引用…</p>:error?<><p role="alert">{error}</p><RawReceiptButton label="引用读取错误详细信息" category="data" payload={errorDetail}/><button type="button" onClick={()=>setRetry(v=>v+1)}>重试引用</button></>:null}
-    {document?<><h3>{document.title} · v{document.version}</h3>{embedded ? <details><summary>固定版本身份</summary><code>{document.document_id}</code><p>SHA：<code>{document.content_sha256}</code></p></details> : <><code>{document.document_id}</code><p>版本 SHA：<code>{document.content_sha256}</code></p></>}
+    {document?<><h3>{document.title} · 第 {document.version} 版</h3><details><summary>固定版本身份与内容指纹</summary><p>对象身份：<code>{document.document_id}</code></p><p>内容指纹：<code>{document.content_sha256}</code></p></details>
       {loaded?.section ? <section aria-label="固定标题区段"><h4>{loaded.section[0].text_projection}</h4>{loaded.section.slice(1).map(block =>
         <pre key={block.block_id}>{block.text_projection}</pre>
-      )}</section> : pinnedBlock ? <section aria-label="引用块"><h4>块 {pinnedBlock.block_id}</h4><pre ref={blockText}>{pinnedBlock.text_projection}</pre></section>:<pre>{document.text_projection}</pre>}
+      )}</section> : pinnedBlock ? <section aria-label="引用片段"><h4>引用片段</h4><pre ref={blockText}>{pinnedBlock.text_projection}</pre></section>:<pre>{document.text_projection}</pre>}
       {document.source_id && document.source_revision?<button type="button" disabled={!onOpenReference} onClick={()=>onOpenReference?.({kind:"source",source_id:document.source_id!,sha256:document.source_revision!})}>读取此版本的来源原件</button>:<p>此版本为独立文档，无来源原件绑定。</p>}
-      {!embedded && <RawReceiptButton label={`固定文档 ${document.document_id} v${document.version}`} payload={document}/>}
+      {!embedded && <RawReceiptButton label="固定文档版本详情" payload={document}/>}
     </>:null}
-    {knowledge?<><h3>知识 {knowledge.knowledge_id}</h3><p>不可变身份 · {knowledge.version} · {knowledge.status}</p><KnowledgeCurrentnessNotice knowledgeId={knowledge.knowledge_id} onOpenReference={onOpenReference}/><pre>{knowledge.body}</pre><p>来源：{knowledge.source_id??"无来源绑定"}；锚点：{knowledge.anchor_id??"无锚点"}</p>
+    {knowledge?<><h3>知识条目</h3><p>不可变身份 · 第 {knowledge.version} 版 · {stateLabel(knowledge.status)}</p><KnowledgeCurrentnessNotice knowledgeId={knowledge.knowledge_id} onOpenReference={onOpenReference}/><pre>{knowledge.body}</pre><p>{knowledge.source_id ? "已绑定来源原件" : "无来源绑定"}；{knowledge.anchor_id ? "已记录引用位置" : "无引用位置"}</p>
       {knowledge.source_id && <button type="button" disabled={sourceBusy || !onOpenReference} onClick={()=>void openKnowledgeSource()}>读取知识绑定的来源原件</button>}
       {sourceBusy && <p role="status">正在核对知识来源身份…</p>}{sourceError && <><p role="alert">{sourceError}</p><RawReceiptButton label="引用来源读取错误详细信息" category="data" payload={sourceErrorDetail}/></>}
     </>:null}

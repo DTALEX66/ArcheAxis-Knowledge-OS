@@ -104,7 +104,8 @@ describe("CommandPalette", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "搜索空间或命令" }), {
       target: { value: "zzz-no-such-space" },
     });
-    expect(screen.getByText("没有匹配的可用空间")).toBeInTheDocument();
+    expect(screen.getByText(/没有匹配的页面、空间或能力说明/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "清空查询" })).toBeInTheDocument();
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
   });
 

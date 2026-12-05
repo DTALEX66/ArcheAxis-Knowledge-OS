@@ -9439,3 +9439,21 @@ Owner 要求开始后，按上条 Green 定义建立**仅用于真人验收**的
 Sandbox 登录脚本 `install_review.ps1` 复用历史安装计划：静默安装基座，逐项核 base Host `145068f3`、Core `4d566565`、清单 `75688139`；用包内 `desktop_update.py` 应用 `0da0c74e`，再逐项核目标 Host `7bdcb9016e73b9babec7c867fcc1524210e3553d3b61b1416d4d8c312fa329f1`、Core `4c6b15f98aed0f153b1d43bf703be4faa67f83afa5077b6c1c037b568d6d1ce0`、清单 `bfa65268f1229a58f1b8c87e08dd46b9e331a05fb7a735ffd7b6464a48218b3c` 和 1,122 个覆盖成员。生成 guest 回退 ZIP `review-rollback.zip`，SHA-256 `ac4eca22536c03a65d8f9770d520e2a838f3fac5a4f284bd9cc95fa6448aa110`。最后以 WMI 分离方式启动 `ArcheAxis.exe`（guest PID 2244），[review-ready.json](../../.project-local/review/20261205/isolated-review/output/review-ready.json) 的 `status=READY`，宿主侧确认 `Windows Sandbox` 窗口进程存在。
 
 评审入口和边界写在 `.project-local/review/20261205/isolated-review/评审操作说明.md`：J4 仍是纸面盲评；X7 在该 Sandbox 的 AAOS 中导入资料、保存/重启读回、前后测与独立评分；Owner 在同一 Sandbox 体验。该环境是**隔离候选**，不是 Green、不是发布版本；关闭 Sandbox 后环境消失，目录回执保留。
+
+<a id="ui-commercial-redesign-20261205"></a>
+
+### 2026-12-05 界面商业级重做（B 档）
+
+Owner 判定"界面穿帮漏洞太多，不是合格的商业级可落地的界面设计"，选定 B 重做档并确认三项决策：**状态表达完全黑白（靠图标形状 + 中文文案 + 结构差异，不引入任何彩色）**、**范围全量含真实渲染测试与 CI 门禁**、**先自动化检查、截图留到最后**。按此执行，**不涉及** Rust Core、Tauri 宿主、`config/` 业务配置、schema、权限与业务合同，未触碰 Green，未改写 Windows `0.1.00` 候选身份。
+
+**设计系统收敛。** 根因是令牌三套真源互相覆盖：`fusion-workspace.css` 用 `:root[data-aaos-theme]` 无条件重定义几乎全部 `--ax-*`/`--aaos-*`，与 `themes.css` 同特异性但后加载而胜出，使 `tokens.css` 声明值永不生效。现已按既有契约 `UI_CONTRACT_V2.json#/tokensSource` 让代码符合规范：`tokens.css` 成为唯一真源（补 `--ax-focus-ring` 与 `--aaos-*` 的 `:root` 兜底，新增 `--workspace-*` 别名层一次定义 150 处消费）；`themes.css` 仅保留 `black`/`white`，删除 cosmic、blueprint、blueprint-light 全部遗留分支与裸 `:root` 圆角覆盖；`fusion-workspace.css` 删除全部 82 行令牌重定义，仅保留布局几何。删除零引用的 `glass-cabin.css`（45.79 KB、29 处硬编码蓝色、引用未定义 `--ax-font-ui`）、`critical-layout-fixes.css` 与 `layout-fixes.css`；其中唯一有效的 `container: content / inline-size` 已迁入 `ui-first.css`（该声明是 6 处 `@container content` 的查询根，直接删除会废掉全部容器查询）。`main.tsx` 样式导入全部前置到首帧之前。
+
+**纯黑白与对比度。** 两主题块内已无任何彩色（门禁逐值校验 r=g=b）；四个语义色与正文同源，状态差异由 `statusPresentation()`（`presentation/labels.ts`）统一输出**专属图标 + 中文文案 + 结构差异**（字重 400/600、边框 1px/2px）。边框由半透明改为不透明中性灰以满足非文本 3:1。
+
+**阶梯、缩放与图标。** 建立字号（12/13/14/16/20/24/32）、圆角五档、间距七档阶梯并全部改 rem；根字号分档实现 SUP-039（极小 12.5px、默认 16px、1920 及以上 17px）；标题层级改引用阶梯；`AaosIcon` 扩展 `Panel/Expand/Collapse/Next/Marker`，替换 10 处 Unicode 字形（`◧ ⌕ ◇ ⌄ ⌃ ▸ ▾ ›`）；CSS 三角改为边框绘制。
+
+**展示层与死代码。** 内部标识符（sha256/job_id/group_id/block_id/knowledge_id/source_id/anchor_id/document_id/attempt）与原始状态码不再直出，技术指纹折叠进 `<details>`；`SpaceView` 不再把内部任务号与页面 ID 作为一级 UI；`CommandPalette` 修正 `role="listbox"` 内的非法 `h3`/`role="group"` 结构，空态文案与实际搜索范围对齐并补"清空查询"。删除从未挂载的死组件 `SpaceTopNavigation.tsx` 及其测试，并批量移除 70 条 `cabin-shell`/`navigation-sidebar`/`context-subnav` 死规则。
+
+**门禁与真实渲染验证。** 新增 `scripts/ci/check_design_system.py`（令牌唯一真源、遗留主题、中性色板、`!important`、焦点环兜底、标识符直出、阶梯令牌；`[hidden]` 保护、抽屉定位与折叠 `<details>` 为记录在案的例外）与 `frontend/src/__tests__/DesignSystemGate.test.ts` 封装，已接入 `.github/workflows/ci.yml`。门禁初版曾误报 219 处，经精确化（只判真实渲染位置，排除 `key=`、函数入参、`payload` 与折叠区）后归零。`theme-preference.test.ts` 由旧彩色断言改为新契约。真实渲染验证用 Chrome headless 加载实际 CSS 读 `getComputedStyle`（jsdom 不解析 `var()`，无法验证计算样式）：黑主题正文 18.69:1、按钮 12.84:1、边框 5.88:1；白主题 17.58:1 / 17.58:1 / 3.23:1；焦点环两主题均已定义；缩放三档实测 12.5px / 16px / 17px。**该验证发现并修复了 jsdom 永远发现不了的缺陷**：半透明边框叠在深色面板上对比度仅 1:1。
+
+**验证结果与边界。** `npx tsc --noEmit` EXIT=0；设计门禁 `PASS`；文档门禁 EXIT=0；定向测试 54/54、核心壳层 56/56 通过。本机全量 vitest 仍因长时命令被判 watch 中断而未取回汇总，按验证策略不声称全量通过。全量由 CI 执行。**本节为前端源码增量，未提交、未推送、未重新封签；V3 仍 `PARTIAL`，J4 独立盲评、X7 学习效果与 Owner 接受三项真人回执未回。** 原生 `window.confirm/prompt` 共 12 处未替换：其中 4 处是 `App.tsx` 的同步导航守卫，改异步需重构调用链，改错会使"未保存草稿"保护失效，风险高于收益，留待单独授权后再处理。

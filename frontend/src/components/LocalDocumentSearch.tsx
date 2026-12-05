@@ -58,8 +58,8 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult }: {
     {failure ? <p role="alert">{failure}</p> : null}
     {searchedQuery !== null ? <p role="status">“{searchedQuery}” · {results.length} 个文档结果{results.length === 20 ? "（达到本次上限，可缩小搜索范围）" : ""}</p> : null}
     <ul aria-label="本地文档搜索结果">{results.map(row => <li key={row.document_id}>
-      <button disabled={!onOpenResult && !onOpenDocument} onClick={() => onOpenResult ? onOpenResult(row) : onOpenDocument?.(row.document_id)}>{row.title} · v{row.version}</button>
-      <p>{row.head}</p><small>文档 {row.document_id} · {row.source_id ? `来源 ${row.source_id}` : "原创文档"}</small>
+      <button disabled={!onOpenResult && !onOpenDocument} onClick={() => onOpenResult ? onOpenResult(row) : onOpenDocument?.(row.document_id)}>{row.title} · 第 {row.version} 版</button>
+      <p>{row.head}</p><small>{row.source_id ? "关联原件" : "原创文档"}</small>
     </li>)}</ul>
   </section>;
 }

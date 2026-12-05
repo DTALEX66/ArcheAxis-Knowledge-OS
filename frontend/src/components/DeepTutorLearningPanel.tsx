@@ -296,7 +296,7 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
       <fieldset disabled={blocked||sourceReading}>
         <button type="button" onClick={()=>void readPracticeSources()}>浏览已导入的题库</button>
         <label>题库原件<select value={practiceSourceId} onChange={e=>{setPracticeSourceId(e.target.value);setPracticeRow("1");}}>
-          <option value="">请选择</option>{practiceSources.map(item=><option key={item.source_id} value={item.source_id}>{item.original_name} · {item.source_id.slice(-8)}</option>)}
+          <option value="">请选择</option>{practiceSources.map(item=><option key={item.source_id} value={item.source_id}>{item.original_name}</option>)}
         </select></label>
         <label>题目位置<input type="number" min={1} max={502} step={1} value={practiceRow} onChange={e=>setPracticeRow(e.target.value)}/></label>
         {format?<p>{format==="json"?"JSON 数组第一题为位置 1。":"表格记录从 1 开始，包含表头。"}</p>:null}

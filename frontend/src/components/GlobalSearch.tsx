@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { coreCommand } from '../api/core';
 import type { SearchDto } from '../api/generated/core-contract';
+import { stateLabel } from '../presentation/labels';
 import './GlobalSearch.css';
 
 interface SearchResult {
@@ -44,7 +45,7 @@ function toResults(data: SearchDto): SearchResult[] {
         id: `knowledge:${row.knowledge_id}`,
         type: 'knowledge' as const,
         title: row.head,
-        content: `${row.status} · ${row.active ? '有效' : '非有效'}`,
+        content: `${stateLabel(row.status)} · ${row.active ? '有效' : '非有效'}`,
         breadcrumb: ['知识'],
         icon: '💡',
       };
@@ -58,7 +59,7 @@ function toResults(data: SearchDto): SearchResult[] {
         id: `transform:${row.transform_id}`,
         type: 'document' as const,
         title: row.head,
-        content: `来源 ${row.source_id} · 提取 ${row.transform_id}`,
+        content: '来源原件 · 提取文本',
         breadcrumb: ['提取文本'],
         icon: '📄',
       };

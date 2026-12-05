@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "./DiagnosticConsole";
+import { stateLabel } from "../presentation/labels";
 
 type Member = { source_id: string; member: string; origin_ref: string; original_name: string | null; sha256: string; readable: boolean; job_id: string | null };
 type Members = { container_source_id: string; member_count: number; readable_count: number; custody_only_count: number; members: Member[]; note: string };
@@ -124,16 +125,15 @@ export function ContainerMemberChain({ sourceId }: { sourceId: string }) {
         <>
           <label htmlFor="member-reading">该成员的识别结果（在此选中原文）</label>
           <textarea id="member-reading" readOnly rows={8} value={reading.content} onSelect={captureSelection} />
-          <p>transform_id {reading.transform_id} · 原件 SHA-256 {reading.raw_sha256}</p>
+          <details><summary>识别结果内容指纹</summary><p>原件内容指纹：<code>{reading.raw_sha256}</code></p></details>
           <p>{quote ? `选中 ${quote.text.length} 个 UTF-16 代码单位，偏移 ${quote.start}–${quote.end}` : "尚未选中原文。"}</p>
           <label htmlFor="member-statement">要登记为候选的陈述</label>
           <textarea id="member-statement" rows={2} value={statement} onChange={(event) => setStatement(event.target.value)} />
           <button disabled={busy || !quote || !statement.trim()} onClick={() => void promote()}>把选中原文升为知识候选</button>
           {promotion ? (
             <p>
-              候选 {typeof promotion.knowledge_id === "string" ? promotion.knowledge_id : "回执未提供 knowledge_id"} ·
-              锚点 {typeof promotion.anchor_id === "string" ? promotion.anchor_id : "未提供"} ·
-              状态 {String(promotion.status)} · 需真人复核 {String(promotion.requires_human_review)}
+              已登记候选（待复核）· 引用位置{promotion.anchor_id ? "已记录" : "未记录"} ·
+              状态 {stateLabel(promotion.status)} · 需真人复核 {promotion.requires_human_review ? "是" : "否"}
             </p>
           ) : null}
         </>

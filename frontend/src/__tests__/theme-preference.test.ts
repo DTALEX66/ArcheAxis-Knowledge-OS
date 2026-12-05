@@ -39,7 +39,7 @@ describe("AAOS theme preferences", () => {
     expect(root.dataset.aaosTheme).toBe("black");
   });
 
-  it("keeps cold surfaces and independently identifiable success, warning and danger semantics", () => {
+  it("keeps a single neutral palette in both themes with monochrome status semantics", () => {
     const css = readFileSync(resolve(frontend, "src/design-system/themes.css"), "utf8");
     const block = (id: string) => {
       const start = css.indexOf(`:root[data-aaos-theme="${id}"]`);
@@ -48,18 +48,28 @@ describe("AAOS theme preferences", () => {
       expect(end).toBeGreaterThan(start);
       return css.slice(start, end);
     };
-    for (const [id, warning] of [["black", "#70c6ff"], ["white", "#14577f"], ["cosmic", "#75d8f4"]]) {
+    // 只有 black / white 两个主题；遗留分支不得回到样式表。
+    expect(css).not.toContain('data-aaos-theme="cosmic"');
+    expect(css).not.toContain('data-aaos-theme="blueprint"');
+    expect(css).not.toContain('data-aaos-theme="blueprint-light"');
+
+    for (const id of ["black", "white"]) {
       const theme = block(id);
-      expect(theme).toContain(`--aaos-warning: ${warning};`);
-      expect(theme).toMatch(/--aaos-success:\s*#[0-9a-f]{6};/i);
-      expect(theme).toMatch(/--aaos-danger:\s*#[0-9a-f]{6};/i);
-      const statuses = ["success", "warning", "danger"].map((name) => theme.match(new RegExp(`--aaos-${name}:\\s*(#[0-9a-f]{6});`, "i"))?.[1]);
-      expect(new Set(statuses).size).toBe(3);
-      expect(theme).not.toMatch(/cream|ivory|beige|amber|gold|copper|#fff8e7|#fdf6ec|#f5ecd9|#d8b65f/i);
+      // 纯黑白决策：语义色与正文同源，状态差异由图标形状 + 中文文案承担。
+      for (const name of ["success", "warning", "danger"]) {
+        expect(theme).toMatch(new RegExp(`--aaos-${name}:\\s*#[0-9a-f]{6};`, "i"));
+      }
+      // 主题块内不得出现任何彩色（仅允许 r=g=b 的中性灰阶）。
+      const colors = [...theme.matchAll(/#([0-9a-f]{6})\b/gi)].map(([, hex]) => hex.toLowerCase());
+      expect(colors.length).toBeGreaterThan(0);
+      for (const hex of colors) {
+        const r = hex.slice(0, 2), g = hex.slice(2, 4), b = hex.slice(4, 6);
+        expect(r).toBe(g);
+        expect(g).toBe(b);
+      }
     }
-    const pearl = block("white");
-    expect(pearl).toContain("--aaos-background: #f4f6fa;");
+    const white = block("white");
+    expect(white).toContain("--aaos-background: #ffffff;");
     expect(css).toContain(':root[data-aaos-theme="white"] .badge-warning { color: var(--aaos-warning); background: var(--ax-warning-soft); }');
-    expect(pearl).not.toMatch(/ivory|cream|beige|amber|gold|copper|#fff8e7|#fdf6ec|#f5ecd9|#d8b65f/i);
   });
 });

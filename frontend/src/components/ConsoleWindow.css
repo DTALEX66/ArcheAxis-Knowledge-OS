@@ -1,5 +1,4 @@
 .console-window { position: fixed; container: console / size; min-width: 0; min-height: 0; }
-.console-window > .app-shell.cabin-shell { position: relative; box-sizing: border-box; width: 100% !important; height: 100% !important; margin: 0 !important; min-height: 0 !important; }
 .console-window-help { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .console-window .top-nav-left { touch-action: none; cursor: move; }
 .console-move-handle { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; padding: 0; min-width: 32px; height: 32px; border: 0; background: transparent; cursor: move; touch-action: none; }
@@ -22,6 +21,4 @@
 /* The existing navigation portal lives outside the size container. */
 .ui-navigation-drawer { padding: 12px; }
 .ui-navigation-drawer .space-rail-item { min-height: 36px; padding: 6px 10px; font-size: 14px; }
-.ui-navigation-drawer .context-subnav .space-section-button { font-size: 14px; }
-.ui-navigation-drawer .context-subnav .space-section-button small { font-size: 13px; }
 .ui-navigation-drawer > button { position: sticky; top: 0; z-index: 2; background: var(--ax-panel); }

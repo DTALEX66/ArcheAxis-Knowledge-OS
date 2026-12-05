@@ -9,9 +9,9 @@ const kindLabels = { related: "相关", supports: "支持", contradicts: "矛盾
 const EDGE_LIMIT = 1000;
 
 function referenceLabel(reference: ObjectReferenceDto): string {
-  if (reference.kind === "document") return `${reference.document_id} · v${reference.version}${reference.block_id ? ` · ${reference.block_id}` : ""}`;
-  if (reference.kind === "source") return `${reference.source_id} · ${reference.sha256}`;
-  return reference.knowledge_id;
+  if (reference.kind === "document") return `文档第 ${reference.version} 版${reference.block_id ? " · 引用片段" : ""}`;
+  if (reference.kind === "source") return "来源原件";
+  return "知识条目";
 }
 
 /** The resolved source of an incoming edge, never a substitute for it. */
@@ -95,9 +95,9 @@ export function DocumentBacklinks({ document, onOpenReference }: { document: Sav
       {coverage.unsupported ? <p role="status">{projection.unsupported_sources.length ? `有 ${projection.unsupported_sources.length} 个来源的关系或集合元数据暂不支持，未当作无反链。` : "已读取的来源中有暂不支持的关系或集合元数据，部分反链可能未列出。"}</p> : null}
       {backlinks.length ? <ul aria-label="反向链接列表">{backlinks.map(({ edge, source }) => (
         <li key={edge.id}>
-          <p>{kindLabels[edge.relation.kind]} · {edge.relation.label || "未填写说明"}{edge.origin === "collection_property" ? ` · 集合记录 ${edge.record_id ?? "未知"}／属性 ${edge.property_id ?? "未知"}` : ""}</p>
-          <p>来源 {edge.source_snapshot.document_id} · v{edge.source_snapshot.version}</p>
-          {source ? <button type="button" disabled={!onOpenReference} onClick={() => onOpenReference?.(source)}>打开来源固定版本 {referenceLabel(source)}</button>
+          <p>{kindLabels[edge.relation.kind]} · {edge.relation.label || "未填写说明"}{edge.origin === "collection_property" ? " · 来自集合记录" : ""}</p>
+          <p>来源：第 {edge.source_snapshot.version} 版</p>
+          {source ? <button type="button" disabled={!onOpenReference} onClick={() => onOpenReference?.(source)}>打开来源固定版本（{referenceLabel(source)}）</button>
             : <p role="status">来源对象不可用或身份不符；未替换为最新对象。</p>}
         </li>
       ))}</ul> : <p>{partial ? "当前结果未列出反链。" : projection.scan.complete ? "这一范围扫描完成，没有反链记录。" : "此页没有反链记录；扫描未完成。"}</p>}

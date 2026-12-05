@@ -108,7 +108,7 @@ export function TranscriptionCues({proof,onTimeSeek,onAnchor}:{proof:Transcripti
   // ran; the transcript below would then be only the part that finished, so it says so here rather
   // than looking like the whole recording.
   const split=splitProgressFromWorkerOutput(proof.pipeline);
-  return <Section title="真实转写时间段"><p>来自成功任务 {proof.jobId}，尝试 {proof.attempt}；定位校验不代表识别正确。</p>
+  return <Section title="真实转写时间段"><p>来自最近一次成功识别（第 {proof.attempt} 次尝试）；定位校验不代表识别正确。</p>
     {/* A property of the persisted receipt (this transcript covers only the finished windows), stated
         in plain text every time the panel opens. The panel's announce path is the message below, so a
         reopen never re-announces the same partial-coverage fact. */}

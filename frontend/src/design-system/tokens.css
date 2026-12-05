@@ -1,8 +1,10 @@
-/* ArcheAxis Knowledge — Monochrome Design System */
+/* ArcheAxis Knowledge — Monochrome Design System
+   唯一令牌真源（UI_CONTRACT_V2.json#/tokensSource）。themes.css 只覆盖 black/white
+   两个主题的取值；任何布局文件都不得在此之外重新定义 --ax-* / --aaos-*。 */
 
 :root {
   color-scheme: dark;
-  --ax-on-accent: #101214;
+  --ax-on-accent: #101010;
 
   /* Product baseline: offline, high-contrast black and white. */
   --ax-canvas: #050505;
@@ -23,37 +25,55 @@
   --ax-accent-hover: #ffffff;
   --ax-accent-soft: rgba(255, 255, 255, 0.18);
 
-  --ax-success: #22c55e;
-  --ax-success-soft: rgba(34, 197, 94, 0.15);
-  --ax-warning: #70c6ff;
-  --ax-warning-soft: rgba(112, 198, 255, 0.15);
-  --ax-danger: #ef4444;
-  --ax-danger-soft: rgba(239, 68, 68, 0.15);
+  /* 纯黑白决策：语义色不再引入彩色，状态差异由图标形状 + 中文文案 + 结构差异承担。 */
+  --ax-success: #f5f5f5;
+  --ax-success-soft: rgba(255, 255, 255, 0.11);
+  --ax-warning: #f5f5f5;
+  --ax-warning-soft: rgba(255, 255, 255, 0.11);
+  --ax-danger: #f5f5f5;
+  --ax-danger-soft: rgba(255, 255, 255, 0.11);
 
-  --ax-border: rgba(255, 255, 255, 0.08);
-  --ax-border-strong: rgba(255, 255, 255, 0.12);
-  --ax-border-subtle: rgba(255, 255, 255, 0.05);
+  /* 非文本对比度 ≥3:1：边框用不透明中性灰，不依赖半透明叠色。 */
+  --ax-border: #636363;
+  --ax-border-strong: #8f8f8f;
+  --ax-border-subtle: #4a4a4a;
+  --ax-control-border: #8f8f8f;
+  --ax-control-hover: #ffffff12;
+  --ax-control-hover-border: #ffffff24;
+  --ax-control-gloss: #ffffff10;
 
-  --ax-radius-sm: 4px;
-  --ax-radius: 6px;
-  --ax-radius-md: 8px;
-  --ax-radius-lg: 10px;
-  --ax-radius-xl: 14px;
+  /* 焦点环必须在任何渲染路径都可见，因此必须在 :root 兜底定义。 */
+  --ax-focus-ring: #f5f5f5;
+  --aaos-focus: #f5f5f5;
 
-  --ax-space-1: 4px;
-  --ax-space-2: 8px;
-  --ax-space-3: 12px;
-  --ax-space-4: 16px;
-  --ax-space-5: 20px;
-  --ax-space-6: 24px;
-  --ax-space-8: 32px;
+  /* 圆角阶梯：仅允许这五档，禁止散落 4/5/7/9/11/12/15/16/18/20/28px 等取值。 */
+  --ax-radius-sm: .25rem;
+  --ax-radius: .375rem;
+  --ax-radius-md: .5rem;
+  --ax-radius-lg: .625rem;
+  --ax-radius-xl: .875rem;
 
-  /* 菜单、正文与辅助说明共享字号；portal 也从根继承，不依赖主控台层级。 */
-  --ax-text-body: 1rem;
-  --ax-text-ui: .875rem;
+  /* 间距阶梯：仅允许这七档，全部走 rem 以随根字号缩放。 */
+  --ax-space-1: .25rem;
+  --ax-space-2: .5rem;
+  --ax-space-3: .75rem;
+  --ax-space-4: 1rem;
+  --ax-space-5: 1.25rem;
+  --ax-space-6: 1.5rem;
+  --ax-space-8: 2rem;
+
+  /* 字号阶梯（12/13/14/16/20/24/32）。业务 CSS 只引用这些令牌，不再写裸 px。 */
+  --ax-text-xs: .75rem;
   --ax-text-caption: .8125rem;
+  --ax-text-ui: .875rem;
+  --ax-text-body: 1rem;
+  --ax-text-md: 1.25rem;
+  --ax-text-lg: 1.5rem;
+  --ax-text-xl: 2rem;
   --ax-text-sm: var(--ax-text-ui);
-  --ax-text-xs: var(--ax-text-caption);
+
+  /* 整体缩放系数：SUP-039 极小窗口整体缩放 + 1920×1080 及以上放大档。 */
+  --ax-scale: 1;
 
   --ax-font: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --ax-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
@@ -61,6 +81,55 @@
   --ax-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
   --ax-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   --ax-shadow-lg: 0 12px 24px rgba(0, 0, 0, 0.35);
+
+  /* 材质与装饰令牌（自 ui-polish.css 收敛而来）。纯黑白决策下装饰层只允许中性值。 */
+  --ax-glass: color-mix(in srgb, var(--ax-panel) 78%, transparent);
+  --ax-glass-strong: color-mix(in srgb, var(--ax-panel) 93%, transparent);
+  --ax-glass-edge: color-mix(in srgb, var(--ax-accent-bright) 20%, var(--ax-border));
+  --ax-edge-light: #ffffff12;
+  --ax-material-shadow: 0 16px 44px #00000024, inset 0 1px 0 var(--ax-edge-light);
+  --ax-orbit-secondary: #a6a1b8;
+  --ax-space-haze: #ffffff05;
+  --ax-space-nebula: transparent;
+  --ax-star-color: transparent;
+  /* 展示字体统一为无衬线，避免与全站 UI 混排；阅读器正文仍用 --ax-font。 */
+  --ax-font-display: var(--ax-font);
+
+  --ax-motion-fast: 140ms;
+  --ax-motion-panel: 200ms;
+
+  /* --aaos-* 语义别名：与 --ax-* 同源，避免无主题渲染路径缺失令牌。 */
+  --aaos-background: var(--ax-canvas);
+  --aaos-sidebar: var(--ax-panel);
+  --aaos-surface: var(--ax-panel);
+  --aaos-raised: var(--ax-raised);
+  --aaos-border: #636363;
+  --aaos-control-border: var(--ax-control-border);
+  --aaos-text: var(--ax-fg);
+  --aaos-muted: #a3a3a3;
+  --aaos-primary: var(--ax-accent);
+  --aaos-on-primary: var(--ax-on-accent);
+  --aaos-overlay: #000000d8;
+  --aaos-selected: #242424;
+  --aaos-ornament: #a3a3a3;
+  --aaos-success: var(--ax-success);
+  --aaos-warning: var(--ax-warning);
+  --aaos-danger: var(--ax-danger);
+  --aaos-info: var(--ax-fg-tertiary);
+
+  /* --workspace-* 布局别名层：唯一指向 --aaos-*，供 fusion-workspace 及业务 CSS 消费。
+     历史上由 fusion-workspace.css 自行重定义，造成三套真源互相覆盖；此处为唯一定义点。 */
+  --workspace-bg: var(--aaos-background);
+  --workspace-panel: var(--aaos-surface);
+  --workspace-inset: var(--aaos-raised);
+  --workspace-line: var(--aaos-border);
+  --workspace-text: var(--aaos-text);
+  --workspace-muted: var(--aaos-muted);
+  --workspace-active: var(--aaos-selected);
+  --workspace-accent: var(--aaos-primary);
+  --workspace-on-accent: var(--aaos-on-primary);
+  --workspace-overlay: var(--aaos-overlay);
+  --workspace-control-line: var(--aaos-control-border);
 }
 
 * {
@@ -73,8 +142,24 @@ html, body, #root {
   height: 100%;
 }
 
+/* SUP-039：以根字号为基准的整体缩放。
+   默认 16px；极小窗口整体缩小避免破版；1920×1080 及以上放大一档。
+   中间尺寸靠现有流体布局自然适配，不做逐档设计。 */
 html {
   font-feature-settings: "cv01", "ss03";
+  font-size: 16px;
+}
+@media (max-width: 1024px) {
+  html { font-size: 15px; }
+}
+@media (max-width: 760px) {
+  html { font-size: 14px; }
+}
+@media (max-width: 560px) {
+  html { font-size: 12.5px; }
+}
+@media (min-width: 1920px) {
+  html { font-size: 17px; }
 }
 
 body {
@@ -87,29 +172,29 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Typography */
+/* Typography — 标题层级只引用字号阶梯，禁止裸 px。 */
 h1, h2, h3, h4 {
   font-weight: 590;
   letter-spacing: -0.02em;
   color: var(--ax-fg);
 }
 
-h1 { font-size: 28px; line-height: 1.1; }
-h2 { font-size: 18px; line-height: 1.25; }
-h3 { font-size: 15px; line-height: 1.3; }
-h4 { font-size: 14px; line-height: 1.35; }
+h1 { font-size: var(--ax-text-xl); line-height: 1.1; }
+h2 { font-size: var(--ax-text-md); line-height: 1.25; }
+h3 { font-size: var(--ax-text-body); line-height: 1.3; }
+h4 { font-size: var(--ax-text-ui); line-height: 1.35; }
 
 .muted {
   color: var(--ax-fg-tertiary);
 }
 
 html, body {
-  background: var(--ax-canvas) !important;
+  background: var(--ax-canvas);
   color: var(--ax-fg);
 }
 
 #root, .app-shell {
-  background: var(--ax-canvas) !important;
+  background: var(--ax-canvas);
   min-height: 100%;
 }
 
@@ -1004,13 +1089,6 @@ tr:hover {
   opacity: 1;
 }
 
-/* The current-item rule above carries a box-shadow of its own, which would otherwise win the
-   cascade and leave the selected item with no visible keyboard focus ring. */
-.space-rail-item[aria-current="page"]:focus-visible,
-.context-subnav button[aria-current="page"]:focus-visible {
-  box-shadow: 0 0 0 2px var(--ax-accent-soft), 0 0 0 4px rgba(255, 255, 255, 0.25);
-}
-
 .space-rail-icon {
   font-size: 14px;
   width: 18px;
@@ -1022,111 +1100,6 @@ tr:hover {
 .space-rail-item:hover .space-rail-icon {
   opacity: 1;
   transform: scale(1.08);
-}
-
-/* Context subnav */
-.context-subnav {
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  width: 220px;
-  padding: var(--ax-space-4);
-  border-right: 1px solid var(--ax-border);
-  background: var(--ax-canvas);
-  gap: var(--ax-space-4);
-}
-
-.context-subnav > * { flex-shrink: 0; }
-
-.context-subnav header {
-  padding-bottom: var(--ax-space-3);
-  border-bottom: 1px solid var(--ax-border);
-}
-
-.context-subnav header span {
-  font-size: var(--ax-text-caption);
-  font-weight: 510;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ax-fg-quaternary);
-}
-
-.context-subnav h2 {
-  font-size: 20px;
-  font-weight: 590;
-  margin: 4px 0 2px;
-}
-
-.context-subnav p {
-  font-size: var(--ax-text-ui);
-  color: var(--ax-fg-tertiary);
-  margin: 0;
-  line-height: 1.4;
-}
-
-.context-subnav ul {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.context-subnav button {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
-  border: none;
-  background: transparent;
-  color: var(--ax-fg-tertiary);
-  font-size: var(--ax-text-ui);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, transform 0.08s ease;
-  text-align: left;
-  box-shadow: none;
-}
-
-.context-subnav button::before {
-  content: none;
-}
-
-.context-subnav button:hover {
-  background: var(--ax-hover);
-  color: var(--ax-fg);
-}
-
-.context-subnav button:active {
-  transform: translateY(0.5px) scale(0.99);
-}
-
-.context-subnav button[aria-current="page"] {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
-  color: var(--ax-fg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-.context-subnav button[aria-current="page"] b {
-  color: var(--ax-accent-bright);
-}
-
-.context-subnav button span small {
-  display: block;
-  font-size: var(--ax-text-ui);
-  color: var(--ax-fg-quaternary);
-  font-weight: 400;
-  margin-top: 1px;
-}
-
-.context-subnav footer {
-  margin-top: auto;
-  padding-top: var(--ax-space-3);
-  border-top: 1px solid var(--ax-border);
-  font-size: var(--ax-text-caption);
-  color: var(--ax-fg-quaternary);
-  line-height: 1.4;
 }
 
 /* Main content - Fixed overflow and layout */
