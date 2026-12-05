@@ -9363,3 +9363,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 在临时目录验证一份旧 Rust 测试程序和调试符号归档的重压缩。debug-tests-08.7z 由 13,960,565 字节缩到 10,838,085 字节。按旧配置重编压缩主体并补回 77 字节原容器元数据，可以重现原 7z 容器所登记的 SHA-256。本次是单包恢复试验，正式原 7z 归档继续保留。
 
 - 将 8 份旧 Rust 调试归档重压缩，逐件核对 140 个测试程序及符号成员的 SHA-256，并从小包与原容器元数据逐字节重建 8 份原 7z。保留旧归档登记和固定 7-Zip 恢复工具，旧入口已抽样恢复一组原程序及符号。估算净释放 122,396,416 字节，主仓可读范围实占估算约 24.76 GiB，距 20 GiB 至少约 4.76 GiB。[Rust 历史归档精确恢复回执](../../.project-local/archives/storage-maintenance-20261204/recompressed-exact-rust-debug-archives-20261205/retirement.json)。
+
+- 将早期 Rust 调试、旧 Windows 宿主和 Core 共 6 份归档转为更小的容器。逐件核对 74 个原成员，并验证 6 份原 7z 可完整重建为原 SHA-256。旧读取入口已抽查，保留原清单及恢复命令。修正 Windows 深路径临时目录清理后，估算净释放 68,558,848 字节，主仓可读范围实占估算约 24.69 GiB，距 20 GiB 至少约 4.69 GiB。[早期 Windows 归档恢复回执](../../.project-local/archives/storage-maintenance-20261204/recompressed-exact-older-windows-archives-20261205/retirement.json)。
