@@ -9406,8 +9406,16 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 
 上段"仅 commit"是当时的时点状态。Owner 同日再次明确“全部推进”后，按活动指针 `permissions.push / cloud_ci = ALLOWED_OWNER_FULL_AUTHORIZATION_20261103` 执行以下交付动作，仍不触及 release、Green 替换、真实库写入与真人验收：
 
-**双端一致。** SSH 传输实测 `git@github.com` 认证成功（`url.git@github.com:.insteadof https://github.com/` 生效）。推送前 `origin/codex/siyuan-exchange-review-20261123` 为 `262f3f97`，分叉检查 `0 1`（无远端独有提交），fast-forward 推送 checkpoint `6bf5c236be4f5d2d81fc47b418c25d0d184adcb3`。推送后 `git ls-remote`  confirms 远端分支与本地 HEAD 同为 `6bf5c236`，无 force、无 history rewrite。
+**双端一致。** SSH 传输实测 `git@github.com` 认证成功（`url.git@github.com:.insteadof https://github.com/` 生效）。推送前 `origin/codex/siyuan-exchange-review-20261123` 为 `262f3f97`，分叉检查 `0 1`（无远端独有提交），fast-forward 推送 checkpoint `6bf5c236be4f5d2d81fc47b418c25d0d184adcb3`。推送后经 `git ls-remote` 确认远端分支与本地 HEAD 同为 `6bf5c236`，无 force、无 history rewrite。
 
 **精确源码全量 CI。** CI workflow 仅对 `main` push 与 PR 自动触发，分支提交须显式 dispatch（workflow 注释明确 "explicit candidates use dispatch"）。对 `6bf5c236` 以 `force_full=true` 触发 [run 47463388023](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/47463388023)，**20/20 job 全部 success，零失败、零取消**：gateplan、lint、py-compat 3.11/3.13、wheel-smoke、browser-smoke、migration-targeted、test (3.12)、format-targeted、desktop-build、desktop-vnext、desktop-fast、rust-vnext、workers-vnext、contracts-vnext、security-targeted、green-candidate-vnext、windows-runtime-smoke、installer-lifecycle、a0-gates。该 CI 资格绑定源码 `6bf5c236`，仅证明源码级门禁，不替代本地实装、实体可靠性与 Owner 验收。
 
 **边界保持。** Windows `0.1.00` 候选 ZIP `0da0c74e`、Host `7bdcb901`、Core `4c6b15f9` 及其实体两小时、X8 冷读、隔离实装回执仍是独立身份，不因本次源码 CI 通过而改写；云端新 run 的产品安装资格按本 run 自身记录理解。V3 仍 `PARTIAL`，J4 独立盲评、X7 学习效果与 Owner 接受三项真人回执未回。
+
+<a id="ai-chat-error-redaction-20261205"></a>
+
+### 2026-12-05 AI Chat 兼容层异常回传修复
+
+Owner 再次要求继续推进后复核发现 `app/api/ai_chat.py` 的 legacy 兼容接口把内部异常原文 `str(e)` 回传 500 响应（可泄露内部路径或实现细节）。改为：客户端仅收通用文案“AI对话失败，请稍后重试。”，完整堆栈由 `logging.exception` 只写服务端日志，并用 `raise ... from None` 抑制链式回传；成功路径的模拟回复与 `/status` 契约不变。按 changed-file Ruff 一并清除两处从未参与模拟回复的死变量并整理 `typing`。`tests/test_e2e_workflows.py` 新增独立测试，注入含内部 secret 标记的异常，断言响应 500 且 secret 不出现在 detail。`scripts/ci/run_tests.ps1 -- tests/test_e2e_workflows.py` **13/13** 通过，`ruff check` 全过。
+
+**范围与状态。** 改动仅在 legacy HTTP 兼容层的 Python API，未改 Rust Core、Tauri、config、schema、权限或业务合同，不触碰已封签 Windows `0.1.00` 候选身份。该源码增量按显式路径提交、推送并对精确 SHA 触发全量 CI；结果在后续推送记录中补记，不在此预写 PASS。V3 仍 `PARTIAL`，三项真人回执未回。

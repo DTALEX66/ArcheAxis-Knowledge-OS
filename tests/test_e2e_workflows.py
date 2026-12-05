@@ -197,3 +197,25 @@ class TestEndToEnd:
         data = response.json()
         assert data["status"] == "online"
         assert "capabilities" in data
+
+
+def test_ai_chat_does_not_leak_internal_exception(monkeypatch):
+    """A handler failure returns a generic 500 without echoing internal detail."""
+    import asyncio
+
+    from fastapi import HTTPException
+
+    from app.api import ai_chat
+
+    secret = "AAOS-INTERNAL-SECRET-DO-NOT-LEAK"
+
+    def explode(**_kwargs):
+        raise RuntimeError(secret)
+
+    monkeypatch.setattr(ai_chat, "ChatResponse", explode)
+    request = ai_chat.ChatRequest(message="你好")
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(ai_chat.chat_with_xiaoqi(request))
+    assert error.value.status_code == 500
+    assert secret not in str(error.value.detail)
+    assert "稍后重试" in error.value.detail
