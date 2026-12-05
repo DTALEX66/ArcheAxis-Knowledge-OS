@@ -426,15 +426,17 @@ def accept_in_page_confirm(request, session, evidence, label="离开并放弃草
     Absence stays tolerated: not every navigation is guarded.
     """
     selector = "//*[@role='alertdialog']//button[normalize-space(.)=" + json.dumps(label) + "]"
-    deadline = time.monotonic() + 5
+    import time as _time
+
+    deadline = _time.monotonic() + 5
     while True:
         try:
             found = request("POST", f"/session/{session}/element", {"using": "xpath", "value": selector})
         except WebDriverProtocolError as error:
-            if error.value.get("error") != "no such element" or time.monotonic() >= deadline:
+            if error.value.get("error") != "no such element" or _time.monotonic() >= deadline:
                 evidence.append({"action": "in_page_confirm_absent", "error": error.value.get("error")})
                 return
-            time.sleep(0.2)
+            _time.sleep(0.2)
             continue
         element = found["element-6066-11e4-a52e-4f735466cecf"]
         request("POST", f"/session/{session}/element/{element}/click", {})
