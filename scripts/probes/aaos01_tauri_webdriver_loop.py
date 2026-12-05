@@ -418,6 +418,30 @@ def click_current_element(request, find, session, selector):
                 raise
 
 
+def accept_in_page_confirm(request, session, evidence, label="离开并放弃草稿"):
+    """Confirm the in-page AaosDialog guard that replaced window.confirm.
+
+    The unsaved-draft guard is no longer a native alert, so the trusted
+    confirmation is a real click on the dialog's own confirm button.
+    Absence stays tolerated: not every navigation is guarded.
+    """
+    selector = "//*[@role='alertdialog']//button[normalize-space(.)=" + json.dumps(label) + "]"
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            found = request("POST", f"/session/{session}/element", {"using": "xpath", "value": selector})
+        except WebDriverProtocolError as error:
+            if error.value.get("error") != "no such element" or time.monotonic() >= deadline:
+                evidence.append({"action": "in_page_confirm_absent", "error": error.value.get("error")})
+                return
+            time.sleep(0.2)
+            continue
+        element = found["element-6066-11e4-a52e-4f735466cecf"]
+        request("POST", f"/session/{session}/element/{element}/click", {})
+        evidence.append({"action": "trusted_in_page_confirm_accept", "label": label})
+        return
+
+
 def accept_native_alert(request, session, evidence):
     try:
         text = request("GET", f"/session/{session}/alert/text")
@@ -425,6 +449,7 @@ def accept_native_alert(request, session, evidence):
         if error.value.get("error") != "no such alert":
             raise
         evidence.append({"action": "native_alert_absent", "error": "no such alert"})
+        accept_in_page_confirm(request, session, evidence)
         return
     assert isinstance(text, str) and text, "Native confirm identity missing"
     request("POST", f"/session/{session}/alert/accept", {})
