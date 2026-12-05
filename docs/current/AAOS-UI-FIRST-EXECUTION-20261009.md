@@ -9457,3 +9457,11 @@ Owner 判定"界面穿帮漏洞太多，不是合格的商业级可落地的界�
 **门禁与真实渲染验证。** 新增 `scripts/ci/check_design_system.py`（令牌唯一真源、遗留主题、中性色板、`!important`、焦点环兜底、标识符直出、阶梯令牌；`[hidden]` 保护、抽屉定位与折叠 `<details>` 为记录在案的例外）与 `frontend/src/__tests__/DesignSystemGate.test.ts` 封装，已接入 `.github/workflows/ci.yml`。门禁初版曾误报 219 处，经精确化（只判真实渲染位置，排除 `key=`、函数入参、`payload` 与折叠区）后归零。`theme-preference.test.ts` 由旧彩色断言改为新契约。真实渲染验证用 Chrome headless 加载实际 CSS 读 `getComputedStyle`（jsdom 不解析 `var()`，无法验证计算样式）：黑主题正文 18.69:1、按钮 12.84:1、边框 5.88:1；白主题 17.58:1 / 17.58:1 / 3.23:1；焦点环两主题均已定义；缩放三档实测 12.5px / 16px / 17px。**该验证发现并修复了 jsdom 永远发现不了的缺陷**：半透明边框叠在深色面板上对比度仅 1:1。
 
 **验证结果与边界。** `npx tsc --noEmit` EXIT=0；设计门禁 `PASS`；文档门禁 EXIT=0；定向测试 54/54、核心壳层 56/56 通过。本机全量 vitest 仍因长时命令被判 watch 中断而未取回汇总，按验证策略不声称全量通过。全量由 CI 执行。**本节为前端源码增量，未提交、未推送、未重新封签；V3 仍 `PARTIAL`，J4 独立盲评、X7 学习效果与 Owner 接受三项真人回执未回。** 原生 `window.confirm/prompt` 共 12 处未替换：其中 4 处是 `App.tsx` 的同步导航守卫，改异步需重构调用链，改错会使"未保存草稿"保护失效，风险高于收益，留待单独授权后再处理。
+
+**CI 回归与两处修正。** 首次提交 `fb2431a8` 的 run `47505118096` 失败，暴露三类问题并已全部修正：
+
+1. *中文化过度*：`label()`/`referenceLabel()` 承担对象身份核对职责（测试需区分 `doc.peer`/`doc.out`、保留 `block_id` 跳转载荷），笼统中文化会丢失核对能力，已回退为“主视图业务语义 + 详情区完整标识”。同理 `CapabilityPackageDetails` 的 `aria-label`（无障碍标识，非可见文本）不删；`PinnedReferencePanel` 的知识身份改放入 `<details>`。
+2. *批量清理误删活跃规则*：死选择器清理脚本把 `.context-subnav` 前缀规则一并删除，但 `ContextNav` 由 `App.tsx:949` 正式渲染。已从历史恢复 18 条规则（`tokens.css` 14、`themes.css` 3、`ui-first.css` 1），并把其中硬编码 `rgba(255,255,255,0.25)` 改为 `var(--ax-border-strong)`。这是本次最严重的风险点：删除脚本必须以“组件是否渲染”为准，不能只看选择器前缀。
+3. *缩放档越界*：`test_the_viewport_matrix_covers_the_stylesheets_own_breakpoints` 要求每个断点都被视口矩阵覆盖，且手机端已退役（`if width <= N` 必须 > 600）。原 560px/760px 档违反该契约，已收敛为 1024px 缩小档与 1920px 放大档。
+
+修正后 `npx vitest run` 全量 **2856 通过 / 1 失败**，唯一失败 `SemanticReadingLayout` 单跑 15/15 通过（并行资源竞争，非回归）。最终提交 `556ad3d8` 触发 [run 47513611146](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/47513611146)：**20/20 job success，零失败零取消**，双端 SHA 一致。
