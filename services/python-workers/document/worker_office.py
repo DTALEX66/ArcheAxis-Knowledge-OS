@@ -6,8 +6,8 @@ Single worker entrypoint for structured office and PDF sources:
 
 - docx: pure-stdlib ZIP+XML extraction (paragraphs/tables/media inventory;
         headers/footers noted; nothing executed)
-- pptx: python-pptx engine (slide order, shape text, notes, image counts)
-- xlsx: openpyxl engine (sheets/cells, formula text + cached-value policy note,
+- pptx: python-pptx engine (slide order, shape text, notes, embedded pictures and chart data)
+- xlsx: openpyxl engine (sheets/cells, formula text and saved formula results,
         merged ranges; macros never executed)
 - xls : xlrd engine (BIFF values, per-sheet CSV through the member channel,
         loss report of what the conversion cannot carry)
@@ -27,6 +27,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections import Counter, defaultdict
+import hashlib
 import importlib.util
 import json
 import os
@@ -37,6 +39,7 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 ENGINE = "python-worker-office"
@@ -138,7 +141,119 @@ def _heading_level(properties, style_id: str | None, styles: dict[str, dict]) ->
     return None
 
 
-def _docx_text(path: Path) -> dict:
+def _drawing_descendants(node: ET.Element, tag: str):
+    """Walk run wrappers in order, leaving nested drawings and text-box paragraphs to their owners."""
+    pending = list(reversed(node))
+    while pending:
+        child = pending.pop()
+        if child.tag == tag:
+            yield child
+        elif child.tag not in (W("p"), W("drawing")):
+            pending.extend(reversed(child))
+
+
+def _docx_picture_media(member: str, payload: bytes) -> str | None:
+    suffix = Path(member).suffix.lower()
+    if suffix == ".png" and payload.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if suffix in (".jpg", ".jpeg", ".jpe") and payload.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if suffix == ".webp" and payload.startswith(b"RIFF") and payload[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _docx_pictures(archive: zipfile.ZipFile, body: ET.Element,
+                   member_dir: Path | None) -> tuple[dict, int, list[dict]]:
+    """Bind body drawing occurrences to bytes in this package without following external URLs."""
+    rel_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pkg_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+    rel_file = "word/_rels/document.xml.rels"
+    occurrences = defaultdict(list)
+    extracted = []
+    if body.find(".//" + W("drawing")) is None:
+        return occurrences, 0, extracted
+    members = Counter(archive.namelist())
+    rels = []
+    if members[rel_file] == 1:
+        rels = ET.fromstring(archive.read(rel_file)).findall(f"{{{pkg_ns}}}Relationship")
+    ids = Counter(rel.get("Id") for rel in rels)
+    targets = {}
+    for rel in rels:
+        rid = rel.get("Id")
+        if (not rid or ids[rid] != 1 or rel.get("Type") != rel_ns + "/image"
+                or rel.get("TargetMode", "Internal") != "Internal"):
+            continue
+        try:
+            target = urlsplit(rel.get("Target", ""))
+        except ValueError:
+            continue
+        member_path = unquote(target.path)
+        if (target.scheme or target.netloc or target.query or target.fragment or "\\" in member_path
+                or not member_path):
+            continue
+        member = posixpath.normpath(posixpath.join("word", member_path)).lstrip("/")
+        if not member.startswith("../") and members[member] == 1 and not archive.getinfo(member).is_dir():
+            targets[rid] = member
+    digests = {}
+    media_types = {}
+    transfer = None
+    unresolved = 0
+    # Bound decompression across all unique images. The complete package is retained by Core.
+    remaining_bytes = 64 * 1024 * 1024
+    paragraph_number = 0
+    for body_child in body:
+        for paragraph in body_child.iter(W("p")):
+            paragraph_number += 1
+            drawings = _drawing_descendants(paragraph, W("drawing"))
+            for drawing_number, drawing in enumerate(drawings, 1):
+                props = drawing.find(f".//{{{wp_ns}}}docPr")
+                alt = (props.get("descr") or props.get("title") or "").strip() if props is not None else ""
+                for blip_number, blip in enumerate(_drawing_descendants(drawing, f"{{{A_NS}}}blip"), 1):
+                    rid = blip.get(f"{{{rel_ns}}}embed")
+                    member = targets.get(rid)
+                    if member is None:
+                        unresolved += 1
+                        continue
+                    if member not in digests:
+                        size = archive.getinfo(member).file_size
+                        if size > remaining_bytes:
+                            unresolved += 1
+                            continue
+                        with archive.open(member) as stream:
+                            if member_dir is not None and len(extracted) < 50:
+                                payload = stream.read()
+                                digest = hashlib.sha256(payload).hexdigest()
+                                media_type = _docx_picture_media(member, payload)
+                                if media_type is not None:
+                                    if transfer is None:
+                                        transfer = _load_member_transfer()
+                                        transfer.prepare_directory(member_dir, _long_path)
+                                    filename = f"docx-picture-{len(extracted) + 1}"
+                                    transfer.offer_member(member_dir / filename, payload, _long_path)
+                                    extracted.append({
+                                        "name": member, "file": filename, "bytes": size,
+                                        "sha256": digest,
+                                    })
+                                    media_types[member] = media_type
+                                digests[member] = digest
+                            else:
+                                digests[member] = hashlib.file_digest(stream, "sha256").hexdigest()
+                        remaining_bytes -= size
+                    location = [f"body-paragraph-{paragraph_number}", f"drawing-{drawing_number}",
+                                f"blip-{blip_number}"]
+                    picture = {
+                        "kind": "embedded_image", "text": "Image: " + (alt or member), "path": location,
+                        "relationship_id": rid, "member_path": member, "member_sha256": digests[member],
+                    }
+                    if member in media_types:
+                        picture["member_media_type"] = media_types[member]
+                    occurrences[body_child].append(picture)
+    return occurrences, unresolved, extracted
+
+
+def _docx_text(path: Path, member_dir: Path | None = None) -> dict:
     text_parts: list[dict] = []
     media: list[str] = []
     with zipfile.ZipFile(path) as archive:
@@ -148,11 +263,11 @@ def _docx_text(path: Path) -> dict:
         has_footers = any(n.startswith("word/footer") for n in names)
         document_xml = archive.read("word/document.xml")
         styles_xml = archive.read("word/styles.xml") if "word/styles.xml" in names else None
-    root = ET.fromstring(document_xml)
+        body = ET.fromstring(document_xml).find(W("body"))
+        if body is None:
+            raise ValueError("docx document.xml has no body")
+        pictures, unresolved_pictures, extracted = _docx_pictures(archive, body, member_dir)
     styles = _docx_styles(ET.fromstring(styles_xml)) if styles_xml is not None else {}
-    body = root.find(W("body"))
-    if body is None:
-        raise ValueError("docx document.xml has no body")
     for child in body:
         tag = child.tag
         if tag == W("p"):
@@ -180,17 +295,25 @@ def _docx_text(path: Path) -> dict:
                     cells.append(cell_text.strip())
                 if any(cells):
                     text_parts.append({"kind": "table_row", "text": " | ".join(cells)})
+        text_parts.extend(pictures.get(child, ()))
     if not text_parts:
         raise ValueError("docx contains no extractable paragraph/table text")
     projection = "\n".join(part["text"] for part in text_parts)
     structure = []
     offset = 0
-    for index, part in enumerate(text_parts, start=1):
+    text_index = 0
+    for part in text_parts:
         start = projection.find(part["text"], offset)
         if start < 0:
             start = offset
-        entry = {"kind": part["kind"], "path": [f"{part['kind']}-{index}"],
+        if part["kind"] != "embedded_image":
+            text_index += 1
+        entry = {"kind": part["kind"], "path": part.get("path", [f"{part['kind']}-{text_index}"]),
                  "char_start": start, "char_end": start + len(part["text"])}
+        if part["kind"] == "embedded_image":
+            entry.update({k: part[k] for k in ("relationship_id", "member_path", "member_sha256")})
+            if "member_media_type" in part:
+                entry["member_media_type"] = part["member_media_type"]
         if part.get("style"):
             entry["style"] = part["style"]
         if part.get("heading_level") is not None:
@@ -208,6 +331,9 @@ def _docx_text(path: Path) -> dict:
                 "headers": has_headers,
                 "footers": has_footers,
                 "media_files": len(media),
+                "body_image_occurrences": sum(map(len, pictures.values())),
+                "unresolved_body_image_references": unresolved_pictures,
+                "structure": {"extractable_members": extracted},
                 "engine": "stdlib-zip+xml",
                 "style_definitions": len(styles),
                 "paragraph_count": len([p for p in text_parts if p["kind"] == "paragraph"]),
@@ -218,8 +344,10 @@ def _docx_text(path: Path) -> dict:
             },
             "loss_note": (
                 "paragraphs/tables extracted in document order; header/footer "
-                "text and embedded-image OCR are separate lanes; media files "
-                f"({len(media)}) inventoried, not decoded"
+                "text are separate lanes; body image labels and original package-member digests "
+                "are recorded within a 64 MiB unique-image budget; at most 50 PNG, JPEG or WebP "
+                "members are transferred when requested. Other image bytes remain in the "
+                "original package. This worker does not follow external links or run OCR"
             ),
         },
     }
@@ -308,48 +436,74 @@ def _chart_text(root: ET.Element, part: str) -> tuple[str, bool]:
     return "\n".join(lines), carried
 
 
-def _pptx_charts(path: Path) -> dict[int, list[tuple[str, bool, str, str]]]:
-    """Map slide number -> [(text, carried values, relationship ID, chart part)] from the package.
+def _pptx_charts(slide, slide_index: int):
+    """Follow each drawn chart frame's own relationship, including frames inside groups."""
+    from pptx.opc.constants import CONTENT_TYPE as CT
 
-    python-pptx reports that a shape is a chart but not what the chart holds, and the cached
-    categories/values are the only chart data present without a spreadsheet application."""
-    by_slide: dict[int, list[tuple[str, bool, str, str]]] = {}
-    with zipfile.ZipFile(path) as archive:
-        names = set(archive.namelist())
-        parts = sorted(
-            name for name in names
-            if name.startswith("ppt/charts/chart") and name.endswith(".xml")
-        )
-        rendered = {}
-        for part in parts:
-            try:
-                root = ET.fromstring(archive.read(part))
-            except ET.ParseError:
-                rendered[part] = (f"Chart: {part} (the chart part is not well-formed XML)", False)
-                continue
-            rendered[part] = _chart_text(root, part)
-        for name in sorted(n for n in names if n.startswith("ppt/slides/slide")):
-            digits = "".join(char for char in Path(name).stem if char.isdigit())
-            if not digits:
-                continue
-            rel_path = f"ppt/slides/_rels/{Path(name).name}.rels"
-            if rel_path not in names:
-                continue
-            try:
-                rels = ET.fromstring(archive.read(rel_path))
-            except ET.ParseError:
-                continue
-            for rel in rels:
-                target_name = rel.get("Target")
-                if rel.get("Type") != CHART_REL_TYPE or not target_name:
-                    continue
-                target = posixpath.normpath(
-                    posixpath.join(posixpath.dirname(name), target_name.lstrip("/"))
-                ).replace("\\", "/")
-                if target in rendered:
-                    text, carried = rendered[target]
-                    by_slide.setdefault(int(digits), []).append((text, carried, rel.get("Id", ""), target))
-    return by_slide
+    seen = set()
+    for frame in slide.element.xpath("./p:cSld/p:spTree//p:graphicFrame"):
+        rid = frame.chart_rId
+        if not rid:
+            continue
+        rel = slide.part.rels.get(rid)
+        location = [f"slide-{slide_index}", f"relationship-{rid}"]
+        row = {"kind": "slide_chart", "slide_part": str(slide.part.partname).lstrip("/"),
+               "shape_id": frame.shape_id, "relationship_id": rid}
+        if (rel is None or rel.is_external or rel.reltype != CHART_REL_TYPE
+                or rel.target_part.content_type != CT.DML_CHART):
+            carried = False
+            row.update(text="Chart: source chart part unavailable", resolution="unresolved")
+        else:
+            part = rel.target_part
+            member = str(part.partname).lstrip("/")
+            text, carried = _chart_text(ET.fromstring(part.blob), member)
+            row.update(chart_part=member, text=text)
+            location.append(member)
+        # Retain the legacy path for a single frame; two frames may intentionally reuse one chart.
+        if rid in seen:
+            location.append(f"shape-{frame.shape_id}")
+        seen.add(rid)
+        row["path"] = [*location, "slide_chart"]
+        yield row, carried
+
+
+def _pptx_picture_parts(shape, slide, slide_index, digests):
+    """Locate each drawn picture by slide and shape; a linked picture never opens a URL."""
+    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    from pptx.oxml.ns import qn
+
+    for picture in shape.element.xpath("self::p:pic | self::p:grpSp//p:pic"):
+        if picture.xpath("./p:nvPicPr/p:nvPr/a:videoFile | ./p:nvPicPr/p:nvPr/a:audioFile"):
+            continue  # A media poster belongs to the video/audio object.
+        props = picture.nvPicPr.cNvPr
+        slide_part = str(slide.part.partname).lstrip("/")
+        part = {"slide_part": slide_part, "shape_id": int(props.id)}
+        label = (props.get("descr") or props.get("title") or "").strip()
+        blip = picture.blipFill.blip
+        embedded = blip.get(qn("r:embed")) if blip is not None else None
+        linked = blip.get(qn("r:link")) if blip is not None else None
+        rel = slide.part.rels.get(embedded) if embedded else None
+        if linked:
+            part["linked_relationship_id"] = linked
+            part["link_resolution"] = "external_unresolved"
+        if (rel is not None and not rel.is_external and rel.reltype == RT.IMAGE
+                and rel.target_part.content_type.startswith("image/")):
+            member = str(rel.target_part.partname).lstrip("/")
+            if member not in digests:
+                digests[member] = hashlib.sha256(rel.target_part.blob).hexdigest()
+            kind = "embedded_image"
+            part.update(relationship_id=embedded, member_path=member, member_sha256=digests[member],
+                        text="Image: " + (label or member))
+        elif linked or (rel is not None and rel.is_external):
+            kind = "linked_image"
+            part.update(relationship_id=linked or embedded, resolution="external_unresolved",
+                        text="Linked image: " + (label or props.name))
+        else:
+            kind = "unresolved_image"
+            part.update(relationship_id=embedded, resolution="missing_internal_image",
+                        text="Unresolved image: " + (label or props.name))
+        part.update(kind=kind, path=[f"slide-{slide_index}", f"shape-{props.id}", kind])
+        yield part
 
 
 def _pptx_text(path: Path) -> dict:
@@ -358,28 +512,36 @@ def _pptx_text(path: Path) -> dict:
     except ImportError as exc:
         raise RuntimeError("pptx engine missing (python-pptx not installed)") from exc
     presentation = Presentation(str(path))
-    charts_by_slide = _pptx_charts(path)
+    # The Slides accessor renames parts in memory. Read the deck order without altering original URIs.
+    slide_ids = presentation.element.get_or_add_sldIdLst().sldId_lst
     text_parts: list[dict] = []
     image_count = 0
+    image_digests = {}
     chart_count = 0
     charts_with_values = 0
     charts_without_values = 0
-    for index, slide in enumerate(presentation.slides, start=1):
+    slides_without_notes_body = 0
+    for index, slide_id in enumerate(slide_ids, start=1):
+        slide = presentation.part.related_slide(slide_id.rId)
         for shape in slide.shapes:
             if getattr(shape, "has_text_frame", False) and shape.text_frame.text.strip():
                 text_parts.append({"kind": "slide", "index": index, "shape_id": int(shape.shape_id), "text": shape.text_frame.text.strip(), "path": [f"slide-{index}", f"shape-{shape.shape_id}", "slide"]})
-            if shape.shape_type is not None and "PICTURE" in str(shape.shape_type):
+            for picture in _pptx_picture_parts(shape, slide, index, image_digests):
+                text_parts.append(picture)
                 image_count += 1
-            if getattr(shape, "has_chart", False):
-                chart_count += 1
-        for chart_text, carried, relationship_id, chart_part in charts_by_slide.get(index, []):
+        for chart, carried in _pptx_charts(slide, index):
+            chart_count += 1
             if carried:
                 charts_with_values += 1
             else:
                 charts_without_values += 1
-            text_parts.append({"kind": "slide_chart", "index": index, "relationship_id": relationship_id, "chart_part": chart_part, "text": chart_text, "path": [f"slide-{index}", f"relationship-{relationship_id}", chart_part, "slide_chart"]})
+            text_parts.append(chart)
         if slide.has_notes_slide:
-            notes = slide.notes_slide.notes_text_frame.text.strip()
+            notes_frame = slide.notes_slide.notes_text_frame
+            if notes_frame is None:
+                slides_without_notes_body += 1
+                continue
+            notes = notes_frame.text.strip()
             if notes:
                 text_parts.append({"kind": "slide_notes", "index": index, "text": notes, "path": [f"slide-{index}", "notes", "slide_notes"]})
     if not text_parts:
@@ -391,10 +553,27 @@ def _pptx_text(path: Path) -> dict:
         start = projection.find(part["text"], offset)
         if start < 0:
             start = offset
-        structure.append(
-            {"kind": part["kind"], "path": part["path"], "char_start": start, "char_end": start + len(part["text"]), **{key: part[key] for key in ("shape_id", "relationship_id", "chart_part") if key in part}}
-        )
+        structure.append({**{key: value for key, value in part.items() if key not in ("index", "text")},
+                          "char_start": start, "char_end": start + len(part["text"])})
         offset = start + len(part["text"])
+    loss_params = {
+        "slides": len(slide_ids),
+        "images": image_count,
+        "charts": chart_count,
+        "charts_with_cached_values": charts_with_values,
+        "charts_without_cached_values": charts_without_values,
+        "chart_data_source": "cached values stored in the chart part",
+        "engine": "python-pptx",
+    }
+    loss_note = (
+        "slide order preserved; chart data is the file's own cached categories and "
+        "values, never recomputed, and a series that only references a live spreadsheet is "
+        "named as carrying no cached values; image labels refer to shape descriptions or package "
+        "members; linked image bytes are not fetched; slide-image OCR and chart rendering are separate lanes"
+    )
+    if slides_without_notes_body:
+        loss_params["slides_without_notes_body"] = slides_without_notes_body
+        loss_note += "; notes pages without a body placeholder remain in the original"
     return {
         "format": "pptx",
         "text": projection,
@@ -402,18 +581,8 @@ def _pptx_text(path: Path) -> dict:
         "loss_receipt": {
             "engine": ENGINE,
             "engine_version": ENGINE_VERSION,
-            "params": {
-                "slides": len(presentation.slides._sldIdLst),
-                "images": image_count,
-                "charts": chart_count,
-                "charts_with_cached_values": charts_with_values,
-                "charts_without_cached_values": charts_without_values,
-                "chart_data_source": "cached values stored in the chart part",
-                "engine": "python-pptx",
-            },
-            "loss_note": "slide order preserved; chart data is the file's own cached categories and "
-            "values, never recomputed, and a series that only references a live spreadsheet is "
-            "named as carrying no cached values; slide-image OCR and chart rendering are separate lanes",
+            "params": loss_params,
+            "loss_note": loss_note,
         },
     }
 
@@ -424,12 +593,15 @@ CELL_LOCATION_CAP = 5000
 def _xlsx_text(path: Path) -> dict:
     try:
         from openpyxl import load_workbook
+        from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
     except ImportError as exc:
         raise RuntimeError("xlsx engine missing (openpyxl not installed)") from exc
     workbook = load_workbook(str(path), data_only=False)
+    cached_workbook = None
     text_parts: list[dict] = []
     locations: list[dict] = []
     formula_count = 0
+    formula_cache_count = 0
     for sheet in workbook.worksheets:
         for row in sheet.iter_rows():
             cells = []
@@ -437,17 +609,40 @@ def _xlsx_text(path: Path) -> dict:
                 if cell.value is None:
                     continue
                 value = cell.value
-                if isinstance(value, str) and value.startswith("="):
+                formula_fields = {}
+                cached_display = ""
+                if cell.data_type == "f":
                     formula_count += 1
+                    if cached_workbook is None:
+                        cached_workbook = load_workbook(str(path), data_only=True, keep_links=False)
+                    if isinstance(value, ArrayFormula):
+                        value = value.text
+                    if isinstance(value, DataTableFormula) or value is None:
+                        formula_fields["formula"] = None
+                        value = "[structured formula without text]"
+                    else:
+                        formula_fields["formula"] = value
+                    cached_cell = cached_workbook[sheet.title][cell.coordinate]
+                    cached_value = cached_cell.value
+                    formula_fields["cached_value"] = None
+                    if cached_value is not None:
+                        formula_cache_count += 1
+                        if not isinstance(cached_value, (str, int, float, bool)):
+                            cached_value = str(cached_value)
+                        formula_fields["cached_value"] = cached_value
+                        formula_fields["cached_value_type"] = cached_cell.data_type
+                        display = json.dumps(cached_value, ensure_ascii=False)
+                        cached_display = f" [cached: {display}]"
                 token = f"{cell.coordinate}={value}"
-                cells.append(token)
+                cells.append(token + cached_display)
                 # F09: one cell was not a location of its own - the row was the smallest
                 # addressable thing, so a quote from a single cell could only be anchored to a
                 # line that also carried its neighbours. The token is what the projection shows.
                 locations.append({"kind": "cell", "path": f"{sheet.title}!{cell.coordinate}",
                                   "value": token, "sheet": sheet.title,
                                   "coordinate": cell.coordinate,
-                                  "row": cell.row, "column": cell.column})
+                                  "row": cell.row, "column": cell.column,
+                                  **formula_fields})
             if cells:
                 text_parts.append({"kind": "sheet_row", "sheet": sheet.title, "row": row[0].row, "text": " | ".join(cells)})
     if not text_parts:
@@ -472,9 +667,11 @@ def _xlsx_text(path: Path) -> dict:
             "engine_version": ENGINE_VERSION,
             "params": {
                 "sheets": len(workbook.worksheets), "formula_cells": formula_count, "engine": "openpyxl",
+                "formula_cells_with_cached_values": formula_cache_count,
+                "formula_cells_without_readable_cached_values": formula_count - formula_cache_count,
                 "format": {
-                    "location_model": "openpyxl cell coordinates; each value is that cell's own "
-                                      "projected token as the text shows it",
+                    "location_model": "openpyxl cell coordinates; each value is the cell's original "
+                                      "projected token; saved formula results follow separately",
                     "locations": locations[:CELL_LOCATION_CAP],
                     "locations_reported": min(len(locations), CELL_LOCATION_CAP),
                     "locations_total": len(locations),
@@ -482,8 +679,10 @@ def _xlsx_text(path: Path) -> dict:
                 },
             },
             "loss_note": (
-                "cell values include formula text (data_only=False); cached "
-                "computed values are NOT presented as live calculations; "
+                "formula text and readable results saved in the workbook are shown together; "
+                "cached results may be stale and are never evaluated as live calculations; "
+                "Excel display formatting is not reproduced; blank formula caches may be "
+                "indistinguishable from absent caches; "
                 "macros never executed; merged ranges reported per sheet only"
                 + (f"; cell locations capped at {CELL_LOCATION_CAP} of {len(locations)}, the rest "
                    "stay addressable by row only" if len(locations) > CELL_LOCATION_CAP else "")
@@ -572,10 +771,10 @@ def _long_path(path: Path) -> str:
 
 
 def _load_member_transfer():
-    """Load only the fixed sibling when a sheet may be transferred."""
+    """Load the fixed helper for verified Office member transfer."""
     helper = Path(__file__).with_name("member_transfer.py")
     try:
-        spec = importlib.util.spec_from_file_location("xls_member_transfer", helper)
+        spec = importlib.util.spec_from_file_location("office_member_transfer", helper)
         if spec is None or spec.loader is None:
             raise RuntimeError("member transfer helper unavailable")
         module = importlib.util.module_from_spec(spec)
@@ -1081,7 +1280,7 @@ def extract(path: str, member_dir: str | None = None) -> dict:
     if not Path(path).is_file():
         raise ValueError(f"input file not found: {path}")
     if suffix == ".docx":
-        return _docx_text(Path(path))
+        return _docx_text(Path(path), Path(member_dir) if member_dir else None)
     if suffix == ".pptx":
         return _pptx_text(Path(path))
     if suffix == ".xlsx":

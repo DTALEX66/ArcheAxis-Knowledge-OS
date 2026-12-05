@@ -3,6 +3,7 @@ import {useState} from "react";
 import {beforeEach,expect,it,vi} from "vitest";
 import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {App} from "../app/App";
+import {expectNoUnsavedDraftDialog} from "../test/unsavedDraftDialog";
 import {SpaceView} from "../spaces/SpaceView";
 import {outputReceipt} from "./fixtures/jobContentCoreFixture";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
@@ -45,14 +46,14 @@ async function createCandidate(){
 }
 
 it("SIMULATED mounted App source candidate readback clears only saved draft and learning navigation needs no unsaved confirm",async()=>{
- mockCore();const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await createCandidate();
+ mockCore();render(<App/>);await createCandidate();
  fireEvent.change(await screen.findByRole("textbox",{name:"审核者"}),{target:{value:"SYNTHETIC reviewer"}});
  fireEvent.click(await screen.findByRole("button",{name:"接受当前候选"}));
  await screen.findByText("审核决定已由本地核心记录。");
  const study=await screen.findByRole("button",{name:"由当前知识建立学习问题"});
  await waitFor(()=>expect(study).toBeEnabled());
  fireEvent.click(study);
- await waitFor(()=>expect(window.location.hash).toBe("#page=06"));expect(confirm).not.toHaveBeenCalled();confirm.mockRestore();
+ await waitFor(()=>expect(window.location.hash).toBe("#page=06"));expectNoUnsavedDraftDialog();
 });
 it.each(["lost ack","wrong provenance","wrong body"])("SIMULATED mounted candidate %s keeps its draft dirty",async(mode)=>{
  mockCore();const original=bridge.call.getMockImplementation()!;const dirty=vi.fn();

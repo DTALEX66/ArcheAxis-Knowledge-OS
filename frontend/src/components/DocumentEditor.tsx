@@ -108,7 +108,7 @@ export function encodeEditorContent(content: JSONContent): JSONContent {
   return { ...node, ...(Object.keys(merged).length ? { attrs: merged } : {}), ...(content.content ? { content: content.content.map(encodeEditorContent) } : {}) };
 }
 
-export function DocumentEditor({ content, version, documentTitle, onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate }: {
+export function DocumentEditor({ content, version, documentTitle, writePaused, onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate }: {
   content: JSONContent;
   version: number;
   onSave: (content: JSONContent, expectedVersion: number) => Promise<{ content: JSONContent; version: number; workingStateConfirmed?:boolean }>;
@@ -116,6 +116,7 @@ export function DocumentEditor({ content, version, documentTitle, onSave, onRead
   onReadConflict?: (baseVersion: number) => Promise<DocumentConflictRead>;
   onDirtyChange?: (dirty: boolean) => void;
   documentTitle?: string;
+  writePaused?: boolean;
   onDraftChange?: (content: JSONContent, baseVersion: number) => void;
   onCreateReference?: () => Promise<JSONContent>;
   onReferenceActivate?: (attributes: Record<string, unknown>) => void;
@@ -137,8 +138,8 @@ export function DocumentEditor({ content, version, documentTitle, onSave, onRead
   const citing = useRef(false);
   const currentVersion = useRef(version);
   const mounted = useRef(true);
-  const callbacks = useRef({ onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate });
-  callbacks.current = { onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate };
+  const callbacks = useRef({ writePaused, onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate });
+  callbacks.current = { writePaused, onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate };
   const editor = useEditor({
     // The desktop host disallows inline style injection. Base editor styles are
     // bundled in content.css, so selecting text never creates a blocked <style>.
@@ -186,7 +187,7 @@ export function DocumentEditor({ content, version, documentTitle, onSave, onRead
   });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   async function save(resolvedVersion?:number) {
-    if (!editor || composing.current || saving.current || journalPending.current) return;
+    if (!editor || callbacks.current.writePaused || composing.current || saving.current || journalPending.current) return;
     if(blocked.current==="conflict"&&resolvedVersion===undefined)return;
     if(resolvedVersion!==undefined) {
       if(!comparison||resolvedVersion!==comparison.current.version)return;
@@ -268,7 +269,7 @@ export function DocumentEditor({ content, version, documentTitle, onSave, onRead
     citing.current = true;
     try {
       const reference = await callbacks.current.onCreateReference?.();
-      if (reference && mounted.current) editor?.chain().focus().insertContent(reference).run();
+      if (reference && mounted.current && !callbacks.current.writePaused) editor?.chain().focus().insertContent(reference).run();
     } catch { setStatus("引用尚未保存；请重试。"); setFailure(true); }
     finally { citing.current = false; }
   }
@@ -279,7 +280,8 @@ export function DocumentEditor({ content, version, documentTitle, onSave, onRead
     // Editor identity and callbacks are stable refs; updates debounce committed input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [changes]);
-  return <section className="document-editor" aria-label="文档草稿编辑器" data-context-surface="document-editor">
+  return <section className="document-editor" aria-label="文档草稿编辑器" data-context-surface="document-editor"
+    ref={element => { element?.toggleAttribute("inert", Boolean(writePaused)); }}>
     <nav aria-label="草稿工具栏">
       <button type="button" onClick={() => editor?.chain().focus().toggleBold().run()}>加粗</button>
       <button type="button" data-context-command="undo" onClick={() => editor?.chain().focus().undo().run()}>撤销</button>

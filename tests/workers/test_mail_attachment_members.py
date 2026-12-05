@@ -44,7 +44,7 @@ def _mail(count: int = 2, body: str = "Please find the two files.\n") -> bytes:
     message.set_content(body)
     for index in range(1, count + 1):
         message.add_attachment(
-            f"attachment value {index} 6371\n".encode("utf-8"),
+            f"attachment value {index} 6371\n".encode(),
             maintype="text",
             subtype="plain",
             filename=f"note-{index}.txt",
@@ -179,7 +179,7 @@ def _bodyless_mail(*, headers: bool = True, attachments: int = 1, empty_body: bo
         message.set_content("   \n")
     for index in range(1, attachments + 1):
         message.add_attachment(
-            f"attachment value {index} 6371\n".encode("utf-8"),
+            f"attachment value {index} 6371\n".encode(),
             maintype="text",
             subtype="plain",
             filename=f"only-{index}.txt",
@@ -260,6 +260,55 @@ def test_a_mail_with_a_real_body_is_unchanged(tmp_path: Path):
     assert facts["has_readable_body"] is True and facts["text_body_parts"] == 1
     assert {item["kind"] for item in facts["locations"]} == {"mail_mime_part"}
     assert "mail MIME body decoded" in " ".join(result["loss_receipt"]["losses"])
+
+
+def test_mime_alternative_and_forwarded_attachment_keep_distinct_roles(tmp_path: Path):
+    message = EmailMessage()
+    message.set_content("Primary message text.")
+    message.add_alternative("<p>Alternate HTML version.</p>", subtype="html")
+    forwarded = EmailMessage()
+    forwarded["Subject"] = "Attached correspondence"
+    forwarded.set_content("Nested message text.")
+    forwarded.add_attachment(b"nested data", maintype="text", subtype="plain", filename="inside.txt")
+    message.add_attachment(forwarded, filename="forwarded.eml")
+    message.add_attachment(b"ordinary data", maintype="text", subtype="plain", filename="visible.txt")
+
+    result = worker_text.extract(str(_write(tmp_path, message.as_bytes())), "message/rfc822",
+                                 member_dir=str(tmp_path / "members"))
+    facts = result["loss_receipt"]["params"]["format"]
+    assert result["text"] == "Primary message text.\n"
+    assert [(item["path"], item["value"]) for item in facts["locations"]] == [
+        ("/parts/2", "Primary message text.\n"),
+    ]
+    assert [member["name"] for member in _members(result)] == ["visible.txt"]
+    opaque, regular = facts["attachments"]
+    assert (opaque["name"], opaque["media_type"], opaque["state"]) == (
+        "forwarded.eml", "message/rfc822", "retained_in_original",
+    )
+    assert regular["sha256"] == hashlib.sha256(b"ordinary data").hexdigest()
+
+
+def test_mail_uses_readable_html_related_root_when_plain_alternative_is_empty(tmp_path: Path):
+    message = EmailMessage()
+    message.set_content("   ")
+    message.make_alternative()
+    related = EmailMessage()
+    related.make_related()
+    related.set_param("start", "<body>")
+    resource = EmailMessage()
+    resource.set_content("A related resource is not the message body.")
+    related.attach(resource)
+    html = EmailMessage()
+    html.set_content("<p>Readable HTML body.</p>", subtype="html")
+    html["Content-ID"] = "<body>"
+    related.attach(html)
+    message.attach(related)
+
+    result = worker_text.extract(str(_write(tmp_path, message.as_bytes())), "message/rfc822")
+    assert result["text"] == "Readable HTML body."
+    facts = result["loss_receipt"]["params"]["format"]
+    assert facts["has_readable_body"] and facts["text_body_parts"] == 1
+    assert facts["locations"][0]["path"] == "/parts/4"
 
 
 

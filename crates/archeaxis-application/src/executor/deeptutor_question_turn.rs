@@ -65,6 +65,14 @@ impl Executor {
             .map(|dir| dir.join(WORKER_NAME))
     }
 
+    /// Report the launch-declared private route without starting its worker.
+    pub fn declared_deeptutor_question_turn_worker(&self) -> Option<PathBuf> {
+        if !self.deeptutor_question_turn_registered {
+            return None;
+        }
+        self.question_turn_worker()
+    }
+
     /// Run one bounded capture or replay line and return its declared outcome.
     /// Exit 0/1/2 are preserved with the worker's own document, so the caller
     /// maps `UNAVAILABLE` and the named invalid/rejected statuses itself. No

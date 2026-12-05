@@ -1,19 +1,26 @@
 import { coreCommand } from "../api/core";
 import { ApiError } from "../api/client";
-import type { CoreOperation, DocumentDto, DeepTutorMaterialSnapshotDto as Snapshot, DeepTutorQuestionTurnRequestDto, DeepTutorQuestionAcceptRequestDto, DeepTutorTeachingFeedbackRequestDto, DeepTutorQuestionTurnStatusDto, DeepTutorQuestionTurnCancelDto } from "../api/generated/core-contract";
+import type { CoreOperation, DocumentDto, DeepTutorMaterialSnapshotDto as Snapshot, DeepTutorQuestionTurnRequestDto, DeepTutorQuestionAcceptRequestDto, DeepTutorTeachingFeedbackRequestDto, DeepTutorQuestionTurnStatusDto, DeepTutorQuestionTurnCancelDto, LearningItemsDto } from "../api/generated/core-contract";
 import { assertCoreDto } from "../api/generated/core-contract";
 import { object, sameValue, sha256 } from "./exchangeProof";
+import { assertJourneyAssessment, resolveLearningJourney, type LearningJourneyTarget } from "./learningJourney";
 
 export const JOURNEY_NAMESPACE = "archeaxis_deeptutor_journey";
 export const JOURNEY_SCHEMA = "archeaxis.deeptutor-journey/v1";
 type Json = Record<string, unknown>;
-export type JourneyAction = "material_grant" | "generate" | "accept" | "question_grant" | "activity" | "start" | "grade" | "feedback";
-type Pending = { kind: JourneyAction; operation: CoreOperation; payload: Json; document_id?: string };
+export type JourneyAction = "material_grant" | "generate" | "import_practice" | "accept" | "question_grant" | "activity" | "start" | "grade" | "feedback";
+export type PracticeSourceSelection = {source_id:string;sha256:string;format:"json"|"csv"|"tsv";row:number};
+type Pending = { kind: JourneyAction; operation: CoreOperation; payload: Json; document_id?: string; retry_from_attempt_id?: string };
+type FeedbackReviewPin = Pick<LearningJourneyTarget,"item_key"|"assessment_id"|"knowledge_id"|"knowledge_version"|"source_id"|"anchor_id"> & {
+  activity_id:string; attempt_id:string; feedback:Snapshot;
+};
+type QuestionReviewAttempt = {activity_id:string; attempt_id:string; client_event_id:string};
 export type Journey = {
   schema: typeof JOURNEY_SCHEMA; material: Snapshot; workspace_id: string; restore_epoch: string;
   purpose: string; correct_answer: string; explanation: string; answer: string; reflection: string;
   material_grant?: Snapshot; candidate?: Snapshot; question?: Snapshot; question_grant?: Snapshot; feedback?: Snapshot;
-  activity?: Json; attempt_id?: string; pending?: Pending; unknown_requests: Pending[];
+  activity?: Json; attempt_id?: string; previous_attempt_ids?: string[]; pending?: Pending; unknown_requests: Pending[];
+  review_target?: FeedbackReviewPin;
   closed_requests?: {request:Pending;request_sha256:string;outcome:"FAILED"}[];
 };
 export type JourneyRecoveryState="unconfirmed"|"save_unconfirmed"|"not_found"|"dispatched"|"unknown"|"failed"|"conflict"|"unavailable"|"available"|"completed"|"closed_failed";
@@ -70,6 +77,26 @@ function validSnapshot(value: unknown): value is Snapshot {
   const row = value as Snapshot;
   return /^[A-Za-z0-9_-]{1,128}$/.test(row.document_id) && Number.isSafeInteger(row.version) && row.version > 0 && /^[a-f0-9]{64}$/.test(row.content_sha256);
 }
+function validAttemptId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{2,128}$/.test(value);
+}
+function confirmedWrong(row: Json | null) {
+  return row?.state === "submitted" && object(row.grade_disposition).state === "COMPLETED"
+    && object(row.result).provider_correct === false;
+}
+
+function materialReviewKnowledge(doc:DocumentDto):Set<string> {
+  const attrs=(doc.editor_json as {attrs?:{archeaxis_relations?:unknown}} | null)?.attrs;
+  if(!attrs?.archeaxis_relations)return new Set();
+  const relations=object(attrs.archeaxis_relations);
+  if(relations.schema!=="archeaxis.relations/v1" || !Array.isArray(relations.relations))return new Set();
+  const knowledge=new Set<string>();
+  for(const entry of relations.relations){
+    const target=object(object(entry).target);
+    if(target.kind==="knowledge"&&typeof target.knowledge_id==="string")knowledge.add(target.knowledge_id);
+  }
+  return knowledge;
+}
 export function parseJourney(doc: DocumentDto, material: Snapshot): Journey {
   const value = object(object(doc.editor_json).attrs)[JOURNEY_NAMESPACE] as Journey;
   if (!value || value.schema !== JOURNEY_SCHEMA || !sameValue(value.material, material)
@@ -78,9 +105,27 @@ export function parseJourney(doc: DocumentDto, material: Snapshot): Journey {
     || !Array.isArray(value.unknown_requests) || value.unknown_requests.length > 32
     || value.closed_requests!==undefined&&(!Array.isArray(value.closed_requests)||value.closed_requests.length>32||value.closed_requests.some(row=>row.outcome!=="FAILED"||!/^[a-f0-9]{64}$/.test(row.request_sha256)))
     || [value.material_grant,value.candidate,value.question,value.question_grant,value.feedback].some(v => v !== undefined && !validSnapshot(v))) throw new Error("学习记录格式或材料版本不符；保留原文。 ");
+  const previous = value.previous_attempt_ids;
+  const review=value.review_target;
+  if(review!==undefined && (!review || ![review.item_key,review.assessment_id,review.knowledge_id,review.knowledge_version]
+    .every(part=>typeof part==="string"&&part.length>0) || review.knowledge_id!==review.knowledge_version
+    || ![review.source_id,review.anchor_id].every(part=>part===null||typeof part==="string")
+    || !validAttemptId(review.activity_id)||review.activity_id!==value.activity?.activity_id
+    || !validAttemptId(review.attempt_id)||review.attempt_id!==value.attempt_id
+    || !validSnapshot(review.feedback)||!sameValue(review.feedback,value.feedback))) {
+    throw new Error("复习绑定与已保存反馈或作答身份不符。");
+  }
+  if (previous !== undefined && (!Array.isArray(previous) || !value.activity || !validAttemptId(value.attempt_id)
+    || previous.some(id=>!validAttemptId(id) || id === value.attempt_id) || new Set(previous).size !== previous.length)) {
+    throw new Error("复练作答记录与活动不符。");
+  }
+  if (value.pending?.retry_from_attempt_id !== undefined && (value.pending.kind !== "start"
+    || !validAttemptId(value.pending.retry_from_attempt_id) || value.pending.retry_from_attempt_id !== value.attempt_id)) {
+    throw new Error("复练恢复请求未绑定原作答。");
+  }
   // Persisted content is data. Only this finite set of locally prepared operations can be observed.
   for (const pending of [...value.unknown_requests,...(value.closed_requests??[]).map(row=>row.request), ...(value.pending ? [value.pending] : [])]) {
-    const operations: Record<JourneyAction, string> = { material_grant:"document_create", generate:"learning_deeptutor_question_turn",accept:"learning_deeptutor_question_accept",question_grant:"document_create",activity:"learning_provider_activity_create",start:"learning_provider_attempt_start",grade:"learning_deeptutor_practice_grade",feedback:"learning_deeptutor_teaching_feedback" };
+    const operations: Record<JourneyAction, string> = { material_grant:"document_create", generate:"learning_deeptutor_question_turn",import_practice:"learning_deeptutor_practice_import",accept:"learning_deeptutor_question_accept",question_grant:"document_create",activity:"learning_provider_activity_create",start:"learning_provider_attempt_start",grade:"learning_deeptutor_practice_grade",feedback:"learning_deeptutor_teaching_feedback" };
     if (!pending || operations[pending.kind] !== pending.operation || !pending.payload || typeof pending.payload !== "object") throw new Error("学习记录含未知请求；不会执行或重放。");
   }
   return structuredClone(value);
@@ -94,6 +139,7 @@ export class DeepTutorJourneySession {
   question: Json | null = null;
   guidance: Json | null = null;
   result: Json | null = null;
+  previousAttempts: Json[] = [];
   recovery:JourneyRecoveryState|null=null;
   private writeUnknown = false;
   private pendingWrite: {editor:ReturnType<typeof journeyEditor>;version:number}|null = null;
@@ -109,8 +155,49 @@ export class DeepTutorJourneySession {
   get unresolved() { return this.writeUnknown || !!this.value.pending; }
   get recoveryState():JourneyRecoveryState|null {return this.writeUnknown?"save_unconfirmed":this.recovery??(this.value.pending?"unconfirmed":null);}
   get canStartNewRound() {return !this.busy&&!this.cancelBusy&&!this.unresolved&&!this.value.unknown_requests.length;}
+  get canRetryWrongQuestion() {
+    return !this.unresolved && !this.value.unknown_requests.length && !!this.value.question && !!this.value.question_grant
+      && !!this.value.activity && validAttemptId(this.value.attempt_id) && this.result?.attempt_id === this.value.attempt_id
+      && confirmedWrong(this.result);
+  }
   get canCancelGeneration() {return this.active&&!this.cancelBusy&&!this.writeUnknown&&this.value.pending?.kind==="generate";}
   get journalDocumentId() { return this.identity?.document_id; }
+  get canBindFeedbackReview() {
+    const result=this.result;
+    return this.active&&!this.busy&&!this.cancelBusy&&!this.unresolved&&!!this.document&&!!this.value.feedback&&!!this.guidance
+      &&validAttemptId(this.value.activity?.activity_id)&&validAttemptId(this.value.attempt_id)
+      &&!!result&&result.attempt_id===this.value.attempt_id&&result.state==="submitted";
+  }
+  get feedbackReview():FeedbackReviewPin|null {return this.value.review_target??null;}
+  get questionReviewAttempt():QuestionReviewAttempt|null {
+    const {activity, attempt_id, question} = this.value;
+    const row = this.result;
+    if (!this.active || this.unresolved || !activity || !question || row?.state !== "submitted"
+      || row.attempt_id !== attempt_id || !validAttemptId(activity.activity_id) || !validAttemptId(attempt_id)
+      || !validAttemptId(row.client_event_id) || !row.result || !row.grade_evidence || !row.grade_disposition
+      || object(row.result).client_event_id !== row.client_event_id
+      || object(row.grade_disposition).state !== "COMPLETED"
+      || !sameValue(object(row.grade_evidence).question_document, question)) return null;
+    return {activity_id:activity.activity_id, attempt_id, client_event_id:row.client_event_id};
+  }
+  async readQuestionReview(attempt:QuestionReviewAttempt):Promise<{referenceAnswer:string; explanation:string}> {
+    const question = this.value.question;
+    const activityQuestion = this.value.activity?.question;
+    if (!question || !activityQuestion || !sameValue(attempt, this.questionReviewAttempt))
+      throw new Error("请先确认本次已提交的作答。");
+    const {question_id, question_version} = object(activityQuestion);
+    const review = object(await this.call("learning_deeptutor_question_view", {
+      body:{question_document:question, review_attempt:attempt},
+    }));
+    this.assertActive();
+    if (!sameValue(attempt, this.questionReviewAttempt) || !sameValue(question, this.value.question)
+      || review.schema !== "archeaxis.deeptutor-question-review/v1" || !sameValue(review.question_document, question)
+      || !sameValue(review.source_material, this.material) || !sameValue(review.review_attempt, attempt)
+      || review.question_id !== question_id || review.question_version !== question_version
+      || review.independent_mastery !== "not_established" || typeof review.reference_answer !== "string"
+      || typeof review.explanation !== "string") throw new Error("参考答案与原作答或固定题目版本不符。");
+    return {referenceAnswer:review.reference_answer, explanation:review.explanation};
+  }
   private async read(id: string,version?:number): Promise<DocumentDto> {
     const doc = await this.call(version===undefined?"document_get":"document_version",{document_id:id,...(version===undefined?{}:{version})}) as DocumentDto;
     if (!doc || doc.document_id !== id || !validSnapshot(snapshot(doc)) || version!==undefined&&doc.version!==version) throw new JourneyRecoveryError("conflict","文档读回身份不符。");
@@ -125,6 +212,12 @@ export class DeepTutorJourneySession {
     if(!doc||!sameValue(snapshot(doc),binding))doc=await this.read(binding.document_id,binding.version);
     if(!sameValue(snapshot(doc),binding))throw new JourneyRecoveryError("conflict",`${label}固定版本校验不符；原引用保留，未替换历史。`);
     return doc;
+  }
+  private async readQuestion(binding:Snapshot) {
+    const view=object(await this.call("learning_deeptutor_question_view",{body:{question_document:binding}}));
+    if (view.schema!=="archeaxis.deeptutor-question-view/v1" || !sameValue(view.question_document,binding) || !sameValue(view.source_material,this.material)
+      || typeof view.question_version!=="string" || view.independent_mastery!=="not_established") throw new Error("练习题版本或材料绑定不符。");
+    return view;
   }
   recordFailure(error:unknown) {
     if(error instanceof JourneyRecoveryError)this.recovery=error.state;
@@ -151,6 +244,72 @@ export class DeepTutorJourneySession {
   async ensureCurrent() {
     if (!sameValue(snapshot(await this.read(this.material.document_id)),this.material)) throw new Error("材料版本已变化；当前学习记录保留为历史，请打开新版本开始。");
   }
+  private async reviewBasis() {
+    this.assertActive();
+    const feedback=this.value.feedback, activityId=this.value.activity?.activity_id, attemptId=this.value.attempt_id;
+    if(!this.canBindFeedbackReview||!feedback||!validAttemptId(activityId)||!validAttemptId(attemptId)) {
+      throw new Error("请先核对本次已提交的作答和已保存反馈。");
+    }
+    const state=object(await this.call("ui_state_read"));
+    if(state.workspace_id!==this.workspace.workspace_id||state.restore_epoch!==this.workspace.restore_epoch
+      ||state.recovery_requires_confirmation===true)throw new Error("工作区已切换或需要确认恢复，请重新打开材料。");
+    const [material, savedFeedback]=await Promise.all([
+      this.readPinned(this.material,"学习材料"),this.readPinned(feedback,"教学反馈"),
+    ]);
+    this.assertActive();
+    const data=object(object(object(savedFeedback.editor_json).attrs).archeaxis_deeptutor_teaching_feedback_candidate);
+    if(data.schema!=="archeaxis.deeptutor-teaching-feedback-document/v1"||data.session_id!==this.identity?.request) {
+      throw new Error("已保存反馈与本学习记录的会话不符。");
+    }
+    const knowledge=materialReviewKnowledge(material);
+    if(!knowledge.size)throw new Error("此资料版本尚未保存知识关系。请在关系工作区明确关联知识后，再打开该资料版本。");
+    return {knowledge, activity_id:activityId,attempt_id:attemptId,feedback};
+  }
+
+  async listFeedbackReviewItems():Promise<readonly {item_key:string;display_title?:string}[]> {
+    await this.reviewBasis();
+    const queue=await this.call("learning_items") as LearningItemsDto;
+    assertCoreDto("LearningItemsDto",queue);
+    this.assertActive();
+    return queue.items;
+  }
+
+  private async resolveFeedbackReviewTarget(itemKey:string):Promise<LearningJourneyTarget> {
+    const target=await resolveLearningJourney(itemKey,this.call);
+    const qualification=object(await this.call("knowledge_qualification",{id:target.knowledge_id}));
+    if(qualification.knowledge_id!==target.knowledge_id||qualification.active!==true
+      ||qualification.status!=="accepted"||qualification.currentness!=="current") {
+      throw new Error("该知识版本已失效或无法核对，请重新选择固定复习目标。");
+    }
+    return target;
+  }
+
+  async bindFeedbackReview(itemKey:string):Promise<void> {
+    const basis=await this.reviewBasis();
+    const target=await this.resolveFeedbackReviewTarget(itemKey);
+    if(!basis.knowledge.has(target.knowledge_id))throw new Error("所选评估没有关联此固定资料版本。");
+    this.assertActive();
+    if(!this.canBindFeedbackReview||this.value.activity?.activity_id!==basis.activity_id||this.value.attempt_id!==basis.attempt_id
+      ||!sameValue(this.value.feedback,basis.feedback))throw new Error("作答或反馈已变化，请重新读取后绑定。");
+    const {item_key,assessment_id,knowledge_id,knowledge_version,source_id,anchor_id}=target;
+    const pin={item_key,assessment_id,knowledge_id,knowledge_version,source_id,anchor_id,
+      activity_id:basis.activity_id,attempt_id:basis.attempt_id,feedback:basis.feedback};
+    if(sameValue(this.value.review_target,pin))return;
+    this.busy=true;
+    try {this.value.review_target=pin;await this.save();}
+    finally {this.busy=false;}
+  }
+
+  async openFeedbackReview():Promise<LearningJourneyTarget> {
+    const pin=this.value.review_target;
+    if(!pin)throw new Error("请先保存固定复习绑定。");
+    const basis=await this.reviewBasis();
+    const target=await this.resolveFeedbackReviewTarget(pin.item_key);
+    this.assertActive();
+    if(this.value.review_target!==pin||!basis.knowledge.has(pin.knowledge_id))throw new Error("已保存复习关系已变化，请重新核对。");
+    assertJourneyAssessment(target,pin);
+    return target;
+  }
   async save() {
     this.assertActive();
     if (this.writeUnknown) throw new Error("学习记录保存尚未确认，请先读取已保存记录；未发送新请求。");
@@ -172,7 +331,7 @@ export class DeepTutorJourneySession {
     await afterSave?.(read);
   }
   private async readOutputs() {
-    this.candidate=null;this.question=null;this.guidance=null;this.result=null;
+    this.candidate=null;this.question=null;this.guidance=null;this.result=null;this.previousAttempts=[];
     if (this.value.candidate) {
       const doc = await this.readPinned(this.value.candidate,"题目候选");
       const data = object(object(doc.editor_json).attrs).archeaxis_deeptutor_question_turn_candidate;
@@ -180,28 +339,40 @@ export class DeepTutorJourneySession {
       if (candidate.schema !== "archeaxis.deeptutor-question-turn-document/v1" || !sameValue(candidate.material,this.material)) throw new Error("候选与材料绑定不符。");
       this.candidate = object(candidate.question);
     }
-    if (this.value.question) {
-      const view = object(await this.call("learning_deeptutor_question_view",{body:{question_document:this.value.question}}));
-      if (view.schema !== "archeaxis.deeptutor-question-view/v1" || !sameValue(view.question_document,this.value.question) || !sameValue(view.source_material,this.material)
-        || typeof view.question_version !== "string" || view.independent_mastery !== "not_established") throw new Error("练习题版本或材料绑定不符。");
-      this.question = view;
-    }
+    if (this.value.question) this.question=await this.readQuestion(this.value.question);
     if (this.value.feedback) {
       const doc = await this.readPinned(this.value.feedback,"教学反馈");
       const data = object(object(object(doc.editor_json).attrs).archeaxis_deeptutor_teaching_feedback_candidate);
       if (data.schema !== "archeaxis.deeptutor-teaching-feedback-document/v1") throw new Error("教学反馈格式不符。");
       this.guidance = object(data.guidance);
     }
-    if (this.value.activity) await this.readHistory();
+    if (this.value.activity) {
+      await this.readHistory();
+      for (const id of this.value.previous_attempt_ids ?? []) {
+        const row = this.attemptFrom(await this.boundHistory(id), id);
+        if (!row || !confirmedWrong(row)) throw new Error("原作答结果未能确认。");
+        this.previousAttempts.push(row);
+      }
+    }
   }
-  async readHistory() {
+  private async boundHistory(attemptId?: string) {
     if (!this.value.activity) return null;
     const activityId = this.value.activity.activity_id;
-    const history = object(await this.call("learning_provider_activity_get",{activity_id:activityId,...(this.value.attempt_id?{after_attempt_id:this.value.attempt_id.slice(0,-1)}:{})}));
+    const history = object(await this.call("learning_provider_activity_get",{activity_id:activityId,...(attemptId?{after_attempt_id:attemptId.slice(0,-1)}:{})}));
     if (history.schema !== "archeaxis.provider-learning-history/v1" || !sameValue(history.activity,this.value.activity) || !Array.isArray(history.attempts)) throw new Error("作答历史未绑定此活动。");
-    const row = history.attempts.find(item=>object(item).attempt_id===this.value.attempt_id);
-    this.result = row ? object(row) : null;
     return history;
+  }
+  private attemptFrom(history: Json | null, attemptId?: string) {
+    const row = (history?.attempts as unknown[] | undefined)?.find(item=>object(item).attempt_id === attemptId);
+    return row ? object(row) : null;
+  }
+  async readHistory() {
+    const history = await this.boundHistory(this.value.attempt_id);
+    this.result = this.attemptFrom(history, this.value.attempt_id);
+    return history;
+  }
+  retryWrongQuestion() {
+    return this.act("start", "", undefined, true);
   }
   private async grant(material: Snapshot, basis: string) {
     if (!basis.trim()) throw new Error("请明确确认此版本的练习授权。");
@@ -209,7 +380,7 @@ export class DeepTutorJourneySession {
     return {kind:(sameValue(material,this.material)?"material_grant":"question_grant") as JourneyAction,operation:"document_create" as const,document_id:`doc_req_${await textHash(id)}`,
       payload:{body:{create_request_id:id,title:"材料练习授权",editor_json:{type:"doc",content:[],attrs:{archeaxis_provider_material_grant:{schema:"archeaxis.provider-material-grant/v1",purpose:"材料练习",consumer:"deeptutor",operations:["practice"],material,authorization_basis:basis,expires_at:null,state:"granted"}}}}}};
   }
-  async act(kind: JourneyAction, authorization = "") {
+  async act(kind: JourneyAction, authorization = "", practiceSource?:PracticeSourceSelection, retry = false) {
     this.assertActive();
     if (this.busy || this.cancelBusy || this.unresolved) throw new Error("存在正在处理或结果未知的请求；先查询原记录。");
     if(kind==="generate"&&this.value.unknown_requests.length)throw new Error("仍有未确认的历史请求；先接回原请求查询，不会换编号生成。");
@@ -221,9 +392,18 @@ export class DeepTutorJourneySession {
       let pending: Pending;
       if (kind === "material_grant") pending = await this.grant(this.material,authorization);
       else if (kind === "generate") {
+        if (this.value.question) throw new Error("本轮已有练习题，请保留后再开始新一轮。");
         if (!this.value.material_grant || !this.value.purpose.trim()) throw new Error("先确认材料授权并填写学习目标。");
         const body: DeepTutorQuestionTurnRequestDto = {create_request_id:id,material:this.material,requirement:this.value.purpose,model:null};
         pending = {kind,operation:"learning_deeptutor_question_turn",payload:{body},document_id:await resultDocument(kind,id)};
+      } else if (kind === "import_practice") {
+        if (this.value.candidate || this.value.question || this.value.unknown_requests.length) throw new Error("本轮已有题目或未确认的请求。");
+        if (!practiceSource || !/^[A-Za-z0-9_-]{1,128}$/.test(practiceSource.source_id) || !/^[a-f0-9]{64}$/.test(practiceSource.sha256)
+          || !["json","csv","tsv"].includes(practiceSource.format) || !Number.isInteger(practiceSource.row) || practiceSource.row<1 || practiceSource.row>502) throw new Error("请选择已登记的本地题库和有效题目位置。");
+        const body={request_id:id,create_request_id:id,question_id:`${id}_question`,material_snapshot:this.material,
+          source_id:practiceSource.source_id,source_sha256:practiceSource.sha256,source_format:practiceSource.format,
+          source_row:practiceSource.row,source_duplicate:false,title:"DeepTutor 本地题库练习"};
+        pending={kind,operation:"learning_deeptutor_practice_import",payload:{body},document_id:`doc_req_${await textHash(id)}`};
       } else if (kind === "accept") {
         if (!this.value.candidate || !this.value.correct_answer.trim()) throw new Error("先复核候选并明确填写答案键。");
         const body: DeepTutorQuestionAcceptRequestDto = {create_request_id:id,candidate:this.value.candidate,correct_answer:this.value.correct_answer,explanation:this.value.explanation,question_text:null};
@@ -238,7 +418,9 @@ export class DeepTutorJourneySession {
         pending = {kind,operation:"learning_provider_activity_create",payload:{body}};
       } else if (kind === "start") {
         if (!this.value.activity) throw new Error("先建立材料练习活动。");
-        pending = {kind,operation:"learning_provider_attempt_start",payload:{activity_id:this.value.activity.activity_id,body:{attempt_id:`attempt_${crypto.randomUUID()}`}}};
+        if (retry ? !this.canRetryWrongQuestion : !!this.value.attempt_id) throw new Error("只能对本轮已确认的错题开始复练。");
+        pending = {kind,operation:"learning_provider_attempt_start",payload:{activity_id:this.value.activity.activity_id,body:{attempt_id:`attempt_${crypto.randomUUID()}`}},
+          ...(retry?{retry_from_attempt_id:this.value.attempt_id}:{})};
       } else if (kind === "grade") {
         if (!this.value.activity || !this.value.attempt_id || !this.value.question_grant || !this.value.question || !this.value.answer.trim()) throw new Error("先开始作答并填写答案。");
         pending = {kind,operation:"learning_deeptutor_practice_grade",payload:{body:{activity_id:this.value.activity.activity_id,attempt_id:this.value.attempt_id,request:{client_event_id:id,question_document:this.value.question,question_grant:this.value.question_grant,answer:this.value.answer}}}};
@@ -256,7 +438,20 @@ export class DeepTutorJourneySession {
       await this.save(); // The frozen request is durable before any provider work begins.
       this.assertActive();
       this.onStateChange?.(); // Expose the durable request while the independent cancel command remains usable.
-      const receipt = object(await this.call(pending.operation,structuredClone(pending.payload)));
+      let receipt:Json;
+      try { receipt=object(await this.call(pending.operation,structuredClone(pending.payload))); }
+      catch(error) {
+        // Clear only a refusal that the bridge verified as safe for this request.
+        if (error instanceof ApiError && (
+          kind==="import_practice" && error.deeptutorImportRejected ||
+          kind==="generate" && error.deeptutorReason==="question_turn_capability_disabled"
+        )) {
+          this.assertActive();
+          delete this.value.pending;
+          await this.save();
+        }
+        throw error;
+      }
       await this.observe(pending,receipt);
       delete this.value.pending;
       await this.save();
@@ -264,6 +459,22 @@ export class DeepTutorJourneySession {
   }
   private async observe(pending: Pending, receipt?: Json, fixed?:Snapshot, recoverHistorical=false) {
     const body = object(pending.payload.body);
+    if (pending.kind==="import_practice") {
+      const version=1;
+      if (typeof body.create_request_id!=="string" || pending.document_id!==`doc_req_${await textHash(body.create_request_id)}`
+        || !sameValue(body.material_snapshot,this.material)) throw new JourneyRecoveryError("conflict","题库导入记录与本轮材料绑定不符。");
+      const doc=await this.read(pending.document_id,version);
+      const binding=snapshot(doc),view=await this.readQuestion(binding);
+      if (doc.source_id!==body.source_id || doc.source_revision!==body.source_sha256 || doc.title!==body.title
+        || object(view.question).question_id!==body.question_id || view.question_document_origin!=="unverified"
+        || (receipt && (receipt.schema!=="archeaxis.deeptutor-practice-import-result/v1" || receipt.provider_execution!=="NOT_INVOKED"
+          || !sameValue(receipt.question_document,binding) || object(receipt.question_view).question_version!==view.question_version))) {
+        throw new JourneyRecoveryError("conflict","题库导入读回与原题库、题目或固定版本不符。");
+      }
+      this.value.question=binding;
+      this.question=view;
+      return;
+    }
     if (pending.document_id) {
       let doc = await this.read(pending.document_id,fixed?.version);
       if(recoverHistorical&&pending.kind==="generate"&&doc.version!==1)doc=await this.read(pending.document_id,1);
@@ -287,6 +498,7 @@ export class DeepTutorJourneySession {
         const data = object(attrs.archeaxis_deeptutor_teaching_feedback_candidate);
         if (data.schema !== "archeaxis.deeptutor-teaching-feedback-document/v1" || data.create_request_id !== body.create_request_id || doc.version !== 1) throw new Error("反馈读回身份不符。");
         await assertFrozenRequest("feedback",body,data);
+        delete this.value.review_target;
         this.value.feedback = snapshot(doc); this.guidance = object(data.guidance);
       }
       if (receipt?.document && !sameValue(snapshot(receipt.document as DocumentDto),snapshot(doc))) throw new Error("返回文档与读回版本不同。");
@@ -295,15 +507,32 @@ export class DeepTutorJourneySession {
       if (history.schema !== "archeaxis.provider-learning-history/v1" || !sameValue(history.activity,body)) throw new Error("活动创建尚未确认。");
       this.value.activity = body;
     } else if (pending.kind === "start") {
-      const old = this.value.attempt_id; this.value.attempt_id = String(body.attempt_id);
-      try { await this.readHistory(); if (!this.result || this.result.state !== "pending") throw new Error("作答开始尚未确认。"); }
-      catch (error) { if(old===undefined)delete this.value.attempt_id;else this.value.attempt_id=old;throw error; }
+      const id = body.attempt_id;
+      const previous = pending.retry_from_attempt_id;
+      if (!validAttemptId(id) || pending.payload.activity_id !== this.value.activity?.activity_id
+        || (previous ? previous !== this.value.attempt_id || previous === id : this.value.attempt_id !== undefined)) {
+        throw new Error("复练请求与原作答或活动不符。");
+      }
+      const next = this.attemptFrom(await this.boundHistory(id), id);
+      if (!next || next.state !== "pending") throw new Error("作答开始尚未确认。");
+      if (previous) {
+        const row = this.attemptFrom(await this.boundHistory(previous), previous);
+        if (!row || !confirmedWrong(row)) throw new Error("原作答结果未能确认。");
+        this.value.previous_attempt_ids = [...(this.value.previous_attempt_ids ?? []), previous];
+        this.previousAttempts = [...this.previousAttempts, row];
+        this.value.answer = "";
+      }
+      this.value.attempt_id = id;
+      delete this.value.review_target;
+      this.result = next;
     } else {
       await this.readHistory();
       const result = this.result?.result ? object(this.result.result) : null;
       const request = object(body.request);
-      if (!this.result || this.result.state !== "submitted" || !result || result.client_event_id !== request.client_event_id || result.answer !== request.answer
-        || typeof result.provider_correct !== "boolean" || object(this.result.grade_disposition).state !== "COMPLETED") throw new Error("评分结果尚未确认；不会自动再次评分。");
+      if (!this.result || this.result.state !== "submitted" || body.activity_id!==this.value.activity?.activity_id || body.attempt_id!==this.result.attempt_id
+        || !result || result.client_event_id !== request.client_event_id || result.answer !== request.answer
+        || (result.provider_correct!==null && typeof result.provider_correct!=="boolean")
+        || object(this.result.grade_disposition).state !== "COMPLETED") throw new Error("评分结果尚未确认；不会自动再次评分。");
     }
   }
   async recover() {
@@ -391,20 +620,20 @@ export class DeepTutorJourneySession {
     if(pending.kind!=="generate")throw new Error("此历史操作需原学习活动上下文；请先保全恢复记录并核对原学习文档版本。");
     await this.save();
     // The previous journal version retains the current round; this only selects an old request for reading.
-    delete this.value.candidate;delete this.value.question;delete this.value.question_grant;delete this.value.activity;delete this.value.attempt_id;
+    delete this.value.candidate;delete this.value.question;delete this.value.question_grant;delete this.value.activity;delete this.value.attempt_id;delete this.value.previous_attempt_ids;delete this.value.review_target;
     this.value.pending=structuredClone(pending);this.value.unknown_requests.splice(index,1);
     this.value.correct_answer="";this.value.explanation="";this.value.answer="";
     if(pending.kind==="generate")this.value.purpose=String(object(pending.payload.body).requirement??this.value.purpose);
-    this.candidate=null;this.question=null;this.result=null;this.recovery="unconfirmed";
+    this.candidate=null;this.question=null;this.result=null;this.previousAttempts=[];this.recovery="unconfirmed";
     await this.save();await this.recover();
   }
   async newRound() {
     this.assertActive();
     if (!this.canStartNewRound) throw new Error("原请求结果尚未确认；只能查询和保全，不能换编号开始新任务。");
     const next=structuredClone(this.value);
-    delete next.candidate;delete next.question;delete next.question_grant;delete next.activity;delete next.attempt_id;delete next.pending;
+    delete next.candidate;delete next.question;delete next.question_grant;delete next.activity;delete next.attempt_id;delete next.previous_attempt_ids;delete next.pending;delete next.review_target;
     this.value = {...next,correct_answer:"",answer:"",explanation:""};
-    this.candidate = null; this.question = null; this.result = null;
+    this.candidate = null; this.question = null; this.result = null; this.previousAttempts = [];
     await this.save();this.recovery=null;
   }
 }

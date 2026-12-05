@@ -3,11 +3,11 @@ import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {useState} from "react";
 import {webcrypto} from "node:crypto";
 import {App} from "../app/App";
+import {dismissUnsavedDraftDialog,expectNoUnsavedDraftDialog,expectUnsavedDraftDialog} from "../test/unsavedDraftDialog";
 import {getRecoveryStatus} from "../api/workspace";
 import {verifyCanonicalCore} from "../api/core";
 import type {WorkingRead,WorkingState} from "../presentation/coreWorkingState";
 import {layoutPresets} from "../workspace/WorkspaceController";
-import {findUiPage} from "../presentation/uiPages";
 
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call,verifyCanonicalCore:vi.fn().mockResolvedValue(undefined)}));
@@ -27,11 +27,29 @@ beforeEach(()=>{
  window.history.replaceState(null,"","#page=01");
  read={schema:"archeaxis.ui-working-state/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:0,state:{drafts:{},opened_documents:[],active_document:null,page_id:"01",pending_original:null},draft_digests:{},pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
  bridge.call.mockReset();bridge.call.mockImplementation(async(op:string,p:{body?:{state:WorkingState}}={})=>{if(op==="ui_state_read")return structuredClone(read);if(op==="ui_state_write"){read={...read,state_revision:read.state_revision+1,state:structuredClone(p.body!.state)};return structuredClone(read);}return {};});
- const layout=new Promise(resolve=>{resolveLayout=resolve;});window.__TAURI__={core:{invoke:vi.fn().mockReturnValue(layout)}};
+ const layout=new Promise(resolve=>{resolveLayout=resolve;});
+ const coreExit=new Promise<never>(()=>{});
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+   if(command==="wait_for_core_exit")return coreExit;
+   const request=args?.request as {operation?:string}|undefined;
+   if(command==="core_command"&&request?.operation==="layout_read")return layout;
+   throw new Error(`Unexpected native command: ${command} (${request?.operation??""})`);
+ }}};
 });
 afterEach(()=>{delete window.__TAURI__;vi.unstubAllGlobals();vi.restoreAllMocks();window.history.replaceState(null,"","#page=01");});
 async function start(hydrate=true){const view=render(<App/>);await waitFor(()=>expect(screen.getByLabelText("draft-01")).toBeVisible());if(hydrate){await act(async()=>resolveLayout(layoutReply()));await waitFor(()=>expect(screen.getByLabelText("draft-01")).toBeVisible());}return view;}
-async function page(id:string){fireEvent.click(document.querySelector<HTMLButtonElement>("#stitch-launchpad-toggle")!);const dialog=screen.getByRole("dialog",{name:"全部能力"});fireEvent.click(within(dialog).getByRole("button",{name:"全部页面"}));fireEvent.click(within(dialog).getByRole("button",{name:new RegExp(`^${findUiPage(id)!.label.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")} `)}));await waitFor(()=>expect(document.querySelector(".app-shell")).toHaveAttribute("data-cabin-page",id));}
+async function page(id:string){
+  const rail=screen.getByRole("navigation",{name:"工作区入口"});
+  const daily=rail.querySelector<HTMLButtonElement>(`button[data-page-id="${id}"]`);
+  if(daily) fireEvent.click(daily);
+  else {
+    fireEvent.click(within(rail).getByRole("button",{name:"全部页面，打开产品导航"}));
+    const dialog=screen.getByRole("dialog",{name:"产品导航"});
+    fireEvent.click(within(dialog).getByText("所有页面",{selector:"summary"}));
+    fireEvent.click(dialog.querySelector<HTMLButtonElement>(`.fusion-all-pages button[data-page-id="${id}"]`)!);
+  }
+  await waitFor(()=>expect(document.querySelector(".app-shell")).toHaveAttribute("data-cabin-page",id));
+}
 function tab(name:string){return screen.getByRole("tab",{name});}
 function select(name:string){tab(name).focus();fireEvent.keyDown(tab(name),{key:"Enter"});}
 function dirty(value:boolean){act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"dock-regression",dirty:value}})));}
@@ -51,9 +69,12 @@ it("same-page navigation reopens the final closed view with the exact retained d
 });
 it("refused, composing and restoring native tab changes retain the accepted view and draft",async()=>{
  await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"never discarded"}});
- const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);dirty(true);select("今日工作台");
- await waitFor(()=>expect(draft).toBeVisible());expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=17");
- fireEvent.click(screen.getByRole("button",{name:"关闭视图 全部能力与未来蓝图"}));await waitFor(()=>expect(draft).toBeVisible());expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true");
+ dirty(true);select("今日工作台");
+ await waitFor(()=>expect(draft).toBeVisible());expectUnsavedDraftDialog();expect(window.location.hash).toBe("#page=17");
+ await dismissUnsavedDraftDialog();
+ fireEvent.click(screen.getByRole("button",{name:"关闭视图 全部能力与未来蓝图"}));await waitFor(()=>expect(draft).toBeVisible());
+ await dismissUnsavedDraftDialog();
+ expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true");
  dirty(false);fireEvent.compositionStart(window);select("今日工作台");await waitFor(()=>expect(draft).toBeVisible());fireEvent.compositionEnd(window);
  act(()=>window.dispatchEvent(new Event("workspace-restore-start")));select("今日工作台");expect(draft).toBeVisible();act(()=>window.dispatchEvent(new Event("workspace-restore-finish")));
  expect(draft).toHaveValue("never discarded");expect(window.location.hash).toBe("#page=17");
@@ -74,8 +95,8 @@ it("late layout hydration keeps the accepted object presentation instead of repl
 });
 it("native return to an AI family restores the last requested receipt page and retained session",async()=>{
  await start();await page("14");const draft=screen.getByLabelText("draft-14");fireEvent.change(draft,{target:{value:"frozen request"}});dirty(true);
- const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
- await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(confirm).not.toHaveBeenCalled();expect(screen.getByLabelText("draft-22")).toBe(draft);
+ fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
+ await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expectNoUnsavedDraftDialog();expect(screen.getByLabelText("draft-22")).toBe(draft);
  dirty(false);await page("17");select("任务与记录");
  await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(screen.getByLabelText("draft-22")).toBe(draft);expect(draft).toHaveValue("frozen request");
 });
@@ -113,18 +134,18 @@ it("explicit working recovery adopts its scene without overwriting a retained do
  await waitFor(()=>expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true"));expect(window.location.hash).toBe("#page=17");expect(object).toHaveAttribute("aria-label","draft-03");expect(object).toHaveValue("object A is not page17");
 });
 
-it("uses only the Stitch navigation even when a retired sidebar preference is saved", async()=>{
+it("uses the Fusion rail even when a retired sidebar preference is saved", async()=>{
  localStorage.setItem("aaos.navigation-appearance.v1","sidebar");await start();
- expect(screen.getByRole("navigation",{name:"应用菜单"})).toBeInTheDocument();
+ expect(screen.getByRole("navigation",{name:"工作区入口"})).toBeInTheDocument();
+ expect(screen.queryByRole("navigation",{name:"应用菜单"})).not.toBeInTheDocument();
  expect(document.querySelector(".navigation-sidebar")).toBeNull();expect(document.querySelector(".app-shell")).not.toHaveAttribute("data-navigation-appearance");
  await page("17");expect(screen.getByLabelText("draft-17")).toBeVisible();
  localStorage.removeItem("aaos.navigation-appearance.v1");
 });
-it("the new application dock uses the existing draft refusal guard without replacing the active view", async()=>{
- await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"retained through new Dock"}});dirty(true);
- const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
- fireEvent.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"知识"}));
- await waitFor(()=>expect(confirm).toHaveBeenCalledOnce());expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through new Dock");dirty(false);
+it("the Fusion rail uses the existing draft refusal guard without replacing the active view", async()=>{
+ await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"retained through rail navigation"}});dirty(true);
+ fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
+ await waitFor(()=>expectUnsavedDraftDialog());expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through rail navigation");dirty(false);
 });
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.

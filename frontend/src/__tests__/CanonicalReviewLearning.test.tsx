@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
+import { expectUnsavedDraftDialog, stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
 import { ApiError } from "../api/client";
 import {useState} from "react";
@@ -25,17 +26,17 @@ describe("finite knowledge and learning commands",()=>{
    if(op==="document_get")return payload.document_id==="second"?second:doc;
    throw new Error(op);
   });
-  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
   render(<CanonicalKnowledgeSpace/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"搜索"}));
   await user.click(await screen.findByRole("button",{name:"原创内容 · 版本 1"}));
   const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
   fireEvent.compositionStart(textbox);act(()=>{(textbox as HTMLElement & {editor:Editor}).editor.commands.setContent({type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Unsaved searched document"}]}]},{emitUpdate:true});});
   await screen.findByText(/尚未保存 · 当前已保存版本/);
   await user.click(screen.getByRole("button",{name:"关闭搜索文档"}));
+  expectUnsavedDraftDialog();stayWithUnsavedDraft();
   expect(screen.getByRole("textbox",{name:"文档草稿"})).toHaveTextContent("Unsaved searched document");
   await user.click(screen.getByRole("button",{name:"第二文档 · 版本 1"}));
+  expectUnsavedDraftDialog();stayWithUnsavedDraft();
   expect(screen.getByRole("textbox",{name:"文档草稿"})).toHaveTextContent("Unsaved searched document");
-  expect(confirm).toHaveBeenCalledTimes(2);confirm.mockRestore();
  });
  it("searches an original unverified document and opens the existing editor without knowledge acceptance",async()=>{
   const doc={document_id:"original",title:"原创内容",source_id:null,source_revision:null,version:1,content_sha256:"hash",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"随手记录"}]}]},text_projection:"随手记录",blocks:[]};

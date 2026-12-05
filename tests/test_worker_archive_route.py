@@ -61,6 +61,50 @@ def test_finder_metadata_keeps_original_bytes_and_leaves_slots_for_user_files(tm
         assert all(z.read(m["name"]) == files[m["name"]] for m in metadata["members"])
 
 
+def test_zip_counterpart_facts_require_exact_non_directory_member(tmp_path):
+    archive = tmp_path / "library.zip"
+    apple = bytes.fromhex("0005160700020000") + b"fork"
+    files = {
+        "__MACOSX/notes/._catalog.tsv": apple,
+        "store/alpha/.DS_Store": bytes.fromhex("0000000142756431"),
+        "index/catalog.tsv": b"id\tshelf\n",
+        "__MACOSX/index/._catalog.tsv": apple,
+        "store/beta/.DS_Store": b"Paper checklist",
+        "Display/Notes/": b"",
+        "__MACOSX/Display/._Notes": apple,
+        "__MACOSX/Index/._catalog.tsv": apple,
+        "__MACOSX/index/._ordinary": b"user note",
+        "index/ordinary": b"text",
+    }
+    with zipfile.ZipFile(archive, "w") as z:
+        for name, content in files.items():
+            z.writestr(name, content)
+    original = archive.read_bytes()
+    offered = tmp_path / "offered"
+    result = worker.extract(str(archive), offered)
+    structure = result["loss_receipt"]["params"]["structure"]
+    retained = {r["name"] for r in structure["member_extraction"]["container_metadata"]["members"]}
+    assert retained == {"store/alpha/.DS_Store", "__MACOSX/index/._catalog.tsv"}
+    expected = {
+        "__MACOSX/notes/._catalog.tsv": ("notes/catalog.tsv", False),
+        "__MACOSX/index/._catalog.tsv": ("index/catalog.tsv", True),
+        "__MACOSX/Display/._Notes": ("Display/Notes", False),
+        "__MACOSX/Index/._catalog.tsv": ("Index/catalog.tsv", False),
+        "__MACOSX/index/._ordinary": ("index/ordinary", True),
+    }
+    for row in structure["members"]:
+        if row["name"] in expected:
+            assert (row["counterpart_path"], row["counterpart_file_present"]) == expected[row["name"]]
+        else:
+            assert "counterpart_path" not in row and "counterpart_file_present" not in row
+    offered_bytes = {r["name"]: (offered / r["file"]).read_bytes() for r in structure["extractable_members"]}
+    assert offered_bytes == {n: data for n, data in files.items() if not n.endswith("/") and n not in retained}
+    lines = [f"{name}\t{len(data)}\n" for name, data in files.items()]
+    assert result["text"] == "".join(lines)
+    assert [result["text"][r["char_start"]:r["char_end"]] for r in result["structure"]] == lines
+    assert archive.read_bytes() == original
+
+
 def test_anki_prefers_versioned_collection_and_imports_media_by_native_name(tmp_path: Path):
     example = REPO / "tests/fixtures/anki-apkg/review.apkg"
     sample = tmp_path / "collection.apkg"

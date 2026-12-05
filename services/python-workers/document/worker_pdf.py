@@ -45,6 +45,9 @@ MAX_ANCHORS = 5000
 # "capped" fact so a reader is never misled by a truncated list.
 PARAGRAPH_CAP = 300
 TABLE_CAP = 100
+ANNOTATION_CAP = 128
+ANNOTATION_COMMENT_CAP = 2048
+ANNOTATION_VERTEX_CAP = 128
 # R15/F06: a page with no text is rendered so the OCR route has a real image to read.
 # Rendering is bounded and declared; the Core decides whether to enqueue anything.
 OCR_PAGE_CAP = 20
@@ -148,6 +151,28 @@ def _page_facts(page, engine_messages: list[str]) -> dict:
         except Exception as exc:  # noqa: BLE001 - a detector failure is a fact, not a crash
             facts["table_detection_error"] = f"{type(exc).__name__}: {exc}"
     return facts
+
+
+def _embedded_annotations(page, page_index, result):
+    """Read the PDF's passive markup. The native iterator excludes links, popups and widgets."""
+    try:
+        for annot in page.annots():
+            if len(result["items"]) >= ANNOTATION_CAP:
+                result["items_capped"] = True
+                return
+            subtype = annot.type[1]
+            comment = annot.info.get("content") or ""
+            row = {"page": page_index, "xref": annot.xref, "type": subtype,
+                   "bbox": list(annot.rect), "comment": comment[:ANNOTATION_COMMENT_CAP],
+                   "comment_capped": len(comment) > ANNOTATION_COMMENT_CAP}
+            if subtype in {"Highlight", "Underline", "StrikeOut", "Squiggly"}:
+                vertices = annot.vertices or []
+                row["vertices"] = [list(point) for point in vertices[:ANNOTATION_VERTEX_CAP]]
+                row["vertices_capped"] = len(vertices) > ANNOTATION_VERTEX_CAP
+            result["items"].append(row)
+    except (AttributeError, RuntimeError, ValueError, TypeError):
+        # Keep already read records and ordinary page text when a page has malformed markup.
+        result["incomplete_pages"].append(page_index)
 
 
 def _runtime_dependency():
@@ -330,6 +355,11 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
     per_page: list[dict] = []
     paragraphs: list[dict] = []
     tables: list[dict] = []
+    annotations = {
+        "scope": "Embedded PDF markup only; annotations kept solely in a Zotero library are unavailable.",
+        "coordinates": "Unrotated PyMuPDF page coordinates in points, origin at top-left.",
+        "items": [], "items_capped": False, "incomplete_pages": [],
+    }
     image_references = 0
     table_errors: list[str] = []
     engine_messages: list[str] = []
@@ -346,6 +376,8 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
             empty_pages.append(page_index)
         blocks.append((page_index, page_text))
         facts = _page_facts(page, engine_messages)
+        if not annotations["items_capped"]:
+            _embedded_annotations(page, page_index, annotations)
         facts["chars"] = len(page_text)
         per_page.append(
             {
@@ -419,6 +451,12 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
         offset += len(line)
 
     losses: list[str] = []
+    if annotations["items_capped"]:
+        losses.append(f"embedded PDF annotations listed only for the first {ANNOTATION_CAP} records")
+    if annotations["incomplete_pages"]:
+        losses.append("embedded PDF annotations could not be fully read on the listed incomplete pages")
+    if any(a["comment_capped"] or a.get("vertices_capped") for a in annotations["items"]):
+        losses.append("some annotation comments or highlight vertices were truncated; original PDF retains them")
     if empty_pages:
         losses.append(
             "pages with no extractable text: "
@@ -470,6 +508,7 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
             # navigation stays on the page/line anchors above.
             "structure": {
                 "page_facts": per_page,
+                "embedded_annotations": annotations,
                 "text_block_count": len(paragraphs),
                 "text_blocks": paragraphs,
                 "text_blocks_capped": len(paragraphs) >= PARAGRAPH_CAP,

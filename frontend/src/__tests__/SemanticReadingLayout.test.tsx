@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../app/App";
+import { expectNoUnsavedDraftDialog, expectUnsavedDraftDialog, stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import { SpaceView } from "../spaces/SpaceView";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { assertCoreDto } from "../api/generated/core-contract";
@@ -86,21 +87,22 @@ describe("semantic 02 and 03 layouts",()=>{
     expect(bridge.call.mock.calls.some(([op])=>op==="source_import"||op==="document_draft")).toBe(false);
   });
   it("SIMULATED: App refuses navigation away from a composing dirty 03 draft and saves unknown payload intact",async()=>{
-    const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
     const user=userEvent.setup();render(<App/>);
     await user.click(await screen.findByRole("button",{name:"打开文档 中文普通笔记"}));
     const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
     fireEvent.compositionStart(textbox);
     act(()=>{(textbox as HTMLElement & {editor:Editor}).editor.commands.insertContent(" 未保存中文");});
-    await user.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"知识"}));
-    expect(confirm).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
+    expectNoUnsavedDraftDialog();
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).toBeInTheDocument();
     expect(textbox).toHaveTextContent("未保存中文");
     expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);
     fireEvent.compositionEnd(textbox);
-    await user.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"知识"}));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("草稿尚未保存"));
+    await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
+    expectUnsavedDraftDialog();
     expect(textbox).toHaveTextContent("未保存中文");
+    stayWithUnsavedDraft();
+    await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button",{name:"保存草稿"}));
     const save=bridge.call.mock.calls.find(([op])=>op==="document_draft");
     expect(save?.[1]).toMatchObject({document_id:doc.document_id,body:{expected_version:2}});
@@ -142,8 +144,8 @@ describe("semantic 02 and 03 layouts",()=>{
     await openReader(user);
     expect(screen.getByRole("textbox",{name:"文档草稿"})).toBe(editor);
     expect(bridge.call.mock.calls.filter(([op])=>op==="document_get")).toHaveLength(before);
-    await user.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"工作台"}));
-    await user.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"知识"}));
+    await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"工作台"}));
+    await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
     await openReader(user);
     expect(await screen.findByRole("textbox",{name:"文档草稿"})).toHaveTextContent("真实返回正文");
     expect(bridge.call.mock.calls.filter(([op])=>op==="document_get").every(([,body])=>body.document_id===doc.document_id)).toBe(true);
@@ -260,9 +262,11 @@ it("SIMULATED: narrow document navigation keeps reading clear and the explicit I
 });
 
 async function openReader(user: ReturnType<typeof userEvent.setup>) {
- const menu=screen.getByRole("navigation",{name:"应用菜单"});
- const summary=within(menu).getByText("知识",{selector:"summary"});
- await user.click(summary); await user.click(within(summary.parentElement!).getByRole("button",{name:"阅读与编辑"}));
+ await user.click(screen.getByRole("button",{name:"全部页面，打开产品导航"}));
+ const drawer=screen.getByRole("dialog",{name:"产品导航"});
+ const allPages=within(drawer).getByText("所有页面",{selector:".fusion-all-pages > summary"});
+ await user.click(allPages);
+ await user.click(allPages.parentElement!.querySelector<HTMLButtonElement>('[data-page-id="03"]')!);
 }
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.

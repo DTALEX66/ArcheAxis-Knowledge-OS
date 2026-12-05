@@ -18,10 +18,8 @@
 
 .brand-logo {
   object-fit: contain;
-  width: 48px;
-  height: 48px;
-  opacity: 0.95;
-  filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.1));
+  width: clamp(108px, 19vw, 148px);
+  height: auto;
 }
 
 .brand-header-text {

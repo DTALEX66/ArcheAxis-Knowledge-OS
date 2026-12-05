@@ -24,9 +24,9 @@
   "dependency_lock": {
     "path": "uv.lock",
     "algorithm": "sha256",
-    "digest": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79",
+    "digest": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
     "format_version": 1,
-    "revision": 13
+    "revision": 14
   },
   "migrations": {
     "owners": [

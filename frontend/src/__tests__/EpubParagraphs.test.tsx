@@ -63,6 +63,28 @@ describe("EPUB receipt-native reading (SIMULATED)",()=>{
   view.rerender(<EpubParagraphs proof={many} seek={{...seek,attempt:2}}/>);
   await screen.findByText("引用属于另一成功解析回执，未自动迁移定位。");
  });
+ it("opens only verified chapter starts from the original navigation titles", async () => {
+  const chapter = { ...proof.locations[0], path: "book/Chapter Two.xhtml", chapter: 2, value: "Chapter two begins" };
+  const locations = [...Array.from({ length: 30 }, (_, index) => ({ ...proof.locations[0], paragraph: index + 1 })), chapter];
+  const toc = [
+   { href: "Chapter%20Two.xhtml#heading", title: "Second chapter", target_path: chapter.path },
+   { href: "Guide.xhtml", title: "Guide declaration", target_path: "book/Guide.xhtml" },
+   { href: "ch.xhtml", title: "Unbound legacy declaration" },
+  ];
+  const content = JSON.stringify({ params: { format: { format: "epub", parsed: true, locations, toc } } });
+  const loss = { content, metadata: { kind: "loss_report", sha256: await utf8Sha256(content), byte_length: new TextEncoder().encode(content).length } };
+  const state = { job_id: proof.jobId, input_ref: proof.sourceId, state: "succeeded", attempt: 1 };
+  const readback = await epubProof(proof.sourceId, proof.revision, proof.jobId, state, loss, { ...state, kind: "text" });
+  render(<EpubParagraphs proof={readback} />);
+  fireEvent.click(screen.getByText("EPUB 原书目录"));
+  expect(screen.getByText("Guide declaration")).toBeInTheDocument();
+  expect(screen.getByText("Unbound legacy declaration")).toBeInTheDocument();
+  const chapterButton = screen.getByRole("button", { name: "Second chapter · 前往章节开头" });
+  expect(screen.queryByRole("button", { name: /Guide declaration|Unbound legacy/ })).toBeNull();
+  fireEvent.click(chapterButton);
+  await waitFor(() => expect(screen.getByText("Chapter two begins")).toHaveFocus());
+  expect(command).not.toHaveBeenCalled();
+ });
 });
 
 // SIMULATED context races: assertions do not claim native runtime validation.

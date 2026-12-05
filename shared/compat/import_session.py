@@ -142,15 +142,19 @@ def _anki_review_history(connection, limit):
 
 def _anki_catalog(connection):
     if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notetypes'").fetchone():
-        models = {mid: {"name": name, "fields": {}, "templates": {}}
-                  for mid, name in connection.execute("SELECT id, name FROM notetypes")}
-        for table in ("fields", "templates"):
-            # Native deck exports may retain field/template rows of types excluded
-            # from the selected deck. Only resolve metadata for included types.
-            for mid, ordinal, name in connection.execute(
-                f"SELECT t.ntid, t.ord, t.name FROM {table} t JOIN notetypes n ON n.id=t.ntid"
-            ):
-                models[mid][table][ordinal] = name
+        models = {mid: {"name": name, "fields": {}, "templates": {}, "card_formats": {},
+                        **anki_package.model_styling(config)}
+                  for mid, name, config in connection.execute("SELECT id, name, config FROM notetypes")}
+        # Deck exports may retain catalog rows of note types outside this deck.
+        for mid, ordinal, name in connection.execute(
+            "SELECT t.ntid, t.ord, t.name FROM fields t JOIN notetypes n ON n.id=t.ntid"
+        ):
+            models[mid]["fields"][ordinal] = name
+        for mid, ordinal, name, config in connection.execute(
+            "SELECT t.ntid, t.ord, t.name, t.config FROM templates t JOIN notetypes n ON n.id=t.ntid"
+        ):
+            models[mid]["templates"][ordinal] = name
+            models[mid]["card_formats"][ordinal] = anki_package.card_formats(config)
         decks = {did: name.replace(ANKI_FIELD_SEPARATOR, "::")
                  for did, name in connection.execute("SELECT id, name FROM decks")}
         return models, decks
@@ -159,7 +163,10 @@ def _anki_catalog(connection):
     for mid, model in json.loads(model_json or "{}").items():
         models[int(mid)] = {"name": model["name"],
                             "fields": {row["ord"]: row["name"] for row in model.get("flds", [])},
-                            "templates": {row["ord"]: row["name"] for row in model.get("tmpls", [])}}
+                            "templates": {row["ord"]: row["name"] for row in model.get("tmpls", [])},
+                            "kind": model.get("type", 0), "css": model.get("css", ""),
+                            "card_formats": {row["ord"]: {k: row[k] for k in ("qfmt", "afmt", "bqfmt", "bafmt")
+                                                         if k in row} for row in model.get("tmpls", [])}}
     decks = {int(did): deck["name"] for did, deck in json.loads(deck_json or "{}").items()}
     return models, decks
 

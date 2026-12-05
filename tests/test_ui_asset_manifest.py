@@ -48,7 +48,10 @@ def test_the_theme_registry_imports_exactly_the_brand_assets_the_manifest_certif
         (THEME_SOURCE.parent / relative).resolve().relative_to(ROOT).as_posix()
         for relative in ASSET_IMPORT.findall(THEME_SOURCE.read_text(encoding="utf-8"))
     }
-    certified = {item["path"] for item in manifest()["items"] if "brand-mark-" in item["path"]}
+    theme_source = THEME_SOURCE.relative_to(ROOT).as_posix()
+    certified = {
+        item["path"] for item in manifest()["items"] if theme_source in item.get("referenced_by", [])
+    }
     assert imports == certified, (sorted(imports), sorted(certified))
 
 

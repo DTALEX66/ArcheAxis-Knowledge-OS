@@ -17,23 +17,27 @@ tauri-build = { version = "=2.6.3", features = [] }
 serde_json = "=1.0.149"
 
 [dependencies]
+archeaxis-contracts = { path = "../crates/archeaxis-contracts" }
+base64 = "=0.22.1"
 getrandom = "=0.3.4"
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.149"
 reqwest = { version = "=0.13.4", default-features = false, features = ["blocking", "json"] }
 sha2 = "=0.10.9"
 tauri = { version = "=2.11.5", features = [] }
-url = "=2.5.8"
-
-[dev-dependencies]
 tempfile = "=3.26.0"
+url = "=2.5.9"
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = "=0.38.2"
+windows_webview2 = { package = "windows", version = "=0.61.3", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }
 windows = { version = "=0.62.2", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_System_JobObjects",
   "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
 ] }
 # The root workspace excludes this crate on purpose, so the crate has to declare its own workspace
 # root. Without this cargo refuses the manifest as being in a workspace when it is not, which is why

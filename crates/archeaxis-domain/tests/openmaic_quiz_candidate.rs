@@ -133,6 +133,55 @@ fn quiz_request(outline_document_id: &str, index: i64, source: &Value) -> Value 
         "model":null})
 }
 
+#[test]
+fn grounded_quiz_binds_only_the_outline_excerpt_in_the_selected_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = init_workspace(dir.path().join("workspace.sqlite").to_str().unwrap()).unwrap();
+    let outline = seed_outline(&mut conn);
+    let choice = openmaic_slide::read_outline_candidate(&conn, &outline, 1).unwrap();
+    let wrong = source(&mut conn);
+    let mut request = quiz_request(&outline, 1, &wrong);
+    request["ground_in_source"] = json!(true);
+    assert!(matches!(
+        openmaic_quiz::prepare_openmaic_quiz_candidate(&mut conn, "quiz_1", &request, &choice),
+        Err(document::Error::Invalid(
+            "QUIZ_OUTLINE_SOURCE_EXCERPT_MISMATCH"
+        ))
+    ));
+
+    let selected = document::create_optional(
+        &mut conn,
+        None,
+        None,
+        "Selected material",
+        json!({"type":"doc","content":[{"type":"paragraph","content":[
+            {"type":"text","text":"SYNTHETIC source material. Other material remains outside the prompt."}]}]}),
+    )
+    .unwrap();
+    let mut request = quiz_request(&outline, 1, &selected);
+    request["ground_in_source"] = json!(true);
+    let OpenMaicQuizPreparation::Pending(pending) =
+        openmaic_quiz::prepare_openmaic_quiz_candidate(&mut conn, "quiz_1", &request, &choice)
+            .unwrap()
+    else {
+        panic!("expected a newly prepared quiz");
+    };
+    let mut capture = openmaic_quiz::openmaic_quiz_capture_request("quiz_1", &choice).unwrap();
+    let mut replay =
+        openmaic_quiz::openmaic_quiz_replay_request("quiz_1", &choice, &quiz_binding(), "[]")
+            .unwrap();
+    pending.bind_source_excerpt(&mut capture);
+    pending.bind_source_excerpt(&mut replay);
+    assert_eq!(capture["source_excerpt"], "SYNTHETIC source material");
+    assert_eq!(capture["source_excerpt"], replay["source_excerpt"]);
+    let context = pending.source_context(&request["source"]).unwrap();
+    assert_eq!(context["document"], request["source"]);
+    assert_eq!(
+        context["excerpt_sha256"],
+        digest(b"SYNTHETIC source material")
+    );
+}
+
 fn quiz_binding() -> Value {
     let system = "SYNTHETIC_SYSTEM prompt";
     let user = "SYNTHETIC_USER prompt";
@@ -226,7 +275,7 @@ fn prepare_and_commit(
     .unwrap()
     {
         OpenMaicQuizPreparation::Pending(value) => value,
-        OpenMaicQuizPreparation::Existing(_) => panic!("expected a fresh request"),
+        _ => panic!("expected a fresh request"),
     };
     let scene_pending =
         match course::prepare_openmaic_scene(conn, create_request_id, &scene_request).unwrap() {
@@ -444,7 +493,7 @@ fn a_failed_or_mismatched_chain_writes_nothing() {
     .unwrap()
     {
         OpenMaicQuizPreparation::Pending(value) => value,
-        OpenMaicQuizPreparation::Existing(_) => panic!("expected a fresh request"),
+        _ => panic!("expected a fresh request"),
     };
     let scene_request = openmaic_quiz::openmaic_quiz_scene_build_request(
         "quiz_1",

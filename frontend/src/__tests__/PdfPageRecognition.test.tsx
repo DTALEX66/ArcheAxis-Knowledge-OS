@@ -18,7 +18,7 @@ const readPage = {
 const blindPage = {
   page: 4, source_id: "src-page-4", origin_ref: "src-pdf#page-4",
   original_name: "report-page-4.png", sha256: "b".repeat(64),
-  recognised: false, text: null, job_id: null,
+  recognised: false, text: null, job_id: null as string | null,
 };
 const pages = {
   pdf_source_id: "src-pdf", page_count: 2, recognised_count: 1,
@@ -29,11 +29,13 @@ const pages = {
 describe("PDF page recognition write-back", () => {
   beforeEach(() => bridge.call.mockReset());
 
-  it.each(["foreign-source", "bad-hash", "duplicate-page", "count-mismatch"])("refuses %s page evidence without exposing recognition actions", async (mutation) => {
+  it.each(["foreign-source", "bad-hash", "duplicate-page", "raster-hash-mismatch", "reused-job", "count-mismatch"])("refuses %s page evidence without exposing recognition actions", async (mutation) => {
     const value = structuredClone(pages);
     if (mutation === "foreign-source") value.pdf_source_id = "another-source";
     if (mutation === "bad-hash") value.pages[0].sha256 = "not-a-digest";
-    if (mutation === "duplicate-page") value.pages[1].source_id = value.pages[0].source_id;
+    if (mutation === "duplicate-page") value.pages[1] = { ...value.pages[1], page: 3, origin_ref: value.pages[0].origin_ref };
+    if (mutation === "raster-hash-mismatch") value.pages[1].source_id = value.pages[0].source_id;
+    if (mutation === "reused-job") value.pages[1] = { ...value.pages[1], job_id: readPage.job_id };
     if (mutation === "count-mismatch") value.page_count = 3;
     bridge.call.mockResolvedValue(value);
     render(<PdfPageRecognition sourceId="src-pdf" />);
@@ -43,17 +45,25 @@ describe("PDF page recognition write-back", () => {
     expect(screen.queryByRole("button", {name:"处理此页识别文本"})).not.toBeInTheDocument();
   });
 
-  it("opens an explicit page-bound recognition action without executing on selection", async () => {
-    bridge.call.mockImplementation(async () => pages);
+  it("keeps equal page rasters pinned to distinct jobs, without dispatching during selection", async () => {
+    const sameRaster = { ...blindPage, source_id: readPage.source_id, sha256: readPage.sha256, job_id: "job-pdf-page-4" };
+    bridge.call.mockResolvedValue({ ...pages, pages: [readPage, sameRaster] });
     render(<PdfPageRecognition sourceId="src-pdf" />);
     await userEvent.click(screen.getByRole("button", {name:"读取页面与识别文本"}));
     await userEvent.click(await screen.findByRole("button", {name:/第 4 页/}));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("页面识别执行身份")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", {name:"处理此页识别文本"}));
-    expect(JSON.parse(screen.getByLabelText("页面识别执行身份").textContent!)).toEqual({sourceId:blindPage.source_id,sourceRevision:blindPage.sha256,name:blindPage.original_name});
-    expect(bridge.call.mock.calls.every(([operation]) => operation === "source_pages")).toBe(true);
+    expect(JSON.parse(screen.getByLabelText("页面识别执行身份").textContent!)).toEqual({
+      sourceId: sameRaster.source_id, sourceRevision: sameRaster.sha256, name: sameRaster.original_name,
+      pinnedJobId: sameRaster.job_id,
+    });
     await userEvent.click(screen.getByRole("button", {name:/第 3 页/}));
     expect(screen.queryByLabelText("页面识别执行身份")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", {name:/第 3 页的识别文本/})).toHaveValue(readPage.text);
+    await userEvent.click(screen.getByRole("button", {name:"处理此页识别文本"}));
+    expect(JSON.parse(screen.getByLabelText("页面识别执行身份").textContent!).pinnedJobId).toBe(readPage.job_id);
+    expect(bridge.call.mock.calls).toEqual([["source_pages", {source_id:"src-pdf"}]]);
   });
 
   it("reads each page and shows only the page that was opened", async () => {
@@ -82,6 +92,7 @@ describe("PDF page recognition write-back", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("第 4 页没有识别文本");
     expect(screen.getByText(/未识别（无文本）/)).toBeInTheDocument();
     expect(screen.getByText(/无作业/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name:"处理此页识别文本"})).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 

@@ -5,6 +5,7 @@ import pytest
 import json
 import subprocess
 import sys
+import time
 
 spec = importlib.util.spec_from_file_location(
     "semantic_ranking", Path(__file__).parents[1] / "services/python-workers/search/semantic_ranking.py"
@@ -51,6 +52,72 @@ def test_not_loaded_never_issues_inference_or_load_request():
         return {"data": [{"id": worker.EMBED_MODEL, "state": "not-loaded"}]}
     assert worker.rank(request(), transport)["status"] == "UNAVAILABLE"
     assert calls == ["/api/v0/models"]
+
+
+def test_explicit_classifier_runs_one_bound_batch_when_lm_studio_is_unavailable(monkeypatch):
+    selected = request()
+    selected["classifier"] = {"port": 49152, "token": "a" * 48}
+    calls = []
+
+    def classifier_http(path, payload=None, *, timeout, base, token):
+        calls.append(path)
+        assert base == "http://127.0.0.1:49152"
+        assert token == "a" * 48
+        if path == "/health":
+            return {"status": "ok"}
+        assert payload == {"model": worker.RERANK_MODEL, "query": "France capital",
+                           "documents": ["Paris", "Banana"], "top_n": 2}
+        return {"model": worker.RERANK_MODEL, "results": [
+            {"index": 1, "relevance_score": .03}, {"index": 0, "relevance_score": .99}]}
+
+    def offline(path, payload=None):
+        assert path == "/api/v0/models"
+        raise OSError("embedding provider unavailable")
+
+    monkeypatch.setattr(worker, "http", classifier_http)
+    result = worker.rank(selected, offline)
+    assert result["status"] == "PARTIAL"
+    assert result["embedding"]["status"] == "UNAVAILABLE"
+    assert result["reranker"]["status"] == "AVAILABLE"
+    assert result["reranker"]["rank"] == [
+        {"knowledge_id": "paris", "knowledge_version": "v1", "score": .99, "score_kind": worker.CLASSIFIER_PROTOCOL},
+        {"knowledge_id": "banana", "knowledge_version": "v2", "score": .03, "score_kind": worker.CLASSIFIER_PROTOCOL},
+    ]
+    assert calls == ["/health", "/v1/rerank"]
+    assert selected["classifier"]["token"] not in json.dumps(result)
+
+
+def test_classifier_missing_does_not_fall_back_to_token_generation():
+    selected = request()
+    selected["classifier"] = {"unavailable": "CLASSIFIER_NOT_REGISTERED"}
+
+    def only_embedding(path, payload=None):
+        if path == "/api/v0/models":
+            return {"data": [{"id": worker.EMBED_MODEL, "state": "loaded"},
+                             {"id": worker.RERANK_MODEL, "state": "loaded"}]}
+        assert path == "/v1/embeddings"
+        return response()
+
+    result = worker.rank(selected, only_embedding)
+    assert result["status"] == "PARTIAL"
+    assert result["reranker"]["reason"] == "CLASSIFIER_NOT_REGISTERED"
+    assert result["reranker"]["rank"] == []
+
+
+@pytest.mark.parametrize("rows", [
+    [{"index": 0, "relevance_score": .1}],
+    [{"index": 0, "relevance_score": .1}, {"index": 0, "relevance_score": .9}],
+    [{"index": 0, "relevance_score": True}, {"index": 1, "relevance_score": .9}],
+    [{"index": 0, "relevance_score": float("nan")}, {"index": 1, "relevance_score": .9}],
+])
+def test_invalid_classifier_response_never_yields_a_rank(rows):
+    with pytest.raises(worker.Unavailable):
+        worker.classifier_rows({"model": worker.RERANK_MODEL, "results": rows}, request()["candidates"])
+
+
+def test_classifier_selection_never_accepts_an_endpoint():
+    with pytest.raises(ValueError):
+        worker.classifier_rank({"endpoint": "http://127.0.0.1"}, "q", [], time.monotonic())
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, "1"])

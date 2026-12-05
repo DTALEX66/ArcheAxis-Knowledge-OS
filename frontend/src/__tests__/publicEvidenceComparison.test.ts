@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { appendEvidenceComparisons, captureEvidenceComparisons, evidenceHash } from "../presentation/publicEvidenceComparison";
-import type { PublicResearchReceiptDto } from "../api/generated/core-contract";
+import { appendEvidenceComparisons, appendPublicResearchSelection, captureEvidenceComparisons, evidenceHash } from "../presentation/publicEvidenceComparison";
+import type { PublicResearchReceiptDto, PublicResearchSelectionDto } from "../api/generated/core-contract";
 import type { ResearchDocument } from "../api/generated/research-contract";
 
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
@@ -36,6 +36,68 @@ it("pins complete CRLF/Unicode snapshot bytes and retains both sources as author
  expect(next.relations.relations[0]).toMatchObject({kind:"supports",target:selection.reference});
  expect(appendEvidenceComparisons(next.research,next.relations,bindings)).toEqual(next);
  expect(bridge.call.mock.calls.map(c=>c[0])).toEqual(["public_research_materialize","source_original","anchor_create","anchor_resolve"]);
+});
+
+it.each(["add", "compare"] as const)("reuses both fixed references when %s is first, preserving the first rows and the author's notes", async (firstOperation) => {
+  const [binding] = await captureEvidenceComparisons(receipt, [choice], actor, async () => {});
+  const graph = { schema: "archeaxis.relations/v1" as const, relations: [{ id: "manual", kind: "related" as const, label: "Human relation", target: raw }] };
+  const first = firstOperation === "add"
+    ? { research: appendPublicResearchSelection(empty(), binding.selection, "first"), relations: graph }
+    : appendEvidenceComparisons(empty(), graph, [binding]);
+  first.research.materials[0].note = "My snapshot annotation";
+  first.research.materials[1].note = "My raw response annotation";
+  first.research.materials.reverse();
+  const before = structuredClone(first);
+
+  const result = firstOperation === "add"
+    ? appendEvidenceComparisons(first.research, first.relations, [binding])
+    : { research: appendPublicResearchSelection(first.research, binding.selection, "other"), relations: first.relations };
+
+  expect(first).toEqual(before);
+  expect(result.research.materials).toEqual([
+    before.research.materials[0],
+    { ...before.research.materials[1], citation: binding.citation },
+  ]);
+  expect(result.research.unresolved).toEqual([expect.objectContaining({
+    references: [binding.selection.reference, raw], text: expect.stringContaining("作者判断：支持"),
+  })]);
+  expect(result.relations.relations).toEqual([
+    graph.relations[0], expect.objectContaining({ kind: "supports", target: binding.selection.reference }),
+  ]);
+  expect(appendPublicResearchSelection(result.research, binding.selection, "another")).toBe(result.research);
+  expect(appendEvidenceComparisons(result.research, result.relations, [binding])).toEqual(result);
+});
+
+it("reuses a raw response across separate hits while retaining distinct snapshots, source revisions and authored citation ranges", async () => {
+  const [first] = await captureEvidenceComparisons(receipt, [choice], actor, async () => {});
+  const another: PublicResearchSelectionDto = {
+    ...first.selection,
+    hit_id: "https://openalex.org/W456",
+    reference: { ...first.selection.reference, source_id: "another_public" },
+  };
+  const revised: PublicResearchSelectionDto = {
+    ...first.selection, reference: { ...first.selection.reference, sha256: "b".repeat(64) },
+  };
+  const secondRange = {
+    ...first, id: "second_range", stance: "opposes" as const,
+    citation: { ...first.citation, anchor_id: "second_anchor", anchor_position_sha256: "e".repeat(64), quote: "原文😀", quote_sha256: await evidenceHash(new TextEncoder().encode("原文😀")) },
+  };
+  const anotherHit = { ...first, id: "another_hit", hit: { ...first.hit, id: another.hit_id }, selection: another };
+  let research = appendPublicResearchSelection(empty(), first.selection, "first");
+  research = appendPublicResearchSelection(research, another, "another");
+  research = appendPublicResearchSelection(research, revised, "revised");
+
+  const result = appendEvidenceComparisons(research, undefined, [first, anotherHit, secondRange]);
+  expect(result.research.materials.map(row => [row.reference, row.citation])).toEqual([
+    [first.selection.reference, first.citation], [raw, undefined], [another.reference, first.citation],
+    [revised.reference, undefined], [first.selection.reference, secondRange.citation],
+  ]);
+  expect(result.research.unresolved.map(row => row.references)).toEqual([
+    [first.selection.reference, raw], [another.reference, raw], [first.selection.reference, raw],
+  ]);
+  expect(result.relations.relations.map(row => [row.kind, row.target])).toEqual([
+    ["supports", first.selection.reference], ["supports", another.reference], ["contradicts", first.selection.reference],
+  ]);
 });
 
 it("binds a fallback hit to its exact Crossref raw response while retaining the failed OpenAlex source",async()=>{

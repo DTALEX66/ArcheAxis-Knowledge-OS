@@ -25,7 +25,7 @@ def _varint(data, offset):
 
 
 def _fields(data):
-    """Yield the scalar and length-delimited fields in Anki's two envelope messages."""
+    """Yield the scalar and length-delimited fields used in Anki protobufs."""
     offset = 0
     while offset < len(data):
         key, offset = _varint(data, offset)
@@ -47,6 +47,22 @@ def _fields(data):
             value = data[offset:end]
             offset = end
         yield tag, value
+
+
+def card_formats(config):
+    """Notetype.Template.Config text fields from Anki's notetypes.proto."""
+    names = {1: "qfmt", 2: "afmt", 3: "bqfmt", 4: "bafmt"}
+    result = dict.fromkeys(names.values(), "")
+    for tag, value in _fields(config):
+        if tag in names and isinstance(value, bytes):
+            result[names[tag]] = value.decode("utf-8")
+    return result
+
+
+def model_styling(config):
+    """Notetype.Config.kind and css have protobuf defaults of zero and empty text."""
+    fields = dict(_fields(config))
+    return {"kind": fields.get(1, 0), "css": fields.get(3, b"").decode("utf-8")}
 
 
 def zstd_module():

@@ -728,8 +728,17 @@ paths:
         schema: {type: string}
     get:
       operationId: exportCanonicalDocument
-      description: "Query format=markdown or obsidian; unknown query fields rejected. Text projection and manifest preserve structured content with explicit loss; external app acceptance is separate."
+      description: "Text projection and manifest preserve structured content with explicit loss. Canvas may also return its direct pinned file dependencies at their declared paths. The manifest lists included files and individual omissions."
       x-contract-status: implemented-source-slice-not-owner-acceptance
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema: {type: string, enum: [markdown, obsidian, canvas]}
+        - name: include_bound_files
+          in: query
+          description: Include available version-pinned Canvas file nodes. Applies to Canvas exports of saved Canvas sources.
+          schema: {type: boolean, default: false}
       responses:
         "200":
           description: Canonical response
@@ -900,6 +909,30 @@ paths:
         "201":
           description: Anchor created
   /api/v1/knowledge-items:
+    get:
+      operationId: listKnowledgeLedger
+      x-allowed-actor: human
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            maxLength: 1024
+      responses:
+        "200":
+          description: Up to 50 fixed knowledge-version summaries, the next cursor and snapshot count
+          content:
+            application/json:
+              schema:
+                $ref: "./knowledge-ledger.schema.json"
+        "400":
+          description: Invalid cursor
+        "403":
+          description: Human principal required
+        "409":
+          description: Cursor belongs to a different or restored workspace, or its boundary is stale
+        "503":
+          description: Knowledge ledger unavailable
     post:
       operationId: createKnowledge
       parameters:

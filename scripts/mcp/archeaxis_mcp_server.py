@@ -83,7 +83,7 @@ def _require_sdk():
     return Server, stdio_server, Tool, TextContent, CallToolResult
 
 
-def build_server(port, sdk):
+def build_server(port, sdk, *, read_only: bool = False):
     """Wire the surface to the low-level MCP server. Kept separate so it can be imported."""
     Server, _, Tool, TextContent, CallToolResult = sdk
     server = Server("archeaxis")
@@ -93,10 +93,13 @@ def build_server(port, sdk):
 
     @server.list_tools()
     async def list_tools() -> list:
-        return [Tool(**spec) for spec in mcp_surface.tool_specs()]
+        return [Tool(**spec) for spec in mcp_surface.tool_specs()
+                if not read_only or spec["name"] != mcp_surface.RECORD_TASK]
 
     @server.call_tool()
     async def call_tool(name: str, arguments: dict[str, Any] | None):
+        if read_only and name == mcp_surface.RECORD_TASK:
+            return _result("Machine task receipts require explicit enablement at startup.", is_error=True)
         try:
             outcome = mcp_surface.dispatch(name, arguments, port)
         except mcp_surface.ToolError as refusal:
@@ -117,6 +120,19 @@ def _as_text(payload: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
 
 
+def serve_stdio(port, sdk, *, read_only: bool = False) -> None:
+    import anyio
+
+    _, stdio_server, _, _, _ = sdk
+    server = build_server(port, sdk, read_only=read_only)
+
+    async def serve() -> None:
+        async with stdio_server() as (read_stream, write_stream):
+            await server.run(read_stream, write_stream, server.create_initialization_options())
+
+    anyio.run(serve)
+
+
 def main() -> int:
     import os
 
@@ -128,17 +144,7 @@ def main() -> int:
         print("ARCHEAXIS_CORE_BASE is not set: this server has no Core to talk to", file=sys.stderr)
         return 2
     token = os.environ.get("ARCHEAXIS_CORE_TOKEN") or None
-
-    Server, stdio_server, _, _, _ = sdk
-    server = build_server(CoreHttpPort(base, token), sdk)
-
-    async def serve() -> None:
-        async with stdio_server() as (read_stream, write_stream):
-            await server.run(read_stream, write_stream, server.create_initialization_options())
-
-    import anyio
-
-    anyio.run(serve)
+    serve_stdio(CoreHttpPort(base, token), sdk)
     return 0
 
 

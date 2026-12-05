@@ -205,3 +205,27 @@ decisions:
     old_claim: 'The local audit and intake produce analysis and registry updates only; no production consumer implementation is started in that audit phase'
     replacement: 'Owner subsequently requests execution, with unified in-repository archival first. Freeze source, audit deliverables, inherited receipts and pre-implementation changes locally, then implement the first bounded teaching consumer slice using existing React/Tauri, generated contracts and Rust Core writer. Audit T0-T7 remains a mapped implementation reference under existing INT/UF/CL/J/X, not a competing queue; no blanket acceptance of all candidates or visual proposals follows.'
     reason: 'Owner explicitly said 开始执行，先统一归档到项目里 after receiving the comprehensive audit. Source and selection are preserved in workspace/intake/20261112-local-audit/README.md and decision section thirty. Product identity V2.3, loop V3, SUP-034 full capability integration and inherited evidence remain intact; no automatic remote delivery, release, Green replacement, real-data overwrite, dependency upgrade or global model change follows.'
+  - id: SUP-036
+    status: effective
+    supersedes: 'Earlier overlays allowing changes to the existing production interface layout, visual design, navigation or interactions'
+    old_claim: 'Existing production interface design may change through the earlier UI implementation overlays.'
+    replacement: 'Freeze the existing interface. Use AionUi, DeepTutor and OpenMAIC as references in separate future design work. Continue all required V3 journeys on the product and verify the frozen interface as an actual consumer.'
+    reason: 'Owner updated the active goal on 2026-11-27 to finish the entire closed loop, freeze the existing interface and reference the three named projects. See decision section thirty-one and the active execution pointer.'
+  - id: SUP-037
+    status: effective
+    supersedes: 'SUP-036 where it reserves the production launch surface for the frozen interface or limits the fusion to a separate design preview'
+    old_claim: 'Production opens the frozen layout while the three-reference fusion is displayed only as a standalone prototype.'
+    replacement: 'Use the AionUi, DeepTutor and OpenMAIC fusion as the normal React/Tauri interface. Retain the frozen Git baseline and its qualification history as historical evidence. Default to unified dark with a unified white option. Keep the V3 journeys, stable page IDs and existing Core object, version and permission contracts.'
+    reason: 'Owner explicitly says to integrate the features and layouts of all three named references and stop showing the old interface. See decision section thirty-two and workspace/intake/20261128-fusion-workspace/README.md.'
+  - id: SUP-038
+    status: effective
+    supersedes: 'The earlier inventory-based selection of two repository PNGs as the current title-bar brand for the SUP-037 fusion workbench'
+    old_claim: 'The existing black and white repository PNGs are the current Owner logo for the official desktop title bar.'
+    replacement: 'Use the complete horizontal SVG from the Owner-designated vector-logo directory in the official fusion title bar. Both themes render the same byte-preserved asset in monochrome. The naming contract binds the asset identity.'
+    reason: 'Owner said the directory 矢量LOGO contains the latest logo and identified the prior logo as outdated. See decision section thirty-three and the current naming contract.'
+  - id: SUP-039
+    status: effective
+    supersedes: 'The execution interpretation that AXW-UI-804 mixed-display topology is a local first-release J6 gate'
+    old_claim: 'The local first release requires an active mixed-DPI dual-monitor Windows session to qualify application window resizing.'
+    replacement: 'Qualify the same layout in an ordinary non-maximized window and a 1920x1080 full-screen window, with adaptive resizing between them and overall scaling when space is insufficient. Treat the legacy display combinations as compatibility reference. Follow J6 for performance, keyboard and accessibility evidence.'
+    reason: 'Owner clarified on 2026-11-30 that the original request was application window resizing and did not request dual-display development. See current decision section thirty-four and the original wording in native_window_policy.'

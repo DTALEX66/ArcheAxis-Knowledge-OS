@@ -22,11 +22,18 @@ impl Fixture {
         Self::at("notes/start.md", text, paths)
     }
     fn at(source_path: &str, text: &str, paths: &[(&str, &str)]) -> Self {
+        let files: Vec<_> = paths
+            .iter()
+            .map(|(path, text)| (*path, text.as_bytes()))
+            .collect();
+        Self::at_bytes(source_path, text.as_bytes(), &files)
+    }
+    fn at_bytes(source_path: &str, bytes: &[u8], paths: &[(&str, &[u8])]) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("workspace.sqlite");
         let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
         let (workspace_id, restore_epoch) = batches::identity(&conn).unwrap();
-        let files: Vec<_> = std::iter::once((source_path, text))
+        let files: Vec<_> = std::iter::once((source_path, bytes))
             .chain(paths.iter().copied())
             .collect();
         batches::register(
@@ -53,13 +60,13 @@ impl Fixture {
         let mut docs = Vec::new();
         let mut targets = Vec::new();
         let mut source_ids = Vec::new();
-        for (i, (path, text)) in files.iter().enumerate() {
-            let (id, sha) =
-                match source::import_source(&mut conn, text.as_bytes(), path, None).unwrap() {
-                    ImportOutcome::Imported { source_id, sha256 }
-                    | ImportOutcome::Duplicate { source_id, sha256 } => (source_id, sha256),
-                };
+        for (i, (path, bytes)) in files.iter().enumerate() {
+            let (id, sha) = match source::import_source(&mut conn, bytes, path, None).unwrap() {
+                ImportOutcome::Imported { source_id, sha256 }
+                | ImportOutcome::Duplicate { source_id, sha256 } => (source_id, sha256),
+            };
             conn.execute("UPDATE ingest_batch_members SET source_id=?1,source_revision=?2 WHERE batch_id='batch' AND ordinal=?3",params![id,sha,i as i64]).unwrap();
+            let text = String::from_utf8_lossy(bytes);
             let doc=document::create_optional(&mut conn,Some(&id),Some(&sha),path,json!({"type":"doc","attrs":{"unrelated":{"keep":true}},"content":[{"type":"paragraph","content":[{"type":"text","text":text}]}]})).unwrap();
             if i > 0 {
                 targets.push(Target {
@@ -87,6 +94,7 @@ impl Fixture {
             content_sha256: original["content_sha256"].as_str().unwrap().into(),
             targets,
             fragment_bindings: vec![],
+            vault_pull: None,
         };
         Self {
             _dir: dir,
@@ -967,4 +975,344 @@ fn unknown_embed_presentation_is_rejected_by_normal_save() {
         document::read(&f.conn, &f.request.document_id, None).unwrap(),
         saved
     );
+}
+
+#[test]
+fn canvas_file_nodes_bind_exact_members_keep_versions_and_export_the_declarations() {
+    let files = [
+        "notes/atomic.md",
+        "notes/atomic.md",
+        "notes/ghost.md",
+        "atomic.md",
+        "notes/CASE.md",
+        "notes/ATOMIC.md",
+    ];
+    let mut nodes: Vec<_> = files
+        .iter()
+        .enumerate()
+        .map(|(i, file)| {
+            json!({
+                "id": format!("n{i}"), "type":"file","file":file,"x":0,"y":0,"width":10,"height":10
+            })
+        })
+        .collect();
+    nodes[1]["subpath"] = json!("#Section");
+    let canvas = json!({"nodes":nodes, "edges":[], "extra":"preserve"});
+    let mut f = Fixture::at(
+        "boards/example.canvas",
+        &canvas.to_string(),
+        &[
+            ("notes/atomic.md", "original note"),
+            ("notes/case.md", "lowercase"),
+            ("notes/CASE.md", "uppercase"),
+        ],
+    );
+    let editor = json!({"type":"doc","content":[]});
+    let saved = document::save(&mut f.conn, &f.request.document_id, 1, editor).unwrap();
+    f.request.expected_version = 2;
+    f.request.content_sha256 = saved["content_sha256"].as_str().unwrap().into();
+    let target = f.request.targets[0].document.clone().unwrap();
+    document::save(
+        &mut f.conn,
+        &target.document_id,
+        1,
+        json!({"type":"doc","content":[]}),
+    )
+    .unwrap();
+    let receipt = f.apply().unwrap();
+    assert_eq!(receipt["input_kind"], "immutable_original_canvas");
+    assert_eq!(receipt["added_relations"], 1);
+    let reports = receipt["links"].as_array().unwrap();
+    assert_eq!(reports[0]["canvas_node_id"], "n0");
+    assert_eq!(reports[0]["syntax"], "canvas_file");
+    assert_eq!(reports[0]["status"], "resolved_reference");
+    assert_eq!(reports[1]["reason"], "fragment_resolution_not_supported");
+    assert_eq!(reports[2]["reason"], "missing_target");
+    assert_eq!(reports[3]["reason"], "missing_target");
+    assert_eq!(reports[4]["reason"], "ambiguous_target");
+    assert_eq!(reports[5]["reason"], "missing_target");
+    let saved = &receipt["document"];
+    let relation = &saved["editor_json"]["attrs"]["archeaxis_relations"]["relations"][0];
+    assert_eq!(relation["id"], reports[0]["relation_id"]);
+    assert_eq!(relation["target"]["document_id"], target.document_id);
+    assert_eq!(relation["target"]["version"], 1);
+    f.conn = init_workspace(f.path.to_str().unwrap()).unwrap();
+    f.request.expected_version = saved["version"].as_i64().unwrap();
+    f.request.content_sha256 = saved["content_sha256"].as_str().unwrap().into();
+    let repeated = f.apply().unwrap();
+    assert_eq!(repeated["added_relations"], 0);
+    assert_eq!(repeated["document"], *saved);
+    let export = archeaxis_domain::canvas_export::export(&f.conn, saved).unwrap();
+    let file = export["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["path"] == "document.canvas")
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(file["content"].as_str().unwrap()).unwrap(),
+        canvas
+    );
+}
+
+#[test]
+fn authored_canvas_attachment_and_manual_fragments_reopen_with_fixed_targets() {
+    const ORIGINAL_CANVAS: &str =
+        include_str!("../../archeaxis-archive/tests/fixtures/obsidian-vault/vault.canvas");
+    const NOTE: &str =
+        include_str!("../../archeaxis-archive/tests/fixtures/obsidian-vault/notes/atomic.md");
+    const DIAGRAM: &[u8] = include_bytes!(
+        "../../archeaxis-archive/tests/fixtures/obsidian-vault/attachments/diagram.png"
+    );
+
+    let mut canvas: Value = serde_json::from_str(ORIGINAL_CANVAS).unwrap();
+    let nodes = canvas["nodes"].as_array_mut().unwrap();
+    for (id, subpath) in [
+        ("n-heading", "#Why this matters"),
+        ("n-block", "#^why-block"),
+        ("n-unsupported", "#Why this matters#Other"),
+        ("n-missing", "#Missing"),
+    ] {
+        let mut node = nodes[1].clone();
+        node["id"] = json!(id);
+        node["subpath"] = json!(subpath);
+        nodes.push(node);
+    }
+    let mut attachment_subpath = nodes[2].clone();
+    attachment_subpath["id"] = json!("n-attachment-subpath");
+    attachment_subpath["subpath"] = json!("#No such section");
+    nodes.push(attachment_subpath);
+    // The bounded Markdown resolver supports a plain ATX heading and block ID.
+    let note = NOTE.split("- [ ]").next().unwrap();
+    let original = canvas.to_string();
+    let mut f = Fixture::at_bytes(
+        "vault.canvas",
+        original.as_bytes(),
+        &[
+            ("notes/atomic.md", note.as_bytes()),
+            ("attachments/diagram.png", DIAGRAM),
+        ],
+    );
+    let text = canvas["nodes"][3]["text"].as_str().unwrap();
+    let canvas_editor = json!({"type":"doc","content":[
+        {"type":"paragraph","attrs":{"canvas_node_id":"n-text"},"content":[{"type":"text","text":text}]}
+    ]});
+    let canvas_saved =
+        document::save(&mut f.conn, &f.request.document_id, 1, canvas_editor).unwrap();
+    f.request.expected_version = 2;
+    f.request.content_sha256 = canvas_saved["content_sha256"].as_str().unwrap().into();
+    f.request.targets[1].document = None;
+    let target = f.request.targets[0].document.clone().unwrap();
+    let note_editor = json!({"type":"doc","content":[
+        {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Why this matters"}]},
+        {"type":"paragraph","content":[{"type":"text","text":"One idea per note, linked."}]}
+    ]});
+    let fixed = document::save(&mut f.conn, &target.document_id, 1, note_editor).unwrap();
+    let fixed_binding = f.request.targets[0].document.as_mut().unwrap();
+    fixed_binding.version = 2;
+    fixed_binding.content_sha256 = fixed["content_sha256"].as_str().unwrap().into();
+    document::save(
+        &mut f.conn,
+        &target.document_id,
+        2,
+        json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"New text"}]}]}),
+    )
+    .unwrap();
+
+    let report = f.apply().unwrap();
+    assert_eq!(report["added_relations"], 2);
+    assert_eq!(report["links"][3]["fragment"], "Why this matters");
+    assert_eq!(report["links"][4]["fragment"], "why-block");
+    assert_eq!(report["links"][4]["fragment_is_block"], true);
+    assert!(report["links"][5]["fragment"].is_null());
+    assert!(report["links"][7]["fragment"].is_null());
+    for i in 3..=7 {
+        assert_eq!(
+            report["links"][i]["reason"],
+            "fragment_resolution_not_supported"
+        );
+    }
+
+    f.request.expected_version = report["document"]["version"].as_i64().unwrap();
+    f.request.content_sha256 = report["document"]["content_sha256"]
+        .as_str()
+        .unwrap()
+        .into();
+    f.request.fragment_bindings = [(3, "Why this matters", false), (4, "why-block", true)]
+        .into_iter()
+        .enumerate()
+        .map(
+            |(index, (link_ordinal, fragment, fragment_is_block))| links::FragmentBinding {
+                link_ordinal,
+                target_ordinal: 1,
+                fragment: fragment.into(),
+                fragment_is_block,
+                block_id: fixed["blocks"][index]["block_id"].as_str().unwrap().into(),
+            },
+        )
+        .collect();
+    let mut missing = f.request.fragment_bindings[0].clone();
+    missing.link_ordinal = 6;
+    missing.fragment = "Missing".into();
+    f.request.fragment_bindings.push(missing);
+    assert!(matches!(f.apply(), Err(links::Error::Invalid(_))));
+    assert_eq!(
+        document::read(&f.conn, &f.request.document_id, None).unwrap(),
+        report["document"]
+    );
+    f.request.fragment_bindings.pop();
+    let bound = f.apply().unwrap();
+    assert_eq!(bound["added_relations"], 2);
+    for i in [1, 2] {
+        assert_eq!(
+            bound["links"][i]["relation_id"],
+            report["links"][i]["relation_id"]
+        );
+    }
+
+    f.conn = init_workspace(f.path.to_str().unwrap()).unwrap();
+    let saved = document::read(&f.conn, &f.request.document_id, None).unwrap();
+    assert_eq!(saved, bound["document"]);
+    let relations = &saved["editor_json"]["attrs"]["archeaxis_relations"]["relations"];
+    let asset = &f.request.targets[1];
+    assert_eq!(
+        relations[1]["target"],
+        json!({
+            "kind":"source", "source_id":asset.source_id, "sha256":asset.source_revision
+        })
+    );
+    assert_eq!(
+        archeaxis_store_sqlite::raw_objects::read_bounded(
+            &f.conn,
+            &asset.source_revision,
+            DIAGRAM.len()
+        )
+        .unwrap(),
+        DIAGRAM
+    );
+    for (i, binding) in f.request.fragment_bindings.iter().enumerate() {
+        let target_ref = &relations[i + 2]["target"];
+        assert_eq!(
+            target_ref,
+            &json!({
+                "kind":"document", "document_id":target.document_id, "version":2, "block_id":binding.block_id
+            })
+        );
+        archeaxis_domain::object_reference::resolve(
+            &f.conn,
+            &serde_json::from_value(target_ref.clone()).unwrap(),
+        )
+        .unwrap();
+    }
+    let export = archeaxis_domain::canvas_export::export(&f.conn, &saved).unwrap();
+    let file = export["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|file| file["path"] == "document.canvas")
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(file["content"].as_str().unwrap()).unwrap(),
+        canvas
+    );
+}
+
+#[test]
+fn canvas_bundle_materializes_only_exact_bound_notes_and_cas_files() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let nodes: Vec<Value> = [
+        ("whole", "notes/中文.md", None),
+        ("heading", "notes/中文.md", Some("#First")),
+        ("missing", "notes/ghost.md", None),
+        ("unsafe", "../outside.png", None),
+        ("binary", "assets/diagram.png", None),
+    ]
+    .into_iter()
+    .map(|(id, path, subpath)| {
+        let mut node =
+            json!({"id":id,"type":"file","file":path,"x":0,"y":0,"width":10,"height":10});
+        if let Some(subpath) = subpath {
+            node["subpath"] = json!(subpath);
+        }
+        node
+    })
+    .collect();
+    let canvas = json!({"nodes":nodes,"edges":[]});
+    let note = b"\xef\xbb\xbf## First\r\n\r\nOriginal body.\r\n";
+    let binary = b"image\x00\xff";
+    let mut f = Fixture::at_bytes(
+        "boards/original.canvas",
+        canvas.to_string().as_bytes(),
+        &[("notes/中文.md", note), ("assets/diagram.png", binary)],
+    );
+    let saved = document::save(
+        &mut f.conn,
+        &f.request.document_id,
+        1,
+        json!({"type":"doc","content":[]}),
+    )
+    .unwrap();
+    f.request.expected_version = 2;
+    f.request.content_sha256 = saved["content_sha256"].as_str().unwrap().into();
+    f.request.targets[1].document = None;
+    let note_id = f.request.targets[0]
+        .document
+        .as_ref()
+        .unwrap()
+        .document_id
+        .clone();
+    let current = document::save(
+        &mut f.conn,
+        &note_id,
+        1,
+        json!({"type":"doc","content":[
+            {"type":"paragraph","content":[{"type":"text","text":"Newer text must stay out"}]}
+        ]}),
+    )
+    .unwrap();
+    assert_eq!(current["version"], 2);
+    let saved = f.apply().unwrap()["document"].clone();
+    let preview = archeaxis_domain::canvas_export::export(&f.conn, &saved).unwrap();
+    assert!(preview.get("resources").is_none());
+    let bundled =
+        archeaxis_domain::canvas_export::export_with_bound_files(&f.conn, &saved).unwrap();
+    assert_eq!(bundled["files"][0], preview["files"][0]);
+    let manifest: Value =
+        serde_json::from_str(bundled["files"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(manifest["document"], saved);
+    let files: std::collections::BTreeMap<_, _> = bundled["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| {
+            (
+                file["path"].as_str().unwrap(),
+                STANDARD
+                    .decode(file["content_base64"].as_str().unwrap())
+                    .unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(files.len(), 2);
+    assert_eq!(files["notes/中文.md"], note);
+    assert_eq!(files["assets/diagram.png"], binary);
+    use sha2::{Digest, Sha256};
+    for dependency in manifest["bound_dependencies"].as_array().unwrap() {
+        let data = &files[dependency["path"].as_str().unwrap()];
+        assert_eq!(dependency["byte_length"], data.len());
+        assert_eq!(dependency["sha256"], format!("{:x}", Sha256::digest(data)));
+    }
+    let omissions = manifest["dependency_omissions"].as_array().unwrap();
+    assert_eq!(omissions.len(), 3);
+    for (id, reason) in [
+        ("heading", "pinned_relation_unavailable"),
+        ("missing", "pinned_relation_unavailable"),
+        ("unsafe", "unsafe_or_conflicting_path"),
+    ] {
+        assert!(
+            omissions
+                .iter()
+                .any(|item| item["node_id"] == id && item["reason"] == reason)
+        );
+    }
 }

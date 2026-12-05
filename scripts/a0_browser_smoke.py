@@ -6,6 +6,7 @@ installed WebView2 host, physical IME, or Owner acceptance, which stay separate 
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -14,15 +15,19 @@ import socket
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager
+from functools import partial
 from hashlib import sha256
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
 from statistics import median
+from threading import Thread
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-from playwright.sync_api import Route, sync_playwright
 from PIL import Image
+from playwright.sync_api import Route, sync_playwright
 
 if __package__:
     from .browser_color import composite
@@ -86,34 +91,19 @@ DESKTOP_MATRIX: tuple[tuple[str, int, int, float], ...] = (
     ("1920x1080@150", 1280, 720, 1.5),
     ("1920x1080@200", 960, 540, 2.0),
 )
-AAOS_THEME_IDS = ("blueprint", "blueprint-light", "black", "white", "cosmic")
-BRAND_THEME_ASSETS = {"blueprint":"cosmic", "blueprint-light":"white", "black":"black", "white":"white", "cosmic":"cosmic"}
-
-# The landmark bands the non-stacking check must find, declared per surface instead of discovered
-# from whatever the page happened to mount: an overlap check over a silently-shrinking landmark set
-# still "passes", so an absent band is a finding rather than a skipped pair. `templates` belongs to
-# the canonical library surface, and `SpaceView` mounts the canonical spaces only when
-# `window.__TAURI__` exists - so the browser-fallback sweep must not be required to find it, and the
-# host sweep must not be allowed to stop looking for it either.
-CHROME_BANDS: dict[str, str] = {
-    "application_menu": ".stitch-workspace-menu",
-    "application_dock": ".stitch-workspace-dock",
-    "top_navigation": ".stitch-window-toolbar",
-    "status": ".stitch-window-tools",
-    "rail": ".space-rail",
-    "context": ".context-subnav",
+AAOS_THEME_IDS = ("black", "white")
+CHROME_BANDS = {
+    "header": ".fusion-header",
+    "rail": ".fusion-rail",
     "center": ".app-center",
     "dock": ".activity-dock",
 }
-LIBRARY_BANDS: dict[str, str] = {**CHROME_BANDS, "templates": "details.template-launcher"}
-# The 学科模板 workspace is the widest component on this product entry, so it is measured at every
-# narrow size the window will actually render down to its declared 640x480 floor.
-LIBRARY_GEOMETRY_VIEWPORTS = ("900x800@100", "840x800@100", "760x800@100", "640x800@100", "640x480@100")
 
 
-def compact_chrome(viewport: tuple[str, int, int, float]) -> bool:
-    """CSS-space policy; DPR alone does not select a different layout."""
-    return viewport[1] <= 1100 or viewport[2] <= 760
+def chrome_bands(page):
+    trigger = page.get_by_role("button", name="全部页面，打开产品导航", exact=True)
+    assert trigger.is_visible(), "missing fusion navigation trigger"
+    return dict(CHROME_BANDS)
 
 
 def console_dimensions(page) -> tuple[float, float]:
@@ -125,11 +115,6 @@ def console_dimensions(page) -> tuple[float, float]:
     return box["width"], box["height"]
 
 
-def console_viewport(page) -> tuple[str, float, float, float]:
-    width, height = console_dimensions(page)
-    return "console", width, height, 1
-
-
 def pause_first_use_guide(page) -> None:
     """Enter a fresh workspace through the visible pause action, without faking progress.
 
@@ -137,10 +122,17 @@ def pause_first_use_guide(page) -> None:
     queries. Every new browser context starts with that real user interaction before
     measuring its business surface; pausing does not mark any guide step complete.
     """
+    opened_by_user = False
     guide = page.get_by_role("dialog", name="首次使用引导", exact=True)
+    if page.locator("[data-fusion-workspace]").count() and not guide.is_visible():
+        # The fusion workspace offers onboarding on demand.
+        page.get_by_role("button", name="使用引导", exact=True).click()
+        opened_by_user = True
     guide.wait_for(state="visible")
     guide.get_by_role("button", name="暂时跳过，暂停并关闭首次使用引导", exact=True).click()
     guide.wait_for(state="hidden")
+    if opened_by_user:
+        page.wait_for_function("document.activeElement?.matches('[data-fusion-help]')")
 
 
 def check_menu_text(menu) -> dict[str, object]:
@@ -196,75 +188,75 @@ def check_settings_menu(page) -> list[dict[str, object]]:
 
 
 def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
-    """Qualify Stitch's committed SVG slot; the legacy status PNG is hidden evidence only.
-
-    d4f72bf1 replaced the former .top-nav-logo square with a 16px-high menu SVG.
-    Its viewBox supplies the intrinsic ratio; decoded dimensions alone cannot prove paint.
-    """
-    asset_theme = BRAND_THEME_ASSETS[theme]
-    expected = png_size(BRAND_ASSET_DIR / f"aaos-brand-mark-{asset_theme}.png")
-    svg = BRAND_ASSET_DIR / "brand" / "aaos-mark-light.svg"
+    """Read served artwork bytes, intrinsic ratio and painted contrast in the title bar."""
+    svg = BRAND_ASSET_DIR / "brand" / "AAOS-2.svg"
     viewbox = [float(value) for value in ET.fromstring(svg.read_bytes()).attrib['viewBox'].split()]
-    assert len(viewbox) == 4 and min(viewbox[2:]) > 0, (svg, viewbox)
-    aspect = viewbox[2] / viewbox[3]
-    result = {}
-    for key, selector in (("top_mark", ".stitch-brand-logo"), ("status_mark", ".status-bar-brand img")):
-        node = page.locator(selector)
-        assert node.count() == 1, (selector, node.count())
-        mark = node.evaluate("""img => {
-          const r=img.getBoundingClientRect(), style=getComputedStyle(img);
-          return {src:img.getAttribute('src'),decoded:[img.naturalWidth,img.naturalHeight],
-            complete:img.complete,visible:img.checkVisibility(),box:[+r.width.toFixed(1),+r.height.toFixed(1)],
-            objectFit:style.objectFit,glow:style.filter,
-            token:getComputedStyle(document.documentElement).getPropertyValue('--ax-brand-glow').trim()};
-        }""")
-        if key == 'top_mark':
-            assert mark['complete'] and min(mark['decoded']) > 0, (selector, theme, mark)
-            assert (mark['src'] or '').endswith('/brand/aaos-mark-light.svg'), mark
-            assert mark['visible'] and mark['box'][1] == 16, (viewport, mark)
-            assert abs(mark['box'][0] - 16 * aspect) <= 1, (viewport, mark, viewbox)
-            assert abs(mark['decoded'][0] / mark['decoded'][1] - aspect) <= .02, mark
-            assert mark['objectFit'] == 'contain', mark
-            target = visible_control_box(page.locator('.stitch-brand'))
-            assert target['reachable'] and target['width'] >= 24 and target['height'] >= 24, target
-            mark['target'] = target
-            # A valid, decoded SVG may still be empty/clipped or disappear on a theme.
-            # Compare its opaque stroke pixels with its transparent local backdrop in
-            # the actual screenshot, rather than treating the hidden PNG as proof.
-            raster = node.evaluate("""img => {
-              const r=img.getBoundingClientRect(), canvas=document.createElement('canvas');
-              const clip={x:Math.floor(r.x),y:Math.floor(r.y),
-                width:Math.ceil(r.right)-Math.floor(r.x),height:Math.ceil(r.bottom)-Math.floor(r.y)};
-              canvas.width=clip.width;canvas.height=clip.height;
-              const ctx=canvas.getContext('2d');ctx.drawImage(img,r.x-clip.x,r.y-clip.y,r.width,r.height);
-              return {clip,alpha:[...ctx.getImageData(0,0,canvas.width,canvas.height).data].filter((_,i)=>i%4===3)};
-            }""")
-            alpha = raster['alpha']
-            painted = Image.open(BytesIO(page.screenshot(clip=raster['clip'], scale='css'))).convert('RGB')
-            pixel_at = painted.load()
-            pixels = [pixel_at[x, y] for y in range(painted.height) for x in range(painted.width)]
-            assert len(pixels) == len(alpha), (painted.size, len(alpha))
-            def luminance(rgb):
-                values = [v / 255 for v in rgb]
-                linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in values]
-                return sum(v * weight for v, weight in zip(linear, (.2126, .7152, .0722)))
-            ink = [luminance(pixel) for pixel, opacity in zip(pixels, alpha) if opacity >= 200]
-            backdrop = [luminance(pixel) for pixel, opacity in zip(pixels, alpha) if opacity == 0]
-            assert ink and backdrop, ('SVG has no opaque paint or local backdrop', mark)
-            levels = sorted((median(ink), median(backdrop)))
-            mark['paint_contrast'] = (levels[1] + .05) / (levels[0] + .05)
-            mark['intrinsic_viewbox'] = viewbox
-            assert mark['paint_contrast'] >= 3, (theme, viewport, mark)
-        else:
-            assert mark['complete'] and tuple(mark['decoded']) == expected, (selector, theme, mark, expected)
-            assert asset_theme in (mark['src'] or ''), (selector, theme, mark)
-            assert not mark['visible'] and mark['box'] == [0, 0], (viewport, mark)
-        assert mark['token'], mark
-        result[key] = mark
-    return result
+    node = page.locator(".fusion-brand img")
+    assert node.count() == 1 and node.is_visible(), viewport
+    mark = node.evaluate("""async img => {
+        await img.decode();
+        const bytes = await (await fetch(img.currentSrc)).arrayBuffer();
+        const hash = await crypto.subtle.digest("SHA-256", bytes);
+        const rect = img.getBoundingClientRect();
+        return {sha256:Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,"0")).join(""),
+          box:[rect.width,rect.height], decoded:[img.naturalWidth,img.naturalHeight]};
+    }""")
+    assert mark['sha256'] == sha256(svg.read_bytes()).hexdigest(), mark
+    assert abs(mark["box"][0] - 148) <= 1, mark
+    assert min(mark['box']) >= 24 and abs(mark['box'][0]/mark['box'][1] - viewbox[2]/viewbox[3]) < .03, mark
+    raster = node.evaluate("""img => {
+      const r=img.getBoundingClientRect(), canvas=document.createElement('canvas');
+      const clip={x:Math.floor(r.x),y:Math.floor(r.y),
+        width:Math.ceil(r.right)-Math.floor(r.x),height:Math.ceil(r.bottom)-Math.floor(r.y)};
+      canvas.width=clip.width;canvas.height=clip.height;
+      const ctx=canvas.getContext('2d');ctx.drawImage(img,r.x-clip.x,r.y-clip.y,r.width,r.height);
+      return {clip,alpha:[...ctx.getImageData(0,0,canvas.width,canvas.height).data].filter((_,i)=>i%4===3)};
+    }""")
+    alpha = raster['alpha']
+    painted = Image.open(BytesIO(page.screenshot(clip=raster['clip'], scale='css'))).convert('RGB')
+    pixel_at = painted.load()
+    pixels = [pixel_at[x, y] for y in range(painted.height) for x in range(painted.width)]
+    assert len(pixels) == len(alpha), (painted.size, len(alpha))
+    def luminance(rgb):
+        values = [v / 255 for v in rgb]
+        linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in values]
+        return sum(v * weight for v, weight in zip(linear, (.2126, .7152, .0722), strict=True))
+    ink = [luminance(pixel) for pixel, opacity in zip(pixels, alpha, strict=True) if opacity >= 200]
+    backdrop = [luminance(pixel) for pixel, opacity in zip(pixels, alpha, strict=True) if opacity == 0]
+    assert ink and backdrop, ('SVG has no opaque paint or local backdrop', mark)
+    levels = sorted((median(ink), median(backdrop)))
+    mark['paint_contrast'] = (levels[1] + .05) / (levels[0] + .05)
+    mark['intrinsic_viewbox'] = viewbox
+    assert mark['paint_contrast'] >= 3, (theme, viewport, mark)
+    return {"top_mark": mark}
 
 
 def navigate_ui_page(page, page_id: str) -> None:
+    assert re.fullmatch(r"\d{2}", page_id), page_id
+    fusion = page.locator('[data-fusion-workspace]')
+    if fusion.count():
+        rail = fusion.get_by_role('navigation', name='工作区入口', exact=True)
+        selector = f'button[data-page-id="{page_id}"]'
+        target = rail.locator(selector)
+        drawer = page.get_by_role('dialog', name='产品导航', exact=True)
+        if not target.count():
+            rail.get_by_role('button', name='全部页面，打开产品导航', exact=True).click()
+            drawer.wait_for(state='visible')
+            pages = drawer.locator('details.fusion-all-pages')
+            if pages.get_attribute('open') is None:
+                pages.locator(':scope > summary').click()
+            target = pages.locator(selector)
+        assert target.count() == 1, ('missing or duplicate fusion route', page_id)
+        target.click()
+        drawer.wait_for(state='hidden')
+        page.wait_for_function("""id => {
+            const shell = document.querySelector('[data-fusion-workspace]');
+            const identity = shell?.querySelector('main[aria-label="当前空间内容"] > [data-current-page-id]');
+            return location.hash === '#page=' + id && shell?.dataset.cabinPage === id
+                && identity?.dataset.currentPageId === id;
+        }""", arg=page_id)
+        return
+
     # Every deep link has a guarded application-menu route; the drawer deliberately
     # shows only the daily groups plus the active group's children.
     target = page.get_by_role('navigation', name='应用菜单', exact=True).locator(
@@ -277,37 +269,19 @@ def navigate_ui_page(page, page_id: str) -> None:
 
 
 def select_ui_theme(page, theme: str) -> None:
-    """Use the visible settings dialog; the Stitch shell keeps one theme picker."""
+    """Switch between the two visible workbench themes."""
     picker = page.get_by_label("界面主题")
     opened = not picker.is_visible()
     summary = page.get_by_label("界面与工具设置", exact=True)
     if opened:
         summary.click()
     try:
+        assert picker.locator("option").evaluate_all("(nodes) => nodes.map(node => node.value)") == list(AAOS_THEME_IDS)
         picker.select_option(theme)
         page.wait_for_function("theme => document.documentElement.dataset.aaosTheme === theme", arg=theme)
     finally:
         if opened:
             page.keyboard.press("Escape")
-
-
-def chrome_bands(page, *, library: bool = False) -> dict[str, str]:
-    # The layout contract declares mandatory bands, rather than inferring from missing nodes.
-    width, height = console_dimensions(page)
-    bands = {name: CHROME_BANDS[name] for name in (
-        "application_menu", "application_dock", "top_navigation", "status", "center", "dock")}
-    trigger = page.get_by_role("button", name="全部页面，打开产品导航", exact=True)
-    assert trigger.is_visible(), "Stitch navigation drawer trigger is required at every size"
-    bands["navigation_trigger"] = 'button[aria-label="全部页面，打开产品导航"]'
-    companion_expected = page.locator(".cabin-shell").get_attribute("data-companion-open") == "true"
-    assert page.locator("#stitch-companion-window").is_visible() == companion_expected, "companion declaration disagrees with rendered view"
-    # The nonmodal companion is a movable overlay, not a non-overlapping
-    # layout band. Its viewport and actual hit targets have a separate gate.
-    return bands
-
-
-def library_bands(page) -> dict[str, str]:
-    return {**chrome_bands(page, library=True), "templates":"details.template-launcher"}
 
 
 def check_navigation_drawer(page) -> dict[str, object]:
@@ -320,8 +294,18 @@ def check_navigation_drawer(page) -> dict[str, object]:
     # Daily navigation exposes six entry groups and two fixed entries;
     # child pages belong to their active group, rather than a flat 22-item rail.
     expected = {"01", "02", "06", "05", "13", "15", "17", "19"}
-    actual = drawer.locator('[data-page-id]').evaluate_all(
-        '(nodes) => nodes.map(node => node.dataset.pageId)')
+    if page.locator('[data-fusion-workspace]').count():
+        rails = drawer.get_by_role('navigation', name='主空间导航', exact=True)
+        daily = rails.locator('ul[aria-label="日常工作流"] button[data-page-id], ul[aria-label="固定入口"] button[data-page-id]')
+        pages = drawer.locator('details.fusion-all-pages')
+        assert pages.count() == 1
+        pages.locator(':scope > summary').click()
+        all_ids = pages.locator('button[data-page-id]:visible').evaluate_all(
+            '(nodes) => nodes.map(node => node.dataset.pageId)')
+        assert len(all_ids) == 22 and set(all_ids) == {f"{number:02}" for number in range(1, 23)}, all_ids
+    else:
+        daily = drawer.locator('[data-page-id]')
+    actual = daily.evaluate_all('(nodes) => nodes.map(node => node.dataset.pageId)')
     assert len(actual) == len(expected) and set(actual) == expected, actual
     assert page.evaluate("() => !!document.activeElement?.closest('[role=dialog]')"), "drawer autofocus escaped"
     page.keyboard.press("Shift+Tab")
@@ -334,17 +318,6 @@ def check_navigation_drawer(page) -> dict[str, object]:
 
 BRAND_ASSET_DIR = ROOT / "frontend" / "src" / "assets"
 
-
-def png_size(path: Path) -> tuple[int, int]:
-    """The canvas an asset was cut at, read from its own IHDR.
-
-    The browser-side brand assertions compare against this rather than a number written into the
-    gate, so re-cutting the artwork at a new size moves the expectation with it - and a mismatch
-    between the file and what the page decoded is still a red.
-    """
-    header = path.read_bytes()[:24]
-    assert header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR", f"not a PNG: {path}"
-    return int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
 
 HANDSHAKE = {
     "product_id": "archeaxis-workspace",
@@ -457,38 +430,23 @@ def _declared_node() -> str | None:
 
 def start_vite(log_path: Path) -> tuple[subprocess.Popen[bytes], object]:
     log = log_path.open("wb")
-    if os.name == "nt":
-        from_path = shutil.which("node")
-        node = from_path or _declared_node()
-        vite = ROOT / "frontend" / "node_modules" / "vite" / "bin" / "vite.js"
-        if not node or not vite.is_file():
-            log.close()
-            consulted = [
-                "PATH" if not from_path else None,
-                "config/environment/external-resources-index.json (ext.toolchains.nodejs-lts)",
-            ]
-            raise RuntimeError(
-                "Vite needs Node and frontend/node_modules/vite/bin/vite.js; resolved no Node from "
-                + ", ".join(item for item in consulted if item)
-                + f"; vite present: {vite.is_file()}"
-            )
-        # Running Vite through cmd/npm can orphan the actual Node server when
-        # cmd.exe exits. Start the server process itself so taskkill /T can
-        # deterministically reclaim the smoke-run process tree.
-        config = log_path.parent / "a0-vite.config.mjs"
-        config.write_text("import canonical from " + json.dumps((ROOT / "frontend/vite.config.ts").as_posix())
-                          + ";\nexport default env=>{const c=canonical(env);return {...c,server:{...c.server,proxy:{},hmr:false,strictPort:true}}};\n", encoding="utf-8")
-        command = [node, str(vite), "--config", str(config), "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"]
-        cwd = ROOT / "frontend"
-    else:
-        command = [
-            "npm", "--prefix", "frontend", "run", "dev", "--",
-            "--host", "127.0.0.1", "--port", str(PORT),
-        ]
-        cwd = ROOT
+    node = shutil.which("node") or _declared_node()
+    frontend_root = ROOT / "frontend"
+    vite = frontend_root / "node_modules" / "vite" / "bin" / "vite.js"
+    if not node or not vite.is_file():
+        log.close()
+        raise RuntimeError(
+            "Vite needs Node from PATH or the declared nodejs-lts toolchain "
+            f"and frontend/node_modules/vite/bin/vite.js; node found: {bool(node)}; vite present: {vite.is_file()}"
+        )
+    # Run the Node server directly and apply the fixture-only config on every runner.
+    config = log_path.parent / "a0-vite.config.mjs"
+    config.write_text("import canonical from " + json.dumps((ROOT / "frontend/vite.config.ts").as_posix())
+                      + ";\nexport default env=>{const c=canonical(env);return {...c,server:{...c.server,proxy:{},hmr:false,strictPort:true}}};\n", encoding="utf-8")
+    command = [node, str(vite), "--config", str(config), "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"]
     process = subprocess.Popen(
         command,
-        cwd=cwd,
+        cwd=frontend_root,
         stdout=log,
         stderr=subprocess.STDOUT,
     )
@@ -757,16 +715,11 @@ def host_bridge_stub(
     )
 
 
-TEMPLATE_SUMMARY_TEXT = "学科模板 · 知识网络 / 研究与项目 / 学习与实践"
 TEMPLATE_SECTION_SELECTOR = "section[aria-label='学科模板工作区']"
 LIVE_REGION_SELECTOR = (
     '[role="status"],[role="alert"],[role="log"],[role="timer"],[role="marquee"],'
     '[aria-live]:not([aria-live="off"])'
 )
-# Retain both inherited narrow content-layout samples for template disclosure reachability.
-TEMPLATE_NARROW_VIEWPORTS = ("900x800@100", "840x800@100")
-
-
 def template_catalog() -> tuple[list[str], list[str]]:
     """The discipline and template labels the page renders, read from the source it renders from.
 
@@ -810,7 +763,7 @@ def read_navigation_levels(page) -> dict[str, object]:
     group = drawer.locator("details.space-rail-group")
     if group.count() == 1 and group.get_attribute("open") is None:
         group.locator("summary").click()
-    labels = drawer.locator("[data-page-id]").evaluate_all(
+    labels = drawer.get_by_role("navigation", name="主空间导航").locator("[data-page-id]").evaluate_all(
         """nodes => nodes.map((node) => ({ text: node.textContent.trim(),
           width: node.getBoundingClientRect().width }))""")
     assert labels and all(entry["width"] > 8 for entry in labels), labels
@@ -1042,7 +995,7 @@ def measure_geometry(page, bands: dict[str, str]) -> dict[str, object]:
             devicePixelRatio: window.devicePixelRatio,
             console: box(document.querySelector(".console-window") ? ".console-window" : ".app-shell"),
             expectedBands: Object.keys(selectors).sort(),
-            rail: box('.space-rail'),
+            rail: box('.fusion-rail'),
             dock: box('.activity-dock'),
             main: box('.app-center'),
             body: box('.app-body'),
@@ -1050,7 +1003,7 @@ def measure_geometry(page, bands: dict[str, str]) -> dict[str, object]:
               return {left:parseFloat(s.paddingLeft),right:parseFloat(s.paddingRight),
                 top:parseFloat(s.paddingTop),bottom:parseFloat(s.paddingBottom),gap:parseFloat(s.columnGap)||0};})(),
             sidebar: box('.navigation-sidebar'),
-            applicationMenu: box('.stitch-workspace-menu'),
+            header: box('.fusion-header'),
             applicationDock: box('.stitch-workspace-dock'),
             inspector: document.querySelectorAll('.inspector').length,
             context: Boolean(context) && getComputedStyle(context).display !== 'none',
@@ -1080,21 +1033,14 @@ def check_geometry(
     """Fail unless every declared band is present, none overlaps, and none escapes the viewport."""
     assert geometry["scrollWidth"] <= geometry["clientWidth"], geometry
     assert geometry["dock"]["bottom"] <= height + 0.5, geometry
-    padding = geometry["bodyPadding"]
-    main, body = geometry["main"], geometry["body"]
-    assert geometry["applicationMenu"]["y"] >= -0.5 and geometry["applicationMenu"]["bottom"] <= height, geometry
-    assert geometry["applicationDock"]["bottom"] <= height + 0.5, geometry
-    assert geometry["dock"]["bottom"] <= geometry["applicationDock"]["y"] + 1, geometry
-    if "rail" in bands:
-        assert 140 <= geometry["rail"]["width"] <= 300, geometry
-        assert abs(main["x"] - (geometry["sidebar"]["right"] + padding["gap"])) <= 1, geometry
+    main = geometry["main"]
+    assert geometry["header"]["bottom"] <= main["y"] + 1, geometry
+    if width <= 760:
+        assert geometry["rail"]["bottom"] <= main["y"] + 1, geometry
     else:
-        assert "navigation_trigger" in bands, "missing declared navigation affordance"
-        assert geometry.get("rail") is None, geometry
-        assert abs(main["x"] - (body["x"] + padding["left"])) <= 1, geometry
-    assert abs(main["right"] - (body["right"] - padding["right"])) <= 1, geometry
+        assert geometry["rail"]["right"] <= main["x"] + 1, geometry
     assert main["width"] >= 280 and main["height"] > 100, geometry
-    assert geometry["main"]["bottom"] <= geometry["dock"]["y"] + 0.5, geometry
+    assert geometry["body"]["bottom"] <= geometry["dock"]["y"] + 1, geometry
     # The Stitch shell keeps one related-materials inspector beside the reading column; a second
     # copy would be the legacy surface leaking through, so the count is what the gate can mean.
     assert geometry["inspector"] <= 1, geometry
@@ -1138,6 +1084,7 @@ def check_status_accessibility(page) -> dict[str, object]:
               reachable: el.contains(hit), inBar: r.left >= bar.left && r.right <= bar.right
                 && r.top >= bar.top && r.bottom <= bar.bottom}; })};
     }""")
+    layout["viewport"] = page.viewport_size
     labels = {c["label"] for c in layout["controls"]}
     assert {"打开全局命令", "界面与工具设置"} <= labels, layout
     assert layout["lines"] == 1, layout
@@ -1149,7 +1096,7 @@ def check_status_accessibility(page) -> dict[str, object]:
         def luminance(rgb):
             channels = [v / 255 for v in rgb]
             linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
-            return sum(v * weight for v, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+            return sum(v * weight for v, weight in zip(linear, (0.2126, 0.7152, 0.0722), strict=True))
         levels = sorted((luminance(a), luminance(b)))
         return (levels[1] + 0.05) / (levels[0] + 0.05)
 
@@ -1221,15 +1168,15 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
     """Prove the rendered gates reject injected defects and recover after removal."""
     results = []
     def geometry():
-        return check_geometry(measure_geometry(page, chrome_bands(page)), width=width, height=height,
-                              scale=scale, bands=chrome_bands(page))
+        return check_geometry(measure_geometry(page, CHROME_BANDS), width=width, height=height,
+                              scale=scale, bands=CHROME_BANDS)
     faults = (
         ("status-child-overflow", '.stitch-window-tools', geometry),
-        ("navigation-child-overflow", '.context-subnav' if "context" in chrome_bands(page) else '.navigation-sidebar' if "rail" in chrome_bands(page) else '.activity-dock', geometry),
+        ("navigation-child-overflow", '.fusion-rail', geometry),
         ("pill-wrap", '.stitch-connection-state {white-space:normal!important;width:30px!important;overflow:visible!important}',
          lambda: check_status_accessibility(page)),
         ("compressed-target", '.command-trigger {width:13px!important;min-width:13px!important;max-width:13px!important;flex:0 0 13px!important;padding:0!important;border:0!important;box-sizing:border-box!important}', lambda: check_status_accessibility(page)),
-        ("invisible-focus", ':root {--ax-focus-ring:transparent!important}', lambda: check_status_accessibility(page)),
+        ("invisible-focus", '.stitch-window-tools button:focus-visible {outline:0!important;box-shadow:none!important}', lambda: check_status_accessibility(page)),
     )
     for name, fault, checker in faults:
         if name.endswith('child-overflow'):
@@ -1262,7 +1209,7 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
     # Use the actual product labels, including the longer native-host states.
     source = (ROOT / 'frontend/src/components/StatusBar.tsx').read_text(encoding='utf-8')
     block = source.split('const BACKEND_LABELS:', 1)[1].split('};', 1)[0]
-    labels = re.findall(r'^\s*\w+: "([^"]+)"', block, flags=re.MULTILINE)
+    labels = re.findall(r'\b\w+: "([^"]+)"', block, flags=re.MULTILINE)
     assert labels, 'backend labels missing from product source'
     original = page.locator('.stitch-connection-state').inner_text()
     try:
@@ -1282,7 +1229,7 @@ def open_library_page(
     stub: str,
     viewport: tuple[str, int, int, float],
 ) -> tuple[object, object]:
-    """A canonical-host page parked on 资料库, with the same console wiring as the main probe.
+    """Open the resource page through the formal host rail and navigation drawer.
 
     The template probes each need their own browsing context (a faulted transport must not leak
     into the geometry run and back), so the shared set-up lives here rather than being copied.
@@ -1310,48 +1257,27 @@ def open_library_page(
     context.route_web_socket("**/*", lambda websocket: None)
     page.goto(URL, wait_until="networkidle")
     pause_first_use_guide(page)
-    # Import/template regression belongs to the explicit canonical compatibility route.
-    page.evaluate("location.hash = 'space=library'")
-    page.get_by_role("heading", name="资料库").first.wait_for()
-    page.locator("details.template-launcher > summary").first.wait_for()
+    navigate_ui_page(page, "15")
+    page.locator(TEMPLATE_SECTION_SELECTOR).wait_for()
     return context, page
 
 
-def launcher_is_open(page) -> bool:
-    """The disclosure's real open state, and nothing else.
-
-    `open` belongs to the `<details>`, not to its `<summary>`: reading it off the wrong element
-    yields undefined, which turns an assertion that should describe the product into one that can
-    never pass. The type check makes a mis-planted selector fail here rather than as a false claim.
-    """
-    state = page.evaluate("() => document.querySelector('details.template-launcher')?.open ?? null")
-    assert isinstance(state, bool), f"no template disclosure found to read (got {state!r})"
-    return state
-
-
 def read_template_surface(page, label: str) -> dict[str, object]:
-    """What the 学科模板 disclosure actually offers once opened, measured in a real layout engine.
-
-    jsdom already covers the create/save/reference loop (TemplateBindings.test.tsx). What jsdom
-    cannot answer is whether the row is reachable, whether the workspace has a box at all, and
-    whether the surface lies when Core cannot be read - so this measures exactly those.
-    """
     disciplines, templates = template_catalog()
-    launcher = page.locator("details.template-launcher")
-    summary = launcher.locator("> summary")
-    assert summary.count() == 1, f"expected exactly one 学科模板 disclosure on 资料库, found {summary.count()}"
-    assert summary.first.inner_text().strip() == TEMPLATE_SUMMARY_TEXT, summary.first.inner_text()
-    box = summary.first.bounding_box()
-    assert box and box["width"] > 120 and box["height"] > 16, box
-    # Default-collapsed is a deliberate product decision (the launcher must not push the library
-    # reading column down), so the gate pins it: an always-open workspace would be a different UI.
-    assert not launcher_is_open(page), "the template workspace is open by default"
-    assert page.locator(TEMPLATE_SECTION_SELECTOR).count() == 0, "the workspace mounted before it was opened"
-    # A closed disclosure must contribute no announcement of its own: the page outcome region
-    # already speaks for this surface. This is the browser-side half of LiveRegionBudget.
-    assert live_region_texts(page, "details.template-launcher") == [], live_region_texts(page, "details.template-launcher")
-
-    summary.first.click()
+    tab = page.get_by_role("tab", name="学科模板", exact=True)
+    assert tab.get_attribute("aria-selected") == "true"
+    tab.focus()
+    page.keyboard.press("ArrowRight")
+    other = page.get_by_role("tab", name="接入来源与运行设置", exact=True)
+    page.wait_for_function("document.activeElement?.getAttribute('role') === 'tab' && document.activeElement?.textContent.includes('接入来源')")
+    page.keyboard.press("Enter")
+    assert other.get_attribute("aria-selected") == "true"
+    page.keyboard.press("ArrowLeft")
+    page.wait_for_function("document.activeElement?.textContent === '学科模板'")
+    page.keyboard.press("Enter")
+    assert tab.get_attribute("aria-selected") == "true"
+    box = visible_control_box(tab)
+    assert box["reachable"] and box["height"] >= 24, box
     section = page.locator(TEMPLATE_SECTION_SELECTOR)
     section.first.wait_for(state="attached")
     assert section.count() == 1, section.count()
@@ -1400,15 +1326,10 @@ def read_template_surface(page, label: str) -> dict[str, object]:
     # The count line has to report the read it performed, not a plausible collection.
     assert "本次完整读回 0 个文档对象，其中 0 个带可解析模板属性" in text, text
     assert "无效模板属性不参与集合汇总" not in text, text
-    assert live_region_texts(page, "details.template-launcher") == [""], live_region_texts(page, "details.template-launcher")
+    assert live_region_texts(page, TEMPLATE_SECTION_SELECTOR) == [""], live_region_texts(page, TEMPLATE_SECTION_SELECTOR)
 
     shot = ARTIFACTS / f"canonical-host-templates-{label}.png"
     page.screenshot(path=str(shot), full_page=True)
-    # Closing from the same control is part of the affordance, and it leaves the surface as found
-    # so the frames captured after this one still depict what their names claim.
-    summary.first.click()
-    section.first.wait_for(state="detached")
-    assert not launcher_is_open(page)
     return {
         "viewport": label,
         "summary_box": box,
@@ -1428,7 +1349,6 @@ def read_template_roundtrip(browser, viewport, problems, theme="black") -> dict:
     page.set_default_timeout(8000)
     try:
         select_ui_theme(page, theme)
-        page.locator("details.template-launcher > summary").click()
         section = page.locator(TEMPLATE_SECTION_SELECTOR)
         section.get_by_role("button", name="创建学科对象", exact=True).click()
         section.get_by_text("模板对象与属性已保存并完整读回；内容仍未评估。", exact=True).wait_for()
@@ -1476,9 +1396,9 @@ def read_template_roundtrip(browser, viewport, problems, theme="black") -> dict:
         aside = section.locator('[aria-label="引用原文"]')
         aside.get_by_text("绑定历史正文 1 v1", exact=True).wait_for()
         assert "当前新正文" not in aside.inner_text(), aside.inner_text()
-        page.locator("details.template-launcher > summary").click()
-        section.wait_for(state="detached")
-        page.locator("details.template-launcher > summary").click()
+        page.get_by_role("tab", name="接入来源与运行设置").click()
+        section.wait_for(state="hidden")
+        page.get_by_role("tab", name="学科模板").click()
         page.locator("nav[aria-label='已保存模板'] button").filter(has_text="· v2").click()
         page.wait_for_function("() => document.querySelector('[aria-label=局部图谱]').children.length === 3")
         reloaded=check_cards("reloaded")
@@ -1523,7 +1443,6 @@ def read_template_failure(browser, problems: list[str]) -> dict[str, object]:
         viewport=DESKTOP_MATRIX[0],
     )
     try:
-        page.locator("details.template-launcher > summary").first.click()
         section = page.locator(TEMPLATE_SECTION_SELECTOR)
         section.first.wait_for(state="attached")
         page.wait_for_timeout(400)
@@ -1534,7 +1453,7 @@ def read_template_failure(browser, problems: list[str]) -> dict[str, object]:
         assert "本次完整读回" not in section.first.inner_text(), section.first.inner_text()
         # One event, one region: the failure is announced from the launcher's own status element
         # and from nowhere else on the page.
-        spoken = live_region_texts(page, "details.template-launcher")
+        spoken = live_region_texts(page, TEMPLATE_SECTION_SELECTOR)
         assert spoken == ["模板对象读取失败，请重试。"], spoken
         assert live_region_texts(page).count("模板对象读取失败，请重试。") == 1, live_region_texts(page)
         shot = ARTIFACTS / f"canonical-host-templates-unreadable-{DESKTOP_MATRIX[0][0]}.png"
@@ -1548,107 +1467,6 @@ def read_template_failure(browser, problems: list[str]) -> dict[str, object]:
         }
     finally:
         context.close()
-
-
-def read_template_reachability(browser, viewport: tuple[str, int, int, float], problems: list[str]) -> dict[str, object]:
-    """Keyboard-only reach and narrow-window geometry for the disclosure, in a real layout engine."""
-    label, width, height, scale = viewport
-    context, page = open_library_page(browser, problems, stub=host_bridge_stub(), viewport=viewport)
-    try:
-        summary = page.locator("details.template-launcher > summary")
-        assert not launcher_is_open(page), f"open by default at {label}"
-        on_summary = "() => document.activeElement === document.querySelector('details.template-launcher > summary')"
-        page.evaluate("() => document.activeElement?.blur()")
-        presses = 0
-        while presses < 150 and not page.evaluate(on_summary):
-            page.keyboard.press("Tab")
-            presses += 1
-        assert page.evaluate(on_summary), f"the disclosure is not a Tab stop at {label} after {presses} presses"
-
-        page.keyboard.press("Enter")
-        section = page.locator(TEMPLATE_SECTION_SELECTOR)
-        section.first.wait_for(state="attached")
-        rect = section.first.bounding_box()
-        assert rect and rect["width"] > 0 and rect["height"] > 0, rect
-        assert page.evaluate(on_summary), f"Enter moved focus off the disclosure at {label}"
-        launcher_box = page.locator("details.template-launcher").first.bounding_box()
-        assert launcher_box["x"] + launcher_box["width"] <= width + 0.5, (launcher_box, width)
-        # The workspace must stay inside its own disclosure: a child escaping the launcher is how
-        # a grid column overflow reads as "the page scrolls sideways".
-        assert rect["x"] >= launcher_box["x"] - 0.5, (rect, launcher_box)
-        assert rect["x"] + rect["width"] <= launcher_box["x"] + launcher_box["width"] + 0.5, (rect, launcher_box)
-        overflow = page.evaluate(
-            """() => {
-              const launcher = document.querySelector('details.template-launcher');
-              return {
-                scrollWidth: document.documentElement.scrollWidth,
-                clientWidth: document.documentElement.clientWidth,
-                launcherScroll: launcher.scrollWidth,
-                launcherClient: launcher.clientWidth,
-              };
-            }"""
-        )
-        assert overflow["scrollWidth"] <= overflow["clientWidth"], (label, overflow)
-        assert overflow["launcherScroll"] <= overflow["launcherClient"] + 1, (label, overflow)
-        page.keyboard.press("Enter")
-        section.first.wait_for(state="detached")
-        assert page.evaluate(on_summary), f"closing moved focus off the disclosure at {label}"
-        # Geometry says it fits; the frame is what says it still reads. Named for the viewport it
-        # was taken in, so a frame cannot be cited as evidence for a window it does not depict.
-        narrow_shot = ARTIFACTS / f"canonical-host-templates-keyboard-{label}.png"
-        page.keyboard.press("Enter")
-        section.first.wait_for(state="attached")
-        page.screenshot(path=str(narrow_shot), full_page=True)
-        return {
-            "viewport": label,
-            "tab_presses_to_reach": presses,
-            "expanded_rect": rect,
-            "launcher_box": launcher_box,
-            "overflow": overflow,
-            "screenshot": _recorded(narrow_shot),
-        }
-    finally:
-        context.close()
-
-
-def read_library_geometry(
-    browser, viewport: tuple[str, int, int, float], problems: list[str]
-) -> dict[str, object]:
-    """The 资料库 landmark set at a real window size, collapsed and expanded.
-
-    The unconnected browser sweep has no objects for this surface, and the template disclosure is the
-    widest component on the product entry, so without this the non-stacking check would stop at
-    the sizes where nothing is likely to stack. Both states are measured: the collapsed row is
-    what the user sees first, the expanded workspace is where a non-wrapping grid escapes.
-    """
-    label, width, height, scale = viewport
-    context, page = open_library_page(browser, problems, stub=host_bridge_stub(), viewport=viewport)
-    try:
-        summary = page.locator("details.template-launcher > summary")
-        summary.first.wait_for()
-        collapsed = check_geometry(
-            measure_geometry(page, chrome_bands(page, library=True)),
-            width=width, height=height, scale=scale, bands=chrome_bands(page, library=True),
-        )
-        summary.first.click()
-        page.locator(TEMPLATE_SECTION_SELECTOR).first.wait_for(state="attached")
-        expanded = check_geometry(
-            measure_geometry(page, library_bands(page)),
-            width=width, height=height, scale=scale, bands=library_bands(page),
-        )
-        shot = ARTIFACTS / f"canonical-host-library-geometry-{label}.png"
-        page.screenshot(path=str(shot), full_page=True)
-        summary.first.click()
-        page.locator(TEMPLATE_SECTION_SELECTOR).first.wait_for(state="detached")
-        return {
-            "viewport": label,
-            "collapsed": collapsed,
-            "expanded": expanded,
-            "screenshot": _recorded(shot),
-        }
-    finally:
-        context.close()
-
 
 
 def visible_control_box(locator) -> dict[str, object]:
@@ -1673,7 +1491,7 @@ def visible_control_box(locator) -> dict[str, object]:
       const root=hit&&hit.getRootNode?hit.getRootNode():null;
       const owner=root&&root.host?root.host:null;
       return {width:Math.max(0,right-left),height:Math.max(0,bottom-top),rawWidth:r.width,rawHeight:r.height,
-        lineHeight:parseFloat(style.lineHeight),fontSize:parseFloat(style.fontSize),
+        lineHeight:Number.isFinite(parseFloat(style.lineHeight)) ? parseFloat(style.lineHeight) : null,fontSize:parseFloat(style.fontSize),
         reachable:!!hit&&(hit===node||node.contains(hit)||(!!owner&&(owner===node||node.contains(owner)))),
         label:node.getAttribute('aria-label')||node.textContent};
     }""")
@@ -1693,206 +1511,6 @@ def check_top_navigation_actions(page, *, diagnostics_suspended: bool) -> None:
     assert recheck.count() == int(diagnostics_suspended), 'diagnostic recheck disagrees with quarantine'
     if diagnostics_suspended:
         assert recheck.is_visible() and recheck.is_enabled(), 'diagnostic recheck unavailable'
-    mode = page.locator('.console-window').get_attribute('data-console-mode')
-    assert mode in {'floating', 'full', 'compact'}, ('unknown console mode', mode)
-    controls = page.locator('.stitch-window-controls')
-    toggle_name = '铺满主控台' if mode == 'floating' else '还原主控台'
-    for name, disabled in ((toggle_name, mode == 'compact'), ('复位主控台', False)):
-        node = controls.get_by_role('button', name=name, exact=True)
-        assert node.count() == 1 and node.is_visible(), ('missing console action', name)
-        assert node.is_disabled() == disabled, ('console action state', name, mode)
-        box = visible_control_box(node)
-        assert box['width'] >= 24 and box['height'] >= 24 and box['reachable'], box
-        assert abs(box['height'] - box['rawHeight']) <= 1 and abs(box['width'] - box['rawWidth']) <= 1, box
-    assert controls.locator('button').count() == 2, 'unexpected console window actions'
-
-
-def check_stitch_application_menus(page) -> dict[str, object]:
-    """Exercise declared menus, all role labels, viewport fit, pointer and keyboard operation."""
-    nav = page.get_by_role('navigation', name='应用菜单', exact=True)
-    assert nav.is_visible()
-    details = nav.locator('details')
-    assert details.count() == 7, details.count()
-    current = page.locator('.cabin-shell').get_attribute('data-cabin-page')
-    expected = dict(re.findall(r'page\("(\d+)", "([^"]+)"',
-        (ROOT / 'frontend/src/presentation/uiPages.ts').read_text(encoding='utf-8')))
-    assert len(expected) == 22, expected
-    # Home is the always-visible brand action; File uses an action label for page 16.
-    # Require the same 22 stable page identities without forcing obsolete menu copy.
-    home = nav.locator('button[data-page-id="01"]')
-    assert home.count() == 1 and home.is_visible() and home.is_enabled()
-    assert expected['01'] in home.get_attribute('aria-label')
-    found = {'01'}
-    rows = []
-    for index in range(details.count()):
-        menu = details.nth(index)
-        summary = menu.locator('summary')
-        summary.scroll_into_view_if_needed()
-        summary.click()
-        popup = menu.locator('.stitch-menu-popover')
-        popup.wait_for(state='visible')
-        assert nav.locator('details[open]').count() == 1
-        bounds = popup.bounding_box()
-        viewport = page.viewport_size
-        assert bounds and viewport and bounds['x'] >= 0 and bounds['y'] >= 42, bounds
-        assert bounds['x'] + bounds['width'] <= viewport['width'] + 1, bounds
-        assert bounds['y'] + bounds['height'] <= viewport['height'] + 1, bounds
-        metrics = check_menu_text(popup)
-        buttons = popup.locator('button')
-        assert buttons.count() > 0
-        targets = []
-        for button in buttons.all():
-            button.scroll_into_view_if_needed()
-            box = visible_control_box(button)
-            assert box['reachable'] and box['width'] >= 24 and box['height'] >= 24 and box['fontSize'] >= 14, box
-            assert abs(box['width'] - box['rawWidth']) <= 1 and abs(box['height'] - box['rawHeight']) <= 1, box
-            assert button.is_enabled(), 'menu action is unexpectedly inert'
-            role = button.get_attribute('data-page-id')
-            if role is not None:
-                assert role in expected and role not in found, ('unexpected or duplicate route', role)
-                label = '导入或导出资料…' if role == '16' else expected[role]
-                assert button.inner_text() == label, (role, button.inner_text(), label)
-                found.add(role)
-            targets.append(box)
-        page.keyboard.press('Escape')
-        popup.wait_for(state='hidden')
-        assert summary.evaluate('node => node === document.activeElement'), 'menu Escape did not restore its summary'
-        rows.append({'label': summary.inner_text(), 'bounds': bounds, 'targets': targets, 'text': metrics})
-    assert set(expected) == found, (sorted(set(expected) - found), sorted(found))
-    # Native details still needs an executable keyboard route, not merely a label audit.
-    knowledge = nav.locator('details').filter(has=page.locator('summary').filter(has_text=re.compile('^知识$')))
-    trigger = knowledge.locator('summary')
-    trigger.scroll_into_view_if_needed()
-    trigger.focus()
-    page.keyboard.press('Enter')
-    popup = knowledge.locator('.stitch-menu-popover')
-    popup.wait_for(state='visible')
-    target = popup.get_by_role('button', name='知识库', exact=True)
-    target.focus()
-    page.keyboard.press('Enter')
-    popup.wait_for(state='hidden')
-    page.locator('[data-current-page-id="02"]').wait_for()
-    # The menu restores its summary; an existing business-section navigation may
-    # then transfer focus to the document list. Both are explicit usable targets.
-    try:
-        page.wait_for_function("el => el === document.activeElement || document.activeElement?.matches('[data-section=documents]')",
-                               arg=trigger.element_handle(), timeout=5000)
-    except Exception as error:
-        raise AssertionError(("menu route lost focus", page.evaluate("document.activeElement?.outerHTML"))) from error
-    if current != '02':
-        assert current, 'menu probe requires a declared UI role to restore'
-        navigate_ui_page(page, current)
-    trigger.scroll_into_view_if_needed()
-    trigger.click()
-    popup.wait_for(state='visible')
-    # The menu may cover the heading on a narrow screen; the footer remains outside the popup.
-    page.locator('.activity-dock').click(position={"x": 6, "y": 6})
-    popup.wait_for(state='hidden')
-    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-    dock = page.get_by_role('navigation', name='工作空间快捷导航', exact=True)
-    assert dock.is_visible() and dock.get_by_role('button').count() == 8
-    dock_groups = {'01': '01', '02': '02', '03': '02', '04': '02', '20': '02', '05': '05',
-                   **{role: '06' for role in ('06', '07', '08', '09', '10', '11', '12', '21')},
-                   **{role: '13' for role in ('13', '14', '22')}, '15': '15', '16': '15'}
-    assert dock.locator('button[data-page-id]').evaluate_all(
-        "nodes => nodes.map(node => [node.dataset.pageId, node.innerText])") == [
-            ['01', '工作台'], ['02', '知识'], ['06', '学习'], ['05', '研究专题'], ['13', 'AI'], ['15', '资源']]
-    expected_dock_page = dock_groups.get(current)
-    active_dock = dock.locator('[aria-current="page"]')
-    assert active_dock.count() == (1 if expected_dock_page else 0), current
-    if expected_dock_page:
-        assert active_dock.get_attribute('data-page-id') == expected_dock_page, current
-    assert dock.get_by_role('button', name='全部能力', exact=True).get_attribute('aria-current') is None
-    # Every icon-only narrow entry retains a real accessible name and is scroll-reachable.
-    dock_targets = []
-    for label in ('工作台', '知识', '学习', '研究专题', 'AI', '资源', '全部能力', '小栖'):
-        node = dock.get_by_role('button', name=label, exact=True)
-        node.scroll_into_view_if_needed()
-        box = visible_control_box(node)
-        assert box['reachable'] and box['width'] >= 24 and box['height'] >= 24 and box['fontSize'] >= 14, box
-        assert abs(box['width'] - box['rawWidth']) <= 1 and abs(box['height'] - box['rawHeight']) <= 1, box
-        dock_targets.append(box)
-    return {'state': 'PASS', 'menus': rows, 'role_count': len(expected), 'keyboard_route': '02',
-        'escape_restores_focus': True, 'outside_dismiss': True, 'dock_targets': dock_targets}
-
-
-def wait_companion_bounds(page, *, expected=None, timeout=5000) -> dict[str, float]:
-    """Measure after entry transform and React positioning settle, keeping 1px targets.
-
-    Visible/focused does not finish Motion's scale/y entrance. Sampling its transformed
-    rect early confuses the initial scale inset with the keyboard's actual 10px move.
-    """
-    measured = page.wait_for_function("""expected => new Promise(resolve => {
-      let previous=null, stable=0;
-      const sample=()=>{
-        const node=document.querySelector('#stitch-companion-window');
-        if(!node){requestAnimationFrame(sample);return;}
-        const r=node.getBoundingClientRect(), transform=getComputedStyle(node).transform;
-        const rect={x:r.x,y:r.y,width:r.width,height:r.height};
-        const neutral=transform==='none'||new DOMMatrixReadOnly(transform).isIdentity;
-        const target=!expected||(Math.abs(r.x-expected.x)<=1&&Math.abs(r.y-expected.y)<=1);
-        const same=previous&&Object.keys(rect).every(key=>Math.abs(rect[key]-previous[key])<.05);
-        stable=neutral&&target&&same?stable+1:0;
-        previous=rect;
-        if(stable>=2)resolve(rect);else requestAnimationFrame(sample);
-      };
-      sample();
-    })""", arg=expected, timeout=timeout)
-    return measured.json_value()
-
-
-def check_stitch_companion(page) -> dict[str, object]:
-    """Automatic visibility must not steal focus; user opening, close and drag remain usable."""
-    toggle = page.get_by_role('navigation', name='工作空间快捷导航', exact=True).get_by_role('button', name='小栖', exact=True)
-    initial_open = toggle.get_attribute('aria-expanded') == 'true'
-    panel = page.get_by_role('complementary', name='小栖 · 陪伴会话', exact=True)
-    if initial_open:
-        panel.get_by_role('button', name='收起小栖窗口', exact=True).click()
-        panel.wait_for(state='hidden')
-        assert page.locator('#stitch-companion-window').count() == 1, 'closing unmounted the shared draft owner'
-        assert toggle.evaluate('node => node === document.activeElement')
-    toggle.scroll_into_view_if_needed()
-    toggle.click()
-    panel.wait_for(state='visible')
-    page.wait_for_function("Boolean(document.activeElement?.closest('#stitch-companion-window'))")
-    assert panel.locator('[data-companion-slot="sidebar"]').count() == 1
-    assert panel.locator('.xiaoqi-avatar').count() == 1, 'existing avatar renderer was replaced'
-    bounds = wait_companion_bounds(page)
-    viewport = page.viewport_size
-    assert bounds and viewport and bounds['x'] >= 0 and bounds['y'] >= 0, bounds
-    assert bounds['x'] + bounds['width'] <= viewport['width'] + 1, bounds
-    assert bounds['y'] + bounds['height'] <= viewport['height'] + 1, bounds
-    handle = panel.get_by_role('button', name='小栖 · 陪伴会话，移动小栖窗口', exact=True)
-    handle.focus()
-    page.keyboard.press('ArrowLeft')
-    moved = wait_companion_bounds(page, expected={'x':max(0,bounds['x']-10),'y':bounds['y']})
-    assert moved and abs(moved['x'] - max(0, bounds['x'] - 10)) <= 1, (bounds, moved)
-    assert abs(moved['y'] - bounds['y']) <= 1, (bounds, moved)
-    # Real pointer capture plus an explicit pointercancel must roll back the entire gesture.
-    handle.evaluate("node => node.parentElement.addEventListener('pointerdown', event => window.__A0_COMPANION_POINTER__ = event.pointerId, {once:true})")
-    point = handle.bounding_box()
-    assert point
-    page.mouse.move(point['x'] + 8, point['y'] + 8)
-    page.mouse.down()
-    page.mouse.move(point['x'] + 38, point['y'] + 28)
-    pointer_id = page.evaluate('window.__A0_COMPANION_POINTER__')
-    assert isinstance(pointer_id, int), pointer_id
-    panel.locator('.stitch-window-titlebar').dispatch_event('pointercancel', {'pointerId': pointer_id})
-    page.mouse.up()
-    page.wait_for_function("before => {const r=document.querySelector('#stitch-companion-window').getBoundingClientRect();return Math.abs(r.x-before.x)<=1&&Math.abs(r.y-before.y)<=1}", arg=moved)
-    handle.focus()
-    page.keyboard.press('Escape')
-    panel.wait_for(state='hidden')
-    assert page.locator('#stitch-companion-window').count() == 1, 'closing unmounted the shared draft owner'
-    assert toggle.evaluate('node => node === document.activeElement'), 'companion close lost Dock focus'
-    if initial_open:
-        toggle.click()
-        panel.wait_for(state='visible')
-    return {'state': 'PASS', 'initial_open': initial_open, 'shared_session_view': True,
-        'keyboard_move': True, 'pointercancel_rollback': True, 'explicit_open_focus': True,
-        'close_returns_dock_focus': True, 'bounds': bounds}
-
-
 
 
 def check_shell_pointer_targets(page, *, diagnostics_suspended: bool = False) -> list[dict[str, object]]:
@@ -1902,7 +1520,7 @@ def check_shell_pointer_targets(page, *, diagnostics_suspended: bool = False) ->
     # One navigation affordance replaces the old wide search field at every size.
     assert page.get_by_role('button', name='全部页面，打开产品导航', exact=True).is_visible()
     targets=[]
-    for node in page.locator('.stitch-window-toolbar button,.stitch-window-tools button,.stitch-window-tools select,.stitch-window-tools summary,.stitch-menus > button,.stitch-workspace-menu summary,.stitch-workspace-menu > button,.stitch-workspace-dock button').all():
+    for node in page.locator('.fusion-header button,.fusion-rail button').all():
         if not node.is_visible():
             continue
         node.scroll_into_view_if_needed()
@@ -1924,7 +1542,7 @@ def check_product_navigation_targets(page) -> dict[str, object]:
         drawer=page.get_by_role('dialog', name='产品导航', exact=True)
         drawer.wait_for()
         check_menu_text(drawer)
-        node=drawer.locator(f'[data-page-id="{target}"]')
+        node=drawer.get_by_role('navigation', name='主空间导航', exact=True).locator(f'[data-page-id="{target}"]')
         node.scroll_into_view_if_needed()
         box=visible_control_box(node)
         close=visible_control_box(drawer.get_by_role('button', name='关闭导航', exact=True))
@@ -2010,12 +1628,7 @@ def read_semantic_reading(browser, viewport, problems, theme):
             call["payload"].get("document_id") == "a0_target_1" for call in calls), calls
         assert not any(call["operation"] == "document_draft" for call in calls), calls
         inspector = page.get_by_role("complementary", name="相关资料", exact=True)
-        if console_dimensions(page)[0] <= 900:
-            # Automatic document synchronization intentionally leaves narrow reading
-            # space unobstructed. Exercise the real explicit Inspector control.
-            assert inspector.count() == 0, "automatic inspection opened the narrow rail"
-            page.get_by_role("button", name="显示相关资料", exact=True).click()
-        if inspector.count() == 0:
+        if not inspector.is_visible():
             page.get_by_role("button", name="显示相关资料", exact=True).click()
         inspector.wait_for(state="visible")
         wait_reader_fit(page)
@@ -2023,7 +1636,8 @@ def read_semantic_reading(browser, viewport, problems, theme):
         geometry = page.evaluate("""() => {
           const rect = selector => { const r=document.querySelector(selector).getBoundingClientRect();
             return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}; };
-          const center = document.querySelector('.app-center'), style = getComputedStyle(center);
+          const center = document.querySelector('.stitch-reader-document').closest('.space-view');
+          const style = getComputedStyle(center);
           const containerWidth = center.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
           const console=document.querySelector(".console-window")||document.querySelector(".app-shell"), size=console.getBoundingClientRect();
           return {width:innerWidth,height:innerHeight,console_width:size.width,console_height:size.height,container_width:containerWidth,document:rect('.stitch-reader-document'),details:rect('.stitch-reader-details'),
@@ -2037,23 +1651,17 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert details["width"] > 100 and details["right"] <= geometry["width"] + 1, geometry
         # Side rails leave less room than the window width; the selected UI
         # stacks reading details below the document in a narrow content container.
-        if geometry["console_width"] > 1100 and geometry["container_width"] > 900:
+        if geometry["container_width"] > 960:
             assert doc["right"] <= details["x"], geometry
         else:
             assert doc["bottom"] <= details["y"], geometry
-        compact = geometry["console_width"] <= 1100 or geometry["console_height"] <= 760
-        if compact:
-            assert abs(geometry["center"]["width"] - (geometry["body"]["width"] - geometry["body_padding"]["left"] - geometry["body_padding"]["right"])) <= 1, geometry
-        # The Stitch inspector floats above the reading column, so the contract is that it
-        # stays inside the window and does not widen the page rather than an inline rail.
         inspector_box = geometry["inspector"]
         assert inspector_box["width"] > 200 and inspector_box["right"] <= geometry["width"] + 1, geometry
-        assert inspector_box["y"] >= 0 and inspector_box["bottom"] <= geometry["height"] + 1, geometry
         assert geometry["scroll_width"] <= geometry["width"], geometry
-        # The floating inspector covers the panel's own toolbar at the shortest supported
-        # window, so the layout control is measured once that overlay is dismissed.
+        # Scroll the inspector into the narrow workbench before checking the close control.
         geometry["shell_targets"] = check_shell_pointer_targets(page)
         geometry["library_targets"] = library_targets
+        inspector.get_by_role("button", name="关闭相关资料", exact=True).scroll_into_view_if_needed()
         geometry["close_target"] = visible_control_box(inspector.get_by_role("button", name="关闭相关资料", exact=True))
         assert geometry["close_target"]["reachable"], geometry
         inspector.get_by_role("button", name="关闭相关资料", exact=True).click()
@@ -2064,17 +1672,19 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert properties.get_attribute('aria-expanded') == 'false'
         assert details_owner.evaluate("node => node === document.querySelector('.stitch-reader-details')")
         assert "绑定历史正文 1 v1" in editor.inner_text(), 'closing properties changed the document'
+        page.locator(".dock-layout-options > summary").scroll_into_view_if_needed()
         geometry["layout_target"] = visible_control_box(page.locator('.dock-layout-options > summary'))
         assert geometry["layout_target"]["reachable"], geometry
         page.locator('.dock-layout-options > summary').click()
         assert page.locator('.dock-layout-options').get_attribute('open') is not None
         page.locator('.dock-layout-options > summary').click()
-        # The floating inspector overlays the reading viewport at the shortest window, so
-        # read the paragraph through the real scroll path while that overlay is dismissed.
+        # Read the document after returning the available width to the main panel.
         wait_reader_fit(page)
         # Global chrome leaves a shorter reading viewport: use its actual scroll path,
         # retaining the complete paragraph, width, font and four-line visibility assertions.
-        editor.evaluate("el => el.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})")
+        para = editor.locator("p").first
+        para.scroll_into_view_if_needed()
+        para.evaluate("el => el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})")
         geometry["paragraph"] = visible_control_box(editor.locator("p").first)
         geometry["reading_area"] = visible_control_box(editor)
         paragraph, area = geometry["paragraph"], geometry["reading_area"]
@@ -2090,7 +1700,7 @@ def read_semantic_reading(browser, viewport, problems, theme):
         reader_shot = ARTIFACTS / f"semantic-reader-{theme}-{label}.png"
         page.screenshot(path=str(reader_shot), full_page=True)
         geometry["status_accessibility"] = check_status_accessibility(page)
-        geometry["navigation"] = check_product_navigation_targets(page)
+
         return {"evidence":"SIMULATED_HOST_CORE_FIXTURE", "theme":theme,"viewport":label,
             "document_id":"a0_target_1","new_library":True,"new_reader":True,
             "batch_tools":{"hidden_by_default":True,"explicit_toggle_tested":True,"document_retained":True},
@@ -2101,52 +1711,7 @@ def read_semantic_reading(browser, viewport, problems, theme):
         context.close()
 
 
-def read_top_navigation(browser, viewport, problems, theme):
-    """Exercise actual alternate chrome, existing routes and editor identity."""
-    context, page = open_library_page(browser, problems,
-        stub=host_bridge_stub(stateful_documents=True), viewport=viewport)
-    label, width, _, _ = viewport
-    try:
-        select_ui_theme(page, theme)
-        navigate_ui_page(page, "01")
-        settings = page.get_by_label("界面与工具设置", exact=True)
-        settings.click()
-        check_settings_menu(page)
-        page.keyboard.press("Escape")
-        # The draft-state banner only exists while a draft or recovery state does; the
-        # workspace's own busy flag is what proves the page has settled before reading it.
-        page.wait_for_function("() => document.querySelector('.app-body')?.getAttribute('aria-busy') === 'false'")
-        assert "读取未完成" not in page.get_by_role("contentinfo", name="活动坞", exact=True).inner_text()
-        check_business_controls(page)
-        geometry = check_stitch_application_menus(page)
-        geometry["companion"] = check_stitch_companion(page)
-        navigation = check_product_navigation_targets(page)
-        assert navigation["tested"] and len(navigation["entries"]) == 8, navigation
-        geometry["navigation"] = navigation
-        navigate_ui_page(page, "02")
-        shot = ARTIFACTS / f"stitch-top-menu-{theme}-{label}.png"
-        page.screenshot(path=str(shot), full_page=True)
-        page.get_by_role("button", name="打开文档 引用目标 1 · 独立历史正文", exact=True).click()
-        editor = page.get_by_role("region", name="阅读与编辑文档视图", exact=True).get_by_role("textbox", name="文档草稿")
-        editor.wait_for()
-        assert "绑定历史正文 1 v1" in editor.inner_text()
-        editor.evaluate("node => window.__A0_NAV_EDITOR__ = node")
-        # The compact shell has one layout, so the surviving identity risk is the theme
-        # switch: repainting the five palettes must not remount the open document.
-        for switched in ("blueprint", "cosmic") if theme != "cosmic" else ("black", "cosmic"):
-            select_ui_theme(page, switched)
-            assert editor.evaluate("node => node === window.__A0_NAV_EDITOR__"), "Theme switch remounted editor"
-        status = check_status_accessibility(page)
-        calls = page.evaluate("window.__A0_DOCUMENT_FIXTURE__.calls")
-        assert not any(call['operation'] == 'document_draft' for call in calls), calls
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        return {"evidence":"SIMULATED_HOST_CORE_FIXTURE", "viewport":label, "theme":theme,
-                "geometry":geometry, "editor_preserved":True, "status_accessibility":status, "screenshot":_recorded(shot)}
-    finally:
-        context.close()
-
-
-def read_narrow_dock_library(browser, problems, theme, viewport=("1600x1000@100", 1600, 1000, 1.0)):
+def read_narrow_dock_library(browser, problems, theme, viewport=("1440x1000@100", 1440, 1000, 1.0)):
     """A wide window can contain narrow real Dock panels; clicks must still work."""
     context, page = open_library_page(browser, problems,
         stub=host_bridge_stub(stateful_documents=True), viewport=viewport)
@@ -2236,319 +1801,258 @@ def read_narrow_dock_library(browser, problems, theme, viewport=("1600x1000@100"
         context.close()
 
 
-def canonical_host_surface(browser, problems: list[str]) -> dict[str, object]:
-    """Render the formal Tauri host UI in a real Chromium engine, once, and read its affordances.
-
-    Until now this job only ever drove the browser *fallback* surface: `SpaceView` mounts the
-    canonical spaces only when `window.__TAURI__` exists. WebView2 is the same engine family as
-    Chromium, so this is where a host-only affordance such as the directory picker becomes a
-    measurement rather than a jsdom assumption. It does not open a native dialog, and claims none.
-    """
-    label, width, height, scale = DESKTOP_MATRIX[0]
-    context = browser.new_context(
-        viewport={"width": width, "height": height},
-        device_scale_factor=scale,
-        reduced_motion="reduce",
-        service_workers="block",
-    )
-    page = context.new_page()
-    page.on("pageerror", lambda error: problems.append(f"canonical-pageerror:{error}"))
-    page.on(
-        "console",
-        lambda message: problems.append(f"canonical-console:{message.text}")
-        if message.type == "error" else None,
-    )
-
-    def route_api(route: Route) -> None:
-        route_fixture_request(route, problems)
-
-    context.add_init_script(host_bridge_stub())
-    context.route("**/*", route_api)
-    context.route_web_socket("**/*", lambda websocket: None)
-    page.goto(URL, wait_until="networkidle")
-    pause_first_use_guide(page)
-
-    assert page.evaluate("() => Boolean(window.__TAURI__?.core?.invoke)"), "the host stub did not reach the page"
-    # The desktop surface names its own liveness, which the browser fallback never shows; that is
-    # the discriminator between "mounted the host UI" and "silently rendered the fallback shell".
-    page.get_by_role("navigation", name="应用菜单", exact=True).wait_for(state="visible")
-    liveness = page.locator('.stitch-window-tools .stitch-connection-state[data-state="available"][title="本地连接可用"]')
-    liveness.wait_for(state="visible")
-    assert "可用" in liveness.inner_text(), "no desktop liveness on the surface"
-    assert page.get_by_text("本地桌面恢复").count() == 0, "the canonical surface fell back to the recovery shell"
-
-    # A confirmed host fixture must retain usable diagnostics, not silently become preview.
-    check_shell_pointer_targets(page)
-    diagnostic = page.locator(".stitch-window-tools").get_by_role("button", name="运行诊断", exact=True)
-    diagnostic.click()
-    diagnostic_dialog = page.get_by_role("dialog", name="运行诊断", exact=True)
-    diagnostic_dialog.wait_for()
-    diagnostic_dialog.get_by_role("button", name="关闭运行诊断", exact=True).click()
-    diagnostic_dialog.wait_for(state="detached")
-    diagnostic.wait_for()
-    page.wait_for_function("() => document.activeElement === document.querySelector('.stitch-window-tools [data-diagnostic-trigger=\"true\"]')")
-
-    # Import/template regression belongs to the explicit canonical compatibility route.
-    page.evaluate("location.hash = 'space=library'")
-    page.get_by_role("heading", name="资料库").first.wait_for()
-    folder = page.locator("input[aria-label='选择文件夹']")
-    folder.wait_for()
-    # `选择文件夹` exists only on the canonical library surface, so its presence is also the proof
-    # that this page really mounted the host UI rather than the fallback one.
-    affordance = folder.evaluate(
-        "(node) => ({directory: node.webkitdirectory === true, multiple: node.multiple,"
-        " hasDirectoryAttribute: node.hasAttribute('directory')})"
-    )
-    assert affordance == {"directory": True, "multiple": True, "hasDirectoryAttribute": True}, affordance
-    single_file_inputs = page.locator("input[aria-label='导入原件']").count()
-    assert single_file_inputs == 1, single_file_inputs
-
-    # The frame must show the surface its name claims. read_navigation_levels() navigates away
-    # to the learning space, so capturing after it produced a file called
-    # "canonical-host-library-*.png" that actually depicted 学习 - and the ledger row citing it
-    # as library evidence inherited that mismatch.
-    shot = ARTIFACTS / f"canonical-host-library-{label}.png"
-    page.screenshot(path=str(shot), full_page=True)
-    # The one genuinely new visible surface on this product entry, asserted here because nothing
-    # guarded it before: deleting the launcher entirely left every prior gate green.
-    templates = read_template_surface(page, label)
-    navigation = read_navigation_levels(page)
-    # Focus mode hides the shared companion owner without discarding its draft.
-    # Returning to the regular workspace must keep focus on the business action.
-    companion_before_focus = page.locator('#stitch-companion-window').is_visible()
-    companion_owner = page.locator('#stitch-companion-window').element_handle()
-    assert companion_owner is not None, 'shared companion owner was not mounted'
-    enter_focus = page.get_by_role('button', name='进入聚焦模式', exact=True)
-    enter_focus.click()
-    exit_focus = page.get_by_role('button', name='退出聚焦模式', exact=True)
-    exit_focus.wait_for(state='visible')
-    assert companion_owner.evaluate("node => node === document.querySelector('#stitch-companion-window')")
-    assert not page.locator('#stitch-companion-window').is_visible()
-    exit_focus.click()
-    enter_focus.wait_for(state='visible')
-    page.get_by_role('navigation', name='工作空间快捷导航', exact=True).wait_for(state='visible')
-    assert enter_focus.evaluate('node => node === document.activeElement'), 'automatic companion reveal stole learning focus'
-    assert companion_owner.evaluate("node => node === document.querySelector('#stitch-companion-window')")
-    assert page.locator('#stitch-companion-window').is_visible() == companion_before_focus
-    # The navigation probe ends on the learning space; keep that frame under its own name.
-    navigation_shot = ARTIFACTS / f"canonical-host-learning-{label}.png"
-    page.screenshot(path=str(navigation_shot), full_page=True)
-    result: dict[str, object] = {
-        "viewport": label,
-        "host_bridge_stubbed": True,
-        "recovery_shell": False,
-        "diagnostic_center": {"ready_trigger_required": True, "opened_and_closed": True, "focus_restored": True},
-        "canonical_library_mounted": True,
-        "single_file_import_inputs": single_file_inputs,
-        "folder_affordance": affordance,
-        "template_workspace": templates,
-        "navigation_levels": navigation,
-        "learning_focus_return": {"business_focus_retained": True, "companion_visibility_restored": True},
-        "screenshot": _recorded(shot),
-        "navigation_screenshot": _recorded(navigation_shot),
-    }
-    context.close()
-    # Separate contexts: the outage fixture and the narrow windows must not contaminate the
-    # affordance run above, and each declares its own viewport rather than inheriting one.
-    result["template_roundtrip"] = [read_template_roundtrip(browser, viewport, problems, theme)
-        for viewport in DESKTOP_MATRIX if viewport[0] in ("900x800@100", "640x480@100")
-        for theme in AAOS_THEME_IDS]
-    result["template_unreadable"] = read_template_failure(browser, problems)
-    result["template_reachability"] = [
-        read_template_reachability(browser, viewport, problems)
-        for viewport in DESKTOP_MATRIX
-        if viewport[0] in TEMPLATE_NARROW_VIEWPORTS
-    ]
-    result["library_geometry"] = [
-        read_library_geometry(browser, viewport, problems)
-        for viewport in DESKTOP_MATRIX
-        if viewport[0] in LIBRARY_GEOMETRY_VIEWPORTS
-    ]
-    result["semantic_reading"] = [read_semantic_reading(browser, viewport, problems, theme)
-        for viewport in DESKTOP_MATRIX if viewport[0] in ("1440x1000@100", "640x800@100", "640x480@100",
-            "1920x1080@125", "1920x1080@150", "1920x1080@200")
-        for theme in ("blueprint", "blueprint-light")]
-    result["semantic_reading"].append(read_semantic_reading(
-        browser, ("390x844@100", 390, 844, 1), problems, "cosmic"))
-    result["narrow_dock_reading"] = [read_narrow_dock_library(browser, problems, theme)
-        for theme in AAOS_THEME_IDS]
-    result["narrow_dock_reading"].append(read_narrow_dock_library(browser, problems, "cosmic", ("1600x1000@125",1280,800,1.25)))
-    result["top_navigation"] = [read_top_navigation(browser, viewport, problems, "cosmic")
-        for viewport in (("1672x941@100",1672,941,1), ("390x844@100",390,844,1),
-            ("640x480@100",640,480,1), ("640x800@100",640,800,1),
-            ("1920x1080@125",1536,864,1.25), ("1920x1080@150",1280,720,1.5),
-            ("1920x1080@200",960,540,2))]
-    return result
+def check_companion_panel(page):
+    trigger = page.locator(".fusion-companion-trigger")
+    panel = page.locator(".fusion-companion")
+    assert not panel.is_visible()
+    trigger.press("Enter")
+    panel.wait_for()
+    page.wait_for_function("Boolean(document.activeElement?.closest('.fusion-companion'))")
+    owner = panel.element_handle()
+    panel.get_by_role("button", name="收起人物", exact=True).click()
+    page.keyboard.press("Escape")
+    panel.wait_for(state="hidden")
+    assert trigger.evaluate("el => el === document.activeElement")
+    trigger.click()
+    assert owner.evaluate("el => el === document.querySelector('.fusion-companion')")
+    assert panel.get_by_role("button", name="收起人物", exact=True).get_attribute("aria-pressed") == "true"
+    panel.get_by_role("button", name="收起伴学", exact=True).click()
+    return {"ownership_retained": True, "keyboard_open_close": True, "presentation_retained": True}
 
 
-def main() -> None:
+LIBRARY_GEOMETRY_VIEWPORTS = ("900x800@100", "840x800@100", "760x800@100", "640x800@100", "640x480@100")
+READER_VIEWPORTS = ("1440x1000@100", "640x800@100", "640x480@100", "1920x1080@125", "1920x1080@150", "1920x1080@200")
+
+
+def read_catalog_at_viewport(browser, viewport, problems):
+    context, page = open_library_page(browser, problems, stub=host_bridge_stub(), viewport=viewport)
+    try:
+        return read_template_surface(page, viewport[0])
+    finally:
+        context.close()
+
+
+def canonical_host_surface(browser, problems):
+    context, page = open_library_page(browser, problems, stub=host_bridge_stub(stateful_documents=True),
+                                      viewport=DESKTOP_MATRIX[0])
+    try:
+        page.locator('.stitch-connection-state[data-state="available"]').wait_for()
+        check_shell_pointer_targets(page)
+        diagnostic = page.get_by_role("button", name="运行诊断", exact=True)
+        diagnostic.click()
+        dialog = page.get_by_role("dialog", name="运行诊断", exact=True)
+        dialog.get_by_role("button", name="关闭运行诊断", exact=True).click()
+        dialog.wait_for(state="detached")
+        page.wait_for_function("document.activeElement?.matches('[data-diagnostic-trigger=true]')")
+        navigation = check_product_navigation_targets(page)
+        navigate_ui_page(page, "02")
+        row = page.get_by_role("button", name="打开文档 引用目标 1 · 独立历史正文", exact=True)
+        row.click()
+        reader = page.get_by_role("region", name="阅读与编辑文档视图", exact=True)
+        editor = reader.get_by_role("textbox", name="文档草稿")
+        editor.wait_for()
+        assert "绑定历史正文 1 v1" in editor.inner_text()
+        owner = editor.element_handle()
+        batch = reader.locator("details.reader-batch-tools")
+        folder = batch.get_by_label("选择文件夹")
+        assert batch.get_attribute("open") is None and not folder.is_visible()
+        batch.locator("summary").first.click()
+        folder.wait_for()
+        assert folder.evaluate("el => el.webkitdirectory && el.multiple")
+        batch.locator("summary").first.click()
+        for theme in AAOS_THEME_IDS:
+            select_ui_theme(page, theme)
+            assert owner.evaluate("el => el.isConnected") and "绑定历史正文 1 v1" in editor.inner_text()
+        assert not any(call["operation"] == "document_draft" for call in page.evaluate("window.__A0_DOCUMENT_FIXTURE__.calls"))
+        # Source-oriented compatibility entry still exposes original-file imports and the
+        # immutable identity behind the selected object's display trail.
+        page.evaluate("location.hash = 'space=library'")
+        page.get_by_role("heading", name="资料库", exact=True).first.wait_for()
+        assert page.get_by_label("导入原件", exact=True).count() == 1
+        source_navigation = read_navigation_levels(page)
+        enter_focus = page.get_by_role("button", name="进入聚焦模式", exact=True)
+        enter_focus.click()
+        assert not page.locator(".fusion-rail").is_visible()
+        page.get_by_role("button", name="退出聚焦模式", exact=True).click()
+        page.locator(".fusion-rail").wait_for()
+        assert enter_focus.evaluate("el => el === document.activeElement")
+        return {"navigation": navigation, "reader": "a0_target_1", "folder_affordance": True,
+                "diagnostics_focus_restored": True, "learning_focus_restored": True,
+                "source_navigation": source_navigation,
+                "semantic_reading": [read_semantic_reading(browser, viewport, problems, theme)
+                    for viewport in DESKTOP_MATRIX if viewport[0] in READER_VIEWPORTS for theme in AAOS_THEME_IDS],
+                "narrow_dock_reading": [read_narrow_dock_library(browser, problems, theme) for theme in AAOS_THEME_IDS],
+                "template_catalog": [read_catalog_at_viewport(browser, viewport, problems)
+                    for viewport in DESKTOP_MATRIX if viewport[0] in LIBRARY_GEOMETRY_VIEWPORTS],
+                "template_roundtrip": [read_template_roundtrip(browser, viewport, problems, theme)
+                    for viewport in DESKTOP_MATRIX if viewport[0] in ("900x800@100", "640x480@100")
+                    for theme in AAOS_THEME_IDS],
+                "template_unreadable": read_template_failure(browser, problems)}
+    finally:
+        context.close()
+
+
+@contextmanager
+def serve_frontend(dist):
+    if dist is None:
+        process, log = start_vite(RUNTIME / "a0-canonical-vite.log")
+        try:
+            yield {"mode": "vite-development"}
+        finally:
+            stop_vite(process, log)
+    else:
+        dist = dist.resolve(strict=True)
+        if not (dist / "index.html").is_file():
+            raise ValueError(f"Missing built frontend index in {dist}")
+
+        class Handler(SimpleHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+        def fingerprints():
+            return {path.relative_to(dist).as_posix(): sha256(path.read_bytes()).hexdigest()
+                    for path in sorted(dist.rglob("*")) if path.is_file()}
+
+        files = fingerprints()
+        with ThreadingHTTPServer(("127.0.0.1", PORT), partial(Handler, directory=str(dist))) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                yield {"mode": "production-dist", "directory": str(dist), "files": files}
+            finally:
+                server.shutdown()
+                thread.join()
+        assert files == fingerprints(), "Built frontend changed during qualification"
+
+
+def main(dist: Path | None = None) -> None:
     RUNTIME.mkdir(parents=True, exist_ok=True)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     revision_before = source_revision()
-    process, log = start_vite(RUNTIME / "a0-canonical-vite.log")
     errors: list[str] = []
     viewports: dict[str, object] = {}
     themes: dict[str, object] = {}
     canonical_problems: list[str] = []
     canonical: dict[str, object] = {}
-    try:
-        with sync_playwright() as playwright:
-            browser_options = {"headless":True}
-            if os.name == "nt":
-                chromium = _declared_tool("ext.toolchains.playwright-chromium","playwright-chromium")
-                if not chromium:
-                    raise RuntimeError("Declared playwright-chromium executable is missing; no automatic install")
-                declared_build = next((p for p in Path(chromium).parts if p.startswith("chromium-")),None)
-                expected_build = next((p for p in Path(playwright.chromium.executable_path).parts if p.startswith("chromium-")),None)
-                if not declared_build or declared_build!=expected_build:
-                    raise RuntimeError("Declared Chromium build does not match this Playwright runtime")
-                browser_options["executable_path"] = chromium
-            browser = playwright.chromium.launch(**browser_options)
-            for label, width, height, scale in DESKTOP_MATRIX:
-                context = browser.new_context(
-                    viewport={"width": width, "height": height},
-                    device_scale_factor=scale,
-                    reduced_motion="reduce",
-        service_workers="block",
-                )
-                page = context.new_page()
-                page.on("pageerror", lambda error: errors.append(f"pageerror:{error}"))
-                page.on(
-                    "console",
-                    lambda message: errors.append(f"console:{message.text}")
-                    if message.type == "error" else None,
-                )
+    with serve_frontend(dist) as frontend, sync_playwright() as playwright:
+        browser_options = {"headless":True}
+        if os.name == "nt":
+            chromium = _declared_tool("ext.toolchains.playwright-chromium","playwright-chromium")
+            if not chromium:
+                raise RuntimeError("Declared playwright-chromium executable is missing; no automatic install")
+            declared_build = next((p for p in Path(chromium).parts if p.startswith("chromium-")),None)
+            expected_build = next((p for p in Path(playwright.chromium.executable_path).parts if p.startswith("chromium-")),None)
+            if not declared_build or declared_build!=expected_build:
+                raise RuntimeError("Declared Chromium build does not match this Playwright runtime")
+            browser_options["executable_path"] = chromium
+        browser = playwright.chromium.launch(**browser_options)
+        for label, width, height, scale in DESKTOP_MATRIX:
+            context = browser.new_context(
+                viewport={"width": width, "height": height},
+                device_scale_factor=scale,
+                reduced_motion="reduce",
+                service_workers="block",
+            )
+            page = context.new_page()
+            page.on("pageerror", lambda error: errors.append(f"pageerror:{error}"))
+            page.on(
+                "console",
+                lambda message: errors.append(f"console:{message.text}")
+                if message.type == "error" else None,
+            )
 
-                def route_api(route: Route) -> None:
-                    route_fixture_request(route, errors)
+            def route_api(route: Route) -> None:
+                route_fixture_request(route, errors)
 
-                context.route("**/*", route_api)
-                context.route_web_socket("**/*", lambda websocket: None)
-                page.goto(URL, wait_until="networkidle")
-                pause_first_use_guide(page)
-                page.get_by_role("heading", name="今日工作台", exact=True).first.wait_for()
-                assert not page.evaluate("Boolean(document.activeElement?.closest('#stitch-companion-window'))"), "automatic companion stole business focus"
-                stitch_menus = check_stitch_application_menus(page)
-                stitch_companion = check_stitch_companion(page)
-                drawer_result = check_navigation_drawer(page)
-                geometry = check_geometry(
-                    measure_geometry(page, chrome_bands(page)),
-                    width=width, height=height, scale=scale, bands=chrome_bands(page),
-                )
-
-                accessibility = {}
-                brand_identity = {}
-                shell_targets = {}
-                for theme in AAOS_THEME_IDS:
-                    select_ui_theme(page, theme)
-                    page.wait_for_timeout(200)
-                    check_geometry(measure_geometry(page, chrome_bands(page)),
-                                   width=width, height=height, scale=scale, bands=chrome_bands(page))
-                    try:
-                        accessibility[theme] = check_status_accessibility(page)
-                    except AssertionError as error:
-                        raise AssertionError((label, theme, str(error))) from error
-                    brand_identity[theme] = check_brand_identity(page, theme, (label, width, height, scale))
-                    # Browser preview has no confirmed Core working-state identity: diagnostics
-                    # stay quarantined and expose their explicit connection recheck action.
-                    shell_targets[theme] = check_shell_pointer_targets(page, diagnostics_suspended=True)
-                select_ui_theme(page, "black")
-
-                faults = status_fault_selftest(page, width, height, scale) if (width, height) == (640, 480) else []
-
-                page.get_by_role("button", name="打开全局命令").click()
-                page.get_by_role("dialog", name="全局命令").wait_for()
-                check_menu_text(page.locator('.command-palette'))
-                page.get_by_role("button", name="关闭全局命令").click()
-                # Focus contract, measured in the browser rather than in jsdom: closing
-                # with Escape returns focus to the trigger that opened it, and Ctrl+K
-                # lands the caret in the search field.
-                page.get_by_role("button", name="打开全局命令").click()
-                page.get_by_role("dialog", name="全局命令").wait_for()
-                page.keyboard.press("Escape")
-                page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
-                # Radix restores focus on the next frame, so read it after a settle rather
-                # than in the same tick as the detach.
-                page.wait_for_timeout(200)
-                restored = page.evaluate(
-                    "() => { const el = document.activeElement;"
-                    " return el && {tag: el.tagName, label: el.getAttribute('aria-label'), cls: el.className}; }"
-                )
-                assert restored == {"tag": "BUTTON", "label": "打开全局命令", "cls": "command-trigger"}, restored
-                page.keyboard.press("Control+k")
-                page.get_by_role("dialog", name="全局命令").wait_for()
-                page.wait_for_timeout(200)
-                opened = page.evaluate(
-                    "() => { const el = document.activeElement; return el && {tag: el.tagName, label: el.getAttribute('aria-label')}; }"
-                )
-                assert opened == {"tag": "INPUT", "label": "搜索空间或命令"}, opened
-                page.keyboard.press("Escape")
-                page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
-                page.evaluate("location.hash = 'space=learning'")
-                page.get_by_role("heading", name="学习", exact=True).first.wait_for()
-                assert page.get_by_role("button", name="视觉课件").count() == 0
-                assert page.get_by_role("button", name="空间记忆").count() == 0
-                page.get_by_role("button", name="展开活动坞").click()
-                assert page.get_by_role("button", name="取消投递（不可用）").count() == 0
-
+            context.route("**/*", route_api)
+            context.route_web_socket("**/*", lambda websocket: None)
+            page.goto(URL, wait_until="networkidle")
+            pause_first_use_guide(page)
+            page.get_by_role("heading", name="今日工作台", exact=True).first.wait_for()
+            assert page.locator(".fusion-workspace").count() == 1
+            assert page.evaluate("document.documentElement.dataset.aaosTheme") == "black"
+            companion = check_companion_panel(page)
+            drawer_result = check_navigation_drawer(page)
+            accessibility = {}
+            brand_identity = {}
+            shell_targets = {}
+            for theme in AAOS_THEME_IDS:
+                select_ui_theme(page, theme)
+                geometry = check_geometry(measure_geometry(page, CHROME_BANDS),
+                    width=width, height=height, scale=scale, bands=CHROME_BANDS)
+                accessibility[theme] = check_status_accessibility(page)
+                brand_identity[theme] = check_brand_identity(page, theme, label)
+                shell_targets[theme] = check_shell_pointer_targets(page, diagnostics_suspended=True)
                 if label == DESKTOP_MATRIX[0][0]:
-                    glows: dict[str, str] = {}
-                    for theme in AAOS_THEME_IDS:
-                        select_ui_theme(page, theme)
-                        page.wait_for_timeout(150)
-                        applied = page.evaluate("document.documentElement.dataset.aaosTheme")
-                        brand = check_brand_identity(page, theme, (label, width, height, scale))["top_mark"]
-                        surface = page.evaluate("getComputedStyle(document.body).backgroundColor")
-                        assert applied == theme, (applied, theme)
-                        assert brand and brand["complete"], (theme, brand)
-                        # check_brand_identity checks the committed 16px SVG menu slot,
-                        # intrinsic ratio and actual painted contrast for this theme.
-                        assert brand["box"][1] == 16 and brand["objectFit"] == "contain", brand
-                        # Retain the five-theme token contract; the new compact titlebar has no required halo.
-                        assert brand["token"], (theme, brand)
-                        glows[theme] = brand["token"]
-                        shot = ARTIFACTS / f"canonical-theme-{theme}-{label}.png"
-                        page.screenshot(path=str(shot))
-                        themes[theme] = {
-                            "root_attribute": applied,
-                            "brand_mark": brand,
-                            "body_surface": surface,
-                            "screenshot": _recorded(shot),
-                        }
-                    assert len({glows[id] for id in ("black", "white", "cosmic")}) == 3, glows
-                    assert all(glows[id] for id in AAOS_THEME_IDS), glows
-                    select_ui_theme(page, "black")
+                    shot = ARTIFACTS / f"canonical-theme-{theme}-{label}.png"
+                    page.screenshot(path=str(shot))
+                    themes[theme] = {"brand": brand_identity[theme], "screenshot": _recorded(shot)}
+            select_ui_theme(page, "black")
+            faults = status_fault_selftest(page, width, height, scale) if (width, height) == (640, 480) else []
 
-                screenshot = ARTIFACTS / f"canonical-shell-{label}.png"
-                page.screenshot(path=str(screenshot), full_page=True)
-                viewports[label] = {
-                    "geometry": geometry,
-                    "navigation_drawer": drawer_result,
-                    "application_menus": stitch_menus,
-                    "companion_window": stitch_companion,
-                    "status_accessibility": accessibility,
-                    "brand_identity": brand_identity,
-                    "shell_targets": shell_targets,
-                    "status_fault_selftest": faults,
-                    "screenshot": _recorded(screenshot),
-                }
-                context.close()
-            canonical = canonical_host_surface(browser, canonical_problems)
-            browser.close()
-    finally:
-        stop_vite(process, log)
+            page.get_by_role("button", name="打开全局命令").click()
+            page.get_by_role("dialog", name="全局命令").wait_for()
+            check_menu_text(page.locator('.command-palette'))
+            page.get_by_role("button", name="关闭全局命令").click()
+            # Focus contract, measured in the browser rather than in jsdom: closing
+            # with Escape returns focus to the trigger that opened it, and Ctrl+K
+            # lands the caret in the search field.
+            page.get_by_role("button", name="打开全局命令").click()
+            page.get_by_role("dialog", name="全局命令").wait_for()
+            page.keyboard.press("Escape")
+            page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
+            # Radix restores focus on the next frame, so read it after a settle rather
+            # than in the same tick as the detach.
+            page.wait_for_timeout(200)
+            restored = page.evaluate(
+                "() => { const el = document.activeElement;"
+                " return el && {tag: el.tagName, label: el.getAttribute('aria-label'), cls: el.className}; }"
+            )
+            assert restored == {"tag": "BUTTON", "label": "打开全局命令", "cls": "command-trigger"}, restored
+            page.keyboard.press("Control+k")
+            page.get_by_role("dialog", name="全局命令").wait_for()
+            page.wait_for_timeout(200)
+            opened = page.evaluate(
+                "() => { const el = document.activeElement; return el && {tag: el.tagName, label: el.getAttribute('aria-label')}; }"
+            )
+            assert opened == {"tag": "INPUT", "label": "搜索空间或命令"}, opened
+            page.keyboard.press("Escape")
+            page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
+            page.evaluate("location.hash = 'space=learning'")
+            page.get_by_role("heading", name="学习", exact=True).first.wait_for()
+            assert page.get_by_role("button", name="视觉课件").count() == 0
+            assert page.get_by_role("button", name="空间记忆").count() == 0
+            page.get_by_role("button", name="展开活动坞").click()
+            assert page.get_by_role("button", name="取消投递（不可用）").count() == 0
+
+            screenshot = ARTIFACTS / f"canonical-shell-{label}.png"
+            page.screenshot(path=str(screenshot), full_page=True)
+            viewports[label] = {
+                "geometry": geometry,
+                "navigation_drawer": drawer_result,
+                "companion_panel": companion,
+                "status_accessibility": accessibility,
+                "brand_identity": brand_identity,
+                "shell_targets": shell_targets,
+                "status_fault_selftest": faults,
+                "screenshot": _recorded(screenshot),
+            }
+            context.close()
+        canonical = canonical_host_surface(browser, canonical_problems)
+        browser.close()
 
     assert not errors, errors
     assert not canonical_problems, canonical_problems
     revision = source_revision()
     assert revision_before["base_commit"] == revision["base_commit"] and revision_before["source_tree_sha256"] == revision["source_tree_sha256"], "A0 source changed during browser qualification"
     report = {
-        "schema": "archeaxis/canonical-browser-smoke/v6",
+        "schema": "archeaxis/canonical-browser-smoke/v7",
         "status": "PASS",
-        "layout_contract": "AAOS-STITCH-CHROME-20261021",
+        "layout_contract": "AAOS-FUSION-WORKSPACE-SUP-037/038",
         "evidence": "SIMULATED_HOST_CORE_FIXTURE",
         "source_revision": revision,
         "source_before": revision_before,
+        "frontend": frontend,
         "source_consistent": True,
         "network": "owned-loopback-only; fixture API; service-workers blocked; WebSockets mocked; Vite proxy disabled",
         "errors": errors,
@@ -2558,9 +2062,11 @@ def main() -> None:
         "canonical_host_problems": canonical_problems,
     }
     output = ARTIFACTS / "canonical-browser-smoke.json"
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     print(json.dumps({"status": report["status"], "evidence": report["evidence"], "viewports": len(viewports), "source_consistent": True, "report": str(output)}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, help="Serve this prebuilt frontend instead of starting Vite")
+    main(parser.parse_args().dist)

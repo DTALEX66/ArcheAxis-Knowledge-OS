@@ -1,9 +1,8 @@
 # Directory Authority Index
 
-> **2026-10-12 当前路由与状态**：产品实施 RUNNING_BY_OWNER / PARTIAL；源码已通过 PR #184 并入 main。当前任务与授权读[活动指针](current/AAOS-ACTIVE-EXECUTION.json)，实际进度读其指定的执行记录；仓库收敛与接续读[接续记录](history/repository-consolidation-20261019/current/AAOS-REPOSITORY-CONTINUITY-20261012.md)。2026-10-10 暂停仅为历史快照；六项核心能力增量仍 FROZEN_BY_OWNER，V01 暂停、FT01–04 冻结。公开发布和真实用户数据覆盖未授权；指定Green程序更新已授权，须先满足活动指针`green_update_authorization`的候选资格、备份及精确成员核验。 文件身份及旧路径按[路径身份路由](current/AAOS-AUTHORITY-ROUTES.json)分类。
+> **现行入口**：任务与授权按[活动指针](current/AAOS-ACTIVE-EXECUTION.json)，实际进度按其指定的唯一执行记录。正式界面和品牌沿 [SUP-037 融合工作区](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)与 [SUP-038 品牌规范](truth/NAMING_CONTRACT_V2.md#active-vector-brand)。文件身份及旧路径按[路径身份路由](current/AAOS-AUTHORITY-ROUTES.json)分类。
 
-> **2026-10-09 当前执行覆盖**：用户已选择新 UI 优先任务及 G01；规范活动指针为 [AAOS-ACTIVE-EXECUTION](current/AAOS-ACTIVE-EXECUTION.json)，当前任务来源为 [UI 优先 TaskPack](taskpacks/aaos-ui-first-20261009/TASKPACK.md)，实际进度只读 [UI 执行记录](current/AAOS-UI-FIRST-EXECUTION-20261009.md)。规划原文的 PLANNING_READY / NOT_EXECUTED 是规划时状态，激活与实际结果由当前覆盖记录，不改写不可变原包。AAOS-01 Q00–Q15 台账仅记录该继承工作流，不代表新 UI 全队列；旧 R6/M0 整包顺序冻结，有效合同、单一 Rust Core writer、内容先保存及历史证据保留。V01 继续暂停。
-> 当前新布局、架构和其余产品界面按新任务执行；新建或无效偏好默认 `cosmic`，保留有效已存偏好；`blueprint`、`blueprint-light`、`black`、`white` 均可切换。五主题共用新布局、组件状态及统一语义颜色；一个主题内部的按钮、菜单、侧栏与正文保持一致。主题不更改 Core 配置或知识数据。
+> **2026-10 历史快照**：当时选择了 [UI 优先 TaskPack](taskpacks/aaos-ui-first-20261009/TASKPACK.md)和 G01，仓库收敛记录见[当时接续](history/repository-consolidation-20261019/current/AAOS-REPOSITORY-CONTINUITY-20261012.md)。旧布局、五主题和任务暂停状态按原日期保存在历次决定中。
 > 平台指令优先；平台范围内用户当前明确决定优先于项目旧描述。此文档同步不授予 commit、push、merge、发布、私人账户/会话访问或恢复暂停的云端任务权限；本机资源索引不是云端权限。
 
 
@@ -133,6 +132,34 @@ Owner 2026-10-30 追加外溢数据追踪、迁移和清理，沿活动指针的
 保留紧凑原失败、manifest、来源和实际结果，大副本不作为留证默认方式。优先复用已审归属与现有清单，用当前metadata、占用/删除句柄及缺失后验完成必要验证；普通再生缓存不强制重复全载荷hash、全RM或整包恢复演练。硬链接只unlink选中旧名字，不能宣称相同逻辑大小的物理释放。真实ACL/锁/执行策略拒绝仅阻塞对应范围，不绕过；读取权限不等于删除权限。
 
 新产物先复用共享输入/原地准备并沿canonical run落点；替代者可用后退役旧生成副本，测试终态复核其temp/cache，当前仍需调试的最新版保留。固定增长基线只在已授权实际治理批次后更新，禁止逐包自动上调掩盖累计增长。现有>=1GiB便携producer门禁继续执行；其他producer的自动保留/增长门禁未全面覆盖，不能把本规则或NO_NEW_GROWTH_TRIGGER当作自动清理已经实现。
+
+<a id="continued-storage-governance"></a>
+
+### 持续清理与已核验范围
+
+继续使用本页的目录分类、固定增长基线和便携产物 pre／投影／post 门禁。按生产者、终态和最后使用者判断清理范围。相同内容或同路径的现有结论直接复用，只有对象、消费者、恢复来源或权限变化时才补核验。配置、源码和已验产品行为没有变化的清理批次沿用原测试结果。
+
+| 产物 | 正式落点与保留规则 |
+| --- | --- |
+| 源码、合同、正式文档 | 进入既有源码模块或公开文档路径。比对 GitHub 时记录实际分支和完整提交 SHA，Git 树的文件大小只对照已提交源码。Release 附件独立比对大小及 SHA-256。 |
+| 构建、下载和解包缓存 | 用开发启动器的 `.project-local/build/` 与 `.project-local/cache/`。同一锁定依赖复用一份缓存。删除公开包的解包副本前确认本地原包和锁文件校验；保留完成当前发布所需的构建。 |
+| Node、WebView2、pytest 临时数据 | 用本次 run 的独立临时目录，pytest 由 `dev.py` 写入 `.project-local/task-runtime/pytest-tmp/`。终态后清理明确可再生的缓存和合成夹具。保留测试结果、运行清单、浏览器资料及真实或归属不明的数据。 |
+| 旧实验安装器、展开运行树和前端生成物 | 用 `.project-local/runs/<checkout>/<run>/artifacts/` 或已声明的 artifacts 路径。优先保留现行完整安装基线、最新封存更新和实际需要的回滚件。同字节副本以保留原件和恢复映射回查。已确认被替代、源码可回查、无当前运行或回滚依赖的未发布实验构建，可按精确清单退役，保留原验收回执并更新直指旧实物的链接。 |
+| 源料、历史原件及恢复依据 | 保留于 `.project-local/archives/`；在 Git 记录可公开的条目、摘要和结论。原件去重必须能用保留字节和映射完整恢复，并核对原 SHA-256。旧审计、日志和安装构建脚本可原位压缩并保留原路径。 |
+
+每批记录精确作用域、源对象或生产者、当前消费者、处理结果、保留／恢复入口和实际容量变化，细节落项目 ignored 回执，结论只写[现行执行记录](current/AAOS-UI-FIRST-EXECUTION-20261009.md)。已处理路径从上一批回执接续。跳过的私有、ACL 拒绝和 reparse 路径由原有边界处理。
+
+已退出的探针回放仍需原路径时，可在同一 NTFS 卷内合并既有的只读运行文件组。按清单和实际 SHA-256 核对内容，列出全部硬链接路径，确认权限、普通文件属性和数据流一致，并记录原时间和恢复方式。仅适用于已有只读共享约定的生成件；独立文件身份有约束、可被就地写入或归属未确认的路径继续分别保留。
+
+`frontend/` 开发依赖沿 `package-lock.json` 和现有 `npm ci` 入口安装。发现旧包管理器缓存与现行安装并存时，按锁文件核对现行包和命令入口。先用现行安装重建残留命令脚本，在旧缓存暂时不可见时验证实际入口，随后退役旧缓存。Windows 清理嵌套包路径时使用原生长路径，直接解绑重解析点。
+
+清理 Tauri 的编译中间件时，沿当前 Host 的 Cargo 依赖文件定位仍在使用的生成目录。只退役有生产记录且当前依赖文件未引用的旧前端内嵌缓存，保留对应的 Vite 输出、构建回执和最新 Host。旧 Release 的运行资源缓存可按同一发布清单与实际 SHA-256 从保留的运行时逐件恢复。历史探针仍在用的解释器、标准库、入口和其他恢复来源保留在原路径。
+
+项目内保留的 Python 和 npm 依赖可按已安装包记录核对大型静态文件。依赖安装和构建空闲时可原位压缩，逐件核对内容、文件身份和修改时间，并保留锁文件、包清单和原压缩方式恢复入口。
+
+已结束的沙盒内嵌 Git 副本可复用主仓的 Git 对象库。先核对发布分支和提交，从完整对象清单中识别已发布对象，将副本独有对象单独归档。退役重复包前后核对原对象、提交、目录树和引用，保留原运行回执以及重建独立对象包的入口。此规则作用于已确认归属的历史副本。
+
+容量复核沿 [storage_report.py](../scripts/runtime/storage_report.py)。Windows 的 `--allocated` 按已处理的范围选 `runs`、`archives`、`build` 等，记录实占和排除项。预算与趋势继续使用 `--baseline` 同仓 v2 报告加 `--check-budgets`。两种口径分别记账。恢复数据占用从回收额中扣除，保留文件的硬链接别名减少只计路径变化。部分计量沿用 `PARTIAL`，估算标明沿用的范围。增长复核延续当前固定基线，物理实占下降本身不滚动或放宽基线。
 
 ### 2026-11-01 生产者治理后继
 

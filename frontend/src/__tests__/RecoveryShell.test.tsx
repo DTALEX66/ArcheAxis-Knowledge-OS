@@ -8,6 +8,7 @@ import { normalizeRecoveryStatus } from "../runtime/recovery";
 
 const recovery = vi.hoisted(() => ({
   getRecoveryStatus: vi.fn(),
+  waitForCoreExit: vi.fn(),
   getRecoveryLogTail: vi.fn(),
   enterRecoverySafeMode: vi.fn(),
   retryDesktopBackend: vi.fn(),
@@ -48,6 +49,7 @@ describe("Recovery Shell", () => {
     vi.resetAllMocks();
     vi.mocked(coreCommand).mockImplementation(async (operation) => (operation === "ui_state_read" ? {schema:"archeaxis.ui-working-state/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:0,state:{drafts:{},opened_documents:[],active_document:null,page_id:null,pending_original:null},draft_digests:{},pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false} : operation === "sources_list" ? { sources: [] } : operation === "learning_items" ? {items:[],count:0} : { documents: [],next_cursor:null,snapshot_count:0 }) as never);
     recovery.getRecoveryStatus.mockResolvedValue(failedRecovery);
+    recovery.waitForCoreExit.mockReturnValue(new Promise(() => {}));
     recovery.getRecoveryLogTail.mockResolvedValue({ lines: ["Core startup is unavailable"] });
     recovery.enterRecoverySafeMode.mockResolvedValue({ ...failedRecovery, safe_mode: true });
     recovery.retryDesktopBackend.mockResolvedValue(undefined);
@@ -305,6 +307,25 @@ describe("Recovery Shell", () => {
 
     expect(screen.queryByRole("button", { name: "全部页面，打开产品导航" })).not.toBeInTheDocument();
     expect(screen.getByRole("main", { name: "恢复工作台" })).toBeInTheDocument();
+  });
+
+  it("shows a native child exit before the heartbeat or backup enumeration completes", async () => {
+    vi.useFakeTimers();
+    const exit = deferred<typeof failedRecovery>();
+    const backups = deferred<typeof failedRecovery>();
+    recovery.getRecoveryStatus
+      .mockResolvedValueOnce({ ...failedRecovery, state: "ready", backend_available: true })
+      .mockReturnValueOnce(backups.promise);
+    recovery.waitForCoreExit.mockReturnValue(exit.promise);
+    render(<App />);
+    await act(async () => Promise.resolve());
+    expect(screen.getByRole("button", { name: "全部页面，打开产品导航" })).toBeInTheDocument();
+
+    await act(async () => exit.resolve({ ...failedRecovery, backups: [] }));
+    expect(screen.getByRole("button", { name: "重试启动" })).toBeEnabled();
+    expect(recovery.verifyCanonicalCore).toHaveBeenCalledOnce();
+    await act(async () => backups.resolve(failedRecovery));
+    expect(recovery.getRecoveryStatus).toHaveBeenCalledTimes(2);
   });
 
   it("moves a ready desktop into Recovery Shell when the liveness check observes Core stopped", async () => {

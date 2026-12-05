@@ -1,50 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { basename, resolve } from "node:path";
 import { AAOS_THEMES, AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, applyTheme, readThemePreference, writeThemePreference } from "../design-system/theme";
 
 const frontend = basename(process.cwd()) === "frontend" ? process.cwd() : resolve(process.cwd(), "frontend");
 
 describe("AAOS theme preferences", () => {
-  it("exposes the new reference themes and preserves the owner themes", () => {
-    expect(AAOS_THEMES.map((theme) => theme.id)).toEqual(["blueprint", "blueprint-light", "black", "white", "cosmic"]);
+  it("exposes the two monochrome themes", () => {
+    expect(AAOS_THEMES.map((theme) => theme.id)).toEqual(["black", "white"]);
   });
 
-  it("maps one real AAOS brand mark to each theme through the shared registry", () => {
+  it("uses the exact Owner-provided horizontal SVG in both themes", () => {
     expect(Object.keys(AAOS_THEME_REGISTRY)).toEqual(AAOS_THEMES.map(({ id }) => id));
-    for (const theme of AAOS_THEMES) {
-      const mark = AAOS_THEME_REGISTRY[theme.id].brandMark;
-      expect(mark).toMatch(/aaos-brand-mark-(black|white|cosmic)\.png$/);
-      const bytes = readFileSync(resolve(frontend, "src/assets", basename(mark)));
-      expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
-      // IHDR carries the canvas size, so the artwork itself is checked against the box the status
-      // bar draws it in: a re-cut at another ratio would squash the logo and no DOM assertion sees
-      // that, because the element keeps whatever width it was given.
-      const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
-      expect(Math.abs(width / height - BRAND_MARK_SLOT.width / BRAND_MARK_SLOT.height)).toBeLessThan(0.01);
-      expect(height).toBeGreaterThanOrEqual(BRAND_MARK_SLOT.height * 4);
-    }
-    expect(new Set(Object.values(AAOS_THEME_REGISTRY).map(({ brandMark }) => brandMark)).size).toBe(3);
+    const mark = AAOS_THEME_REGISTRY.black.brandMark;
+    expect(AAOS_THEME_REGISTRY.white.brandMark).toBe(mark);
+    expect(basename(mark)).toBe("AAOS-2.svg");
+    const bytes = readFileSync(resolve(frontend, "src/assets/brand", basename(mark)));
+    expect(createHash("sha256").update(bytes).digest("hex"))
+      .toBe("07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb");
+    expect(bytes.toString("latin1")).toContain(`viewBox="0 0 ${BRAND_MARK_SLOT.width} ${BRAND_MARK_SLOT.height}"`);
   });
 
   it("persists UI preference only and tolerates unavailable storage", () => {
     const values = new Map<string, string>();
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) };
-    expect(readThemePreference(storage)).toBe("cosmic");
+    expect(readThemePreference(storage)).toBe("black");
     writeThemePreference("white", storage);
     expect(readThemePreference(storage)).toBe("white");
-    expect(readThemePreference({ getItem: () => "warm-white" })).toBe("cosmic");
+    expect(readThemePreference({ getItem: () => "warm-white" })).toBe("black");
     expect(() => readThemePreference({ getItem: () => { throw new Error("disabled"); } })).not.toThrow();
-    expect(() => writeThemePreference("cosmic", { setItem: () => { throw new Error("disabled"); } })).not.toThrow();
+    expect(() => writeThemePreference("black", { setItem: () => { throw new Error("disabled"); } })).not.toThrow();
   });
 
   it("applies theme to the root without persisting business data", () => {
     const root = document.createElement("html");
-    applyTheme("cosmic", root);
-    expect(root.dataset.aaosTheme).toBe("cosmic");
+    applyTheme("black", root);
+    expect(root.dataset.aaosTheme).toBe("black");
   });
 
-  it("keeps cold surfaces and independently identifiable success, warning and danger semantics", () => {
+  it("keeps a single neutral palette in both themes with monochrome status semantics", () => {
     const css = readFileSync(resolve(frontend, "src/design-system/themes.css"), "utf8");
     const block = (id: string) => {
       const start = css.indexOf(`:root[data-aaos-theme="${id}"]`);
@@ -53,18 +48,28 @@ describe("AAOS theme preferences", () => {
       expect(end).toBeGreaterThan(start);
       return css.slice(start, end);
     };
-    for (const [id, warning] of [["black", "#70c6ff"], ["white", "#14577f"], ["cosmic", "#75d8f4"]]) {
+    // 只有 black / white 两个主题；遗留分支不得回到样式表。
+    expect(css).not.toContain('data-aaos-theme="cosmic"');
+    expect(css).not.toContain('data-aaos-theme="blueprint"');
+    expect(css).not.toContain('data-aaos-theme="blueprint-light"');
+
+    for (const id of ["black", "white"]) {
       const theme = block(id);
-      expect(theme).toContain(`--aaos-warning: ${warning};`);
-      expect(theme).toMatch(/--aaos-success:\s*#[0-9a-f]{6};/i);
-      expect(theme).toMatch(/--aaos-danger:\s*#[0-9a-f]{6};/i);
-      const statuses = ["success", "warning", "danger"].map((name) => theme.match(new RegExp(`--aaos-${name}:\\s*(#[0-9a-f]{6});`, "i"))?.[1]);
-      expect(new Set(statuses).size).toBe(3);
-      expect(theme).not.toMatch(/cream|ivory|beige|amber|gold|copper|#fff8e7|#fdf6ec|#f5ecd9|#d8b65f/i);
+      // 纯黑白决策：语义色与正文同源，状态差异由图标形状 + 中文文案承担。
+      for (const name of ["success", "warning", "danger"]) {
+        expect(theme).toMatch(new RegExp(`--aaos-${name}:\\s*#[0-9a-f]{6};`, "i"));
+      }
+      // 主题块内不得出现任何彩色（仅允许 r=g=b 的中性灰阶）。
+      const colors = [...theme.matchAll(/#([0-9a-f]{6})\b/gi)].map(([, hex]) => hex.toLowerCase());
+      expect(colors.length).toBeGreaterThan(0);
+      for (const hex of colors) {
+        const r = hex.slice(0, 2), g = hex.slice(2, 4), b = hex.slice(4, 6);
+        expect(r).toBe(g);
+        expect(g).toBe(b);
+      }
     }
-    const pearl = block("white");
-    expect(pearl).toContain("--aaos-background: #f4f6fa;");
+    const white = block("white");
+    expect(white).toContain("--aaos-background: #ffffff;");
     expect(css).toContain(':root[data-aaos-theme="white"] .badge-warning { color: var(--aaos-warning); background: var(--ax-warning-soft); }');
-    expect(pearl).not.toMatch(/ivory|cream|beige|amber|gold|copper|#fff8e7|#fdf6ec|#f5ecd9|#d8b65f/i);
   });
 });

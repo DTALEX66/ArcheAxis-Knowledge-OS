@@ -1,6 +1,8 @@
 //! Finite, Core-owned practice observations; no provider invocation occurs here.
 use crate::{AppState, request_actor, with_store};
-use archeaxis_domain::provider_learning::{self as learning, Activity, Cancel, Start, Submission};
+use archeaxis_domain::provider_learning::{
+    self as learning, Activity, AnswerDraftWrite, Cancel, Start, Submission,
+};
 use archeaxis_domain::{document, provider_material_grant::Snapshot, provider_question};
 use axum::{
     Json,
@@ -56,9 +58,10 @@ fn result(value: std::result::Result<Value, learning::Error>) -> Response {
 #[serde(deny_unknown_fields)]
 pub(crate) struct QuestionView {
     question_document: Snapshot,
+    review_attempt: Option<provider_question::ReviewAttempt>,
 }
 
-/// Local candidate projection only; it neither authorizes nor invokes DeepTutor.
+/// Local reference projection only; it neither authorizes nor invokes DeepTutor.
 pub(crate) async fn question_view(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -68,7 +71,11 @@ pub(crate) async fn question_view(
         return response;
     }
     with_store(state, move |conn| {
-        match provider_question::read_view(conn, &body.question_document) {
+        let view = match body.review_attempt.as_ref() {
+            Some(attempt) => provider_question::read_review(conn, &body.question_document, attempt),
+            None => provider_question::read_view(conn, &body.question_document),
+        };
+        match view {
             Ok(value) => Json(value).into_response(),
             Err(document::Error::NotFound) => (
                 StatusCode::NOT_FOUND,
@@ -138,6 +145,41 @@ pub(crate) async fn cancel(
     })
     .await
 }
+pub(crate) async fn read_answer_draft(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((activity, id)): Path<(String, String)>,
+) -> Response {
+    if let Err(response) = allowed(&headers) {
+        return response;
+    }
+    with_store(state, move |conn| {
+        match learning::read_answer_draft(conn, &activity, &id) {
+            Ok(body) => Json(body).into_response(),
+            Err(error) => result(Err(error)),
+        }
+    })
+    .await
+}
+
+pub(crate) async fn write_answer_draft(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((activity, id)): Path<(String, String)>,
+    Json(body): Json<AnswerDraftWrite>,
+) -> Response {
+    if let Err(response) = allowed(&headers) {
+        return response;
+    }
+    with_store(state, move |conn| {
+        match learning::write_answer_draft(conn, &activity, &id, &body) {
+            Ok(body) => Json(body).into_response(),
+            Err(error) => result(Err(error)),
+        }
+    })
+    .await
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct HistoryQuery {

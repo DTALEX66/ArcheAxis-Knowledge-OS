@@ -5,6 +5,7 @@ import "dockview-react/dist/styles/dockview.css";
 import "./dock-workspace.css";
 import { SpaceView } from "../spaces/SpaceView";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import { StitchResearchOutlet } from "../components/StitchWorkspaceChrome";
 import { findUiPage,defaultUiPage } from "../presentation/uiPages";
 import { failureMessage, userErrorMessage } from "../presentation/labels";
@@ -58,6 +59,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const presetRef=useRef(preset);presetRef.current=preset;
  const retained=useRef(new Map<string,ViewProps>());retained.current.set(id,view);
  const documentTitles=useRef(new Map<string,string>());
+ const closeOthersConfirm=useAaosConfirm();
  const [viewQuery,setViewQuery]=useState("");
  const inspections=useRef(new Map<string,ViewProps["onInspect"]>());
  const acceptance=useRef(onActivateView);acceptance.current=onActivateView;
@@ -175,7 +177,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
    <button onClick={()=>split("right")} disabled={locked}>左右分栏</button><button onClick={()=>split("below")} disabled={locked}>上下分栏</button>
    <button disabled={locked||!(view.initialDocumentId??working?.state.active_document)} onClick={()=>action(()=>open(documentPanelId(view.initialDocumentId??working!.state.active_document!),"right"))}>并排打开当前文档</button>
    <button onClick={()=>{const panel=active();if(panel)api.current?.removePanel(panel);}}>关闭当前视图</button>
-   <button disabled={locked||!api.current?.activePanel} onClick={()=>action(()=>{const selected=document.querySelector('.dock-workspace [role="tab"][aria-selected="true"]')?.getAttribute("data-tab-panel-id");const keep=api.current?.panels.find(panel=>panel.id===selected)??active();if(!keep||!api.current)return;if(view.hasUnsavedDrafts&&!window.confirm("有未保存草稿。关闭其他视图只关闭视图，草稿与已提交任务仍保留；继续？"))return;for(const panel of [...api.current.panels]){if(panel.id!==keep.id)api.current.removePanel(panel);}})}>关闭其他视图</button>
+   <button disabled={locked||!api.current?.activePanel} onClick={()=>action(async()=>{const selected=document.querySelector('.dock-workspace [role="tab"][aria-selected="true"]')?.getAttribute("data-tab-panel-id");const keep=api.current?.panels.find(panel=>panel.id===selected)??active();if(!keep||!api.current)return;if(view.hasUnsavedDrafts){const ok=await closeOthersConfirm.request({title:"关闭其他视图",description:"有未保存草稿。关闭其他视图只关闭视图，草稿与已提交任务仍保留。",confirmLabel:"关闭其他视图",cancelLabel:"取消"});if(!ok)return;}for(const panel of [...api.current.panels]){if(panel.id!==keep.id)api.current.removePanel(panel);}})}>关闭其他视图</button>
    {[...retained.current.keys()].filter(panelId=>documentObjectId(panelId)).map(panelId=><button key={panelId} onClick={()=>open(panelId,"right")}>重开 {titleFor(panelId)}</button>)}
    {[...retained.current.keys()].some(panelId=>documentObjectId(panelId))&&<RawReceiptButton label="文档视图详细信息" visibleLabel="查看文档详情" category="data" payload={[...retained.current.keys()].filter(panelId=>documentObjectId(panelId)).map(panelId=>({title:titleFor(panelId),document_id:documentObjectId(panelId)}))}/>}
    <button disabled={locked||compactFallback} onClick={()=>action(()=>{const panel=active();if(panel)api.current?.addFloatingGroup(panel,{position:{left:24,top:24},width:600,height:440});fitCurrent.current();})}>浮动当前面板</button>
@@ -196,5 +198,6 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   <div className="dock-surface" ref={surface}><DockviewReact components={components} defaultTabComponent={AccessibleDockTab} rightHeaderActionsComponent={DockGroupActions} theme={themeDark} onReady={onReady} locked={locked} disableDnd={locked||compactFallback}/></div>
   <div hidden aria-hidden="true" ref={parking}/>
   {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
+ {closeOthersConfirm.dialog}
  </section>;
 }

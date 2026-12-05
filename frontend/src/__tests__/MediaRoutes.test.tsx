@@ -13,7 +13,7 @@ describe("actual media defaults and independent header probe",()=>{
   expect(screen.getAllByRole("button",{name:label})).toHaveLength(1);
   await user.click(screen.getByRole("button",{name:label}));await screen.findByText(/转换未完成或产物读取失败/);
   expect(bridge.call).toHaveBeenCalledWith("job_enqueue",{body:{job_id:expect.any(String),kind,input_ref:"s"}});
-  expect(bridge.call).toHaveBeenCalledWith("job_execute",{job_id:expect.any(String),request_id:expect.any(String),body:{deadline_ms:300000,split:false,words:false}});
+  expect(bridge.call).toHaveBeenCalledWith("job_execute",{job_id:expect.any(String),request_id:expect.any(String),body:{deadline_ms:300000,split:false,words:kind==="transcribe"}});
   await user.click(screen.getByRole("button",{name:"执行媒体头信息探测"}));
   await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="job_enqueue")).toHaveLength(2));
   await waitFor(()=>expect(bridge.call).toHaveBeenLastCalledWith("job_execution_status",expect.anything()));

@@ -34,7 +34,7 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub citation: Option<Citation>,
 }
-/// A captured raw UTF-8 quote bound to the existing immutable Core anchor.
+/// A UTF-8 quote from the pinned original or the verified PDF line projection.
 /// Saving an authored note does not rerun current location or read source bytes.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -52,7 +52,9 @@ fn digest(bytes: &[u8]) -> String {
 }
 fn citation(conn: &Connection, material: &Material, captured: &Citation) -> Result<(), Error> {
     let Reference::Source { source_id, sha256 } = &material.reference else {
-        return Err(invalid("raw citation requires a pinned source reference"));
+        return Err(invalid(
+            "research citation requires a pinned source reference",
+        ));
     };
     if captured.schema != "archeaxis.research-citation/v1"
         || captured.quote.is_empty()
@@ -67,23 +69,36 @@ fn citation(conn: &Connection, material: &Material, captured: &Citation) -> Resu
         .ok_or(invalid("research citation anchor is missing"))?;
     let locator: Value = serde_json::from_str(&position)
         .map_err(|_| invalid("research citation anchor is invalid"))?;
-    let span = locator["end"]
-        .as_u64()
-        .zip(locator["start"].as_u64())
-        .and_then(|(end, start)| end.checked_sub(start));
+    let span_matches = match locator["type"].as_str() {
+        Some("text") => quote_span(&locator, "start", "end", captured.quote.len()),
+        Some("pdf_line") => quote_span(
+            &locator,
+            "char_start",
+            "char_end",
+            captured.quote.chars().count(),
+        ),
+        _ => false,
+    };
     if stored_source != *source_id
         || revision != *sha256
         || captured.anchor_position_sha256 != digest(position.as_bytes())
-        || locator["type"] != "text"
         || locator["location_status"] != "located"
         || locator["checksum"] != captured.quote_sha256
-        || span != Some(captured.quote.len() as u64)
+        || !span_matches
     {
         return Err(invalid(
             "research citation does not match captured Core anchor",
         ));
     }
     Ok(())
+}
+
+fn quote_span(locator: &Value, start: &str, end: &str, length: usize) -> bool {
+    locator[end]
+        .as_u64()
+        .zip(locator[start].as_u64())
+        .and_then(|(end, start)| end.checked_sub(start))
+        == Some(length as u64)
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -246,6 +261,21 @@ pub fn validate_editor(conn: &Connection, editor: &Value) -> Result<(), Error> {
         let r: Relations = serde_json::from_value(raw.clone())
             .map_err(|_| invalid("relation metadata shape is invalid or unsupported"))?;
         validate_relations_with(&r, |reference| object_reference::validate(conn, reference))?;
+        let sections = crate::ingest_relations::heading_sections(&editor["attrs"])?;
+        for relation in &r.relations {
+            // A deleted or retargeted relation leaves at most dormant provenance.
+            // An older editor can round-trip that metadata without keeping it live.
+            if matches!(
+                relation.presentation.as_ref(),
+                Some(RelationPresentation::Embed)
+            ) && sections.get(&relation.id) == Some(&relation.target)
+                && !crate::ingest_relations::verified_heading_section(conn, &relation.target)?
+            {
+                return Err(invalid(
+                    "heading section does not match the fixed source projection",
+                ));
+            }
+        }
     }
     Ok(())
 }

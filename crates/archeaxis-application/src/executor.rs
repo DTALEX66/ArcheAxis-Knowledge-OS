@@ -117,6 +117,7 @@ pub struct Executor {
     routes: Arc<Vec<(String, PathBuf, bool)>>,
     /// Private one-shot import protocol, never a generic NDJSON job route.
     deeptutor_practice_worker: Option<PathBuf>,
+    deeptutor_question_turn_registered: bool,
     /// A failed cleanup fences new private imports for this Executor lifetime;
     /// restarting Core does not prove an old descendant has exited.
     deeptutor_practice_unknown: Arc<AtomicBool>,
@@ -251,6 +252,7 @@ impl Executor {
             python: python.to_owned(),
             routes: Arc::new(routes),
             deeptutor_practice_worker,
+            deeptutor_question_turn_registered,
             deeptutor_practice_unknown: Arc::new(AtomicBool::new(false)),
             openmaic_node: None,
             openmaic_admission: Arc::new(tokio::sync::Mutex::new(0)),

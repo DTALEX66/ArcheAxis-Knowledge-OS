@@ -34,19 +34,36 @@ function pagesShape(value: unknown, sourceId: string): Pages {
     || item.page_count !== item.pages.length || Number(item.recognised_count) > Number(item.page_count)) {
     throw new Error("invalid pages");
   }
+  const originPrefix = `${sourceId}#page-`;
+  const seenOrigins = new Set<string>();
+  const rasterDigests = new Map<string, string>();
+  const seenJobs = new Set<string>();
   for (const entry of item.pages) {
-    const page = entry as Record<string, unknown>;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("invalid pages");
+    const page = entry as Partial<Page>;
     if (typeof page.source_id !== "string" || !page.source_id || typeof page.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(page.sha256)
       || typeof page.recognised !== "boolean" || typeof page.origin_ref !== "string"
       || typeof page.original_name !== "string"
       || !(page.page === null || (Number.isSafeInteger(page.page) && Number(page.page) > 0))
-      || !(page.text === null || typeof page.text === "string")
-      || !(page.job_id === null || typeof page.job_id === "string")) {
+      || !(page.text === null || (typeof page.text === "string" && page.text.trim().length > 0))
+      || page.recognised !== (page.text !== null)
+      || !(page.job_id === null || (typeof page.job_id === "string" && page.job_id.length > 0))
+      || (page.job_id === null && page.recognised)) {
       throw new Error("invalid pages");
     }
+    const priorDigest = rasterDigests.get(page.source_id);
+    if (!page.origin_ref.startsWith(originPrefix)
+      || (page.page !== null && page.origin_ref !== `${originPrefix}${page.page}`)
+      || seenOrigins.has(page.origin_ref)
+      || (priorDigest !== undefined && priorDigest !== page.sha256)
+      || (page.job_id !== null && seenJobs.has(page.job_id))) {
+      throw new Error("invalid pages identity");
+    }
+    seenOrigins.add(page.origin_ref);
+    rasterDigests.set(page.source_id, page.sha256);
+    if (page.job_id !== null) seenJobs.add(page.job_id);
   }
-  if (new Set(item.pages.map(page => (page as Page).source_id)).size !== item.pages.length
-    || item.pages.filter(page => (page as Page).recognised).length !== item.recognised_count) throw new Error("invalid pages identity");
+  if (item.pages.filter(page => (page as Page).recognised).length !== item.recognised_count) throw new Error("invalid recognised count");
   return item as unknown as Pages;
 }
 
@@ -172,9 +189,9 @@ export function PdfPageRecognition({ sourceId,onPageSelect,currentPage }: { sour
         <button type="button" disabled={busy||imageBusy} onClick={()=>void openImage()}>查看此页原图与引用</button>
         {imageBusy?<p role="status">正在核对此页原图与引用…</p>:null}
         {imageError?<p role="alert">{imageError}</p>:null}
-        {image?<OcrImageReader key={`${open.source_id}:${open.sha256}`} sourceId={open.source_id} revision={open.sha256} name={open.original_name} original={image.original} anchors={image.anchors}/>:null}
-        <button onClick={() => setRecognitionOpen(true)}>处理此页识别文本</button>
-        {recognitionOpen ? <JobContent key={`${open.source_id}:${open.sha256}`} sourceId={open.source_id} sourceRevision={open.sha256} name={open.original_name} pinnedJobId={open.job_id??undefined} onAnchor={anchor=>{if(image&&anchor.source_id===open.source_id&&anchor.source_revision===open.sha256)setImage({...image,anchors:[...image.anchors.filter(a=>a.anchor_id!==anchor.anchor_id),anchor]});}} /> : null}
+        {image?<OcrImageReader key={open.origin_ref} sourceId={open.source_id} revision={open.sha256} name={open.original_name} original={image.original} anchors={image.anchors}/>:null}
+        {open.job_id ? <button onClick={() => setRecognitionOpen(true)}>处理此页识别文本</button> : null}
+        {recognitionOpen && open.job_id ? <JobContent key={`${open.origin_ref}:${open.job_id}`} sourceId={open.source_id} sourceRevision={open.sha256} name={open.original_name} pinnedJobId={open.job_id} onAnchor={anchor=>{if(image&&anchor.source_id===open.source_id&&anchor.source_revision===open.sha256)setImage({...image,anchors:[...image.anchors.filter(a=>a.anchor_id!==anchor.anchor_id),anchor]});}} /> : null}
       </div> : null}
     </section>
   );

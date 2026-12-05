@@ -28,6 +28,7 @@ pub struct Launch {
     pub openmaic_node_worker_error: Option<String>,
     pub document_check_config: Option<archeaxis_application::executor::DocumentCheckConfig>,
     pub document_check_config_error: Option<String>,
+    pub semantic_classifier: Option<SemanticClassifierProfile>,
     #[serde(default, deserialize_with = "present_string")]
     protocol: Option<String>,
     #[serde(default, deserialize_with = "present_string")]
@@ -84,6 +85,14 @@ pub struct OpenMaicNodeProfile {
     pub script: std::path::PathBuf,
 }
 
+/// Optional local resources selected by the trusted desktop launch.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SemanticClassifierProfile {
+    pub runtime_directory: std::path::PathBuf,
+    pub model: std::path::PathBuf,
+}
+
 impl TextWorker {
     /// The additional `(capability, script)` routes this launch declares.
     pub fn extra_routes(&self) -> Vec<(String, std::path::PathBuf)> {
@@ -123,7 +132,7 @@ impl TextWorker {
         Ok(())
     }
 
-    fn validate_path(path: &std::path::Path) -> Result<(), &'static str> {
+    pub(crate) fn validate_path(path: &std::path::Path) -> Result<(), &'static str> {
         let text = path
             .to_string_lossy()
             .replace('\\', "/")

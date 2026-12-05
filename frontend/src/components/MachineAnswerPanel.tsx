@@ -11,6 +11,7 @@ import { documentRequestIdentity } from "../presentation/documentRequestIdentity
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import type { PendingMachine } from "../presentation/coreWorkingState";
+import { assertUiWorkingState, type UiWorkingStateMachineResponseFormat } from "../api/generated/ui-working-state-contract";
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid response");
@@ -22,21 +23,58 @@ function canonical(value: unknown): string {
     ? Object.fromEntries(Object.entries(item as Record<string,unknown>).sort(([a],[b]) => a<b?-1:a>b?1:0)) : item);
 }
 
-async function frozenFingerprint(entry: PendingMachine): Promise<string> {
-  const body=entry.body;
-  const request={knowledge_id:body.knowledge_id,question:body.question,max_tokens:body.max_tokens,timeout_s:body.timeout_s,
-    context_grant:body.context_grant??null,asset_context_grant:body.asset_context_grant??null,
-    client_request_id:entry.operation==="answer"?body.client_request_id??null:null,
-    retest_of:entry.operation==="retest"?body.retest_of??null:null,...(body.model===undefined?{}:{model:body.model}),...(body.model_configuration===undefined?{}:{model_configuration:body.model_configuration})};
-  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical({operation:entry.operation,request})));
+async function hashCanonical(value: unknown): Promise<string> {
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical(value)));
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
 }
 
-type ReviewAction = "accepted" | "rejected" | "deprecated";
+function normalizeResponseFormat(raw: unknown): UiWorkingStateMachineResponseFormat | undefined {
+  if (raw == null) return undefined;
+  const format=assertUiWorkingState<UiWorkingStateMachineResponseFormat>("MachineResponseFormat",raw);
+  const schema=format.json_schema.schema;
+  const required=[...schema.required].sort();
+  if (canonical(required)!==canonical(Object.keys(schema.properties).sort())) throw new Error("invalid response format fields");
+  return {...format,json_schema:{...format.json_schema,schema:{...schema,required}}};
+}
 
-export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGrant, scoped = false, assetContextGrant, retestAssetContextGrant, assetScoped=false, retestAssetScoped=false, onTask, onCandidate }: {
+async function responseFormatBinding(raw: unknown) {
+  const response_format=normalizeResponseFormat(raw);
+  return response_format ? {response_format,response_format_sha256:await hashCanonical(response_format)} : {};
+}
+
+function matchResponseFormat(request: unknown, expected: {response_format?:unknown;response_format_sha256?:unknown}) {
+  const {response_format,response_format_sha256}=record(request??{});
+  if (canonical(response_format??null)!==canonical(expected.response_format??null)
+    || (response_format_sha256??null)!==(expected.response_format_sha256??null)) throw new Error("response format binding mismatch");
+}
+
+async function frozenFingerprint(entry: PendingMachine): Promise<string> {
+  const body=entry.body;
+  const responseFormat=normalizeResponseFormat(body.response_format);
+  const request={knowledge_id:body.knowledge_id,question:body.question,max_tokens:body.max_tokens,timeout_s:body.timeout_s,
+    context_grant:body.context_grant??null,asset_context_grant:body.asset_context_grant??null,
+    client_request_id:entry.operation==="answer"?body.client_request_id??null:null,
+    retest_of:entry.operation==="retest"?body.retest_of??null:null,...(body.model===undefined?{}:{model:body.model}),...(body.model_configuration===undefined?{}:{model_configuration:body.model_configuration}),...(responseFormat?{response_format:responseFormat}:{})};
+  return hashCanonical({operation:entry.operation,request});
+}
+
+type ReviewAction = "accepted" | "rejected" | "deprecated";
+type RetestSuccessor = { id:string; version:string; body:string };
+
+function lineageIds(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every(id=>typeof id==="string" && /^[A-Za-z0-9_-]{1,128}$/.test(id))) throw new Error("invalid knowledge lineage");
+  return value;
+}
+
+async function currentRetestTarget(id:string) {
+  const qualification=record(await coreCommand("knowledge_qualification",{id}));
+  if (qualification.knowledge_id!==id) throw new Error("retest target identity mismatch");
+  return qualification.status==="accepted" && qualification.active===true && qualification.currentness==="current";
+}
+
+export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGrant, retestGrantKnowledgeId, scoped = false, assetContextGrant, retestAssetContextGrant, assetScoped=false, retestAssetScoped=false, onTask, onCandidate, onRetestTarget }: {
   knowledgeId: string; contextGrant?: ContextConsumptionDto; retestContextGrant?: ContextConsumptionDto;
-  scoped?: boolean; assetContextGrant?:AssetPacketRequest; retestAssetContextGrant?:AssetPacketRequest; assetScoped?:boolean; retestAssetScoped?:boolean; onTask?: (id: string) => void; onCandidate?: (id: string) => void;
+  retestGrantKnowledgeId?:string; scoped?: boolean; assetContextGrant?:AssetPacketRequest; retestAssetContextGrant?:AssetPacketRequest; assetScoped?:boolean; retestAssetScoped?:boolean; onTask?: (id: string) => void; onCandidate?: (id: string) => void; onRetestTarget?: (id:string|null)=>void;
 }) {
   const answerScoped=scoped||assetScoped||!!assetContextGrant;
   const working=useOptionalCoreWorkingState();
@@ -55,6 +93,8 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
   const [reviewNote, setReviewNote] = useState("");
   const [correction, setCorrection] = useState<Record<string, unknown> | null>(null);
   const [candidate, setCandidate] = useState<Record<string, unknown> | null>(null);
+  const [successors,setSuccessors]=useState<RetestSuccessor[]|null>(null);
+  const [successor,setSuccessor]=useState<RetestSuccessor|null>(null);
   const [retest, setRetest] = useState<Record<string, unknown> | null>(null);
   const [retestTask, setRetestTask] = useState<unknown>(null);
   const [message, setMessage] = useState("");
@@ -79,6 +119,16 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
   const frozenRetest = useRef<Record<string, unknown> | null>(null);
   const dirtyOwner = useId(); const savedReview = useRef("");
   const requestLive = (generation: number) => alive.current && epoch.current === generation;
+  const originalHasSuccessors=Array.isArray(candidate?.superseded_by) && candidate.superseded_by.length>0;
+  const targetNeedsGrant=scoped||Boolean(successor)||retestAssetScoped||Boolean(retestAssetContextGrant)||record(answer?.request??{}).asset_context!==undefined;
+  const targetGrant=Boolean(retestContextGrant) && (!successor || retestGrantKnowledgeId===successor.id);
+  const targetNeedsAsset=retestAssetScoped||record(answer?.request??{}).asset_context!==undefined;
+  const retestDisabled=restoredPending||busy||uncertain||withheld||Boolean(retest)
+    || (!frozenRetest.current&&((targetNeedsGrant&&!targetGrant)||(targetNeedsAsset&&!retestAssetContextGrant)));
+
+  function resetRetestTarget() {
+    setSuccessors(null);setSuccessor(null);onRetestTarget?.(null);
+  }
 
   useEffect(() => {
     alive.current = true; epoch.current += 1;
@@ -87,7 +137,7 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
     setRetestFailure(null);
     setAnswerFailure(null);
     inventoryPending.current = false; setInventoryBusy(false); setInventory(null); setModelConfiguration(null); setSelectedModel(""); setMaxTokens(2048);
-    setAnswer(null); setTask(null); setCorrection(null); setCandidate(null); setRetest(null); setRetestTask(null);
+    setAnswer(null); setTask(null); setCorrection(null); setCandidate(null); setRetest(null); setRetestTask(null); resetRetestTarget();
     setQuestion(""); setCorrected(""); setNote(""); setReviewNote(""); setReviewer(""); setCorrectionAuthor("");
     setHistory([]); setCursor(null); setBusy(false); setUncertain(false); setWithheld(false); setAdmissionRefusal(null); setMessage("");
     return () => { alive.current = false; epoch.current += 1; window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:false}})); };
@@ -163,6 +213,8 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
 
   function validateTask(proof: Record<string, unknown>, response: Record<string, unknown>, scope: string, taskId: string) {
     const stored = record(JSON.parse(String(proof.conditions)));
+    const {response_format,response_format_sha256}=record(response.request??{});
+    matchResponseFormat(stored.request,{response_format,response_format_sha256});
     if (proof.task_id !== taskId || proof.scope !== scope || proof.outcome !== "unmeasured"
       || proof.model_version !== record(response.answer).model || typeof proof.knowledge_version !== "string"
       || !proof.knowledge_version.startsWith(String(response.knowledge_id) + "@")
@@ -172,13 +224,14 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
       || stored.authority !== "candidate" || (record(response.request??{}).asset_context!==undefined && canonical(stored.request)!==canonical(response.request))) throw new Error("task identity mismatch");
     if (scope === "runtime.retest" && (proof.retest_of !== response.retest_of
       || stored.retest_task_id !== response.retest_task_id || stored.retest_of !== response.retest_of
-      || canonical(stored.request) !== canonical(response.request) || (record(response.execution_request??{}).asset_context!==undefined&&canonical(stored.execution_request)!==canonical(response.execution_request)))) throw new Error("retest binding mismatch");
+      || canonical(stored.request) !== canonical(response.request) || ((response_format!=null||record(response.execution_request??{}).asset_context!==undefined)&&canonical(stored.execution_request)!==canonical(response.execution_request)))) throw new Error("retest binding mismatch");
     return stored;
   }
 
   function validateAssetContext(value:unknown,expected:AssetPacketRequest){const actual=assertAiAssetDto<MachineAssetContext>("MachineAssetContext",value);if(!sameAssetPin(actual.asset,expected.asset)||!sameAssetPin(actual.grant,expected.grant)||actual.consumer!==expected.consumer||actual.operation!==expected.operation)throw new Error("asset consumption receipt mismatch");}
   async function validateFrozenAnswer(response:Record<string,unknown>,request:Record<string,unknown>){
     validateAnswer(response,String(request.knowledge_id),String(request.question));
+    matchResponseFormat(response.request,await responseFormatBinding(request.response_format));
     if(request.client_request_id!==undefined||request.asset_context_grant!==undefined){
       if(typeof request.client_request_id!=="string")throw new Error("missing frozen answer request identity");
       const expected=(await documentRequestIdentity(request.client_request_id)).replace("doc_req_","answer_req_");
@@ -229,8 +282,16 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
       const evaluation = row.scope === "runtime.evaluation.failed" ? doc : row.scope === "runtime.retest" ? record(record(doc.prior).conditions) : null;
       const original = evaluation ?? doc;
       validateAnswer(original, knowledgeId);
+      const formatBinding=await responseFormatBinding(record(original.request??{}).response_format);
+      matchResponseFormat(original.request,formatBinding);
       let selected:PendingMachine|null=null;
       if(row.scope==="runtime.retest"){
+        matchResponseFormat(doc.request,formatBinding);
+        if (formatBinding.response_format) {
+          const execution=record(doc.execution_request);
+          if (execution.schema!=="archeaxis.machine-retest-execution/v1" || typeof execution.timeout_s!=="number"
+            || canonical(execution.request)!==canonical(doc.request)) throw new Error("structured retest execution mismatch");
+        }
         const request={...record(doc.request),timeout_s:record(doc.execution_request??{}).timeout_s};
         const candidates=await Promise.all(pendingEntries().filter(entry=>entry.operation==="retest").map(async entry=>
           await frozenFingerprint(entry)===await frozenFingerprint({...entry,body:request as PendingMachine["body"]})?entry:null));
@@ -257,12 +318,18 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
           || typeof correctionValue.corrected_answer !== "string" || typeof correctionValue.correction_candidate_id !== "string"
           || correctionValue.failed_task_id !== `evaluation_${String(original.answer_id)}`) throw new Error("correction history mismatch");
         const failed = record(await coreCommand("machine_task_get", {task_id:correctionValue.failed_task_id}));
+        const failedDocument=record(JSON.parse(String(failed.conditions)));
         if (failed.scope !== "runtime.evaluation.failed" || failed.outcome !== "failed"
-          || canonical(record(JSON.parse(String(failed.conditions))).correction) !== canonical(correctionValue)) throw new Error("evaluation readback mismatch");
+          || canonical(failedDocument.correction) !== canonical(correctionValue)) throw new Error("evaluation readback mismatch");
+        matchResponseFormat(failedDocument.request,formatBinding);
         candidateValue = await readCandidate(correctionValue.correction_candidate_id);
         if (candidateValue.body !== correctionValue.corrected_answer) throw new Error("candidate history mismatch");
       }
-      if (row.scope === "runtime.retest") validateTask(proof, doc, "runtime.retest", row.task_id);
+      if (row.scope === "runtime.retest") {
+        const savedRequest=record(doc.request);
+        if (doc.retest_of!==correctionValue?.failed_task_id || (savedRequest.knowledge_id!==undefined && savedRequest.knowledge_id!==doc.knowledge_id)) throw new Error("retest history target mismatch");
+        validateTask(proof, doc, "runtime.retest", row.task_id);
+      }
       else if (row.scope !== "runtime.answer" && row.scope !== "runtime.evaluation.failed") throw new Error("not a learning history task");
       if (!requestLive(generation)) return;
       if(selected&&working){if(working.status!=="ready")throw new Error("working state unconfirmed");if(working.session.getSnapshot().state.pending_machine?.[selected.journal_id])await working.session.clearMachine(selected,selected.operation==="answer"?String(original.answer_id):row.task_id);
@@ -270,7 +337,7 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
       if (!requestLive(generation)) return;
       setAnswer(original); setTask(originalTask); setQuestion(String(original.question));
       setMaxTokens(record(original.request??{}).max_tokens===4096?4096:2048);
-      setCorrection(correctionValue); setCandidate(candidateValue);
+      setCorrection(correctionValue); setCandidate(candidateValue); resetRetestTarget();
       if (candidateValue) onCandidate?.(String(candidateValue.knowledge_id));
       setCorrectionAuthor(correctionValue ? String(correctionValue.reviewer) : "");
       setReviewer(correctionValue ? String(correctionValue.reviewer) : ""); setReviewNote(""); savedReview.current="";
@@ -365,7 +432,7 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
   async function readCandidate(id: string) {
     const value = record(await coreCommand("knowledge_get", { id }));
     if (value.knowledge_id !== id || typeof value.body !== "string" || typeof value.version !== "string" || !value.version
-      || !["candidate", "accepted", "rejected", "deprecated"].includes(String(value.status))) {
+      || !["candidate", "accepted", "rejected", "deprecated", "superseded"].includes(String(value.status))) {
       throw new Error("invalid correction candidate");
     }
     return value;
@@ -387,7 +454,7 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
       ...(selectedModel ? {model:selectedModel} : {}), ...(contextGrant ? {context_grant:structuredClone(contextGrant)} : {}), ...(assetContextGrant ? {asset_context_grant:{...structuredClone(assetContextGrant),request_id:`assetanswer_${crypto.randomUUID()}`,consumer:"local-machine",operation:"answer"}} : {}), client_request_id:`machine_${crypto.randomUUID()}`, ...binding});
     frozenAnswer.current = request;
     setAnswerFailure(null);
-    setBusy(true); setAnswer(null); setTask(null); setCorrection(null); setCandidate(null); setRetest(null); setRetestTask(null);
+    setBusy(true); setAnswer(null); setTask(null); setCorrection(null); setCandidate(null); setRetest(null); setRetestTask(null); resetRetestTarget();
     setAdmissionRefusal(null);
     setCorrected(""); setNote(""); setReviewNote(""); setMessage("正在执行本地机器回答，等待真实回执…");
     try {
@@ -437,7 +504,7 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
       setCorrection(receipt);
       const value = await readCandidate(receipt.correction_candidate_id);
       if (value.body !== receipt.corrected_answer || value.status !== "candidate") throw new Error("candidate readback does not match correction receipt");
-      if (requestLive(generation)) { setCandidate(value); onCandidate?.(String(value.knowledge_id)); setReviewer(correctionAuthor.trim()); setMessage("纠正已保存为候选；审核尚未发生，候选正文、来源范围和机器回答可供对照。"); }
+      if (requestLive(generation)) { setCandidate(value); resetRetestTarget(); onCandidate?.(String(value.knowledge_id)); setReviewer(correctionAuthor.trim()); setMessage("纠正已保存为候选；审核尚未发生，候选正文、来源范围和机器回答可供对照。"); }
     } catch {
       if (requestLive(generation)) setMessage("纠正已提交或候选读回未确认。请保留填写内容并读取本地回执核对状态。");
     } finally { if (requestLive(generation)) setBusy(false); }
@@ -458,6 +525,7 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
       if (requestLive(generation)) {
         savedReview.current=canonical([reviewer.trim(),reviewNote.trim()]);
         setCandidate(latest);
+        resetRetestTarget();
         onCandidate?.(String(latest.knowledge_id));
         setMessage(action === "accepted" ? "本地知识库已接受此纠正知识。独立复测尚未执行，不能据此宣称机器改进。"
           : action === "rejected" ? "本地知识库已拒绝此纠正候选；机器回答和审核记录仍保留。"
@@ -476,22 +544,78 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
     try {
       const value = await readCandidate(id);
       if (correction && value.body !== correction.corrected_answer) throw new Error("candidate receipt mismatch");
-      if (requestLive(generation)) { setCandidate(value); onCandidate?.(String(value.knowledge_id)); setMessage("已重新读取本地知识库中的当前候选与版本。"); }
+      if (requestLive(generation)) { setCandidate(value); resetRetestTarget(); onCandidate?.(String(value.knowledge_id)); setMessage("已重新读取本地知识库中的当前候选与版本。"); }
     }
     catch { if (requestLive(generation)) setMessage("候选重新读取失败；当前对照仍保留，审核操作已暂停。"); }
     finally { if (requestLive(generation)) setBusy(false); }
   }
 
+  async function loadRetestSuccessors() {
+    if (!candidate || busy || uncertain || frozenRetest.current) return;
+    const generation=epoch.current;
+    const rootId=String(candidate.knowledge_id);
+    setBusy(true);
+    try {
+      const root=await readCandidate(rootId);
+      const queue:{id:string;parent:string|null;knowledge?:Record<string,unknown>}[]=[{id:rootId,parent:null,knowledge:root}];
+      const seen=new Set([rootId]);
+      const options:RetestSuccessor[]=[];
+      for (let index=0;index<queue.length;index++) {
+        if (!requestLive(generation)) return;
+        const {id,parent,knowledge:loaded}=queue[index];
+        const knowledge=loaded??await readCandidate(id);
+        if (parent&&!lineageIds(knowledge.supersedes).includes(parent)) throw new Error("knowledge lineage changed");
+        const children=lineageIds(knowledge.superseded_by);
+        if (parent&&!children.length&&knowledge.status==="accepted"&&await currentRetestTarget(id)) {
+          options.push({id,version:String(knowledge.version),body:String(knowledge.body)});
+        }
+        for (const child of children) {
+          if (seen.has(child)) continue;
+          if (seen.size>=128) throw new Error("knowledge lineage exceeds reader limit");
+          seen.add(child);
+          queue.push({id:child,parent:id,knowledge:undefined});
+        }
+      }
+      if (!requestLive(generation)) return;
+      if (root.body!==candidate.body) throw new Error("original correction body changed");
+      setCandidate(root);setSuccessors(options);setSuccessor(null);onRetestTarget?.(null);
+      setMessage(options.length?"请选择要用于复测的纠正后继，并绑定该知识的复测授权。":"未找到已接受且当前有效的纠正后继。");
+    } catch {
+      if (requestLive(generation)) setMessage("纠正后继读回未确认；请核对知识更新记录后重新读取。");
+    } finally { if (requestLive(generation)) setBusy(false); }
+  }
+
   async function runIndependentRetest() {
     const generation = epoch.current;
-    if(restoredPending||uncertain)return;
-    if (!answer || !correction || !candidate || candidate.status !== "accepted" || retest || busy || ((scoped||retestAssetScoped||!!retestAssetContextGrant||record(answer.request??{}).asset_context!==undefined) && !retestContextGrant && !frozenRetest.current) || ((retestAssetScoped || record(answer.request??{}).asset_context!==undefined) && !retestAssetContextGrant && !frozenRetest.current)) return;
+    if (!answer || !correction || !candidate || retestDisabled || (!successor&&(candidate.status!=="accepted"||originalHasSuccessors))) return;
     const failedTaskId = correction.failed_task_id;
-    const candidateId = String(candidate.knowledge_id);
+    const candidateId = successor?.id??String(candidate.knowledge_id);
     const originalQuestion = String(answer.question);
+    const originalRequest = record(answer.request??{});
+    setBusy(true);
+    let formatBinding: Awaited<ReturnType<typeof responseFormatBinding>>;
+    try {
+      formatBinding=await responseFormatBinding(originalRequest.response_format);
+      matchResponseFormat(originalRequest,formatBinding);
+      if (frozenRetest.current && canonical(normalizeResponseFormat(frozenRetest.current.response_format))!==canonical(formatBinding.response_format)) throw new Error("frozen retest response format mismatch");
+    } catch {
+      if (requestLive(generation)) {setMessage("原回答的结构化格式与复测请求不一致；没有发送复测。");setBusy(false);}
+      return;
+    }
+    if (!requestLive(generation)) return;
+    if (successor && !frozenRetest.current) {
+      try {
+        const current=await readCandidate(successor.id);
+        if (current.version!==successor.version || !await currentRetestTarget(successor.id)) throw new Error("selected retest target changed");
+      } catch {
+        if (requestLive(generation)) {resetRetestTarget();setMessage("所选后继的状态或修订已变化，请重新读取并选择复测目标。");setBusy(false);}
+        return;
+      }
+      if (!requestLive(generation)) return;
+    }
     let binding: Awaited<ReturnType<typeof configuredRequest>> = {};
-    if(!frozenRetest.current){setBusy(true);try{binding=await configuredRequest("retest");}catch{setMessage("复测用途配置未绑定或读取失败；请在设置绑定当前 FAST/DEEP 后重试。");setBusy(false);return;}if(!requestLive(generation)){setBusy(false);return;}}
-    const request = frozenRetest.current ?? { ...binding, retest_of: failedTaskId, knowledge_id: candidateId, question: originalQuestion, max_tokens: maxTokens, timeout_s: 120, ...(selectedModel ? {model:selectedModel} : typeof record(answer.request??{}).model === "string" ? {model:record(answer.request).model} : {}), ...(retestContextGrant ? {context_grant:structuredClone(retestContextGrant)} : {}), ...(retestAssetContextGrant ? {asset_context_grant:{...structuredClone(retestAssetContextGrant),request_id:`assetretest_${crypto.randomUUID()}`,consumer:"local-machine",operation:"retest"}} : {}), ...binding };
+    if(!frozenRetest.current){try{binding=await configuredRequest("retest");}catch{if(requestLive(generation)){setMessage("复测用途配置未绑定或读取失败；请在设置绑定当前 FAST/DEEP 后重试。");setBusy(false);}return;}if(!requestLive(generation))return;}
+    const request = frozenRetest.current ?? { retest_of: failedTaskId, knowledge_id: candidateId, question: originalQuestion, max_tokens: maxTokens, timeout_s: 120, ...(selectedModel ? {model:selectedModel} : typeof originalRequest.model === "string" ? {model:originalRequest.model} : {}), ...(retestContextGrant ? {context_grant:structuredClone(retestContextGrant)} : {}), ...(retestAssetContextGrant ? {asset_context_grant:{...structuredClone(retestAssetContextGrant),request_id:`assetretest_${crypto.randomUUID()}`,consumer:"local-machine",operation:"retest"}} : {}), ...(formatBinding.response_format ? {response_format:formatBinding.response_format} : {}), ...binding };
     frozenRetest.current=request;
     setRetestFailure(null);
     setAnswerFailure(null);
@@ -510,7 +634,7 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
         || response.knowledge_id !== candidateId || response.question !== originalQuestion
         || response.authority !== "candidate" || typeof response.retest_task_id !== "string"
         || typeof machine.answer !== "string" || !machine.answer.trim()) throw new Error("invalid retest receipt");
-      if (canonical(response.request) !== canonical({retest_of:request.retest_of,knowledge_id:request.knowledge_id,question:request.question,max_tokens:request.max_tokens,...(request.model ? {model:request.model,timeout_s:request.timeout_s} : {}),...(request.context_grant ? {context_grant:request.context_grant} : {}),...(request.asset_context_grant ? {asset_context_grant:request.asset_context_grant} : {}),...(request.model_configuration?{model_configuration:request.model_configuration}:{})}) || (request.model!==undefined&&(machine.model!==request.model||machine.requested_model!==request.model))) throw new Error("retest request mismatch");
+      if (canonical(response.request) !== canonical({retest_of:request.retest_of,knowledge_id:request.knowledge_id,question:request.question,max_tokens:request.max_tokens,...(request.model ? {model:request.model,timeout_s:request.timeout_s} : {}),...(request.context_grant ? {context_grant:request.context_grant} : {}),...(request.asset_context_grant ? {asset_context_grant:request.asset_context_grant} : {}),...(request.model_configuration?{model_configuration:request.model_configuration}:{}),...formatBinding}) || (request.model!==undefined&&(machine.model!==request.model||machine.requested_model!==request.model))) throw new Error("retest request mismatch");
       const execution=record(response.execution_request??{});
       if(execution.schema!=="archeaxis.machine-retest-execution/v1"||execution.timeout_s!==request.timeout_s||canonical(execution.request)!==canonical(response.request))throw new Error("retest execution envelope mismatch");
       if(request.asset_context_grant){const execution=record(response.execution_request);if(execution.schema!=="archeaxis.machine-retest-execution/v1"||execution.timeout_s!==request.timeout_s||canonical(execution.request)!==canonical(response.request)||typeof execution.context_sha256!=="string"||!/^[a-f0-9]{64}$/.test(execution.context_sha256)||typeof execution.knowledge_context_sha256!=="string"||!/^[a-f0-9]{64}$/.test(execution.knowledge_context_sha256))throw new Error("retest execution budget or context mismatch");validateAssetContext(execution.asset_context,assertAiAssetDto<AssetPacketRequest>("AssetPacketRequest",request.asset_context_grant));}
@@ -605,7 +729,7 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
           <div><dt>已保存的纠正正文</dt><dd>{candidate ? String(candidate.body) : "未确认；审核操作不可用"}</dd></div>
           <div><dt>纠正记录提交者</dt><dd>{String(correction.reviewer)}</dd></div>
           <div><dt>提交的纠正依据</dt><dd>{String(correction.error_note)}</dd></div>
-          <div><dt>状态</dt><dd>{candidate ? candidate.status === "accepted" ? "已接受" : candidate.status === "rejected" ? "已拒绝" : candidate.status === "deprecated" ? "已撤回" : "待审核" : "纠正候选尚未核实"}</dd></div>
+          <div><dt>状态</dt><dd>{candidate ? originalHasSuccessors ? "已有后继版本" : candidate.status === "accepted" ? "已接受" : candidate.status === "rejected" ? "已拒绝" : candidate.status === "deprecated" ? "已撤回" : "待审核" : "纠正候选尚未核实"}</dd></div>
         </dl>
         <RawReceiptButton label="机器纠正候选回执" payload={correction} />
         {!candidate ? <button disabled={busy} onClick={() => void reloadCandidate()}>重新读取纠正候选</button> : null}
@@ -617,15 +741,20 @@ export function MachineAnswerPanel({ knowledgeId, contextGrant, retestContextGra
         <button disabled={busy || candidate.status !== "candidate" || !reviewer.trim() || !reviewNote.trim()} onClick={() => void reviewCorrection("accepted")}>接受纠正知识</button>
         <button disabled={busy || candidate.status !== "candidate" || !reviewer.trim() || !reviewNote.trim()} onClick={() => void reviewCorrection("rejected")}>拒绝纠正候选</button>
         <button disabled={busy} onClick={() => void reloadCandidate()}>重新读取审核版本</button>
-        <button disabled={busy || candidate.status !== "accepted" || !reviewer.trim() || !reviewNote.trim()} onClick={() => void reviewCorrection("deprecated")}>撤回已接受纠正（标记为弃用）</button>
-        {candidate.status === "accepted" ? <>
+        <button disabled={busy || originalHasSuccessors || candidate.status !== "accepted" || !reviewer.trim() || !reviewNote.trim()} onClick={() => void reviewCorrection("deprecated")}>撤回已接受纠正（标记为弃用）</button>
+        {!retest?<button disabled={busy||uncertain||restoredPending||Boolean(frozenRetest.current)} onClick={()=>void loadRetestSuccessors()}>读取纠正后继</button>:null}
+        {successors?.length&&!retest?<ul aria-label="可复测的纠正后继">{successors.map(option=><li key={option.id}>
+          <button disabled={busy||uncertain||Boolean(frozenRetest.current)} aria-pressed={successor?.id===option.id} onClick={()=>{setSuccessor(option);onRetestTarget?.(option.id);}}>选择后继复测 {option.id}</button>
+          <p>修订 {option.version}</p><pre>{option.body}</pre>
+        </li>)}</ul>:null}
+        {(successor||(candidate.status === "accepted"&&!originalHasSuccessors)||retest) ? <>
           <p>已审核知识可用于重答原问题。复测会再次核对原纠正记录和知识版本；接受纠正知识本身不代表复测通过。</p>
-          {scoped && !retestContextGrant ? <p>请先为已接受的纠正知识保存并选择独立复测授权。</p> : null}
-          <button disabled={restoredPending || busy || uncertain || withheld || Boolean(retest) || ((scoped||retestAssetScoped||!!retestAssetContextGrant||record(answer.request??{}).asset_context!==undefined) && !retestContextGrant && !frozenRetest.current) || ((retestAssetScoped || record(answer.request??{}).asset_context!==undefined) && !retestAssetContextGrant && !frozenRetest.current)} onClick={() => void runIndependentRetest()}>{retest ? "独立复测已记录" : frozenRetest.current ? "重试上次复测" : "以已接受纠正知识运行独立复测"}</button>
+          {!retest&&targetNeedsGrant&&!targetGrant ? <p>请先为已接受的纠正知识保存并选择独立复测授权。</p> : null}
+          <button disabled={retestDisabled} onClick={() => void runIndependentRetest()}>{retest ? "独立复测已记录" : frozenRetest.current ? "重试上次复测" : "以已接受纠正知识运行独立复测"}</button>
         </> : null}
           {retest ? <section aria-label="独立复测结果对照">
             <h4>独立复测结果对照</h4>
-            <p>这次复测关联原纠正记录，使用已审核知识第 {String(candidate.version)} 版。结果尚未由真人比较。</p>
+            <p>复测使用的知识 <code aria-label="复测使用的知识">{String(retest.knowledge_id)}</code>。这次复测关联原纠正记录，结果尚未由真人比较。</p>
             <h5>原机器回答（纠正前）</h5><pre>{String(record(answer.answer).answer)}</pre>
             <h5>纠正后复测回答（候选）</h5><pre aria-label="独立复测机器回答">{String(record(retest.answer).answer)}</pre>
             <p>系统仅记录独立复测及其与纠正记录的关联，不自动推断纠正有效；真人比较结果尚未记录。</p>

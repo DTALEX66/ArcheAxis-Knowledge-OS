@@ -1,6 +1,6 @@
 import { coreCommand } from "../api/core";
 import { assertCoreDto, type AnchorDto, type AnchorResolutionDto, type OriginalDto, type PublicResearchHitDto, type PublicResearchReceiptDto, type PublicResearchScope, type PublicResearchSelectionDto } from "../api/generated/core-contract";
-import type { DocumentRelations, ResearchCitation, ResearchDocument } from "../api/generated/research-contract";
+import type { DocumentRelations, ResearchCitation, ResearchDocument, ResearchMaterial } from "../api/generated/research-contract";
 
 export const comparisonStances = { unclassified:"尚未判断", supports:"支持", opposes:"反对", conflict:"存在冲突", uncertain:"不确定" };
 export type ComparisonStance = keyof typeof comparisonStances;
@@ -11,6 +11,40 @@ const same = (a:unknown,b:unknown):boolean => {
   if(a&&typeof a==="object")return !!b&&typeof b==="object"&&!Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.entries(a).every(([k,v])=>same(v,(b as Record<string,unknown>)[k]));
   return a===b;
 };
+
+function mergePublicMaterials(current: ResearchMaterial[], incoming: readonly ResearchMaterial[]): ResearchMaterial[] {
+  let materials=current;
+  for (const item of incoming) {
+    const occupied=materials.find(row=>row.id===item.id);
+    if (occupied&&!same(occupied.reference,item.reference)) throw Error("public material identity collision");
+    const citation=item.citation;
+    const matches=(row:ResearchMaterial)=>same(row.reference,item.reference);
+    // Two verified locators for the same range do not need duplicate cards.
+    if (materials.some(row=>matches(row)&&(!citation||(row.citation&&same({...row.citation,anchor_id:citation.anchor_id},citation))))) continue;
+    const uncited=citation ? materials.findIndex(row=>matches(row)&&!row.citation) : -1;
+    if (uncited>=0) {
+      materials=materials.map((row,index)=>index===uncited?{...row,citation}:row);
+    } else {
+      if (occupied) throw Error("public material citation collision");
+      materials=[...materials,item];
+    }
+  }
+  return materials;
+}
+
+export function appendPublicResearchSelection(research:ResearchDocument,selection:PublicResearchSelectionDto,identity:string):ResearchDocument {
+  const content=selection.representation==="metadata"?"仅元数据；未取得摘要或全文":`${selection.representation}${selection.truncated?"；已截断":""}`;
+  const request=`请求 ${selection.request_id} / ${selection.family} / ${selection.hit_id}`;
+  const materials=mergePublicMaterials(research.materials,[{
+    id:`public_snapshot_${identity}`,reference:structuredClone(selection.reference),
+    note:`公开资料派生快照（未核验，未知识采用）\n${selection.title}\n${content}\n${selection.note}\n${request}\n对应原始 API：${selection.raw_reference.source_id} / ${selection.raw_reference.sha256}`,
+  },{
+    id:`public_raw_${identity}`,reference:structuredClone(selection.raw_reference),
+    note:`原始 API 响应字节已保全（未核验；不是文章全文）\n${request}\n对应派生快照：${selection.reference.source_id} / ${selection.reference.sha256}`,
+  }]);
+  return materials===research.materials?research:{...research,materials};
+}
+
 export async function evidenceHash(bytes:Uint8Array):Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes.slice().buffer)),b=>b.toString(16).padStart(2,"0")).join("");
 }
@@ -73,8 +107,10 @@ export function appendEvidenceComparisons(research:ResearchDocument, relations:u
   for(const binding of bindings){
     const {id,query,stance,selection,citation,hit}=binding,ref=structuredClone(selection.reference),raw=structuredClone(selection.raw_reference);
     const judgment=`作者判断：${comparisonStances[stance]}（未核验，未知识采用）\n主题：${query}\n来源独立性：UNKNOWN；相同地址分组不是独立证据判定。\n内容范围：${hit.content} / ${selection.representation}${selection.truncated?"；上游返回已截断":""}\n标题：${hit.title}\n地址：${hit.url}\n取得时间：${hit.retrieved_at}\n许可：${hit.license??"未知"}\n定位仅指完整Core派生快照；不是原API字节偏移或原站定位。`;
-    append(next.materials,{id:`cmp_material_${id}`,reference:ref,citation:structuredClone(citation),note:`公开资料派生快照（未核验，未知识采用）\n${selection.title}\n请求 ${selection.request_id} / ${selection.family} / ${selection.hit_id}\n对应原始API：${raw.source_id} / ${raw.sha256}\n定位仅指派生快照。`});
-    append(next.materials,{id:`cmp_raw_${id}`,reference:raw,note:`原始 API 响应字节已保全（未核验；不是文章全文）\n请求 ${selection.request_id} / ${selection.family} / ${selection.hit_id}\n对应派生快照：${ref.source_id} / ${ref.sha256}`});
+    next.materials=mergePublicMaterials(next.materials,[
+      {id:`cmp_material_${id}`,reference:ref,citation:structuredClone(citation),note:`公开资料派生快照（未核验，未知识采用）\n${selection.title}\n请求 ${selection.request_id} / ${selection.family} / ${selection.hit_id}\n对应原始API：${raw.source_id} / ${raw.sha256}\n定位仅指派生快照。`},
+      {id:`cmp_raw_${id}`,reference:raw,note:`原始 API 响应字节已保全（未核验；不是文章全文）\n请求 ${selection.request_id} / ${selection.family} / ${selection.hit_id}\n对应派生快照：${ref.source_id} / ${ref.sha256}`},
+    ]);
     // One entry per hit, not per URL. Conflicts/uncertainty remain explicitly unresolved.
     append(next.unresolved,{id:`cmp_judgment_${stance}_${id}`,text:judgment,references:[ref,raw]});
     // The complete query stays in the referenced authored entry. A stable ID

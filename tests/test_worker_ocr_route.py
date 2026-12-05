@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import importlib.util
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -55,6 +56,40 @@ def _render(path: Path, line: str) -> None:
     # Large, high-contrast text so a synthetic sample is reliable to recognise.
     draw.text((20, 40), line, fill="black")
     image.save(path)
+
+
+def test_jpeg_regions_follow_exif_display_orientation_and_keep_original_identity(tmp_path: Path) -> None:
+    expected = "READABLE CAMERA NOTE"
+    image = PIL_Image.new("RGB", (250, 80), "white")
+    PIL_ImageDraw.Draw(image).text((15, 15), expected, fill="black")
+    image = image.resize((1000, 320), PIL_Image.Resampling.LANCZOS)
+    regular = tmp_path / "regular.jpg"
+    image.save(regular, quality=95)
+    tagged = tmp_path / "tagged.jpg"
+    exif = PIL_Image.Exif()
+    exif[274] = 6
+    image.transpose(PIL_Image.Transpose.ROTATE_90).save(tagged, quality=95, exif=exif)
+
+    control = worker.extract(regular, lang="eng", tessdata_dir=TESSDATA, engine="tesseract")
+    rotated = worker.extract(tagged, lang="eng", tessdata_dir=TESSDATA, engine="tesseract")
+    assert control["text"] == rotated["text"] == expected
+    assert "orientation_normalization" not in control["loss_receipt"]["params"]
+    params = rotated["loss_receipt"]["params"]
+    raw = tagged.read_bytes()
+    assert params["input_sha256"] == sha256(raw).hexdigest()
+    assert params["input_bytes"] == len(raw)
+    normalization = params["orientation_normalization"]
+    assert normalization["exif_orientation"] == 6
+    assert (normalization["source_width"], normalization["source_height"]) == (320, 1000)
+    assert (normalization["engine_width"], normalization["engine_height"]) == (1000, 320)
+    assert normalization["engine_input_sha256"] != params["input_sha256"]
+    assert normalization["engine_input_media_type"] == "image/png"
+    assert normalization["region_coordinate_space"] == "exif_display_pixels"
+    assert [region["text"] for region in params["regions"]] == expected.split()
+    for region in params["regions"]:
+        box = region["bbox"]
+        assert 0 <= box["x"] < box["x"] + box["w"] <= 1000
+        assert 0 <= box["y"] < box["y"] + box["h"] < 160
 
 
 def test_ocr_route_returns_the_shared_contract_with_line_anchors(tmp_path: Path) -> None:

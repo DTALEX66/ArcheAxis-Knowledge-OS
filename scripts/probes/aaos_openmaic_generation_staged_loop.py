@@ -14,6 +14,11 @@ The model is a loopback stub with a fixed reply queue; this is not real model
 quality evidence and not Owner acceptance. The staged root is a candidate
 directory; `--installed-runtime` names an installed package root instead.
 
+For the local November 6 example, restore the retired dependency copies
+from the retained stage before running the historical probe.
+
+  python -B .project-local/archives/storage-maintenance-20261204/retired-nov6-actions-stage-dependency-copies-20261204/restore_nov6_actions_stage.py restore actions
+
 Usage:
   python -B scripts/probes/aaos_openmaic_generation_staged_loop.py \
       --root .project-local/rt/staged-20261106-actions \

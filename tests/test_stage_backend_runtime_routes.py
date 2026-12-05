@@ -17,6 +17,7 @@ import json
 import shutil
 import subprocess
 import sys
+import zipfile
 from io import StringIO
 from pathlib import Path
 
@@ -35,6 +36,41 @@ def module(name: str, path: Path):
 
 stager = module("stage_backend_runtime_routes", ROOT / "scripts" / "release" / "stage_backend_runtime.py")
 launcher = module("backend_launcher_stager_routes", ROOT / "scripts" / "release" / "backend_launcher.py")
+
+
+def test_semantic_classifier_only_stages_locked_runtime_and_keeps_model_external(tmp_path):
+    files = {"llama-server.exe": b"server", "LICENSE-LLVM-OpenMP": b"llvm notice",
+             **{f"dependency-{index}.dll": b"dll" for index in range(29)}}
+    archive = tmp_path / "official.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for name, raw in files.items():
+            bundle.writestr(name, raw)
+        bundle.writestr("unselected.exe", b"not a runtime dependency")
+    model = tmp_path / "outside.gguf"
+    model.write_bytes(b"existing shared model")
+    notice = tmp_path / "MIT.txt"
+    notice.write_bytes(b"notice")
+    lock = tmp_path / "config" / "model-profiles" / "semantic-classifier-win-x64.lock.json"
+    lock.parent.mkdir(parents=True)
+    lock.write_text(json.dumps({"release": "b12948", "archive_sha256": stager.sha256(archive),
+        "model": stager.growth.row(model), "license": stager.growth.row(notice),
+        "files": {name: {"bytes": len(raw), "sha256": stager.hashlib.sha256(raw).hexdigest()}
+                  for name, raw in files.items()}}), encoding="utf-8")
+    destination = tmp_path / "out"
+    planned = stager.semantic_classifier_plan(tmp_path, archive, model, notice)
+    assert launcher.semantic_classifier_registration(destination) is None
+    stager.stage_semantic_classifier(destination, planned)
+    runtime = destination / "runtime/semantic-classifier"
+    assert {path.name for path in runtime.iterdir()} == {*files, "LICENSE-llama.cpp"}
+    manifest = destination / "backend-runtime-manifest.json"
+    manifest.write_text(json.dumps({"semantic_classifier": planned["registration"]}), encoding="utf-8")
+    assert launcher.semantic_classifier_registration(destination) == {
+        "runtime_directory": str(runtime), "model": str(model)}
+    assert not list(destination.rglob("*.gguf"))
+    model.write_bytes(b"changed model")
+    assert launcher.semantic_classifier_registration(destination) is None
+    with pytest.raises(ValueError, match="do not match"):
+        stager.semantic_classifier_plan(tmp_path, archive, model, notice)
 
 
 def fixed_webview_fixture(tmp_path, monkeypatch):

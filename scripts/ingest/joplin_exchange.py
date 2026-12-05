@@ -1,4 +1,4 @@
-"""Materialise Joplin notes and write edited Markdown bodies and tag relationships to a JEX.
+"""Materialise Joplin notes and return edited bodies, tags and fixed notebook moves to a JEX.
 
 Use with a completed Core archive job. Run python -m scripts.ingest.joplin_exchange --help.
 All document reads and writes use the regular Core HTTP API.
@@ -21,8 +21,15 @@ import time
 import unicodedata
 from urllib.parse import quote
 
+from markdown_it import MarkdownIt
 from shared import core_client
 from scripts.ingest.directory_batch import iter_files
+from scripts.ingest.obsidian_vault import CoreError
+
+
+_NATIVE_NOTE_LINK = re.compile(r":/([0-9a-f]{32})")
+_RELATIONS = "archeaxis_relations"
+_EDITOR_LIMIT = 1024 * 1024
 
 
 def import_raw(call, directory: Path) -> dict:
@@ -103,16 +110,70 @@ def save_notes(call, job_id: str) -> dict:
     transform, loss = read_job(call, job_id)
     graph = loss["params"]["structure"]["joplin"]
     tags = {tag["id"]: tag["title"] for tag in graph["tags"]}
+    resources = {resource["id"] for resource in graph["resources"]}
+    notes = {note["id"]: note for note in graph["notes"]}
+    if len(notes) != len(graph["notes"]):
+        raise ValueError("ambiguous native Joplin note IDs")
+    parser = MarkdownIt("commonmark")
+    initial = {}
+    references = {}
     result = []
-    for note in graph["notes"]:
+    for note_id, note in notes.items():
         body = transform["content"][note["body_start"]:note["body_end"]]
         request = {"create_request_id": f"jex-{transform['raw_sha256']}-{note['id']}", "title": note["title"],
                    "source_id": transform["source_id"], "source_revision": transform["raw_sha256"],
                    "editor_json": _note_editor(note, tags, body)}
         saved = call("POST", "/api/v1/documents", request)
+        initial[note_id] = saved
+        if note.get("markup_language", "1") == "1":
+            references[note_id] = list(dict.fromkeys(
+                match[1] for block in parser.parse(body) for token in block.children or ()
+                if token.type == "link_open" and (match := _NATIVE_NOTE_LINK.fullmatch(token.attrGet("href") or ""))
+            ))
         result.append({"joplin_id": note["id"], "document_id": saved["document_id"],
                        "initial_version": saved["version"], "metadata_issues": saved["metadata_issues"]})
-    return {"source_id": transform["source_id"], "documents": result, "import_losses": loss["losses"]}
+
+    linked, omissions = [], []
+    for note_id, targets in references.items():
+        relations = []
+        for target in targets:
+            if target in resources:
+                continue
+            if target not in initial or len(relations) >= 256:
+                reason = "target_absent" if target not in initial else "relation_limit"
+                omissions.append({"joplin_id": note_id, "target": target, "reason": reason})
+                continue
+            target_note = initial[target]
+            relations.append({"id": f"joplin-{target}", "kind": "related", "label": f"Joplin :/{target}",
+                              "target": {"kind": "document", "document_id": target_note["document_id"],
+                                         "version": target_note["version"]}})
+        if not relations:
+            continue
+        first = initial[note_id]
+        path = "/api/v1/documents/" + quote(first["document_id"], safe="")
+        bundle = {"schema": "archeaxis.relations/v1", "relations": relations}
+        editor = {**first["editor_json"], "attrs": {**first["editor_json"]["attrs"], _RELATIONS: bundle}}
+        if len(json.dumps(editor, ensure_ascii=False, separators=(",", ":")).encode()) > _EDITOR_LIMIT:
+            omissions.append({"joplin_id": note_id, "reason": "editor_limit"})
+            continue
+        current = call("GET", path)
+        if current["version"] == 1:
+            try:
+                current = call("PUT", path + "/draft", {"expected_version": 1, "editor_json": editor})
+            except CoreError as exc:
+                if exc.status != 409:
+                    raise
+                current = call("GET", path)
+        # The relationship projection belongs to the initial note snapshot.
+        # A retry never updates a note someone has already edited.
+        projected = call("GET", path + "/versions/2") if current["version"] > 2 else current
+        if projected["version"] == 2 and projected["editor_json"] == editor:
+            linked.append({"joplin_id": note_id, "document_id": first["document_id"],
+                           "version": 2, "relations": len(relations)})
+        else:
+            omissions.append({"joplin_id": note_id, "reason": "document_edited_before_link_binding"})
+    return {"source_id": transform["source_id"], "documents": result, "import_losses": loss["losses"],
+            "note_links": {"bound": linked, "omissions": omissions}}
 
 
 def _source_paragraph(node: dict) -> str:
@@ -126,15 +187,17 @@ def _source_paragraph(node: dict) -> str:
     return "".join(fragments)
 
 
-def _editable_note(snapshot: dict, note: dict, tag_names: dict) -> tuple[str, list[str]]:
+def _editable_note(snapshot: dict, note: dict, tag_names: dict) -> tuple[str, list[str], dict | None]:
     editor = snapshot["editor_json"]
     nodes = editor["content"]
     original = _note_editor(note, tag_names, "")
-    if (editor.get("attrs") != original["attrs"] or not nodes
+    editable_attrs = {key: value for key, value in editor.get("attrs", {}).items() if key != _RELATIONS}
+    if (editable_attrs != original["attrs"] or not nodes
             or nodes[0].get("attrs") != original["content"][0]["attrs"]):
         raise ValueError("select a source-bound Joplin note with its metadata block")
     fields = _note_properties(note, tag_names)
     labels = fields.pop("tags")
+    move = None
     if nodes[0] != original["content"][0]:
         lines = _source_paragraph(nodes[0]).replace("\r\n", "\n").split("\n")
         if (lines[0] != "---" or lines[-1] not in {"---", "..."}
@@ -142,11 +205,38 @@ def _editable_note(snapshot: dict, note: dict, tag_names: dict) -> tuple[str, li
             raise ValueError("the Joplin metadata paragraph must contain a single frontmatter block")
         properties = dict(snapshot["properties"])
         labels = properties.pop("tags", [])
-        if properties != fields:
-            raise ValueError("only native tag relationships and Markdown bodies support JEX writeback")
+        placement = {"joplin_parent_id", "joplin_notebook_path"}
+        if {key: value for key, value in properties.items() if key not in placement} != {
+            key: value for key, value in fields.items() if key not in placement
+        }:
+            raise ValueError("only native tag relationships, notebook placement and Markdown bodies support JEX writeback")
+        if any(properties.get(key) != fields.get(key) for key in placement):
+            if (not placement.issubset(properties) or note.get("parent_id") is None):
+                raise ValueError("select both Joplin notebook placement fields and a note with a native parent_id")
+            move = {key: properties[key] for key in placement}
         if not isinstance(labels, list) or not all(isinstance(label, str) for label in labels):
             raise ValueError("Joplin tags must be a list of titles")
-    return "\n\n".join(_source_paragraph(node) for node in nodes[1:]), labels
+    return "\n\n".join(_source_paragraph(node) for node in nodes[1:]), labels, move
+
+
+def _notebook_destination(notebooks: list[dict], move: dict) -> tuple[str, list[str]]:
+    parent_id, path = move["joplin_parent_id"], move["joplin_notebook_path"]
+    if (not isinstance(parent_id, str) or not re.fullmatch(r"[0-9a-f]{32}", parent_id)
+            or not isinstance(path, list) or not 1 <= len(path) <= len(notebooks)
+            or not all(isinstance(title, str) and title for title in path)):
+        raise ValueError("select a Joplin notebook ID and nonempty path from the same source JEX")
+    if len({notebook["id"] for notebook in notebooks}) != len(notebooks):
+        raise ValueError("ambiguous native Joplin notebook IDs")
+    current = ""
+    for title in path:
+        matches = [notebook["id"] for notebook in notebooks
+                   if (notebook.get("parent_id") or "") == current and notebook["title"] == title]
+        if len(matches) != 1:
+            raise ValueError("Joplin notebook path is missing or ambiguous in the source JEX")
+        current = matches[0]
+    if current != parent_id:
+        raise ValueError("Joplin notebook ID and path select different notebooks")
+    return parent_id, path
 
 
 def _tag_key(title: str) -> str:
@@ -242,7 +332,42 @@ def _replace_body(raw: bytes, title: str, body: str, timestamp: str) -> bytes:
     return (b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b"") + text.replace("\n", newline).encode()
 
 
-def export_notes(call, job_id: str, document_ids: list[str], destination: Path) -> dict:
+def _replace_notebook(raw: bytes, before: str, parent_id: str, timestamp: str) -> bytes:
+    # Native properties are the terminal nonblank block. Keep the selected note's
+    # original body and all unrelated property bytes for a move-only export.
+    lines = raw.splitlines(keepends=True)
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    start = end
+    while start and lines[start - 1].strip():
+        start -= 1
+    wanted = {"parent_id": parent_id, "updated_time": timestamp, "user_updated_time": timestamp}
+    for index in range(start, end):
+        line = lines[index]
+        key, colon, value = line.rstrip(b"\r\n").partition(b":")
+        name = key.strip().decode("utf-8")
+        if name not in wanted:
+            continue
+        if not colon or (name == "parent_id" and value.strip().decode("utf-8") != before):
+            raise ValueError("native note parent does not match the selected source JEX")
+        newline = line[len(line.rstrip(b"\r\n")):]
+        lines[index] = f"{name}: {wanted.pop(name)}".encode() + newline
+    if "parent_id" in wanted:
+        raise ValueError("selected native note has no parent_id")
+    if wanted:
+        newline = b"\r\n" if b"\r\n" in raw else b"\n"
+        had_newline = lines[end - 1].endswith(b"\n")
+        if not had_newline:
+            lines[end - 1] += newline
+        append = newline.join(f"{name}: {value}".encode() for name, value in wanted.items())
+        lines.insert(end, append + (newline if had_newline else b""))
+    return b"".join(lines)
+
+
+def export_notes(call, job_id: str, document_ids: list[str], destination: Path, *, version: int | None = None) -> dict:
+    if version is not None and (type(version) is not int or version < 1 or len(document_ids) != 1):
+        raise ValueError("select one --document and a positive --version for fixed JEX return")
     transform, loss = read_job(call, job_id)
     graph = loss["params"]["structure"]["joplin"]
     notes = {note["id"]: note for note in graph["notes"]}
@@ -254,15 +379,25 @@ def export_notes(call, job_id: str, document_ids: list[str], destination: Path) 
     timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     changes = {}
     tag_selections = {}
+    moves = {}
     versions = {}
     for document_id in document_ids:
-        doc = call("GET", "/api/v1/documents/" + quote(document_id, safe=""))
+        route = "/api/v1/documents/" + quote(document_id, safe="")
+        doc = call("GET", route if version is None else f"{route}/versions/{version}")
         note = notes.get(doc["editor_json"].get("attrs", {}).get("joplin_item_id"))
         if (not note or doc["source_id"] != transform["source_id"] or doc["source_revision"] != transform["raw_sha256"]
-                or doc["title"] != note["title"] or note["id"] in versions):
+                or doc["title"] != note["title"] or note["id"] in versions
+                or (version is not None and (doc["version"] != version or doc["document_id"] != document_id))):
             raise ValueError("select one source-bound document per original Joplin note")
         original_body = transform["content"][note["body_start"]:note["body_end"]]
-        body, labels = _editable_note(doc, note, tags)
+        body, labels, move = _editable_note(doc, note, tags)
+        if move is not None:
+            if version is None:
+                raise ValueError("select one --document and --version for Joplin notebook writeback")
+            parent_id, path = _notebook_destination(graph.get("notebooks", []), move)
+            if parent_id != note["parent_id"]:
+                moves[note["member"]] = {"joplin_id": note["id"], "previous_parent_id": note["parent_id"],
+                                         "parent_id": parent_id, "notebook_path": path}
         if sorted(labels) != sorted(tags[key] for key in note["tag_ids"]):
             tag_selections[note["id"]] = (set(note["tag_ids"]), labels)
         versions[note["id"]] = {"document_id": document_id, "version": doc["version"], "content_sha256": doc["content_sha256"]}
@@ -274,7 +409,7 @@ def export_notes(call, job_id: str, document_ids: list[str], destination: Path) 
     if tag_selections:
         with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
             additions, removals = _tag_changes(graph, tag_selections, archive, transform["raw_sha256"], timestamp)
-    if changes or additions or removals:
+    if changes or moves or additions or removals:
         output = io.BytesIO()
         with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as source, tarfile.open(fileobj=output, mode="w") as target:
             for info in source:
@@ -288,6 +423,10 @@ def export_notes(call, job_id: str, document_ids: list[str], destination: Path) 
                 if info.name in changes:
                     title, body = changes[info.name]
                     data = _replace_body(data, title, body, timestamp)
+                if info.name in moves:
+                    move = moves[info.name]
+                    data = _replace_notebook(data, move["previous_parent_id"], move["parent_id"], timestamp)
+                if info.name in changes or info.name in moves:
                     info.size = len(data)
                     info.pax_headers.pop("size", None)
                 target.addfile(info, io.BytesIO(data))
@@ -300,9 +439,10 @@ def export_notes(call, job_id: str, document_ids: list[str], destination: Path) 
     with destination.open("xb") as handle:
         handle.write(raw)
     return {"file": str(destination), "sha256": _digest(raw), "documents": versions,
-            "changed_members": list(changes) + sorted(additions) + sorted(removals),
+            "changed_members": list(dict.fromkeys([*changes, *moves])) + sorted(additions) + sorted(removals),
             "added_members": sorted(additions), "removed_members": sorted(removals),
-            "changed_note_timestamp": timestamp if changes else None, "source_revision": transform["raw_sha256"]}
+            "changed_note_timestamp": timestamp if changes or moves else None,
+            "notebook_moves": list(moves.values()), "source_revision": transform["raw_sha256"]}
 
 
 def main(argv=None, *, session=None) -> int:
@@ -314,6 +454,7 @@ def main(argv=None, *, session=None) -> int:
     export = commands.add_parser("export")
     export.add_argument("job_id")
     export.add_argument("--document", action="append", required=True)
+    export.add_argument("--version", type=int, help="return one document's saved version instead of its latest")
     export.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     if not args.core:
@@ -322,7 +463,7 @@ def main(argv=None, *, session=None) -> int:
     def call(method, path, body=None, *, headers=None):
         code, value = core_client.call(args.core, method, path, token, body, extra_headers=headers)
         if code not in (200, 201, 202):
-            raise ValueError(f"{method} {path} returned {code}: {str(value)[:240]}")
+            raise CoreError(method, path, code, value)
         return value
 
     try:
@@ -331,7 +472,7 @@ def main(argv=None, *, session=None) -> int:
         elif args.action == "save-notes":
             result = save_notes(call, args.job_id)
         else:
-            result = export_notes(call, args.job_id, args.document, args.output)
+            result = export_notes(call, args.job_id, args.document, args.output, version=args.version)
     except (OSError, ValueError, tarfile.TarError) as exc:
         print(str(exc), file=sys.stderr)
         return 1

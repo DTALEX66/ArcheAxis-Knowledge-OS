@@ -3,7 +3,7 @@
 > **2026-10-11 当前路由与状态**：Owner 已恢复完整核心框架、常见常用格式与最短完整闭环；RUNNING_BY_OWNER / PARTIAL，读 [活动指针](current/AAOS-ACTIVE-EXECUTION.json) 与 [恢复决定](current/AAOS-CLOSED-LOOP-OWNER-RESUME-20261011.json)。2026-10-10 暂停和治理回读仅为历史时点；实际进度读当前 UI 执行记录，旧证据保留各自 SHA。读取旧路径前按 [路径身份路由](current/AAOS-AUTHORITY-ROUTES.json) 分类。六项核心能力增量 FROZEN_BY_OWNER；V01暂停、FT01–04冻结；当前范围完整 CI 已授权，公开发布和真实用户数据覆盖未授权；指定Green程序更新已授权，须先满足活动指针`green_update_authorization`的候选资格、备份及精确成员核验；当前范围的 commit/push/merge 按活动指针中的单独交付授权执行。
 
 > **2026-10-09 当前执行覆盖**：用户已选择新 UI 优先任务及 G01；规范活动指针为 [AAOS-ACTIVE-EXECUTION](current/AAOS-ACTIVE-EXECUTION.json)，当前任务来源为 [UI 优先 TaskPack](taskpacks/aaos-ui-first-20261009/TASKPACK.md)，实际进度只读 [UI 执行记录](current/AAOS-UI-FIRST-EXECUTION-20261009.md)。规划原文的 PLANNING_READY / NOT_EXECUTED 是规划时状态，激活与实际结果由当前覆盖记录，不改写不可变原包。AAOS-01 Q00–Q15 台账仅记录该继承工作流，不代表新 UI 全队列；旧 R6/M0 整包顺序冻结，有效合同、单一 Rust Core writer、内容先保存及历史证据保留。V01 继续暂停。
-> 当前新布局、架构和其余产品界面按新任务执行；按2026-10-15明确参考图方向，新建或无效偏好默认 `cosmic`，保留有效已存偏好；`blueprint`、`blueprint-light`、`black`、`white` 均可切换。五主题共用新布局、组件状态及统一语义颜色；一个主题内部的按钮、菜单、侧栏与正文保持一致。主题不更改 Core 配置或知识数据。
+> 正式界面验收按 [SUP-037 融合工作区](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 和 [SUP-038 品牌规范](truth/NAMING_CONTRACT_V2.md#active-vector-brand)。以同一正式宿主核对默认暗黑与可切换的纯白，检查侧栏、正文、原件、课堂、伴学及弹窗的主题一致性，并对照标题栏载入的矢量原件。旧界面与五主题的验收记录保留在各自历史候选。
 > 平台指令优先；平台范围内用户当前明确决定优先于项目旧描述。此文档同步不授予 commit、push、merge、发布、私人账户/会话访问或恢复暂停的云端任务权限；本机资源索引不是云端权限。
 
 
@@ -115,6 +115,13 @@ WORK-LAB 是一个独立仓库，仅作为可选外部工作流协调工具通�
 - 任务写入必须隔离在 run 目录内；共享文件（如 `config/environment/external-resources-index.json`、供应链台账）由生成器重建或按 hunk 整合，不得被两个 writer 同时改写。
 - 任务收尾必须列出产物归属：路径、归属依据、用途、可否重建、仍被谁引用、回收条件。被当前版本、未合并变更、验收记录或恢复路径引用的证据不得自动清除。
 - 可重建缓存与必须保留的原始证据分别治理；worktree 归档先保存必要修改与恢复身份，再按授权操作。归属不清的目录保留并标记未解决，不用定时删除器代替归属判定，也不按目录名批量删除。
+
+### Windows 主仓容量复核
+
+- 主仓物理占用目标为 20 GiB。大型构建、历史归档或清理批次收尾时，优先复用现有分配量快照和回执。需要刷新基线时运行 `scripts/runtime/storage_report.py --allocated repo`。报告为 PARTIAL 时，可读范围实占是下界，保留遗漏路径的统计。
+- 以已确认的云端 Git 提交核对源码。对旧本地副本确认其现行用途及可恢复来源后再回收，保留最新构建、原始历史档和仍被引用的回退件。使用共享内容归档时，逐个核对可重建的原文件 SHA-256，并在唯一执行记录链接原路径、恢复入口和本批减少的物理分配量。
+- 容量复核使用现有工具和记录。日常构建沿用已有的目录和增长规则，容量复核不触发自动删除。
+
 
 ## 本地与云端健康
 

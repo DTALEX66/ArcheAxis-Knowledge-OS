@@ -100,6 +100,28 @@ fn teaching_drafts_reopen_as_inert_input_with_page_object_cas_and_utf8_boundarie
 }
 
 #[test]
+fn practice_feedback_draft_reopens_on_its_originating_requirement_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("practice-feedback.sqlite");
+    let mut conn = fixture(&path);
+    let initial = ui_state::read(&mut conn).unwrap();
+    let mut feedback = teaching_draft("08", None, "下次请记录教程版本选择的理由。");
+    feedback.form.purpose = "外部实践 · 反馈文字实践记录".into();
+    let mut write = request(&initial, "document");
+    write.state.page_id = Some("08".into());
+    write
+        .state
+        .teaching_drafts
+        .insert("08:".into(), feedback.clone());
+    ui_state::write(&mut conn, write).unwrap();
+    drop(conn);
+
+    let reopened = ui_state::read(&mut fixture(&path)).unwrap();
+    let state: State = serde_json::from_value(reopened["state"].clone()).unwrap();
+    assert_eq!(state.teaching_drafts["08:"], feedback);
+}
+
+#[test]
 fn frozen_teaching_draft_requires_exact_saved_record_before_clearance() {
     let dir = tempfile::tempdir().unwrap();
     let mut conn = fixture(&dir.path().join("teaching-frozen.sqlite"));
@@ -428,6 +450,7 @@ fn request(receipt: &Value, text: &str) -> Write {
         state_revision: receipt["state_revision"].as_i64().unwrap(),
         state: State {
             pending_machine: BTreeMap::new(),
+            pending_openmaic: None,
             drafts: BTreeMap::from([(
                 "doc_a".into(),
                 Draft {
@@ -470,6 +493,44 @@ fn state_survives_reopen_and_stale_cas_cannot_replace_newer_draft() {
         "working draft is not a committed document version"
     );
 }
+#[test]
+fn openmaic_recovery_survives_reopen_without_changing_the_legacy_storage_shape() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db.sqlite");
+    let mut conn = fixture(&path);
+    let initial = ui_state::read(&mut conn).unwrap();
+    let mut write = request(&initial, "ordinary draft");
+    let pending = json!({
+        "request_id": "outline_request_1",
+        "material": {"document_id": "doc_a", "version": 1, "content_sha256": "a".repeat(64)},
+        "target": {"kind": "lesson_outline", "goal_sha256": "b".repeat(64)},
+        "origin_restore_epoch": initial["restore_epoch"],
+        "observed_failure": null,
+    });
+    write.state.pending_openmaic = Some(serde_json::from_value(pending.clone()).unwrap());
+    let saved = ui_state::write(&mut conn, write).unwrap();
+    assert_eq!(saved["state"]["pending_openmaic"], pending);
+    let legacy: String = conn
+        .query_row(
+            "SELECT value FROM workspace_meta WHERE key='ui_working_state_v1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let legacy: Value = serde_json::from_str(&legacy).unwrap();
+    assert!(legacy["state"].get("pending_openmaic").is_none());
+    drop(conn);
+    let mut conn = fixture(&path);
+    let reopened = ui_state::read(&mut conn).unwrap();
+    assert_eq!(reopened, saved);
+    assert!(ui_state::write(&mut conn, request(&reopened, "cannot clear unknown")).is_err());
+    let mut ordinary = request(&reopened, "ordinary saving continues");
+    ordinary.state.pending_openmaic = Some(serde_json::from_value(pending.clone()).unwrap());
+    let later = ui_state::write(&mut conn, ordinary).unwrap();
+    assert_eq!(later["state"]["pending_openmaic"], pending);
+    assert_ne!(later["state"]["drafts"], reopened["state"]["drafts"]);
+}
+
 #[test]
 fn invalid_identity_fields_size_and_unknown_types_are_rejected_without_write() {
     let dir = tempfile::tempdir().unwrap();

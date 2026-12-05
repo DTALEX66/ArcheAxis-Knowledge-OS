@@ -12,7 +12,7 @@ export type CollectionPanelProps = {
   document: DocumentDto | null; value: unknown | undefined; onChange: (value: Collection) => void;
   readOnly?: boolean; disabled?: boolean; onPendingEditChange?: (pending: boolean) => void;
   onOpenReference?: (ref: ObjectReferenceDto) => void;
-  presentation?: 'editor' | 'reader';
+  presentation?: 'editor' | 'reader'; fixedViewId?: string;
 };
 type RawDraft = { raw: string; error?: string; detail?: unknown };
 const engine = 'archeaxis.bounded-formula/v1';
@@ -54,7 +54,7 @@ function validateFormula(f: FormulaDefinition) {
 }
 
 /** Controlled metadata editor. No Document create/draft commands or client formula evaluator. */
-export function CollectionPanel({ document, value, onChange, readOnly = false, disabled = false, onPendingEditChange, onOpenReference, presentation = 'editor' }: CollectionPanelProps) {
+export function CollectionPanel({ document, value, onChange, readOnly = false, disabled = false, onPendingEditChange, onOpenReference, presentation = 'editor', fixedViewId }: CollectionPanelProps) {
   const collection = parseCollection(value);
   const readerMode = presentation === 'reader';
   const locked = readerMode || readOnly || disabled || (value !== undefined && !collection);
@@ -63,7 +63,7 @@ export function CollectionPanel({ document, value, onChange, readOnly = false, d
   const recoveryOwner = useDraftOwner('collection-input');
   useDraftRecoverySource(recoveryOwner, '集合未提交输入', () => !readerMode ? Object.entries(drafts).map(([key, value]) => ({ label: `集合未提交输入 · ${key}`, text: value.raw })) : []);
   const [selected, setSelected] = useState<Record<string, string>>({});
-  const viewId = selected[objectKey] ?? collection?.views[0]?.view_id ?? '';
+  const viewId = fixedViewId ?? selected[objectKey] ?? collection?.views[0]?.view_id ?? '';
   const [query, setQuery] = useState<CollectionQueryDto | null>(null);
   const [error, setError] = useState('');
   const [errorDetail, setErrorDetail] = useState<unknown>(null);
@@ -105,6 +105,7 @@ export function CollectionPanel({ document, value, onChange, readOnly = false, d
     } catch (e) { if (sequence.current === request && liveIdentity.current === identity) { setError(`集合暂时无法读取，原内容仍保留。${failureMessage(e)}`); setErrorDetail(e instanceof Error ? {...e,name:e.name,message:e.message} : e); } }
     finally { if (sequence.current === request) { pendingRequest.current = false; setBusy(false); } }
   }
+  useEffect(() => { if (fixedViewId) void load(); }, [queryIdentity, fixedViewId]);
   const reference = (r: ObjectReferenceDto) => <button type="button" disabled={!onOpenReference || disabled} onClick={() => onOpenReference?.(r)}>{readerMode ? r.kind === 'document' ? `查看${r.block_id ? '段落' : '文档'} v${r.version}` : r.kind === 'source' ? '查看来源原件' : '查看知识' : r.kind === 'document' ? `${r.document_id} · v${r.version}${r.block_id ? ' · ' + r.block_id : ''}` : r.kind === 'source' ? `${r.source_id} · ${r.sha256}` : r.knowledge_id}</button>;
   const cell = (r: CollectionRow, p: CollectionProperty) => {
     const value = r.values[p.property_id];
@@ -159,7 +160,9 @@ export function CollectionPanel({ document, value, onChange, readOnly = false, d
           <button onClick={() => change({ ...collection, views: collection.views.filter(x => x.view_id !== v.view_id) })}>删除视图 {v.view_id}</button>
         </fieldset>)}</details>
       </>}
-      <div className="collection-query-controls"><label>读取保存版视图<select aria-label="读取保存版视图" value={viewId} disabled={busy} onChange={e => setSelected(old => ({ ...old, [objectKey]: e.target.value }))}>{collection.views.map(v => <option key={v.view_id} value={v.view_id}>{v.name}</option>)}</select></label><button disabled={disabled || busy || !document || !viewId} onClick={() => void load()}>读取已保存视图</button></div>
+      <div className="collection-query-controls">{fixedViewId ? <span>{collection.views.find(v => v.view_id === fixedViewId)?.name}</span>
+        : <label>读取保存版视图<select aria-label="读取保存版视图" value={viewId} disabled={busy} onChange={e => setSelected(old => ({ ...old, [objectKey]: e.target.value }))}>{collection.views.map(v => <option key={v.view_id} value={v.view_id}>{v.name}</option>)}</select></label>}
+        {(!fixedViewId || error) && <button disabled={disabled || busy || !document || !viewId} onClick={() => void load()}>读取已保存视图</button>}</div>
       {!document && <p>新文档尚未保存，暂不能查询。定义与记录草稿可继续编辑。</p>}
       {busy && <p role="status">正在读取已保存视图…</p>}{error && <><p role="alert">{error}</p><RawReceiptButton label="集合读取错误详细信息" category="data" payload={errorDetail}/></>}
       {query && <><p role="status">保存版 v{query.version}{readerMode ? '' : ` · ${query.content_sha256}`}。{canonical(query.definition) !== canonical(collection) ? '当前缓冲定义尚未保存；以下不代表草稿计算结果。' : '与当前定义相符。'}</p><p>共 {query.total} 条匹配记录，当前页 {query.items.length} 条。看板／日期布局仅展示当前页；分组总数来自完整过滤结果。</p>{Object.keys(query.group_counts).length > 0 && <dl aria-label="分组总数">{Object.entries(query.group_counts).map(([key, count]) => <div key={key}><dt>{groupLabel(key)}</dt><dd>{count}</dd></div>)}</dl>}

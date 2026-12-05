@@ -6,6 +6,14 @@
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    "paths": {
+      "@openmaic/editor/core": ["../services/learning-providers/openmaic/vendor/editor-0.0.12/src/core.ts"],
+      "@openmaic/renderer/geometry": ["../services/learning-providers/openmaic/vendor/editor-0.0.12/src/renderer-geometry.ts"],
+      "@openmaic/dsl": ["../services/learning-providers/openmaic/vendor/scene-content-0.3.28-original/dsl/src/index.ts"],
+      "@openmaic/geometry": ["../services/learning-providers/openmaic/vendor/scene-content-0.3.28-original/geometry/src/index.ts"],
+      "entities": ["../services/learning-providers/openmaic/vendor/npm/entities-6.0.1/dist/esm/index.d.ts"],
+      "svg-pathdata": ["../services/learning-providers/openmaic/vendor/npm/svg-pathdata-8.0.0/dist/index.d.ts"]
+    },
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "moduleDetection": "force",

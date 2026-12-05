@@ -56,7 +56,7 @@ describe("StatusBar as Stitch window tools", () => {
       await user.click(trigger);
       const dialog = screen.getByRole("dialog", { name: "界面与工具" });
       const picker = within(dialog).getByRole("combobox", { name: "界面主题" });
-      for (const id of ["black", "white", "cosmic"] as const) {
+      for (const id of ["black", "white"] as const) {
         await user.selectOptions(picker, id);
         expect(document.documentElement.dataset.aaosTheme).toBe(id);
         expect(localStorage.getItem(preferenceKey)).toBe(id);

@@ -911,6 +911,8 @@ ignored_local_roots:
   - .project-local/runs/
   - .project-local/cache/
   - .project-local/build/
+  # dev.py owns pytest scratch here; other task-runtime entries retain their recorded role.
+  - .project-local/task-runtime/
   - .project-local/tmp/
   - .project-local/logs/
   - .project-local/artifacts/

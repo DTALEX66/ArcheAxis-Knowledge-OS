@@ -259,13 +259,13 @@ def _non_runtime_string_nodes(tree: ast.AST) -> set[int]:
             and isinstance(node.func, ast.Attribute)
             and isinstance(node.func.value, ast.Name)
             and node.func.value.id == "re"
-            and node.func.attr == "compile"
+            and node.func.attr in {"compile", "search"}
         ):
-            result.update(
-                id(value)
-                for value in ast.walk(node)
-                if isinstance(value, ast.Constant) and isinstance(value.value, str)
+            pattern = node.args[0] if node.args else next(
+                (keyword.value for keyword in node.keywords if keyword.arg == "pattern"), None
             )
+            if isinstance(pattern, ast.Constant) and isinstance(pattern.value, str):
+                result.add(id(pattern))
         is_redact_pattern_assignment = (
             isinstance(node, ast.Assign)
             and any(

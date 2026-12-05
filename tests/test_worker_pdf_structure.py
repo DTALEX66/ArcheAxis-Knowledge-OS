@@ -74,6 +74,41 @@ def _structure(result: dict) -> dict:
     return result["loss_receipt"]["params"]["structure"]
 
 
+def highlighted_pdf():
+    with pymupdf.open() as document:
+        page = document.new_page()
+        page.insert_text((55, 72), "Quoted native sentence.")
+        annotation = page.add_highlight_annot(page.search_for("Quoted native sentence."))
+        annotation.set_info(content="Check the denominator", title="Reviewer")
+        annotation.update()
+        return document.tobytes(no_new_id=True)
+
+
+def test_embedded_highlight_comment_and_geometry_are_separate_from_body(tmp_path: Path, monkeypatch):
+    sample = tmp_path / "annotated.pdf"
+    raw = highlighted_pdf()
+    sample.write_bytes(raw)
+    result = worker.extract(str(sample))
+    with pymupdf.open(stream=raw, filetype="pdf") as independent:
+        page = independent[0]
+        original = next(page.annots())
+        row, = _structure(result)["embedded_annotations"]["items"]
+        assert (row["page"], row["xref"], row["type"]) == (1, original.xref, "Highlight")
+        assert row["bbox"] == list(original.rect)
+        assert row["vertices"] == [list(point) for point in original.vertices]
+        assert row["comment"] == original.info["content"] == "Check the denominator"
+        assert not row["comment_capped"] and not row["vertices_capped"]
+    assert sample.read_bytes() == raw
+    assert result["text"] == "Quoted native sentence.\n"
+    assert result["structure"] == [{"kind": "line", "path": ["page-1", "line-1"],
+                                    "char_start": 0, "char_end": len(result["text"])}]
+    monkeypatch.setattr(worker, "ANNOTATION_COMMENT_CAP", 5)
+    bounded = worker.extract(str(sample))
+    partial, = _structure(bounded)["embedded_annotations"]["items"]
+    assert partial["comment"] == "Check" and partial["comment_capped"]
+    assert "truncated" in bounded["loss_receipt"]["loss_note"]
+
+
 def test_two_text_blocks_are_reported_as_two_blocks(tmp_path: Path):
     sample = tmp_path / "two.pdf"
     _two_paragraph_pdf(sample)

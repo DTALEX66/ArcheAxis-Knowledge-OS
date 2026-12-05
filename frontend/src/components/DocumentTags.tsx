@@ -1,5 +1,6 @@
 import type {DocumentDto,DocumentSummaryDto} from "../api/generated/core-contract";
 import {useState} from "react";
+import {AaosIcon} from "./AaosIcon";
 
 export function normalizedTag(value:string):string { return value.trim().replace(/^#/,"").toLowerCase(); }
 export function matchesTag(document:DocumentSummaryDto,value:string):boolean {
@@ -30,7 +31,7 @@ export function TagNavigation({documents,value,onChange}:{documents:DocumentSumm
   return <ul>{(children.get(parent)??[]).map(key=>{
    const facet=facets.get(key)!;const hasChildren=children.has(key);const expanded=!collapsed.has(key);
    return <li key={key}><div className="document-tag-branch">
-    {hasChildren?<button type="button" aria-label={`${expanded?"收起":"展开"} ${facet.name} 的下级标签`} aria-expanded={expanded} onClick={()=>setCollapsed(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;})}><span aria-hidden="true">{expanded?"▾":"▸"}</span></button>:null}
+    {hasChildren?<button type="button" aria-label={`${expanded?"收起":"展开"} ${facet.name} 的下级标签`} aria-expanded={expanded} onClick={()=>setCollapsed(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;})}><span aria-hidden="true"><AaosIcon name={expanded?"Expand":"Next"} size={14}/></span></button>:null}
     {tagButton(key,facet,facet.name.split("/").at(-1))}
    </div>{hasChildren&&expanded?branches(key):null}</li>;
   })}</ul>;

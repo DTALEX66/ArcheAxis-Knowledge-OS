@@ -16,7 +16,7 @@ export async function sha256(bytes:Uint8Array):Promise<string> {
   const owned=new Uint8Array(bytes.length);owned.set(bytes);
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",owned.buffer))).map(v=>v.toString(16).padStart(2,"0")).join("");
 }
-export async function verifiedOriginal(source:SourceDto,original:OriginalDto):Promise<Uint8Array> {
+export async function verifiedOriginal(source:Pick<SourceDto,"source_id"|"sha256">,original:OriginalDto):Promise<Uint8Array> {
   if(original.source_id!==source.source_id||original.sha256!==source.sha256||!/^[a-f0-9]{64}$/.test(source.sha256))throw new Error("原件身份或 SHA256 与所选对象不符。");
   if(typeof original.content_base64!=="string"||typeof original.name!=="string"||typeof original.media_type!=="string")throw new Error("原件字段不完整。");
   const bytes=Uint8Array.from(atob(original.content_base64),v=>v.charCodeAt(0));

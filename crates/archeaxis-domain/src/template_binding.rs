@@ -199,6 +199,10 @@ fn validate(conn: &Connection, binding: &Binding) -> Result<(), Error> {
             ));
         }
     }
+    validate_definition(binding)
+}
+
+fn validate_definition(binding: &Binding) -> Result<(), Error> {
     let _ = &binding.fields; // Descriptive fields are carried unchanged, never evaluated.
     if let Some(pin) = &binding.definition {
         if binding.template_id != "T3" || !crate::template_definition::valid_historical_pin(pin) {
@@ -206,6 +210,20 @@ fn validate(conn: &Connection, binding: &Binding) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// A document package carries a historical template, but not its workspace-local dependencies.
+pub(crate) fn validate_portable(editor: &Value) -> Result<(), Error> {
+    let Some(value) = raw(editor) else {
+        return Ok(());
+    };
+    let binding = shape(value)?;
+    if !binding.references.is_empty() || binding.learning_item_key.is_some() {
+        return Err(bad(
+            "portable templates require a self-contained document; use a workspace backup for linked templates",
+        ));
+    }
+    validate_definition(&binding)
 }
 /// Called inside Document append's existing transaction, after expected_version check.
 /// expected=0 is the actual initial write. Idempotent creation replays never call append.

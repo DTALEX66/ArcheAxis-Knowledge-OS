@@ -20,8 +20,8 @@ import zlib
 
 SCHEMA = "archeaxis.public-research-identity-candidate/v1"
 PARSER_PATH = Path(__file__).absolute().with_name("public_research.py")
-PARSER_SHA256 = "9165858c9f3e5f1021fe76a8383dd231d1ece9ad243d9d4eaa511b45f6c82b26"
-PARSER_BYTES = 21_462
+PARSER_SHA256 = "d12f3bb7e6b4e50b3d7dc131f5436f99db46adba2911fba5482cbe63aaf6bd55"
+PARSER_BYTES = 21_514
 MAX_PATH_COMPONENTS = 64
 MAX_RAW_BYTES = 128 * 1024
 MAX_RAW_BASE64 = 4 * ((MAX_RAW_BYTES + 2) // 3)

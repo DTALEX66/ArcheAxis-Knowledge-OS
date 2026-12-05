@@ -14,6 +14,7 @@ mod failure_log;
 mod format_qualification;
 mod ingest_batches;
 mod ingest_relations;
+mod knowledge_ledger;
 pub mod launch;
 mod layout;
 mod machine_governance;
@@ -162,7 +163,13 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
         )
         .route(
             "/api/v1/ingest-batches/:batch_id/members/:ordinal/relations",
-            post(ingest_relations::apply).layer(axum::extract::DefaultBodyLimit::max(256 * 1024)),
+            post(ingest_relations::apply)
+                .layer(axum::extract::DefaultBodyLimit::max(256 * 1024))
+                .merge(put(ingest_relations::apply)),
+        )
+        .route(
+            "/api/v1/ingest-batches/:batch_id/documents/:document_id/vault-relations",
+            put(ingest_relations::apply_late),
         )
         .route(
             "/api/v1/project-handoff/preview",
@@ -277,7 +284,14 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             "/api/v1/knowledge-items/from-transform",
             post(create_knowledge_from_transform),
         )
-        .route("/api/v1/knowledge-items", post(create_knowledge))
+        .route(
+            "/api/v1/knowledge-items/from-research-transform",
+            post(create_knowledge_from_research_transform),
+        )
+        .route(
+            "/api/v1/knowledge-items",
+            post(create_knowledge).get(knowledge_ledger::list),
+        )
         .route("/api/v1/knowledge-items/:id/v3", get(knowledge_v3))
         .route(
             "/api/v1/knowledge/:id/review/versioned",
@@ -316,6 +330,12 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
         .route(
             "/api/v1/learning/provider-activities/:activity_id/attempts/:attempt_id/cancel",
             post(provider_learning::cancel),
+        )
+        .route(
+            "/api/v1/learning/provider-activities/:activity_id/attempts/:attempt_id/answer-draft",
+            get(provider_learning::read_answer_draft)
+                .put(provider_learning::write_answer_draft)
+                .layer(axum::extract::DefaultBodyLimit::max(24_576)),
         )
         .route("/api/v1/learning/events/:item_key", get(learning_history))
         .route("/api/v1/learning/items", get(learning_items))
@@ -1689,7 +1709,8 @@ fn verify_format_location_anchor(
         return Some(false);
     }
     let loss: serde_json::Value = serde_json::from_str(&loss).ok()?;
-    let entries = loss["params"]["format"]["locations"].as_array()?;
+    let format = &loss["params"]["format"];
+    let entries = format["locations"].as_array()?;
     // Several families reuse one path for many locations - every import in a Python source is
     // `/symbols/import`, for instance - so an optional `where` of reported fields can narrow the
     // match. It compares what the receipt said, field for field; it invents no new discriminator.
@@ -1711,11 +1732,86 @@ fn verify_format_location_anchor(
     if matching.len() != 1 {
         return Some(false);
     }
-    let value = matching[0]["value"].as_str()?;
-    if value.trim().is_empty() || !text.contains(value) {
+    let entry = matching[0];
+    let value = entry.get("value")?;
+    if let Some(value) = value.as_str() {
+        return Some(
+            !value.trim().is_empty()
+                && text.contains(value)
+                && format!("{:x}", Sha256::digest(value.as_bytes())) == checksum,
+        );
+    }
+
+    let projected = match (kind, format["format"].as_str()) {
+        ("object_path", Some("json")) => text.as_str(),
+        ("object_path", Some("jsonl")) => {
+            let record = usize::try_from(where_map.get("record")?.as_u64()?).ok()?;
+            // Match the worker's splitlines() numbering, including prior nonstandard inputs.
+            text.split([
+                '\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}',
+                '\u{2029}',
+            ])
+            .filter(|line| !line.trim().is_empty())
+            .nth(record.checked_sub(1)?)?
+        }
+        _ => return Some(false),
+    };
+    let lexeme = entry.get("source_lexeme")?.as_str()?;
+    if lexeme.is_empty() || lexeme.trim() != lexeme {
         return Some(false);
     }
-    Some(format!("{:x}", Sha256::digest(value.as_bytes())) == checksum)
+    let token: serde_json::Value = serde_json::from_str(lexeme).ok()?;
+    let matches_value = match (&token, value) {
+        (serde_json::Value::Number(parsed), serde_json::Value::Number(reported)) => {
+            if lexeme.contains(['.', 'e', 'E']) {
+                // The worker reports a finite floating-point number. Compare the parsed values
+                // without rewriting the original decimal or exponent spelling used by the anchor.
+                lexeme.parse::<f64>().ok() == reported.as_f64()
+            } else if let Ok(integer) = lexeme.parse::<i64>() {
+                reported.as_i64() == Some(integer)
+            } else if let Ok(integer) = lexeme.parse::<u64>() {
+                reported.as_u64() == Some(integer)
+            } else {
+                // Outside the native integer range, compare Core's finite numeric
+                // representations. The checksum below still binds the exact literal.
+                parsed.as_f64() == reported.as_f64()
+            }
+        }
+        (serde_json::Value::Bool(token), serde_json::Value::Bool(reported)) => token == reported,
+        (serde_json::Value::Null, serde_json::Value::Null) => true,
+        _ => false,
+    };
+    if !matches_value || format!("{:x}", Sha256::digest(lexeme.as_bytes())) != checksum {
+        return Some(false);
+    }
+
+    // Ignore apparent tokens in quoted strings, longer literals and other JSONL records.
+    let bytes = projected.as_bytes();
+    let mut quoted = false;
+    let mut escaped = false;
+    for (index, &byte) in bytes.iter().enumerate() {
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == b'"' {
+                quoted = false;
+            }
+        } else if byte == b'"' {
+            quoted = true;
+        } else if (index == 0
+            || bytes[index - 1].is_ascii_whitespace()
+            || matches!(bytes[index - 1], b':' | b'[' | b','))
+            && bytes[index..].starts_with(lexeme.as_bytes())
+            && bytes.get(index + lexeme.len()).is_none_or(|byte| {
+                byte.is_ascii_whitespace() || matches!(*byte, b',' | b']' | b'}')
+            })
+        {
+            return Some(true);
+        }
+    }
+    Some(false)
 }
 
 /// Shared by anchor creation and independent read-time resolution. Verification establishes
@@ -2215,6 +2311,7 @@ fn v3_status(status: &str, has_successor: bool) -> &'static str {
         "accepted" => "accepted",
         "rejected" => "rejected",
         "deprecated" if has_successor => "superseded",
+        "superseded" => "superseded",
         "deprecated" => "rejected",
         _ => "candidate",
     }
@@ -2318,6 +2415,10 @@ async fn knowledge_v3(State(state): State<AppState>, Path(id): Path<String>) -> 
                 |row| row.get::<_, String>(0),
             )
             .unwrap_or_else(|_| created_at.clone());
+        let research_origin = match knowledge::read_verified_research_origin(conn, &knowledge_id, anchor_id.as_deref()) {
+            Ok(origin) => origin,
+            Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+        };
         let (support_level, confidence, risk_level, valid_from, valid_to, external_evidence, requires_human_review) =
             if let Some((_, _, support, confidence, risk, from, to, evidence, review)) = metadata.as_ref() {
                 let evidence = serde_json::from_str::<Vec<String>>(&evidence).unwrap_or_default();
@@ -2336,9 +2437,7 @@ async fn knowledge_v3(State(state): State<AppState>, Path(id): Path<String>) -> 
                     owner == "machine" || status == "candidate",
                 )
             };
-        (
-            StatusCode::OK,
-            Json(serde_json::json!({
+        let mut detail = serde_json::json!({
                 "schema_version": "3.0.0",
                 "source_type": source_type,
                 "owner": owner,
@@ -2360,9 +2459,11 @@ async fn knowledge_v3(State(state): State<AppState>, Path(id): Path<String>) -> 
                 "created_at": created_at,
                 "updated_at": updated_at,
                 "version": knowledge::review_version(conn,&knowledge_id).unwrap_or_default(),
-            })),
-        )
-            .into_response()
+        });
+        if let Some(origin) = research_origin {
+            detail["research_origin"] = serde_json::json!(origin);
+        }
+        (StatusCode::OK, Json(detail)).into_response()
     })
     .await
 }
@@ -2389,6 +2490,13 @@ struct KnowledgeFromTransformBody {
     selection_start_utf16: usize,
     selection_end_utf16: usize,
     quote: String,
+}
+
+#[derive(Deserialize)]
+struct KnowledgeFromResearchTransformBody {
+    #[serde(flatten)]
+    transform: KnowledgeFromTransformBody,
+    research_origin: knowledge::KnowledgeResearchOrigin,
 }
 
 #[derive(Deserialize)]
@@ -2496,6 +2604,23 @@ async fn create_knowledge_from_transform(
     headers: HeaderMap,
     Json(body): Json<KnowledgeFromTransformBody>,
 ) -> impl IntoResponse {
+    create_transform_candidate(state, headers, body, None).await
+}
+
+async fn create_knowledge_from_research_transform(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<KnowledgeFromResearchTransformBody>,
+) -> impl IntoResponse {
+    create_transform_candidate(state, headers, body.transform, Some(body.research_origin)).await
+}
+
+async fn create_transform_candidate(
+    state: AppState,
+    headers: HeaderMap,
+    body: KnowledgeFromTransformBody,
+    origin: Option<knowledge::KnowledgeResearchOrigin>,
+) -> axum::response::Response {
     match request_actor(&headers) {
         Ok("human") => {}
         Ok(_) => {
@@ -2511,7 +2636,12 @@ async fn create_knowledge_from_transform(
         return (StatusCode::BAD_REQUEST, "Candidate body must not be empty").into_response();
     }
     let metadata = knowledge::KnowledgeV3Metadata {
-        source_type: v3_source_type(&body.knowledge_type, "human").to_string(),
+        source_type: if origin.is_some() {
+            "research_result"
+        } else {
+            v3_source_type(&body.knowledge_type, "human")
+        }
+        .to_string(),
         owner: "human".to_string(),
         support_level: "none".to_string(),
         confidence: None,
@@ -2523,7 +2653,7 @@ async fn create_knowledge_from_transform(
     };
     with_store(
         state,
-        move |conn| match knowledge::create_knowledge_v3_from_transform(
+        move |conn| match knowledge::create_transform_candidate(
             conn,
             &body.knowledge_type,
             &body.body,
@@ -2535,21 +2665,24 @@ async fn create_knowledge_from_transform(
             body.selection_end_utf16,
             &body.quote,
             &metadata,
+            origin.as_ref(),
         ) {
-            Ok((knowledge_id, anchor_id, raw_sha256)) => (
-                StatusCode::CREATED,
-                Json(serde_json::json!({
+            Ok((knowledge_id, anchor_id, raw_sha256, status)) => {
+                let mut receipt = serde_json::json!({
                     "knowledge_id": knowledge_id,
                     "anchor_id": anchor_id,
                     "source_id": body.source_id,
                     "job_id": body.job_id,
                     "transform_id": body.transform_id,
                     "raw_sha256": raw_sha256,
-                    "status": "candidate",
+                    "status": v3_status(&status, false),
                     "requires_human_review": true,
-                })),
-            )
-                .into_response(),
+                });
+                if let Some(origin) = origin {
+                    receipt["research_origin"] = serde_json::json!(origin);
+                }
+                (StatusCode::CREATED, Json(receipt)).into_response()
+            }
             Err(error) => (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
         },
     )
@@ -2649,7 +2782,7 @@ async fn search_knowledge(
     Query(query): Query<SearchQuery>,
 ) -> impl IntoResponse {
     with_store(state, move |conn| {
-        match search::search(conn, &query.q, 20) {
+        match search::search_with_currentness(conn, &query.q, 20, query.active_only) {
             Ok(rows) => {
                 let mut items: Vec<serde_json::Value> = rows
                     .into_iter()

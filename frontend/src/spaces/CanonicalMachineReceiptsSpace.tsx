@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
+import { FolderBatchTasks } from "../components/FolderBatchTasks";
+import type { FolderBatchSelection } from "../presentation/ingestRelations";
 import { BoundedJobPanel, type BoundedJobCommand } from "../components/BoundedJobPanel";
 import type { MachineTaskRowDto, MachineTasksPageDto } from "../api/generated/core-contract";
 import { failureMessage } from "../presentation/labels";
 import { localDateTime } from "../presentation/display";
+import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import "./machine-receipts.css";
 
@@ -16,7 +19,7 @@ const boundedJobCommand: BoundedJobCommand = (operation,payload) => coreCommand(
 
 /** Durable Core history, separate from human mastery and general agent execution. */
 type TaskIdentity=Omit<MachineTaskRowDto,"principal"|"recorded_at">&Partial<Pick<MachineTaskRowDto,"principal"|"recorded_at">>;
-export function CanonicalMachineReceiptsSpace({initialTaskId,active=true}:{initialTaskId?:string;active?:boolean}={}) {
+export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenFolderBatch}:{initialTaskId?:string;active?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
   const [rows, setRows] = useState<MachineTaskRowDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -26,7 +29,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true}:{initi
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
   const [reading, setReading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [pane, setPane] = useState<"history"|"processing">("history");
+  const [pane, setPane] = useState<"history"|"processing"|"folder">("history");
   useEffect(()=>{if(active&&initialTaskId)setPane("history");},[active,initialTaskId]);
   const listEpoch = useRef(0), detailEpoch = useRef(0);
 
@@ -64,8 +67,14 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true}:{initi
     catch { /* Non-JSON conditions are retained in the immutable receipt below. */ }
   }
   const answer = conditions?.answer && typeof conditions.answer === "object" ? (conditions.answer as Record<string, unknown>).answer : null;
+  const fixedKnowledgeId = typeof conditions?.knowledge_id === "string"
+    && (selected?.scope === "runtime.answer" || selected?.scope === "runtime.retest")
+    && conditions.answer_id === selected.task_id
+    && selected.knowledge_version === `${conditions.knowledge_id}@v1`
+    ? conditions.knowledge_id : null;
   return <section aria-label="资料处理与 AI 任务记录" className="ui-machine-receipts">
-    <header className="machine-receipts-heading"><div><h2>任务与记录</h2><p>选择已保存任务，查看原问题、回答与版本。</p></div><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button></div></header>
+    <header className="machine-receipts-heading"><div><h2>任务与记录</h2><p>查看 AI 回执、原件处理和文件夹导入批次。</p></div><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div></header>
+    {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
     <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} /></div>
     <div hidden={pane!=="history"} className="machine-history-workspace"><div className="machine-task-list">
       <p>查看本机已保存的 AI 任务。处理完成不代表回答正确，也不代表你已掌握知识。</p>
@@ -92,6 +101,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true}:{initi
             <dt>复测关联</dt><dd>{selected.retest_of ?? "非复测"}</dd></dl></details>
           {typeof conditions?.question === "string" ? <><h4>原问题</h4><p>{conditions.question}</p></> : null}
           {typeof answer === "string" ? <><h4>原机器回答</h4><pre aria-label="历史机器回答">{answer}</pre></> : null}
+          {fixedKnowledgeId ? <KnowledgeCurrentnessNotice knowledgeId={fixedKnowledgeId}/> : null}
           {selected.failure ? <details><summary>查看失败说明</summary><p>{selected.failure}</p></details> : null}
           <p>历史内容只读；撤回知识不会改写已有回答和记录。复测完成也不代表你已掌握知识。</p>
           <RawReceiptButton label="完整任务详细信息" payload={{ ...receipt, principal: selected.principal, recorded_at: selected.recorded_at }} />
