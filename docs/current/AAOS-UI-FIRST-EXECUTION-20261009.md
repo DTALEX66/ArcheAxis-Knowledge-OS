@@ -9399,3 +9399,15 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 真人验收材料在核对原包 SHA-256 后解包到 `.project-local/review/20261205/J4-blind-review/` 与 `X7-learning-review/`（8+5 文件），供具名评阅人直接使用；原包未改，评分与 Owner 接受仍未代填。
 
 **提交。** 上述前后端增量与两处既有交接文档改动按显式路径形成本地 checkpoint（见下方提交说明），仅 commit、不 push、不跑 full CI、不重新封签。
+
+<a id="cloud-ci-and-push-20261205"></a>
+
+### 2026-12-05 交付对账：推送与精确源码云端 CI
+
+上段"仅 commit"是当时的时点状态。Owner 同日再次明确“全部推进”后，按活动指针 `permissions.push / cloud_ci = ALLOWED_OWNER_FULL_AUTHORIZATION_20261103` 执行以下交付动作，仍不触及 release、Green 替换、真实库写入与真人验收：
+
+**双端一致。** SSH 传输实测 `git@github.com` 认证成功（`url.git@github.com:.insteadof https://github.com/` 生效）。推送前 `origin/codex/siyuan-exchange-review-20261123` 为 `262f3f97`，分叉检查 `0 1`（无远端独有提交），fast-forward 推送 checkpoint `6bf5c236be4f5d2d81fc47b418c25d0d184adcb3`。推送后 `git ls-remote`  confirms 远端分支与本地 HEAD 同为 `6bf5c236`，无 force、无 history rewrite。
+
+**精确源码全量 CI。** CI workflow 仅对 `main` push 与 PR 自动触发，分支提交须显式 dispatch（workflow 注释明确 "explicit candidates use dispatch"）。对 `6bf5c236` 以 `force_full=true` 触发 [run 47463388023](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/47463388023)，**20/20 job 全部 success，零失败、零取消**：gateplan、lint、py-compat 3.11/3.13、wheel-smoke、browser-smoke、migration-targeted、test (3.12)、format-targeted、desktop-build、desktop-vnext、desktop-fast、rust-vnext、workers-vnext、contracts-vnext、security-targeted、green-candidate-vnext、windows-runtime-smoke、installer-lifecycle、a0-gates。该 CI 资格绑定源码 `6bf5c236`，仅证明源码级门禁，不替代本地实装、实体可靠性与 Owner 验收。
+
+**边界保持。** Windows `0.1.00` 候选 ZIP `0da0c74e`、Host `7bdcb901`、Core `4c6b15f9` 及其实体两小时、X8 冷读、隔离实装回执仍是独立身份，不因本次源码 CI 通过而改写；云端新 run 的产品安装资格按本 run 自身记录理解。V3 仍 `PARTIAL`，J4 独立盲评、X7 学习效果与 Owner 接受三项真人回执未回。
