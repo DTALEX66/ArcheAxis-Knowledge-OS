@@ -256,6 +256,8 @@
 .space-section-group { display: grid; gap: var(--ax-space-2); margin: 0 0 10px; }
 .space-section-group h3 { margin: 0; color: var(--ax-fg-quaternary); font-size: var(--ax-text-caption); font-weight: 600; }
 .space-section-group ul { list-style: none; display: grid; gap: 1px; margin: 0; padding: 0; }
+/* 主标题与副标题必须垂直堆叠；此规则曾带 .context-subnav 死前缀，被清理脚本误删。 */
+.space-section-button { display: grid; justify-items: start; gap: 4px; width: 100%; min-height: 36px; padding: 8px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--ax-radius); background: transparent; color: inherit; font-size: var(--ax-text-ui); line-height: 1.5; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
 .space-section-button small { color: var(--ax-fg-secondary); font-size: var(--ax-text-caption); }
 .space-section-button[aria-current="location"] { border-color: var(--ax-border); background: var(--ax-panel); }
 .space-section-todo { display: grid; gap: 2px; min-height: 34px; padding: 5px 8px; border: 1px dashed var(--ax-border); border-radius: var(--ax-radius); color: var(--ax-fg-secondary); }
@@ -274,3 +276,17 @@
 .nav-trail-notice { margin: 6px 0; color: var(--ax-fg-secondary); font-size: var(--ax-text-ui); }
 /* UI-03: the classified failure reason sits beside the generic sentence, never replacing it. */
 .state-reason { margin: 6px 0; padding-left: 8px; border-left: 2px solid var(--ax-border); color: var(--ax-fg-secondary); font-size: var(--ax-text-ui); overflow-wrap: anywhere; }
+
+/* Restored: .context-subnav is live (ContextNav is rendered by App.tsx). */
+:root[data-aaos-theme="white"] .status-bar,
+:root[data-aaos-theme="white"] .space-rail,
+:root[data-aaos-theme="white"] .context-subnav,
+:root[data-aaos-theme="white"] .activity-dock,
+:root[data-aaos-theme="white"] .card,
+:root[data-aaos-theme="white"] .setup-card,
+:root[data-aaos-theme="white"] .command-palette {
+  color: var(--aaos-text);
+  background-color: var(--aaos-surface);
+  border-color: var(--aaos-border);
+}
+.context-subnav .space-section-button { display: grid; justify-items: start; gap: 4px; width: 100%; min-height: 36px; padding: 8px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--ax-radius); background: transparent; color: inherit; font-size:var(--ax-text-ui); line-height:1.5; white-space:normal; overflow-wrap:anywhere; cursor: pointer; }

@@ -277,3 +277,8 @@
 .app-shell .space-rail-group > summary.ui-page-group::after { content:""; width:.45rem; height:.45rem; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); margin-inline-start:.4rem; opacity:.7; }
 .app-shell .space-rail-group[open] > summary.ui-page-group::after { transform:rotate(45deg); }
 .app-shell .space-rail-group[open] > summary.ui-page-group { margin-bottom:6px; }
+
+/* Restored: .context-subnav is live (ContextNav is rendered by App.tsx). */
+.app-shell .navigation-sidebar .space-rail,
+.app-shell .navigation-sidebar .context-subnav,
+.app-shell .navigation-sidebar .capability-rail > summary { background: var(--aaos-sidebar); }
