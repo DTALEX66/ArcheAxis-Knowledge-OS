@@ -9361,3 +9361,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 对 9 次已结束的实体滚动验证留下的一万行合成账本做原位无损压缩，原路径、独立文件身份、时间、SHA-256 及原测量回执均保留。净释放估算 25,706,496 字节，主仓可读范围实占估算约 24.87 GiB，距 20 GiB 至少约 4.87 GiB。[合成账本压缩与恢复回执](../../.project-local/archives/storage-maintenance-20261204/compressed-physical-ledger-fixtures-20261205/retirement.json)。
 
 - 在临时目录验证一份旧 Rust 测试程序和调试符号归档的重压缩。debug-tests-08.7z 由 13,960,565 字节缩到 10,838,085 字节。按旧配置重编压缩主体并补回 77 字节原容器元数据，可以重现原 7z 容器所登记的 SHA-256。本次是单包恢复试验，正式原 7z 归档继续保留。
+
+- 将 8 份旧 Rust 调试归档重压缩，逐件核对 140 个测试程序及符号成员的 SHA-256，并从小包与原容器元数据逐字节重建 8 份原 7z。保留旧归档登记和固定 7-Zip 恢复工具，旧入口已抽样恢复一组原程序及符号。估算净释放 122,396,416 字节，主仓可读范围实占估算约 24.76 GiB，距 20 GiB 至少约 4.76 GiB。[Rust 历史归档精确恢复回执](../../.project-local/archives/storage-maintenance-20261204/recompressed-exact-rust-debug-archives-20261205/retirement.json)。
