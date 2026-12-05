@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, LearningItemsDto } from "../api/generated/core-contract";
@@ -57,12 +58,33 @@ function TemplateCapabilityRequirements({ templateId, read, pending, busy, onRef
 export function TemplateLauncher({onOpen,onDirtyChange,onOpenCapability}:{onOpen:(id:string)=>void;onDirtyChange?:(value:boolean)=>void;onOpenCapability?:(id:string)=>void}) {
   const [open,setOpen]=useState(false);
   const dirty=useRef(false);
-  return <details className="template-launcher" onToggle={event=>{
-    if(!event.currentTarget.open&&dirty.current&&!window.confirm("模板属性尚未保存，是否放弃这些属性修改？")){event.currentTarget.open=true;return;}
-    setOpen(event.currentTarget.open);
+  const discardConfirm=useAaosConfirm();
+  return <>
+  <details className="template-launcher" onToggle={event=>{
+    const target=event.currentTarget;
+    if(!target.open&&dirty.current){
+      // 同步阻断：先恢复展开，再询问是否放弃未保存属性。
+      target.open=true;
+      void discardConfirm.request({
+        title:"放弃模板属性修改",
+        description:"模板属性尚未保存，关闭后这些修改将丢失。",
+        confirmLabel:"放弃修改并关闭",
+        cancelLabel:"继续编辑",
+        tone:"danger",
+      }).then(ok=>{
+        if(!ok)return;
+        dirty.current=false;onDirtyChange?.(false);
+        target.open=false;
+        setOpen(false);
+      });
+      return;
+    }
+    setOpen(target.open);
   }}><summary>学科模板 · 知识网络 / 研究与项目 / 学习与实践</summary>
     {open?<TemplateWorkspace onOpen={onOpen} onOpenCapability={onOpenCapability} onDirtyChange={value=>{dirty.current=value;onDirtyChange?.(value);}}/>:null}
-  </details>;
+  </details>
+  {discardConfirm.dialog}
+  </>;
 }
 
 function LearningItemChooser({value, disabled, onChange}: {
@@ -108,6 +130,7 @@ function LearningItemChooser({value, disabled, onChange}: {
 }
 
 export function TemplateWorkspace({onOpen,onDirtyChange,onOpenCapability}:{onOpen:(id:string)=>void;onDirtyChange?:(value:boolean)=>void;onOpenCapability?:(id:string)=>void}) {
+  const unsavedAttributes=useAaosConfirm();
   const [documents,setDocuments]=useState<DocumentDto[]>([]);
   const [titleFilter,setTitleFilter]=useState("");
   const [bounded,setBounded]=useState(false);
@@ -159,9 +182,18 @@ export function TemplateWorkspace({onOpen,onDirtyChange,onOpenCapability}:{onOpe
     .catch(()=>{if(live)setCapabilityRead({state:"read_failed"});})
     .finally(()=>{if(live)setCapabilityPending(false);});
     return()=>{live=false;};},[capabilityEpoch]);
-  function select(document:DocumentDto){
+  async function select(document:DocumentDto){
     if(running.current||attempt.current)return;
-    if(dirty.current&&!window.confirm("模板属性尚未保存，是否放弃这些属性修改？"))return;
+    if(dirty.current){
+      const ok=await unsavedAttributes.request({
+        title:"放弃模板属性修改",
+        description:"模板属性尚未保存，切换后这些修改将丢失。",
+        confirmLabel:"放弃修改并切换",
+        cancelLabel:"继续编辑",
+        tone:"danger",
+      });
+      if(!ok)return;
+    }
     epoch.current++;dirty.current=false;callbacks.current?.(false);setSelected(document);setDraft(binding(document));setResolved(null);setMessage("");
   }
   async function action(work:()=>Promise<void>){if(running.current)return;running.current=true;const generation=epoch.current;setBusy(true);publish();try{await work();}catch(error){if(mounted.current&&generation===epoch.current)setMessage(error instanceof Error?error.message:"操作失败；请保留修改后重试。");}finally{running.current=false;if(mounted.current&&generation===epoch.current){setBusy(false);publish();}}}
@@ -181,7 +213,7 @@ export function TemplateWorkspace({onOpen,onDirtyChange,onOpenCapability}:{onOpe
   async function save(){if(!documentLease.canWrite)throw new Error("此对象已有写入视图；模板属性草稿保留");if(!selected||!draft||attempt.current)return;const generation=epoch.current,sentSerial=serial.current;
     const write=await prepareTemplateSave(selected,structuredClone(draft));if(!mounted.current||generation!==epoch.current)return;
     attempt.current={write,serial:sentSerial,generation};await finishWrite();}
-  function openDocument(id:string){if(running.current||attempt.current)return;if(dirty.current&&!window.confirm("模板属性尚未保存，是否放弃这些属性修改？"))return;onOpen(id);}
+  async function openDocument(id:string){if(running.current||attempt.current)return;if(dirty.current){const ok=await unsavedAttributes.request({title:"放弃模板属性修改",description:"模板属性尚未保存，打开文档后这些修改将丢失。",confirmLabel:"放弃修改并打开",cancelLabel:"继续编辑",tone:"danger"});if(!ok)return;}onOpen(id);}
   async function addReference(){
     if(!draft)return;const generation=epoch.current;const document=await coreCommand<DocumentDto>("document_get",{document_id:target});
     const reference={document_id:document.document_id,version:document.version,block_id:targetBlock.trim()||null,relation:relation.trim()||pack.relations[0],x:20,y:20+Math.max(0,...draft.references.map((r,i)=>r.y+((canvasRef.current?.children[i] as HTMLElement|undefined)?.offsetHeight||90)))};
@@ -221,13 +253,13 @@ export function TemplateWorkspace({onOpen,onDirtyChange,onOpenCapability}:{onOpe
     <p>{unreadable?"集合读取未完成，下列计数不代表真实数量。":`集合从已保存文档重建；本次完整读回 ${documents.length} 个文档对象，其中 ${savedTemplates.length} 个带可解析模板属性；逐条绑定读取时的文档版本${bounded?"，结果可能不完整":""}。`}</p>
     <TemplateCapabilityRequirements templateId={draft?.template_id??template} read={capabilityRead} pending={capabilityPending} busy={busy} onRefresh={()=>setCapabilityEpoch(value=>value+1)} onOpenCapability={onOpenCapability} />
     <label>查找已保存模板<input type="search" value={titleFilter} maxLength={256} onChange={event=>setTitleFilter(event.target.value)}/></label>
-    <nav aria-label="已保存模板" tabIndex={0}>{savedTemplates.filter(d=>d.title.toLocaleLowerCase().includes(titleFilter.trim().toLocaleLowerCase())).map((d,index)=><button key={d.document_id} title={`完整文档编号：${d.document_id}`} disabled={busy||uncertain} onClick={()=>select(d)}>{displayTitle(d.title)}{(titleCounts.get(displayTitle(d.title))??0)>1?` · 对象 ${index+1} · ${compactIdentity(d.document_id)}`:""} · v{d.version}</button>)}
+    <nav aria-label="已保存模板" tabIndex={0}>{savedTemplates.filter(d=>d.title.toLocaleLowerCase().includes(titleFilter.trim().toLocaleLowerCase())).map((d,index)=><button key={d.document_id} title={`完整文档编号：${d.document_id}`} disabled={busy||uncertain} onClick={()=>void select(d)}>{displayTitle(d.title)}{(titleCounts.get(displayTitle(d.title))??0)>1?` · 对象 ${index+1} · ${compactIdentity(d.document_id)}`:""} · v{d.version}</button>)}
       {!unreadable&&savedTemplates.length>0&&!savedTemplates.some(d=>d.title.toLocaleLowerCase().includes(titleFilter.trim().toLocaleLowerCase()))?<p>没有匹配的模板标题；清除筛选可查看全部模板。</p>:null}
       {unreadable?<p className="template-list-state">模板集合未能完整读回；此前对象仅供保留草稿，当前集合是否为空未知。</p>:savedTemplates.length?null:<p className="template-list-state">{documents.length?`已读回的 ${documents.length} 个文档对象中，没有带可解析模板属性的对象。`:"尚无已保存的模板对象；选择学科与模板后创建第一个。"}</p>}
     </nav>
     {documents.length>savedTemplates.length?<p>无效模板属性不参与集合汇总；原文仍可在资料库打开。</p>:null}
     {selected&&draft?<>
-      <h3 ref={editorHeadingRef} tabIndex={-1}>{selected.title}</h3><button disabled={busy||uncertain} onClick={()=>openDocument(selected.document_id)}>打开真实文档与正文</button>
+      <h3 ref={editorHeadingRef} tabIndex={-1}>{selected.title}</h3><button disabled={busy||uncertain} onClick={()=>void openDocument(selected.document_id)}>打开真实文档与正文</button>
       <p>{pack.activity}；评价：{pack.evaluation}。普通笔记与假设允许保存，复习间隔不证明实操掌握。</p>
       {Array.from(new Set(["status",...pack.fields,...Object.keys(draft.definition?.snapshot.fields??{}),...Object.keys(draft.fields)])).map(field=><label key={field}>{field}<input disabled={busy} value={draft.fields[field]??""} onChange={event=>change({...draft,fields:{...draft.fields,[field]:event.target.value}})}/></label>)}
       {draft.template_id === "T3" ? <LearningItemChooser key={selected.document_id} value={draft.learning_item_key}
@@ -241,10 +273,11 @@ export function TemplateWorkspace({onOpen,onDirtyChange,onOpenCapability}:{onOpe
       <button disabled={busy||!target||draft.references.length>=100} onClick={()=>void action(addReference)}>加入版本绑定引用</button>
       <div aria-label="局部图谱">{draft.references.map((ref,index)=><div key={index}><button title={`完整文档编号：${ref.document_id}${ref.block_id?`；片段：${ref.block_id}`:""}`} disabled={busy} onClick={()=>void action(async()=>{const generation=epoch.current,request=++referenceEpoch.current;const result=await resolveReference(ref);if(mounted.current&&generation===epoch.current&&request===referenceEpoch.current)setResolved(result);})}>{ref.relation} → {displayTitle(documents.find(d=>d.document_id===ref.document_id)?.title)} · 引用 {index+1} · {compactIdentity(ref.document_id)} · v{ref.version}{ref.block_id?` · 片段 ${compactIdentity(ref.block_id)}`:""}</button><RawReceiptButton label={`引用 ${index+1} 完整编号与版本`} visibleLabel="查看编号" category="data" payload={ref}/></div>)}</div>
       <div ref={canvasRef} aria-label="引用式画布" style={{position:"relative",minHeight:canvasHeight,overflow:"auto"}}>{draft.references.map((ref,index)=><div key={index} style={{position:"absolute",left:ref.x,top:ref.y,border:"1px solid var(--ax-border-strong)",padding:8,background:"var(--ax-panel)",width:280,maxWidth:`calc(100% - ${ref.x+12}px)`,boxSizing:"border-box",display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}><button title={`完整文档编号：${ref.document_id}`} style={{gridColumn:"1 / -1",minWidth:0,whiteSpace:"normal",overflowWrap:"anywhere"}} disabled={busy} onClick={()=>void action(async()=>{const generation=epoch.current,request=++referenceEpoch.current;const result=await resolveReference(ref);if(mounted.current&&generation===epoch.current&&request===referenceEpoch.current)setResolved(result);})}>{displayTitle(documents.find(d=>d.document_id===ref.document_id)?.title)} · 引用 {index+1} · {compactIdentity(ref.document_id)} · v{ref.version}</button><RawReceiptButton label={`画布引用 ${index+1} 完整编号与版本`} visibleLabel="查看编号" category="data" payload={ref}/><button aria-label={`移动引用卡片 ${index+1}`} disabled={busy} onClick={()=>moveReference(index)}>移动</button><button aria-label={`删除引用 ${index+1}`} disabled={busy} onClick={()=>change({...draft,references:draft.references.filter((_,i)=>i!==index)})}>移除</button></div>)}</div>
-      {resolved?<aside aria-label="引用原文"><h4>{displayTitle(resolved.document.title)} · v{resolved.document.version}</h4><pre>{resolved.text}</pre><button disabled={busy||uncertain} onClick={()=>openDocument(resolved.document.document_id)}>打开引用对象当前正文</button><p>上方是绑定的历史版本；打开正文显示当前版本。</p></aside>:null}
-      <section aria-label="反向引用"><h4>反向引用及上下文</h4>{unreadable?<p>集合刷新未完成，当前反向引用未知。</p>:incoming.length?incoming.map((item,index)=><p key={index}><button disabled={busy||uncertain} onClick={()=>openDocument(item.document.document_id)}>{item.document.title}</button> · {item.reference.relation} · 指向 v{item.reference.version}：{item.context}</p>):<p>当前读取范围没有已保存的反向引用。</p>}</section>
+      {resolved?<aside aria-label="引用原文"><h4>{displayTitle(resolved.document.title)} · v{resolved.document.version}</h4><pre>{resolved.text}</pre><button disabled={busy||uncertain} onClick={()=>void openDocument(resolved.document.document_id)}>打开引用对象当前正文</button><p>上方是绑定的历史版本；打开正文显示当前版本。</p></aside>:null}
+      <section aria-label="反向引用"><h4>反向引用及上下文</h4>{unreadable?<p>集合刷新未完成，当前反向引用未知。</p>:incoming.length?incoming.map((item,index)=><p key={index}><button disabled={busy||uncertain} onClick={()=>void openDocument(item.document.document_id)}>{item.document.title}</button> · {item.reference.relation} · 指向 v{item.reference.version}：{item.context}</p>):<p>当前读取范围没有已保存的反向引用。</p>}</section>
       {draft.template_id==="T3"&&draft.learning_item_key&&!dirty.current?<CanonicalLearningSpace initialItemKey={draft.learning_item_key}/>:draft.template_id==="T3"?<p>绑定已有学习项并保存后，可读取真实作答、反馈与复习状态。课程仅沿用 general 合同；学科标签不会启用专属课程引擎。</p>:null}
     </>:null}
     <p role="status">{message}</p>
+    {unsavedAttributes.dialog}
   </section>;
 }

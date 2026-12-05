@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { coreCommand, listKnowledgeLedger, type KnowledgeLedgerDto, type KnowledgeLedgerItemDto } from "../api/core";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { Section } from "../components/RealData";
 import { CanonicalLibrarySpace } from "./CanonicalLibrarySpace";
@@ -203,9 +204,19 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
   const epoch = useRef(0);
   const draftDirty = useRef(false);
   const noteOwner = useRef<string|null>(null);
-  function selectDocument(id:string|null) {
+  const unsavedDraft = useAaosConfirm();
+  async function selectDocument(id:string|null) {
     if(id===documentId)return;
-    if(draftDirty.current&&!window.confirm("草稿尚未保存，请先保留文字。仍要关闭或切换文档吗？"))return;
+    if(draftDirty.current){
+      const confirmed = await unsavedDraft.request({
+        title: "草稿尚未保存",
+        description: "草稿尚未保存，关闭或切换文档后本次编辑内容将丢失。",
+        confirmLabel: "离开并放弃草稿",
+        cancelLabel: "留在本页",
+        tone: "danger",
+      });
+      if(!confirmed)return;
+    }
     setDocumentId(id);
   }
   async function search() {
@@ -291,8 +302,8 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
       {(embedded || ledgerMode !== "new") && <KnowledgeLedger hidden={embedded ? !embeddedLedgerOpen : ledgerMode !== "visible"} onOpen={id => void open(id)} />}
     </div>
     <h4>来源提取文本</h4><ul tabIndex={-1} data-section="transforms" aria-label="来源提取文本列表">{transforms.map(item=><li key={String(item.transform_id)}>{String(item.head)} · 来源 {String(item.source_id)} · 引擎 {String(item.engine)}</li>)}</ul>
-    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button onClick={()=>selectDocument(String(item.document_id))}>{String(item.title)} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
-    {documentId?<div><button onClick={()=>selectDocument(null)}>关闭搜索文档</button><CanonicalLibrarySpace key={documentId} initialDocumentId={documentId} onDirtyChange={value=>{draftDirty.current=value;}}/></div>:null}
+    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button onClick={()=>void selectDocument(String(item.document_id))}>{String(item.title)} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
+    {documentId?<div><button onClick={()=>void selectDocument(null)}>关闭搜索文档</button><CanonicalLibrarySpace key={documentId} initialDocumentId={documentId} onDirtyChange={value=>{draftDirty.current=value;}}/></div>:null}
     {selected ? <article aria-label="候选对照" data-knowledge-id={String(selected.knowledge_id)}><h4>类型 {String(selected.title)}</h4><pre>{String(selected.body)}</pre><p>状态 {stateLabel(selected.status)} · 版本 {String(selected.version)}</p><p>{qualificationState==="ready"?"来源与核验标注已读取；采用仍由使用者决定。":qualificationState==="pending"?"来源与核验标注尚未读回；可独立作出采用选择。":"来源与核验标注读取失败，可重新读取；未将失败写成核验通过，也不替代采用选择。"}</p>{qualificationState==="ready"?<RawReceiptButton label="Core 证据与资格回执" payload={qualification} />:null}
       {fixedResearch?<FixedResearchPreview key={String(selected.knowledge_id)} value={fixedResearch}/>:null}
       <label>审核者 <input value={reviewer} onChange={event=>setReviewer(event.target.value)} /></label><label>审核备注 <textarea value={note} onChange={event=>setNote(event.target.value)} /></label>
@@ -303,7 +314,8 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
       {showMachine?<MachineAnswerPanel key={`${String(selected.knowledge_id)}:${String(selected.version)}`} knowledgeId={String(selected.knowledge_id)} />:null}
     </> : null}
     {message?<p role="status">{message}</p>:null}
-    {failureReason?<p className="state-reason">{failureReason}</p>:null}</>;
+    {failureReason?<p className="state-reason">{failureReason}</p>:null}
+    {unsavedDraft.dialog}</>;
   return embedded
     ? <section className="space-card" aria-label="知识账本" hidden={!embeddedLedgerOpen}>{content}</section>
     : <Section title="知识库">{content}</Section>;

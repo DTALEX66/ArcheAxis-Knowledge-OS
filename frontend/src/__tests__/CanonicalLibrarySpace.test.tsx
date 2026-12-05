@@ -360,12 +360,12 @@ describe("canonical content sample", () => {
     expect(secondTab).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("textbox", { name: "文档草稿" })).toHaveTextContent("第二份未保存正文");
     expect(bridge.call.mock.calls.filter(([operation]) => operation === "document_get")).toHaveLength(4);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await user.click(within(tabs).getByRole("button", { name: "关闭文档标签 第二份笔记" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("关闭标签将丢弃仅保存在内存中的草稿"));
-    expect(within(tabs).queryByRole("tab", { name: /第二份笔记/ })).not.toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText(/关闭标签将丢弃仅保存在内存中的草稿/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "关闭标签" }));
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /第二份笔记/ })).not.toBeInTheDocument());
     expect(records.get("doc_other")?.text_projection).toBe("第二份正文");
-    confirm.mockRestore();
   });
   it("SIMULATED: shows an identity-bound original and derived draft side by side with separate hashes", async () => {
     render(<CanonicalLibrarySpace />);

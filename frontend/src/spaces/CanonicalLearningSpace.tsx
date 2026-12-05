@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import {useOptionalCoreWorkingState} from "../presentation/useCoreWorkingState";
 import type {LearningDraft, PendingReview} from "../presentation/coreWorkingState";
 import { courseLearningTarget } from "../presentation/courseLearningTarget";
@@ -45,6 +46,7 @@ import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentatio
 
 export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, expectedJourney, onItemSelected, onReturnCourse}:{active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
   const working=useOptionalCoreWorkingState();
+  const discardConfirm=useAaosConfirm();
   const journalReview=useRef<PendingReview|null>(null);
   const journalWorkspace=useRef<{workspace_id:string;restore_epoch:string}|null>(null);
   const localDrafts=useRef<Record<string,LearningDraft>>({});
@@ -123,7 +125,14 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
   function currentDrafts(){return working?.session.getSnapshot().state.learning_drafts??localDrafts.current;}
   async function discardDraft(draft:LearningDraft) {
     if(busy||Object.values(working?.session.getSnapshot().state.pending_reviews??{}).some(entry=>entry.item_key===draft.item_key)||frozenReview.current&&itemKey===draft.item_key)return;
-    if(!window.confirm(`丢弃 ${draft.item_key}（${draft.knowledge_version}）的未提交答案？此操作不会创建复习记录。`))return;
+    const confirmed=await discardConfirm.request({
+      title:"丢弃未提交答案",
+      description:"丢弃该题的未提交答案？此操作不会创建复习记录。",
+      confirmLabel:"丢弃答案",
+      cancelLabel:"保留答案",
+      tone:"danger",
+    });
+    if(!confirmed)return;
     const current=++epoch.current;setBusy(true);
     try{
       if(working)await working.session.discardLearningDraft(draft);
@@ -230,5 +239,6 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
     </>})()}<details className="stitch-learning-history" tabIndex={-1} data-section="record" aria-label="复习记录与回执"><summary>历史与回执</summary><p>{historySummary(history)}</p><RawReceiptButton label="复习历史与提交详情" payload={history} /></details></article>:null}
     {message?<p role="status">{message}</p>:null}
     {failureDetails?<RawReceiptButton label="学习操作错误详情" payload={failureDetails}/>:null}
-    {failureReason ? <p className="state-reason">{failureReason}</p> : null}</section>;
+    {failureReason ? <p className="state-reason">{failureReason}</p> : null}
+    {discardConfirm.dialog}</section>;
 }

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../app/App";
+import { expectNoUnsavedDraftDialog, expectUnsavedDraftDialog, stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import { SpaceView } from "../spaces/SpaceView";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { assertCoreDto } from "../api/generated/core-contract";
@@ -86,21 +87,22 @@ describe("semantic 02 and 03 layouts",()=>{
     expect(bridge.call.mock.calls.some(([op])=>op==="source_import"||op==="document_draft")).toBe(false);
   });
   it("SIMULATED: App refuses navigation away from a composing dirty 03 draft and saves unknown payload intact",async()=>{
-    const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
     const user=userEvent.setup();render(<App/>);
     await user.click(await screen.findByRole("button",{name:"打开文档 中文普通笔记"}));
     const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
     fireEvent.compositionStart(textbox);
     act(()=>{(textbox as HTMLElement & {editor:Editor}).editor.commands.insertContent(" 未保存中文");});
     await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
-    expect(confirm).not.toHaveBeenCalled();
+    expectNoUnsavedDraftDialog();
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).toBeInTheDocument();
     expect(textbox).toHaveTextContent("未保存中文");
     expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);
     fireEvent.compositionEnd(textbox);
     await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("草稿尚未保存"));
+    expectUnsavedDraftDialog();
     expect(textbox).toHaveTextContent("未保存中文");
+    stayWithUnsavedDraft();
+    await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button",{name:"保存草稿"}));
     const save=bridge.call.mock.calls.find(([op])=>op==="document_draft");
     expect(save?.[1]).toMatchObject({document_id:doc.document_id,body:{expected_version:2}});

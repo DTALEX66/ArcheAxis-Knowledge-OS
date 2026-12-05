@@ -51,3 +51,11 @@
   .aaos-button:active:not(:disabled) { transform:none; }
   .aaos-dialog-overlay[data-state],.aaos-dialog-content[data-state] { animation:none; }
 }
+
+/* 确认与输入对话框：与壳层同源，只收窄宽度，不引入新色板或硬编码 px。 */
+.aaos-confirm-dialog { width:min(25rem,90vw); }
+.aaos-dialog-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.5rem; margin-top:1.5rem; }
+.aaos-prompt-form { display:grid; gap:.5rem; }
+.aaos-prompt-form .aaos-field { margin:0; }
+/* 危险操作靠结构差异（字重）表达，不靠红色。 */
+.aaos-button[data-variant="danger"] { font-weight:600; }

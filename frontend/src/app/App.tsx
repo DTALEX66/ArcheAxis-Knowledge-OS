@@ -11,7 +11,7 @@ import { installNativeCloseProtection } from "../workspace/nativeCloseProtection
 import {DocumentSnapshot} from "../components/DocumentSnapshot";
 import type {JSONContent} from "@tiptap/core";
 import { coreCommand } from "../api/core";
-import { AaosDialog } from "../design-system/AaosPrimitives";
+import { AaosDialog, useAaosConfirm } from "../design-system/AaosPrimitives";
 import { useAaosTheme } from "../design-system/ThemeProvider";
 import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT } from "../design-system/theme";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
@@ -140,6 +140,25 @@ function AppBody() {
   const [searchedObject,setSearchedObject]=useState<ObjectReference|null>(null);
   const [searchedContentSha,setSearchedContentSha]=useState<string>();
   const draftDirty = useRef(false);
+  const { request: requestUnsavedDraftConfirm, dialog: unsavedDraftDialog } = useAaosConfirm();
+  // 草稿脏时同步阻断并询问；确认后由回调继续。调用方仍拿到同步 false，语义不变。
+  const requestUnsavedDraftConfirmation = useCallback((proceed: () => void): boolean => {
+    if (!draftDirty.current) return true;
+    void requestUnsavedDraftConfirm({
+      title: "草稿尚未保存",
+      description: "草稿尚未保存，离开后本次编辑内容将丢失。",
+      confirmLabel: "离开并放弃草稿",
+      cancelLabel: "留在本页",
+      tone: "danger",
+    }).then((ok) => { if (ok) proceed(); });
+    return false;
+  }, [requestUnsavedDraftConfirm]);
+  // 确认回调在用户交互之后触发；用最新引用重放整条调用链，
+  // 避免把函数自身放进依赖数组导致身份每渲染都变。
+  const navigateLatest = useRef<(id: SpaceId, confirmed?: boolean) => boolean>(() => false);
+  const openPageLatest = useRef<(id: string, keepRailFocus?: boolean, confirmed?: boolean) => boolean>(() => false);
+  const activateDockViewLatest = useRef<(target: DockNavigationTarget, confirmed?: boolean) => boolean>(() => false);
+  const openCapabilityLatest = useRef<(id: string, confirmed?: boolean) => boolean>(() => false);
   const draftOwners = useRef(new Set<string>());
   const [unsavedDrafts, setUnsavedDrafts] = useState(false);
   const [nativeClosePending, setNativeClosePending] = useState(false);
@@ -301,9 +320,9 @@ function AppBody() {
     return () => window.removeEventListener("archeaxis-learning-focus", listener);
   }, []);
 
-  const navigate = useCallback((id: SpaceId) => {
+  const navigate = useCallback((id: SpaceId, confirmed = false): boolean => {
     if (restoringRef.current || recoveryBarrier.current || composing.current) return false;
-    if (draftDirty.current && !window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？")) return false;
+    if (!confirmed && !requestUnsavedDraftConfirmation(() => navigateLatest.current(id, true))) return false;
     requestDockNavigation();
     setRailKeyboardPage(null);
     setNavigationOpen(false);
@@ -318,9 +337,10 @@ function AppBody() {
     if (window.location.hash !== nextHash) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
     navigationHash.current = nextHash;
     return true;
-  }, [learningFocus, workspaceRestoring]);
+  }, [learningFocus, workspaceRestoring, requestUnsavedDraftConfirmation]);
+  navigateLatest.current = navigate;
 
-  const openPage = useCallback((id:string, keepRailFocus = false) => {
+  const openPage = useCallback((id:string, keepRailFocus = false, confirmed = false): boolean => {
     const page=findUiPage(id);
     if (!page || restoringRef.current || recoveryBarrier.current || composing.current) return false;
     if (uiPageId === id && activeSpace === page.space && !selectedCapabilityId) {
@@ -338,28 +358,39 @@ function AppBody() {
       ["13", "14", "22"].includes(uiPageId) && ["13", "14", "22"].includes(id) &&
       activeSpace === "ai-assets" && page.space === "ai-assets" && !selectedCapabilityId;
     if (retainedAiJourney) {setNavigationOpen(false);requestDockNavigation();}
-    else if (!navigate(page.space)) return false;
+    else {
+      // 守卫归本函数所有：确认后必须重放整条链，否则页面标识部分会丢失。
+      if (!confirmed && !requestUnsavedDraftConfirmation(() => openPageLatest.current(id, keepRailFocus, true))) return false;
+      if (!navigate(page.space, true)) return false;
+    }
     setRailKeyboardPage(keepRailFocus ? id : null);
     setUiPageId(id);
     const hash=`#page=${encodeURIComponent(id)}`;
     window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
     navigationHash.current=hash;
     return true;
-  },[navigate, uiPageId, activeSpace, selectedCapabilityId]);
-  const openPracticePreparation = useCallback((preparation: PblPracticeSnapshot) => {
-    if (openPage("08")) setInitialPracticePreparation(preparation);
-  }, [openPage]);
-  const openFolderBatch = useCallback((selection:FolderBatchSelection) => {
-    if(openPage("16"))setFolderBatch({selection,workspaceEpoch});
-  }, [openPage,workspaceEpoch]);
-  const activateDockView = useCallback((target:DockNavigationTarget) => {
+  },[navigate, uiPageId, activeSpace, selectedCapabilityId, requestUnsavedDraftConfirmation]);
+  openPageLatest.current = openPage;
+  const openPracticePreparationLatest = useRef<(preparation:PblPracticeSnapshot, confirmed?:boolean)=>void>(()=>{});
+  const openPracticePreparation = useCallback((preparation: PblPracticeSnapshot, confirmed = false) => {
+    if(!confirmed && !requestUnsavedDraftConfirmation(()=>openPracticePreparationLatest.current(preparation,true)))return;
+    if (openPage("08", false, true)) setInitialPracticePreparation(preparation);
+  }, [openPage, requestUnsavedDraftConfirmation]);
+  openPracticePreparationLatest.current = openPracticePreparation;
+  const openFolderBatchLatest = useRef<(selection:FolderBatchSelection, confirmed?:boolean)=>void>(()=>{});
+  const openFolderBatch = useCallback((selection:FolderBatchSelection, confirmed = false) => {
+    if(!confirmed && !requestUnsavedDraftConfirmation(()=>openFolderBatchLatest.current(selection,true)))return;
+    if(openPage("16", false, true))setFolderBatch({selection,workspaceEpoch});
+  }, [openPage,workspaceEpoch,requestUnsavedDraftConfirmation]);
+  openFolderBatchLatest.current = openFolderBatch;
+  const activateDockView = useCallback((target:DockNavigationTarget, confirmed = false): boolean => {
     if(restoringRef.current||recoveryBarrier.current||composing.current)return false;
     const page=findUiPage(target.uiPageId??"");if(!page)return false;
     const capability=target.selectedCapabilityId??null;
     const reader=["02","03","20"].includes(page.id);
     const same=uiPageId===page.id&&activeSpace===target.spaceId&&selectedCapabilityId===capability&&(!reader||openedDocumentId===target.initialDocumentId);
     const retainedAiJourney=uiPageId!==undefined&&["13","14","22"].includes(uiPageId)&&["13","14","22"].includes(page.id)&&activeSpace==="ai-assets"&&target.spaceId==="ai-assets"&&!selectedCapabilityId&&!capability;
-    if(!same&&!retainedAiJourney&&draftDirty.current&&!window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？"))return false;
+    if(!same&&!retainedAiJourney&&!confirmed&&!requestUnsavedDraftConfirmation(()=>activateDockViewLatest.current(target,true)))return false;
     setRailKeyboardPage(null);
     // Dock 已完成激活；这里只采纳显示状态，保留完整对象面板身份，不发送打开请求。
     setActiveDockPanelId(target.panelId);setUiPageId(page.id);setActiveSpace(target.spaceId);setSelectedCapabilityId(capability);
@@ -370,26 +401,34 @@ function AppBody() {
     const hash=capability?`#capability/${encodeURIComponent(capability)}`:`#page=${encodeURIComponent(page.id)}`;
     window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);navigationHash.current=hash;
     return true;
-  },[uiPageId,activeSpace,selectedCapabilityId,openedDocumentId,learningFocus]);
-  const openDocument = useCallback((id:string) => {
-    if(!navigate("library"))return;
+  },[uiPageId,activeSpace,selectedCapabilityId,openedDocumentId,learningFocus,requestUnsavedDraftConfirmation]);
+  activateDockViewLatest.current = activateDockView;
+  const openDocumentLatest = useRef<(id:string, confirmed?:boolean)=>void>(()=>{});
+  const openDocument = useCallback((id:string, confirmed = false) => {
+    if(!confirmed && !requestUnsavedDraftConfirmation(()=>openDocumentLatest.current(id,true)))return;
+    if(!navigate("library", true))return;
     setUiPageId("03");setOpenedDocumentId(id);
     const hash = "#page=03";
     window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
     navigationHash.current = hash;
-  },[navigate]);
-  const openReviewItem = useCallback((itemKey: string) => {
-    if (!itemKey || !navigate("learning")) return;
+  },[navigate, requestUnsavedDraftConfirmation]);
+  openDocumentLatest.current = openDocument;
+  const openReviewItemLatest = useRef<(itemKey:string, confirmed?:boolean)=>void>(()=>{});
+  const openReviewItem = useCallback((itemKey: string, confirmed = false) => {
+    if (!itemKey) return;
+    if(!confirmed && !requestUnsavedDraftConfirmation(()=>openReviewItemLatest.current(itemKey,true)))return;
+    if (!navigate("learning", true)) return;
     setUiPageId("06"); setInitialLearningItemKey(itemKey);
     const hash = "#page=06";
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
     navigationHash.current = hash;
-  }, [navigate]);
-  const openCapability = useCallback((id: string) => {
+  }, [navigate, requestUnsavedDraftConfirmation]);
+  openReviewItemLatest.current = openReviewItem;
+  const openCapability = useCallback((id: string, confirmed = false): boolean => {
     if(restoringRef.current || recoveryBarrier.current || composing.current)return false;
     const entry = EFFECTIVE_NAVIGATION_ENTRIES.find((item) => item.entry_id === id && item.capability);
     if (!entry?.capability) return false;
-    if (draftDirty.current && !window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？")) return false;
+    if (!confirmed && !requestUnsavedDraftConfirmation(() => openCapabilityLatest.current(id, true))) return false;
     requestDockNavigation();
     setNavigationOpen(false);
     setUiPageId("18");
@@ -403,22 +442,26 @@ function AppBody() {
     if (window.location.hash !== nextHash) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
     navigationHash.current = nextHash;
     return true;
-  }, [learningFocus]);
+  }, [learningFocus, requestUnsavedDraftConfirmation]);
+  openCapabilityLatest.current = openCapability;
 
   useEffect(() => {
-    const onHashChange = () => {
+    // hash 必须作为参数传入：阻断时地址会被同步回滚，
+    // 确认后重放不能重新读取 window.location.hash。
+    const applyHash = (hash: string, confirmed: boolean) => {
       if(restoringRef.current || recoveryBarrier.current || composing.current){window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${navigationHash.current}`);return;}
-      const target = resolveNavigationHash(window.location.hash);
+      const target = resolveNavigationHash(hash);
       if (!target) return;
       const retainedAiJourney = uiPageId !== undefined && ["13", "14", "22"].includes(uiPageId) &&
         target.pageId !== undefined && ["13", "14", "22"].includes(target.pageId) &&
         activeSpace === "ai-assets" && target.spaceId === "ai-assets" && !selectedCapabilityId && !target.capabilityId;
-      if (draftDirty.current && !retainedAiJourney && !window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？")) {
+      if (!retainedAiJourney && !confirmed && !requestUnsavedDraftConfirmation(() => applyHash(hash, true))) {
         window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${navigationHash.current}`);
         return;
       }
       if(target.spaceId!=="learning"&&learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
-      navigationHash.current = window.location.hash;
+      navigationHash.current = hash;
+      if (window.location.hash !== hash) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
       requestDockNavigation();
       setRailKeyboardPage(null);
       setUiPageId(target.capabilityId ? "18" : target.pageId);
@@ -428,9 +471,10 @@ function AppBody() {
       setObjectTrail([]);
       setSectionNotice(null);
     };
+    const onHashChange = () => applyHash(window.location.hash, false);
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, [learningFocus, uiPageId, activeSpace, selectedCapabilityId]);
+  }, [learningFocus, uiPageId, activeSpace, selectedCapabilityId, requestUnsavedDraftConfirmation]);
 
   const inspect = useCallback((target: InspectionTarget, options?: { reveal?: boolean }) => {
     if(restoringRef.current||recoveryBarrier.current)return;
@@ -457,12 +501,14 @@ function AppBody() {
     }, 0);
   }, []);
 
-  const activateSection = useCallback((section: SpaceSectionDef) => {
+  const activateSectionLatest = useRef<(section:SpaceSectionDef, confirmed?:boolean)=>void>(()=>{});
+  const activateSection = useCallback((section: SpaceSectionDef, confirmed = false) => {
     if(restoringRef.current||recoveryBarrier.current)return;
     if (section.state !== "ready") return;
     if (section.goto) {
       const target = section.goto;
-      if (!navigate(target.space)) return;
+      if(!confirmed && !requestUnsavedDraftConfirmation(()=>activateSectionLatest.current(section,true)))return;
+      if (!navigate(target.space, true)) return;
       setSectionNavigation((previous) => ({ spaceId: target.space, section: target.section, sequence: previous.sequence + 1 }));
       const region = spaceSectionsFor(target.space, canonicalSurface(target.space, desktop))
         .find((item) => item.id === target.section)?.region;
@@ -471,7 +517,8 @@ function AppBody() {
     }
     setSectionNavigation((previous) => ({ spaceId: activeSpace, section: section.id, sequence: previous.sequence + 1 }));
     if (section.region) focusRegion(section.region);
-  }, [activeSpace, desktop, focusRegion, navigate]);
+  }, [activeSpace, desktop, focusRegion, navigate, requestUnsavedDraftConfirmation]);
+  activateSectionLatest.current = activateSection;
 
   const toggleInspector = useCallback(() => {
     if (restoringRef.current || recoveryBarrier.current) return;
@@ -980,6 +1027,7 @@ function AppBody() {
       </section>
       {recoveryContent}
     </AaosDialog> : null}
+    {unsavedDraftDialog}
     </StitchResearchOutlet.Provider>
     </MotionConfig>
   );

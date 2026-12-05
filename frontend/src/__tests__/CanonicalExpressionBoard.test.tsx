@@ -20,8 +20,8 @@ describe("CanonicalExpressionBoard",()=>{
   fireEvent.compositionStart(area);fireEvent.change(area,{target:{value:"中文输入过程\n第二行"}});fireEvent.keyDown(area,{key:"Enter",isComposing:true});fireEvent.keyDown(area,{key:"ArrowLeft"});fireEvent.compositionEnd(area);fireEvent.change(area,{target:{value:"中文输入完成\n第二行\n"}});
   expect(area).toHaveValue("中文输入完成\n第二行\n");const last=change.mock.calls.at(-1)![0];expect(last.nodes[0].text).toBe("中文输入完成\n第二行\n");expect(last.nodes[0].x).toBe(-80);
  });
- it("adds a UUID text node without a prompt",()=>{
-  const prompt=vi.spyOn(window,"prompt");const uuid=vi.spyOn(crypto,"randomUUID").mockReturnValue("12345678-1234-1234-1234-123456789012");const change=vi.fn();render(<Harness onChange={change}/>);fireEvent.click(screen.getByRole("button",{name:"添加文本节点"}));expect(uuid).toHaveBeenCalledOnce();expect(prompt).not.toHaveBeenCalled();expect(change.mock.calls[0][0].nodes.at(-1)).toMatchObject({id:"12345678-1234-1234-1234-123456789012",type:"text",text:""});
+ it("adds a UUID text node without any dialog",()=>{
+  const uuid=vi.spyOn(crypto,"randomUUID").mockReturnValue("12345678-1234-1234-1234-123456789012");const change=vi.fn();render(<Harness onChange={change}/>);fireEvent.click(screen.getByRole("button",{name:"添加文本节点"}));expect(uuid).toHaveBeenCalledOnce();expect(screen.queryByRole("dialog")).not.toBeInTheDocument();expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();expect(change.mock.calls[0][0].nodes.at(-1)).toMatchObject({id:"12345678-1234-1234-1234-123456789012",type:"text",text:""});
  });
  it("keyboard movement retains negative coordinates and does not eat text editing keys",()=>{
   const change=vi.fn();render(<Harness onChange={change}/>);const node=screen.getByRole("article",{name:"节点 1"});fireEvent.keyDown(node,{key:"ArrowLeft"});fireEvent.keyDown(node,{key:"ArrowUp",shiftKey:true});expect(change.mock.calls.at(-1)![0].nodes[0]).toMatchObject({x:-81,y:-60});

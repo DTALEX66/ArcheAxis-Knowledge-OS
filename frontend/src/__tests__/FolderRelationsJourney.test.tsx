@@ -4,6 +4,7 @@ import {fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {SpaceView} from "../spaces/SpaceView";
 import {App} from "../app/App";
+import {dismissUnsavedDraftDialog,expectUnsavedDraftDialog} from "../test/unsavedDraftDialog";
 import type {DocumentDto,IngestBatchDto} from "../api/generated/core-contract";
 import type {SourceJourneyTarget} from "../presentation/sourceJourney";
 
@@ -108,7 +109,6 @@ it("SIMULATED actual App navigation guard protects an UNKNOWN request from the r
  window.history.replaceState(null,"","/#page=16");
  const original=bridge.call.getMockImplementation()!;
  bridge.call.mockImplementation(async(op:string,...args:unknown[])=>{if(op==="ingest_member_relations_apply")throw new Error("SIMULATED ACK lost");return original(op,...args);});
- const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
  render(<App/>);fireEvent.click(await restore());
  await waitFor(()=>expect(window.location.hash).toBe("#page=03"));
  const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
@@ -117,9 +117,10 @@ it("SIMULATED actual App navigation guard protects an UNKNOWN request from the r
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  await within(panel).findByLabelText("链接目标 image.svg");
  fireEvent.click(within(panel).getByRole("button",{name:"确认映射并保存原件关系"}));
- await within(panel).findByText(/处理结果待确认/);confirm.mockClear();
+ await within(panel).findByText(/处理结果待确认/);
  fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
- expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=03");
+ expectUnsavedDraftDialog();expect(window.location.hash).toBe("#page=03");
+ await dismissUnsavedDraftDialog();
  expect(screen.getByRole("region",{name:"文件夹原件链接接入"})).toBe(panel);
  expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_relations_apply")).toHaveLength(1);
 });

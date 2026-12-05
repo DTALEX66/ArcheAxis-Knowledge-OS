@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { DocumentEditor } from "../components/DocumentEditor";
 import { TemplateLauncher, TemplateWorkspace } from "../templates/TemplateWorkspace";
@@ -123,15 +123,16 @@ describe("SIMULATED host binding; Core persistence is separately integrated",()=
     expect((invalid.editor_json as {attrs:{archeaxis_template:{references:unknown[]}}}).attrs.archeaxis_template.references).toEqual([null]);
   });
   it("declining to discard dirty template properties keeps the launcher open",async()=>{
-    const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
     const view=render(<TemplateLauncher onOpen={vi.fn()}/>);
     const details=view.container.querySelector("details")!;
     details.open=true;fireEvent(details,new Event("toggle"));
     fireEvent.click(await screen.findByRole("button",{name:"target · v1"}));
     fireEvent.change(screen.getByLabelText("status"),{target:{value:"draft"}});
     details.open=false;fireEvent(details,new Event("toggle"));
-    expect(confirm).toHaveBeenCalled();expect(details.open).toBe(true);
-    expect(screen.getByLabelText("status")).toHaveValue("draft");confirm.mockRestore();
+    expect(details.open).toBe(true);
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"继续编辑"}));
+    await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByLabelText("status")).toHaveValue("draft");
   });
   it("a collapsed launcher renders no workspace and no live region of its own",async()=>{
     // The library page already owns one outcome region, so an always-mounted workspace would put a

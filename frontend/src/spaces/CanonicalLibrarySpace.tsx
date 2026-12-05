@@ -1,6 +1,7 @@
 import {MaterialQuestionPanel} from "../components/MaterialQuestionPanel";
 import {DeepTutorLearningPanel} from "../components/DeepTutorLearningPanel";
 import {ConversationPanel} from "../components/ConversationPanel";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
@@ -67,6 +68,7 @@ function libraryDraftEntries(drafts:Record<string,WorkingDraft> = {}) {
 
 export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,purpose,onOpenDocument,onOpenImport,onKnowledge,initialDocumentId,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger}:{activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string)=>void;onOpenImport?:()=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}}) {
   const workingContext=useOptionalCoreWorkingState();
+  const closeTabConfirm=useAaosConfirm();
   // Core working-state persistence belongs to the verified formal desktop host.
   // Browser presentation fixtures do not obtain a native persistence receipt.
   const working=window.__TAURI__?.core?.invoke?workingContext:null;
@@ -784,8 +786,19 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
       setFailure(false);
     } catch(error) {setMessage(format==="canvas"&&error instanceof Error?`画布导出未确认：${error.message} 原件与普通文档仍保留。`:"导出未确认；原件与草稿仍保留。");setFailure(true);}
   }
-  function closeDocumentTab(id: string) {
-    if (dirtyDocumentIds.current.has(id) && !window.confirm(working?"此文档有未保存更改。关闭标签后独立工作草稿仍保留，确定关闭吗？":"此文档有未保存更改。关闭标签将丢弃仅保存在内存中的草稿，确定关闭吗？")) return;
+  async function closeDocumentTab(id: string) {
+    if (dirtyDocumentIds.current.has(id)) {
+      const confirmed = await closeTabConfirm.request({
+        title: "关闭有未保存更改的文档",
+        description: working
+          ? "此文档有未保存更改。关闭标签后独立工作草稿仍保留。"
+          : "此文档有未保存更改。关闭标签将丢弃仅保存在内存中的草稿。",
+        confirmLabel: "关闭标签",
+        cancelLabel: "保留标签",
+        tone: working ? "neutral" : "danger",
+      });
+      if (!confirmed) return;
+    }
     if(dirtyDocumentIds.current.has(id)&&!working) reportEditorDirty(id,false);
     const remaining = openedDocuments.filter(item => item.document_id !== id);
     setOpenedDocuments(remaining);
@@ -995,7 +1008,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
         <button type="button" role="tab" aria-selected={document?.document_id === item.document_id} onClick={() => void openDocument(item.document_id)}>
           {item.title}<small>v{item.version}{dirtyDocumentIds.current.has(item.document_id) ? " · 未保存" : ""}</small>
         </button>
-        <button type="button" aria-label={`关闭文档标签 ${item.title}`} disabled={busy} onClick={() => closeDocumentTab(item.document_id)}>×</button>
+        <button type="button" aria-label={`关闭文档标签 ${item.title}`} disabled={busy} onClick={() => void closeDocumentTab(item.document_id)}>×</button>
       </div>)}
     </nav> : null}
     <button type="button" disabled={busy||noteUncertain} onClick={() => void singleWrite(createOriginal)}>新建原创笔记</button>
@@ -1040,5 +1053,6 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
         />
       </>
     )}
+    {closeTabConfirm.dialog}
   </Section>;
 }

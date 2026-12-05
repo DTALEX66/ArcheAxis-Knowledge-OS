@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import type { DocumentDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
 import { DeepTutorJourneySession, journeyEditor, journeyRecoveryCopy, parseJourney, snapshot, type JourneyAction, type PracticeSourceSelection } from "../presentation/deepTutorJourney";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
@@ -123,6 +124,7 @@ function QuestionReference({session,attempt,unavailable,fromBank}:{
 
 /** Existing reading workspace's bounded teaching slice. It neither changes the shell nor infers mastery. */
 export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: DocumentDto; onDirtyChange?: (dirty:boolean)=>void }) {
+  const newRoundConfirm = useAaosConfirm();
   const working = useOptionalCoreWorkingState();
   const identity = working?.server;
   const [session,setSession] = useState<DeepTutorJourneySession|null>(null);
@@ -345,11 +347,17 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
     <div><button type="button" disabled={blocked} onClick={()=>void run(()=>session!.save())}>保存学习草稿</button>
       <button type="button" disabled={initialReading||busy||cancelling||!session||dirty&&!session.unresolved||!lease.canWrite} onClick={()=>void run(()=>session!.recover())}>查询原请求与已保存记录</button>
       <button type="button" disabled={!session} onClick={()=>{if(session)downloadBytes(session.recoveryRecord(),`DeepTutor-恢复-${document.document_id}-v${document.version}.json`,"application/json");}}>保全恢复记录到文件</button>
-      {session?.document?<button type="button" disabled={blocked||!session.canStartNewRound} onClick={()=>{if(window.confirm("保留已保存题目和作答，新建一轮材料练习，确定吗？")){setCancelMessage("");void run(()=>session.newRound());}}}>保留历史并开始新一轮</button>:null}
+      {session?.document?<button type="button" disabled={blocked||!session.canStartNewRound} onClick={()=>{void newRoundConfirm.request({
+        title:"开始新一轮材料练习",
+        description:"保留已保存题目和作答，新建一轮材料练习。",
+        confirmLabel:"开始新一轮",
+        cancelLabel:"取消",
+      }).then(ok=>{if(ok){setCancelMessage("");void run(()=>session.newRound());}});}}>保留历史并开始新一轮</button>:null}
     </div>
     {session?.unresolved?<p role="alert">原请求或保存结果尚未确认。只可查询和保全；不会重发生成、接纳或评分，也不能更换编号开始新一轮。</p>:null}
     {value?.unknown_requests.length?<details><summary>核对 {value.unknown_requests.length} 个未确认的历史请求</summary><p>接回旧请求只用于查询。当前轮次会先保存为历史，不会执行旧请求。</p>{value.unknown_requests.map((pending,index)=>pending.kind==="generate"?<button key={pending.document_id??index} type="button" disabled={busy||!!session?.unresolved||!lease.canWrite||!ready} onClick={()=>void run(()=>session!.resumeHistoricalRequest(index))}>接回第 {index+1} 个历史请求并查询</button>:<p key={index}>第 {index+1} 个历史操作需要原学习活动上下文；请保全恢复记录并核对原学习文档版本，不会重发。</p>)}</details>:null}
     {message&&!recoveryCopy?<p role="status">{message}</p>:null}
     {failure?<RawReceiptButton label="材料练习操作详情" payload={{error:failure instanceof Error?failure.message:String(failure),pending:value?.pending}}/>:null}
+    {newRoundConfirm.dialog}
   </section>;
 }
