@@ -16,11 +16,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load_smoke():
-    """Load the existing smoke module so its stub and navigation helpers are reused."""
+    """Load the existing smoke module so its stub and navigation helpers are reused.
+
+    Loaded by path without touching sys.path: the architecture guard forbids
+    sys.path mutation in new scripts.
+    """
     path = ROOT / "scripts" / "a0_browser_smoke.py"
     spec = importlib.util.spec_from_file_location("a0_browser_smoke", path)
     module = importlib.util.module_from_spec(spec)
-    sys.path.insert(0, str(path.parent))
     spec.loader.exec_module(module)
     return module
 
