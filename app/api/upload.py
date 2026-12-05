@@ -1,10 +1,10 @@
 """
 File upload API for multi-format document import
 """
-from fastapi import APIRouter, UploadFile, File, HTTPException
-from typing import List
 import hashlib
 from pathlib import Path
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
 
 router = APIRouter(prefix="/api/v1/upload", tags=["upload"])
 
@@ -20,6 +20,26 @@ ALLOWED_EXTENSIONS = {
     "text": ["text/plain", "text/markdown"],
 }
 
+# 与正式工作区 app.workspace.service.MAX_INTAKE_UPLOAD_BYTES 保持同一本地上限。
+# 按 limit + 1 读取，超限立即拒绝，避免单请求无界占用内存。
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+SUFFIX_BY_CATEGORY = {
+    "pdf": ".pdf",
+    "epub": ".epub",
+    "audio": ".audio",
+    "video": ".video",
+    "text": ".txt",
+}
+
+
+async def read_bounded(file: UploadFile) -> bytes:
+    """Read at most MAX_UPLOAD_BYTES + 1 bytes and reject oversized payloads."""
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="上传文件超过本地 25 MB 限制")
+    return content
+
 
 def get_file_hash(content: bytes) -> str:
     """计算文件SHA256哈希"""
@@ -32,8 +52,8 @@ async def upload_document(file: UploadFile = File(...)):
     上传文档文件（PDF、EPUB、文本）
     """
     try:
-        # 读取文件内容
-        content = await file.read()
+        # 按本地上限读取，超限抛 413
+        content = await read_bounded(file)
 
         # 验证文件类型
         if not file.content_type:
@@ -57,8 +77,8 @@ async def upload_document(file: UploadFile = File(...)):
         # 计算文件哈希
         file_hash = get_file_hash(content)
 
-        # 保存文件
-        file_ext = Path(file.filename).suffix if file.filename else ""
+        # 后缀由已校验的类型决定，不信任客户端文件名，避免后缀绕过。
+        file_ext = SUFFIX_BY_CATEGORY[file_category]
         saved_path = UPLOAD_DIR / f"{file_hash}{file_ext}"
 
         # 避免重复上传
@@ -77,11 +97,13 @@ async def upload_document(file: UploadFile = File(...)):
             "message": "文件上传成功"
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"文件上传失败: {str(e)}"
-        )
+        ) from e
 
 
 @router.post("/media")
@@ -90,7 +112,7 @@ async def upload_media(file: UploadFile = File(...)):
     上传媒体文件（音频、视频）
     """
     try:
-        content = await file.read()
+        content = await read_bounded(file)
 
         # 验证媒体类型
         if not file.content_type:
@@ -106,7 +128,8 @@ async def upload_media(file: UploadFile = File(...)):
             )
 
         file_hash = get_file_hash(content)
-        file_ext = Path(file.filename).suffix if file.filename else ""
+        media_category = "audio" if is_audio else "video"
+        file_ext = SUFFIX_BY_CATEGORY[media_category]
         saved_path = UPLOAD_DIR / f"{file_hash}{file_ext}"
 
         if not saved_path.exists():
@@ -118,21 +141,23 @@ async def upload_media(file: UploadFile = File(...)):
             "file_id": file_hash,
             "filename": file.filename,
             "size": len(content),
-            "type": "audio" if is_audio else "video",
+            "type": media_category,
             "content_type": file.content_type,
             "path": str(saved_path),
             "message": "媒体文件上传成功"
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"媒体上传失败: {str(e)}"
-        )
+        ) from e
 
 
 @router.post("/batch")
-async def upload_batch(files: List[UploadFile] = File(...)):
+async def upload_batch(files: list[UploadFile] = File(...)):
     """
     批量上传文件
     """
@@ -140,10 +165,9 @@ async def upload_batch(files: List[UploadFile] = File(...)):
 
     for file in files:
         try:
-            content = await file.read()
+            content = await read_bounded(file)
             file_hash = get_file_hash(content)
-            file_ext = Path(file.filename).suffix if file.filename else ""
-            saved_path = UPLOAD_DIR / f"{file_hash}{file_ext}"
+            saved_path = UPLOAD_DIR / f"{file_hash}.bin"
 
             if not saved_path.exists():
                 with open(saved_path, "wb") as f:
@@ -154,6 +178,12 @@ async def upload_batch(files: List[UploadFile] = File(...)):
                 "filename": file.filename,
                 "file_id": file_hash,
                 "size": len(content)
+            })
+        except HTTPException as exc:
+            results.append({
+                "success": False,
+                "filename": file.filename,
+                "error": str(exc.detail)
             })
         except Exception as e:
             results.append({
@@ -175,8 +205,11 @@ async def get_upload_status(file_id: str):
     """
     检查文件是否已上传
     """
-    # 查找文件
-    matching_files = list(UPLOAD_DIR.glob(f"{file_id}*"))
+    # 精确按哈希前缀匹配，避免 glob 通配符或相邻哈希前缀误命中。
+    matching_files = sorted(
+        path for path in UPLOAD_DIR.iterdir()
+        if path.is_file() and path.stem == file_id
+    ) if UPLOAD_DIR.exists() else []
 
     if matching_files:
         file_path = matching_files[0]

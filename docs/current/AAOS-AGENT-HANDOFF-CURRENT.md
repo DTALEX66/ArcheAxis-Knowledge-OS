@@ -1,27 +1,46 @@
 # AAOS 新会话交接
 
-从 [PROJECT_CURRENT.md](../../PROJECT_CURRENT.md) 进入，按[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md)继续。最新候选、已通过、部分通过及下一步集中在[闭环对账与接续动作](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130)。下面的提示词可直接粘贴给打开同一项目的新会话。
+从 [PROJECT_CURRENT.md](../../PROJECT_CURRENT.md) 进入。现行目标和范围读 [AUTHORITY 第 0 节](../../AUTHORITY.md#0-当前定位定义与最近决定)、[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md)和[活动指针](AAOS-ACTIVE-EXECUTION.json)。本页是 2026-12-05 接续快照。实际进展、通过条件及失败回执以[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130)为准。
+
+<a id="handoff-integrity-20261205"></a>
+
+## 项目进度与完整性
+
+**完整 V3 为 `PARTIAL`。** 本地首版已有可安装、可离线更新、可回退的 Windows `0.1.00` 候选。先前候选已覆盖本期 36 项必验操作并有差异补验。最新安全修复包补验了受到影响的安装、启动、固定文档读取及回退。最终证据仍须按各自版本使用。[36 项对账、实体与 X8](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-final-physical-and-x8-20261203) · [新版补验](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-post-rustsec-0100-installed-20261204)
+
+| 范围 | 今日接手时可引用的结果 |
+| --- | --- |
+| 资料、知识与研究（CL-01～03／J1、J2） | 正式 Core 有原件、版本、批次恢复和独立备份读回。已实际检索百科、社区和科研来源，留有比较、固定引用及形成知识候选的证据。多格式逐项沿原始记录的解析、定位、损失和恢复范围判定。[闭环对账](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130) · [固定研究结论进入知识候选](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-j2-fixed-research-candidate-20261203) |
+| 互通、学习与外部实践（CL-04、05／J3、J5、X1～X7） | Obsidian、Canvas、思源、Zotero、Anki 等按证据所列软件、版本和操作方向使用。DeepTutor、OpenMAIC 与 H5P 已有具名活动或消费者回执，涵盖部分生成、作答、续做、回退和实践记录。22 格式、37 平台、186 意图和 22 职责仍按原表判定适用范围和未验项。[互通矩阵](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json) · [活动与格式对账](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130) · [OpenMAIC 本地生成](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-local-generation-entry-20261203) |
+| AI 治理、模型与知识回流（CL-06／J4） | 有本机真实模型消费、纠正、独立样本复测和保存读回证据，专业云端接口已有具名边界验证。实际云推理按现行决定延期。J4 独立真人评阅材料已齐，评分待回执。[模型与云接口](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130) · [独立评阅入口](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-post-rustsec-0100-installed-20261204) |
+| Windows 可靠性与四处读回（CL-07／J6、X8） | 12 月 3 日实体两小时、60 Hz 操作、恢复和 X8 四处断网冷读，绑定累计包 `6262eb15`、Host `e9a081cd`、Core `46c0f074`。12 月 4 日新包绑定 Host `7bdcb901`、Core `4c6b15f9`、清单 `bfa65268`，已在隔离 Windows 实装并验证冷启、硬链接输入边界、读取合成文档和正式回退。新包复用前序证据时按影响范围核对。[前序实体实测](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-final-physical-and-x8-20261203) · [新包资格](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-post-rustsec-0100-installed-20261204) |
+| 源码与云端 CI | 整理开始时，本地和 GitHub 同名分支 `codex/siyuan-exchange-review-20261123` 均为 `262f3f97906ed255041db0182c5fdbcb7dc9be64`，GitHub `main` 为另一提交 `fc53d39d`。全量云端 CI 的 20 项成功绑定源码 `682e91364cb2aacec4b5709d3ac605c27c708f8a`，云端安装为 `0.6.14`。后续分支有容量治理、探针和测试差异，其精确 SHA CI 状态需按实际交付目标核查。[通过运行](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/47156968886) |
+| 实际使用与接受 | 具名工程回执使用其登记的环境与数据。完整 V3 仍需 J4 独立真人评分、X7 真人作答与学习效果、Owner 对具名候选的体验及接受决定。材料已备妥，历史/真实工作区写入、Green 替换和发布均按各自有效授权推进。[Owner 验收入口](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-owner-review-20261204) |
+
+### 下一步按以下顺序接手
+
+1. **锁定候选和差异。** 用现有 Windows `0.1.00` 基座和累计更新检查需要验收的对象。基座 EXE SHA-256 为 `aff838b8025326a2befb8be739d2268252db08e81a690504334a7fb8221f4154`，累计更新 ZIP SHA-256 为 `0da0c74ede855585fd63e6a67198b6840cb5003a08f338e8e480718ca59647fb`。只补会影响当次验收的差异或实际断点。[基座安装器回执](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-t3-7568-setup) · [更新包封签与回退](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-post-rustsec-0100-installed-20261204)
+2. **收齐三项人工回执。** J4 用已备盲评包拿到独立评阅。X7 用已备材料记录同一资料版本的前后作答、反馈和复习，收集独立评分。向 Owner 交付候选身份和实际体验入口，记录接受范围及保留意见。[两套材料与验收方式](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-post-rustsec-0100-installed-20261204) · [Owner 回执格式](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-owner-review-20261204)
+3. **完成目标交付的证据对账。** 若源码以当前维护分支交付，明确目标 SHA 与已获资格的产品成员差异，按有效授权核验实际受影响的门禁。工程问题可先修，真人参与和 Owner 决定待回执时继续独立工作。容量专项在此结束，后续只在影响当前操作或用户明确安排时处理。[实际进度登记](AAOS-UI-FIRST-EXECUTION-20261009.md) · [目录与容量记录](../DIRECTORY_AUTHORITY_INDEX.md#continued-storage-governance)
 
 <a id="new-chat-prompt"></a>
-
-恢复前先查[OpenMAIC 课堂的本地生成入口](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-local-generation-entry-20261203)、[富文本补链、精确 Core 冷读与窗口五态](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-rich-vault-final-core-and-window-20261203)、[Vault 改名、推回后补链与 J4 盲测](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-j3-rename-push-and-j4-blind-20261203)、[固定研究结论到知识候选及安装回退](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-j2-fixed-research-candidate-20261203)、[后增 Vault 目标自动补链](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-dormant-vault-refresh-20261203)、[最新累计包、后增双链与作答复盘](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-late-vault-and-deeptutor-review-20261203)、[答案草稿及标题区段](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-heading-section-and-answer-draft-20261203)、[长稳及四工作区](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-resume-idle-and-x8-20261203)、[OpenMAIC 作答冷启续做](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-pending-attempt-20261203)、[Obsidian 改名后链接恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-j3-obsidian-rename-fixed-20261203)、[公开资料合并](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-j2-public-cross-operation-20261203)、[改名前驱缺口复现](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-j3-obsidian-rename-link-gap-20261203)、[原生五态窗口](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-current-five-state-window-20261203)、[纠正后继复测](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-correction-successor-retest-20261203)、[同候选外部实践显式开始](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-x7-explicit-practice-start-20261203)、[结构化回答复测实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-structured-retest-native-20261203)、[Obsidian 固定标题完整跳转](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-obsidian-heading-visible-20261203)、[OpenMAIC 幻灯片、测验派发恢复实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-shared-dispatch-20261203)、[OpenMAIC 交互场景派发恢复实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-durable-dispatch-20261203)、[最新累计包和 Obsidian 标题链接](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-obsidian-heading-link-20261203)、[OpenMAIC 超时后重复派发缺口](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-duplicate-dispatch-20261203)、[最新累计包和 OpenMAIC 精简图表实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-compact-diagram-installed-20261203)、[直更至 Canvas 候选与四工作区冷读](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-direct-update-and-x8-current-20261203)、[最新累计包和 Canvas 尺寸实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-canvas-node-sizes-20261203)、[当前候选实体冷启与专业云接口补验](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-maic-physical-and-cloud-interface-20261203)、[最新累计包和真实模型图表实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-real-diagram-installed-20261203)、[OpenMAIC 官方滑杆实装及前序失败](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-original-slider-preview-20261203)、[最新累计包、Canvas 叠放与 PCM WAV 实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-canvas-node-order-20261203)、[Obsidian 类型声明增量](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-obsidian-incremental-property-types-20261203)、[Canvas 外链与实体冷启](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-canvas-web-link-20261203)、[Obsidian 原生属性类型往返](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-obsidian-native-typed-properties-20261203)、[PPTX 音视频实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-visual-pptx-av-20261203)、[Obsidian 属性值与类型缺口](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-obsidian-typed-properties-values-20261203)、[视觉 PPTX 图表实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-visual-pptx-charts-20261203)、[内嵌图片实装](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-visual-pptx-images-20261203)、[视觉 PowerPoint 单课堂迁移](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-pptx-portable-classroom-20261203)、[可编辑 PowerPoint 文本课堂](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-openmaic-editable-pptx-course-20261202)、[Obsidian 命名块改接](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-obsidian-named-block-incremental-20261202)、[DeepTutor 复习绑定实装写入](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-deeptutor-feedback-review-native-write-20261202)及[四端冷读、窗口和实体回退](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-canedge-candidate-cold-restore-window-20261202)，再沿活动指针确认现行执行条件。
 
 ## 新会话可复制提示词
 
 ```text
-继续推进 D:/All projects/ArcheAxis-Knowledge-OS（AAOS／星环知识系统）。先查看工作树状态并保护已有改动。读根 PROJECT_CURRENT.md，沿 AUTHORITY.md 第 0 节、产品身份 V2.3、唯一闭环 V3 和活动指针核对范围，只从活动指针选中的 Owner 决定与唯一执行记录判断进度。执行记录从 #v3-handoff-reconciliation-20261130 进入，再查所需回执与后续记录。OpenViking 用于找原话和发现冲突，当前源码、实际构建及回执用于确认现状。历史清单按问题查相应条目。
+继续推进 D:/All projects/ArcheAxis-Knowledge-OS（AAOS／星环知识系统）。先看 git status、分支和未提交改动，保护已有成果。读根 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份 V2.3、docs/truth/CLOSED_LOOP_DEFINITION.md 和 docs/current/AAOS-ACTIVE-EXECUTION.json。按 owner_scope_current 选中的决定和 execution_control 核实实际范围、暂停项和权限。项目的实际结果只从 active_progress 指向的唯一执行记录核实。活动指针曾恢复 Owner 选中的闭环实施，自动接续和监控按当前设置执行。
 
-目标是 AAOS-SHORTEST-COMPLETE-LOOP-V3。人类侧跑通资料、研究与比较、知识、学习与表达、外部实践记录和反馈复习。AI 侧把任意领域的可复用工作经验提炼为知识，经授权使用、纠正和独立复测。两侧按权限复用同一对象、来源与版本，能重开、导出、备份及恢复。用 CL-01—07、J1—6、X1—X8 的原编号，按本期 required 和获准延期范围验收。正式壳为 React/Tauri，Rust Core 是唯一业务写入者，Python workers 隔离。专业制作或科研执行留在相应外部工具，AAOS 支持 L0 人工计划、记录和反馈。
+先看 docs/current/AAOS-AGENT-HANDOFF-CURRENT.md 的 #handoff-integrity-20261205 和 #retired-history-20261205。执行记录先查 #v3-handoff-reconciliation-20261130，再看 #v3-final-physical-and-x8-20261203、#v3-post-rustsec-0100-installed-20261204、#v3-owner-review-20261204 及当日后继内容。旧任务包、旧候选、旧失败和已退役内容在追溯索引里按需查。历史接续以可检索文档为入口，保留现有原件和回执，写清当时决定、为什么退役或被替代、保留的约束、证据位置及原件恢复条件。沿现成清单和 Git 定位原件。停止容量专项、滚动重压缩、搬迁、反复清理及与当前项目无关的重复审计。
 
-先锁定包含需交付修复的同一 Windows 0.1.00 候选，复核安装器、累计离线更新、Host、Core、随包组件与内嵌前端。优先解决会影响当前使用的业务、保存、恢复和安装问题。沿执行记录列出的顺序，补最终候选中未覆盖或被改动影响的环节。对已有结果核对组件、配置、环境与业务路径后引用，避免重复跑语音、冷启动、模型或全量矩阵。工程可先完成，真人学习效果与 Owner 接受分别留待实测；没有证据的项如实记录。
+目标是完成 AAOS-SHORTEST-COMPLETE-LOOP-V3 的本期承诺。人类侧跑通资料、研究比较、知识、学习表达、外部实践、反馈复习。AI 侧把任意领域工作中的可复用内容转成知识候选，经治理、授权使用、纠正、版本更新和独立复测。两侧共用带权限、来源和版本的对象，验证保存、重启、导出、备份及恢复。沿 CL-01～07、J1～6、X1～X8 和本期 required 原编号推进。22 格式、37 平台、186 意图和 22 职责只按登记范围和证据认定。首版本地真实模型和专业云接口分别验；真实云推理按现行决定延期。专业实践走外部工具，AAOS 保留 L0 计划、记录和反馈。
 
-前端采用 AionUi / DeepTutor / OpenMAIC 的正式融合工作台，按 SUP-037 核对实际启动入口。默认统一暗黑，纯白可用，侧栏、正文及弹窗用同一套中性色。按 SUP-038 使用命名合同绑定的指定横版矢量原件。窗口按 SUP-039 做一套布局两个状态：默认普通小窗不最大化、1920×1080 满屏；中间尺寸自然适配，太小时整体缩放。现有单显示器即可取证，双屏开发和混合 DPI 兼容测试不进入本期任务。
+正式宿主沿 SUP-037 的 React/Tauri 融合工作台，Rust Core 为唯一业务写入者，Python workers 隔离。保持 AionUi／DeepTutor／OpenMAIC 融合入口和暗黑／纯白主题，SUP-038 使用现行矢量标志，SUP-039 以默认普通小窗及 1920×1080 满屏为两种状态，中间自然适配，极小尺寸整体缩放；单屏完成本期取证。普通保存、阅读和学习沿既有离线能力。用项目 .venv 和 scripts/runtime/dev.py，保护真实库和来源原件。
 
-已明确且可逆的任务直接做。按难度实时并行独立工作：简单证据定位用低推理，集成与重现用中推理，复杂 Core 或跨合同问题用更强模型和推理；每个写入范围由一人负责，共用合同和最终候选由主 Agent 归并。同一个问题只验证一次足够的路径，保留失败回执，优先修复对真实使用有影响的断点。新增审批或扩大测试范围必须有具体需求、权限边界或技术依赖作为依据。
+现有 Windows 0.1.00 基座与累计更新优先复用。最新累计更新 SHA-256 为 0da0c74ede855585fd63e6a67198b6840cb5003a08f338e8e480718ca59647fb，已完成隔离安装、冷启和正式回退。前序候选有实体两小时、60 Hz 及 X8 冷读回执。源码 682e91364cb2aacec4b5709d3ac605c27c708f8a 的 GitHub Actions 运行 47156968886 有 20 项成功，云端实装版本为 0.6.14。核实当日源码、构建和物料身份，源码 CI、本地实装、实体实测、真实模型、真人质量、Owner 接受都按各自证据记录。只补新差异、实际失败或证据缺口，避免重跑已经等价通过的产品测试。
 
-保留真实工作区、既有改动、原件、正式候选、回退来源和失败回执。普通保存、阅读和学习可以离线进行，来源用于回查和比较，人工判断仅在既有业务需要时介入。业务代码、运行证据和历史来源归各自位置。规则只更新实际变动的来源，日常进展只写唯一执行记录。使用项目 .venv 和 scripts/runtime/dev.py。已有额度规则和大产物磁盘边界按活动指针执行，核对实际触发；不能拿历史告警阻断无关工作。另行核准批量删除、发布、Green 替换、真实库覆盖等操作的具体范围。
+现在优先收尾已有候选，不另开大改造。先看三个待验收项：J4 独立真人盲评、X7 真人学习效果、Owner 对具名候选的接受。两个本地验收包和样例已在执行记录登记。实际使用前核材料范围，保存原始作答和评分依据。需要真人输入时指出具体待确认动作，同时处理可独立修复的缺口。对要交付的源码 SHA 按现有授权检查相关门禁。发布、Green 替换、真实库写入、对外发送材料和批量删除分别沿现有有效授权。
 
-先完成本地闭环，再按有效授权处理 GitHub 和精确 SHA CI。各自记录源码验证、真实本地调用、隔离实装、物理机验收、源码 CI 与 Owner 确认。一条支线阻塞就说明影响与证据，继续可独立完成的任务。完成时列出候选身份、通过项、真正剩余项及具名延期。
+请先给出简短状态和本会话第一个实质动作，随后直接推进。已验、部分、待验和具名延期分别按原证据写入唯一执行记录。遇到阻塞只暂停受影响项。完成时交代候选标识、实际验收范围、回执路径和剩余责任人。
 ```
 
 <a id="project-timeline"></a>
@@ -37,6 +56,24 @@
 | 2026-11-21 至 11-27｜独立后端、Windows 与安全依赖 | Owner 优先后端业务。先完成独立后端包和可回退桌面候选，版本按 Owner 选择 `0.1.00`。源码安装最低 Python 3.11.5 与修复依赖的证据已登记。此前批准的特定旧副本清理只覆盖对应清单。历史交付按原包、原 SHA 与原回执理解。[独立后端](AAOS-UI-FIRST-EXECUTION-20261009.md#backend-full-after-retirement-20261122) · [安装版本](AAOS-UI-FIRST-EXECUTION-20261009.md#desktop-version-0100) · [源码依赖](AAOS-UI-FIRST-EXECUTION-20261009.md#source-python-3115) |
 | 2026-11-27 至 11-30｜正式工作区与窗口纠偏 | SUP-036 留下旧界面基线供历史回放，SUP-037 选三参考项目的融合界面为正式入口，SUP-038 固定 Owner 最新矢量 Logo，SUP-039 恢复原始窗口缩放范围并移除误列的双屏门槛。新旧截图按宿主和内嵌前端身份辨认。[Owner 最新决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) · [融合实图](AAOS-UI-FIRST-EXECUTION-20261009.md#current-workbench-two-themes) · [窗口范围](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-native-display-scope) |
 | 2026-11-30｜收拢本地首版 | 对齐独立后端、单 EXE、后继累计更新和跨版本回退。真实检索、真实本地模型、笔记与学习、多格式、互通、安装、独立备份恢复均按对应候选取证。继续以最终候选的实际缺口收尾，并保留人工验收边界。[同一闭环对账](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130) |
+| 2026-12-03 至 12-04｜工程取证与验收交接 | 保留前序物理机可靠性和 X8、云端成功与早期失败、新候选安全修复的各自身份，并准备两套人工验收材料。[前序实体证据与 CI 演进](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-final-physical-and-x8-20261203) · [新候选和人工材料](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-post-rustsec-0100-installed-20261204) |
+| 2026-12-04 至 12-05｜结束专项容量清理 | 既有退役、压缩、去重及还原均保留逐批执行记录。最后记录的主仓可读范围实占估算为约 24.62 GiB，仅作为当时维护读数。后续按指定目标查旧证据，不把容量数字当接续任务。[历史维护记录](AAOS-UI-FIRST-EXECUTION-20261009.md#storage-maintenance-20261204) |
+
+<a id="retired-history-20261205"></a>
+
+## 退役内容追溯索引
+
+已有历史文档继续保留；从下表先找决定、替代关系和适用边界，再按登记查精确提交、原件、清单或回执。
+
+| 历史材料 | 当前用途与查找路径 |
+| --- | --- |
+| 旧需求、蓝图、R2／R5／R6、v1／v3／v3.1、补件及旧任务清单 | v3／R6 的选定目标经 SUP-030 吸收，SUP-031 明确 AI 侧，余下按替代账本和来源映射理解。旧计划的执行次序、旧阶段判断和长期创意留作设计史。CL／J／X 及原表编号继续用于定位。[原话与任务包总对照](../history/owner-dialogue-20261101-current-goals/README.md) · [替代账本](../../DECISION_SUPERSESSION_LEDGER.yaml) · [历史原件索引](../history/record-archive-20261009/INDEX.md) |
+| AAOS-01、旧宿主、旧库、旧 UI 和 PNG 品牌资产 | AAOS-01 留存对象、普通保存、单写者和证据合同，Q00～Q15 保持原结论。旧 Avalonia/旧库作行为与兼容参考。SUP-036 冻结的旧前端、旧标题栏素材按当时 Git 与构建回查，正式入口、Logo 与窗口要求由 SUP-037～039 决定。[历史执行账本](../history/repository-consolidation-20261019/current/AAOS01-Q00-Q15-LEDGER-FINAL-20261005.md) · [Owner 决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) · [品牌原件及现行身份](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) |
+| 旧工具集成、供体、旧补丁和原始评审 | 保留各阶段采纳、替代、失败和弃用理由。DeepTutor、OpenMAIC 各项资格按实际消费者确认。旧暂停、历史额度告警和候选试验在仅与该决策有关时查阅。[供体接入来源](../../workspace/intake/20261101-learning-platform-integration/README.md) · [11 月独立审计](../../workspace/intake/20261112-local-audit/README.md) · [文档身份与历史路径登记](AAOS-AUTHORITY-ROUTES.json) |
+| 旧候选、测试、安装物与恢复记录 | 先从唯一执行记录找到日期、源码或构建身份、输入与结果，再沿原回执查材料。旧失败保留其发生条件，后继修复按各自回执说明。正式回退依赖指定基座和封存包，旧展开件按各批的包、成员路径和摘要定位。[交接历史对账](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130) · [维护和恢复账](AAOS-UI-FIRST-EXECUTION-20261009.md#storage-maintenance-20261204) |
+| 历史会话、原件和本地私有回执 | 用冻结摘录、日期、路径、摘要和已登记原件建立追溯链。原始私有对话留来源系统，Git 提供已纳入版本控制的文档与索引，忽略区的原件和回执按本机登记查找。[10-19 冻结原话](../history/owner-dialogue-20261019/README.md) · [原件完整摘要](../history/record-archive-20261009/MANIFEST.json) · [统一归档对账](../../workspace/intake/20261101-project-archiving-reconciliation/README.md) · [仓库内原件映射](../../workspace/intake/20261101-project-archiving-reconciliation/LOCAL-SOURCES.json) |
+
+整理前本页完整版本可用 `git show 262f3f97:docs/current/AAOS-AGENT-HANDOFF-CURRENT.md` 回查。后续关键历史条目只需记录日期、旧身份、退役或替代原因、仍适用的约束、可访问文档或来源路径。仅当确有恢复或复核要求时补记原件标识与摘要。
 
 ## 按需查证
 

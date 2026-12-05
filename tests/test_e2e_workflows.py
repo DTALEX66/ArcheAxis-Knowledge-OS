@@ -139,6 +139,57 @@ class TestEndToEnd:
         data = response.json()
         assert "exists" in data
 
+    def test_upload_rejects_unsupported_type_with_400(self, legacy_base_url):
+        """Type validation errors must surface as 400, not be swallowed into 500."""
+        base_url, client = legacy_base_url
+        files = {"file": ("payload.exe", b"MZ binary", "application/octet-stream")}
+        response = client.post(f"{base_url}/api/v1/upload/document", files=files, timeout=5)
+        assert response.status_code == 400
+        assert "不支持的文件类型" in response.json()["detail"]
+
+    def test_media_rejects_unsupported_type_with_400(self, legacy_base_url):
+        base_url, client = legacy_base_url
+        files = {"file": ("payload.pdf", b"not media", "application/pdf")}
+        response = client.post(f"{base_url}/api/v1/upload/media", files=files, timeout=5)
+        assert response.status_code == 400
+        assert "不支持的媒体类型" in response.json()["detail"]
+
+    def test_upload_rejects_payload_over_local_limit(self, legacy_base_url):
+        """Oversized uploads are rejected with 413 using a bounded read."""
+        base_url, client = legacy_base_url
+        from app.api import upload
+        oversized = b"x" * (upload.MAX_UPLOAD_BYTES + 1)
+        files = {"file": ("big.pdf", oversized, "application/pdf")}
+        response = client.post(f"{base_url}/api/v1/upload/document", files=files, timeout=30)
+        assert response.status_code == 413
+        assert "25 MB" in response.json()["detail"]
+
+    def test_upload_ignores_client_filename_suffix(self, legacy_base_url):
+        """The stored suffix comes from the validated type, not the client filename."""
+        base_url, client = legacy_base_url
+        content = b"PDF with misleading executable suffix"
+        digest = hashlib.sha256(content).hexdigest()
+        files = {"file": ("payload.exe", content, "application/pdf")}
+        response = client.post(f"{base_url}/api/v1/upload/document", files=files, timeout=5)
+        assert response.status_code == 200
+        stored = Path(response.json()["path"])
+        assert stored.name == f"{digest}.pdf"
+
+    def test_upload_status_matches_exact_hash_only(self, legacy_base_url):
+        """A status lookup must not match another hash sharing the queried prefix."""
+        base_url, client = legacy_base_url
+        content = b"exact hash status probe"
+        digest = hashlib.sha256(content).hexdigest()
+        files = {"file": ("probe.pdf", content, "application/pdf")}
+        assert client.post(f"{base_url}/api/v1/upload/document", files=files, timeout=5).status_code == 200
+        prefix = digest[:8]
+        response = client.get(f"{base_url}/api/v1/upload/status/{prefix}", timeout=5)
+        assert response.status_code == 200
+        assert response.json()["exists"] is False
+        exact = client.get(f"{base_url}/api/v1/upload/status/{digest}", timeout=5)
+        assert exact.status_code == 200
+        assert exact.json()["exists"] is True
+
     def test_ai_status(self, legacy_base_url):
         base_url, client = legacy_base_url
         response = client.get(f"{base_url}/api/v1/ai/status", timeout=5)

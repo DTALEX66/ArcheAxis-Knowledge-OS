@@ -9369,3 +9369,33 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 对 37 次终态运行所留的 32 个浏览器统计文件和 12 个技术清单做原位无损压缩，逐件保留路径、文件身份、修改时间及 SHA-256。估算净释放 79,159,296 字节，主仓可读范围实占估算约 24.62 GiB，距 20 GiB 至少约 4.62 GiB。[历史统计与技术清单压缩回执](../../.project-local/archives/storage-maintenance-20261204/compressed-closed-run-metrics-and-technical-receipts-20261205/retirement.json)。
 
 - 核对 cnprep3 与 zc1c8 两份 0.6.14 历史安装器。对第二份按 4 MiB 取 102 个 16 KiB 样本，在第一份的相邻 8 MiB 范围搜索，只在文件头找到一个完全相同的样本。未证实有可实质回收的大块共享压缩数据，原安装器继续作为历史回放的精确输入。
+
+<a id="v3-handoff-takeover-20261205"></a>
+
+### 2026-12-05 新会话接手对账
+
+**仓库与候选身份。** 分支 `codex/siyuan-exchange-review-20261123`，HEAD `262f3f97`，唯一未提交改动为[交接文档 12-05 快照](AAOS-AGENT-HANDOFF-CURRENT.md#handoff-integrity-20261205)，按既有成果保护。本地 HEAD 相对 CI 通过提交 `682e9136` 领先 74 个提交，全部为 12-04/05 容量清理与文档记录；非文档改动仅 `AGENTS.md`、`DIRECTORY_AUTHORITY.yaml`、`scripts/runtime/storage_report.py`、`scripts/probes/aaos_openmaic_generation_staged_loop.py`、`tests/test_release_sbom_coverage.py`、`tests/test_storage_report_link_measurement.py`，`frontend/`、`src-tauri/`、`config/` 无改动，产品二进制身份与 CI 通过提交一致。本地封签源码 `5034aa1d` 仅比 `682e9136` 多 1 个文档提交；累计 ZIP `0da0c74e` 与 Host `7bdcb901`、Core `4c6b15f9` 维持原身份，不重跑等价通过的实装与实体测试。
+
+**人工验收材料与门禁。** J4 盲评包 SHA-256 `47caeaced02dc780668902760d8402efb1e79d4978fa32ac9327171588ea8ea7`、X7 学习包 `23665becc1152c12a4473a60baa719912aefb2d372f6e323e8bb4f7357a65a6a` 均逐字节在场；包内含独立评阅说明、六项判定表及前后测与原答案。文档权威门禁 `scripts/ci/check_document_authority.py` 本机 EXIT=0。三项真人回执（J4 独立盲评、X7 前后测与独立评分、Owner 对具名候选的接受）仍需真人执行，当前未伪造、未代填。
+
+**结论。** V3 保持 `PARTIAL`。工程侧无独立可修缺口，容量专项已结束；后续只待三项真人回执，按各自入口记录后更新本节。
+
+<a id="frontend-backend-increments-20261205"></a>
+
+### 2026-12-05 真人验收阻塞期间的前后端增量
+
+按 Owner 2026-12-05“继续推进、前后端都要推进”的指令，在等待三项真人回执期间处理两个独立缺口。**不触及已封签候选**：改动限于零引用前端组件和 legacy HTTP 兼容层，未改 Rust Core、Tauri 宿主、`config/`、数据库 schema、权限或业务合同；Windows `0.1.00` 累计 ZIP `0da0c74e`、Host `7bdcb901`、Core `4c6b15f9` 身份不变，既有 CI/实装/实体回执继续按原候选使用，不以本节源码增量冒充候选重新资格。
+
+**前端。** `frontend/src/components/GlobalSearch.tsx` 是全仓零引用的 mock 组件，原 `handleSearch` 直接返回三条假标题（`品牌研究报告.pdf` 等）。改为调用真实 `coreCommand<SearchDto>("search", { q, active_only: false })`，复用 `GlobalObjectSearch` 已验证的 DTO 身份/数量/重复校验与 512 字节上限，加入请求 epoch 竞态守卫、加载与错误状态，失败或身份不兼容时不产生结果。新增 `frontend/src/__tests__/GlobalSearch.test.tsx`，覆盖真实调用、无假数据、DTO 不兼容、查询变更后旧结果迟到四类。`vitest run` 两文件 16/16 通过；`npx tsc --noEmit` EXIT=0。
+
+**后端。** `app/api/upload.py` 的 `/document`、`/media` 把类型校验的 `HTTPException(400)` 吞进通用 `except` 再抛 `500`，且 `/status/{file_id}` 用 `glob(f"{file_id}*")` 会让前缀相近的哈希误命中。分别加入 `except HTTPException: raise` 透传 400，并以 `path.stem == file_id` 精确匹配替代 glob；同时按 changed-file Ruff 整理该文件导入、`List→list`、`raise ... from e`。`tests/test_e2e_workflows.py` 新增三项回执：不支持文档/媒体类型返回 400、查询哈希前缀不误命中而完整哈希可命中。`scripts/ci/run_tests.ps1 -- tests/test_e2e_workflows.py` 10/10 通过；`ruff check app/api/upload.py tests/test_e2e_workflows.py` 全过。
+
+**状态。** 本节为低风险源码增量，未提交、未推送、未重新封签、未触发 full CI。V3 仍 `PARTIAL`，三项真人回执未回；若后续以当前维护分支交付，须按[接手对账](#v3-handoff-takeover-20261205)的目标 SHA 差异规则另行核验受影响门禁。
+
+**同日续增（全部推进）。** 按 Owner 同日“全部推进”续做三组低风险增量，**仍未触碰已封签候选**（无 Rust Core／Tauri／config／schema／权限改动）：
+
+- 后端 `app/api/upload.py` 补齐与正式工作区同源的 25 MB 上限（`read_bounded` 只读 `limit+1`，超限 413），保存后缀改由已校验类型决定而非客户端文件名（消除后缀绕过），batch 入口同理并精确区分 413；`tests/test_e2e_workflows.py` 增四项回执（超限 413、后缀不跟随文件名、前缀不误命中、类型 400）。`scripts/ci/run_tests.ps1 -- tests/test_e2e_workflows.py` **12/12** 通过，Ruff 全过。
+- 前端 `frontend/src/components/TranscriptionCues.tsx` 将转写片段校验的 `any` 收紧为 `unknown` + 显式字段净化，保留原校验强度且阻断额外字段透传；`npx tsc --noEmit` EXIT=0，`TranscriptionCues.test.tsx` **14/14** 通过。前端全量 vitest 因本机命令被判 watch 并在 10 秒中断而未取回汇总，按验证策略仅以受影响测试与全量 tsc 为据，不声称全量通过。
+- 真人验收材料在核对原包 SHA-256 后解包到 `.project-local/review/20261205/J4-blind-review/` 与 `X7-learning-review/`（8+5 文件），供具名评阅人直接使用；原包未改，评分与 Owner 接受仍未代填。
+
+**提交。** 上述前后端增量与两处既有交接文档改动按显式路径形成本地 checkpoint（见下方提交说明），仅 commit、不 push、不跑 full CI、不重新封签。

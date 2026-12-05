@@ -69,10 +69,20 @@ export async function transcriptionProof(sourceId:string, revision:string|undefi
     ? params?.asr?.params?.cue_duration_tolerance_ms??workerTolerance
     : workerTolerance;
   const tolerance=Number.isSafeInteger(declared)&&declared>=0&&declared<=2000?declared:0;
+  const invalidCue=(cue:unknown):boolean=>{
+    if(!cue||typeof cue!=="object")return true;
+    const row=cue as Record<string,unknown>;
+    const start=row.start_ms,end=row.end_ms;
+    return !Number.isSafeInteger(start)||!Number.isSafeInteger(end)
+      ||(start as number)<0||(start as number)>=(end as number)
+      ||(end as number)>output.duration_ms+tolerance||typeof row.text!=="string";
+  };
   if (!output || !Number.isSafeInteger(output.duration_ms) || output.duration_ms<0 || !Array.isArray(output.cues)
-    || output.cues.some((cue:any)=>!Number.isSafeInteger(cue.start_ms)||!Number.isSafeInteger(cue.end_ms)
-      ||cue.start_ms<0||cue.start_ms>=cue.end_ms||cue.end_ms>output.duration_ms+tolerance||typeof cue.text!=="string")) throw new Error("invalid transcription cues");
-  return {sourceId,revision,jobId,attempt:Number(state.attempt),resultSha256:String(metadata.sha256),durationMs:output.duration_ms,cueToleranceMs:tolerance,cues:output.cues,pipeline:output};
+    || output.cues.some(invalidCue)) throw new Error("invalid transcription cues");
+  const cues:TranscriptionProof["cues"]=output.cues.map((cue:Record<string,unknown>)=>({
+    start_ms:cue.start_ms as number, end_ms:cue.end_ms as number, text:cue.text as string,
+  }));
+  return {sourceId,revision,jobId,attempt:Number(state.attempt),resultSha256:String(metadata.sha256),durationMs:output.duration_ms,cueToleranceMs:tolerance,cues,pipeline:output};
 }
 export function TranscriptionCues({proof,onTimeSeek,onAnchor}:{proof:TranscriptionProof;onTimeSeek?:(seconds:number)=>void;onAnchor?:(anchor:AnchorDto)=>void}) {
   const [message,setMessage]=useState(""); const [busy,setBusy]=useState(false); const [page,setPage]=useState(0); const epoch=useRef(0);
