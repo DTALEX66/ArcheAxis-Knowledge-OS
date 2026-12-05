@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../app/App";
-import { dismissUnsavedDraftDialog, expectUnsavedDraftDialog } from "../test/unsavedDraftDialog";
 import type { InspectionHandler } from "../components/Inspector";
 import { commandKeyLabel } from "../presentation/keyboardShortcuts";
 import { EFFECTIVE_NAVIGATION_ENTRIES, navigationEntryMatches } from "../presentation/navigation";
@@ -29,15 +28,15 @@ describe("审计缺陷回归：实际 App 与 SIMULATED 业务子端口", () => 
     expect(window.location.hash).toBe("#page=19");
     expect(screen.queryByRole("dialog", { name: "界面与工具" })).not.toBeInTheDocument();
   });
-  it("工具里的设置遵守未保存草稿、输入法与工作区恢复屏障", async () => {
+  it("工具里的设置遵守未保存草稿、输入法与工作区恢复屏障", () => {
     window.history.replaceState(null, "", "#page=01"); render(<App />);
     const openSettings = () => {
       fireEvent.click(screen.getByRole("button", { name: "界面与工具设置" }));
       fireEvent.click(within(screen.getByRole("dialog", { name: "界面与工具" })).getByRole("button", { name: "打开设置" }));
     };
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     act(() => window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner: "audit", dirty: true } })));
-    openSettings(); expectUnsavedDraftDialog(); expect(window.location.hash).toBe("#page=01");
-    await dismissUnsavedDraftDialog();
+    openSettings(); expect(confirm).toHaveBeenCalled(); expect(window.location.hash).toBe("#page=01");
     act(() => window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner: "audit", dirty: false } })));
     fireEvent.compositionStart(window); openSettings(); expect(window.location.hash).toBe("#page=01"); fireEvent.compositionEnd(window);
     act(() => window.dispatchEvent(new Event("workspace-restore-start"))); fireEvent.click(screen.getByRole("button",{name:"界面与工具设置"})); expect(screen.queryByRole("dialog",{name:"界面与工具"})).not.toBeInTheDocument(); expect(window.location.hash).toBe("#page=01");

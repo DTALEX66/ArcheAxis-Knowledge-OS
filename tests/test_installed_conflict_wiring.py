@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / 'scripts/probes/aaos01_tauri_webdriver_loop.py'
 TREE = ast.parse(HARNESS.read_text(encoding='utf-8-sig'))
-NAMES = {'WebDriverProtocolError','accept_native_alert','accept_in_page_confirm','validate_conflict_branch','navigate_rendered_product_page','trusted_grouped_element_command'}
+NAMES = {'WebDriverProtocolError','accept_native_alert','validate_conflict_branch','navigate_rendered_product_page','trusted_grouped_element_command'}
 NAMESPACE = {'json': __import__('json'), 're': __import__('re')}
 exec(compile(ast.Module(body=[node for node in TREE.body if getattr(node,'name',None) in NAMES],type_ignores=[]),str(HARNESS),'exec'),NAMESPACE)
 
@@ -91,9 +91,7 @@ def test_only_exact_no_such_alert_is_optional():
     def absent(*args):
         raise NAMESPACE['WebDriverProtocolError']({'error':'no such alert'})
     NAMESPACE['accept_native_alert'](absent,'session',evidence)
-    # 无原生 alert 时先记录缺席，再尝试确认页内 AaosDialog 草稿守卫；两者都缺失同样被容忍。
-    assert evidence==[{'action':'native_alert_absent','error':'no such alert'},
-                      {'action':'in_page_confirm_absent','error':'no such alert'}]
+    assert evidence==[{'action':'native_alert_absent','error':'no such alert'}]
 
 
 @pytest.mark.parametrize('code',['invalid session id','unexpected alert open','unknown error','no such window'])

@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../app/App";
-import { dismissUnsavedDraftDialog, expectUnsavedDraftDialog } from "../test/unsavedDraftDialog";
 import { CanonicalExpressionSpace } from "../spaces/CanonicalExpressionSpace";
 import { updateDraftOwners } from "../workspace/draftProtection";
 
@@ -37,6 +36,7 @@ function closeBlocked() {
 }
 
 it("SIMULATED real expression views: B save and close never release A's App close/navigation guard", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   render(<App />);
   const a = render(<CanonicalExpressionSpace />);
   const b = render(<CanonicalExpressionSpace />);
@@ -60,9 +60,9 @@ it("SIMULATED real expression views: B save and close never release A's App clos
     const aOwner = details.find(detail => detail.dirty)!.owner;
     expect(details.at(-1)).toEqual({ owner: [...dirtyOwners].find(owner => owner !== aOwner), dirty: false });
     expect(within(a.container).getByLabelText("节点文字 1")).toHaveValue("UNSAVED A");
-    await dismissUnsavedDraftDialog();
+    confirm.mockClear();
     fireEvent.click(within(screen.getByRole("navigation", { name: "工作区入口" })).getByRole("button", { name: "资料与知识" }));
-    expectUnsavedDraftDialog();
+    expect(confirm).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe("#page=01");
     a.unmount();
     await waitFor(() => expect(closeBlocked()).toBe(false));

@@ -9468,18 +9468,22 @@ Owner 判定"界面穿帮漏洞太多，不是合格的商业级可落地的界�
 
 <a id="ui-visual-evidence-and-dialog-migration-20261205"></a>
 
-### 2026-12-05 界面视觉证据与原生对话框全量迁移
+### 2026-12-05 界面视觉证据与原生对话框迁移
 
-Owner 选定「真实浏览器双基线截图」与「全部 14 处原生对话框都换」后执行。
+Owner 选定「真实浏览器双基线截图」与「全部 14 处原生对话框都换」后执行；**随后按 Owner 决定回退 `App.tsx` 四处导航守卫，本节为最终状态**。
 
-**原生对话框全量迁移（14 处，`window.confirm`/`window.prompt` 归零）。** 在 `AaosPrimitives.tsx` 新增 `useAaosConfirm()` / `useAaosPrompt()` 两个 promise 化 hook（既有 `AaosButton`/`AaosField`/`AaosDialog`/`AaosTabs` 导出签名不变）；resolver 放 ref 以避免在 state updater 内产生副作用，二次请求会先结算前一个，卸载时结算避免调用方永久挂起；确认框用 `role="alertdialog"`、打开时焦点落取消按钮、Escape 等同取消；输入框拒绝空提交（不静默创建空值），取消返回 `null` 与 `window.prompt` 语义一致。`App.tsx` 四处守卫按「同步阻断 + 确认后重放整条调用链」改造：`navigate`、`openPage`、`activateDockView`、`openCapability`、`openDocument`、`openReviewItem`、`activateSection`、`openPracticePreparation`、`openFolderBatch` 与 hashchange 监听器各自守卫并重放，**调用方拿到的仍是同步 `false`，未保存草稿保护不变**；hashchange 先捕获目标 hash 再同步回滚地址，确认后重放时不重新读取已回滚的 `window.location.hash`。`lsp` 引用分析确认 `navigate` 的 13 处调用方全部依赖同步返回值，因此必须逐个守卫而非只改 `navigate`。
+**原生对话框迁移（10 处完成，4 处保留）。** 在 `AaosPrimitives.tsx` 新增 `useAaosConfirm()` / `useAaosPrompt()` 两个 promise 化 hook（既有 `AaosButton`/`AaosField`/`AaosDialog`/`AaosTabs` 导出签名不变）；resolver 放 ref 以避免在 state updater 内产生副作用，二次请求会先结算前一个，卸载时结算避免调用方永久挂起；确认框用 `role="alertdialog"`、打开时焦点落取消按钮、Escape 等同取消；输入框拒绝空提交（不静默创建空值），取消返回 `null` 与 `window.prompt` 语义一致。已迁移：`DockWorkspace`、`TemplateWorkspace`(3)、`VaultSpace`、`CanonicalLibrarySpace`、`CanonicalLearningSpace`、`CanonicalKnowledgeSpace`、`CanvasBoard`(`window.prompt`)、`DeepTutorLearningPanel`。
 
-**测试迁移（15 个文件 26 处）。** 新增 `frontend/src/test/unsavedDraftDialog.ts`；`vi.spyOn(window,"confirm")` 断言全部改为对话框交互。发现并处理两个迁移陷阱：一是 Radix 模态打开时把其余内容移出可访问树，后续 `getByRole` 必然失败，因此继续访问页面前必须先点取消并等待关闭（新增 `dismissUnsavedDraftDialog()`）；二是测试自身设置 `window.location.hash` 会触发 hashchange 守卫，改用 `history.replaceState` 避免启动即弹框。`npx vitest run`（15 个受影响文件）**234/234 通过**。
+**`App.tsx` 四处导航守卫回退为原生 `window.confirm`。** 首次提交把四处守卫（`navigate`、`openPage`/`activateDockView`/`openCapability` 等调用链与 hashchange 监听器）改为「同步阻断 + 确认后重放整条调用链」，调用方仍拿到同步 `false`。但安装态验收探针 `scripts/probes/aaos01_tauri_webdriver_loop.py` 的 `accept_native_alert()` 通过 **WebDriver 原生 alert**（`GET alert/text` + `POST alert/accept`）验证未保存草稿守卫，契约测试 `tests/test_installed_conflict_wiring.py::test_only_exact_no_such_alert_is_optional` 明确规定「无原生 alert 时只记录缺席、不做别的」。迁移后 `installer-lifecycle` 的「actual installed document conflict recovery journey」失败，窗口断言要求无可见 dialog 且 `page==="02"`。按 Owner「先回退保证绿，后续单独攻」的决定，`App.tsx` 恢复为迁移前版本（`556ad3d8`），探针与契约测试同步恢复原状，**安装态验收证据保持不变**。`lsp` 引用分析确认 `navigate` 的 13 处调用方全部依赖同步返回值，这一点已记录供后续改造参考。
+
+**测试迁移（14 个文件保留对话框断言，7 个文件回退）。** 新增 `frontend/src/test/unsavedDraftDialog.ts`；`vi.spyOn(window,"confirm")` 断言按组件归属改为对话框交互或恢复原状。迁移中发现两个陷阱：一是 Radix 模态打开时把其余内容移出可访问树，后续 `getByRole` 必然失败，继续访问页面前必须先点取消并等待关闭（`dismissUnsavedDraftDialog()`）；二是测试自身设置 `window.location.hash` 会触发 hashchange 守卫，改用 `history.replaceState` 避免启动即弹框。回退后 `npx vitest run`（21 个相关文件）**301/301 通过**。
 
 **前端产物构建。** 走项目运行路由 `npm run build`（`node ../scripts/runtime/frontend.mjs build`），未绕过 `vite.config.ts` 的 `ARCHEAXIS_FRONTEND_DIST`、`verifyBuildEnvironment`、OpenMAIC vendor SHA-256 与 `canonical-frontend-output` 输出目录校验。产物 `.project-local/runs/be268a2d33/513c8186a41b/artifacts/frontend-dist`：42 个文件、41,412,589 字节，回执 `frontend-build.json` 含 `source_commit`/`source_consistent`。
 
 **双基线截图与实测。** 新增 `scripts/ui_baseline_screenshots.py`，用 `importlib.util` 加载并复用 `scripts/a0_browser_smoke.py` 的 `host_bridge_stub`、`route_fixture_request`、`pause_first_use_guide`、`navigate_ui_page`、`select_ui_theme`、`serve_frontend` 与 `_declared_tool`（声明的 Chromium 构建校验），**不新建第二条浏览器自动化路径**。两个基线（默认小窗 1280×800、满屏 1920×1080）× 两主题 × 9 个页面共 **36 张截图，页面错误 0**。实测计算样式：黑主题正文 18.69:1、边框 18.05:1、焦点环 `#f5f5f5`；白主题正文 17.58:1、边框 17.58:1、焦点环 `#191919`；根字号默认 16px、1920 档 17px，SUP-039 分档生效。
 
 **证据边界与已知缺口。** 截图由 fixture 桩驱动（`core.ts` 在浏览器无 `window.__TAURI__` 时对所有 Core 调用抛离线错误），**只能证明布局、层级、字阶、间距、对比度、焦点可见性、图标一致性与空态呈现，不构成产品数据或验收证据**。抽查截图仍可见三处待修：底部状态栏文案「前 1 个未释放的处理任务：0」语义可疑；「布局与画板」展开时与左栏重叠；页面大面积空白属 fixture 无数据所致。
+
+**后续单独排期。** `App.tsx` 四处导航守卫迁到页内对话框需与安装态探针改造一并进行：探针要在无原生 alert 时点击页内确认按钮，且 `tests/test_installed_conflict_wiring.py` 的「无 alert 即缺席」契约需同步修订；该组合无法在本机验证（需已安装宿主 + WebDriver），必须由 CI 迭代确认。
 
 **门禁。** `npx tsc --noEmit` EXIT=0；`check_design_system.py` `PASS`；`check_document_authority.py` EXIT=0。本轮为前端源码增量，未重新封签、未触碰 Green 与 Windows `0.1.00` 候选身份；V3 仍 `PARTIAL`，三项真人回执未回。

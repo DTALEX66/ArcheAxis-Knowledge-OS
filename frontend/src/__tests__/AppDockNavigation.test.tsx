@@ -3,7 +3,6 @@ import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {useState} from "react";
 import {webcrypto} from "node:crypto";
 import {App} from "../app/App";
-import {dismissUnsavedDraftDialog,expectNoUnsavedDraftDialog,expectUnsavedDraftDialog} from "../test/unsavedDraftDialog";
 import {getRecoveryStatus} from "../api/workspace";
 import {verifyCanonicalCore} from "../api/core";
 import type {WorkingRead,WorkingState} from "../presentation/coreWorkingState";
@@ -69,12 +68,9 @@ it("same-page navigation reopens the final closed view with the exact retained d
 });
 it("refused, composing and restoring native tab changes retain the accepted view and draft",async()=>{
  await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"never discarded"}});
- dirty(true);select("今日工作台");
- await waitFor(()=>expect(draft).toBeVisible());expectUnsavedDraftDialog();expect(window.location.hash).toBe("#page=17");
- await dismissUnsavedDraftDialog();
- fireEvent.click(screen.getByRole("button",{name:"关闭视图 全部能力与未来蓝图"}));await waitFor(()=>expect(draft).toBeVisible());
- await dismissUnsavedDraftDialog();
- expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true");
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);dirty(true);select("今日工作台");
+ await waitFor(()=>expect(draft).toBeVisible());expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=17");
+ fireEvent.click(screen.getByRole("button",{name:"关闭视图 全部能力与未来蓝图"}));await waitFor(()=>expect(draft).toBeVisible());expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true");
  dirty(false);fireEvent.compositionStart(window);select("今日工作台");await waitFor(()=>expect(draft).toBeVisible());fireEvent.compositionEnd(window);
  act(()=>window.dispatchEvent(new Event("workspace-restore-start")));select("今日工作台");expect(draft).toBeVisible();act(()=>window.dispatchEvent(new Event("workspace-restore-finish")));
  expect(draft).toHaveValue("never discarded");expect(window.location.hash).toBe("#page=17");
@@ -95,8 +91,8 @@ it("late layout hydration keeps the accepted object presentation instead of repl
 });
 it("native return to an AI family restores the last requested receipt page and retained session",async()=>{
  await start();await page("14");const draft=screen.getByLabelText("draft-14");fireEvent.change(draft,{target:{value:"frozen request"}});dirty(true);
- fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
- await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expectNoUnsavedDraftDialog();expect(screen.getByLabelText("draft-22")).toBe(draft);
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
+ await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(confirm).not.toHaveBeenCalled();expect(screen.getByLabelText("draft-22")).toBe(draft);
  dirty(false);await page("17");select("任务与记录");
  await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(screen.getByLabelText("draft-22")).toBe(draft);expect(draft).toHaveValue("frozen request");
 });
@@ -144,8 +140,9 @@ it("uses the Fusion rail even when a retired sidebar preference is saved", async
 });
 it("the Fusion rail uses the existing draft refusal guard without replacing the active view", async()=>{
  await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"retained through rail navigation"}});dirty(true);
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
  fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
- await waitFor(()=>expectUnsavedDraftDialog());expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through rail navigation");dirty(false);
+ await waitFor(()=>expect(confirm).toHaveBeenCalledOnce());expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through rail navigation");dirty(false);
 });
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.
