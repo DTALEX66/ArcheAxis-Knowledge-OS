@@ -9429,3 +9429,13 @@ Owner 再次要求继续推进后复核发现 `app/api/ai_chat.py` 的 legacy �
 Owner 明确纠正：`D:\All projects\ArcheAxis.Knowledge.Green-x64` 自始至终的定义是**认证完成后的可发布版本路径**；不得以"安装形式"把未获发布认证的安装器、累计更新或本机候选放进 Green。此前本会话曾建议把封存的 `0.1.00` 基座 EXE 与累计 ZIP 复制到 Green 或在该目录安装，这一建议与 Owner 定义冲突，已撤回；未对 Green 执行任何写入、安装或覆盖。
 
 按该定义，当前 Green 无新版本是正确状态：V3 仍 `PARTIAL`，J4 独立真人评分、X7 学习效果与 Owner 接受未回，发布/Green 替换没有有效授权，因此 `0.1.00` 候选（基座 `aff838b8`、累计 ZIP `0da0c74e`、Host `7bdcb901`、Core `4c6b15f9`）只能作为本机验收候选与证据来源，不能进入 Green。后续只有当全部真人验收与发布授权满足、且目标成员按精确路径完成资格核验后，才按独立授权把**已认证可发布版本**部署到 Green；本条约束优先于任何"为了评审先放到 Green"的便利做法。
+
+<a id="isolated-review-environment-20261205"></a>
+
+### 2026-12-05 隔离真人评审环境
+
+Owner 要求开始后，按上条 Green 定义建立**仅用于真人验收**的 Windows Sandbox：`.project-local/review/20261205/isolated-review/AAOS-0.1.00-review.wsb` 只读映射基座 EXE 目录（SHA `aff838b8…`）与累计 ZIP 目录（SHA `0da0c74e…`），只写映射 `output/`；guest 网络、剪贴板、音视频与打印重定向均关闭，未映射或触碰 Green，未写真实库。
+
+Sandbox 登录脚本 `install_review.ps1` 复用历史安装计划：静默安装基座，逐项核 base Host `145068f3`、Core `4d566565`、清单 `75688139`；用包内 `desktop_update.py` 应用 `0da0c74e`，再逐项核目标 Host `7bdcb9016e73b9babec7c867fcc1524210e3553d3b61b1416d4d8c312fa329f1`、Core `4c6b15f98aed0f153b1d43bf703be4faa67f83afa5077b6c1c037b568d6d1ce0`、清单 `bfa65268f1229a58f1b8c87e08dd46b9e331a05fb7a735ffd7b6464a48218b3c` 和 1,122 个覆盖成员。生成 guest 回退 ZIP `review-rollback.zip`，SHA-256 `ac4eca22536c03a65d8f9770d520e2a838f3fac5a4f284bd9cc95fa6448aa110`。最后以 WMI 分离方式启动 `ArcheAxis.exe`（guest PID 2244），[review-ready.json](../../.project-local/review/20261205/isolated-review/output/review-ready.json) 的 `status=READY`，宿主侧确认 `Windows Sandbox` 窗口进程存在。
+
+评审入口和边界写在 `.project-local/review/20261205/isolated-review/评审操作说明.md`：J4 仍是纸面盲评；X7 在该 Sandbox 的 AAOS 中导入资料、保存/重启读回、前后测与独立评分；Owner 在同一 Sandbox 体验。该环境是**隔离候选**，不是 Green、不是发布版本；关闭 Sandbox 后环境消失，目录回执保留。
