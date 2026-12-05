@@ -85,7 +85,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         <p className="stitch-workbench-caption">本地已保存文档。列表不代表最近编辑排序。</p>
         <div className="stitch-workbench-card-content">
           {documents.length ? <ul className="stitch-workbench-objects">{documents.slice(0, 8).map(document => <li key={document.document_id}>
-            <button type="button" disabled={!onOpenDocument} onClick={() => onOpenDocument?.(document.document_id)}><span>{document.title} · v{document.version}</span><AaosIcon name="Source" size={15}/></button>
+            <button type="button" disabled={!onOpenDocument} onClick={() => onOpenDocument?.(document.document_id)}><span>{document.title} · 第 {document.version} 版</span><AaosIcon name="Source" size={15}/></button>
             <small>{document.source_id ? "关联来源原件" : "原创文档 · 未绑定来源"}</small>
           </li>)}</ul> : <p className="stitch-workbench-empty">还没有已保存文档，可从新建笔记开始。</p>}
         </div>

@@ -43,7 +43,7 @@ describe("UI-first real object entry",()=>{
     bridge.call.mockImplementation(async(operation:string)=>operation==="documents_list"?{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]}:{items:[{item_key:"due_item",next_review:"2020-01-01T00:00:00Z"}]});
     const navigate=vi.fn(),open=vi.fn(),review=vi.fn();
     render(<div className="cabin-shell" data-navigation-appearance="top"><CanonicalWorkspaceSpace onNavigate={navigate} onOpenDocument={open} onReviewItem={review}/></div>);
-    fireEvent.click(await screen.findByRole("button",{name:"保留文档 · v2"}));expect(open).toHaveBeenCalledWith("kept_doc");
+    fireEvent.click(await screen.findByRole("button",{name:"保留文档 · 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
     expect(getLearningItemButton("due_item")).toHaveTextContent("学习项目");
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(screen.getByRole("button",{name:"导入资料"}));expect(navigate).toHaveBeenLastCalledWith("intake");
@@ -67,7 +67,7 @@ describe("UI-first real object entry",()=>{
     fireEvent.click(screen.getByText("搜索本地文档",{selector:"summary"}));
     fireEvent.change(screen.getByRole("searchbox"),{target:{value:"随后保存"}});
     fireEvent.click(screen.getByRole("button",{name:"搜索文档"}));
-    fireEvent.click(await screen.findByRole("button",{name:"随后保存的笔记 · v1"}));
+    fireEvent.click(await screen.findByRole("button",{name:"随后保存的笔记 · 第 1 版"}));
     expect(open).toHaveBeenCalledWith("new_doc");
     expect(bridge.call).toHaveBeenCalledWith("search",{q:"随后保存",active_only:false});
   });
@@ -86,7 +86,7 @@ describe("UI-first real object entry",()=>{
   it("SIMULATED: opens the returned stable document ID without a save or model call",async()=>{
     bridge.call.mockImplementation(async(operation:string)=>operation==="documents_list"?{documents:[{document_id:"doc_actual",title:"中文笔记",version:4,source_id:null,source_revision:null,content_sha256:"hash"}]}:{items:[]});
     const open=vi.fn();render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onOpenDocument={open}/>);
-    fireEvent.click(await screen.findByRole("button",{name:"中文笔记 · v4"}));
+    fireEvent.click(await screen.findByRole("button",{name:"中文笔记 · 第 4 版"}));
     expect(open).toHaveBeenCalledWith("doc_actual");
     expect(bridge.call.mock.calls.map(([operation])=>operation)).toEqual(["documents_list","learning_items"]);
   });

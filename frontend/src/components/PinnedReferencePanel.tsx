@@ -126,7 +126,7 @@ export function PinnedReferencePanel({ reference, onClose, onOpenReference, expe
       {document.source_id && document.source_revision?<button type="button" disabled={!onOpenReference} onClick={()=>onOpenReference?.({kind:"source",source_id:document.source_id!,sha256:document.source_revision!})}>读取此版本的来源原件</button>:<p>此版本为独立文档，无来源原件绑定。</p>}
       {!embedded && <RawReceiptButton label="固定文档版本详情" payload={document}/>}
     </>:null}
-    {knowledge?<><h3>知识条目</h3><p>不可变身份 · 第 {knowledge.version} 版 · {stateLabel(knowledge.status)}</p><KnowledgeCurrentnessNotice knowledgeId={knowledge.knowledge_id} onOpenReference={onOpenReference}/><pre>{knowledge.body}</pre><p>{knowledge.source_id ? "已绑定来源原件" : "无来源绑定"}；{knowledge.anchor_id ? "已记录引用位置" : "无引用位置"}</p>
+    {knowledge?<><h3>知识条目</h3><p>不可变身份 · 第 {knowledge.version} 版 · {stateLabel(knowledge.status)}</p><details><summary>知识对象身份</summary><p>对象身份：<code>{knowledge.knowledge_id}</code></p></details><KnowledgeCurrentnessNotice knowledgeId={knowledge.knowledge_id} onOpenReference={onOpenReference}/><pre>{knowledge.body}</pre><p>{knowledge.source_id ? "已绑定来源原件" : "无来源绑定"}；{knowledge.anchor_id ? "已记录引用位置" : "无引用位置"}</p>
       {knowledge.source_id && <button type="button" disabled={sourceBusy || !onOpenReference} onClick={()=>void openKnowledgeSource()}>读取知识绑定的来源原件</button>}
       {sourceBusy && <p role="status">正在核对知识来源身份…</p>}{sourceError && <><p role="alert">{sourceError}</p><RawReceiptButton label="引用来源读取错误详细信息" category="data" payload={sourceErrorDetail}/></>}
     </>:null}

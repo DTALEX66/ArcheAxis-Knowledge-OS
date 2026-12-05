@@ -7,7 +7,7 @@ export function CapabilityPackageDetails({ capabilityId }: { capabilityId: strin
     (row.manifest.capability_ids as readonly string[]).includes(capabilityId));
   return <section aria-label="能力包声明">
     <h4>能力包声明</h4>
-    {!rows.length ? <p>此能力尚无已验证的包说明；许可、业务验证与运行状态均待核对。</p> : rows.map(row => <article key={row.identity.sha256} aria-label="能力包声明">
+    {!rows.length ? <p>此能力尚无已验证的包说明；许可、业务验证与运行状态均待核对。</p> : rows.map(row => <article key={row.identity.sha256} aria-label={`包说明 ${row.identity.package_id}`}>
       <p>声明版本 {row.identity.version}</p>
       <p>声明校验通过：原文件与公共来源引用匹配，兼容应用版本 {row.host_version}；发布者真实性尚未验证。</p>
       <p>这里内置的是扩展说明，不证明关联引擎内置、已安装或可用。</p>

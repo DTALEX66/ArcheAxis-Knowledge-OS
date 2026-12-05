@@ -11,7 +11,7 @@ function response(documents=[row]) {return {items:[],transforms:[],count:0,trans
 function submit(value:string) {fireEvent.change(screen.getByRole("searchbox"),{target:{value}});fireEvent.click(screen.getByRole("button",{name:"搜索文档"}));}
 it("SIMULATED: searches the local Core and opens its stable document ID with no AI operation",async()=>{
   bridge.call.mockResolvedValue(response());const open=vi.fn();render(<LocalDocumentSearch onOpenDocument={open}/>);submit("本地");
-  fireEvent.click(await screen.findByRole("button",{name:"本地文档 · v3"}));
+  fireEvent.click(await screen.findByRole("button",{name:"本地文档 · 第 3 版"}));
   expect(open).toHaveBeenCalledWith("doc_real");expect(bridge.call.mock.calls).toEqual([["search",{q:"本地",active_only:false}]]);
   expect(screen.getByText("真实正文")).toBeInTheDocument();
 });
@@ -27,10 +27,10 @@ it("opens the searched version and fingerprint while recent documents still open
   fireEvent.click(screen.getByRole("button", { name: "查找文档" }));
   submit("本地");
   const results = await screen.findByRole("list", { name: "本地文档搜索结果" });
-  fireEvent.click(await within(results).findByRole("button", { name: "本地文档 · v3" }));
+  fireEvent.click(await within(results).findByRole("button", { name: "本地文档 · 第 3 版" }));
   expect(openReference).toHaveBeenCalledWith({ kind: "document", document_id: "doc_real", version: 3 }, row.content_sha256);
   expect(openLatest).not.toHaveBeenCalled();
-  fireEvent.click(within(screen.getByLabelText("继续阅读与编辑")).getByRole("button", { name: "本地文档 · v3" }));
+  fireEvent.click(within(screen.getByLabelText("继续阅读与编辑")).getByRole("button", { name: "本地文档 · 第 3 版" }));
   expect(openLatest).toHaveBeenCalledWith("doc_real");
 });
 it("does not show a failed local search as zero matches",async()=>{

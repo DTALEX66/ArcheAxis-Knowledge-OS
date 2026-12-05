@@ -62,7 +62,7 @@ describe("container member chain", () => {
         selection_start_utf16: 3, selection_end_utf16: 8, quote: "6371 ",
       },
     });
-    expect(await screen.findByText(/候选 k_1 · 锚点 anc_1 · 状态 candidate · 需真人复核 true/)).toBeInTheDocument();
+    expect(await screen.findByText(/已登记候选（待复核）· 引用位置已记录 · 状态 候选 · 需真人复核 是/)).toBeInTheDocument();
   });
 
   it("refuses to present a receipt that is not a human-review candidate as promoted", async () => {
