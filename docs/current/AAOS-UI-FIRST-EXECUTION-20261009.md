@@ -9355,3 +9355,5 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 完整回读发布方固定版本的 39,593,761 字节 ERes2Net 模型，核对发布方与本地原件的 SHA-256 后，移除 10 月旧说话人识别探针的下载副本。保留运行回执及联网恢复入口。同名 GitHub Release 附件大小和 SHA-256 均不同，恢复入口使用已核验的固定版本原件。本批估算净释放 39,579,648 字节，主仓可读范围实占估算约 25.20 GiB，距 20 GiB 至少约 5.20 GiB。[旧公开依赖的恢复回执](../../.project-local/archives/storage-maintenance-20261204/retired-upstream-verified-eres2net-probe-20261205/retirement.json)。
 
 - 清理 69 次已结束且无占用的独立运行内 1,290 个可再生浏览器图形缓存文件，范围限定为终态 run 的 tmp 内 GPUCache、ShaderCache 和两类 Dawn 缓存。保留原运行回执、截图、业务数据及未满足本批路径条件的文件。估算净释放 146,702,336 字节，主仓可读范围实占估算约 25.06 GiB，距 20 GiB 至少约 5.06 GiB。[独立运行图形缓存清理回执](../../.project-local/archives/storage-maintenance-20261204/retired-terminal-run-graphics-caches-20261205/retirement.json)。
+
+- 对 12 次已结束离线 Cargo 测试中的 539 份独立临时 SQLite 数据库做原位无损压缩。按已同步 GitHub 历史中的测试源码和运行回执确认范围，逐件校验文件身份、修改时间及 SHA-256。估算净释放 176,832,512 字节，主仓可读范围实占估算约 24.90 GiB，距 20 GiB 至少约 4.90 GiB。[Cargo 合成数据库压缩与恢复回执](../../.project-local/archives/storage-maintenance-20261204/compressed-terminal-cargo-sqlite-fixtures-20261205/retirement.json)。
