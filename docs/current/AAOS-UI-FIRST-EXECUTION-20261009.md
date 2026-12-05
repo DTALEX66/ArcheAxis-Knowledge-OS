@@ -9357,3 +9357,7 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 清理 69 次已结束且无占用的独立运行内 1,290 个可再生浏览器图形缓存文件，范围限定为终态 run 的 tmp 内 GPUCache、ShaderCache 和两类 Dawn 缓存。保留原运行回执、截图、业务数据及未满足本批路径条件的文件。估算净释放 146,702,336 字节，主仓可读范围实占估算约 25.06 GiB，距 20 GiB 至少约 5.06 GiB。[独立运行图形缓存清理回执](../../.project-local/archives/storage-maintenance-20261204/retired-terminal-run-graphics-caches-20261205/retirement.json)。
 
 - 对 12 次已结束离线 Cargo 测试中的 539 份独立临时 SQLite 数据库做原位无损压缩。按已同步 GitHub 历史中的测试源码和运行回执确认范围，逐件校验文件身份、修改时间及 SHA-256。估算净释放 176,832,512 字节，主仓可读范围实占估算约 24.90 GiB，距 20 GiB 至少约 4.90 GiB。[Cargo 合成数据库压缩与恢复回执](../../.project-local/archives/storage-maintenance-20261204/compressed-terminal-cargo-sqlite-fixtures-20261205/retirement.json)。
+
+- 对 9 次已结束的实体滚动验证留下的一万行合成账本做原位无损压缩，原路径、独立文件身份、时间、SHA-256 及原测量回执均保留。净释放估算 25,706,496 字节，主仓可读范围实占估算约 24.87 GiB，距 20 GiB 至少约 4.87 GiB。[合成账本压缩与恢复回执](../../.project-local/archives/storage-maintenance-20261204/compressed-physical-ledger-fixtures-20261205/retirement.json)。
+
+- 在临时目录验证一份旧 Rust 测试程序和调试符号归档的重压缩。debug-tests-08.7z 由 13,960,565 字节缩到 10,838,085 字节。按旧配置重编压缩主体并补回 77 字节原容器元数据，可以重现原 7z 容器所登记的 SHA-256。本次是单包恢复试验，正式原 7z 归档继续保留。
