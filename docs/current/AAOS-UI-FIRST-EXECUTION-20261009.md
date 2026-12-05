@@ -9421,3 +9421,11 @@ Owner 再次要求继续推进后复核发现 `app/api/ai_chat.py` 的 legacy �
 **范围与状态。** 改动仅在 legacy HTTP 兼容层的 Python API，未改 Rust Core、Tauri、config、schema、权限或业务合同，不触碰已封签 Windows `0.1.00` 候选身份。该源码增量按显式路径提交、推送并对精确 SHA 触发全量 CI；结果见下段，不在此预写 PASS。V3 仍 `PARTIAL`，三项真人回执未回。
 
 **交付与 CI 结果。** checkpoint `484f6bda2e4c3742e56ab62b75877358d12f14e1` fast-forward 推送后双端 SHA 一致；对该精确 SHA 以 `force_full=true` 触发 [run 47467874549](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/47467874549)。首跑 17/20 通过，`desktop-build` 在“Enforce OSUI design and Chinese-first frontend contracts”步骤因 `src/__tests__/OpenMaicCourseV2Panel.test.tsx:157` 找不到“保存作答”按钮失败，`a0-gates` 随之未通过。本地单文件复现 `npx vitest run src/__tests__/OpenMaicCourseV2Panel.test.tsx` **7/7 通过**，确认是 CI 并行下的时序敏感失败，非本次后端改动回归（前一轮含全部前端改动的 run `47463388023` 该 job 为 success）。按验证策略“失败后只重跑受影响门禁”，单独重跑 `desktop-build`（attempt 2）成功，最终 **20/20 job success、零失败零取消**；`a0-gates` 在依赖 job 恢复后通过。该 CI 仅证明源码门禁，不替代本地实装、实体可靠性、Windows `0.1.00` 候选身份与 Owner 验收。
+
+<a id="green-authorized-release-path-20261205"></a>
+
+### 2026-12-05 Owner 重申：Green 是认证后的可发布版本路径
+
+Owner 明确纠正：`D:\All projects\ArcheAxis.Knowledge.Green-x64` 自始至终的定义是**认证完成后的可发布版本路径**；不得以"安装形式"把未获发布认证的安装器、累计更新或本机候选放进 Green。此前本会话曾建议把封存的 `0.1.00` 基座 EXE 与累计 ZIP 复制到 Green 或在该目录安装，这一建议与 Owner 定义冲突，已撤回；未对 Green 执行任何写入、安装或覆盖。
+
+按该定义，当前 Green 无新版本是正确状态：V3 仍 `PARTIAL`，J4 独立真人评分、X7 学习效果与 Owner 接受未回，发布/Green 替换没有有效授权，因此 `0.1.00` 候选（基座 `aff838b8`、累计 ZIP `0da0c74e`、Host `7bdcb901`、Core `4c6b15f9`）只能作为本机验收候选与证据来源，不能进入 Green。后续只有当全部真人验收与发布授权满足、且目标成员按精确路径完成资格核验后，才按独立授权把**已认证可发布版本**部署到 Green；本条约束优先于任何"为了评审先放到 Green"的便利做法。
