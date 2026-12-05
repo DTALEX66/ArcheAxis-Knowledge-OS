@@ -9365,3 +9365,7 @@ Owner 指示只去掉已经核实停用的旧件。本轮在仓内复查并移�
 - 将 8 份旧 Rust 调试归档重压缩，逐件核对 140 个测试程序及符号成员的 SHA-256，并从小包与原容器元数据逐字节重建 8 份原 7z。保留旧归档登记和固定 7-Zip 恢复工具，旧入口已抽样恢复一组原程序及符号。估算净释放 122,396,416 字节，主仓可读范围实占估算约 24.76 GiB，距 20 GiB 至少约 4.76 GiB。[Rust 历史归档精确恢复回执](../../.project-local/archives/storage-maintenance-20261204/recompressed-exact-rust-debug-archives-20261205/retirement.json)。
 
 - 将早期 Rust 调试、旧 Windows 宿主和 Core 共 6 份归档转为更小的容器。逐件核对 74 个原成员，并验证 6 份原 7z 可完整重建为原 SHA-256。旧读取入口已抽查，保留原清单及恢复命令。修正 Windows 深路径临时目录清理后，估算净释放 68,558,848 字节，主仓可读范围实占估算约 24.69 GiB，距 20 GiB 至少约 4.69 GiB。[早期 Windows 归档恢复回执](../../.project-local/archives/storage-maintenance-20261204/recompressed-exact-older-windows-archives-20261205/retirement.json)。
+
+- 对 37 次终态运行所留的 32 个浏览器统计文件和 12 个技术清单做原位无损压缩，逐件保留路径、文件身份、修改时间及 SHA-256。估算净释放 79,159,296 字节，主仓可读范围实占估算约 24.62 GiB，距 20 GiB 至少约 4.62 GiB。[历史统计与技术清单压缩回执](../../.project-local/archives/storage-maintenance-20261204/compressed-closed-run-metrics-and-technical-receipts-20261205/retirement.json)。
+
+- 核对 cnprep3 与 zc1c8 两份 0.6.14 历史安装器。对第二份按 4 MiB 取 102 个 16 KiB 样本，在第一份的相邻 8 MiB 范围搜索，只在文件头找到一个完全相同的样本。未证实有可实质回收的大块共享压缩数据，原安装器继续作为历史回放的精确输入。
