@@ -1,7 +1,8 @@
-"""Bounded, read-only semantic ranking over the existing LM Studio service.
+"""Bounded, read-only semantic ranking.
 
 Embeddings use cosine similarity. Qwen reranking uses the first-position yes/no
 logprobs exposed by Responses; generated text is never interpreted as a score.
+The optional Core-owned local classifier supplies pooled probabilities.
 """
 from __future__ import annotations
 
@@ -19,6 +20,9 @@ EMBED_MODEL = "text-embedding-qwen3-embedding-0.6b"
 # The identity advertised in the sidecar handshake for this route.
 WORKER_IDENTITY = "python-worker-semantic-ranking-ndjson"
 RERANK_MODEL = "qwen3-reranker-0.6b"
+CLASSIFIER_PROTOCOL = "qwen-classifier-pooled-yes/v1"
+CLASSIFIER_RUNTIME = "b12948"
+CLASSIFIER_MODEL_SHA256 = "eae89db7f8d56fcead26125f6e3ddabf6ad1702d9d4c23d3d69a7059c4c4d64d"
 MAX_BYTES = 256_000
 MAX_RESPONSE = 4_000_000
 TOTAL_TIMEOUT = 30.0
@@ -31,16 +35,19 @@ class Unavailable(ValueError):
     pass
 
 
-def http(path: str, payload: dict | None = None, *, timeout: float = 15) -> dict:
-    # No credential, proxy, redirect, download, or model-load operation.
+def http(path: str, payload: dict | None = None, *, timeout: float = 15,
+         base: str = BASE, token: str | None = None) -> dict:
+    # A classifier may have a private per-process token. No proxy or redirect.
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             raise Unavailable("endpoint redirect refused")
 
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    headers = {"Content-Type": "application/json"}
+    if token is not None:
+        headers["Authorization"] = "Bearer " + token
     request = urllib.request.Request(
-        BASE + path, data=None if payload is None else json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        base + path, data=None if payload is None else json.dumps(payload).encode(), headers=headers,
     )
     deadline = time.monotonic() + timeout
     with opener.open(request, timeout=timeout) as response:
@@ -131,6 +138,7 @@ def rank(request: dict, transport=http) -> dict:
         "engine_version": ENGINE_VERSION,
     }
     deadline = time.monotonic() + TOTAL_TIMEOUT
+    classifier_selected = "classifier" in request
     def call(path, payload=None):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -140,14 +148,17 @@ def rank(request: dict, transport=http) -> dict:
         if time.monotonic() > deadline:
             raise Unavailable("semantic ranking deadline exceeded")
         return response
+    models = []
     try:
         models = call("/api/v0/models").get("data")
         if not isinstance(models, list):
+            models = []
             raise Unavailable("invalid model inventory")
     except (OSError, ValueError, urllib.error.URLError) as error:
         result["embedding"]["reason"] = str(error)[:256]
-        result["reranker"]["reason"] = str(error)[:256]
-        return result
+        if not classifier_selected:
+            result["reranker"]["reason"] = str(error)[:256]
+            return result
     try:
         model = next((m for m in models if isinstance(m, dict) and m.get("id") == EMBED_MODEL), None)
         if model is None or model.get("state") != "loaded":
@@ -166,6 +177,16 @@ def rank(request: dict, transport=http) -> dict:
         result["status"] = "PARTIAL"
     except (OSError, ValueError, urllib.error.URLError) as error:
         result["embedding"]["reason"] = str(error)[:256]
+    if classifier_selected:
+        result["reranker"] = classifier_rank(request["classifier"], query, candidates, deadline)
+    else:
+        token_rerank(result["reranker"], models, query, candidates, call)
+    available = [result["embedding"]["status"] == "AVAILABLE", result["reranker"]["status"] == "AVAILABLE"]
+    result["status"] = "AVAILABLE" if all(available) else "PARTIAL" if any(available) else "UNAVAILABLE"
+    return result
+
+
+def token_rerank(result: dict, models: list, query: str, candidates: list[dict], call) -> None:
     partial_scores = []
     try:
         reranker = next((m for m in models if isinstance(m, dict) and m.get("id") == RERANK_MODEL), None)
@@ -184,13 +205,83 @@ def rank(request: dict, transport=http) -> dict:
                                    "knowledge_version": candidate["knowledge_version"],
                                    "score": score, **evidence})
         partial_scores.sort(key=lambda r: (-r["score"], r["knowledge_id"]))
-        result["reranker"].update(status="AVAILABLE", verification="VERIFIED_RESPONSE",
-                                  rank=partial_scores, quantization=reranker.get("quantization", "UNVERIFIED"))
+        result.update(status="AVAILABLE", verification="VERIFIED_RESPONSE",
+                      rank=partial_scores, quantization=reranker.get("quantization", "UNVERIFIED"))
     except (OSError, ValueError, urllib.error.URLError) as error:
-        result["reranker"].update(reason=str(error)[:256], partial_scores=partial_scores)
-    available = [result["embedding"]["status"] == "AVAILABLE", result["reranker"]["status"] == "AVAILABLE"]
-    result["status"] = "AVAILABLE" if all(available) else "PARTIAL" if any(available) else "UNAVAILABLE"
+        result.update(reason=str(error)[:256], partial_scores=partial_scores)
+
+
+def classifier_rank(selection: object, query: str, candidates: list[dict], deadline: float) -> dict:
+    result = {"status": "UNAVAILABLE", "model": RERANK_MODEL, "model_version": "UNVERIFIED",
+              "protocol": CLASSIFIER_PROTOCOL, "rank": [], "verification": "UNVERIFIED"}
+    if isinstance(selection, dict) and set(selection) == {"unavailable"}:
+        reason = selection["unavailable"]
+        if isinstance(reason, str) and reason in {
+            "CLASSIFIER_NOT_REGISTERED", "CLASSIFIER_BUSY", "CLASSIFIER_PLATFORM_UNAVAILABLE",
+            "CLASSIFIER_RESOURCE_MISSING", "CLASSIFIER_RESOURCE_INVALID", "CLASSIFIER_RESOURCE_MISMATCH",
+            "CLASSIFIER_LOCK_INVALID", "CLASSIFIER_STARTUP_TIMEOUT", "CLASSIFIER_START_FAILED",
+            "CLASSIFIER_SESSION_UNAVAILABLE",
+        }:
+            result["reason"] = reason
+            return result
+    if not isinstance(selection, dict) or set(selection) != {"port", "token"}:
+        raise ValueError("invalid Core classifier selection")
+    port, token = selection["port"], selection["token"]
+    if (type(port) is not int or not 1 <= port <= 65535 or not isinstance(token, str)
+            or len(token) != 48 or not all(c in "0123456789abcdef" for c in token)):
+        raise ValueError("invalid Core classifier session")
+    result.update(model_version=CLASSIFIER_MODEL_SHA256, runtime_version=CLASSIFIER_RUNTIME)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        # A bound llama.cpp listener may still be loading its model. The health
+        # exchange contains no query or candidate. POST the classified batch once.
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise Unavailable("classifier readiness timeout")
+            try:
+                health = http("/health", timeout=min(1.0, remaining), base=base, token=token)
+                if health.get("status") != "ok":
+                    raise Unavailable("classifier not ready")
+                break
+            except urllib.error.HTTPError as error:
+                if error.code != 503:
+                    raise
+            time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise Unavailable("classifier request budget exhausted")
+        response = http("/v1/rerank", {"model": RERANK_MODEL, "query": query,
+                        "documents": [c["body"] for c in candidates], "top_n": len(candidates)},
+                        timeout=remaining, base=base, token=token)
+        result.update(status="AVAILABLE", verification="VERIFIED_RESPONSE",
+                      rank=classifier_rows(response, candidates))
+    except (OSError, ValueError, urllib.error.URLError):
+        # Never copy endpoint URLs, credentials, or provider-supplied error text.
+        result["reason"] = "CLASSIFIER_RESPONSE_UNAVAILABLE"
     return result
+
+
+def classifier_rows(response: dict, candidates: list[dict]) -> list[dict]:
+    rows = response.get("results")
+    if response.get("model") != RERANK_MODEL or not isinstance(rows, list) or len(rows) != len(candidates):
+        raise Unavailable("invalid classifier response identity or row count")
+    normalized = []
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise Unavailable("invalid classifier result")
+        index, score = row.get("index"), row.get("relevance_score")
+        if type(index) is not int or not 0 <= index < len(candidates) or index in seen:
+            raise Unavailable("invalid classifier index")
+        if type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 1:
+            raise Unavailable("invalid classifier probability")
+        seen.add(index)
+        candidate = candidates[index]
+        normalized.append({"knowledge_id": candidate["knowledge_id"],
+                           "knowledge_version": candidate["knowledge_version"], "score": score,
+                           "score_kind": CLASSIFIER_PROTOCOL})
+    return sorted(normalized, key=lambda row: (-row["score"], row["knowledge_id"]))
 
 
 def rerank_score(response: dict) -> tuple[float, dict]:

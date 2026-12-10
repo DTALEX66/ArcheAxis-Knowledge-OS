@@ -46,4 +46,22 @@ describe("read-only question turn status transport", () => {
     invoke.mockResolvedValueOnce({ status: 200, body: { ...receipt, current_invocation: { worker_invoked: false, model_invoked: true } } });
     await expect(coreCommand("learning_deeptutor_question_turn_status", { body })).rejects.toMatchObject({ status: 502, code: "incompatible" });
   });
+  it("confirms disabled generation only for the exact request and with no invocation", async () => {
+    const refusal = {code:"DEEPTUTOR_QUESTION_TURN",reason:"question_turn_capability_disabled",
+      request_id:body.create_request_id,retryable:false,prior_execution:"NOT_ADMITTED",
+      current_invocation:{worker_invoked:false,model_invoked:false}};
+    const invoke=vi.fn().mockResolvedValueOnce({status:409,body:refusal});
+    window.__TAURI__={core:{invoke}};
+    await expect(coreCommand("learning_deeptutor_question_turn",{body})).rejects.toMatchObject({
+      status:409,deeptutorReason:"question_turn_capability_disabled",
+    });
+    for (const changed of [{request_id:"another_turn"},{prior_execution:"UNVERIFIED"},
+      {current_invocation:{worker_invoked:false,model_invoked:true}}]) {
+      invoke.mockResolvedValueOnce({status:409,body:{...refusal,...changed}});
+      const error=await coreCommand("learning_deeptutor_question_turn",{body}).catch(value=>value);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).deeptutorReason).toBeUndefined();
+    }
+  });
+
 });

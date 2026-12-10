@@ -23,11 +23,11 @@ def donors(tmp_path, monkeypatch):
     python.mkdir()
     vc.mkdir()
     old, cohort = {}, {}
-    for name in ('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll'):
+    for name in (*stager.APP_LOCAL_VC_RUNTIME, 'msvcp140.dll', 'msvcp140_1.dll'):
         payload = ('SYNTHETIC new ' + name).encode()
         (vc / name).write_bytes(payload)
         cohort[name] = row(payload, 'new')
-        if name != 'msvcp140.dll':
+        if name in stager.APP_LOCAL_VC_RUNTIME:
             prior = ('SYNTHETIC old ' + name).encode()
             (python / name).write_bytes(prior)
             old[name] = (row(prior, 'old'), row(payload, 'new'))
@@ -46,12 +46,13 @@ def test_explicit_cohort_replaces_only_owned_python_vc_and_records_locations(tmp
     receipt = stager.stage_app_local_vc_runtime(python, output, vc)
     for name in cohort:
         assert (output / 'runtime' / name).read_bytes() == donor_before[name]
-    assert not (output / 'msvcp140.dll').exists() and not (output / 'core/msvcp140.dll').exists()
+    for name in ('msvcp140.dll', 'msvcp140_1.dll'):
+        assert not (output / name).exists() and not (output / 'core' / name).exists()
+        assert receipt['members'][name]['install_locations'] == ['runtime/']
     for name in stager.APP_LOCAL_VC_RUNTIME:
         assert (output / name).read_bytes() == (output / 'core' / name).read_bytes() == donor_before[name]
     assert receipt['source'] == 'explicit VC runtime'
     assert receipt['original_python_members']['vcruntime140.dll']['version'] == 'old'
-    assert receipt['members']['msvcp140.dll']['install_locations'] == ['runtime/']
     assert {p.name: p.read_bytes() for p in python.iterdir()} == before
     assert {p.name: p.read_bytes() for p in vc.iterdir()} == donor_before
 
@@ -72,7 +73,7 @@ def test_absent_explicit_donor_requires_complete_cohort_before_output(tmp_path, 
 @pytest.mark.parametrize('bad', ['missing','unknown','mixed','hardlink'])
 def test_incomplete_unknown_mixed_or_linked_cohort_refuses(tmp_path, donors, bad):
     python, vc, cohort = donors
-    member = vc / 'msvcp140.dll'
+    member = vc / 'msvcp140_1.dll'
     if bad == 'missing':
         member.unlink()
     elif bad == 'unknown':

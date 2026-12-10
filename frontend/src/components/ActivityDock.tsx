@@ -8,6 +8,7 @@ import {
   type ActivityItemDto,
 } from "../api/workspace";
 import type { InspectionTarget } from "./Inspector";
+import { AaosIcon } from "./AaosIcon";
 import { stateLabel, userErrorMessage } from "../presentation/labels";
 import { coreCommand } from "../api/core";
 import type { SourceDto, SourceJobDto, SourceJobsDto } from "../api/generated/core-contract";
@@ -57,8 +58,8 @@ function CanonicalActivityDock({ onInspect, commandPaletteOpen = false }: DockPr
     return () => { alive = false; window.removeEventListener("archeaxis-job-changed", changed); };
   }, [refresh]);
   return <footer id="activity-dock" className="activity-dock" aria-label="活动坞">
-    <div className="activity-dock-summary"><span className="activity-dock-indicator" aria-hidden="true" /><span className="activity-dock-item">{message}</span>{message !== "就绪" || expanded ? <button type="button" onClick={() => setRefresh(value => value + 1)}>刷新任务</button> : null}<button type="button" aria-label={expanded ? "折叠活动坞" : "展开活动坞"} aria-expanded={expanded} title="展开/收起处理记录（Ctrl+Alt+J）" aria-keyshortcuts="Control+Alt+J" onClick={toggle}>{expanded ? "⌄" : "⌃"}</button></div>
-    {expanded ? <div className="activity-dock-body">{jobs.map(job => <span className="activity-dock-item" key={job.job_id}>{job.name} · {stateLabel(job.state)} <button type="button" onClick={() => onInspect?.({ title: job.name, source: "Rust Core 任务记录", lifecycle: stateLabel(job.state), updatedAt: job.completed_at ?? job.created_at, detail: `任务 ${job.job_id}；尝试 ${job.attempt ?? "尚未执行"}${job.error ? "；存在处理错误，请在资料页面查看错误与重试" : ""}` })}>查看活动详情</button></span>)}<span className="activity-dock-item">处理成功不等同识别核验或专业依据已确认。</span></div> : null}
+    <div className="activity-dock-summary"><span className="activity-dock-indicator" aria-hidden="true" /><span className="activity-dock-item">{message}</span>{message !== "就绪" || expanded ? <button type="button" onClick={() => setRefresh(value => value + 1)}>刷新任务</button> : null}<button type="button" aria-label={expanded ? "折叠活动坞" : "展开活动坞"} aria-expanded={expanded} title="展开/收起处理记录（Ctrl+Alt+J）" aria-keyshortcuts="Control+Alt+J" onClick={toggle}><AaosIcon name={expanded ? "Expand" : "Collapse"} size={16} /></button></div>
+    {expanded ? <div className="activity-dock-body">{jobs.map(job => <span className="activity-dock-item" key={job.job_id}>{job.name} · {stateLabel(job.state)} <button type="button" onClick={() => onInspect?.({ title: job.name, source: "Rust Core 任务记录", lifecycle: stateLabel(job.state), updatedAt: job.completed_at ?? job.created_at, detail: `尝试 ${job.attempt ?? "尚未执行"}${job.error ? "；存在处理错误，请在资料页面查看错误与重试" : ""}` })}>查看活动详情</button></span>)}<span className="activity-dock-item">处理成功不等同识别核验或专业依据已确认。</span></div> : null}
   </footer>;
 }
 
@@ -135,7 +136,7 @@ function LegacyActivityDock({ onInspect, commandPaletteOpen = false }: DockProps
         <span className="activity-dock-indicator" aria-hidden="true" />
         <span className="activity-dock-item">{summary}</span>
         <span className="activity-dock-item">{delivery}</span>
-        <button type="button" aria-label={expanded ? "折叠活动坞" : "展开活动坞"} aria-expanded={expanded} title="展开/收起处理记录（Ctrl+Alt+J）" aria-keyshortcuts="Control+Alt+J" onClick={toggle}>{expanded ? "⌄" : "⌃"}</button>
+        <button type="button" aria-label={expanded ? "折叠活动坞" : "展开活动坞"} aria-expanded={expanded} title="展开/收起处理记录（Ctrl+Alt+J）" aria-keyshortcuts="Control+Alt+J" onClick={toggle}><AaosIcon name={expanded ? "Expand" : "Collapse"} size={16} /></button>
       </div>
       {expanded ? <div className="activity-dock-body">
         {items.slice(0, 3).map((item) => <span className="activity-dock-item" key={item.public_ref}>{item.label} · {stateLabel(item.state)} <button type="button" onClick={() => void inspect(item)}>查看活动详情</button></span>)}

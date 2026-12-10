@@ -172,6 +172,8 @@ class _Extractor(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.title = ""
         self.links: list[dict] = []
+        self._active_link: dict[str, str] | None = None
+        self._link_text: list[str] = []
         self.blocks: list[dict] = []
         self._skip_depth = 0
         self._text_parts: list[str] = []
@@ -181,14 +183,22 @@ class _Extractor(HTMLParser):
         attr_map = dict(attrs)
         if tag in _SKIP_TAGS:
             self._skip_depth += 1
-        if tag == "a" and self._skip_depth == 0 and attr_map.get("href"):
-            self.links.append({"href": attr_map["href"], "text": ""})
+        if tag == "a" and self._skip_depth == 0:
+            # HTML closes an open link when a new anchor starts. An anchor
+            # without an href also ends that capture.
+            self._finish_link()
+            if href := attr_map.get("href"):
+                self._active_link = {"href": href, "text": ""}
+        if tag == "br" and self._skip_depth == 0 and self._active_link is not None:
+            self._link_text.append(" ")
         if tag == "title" and self._skip_depth == 0:
             self._in_title = True
         if tag in _BLOCK_TAGS and self._skip_depth == 0:
             self._flush_block()
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._skip_depth == 0:
+            self._finish_link()
         if tag in _SKIP_TAGS and self._skip_depth > 0:
             self._skip_depth -= 1
         if tag == "title":
@@ -203,13 +213,22 @@ class _Extractor(HTMLParser):
             self.title += data
             return
         self._text_parts.append(data)
-        if self.links and not self.links[-1]["text"]:
-            self.links[-1]["text"] = data.strip()[:200]
+        if self._active_link is not None:
+            self._link_text.append(data)
+
+    def _finish_link(self) -> None:
+        if self._active_link is not None:
+            label = " ".join("".join(self._link_text).split())
+            self._active_link["text"] = label[:200]
+            self.links.append(self._active_link)
+            self._active_link = None
+            self._link_text.clear()
 
     def close(self) -> None:
         # A fragment made only of inline tags (`<b>hi</b>`) never crosses a block boundary, so
         # its text would otherwise be dropped and the document would project as empty.
         super().close()
+        self._finish_link()
         if self._skip_depth == 0:
             self._flush_block()
 
@@ -422,6 +441,7 @@ def extract(path: str, *, media_type: str | None = None) -> dict:
             "engine": ENGINE,
             "engine_version": ENGINE_VERSION,
             "params": {"encoding": encoding, "skip_tags": sorted(_SKIP_TAGS),
+                       "link_labels": "anchor-text/v1",
                        "extraction": extraction, "source_sha256": hashlib.sha256(raw).hexdigest(),
                        **({"mhtml": mhtml} if mhtml else {})},
             "losses": [mhtml_loss] if mhtml else [],

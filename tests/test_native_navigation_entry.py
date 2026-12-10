@@ -489,6 +489,27 @@ def test_rendered_page_helper_uses_current_native_menu_navigation_and_rejects_mi
         navigate(ui, lambda source: evaluate(source, shell('')), lambda source: None, '03', accept)
 
 
+def test_rendered_page_helper_recognizes_fusion_rail_and_current_page():
+    navigate = harness_helper('navigate_rendered_product_page')
+    actions = []
+
+    class UI:
+        def page(self, page, confirm_navigation=False):
+            actions.append((page, confirm_navigation))
+
+    ui = UI()
+    accept = lambda: None
+    markup = '''<div class="app-shell fusion-workspace" data-fusion-workspace="true" data-cabin-page="05">
+      <nav class="fusion-rail" aria-label="工作区入口"><button data-page-id="05">研究</button></nav>
+      <main><div class="sr-only" data-current-page-id="05">研究</div></main>
+    </div>'''
+    observe = lambda source: evaluate(source, markup)
+    navigate(ui, observe, lambda _: None, '05', accept)
+    assert actions == []
+    navigate(ui, observe, lambda _: None, '07', accept)
+    assert actions == [('07', True)] and ui.accept_navigation_alert is accept
+
+
 @pytest.mark.parametrize('race', ['old_read_new_ack', 'commit_before_ack'])
 def test_recovery_sampling_retries_only_reads_across_ack_races(race):
     """Actual helper; deterministic synthetic commit/ACK interleavings, no Host."""

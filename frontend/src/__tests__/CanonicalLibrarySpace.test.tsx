@@ -9,6 +9,9 @@ import { assertCoreDto } from "../api/generated/core-contract";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { SpaceView } from "../spaces/SpaceView";
 import { ApiError } from "../api/client";
+import { CoreWorkingStateSession, type WorkingRead, type WorkingState } from "../presentation/coreWorkingState";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
+import { JOURNEY_NAMESPACE, JOURNEY_SCHEMA } from "../presentation/deepTutorJourney";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
@@ -37,6 +40,72 @@ describe("canonical content sample", () => {
     expect(screen.getByRole("button",{name:"整理此来源为知识候选"})).toBeEnabled();
     expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="job_enqueue")).toBe(false);
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-layout");
+  });
+  it("seeks to the persisted video tail and actual frame from the ordinary reader without playing or creating an anchor", async () => {
+    const videoSource = { ...source, original_name: "fixed-colors-with-speech.mp4" };
+    const tail = { start_ms: 8560, end_ms: 11760, text: "The blue circle contains seven notes." };
+    const job = { job_id: "saved-video", kind: "video", input_ref: videoSource.source_id, state: "succeeded", attempt: 1 };
+    const outputs: Record<string, string> = {
+      text: tail.text,
+      document_structure: "[]",
+      loss_report: JSON.stringify({ params: {
+        asr: { params: { cue_duration_tolerance_ms: 400 } },
+        worker_output: { duration_ms: 11735, cues: [tail], visual_results: [{
+          state: "succeeded", source_sha256: hash, frame_sha256: "c".repeat(64),
+          timing_precision: "container_pts", actual_pts_ms: 4000, sampling_seek_requested_ms: 3911,
+          description: "A blue circle.",
+        }] },
+      } }),
+    };
+    const previous = bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async (op: string, payload: Record<string, unknown>) => {
+      switch (op) {
+        case "sources_list": return { sources: [videoSource] };
+        case "documents_list": return { documents: [] };
+        case "source_original": return { ...await previous(op, payload), name: videoSource.original_name, media_type: "video/mp4" };
+        case "source_jobs": return { source_id: videoSource.source_id, jobs: [job] };
+        case "jobs_get": return { ...job, request_id: "saved-video-request" };
+        case "job_output": {
+          const kind = String(payload.kind);
+          const content = outputs[kind];
+          return { content, metadata: { kind, sha256: createHash("sha256").update(content).digest("hex"), byte_length: Buffer.byteLength(content) } };
+        }
+        case "job_quality": return { job_id: job.job_id };
+        case "source_job_transform": return { source_id: videoSource.source_id, job_id: job.job_id, transform_id: 1, raw_sha256: hash, content: tail.text };
+        case "capabilities_list": return {};
+        default: return previous(op, payload);
+      }
+    });
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:fixed-video-fixture",
+      revokeObjectURL: vi.fn(),
+    }));
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const view = render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{ source_id: videoSource.source_id, source_revision: hash, sha256: hash }}/>);
+    try {
+      const video = await screen.findByLabelText<HTMLVideoElement>("视频原件");
+      Object.defineProperties(video, { readyState: { value: 1 }, duration: { value: 11.735 } });
+      fireEvent.loadedMetadata(video);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "整理此来源为知识候选" }));
+      const row = within(await screen.findByRole("row", { name: /8\.560–11\.760/ }));
+      expect(row.getByText(tail.text)).toBeInTheDocument();
+      expect(row.getByText("结束时间超出媒体时长，无法建立固定时间引用。")).toBeInTheDocument();
+      expect(row.queryByRole("button", { name: "引用时间段" })).not.toBeInTheDocument();
+      expect(video.currentTime).toBe(0);
+      await user.click(row.getByRole("button", { name: "定位到媒体时间" }));
+      expect(video.currentTime).toBeCloseTo(8.56, 3);
+      await user.click(screen.getByRole("button", { name: "定位到第 1 帧" }));
+      expect(video.currentTime).toBeCloseTo(4, 3);
+      expect(video.paused).toBe(true);
+      expect(play).not.toHaveBeenCalled();
+      expect(bridge.call.mock.calls.some(([op]) => op === "anchor_create")).toBe(false);
+      expect(bridge.call.mock.calls.some(([op]) => op === "job_enqueue" || op === "job_execute")).toBe(false);
+    } finally {
+      view.unmount();
+      play.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
   it("SIMULATED: an empty reader opens the actual import action without changing the URL directly", async () => {
     const previous=bridge.call.getMockImplementation()!,onImport=vi.fn();
@@ -95,6 +164,38 @@ describe("canonical content sample", () => {
         default: throw new Error(operation);
       }
     });
+  });
+  it("leaves DeepTutor scratch with its owning journal instead of retaining a reader draft after acknowledgement",async()=>{
+    const journeyId=`doc_req_${"b".repeat(64)}`;
+    const scratch:WorkingState["drafts"]={ [journeyId]:{base_version:7,editor_json:{type:"doc",content:[],attrs:{[JOURNEY_NAMESPACE]:{schema:JOURNEY_SCHEMA}}}} };
+    let server:WorkingRead={schema:"archeaxis.ui-working-state/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:1,
+      state:{drafts:scratch,opened_documents:[],active_document:null,page_id:null,pending_original:null},draft_digests:{[journeyId]:hash},
+      pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
+    const session=new CoreWorkingStateSession({read:async()=>structuredClone(server),write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
+    const dirty=vi.fn();
+    await session.load();
+    vi.stubGlobal("__TAURI__",{core:{invoke:vi.fn()}});
+    const reader=render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="reader" onDirtyChange={dirty}/></CoreWorkingStateProvider>);
+    try {
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      expect(session.getSnapshot().state.drafts[journeyId]).toEqual(scratch[journeyId]);
+      async function loadDrafts(drafts:WorkingState["drafts"]){
+        server={...server,state_revision:server.state_revision+1,state:{...server.state,drafts},
+          draft_digests:Object.fromEntries(Object.keys(drafts).map(id=>[id,hash]))};
+        await act(async()=>{await session.load();});
+      }
+      await loadDrafts({});
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      await loadDrafts(scratch);
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      await loadDrafts({});
+      expect(dirty).toHaveBeenLastCalledWith(false);
+      act(()=>session.rememberDraft(doc.document_id,{...doc.editor_json,type:"doc"},doc.version));
+      expect(dirty).toHaveBeenLastCalledWith(true);
+    } finally {
+      reader.unmount();
+      vi.unstubAllGlobals();
+    }
   });
   it("SIMULATED: an opened reader exposes separate keyboard focus regions without changing the saved document",async()=>{
     render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={doc.document_id}/>);
@@ -259,12 +360,12 @@ describe("canonical content sample", () => {
     expect(secondTab).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("textbox", { name: "文档草稿" })).toHaveTextContent("第二份未保存正文");
     expect(bridge.call.mock.calls.filter(([operation]) => operation === "document_get")).toHaveLength(4);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await user.click(within(tabs).getByRole("button", { name: "关闭文档标签 第二份笔记" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("关闭标签将丢弃仅保存在内存中的草稿"));
-    expect(within(tabs).queryByRole("tab", { name: /第二份笔记/ })).not.toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText(/关闭标签将丢弃仅保存在内存中的草稿/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "关闭标签" }));
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /第二份笔记/ })).not.toBeInTheDocument());
     expect(records.get("doc_other")?.text_projection).toBe("第二份正文");
-    confirm.mockRestore();
   });
   it("SIMULATED: shows an identity-bound original and derived draft side by side with separate hashes", async () => {
     render(<CanonicalLibrarySpace />);

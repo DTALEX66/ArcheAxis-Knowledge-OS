@@ -127,12 +127,22 @@ fn python_route(relative: &str) -> PathBuf {
 }
 
 async fn call(router: &Router, actor: &str, body: &Value) -> (StatusCode, Value) {
+    request_json(router, "POST", ROUTE, actor, body).await
+}
+
+async fn request_json(
+    router: &Router,
+    method: &str,
+    route: &str,
+    actor: &str,
+    body: &Value,
+) -> (StatusCode, Value) {
     let response = router
         .clone()
         .oneshot(
             Request::builder()
-                .method("POST")
-                .uri(ROUTE)
+                .method(method)
+                .uri(route)
                 .header("content-type", "application/json")
                 .header("x-archeaxis-actor", actor)
                 .body(Body::from(body.to_string()))
@@ -358,7 +368,7 @@ async fn a_local_model_produces_one_candidate_and_every_failure_stays_named() {
         &dir.path().join("staging"),
         &python,
         &text_worker,
-        &[(MODEL_CAPABILITY, model_worker)],
+        &[(MODEL_CAPABILITY, model_worker.clone())],
     )
     .await
     .unwrap();
@@ -368,4 +378,97 @@ async fn a_local_model_produces_one_candidate_and_every_failure_stays_named() {
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{missing}");
     assert_eq!(missing["reason"], "question_turn_worker_unavailable");
     assert_eq!(document_count(&unregistered).await, 3);
+    drop(router);
+    drop(unregistered);
+
+    // Registration is visible to the management API but never as a generic job route.
+    const QUESTION: &str = "deeptutor.question.turn";
+    const CAPABILITY: &str = "/api/v1/capabilities/deeptutor.question.turn";
+    const TOGGLE: &str = "/api/v1/capabilities/deeptutor.question.turn/enabled";
+    let extra = [
+        (IMPORT_CAPABILITY, practice_worker.clone()),
+        (
+            QUESTION,
+            practice_worker.with_file_name("question_turn_worker.py"),
+        ),
+        (MODEL_CAPABILITY, model_worker),
+    ];
+    let managed = Executor::open_routes(
+        &path,
+        &dir.path().join("staging"),
+        &python,
+        &text_worker,
+        &extra,
+    )
+    .await
+    .unwrap();
+    assert!(
+        managed
+            .registered_routes()
+            .iter()
+            .all(|(name, _, _)| *name != QUESTION)
+    );
+    let router = archeaxis_api::runtime::router(managed.clone());
+    let (status, row) = request_json(&router, "GET", CAPABILITY, "human", &Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{row}");
+    assert_eq!(
+        row["capability"]["provider"]["execution_protocol"],
+        "private-one-shot"
+    );
+    assert_eq!(row["capability"]["enabled"], true);
+    let baseline = *calls.lock().unwrap();
+    let (status, row) =
+        request_json(&router, "PUT", TOGGLE, "human", &json!({"enabled":false})).await;
+    assert_eq!(status, StatusCode::OK, "{row}");
+    assert_eq!(row["capability"]["enabled"], false);
+    let denied = request_body(&material, "turn_blocked_then_enabled");
+    let (status, refused) = call(&router, "human", &denied).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{refused}");
+    assert_eq!(refused["reason"], "question_turn_capability_disabled");
+    assert_eq!(refused["request_id"], denied["create_request_id"]);
+    assert_eq!(refused["prior_execution"], "NOT_ADMITTED");
+    assert_eq!(
+        refused["current_invocation"],
+        json!({"worker_invoked":false,"model_invoked":false})
+    );
+    let (status, receipt) = call(&router, "human", &body).await;
+    assert_eq!(status, StatusCode::OK, "{receipt}");
+    assert_eq!(receipt["document"], first["document"]);
+    assert_eq!(receipt["worker_invoked"], false);
+    assert_eq!(*calls.lock().unwrap(), baseline);
+    assert_eq!(document_count(&managed).await, 3);
+    drop(router);
+    drop(managed);
+
+    let cold = Executor::open_routes(
+        &path,
+        &dir.path().join("staging"),
+        &python,
+        &text_worker,
+        &extra,
+    )
+    .await
+    .unwrap();
+    let router = archeaxis_api::runtime::router(cold.clone());
+    let (status, row) = request_json(&router, "GET", CAPABILITY, "human", &Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{row}");
+    assert_eq!(row["capability"]["enabled"], false);
+    assert_eq!(
+        call(&router, "human", &denied).await,
+        (StatusCode::CONFLICT, refused)
+    );
+    assert_eq!(*calls.lock().unwrap(), baseline);
+    let (status, row) =
+        request_json(&router, "PUT", TOGGLE, "human", &json!({"enabled":true})).await;
+    assert_eq!(status, StatusCode::OK, "{row}");
+    assert_eq!(row["capability"]["enabled"], true);
+    *stub.lock().unwrap() = StubState {
+        status: 200,
+        content: model_content(),
+    };
+    let (status, generated) = call(&router, "human", &denied).await;
+    assert_eq!(status, StatusCode::CREATED, "{generated}");
+    assert_eq!(generated["worker_invoked"], true);
+    assert_eq!(*calls.lock().unwrap(), baseline + 1);
+    assert_eq!(document_count(&cold).await, 4);
 }

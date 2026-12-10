@@ -75,6 +75,32 @@ def _facts(tmp_path: Path, text: str, media_type: str, suffix: str) -> tuple[dic
     return result, result["loss_receipt"]["params"]["format"]
 
 
+@pytest.mark.parametrize("jsonl", [False, True], ids=["json", "jsonl"])
+def test_typed_json_locations_keep_the_source_number_spelling(tmp_path, jsonl):
+    first = '{"rate":1.20e-2,"flag":false,"note":"12","count":-0}'
+    second = '{"rate":0.0120,"flag":null,"ready":true}'
+    if jsonl:
+        body = first + "\n\n" + second + "\n"
+        result, facts = _facts(tmp_path, body, "application/x-ndjson", ".jsonl")
+    else:
+        body = "[" + first + "," + second + "]"
+        result, facts = _facts(tmp_path, body, "application/json", ".json")
+    assert result["text"] == body
+    rows = facts["locations"]
+    assert [row.get("record") for row in rows] == ([1]*4 + [2]*3 if jsonl else [None]*7)
+    expected = [("rate", 0.012, "1.20e-2"), ("flag", False, "false"), ("note", "12", None),
+                ("count", 0, "-0"), ("rate", 0.012, "0.0120"), ("flag", None, "null"),
+                ("ready", True, "true")]
+    for index, (row, (field, value, token)) in enumerate(zip(rows, expected, strict=True)):
+        prefix = "" if jsonl else ("/0" if index < 4 else "/1")
+        assert row["path"] == prefix + "/" + field
+        assert type(row["value"]) is type(value) and row["value"] == value
+        if token is None:
+            assert "source_lexeme" not in row
+        else:
+            assert row["source_lexeme"] == token
+
+
 def test_the_projection_contract_is_unchanged_for_every_format(tmp_path):
     for media, suffix, body in [
         ("text/plain", ".txt", "just text\nsecond line\n"),

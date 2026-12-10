@@ -1,6 +1,7 @@
 import {MaterialQuestionPanel} from "../components/MaterialQuestionPanel";
 import {DeepTutorLearningPanel} from "../components/DeepTutorLearningPanel";
 import {ConversationPanel} from "../components/ConversationPanel";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
@@ -10,10 +11,11 @@ import { documentRequestIdentity } from "../presentation/documentRequestIdentity
 import { DocumentJournalError } from "../presentation/documentSaveStage";
 import { confirmedImport } from "../presentation/importReceipt";
 import { sameValue, sha256 } from "../presentation/exchangeProof";
-import { assertCanvasBudget, assertCanvasOriginalSize, confirmCanvasDocument, isCanvasEditor, isCanvasSource, mappedCanvasTexts, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport } from "../presentation/canvasDocument";
+import { JOURNEY_NAMESPACE, JOURNEY_SCHEMA } from "../presentation/deepTutorJourney";
+import { assertCanvasBudget, assertCanvasOriginalSize, confirmCanvasDocument, isCanvasEditor, isCanvasSource, mappedCanvasTexts, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport, withCanvasEdgeEndpoints, withCanvasNodeGeometry, withCanvasNodeInFront, type CanvasSource } from "../presentation/canvasDocument";
 import { preserveBlockIdentities } from "../presentation/blockIdentity";
 import { CanvasDocumentPanel } from "../components/CanvasDocumentPanel";
-import { lazy, Suspense, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
@@ -21,7 +23,9 @@ import {TagNavigation,SavedDocumentMetadata,matchesTag} from "../components/Docu
 import { DocumentEmbeds } from "../components/DocumentEmbeds";
 import { DocumentBacklinks } from "../components/DocumentBacklinks";
 import { CollectionPanel } from "../components/CollectionPanel";
+import { ObsidianBasesReading } from "../components/ObsidianBasesReading";
 import { DocumentSnapshot } from "../components/DocumentSnapshot";
+import { PortableDocumentExchange } from "../components/PortableDocumentExchange";
 import type { SourceDto, DocumentDto, DocumentSummaryDto, DocumentsListDto, OriginalDto, AnchorDto, DocumentExportDto, RevisionBasisDto } from "../api/generated/core-contract";
 import { Section } from "../components/RealData";
 import { MediaReader } from "../components/MediaReader";
@@ -54,11 +58,23 @@ const DocumentEditor = lazy(() => import("../components/DocumentEditor").then(mo
 
 import type { SourceJourneyTarget, CandidateJourneyTarget } from "../presentation/sourceJourney";
 
-export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,purpose,onOpenDocument,onOpenImport,onKnowledge,initialDocumentId,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference}:{activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string)=>void;onOpenImport?:()=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void}) {
+function libraryDraftEntries(drafts:Record<string,WorkingDraft> = {}) {
+  // DeepTutor and the global working state protect the journal; the reader owns ordinary document drafts.
+  return Object.entries(drafts).filter(([,draft])=>{
+    const journal:unknown=draft.editor_json.attrs?.[JOURNEY_NAMESPACE];
+    return !(journal && typeof journal==="object" && !Array.isArray(journal) && "schema" in journal && journal.schema===JOURNEY_SCHEMA);
+  });
+}
+
+export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,purpose,onOpenDocument,onOpenImport,onKnowledge,initialDocumentId,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger}:{activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string)=>void;onOpenImport?:()=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}}) {
   const workingContext=useOptionalCoreWorkingState();
+  const closeTabConfirm=useAaosConfirm();
   // Core working-state persistence belongs to the verified formal desktop host.
   // Browser presentation fixtures do not obtain a native persistence receipt.
   const working=window.__TAURI__?.core?.invoke?workingContext:null;
+  const canvasDraftReady=working?.status==="ready"&&!working.server?.recovery_requires_confirmation;
+  const canvasEditBlocked = working && (!working.server || working.server.recovery_requires_confirmation
+    || ["loading", "blocked", "recovery"].includes(working.status));
   const workingNow=useRef(working);workingNow.current=working;
   const savedJournalPending=useRef(new Map<string,{sent:WorkingDraft;version:number}>());
   const [documentSearch,setDocumentSearch] = useState("");
@@ -81,7 +97,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const libraryMounted = useRef(true);
   const listGeneration = useRef(0), listRefreshInFlight = useRef(false);
   const [listSnapshot,setListSnapshot] = useState(0);
-  const sourceTargetKey=initialSourceTarget?JSON.stringify([initialSourceTarget.source_id,initialSourceTarget.source_revision,initialSourceTarget.sha256,initialSourceTarget.folder_member]):null;
+  const sourceTargetKey=initialSourceTarget?JSON.stringify([initialSourceTarget.source_id,initialSourceTarget.source_revision,initialSourceTarget.sha256,initialSourceTarget.folder_member,initialSourceTarget.research_origin]):null;
   const sourceTargetAttempt=useRef<{key:string|null;navigation:number;editing:number;pending:boolean;consumed:boolean}|null>(null);
   const listHasSnapshot=useRef(false);
   const [refreshingLists,setRefreshingLists] = useState(true);
@@ -102,10 +118,10 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const [learningPanelMounted,setLearningPanelMounted] = useState(false);
   const documentLease=useDocumentWriteLease(document?.document_id);
   const dirtyOwner=useDraftOwner("library");
-  const [documentDrafts, setDocumentDrafts] = useState<Record<string, {content:JSONContent;baseVersion:number}>>(()=>Object.fromEntries(Object.entries(working?.state.drafts??{}).map(([id,draft])=>[id,{content:structuredClone(draft.editor_json),baseVersion:draft.base_version}])));
+  const [documentDrafts, setDocumentDrafts] = useState<Record<string, {content:JSONContent;baseVersion:number}>>(()=>Object.fromEntries(libraryDraftEntries(working?.state.drafts).map(([id,draft])=>[id,{content:structuredClone(draft.editor_json),baseVersion:draft.base_version}])));
   const documentDraftsRef = useRef(documentDrafts);
   documentDraftsRef.current = documentDrafts;
-  const dirtyDocumentIds = useRef(new Set<string>(Object.keys(working?.state.drafts??{})));
+  const dirtyDocumentIds = useRef(new Set(Object.keys(documentDrafts)));
   const [xiaoqiOpen, setXiaoqiOpen] = useState(false);
   // const [xiaoqiState, setXiaoqiState] = useState<XiaoqiState>('idle');
   const noteAttempt=useRef<OriginalNoteAttempt|null>(null);
@@ -126,6 +142,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const currentDocument = useRef(document);
   currentDocument.current = document;
   const [editorEpoch, setEditorEpoch] = useState(0);
+  const [savingCanvasEdit, setSavingCanvasEdit] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState(false);
   const [failureReason, setFailureReason] = useState<string | null>(null);
@@ -194,7 +211,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     let alive=true;
     const pending=working.state.pending_original;
     if(pending&&!noteAttempt.current){setNoteUncertain(true);void documentRequestIdentity(pending.create_request_id).then(id=>{if(alive&&!noteAttempt.current){noteAttempt.current={id,body:structuredClone(pending)};publishDirtyState();}});}
-    for(const [id,draft] of Object.entries(working.state.drafts)) {
+    for(const [id,draft] of libraryDraftEntries(working.state.drafts)) {
       dirtyDocumentIds.current.add(id);
       if(!documentDraftsRef.current[id]) {
         const next={...documentDraftsRef.current,[id]:{content:structuredClone(draft.editor_json),baseVersion:draft.base_version}};
@@ -495,7 +512,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     // lost ACK must never regenerate the request or substitute a newer source.
     if(!noteAttempt.current) {
       if(isCanvasSource(source)) {
-        if(!working||working.status!=="ready"||working.server?.recovery_requires_confirmation){setFailure(true);setMessage("请先核对工作区，画布原件仍可只读查看。");return;}
+        if(!working||!canvasDraftReady){setFailure(true);setMessage("请先核对工作区，画布原件仍可只读查看。");return;}
         const navigation=generation.current,editing=editGeneration.current;
         try {
           const attempt=await prepareCanvasDocument(source,original,bytes);
@@ -518,7 +535,34 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   async function save(content: JSONContent, expectedVersion: number) {
     return documentLease.write(()=>saveDraft(content,expectedVersion));
   }
-  async function saveDraft(content: JSONContent, expectedVersion: number) {
+  async function saveCanvasEdit(edit: (source: SourceDto, target: DocumentDto) => JSONContent) {
+    if (!document || !documentSource || writeInFlight.current) throw new Error("请等待当前文档操作完成。");
+    if (canvasEditBlocked) throw new Error("请先核对工作区草稿状态。");
+    const target = document;
+    const editor = edit(documentSource, target);
+    if (sameValue(editor, target.editor_json)) return;
+    const pending = working?.session.getSnapshot().state.drafts[target.document_id];
+    const local = documentDraftsRef.current[target.document_id];
+    const differentDraft = pending && (pending.base_version !== target.version || !sameValue(pending.editor_json, editor))
+      || local && (local.baseVersion !== target.version || !sameValue(local.content, editor));
+    if (differentDraft || (dirtyDocumentIds.current.has(target.document_id) && !pending && !local)) {
+      throw new Error("请先保存或核对现有文档草稿，再修改画布。");
+    }
+    await singleWrite(async () => {
+      setSavingCanvasEdit(true);
+      try {
+        const result = await documentLease.write(() => saveDraft(editor, target.version, true));
+        if (currentDocument.current?.document_id !== target.document_id) return;
+        setEditorEpoch(value => value + 1);
+        setExportProof(null);
+        if (result.workingStateConfirmed) {
+          setMessage(`画布已保存为版本 ${result.version}。`);
+          setFailure(false);
+        }
+      } finally { setSavingCanvasEdit(false); }
+    });
+  }
+  async function saveDraft(content: JSONContent, expectedVersion: number, canvasEdit = false) {
     if (!document) throw new Error("document not loaded");
     // The editor keeps only schema-declared attributes, so a rewritten body
     // arrives without block or canvas node IDs. Carry the previous version's
@@ -534,12 +578,13 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     const requestedDocumentId = document.document_id;
     const sentBasis = revisionBasis.current;
     const sent:WorkingDraft={base_version:expectedVersion,editor_json:structuredClone(payload) as WorkingEditor};
-    if(isCanvasEditor(document.editor_json))assertCanvasBudget(payload,working?.state,undefined,{id:requestedDocumentId,baseVersion:expectedVersion});
+    const canvasWrite = canvasEdit || isCanvasEditor(document.editor_json);
+    if(canvasWrite)assertCanvasBudget(payload,working?.state,undefined,{id:requestedDocumentId,baseVersion:expectedVersion});
     if(working){working.session.rememberDraft(requestedDocumentId,sent.editor_json,expectedVersion);try{await working.session.flush();}catch(error){throw new DocumentJournalError(error);}}
     assertWriteScope();
     const saved = await coreCommand<DocumentDto>("document_draft", { document_id: requestedDocumentId, body: { expected_version: expectedVersion, editor_json: payload, ...(sentBasis ? {revision_basis:sentBasis} : {}) } });
     if (saved.document_id !== requestedDocumentId || saved.version!==expectedVersion+1) throw new Error("document identity or version mismatch");
-    if(isCanvasEditor(document.editor_json)) {
+    if(canvasWrite) {
       if(saved.source_id!==document.source_id||saved.source_revision!==document.source_revision||!sameValue(saved.editor_json,payload)||!/^[a-f0-9]{64}$/.test(saved.content_sha256))throw new Error("画布正文保存回执不一致；草稿仍保留。");
       const read=await coreCommand<DocumentDto>("document_version",{document_id:requestedDocumentId,version:saved.version});
       if(!sameValue(read,saved))throw new Error("画布正文版本读回不一致；草稿仍保留。");
@@ -705,21 +750,55 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     const selected=document;
     const epoch = generation.current;
     try {
+      let originalCanvas: CanvasSource | undefined;
       if(format==="canvas") {
         if(!documentSource||!documentOriginal||!documentBytes)throw new Error("先核对固定画布原件，再导出已保存版本。");
-        mappedCanvasTexts(await verifiedCanvas(documentSource,documentOriginal,documentBytes),documentSource,selected);
+        originalCanvas = await verifiedCanvas(documentSource,documentOriginal,documentBytes);
+        mappedCanvasTexts(originalCanvas,documentSource,selected);
       }
       const proof = await coreCommand<DocumentExportDto>("document_export", {document_id:selected.document_id,format});
-      if(format==="canvas")await verifyCanvasExport(selected,proof);
+      if(format==="canvas")await verifyCanvasExport(selected,proof,originalCanvas);
       if (epoch !== generation.current) return;
       setExportProof(proof);
       const saved = await coreCommand<unknown>("document_export_save", {document_id:selected.document_id,format,expected_version:selected.version,expected_content_sha256:selected.content_sha256});
       if (!saved || typeof saved !== "object" || !("directory" in saved) || typeof saved.directory !== "string" || !("version" in saved) || saved.version !== proof.version) throw new Error("invalid export receipt");
-      if (epoch === generation.current) {setMessage(`已导出到产品资料目录 ${saved.directory}。外部应用读取仍需单独验证。`);setFailure(false);}
+      if (epoch !== generation.current) return;
+      let dependencyMessage = "";
+      const report = proof.format === "canvas" && "canvas_dependency_report" in saved ? saved.canvas_dependency_report
+        : proof.format === "markdown" && "markdown_dependency_report" in saved ? saved.markdown_dependency_report : undefined;
+      if (report !== undefined) {
+        if (!report || typeof report !== "object"
+          || !("bound_dependencies" in report) || !Array.isArray(report.bound_dependencies)
+          || !("dependency_omissions" in report) || !Array.isArray(report.dependency_omissions)
+          || !("loss" in report) || !Array.isArray(report.loss)) throw new Error("文件依赖回执无效。");
+        const {bound_dependencies, dependency_omissions, loss} = report;
+        const mergeManifest = <T extends {path: string; content: string}>(file: T): T => file.path === "manifest.json"
+          ? {...file, content: JSON.stringify({...JSON.parse(file.content), bound_dependencies, dependency_omissions, loss}, null, 2)}
+          : file;
+        setExportProof(proof.format === "canvas"
+          ? {...proof, files: proof.files.map(mergeManifest)}
+          : {...proof, files: proof.files.map(mergeManifest)});
+        if (bound_dependencies.length || dependency_omissions.length) {
+          dependencyMessage = `已附带 ${bound_dependencies.length} 个文件，${dependency_omissions.length} 处引用未随包导出。详见导出详情。`;
+        }
+      }
+      setMessage(`已导出到产品资料目录 ${saved.directory}。${dependencyMessage}外部应用读取仍需单独验证。`);
+      setFailure(false);
     } catch(error) {setMessage(format==="canvas"&&error instanceof Error?`画布导出未确认：${error.message} 原件与普通文档仍保留。`:"导出未确认；原件与草稿仍保留。");setFailure(true);}
   }
-  function closeDocumentTab(id: string) {
-    if (dirtyDocumentIds.current.has(id) && !window.confirm(working?"此文档有未保存更改。关闭标签后独立工作草稿仍保留，确定关闭吗？":"此文档有未保存更改。关闭标签将丢弃仅保存在内存中的草稿，确定关闭吗？")) return;
+  async function closeDocumentTab(id: string) {
+    if (dirtyDocumentIds.current.has(id)) {
+      const confirmed = await closeTabConfirm.request({
+        title: "关闭有未保存更改的文档",
+        description: working
+          ? "此文档有未保存更改。关闭标签后独立工作草稿仍保留。"
+          : "此文档有未保存更改。关闭标签将丢弃仅保存在内存中的草稿。",
+        confirmLabel: "关闭标签",
+        cancelLabel: "保留标签",
+        tone: working ? "neutral" : "danger",
+      });
+      if (!confirmed) return;
+    }
     if(dirtyDocumentIds.current.has(id)&&!working) reportEditorDirty(id,false);
     const remaining = openedDocuments.filter(item => item.document_id !== id);
     setOpenedDocuments(remaining);
@@ -742,7 +821,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   // announces "正在读取资料…" / "正在读取原件与文档…", so a second placeholder region would make one
   // page read announce several times. The text stays where the editor appears.
   const sharedDraft=document?working?.state.drafts[document.document_id]:undefined;
-  const documentEditor = document ? documentLease.canWrite?<Suspense fallback={<p>正在载入文档编辑器…</p>}><DocumentEditor key={`${document.document_id}:${editorEpoch}`} content={sharedDraft?.editor_json??documentDrafts[document.document_id]?.content ?? document.editor_json as JSONContent} documentTitle={document.title} version={sharedDraft?.base_version??documentDrafts[document.document_id]?.baseVersion ?? document.version} onSave={save} onReadConflict={readDocumentConflict} onRetryWorkingState={()=>retrySavedJournal(document.document_id)} onDirtyChange={value=>reportEditorDirty(document.document_id,value)} onDraftChange={(content,baseVersion)=>rememberDraft(document.document_id,content,baseVersion)} onCreateReference={source && original && bytes ? cite : undefined} onReferenceActivate={jump} /></Suspense>:<section aria-label="共享文档只读视图" data-business-session-key={documentLease.sessionKey}><p>此文档已在另一处编辑，当前只读显示共享草稿。</p><button disabled={!documentLease.canRevealOwner} onClick={documentLease.revealOwner}>打开文档写入视图</button><DocumentSnapshot label="共享文档当前内容" value={sharedDraft?.editor_json??document.editor_json as JSONContent}/></section> : null;
+  const documentEditor = document ? documentLease.canWrite?<Suspense fallback={<p>正在载入文档编辑器…</p>}><DocumentEditor key={`${document.document_id}:${editorEpoch}`} content={sharedDraft?.editor_json??documentDrafts[document.document_id]?.content ?? document.editor_json as JSONContent} documentTitle={document.title} version={sharedDraft?.base_version??documentDrafts[document.document_id]?.baseVersion ?? document.version} writePaused={savingCanvasEdit} onSave={save} onReadConflict={readDocumentConflict} onRetryWorkingState={()=>retrySavedJournal(document.document_id)} onDirtyChange={value=>reportEditorDirty(document.document_id,value)} onDraftChange={(content,baseVersion)=>rememberDraft(document.document_id,content,baseVersion)} onCreateReference={source && original && bytes ? cite : undefined} onReferenceActivate={jump} /></Suspense>:<section aria-label="共享文档只读视图" data-business-session-key={documentLease.sessionKey}><p>此文档已在另一处编辑，当前只读显示共享草稿。</p><button disabled={!documentLease.canRevealOwner} onClick={documentLease.revealOwner}>打开文档写入视图</button><DocumentSnapshot label="共享文档当前内容" value={sharedDraft?.editor_json??document.editor_json as JSONContent}/></section> : null;
 
   const originalPane = document ? <article className="original-derived-pane" aria-label="不可变原件">
               <header><h4>不可变原件</h4><p>{linkedOriginal ? "原件身份、版本与字节指纹已核对。" : "关联原件尚未核对或当前未提供，不以其他原件替代。"}</p></header>
@@ -758,10 +837,19 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     if (!attrs || typeof attrs !== "object" || Array.isArray(attrs) || !Object.hasOwn(attrs, "archeaxis_collection")) return null;
     return <CollectionPanel key={`collection:${saved.document_id}:${saved.version}:${saved.content_sha256}`} document={saved} value={(attrs as Record<string, unknown>).archeaxis_collection} presentation="reader" onChange={()=>{}} onOpenReference={onOpenReference}/>;
   };
-  const savedCanvas=document&&documentSource&&documentOriginal&&documentBytes&&isCanvasSource(documentSource)?<CanvasDocumentPanel source={documentSource} original={documentOriginal} bytes={documentBytes} document={document}/>:null;
+  const canvasPanelFor = (saved: DocumentDto, current = false) => documentSource && documentOriginal && documentBytes && isCanvasSource(documentSource)
+    && saved.source_id === documentSource.source_id && saved.source_revision === documentSource.source_revision
+    ? <CanvasDocumentPanel source={documentSource} original={documentOriginal} bytes={documentBytes} document={saved} onOpenReference={onOpenReference}
+        positionBlocked={current && canvasEditBlocked ? "工作区草稿核对完成后可修改画布。" : undefined}
+        onSaveGeometry={current && documentLease.canWrite ? (canvas, nodeId, edit) => saveCanvasEdit((source, target) => withCanvasNodeGeometry(canvas, source, target, nodeId, edit)) : undefined}
+        onSaveEdgeEndpoints={current && documentLease.canWrite ? (canvas, edgeId, endpoints) => saveCanvasEdit((source, target) => withCanvasEdgeEndpoints(canvas, source, target, edgeId, endpoints)) : undefined}
+        onMoveNodeToFront={current && documentLease.canWrite ? (canvas, nodeId) => saveCanvasEdit((source, target) => withCanvasNodeInFront(canvas, source, target, nodeId)) : undefined}/> : null;
+  const savedCanvas = document ? canvasPanelFor(document, purpose !== "history") : null;
   const canvasExportAction=document&&(isCanvasEditor(document.editor_json)||isCanvasSource(documentSource))?<button type="button" disabled={busy} onClick={()=>void singleWrite(()=>exportDocument("canvas"))}>Canvas 已保存版导出到产品资料目录</button>:null;
   const versionControls = document ? <><div ref={versionNavigation} tabIndex={-1} data-section="versions" aria-label="文档版本导航" className="draft-restore"><label>恢复历史版本 <input type="number" min="1" max={document.version} value={restoreVersion} onChange={(event) => setRestoreVersion(event.target.value)} /></label><button type="button" onClick={() => void readHistory()}>只读查看历史版本</button><button type="button" disabled={busy||!documentLease.canWrite} onClick={() => void singleWrite(restore)}>读取并恢复版本</button></div>
-          {historicalDocument?.document_id===document.document_id?<section aria-label="历史版本详情"><h4>历史版本 {historicalDocument.version}</h4><SavedDocumentMetadata document={historicalDocument} onTag={setSelectedTag}/><pre>{historicalDocument.text_projection}</pre><DocumentEmbeds key={`${historicalDocument.document_id}:${historicalDocument.version}:${historicalDocument.content_sha256}`} editor={historicalDocument.editor_json} onOpenReference={onOpenReference}/>{savedCollection(historicalDocument)}{historicalDocument.revision_basis?<RawReceiptButton label="历史修订依据" payload={historicalDocument.revision_basis} />:<p>此版本没有记录修订依据。</p>}<button type="button" onClick={()=>{historyGeneration.current+=1;setHistoricalDocument(null);}}>关闭历史详情</button></section>:null}</> : null;
+          {historicalDocument?.document_id===document.document_id?<section aria-label="历史版本详情"><h4>历史版本 {historicalDocument.version}</h4><SavedDocumentMetadata document={historicalDocument} onTag={setSelectedTag}/>
+            <ObsidianBasesReading document={historicalDocument} onOpenReference={onOpenReference}><pre>{historicalDocument.text_projection}</pre></ObsidianBasesReading>
+            <DocumentEmbeds key={`${historicalDocument.document_id}:${historicalDocument.version}:${historicalDocument.content_sha256}`} editor={historicalDocument.editor_json} onOpenReference={onOpenReference}/>{savedCollection(historicalDocument)}{canvasPanelFor(historicalDocument)}{historicalDocument.revision_basis?<RawReceiptButton label="历史修订依据" payload={historicalDocument.revision_basis} />:<p>此版本没有记录修订依据。</p>}<PortableDocumentExchange key={historicalDocument.version} saved={historicalDocument} exportOnly/><button type="button" onClick={()=>{historyGeneration.current+=1;setHistoricalDocument(null);}}>关闭历史详情</button></section>:null}</> : null;
   const feedback = <>{noteUncertain?<div aria-label="待确认的笔记创建"><p>笔记创建结果尚未确认；先检查结果，再重试同一次操作。</p><button disabled={busy} onClick={()=>void singleWrite(createOriginal)}>重试同一次笔记创建</button><button disabled={busy} onClick={()=>void singleWrite(()=>createOriginal(true))}>检查笔记创建结果</button></div>:null}{message ? <p role={failure ? "alert" : "status"}>{message}</p> : null}{failure&&importFailure?.summary===message?<RawReceiptButton label="原件导入错误详细信息" category="data" payload={importFailure.detail}/>:null}{failureReason ? <p className="state-reason">{failureReason}</p> : null}</>;
   // List reads own one announcement; content/write outcomes remain independent.
   const listControls=<section className="library-list-controls" aria-label="资料列表刷新"><button type="button" disabled={refreshingLists} onClick={()=>void refreshLists()}>刷新资料列表</button>{refreshingLists?<p role="status">{libraryBootSettled?"正在刷新资料列表…":"正在读取资料…"}</p>:null}{listError?<><p role="alert">{listError}</p><p className="library-retry-help">先确认本地工作区已连接，再点“刷新资料列表”。读取失败时无法判断资料是否为空；已打开的内容和草稿仍保留。</p></>:null}{listFailureReason?<p className="state-reason">{listFailureReason}</p>:null}</section>;
@@ -802,7 +890,8 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     {relationSelection?<IngestRelationsPanel key={JSON.stringify(relationSelection)} selection={relationSelection} document={document} documents={documents} dirty={dirtyDocumentIds.current.size>0||!!noteAttempt.current||!!sharedDraft} canWrite={documentLease.canWrite} write={relationWrite} onApplied={relationApplied} onPendingChange={pending=>{relationPending.current=pending;publishDirtyState();}} onOpenDocument={id=>{if(!dirty.current&&!writeInFlight.current)void openDocument(id);}} onMore={()=>void loadMoreDocuments()} hasMore={!!nextDocumentCursor}/>:null}
   </>;
   if(purpose === "library") return <section className="stitch-library-page" aria-label="知识库文档视图" data-stitch-library="library">
-    <header className="stitch-library-heading"><div><span className="stitch-library-eyebrow">知识与原件</span><h2>知识库</h2></div><div className="stitch-library-actions"><button type="button" onClick={onOpenImport} disabled={!onOpenImport}>导入原件</button><button className="stitch-library-primary" type="button" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</button></div></header>
+    <header className="stitch-library-heading"><div><span className="stitch-library-eyebrow">知识与原件</span><h2>知识库</h2></div><div className="stitch-library-actions">{knowledgeLedger && <button type="button" aria-expanded={knowledgeLedger.expanded} onClick={knowledgeLedger.onToggle}>{knowledgeLedger.expanded ? "关闭知识账本" : "浏览知识账本"}</button>}<button type="button" onClick={onOpenImport} disabled={!onOpenImport}>导入原件</button><button className="stitch-library-primary" type="button" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</button></div></header>
+    {knowledgeLedger?.panel}
     {feedback}
     <div className="stitch-library-search"><label><span className="sr-only">筛选已加载文档标题与来源</span><input type="search" aria-label="筛选已加载文档标题与来源" placeholder="筛选标题、来源…" value={documentSearch} onChange={event=>setDocumentSearch(event.target.value)}/></label>{listControls}</div>
     <div className="stitch-library-browser">
@@ -819,15 +908,30 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
       <section className="stitch-library-results" aria-label="已保存内容列表"><header><div><h3>已保存内容</h3><p>标题与来源筛选覆盖已加载文档；可继续加载当前列表。</p></div><span className="stitch-library-loaded-count">已加载 {documents.length} 篇</span></header>{documentList}</section>
     </div>
   </section>;
+  const mediaOriginal = original?.media_type.startsWith("audio/") || original?.media_type.startsWith("video/");
+  const seekSourceMedia = (sourceId: string, seconds: number) => {
+    setMediaSeek(previous => ({ sourceId, milliseconds: seconds * 1000, sequence: (previous?.sequence ?? 0) + 1 }));
+  };
+  const readerMediaSeek = source && mediaOriginal && (!document || (linkedOriginal
+    && documentSource?.source_id === source.source_id && documentSource.source_revision === source.source_revision))
+    ? (seconds: number) => {
+        if (document) setShowSource(true);
+        seekSourceMedia(source.source_id, seconds);
+      }
+    : undefined;
   // open() publishes these bytes only after checking the selected source identity and SHA.
   // An original can be read before it has any editable Document.
   const sourcePreview=source&&original&&bytes ? isCanvasSource(source) ? <CanvasDocumentPanel source={source} original={original} bytes={bytes}/> : isPdf ? <Suspense fallback={<p>正在载入 PDF 阅读器…</p>}><><PdfReader bytes={bytes} page={page} onPageChange={setPage} focusRequest={focusRequest}/><PdfPageRecognition key={`pages:${source.source_id}:${source.source_revision}`} sourceId={source.source_id} onPageSelect={setPage} currentPage={page}/></></Suspense>
     : original.media_type.startsWith("image/") ? <OcrImageReader key={`${source.source_id}:${source.source_revision}`} sourceId={source.source_id} revision={source.source_revision} name={source.original_name} original={original} anchors={anchors} seek={ocrSeek}/>
     : original.media_type==="multipart/related" ? <div className="reader-format-handoff"><p>MHTML 网页归档原件已保全。通过转换读取正文、根部件位置和损失说明；不加载脚本、图片或外部地址。</p>{purpose==="reader"?<button onClick={()=>setCandidateEditing(true)}>读取 MHTML 正文与位置</button>:null}</div>
     : original.media_type.startsWith("text/") ? <pre ref={textRegion} tabIndex={purpose==="reader"?0:-1} aria-label={purpose==="reader"?"并排原件正文":"原件正文"}>{new TextDecoder().decode(bytes)}</pre>
-    : original.media_type.startsWith("audio/")||original.media_type.startsWith("video/") ? <MediaReader key={`media:${source.source_id}`} bytes={bytes} mediaType={original.media_type} seek={mediaSeek?.sourceId===source.source_id?mediaSeek:undefined} onDuration={seconds=>setMediaDuration({sourceId:source.source_id,seconds})}/>
+    : mediaOriginal ? <MediaReader key={`media:${source.source_id}`} bytes={bytes} mediaType={original.media_type} seek={mediaSeek?.sourceId===source.source_id?mediaSeek:undefined} onDuration={seconds=>setMediaDuration({sourceId:source.source_id,seconds})}/>
     : <div className="reader-format-handoff"><p>原文件已核对。此格式暂不能在这里直接预览，可查看同一来源已提取的文字，或保留原件写笔记。</p>{purpose==="reader"?<button onClick={()=>setCandidateEditing(true)}>查看此原件的转换内容</button>:null}</div> : null;
-  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理"><h3>来源 {source.original_name}</h3>{originalTextCitation}<RawReceiptButton label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document?<>{sourcePreview}<button disabled={busy} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>整理此来源为知识候选</button>{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}`} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} onKnowledge={onKnowledge} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
+  const canvasDraftBlocked=source!==null&&isCanvasSource(source)&&!canvasDraftReady;
+  const researchOrigin=source&&initialSourceTarget?.source_id===source.source_id
+    &&initialSourceTarget.source_revision===source.source_revision&&initialSourceTarget.sha256===source.sha256
+    ?initialSourceTarget.research_origin:undefined;
+  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理"><h3>来源 {source.original_name}</h3>{originalTextCitation}<RawReceiptButton label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document?<>{sourcePreview}<button disabled={busy||canvasDraftBlocked} title={canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>整理此来源为知识候选</button>{researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
   const readerBatchTools=<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>继续处理本批次，或点“读取历史批次”找回上次导入。链接只从固定原件解析；请明确选择已保存文档和目标，不会按同名猜测。</p>{folderRelations}</details>;
   if(purpose === "reader" || purpose === "history") return <section className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-layout={document&&!initialSourceTarget?"split":undefined} data-details-open={showReaderDetails||showVersions||purpose==="history"}>
     {feedback}
@@ -839,7 +943,9 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
       <div className="stitch-reader-toolbar"><div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图"><button type="button" aria-pressed={!showSource&&!showVersions&&purpose!=="history"} onClick={()=>{setShowSource(false);setShowVersions(false);setShowReaderDetails(false);}}>正文</button><button type="button" aria-pressed={showSource} onClick={()=>setShowSource(value=>!value)}>原件</button><button type="button" aria-pressed={showVersions||purpose==="history"} onClick={()=>setShowVersions(value=>!value)}>版本</button><button type="button" aria-expanded={showReaderDetails||showVersions||purpose==="history"} aria-controls={readerDetailsId} onClick={()=>{setShowReaderDetails(value=>!value);setShowVersions(false);}}>属性与引用</button></div>{listControls}</div>
       <div className="stitch-reader-workspace"><div className="stitch-reader-spread" role="region" aria-label="正文与原件滚动区" tabIndex={0} data-original-open={showSource}>
         <article className="stitch-reader-document" aria-label="文档正文与编辑">{purpose==="history"?<header><h3>当前保存正文</h3><small>只读显示；历史版本从版本工具单独读取。</small></header>:null}
-          {purpose!=="history" ? documentEditor : <pre className="stitch-history-text">{document.text_projection}</pre>}
+          <ObsidianBasesReading document={document} editable={purpose!=="history" && documentLease.canWrite} onOpenReference={onOpenReference}>
+            {purpose!=="history" ? documentEditor : <pre className="stitch-history-text">{document.text_projection}</pre>}
+          </ObsidianBasesReading>
           <DocumentEmbeds key={`${document.document_id}:${document.version}:${document.content_sha256}`} editor={document.editor_json} onOpenReference={onOpenReference}/>{savedCollection(document)}{savedCanvas}
           {purpose==="reader"?<details className="reader-material-tools" onToggle={event=>{if(event.currentTarget.open)setLearningPanelMounted(true);}}><summary>围绕此材料学习与练习</summary>{learningPanelMounted?<DeepTutorLearningPanel key={`dt:${document.document_id}:${document.version}:${document.content_sha256}`} document={document} onDirtyChange={value=>{const key=`deeptutor:${document.document_id}`;if(value)dirtyDocumentIds.current.add(key);else dirtyDocumentIds.current.delete(key);publishDirtyState();}}/>:null}</details>:null}
         </article>
@@ -880,7 +986,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
           <div>
           {sourcePreview}
           {originalTextCitation}
-          <JobContent key={`job:${source.source_id}`} pinnedJobId={folderJob?.source_id===source.source_id?folderJob.job_id:undefined} sourceId={source.source_id} name={source.original_name} sourceRevision={source.source_revision} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onEpubSeek={position=>setEpubSeek({sourceId:source.source_id,position})} onKnowledge={onKnowledge} onTimeSeek={seconds=>setMediaSeek(previous=>({sourceId:source.source_id,milliseconds:seconds*1000,sequence:(previous?.sequence??0)+1}))} onAnchor={anchor=>setAnchors(previous=>previous.some(item=>item.anchor_id===anchor.anchor_id)?previous:[...previous,anchor])} mediaDurationSeconds={mediaDuration?.sourceId===source.source_id?mediaDuration.seconds:undefined}/>
+          <JobContent key={`job:${source.source_id}`} pinnedJobId={folderJob?.source_id===source.source_id?folderJob.job_id:undefined} sourceId={source.source_id} name={source.original_name} sourceRevision={source.source_revision} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onEpubSeek={position=>setEpubSeek({sourceId:source.source_id,position})} onKnowledge={onKnowledge} onTimeSeek={seconds=>seekSourceMedia(source.source_id,seconds)} onAnchor={anchor=>setAnchors(previous=>previous.some(item=>item.anchor_id===anchor.anchor_id)?previous:[...previous,anchor])} mediaDurationSeconds={mediaDuration?.sourceId===source.source_id?mediaDuration.seconds:undefined}/>
           <ContainerMemberChain key={`members:${source.source_id}`} sourceId={source.source_id} />
           {original && original.media_type === "application/octet-stream" ? <ContentDetectionPanel key={`detect:${source.source_id}`} sourceId={source.source_id} name={source.original_name} /> : null}
           </div>
@@ -902,7 +1008,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
         <button type="button" role="tab" aria-selected={document?.document_id === item.document_id} onClick={() => void openDocument(item.document_id)}>
           {item.title}<small>v{item.version}{dirtyDocumentIds.current.has(item.document_id) ? " · 未保存" : ""}</small>
         </button>
-        <button type="button" aria-label={`关闭文档标签 ${item.title}`} disabled={busy} onClick={() => closeDocumentTab(item.document_id)}>×</button>
+        <button type="button" aria-label={`关闭文档标签 ${item.title}`} disabled={busy} onClick={() => void closeDocumentTab(item.document_id)}>×</button>
       </div>)}
     </nav> : null}
     <button type="button" disabled={busy||noteUncertain} onClick={() => void singleWrite(createOriginal)}>新建原创笔记</button>
@@ -947,5 +1053,6 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
         />
       </>
     )}
+    {closeTabConfirm.dialog}
   </Section>;
 }

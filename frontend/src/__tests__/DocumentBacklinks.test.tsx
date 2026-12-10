@@ -67,4 +67,62 @@ describe("DocumentBacklinks", () => {
     expect(await screen.findByText("来源 doc.peer · v2")).toBeInTheDocument();
     expect(screen.getByText("扫描当前来源版本 2 项；扫描尚未完成，不能断言全库无反链；已显示 1 条反链。")).toBeInTheDocument();
   });
+
+  it("keeps fixed source versions clickable across pages and resets them on refresh", async () => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    const first = projection({
+      nodes: [node(center.document_id, center.version), node("doc.first", 2)],
+      edges: [edge("first-a", "doc.first", 2, "backlink"), edge("first-b", "doc.first", 2, "backlink")],
+      scan: { scanned: 20, next_cursor: "doc.cursor", complete: false },
+    });
+    const second = projection({
+      nodes: [node(center.document_id, center.version), node("doc.second", 1)],
+      edges: [edge("second", "doc.second", 1, "backlink")],
+      scan: { scanned: 1, next_cursor: null, complete: true },
+    });
+    bridge.call.mockResolvedValueOnce(first).mockResolvedValueOnce(second).mockResolvedValueOnce(first);
+    render(<DocumentBacklinks document={center} onOpenReference={open} />);
+
+    await user.click(screen.getByRole("button", { name: "读取反向链接" }));
+    await user.click(await screen.findByRole("button", { name: "读取下一页反链" }));
+    await screen.findByRole("button", { name: "打开来源固定版本 doc.second · v1" });
+    const buttons = screen.getAllByRole("button", { name: /打开来源固定版本/ });
+    expect(buttons.map(button => button.textContent)).toEqual([
+      "打开来源固定版本 doc.first · v2",
+      "打开来源固定版本 doc.first · v2",
+      "打开来源固定版本 doc.second · v1",
+    ]);
+    await user.click(buttons[1]);
+    expect(open).toHaveBeenCalledWith({ kind: "document", document_id: "doc.first", version: 2 });
+
+    await user.click(screen.getByRole("button", { name: "重新读取反向链接" }));
+    expect(await screen.findByRole("button", { name: "读取下一页反链" })).toBeInTheDocument();
+    expect(screen.queryByText("来源 doc.second · v1")).not.toBeInTheDocument();
+  });
+
+  it("retains partial coverage across pages and clears it only on a fresh scan", async () => {
+    const user = userEvent.setup();
+    const first = projection({
+      nodes: Array.from({ length: 5 }, (_, i) => node(`doc.peer${i}`, 2)),
+      edges: Array.from({ length: 1000 }, (_, i) => edge(String(i), `doc.peer${Math.floor(i / 201)}`, 2, "backlink")),
+      projection_truncated: true, omitted_edges: 4,
+      unsupported_sources: [{ document_id: "doc.gone", version: 2, status: "unsupported_relation_metadata" }],
+      scan: { scanned: 20, next_cursor: "next", complete: false },
+    });
+    bridge.call.mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(projection({ edges: [edge("extra", "doc.out", 2, "backlink")] }))
+      .mockResolvedValueOnce(projection({ edges: [] }));
+    render(<DocumentBacklinks document={center} />);
+    await user.click(screen.getByText("读取反向链接"));
+    await user.click(await screen.findByText("读取下一页反链"));
+    expect(await screen.findByText(/还有反链未列出/)).toBeInTheDocument();
+    expect(screen.getByText(/已扫描到最后一页，结果不完整；已显示 1000 条/)).toBeInTheDocument();
+    expect(screen.getByText(/关系超过单页上限/)).toBeInTheDocument();
+    expect(screen.getByText(/暂不支持的关系或集合元数据/)).toBeInTheDocument();
+    await user.click(screen.getByText("重新读取反向链接"));
+    expect(await screen.findByText("这一范围扫描完成，没有反链记录。")).toBeInTheDocument();
+    expect(screen.queryByText(/还有反链未列出|关系超过单页上限|暂不支持的关系或集合元数据/)).not.toBeInTheDocument();
+  });
+
 });

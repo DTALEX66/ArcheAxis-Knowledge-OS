@@ -11,7 +11,16 @@ exactly as the projection shows it.
 from __future__ import annotations
 
 import importlib.util
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from openpyxl import Workbook
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = ROOT / "services" / "python-workers" / "document" / "worker_office.py"
@@ -68,6 +77,85 @@ def test_row_anchors_still_exist_and_do_not_pretend_to_be_cells() -> None:
     kinds = {entry["kind"] for entry in RESULT["structure"]}
     assert kinds == {"sheet_row"}, kinds
     assert all(isinstance(entry["path"], list) for entry in RESULT["structure"]), RESULT["structure"][:2]
+
+
+def test_office_worker_reports_saved_formula_results_by_sheet_and_cell(tmp_path: Path) -> None:
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Source"
+    sheet.append(["=99", "=1=2", '="text"', "=1/0", "=2+2", "=ordinary text"])
+    sheet["F1"].data_type = "s"
+    workbook.create_sheet("Other")["A1"] = "=7"
+    original = io.BytesIO()
+    workbook.save(original)
+
+    # openpyxl writes empty caches. Insert source-package caches, including a deliberately
+    # stale zero, so the test can distinguish reading the saved result from recalculation.
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    cache_by_part = {
+        "xl/worksheets/sheet1.xml": {"A1": ("n", "0"), "B1": ("b", "0"),
+                                     "C1": ("str", "text"), "D1": ("e", "#DIV/0!")},
+        "xl/worksheets/sheet2.xml": {"A1": ("n", "7")},
+    }
+    sample = io.BytesIO()
+    with zipfile.ZipFile(original) as source, zipfile.ZipFile(sample, "w") as target:
+        for part in source.namelist():
+            data = source.read(part)
+            if part in cache_by_part:
+                root = ET.fromstring(data)
+                for cell in root.iter(f"{ns}c"):
+                    coordinate = cell.get("r")
+                    if coordinate in cache_by_part[part]:
+                        cell_type, result = cache_by_part[part][coordinate]
+                        cell.set("t", cell_type)
+                        cell.find(f"{ns}v").text = result
+                data = ET.tostring(root, encoding="utf-8")
+            target.writestr(part, data)
+
+    digest = hashlib.sha256(sample.getvalue()).hexdigest()
+    input_dir = tmp_path / "input"
+    input_dir.mkdir()
+    (input_dir / digest).write_bytes(sample.getvalue())
+    request = {
+        "schema": "archeaxis.worker-request/v1", "type": "job_request",
+        "request_id": "xlsx-cache", "job_id": "xlsx-cache-job", "attempt": 1,
+        "protocol_minor": 0, "capability": "office.structure",
+        "capability_version": "1", "deadline_ms": 30000,
+        "inputs": [{"uri": f"job://input/{digest}", "sha256": digest,
+                    "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}],
+        "parameters": {},
+    }
+    process = subprocess.run(
+        [sys.executable, "-B", str(WORKER), "--staging-root", str(tmp_path)],
+        input=json.dumps(request) + "\n", capture_output=True, text=True, encoding="utf-8",
+        timeout=30, check=False,
+    )
+    assert process.returncode == 0, process.stdout + process.stderr
+    hello, response = map(json.loads, process.stdout.splitlines())
+    assert hello["capabilities"] == ["office.structure"]
+    assert response["status"] == "succeeded", response
+    outputs = {item["kind"]: item["sha256"] for item in response["outputs"]}
+    projection = (tmp_path / "output" / outputs["text"]).read_text(encoding="utf-8")
+    assert projection == (
+        'A1==99 [cached: 0] | B1==1=2 [cached: false] | C1=="text" [cached: "text"] | '
+        'D1==1/0 [cached: "#DIV/0!"] | E1==2+2 | F1==ordinary text\nA1==7 [cached: 7]'
+    )
+    receipt = json.loads((tmp_path / "output" / outputs["loss_report"]).read_bytes())
+    params = receipt["params"]
+    locations = {entry["path"]: entry for entry in params["format"]["locations"]}
+    assert params["formula_cells"] == 6
+    assert params["formula_cells_with_cached_values"] == 5
+    assert params["formula_cells_without_readable_cached_values"] == 1
+    assert locations["Source!A1"]["value"] == "A1==99"
+    assert locations["Source!A1"]["formula"] == "=99"
+    assert type(locations["Source!A1"]["cached_value"]) is int
+    assert locations["Source!A1"]["cached_value"] == 0
+    assert locations["Source!B1"]["cached_value"] is False
+    assert locations["Source!C1"]["cached_value"] == "text"
+    assert locations["Source!D1"]["cached_value_type"] == "e"
+    assert locations["Source!E1"]["cached_value"] is None
+    assert "cached_value" not in locations["Source!F1"]
+    assert locations["Other!A1"]["cached_value"] == 7
 
 
 XLS_RESULT = worker.extract(str(ROOT / "tests" / "fixtures" / "golden" / "golden-xls-anchor.xls"))

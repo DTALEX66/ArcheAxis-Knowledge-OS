@@ -121,3 +121,125 @@ def test_edited_field_export_matches_the_native_type_after_display_name_collisio
     with output.open(encoding="utf-8", newline="") as handle:
         assert list(csv.reader((line for line in handle if not line.startswith("#")), delimiter="\t")) == [
             ["#native", "123", *values]]
+
+
+def test_template_source_preserves_both_roles_browser_overrides_and_css():
+    from shared.compat import anki_package
+    from shared.compat.import_session import read_anki_collection
+
+    with zipfile.ZipFile(FIXTURE) as archive:
+        _, _, payload = anki_package.collection_bytes(archive)
+    with sqlite3.connect(':memory:') as conn:
+        conn.deserialize(payload)
+        models = json.loads(conn.execute('SELECT models FROM col').fetchone()[0])
+        template = models["1"]["tmpls"][0]
+        template.update(bqfmt="<pre>{{Back}}</pre>", bafmt="浏览\r\n{{Front}}")
+        conn.execute('UPDATE col SET models=?', (json.dumps(models),))
+        conn.commit()
+        model = read_anki_collection(conn.serialize())["note_types"][1]
+    assert model["card_formats"][0] == {key: template[key] for key in ("qfmt", "afmt", "bqfmt", "bafmt")}
+    assert model["css"] == models["1"]["css"]
+    # Equivalent native protobuf Template.Config with a future scalar field.
+    data = bytearray()
+    for field, name in enumerate(("qfmt", "afmt", "bqfmt", "bafmt"), start=1):
+        value = template[name].encode()
+        data.extend(bytes([field * 8 + 2, len(value)]) + value)
+    assert anki_package.card_formats(bytes(data) + b'\x38\x01') == model["card_formats"][0]
+
+
+def test_basic_template_preview_keeps_field_markup_literal_and_bounds_expansion():
+    from scripts.ingest.anki_exchange import _expand_format
+
+    value = '<img src="example.png"> {{Back}}'
+    assert _expand_format("{{ Front }}", {"Front": value, "Back": "answer"}) == value
+    for expression in ("{{cloze:Text}}", "{{Missing}}"):
+        with pytest.raises(ValueError, match="unsupported"):
+            _expand_format(expression, {"Front": value})
+    with pytest.raises(ValueError, match="limit"):
+        _expand_format("{{Front}}{{Front}}", {"Front": "x" * 40000})
+
+def test_conditional_sections_handle_native_blank_markup_and_literal_values():
+    from scripts.ingest.anki_exchange import _expand_format
+
+    source = "{{#Front}}{{^Extra}}{{Front}}{{/Extra}}{{/Front}}{{#Extra}}note{{/Extra}}"
+    assert _expand_format(source, {"Front": "{{Extra}}", "Extra": " <DIV> <br /> </div>"}) == "{{Extra}}"
+    assert _expand_format(source, {"Front": "", "Extra": '<img src="x">'}) == "note"
+    for invalid in ("{{#Front}}", "{{/Front}}", "{{#Front}}{{/Extra}}"):
+        with pytest.raises(ValueError, match="section"):
+            _expand_format(invalid, {"Front": "", "Extra": ""})
+
+
+def test_cloze_preview_respects_selected_number_and_side():
+    from scripts.ingest.anki_exchange import _expand_format
+
+    source = "{{cloze:Text}}"
+    values = {"Text": "A {{c1::<b>x</b>::提示}} B {{c3::y}}"}
+    one = _expand_format(source, values, cloze_number=1)
+    assert one == ('A <span class="cloze" data-cloze="&lt;b&gt;x&lt;&#x2F;b&gt;" data-ordinal="1">[提示]</span>'
+                   ' B <span class="cloze-inactive" data-ordinal="3">y</span>')
+    assert _expand_format(source, values, cloze_number=3, answer=True) == (
+        'A <span class="cloze-inactive" data-ordinal="1"><b>x</b></span> B <span class="cloze" data-ordinal="3">y</span>')
+    with pytest.raises(ValueError, match="no visible deletion"):
+        _expand_format(source, values, cloze_number=2)
+    for unsupported in ("{{c1::before {{c2::nested}}}}", "{{c1,2::shared}}", "{{c1::missing end"):
+        with pytest.raises(ValueError, match="unsupported|unclosed"):
+            _expand_format(source, {"Text": unsupported}, cloze_number=1)
+
+
+def test_preview_card_reads_only_media_verified_for_the_selected_version(tmp_path, monkeypatch):
+    import base64
+    from hashlib import sha256
+
+    from scripts.ingest import anki_exchange
+
+    name = "示意图.png"
+    with zipfile.ZipFile(FIXTURE) as package:
+        image = package.read("0")
+    digest = sha256(image).hexdigest()
+    transform = {"source_id": "archive", "raw_sha256": "archive_revision"}
+    note = {"guid": "native", "note_type_id": 1, "fields": ["front", "back"]}
+    structure = {
+        "anki": {
+            "notes": [note],
+            "note_types": {"1": {"kind": 0, "fields": {"0": "Front", "1": "Back"},
+                                 "templates": {"0": "Basic"},
+                                 "card_formats": {"0": {"qfmt": "{{Front}}", "afmt": "{{FrontSide}}{{Back}}"}}}},
+            "media": [{"name": n} for n in (name, "collision.png", "collision.png", "unbound.png")],
+        },
+        "extractable_members": [{"name": n, "sha256": digest, "bytes": len(image)}
+                                for n in (name, "unbound.png")],
+    }
+    monkeypatch.setattr(anki_exchange.core_client, "archive_job_result",
+                        lambda *args: (transform, {"params": {"structure": structure}}))
+    markup = '<img src="./%E7%A4%BA%E6%84%8F%E5%9B%BE.png">'
+    answer = (f'<img src="{name}"><img src="collision.png"><img src="unbound.png">'
+              '<img src="missing.png"><img src="../outside.png"><img src="https://example.invalid/remote.png">')
+    selected = {"document_id": "card", "version": 2, "source_id": "archive", "source_revision": "archive_revision",
+                "editor_json": {"attrs": {"anki_guid": "native"}, "content": [
+                    {"type": "paragraph", "attrs": {"block_id": f"anki-field-{i}"},
+                     "content": [{"type": "text", "text": value}]} for i, value in enumerate((markup, answer))]}}
+
+    def call(method, path):
+        assert method == "GET"
+        return {
+            "/api/v1/documents/card/versions/2": selected,
+            "/api/v1/documents/card/versions/1": {"editor_json": {"attrs": {"anki_guid": "native"}}},
+            "/api/v1/sources/archive/members": {"container_source_id": "archive", "members": [
+                {"member": name, "source_id": "image", "sha256": digest},
+                {"member": "unbound.png", "source_id": "other", "sha256": "stale"}]},
+            "/api/v1/sources/image/original": {"sha256": digest, "content_base64": base64.b64encode(image).decode()},
+        }[path]
+
+    output = tmp_path / "saved-card.png"
+    result = anki_exchange.preview_card(call, "job", "card", 2, 0, media_name=name, media_output=output)
+    expected = {"name": name, "sides": ["question", "answer"], "source_id": "image", "sha256": digest, "bytes": len(image)}
+    assert (result["mode"], result["question"], result["answer"]) == ("literal_markup", markup, markup + answer)
+    assert result["media"] == [expected] and result["media_export"] == {**expected, "file": str(output)}
+    assert output.read_bytes() == image
+    assert {row.get("name", row.get("src")): row["reason"] for row in result["media_omissions"]} == {
+        "collision.png": "media_ambiguous", "unbound.png": "media_member_unverified", "missing.png": "media_not_in_archive",
+        "../outside.png": "unsupported_image_source", "https://example.invalid/remote.png": "unsupported_image_source",
+    }
+    with pytest.raises(FileExistsError):
+        anki_exchange.preview_card(call, "job", "card", 2, 0, media_name=name, media_output=output)
+    assert output.read_bytes() == image

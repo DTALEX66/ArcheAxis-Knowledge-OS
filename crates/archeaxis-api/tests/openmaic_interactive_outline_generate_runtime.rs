@@ -238,7 +238,8 @@ async fn interactive_outlines_and_scenes_run_from_one_local_model_lane() {
         None,
         None,
         "synthetic material",
-        json!({"type":"doc","content":[]}),
+        json!({"type":"doc","content":[{"type":"paragraph","content":[
+            {"type":"text","text":"SYNTHETIC_SOURCE_MATERIAL"}]}]}),
     )
     .unwrap();
     drop(conn);
@@ -266,7 +267,15 @@ async fn interactive_outlines_and_scenes_run_from_one_local_model_lane() {
     assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
     assert_eq!(*calls.lock().unwrap(), 0);
 
-    let body = generate_body("interactive_outline_1");
+    let mut body = generate_body("interactive_outline_1");
+    body["source"] = json!({"document_id":source["document_id"],"version":source["version"],
+        "content_sha256":source["content_sha256"]});
+    body["source_text"] = source["text_projection"].clone();
+    let mut wrong_text = body.clone();
+    wrong_text["source_text"] = json!("These bytes do not belong to the selected version.");
+    let (status, refusal) = call(&router, OUTLINE_ROUTE, "human", &wrong_text).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{refusal}");
+    assert_eq!(*calls.lock().unwrap(), 0);
     let (status, first) = call(&router, OUTLINE_ROUTE, "human", &body).await;
     assert_eq!(status, StatusCode::OK, "{first}");
     assert_eq!(first["worker_invoked"], true);
@@ -287,6 +296,7 @@ async fn interactive_outlines_and_scenes_run_from_one_local_model_lane() {
         "interactive_outline_1"
     );
     let stored = &first["document"]["editor_json"]["attrs"]["archeaxis_openmaic_interactive_outline_generate_candidate"];
+    assert_eq!(stored["request_frame"]["source"], body["source"]);
     assert_eq!(
         stored["generation_route"],
         "local_model_interactive_outline"
@@ -318,7 +328,14 @@ async fn interactive_outlines_and_scenes_run_from_one_local_model_lane() {
 
     // The persisted interactive outline drives the existing interactive scene
     // route: widget prompt, model HTML, normalize, scene candidate.
-    let scene = scene_body(&outline_id, &source);
+    let mut scene = scene_body(&outline_id, &source);
+    scene["outline"] = json!({"document_id":outline_id,"version":first["document"]["version"],
+        "content_sha256":first["document"]["content_sha256"]});
+    let mut wrong_outline = scene.clone();
+    wrong_outline["outline"]["version"] = json!(2);
+    let (status, refusal) = call(&router, SCENE_ROUTE, "human", &wrong_outline).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{refusal}");
+    assert_eq!(*calls.lock().unwrap(), 1);
     let (status, scene_first) = call(&router, SCENE_ROUTE, "human", &scene).await;
     assert_eq!(status, StatusCode::OK, "{scene_first}");
     assert_eq!(scene_first["scene_route"], "interactive");

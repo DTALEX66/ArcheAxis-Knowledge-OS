@@ -114,10 +114,12 @@ describe("fixed identity guards",()=>{
  });
 });
 
-it("offers fixed blocks after the real relation receipt and sends the explicit selection through the same operation",async()=>{
+it.each(["markdown", "canvas"] as const)("offers fixed blocks for %s receipts and sends the explicit selection",async(input)=>{
  const peer:DocumentDto={...doc,document_id:"peer",source_id:"src_b",source_revision:b,title:"Peer",blocks:[{block_id:"chosen",kind:"paragraph",ordinal:0,node_json:{},text_projection:"Chosen content",codec_status:"known"}]};
- const notes={...batch,members:[batch.members[0],{...batch.members[1],relative_path:"peer.md"}]};
- const unresolved={...receipt,document:doc,added_relations:0,links:[{...receipt.links[0],target:"peer",embed:false,fragment:"Heading",fragment_is_block:false,status:"unresolved",reason:"fragment_resolution_not_supported",relation_id:null}]};
+ const canvas=input==="canvas";
+ const relative_path=canvas?"note.canvas":"note.md";
+ const notes={...batch,members:[{...batch.members[0],relative_path},{...batch.members[1],relative_path:"peer.md"}]};
+ const unresolved:IngestRelationsDto={...receipt,input_kind:canvas?"immutable_original_canvas":"immutable_original_markdown",relative_path,document:doc,added_relations:0,links:[{...receipt.links[0],...(canvas?{syntax:"canvas_file",canvas_node_id:"n-index"}:{}),target:canvas?"peer.md":"peer",embed:false,fragment:"Heading",fragment_is_block:false,status:"unresolved",reason:"fragment_resolution_not_supported",relation_id:null}]};
  let applies=0;
  bridge.call.mockImplementation(async(op,p)=>{
   if(op==="ingest_batch_get")return notes;

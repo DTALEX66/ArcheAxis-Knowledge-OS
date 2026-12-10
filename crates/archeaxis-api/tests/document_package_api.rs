@@ -192,3 +192,60 @@ async fn ordinary_document_package_requires_human_and_imports_once() {
     assert_eq!(receipt["document"]["editor_json"], document["editor_json"]);
     assert_eq!(receipt["knowledge_admission"], "NOT_EXECUTED");
 }
+
+#[tokio::test]
+async fn portable_package_honors_explicit_version_after_a_new_draft() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = archeaxis_api::app(dir.path().join("history.sqlite").to_str().unwrap()).unwrap();
+    let editor = |text: &str| json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":text}]}]});
+    let (status, first) = call(
+        &app,
+        "POST",
+        "/api/v1/documents",
+        json!({"title":"Mail","editor_json":editor("first")}),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 201);
+    let route = format!(
+        "/api/v1/documents/{}",
+        first["document_id"].as_str().unwrap()
+    );
+    let (status, second) = call(
+        &app,
+        "PUT",
+        &format!("{route}/draft"),
+        json!({"expected_version":1,"editor_json":editor("reviewed")}),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200);
+    for (suffix, expected) in [("?version=1", &first), ("", &second)] {
+        let (status, package) = call(
+            &app,
+            "GET",
+            &format!("{route}/package{suffix}"),
+            Value::Null,
+            "human",
+        )
+        .await;
+        assert_eq!(status, 200);
+        for key in ["document_id", "version", "content_sha256", "editor_json"] {
+            assert_eq!(package["document"][key], expected[key], "{key}");
+        }
+    }
+    for (query, expected) in [("version=3", 404), ("version=bad", 400), ("verson=1", 400)] {
+        assert_eq!(
+            call(
+                &app,
+                "GET",
+                &format!("{route}/package?{query}"),
+                Value::Null,
+                "human"
+            )
+            .await
+            .0,
+            expected
+        );
+    }
+}

@@ -2088,6 +2088,9 @@
         "readable": {
           "type": "boolean"
         },
+        "nesting_limited": {
+          "type": "boolean"
+        },
         "job_id": {
           "type": [
             "string",
@@ -2119,6 +2122,10 @@
         },
         "custody_only_count": {
           "type": "integer"
+        },
+        "nesting_limited_count": {
+          "type": "integer",
+          "minimum": 0
         },
         "members": {
           "type": "array",
@@ -4363,6 +4370,7 @@
         "provider": {
           "enum": [
             "wikipedia",
+            "dbpedia",
             "stackexchange",
             "openalex",
             "crossref"
@@ -4476,6 +4484,7 @@
         "provider": {
           "enum": [
             "wikipedia",
+            "dbpedia",
             "stackexchange",
             "openalex",
             "crossref"
@@ -4622,7 +4631,7 @@
                 "$ref": "#/$defs/PublicResearchChannelDto"
               },
               "minItems": 1,
-              "maxItems": 4
+              "maxItems": 5
             },
             {
               "type": "null"
@@ -5375,7 +5384,8 @@
         "syntax": {
           "enum": [
             "wiki",
-            "markdown"
+            "markdown",
+            "canvas_file"
           ]
         },
         "embed": {
@@ -5445,6 +5455,11 @@
               "type": "null"
             }
           ]
+        },
+        "canvas_node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
         }
       }
     },
@@ -5488,7 +5503,10 @@
           "maximum": 9999
         },
         "input_kind": {
-          "const": "immutable_original_markdown"
+          "enum": [
+            "immutable_original_markdown",
+            "immutable_original_canvas"
+          ]
         },
         "source_id": {
           "type": "string",
@@ -5525,7 +5543,9 @@
             "enum": [
               "original_source_links_not_current_document_body",
               "markdown_subset_not_full_vault_compatibility",
-              "no_worker_conversion_or_knowledge_admission"
+              "no_worker_conversion_or_knowledge_admission",
+              "canvas_file_nodes_to_exact_markdown_members_only",
+              "canvas_file_nodes_to_exact_batch_members_only"
             ]
           }
         },
@@ -6135,8 +6155,15 @@
           "const": "canvas"
         },
         "source_revision": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "files": {
           "type": "array",
@@ -6165,6 +6192,20 @@
           },
           "minItems": 2,
           "maxItems": 2
+        },
+        "resources": {
+          "description": "Explicit bound-file export only. Bytes are limited to 8 MiB in total; matching path, byte length and SHA-256 are recorded in the manifest.",
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {"type": "string", "minLength": 1, "maxLength": 1024},
+              "content_base64": {"type": "string", "maxLength": 11184812, "contentEncoding": "base64"}
+            },
+            "required": ["path", "content_base64"],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

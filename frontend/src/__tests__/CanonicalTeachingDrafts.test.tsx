@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CanonicalTeachingSpace } from "../spaces/CanonicalTeachingSpace";
-import { CoreWorkingStateSession, type TeachingDraft, type WorkingRead, type WorkingTransport } from "../presentation/coreWorkingState";
+import { CoreWorkingStateSession, teachingDraftNeedsProtection, type TeachingDraft, type WorkingRead, type WorkingTransport } from "../presentation/coreWorkingState";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 
@@ -34,6 +34,16 @@ function preparationEntry():TeachingDraft {
   const entry=draft("12");entry.form.content="frozen body";
   entry.preparation_attempt={operation:"document_create",payload:{body:{create_request_id:"fixed_preparation",title:entry.form.purpose,editor_json:{type:"doc",content:[{type:"paragraph",attrs:{block_id:"fixed"},content:[{type:"text",text:entry.form.content}]}]}}},snapshot:JSON.stringify({purpose:entry.form.purpose,content:entry.form.content}),persistedPurpose:entry.form.purpose,expectedTitle:entry.form.purpose};return entry;
 }
+it("treats a reopened saved preparation as clean and protects edits or an outstanding save", () => {
+  const entry = draft("08");
+  const { purpose, content } = entry.form;
+  const reopened = { ...entry, preparation: { document_id: "doc_saved", version: 1, title: purpose },
+    saved_preparation: JSON.stringify({ purpose, content }) };
+  expect(teachingDraftNeedsProtection(reopened)).toBe(false);
+  expect(teachingDraftNeedsProtection({ ...reopened, form: { ...entry.form, purpose: "", content: "" } })).toBe(true);
+  expect(teachingDraftNeedsProtection({ ...reopened, preparation_attempt: preparationEntry().preparation_attempt })).toBe(true);
+  expect(teachingDraftNeedsProtection(entry)).toBe(true);
+});
 it("clears a frozen preparation through unknown ACK readback while preserving typing made during clearance",async()=>{
   const f=fixture(),entry=preparationEntry();f.server().state.teaching_drafts={"12:":entry};await f.session.load();
   const write=f.transport.write;f.transport.write=async request=>{await write(request);f.session.rememberTeachingDraft("12:",{...entry,form:{...entry.form,content:"later typing"}});throw new Error("clear ACK lost");};

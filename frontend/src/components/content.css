@@ -104,9 +104,3 @@
 .ui-document-embed .ui-pinned-reference { position: static; width: auto; max-width: 100%; }
 .ui-document-embed pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ui-document-embed img, .ui-document-embed video { max-width: 100%; height: auto; }
-
-/* Saved embeds and collections share the reader's scroll flow. Preserve the
-   editor's content height so its toolbar/body cannot paint over later content. */
-.cabin-shell[data-cabin-page="03"] .ui-reader-document > .collection-panel { flex: 0 0 auto; }
-.cabin-shell[data-cabin-page="03"] .ui-reader-document:has(> .ui-document-embeds, > .collection-panel) > .document-editor { flex: 0 0 auto; min-height: 340px; }
-.cabin-shell[data-cabin-page="03"] .ui-reader-document:has(> .ui-document-embeds, > .collection-panel) > .document-editor > div { flex: 0 0 auto; min-height: 260px; overflow: visible; }

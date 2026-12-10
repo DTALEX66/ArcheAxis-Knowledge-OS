@@ -26,6 +26,35 @@ RUNBOOK = REPO / "docs/history/repository-consolidation-20261019/current/AAOS-BA
 # Contract section number -> (artifact, what the artifact establishes). Keyed by number rather
 # than title, because the titles carry suffixes that change as the document is edited.
 COVERAGE: dict[str, tuple[str, str]] = {
+    "38": ("tests/test_siyuan_exchange.py", "native block IDs and exact original return"),
+    "39": ("tests/test_worker_ocr_engine_selection.py", "explicit provider choice and executable identity"),
+    "40": ("tests/test_trilium_exchange.py", "native note selection and bounded HTML edits"),
+    "41": ("tests/test_appflowy_exchange.py", "historical folder views, trash and parent identity"),
+    "42": ("tests/test_onenote_exchange.py", "section text order and repeated paragraph identity"),
+    "43": ("tests/test_anytype_exchange.py", "native IDs, relation options and original directory"),
+    "44": ("tests/test_roam_exchange.py", "graph UID resolution and selected text return"),
+    "45": ("tests/test_bear_exchange.py", "note identity, tags and per-note assets"),
+    "46": ("tests/test_remnote_exchange.py", "structured JSON references and duplicate identities"),
+    "47": ("tests/test_tana_exchange.py", "typed TIF properties and retained relations"),
+    "48": ("tests/test_outline_exchange.py", "archived Markdown sections and attachment preservation"),
+    "49": ("tests/test_logseq_db_exchange.py", "bounded SQLite snapshot and Build EDN identity"),
+    "50": ("tests/test_h5p_external_activity.py", "observed choices and stored external H5P state"),
+    "51": ("tests/test_bookstack_exchange.py", "portable archive hierarchy and tag identity"),
+    "52": ("tests/test_wikijs_exchange.py", "Markdown storage tree paths and selected revisions"),
+    "53": ("tests/test_affine_exchange.py", "BlockSuite raw source, text and rich mark boundaries"),
+    "54": ("tests/test_confluence_exchange.py", "space identity, page structure and archive boundaries"),
+    "55": ("tests/test_ragflow_exchange.py", "static DSL nodes and edges without agent execution"),
+    "56": ("tests/test_maxkb_exchange.py", "knowledge-base QA CSV structure"),
+    "57": ("tests/test_weknora_exchange.py", "FAQ JSON identity and exact-question lookup"),
+    "59": ("tests/test_fastgpt_exchange.py", "dataset fields and custom indexes"),
+    "60": ("tests/test_capacities_exchange.py", "fixed object fields and selected text return"),
+    "61": ("tests/test_docmost_exchange.py", "HTML archive identities and parent tree"),
+    "62": ("tests/test_feishu_exchange.py", "ordered document blocks and link identity"),
+    "64": ("tests/test_yuque_exchange.py", "Lake anchor and linked-card identities"),
+    "65": ("tests/test_remnote_exchange.py", "flat flashcard text directions and selected return"),
+    "68": ("tests/test_offline_backend_update.py", "manifest-bound offline apply and rollback"),
+    "69": ("tests/workers/test_light_formats_odf_rtf.py", "repeated ODS cells and native grid coordinates"),
+    "70": ("tests/workers/test_mail_attachment_members.py", "MIME attachment membership and preserved originals"),
     "37": ("tests/test_git_snapshot_exchange.py", "native Git ZIP commit marker, pinned paths and independently retained file export"),
     "36": ("tests/test_worker_machine_answer.py", "structured SDK model identity, effective reasoning budget, usage and deadline"),
     "35": ("tests/test_logseq_exchange.py", "Logseq native outline identity, editable UTF-8 byte ranges and graph-local references"),
@@ -115,6 +144,34 @@ ALSO_CHECKS: dict[str, list[str]] = {
 # reachable through the maintained contract's exact commands, never a rewritten
 # historical qualification receipt.
 CURRENT_CHECK_COMMANDS = {
+    "tests/test_siyuan_exchange.py": "python -m pytest tests/test_siyuan_exchange.py -q",
+    "tests/test_worker_ocr_engine_selection.py": "python -m pytest tests/test_worker_ocr_engine_selection.py -q",
+    "tests/test_trilium_exchange.py": "python -m pytest tests/test_trilium_exchange.py -q",
+    "tests/test_appflowy_exchange.py": "python -m pytest tests/test_appflowy_exchange.py -q",
+    "tests/test_onenote_exchange.py": "python -m pytest tests/test_onenote_exchange.py -q",
+    "tests/test_anytype_exchange.py": "python -m pytest tests/test_anytype_exchange.py -q",
+    "tests/test_roam_exchange.py": "python -m pytest tests/test_roam_exchange.py -q",
+    "tests/test_bear_exchange.py": "python -m pytest tests/test_bear_exchange.py -q",
+    "tests/test_remnote_exchange.py": "python -m pytest tests/test_remnote_exchange.py -q",
+    "tests/test_tana_exchange.py": "python -m pytest tests/test_tana_exchange.py -q",
+    "tests/test_outline_exchange.py": "python -m pytest tests/test_outline_exchange.py -q",
+    "tests/test_logseq_db_exchange.py": "python -m pytest tests/test_logseq_db_exchange.py -q",
+    "tests/test_h5p_external_activity.py": "python -m pytest tests/test_h5p_external_activity.py -q",
+    "tests/test_bookstack_exchange.py": "python -m pytest tests/test_bookstack_exchange.py -q",
+    "tests/test_wikijs_exchange.py": "python -m pytest tests/test_wikijs_exchange.py -q",
+    "tests/test_affine_exchange.py": "python -m pytest tests/test_affine_exchange.py -q",
+    "tests/test_confluence_exchange.py": "python -m pytest tests/test_confluence_exchange.py -q",
+    "tests/test_ragflow_exchange.py": "python -m pytest tests/test_ragflow_exchange.py -q",
+    "tests/test_maxkb_exchange.py": "python -m pytest tests/test_maxkb_exchange.py -q",
+    "tests/test_weknora_exchange.py": "python -m pytest tests/test_weknora_exchange.py -q",
+    "tests/test_fastgpt_exchange.py": "python -m pytest tests/test_fastgpt_exchange.py -q",
+    "tests/test_capacities_exchange.py": "python -m pytest tests/test_capacities_exchange.py -q",
+    "tests/test_docmost_exchange.py": "python -m pytest tests/test_docmost_exchange.py -q",
+    "tests/test_feishu_exchange.py": "python -m pytest tests/test_feishu_exchange.py -q",
+    "tests/test_yuque_exchange.py": "python -m pytest tests/test_yuque_exchange.py -q",
+    "tests/test_offline_backend_update.py": "python -m pytest tests/test_offline_backend_update.py -q",
+    "tests/workers/test_light_formats_odf_rtf.py": "python -m pytest tests/workers/test_light_formats_odf_rtf.py -q",
+    "tests/workers/test_mail_attachment_members.py": "python -m pytest tests/workers/test_mail_attachment_members.py -q",
     "tests/test_git_snapshot_exchange.py": "python -m pytest tests/test_git_snapshot_exchange.py -q",
     "tests/test_worker_machine_answer.py": "python -m pytest tests/test_worker_machine_answer.py -k staged -q",
     "tests/test_backend_launcher_routes.py": "python -m pytest tests/test_backend_launcher_routes.py -k session_worker -q",
@@ -159,7 +216,15 @@ CURRENT_CHECK_COMMANDS = {
 }
 
 # Sections whose evidence is not a single test file, with where it actually lives.
+EXCHANGE_RECEIPTS = {
+    "58": "dify-static-knowledge-pipeline",
+    "63": "apple-notes-selected-public-record",
+    "66": "installed-onenote-craft-fixed-exports",
+    "67": "installed-heptabase-public-board-export",
+}
+
 EVIDENCE_ELSEWHERE: dict[str, str] = {
+    **EXCHANGE_RECEIPTS,
     "0": "the consumer boundaries, paraphrased from docs/LANGUAGE_BOUNDARY_AUTHORITY_INDEX.md and "
          "checked against that authority and its guard by "
          "tests/maintenance/test_consumer_boundaries.py",
@@ -185,7 +250,7 @@ def contract_sections() -> list[tuple[str, str]]:
 
 def assertions_in(path: Path) -> int:
     text = path.read_text(encoding="utf-8")
-    return len(re.findall(r"\b(assert|assert_eq|assert_ne)!|pytest\.raises|assert ", text))
+    return len(re.findall(r"\b(assert|assert_eq|assert_ne)!|pytest\.raises|assert |\bself\.assert[A-Z]\w*\(", text))
 
 
 def test_every_contract_section_has_a_recorded_check():
@@ -213,6 +278,15 @@ def test_every_recorded_checker_exists_and_asserts():
             empty.append(relative)
     assert not missing, f"recorded checkers that do not exist: {missing}"
     assert not empty, f"recorded checkers with no assertions: {empty}"
+
+
+@pytest.mark.parametrize("section,anchor", EXCHANGE_RECEIPTS.items())
+def test_documented_exchange_receipt_is_reachable(section, anchor):
+    contract = CONTRACT.read_text(encoding="utf-8")
+    body = re.split(r"(?m)^## ", contract.split(f"\n## {section}. ", 1)[1], maxsplit=1)[0]
+    evidence = CONTRACT.with_name("AAOS-UI-FIRST-EXECUTION-20261009.md")
+    assert f"({evidence.name}#{anchor})" in body
+    assert f'id="{anchor}"' in evidence.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("section", sorted(COVERAGE))

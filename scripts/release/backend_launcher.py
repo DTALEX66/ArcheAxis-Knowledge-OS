@@ -57,6 +57,8 @@ OPENMAIC_FILES = {
 }
 OPENMAIC_NODE_MAX_BYTES = 512 * 1024 * 1024
 OPENMAIC_MANIFEST_MAX_BYTES = 16 * 1024 * 1024
+SEMANTIC_CLASSIFIER_DIRECTORY = "runtime/semantic-classifier"
+SEMANTIC_CLASSIFIER_SCHEMA = "archeaxis.semantic-classifier-runtime/v1"
 FAST_LOCAL_WORKER = "workers/machine/worker_machine_fast_local.py"
 FAST_LOCAL_PROFILE_MANIFEST = "fast-local-profile.json"
 FAST_LOCAL_SDK_DIRECTORY = "workers/machine/lmstudio-sdk"
@@ -321,6 +323,26 @@ def document_check_config(data_root: Path) -> tuple[dict | None, str | None]:
         return None, "invalid_config"
 
 
+def _read_backend_manifest(path: Path, info: os.stat_result) -> bytes:
+    def identity(value: os.stat_result) -> tuple:
+        return value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_nlink
+
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or not 0 < info.st_size <= OPENMAIC_MANIFEST_MAX_BYTES):
+        raise LaunchFailure("backend manifest is unusable")
+    with path.open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode) or identity(before) != identity(info):
+            raise LaunchFailure("backend manifest changed before reading")
+        raw = stream.read(info.st_size + 1)
+        after = os.fstat(stream.fileno())
+        current = path.stat()
+        if (len(raw) != info.st_size or not stat.S_ISREG(after.st_mode) or not stat.S_ISREG(current.st_mode)
+                or identity(after) != identity(before) or identity(current) != identity(before)):
+            raise LaunchFailure("backend manifest changed while reading")
+    return raw
+
+
 def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
     """Read only the fixed staged members; a disabled optional provider says why.
 
@@ -354,9 +376,6 @@ def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
 
     def reject_nonfinite(_value):
         raise ValueError("non-finite backend manifest number")
-
-    def file_identity(value):
-        return value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_nlink
 
     def matches(relative, identity, limit):
         """(ok, reason); reason is None only when the member equals its claim."""
@@ -410,22 +429,7 @@ def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
             info = path.stat()
         except OSError as error:
             return None, classified(error, "absent", "manifest_unreadable", path)
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                or not 0 < info.st_size <= OPENMAIC_MANIFEST_MAX_BYTES):
-            return None, "manifest_unusable"
-        with path.open("rb") as stream:
-            before = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
-                    or file_identity(before) != file_identity(info)):
-                return None, "manifest_unusable"
-            raw = stream.read(info.st_size + 1)
-            after = os.fstat(stream.fileno())
-            current = path.stat()
-            if (len(raw) != info.st_size or not stat.S_ISREG(after.st_mode) or not stat.S_ISREG(current.st_mode)
-                    or file_identity(after) != file_identity(before) or file_identity(current) != file_identity(before)):
-                return None, "manifest_unusable"
-        if len(raw) > OPENMAIC_MANIFEST_MAX_BYTES:
-            return None, "manifest_unusable"
+        raw = _read_backend_manifest(path, info)
         document = json.loads(raw.decode("utf-8"), object_pairs_hook=unique, parse_constant=reject_nonfinite)
         if not isinstance(document, dict) or document.get("schema") != "archeaxis.backend-runtime/v1":
             return None, "manifest_invalid"
@@ -575,6 +579,35 @@ def fast_local_worker(root: Path, *, python: Path, supplement: Path | None = Non
     return safe_path(resources, FAST_LOCAL_WORKER)
 
 
+def semantic_classifier_registration(root: Path) -> dict | None:
+    """Project the optional installed registration into trusted Core startup input."""
+    try:
+        manifest = safe_path(root, "backend-runtime-manifest.json")
+        document = json.loads(_read_backend_manifest(manifest, manifest.stat()))
+        selected = document.get("semantic_classifier") if isinstance(document, dict) else None
+        if (not isinstance(selected, dict) or set(selected) != {"schema", "runtime_directory", "model"}
+                or selected["schema"] != SEMANTIC_CLASSIFIER_SCHEMA
+                or selected["runtime_directory"] != SEMANTIC_CLASSIFIER_DIRECTORY):
+            return None
+        model = selected["model"]
+        if (not isinstance(model, dict) or set(model) != {"path", "bytes", "sha256"}
+                or not isinstance(model["path"], str) or not Path(model["path"]).is_absolute()
+                or Path(model["path"]).suffix.lower() != ".gguf"
+                or type(model["bytes"]) is not int or model["bytes"] <= 0
+                or not isinstance(model["sha256"], str) or not re.fullmatch(r"[a-f0-9]{64}", model["sha256"])):
+            return None
+        runtime = safe_path(root, SEMANTIC_CLASSIFIER_DIRECTORY)
+        path = safe_path(root, model["path"])
+        if (not runtime.is_dir() or not path.is_file() or path.stat().st_size != model["bytes"]
+                or not (runtime / "llama-server.exe").is_file()):
+            return None
+        # The Core checks the official executable, dependency closure, and model
+        # content pins before use. Optional failure does not block local startup.
+        return {"runtime_directory": str(runtime), "model": str(path)}
+    except (LaunchFailure, OSError, ValueError):
+        return None
+
+
 def start(
     data_root: Path, port: int, *, workspace_name: str = "workspace.sqlite",
     backend_root: Path | None = None, machine_worker: Path | None = None,
@@ -642,6 +675,9 @@ def start(
         launch["document_check_config"] = check_config
     if check_error is not None:
         launch["document_check_config_error"] = check_error
+    semantic_classifier = semantic_classifier_registration(root)
+    if semantic_classifier is not None:
+        launch["semantic_classifier"] = semantic_classifier
     child = subprocess.Popen(
         [str(core), str(workspace), str(port)],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

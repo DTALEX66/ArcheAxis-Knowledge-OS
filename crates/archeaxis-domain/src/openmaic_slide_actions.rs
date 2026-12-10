@@ -56,6 +56,16 @@ fn sha_matches(text: &Value, expected: &Value) -> bool {
         .is_some_and(|text| expected.as_str() == Some(&digest(text.as_bytes())))
 }
 
+/// Direct saved slides can carry one manual playback step for the verified local
+/// video. Model-generated slide actions keep their separate, narrower admission.
+pub(crate) fn bound_video_action(action: &Value, video_id: &str) -> bool {
+    action.as_object().is_some_and(|fields| fields.len() == 3)
+        && action["type"] == "play_video"
+        && token(action["id"].as_str().unwrap_or(""))
+        && token(video_id)
+        && action["elementId"].as_str() == Some(video_id)
+}
+
 /// The bounded slide-action prompt receives the **normalized** slide so every
 /// focus target it can name is a real mounted element.
 fn action_content(normalized: &Value) -> Result<Value, Error> {

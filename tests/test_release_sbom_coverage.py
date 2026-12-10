@@ -43,23 +43,22 @@ def _write_minimal_sources(root: Path) -> None:
 
     (root / "shared/models/magika/model.onnx").write_bytes(b"onnx")
     (root / "shared/models/magika/LICENSE").write_text("Apache-2.0", encoding="utf-8")
-    # Copy only the repository's selected source trees into this owned fixture;
-    # tests below change the copies, never the source originals.
-    provider = root / "services/learning-providers"
-    release_sbom._native_path(provider).mkdir(parents=True, exist_ok=True)
-    shutil.copytree(
-        release_sbom._native_path(REPO / "services/learning-providers/openmaic/vendor"),
-        release_sbom._native_path(provider / "openmaic/vendor"),
-    )
-    release_sbom._native_path(provider / "deeptutor").mkdir(parents=True)
-    shutil.copy2(
-        release_sbom._native_path(REPO / "services/learning-providers/deeptutor/LICENSE"),
-        release_sbom._native_path(provider / "deeptutor/LICENSE"),
-    )
-    shutil.copytree(
-        release_sbom._native_path(REPO / "services/learning-providers/deeptutor/upstream"),
-        release_sbom._native_path(provider / "deeptutor/upstream"),
-    )
+    # Keep writable copies of all pinned inputs for the missing/tampered tests.
+    pinned_paths = set()
+    for spec in release_sbom.SOURCE_ONLY_COMPONENTS:
+        pinned_paths.update(release_sbom._source_path(name) for name in spec["files"])
+        for name in spec.get("manifests", {}):
+            relative = release_sbom._source_path(name)
+            pinned_paths.add(relative)
+            manifest = json.loads(release_sbom._native_path(REPO / relative).read_bytes())
+            members = manifest.get("originals", manifest.get("files"))
+            pinned_paths.update(
+                relative.parent / release_sbom._source_path(member) for member in members
+            )
+    for relative in sorted(pinned_paths):
+        destination = release_sbom._native_path(root / relative)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(release_sbom._native_path(REPO / relative), destination)
 
 
 def test_collect_components_covers_canonical_roots_and_vendored_assets(tmp_path: Path):

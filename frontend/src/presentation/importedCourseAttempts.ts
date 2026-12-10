@@ -6,8 +6,8 @@ import type { ImportedQuestion } from "./importedCourse";
 type Activity = { activity_id: string; material: { document_id: string; version: number; content_sha256: string };
   provider: { id: "openmaic"; version: "1.3.0" }; question: { question_id: string; question_version: string }; grant: null };
 type Submission = { client_event_id: string; answer: string; provider_correct: null; self_report: false; rating: null };
-export type CourseAttempt = { activity: Activity; attemptId: string; eventId: string; cancelId: string; submission?: Submission };
-export type CourseHistoryRow = { attemptId: string; state: "pending" | "submitted" | "cancelled";
+export type CourseAttempt = { activity: Activity; attemptId: string; eventId: string; cancelId: string; originRestoreEpoch?: string; submission?: Submission };
+export type CourseHistoryRow = { activityId: string; attemptId: string; originRestoreEpoch: string; state: "pending" | "submitted" | "cancelled";
   answer: string | null; clientEventId: string | null; selfReport: boolean | null; rating: string | null;
   createdAt: string; completedAt: string | null };
 export type MaterialStatus = "current" | "historical" | "unavailable";
@@ -38,6 +38,18 @@ export function newCourseAttempt(activity: Activity): CourseAttempt {
   return { activity, attemptId: `attempt_${crypto.randomUUID()}`, eventId: `event_${crypto.randomUUID()}`,
     cancelId: `cancel_${crypto.randomUUID()}` };
 }
+
+/** Attach an explicitly selected pending history row. Starting it again could create a missing attempt. */
+export async function resumeCourseAttempt(activity: Activity, row: CourseHistoryRow, restoreEpoch: string): Promise<CourseAttempt> {
+  if (!validToken(activity.activity_id) || row.activityId !== activity.activity_id || !validToken(row.attemptId)
+    || row.state !== "pending" || row.answer !== null || row.clientEventId !== null || row.completedAt !== null) invalid();
+  if (!validToken(restoreEpoch) || row.originRestoreEpoch !== restoreEpoch)
+    throw new Error("这次未提交的作答属于另一恢复代次，不能继续。请保留历史记录并开始新一次作答。");
+  const identity = await hash(["openmaic-resumed-attempt/v1", activity.activity_id, row.attemptId, restoreEpoch]);
+  return { activity, attemptId: row.attemptId, eventId: `event_resumed_${identity}`,
+    cancelId: `cancel_resumed_${identity}`, originRestoreEpoch: restoreEpoch };
+}
+
 function activityReceipt(value: unknown, activity: Activity) {
   const receipt = object(value);
   if (receipt.schema !== "archeaxis.provider-learning-activity/v1" || !sameValue(receipt.activity, activity)
@@ -46,16 +58,19 @@ function activityReceipt(value: unknown, activity: Activity) {
   materialStatus(receipt.material_status);
 }
 /** `current` stops a late response from starting another operation after unmount/reselection. */
-export async function startCourseAttempt(attempt: CourseAttempt, current: () => boolean): Promise<MaterialStatus | null> {
+export async function startCourseAttempt(attempt: CourseAttempt, current: () => boolean,
+  onOrigin?: (restoreEpoch: string) => void): Promise<MaterialStatus | null> {
   activityReceipt(await coreCommand("learning_provider_activity_create", { body: attempt.activity }), attempt.activity);
   if (!current()) return null;
   const receipt = object(await coreCommand("learning_provider_attempt_start", { activity_id: attempt.activity.activity_id,
     body: { attempt_id: attempt.attemptId } }));
   if (receipt.schema !== "archeaxis.provider-learning-attempt/v1" || receipt.activity_id !== attempt.activity.activity_id
-    || receipt.attempt_id !== attempt.attemptId || receipt.state !== "pending" || typeof receipt.origin_restore_epoch !== "string"
+    || receipt.attempt_id !== attempt.attemptId || receipt.state !== "pending" || !validToken(receipt.origin_restore_epoch)
     || typeof receipt.duplicate !== "boolean") invalid();
   const status = materialStatus(receipt.material_status);
-  return current() ? status : null;
+  if (!current()) return null;
+  onOrigin?.(receipt.origin_restore_epoch as string);
+  return status;
 }
 
 function checkedValues(question: ImportedQuestion, selected: string[]): string[] {
@@ -98,7 +113,7 @@ export async function readCourseHistory(activity: Activity, cursor?: string): Pr
   const rows = response.attempts.map(item => {
     const row = object(item);
     if (!validToken(row.attempt_id) || !["pending", "submitted", "cancelled"].includes(row.state as string)
-      || typeof row.origin_restore_epoch !== "string" || typeof row.created_at !== "string"
+      || !validToken(row.origin_restore_epoch) || typeof row.created_at !== "string"
       || !(row.completed_at === null || typeof row.completed_at === "string")
       || !(row.client_event_id === null || validToken(row.client_event_id))) invalid();
     let answer: string | null = null, selfReport: boolean | null = null, rating: string | null = null;
@@ -110,10 +125,10 @@ export async function readCourseHistory(activity: Activity, cursor?: string): Pr
       answer = result.answer;
       selfReport = result.self_report as boolean;
       rating = result.rating as string | null;
-    } else if (row.result !== null || row.client_event_id !== null) invalid();
-    return { attemptId: row.attempt_id as string, state: row.state as CourseHistoryRow["state"], answer,
-      clientEventId: row.client_event_id as string | null, selfReport, rating, createdAt: row.created_at as string,
-      completedAt: row.completed_at as string | null };
+    } else if (row.result !== null || row.client_event_id !== null || (row.state === "pending" && row.completed_at !== null)) invalid();
+    return { activityId: activity.activity_id, attemptId: row.attempt_id, originRestoreEpoch: row.origin_restore_epoch,
+      state: row.state as CourseHistoryRow["state"], answer, clientEventId: row.client_event_id as string | null,
+      selfReport, rating, createdAt: row.created_at, completedAt: row.completed_at as string | null };
   });
   if (rows.some((row, index) => (index === 0 && cursor !== undefined && row.attemptId <= cursor)
       || (index > 0 && row.attemptId <= rows[index - 1].attemptId))
@@ -132,8 +147,8 @@ export async function submitCourseAttempt(attempt: CourseAttempt, current: () =>
     || receipt.provider_result_verification !== "unverified_client_report" || receipt.independent_mastery !== "not_established") invalid();
   materialStatus(receipt.material_status);
   if (!current()) return null;
-  // Start just before the random ID lexicographically; paginate instead of assuming a single page.
-  let cursor: string | undefined = attempt.attemptId.slice(0, -1);
+  // Start just before the existing ID lexicographically; paginate instead of assuming a single page.
+  let cursor: string | undefined = attempt.attemptId.slice(0, -1) || undefined;
   for (let page = 0; page < 8; page++) {
     const history = await readCourseHistory(attempt.activity, cursor);
     if (!current()) return null;

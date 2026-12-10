@@ -281,6 +281,96 @@ async fn a_location_whose_value_the_projection_does_not_contain_is_refused() {
 }
 
 #[tokio::test]
+async fn typed_jsonl_anchors_require_the_original_scalar_in_the_selected_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("typed-jsonl.sqlite");
+    let db = path.to_str().unwrap();
+    let (source_id, revision) = seed(db);
+    let text = concat!(
+        "{\"rate\":1.20e-2,\"reviewed\":false,\"wide\":18446744073709551616}\n\n",
+        "{\"rate\":0.0120,\"reviewed\":null,\"decoy\":\"1.20e-2\",\"other\":11.20e-2}\n",
+    );
+    let mut loss = json!({"params": {"format": {"format": "jsonl", "locations": [
+        {"kind": "object_path", "path": "/rate", "record": 1, "value": 0.012, "source_lexeme": "1.20e-2"},
+        {"kind": "object_path", "path": "/rate", "record": 2, "value": 0.012, "source_lexeme": "0.0120"},
+        {"kind": "object_path", "path": "/reviewed", "record": 1, "value": false, "source_lexeme": "false"},
+        {"kind": "object_path", "path": "/reviewed", "record": 2, "value": null, "source_lexeme": "null"},
+        {"kind": "object_path", "path": "/wide", "record": 1, "value": serde_json::from_str::<serde_json::Value>("18446744073709551616").unwrap(), "source_lexeme": "18446744073709551616"}
+    ]}}});
+    let replace_output = |kind: &str, content: &str| {
+        let conn = init_workspace(db).unwrap();
+        let metadata =
+            json!({"kind": kind, "sha256": digest(content), "byte_length": content.len()});
+        assert_eq!(
+            conn.execute(
+                "UPDATE job_outputs SET content=?1,metadata_json=?2 WHERE job_id='text-job' AND attempt=1 AND kind=?3",
+                rusqlite::params![content, metadata.to_string(), kind],
+            )
+            .unwrap(),
+            1,
+        );
+    };
+    replace_output("text", text);
+    replace_output("loss_report", &loss.to_string());
+    let locator = |path: &str, record: Option<u64>| {
+        let mut value = json!({"type": "format_location", "job_id": "text-job", "attempt": 1,
+                              "kind": "object_path", "path": path});
+        if let Some(record) = record {
+            value["where"] = json!({"record": record});
+        }
+        value
+    };
+    let anchor = |path, record, lexeme| body(&revision, locator(path, record), &digest(lexeme));
+    for (path, record, lexeme) in [
+        ("/rate", 1, "1.20e-2"),
+        ("/rate", 2, "0.0120"),
+        ("/reviewed", 1, "false"),
+        ("/reviewed", 2, "null"),
+        ("/wide", 1, "18446744073709551616"),
+    ] {
+        let (status, response) = post(db, &source_id, anchor(path, Some(record), lexeme)).await;
+        assert_eq!(status, StatusCode::CREATED, "{response}");
+        assert_eq!(response["location_status"], "located");
+    }
+    for (record, lexeme) in [(None, "1.20e-2"), (Some(2), "1.20e-2"), (Some(1), "0.012")] {
+        let (status, response) = post(db, &source_id, anchor("/rate", record, lexeme)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{response}");
+    }
+
+    // A stale receipt cannot borrow a literal from a different record, a quoted string, or
+    // a longer token. A plausible token with the wrong receipt value also fails verification.
+    loss["params"]["format"]["locations"][1]["source_lexeme"] = json!("1.20e-2");
+    loss["params"]["format"]["locations"][0]["value"] = json!(false);
+    replace_output("loss_report", &loss.to_string());
+    for record in [1, 2] {
+        let (status, response) =
+            post(db, &source_id, anchor("/rate", Some(record), "1.20e-2")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{response}");
+    }
+    loss["params"]["format"]["locations"][0]["value"] = json!(0.013);
+    replace_output("loss_report", &loss.to_string());
+    let (status, response) = post(db, &source_id, anchor("/rate", Some(1), "1.20e-2")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{response}");
+
+    // This same typed location also works with ordinary JSON, but does not open a typed path
+    // for YAML or TOML even if a receipt repeats the JSON kind, spelling and checksum.
+    loss["params"]["format"]["locations"] = json!([
+        {"kind": "object_path", "path": "/rate", "value": 0.012, "source_lexeme": "1.20e-2"}
+    ]);
+    replace_output("text", "{\"rate\":1.20e-2}");
+    for (format, expected) in [
+        ("json", StatusCode::CREATED),
+        ("yaml", StatusCode::BAD_REQUEST),
+        ("toml", StatusCode::BAD_REQUEST),
+    ] {
+        loss["params"]["format"]["format"] = json!(format);
+        replace_output("loss_report", &loss.to_string());
+        let (status, response) = post(db, &source_id, anchor("/rate", None, "1.20e-2")).await;
+        assert_eq!(status, expected, "{format}: {response}");
+    }
+}
+
+#[tokio::test]
 async fn a_wrong_digest_or_a_superseded_attempt_stops_the_locator() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir

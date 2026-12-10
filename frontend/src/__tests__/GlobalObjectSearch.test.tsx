@@ -57,3 +57,104 @@ it("mounts actual content search in the global command and closes after opening 
   expect(open).toHaveBeenCalledWith({kind:"document",document_id:"document-fixed",version:3},sha);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+const semanticCandidate = {
+  knowledge_id: "knowledge_fixed", knowledge_version: "knowledge_fixed",
+  body: "固定的温度校准知识", status: "accepted", receipt_hash: sha, anchor_id: "anchor_original",
+  source_id: "source_original", source_revision: sha, current_source_revision: sha,
+};
+const semanticRank = {
+  knowledge_id: semanticCandidate.knowledge_id, knowledge_version: semanticCandidate.knowledge_version,
+  anchor_id: semanticCandidate.anchor_id, source_id: semanticCandidate.source_id,
+  source_revision: semanticCandidate.source_revision, score: 0.75,
+};
+const noRank = { complete: false, rank: [] };
+const baseSemantic = { q: "温度", schema: "archeaxis.semantic-search/v1", candidate_count: 1,
+  candidates: [semanticCandidate], index_persisted: false };
+const selectedKnowledge = {
+  knowledge_id: semanticCandidate.knowledge_id, body: semanticCandidate.body,
+  anchor_id: semanticCandidate.anchor_id, source_id: semanticCandidate.source_id,
+};
+
+it("runs semantic query only by explicit click and opens its exact saved knowledge", async () => {
+  bridge.call.mockImplementation(async(op:string) => {
+    if(op==="semantic_search")return {...baseSemantic,status:"AVAILABLE",complete:true,
+      embedding:{complete:true,rank:[semanticRank]},
+      reranker:{complete:true,rank:[{...semanticRank,yes_logprob:-0.25,no_logprob:-2,reasoning_tokens:0}]}};
+    if(op==="knowledge_get")return selectedKnowledge;
+    throw new Error(op);
+  });
+  const open = vi.fn();
+  render(<GlobalObjectSearch query=" 温度 " onOpen={open}/>);
+  expect(bridge.call).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  expect(await screen.findByText("按重排结果显示 1 / 1 条知识。")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:semanticCandidate.body}));
+  await act(async()=>{});
+  expect(bridge.call.mock.calls).toEqual([
+    ["semantic_search",{body:{q:"温度"}}],
+    ["knowledge_get",{id:semanticCandidate.knowledge_id}],
+  ]);
+  expect(open).toHaveBeenCalledWith({kind:"knowledge",knowledge_id:semanticCandidate.knowledge_version});
+});
+
+it("labels partial vector ranking and refuses mismatched saved knowledge", async () => {
+  bridge.call.mockImplementation(async(op:string) => op==="semantic_search"
+    ? {...baseSemantic,status:"PARTIAL",complete:false,embedding:{complete:true,rank:[semanticRank]},reranker:noRank}
+    : {...selectedKnowledge,anchor_id:"other_anchor"});
+  const open = vi.fn();
+  render(<GlobalObjectSearch query="温度" onOpen={open}/>);
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  expect(await screen.findByText("语义查询部分可用。按向量相似度显示 1 / 1 条知识。")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:semanticCandidate.body}));
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("uses the classifier only after an explicit choice and search", async () => {
+  bridge.call.mockResolvedValue({
+    ...baseSemantic,status:"PARTIAL",complete:false,embedding:noRank,
+    reranker:{complete:true,protocol:"qwen-classifier-pooled-yes/v1",
+      rank:[{...semanticRank,score_kind:"qwen-classifier-pooled-yes/v1"}]},
+  });
+  render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
+  const classifier=screen.getByRole("checkbox",{name:"使用本机分类重排"});
+  expect(classifier).not.toBeChecked();
+  fireEvent.click(classifier);
+  expect(bridge.call).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  expect(await screen.findByText("语义查询部分可用。按重排结果显示 1 / 1 条知识。")).toBeInTheDocument();
+  expect(bridge.call).toHaveBeenCalledTimes(1);
+  expect(bridge.call).toHaveBeenCalledWith("semantic_search",{
+    body:{q:"温度",reranker:"local-classifier"},
+  });
+});
+
+it.each([
+  ["UNAVAILABLE",baseSemantic,"本机语义模型或排序服务暂不可用。仍可按文字搜索。"],
+  ["EMPTY",{...baseSemantic,candidate_count:0,candidates:[]},"工作区暂无已接受的知识。可以按文字搜索资料。"],
+])("distinguishes %s and retains ordinary search", async (status,receipt,message) => {
+  bridge.call.mockImplementation(async(op:string) => op==="semantic_search"
+    ? {...receipt,status,complete:false,embedding:noRank,reranker:noRank}
+    : found);
+  render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  expect(screen.queryByRole("list",{name:"本地语义搜索结果"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"搜索本地内容"}));
+  expect(await screen.findByRole("button",{name:"文档 · 中文笔记 · v3"})).toBeInTheDocument();
+  expect(bridge.call).toHaveBeenCalledWith("search",{q:"温度",active_only:false});
+});
+
+it("ignores late semantic results when query composition changes", async () => {
+  let finish!:(result:unknown)=>void;
+  bridge.call.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+  const view=render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  view.rerender(<GlobalObjectSearch query="校准" composing onOpen={()=>{}}/>);
+  await act(async()=>finish({...baseSemantic,status:"PARTIAL",complete:false,
+    embedding:{complete:true,rank:[semanticRank]},reranker:noRank}));
+  expect(screen.getByRole("button",{name:"语义搜索已接受知识"})).toBeDisabled();
+  expect(screen.queryByRole("list",{name:"本地语义搜索结果"})).not.toBeInTheDocument();
+  expect(bridge.call).toHaveBeenCalledTimes(1);
+});

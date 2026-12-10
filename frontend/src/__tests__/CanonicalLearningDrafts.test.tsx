@@ -1,5 +1,5 @@
 import {findLearningItemButton,getLearningItemButton} from "../test/learningQueue";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
@@ -100,9 +100,13 @@ it("opens the pinned learning draft only after the user preserves a restore cand
 it("discards only an explicitly confirmed draft and resets the current answer after Core ACK",async()=>{
   const f=fixture();await f.session.load();render(<CoreWorkingStateProvider session={f.session}><CanonicalLearningSpace/></CoreWorkingStateProvider>);
   const user=userEvent.setup();await user.click(await findLearningItemButton("a"));await user.type(await screen.findByLabelText("本次答案"),"discard only on request");
-  await user.click(screen.getByLabelText("保留的学习答案 assessment_a_v1").closest("details")!.querySelector("summary")!);const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
+  await user.click(screen.getByLabelText("保留的学习答案 assessment_a_v1").closest("details")!.querySelector("summary")!);
   await user.click(screen.getByRole("button",{name:"丢弃草稿 a"}));expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v1.answer).toBe("discard only on request");
-  confirm.mockReturnValue(true);await user.click(screen.getByRole("button",{name:"丢弃草稿 a"}));await screen.findByText("已丢弃这份学习草稿。");
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"保留答案"}));
+  await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  await user.click(screen.getByRole("button",{name:"丢弃草稿 a"}));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"丢弃答案"}));
+  await screen.findByText("已丢弃这份学习草稿。");
   expect(f.session.getSnapshot().state.learning_drafts).toBeUndefined();expect(screen.getByLabelText("本次答案")).toHaveValue("");
   expect(call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);
 });
@@ -113,6 +117,8 @@ it("refuses an oversized review journal before freezing input and permits freein
   await screen.findByLabelText("本次答案");const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"记录复习结果"}));await screen.findByText(/复习内容与其他草稿合计超过 1 MiB；请先保存或明确丢弃其他草稿/);
   expect(screen.getByLabelText("本次答案")).toBeEnabled();expect(f.session.getSnapshot().status).toBe("ready");expect(f.session.getSnapshot().state.pending_reviews).toBeUndefined();expect(f.transport.write).not.toHaveBeenCalled();
   expect(call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);
-  vi.spyOn(window,"confirm").mockReturnValue(true);await user.click(screen.getByLabelText("保留的学习答案 assessment_1").closest("details")!.querySelector("summary")!);await user.click(screen.getByRole("button",{name:"丢弃草稿 item1"}));await screen.findByText("已丢弃这份学习草稿。");
+  await user.click(screen.getByLabelText("保留的学习答案 assessment_1").closest("details")!.querySelector("summary")!);await user.click(screen.getByRole("button",{name:"丢弃草稿 item1"}));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"丢弃答案"}));
+  await screen.findByText("已丢弃这份学习草稿。");
   expect(Object.keys(f.session.getSnapshot().state.learning_drafts??{})).toHaveLength(14);expect(f.session.getSnapshot().status).toBe("ready");
 });

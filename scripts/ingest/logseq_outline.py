@@ -27,7 +27,7 @@ def references(tree):
     if len(tree) == 2 and tree[0] == "Link":
         link = tree[1]
         kind, target = link["url"]
-        if kind in ("Page_ref", "Block_ref", "Search") and isinstance(target, str):
+        if kind in ("Page_ref", "Block_ref", "Search", "File") and isinstance(target, str):
             label = link["full_text"]
             yield kind, target, label, label.startswith("![")
         return
@@ -45,7 +45,7 @@ def references(tree):
         yield from references(child)
 
 
-def split_outline(raw, ast, fmt):
+def split_outline(raw, ast, fmt, *, include_properties=False):
     # mldoc positions count UTF-8 bytes, including newlines. A BOM belongs to
     # the file encoding and is removed before parsing and restored on export.
     data = raw.removeprefix(codecs.BOM_UTF8)
@@ -79,22 +79,28 @@ def split_outline(raw, ast, fmt):
         if not level:
             props.update(properties)
         ident = native_uuid(properties.get("id", "")) if level else None
-        records.append((level, ident, start, ending, body))
+        records.append((level, ident, start, ending, body, properties))
         links.extend(references(nodes))
 
     counts = Counter(ident for _, ident, *_ in records if ident)
     blocks, parents = [], []
-    for i, (level, ident, start, ending, body) in enumerate(records):
+    for i, (level, ident, start, ending, body, properties) in enumerate(records):
         key = ident if ident and counts[ident] == 1 else f"logseq-{i}"
         while parents and parents[-1][0] >= level:
             parents.pop()
         attrs = {"block_id": key, "native_id": ident, "level": level, "parent": parents[-1][1] if parents else None,
                  "prefix": start, "ending": ending}
+        if include_properties and level:
+            attrs["logseq_properties"] = properties
         blocks.append({"type": "paragraph", "attrs": attrs,
                        "content": [{"type": "text", "text": body}] if body else []})
         if level:
             parents.append((level, key))
     return blocks, links, props
+
+
+def outline_identity(blocks):
+    return [(b["attrs"]["block_id"], b["attrs"]["level"], b["attrs"]["parent"]) for b in blocks]
 
 
 def page_name(path):

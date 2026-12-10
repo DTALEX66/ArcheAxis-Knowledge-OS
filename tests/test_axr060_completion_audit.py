@@ -113,6 +113,77 @@ _UPSTREAM_PINS = (
     ("zotero/translation-server", "00032f679fb3a91b682fd54c9926d920caaf6aef", {_COMPATIBILITY_MATRIX}),
 )
 
+# Fixed public fixture links recorded by the V3 interoperability evidence.
+# Companion blob and documentation IDs appear as provenance fields in the matrix,
+# where they are not local AAOS objects or release identifiers.
+_INTEROP_SOURCE_REVISIONS = (
+    ("1Panel-dev/MaxKB", "0fa9a0dae8850c1878f087f0d81c974c1d424b06"),
+    ("laurent22/joplin", "1cf45816a05be674dd72c5928e3be147fb5137cf"),
+    ("larksuite/oapi-sdk-python", "2bff3fbf434a9b6514fc882f7e4bc36ade355bcf"),
+    ("infiniflow/ragflow", "392ec99651da78f6a8e1a2f60fe4818a95a8651d"),
+    ("threeplanetssoftware/apple_cloud_notes_parser", "4754a2b62686570cca46690d101079e80cf6ae66"),
+    ("LumiEducation/H5P-Nodejs-library", "493cd3ee5c9a9b7dddaa6c6ce95750f92485dead"),
+    ("theluckystrike/remnote-json-import", "643e2722ae368d388e63ba217e9edf0df2755903"),
+    ("outline/outline", "754672e9dc10de86d0bd6cf6e6973001452399f5"),
+    ("langgenius/dify", "7bef4e1b2dc21b2c694d3243425dd3fa6288f916"),
+    ("AppFlowy-IO/AppFlowy", "8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93"),
+    ("toeverything/AFFiNE", "90d093f418fdbb68e40d706cafb15e15cb174311"),
+    ("docmost/docmost", "ac6ef60473403cbd519045cbd6046e2e8145e6f6"),
+    ("apache/tika", "bc502d9c81ae0cfea8c223bb907c5b61c4bc2133"),
+    ("requarks/wiki-docs-v3", "c2732bf14ea18f28bd4c19297964539634f4702a"),
+    ("Tencent/WeKnora", "c3786353b79b0541ebd5c37b40b6fbd905053ef6"),
+    ("logseq/logseq", "cbf67bffc8caba96d2b7ae4444c34f0429ff6096"),
+    ("TriliumNext/Trilium", "d83d7151f1c6d4292be88d8d34008f409b252f7f"),
+    ("anyproto/any-block", "e5492f6c161127b904e1325f8b52c339e9062f1e"),
+    ("tanainc/tana-import-tools", "f334dbb829a33787e4292e3ad10638d28d4449ff"),
+    ("obsidianmd/obsidian-importer", "fa9444a188459f227b07ec121ad03d26bd6b301a"),
+)
+_INTEROP_MATRIX_PROVENANCE = frozenset(sha for _, sha in _INTEROP_SOURCE_REVISIONS) | {
+    "51a5e2df113c02bf95c5b94f4809774f6113da53",  # Bear fixture blob
+    "5a06813ddee4e8f5e02c9ef45d45f04fc4c4641a",  # Roam fixture blob
+    "628cdde0b6f1d90c4722e2bfebb2fd00a5186825",  # Logseq documentation revision
+    "839cfc9b047fd01eed677caf77dcce4a3e52e970",  # AFFiNE fixture blob
+    "9a8dac3a8751899ceb75992d68d70797e7e13303",  # Tana fixture blob
+    "a5001085e0c0758a868fca0a9196bd8ada8b918f",  # Outline fixture blob
+    "c75327b79bfd4393473713cafb66cf90be2b131c",  # Docmost documentation revision
+    "e5e0c34c85b925c9957773caa995ef690d6ee6b0",  # FastGPT template revision
+}
+
+
+def _mask_interop_provenance(relative: str, text: str) -> str:
+    if relative not in {_COMPATIBILITY_MATRIX, _CI_OBSERVATION_SURFACE}:
+        return text
+    refs = set(_INTEROP_SOURCE_REVISIONS)
+
+    def replace_link(match: re.Match[str]) -> str:
+        github_page = match["host"] == "github.com"
+        if github_page != bool(match["view"]) or (match["repository"], match["sha"]) not in refs:
+            return match[0]
+        # Keep JSON text and its provenance fields parseable for the next step.
+        return match[0].removesuffix(match["sha"]) + " " * 40
+
+    text = re.sub(
+        r"(?<![\w./@-])https://(?P<host>github\.com|raw\.githubusercontent\.com)/"
+        r"(?P<repository>[\w.-]+/[\w.-]+)(?P<view>/(?:tree|blob))?/(?P<sha>[0-9a-f]{40})\b",
+        replace_link,
+        text,
+    )
+    if relative != _COMPATIBILITY_MATRIX:
+        return text
+
+    def replace_field(match: re.Match[str]) -> str:
+        return re.sub(
+            r"\b[0-9a-f]{40}\b",
+            lambda sha: " " * 40 if sha[0] in _INTEROP_MATRIX_PROVENANCE else sha[0],
+            match[0],
+        )
+
+    return re.sub(
+        r'"(?:version_basis|source_version|boundary)"\s*:\s*"(?:[^"\\]|\\.)*"',
+        replace_field,
+        text,
+    )
+
 
 def _mask_upstream_pins(relative: str, text: str) -> str:
     for repository, sha, surfaces in _UPSTREAM_PINS:
@@ -222,6 +293,7 @@ def _surface_shas(root: Path) -> set[str]:
         relative = path.relative_to(root).as_posix()
         scan_text = _mask_ci_observation_values(relative, text)
         scan_text = _mask_upstream_pins(relative, scan_text)
+        scan_text = _mask_interop_provenance(relative, scan_text)
         found.update(set(re.findall(r"\b[0-9a-f]{40}\b", scan_text)) - _external_source_shas(relative, scan_text))
     return found
 
@@ -699,6 +771,26 @@ def test_upstream_pins_only_mask_the_scoped_occurrence(tmp_path: Path):
     report.write_text(f"logseq/docs@{_FAKE_FULL_ID}")
     assert _FAKE_FULL_ID in _surface_shas(root)
     (root / _LOCKED_SURFACES[0]).write_text(reference)
+    assert sha in _surface_shas(root)
+
+
+def test_interop_provenance_does_not_mask_unscoped_sha_claims(tmp_path: Path):
+    root = _fixture_root(tmp_path)
+    repository, sha = _INTEROP_SOURCE_REVISIONS[0]
+    link = f"https://raw.githubusercontent.com/{repository}/{sha}/fixture.csv"
+    report = root / _CI_OBSERVATION_SURFACE
+    matrix = root / _COMPATIBILITY_MATRIX
+    report.write_text(link, encoding="utf-8")
+    matrix.write_text(json.dumps({"version_basis": f"Official source at {sha}"}), encoding="utf-8")
+    assert sha not in _surface_shas(root)
+
+    matrix.write_text(json.dumps({"release_sha": sha}), encoding="utf-8")
+    assert sha in _surface_shas(root)
+    matrix.unlink()
+    report.write_text(link.replace(repository, "other/repository"), encoding="utf-8")
+    assert sha in _surface_shas(root)
+    report.write_text(link, encoding="utf-8")
+    (root / _LOCKED_SURFACES[0]).write_text(link, encoding="utf-8")
     assert sha in _surface_shas(root)
 
 

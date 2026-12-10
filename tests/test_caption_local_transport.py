@@ -3,6 +3,7 @@ import base64
 import importlib.util
 import json
 import threading
+from urllib.error import HTTPError, URLError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -92,6 +93,53 @@ def test_reasoning_only_is_not_a_description(monkeypatch):
 
     monkeypatch.setattr(caption, "local_urlopen", lambda *args, **kwargs: Response())
     assert caption._call({"base": "http://127.0.0.1/v1", "protocol": "openai"}, "synthetic-model", "c3ludGhldGlj", 2) == ""
+
+
+@pytest.mark.parametrize(("failure", "code", "status"), [
+    (TimeoutError("synthetic timeout"), "transport_timeout", None),
+    (URLError(ConnectionResetError("synthetic reset")), "transport_connection", None),
+    (URLError("synthetic unresolved transport"), "transport_failed", None),
+    (HTTPError("http://127.0.0.1/v1", 503, "private response text", None, None), "http_response", 503),
+    (ValueError("synthetic bad response"), "protocol_refused", None),
+])
+def test_caption_records_failure_class_without_retry_or_provider_text(tmp_path, monkeypatch, failure, code, status):
+    caption = load_caption()
+    image = tmp_path / "selected.jpg"
+    image.write_bytes(b"synthetic marker")
+    calls = []
+
+    def fail(*args, **kwargs):
+        calls.append(True)
+        raise failure
+
+    monkeypatch.setattr(caption, "local_urlopen", fail)
+    endpoint = {"base": "http://127.0.0.1/v1", "protocol": "openai", "model": "synthetic-model"}
+    with pytest.raises(caption.CaptionError) as seen:
+        caption.describe(image, require_identity=True, endpoint_override=endpoint)
+    assert calls == [True]
+    assert (seen.value.code, seen.value.http_status) == (code, status)
+    assert "private response text" not in str(seen.value)
+
+
+@pytest.mark.parametrize(("description","metadata","code"), [
+    ("", {}, "response_empty"),
+    ("text", {"actual_model":"", "finish_reason":"stop"}, "response_identity_unverified"),
+    ("text", {"actual_model":"synthetic-model", "finish_reason":"unknown"}, "response_identity_unverified"),
+])
+def test_caption_empty_or_missing_identity_remain_distinct_terminal_states(tmp_path, monkeypatch, description, metadata, code):
+    caption = load_caption()
+    image = tmp_path / "selected.jpg"
+    image.write_bytes(b"synthetic marker")
+
+    def call(*args, receipt=None, **kwargs):
+        receipt.update(metadata)
+        return description
+
+    monkeypatch.setattr(caption, "_call", call)
+    endpoint = {"base": "http://127.0.0.1/v1", "protocol": "openai", "model": "synthetic-model"}
+    with pytest.raises(caption.CaptionError) as seen:
+        caption.describe(image, require_identity=True, endpoint_override=endpoint)
+    assert seen.value.code == code
 
 
 @pytest.mark.parametrize(

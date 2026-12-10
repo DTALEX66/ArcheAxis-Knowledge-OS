@@ -1,76 +1,12 @@
-/* Shared visual refinement. Product state stays in the existing React/Core surfaces. */
-:root {
-  --ax-glass: color-mix(in srgb, var(--ax-panel) 78%, transparent);
-  --ax-glass-strong: color-mix(in srgb, var(--ax-panel) 93%, transparent);
-  --ax-glass-edge: color-mix(in srgb, var(--ax-accent-bright) 20%, var(--ax-border));
-  --ax-edge-light: #ffffff12;
-  --ax-orbit-secondary: #b8a0f5;
-  --ax-material-shadow: 0 16px 44px #02071224, inset 0 1px 0 var(--ax-edge-light);
-  --ax-space-haze: color-mix(in srgb, var(--ax-accent-bright) 7%, transparent);
-  --ax-space-nebula: color-mix(in srgb, var(--ax-orbit-secondary) 7%, transparent);
-  --ax-star-color: #d3eaff55;
-  --ax-font-display: "Iowan Old Style", "Songti SC", "STSong", "SimSun", serif;
-}
+/* Shared visual refinement. Product state stays in the existing React/Core surfaces.
+   令牌（--ax-glass / --ax-edge-light / --ax-material-shadow 等）已收敛到 tokens.css，
+   本文件不再定义任何令牌，也不再包含 cosmic / blueprint-light 遗留分支。 */
 
-:root[data-aaos-theme="cosmic"] {
-  --aaos-background: #070b14;
-  --ax-canvas: #070b14;
-  --aaos-sidebar: #0b1422;
-  --aaos-surface: #101b2b;
-  --ax-panel: #101b2b;
-  --ax-bg-inset: #0a1320;
-  --ax-elevated: #182638;
-  --ax-raised: #152234;
-  --aaos-primary: #22d3ee;
-  --ax-accent: #22d3ee;
-  --ax-accent-bright: #6ce3f3;
-  --ax-accent-hover: #9bebf6;
-  --ax-accent-soft: #22d3ee1c;
-  --ax-focus-ring: #6ce3f3;
-  --ax-brand-glow: #22d3ee45;
-  --ax-space-haze: #22d3ee22;
-  --ax-space-nebula: #9775ea1f;
-  --ax-star-color: #d3eaff77;
-}
-
-:root:is([data-aaos-theme="white"], [data-aaos-theme="blueprint-light"]) {
-  --ax-edge-light: #ffffffd9;
-  --ax-orbit-secondary: #7760ba;
-  --ax-star-color: transparent;
-  --ax-material-shadow: 0 12px 36px #18374e0b, inset 0 1px 0 var(--ax-edge-light);
-}
-:root[data-aaos-theme="black"] {
-  --ax-orbit-secondary: #a6a1b8;
-  --ax-space-haze: #ffffff05;
-  --ax-star-color: #ffffff28;
-}
-
-/* Optical depth lives behind the content, never inside a paragraph. */
+/* 纯黑白决策：移除星点与星云装饰层，层级只靠明度差、边框与间距建立。 */
 .app-shell {
   isolation: isolate;
   background: var(--ax-canvas);
   position: relative;
-}
-.app-shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 82% 4%, var(--ax-space-haze), transparent 48%),
-    radial-gradient(ellipse at 28% 86%, var(--ax-space-nebula), transparent 42%),
-    radial-gradient(1px 1px at 18% 14%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 54% 8%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 87% 22%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 74% 66%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 36% 81%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 22% 37%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 38% 28%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 66% 34%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 92% 50%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 46% 52%, var(--ax-star-color), transparent 90%),
-    radial-gradient(1px 1px at 58% 93%, var(--ax-star-color), transparent 90%);
 }
 .app-shell .app-body, .app-shell .app-center { background: transparent; }
 .app-shell > section[aria-label="工作草稿状态"] {
@@ -92,35 +28,6 @@
 .app-shell .status-bar-brand { letter-spacing: .035em; font-weight: 600; }
 .app-shell .status-bar-space { font-size: var(--ax-text-ui); color: var(--ax-fg-tertiary); }
 .app-shell .activity-dock { background: var(--ax-glass-strong); backdrop-filter: blur(22px) saturate(145%); border-top: 1px solid var(--ax-glass-edge); }
-.app-shell .navigation-sidebar,
-.app-shell .navigation-sidebar .space-rail,
-.app-shell .navigation-sidebar .context-subnav,
-.app-shell .navigation-sidebar .capability-rail > summary {
-  background: transparent;
-}
-.app-shell .navigation-sidebar {
-  background: var(--ax-glass);
-  backdrop-filter: blur(22px) saturate(145%);
-  border-right: 1px solid var(--ax-glass-edge);
-  padding-top: 12px;
-}
-.app-shell .ui-page-navigation .space-rail-item {
-  border-radius: 10px;
-  gap: 12px;
-  min-height: 44px;
-  padding: 11px 14px;
-  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
-}
-.app-shell .ui-page-navigation .space-rail-item[aria-current] {
-  background: var(--ax-accent-soft);
-  color: var(--ax-accent-bright);
-  box-shadow: inset 2px 0 0 var(--ax-accent-bright), inset 0 1px 0 var(--ax-edge-light);
-}
-.app-shell .ui-page-navigation [aria-label="固定入口"] {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--ax-border);
-}
 .app-shell .ui-page-group { letter-spacing: .14em; font-size: var(--ax-text-caption); }
 .app-shell .space-rail-icon { width: 20px; height: 20px; flex: 0 0 20px; color: inherit; }
 .app-shell .app-center { padding: 28px clamp(20px, 3vw, 48px); }

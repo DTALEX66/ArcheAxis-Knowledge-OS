@@ -1,7 +1,7 @@
 {
   "schema": "aaos.ui.asset-manifest/v1",
   "date": "2026-10-07",
-  "scope": "frontend AAOS theme brand marks introduced in the UI taskpack increment",
+  "scope": "Current frontend and native assets, with historical brand variants retained as evidence",
   "items": [
     {
       "path": "frontend/src/components/galaxy-states.css",
@@ -15,52 +15,18 @@
       "status": "COMPONENT_IMPORT_CONFIRMED; BUILD_CONFIRMED"
     },
     {
-      "path": "frontend/src/assets/aaos-brand-mark-black.png",
-      "sha256": "4a7c019bd335a414f5fc69043f8d2c4c610310a019ad2619d7d958d977669d6b",
-      "bytes": 12926,
-      "source": "cut from the owner's logo master Three_Project_Logos_BW_4K_0001_图层 3.jpg (sha256 670eb8238380992436960333af8950aaf6aa90029847cf0ab98b3f2c7e4b1617); alpha = stretched luminance, RGB = the theme's own --aaos-text",
-      "role": "status-bar brand mark, drawn at 31x28 CSS px",
+      "path": "frontend/src/assets/brand/AAOS-2.svg",
+      "sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb",
+      "bytes": 18083,
+      "source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "role": "Owner-selected horizontal title-bar brand for both themes",
       "referenced_by": [
         "frontend/src/design-system/theme.ts",
+        "frontend/src/app/App.tsx",
+        "frontend/src/components/BrandHeader.tsx",
         "frontend/src/components/StatusBar.tsx"
       ],
-      "status": "SOURCE_IMPORT_CONFIRMED; RENDER_VERIFIED_IN_CHROMIUM",
-      "canvas": [
-        182,
-        165
-      ]
-    },
-    {
-      "path": "frontend/src/assets/aaos-brand-mark-white.png",
-      "sha256": "48d2558aabce6cb62a6db90474527f1ba4ceec499ca4e4aae1168b8ca9ce1168",
-      "bytes": 13328,
-      "source": "cut from the owner's logo master Three_Project_Logos_BW_4K_0001_图层 3.jpg (sha256 670eb8238380992436960333af8950aaf6aa90029847cf0ab98b3f2c7e4b1617); alpha = stretched luminance, RGB = the theme's own --aaos-text",
-      "role": "status-bar brand mark, drawn at 31x28 CSS px",
-      "referenced_by": [
-        "frontend/src/design-system/theme.ts",
-        "frontend/src/components/StatusBar.tsx"
-      ],
-      "status": "SOURCE_IMPORT_CONFIRMED; RENDER_VERIFIED_IN_CHROMIUM",
-      "canvas": [
-        182,
-        165
-      ]
-    },
-    {
-      "path": "frontend/src/assets/aaos-brand-mark-cosmic.png",
-      "sha256": "31dc146b938fe395eedb0710244b39f0124e2590e9af455a7e5b383c92b2dc77",
-      "bytes": 12919,
-      "source": "cut from the owner's logo master Three_Project_Logos_BW_4K_0001_图层 3.jpg (sha256 670eb8238380992436960333af8950aaf6aa90029847cf0ab98b3f2c7e4b1617); alpha = stretched luminance, RGB = the theme's own --aaos-text",
-      "role": "status-bar brand mark, drawn at 31x28 CSS px",
-      "referenced_by": [
-        "frontend/src/design-system/theme.ts",
-        "frontend/src/components/StatusBar.tsx"
-      ],
-      "status": "SOURCE_IMPORT_CONFIRMED; RENDER_VERIFIED_IN_CHROMIUM",
-      "canvas": [
-        182,
-        165
-      ]
+      "status": "OWNER_SOURCE_BYTES_MATCH; FORMAL_THEME_IMPORT_CONFIRMED"
     },
     {
       "path": "src-tauri/icons/icon.png",
@@ -187,10 +153,49 @@
       "superseded_by": "frontend/src/assets/aaos-brand-mark-cosmic.png",
       "was": "AAOS-owned SVG adapted from existing star-orbit geometry; cool deep-space tokens",
       "last_present_at": "29c3cb98"
+    },
+    {
+      "path": "frontend/src/assets/aaos-brand-mark-black.png",
+      "sha256": "4a7c019bd335a414f5fc69043f8d2c4c610310a019ad2619d7d958d977669d6b",
+      "bytes": 12926,
+      "source": "cut from the owner's logo master Three_Project_Logos_BW_4K_0001_图层 3.jpg (sha256 670eb8238380992436960333af8950aaf6aa90029847cf0ab98b3f2c7e4b1617); alpha = stretched luminance, RGB = the theme's own --aaos-text",
+      "canvas": [
+        182,
+        165
+      ],
+      "superseded_on": "2026-11-28",
+      "superseded_by": "frontend/src/assets/brand/AAOS-2.svg",
+      "was": "status-bar brand mark, drawn at 31x28 CSS px"
+    },
+    {
+      "path": "frontend/src/assets/aaos-brand-mark-white.png",
+      "sha256": "48d2558aabce6cb62a6db90474527f1ba4ceec499ca4e4aae1168b8ca9ce1168",
+      "bytes": 13328,
+      "source": "cut from the owner's logo master Three_Project_Logos_BW_4K_0001_图层 3.jpg (sha256 670eb8238380992436960333af8950aaf6aa90029847cf0ab98b3f2c7e4b1617); alpha = stretched luminance, RGB = the theme's own --aaos-text",
+      "canvas": [
+        182,
+        165
+      ],
+      "superseded_on": "2026-11-28",
+      "superseded_by": "frontend/src/assets/brand/AAOS-2.svg",
+      "was": "status-bar brand mark, drawn at 31x28 CSS px"
+    },
+    {
+      "path": "frontend/src/assets/aaos-brand-mark-cosmic.png",
+      "sha256": "31dc146b938fe395eedb0710244b39f0124e2590e9af455a7e5b383c92b2dc77",
+      "bytes": 12919,
+      "source": "cut from the owner's logo master Three_Project_Logos_BW_4K_0001_图层 3.jpg (sha256 670eb8238380992436960333af8950aaf6aa90029847cf0ab98b3f2c7e4b1617); alpha = stretched luminance, RGB = the theme's own --aaos-text",
+      "canvas": [
+        182,
+        165
+      ],
+      "superseded_on": "2026-11-28",
+      "superseded_by": "frontend/src/assets/brand/AAOS-2.svg",
+      "was": "status-bar brand mark, drawn at 31x28 CSS px"
     }
   ],
-  "revision_date": "2026-10-26",
-  "revision_note": "品牌图从自绘近似 SVG 换为业主 2026-10-08 提供的黑白标志母版抠图；抠图配方与尺寸见 .project-local/legacy-scratch-20261008/runs-dirs/logo-extract-20261008/extract_logo_assets.py，母版 SHA-256 与逐文件哈希由该脚本按磁盘字节计算。2026-10-24 引用核验：该脚本所在历史暂存区已清理，脚本字节不再可读；资产哈希以本清单记录为准，不依赖脚本或暂存区。 2026-10-26 DOT审计复核：旧PNG/ICO声明未随d4f72bf1图标更新；逐文件重新核哈希/尺寸，并实测ICO七帧与当前PNG的LANCZOS像素完全相等。旧声明保留previous_declaration，不把旧母版来源/浏览器验收沿用到新图标；新安装包资源仍待本次构建后核验。",
+  "revision_date": "2026-11-28",
+  "revision_note": "品牌图从自绘近似 SVG 换为业主 2026-10-08 提供的黑白标志母版抠图；抠图配方与尺寸见 .project-local/legacy-scratch-20261008/runs-dirs/logo-extract-20261008/extract_logo_assets.py，母版 SHA-256 与逐文件哈希由该脚本按磁盘字节计算。2026-10-24 引用核验：该脚本所在历史暂存区已清理，脚本字节不再可读；资产哈希以本清单记录为准，不依赖脚本或暂存区。 2026-10-26 DOT审计复核：旧PNG/ICO声明未随d4f72bf1图标更新；逐文件重新核哈希/尺寸，并实测ICO七帧与当前PNG的LANCZOS像素完全相等。旧声明保留previous_declaration，不把旧母版来源/浏览器验收沿用到新图标；新安装包资源仍待本次构建后核验。 2026-11-28 标题栏改用命名契约登记的 Owner 横版矢量文件，历史 PNG 移入 superseded。",
   "logo_master": {
     "file": "Three_Project_Logos_BW_4K_0001_图层 3.jpg",
     "sha256": "670eb8238380992436960333af8950aaf6aa90029847cf0ab98b3f2c7e4b1617",

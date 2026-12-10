@@ -22,6 +22,7 @@ function setup(failure?:"course"|"assessment"|"state"){bridge.call.mockImplement
  case "search":return {items:[{knowledge_id:knowledgeId,head:"已接受的同源知识"}]};
  case "knowledge_get":return {knowledge_id:knowledgeId,status:"accepted",source_id:"source-exact",anchor_id:"anchor-exact"};
  case "course_from_knowledge":return {course:course(),human_review_required:true,suggested_learning_item:{item_key:key,course_id:"course-exact",artifact_id:"lesson-exact",knowledge_id:knowledgeId,knowledge_version:knowledgeId,source_id:"source-exact",source_revision:"source-revision-exact"}};
+ case "knowledge_qualification":return {knowledge_id:knowledgeId,exists:true,status:"accepted",currentness:"current",active:true,superseded_by:null,successor_count:0,valid_to:null};
  case "course_get":return failure==="course"?{...course(),bindings:[{...course().bindings[0],knowledge_id:"other",knowledge_version:"other"}]}:course();
  case "course_render":return {course:course(),derived_only:true,canonical_bindings_verified:true,human_review_required:true,render:{derived_only:true,human_review_required:true,lesson:{content:"# 同源课时",frontmatter:{manifest_id:"course-exact",artifact_id:"lesson-exact"}}}};
  case "learning_reference":return {item_key:key};case "assessment_create":return assessment();case "assessment_get":return failure==="assessment"?{...assessment(),item_key:"different-item"}:assessment();
@@ -75,7 +76,7 @@ it.each(["11","12"])("SIMULATED page%s reads the exact original course without l
  const article=await screen.findByLabelText("课程候选课时");
  expect(article).toHaveTextContent("source-revision-exact");expect(article).toHaveTextContent(knowledgeId);
  expect(screen.getByLabelText("原课程与绑定版本")).toHaveTextContent(`仅阅读本题绑定的知识修订 ${knowledgeId}`);
- expect(bridge.call.mock.calls.slice(before)).toEqual([["course_get",{course_id:"course-exact"}],["course_render",{course_id:"course-exact",body:{artifact_id:"lesson-exact"}}]]);
+ expect(bridge.call.mock.calls.slice(before)).toEqual([["course_get",{course_id:"course-exact"}],["course_render",{course_id:"course-exact",body:{artifact_id:"lesson-exact"}}],["knowledge_qualification",{id:knowledgeId}]]);
  expect(screen.queryByRole("button",{name:"由课程课时建立学习问题"})).not.toBeInTheDocument();
  expect(screen.queryByRole("button",{name:"从当前知识生成课程与课时"})).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"关闭课程并继续编辑"}));

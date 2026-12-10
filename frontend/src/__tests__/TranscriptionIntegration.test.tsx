@@ -43,7 +43,7 @@ describe("mock transcription UI integration",()=>{
   await user.click(screen.getByRole("button",{name:/切分执行（6 段/}));
   await screen.findByText(/分段转写已完成/);
   // Two bounded rounds, each a distinct job so a stop costs one round rather than the recording.
-  expect(executions).toEqual([{deadline_ms:300000,split:true,words:false},{deadline_ms:300000,split:true,words:false}]);
+  expect(executions).toEqual([{deadline_ms:300000,split:true,words:true},{deadline_ms:300000,split:true,words:true}]);
   expect(new Set(jobs).size).toBe(2);
   // The partial round says what it did not reach instead of presenting its text as the recording.
   expect(screen.getByText(/分段转写已完成/)).toHaveTextContent("复用了 1 段");

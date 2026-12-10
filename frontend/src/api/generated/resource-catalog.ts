@@ -15,7 +15,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
     },
     {
       "path": "docs/current/AAOS-RESOURCE-QUALIFICATION-20261010.json",
-      "sha256": "767f480a88e7122335490f126a88bc766633f452e191ea89ffc63f4fa1a661ff"
+      "sha256": "fc209a2758f818d0580e921bef0c714c7f848611a4ae474a46e28d80b148bc54"
     },
     {
       "path": "docs/truth/SUPPLY_CHAIN_LEDGER.json",
@@ -227,7 +227,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       },
       {
         "path": "uv.lock",
-        "sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79"
+        "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
       },
       {
         "path": "docs/history/oss-absorption-evidence/20261018/original-references/frontend/package-lock.json",
@@ -239,7 +239,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       },
       {
         "path": "src-tauri/Cargo.lock",
-        "sha256": "915de06fb29b30c61a940410cc772638781306e6676b9caa31a6d6722b9093f3"
+        "sha256": "83ebbcaaf1f6d987f80d5f883d02112cb027e0be046305a413851798672bd4ae"
       },
       {
         "path": "docs/history/oss-absorption-evidence/20261024-resource-source-binding/source/THIRD_PARTY_NOTICES.md",
@@ -714,6 +714,22 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
           }
         ]
       }
+    },
+    "source_binding_refresh_20261130": {
+      "sources": [
+        {
+          "path": "uv.lock",
+          "previous_sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79",
+          "current_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+        },
+        {
+          "path": "pyproject.toml",
+          "previous_sha256": "b036fbfff30d1d44820cef9832a17e64fe58d1adaf92b8e95b05a2121978fe98",
+          "current_sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
+        }
+      ],
+      "basis": "Compared parsed lockfiles against 8fbd908b. All third-party package records are identical. Only the local project now declares the already-locked protobuf dependency in runtime and CI groups. The four referenced donor versions and upstream distributions are unchanged.",
+      "scope": "Source binding only. Runtime, permissions and qualification states are unchanged."
     }
   },
   "freeze_register": {
@@ -5337,11 +5353,11 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79"
+                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "b036fbfff30d1d44820cef9832a17e64fe58d1adaf92b8e95b05a2121978fe98"
+                "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
               }
             ]
           },
@@ -5363,7 +5379,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79"
+                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               }
             ]
           },
@@ -6896,7 +6912,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79"
+                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               }
             ]
           },
@@ -12358,11 +12374,11 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79"
+                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "b036fbfff30d1d44820cef9832a17e64fe58d1adaf92b8e95b05a2121978fe98"
+                "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
               }
             ]
           },
@@ -12384,7 +12400,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79"
+                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               }
             ]
           },
@@ -16172,11 +16188,11 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79"
+                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "b036fbfff30d1d44820cef9832a17e64fe58d1adaf92b8e95b05a2121978fe98"
+                "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
               }
             ]
           },
@@ -16198,7 +16214,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "34299b4fdd9c3082a207eb6f5ca194ddb21c6556970aec3588c25ae6e1377e79"
+                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               }
             ]
           },

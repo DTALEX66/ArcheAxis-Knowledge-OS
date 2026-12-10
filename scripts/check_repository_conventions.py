@@ -281,6 +281,10 @@ _DONOR_BYTE_PRESERVED = {
         '8e4b62a07c4daf3085fadd126396e467084a7dd35c9c5e9159f863fb527e655a',  # crlf
     'services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/ORIGINALS.json':
         '54499d6b7840d2968a3b02d11a27ee70ceed92d865efe702882015044b597de8',  # crlf
+    'services/learning-providers/openmaic/vendor/pptx-dom-25.0.1/dom-host.cjs':
+        '1a8de62b6336e1eb96c44ead682055a3baef692c826f4762ad0e9975aba60a32',  # trailing-whitespace
+    'services/learning-providers/openmaic/vendor/pptx-importer-0.3.1/index.mjs':
+        '6a15b9cde267a1bead50772fc789e50204094007399ee23c5d1e9b5503b77405',  # non-nfc-text, trailing-whitespace, zero-width-character
     'services/learning-providers/openmaic/vendor/npm/commander-8.3.0/Readme.md':
         '9ee7c537cb5e335e2e9c383b3b08ee7361fd227fb83c86ffa35eedc9c7f92877',  # trailing-whitespace
     'services/learning-providers/openmaic/vendor/npm/entities-6.0.1/dist/commonjs/decode-codepoint.d.ts':
@@ -738,6 +742,11 @@ _PRESERVED_PACKAGE_MEMBER_HASHES.update({
     "workspace/intake/20261101-cloud-integration-v3-1-review/source/originals/06-interop-results-template.csv":
         "c33fa9c6c34bf22a2171bd07df751754c7851c0c57977d6fe93076a82a7ce213",
 })
+
+# SUP-038 requires the exact exported SVG from the Owner, including its CRLF.
+_PRESERVED_PACKAGE_MEMBER_HASHES["frontend/src/assets/brand/AAOS-2.svg"] = (
+    "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb"
+)
 
 # This DP audit intentionally quotes a superseded product name as branch
 # evidence. Pin the exact report bytes so it remains evidence, not a wildcard

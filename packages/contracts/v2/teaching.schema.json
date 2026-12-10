@@ -663,6 +663,82 @@
           "$ref": "#/$defs/ExchangeBundleInput"
         }
       }
+    },
+    "PblPracticeSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document_id",
+        "version",
+        "content_sha256"
+      ],
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "PblPracticePreparation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "scene",
+        "material",
+        "milestone_id"
+      ],
+      "properties": {
+        "schema": {
+          "const": "archeaxis.pbl-practice-preparation/v1"
+        },
+        "scene": {
+          "$ref": "#/$defs/PblPracticeSnapshot"
+        },
+        "material": {
+          "$ref": "#/$defs/PblPracticeSnapshot"
+        },
+        "milestone_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      }
+    },
+    "PblPracticeRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "preparation",
+        "text"
+      ],
+      "properties": {
+        "schema": {
+          "const": "archeaxis.pbl-practice-requirement/v1"
+        },
+        "preparation": {
+          "$ref": "#/$defs/PblPracticeSnapshot"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "x-maxUtf8Bytes": 65000,
+          "pattern": "\\S"
+        }
+      }
     }
   },
   "$comment": "Local candidate; source hashes are recorded in MANIFEST.json."

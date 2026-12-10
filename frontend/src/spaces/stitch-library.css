@@ -72,9 +72,6 @@
 .stitch-reader-details .draft-restore label { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
 .stitch-reader-details .draft-restore input { margin:0; min-height:34px; }
 .stitch-reader-details :is(.reader-material-tools,.reader-source-tools),.reader-batch-tools { min-width:0; overflow-wrap:anywhere; }
-/* Bound only an opened document, inside the existing desktop viewport. Empty
-   readers and source intake keep their ordinary document flow. */
-.app-shell.cabin-shell[data-stitch-workspace] .space-view:has(> .stitch-reader-page[data-reader-layout="split"],> .stitch-history-page>.stitch-reader-page[data-reader-layout="split"]) { height:100%; min-height:0; }
 .stitch-reader-page[data-reader-layout="split"] { height:100%; min-height:0; overflow:hidden; }
 /* History adds a runtime footer around the same reader. Keep that footer in the
    available height instead of leaving the nested reader's percentage unresolved. */

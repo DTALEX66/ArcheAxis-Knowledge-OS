@@ -71,7 +71,7 @@ it("SIMULATED preparation keeps empty paragraphs and updates the same document w
  expect(diagnostics.result.current.entries[0].payload).toEqual({document_id:id,version:1,title:first.title});expect(screen.queryByText(id)).not.toBeInTheDocument();
  await user.type(input,"第三行");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(new RegExp("已保存文档第 2 版"));expect(preparations.size).toBe(1);expect(preparations.get(id)?.editor_json.content).toHaveLength(4);expect(bridge.call).toHaveBeenCalledWith("document_draft",expect.objectContaining({document_id:id,body:expect.objectContaining({expected_version:1})}));
 });
-async function chooseSource(user:ReturnType<typeof userEvent.setup>){await user.click(screen.getByRole("button",{name:"搜索来源知识"}));await user.click(await screen.findByRole("button",{name:"实际来源知识"}));await screen.findByText(/已核对接受状态/);}
+async function chooseSource(user:ReturnType<typeof userEvent.setup>){await user.click(screen.getByRole("button",{name:"搜索来源知识"}));await user.click(await screen.findByRole("button",{name:"实际来源知识"}));await screen.findByText(/已核对不可变知识身份/);expect(bridge.call).toHaveBeenCalledWith("knowledge_get",{id:"knowledge_actual_v1"});}
 it("SIMULATED remount reopens exact plain paragraphs and saves the latest document with CAS",async()=>{
  const user=userEvent.setup();const first=render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"用途"}),"再次备课");await user.type(screen.getByRole("textbox",{name:"内容"}),"甲\n\n乙\n");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);const id=[...preparations.keys()][0];first.unmount();render(<Harness/>);
  await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));await user.click(await screen.findByRole("button",{name:"重开正文 · 再次备课"}));await screen.findByText(/准备正文已从本地文档重开/);expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("甲\n\n乙\n");expect(screen.getByRole("textbox",{name:"用途"})).toHaveValue("再次备课");await user.type(screen.getByRole("textbox",{name:"内容"}),"丙");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(new RegExp("已保存文档第 2 版"));expect(preparations.size).toBe(1);expect(bridge.call).toHaveBeenCalledWith("document_draft",expect.objectContaining({document_id:id,body:expect.objectContaining({expected_version:1})}));expect(creates).toHaveLength(0);
@@ -117,7 +117,27 @@ it("SIMULATED complete requirement/proposal/delivery/teachback/feedback/revision
   expect(diagnostics.result.current.entries[0].payload).toMatchObject({record:{record_id:previous.record_id,knowledge_id:"knowledge_actual_v1"},scoring_status:"not_scored"});expect(bridge.call).not.toHaveBeenCalledWith("learning_review",expect.anything());
 },15000);
 it("persists incomplete preparation body without knowledge then keeps formal registration separate",async()=>{const user=userEvent.setup();render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"内容"}),"只有不完整准备正文");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);expect(bridge.call).toHaveBeenCalledWith("document_create",{body:{create_request_id:expect.stringMatching(/^preparation_[A-Za-z0-9_-]+$/),title:"教学准备草稿",editor_json:{type:"doc",content:[{type:"paragraph",attrs:{block_id:expect.stringMatching(/^[a-f0-9-]{36}$/)},content:[{type:"text",text:"只有不完整准备正文"}]}]}}});expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:[...preparations.keys()][0]});expect(creates).toHaveLength(0);await user.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/操作未确认完成/);expect(creates).toHaveLength(0);});
-it("uncertain create retries the identical client record and frozen content",async()=>{const original=bridge.call.getMockImplementation()!;let first=true;bridge.call.mockImplementation(async(op:string,p:Json)=>{if(op==="teaching_create"&&first){first=false;creates.push(p.body);records.push(p.body);throw new Error("reply lost after persistence");}return original(op,p);});const user=userEvent.setup();render(<Harness/>);await chooseSource(user);await user.selectOptions(screen.getByLabelText("记录类型"),"requirement");await fill(user,"不确定保存");await user.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/上次写入尚未确认/);expect(screen.getByRole("textbox",{name:"内容"})).toBeDisabled();await user.click(screen.getByRole("button",{name:"重试同一记录"}));await screen.findByText("已读回同一客户端记录，未重复创建。");expect(creates).toHaveLength(2);expect(creates[0]).toEqual(creates[1]);expect(records).toHaveLength(1);});
+it("recovers an uncertain create by reading the original frozen record without a second write",async()=>{
+ const original=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation(async(op:string,p:Json)=>{
+   const result=await original(op,p);
+   if(op==="teaching_create")throw new Error("reply lost after persistence");
+   return result;
+ });
+ const user=userEvent.setup();render(<Harness/>);await chooseSource(user);
+ await user.selectOptions(screen.getByLabelText("记录类型"),"requirement");await fill(user,"不确定保存");
+ await user.click(screen.getByRole("button",{name:"保存教学记录"}));
+ await screen.findByText(/上次写入尚未确认/);
+ expect(screen.getByRole("textbox",{name:"内容"})).toBeDisabled();
+ expect(creates).toHaveLength(1);
+ const frozen=structuredClone(creates[0]);
+ expect(frozen).toMatchObject({purpose:"不确定保存",content:"内容 不确定保存",knowledge_id:"knowledge_actual_v1"});
+ const beforeRetry=bridge.call.mock.calls.length;
+ await user.click(screen.getByRole("button",{name:"重试同一记录"}));
+ await screen.findByText("已读回同一客户端记录，未重复创建。");
+ expect(bridge.call.mock.calls.slice(beforeRetry)).toEqual([["teaching_get",{record_id:frozen.record_id}]]);
+ expect(creates).toEqual([frozen]);expect(records).toEqual([frozen]);
+});
 it("cannot derive from a withdrawn parent or substitute arbitrary parent IDs",async()=>{records=[record("withdrawn_requirement")];withdrawn.add(records[0].record_id);const user=userEvent.setup();render(<Harness initial="09"/>);await screen.findByText(/本页尚无已保存记录/);expect(screen.queryByRole("option",{name:"需求 · 目的 withdrawn_requirement"})).not.toBeInTheDocument();await chooseSource(user);await fill(user,"无父方案");await user.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/操作未确认完成/);expect(creates).toHaveLength(0);});
 it("failed list remains a failure and is never empty success",async()=>{bridge.call.mockRejectedValue(new Error("Core refused actor"));render(<Harness/>);await screen.findByText("教学记录读取失败；不会把失败显示为空列表。");expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();});
 it("refresh failure hides a previous empty-success statement instead of labeling the failed read empty",async()=>{const user=userEvent.setup();render(<Harness/>);await screen.findByText(/本页尚无已保存记录/);bridge.call.mockRejectedValue(new Error("Core unavailable on refresh"));await user.click(screen.getByRole("button",{name:"刷新教学记录"}));await screen.findByText("教学记录读取失败；不会把失败显示为空列表。");expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();});
@@ -164,4 +184,39 @@ it("Stitch history disclosure preserves the current editor node and unsaved text
  expect(disclosure).not.toHaveAttribute("open");expect(screen.getByRole("textbox",{name:"内容"})).toBe(input);expect(input).toHaveValue("当前教学草稿");
  await user.click(screen.getByText("教学历史与记录"));expect(disclosure).toHaveAttribute("open");expect(screen.getByRole("textbox",{name:"内容"})).toBe(input);
  expect(bridge.call.mock.calls.some(([op])=>["teaching_create","teaching_import","document_create","document_draft"].includes(op))).toBe(false);
+});
+
+it("hands off the fixed PBL preparation and reopens the saved origin without editing it",async()=>{
+ const toPin=(doc:Json)=>({document_id:doc.document_id,version:doc.version,content_sha256:doc.content_sha256});
+ const material=preparationSnapshot({title:"材料",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"固定材料"}]}]}},"material",2);
+ const scene=preparationSnapshot({title:"课件",editor_json:{type:"doc",content:[{type:"paragraph"}],attrs:{
+   archeaxis_openmaic_scene_candidate:{worker_document:{scene:{content:{projectV2:{milestones:[{id:"milestone_1",title:"装配仪器"}]}}}}}
+ }}},"scene",1);
+ const prep=preparationSnapshot({title:"装配准备",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"准备提纲"}]}],attrs:{
+   archeaxis_pbl_practice_preparation:{schema:"archeaxis.pbl-practice-preparation/v1",scene:toPin(scene),material:toPin(material),milestone_id:"milestone_1"}
+ }}},"preparation",3);
+ for (const doc of [material,scene,prep]) preparations.set(doc.document_id,doc);
+ const onOpenReference=vi.fn(), user=userEvent.setup();
+ const warm=render(<CanonicalTeachingSpace initialPracticePreparation={toPin(prep)} onOpenReference={onOpenReference}/>);
+ await user.click(screen.getByRole("button",{name:"使用固定里程碑准备正文"}));
+ await screen.findByText(/已读回固定里程碑准备正文/);
+ expect(screen.getByRole("button",{name:"保存准备正文草稿"})).toBeDisabled();
+ await chooseSource(user);
+ await user.clear(screen.getByRole("textbox",{name:"内容"}));
+ await user.type(screen.getByRole("textbox",{name:"内容"}),"登记校准方法");
+ await save(user);
+ expect(JSON.parse(creates[0].content)).toEqual({
+   schema:"archeaxis.pbl-practice-requirement/v1",preparation:toPin(prep),text:"登记校准方法"
+ });
+ expect(bridge.call.mock.calls.some(([op])=>["document_create","document_draft","learning_review"].includes(op))).toBe(false);
+ warm.unmount();
+ render(<CanonicalTeachingSpace onOpenReference={onOpenReference}/>);
+ await user.click(await screen.findByRole("button",{name:"需求 · 装配准备"}));
+ const article=await screen.findByRole("article",{name:"已保存教学记录"});
+ expect(within(article).getByText("登记校准方法")).toBeInTheDocument();
+ await user.click(within(article).getByRole("button",{name:"核对固定实践来源"}));
+ const origin=await within(article).findByRole("region",{name:"固定实践来源"});
+ expect(within(origin).getByText("里程碑 · 装配仪器")).toBeInTheDocument();
+ await user.click(within(origin).getByRole("button",{name:"打开固定材料"}));
+ expect(onOpenReference).toHaveBeenCalledWith({kind:"document",document_id:"material",version:2,block_id:null},material.content_sha256);
 });

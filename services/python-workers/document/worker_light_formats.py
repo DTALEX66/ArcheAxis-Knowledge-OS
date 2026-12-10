@@ -13,12 +13,29 @@ import zipfile
 from datetime import date, datetime, time
 from email.parser import BytesParser
 from html.parser import HTMLParser
-from urllib.parse import unquote
+from typing import NamedTuple
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 MAX_BYTES = 16 * 1024 * 1024
 MAX_LOCATIONS = 2000
 MAX_DEPTH = 64
+
+
+class _JsonNumber(NamedTuple):
+    value: int | float
+    lexeme: str
+
+
+def _json_locations(text):
+    parsed = json.loads(text, parse_int=lambda token: _JsonNumber(int(token), token),
+                        parse_float=lambda token: _JsonNumber(float(token), token))
+    locations = leaves(parsed)
+    for location in locations:
+        value = location["value"]
+        if isinstance(value, bool) or value is None:
+            location["source_lexeme"] = json.dumps(value)
+    return locations
 
 
 def leaves(value, path="", depth=0, seen=None):
@@ -37,6 +54,9 @@ def leaves(value, path="", depth=0, seen=None):
             if len(out) > MAX_LOCATIONS:
                 raise ValueError("structured input exceeds 2000 leaf locations")
         return out
+    number = value if isinstance(value, _JsonNumber) else None
+    if number is not None:
+        value = number.value
     if isinstance(value, float) and not math.isfinite(value):
         raise ValueError("non-finite structured values are not supported")
     if isinstance(value, (date, datetime, time)):
@@ -44,7 +64,10 @@ def leaves(value, path="", depth=0, seen=None):
                  "value_type": type(value).__name__}]
     if not isinstance(value, (str, int, float, bool, type(None))):
         raise ValueError("unsupported structured scalar type")
-    return [{"kind": "object_path", "path": path or "/", "value": value}]
+    row = {"kind": "object_path", "path": path or "/", "value": value}
+    if number is not None:
+        row["source_lexeme"] = number.lexeme
+    return [row]
 
 
 def xml(raw):
@@ -87,6 +110,69 @@ class BodyText(HTMLParser):
             self.parts.append(data.strip())
 
 
+def epub_xhtml(raw):
+    # XHTML permits the short HTML5 declaration; other XML inputs keep their rules.
+    prolog = re.match(
+        rb"(?:\xef\xbb\xbf)?(?:<\?xml\s+[^?]*\?>)?[\x20\t\r\n]*"
+        rb"(?P<doctype><!DOCTYPE[\x20\t\r\n]+html[\x20\t\r\n]*>)",
+        raw,
+    )
+    if prolog is None:
+        return xml(raw)[0]
+    start, end = prolog.span("doctype")
+    root, _ = xml(raw[:start] + raw[end:])
+    if root.tag != "{http://www.w3.org/1999/xhtml}html":
+        raise ValueError("HTML5 declaration requires an EPUB XHTML document")
+    return root
+
+
+def epub_reading_units(root):
+    units = []
+
+    def collect(text, paragraph):
+        if paragraph is not None:
+            paragraph.append(text or "")
+        elif text and text.strip():
+            units.append(text.strip())
+
+    def visit(node, paragraph=None):
+        name = node.tag.rsplit("}", 1)[-1]
+        if name in ("script", "style"):
+            return
+        starts_paragraph = paragraph is None and node.tag in ("p", "{http://www.w3.org/1999/xhtml}p")
+        if starts_paragraph:
+            paragraph = []
+        if name == "br" and paragraph is not None:
+            paragraph.append(" ")
+        collect(node.text, paragraph)
+        for child in node:
+            visit(child, paragraph)
+            collect(child.tail, paragraph)
+        if starts_paragraph:
+            collect(re.sub(r"[ \t\r\n]+", " ", "".join(paragraph)), None)
+
+    visit(root)
+    return units
+
+
+def epub_resource_path(base, href):
+    """Resolve a local EPUB URI to a ZIP member without opening a filesystem path."""
+    if not href or href.startswith(" ") or re.search(r"[\x00-\x1f\x7f]", href):
+        raise ValueError("invalid EPUB resource URI")
+    reference = urlsplit(href)
+    if reference.scheme or reference.netloc or reference.path.startswith("/"):
+        raise ValueError("EPUB resource URI must be archive-relative")
+    if re.search(r"%(?![0-9a-f]{2})|%2f", reference.path, re.IGNORECASE):
+        raise ValueError("invalid EPUB resource path escape")
+    path = unquote(reference.path, errors="strict")
+    if re.search(r"[\\:\x00-\x1f\x7f]", path) or path.endswith("/"):
+        raise ValueError("invalid EPUB resource path")
+    name = posixpath.normpath(posixpath.join(posixpath.dirname(base), path)) if path else base
+    if name in (".", "..") or name.startswith("../"):
+        raise ValueError("EPUB resource path leaves the archive")
+    return name
+
+
 def epub(raw):
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         infos = archive.infolist()
@@ -115,33 +201,45 @@ def epub(raw):
             item = manifest.get(key)
             if item is None:
                 raise ValueError("EPUB spine item missing")
-            href = item.get("href", "")
-            if ":" in href or href.startswith("/") or ".." in href.split("/"):
-                raise ValueError("EPUB external/traversal chapter is forbidden")
-            name = posixpath.join(posixpath.dirname(rootfile), href)
+            name = epub_resource_path(rootfile, item.get("href", ""))
             chapter_raw = archive.read(name)
-            xml(chapter_raw)
-            reader = BodyText()
-            reader.feed(chapter_raw.decode("utf-8"))
+            reading_units = epub_reading_units(epub_xhtml(chapter_raw))
             chapter_list.append({"chapter": index, "path": name,
-                        "title": reader.parts[0] if reader.parts else "",
+                        "title": reading_units[0] if reading_units else "",
                         "derived_from": "spine chapter first text; not a native navigation TOC"})
-            for paragraph, text in enumerate(reader.parts, 1):
+            for paragraph, text in enumerate(reading_units, 1):
                 parts.append(text)
                 locations.append({"kind": "epub_chapter_paragraph", "path": name,
                                   "chapter": index, "paragraph": paragraph, "value": text})
         if not parts:
             raise ValueError("EPUB has no readable spine text")
         toc = []
+        spine_text_paths = {row["path"] for row in locations}
         for item in manifest.values():
             if "nav" not in item.get("properties", "").split():
                 continue
-            href = item.get("href", "")
-            if ":" in href or ".." in href.split("/") or href.startswith("/"):
-                raise ValueError("unsafe EPUB navigation path")
-            nav, _ = xml(archive.read(posixpath.join(posixpath.dirname(rootfile), href)))
-            toc.extend({"href": node.attrib["href"], "title": "".join(node.itertext()).strip()}
-                       for node in nav.iter() if node.tag.rsplit("}", 1)[-1] == "a" and "href" in node.attrib)
+            nav_path = epub_resource_path(rootfile, item.get("href", ""))
+            nav = epub_xhtml(archive.read(nav_path))
+            xhtml = "{http://www.w3.org/1999/xhtml}"
+            role = "{http://www.idpf.org/2007/ops}type"
+            sections = nav.findall(f".//{xhtml}nav")
+            contents = [section for section in sections if "toc" in section.get(role, "").split()]
+            if len(sections) == 1 and not sections[0].get(role, "").strip():
+                # Older books can declare a navigation document with one untyped navigation list.
+                contents = sections
+            for section in contents:
+                for link in section.iter(f"{xhtml}a"):
+                    href = link.get("href")
+                    if href is None:
+                        continue
+                    row = {"href": href, "title": "".join(link.itertext()).strip()}
+                    try:
+                        target = epub_resource_path(nav_path, href)
+                    except ValueError:
+                        target = None
+                    if target in spine_text_paths:
+                        row["target_path"] = target
+                    toc.append(row)
         import hashlib
         assets = [{"path": x.filename, "bytes": x.file_size,
                    "sha256": hashlib.sha256(archive.read(x.filename)).hexdigest()} for x in infos
@@ -153,38 +251,92 @@ def epub(raw):
                 ("; no EPUB3 navigation TOC declared" if not toc else "")]
 
 
+def _mail_attachment(part):
+    return (part.get_content_maintype() == "message"
+            or part.get_content_disposition() == "attachment" or bool(part.get_filename()))
+
+
+def _mail_nodes(part):
+    yield part
+    if not _mail_attachment(part):
+        for child in part.iter_parts():
+            yield from _mail_nodes(child)
+
+
+def _mail_text(part):
+    payload = part.get_payload(decode=True) or b""
+    text = payload.decode(part.get_content_charset() or "utf-8", "strict")
+    if part.get_content_subtype() == "html":
+        reader = BodyText()
+        reader.feed(text)
+        text = "\n".join(reader.parts)
+    return text
+
+
+def _mail_body(part, visible):
+    if _mail_attachment(part):
+        return []
+    kind = part.get_content_type()
+    if kind in {"multipart/alternative", "multipart/related"}:
+        empty = []
+        decode_error = None
+        for preference in ("plain", "html"):
+            candidate = part.get_body((preference,))
+            if candidate is None or id(candidate) not in visible or _mail_attachment(candidate):
+                continue
+            try:
+                value = _mail_text(candidate)
+            except (UnicodeError, LookupError) as error:
+                decode_error = error
+                continue
+            if value.strip():
+                return [(candidate, value)]
+            if not empty:
+                empty = [(candidate, value)]
+        if decode_error is not None:
+            raise decode_error
+        return empty
+    if part.is_multipart():
+        return [entry for child in part.iter_parts() for entry in _mail_body(child, visible)]
+    if kind in {"text/plain", "text/html"}:
+        return [(part, _mail_text(part))]
+    return []
+
+
 def mail(raw):
     import hashlib
     message = BytesParser(policy=email.policy.default).parsebytes(raw)
     if message.defects:
         raise ValueError("malformed EML MIME structure")
     headers = {key: str(message.get(key, "")) for key in ("From", "To", "Subject", "Message-ID", "Date")}
-    parts, locations, attachments = [], [], []
-    for index, part in enumerate(message.walk()):
+    # Keep MIME walk numbers even when a subtree is omitted from the projection.
+    positions = {id(part): index for index, part in enumerate(message.walk())}
+    nodes = list(_mail_nodes(message))
+    parts = _mail_body(message, {id(part) for part in nodes})
+    locations = [{"kind": "mail_mime_part", "path": f"/parts/{positions[id(part)]}", "value": text}
+                 for part, text in parts]
+    attachments = []
+    for part in nodes:
+        if not _mail_attachment(part):
+            continue
+        item = {"part": positions[id(part)], "name": part.get_filename()}
         if part.is_multipart():
-            continue
-        payload = part.get_payload(decode=True) or b""
-        if part.get_filename() or part.get_content_disposition() == "attachment":
-            attachments.append({"part": index, "name": part.get_filename(), "bytes": len(payload),
-                                "sha256": hashlib.sha256(payload).hexdigest()})
-            continue
-        if part.get_content_type() in ("text/plain", "text/html"):
-            text = payload.decode(part.get_content_charset() or "utf-8", "strict")
-            if part.get_content_type() == "text/html":
-                reader = BodyText()
-                reader.feed(text)
-                text = "\n".join(reader.parts)
-            parts.append(text)
-            locations.append({"kind": "mail_mime_part", "path": f"/parts/{index}", "value": text})
-    body_text = "\n".join(parts)
-    inventoried = "attachments inventoried with byte hashes; independent extraction is not performed"
+            item.update(media_type=part.get_content_type(), state="retained_in_original")
+        else:
+            payload = part.get_payload(decode=True) or b""
+            item.update(bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        attachments.append(item)
+    body_text = "\n".join(text for _, text in parts)
+    attachment_notes = []
+    if any("sha256" in item for item in attachments):
+        attachment_notes.append("attachments inventoried with byte hashes; independent extraction is not performed")
+    if any(item.get("state") == "retained_in_original" for item in attachments):
+        attachment_notes.append("attached MIME containers are retained in the original; their content is not projected")
     if body_text.strip():
         losses = ["mail MIME body decoded; headers retained as facts; display formatting is not preserved"]
-        if attachments:
-            losses.append(inventoried)
         return body_text, {"format": "eml", "parsed": True, "headers": headers,
                            "has_readable_body": True, "text_body_parts": len(parts),
-                           "locations": locations, "attachments": attachments}, losses
+                           "locations": locations, "attachments": attachments}, losses + attachment_notes
     # The body carries no readable text: either no text part exists at all, or every text part
     # is empty. A mail can still be readable here - its headers are the file's own text, and mail
     # headers are a required output - so refusing would throw the headers away with the body.
@@ -202,11 +354,9 @@ def mail(raw):
     else:
         text = ""
         losses = [f"{absent} and no readable headers are present; the projection claims no text"]
-    if attachments:
-        losses.append(inventoried)
     return text, {"format": "eml", "parsed": True, "headers": headers,
                   "has_readable_body": False, "text_body_parts": len(parts),
-                  "locations": locations, "attachments": attachments}, losses
+                  "locations": locations, "attachments": attachments}, losses + attachment_notes
 
 
 ATTACHMENT_JOB_CAP = 50
@@ -270,7 +420,7 @@ def mail_attachments(raw, member_dir):
 
     The worker holds no database handle, so it writes bytes and reports them; the Core verifies
     each digest and size, imports each attachment as its own source and queues the route the
-    attachment's own name selects. A part with no filename is a body part, not an attachment.
+    attachment's own name selects. Encapsulated parts stay within the original.
     Anything over the count or byte budget is reported as a problem instead of being dropped.
     """
     import hashlib
@@ -289,12 +439,10 @@ def mail_attachments(raw, member_dir):
     attempts = 0
     seen = 0
     transfer = None
-    for part in message.walk():
-        if part.is_multipart():
+    for part in _mail_nodes(message):
+        if not _mail_attachment(part) or part.is_multipart():
             continue
         filename = part.get_filename()
-        if not filename and part.get_content_disposition() != "attachment":
-            continue
         seen += 1
         if attempts >= ATTACHMENT_JOB_CAP:
             if len(extracted) == attempts and seen == ATTACHMENT_JOB_CAP + 1:
@@ -398,6 +546,76 @@ def _odf_repeat(element, namespace, attribute):
     return min(value, ODF_REPEAT_CAP), value > ODF_REPEAT_CAP
 
 
+ODS_MAX_COORDINATE = 2**53 - 1  # Coordinates must survive JSON consumers exactly.
+ODS_ROW_CONTAINERS = {_odf("table", name) for name in ("table-header-rows", "table-rows", "table-row-group")}
+ODS_VALUE_ATTRIBUTES = {"boolean": "boolean-value", "date": "date-value",
+                        "time": "time-value", "string": "string-value"}
+
+
+def _ods_count(node, attribute):
+    count = int(node.get(_odf("table", attribute), "1"))
+    if not 1 <= count <= ODS_MAX_COORDINATE:
+        raise ValueError(f"invalid ODS {attribute}")
+    return count
+
+
+def _ods_rows(table):
+    for child in table:
+        if child.tag == _odf("table", "table-row"):
+            yield child
+        elif child.tag in ODS_ROW_CONTAINERS:
+            yield from _ods_rows(child)
+
+
+def _ods_cells(root):
+    """Keep ODF row and column runs without expanding the spreadsheet grid."""
+    spreadsheet = root.find(f"{_odf('office', 'body')}/{_odf('office', 'spreadsheet')}")
+    if spreadsheet is None:
+        raise ValueError("ODS spreadsheet body missing")
+    blocks, locations = [], []
+    normal = _odf("table", "table-cell")
+    covered = _odf("table", "covered-table-cell")
+    for index, table in enumerate(spreadsheet.findall(_odf("table", "table")), 1):
+        sheet = table.get(_odf("table", "name")) or f"sheet-{index}"
+        next_row = 1
+        for node in _ods_rows(table):
+            row = next_row
+            row_repeat = _ods_count(node, "number-rows-repeated")
+            next_row += row_repeat
+            next_column = 1
+            for cell in node:
+                if cell.tag not in {normal, covered}:
+                    continue
+                column = next_column
+                repeat = _ods_count(cell, "number-columns-repeated")
+                next_column += repeat
+                if max(next_row, next_column) - 1 > ODS_MAX_COORDINATE:
+                    raise ValueError("ODS grid coordinate exceeds the exact integer range")
+                if cell.tag == covered:
+                    continue
+                label = _odf_text(cell)
+                value_type = cell.get(_odf("office", "value-type")) or "text"
+                native = cell.get(_odf("office", ODS_VALUE_ATTRIBUTES.get(value_type, "value")))
+                value = native if native not in (None, "") else label
+                if not value:
+                    continue
+                if len(locations) >= MAX_LOCATIONS:
+                    return blocks, locations, True
+                position = f"r{row}c{column}"
+                location = {"kind": "odf_table_cell", "sheet": sheet, "row": row, "column": column,
+                            "row_repeat": row_repeat, "span": repeat, "value_type": value_type,
+                            "value": value, "path": f"{sheet}/{position}",
+                            "merge_columns": _ods_count(cell, "number-columns-spanned"),
+                            "merge_rows": _ods_count(cell, "number-rows-spanned")}
+                line = f"{sheet}!{position.upper()}: {value}"
+                if label and label != value:
+                    location["display"] = label
+                    line += f" ({label})"
+                locations.append(location)
+                blocks.append(line)
+    return blocks, locations, False
+
+
 def odf(raw, media):
     """Read an ODF package's own content.xml: headings, paragraphs, cells and pages."""
     name = ODF_MEDIA[media]
@@ -418,6 +636,20 @@ def odf(raw, media):
                 if node.text and node.text.strip():
                     title = node.text.strip()
                     break
+        if name == "ods":
+            blocks, locations, capped = _ods_cells(root)
+            if not blocks:
+                raise ValueError("ODF carries no readable text")
+            losses = [
+                "ODS repeated rows and columns are recorded as sparse ranges; covered merge positions "
+                "are not projected as separate values",
+                "ODS body read from content.xml; cached values are used and formulas are not executed",
+            ]
+            if capped:
+                losses.append(f"ODS cell locations capped at {MAX_LOCATIONS}")
+            return "\n".join(blocks), {"format": name, "parsed": True, "title": title,
+                    "location_model": "ods sparse grid from content.xml; anchors refer to projected lines",
+                    "locations": locations, "locations_capped": capped}, losses
         body = [element for element in root.iter()
                 if element.tag in {_odf("text", "h"), _odf("text", "p"), _odf("table", "table"),
                                    _odf("table", "table-row"), _odf("table", "table-cell"),
@@ -433,6 +665,7 @@ def odf(raw, media):
         tag = element.tag
         if tag == _odf("table", "table"):
             sheet = element.get(_odf("table", "name")) or f"sheet-{len(locations) + 1}"
+            row = 0
             column = 0
         elif tag == _odf("table", "table-row"):
             repeat, hit_cap = _odf_repeat(element, "table", "number-rows-repeated")
@@ -499,6 +732,9 @@ def rtf(raw):
     except ImportError as exc:
         raise RuntimeError("rtf engine missing (striprtf not installed)") from exc
     text = (rtf_to_text(raw.decode("utf-8", "replace")) or "").strip()
+    # striprtf emits the UTF-16 units of each RTF Unicode escape separately.
+    # Combine valid surrogate pairs before the worker writes UTF-8 artifacts.
+    text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le")
     if not text:
         raise ValueError("RTF carries no readable text")
     paragraphs = [item.strip() for item in text.split("\n\n") if item.strip()]
@@ -827,8 +1063,8 @@ def parse(raw, media):
         lines = [line for line in text.splitlines() if line.strip()]
         if len(lines) > MAX_LOCATIONS:
             raise ValueError("JSONL record budget exceeded")
-        values = [json.loads(line) for line in lines]
-        locations = [{**loc, "record": index} for index, value in enumerate(values, 1) for loc in leaves(value)]
+        locations = [{**loc, "record": index} for index, line in enumerate(lines, 1)
+                     for loc in _json_locations(line)]
         name = "jsonl"
     elif media in ("application/yaml", "text/x-yaml"):
         import yaml
@@ -838,7 +1074,7 @@ def parse(raw, media):
         locations = leaves(tomllib.loads(text))
         name = "toml"
     elif media == "application/json":
-        locations = leaves(json.loads(text))
+        locations = _json_locations(text)
         name = "json"
     elif media in ("application/xml", "text/xml"):
         _, locations = xml(raw)

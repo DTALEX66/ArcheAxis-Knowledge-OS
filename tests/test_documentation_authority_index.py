@@ -167,25 +167,30 @@ def test_superseded_g0_implementation_plan_is_explicitly_frozen() -> None:
     assert "R6/M0" in text.splitlines()[2]
 
 
-def test_current_ui_roadmap_uses_new_design_and_shared_five_themes() -> None:
+def test_current_ui_roadmap_and_contract_follow_fusion_theme_and_brand_authority() -> None:
     roadmap = (ROOT / "docs/current/UI_V3_PRODUCT_ROADMAP.md").read_text(encoding="utf-8")
-    current = roadmap.split("## 历史视觉与路线说明", 1)[0]
-    assert "新22页参考" in current
-    assert "blueprint" in current and "blueprint-light" in current
-    assert all(theme in current for theme in ("black", "white", "cosmic"))
-    assert "五主题共用新布局" in current
-    assert "统一语义颜色" in current
+    current, historical = roadmap.split("## 历史视觉与路线说明", 1)
+    assert all(label in current for label in ("AionUi", "DeepTutor", "OpenMAIC", "SUP-037", "SUP-038"))
+    assert all(theme in current for theme in ("black", "white"))
+    assert "cosmic" not in current and "blueprint" not in current
+    assert all(theme in historical for theme in ("cosmic", "blueprint"))
     assert "主题切换只更新前端宿主资源，不更改 Core 配置或知识数据" in current
-    assert "历史参考，不是默认主题" in current
-    assert "B10 最终高保真可部署母版是最高视觉依据" not in current
     contract = json.loads((ROOT / "config/product/UI_CONTRACT_V2.json").read_text(encoding="utf-8"))
     projection = contract["visualProjection"]
-    assert projection["defaultTheme"] == "blueprint"
-    assert projection["themes"] == ["blueprint", "blueprint-light", "black", "white", "cosmic"]
-    assert projection["sharedNewLayout"] and projection["legacyThemesArePaletteOnly"]
+    pointer_path = contract["executionProjection"]["canonicalPointer"]
+    pointer = json.loads((ROOT / pointer_path).read_text(encoding="utf-8"))
+    theme = pointer["theme_policy"]
+    selected = pointer["owner_scope_current"]["latest_execution_overlay"].split(".")[-1]
+    assert projection["themePolicySource"] == f"{pointer_path}#/theme_policy"
+    assert projection["layoutDecision"] == "SUP-037"
+    assert projection["defaultTheme"] == theme["default"] == "black"
+    assert projection["themes"] == theme["available"] == ["black", "white"]
+    assert projection["brandAuthority"] == pointer["execution_control"][selected]["brand_source"]
+    brand_doc, brand_anchor = projection["brandAuthority"].split("#")
+    assert f'id="{brand_anchor}"' in (ROOT / brand_doc).read_text(encoding="utf-8")
+    assert projection["sharedNewLayout"]
     assert projection["consistentSemanticColorsWithinTheme"]
     assert not projection["changesCoreOrKnowledgeData"]
-    assert contract["executionProjection"]["canonicalPointer"] == "docs/current/AAOS-ACTIVE-EXECUTION.json"
 
 
 def test_active_execution_pointer_routes_ui_and_keeps_q_evidence_scoped() -> None:

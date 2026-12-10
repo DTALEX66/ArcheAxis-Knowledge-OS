@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CanvasBoard } from "../components/CanvasBoard";
 
 // AXW-UI-804: CanvasBoard - the canvas editor. These tests pin the projection
@@ -57,17 +57,16 @@ describe("CanvasBoard", () => {
     expect(next.nodes.find((node: { id: string }) => node.id === "n1").text).toBe("改后");
   });
 
-  it("adds a text node carrying the prompted text", () => {
+  it("adds a text node carrying the entered text", async () => {
     const onChange = vi.fn();
-    vi.spyOn(window, "prompt").mockReturnValue("新节点");
-    try {
-      render(<CanvasBoard doc={{ nodes: [], edges: [] }} onChange={onChange} />);
-      fireEvent.click(screen.getByRole("button", { name: "添加文本节点" }));
-      const next = onChange.mock.calls[0][0];
-      expect(next.nodes).toHaveLength(1);
-      expect(next.nodes[0].text).toBe("新节点");
-    } finally {
-      vi.restoreAllMocks();
-    }
+    render(<CanvasBoard doc={{ nodes: [], edges: [] }} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "添加文本节点" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("节点内容"), { target: { value: "新节点" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "添加节点" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    const next = onChange.mock.calls[0][0];
+    expect(next.nodes).toHaveLength(1);
+    expect(next.nodes[0].text).toBe("新节点");
   });
 });

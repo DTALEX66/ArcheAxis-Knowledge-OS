@@ -11,6 +11,8 @@ import { parseExpressionDocument, validExpressionMedia } from "../presentation/e
 import type { ExpressionDocument, ExpressionMedia, ExpressionNode } from "../presentation/expression";
 import { AaosDialog } from "../design-system/AaosPrimitives";
 import { MediaReader } from "../components/MediaReader";
+import { sha256 } from "../presentation/exchangeProof";
+import { stateLabel } from "../presentation/labels";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 type Buffer = {
     value: ExpressionDocument;
@@ -348,17 +350,51 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
                 note("历史读取失败；当前草稿保留。", true);
         }
     }
-    async function exportSnapshot() {
-        if (!b.base || lock.current)
+    async function exportSnapshot(format: "markdown" | "canvas") {
+        if (!b.base || history || lock.current)
             return;
         lock.current = true;
         setBusy(true);
         publish();
-        const base = b.base;
+        const base = b.base, request = epoch.current;
         try {
-            const result = await coreCommand<DocumentExportDto>("document_export", { document_id: base.document_id, format: "markdown" });
+            const result = await coreCommand<DocumentExportDto>("document_export", { document_id: base.document_id, format });
             if (result.document_id !== base.document_id || result.version !== base.version)
                 throw new Error("导出版本已变化");
+            if (format === "canvas") {
+                if (result.format !== "canvas" || result.source_revision !== base.source_revision || result.files.length !== 2
+                    || result.files.some(file => file.media_type !== "application/json" || typeof file.content !== "string"))
+                    throw new Error("画布导出文件或来源不符");
+                const canvas = result.files.find(file => file.path === "document.canvas");
+                const manifestFile = result.files.find(file => file.path === "manifest.json");
+                if (!canvas || !manifestFile) throw new Error("画布导出文件不完整");
+                const encoder = new TextEncoder(), bytes = encoder.encode(canvas.content);
+                if (bytes.length > 24 * 1024 * 1024 || encoder.encode(manifestFile.content).length > 24 * 1024 * 1024)
+                    throw new Error("画布导出文件超出大小限制");
+                const manifest = object(JSON.parse(manifestFile.content));
+                if (manifest.schema !== "archeaxis-canvas-export/v1" || manifest.reconstruction_scope !== "AUTHORED_EXPRESSION_STATIC_LAYOUT"
+                    || !same(manifest.document, base) || !Array.isArray(manifest.loss)
+                    || await sha256(bytes) !== manifest.canvas_sha256)
+                    throw new Error("画布导出快照或指纹不符");
+                const codes = new Set(manifest.loss.map(value => {
+                    const loss = object(value);
+                    if (typeof loss.code !== "string" || !loss.code || typeof loss.message !== "string" || !loss.message)
+                        throw new Error("画布导出损失说明不完整");
+                    return loss.code;
+                }));
+                if (request !== epoch.current || !mounted.current) return;
+                const saved = object(await coreCommand("document_export_save", { document_id: base.document_id, format,
+                    expected_version: base.version, expected_content_sha256: base.content_sha256 }));
+                if (saved.document_id !== base.document_id || saved.version !== base.version || saved.format !== format
+                    || typeof saved.directory !== "string" || !saved.directory.trim() || !Array.isArray(saved.files)
+                    || saved.files.length !== 2 || !saved.files.includes("document.canvas") || !saved.files.includes("manifest.json"))
+                    throw new Error("画布写出回执不符");
+                const losses = [codes.has("integer_geometry") && "部分坐标或尺寸已取整。",
+                    codes.has("media_reference_only") && "媒体仅保留引用。",
+                    codes.has("snapshot_context_only") && "上下文仅保留在快照中。"].filter(Boolean).join("");
+                if (request === epoch.current) note(`已导出 JSON Canvas 静态布局到产品资料目录 ${saved.directory}。${losses}${codes.size ? "损失详情见 manifest.json。" : ""}`);
+                return;
+            }
             const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }));
             const a = document.createElement("a");
             a.href = url;
@@ -368,7 +404,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             note("已导出已保存版本快照与媒体引用；不是全媒体包，未发送给其他客户端。");
         }
         catch {
-            note("导出失败或版本变化；未报告成功。", true);
+            if (request === epoch.current) note(format === "canvas" ? "JSON Canvas 导出未确认；已保存版本与草稿仍保留。" : "导出失败或版本变化；未报告成功。", true);
         }
         finally {
             lock.current = false;
@@ -469,9 +505,9 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
       <div className="stitch-expression-workspace"><section className="stitch-expression-stage" aria-label="表达画布与节点工具"><CanonicalExpressionBoard key={active.current + (history ? `:history:${history.version}` : "")} onPendingEditChange={pendingChanged} value={shown} onChange={change} onAddMedia={addMedia} renderMedia={(media: ExpressionMedia, _node: ExpressionNode) => <CasMedia media={media}/>} readOnly={!!history||!documentLease.canWrite}/></section>
       <div className="stitch-expression-toolkit">
         <section className="stitch-expression-card"><header><h3>已保存对象</h3><div className="stitch-expression-document-actions"><button disabled={busy || loading} onClick={() => void list(false)}>刷新文档</button>{cursor ? <button disabled={loading} onClick={() => void list(true)}>更多文档</button> : null}</div></header><ul aria-label="已保存文档">{rows.map(row => <li key={row.document_id}><button disabled={busy} onClick={() => requestOpen(row.document_id)}>{row.title} · v{row.version}</button></li>)}</ul></section>
-        <section className="stitch-expression-card stitch-expression-history"><header><h3>保存核对与历史</h3></header><div className="stitch-expression-secondary-actions"><button disabled={busy || !b.base || boardPending} title={!b.base?"需要先打开或保存一份表达文档":boardPending?"需要先完成当前节点或连线输入":undefined} onClick={() => void reconcileSave()}>核对最新保存版本（不覆盖草稿）</button><button disabled={busy || !b.base || !!history} title={!b.base?"需要先打开或保存一份表达文档":history?"历史视图不导出，请先回到保留草稿":undefined} onClick={() => void exportSnapshot()}>导出已保存快照 / 引用</button></div><p>仅导出当前已保存版本；历史视图不导出。未保存编辑不进入导出快照。</p><label>历史版本<input inputMode="numeric" value={version} onChange={e => setVersion(e.target.value)}/></label><button disabled={!b.base} title={!b.base?"需要先打开或保存一份表达文档":undefined} onClick={() => void readHistory()}>读取历史（只读）</button>{history ? <button onClick={() => setHistory(null)}>回到保留草稿</button> : null}</section>
+        <section className="stitch-expression-card stitch-expression-history"><header><h3>保存核对与历史</h3></header><div className="stitch-expression-secondary-actions"><button disabled={busy || !b.base || boardPending} title={!b.base?"需要先打开或保存一份表达文档":boardPending?"需要先完成当前节点或连线输入":undefined} onClick={() => void reconcileSave()}>核对最新保存版本（不覆盖草稿）</button><button disabled={busy || !b.base || !!history} title={!b.base?"需要先打开或保存一份表达文档":history?"历史视图不导出，请先回到保留草稿":undefined} onClick={() => void exportSnapshot("markdown")}>导出已保存快照 / 引用</button><button disabled={busy || !b.base || !!history} title={!b.base?"需要先打开或保存一份表达文档":history?"历史视图不导出，请先回到保留草稿":undefined} onClick={() => void exportSnapshot("canvas")}>导出已保存 JSON Canvas</button></div><p>仅导出当前已保存版本；历史视图不导出。未保存编辑不进入导出快照。</p><label>历史版本<input inputMode="numeric" value={version} onChange={e => setVersion(e.target.value)}/></label><button disabled={!b.base} title={!b.base?"需要先打开或保存一份表达文档":undefined} onClick={() => void readHistory()}>读取历史（只读）</button>{history ? <button onClick={() => setHistory(null)}>回到保留草稿</button> : null}</section>
         <div className="stitch-expression-support">
-          <section className="stitch-expression-card"><details><summary>上下文与来源</summary><label>知识搜索<input value={query} onChange={e => setQuery(e.target.value)}/></label><button onClick={() => void search()}>查找实际知识</button><label>知识版本<select value={b.value.context?.knowledge_id ?? ""} onChange={e => void selectContext("knowledge_id", e.target.value)}><option value="">无知识绑定</option>{b.value.context?.knowledge_id && !knowledgeRows.some(k => k.knowledge_id === b.value.context?.knowledge_id) ? <option>{b.value.context.knowledge_id}</option> : null}{knowledgeRows.map(k => <option key={k.knowledge_id} value={k.knowledge_id}>{k.head} · {k.status}</option>)}</select></label><button onClick={() => void contextChoices()}>读取实际课程与方案</button><label>课程<select value={b.value.context?.course_id ?? ""} onChange={e => void selectContext("course_id", e.target.value)}><option value="">无课程绑定</option>{courses.map(c => <option key={c.manifest_id} value={c.manifest_id}>{c.title} {c.stale ? "陈旧" : ""}</option>)}</select></label><label>方案 / 修订 / 交付<select value={b.value.context?.teaching_record_id ?? ""} onChange={e => void selectContext("teaching_record_id", e.target.value)}><option value="">无教学绑定</option>{proposals.map(p => <option key={p.record.record_id} value={p.record.record_id}>{p.record.purpose}</option>)}</select></label><button onClick={() => void readSources()}>读取媒体来源</button><label>来源原件<select value={sourceId} onChange={e => setSourceId(e.target.value)}><option value="">选择来源</option>{sources.map(s => <option key={s.source_id} value={s.source_id}>{s.original_name}</option>)}</select></label></details></section>
+          <section className="stitch-expression-card"><details><summary>上下文与来源</summary><label>知识搜索<input value={query} onChange={e => setQuery(e.target.value)}/></label><button onClick={() => void search()}>查找实际知识</button><label>知识版本<select value={b.value.context?.knowledge_id ?? ""} onChange={e => void selectContext("knowledge_id", e.target.value)}><option value="">无知识绑定</option>{b.value.context?.knowledge_id && !knowledgeRows.some(k => k.knowledge_id === b.value.context?.knowledge_id) ? <option>已绑定知识（当前列表未包含）</option> : null}{knowledgeRows.map(k => <option key={k.knowledge_id} value={k.knowledge_id}>{k.head} · {stateLabel(k.status)}</option>)}</select></label><button onClick={() => void contextChoices()}>读取实际课程与方案</button><label>课程<select value={b.value.context?.course_id ?? ""} onChange={e => void selectContext("course_id", e.target.value)}><option value="">无课程绑定</option>{courses.map(c => <option key={c.manifest_id} value={c.manifest_id}>{c.title} {c.stale ? "陈旧" : ""}</option>)}</select></label><label>方案 / 修订 / 交付<select value={b.value.context?.teaching_record_id ?? ""} onChange={e => void selectContext("teaching_record_id", e.target.value)}><option value="">无教学绑定</option>{proposals.map(p => <option key={p.record.record_id} value={p.record.record_id}>{p.record.purpose}</option>)}</select></label><button onClick={() => void readSources()}>读取媒体来源</button><label>来源原件<select value={sourceId} onChange={e => setSourceId(e.target.value)}><option value="">选择来源</option>{sources.map(s => <option key={s.source_id} value={s.source_id}>{s.original_name}</option>)}</select></label></details></section>
           <section className="stitch-expression-card"><details><summary>后续表达能力说明</summary><p>动画、参数仿真、空间 / XR 引擎尚未接入。以下仅为文本说明，保存不执行脚本或场景；其他已有能力说明保留。</p>{([["animation_note", "动画产物说明", "CAP-0070"], ["simulation_note", "仿真参数说明", "CAP-0070"], ["spatial_note", "空间 XR 场景说明", "CAP-0080"]] as const).map(([field, label, cap]) => <div key={field}><label>{label}<textarea disabled={!!history} value={typeof shown.capability_metadata?.[field] === "string" ? shown.capability_metadata[field] as string : ""} onChange={e => capabilityNote(field, e.target.value)}/></label>{shown.capability_metadata?.[field] != null && typeof shown.capability_metadata[field] !== "string" ? <p>原说明采用其他结构，保持原值；输入文本时只替换此项。</p> : null}{onOpenCapability ? <button onClick={() => onOpenCapability(cap)}>查看{label}能力状态</button> : null}</div>)}</details><div className="stitch-expression-secondary-actions">{onOpenCapability ? <button onClick={() => onOpenCapability("CAP-0160")}>能力与资格</button> : null}</div><p>文字、媒体与关系都保存在可版本化的文档中。动画、仿真与空间引擎尚未验证；媒体只引用已保存的原件。</p></section>
         </div>
       </div>

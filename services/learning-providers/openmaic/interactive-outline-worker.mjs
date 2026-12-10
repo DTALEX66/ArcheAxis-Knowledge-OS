@@ -118,6 +118,16 @@ const TEMPLATE_VARIABLES = (requirement, source) => ({ requirement, userProfile:
   pdfContent: source || "None", availableImages: "No images available", researchContext: "None",
   teacherContext: "", imageEnabled: false, videoEnabled: false, mediaEnabled: false });
 
+const SCENE_TYPE_RULES = `
+
+## AAOS scene type and widget fields
+
+For each outline, use exactly one scene type:
+- "type": "slide": omit both "widgetType" and "widgetOutline".
+- "type": "interactive": include both "widgetType" and "widgetOutline".
+
+Use "diagram" and the other widget names only as values of "widgetType", never of "type".`;
+
 const WIDGET_FIELDS = {
   simulation: ["concept", "keyVariables"], diagram: ["diagramType", "nodeCount", "nodes"],
   code: ["language", "challengeType"], game: ["challenge", "gameType", "playerControls"],
@@ -300,19 +310,20 @@ async function processFrame(raw) {
     return base("PROMPT_UNAVAILABLE", "the interactive-outline template could not be rendered", request);
   }
   if (!exactKeys(prompt, ["system", "user"]) || typeof prompt.system !== "string" || typeof prompt.user !== "string" ||
-      Buffer.byteLength(prompt.system, "utf8") > 200_000 || Buffer.byteLength(prompt.user, "utf8") > 200_000)
+      Buffer.byteLength(prompt.system + SCENE_TYPE_RULES, "utf8") > 200_000 || Buffer.byteLength(prompt.user, "utf8") > 200_000)
     return base("UNEXPECTED_UPSTREAM_RESULT", "prompt shape or budget rejected", request);
+  const system = prompt.system + SCENE_TYPE_RULES;
   const binding = { schema: BINDING, request_id: request.request_id, input_sha256: identity,
     templates_manifest_sha256: PROMPT_MANIFEST_SHA256, worker_sha256: workerIdentity,
-    system: prompt.system, user: prompt.user,
-    system_sha256: sha(prompt.system), user_sha256: sha(prompt.user) };
+    system, user: prompt.user,
+    system_sha256: sha(system), user_sha256: sha(prompt.user) };
   if (request.stage === "capture") return { ...base("PROMPT_CAPTURED", null, request), binding };
 
   const declared = request.binding;
   if (declared.request_id !== request.request_id || declared.input_sha256 !== identity ||
       declared.templates_manifest_sha256 !== PROMPT_MANIFEST_SHA256 || declared.worker_sha256 !== workerIdentity ||
-      declared.system !== prompt.system || declared.user !== prompt.user ||
-      declared.system_sha256 !== sha(prompt.system) || declared.user_sha256 !== sha(prompt.user))
+      declared.system !== binding.system || declared.user !== binding.user ||
+      declared.system_sha256 !== binding.system_sha256 || declared.user_sha256 !== sha(prompt.user))
     return base("BINDING_MISMATCH", "input, prompt or identity differs", request);
   const warnings = [];
   const logger = { debug() {}, info() {}, warn() { warnings.push("UPSTREAM_WARNING"); },

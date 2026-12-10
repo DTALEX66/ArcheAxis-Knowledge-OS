@@ -1,11 +1,13 @@
 """
 AI Chat API for Xiaoqi virtual assistant
 """
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List, Optional
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
+logger = logging.getLogger(__name__)
 
 
 class Message(BaseModel):
@@ -15,8 +17,8 @@ class Message(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str
-    context: Optional[str] = None
-    history: List[Message] = []
+    context: str | None = None
+    history: list[Message] = []
 
 
 class ChatResponse(BaseModel):
@@ -31,14 +33,7 @@ async def chat_with_xiaoqi(request: ChatRequest):
     TODO: 集成实际的LLM（OpenAI/Anthropic/本地模型）
     """
     try:
-        # 构建提示词
-        context_prompt = f"\n相关上下文: {request.context}" if request.context else ""
-
-        # 构建历史对话
-        history_text = ""
-        for msg in request.history[-5:]:  # 只取最近5条
-            history_text += f"\n{msg.role}: {msg.content}"
-
+        # 真实模型尚未接入；上下文与历史暂不参与模拟回复。
         # TODO: 这里应该调用实际的LLM API
         # 示例：
         # response = await openai.chat.completions.create(
@@ -66,11 +61,13 @@ async def chat_with_xiaoqi(request: ChatRequest):
             state="idle"
         )
 
-    except Exception as e:
+    except Exception:
+        # 内部异常只进服务端日志，响应不回传原文，避免泄露路径或实现细节。
+        logger.exception("AI chat handler failed")
         raise HTTPException(
             status_code=500,
-            detail=f"AI对话失败: {str(e)}"
-        )
+            detail="AI对话失败，请稍后重试。"
+        ) from None
 
 
 @router.get("/status")

@@ -289,6 +289,16 @@ export async function getRecoveryStatus(): Promise<RecoveryStatusDto> {
   return normalizeRecoveryStatus(await recoveryInvoke("recovery_status"));
 }
 
+// Share a pending native wait across ready-effect remounts (including StrictMode).
+let coreExitWait: Promise<RecoveryStatusDto> | null = null;
+export function waitForCoreExit(): Promise<RecoveryStatusDto> {
+  coreExitWait ??= Promise.resolve(recoveryInvoke("wait_for_core_exit")).then(value => {
+    if (!value) throw new Error("Desktop exit notification unavailable");
+    return normalizeRecoveryStatus(value);
+  }).finally(() => { coreExitWait = null; });
+  return coreExitWait;
+}
+
 export async function getRecoveryLogTail(): Promise<RecoveryLogTailDto> {
   return normalizeRecoveryLogTail(await recoveryInvoke("recovery_log_tail"));
 }

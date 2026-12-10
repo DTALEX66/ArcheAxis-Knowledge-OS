@@ -26,6 +26,7 @@ use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use archeaxis_application::executor::Executor;
+use archeaxis_domain::provider_question_turn::WORKER_CAPABILITY as DEEPTUTOR_QUESTION_TURN;
 use archeaxis_store_sqlite::capability_settings;
 
 const OPENMAIC_SCENE_BUILD: &str = "course.openmaic.scene-build";
@@ -227,6 +228,29 @@ fn openmaic_record(
     Some(record)
 }
 
+/// The private one-shot worker has no generic NDJSON health handshake.
+fn deeptutor_question_turn_record(
+    executor: &Executor,
+    disabled: &HashSet<String>,
+    readable: bool,
+) -> Option<serde_json::Value> {
+    let worker = executor.declared_deeptutor_question_turn_worker()?;
+    let mut record = capability_record(
+        DEEPTUTOR_QUESTION_TURN,
+        &worker,
+        true,
+        executor.python_path(),
+        disabled,
+        readable,
+        &worker,
+        None,
+    );
+    record["provider"]["execution_protocol"] = "private-one-shot".into();
+    record["health_basis"] =
+        "launch declaration and file presence; no private worker started".into();
+    Some(record)
+}
+
 /// The whole registry.
 pub async fn list(executor: &Executor) -> Response {
     let (disabled, readable) = disabled_and_readable(executor).await;
@@ -265,6 +289,9 @@ pub async fn list(executor: &Executor) -> Response {
             }
         }
     }
+    if let Some(record) = deeptutor_question_turn_record(executor, &disabled, readable) {
+        capabilities.push(record);
+    }
     // First-party data is projected through this same center, without a worker
     // handshake or qualification claims about any third-party package.
     let builtin = executor
@@ -284,7 +311,10 @@ pub async fn list(executor: &Executor) -> Response {
     let unhealthy = capabilities
         .iter()
         .filter(|record| {
-            record["health"] != "handshake_ready" && record["health"] != "bundled_data"
+            record["health"] != "handshake_ready"
+                && record["health"] != "bundled_data"
+                && !(record["capability"] == DEEPTUTOR_QUESTION_TURN
+                    && record["health"] == "declared")
         })
         .count();
     let disabled_count = capabilities
@@ -340,6 +370,21 @@ async fn read_record(executor: &Executor, capability: &str, observe_health: bool
         }))
         .into_response();
     }
+    if capability == DEEPTUTOR_QUESTION_TURN {
+        let (disabled, readable) = disabled_and_readable(executor).await;
+        return match deeptutor_question_turn_record(executor, &disabled, readable) {
+            Some(record) => Json(json!({
+                "schema": "archeaxis.capability/v1",
+                "capability": record,
+            }))
+            .into_response(),
+            None => (
+                StatusCode::NOT_FOUND,
+                format!("no capability is registered as {capability}"),
+            )
+                .into_response(),
+        };
+    }
     // Registration is checked first: a capability that does not exist cannot be enabled, disabled or
     // reported, and saying "not found" is more useful than answering about its settings.
     let registered = executor
@@ -388,6 +433,8 @@ pub async fn set_enabled(executor: &Executor, capability: &str, enabled: bool) -
     }
     let registered = (capability == OPENMAIC_SCENE_BUILD
         && executor.openmaic_node_paths().is_some())
+        || (capability == DEEPTUTOR_QUESTION_TURN
+            && executor.declared_deeptutor_question_turn_worker().is_some())
         || executor
             .registered_routes()
             .iter()

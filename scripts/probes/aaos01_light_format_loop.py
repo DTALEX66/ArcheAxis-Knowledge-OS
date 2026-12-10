@@ -125,7 +125,9 @@ def check(record):
         assert facts["attachments"][0]["name"] == "evidence.bin"
         assert any("attachments" in note for note in loss["losses"])
     if record["format"] == "epub":
-        assert facts["toc"][0] == {"href": "chapter.xhtml", "title": "Golden"}
+        assert facts["toc"][0] == {
+            "href": "chapter.xhtml", "title": "Golden", "target_path": "OEBPS/chapter.xhtml",
+        }, facts["toc"]
         assert facts["locations"][0]["chapter"] == 1
         assert facts["assets"] and all(x["sha256"] for x in facts["assets"])
     assert loss.get("loss_note") and "losses" in loss

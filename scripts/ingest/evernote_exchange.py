@@ -21,7 +21,7 @@ from xml.etree import ElementTree as ET
 from defusedxml import ElementTree as SafeET
 from defusedxml import minidom
 
-from scripts.ingest.obsidian_vault import original_bytes
+from scripts.ingest.obsidian_vault import CoreError, original_bytes
 from shared import core_client
 
 DOCUMENTS = "/api/v1/documents"
@@ -82,6 +82,7 @@ def note_markdown(content, resources, losses, pandoc):
     if root.tag != "en-note":
         raise ValueError("note content has no en-note root")
     root.tag = "div"
+    relations = {}
     for element in root.iter():
         if element.tag == "en-media":
             native_hash = element.get("hash", "").lower()
@@ -98,6 +99,9 @@ def note_markdown(content, resources, losses, pandoc):
             # retrievable separately from the editable text projection.
             target = "/api/v1/sources/" + quote(resource["source_id"], safe="") + "/original"
             element.tag, element.attrib, element.text = "a", {"href": target}, alt
+            digest = resource["sha256"]
+            relations.setdefault(digest, {"id": "en-media-" + digest, "kind": "related",
+                "label": alt[:256], "target": {"kind": "source", "source_id": resource["source_id"], "sha256": digest}})
         elif element.tag == "en-todo":
             checked = element.get("checked", "").lower() == "true"
             element.tag, element.attrib, element.text = "span", {}, "☑ " if checked else "☐ "
@@ -109,7 +113,7 @@ def note_markdown(content, resources, losses, pandoc):
                             capture_output=True, timeout=60, check=False)
     if result.returncode:
         raise ValueError("Pandoc could not read the ENML projection: " + result.stderr.decode(errors="replace")[:240])
-    return result.stdout.decode("utf-8").rstrip("\r\n")
+    return result.stdout.decode("utf-8").rstrip("\r\n"), list(relations.values())
 
 
 def paragraph(key, value):
@@ -130,7 +134,7 @@ def import_notes(call, path, pandoc):
         tags = [item.text for item in note.findall("tag") if item.text]
         resources, losses = read_resources(call, note)
         try:
-            body = note_markdown(content, resources, losses, pandoc)
+            body, relations = note_markdown(content, resources, losses, pandoc)
         except ET.ParseError as error:
             unconverted.append({"note": ordinal, "title": title, "reason": str(error), "resources": resources})
             continue
@@ -141,11 +145,27 @@ def import_notes(call, path, pandoc):
         front = "---\ntags: " + json.dumps(tags, ensure_ascii=False) + "\n---"
         editor = {"type": "doc", "attrs": {"archeaxis_markup": "markdown", "evernote": metadata},
                   "content": [paragraph("enex-tags", front), paragraph("enex-body", body)]}
-        saved = call("POST", DOCUMENTS, {"title": title[:120] or f"Note {ordinal}",
-                     "source_id": source["source_id"], "source_revision": source["sha256"],
-                     "create_request_id": f"enex-{source['sha256']}-{ordinal}", "editor_json": editor})
+        request = {"title": title[:120] or f"Note {ordinal}", "source_id": source["source_id"],
+                   "source_revision": source["sha256"], "create_request_id": f"enex-{source['sha256']}-{ordinal}",
+                   "editor_json": editor}
+        projected = relations[:256]
+        relation_losses = [f"{len(relations) - 256} resolved resources exceed the relation limit."] if len(relations) > 256 else []
+        if projected:
+            editor["attrs"]["archeaxis_relations"] = {"schema": "archeaxis.relations/v1", "relations": projected}
+        try:
+            saved = call("POST", DOCUMENTS, request)
+        except CoreError as error:
+            if error.status != 409 or not projected:
+                raise
+            # Earlier imports used the same request identity without relation metadata.
+            # Replay that exact request. Never overwrite an existing note or its versions.
+            del editor["attrs"]["archeaxis_relations"]
+            saved = call("POST", DOCUMENTS, request)
+            projected = []
+            relation_losses.append("An earlier import retained its original note versions without attachment edges.")
         documents.append({"note": ordinal, "title": title, "document_id": saved["document_id"],
                           "version": saved["version"], "resources": resources, "losses": losses,
+                          "attachment_relation_count": len(projected), "attachment_relation_losses": relation_losses,
                           "metadata_issues": saved["metadata_issues"]})
     return {"schema": EXCHANGE, **source, "exporter": tree.attrib, "documents": documents, "unconverted": unconverted}
 
@@ -305,7 +325,7 @@ def main(argv=None, *, session=None):
     def call(method, path, body=None):
         status, value = core_client.call(args.core, method, path, token, body)
         if status not in (200, 201, 202):
-            raise ValueError(f"{method} {path} returned {status}: {str(value)[:240]}")
+            raise CoreError(method, path, status, value)
         return value
 
     try:

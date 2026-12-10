@@ -32,6 +32,7 @@ const IMPORT_ROUTE: &str = "/api/v1/learning/deeptutor/practice-import";
 const QUESTION_TURN_ROUTE: &str = "/api/v1/learning/deeptutor/question-turn";
 const FEEDBACK_ROUTE: &str = "/api/v1/learning/deeptutor/teaching-feedback";
 const GRADE_ROUTE: &str = "/api/v1/learning/deeptutor/practice-grade";
+const QUESTION_VIEW_ROUTE: &str = "/api/v1/learning/deeptutor/question-view";
 const ACTIVITIES: &str = "/api/v1/learning/provider-activities";
 const MODEL_CAPABILITY: &str = "course.openmaic.outline-model";
 const SYNTHETIC_MODEL: &str = "synthetic-journey-model";
@@ -306,11 +307,82 @@ async fn human_journey_imports_answers_grades_and_replays_after_restart() {
         "attempt_id":"journey_attempt","request":{
             "client_event_id":"journey_grade","question_document":snap(&question),
             "question_grant":snap(&question_grant),"answer":"B"}});
+    let review_body = json!({"question_document":snap(&question),"review_attempt":{
+        "activity_id":"journey_activity","attempt_id":"journey_attempt","client_event_id":"journey_grade"}});
+    let (status, pending_view) =
+        call(&router, "POST", QUESTION_VIEW_ROUTE, &review_body, "human").await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{pending_view}");
+    assert!(
+        !pending_view
+            .to_string()
+            .contains("SYNTHETIC_PRIVATE_EXPLANATION")
+    );
     let (status, graded) = call(&router, "POST", GRADE_ROUTE, &grade_body, "human").await;
     assert_eq!(status, StatusCode::CREATED, "{graded}");
     assert_eq!(graded["provider_correct"], json!(true));
     assert_eq!(graded["independent_mastery"], "not_established");
     assert!(!graded.to_string().contains("SYNTHETIC_PRIVATE_EXPLANATION"));
+    let (status, ordinary) = call(
+        &router,
+        "POST",
+        QUESTION_VIEW_ROUTE,
+        &json!({"question_document":snap(&question)}),
+        "human",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{ordinary}");
+    assert!(ordinary["question"].get("correct_answer").is_none());
+    assert!(
+        !ordinary
+            .to_string()
+            .contains("SYNTHETIC_PRIVATE_EXPLANATION")
+    );
+    assert_eq!(
+        call(
+            &router,
+            "POST",
+            QUESTION_VIEW_ROUTE,
+            &review_body,
+            "machine"
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    let mut wrong_event = review_body.clone();
+    wrong_event["review_attempt"]["client_event_id"] = json!("different_grade");
+    assert_eq!(
+        call(&router, "POST", QUESTION_VIEW_ROUTE, &wrong_event, "human")
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    let mut wrong_pin = review_body.clone();
+    wrong_pin["question_document"]["version"] = json!(2);
+    assert_eq!(
+        call(&router, "POST", QUESTION_VIEW_ROUTE, &wrong_pin, "human")
+            .await
+            .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let (status, reviewed) =
+        call(&router, "POST", QUESTION_VIEW_ROUTE, &review_body, "human").await;
+    assert_eq!(status, StatusCode::OK, "{reviewed}");
+    assert_eq!(reviewed["schema"], "archeaxis.deeptutor-question-review/v1");
+    assert_eq!(
+        reviewed["question_document"],
+        review_body["question_document"]
+    );
+    assert_eq!(reviewed["source_material"], activity["material"]);
+    assert_eq!(reviewed["question_id"], activity["question"]["question_id"]);
+    assert_eq!(
+        reviewed["question_version"],
+        activity["question"]["question_version"]
+    );
+    assert_eq!(reviewed["review_attempt"], review_body["review_attempt"]);
+    assert_eq!(reviewed["reference_answer"], "B");
+    assert_eq!(reviewed["explanation"], "SYNTHETIC_PRIVATE_EXPLANATION");
+    assert_eq!(reviewed["independent_mastery"], "not_established");
 
     // 5. The activity read projects the durable grading disposition read-only.
     let (status, history) = call(
@@ -387,6 +459,16 @@ async fn human_journey_imports_answers_grades_and_replays_after_restart() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{after_restart}");
+    let (status, cold_review) = call(
+        &reopened_router,
+        "POST",
+        QUESTION_VIEW_ROUTE,
+        &review_body,
+        "human",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(cold_review, reviewed);
     assert_eq!(
         after_restart["attempts"][0]["grade_disposition"]["state"],
         "COMPLETED"

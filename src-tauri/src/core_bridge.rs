@@ -71,6 +71,7 @@ pub enum Operation {
     DocumentExportSave,
     Search,
     SemanticSearch,
+    KnowledgeLedgerList,
     KnowledgeGet,
     KnowledgeQualification,
     KnowledgeReview,
@@ -78,7 +79,11 @@ pub enum Operation {
     CourseGet,
     CourseList,
     CourseOpenmaicSceneCreate,
+    CourseOpenmaicOutlineGenerate,
+    CourseOpenmaicInteractiveOutlineGenerate,
+    CourseOpenmaicSceneGenerate,
     CourseOpenmaicPackageProjection,
+    CourseOpenmaicPptxVisualImport,
     TeachingList,
     TeachingGet,
     TeachingCreate,
@@ -104,6 +109,8 @@ pub enum Operation {
     LearningProviderAttemptStart,
     LearningProviderAttemptSubmit,
     LearningProviderAttemptCancel,
+    LearningProviderAnswerDraftRead,
+    LearningProviderAnswerDraftWrite,
     CapabilitiesList,
     CapabilitySetEnabled,
     CapabilityTemplateChange,
@@ -157,6 +164,7 @@ pub enum Operation {
     MachineAnswerSnapshot,
     SourceJobTransform,
     KnowledgeFromTransform,
+    KnowledgeFromResearchTransform,
     WorkspaceBackup,
     WorkspaceBackups,
     LayoutRead,
@@ -295,7 +303,10 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 .and_then(Value::as_str)
                 .ok_or("CORE_COMMAND_SEMANTIC_PAYLOAD_INVALID")?;
             if fields.len() != 1
-                || body.len() != 1
+                || body.len() != 1 + usize::from(body.contains_key("reranker"))
+                || body
+                    .get("reranker")
+                    .is_some_and(|value| value != "local-classifier")
                 || q.trim().is_empty()
                 || q.chars().count() > 2048
             {
@@ -304,7 +315,7 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             (
                 "POST",
                 "/api/v1/search/semantic".into(),
-                Some(serde_json::json!({"q":q})),
+                Some(Value::Object(body.clone())),
             )
         }
         ProjectHandoffPreview | ProjectHandoffSnapshot => {
@@ -457,7 +468,19 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             format!("/api/v1/sources/{}/original", id(p, "source_id")?),
             None,
         ),
-        DocumentsList => {
+        DocumentsList | KnowledgeLedgerList => {
+            let ledger = matches!(request.operation, KnowledgeLedgerList);
+            if ledger
+                && p.as_object()
+                    .is_some_and(|fields| fields.keys().any(|key| key != "cursor"))
+            {
+                return Err("CORE_COMMAND_LEDGER_PAYLOAD_INVALID".into());
+            }
+            let base = if ledger {
+                "/api/v1/knowledge-items"
+            } else {
+                "/api/v1/documents"
+            };
             let path = if let Some(cursor) = p.get("cursor") {
                 let cursor = cursor.as_str().ok_or("cursor must be a string")?;
                 if cursor.is_empty()
@@ -466,11 +489,15 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                         .bytes()
                         .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
                 {
-                    return Err("invalid document cursor".into());
+                    return Err(if ledger {
+                        "invalid knowledge cursor".into()
+                    } else {
+                        "invalid document cursor".into()
+                    });
                 }
-                format!("/api/v1/documents?cursor={cursor}")
+                format!("{base}?cursor={cursor}")
             } else {
-                "/api/v1/documents".into()
+                base.into()
             };
             ("GET", path, None)
         }
@@ -525,6 +552,12 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             }
             if p.get("cursor").is_some() {
                 query.push(format!("cursor={}", reference_id(p, "cursor")?));
+            }
+            if let Some(value) = p.get("provenance") {
+                let provenance = value.as_bool().ok_or("CORE_COMMAND_PROVENANCE_INVALID")?;
+                if provenance {
+                    query.push("provenance=true".into());
+                }
             }
             (
                 "GET",
@@ -593,11 +626,17 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 None,
             )
         }
-        DocumentPackageExport => (
-            "GET",
-            format!("/api/v1/documents/{}/package", id(p, "document_id")?),
-            None,
-        ),
+        DocumentPackageExport => {
+            let mut path = format!("/api/v1/documents/{}/package", id(p, "document_id")?);
+            if let Some(value) = p.get("version") {
+                let version = value
+                    .as_i64()
+                    .filter(|version| *version > 0)
+                    .ok_or("CORE_COMMAND_VERSION_INVALID")?;
+                path.push_str(&format!("?version={version}"));
+            }
+            ("GET", path, None)
+        }
         DocumentPackageImport => (
             "POST",
             "/api/v1/document-packages/import".into(),
@@ -612,10 +651,17 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 .and_then(Value::as_str)
                 .filter(|v| matches!(*v, "markdown" | "obsidian" | "canvas"))
                 .ok_or("CORE_EXPORT_FORMAT_INVALID")?;
+            let bound_files = if matches!(format, "canvas" | "markdown")
+                && matches!(request.operation, DocumentExportSave)
+            {
+                "&include_bound_files=true"
+            } else {
+                ""
+            };
             (
                 "GET",
                 format!(
-                    "/api/v1/documents/{}/export?format={format}",
+                    "/api/v1/documents/{}/export?format={format}{bound_files}",
                     id(p, "document_id")?
                 ),
                 None,
@@ -736,7 +782,11 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             Some(body()?),
         ),
         CourseOpenmaicSceneCreate
+        | CourseOpenmaicOutlineGenerate
+        | CourseOpenmaicInteractiveOutlineGenerate
+        | CourseOpenmaicSceneGenerate
         | CourseOpenmaicPackageProjection
+        | CourseOpenmaicPptxVisualImport
         | LearningDeeptutorPracticeImport
         | LearningDeeptutorPracticeGrade
         | LearningDeeptutorQuestionView
@@ -755,7 +805,13 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             }
             let path = match request.operation {
                 CourseOpenmaicSceneCreate => "/api/v1/courses/openmaic/scenes",
+                CourseOpenmaicOutlineGenerate => "/api/v1/courses/openmaic/outlines/generate",
+                CourseOpenmaicInteractiveOutlineGenerate => {
+                    "/api/v1/courses/openmaic/outlines/generate-interactive"
+                }
+                CourseOpenmaicSceneGenerate => "/api/v1/courses/openmaic/scenes/generate",
                 CourseOpenmaicPackageProjection => "/api/v1/courses/openmaic/package-projection",
+                CourseOpenmaicPptxVisualImport => "/api/v1/courses/openmaic/pptx-visual-import",
                 LearningDeeptutorPracticeImport => "/api/v1/learning/deeptutor/practice-import",
                 LearningDeeptutorPracticeGrade => "/api/v1/learning/deeptutor/practice-grade",
                 LearningDeeptutorQuestionView => "/api/v1/learning/deeptutor/question-view",
@@ -823,6 +879,18 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             ),
             Some(body()?),
         ),
+        LearningProviderAnswerDraftRead | LearningProviderAnswerDraftWrite => {
+            let path = format!(
+                "/api/v1/learning/provider-activities/{}/attempts/{}/answer-draft",
+                id(p, "activity_id")?,
+                id(p, "attempt_id")?
+            );
+            if matches!(request.operation, LearningProviderAnswerDraftRead) {
+                ("GET", path, None)
+            } else {
+                ("PUT", path, Some(body()?))
+            }
+        }
         ConversationSessionCreate => (
             "POST",
             "/api/v1/conversation/sessions".into(),
@@ -1002,6 +1070,11 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
         KnowledgeFromTransform => (
             "POST",
             "/api/v1/knowledge-items/from-transform".into(),
+            Some(body()?),
+        ),
+        KnowledgeFromResearchTransform => (
+            "POST",
+            "/api/v1/knowledge-items/from-research-transform".into(),
             Some(body()?),
         ),
         WorkspaceBackup => (
@@ -1328,6 +1401,18 @@ mod provider_host_transport_tests {
                 "course_openmaic_scene_create",
                 "/api/v1/courses/openmaic/scenes",
             ),
+            (
+                "course_openmaic_outline_generate",
+                "/api/v1/courses/openmaic/outlines/generate",
+            ),
+            (
+                "course_openmaic_interactive_outline_generate",
+                "/api/v1/courses/openmaic/outlines/generate-interactive",
+            ),
+            (
+                "course_openmaic_scene_generate",
+                "/api/v1/courses/openmaic/scenes/generate",
+            ),
         ] {
             let (port, server) = serve_once(path, 200, r#"{"state":"synthetic"}"#);
             let request: Request = serde_json::from_value(serde_json::json!({
@@ -1557,10 +1642,106 @@ pub fn save_export_for_request(
             return Err("CORE_EXPORT_CONTENT_CHANGED".into());
         }
     }
-    save_export(root, reply)
+    save_export(root, reply, &manifest)
 }
 
-fn save_export(root: &std::path::Path, reply: &Reply) -> Result<Value, String> {
+fn verified_export_resources(
+    body: &Value,
+    manifest: &Value,
+    canvas: Option<&str>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    use archeaxis_contracts::canvas_export::{
+        conflicting_paths, valid_resource_path, MAX_RESOURCES, MAX_RESOURCE_BYTES,
+    };
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use sha2::{Digest, Sha256};
+    use std::collections::BTreeSet;
+    let invalid = "CORE_EXPORT_BOUND_FILES_INVALID";
+    let Some(resources) = body.get("resources") else {
+        if manifest.get("bound_dependencies").is_some()
+            || manifest.get("dependency_omissions").is_some()
+        {
+            return Err(invalid.into());
+        }
+        return Ok(Vec::new());
+    };
+    let resources = resources
+        .as_array()
+        .filter(|r| r.len() <= MAX_RESOURCES)
+        .ok_or(invalid)?;
+    let metadata = manifest["bound_dependencies"]
+        .as_array()
+        .filter(|m| m.len() == resources.len())
+        .ok_or(invalid)?;
+    if !manifest["dependency_omissions"].is_array() {
+        return Err(invalid.into());
+    }
+    let canvas = canvas
+        .map(serde_json::from_str::<Value>)
+        .transpose()
+        .map_err(|_| invalid)?;
+    let declared: BTreeSet<_> = canvas
+        .as_ref()
+        .and_then(|value| value["nodes"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|node| {
+            let path = match node["type"].as_str()? {
+                "file" => node["file"].as_str()?,
+                "group" => node["background"]
+                    .as_str()
+                    .filter(|path| path.to_ascii_lowercase().ends_with(".png"))?,
+                _ => return None,
+            };
+            valid_resource_path(path).then_some(path)
+        })
+        .collect();
+    let collisions = if canvas.is_some() {
+        conflicting_paths(declared.iter().copied())
+    } else {
+        conflicting_paths(
+            resources
+                .iter()
+                .filter_map(|entry| entry["path"].as_str())
+                .chain(["document.md"]),
+        )
+    };
+    let mut seen = BTreeSet::new();
+    let mut verified = Vec::new();
+    let mut remaining = MAX_RESOURCE_BYTES;
+    for (resource, member) in resources.iter().zip(metadata) {
+        let path = resource["path"]
+            .as_str()
+            .filter(|path| {
+                valid_resource_path(path)
+                    && (canvas.is_none() || declared.contains(path))
+                    && (canvas.is_some() || *path != "document.md")
+                    && !collisions.contains(path)
+                    && seen.insert(*path)
+            })
+            .ok_or(invalid)?;
+        let len = member["byte_length"]
+            .as_u64()
+            .filter(|len| *len <= remaining as u64)
+            .ok_or(invalid)? as usize;
+        let encoded = resource["content_base64"]
+            .as_str()
+            .filter(|data| data.len() == len.div_ceil(3) * 4)
+            .ok_or(invalid)?;
+        let bytes = STANDARD.decode(encoded).map_err(|_| invalid)?;
+        if member["path"] != path
+            || bytes.len() != len
+            || member["sha256"] != format!("{:x}", Sha256::digest(&bytes))
+        {
+            return Err(invalid.into());
+        }
+        remaining -= len;
+        verified.push((path.to_owned(), bytes));
+    }
+    Ok(verified)
+}
+
+fn save_export(root: &std::path::Path, reply: &Reply, manifest: &Value) -> Result<Value, String> {
     if reply.status != 200 {
         return Err("CORE_EXPORT_UNAVAILABLE".into());
     }
@@ -1603,35 +1784,101 @@ fn save_export(root: &std::path::Path, reply: &Reply) -> Result<Value, String> {
             return Err("CORE_EXPORT_INVALID".into());
         }
     }
+    let resources = if format == "canvas" {
+        let canvas = files
+            .iter()
+            .find(|file| file["path"] == content_name)
+            .unwrap();
+        verified_export_resources(&reply.body, manifest, canvas["content"].as_str())?
+    } else if format == "markdown" {
+        verified_export_resources(&reply.body, manifest, None)?
+    } else {
+        if reply.body.get("resources").is_some() {
+            return Err("CORE_EXPORT_BOUND_FILES_INVALID".into());
+        }
+        Vec::new()
+    };
     let mut random = [0u8; 8];
     getrandom::fill(&mut random).map_err(|_| "CORE_EXPORT_UNAVAILABLE")?;
     let suffix: String = random.iter().map(|value| format!("{value:02x}")).collect();
-    let relative = format!("exports/{document}/{format}/v{version}-{suffix}");
+    let parent = format!("exports/{document}/{format}");
+    let relative = format!("{parent}/v{version}-{suffix}");
     let mut directory = root.to_path_buf();
     reject_link(&directory)?;
-    for part in relative.split('/') {
+    for part in parent.split('/') {
         directory.push(part);
+        if !directory.exists() {
+            match std::fs::create_dir(&directory) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(_) => return Err("CORE_EXPORT_DIRECTORY_FAILED".into()),
+            }
+        }
+        reject_link(&directory)?;
+    }
+    let pending = tempfile::Builder::new()
+        .prefix(".pending-")
+        .tempdir_in(&directory)
+        .map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
+    reject_link(pending.path())?;
+    let all_files = files
+        .iter()
+        .map(|file| {
+            (
+                file["path"].as_str().unwrap(),
+                file["content"].as_str().unwrap().as_bytes(),
+            )
+        })
+        .chain(
+            resources
+                .iter()
+                .map(|(path, bytes)| (path.as_str(), bytes.as_slice())),
+        );
+    let mut names = Vec::new();
+    for (path, bytes) in all_files {
+        write_export_file(pending.path(), path, bytes)?;
+        names.push(path);
+    }
+    let target = directory.join(format!("v{version}-{suffix}"));
+    if std::fs::symlink_metadata(&target).is_ok() {
+        return Err("CORE_EXPORT_DIRECTORY_FAILED".into());
+    }
+    std::fs::rename(pending.path(), target).map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
+    let mut receipt = serde_json::json!({"directory":relative,"files":names,"document_id":document,"version":version,"format":format});
+    if manifest["bound_dependencies"].is_array() {
+        let report_key = if format == "canvas" {
+            "canvas_dependency_report"
+        } else {
+            "markdown_dependency_report"
+        };
+        receipt[report_key] = serde_json::json!({
+            "bound_dependencies":manifest["bound_dependencies"],
+            "dependency_omissions":manifest["dependency_omissions"],
+            "loss":manifest["loss"],
+        });
+    }
+    Ok(receipt)
+}
+
+fn write_export_file(root: &std::path::Path, path: &str, bytes: &[u8]) -> Result<(), String> {
+    let mut directory = root.to_path_buf();
+    let (parents, name) = path.rsplit_once('/').unwrap_or(("", path));
+    for component in parents.split('/').filter(|value| !value.is_empty()) {
+        directory.push(component);
         if !directory.exists() {
             std::fs::create_dir(&directory).map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
         }
         reject_link(&directory)?;
     }
-    for file in files {
-        let name = file["path"].as_str().ok_or("CORE_EXPORT_INVALID")?;
-        let mut target = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(directory.join(name))
-            .map_err(|_| "CORE_EXPORT_WRITE_FAILED")?;
-        use std::io::Write;
-        target
-            .write_all(file["content"].as_str().unwrap().as_bytes())
-            .and_then(|_| target.sync_all())
-            .map_err(|_| "CORE_EXPORT_WRITE_FAILED")?;
-    }
-    Ok(
-        serde_json::json!({"directory":relative,"files":[content_name,"manifest.json"],"document_id":document,"version":version,"format":format}),
-    )
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(directory.join(name))
+        .map_err(|_| "CORE_EXPORT_WRITE_FAILED")?;
+    use std::io::Write;
+    file.write_all(bytes)
+        .and_then(|_| file.sync_all())
+        .map_err(|_| "CORE_EXPORT_WRITE_FAILED".into())
 }
 
 fn reject_link(path: &std::path::Path) -> Result<(), String> {
@@ -1676,6 +1923,11 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
         // the Core at 60 + 120 + 60 seconds; allow finite persistence margin.
         Operation::LearningDeeptutorQuestionTurn => 300,
         Operation::LearningDeeptutorTeachingFeedback => 95,
+        Operation::CourseOpenmaicPptxVisualImport => 110,
+        Operation::CourseOpenmaicOutlineGenerate
+        | Operation::CourseOpenmaicInteractiveOutlineGenerate => 210,
+        // The slide chain can use six 30 s donor stages and two 120 s model stages.
+        Operation::CourseOpenmaicSceneGenerate => 450,
         Operation::CourseFromKnowledge
         | Operation::CourseRender
         | Operation::CourseOpenmaicSceneCreate => 60,
@@ -1684,12 +1936,22 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
 }
 
 fn request_byte_limit(operation: &Operation) -> usize {
-    if matches!(operation, Operation::CourseOpenmaicSceneCreate) {
+    if matches!(
+        operation,
+        Operation::CourseOpenmaicSceneCreate
+            | Operation::CourseOpenmaicOutlineGenerate
+            | Operation::CourseOpenmaicInteractiveOutlineGenerate
+            | Operation::CourseOpenmaicSceneGenerate
+    ) {
         262_144
+    } else if matches!(operation, Operation::CourseOpenmaicPptxVisualImport) {
+        1_024
     } else if matches!(operation, Operation::LearningDeeptutorPracticeGrade) {
         // The Core grading route accepts one bounded answer submission; this is the
         // route's own 32,768-byte body limit, not the larger import envelope.
         32_768
+    } else if matches!(operation, Operation::LearningProviderAnswerDraftWrite) {
+        24_576
     } else if matches!(operation, Operation::LearningDeeptutorTeachingFeedback) {
         // Match the Core and donor worker's 128 KiB request envelope.
         131_072
@@ -1740,7 +2002,10 @@ fn response_byte_limit(operation: &Operation) -> usize {
         65_536
     } else if matches!(operation, Operation::SourceOriginal) {
         90 * 1024 * 1024
-    } else if matches!(operation, Operation::DocumentPackageExport) {
+    } else if matches!(
+        operation,
+        Operation::DocumentPackageExport | Operation::DocumentExportSave
+    ) {
         40 * 1024 * 1024
     } else {
         24 * 1024 * 1024
@@ -1790,6 +2055,10 @@ pub fn execute(port: u16, token: &str, request: Request) -> Result<Reply, String
     let private_provider_response = matches!(
         request.operation,
         Operation::CourseOpenmaicSceneCreate
+            | Operation::CourseOpenmaicOutlineGenerate
+            | Operation::CourseOpenmaicInteractiveOutlineGenerate
+            | Operation::CourseOpenmaicSceneGenerate
+            | Operation::CourseOpenmaicPptxVisualImport
             | Operation::LearningDeeptutorPracticeImport
             | Operation::LearningDeeptutorPracticeGrade
             | Operation::LearningDeeptutorQuestionView
@@ -1900,10 +2169,20 @@ mod v3_cancel_and_canvas_native {
                 operation: Operation::DocumentExportSave,
                 payload: binding(format),
             };
-            assert!(route(&command)
-                .unwrap()
-                .1
-                .ends_with(&format!("?format={format}")));
+            assert!(route(&command).unwrap().1.ends_with(
+                &if matches!(format, "canvas" | "markdown") {
+                    format!("?format={format}&include_bound_files=true")
+                } else {
+                    format!("?format={format}")
+                }
+            ));
+            assert!(route(&Request {
+                operation: Operation::DocumentExport,
+                payload: json!({"document_id":"doc_canvas_native","format":format})
+            })
+            .unwrap()
+            .1
+            .ends_with(&format!("?format={format}")));
             assert!(route(&Request {
                 operation: Operation::DocumentExportSave,
                 payload: json!({"document_id":"doc_canvas_native","format":format})
@@ -1939,6 +2218,89 @@ mod v3_cancel_and_canvas_native {
             assert!(!root.path().join("exports").exists());
         }
     }
+
+    #[test]
+    fn canvas_export_saves_verified_bound_files_below_the_new_folder() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        use sha2::{Digest, Sha256};
+        let contents = [0x00, 0xba, 0xff];
+        let bundle = |path: &str, group: bool| {
+            let mut reply = export("canvas");
+            let node = if group {
+                json!({"id":"group","type":"group","background":path})
+            } else {
+                json!({"id":"file","type":"file","file":path})
+            };
+            let canvas = json!({"nodes":[node]}).to_string();
+            let mut manifest: Value =
+                serde_json::from_str(reply.body["files"][1]["content"].as_str().unwrap()).unwrap();
+            manifest["canvas_sha256"] = json!(format!("{:x}", Sha256::digest(canvas.as_bytes())));
+            manifest["bound_dependencies"] = json!([{"path":path,"byte_length":contents.len(),
+                "sha256":format!("{:x}", Sha256::digest(contents))}]);
+            manifest["dependency_omissions"] = json!([]);
+            manifest["loss"] = json!([]);
+            reply.body["files"][0]["content"] = json!(canvas);
+            reply.body["files"][1]["content"] = json!(manifest.to_string());
+            reply.body["resources"] =
+                json!([{"path":path,"content_base64":STANDARD.encode(contents)}]);
+            reply
+        };
+        let root = tempfile::tempdir().unwrap();
+        let path = "assets/中文.png";
+        let reply = bundle(path, false);
+        let saved = save_export_for_request(root.path(), &reply, &binding("canvas")).unwrap();
+        assert_eq!(
+            saved["files"],
+            json!(["document.canvas", "manifest.json", path])
+        );
+        assert_eq!(
+            saved["canvas_dependency_report"]["bound_dependencies"][0]["path"],
+            path
+        );
+        let output = root.path().join(saved["directory"].as_str().unwrap());
+        assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
+        assert!(output.join("manifest.json").is_file());
+        let root = tempfile::tempdir().unwrap();
+        let saved =
+            save_export_for_request(root.path(), &bundle(path, true), &binding("canvas")).unwrap();
+        let output = root.path().join(saved["directory"].as_str().unwrap());
+        assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
+        for path in [
+            "../outside",
+            "MANIFEST.JSON/asset.png",
+            "AUX/note.md",
+            "assets/x.png:record",
+            "a//b",
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            assert_eq!(
+                save_export_for_request(root.path(), &bundle(path, false), &binding("canvas"))
+                    .unwrap_err(),
+                "CORE_EXPORT_BOUND_FILES_INVALID"
+            );
+            assert!(!root.path().join("exports").exists());
+        }
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(
+            save_export_for_request(
+                root.path(),
+                &bundle("assets/cover.html", true),
+                &binding("canvas")
+            )
+            .unwrap_err(),
+            "CORE_EXPORT_BOUND_FILES_INVALID"
+        );
+        assert!(!root.path().join("exports").exists());
+        let root = tempfile::tempdir().unwrap();
+        let mut tampered = reply;
+        tampered.body["resources"][0]["content_base64"] = json!(STANDARD.encode([1, 2, 3]));
+        assert_eq!(
+            save_export_for_request(root.path(), &tampered, &binding("canvas")).unwrap_err(),
+            "CORE_EXPORT_BOUND_FILES_INVALID"
+        );
+        assert!(!root.path().join("exports").exists());
+    }
+
     #[test]
     fn a_changed_second_canvas_response_is_rejected_before_disk_even_with_the_selected_version() {
         let root = tempfile::tempdir().unwrap();
@@ -2445,7 +2807,7 @@ mod tests {
             status: 200,
             body: serde_json::json!({"document_id":"doc-safe","format":"markdown","version":1,"files":[{"path":"../private","content":"x"},{"path":"manifest.json","content":"{}"}]}),
         };
-        assert!(save_export(root.path(), &reply).is_err());
+        assert!(save_export(root.path(), &reply, &Value::Null).is_err());
         assert!(!root.path().join("exports").exists());
     }
     #[test]
@@ -2518,6 +2880,24 @@ mod tests {
             )
             .expect("schema and host command contract must agree");
         }
+    }
+    #[test]
+    fn pinned_research_candidate_uses_its_required_origin_route() {
+        let payload = serde_json::json!({
+            "source_id":"src-test",
+            "research_origin": {
+                "document_id":"doc-test", "version":2, "content_sha256": "a".repeat(64),
+                "conclusion_id":"conclusion-test",
+            },
+        });
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation":"knowledge_from_research_transform", "payload":{"body": payload},
+        }))
+        .unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/knowledge-items/from-research-transform");
+        assert_eq!(body, Some(payload));
     }
     #[test]
     fn format_qualification_is_a_bounded_read_with_both_validated_ids() {
@@ -2759,6 +3139,35 @@ mod tests {
 #[cfg(test)]
 mod media_bridge_budget_tests {
     #[test]
+    fn knowledge_ledger_selects_only_a_bounded_read_route() {
+        use super::*;
+        for (payload, expected) in [
+            (serde_json::json!({}), "/api/v1/knowledge-items"),
+            (
+                serde_json::json!({"cursor":"abc_DEF-123"}),
+                "/api/v1/knowledge-items?cursor=abc_DEF-123",
+            ),
+        ] {
+            let request = serde_json::from_value(
+                serde_json::json!({"operation":"knowledge_ledger_list","payload":payload}),
+            )
+            .unwrap();
+            assert_eq!(route(&request).unwrap(), ("GET", expected.into(), None));
+        }
+        for payload in [
+            serde_json::json!({"cursor":"value&actor=machine"}),
+            serde_json::json!({"cursor":"x".repeat(1025)}),
+            serde_json::json!({"body":{"method":"POST"}}),
+        ] {
+            let request = serde_json::from_value(
+                serde_json::json!({"operation":"knowledge_ledger_list","payload":payload}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+
+    #[test]
     fn document_cursor_cannot_change_the_route_or_query() {
         use super::*;
         let request: Request = serde_json::from_value(
@@ -2891,6 +3300,19 @@ mod teaching_bridge_tests {
             "/api/v1/documents/doc.real/relations?version=3&cursor=doc.cursor"
         );
         assert!(graph.2.is_none());
+        let graph_with_provenance = route(&Request {
+            operation: Operation::DocumentGraph,
+            payload: json!({"document_id":"doc.real","version":3,"cursor":"doc.cursor","provenance":true}),
+        }).unwrap();
+        assert_eq!(
+            graph_with_provenance.1,
+            "/api/v1/documents/doc.real/relations?version=3&cursor=doc.cursor&provenance=true"
+        );
+        assert!(route(&Request {
+            operation: Operation::DocumentGraph,
+            payload: json!({"document_id":"doc","provenance":"true"}),
+        })
+        .is_err());
         let collection=route(&Request{operation:Operation::CollectionQuery,payload:serde_json::json!({"document_id":"doc.real","version":2,"view_id":"view.real","offset":20,"limit":10})}).unwrap();
         assert_eq!(collection.0, "GET");
         assert_eq!(
@@ -3268,5 +3690,36 @@ mod deeptutor_status_bridge {
             .unwrap();
             assert!(route(&request).is_err());
         }
+    }
+
+    #[test]
+    fn openmaic_visual_pptx_only_uses_the_bounded_fixed_route() {
+        let body = serde_json::json!({
+            "create_request_id": "visual_pptx_course_1",
+            "source": {"source_id": "source_1", "sha256": "a".repeat(64)}
+        });
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation": "course_openmaic_pptx_visual_import", "payload": {"body": body}
+        }))
+        .unwrap();
+        assert_eq!(
+            route(&request).unwrap(),
+            (
+                "POST",
+                "/api/v1/courses/openmaic/pptx-visual-import".into(),
+                Some(body.clone())
+            )
+        );
+        assert_eq!(request_byte_limit(&request.operation), 1_024);
+        assert_eq!(
+            transport_timeout(&request.operation),
+            std::time::Duration::from_secs(110)
+        );
+        let redirected: Request = serde_json::from_value(serde_json::json!({
+            "operation": "course_openmaic_pptx_visual_import",
+            "payload": {"body": body, "url": "https://external.invalid"}
+        }))
+        .unwrap();
+        assert!(route(&redirected).is_err());
     }
 }

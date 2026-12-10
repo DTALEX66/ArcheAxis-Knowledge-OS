@@ -8,7 +8,7 @@ export type PublicResearchFamily = "encyclopedia" | "community" | "research";
 export type PublicResearchCommunitySite = "academia" | "stats";
 export const publicResearchFamilies: Record<PublicResearchFamily,string> = {encyclopedia:"百科",community:"社区",research:"科研"};
 const communitySites:Record<PublicResearchCommunitySite,string>={academia:"Academia（学术交流）",stats:"Cross Validated（统计）"};
-const providerNames:Record<string,string>={wikipedia:"Wikipedia",stackexchange:"Stack Exchange",openalex:"OpenAlex",crossref:"Crossref"};
+const providerNames:Record<string,string>={wikipedia:"Wikipedia",dbpedia:"DBpedia",stackexchange:"Stack Exchange",openalex:"OpenAlex",crossref:"Crossref"};
 export type PublicResearchHit = {
   id:string; family:PublicResearchFamily; provider:string; title:string; url:string;
   retrievedAt:string; content:"metadata"|"excerpt"|"full_text";
@@ -102,4 +102,11 @@ export function PublicResearchPanel({snapshot=unavailable,onSearch,onCancel,onKe
     {notice?<p role="status">{notice}</p>:null}
   </section>;
 }
-function sourceUrl(value:string){try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password&&!url.port&&["en.wikipedia.org","academia.stackexchange.com","stats.stackexchange.com","openalex.org","doi.org"].includes(url.hostname);}catch{return false;}}
+function sourceUrl(value:string){
+  try {
+    const url=new URL(value);
+    if(url.protocol!=="https:"||url.username||url.password||url.port)return false;
+    if(url.hostname==="dbpedia.org")return /^https:\/\/dbpedia\.org\/resource\/[A-Za-z0-9_.,()'!~*+&=:%-]{1,240}$/.test(value);
+    return ["en.wikipedia.org","academia.stackexchange.com","stats.stackexchange.com","openalex.org","doi.org"].includes(url.hostname);
+  }catch{return false;}
+}

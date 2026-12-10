@@ -4,7 +4,7 @@ import { ApiError } from "./client";
 import { readMachineFailureDiagnostics } from "./machineFailure";
 import { jobAdmissionRefusal } from "./jobAdmission";
 import { readMachineAdmissionRefusal } from "./machineAdmission";
-import { assertCoreDto, type CoreOperation, type SemanticSearchDto } from "./generated/core-contract";
+import { assertCoreDto, type CoreOperation, type KnowledgeLedgerDto, type RelationEdgeDto, type RelationProjectionDto, type SemanticSearchDto } from "./generated/core-contract";
 import { assertAiAssetDto } from "./generated/ai-asset-contract";
 import { assertTeachingDto } from "./generated/teaching-contract";
 import { assertCollectionDto } from "./generated/collection-contract";
@@ -13,6 +13,23 @@ import { assertLayoutDto } from "./generated/layout-contract";
 import { assertHandoffDto } from "./generated/project-handoff";
 import { beginDiagnosticObservation, recordDiagnosticFailure } from "../presentation/diagnostics";
 export type { CoreOperation } from "./generated/core-contract";
+export type { KnowledgeLedgerDto, KnowledgeLedgerItemDto } from "./generated/core-contract";
+export type RelationProvenanceKind = "unknown" | "human_declared" | "imported" | "ai_inferred";
+export type ProvenanceRelationProjection = Omit<RelationProjectionDto, "edges"> & {
+  edges: (RelationEdgeDto & {provenance?: {kind: RelationProvenanceKind}})[];
+};
+
+function checkRelationProvenance(value: unknown): void {
+  const projection = value as ProvenanceRelationProjection;
+  const legacyEdges = projection.edges.map(({provenance, ...edge}) => {
+    if (provenance !== undefined && !["unknown", "human_declared", "imported", "ai_inferred"].includes(provenance?.kind)) {
+      throw new Error("CORE_RELATION_PROVENANCE_INVALID");
+    }
+    return edge;
+  });
+  assertCoreDto("RelationProjectionDto", {...projection, edges: legacyEdges});
+}
+
 const teachingResponses: Partial<Record<CoreOperation,string>> = {
   teaching_list:"RecordPage",teaching_get:"RecordView",teaching_create:"WriteReceipt",
   teaching_withdraw:"WithdrawalReceipt",teaching_export:"ExchangeBundle",
@@ -47,6 +64,7 @@ const responseSchemas: Partial<Record<CoreOperation, string>> = {
   document_checks: "DocumentChecksDto", document_check_record: "DocumentCheckDto", document_check_execute: "DocumentCheckDto",
   document_version: "DocumentDto", document_restore: "DocumentDto", anchors_list: "AnchorsListDto", anchor_create: "AnchorDto", anchor_resolve: "AnchorResolutionDto",
   semantic_search: "SemanticSearchDto",
+  knowledge_ledger_list: "KnowledgeLedgerDto",
   search: "SearchDto", knowledge_get: "KnowledgeDto", learning_items: "LearningItemsDto",
   learning_state: "LearningStateDto", document_export: "DocumentExportDto", document_package_export: "DocumentPackageDto", document_package_import: "DocumentPackageImportDto",
   machine_retest: "MachineRetestDto",
@@ -58,10 +76,13 @@ const responseSchemas: Partial<Record<CoreOperation, string>> = {
 };
 
 // This is a transport readback boundary, not a new ranking implementation.
-function checkSemanticReadback(value: unknown, query: unknown): void {
+function checkSemanticReadback(value: unknown, request: { q: string; reranker?: "local-classifier" }): void {
   const result = assertCoreDto<SemanticSearchDto>("SemanticSearchDto", value);
   const fail = () => { throw new Error("CORE_SEMANTIC_BINDING_INVALID"); };
-  if (result.q !== query || result.candidate_count !== result.candidates.length) fail();
+  if (result.q !== request.q || result.candidate_count !== result.candidates.length) fail();
+  const classifier = request.reranker === "local-classifier";
+  if (classifier !== (result.reranker.protocol === "qwen-classifier-pooled-yes/v1")
+    || result.reranker.rank.some(row => ("score_kind" in row) !== classifier)) fail();
   const candidates = new Map(result.candidates.map(row => [row.knowledge_id, row]));
   if (candidates.size !== result.candidates.length || result.candidates.some(row =>
     row.knowledge_version !== row.knowledge_id || (row.anchor_id !== null && row.source_revision !== row.current_source_revision))) fail();
@@ -124,6 +145,12 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   const response = result as { status?: unknown; body?: unknown };
   if (typeof response.status !== "number" || !Number.isInteger(response.status)) throw new ApiError(502, "本地核心状态无效。", "incompatible");
   if (response.status < 200 || response.status >= 300) {
+    if (operation === "knowledge_ledger_list" && response.status === 405) {
+      throw new ApiError(405, "当前后端版本不支持知识账本分页，可继续使用搜索。", "incompatible");
+    }
+    if (operation === "knowledge_ledger_list" && response.status === 409) {
+      throw new ApiError(409, "工作区或恢复版本已变化，请重新打开知识账本。", "unavailable");
+    }
     if (operation === "project_handoff_preview" || operation === "project_handoff_snapshot") {
       const code = (response.body as {code?:unknown} | null)?.code;
       const messages: Record<string,string> = {
@@ -146,6 +173,34 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       if (admission) throw new ApiError(409, "能力已禁用，原请求未受理；启用后可显式同请求重试。", "unavailable", undefined, admission);
     }
     const refusal = response.body as Record<string,unknown> | null;
+    if (operation==="learning_deeptutor_practice_import" && refusal?.code==="DEEPTUTOR_PRACTICE_IMPORT") {
+      const rejected =
+        response.status===503 && ["practice_worker_input_invalid","practice_worker_rejected"].includes(String(refusal.reason))
+          ? "题库格式或题目位置未通过校验。请核对原件并另选题目。"
+          : response.status===503 && ["practice_worker_unavailable","practice_worker_identity_mismatch"].includes(String(refusal.reason))
+          ? "本地题库工具暂不可用。请检查应用运行状态后再试。"
+          : response.status===404 && refusal.reason==="source_or_material_unavailable"
+          || response.status===409 && refusal.reason==="invalid_or_changed_source_or_material"
+          ? "题库或材料版本已变化或不可用。请重新读取后再选择。"
+          : null;
+      if (rejected) {
+        const error=new ApiError(response.status,rejected);
+        error.deeptutorImportRejected=true;
+        throw error;
+      }
+    }
+    if (operation === "learning_deeptutor_question_turn" && response.status === 409
+      && refusal?.code === "DEEPTUTOR_QUESTION_TURN" && refusal.reason === "question_turn_capability_disabled"
+      && refusal.retryable === false && refusal.prior_execution === "NOT_ADMITTED"
+      && typeof refusal.request_id === "string"
+      && refusal.request_id === (payload.body as {create_request_id?: string}).create_request_id) {
+      const invocation = refusal.current_invocation as Record<string, unknown> | undefined;
+      if (invocation?.worker_invoked === false && invocation.model_invoked === false) {
+        const error = new ApiError(409, "DeepTutor 出题已停用。本次未启动，可在资源管理启用后再生成。");
+        error.deeptutorReason = "question_turn_capability_disabled";
+        throw error;
+      }
+    }
     if (["learning_deeptutor_question_turn", "learning_deeptutor_question_turn_status", "learning_deeptutor_question_turn_cancel"].includes(operation)
       && response.status === 409 && refusal?.code === "DEEPTUTOR_QUESTION_TURN" && refusal.retryable === false
       && refusal.prior_execution === "UNVERIFIED") {
@@ -214,8 +269,12 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
     catch { throw new ApiError(502, "材料异步受理回执结构不兼容；保留原请求并查询。", "incompatible"); }
   }
   if (operation === "semantic_search") {
-    try { checkSemanticReadback(response.body, (payload.body as {q:string}).q); }
+    try { checkSemanticReadback(response.body, payload.body as {q:string;reranker?:"local-classifier"}); }
     catch { throw new ApiError(502, "语义查询回读不完整或身份不一致。", "incompatible"); }
+  }
+  if (operation === "document_graph" && payload.provenance === true) {
+    try { checkRelationProvenance(response.body); return response.body as T; }
+    catch { throw new ApiError(502, "关系来源回读格式不兼容。", "incompatible"); }
   }
   const schema = responseSchemas[operation];
   if (["ui_state_read", "ui_state_write", "ui_state_clear_saved", "ui_state_clear_job", "ui_state_clear_machine", "ui_state_recover"].includes(operation)) {
@@ -224,6 +283,10 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   }
   try { return operation === "ai_assets_list" || operation === "ai_asset_packet" ? assertAiAssetDto<T>(operation === "ai_assets_list" ? "AiAssetsPage" : "AssetPacketResponse",response.body) : operation === "collection_query" ? assertCollectionDto<T>("CollectionQueryDto",response.body) : teachingResponses[operation] ? assertTeachingDto<T>(teachingResponses[operation]!,response.body) : schema ? assertCoreDto<T>(schema, response.body) : response.body as T; }
   catch { throw new ApiError(502, "本地核心内容结构不兼容。", "incompatible"); }
+}
+
+export function listKnowledgeLedger(cursor?: string): Promise<KnowledgeLedgerDto> {
+  return coreCommand("knowledge_ledger_list", cursor === undefined ? {} : {cursor});
 }
 
 export async function verifyCanonicalCore(): Promise<void> {

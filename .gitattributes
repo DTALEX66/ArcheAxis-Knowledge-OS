@@ -208,3 +208,6 @@ services/learning-providers/openmaic/vendor/npm/postcss-8.5.23/** -text
 services/learning-providers/openmaic/vendor/npm/nanoid-3.3.19/** -text
 services/learning-providers/openmaic/vendor/npm/picocolors-1.1.1/** -text
 services/learning-providers/openmaic/vendor/npm/source-map-js-1.2.1/** -text
+
+# Preserve the Owner's exported AAOS logo byte for byte.
+frontend/src/assets/brand/AAOS-2.svg -text whitespace=cr-at-eol

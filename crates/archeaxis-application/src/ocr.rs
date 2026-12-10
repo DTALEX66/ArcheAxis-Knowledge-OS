@@ -201,7 +201,7 @@ pub struct PageRow {
     pub sha256: String,
     /// True when the page image has its own transform, i.e. the OCR route read it.
     pub recognised: bool,
-    /// The recognised text of that page, newest non-empty transform, when there is one.
+    /// The recognised text from that page's succeeded OCR job, when there is one.
     pub text: Option<String>,
     /// The job queued for this page, when the chain enqueued one.
     pub job_id: Option<String>,
@@ -215,32 +215,53 @@ pub struct PageRow {
 /// with no recognised text is reported as such - absence is stated, never filled in.
 pub fn pages_of(conn: &Connection, pdf_source_id: &str) -> Result<Vec<PageRow>, JobError> {
     let prefix = format!("{pdf_source_id}#page-");
+    // Equal page rasters share a source. Bind each origin to its PDF parent's child job,
+    // then read only that job's transform. If the PDF has been rerendered, prefer the most
+    // recent parent that actually produced a matching child for this page.
     let mut statement = conn.prepare(
-        "SELECT o.source_id, o.origin_ref, s.original_name, s.sha256,
-                (SELECT t.text FROM transforms t
-                  WHERE t.source_id=o.source_id AND t.text IS NOT NULL AND t.text<>''
-                  ORDER BY t.transform_id DESC LIMIT 1),
-                EXISTS(SELECT 1 FROM transforms t WHERE t.source_id=o.source_id),
-                (SELECT j.job_id FROM jobs j WHERE j.input_ref=o.source_id ORDER BY j.rowid LIMIT 1)
-         FROM source_origins o JOIN sources s ON s.source_id=o.source_id
-         WHERE o.origin_kind=?1 AND o.origin_ref LIKE ?2
-         ORDER BY o.imported_at, o.rowid",
+        "WITH page_origins AS (
+             SELECT o.rowid AS origin_row, o.source_id, o.origin_ref, s.sha256,
+                    COALESCE(o.original_name, s.original_name) AS original_name,
+                    substr(o.origin_ref, length(?2) + 1) AS page_key
+             FROM source_origins o JOIN sources s ON s.source_id = o.source_id
+             WHERE o.origin_kind = ?1 AND substr(o.origin_ref, 1, length(?2)) = ?2
+         ), page_jobs AS (
+             SELECT p.origin_row, parent.rowid AS parent_order, child.job_id,
+                    child.state, child.transform_id
+             FROM page_origins p
+             JOIN jobs parent ON parent.input_ref = ?3 AND parent.kind = 'pdf'
+             JOIN jobs child ON child.job_id = parent.job_id || '-page-' || p.page_key
+                            AND child.kind = 'image' AND child.input_ref = p.source_id
+         ), ranked AS (
+             SELECT p.source_id, p.origin_ref, p.original_name, p.sha256, p.page_key,
+                    j.job_id, t.text,
+                    row_number() OVER (
+                        PARTITION BY p.origin_ref ORDER BY j.parent_order DESC, p.origin_row DESC
+                    ) AS choice
+             FROM page_origins p
+             LEFT JOIN page_jobs j ON j.origin_row = p.origin_row
+             LEFT JOIN transforms t ON j.state = 'succeeded'
+                                   AND t.transform_id = j.transform_id AND t.source_id = p.source_id
+         )
+         SELECT source_id, origin_ref, original_name, sha256, page_key, job_id, text
+         FROM ranked WHERE choice = 1
+         ORDER BY CAST(page_key AS INTEGER), origin_ref",
     )?;
     let rows = statement.query_map(
-        rusqlite::params![ORIGIN_KIND, format!("{prefix}%")],
+        rusqlite::params![ORIGIN_KIND, prefix, pdf_source_id],
         |row| {
-            let reference: String = row.get(1)?;
+            let page_key: String = row.get(4)?;
+            let text: Option<String> = row.get(6)?;
+            let text = text.filter(|value| !value.trim().is_empty());
             Ok(PageRow {
-                page: reference
-                    .strip_prefix(&prefix)
-                    .and_then(|tail| tail.parse::<u32>().ok()),
+                page: page_key.parse::<u32>().ok().filter(|page| *page > 0),
                 source_id: row.get(0)?,
-                origin_ref: reference,
+                origin_ref: row.get(1)?,
                 original_name: row.get(2)?,
                 sha256: row.get(3)?,
-                text: row.get(4)?,
-                recognised: row.get::<_, i64>(5)? == 1,
-                job_id: row.get(6)?,
+                recognised: text.is_some(),
+                text,
+                job_id: row.get(5)?,
             })
         },
     )?;

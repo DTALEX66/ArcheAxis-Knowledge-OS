@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAaosPrompt } from "../design-system/AaosPrimitives";
 import { qualityProfiles, usePerformanceMonitor, useVisibilityState, type QualityProfile } from "../runtime/performance";
 import "./CanvasBoard.css";
 
@@ -21,6 +22,7 @@ interface CanvasEdge {
 }
 
 export function CanvasBoard({ doc, onChange }: { doc: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void }) {
+  const newTextNode = useAaosPrompt();
   usePerformanceMonitor("CanvasBoard");
   const visibility = useVisibilityState();
   const [quality, setQuality] = useState<QualityProfile>("medium");
@@ -58,8 +60,14 @@ export function CanvasBoard({ doc, onChange }: { doc: Record<string, unknown>; o
     setDragging(null);
   }, []);
 
-  function addTextNode() {
-    const text = window.prompt("新文本节点内容");
+  async function addTextNode() {
+    const text = await newTextNode.request({
+      title: "新文本节点",
+      description: "输入要放在画布上的文字。",
+      label: "节点内容",
+      confirmLabel: "添加节点",
+      cancelLabel: "取消",
+    });
     if (text === null) return;
     const id = `node-${Date.now().toString(36)}`;
     updateNodes((prev) => [...prev, { id, type: "text", x: 20, y: 20 + prev.length * 80, width: 240, height: 60, text }]);
@@ -96,7 +104,7 @@ export function CanvasBoard({ doc, onChange }: { doc: Record<string, unknown>; o
   return (
     <div className="canvas-board" aria-label="画布内容" data-visibility={visibility} data-quality={quality}>
       <div className="canvas-toolbar">
-        <button type="button" onClick={addTextNode}>添加文本节点</button>
+        <button type="button" onClick={() => void addTextNode()}>添加文本节点</button>
         <label>画布显示质量 <select value={quality} onChange={event=>setQuality(event.target.value as QualityProfile)}><option value="high">完整装饰</option><option value="medium">减少阴影</option><option value="low">最少装饰</option></select></label>
         <span className="muted">拖拽移动 · 网格 10px · 节点 {nodes.length} · 连线 {edges.length}</span>
         <span className="muted">聚焦节点后方向键移动，Shift加速；编辑时Enter保存、Escape取消。</span>
@@ -163,6 +171,7 @@ export function CanvasBoard({ doc, onChange }: { doc: Record<string, unknown>; o
         </div>
       </div>
       {nodes.length === 0 ? <p className="muted">空画布。添加文本节点开始绘制。</p> : null}
+      {newTextNode.dialog}
     </div>
   );
 }

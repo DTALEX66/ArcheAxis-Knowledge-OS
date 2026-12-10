@@ -26,7 +26,7 @@ it("SIMULATED: late source lookup cannot replace a newly selected knowledge obje
   const jump = vi.fn(); const host = render(<PinnedReferencePanel reference={reference} onClose={() => {}} onOpenReference={jump} />);
   fireEvent.click(await screen.findByRole("button", { name: "读取知识绑定的来源原件" }));
   host.rerender(<PinnedReferencePanel reference={{ kind: "knowledge", knowledge_id: "knowledge_v2" }} onClose={() => {}} onOpenReference={jump} />);
-  await screen.findByText("知识 knowledge_v2"); await act(async () => done({ sources: [{ source_id: "source_real", sha256: "a".repeat(64) }] }));
+  await screen.findByText("knowledge_v2"); await act(async () => done({ sources: [{ source_id: "source_real", sha256: "a".repeat(64) }] }));
   expect(jump).not.toHaveBeenCalled();
 });
 it("SIMULATED: duplicate clicks share one lookup and unmounted lookup cannot navigate", async () => {

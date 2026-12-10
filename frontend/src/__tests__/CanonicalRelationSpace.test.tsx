@@ -76,7 +76,89 @@ it('reuses the original selector without asking the user to transcribe its ident
   await screen.findByText('关系已保存并读回核对。');
   expect(writes[0].body.editor_json.attrs.archeaxis_relations.relations[0].target).toEqual({kind:'source',source_id:'source_exact',sha256:sha});
 });
-it('graph and fallback list retain exact pinned target despite current target version5', async () => { const jump = vi.fn(); render(<CanonicalRelationSpace onOpenDocument={jump}/>); await open(); fireEvent.click(screen.getByRole('button', { name: '图形不可用，切换列表' })); expect(screen.queryByLabelText('同版本关系图')).toBeNull(); fireEvent.click(screen.getByRole('button', { name: /打开关联内容：文档（名称尚未读取） · 第 3 版/ })); expect(jump).toHaveBeenCalledWith('doc_b', 3, 'old_block'); expect(bridge.call).toHaveBeenCalledWith('document_graph', { document_id: 'doc_a', version: 1 }); });
+it('graph and fallback list retain exact pinned target despite current target version5', async () => { const jump = vi.fn(); render(<CanonicalRelationSpace onOpenDocument={jump}/>); await open(); fireEvent.click(screen.getByRole('button', { name: '图形不可用，切换列表' })); expect(screen.queryByLabelText('同版本关系图')).toBeNull(); fireEvent.click(screen.getByRole('button', { name: /打开关联内容：文档（名称尚未读取） · 第 3 版/ })); expect(jump).toHaveBeenCalledWith('doc_b', 3, 'old_block'); expect(bridge.call).toHaveBeenCalledWith('document_graph', { document_id: 'doc_a', version: 1, provenance: true }); });
+it('keeps unregistered edges distinct and declares only the manually added edge when saving', async () => {
+  const call = bridge.call.getMockImplementation()!;
+  docs.get('doc_a')!.editor_json.attrs.archeaxis_relations.relations.push({
+    id: 'legacy_edge', kind: 'supports', label: '旧关系', target,
+  });
+  bridge.call.mockImplementation(async (op: string, p: J) => {
+    const value = await call(op, p);
+    if (op === 'document_graph') {
+      value.edges = value.edges.map((edge: J) => ({...edge, provenance: {kind: 'unknown'}}));
+      if (p.version === 2) value.edges.push({
+        ...value.edges[0], id: 'added', relation: docs.get('doc_a')!.editor_json.attrs.archeaxis_relations.relations[1],
+        provenance: {kind: 'human_declared'},
+      });
+    }
+    return value;
+  });
+  render(<CanonicalRelationSpace/>); await open();
+  const relations = screen.getByRole('list', {name: '同版本关系列表'});
+  fireEvent.click(within(relations).getByText('关系来源与对象详情'));
+  expect(within(relations).getByText('关系由来：来源未登记')).toBeVisible();
+  add('人工新加');
+  fireEvent.click(screen.getByRole('button', {name: '保存关系草稿'}));
+  await screen.findByText('关系已保存并读回核对。');
+  await waitFor(() => expect(within(relations).getAllByText('关系来源与对象详情')).toHaveLength(2));
+  fireEvent.click(within(relations).getAllByText('关系来源与对象详情')[1]);
+  expect(within(relations).getByText('关系由来：人工声明')).toBeVisible();
+  const body = writes[0].body;
+  const saved = body.editor_json.attrs.archeaxis_relations.relations;
+  expect(body.relation_intent).toEqual({request_id: expect.any(String), declare: [saved[1].id]});
+  expect(saved[0].id).toBe('legacy_edge');
+});
+it('previews fixed local materials, reads the stored AI suggestion and adopts only on explicit save', async () => {
+  const call = bridge.call.getMockImplementation()!;
+  const authorization = doc('grant_1',2);
+  authorization.editor_json.attrs.archeaxis_context_grant = {
+    schema:'archeaxis.context-grant/v1', purpose:'关系建议', consumer:'local-machine',
+    operations:['answer'], knowledge_id:'knowledge_1', provenance:[],
+    authorization_basis:'明确授权', expires_at:null, state:'granted',
+  };
+  docs.set('grant_1',authorization);
+  let saved: J | undefined;
+  bridge.call.mockImplementation(async (op: string, p: J) => {
+    if (op==='machine_contexts_list') return {items:[authorization],next_cursor:null};
+    if (op==='knowledge_get') return {knowledge_id:p.id,status:'accepted',head:'目标知识标题',body:'目标知识实际正文'};
+    if (op==='model_configuration_get') return {revision:0};
+    if (op==='machine_answer') {
+      const digest = await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(p.body.client_request_id));
+      const answerId='answer_req_'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+      saved={task_id:answerId,scope:'runtime.answer',outcome:'unmeasured',model_version:'synthetic-local',knowledge_version:p.body.knowledge_id+'@1',conditions:JSON.stringify({
+        schema:'archeaxis.machine-answer/v1',authority:'candidate',answer_id:answerId,knowledge_id:p.body.knowledge_id,relation_proposal:{
+        schema:'archeaxis.relation-proposal/v1',answer_id:answerId,...p.body.relation_proposal,
+        target:{kind:'knowledge',knowledge_id:p.body.knowledge_id},suggestion:{kind:'supports',label:'可复核的建议'},
+        model:'synthetic-local',output_sha256:'d'.repeat(64),
+      }})};
+      return {answer_id:answerId};
+    }
+    if (op==='machine_task_get' && p.task_id===saved?.task_id) return saved;
+    return call(op,p);
+  });
+  render(<CanonicalRelationSpace/>); await open();
+  const summary = screen.getByText('本机 AI 关系建议',{selector:'summary'});
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole('button',{name:'读取已保存的回答授权'}));
+  fireEvent.change(await screen.findByLabelText('目标知识的回答授权'),{target:{value:'grant_1'}});
+  expect(await screen.findByText('目标知识实际正文')).toBeVisible();
+  expect(screen.getByText('body',{selector:'pre'})).toBeVisible();
+  expect(bridge.call.mock.calls.some(([op])=>op==='machine_answer')).toBe(false);
+  fireEvent.click(screen.getByRole('button',{name:'提交所示材料并生成建议'}));
+  const adoption=await screen.findByRole('button',{name:'采用建议并加入草稿'});
+  expect(writes).toHaveLength(0);
+  expect(bridge.call.mock.calls.filter(([op])=>op==='machine_answer')).toHaveLength(1);
+  const body=bridge.call.mock.calls.find(([op])=>op==='machine_answer')![1].body;
+  expect(body.relation_proposal.source).toEqual({document_id:'doc_a',version:1,content_sha256:'a'.repeat(64)});
+  expect(body.relation_proposal.source_text_sha256).toMatch(/^[a-f0-9]{64}$/);
+  fireEvent.click(adoption);
+  expect(writes).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button',{name:'保存关系草稿'}));
+  await screen.findByText('关系已保存并读回核对。');
+  const relation=writes[0].body.editor_json.attrs.archeaxis_relations.relations[0];
+  expect(relation).toMatchObject({kind:'supports',label:'可复核的建议',target:{kind:'knowledge',knowledge_id:'knowledge_1'}});
+  expect(writes[0].body.relation_intent).toMatchObject({declare:[],adopt:[{relation_id:relation.id,answer_id:saved!.task_id}]});
+});
 it('filters the loaded graph and list together without changing pinned references or writing documents', async () => {
   const call = bridge.call.getMockImplementation()!, jump = vi.fn();
   bridge.call.mockImplementation(async (op: string, p: J) => {
@@ -112,7 +194,7 @@ it('filters the loaded graph and list together without changing pinned reference
   expect(writes).toHaveLength(0);
   expect(bridge.call.mock.calls.filter(args => args[0] === 'document_graph')).toHaveLength(1);
 });
-it('incomplete scans cannot become a claim that the whole library has no relations', async () => { incomplete = true; const call = bridge.call.getMockImplementation()!; bridge.call.mockImplementation(async (op: string, p: J) => { const r = await call(op, p); if (op === 'document_graph') r.edges = []; return r; }); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); expect(screen.getByText(/扫描尚未完成，不能断言全库无关系/)).toBeVisible(); expect(screen.getByText('此页没有关系记录；仅限上述扫描范围。')).toBeVisible(); fireEvent.click(screen.getByRole('button', { name: '读取下一页反链' })); await waitFor(() => expect(bridge.call).toHaveBeenCalledWith('document_graph', { document_id: 'doc_a', version: 1, cursor: 'source20' })); });
+it('incomplete scans cannot become a claim that the whole library has no relations', async () => { incomplete = true; const call = bridge.call.getMockImplementation()!; bridge.call.mockImplementation(async (op: string, p: J) => { const r = await call(op, p); if (op === 'document_graph') r.edges = []; return r; }); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); expect(screen.getByText(/扫描尚未完成，不能断言全库无关系/)).toBeVisible(); expect(screen.getByText('此页没有关系记录；仅限上述扫描范围。')).toBeVisible(); fireEvent.click(screen.getByRole('button', { name: '读取下一页反链' })); await waitFor(() => expect(bridge.call).toHaveBeenCalledWith('document_graph', { document_id: 'doc_a', version: 1, provenance: true, cursor: 'source20' })); });
 it('preserves unknown envelope, body and stable block IDs on relation-only save', async () => { const prior = structuredClone(docs.get('doc_a')!.editor_json); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); add(); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByText('关系已保存并读回核对。'); expect(writes[0].body.expected_version).toBe(1); expect(writes[0].body.editor_json.content).toEqual(prior.content); expect(writes[0].body.editor_json.attrs.unknown).toEqual(prior.attrs.unknown); expect(writes[0].body.editor_json.attrs.archeaxis_relations.relations[0].target).toEqual({ kind: 'document', document_id: 'doc_b', version: 3 }); });
 it('first-create lost acknowledgement retries frozen key/payload and preserves later editing', async () => { const call = bridge.call.getMockImplementation()!; let lost = true; bridge.call.mockImplementation(async (op: string, p: J) => { const r = await call(op, p); if (op === 'document_create' && lost) { lost = false; throw new Error('response lost'); } return r; }); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); add('FIRST'); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByRole('alert'); add('LATER'); fireEvent.click(screen.getByRole('button', { name: '重试本次保存' })); await screen.findByText('已保存发送时的版本；随后编辑仍是未保存草稿。'); expect(writes).toHaveLength(2); expect(writes[0]).toEqual(writes[1]); expect(docs.size).toBe(3); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('LATER'); });
 it('409 preserves draft and fixed expected version while showing latest read-only comparison', async () => { render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); add('UNSAVED'); docs.set('doc_a', doc('doc_a', 2)); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByRole('alert'); fireEvent.click(screen.getByRole('button', { name: '核对最新版本（保留草稿）' })); await screen.findByText(/最新版本不同，仅只读比较/); fireEvent.click(screen.getByRole('button', { name: '返回当前草稿' })); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('UNSAVED'); expect(writes[0].body.expected_version).toBe(1); });
@@ -155,7 +237,7 @@ it('keeps opaque paging and full object identity in closed details while preserv
   fireEvent.click(summary);expect(within(details).getByText('列表加载位置：source20')).toBeVisible();
   expect(within(details).getByText('固定内容指纹：'+'b'.repeat(64))).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'读取下一页反链'}));
-  await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith('document_graph',{document_id:'doc_a',version:1,cursor:'source20'}));
+  await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith('document_graph',{document_id:'doc_a',version:1,provenance:true,cursor:'source20'}));
 });
 
 it('uses only the matching fixed reference title and retains the original block jump payload',async()=>{

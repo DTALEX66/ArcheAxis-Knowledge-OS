@@ -101,6 +101,7 @@ struct Projection<'a> {
     nodes: BTreeMap<String, Value>,
     edges: Vec<Value>,
     omitted: usize,
+    include_provenance: bool,
 }
 impl Projection<'_> {
     fn append(
@@ -110,6 +111,7 @@ impl Projection<'_> {
         relation: &Relation,
         direction: &str,
         collection: Option<(&str, &str)>,
+        provenance: Option<&Value>,
     ) {
         // Bounded transport/visual projection. Omission is explicit; original
         // canonical definitions and paged collection queries remain available.
@@ -123,6 +125,11 @@ impl Projection<'_> {
         if let Some((record, property)) = collection {
             edge["record_id"] = json!(record);
             edge["property_id"] = json!(property);
+        }
+        if self.include_provenance {
+            edge["provenance"] = provenance
+                .cloned()
+                .unwrap_or_else(|| json!({"kind":"unknown"}));
         }
         self.edges.push(edge);
     }
@@ -142,8 +149,13 @@ fn project_source(
         source["document_id"].as_str().unwrap(),
         source["version"].as_i64().unwrap(),
     );
+    let provenance = if p.include_provenance {
+        crate::relation_provenance::projected(p.conn, source)
+    } else {
+        BTreeMap::new()
+    };
     match relations(&source["editor_json"]) {
-        Some(Ok(r))=>for relation in &r.relations {if own_center || matches_center(&relation.target,id,version) {p.append(source,&source_ref,relation,if own_center{"outgoing"}else{"backlink"},None);}},
+        Some(Ok(r))=>for relation in &r.relations {if own_center || matches_center(&relation.target,id,version) {p.append(source,&source_ref,relation,if own_center{"outgoing"}else{"backlink"},None,provenance.get(&relation.id));}},
         Some(Err(()))=>unsupported.push(json!({"document_id":source["document_id"],"version":source["version"],"status":"unsupported_relation_metadata"})),
         None=>{},
     }
@@ -151,7 +163,7 @@ fn project_source(
         Some(Ok(edges))=>for edge in edges {
             let outgoing=own_center || matches_center(&edge.from,id,version);
             if outgoing || matches_center(&edge.relation.target,id,version) {
-                p.append(source,&edge.from,&edge.relation,if outgoing{"outgoing"}else{"backlink"},Some((&edge.record_id,&edge.property_id)));
+                p.append(source,&edge.from,&edge.relation,if outgoing{"outgoing"}else{"backlink"},Some((&edge.record_id,&edge.property_id)),None);
             }
         },
         Some(Err(()))=>unsupported.push(json!({"document_id":source["document_id"],"version":source["version"],"status":"unsupported_collection_metadata"})),
@@ -166,8 +178,18 @@ pub fn query(
     version: Option<i64>,
     cursor: Option<&str>,
 ) -> Result<Value, Error> {
+    query_with_provenance(conn, id, version, cursor, false)
+}
+
+pub fn query_with_provenance(
+    conn: &Connection,
+    id: &str,
+    version: Option<i64>,
+    cursor: Option<&str>,
+    include_provenance: bool,
+) -> Result<Value, Error> {
     let tx = conn.unchecked_transaction()?;
-    let result = query_snapshot(&tx, id, version, cursor)?;
+    let result = query_snapshot(&tx, id, version, cursor, include_provenance)?;
     tx.commit()?;
     Ok(result)
 }
@@ -176,6 +198,7 @@ fn query_snapshot(
     id: &str,
     version: Option<i64>,
     cursor: Option<&str>,
+    include_provenance: bool,
 ) -> Result<Value, Error> {
     if cursor.is_some_and(|s| {
         s.len() > 256
@@ -197,6 +220,7 @@ fn query_snapshot(
         nodes,
         edges: Vec::new(),
         omitted: 0,
+        include_provenance,
     };
     let mut unsupported = Vec::new();
     project_source(

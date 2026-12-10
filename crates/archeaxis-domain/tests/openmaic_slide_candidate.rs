@@ -232,7 +232,7 @@ fn prepare_and_commit(
     .unwrap()
     {
         OpenMaicSlidePreparation::Pending(value) => value,
-        OpenMaicSlidePreparation::Existing(_) => panic!("expected a fresh request"),
+        _ => panic!("expected a fresh request"),
     };
     let scene_pending =
         match course::prepare_openmaic_scene(conn, create_request_id, &scene_request).unwrap() {
@@ -458,7 +458,7 @@ fn a_failed_or_mismatched_chain_writes_nothing() {
     .unwrap()
     {
         OpenMaicSlidePreparation::Pending(value) => value,
-        OpenMaicSlidePreparation::Existing(_) => panic!("expected a fresh request"),
+        _ => panic!("expected a fresh request"),
     };
     let normalized = normalized_scene();
     let scene_request = openmaic_slide::openmaic_slide_scene_build_request(

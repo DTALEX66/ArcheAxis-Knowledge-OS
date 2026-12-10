@@ -162,6 +162,7 @@ risk_classes:
       - services/learning-providers/openmaic/local_model_relay.py
       - services/learning-providers/openmaic/outline-prompt-guard.mjs
       - services/learning-providers/openmaic/outline-replay-worker.mjs
+      - services/learning-providers/openmaic/pptx-import-worker.mjs
       - services/learning-providers/openmaic/quiz-actions-replay-worker.mjs
       - services/learning-providers/openmaic/quiz-replay-worker.mjs
       - services/learning-providers/openmaic/scene-build-worker.mjs
@@ -174,6 +175,9 @@ risk_classes:
       - services/learning-providers/openmaic/slide_prompt_runner.py
       # Pin each retained vendor slice rather than accepting arbitrary new packages.
       - "services/learning-providers/openmaic/vendor/dsl-0.12.0-actions/**"
+      - "services/learning-providers/openmaic/vendor/editor-0.0.12/**"
+      - "services/learning-providers/openmaic/vendor/pptx-dom-25.0.1/**"
+      - "services/learning-providers/openmaic/vendor/pptx-importer-0.3.1/**"
       - "services/learning-providers/openmaic/vendor/generation-0.3.28/**"
       - "services/learning-providers/openmaic/vendor/generation-0.3.28-outline/**"
       - "services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/**"

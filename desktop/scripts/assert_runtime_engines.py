@@ -13,19 +13,30 @@ root = pathlib.Path(sys.executable).parent.resolve()
 modules = []
 for name, distribution in [('openpyxl', 'openpyxl'), ('pptx', 'python-pptx'),
                            ('rapidocr_onnxruntime', 'rapidocr-onnxruntime'),
-                           ('pytesseract', 'pytesseract')]:
+                           ('pytesseract', 'pytesseract'),
+                           ('onnxruntime', 'onnxruntime'),
+                           ('faster_whisper', 'faster-whisper')]:
     module = importlib.import_module(name)
     path = pathlib.Path(module.__file__).resolve()
     if not path.is_relative_to(root):
         raise RuntimeError(f'{name} was imported outside the bundled runtime: {path}')
     modules.append({'module': name, 'path': str(path),
                     'version': importlib.metadata.version(distribution)})
+from faster_whisper import vad
+import numpy
+model = vad.get_vad_model()
+providers = model.session.get_providers()
+if providers != ['CPUExecutionProvider']:
+    raise RuntimeError(f'bundled VAD did not initialize its CPU provider: {providers}')
+if vad.get_speech_timestamps(numpy.zeros(16000, dtype=numpy.float32)):
+    raise RuntimeError('bundled VAD reported speech in the silence fixture')
 ocr = shutil.which('tesseract')
 ocr_version = None
 if ocr:
     result = subprocess.run([ocr, '--version'], capture_output=True, text=True, check=True)
     ocr_version = result.stdout.splitlines()[0]
 print(json.dumps({'executable': sys.executable, 'modules': modules,
+                  'vad': {'providers': providers, 'scope': 'BUNDLED_ONNX_ONE_SECOND_SILENCE'},
                   'ocr': {'path': ocr, 'version': ocr_version,
                           'sample_qualification': 'NOT_EXECUTED'}}, ensure_ascii=False))
 """
