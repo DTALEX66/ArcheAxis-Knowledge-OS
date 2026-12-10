@@ -9487,3 +9487,15 @@ Owner 选定「真实浏览器双基线截图」与「全部 14 处原生对话�
 **后续单独排期。** `App.tsx` 四处导航守卫迁到页内对话框需与安装态探针改造一并进行：探针要在无原生 alert 时点击页内确认按钮，且 `tests/test_installed_conflict_wiring.py` 的「无 alert 即缺席」契约需同步修订；该组合无法在本机验证（需已安装宿主 + WebDriver），必须由 CI 迭代确认。
 
 **门禁。** `npx tsc --noEmit` EXIT=0；`check_design_system.py` `PASS`；`check_document_authority.py` EXIT=0。本轮为前端源码增量，未重新封签、未触碰 Green 与 Windows `0.1.00` 候选身份；V3 仍 `PARTIAL`，三项真人回执未回。
+
+<a id="cloud-sync-and-local-asset-backup-20261210"></a>
+
+### 2026-12-10 云端同步与本地独有资产保全
+
+Owner 要求"该上传上传、该合并合并，确保删除本地仓库后云端无影响"。只读核对后执行：
+
+**云端同步（Git 层已无本地独有引用）。** 当前分支 `ba568120` 双端一致、分叉 `0 0`。推送补齐全部分支名与 tag：本地 40 个分支名现全部存在于云端（云端共 44 个，多出的 4 个为本地没有的旧分支），tag 32 个名称完全一致，无子模块、无 `refs/notes`/`refs/replace`。2 个 stash 无法直接推送，已转为 `preserve/stash-20260918` 与 `preserve/stash-20260805` 分支并推送。`D:/AAOS-IO` 的 prunable 工作树已不存在，其分支 `e4679aa2` 本就在云端。**未合并到 `main`**（`main` 停在 `fc53d39d`，属发布级决策；分支已全部保全，不合并也不影响删本地后恢复）。
+
+**本地独有资产保全。** `.project-local` 共 38.8 GB / 46.6 万文件，其中 23.7 GB 是 10,092 个历史验收 run 目录（每次复制整份运行时）、6.5 GB 是归档（含 `storage-maintenance-20261204` 3.4 GB 重复副本），均可重建。经 Owner 选择方案 A，将**不可再生**部分备份到 `D:\All projects\AAOS-local-backup-20261210`：封签候选（`aff838b8` 安装器 526 MB + `0da0c74e` 更新包 48 MB）、`archives/record-20261009`（2.1 GB 原始字节）、`review`（J4/X7 验收包 + 隔离评审环境）、`ui-audit`（36 张双基线截图 + 报告）、`acceptance`、`candidates`，合计 **2,748 MB / 2,135 文件**；附 `README.md`（来源、清单、还原步骤、已知缺口）、`manifest.sha256`、`_verify.json`、`_copy-log.txt`。逐树比对 4/5 完全一致；`local-candidates` 的 24 项差额是源枚举因超长路径跳过的 `litellm` 基准数据，robocopy 已复制，备份为超集。
+
+**已知缺口。** `.hermes/` 4 文件 / 1.06 MB 因源文件 ACL 拒绝读取（`UnauthorizedAccessException`）未入备份，内容为 uv sdist/wheel 缓存，可由 `uv`/`pip` 重建。隔离评审环境的 `.wsb` 内含指向原仓库的绝对路径 `HostFolder`，换路径后需改 4 处。备份不是发布版本，不进入 Green。
