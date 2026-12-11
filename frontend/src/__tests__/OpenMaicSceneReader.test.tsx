@@ -59,6 +59,27 @@ function serveSlider(f: Pick<ReturnType<typeof fixture>, "doc" | "pack">, materi
   });
 }
 
+it("keeps the scene primary and opens the companion only on request, with Escape returning focus", async () => {
+  const f = fixture();
+  serveSlider(f, "historical");
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  expect(await screen.findByRole("article", { name: "固定版本课件" })).toHaveTextContent("绑定历史材料，未自动改用新版");
+  const toggle = screen.getByRole("button", { name: "打开伴学" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("complementary", { name: "伴学助手" })).toBeNull();
+  fireEvent.click(toggle);
+  const panel = screen.getByRole("complementary", { name: "伴学助手" });
+  expect(toggle).toHaveAttribute("aria-controls", panel.id);
+  const material = within(panel).getByRole("button", { name: "打开固定材料与练习" });
+  material.focus();
+  fireEvent.keyDown(material, { key: "Escape" });
+  expect(toggle).toHaveFocus();
+  expect(panel).not.toBeVisible();
+  expect(bridge.call.mock.calls.some(([op]) => /^(learning_|document_draft|document_create)/.test(op))).toBe(false);
+});
+
 it.each(["verified", "mismatched"] as const)("keeps slide text usable with a %s fixed PNG", async result => {
   const f = fixture();
   const content_base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7X8AAAAASUVORK5CYII=";
