@@ -42,6 +42,12 @@ export function isOpenMaic13Manifest(bytes: Uint8Array): boolean {
 }
 function encoded(value: unknown): Uint8Array { return new TextEncoder().encode(JSON.stringify(value)); }
 
+export class MissingOpenMaicTextStyle extends Error {
+  constructor(path: string, readonly elementIndex: number, readonly field: "font" | "color") {
+    super(`${path}：需要非空文本，最多 ${field === "font" ? 240 : 64} 字符`);
+  }
+}
+
 export function parseOpenMaicTextCanvas(value: unknown, path = "canvas"): ImportedTextSlide {
   const canvas = record(value, path);
   const allowed = ["id", "viewportSize", "viewportRatio", "theme", "elements", "background", "animations", "turningMode", "sectionTag", "type", "script"];
@@ -69,7 +75,10 @@ export function parseOpenMaicTextCanvas(value: unknown, path = "canvas"): Import
     const content = text(element.content, `${p}.content`, 16000);
     if (/<\s*(?:img|video|audio|iframe|object|embed|svg|canvas|script|style|link|base|form)\b/i.test(content))
       fail(`${p}.content`, "文本中含媒体或活动内容；可单独保全原件");
-    text(element.defaultFontName, `${p}.defaultFontName`, 240); color(element.defaultColor, `${p}.defaultColor`);
+    if (element.defaultFontName === undefined) throw new MissingOpenMaicTextStyle(`${p}.defaultFontName`, i, "font");
+    text(element.defaultFontName, `${p}.defaultFontName`, 240);
+    if (element.defaultColor === undefined) throw new MissingOpenMaicTextStyle(`${p}.defaultColor`, i, "color");
+    color(element.defaultColor, `${p}.defaultColor`);
     for (const key of ["left", "top"]) number(element[key], `${p}.${key}`, -10000, 10000);
     for (const key of ["width", "height"]) number(element[key], `${p}.${key}`, 0.01, 10000);
     number(element.rotate, `${p}.rotate`, -3600, 3600);

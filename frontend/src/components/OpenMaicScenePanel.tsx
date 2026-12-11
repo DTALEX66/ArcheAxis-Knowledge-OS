@@ -326,7 +326,7 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
       resetVideo();
       setSliderProgress(savedSlider); setSavedSliderProgress(savedSlider);
       setMessage(read.slider ? "已打开固定版本的数值绘制实验。" : knownPosition ? "已打开固定场景版本与保存的阅读位置。"
-        : read.fallback ? "已打开固定版本课件。" : "已打开固定版本课件；位置记录与工作区状态核对后才能保存阅读位置。");
+        : read.fallback ? "" : "已打开固定版本课件；位置记录与工作区状态核对后才能保存阅读位置。");
     });
   }
   async function save() {
