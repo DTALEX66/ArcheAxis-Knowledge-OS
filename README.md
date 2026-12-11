@@ -1,5 +1,7 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
+> **第一次打开或准备接手：从 [PROJECT_CURRENT.md](PROJECT_CURRENT.md) 开始。** 它列出当前执行、交接、验收和历史记录各自的入口。
+
 > **最新基准：[项目总纲与权威总入口](AUTHORITY.md#0-当前定位定义与最近决定) · [近两日13组对话与包](docs/history/owner-dialogue-20261101-current-goals/README.md) · 产品身份V2.3 · 唯一闭环V3。** [PROJECT_CURRENT.md](PROJECT_CURRENT.md)只作薄导航；[统一归档逐项对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)及其他资料为历史和补充材料。AI侧覆盖任意领域知识转化。
 
 本地优先的个人 Human–AI 双向知识与学习工作台：以资料与知识对象为中心，贯通多格式整理、多源比较、学习与表达和 AI 资产复用。

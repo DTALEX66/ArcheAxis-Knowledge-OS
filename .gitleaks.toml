@@ -10,6 +10,35 @@ title = "ArcheAxis Knowledge secret scan"
 useDefault = true
 
 [[allowlists]]
+description = "Static Protobuf field-label expression reviewed in Apple Notes exchange history"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+paths = ['''^scripts/ingest/apple_notes_exchange\.py$''']
+regexes = ['''^\s*item = msg\.field\.add\(number=number, name=key, label=kind\.LABEL_REPEATED if repeated else kind\.LABEL_OPTIONAL\)\s*$''']
+commits = ["4c9ce58ac8cf95d23062cfa28de95fad202ff151", "7d92ccc55a52df7d9d9b7fd0335240b7880dc285"]
+
+
+[[allowlists]]
+description = "Three public CSS tokenizer assignments in the checked-in jsdom bundle"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = ['''^services/learning-providers/openmaic/vendor/pptx-dom-25\.0\.1/dom-host\.cjs$''']
+regexes = ['''^vi\.Close(?:Paren|Square|Curly)=$''']
+commits = ["29c1ab13c07dbb77cf481132cd8d3999035d6a34", "617e58feb9abebf1990c27330724f0360e880935"]
+
+
+[[allowlists]]
+description = "Exact public upstream commit recorded by the AXR060 provenance test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = ['''^tests/test_axr060_completion_audit\.py$''']
+regexes = ['''^2bff3fbf434a9b6514fc882f7e4bc36ade355bcf$''']
+commits = ["e8613aecaedf2a55477dceb10d09d6a40069b0c1"]
+
+[[allowlists]]
 description = "deliberately fake credentials in the test fixtures"
 regexTarget = "match"
 regexes = [

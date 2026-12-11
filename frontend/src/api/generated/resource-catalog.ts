@@ -15,7 +15,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
     },
     {
       "path": "docs/current/AAOS-RESOURCE-QUALIFICATION-20261010.json",
-      "sha256": "fc5ed6d145b5a7007ae911775590b7a22743540962df022a9e7b954ec7beade1"
+      "sha256": "a9b06dac8f829cd06762bf3470c48f0e4b307f01f111d301af6cdf265e3b3495"
     },
     {
       "path": "docs/truth/SUPPLY_CHAIN_LEDGER.json",
@@ -227,7 +227,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       },
       {
         "path": "uv.lock",
-        "sha256": "584e44b5a900a11631215ba000b040fe5e0c36598be0b0883754adaeb38478b8"
+        "sha256": "8c71d4850b96a43c4f0140100c397d5d9e6eee43ee610f7498b1c9ec1b5edc21"
       },
       {
         "path": "docs/history/oss-absorption-evidence/20261018/original-references/frontend/package-lock.json",
@@ -239,7 +239,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       },
       {
         "path": "src-tauri/Cargo.lock",
-        "sha256": "370731e01e29db9b97448ed872d131dec0abd288a2f779dcfe9d8f3273e3bfc4"
+        "sha256": "915de06fb29b30c61a940410cc772638781306e6676b9caa31a6d6722b9093f3"
       },
       {
         "path": "docs/history/oss-absorption-evidence/20261024-resource-source-binding/source/THIRD_PARTY_NOTICES.md",
@@ -5299,11 +5299,11 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "584e44b5a900a11631215ba000b040fe5e0c36598be0b0883754adaeb38478b8"
+                "sha256": "8c71d4850b96a43c4f0140100c397d5d9e6eee43ee610f7498b1c9ec1b5edc21"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "2696e881bdcd2f4c863045d0d0081f50ee5595e56e6746ec47e600cc89da17df"
+                "sha256": "c1b3a34832ebc63dc74bf92221d0e6743a489ac9ad58c7115a712d6f2b95143e"
               }
             ]
           },
@@ -5325,7 +5325,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "584e44b5a900a11631215ba000b040fe5e0c36598be0b0883754adaeb38478b8"
+                "sha256": "8c71d4850b96a43c4f0140100c397d5d9e6eee43ee610f7498b1c9ec1b5edc21"
               }
             ]
           },
@@ -6858,7 +6858,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "584e44b5a900a11631215ba000b040fe5e0c36598be0b0883754adaeb38478b8"
+                "sha256": "8c71d4850b96a43c4f0140100c397d5d9e6eee43ee610f7498b1c9ec1b5edc21"
               }
             ]
           },
@@ -12320,11 +12320,11 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "584e44b5a900a11631215ba000b040fe5e0c36598be0b0883754adaeb38478b8"
+                "sha256": "8c71d4850b96a43c4f0140100c397d5d9e6eee43ee610f7498b1c9ec1b5edc21"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "2696e881bdcd2f4c863045d0d0081f50ee5595e56e6746ec47e600cc89da17df"
+                "sha256": "c1b3a34832ebc63dc74bf92221d0e6743a489ac9ad58c7115a712d6f2b95143e"
               }
             ]
           },
@@ -12346,7 +12346,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "584e44b5a900a11631215ba000b040fe5e0c36598be0b0883754adaeb38478b8"
+                "sha256": "8c71d4850b96a43c4f0140100c397d5d9e6eee43ee610f7498b1c9ec1b5edc21"
               }
             ]
           },
@@ -16134,11 +16134,11 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "584e44b5a900a11631215ba000b040fe5e0c36598be0b0883754adaeb38478b8"
+                "sha256": "8c71d4850b96a43c4f0140100c397d5d9e6eee43ee610f7498b1c9ec1b5edc21"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "2696e881bdcd2f4c863045d0d0081f50ee5595e56e6746ec47e600cc89da17df"
+                "sha256": "c1b3a34832ebc63dc74bf92221d0e6743a489ac9ad58c7115a712d6f2b95143e"
               }
             ]
           },
@@ -16160,7 +16160,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "584e44b5a900a11631215ba000b040fe5e0c36598be0b0883754adaeb38478b8"
+                "sha256": "8c71d4850b96a43c4f0140100c397d5d9e6eee43ee610f7498b1c9ec1b5edc21"
               }
             ]
           },
