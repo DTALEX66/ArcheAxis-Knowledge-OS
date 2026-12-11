@@ -27,6 +27,7 @@ import { MotionConfig } from "motion/react";
 import { ActivityDock } from "../components/ActivityDock";
 import { Inspector, type InspectionTarget } from "../components/Inspector";
 import { SpaceView, canonicalSurface } from "../spaces/SpaceView";
+import type {ReaderFocusRequest} from "../spaces/CanonicalLibrarySpace";
 import { DockWorkspace, type DockNavigationTarget } from "../workspace/DockWorkspace";
 import { RecoveryShell } from "../components/RecoveryShell";
 import { AaosIcon } from "../components/AaosIcon";
@@ -371,13 +372,37 @@ function AppBody() {
     window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);navigationHash.current=hash;
     return true;
   },[uiPageId,activeSpace,selectedCapabilityId,openedDocumentId,learningFocus]);
-  const openDocument = useCallback((id:string) => {
+  const pendingReaderFocus=useRef<ReaderFocusRequest>();
+  const [readerFocusRequest,setReaderFocusRequest]=useState<ReaderFocusRequest>();
+  const cancelReaderFocus=useCallback(()=>pendingReaderFocus.current?.cancel(),[]);
+  useLayoutEffect(()=>{
+    if(uiPageId!=="03"||pendingReaderFocus.current?.documentId!==openedDocumentId) cancelReaderFocus();
+  },[uiPageId,openedDocumentId,cancelReaderFocus]);
+  useLayoutEffect(()=>cancelReaderFocus,[workspaceEpoch,cancelReaderFocus]);
+  const openDocument = useCallback((id:string, keyboardTrigger?:HTMLButtonElement) => {
     if(!navigate("library"))return;
+    cancelReaderFocus();
+    if(keyboardTrigger&&uiPageId==="02") {
+      const listener=new AbortController();
+      const cancel=()=>{listener.abort();if(pendingReaderFocus.current===request)pendingReaderFocus.current=undefined;};
+      const request:ReaderFocusRequest={documentId:id,cancel,claim:()=>{
+        const active=document.activeElement;
+        const accepted=pendingReaderFocus.current===request&&window.location.hash==="#page=03"&&
+          (active===document.body||active===keyboardTrigger||!active?.isConnected);
+        cancel(); return accepted;
+      }};
+      const withdraw=(event:Event)=>{if(event.isTrusted)cancel();};
+      const options={capture:true,signal:listener.signal};
+      window.addEventListener("keydown",withdraw,options);
+      window.addEventListener("pointerdown",withdraw,options);
+      window.addEventListener("blur",cancel,{signal:listener.signal});
+      pendingReaderFocus.current=request; setReaderFocusRequest(request);
+    }else setReaderFocusRequest(undefined);
     setUiPageId("03");setOpenedDocumentId(id);
     const hash = "#page=03";
     window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
     navigationHash.current = hash;
-  },[navigate]);
+  },[navigate,uiPageId,cancelReaderFocus]);
   const openReviewItem = useCallback((itemKey: string) => {
     if (!itemKey || !navigate("learning")) return;
     setUiPageId("06"); setInitialLearningItemKey(itemKey);
@@ -955,7 +980,7 @@ function AppBody() {
 
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
-          {contentEntered?(desktop?<DockWorkspace activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):<p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+          {contentEntered?(desktop?<DockWorkspace activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):<p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
         {referenceVisible && <div className="fusion-reference"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); closeReference(); } }}>

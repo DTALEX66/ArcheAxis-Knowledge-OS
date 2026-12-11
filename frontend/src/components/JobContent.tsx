@@ -317,7 +317,7 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
  }
   // These existing text.extract readers report native values in params.format.locations.
   // Missing/ambiguous locations remain a Core refusal, never an invented page or byte offset.
-  const citationKind=["csv","tsv","json","jsonl","yaml","yml","toml","xml","eml","odt","ods","odp","rtf","py"].includes(extension??"")?"format_location":extension==="pdf"?"pdf_line":["png","jpg","jpeg"].includes(extension??"")?"ocr_line":["docx","xlsx","pptx","html","mht","mhtml","canvas","srt","vtt"].includes(extension??"")?"worker_structure":null;
+  const citationKind=["csv","tsv","json","jsonl","yaml","yml","toml","xml","eml","odt","ods","odp","rtf","py"].includes(extension??"")?"format_location":extension==="pdf"?"pdf_line":["png","jpg","jpeg"].includes(extension??"")?"ocr_line":["srt","vtt"].includes(extension??"")?"subtitle_time":["docx","xlsx","pptx","html","mht","mhtml","canvas"].includes(extension??"")?"worker_structure":null;
  const citationJob=proof?record(record(proof).quality).job_id:null;
  const htmlSnapshot=proof&&sourceRevision&&["html","htm","xhtml"].includes(extension??"")
    &&transform?.source_id===sourceId&&transform.raw_sha256===sourceRevision&&transform.job_id===citationJob
