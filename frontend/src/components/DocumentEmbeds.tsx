@@ -3,6 +3,12 @@ import { assertCoreDto, type DocumentRelationsDto, type ObjectReferenceDto, type
 import { PinnedReferencePanel } from "./PinnedReferencePanel";
 
 const PAGE_SIZE = 3;
+const SIYUAN_CLI_ARCHIVE = "archeaxis.siyuan-cli-markdown-archive/v1";
+
+export function isSiyuanCliArchiveEditor(editor: unknown): boolean {
+  const value = (editor as {attrs?:{siyuan_cli_archive?:{schema?:unknown}}} | null)?.attrs?.siyuan_cli_archive;
+  return value?.schema === SIYUAN_CLI_ARCHIVE;
+}
 
 function embedTitle(relation: RelationDto): string {
   // This only shortens a known importer display label. Targets and permissions
@@ -50,14 +56,20 @@ export function DocumentEmbeds({ editor, onOpenReference }: { editor: unknown; o
   const metadata = attrs?.archeaxis_relations;
   if (metadata === undefined) return null;
   let relations: RelationDto[];
+  let archiveAttachments: RelationDto[] = [];
   try {
     const envelope = assertCoreDto<DocumentRelationsDto>("DocumentRelationsDto", metadata);
     if (envelope.relations.length > 256 || new Set(envelope.relations.map(item => item.id)).size !== envelope.relations.length) throw new Error("relation budget or duplicate identity");
     relations = envelope.relations.filter(relation => relation.presentation === "embed");
+    if (isSiyuanCliArchiveEditor(editor)) {
+      archiveAttachments = envelope.relations.filter(relation => relation.presentation !== "embed" &&
+        relation.kind === "related" && relation.target.kind === "source" &&
+        /^siyuan-cli-asset-[1-9]\d*$/.test(relation.id));
+    }
   } catch {
     return <p role="alert">嵌入关系结构不可用；原文保留，未猜测目标或读取其他版本。</p>;
   }
-  if (!relations.length) return null;
+  if (!relations.length && !archiveAttachments.length) return null;
   const sections = attrs?.archeaxis_obsidian_heading_sections as {schema?: unknown; targets?: Record<string, Partial<ObjectReferenceDto>>} | undefined;
   const headingSections = new Set<string>();
   if (sections?.schema === "archeaxis.obsidian-heading-sections/v1"
@@ -72,5 +84,17 @@ export function DocumentEmbeds({ editor, onOpenReference }: { editor: unknown; o
       }
     }
   }
-  return <EmbedPage key={JSON.stringify([relations, [...headingSections]])} relations={relations} headingSections={headingSections} onOpenReference={onOpenReference}/>;
+  return <>
+    {archiveAttachments.length > 0 && <details className="reader-source-tools">
+      <summary>思源导入附件（{archiveAttachments.length}）</summary>
+      <ul aria-label="思源导入附件">
+        {archiveAttachments.map(({id, label, target}) => <li key={id}>
+          <button type="button" disabled={!onOpenReference} onClick={() => onOpenReference?.(target)}>
+            打开附件 {label.replace(/^assets\//, "")}
+          </button>
+        </li>)}
+      </ul>
+    </details>}
+    {relations.length > 0 && <EmbedPage key={JSON.stringify([relations, [...headingSections]])} relations={relations} headingSections={headingSections} onOpenReference={onOpenReference}/>}
+  </>;
 }
