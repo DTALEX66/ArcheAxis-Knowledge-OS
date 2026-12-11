@@ -466,8 +466,7 @@ window.__tagShimCalls.push({command,operation:op});return previous(command,reque
                     page.get_by_role("button", name="查看标签 Updated/中文 的文档", exact=True)
                 ).to_be_visible()
                 page.get_by_role("button", name="版本", exact=True).click()
-                page.get_by_role("spinbutton", name="恢复历史版本").fill("1")
-                page.get_by_role("button", name="只读查看历史版本", exact=True).click()
+                page.get_by_role("button", name="只读查看第 1 版", exact=True).click()
                 history = page.get_by_role("region", name="历史版本详情")
                 expect(
                     history.get_by_role("button", name="查看标签 Read/Next 的文档", exact=True)
