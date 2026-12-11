@@ -40,6 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import time
 
 MODEL = "synthetic-stub-model"
+WINDOWS_NODE_SHA256 = "ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32"
 MODEL_REPLIES = [
     json.dumps({
         "languageDirective": "Use Simplified Chinese.",
@@ -249,6 +250,8 @@ def main() -> int:
     manifest = json.loads(manifest_path.read_bytes())
     core_sha = digest(root / "core/archeaxis-api.exe")
     node_sha = manifest.get("openmaic_scene_build", {}).get("node_sha256")
+    node_path = root / "workers/openmaic/node.exe"
+    actual_node_sha = digest(node_path) if node_path.is_file() else None
 
     stub = StubServer(list(MODEL_REPLIES))
     thread = threading.Thread(target=stub.serve_forever, daemon=True)
@@ -279,6 +282,7 @@ def main() -> int:
         "manifest_version": manifest.get("version"),
         "core_sha256": core_sha,
         "node_sha256": node_sha,
+        "actual_node_sha256": actual_node_sha,
         "openmaic_scene_build": manifest.get("openmaic_scene_build"),
         "model": MODEL,
         "boundary": ("Installed package runtime, synthetic material and a loopback stub model. "
@@ -288,6 +292,8 @@ def main() -> int:
                      "Not an installed package, not real model quality, not Owner acceptance."),
     }
     try:
+        if node_sha != WINDOWS_NODE_SHA256 or actual_node_sha != WINDOWS_NODE_SHA256:
+            raise RuntimeError("packaged OpenMAIC Node does not match the Windows scene worker identity")
         core.start()
         created = expect("create source document", *core.request(
             "POST", "/api/v1/documents",

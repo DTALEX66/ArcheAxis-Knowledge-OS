@@ -15,7 +15,8 @@ param(
     [switch]$GroupedOwnerLoop,
     [switch]$GroupedRunAi,
     [switch]$GroupedAuthoredIntervention,
-    [switch]$RequireActualAiLoop
+    [switch]$RequireActualAiLoop,
+    [switch]$RequireInstalledOpenmaicLoop
 )
 
 $ErrorActionPreference = 'Stop'
@@ -746,6 +747,13 @@ try {
             python -B scripts/probes/aaos01_tauri_webdriver_loop.py --host $executable --driver $nativeTools.driver --native-driver $nativeTools.native_driver --installer $Installer --grouped-common-owner-loop @groupedAiArguments
             if ($LASTEXITCODE -ne 0) { throw 'actual installed grouped UI engineering journey failed' }
         }
+    }
+    if ($RequireInstalledOpenmaicLoop) {
+        # Run the installed launcher with its own new workspace and loopback model.
+        $probeData = Join-Path $evidenceDirectory 'openmaic-workspace'
+        $probeReceipt = Join-Path $evidenceDirectory 'openmaic-installed.json'
+        python -B scripts/probes/aaos_openmaic_generation_staged_loop.py --root $installRoot --data-root $probeData --receipt $probeReceipt --installed-runtime
+        if ($LASTEXITCODE -ne 0) { throw 'installed OpenMAIC Core/Node generation and cold replay failed' }
     }
     $initialProof = Read-CoreCandidateProof -Mode seed
     $pycAfter = @(Get-ChildItem (Join-Path $installRoot 'runtime') -Filter '*.pyc' -File -Recurse).Count
