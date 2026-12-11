@@ -1167,9 +1167,10 @@ jobs:
           "BE10_PREVIEW_CORE=$previewCore" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           python -B -m scripts.release.ci_runtime_checkpoint --repository . --run-id "$runtimeRunId" --seal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The desktop runtime ships the OpenMAIC provider too: name the runner's
-          # Node distribution as one donor so node.exe and its LICENSE cannot mismatch.
-          $nodeDir = Split-Path -Parent (Get-Command node).Source
+          # Frontend's Node is independent of the provider's pinned Windows runtime.
+          $nodeDir = Join-Path $env:ARCHEAXIS_RUN_ROOT 'openmaic-node'
+          python -B scripts/ci/prepare_openmaic_windows_node.py --destination "$nodeDir"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath (Join-Path $nodeDir 'LICENSE') -PathType Leaf)) {
             throw "the build runner's Node distribution has no LICENSE file"
           }
@@ -1489,9 +1490,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B -m scripts.release.ci_runtime_checkpoint --repository . --run-id "$runtimeRunId" --seal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The desktop runtime ships the OpenMAIC provider too: name the runner's
-          # Node distribution as one donor so node.exe and its LICENSE cannot mismatch.
-          $nodeDir = Split-Path -Parent (Get-Command node).Source
+          # Frontend's Node is independent of the provider's pinned Windows runtime.
+          $nodeDir = Join-Path $env:ARCHEAXIS_RUN_ROOT 'openmaic-node'
+          python -B scripts/ci/prepare_openmaic_windows_node.py --destination "$nodeDir"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath (Join-Path $nodeDir 'LICENSE') -PathType Leaf)) {
             throw "the build runner's Node distribution has no LICENSE file"
           }
