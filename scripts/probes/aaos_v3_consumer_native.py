@@ -419,7 +419,10 @@ if(!window.__v3NativeObserver){
 
     def material_panel(self, material):
         self.open_document(material)
-        self.summary("围绕此材料学习与练习")
+        button = "//button[normalize-space(.)='围绕此材料学习与练习']" + VISIBLE
+        self.enabled(button)
+        if self.js("return document.evaluate(" + json.dumps(button) + ",document,null,9,null).singleNodeValue.getAttribute('aria-expanded') !== 'true'"):
+            self.ui.click_revealed_selector(button)
         self.text("围绕材料学习与练习", material["title"])
         return self.scope("围绕材料学习与练习")
 
