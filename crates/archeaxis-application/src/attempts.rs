@@ -201,7 +201,10 @@ pub const ROUTE_MEDIA_TYPES: &[(&str, &[&str])] = &[
     ),
     ("canvas.structure", &["application/json"]),
     ("subtitles.structure", &["application/x-subrip", "text/vtt"]),
-    ("html.structure", &["text/html", "application/xhtml+xml", "multipart/related"]),
+    (
+        "html.structure",
+        &["text/html", "application/xhtml+xml", "multipart/related"],
+    ),
     (
         "image.caption",
         &[
