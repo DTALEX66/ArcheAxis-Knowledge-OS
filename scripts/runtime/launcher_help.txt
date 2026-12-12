@@ -1,0 +1,12 @@
+ArcheAxis Knowledge
+  On Windows, launch the installed ArcheAxis Knowledge application.
+
+Formal development builds (from the repository root with dependencies ready):
+  Frontend only       node scripts/runtime/frontend.mjs build
+  Tauri desktop       npm --prefix frontend run tauri -- build --no-bundle
+  See src-tauri/README.md for prerequisites. Neither command installs the app.
+
+Legacy compatibility only (Python HTTP service, no desktop):
+  bash run_all.sh / run_all.bat    Activate .venv, migrate, then serve.
+  run_windows.bat / run_windows.ps1    Prepare .venv with uv, then serve.
+  Pass --help to any of these scripts to show this message without changes.

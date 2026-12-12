@@ -45,6 +45,17 @@ AI侧还承担任意领域工作经验转知识、知识治理及实际采用/�
 - **去重处理**: SHA256哈希防重复
 - **批量上传**: 一次上传多个文件
 
+## 安装与源码入口
+
+Windows 用户请从已验收的候选下载对应的安装器，核对公布的 SHA-256 后运行。安装位置、数据保留和便携副本见 [Windows 安装说明](desktop/README.md)。根目录的 `run_all`、`run_windows` 脚本仅启动兼容版 Python 服务。加 `--help` 可查看命令，不会安装依赖或迁移数据。
+
+| 需要处理的内容 | 从这里进入 |
+| --- | --- |
+| 正式界面与桌面启动 | [frontend](frontend/) · [src-tauri](src-tauri/) |
+| 命令桥、真实后端与存储 | [宿主适配](desktop/src-tauri/) · [Rust Core](crates/) |
+| 原件解析与课程生成 | [Python workers](services/python-workers/) · [学习服务](services/learning-providers/) |
+| 本地构建与安装验收 | [运行命令](scripts/runtime/) · [原生验收](scripts/probes/) · [安装脚本](desktop/scripts/) |
+
 ## 开发入口
 
 从源码安装需要 Python 3.11.5 或更高版本。Windows 桌面安装器自带 Python 运行环境。
