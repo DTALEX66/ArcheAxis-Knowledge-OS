@@ -54,17 +54,49 @@ async fn raw_call(
 
 const READY_PREAMBLE: &str = "import os,json\nfrom pathlib import Path\n_d=Path(os.environ['ARCHEAXIS_DOCUMENT_CHECK_DISPATCH_DIR'])\n(_d/'ready.tmp').write_text(json.dumps({'schema':'archeaxis.egress-dispatch/v1','egress_sha256':os.environ['ARCHEAXIS_DOCUMENT_CHECK_DISPATCH_HASH']}))\n(_d/'ready.tmp').replace(_d/'ready.json')\n";
 
+// Sample the synthetic worker on a Python thread while holding the GIL. A
+// partial dump from the native watchdog is not an execution timeout. Record
+// progress separately so a failure inside a native import is still locatable.
+const SYNTHETIC_WORKER_DIAGNOSTICS: &str = r#"import faulthandler, threading
+_trace = Path(__file__).with_suffix(".stack").open("w", encoding="utf8", buffering=1)
+faulthandler.enable(file=_trace)
+_main_id = threading.get_ident()
+_done = threading.Event()
+def _sample():
+    while not _done.wait(5):
+        frame = sys._current_frames().get(_main_id)
+        lines = ["synthetic worker stack (5s interval)"]
+        while frame and len(lines) <= 32:
+            lines.append(f"{frame.f_code.co_name}:{frame.f_lineno}")
+            frame = frame.f_back
+        print("\n".join(lines), file=_trace)
+_sampler = threading.Thread(target=_sample, daemon=True)
+_sampler.start()
+def run_with_diagnostics(main):
+    try:
+        return main()
+    finally:
+        _done.set()
+        _sampler.join()
+        faulthandler.disable()
+        _trace.close()
+"#;
+
 // Prepare real parser modules in the fixture worker itself, after main's
 // unchanged dispatch-ready handshake and before the original execute function.
 // Core's existing process deadline still covers preparation. These tests verify
 // protocol behavior, not cold dependency startup performance.
 const REAL_PARSER_PREPARATION: &str = r#"def prepare_real_retrieval_parsers():
+    print("loading bs4", file=_trace)
     from bs4 import BeautifulSoup
+    print("loading trafilatura", file=_trace)
     import trafilatura
+    print("checking parser output", file=_trace)
     html = '<html><body><article><h1>Synthetic parser preparation</h1><p>Synthetic public background sentence for protocol testing only. No factual qualification is asserted.</p></article></body></html>'
     assert BeautifulSoup('<a class="result-link" href="https://source.invalid/public">source</a>', 'html.parser').select('a.result-link')[0]['href'] == 'https://source.invalid/public'
     text = trafilatura.extract(html, include_links=False, include_images=False)
     assert text and 'Synthetic public background sentence' in text
+    print('parsers ready', file=_trace)
 "#;
 
 #[tokio::test]
@@ -82,9 +114,7 @@ async fn actual_check_worker_dispatches_only_exact_confirmed_material_with_synth
             r#"import importlib.util,json,sys
 from pathlib import Path
 from types import SimpleNamespace
-import faulthandler
-_trace=Path(__file__).with_suffix(".stack").open("w")
-faulthandler.dump_traceback_later(5,repeat=True,file=_trace)
+{diagnostics}
 root=Path({root})
 sys.path.insert(0,str(root/'services/python-workers/machine'))
 import document_check as worker
@@ -132,8 +162,9 @@ def prepared_execute(request):
         Path(__file__).with_suffix('.exception').write_text(traceback.format_exc(), encoding='utf8')
         raise
 worker.execute=prepared_execute
-raise SystemExit(worker.main())
+raise SystemExit(run_with_diagnostics(worker.main))
 "#,
+            diagnostics = SYNTHETIC_WORKER_DIAGNOSTICS,
             parser_preparation = REAL_PARSER_PREPARATION,
             root = serde_json::to_string(&repo.to_string_lossy()).unwrap(),
             events = serde_json::to_string(&events.to_string_lossy()).unwrap(),
@@ -248,9 +279,7 @@ async fn configured_worker_is_outside_writer_transaction_and_old_version_readbac
         r#"import importlib.util,json,sys
 from pathlib import Path
 from types import SimpleNamespace
-import faulthandler
-_trace=Path(__file__).with_suffix(".stack").open("w")
-faulthandler.dump_traceback_later(5,repeat=True,file=_trace)
+{diagnostics}
 root=Path({root})
 sys.path.insert(0,str(root/'services/python-workers/machine'))
 import document_check as worker
@@ -301,8 +330,9 @@ def delayed_execute(request):
         Path(__file__).with_suffix('.exception').write_text(traceback.format_exc(), encoding='utf8')
         raise
 worker.execute=delayed_execute
-raise SystemExit(worker.main())
+raise SystemExit(run_with_diagnostics(worker.main))
 "#,
+        diagnostics = SYNTHETIC_WORKER_DIAGNOSTICS,
         parser_preparation = REAL_PARSER_PREPARATION,
         root = serde_json::to_string(&repo.to_string_lossy()).unwrap(),
         events = serde_json::to_string(&dir.path().join("events.json").to_string_lossy()).unwrap(),

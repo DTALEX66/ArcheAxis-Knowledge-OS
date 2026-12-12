@@ -7,6 +7,7 @@
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "paths": {
+      "@/lib/types/stage": ["../services/learning-providers/openmaic/vendor/scene-content-0.3.28-original/dsl/src/stage.ts"],
       "@openmaic/editor/core": ["../services/learning-providers/openmaic/vendor/editor-0.0.12/src/core.ts"],
       "@openmaic/renderer/geometry": ["../services/learning-providers/openmaic/vendor/editor-0.0.12/src/renderer-geometry.ts"],
       "@openmaic/dsl": ["../services/learning-providers/openmaic/vendor/scene-content-0.3.28-original/dsl/src/index.ts"],

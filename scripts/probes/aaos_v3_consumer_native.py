@@ -732,7 +732,7 @@ def _installed_answer(j, scope, pin, stage, evidence):
         assert result["self_report"] is False and result["rating"] is None
     result = j.report["quiz_submission"]
     j.click("读取已保存作答", scope)
-    j.text("固定版本课件", "课件参考对照不是供体评分或独立掌握")
+    j.text("固定版本课件", "选择题按原课件在本机计分，未计入复习或掌握")
     j.text("固定版本课件", "已提交：Alpha")
     history = j.read("learning_provider_activity_get", {"activity_id": result["activity_id"]})
     assert history["activity"]["material"] == snapshot(pin)
@@ -753,6 +753,7 @@ def _installed_answer(j, scope, pin, stage, evidence):
     j.ui.reveal_selector(item)
     text = j.js("return document.evaluate(arguments[0],document,null,9,null).singleNodeValue.innerText", [item])
     assert "已提交：Alpha" in text and "与课件参考答案一致" in text
+    assert "OpenMAIC 本地评分 5 / 5 · 与课件参考答案一致" in text
     evidence["answer_text"] = text
     j.screenshot(f"installed-openmaic-answer-{stage}.png")
 
@@ -832,6 +833,7 @@ def installed_classroom(j, seeds):
     j.report["ui_operation_receipts"].extend(j.observations())
     assert stages["initial"] == stages["restart"], "Installed classroom state changed across restart"
     j.report.update(quiz_answer_submitted=True, quiz_reference_comparison="MATCH",
+                    quiz_local_grading="OPENMAIC_1_3_0_CHOICE_5_OF_5",
                     quiz_provider_grading="NOT_PERFORMED", independent_mastery="NOT_ESTABLISHED",
                     saved_position_restored=True)
 
@@ -958,12 +960,12 @@ def scenes(j, fixtures):
     j.returned("learning_provider_attempt_submit")
     j.text("固定版本课件", "未建立独立掌握")
     j.click("读取已保存作答", scope)
-    j.text("固定版本课件", "课件参考对照不是供体评分或独立掌握")
+    j.text("固定版本课件", "选择题按原课件在本机计分，未计入复习或掌握")
     j.screenshot("v3-openmaic-stored-quiz.png")
     j.cold()
     scope = scene_panel(j, quiz)
     j.click("读取已保存作答", scope)
-    j.text("固定版本课件", "课件参考对照不是供体评分或独立掌握")
+    j.text("固定版本课件", "选择题按原课件在本机计分，未计入复习或掌握")
     j.text("固定版本课件", "已提交：4")
     j.report["consumers"]["openmaic"] = {"status": "PASS", "entry": "OpenMaicScenePanel",
         "scenes": [snapshot(slide), snapshot(quiz)], "position": snapshot(position[0][0]),

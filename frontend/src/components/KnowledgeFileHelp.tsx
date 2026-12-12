@@ -48,7 +48,7 @@ function hint(file: string) {
     [".textpack","bear"],[".bs.zip","affine"]].find(([suffix])=>name.endsWith(suffix))?.[1];
 }
 
-export function KnowledgeFileHelp({ file = "" }: { file?: string }) {
+export function KnowledgeFileHelp({ file = "", onShowFolder }: { file?: string; onShowFolder?: () => void }) {
   const [choice,setChoice] = useState<string>(() => hint(file) ?? "");
   const selected = formats.find(([key]) => key === choice);
   const adapter = selected && !["markdown","canvas"].includes(selected[0]) ? selected[0] : null;
@@ -61,8 +61,12 @@ export function KnowledgeFileHelp({ file = "" }: { file?: string }) {
       </select>
     </label>
     {selected && <p aria-live="polite">{selected[2]}</p>}
+    {onShowFolder && choice === "obsidian" && <>
+      <p>选择文件夹后点“开始处理本批文件”。转换完成后，用“映射此原件中的链接”为笔记建立草稿，再选定引用版本和附件。</p>
+      <button type="button" onClick={onShowFolder}>导入笔记文件夹</button>
+    </>}
     {adapter && <>
-      <p>上面的按钮只保存原件。结构化交换使用安装目录里的命令行工具，无需给外部软件装插件。</p>
+      <p>单文件导入只保存原件。结构化交换使用安装目录里的命令行工具，无需给外部软件装插件。</p>
       <p>在安装目录打开命令提示符，查看该格式支持的操作</p>
       <code>start-backend.cmd exchange {adapter} --help</code>
     </>}

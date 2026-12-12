@@ -99,3 +99,14 @@ it.each([false,true])("SIMULATED hydrated same-page click normalizes an empty UR
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.
 vi.mock("../components/FirstUseGuide", async importOriginal => ({ ...await importOriginal<object>(), FirstUseGuide: () => null, requestFirstUseGuide: vi.fn() }));
+
+it("asks explicitly about a restored page without claiming that drafts exist", async () => {
+  read.recovery_requires_confirmation = true;
+  read.recovery_candidates = { ...empty(), page_id: "07" };
+  render(<App />);
+  expect(await screen.findByText(/要恢复上次的浏览位置吗/)).toHaveTextContent("课程与视觉教学");
+  expect(screen.queryByText(/尚未确认草稿状态|待恢复内容包括|预览待恢复草稿/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", {name: "保留恢复候选"})).toBeEnabled();
+  expect(screen.getByRole("button", {name: "丢弃恢复候选"})).toBeEnabled();
+  expect(bridge.call.mock.calls.some(([op]) => op === "ui_state_recover")).toBe(false);
+});

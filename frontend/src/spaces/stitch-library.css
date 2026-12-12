@@ -203,3 +203,22 @@
   .stitch-library-quick-views { display:flex; flex-wrap:wrap; }
   .stitch-library-quick-views button { width:auto; }
 }
+
+/* Keep the material primary. The existing single column layout handles narrow windows. */
+@container content (width > 960px) {
+  .stitch-reader-workspace[data-study-open="true"] { grid-template-columns: minmax(0,1fr) clamp(340px,34%,440px); }
+}
+.reader-study-pane .reader-practice { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding-block:6px; line-height:1.55; overflow-wrap:anywhere; }
+.reader-study-pane .reader-practice :is(p,h4,ul,ol,fieldset) { margin-block:0; }
+.reader-practice .practice-source { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
+.reader-practice .practice-result { padding:12px; background:var(--ax-hover); border-inline-start:3px solid currentColor; scroll-margin:12px; }
+.reader-practice .practice-result strong { display:block; font-size:1.05rem; margin-bottom:4px; }
+.reader-practice .practice-result p { font-size:var(--ax-text-ui); }
+.reader-study-pane .reader-practice fieldset { padding:10px 0 0; border:0; border-top:1px solid var(--ax-border); }
+.reader-practice fieldset legend { font-weight:600; padding-inline-end:8px; }
+.reader-practice :is(button,select,textarea) { max-width:100%; }
+.reader-practice :is(select,textarea) { display:block; width:100%; margin-block:5px; }
+.reader-practice article h4 { font-size:1.05rem; line-height:1.55; }
+.reader-practice article ul { list-style:none; padding:6px 0 0; }
+.reader-practice article li { padding:4px 0; }
+.reader-practice button { white-space:normal; overflow-wrap:anywhere; }

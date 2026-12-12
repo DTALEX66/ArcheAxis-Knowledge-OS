@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenMaicCourse } from "../adapters/openmaicCourse";
-import { referenceFeedback } from "../presentation/importedCourse";
+import { localChoiceScore, referenceFeedback } from "../presentation/importedCourse";
 import { fixtureBytes, openMaicFixture } from "../test/fixtures/openmaic";
 
 const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
@@ -53,5 +53,25 @@ describe("OpenMAIC fixed export → external unverified quiz candidate", () => {
     value.scenes = [value.scenes[0], value.scenes[0]];
     expect(() => parseOpenMaicCourse(bytes(value))).toThrow("order");
     expect(() => parseOpenMaicCourse(new Uint8Array([255]))).toThrow("UTF-8");
+  });
+});
+
+describe("local OpenMAIC scoring never supplies a Core verification", () => {
+  const q = parseOpenMaicCourse(fixtureBytes()).scenes[0].questions[0];
+  it("uses the fixed points and exact option values, including unordered multiple choice", () => {
+    expect(localChoiceScore(q, ["guess"])).toEqual({ earned: 0, possible: 2, correct: false });
+    expect(localChoiceScore({ ...q, points: undefined }, ["source"])).toEqual({ earned: 1, possible: 1, correct: true });
+    const multi = { ...q, type: "multiple" as const, answer: ["source", "guess"] };
+    expect(localChoiceScore(multi, ["guess", "source"])?.earned).toBe(2);
+    expect(localChoiceScore(multi, ["source"])?.earned).toBe(0);
+    expect(localChoiceScore(multi, ["source", "source"])).toBeNull();
+  });
+  it("does not score missing, disabled, short, ambiguous or malformed answers", () => {
+    for (const item of [{ ...q, answer: [] }, { ...q, hasAnswer: false }, { ...q, type: "short_answer" as const },
+      { ...q, answer: ["原件"] }, { ...q, points: NaN }, { ...q, options: [q.options![0], q.options![0]] }]) {
+      expect(localChoiceScore(item, ["source"])).toBeNull();
+    }
+    expect(localChoiceScore(q, ["原件"])).toBeNull();
+    expect(localChoiceScore(q, [])).toBeNull();
   });
 });

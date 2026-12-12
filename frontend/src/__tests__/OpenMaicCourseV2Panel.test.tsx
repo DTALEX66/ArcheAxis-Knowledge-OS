@@ -331,13 +331,15 @@ describe("limited offline v2 course view", () => {
     await user.click(screen.getByLabelText("原件"));
     await user.click(screen.getByRole("button", { name: "保存作答" }));
     expect(await screen.findByText(/本次作答已保存并读回核对/)).toHaveTextContent("未建立独立掌握");
+    expect(screen.getByText(/本次作答已保存并读回核对/)).toHaveTextContent("OpenMAIC 本地评分 2 / 2");
     expect(submission.provider_correct).toBeNull();
     first.unmount(); render(<ImportedCoursePanel />);
     await user.click(screen.getByRole("button", { name: "浏览已保存文档" }));
     await user.click(await screen.findByRole("button", { name: "打开 外部课程" }));
     await user.click(await screen.findByRole("button", { name: "下一节" }));
     await user.click(screen.getByRole("button", { name: "读取已保存作答" }));
-    expect(await screen.findByText(/以下记录按尝试编号分页/)).toHaveTextContent("不是供体评分或独立掌握");
+    expect(await screen.findByText(/选择题按原课件在本机计分/)).toHaveTextContent("未计入复习或掌握");
+    expect(screen.getByText(/已提交：原件/)).toHaveTextContent("OpenMAIC 本地评分 2 / 2 · 与课件参考答案一致");
     expect(storage.call.mock.calls.filter(([op]) => op === "learning_provider_attempt_submit")).toHaveLength(1);
   });
 });

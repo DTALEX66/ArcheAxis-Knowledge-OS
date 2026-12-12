@@ -393,7 +393,7 @@ def test_chinese_css_attribute_selectors_keep_literal_unicode(probe):
 
 @pytest.mark.parametrize("fault", [
     None, "projection", "source", "material_text", "workspace", "step", "position_version", "attempt",
-    "event", "start_rebound", "new_attempt", "wrong_answer", "wrong_reference", "graded", "regenerate", "resubmit",
+    "event", "start_rebound", "new_attempt", "wrong_answer", "wrong_reference", "wrong_score", "missing_score", "graded", "regenerate", "resubmit",
 ])
 def test_installed_classroom_checks_fixed_learning_state_without_replaying_writes(probe, tmp_path, monkeypatch, fault):
     """Simulated evidence only. Fail if the reader can pass on the wrong records."""
@@ -487,7 +487,12 @@ def test_installed_classroom_checks_fixed_learning_state_without_replaying_write
 
     def visible(_script, args):
         assert "@data-course-attempt-id='attempt'" in args[0]
-        return "已提交：Alpha" + ("与课件参考答案不同" if restarted and fault == "wrong_reference" else "与课件参考答案一致")
+        score = "OpenMAIC 本地评分 5 / 5 · "
+        if fault == "missing_score":
+            score = ""
+        if fault == "wrong_score":
+            score = "OpenMAIC 本地评分 0 / 5 · "
+        return "已提交：Alpha" + score + ("与课件参考答案不同" if restarted and fault == "wrong_reference" else "与课件参考答案一致")
 
     monkeypatch.setattr(probe, "scene_panel", panel)
     ui = SimpleNamespace(reveal_selector=lambda _: None, click_revealed_selector=lambda selector: clicks.append((restarted, selector)))
@@ -504,6 +509,7 @@ def test_installed_classroom_checks_fixed_learning_state_without_replaying_write
     assert sum("Alpha" in label for _, label in clicks) == 1
     assert len(images) == 8 and len(set(images)) == 8
     assert j.report["quiz_answer_submitted"] and j.report["saved_position_restored"]
+    assert j.report["quiz_local_grading"] == "OPENMAIC_1_3_0_CHOICE_5_OF_5"
     assert j.report["quiz_provider_grading"] == "NOT_PERFORMED"
 
 

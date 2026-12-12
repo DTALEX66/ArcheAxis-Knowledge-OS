@@ -69,6 +69,7 @@ export default defineConfig(({ command }) => {
       this.emitFile({ type: "asset", fileName, source: readFileSync(join(frontendRoot, "node_modules", path)) });
     }
     const editorNotices = {
+      "OpenMAIC-Quiz-LICENSE.txt": "../upstream/OpenMAIC-1.3.0/LICENSE",
       "OpenMAIC-Editor-LICENSE.txt": "editor-0.0.12/LICENSE",
       "OpenMAIC-Editor-SOURCES.json": "editor-0.0.12/ORIGINALS.json",
       "OpenMAIC-Editor-Entities-LICENSE.txt": "npm/entities-6.0.1/LICENSE",

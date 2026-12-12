@@ -9616,3 +9616,19 @@ Linux Chromium 158 经测试桥接运行正式前端，调用真实 Rust Core、
 - 修正按来源是否绑定来判断作者的问题。课件、讲解记录和普通笔记都可能不关联原件。工作台、知识库与阅读页改为描述原件关系。标签信息完整且没有更多页、没有标签或活动标签筛选时，收起空标签区。可一起清除标题、标签和原件筛选。
 - Linux 生产前端通过浏览器测试桥连接实际 Rust Core，以合成材料验证五篇文档筛到一篇、零篇，清除后恢复五篇并回到搜索框。同一工作区重开核对 SRT、ODS 和历史课件。未在该次浏览器演练中使用 Windows 宿主或真实模型。
 - 主线 [#2866](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/48952790687) 的安装器 SHA-256 为 582c192f355251a49dfdc21b8517a096a1b4d6deb0821ef7efbdac6e0bc0d2d6。从该包提取的交换入口与脚本在 Linux 解释器和 Linux Core 上执行，35 个知识库交换入口及独立的 H5P 观察入口可加载。Obsidian 目录跨两次启动返回两篇 Markdown 和 PNG，字节一致。未由此认定外部软件均有插件或均能完整回导。
+
+#### 2026-12-12 · 从原件导入到复练读回
+
+- 基线为 [#328 的候选](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/32d0b3a27c0010d7c50758002f8dab6c7515f24e)。本段前端差异的 SHA-256 为 c9f82c345c14099b8a1a90d08d1be9b56ea12fd569d33ac322daafee57cf824c（git diff --binary 32d0b3a2 HEAD -- frontend）。本增量未进入 #2870。
+- Linux Chromium 运行生产前端，经桌面桥替身访问真实 Rust Core、Python 和 SQLite/CAS。各例使用独立合成库，关闭浏览器与 Core 后重开原库。字幕从导入回执直接阅读，两段同文重叠时选中并读回第 2 段 2500–4500 ms。笔记转换未完成时禁止提交关系，在阅读页按原件身份取回批次，处理后原有选择仍在。实际保存并读回第 2 版笔记指向目标第 1 版的链接、反链和原图。Obsidian 客户端启动受限，未验桌面回导。
+- DeepTutor 1.7.1 原版网页和星环使用同一 CSV 潮差题。星环导入题库后先答 A，再复练答 B，重启读回两次记录，未再次评分。学伴上移作答结果，375、680、1024、1600 px 界面无横向溢出。Joplin CLI 3.7.1 通过 RAW 导出和既有交换工具，经 Core 重启后指定返回第 3 版到空库，正文未串入第 4 版，标签、重映射链接与 PNG 字节核对通过。未据此认定全软件兼容、真实模型或独立掌握。
+
+#### 2026-12-12 · 课堂本机计分与独立恢复
+
+- [全量 #2870](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/48975691951) 20 项成功。候选 32d0b3a2 与主线合并 119a5f5e 同树，Windows 0.6.14 x64 安装器 SHA-256 为 3c64ba694a84fa05339a581fe2e9ac00bb0876034e65ffd148e908fae459933b。同工作区三次启动。SRT 经详情进入第二段，ODS 由安装态 Core 导入后从研究引文回到西区 A1。课堂用合成模型，材料升到 v2 后仍回到 v1 场景、答案和讲解 2/2，调用计数保持 7。当时只做参考比对。跨版本切换、真实模型和真人未验。
+- 后续前端差异 SHA-256 为 37fdef5ee8eb9d20ad6853f183bd7502eae2a20324cab0b5c30e8334b2fe976c（git diff --binary 119a5f5e -- frontend）。调用仓库固定的 OpenMAIC 1.3.0 gradeChoiceQuestions，按绑定课件和已保存值在本机计算选择题分数。Core 的 provider_correct 保持空，不产生掌握或复习成绩。短答、禁用或无答案不评分。安装探针另核同一条历史记录上的 5/5 和字幕直接阅读，待新版 Windows 运行。
+- Linux 生产前端经测试桥使用真实 Rust Core 与 SQLite/CAS。潮差五分题 A 后 B，原工作区两进程及独立目录维护恢复后第三进程都读回同一工作区、课件版本、原件摘要、两条提交 ID 及 0/5、5/5，未再提交答案。备份 SHA-256 为 83bb155d0bb1c2b9cb994eea960c2a8850648bfc6edb11167d418b02f512a2f3。仅含浏览位置时仍需明确确认，不再把空清单显示为未保存草稿。四档宽度无横向溢出。测试桥的会话、侧栏学习列表、课程目录、故障列表未作业务验证。
+- 独立合成库 Joplin CLI 3.7.1 同名跨本笔记经 RAW 入库、移动和修订、重启、重复导入及指定 v2 导出。JEX 在新配置读回两篇同名 Station、独立链接、标签和附件，未混入 v3。实际 Core 公开查询 tidal range 的三主两备均离线，状态重启一致，J2 在线内容未通过。
+- [主线 #2871 的原失败](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/48980050550/job/150651126922) 为 document_cloud_loop 两个 invalid_worker_response。两份采样均在导入栈中断，未收到响应或 Python 异常。5 秒是采样间隔。Linux 修改前定向 2 项通过，未复现 Windows 故障。仅改合成测试的诊断采样，加入解析器加载阶段，保留实际解析、时限、原断言与生产代码。Linux 套件 8 项通过，Windows 根因待复验。
+- 交换工具规范化。运行与安装共读 scripts/ingest/exchange_formats.json，原 36 个入口顺序、模块名及 48 个适配器与辅助文件不变。验证不收录旁文件、拒绝重复键与越界路径，核对前端帮助与知识库入口。Linux 3.12.16 在独立目录运行打包客户端。首次环境缺 Pydantic 和 backports.zstd，补齐锁定依赖后 test_packaged_knowledge_exchange、test_stage_backend_runtime_routes、test_backend_runtime_safety 共 74 项通过，Windows 长路径 1 项未执行。新清单尚未做安装复验。
+- 合成资料的 Linux 文件互通复验。Anki 26.11 用 Qt 复习并导出 APKG，经 Core 保存单卡修订、重启后导出字段，以原卡身份回送至含原牌组的独立配置，冷读确认另一张卡、排程和复习记录未改。TiddlyWiki 5.4.1 经试验用 Markdown 转换和星环文件夹导入再回送，双笔记的中文正文、标题、标签与链接保留，创建和修改时间丢失。两项均未验证插件或同步。

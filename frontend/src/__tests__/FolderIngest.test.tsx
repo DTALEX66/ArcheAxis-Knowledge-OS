@@ -88,6 +88,24 @@ describe("folder ingest", () => {
     view = render(<FolderIngest onOpenSource={bridge.open} />);
   });
 
+  it.each(["same","revision","workspace","epoch","ordinal","source"])("SIMULATED resumes only the exact reader batch and source (%s)",async difference=>{
+    const pin={batch_id:"a",workspace_id:"workspace",restore_epoch:"e",ordinal:0,source_id:"source",source_revision:"a".repeat(64)};
+    view.rerender(<FolderIngest onOpenSource={bridge.open} requestedBatch={pin}/>);
+    const member={...pin,relative_path:"pinned.md",byte_length:9,job_id:"convert",job_state:"queued",kind:"text",disposition:"pending",
+      ...(difference==="ordinal"?{ordinal:1}:difference==="revision"?{source_revision:"b".repeat(64)}:difference==="source"?{source_id:"other"}:{})};
+    bridge.call.mockResolvedValueOnce({workspace_id:difference==="workspace"?"other":"workspace",restore_epoch:difference==="epoch"?"new":"e",
+      batch_id:"a",folder_label:"册",expected_members:1,registered_members:1,complete:true,next_ordinal:null,members:[member]});
+    fireEvent.click(screen.getByRole("button",{name:"读取当前原件所在批次"}));
+    if(difference==="same"){
+      expect(await screen.findByText("pinned.md",{exact:true})).toBeVisible();
+      expect(screen.getByRole("button",{name:"开始处理本批文件"})).toBeEnabled();
+    }else{
+      expect(await screen.findByText(/批次未完整读回/)).toBeVisible();
+      expect(screen.queryByText("pinned.md")).toBeNull();
+    }
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["ingest_batch_get"]);
+  });
+
   it.each(["node_modules", ".venv", ".project-local", "build", "target", "NODE_MODULES", ".VENV", ".PROJECT-LOCAL", "BUILD", "TARGET", ".hidden-folder"])("SIMULATED refuses selected excluded root %s before any Core request", async root => {
     upload([picked(`${root}/package/index.md`)]);
     expect(await screen.findByRole("status")).toHaveTextContent("选中的根目录属于排除目录");

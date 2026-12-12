@@ -340,6 +340,9 @@ describe("new material teaching UI recovery boundaries",()=>{
     render(<DeepTutorLearningPanel document={material}/>);
     const coldHistory=await screen.findByRole("region",{name:"同题复练记录"});
     expect(coldHistory).toHaveTextContent("第 1 次作答：C，与题库参考答案不同");
+    const summary=screen.getByRole("status",{name:"本次作答结果"});
+    expect(summary).toHaveTextContent("第 2 次作答 · 选了 A、B");
+    expect(summary.compareDocumentPosition(screen.getByRole("article",{name:"题目内容"})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/与题库参考答案一致/)).toHaveTextContent("这不表示独立掌握，未自动安排复习。");
     expect(screen.getByRole("checkbox",{name:"A · 2"})).toBeChecked();
     expect(screen.getByRole("checkbox",{name:"B · 3"})).toBeChecked();
