@@ -1,8 +1,8 @@
-import { subtitleLocation, subtitleTiming } from "../presentation/subtitleLocation";
+import { savedSubtitleOutputs, subtitleLocation, subtitleTiming } from "../presentation/subtitleLocation";
 import {MaterialQuestionPanel} from "../components/MaterialQuestionPanel";
 import {DeepTutorLearningPanel} from "../components/DeepTutorLearningPanel";
 import {ConversationPanel} from "../components/ConversationPanel";
-import { useAaosConfirm } from "../design-system/AaosPrimitives";
+import { AaosButton, AaosDialog, useAaosConfirm } from "../design-system/AaosPrimitives";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
@@ -79,6 +79,35 @@ function subRipPreview(bytes: Uint8Array, ref: Ref<HTMLPreElement> | undefined, 
   return <pre ref={ref} tabIndex={alongside ? 0 : -1} aria-label={alongside ? "并排原件正文" : "原件正文"}>{text}</pre>;
 }
 
+const ReaderClassroom = lazy(() => import("../components/OpenMaicScenePanel").then(module => ({default: module.OpenMaicScenePanel})));
+
+function MaterialClassroom({ document, disabled }: { document: DocumentDto; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [leaveState, setLeaveState] = useState<"ready" | "busy" | "dirty">("ready");
+  const confirm = useAaosConfirm();
+  async function close() {
+    if (leaveState === "busy") return;
+    if (leaveState === "dirty" && !await confirm.request({
+      title: "离开有未保存内容的课堂？", description: "尚未保存的讲解位置、作答或伴学草稿可能丢失。已保存的记录仍会保留。",
+      confirmLabel: "离开课堂", cancelLabel: "继续学习", tone: "danger",
+    })) return;
+    setOpen(false);
+    setLeaveState("ready");
+  }
+  return <>
+    <AaosDialog open={open} onOpenChange={next => next ? setOpen(true) : void close()}
+      contentClassName="reader-classroom-dialog" title="此材料的课堂"
+      description={`${document.title} · 当前保存版 ${document.version}。选择课件时会核对绑定版本并读取已保存的讲解位置。`}
+      trigger={<button type="button" disabled={disabled}>此材料的课堂</button>}>
+      <AaosButton disabled={leaveState === "busy"} onClick={() => void close()}>返回阅读</AaosButton>
+      {open && <Suspense fallback={<p role="status">正在打开课堂…</p>}>
+        <ReaderClassroom readerSource={document} onLeaveState={setLeaveState}/>
+      </Suspense>}
+    </AaosDialog>
+    {confirm.dialog}
+  </>;
+}
+
 function libraryDraftEntries(drafts:Record<string,WorkingDraft> = {}) {
   // DeepTutor and the global working state protect the journal; the reader owns ordinary document drafts.
   return Object.entries(drafts).filter(([,draft])=>{
@@ -99,6 +128,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     || ["loading", "blocked", "recovery"].includes(working.status));
   const workingNow=useRef(working);workingNow.current=working;
   const savedJournalPending=useRef(new Map<string,{sent:WorkingDraft;version:number}>());
+  const librarySearch = useRef<HTMLInputElement>(null);
   const [documentSearch,setDocumentSearch] = useState("");
   const [selectedTag,setSelectedTag] = useState("");
   const [contentFilter,setContentFilter] = useState<"all"|"original"|"linked"|"collection">("all");
@@ -170,6 +200,9 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const [savingCanvasEdit, setSavingCanvasEdit] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState(false);
+  // The library and reader share one mounted host. A location notice belongs
+  // to the previous surface, while an unconfirmed write must stay visible.
+  useEffect(()=>{if(!failure)setMessage("");},[purpose]);
   const [failureReason, setFailureReason] = useState<string | null>(null);
   const [importFailure, setImportFailure] = useState<{summary:string;detail:unknown}|null>(null);
   const [importing, setImporting] = useState(false);
@@ -284,7 +317,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     if (!document && !source) return;
     onInspect?.({
       title: document?.title ?? source!.original_name,
-      source: source ? "已保存的原件" : document?.source_id ? "关联原件的文档" : "原创笔记",
+      source: source ? "已保存的原件" : document?.source_id ? "关联原件的文档" : "未关联原件",
       lifecycle: document ? "已保存，内容审核需另行确认" : "原件已保存",
       rawSha256: document ? undefined : source?.sha256,
       version: document ? String(document.version) : undefined,
@@ -464,6 +497,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
       if (epoch !== generation.current || editingEpoch !== editGeneration.current) return;
       if(focus&&active.document_id===id)setLoadedForFocus({request:focus,generation:epoch,document:active});else focus?.cancel();
       working?.session.rememberScene("03",active.document_id);
+      if (!active.source_id) setShowSource(false);
       setDocument(active); setSource(null); setOriginal(null); setBytes(null); setAnchors([]);
       setDocumentSource(null); setDocumentOriginal(null); setDocumentBytes(null);
       setOpenedDocuments(previous => previous.some(item => item.document_id === active.document_id) ? previous.map(item => item.document_id === active.document_id ? active : item) : [...previous, active]);
@@ -521,7 +555,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
       setOpenedDocuments(previous => [created,...previous.filter(row=>row.document_id!==created.document_id)]);
       if(epoch!==generation.current||editingEpoch!==editGeneration.current){setMessage("原创笔记已建立，当前编辑内容仍保留；可从已保存文档打开新笔记。");return;}
       revisionBasis.current = null;
-      setDocument(created);
+      setShowSource(false); setDocument(created);
       setSource(null); setOriginal(null); setBytes(null); setAnchors([]); setExportProof(null); setDocumentSource(null); setDocumentOriginal(null); setDocumentBytes(null);
       setEditorEpoch(value => value + 1); setMessage("原创笔记已建立。"); setFailure(false);
       publishDirtyState();
@@ -792,9 +826,12 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
       if(!pin){setMessage("字幕时间段未通过核验；未跳转。");return;}
       try{
         const params={job_id:pin.job_id};
-        const [job,transform,loss,text]=await Promise.all([
-          coreCommand("jobs_get",params),coreCommand("source_job_transform",{source_id:source.source_id,...params}),
-          coreCommand("job_output",{...params,kind:"loss_report"}),coreCommand("job_output",{...params,kind:"text"}),
+        const transform = await coreCommand<Record<string, unknown>>("source_job_transform", {source_id: source.source_id, ...params});
+        if (epoch !== generation.current || jumpId !== subtitleJump.current) return;
+        const saved = savedSubtitleOutputs(transform);
+        const [job,loss,text] = saved ? [saved.job, saved.loss, saved.text] : await Promise.all([
+          coreCommand("jobs_get", params), coreCommand("job_output", {...params, kind:"loss_report"}),
+          coreCommand("job_output", {...params, kind:"text"}),
         ]);
         const result=await subtitleLocation(source.source_id,source.source_revision,location,job,transform,loss,text);
         if(epoch!==generation.current||jumpId!==subtitleJump.current)return;
@@ -901,7 +938,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const originalPane = document ? <article className="original-derived-pane" aria-label="不可变原件">
               <header><h4>不可变原件</h4><p>{linkedOriginal ? "原件身份、版本与字节指纹已核对。" : "关联原件尚未核对或当前未提供，不以其他原件替代。"}</p></header>
               {linkedOriginal && documentBytes && documentOriginal && documentSource ? <>
-                <p>来源：{documentSource.original_name} · 文档第 {document.version} 版</p><RawReceiptButton label="关联原件身份" category="data" payload={{source_id:documentSource.source_id,source_revision:documentSource.source_revision,sha256:documentOriginal.sha256}}/>
+                <p>来源：{documentSource.original_name} · 文档第 {document.version} 版</p><RawReceiptButton iconOnly label="关联原件身份" category="data" payload={{source_id:documentSource.source_id,source_revision:documentSource.source_revision,sha256:documentOriginal.sha256}}/>
                 {isSiyuanCliArchiveEditor(document.editor_json) && /\.sy\.zip$/i.test(documentOriginal.name)
                   ? <button type="button" onClick={() => downloadBytes(documentBytes, documentOriginal.name, "application/zip")}>下载原始思源导出包</button>
                   : null}
@@ -928,7 +965,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const sourceAnchorLinks = <>
     {anchors.length===0?<p className="muted">此来源尚无引用记录。</p>:null}
             {anchors.map((anchor) => { let location: Record<string, unknown> = {}; try { location = JSON.parse(anchor.position); } catch { /* Preserve unresolved position, never invent a locator. */ }
-              return <div key={anchor.anchor_id}><button type="button" disabled={anchor.location_status === "revision_mismatch"} onClick={() => void jump({ anchor_id:anchor.anchor_id, position:anchor.position, source_id: anchor.source_id, source_revision: anchor.source_revision })}>{typeof location.page === "number" ? `第 ${location.page} 页` : isSubtitle(source?.original_name)&&subtitleTiming(location) ? `字幕 ${subtitleTiming(location)!.cue_index+1} · ${subtitleTiming(location)!.label}` : "来源引用"}{anchor.location_status === "revision_mismatch" ? " · 需重新定位" : anchor.location_status !== "located" ? " · 定位未核实" : ""}</button><RawReceiptButton label="引用来源详细信息" category="data" payload={{anchor_id:anchor.anchor_id,source_revision:anchor.source_revision,position:anchor.position,location_status:anchor.location_status}}/></div>;
+              return <div key={anchor.anchor_id}><button type="button" disabled={anchor.location_status === "revision_mismatch"} onClick={() => void jump({ anchor_id:anchor.anchor_id, position:anchor.position, source_id: anchor.source_id, source_revision: anchor.source_revision })}>{typeof location.page === "number" ? `第 ${location.page} 页` : isSubtitle(source?.original_name)&&subtitleTiming(location) ? `字幕 ${subtitleTiming(location)!.cue_index+1} · ${subtitleTiming(location)!.label}` : "来源引用"}{anchor.location_status === "revision_mismatch" ? " · 需重新定位" : anchor.location_status !== "located" ? " · 定位未核实" : ""}</button><RawReceiptButton iconOnly label="引用来源详细信息" category="data" payload={{anchor_id:anchor.anchor_id,source_revision:anchor.source_revision,position:anchor.position,location_status:anchor.location_status}}/></div>;
             })}
   </>;
   const versionControls = document ? <>{purpose === "reader" ? <div ref={versionNavigation} tabIndex={-1} data-section="versions" aria-label="文档版本导航">
@@ -941,6 +978,9 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
               <div><h5>第 {historicalDocument.version} 版 · 历史正文</h5><pre>{historicalDocument.text_projection}</pre></div>
               <div><h5>第 {document.version} 版 · 当前已保存正文</h5><pre>{document.text_projection}</pre></div>
             </div> : <ObsidianBasesReading document={historicalDocument} onOpenReference={onOpenReference}><pre>{historicalDocument.text_projection}</pre></ObsidianBasesReading>}
+            {historicalDocument.version < document.version && <DocumentBacklinks historical
+              key={`backlinks:${historicalDocument.document_id}:${historicalDocument.version}:${historicalDocument.content_sha256}`}
+              document={historicalDocument} onOpenReference={onOpenReference}/>}
             <DocumentEmbeds key={`${historicalDocument.document_id}:${historicalDocument.version}:${historicalDocument.content_sha256}`} editor={historicalDocument.editor_json} onOpenReference={onOpenReference}/>{savedCollection(historicalDocument)}{canvasPanelFor(historicalDocument)}{historicalDocument.revision_basis?<RawReceiptButton label="历史修订依据" payload={historicalDocument.revision_basis} />:<p>此版本没有记录修订依据。</p>}<PortableDocumentExchange key={historicalDocument.version} saved={historicalDocument} exportOnly/>{purpose === "reader" && historicalDocument.version < document.version ? <details><summary>恢复为新版本</summary>
               <p>恢复不会改写旧版。请先保存当前草稿，再明确执行。</p>
               <button type="button" disabled={busy||!documentLease.canWrite} onClick={() => {const version = historicalDocument.version; void singleWrite(() => restore(version));}}>从第 {historicalDocument.version} 版创建新版本</button>
@@ -961,14 +1001,22 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     if(onOpenDocument) {if(trigger)onOpenDocument(id,trigger);else onOpenDocument(id);} else void openDocument(id);
   }
   const tagInformationIncomplete=documents.some(item=>item.metadata_status!=="COMPLETE"||!Array.isArray(item.tags));
+  const hasFilters = Boolean(documentSearch || selectedTag || contentFilter !== "all");
+  const showTags = selectedTag || tagInformationIncomplete || nextDocumentCursor || documents.some(item => item.tags?.length);
+  function clearFilters() {
+    setDocumentSearch("");
+    setSelectedTag("");
+    setContentFilter("all");
+    librarySearch.current?.focus();
+  }
   const tagControls=<TagNavigation documents={documents} value={selectedTag} onChange={setSelectedTag}/>;
   const documentList = <>
     <nav ref={documentNavigation} tabIndex={-1} data-guide="saved-documents" data-section="documents" aria-label="已保存文档" className="stitch-document-list">
       <ul className="stitch-document-cards">
         {filteredDocuments.map(item => <li key={item.document_id}>
           <article className="stitch-document-card" data-context-surface="document-card">
-            <span className="stitch-document-kind" aria-hidden="true">{item.has_collection === true ? "集合" : item.source_id ? "文档" : "笔记"}</span>
-            <div className="stitch-document-card-copy"><h4>{item.title}</h4><p>{item.source_id ? "关联原件文档" : "原创笔记"}{item.source_id ? <> · {sources.find(value=>value.source_id===item.source_id)?.original_name ?? "已绑定来源"}</> : null}</p>{item.has_collection===true?<small>含保存版集合</small>:null}</div>
+            <span className="stitch-document-kind" aria-hidden="true">{item.has_collection === true ? "集合" : "文档"}</span>
+            <div className="stitch-document-card-copy"><h4>{item.title}</h4><p>{item.source_id ? "关联原件文档" : "未关联原件"}{item.source_id ? <> · {sources.find(value=>value.source_id===item.source_id)?.original_name ?? "已绑定来源"}</> : null}</p>{item.has_collection===true?<small>含保存版集合</small>:null}</div>
             <span className="stitch-document-version">v{item.version}</span>
             <button type="button" data-context-command="read" onClick={event=>selectForReading(item.document_id,event.detail===0&&event.nativeEvent.isTrusted?event.currentTarget:undefined)} aria-label={`打开文档 ${item.title}`}>打开阅读</button>
           </article>
@@ -985,22 +1033,29 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     {relationSelection?<IngestRelationsPanel key={JSON.stringify(relationSelection)} selection={relationSelection} document={document} documents={documents} dirty={dirtyDocumentIds.current.size>0||!!noteAttempt.current||!!sharedDraft} canWrite={documentLease.canWrite} write={relationWrite} onApplied={relationApplied} onPendingChange={pending=>{relationPending.current=pending;publishDirtyState();}} onOpenDocument={id=>{if(!dirty.current&&!writeInFlight.current)void openDocument(id);}} onMore={()=>void loadMoreDocuments()} hasMore={!!nextDocumentCursor}/>:null}
   </>;
   if(purpose === "library") return <section className="stitch-library-page" aria-label="知识库文档视图" data-stitch-library="library">
-    <header className="stitch-library-heading"><div><span className="stitch-library-eyebrow">知识与原件</span><h2>知识库</h2></div><div className="stitch-library-actions">{knowledgeLedger && <button type="button" aria-expanded={knowledgeLedger.expanded} onClick={knowledgeLedger.onToggle}>{knowledgeLedger.expanded ? "关闭知识账本" : "浏览知识账本"}</button>}<button type="button" onClick={onOpenImport} disabled={!onOpenImport}>导入原件</button><button className="stitch-library-primary" type="button" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</button></div></header>
+    <header className="stitch-library-heading"><h2>知识库</h2><div className="stitch-library-search"><label><span className="sr-only">筛选已加载文档标题与来源</span><input ref={librarySearch} type="search" aria-label="筛选已加载文档标题与来源" placeholder="筛选已加载的标题、来源…" value={documentSearch} onChange={event=>setDocumentSearch(event.target.value)}/></label>{listControls}</div><div className="stitch-library-actions">{knowledgeLedger && <button type="button" aria-expanded={knowledgeLedger.expanded} onClick={knowledgeLedger.onToggle}>{knowledgeLedger.expanded ? "关闭知识账本" : "浏览知识账本"}</button>}<button type="button" onClick={onOpenImport} disabled={!onOpenImport}>导入原件</button><button className="stitch-library-primary" type="button" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</button></div></header>
     {knowledgeLedger?.panel}
     {feedback}
-    <div className="stitch-library-search"><label><span className="sr-only">筛选已加载文档标题与来源</span><input type="search" aria-label="筛选已加载文档标题与来源" placeholder="筛选标题、来源…" value={documentSearch} onChange={event=>setDocumentSearch(event.target.value)}/></label>{listControls}</div>
     <div className="stitch-library-browser">
       <aside className="stitch-library-facets" aria-label="内容与视图"><h3>快速视图</h3>
         <div className="stitch-library-quick-views" role="group" aria-label="内容筛选">
           <button type="button" aria-pressed={contentFilter==="all"} onClick={()=>setContentFilter("all")}>全部内容</button>
-          <button type="button" aria-pressed={contentFilter==="original"} onClick={()=>setContentFilter("original")}>原创笔记</button>
+          <button type="button" aria-pressed={contentFilter==="original"} onClick={()=>setContentFilter("original")}>未关联原件</button>
           <button type="button" aria-pressed={contentFilter==="linked"} onClick={()=>setContentFilter("linked")}>关联原件</button>
           <button type="button" aria-pressed={contentFilter==="collection"} onClick={()=>setContentFilter("collection")}>集合文档</button>
         </div>
-        <details open className="stitch-library-tags"><summary>保存版标签</summary>{tagControls}</details>
+        {showTags ? <details open className="stitch-library-tags"><summary>保存版标签</summary>{tagControls}</details> : null}
         <details className="stitch-library-guide"><summary>集合与视图</summary><p>从集合文档进入保存版表格、列表、看板、日历和画廊；筛选覆盖已加载文档，可继续分页。</p><button type="button" onClick={()=>setContentFilter("collection")}>查看集合文档</button><button type="button" onClick={()=>onOpenCapability?.("CAP-0020")} disabled={!onOpenCapability}>查看集合能力详情</button></details>
       </aside>
-      <section className="stitch-library-results" aria-label="已保存内容列表"><header><div><h3>已保存内容</h3><p>标题与来源筛选覆盖已加载文档；可继续加载当前列表。</p></div><span className="stitch-library-loaded-count">已加载 {documents.length} 篇</span></header>{documentList}</section>
+      <section className="stitch-library-results" aria-label="已保存内容列表"><header>
+          <h3>已保存内容</h3>
+          {hasFilters ? <button type="button" onClick={clearFilters}>清除全部筛选</button> : null}
+          <span className="stitch-library-loaded-count" aria-live="polite">
+            {hasFilters ? `匹配 ${filteredDocuments.length} / ` : ""}已加载 {documents.length} 篇
+          </span>
+        </header>
+        {documentList}
+      </section>
     </div>
   </section>;
   const mediaOriginal = original?.media_type.startsWith("audio/") || original?.media_type.startsWith("video/");
@@ -1035,7 +1090,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
       {sourceAnchorLinks}
       {subtitleExcerpt}
     </section> : null;
-  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理"><h3>来源 {source.original_name}</h3>{originalTextCitation}<RawReceiptButton label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document?<>{standaloneSubtitleLinks}{sourcePreview}<button disabled={busy||canvasDraftBlocked} title={canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>整理此来源为知识候选</button>{researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
+  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理"><header className="reader-original-title"><h3>来源 {source.original_name}</h3><RawReceiptButton iconOnly label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document?listControls:null}</header>{originalTextCitation}{!document?<>{standaloneSubtitleLinks}{sourcePreview}<button disabled={busy||canvasDraftBlocked} title={canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>整理此来源为知识候选</button>{researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
   const readerBatchTools=<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>继续处理本批次，或点“读取历史批次”找回上次导入。链接只从固定原件解析；请明确选择已保存文档和目标，不会按同名猜测。</p>{folderRelations}</details>;
   const learningDocument = purpose === "reader" && document && readerLearningSnapshot?.document_id === document.document_id
     ? readerLearningSnapshot : null;
@@ -1044,19 +1099,21 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const readerPanelOpen = showReaderDetails || showVersions || learningPanelOpen || purpose === "history";
   if(purpose === "reader" || purpose === "history") return <section className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-layout={document&&!initialSourceTarget?"split":undefined} data-details-open={readerPanelOpen}>
     {feedback}
-    {!document?<header className="stitch-reader-heading"><div><span className="stitch-library-eyebrow">知识与原件</span><h2>{purpose === "history" ? "文档历史" : "阅读与编辑"}</h2></div></header>:null}
-    {!document?listControls:null}
+    {!document&&!readerSourceTools?<header className="stitch-reader-heading"><div><span className="stitch-library-eyebrow">知识与原件</span><h2>{purpose === "history" ? "文档历史" : "阅读与编辑"}</h2></div></header>:null}
+    {!document&&!readerSourceTools?listControls:null}
     {!document&&readerSourceTools?<>{readerSourceTools}<details className="reader-source-help"><summary>阅读、转换与笔记有什么区别</summary><p>先对照原文件阅读。需要提取文字时，点“整理此来源为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details></>:null}
     {document ? <>
-      <header className="stitch-reader-heading"><div><span className="stitch-library-eyebrow">{purpose === "history" ? "历史与版本" : "阅读与编辑"}</span><h2 ref={readerTitle} tabIndex={-1}>{document.title}</h2></div><p><span>{document.source_id ? "关联原件文档" : "原创笔记"}</span><span className="stitch-document-version">v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span></p></header>
-      <div className="stitch-reader-toolbar"><div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图"><button type="button" aria-pressed={!showSource&&!showVersions&&!learningPanelOpen&&purpose!=="history"} onClick={()=>{setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}>正文</button><button type="button" aria-pressed={showSource} onClick={()=>setShowSource(value=>!value)}>原件</button><button type="button" aria-pressed={showVersions||purpose==="history"} onClick={event=>{readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}>版本</button><button type="button" aria-expanded={showReaderDetails||showVersions||purpose==="history"} aria-controls={readerDetailsId} onClick={event=>{readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(value=>!value);setShowVersions(false);setShowReaderLearning(false);}}>属性与引用</button>
+      <header className="stitch-reader-heading"><div><span className="stitch-library-eyebrow">{purpose === "history" ? "历史与版本" : "阅读与编辑"}</span><h2 ref={readerTitle} tabIndex={-1}>{document.title}</h2></div><p><span>{document.source_id ? "关联原件文档" : "未关联原件"}</span><span className="stitch-document-version">v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span></p></header>
+      <div className="stitch-reader-toolbar"><div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图"><button type="button" aria-pressed={!showSource&&!showVersions&&!learningPanelOpen&&purpose!=="history"} onClick={()=>{setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}>正文</button><button type="button" aria-pressed={showSource && !!document.source_id} disabled={!document.source_id} title={!document.source_id?"此笔记没有关联原件":undefined} onClick={()=>setShowSource(value=>!value)}>原件</button><button type="button" aria-pressed={showVersions||purpose==="history"} onClick={event=>{readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}>版本</button><button type="button" aria-expanded={showReaderDetails||showVersions||purpose==="history"} aria-controls={readerDetailsId} onClick={event=>{readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(value=>!value);setShowVersions(false);setShowReaderLearning(false);}}>属性与引用</button>
         {purpose === "reader" ? <button type="button" aria-expanded={learningPanelOpen} aria-controls={readerDetailsId} onClick={event=>{
           readerPanelTrigger.current=event.currentTarget;
           if (!learningDocument) setReaderLearningSnapshot(document);
           setShowReaderLearning(!learningPanelOpen);
           setShowReaderDetails(false);setShowVersions(false);
-        }}>围绕此材料学习与练习</button> : null}</div>{listControls}</div>
-      <div className="stitch-reader-workspace"><div className="stitch-reader-spread" role="region" aria-label="正文与原件滚动区" tabIndex={0} data-original-open={showSource}>
+        }}>围绕此材料学习与练习</button> : null}
+        {purpose === "reader" && <MaterialClassroom key={document.document_id} document={document} disabled={busy || Boolean(canvasEditBlocked)}/>}
+      </div>{listControls}</div>
+      <div className="stitch-reader-workspace"><div className="stitch-reader-spread" role="region" aria-label="正文与原件滚动区" tabIndex={0} data-original-open={showSource && !!document.source_id}>
         <article className="stitch-reader-document" aria-label="文档正文与编辑">{purpose==="history"?<header><h3>当前保存正文</h3><small>只读显示；历史版本从版本工具单独读取。</small></header>:null}
           <ObsidianBasesReading document={document} editable={purpose!=="history" && documentLease.canWrite} onOpenReference={onOpenReference}>
             {purpose!=="history" ? documentEditor : <pre className="stitch-history-text">{document.text_projection}</pre>}
@@ -1064,7 +1121,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
           <DocumentEmbeds key={`${document.document_id}:${document.version}:${document.content_sha256}`} editor={document.editor_json} onOpenReference={onOpenReference}/>{savedCollection(document)}{savedCanvas}
 
         </article>
-        {showSource ? <section className="stitch-reader-original" aria-label="关联原件阅读">{document.source_id ? originalPane : <p>此原创笔记没有绑定来源原件。</p>}</section> : null}
+        {showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
         {readerSourceTools?<details className="reader-source-tools" open={Boolean(initialSourceTarget)||undefined}><summary>整理关联来源</summary>{readerSourceTools}</details>:null}
       </div>
 <aside id={readerDetailsId} className="stitch-reader-details" aria-label="内容详情" hidden={!readerPanelOpen} tabIndex={0} onKeyDown={event=>{
@@ -1090,7 +1147,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
               publishDirtyState();
             }}/>
         </div> : null}
-        <div hidden={learningPanelOpen}><h3>内容详情</h3><dl><div><dt>内容身份</dt><dd>{document.source_id ? "关联原件文档" : "原创笔记"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "原件身份、版本与字节已核对" : "已绑定；原件读取尚未核对" : "未绑定；保存不要求来源"}</dd></div></dl>
+        <div hidden={learningPanelOpen}><h3>内容详情</h3><dl><div><dt>内容身份</dt><dd>{document.source_id ? "关联原件文档" : "未关联原件"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "原件身份、版本与字节已核对" : "已绑定；原件读取尚未核对" : "未绑定；保存不要求来源"}</dd></div></dl>
         <SavedDocumentMetadata document={document} onTag={setSelectedTag}/>
         <details className="reader-backlinks"><summary>反向链接（谁引用了本页）</summary><DocumentBacklinks key={`backlinks:${document.document_id}:${document.version}:${document.content_sha256}`} document={document} onOpenReference={onOpenReference}/></details>
         {selectedTag?<section aria-label="标签关联文档"><h4>含此标签的文档</h4>{tagControls}{filteredDocuments.map(item=><button key={item.document_id} type="button" onClick={()=>selectForReading(item.document_id)}>{item.title} · v{item.version}</button>)}{nextDocumentCursor?<button type="button" disabled={loadingDocuments} onClick={()=>void loadMoreDocuments()}>加载更多文档</button>:null}</section>:null}
@@ -1154,7 +1211,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     {noteUncertain?<div aria-label="待确认的笔记创建"><p>笔记创建结果尚未确认，原请求保留。</p><button disabled={busy} onClick={()=>void singleWrite(createOriginal)}>重试同一次笔记创建</button><button disabled={busy} onClick={()=>void singleWrite(()=>createOriginal(true))}>检查笔记创建结果</button></div>:null}
     <nav ref={documentNavigation} tabIndex={-1} data-section="documents" aria-label="已保存文档">{documents.map(item => <button type="button" key={item.document_id} onClick={() => void openDocument(item.document_id)}>{item.title} · 文档</button>)}</nav>
     {nextDocumentCursor ? <button type="button" disabled={loadingDocuments} onClick={() => void loadMoreDocuments()}>{loadingDocuments ? "正在加载文档…" : "加载更多文档"}</button> : null}
-    {!source && navigation?.section === "anchors" ? <section ref={anchorNavigation} tabIndex={-1} data-section="anchors" aria-label="来源版本证据"><p>请先选择实际来源原件；原创笔记可以没有来源锚点。</p></section> : null}
+    {!source && navigation?.section === "anchors" ? <section ref={anchorNavigation} tabIndex={-1} data-section="anchors" aria-label="来源版本证据"><p>请先选择实际来源原件；未关联原件的文档可以没有来源锚点。</p></section> : null}
     {!document && navigation?.section === "versions" ? <div ref={versionNavigation} tabIndex={-1} data-section="versions" aria-label="文档版本导航"><p>请先选择已保存文档，再查看它的历史版本。</p></div> : null}
         {document ? <>
           {document.source_id ? <section className="original-derived-split" aria-label="原件与派生文档并排阅读" style={{"--derived-focus":1} as CSSProperties}>

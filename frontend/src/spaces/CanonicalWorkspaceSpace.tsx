@@ -54,7 +54,6 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
   return <section className="stitch-workbench" aria-label="今日工作台内容">
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
       <div className="stitch-workbench-topic">
-        <p className="stitch-workbench-eyebrow">工作台 · 本地文档与学习</p>
         <h2>{empty ? "从第一份资料开始" : "今日工作台"}</h2>
         <p>{empty ? "导入资料，或先记下一个想法。" : "继续阅读已保存文档，处理已到期的复习。"}</p>
         <div className="stitch-workbench-actions" aria-label="工作台快捷操作">
@@ -65,7 +64,6 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         </div>
       </div>
       <div className="stitch-workbench-local" aria-label="本地工作区">
-        <AaosIcon name="Knowledge" size={34}/>
         <span><AaosIcon name="Lock" size={14}/>内容保存在本地</span>
       </div>
     </header>
@@ -86,7 +84,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         <div className="stitch-workbench-card-content">
           {documents.length ? <ul className="stitch-workbench-objects">{documents.slice(0, 8).map(document => <li key={document.document_id}>
             <button type="button" disabled={!onOpenDocument} onClick={() => onOpenDocument?.(document.document_id)}><span>{document.title} · 第 {document.version} 版</span><AaosIcon name="Source" size={15}/></button>
-            <small>{document.source_id ? "关联来源原件" : "原创文档 · 未绑定来源"}</small>
+            <small>{document.source_id ? "关联来源原件" : "未关联原件"}</small>
           </li>)}</ul> : <p className="stitch-workbench-empty">还没有已保存文档，可从新建笔记开始。</p>}
         </div>
         <footer>本次读取 {documents.length} 个文档{documents.length > 8 ? " · 先显示 8 个" : ""}</footer>

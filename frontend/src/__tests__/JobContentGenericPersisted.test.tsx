@@ -21,6 +21,29 @@ function fixture(change:{state?:Record<string,unknown>;saved?:Record<string,unkn
 const view=(name="report.xlsx")=>render(<JobContent sourceId="source" sourceRevision={revision} name={name} readOnly/>);
 describe("SIMULATED generic persisted source-and-attempt binding",()=>{
  beforeEach(()=>{bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);});
+ it.each(["valid","wrong-attempt","wrong-digest","missing"])("shows only verified saved subtitle text without runtime calls: %s", async mode=>{
+  const text=outputReceipt("text",mode==="wrong-digest"?"changed":"旧版本😀原产物");
+  const job=mode==="wrong-attempt"?{...state,attempt:1}:state;
+  const subtitle_readback=mode==="missing"?null:{job,text_metadata:text.metadata,loss_report:outputReceipt("loss_report","{}")};
+  fixture({listed:{kind:"subtitles"},saved:{subtitle_readback}});
+  view("orbit.srt");
+  if(mode==="valid"){
+   await screen.findByText(/已读回保存的字幕正文/);
+   expect(screen.getByLabelText("Core 提取正文")).toHaveTextContent("旧版本😀原产物");
+  }else{
+   await screen.findByText(/持久化结果读回未完成/);
+   expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
+  }
+  expect(events()).not.toContain("jobs_get");
+  expect(events().some(op=>["job_output","job_enqueue","job_execute","anchor_create"].includes(op))).toBe(false);
+  expect(screen.queryByRole("region",{name:"派生结果下载"})).toBeNull();
+ });
+ it("keeps normal subtitle downloads when a runtime is available",async()=>{
+  fixture({listed:{kind:"subtitles"}});view("orbit.vtt");
+  await screen.findByRole("button",{name:"下载派生结构.json"});
+  expect(events().filter(op=>op==="source_job_transform")).toHaveLength(1);
+  expect(events().filter(op=>op==="job_output")).toHaveLength(3);
+ });
  it("reopens valid office without executing and enables only verified saved downloads",async()=>{
   fixture();view();expect(await screen.findByLabelText("Core 提取正文")).toHaveTextContent("旧版本😀原产物");expect(screen.getByRole("button",{name:"下载派生正文.txt"})).toBeInTheDocument();expect(bridge.call.mock.calls.some(([op])=>["job_enqueue","job_execute"].includes(op))).toBe(false);
  });

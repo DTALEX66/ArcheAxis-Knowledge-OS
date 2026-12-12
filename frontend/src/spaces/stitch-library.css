@@ -167,3 +167,39 @@
 .reader-study-pane > header h3 { margin: 0; }
 .reader-study-pane .imported-course-panel { border: 0; padding-inline: 0; min-width: 0; }
 .reader-study-version-notice { margin-block: 0.5rem; padding: 0.5rem; border: 1px solid var(--ax-border-strong); }
+
+/* Search and actions share a single row. Only the selected scope draws attention. */
+.stitch-library-page .stitch-library-heading {
+  padding:0 0 14px; border:0; border-bottom:1px solid var(--ax-border); border-radius:0; background:transparent;
+}
+.stitch-library-heading .stitch-library-search { flex:1 1 270px; align-items:center; }
+.stitch-library-search > label { flex-basis:170px; }
+.stitch-library-browser { grid-template-columns:minmax(154px,18%) minmax(0,1fr); gap:20px; }
+.stitch-library-browser :is(.stitch-library-facets,.stitch-library-results) {
+  padding:4px 0; border:0; background:transparent; border-radius:0;
+}
+.stitch-library-browser .stitch-library-facets { padding-right:14px; border-right:1px solid var(--ax-border); }
+.stitch-library-browser .stitch-document-cards { gap:0; }
+.stitch-library-browser .stitch-document-card {
+  background:transparent; padding:12px 0; border:0; border-bottom:1px solid var(--ax-border); border-radius:0;
+}
+.stitch-library-browser .stitch-document-kind { background:var(--ax-accent-soft); border:0; }
+.stitch-reader-page .stitch-reader-source-tools { border:0; background:transparent; padding:0; }
+.reader-original-title {
+  display:flex; gap:6px; align-items:center; flex-wrap:wrap;
+  padding-bottom:10px; margin-bottom:14px; border-bottom:1px solid var(--ax-border);
+}
+.reader-original-title h3 { min-width:0; font-size:1.1rem; overflow-wrap:anywhere; }
+.reader-original-title .library-list-controls { margin-left:auto; }
+.stitch-reader-source-tools > pre { margin:16px 0; padding:12px 0; border-block:1px solid var(--ax-border); }
+.stitch-reader-source-tools > button { margin-right:6px; }
+.stitch-reader-source-tools [aria-label="已定位字幕段"] {
+  margin-top:8px; padding:10px 14px; border-left:3px solid var(--ax-accent); background:var(--ax-accent-soft);
+}
+.stitch-reader-source-tools [aria-label="已定位字幕段"] pre { font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; }
+@container content (max-width: 680px) {
+  .stitch-library-browser { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .stitch-library-browser .stitch-library-facets { border-right:0; padding-right:0; }
+  .stitch-library-quick-views { display:flex; flex-wrap:wrap; }
+  .stitch-library-quick-views button { width:auto; }
+}

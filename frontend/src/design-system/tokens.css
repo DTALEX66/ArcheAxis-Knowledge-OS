@@ -2302,3 +2302,13 @@ tr:hover {
   font-weight: 400;
   margin-top: 1px;
 }
+
+/* Informational receipts are secondary. Errors and explicit actions keep their text. */
+html[data-aaos-theme] button.raw-receipt[data-icon-only] {
+  display:inline-grid; place-items:center; width:32px; min-width:32px; height:32px;
+  padding:0; vertical-align:middle; align-self:center; justify-self:start;
+  border:1px solid transparent; border-radius:6px; background:transparent; color:var(--ax-fg-secondary);
+}
+html[data-aaos-theme] button.raw-receipt[data-icon-only]:is(:hover,:focus-visible) {
+  color:var(--ax-fg); background:var(--ax-hover); border-color:var(--ax-border-strong);
+}

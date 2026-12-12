@@ -198,3 +198,32 @@ def test_ordinary_native_links_do_not_change_the_replay_index(tmp_path):
                for row in index["records"])
     raw_page = writes[result["documents"]["Page"]["document_id"]]["editor_json"]["content"]
     assert raw_page[1]["attrs"]["logseq_db"]["native"][":block/link"] == [":block/uuid", TOP]
+
+
+def test_named_page_and_block_uuid_links_get_a_separate_replayable_index(tmp_path):
+    incoming = tmp_path / "ordinary.edn"
+    incoming.write_bytes(SOURCE.replace(
+        b'{:block/title "Nested"}',
+        f'{{:block/title "See [[{PAGE}]] and [[{TOP}]] again [[{TOP}]] or [[{ABSENT}]]"}}'.encode(),
+    ).replace(b'"Unbound"', f'"Example `[[{TOP}]]`"'.encode()))
+    sha = exchange.digest(incoming.read_bytes())
+    legacy_id = "logseq-db-build-v1-" + exchange.digest(exchange.encoded([sha, sha, "index", ""]))
+    writes = {legacy_id: {"unchanged": True}}
+
+    def call(method, route, body=None):
+        assert method == "POST"
+        if route.endswith("/imports"):
+            return {"source_id": "fixture-source", "sha256": sha}
+        request = body["create_request_id"]
+        result = {**body, "document_id": request, "version": 1, "content_sha256": "snapshot"}
+        assert writes.setdefault(request, result) == result
+        return result
+
+    result = exchange.import_graph(call, incoming)
+    assert exchange.import_graph(call, incoming) == result
+    assert len(writes) == 3 and writes[legacy_id] == {"unchanged": True}
+    index = writes[result["index"]["document_id"]]["editor_json"]["attrs"]["archeaxis_collection"]
+    assert any(prop["property_id"] == "native-links" for prop in index["properties"])
+    page = {"kind": "document", "document_id": result["documents"]["Page"]["document_id"], "version": 1}
+    assert index["records"][1]["values"]["native-links"] == [page, {**page, "block_id": TOP}]
+    assert "native-links" not in index["records"][3]["values"]

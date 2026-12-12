@@ -187,3 +187,38 @@ it("focuses an evidence card without selecting comparison or materializing and c
  view.rerender(<PublicResearchPanel snapshot={read([hit("new")])} onKeepNote={keep} onMaterialize={materialize}/>);
  expect(screen.getByRole("button",{name:"聚焦结果 1"})).toHaveAttribute("aria-pressed","false");
 });
+
+it("distinguishes total offline failure, including both fallbacks, from a partial or empty search",()=>{
+ const response=read([]);if(response.status!=="read")throw Error("fixture");
+ response.channels=[
+  {family:"encyclopedia",provider:"wikipedia",status:"offline"},
+  {family:"community",provider:"stackexchange",status:"offline"},
+  {family:"research",provider:"openalex",status:"offline"},
+  {family:"encyclopedia",provider:"dbpedia",status:"offline"},
+  {family:"research",provider:"crossref",status:"offline"},
+ ];
+ const search=vi.fn(),restore=vi.fn();
+ render(<PublicResearchPanel snapshot={response} requestId="offline" onRead={restore} onSearch={search} onKeepNote={()=>true}/>);query();
+ expect(screen.getByText("全部来源离线")).toBeInTheDocument();
+ expect(screen.getByRole("alert")).toHaveTextContent("没有取得检索结果");
+ expect(screen.getByRole("alert")).toHaveTextContent("无法判断是否有匹配资料");
+ expect(screen.queryByText(/已返回 · 待核验|部分来源尚未完成|本次所选来源均完成/)).toBeNull();
+ expect(within(screen.getByRole("list",{name:"本次来源状态"})).getAllByRole("listitem")).toHaveLength(5);
+ fireEvent.click(screen.getByRole("button",{name:"回读本次公开请求"}));
+ expect(restore).toHaveBeenCalledOnce();expect(search).not.toHaveBeenCalled();
+});
+
+it("reports service failures and provider retry instructions separately from offline access",()=>{
+ const response=read([]);if(response.status!=="read")throw Error("fixture");
+ response.channels=[
+  {family:"encyclopedia",status:"failed",error_code:"http_403"},
+  {family:"community",status:"limited",error_code:"http_429",retry_after_seconds:37},
+  {family:"research",status:"failed",error_code:"invalid_response"},
+ ];
+ render(<PublicResearchPanel snapshot={response} onKeepNote={()=>true}/>);query();
+ const statuses=within(screen.getByRole("list",{name:"本次来源状态"}));
+ expect(statuses.getByText(/HTTP 403/)).toBeInTheDocument();
+ expect(statuses.getByText(/HTTP 429/)).toHaveTextContent("当时要求等待 37 秒");
+ expect(statuses.getByText(/响应格式无法验证/)).toBeInTheDocument();
+ expect(screen.queryByText(/全部来源离线|本机代理/)).toBeNull();
+});

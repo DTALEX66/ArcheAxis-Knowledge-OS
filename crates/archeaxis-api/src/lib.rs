@@ -72,16 +72,23 @@ pub fn router(state: Store) -> Router {
     projections(state, true)
 }
 
+// Only the worker-less router needs saved subtitle evidence on its projection.
+// Never infer runtime availability from a client-supplied request flag.
+#[derive(Clone)]
+struct ProjectionOnly;
+
 /// Legacy manual receipts are only retained for in-process compatibility tests.
 pub fn projections(state: Store, manual_receipts: bool) -> Router {
-    projections_base(state.clone(), manual_receipts).merge(
-        Router::new()
-            .route(
-                "/api/v1/documents/:document_id/checks/execute",
-                post(documents::execute_check),
-            )
-            .with_state(state),
-    )
+    projections_base(state.clone(), manual_receipts)
+        .layer(axum::Extension(ProjectionOnly))
+        .merge(
+            Router::new()
+                .route(
+                    "/api/v1/documents/:document_id/checks/execute",
+                    post(documents::execute_check),
+                )
+                .with_state(state),
+        )
 }
 pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
     let external_context_routes = Router::new()
@@ -1933,10 +1940,63 @@ async fn create_anchor(
     .await
 }
 
+/// Keep execution routes absent when no worker is configured. Return only the
+/// bounded receipts required to revalidate a saved cue against this exact text.
+fn saved_subtitle_readback(
+    conn: &Connection,
+    source: &str,
+    revision: &str,
+    job: &str,
+    text: &str,
+) -> Option<serde_json::Value> {
+    use serde_json::{Value, json};
+    use sha2::{Digest, Sha256};
+
+    // The bridge allows 24 MiB including JSON escaping. Do not duplicate text
+    // or attach a receipt that could push a large existing response over budget.
+    if text.len() > 2 * 1024 * 1024 {
+        return None;
+    }
+    let (attempt, state, request, text_meta, loss_meta, loss): (i64, String, String, String, String, String) = conn
+        .query_row(
+            "SELECT a.attempt, a.state, a.request_id, t.metadata_json, l.metadata_json, l.content
+             FROM job_attempts a
+             JOIN job_outputs t ON t.job_id=a.job_id AND t.attempt=a.attempt AND t.kind='text'
+             JOIN job_outputs l ON l.job_id=a.job_id AND l.attempt=a.attempt AND l.kind='loss_report'
+             WHERE a.job_id=?1 AND a.state='succeeded'
+             AND a.attempt=(SELECT MAX(attempt) FROM job_attempts WHERE job_id=a.job_id)
+             AND json_extract(a.request_json,'$.job_id')=a.job_id
+             AND json_extract(a.request_json,'$.attempt')=a.attempt
+             AND json_extract(a.request_json,'$.capability')='subtitles.structure'
+             AND json_extract(a.request_json,'$.inputs[0].sha256')=?2
+             AND length(CAST(a.request_id AS BLOB)) BETWEEN 1 AND 256
+             AND t.content=?3 AND length(CAST(l.content AS BLOB))<=1048576
+             AND length(CAST(t.metadata_json AS BLOB))<=4096
+             AND length(CAST(l.metadata_json AS BLOB))<=4096",
+            rusqlite::params![job, revision, text],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )
+        .ok()?;
+    let metadata = |raw: &str, body: &str, kind: &str| {
+        let meta: Value = serde_json::from_str(raw).ok()?;
+        let sha = format!("{:x}", Sha256::digest(body.as_bytes()));
+        (meta["kind"] == kind && meta["sha256"] == sha && meta["byte_length"] == body.len())
+            .then(|| json!({"kind":kind, "sha256":sha, "byte_length":body.len()}))
+    };
+    Some(json!({
+        "job":{"job_id":job,"input_ref":source,"state":state,"attempt":attempt,"request_id":request},
+        "text_metadata":metadata(&text_meta, text, "text")?,
+        "loss_report":{"metadata":metadata(&loss_meta, &loss, "loss_report")?, "content":loss},
+    }))
+}
+
 async fn source_job_transform(
     State(state): State<AppState>,
     Path((source_id, job_id)): Path<(String, String)>,
+    offline: Option<axum::Extension<ProjectionOnly>>,
+    headers: HeaderMap,
 ) -> impl IntoResponse {
+    let include_receipt = offline.is_some() && request_actor(&headers) == Ok("human");
     with_store(state, move |conn| {
         // Every extraction route stores its projection in `transforms.text` - the PDF
         // worker's extracted text, the OCR reading, a subtitle's cue text, an archive's
@@ -1945,28 +2005,32 @@ async fn source_job_transform(
         // HTML, canvas, subtitle, archive, media or ASR job that had a perfectly readable
         // projection; nothing asserted that refusal, which is how a text-only filter
         // survived under a route the contract lists as source-bound transform readback.
-        let projection: rusqlite::Result<Option<(i64, String, String)>> = conn
+        let projection: rusqlite::Result<Option<(i64, String, String, String)>> = conn
             .query_row(
-                "SELECT t.transform_id, s.sha256, t.text
+                "SELECT t.transform_id, s.sha256, t.text, j.kind
              FROM jobs j JOIN sources s ON s.source_id=j.input_ref
              JOIN transforms t ON t.transform_id=j.transform_id AND t.source_id=s.source_id
              WHERE j.job_id=?1 AND j.input_ref=?2 AND j.state='succeeded'",
                 rusqlite::params![job_id, source_id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional();
         match projection {
-            Ok(Some((transform_id, raw_sha256, content))) => (
-                StatusCode::OK,
-                Json(serde_json::json!({
+            Ok(Some((transform_id, raw_sha256, content, kind))) => {
+                let mut body = serde_json::json!({
                     "source_id": source_id,
                     "job_id": job_id,
                     "transform_id": transform_id,
                     "raw_sha256": raw_sha256,
                     "content": content,
-                })),
-            )
-                .into_response(),
+                });
+                if include_receipt && kind == "subtitles" {
+                    body["subtitle_readback"] =
+                        saved_subtitle_readback(conn, &source_id, &raw_sha256, &job_id, &content)
+                            .unwrap_or(serde_json::Value::Null);
+                }
+                Json(body).into_response()
+            }
             Ok(None) => (
                 StatusCode::NOT_FOUND,
                 "succeeded source-bound transform not found",

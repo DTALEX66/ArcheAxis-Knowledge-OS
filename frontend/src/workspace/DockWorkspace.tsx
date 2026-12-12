@@ -4,6 +4,7 @@ import { DockviewReact,DockviewDefaultTab,themeDark,type IDockviewPanelProps,typ
 import "dockview-react/dist/styles/dockview.css";
 import "./dock-workspace.css";
 import { SpaceView } from "../spaces/SpaceView";
+import { AaosIcon } from "../components/AaosIcon";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import { StitchResearchOutlet } from "../components/StitchWorkspaceChrome";
@@ -19,7 +20,7 @@ import { captureLayout,restoreLayout,layoutFitsSurface,tabbedLayout } from "./do
 type ViewProps=ComponentProps<typeof SpaceView>;
 const layoutPresetLabels:Record<keyof typeof layoutPresets,string>={default:"默认",reading:"阅读",research:"研究",learning:"学习"};
 export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId">&{panelId:string};
-type Props=ViewProps&{activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean};
+type Props=ViewProps&{toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean};
 function AccessibleDockTab(props:IDockviewPanelHeaderProps){
  const middleDown=useRef(false);
  // 标签内部只保留标签内容；关闭操作放在 tablist 的同级区域。
@@ -32,7 +33,7 @@ function DockGroupActions({activePanel}:IDockviewHeaderActionsProps){
   activePanel?.api.close();
   queueMicrotask(()=>{if(document.activeElement===document.body||!document.activeElement?.isConnected){
    const tabs=[...workspace?.querySelectorAll<HTMLElement>('[role="tab"][aria-selected="true"]')??[]];
-   (tabs.find(tab=>tab.getClientRects().length>0)??workspace?.querySelector<HTMLElement>(".dock-layout-options summary"))?.focus();
+   (tabs.find(tab=>tab.getClientRects().length>0)??workspace?.querySelector<HTMLElement>(".dock-layout-options summary")??workspace?.closest(".fusion-workspace")?.querySelector<HTMLElement>(".fusion-view-tools .dock-layout-options summary"))?.focus();
   }});
  }}>×</button>;
 }
@@ -42,7 +43,7 @@ export function DockWorkspace(props:Props){
 }
 function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const researchOutlet=useContext(StitchResearchOutlet);
- const {workspaceId,epoch,activePanelId,navigationRevision=0,onActivateView,...view}=props;
+ const {workspaceId,epoch,toolsHost,activePanelId,navigationRevision=0,onActivateView,...view}=props;
  const page=view.uiPageId??defaultUiPage(view.spaceId),id=activePanelId??businessPanelId(view.selectedCapabilityId?"17":page);
  const registry=useMemo(()=>new PanelRegistry(workspaceId,epoch),[workspaceId,epoch]);
  const documentSessions=useMemo(()=>new DocumentBusinessSessions(workspaceId,epoch),[workspaceId,epoch]);
@@ -171,9 +172,9 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  // Navigation already exposes these singleton pages. Keep tabs for every real
  // multi-group, floating or object view; compacting never closes a business host.
  const compactReader=page==="03"&&api.current?.groups.length===1&&api.current.groups[0].api.location.type==="grid"&&api.current.panels.every(panel=>panel.id==="01"||panel.id==="03");
- return <section className="dock-workspace" aria-label="自由布局工作区" data-layout-version={version} data-panel-count={api.current?.panels.length??1} data-compact-reader={compactReader||undefined} data-responsive-tabs={compactFallback||undefined}>
-  <details className="dock-open-views"><summary>已打开视图（{api.current?.panels.length??1}）</summary><div className="dock-open-view-list"><label>查找已打开视图<input type="search" value={viewQuery} onChange={event=>setViewQuery(event.target.value)}/></label>{api.current?.panels.filter(panel=>titleFor(panel.id).toLocaleLowerCase().includes(viewQuery.toLocaleLowerCase())).map(panel=><button type="button" key={panel.id} aria-current={panel.api.isActive?"page":undefined} title={titleFor(panel.id)} onClick={()=>{panel.api.setActive();synchronize();}}>{titleFor(panel.id)}</button>)}</div></details>
-  <details className="dock-layout-options"><summary>布局与面板</summary><div className="dock-toolbar" role="toolbar" aria-label="布局操作">
+ const controls=<>
+  <details className="dock-open-views"><summary title="已打开视图">{toolsHost && <AaosIcon name="Canvas" size={17}/>}<span>已打开视图（{api.current?.panels.length??1}）</span></summary><div className="dock-open-view-list"><label>查找已打开视图<input type="search" value={viewQuery} onChange={event=>setViewQuery(event.target.value)}/></label>{api.current?.panels.filter(panel=>titleFor(panel.id).toLocaleLowerCase().includes(viewQuery.toLocaleLowerCase())).map(panel=><button type="button" key={panel.id} aria-current={panel.api.isActive?"page":undefined} title={titleFor(panel.id)} onClick={()=>{panel.api.setActive();synchronize();}}>{titleFor(panel.id)}</button>)}</div></details>
+  <details className="dock-layout-options"><summary title="布局与面板">{toolsHost ? <><AaosIcon name="Workspace" size={17}/><span>布局与面板</span></> : "布局与面板"}</summary><div className="dock-layout-body"><div className="dock-toolbar" role="toolbar" aria-label="布局操作">
    <button onClick={()=>split("right")} disabled={locked}>左右分栏</button><button onClick={()=>split("below")} disabled={locked}>上下分栏</button>
    <button disabled={locked||!(view.initialDocumentId??working?.state.active_document)} onClick={()=>action(()=>open(documentPanelId(view.initialDocumentId??working!.state.active_document!),"right"))}>并排打开当前文档</button>
    <button onClick={()=>{const panel=active();if(panel)api.current?.removePanel(panel);}}>关闭当前视图</button>
@@ -190,7 +191,30 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
    <button onClick={()=>action(async()=>{await controller.read();setNotice("已读取已保存的布局；当前视图保留。请确认是否应用。");})}>读取已保存布局</button>
    <button disabled={locked} onClick={()=>action(()=>{if(controller.snapshot){apply(controller.snapshot.layout);setNotice("已应用保存的布局；草稿和任务保留。");}})}>应用已保存布局</button>
    <button disabled={locked} onClick={()=>action(async()=>{const recovered=await controller.recover(Math.max(320,window.innerWidth),Math.max(240,window.innerHeight));apply(recovered.layout);})}>确认布局恢复</button>
-  </div>{locked?<p className="muted">布局已锁定；解锁后可调整面板。</p>:!(view.initialDocumentId??working?.state.active_document)?<p className="muted">并排打开需要先打开一份文档。</p>:null}<p role="status">{userErrorMessage(controller.status)} · 关闭面板仅关闭视图；草稿与已提交任务保留。</p></details>
+  </div>{locked?<p className="muted">布局已锁定；解锁后可调整面板。</p>:!(view.initialDocumentId??working?.state.active_document)?<p className="muted">并排打开需要先打开一份文档。</p>:null}<p role="status">{userErrorMessage(controller.status)} · 关闭面板仅关闭视图；草稿与已提交任务保留。</p></div></details>
+ </>;
+ useEffect(()=>{
+  if(!toolsHost)return;
+  const dismiss=(event:Event)=>{
+   for(const panel of toolsHost.querySelectorAll<HTMLDetailsElement>("details[open]")){
+    if(event instanceof KeyboardEvent){
+     if(event.key!=="Escape"||!panel.contains(event.target as Node))continue;
+     panel.querySelector("summary")?.focus();
+    }else if(panel.contains(event.target as Node))continue;
+    panel.open=false;
+   }
+  };
+  document.addEventListener("pointerdown",dismiss,true);
+  document.addEventListener("focusin",dismiss,true);
+  toolsHost.addEventListener("keydown",dismiss);
+  return ()=>{
+   document.removeEventListener("pointerdown",dismiss,true);
+   document.removeEventListener("focusin",dismiss,true);
+   toolsHost.removeEventListener("keydown",dismiss);
+  };
+ },[toolsHost]);
+ return <section className="dock-workspace" aria-label="自由布局工作区" data-layout-version={version} data-panel-count={api.current?.panels.length??1} data-compact-reader={compactReader||undefined} data-responsive-tabs={compactFallback||undefined}>
+  {toolsHost?createPortal(controls,toolsHost):controls}
   {notice?<p role="alert">{notice}</p>:null}
   {notice&&notice===layoutError?.message?<RawReceiptButton label="布局错误详情" visibleLabel="查看布局诊断" category="data" payload={{error:layoutError.detail}}/>:null}
   {compactFallback?<p role="status">当前面板空间不足，已改为标签视图；空间足够时恢复分栏，已保存布局与草稿保留。</p>:null}

@@ -42,3 +42,7 @@
 .exchange-card .exchange-choose-file input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
 .exchange-choose-file:focus-within { outline:2px solid var(--ax-focus-ring); outline-offset:3px; }
 .exchange-card .exchange-choose-file[data-disabled="true"] { opacity:.55; cursor:default; }
+.knowledge-file-help { min-width:0; font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
+.knowledge-file-help summary { cursor:pointer; }
+.knowledge-file-help label { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ax-space-2); margin-block:var(--ax-space-2); }
+.knowledge-file-help code { display:block; overflow-wrap:anywhere; color:var(--ax-fg); user-select:all; }

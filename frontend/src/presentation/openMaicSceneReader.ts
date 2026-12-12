@@ -38,7 +38,7 @@ export type SavedStaticSlide = { canvas: ImportedTextSlide; elements: (ImportedT
 export type SavedScene = { document: DocumentDto; title: string; order: number; source: Snapshot; sourceStatus: "current" | "historical" | "unavailable";
   slide?: ImportedTextSlide; questions: ImportedQuestion[]; steps: SceneStep[]; limitations: string[]; fallback?: string;
   staticSlide?: SavedStaticSlide; slider?: SavedSlider; reviewedSliderHtml?: string; diagram?: SavedDiagram; diagramSteps?: DiagramStep[]; project?: SavedProject };
-const snapshot = (d: DocumentDto): Snapshot => ({ document_id: d.document_id, version: d.version, content_sha256: d.content_sha256 });
+const snapshot = (d: Snapshot): Snapshot => ({ document_id: d.document_id, version: d.version, content_sha256: d.content_sha256 });
 const bounded = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
 const token = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(v);
 function validSnapshot(v: unknown): v is Snapshot {
@@ -386,30 +386,51 @@ function verifyListedScene(row: Record<string, unknown>, expected: Snapshot) {
     throw new Error("场景版本已变化。请重新浏览生成场景文档，核对版本后再打开。");
 }
 
-export async function listSceneCandidates(batch: DocumentSummaryDto[]) {
+export type ListedScene = DocumentSummaryDto & { sourcePin?: Snapshot; resume?: boolean };
+export async function listSceneCandidates(batch: DocumentSummaryDto[], reader?: {
+  material: Snapshot; workspace: string; knownIds: ReadonlySet<string>;
+}) {
   const rows = batch.length ? await sceneReports(batch.map(doc => doc.document_id)) : [];
   let unverified = 0;
-  const scenes = batch.filter((doc, i) => {
+  const scenes: ListedScene[] = [];
+  for (const [i, doc] of batch.entries()) {
     const row = rows[i];
-    if (row.status === "not_a_scene_candidate") return false;
-    if (row.status !== "recorded") { unverified++; return false; }
+    if (row.status === "not_a_scene_candidate") continue;
+    if (row.status !== "recorded") { unverified++; continue; }
+    if (!reader) { verifyListedScene(row, doc); scenes.push(doc); continue; }
+    const source = row.source_snapshot;
+    if (!validSnapshot(source)) { unverified++; continue; }
+    if (source.document_id !== reader.material.document_id) continue;
+    if (source.version > reader.material.version || (source.version === reader.material.version
+      && source.content_sha256 !== reader.material.content_sha256)) { unverified++; continue; }
     verifyListedScene(row, doc);
-    return true;
-  });
+    // An exact position ID in the summaries is a hint only. Opening the
+    // lesson rechecks the actual record, workspace and step before resuming.
+    const { documentId } = await ScenePosition.identity(doc, reader.workspace);
+    scenes.push({ ...doc, sourcePin: source, resume: reader.knownIds.has(documentId) });
+  }
   return { scenes, unverified };
 }
 
-export async function readSceneCandidate(id: string, expected?: Snapshot): Promise<SavedScene> {
+export async function readSceneCandidate(id: string, expected?: Snapshot, sourcePin?: Snapshot): Promise<SavedScene> {
   const [row] = await sceneReports([id]);
   if (row.document_id !== id || row.status !== "recorded" || !Number.isSafeInteger(row.document_version) || (row.document_version as number) < 1)
     throw new Error("此文档没有可核对的当前场景报告；原文档未改变，可在资料页继续读取。");
   if (expected) verifyListedScene(row, expected);
+  if (sourcePin && !sameValue(row.source_snapshot, sourcePin)) mismatch();
   const doc = pinnedDocument(await coreCommand<DocumentDto>("document_version", { document_id: id, version: row.document_version }), id);
   const view = sceneView(doc, row);
+  if (sourcePin && !sameValue(view.source, sourcePin)) mismatch();
   try {
     const source = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: view.source.document_id }), view.source.document_id);
     view.sourceStatus = sameValue(snapshot(source), view.source) ? "current" : "historical";
   } catch { view.sourceStatus = "unavailable"; }
+  if (sourcePin && view.sourceStatus !== "current") {
+    const fixed = pinnedDocument(await coreCommand<DocumentDto>("document_version", {
+      document_id: sourcePin.document_id, version: sourcePin.version,
+    }), sourcePin.document_id);
+    if (!sameValue(snapshot(fixed), sourcePin)) mismatch();
+  }
   if (row.scene_type === "pbl" && row.playability === "not_playable" && row.renderer === null && view.sourceStatus !== "unavailable") {
     try {
       const saved = object(object(object(doc.editor_json).attrs).archeaxis_openmaic_scene_candidate);
@@ -419,7 +440,7 @@ export async function readSceneCandidate(id: string, expected?: Snapshot): Promi
         || worker.provider_version !== "1.3.0" || !sameValue(worker.source, view.source)
         || scene.id !== frame.scene_id || scene.stageId !== frame.stage_id || content.type !== "pbl"
         || !sameValue(scene.actions, []) || !sameValue(frame.actions, []) || !sameValue(input.projectV2, content.projectV2)) return view;
-      if (view.sourceStatus === "historical") {
+      if (!sourcePin && view.sourceStatus === "historical") {
         const fixed = pinnedDocument(await coreCommand<DocumentDto>("document_version", {
           document_id: view.source.document_id, version: view.source.version,
         }), view.source.document_id);
@@ -451,7 +472,7 @@ export async function readSceneCandidate(id: string, expected?: Snapshot): Promi
       const diagram = slider ? undefined : content.widgetConfig === undefined
         ? diagramConfigFromHtml(content.html) : diagramConfig(content.widgetConfig);
       if (!slider && !diagram) return view;
-      if (view.sourceStatus === "historical") {
+      if (!sourcePin && view.sourceStatus === "historical") {
         const fixed = pinnedDocument(await coreCommand<DocumentDto>("document_version", {
           document_id: view.source.document_id, version: view.source.version,
         }), view.source.document_id);
@@ -512,11 +533,15 @@ export class ScenePosition {
   private document: DocumentDto | null = null;
   private pending: { editor: Record<string, unknown>; version: number } | null = null;
   private constructor(readonly scene: SavedScene, readonly workspaceId: string, readonly requestId: string, readonly documentId: string) {}
-  static async open(scene: SavedScene, workspaceId: string): Promise<ScenePosition> {
+  static async identity(document: Snapshot, workspaceId: string) {
     if (!bounded(workspaceId, 128)) mismatch();
-    const hash = await sha256(new TextEncoder().encode(JSON.stringify([workspaceId, snapshot(scene.document)])));
+    const hash = await sha256(new TextEncoder().encode(JSON.stringify([workspaceId, snapshot(document)])));
     const request = `scene_position_${hash}`;
-    return new ScenePosition(scene, workspaceId, request, await documentRequestIdentity(request));
+    return { request, documentId: await documentRequestIdentity(request) };
+  }
+  static async open(scene: SavedScene, workspaceId: string): Promise<ScenePosition> {
+    const { request, documentId } = await ScenePosition.identity(scene.document, workspaceId);
+    return new ScenePosition(scene, workspaceId, request, documentId);
   }
   private editor(step: number) {
     const lastStep = Math.max(this.scene.steps.length - 1, diagramPlaybackLength(this.scene.diagramSteps));

@@ -1,6 +1,7 @@
 import { failureMessage, userErrorMessage } from "../presentation/labels";
 import {MaterialQuestionPanel} from "./MaterialQuestionPanel";
 import { useJobJournal, JobJournalRecovery } from "../presentation/useJobJournal";
+import { savedSubtitleOutputs } from "../presentation/subtitleLocation";
 import { downloadBytes, object } from "../presentation/exchangeProof";
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, type JobAdmissionRefusal } from "../api/client";
@@ -190,20 +191,36 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
    if(!successful){if(current()){if(latest){setLatestState(latest);setMessage(`最近一次转换任务状态为 ${String(latest.state)}；未找到成功产物，不表示此前结果不存在。`);}if(listing.jobs_capped===true)setMessage(`仅检查最近 50 个来源任务；未找到其中的成功${resultLabel}，不表示更早结果不存在。`);}return;}
    if(typeof successful.job_id!=="string")throw new Error("persisted job identity missing");
    const id=successful.job_id;
-   const [stateValue,rawText,structureValue,lossValue,quality,transformValue]=await Promise.all([
-    coreCommand("jobs_get",{job_id:id}),coreCommand("job_output",{job_id:id,kind:"text"}),
-    coreCommand("job_output",{job_id:id,kind:"document_structure"}),coreCommand("job_output",{job_id:id,kind:"loss_report"}),
-    coreCommand("job_quality",{job_id:id}),coreCommand("source_job_transform",{source_id:sourceId,job_id:id})]);
+   const readTransform = () => coreCommand("source_job_transform", {source_id:sourceId, job_id:id});
+   const subtitle = readOnly && targetKind==="subtitles" ? record(await readTransform()) : null;
+   if(subtitle && !current())return;
+   const offline = subtitle && savedSubtitleOutputs(subtitle);
+   const [stateValue,rawText,structureValue,lossValue,quality,transformValue] = offline
+    ? [offline.job, offline.text, null, offline.loss, null, subtitle]
+    : await Promise.all([
+      coreCommand("jobs_get",{job_id:id}),coreCommand("job_output",{job_id:id,kind:"text"}),
+      coreCommand("job_output",{job_id:id,kind:"document_structure"}),coreCommand("job_output",{job_id:id,kind:"loss_report"}),
+      coreCommand("job_quality",{job_id:id}),subtitle ?? readTransform()]);
    const state=record(stateValue),saved=record(transformValue);
-   const [textOutput,structure,loss]=await Promise.all([verifiedJobOutput(rawText,"text"),verifiedJobOutput(structureValue,"document_structure"),verifiedJobOutput(lossValue,"loss_report")]);
+   const [textOutput,structure,loss]=await Promise.all([verifiedJobOutput(rawText,"text"),
+    offline ? null : verifiedJobOutput(structureValue,"document_structure"),verifiedJobOutput(lossValue,"loss_report")]);
    // All persisted routes must bind the successful attempt and original revision,
    // not only explicit pins. source_jobs supplies attempt but not request_id.
    pinnedSuccess(state,id,sourceId);
    if(!Number.isSafeInteger(successful.attempt)||Number(successful.attempt)<1||state.attempt!==successful.attempt
     ||saved.raw_sha256!==sourceRevision)throw new Error("persisted result changed or source revision mismatch");
    if(pinned){pinnedSuccess(pinned,id,sourceId);if(state.request_id!==pinned.request_id)throw new Error("pinned result request changed");}
-   if(typeof textOutput.content!=="string"||typeof structure.content!=="string"||typeof loss.content!=="string"
+   if(typeof textOutput.content!=="string"||(!offline&&typeof structure?.content!=="string")||typeof loss.content!=="string"
     ||saved.source_id!==sourceId||saved.job_id!==id||!Number.isSafeInteger(saved.transform_id)||Number(saved.transform_id)<1||saved.content!==textOutput.content)throw new Error("persisted transform mismatch");
+   if(!structure){
+    // No runtime structure or engine receipt is available in projection-only mode.
+    // Do not offer unverified downloads, citations or actions based on this view.
+    if(current()){
+     setText(textOutput.content);setLatestState(latest??state);
+     setMessage("已读回保存的字幕正文。处理服务未启用，可在阅读页打开已保存的字幕引用。");
+    }
+    return;
+   }
    const verifiedEpub=extension==="epub"?await epubProof(sourceId,sourceRevision,id,state,loss,successful):null;
    const verified=isMediaRoute?await transcriptionProof(sourceId,sourceRevision,id,state,loss,successful,targetKind==="video"?"video":"transcribe"):null;
    if(record(quality).job_id!==id)throw new Error("persisted quality job identity mismatch");
@@ -217,7 +234,7 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
    setMessage(`已读回持久化${resultLabel}；最新处理状态与已成功的内容分别保留。${listing.jobs_capped===true?"仅检查最近 50 个来源任务。":""}`);
   })().catch(()=>{if(current())setMessage("持久化结果读回未完成；不会自动重新执行任务。");});
   return()=>{active=false;};
- },[sourceId,sourceRevision,extension,pinnedJobId]);
+ },[sourceId,sourceRevision,extension,pinnedJobId,readOnly]);
 
  useEffect(()=>{alive.current=true;coreCommand("capabilities_list").then(value=>{if(alive.current)setCapabilities(value);}).catch(()=>{if(alive.current)setMessage("处理能力读取失败；本次处理是否成功仍需单独检查。");});return()=>{alive.current=false;};},[]);
  /** Run one job to a terminal state and publish whatever it produced.

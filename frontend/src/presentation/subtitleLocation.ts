@@ -18,6 +18,16 @@ export function subtitleTiming(location:Record<string,unknown>) {
   return {job_id,attempt,cue_index,start_ms,end_ms,result_sha256,checksum,label:`${timeLabel(start_ms)} – ${timeLabel(end_ms)}`};
 }
 
+// Absent on a runtime-enabled Core. An explicit null means the worker-less
+// projection could not supply valid evidence and must not trigger a fallback.
+export function savedSubtitleOutputs(transform: Record<string, unknown>) {
+  const saved = transform.subtitle_readback;
+  if (saved === undefined) return null;
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error("missing saved subtitle evidence");
+  const row = saved as Record<string, unknown>;
+  return {job: row.job, loss: row.loss_report, text: {content: transform.content, metadata: row.text_metadata}};
+}
+
 export async function subtitleLocation(sourceId:string, revision:string, location:Record<string,unknown>, job:unknown, transform:unknown, loss:unknown, text:unknown) {
   const pin=subtitleTiming(location);
   if(!pin) return null;

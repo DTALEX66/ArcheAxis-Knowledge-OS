@@ -1,6 +1,6 @@
 import { coreCommand } from "../api/core";
 import { assertCoreDto, type AnchorDto, type AnchorResolutionDto, type OriginalDto, type PublicResearchHitDto, type PublicResearchReceiptDto, type PublicResearchScope, type PublicResearchSelectionDto } from "../api/generated/core-contract";
-import type { DocumentRelations, ResearchCitation, ResearchDocument, ResearchMaterial } from "../api/generated/research-contract";
+import type { DocumentRelation, DocumentRelations, ResearchEntry, ResearchCitation, ResearchDocument, ResearchMaterial } from "../api/generated/research-contract";
 
 export const comparisonStances = { unclassified:"尚未判断", supports:"支持", opposes:"反对", conflict:"存在冲突", uncertain:"不确定" };
 export type ComparisonStance = keyof typeof comparisonStances;
@@ -98,6 +98,25 @@ export async function captureEvidenceComparisons(receipt:PublicResearchReceiptDt
   return result;
 }
 
+function comparisonRelation(id:string, stance:ComparisonStance, target:DocumentRelation["target"]):DocumentRelation {
+  return {id:`cmp_relation_${stance}_${id}`,kind:stance==="supports"?"supports":stance==="opposes"?"contradicts":"related",
+    label:`作者判断：${comparisonStances[stance]}；未核验；独立性UNKNOWN；对照ID：${id}`,target};
+}
+
+// Deleting an authored judgment withdraws its generated graph assertion only.
+// Never infer ownership from a shared source, a label, or a prefix alone.
+export function withoutComparisonRelation(relations:unknown, entry:ResearchEntry):unknown {
+  const match=/^cmp_judgment_([a-z]+)_([a-f0-9]{64})$/.exec(entry.id);
+  const target=entry.references[0];
+  if(!match||!Object.hasOwn(comparisonStances,match[1])||target?.kind!=="source"||!relations)return relations;
+  let graph:DocumentRelations;
+  try{graph=assertCoreDto<DocumentRelations>("DocumentRelationsDto",relations);}catch{return relations;}
+  const expected=comparisonRelation(match[2],match[1] as ComparisonStance,target);
+  const matches=graph.relations.filter(row=>row.id===expected.id);
+  if(matches.length!==1||!same(matches[0],expected))return relations;
+  return {...graph,relations:graph.relations.filter(row=>row.id!==expected.id)};
+}
+
 // Existing Research/Relations DTOs retain authored judgments and both CAS references.
 // Pure merge: a failure leaves the caller's entire draft/envelope unchanged.
 export function appendEvidenceComparisons(research:ResearchDocument, relations:unknown, bindings:readonly EvidenceComparison[]):{research:ResearchDocument;relations:DocumentRelations} {
@@ -115,7 +134,7 @@ export function appendEvidenceComparisons(research:ResearchDocument, relations:u
     append(next.unresolved,{id:`cmp_judgment_${stance}_${id}`,text:judgment,references:[ref,raw]});
     // The complete query stays in the referenced authored entry. A stable ID
     // links this compact graph label to that entry without cutting the query.
-    append(graph.relations,{id:`cmp_relation_${stance}_${id}`,kind:stance==="supports"?"supports":stance==="opposes"?"contradicts":"related",label:`作者判断：${comparisonStances[stance]}；未核验；独立性UNKNOWN；对照ID：${id}`,target:ref});
+    append(graph.relations,comparisonRelation(id,stance,ref));
   }
   // Core's relation label limit is UTF-8 bytes (not the generic DTO's string
   // length). Validate the entire merged envelope before the caller mutates it.

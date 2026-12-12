@@ -126,3 +126,14 @@ describe("DocumentBacklinks", () => {
   });
 
 });
+
+it.each([true, false])("only labels a backlink with a verified title (matches=%s)", async matches => {
+  const user = userEvent.setup();
+  const open = vi.fn();
+  const object = { title: "火星观测", content_sha256: (matches ? "b" : "d").repeat(64) };
+  bridge.call.mockResolvedValue(projection({ nodes: [nodes[0], { ...nodes[1], object }], edges: [edge("peer", "doc.peer", 2, "backlink")] }));
+  render(<DocumentBacklinks document={center} onOpenReference={open} />);
+  await user.click(screen.getByRole("button", { name: "读取反向链接" }));
+  await user.click(await screen.findByRole("button", { name: matches ? /固定版本 火星观测 · v2/ : /固定版本 doc.peer · v2/ }));
+  expect(open).toHaveBeenCalledWith({ kind: "document", document_id: "doc.peer", version: 2 });
+});

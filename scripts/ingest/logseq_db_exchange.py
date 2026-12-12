@@ -354,19 +354,21 @@ def import_graph(call, path, node=None, cli=None, staging=None, *, assets_dir=No
         return value
 
     records = []
-    # Previously supported graphs must replay the exact original index payload.
+    # Preserve the order and interpretation of existing asset and :block/link projections.
     project_native_links = any(":block/title" not in page["native"] for page in pages.values())
     asset_ids = set()
     if project_native_links:
         asset_ids = {block["native_uuid"] for page in pages.values() for block in page["blocks"]
                      if block["native_uuid"] and ASSET in block["native"].get(":build/tags", [])}
     native_links = False
+    added_inline_links = False
     for title, page in pages.items():
         for block in page["blocks"]:
             native = block["native"].get(":build/properties", {})
             values = {"page": title, "parent": [ref(title, block["parent_anchor"])],
                       "depth": len(block["path"]) - 1, "order": len(records)}
             unbound = {}
+            targets_in_body = []
             if project_native_links:
                 targets_in_body = [
                     ref(*targets[uuid]) for uuid in dict.fromkeys(UUID_IN_TITLE.findall(block["native"][":block/title"]))
@@ -378,9 +380,23 @@ def import_graph(call, path, node=None, cli=None, staging=None, *, assets_dir=No
                         targets_in_body.extend(target)
                     if issue:
                         unbound[":block/link"] = issue
-                if targets_in_body:
-                    values["native-links"] = list({encoded(target): target for target in targets_in_body}.values())
-                    native_links = True
+            links = {encoded(target): target for target in targets_in_body}
+            # Only literal UUID references to nodes exported by this graph. Leave
+            # code-bearing titles and escaped examples in the original text.
+            text = block["native"][":block/title"]
+            if "`" not in text:
+                for match in UUID_IN_TITLE.finditer(text):
+                    uuid = match[1]
+                    if uuid not in targets or (match.start() and text[match.start() - 1] in "\\["):
+                        continue
+                    target = ref(*targets[uuid])
+                    key = encoded(target)
+                    if key not in links:
+                        links[key] = target
+                        added_inline_links = True
+            if links:
+                values["native-links"] = list(links.values())
+                native_links = True
             for key, raw_value in native.items():
                 definition = definitions.get(key)
                 if definition is None:
@@ -409,7 +425,10 @@ def import_graph(call, path, node=None, cli=None, staging=None, *, assets_dir=No
         raise ValueError("Logseq projection exceeds the Core reference budget")
     collection = {"schema": "archeaxis.collection/v1", "properties": properties + list(definitions.values()),
                   "records": records, "views": views}
-    index = save(call, marker, "index", "", "Logseq DB outline", {
+    # The same create request must never acquire a different payload. Keep all
+    # page IDs and older indexes readable, including exports made before this projection.
+    index_key = "inline-uuid-v2" if added_inline_links else ""
+    index = save(call, marker, "index", index_key, "Logseq DB outline", {
         "logseq_db_archive": marker, "archeaxis_collection": collection,
     }, [])
     report = {**marker, "index": index, "documents": documents, "blocks": len(records),

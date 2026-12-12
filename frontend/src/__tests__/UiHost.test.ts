@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { coreCommand } from "../api/core";
-import { uiHostRead } from "../api/uiHost";
+import { readHostBuildIdentity, uiHostRead } from "../api/uiHost";
 import { UI_HOST_CONTRACT_DIGEST, assertUiHostRequest, assertUiHostResponse, type UiHostRequest } from "../api/generated/ui-host-contract";
 vi.mock("../api/core",()=>({coreCommand:vi.fn()}));
 const request=():UiHostRequest=>({schema:"archeaxis.ui-host-request/v2",contract_digest:UI_HOST_CONTRACT_DIGEST,request_id:"trace_1",workspace_id:"a".repeat(32),restore_epoch:"initial",operation:"capability.catalog.read",input:{}});
@@ -50,4 +50,19 @@ describe("finite configuration and deployment plan reads",()=>{
   body={...planCatalog(),plans:[{...download,executable:true}]};await expect(uiHostRead("deployment.plan.read")).rejects.toThrow();
   body={...planCatalog(),plans:[{...download,source:"https://external.invalid/model"}]};await expect(uiHostRead("deployment.plan.read")).rejects.toThrow();
  });
+});
+
+it("accepts a native clean revision but refuses a short, mixed or malformed commit", async () => {
+  vi.mocked(coreCommand).mockResolvedValue({workspace_id:"a".repeat(32),restore_epoch:"initial"});
+  const previous = window.__TAURI__;
+  const build = {host_version:"0.6.14",source_revision:"abcd1234".repeat(5)};
+  const invoke = vi.fn().mockImplementation(async (_command,args) => ({...result(args.request),build_identity:build}));
+  window.__TAURI__ = {core:{invoke}};
+  try {
+    await expect(readHostBuildIdentity()).resolves.toEqual(build);
+    for (const invalid of ["abcd1234","z".repeat(40),"f".repeat(40)+"\n","a".repeat(41)]) {
+      build.source_revision = invalid;
+      await expect(readHostBuildIdentity()).rejects.toThrow();
+    }
+  } finally { window.__TAURI__ = previous; }
 });

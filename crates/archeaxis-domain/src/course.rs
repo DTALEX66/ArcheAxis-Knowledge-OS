@@ -1594,14 +1594,38 @@ pub fn commit_openmaic_scene_with(
     Ok(receipt)
 }
 
-/// Read-only package projection over persisted OpenMAIC scene candidate Documents.
-///
-/// It answers three questions from what Core already recorded - how many scenes
-/// there are, which scene types they are, and whether every scene is playable -
-/// and nothing else. It parses no course payload, runs no renderer, performs no
-/// course-level validation and refuses no course; an entry whose report was never
-/// recorded (legacy v1) or whose recorded report no longer matches the persisted
-/// scene is reported as playability unknown rather than guessed.
+/// A list hint, never a content grant. Do not follow a rewritten candidate
+/// to a different source, or read the full material for each item on a page.
+fn recorded_scene_source(
+    conn: &Connection,
+    id: &str,
+    current: &Value,
+    request: &Value,
+) -> Option<crate::provider_material_grant::Snapshot> {
+    use crate::provider_material_grant::{Snapshot, valid_snapshot_shape};
+    let saved = &current["editor_json"]["attrs"][OPENMAIC_SCENE_NAMESPACE];
+    let key = saved["create_request_id"].as_str()?;
+    if !openmaic_token(key) || openmaic_scene_document_id(key) != id {
+        return None;
+    }
+    let frame = saved["request_frame"].as_str()?;
+    let digest = saved["input_sha256"].as_str()?;
+    if request["schema"] != OPENMAIC_REQUEST_SCHEMA || openmaic_digest(frame.as_bytes()) != digest {
+        return None;
+    }
+    openmaic_check_result(request, digest, &saved["worker_document"]).ok()?;
+    if current["version"] != 1 {
+        let first = crate::document::read_verified(conn, id, Some(1)).ok()?;
+        if first["editor_json"]["attrs"][OPENMAIC_SCENE_NAMESPACE] != *saved {
+            return None;
+        }
+    }
+    let snapshot: Snapshot = serde_json::from_value(request["source"].clone()).ok()?;
+    valid_snapshot_shape(&snapshot).then_some(snapshot)
+}
+
+/// Read-only projection of scene identities, source pins, types and playability.
+/// No renderer, model, material body, or course-level authorization is involved.
 pub const OPENMAIC_PACKAGE_SCHEMA: &str = "archeaxis.openmaic-course-package-projection/v1";
 pub const OPENMAIC_PACKAGE_MAX_DOCUMENTS: usize = 64;
 
@@ -1664,10 +1688,10 @@ pub fn openmaic_package_projection(
         // Recheck the recorded reports against the persisted scene before quoting
         // them: an edited Document must not be able to claim lossless or playable.
         let recorded_render = openmaic_render_contract(&saved["worker_document"]["scene"]);
-        let recorded_contract = saved["request_frame"]
+        let request = saved["request_frame"]
             .as_str()
-            .and_then(|frame| serde_json::from_str::<Value>(frame.trim()).ok())
-            .map(|request| openmaic_projection(&request));
+            .and_then(|frame| serde_json::from_str::<Value>(frame.trim()).ok());
+        let recorded_contract = request.as_ref().map(openmaic_projection);
         if saved["render"] != recorded_render
             || recorded_contract.as_ref() != Some(&saved["contract"])
         {
@@ -1694,6 +1718,7 @@ pub fn openmaic_package_projection(
             "status":"recorded",
             "document_version":current["version"],
             "document_content_sha256":current["content_sha256"],
+            "source_snapshot":request.as_ref().and_then(|r| recorded_scene_source(conn, document_id, &current, r)),
             "playability":if is_playable {"playable"} else {"not_playable"},
             "contract_version":OPENMAIC_DOCUMENT_SCHEMA_V2,
             "scene_type":scene_type,

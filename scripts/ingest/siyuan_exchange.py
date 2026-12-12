@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import defaultdict
 from copy import deepcopy
 import json
@@ -18,7 +19,7 @@ from datetime import datetime
 from io import BytesIO
 from pathlib import Path, PureWindowsPath
 from urllib.parse import quote, unquote
-from zipfile import BadZipFile, ZipFile
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 from markdown_it import MarkdownIt
 
@@ -148,6 +149,10 @@ def render(raw, tree, leaves, edits):
     # whitespace and unknown metadata. New SiYuan writes use UTF-8 without a BOM.
     replacements = {(id(leaves[key]), "Data"): text for key, text in edits.items()}
     replacements.update(timestamp_changes(tree, edits))
+    return replace_strings(raw, tree, replacements)
+
+
+def replace_strings(raw, tree, replacements):
     source = raw.decode("utf-8-sig")
     cursor = copied = 0
     parts = []
@@ -497,10 +502,14 @@ def publish_new_file(output, data):
     with tempfile.TemporaryDirectory(prefix=".aaos-siyuan-", dir=output.parent) as folder:
         temp = Path(folder) / "source-copy"
         temp.write_bytes(data)
-        if os.name == "nt":
-            temp.rename(output)  # Windows rename fails when the destination exists.
-        else:
-            os.link(temp, output)
+        publish_staged_file(temp, output)
+
+
+def publish_staged_file(temp, output):
+    if os.name == "nt":
+        temp.rename(output)  # Windows rename fails when the destination exists.
+    else:
+        os.link(temp, output)
 
 
 def member_parts(name):
@@ -878,7 +887,95 @@ def apply_native_return(call, args, uri, first, doc, original, leaves):
     return {"document_id": doc["document_id"], "version": doc["version"], "native_return": metadata}
 
 
+def archive_blocks(tree):
+    """Collect identities even in subtrees we cannot safely edit."""
+    todo = [tree]
+    while todo:
+        node = todo.pop()
+        if "ID" in node:
+            yield node["ID"]
+        todo.extend(node.get("Children", []))
+
+
+def refresh_dynamic_labels(raw, targets):
+    tree, _ = native_blocks(raw)
+    replacements, changes = {}, []
+    todo = [tree]
+    while todo:
+        node = todo.pop()
+        children = node.get("Children", [])
+        if node["Type"] in CONTAINERS:
+            todo.extend(reversed(children))
+        elif node["Type"] in ("NodeHeading", "NodeParagraph"):
+            for mark in children:
+                if (mark.get("Type") != "NodeTextMark" or mark.get("TextMarkType") != "block-ref"
+                        or mark.get("TextMarkBlockRefSubtype") != "d" or mark.get("Children")
+                        or not isinstance(mark.get("TextMarkTextContent"), str)):
+                    continue
+                target = mark.get("TextMarkBlockRefID")
+                text = targets.get(target)
+                if text and text != mark["TextMarkTextContent"] and not re.search(r"[\r\n\x00]", text):
+                    replacements[id(mark), "TextMarkTextContent"] = text
+                    changes.append({"source_block_id": node["ID"], "target_block_id": target})
+    if not changes:
+        return raw, []
+    replacements.update(timestamp_changes(tree, {row["source_block_id"] for row in changes}))
+    return replace_strings(raw, tree, replacements), changes
+
+
+def export_sy_archive(call, args):
+    """Stage verified native copies and assets before publishing one new archive."""
+    if not args.output.name.lower().endswith(".sy.zip"):
+        raise ValueError("choose a new .sy.zip output file")
+    notes, assets, targets, identities = [], {}, {}, set()
+    workspace = None
+    with tempfile.TemporaryDirectory(prefix=".aaos-siyuan-", dir=args.output.parent) as temp:
+        staging = Path(temp)
+        for document, version in args.pin:
+            if not version.isascii() or not version.isdecimal() or int(version) < 1:
+                raise ValueError("each --pin requires a document ID and a positive version")
+            folder = staging / str(len(notes))
+            note = exchange(call, argparse.Namespace(action="export-folder", document=document,
+                            version=int(version), output=folder, batch=args.batch))
+            if workspace is not None and note["workspace_id"] != workspace:
+                raise ValueError("SiYuan selection changed workspace")
+            workspace = note["workspace_id"]
+            name = note["note_path"]
+            if member_parts(name)[0].casefold() == "assets":
+                raise ValueError("SiYuan documents cannot be exported inside assets")
+            path = folder / name
+            tree, leaves = native_blocks(path.read_bytes())
+            for ident in archive_blocks(tree):
+                if not isinstance(ident, str) or ident in identities:
+                    raise ValueError("ambiguous native block identity in SiYuan selection")
+                identities.add(ident)
+            targets.update((key, leaf["Data"]) for key, leaf in leaves.items())
+            for asset in note["assets"]:
+                relative = asset["path"]
+                key = unicodedata.normalize("NFC", relative).casefold()
+                previous = assets.setdefault(key, (asset, folder / relative))
+                if previous[0] != asset:
+                    raise ValueError("conflicting native attachment paths")
+            del note["output"]
+            notes.append((note, path))
+        output = staging / "bundle.sy.zip"
+        with ZipFile(output, "x", compression=ZIP_DEFLATED) as archive:
+            for note, path in notes:
+                raw, changes = refresh_dynamic_labels(path.read_bytes(), targets)
+                note.update(sha256=digest(raw), refreshed_dynamic_labels=changes)
+                archive.writestr("SiYuan/" + note["note_path"], raw)
+            for asset, path in assets.values():
+                archive.write(path, "SiYuan/" + asset["path"])
+        with output.open("rb") as stream:
+            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        publish_staged_file(output, args.output)
+    return {"workspace_id": workspace, "batch_id": args.batch, "output": str(args.output),
+            "sha256": checksum, "documents": [note for note, _ in notes], "asset_count": len(assets)}
+
+
 def exchange(call, args):
+    if args.action == "export-sy-archive":
+        return export_sy_archive(call, args)
     if args.action == "import-cli-archive":
         return import_cli_archive(call, args.archive)
     if args.action == "export-cli-original":
@@ -893,7 +990,8 @@ def exchange(call, args):
     if version is not None and version < 1:
         raise ValueError("select a positive SiYuan document version")
     doc = call("GET", route + f"/versions/{version}" if version is not None else route)
-    if (first["document_id"] != doc["document_id"]
+    if (first["document_id"] != doc["document_id"] or doc["document_id"] != args.document
+            or (version is not None and doc["version"] != version)
             or not first["source_id"] or first["source_id"] != doc["source_id"]
             or first["source_revision"] != doc["source_revision"]):
         raise ValueError("document requires a fixed SiYuan source revision")
@@ -955,6 +1053,11 @@ def main(argv=None, *, session=None):
     export = commands.add_parser("export", help="write a native copy to a new file")
     folder = commands.add_parser("export-folder", help="write the note and its recorded assets under a new folder")
     folder.add_argument("--batch", required=True, help="folder import batch containing this note and its assets")
+    archive = commands.add_parser("export-sy-archive", help="pack fixed native notes and verified assets into one .sy.zip")
+    archive.add_argument("--batch", required=True)
+    archive.add_argument("--pin", nargs=2, required=True, action="append", metavar=("DOCUMENT", "VERSION"),
+                         help="repeat for each note; plain-text targets refresh dynamic block labels")
+    archive.add_argument("--output", type=Path, required=True)
     native_return = commands.add_parser("apply-native-return", help="accept one fixed embed retarget from a selected SiYuan original")
     native_return.add_argument("--expected-version", type=int, required=True)
     native_return.add_argument("--return-source", required=True)

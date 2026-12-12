@@ -512,3 +512,27 @@ it("expands only the selected material while keeping other evidence summaries an
  fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));expect(screen.getByRole("textbox",{name:"材料说明 2"})).toBe(second);expect(second).toHaveValue("第二项未保存输入");
  expect(research).toEqual(stored);expect(requests).toHaveLength(0);
 });
+
+it("withdraws only the matching generated comparison relation when deleting its unresolved judgment",async()=>{
+ const attrs=(docs.get("doc_a")!.editor_json as J).attrs;
+ const source={kind:"source",source_id:"selected",sha256:"a".repeat(64)};
+ const raw={kind:"source",source_id:"api",sha256:"b".repeat(64)};
+ const id="c".repeat(64);
+ const generated={id:"cmp_relation_supports_"+id,kind:"supports",target:source,label:"作者判断：支持；未核验；独立性UNKNOWN；对照ID："+id};
+ const manual={...generated,id:"manual",label:"个人独立关系"};
+ const changed={...generated,id:"cmp_relation_opposes_"+id,kind:"contradicts",label:"用户改写的标签"};
+ const unresolved=["supports","opposes"].map(stance=>({id:`cmp_judgment_${stance}_${id}`,text:"公开来源比较",references:[source,raw]}));
+ attrs.archeaxis_research.unresolved=unresolved;
+ attrs.archeaxis_research.materials=[{id:"source_card",note:"保留材料",reference:source}];
+ attrs.archeaxis_relations={schema:"archeaxis.relations/v1",relations:[generated,manual,changed]};
+ render(<CanonicalResearchSpace/>);await openA();selectPane("notes");
+ fireEvent.click(screen.getByRole("button",{name:"删除未决 1"}));
+ fireEvent.click(screen.getByRole("button",{name:"删除未决 1"}));
+ expect(requests).toHaveLength(0);
+ await save();
+ const saved=requests[0].body.editor_json.attrs;
+ expect(saved.archeaxis_research.unresolved).toEqual([]);
+ expect(saved.archeaxis_research.materials).toEqual(attrs.archeaxis_research.materials);
+ expect(saved.archeaxis_relations.relations).toEqual([manual,changed]);
+ expect(attrs.archeaxis_relations.relations).toEqual([generated,manual,changed]);
+});

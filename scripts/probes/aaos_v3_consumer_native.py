@@ -782,6 +782,18 @@ def _installed_scene(j, seeds, role, needle, label, stage, binding):
     return scope
 
 
+def installed_build_identity(j, commit):
+    assert re.fullmatch("[a-f0-9]{40}", commit)
+    trigger = "//button[@aria-label='运行诊断']" + VISIBLE
+    j.enabled(trigger)
+    j.ui.click_revealed_selector(trigger)
+    j.click("核对本机版本")
+    j.text("本机版本", "源码提交 " + commit)
+    j.screenshot("installed-build-identity.png")
+    j.report["displayed_host_commit"] = commit
+    j.click("关闭运行诊断")
+
+
 def installed_classroom(j, seeds):
     """Use only the installed generation receipt. No extra scene seeds or bridge writes."""
     stages = j.report["installed_classroom"] = {}
@@ -881,6 +893,37 @@ def installed_reading(j, seeds):
             _installed_answer(j, scope, pin, "historical", evidence)
     assert evidence == baseline, "Historical classroom progress or quiz submission changed"
     assert snapshot(j.read("document_get", address)) == snapshot(updated)
+    # Repeat from the revised material itself. The global classroom may retain
+    # its last selection, so require a fresh projection in the reader dialog.
+    j.open_document(updated)
+    j.click("此材料的课堂", j.scope("阅读与编辑文档视图"))
+    reader_scope = "//*[@role='dialog']" + VISIBLE + j.scope("已生成课件")
+    reader = history["from_reader"] = {k: state[k] for k in ("workspace_id", "restore_epoch")}
+    for role, label, body in (("slide", "文本幻灯片", "SYNTHETIC_SLIDE_TEXT"),
+                              ("quiz", "固定版本课件", "SYNTHETIC_QUIZ_QUESTION")):
+        pin = seeds["scenes"][role]
+        start = len(j.observations())
+        j.list_button("打开场景 " + pin["title"], "读取更多场景文档", reader_scope, by_aria_label=True)
+        j.text("固定版本课件", "绑定历史材料，未自动改用新版")
+        j.text(label, body)
+        projections = [r for r in j.observations()[start:] if r["operation"] == "course_openmaic_package_projection"]
+        selected = projections[-1]
+        assert selected["state"] == "returned" and selected["response"]["status"] == 200
+        assert selected["payload"]["body"]["document_ids"] == [pin["document_id"]]
+        [row] = selected["response"]["body"]["scenes"]
+        assert row["source_snapshot"] == source and row["scene_type"] == role
+        assert row["document_id"] == pin["document_id"] and row["document_version"] == pin["version"]
+        assert row["document_content_sha256"] == pin["content_sha256"]
+        j.click("查看固定材料", reader_scope)
+        j.text("课件固定材料", head["text_projection"])
+        j.click("收起固定材料", reader_scope)
+        if role == "slide":
+            _installed_position(j, reader_scope, pin, "reader", reader)
+        else:
+            _installed_answer(j, reader_scope, pin, "reader", reader)
+    assert reader == baseline, "Reader opened a different classroom, attempt or position"
+    j.click("返回阅读", "//*[@role='dialog']" + VISIBLE)
+    j.text("文档正文与编辑", revision)
     after = j.observations()
     j.report["ui_operation_receipts"].extend(after)
     assert not any(r["operation"].startswith("course_openmaic_") and r["operation"].endswith("_generate")

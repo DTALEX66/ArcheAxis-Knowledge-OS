@@ -4,7 +4,7 @@ import type { DocumentDto, ObjectReferenceDto, RelationEdgeDto, RelationNodeDto,
 import "./document-backlinks.css";
 
 type SavedCenter = Pick<DocumentDto, "document_id" | "version" | "content_sha256">;
-type Backlink = { edge: RelationEdgeDto; source: ObjectReferenceDto | null };
+type Backlink = { edge: RelationEdgeDto; source: ObjectReferenceDto | null; title?: string };
 const kindLabels = { related: "相关", supports: "支持", contradicts: "矛盾", depends_on: "依赖" } as const;
 const EDGE_LIMIT = 1000;
 
@@ -41,7 +41,7 @@ function readProjection(value: RelationProjectionDto, center: SavedCenter): Rela
 
 /** Read-only reading surface for references other notes make to this saved version.
  * Local projection only: it never claims a whole-library search. */
-export function DocumentBacklinks({ document, onOpenReference }: { document: SavedCenter; onOpenReference?: (reference: ObjectReferenceDto) => void }) {
+export function DocumentBacklinks({ document, onOpenReference, historical = false }: { document: SavedCenter; historical?: boolean; onOpenReference?: (reference: ObjectReferenceDto) => void }) {
   const [projection, setProjection] = useState<RelationProjectionDto | null>(null);
   const [coverage, setCoverage] = useState({ links: [] as Backlink[], limited: false, truncated: false, unsupported: false });
   const backlinks = coverage.links;
@@ -63,7 +63,13 @@ export function DocumentBacklinks({ document, onOpenReference }: { document: Sav
       if (token !== request.current || identity !== current.current) return;
       const next = readProjection(value, document);
       const page = next.filter(edge => edge.direction === "backlink")
-        .map(edge => ({ edge, source: sourceReference(edge, value.nodes) }));
+        .map(edge => {
+          const source = sourceReference(edge, value.nodes);
+          const object = source && value.nodes.find(node => node.key === edge.from)?.object;
+          const title = object && "content_sha256" in object && object.content_sha256 === edge.source_snapshot.content_sha256
+            && "title" in object && typeof object.title === "string" ? object.title.trim() : undefined;
+          return { edge, source, title };
+        });
       setProjection(value);
       setCoverage(previous => {
         const retained = cursor ? previous.links : [];
@@ -83,10 +89,11 @@ export function DocumentBacklinks({ document, onOpenReference }: { document: Sav
     }
   }
 
-  return <section className="document-backlinks" aria-label="本页反向链接">
-    <h4>反向链接</h4>
-    <p>读取当前保存版本的反链投影，只显示指向本页的引用。不查询全库，也不改动正文。</p>
-    <button type="button" disabled={busy} onClick={() => void load()}>{projection ? "重新读取反向链接" : "读取反向链接"}</button>
+  const label = historical ? `第 ${document.version} 版反向链接` : "反向链接";
+  return <section className="document-backlinks" aria-label={historical ? label : "本页反向链接"}>
+    <h4>{label}</h4>
+    <p>只显示其他文档当前版本中指向第 {document.version} 版的引用。{!historical && document.version > 1 && "如需查找指向旧版的引用，请在版本详情中查看。"}</p>
+    <button type="button" disabled={busy} onClick={() => void load()}>{projection ? "重新读取" : "读取"}{label}</button>
     {busy ? <p role="status">正在读取固定版本反链…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
     {projection ? <>
@@ -94,11 +101,12 @@ export function DocumentBacklinks({ document, onOpenReference }: { document: Sav
       {coverage.limited ? <p role="alert">已达到 {EDGE_LIMIT} 条反链的显示上限，还有反链未列出。</p> : null}
       {coverage.truncated ? <p role="alert">{projection.projection_truncated ? `这一页达到 ${EDGE_LIMIT} 条关系上限，另有 ${projection.omitted_edges ?? 0} 条未显示；当前反链只是部分投影。` : "已读取的页面中有关系超过单页上限，返回的投影不完整。"}</p> : null}
       {coverage.unsupported ? <p role="status">{projection.unsupported_sources.length ? `有 ${projection.unsupported_sources.length} 个来源的关系或集合元数据暂不支持，未当作无反链。` : "已读取的来源中有暂不支持的关系或集合元数据，部分反链可能未列出。"}</p> : null}
-      {backlinks.length ? <ul aria-label="反向链接列表">{backlinks.map(({ edge, source }) => (
+      {backlinks.length ? <ul aria-label="反向链接列表">{backlinks.map(({ edge, source, title }) => (
         <li key={edge.id}>
           <p>{kindLabels[edge.relation.kind]} · {edge.relation.label || "未填写说明"}{edge.origin === "collection_property" ? " · 来自集合记录" : ""}</p>
-          <p>来源 {edge.source_snapshot.document_id} · v{edge.source_snapshot.version}</p>
-          {source ? <button type="button" disabled={!onOpenReference} onClick={() => onOpenReference?.(source)}>打开来源固定版本 {referenceLabel(source)}</button>
+          {title ? <details><summary>来源身份</summary><p>{edge.source_snapshot.document_id} · v{edge.source_snapshot.version}</p>
+            <p>{edge.source_snapshot.content_sha256}</p></details> : <p>来源 {edge.source_snapshot.document_id} · v{edge.source_snapshot.version}</p>}
+          {source ? <button type="button" title={referenceLabel(source)} disabled={!onOpenReference} onClick={() => onOpenReference?.(source)}>打开来源固定版本 {title ? `${title} · v${edge.source_snapshot.version}` : referenceLabel(source)}</button>
             : <p role="status">来源对象不可用或身份不符；未替换为最新对象。</p>}
         </li>
       ))}</ul> : <p>{partial ? "当前结果未列出反链。" : projection.scan.complete ? "这一范围扫描完成，没有反链记录。" : "此页没有反链记录；扫描未完成。"}</p>}
