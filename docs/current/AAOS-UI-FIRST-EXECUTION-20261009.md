@@ -9515,3 +9515,60 @@ Owner 要求"该上传上传、该合并合并，确保删除本地仓库后云�
 **本地独有资产保全。** `.project-local` 共 38.8 GB / 46.6 万文件，其中 23.7 GB 是 10,092 个历史验收 run 目录（每次复制整份运行时）、6.5 GB 是归档（含 `storage-maintenance-20261204` 3.4 GB 重复副本），均可重建。经 Owner 选择方案 A，将**不可再生**部分备份到 `D:\All projects\AAOS-local-backup-20261210`：封签候选（`aff838b8` 安装器 526 MB + `0da0c74e` 更新包 48 MB）、`archives/record-20261009`（2.1 GB 原始字节）、`review`（J4/X7 验收包 + 隔离评审环境）、`ui-audit`（36 张双基线截图 + 报告）、`acceptance`、`candidates`，合计 **2,748 MB / 2,135 文件**；附 `README.md`（来源、清单、还原步骤、已知缺口）、`manifest.sha256`、`_verify.json`、`_copy-log.txt`。逐树比对 4/5 完全一致；`local-candidates` 的 24 项差额是源枚举因超长路径跳过的 `litellm` 基准数据，robocopy 已复制，备份为超集。
 
 **已知缺口。** `.hermes/` 4 文件 / 1.06 MB 因源文件 ACL 拒绝读取（`UnauthorizedAccessException`）未入备份，内容为 uv sdist/wheel 缓存，可由 `uv`/`pip` 重建。隔离评审环境的 `.wsb` 内含指向原仓库的绝对路径 `HostFolder`，换路径后需改 4 处。备份不是发布版本，不进入 Green。
+
+<a id="aaos-installed-classroom-subtitles-20261212"></a>
+
+### 2026-12-12 · #2862 安装态复核与课堂、字幕增量
+
+**结论为部分通过。** 0.6.14 的安装态已能在重启后打开固定幻灯片和测验。用户迅速进入课件时可能无法保存讲解位置。修复后的正式前端已接真实 Core 验证位置、草稿、提交和历史版本，尚需在新安装包执行原生验收。保留 V3、SUP-035、SUP-037 至 SUP-039 的现行范围和五个入口。
+
+#### 候选与安装证据
+
+- 复核时 main 为 `fc53d39d5d3e88f1ee9fc820fb7c7b48a4a6e0df`。[草稿 #325](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/325) 的 `dot/aaos-windows-host-serde-20261211` 为 `a243821df356e9a9a2d452e5883ea4c6af9c1463`，树 `7156847a8ee8a838bb4ae249e9c00031f953caed`。目标为 `codex/siyuan-exchange-review-20261123` 的 `77be488aa30bd1ad5c535b3fbf339d98f2a157cd`。初始隔离检出干净。未纳入 #326。
+- [CI #2862 第一次执行](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/48918589459) 为失败，20 个作业中 18 个成功。Windows [构建](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/48918589459/job/150452431574)及[安装](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/48918589459/job/150461402250)通过。[rust-vnext](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/48918589459/job/150452431494) 及[汇总](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/48918589459/job/150464585953)失败。
+- 构建产物 16593605626 的 SHA-256 为 `4cde9271a5e14f048946fcaec2c9340d6f80b5b2c0f7cd6d966520b8a00a59a0`。安装器 `ArcheAxis Knowledge_0.6.14_x64-setup.exe` 为 `bba821d5bedd7f5dda83b3dfa6d02db260569aabfd3dc8f0c9d7ae0a32af8a2f`。前端压缩产物为 `dac2efa65e5324fc36764f45ad064571c808bdd498ae3c7c0c2631f8a2a83c3d`。
+- 离线解包核对清单 20,085 项，5 个 NSIS 辅助项仅核名称。安装态 Host 为 `3a2dc288ee6db11c2fc6bdef696142f8ea5de427a2d4a6dd0f8c4e0c57f33fe0`，独立 EXE 为 `81923960ed287a0d4c57ecec47cf7eabdb51802eda458ed8d66a30be9434b78f`，差异为 Tauri 包类型标识的 3 字节。安装态 Core 为 `bfd679e9156482bcee1ca364ae909eaee8768912ba5272db04c9ed2c95887e34`，Node 为 `ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32`。字节一致性仅覆盖本次产物，构建来源仍保留清单原有资格限制。
+- 原生证据 16594640751 为 `44a89d706c8ce8fdcba2e9c21f0c237face4dd351ba716485df13baf514f2de2`。查 `task-runtime/aaos01-webdriver/b6e8c5e066cb4f2387abe985291b53c9/` 下的 install-preflight、lifecycle-receipt、openmaic-installed 三份 JSON。Windows Server 2025、WebView2 158.0.4370.61、当前用户 NSIS /S。启动 PID 5848，Core 1312，普通关闭后 Core 退出。同包覆盖、清洁卸载保留数据、重装读取任务通过。另有强制清理场景。跨版本升级、回退、无 WebView2 机器及手工向导未执行。
+- 各旅程见 `runs/fd2a08c715/webdriver-<标识>/tmp/journey/receipt.json`。课堂 8849c1c4c7f0 用已安装 Core、Node、合成回环生成，Core 重启后 4 次复读均未再次调用 worker，模型计数 7→7。宿主 6544 正常退出后 912 新会话打开相同数据根。材料、幻灯片、测验的 ID、v1、摘要和两次回执相符。native-driver.log 第 1940、3371、5362、6793 行对应两次可见正文断言，另有 4 张截图。未执行互动 HTML。此次文档正文为空，大纲文本另传，UI 未发起生成，也未制造 v2 干扰。题目可见通过，实际提交、供体评分、讲解位置恢复均未执行。
+- 8715184bf7a4 留有格式、损坏样例与工作区内恢复证据，4a4447bc297f 验证草稿冲突，271270d2d3e2 验证分组导入、学习恢复和能力切换。四条旅程数据隔离，不能据此合并成一批对象的全程验收。
+- Rust 的 `document_cloud_loop` 为 7 过 1 败。第 202 行在未篡改分支收到 `invalid_worker_response`，HTTP 201 仅表明已记录尝试。5 秒时的 Python 栈来自诊断采样，缺响应及异常记录。Linux 同提交仅运行 `actual_check_worker_dispatches_only_exact_confirmed_material_with_synthetic_transports`，1 过、7 过滤，耗时 2.81 秒。另一次受控延迟 5.35 秒后仍记录到注入异常，Windows 根因待定。保留原时限，下一步按启动、导入就绪、子进程退出和响应完整性定位。
+
+#### 独立增量与复核路径
+
+Linux x86_64、Python 3.12.16、Node 24.24.0、Chromium 158，正式 React 生产构建，模拟 Tauri 通信，业务请求实际发往 Rust Core。Core 由 `cargo build --locked -p archeaxis-api` 构建，SHA-256 为 `d1211dc73af0f6ea5bd305f12407ef1064d4d1128c88fb3678c1c24fc888f467`。三条增量使用同一份前端，按相对路径排序的文件哈希清单为 `8bbe9141281114c507baf338ce72af87057be276777bafc4db1cacab56f6b484`。构建记录的改动摘要为 `da102c88c9f213d22e58f87c47ee166a6b5ad12c4269513866c620d4295453d9`。随后仅增强验收脚本、测试并追加本节，产品前端未变。下列首轮运行目录均在隔离检出的 `.project-local/`，原始证据独立保管，不随源码推送。
+
+1. **失败复现。** 原 CI 前端的 `first/course-krwmrqnh/receipt.json` 和 `0-failure.png` 记录导航至课堂、打开幻灯片、点第二步，保存持续禁用。场景投影、固定版本和材料分别在 463、468、480 毫秒返回，导航保存 531 毫秒才返回。原逻辑仅在首次打开且工作区已就绪时读取位置。用未保存和保存中两条回归复现，修后在工作区与恢复代次相同的情况下允许提前读位置，写入仍要求就绪，恢复待确认时拒绝。
+2. **通过，课堂代表路径。** `first/course-qgmkuww4/receipt.json`，摘要 `472fcf99789288bd6710ed00991a3f1ac36c926d3c7c3adc93d81b33489748df`。创建光谱材料并读取 v1 正文，通过离线场景构建接口、实际 Node 和 OpenMAIC 1.3.0 适配器生成两个场景，输入为合成内容，未调用模型。Core 67 → 185 → 286 均正常退出，后两轮移除 Node 与生成路由。1280×800 存第 2 步、错选红光、核对并存草稿，960×624 重开后恢复草稿、改选紫光、核对并提交。通过 Core 把材料升级到 v2，第三次打开显示绑定历史 v1。同一次尝试 `attempt_0941db8a-96d2-475f-8f50-7660ef591e92` 与同一提交事件，未重复写入。4 次位置文档未找到对应首次尚未创建的位置和未保存位置的测验。参考对照一致，provider_correct 为空，独立掌握未建立。
+3. **通过，字幕代表路径。** `subtitle-wj93f64b/receipt.json`，摘要 `3fe795ae11f12eb79c6d950feccecca45917103215fce611750389f3dfc5520e`。正式阅读页在无关联笔记时也显示独立字幕引用。SRT、VTT 导入，真实 Python worker 转换，在同文重叠字幕中选择第 2 条。重启 Core 和浏览器并撤下字幕处理路由，手动重开原件，跳至 00:00:02.500–00:00:04.500，分别聚焦“轨道🌒”和“盐 & 岩”。保留任务读取运行时。完全撤下运行时的独立试验返回 404，拒绝跳转。未验媒体联动、自动打开原件。SRT 完整原文直接预览仍有缺口。
+4. **通过，验收脚本 Linux 联调。** `first/journey-71ixhoao/receipt.json`，摘要 `3c6f50bc7da9c46b3b0955590ad365efb7947ac7aa08e9d91461d29f9bfd183f`。使用同一正式前端和真实 Core，执行 GroupedUI 与 installed_classroom，19 次可信指针投递、8 张截图。Core 90 → 222 后只复读，第二步、作答及事件一致。新增安装探针从固定文档取非空正文，校验大纲、章节、来源、模型计数与位置。Windows 专用生成入口在 Linux 拒绝 Node 身份，保留原校验。实际安装态生成与新增冷读组合仍属原生未验。
+5. **局部检查。** 课堂相关 58 项、字幕相关 102 项、安装脚本定向回归 24 项通过。正式前端构建和设计系统检查通过。变动的 Python 文件按 CI 的 E9、F63、F7、F82 规则通过，完整 Ruff 检查仍报告与基线相同的 34 个问题。未改门禁、存储、依赖或正式 Core。
+
+#### V3 本轮证据矩阵
+
+下表只计算本轮实际查到的证据。局部通过保留其执行环境，未执行项不改变 required 范围。
+
+| 编号 | 状态 | 已核实范围和下一步 |
+| --- | --- | --- |
+| CL-01 | 部分通过 | 已核正式宿主与单写 Core、对象身份、重启和冲突。待同批对象四端核对。 |
+| CL-02 | 部分通过 | 原件、作业、EPUB 回跳与字幕代表样例有证据。逐类补解析损失、编辑、失败恢复、导出。 |
+| CL-03 | 未执行 | 补百科、社区、科研实际检索，核同源、版本、反证、接纳及撤销。合成检索失败单列。 |
+| CL-04 | 部分通过 | 独立证据含 Markdown、Obsidian 单向导出和 Canvas 投影。待真实双链、块引用、附件、冲突和往返。 |
+| CL-05 | 部分通过 | 课件展示、位置和作答分层已验。待提供方替换、正式评分和外部实践反馈。 |
+| CL-06 | 未执行 | LM Studio 实模和云端专业接口分开验，真实云推理按 V3 后续项保留。 |
+| CL-07 | 部分通过 | Windows 安装旅程通过，整轮 CI 失败。仍缺同一合格安装包的贯通及升级回退。 |
+| J1 | 部分通过 | 混合导入、草稿冲突、恢复分别有证据。补同一批次目录、继续任务与独立恢复。 |
+| J2 | 未执行 | 实际免费来源比较、证据变更、保留争议、重启与导出未贯通。 |
+| J3 | 部分通过 | 仅有指定交换样例。补真实应用版本、双向回写、增量冲突及本期特色消费者。 |
+| J4 | 需真人 | 实模消费、知识修正、独立复测和恢复后的授权拒绝尚未执行。保留使用者验收。 |
+| J5 | 部分通过 | 能力切换与已有结果读取分开验证。补接入、停用、替换、卸载后的同对象读取。 |
+| J6 | 部分通过 | 同包重装保留任务。补两版升级回退、无 WebView2、键盘、缩放、性能和人工体验。 |
+| X1 | 未执行 | 同一原件换引擎，核身份、版本、三产物及新旧结果读取。 |
+| X2 | 未执行 | 同提供方跨版本升降级与未知合同降级待验。 |
+| X3 | 部分通过 | OpenMAIC 静态幻灯片、题目和作答代表路径。未外推 H5P 或互动 HTML。 |
+| X4 | 部分通过 | 验安全文本、测验、定位和部分失败拒绝。补未知渲染器原件回退。 |
+| X5 | 部分通过 | 撤生成路由后可读旧结果，全部运行时撤下后字幕跳转失败。补真实中断、取消及迟到结果。 |
+| X6 | 部分通过 | 原 22 格式族中 19 项有局部证据，3 项未执行。37 互通中 3 项有局部证据，34 项未执行。全项通过均为 0。 |
+| X7 | 需真人 | 草稿、提交、参考核对与位置属于工程证据。独立学习效果、外部练习与反馈待验。 |
+| X8 | 部分通过 | Linux 已把资料升至 v2，课堂守住 v1。补资料与知识、研究、AI 同次改版的历史及失效提示。 |
+
+**下一步。** 先在新安装包对同一非空材料执行冷启动、作答和位置验收。用户侧应能从阅读页进入并继续上次课件，减少重复的课程列表和技术编号。前端保留五入口与黑白主题，核默认小窗到 1920×1080 及键盘焦点。后端先定位 Windows worker 的首个异常边界。ODS 单元格已有普通位置锚，研究备注在 `research.rs` 仍只接受文本与 PDF，属源码检查，未发新请求。数据侧优先用同文异址、同名异版和独立工作区恢复校验，不自动迁移引用或继承评测。仓库继续沿现有安装脚本和唯一执行记录，不改变权威入口。

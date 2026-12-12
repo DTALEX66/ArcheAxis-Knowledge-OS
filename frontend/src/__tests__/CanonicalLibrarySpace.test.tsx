@@ -41,6 +41,57 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="job_enqueue")).toBe(false);
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-layout");
   });
+  it.each(["srt", "vtt"])("SIMULATED: reopens a saved %s cue without creating a linked note", async extension => {
+    const quote = "轨道🌒";
+    const text = quote + "\n" + quote + "\n";
+    const bytes = Buffer.from(extension === "srt"
+      ? "1\n00:00:01,000 --> 00:00:03,000\n轨道🌒\n\n2\n00:00:02,500 --> 00:00:04,500\n轨道🌒\n"
+      : "WEBVTT\n\n00:01.000 --> 00:03.000\n轨道🌒\n\n00:02.500 --> 00:04.500\n轨道🌒\n");
+    const revision = createHash("sha256").update(bytes).digest("hex");
+    const file = {...source, source_revision: revision, sha256: revision, original_name: "轨道." + extension};
+    const loss = JSON.stringify({params: {worker_structure: [1000, 2500].map((offset_ms, i) => ({
+      kind: "cue", path: ["cue-" + (i + 1)], offset_ms, duration_ms: 2000, char_start: i * 4, char_end: i * 4 + 3,
+    }))}});
+    const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+    const job = {job_id: "job", attempt: 1, input_ref: source.source_id, state: "succeeded", kind: "subtitles"};
+    const position = JSON.stringify({type: "time", job_id: job.job_id, attempt: 1, cue_index: 1, start_ms: 2500,
+      end_ms: 4500, checksum: sha(quote), result_sha256: sha(loss)});
+    const anchor = {anchor_id: "second", source_id: file.source_id, source_revision: revision, position, location_status: "located"};
+    let current = true;
+    bridge.call.mockImplementation(async (op: string, payload: Record<string, unknown>) => {
+      switch (op) {
+        case "documents_list": return {documents: []};
+        case "sources_list": return {sources: [file]};
+        case "source_original": return {source_id: file.source_id, name: file.original_name, media_type: "text/plain",
+          sha256: revision, content_base64: bytes.toString("base64")};
+        case "anchors_list": return {anchors: [anchor]};
+        case "anchor_resolve": return {...anchor, status: current ? "CURRENT" : "STALE",
+          scope: "locator_provenance_only", current_source_revision: revision};
+        case "jobs_get": return job;
+        case "source_job_transform": return {source_id: file.source_id, job_id: job.job_id, content: text, raw_sha256: revision};
+        case "job_output": {
+          const content = payload.kind === "text" ? text : loss;
+          return {content, metadata: {kind: payload.kind, sha256: sha(content), byte_length: Buffer.byteLength(content)}};
+        }
+        default: throw new Error(op);
+      }
+    });
+    render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={file}/>);
+    await screen.findByRole("button", {name: "创建可编辑草稿"});
+    const link = screen.getByRole("button", {name: "字幕 2 · 00:00:02.500 – 00:00:04.500"});
+    expect(bridge.call.mock.calls.some(([op]) => op === "job_output")).toBe(false);
+    fireEvent.click(link);
+    const excerpt = await screen.findByRole("region", {name: "已定位字幕段"});
+    expect(excerpt).toHaveFocus();
+    expect(excerpt.querySelector("mark")).toHaveTextContent(quote);
+    expect(excerpt).toHaveTextContent("字幕 2 · 00:00:02.500 – 00:00:04.500");
+    current = false;
+    fireEvent.click(link);
+    await screen.findByText(/引用定位未通过当前核验/);
+    expect(screen.queryByRole("region", {name: "已定位字幕段"})).not.toBeInTheDocument();
+    expect(bridge.call.mock.calls.filter(([op]) => op === "jobs_get")).toHaveLength(1);
+    expect(bridge.call.mock.calls.some(([op]) => ["document_create","anchor_create","job_execute"].includes(op))).toBe(false);
+  });
   it("seeks to the persisted video tail and actual frame from the ordinary reader without playing or creating an anchor", async () => {
     const videoSource = { ...source, original_name: "fixed-colors-with-speech.mp4" };
     const tail = { start_ms: 8560, end_ms: 11760, text: "The blue circle contains seven notes." };

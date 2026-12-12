@@ -1773,7 +1773,7 @@ def main():
     parser.add_argument("--ui-format-citations", action="store_true", help="Actual supported structure citation controls with restart resolution")
     parser.add_argument("--ui-original-text-citations", action="store_true", help="Actual TXT/MD original Ctrl+A selection, byte range and restart resolution")
     parser.add_argument("--installed-openmaic-ui-receipt", type=Path,
-                        help="Independent installed OpenMAIC loopback generation, native fixed slide/quiz reading and cold reopening")
+                        help="Independent installed OpenMAIC loopback generation, native fixed scene reading, position and quiz submission with cold reopening")
     parser.add_argument("--installed-draft-conflict-loop", action="store_true", help="Independent installed synthetic initialization + trusted UI 409 recovery; no Owner qualification")
     parser.add_argument("--grouped-common-owner-loop", action="store_true", help="Current grouped UI authored TXT/MD journey; bridge reads only, no Owner signoff")
     parser.add_argument("--grouped-pointer-navigation", action="store_true", help="Observe one native pointer navigation after restart, without keyboard substitution")
@@ -2340,29 +2340,12 @@ def main():
             journey = v3.Journey(ui=controls, bridge=bridge, js=js, wait=wait, restart=openmaic_restart,
                 screenshot=screenshot, work=work, report=section, model=None)
             seeds = generated["native_ui_seed"]
-            def qualify_saved_openmaic(stage):
-                current = journey.read("system_version")
-                assert Path(current["workspace_db"]).samefile(work / "data/archeaxis.sqlite")
-                material = journey.read("document_get", {"document_id": seeds["material"]["document_id"]})
-                assert v3.snapshot(material) == seeds["material"]
-                for role, needle, scope in (("slide", "SYNTHETIC_SLIDE_TEXT", "文本幻灯片"),
-                                             ("quiz", "SYNTHETIC_QUIZ_QUESTION", "固定版本课件")):
-                    pin = seeds["scenes"][role]
-                    document = journey.read("document_get", {"document_id": pin["document_id"]})
-                    assert v3.snapshot(document) == {key: pin[key] for key in ("document_id", "version", "content_sha256")}
-                    assert document["title"] == pin["title"]
-                    v3.scene_panel(journey, document)
-                    journey.text("固定版本课件", "绑定材料仍为当前版本")
-                    journey.text(scope, needle)
-                    screenshot(f"installed-openmaic-{role}-{stage}.png")
-            qualify_saved_openmaic("initial")
-            journey.cold()
-            qualify_saved_openmaic("restart")
+            v3.installed_classroom(journey, seeds)
             close_session()
             section.update(status="PASS", source=seeds["material"], fixed_scenes=seeds["scenes"],
                 generation_scope="INSTALLED_CORE_NODE_SYNTHETIC_LOOPBACK",
                 displayed_scope="NATIVE_SAFE_SLIDE_AND_QUIZ_READER",
-                quiz_answer_submitted=False, interactive_html_executed=False, owner_acceptance=False)
+                interactive_html_executed=False, owner_acceptance=False)
             receipt["ok"] = True
             raise _GroupedJourneyCompleteError()
         if args.v3_consumer_loop:
@@ -2938,6 +2921,13 @@ def main():
                 receipt["owned_failure_processes"] = "diagnostic collection failed"
                 receipt["diagnostic_error"] = type(diagnostic_error).__name__
         if session:
+            if args.installed_openmaic_ui_receipt and "installed_openmaic_ui" in receipt:
+                section = receipt["installed_openmaic_ui"]
+                section["status"] = "FAIL"
+                try:
+                    section["failure_ui_operation_receipts"] = js("return window.__v3NativeObserver??[]")
+                except Exception as capture_error:
+                    section["observation_error"] = type(capture_error).__name__
             try:
                 if args.v3_consumer_loop:
                     receipt.setdefault("v3_consumers", {})["failure_ui_operation_receipts"] = js("return window.__v3NativeObserver??[]")

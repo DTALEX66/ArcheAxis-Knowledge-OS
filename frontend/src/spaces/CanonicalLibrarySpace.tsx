@@ -742,7 +742,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     if(!showSource||!pickedSubtitle)return;
     const element=subtitleTarget.current;
     element?.focus({preventScroll:true});
-    element?.scrollIntoView({block:"nearest"});
+    element?.scrollIntoView?.({block:"nearest"});
   },[pickedSubtitle,showSource]);
   const subtitleExcerpt=pickedSubtitle?<section ref={subtitleTarget} tabIndex={-1} aria-label="已定位字幕段">
     <h5>字幕 {pickedSubtitle.index+1} · {pickedSubtitle.label}</h5>
@@ -766,7 +766,7 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
       const stored:unknown = JSON.parse(proof.position);
       if (!stored || typeof stored !== "object" || Array.isArray(stored)) throw new Error("invalid locator");
       location = stored as Record<string,unknown>;
-    } catch { if (epoch === generation.current) setMessage("引用核验未完成，请保留来源记录后重试。"); return; }
+    } catch { if (epoch === generation.current && jumpId === subtitleJump.current) setMessage("引用核验未完成，请保留来源记录后重试。"); return; }
     setShowSource(true);
     if(location.type==="time"&&isSubtitle(source.original_name)){
       const pin=subtitleTiming(location);
@@ -1007,7 +1007,15 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const researchOrigin=source&&initialSourceTarget?.source_id===source.source_id
     &&initialSourceTarget.source_revision===source.source_revision&&initialSourceTarget.sha256===source.sha256
     ?initialSourceTarget.research_origin:undefined;
-  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理"><h3>来源 {source.original_name}</h3>{originalTextCitation}<RawReceiptButton label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document?<>{sourcePreview}<button disabled={busy||canvasDraftBlocked} title={canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>整理此来源为知识候选</button>{researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
+  // A subtitle can have saved time references before the reader has a linked note.
+  // Once a note exists the same links live in its details pane.
+  const standaloneSubtitleLinks = !document && isSubtitle(source?.original_name) && anchors.length > 0 ?
+    <section aria-label="原件引用定位">
+      <h4>原件引用定位</h4>
+      {sourceAnchorLinks}
+      {subtitleExcerpt}
+    </section> : null;
+  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理"><h3>来源 {source.original_name}</h3>{originalTextCitation}<RawReceiptButton label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document?<>{standaloneSubtitleLinks}{sourcePreview}<button disabled={busy||canvasDraftBlocked} title={canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>整理此来源为知识候选</button>{researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
   const readerBatchTools=<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>继续处理本批次，或点“读取历史批次”找回上次导入。链接只从固定原件解析；请明确选择已保存文档和目标，不会按同名猜测。</p>{folderRelations}</details>;
   const learningDocument = purpose === "reader" && document && readerLearningSnapshot?.document_id === document.document_id
     ? readerLearningSnapshot : null;

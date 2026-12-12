@@ -10,9 +10,9 @@ import { openMaic13Fixture } from "../test/fixtures/openmaicV2";
 import officialInteractiveSource from "../../../services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/e2e/fixtures/interactive-state.ts?raw";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
-const working = vi.hoisted(() => ({ server: { workspace_id: "workspace_1", restore_epoch: "epoch_1", recovery_requires_confirmation: false } }));
+const working = vi.hoisted(() => ({ status: "ready", server: { workspace_id: "workspace_1", restore_epoch: "epoch_1", recovery_requires_confirmation: false } }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
-vi.mock("../presentation/useCoreWorkingState", () => ({ useOptionalCoreWorkingState: () => ({ status: "ready", server: working.server, state: {} }) }));
+vi.mock("../presentation/useCoreWorkingState", () => ({ useOptionalCoreWorkingState: () => ({ status: working.status, server: working.server, state: {} }) }));
 const source = { document_id: "material_1", version: 1, content_sha256: "c".repeat(64) };
 const makeDoc = (id: string, version: number, editor: unknown): DocumentDto => ({ document_id: id, version, content_sha256: String(version).repeat(64),
   title: "候选课件", editor_json: editor, text_projection: "候选课件", blocks: [], source_id: null, source_revision: null });
@@ -443,6 +443,8 @@ it("keeps a saved diagram inert with duplicate JSON, unresolved edges, or a miss
 
 beforeEach(() => {
   bridge.call.mockReset();
+  working.status = "ready";
+  working.server.recovery_requires_confirmation = false;
   working.server.restore_epoch = "epoch_1";
 });
 
@@ -961,6 +963,57 @@ it("replays donor whiteboard shapes and a dashed arrow from the saved step", asy
   expect(screen.getByText("第 4 / 6 步")).toBeVisible();
   expect(within(screen.getByRole("region", { name: "讲解白板" })).getAllByRole("img").map(item => item.getAttribute("aria-label")))
     .toEqual(["白板矩形", "白板圆形", "白板三角形", "白板箭头"]);
+});
+
+it.each(["unsaved", "saving"])("opens a pinned position while navigation is %s and saves only once ready", async status => {
+  const f = fixture();
+  const position = await ScenePosition.open(sceneView(f.doc, f.row), working.server.workspace_id);
+  let saved = makeDoc(position.documentId, 1, { type: "doc", content: [], attrs: { archeaxis_scene_position: {
+    schema: "archeaxis.scene-position/v1", workspace_id: working.server.workspace_id,
+    scene: { document_id: f.doc.document_id, version: f.doc.version, content_sha256: f.doc.content_sha256 },
+    step: 1, learning_evidence: "NONE",
+  } } });
+  bridge.call.mockImplementation(async (op, p) => {
+    if (op === "documents_list") return { documents: [f.doc], next_cursor: null };
+    if (op === "course_openmaic_package_projection") return f.pack;
+    if (op === "document_version") return f.doc;
+    if (op === "document_get" && p.document_id === source.document_id)
+      return { ...makeDoc(source.document_id, 1, {}), content_sha256: source.content_sha256 };
+    if (op === "document_get" && p.document_id === position.documentId) return saved;
+    if (op === "document_draft" && p.document_id === position.documentId && p.body.expected_version === 1)
+      return saved = makeDoc(position.documentId, 2, p.body.editor_json);
+    throw new Error("unexpected operation");
+  });
+  working.status = status;
+  const panel = render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  const save = await screen.findByRole("button", { name: "保存阅读位置" });
+  expect(screen.getByLabelText("讲解步骤")).toHaveTextContent("第 2 /");
+  fireEvent.click(screen.getByRole("button", { name: "下一步讲解" }));
+  expect(save).toBeDisabled();
+  expect(saved.version).toBe(1);
+  working.status = "ready";
+  panel.rerender(<OpenMaicScenePanel />);
+  expect(save).toBeEnabled();
+  expect(screen.getByLabelText("讲解步骤")).toHaveTextContent("第 3 /");
+  fireEvent.click(save);
+  await screen.findByText("阅读位置已保存并读回；未记录成绩或掌握。");
+  expect(saved.version).toBe(2);
+  expect(saved.editor_json).toMatchObject({ attrs: { archeaxis_scene_position: { step: 2, learning_evidence: "NONE" } } });
+});
+
+it.each(["blocked", "recovery", "loading"])("does not adopt a reading position while workspace is %s", async status => {
+  const f = fixture();
+  serveSlider(f);
+  working.status = status;
+  working.server.recovery_requires_confirmation = status === "recovery";
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  expect(await screen.findByRole("button", { name: "保存阅读位置" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "读取已保存位置" })).toBeDisabled();
+  expect(bridge.call.mock.calls.filter(([op]) => op === "document_get")).toEqual([["document_get", { document_id: source.document_id }]]);
 });
 
 it("a failed position read does not block the lesson or trap read-only navigation", async () => {

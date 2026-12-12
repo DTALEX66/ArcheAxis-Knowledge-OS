@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { verifiedJobOutput } from "../presentation/jobContentExecution";
+import { timeLabel } from "../presentation/subtitleLocation";
 import { utf8Sha256 } from "./TranscriptionCues";
 import type { AnchorDto } from "../api/generated/core-contract";
 
@@ -28,10 +29,6 @@ function nativeWhere(entries:unknown[],node:Record<string,unknown>,format:unknow
  const narrowed=matches.filter(entry=>Object.entries(where).every(([field,value])=>entry[field]===value));
  if(narrowed.length!==1||narrowed[0]!==node)throw new Error("native location remains ambiguous");
  return where;
-}
-function subtitleClock(ms:number){
- const pad=(n:number,length=2)=>String(n).padStart(length,"0");
- return `${pad(Math.floor(ms/3600000))}:${pad(Math.floor(ms/60000)%60)}:${pad(Math.floor(ms/1000)%60)}.${pad(ms%1000,3)}`;
 }
 function sameNativeWhere(actual:unknown,expected:unknown):boolean {
  if(!actual||!expected||typeof actual!=="object"||typeof expected!=="object"||Array.isArray(actual)||Array.isArray(expected))return false;
@@ -76,7 +73,7 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
     const snapshot=await coreCommand<Record<string,unknown>>("source_job_transform",{source_id:sourceId,job_id:jobId});
     if(snapshot.source_id!==sourceId||snapshot.raw_sha256!==revision||snapshot.job_id!==jobId||snapshot.content!==text.content)throw new Error("subtitle original identity");
     position={type:"time",job_id:jobId,attempt:state.attempt,cue_index:cueIndex,start_ms:start,end_ms:end,result_sha256:loss.metadata.sha256};
-    path=`字幕 ${cueIndex+1} · ${subtitleClock(start)} – ${subtitleClock(end)}`;
+    path=`字幕 ${cueIndex+1} · ${timeLabel(start)} – ${timeLabel(end)}`;
    }
    if(where)position.where=where;
    if(kind==="pdf_line"||kind==="ocr_line")Object.assign(position,{char_start:node.char_start,char_end:node.char_end,result_sha256:structure.metadata.sha256});
@@ -98,5 +95,6 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
   }catch{if(current===epoch.current)setMessage("结构位置引用未确认；保留原件和任务结果后重试。");}
   finally{if(current===epoch.current&&flight.current===current){flight.current=null;setBusy(false);}}
  }
- return <section aria-label="转换结构引用"><p>选择本次任务中非空结构位置的顺序，系统会再次检查原件和处理记录。</p><label>引用位置序号 <input type="number" min="1" step="1" value={ordinal} disabled={busy} onChange={event=>{setOrdinal(event.target.value);setPreview(null);setMessage("");}}/></label><button disabled={busy} onClick={()=>void cite(true)}>预览所选引用</button>{preview?<div aria-label="所选引用预览"><p>{preview.path}</p><pre>{preview.content}</pre><p>尚未保存；引用时再次核对内容。</p></div>:null}<button disabled={busy||(isSubtitle&&(!preview||savedBindings.current.has(preview.binding)))} onClick={()=>void cite()}>{isSubtitle?"引用此字幕段":"引用所选结构位置"}</button>{message?<p role="status">{message}</p>:null}</section>;
+ const alreadySaved=isSubtitle&&preview!==null&&savedBindings.current.has(preview.binding);
+ return <section aria-label="转换结构引用"><p>选择本次任务中非空结构位置的顺序，系统会再次检查原件和处理记录。</p><label>引用位置序号 <input type="number" min="1" step="1" value={ordinal} disabled={busy} onChange={event=>{setOrdinal(event.target.value);setPreview(null);setMessage("");}}/></label><button disabled={busy} onClick={()=>void cite(true)}>预览所选引用</button>{preview?<div aria-label="所选引用预览"><p>{preview.path}</p><pre>{preview.content}</pre>{!alreadySaved&&<p>引用时会再次核对内容。</p>}</div>:null}<button disabled={busy||alreadySaved||(isSubtitle&&!preview)} onClick={()=>void cite()}>{isSubtitle?"引用此字幕段":"引用所选结构位置"}</button>{message?<p role="status">{message}</p>:null}</section>;
 }

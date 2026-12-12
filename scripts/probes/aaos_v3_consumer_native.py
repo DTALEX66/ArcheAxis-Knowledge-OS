@@ -343,6 +343,7 @@ if(!window.__v3NativeObserver){
     'learning_deeptutor_question_turn_status','learning_deeptutor_question_accept',
     'learning_deeptutor_practice_grade','learning_deeptutor_teaching_feedback',
     'learning_provider_activity_create','learning_provider_attempt_start','learning_provider_attempt_submit',
+    'course_openmaic_outline_generate','course_openmaic_interactive_outline_generate','course_openmaic_scene_generate',
     'teaching_create','course_openmaic_package_projection','machine_task_get','machine_tasks_list']);
    const row=req&&allowed.has(req.operation)?{operation:req.operation,payload:structuredClone(req.payload),state:'pending'}:null;
    if(row){if(window.__v3NativeObserver.length>=512)throw new Error('V3 observation budget exceeded');window.__v3NativeObserver.push(row);}
@@ -687,6 +688,133 @@ def scene_panel(j, doc):
     title = doc["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]["worker_document"]["scene"]["title"]
     j.text("固定版本课件", title)
     return scope
+
+
+def _installed_position(j, scope, pin, stage, evidence):
+    initial = stage == "initial"
+    if initial:
+        j.text("讲解步骤", "第 1 / 2 步")
+        j.click("下一步讲解", scope)
+    j.text("讲解步骤", "第 2 / 2 步")
+    j.text("逐步讲解", "SYNTHETIC_SLIDE_OPENING")
+    if initial:
+        j.click("保存阅读位置", scope)
+        j.text("已生成课件", "阅读位置已保存并读回")
+    [(position, value)] = j.namespace("archeaxis_scene_position", lambda v: v["scene"] == snapshot(pin))
+    assert value["workspace_id"] == evidence["workspace_id"]
+    assert value["step"] == 1 and value["learning_evidence"] == "NONE"
+    evidence["position"] = {"document": snapshot(position), "value": value}
+    j.ui.reveal_selector(j.scope("逐步讲解") +
+                         "//p[@aria-live='polite' and normalize-space(.)='SYNTHETIC_SLIDE_OPENING']" + VISIBLE)
+    j.screenshot(f"installed-openmaic-position-{stage}.png")
+
+
+def _installed_answer(j, scope, pin, stage, evidence):
+    initial = stage == "initial"
+    if initial:
+        j.click("开始记录本次作答", scope)
+        option = scope + "//label[normalize-space(.)='Alpha']//input[@type='radio']" + VISIBLE
+        j.enabled(option)
+        j.ui.click_revealed_selector(option)
+        j.click("保存作答", scope)
+        j.text("固定版本课件", "本次作答已保存并读回核对")
+        actions = j.observations()
+        [start] = [r for r in actions if r["operation"] == "learning_provider_attempt_start"]
+        [submit] = [r for r in actions if r["operation"] == "learning_provider_attempt_submit"]
+        for action in (start, submit):
+            assert action["state"] == "returned" and 200 <= action["response"]["status"] < 300
+        pending = start["response"]["body"]
+        result = j.report["quiz_submission"] = submit["response"]["body"]
+        assert pending["state"] == "pending" and pending["duplicate"] is False
+        assert pending["activity_id"] == result["activity_id"] and pending["attempt_id"] == result["attempt_id"]
+        assert result["duplicate"] is False and result["provider_correct"] is None
+        assert result["self_report"] is False and result["rating"] is None
+    result = j.report["quiz_submission"]
+    j.click("读取已保存作答", scope)
+    j.text("固定版本课件", "课件参考对照不是供体评分或独立掌握")
+    j.text("固定版本课件", "已提交：Alpha")
+    history = j.read("learning_provider_activity_get", {"activity_id": result["activity_id"]})
+    assert history["activity"]["material"] == snapshot(pin)
+    assert history["activity"]["activity_id"] == result["activity_id"] and history["next_cursor"] is None
+    assert history["provider_result_verification"] == "unverified_client_report"
+    assert history["independent_mastery"] == "not_established"
+    assert len(history["attempts"]) == 1, "Expected exactly one attempt on this fresh activity"
+    [attempt] = history["attempts"]
+    assert attempt["state"] == "submitted" and attempt["attempt_id"] == result["attempt_id"]
+    assert attempt["origin_restore_epoch"] == evidence["restore_epoch"]
+    assert attempt["client_event_id"] == result["client_event_id"] == attempt["result"]["client_event_id"]
+    assert attempt["result"] == {key: result[key] for key in (
+        "client_event_id", "answer", "provider_correct", "self_report", "rating")}
+    assert json.loads(result["answer"]) == {
+        "schema": "archeaxis.openmaic-response/v1", "question_type": "single", "values": ["A"]}
+    evidence["history"] = history
+    item = scope + "//li[@data-course-attempt-id=" + literal(attempt["attempt_id"]) + "]" + VISIBLE
+    j.ui.reveal_selector(item)
+    text = j.js("return document.evaluate(arguments[0],document,null,9,null).singleNodeValue.innerText", [item])
+    assert "已提交：Alpha" in text and "与课件参考答案一致" in text
+    evidence["answer_text"] = text
+    j.screenshot(f"installed-openmaic-answer-{stage}.png")
+
+
+def installed_classroom(j, seeds):
+    """Use only the installed generation receipt. No extra scene seeds or bridge writes."""
+    stages = j.report["installed_classroom"] = {}
+    j.observe()
+    for stage in ("initial", "restart"):
+        initial = stage == "initial"
+        if not initial:
+            j.cold()
+            restart = j.report["cold_restarts"][-1]
+            assert restart["normal_exit"] and restart["exit_code"] == 0
+            assert restart["old_pid"] != restart["new_pid"] and restart["old_session"] != restart["new_session"]
+        current = j.read("system_version")
+        assert Path(current["workspace_db"]).samefile(j.work / "data/archeaxis.sqlite")
+        state = j.read("ui_state_read")
+        material = j.read("document_get", {"document_id": seeds["material"]["document_id"]})
+        assert snapshot(material) == seeds["material"]
+        assert material["text_projection"].strip()
+        assert digest(material["text_projection"].encode()) == seeds["material_text_sha256"]
+        evidence = stages[stage] = {"workspace_id": state["workspace_id"], "restore_epoch": state["restore_epoch"]}
+        if not initial:
+            assert all(value == stages["initial"][key] for key, value in evidence.items()), "Workspace or restore epoch changed"
+        for role, needle, label in (("slide", "SYNTHETIC_SLIDE_TEXT", "文本幻灯片"),
+                                    ("quiz", "SYNTHETIC_QUIZ_QUESTION", "固定版本课件")):
+            pin = seeds["scenes"][role]
+            document = j.read("document_get", {"document_id": pin["document_id"]})
+            assert snapshot(document) == snapshot(pin) and document["title"] == pin["title"]
+            saved = document["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
+            assert json.loads(saved["request_frame"])["source"] == seeds["material"]
+            scope = scene_panel(j, document)
+            j.text("固定版本课件", "绑定材料仍为当前版本")
+            j.text(label, needle)
+            # Check the actual UI projection as well as the independently read document.
+            projections = [r for r in j.observations() if r["operation"] == "course_openmaic_package_projection"]
+            assert projections, "No UI scene projection recorded"
+            selected = projections[-1]
+            assert selected["state"] == "returned" and 200 <= selected["response"]["status"] < 300
+            assert selected["payload"]["body"]["document_ids"] == [pin["document_id"]]
+            [row] = selected["response"]["body"]["scenes"]
+            assert row["scene_type"] == role and row["document_id"] == pin["document_id"]
+            assert row["document_version"] == pin["version"] and row["document_content_sha256"] == pin["content_sha256"]
+            # The classroom may have retained the previous scene's scroll offset.
+            element = "div" if role == "slide" else "legend"
+            j.ui.reveal_selector(j.scope(label) + f"//{element}[normalize-space(.)={literal(needle)}]" + VISIBLE)
+            j.screenshot(f"installed-openmaic-{role}-{stage}.png")
+            if role == "slide":
+                _installed_position(j, scope, pin, stage, evidence)
+            else:
+                _installed_answer(j, scope, pin, stage, evidence)
+        operations = [r["operation"] for r in j.observations()]
+        for operation in ("learning_provider_activity_create", "learning_provider_attempt_start",
+                          "learning_provider_attempt_submit", "document_create"):
+            assert operations.count(operation) == int(initial), (stage, operation, operations)
+        assert "document_draft" not in operations
+        assert not any(op.startswith("course_openmaic_") and op.endswith("_generate") for op in operations)
+    j.report["ui_operation_receipts"].extend(j.observations())
+    assert stages["initial"] == stages["restart"], "Installed classroom state changed across restart"
+    j.report.update(quiz_answer_submitted=True, quiz_reference_comparison="MATCH",
+                    quiz_provider_grading="NOT_PERFORMED", independent_mastery="NOT_ESTABLISHED",
+                    saved_position_restored=True)
 
 
 def scenes(j, fixtures):

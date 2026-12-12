@@ -389,3 +389,155 @@ def test_chinese_css_attribute_selectors_keep_literal_unicode(probe):
     assert "\\u5386" not in selector
     source = (ROOT / "scripts/probes/aaos_v3_consumer_native.py").read_text(encoding="utf-8")
     assert "json.dumps(scope, ensure_ascii=False)" in source
+
+
+@pytest.mark.parametrize("fault", [
+    None, "projection", "source", "material_text", "workspace", "step", "position_version", "attempt",
+    "event", "start_rebound", "new_attempt", "wrong_answer", "wrong_reference", "graded", "regenerate", "resubmit",
+])
+def test_installed_classroom_checks_fixed_learning_state_without_replaying_writes(probe, tmp_path, monkeypatch, fault):
+    """Simulated evidence only. Fail if the reader can pass on the wrong records."""
+    def pin(name):
+        return {"document_id": name, "version": 1, "content_sha256": probe.digest(name.encode())}
+
+    db = tmp_path / "data/archeaxis.sqlite"
+    db.parent.mkdir()
+    db.touch()
+    scenes = {name: {**pin(name), "title": name} for name in ("slide", "quiz")}
+    seeds = {"material": pin("material"), "material_text_sha256": probe.digest(b"optics"), "scenes": scenes}
+    answer = {"schema": "archeaxis.openmaic-response/v1", "question_type": "single", "values": ["A"]}
+    submitted = {"activity_id": "activity", "attempt_id": "attempt", "client_event_id": "event",
+                 "provider_correct": None, "duplicate": False, "answer": json.dumps(answer),
+                 "rating": None, "self_report": False}
+    history = {"activity": {"activity_id": "activity", "material": pin("quiz")}, "next_cursor": None,
+               "provider_result_verification": "unverified_client_report", "independent_mastery": "not_established",
+               "attempts": [{"state": "submitted", "attempt_id": "attempt", "client_event_id": "event",
+                             "origin_restore_epoch": "initial", "result": {k: submitted[k] for k in (
+                                 "client_event_id", "answer", "provider_correct", "self_report", "rating")}}]}
+    events, clicks, images = [], [], []
+    restarted = False
+
+    def read(op, payload=None):
+        if op == "system_version":
+            return {"workspace_db": str(db)}
+        if op == "ui_state_read":
+            return {"workspace_id": "other" if restarted and fault == "workspace" else "own", "restore_epoch": "initial"}
+        if op == "document_get":
+            name = payload["document_id"]
+            if name == "material":
+                return {**pin(name), "text_projection": "other" if restarted and fault == "material_text" else "optics"}
+            source = pin("other") if restarted and fault == "source" else seeds["material"]
+            return {**pin(name), "title": name, "editor_json": {"attrs": {
+                "archeaxis_openmaic_scene_candidate": {"request_frame": json.dumps({"source": source})}}}}
+        assert op == "learning_provider_activity_get" and payload == {"activity_id": "activity"}
+        result = copy.deepcopy(history)
+        if restarted:
+            attempt = result["attempts"][0]
+            if fault == "attempt":
+                attempt["attempt_id"] = "other"
+            elif fault == "event":
+                attempt["client_event_id"] = "other"
+            elif fault == "new_attempt":
+                result["attempts"].append(dict(attempt))
+            elif fault == "wrong_answer":
+                attempt["result"]["answer"] = json.dumps({**answer, "values": ["B"]})
+            elif fault == "graded":
+                attempt["result"]["provider_correct"] = True
+        return result
+
+    def panel(_j, document):
+        role = document["document_id"]
+        row = {"document_id": role, "scene_type": role, "document_version": 1,
+               "document_content_sha256": document["content_sha256"]}
+        if restarted and fault == "projection":
+            row["document_version"] = 2
+        events.append({"operation": "course_openmaic_package_projection", "state": "returned",
+                       "payload": {"body": {"document_ids": [role]}},
+                       "response": {"status": 200, "body": {"scenes": [row]}}})
+        return "//section"
+
+    def click(label, _scope):
+        clicks.append((restarted, label))
+        if label == "保存阅读位置":
+            events.append({"operation": "document_create"})
+        elif label == "开始记录本次作答":
+            pending = {"activity_id": "activity", "state": "pending", "duplicate": False,
+                       "attempt_id": "other" if fault == "start_rebound" else "attempt"}
+            events.extend([{"operation": "learning_provider_activity_create"},
+                           {"operation": "learning_provider_attempt_start", "state": "returned",
+                            "response": {"status": 200, "body": pending}}])
+        elif label == "保存作答":
+            events.append({"operation": "learning_provider_attempt_submit", "state": "returned",
+                           "response": {"status": 200, "body": submitted}})
+
+    def cold():
+        nonlocal restarted
+        restarted = True
+        events.clear()
+        if fault in ("regenerate", "resubmit"):
+            events.append({"operation": "course_openmaic_scene_generate" if fault == "regenerate" else "learning_provider_attempt_submit"})
+        j.report["cold_restarts"] = [{"old_pid": 1, "new_pid": 2, "old_session": "a", "new_session": "b",
+                                      "normal_exit": True, "exit_code": 0}]
+
+    def position(namespace, predicate):
+        value = {"workspace_id": "own", "scene": pin("slide"), "learning_evidence": "NONE",
+                 "step": 0 if restarted and fault == "step" else 1}
+        assert namespace == "archeaxis_scene_position" and predicate(value)
+        return [({**pin("position"), "version": 2 if restarted and fault == "position_version" else 1}, value)]
+
+    def visible(_script, args):
+        assert "@data-course-attempt-id='attempt'" in args[0]
+        return "已提交：Alpha" + ("与课件参考答案不同" if restarted and fault == "wrong_reference" else "与课件参考答案一致")
+
+    monkeypatch.setattr(probe, "scene_panel", panel)
+    ui = SimpleNamespace(reveal_selector=lambda _: None, click_revealed_selector=lambda selector: clicks.append((restarted, selector)))
+    j = SimpleNamespace(work=tmp_path, report={"ui_operation_receipts": []}, observe=lambda: None,
+                        observations=lambda: events, ui=ui, click=click, cold=cold, read=read, namespace=position,
+                        screenshot=images.append, js=visible, text=lambda *_: None, scope=str, enabled=lambda _: None)
+    if fault:
+        with pytest.raises(AssertionError):
+            probe.installed_classroom(j, seeds)
+        assert "quiz_answer_submitted" not in j.report
+        return
+    probe.installed_classroom(j, seeds)
+    assert [name for after, name in clicks if after] == ["读取已保存作答"]
+    assert sum("Alpha" in label for _, label in clicks) == 1
+    assert len(images) == 8 and len(set(images)) == 8
+    assert j.report["quiz_answer_submitted"] and j.report["saved_position_restored"]
+    assert j.report["quiz_provider_grading"] == "NOT_PERFORMED"
+
+
+@pytest.mark.parametrize("fault", [None, "empty", "wrong_text", "outline_source", "outline_text",
+                                   "outline_version", "scene_index", "scene_source"])
+def test_installed_generation_requires_saved_material_and_exact_chapter(fault):
+    staged = module("aaos_openmaic_generation_staged_loop")
+    source = {"document_id": "optics", "version": 1, "content_sha256": "a" * 64}
+    outline = {"document_id": "outline", "version": 2, "content_sha256": "b" * 64}
+
+    def request(method, path, body=None):
+        if method == "POST":
+            assert path == "/api/v1/documents"
+            assert body["editor_json"]["content"][0]["content"][0]["text"] == "optics"
+            return 201, source
+        assert (method, path) == ("GET", "/api/v1/documents/optics/versions/1")
+        return 200, {**source, "text_projection": "other" if fault == "wrong_text" else "optics"}
+
+    def verify():
+        ref, text = staged.create_material(SimpleNamespace(request=request), "probe", " " if fault == "empty" else "optics")
+        field = "archeaxis_openmaic_outline_generate_candidate"
+        frame = {"source": outline if fault == "outline_source" else source,
+                 "source_text": "other" if fault == "outline_text" else "optics"}
+        doc = {**outline, "editor_json": {"attrs": {field: {"request_frame": frame}}}}
+        selection = staged.check_outline({"document": doc}, field, ref, text)
+        meta = {"outline_document_id": "outline", "outline_document_version": 1 if fault == "outline_version" else 2,
+                "outline_document_content_sha256": "b" * 64, "outline_index": 0 if fault == "scene_index" else 1}
+        saved = {"request_frame": json.dumps({"source": outline if fault == "scene_source" else source}),
+                 "derived_metadata": meta}
+        scene = {"editor_json": {"attrs": {"archeaxis_openmaic_scene_candidate": saved}}}
+        staged.check_selection({"document": scene}, selection, 1, ref)
+
+    if fault:
+        with pytest.raises(ValueError if fault == "empty" else RuntimeError):
+            verify()
+    else:
+        verify()

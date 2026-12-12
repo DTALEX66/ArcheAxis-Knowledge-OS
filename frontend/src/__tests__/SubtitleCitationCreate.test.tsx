@@ -34,6 +34,7 @@ describe("explicit subtitle time anchor",()=>{
   expect(writes()).toHaveLength(1);
   expect(JSON.parse(writes()[0][1].body.position)).toMatchObject({type:"time",cue_index:1,start_ms:8000,end_ms:9000});
   expect(commit).toBeDisabled();
+  expect(screen.getByLabelText("所选引用预览")).not.toHaveTextContent("尚未保存");
  });
  it("refuses an extraction bound to another revision",async()=>{
   const state=await install();render(makeView());await choose();state.revision="b".repeat(64);

@@ -189,6 +189,40 @@ def snapshot(document: dict) -> dict:
             "content_sha256": document["content_sha256"]}
 
 
+def create_material(core: Core, run_id: str, text: str) -> tuple[dict, str]:
+    """Read the exact saved version before handing its text to the outline worker."""
+    if not text.strip():
+        raise ValueError("empty synthetic material")
+    created = expect("create source document", *core.request(
+        "POST", "/api/v1/documents",
+        {"create_request_id": f"probe-src-{run_id}", "title": "Synthetic material",
+         "editor_json": {"type": "doc", "content": [
+             {"type": "paragraph", "content": [{"type": "text", "text": text}]}]}}), 201)
+    source = snapshot(created)
+    saved = expect("read fixed source document", *core.request(
+        "GET", f"/api/v1/documents/{source['document_id']}/versions/{source['version']}"), 200)
+    if snapshot(saved) != source or saved["text_projection"] != text:
+        raise RuntimeError("material or projected text changed before generation")
+    return source, saved["text_projection"]
+
+
+def check_outline(response: dict, field: str, source: dict, text: str) -> dict:
+    doc = response["document"]
+    frame = doc["editor_json"]["attrs"][field]["request_frame"]
+    if frame.get("source") != source or frame.get("source_text") != text:
+        raise RuntimeError("outline did not bind the saved material and its text")
+    return snapshot(doc)
+
+
+def check_selection(response: dict, outline: dict, index: int, source: dict) -> None:
+    saved = response["document"]["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
+    meta = saved["derived_metadata"]
+    pin = {"document_id": meta["outline_document_id"], "version": meta["outline_document_version"],
+           "content_sha256": meta["outline_document_content_sha256"]}
+    if pin != outline or meta["outline_index"] != index or json.loads(saved["request_frame"])["source"] != source:
+        raise RuntimeError("scene changed its outline, chapter or material")
+
+
 def scene_receipt(response: dict, route: str) -> dict:
     stored = response["document"]["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
     scene = stored["worker_document"]["scene"]
@@ -308,34 +342,35 @@ def main() -> int:
             version = expect("verify canonical database before fixture setup", *core.request("GET", "/api/v1/system/version"), 200)
             if not Path(version["workspace_db"]).samefile(data_root / "archeaxis.sqlite"):
                 raise RuntimeError("native UI seed opened the wrong canonical database")
-        created = expect("create source document", *core.request(
-            "POST", "/api/v1/documents",
-            {"create_request_id": f"probe-src-{args.run_id}", "title": "Synthetic material",
-             "editor_json": {"type": "doc", "content": []}}), 201)
-        source = snapshot(created)
+        source, source_text = create_material(core, args.run_id, "SYNTHETIC source material")
         if args.native_ui_seed:
-            receipt["native_ui_seed"] = {"material": source, "scenes": {}}
+            receipt["native_ui_seed"] = {
+                "material": source, "material_text_sha256": hashlib.sha256(source_text.encode()).hexdigest(),
+                "scenes": {}}
         outline = expect("generate outline", *core.request(
             "POST", "/api/v1/courses/openmaic/outlines/generate",
             {"create_request_id": f"probe-outline-{args.run_id}",
              "requirement": "Synthetic requirement",
-             "source_text": "SYNTHETIC source material", "model": None}), 200)
-        outline_id = outline["document"]["document_id"]
+             "source": source, "source_text": source_text, "model": None}), 200)
+        outline_pin = check_outline(outline, "archeaxis_openmaic_outline_generate_candidate", source, source_text)
+        outline_id = outline_pin["document_id"]
         receipt["outline"] = {
-            "document_id": outline_id,
+            **outline_pin,
             "generation_route": outline.get("generation_route"),
             "model_call": outline.get("model_call"),
             "outline_count": outline.get("outline_count"),
             "types": [item.get("type") for item in outline.get("outlines", [])],
         }
+        scene_pins = {}
         scenes: dict[str, dict] = {}
         for index, (label, route, count) in enumerate((
             ("slide", "slide", 2), ("quiz", "quiz", 1))):
             body = {"create_request_id": f"probe-{label}-{args.run_id}",
-                    "outline_document_id": outline_id, "outline_index": index,
+                    "outline_document_id": outline_id, "outline": outline_pin, "outline_index": index,
                     "source": source, "model": None}
             response = expect(f"{label} scene", *core.request(
                 "POST", "/api/v1/courses/openmaic/scenes/generate", body), 200)
+            check_selection(response, outline_pin, index, source)
             scene = scene_receipt(response, route)
             if scene["scene_route"] != route:
                 raise RuntimeError(f"{label} route mismatch: {scene}")
@@ -346,6 +381,7 @@ def main() -> int:
             if args.native_ui_seed:
                 doc = response["document"]
                 receipt["native_ui_seed"]["scenes"][label] = {**snapshot(doc), "title": doc["title"]}
+            scene_pins[label] = snapshot(response["document"])
             scenes[label] = scene
             receipt.setdefault("steps", []).append({"step": f"{label}_scene", **scene})
         receipt["scenes"] = scenes
@@ -354,10 +390,12 @@ def main() -> int:
             "POST", "/api/v1/courses/openmaic/outlines/generate-interactive",
             {"create_request_id": f"probe-int-outline-{args.run_id}",
              "requirement": "Synthetic interactive requirement",
-             "source_text": "SYNTHETIC interactive source material", "model": None}), 200)
-        interactive_outline_id = interactive_outline["document"]["document_id"]
+             "source": source, "source_text": source_text, "model": None}), 200)
+        interactive_pin = check_outline(
+            interactive_outline, "archeaxis_openmaic_interactive_outline_generate_candidate", source, source_text)
+        interactive_outline_id = interactive_pin["document_id"]
         receipt["interactive_outline"] = {
-            "document_id": interactive_outline_id,
+            **interactive_pin,
             "generation_route": interactive_outline.get("generation_route"),
             "model_call": interactive_outline.get("model_call"),
             "outline_count": interactive_outline.get("outline_count"),
@@ -370,10 +408,12 @@ def main() -> int:
 
         interactive_body = {
             "create_request_id": f"probe-interactive-{args.run_id}",
-            "outline_document_id": interactive_outline_id, "outline_index": 0,
+            "outline_document_id": interactive_outline_id, "outline": interactive_pin, "outline_index": 0,
             "source": source, "model": None}
-        interactive = interactive_scene_receipt(expect("interactive scene", *core.request(
-            "POST", "/api/v1/courses/openmaic/scenes/generate", interactive_body), 200))
+        interactive_response = expect("interactive scene", *core.request(
+            "POST", "/api/v1/courses/openmaic/scenes/generate", interactive_body), 200)
+        check_selection(interactive_response, interactive_pin, 0, source)
+        interactive = interactive_scene_receipt(interactive_response)
         if interactive["scene_route"] != "interactive":
             raise RuntimeError(f"interactive route mismatch: {interactive}")
         if interactive["widget_type"] != "diagram" or interactive["scene_widget_type"] != "diagram":
@@ -395,13 +435,14 @@ def main() -> int:
         replay: dict[str, dict] = {}
         for index, label in enumerate(("slide", "quiz")):
             body = {"create_request_id": f"probe-{label}-{args.run_id}",
-                    "outline_document_id": outline_id, "outline_index": index,
+                    "outline_document_id": outline_id, "outline": outline_pin, "outline_index": index,
                     "source": source, "model": None}
             response = expect(f"{label} replay", *core.request(
                 "POST", "/api/v1/courses/openmaic/scenes/generate", body), 200)
+            check_selection(response, outline_pin, index, source)
             if response.get("worker_invoked") is not False:
                 raise RuntimeError(f"{label} replay reran work: {response}")
-            if response["document"]["document_id"] != scenes[label]["document_id"]:
+            if snapshot(response["document"]) != scene_pins[label]:
                 raise RuntimeError(f"{label} replay returned a different candidate")
             replay[label] = {"worker_invoked": False,
                              "document_id": response["document"]["document_id"]}
@@ -409,23 +450,26 @@ def main() -> int:
             "POST", "/api/v1/courses/openmaic/outlines/generate-interactive",
             {"create_request_id": f"probe-int-outline-{args.run_id}",
              "requirement": "Synthetic interactive requirement",
-             "source_text": "SYNTHETIC interactive source material", "model": None}), 200)
+             "source": source, "source_text": source_text, "model": None}), 200)
         if outline_replay.get("worker_invoked") is not False:
             raise RuntimeError(f"interactive outline replay reran work: {outline_replay}")
-        if outline_replay["document"]["document_id"] != interactive_outline_id:
+        if snapshot(outline_replay["document"]) != interactive_pin:
             raise RuntimeError("interactive outline replay returned a different candidate")
         replay["interactive_outline"] = {
             "worker_invoked": False, "document_id": outline_replay["document"]["document_id"]}
         scene_replay = expect("interactive replay", *core.request(
             "POST", "/api/v1/courses/openmaic/scenes/generate", interactive_body), 200)
+        check_selection(scene_replay, interactive_pin, 0, source)
         if scene_replay.get("worker_invoked") is not False:
             raise RuntimeError(f"interactive replay reran work: {scene_replay}")
-        if scene_replay["document"]["document_id"] != interactive["document_id"]:
+        if snapshot(scene_replay["document"]) != snapshot(interactive_response["document"]):
             raise RuntimeError("interactive replay returned a different candidate")
         replay["interactive"] = {
             "worker_invoked": False, "document_id": scene_replay["document"]["document_id"]}
         receipt["restart_replay"] = replay
         receipt["model_call_after_restart"] = stub.calls
+        if stub.calls != receipt["model_call_count"]:
+            raise RuntimeError("model was called again during restart replay")
         receipt["ok"] = True
     except Exception as error:  # the receipt keeps the named failure
         receipt["ok"] = False

@@ -245,8 +245,10 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
   const [preview, setPreview] = useState<{ scene: SavedScene; scope: string } | null>(null);
   const previewScope = identity && working?.status === "ready" && !identity.recovery_requires_confirmation
     ? JSON.stringify([identity.workspace_id, identity.restore_epoch]) : null;
-  // A generation journal write can change status without changing the workspace or restore epoch.
-  const generationScope = identity && working && !identity.recovery_requires_confirmation
+  // Page navigation can still be saving when a lesson opens. Its journal and
+  // the position document share an identity but have independent revisions.
+  // Read the position now. Writes and interactive previews still require ready.
+  const workspaceScope = identity && working && !identity.recovery_requires_confirmation
     && (working.status === "ready" || working.status === "unsaved" || working.status === "saving")
     ? JSON.stringify([identity.workspace_id, identity.restore_epoch]) : null;
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState("");
@@ -308,7 +310,7 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
       if (expected && !sameValue(documentPin(read.document), expected)) throw new Error("当前结果已变化，保留原先生成的固定版本。");
       let savedPosition: ScenePosition | null = null, savedStep = 0, knownPosition = false;
       let savedSlider = read.slider ? initialSliderProgress(read.slider) : null;
-      if ((!read.fallback || read.slider || diagramPlaybackLength(read.diagramSteps)) && identity && working?.status === "ready" && !identity.recovery_requires_confirmation) {
+      if ((!read.fallback || read.slider || diagramPlaybackLength(read.diagramSteps)) && identity && workspaceScope) {
         savedPosition = await ScenePosition.open(read, identity.workspace_id);
         if (!current()) return;
         try {
@@ -403,7 +405,7 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
     <button type="button" disabled={busy || generationBusy} onClick={() => void list()}>浏览生成场景文档</button>
     <ul>{rows.map(row => <li key={row.document_id}><button type="button" aria-current={scene?.document.document_id === row.document_id ? "page" : undefined} aria-label={`打开场景 ${row.title}`} disabled={busy || generationBusy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)} onClick={() => void open(row.document_id)}>{row.title}</button></li>)}</ul>
     {cursor ? <button type="button" disabled={busy || generationBusy} onClick={() => void list(true)}>读取更多场景文档</button> : null}
-    {generationScope && <OpenMaicLocalGeneration key={generationScope} onBusy={setGenerationBusy}
+    {workspaceScope && <OpenMaicLocalGeneration key={workspaceScope} onBusy={setGenerationBusy}
       blocked={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)}
       onOpen={pin => void open(pin.document_id, pin)} />}
     </nav>
