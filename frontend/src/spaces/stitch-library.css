@@ -211,6 +211,8 @@
 .reader-study-pane .reader-practice { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding-block:6px; line-height:1.55; overflow-wrap:anywhere; }
 .reader-study-pane .reader-practice :is(p,h4,ul,ol,fieldset) { margin-block:0; }
 .reader-practice .practice-source { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
+.reader-practice .practice-goal { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; min-width:0; }
+.reader-practice .practice-goal textarea { min-height:4.5em; margin-block:0; resize:vertical; }
 .reader-practice .practice-result { padding:12px; background:var(--ax-hover); border-inline-start:3px solid currentColor; scroll-margin:12px; }
 .reader-practice .practice-result strong { display:block; font-size:1.05rem; margin-bottom:4px; }
 .reader-practice .practice-result p { font-size:var(--ax-text-ui); }

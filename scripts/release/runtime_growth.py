@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import stat
 import sys
@@ -148,6 +149,23 @@ def _interpreter_alias(path, binding):
         raise ValueError("runtime alias target changed from the bound interpreter")
     return {**identity, "interpreter_alias": {"path": str(path), "raw_target": raw,
                                              "target": str(target), **identity}}
+
+
+def base_python_ignore(source):
+    """Share a single input filter between the Windows base plan and both copy layouts."""
+    root = plain(source)
+    cached = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "site-packages")
+
+    def ignore(directory, names):
+        excluded = cached(directory, names)
+        parent = plain(directory)
+        if parent == root:
+            excluded.update(name for name in names if re.fullmatch(r"python-3\.[0-9]+\.[0-9]+-amd64\.exe", name))
+        elif parent == root / "Doc" and "html" in names:
+            excluded.add("html")
+        return excluded
+
+    return ignore
 
 
 def snapshot(source, ignore=None, *, validate=None, interpreter_binding=None):

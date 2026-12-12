@@ -1444,7 +1444,7 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
     validate_tree(args.workers)
     if not in_place:
         validate_runtime_tree(args.runtime)
-    ignored = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", *(["site-packages"] if in_place else []))
+    ignored = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
     def add(path, copies=1, *, upstream=False):
         nonlocal total
         path = growth.plain(path)
@@ -1462,7 +1462,8 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
         source = Path(args._interpreter_binding["physical_root"])
     else:
         source = args.runtime
-    tree(source, validate=reject_reparse if in_place else None,
+    tree(source, growth.base_python_ignore(source) if in_place else ignored,
+         validate=reject_reparse if in_place else None,
          interpreter_binding=args._interpreter_binding if in_place else None)
     tree(args.workers, shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
     if not in_place and (args.workers / DOCUMENT_CHECK_SCRIPT).is_file():
