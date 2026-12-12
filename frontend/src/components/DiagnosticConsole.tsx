@@ -1,7 +1,8 @@
 import {coreCommand} from "../api/core";
 import {assertUiWorkingState} from "../api/generated/ui-working-state-contract";
 import type {WorkingRead} from "../presentation/coreWorkingState";
-import { useCallback, useLayoutEffect, useReducer, useRef } from "react";
+import { readHostBuildIdentity } from "../api/uiHost";
+import { useCallback, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { AaosIcon } from "./AaosIcon";
 import { AaosDialog } from "../design-system/AaosPrimitives";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
@@ -29,6 +30,27 @@ export function RawReceiptButton({ label, payload, visibleLabel, iconOnly = fals
  * The one place raw backend payloads may appear. Reading surfaces keep human-readable
  * summaries and publish the untouched receipt here instead of printing it inline.
  */
+function HostBuildIdentity() {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function check() {
+    setBusy(true);
+    try {
+      const { host_version, source_revision } = await readHostBuildIdentity();
+      const revision = source_revision ? `源码提交 ${source_revision}` : "未记录可核对的提交";
+      setMessage(`桌面版 ${host_version} · ${revision}`);
+    } catch {
+      setMessage("暂时无法读取本机版本，请检查桌面连接。");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div>
+    <button type="button" onClick={() => void check()} disabled={busy}>核对本机版本</button>
+    {message && <p aria-label="本机版本" aria-live="polite">{message}</p>}
+  </div>;
+}
+
 export function DiagnosticConsole() {
   const {entries, filter, selected, persistence, persistenceFailure} = useDiagnosticState();
   const visible = entries.filter(entry => filter === "all" || entry.category === filter);
@@ -132,6 +154,7 @@ export function DiagnosticCenter() {
   }, [verify]);
   return <AaosDialog title="运行诊断" description="集中查看连接状态、错误原因、技术详情和执行记录。简要问题记录保存在各自工作区；手动详细回执仅保留在当前会话。" open={open} onOpenChange={value => {if (!value) closeDiagnostics();}} onCloseAutoFocus={event => {event.preventDefault(); restoreDiagnosticFocus();}} contentClassName="diagnostic-center">
     <button type="button" aria-label="关闭运行诊断" onClick={closeDiagnostics}>关闭运行诊断</button>
+    <HostBuildIdentity />
     <DiagnosticConsole />
   </AaosDialog>;
 }

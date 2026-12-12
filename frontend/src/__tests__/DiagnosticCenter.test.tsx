@@ -146,3 +146,20 @@ it("does not reuse a pre-restore session read or unlock from its ordinary ACK", 
   await userEvent.setup().click(screen.getByRole("button",{name:"重新检查诊断连接"}));
   expect(screen.getByRole("button",{name:"运行诊断"})).toBeEnabled();
 });
+
+it("lets the reader check the running desktop commit without adding a navigation entry", async () => {
+  const user = userEvent.setup();
+  const revision = "abcd1234".repeat(5);
+  const identity = vi.spyOn(await import("../api/uiHost"), "readHostBuildIdentity")
+    .mockResolvedValueOnce({ host_version: "0.6.14", source_revision: revision })
+    .mockResolvedValueOnce({ host_version: "0.6.14", source_revision: null });
+  render(<><DiagnosticCenterTrigger/><DiagnosticCenter/></>);
+  await user.click(screen.getByRole("button", {name:"运行诊断"}));
+  expect(identity).not.toHaveBeenCalled();
+  const read = screen.getByRole("button", {name:"核对本机版本"});
+  await user.click(read);
+  expect(await screen.findByLabelText("本机版本")).toHaveTextContent("0.6.14 · 源码提交 " + revision);
+  await user.click(read);
+  expect(screen.getByLabelText("本机版本")).toHaveTextContent("未记录可核对的提交");
+  expect(screen.getByLabelText("本机版本")).not.toHaveTextContent(revision);
+});

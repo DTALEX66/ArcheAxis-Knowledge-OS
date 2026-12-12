@@ -57,7 +57,7 @@
     },
     "BuildIdentity": {
       "type": "object", "additionalProperties": false,
-      "properties": { "host_version": { "type": "string" }, "source_revision": { "type": "null" } },
+      "properties": { "host_version": { "type": "string" }, "source_revision": { "type": ["null", "string"], "pattern": "^[0-9a-f]{40}$", "maxLength": 40 } },
       "required": ["host_version", "source_revision"]
     },
     "Response": {

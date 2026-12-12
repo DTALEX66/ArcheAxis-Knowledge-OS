@@ -782,6 +782,18 @@ def _installed_scene(j, seeds, role, needle, label, stage, binding):
     return scope
 
 
+def installed_build_identity(j, commit):
+    assert re.fullmatch("[a-f0-9]{40}", commit)
+    trigger = "//button[@aria-label='运行诊断']" + VISIBLE
+    j.enabled(trigger)
+    j.ui.click_revealed_selector(trigger)
+    j.click("核对本机版本")
+    j.text("本机版本", "源码提交 " + commit)
+    j.screenshot("installed-build-identity.png")
+    j.report["displayed_host_commit"] = commit
+    j.click("关闭运行诊断")
+
+
 def installed_classroom(j, seeds):
     """Use only the installed generation receipt. No extra scene seeds or bridge writes."""
     stages = j.report["installed_classroom"] = {}

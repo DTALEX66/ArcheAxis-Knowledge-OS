@@ -6,6 +6,19 @@ use contract::{Outcome, Request, Response, CONTRACT_DIGEST};
 use serde_json::{json, Value};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+// A locally modified tree cannot be identified by its base commit alone.
+fn clean_revision(commit: Option<&str>, dirty: Option<&str>) -> Option<String> {
+    commit
+        .filter(|sha| {
+            dirty == Some("0")
+                && sha.len() == 40
+                && sha
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+        .map(str::to_owned)
+}
+
 pub fn reply(
     request: &Request,
     outcome: Outcome,
@@ -25,7 +38,10 @@ pub fn reply(
         core_status: status,
         build_identity: contract::BuildIdentity {
             host_version: env!("CARGO_PKG_VERSION").into(),
-            source_revision: None,
+            source_revision: clean_revision(
+                option_env!("ARCHEAXIS_SOURCE_COMMIT"),
+                option_env!("ARCHEAXIS_SOURCE_DIRTY"),
+            ),
         },
         checked_at: SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -219,6 +235,17 @@ mod tests {
     use super::*;
     fn request(operation: &str) -> Request {
         serde_json::from_value(json!({"schema":"archeaxis.ui-host-request/v2","contract_digest":CONTRACT_DIGEST,"request_id":"trace_1","workspace_id":"a".repeat(32),"restore_epoch":"initial","operation":operation,"input":{}})).unwrap()
+    }
+    #[test]
+    fn build_identity_requires_a_clean_and_complete_revision() {
+        let sha = "abcd1234".repeat(5);
+        assert_eq!(clean_revision(Some(&sha), Some("0")), Some(sha.clone()));
+        for dirty in [None, Some("1")] {
+            assert_eq!(clean_revision(Some(&sha), dirty), None);
+        }
+        for invalid in ["abcd1234", &"x".repeat(40)] {
+            assert_eq!(clean_revision(Some(invalid), Some("0")), None);
+        }
     }
     #[test]
     fn exactly_admitted_reads_map_and_pending_ports_never_dispatch() {

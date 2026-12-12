@@ -2342,6 +2342,8 @@ def main():
             seeds = generated["native_ui_seed"]
             v3.installed_classroom(journey, seeds)
             v3.installed_reading(journey, seeds)
+            # Distinguish candidates sharing a product version from the running host.
+            v3.installed_build_identity(journey, env["ARCHEAXIS_SOURCE_COMMIT"])
             close_session()
             section.update(status="PASS", source=seeds["material"], fixed_scenes=seeds["scenes"],
                 generation_scope="INSTALLED_CORE_NODE_SYNTHETIC_LOOPBACK",

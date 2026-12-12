@@ -4,7 +4,7 @@ import { ApiError } from "./client";
 import { assertCoreDto, type ConfigurationPlanCatalog, type MachineConfigurationDto, type MachineInventoryDto } from "./generated/core-contract";
 import { UI_HOST_CONTRACT_DIGEST, assertUiHostRequest, assertUiHostResponse, type UiHostOperation, type UiHostRequest } from "./generated/ui-host-contract";
 
-export async function uiHostRead(operation: UiHostOperation): Promise<Record<string, unknown>> {
+async function hostReadReceipt(operation: UiHostOperation) {
   const invoke = window.__TAURI__?.core?.invoke;
   if (!invoke) throw new ApiError(0, "请在本地桌面应用打开此内容。", "offline");
   const identity = await coreCommand<{workspace_id:string;restore_epoch:string}>("ui_state_read");
@@ -14,6 +14,16 @@ export async function uiHostRead(operation: UiHostOperation): Promise<Record<str
   const reply:unknown = await invoke("ui_host_command", {request});
   assertUiHostResponse(reply, request);
   if(reply.outcome!=="READ_OK") throw new ApiError(reply.core_status??503, `宿主接口未完成：${reply.reason_code}。`, reply.outcome==="REJECTED"?"unauthorized":"unavailable");
+  return {reply, request};
+}
+
+// Read the identity of the running desktop, never the latest release online.
+export async function readHostBuildIdentity() {
+  return (await hostReadReceipt("capability.catalog.read")).reply.build_identity;
+}
+
+export async function uiHostRead(operation: UiHostOperation): Promise<Record<string, unknown>> {
+  const {reply, request} = await hostReadReceipt(operation);
   const body = reply.result_ref!;
   if(operation==="configuration.plan.read" || operation==="deployment.plan.read") {
     const plans=assertCoreDto<ConfigurationPlanCatalog>("ConfigurationPlanCatalog",body);

@@ -208,7 +208,7 @@ html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: v
    in a narrow window where the tools can wrap onto a second line. */
 .fusion-header { column-gap: 5px; row-gap: 4px; }
 .fusion-location { margin-inline: 10px; flex: 1 1 auto; }
-.fusion-header .stitch-window-tools { flex: 0 1 auto; gap: 5px; }
+.fusion-header .stitch-window-tools { flex-shrink: 1; gap: 5px; }
 .fusion-header .fusion-view-tools { display:flex; align-items:center; gap: 4px; }
 .fusion-header .fusion-view-tools details { position:static; margin:0; padding:0; }
 .fusion-view-tools details > summary {
@@ -236,7 +236,7 @@ html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: v
   .fusion-header .fusion-location { display:none; }
   .fusion-header .fusion-brand { margin-right:auto; }
 }
-@media (max-width: 840px) {
+@media (min-width: 761px) and (max-width: 840px) {
   .fusion-header .command-trigger span { display:none; }
   .fusion-header .command-trigger { min-width:34px; padding-inline:7px; }
 }
