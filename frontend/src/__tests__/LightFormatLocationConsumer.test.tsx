@@ -1,3 +1,5 @@
+import { useLayoutEffect } from "react";
+import { StructureCitations } from "../components/StructureCitations";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createHash, webcrypto } from "node:crypto";
@@ -56,6 +58,28 @@ function savedTransport(extension:string,node:NativeLocation){
  });
  return {controls,body};
 }
+
+// Fire the first click in the mounting commit, before React flushes passive effects.
+function PreviewOnMount() {
+  useLayoutEffect(() => {
+    screen.getByRole("button", {name:"预览所选引用"}).click();
+  }, []);
+  return null;
+}
+
+it("SIMULATED: a first-frame TSV click keeps its preview without writing a citation", async () => {
+  const [extension, node] = examples[0];
+  savedTransport(extension, node);
+  render(<>
+    <StructureCitations sourceId={sourceId} revision={revision} jobId={jobId} kind="format_location"/>
+    <PreviewOnMount/>
+  </>);
+  expect(bridge.call).toHaveBeenCalledWith("jobs_get", {job_id:jobId});
+  const preview = await screen.findByLabelText("所选引用预览");
+  expect(preview).toHaveTextContent(node.path);
+  expect(preview).toHaveTextContent(node.value);
+  expect(bridge.call.mock.calls.some(([op]) => op === "anchor_create")).toBe(false);
+});
 
 it.each(examples)("SIMULATED: %s reader previews and saves its existing native location bound to the original and exact job",async(extension,node)=>{
  const {body}=savedTransport(extension,node);const adopted=vi.fn();
