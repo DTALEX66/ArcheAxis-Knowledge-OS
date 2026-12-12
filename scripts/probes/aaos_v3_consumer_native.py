@@ -678,8 +678,7 @@ def cancellation(j, fixtures):
 
 def scene_panel(j, doc):
     j.ui.page("07", confirm_navigation=True)
-    j.click("外部课程", j.scope("学习内容导航"))
-    j.summary("已生成课件与外部课程")
+    j.click("课堂与外部课程", j.scope("学习内容导航"))
     scope = j.scope("已生成课件")
     j.click("浏览生成场景文档", scope)
     j.list_button("打开场景 " + doc["title"], "读取更多场景文档", scope)
