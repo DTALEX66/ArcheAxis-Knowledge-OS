@@ -310,6 +310,58 @@ it("saves a verified PDF line quote and reopens the page named by its anchor",as
  await waitFor(()=>expect(screen.getByLabelText("PDF 阅读页")).toHaveTextContent("3"));
 });
 
+it("reopens the pinned ODS cell across equal values and refuses a changed projection",async()=>{
+ const encode=(value:string)=>new TextEncoder().encode(value);
+ const hash=async(value:string)=>Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",encode(value)))).map(n=>n.toString(16).padStart(2,"0")).join("");
+ const ods="mock spreadsheet",revision=await hash(ods),quote="原文😀";
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ const sourceId="pinned_ods",jobId="extract_ods";
+ research.materials=[{id:"ods",note:"ODS 说明",reference:{kind:"source",source_id:sourceId,sha256:revision}}];
+ const locations=["东区","西区"].map(sheet=>({kind:"odf_table_cell",sheet,row:1,column:1,path:sheet+"/r1c1",value:quote}));
+ const receipt=()=>JSON.stringify({params:{format:{format:"ods",locations}}});
+ const outputs={text:quote+"\n"+quote,document_structure:"[]",loss_report:receipt()};
+ let position="";
+ bridge.call.mockImplementation(async(op:string,p:J)=>{
+   if(op==="source_original")return {source_id:sourceId,sha256:revision,name:"article.ods",media_type:"application/vnd.oasis.opendocument.spreadsheet",content_base64:btoa(ods)};
+   if(op==="source_jobs")return {source_id:sourceId,jobs:[{job_id:jobId,kind:"text",state:"succeeded",input_ref:sourceId}]};
+   if(op==="jobs_get")return {job_id:jobId,input_ref:sourceId,state:"succeeded",attempt:1};
+   if(op==="job_output"){
+     const content=outputs[p.kind as keyof typeof outputs];
+     return {content,metadata:{kind:p.kind,sha256:await hash(content),byte_length:encode(content).length}};
+   }
+   if(op==="anchor_create"){
+     position=JSON.stringify({...JSON.parse(p.body.position),checksum:p.body.checksum,location_status:"located"});
+     return {anchor_id:"anchor_ods",source_id:sourceId,source_revision:revision,position,location_status:"located"};
+   }
+   if(op==="anchor_resolve")return {anchor_id:"anchor_ods",source_id:sourceId,source_revision:revision,current_source_revision:revision,status:"CURRENT",position,scope:"locator_provenance_only"};
+   return original(op,p);
+ });
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ fireEvent.click(screen.getByRole("button",{name:"摘录材料 1原文"}));
+ const cite=await screen.findByRole("button",{name:"引用所选结构位置"});
+ expect(cite).toBeDisabled();
+ fireEvent.change(screen.getByLabelText("引用位置序号"),{target:{value:"2"}});
+ fireEvent.click(screen.getByRole("button",{name:"预览所选引用"}));
+ expect(await screen.findByLabelText("所选引用预览")).toHaveTextContent("西区/r1c1");
+ fireEvent.click(cite);
+ await screen.findByText("原件引文快照已放入草稿；保存后随研究版本保留，不代表内容已证实。");
+ await save();
+ const saved=requests[0].body.editor_json.attrs.archeaxis_research.materials[0].citation;
+ expect(saved).toMatchObject({anchor_id:"anchor_ods",quote,quote_sha256:await hash(quote),anchor_position_sha256:await hash(position)});
+ expect(JSON.parse(position)).toMatchObject({type:"format_location",kind:"odf_table_cell",path:"西区/r1c1",job_id:jobId,attempt:1});
+ fireEvent.click(screen.getByRole("button",{name:"重新核验引文定位"}));
+ const reopen=await screen.findByRole("button",{name:"打开原件单元格 西区/r1c1"});
+ fireEvent.click(reopen);
+ const cell=await screen.findByLabelText("原件单元格");
+ expect(cell).toHaveTextContent("西区/r1c1");
+ expect(cell).toHaveTextContent(quote);
+ locations[1].value="篡改";
+ outputs.loss_report=receipt();
+ fireEvent.click(reopen);
+ await screen.findByText("原件读取或内容指纹核对失败，未显示未经核对的内容。");
+ expect(screen.queryByLabelText("原件单元格")).toBeNull();
+});
+
 function selectPane(pane:"overview"|"evidence"|"notes"|"conclusions"){
  const names={overview:/^概览$/,evidence:/^证据对比 /,notes:/^研究笔记 /,conclusions:/^结论 /};
  const button=within(screen.getByRole("navigation",{name:"研究内容导航"})).getByRole("button",{name:names[pane]});

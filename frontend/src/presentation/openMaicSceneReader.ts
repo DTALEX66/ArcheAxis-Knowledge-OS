@@ -1,6 +1,5 @@
-import { coreCommand } from "../api/core";
-import { ApiError } from "../api/client";
-import type { DocumentDto } from "../api/generated/core-contract";
+import { coreCommand, readInitialScenePosition } from "../api/core";
+import type { DocumentDto, DocumentSummaryDto } from "../api/generated/core-contract";
 import { parseOpenMaicQuestion } from "../adapters/openmaicCourse";
 import { MissingOpenMaicTextStyle, parseOpenMaicTextCanvas } from "../adapters/openmaicCourseV2";
 import { slideText, type ImportedQuestion, type ImportedTextElement, type ImportedTextSlide } from "./importedCourse";
@@ -366,15 +365,45 @@ export function sceneView(document: DocumentDto, report: unknown): SavedScene {
   return result;
 }
 
-export async function readSceneCandidate(id: string): Promise<SavedScene> {
-  if (!token(id)) mismatch();
-  const pack = object(await coreCommand("course_openmaic_package_projection", { body: { document_ids: [id] } }));
-  if (pack.schema !== "archeaxis.openmaic-course-package-projection/v1" || pack.document_count !== 1
+// Core accepts at most 64 IDs. Page the summaries without loading every document body.
+export const sceneBatchSize = 64;
+async function sceneReports(ids: string[]) {
+  if (!ids.length || ids.length > sceneBatchSize || !ids.every(token) || new Set(ids).size !== ids.length) mismatch();
+  const pack = object(await coreCommand("course_openmaic_package_projection", { body: { document_ids: ids } }));
+  if (pack.schema !== "archeaxis.openmaic-course-package-projection/v1" || pack.document_count !== ids.length
     || pack.renderer_executed !== false || pack.rendering_authorized !== false || pack.human_review_required !== true
-    || !Array.isArray(pack.scenes) || pack.scenes.length !== 1) mismatch();
-  const row = object(pack.scenes[0]);
+    || !Array.isArray(pack.scenes) || pack.scenes.length !== ids.length) mismatch();
+  return pack.scenes.map((value, i) => {
+    const row = object(value);
+    if (row.document_id !== ids[i]) mismatch();
+    return row;
+  });
+}
+
+function verifyListedScene(row: Record<string, unknown>, expected: Snapshot) {
+  if (!validSnapshot(expected) || row.document_id !== expected.document_id
+    || row.document_version !== expected.version || row.document_content_sha256 !== expected.content_sha256)
+    throw new Error("场景版本已变化。请重新浏览生成场景文档，核对版本后再打开。");
+}
+
+export async function listSceneCandidates(batch: DocumentSummaryDto[]) {
+  const rows = batch.length ? await sceneReports(batch.map(doc => doc.document_id)) : [];
+  let unverified = 0;
+  const scenes = batch.filter((doc, i) => {
+    const row = rows[i];
+    if (row.status === "not_a_scene_candidate") return false;
+    if (row.status !== "recorded") { unverified++; return false; }
+    verifyListedScene(row, doc);
+    return true;
+  });
+  return { scenes, unverified };
+}
+
+export async function readSceneCandidate(id: string, expected?: Snapshot): Promise<SavedScene> {
+  const [row] = await sceneReports([id]);
   if (row.document_id !== id || row.status !== "recorded" || !Number.isSafeInteger(row.document_version) || (row.document_version as number) < 1)
     throw new Error("此文档没有可核对的当前场景报告；原文档未改变，可在资料页继续读取。");
+  if (expected) verifyListedScene(row, expected);
   const doc = pinnedDocument(await coreCommand<DocumentDto>("document_version", { document_id: id, version: row.document_version }), id);
   const view = sceneView(doc, row);
   try {
@@ -503,9 +532,14 @@ export class ScenePosition {
       value: value.value, drawn: value.drawn, paused: value.paused, learning_evidence: "NONE" } } };
   }
   private async readRecord<T>(initial: T, read: (editor: DocumentDto["editor_json"]) => T): Promise<T> {
-    let d: DocumentDto;
-    try { d = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: this.documentId }), this.documentId); }
-    catch (error) { if (!this.pending && error instanceof ApiError && error.status === 404) { this.document = null; return initial; } throw error; }
+    const first = !this.pending && !this.document;
+    const record = first ? await readInitialScenePosition(this.documentId)
+      : await coreCommand<DocumentDto>("document_get", { document_id: this.documentId });
+    if (record === null) {
+      if (!first) mismatch();
+      return initial;
+    }
+    const d = pinnedDocument(record, this.documentId);
     const value = read(d.editor_json);
     if (this.pending && (d.version !== this.pending.version + 1 || !sameValue(d.editor_json, this.pending.editor)))
       throw new Error("位置保存仍未确认；保留当前步骤，不覆盖其他版本。");
@@ -528,6 +562,7 @@ export class ScenePosition {
       return progress;
     });
   }
+  get hasRecord() { return this.document !== null; }
   get unresolved() { return this.pending !== null; }
   async save(step: number): Promise<void> {
     await this.saveRecord(this.editor(step), `课程阅读位置 · ${this.scene.title}`);

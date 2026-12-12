@@ -9,7 +9,7 @@ import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { isResearchReference, parseResearch } from "../presentation/researchRecord";
-import type { DocumentDto } from "../api/generated/core-contract";
+import type { DocumentChecksDto, DocumentDto } from "../api/generated/core-contract";
 import type { ObjectReference, ResearchConclusion, ResearchDocument } from "../api/generated/research-contract";
 import { coreFailureReason, failureMessage, stateLabel } from "../presentation/labels";
 import type { ObjectTrailLevel } from "../components/NavTrail";
@@ -37,9 +37,43 @@ async function readFixedResearch(origin:ResearchOrigin):Promise<FixedResearch> {
   return {origin,document,research,conclusion};
 }
 
+type ResearchComparison = {
+  origin: ResearchOrigin;
+  message: string;
+  newer?: Pick<DocumentChecksDto, "version" | "content_sha256">;
+};
+
+// Omitting the version returns Core's current document identity. Neither its check
+// records nor knowledge qualification decide whether the pinned research is current.
+async function compareResearch(origin: ResearchOrigin): Promise<ResearchComparison> {
+  try {
+    const head = await coreCommand<DocumentChecksDto>("document_checks", { document_id: origin.document_id });
+    if (head.document_id !== origin.document_id || head.historical !== false
+      || !Number.isSafeInteger(head.version) || head.version < origin.version
+      || typeof head.content_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(head.content_sha256)) {
+      throw new Error("invalid current research identity");
+    }
+    if (head.version === origin.version) return { origin, message: head.content_sha256 === origin.content_sha256
+      ? "引用的研究版本与当前版本一致。"
+      : "同一版本的内容指纹不一致，请核对原研究。此处保留原引用。" };
+    return { origin, message: `研究已更新至第 ${head.version} 版。此条目仍引用第 ${origin.version} 版。`,
+      newer: { version: head.version, content_sha256: head.content_sha256 } };
+  } catch {
+    return { origin, message: "未能核对当前研究版本。此处保留原引用，可重新读取候选。" };
+  }
+}
+
 function FixedResearchPreview({value}:{value:FixedResearch}) {
   const {origin,document,research,conclusion}=value;
   const [opened,setOpened]=useState<{reference:ObjectReference;sha?:string}>();
+  const [comparison, setComparison] = useState<ResearchComparison>();
+  useEffect(() => {
+    let active = true;
+    void compareResearch(origin).then(result => { if (active) setComparison(result); });
+    return () => { active = false; };
+  }, [origin]);
+  const observed = comparison?.origin === origin ? comparison : undefined;
+  const newer = observed?.newer;
   const attrs=(document.editor_json as {attrs?:{archeaxis_relations?:{schema?:unknown;relations?:unknown}}}).attrs;
   const rawRelations=attrs?.archeaxis_relations;
   const relations=rawRelations?.schema==="archeaxis.relations/v1"&&Array.isArray(rawRelations.relations)
@@ -54,8 +88,13 @@ function FixedResearchPreview({value}:{value:FixedResearch}) {
   const openResearch=()=>setOpened({reference:{kind:"document",document_id:origin.document_id,version:origin.version},sha:origin.content_sha256});
   return <section aria-label="固定研究结论">
     <h5>{document.title} · 研究版本 {origin.version}</h5>
+    <p role="status" aria-label="研究版本对照">{observed?.message ?? "正在核对研究版本…"}</p>
     <p>{conclusion.text}</p>
     <button type="button" onClick={openResearch}>查看固定研究版本</button>
+    {newer && <button type="button" onClick={() => setOpened({
+      reference: { kind: "document", document_id: origin.document_id, version: newer.version },
+      sha: newer.content_sha256,
+    })}>对照第 {newer.version} 版</button>}
     {conclusion.sources.length?<section aria-label="结论来源"><h6>结论来源</h6>{showRefs(conclusion.sources)}</section>:null}
     {conclusion.basis.length?<section aria-label="结论依据"><h6>结论依据</h6>{showRefs(conclusion.basis)}</section>:null}
     {relations.length?<section aria-label="研究快照中的对照判断"><h6>研究快照中的对照判断</h6><ul>{relations.map(row=><li key={row.id}>

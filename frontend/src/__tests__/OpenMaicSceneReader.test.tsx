@@ -11,7 +11,13 @@ import officialInteractiveSource from "../../../services/learning-providers/open
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 const working = vi.hoisted(() => ({ status: "ready", server: { workspace_id: "workspace_1", restore_epoch: "epoch_1", recovery_requires_confirmation: false } }));
-vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
+vi.mock("../api/core", () => ({
+  coreCommand: bridge.call,
+  async readInitialScenePosition(document_id: string) {
+    try { return await bridge.call("document_get", { document_id }); }
+    catch (e) { if (e instanceof ApiError && e.status === 404 && e.message === "missing") return null; throw e; }
+  },
+}));
 vi.mock("../presentation/useCoreWorkingState", () => ({ useOptionalCoreWorkingState: () => ({ status: working.status, server: working.server, state: {} }) }));
 const source = { document_id: "material_1", version: 1, content_sha256: "c".repeat(64) };
 const makeDoc = (id: string, version: number, editor: unknown): DocumentDto => ({ document_id: id, version, content_sha256: String(version).repeat(64),
@@ -397,7 +403,7 @@ it("restores the saved diagram action after reopening the pinned scene", async (
     const view = render(<OpenMaicScenePanel />);
     fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
-    await screen.findByText("已打开固定场景版本与保存的阅读位置。");
+    await screen.findByText(stored ? "已打开固定场景版本与保存的阅读位置。" : "已打开固定版本课件，尚未保存阅读位置。");
     fireEvent.click(screen.getByRole("button", { name: "打开本地交互预览" }));
     return view;
   }
@@ -870,7 +876,7 @@ it("replays plain whiteboard text through backward navigation and a cold saved-p
     const panel = render(<OpenMaicScenePanel />);
     fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
-    await screen.findByText("已打开固定场景版本与保存的阅读位置。");
+    await screen.findByText(storedPosition ? "已打开固定场景版本与保存的阅读位置。" : "已打开固定版本课件，尚未保存阅读位置。");
     return panel;
   };
   const board = () => within(screen.getByRole("region", { name: "讲解白板" }));
@@ -931,7 +937,7 @@ it("replays donor whiteboard shapes and a dashed arrow from the saved step", asy
     const panel = render(<OpenMaicScenePanel />);
     fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
-    await screen.findByText("已打开固定场景版本与保存的阅读位置。");
+    await screen.findByText(storedPosition ? "已打开固定场景版本与保存的阅读位置。" : "已打开固定版本课件，尚未保存阅读位置。");
     return panel;
   };
   const initial = await open();
@@ -1055,4 +1061,104 @@ it("a learner answer prevents changing scenes and publishes unsaved-work protect
     expect(observed.at(-1)).toBe(true);
     expect(bridge.call.mock.calls.some(([op]) => op === "learning_provider_attempt_submit")).toBe(false);
   } finally { window.removeEventListener("archeaxis-draft-dirty", listener); }
+});
+
+it("browses only Core-reported scenes, retaining the rest of the page across batches", async () => {
+  const f = fixture();
+  const notes = Array.from({ length: 64 }, (_, i) => makeDoc("note_" + i, 1, {}));
+  const ids: string[][] = [];
+  bridge.call.mockImplementation(async (op, payload) => {
+    if (op === "documents_list") return { documents: [...notes, f.doc], next_cursor: null };
+    if (op === "course_openmaic_package_projection") {
+      const requested: string[] = payload.body.document_ids;
+      ids.push(requested);
+      return { ...f.pack, document_count: requested.length,
+        scenes: requested.map(document_id => document_id === f.doc.document_id ? f.row : { document_id, status: "not_a_scene_candidate" }) };
+    }
+    throw new Error(op);
+  });
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  const more = await screen.findByRole("button", { name: "读取更多场景文档" });
+  expect(screen.queryAllByRole("button", { name: "打开场景 候选课件" })).toHaveLength(0);
+  fireEvent.click(more);
+  expect(await screen.findByRole("button", { name: "打开场景 候选课件" })).toHaveTextContent("版本 1");
+  expect(ids).toEqual([notes.map(n => n.document_id), ["scene_1"]]);
+  expect(bridge.call.mock.calls.filter(([op]) => op === "documents_list")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "读取更多场景文档" })).toBeNull();
+});
+
+it.each(["version", "hash"])("rejects a scene changed after listing by %s before fetching material", async fault => {
+  const f = fixture();
+  const change = fault === "version" ? { document_version: 2 } : { document_content_sha256: "a".repeat(64) };
+  let calls = 0;
+  bridge.call.mockImplementation(async op => {
+    if (op === "documents_list") return { documents: [f.doc], next_cursor: null };
+    if (op === "course_openmaic_package_projection") {
+      calls++;
+      return calls === 1 ? f.pack : { ...f.pack, scenes: [{ ...f.row, ...change }] };
+    }
+    if (op === "document_version") return f.doc;
+    throw new ApiError(404, "missing");
+  });
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("场景版本已变化");
+  expect(screen.queryByRole("article", { name: "固定版本课件" })).toBeNull();
+  expect(bridge.call.mock.calls.map(([op]) => op)).toEqual(["documents_list", "course_openmaic_package_projection", "course_openmaic_package_projection"]);
+});
+
+it("refuses a substituted document in a scene index report", async () => {
+  const f = fixture();
+  bridge.call.mockImplementation(async op => {
+    if (op === "documents_list") return { documents: [f.doc], next_cursor: null };
+    if (op === "course_openmaic_package_projection") return { ...f.pack, scenes: [{ ...f.row, document_id: "other" }] };
+    throw new Error(op);
+  });
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("场景投影与固定文档版本不一致");
+  expect(screen.queryByRole("button", { name: "打开场景 候选课件" })).toBeNull();
+});
+
+it("does not reset a known position to the first step when its document disappears", async () => {
+  const f = fixture();
+  const position = await ScenePosition.open(sceneView(f.doc, f.row), "workspace_1");
+  bridge.call.mockResolvedValueOnce(makeDoc(position.documentId, 1, { type: "doc", content: [], attrs: {
+    archeaxis_scene_position: { schema: "archeaxis.scene-position/v1", workspace_id: "workspace_1",
+      scene: { document_id: f.doc.document_id, version: 1, content_sha256: f.doc.content_sha256 }, step: 1, learning_evidence: "NONE" },
+  } })).mockRejectedValueOnce(new ApiError(404, "gone"));
+  expect(await position.read()).toBe(1);
+  await expect(position.read()).rejects.toMatchObject({ status: 404 });
+  expect(bridge.call.mock.calls.map(([op]) => op)).toEqual(["document_get", "document_get"]);
+});
+
+it.each(["fixed", "other version", "other hash"] as const)("shows only the verified material pinned to a historical lesson (%s)", async receipt => {
+  const f = fixture();
+  serveSlider(f, "historical");
+  const read = bridge.call.getMockImplementation()!;
+  const text = "原始光谱 <i>固定值</i>";
+  bridge.call.mockImplementation(async (op, p) => op === "document_version" && p.document_id === source.document_id
+    ? { ...makeDoc(source.document_id, receipt === "other version" ? 2 : 1, {}),
+      content_sha256: receipt === "other hash" ? "b".repeat(64) : source.content_sha256, text_projection: text }
+    : read(op, p));
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  const stage = await screen.findByRole("article", { name: "固定版本课件" });
+  expect(stage).toHaveTextContent("绑定历史材料，未自动改用新版");
+  bridge.call.mockClear();
+  fireEvent.click(within(stage).getByRole("button", { name: "查看固定材料" }));
+  if (receipt === "fixed") {
+    const original = await within(stage).findByRole("region", { name: "课件固定材料" });
+    expect(original).toHaveTextContent("材料版本 1");
+    expect(original).toHaveTextContent(text);
+    expect(original.querySelector("i")).toBeNull();
+    fireEvent.click(within(stage).getByRole("button", { name: "收起固定材料" }));
+  } else {
+    expect(await screen.findByRole("alert")).toHaveTextContent("场景所绑定的材料版本无法核对");
+  }
+  expect(stage).not.toHaveTextContent(text);
+  expect(bridge.call.mock.calls).toEqual([["document_version", { document_id: source.document_id, version: 1 }]]);
 });

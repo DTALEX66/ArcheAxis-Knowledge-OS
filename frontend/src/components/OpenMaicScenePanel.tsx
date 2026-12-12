@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } fr
 import { render as renderMath } from "katex";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
-import { readReviewedSliderPreview, readSceneCandidate, saveProjectPreparation, ScenePosition, whiteboardAt, WHITEBOARD_HEIGHT, WHITEBOARD_WIDTH,
+import { listSceneCandidates, sceneBatchSize, readReviewedSliderPreview, readSceneCandidate, saveProjectPreparation, ScenePosition, whiteboardAt, WHITEBOARD_HEIGHT, WHITEBOARD_WIDTH,
   type SavedScene, type SavedStaticSlide } from "../presentation/openMaicSceneReader";
 import { slideText } from "../presentation/importedCourse";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
@@ -236,6 +236,7 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
 export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (preparation: PblPracticeSnapshot) => void } = {}) {
   const working = useOptionalCoreWorkingState(), identity = working?.server;
   const [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null);
+  const [remaining, setRemaining] = useState<DocumentSummaryDto[]>([]);
   const [scene, setScene] = useState<SavedScene | null>(null), [step, setStep] = useState(0);
   const [videoRun, setVideoRun] = useState<{ cycle: number; outcome?: VideoOutcome }>({ cycle: 0 });
   const resetVideo = () => setVideoRun(current => ({ cycle: current.cycle + 1 }));
@@ -258,6 +259,8 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
   const [companionOpen, setCompanionOpen] = useState(false);
   const companionId = useId();
   const companionTrigger = useRef<HTMLButtonElement>(null);
+  const historicalId = useId();
+  const [historicalSource, setHistoricalSource] = useState<DocumentDto | null>(null);
   const [material, setMaterial] = useState<DocumentDto | null>(null);
   const [companionDirty, setCompanionDirty] = useState(false);
   const companionLock = useRef(false);
@@ -272,10 +275,10 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
   useEffect(() => {
     epoch.current++; position.current = null; setScene(null); setStep(0); setBusy(false); lock.current = false;
     resetVideo();
-    setMaterial(null); companionChanged(false); setCompanionOpen(false);
+    setMaterial(null); setHistoricalSource(null); companionChanged(false); setCompanionOpen(false);
     setPreparation(null);
     setSliderProgress(null); setSavedSliderProgress(null);
-    setDirty(false); setPositionReady(false); setAnswersDirty(false); dirtyQuestions.current.clear(); setMessage(""); setError(""); setRows([]); setCursor(null); seen.current.clear();
+    setDirty(false); setPositionReady(false); setAnswersDirty(false); dirtyQuestions.current.clear(); setMessage(""); setError(""); setRows([]); setRemaining([]); setCursor(null); seen.current.clear();
     return () => { epoch.current++; };
   }, [identity?.workspace_id, identity?.restore_epoch, identity?.recovery_requires_confirmation]);
   useEffect(() => { setPreview(null); }, [previewScope, scene]);
@@ -291,23 +294,31 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
   }
   async function list(more = false) {
     await act(async current => {
-      const next = more ? cursor : null;
+      const buffered = more && remaining.length > 0;
+      const next = more && !buffered ? cursor : null;
       if (next && seen.current.has(next)) throw new Error("文档分页重复，请刷新列表。");
-      const page = await coreCommand<DocumentsListDto>("documents_list", next ? { cursor: next } : {});
+      const page = buffered ? { documents: remaining, next_cursor: cursor }
+        : await coreCommand<DocumentsListDto>("documents_list", next ? { cursor: next } : {});
       if (!current()) return;
-      if (!Array.isArray(page.documents) || new Set(page.documents.map(r => r.document_id)).size !== page.documents.length) throw new Error("文档列表无法核对。");
+      if (!Array.isArray(page.documents) || new Set(page.documents.map(r => r.document_id)).size !== page.documents.length)
+        throw new Error("文档列表无法核对。");
+      const { scenes, unverified } = await listSceneCandidates(page.documents.slice(0, sceneBatchSize));
+      if (!current()) return;
       if (!more) seen.current.clear();
       if (next) seen.current.add(next);
-      setRows(old => more ? [...old, ...page.documents.filter(row => !old.some(x => x.document_id === row.document_id))] : page.documents);
-      setCursor(page.next_cursor); setMessage(page.documents.length ? "选择已保存的生成场景；打开时会核对实际格式和版本。" : "这一页没有文档。");
+      setRows(old => more ? [...old, ...scenes.filter(row => !old.some(x => x.document_id === row.document_id))] : scenes);
+      setRemaining(page.documents.slice(sceneBatchSize));
+      setCursor(page.next_cursor);
+      const hint = scenes.length ? "选择课件时将再次核对版本。" : "这批文档中没有可核对的课件。";
+      setMessage(unverified ? hint + `有 ${unverified} 份文档暂时无法核对，请在资料页查看。` : hint);
     });
   }
-  async function open(id: string, expected?: DocumentPin) {
+  async function open(expected: DocumentPin) {
     if (dirty || answersDirty || companionLock.current || position.current?.unresolved) { setError("先保存或核对当前作答、伴学草稿与阅读位置，再切换场景。"); return; }
     await act(async current => {
-      const read = await readSceneCandidate(id);
+      const read = await readSceneCandidate(expected.document_id, expected);
       if (!current()) return;
-      if (expected && !sameValue(documentPin(read.document), expected)) throw new Error("当前结果已变化，保留原先生成的固定版本。");
+      if (!sameValue(documentPin(read.document), expected)) throw new Error("当前结果已变化，保留原先生成的固定版本。");
       let savedPosition: ScenePosition | null = null, savedStep = 0, knownPosition = false;
       let savedSlider = read.slider ? initialSliderProgress(read.slider) : null;
       if ((!read.fallback || read.slider || diagramPlaybackLength(read.diagramSteps)) && identity && workspaceScope) {
@@ -323,11 +334,12 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
       }
       if (dirtyQuestions.current.size) throw new Error("原场景出现未保存作答，保留原场景；先保存或核对作答。");
       if (companionLock.current) throw new Error("请先保存或核对伴学草稿。");
-      setMaterial(null); setPreparation(null); setCompanionOpen(false);
+      setMaterial(null); setHistoricalSource(null); setPreparation(null); setCompanionOpen(false);
       setScene(read); position.current = savedPosition; setStep(savedStep); setDirty(false); setPositionReady(knownPosition);
       resetVideo();
       setSliderProgress(savedSlider); setSavedSliderProgress(savedSlider);
-      setMessage(read.slider ? "已打开固定版本的数值绘制实验。" : knownPosition ? "已打开固定场景版本与保存的阅读位置。"
+      setMessage(read.slider ? "已打开固定版本的数值绘制实验。" : knownPosition
+        ? (savedPosition?.hasRecord ? "已打开固定场景版本与保存的阅读位置。" : "已打开固定版本课件，尚未保存阅读位置。")
         : read.fallback ? "" : "已打开固定版本课件；位置记录与工作区状态核对后才能保存阅读位置。");
     });
   }
@@ -378,7 +390,7 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
     setStep(next); resetVideo();
     if (positionReady) setDirty(true);
   }
-  async function openMaterial() {
+  async function openMaterial(target: "reader" | "companion") {
     if (!scene) return;
     const pin = scene.source;
     await act(async current => {
@@ -386,7 +398,8 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
       if (!current()) return;
       if (selected.document_id !== pin.document_id || selected.version !== pin.version || selected.content_sha256 !== pin.content_sha256)
         throw new Error("场景所绑定的材料版本无法核对。");
-      setMaterial(selected);
+      if (target === "reader") setHistoricalSource(selected);
+      else setMaterial(selected);
     });
   }
   async function prepareMilestone(id: string) {
@@ -396,6 +409,7 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
       if (current()) setPreparation(document);
     });
   }
+  const candidatePrefix = "OpenMAIC candidate · ";
   return <section className="imported-course-panel fusion-classroom" aria-label="已生成课件">
     <header className="fusion-classroom-head"><h3>{scene?.title || "课堂"}</h3>
       {scene && <button ref={companionTrigger} type="button" aria-controls={companionId} aria-expanded={companionOpen} onClick={() => setCompanionOpen(value => !value)}>{companionOpen ? "收起伴学" : "打开伴学"}</button>}
@@ -403,14 +417,36 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
     <div className="fusion-classroom-body" data-companion={Boolean(scene && companionOpen)}>
     <nav className="fusion-scene-index" aria-label="场景文档"><h4>课程场景</h4>
     <button type="button" disabled={busy || generationBusy} onClick={() => void list()}>浏览生成场景文档</button>
-    <ul>{rows.map(row => <li key={row.document_id}><button type="button" aria-current={scene?.document.document_id === row.document_id ? "page" : undefined} aria-label={`打开场景 ${row.title}`} disabled={busy || generationBusy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)} onClick={() => void open(row.document_id)}>{row.title}</button></li>)}</ul>
-    {cursor ? <button type="button" disabled={busy || generationBusy} onClick={() => void list(true)}>读取更多场景文档</button> : null}
+    <ul>{rows.map(row => {
+      const title = row.title.startsWith(candidatePrefix) ? row.title.slice(candidatePrefix.length).trim() || row.title : row.title;
+      return <li key={row.document_id}>
+        <button type="button" aria-current={scene && sameValue(documentPin(scene.document), documentPin(row)) ? "page" : undefined}
+          aria-label={`打开场景 ${row.title}`} aria-description={`候选课件，版本 ${row.version}`}
+          disabled={busy || generationBusy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)}
+          onClick={() => void open(documentPin(row))}>
+          <span>{title}</span><small>OpenMAIC 候选 <span>版本 {row.version}</span></small>
+        </button>
+      </li>;
+    })}</ul>
+    {cursor || remaining.length ? <button type="button" disabled={busy || generationBusy} onClick={() => void list(true)}>读取更多场景文档</button> : null}
     {workspaceScope && <OpenMaicLocalGeneration key={workspaceScope} onBusy={setGenerationBusy}
       blocked={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)}
-      onOpen={pin => void open(pin.document_id, pin)} />}
+      onOpen={pin => void open(pin)} />}
     </nav>
     {scene ? <article className="fusion-scene-stage" aria-label="固定版本课件"><h5>{scene.title}</h5>
       <p>场景版本 {scene.document.version} · {scene.sourceStatus === "current" ? "绑定材料仍为当前版本" : scene.sourceStatus === "historical" ? "绑定历史材料，未自动改用新版" : "材料当前性暂未核对"}</p>
+      {scene.sourceStatus === "historical" && <>
+        <button type="button" aria-controls={historicalId} aria-expanded={Boolean(historicalSource)} disabled={busy || generationBusy}
+          onClick={() => historicalSource ? setHistoricalSource(null) : void openMaterial("reader")}>
+          {historicalSource ? "收起固定材料" : "查看固定材料"}
+        </button>
+        <section id={historicalId} hidden={!historicalSource} aria-label="课件固定材料" className="fusion-scene-source">
+          {historicalSource && <>
+            <h6>{historicalSource.title} · 材料版本 {historicalSource.version}</h6>
+            <pre tabIndex={0}>{historicalSource.text_projection}</pre>
+          </>}
+        </section>
+      </>}
       <details><summary>呈现范围</summary><ul>{scene.limitations.map(text => <li key={text}>{text}</li>)}</ul></details>
       {scene.project ? <section aria-label="项目实践"><h6>{scene.project.title}</h6>
         <p>{scene.project.description}</p>
@@ -486,10 +522,10 @@ export function OpenMaicScenePanel({ onOpenPractice }: { onOpenPractice?: (prepa
       }}><h4>伴学助手</h4>
       <p>{material?.title || "本场材料"} · 第 {scene.source.version} 版</p>
       {material ? <DeepTutorLearningPanel key={material.document_id + ":" + material.content_sha256} document={material} onDirtyChange={companionChanged} />
-        : <button type="button" disabled={busy} onClick={() => void openMaterial()}>打开固定材料与练习</button>}
+        : <button type="button" disabled={busy} onClick={() => void openMaterial("companion")}>打开固定材料与练习</button>}
     </aside>}
     </div>
     {busy ? <p role="status">正在读取或保存…</p> : null}
-    {message ? <p role="status">{message}</p> : null}{error ? <p role="alert">{error}</p> : null}
+    {message && !error && !busy ? <p role="status">{message}</p> : null}{error ? <p role="alert">{error}</p> : null}
   </section>;
 }

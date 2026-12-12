@@ -48,15 +48,21 @@ fn locations() -> Vec<Value> {
                "row": 2, "column": 2, "column_name": "radius", "in_projection": true}),
         json!({"kind": "table_cell", "path": "csv!C2", "value": "round", "coordinate": "C2",
                "row": 2, "column": 3, "column_name": "note", "in_projection": true}),
+        json!({"kind":"odf_table_cell","path":"东区/r1c1","value":"6371"}),
+        json!({"kind":"odf_table_cell","path":"西区/r1c1","value":"6371"}),
         // a location whose value is not in the projection at all: the receipt drifted
         json!({"kind": "xml_path", "path": "/root/radius", "value": "6371 km, unprojected"}),
     ]
 }
 
 fn seed(db: &str) -> (String, String) {
+    seed_odf(db, "note.odt", "application/vnd.oasis.opendocument.text")
+}
+
+fn seed_odf(db: &str, name: &str, media: &str) -> (String, String) {
     let mut conn = init_workspace(db).unwrap();
     let bytes = b"PK\x03\x04 simulated odt package";
-    let source_id = match source::import_source(&mut conn, bytes, "note.odt", None).unwrap() {
+    let source_id = match source::import_source(&mut conn, bytes, name, None).unwrap() {
         ImportOutcome::Imported { source_id, .. } | ImportOutcome::Duplicate { source_id, .. } => {
             source_id
         }
@@ -71,7 +77,7 @@ fn seed(db: &str) -> (String, String) {
     .to_string();
     let request = json!({
         "job_id": "text-job", "attempt": 1, "capability": "text.extract",
-        "inputs": [{"sha256": revision, "media_type": "application/vnd.oasis.opendocument.text"}],
+        "inputs": [{"sha256": revision, "media_type": media}],
     })
     .to_string();
     conn.execute(
@@ -98,10 +104,23 @@ fn seed(db: &str) -> (String, String) {
 }
 
 async fn post(db: &str, source_id: &str, body: Value) -> (StatusCode, Value) {
+    request(
+        db,
+        Request::post(format!("/api/v1/sources/{source_id}/anchors")),
+        body,
+    )
+    .await
+}
+
+async fn request(
+    db: &str,
+    builder: axum::http::request::Builder,
+    body: Value,
+) -> (StatusCode, Value) {
     let response = app(db)
         .unwrap()
         .oneshot(
-            Request::post(format!("/api/v1/sources/{source_id}/anchors"))
+            builder
                 .header("x-archeaxis-actor", "human")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
@@ -412,4 +431,63 @@ async fn a_wrong_digest_or_a_superseded_attempt_stops_the_locator() {
     let (status, _payload) =
         post(&db, &source_id, body(&revision, position, &digest("结论"))).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "a newer attempt wins");
+}
+
+#[tokio::test]
+async fn research_preserves_the_exact_ods_cell_and_refuses_odt_or_a_swapped_position() {
+    for ods in [true, false] {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("research.sqlite");
+        let db = db.to_str().unwrap();
+        let (id, sha) = if ods {
+            seed_odf(
+                db,
+                "measurement.ods",
+                "application/vnd.oasis.opendocument.spreadsheet",
+            )
+        } else {
+            seed(db)
+        };
+        let checksum = digest("6371");
+        let mut anchors = vec![];
+        for path in ["东区/r1c1", "西区/r1c1"] {
+            let locator = json!({"type":"format_location","job_id":"text-job","attempt":1,
+                "kind":"odf_table_cell","path":path});
+            let (code, anchor) = post(db, &id, body(&sha, locator, &checksum)).await;
+            assert_eq!(code, StatusCode::CREATED, "{anchor}");
+            anchors.push(anchor);
+        }
+        let position = anchors[1]["position"].as_str().unwrap();
+        let citation = json!({"schema":"archeaxis.research-citation/v1","anchor_id":anchors[1]["anchor_id"],
+            "source_sha256":sha,"read_snapshot_sha256":sha,"quote":"6371","quote_sha256":checksum,
+            "anchor_position_sha256":digest(position)});
+        let material = json!({"id":"cell","note":"测量","reference":{"kind":"source","source_id":id,"sha256":sha},
+            "citation":citation});
+        let mut note = json!({"title":"测量","editor_json":{"type":"doc","content":[],"attrs":{"archeaxis_research":{
+            "schema":"archeaxis.research/v1","question":"测量值？","hypotheses":[],"methods":[],
+            "experiments":[],"counterevidence":[],"conclusions":[],"unresolved":[],"materials":[material]}}}});
+        let (code, doc) = request(db, Request::post("/api/v1/documents"), note.clone()).await;
+        if !ods {
+            assert!(code.is_client_error(), "{doc}");
+            continue;
+        }
+        assert_eq!(code, StatusCode::CREATED, "{doc}");
+        let path = format!(
+            "/api/v1/documents/{}/package",
+            doc["document_id"].as_str().unwrap()
+        );
+        let (code, package) = request(db, Request::get(path), Value::Null).await;
+        assert_eq!(code, StatusCode::OK, "{package}");
+        assert!(
+            package["historical_anchors"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item["ods_cell_position"] == position && item["citation"] == citation)
+        );
+        note["editor_json"]["attrs"]["archeaxis_research"]["materials"][0]["citation"]["anchor_id"] =
+            anchors[0]["anchor_id"].clone();
+        let (code, result) = request(db, Request::post("/api/v1/documents"), note).await;
+        assert!(code.is_client_error(), "{result}");
+    }
 }

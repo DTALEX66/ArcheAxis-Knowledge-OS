@@ -208,3 +208,25 @@ it.each([401,403,409,422,500,502,503,504])("SIMULATED semantic HTTP %s is not a 
   if (!(error instanceof ApiError)) throw new Error("Expected semantic HTTP failure");
   expect(error).toMatchObject({status});expect(error.message).not.toContain("SYNTHETIC_PRIVATE");expect(invoke).toHaveBeenCalledTimes(1);
 });
+
+it("treats only a confirmed absent initial reading position as empty, leaving ordinary failures logged", async () => {
+  const api = await import("../api/core");
+  const diagnostics = await import("../presentation/diagnostics");
+  const log = vi.spyOn(diagnostics, "recordDiagnosticFailure");
+  const id = "doc_req_" + "b".repeat(64);
+  const missing = { status: 404, body: { code: "AAK-DOC-002" } };
+  const invoke = vi.fn().mockResolvedValue(missing);
+  window.__TAURI__ = { core: { invoke } };
+  try {
+    await expect(api.readInitialScenePosition(id)).resolves.toBeNull();
+    expect(invoke).toHaveBeenCalledWith("core_command", { request: { operation: "document_get", payload: { document_id: id } } });
+    expect(log).not.toHaveBeenCalled();
+    await expect(coreCommand("document_get", { document_id: id })).rejects.toMatchObject({ status: 404 });
+    for (const response of [{status: 404, body: {}}, {status: 403, body: missing.body}, {status: 500, body: missing.body}]) {
+      invoke.mockResolvedValueOnce(response);
+      await expect(api.readInitialScenePosition(id)).rejects.toMatchObject({ status: response.status });
+    }
+    expect(log).toHaveBeenCalledTimes(4);
+    expect(invoke).toHaveBeenCalledTimes(5);
+  } finally { log.mockRestore(); }
+});

@@ -85,7 +85,8 @@
 
 .stitch-research-space .research-stage-content {
   padding: 14px 16px 18px;
-  overflow-y: auto;
+  /* The dock owns scrolling in short windows. Keep its overflow:visible
+     override so an auto-sized editor cannot consume the parent wheel. */
   overscroll-behavior-block: contain;
   scrollbar-gutter: stable;
 }
@@ -186,6 +187,11 @@
   border-inline-start: 1px solid var(--research-line);
   border-radius: 0;
   background: var(--research-panel);
+}
+
+/* The external reference pane scrolls around the auto-sized material card. */
+.fusion-reference .research-related-materials {
+  overscroll-behavior-block: auto;
 }
 
 .research-related-materials header h3,

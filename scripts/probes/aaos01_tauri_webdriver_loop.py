@@ -2341,6 +2341,7 @@ def main():
                 screenshot=screenshot, work=work, report=section, model=None)
             seeds = generated["native_ui_seed"]
             v3.installed_classroom(journey, seeds)
+            v3.installed_reading(journey, seeds)
             close_session()
             section.update(status="PASS", source=seeds["material"], fixed_scenes=seeds["scenes"],
                 generation_scope="INSTALLED_CORE_NODE_SYNTHETIC_LOOPBACK",

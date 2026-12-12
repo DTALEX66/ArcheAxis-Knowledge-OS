@@ -145,7 +145,7 @@ fn research_quote(material: &Value) -> Option<Value> {
     })
 }
 
-fn attach_pdf_position(conn: &Connection, quote: &mut Value) -> Result<(), Error> {
+fn attach_research_position(conn: &Connection, quote: &mut Value) -> Result<(), Error> {
     let citation = &quote["citation"];
     if let Some(anchor_id) = citation["anchor_id"].as_str()
         && let Some((source_id, revision, position)) = crate::anchor::get_anchor(conn, anchor_id)?
@@ -153,9 +153,12 @@ fn attach_pdf_position(conn: &Connection, quote: &mut Value) -> Result<(), Error
         && citation["source_sha256"] == revision
         && citation["anchor_position_sha256"] == hash(position.as_bytes())
         && let Ok(locator) = serde_json::from_str::<Value>(&position)
-        && locator["type"] == "pdf_line"
     {
-        quote["pdf_line_position"] = json!(position);
+        if locator["type"] == "pdf_line" {
+            quote["pdf_line_position"] = json!(position);
+        } else if crate::research::ods_cell_position(&locator) {
+            quote["ods_cell_position"] = json!(position);
+        }
     }
     Ok(())
 }
@@ -195,6 +198,24 @@ fn historical_refs(
                 || locator["checksum"] != citation["quote_sha256"]
             {
                 return Err(bad("historical PDF position differs from its quote"));
+            }
+        }
+        if let Some(position) = anchor.get("ods_cell_position") {
+            let raw = position
+                .as_str()
+                .ok_or(bad("invalid historical ODS position"))?;
+            let locator: Value =
+                serde_json::from_str(raw).map_err(|_| bad("invalid historical ODS position"))?;
+            let quote = citation["quote"]
+                .as_str()
+                .filter(|text| !text.is_empty() && text.len() <= 16_384)
+                .ok_or(bad("invalid historical ODS quote"))?;
+            if !crate::research::ods_cell_position(&locator)
+                || citation["anchor_position_sha256"] != hash(raw.as_bytes())
+                || citation["quote_sha256"] != hash(quote.as_bytes())
+                || locator["checksum"] != citation["quote_sha256"]
+            {
+                return Err(bad("historical ODS position differs from its quote"));
             }
         }
         if references
@@ -513,7 +534,7 @@ pub fn export_version(
         snapshot["editor_json"]["attrs"]["archeaxis_research"]["materials"].as_array()
     {
         for mut quote in materials.iter().filter_map(research_quote) {
-            attach_pdf_position(conn, &mut quote)?;
+            attach_research_position(conn, &mut quote)?;
             historical_anchors.push(quote);
         }
     }

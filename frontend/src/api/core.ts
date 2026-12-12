@@ -4,7 +4,7 @@ import { ApiError } from "./client";
 import { readMachineFailureDiagnostics } from "./machineFailure";
 import { jobAdmissionRefusal } from "./jobAdmission";
 import { readMachineAdmissionRefusal } from "./machineAdmission";
-import { assertCoreDto, type CoreOperation, type KnowledgeLedgerDto, type RelationEdgeDto, type RelationProjectionDto, type SemanticSearchDto } from "./generated/core-contract";
+import { assertCoreDto, type CoreOperation, type DocumentDto, type KnowledgeLedgerDto, type RelationEdgeDto, type RelationProjectionDto, type SemanticSearchDto } from "./generated/core-contract";
 import { assertAiAssetDto } from "./generated/ai-asset-contract";
 import { assertTeachingDto } from "./generated/teaching-contract";
 import { assertCollectionDto } from "./generated/collection-contract";
@@ -106,6 +106,20 @@ function checkSemanticReadback(value: unknown, request: { q: string; reranker?: 
       || !result.batches?.length || typeof result.ranking_basis !== "string") fail();
     const ids = result.batches!.flatMap(batch => batch.candidate_ids);
     if (ids.length !== candidates.size || new Set(ids).size !== ids.length || ids.some(id => !candidates.has(id))) fail();
+  }
+}
+
+class MissingDocument extends ApiError {}
+
+// The first read may precede the first save. A missing route, an unreadable
+// document, and a failed readback of an existing position are still failures.
+export async function readInitialScenePosition(documentId: string): Promise<DocumentDto | null> {
+  const observation = beginDiagnosticObservation();
+  try { return await executeCoreCommand<DocumentDto>("document_get", { document_id: documentId }); }
+  catch (error) {
+    if (error instanceof MissingDocument) return null;
+    recordDiagnosticFailure("document_get", error, observation);
+    throw error;
   }
 }
 
@@ -254,6 +268,8 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       : response.status === 429 ? "正在处理其他任务，请稍后重试。"
       : response.status >= 500 ? "这项操作暂时未能完成，请查看问题记录后重试。"
       : "这项操作未获允许，请检查填写的内容后重试。";
+    if (operation === "document_get" && response.status === 404 && refusal?.code === "AAK-DOC-002")
+      throw new MissingDocument(404, reason);
     throw new ApiError(response.status, reason, response.status === 401 || response.status === 403 ? "unauthorized" : "unavailable");
   }
   if (["layout_read", "layout_write", "layout_recover"].includes(operation)) {

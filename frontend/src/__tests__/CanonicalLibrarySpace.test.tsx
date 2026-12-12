@@ -62,7 +62,7 @@ describe("canonical content sample", () => {
       switch (op) {
         case "documents_list": return {documents: []};
         case "sources_list": return {sources: [file]};
-        case "source_original": return {source_id: file.source_id, name: file.original_name, media_type: "text/plain",
+        case "source_original": return {source_id: file.source_id, name: file.original_name, media_type: extension === "srt" ? "application/x-subrip" : "text/vtt",
           sha256: revision, content_base64: bytes.toString("base64")};
         case "anchors_list": return {anchors: [anchor]};
         case "anchor_resolve": return {...anchor, status: current ? "CURRENT" : "STALE",
@@ -78,6 +78,7 @@ describe("canonical content sample", () => {
     });
     render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={file}/>);
     await screen.findByRole("button", {name: "创建可编辑草稿"});
+    expect(screen.getByLabelText("并排原件正文").textContent).toBe(bytes.toString("utf8"));
     const link = screen.getByRole("button", {name: "字幕 2 · 00:00:02.500 – 00:00:04.500"});
     expect(bridge.call.mock.calls.some(([op]) => op === "job_output")).toBe(false);
     fireEvent.click(link);
@@ -91,6 +92,39 @@ describe("canonical content sample", () => {
     expect(screen.queryByRole("region", {name: "已定位字幕段"})).not.toBeInTheDocument();
     expect(bridge.call.mock.calls.filter(([op]) => op === "jobs_get")).toHaveLength(1);
     expect(bridge.call.mock.calls.some(([op]) => ["document_create","anchor_create","job_execute"].includes(op))).toBe(false);
+  });
+  it.each([
+    ["reader", Buffer.from([0xff, 0xfe, 0x31, 0]), "无法按 UTF-8 读取字幕"],
+    ["reader", Buffer.from("1\0\n"), "字幕中包含二进制控制字符"],
+    ["reader", Buffer.alloc(1024 * 1024 + 1, 65), "字幕超过 1 MiB"],
+    ["linked", Buffer.from("\uFEFF7\r\n00:00:01,000 --> 00:00:03,000\r\n<i>相位 &amp; 周期</i>\r\n"), null],
+  ] as const)("SIMULATED: safely previews verified SRT bytes in %s (case %#)", async (mode, bytes, error) => {
+    const revision = createHash("sha256").update(bytes).digest("hex");
+    const file = {...source, original_name: "相位.srt", source_revision: revision, sha256: revision};
+    const linked = {...doc, source_revision: revision};
+    const previous = bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async (op: string, payload: Record<string, unknown>) => {
+      switch (op) {
+        case "sources_list": return {sources: [file]};
+        case "documents_list": return {documents: mode === "linked" ? [linked] : []};
+        case "document_get": return linked;
+        case "source_original": return {source_id: file.source_id, name: file.original_name, media_type: "application/x-subrip",
+          sha256: revision, content_base64: bytes.toString("base64")};
+        default: return previous(op, payload);
+      }
+    });
+    render(mode === "linked" ? <CanonicalLibrarySpace purpose="reader" initialDocumentId={linked.document_id}/>
+      : <CanonicalLibrarySpace purpose="reader" initialSourceTarget={file}/>);
+    if (error) {
+      await screen.findByText(new RegExp(error));
+      expect(screen.queryByLabelText("并排原件正文")).toBeNull();
+    } else {
+      fireEvent.click(await screen.findByRole("button", {name: "原件"}));
+      const preview = await screen.findByLabelText("并排原件正文");
+      expect(preview.textContent).toBe(bytes.toString("utf8").slice(1));
+      expect(preview.childElementCount).toBe(0);
+    }
+    expect(bridge.call.mock.calls.some(([op]) => ["job_enqueue", "job_execute", "anchor_create"].includes(op))).toBe(false);
   });
   it("seeks to the persisted video tail and actual frame from the ordinary reader without playing or creating an anchor", async () => {
     const videoSource = { ...source, original_name: "fixed-colors-with-speech.mp4" };

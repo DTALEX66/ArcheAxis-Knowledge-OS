@@ -23,7 +23,7 @@ from scripts.probes.workspace_path_report import checked_workspace_report
 
 
 READS = frozenset({"system_version", "ui_state_read", "sources_list", "source_get",
-    "source_original", "source_job_transform", "jobs_get", "documents_list",
+    "source_original", "anchor_resolve", "source_job_transform", "jobs_get", "documents_list",
     "document_get", "document_version", "knowledge_get", "knowledge_qualification",
     "search", "course_get", "teaching_list", "teaching_get", "anchors_list",
     "machine_task_get", "machine_answer_snapshot", "machine_tasks_list",
@@ -339,7 +339,8 @@ if(!window.__v3NativeObserver){
  const observed=function(command,args){
    const req=command==='core_command'?args?.request:null;
    const allowed=new Set(['document_create','document_draft','document_export','document_export_save',
-    'source_import','learning_deeptutor_question_turn','learning_deeptutor_question_turn_cancel',
+    'source_import','anchor_create','anchor_resolve','source_original','job_enqueue','job_execute',
+    'document_version','learning_deeptutor_question_turn','learning_deeptutor_question_turn_cancel',
     'learning_deeptutor_question_turn_status','learning_deeptutor_question_accept',
     'learning_deeptutor_practice_grade','learning_deeptutor_teaching_feedback',
     'learning_provider_activity_create','learning_provider_attempt_start','learning_provider_attempt_submit',
@@ -756,6 +757,31 @@ def _installed_answer(j, scope, pin, stage, evidence):
     j.screenshot(f"installed-openmaic-answer-{stage}.png")
 
 
+def _installed_scene(j, seeds, role, needle, label, stage, binding):
+    pin = seeds["scenes"][role]
+    document = j.read("document_get", {"document_id": pin["document_id"]})
+    assert snapshot(document) == snapshot(pin) and document["title"] == pin["title"]
+    saved = document["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
+    assert json.loads(saved["request_frame"])["source"] == seeds["material"]
+    scope = scene_panel(j, document)
+    j.text("固定版本课件", binding)
+    j.text(label, needle)
+    # Check the actual UI projection as well as the independently read document.
+    projections = [r for r in j.observations() if r["operation"] == "course_openmaic_package_projection"]
+    assert projections, "No UI scene projection recorded"
+    selected = projections[-1]
+    assert selected["state"] == "returned" and 200 <= selected["response"]["status"] < 300
+    assert selected["payload"]["body"]["document_ids"] == [pin["document_id"]]
+    [row] = selected["response"]["body"]["scenes"]
+    assert row["scene_type"] == role and row["document_id"] == pin["document_id"]
+    assert row["document_version"] == pin["version"] and row["document_content_sha256"] == pin["content_sha256"]
+    # The classroom may have retained the previous scene's scroll offset.
+    element = "div" if role == "slide" else "legend"
+    j.ui.reveal_selector(j.scope(label) + f"//{element}[normalize-space(.)={literal(needle)}]" + VISIBLE)
+    j.screenshot(f"installed-openmaic-{role}-{stage}.png")
+    return scope
+
+
 def installed_classroom(j, seeds):
     """Use only the installed generation receipt. No extra scene seeds or bridge writes."""
     stages = j.report["installed_classroom"] = {}
@@ -780,26 +806,7 @@ def installed_classroom(j, seeds):
         for role, needle, label in (("slide", "SYNTHETIC_SLIDE_TEXT", "文本幻灯片"),
                                     ("quiz", "SYNTHETIC_QUIZ_QUESTION", "固定版本课件")):
             pin = seeds["scenes"][role]
-            document = j.read("document_get", {"document_id": pin["document_id"]})
-            assert snapshot(document) == snapshot(pin) and document["title"] == pin["title"]
-            saved = document["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
-            assert json.loads(saved["request_frame"])["source"] == seeds["material"]
-            scope = scene_panel(j, document)
-            j.text("固定版本课件", "绑定材料仍为当前版本")
-            j.text(label, needle)
-            # Check the actual UI projection as well as the independently read document.
-            projections = [r for r in j.observations() if r["operation"] == "course_openmaic_package_projection"]
-            assert projections, "No UI scene projection recorded"
-            selected = projections[-1]
-            assert selected["state"] == "returned" and 200 <= selected["response"]["status"] < 300
-            assert selected["payload"]["body"]["document_ids"] == [pin["document_id"]]
-            [row] = selected["response"]["body"]["scenes"]
-            assert row["scene_type"] == role and row["document_id"] == pin["document_id"]
-            assert row["document_version"] == pin["version"] and row["document_content_sha256"] == pin["content_sha256"]
-            # The classroom may have retained the previous scene's scroll offset.
-            element = "div" if role == "slide" else "legend"
-            j.ui.reveal_selector(j.scope(label) + f"//{element}[normalize-space(.)={literal(needle)}]" + VISIBLE)
-            j.screenshot(f"installed-openmaic-{role}-{stage}.png")
+            scope = _installed_scene(j, seeds, role, needle, label, stage, "绑定材料仍为当前版本")
             if role == "slide":
                 _installed_position(j, scope, pin, stage, evidence)
             else:
@@ -815,6 +822,73 @@ def installed_classroom(j, seeds):
     j.report.update(quiz_answer_submitted=True, quiz_reference_comparison="MATCH",
                     quiz_provider_grading="NOT_PERFORMED", independent_mastery="NOT_ESTABLISHED",
                     saved_position_restored=True)
+
+
+def installed_reading(j, seeds):
+    """Continue the same installed session. The sole revision is a Core fixture write."""
+    from scripts.probes import aaos_installed_ods, aaos_installed_srt
+
+    baseline = j.report["installed_classroom"]["restart"]
+    start = len(j.observations())
+    aaos_installed_srt.run(j, "initial")
+    aaos_installed_ods.run(j, "initial")
+    source = seeds["material"]
+    address = {"document_id": source["document_id"]}
+    head = j.read("document_get", address)
+    assert snapshot(head) == source and source["version"] == 1
+    revision = "SYNTHETIC revised orbit observations v2"
+    payload = {**address, "body": {"expected_version": source["version"], "editor_json": {"type": "doc",
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": revision}]}]}}}
+    updated = j.bridge("document_draft", payload)
+    assert updated["document_id"] == source["document_id"] and updated["version"] == 2
+    assert updated["text_projection"] == revision and updated["content_sha256"] != source["content_sha256"]
+    history = j.report["historical_classroom"] = {
+        "initial_source": source, "fixture_core_revision": snapshot(updated), "scenes": seeds["scenes"]}
+    rows = j.observations()[start:]
+    j.report["ui_operation_receipts"].extend(rows)
+    restart = j.restart()
+    j.report["cold_restarts"].append(restart)
+    assert restart["normal_exit"] and restart["exit_code"] == 0
+    assert restart["old_pid"] != restart["new_pid"] and restart["old_session"] != restart["new_session"]
+    j.observe()
+    assert Path(j.read("system_version")["workspace_db"]).samefile(j.work / "data/archeaxis.sqlite")
+    state = j.read("ui_state_read")
+    evidence = history["readback"] = {k: state[k] for k in ("workspace_id", "restore_epoch")}
+    assert all(evidence[k] == baseline[k] for k in evidence)
+    assert snapshot(j.read("document_get", address)) == snapshot(updated)
+    aaos_installed_srt.run(j, "restart")
+    aaos_installed_ods.run(j, "restart")
+    for role, needle, label in (("slide", "SYNTHETIC_SLIDE_TEXT", "文本幻灯片"),
+                                ("quiz", "SYNTHETIC_QUIZ_QUESTION", "固定版本课件")):
+        pin = seeds["scenes"][role]
+        scope = _installed_scene(j, seeds, role, needle, label, "historical", "绑定历史材料，未自动改用新版")
+        before = len(j.observations())
+        article = j.scope("固定版本课件")
+        j.click("查看固定材料", article)
+        j.text("课件固定材料", "材料版本 1")
+        j.text("课件固定材料", head["text_projection"])
+        [read] = [r for r in j.observations()[before:] if r["operation"] == "document_version"]
+        assert read["state"] == "returned" and read["response"]["status"] == 200
+        assert read["payload"] == {**address, "version": source["version"]}
+        saved = read["response"]["body"]
+        assert snapshot(saved) == source and digest(saved["text_projection"].encode()) == seeds["material_text_sha256"]
+        j.ui.reveal_selector(j.scope("课件固定材料") + "/pre[normalize-space(.)=" + literal(head["text_projection"]) + "]" + VISIBLE)
+        j.screenshot(f"installed-openmaic-{role}-historical-source.png")
+        j.click("收起固定材料", article)
+        if role == "slide":
+            _installed_position(j, scope, pin, "historical", evidence)
+        else:
+            _installed_answer(j, scope, pin, "historical", evidence)
+    assert evidence == baseline, "Historical classroom progress or quiz submission changed"
+    assert snapshot(j.read("document_get", address)) == snapshot(updated)
+    after = j.observations()
+    j.report["ui_operation_receipts"].extend(after)
+    assert not any(r["operation"].startswith("course_openmaic_") and r["operation"].endswith("_generate")
+                   for r in rows + after)
+    assert not any(r["operation"] in {"document_create", "document_draft", "source_import", "job_enqueue",
+        "job_execute", "anchor_create", "learning_provider_activity_create", "learning_provider_attempt_start",
+        "learning_provider_attempt_submit"} for r in after)
+    history["status"] = "PASS"
 
 
 def scenes(j, fixtures):

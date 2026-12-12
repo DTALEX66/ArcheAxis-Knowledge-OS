@@ -4,7 +4,7 @@ use crate::{
     document::Error,
     object_reference::{self, Reference},
 };
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -34,7 +34,7 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub citation: Option<Citation>,
 }
-/// A UTF-8 quote from the pinned original or the verified PDF line projection.
+/// A UTF-8 quote from the pinned original, a verified PDF line or an ODS cell value.
 /// Saving an authored note does not rerun current location or read source bytes.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -69,7 +69,7 @@ fn citation(conn: &Connection, material: &Material, captured: &Citation) -> Resu
         .ok_or(invalid("research citation anchor is missing"))?;
     let locator: Value = serde_json::from_str(&position)
         .map_err(|_| invalid("research citation anchor is invalid"))?;
-    let span_matches = match locator["type"].as_str() {
+    let selection_matches = match locator["type"].as_str() {
         Some("text") => quote_span(&locator, "start", "end", captured.quote.len()),
         Some("pdf_line") => quote_span(
             &locator,
@@ -77,6 +77,32 @@ fn citation(conn: &Connection, material: &Material, captured: &Citation) -> Resu
             "char_end",
             captured.quote.chars().count(),
         ),
+        Some("format_location") if ods_cell_position(&locator) => {
+            // ODT and ODP can also report odf_table_cell. Check the immutable
+            // attempt that produced this anchor, never a newer conversion job.
+            let request: Option<String> = conn
+                .query_row(
+                    "SELECT a.request_json FROM job_attempts a JOIN jobs j ON j.job_id=a.job_id
+                     WHERE j.input_ref=?1 AND a.job_id=?2 AND a.attempt=?3 AND a.state='succeeded'",
+                    rusqlite::params![
+                        source_id,
+                        locator["job_id"].as_str(),
+                        locator["attempt"].as_i64()
+                    ],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            request
+                .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+                .is_some_and(|wire| {
+                    wire["capability"] == "text.extract"
+                        && wire["inputs"][0]["media_type"]
+                            == "application/vnd.oasis.opendocument.spreadsheet"
+                        && wire["inputs"][0]["sha256"] == *sha256
+                        && wire["job_id"] == locator["job_id"]
+                        && wire["attempt"] == locator["attempt"]
+                })
+        }
         _ => false,
     };
     if stored_source != *source_id
@@ -84,13 +110,27 @@ fn citation(conn: &Connection, material: &Material, captured: &Citation) -> Resu
         || captured.anchor_position_sha256 != digest(position.as_bytes())
         || locator["location_status"] != "located"
         || locator["checksum"] != captured.quote_sha256
-        || !span_matches
+        || !selection_matches
     {
         return Err(invalid(
             "research citation does not match captured Core anchor",
         ));
     }
     Ok(())
+}
+
+// A located format anchor binds the entire projected value by checksum.
+// It has no byte offset in the original ZIP. The API verifies the unique
+// native path and projected text before it marks the anchor located.
+pub(crate) fn ods_cell_position(locator: &Value) -> bool {
+    locator["type"] == "format_location"
+        && locator["kind"] == "odf_table_cell"
+        && locator["location_status"] == "located"
+        && locator["job_id"].as_str().is_some_and(|id| !id.is_empty())
+        && locator["attempt"].as_i64().is_some_and(|n| n > 0)
+        && locator["path"]
+            .as_str()
+            .is_some_and(|path| !path.is_empty())
 }
 
 fn quote_span(locator: &Value, start: &str, end: &str, length: usize) -> bool {
