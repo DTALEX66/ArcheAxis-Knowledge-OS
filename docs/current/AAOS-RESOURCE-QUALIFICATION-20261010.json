@@ -7802,7 +7802,7 @@
     },
     {
       "path": "src-tauri/Cargo.lock",
-      "sha256": "83ebbcaaf1f6d987f80d5f883d02112cb027e0be046305a413851798672bd4ae"
+      "sha256": "d6420d45ea406336e0cf8a6a4895da0729c41fcb86261fad8b49ca8eee8ecbf6"
     },
     {
       "path": "docs/history/oss-absorption-evidence/20261024-resource-source-binding/source/THIRD_PARTY_NOTICES.md",

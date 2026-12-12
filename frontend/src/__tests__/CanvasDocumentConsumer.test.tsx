@@ -433,7 +433,7 @@ it("SIMULATED: a node move saves a new document version, survives text editing, 
   expect(bridge.call).toHaveBeenCalledWith("document_version", { document_id: saved.document_id, version: 3 });
   await waitFor(() => expect(session.getSnapshot().state.drafts[before.document_id]).toBeUndefined());
   fireEvent.click(screen.getByRole("button", { name: "版本" }));
-  fireEvent.click(screen.getByRole("button", { name: "只读查看历史版本" }));
+  fireEvent.click(screen.getByRole("button", { name: "只读查看第 1 版" }));
   const history = within(await screen.findByRole("region", { name: "历史版本详情" }));
   await history.findByRole("heading", { name: "已保存版画布 · v1" });
   expect(history.queryByRole("group", { name: "移动画布节点" })).not.toBeInTheDocument();
@@ -595,7 +595,7 @@ it("SIMULATED: retargets both saved endpoints, preserves history and node geomet
   expect((v3.editor_json as JSONContent).attrs?.archeaxis_canvas_edge_endpoints).toEqual(edgeEnvelope);
   await waitFor(() => expect(session.getSnapshot().state.drafts[before.document_id]).toBeUndefined());
   fireEvent.click(screen.getByRole("button", { name: "版本" }));
-  fireEvent.click(screen.getByRole("button", { name: "只读查看历史版本" }));
+  fireEvent.click(screen.getByRole("button", { name: "只读查看第 1 版" }));
   const history = within(await screen.findByRole("region", { name: "历史版本详情" }));
   await history.findByRole("heading", { name: "已保存版画布 · v1" });
   expect(history.queryByRole("group", { name: "调整画布连线" })).not.toBeInTheDocument();

@@ -29,6 +29,10 @@ function nativeWhere(entries:unknown[],node:Record<string,unknown>,format:unknow
  if(narrowed.length!==1||narrowed[0]!==node)throw new Error("native location remains ambiguous");
  return where;
 }
+function subtitleClock(ms:number){
+ const pad=(n:number,length=2)=>String(n).padStart(length,"0");
+ return `${pad(Math.floor(ms/3600000))}:${pad(Math.floor(ms/60000)%60)}:${pad(Math.floor(ms/1000)%60)}.${pad(ms%1000,3)}`;
+}
 function sameNativeWhere(actual:unknown,expected:unknown):boolean {
  if(!actual||!expected||typeof actual!=="object"||typeof expected!=="object"||Array.isArray(actual)||Array.isArray(expected))return false;
  const received=actual as Record<string,unknown>,wanted=expected as Record<string,unknown>;
@@ -37,20 +41,22 @@ function sameNativeWhere(actual:unknown,expected:unknown):boolean {
   &&(typeof wanted[key]==="string"||typeof wanted[key]==="number")&&received[key]===wanted[key]);
 }
 
-export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, onQuote}:{sourceId:string;revision:string;jobId:string;kind:"worker_structure"|"pdf_line"|"ocr_line"|"format_location";onAnchor?:(anchor:AnchorDto)=>void;onQuote?:(anchor:AnchorDto, quote:string)=>void}) {
- const [busy,setBusy]=useState(false),[message,setMessage]=useState("");const epoch=useRef(0);
+export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, onQuote}:{sourceId:string;revision:string;jobId:string;kind:"worker_structure"|"pdf_line"|"ocr_line"|"format_location"|"subtitle_time";onAnchor?:(anchor:AnchorDto)=>void;onQuote?:(anchor:AnchorDto, quote:string)=>void}) {
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState("");const epoch=useRef(0);const flight=useRef<number|null>(null);const savedBindings=useRef(new Set<string>());
  const [ordinal,setOrdinal]=useState("1");
  const [preview,setPreview]=useState<{path:string;content:string;binding:string}|null>(null);
- useEffect(()=>{epoch.current++;setBusy(false);setMessage("");setOrdinal("1");setPreview(null);return()=>{epoch.current++;};},[sourceId,revision,jobId,kind]);
+ const isSubtitle=kind==="subtitle_time";
+ useEffect(()=>{epoch.current++;flight.current=null;savedBindings.current.clear();setBusy(false);setMessage("");setOrdinal("1");setPreview(null);return()=>{epoch.current++;};},[sourceId,revision,jobId,kind]);
  async function cite(previewOnly=false){
-  if(busy)return;const current=epoch.current;setBusy(true);
+  if(flight.current!==null||isSubtitle&&!previewOnly&&(!preview||savedBindings.current.has(preview.binding)))return;
+  const current=epoch.current;flight.current=current;setBusy(true);
   try{
    const [state,textRaw,structureRaw,lossRaw]=await Promise.all([coreCommand<Record<string,unknown>>("jobs_get",{job_id:jobId}),coreCommand("job_output",{job_id:jobId,kind:"text"}),coreCommand("job_output",{job_id:jobId,kind:"document_structure"}),coreCommand("job_output",{job_id:jobId,kind:"loss_report"})]);
    const [text,structure,loss]=await Promise.all([verifiedJobOutput(textRaw,"text"),verifiedJobOutput(structureRaw,"document_structure"),verifiedJobOutput(lossRaw,"loss_report")]);
    if(current!==epoch.current)return;
    if(state.job_id!==jobId||state.input_ref!==sourceId||state.state!=="succeeded"||!Number.isSafeInteger(state.attempt)||Number(state.attempt)<1)throw new Error("task identity");
    const formatFacts=kind==="format_location"?JSON.parse(loss.content)?.params?.format:null;
-   const entries=kind==="format_location"?formatFacts?.locations:kind==="worker_structure"?JSON.parse(loss.content)?.params?.worker_structure:JSON.parse(structure.content);
+   const entries=kind==="format_location"?formatFacts?.locations:(kind==="worker_structure"||isSubtitle)?JSON.parse(loss.content)?.params?.worker_structure:JSON.parse(structure.content);
    const chars=Array.from(text.content);
    if(!Array.isArray(entries))throw new Error("structure missing");
    const valid=entries.filter(n=>kind==="format_location"?n&&typeof n.kind==="string"&&typeof n.path==="string"&&n.path&&nativeQuote(n,formatFacts?.format):n&&typeof n.kind==="string"&&Array.isArray(n.path)&&n.path.length&&Number.isSafeInteger(n.char_start)&&Number.isSafeInteger(n.char_end)&&n.char_start>=0&&n.char_end>n.char_start&&n.char_end<=chars.length&&chars.slice(n.char_start,n.char_end).join("").trim());
@@ -61,13 +67,23 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
    const quote=kind==="format_location"?nativeQuote(node,formatFacts?.format):chars.slice(node.char_start,node.char_end).join("");
    if(!quote||(kind==="format_location"&&!text.content.includes(quote)))throw new Error("native value missing from projection");
    const checksum=await utf8Sha256(quote);
-   const position:Record<string,unknown>={type:kind,job_id:jobId,attempt:state.attempt,kind:node.kind,path:node.path};
+   let position:Record<string,unknown>={type:kind,job_id:jobId,attempt:state.attempt,kind:node.kind,path:node.path};
+   let path=Array.isArray(node.path)?node.path.join(" / "):node.path;
+   if(isSubtitle){
+    const cueIndex=entries.indexOf(node);
+    const start=node.offset_ms,duration=node.duration_ms,end=start+duration;
+    if(cueIndex<0||node.kind!=="cue"||!Number.isSafeInteger(start)||start<0||!Number.isSafeInteger(duration)||duration<=0||!Number.isSafeInteger(end))throw new Error("subtitle receipt missing verified time");
+    const snapshot=await coreCommand<Record<string,unknown>>("source_job_transform",{source_id:sourceId,job_id:jobId});
+    if(snapshot.source_id!==sourceId||snapshot.raw_sha256!==revision||snapshot.job_id!==jobId||snapshot.content!==text.content)throw new Error("subtitle original identity");
+    position={type:"time",job_id:jobId,attempt:state.attempt,cue_index:cueIndex,start_ms:start,end_ms:end,result_sha256:loss.metadata.sha256};
+    path=`字幕 ${cueIndex+1} · ${subtitleClock(start)} – ${subtitleClock(end)}`;
+   }
    if(where)position.where=where;
    if(kind==="pdf_line"||kind==="ocr_line")Object.assign(position,{char_start:node.char_start,char_end:node.char_end,result_sha256:structure.metadata.sha256});
    if(kind==="ocr_line")position.loss_sha256=loss.metadata.sha256;
    if(current!==epoch.current)return;
    const binding=JSON.stringify({sourceId,revision,position,checksum,text_sha256:text.metadata.sha256,structure_sha256:structure.metadata.sha256,loss_sha256:loss.metadata.sha256});
-   if(previewOnly){setPreview({path:Array.isArray(node.path)?node.path.join(" / "):node.path,content:quote,binding});setMessage("所选位置已读取，尚未保存引用。");return;}
+   if(previewOnly){setPreview({path,content:quote,binding});setMessage(savedBindings.current.has(binding)?"该时间段已保存并解析。":"所选位置已读取，尚未保存引用。");return;}
    if(preview&&preview.binding!==binding)throw new Error("preview changed");
    const anchor=await coreCommand<AnchorDto>("anchor_create",{source_id:sourceId,body:{revision,position:JSON.stringify(position),checksum}});
    if(current!==epoch.current)return;
@@ -76,10 +92,11 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
     ||saved.checksum!==checksum||Object.entries(position).some(([key,value])=>key==="where"?!sameNativeWhere(saved[key],value):JSON.stringify(saved[key])!==JSON.stringify(value)))throw new Error("anchor identity");
    const resolved=await coreCommand<Record<string,unknown>>("anchor_resolve",{source_id:sourceId,anchor_id:anchor.anchor_id});
    if(current!==epoch.current)return;
-   if(resolved.status!=="CURRENT"||resolved.scope!=="locator_provenance_only"||resolved.source_id!==sourceId||resolved.anchor_id!==anchor.anchor_id||resolved.source_revision!==revision||resolved.current_source_revision!==revision)throw new Error("resolution unverified");
-   setMessage(`第 ${index+1} 个非空结构位置引用已保存并解析；定位校验不代表内容正确。`);onAnchor?.(anchor);onQuote?.(anchor,quote);
+   if(resolved.status!=="CURRENT"||resolved.scope!=="locator_provenance_only"||resolved.source_id!==sourceId||resolved.anchor_id!==anchor.anchor_id||resolved.source_revision!==revision||resolved.current_source_revision!==revision||isSubtitle&&resolved.position!==anchor.position)throw new Error("resolution unverified");
+   if(isSubtitle)savedBindings.current.add(binding);
+   setMessage(isSubtitle?`${path}已保存并解析。`:`第 ${index+1} 个非空结构位置引用已保存并解析；定位校验不代表内容正确。`);onAnchor?.(anchor);onQuote?.(anchor,quote);
   }catch{if(current===epoch.current)setMessage("结构位置引用未确认；保留原件和任务结果后重试。");}
-  finally{if(current===epoch.current)setBusy(false);}
+  finally{if(current===epoch.current&&flight.current===current){flight.current=null;setBusy(false);}}
  }
- return <section aria-label="转换结构引用"><p>选择本次任务中非空结构位置的顺序，系统会再次检查原件和处理记录。</p><label>引用位置序号 <input type="number" min="1" step="1" value={ordinal} disabled={busy} onChange={event=>{setOrdinal(event.target.value);setPreview(null);setMessage("");}}/></label><button disabled={busy} onClick={()=>void cite(true)}>预览所选引用</button>{preview?<div aria-label="所选引用预览"><p>{preview.path}</p><pre>{preview.content}</pre><p>尚未保存；引用时再次核对内容。</p></div>:null}<button disabled={busy} onClick={()=>void cite()}>引用所选结构位置</button>{message?<p role="status">{message}</p>:null}</section>;
+ return <section aria-label="转换结构引用"><p>选择本次任务中非空结构位置的顺序，系统会再次检查原件和处理记录。</p><label>引用位置序号 <input type="number" min="1" step="1" value={ordinal} disabled={busy} onChange={event=>{setOrdinal(event.target.value);setPreview(null);setMessage("");}}/></label><button disabled={busy} onClick={()=>void cite(true)}>预览所选引用</button>{preview?<div aria-label="所选引用预览"><p>{preview.path}</p><pre>{preview.content}</pre><p>尚未保存；引用时再次核对内容。</p></div>:null}<button disabled={busy||(isSubtitle&&(!preview||savedBindings.current.has(preview.binding)))} onClick={()=>void cite()}>{isSubtitle?"引用此字幕段":"引用所选结构位置"}</button>{message?<p role="status">{message}</p>:null}</section>;
 }

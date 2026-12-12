@@ -53,7 +53,10 @@ function CanonicalActivityDock({ onInspect, commandPaletteOpen = false }: DockPr
       if (!alive) return;
       const rows = results.flat().sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at));
       setJobs(rows.slice(0, 5));
-      setMessage(sources.length === 0 ? "就绪" : `前 ${Math.min(sources.length, 20)} 个原件的处理任务：${rows.length}${capped ? "（部分原件最多显示 50 条）" : ""}`);
+      if (sources.length === 0) setMessage("就绪");
+      else if (sources.length > 20) setMessage(`最近 20 个原件${rows.length === 0 ? "暂无处理记录" : `有 ${rows.length} 条处理记录`}${capped ? "（部分原件仅读取最近 50 条）" : ""}`);
+      else if (rows.length === 0 && !capped) setMessage("暂无处理记录");
+      else setMessage(`处理记录：${rows.length} 条${capped ? "（部分原件仅读取最近 50 条）" : ""}`);
     }).catch(() => { if (alive) { setJobs([]); setMessage("处理任务读取失败，请刷新重试。"); } });
     return () => { alive = false; window.removeEventListener("archeaxis-job-changed", changed); };
   }, [refresh]);

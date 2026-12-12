@@ -40,6 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import time
 
 MODEL = "synthetic-stub-model"
+WINDOWS_NODE_SHA256 = "ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32"
 MODEL_REPLIES = [
     json.dumps({
         "languageDirective": "Use Simplified Chinese.",
@@ -55,8 +56,8 @@ MODEL_REPLIES = [
         ]}, ensure_ascii=False),
     json.dumps({
         "elements": [{"type": "text", "left": 60, "top": 50, "width": 880, "height": 76,
-                      "rotate": 0, "content": "SYNTHETIC_SLIDE_TEXT",
-                      "defaultFontName": "", "defaultColor": ""}],
+                      "rotate": 0, "content": "<p>SYNTHETIC_SLIDE_TEXT</p>",
+                      "defaultFontName": "Microsoft YaHei", "defaultColor": "#222222"}],
         "background": {"type": "solid", "color": "#ffffff"}}, ensure_ascii=False),
     json.dumps([{"type": "action", "name": "spotlight", "params": {"elementId": "el_1"}},
                 {"type": "text", "content": "SYNTHETIC_SLIDE_OPENING"}], ensure_ascii=False),
@@ -131,16 +132,18 @@ def free_port() -> int:
 
 
 class Core:
-    def __init__(self, launcher, data_root: Path) -> None:
+    def __init__(self, launcher, data_root: Path, workspace_name: str | None = None) -> None:
         self.launcher = launcher
         self.data_root = data_root
+        self.workspace_name = workspace_name
         self.port = free_port()
         self.child = None
         self.base = ""
         self.token = ""
 
     def start(self) -> None:
-        self.child, self.base, _receipt, tokens = self.launcher.start(self.data_root, self.port)
+        options = {"workspace_name": self.workspace_name} if self.workspace_name is not None else {}
+        self.child, self.base, _receipt, tokens = self.launcher.start(self.data_root, self.port, **options)
         self.token = tokens["human"]
 
     def stop(self) -> None:
@@ -237,7 +240,14 @@ def main() -> int:
     parser.add_argument("--data-root", type=Path,
                         help="workspace root for this probe; defaults to <root>/data, so name an "
                              "external directory to leave an installed package unchanged")
+    parser.add_argument("--native-ui-seed", action="store_true",
+                        help="Use a fresh owned data root with the same canonical database name as the native app")
     args = parser.parse_args()
+    if args.native_ui_seed:
+        test_root = Path(__file__).resolve().parents[2] / ".project-local"
+        if (not args.installed_runtime or args.data_root is None or args.data_root.exists()
+                or not args.data_root.resolve().is_relative_to(test_root.resolve())):
+            parser.error("native UI seed requires an installed runtime and a fresh repository-owned data root")
 
     root = args.root.resolve()
     manifest_path = root / "backend-runtime-manifest.json"
@@ -249,6 +259,8 @@ def main() -> int:
     manifest = json.loads(manifest_path.read_bytes())
     core_sha = digest(root / "core/archeaxis-api.exe")
     node_sha = manifest.get("openmaic_scene_build", {}).get("node_sha256")
+    node_path = root / "workers/openmaic/node.exe"
+    actual_node_sha = digest(node_path) if node_path.is_file() else None
 
     stub = StubServer(list(MODEL_REPLIES))
     thread = threading.Thread(target=stub.serve_forever, daemon=True)
@@ -265,7 +277,7 @@ def main() -> int:
 
     data_root = (args.data_root.resolve() if args.data_root
                  else root / "data" / f"probe-{args.run_id}")
-    core = Core(launcher, data_root)
+    core = Core(launcher, data_root, "archeaxis.sqlite" if args.native_ui_seed else None)
     installed = args.installed_runtime
     receipt: dict = {
         "schema": "archeaxis.probe/openmaic-generation-staged/v1",
@@ -279,6 +291,7 @@ def main() -> int:
         "manifest_version": manifest.get("version"),
         "core_sha256": core_sha,
         "node_sha256": node_sha,
+        "actual_node_sha256": actual_node_sha,
         "openmaic_scene_build": manifest.get("openmaic_scene_build"),
         "model": MODEL,
         "boundary": ("Installed package runtime, synthetic material and a loopback stub model. "
@@ -288,12 +301,20 @@ def main() -> int:
                      "Not an installed package, not real model quality, not Owner acceptance."),
     }
     try:
+        if node_sha != WINDOWS_NODE_SHA256 or actual_node_sha != WINDOWS_NODE_SHA256:
+            raise RuntimeError("packaged OpenMAIC Node does not match the Windows scene worker identity")
         core.start()
+        if args.native_ui_seed:
+            version = expect("verify canonical database before fixture setup", *core.request("GET", "/api/v1/system/version"), 200)
+            if not Path(version["workspace_db"]).samefile(data_root / "archeaxis.sqlite"):
+                raise RuntimeError("native UI seed opened the wrong canonical database")
         created = expect("create source document", *core.request(
             "POST", "/api/v1/documents",
             {"create_request_id": f"probe-src-{args.run_id}", "title": "Synthetic material",
              "editor_json": {"type": "doc", "content": []}}), 201)
         source = snapshot(created)
+        if args.native_ui_seed:
+            receipt["native_ui_seed"] = {"material": source, "scenes": {}}
         outline = expect("generate outline", *core.request(
             "POST", "/api/v1/courses/openmaic/outlines/generate",
             {"create_request_id": f"probe-outline-{args.run_id}",
@@ -322,6 +343,9 @@ def main() -> int:
                 raise RuntimeError(f"{label} narration was not admitted: {scene}")
             if scene["action_execution"] != "NOT_PERFORMED" or scene["rendering_authorized"] is not False:
                 raise RuntimeError(f"{label} narration claims execution or rendering: {scene}")
+            if args.native_ui_seed:
+                doc = response["document"]
+                receipt["native_ui_seed"]["scenes"][label] = {**snapshot(doc), "title": doc["title"]}
             scenes[label] = scene
             receipt.setdefault("steps", []).append({"step": f"{label}_scene", **scene})
         receipt["scenes"] = scenes

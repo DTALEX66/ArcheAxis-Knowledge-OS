@@ -1,6 +1,6 @@
 # AAOS 新会话交接
 
-从 [PROJECT_CURRENT.md](../../PROJECT_CURRENT.md) 进入。现行目标和范围读 [AUTHORITY 第 0 节](../../AUTHORITY.md#0-当前定位定义与最近决定)、[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md)和[活动指针](AAOS-ACTIVE-EXECUTION.json)。本页是 2026-12-05 接续快照。实际进展、通过条件及失败回执以[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130)为准。
+从 [PROJECT_CURRENT.md](../../PROJECT_CURRENT.md) 进入。现行目标和范围读 [AUTHORITY 第 0 节](../../AUTHORITY.md#0-当前定位定义与最近决定)、[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md)和[活动指针](AAOS-ACTIVE-EXECUTION.json)。本页提供接手路径；下方进度表是 2026-12-05 接续快照，不等于今天的候选状态。实际进展、通过条件及失败回执查[唯一执行记录的当前入口](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。
 
 <a id="handoff-integrity-20261205"></a>
 
@@ -28,9 +28,9 @@
 ## 新会话可复制提示词
 
 ```text
-继续推进 D:/All projects/ArcheAxis-Knowledge-OS（AAOS／星环知识系统）。先看 git status、分支和未提交改动，保护已有成果。读根 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份 V2.3、docs/truth/CLOSED_LOOP_DEFINITION.md 和 docs/current/AAOS-ACTIVE-EXECUTION.json。按 owner_scope_current 选中的决定和 execution_control 核实实际范围、暂停项和权限。项目的实际结果只从 active_progress 指向的唯一执行记录核实。活动指针曾恢复 Owner 选中的闭环实施，自动接续和监控按当前设置执行。
+继续推进当前检出的 ArcheAxis-Knowledge-OS（AAOS／星环知识系统），不预设本机盘符或分支。先核当前 Git 工作区、分支、完整 HEAD SHA 和未提交改动，并明确本次要验证或交付的目标 SHA；保护已有成果。读根 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份 V2.3、docs/truth/CLOSED_LOOP_DEFINITION.md 和 docs/current/AAOS-ACTIVE-EXECUTION.json。按 owner_scope_current 选中的决定和 execution_control 核实实际范围、暂停项和权限。项目的实际结果只从 active_progress 指向的唯一执行记录核实。活动指针曾恢复 Owner 选中的闭环实施，自动接续和监控按当前设置执行。
 
-先看 docs/current/AAOS-AGENT-HANDOFF-CURRENT.md 的 #handoff-integrity-20261205 和 #retired-history-20261205。执行记录先查 #v3-handoff-reconciliation-20261130，再看 #v3-final-physical-and-x8-20261203、#v3-post-rustsec-0100-installed-20261204、#v3-owner-review-20261204 及当日后继内容。旧任务包、旧候选、旧失败和已退役内容在追溯索引里按需查。历史接续以可检索文档为入口，保留现有原件和回执，写清当时决定、为什么退役或被替代、保留的约束、证据位置及原件恢复条件。沿现成清单和 Git 定位原件。停止容量专项、滚动重压缩、搬迁、反复清理及与当前项目无关的重复审计。
+先看 docs/current/AAOS-AGENT-HANDOFF-CURRENT.md 的 #handoff-integrity-20261205 和 #retired-history-20261205。执行记录先查 #current-execution；历史对账查 #v3-handoff-reconciliation-20261130，再按目标看 #v3-final-physical-and-x8-20261203、#v3-post-rustsec-0100-installed-20261204、#v3-owner-review-20261204 及当日后继内容。旧任务包、旧候选、旧失败和已退役内容在追溯索引里按需查。历史接续以可检索文档为入口，保留现有原件和回执，写清当时决定、为什么退役或被替代、保留的约束、证据位置及原件恢复条件。沿现成清单和 Git 定位原件。停止容量专项、滚动重压缩、搬迁、反复清理及与当前项目无关的重复审计。
 
 目标是完成 AAOS-SHORTEST-COMPLETE-LOOP-V3 的本期承诺。人类侧跑通资料、研究比较、知识、学习表达、外部实践、反馈复习。AI 侧把任意领域工作中的可复用内容转成知识候选，经治理、授权使用、纠正、版本更新和独立复测。两侧共用带权限、来源和版本的对象，验证保存、重启、导出、备份及恢复。沿 CL-01～07、J1～6、X1～X8 和本期 required 原编号推进。22 格式、37 平台、186 意图和 22 职责只按登记范围和证据认定。首版本地真实模型和专业云接口分别验；真实云推理按现行决定延期。专业实践走外部工具，AAOS 保留 L0 计划、记录和反馈。
 

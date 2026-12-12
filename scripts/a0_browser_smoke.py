@@ -1164,6 +1164,53 @@ def check_status_accessibility(page) -> dict[str, object]:
     return {**layout, "focus": focus}
 
 
+def check_current_destination(page) -> dict[str, object]:
+    """Distinguish current destination from hover and keyboard focus in actual paint styles."""
+    rail = page.get_by_role("navigation", name="工作区入口", exact=True)
+    current = rail.locator('button[aria-current="page"]')
+    current.wait_for()
+    page.mouse.move(page.viewport_size["width"] - 2, page.viewport_size["height"] // 2)
+    page.evaluate("document.activeElement.blur()")
+    page.wait_for_function("""() => {
+        const el = document.querySelector('.fusion-rail button[aria-current="page"]');
+        return el && !el.matches(':hover,:focus') && el.getAnimations().every(animation => animation.playState !== 'running');
+    }""")
+    style = current.evaluate("""el => {
+      const s = getComputedStyle(el);
+      return {text: s.color, surface: s.backgroundColor, edge: s.borderTopColor,
+        edgeWidth: parseFloat(s.borderTopWidth), edgeStyle: s.borderTopStyle,
+        rail: getComputedStyle(el.closest('nav')).backgroundColor};
+    }""")
+
+    def luminance(css: str) -> float:
+        match = re.fullmatch(r"rgb\((\d+), (\d+), (\d+)\)", css)
+        assert match, ("expected an opaque theme color", css)
+        channels = [int(value) / 255 for value in match.groups()]
+        return sum((v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4) * w
+                   for v, w in zip(channels, (.2126, .7152, .0722), strict=True))
+
+    def ratio(a: str, b: str) -> float:
+        low, high = sorted((luminance(a), luminance(b)))
+        return (high + .05) / (low + .05)
+
+    text = ratio(style["text"], style["surface"])
+    assert style["edgeWidth"] >= 1 and style["edgeStyle"] == "solid", style
+    edge = min(ratio(style["edge"], style[key]) for key in ("rail", "surface"))
+    assert text >= 4.5 and edge >= 3, (style, text, edge)
+    for _ in range(30):
+        page.keyboard.press("Tab")
+        if current.evaluate("el => el === document.activeElement"): break
+    focus = current.evaluate("""el => {
+      const s = getComputedStyle(el);
+      return {visible: el === document.activeElement && el.matches(':focus-visible'),
+        color: s.outlineColor, width: parseFloat(s.outlineWidth), style: s.outlineStyle};
+    }""")
+    outline = ratio(focus["color"], style["surface"])
+    assert focus["visible"] and focus["style"] == "solid" and focus["width"] >= 2 and outline >= 3, (focus, outline)
+    page.evaluate("document.activeElement.blur()")
+    return {"text_contrast": text, "current_edge_contrast": edge, "focus_contrast": outline, "paint": style}
+
+
 def status_fault_selftest(page, width: int, height: int, scale: float) -> list[dict[str, object]]:
     """Prove the rendered gates reject injected defects and recover after removal."""
     results = []
@@ -1976,11 +2023,13 @@ def main(dist: Path | None = None) -> None:
             accessibility = {}
             brand_identity = {}
             shell_targets = {}
+            current_destination = {}
             for theme in AAOS_THEME_IDS:
                 select_ui_theme(page, theme)
                 geometry = check_geometry(measure_geometry(page, CHROME_BANDS),
                     width=width, height=height, scale=scale, bands=CHROME_BANDS)
                 accessibility[theme] = check_status_accessibility(page)
+                current_destination[theme] = check_current_destination(page)
                 brand_identity[theme] = check_brand_identity(page, theme, label)
                 shell_targets[theme] = check_shell_pointer_targets(page, diagnostics_suspended=True)
                 if label == DESKTOP_MATRIX[0][0]:
@@ -2034,6 +2083,7 @@ def main(dist: Path | None = None) -> None:
                 "status_accessibility": accessibility,
                 "brand_identity": brand_identity,
                 "shell_targets": shell_targets,
+                "current_destination": current_destination,
                 "status_fault_selftest": faults,
                 "screenshot": _recorded(screenshot),
             }

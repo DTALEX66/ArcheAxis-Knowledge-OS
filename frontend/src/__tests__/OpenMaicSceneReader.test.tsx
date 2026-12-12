@@ -59,6 +59,27 @@ function serveSlider(f: Pick<ReturnType<typeof fixture>, "doc" | "pack">, materi
   });
 }
 
+it("keeps the scene primary and opens the companion only on request, with Escape returning focus", async () => {
+  const f = fixture();
+  serveSlider(f, "historical");
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  expect(await screen.findByRole("article", { name: "固定版本课件" })).toHaveTextContent("绑定历史材料，未自动改用新版");
+  const toggle = screen.getByRole("button", { name: "打开伴学" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("complementary", { name: "伴学助手" })).toBeNull();
+  fireEvent.click(toggle);
+  const panel = screen.getByRole("complementary", { name: "伴学助手" });
+  expect(toggle).toHaveAttribute("aria-controls", panel.id);
+  const material = within(panel).getByRole("button", { name: "打开固定材料与练习" });
+  material.focus();
+  fireEvent.keyDown(material, { key: "Escape" });
+  expect(toggle).toHaveFocus();
+  expect(panel).not.toBeVisible();
+  expect(bridge.call.mock.calls.some(([op]) => /^(learning_|document_draft|document_create)/.test(op))).toBe(false);
+});
+
 it.each(["verified", "mismatched"] as const)("keeps slide text usable with a %s fixed PNG", async result => {
   const f = fixture();
   const content_base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7X8AAAAASUVORK5CYII=";
@@ -691,6 +712,24 @@ it("shows a version-bound non-text element reason in the existing classroom fall
   expect(await screen.findByText("第 3 个画布元素不是文本，当前课堂只呈现文本元素。原文档仍保留，可返回资料页读取或导出。")).toBeVisible();
   expect(screen.queryByLabelText("文本幻灯片")).toBeNull();
 });
+
+it.each([["defaultFontName", "字体"], ["defaultColor", "文字颜色"]] as const)(
+  "refuses the playable projection when a text element is missing %s and explains why", async (field, label) => {
+    const f = fixture();
+    const [element] = (f.scene.content as { canvas: { elements: Record<string, unknown>[] } }).canvas.elements;
+    delete element[field];
+    serveSlider(f);
+    const message = `第 1 个文本元素缺少默认${label}，无法播放此场景。原文档仍保留，可返回资料页读取或导出。`;
+    expect(sceneView(f.doc, f.row)).toMatchObject({ fallback: message, steps: [] });
+    render(<OpenMaicScenePanel />);
+    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByLabelText("文本幻灯片")).toBeNull();
+    expect(screen.queryByText("已打开固定版本课件。")).toBeNull();
+    expect(bridge.call.mock.calls.some(([op]) => op === "document_create")).toBe(false);
+  },
+);
 
 it("reads the exact projected version and reports newer material without rebinding", async () => {
   const f = fixture();

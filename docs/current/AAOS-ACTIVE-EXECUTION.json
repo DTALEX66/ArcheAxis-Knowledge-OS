@@ -2396,7 +2396,7 @@
     "historical_execution_handoff_20261101": "workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt",
     "historical_design_correction_20261022": "docs/history/owner-dialogue-20261022-desktop-launcher/DESIGN.md",
     "purpose": "换 Agent 或新会话从根入口开始，读现行定义、选中的执行决定和唯一执行记录中的对账与对应证据。历史、权限与存储条款按当前任务涉及的条件读取。",
-    "current_progress_entry_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#v3-handoff-reconciliation-20261130",
+    "current_progress_entry_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution",
     "read_order": [
       "PROJECT_CURRENT.md",
       "AUTHORITY.md",

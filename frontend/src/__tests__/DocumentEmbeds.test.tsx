@@ -131,6 +131,27 @@ it("opens and collapses the same fixed target while ordinary relations remain in
   fireEvent.click(screen.getByRole("button",{name:"展开嵌入 Embed one"}));await screen.findByText("Block one");
 });
 
+it("offers the exact saved SiYuan attachment on demand without auto-reading bytes", () => {
+  const open = vi.fn();
+  const target = {kind:"source",source_id:"asset",sha256:"a".repeat(64)};
+  const fixture = editor([
+    {id:"siyuan-cli-asset-1",kind:"related",label:"assets/配图.png",target},
+    {id:"ordinary",kind:"related",label:"not an imported attachment",target},
+  ]);
+  const marker = {schema:"archeaxis.siyuan-cli-markdown-archive/v1",member:"潮位.sy"};
+  const view = render(<DocumentEmbeds editor={fixture} onOpenReference={open}/>);
+  expect(screen.queryByText("思源导入附件（1）")).not.toBeInTheDocument();
+  view.rerender(<DocumentEmbeds editor={{...fixture,attrs:{...fixture.attrs,siyuan_cli_archive:marker}}} onOpenReference={open}/>);
+  const toggle = screen.getByText("思源导入附件（1）");
+  expect(toggle.closest("details")).not.toHaveAttribute("open");
+  expect(bridge.call).not.toHaveBeenCalled();
+  toggle.closest("details")!.open = true;
+  fireEvent.click(screen.getByRole("button",{name:"打开附件 配图.png"}));
+  expect(open.mock.calls).toEqual([[target]]);
+  expect(screen.queryByText("not an imported attachment")).not.toBeInTheDocument();
+  expect(bridge.call).not.toHaveBeenCalled();
+});
+
 it("bounds an explicitly selected knowledge embed without reading another object", async () => {
  bridge.call.mockResolvedValue({knowledge_id:"bounded",body:"x".repeat(1024*1024+1),version:"revision_1",status:"candidate",source_id:null,anchor_id:null});
  render(<DocumentEmbeds editor={editor([{...relation("bounded"),target:{kind:"knowledge",knowledge_id:"bounded"}}])}/>);

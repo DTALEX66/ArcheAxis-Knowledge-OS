@@ -13,6 +13,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import time
 import traceback
 import uuid
@@ -1771,6 +1772,8 @@ def main():
     parser.add_argument("--ui-format-reparse", action="store_true", help="Independent second actual UI conversion; preserve first job outputs")
     parser.add_argument("--ui-format-citations", action="store_true", help="Actual supported structure citation controls with restart resolution")
     parser.add_argument("--ui-original-text-citations", action="store_true", help="Actual TXT/MD original Ctrl+A selection, byte range and restart resolution")
+    parser.add_argument("--installed-openmaic-ui-receipt", type=Path,
+                        help="Independent installed OpenMAIC loopback generation, native fixed slide/quiz reading and cold reopening")
     parser.add_argument("--installed-draft-conflict-loop", action="store_true", help="Independent installed synthetic initialization + trusted UI 409 recovery; no Owner qualification")
     parser.add_argument("--grouped-common-owner-loop", action="store_true", help="Current grouped UI authored TXT/MD journey; bridge reads only, no Owner signoff")
     parser.add_argument("--grouped-pointer-navigation", action="store_true", help="Observe one native pointer navigation after restart, without keyboard substitution")
@@ -1824,6 +1827,12 @@ def main():
             parser.error("V3 consumers require an exact candidate --build-receipt")
         if any(os.environ.get(key) == "1" for key in ("AAOS01_TEACHING_DRAFT_ONLY", "AAOS01_LEARNING_DRAFT_ONLY")):
             parser.error("V3 consumers cannot mix inherited draft isolation modes")
+    if args.installed_openmaic_ui_receipt:
+        common = {"host", "driver", "native_driver", "session_timeout", "installer", "installed_openmaic_ui_receipt"}
+        if not args.installer or any(value for key, value in vars(args).items() if key not in common):
+            parser.error("installed OpenMAIC UI must bind the installer and cannot mix other journeys or model options")
+        if any(os.environ.get(key) == "1" for key in ("AAOS01_TEACHING_DRAFT_ONLY", "AAOS01_LEARNING_DRAFT_ONLY")):
+            parser.error("installed OpenMAIC UI cannot mix inherited draft isolation modes")
     material_mode = independent_material_mode(parser, args)
     assert not args.ui_original_text_citations or args.ui_import_manifest is not None, "Original text citations require synthetic import manifest"
     assert not args.ui_format_citations or (args.ui_format_conversion and args.ui_import_manifest is not None), "UI citations require explicit synthetic import and conversion"
@@ -1917,6 +1926,10 @@ def main():
     ):
         env.pop(key, None)
     env["ARCHEAXIS_PORTABLE_ROOT"] = str(work / "data")
+    if args.installed_openmaic_ui_receipt:
+        for key in tuple(env):
+            if key.startswith("ARCHEAXIS_MACHINE_"):
+                env.pop(key)
     receipt = {
         "ok": False,
         "evidence_level": "REAL_TAURI_WEBDRIVER_CANDIDATE",
@@ -2168,9 +2181,9 @@ def main():
         navigation_evidence = receipt.setdefault("navigation_entry", [])
         launch_controls = launch_navigation.GroupedUI(js, wait, ui_element,
             lambda element_id, action, body: trusted_grouped_element_command(request, session, element_id, action, body), navigation_evidence)
-        if args.grouped_common_owner_loop or args.installed_draft_conflict_loop or args.character_memory_loop or args.configuration_plan_loop or args.be10_handoff_reader_loop or material_mode or args.v3_consumer_loop:
+        if args.grouped_common_owner_loop or args.installed_draft_conflict_loop or args.character_memory_loop or args.configuration_plan_loop or args.be10_handoff_reader_loop or material_mode or args.v3_consumer_loop or getattr(args, "installed_openmaic_ui_receipt", None):
             receipt["navigation_scope"] = {"launch": "CURRENT_GROUPED_PAGE_ENTRY", "persisted_behavior": "CURRENT_GROUPED_NATIVE_UI", "compatibility": "NOT_EXECUTED"}
-            if args.v3_consumer_loop:
+            if args.v3_consumer_loop or getattr(args, "installed_openmaic_ui_receipt", None):
                 recovery = confirm_restored_working_state(bridge, ui_click, wait, js,
                     prepare_navigation=lambda: launch_navigation.prepare_rendered_navigation(launch_controls, navigation_evidence, fresh_profile=True))
                 receipt.setdefault("launch_working_state_recovery", []).append(recovery)
@@ -2225,6 +2238,19 @@ def main():
         owned_host = None
 
     try:
+        if args.installed_openmaic_ui_receipt:
+            receipt_dir = (REPO / ".project-local/task-runtime/aaos01-webdriver").resolve()
+            target = args.installed_openmaic_ui_receipt.resolve()
+            if not target.is_relative_to(receipt_dir) or target.name != "openmaic-installed.json" or target.exists():
+                raise ValueError("OpenMAIC fixture receipt must use the fresh installed lifecycle evidence scope")
+            subprocess.run([sys.executable, "-B", str(REPO / "scripts/probes/aaos_openmaic_generation_staged_loop.py"),
+                "--root", str(host.parent), "--data-root", str(work / "data"), "--receipt", str(target),
+                "--installed-runtime", "--native-ui-seed"], cwd=REPO, check=True, timeout=480)
+            generated = json.loads(target.read_bytes())
+            if not generated.get("ok") or generated.get("model_call_count") != generated.get("model_call_after_restart"):
+                raise RuntimeError("OpenMAIC installed generation and cold replay receipt invalid")
+            if not Path(generated["data_root"]).samefile(work / "data"):
+                raise RuntimeError("OpenMAIC fixture uses a different workspace")
         if args.v3_consumer_loop:
             v3 = load("v3_consumer_native", REPO / "scripts/probes/aaos_v3_consumer_native.py")
             v3_seed = v3.load_seed(args.v3_seed_receipt, args.v3_seed_receipt_sha256, REPO,
@@ -2292,6 +2318,53 @@ def main():
                     initialization["initializer_exit"] = {"method": "EXISTING_OWNED_LAUNCHER_TERMINATE_REAP", "exit_code": init_code, "stopped": init_child.poll() is not None, "graceful_exit": "NOT_CLAIMED"}
                     assert init_child.poll() is not None, "Initialization Core remained live"
         launch()
+        if args.installed_openmaic_ui_receipt:
+            v3 = load("installed_openmaic_readers", REPO / "scripts/probes/aaos_v3_consumer_native.py")
+            grouped = load("installed_openmaic_trusted_controls", REPO / "scripts/probes/aaos01_grouped_owner_loop.py")
+            section = receipt["installed_openmaic_ui"] = {"ui_actions": []}
+            def openmaic_command(element_id, action, body):
+                return trusted_grouped_element_command(request, session, element_id, action, body)
+            def openmaic_restart():
+                old_pid, old_session = owned_host.pid, session
+                previous_ports = list(attach_ports)
+                close_session()
+                shutdown = receipt["host_shutdowns"][-1]
+                drained = wait_owned_descendant_drain(owned_host_records, timeout=8)
+                assert not drained["remaining"] and not tcp_listener_rows(ports=previous_ports)
+                launch()
+                return {"old_pid": old_pid, "new_pid": owned_host.pid, "old_session": old_session,
+                        "new_session": session, "normal_exit": shutdown["exited"],
+                        "exit_code": shutdown["exit_code"], "portable_root": str(work / "data")}
+            controls = grouped.GroupedUI(js, wait, ui_element, openmaic_command, section["ui_actions"],
+                lambda: accept_native_alert(request, session, section["ui_actions"]))
+            journey = v3.Journey(ui=controls, bridge=bridge, js=js, wait=wait, restart=openmaic_restart,
+                screenshot=screenshot, work=work, report=section, model=None)
+            seeds = generated["native_ui_seed"]
+            def qualify_saved_openmaic(stage):
+                current = journey.read("system_version")
+                assert Path(current["workspace_db"]).samefile(work / "data/archeaxis.sqlite")
+                material = journey.read("document_get", {"document_id": seeds["material"]["document_id"]})
+                assert v3.snapshot(material) == seeds["material"]
+                for role, needle, scope in (("slide", "SYNTHETIC_SLIDE_TEXT", "文本幻灯片"),
+                                             ("quiz", "SYNTHETIC_QUIZ_QUESTION", "固定版本课件")):
+                    pin = seeds["scenes"][role]
+                    document = journey.read("document_get", {"document_id": pin["document_id"]})
+                    assert v3.snapshot(document) == {key: pin[key] for key in ("document_id", "version", "content_sha256")}
+                    assert document["title"] == pin["title"]
+                    v3.scene_panel(journey, document)
+                    journey.text("固定版本课件", "绑定材料仍为当前版本")
+                    journey.text(scope, needle)
+                    screenshot(f"installed-openmaic-{role}-{stage}.png")
+            qualify_saved_openmaic("initial")
+            journey.cold()
+            qualify_saved_openmaic("restart")
+            close_session()
+            section.update(status="PASS", source=seeds["material"], fixed_scenes=seeds["scenes"],
+                generation_scope="INSTALLED_CORE_NODE_SYNTHETIC_LOOPBACK",
+                displayed_scope="NATIVE_SAFE_SLIDE_AND_QUIZ_READER",
+                quiz_answer_submitted=False, interactive_html_executed=False, owner_acceptance=False)
+            receipt["ok"] = True
+            raise _GroupedJourneyCompleteError()
         if args.v3_consumer_loop:
             grouped = load("v3_trusted_controls", REPO / "scripts/probes/aaos01_grouped_owner_loop.py")
             section = receipt["v3_consumers"] = {"ui_actions": []}

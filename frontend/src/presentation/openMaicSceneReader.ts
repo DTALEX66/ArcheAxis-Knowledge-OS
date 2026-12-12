@@ -2,7 +2,7 @@ import { coreCommand } from "../api/core";
 import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { parseOpenMaicQuestion } from "../adapters/openmaicCourse";
-import { parseOpenMaicTextCanvas } from "../adapters/openmaicCourseV2";
+import { MissingOpenMaicTextStyle, parseOpenMaicTextCanvas } from "../adapters/openmaicCourseV2";
 import { slideText, type ImportedQuestion, type ImportedTextElement, type ImportedTextSlide } from "./importedCourse";
 import { documentRequestIdentity } from "./documentRequestIdentity";
 import { practiceDraft, practicePreparationEditor } from "./externalPractice";
@@ -305,7 +305,13 @@ export function sceneView(document: DocumentDto, report: unknown): SavedScene {
       result.questions = content.questions.map((q, i) => parseOpenMaicQuestion(q, `questions[${i}]`));
       if (new Set(result.questions.map(q => q.id)).size !== result.questions.length) throw new Error("题目身份重复");
     } else throw new Error("未知呈现版本");
-  } catch { result.slide = undefined; result.questions = []; result.fallback = "当前视图不能完整读取此画布或题目；原文档保留，未忽略不支持内容并宣称成功。"; return result; }
+  } catch (error) {
+    result.slide = undefined; result.questions = [];
+    result.fallback = error instanceof MissingOpenMaicTextStyle && render.renderer === "openmaic-canvas-text"
+      ? `第 ${error.elementIndex + 1} 个文本元素缺少默认${error.field === "font" ? "字体" : "文字颜色"}，无法播放此场景。原文档仍保留，可返回资料页读取或导出。`
+      : "当前视图不能完整读取此画布或题目；原文档保留，未忽略不支持内容并宣称成功。";
+    return result;
+  }
   if (!Array.isArray(scene.actions) || scene.actions.length > 256) mismatch();
   const seen = new Set<string>();
   result.steps = scene.actions.map((input, index): SceneStep => {

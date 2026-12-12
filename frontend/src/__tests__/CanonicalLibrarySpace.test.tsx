@@ -210,6 +210,35 @@ describe("canonical content sample", () => {
     expect(within(body).getByRole("textbox",{name:"文档草稿"})).toBe(editor);
     expect(bridge.call.mock.calls.some(([op])=>["document_draft","document_create","model_configuration_put"].includes(op))).toBe(false);
   });
+  it("SIMULATED: the reader compares exact saved versions without writing and Escape returns focus", async () => {
+    const previous = bridge.call.getMockImplementation()!;
+    const saved = {...doc, version: 8, text_projection: "当前保存内容八"};
+    const older = {...doc, version: 1, text_projection: "较早保存内容一"};
+    bridge.call.mockImplementation(async (op: string, args: Record<string, unknown>) => {
+      if (op === "documents_list") return { documents: [saved] };
+      if (op === "document_get") return saved;
+      if (op === "document_version") return older;
+      return previous(op, args);
+    });
+    const user = userEvent.setup();
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={saved.document_id}/>);
+    const editor = await screen.findByRole("textbox", {name:"文档草稿"});
+    const trigger = screen.getByRole("button",{name:"版本"});
+    await user.click(trigger);
+    expect(screen.queryByRole("spinbutton",{name:"恢复历史版本"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("button",{name:"只读查看第 1 版"})).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button",{name:"较早版本"}));
+    await user.click(screen.getByRole("button",{name:"只读查看第 1 版"}));
+    const compare = await screen.findByRole("group",{name:"已保存版本比较"});
+    expect(compare).toHaveTextContent("较早保存内容一");
+    expect(compare).toHaveTextContent("当前保存内容八");
+    expect(screen.getByRole("textbox",{name:"文档草稿"})).toBe(editor);
+    expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:saved.document_id,version:1});
+    expect(bridge.call.mock.calls.some(([op])=>["document_draft","document_restore","document_create"].includes(op))).toBe(false);
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole("group",{name:"已保存版本比较"})).not.toBeInTheDocument();
+  });
   it("SIMULATED: page20 keeps the history reader and runtime footer reachable while reading an immutable version",async()=>{
     render(<SpaceView spaceId="settings" uiPageId="20" initialDocumentId={doc.document_id} onInspect={vi.fn()} onNavigate={vi.fn()}/>);
     const current=await screen.findByRole("heading",{name:"当前保存正文"});

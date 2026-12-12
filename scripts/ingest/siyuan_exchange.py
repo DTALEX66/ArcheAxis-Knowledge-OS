@@ -9,13 +9,21 @@ import json
 import ntpath
 import os
 import re
+import stat
 import sys
 import tempfile
+import unicodedata
+import zlib
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path, PureWindowsPath
 from urllib.parse import quote, unquote
+from zipfile import BadZipFile, ZipFile
+
+from markdown_it import MarkdownIt
 
 from scripts.ingest.obsidian_vault import DOCUMENTS, CoreError, batch_members, digest, original_bytes
+from scripts.ingest.notion_exchange import paragraph, store_source
 from shared import core_client
 
 ID = re.compile(r"[0-9]{14}-[a-z0-9]{7}")
@@ -30,6 +38,12 @@ RETURN_SCHEMA = "archeaxis.siyuan-fixed-embed-return/v1"
 REPEAT_RETURN_SCHEMA = "archeaxis.siyuan-fixed-embed-return/v2"
 CONTAINERS = {"NodeDocument", "NodeSuperBlock", "NodeList", "NodeListItem", "NodeBlockquote",
               "NodeCallout", "NodeTabs", "NodeTabItem"}
+CLI_ARCHIVE_SCHEMA = "archeaxis.siyuan-cli-markdown-archive/v1"
+CLI_ARCHIVE_LIMIT = 4 * 1024 * 1024
+CLI_NOTE_LIMIT = 128 * 1024
+CLI_ASSET_LIMIT = 2 * 1024 * 1024
+CLI_MEMBER_LIMIT = 32
+CLI_MARKDOWN = MarkdownIt("commonmark", {"html": False})
 
 
 def unique_object(pairs):
@@ -476,8 +490,12 @@ def mapped_blocks(first, current, leaves):
 def publish_copy(output, data):
     if output.suffix.lower() != ".sy":
         raise ValueError("choose a new .sy output file")
+    publish_new_file(output, data)
+
+
+def publish_new_file(output, data):
     with tempfile.TemporaryDirectory(prefix=".aaos-siyuan-", dir=output.parent) as folder:
-        temp = Path(folder) / "copy.sy"
+        temp = Path(folder) / "source-copy"
         temp.write_bytes(data)
         if os.name == "nt":
             temp.rename(output)  # Windows rename fails when the destination exists.
@@ -492,6 +510,100 @@ def member_parts(name):
            or re.search(r'[\x00-\x1f<>:"|?*\\]', part) for part in parts):
         raise ValueError(f"unsafe batch member path: {name}")
     return parts
+
+
+def cli_markdown_archive(raw):
+    """Read the observed 3.9.0 CLI export variant, not a native block archive."""
+    if not 0 < len(raw) <= CLI_ARCHIVE_LIMIT:
+        raise ValueError("select a SiYuan CLI .sy.zip of at most 4 MiB")
+    note, assets, seen = None, {}, set()
+    try:
+        with ZipFile(BytesIO(raw)) as archive:
+            rows = archive.infolist()
+            if len(rows) > CLI_MEMBER_LIMIT or sum(row.file_size for row in rows) > 8 * 1024 * 1024:
+                raise ValueError("SiYuan CLI archive exceeds the member or expanded size limit")
+            for row in rows:
+                name = row.filename
+                key = unicodedata.normalize("NFC", name).casefold()
+                if (key in seen or row.orig_filename != name or row.flag_bits & 1
+                        or stat.S_ISLNK(row.external_attr >> 16)):
+                    raise ValueError("ambiguous, linked or encrypted SiYuan CLI archive member")
+                seen.add(key)
+                if name == "assets/" and row.is_dir() and row.file_size == 0:
+                    continue
+                parts = member_parts(name)
+                if row.is_dir() or any(part.startswith(".") for part in parts) or len(name.encode()) > 220:
+                    raise ValueError("unsupported SiYuan CLI archive member path")
+                if len(parts) == 1 and name.endswith(".sy"):
+                    if note is not None or not 0 < row.file_size <= CLI_NOTE_LIMIT:
+                        raise ValueError("select one SiYuan CLI Markdown note of at most 128 KiB")
+                    note = name, archive.read(row).decode("utf-8-sig")
+                elif len(parts) == 2 and parts[0] == "assets" and 0 < row.file_size <= CLI_ASSET_LIMIT:
+                    assets[name] = archive.read(row)
+                else:
+                    raise ValueError("unsupported SiYuan CLI archive member; no files were extracted")
+    except (BadZipFile, EOFError, NotImplementedError, RuntimeError, UnicodeError, zlib.error) as exc:
+        raise ValueError("invalid SiYuan CLI archive") from exc
+    if note is None:
+        raise ValueError("SiYuan CLI archive does not contain a root .sy member")
+    name, text = note
+    lines = text.strip().splitlines()
+    if not lines or not lines[0].startswith("# ") or not lines[0][2:].strip() or "\x00" in text:
+        raise ValueError("the .sy member is not the supported CLI Markdown projection; use the native document route for JSON")
+    visible = [line for line in lines[1:] if line.strip()]
+    if not visible or len(visible) > 1000:
+        raise ValueError("SiYuan CLI Markdown must contain 1 to 1000 nonempty body lines")
+    linked = {}
+    for block in CLI_MARKDOWN.parse(text):
+        for token in block.children or ():
+            attr = "src" if token.type == "image" else "href" if token.type == "link_open" else None
+            if attr and isinstance(value := token.attrGet(attr), str):
+                path = unquote(value)
+                if path in assets:
+                    linked[path] = None
+    return name, lines[0][2:].strip()[:120], visible, assets, tuple(linked)
+
+
+def import_cli_archive(call, path):
+    if not path.name.lower().endswith(".sy.zip"):
+        raise ValueError("select a .sy.zip file exported by the SiYuan CLI")
+    with path.open("rb") as stream:
+        raw = stream.read(CLI_ARCHIVE_LIMIT + 1)
+    name, title, lines, assets, linked = cli_markdown_archive(raw)
+    source = store_source(call, path.name, raw)
+    relations = []
+    for ordinal, asset in enumerate(linked, 1):
+        target = store_source(call, asset, assets[asset])
+        relations.append({"id": f"siyuan-cli-asset-{ordinal}", "kind": "related",
+                          "label": asset, "target": {"kind": "source", **target}})
+    editor = {
+        "type": "doc",
+        "attrs": {"siyuan_cli_archive": {"schema": CLI_ARCHIVE_SCHEMA, "member": name},
+                  "archeaxis_relations": {"schema": "archeaxis.relations/v1", "relations": relations}},
+        "content": [paragraph(f"siyuan-cli-line-{i}", line) for i, line in enumerate(lines, 1)],
+    }
+    doc = call("POST", DOCUMENTS, {"create_request_id": "siyuan-cli-archive-" + source["sha256"],
+               "source_id": source["source_id"], "source_revision": source["sha256"],
+               "title": title, "editor_json": editor})
+    return {"document_id": doc["document_id"], "version": doc["version"],
+            "source_id": source["source_id"], "source_revision": source["sha256"],
+            "linked_assets": len(linked), "assets_only_in_original": len(assets) - len(linked),
+            "scope": "Readable Markdown text and fixed local assets, not a native SiYuan block round-trip."}
+
+
+def export_cli_original(call, document, output):
+    if not output.name.lower().endswith(".sy.zip"):
+        raise ValueError("choose a new .sy.zip output file")
+    first = call("GET", f"{DOCUMENTS}/{quote(document, safe='')}/versions/1")
+    marker = first["editor_json"].get("attrs", {}).get("siyuan_cli_archive")
+    if not isinstance(marker, dict) or marker.get("schema") != CLI_ARCHIVE_SCHEMA:
+        raise ValueError("select a document imported from a SiYuan CLI Markdown archive")
+    raw = original_bytes(call, first["source_id"], first["source_revision"])
+    if cli_markdown_archive(raw)[0] != marker.get("member"):
+        raise ValueError("archive projection does not match its fixed original")
+    publish_new_file(output, raw)
+    return {"sha256": digest(raw), "bytes": len(raw), "output": str(output),
+            "scope": "Original bytes only; AAOS edits are not written into the SiYuan archive."}
 
 
 def export_folder(call, args, doc, native_id, data):
@@ -767,6 +879,10 @@ def apply_native_return(call, args, uri, first, doc, original, leaves):
 
 
 def exchange(call, args):
+    if args.action == "import-cli-archive":
+        return import_cli_archive(call, args.archive)
+    if args.action == "export-cli-original":
+        return export_cli_original(call, args.document, args.output)
     if args.action == "save":
         return save_conversion(call, args.job_id)
     if args.action == "save-batch-references":
@@ -825,6 +941,10 @@ def main(argv=None, *, session=None):
     cli = argparse.ArgumentParser(description=__doc__)
     token = core_client.configure_cli_connection(cli, session)
     commands = cli.add_subparsers(dest="action", required=True)
+    commands.add_parser("import-cli-archive", help="import the SiYuan CLI Markdown archive variant").add_argument("archive", type=Path)
+    original = commands.add_parser("export-cli-original", help="retrieve the byte-identical imported CLI .sy.zip")
+    original.add_argument("--document", required=True)
+    original.add_argument("--output", type=Path, required=True)
     commands.add_parser("save", help="save the projection of an existing .sy text conversion").add_argument("job_id")
     references = commands.add_parser("save-batch-references", help="save notes and pin their native block references")
     references.add_argument("batch", help="existing folder import batch")

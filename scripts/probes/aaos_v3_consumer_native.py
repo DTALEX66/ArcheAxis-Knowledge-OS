@@ -390,16 +390,18 @@ if(!window.__v3NativeObserver){
             "title": title, "editor_json": {"type": "doc", "attrs": attrs or {},
             "content": [{"type": "paragraph", "attrs": {"block_id": uuid.uuid4().hex}, "content": [{"type": "text", "text": text}]}] if text else []}}})
 
-    def list_button(self, text, more, scope=""):
+    def list_button(self, text, more, scope="", *, by_aria_label=False):
+        target = "@aria-label" if by_aria_label else "normalize-space(.)"
+        path = scope + "//button[" + target + "=" + literal(text) + "]" + VISIBLE
+        more_scope = scope if by_aria_label else ""
+        next_path = more_scope + "//button[normalize-space(.)=" + literal(more) + "]" + VISIBLE
         for _ in range(20):
-            path = (scope or "") + "//button[normalize-space(.)=" + literal(text) + "]" + VISIBLE
-            next_path = "//button[normalize-space(.)=" + literal(more) + "]" + VISIBLE
             self.wait("return !!document.evaluate(" + json.dumps(path + " | " + next_path) + ",document,null,9,null).singleNodeValue")
             if self.js("return !!document.evaluate(" + json.dumps(path) + ",document,null,9,null).singleNodeValue"):
                 self.enabled(path)
                 self.ui.click_revealed_selector(path)
                 return
-            self.click(more)
+            self.click(more, more_scope)
         raise AssertionError("Requested exact UI list identity not found")
 
     def open_document(self, doc):
@@ -419,7 +421,10 @@ if(!window.__v3NativeObserver){
 
     def material_panel(self, material):
         self.open_document(material)
-        self.summary("围绕此材料学习与练习")
+        button = "//button[normalize-space(.)='围绕此材料学习与练习']" + VISIBLE
+        self.enabled(button)
+        if self.js("return document.evaluate(" + json.dumps(button) + ",document,null,9,null).singleNodeValue.getAttribute('aria-expanded') !== 'true'"):
+            self.ui.click_revealed_selector(button)
         self.text("围绕材料学习与练习", material["title"])
         return self.scope("围绕材料学习与练习")
 
@@ -675,11 +680,10 @@ def cancellation(j, fixtures):
 
 def scene_panel(j, doc):
     j.ui.page("07", confirm_navigation=True)
-    j.click("外部课程", j.scope("学习内容导航"))
-    j.summary("已生成课件与外部课程")
+    j.click("课堂与外部课程", j.scope("学习内容导航"))
     scope = j.scope("已生成课件")
     j.click("浏览生成场景文档", scope)
-    j.list_button("打开场景 " + doc["title"], "读取更多场景文档", scope)
+    j.list_button("打开场景 " + doc["title"], "读取更多场景文档", scope, by_aria_label=True)
     title = doc["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]["worker_document"]["scene"]["title"]
     j.text("固定版本课件", title)
     return scope

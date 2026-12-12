@@ -154,7 +154,9 @@ describe("saved OpenMAIC pending attempts", () => {
 
     const selected = options.find(option => option.closest("li")?.dataset.courseAttemptId === "attempt_b")!;
     await user.click(selected);
-    expect(screen.getByRole("button", { name: "保存作答" })).toBeVisible();
+    // Resuming a persisted attempt asynchronously restores the working draft;
+    // user.click only settles the click, not the Core readback.
+    expect(await screen.findByRole("button", { name: "保存作答" })).toBeVisible();
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
     await user.click(screen.getByLabelText("原件"));
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
