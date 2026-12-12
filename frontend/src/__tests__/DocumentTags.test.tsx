@@ -90,3 +90,31 @@ it("SYNTHETIC hierarchical tag branches collapse independently of filtering and 
  expect(screen.queryByRole("button",{name:/^筛选标签 /})).toBeNull();
  expect(screen.getByText(/当前结果不能证明全库没有此标签/)).toBeVisible();
 });
+
+it("does not infer authorship for saved course records or show empty tag settings",async()=>{
+ const course={...summary,title:"地质勘探 · 课堂位置",tags:[]};
+ bridge.call.mockImplementation(async(op:string)=>op==="sources_list"?{sources:[]}:{documents:[course],snapshot_count:1,next_cursor:null});
+ render(<CanonicalLibrarySpace purpose="library"/>);
+ await screen.findByRole("button",{name:"打开文档 地质勘探 · 课堂位置"});
+ expect(screen.queryByText("原创笔记")).toBeNull();
+ expect(screen.queryByRole("combobox",{name:"标签排序方式"})).toBeNull();
+ expect(screen.getByRole("button",{name:"未关联原件"})).toBeVisible();
+});
+
+it("can clear title, source and tag together without refreshing or moving to a new page",async()=>{
+ render(<CanonicalLibrarySpace purpose="library"/>);
+ await screen.findByRole("button",{name:"打开文档 第一篇"});
+ const search=screen.getByRole("searchbox",{name:"筛选已加载文档标题与来源"});
+ fireEvent.change(search,{target:{value:"第二"}});
+ fireEvent.click(screen.getByRole("button",{name:"筛选标签 Read/Next，1篇已加载文档"}));
+ fireEvent.click(screen.getByRole("button",{name:"关联原件"}));
+ expect(screen.getByText("匹配 0 / 已加载 3 篇")).toBeVisible();
+ const requests=bridge.call.mock.calls.length;
+ fireEvent.click(screen.getByRole("button",{name:"清除全部筛选"}));
+ expect(search).toHaveValue("");
+ expect(search).toHaveFocus();
+ expect(screen.getByRole("button",{name:"全部内容"})).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"})).toHaveValue("");
+ expect(screen.getAllByRole("button",{name:/^打开文档 /})).toHaveLength(3);
+ expect(bridge.call).toHaveBeenCalledTimes(requests);
+});
