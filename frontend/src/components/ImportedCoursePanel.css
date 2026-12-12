@@ -11,3 +11,29 @@
   white-space:pre-wrap; font-family:system-ui,"Microsoft YaHei",sans-serif; font-size:clamp(.7rem,1.4vw,1.15rem); }
 .imported-visual-pptx-slide table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
 .imported-visual-pptx-slide td { border:1px solid currentColor; padding:.15em .35em; }
+
+/* Shared by saved scenes and imported courses, including the narrow reader pane. */
+.course-question {
+  min-inline-size: 0;
+  max-inline-size: 54rem;
+  box-sizing: border-box;
+  border: 0;
+  container-type: inline-size;
+}
+.course-question > legend { max-width: 100%; font-size: 1.08rem; font-weight: 600; overflow-wrap: anywhere; }
+.course-question .imported-course-option { border-radius: 6px; }
+.course-question .imported-course-option:is(:hover, :focus-within, :has(input:checked)) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.course-answer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.course-answer-actions button { max-width: 100%; }
+.course-attempt-history ul { padding: 0; margin: 8px 0; list-style: none; }
+.course-attempt-history li {
+  padding: 10px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.course-attempt-history li p { margin: 0; }
+@container (min-width: 36rem) {
+  .course-attempt-history li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+}

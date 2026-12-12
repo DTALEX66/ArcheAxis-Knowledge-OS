@@ -11,9 +11,7 @@ components:
     worker-profile.json        archeaxis.worker-profile/v1 (python, script, staging)
     data/                      workspace, objects and staging
 
-That assembler requires a built desktop, because a *product* candidate needs the
-Avalonia shell. The backend half does not, and waiting for the shell is what left
-"the wheel installs" standing in for "the backend runs from what was installed".
+The Tauri desktop bundles this runtime. It can also be tested independently.
 This script stages only the backend components, using the same layout, the same
 profile schema and the same environment names the desktop supervisor already reads,
 so it adds no second architecture.
@@ -111,28 +109,19 @@ if link is None or link.get('href') != '/article' or 'Packaged article text' not
 
 # A directory application loaded by the bundled interpreter. Its namespace and
 # private dependencies stay out of the Core worker interpreter's import path.
-EXCHANGE_FILES = (
-    "shared/__init__.py", "shared/core_client.py", "app/adapters/anki_zotero.py",
-    "scripts/ingest/affine_exchange.py",
-    "scripts/ingest/capacities_exchange.py",
-    "scripts/ingest/confluence_exchange.py",
-    "scripts/ingest/dify_exchange.py", "scripts/ingest/docmost_exchange.py",
-    "scripts/ingest/anki_exchange.py", "scripts/ingest/anytype_exchange.py", "scripts/ingest/evernote_exchange.py",
-    "scripts/ingest/apple_notes_exchange.py",
-    "scripts/ingest/appflowy_exchange.py", "scripts/ingest/appflowy_folder.cjs", "scripts/ingest/craft_exchange.py",
-    "scripts/ingest/bear_exchange.py", "scripts/ingest/bookstack_exchange.py",
-    "scripts/ingest/h5p_external_activity.py", "scripts/ingest/logseq_db_exchange.py",
-    "scripts/ingest/heptabase_exchange.py",
-    "scripts/ingest/fastgpt_exchange.py", "scripts/ingest/feishu_exchange.py",
-    "scripts/ingest/git_snapshot.py", "scripts/ingest/joplin_exchange.py", "scripts/ingest/logseq_exchange.py",
-    "scripts/ingest/logseq_outline.py", "scripts/ingest/logseq_parser.cjs", "scripts/ingest/notion_exchange.py",
-    "scripts/ingest/maxkb_exchange.py", "scripts/ingest/obsidian_vault.py", "scripts/ingest/obsidian_sync.py",
-    "scripts/ingest/onenote_exchange.py", "scripts/ingest/outline_exchange.py",
-    "shared/json_canvas.py", "scripts/ingest/ragflow_exchange.py",
-    "scripts/ingest/remnote_exchange.py", "scripts/ingest/roam_exchange.py",
-    "scripts/ingest/siyuan_exchange.py", "scripts/ingest/tana_exchange.py", "scripts/ingest/trilium_exchange.py",
-    "scripts/ingest/weknora_exchange.py", "scripts/ingest/wikijs_exchange.py", "scripts/ingest/yuque_exchange.py", "scripts/ingest/zotero_exchange.py", "scripts/ingest/zotero_public.py",
-    "scripts/ingest/directory_batch.py", "scripts/runtime/dev.py", "pyproject.toml",
+EXCHANGE_SUPPORT_FILES = (
+    "shared/__init__.py",
+    "shared/core_client.py",
+    "app/adapters/anki_zotero.py",
+    "scripts/ingest/appflowy_folder.cjs",
+    "scripts/ingest/logseq_outline.py",
+    "scripts/ingest/logseq_parser.cjs",
+    "scripts/ingest/obsidian_sync.py",
+    "shared/json_canvas.py",
+    "scripts/ingest/zotero_public.py",
+    "scripts/ingest/directory_batch.py",
+    "scripts/runtime/dev.py",
+    "pyproject.toml",
 )
 EXCHANGE_DISTRIBUTIONS = ("markdown-it-py", "mdurl", "defusedxml", "pyyaml", "protobuf")
 
@@ -1027,8 +1016,28 @@ def copy_distribution(name: str, site_packages: Path, target_site_packages: Path
 
 
 def exchange_sources(repository: Path) -> dict[str, Path]:
-    return {"__main__.py": repository / "scripts/ingest/packaged_exchange.py",
-            **{name: repository / name for name in EXCHANGE_FILES}}
+    """Use the launcher's registry without importing or scanning the donor checkout."""
+    ingest = repository / "scripts/ingest"
+    registry = ingest / "exchange_formats.json"
+    formats = json.loads(registry.read_text(encoding="utf-8"), object_pairs_hook=_exchange_registry)
+    if not isinstance(formats, dict) or not formats:
+        raise ValueError("expected a nonempty knowledge exchange registry")
+    sources = {"__main__.py": ingest / "packaged_exchange.py", registry.name: registry}
+    sources.update({name: repository / name for name in EXCHANGE_SUPPORT_FILES})
+    for module in formats.values():
+        sources[f"scripts/ingest/{module}.py"] = ingest / f"{module}.py"
+    return sources
+
+
+def _exchange_registry(pairs):
+    formats = {}
+    for key, module in pairs:
+        if key in formats or not re.fullmatch(r"[a-z][a-z0-9-]*", key):
+            raise ValueError(f"invalid or duplicate exchange format: {key}")
+        if not isinstance(module, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", module):
+            raise ValueError(f"invalid exchange module for {key}")
+        formats[key] = module
+    return formats
 
 
 def exchange_dependencies(runtime: Path, runtime_additions) -> list[str]:
@@ -1435,7 +1444,7 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
     validate_tree(args.workers)
     if not in_place:
         validate_runtime_tree(args.runtime)
-    ignored = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", *(["site-packages"] if in_place else []))
+    ignored = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
     def add(path, copies=1, *, upstream=False):
         nonlocal total
         path = growth.plain(path)
@@ -1453,7 +1462,8 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
         source = Path(args._interpreter_binding["physical_root"])
     else:
         source = args.runtime
-    tree(source, validate=reject_reparse if in_place else None,
+    tree(source, growth.base_python_ignore(source) if in_place else ignored,
+         validate=reject_reparse if in_place else None,
          interpreter_binding=args._interpreter_binding if in_place else None)
     tree(args.workers, shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
     if not in_place and (args.workers / DOCUMENT_CHECK_SCRIPT).is_file():

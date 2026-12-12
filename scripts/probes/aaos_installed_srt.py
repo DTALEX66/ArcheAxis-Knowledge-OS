@@ -29,11 +29,17 @@ def _open(j, initial, name, start):
         selector = j.scope("导入一份原件") + "//input[@type='file' and @aria-label='导入原件']"
         j.ui.command(j.ui.find(selector), "value", {"text": str(path), "value": list(str(path))})
         j.report.setdefault("ui_file_inputs", []).append({"path": str(path), "sha256": REVISION})
-        j.click("打开刚导入的原件", j.scope("导入一份原件"))
+        j.text("导入一份原件", "已确认原件：" + name)
+        scope = j.scope("导入一份原件")
+        j.enabled(scope + "//button[normalize-space(.)='打开刚导入的原件']")
+        j.ui.reveal_selector(scope + "//button[normalize-space(.)='直接阅读']")
+        j.screenshot("installed-srt-receipt.png")
+        assert not any(r["operation"] == "source_original" for r in j.observations()[start:])
+        j.click("直接阅读", scope)
     else:
         j.click(name, j.scope("原件与转换"))
-    j.text("原件及转换详情", name)
-    j.click("阅读此原件与整理知识候选", j.scope("原件及转换详情"))
+        j.text("原件及转换详情", name)
+        j.click("阅读此原件与整理知识候选", j.scope("原件及转换详情"))
     j.wait("""
 const nodes=[...document.querySelectorAll('[aria-label="阅读与编辑文档视图"] pre[aria-label="并排原件正文"]')]
  .filter(n=>n.getClientRects().length&&!n.closest('[hidden],[aria-hidden="true"],[inert]'));
@@ -42,7 +48,10 @@ return nodes.length===1&&nodes[0].childElementCount===0&&nodes[0].textContent===
     j.ui.reveal_selector(j.scope("并排原件正文"))
     j.screenshot("installed-srt-original-" + ("initial" if initial else "restart") + ".png")
     rows = j.observations()[start:]
-    original = _response([r for r in rows if r["operation"] == "source_original"][-1])
+    reads = [r for r in rows if r["operation"] == "source_original"]
+    assert reads
+    original = _response(reads[-1])
+    assert all(r["payload"]["source_id"] == original["source_id"] and _response(r) == original for r in reads)
     assert original["name"] == name and original["media_type"] == "application/x-subrip"
     assert original["sha256"] == REVISION and base64.b64decode(original["content_base64"], validate=True) == RAW
     if initial:

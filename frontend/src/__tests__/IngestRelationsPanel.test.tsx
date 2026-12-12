@@ -147,3 +147,36 @@ it("accepts an embed-only upgrade version increment and rejects an unadvanced ve
  expect(verifyRelationReceipt(attempt,upgrade,saved)).toEqual(saved);
  expect(()=>verifyRelationReceipt(attempt,{...upgrade,document:doc},doc)).toThrow("关系回执");
 });
+
+describe("folder relation readiness",()=>{
+ it("names the queued source before save and lets the user reread its conversion",async()=>{
+  const queued=structuredClone(batch);
+  Object.assign(queued.members[0],{job_id:"queued-note",job_state:"queued"});
+  bridge.call.mockResolvedValueOnce(queued);
+  render(<IngestRelationsPanel {...props()}/>);await ready();
+  const save=screen.getByRole("button",{name:"确认映射并保存原件关系"});
+  expect(save).toBeDisabled();
+  expect(screen.getByText(/note.md.*开始处理本批文件/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"读取完整批次映射"}));
+  await waitFor(()=>expect(save).toBeEnabled());
+  expect(screen.getByLabelText("链接目标 image.svg")).toHaveValue("source");
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["ingest_batch_get","ingest_batch_get"]);
+ });
+ it("blocks only a selected unfinished note target, not a fixed image with pending OCR",async()=>{
+  const pendingBatch=structuredClone(batch);
+  Object.assign(pendingBatch.members[1],{job_id:"image-job",job_state:"queued"});
+  pendingBatch.members.push({...batch.members[0],ordinal:2,source_id:"src_c",relative_path:"速度.md",job_id:"target-job",job_state:"failed"});
+  pendingBatch.expected_members=3;pendingBatch.registered_members=3;
+  bridge.call.mockResolvedValueOnce(pendingBatch);
+  render(<IngestRelationsPanel {...props()} documents={[doc,{...doc,source_id:"src_c",document_id:"doc_c"}]}/>);await ready();
+  const save=screen.getByRole("button",{name:"确认映射并保存原件关系"});
+  expect(save).toBeEnabled();
+  const choice=screen.getByLabelText("链接目标 速度.md");
+  fireEvent.change(choice,{target:{value:"doc_c"}});
+  expect(save).toBeDisabled();
+  expect(screen.getByText(/速度.md.*转换失败/)).toBeVisible();
+  fireEvent.change(choice,{target:{value:""}});
+  expect(save).toBeEnabled();
+  expect(bridge.call).toHaveBeenCalledTimes(1);
+ });
+});

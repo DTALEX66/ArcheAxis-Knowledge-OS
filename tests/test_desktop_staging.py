@@ -423,3 +423,29 @@ def test_backend_candidate_delegates_layout_to_the_authoritative_stager(monkeypa
     assert profile["python"] == "runtime/python.exe"
     assert profile["script"] == "workers/transport/text_ndjson.py"
     assert (destination / "runtime/Lib/site-packages/fastapi/.agents/upstream.md").is_file()
+
+
+@pytest.mark.parametrize("in_place", [True, False])
+def test_base_interpreter_skips_only_root_setup_and_manual(monkeypatch, tmp_path, in_place):
+    from desktop.scripts.stage_runtime import runtime_inputs
+
+    source = tmp_path / "base-python"
+    _fake_python(monkeypatch, source)
+    destination = tmp_path / "repo/.project-local/rt"
+    if in_place:
+        destination.mkdir(parents=True)
+    excluded = ["Doc/html/index.html", "python-3.12.10-amd64.exe"]
+    retained = ["LICENSE.txt", "python.exe", "Lib/os.py", "Lib/Doc/html/index.html",
+                "Lib/python-3.12.10-amd64.exe", "Doc/readme.txt", "python-helper.exe", "python312.dll"]
+    for name in excluded + retained:
+        member = source / name
+        member.parent.mkdir(parents=True, exist_ok=True)
+        member.write_bytes(name.encode())
+    plan = runtime_inputs(source)
+    staged = stage_runtime(repository=tmp_path / "repo", destination=destination, _backend_in_place=in_place)
+    assert {p.relative_to(source).as_posix() for p in plan} == set(retained)
+    for name in excluded:
+        assert (source / name).is_file()
+        assert not (staged.parent / name).exists()
+    for name in retained:
+        assert (staged.parent / name).read_bytes() == (source / name).read_bytes()
