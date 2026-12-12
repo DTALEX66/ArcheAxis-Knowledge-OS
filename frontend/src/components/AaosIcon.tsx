@@ -1,5 +1,5 @@
 import {
-  AudioLines, BookOpen, Bot, BrainCircuit, CalendarCheck, ChevronDown, ChevronRight, ChevronUp,
+  Activity, CircleHelp, Info, AudioLines, BookOpen, Bot, BrainCircuit, CalendarCheck, ChevronDown, ChevronRight, ChevronUp,
   Download, Files, FileText, FileUp, FlaskConical, GraduationCap, Grid2X2, House, LayoutDashboard,
   LockKeyhole, Network, Orbit, PanelsTopLeft, Puzzle, Route, Search, Settings, Sidebar, SquarePen,
   Waypoints, X,
@@ -10,7 +10,7 @@ import licenseUrl from "./lucide-NOTICE.txt?url";
 // Unicode glyphs (◧ ⌕ ◇ × ⌄ ⌃ ▸ ▾ ›) must not be used in the UI: they render
 // inconsistently across fonts and break the single-family icon contract.
 const icons = {
-  Home: House, ImportDocument: FileUp, Write: SquarePen, Lock: LockKeyhole,
+  Diagnostics: Activity, Help: CircleHelp, Info, Home: House, ImportDocument: FileUp, Write: SquarePen, Lock: LockKeyhole,
   Workspace: LayoutDashboard, Source: FileText, Import: Download,
   Knowledge: BookOpen, Evidence: Files, Review: CalendarCheck, HumanAi: Bot,
   Connection: Network, Settings, Search, Close: X, Apps: Grid2X2,

@@ -39,6 +39,10 @@ fn package_projection_binds_the_exact_document_revision_for_a_later_reader() {
         old_report["scenes"][0]["document_content_sha256"],
         doc["content_sha256"]
     );
+    assert_eq!(
+        new_report["scenes"][0]["source_snapshot"],
+        request["source"]
+    );
     assert_eq!(new_report["scenes"][0]["document_version"], 2);
     assert_eq!(
         new_report["scenes"][0]["document_content_sha256"],
@@ -50,6 +54,65 @@ fn package_projection_binds_the_exact_document_revision_for_a_later_reader() {
         old_report["scenes"][0]["document_content_sha256"]
     );
     assert_eq!(old_report["renderer_executed"], false);
+}
+
+#[test]
+fn reader_finds_only_the_recorded_material_even_after_revision_and_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("workspace.sqlite");
+    let mut conn = init_workspace(db.to_str().unwrap()).unwrap();
+    let first = material(&mut conn);
+    let same_title = material(&mut conn);
+    let source_id = first["document_id"].as_str().unwrap();
+    let mut ids = Vec::new();
+    for (name, source) in [("lesson_a", &first), ("lesson_b", &same_title)] {
+        let input = request(source, "quiz");
+        let ticket = pending(&mut conn, name, &input);
+        let saved = course::commit_openmaic_scene(
+            &mut conn,
+            name,
+            &input,
+            &ticket,
+            &result(&input, "unused"),
+        )
+        .unwrap();
+        ids.push(
+            saved["document"]["document_id"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        );
+    }
+    document::save(&mut conn, source_id, 1, editor("New source")).unwrap();
+    drop(conn);
+    let mut cold = init_workspace(db.to_str().unwrap()).unwrap();
+    let list = course::openmaic_package_projection(&cold, &ids).unwrap();
+    let rows = &list["scenes"];
+    assert_eq!(
+        rows[0]["source_snapshot"],
+        request(&first, "quiz")["source"]
+    );
+    assert_eq!(
+        rows[1]["source_snapshot"],
+        request(&same_title, "quiz")["source"]
+    );
+    assert_ne!(rows[0]["source_snapshot"], rows[1]["source_snapshot"]);
+    assert!(!list.to_string().contains("SYNTHETIC answer"));
+    assert!(!list.to_string().contains("Synthetic source"));
+    // Even a self-consistent replacement frame cannot move a saved lesson
+    // onto another material by editing the candidate's metadata.
+    let second = document::read(&cold, &ids[1], Some(1)).unwrap();
+    let mut edit = document::read(&cold, &ids[0], Some(1)).unwrap()["editor_json"].clone();
+    for key in ["request_frame", "input_sha256", "worker_document"] {
+        edit["attrs"][NAMESPACE][key] = second["editor_json"]["attrs"][NAMESPACE][key].clone();
+    }
+    document::save(&mut cold, &ids[0], 1, edit).unwrap();
+    let after = course::openmaic_package_projection(&cold, &ids).unwrap();
+    assert_eq!(
+        after["scenes"][0].get("source_snapshot"),
+        Some(&Value::Null)
+    );
+    assert_eq!(after["scenes"][1], rows[1]);
 }
 
 fn editor(text: &str) -> Value {

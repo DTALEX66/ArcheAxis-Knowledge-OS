@@ -26,6 +26,13 @@ beforeEach(()=>{
   });
 });
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();window.history.replaceState(null,"","#page=01");delete window.__TAURI__;});
+it("keeps an unlinked note full-width instead of opening an empty original pane",async()=>{
+  render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={doc.document_id}/>);
+  await screen.findByRole("textbox",{name:"文档草稿"});
+  expect(screen.getByRole("button",{name:"原件"})).toBeDisabled();
+  expect(screen.getByRole("region",{name:"正文与原件滚动区"})).toHaveAttribute("data-original-open","false");
+  expect(screen.queryByRole("region",{name:"关联原件阅读"})).toBeNull();
+});
 it.each(["activation","page"] as const)("SYNTHETIC %s reactivation of the same clean document reads its newly saved version",async mode=>{
   const previous=bridge.call.getMockImplementation()!;
   let current=doc;

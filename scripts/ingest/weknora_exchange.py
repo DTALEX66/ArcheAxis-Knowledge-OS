@@ -30,9 +30,17 @@ def project(raw):
     if not isinstance(entries, list) or not 1 <= len(entries) <= 500:
         raise ValueError("select a WeKnora FAQ JSON array with 1 to 500 entries")
     content, index = [], []
+    seen_ids = set()
     for number, entry in enumerate(entries, 1):
-        if not isinstance(entry, dict) or set(entry) - {"standard_question", *LIST_FIELDS, *OPTIONS}:
+        if not isinstance(entry, dict) or set(entry) - {"id", "standard_question", *LIST_FIELDS, *OPTIONS}:
             raise ValueError("unrecognized fields in the WeKnora FAQ entry")
+        # WeKnora 0.9.1 exports Chunk.SeqID as a Go int64. It identifies
+        # an entry within this file, never an AAOS document or block.
+        if "id" in entry:
+            seq = entry["id"]
+            if type(seq) is not int or not 0 < seq < 2**63 or seq in seen_ids:
+                raise ValueError("expected a unique positive WeKnora entry ID in the int64 range")
+            seen_ids.add(seq)
         question = entry.get("standard_question")
         if not isinstance(question, str) or not question.strip():
             raise ValueError("each WeKnora entry needs a standard question")
@@ -49,6 +57,9 @@ def project(raw):
         prefix = f"faq-{number}"
         ids = [f"{prefix}-answer-{i}" for i in range(1, len(entry["answers"]) + 1)]
         group = {k: entry[k] for k in (*OPTIONS, "standard_question", "similar_questions", "negative_questions") if k in entry}
+        if "id" in entry:
+            # The editor crosses a JavaScript boundary. Preserve all 63 bits.
+            group["source_entry_id"] = str(entry["id"])
         group["answer_blocks"] = ids
         index.append(group)
         content.append(paragraph(prefix + "-question", question))
@@ -100,7 +111,7 @@ def lookup(doc, question):
         answers = [{"text": blocks[key], "reference": {"kind": "document", "document_id": doc["document_id"],
                     "version": doc["version"], "block_id": key}} for key in entry["answer_blocks"]]
         matches.append({"standard_question": entry["standard_question"], "answers": answers,
-                        **{k: entry[k] for k in OPTIONS if k in entry}})
+                        **{k: entry[k] for k in (*OPTIONS, "source_entry_id") if k in entry}})
     return {"mode": "exact_question_or_alias", "matches": matches}
 
 

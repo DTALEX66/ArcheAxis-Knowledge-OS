@@ -41,7 +41,8 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="job_enqueue")).toBe(false);
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-layout");
   });
-  it.each(["srt", "vtt"])("SIMULATED: reopens a saved %s cue without creating a linked note", async extension => {
+  it.each([["srt", false], ["vtt", false], ["srt", true], ["vtt", true]] as const)(
+    "SIMULATED: reopens a saved %s cue without a linked note (projection only: %s)", async (extension, offline) => {
     const quote = "轨道🌒";
     const text = quote + "\n" + quote + "\n";
     const bytes = Buffer.from(extension === "srt"
@@ -58,6 +59,8 @@ describe("canonical content sample", () => {
       end_ms: 4500, checksum: sha(quote), result_sha256: sha(loss)});
     const anchor = {anchor_id: "second", source_id: file.source_id, source_revision: revision, position, location_status: "located"};
     let current = true;
+    let damaged = false;
+    const metadata = (kind: string, content: string) => ({kind, sha256: sha(content), byte_length: Buffer.byteLength(content)});
     bridge.call.mockImplementation(async (op: string, payload: Record<string, unknown>) => {
       switch (op) {
         case "documents_list": return {documents: []};
@@ -67,8 +70,10 @@ describe("canonical content sample", () => {
         case "anchors_list": return {anchors: [anchor]};
         case "anchor_resolve": return {...anchor, status: current ? "CURRENT" : "STALE",
           scope: "locator_provenance_only", current_source_revision: revision};
-        case "jobs_get": return job;
-        case "source_job_transform": return {source_id: file.source_id, job_id: job.job_id, content: text, raw_sha256: revision};
+        case "jobs_get": if (offline) throw new Error("runtime unavailable"); return job;
+        case "source_job_transform": return {source_id: file.source_id, job_id: job.job_id, content: text, raw_sha256: revision,
+          ...(offline ? {subtitle_readback: {job, text_metadata: metadata("text", damaged ? "wrong" : text),
+            loss_report: {content: loss, metadata: metadata("loss_report", loss)}}} : {})};
         case "job_output": {
           const content = payload.kind === "text" ? text : loss;
           return {content, metadata: {kind: payload.kind, sha256: sha(content), byte_length: Buffer.byteLength(content)}};
@@ -86,11 +91,18 @@ describe("canonical content sample", () => {
     expect(excerpt).toHaveFocus();
     expect(excerpt.querySelector("mark")).toHaveTextContent(quote);
     expect(excerpt).toHaveTextContent("字幕 2 · 00:00:02.500 – 00:00:04.500");
+    if (offline) {
+      damaged = true;
+      fireEvent.click(link);
+      await screen.findByText(/字幕时间段未通过核验/);
+      expect(screen.queryByRole("region", {name: "已定位字幕段"})).toBeNull();
+      expect(bridge.call.mock.calls.some(([op]) => op === "job_output")).toBe(false);
+    }
     current = false;
     fireEvent.click(link);
     await screen.findByText(/引用定位未通过当前核验/);
     expect(screen.queryByRole("region", {name: "已定位字幕段"})).not.toBeInTheDocument();
-    expect(bridge.call.mock.calls.filter(([op]) => op === "jobs_get")).toHaveLength(1);
+    expect(bridge.call.mock.calls.filter(([op]) => op === "jobs_get")).toHaveLength(offline ? 0 : 1);
     expect(bridge.call.mock.calls.some(([op]) => ["document_create","anchor_create","job_execute"].includes(op))).toBe(false);
   });
   it.each([
@@ -294,6 +306,41 @@ describe("canonical content sample", () => {
     body.focus();expect(body).toHaveFocus();details.focus();expect(details).toHaveFocus();
     expect(within(body).getByRole("textbox",{name:"文档草稿"})).toBe(editor);
     expect(bridge.call.mock.calls.some(([op])=>["document_draft","document_create","model_configuration_put"].includes(op))).toBe(false);
+  });
+  it("SIMULATED: reader backlinks belong to the selected historical version and open a pinned source", async () => {
+    const previous = bridge.call.getMockImplementation()!, open = vi.fn();
+    const current = { ...doc, version: 3 }, old = { ...doc, version: 1, content_sha256: "a".repeat(64) };
+    const source = { kind: "document", document_id: "source_note", version: 4, block_id: null };
+    bridge.call.mockImplementation(async (op, payload) => {
+      if (op === "documents_list") return { documents: [current] };
+      if (op === "document_get") return current;
+      if (op === "document_version" && payload.version === 1) return old;
+      if (op === "document_graph") return {
+        schema: "archeaxis.relation-projection/v1", center: old, unsupported_sources: [],
+        scan: { scanned: 2, next_cursor: null, complete: true },
+        nodes: [{ key: "source_note@4", status: "resolved", reference: source }],
+        edges: [{ id: "incoming", direction: "backlink", from: "source_note@4",
+          relation: { kind: "related", label: "最初的轨道记录", target: { kind: "document", document_id: old.document_id, version: 1 } },
+          source_snapshot: { document_id: source.document_id, version: source.version, content_sha256: "b".repeat(64) } }],
+      };
+      return previous(op, payload);
+    });
+    const user = userEvent.setup();
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={doc.document_id} onOpenReference={open}/>);
+    const editor = await screen.findByRole("textbox", { name: "文档草稿" });
+    await user.click(screen.getByRole("button", { name: "版本" }));
+    await user.click(screen.getByRole("button", { name: "只读查看第 1 版" }));
+    const history = within(await screen.findByRole("region", { name: "历史版本详情" }));
+    expect(bridge.call.mock.calls.some(([op]) => op === "document_graph")).toBe(false);
+    await user.click(history.getByRole("button", { name: "读取第 1 版反向链接" }));
+    expect(bridge.call).toHaveBeenCalledWith("document_graph", { document_id: doc.document_id, version: 1 });
+    await user.click(await history.findByRole("button", { name: "打开来源固定版本 source_note · v4" }));
+    expect(open).toHaveBeenCalledWith(source);
+    await user.click(screen.getByRole("button", { name: "只读查看第 2 版" }));
+    expect(await screen.findByRole("button", { name: "读取第 2 版反向链接" })).toBeVisible();
+    expect(screen.queryByText("来源 source_note · v4")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "文档草稿" })).toBe(editor);
+    expect(bridge.call.mock.calls.some(([op]) => ["document_draft", "document_restore", "document_create"].includes(op))).toBe(false);
   });
   it("SIMULATED: the reader compares exact saved versions without writing and Escape returns focus", async () => {
     const previous = bridge.call.getMockImplementation()!;

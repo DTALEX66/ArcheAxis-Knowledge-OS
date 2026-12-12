@@ -246,6 +246,29 @@ describe("actual Dockview retained business consumer",()=>{
   expect(draft).toHaveValue("audit retained draft");
   expect(counters.mounts).toBe(2);
  });
+ it("keeps keyboard and final-tab focus in the title bar when controls move out of the document",async()=>{
+  const host=document.createElement("div");
+  host.className="fusion-view-tools";
+  const shell=document.createElement("div");
+  shell.className="fusion-workspace";
+  const desk=document.createElement("div");
+  shell.append(host,desk);
+  document.body.append(shell);
+  try{
+   const view=render(<DockWorkspace {...props} toolsHost={host}/>,{container:desk});
+   const close=await screen.findByRole("button",{name:"关闭视图 阅读与编辑"});
+   expect(desk.querySelector(".dock-layout-options")).toBeNull();
+   const layout=host.querySelector<HTMLElement>(".dock-layout-options summary")!;
+   fireEvent.click(layout);
+   const lock=screen.getByRole("button",{name:"锁定布局"});
+   lock.focus();fireEvent.keyDown(lock,{key:"Escape"});
+   expect(layout).toHaveFocus();
+   expect(host.querySelector("details[open]")).toBeNull();
+   close.focus();fireEvent.click(close);
+   await waitFor(()=>expect(layout).toHaveFocus());
+   view.unmount();
+  }finally{shell.remove();}
+ });
  it("returns focus to layout controls when the final group close removes its button",async()=>{
   render(<DockWorkspace {...props}/>);
   const close=await screen.findByRole("button",{name:"关闭视图 阅读与编辑"});

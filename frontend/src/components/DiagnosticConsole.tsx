@@ -2,6 +2,7 @@ import {coreCommand} from "../api/core";
 import {assertUiWorkingState} from "../api/generated/ui-working-state-contract";
 import type {WorkingRead} from "../presentation/coreWorkingState";
 import { useCallback, useLayoutEffect, useReducer, useRef } from "react";
+import { AaosIcon } from "./AaosIcon";
 import { AaosDialog } from "../design-system/AaosPrimitives";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { localDateTime } from "../presentation/display";
@@ -13,14 +14,13 @@ function connectLog(workspace_id:string,restore_epoch:string) {
 }
 
 /** Replaces an inline JSON dump: the operator still reaches the untouched payload, the reading surface does not carry it. */
-export function RawReceiptButton({ label, payload, visibleLabel, category = "operation" }: { label: string; payload: unknown; visibleLabel?: string; category?: DiagnosticCategory }) {
+export function RawReceiptButton({ label, payload, visibleLabel, iconOnly = false, category = "operation" }: { label: string; payload: unknown; visibleLabel?: string; iconOnly?: boolean; category?: DiagnosticCategory }) {
   const {suspended}=useDiagnosticState();
   const text = suspended ? "请先核对工作状态" : visibleLabel ?? "状态与诊断";
-  // The visible and accessible names describe the same shared destination.
-  const display = suspended ? text : visibleLabel ?? "状态与诊断";
+  const compact = iconOnly && !suspended && !visibleLabel;
   return (
-    <button type="button" className="raw-receipt" data-diagnostic-label={label} aria-label={`${text}：${label}`} disabled={suspended} title={suspended?"正在恢复或工作状态尚未确认，请先核对工作状态。":"查看处理状态与详细记录"} onClick={event => publishDiagnostic(label, payload, category, event.currentTarget)}>
-        {display}
+    <button type="button" className="raw-receipt" data-icon-only={compact || undefined} data-diagnostic-label={label} aria-label={`${text}：${label}`} disabled={suspended} title={suspended?"正在恢复或工作状态尚未确认，请先核对工作状态。":`${text}：${label}`} onClick={event => publishDiagnostic(label, payload, category, event.currentTarget)}>
+        {compact ? <AaosIcon name="Info" size={16}/> : text}
     </button>
   );
 }
@@ -64,7 +64,7 @@ export function DiagnosticConsole() {
 
 export function DiagnosticCenterTrigger() {
   const {suspended} = useDiagnosticState();
-  return <><button type="button" className="diagnostic-center-trigger" aria-label="运行诊断" data-diagnostic-trigger="true" disabled={suspended} onClick={event => openDiagnostics(event.currentTarget)}>运行诊断</button>{suspended?<button type="button" onClick={() => window.dispatchEvent(new Event("diagnostic-workspace-check"))}>重新检查诊断连接</button>:null}</>;
+  return <><button type="button" className="diagnostic-center-trigger" aria-label="运行诊断" data-diagnostic-trigger="true" disabled={suspended} onClick={event => openDiagnostics(event.currentTarget)} title="运行诊断"><AaosIcon name="Diagnostics" size={17}/></button>{suspended?<button type="button" onClick={() => window.dispatchEvent(new Event("diagnostic-workspace-check"))}>重新检查诊断连接</button>:null}</>;
 }
 
 /** One App-owned surface, independent of page, activity expansion or recovery UI. */

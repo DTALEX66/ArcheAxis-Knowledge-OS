@@ -327,3 +327,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.research-original-proof { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.research-original-proof p { margin:0; color:var(--research-muted); }
+.research-related-materials .research-pinned-material,
+.research-related-materials .research-original-view {
+  padding:10px 0; border:0; border-top:1px solid var(--research-line); border-radius:0; background:transparent;
+}
+.research-original-view > header { display:flex; justify-content:space-between; align-items:center; gap:8px; }

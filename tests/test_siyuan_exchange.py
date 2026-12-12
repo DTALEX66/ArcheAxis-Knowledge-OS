@@ -233,3 +233,84 @@ def test_export_batch_note_and_verified_attachment_or_publish_nothing(tmp_path, 
     assert len(original_requests) == 2
     with pytest.raises(FileExistsError):
         sy.exchange(call, args)
+
+
+def test_dynamic_labels_only_refresh_supported_selected_plain_text():
+    owner = "20200101230004-eeeeeee"
+    mark = {"Type": "NodeTextMark", "TextMarkType": "block-ref", "TextMarkBlockRefSubtype": "d",
+            "TextMarkBlockRefID": BLOCK, "TextMarkTextContent": "原文"}
+    children = [mark, {**mark, "TextMarkBlockRefSubtype": "s"}, {**mark, "TextMarkBlockRefID": MEDIA},
+                {**mark, "TextMarkType": "a"}, {**mark, "TextMarkType": "block-ref strong"}]
+    tree = {"ID": ROOT, "Type": "NodeDocument", "Spec": "2", "Properties": {"updated": ROOT[:14]},
+            "Children": [{"ID": owner, "Type": "NodeParagraph", "Properties": {"updated": owner[:14]},
+                          "Children": children}, {"Type": "NodeCodeBlock", "Children": [mark]}]}
+    raw = json.dumps(tree).encode()
+    assert sy.refresh_dynamic_labels(raw, {}) == (raw, [])
+    updated, changes = sy.refresh_dynamic_labels(raw, {BLOCK: '修订"二"'})
+    assert changes == [{"source_block_id": owner, "target_block_id": BLOCK}]
+    out = json.loads(updated)
+    assert out["Children"][0]["Children"][0]["TextMarkTextContent"] == '修订"二"'
+    assert out["Children"][0]["Children"][1:] == children[1:]
+    assert out["Children"][1] == tree["Children"][1]
+    assert out["Properties"]["updated"] > ROOT[:14]
+    assert out["Children"][0]["Properties"]["updated"] > owner[:14]
+
+
+def test_native_archive_pins_two_notes_and_rejects_duplicate_ids_or_wrong_version(tmp_path, monkeypatch):
+    raw, doc = setup_note()
+    edited = deepcopy(doc)
+    edited["editor_json"]["content"][0]["content"][0]["text"] = "第二版"
+    edited["version"] = 2
+    owner = "20200101230004-eeeeeee"
+    ident = "20200101230005-fffffff"
+    linked = json.dumps({
+        "ID": ident, "Type": "NodeDocument", "Spec": "2", "Properties": {"updated": ident[:14]},
+        "Children": [{"ID": owner, "Type": "NodeParagraph", "Properties": {"updated": owner[:14]},
+                      "Children": [{"Type": "NodeTextMark", "TextMarkType": "block-ref", "TextMarkBlockRefSubtype": "d",
+                                    "TextMarkBlockRefID": BLOCK, "TextMarkTextContent": "星环"}]}]}).encode()
+    ref = {"document_id": "ref", "version": 1, "source_id": "linked", "source_revision": sy.digest(linked),
+           "editor_json": {"type": "doc", "content": []}}
+    snapshots = {("doc", "1"): doc, ("doc", "2"): edited, ("ref", "1"): ref}
+
+    def call(method, path):
+        assert method == "GET"
+        if path.endswith("/original"):
+            source = linked if "/linked/" in path else raw
+            return {"content_base64": base64.b64encode(source), "sha256": sy.digest(source)}
+        _, document, _, version = path.rsplit("/", 3)
+        assert "/versions/" in path
+        return deepcopy(snapshots[document, version])
+
+    def stage(call, args, saved, native_id, data):
+        args.output.mkdir()
+        path = native_id + ".sy"
+        (args.output / path).write_bytes(data)
+        (args.output / "assets").mkdir()
+        (args.output / "assets" / "x.png").write_bytes(b"shared")
+        return {"workspace_id": "ws", "note_path": path,
+                "assets": [{"path": "assets/x.png", "sha256": sy.digest(b"shared"), "bytes": 6}]}
+
+    monkeypatch.setattr(sy, "export_folder", stage)
+    args = SimpleNamespace(action="export-sy-archive", batch="batch", output=tmp_path / "test.sy.zip")
+    for pins, error in [([("doc", "0")], "positive version"), ([("ref", "1"), ("ref", "1")], "ambiguous")]:
+        args.pin = pins
+        with pytest.raises(ValueError, match=error):
+            sy.exchange(call, args)
+        assert not list(tmp_path.iterdir())
+    args.pin = [("ref", "1"), ("doc", "2")]
+    snapshots["doc", "2"] = doc
+    with pytest.raises(ValueError, match="fixed"):
+        sy.exchange(call, args)
+    assert not list(tmp_path.iterdir())
+    snapshots["doc", "2"] = edited
+    result = sy.exchange(call, args)
+    assert result["asset_count"] == 1 and result["sha256"] == sy.digest(args.output.read_bytes())
+    with sy.ZipFile(args.output) as archive:
+        assert sorted(archive.namelist()) == sorted(["SiYuan/" + x for x in (ROOT + ".sy", ident + ".sy", "assets/x.png")])
+        assert archive.read("SiYuan/assets/x.png") == b"shared"
+        assert sy.native_blocks(archive.read("SiYuan/" + ROOT + ".sy"))[1][BLOCK]["Data"] == "第二版"
+        exported = json.loads(archive.read("SiYuan/" + ident + ".sy"))
+        assert exported["Children"][0]["Children"][0]["TextMarkTextContent"] == "第二版"
+    with pytest.raises(FileExistsError):
+        sy.exchange(call, args)
+    assert result["sha256"] == sy.digest(args.output.read_bytes())

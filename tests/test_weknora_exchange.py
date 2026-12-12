@@ -58,3 +58,27 @@ def test_source_bytes_and_pinned_projection_must_agree():
         return {"sha256": faq.digest(raw), "content_base64": base64.b64encode(raw).decode()}
     with pytest.raises(ValueError, match="differs"):
         faq.imported_snapshot(call, "d")
+
+
+def test_native_export_keeps_seq_id_exact_across_editor_and_lookup():
+    # v0.9.1 internal/types.FAQExportEntry uses a JSON number even above 2**53.
+    item = {"id": 9007199254740993, "standard_question": "周期比", "tag_name": "轨道",
+            "similar_questions": ["几倍"], "negative_questions": ["半长轴比"], "answers": ["8"],
+            "answer_strategy": "all", "is_enabled": True, "is_recommended": False}
+    editor = faq.project(encode([item]))
+    entry = editor["attrs"]["weknora_faq"]["entries"][0]
+    assert entry["source_entry_id"] == "9007199254740993"
+    doc = {"document_id": "doc", "version": 1, "editor_json": editor}
+    [match] = faq.lookup(doc, "几倍")["matches"]
+    assert match["source_entry_id"] == entry["source_entry_id"]
+    assert match["answers"][0]["reference"]["block_id"] == "faq-1-answer-1"
+    assert faq.lookup(doc, "半长轴比")["matches"] == []
+
+
+@pytest.mark.parametrize("seq", [True, 0, -1, 1.5, "1", None, 2**63, 7])
+def test_ambiguous_native_id_cannot_write(tmp_path, seq):
+    path = tmp_path / "bad-id.json"
+    entry = {"id": 7, "standard_question": "Q", "answers": ["A"]}
+    path.write_bytes(encode([entry, {**entry, "id": seq}]))
+    with pytest.raises(ValueError, match="entry ID"):
+        faq.import_faq(None, path)

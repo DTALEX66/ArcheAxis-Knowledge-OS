@@ -1162,3 +1162,84 @@ it.each(["fixed", "other version", "other hash"] as const)("shows only the verif
   expect(stage).not.toHaveTextContent(text);
   expect(bridge.call.mock.calls).toEqual([["document_version", { document_id: source.document_id, version: 1 }]]);
 });
+
+it("reader classroom filters by material without loading bodies and resumes the saved historical lesson", async () => {
+  const { CanonicalLibrarySpace } = await import("../spaces/CanonicalLibrarySpace");
+  const f = fixture();
+  const doc = { ...makeDoc(source.document_id, 2, { type: "doc", content: [{ type: "paragraph" }] }),
+    title: "光学笔记", text_projection: "第二版" };
+  const scene = { document_id: f.doc.document_id, version: f.doc.version, content_sha256: f.doc.content_sha256 };
+  const workspace_id = working.server.workspace_id;
+  const position = await ScenePosition.open(sceneView(f.doc, f.row), workspace_id);
+  const stored = makeDoc(position.documentId, 1, { type: "doc", content: [], attrs: { archeaxis_scene_position: {
+    schema: "archeaxis.scene-position/v1", workspace_id, scene, step: 1, learning_evidence: "NONE",
+  } } });
+  const others = [null, { ...source, document_id: "different" }, { ...source, version: 2 }, { ...source, version: 3 }];
+  const unrelated = others.map((_, i) => ({ ...f.doc, document_id: "other_" + i, title: "其他课件" + i }));
+  const documents = [doc, stored, f.doc, ...unrelated];
+  const reports = documents.map(({ document_id }, i) => i < 2 ? { document_id, status: "not_a_scene_candidate" }
+    : { ...f.row, document_id, source_snapshot: i === 2 ? source : others[i - 3] });
+  bridge.call.mockImplementation(async (op, p) => {
+    if (op === "documents_list") return { documents, snapshot_count: documents.length, next_cursor: null };
+    if (op === "sources_list") return { sources: [] };
+    if (op === "document_get" && p.document_id === doc.document_id) return doc;
+    if (op === "document_get" && p.document_id === position.documentId) return stored;
+    if (op === "course_openmaic_package_projection") {
+      const scenes = reports.filter(r => p.body.document_ids.includes(r.document_id));
+      return { ...f.pack, document_count: scenes.length, scenes };
+    }
+    if (op === "document_version" && p.document_id === f.doc.document_id && p.version === 1) return f.doc;
+    if (op === "document_version" && p.document_id === source.document_id && p.version === 1)
+      return { ...makeDoc(source.document_id, 1, {}), ...source, text_projection: "第一版原文" };
+    throw new Error(op);
+  });
+  render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={doc.document_id}/>);
+  const editor = await screen.findByRole("textbox", { name: "文档草稿" });
+  expect(bridge.call.mock.calls.some(([op]) => op === "course_openmaic_package_projection")).toBe(false);
+  bridge.call.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "此材料的课堂" }));
+  const panel = within(await screen.findByRole("dialog", { name: "此材料的课堂" }));
+  const lesson = await panel.findByRole("button", { name: "打开场景 候选课件" });
+  expect(panel.queryByRole("button", { name: /打开场景 其他课件/ })).toBeNull();
+  expect(lesson).toHaveTextContent("材料版本 1（历史）");
+  expect(lesson).toHaveTextContent("继续讲解");
+  expect(bridge.call.mock.calls.map(([op]) => op)).toEqual(["documents_list", "course_openmaic_package_projection"]);
+  fireEvent.click(lesson);
+  expect(await panel.findByLabelText("讲解步骤")).toHaveTextContent("第 2 / 4 步");
+  expect(panel.getByLabelText("固定版本课件")).toHaveTextContent("绑定历史材料");
+  fireEvent.click(panel.getByRole("button", { name: "查看固定材料" }));
+  expect(await panel.findByRole("region", { name: "课件固定材料" })).toHaveTextContent("第一版原文");
+  fireEvent.click(panel.getByRole("button", { name: "下一步讲解" }));
+  fireEvent.click(panel.getByRole("button", { name: "返回阅读" }));
+  const warning = within(await screen.findByRole("alertdialog"));
+  fireEvent.click(warning.getByRole("button", { name: "继续学习" }));
+  expect(panel.getByLabelText("讲解步骤")).toHaveTextContent("第 3 / 4 步");
+  fireEvent.click(panel.getByRole("button", { name: "不保存本地阅读位置" }));
+  fireEvent.click(panel.getByRole("button", { name: "返回阅读" }));
+  expect(await screen.findByRole("textbox", { name: "文档草稿" })).toBe(editor);
+  expect(bridge.call.mock.calls.some(([op]) => !["documents_list", "course_openmaic_package_projection",
+    "document_version", "document_get"].includes(op))).toBe(false);
+});
+
+it.each(["second projection", "scene body", "material body"])("reader classroom refuses changed %s after selection", async fault => {
+  const f = fixture();
+  serveSlider(f, "historical");
+  const read = bridge.call.getMockImplementation()!;
+  const wrong = { ...source, content_sha256: "d".repeat(64) };
+  let opened = false;
+  bridge.call.mockImplementation(async (op, p) => {
+    if (op === "course_openmaic_package_projection") {
+      const source_snapshot = opened && fault === "second projection" ? wrong : source;
+      opened = true;
+      return { ...f.pack, scenes: [{ ...f.row, source_snapshot }] };
+    }
+    if (op === "document_version" && fault === "scene body") f.saved.request_frame = JSON.stringify({ source: wrong });
+    if (op === "document_version" && fault === "material body" && p.document_id === source.document_id)
+      return { ...makeDoc(source.document_id, 1, {}), ...wrong };
+    return read(op, p);
+  });
+  render(<OpenMaicScenePanel readerSource={{ ...source, version: 2 }} />);
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("场景投影与固定文档版本不一致");
+  expect(screen.queryByRole("article", { name: "固定版本课件" })).toBeNull();
+});

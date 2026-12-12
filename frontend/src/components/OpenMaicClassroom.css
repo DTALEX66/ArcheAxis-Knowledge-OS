@@ -1,3 +1,7 @@
+.aaos-dialog-content.reader-classroom-dialog {
+  width: min(1160px, calc(100vw - 32px)); box-sizing: border-box; padding: clamp(12px, 2vw, 24px);
+}
+.reader-classroom-dialog > .aaos-button { margin-block-end: 12px; }
 .fusion-classroom {
   container-type: inline-size;
   border: 1px solid var(--workspace-line, var(--ax-border-strong));

@@ -54,7 +54,6 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
   return <section className="stitch-workbench" aria-label="今日工作台内容">
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
       <div className="stitch-workbench-topic">
-        <p className="stitch-workbench-eyebrow">工作台 · 本地文档与学习</p>
         <h2>{empty ? "从第一份资料开始" : "今日工作台"}</h2>
         <p>{empty ? "导入资料，或先记下一个想法。" : "继续阅读已保存文档，处理已到期的复习。"}</p>
         <div className="stitch-workbench-actions" aria-label="工作台快捷操作">
@@ -65,7 +64,6 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         </div>
       </div>
       <div className="stitch-workbench-local" aria-label="本地工作区">
-        <AaosIcon name="Knowledge" size={34}/>
         <span><AaosIcon name="Lock" size={14}/>内容保存在本地</span>
       </div>
     </header>

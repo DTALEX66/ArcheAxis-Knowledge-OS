@@ -353,6 +353,24 @@ async fn epub_locator_requires_exact_receipt_identity_and_retains_old_anchor() {
     );
 }
 
+async fn read_subtitle_transform(db: &std::path::Path, source: &str, actor: &str) -> Value {
+    let response = app(db.to_str().unwrap())
+        .unwrap()
+        .oneshot(
+            Request::get(format!(
+                "/api/v1/sources/{source}/jobs/subtitle-job/transform"
+            ))
+            .header("x-archeaxis-actor", actor)
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
 #[tokio::test]
 async fn subtitle_time_anchor_binds_unicode_quote_and_attempt_after_reopen() {
     use sha2::{Digest, Sha256};
@@ -375,9 +393,12 @@ async fn subtitle_time_anchor_binds_unicode_quote_and_attempt_after_reopen() {
     let checksum = format!("{:x}", Sha256::digest(quote.as_bytes()));
     let request=serde_json::json!({"job_id":"subtitle-job","attempt":1,"capability":"subtitles.structure","inputs":[{"sha256":revision}]}).to_string();
     conn.execute("INSERT INTO job_attempts(job_id,attempt,request_id,request_json,state) VALUES('subtitle-job',1,'subtitle-request',?1,'succeeded')",[request]).unwrap();
+    let transform =
+        source::record_transform(&mut conn, &source_id, "python-worker-subtitles", text, None)
+            .unwrap();
     conn.execute(
-        "UPDATE jobs SET state='succeeded' WHERE job_id='subtitle-job'",
-        [],
+        "UPDATE jobs SET state='succeeded', transform_id=?1 WHERE job_id='subtitle-job'",
+        [transform],
     )
     .unwrap();
     for (kind, content) in [("text", text), ("loss_report", loss.as_str())] {
@@ -417,6 +438,19 @@ async fn subtitle_time_anchor_binds_unicode_quote_and_attempt_after_reopen() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(located["location_status"], "located");
+    let saved = read_subtitle_transform(&db, &source_id, "human").await;
+    let proof = &saved["subtitle_readback"];
+    assert_eq!(saved["content"], text);
+    assert_eq!(proof["job"]["attempt"], 1);
+    assert_eq!(proof["job"]["request_id"], "subtitle-request");
+    assert_eq!(proof["job"]["job_id"], "subtitle-job");
+    assert_eq!(proof["job"]["input_ref"], source_id);
+    assert_eq!(proof["text_metadata"]["byte_length"], text.len());
+    assert_eq!(proof["loss_report"]["metadata"]["sha256"], result_sha);
+    assert_eq!(proof["loss_report"]["content"], loss);
+    let machine = read_subtitle_transform(&db, &source_id, "machine").await;
+    assert_eq!(machine["content"], text);
+    assert!(machine.get("subtitle_readback").is_none());
     let conn = init_workspace(db.to_str().unwrap()).unwrap();
     conn.execute(
         "UPDATE job_outputs SET content='tampered' WHERE job_id='subtitle-job' AND kind='text'",
@@ -424,6 +458,9 @@ async fn subtitle_time_anchor_binds_unicode_quote_and_attempt_after_reopen() {
     )
     .unwrap();
     drop(conn);
+    let corrupted = read_subtitle_transform(&db, &source_id, "human").await;
+    assert_eq!(corrupted["content"], text);
+    assert_eq!(corrupted.get("subtitle_readback"), Some(&Value::Null));
     assert_eq!(
         time_anchor_post(&db, &source_id, &revision, position, Some(&checksum))
             .await

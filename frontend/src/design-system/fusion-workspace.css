@@ -203,3 +203,40 @@ html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: v
   .fusion-header .fusion-location { display: none; }
   .fusion-header .stitch-window-tools { flex-basis: 100%; justify-content: flex-start; }
 }
+
+/* One title bar. The dock menus use the header as their containing block, even
+   in a narrow window where the tools can wrap onto a second line. */
+.fusion-header { column-gap: 5px; row-gap: 4px; }
+.fusion-location { margin-inline: 10px; flex: 1 1 auto; }
+.fusion-header .stitch-window-tools { flex: 0 1 auto; gap: 5px; }
+.fusion-header .fusion-view-tools { display:flex; align-items:center; gap: 4px; }
+.fusion-header .fusion-view-tools details { position:static; margin:0; padding:0; }
+.fusion-view-tools details > summary {
+  display:grid; place-items:center; min-width:34px; min-height:34px; padding:0;
+  color:var(--workspace-muted); border-radius:5px; cursor:pointer; list-style:none;
+}
+.fusion-view-tools summary::-webkit-details-marker { display:none; }
+.fusion-view-tools summary > span {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.fusion-view-tools details[open] summary, .fusion-view-tools summary:hover {
+  background:var(--workspace-active); color:var(--workspace-text);
+}
+.fusion-view-tools summary:focus-visible { outline:2px solid var(--ax-focus-ring); }
+.fusion-view-tools :is(.dock-open-view-list,.dock-layout-body) {
+  position:absolute; top:100%; right:12px; z-index:30; box-sizing:border-box;
+  width:min(410px, 94vw); padding:12px; max-height:60dvh; overflow:auto;
+  border:1px solid var(--workspace-line); background:var(--workspace-panel); border-radius:8px;
+}
+.fusion-view-tools .dock-layout-body { width:min(620px, 94vw); }
+.fusion-view-tools .dock-toolbar { padding:0; }
+.fusion-header button svg { vertical-align:middle; }
+.fusion-header button.diagnostic-center-trigger { display:grid; place-items:center; padding:6px; min-width:34px; }
+@media (max-width: 1080px) {
+  .fusion-header .fusion-location { display:none; }
+  .fusion-header .fusion-brand { margin-right:auto; }
+}
+@media (max-width: 840px) {
+  .fusion-header .command-trigger span { display:none; }
+  .fusion-header .command-trigger { min-width:34px; padding-inline:7px; }
+}

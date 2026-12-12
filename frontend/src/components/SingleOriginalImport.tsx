@@ -1,3 +1,4 @@
+import { KnowledgeFileHelp } from "./KnowledgeFileHelp";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { sha256 } from "../presentation/exchangeProof";
@@ -59,5 +60,6 @@ export function SingleOriginalImport({ onImported, onOpenSource }: { onImported?
     {message ? <p role={pending ? "alert" : "status"}>{message}</p> : null}
     {pending && !busy ? <div><p>待核对：{pending.name}（{pending.bytes} 字节）。重试使用刚才同一份内容。</p><button onClick={() => void retry()}>重试这一次原件导入</button></div> : null}
     {confirmed ? <div className="exchange-import-result"><p>已确认原件：{confirmed.attempt.name}（{confirmed.attempt.bytes} 字节）</p><p>保存后可在下方“原件目录”找到；识别失败时核对该原件的任务，不需要另导入一份。</p>{onOpenSource ? <button onClick={() => onOpenSource(confirmed.receipt.source_id)}>打开刚导入的原件</button> : null}</div> : null}
+    <KnowledgeFileHelp key={confirmed?.attempt.expectedHash} file={confirmed?.attempt.name}/>
   </section>;
 }

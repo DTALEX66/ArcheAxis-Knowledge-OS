@@ -335,7 +335,7 @@ def main(argv=None, *, session=None):
     attach.add_argument("--from-version", required=True, type=int)
     attach.add_argument("--attachment", required=True, help="Zotero attachment item key")
     attach.add_argument("path", type=Path)
-    export = actions.add_parser("export")
+    export = actions.add_parser("export", description="Zotero file import may append duplicates. Check the result in an empty library first.")
     export.add_argument("--document", required=True, action="append")
     export.add_argument("--version", type=int, help="fixed saved version when exporting one document")
     export.add_argument("--format", choices=FORMATS, required=True)
@@ -358,6 +358,7 @@ def main(argv=None, *, session=None):
         elif args.action == "attach-local":
             result = attach_local_file(call, args.document, args.from_version, args.attachment, args.path)
         else:
+            print("Zotero 导回原库可能新增重复条目，建议先在空库核对。", file=sys.stderr)
             result = export_documents(call, args.document, args.output, args.format, LocalTranslator(args.translator),
                                       version=args.version)
     except (ValueError, OSError, http.client.HTTPException) as exc:
