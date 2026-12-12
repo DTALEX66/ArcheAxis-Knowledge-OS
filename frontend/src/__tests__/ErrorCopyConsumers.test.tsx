@@ -71,7 +71,7 @@ it("SIMULATED_IO keeps a course parsing error out of the alert and preserves it 
   render(<><ImportedCoursePanel/><DiagnosticCenter/></>);
   const file = new File(["{}"], "manifest.json", { type: "application/json" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode("{}").buffer });
-  fireEvent.change(screen.getByLabelText("选择课程 manifest.json"), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText("选择课程文件"), { target: { files: [file] } });
   await screen.findByRole("alert");
   expect(screen.getByRole("alert").textContent).toMatch(/[\u3400-\u9fff]/);
   await diagnosticOnly("课程导入错误详细信息");

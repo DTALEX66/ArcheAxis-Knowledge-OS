@@ -593,7 +593,8 @@ pub fn openmaic_outline_generate_refusal(request: &Value) -> Option<Value> {
             "declared":object.get("schema").cloned().unwrap_or(Value::Null),
             "supported":[OPENMAIC_OUTLINE_GENERATE_REQUEST_SCHEMA]}));
     }
-    if object.len() != OPENMAIC_OUTLINE_GENERATE_FIELDS.len()
+    if object.len()
+        != OPENMAIC_OUTLINE_GENERATE_FIELDS.len() + usize::from(object.contains_key("source"))
         || OPENMAIC_OUTLINE_GENERATE_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))
@@ -602,6 +603,9 @@ pub fn openmaic_outline_generate_refusal(request: &Value) -> Option<Value> {
             json!({"reason":"UNEXPECTED_REQUEST_FIELDS","declared":object.len(),
             "supported":OPENMAIC_OUTLINE_GENERATE_FIELDS.len()}),
         );
+    }
+    if let Some(refusal) = generation_source_refusal(request) {
+        return Some(refusal);
     }
     if request["create_request_id"]
         .as_str()
@@ -635,6 +639,36 @@ pub fn openmaic_outline_generate_refusal(request: &Value) -> Option<Value> {
 /// deliberately excluded: a second run must not create a second document.
 pub fn openmaic_outline_generate_request_sha256(request: &Value) -> String {
     digest(request.to_string().as_bytes())
+}
+
+pub(crate) fn generation_source_refusal(request: &Value) -> Option<Value> {
+    let source = request.get("source")?;
+    if serde_json::from_value::<crate::provider_material_grant::Snapshot>(source.clone())
+        .is_ok_and(|pin| crate::provider_material_grant::valid_snapshot_shape(&pin))
+    {
+        return None;
+    }
+    Some(json!({"reason":"INVALID_SOURCE_SNAPSHOT",
+        "supported":"{document_id, version, content_sha256}"}))
+}
+
+pub(crate) fn verify_generation_source(
+    conn: &Connection,
+    request: &Value,
+) -> Result<(), crate::document::Error> {
+    let Some(source) = request.get("source") else {
+        return Ok(());
+    };
+    let pin: crate::provider_material_grant::Snapshot = serde_json::from_value(source.clone())
+        .map_err(|_| invalid("invalid OpenMAIC outline source snapshot"))?;
+    let source_document =
+        crate::document::read_verified(conn, &pin.document_id, Some(pin.version))?;
+    if source_document["content_sha256"].as_str() != Some(pin.content_sha256.as_str())
+        || source_document["text_projection"] != request["source_text"]
+    {
+        return Err(invalid("OpenMAIC outline source snapshot changed"));
+    }
+    Ok(())
 }
 
 pub fn openmaic_outline_generate_internal_request_id(create_request_id: &str) -> String {
@@ -886,6 +920,7 @@ pub fn prepare_openmaic_outline_generation(
         tx.commit()?;
         return Ok(OpenMaicOutlineGenerationPreparation::Existing(receipt));
     }
+    verify_generation_source(&tx, request)?;
     let restore_epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(&tx)?;
     let workspace_id = crate::ui_state::workspace_id(&tx)
         .map_err(|_| invalid("OpenMAIC outline workspace identity unavailable"))?;

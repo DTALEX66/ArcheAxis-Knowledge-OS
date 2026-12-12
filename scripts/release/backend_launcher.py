@@ -1,12 +1,14 @@
 """Start the staged backend runtime from its own root.
 
-This is the formal entry point of a staged runtime. It resolves every component from
-the runtime root it lives in - never from a checkout, a project virtualenv, an
-editable install or an inherited `PYTHONPATH` - and it never asks the operator to
-resolve an interpreter: the scheduler interpreter comes from `worker-profile.json`,
-which is what the Core reads.
+This is the formal entry point of a staged runtime. By default the directory
+beside this launcher supplies the Core and the profile that declares the worker
+interpreter and scripts. An operator can also select an existing backend root
+and substitute its machine.answer worker for the current session.
 
-    runtime/python.exe start-backend.py --data-root <dir> [--port N] [--smoke]
+    runtime/python.exe start-backend.py [--backend-root <kit>]
+                                       [--machine-profile fast-local | --machine-worker <script>]
+                                       [--machine-profile-root <supplement>]
+                                       [--data-root <dir>] [--port N] [--smoke]
 
 `--smoke` performs the first exchange, reports health, and shuts the Core down.
 
@@ -19,9 +21,10 @@ ordinary Core startup.
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import errno
+import hashlib
+import http.client
+import json
 import os
 import re
 import secrets
@@ -42,6 +45,7 @@ CORE_RELATIVE = Path("core") / "archeaxis-api.exe"
 LAUNCH_PROTOCOL = "archeaxis.desktop-launch/v2"
 READY_MARKER = "127.0.0.1:"
 STARTUP_TIMEOUT_SECONDS = 30.0
+SHUTDOWN_TIMEOUT_SECONDS = 8.0
 PRIVATE_NAMES = set([".git", ".codex", ".dsh", ".zcode", ".hermes", ".openhuman", ".claude", ".agents", ".agent", ".cursor", ".continue", ".aider", ".gemini", ".opencode", ".openhands", ".cline", ".roo", ".kilocode", ".windsurf", ".copilot", ".ssh", ".aws", ".azure", ".gnupg", "agent-private", "private-agent-state", "sessions", "memories", "keychain", "credentials", "auth", "browser-data", ".npmrc", ".pypirc", ".netrc"])
 OPENMAIC_DIRECTORY = "workers/openmaic"
 OPENMAIC_FILES = {
@@ -53,6 +57,14 @@ OPENMAIC_FILES = {
 }
 OPENMAIC_NODE_MAX_BYTES = 512 * 1024 * 1024
 OPENMAIC_MANIFEST_MAX_BYTES = 16 * 1024 * 1024
+SEMANTIC_CLASSIFIER_DIRECTORY = "runtime/semantic-classifier"
+SEMANTIC_CLASSIFIER_SCHEMA = "archeaxis.semantic-classifier-runtime/v1"
+FAST_LOCAL_WORKER = "workers/machine/worker_machine_fast_local.py"
+FAST_LOCAL_PROFILE_MANIFEST = "fast-local-profile.json"
+FAST_LOCAL_SDK_DIRECTORY = "workers/machine/lmstudio-sdk"
+FAST_LOCAL_SDK = f"{FAST_LOCAL_SDK_DIRECTORY}/node_modules/@lmstudio/sdk"
+FAST_LOCAL_NODE = f"{OPENMAIC_DIRECTORY}/node.exe"
+FAST_LOCAL_SDK_MAX_BYTES = 32 * 1024 * 1024
 
 
 class LaunchFailure(Exception):  # noqa: N818 - retained public exception contract
@@ -153,9 +165,8 @@ def _load_routes(document: dict, path: Path) -> list[dict]:
         # Their absence must not prevent the Core or ordinary document saving.
         # Unsafe paths still fail above; other routes keep their existing rule.
         if capability in ("deeptutor.practice.import", "deeptutor.question.turn",
-                          "deeptutor.teaching.feedback"):
-            if not resolved_script.is_file():
-                continue
+                          "deeptutor.teaching.feedback") and not resolved_script.is_file():
+            continue
         require_file(resolved_script, f"worker route script for {capability}")
         resolved.append({"capability": capability, "script": resolved_script})
     return resolved
@@ -312,6 +323,26 @@ def document_check_config(data_root: Path) -> tuple[dict | None, str | None]:
         return None, "invalid_config"
 
 
+def _read_backend_manifest(path: Path, info: os.stat_result) -> bytes:
+    def identity(value: os.stat_result) -> tuple:
+        return value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_nlink
+
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or not 0 < info.st_size <= OPENMAIC_MANIFEST_MAX_BYTES):
+        raise LaunchFailure("backend manifest is unusable")
+    with path.open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode) or identity(before) != identity(info):
+            raise LaunchFailure("backend manifest changed before reading")
+        raw = stream.read(info.st_size + 1)
+        after = os.fstat(stream.fileno())
+        current = path.stat()
+        if (len(raw) != info.st_size or not stat.S_ISREG(after.st_mode) or not stat.S_ISREG(current.st_mode)
+                or identity(after) != identity(before) or identity(current) != identity(before)):
+            raise LaunchFailure("backend manifest changed while reading")
+    return raw
+
+
 def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
     """Read only the fixed staged members; a disabled optional provider says why.
 
@@ -345,9 +376,6 @@ def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
 
     def reject_nonfinite(_value):
         raise ValueError("non-finite backend manifest number")
-
-    def file_identity(value):
-        return value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_nlink
 
     def matches(relative, identity, limit):
         """(ok, reason); reason is None only when the member equals its claim."""
@@ -401,22 +429,7 @@ def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
             info = path.stat()
         except OSError as error:
             return None, classified(error, "absent", "manifest_unreadable", path)
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                or not 0 < info.st_size <= OPENMAIC_MANIFEST_MAX_BYTES):
-            return None, "manifest_unusable"
-        with path.open("rb") as stream:
-            before = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
-                    or file_identity(before) != file_identity(info)):
-                return None, "manifest_unusable"
-            raw = stream.read(info.st_size + 1)
-            after = os.fstat(stream.fileno())
-            current = path.stat()
-            if (len(raw) != info.st_size or not stat.S_ISREG(after.st_mode) or not stat.S_ISREG(current.st_mode)
-                    or file_identity(after) != file_identity(before) or file_identity(current) != file_identity(before)):
-                return None, "manifest_unusable"
-        if len(raw) > OPENMAIC_MANIFEST_MAX_BYTES:
-            return None, "manifest_unusable"
+        raw = _read_backend_manifest(path, info)
         document = json.loads(raw.decode("utf-8"), object_pairs_hook=unique, parse_constant=reject_nonfinite)
         if not isinstance(document, dict) or document.get("schema") != "archeaxis.backend-runtime/v1":
             return None, "manifest_invalid"
@@ -451,16 +464,183 @@ def openmaic_node_worker(root: Path) -> tuple[dict | None, str | None]:
         return None, classified(error, "absent", "manifest_unreadable", root)
 
 
-def start(data_root: Path, port: int, *, workspace_name: str = "workspace.sqlite") -> tuple[subprocess.Popen, str, dict, dict]:
+def _fast_local_manifest(root: Path, filename: str, schema: str) -> tuple[dict, str]:
+    path = safe_path(root, filename)
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(OPENMAIC_MANIFEST_MAX_BYTES + 1)
+        if len(raw) > OPENMAIC_MANIFEST_MAX_BYTES:
+            raise LaunchFailure("fast-local manifest exceeds size limit")
+        manifest = json.loads(raw)
+    except (OSError, ValueError, RecursionError) as error:
+        raise LaunchFailure(f"fast-local manifest is missing or invalid: {filename}") from error
+    if not isinstance(manifest, dict) or manifest.get("schema") != schema:
+        raise LaunchFailure(f"fast-local manifest is invalid: {filename}")
+    if not isinstance(manifest.get("files"), dict):
+        raise LaunchFailure(f"fast-local file inventory is invalid: {filename}")
+    return manifest, hashlib.sha256(raw).hexdigest()
+
+
+def _fast_local_member(root: Path, name: str, identity: dict | None, limit: int) -> int:
+    path = safe_path(root, name)
+    if (not isinstance(identity, dict) or type(identity.get("bytes")) is not int
+            or not 0 <= identity["bytes"] <= limit
+            or not re.fullmatch(r"[0-9a-f]{64}", str(identity.get("sha256")))):
+        raise LaunchFailure(f"fast-local invalid packaged member identity: {name}")
+    try:
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size != identity["bytes"]:
+            raise LaunchFailure(f"fast-local packaged member changed: {name}")
+        with path.open("rb") as stream:
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+    except OSError as error:
+        raise LaunchFailure(f"fast-local packaged member is unreadable: {name}") from error
+    if actual != identity["sha256"]:
+        raise LaunchFailure(f"fast-local packaged member changed: {name}")
+    return identity["bytes"]
+
+
+def _fast_local_files(root: Path, relative: str) -> set[str]:
+    def deny_unreadable(error: OSError) -> None:
+        raise error
+
+    result = set()
+    try:
+        for directory, directories, filenames in os.walk(
+            safe_path(root, relative), onerror=deny_unreadable,
+        ):
+            for child in directories:
+                safe_path(root, (Path(directory) / child).relative_to(root).as_posix())
+            for child in filenames:
+                result.add((Path(directory) / child).relative_to(root).as_posix())
+                if len(result) > 4_096:
+                    raise LaunchFailure("fast-local directory exceeds file limit")
+    except OSError as error:
+        raise LaunchFailure("fast-local packaged SDK directory is unreadable") from error
+    return result
+
+
+def fast_local_worker(root: Path, *, python: Path, supplement: Path | None = None) -> Path:
+    """Use the selected backend's Node and an included or expressly selected SDK."""
+    backend, backend_sha256 = _fast_local_manifest(
+        root, "backend-runtime-manifest.json", "archeaxis.backend-runtime/v1",
+    )
+    resources = root
+    profile = backend
+    if supplement is not None:
+        resources = supplement
+        profile, _ = _fast_local_manifest(resources, FAST_LOCAL_PROFILE_MANIFEST, "archeaxis.fast-local-supplement/v1")
+        if profile.get("profile") != "fast-local" or profile.get("backend_manifest_sha256") != backend_sha256:
+            raise LaunchFailure("fast-local supplement does not match the selected backend manifest")
+    selection = profile.get("lmstudio_sdk")
+    if not isinstance(selection, dict) or selection.get("status") != "included":
+        raise LaunchFailure("fast-local machine profile requires a backend or supplement with the LM Studio SDK bundled")
+    if (selection.get("version"), selection.get("sdk_root"), selection.get("node")) != (
+        "2.0.0", FAST_LOCAL_SDK, FAST_LOCAL_NODE,
+    ):
+        raise LaunchFailure("fast-local packaged SDK or Node declaration is invalid")
+
+    if python != safe_path(root, "runtime/python.exe"):
+        raise LaunchFailure("fast-local requires the selected backend's packaged Python")
+    for name, limit in (
+        ("runtime/python.exe", FAST_LOCAL_SDK_MAX_BYTES),
+        (FAST_LOCAL_NODE, OPENMAIC_NODE_MAX_BYTES),
+        (f"{OPENMAIC_DIRECTORY}/NODE-LICENSE", FAST_LOCAL_SDK_MAX_BYTES),
+    ):
+        _fast_local_member(root, name, backend["files"].get(name), limit)
+
+    files = profile["files"]
+    sdk_prefix = f"{FAST_LOCAL_SDK_DIRECTORY}/"
+    sdk_members = {key for key in files if key.startswith(sdk_prefix)}
+    sdk_required = {f"{FAST_LOCAL_SDK}/package.json", f"{FAST_LOCAL_SDK}/dist/index.mjs"}
+    support = {
+        FAST_LOCAL_WORKER, "workers/machine/worker_machine_answer.py",
+        "workers/machine/lmstudio_structured.mjs", "workers/transport/text_ndjson.py",
+    }
+    members = sdk_members | support
+    if supplement is not None:
+        support.add("start-backend.py")
+        members = set(files)
+    if not sdk_required <= sdk_members or not support <= files.keys() or len(members) > 4_096:
+        raise LaunchFailure("fast-local packaged SDK file inventory is incomplete")
+    total = 0
+    for name in sorted(members):
+        if "\\" in name or ":" in name or name.startswith("/"):
+            raise LaunchFailure("fast-local manifest members must be package-relative")
+        total += _fast_local_member(resources, name, files[name], FAST_LOCAL_SDK_MAX_BYTES)
+        if total > FAST_LOCAL_SDK_MAX_BYTES:
+            raise LaunchFailure("fast-local packaged SDK exceeds size limit")
+    if _fast_local_files(resources, FAST_LOCAL_SDK_DIRECTORY) != sdk_members:
+        raise LaunchFailure("fast-local packaged SDK contains unlisted files")
+    if supplement is not None:
+        worker_members = {name for name in members if name.startswith("workers/")}
+        if _fast_local_files(resources, "workers") != worker_members:
+            raise LaunchFailure("fast-local supplement contains unlisted worker files")
+    return safe_path(resources, FAST_LOCAL_WORKER)
+
+
+def semantic_classifier_registration(root: Path) -> dict | None:
+    """Project the optional installed registration into trusted Core startup input."""
+    try:
+        manifest = safe_path(root, "backend-runtime-manifest.json")
+        document = json.loads(_read_backend_manifest(manifest, manifest.stat()))
+        selected = document.get("semantic_classifier") if isinstance(document, dict) else None
+        if (not isinstance(selected, dict) or set(selected) != {"schema", "runtime_directory", "model"}
+                or selected["schema"] != SEMANTIC_CLASSIFIER_SCHEMA
+                or selected["runtime_directory"] != SEMANTIC_CLASSIFIER_DIRECTORY):
+            return None
+        model = selected["model"]
+        if (not isinstance(model, dict) or set(model) != {"path", "bytes", "sha256"}
+                or not isinstance(model["path"], str) or not Path(model["path"]).is_absolute()
+                or Path(model["path"]).suffix.lower() != ".gguf"
+                or type(model["bytes"]) is not int or model["bytes"] <= 0
+                or not isinstance(model["sha256"], str) or not re.fullmatch(r"[a-f0-9]{64}", model["sha256"])):
+            return None
+        runtime = safe_path(root, SEMANTIC_CLASSIFIER_DIRECTORY)
+        path = safe_path(root, model["path"])
+        if (not runtime.is_dir() or not path.is_file() or path.stat().st_size != model["bytes"]
+                or not (runtime / "llama-server.exe").is_file()):
+            return None
+        # The Core checks the official executable, dependency closure, and model
+        # content pins before use. Optional failure does not block local startup.
+        return {"runtime_directory": str(runtime), "model": str(path)}
+    except (LaunchFailure, OSError, ValueError):
+        return None
+
+
+def start(
+    data_root: Path, port: int, *, workspace_name: str = "workspace.sqlite",
+    backend_root: Path | None = None, machine_worker: Path | None = None,
+    machine_profile: str | None = None, machine_profile_root: Path | None = None,
+) -> tuple[subprocess.Popen, str, dict, dict]:
     """Launch a session, optionally reopening the product host's workspace file."""
+    if machine_profile not in (None, "fast-local") or (machine_profile and machine_worker is not None):
+        raise LaunchFailure("choose either the fast-local machine profile or an explicit machine worker")
+    if machine_profile_root is not None and machine_profile != "fast-local":
+        raise LaunchFailure("a supplement requires the fast-local machine profile")
     if not workspace_name.strip() or any(character in workspace_name for character in "\\/:") or workspace_name in {".", ".."}:
         raise LaunchFailure("unsafe workspace filename")
-    core = require_file(safe_path(ROOT, str(CORE_RELATIVE)), "Core executable")
-    profile = load_profile(ROOT)
+    root = ROOT if backend_root is None else safe_path(Path.cwd(), str(backend_root))
+    core = require_file(safe_path(root, str(CORE_RELATIVE)), "Core executable")
+    profile = load_profile(root)
+    supplement = None
+    if machine_profile is not None:
+        if machine_profile_root is not None:
+            supplement = safe_path(Path.cwd(), str(machine_profile_root))
+        elif root != ROOT and (ROOT / FAST_LOCAL_PROFILE_MANIFEST).exists():
+            # Only a launcher shipped in a supplement can implicitly select that
+            # supplement. Neither the workspace nor the environment is searched.
+            supplement = safe_path(Path.cwd(), str(ROOT))
+    if machine_profile is not None or machine_worker is not None:
+        route = next((item for item in profile["routes"] if item["capability"] == "machine.answer"), None)
+        if route is None:
+            raise LaunchFailure("machine.answer is not registered in the selected backend")
+        route["script"] = (fast_local_worker(root, python=profile["python"], supplement=supplement) if machine_profile is not None else
+                           require_file(safe_path(Path.cwd(), str(machine_worker)), "selected machine.answer worker"))
     require_file(profile["python"], "scheduler interpreter (from worker profile)")
     require_file(profile["script"], "text worker script (from worker profile)")
 
-    data_root = safe_path(ROOT, str(data_root))
+    data_root = safe_path(root, str(data_root))
     staging = safe_path(data_root, "worker-staging")
     workspace = safe_path(data_root, workspace_name)
     data_root.mkdir(parents=True, exist_ok=True)
@@ -484,7 +664,7 @@ def start(data_root: Path, port: int, *, workspace_name: str = "workspace.sqlite
             ]} if profile.get("routes") else {}),
         },
     }
-    openmaic, openmaic_reason = openmaic_node_worker(ROOT)
+    openmaic, openmaic_reason = openmaic_node_worker(root)
     if openmaic is not None:
         launch["openmaic_node_worker"] = openmaic
     elif openmaic_reason is not None:
@@ -495,11 +675,18 @@ def start(data_root: Path, port: int, *, workspace_name: str = "workspace.sqlite
         launch["document_check_config"] = check_config
     if check_error is not None:
         launch["document_check_config_error"] = check_error
+    semantic_classifier = semantic_classifier_registration(root)
+    if semantic_classifier is not None:
+        launch["semantic_classifier"] = semantic_classifier
     child = subprocess.Popen(
         [str(core), str(workspace), str(port)],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, encoding="utf-8", cwd=str(ROOT),
-        env=build_environment(ROOT),
+        text=True, encoding="utf-8", cwd=str(root),
+        env=build_environment(root),
+        # Terminal interrupts belong to the launcher. Core needs time to finish
+        # acknowledged writes after receiving the session shutdown request.
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
+        start_new_session=os.name != "nt",
     )
     try:
         assert child.stdin is not None
@@ -509,7 +696,12 @@ def start(data_root: Path, port: int, *, workspace_name: str = "workspace.sqlite
         base = wait_for_readiness(child, port, STARTUP_TIMEOUT_SECONDS)
         receipt = {"core": str(core), "workspace": str(workspace), "port": port,
                    "text_worker": launch["text_worker"]}
-        tokens = {"human": launch["launch_token"], "machine": launch["machine_token"]}
+        if machine_profile is not None:
+            receipt["machine_profile"] = machine_profile
+            receipt["machine_profile_source"] = "supplement" if supplement is not None else "bundled"
+            receipt["machine_profile_root"] = str(supplement or root)
+        tokens = {"human": launch["launch_token"], "machine": launch["machine_token"],
+                  "session_id": launch["session_id"]}
         return child, base, receipt, tokens
     except BaseException:
         stop(child)
@@ -595,7 +787,7 @@ def credential(tokens: dict | None, role: str) -> dict:
 def call(base: str, method: str, path: str, body: dict | None = None,
          tokens: dict | None = None, *,
          header_tokens: dict | None = None,
-         role: str | None = None) -> tuple[int, object]:
+         role: str | None = None, timeout: float = 10) -> tuple[int, object]:
     """Every route is authenticated per request by the launch layer.
 
     The Core matches `x-archeaxis-launch-token` against the token it accepted on
@@ -616,7 +808,7 @@ def call(base: str, method: str, path: str, body: dict | None = None,
     for name, value in headers.items():
         request.add_header(name, value)
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = response.read().decode("utf-8")
             return response.status, json.loads(payload) if payload else {}
     except urllib.error.HTTPError as error:
@@ -627,16 +819,18 @@ def call(base: str, method: str, path: str, body: dict | None = None,
             return error.code, payload
 
 
-def stop(child: subprocess.Popen) -> int:
+def _reap(child: subprocess.Popen) -> tuple[int, bool]:
+    forced = False
     try:
         if child.poll() is None:
+            forced = True
             child.terminate()
             try:
                 child.wait(timeout=15)
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait(timeout=15)
-        return child.returncode or 0
+        return child.returncode or 0, forced
     finally:
         for reader in getattr(child, "_archeaxis_readers", []):
             reader.join(timeout=1)
@@ -646,9 +840,61 @@ def stop(child: subprocess.Popen) -> int:
                     stream.close()
 
 
+def stop(child: subprocess.Popen) -> int:
+    """Emergency cleanup for a failed start or an explicitly aborted probe."""
+    return _reap(child)[0]
+
+
+def close_session(child: subprocess.Popen, base: str, tokens: dict) -> dict:
+    """Return the shutdown acknowledgement and the observed exit of this Core."""
+    acknowledged = False
+    error = None
+    already_exited = child.poll() is not None
+    try:
+        if not already_exited:
+            end = time.monotonic() + SHUTDOWN_TIMEOUT_SECONDS
+            session = tokens["session_id"]
+            status, reply = call(base, "POST", "/api/v1/system/shutdown", {"session_id": session},
+                                 tokens=tokens, role="human", timeout=SHUTDOWN_TIMEOUT_SECONDS)
+            acknowledged = (status == 202 and isinstance(reply, dict)
+                            and reply.get("schema") == "archeaxis.session-shutdown/v1"
+                            and reply.get("session_id") == session and reply.get("state") == "draining")
+            if acknowledged:
+                child.wait(timeout=max(0, end - time.monotonic()))
+            else:
+                error = f"shutdown acknowledgement did not match (HTTP {status})"
+    except subprocess.TimeoutExpired:
+        error = "Core did not exit within the shutdown budget"
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        error = f"shutdown request failed ({type(exc).__name__})"
+    finally:
+        code, forced = _reap(child)
+    if forced:
+        outcome = "forced"
+    elif already_exited:
+        outcome = "already_exited"
+    elif acknowledged and code == 0 and error is None:
+        outcome = "graceful"
+    else:
+        outcome = "unconfirmed" if not acknowledged else "error"
+    result = {"shutdown": outcome, "shutdown_acknowledged": acknowledged, "exit_code": code}
+    if error:
+        result["shutdown_error"] = error
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-root", type=Path, default=ROOT / "data")
+    parser.add_argument("--backend-root", type=Path,
+                        help="use an existing packaged Core, runtime and worker profile")
+    machine = parser.add_mutually_exclusive_group()
+    machine.add_argument("--machine-worker", type=Path,
+                         help="select the staged machine.answer script for this session")
+    machine.add_argument("--machine-profile", choices=["fast-local"],
+                         help="select the fast-local LM Studio SDK for this session")
+    parser.add_argument("--machine-profile-root", type=Path,
+                        help="select a read-only fast-local supplement for the backend")
+    parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--port", type=int, default=0,
                         help="0 (default) lets the OS choose a free port")
     parser.add_argument("--smoke", action="store_true",
@@ -657,13 +903,18 @@ def main() -> int:
 
     port = args.port or free_port()
     try:
-        child, base, receipt, tokens = start(safe_path(ROOT, str(args.data_root)), port)
+        child, base, receipt, tokens = start(args.data_root, port, backend_root=args.backend_root,
+                                             machine_worker=args.machine_worker, machine_profile=args.machine_profile,
+                                             machine_profile_root=args.machine_profile_root)
     except (LaunchFailure, OSError) as error:
         print(json.dumps({"ok": False, "failure": str(error)}, ensure_ascii=False, indent=2))
         return 2
 
     receipt["base_url"] = base
     if args.smoke:
+        interrupted = False
+        has_selected_worker = args.machine_worker is not None or args.machine_profile is not None
+        selected_worker_ready = not has_selected_worker
         try:
             status, version = call(base, "GET", "/api/v1/system/version",
                                    tokens=tokens, role="human")
@@ -671,23 +922,43 @@ def main() -> int:
             status, info = call(base, "GET", "/api/v1/workspaces/info",
                                 tokens=tokens, role="human")
             receipt["workspaces_info"] = {"status": status, "body": info}
+            if has_selected_worker:
+                status, body = call(base, "GET", "/api/v1/capabilities/machine.answer",
+                                    tokens=tokens, role="human")
+                record = body.get("capability", {}) if isinstance(body, dict) else {}
+                health = record.get("health")
+                receipt["machine_worker_health"] = {"status": status, "health": health,
+                                                   "worker": record.get("provider", {}).get("worker")}
+                selected_worker_ready = status == 200 and health == "handshake_ready"
+        except KeyboardInterrupt:
+            interrupted = True
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            receipt["exchange_error"] = type(exc).__name__
         finally:
-            receipt["exit_code"] = stop(child)
+            receipt.update(close_session(child, base, tokens))
         receipt["ok"] = (
-            isinstance(receipt.get("system_version"), dict)
-            and receipt["system_version"]["status"] == 200
-            and isinstance(receipt.get("workspaces_info"), dict)
-            and receipt["workspaces_info"]["status"] == 200
+            not interrupted and selected_worker_ready and receipt["shutdown"] == "graceful"
+            and receipt.get("system_version", {}).get("status") == 200
+            and receipt.get("workspaces_info", {}).get("status") == 200
         )
-        receipt["shutdown"] = "terminated"
         print(json.dumps(receipt, ensure_ascii=False, indent=2))
+        if interrupted:
+            return 130
         return 0 if receipt["ok"] else 1
 
     receipt["ok"] = True
     try:
         print(json.dumps(receipt, ensure_ascii=False, indent=2), flush=True)
-        return child.wait()
+        # On Windows Popen.wait() without a timeout stays in WaitForSingleObject
+        # even after Ctrl+C. Periodically return to Python so it can dispatch SIGINT.
+        while True:
+            try:
+                return child.wait(timeout=0.5 if os.name == "nt" else None)
+            except subprocess.TimeoutExpired:
+                continue
     except KeyboardInterrupt:
+        closed = close_session(child, base, tokens)
+        print(json.dumps({"ok": closed["shutdown"] == "graceful", **closed}), flush=True)
         return 130
     finally:
         stop(child)

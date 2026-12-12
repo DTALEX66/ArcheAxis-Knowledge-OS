@@ -44,7 +44,7 @@
 .first-use-guide-quickstart-note { font-size:14px; color:var(--ax-fg-secondary); }
 .first-use-guide-reference>summary { min-height:40px; padding-block:8px; cursor:pointer; font-weight:600; }
 .first-use-guide-reference>summary:focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
-:root[data-aaos-theme="white"], :root[data-aaos-theme="blueprint-light"] { --stitch-tour-surface:#f5f7fa; }
+:root[data-aaos-theme="white"] { --stitch-tour-surface:#f6f6f6; }
 .first-use-guide-mark { display: flex; align-items: center; gap: 8px; margin-top: 24px; line-height: 1.6; color: var(--ax-fg-secondary); cursor: pointer; }
 .first-use-guide-mark input { width: 16px; height: 16px; accent-color: var(--ax-accent); }
 .first-use-guide-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-top: 18px; }

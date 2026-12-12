@@ -33,6 +33,31 @@ it("reads exact historical block and forwards source identity without changing v
  await screen.findByText("固定依据块");expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:"doc_original",version:1});expect(screen.queryByText("原版本全文")).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"读取此版本的来源原件"}));expect(jump).toHaveBeenCalledWith({kind:"source",source_id:"source_original",sha256:"a".repeat(64)});
 });
+it.each([false,true])("positions a loaded fixed block only in the standalone panel (embedded: %s)",async embedded=>{
+ const descriptor=Object.getOwnPropertyDescriptor(HTMLElement.prototype,"scrollIntoView");
+ const scroll=vi.fn(function(this:HTMLElement,_options:ScrollIntoViewOptions){ return this; });
+ Object.defineProperty(HTMLElement.prototype,"scrollIntoView",{configurable:true,value:scroll});
+ try {
+  let finish!:(value:typeof doc)=>void;
+  bridge.call.mockReturnValue(new Promise(resolve=>{finish=resolve;}));
+  render(<PinnedReferencePanel reference={{kind:"document",document_id:"doc_original",version:1,block_id:"evidence"}} embedded={embedded} onClose={()=>{}}/>);
+  const panel=screen.getByRole("complementary");
+  if (!embedded) expect(panel).toHaveFocus();
+  expect(screen.queryByText("固定依据块")).not.toBeInTheDocument();
+  await act(async()=>{finish(doc);});
+  const block=screen.getByText("固定依据块");
+  if (embedded) {
+   expect(scroll).not.toHaveBeenCalled();
+  } else {
+   expect(scroll.mock.instances.at(-1)).toBe(block);
+   expect(scroll).toHaveBeenLastCalledWith({block:"start",inline:"nearest",behavior:"instant"});
+   expect(panel).toHaveFocus();
+  }
+ } finally {
+  if (descriptor) Object.defineProperty(HTMLElement.prototype,"scrollIntoView",descriptor);
+  else Reflect.deleteProperty(HTMLElement.prototype,"scrollIntoView");
+ }
+});
 it("wrong version and missing block remain errors without fallback to current",async()=>{
  bridge.call.mockResolvedValue({...doc,version:2});const rendered=render(<PinnedReferencePanel reference={{kind:"document",document_id:"doc_original",version:1}} onClose={()=>{}}/>);await screen.findByRole("alert");expect(bridge.call.mock.calls.every(c=>c[0]==="document_version")).toBe(true);
  bridge.call.mockResolvedValue(doc);rendered.rerender(<PinnedReferencePanel reference={{kind:"document",document_id:"doc_original",version:1,block_id:"absent"}} onClose={()=>{}}/>);expect(await screen.findByRole("alert")).toHaveTextContent("没有引用的块");expect(screen.queryByText("原版本全文")).not.toBeInTheDocument();
@@ -62,12 +87,18 @@ it("late reads cannot replace a newly selected pinned object",async()=>{
 
 it("uses the finite bridge id payload to open a pinned knowledge reference",async()=>{
  bridge.call.mockImplementation((operation:string,payload:Record<string,unknown>)=>{
-  if(operation!=="knowledge_get"||Object.keys(payload).length!==1||payload.id!=="knowledge_fixed")throw new Error("CORE_COMMAND_ID_REQUIRED");
+  if(Object.keys(payload).length!==1||payload.id!=="knowledge_fixed")throw new Error("CORE_COMMAND_ID_REQUIRED");
+  if(operation==="knowledge_qualification")return Promise.resolve({
+    knowledge_id:"knowledge_fixed",exists:true,status:"candidate",currentness:"current",active:true,
+    superseded_by:null,successor_count:0,valid_to:null,
+  });
+  if(operation!=="knowledge_get")throw new Error("UNEXPECTED_OPERATION");
   return Promise.resolve({knowledge_id:"knowledge_fixed",body:"固定知识正文",version:"revision_1",status:"candidate",source_id:null,anchor_id:null});
  });
  render(<PinnedReferencePanel reference={{kind:"knowledge",knowledge_id:"knowledge_fixed"}} onClose={()=>{}}/>);
  expect(await screen.findByText("固定知识正文")).toBeInTheDocument();
- expect(bridge.call).toHaveBeenCalledTimes(1);
+ expect(bridge.call).toHaveBeenCalledTimes(2);
  expect(bridge.call).toHaveBeenCalledWith("knowledge_get",{id:"knowledge_fixed"});
+ expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification",{id:"knowledge_fixed"});
  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

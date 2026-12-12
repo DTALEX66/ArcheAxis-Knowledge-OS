@@ -15,7 +15,8 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-TARGETS = {"en.wikipedia.org": "/w/api.php", "api.stackexchange.com": "/2.3/search/advanced",
+TARGETS = {"en.wikipedia.org": "/w/api.php", "lookup.dbpedia.org": "/api/search",
+           "api.stackexchange.com": "/2.3/search/advanced",
            "api.openalex.org": "/works", "api.crossref.org": "/works"}
 CONNECT_LIMIT = 8192
 HEADER_LIMIT = 16384
@@ -107,7 +108,7 @@ def _remaining(deadline):
 
 def _connect_response(sock, deadline):
     # Read exactly through the header terminator. Never consume TLS bytes into a
-    # buffered CONNECT parser; refuse unexpected body framing before TLS starts.
+    # buffered CONNECT parser. An error response never starts a tunnel or reads its body.
     raw = bytearray()
     while not raw.endswith(b"\r\n\r\n"):
         if len(raw) >= CONNECT_LIMIT:
@@ -119,8 +120,10 @@ def _connect_response(sock, deadline):
         raw.extend(byte)
     try:
         lines = bytes(raw).decode("ascii").split("\r\n")
-        if not re.fullmatch(r"HTTP/1\.[01] 200(?: [\x20-\x7e]*)?", lines[0]):
+        match = re.fullmatch(r"HTTP/1\.[01] ([1-5][0-9]{2})(?: [\x20-\x7e]*)?", lines[0])
+        if not match:
             raise ValueError()
+        status = int(match[1])
         seen = set()
         for line in lines[1:-2]:
             name, value = line.split(":", 1)
@@ -129,10 +132,19 @@ def _connect_response(sock, deadline):
             seen.add(name.lower())
             if any((ord(c) < 32 and c != "\t") or ord(c) == 127 for c in value):
                 raise ValueError()
-            if name.lower() == "transfer-encoding" or (name.lower() == "content-length" and value.strip() != "0"):
+            if name.lower() == "transfer-encoding":
+                raise ValueError()
+            if name.lower() == "content-length" and (
+                    not value.strip().isdigit() or (status == 200 and value.strip() != "0")):
                 raise ValueError()
     except (UnicodeError, ValueError):
         raise ProxyFailure("proxy_connect_failed") from None
+    if status in (502, 503):
+        raise ProxyFailure("network_unavailable")
+    if status == 504:
+        raise ProxyFailure("proxy_timeout")
+    if status != 200:
+        raise ProxyFailure("proxy_connect_failed")
 
 
 class _LimitedHeaders:

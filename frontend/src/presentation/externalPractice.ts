@@ -22,6 +22,15 @@ export function practiceDraft(action:PracticeAction) {
   const entry=practiceActions[action];
   return {kind:entry.kind,purpose:`外部实践 · ${entry.label}`,content:entry.outline};
 }
+
+export function practicePreparationEditor(text: string, blockId: (index: number) => string = () => crypto.randomUUID()) {
+  return { type: "doc" as const, content: text.split("\n").map((line, index) => ({
+    type: "paragraph" as const,
+    attrs: { block_id: blockId(index) },
+    ...(line ? { content: [{ type: "text" as const, text: line }] } : {}),
+  })) };
+}
+
 /** UI admission is a convenience; Core alone checks currentness and authorization at write. */
 export function usableTeachingSource(kind:Kind,row:Record<string,unknown>) {
   if(row.status!=="candidate"&&row.status!=="accepted")return false;

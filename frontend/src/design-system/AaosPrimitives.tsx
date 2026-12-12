@@ -54,14 +54,15 @@ type DialogProps = {
   contentClassName?: string;
   onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: (event: Event) => void;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
 };
 
-export function AaosDialog({ role = "dialog", title, description, trigger, children, open, onOpenChange, overlayClassName, contentClassName, onOpenAutoFocus, onCloseAutoFocus }: DialogProps) {
+export function AaosDialog({ role = "dialog", title, description, trigger, children, open, onOpenChange, overlayClassName, contentClassName, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown }: DialogProps) {
   return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
     {trigger ? <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger> : null}
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={classes("aaos-dialog-overlay", overlayClassName)} />
-      <DialogPrimitive.Content role={role} className={classes("aaos-dialog-content", contentClassName)} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogPrimitive.Content role={role} className={classes("aaos-dialog-content", contentClassName)} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onEscapeKeyDown={onEscapeKeyDown}>
         <DialogPrimitive.Title className="aaos-dialog-title">{title}</DialogPrimitive.Title>
         <DialogPrimitive.Description className="aaos-help">{description}</DialogPrimitive.Description>
         {children}
@@ -84,4 +85,99 @@ export function AaosTabs({ value, onValueChange, label, tabs }: TabsProps) {
     </TabsPrimitive.List>
     {tabs.map((tab) => <TabsPrimitive.Content key={tab.id} value={tab.id} className="aaos-tab-panel">{tab.content}</TabsPrimitive.Content>)}
   </TabsPrimitive.Root>;
+}
+
+export interface AaosConfirmRequest {
+  title: string;
+  description: string;
+  /** 动词文案，例如「离开并放弃草稿」；不用「确定」这类含糊词。 */
+  confirmLabel: string;
+  cancelLabel?: string;
+  tone?: "neutral" | "danger";
+}
+
+export interface AaosPromptRequest {
+  title: string;
+  description: string;
+  label: string;
+  defaultValue?: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+}
+
+/** Resolver lives in a ref so settling never runs inside a state updater. */
+function usePendingRequest<Options, Value>(initial: Value) {
+  const [options, setOptions] = React.useState<Options | null>(null);
+  const resolveRef = React.useRef<((value: Value) => void) | null>(null);
+  const settle = React.useCallback((value: Value) => {
+    const resolve = resolveRef.current;
+    resolveRef.current = null;
+    setOptions(null);
+    resolve?.(value);
+  }, []);
+  const open = React.useCallback((next: Options, fallback: Value) => {
+    // A second request supersedes the first; the earlier caller must not hang.
+    resolveRef.current?.(fallback);
+    return new Promise<Value>((resolve) => {
+      resolveRef.current = resolve;
+      setOptions(next);
+    });
+  }, []);
+  // Unmounting with a pending request must release the awaiting caller.
+  React.useEffect(() => () => { resolveRef.current?.(initial); resolveRef.current = null; }, [initial]);
+  return { options, settle, open };
+}
+
+export function useAaosConfirm(): {
+  request: (options: AaosConfirmRequest) => Promise<boolean>;
+  dialog: React.ReactElement;
+} {
+  const { options, settle, open } = usePendingRequest<AaosConfirmRequest, boolean>(false);
+  const cancelRef = React.useRef<HTMLButtonElement>(null);
+  const request = React.useCallback((next: AaosConfirmRequest) => open(next, false), [open]);
+  const dialog = <AaosDialog role="alertdialog" title={options?.title ?? ""} description={options?.description ?? ""}
+    open={options !== null} onOpenChange={(next) => { if (!next) settle(false); }}
+    contentClassName="aaos-confirm-dialog"
+    onOpenAutoFocus={(event) => { event.preventDefault(); cancelRef.current?.focus(); }}>
+    <div className="aaos-dialog-actions">
+      <AaosButton ref={cancelRef} variant="secondary" onClick={() => settle(false)}>{options?.cancelLabel ?? "取消"}</AaosButton>
+      <AaosButton variant={options?.tone === "danger" ? "danger" : "primary"} onClick={() => settle(true)}>{options?.confirmLabel ?? "确认"}</AaosButton>
+    </div>
+  </AaosDialog>;
+  return { request, dialog };
+}
+
+export function useAaosPrompt(): {
+  /** 取消返回 null，与 window.prompt 语义一致。 */
+  request: (options: AaosPromptRequest) => Promise<string | null>;
+  dialog: React.ReactElement;
+} {
+  const { options, settle, open } = usePendingRequest<AaosPromptRequest, string | null>(null);
+  const [value, setValue] = React.useState("");
+  const [error, setError] = React.useState("");
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const request = React.useCallback((next: AaosPromptRequest) => {
+    setValue(next.defaultValue ?? "");
+    setError("");
+    return open(next, null);
+  }, [open]);
+  const submit = React.useCallback(() => {
+    // An empty submission must not silently create an empty value.
+    if (!value.trim()) { setError("请填写内容。"); return; }
+    settle(value);
+  }, [settle, value]);
+  const dialog = <AaosDialog role="dialog" title={options?.title ?? ""} description={options?.description ?? ""}
+    open={options !== null} onOpenChange={(next) => { if (!next) settle(null); }}
+    contentClassName="aaos-confirm-dialog"
+    onOpenAutoFocus={(event) => { event.preventDefault(); inputRef.current?.focus(); }}>
+    <form className="aaos-prompt-form" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <AaosField ref={inputRef} label={options?.label ?? ""} value={value} error={error || undefined}
+        onChange={(event) => { setValue(event.target.value); if (error) setError(""); }} />
+      <div className="aaos-dialog-actions">
+        <AaosButton variant="secondary" onClick={() => settle(null)}>{options?.cancelLabel ?? "取消"}</AaosButton>
+        <AaosButton type="submit" variant="primary">{options?.confirmLabel ?? "确认"}</AaosButton>
+      </div>
+    </form>
+  </AaosDialog>;
+  return { request, dialog };
 }

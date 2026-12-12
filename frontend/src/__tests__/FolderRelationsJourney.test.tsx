@@ -87,7 +87,7 @@ it("SIMULATED lost relation ACK retains the actual reader and blocks replacing i
  bridge.call.mockImplementation(async(op:string,...args:unknown[])=>{if(op==="ingest_member_relations_apply")throw new Error("SIMULATED ACK lost");return original(op,...args);});
  render(<Journey/>);fireEvent.click(await restore());
  const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
- fireEvent.click(within(panel).getByRole("button",{name:/Fixed note · v1 · doc_a/}));
+ fireEvent.click(within(panel).getByRole("button",{name:/Fixed note · 第 1 版/}));
  await screen.findByRole("heading",{name:"Fixed note"});
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  fireEvent.change(await within(panel).findByLabelText("链接目标 image.svg"),{target:{value:"source"}});
@@ -112,13 +112,13 @@ it("SIMULATED actual App navigation guard protects an UNKNOWN request from the r
  render(<App/>);fireEvent.click(await restore());
  await waitFor(()=>expect(window.location.hash).toBe("#page=03"));
  const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
- fireEvent.click(within(panel).getByRole("button",{name:/Fixed note · v1 · doc_a/}));
+ fireEvent.click(within(panel).getByRole("button",{name:/Fixed note · 第 1 版/}));
  await screen.findByRole("heading",{name:"Fixed note"});
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  await within(panel).findByLabelText("链接目标 image.svg");
  fireEvent.click(within(panel).getByRole("button",{name:"确认映射并保存原件关系"}));
  await within(panel).findByText(/处理结果待确认/);confirm.mockClear();
- fireEvent.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"知识"}));
+ fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
  expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=03");
  expect(screen.getByRole("region",{name:"文件夹原件链接接入"})).toBe(panel);
  expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_relations_apply")).toHaveLength(1);

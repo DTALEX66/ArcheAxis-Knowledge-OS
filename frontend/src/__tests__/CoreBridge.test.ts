@@ -1,8 +1,44 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { coreCommand, verifyCanonicalCore } from "../api/core";
+import { coreCommand, listKnowledgeLedger, verifyCanonicalCore } from "../api/core";
 import { ApiError } from "../api/client";
 
 afterEach(() => { delete window.__TAURI__; });
+it.each([false, true])("reads currentness on projected knowledge nodes (provenance %s)", async (provenance) => {
+  const document = {kind:"document", document_id:"doc_center", version:2, block_id:null};
+  const target = {kind:"knowledge", knowledge_id:"knowledge_1"};
+  const center = {document_id:"doc_center", version:2, content_sha256:"a".repeat(64)};
+  const knowledgeNode = {key:"knowledge", reference:target, status:"resolved", currentness:"current", object:{...target}};
+  const body = {
+    schema:"archeaxis.relation-projection/v1", snapshot_sha256:"b".repeat(64), center,
+    derived_only:true, scope:"current_source_versions_to_pinned_center",
+    nodes:[{key:"doc",reference:document,status:"resolved",object:center},knowledgeNode],
+    edges:[{id:"edge",from:"doc",to:"knowledge",direction:"outgoing",origin:"document_relation",
+      relation:{id:"fixed_relation",kind:"supports",label:"来源支持固定知识",target},source_snapshot:center,
+      ...(provenance ? {provenance:{kind:"ai_inferred"}} : {})}],
+    scan:{scanned:1,next_cursor:null,complete:true}, unsupported_sources:[], projection_truncated:false, omitted_edges:0,
+  };
+  const invoke=vi.fn().mockResolvedValue({status:200,body});
+  window.__TAURI__={core:{invoke}};
+  const input={document_id:"doc_center",version:2,...(provenance?{provenance:true}:{})};
+  await expect(coreCommand("document_graph",input)).resolves.toEqual(body);
+  invoke.mockResolvedValueOnce({status:200,body:{...body,nodes:[body.nodes[0],{...knowledgeNode,currentness:"invented"}]}});
+  await expect(coreCommand("document_graph",input)).rejects.toMatchObject({status:502,code:"incompatible"});
+});
+it("SIMULATED saved knowledge ledger forwards a cursor and checks readback and fallback", async () => {
+  const item = {knowledge_id:"knowledge_1", status:"accepted", active:true, currentness:"current",
+    created_at:"2026-11-30 00:00:00", head:"工程记录"};
+  const body = {schema:"archeaxis.knowledge-ledger/v1", items:[item], next_cursor:null, snapshot_count:51};
+  const invoke = vi.fn().mockResolvedValue({status:200, body});
+  window.__TAURI__ = {core:{invoke}};
+  await expect(listKnowledgeLedger("previous_cursor")).resolves.toEqual(body);
+  expect(invoke).toHaveBeenCalledWith("core_command", {request:{
+    operation:"knowledge_ledger_list", payload:{cursor:"previous_cursor"},
+  }});
+  invoke.mockResolvedValueOnce({status:200, body:{...body, items:[{...item, active:undefined}]}});
+  await expect(listKnowledgeLedger()).rejects.toMatchObject({status:502, code:"incompatible"});
+  invoke.mockResolvedValueOnce({status:405, body:{}});
+  await expect(listKnowledgeLedger()).rejects.toMatchObject({status:405, code:"incompatible"});
+});
 it.each([undefined,[],[{backup_id:"c".repeat(32),filename:`${"c".repeat(32)}.sqlite`,code:"AAK-BACKUP-INVALID",message:"SIMULATED preserved"}]])("SIMULATED optional unavailable backups decode without changing valid backups",async(unavailable)=>{
   const body={backups:[],...(unavailable===undefined?{}:{unavailable_backups:unavailable})};
   window.__TAURI__={core:{invoke:vi.fn().mockResolvedValue({status:200,body})}};
@@ -171,4 +207,26 @@ it.each([401,403,409,422,500,502,503,504])("SIMULATED semantic HTTP %s is not a 
   const error=await coreCommand("semantic_search",{body:{q:"synthetic query"}}).catch(error=>error);
   if (!(error instanceof ApiError)) throw new Error("Expected semantic HTTP failure");
   expect(error).toMatchObject({status});expect(error.message).not.toContain("SYNTHETIC_PRIVATE");expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+it("treats only a confirmed absent initial reading position as empty, leaving ordinary failures logged", async () => {
+  const api = await import("../api/core");
+  const diagnostics = await import("../presentation/diagnostics");
+  const log = vi.spyOn(diagnostics, "recordDiagnosticFailure");
+  const id = "doc_req_" + "b".repeat(64);
+  const missing = { status: 404, body: { code: "AAK-DOC-002" } };
+  const invoke = vi.fn().mockResolvedValue(missing);
+  window.__TAURI__ = { core: { invoke } };
+  try {
+    await expect(api.readInitialScenePosition(id)).resolves.toBeNull();
+    expect(invoke).toHaveBeenCalledWith("core_command", { request: { operation: "document_get", payload: { document_id: id } } });
+    expect(log).not.toHaveBeenCalled();
+    await expect(coreCommand("document_get", { document_id: id })).rejects.toMatchObject({ status: 404 });
+    for (const response of [{status: 404, body: {}}, {status: 403, body: missing.body}, {status: 500, body: missing.body}]) {
+      invoke.mockResolvedValueOnce(response);
+      await expect(api.readInitialScenePosition(id)).rejects.toMatchObject({ status: response.status });
+    }
+    expect(log).toHaveBeenCalledTimes(4);
+    expect(invoke).toHaveBeenCalledTimes(5);
+  } finally { log.mockRestore(); }
 });

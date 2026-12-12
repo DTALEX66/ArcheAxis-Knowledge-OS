@@ -13,11 +13,29 @@ import zipfile
 from datetime import date, datetime, time
 from email.parser import BytesParser
 from html.parser import HTMLParser
+from typing import NamedTuple
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 MAX_BYTES = 16 * 1024 * 1024
 MAX_LOCATIONS = 2000
 MAX_DEPTH = 64
+
+
+class _JsonNumber(NamedTuple):
+    value: int | float
+    lexeme: str
+
+
+def _json_locations(text):
+    parsed = json.loads(text, parse_int=lambda token: _JsonNumber(int(token), token),
+                        parse_float=lambda token: _JsonNumber(float(token), token))
+    locations = leaves(parsed)
+    for location in locations:
+        value = location["value"]
+        if isinstance(value, bool) or value is None:
+            location["source_lexeme"] = json.dumps(value)
+    return locations
 
 
 def leaves(value, path="", depth=0, seen=None):
@@ -36,6 +54,9 @@ def leaves(value, path="", depth=0, seen=None):
             if len(out) > MAX_LOCATIONS:
                 raise ValueError("structured input exceeds 2000 leaf locations")
         return out
+    number = value if isinstance(value, _JsonNumber) else None
+    if number is not None:
+        value = number.value
     if isinstance(value, float) and not math.isfinite(value):
         raise ValueError("non-finite structured values are not supported")
     if isinstance(value, (date, datetime, time)):
@@ -43,7 +64,10 @@ def leaves(value, path="", depth=0, seen=None):
                  "value_type": type(value).__name__}]
     if not isinstance(value, (str, int, float, bool, type(None))):
         raise ValueError("unsupported structured scalar type")
-    return [{"kind": "object_path", "path": path or "/", "value": value}]
+    row = {"kind": "object_path", "path": path or "/", "value": value}
+    if number is not None:
+        row["source_lexeme"] = number.lexeme
+    return [row]
 
 
 def xml(raw):
@@ -86,6 +110,69 @@ class BodyText(HTMLParser):
             self.parts.append(data.strip())
 
 
+def epub_xhtml(raw):
+    # XHTML permits the short HTML5 declaration; other XML inputs keep their rules.
+    prolog = re.match(
+        rb"(?:\xef\xbb\xbf)?(?:<\?xml\s+[^?]*\?>)?[\x20\t\r\n]*"
+        rb"(?P<doctype><!DOCTYPE[\x20\t\r\n]+html[\x20\t\r\n]*>)",
+        raw,
+    )
+    if prolog is None:
+        return xml(raw)[0]
+    start, end = prolog.span("doctype")
+    root, _ = xml(raw[:start] + raw[end:])
+    if root.tag != "{http://www.w3.org/1999/xhtml}html":
+        raise ValueError("HTML5 declaration requires an EPUB XHTML document")
+    return root
+
+
+def epub_reading_units(root):
+    units = []
+
+    def collect(text, paragraph):
+        if paragraph is not None:
+            paragraph.append(text or "")
+        elif text and text.strip():
+            units.append(text.strip())
+
+    def visit(node, paragraph=None):
+        name = node.tag.rsplit("}", 1)[-1]
+        if name in ("script", "style"):
+            return
+        starts_paragraph = paragraph is None and node.tag in ("p", "{http://www.w3.org/1999/xhtml}p")
+        if starts_paragraph:
+            paragraph = []
+        if name == "br" and paragraph is not None:
+            paragraph.append(" ")
+        collect(node.text, paragraph)
+        for child in node:
+            visit(child, paragraph)
+            collect(child.tail, paragraph)
+        if starts_paragraph:
+            collect(re.sub(r"[ \t\r\n]+", " ", "".join(paragraph)), None)
+
+    visit(root)
+    return units
+
+
+def epub_resource_path(base, href):
+    """Resolve a local EPUB URI to a ZIP member without opening a filesystem path."""
+    if not href or href.startswith(" ") or re.search(r"[\x00-\x1f\x7f]", href):
+        raise ValueError("invalid EPUB resource URI")
+    reference = urlsplit(href)
+    if reference.scheme or reference.netloc or reference.path.startswith("/"):
+        raise ValueError("EPUB resource URI must be archive-relative")
+    if re.search(r"%(?![0-9a-f]{2})|%2f", reference.path, re.IGNORECASE):
+        raise ValueError("invalid EPUB resource path escape")
+    path = unquote(reference.path, errors="strict")
+    if re.search(r"[\\:\x00-\x1f\x7f]", path) or path.endswith("/"):
+        raise ValueError("invalid EPUB resource path")
+    name = posixpath.normpath(posixpath.join(posixpath.dirname(base), path)) if path else base
+    if name in (".", "..") or name.startswith("../"):
+        raise ValueError("EPUB resource path leaves the archive")
+    return name
+
+
 def epub(raw):
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         infos = archive.infolist()
@@ -114,33 +201,45 @@ def epub(raw):
             item = manifest.get(key)
             if item is None:
                 raise ValueError("EPUB spine item missing")
-            href = item.get("href", "")
-            if ":" in href or href.startswith("/") or ".." in href.split("/"):
-                raise ValueError("EPUB external/traversal chapter is forbidden")
-            name = posixpath.join(posixpath.dirname(rootfile), href)
+            name = epub_resource_path(rootfile, item.get("href", ""))
             chapter_raw = archive.read(name)
-            xml(chapter_raw)
-            reader = BodyText()
-            reader.feed(chapter_raw.decode("utf-8"))
+            reading_units = epub_reading_units(epub_xhtml(chapter_raw))
             chapter_list.append({"chapter": index, "path": name,
-                        "title": reader.parts[0] if reader.parts else "",
+                        "title": reading_units[0] if reading_units else "",
                         "derived_from": "spine chapter first text; not a native navigation TOC"})
-            for paragraph, text in enumerate(reader.parts, 1):
+            for paragraph, text in enumerate(reading_units, 1):
                 parts.append(text)
                 locations.append({"kind": "epub_chapter_paragraph", "path": name,
                                   "chapter": index, "paragraph": paragraph, "value": text})
         if not parts:
             raise ValueError("EPUB has no readable spine text")
         toc = []
+        spine_text_paths = {row["path"] for row in locations}
         for item in manifest.values():
             if "nav" not in item.get("properties", "").split():
                 continue
-            href = item.get("href", "")
-            if ":" in href or ".." in href.split("/") or href.startswith("/"):
-                raise ValueError("unsafe EPUB navigation path")
-            nav, _ = xml(archive.read(posixpath.join(posixpath.dirname(rootfile), href)))
-            toc.extend({"href": node.attrib["href"], "title": "".join(node.itertext()).strip()}
-                       for node in nav.iter() if node.tag.rsplit("}", 1)[-1] == "a" and "href" in node.attrib)
+            nav_path = epub_resource_path(rootfile, item.get("href", ""))
+            nav = epub_xhtml(archive.read(nav_path))
+            xhtml = "{http://www.w3.org/1999/xhtml}"
+            role = "{http://www.idpf.org/2007/ops}type"
+            sections = nav.findall(f".//{xhtml}nav")
+            contents = [section for section in sections if "toc" in section.get(role, "").split()]
+            if len(sections) == 1 and not sections[0].get(role, "").strip():
+                # Older books can declare a navigation document with one untyped navigation list.
+                contents = sections
+            for section in contents:
+                for link in section.iter(f"{xhtml}a"):
+                    href = link.get("href")
+                    if href is None:
+                        continue
+                    row = {"href": href, "title": "".join(link.itertext()).strip()}
+                    try:
+                        target = epub_resource_path(nav_path, href)
+                    except ValueError:
+                        target = None
+                    if target in spine_text_paths:
+                        row["target_path"] = target
+                    toc.append(row)
         import hashlib
         assets = [{"path": x.filename, "bytes": x.file_size,
                    "sha256": hashlib.sha256(archive.read(x.filename)).hexdigest()} for x in infos
@@ -152,38 +251,92 @@ def epub(raw):
                 ("; no EPUB3 navigation TOC declared" if not toc else "")]
 
 
+def _mail_attachment(part):
+    return (part.get_content_maintype() == "message"
+            or part.get_content_disposition() == "attachment" or bool(part.get_filename()))
+
+
+def _mail_nodes(part):
+    yield part
+    if not _mail_attachment(part):
+        for child in part.iter_parts():
+            yield from _mail_nodes(child)
+
+
+def _mail_text(part):
+    payload = part.get_payload(decode=True) or b""
+    text = payload.decode(part.get_content_charset() or "utf-8", "strict")
+    if part.get_content_subtype() == "html":
+        reader = BodyText()
+        reader.feed(text)
+        text = "\n".join(reader.parts)
+    return text
+
+
+def _mail_body(part, visible):
+    if _mail_attachment(part):
+        return []
+    kind = part.get_content_type()
+    if kind in {"multipart/alternative", "multipart/related"}:
+        empty = []
+        decode_error = None
+        for preference in ("plain", "html"):
+            candidate = part.get_body((preference,))
+            if candidate is None or id(candidate) not in visible or _mail_attachment(candidate):
+                continue
+            try:
+                value = _mail_text(candidate)
+            except (UnicodeError, LookupError) as error:
+                decode_error = error
+                continue
+            if value.strip():
+                return [(candidate, value)]
+            if not empty:
+                empty = [(candidate, value)]
+        if decode_error is not None:
+            raise decode_error
+        return empty
+    if part.is_multipart():
+        return [entry for child in part.iter_parts() for entry in _mail_body(child, visible)]
+    if kind in {"text/plain", "text/html"}:
+        return [(part, _mail_text(part))]
+    return []
+
+
 def mail(raw):
     import hashlib
     message = BytesParser(policy=email.policy.default).parsebytes(raw)
     if message.defects:
         raise ValueError("malformed EML MIME structure")
     headers = {key: str(message.get(key, "")) for key in ("From", "To", "Subject", "Message-ID", "Date")}
-    parts, locations, attachments = [], [], []
-    for index, part in enumerate(message.walk()):
+    # Keep MIME walk numbers even when a subtree is omitted from the projection.
+    positions = {id(part): index for index, part in enumerate(message.walk())}
+    nodes = list(_mail_nodes(message))
+    parts = _mail_body(message, {id(part) for part in nodes})
+    locations = [{"kind": "mail_mime_part", "path": f"/parts/{positions[id(part)]}", "value": text}
+                 for part, text in parts]
+    attachments = []
+    for part in nodes:
+        if not _mail_attachment(part):
+            continue
+        item = {"part": positions[id(part)], "name": part.get_filename()}
         if part.is_multipart():
-            continue
-        payload = part.get_payload(decode=True) or b""
-        if part.get_filename() or part.get_content_disposition() == "attachment":
-            attachments.append({"part": index, "name": part.get_filename(), "bytes": len(payload),
-                                "sha256": hashlib.sha256(payload).hexdigest()})
-            continue
-        if part.get_content_type() in ("text/plain", "text/html"):
-            text = payload.decode(part.get_content_charset() or "utf-8", "strict")
-            if part.get_content_type() == "text/html":
-                reader = BodyText()
-                reader.feed(text)
-                text = "\n".join(reader.parts)
-            parts.append(text)
-            locations.append({"kind": "mail_mime_part", "path": f"/parts/{index}", "value": text})
-    body_text = "\n".join(parts)
-    inventoried = "attachments inventoried with byte hashes; independent extraction is not performed"
+            item.update(media_type=part.get_content_type(), state="retained_in_original")
+        else:
+            payload = part.get_payload(decode=True) or b""
+            item.update(bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        attachments.append(item)
+    body_text = "\n".join(text for _, text in parts)
+    attachment_notes = []
+    if any("sha256" in item for item in attachments):
+        attachment_notes.append("attachments inventoried with byte hashes; independent extraction is not performed")
+    if any(item.get("state") == "retained_in_original" for item in attachments):
+        attachment_notes.append("attached MIME containers are retained in the original; their content is not projected")
     if body_text.strip():
         losses = ["mail MIME body decoded; headers retained as facts; display formatting is not preserved"]
-        if attachments:
-            losses.append(inventoried)
         return body_text, {"format": "eml", "parsed": True, "headers": headers,
                            "has_readable_body": True, "text_body_parts": len(parts),
-                           "locations": locations, "attachments": attachments}, losses
+                           "locations": locations, "attachments": attachments}, losses + attachment_notes
     # The body carries no readable text: either no text part exists at all, or every text part
     # is empty. A mail can still be readable here - its headers are the file's own text, and mail
     # headers are a required output - so refusing would throw the headers away with the body.
@@ -201,11 +354,9 @@ def mail(raw):
     else:
         text = ""
         losses = [f"{absent} and no readable headers are present; the projection claims no text"]
-    if attachments:
-        losses.append(inventoried)
     return text, {"format": "eml", "parsed": True, "headers": headers,
                   "has_readable_body": False, "text_body_parts": len(parts),
-                  "locations": locations, "attachments": attachments}, losses
+                  "locations": locations, "attachments": attachments}, losses + attachment_notes
 
 
 ATTACHMENT_JOB_CAP = 50
@@ -269,7 +420,7 @@ def mail_attachments(raw, member_dir):
 
     The worker holds no database handle, so it writes bytes and reports them; the Core verifies
     each digest and size, imports each attachment as its own source and queues the route the
-    attachment's own name selects. A part with no filename is a body part, not an attachment.
+    attachment's own name selects. Encapsulated parts stay within the original.
     Anything over the count or byte budget is reported as a problem instead of being dropped.
     """
     import hashlib
@@ -288,12 +439,10 @@ def mail_attachments(raw, member_dir):
     attempts = 0
     seen = 0
     transfer = None
-    for part in message.walk():
-        if part.is_multipart():
+    for part in _mail_nodes(message):
+        if not _mail_attachment(part) or part.is_multipart():
             continue
         filename = part.get_filename()
-        if not filename and part.get_content_disposition() != "attachment":
-            continue
         seen += 1
         if attempts >= ATTACHMENT_JOB_CAP:
             if len(extracted) == attempts and seen == ATTACHMENT_JOB_CAP + 1:
@@ -397,6 +546,76 @@ def _odf_repeat(element, namespace, attribute):
     return min(value, ODF_REPEAT_CAP), value > ODF_REPEAT_CAP
 
 
+ODS_MAX_COORDINATE = 2**53 - 1  # Coordinates must survive JSON consumers exactly.
+ODS_ROW_CONTAINERS = {_odf("table", name) for name in ("table-header-rows", "table-rows", "table-row-group")}
+ODS_VALUE_ATTRIBUTES = {"boolean": "boolean-value", "date": "date-value",
+                        "time": "time-value", "string": "string-value"}
+
+
+def _ods_count(node, attribute):
+    count = int(node.get(_odf("table", attribute), "1"))
+    if not 1 <= count <= ODS_MAX_COORDINATE:
+        raise ValueError(f"invalid ODS {attribute}")
+    return count
+
+
+def _ods_rows(table):
+    for child in table:
+        if child.tag == _odf("table", "table-row"):
+            yield child
+        elif child.tag in ODS_ROW_CONTAINERS:
+            yield from _ods_rows(child)
+
+
+def _ods_cells(root):
+    """Keep ODF row and column runs without expanding the spreadsheet grid."""
+    spreadsheet = root.find(f"{_odf('office', 'body')}/{_odf('office', 'spreadsheet')}")
+    if spreadsheet is None:
+        raise ValueError("ODS spreadsheet body missing")
+    blocks, locations = [], []
+    normal = _odf("table", "table-cell")
+    covered = _odf("table", "covered-table-cell")
+    for index, table in enumerate(spreadsheet.findall(_odf("table", "table")), 1):
+        sheet = table.get(_odf("table", "name")) or f"sheet-{index}"
+        next_row = 1
+        for node in _ods_rows(table):
+            row = next_row
+            row_repeat = _ods_count(node, "number-rows-repeated")
+            next_row += row_repeat
+            next_column = 1
+            for cell in node:
+                if cell.tag not in {normal, covered}:
+                    continue
+                column = next_column
+                repeat = _ods_count(cell, "number-columns-repeated")
+                next_column += repeat
+                if max(next_row, next_column) - 1 > ODS_MAX_COORDINATE:
+                    raise ValueError("ODS grid coordinate exceeds the exact integer range")
+                if cell.tag == covered:
+                    continue
+                label = _odf_text(cell)
+                value_type = cell.get(_odf("office", "value-type")) or "text"
+                native = cell.get(_odf("office", ODS_VALUE_ATTRIBUTES.get(value_type, "value")))
+                value = native if native not in (None, "") else label
+                if not value:
+                    continue
+                if len(locations) >= MAX_LOCATIONS:
+                    return blocks, locations, True
+                position = f"r{row}c{column}"
+                location = {"kind": "odf_table_cell", "sheet": sheet, "row": row, "column": column,
+                            "row_repeat": row_repeat, "span": repeat, "value_type": value_type,
+                            "value": value, "path": f"{sheet}/{position}",
+                            "merge_columns": _ods_count(cell, "number-columns-spanned"),
+                            "merge_rows": _ods_count(cell, "number-rows-spanned")}
+                line = f"{sheet}!{position.upper()}: {value}"
+                if label and label != value:
+                    location["display"] = label
+                    line += f" ({label})"
+                locations.append(location)
+                blocks.append(line)
+    return blocks, locations, False
+
+
 def odf(raw, media):
     """Read an ODF package's own content.xml: headings, paragraphs, cells and pages."""
     name = ODF_MEDIA[media]
@@ -417,6 +636,20 @@ def odf(raw, media):
                 if node.text and node.text.strip():
                     title = node.text.strip()
                     break
+        if name == "ods":
+            blocks, locations, capped = _ods_cells(root)
+            if not blocks:
+                raise ValueError("ODF carries no readable text")
+            losses = [
+                "ODS repeated rows and columns are recorded as sparse ranges; covered merge positions "
+                "are not projected as separate values",
+                "ODS body read from content.xml; cached values are used and formulas are not executed",
+            ]
+            if capped:
+                losses.append(f"ODS cell locations capped at {MAX_LOCATIONS}")
+            return "\n".join(blocks), {"format": name, "parsed": True, "title": title,
+                    "location_model": "ods sparse grid from content.xml; anchors refer to projected lines",
+                    "locations": locations, "locations_capped": capped}, losses
         body = [element for element in root.iter()
                 if element.tag in {_odf("text", "h"), _odf("text", "p"), _odf("table", "table"),
                                    _odf("table", "table-row"), _odf("table", "table-cell"),
@@ -432,6 +665,7 @@ def odf(raw, media):
         tag = element.tag
         if tag == _odf("table", "table"):
             sheet = element.get(_odf("table", "name")) or f"sheet-{len(locations) + 1}"
+            row = 0
             column = 0
         elif tag == _odf("table", "table-row"):
             repeat, hit_cap = _odf_repeat(element, "table", "number-rows-repeated")
@@ -498,6 +732,9 @@ def rtf(raw):
     except ImportError as exc:
         raise RuntimeError("rtf engine missing (striprtf not installed)") from exc
     text = (rtf_to_text(raw.decode("utf-8", "replace")) or "").strip()
+    # striprtf emits the UTF-16 units of each RTF Unicode escape separately.
+    # Combine valid surrogate pairs before the worker writes UTF-8 artifacts.
+    text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le")
     if not text:
         raise ValueError("RTF carries no readable text")
     paragraphs = [item.strip() for item in text.split("\n\n") if item.strip()]
@@ -557,11 +794,240 @@ def python_source(raw):
         "not interpreted, and anchors stay line based"]
 
 
+def _siyuan_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate SiYuan JSON field")
+        result[key] = value
+    return result
+
+
+def _reject_siyuan_constant(_value):
+    raise ValueError("non-finite SiYuan JSON value")
+
+
+class _SiYuanMediaSources(HTMLParser):
+    def __init__(self, tag):
+        super().__init__()
+        self.tag = tag
+        self.depth = 0
+        self.sources = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == self.tag:
+            self.depth += 1
+        elif tag != "source" or not self.depth:
+            return
+        self.sources.extend(value for name, value in attrs if name == "src" and value is not None)
+
+    def handle_endtag(self, tag):
+        if tag == self.tag and self.depth:
+            self.depth -= 1
+
+
+def siyuan(raw):
+    """Project one Spec 2 or 3 document without resolving assets."""
+    try:
+        root = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_siyuan_object,
+                          parse_constant=_reject_siyuan_constant)
+    except RecursionError as error:
+        raise ValueError("SiYuan JSON depth exceeds the reader budget") from error
+    if not isinstance(root, dict) or root.get("Type") != "NodeDocument" or root.get("Spec") not in ("2", "3"):
+        raise ValueError("expected a SiYuan Spec 2 or 3 NodeDocument")
+    spec = root["Spec"]
+    properties = root.get("Properties")
+    if not isinstance(properties, dict) or not isinstance(properties.get("title"), str):
+        raise ValueError("SiYuan document title is missing")
+
+    id_pattern = re.compile(r"[0-9]{14}-[a-z0-9]{7}")
+    kind_pattern = re.compile(r"Node[A-Za-z0-9]{1,63}")
+    block_kinds = {
+        "NodeDocument", "NodeParagraph", "NodeHeading", "NodeThematicBreak", "NodeHTMLBlock",
+        "NodeCodeBlock", "NodeMathBlock", "NodeTable", "NodeBlockQueryEmbed", "NodeAttributeView",
+        "NodeIFrame", "NodeVideo", "NodeAudio", "NodeWidget", "NodeCustomBlock",
+        "NodeList", "NodeListItem", "NodeBlockquote", "NodeCallout", "NodeSuperBlock", "NodeTabs", "NodeTabItem",
+    }
+    inline_kinds = {
+        "NodeText", "NodeTextMark", "NodeImage", "NodeKramdownSpanIAL", "NodeSoftBreak", "NodeBr",
+        "NodeBackslash", "NodeBackslashContent", "NodeHeadingC8hMarker", "NodeBlockquoteMarker",
+        "NodeTaskListItemMarker", "NodeBang", "NodeOpenBracket", "NodeCloseBracket", "NodeOpenParen",
+        "NodeCloseParen", "NodeLinkText", "NodeLinkDest", "NodeLinkSpace", "NodeLinkTitle",
+        "NodeCodeBlockCode", "NodeCodeBlockFenceOpenMarker", "NodeCodeBlockFenceInfoMarker",
+        "NodeCodeBlockFenceCloseMarker", "NodeMathBlockContent", "NodeMathBlockOpenMarker",
+        "NodeMathBlockCloseMarker", "NodeSuperBlockOpenMarker", "NodeSuperBlockLayoutMarker",
+        "NodeSuperBlockCloseMarker", "NodeOpenBrace", "NodeCloseBrace", "NodeBlockQueryEmbedScript",
+        "NodeTableHead", "NodeTableRow", "NodeTableCell",
+    }
+    blocks = {}
+    parts = {}
+    references = []
+    attachments = []
+    memos = []
+    omitted_types = set()
+    omitted_subtrees = 0
+    ignored_mark_fields = 0
+    total_nodes = 0
+    text_fields = {"NodeText": "Data", "NodeTextMark": "TextMarkTextContent",
+                   "NodeLinkText": "Data", "NodeCodeBlockCode": "Data", "NodeMathBlockContent": "Data",
+                   "NodeBackslashContent": "Data", "NodeTabItem": "TabItemTitle", "NodeCallout": "CalloutTitle"}
+    link_fields = {"NodeTextMark": "TextMarkAHref", "NodeLinkDest": "Data"}
+    media_tags = {"NodeAudio": "audio", "NodeVideo": "video"}
+    table_children = {
+        "NodeTable": ({"NodeTableHead", "NodeTableRow"}, "\n"),
+        "NodeTableHead": ({"NodeTableRow"}, "\n"),
+        "NodeTableRow": ({"NodeTableCell"}, "\t"),
+    }
+    mark_fields = {"block-ref": "TextMarkBlockRefID", "a": "TextMarkAHref",
+                   "inline-math": "TextMarkInlineMathContent", "inline-memo": "TextMarkInlineMemoContent"}
+
+    def record_attachment(owner, href):
+        if not isinstance(href, str) or not href.startswith("assets/"):
+            return
+        decoded = unquote(href)
+        unsafe = ("\\" in decoded or ":" in decoded or any(ord(c) < 32 for c in decoded)
+                  or any(part in {"", ".", ".."} for part in decoded.split("/")))
+        attachments.append({"source_block_id": owner, "relative_path": href,
+                            "resolution": "invalid_path" if unsafe else "unbound"})
+
+    def visit(node, owner, parent_kind, depth):
+        nonlocal total_nodes, omitted_subtrees, ignored_mark_fields
+        total_nodes += 1
+        if depth > MAX_DEPTH or total_nodes > 10000:
+            raise ValueError("SiYuan node/depth budget exceeded")
+        if not isinstance(node, dict) or not isinstance(node.get("Type"), str):
+            raise ValueError("invalid SiYuan node")
+        kind = node["Type"]
+        if not kind_pattern.fullmatch(kind) or (kind == "NodeDocument" and depth != 0):
+            raise ValueError("invalid SiYuan node type")
+        children = node.get("Children", [])
+        if not isinstance(children, list):
+            raise ValueError("invalid SiYuan children")
+        if kind in {"NodeTabs", "NodeTabItem"} and spec != "3":
+            raise ValueError("SiYuan tabs require Spec 3")
+        if (parent_kind == "NodeTabs") != (kind == "NodeTabItem") or (kind in {"NodeTabs", "NodeTabItem"} and not children):
+            raise ValueError("invalid SiYuan tabs hierarchy")
+        if kind not in block_kinds and kind not in inline_kinds:
+            if len(omitted_types) < 32:
+                omitted_types.add(kind)
+            omitted_subtrees += 1
+            return
+        if kind in block_kinds:
+            node_id = node.get("ID")
+            if not isinstance(node_id, str) or not id_pattern.fullmatch(node_id) or node_id in blocks:
+                raise ValueError("invalid or duplicate SiYuan block ID")
+            if len(blocks) >= MAX_LOCATIONS:
+                raise ValueError("SiYuan block budget exceeded")
+            props = node.get("Properties", {})
+            if not isinstance(props, dict) or props.get("id", node_id) != node_id:
+                raise ValueError("SiYuan block property ID differs from its node ID")
+            block = {"id": node_id, "parent_id": owner, "node_type": kind}
+            if kind == "NodeHeading":
+                level = node.get("HeadingLevel")
+                if type(level) is not int or not 1 <= level <= 6:
+                    raise ValueError("invalid SiYuan heading level")
+                block["heading_level"] = level
+            blocks[node_id] = block
+            parts[node_id] = []
+            owner = node_id
+
+        marks = ()
+        if kind == "NodeTextMark":
+            mark = node.get("TextMarkType", "")
+            if not isinstance(mark, str):
+                raise ValueError("invalid SiYuan text mark")
+            marks = mark.split()
+            ignored_mark_fields += sum(field in node and name not in marks for name, field in mark_fields.items())
+
+        if kind in text_fields:
+            field = mark_fields["inline-math"] if "inline-math" in marks else text_fields[kind]
+            value = node.get(field, "")
+            if not isinstance(value, str):
+                raise ValueError("invalid SiYuan text node")
+            parts[owner].append(value)
+        elif kind in {"NodeSoftBreak", "NodeBr"}:
+            parts[owner].append("\n")
+
+        if "block-ref" in marks:
+            target = node.get(mark_fields["block-ref"])
+            if not isinstance(target, str) or not id_pattern.fullmatch(target):
+                raise ValueError("invalid SiYuan block reference")
+            references.append({"source_block_id": owner, "target_block_id": target})
+        if "inline-memo" in marks:
+            memo = node.get(mark_fields["inline-memo"])
+            if not isinstance(memo, str):
+                raise ValueError("invalid SiYuan inline memo")
+            memos.append({"source_block_id": owner, "content": memo})
+        href = node.get(link_fields[kind]) if kind == "NodeLinkDest" or "a" in marks else None
+        record_attachment(owner, href)
+        if kind in media_tags:
+            markup = node.get("Data", "")
+            if not isinstance(markup, str):
+                raise ValueError("invalid SiYuan media markup")
+            parser = _SiYuanMediaSources(media_tags[kind])
+            parser.feed(markup)
+            parser.close()
+            for href in parser.sources:
+                record_attachment(owner, href)
+
+        if kind == "NodeTableCell" and parent_kind != "NodeTableRow":
+            raise ValueError("invalid SiYuan table cell parent")
+        cell_start = len(parts[owner]) if kind == "NodeTableCell" else None
+        table_rule = table_children.get(kind)
+        for index, child in enumerate(children):
+            if table_rule is not None:
+                allowed, separator = table_rule
+                child_kind = child.get("Type") if isinstance(child, dict) else None
+                if not isinstance(child_kind, str) or child_kind not in allowed:
+                    raise ValueError("invalid SiYuan table hierarchy")
+                if index:
+                    parts[owner].append(separator)
+            visit(child, owner, kind, depth + 1)
+        if cell_start is not None:
+            cell = "".join(parts[owner][cell_start:])
+            escaped = cell.replace("\\", "\\\\").replace("\t", r"\t").replace("\r", r"\r").replace("\n", r"\n")
+            parts[owner][cell_start:] = [escaped]
+
+    visit(root, None, None, 0)
+    root_id = root["ID"]
+    parts[root_id].insert(0, properties["title"])
+    document = []
+    offset = 0
+    for block_id, block in blocks.items():
+        content = "".join(parts[block_id])
+        if not content.strip() and (block["node_type"] != "NodeTable" or not content):
+            continue
+        block.update(char_start=offset, char_end=offset + len(content))
+        document.append(content)
+        offset += len(content) + 1
+    for ref in references:
+        ref["resolution"] = "present_in_document" if ref["target_block_id"] in blocks else "unbound"
+    losses = [
+        "Read-only projection of one SiYuan document; rich formatting, visual layout and dynamic content are not rendered",
+        "Block references are recorded without creating links; targets outside this file are unbound",
+        "Only local assets/ paths are recorded, without opening or importing assets",
+    ]
+    if any(block["node_type"] == "NodeTabs" for block in blocks.values()):
+        losses.append("Tab titles and bodies are linearized in source order; tab selection and task settings are not applied")
+    if any(block["node_type"] == "NodeTable" for block in blocks.values()):
+        losses.append("Tables use tab-separated cells and newline-separated rows; embedded tabs, breaks and backslashes are escaped")
+    if omitted_subtrees:
+        losses.append(f"Omitted {omitted_subtrees} SiYuan subtrees with unsupported types from the projection; original bytes retain them")
+    if ignored_mark_fields:
+        losses.append(f"Omitted {ignored_mark_fields} fields without the corresponding declared SiYuan text mark; original bytes retain them")
+    return "\n".join(document), {
+        "format": "siyuan", "parsed": True, "spec": spec, "document_id": root_id,
+        "blocks": list(blocks.values()), "block_references": references, "attachment_paths": attachments,
+        "inline_memos": memos, "ignored_text_mark_field_count": ignored_mark_fields,
+        "omitted_subtrees": omitted_subtrees, "omitted_type_examples": sorted(omitted_types),
+    }, losses
+
+
 def parse(raw, media):
     if media not in {"application/epub+zip", "message/rfc822", "text/csv",
                      "text/tab-separated-values", "application/x-ndjson", "application/yaml",
                      "text/x-yaml", "application/toml", "application/json", "application/xml", "text/xml",
-                     "text/x-python", *ODF_MEDIA, "application/rtf"}:
+                     "text/x-python", *ODF_MEDIA, "application/rtf", "application/x-siyuan"}:
         return None
     if len(raw) > MAX_BYTES:
         raise ValueError("light format input exceeds byte budget")
@@ -575,6 +1041,8 @@ def parse(raw, media):
         return rtf(raw)
     if media == "text/x-python":
         return python_source(raw)
+    if media == "application/x-siyuan":
+        return siyuan(raw)
     text = raw.decode("utf-8-sig", "strict")
     if media in ("text/csv", "text/tab-separated-values"):
         rows = list(csv.reader(io.StringIO(text), delimiter="\t" if media.endswith("values") else ","))
@@ -595,8 +1063,8 @@ def parse(raw, media):
         lines = [line for line in text.splitlines() if line.strip()]
         if len(lines) > MAX_LOCATIONS:
             raise ValueError("JSONL record budget exceeded")
-        values = [json.loads(line) for line in lines]
-        locations = [{**loc, "record": index} for index, value in enumerate(values, 1) for loc in leaves(value)]
+        locations = [{**loc, "record": index} for index, line in enumerate(lines, 1)
+                     for loc in _json_locations(line)]
         name = "jsonl"
     elif media in ("application/yaml", "text/x-yaml"):
         import yaml
@@ -606,7 +1074,7 @@ def parse(raw, media):
         locations = leaves(tomllib.loads(text))
         name = "toml"
     elif media == "application/json":
-        locations = leaves(json.loads(text))
+        locations = _json_locations(text)
         name = "json"
     elif media in ("application/xml", "text/xml"):
         _, locations = xml(raw)

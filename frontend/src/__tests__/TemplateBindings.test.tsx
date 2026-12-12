@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { DocumentEditor } from "../components/DocumentEditor";
 import { TemplateLauncher, TemplateWorkspace } from "../templates/TemplateWorkspace";
@@ -27,6 +27,44 @@ function normalize(value:DocumentDto):DocumentDto {
   return {...value,editor_json:editor,content_sha256:"a".repeat(64),blocks:editor.content.map((node,index)=>({block_id:String(node.attrs!.block_id),kind:node.type,ordinal:index,node_json:node,text_projection:"fixture",codec_status:"known"}))};
 }
 describe("SIMULATED host binding; Core persistence is separately integrated",()=>{
+  it("chooses a loaded learning queue title and reopens its saved T3 item", async () => {
+    const template = doc("existing-practice");
+    template.title = "已保存实践模板";
+    const editor = template.editor_json as {attrs: Record<string, unknown>};
+    editor.attrs.archeaxis_template = {...metadata, template_id: "T3", learning_item_key: "legacy_opaque_key"};
+    stored = [template];
+    const original = api.call.getMockImplementation()!;
+    const itemKey = "learning_source_fixed_item";
+    const itemTitle = "按官方资料练习证据位置";
+    api.call.mockImplementation(async (operation: string, payload: Record<string, unknown> = {}) => {
+      if (operation === "capabilities_list") return {capabilities: []};
+      if (operation === "learning_items") return {items: [{item_key: itemKey, display_title: itemTitle, next_review: null}], count: 1};
+      if (operation === "learning_state") return {item_key: payload.item_key, learner: {}, machine: {}};
+      if (operation === "learning_history") return {events: []};
+      return original(operation, payload);
+    });
+    const view = render(<TemplateWorkspace onOpen={vi.fn()}/>);
+    fireEvent.click(await screen.findByRole("button", {name: "已保存实践模板 · v1"}));
+    const item = await screen.findByRole("option", {name: itemTitle});
+    const chooser = screen.getByRole("combobox", {name: "从学习队列选择"});
+    expect(chooser).toHaveValue("legacy_opaque_key");
+    fireEvent.click(screen.getByText("手动输入学习项编号"));
+    expect(screen.getByLabelText("关联学习项")).toHaveValue("legacy_opaque_key");
+    fireEvent.change(chooser, {target: {value: (item as HTMLOptionElement).value}});
+    fireEvent.click(screen.getByRole("button", {name: "保存模板属性与关系"}));
+    await screen.findByText(/模板对象与属性已保存并完整读回/);
+    expect(binding(stored[0])?.learning_item_key).toBe(itemKey);
+    expect(stored[0].version).toBe(2);
+    view.unmount();
+    api.call.mockClear();
+    render(<TemplateWorkspace onOpen={vi.fn()}/>);
+    fireEvent.click(await screen.findByRole("button", {name: "已保存实践模板 · v2"}));
+    await screen.findByRole("option", {name: itemTitle});
+    expect(screen.getByRole("combobox", {name: "从学习队列选择"})).toHaveValue(itemKey);
+    await waitFor(() => expect(api.call).toHaveBeenCalledWith("learning_history", {item_key: itemKey}));
+    expect(api.call).not.toHaveBeenCalledWith("document_draft", expect.anything());
+  });
+
   it("keeps long reference IDs in discoverable diagnostics while empty titles and block labels remain readable",async()=>{
     resetDiagnostics();const id="document_"+"x".repeat(60)+"_tail12",block="block_"+"b".repeat(60)+"_tail34";
     const target=doc(id);target.title=" ";target.blocks[0].block_id=block;
@@ -85,15 +123,16 @@ describe("SIMULATED host binding; Core persistence is separately integrated",()=
     expect((invalid.editor_json as {attrs:{archeaxis_template:{references:unknown[]}}}).attrs.archeaxis_template.references).toEqual([null]);
   });
   it("declining to discard dirty template properties keeps the launcher open",async()=>{
-    const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
     const view=render(<TemplateLauncher onOpen={vi.fn()}/>);
     const details=view.container.querySelector("details")!;
     details.open=true;fireEvent(details,new Event("toggle"));
     fireEvent.click(await screen.findByRole("button",{name:"target · v1"}));
     fireEvent.change(screen.getByLabelText("status"),{target:{value:"draft"}});
     details.open=false;fireEvent(details,new Event("toggle"));
-    expect(confirm).toHaveBeenCalled();expect(details.open).toBe(true);
-    expect(screen.getByLabelText("status")).toHaveValue("draft");confirm.mockRestore();
+    expect(details.open).toBe(true);
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"继续编辑"}));
+    await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByLabelText("status")).toHaveValue("draft");
   });
   it("a collapsed launcher renders no workspace and no live region of its own",async()=>{
     // The library page already owns one outcome region, so an always-mounted workspace would put a

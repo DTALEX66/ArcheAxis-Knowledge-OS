@@ -20,7 +20,9 @@ it("accepts the distinct Canvas envelope without inventing a Markdown projection
     {path:"document.canvas",media_type:"application/json",content:'{"nodes":[],"edges":[]}'},
     {path:"manifest.json",media_type:"application/json",content:'{}'}]};
   expect(assertCoreDto("DocumentExportDto",canvas)).toEqual(canvas);
-  for(const change of [{source_revision:null},{files:[canvas.files[0]]},{files:[{...canvas.files[0],path:"document.md"},canvas.files[1]]},
+  const authoredCanvas={...canvas,source_revision:null};
+  expect(assertCoreDto("DocumentExportDto",authoredCanvas)).toEqual(authoredCanvas);
+  for(const change of [{source_revision:"not-a-source-digest"},{files:[canvas.files[0]]},{files:[{...canvas.files[0],path:"document.md"},canvas.files[1]]},
     {files:[{...canvas.files[0],media_type:"text/html"},canvas.files[1]]}]){
     expect(()=>assertCoreDto("DocumentExportDto",{...canvas,...change})).toThrow("CORE_DTO_INVALID");
   }

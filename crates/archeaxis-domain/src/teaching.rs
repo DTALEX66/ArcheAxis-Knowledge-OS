@@ -521,6 +521,18 @@ pub fn put(conn: &mut Connection, record: &TeachingRecord) -> Result<WriteReceip
     }
     parent_shape(record, parent.as_ref().map(|r| &r.record))?;
     references(&tx, record, parent.as_ref().map(|r| &r.record))?;
+    crate::openmaic_pbl::validate_teaching_requirement(&tx, record).map_err(
+        |error| match error {
+            crate::document::Error::Invalid(reason) => invalid(reason),
+            crate::document::Error::NotFound => {
+                TeachingError::NotFound("fixed PBL practice document".into())
+            }
+            crate::document::Error::Conflict(_) => {
+                TeachingError::Conflict("fixed PBL practice document".into())
+            }
+            crate::document::Error::Sql(error) => TeachingError::Storage(error),
+        },
+    )?;
     insert(&tx, record)?;
     let item = get(&tx, &record.record_id)?.ok_or_else(|| invalid("insert readback"))?;
     tx.commit()?;

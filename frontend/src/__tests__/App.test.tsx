@@ -8,7 +8,7 @@ import { canNavigateToCapability, EFFECTIVE_NAVIGATION_ENTRIES, CAPABILITY_NAVIG
 import type { SpaceId } from "../spaces/spaces";
 
 // AXW-UI-804: App shell — product routes, default space, landmarks.
-// Stitch menu and Dock delegate to the existing guarded page routes.
+// The Fusion rail delegates to the existing guarded page routes.
 describe("App shell", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -17,44 +17,26 @@ describe("App shell", () => {
     vi.unstubAllGlobals();
     localStorage.removeItem("aaos:workspace-presentation:v1");
   });
-  it("keeps the Stitch inspector outside the reader and switches the narrow auxiliary slot without replacing the main view", async () => {
-    vi.stubGlobal("innerWidth", 1440); vi.stubGlobal("innerHeight", 1000);
+  it("switches the two auxiliary panels in place and returns focus when they close", async () => {
     const user = userEvent.setup();
     render(<App/>);
     const main = screen.getByRole("main");
     expect(screen.queryByRole("complementary", { name: "相关资料" })).not.toBeInTheDocument();
-    expect(document.querySelector(".app-body .inspector")).toBeNull();
-    const toggle = within(screen.getByRole("navigation", { name: "工作空间快捷导航" })).getByRole("button", { name: "小栖" });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const companion = screen.getByRole("complementary", { name: "小栖 · 陪伴会话" });
-    screen.getByRole("button", { name: "小栖 · 陪伴会话，移动小栖窗口" }).focus();
+    const toggle = () => screen.getByRole("button", { name: /^(打开|收起)伴学$/ });
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle());
+    const companion = screen.getByRole("complementary", { name: "伴学会话" });
+    expect(companion).toHaveFocus();
     await user.keyboard("{Control>}{Alt>}i{/Alt}{/Control}");
     const inspector = screen.getByRole("complementary", { name: "相关资料" });
-    expect(inspector.closest(".console-window")).toBeNull();
+    expect(inspector.closest(".fusion-desk")).toBe(main.closest(".fusion-desk"));
     expect(companion).toHaveAttribute("hidden");
     expect(screen.getByRole("button", { name: "关闭相关资料" })).toHaveFocus();
-    act(() => { vi.stubGlobal("innerWidth", 640); vi.stubGlobal("innerHeight", 480); window.dispatchEvent(new Event("resize")); });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await user.click(toggle);
-    expect(screen.queryByRole("complementary", { name: "相关资料" })).not.toBeInTheDocument();
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "显示相关资料" })).toHaveFocus();
+    await user.click(toggle());
+    expect(screen.getByRole("complementary", { name: "伴学会话" })).toBe(companion);
     expect(screen.getByRole("main")).toBe(main);
-    expect(screen.getByRole("complementary", { name: "小栖 · 陪伴会话" })).toHaveFocus();
-    expect(screen.getByRole("complementary", { name: "小栖 · 陪伴会话" })).toBe(companion);
-    for (let attempt = 0; attempt < 2; attempt++) {
-      await user.keyboard("{Control>}{Alt>}i{/Alt}{/Control}");
-      expect(screen.getByRole("button", { name: "关闭相关资料" })).toHaveFocus();
-      await user.click(toggle);
-      expect(screen.getByRole("complementary", { name: "小栖 · 陪伴会话" })).toHaveFocus();
-      expect(screen.getByRole("main")).toBe(main);
-    }
-    act(() => { vi.stubGlobal("innerWidth", 1440); vi.stubGlobal("innerHeight", 1000); window.dispatchEvent(new Event("resize")); });
-    screen.getByRole("button", { name: "小栖 · 陪伴会话，移动小栖窗口" }).focus();
-    await user.keyboard("{Control>}{Alt>}i{/Alt}{/Control}");
-    act(() => { vi.stubGlobal("innerWidth", 640); vi.stubGlobal("innerHeight", 480); window.dispatchEvent(new Event("resize")); });
-    expect(screen.getByRole("button", { name: "关闭相关资料" })).toHaveFocus();
-    act(() => { vi.stubGlobal("innerWidth", 1440); vi.stubGlobal("innerHeight", 1000); window.dispatchEvent(new Event("resize")); });
-    expect(screen.getByRole("button", { name: "关闭相关资料" })).toHaveFocus();
   });
   it.each([
     ["workspace","今日工作台"], ["library","资料库"], ["intake","资料库"],
@@ -172,7 +154,7 @@ describe("App shell", () => {
     render(<App />);
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(
-      screen.getByRole("navigation", { name: "应用菜单" }),
+      screen.getByRole("navigation", { name: "工作区入口" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("main", { name: "当前空间内容" }),
@@ -181,10 +163,10 @@ describe("App shell", () => {
     expect(webMode).toHaveAttribute("data-state", "web");
   });
 
-  it("starts on the workspace space with aria-current on its Dock button", () => {
+  it("starts on the workspace space with aria-current on its rail button", () => {
     render(<App />);
     const main = screen.getByRole("main");
-    const rail = screen.getByRole("navigation", { name: "工作空间快捷导航" });
+    const rail = screen.getByRole("navigation", { name: "工作区入口" });
     expect(
       within(main).getByRole("heading", { name: /工作台/, level: 1 }),
     ).toBeInTheDocument();
@@ -243,18 +225,18 @@ describe("App shell", () => {
     emit("evaluation-form",false);expect(blocked()).toBe(false);
   });
 
-  it("opens the reader from the global menu and marks the Knowledge Dock destination active", async () => {
+  it("opens the reader from all pages and marks the Knowledge rail entry active", async () => {
     const user = userEvent.setup();
     render(<App />);
     const main = screen.getByRole("main");
-    const dock = screen.getByRole("navigation", { name: "工作空间快捷导航" });
+    const dock = screen.getByRole("navigation", { name: "工作区入口" });
     expect(within(dock).getByRole("button", { name: "工作台" })).toHaveAttribute("aria-current", "page");
-    const menu = screen.getByRole("navigation", { name: "应用菜单" });
-    const summary = within(menu).getByText("知识", { selector: "summary" });
-    await user.click(summary);
-    await user.click(within(summary.parentElement!).getByRole("button", { name: "阅读与编辑" }));
+    await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
+    const menu = screen.getByRole("dialog", { name: "产品导航" });
+    await user.click(within(menu).getByText("所有页面", { selector: "summary" }));
+    await user.click(within(menu).getByRole("button", { name: "阅读与编辑" }));
     expect(within(main).getByRole("heading", { name: "阅读与编辑", level: 1 })).toBeInTheDocument();
-    expect(within(dock).getByRole("button", { name: "知识" })).toHaveAttribute("aria-current", "page");
+    expect(within(dock).getByRole("button", { name: "资料与知识" })).toHaveAttribute("aria-current", "page");
     expect(within(dock).getByRole("button", { name: "工作台" })).not.toHaveAttribute("aria-current");
   });
   it("moves from the Recovery Shell into the workspace when background startup becomes ready", async () => {
@@ -283,7 +265,7 @@ describe("App shell", () => {
 
     render(<App />);
     expect(await screen.findByRole("main", { name: "恢复工作台" })).toBeInTheDocument();
-    expect(await screen.findByRole("navigation", { name: "应用菜单" })).toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "工作区入口" })).toBeInTheDocument();
   });
 
   it("leaves boot polling after the bounded desktop-core startup deadline", async () => {
@@ -336,7 +318,7 @@ describe("App shell", () => {
       await screen.findByRole("main", { name: "恢复工作台" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("navigation", { name: "应用菜单" }),
+      screen.queryByRole("navigation", { name: "工作区入口" }),
     ).not.toBeInTheDocument();
   });
 
@@ -365,7 +347,7 @@ describe("App shell", () => {
     expect(screen.getByRole("button", { name: "恢复备份" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "重试启动" })).toBeEnabled();
     expect(screen.getByText("宿主报告本地核心可用；工作区尚未重新验证。")).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "应用菜单" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "工作区入口" })).not.toBeInTheDocument();
   });
 
   it("keeps the Recovery Shell when a ready desktop fails the authenticated handshake", async () => {
@@ -389,7 +371,7 @@ describe("App shell", () => {
     render(<App />);
 
     expect(await screen.findByRole("main", { name: "恢复工作台" })).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "应用菜单" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "工作区入口" })).not.toBeInTheDocument();
     expect(invoke).toHaveBeenNthCalledWith(1, "recovery_status");
     expect(invoke).toHaveBeenNthCalledWith(2, "core_command", { request: { operation: "system_version", payload: {} } });
     expect(invoke).toHaveBeenNthCalledWith(3, "recovery_status");
@@ -425,7 +407,7 @@ describe("App shell", () => {
     render(<App />);
 
     expect(await screen.findByText("应用与本地服务暂时不能配合运行，请检查版本。")).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "应用菜单" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "工作区入口" })).not.toBeInTheDocument();
   });
 
   it("never renders a control-split raw credential from desktop recovery status", async () => {

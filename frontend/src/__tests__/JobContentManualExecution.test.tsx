@@ -75,6 +75,14 @@ describe("SIMULATED manual finite execution boundaries",()=>{
  it("UNKNOWN reconciles without resending execution",async()=>{
   fixture({lost:true});render(view());fireEvent.click(screen.getByRole("button",{name:"执行真实内容转换"}));await screen.findByText(/处理结果尚未确认/);fireEvent.click(screen.getByRole("button",{name:"检查上次处理结果"}));await screen.findByLabelText("Core 提取正文");expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);
  });
+ it.each([["speech.wav", true], ["speech.mp3", false]])("selects word alignment for a new %s transcription",async(name,words)=>{
+  fixture({kind:"transcribe"});
+  render(view({name,mediaDurationSeconds:12}));
+  fireEvent.click(screen.getByRole("button",{name:"整体执行"}));
+  await screen.findByLabelText("Core 提取正文");
+  const request=bridge.call.mock.calls.find(([op])=>op==="job_execute")![1];
+  expect(request.body).toEqual({deadline_ms:300000,split:false,words});
+ });
  it("wrong ACK cannot settle a request or publish output",async()=>{
   fixture({wrongAck:true});render(view());fireEvent.click(screen.getByRole("button",{name:"执行真实内容转换"}));await screen.findByText(/处理结果尚未确认/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();expect(bridge.call.mock.calls.some(([op])=>op==="job_output")).toBe(false);
  });
@@ -90,8 +98,8 @@ describe("SIMULATED manual finite execution boundaries",()=>{
   fixture({kind:"transcribe"});render(view({name:"recording.wav",mediaDurationSeconds:300}));fireEvent.click(screen.getByRole("button",{name:/切分执行/}));await screen.findByText(/分段记录未提供/);expect(bridge.call.mock.calls.filter(([op])=>op==="job_enqueue")).toHaveLength(1);expect(screen.getByRole("button",{name:/切分执行/})).toBeDisabled();
   expect(screen.getByText("检查完成的分段后，会按既有计划继续下一轮处理；已完成的分段会复用。")).toBeVisible();
  });
- it("split valid partial windows proceed to a new bounded round and reuse completion evidence",async()=>{
-  fixture({kind:"transcribe",windows:[{status:"partial",windows_expected:2,windows_present:1,windows_missing:[1],windows_resumed:[]},{status:"complete",windows_expected:2,windows_present:2,windows_missing:[],windows_resumed:[0]}]});render(view({name:"recording.wav",mediaDurationSeconds:300}));fireEvent.click(screen.getByRole("button",{name:/切分执行/}));await screen.findByText(/分段转写已完成/);const calls=bridge.call.mock.calls.filter(([op])=>op==="job_execute");expect(calls).toHaveLength(2);expect(calls[0][1].request_id).not.toBe(calls[1][1].request_id);for(const [,request] of calls)expect(request.body).toEqual({deadline_ms:300000,split:true,words:false});expect(screen.getAllByText(/本次复用了 1 段/).length).toBeGreaterThan(0);
+ it("split valid partial windows preserve WAV word alignment and reuse completion evidence",async()=>{
+  fixture({kind:"transcribe",windows:[{status:"partial",windows_expected:2,windows_present:1,windows_missing:[1],windows_resumed:[]},{status:"complete",windows_expected:2,windows_present:2,windows_missing:[],windows_resumed:[0]}]});render(view({name:"recording.wav",mediaDurationSeconds:300}));fireEvent.click(screen.getByRole("button",{name:/切分执行/}));await screen.findByText(/分段转写已完成/);const calls=bridge.call.mock.calls.filter(([op])=>op==="job_execute");expect(calls).toHaveLength(2);expect(calls[0][1].request_id).not.toBe(calls[1][1].request_id);for(const [,request] of calls)expect(request.body).toEqual({deadline_ms:300000,split:true,words:true});expect(screen.getAllByText(/本次复用了 1 段/).length).toBeGreaterThan(0);
  });
  it("candidate text and UNKNOWN candidate write stay dirty and retain their input",async()=>{
   fixture();const dirty=vi.fn();render(view({onDirtyChange:dirty}));fireEvent.click(screen.getByRole("button",{name:"执行真实内容转换"}));await screen.findByLabelText("Core 提取正文");

@@ -8,7 +8,6 @@ the lockfile, and every rejection is an error rather than an empty success.
 
 import importlib.util
 import io
-import os
 import sys
 import tempfile
 import unittest
@@ -84,8 +83,46 @@ class LightFormatOdfRtfTests(unittest.TestCase):
         self.assertEqual(cells[0]["value"], "12.5", "the stored value is reported, not the label")
         self.assertEqual((cells[1]["column"], cells[1]["span"]), (2, 2))
         self.assertIn("预算!R1C1: 12.5", text)
-        self.assertTrue(any("capped at 512" in loss for loss in losses),
-                        "a declared 4000-row repeat must be reported at the cap, not inflated")
+        self.assertTrue(any("sparse ranges" in loss for loss in losses))
+
+    def test_ods_repeated_and_covered_rows_keep_native_coordinates(self):
+        content = (
+            f'<office:document-content {NS}><office:body><office:spreadsheet>'
+            '<table:table table:name="观察"><table:table-header-rows>'
+            '<table:table-row table:number-rows-repeated="3">'
+            '<table:table-cell table:number-columns-repeated="2"><text:p>重复值</text:p></table:table-cell>'
+            '</table:table-row></table:table-header-rows>'
+            '<table:table-row table:number-rows-repeated="4000"><table:table-cell/></table:table-row>'
+            '<table:table-row-group><table:table-row>'
+            '<table:table-cell table:number-columns-spanned="2"><text:p>合并标题</text:p></table:table-cell>'
+            '<table:covered-table-cell><text:p>被覆盖文字</text:p></table:covered-table-cell>'
+            '<table:table-cell office:value-type="boolean" office:boolean-value="true">'
+            '<text:p>是</text:p></table:table-cell>'
+            '</table:table-row></table:table-row-group></table:table>'
+            '</office:spreadsheet></office:body></office:document-content>'
+        )
+        text, facts, _ = self.light.parse(_package(ODS, content), ODS)
+        repeated, merged, right = facts["locations"]
+        self.assertEqual((repeated["path"], repeated["row_repeat"], repeated["span"]), ("观察/r1c1", 3, 2))
+        self.assertEqual((merged["path"], merged["merge_columns"]), ("观察/r4004c1", 2))
+        self.assertEqual((right["path"], right["value"], right["display"]), ("观察/r4004c3", "true", "是"))
+        self.assertIn("观察!R4004C3: true (是)", text)
+        self.assertNotIn("被覆盖文字", text)
+
+    def test_ods_row_numbers_restart_for_each_sheet(self):
+        content = (
+            f'<office:document-content {NS}><office:body><office:spreadsheet>'
+            '<table:table table:name="First">'
+            '<table:table-row><table:table-cell><text:p>One</text:p></table:table-cell></table:table-row>'
+            '<table:table-row><table:table-cell><text:p>Two</text:p></table:table-cell></table:table-row>'
+            '</table:table><table:table table:name="Second">'
+            '<table:table-row><table:table-cell><text:p>Three</text:p></table:table-cell></table:table-row>'
+            '</table:table></office:spreadsheet></office:body></office:document-content>'
+        )
+        text, facts, _ = self.light.parse(_package(ODS, content), ODS)
+        cell_paths = [item["path"] for item in facts["locations"] if item["kind"] == "odf_table_cell"]
+        self.assertEqual(cell_paths, ["First/r1c1", "First/r2c1", "Second/r1c1"])
+        self.assertIn("Second!R1C1: Three", text)
 
     def test_odp_pages_are_addressable_and_text_sits_under_its_page(self):
         content = (
@@ -135,6 +172,14 @@ class LightFormatOdfRtfTests(unittest.TestCase):
         self.assertIn("第二段正文", text)
         self.assertEqual([item["kind"] for item in facts["locations"]], ["rtf_paragraph", "rtf_paragraph"])
         self.assertTrue(any("stripped" in loss for loss in losses))
+
+    @unittest.skipUnless(importlib.util.find_spec("striprtf") is not None, "striprtf is absent")
+    def test_rtf_combines_utf16_surrogates_for_utf8_outputs(self):
+        source = rb"{\rtf1\ansi\uc1 RTF \u55362?\u57271?\u-10179?\u-8704?\par}"
+        text, facts, _ = self.light.parse(source, "application/rtf")
+        expected = "RTF \U00020bb7\U0001f600"
+        self.assertEqual(text.encode("utf-8"), expected.encode("utf-8"))
+        self.assertEqual(facts["locations"][0]["value"], expected)
 
     def test_an_unnamed_media_type_is_still_not_claimed(self):
         self.assertIsNone(self.light.parse(b"whatever", "application/vnd.oasis.opendocument.graphics"))

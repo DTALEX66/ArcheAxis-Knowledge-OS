@@ -1,5 +1,5 @@
-//! In-process Runtime router for outline-driven OpenMAIC slide generation.
-//! The gated test runs the pinned local Node slide adapters plus the fixed scene
+//! In-process Runtime router for outline-driven OpenMAIC slide and quiz generation.
+//! The gated test runs the pinned local Node adapters plus the fixed scene
 //! builder and a synthetic loopback model stub; no real model, cloud provider or
 //! user material is used.
 use archeaxis_application::executor::{Executor, OpenMaicSlideStage};
@@ -23,9 +23,11 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, mpsc},
     thread,
+    time::Duration,
 };
+use tokio::sync::oneshot;
 use tower::ServiceExt;
 
 const ROUTE: &str = "/api/v1/courses/openmaic/scenes/generate";
@@ -38,6 +40,12 @@ struct StubState {
     /// actions) queues two replies; the last one repeats after that.
     queue: Vec<String>,
     cursor: usize,
+    held: Option<HeldResponse>,
+}
+
+struct HeldResponse {
+    entered: oneshot::Sender<()>,
+    release: mpsc::Receiver<()>,
 }
 
 impl StubState {
@@ -46,6 +54,7 @@ impl StubState {
             status,
             queue: vec![content.into()],
             cursor: 0,
+            held: None,
         }
     }
 
@@ -90,10 +99,16 @@ fn start_stub(state: StubState) -> (u16, Arc<Mutex<StubState>>, Arc<Mutex<usize>
             let mut body = vec![0_u8; length];
             let _ = reader.read_exact(&mut body);
             *counted.lock().unwrap() += 1;
-            let (status, content) = {
+            let (status, content, held) = {
                 let mut state = shared.lock().unwrap();
-                (state.status, state.next_content())
+                (state.status, state.next_content(), state.held.take())
             };
+            if let Some(held) = held {
+                let _ = held.entered.send(());
+                if held.release.recv_timeout(Duration::from_secs(30)).is_err() {
+                    continue;
+                }
+            }
             let payload = json!({"model": MODEL,
                 "choices":[{"index":0,"finish_reason":"stop",
                     "message":{"role":"assistant","content":content}}],
@@ -295,6 +310,56 @@ async fn document_count(executor: &Executor) -> i64 {
         .unwrap()
 }
 
+async fn one_held_dispatch_returns_a_terminal_timeout(
+    router: &Router,
+    stub: &Mutex<StubState>,
+    calls: &Mutex<usize>,
+    body: &Value,
+) -> Value {
+    let before = *calls.lock().unwrap();
+    let (entered, model_entered) = oneshot::channel();
+    let (release, wait_for_release) = mpsc::channel();
+    let mut response = StubState::new(200, "   ");
+    response.held = Some(HeldResponse {
+        entered,
+        release: wait_for_release,
+    });
+    *stub.lock().unwrap() = response;
+
+    let first_router = router.clone();
+    let first_body = body.clone();
+    let first = tokio::spawn(async move { call(&first_router, "human", &first_body).await });
+    tokio::time::timeout(Duration::from_secs(30), model_entered)
+        .await
+        .expect("the pinned worker must submit the request to the loopback model")
+        .unwrap();
+    assert_eq!(*calls.lock().unwrap(), before + 1);
+    let (code, duplicate) =
+        tokio::time::timeout(Duration::from_secs(8), call(router, "human", body))
+            .await
+            .expect("a duplicate must return while the first transport is still held");
+    assert_eq!(code, StatusCode::CONFLICT, "{duplicate}");
+    assert_eq!(duplicate["retryable"], false);
+    assert_eq!(duplicate["stage"], "local_model");
+    assert_eq!(duplicate["worker_outcome"]["status"], "UNKNOWN");
+    assert_eq!(
+        duplicate["worker_outcome"]["reason"],
+        "SCENE_MODEL_DISPATCH_UNRESOLVED"
+    );
+    assert_eq!(*calls.lock().unwrap(), before + 1);
+
+    release.send(()).unwrap();
+    let (code, failure) = tokio::time::timeout(Duration::from_secs(20), first)
+        .await
+        .expect("the admitted request must report the held non-answer")
+        .unwrap();
+    assert_eq!(code, StatusCode::GATEWAY_TIMEOUT, "{failure}");
+    assert_eq!(failure["stage"], "local_model");
+    assert_eq!(failure["worker_outcome"]["status"], "NO_FINAL_ANSWER");
+    assert_eq!(*calls.lock().unwrap(), before + 1);
+    failure
+}
+
 fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -487,13 +552,10 @@ async fn one_slide_outline_becomes_a_scene_candidate_and_every_failure_stays_nam
     assert_eq!(document_count(&executor).await, 3);
 
     // A lane with no final answer is a named timeout, never fabricated text.
-    *stub.lock().unwrap() = StubState::new(200, "   ");
     let mut timeout_body = body.clone();
     timeout_body["create_request_id"] = json!("slide_timeout");
-    let (status, timeout) = call(&router, "human", &timeout_body).await;
-    assert_eq!(status, StatusCode::GATEWAY_TIMEOUT, "{timeout}");
-    assert_eq!(timeout["stage"], "local_model");
-    assert_eq!(timeout["worker_outcome"]["status"], "NO_FINAL_ANSWER");
+    let slide_terminal =
+        one_held_dispatch_returns_a_terminal_timeout(&router, &stub, &calls, &timeout_body).await;
     assert_eq!(document_count(&executor).await, 3);
 
     // A reply the donor adapter cannot admit is refused with its own status and
@@ -632,13 +694,10 @@ async fn one_slide_outline_becomes_a_scene_candidate_and_every_failure_stays_nam
     assert_eq!(unavailable["stage"], "local_model");
     assert_eq!(unavailable["worker_outcome"]["status"], "MODEL_UNAVAILABLE");
     assert_eq!(document_count(&executor).await, 4);
-    *stub.lock().unwrap() = StubState::new(200, "   ");
     let mut quiz_timeout = quiz_body.clone();
     quiz_timeout["create_request_id"] = json!("quiz_timeout");
-    let (status, timeout) = call(&router, "human", &quiz_timeout).await;
-    assert_eq!(status, StatusCode::GATEWAY_TIMEOUT, "{timeout}");
-    assert_eq!(timeout["stage"], "local_model");
-    assert_eq!(timeout["worker_outcome"]["status"], "NO_FINAL_ANSWER");
+    let quiz_terminal =
+        one_held_dispatch_returns_a_terminal_timeout(&router, &stub, &calls, &quiz_timeout).await;
     assert_eq!(document_count(&executor).await, 4);
     // A reply the quiz adapter cannot admit keeps its own status and reason.
     *stub.lock().unwrap() = StubState::new(200, "not a quiz reply");
@@ -658,8 +717,16 @@ async fn one_slide_outline_becomes_a_scene_candidate_and_every_failure_stays_nam
     let (status, conflict) = call(&router, "human", &quiz_conflict).await;
     assert_eq!(status, StatusCode::CONFLICT, "{conflict}");
     assert_eq!(document_count(&executor).await, 4);
+    let dispatches_before_reopen = *calls.lock().unwrap();
+    let mut quiz_using_slide_id = quiz_body.clone();
+    quiz_using_slide_id["create_request_id"] = timeout_body["create_request_id"].clone();
+    let (status, conflict) = call(&router, "human", &quiz_using_slide_id).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{conflict}");
+    assert_eq!(*calls.lock().unwrap(), dispatches_before_reopen);
+    let writer = executor.store().clone();
     drop(router);
     drop(executor);
+    writer.close().await.unwrap();
 
     // Reopening without Node or a registered model route reads the candidates.
     let reopened = Executor::open(&path, &dir.path().join("staging"), &python, &text_worker())
@@ -681,5 +748,79 @@ async fn one_slide_outline_becomes_a_scene_candidate_and_every_failure_stays_nam
     assert_eq!(quiz_read_back["scene_route"], "quiz");
     assert_eq!(quiz_read_back["worker_invoked"], false);
     assert_eq!(quiz_read_back["document"]["document_id"], quiz_candidate_id);
+    for (request, stored) in [
+        (&timeout_body, &slide_terminal),
+        (&quiz_timeout, &quiz_terminal),
+    ] {
+        assert_eq!(
+            call(&router, "human", request).await,
+            (StatusCode::GATEWAY_TIMEOUT, stored.clone())
+        );
+    }
+    assert_eq!(*calls.lock().unwrap(), dispatches_before_reopen);
     assert_eq!(document_count(&reopened).await, 4);
+
+    let writer = reopened.store().clone();
+    drop(router);
+    drop(reopened);
+    writer.close().await.unwrap();
+    let live = Executor::open_routes(
+        &path,
+        &dir.path().join("staging-retry"),
+        &python,
+        &text_worker(),
+        &[(CAPABILITY, model_worker())],
+    )
+    .await
+    .unwrap()
+    .with_openmaic_node(&node, &expected_sha, &scene_script())
+    .unwrap();
+    let router = archeaxis_api::runtime::router(live.clone());
+    for (index, (old_id, old_terminal, new_id, kind, content, actions)) in [
+        (
+            timeout_body,
+            slide_terminal,
+            "slide_explicit_retry",
+            "slide",
+            slide_reply_content(),
+            slide_actions_reply_content(),
+        ),
+        (
+            quiz_timeout,
+            quiz_terminal,
+            "quiz_explicit_retry",
+            "quiz",
+            quiz_reply_content(),
+            quiz_actions_reply_content(),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        *stub.lock().unwrap() = StubState::new(200, content).then(actions);
+        let before_dispatches = dispatches_before_reopen + 2 * index;
+        let before_documents = 4 + index as i64;
+        assert_eq!(
+            call(&router, "human", &old_id).await,
+            (StatusCode::GATEWAY_TIMEOUT, old_terminal)
+        );
+        assert_eq!(*calls.lock().unwrap(), before_dispatches);
+        assert_eq!(document_count(&live).await, before_documents);
+
+        let mut retry = old_id;
+        retry["create_request_id"] = json!(new_id);
+        let (status, success) = call(&router, "human", &retry).await;
+        assert_eq!(status, StatusCode::OK, "{success}");
+        assert_eq!(success["worker_invoked"], true);
+        assert_eq!(success["actions_stage"]["status"], "CANDIDATE");
+        let scene = &success["document"]["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
+            ["worker_document"]["scene"];
+        assert_eq!(scene["type"], kind);
+        let (status, cached) = call(&router, "human", &retry).await;
+        assert_eq!(status, StatusCode::OK, "{cached}");
+        assert_eq!(cached["worker_invoked"], false);
+        assert_eq!(cached["document"], success["document"]);
+        assert_eq!(*calls.lock().unwrap(), before_dispatches + 2);
+        assert_eq!(document_count(&live).await, before_documents + 1);
+    }
 }

@@ -3,9 +3,9 @@
 """ArcheAxis vNext document worker: subtitles SRT/VTT (F12).
 
 Deterministic subtitle parsing that preserves timing: each cue keeps its
-media-time anchor (offset_ms + duration_ms). VTT alignment/position tags and
-NOTE blocks are stripped with a documented loss note; SRT numeric indexes are
-kept as metadata.
+media-time anchor (offset_ms + duration_ms). VTT cue identifiers and settings
+are kept as source metadata without interpreting their layout. Inline tags and
+NOTE blocks are stripped with a loss note; SRT numeric indexes stay unchanged.
 
 Usage:
     python worker_subtitles.py <input.srt|vtt>
@@ -30,6 +30,15 @@ _SRT_TIMING = re.compile(rf"({_SRT_CLOCK})\s*-->\s*({_SRT_CLOCK})(?:\s+(.*))?")
 _VTT_CLOCK = r"(?:[0-9]+:)?[0-9]{2}:[0-9]{2}[,.][0-9]{1,3}"
 _VTT_TIMING = re.compile(rf"({_VTT_CLOCK})[ \t]*-->[ \t]*({_VTT_CLOCK})(?:[ \t]+(.*))?")
 _MAX_TIMESTAMP_MS = (1 << 53) - 1
+_VTT_CUE_REFERENCES = {
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&lrm;": "\u200e",
+    "&rlm;": "\u200f",
+    "&nbsp;": "\u00a0",
+}
+_VTT_MARKUP_OR_REFERENCE = re.compile(r"<[^>]+>|&(?:amp|lt|gt|lrm|rlm|nbsp);")
 
 
 def _to_ms(match: re.Match[str]) -> int:
@@ -149,9 +158,18 @@ def _parse_vtt(text: str) -> list[dict]:
             raise ValueError("VTT cues must be separated by a blank line")
         # Inline tags are intentionally omitted; an empty payload still has a
         # meaningful timing anchor and must not disappear from the projection.
-        cleaned = [re.sub(r"<[^>]+>", "", line) for line in payload]
-        cues.append({"index": len(cues) + 1, "offset_ms": start, "duration_ms": end - start,
-                     "text": "\n".join(cleaned)})
+        # Match on original cue text. Removing a tag must not create a new
+        # reference, and decoded text such as "<b>" must stay literal.
+        cleaned = [_VTT_MARKUP_OR_REFERENCE.sub(
+            lambda token: _VTT_CUE_REFERENCES.get(token.group(), ""), line
+        ) for line in payload]
+        cue = {"index": len(cues) + 1, "offset_ms": start, "duration_ms": end - start,
+               "text": "\n".join(cleaned)}
+        if timing_index:
+            cue["source_cue_id"] = first_line
+        if match.group(3):
+            cue["cue_settings"] = match.group(3)
+        cues.append(cue)
     return cues
 
 
@@ -184,16 +202,18 @@ def extract(path: str) -> dict:
                 "char_end": start + len(cue["text"]),
                 "offset_ms": cue["offset_ms"],
                 "duration_ms": cue["duration_ms"],
+                **{key: cue[key] for key in ("source_cue_id", "cue_settings") if key in cue},
             }
         )
     if suffix == ".srt":
         loss_note = ("cue timings preserved as anchors; SRT timing suffixes and whitespace-only "
                      "payload lines are not preserved")
     else:
-        loss_note = "cue timings preserved as anchors; VTT inline tags stripped; NOTE blocks dropped"
-        loss_note += ("; VTT header metadata, cue identifiers, STYLE/REGION blocks and cue timing settings "
-                      "such as line, position and align are not preserved; "
-                      "VTT character references remain encoded")
+        loss_note = (
+            "cue timings kept; VTT inline tags and NOTE blocks omitted; cue IDs and settings retained "
+            "as source metadata without applying them; header and STYLE/REGION not projected; "
+            "six named cue references decoded once; others remain encoded"
+        )
     return {
         "engine": ENGINE,
         "engine_version": ENGINE_VERSION,

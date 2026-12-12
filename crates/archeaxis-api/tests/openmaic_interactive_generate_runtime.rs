@@ -21,10 +21,12 @@ use sha2::{Digest, Sha256};
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
-    path::PathBuf,
-    sync::{Arc, Mutex},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, mpsc},
     thread,
+    time::Duration,
 };
+use tokio::sync::oneshot;
 use tower::ServiceExt;
 
 const ROUTE: &str = "/api/v1/courses/openmaic/scenes/generate";
@@ -35,6 +37,12 @@ struct StubState {
     status: u16,
     queue: Vec<String>,
     cursor: usize,
+    held_timeout: Option<HeldTimeout>,
+}
+
+struct HeldTimeout {
+    entered: oneshot::Sender<()>,
+    release: mpsc::Receiver<()>,
 }
 
 impl StubState {
@@ -43,6 +51,7 @@ impl StubState {
             status,
             queue: vec![content.into()],
             cursor: 0,
+            held_timeout: None,
         }
     }
 
@@ -82,9 +91,22 @@ fn start_stub(state: StubState) -> (u16, Arc<Mutex<StubState>>, Arc<Mutex<usize>
             let mut body = vec![0_u8; length];
             let _ = reader.read_exact(&mut body);
             *counted.lock().unwrap() += 1;
-            let (status, content) = {
+            let (status, content, held_timeout) = {
                 let mut state = shared.lock().unwrap();
-                (state.status, state.next_content())
+                (
+                    state.status,
+                    state.next_content(),
+                    state.held_timeout.take(),
+                )
+            };
+            let marker = if let Some(held) = held_timeout {
+                let _ = held.entered.send(());
+                if held.release.recv_timeout(Duration::from_secs(30)).is_err() {
+                    continue;
+                }
+                "X-ArcheAxis-Test-Timeout: 1\r\n"
+            } else {
+                ""
             };
             let payload = json!({"model": MODEL,
                 "choices":[{"index":0,"finish_reason":"stop",
@@ -92,7 +114,7 @@ fn start_stub(state: StubState) -> (u16, Arc<Mutex<StubState>>, Arc<Mutex<usize>
                 "usage":{"prompt_tokens":5,"completion_tokens":7}})
             .to_string();
             let response = format!(
-                "HTTP/1.1 {} synthetic\r\nContent-Type: application/json\r\n\
+                "HTTP/1.1 {} synthetic\r\n{marker}Content-Type: application/json\r\n\
                  Content-Length: {}\r\nConnection: close\r\n\r\n{}",
                 status,
                 payload.len(),
@@ -218,12 +240,16 @@ fn request(outline_document_id: &str, index: i64, source: &Value) -> Value {
 }
 
 async fn call(router: &Router, actor: &str, body: &Value) -> (StatusCode, Value) {
+    post(router, ROUTE, actor, body).await
+}
+
+async fn post(router: &Router, route: &str, actor: &str, body: &Value) -> (StatusCode, Value) {
     let response = router
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(ROUTE)
+                .uri(route)
                 .header("content-type", "application/json")
                 .header("x-archeaxis-actor", actor)
                 .body(Body::from(body.to_string()))
@@ -275,6 +301,39 @@ fn model_worker() -> PathBuf {
         .unwrap()
 }
 
+fn model_worker_with_controlled_timeout(directory: &Path) -> PathBuf {
+    // The real adapter still submits its complete request over numeric loopback.
+    // A test-only marker raises the same transport exception as an expired socket
+    // deadline, after the test releases the held response.
+    let real_worker = json!(model_worker().to_str().unwrap());
+    let worker = directory.join("openmaic_test_model_timeout.py");
+    std::fs::write(
+        &worker,
+        format!(
+            r#"import importlib.util
+spec = importlib.util.spec_from_file_location('openmaic_test_real_worker', {real_worker})
+worker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(worker)
+transport = worker._machine()
+open_response = transport.local_urlopen
+
+def controlled_open(request, *, timeout):
+    response = open_response(request, timeout=timeout)
+    if response.getheader('X-ArcheAxis-Test-Timeout') == '1':
+        response.close()
+        raise TimeoutError('deterministic synthetic timeout')
+    return response
+
+transport.local_urlopen = controlled_open
+worker._machine = lambda: transport
+raise SystemExit(worker.main())
+"#
+        ),
+    )
+    .unwrap();
+    worker.canonicalize().unwrap()
+}
+
 fn text_worker() -> PathBuf {
     repository().join("services/python-workers/transport/text_ndjson.py")
 }
@@ -318,12 +377,14 @@ async fn one_interactive_outline_becomes_a_scene_candidate_and_failures_stay_nam
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("workspace.sqlite");
     let (outline_id, source) = seed(&path);
+    let controlled_model_worker = model_worker_with_controlled_timeout(dir.path());
+    let model_routes = [(CAPABILITY, controlled_model_worker)];
     let executor = archeaxis_application::executor::Executor::open_routes(
         &path,
         &dir.path().join("staging"),
         &python,
         &text_worker(),
-        &[(CAPABILITY, model_worker())],
+        &model_routes,
     )
     .await
     .unwrap()
@@ -335,6 +396,15 @@ async fn one_interactive_outline_becomes_a_scene_candidate_and_failures_stay_nam
     // A machine actor may not ask for material-bearing generation.
     let (status, denied) = call(&router, "machine", &body).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
+    assert_eq!(*calls.lock().unwrap(), 0);
+    assert_eq!(document_count(&executor).await, 2);
+
+    // Invalid input can be replayed without creating a claim for the same ID.
+    let mut invalid_source = body.clone();
+    invalid_source["source"]["content_sha256"] = json!("not-a-sha256");
+    let refused = call(&router, "human", &invalid_source).await;
+    assert_eq!(refused.0, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.1);
+    assert_eq!(call(&router, "human", &invalid_source).await, refused);
     assert_eq!(*calls.lock().unwrap(), 0);
     assert_eq!(document_count(&executor).await, 2);
 
@@ -423,6 +493,130 @@ async fn one_interactive_outline_becomes_a_scene_candidate_and_failures_stay_nam
         "INVALID_MODEL_HTML"
     );
     assert_eq!(document_count(&executor).await, 3);
+
+    // Hold the first HTTP request after the provider has read it. All other
+    // assertions happen before the held worker can report its timeout.
+    let (entered, dispatched) = oneshot::channel();
+    let (release, wait_for_release) = mpsc::channel();
+    let mut timeout_stub = StubState::new(200, INTERACTIVE_HTML);
+    timeout_stub.held_timeout = Some(HeldTimeout {
+        entered,
+        release: wait_for_release,
+    });
+    *stub.lock().unwrap() = timeout_stub;
+    let previous_dispatches = *calls.lock().unwrap();
+    let mut timeout_body = body.clone();
+    timeout_body["create_request_id"] = json!("interactive_timeout_claim");
+    let dispatch_router = router.clone();
+    let dispatch_body = timeout_body.clone();
+    let held = tokio::spawn(async move { call(&dispatch_router, "human", &dispatch_body).await });
+    tokio::time::timeout(Duration::from_secs(20), dispatched)
+        .await
+        .expect("the model worker must reach the loopback transport")
+        .unwrap();
+    assert_eq!(*calls.lock().unwrap(), previous_dispatches + 1);
+    assert_eq!(document_count(&executor).await, 3);
+
+    let (status, in_flight) = tokio::time::timeout(
+        Duration::from_secs(5),
+        call(&router, "human", &timeout_body),
+    )
+    .await
+    .expect("the concurrent replay must respond while the first dispatch is held");
+    assert_eq!(status, StatusCode::CONFLICT, "{in_flight}");
+    assert_eq!(in_flight["retryable"], false);
+    assert_eq!(in_flight["stage"], "local_model");
+    assert_eq!(in_flight["worker_outcome"]["status"], "UNKNOWN");
+    assert_eq!(
+        in_flight["worker_outcome"]["reason"],
+        "INTERACTIVE_MODEL_DISPATCH_UNRESOLVED"
+    );
+    assert_eq!(*calls.lock().unwrap(), previous_dispatches + 1);
+
+    let ordinary_body = json!({"title":"Ordinary save while OpenMAIC is held",
+        "editor_json":{"type":"doc","content":[{"type":"paragraph",
+            "content":[{"type":"text","text":"Synthetic document remains writable."}]}]}});
+    let (status, ordinary) = tokio::time::timeout(
+        Duration::from_secs(5),
+        post(&router, "/api/v1/documents", "human", &ordinary_body),
+    )
+    .await
+    .expect("the provider dispatch must not hold the workspace writer");
+    assert_eq!(status, StatusCode::CREATED, "{ordinary}");
+    assert_eq!(ordinary["version"], 1);
+    assert_eq!(document_count(&executor).await, 4);
+
+    release.send(()).unwrap();
+    let (status, timed_out) = tokio::time::timeout(Duration::from_secs(20), held)
+        .await
+        .expect("the held worker must return the controlled timeout")
+        .unwrap();
+    assert_eq!(status, StatusCode::GATEWAY_TIMEOUT, "{timed_out}");
+    assert_eq!(timed_out["stage"], "local_model");
+    assert_eq!(timed_out["worker_outcome"]["status"], "MODEL_TIMEOUT");
+    assert_eq!(
+        timed_out["worker_outcome"]["reason"],
+        "MODEL_REQUEST_TIMEOUT"
+    );
+    assert_eq!(document_count(&executor).await, 4);
+
+    // Join the old writer and reopen the same database with a live model lane.
+    // A replay that redispatches would now incorrectly create a successful scene.
+    let writer = executor.store().clone();
+    drop(router);
+    drop(executor);
+    tokio::time::timeout(Duration::from_secs(10), writer.close())
+        .await
+        .expect("the old writer must close before reopening Core")
+        .unwrap();
+    *stub.lock().unwrap() = StubState::new(200, INTERACTIVE_HTML);
+    let cold = archeaxis_application::executor::Executor::open_routes(
+        &path,
+        &dir.path().join("staging-cold"),
+        &python,
+        &text_worker(),
+        &model_routes,
+    )
+    .await
+    .unwrap()
+    .with_openmaic_node(&node, &expected_sha, &scene_script())
+    .unwrap();
+    let cold_router = archeaxis_api::runtime::router(cold.clone());
+    assert_eq!(
+        call(&cold_router, "human", &timeout_body).await,
+        (StatusCode::GATEWAY_TIMEOUT, timed_out)
+    );
+    assert_eq!(
+        call(&cold_router, "human", &no_html_body).await,
+        (StatusCode::UNPROCESSABLE_ENTITY, no_html)
+    );
+    let (status, older_candidate) = call(&cold_router, "human", &body).await;
+    assert_eq!(status, StatusCode::OK, "{older_candidate}");
+    assert_eq!(older_candidate["worker_invoked"], false);
+    assert_eq!(older_candidate["document"]["document_id"], candidate_id);
+    let mut mismatched = timeout_body.clone();
+    mismatched["model"] = json!("different-synthetic-model");
+    let (status, collision) = call(&cold_router, "human", &mismatched).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{collision}");
+    assert_eq!(*calls.lock().unwrap(), previous_dispatches + 1);
+    assert_eq!(document_count(&cold).await, 4);
+
+    let mut explicit_retry = timeout_body;
+    explicit_retry["create_request_id"] = json!("interactive_explicit_retry");
+    let (status, successful_retry) = call(&cold_router, "human", &explicit_retry).await;
+    assert_eq!(status, StatusCode::OK, "{successful_retry}");
+    assert_eq!(successful_retry["worker_invoked"], true);
+    assert_eq!(successful_retry["scene_route"], "interactive");
+    assert_ne!(successful_retry["document"]["document_id"], candidate_id);
+    let (status, retained) = call(&cold_router, "human", &explicit_retry).await;
+    assert_eq!(status, StatusCode::OK, "{retained}");
+    assert_eq!(retained["worker_invoked"], false);
+    assert_eq!(
+        retained["document"]["document_id"],
+        successful_retry["document"]["document_id"]
+    );
+    assert_eq!(*calls.lock().unwrap(), previous_dispatches + 2);
+    assert_eq!(document_count(&cold).await, 5);
 
     // A sibling interactive adapter that is absent is a named unavailability.
     // Only the scene builder and its fixed donor files are present, which is the

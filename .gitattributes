@@ -69,6 +69,8 @@ assets/astryn-full/docs/tasks/archive/ASTRYN-DEVELOPMENT-START-V1.0.txt -text wh
 
 *.bat text eol=crlf
 *.cmd text eol=crlf
+# This distributed script is identified by its LF bytes in the fast-local manifest.
+scripts/release/fast_local_profile/start-fast-local.cmd text eol=lf
 *.ps1 text eol=crlf
 
 *.7z binary
@@ -206,3 +208,10 @@ services/learning-providers/openmaic/vendor/npm/postcss-8.5.23/** -text
 services/learning-providers/openmaic/vendor/npm/nanoid-3.3.19/** -text
 services/learning-providers/openmaic/vendor/npm/picocolors-1.1.1/** -text
 services/learning-providers/openmaic/vendor/npm/source-map-js-1.2.1/** -text
+
+# Preserve the Owner's exported AAOS logo byte for byte.
+frontend/src/assets/brand/AAOS-2.svg -text whitespace=cr-at-eol
+
+# Keep upstream snapshots separate from AAOS-authored code in GitHub language statistics.
+services/learning-providers/deeptutor/upstream/DeepTutor-1.7.1/** linguist-vendored
+services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/** linguist-vendored

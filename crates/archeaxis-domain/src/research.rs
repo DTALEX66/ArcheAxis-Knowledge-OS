@@ -4,7 +4,7 @@ use crate::{
     document::Error,
     object_reference::{self, Reference},
 };
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -34,7 +34,7 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub citation: Option<Citation>,
 }
-/// A captured raw UTF-8 quote bound to the existing immutable Core anchor.
+/// A UTF-8 quote from the pinned original, a verified PDF line or an ODS cell value.
 /// Saving an authored note does not rerun current location or read source bytes.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -52,7 +52,9 @@ fn digest(bytes: &[u8]) -> String {
 }
 fn citation(conn: &Connection, material: &Material, captured: &Citation) -> Result<(), Error> {
     let Reference::Source { source_id, sha256 } = &material.reference else {
-        return Err(invalid("raw citation requires a pinned source reference"));
+        return Err(invalid(
+            "research citation requires a pinned source reference",
+        ));
     };
     if captured.schema != "archeaxis.research-citation/v1"
         || captured.quote.is_empty()
@@ -67,23 +69,76 @@ fn citation(conn: &Connection, material: &Material, captured: &Citation) -> Resu
         .ok_or(invalid("research citation anchor is missing"))?;
     let locator: Value = serde_json::from_str(&position)
         .map_err(|_| invalid("research citation anchor is invalid"))?;
-    let span = locator["end"]
-        .as_u64()
-        .zip(locator["start"].as_u64())
-        .and_then(|(end, start)| end.checked_sub(start));
+    let selection_matches = match locator["type"].as_str() {
+        Some("text") => quote_span(&locator, "start", "end", captured.quote.len()),
+        Some("pdf_line") => quote_span(
+            &locator,
+            "char_start",
+            "char_end",
+            captured.quote.chars().count(),
+        ),
+        Some("format_location") if ods_cell_position(&locator) => {
+            // ODT and ODP can also report odf_table_cell. Check the immutable
+            // attempt that produced this anchor, never a newer conversion job.
+            let request: Option<String> = conn
+                .query_row(
+                    "SELECT a.request_json FROM job_attempts a JOIN jobs j ON j.job_id=a.job_id
+                     WHERE j.input_ref=?1 AND a.job_id=?2 AND a.attempt=?3 AND a.state='succeeded'",
+                    rusqlite::params![
+                        source_id,
+                        locator["job_id"].as_str(),
+                        locator["attempt"].as_i64()
+                    ],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            request
+                .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+                .is_some_and(|wire| {
+                    wire["capability"] == "text.extract"
+                        && wire["inputs"][0]["media_type"]
+                            == "application/vnd.oasis.opendocument.spreadsheet"
+                        && wire["inputs"][0]["sha256"] == *sha256
+                        && wire["job_id"] == locator["job_id"]
+                        && wire["attempt"] == locator["attempt"]
+                })
+        }
+        _ => false,
+    };
     if stored_source != *source_id
         || revision != *sha256
         || captured.anchor_position_sha256 != digest(position.as_bytes())
-        || locator["type"] != "text"
         || locator["location_status"] != "located"
         || locator["checksum"] != captured.quote_sha256
-        || span != Some(captured.quote.len() as u64)
+        || !selection_matches
     {
         return Err(invalid(
             "research citation does not match captured Core anchor",
         ));
     }
     Ok(())
+}
+
+// A located format anchor binds the entire projected value by checksum.
+// It has no byte offset in the original ZIP. The API verifies the unique
+// native path and projected text before it marks the anchor located.
+pub(crate) fn ods_cell_position(locator: &Value) -> bool {
+    locator["type"] == "format_location"
+        && locator["kind"] == "odf_table_cell"
+        && locator["location_status"] == "located"
+        && locator["job_id"].as_str().is_some_and(|id| !id.is_empty())
+        && locator["attempt"].as_i64().is_some_and(|n| n > 0)
+        && locator["path"]
+            .as_str()
+            .is_some_and(|path| !path.is_empty())
+}
+
+fn quote_span(locator: &Value, start: &str, end: &str, length: usize) -> bool {
+    locator[end]
+        .as_u64()
+        .zip(locator[start].as_u64())
+        .and_then(|(end, start)| end.checked_sub(start))
+        == Some(length as u64)
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -246,6 +301,21 @@ pub fn validate_editor(conn: &Connection, editor: &Value) -> Result<(), Error> {
         let r: Relations = serde_json::from_value(raw.clone())
             .map_err(|_| invalid("relation metadata shape is invalid or unsupported"))?;
         validate_relations_with(&r, |reference| object_reference::validate(conn, reference))?;
+        let sections = crate::ingest_relations::heading_sections(&editor["attrs"])?;
+        for relation in &r.relations {
+            // A deleted or retargeted relation leaves at most dormant provenance.
+            // An older editor can round-trip that metadata without keeping it live.
+            if matches!(
+                relation.presentation.as_ref(),
+                Some(RelationPresentation::Embed)
+            ) && sections.get(&relation.id) == Some(&relation.target)
+                && !crate::ingest_relations::verified_heading_section(conn, &relation.target)?
+            {
+                return Err(invalid(
+                    "heading section does not match the fixed source projection",
+                ));
+            }
+        }
     }
     Ok(())
 }

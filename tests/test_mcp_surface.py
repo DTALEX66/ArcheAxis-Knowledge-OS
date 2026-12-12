@@ -9,8 +9,10 @@ without the MCP SDK, because the surface is data plus dispatch; the SDK path is 
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 from pathlib import Path
+import runpy
 
 REPO = Path(__file__).resolve().parents[1]
 MODULE = REPO / "shared" / "mcp_surface.py"
@@ -49,6 +51,44 @@ class FakePort:
 
     def task_receipt(self, task_id: str):
         return self._answer("task_receipt", task_id=task_id)
+
+
+def test_installed_read_only_mode_refuses_task_writes_and_opt_in_keeps_existing_surface():
+    class FakeServer:
+        def __init__(self, name):
+            self.name = name
+
+        def list_tools(self):
+            def register(function):
+                self.list = function
+                return function
+            return register
+
+        def call_tool(self):
+            def register(function):
+                self.call = function
+                return function
+            return register
+
+    build = runpy.run_path(str(REPO / "scripts/mcp/archeaxis_mcp_server.py"))["build_server"]
+    sdk = (FakeServer, None, dict, dict, dict)
+    port = FakePort()
+    body = {"task_id": "t1", "conditions": "c", "model_version": "m", "scope": "s", "outcome": "unmeasured"}
+
+    async def check():
+        read_only = build(port, sdk, read_only=True)
+        assert [tool["name"] for tool in await read_only.list()] == [
+            surface.SEARCH, surface.QUALIFICATION, surface.TASK_RECEIPT,
+        ]
+        assert (await read_only.call(surface.RECORD_TASK, body))["isError"] is True
+        assert port.calls == []
+        assert (await read_only.call(surface.QUALIFICATION, {"knowledge_id": "k_fixture"}))["isError"] is False
+        opted_in = build(port, sdk)
+        assert [tool["name"] for tool in await opted_in.list()] == surface.tool_names()
+        assert (await opted_in.call(surface.RECORD_TASK, body))["isError"] is False
+        assert [call[0] for call in port.calls] == ["qualification", "record_task"]
+
+    asyncio.run(check())
 
 
 def test_the_surface_declares_exactly_the_four_capabilities():

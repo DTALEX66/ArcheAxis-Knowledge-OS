@@ -3,10 +3,10 @@ import { utf8Sha256 } from "../components/TranscriptionCues";
 import { folderJobStatus, type FolderAttempt } from "./folderIngestExecution";
 import type { JobStatus } from "../components/BoundedJobPanel";
 export type ManualAttempt = FolderAttempt & Readonly<{source_id:string; source_revision:string; kind:string; identity:string; mode:"single"|"split"}>;
-export function freezeManualAttempt(source_id:string,source_revision:string|undefined,kind:string,identity:string,split:boolean):ManualAttempt {
+export function freezeManualAttempt(source_id:string,source_revision:string|undefined,kind:string,identity:string,split:boolean,words=false):ManualAttempt {
  if(!source_revision||!/^[a-f0-9]{64}$/.test(source_revision))throw new Error("原件指纹未核实，不能开始转换");
  const media=kind==="transcribe"||kind==="video";
- return Object.freeze({job_id:`${split?"split":"read"}_${crypto.randomUUID()}`,request_id:`read_run_${crypto.randomUUID()}`,source_id,source_revision,kind,identity,mode:split?"split":"single",body:Object.freeze({deadline_ms:media?300000:60000,split,words:false})});
+ return Object.freeze({job_id:`${split?"split":"read"}_${crypto.randomUUID()}`,request_id:`read_run_${crypto.randomUUID()}`,source_id,source_revision,kind,identity,mode:split?"split":"single",body:Object.freeze({deadline_ms:media?300000:60000,split,words:media&&words})});
 }
 export function manualStatus(value:unknown,a:ManualAttempt):JobStatus {
  const result=folderJobStatus(value,a.job_id,a.source_id,a);

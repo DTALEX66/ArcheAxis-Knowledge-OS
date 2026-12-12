@@ -2,7 +2,7 @@
 //! outline, captures the donor widget prompt, calls the declared local model,
 //! extracts and post-processes the model HTML through the interactive normalize
 //! adapter and persists only the resulting scene candidate. Every stage keeps its
-//! own receipt; a failure writes nothing.
+//! own receipt; a failed dispatch seals only its bounded execution status.
 //!
 //! This module contains no process launch and no network access. It builds the
 //! exact frames Core sends, re-checks what the workers returned and derives the
@@ -16,6 +16,13 @@ use base64::Engine;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+
+pub(crate) mod dispatch;
+use dispatch::SceneDispatchPending;
+pub use dispatch::{
+    DispatchAdmission, DispatchClaim, DispatchDisposition, DispatchFailure,
+    exists as interactive_dispatch_exists,
+};
 
 pub const OPENMAIC_INTERACTIVE_REQUEST_SCHEMA: &str =
     "archeaxis.openmaic-interactive-candidate-generate/v1";
@@ -582,16 +589,13 @@ fn interactive_existing(
 /// Captured by Core before dispatch and checked again when admitting the result.
 #[derive(Clone)]
 pub struct OpenMaicInteractivePending {
-    restore_epoch: Option<String>,
-    workspace_id: String,
-    request_sha256: String,
-    create_request_id: String,
-    selection: Value,
+    dispatch: SceneDispatchPending,
 }
 
 #[derive(Clone)]
 pub enum OpenMaicInteractivePreparation {
     Existing(Value),
+    Dispatched(DispatchDisposition),
     Pending(OpenMaicInteractivePending),
 }
 
@@ -614,39 +618,25 @@ pub fn prepare_openmaic_interactive_candidate(
     let material: Snapshot = serde_json::from_value(request["source"].clone())
         .map_err(|_| invalid("INVALID_SOURCE_SNAPSHOT"))?;
     let request_sha256 = openmaic_interactive_request_sha256(request, selection);
-    let document_id = selection["document_id"]
-        .as_str()
-        .ok_or(invalid("OUTLINE_DOCUMENT_ID_INVALID"))?;
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let current = document::read_verified(&tx, document_id, None)?;
-    if current["version"] != selection["version"]
-        || current["content_sha256"] != selection["content_sha256"]
-    {
-        return Err(invalid("OUTLINE_DOCUMENT_CHANGED"));
-    }
-    let source = document::read_verified(&tx, &material.document_id, None)?;
-    if source["version"].as_i64() != Some(material.version)
-        || source["content_sha256"].as_str() != Some(material.content_sha256.as_str())
-    {
-        return Err(invalid("SOURCE_SNAPSHOT_NOT_CURRENT"));
-    }
-    if let Some(receipt) = interactive_existing(&tx, create_request_id, &request_sha256, selection)?
-    {
+    let dispatch =
+        SceneDispatchPending::capture(&tx, create_request_id, request_sha256, selection, material)?;
+    dispatch.current_documents(&tx)?;
+    let pending = OpenMaicInteractivePending { dispatch };
+    if let Some(receipt) = interactive_existing(
+        &tx,
+        create_request_id,
+        &pending.dispatch.request_sha256,
+        selection,
+    )? {
         tx.commit()?;
         return Ok(OpenMaicInteractivePreparation::Existing(receipt));
     }
-    let restore_epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(&tx)?;
-    let workspace_id = crate::ui_state::workspace_id(&tx)
-        .map_err(|_| invalid("OpenMAIC interactive workspace identity unavailable"))?;
+    let dispatched = dispatch::disposition(&tx, &pending.dispatch)?;
     tx.commit()?;
-    Ok(OpenMaicInteractivePreparation::Pending(
-        OpenMaicInteractivePending {
-            restore_epoch,
-            workspace_id,
-            request_sha256,
-            create_request_id: create_request_id.to_owned(),
-            selection: selection.clone(),
-        },
+    Ok(dispatched.map_or(
+        OpenMaicInteractivePreparation::Pending(pending),
+        OpenMaicInteractivePreparation::Dispatched,
     ))
 }
 
@@ -670,22 +660,23 @@ pub fn commit_openmaic_interactive_candidate(
     worker_document: &Value,
     generation: &OpenMaicInteractiveGeneration,
 ) -> Result<Value, Error> {
-    if create_request_id != pending.create_request_id.as_str()
-        || openmaic_interactive_request_sha256(request, &pending.selection)
-            != pending.request_sha256
+    if create_request_id != pending.dispatch.create_request_id.as_str()
+        || openmaic_interactive_request_sha256(request, &pending.dispatch.selection)
+            != pending.dispatch.request_sha256
         || generation.record["schema"].as_str() != Some(OPENMAIC_INTERACTIVE_RECORD_SCHEMA)
         || generation.record["create_request_id"].as_str() != Some(create_request_id)
-        || generation.record["request_sha256"].as_str() != Some(pending.request_sha256.as_str())
-        || generation.record["outline_document_id"] != pending.selection["document_id"]
-        || generation.record["outline_index"] != pending.selection["index"]
+        || generation.record["request_sha256"].as_str()
+            != Some(pending.dispatch.request_sha256.as_str())
+        || generation.record["outline_document_id"] != pending.dispatch.selection["document_id"]
+        || generation.record["outline_index"] != pending.dispatch.selection["index"]
     {
         return Err(invalid("INTERACTIVE_REQUEST_CHANGED"));
     }
     let epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(conn)?;
     let workspace_id = crate::ui_state::existing_workspace_id(conn)
         .map_err(|_| invalid("OpenMAIC interactive workspace identity unavailable"))?;
-    if epoch != pending.restore_epoch
-        || workspace_id.as_deref() != Some(pending.workspace_id.as_str())
+    if epoch != pending.dispatch.restore_epoch
+        || workspace_id.as_deref() != Some(pending.dispatch.workspace_id.as_str())
     {
         return Err(invalid("INTERACTIVE_WORKSPACE_CHANGED"));
     }
@@ -698,6 +689,61 @@ pub fn commit_openmaic_interactive_candidate(
         Some(&generation.record),
     )?;
     Ok(interactive_receipt(receipt))
+}
+
+pub fn reserve_dispatch(
+    conn: &mut Connection,
+    pending: &OpenMaicInteractivePending,
+    system_sha: &str,
+    user_sha: &str,
+) -> Result<DispatchAdmission, Error> {
+    let pending = &pending.dispatch;
+    dispatch::reserve(conn, pending, system_sha, user_sha, |conn| {
+        interactive_existing(
+            conn,
+            &pending.create_request_id,
+            &pending.request_sha256,
+            &pending.selection,
+        )
+    })
+}
+
+pub fn finish_dispatch(
+    conn: &mut Connection,
+    pending: &OpenMaicInteractivePending,
+    claim: &DispatchClaim,
+    failure: DispatchFailure,
+) -> Result<(), Error> {
+    dispatch::finish(conn, &pending.dispatch, claim, failure)
+}
+
+pub fn abandon_before_spawn(
+    conn: &mut Connection,
+    pending: &OpenMaicInteractivePending,
+    claim: &DispatchClaim,
+) -> Result<(), Error> {
+    dispatch::abandon_before_spawn(conn, &pending.dispatch, claim)
+}
+
+pub fn commit_dispatched_interactive_candidate(
+    conn: &mut Connection,
+    request: &Value,
+    pending: &OpenMaicInteractivePending,
+    claim: &DispatchClaim,
+    scene_pending: &course::OpenMaicPending,
+    worker_document: &Value,
+    generation: &OpenMaicInteractiveGeneration,
+) -> Result<Value, Error> {
+    dispatch::assert_owned(conn, claim, &pending.dispatch)?;
+    commit_openmaic_interactive_candidate(
+        conn,
+        &pending.dispatch.create_request_id,
+        request,
+        pending,
+        scene_pending,
+        worker_document,
+        generation,
+    )
 }
 
 /// The local-model request reuses the outline route's own model frame: only the

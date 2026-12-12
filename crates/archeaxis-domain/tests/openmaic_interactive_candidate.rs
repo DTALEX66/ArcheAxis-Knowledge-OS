@@ -242,7 +242,7 @@ fn prepare_and_commit(
     .unwrap()
     {
         OpenMaicInteractivePreparation::Pending(value) => value,
-        OpenMaicInteractivePreparation::Existing(_) => panic!("expected a fresh request"),
+        _ => panic!("expected a fresh request"),
     };
     let scene_pending =
         match course::prepare_openmaic_scene(conn, create_request_id, &scene_request).unwrap() {
@@ -330,6 +330,17 @@ fn one_interactive_outline_becomes_a_scene_candidate_with_its_chain_identity() {
     .unwrap();
     assert_eq!(scene_request["content"]["widgetType"], "diagram");
     assert_eq!(scene_request["content"]["html"], HTML);
+    let OpenMaicInteractivePreparation::Pending(pending) =
+        openmaic_interactive::prepare_openmaic_interactive_candidate(
+            &mut conn,
+            "interactive_1",
+            &request,
+            &selection,
+        )
+        .unwrap()
+    else {
+        panic!("expected a fresh request before the first scene commits");
+    };
     let first = prepare_and_commit(
         &mut conn,
         "interactive_1",
@@ -373,6 +384,19 @@ fn one_interactive_outline_becomes_a_scene_candidate_with_its_chain_identity() {
     );
     // A repeated request reads the same candidate and writes nothing.
     let before = conn.total_changes();
+    let replay = openmaic_interactive::reserve_dispatch(
+        &mut conn,
+        &pending,
+        &"a".repeat(64),
+        &"b".repeat(64),
+    )
+    .unwrap();
+    match replay {
+        openmaic_interactive::DispatchAdmission::Completed(receipt) => {
+            assert_eq!(receipt["document"], first["document"]);
+        }
+        _ => panic!("a late dispatch reservation must read the completed candidate"),
+    }
     assert!(matches!(
         openmaic_interactive::prepare_openmaic_interactive_candidate(
             &mut conn,
@@ -384,6 +408,66 @@ fn one_interactive_outline_becomes_a_scene_candidate_with_its_chain_identity() {
         OpenMaicInteractivePreparation::Existing(_)
     ));
     assert_eq!(conn.total_changes(), before);
+}
+
+#[test]
+fn retained_dispatch_stays_non_replayable_after_an_authorization_epoch_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = init_workspace(dir.path().join("workspace.sqlite").to_str().unwrap()).unwrap();
+    let outline_id = seed_outline(&mut conn);
+    let source = source(&mut conn);
+    let selection = openmaic_slide::read_outline_candidate(&conn, &outline_id, 0).unwrap();
+    let request = interactive_request(&outline_id, 0, &source);
+    let prepare = |conn: &mut Connection| {
+        openmaic_interactive::prepare_openmaic_interactive_candidate(
+            conn,
+            "interactive_1",
+            &request,
+            &selection,
+        )
+        .unwrap()
+    };
+    let OpenMaicInteractivePreparation::Pending(pending) = prepare(&mut conn) else {
+        panic!("expected a new request");
+    };
+    let openmaic_interactive::DispatchAdmission::Reserved(claim) =
+        openmaic_interactive::reserve_dispatch(
+            &mut conn,
+            &pending,
+            &"a".repeat(64),
+            &"b".repeat(64),
+        )
+        .unwrap()
+    else {
+        panic!("expected a reservation");
+    };
+    openmaic_interactive::finish_dispatch(
+        &mut conn,
+        &pending,
+        &claim,
+        openmaic_interactive::DispatchFailure {
+            status: 504,
+            stage: "local_model".into(),
+            message: "synthetic timeout".into(),
+            worker_outcome: json!({"status":"MODEL_TIMEOUT","reason":"MODEL_REQUEST_TIMEOUT"}),
+        },
+    )
+    .unwrap();
+    assert!(matches!(
+        prepare(&mut conn),
+        OpenMaicInteractivePreparation::Dispatched(
+            openmaic_interactive::DispatchDisposition::Failed(_)
+        )
+    ));
+    let tx = conn.transaction().unwrap();
+    archeaxis_store_sqlite::authorization_fence::install_after_restore(&tx).unwrap();
+    tx.commit().unwrap();
+    assert!(matches!(
+        prepare(&mut conn),
+        OpenMaicInteractivePreparation::Dispatched(
+            openmaic_interactive::DispatchDisposition::Unknown
+        )
+    ));
 }
 
 #[test]
@@ -403,7 +487,7 @@ fn a_receipt_that_does_not_describe_the_sent_reply_is_refused_before_a_write() {
     .unwrap()
     {
         OpenMaicInteractivePreparation::Pending(value) => value,
-        OpenMaicInteractivePreparation::Existing(_) => panic!("expected a fresh request"),
+        _ => panic!("expected a fresh request"),
     };
     let normalized = json!({"widgetType":"diagram","html":HTML,
         "extraction_strategy":"COMPLETE_DOCUMENT","katex_injected":false});

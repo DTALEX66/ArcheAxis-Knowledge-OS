@@ -1167,9 +1167,10 @@ jobs:
           "BE10_PREVIEW_CORE=$previewCore" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           python -B -m scripts.release.ci_runtime_checkpoint --repository . --run-id "$runtimeRunId" --seal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The desktop runtime ships the OpenMAIC provider too: name the runner's
-          # Node distribution as one donor so node.exe and its LICENSE cannot mismatch.
-          $nodeDir = Split-Path -Parent (Get-Command node).Source
+          # Frontend's Node is independent of the provider's pinned Windows runtime.
+          $nodeDir = Join-Path $env:ARCHEAXIS_RUN_ROOT 'openmaic-node'
+          python -B scripts/ci/prepare_openmaic_windows_node.py --destination "$nodeDir"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath (Join-Path $nodeDir 'LICENSE') -PathType Leaf)) {
             throw "the build runner's Node distribution has no LICENSE file"
           }
@@ -1450,6 +1451,10 @@ jobs:
       - name: Install locked frontend tooling
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Enforce design system static gate
+        run: |
+          uv run --frozen --no-sync python -B scripts/ci/check_design_system.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Enforce OSUI design and Chinese-first frontend contracts
         working-directory: frontend
         run: npm test -- --run
@@ -1485,9 +1490,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B -m scripts.release.ci_runtime_checkpoint --repository . --run-id "$runtimeRunId" --seal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The desktop runtime ships the OpenMAIC provider too: name the runner's
-          # Node distribution as one donor so node.exe and its LICENSE cannot mismatch.
-          $nodeDir = Split-Path -Parent (Get-Command node).Source
+          # Frontend's Node is independent of the provider's pinned Windows runtime.
+          $nodeDir = Join-Path $env:ARCHEAXIS_RUN_ROOT 'openmaic-node'
+          python -B scripts/ci/prepare_openmaic_windows_node.py --destination "$nodeDir"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath (Join-Path $nodeDir 'LICENSE') -PathType Leaf)) {
             throw "the build runner's Node distribution has no LICENSE file"
           }
@@ -1670,7 +1676,7 @@ jobs:
           if ($candidate.schema -ne 'archeaxis/release-candidate/v1' -or $candidate.commit -ne $env:GITHUB_SHA) { throw 'candidate provenance commit mismatch' }
           $installer = Join-Path $candidateRoot $candidate.installer.name
           if (-not (Test-Path -LiteralPath $installer) -or (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $candidate.installer.sha256) { throw 'candidate installer SHA-256 mismatch' }
-          ./desktop/scripts/verify_nsis_install.ps1 -Installer $installer -RequireCandidateIdentity -NativeToolsReceipt .project-local/task-runtime/aaos01-native-tools/receipt.json -GroupedOwnerLoop
+          ./desktop/scripts/verify_nsis_install.ps1 -Installer $installer -RequireCandidateIdentity -NativeToolsReceipt .project-local/task-runtime/aaos01-native-tools/receipt.json -GroupedOwnerLoop -RequireInstalledOpenmaicLoop
       - name: Upload installed native journey evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@834a144ee995460fba8ed112a2fc961b36a5ec5a
@@ -1683,6 +1689,7 @@ jobs:
             .project-local/runs/*/webdriver-*/tmp/journey/native-driver.log
             .project-local/task-runtime/aaos01-webdriver/**/receipt.json
             .project-local/task-runtime/aaos01-webdriver/**/install-preflight.json
+            .project-local/task-runtime/aaos01-webdriver/**/openmaic-installed.json
             .project-local/task-runtime/aaos01-webdriver/**/lifecycle-receipt.json
             .project-local/task-runtime/aaos01-webdriver/**/*.png
             .project-local/task-runtime/aaos01-webdriver/**/driver.log

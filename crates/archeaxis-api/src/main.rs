@@ -326,7 +326,10 @@ async fn main() {
                     ));
                     (
                         executor.store().clone(),
-                        archeaxis_api::runtime::router(executor),
+                        archeaxis_api::runtime::router_with_semantic_classifier(
+                            executor,
+                            launch.semantic_classifier.clone(),
+                        ),
                     )
                 }
                 Err(_) => {

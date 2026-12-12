@@ -7,7 +7,7 @@ import { outputReceipt } from "./fixtures/jobContentCoreFixture";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 type Entry=Record<string,unknown>;
-type Controls={entries:Entry[];text:string;lossNote:string;omitWhere:boolean;whereFault?:"extra"|"wrong-value"|"wrong-type";readGate?:Promise<void>;writeGate?:Promise<void>};
+type Controls={entries:Entry[];text:string;lossNote:string;format?:string;omitWhere:boolean;whereFault?:"extra"|"wrong-value"|"wrong-type";readGate?:Promise<void>;writeGate?:Promise<void>};
 const revision="a".repeat(64),sourceId="original-source",jobId="saved-job";
 const cases:ReadonlyArray<readonly [string,Entry[],Entry]>=[
  ["JSONL equal text in different records",[{kind:"object_path",path:"/name",value:"same",record:1},{kind:"object_path",path:"/name",value:"same",record:2}],{record:2}],
@@ -34,7 +34,7 @@ function transport(entries:Entry[]):Controls {
    return {job_id:jobId,input_ref:sourceId,state:"succeeded",attempt:2};
   }
   if(op==="job_output")return outputReceipt(p.kind,p.kind==="text"?controls.text:JSON.stringify(p.kind==="loss_report"
-   ?{params:{format:{locations:controls.entries}},loss_note:controls.lossNote}
+   ?{params:{format:{format:controls.format,locations:controls.entries}},loss_note:controls.lossNote}
    :[{kind:"line",path:["line-1"],char_start:0,char_end:Array.from(controls.text).length}]));
   if(op==="anchor_create"){
    const body=p.body as {revision:string;position:string;checksum:string};
@@ -133,4 +133,18 @@ it("SIMULATED: native text absent from the projected body cannot become a previe
  const controls=transport(cases[0][1]);controls.text="different body";show();second();preview();
  await screen.findByText("结构位置引用未确认；保留原件和任务结果后重试。");
  expect(screen.queryByLabelText("所选引用预览")).not.toBeInTheDocument();expect(hasWrite()).toBe(false);
+});
+
+it("SIMULATED: JSONL quotes a numeric field using its original spelling and its record",async()=>{
+ const controls=transport([
+  {kind:"object_path",path:"/rate",value:0.012,source_lexeme:"0.012",record:1},
+  {kind:"object_path",path:"/rate",value:0.012,source_lexeme:"1.20e-2",record:2},
+ ]);
+ controls.format="jsonl";controls.text='{"rate":0.012}\n{"rate":1.20e-2}';
+ const adopted=vi.fn();show(adopted);second();preview();
+ expect(await screen.findByLabelText("所选引用预览")).toHaveTextContent("1.20e-2");
+ save();await waitFor(()=>expect(adopted).toHaveBeenCalledOnce());
+ expect(bridge.call).toHaveBeenCalledWith("anchor_create",{source_id:sourceId,body:{revision,
+  position:JSON.stringify({type:"format_location",job_id:jobId,attempt:2,kind:"object_path",path:"/rate",where:{record:2}}),
+  checksum:createHash("sha256").update("1.20e-2").digest("hex")}});
 });

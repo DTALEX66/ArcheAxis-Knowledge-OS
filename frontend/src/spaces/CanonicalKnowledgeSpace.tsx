@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState } from "react";
-import { coreCommand } from "../api/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ApiError } from "../api/client";
+import { coreCommand, listKnowledgeLedger, type KnowledgeLedgerDto, type KnowledgeLedgerItemDto } from "../api/core";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { Section } from "../components/RealData";
 import { CanonicalLibrarySpace } from "./CanonicalLibrarySpace";
 import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
+import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
+import { isResearchReference, parseResearch } from "../presentation/researchRecord";
+import type { DocumentChecksDto, DocumentDto } from "../api/generated/core-contract";
+import type { ObjectReference, ResearchConclusion, ResearchDocument } from "../api/generated/research-contract";
 import { coreFailureReason, failureMessage, stateLabel } from "../presentation/labels";
 import type { ObjectTrailLevel } from "../components/NavTrail";
+import { matchesResearchOrigin, parseResearchOrigin, type CandidateJourneyTarget, type ResearchOrigin } from "../presentation/sourceJourney";
+import "./canonical-knowledge.css";
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid response");
@@ -16,15 +24,215 @@ function records(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) throw new Error("invalid list");
   return value.map(record);
 }
-import type { CandidateJourneyTarget } from "../presentation/sourceJourney";
 
-export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLearning,onTrail}:{initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
+type FixedResearch = {origin:ResearchOrigin;document:DocumentDto;research:ResearchDocument;conclusion:ResearchConclusion};
+
+async function readFixedResearch(origin:ResearchOrigin):Promise<FixedResearch> {
+  const document=await coreCommand<DocumentDto>("document_version",{document_id:origin.document_id,version:origin.version});
+  if(document.document_id!==origin.document_id||document.version!==origin.version||document.content_sha256!==origin.content_sha256)
+    throw new Error("research snapshot identity mismatch");
+  const research=parseResearch(record(record(document.editor_json).attrs).archeaxis_research);
+  const conclusion=research?.conclusions.find(item=>item.id===origin.conclusion_id);
+  if(!research||!conclusion)throw new Error("fixed research conclusion missing");
+  return {origin,document,research,conclusion};
+}
+
+type ResearchComparison = {
+  origin: ResearchOrigin;
+  message: string;
+  newer?: Pick<DocumentChecksDto, "version" | "content_sha256">;
+};
+
+// Omitting the version returns Core's current document identity. Neither its check
+// records nor knowledge qualification decide whether the pinned research is current.
+async function compareResearch(origin: ResearchOrigin): Promise<ResearchComparison> {
+  try {
+    const head = await coreCommand<DocumentChecksDto>("document_checks", { document_id: origin.document_id });
+    if (head.document_id !== origin.document_id || head.historical !== false
+      || !Number.isSafeInteger(head.version) || head.version < origin.version
+      || typeof head.content_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(head.content_sha256)) {
+      throw new Error("invalid current research identity");
+    }
+    if (head.version === origin.version) return { origin, message: head.content_sha256 === origin.content_sha256
+      ? "引用的研究版本与当前版本一致。"
+      : "同一版本的内容指纹不一致，请核对原研究。此处保留原引用。" };
+    return { origin, message: `研究已更新至第 ${head.version} 版。此条目仍引用第 ${origin.version} 版。`,
+      newer: { version: head.version, content_sha256: head.content_sha256 } };
+  } catch {
+    return { origin, message: "未能核对当前研究版本。此处保留原引用，可重新读取候选。" };
+  }
+}
+
+function FixedResearchPreview({value}:{value:FixedResearch}) {
+  const {origin,document,research,conclusion}=value;
+  const [opened,setOpened]=useState<{reference:ObjectReference;sha?:string}>();
+  const [comparison, setComparison] = useState<ResearchComparison>();
+  useEffect(() => {
+    let active = true;
+    void compareResearch(origin).then(result => { if (active) setComparison(result); });
+    return () => { active = false; };
+  }, [origin]);
+  const observed = comparison?.origin === origin ? comparison : undefined;
+  const newer = observed?.newer;
+  const attrs=(document.editor_json as {attrs?:{archeaxis_relations?:{schema?:unknown;relations?:unknown}}}).attrs;
+  const rawRelations=attrs?.archeaxis_relations;
+  const relations=rawRelations?.schema==="archeaxis.relations/v1"&&Array.isArray(rawRelations.relations)
+    ? rawRelations.relations.flatMap(relation=>relation&&typeof relation.id==="string"&&typeof relation.label==="string"
+        &&(relation.kind==="supports"||relation.kind==="contradicts")&&isResearchReference(relation.target)?[{
+          id:relation.id as string,label:relation.label as string,kind:relation.kind as "supports"|"contradicts",target:relation.target as ObjectReference,
+        }]:[])
+    : [];
+  const showRefs=(references:ObjectReference[])=>references.length?<ul>{references.map((reference,i)=><li key={i}>
+    <button type="button" onClick={()=>setOpened({reference})}>{reference.kind==="source"?"打开固定原件":reference.kind==="document"?`打开固定文档版本 ${reference.version}`:"读取固定知识"} {i+1}</button>
+  </li>)}</ul>:null;
+  const openResearch=()=>setOpened({reference:{kind:"document",document_id:origin.document_id,version:origin.version},sha:origin.content_sha256});
+  return <section aria-label="固定研究结论">
+    <h5>{document.title} · 研究版本 {origin.version}</h5>
+    <p role="status" aria-label="研究版本对照">{observed?.message ?? "正在核对研究版本…"}</p>
+    <p>{conclusion.text}</p>
+    <button type="button" onClick={openResearch}>查看固定研究版本</button>
+    {newer && <button type="button" onClick={() => setOpened({
+      reference: { kind: "document", document_id: origin.document_id, version: newer.version },
+      sha: newer.content_sha256,
+    })}>对照第 {newer.version} 版</button>}
+    {conclusion.sources.length?<section aria-label="结论来源"><h6>结论来源</h6>{showRefs(conclusion.sources)}</section>:null}
+    {conclusion.basis.length?<section aria-label="结论依据"><h6>结论依据</h6>{showRefs(conclusion.basis)}</section>:null}
+    {relations.length?<section aria-label="研究快照中的对照判断"><h6>研究快照中的对照判断</h6><ul>{relations.map(row=><li key={row.id}>
+      <p>{row.kind==="supports"?"支持":"相反"} · {row.label}</p>{showRefs([row.target])}</li>)}</ul></section>:null}
+    {research.counterevidence.length?<section aria-label="研究快照中的反证"><h6>研究快照中的反证</h6>{research.counterevidence.map(entry=><div key={entry.id}><p>{entry.text}</p>{showRefs(entry.references)}</div>)}</section>:null}
+    {research.unresolved.length?<section aria-label="研究快照中的未决事项"><h6>研究快照中的未决事项</h6>{research.unresolved.map(entry=><div key={entry.id}><p>{entry.text}</p>{showRefs(entry.references)}</div>)}</section>:null}
+    {opened?<PinnedReferencePanel reference={opened.reference} expectedDocumentSha={opened.sha} onOpenReference={reference=>setOpened({reference})} onClose={()=>setOpened(undefined)} embedded/>:null}
+  </section>;
+}
+
+const LEDGER_ROW_HEIGHT = 44;
+const LEDGER_OVERSCAN = 4;
+const LEDGER_WINDOW_HEIGHT = LEDGER_OVERSCAN * LEDGER_ROW_HEIGHT;
+const ledgerCurrentness: Record<KnowledgeLedgerItemDto["currentness"], string> = {
+  current: "有效",
+  superseded: "已被后继版本替代",
+  not_current: "非有效",
+  unavailable: "有效状态暂不可用",
+};
+
+function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: string) => void }) {
+  const [page, setPage] = useState<KnowledgeLedgerDto | null>(null);
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; retry: "page" | "restart" | "none"; cursor?: string } | null>(null);
+  const [windowIndex, setWindowIndex] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(360);
+  const [focused, setFocused] = useState<number | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const savedScrollTop = useRef(0);
+  const inFlight = useRef(false);
+
+  async function load(cursor?: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setFailure(null);
+    try {
+      const result = await listKnowledgeLedger(cursor);
+      if (cursor === undefined) {
+        savedScrollTop.current = 0;
+        if (viewport.current) viewport.current.scrollTop = 0;
+        setWindowIndex(0);
+        setFocused(null);
+      }
+      setPage(previous => cursor === undefined || !previous
+        ? result
+        : { ...result, items: [...previous.items, ...result.items] });
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : undefined;
+      if (status === 404 || status === 405) {
+        setFailure({ message: "当前本地核心暂不提供知识账本，可继续使用搜索。", retry: "none" });
+      } else if (cursor !== undefined && (status === 400 || status === 409)) {
+        setFailure({ message: "知识账本的续读位置已失效。请从第一页重新读取。", retry: "restart" });
+      } else {
+        setFailure({ message: coreFailureReason(error) ?? "知识账本读取失败，请重试。", retry: "page", cursor });
+      }
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  // The first page is requested only when the user enters the ledger.
+  useEffect(() => { void load(); }, []);
+  useLayoutEffect(() => {
+    if (!hidden && viewport.current) viewport.current.scrollTop = savedScrollTop.current;
+  }, [hidden]);
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element || hidden) return;
+    const measure = () => {
+      if (element.clientHeight > 0) setViewportHeight(element.clientHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hidden]);
+
+  const items = page?.items ?? [];
+  const next = page?.next_cursor ?? null;
+  const loadedHeight = items.length * LEDGER_ROW_HEIGHT;
+  const windowStart = windowIndex * LEDGER_OVERSCAN;
+  const first = Math.max(0, windowStart - LEDGER_OVERSCAN);
+  // The forward overscan covers the full distance to the next window anchor.
+  const end = Math.min(items.length, windowStart + Math.ceil(viewportHeight / LEDGER_ROW_HEIGHT) + LEDGER_OVERSCAN);
+
+  function renderRow(item: KnowledgeLedgerItemDto, index: number) {
+    const label = item.head.trim() ? item.head : item.knowledge_id;
+    return <li className="knowledge-ledger-row" key={item.knowledge_id} data-knowledge-ledger-row=""
+      data-knowledge-id={item.knowledge_id} aria-posinset={index + 1} aria-setsize={page?.snapshot_count}
+      style={{ top: index * LEDGER_ROW_HEIGHT, height: LEDGER_ROW_HEIGHT }}>
+      <button type="button" title={label} onClick={() => onOpen(item.knowledge_id)}
+        onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}>{label}</button>
+      <span>{stateLabel(item.status)} · {ledgerCurrentness[item.currentness]}</span>
+    </li>;
+  }
+
+  return <div hidden={hidden} data-section="knowledge-ledger" data-total-rows={page?.snapshot_count}
+    data-loaded-rows={items.length}>
+    {page && <p>已读取 {items.length} / {page.snapshot_count} 个知识版本</p>}
+    <div ref={viewport} className="knowledge-ledger-viewport" data-knowledge-ledger-viewport="" hidden={items.length === 0}
+      tabIndex={0} role="region" aria-label="知识账本滚动区域" onScroll={event => {
+        if (hidden) return;
+        const offset = event.currentTarget.scrollTop;
+        const nextWindow = Math.floor(offset / LEDGER_WINDOW_HEIGHT);
+        if (nextWindow !== Math.floor(savedScrollTop.current / LEDGER_WINDOW_HEIGHT)) setWindowIndex(nextWindow);
+        savedScrollTop.current = offset;
+        if (!failure && next !== null && loadedHeight - viewportHeight - offset <= LEDGER_WINDOW_HEIGHT) {
+          void load(next);
+        }
+      }}>
+      <ul className="knowledge-ledger-list" aria-label="知识账本版本" style={{ height: loadedHeight }}>
+        {focused !== null && focused < first && items[focused] && renderRow(items[focused], focused)}
+        {items.slice(first, end).map((item, offset) => renderRow(item, first + offset))}
+        {focused !== null && focused >= end && items[focused] && renderRow(items[focused], focused)}
+      </ul>
+    </div>
+    {page && items.length === 0 && !failure && !pending && <p>知识账本尚无记录。</p>}
+    {pending && <p role="status">正在读取知识账本…</p>}
+    {failure && <p role="status">{failure.message}</p>}
+    {failure?.retry === "restart" && <button type="button" onClick={() => void load()}>重新读取账本</button>}
+    {failure?.retry === "page" && <button type="button" onClick={() => void load(failure.cursor)}>重试读取账本</button>}
+    {!failure && next !== null && <button type="button" disabled={pending} onClick={() => void load(next)}>加载更多</button>}
+    {!failure && page && <button type="button" disabled={pending} onClick={() => void load()}>刷新账本</button>}
+  </div>;
+}
+
+export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLearning,onTrail,embeddedLedgerOpen}:{initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;embeddedLedgerOpen?:boolean}) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
+  const [ledgerMode, setLedgerMode] = useState<"new" | "visible" | "hidden">("new");
   const [documents,setDocuments]=useState<Record<string,unknown>[]>([]);
   const [documentId,setDocumentId]=useState<string|null>(null);
   const [transforms, setTransforms] = useState<Record<string, unknown>[]>([]);
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
+  const [fixedResearch,setFixedResearch]=useState<FixedResearch>();
   const [qualification, setQualification] = useState<unknown>(null);
   const [qualificationState, setQualificationState] = useState<"pending"|"ready"|"unavailable">("pending");
   const [reviewer, setReviewer] = useState("");
@@ -35,13 +243,24 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
   const epoch = useRef(0);
   const draftDirty = useRef(false);
   const noteOwner = useRef<string|null>(null);
-  function selectDocument(id:string|null) {
+  const unsavedDraft = useAaosConfirm();
+  async function selectDocument(id:string|null) {
     if(id===documentId)return;
-    if(draftDirty.current&&!window.confirm("草稿尚未保存，请先保留文字。仍要关闭或切换文档吗？"))return;
+    if(draftDirty.current){
+      const confirmed = await unsavedDraft.request({
+        title: "草稿尚未保存",
+        description: "草稿尚未保存，关闭或切换文档后本次编辑内容将丢失。",
+        confirmLabel: "离开并放弃草稿",
+        cancelLabel: "留在本页",
+        tone: "danger",
+      });
+      if(!confirmed)return;
+    }
     setDocumentId(id);
   }
   async function search() {
-    const current = ++epoch.current; setSelected(null); setMessage(""); setFailureReason(null);
+    setLedgerMode(mode => mode === "new" ? mode : "hidden");
+    const current = ++epoch.current; setSelected(null); setFixedResearch(undefined); setMessage(""); setFailureReason(null);
     try {
       const result = record(await coreCommand("search", {q:query,active_only:false}));
       const found = records(result.items), extracted = records(result.transforms), docs = records(result.documents ?? []);
@@ -51,7 +270,7 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
     } catch (error) {setMessage("搜索失败，请重试。不会将失败显示为空结果。");setFailureReason(coreFailureReason(error));}
   }
   async function open(id: string) {
-    const current = ++epoch.current; setSelected(null); setQualification(null); setQualificationState("pending"); setFailureReason(null);
+    const current = ++epoch.current; setSelected(null); setFixedResearch(undefined); setQualification(null); setQualificationState("pending"); setFailureReason(null);
     if(noteOwner.current!==id){noteOwner.current=id;setNote("");}
     // Annotation reads cannot grant or veto the user's version-bound review.
     // Attach the rejection handler immediately, including if the object read fails.
@@ -64,11 +283,17 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
       const data = record(detail);
       if (data.knowledge_id !== id || typeof data.body !== "string" || typeof data.version !== "string" || !data.version) throw new Error("invalid knowledge fields");
       if(initialCandidate){if(data.knowledge_id!==initialCandidate.knowledge_id||data.source_id!==initialCandidate.source_id||data.anchor_id!==initialCandidate.anchor_id)throw new Error("candidate identity mismatch");const anchor=record(await coreCommand("anchor_resolve",{source_id:initialCandidate.source_id,anchor_id:initialCandidate.anchor_id}));if(anchor.source_id!==initialCandidate.source_id||anchor.anchor_id!==initialCandidate.anchor_id||anchor.source_revision!==initialCandidate.source_revision||anchor.current_source_revision!==initialCandidate.source_revision||anchor.status!=="CURRENT"||anchor.scope!=="locator_provenance_only")throw new Error("candidate source version mismatch");}
+      if (current !== epoch.current) return;
+      const expected=initialCandidate?.research_origin;
+      const origin=parseResearchOrigin(data.research_origin);
+      if ((data.research_origin!==undefined&&!origin)||(expected&&!matchesResearchOrigin(origin,expected)))
+        throw new Error("research candidate provenance mismatch");
+      const research=origin?await readFixedResearch(origin):undefined;
       if (current === epoch.current) {
-        setSelected(data);setMessage("");
+        setSelected(data);setFixedResearch(research);setMessage("");
         void proofRequest.then(proof=>{if(current===epoch.current){setQualification(proof.value);setQualificationState(proof.state);}});
       }
-    } catch (error) {setMessage("候选或来源绑定读取失败，审核按钮不可用。");setFailureReason(coreFailureReason(error));}
+    } catch (error) {if(current===epoch.current){setMessage("候选或来源绑定读取失败，审核按钮不可用。");setFailureReason(coreFailureReason(error));}}
   }
   useEffect(()=>{if(initialCandidate)void open(initialCandidate.knowledge_id);return()=>{epoch.current++;};},[initialCandidate]);
   async function review(action: "accepted"|"rejected"|"deprecated") {
@@ -104,13 +329,22 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
     }
     onTrail?.(levels);
   }, [selected, onTrail]);
-  return <Section title="知识库"><p>候选、已接受知识和提取文本分别展示；审核由当前使用者作出。</p>
+  const embedded = embeddedLedgerOpen !== undefined;
+  const content = <><p>候选、已接受知识和提取文本分别展示；审核由当前使用者作出。</p>
     <form onSubmit={event=>{event.preventDefault();void search();}} tabIndex={-1} data-section="search"><label>搜索内容 <input value={query} onChange={event=>setQuery(event.target.value)} /></label><button>搜索</button></form>
-    <ul tabIndex={-1} data-section="candidates" aria-label="知识候选列表">{items.map(item=><li key={String(item.knowledge_id)}><button onClick={()=>void open(String(item.knowledge_id))}>{String(item.head)}</button> · {stateLabel(item.status)} · {item.active === true ? "有效" : "非有效"}</li>)}</ul>
+    {!embedded && !initialCandidate && <button type="button" aria-expanded={ledgerMode === "visible"}
+      onClick={() => setLedgerMode(mode => mode === "visible" ? "hidden" : "visible")}>
+      {ledgerMode === "visible" ? "查看搜索结果" : "浏览知识账本"}
+    </button>}
+    <div tabIndex={-1} data-section="candidates">
+      <ul hidden={ledgerMode === "visible"} aria-label="知识候选列表">{items.map(item=><li key={String(item.knowledge_id)}><button onClick={()=>void open(String(item.knowledge_id))}>{String(item.head)}</button> · {stateLabel(item.status)} · {item.active === true ? "有效" : "非有效"}</li>)}</ul>
+      {(embedded || ledgerMode !== "new") && <KnowledgeLedger hidden={embedded ? !embeddedLedgerOpen : ledgerMode !== "visible"} onOpen={id => void open(id)} />}
+    </div>
     <h4>来源提取文本</h4><ul tabIndex={-1} data-section="transforms" aria-label="来源提取文本列表">{transforms.map(item=><li key={String(item.transform_id)}>{String(item.head)} · 来源 {String(item.source_id)} · 引擎 {String(item.engine)}</li>)}</ul>
-    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button onClick={()=>selectDocument(String(item.document_id))}>{String(item.title)} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
-    {documentId?<div><button onClick={()=>selectDocument(null)}>关闭搜索文档</button><CanonicalLibrarySpace key={documentId} initialDocumentId={documentId} onDirtyChange={value=>{draftDirty.current=value;}}/></div>:null}
-    {selected ? <article aria-label="候选对照"><h4>类型 {String(selected.title)}</h4><pre>{String(selected.body)}</pre><p>状态 {stateLabel(selected.status)} · 版本 {String(selected.version)}</p><p>{qualificationState==="ready"?"来源与核验标注已读取；采用仍由使用者决定。":qualificationState==="pending"?"来源与核验标注尚未读回；可独立作出采用选择。":"来源与核验标注读取失败，可重新读取；未将失败写成核验通过，也不替代采用选择。"}</p>{qualificationState==="ready"?<RawReceiptButton label="Core 证据与资格回执" payload={qualification} />:null}
+    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button onClick={()=>void selectDocument(String(item.document_id))}>{String(item.title)} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
+    {documentId?<div><button onClick={()=>void selectDocument(null)}>关闭搜索文档</button><CanonicalLibrarySpace key={documentId} initialDocumentId={documentId} onDirtyChange={value=>{draftDirty.current=value;}}/></div>:null}
+    {selected ? <article aria-label="候选对照" data-knowledge-id={String(selected.knowledge_id)}><h4>类型 {String(selected.title)}</h4><pre>{String(selected.body)}</pre><p>状态 {stateLabel(selected.status)} · 版本 {String(selected.version)}</p><p>{qualificationState==="ready"?"来源与核验标注已读取；采用仍由使用者决定。":qualificationState==="pending"?"来源与核验标注尚未读回；可独立作出采用选择。":"来源与核验标注读取失败，可重新读取；未将失败写成核验通过，也不替代采用选择。"}</p>{qualificationState==="ready"?<RawReceiptButton label="Core 证据与资格回执" payload={qualification} />:null}
+      {fixedResearch?<FixedResearchPreview key={String(selected.knowledge_id)} value={fixedResearch}/>:null}
       <label>审核者 <input value={reviewer} onChange={event=>setReviewer(event.target.value)} /></label><label>审核备注 <textarea value={note} onChange={event=>setNote(event.target.value)} /></label>
       <button disabled={!reviewer.trim()||busy} onClick={()=>void review("accepted")}>接受当前候选</button><button disabled={!reviewer.trim()||busy} onClick={()=>void review("rejected")}>拒绝当前候选</button><button disabled={!reviewer.trim()||busy} onClick={()=>void review("deprecated")}>降级为弃用</button>
       <button disabled={busy} onClick={()=>void open(String(selected.knowledge_id))}>重新读取候选</button><button disabled={busy||selected.status!=="accepted"} onClick={()=>void study()}>由当前知识建立学习问题</button></article>:null}
@@ -119,5 +353,9 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
       {showMachine?<MachineAnswerPanel key={`${String(selected.knowledge_id)}:${String(selected.version)}`} knowledgeId={String(selected.knowledge_id)} />:null}
     </> : null}
     {message?<p role="status">{message}</p>:null}
-    {failureReason?<p className="state-reason">{failureReason}</p>:null}</Section>;
+    {failureReason?<p className="state-reason">{failureReason}</p>:null}
+    {unsavedDraft.dialog}</>;
+  return embedded
+    ? <section className="space-card" aria-label="知识账本" hidden={!embeddedLedgerOpen}>{content}</section>
+    : <Section title="知识库">{content}</Section>;
 }

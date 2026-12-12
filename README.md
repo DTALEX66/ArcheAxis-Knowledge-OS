@@ -1,14 +1,14 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
-> **最新基准：[项目总纲与权威总入口](AUTHORITY.md#0-当前定位定义与最近决定) · [近两日13组对话与包](docs/history/owner-dialogue-20261101-current-goals/README.md) · 产品身份V2.3 · 唯一闭环V3。** [PROJECT_CURRENT.md](PROJECT_CURRENT.md)只作薄导航；[统一归档逐项对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)及其他资料为历史和补充材料。AI侧覆盖任意领域知识转化。
+> **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。
 
 本地优先的个人 Human–AI 双向知识与学习工作台：以资料与知识对象为中心，贯通多格式整理、多源比较、学习与表达和 AI 资产复用。
 
-保留原件便于回查识别、转换和整理中的错误；通过百科、社区、论坛及学术等公开来源搜索比较，呈现一致、差异和待核实内容，支持持续修订。来源记录用于回查与纠错，单份原件、网络结果或模型回答均不自动具有唯一事实权威。普通保存、展示和学习不等待联网核验或人工事实审批；实际来源覆盖、限流与失败状态按运行结果说明。新任务包定位、目标及来源见[Owner选择记录](workspace/intake/20261101-positioning-loop-update/README.md)；定位与规则见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)、[内容规范](PROJECT_CONTRACT.yaml)和[Owner 最新决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十六任意领域ai工作内容转化为知识2026-11-01)。
+保留原件便于回查识别、转换和整理中的错误；通过百科、社区、论坛及学术等公开来源搜索比较，呈现一致、差异和待核实内容，支持持续修订。来源记录用于回查与纠错，单份原件、网络结果或模型回答均不自动具有唯一事实权威。普通保存、展示和学习不等待联网核验或人工事实审批；实际来源覆盖、限流与失败状态按运行结果说明。新任务包定位、目标及来源见[Owner选择记录](workspace/intake/20261101-positioning-loop-update/README.md)；定位与规则见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)、[内容规范](PROJECT_CONTRACT.yaml)和[AI 知识转化决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十六任意领域ai工作内容转化为知识2026-11-01)。
 
 人类侧贯通资料、研究、学习与表达；AI侧将任意领域AI工作中的可复用内容、成果、问题、错误、解决办法、工作流、规范及更新转化为知识候选，沿既有治理流程进入授权使用、反馈、纠正和复测。编程只是示例；原始会话与运行上下文仍留在来源系统。会话与任务面板是交互入口，内容校验、人类掌握和AI采用分别呈现。专业制作/科研执行在外部完成，AAOS承接目标、计划、可选成果、反馈和复习。五稳定入口为工作台、资料与知识、研究与比较、学习与表达、AI助手；现行澄清见[AI知识转化决定](workspace/intake/20261101-ai-knowledge-conversion/README.md)，这是产品目标，实际资格另验。
 
-**当前状态：PARTIAL。** Owner 于2026-10-18恢复项目内实施；当前范围读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)，实际进度读[执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)。[接手入口](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)与[会话整合](docs/current/AAOS-SESSION-RECONCILIATION-20261018.md)记录本轮证据和未完成项。测试、构建、CI、安装运行和Owner验收分别判断，当前没有可靠的整体完成率。
+执行范围读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)，实际进度、候选版本与未验项读[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。[新会话交接](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)包含项目过程和接续提示词。
 
 正式宿主是 `frontend/`（React/TypeScript/Vite）和 `src-tauri/`（Tauri 2）。Rust Core 是 SQLite/CAS 唯一写者，Python workers 隔离运行。普通文档保存不以模型或云核验为前置；候选知识的人工接受另行执行。详见[合同](PROJECT_CONTRACT.yaml)及[当前架构](docs/architecture/CURRENT_ARCHITECTURE.md)。
 
@@ -45,7 +45,20 @@ AI侧还承担任意领域工作经验转知识、知识治理及实际采用/�
 - **去重处理**: SHA256哈希防重复
 - **批量上传**: 一次上传多个文件
 
+## 安装与源码入口
+
+Windows 用户请从已验收的候选下载对应的安装器，核对公布的 SHA-256 后运行。安装位置、数据保留和便携副本见 [Windows 安装说明](desktop/README.md)。根目录的 `run_all`、`run_windows` 脚本仅启动兼容版 Python 服务。加 `--help` 可查看命令，不会安装依赖或迁移数据。
+
+| 需要处理的内容 | 从这里进入 |
+| --- | --- |
+| 正式界面与桌面启动 | [frontend](frontend/) · [src-tauri](src-tauri/) |
+| 命令桥、真实后端与存储 | [宿主适配](desktop/src-tauri/) · [Rust Core](crates/) |
+| 原件解析与课程生成 | [Python workers](services/python-workers/) · [学习服务](services/learning-providers/) |
+| 本地构建与安装验收 | [运行命令](scripts/runtime/) · [原生验收](scripts/probes/) · [安装脚本](desktop/scripts/) |
+
 ## 开发入口
+
+从源码安装需要 Python 3.11.5 或更高版本。Windows 桌面安装器自带 Python 运行环境。
 
 先读[共享资源与工具链索引](docs/SHARED_RESOURCE_PATH_INDEX.md)、[运行交付索引](docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md)和[验证规则](docs/VERIFICATION_POLICY.md)，优先使用项目现有环境及lockfile。Python-era FastAPI入口属于兼容/供体路径，不能替代正式Tauri宿主启动与验证。
 
@@ -61,7 +74,7 @@ node scripts/runtime/frontend.mjs build
 
 - [正式宿主与命令边界](src-tauri/README.md)
 - [当前构建、运行与交付入口](docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md)
-- [当前任务与证据](docs/current/AAOS-SESSION-RECONCILIATION-20261018.md)
+- [2026-10-18 会话整合（历史）](docs/current/AAOS-SESSION-RECONCILIATION-20261018.md)
 - [原始资料与归档入口](AAOS-资料索引.md)
 - [文档权威索引](docs/DOCUMENTATION_AUTHORITY_INDEX.md)
 - [文档身份路由](docs/current/AAOS-AUTHORITY-ROUTES.json)

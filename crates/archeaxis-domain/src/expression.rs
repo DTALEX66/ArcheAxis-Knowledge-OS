@@ -360,6 +360,41 @@ pub fn validate_editor(conn: &Connection, editor: &Value) -> Result<(), Error> {
     Ok(())
 }
 
+/// Project the saved layout into JSON Canvas. Media captions are text nodes;
+/// the exact original media identity and context stay in the export manifest.
+pub(crate) fn static_canvas(editor: &Value) -> Result<Option<Value>, Error> {
+    let Some(raw) = editor["attrs"].get("archeaxis_expression") else {
+        return Ok(None);
+    };
+    let saved: Expression = serde_json::from_value(raw.clone())
+        .map_err(|_| bad("invalid saved expression for static Canvas export"))?;
+    if saved.schema != SCHEMA {
+        return Err(bad("unsupported expression schema for Canvas export"));
+    }
+    let nodes: Vec<_> = saved
+        .nodes
+        .iter()
+        .map(|node| {
+            serde_json::json!({
+                "id":node.id, "type":"text", "text":node.text,
+                "x":node.x.round() as i64, "y":node.y.round() as i64,
+                "width":node.width.round() as i64, "height":node.height.round() as i64
+            })
+        })
+        .collect();
+    let edges: Vec<_> = saved
+        .edges
+        .iter()
+        .map(|edge| {
+            serde_json::json!({
+                "id":edge.id, "fromNode":edge.from_node, "toNode":edge.to_node,
+                "label":edge.label, "toEnd":"arrow"
+            })
+        })
+        .collect();
+    Ok(Some(serde_json::json!({"nodes":nodes, "edges":edges})))
+}
+
 /// Deterministic pure-text projection for recognized expression nodes/captions and labels.
 /// Unknown historical attrs never acquire invented text semantics. No lookup or normalization.
 pub fn text_projection(editor: &Value) -> Option<String> {

@@ -1,3 +1,5 @@
+import type { AaosIconName } from "../components/AaosIcon";
+
 const STATE_LABELS: Record<string, string> = {
   available: "可用",
   unavailable: "不可用",
@@ -41,6 +43,70 @@ const STATE_LABELS: Record<string, string> = {
 
 export function stateLabel(value: unknown): string {
   return typeof value === "string" ? STATE_LABELS[value] ?? "状态未知" : "状态未知";
+}
+
+/** 纯黑白决策：状态不靠颜色区分，而靠图标形状 + 中文文案 + 结构差异。 */
+export type AaosStatusTone = "neutral" | "emphasis";
+
+export interface StatusPresentation {
+  /** 中文业务语义文案，不含任何内部标识符。 */
+  label: string;
+  /** AaosIcon 的具名图标；形状差异承担状态辨识。 */
+  icon: AaosIconName;
+  /** 结构差异（字重/边框线型），不依赖颜色。 */
+  tone: AaosStatusTone;
+}
+
+const STATUS_ICONS: Record<string, { icon: AaosIconName; tone: AaosStatusTone }> = {
+  available: { icon: "Review", tone: "neutral" },
+  ready: { icon: "Review", tone: "neutral" },
+  completed: { icon: "Review", tone: "neutral" },
+  succeeded: { icon: "Review", tone: "neutral" },
+  verified: { icon: "Review", tone: "neutral" },
+  accepted: { icon: "Review", tone: "neutral" },
+  approved: { icon: "Review", tone: "neutral" },
+  adopted: { icon: "Review", tone: "neutral" },
+  granted: { icon: "Lock", tone: "neutral" },
+  recorded: { icon: "Write", tone: "neutral" },
+  retained: { icon: "Evidence", tone: "neutral" },
+  anchored: { icon: "Connection", tone: "neutral" },
+  immutable: { icon: "Lock", tone: "neutral" },
+  running: { icon: "Workflow", tone: "emphasis" },
+  booting: { icon: "Workflow", tone: "emphasis" },
+  checking: { icon: "Search", tone: "emphasis" },
+  reconnecting: { icon: "Connection", tone: "emphasis" },
+  queued: { icon: "Workflow", tone: "neutral" },
+  pending: { icon: "Workflow", tone: "neutral" },
+  open: { icon: "Workflow", tone: "neutral" },
+  requeued: { icon: "Workflow", tone: "neutral" },
+  delivered: { icon: "Import", tone: "neutral" },
+  idle: { icon: "Workspace", tone: "neutral" },
+  failed: { icon: "Close", tone: "emphasis" },
+  blocked: { icon: "Lock", tone: "emphasis" },
+  rejected: { icon: "Close", tone: "emphasis" },
+  cancelled: { icon: "Close", tone: "emphasis" },
+  stopped: { icon: "Close", tone: "emphasis" },
+  unavailable: { icon: "Close", tone: "emphasis" },
+  incompatible: { icon: "Close", tone: "emphasis" },
+  revoked: { icon: "Close", tone: "emphasis" },
+  withdrawn: { icon: "Close", tone: "emphasis" },
+  deprecated: { icon: "Close", tone: "neutral" },
+  missing: { icon: "Search", tone: "emphasis" },
+  unverified: { icon: "Search", tone: "neutral" },
+  unreviewed: { icon: "Search", tone: "neutral" },
+  candidate: { icon: "Knowledge", tone: "neutral" },
+  safe_mode: { icon: "Lock", tone: "emphasis" },
+};
+
+/** 状态展示的唯一出口：组件不得各自实现“图标 + 文案”。 */
+export function statusPresentation(value: unknown): StatusPresentation {
+  const key = typeof value === "string" ? value : "";
+  const mapped = Object.prototype.hasOwnProperty.call(STATUS_ICONS, key) ? STATUS_ICONS[key] : undefined;
+  return {
+    label: stateLabel(value),
+    icon: mapped?.icon ?? "Workspace",
+    tone: mapped?.tone ?? "neutral",
+  };
 }
 
 /** A connection response does not verify a task, engine or output. */

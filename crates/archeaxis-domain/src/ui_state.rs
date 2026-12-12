@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashSet};
 
 const ID_KEY: &str = "ui_workspace_identity_v1";
 const STATE_KEY: &str = "ui_working_state_v1";
+const OPENMAIC_PENDING_MAX_BYTES: usize = 4096;
 const ABANDONED_KEY: &str = "ui_job_abandonments_v1";
 const MAX_BYTES: usize = 1_048_576;
 const BASIS: &str = "archeaxis.ui-working-state/v1";
@@ -211,6 +212,62 @@ pub struct PendingMachine {
     pub body: Value,
     pub origin_restore_epoch: String,
 }
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct OpenMaicDocumentPin {
+    pub document_id: String,
+    pub version: i64,
+    pub content_sha256: String,
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum OpenMaicTarget {
+    LessonOutline {
+        goal_sha256: String,
+    },
+    InteractiveOutline {
+        goal_sha256: String,
+    },
+    Scene {
+        outline: OpenMaicDocumentPin,
+        section_id: String,
+        section_index: u32,
+    },
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenMaicObservedFailure {
+    Unauthorized,
+    Invalid,
+    Unavailable,
+    Timeout,
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PendingOpenMaic {
+    pub request_id: String,
+    pub material: OpenMaicDocumentPin,
+    pub target: OpenMaicTarget,
+    pub origin_restore_epoch: String,
+    pub observed_failure: Option<OpenMaicObservedFailure>,
+}
+impl PendingOpenMaic {
+    fn result_document_id(&self) -> String {
+        match &self.target {
+            OpenMaicTarget::LessonOutline { .. } => {
+                crate::openmaic_outline::openmaic_outline_generate_document_id(&self.request_id)
+            }
+            OpenMaicTarget::InteractiveOutline { .. } => {
+                crate::openmaic_interactive_outline::openmaic_interactive_outline_document_id(
+                    &self.request_id,
+                )
+            }
+            OpenMaicTarget::Scene { .. } => {
+                crate::course::openmaic_scene_document_id(&self.request_id)
+            }
+        }
+    }
+}
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClearJob {
@@ -256,6 +313,8 @@ pub struct State {
     pub pending_reviews: BTreeMap<String, PendingReview>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pending_machine: BTreeMap<String, PendingMachine>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_openmaic: Option<PendingOpenMaic>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -284,7 +343,7 @@ pub struct ClearSaved {
     pub content_sha256: String,
     pub saved_version: i64,
 }
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Stored {
     schema: String,
@@ -610,6 +669,35 @@ fn check_preparation_saved(conn: &Connection, attempt: &PreparationAttempt) -> R
     Ok(())
 }
 fn validate(state: &State) -> Result<(), Error> {
+    if let Some(pending) = &state.pending_openmaic {
+        let sha = |value: &str| {
+            value.len() == 64
+                && value
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        };
+        let pin = |value: &OpenMaicDocumentPin| {
+            identity(&value.document_id)
+                && (1..=9_007_199_254_740_991).contains(&value.version)
+                && sha(&value.content_sha256)
+        };
+        let target_valid = match &pending.target {
+            OpenMaicTarget::LessonOutline { goal_sha256 }
+            | OpenMaicTarget::InteractiveOutline { goal_sha256 } => sha(goal_sha256),
+            OpenMaicTarget::Scene {
+                outline,
+                section_id,
+                ..
+            } => pin(outline) && !section_id.is_empty() && section_id.chars().count() <= 128,
+        };
+        if !identity(&pending.request_id)
+            || !pin(&pending.material)
+            || !target_valid
+            || !(pending.origin_restore_epoch == "initial" || hex32(&pending.origin_restore_epoch))
+        {
+            return Err(Error::Invalid("invalid OpenMAIC recovery identity"));
+        }
+    }
     if state.teaching_drafts.len() > 32 {
         return Err(Error::Invalid("teaching draft limit exceeded"));
     }
@@ -623,14 +711,16 @@ fn validate(state: &State) -> Result<(), Error> {
             }
         }
         use crate::teaching::RecordKind::*;
-        let page = match draft.form.kind {
-            Observation | Requirement => "08",
-            Proposal => "09",
-            Delivery => "10",
-            TeachBack => "11",
-            Feedback | Revision => "12",
+        // External practice forms can be prepared and resumed on any teaching page.
+        let page = draft.page_id.as_str();
+        let valid_page = match draft.form.kind {
+            Delivery => page == "10",
+            TeachBack => page == "11",
+            Observation | Requirement | Proposal | Feedback | Revision => {
+                matches!(page, "08" | "09" | "10" | "11" | "12")
+            }
         };
-        if draft.page_id != page
+        if !valid_page
             || key
                 != &format!(
                     "{}:{}",
@@ -660,11 +750,23 @@ fn validate(state: &State) -> Result<(), Error> {
             return Err(Error::Invalid("invalid teaching draft"));
         }
         if let Some(record) = &draft.pending_record {
+            let requirement = crate::openmaic_pbl::parse_teaching_requirement(record)
+                .map_err(|_| Error::Invalid("invalid frozen PBL teaching requirement"))?;
+            let content_matches = match requirement {
+                Some(requirement) => {
+                    requirement.text == draft.form.content
+                        && draft.preparation.as_ref().is_some_and(|preparation| {
+                            preparation.document_id == requirement.preparation.document_id
+                                && preparation.version == requirement.preparation.version
+                        })
+                }
+                None => record.content == draft.form.content,
+            };
             if record.schema != crate::teaching::RECORD_SCHEMA
                 || !identity(&record.record_id)
                 || record.kind != draft.form.kind
                 || record.purpose != draft.form.purpose.trim()
-                || record.content != draft.form.content
+                || !content_matches
                 || record.knowledge_id != draft.knowledge_id.as_deref().unwrap_or("")
                 || record.knowledge_version != record.knowledge_id
                 || record.course_id != draft.course_id
@@ -949,15 +1051,18 @@ fn validate(state: &State) -> Result<(), Error> {
     }
     Ok(())
 }
+fn openmaic_pending_key(workspace_id: &str) -> String {
+    format!("ui_pending_openmaic_v1_{workspace_id}")
+}
 fn stored(conn: &Connection, id: &str, restore_epoch: &str) -> Result<Stored, Error> {
-    match meta(conn, STATE_KEY)? {
-        None => Ok(Stored {
+    let mut record = match meta(conn, STATE_KEY)? {
+        None => Stored {
             schema: BASIS.into(),
             workspace_id: id.into(),
             restore_epoch: restore_epoch.into(),
             state_revision: 0,
             state: State::default(),
-        }),
+        },
         Some(raw) => {
             if raw.len() > MAX_BYTES + 1024 {
                 return Err(Error::Invalid("stored UI state too large"));
@@ -972,10 +1077,23 @@ fn stored(conn: &Connection, id: &str, restore_epoch: &str) -> Result<Stored, Er
             {
                 return Err(Error::Invalid("corrupt UI state identity"));
             }
-            validate(&result.state)?;
-            Ok(result)
+            result
         }
-    }
+    };
+    let pending: Option<Option<String>> = conn.query_row(
+        "SELECT CASE WHEN length(CAST(value AS BLOB)) <= ?2 THEN value END FROM workspace_meta WHERE key=?1",
+        rusqlite::params![openmaic_pending_key(id), OPENMAIC_PENDING_MAX_BYTES as i64], |row| row.get(0),
+    ).optional()?;
+    record.state.pending_openmaic = match pending {
+        Some(Some(raw)) => Some(
+            serde_json::from_str(&raw)
+                .map_err(|_| Error::Invalid("corrupt OpenMAIC recovery identity"))?,
+        ),
+        Some(None) => return Err(Error::Invalid("OpenMAIC recovery identity exceeds bound")),
+        None => None,
+    };
+    validate(&record.state)?;
+    Ok(record)
 }
 fn response(record: &Stored, current_epoch: &str) -> Value {
     let candidates = record.restore_epoch != current_epoch;
@@ -998,7 +1116,14 @@ fn next_revision(record: &Stored) -> Result<i64, Error> {
     Ok(record.state_revision + 1)
 }
 fn publish(conn: &Connection, record: &Stored) -> Result<(), Error> {
-    conn.execute("INSERT INTO workspace_meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", rusqlite::params![STATE_KEY,serde_json::to_string(record).map_err(|_|Error::Invalid("invalid state JSON"))?])?;
+    // Older releases decode this key strictly. Keep the optional recovery slot
+    // in a sibling workspace_meta key so a program rollback can read the drafts.
+    let legacy = record.state.pending_openmaic.as_ref().map(|_| {
+        let mut legacy = record.clone();
+        legacy.state.pending_openmaic = None;
+        legacy
+    });
+    conn.execute("INSERT INTO workspace_meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", rusqlite::params![STATE_KEY,serde_json::to_string(legacy.as_ref().unwrap_or(record)).map_err(|_|Error::Invalid("invalid state JSON"))?])?;
     Ok(())
 }
 fn compare(
@@ -1041,6 +1166,34 @@ pub fn write(conn: &mut Connection, request: Write) -> Result<Value, Error> {
     // After restore, preserve candidate state until an explicit separate recovery decision exists.
     if old.restore_epoch != current_epoch {
         return Err(Error::Conflict);
+    }
+    match (&old.state.pending_openmaic, &request.state.pending_openmaic) {
+        (None, Some(next))
+            if next.origin_restore_epoch != current_epoch || next.observed_failure.is_some() =>
+        {
+            return Err(Error::Invalid(
+                "new OpenMAIC recovery identity must be current and unobserved",
+            ));
+        }
+        (Some(previous), Some(next)) if previous != next => {
+            let mut expected = previous.clone();
+            expected.observed_failure.clone_from(&next.observed_failure);
+            if previous.origin_restore_epoch != current_epoch
+                || previous.observed_failure.is_some()
+                || next.observed_failure.is_none()
+                || *next != expected
+            {
+                return Err(Error::Invalid(
+                    "frozen OpenMAIC recovery identity cannot be replaced",
+                ));
+            }
+        }
+        (Some(previous), None) if previous.observed_failure.is_none() => {
+            crate::document::read_verified(&tx, &previous.result_document_id(), Some(1)).map_err(
+                |_| Error::Invalid("unconfirmed OpenMAIC request requires fixed result"),
+            )?;
+        }
+        _ => {}
     }
     if let Some(release) = &request.release_teaching {
         let prior = old
@@ -1113,6 +1266,22 @@ pub fn write(conn: &mut Connection, request: Write) -> Result<Value, Error> {
                     "frozen teaching draft requires exact saved record",
                 ));
             }
+        }
+    }
+    for (key, draft) in &request.state.teaching_drafts {
+        let Some(record) = &draft.pending_record else {
+            continue;
+        };
+        if old.state.teaching_drafts.get(key) == Some(draft) {
+            continue;
+        }
+        if let Some(requirement) = crate::openmaic_pbl::parse_teaching_requirement(record)
+            .map_err(|_| Error::Invalid("invalid frozen PBL teaching requirement"))?
+        {
+            // Bind the immutable preparation before acknowledging a new pending record.
+            // Unchanged pending records remain recoverable after restore.
+            crate::openmaic_pbl::requirement_material(&tx, &requirement)
+                .map_err(|_| Error::Invalid("frozen PBL teaching preparation mismatch"))?;
         }
     }
     for (key, draft) in &request.state.learning_drafts {
@@ -1266,6 +1435,19 @@ pub fn write(conn: &mut Connection, request: Write) -> Result<Value, Error> {
         state_revision: next_revision(&old)?,
         state: request.state,
     };
+    if old.state.pending_openmaic != record.state.pending_openmaic {
+        let key = openmaic_pending_key(&record.workspace_id);
+        if let Some(pending) = &record.state.pending_openmaic {
+            let raw = serde_json::to_string(pending)
+                .map_err(|_| Error::Invalid("invalid OpenMAIC recovery identity"))?;
+            if raw.len() > OPENMAIC_PENDING_MAX_BYTES {
+                return Err(Error::Invalid("OpenMAIC recovery identity exceeds bound"));
+            }
+            tx.execute("INSERT INTO workspace_meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", rusqlite::params![key, raw])?;
+        } else {
+            tx.execute("DELETE FROM workspace_meta WHERE key=?1", [key])?;
+        }
+    }
     publish(&tx, &record)?;
     let result = response(&record, &current_epoch);
     tx.commit()?;
@@ -1352,6 +1534,7 @@ pub fn recover(conn: &mut Connection, request: Recover) -> Result<Value, Error> 
     match request.action {
         RecoveryAction::Discard => {
             if !record.state.pending_machine.is_empty()
+                || record.state.pending_openmaic.is_some()
                 || !record.state.pending_reviews.is_empty()
                 || record
                     .state
@@ -1360,7 +1543,7 @@ pub fn recover(conn: &mut Connection, request: Recover) -> Result<Value, Error> 
                     .any(|d| d.pending_record.is_some() || d.preparation_attempt.is_some())
             {
                 return Err(Error::Invalid(
-                    "unconfirmed machine, review or teaching recovery candidate requires exact receipt; preserve candidate before reconciliation",
+                    "unconfirmed machine, OpenMAIC, review or teaching recovery candidate requires exact receipt; preserve candidate before reconciliation",
                 ));
             }
             record.state = State::default();

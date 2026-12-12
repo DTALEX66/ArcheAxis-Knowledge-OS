@@ -1,15 +1,36 @@
 import { userErrorMessage } from "../presentation/labels";
+import { ApiError } from "../api/client";
+import { sameValue } from "../presentation/exchangeProof";
+import { createAnswerDraftWrite, readAnswerDraft, writeAnswerDraft,
+  type AnswerDraftBasis, type AnswerDraftWrite } from "../presentation/importedCourseAnswerDraft";
 import { RawReceiptButton } from "./DiagnosticConsole";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, DocumentsListDto } from "../api/generated/core-contract";
 import { COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
 import { referenceFeedback, slideText, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
 import { cancelCourseAttempt, courseActivity, courseAnswerValues, freezeCourseAnswer, newCourseAttempt, readCourseHistory,
-  startCourseAttempt, submitCourseAttempt, type CourseAttempt, type CourseHistoryRow, type MaterialStatus } from "../presentation/importedCourseAttempts";
-import { prepareCourseImport, preserveCourseOriginal, reopenCourseImport, saveCourseImport,
-  type PreparedCourseImport, type StoredCourseImport } from "../presentation/importedCourseStorage";
+  resumeCourseAttempt, startCourseAttempt, submitCourseAttempt, type CourseAttempt, type CourseHistoryRow, type MaterialStatus } from "../presentation/importedCourseAttempts";
+import { courseNarrations, ImportedCoursePosition, prepareCourseImport, preserveCourseOriginal, reopenCourseImport, saveCourseArchive, saveCourseImport, saveCoursePptx,
+  type ImportedNarrationPosition, type ImportedSliderPosition, type PreparedCourseImport, type StoredCourseImport } from "../presentation/importedCourseStorage";
+import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, OPENMAIC_MEDIA_ARCHIVE_ADAPTER,
+  OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_POSTER_ARCHIVE_ADAPTER, OPENMAIC_SLIDER_ARCHIVE_ADAPTER, prepareCourseArchive,
+  type CourseArchivePick } from "../presentation/importedCourseArchive";
+import { OPENMAIC_PPTX_TEXT_ADAPTER, PPTX_COURSE_MAX_BYTES, isCoursePptx, prepareCoursePptx } from "../presentation/importedCoursePptx";
+import { createEditablePptxCourse, EDITABLE_PPTX_COURSE_TITLE_PREFIX, reopenEditablePptxCourse,
+  type StoredEditablePptxCourse } from "../presentation/editablePptxCourse";
+import { reopenVisualPptxCourse, saveVisualPptxCourse, VISUAL_PPTX_COURSE_TITLE_PREFIX,
+  type StoredVisualPptxCourse } from "../presentation/visualPptxCourse";
+import { VisualPptxCourse } from "./VisualPptxCourse";
+import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import { FixedNarrationPlayer, FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
+import { SliderActivity } from "./SliderActivity";
+import { initialSliderProgress } from "../presentation/sliderActivity";
+import type { SavedSlideMedia } from "../presentation/fixedSlideMedia";
+import type { ReactNode, RefObject } from "react";
 import "./ImportedCoursePanel.css";
+
+const EditablePptxCourseEditor = lazy(() => import("./EditablePptxCourseEditor"));
 
 function courseFailureMessage(failure: string, pendingSave: boolean) {
   const summary = userErrorMessage(failure);
@@ -26,15 +47,25 @@ const materialLabels: Record<MaterialStatus, string> = {
   unavailable: "课件当前版本暂无法核对；记录仍绑定原版本。",
 };
 export function Question({ question, group, stored, order, onDirtyChange }: { question: ImportedQuestion; group: string; stored?: Pick<StoredCourseImport, "document">; order?: number; onDirtyChange?: (dirty: boolean) => void }) {
+  const working = useOptionalCoreWorkingState();
   const [selected, setSelected] = useState<string[]>([]), [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<string>();
   const [phase, setPhase] = useState<"idle" | "starting" | "pending" | "submitting" | "saved" | "cancelling" | "cancelled">("idle");
   const [busy, setBusy] = useState(false), [saveMessage, setSaveMessage] = useState(""), [saveError, setSaveError] = useState("");
+  const [savedDraft, setSavedDraft] = useState({ revision: 0, values: [] as string[] });
+  const [draftRetry, setDraftRetry] = useState<AnswerDraftWrite>();
   const [history, setHistory] = useState<CourseHistoryRow[] | null>(null), [cursor, setCursor] = useState<string | null>(null);
   const attempt = useRef<CourseAttempt>(), lock = useRef(false), epoch = useRef(0), seenCursors = useRef(new Set<string>());
   const dirtyCallback = useRef(onDirtyChange); dirtyCallback.current = onDirtyChange;
-  useEffect(() => { dirtyCallback.current?.(busy || ["starting", "pending", "submitting", "cancelling"].includes(phase)
-    || phase === "idle" && (answer.length > 0 || selected.length > 0)); }, [answer, selected, phase, busy]);
+  const values = question.type === "short_answer" ? (answer.length ? [answer] : []) : selected;
+  const hasDraft = Boolean(draftRetry) || (phase === "idle" && values.length > 0)
+    || (phase === "pending" && !sameValue(values, savedDraft.values));
+  const restoreEpoch = working?.status === "ready" ? working.server?.restore_epoch : undefined;
+  const attemptEpoch = attempt.current?.originRestoreEpoch;
+  const staleResume = ["pending", "submitting", "cancelling"].includes(phase)
+    && attemptEpoch !== undefined && attemptEpoch !== restoreEpoch;
+  const canChooseHistory = !hasDraft && ["idle", "pending", "saved", "cancelled"].includes(phase);
+  useEffect(() => { dirtyCallback.current?.(busy || ["starting", "submitting", "cancelling"].includes(phase) || hasDraft); }, [hasDraft, phase, busy]);
   useEffect(() => () => { dirtyCallback.current?.(false); }, []);
   useEffect(() => () => { epoch.current++; }, []);
   async function action(work: (current: () => boolean) => Promise<void>) {
@@ -42,9 +73,44 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     lock.current = true; setBusy(true); setSaveError(""); const request = epoch.current;
     const current = () => epoch.current === request;
     try { await work(current); }
-    catch (error) { if (current()) setSaveError(error instanceof Error && /^(请先填写|短答只能|请选择有效|答案超过)/.test(error.message)
+    catch (error) { if (current()) setSaveError(error instanceof Error && /^(请先填写|短答只能|请选择有效|答案超过|这次未提交的作答属于|答题草稿)/.test(error.message)
       ? error.message : "作答操作结果未确认；保留当前请求，可同请求重试或读取已保存记录。"); }
     finally { lock.current = false; if (current()) setBusy(false); }
+  }
+  function activeDraftBasis(): AnswerDraftBasis | undefined {
+    const view = working?.session.getSnapshot();
+    return view?.status === "ready" && view.server ? view.server : undefined;
+  }
+  function activeRestoreEpoch() { return activeDraftBasis()?.restore_epoch; }
+  function writableAttempt() {
+    const current = attempt.current;
+    if (current?.originRestoreEpoch !== undefined && current.originRestoreEpoch !== activeRestoreEpoch()) {
+      setSaveError("原尝试的恢复代次已变化或暂时无法确认。请读取历史核对。");
+      return undefined;
+    }
+    return current;
+  }
+  function clearHistoryPage() {
+    setHistory(null); setCursor(null); seenCursors.current.clear();
+  }
+  async function resume(row: CourseHistoryRow) {
+    if (!stored || order === undefined || !canChooseHistory || !restoreEpoch || row.originRestoreEpoch !== restoreEpoch) return;
+    await action(async current => {
+      const activity = await courseActivity(stored.document, order, question);
+      const basis = activeDraftBasis();
+      const resumed = await resumeCourseAttempt(activity, row, basis?.restore_epoch ?? "");
+      if (!current() || !basis) return;
+      const draft = await readAnswerDraft(resumed, question, basis);
+      if (!current()) return;
+      checkDraftBasis(basis);
+      attempt.current = resumed;
+      const restored = draft.values ?? [];
+      setSavedDraft({ revision: draft.revision, values: restored });
+      setSelected(question.type === "short_answer" ? [] : restored);
+      setAnswer(question.type === "short_answer" ? restored[0] ?? "" : "");
+      setFeedback(undefined); setPhase("pending");
+      setSaveMessage(draft.values === null ? "已继续原尝试；可填写、保存草稿、提交或取消。" : "已继续原尝试并恢复已保存的答案草稿。");
+    });
   }
   async function begin() {
     if (!stored || order === undefined) return;
@@ -56,27 +122,71 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
         attempt.current = newCourseAttempt(activity);
       }
       setPhase("starting"); setSaveMessage("正在开始本次作答记录…");
-      const status = await startCourseAttempt(attempt.current, current);
-      if (status) { setPhase("pending"); setSaveMessage(`已开始记录；填写后可保存，也可取消。${materialLabels[status]}`); }
+      const active = attempt.current;
+      const status = await startCourseAttempt(active, current, restore => {
+        if (working) attempt.current = { ...active, originRestoreEpoch: restore };
+      });
+      if (status) {
+        setSavedDraft({ revision: 0, values: [] });
+        setPhase("pending"); setSaveMessage(`已开始记录；可保存草稿、提交或取消。${materialLabels[status]}`);
+      }
+    });
+  }
+  function checkDraftBasis(expected: AnswerDraftBasis) {
+    const current = activeDraftBasis();
+    if (!current || current.workspace_id !== expected.workspace_id || current.restore_epoch !== expected.restore_epoch)
+      throw new Error("答题草稿所属工作区或恢复代次已变化；原输入保留。");
+  }
+  async function saveAnswerDraft() {
+    const active = writableAttempt(), basis = activeDraftBasis();
+    if (!active || !basis || phase !== "pending" || !hasDraft) return;
+    await action(async current => {
+      const request = draftRetry ?? createAnswerDraftWrite(active, question, basis, savedDraft.revision, values);
+      if (request.binding.workspace_id !== basis.workspace_id || request.binding.origin_restore_epoch !== basis.restore_epoch)
+        throw new Error("答题草稿所属工作区或恢复代次已变化；原输入保留。");
+      setDraftRetry(request);
+      let receipt;
+      try { receipt = await writeAnswerDraft(active, question, basis, request); }
+      catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 409) throw error;
+        const observed = await readAnswerDraft(active, question, basis);
+        if (!current()) return;
+        checkDraftBasis(basis);
+        if (observed.revision <= request.expected_revision) throw error;
+        setSavedDraft({ revision: observed.revision, values: observed.values ?? [] });
+        setDraftRetry(undefined);
+        throw new Error("答题草稿已在其他窗口更新；本次输入保留，请核对后再次选择保存。");
+      }
+      if (!current()) return;
+      checkDraftBasis(basis);
+      setSavedDraft({ revision: receipt.revision, values: request.values });
+      setDraftRetry(undefined);
+      setSaveMessage("答案草稿已保存；可以离开并在重开后继续原尝试。");
     });
   }
   async function submit() {
-    if (!attempt.current) return;
+    const active = writableAttempt();
+    if (!active) return;
     await action(async current => {
-      attempt.current = freezeCourseAnswer(attempt.current!, question, question.type === "short_answer" ? [answer] : selected);
+      attempt.current = freezeCourseAnswer(active, question, question.type === "short_answer" ? [answer] : selected);
       setPhase("submitting"); setSaveMessage("正在保存并核对同一作答…");
       const status = await submitCourseAttempt(attempt.current, current);
       if (status) {
+        clearHistoryPage();
         setPhase("saved"); setSaveMessage(`本次作答已保存并读回核对；课件参考对照未核验，未建立独立掌握。${materialLabels[status]}`);
       }
     });
   }
   async function cancel() {
-    if (!attempt.current) return;
+    const active = writableAttempt();
+    if (!active) return;
     await action(async current => {
       setPhase("cancelling"); setSaveMessage("正在核对取消结果…");
-      await cancelCourseAttempt(attempt.current!);
-      if (current()) { setPhase("cancelled"); setSaveMessage("本次作答已取消；未将它当作已提交结果。"); }
+      await cancelCourseAttempt(active);
+      if (current()) {
+        clearHistoryPage(); setDraftRetry(undefined);
+        setPhase("cancelled"); setSaveMessage("本次作答已取消；未将它当作已提交结果。");
+      }
     });
   }
   async function loadHistory(more = false) {
@@ -99,7 +209,7 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     setFeedback(undefined);
     if (phase === "saved" || phase === "cancelled") { attempt.current = undefined; setPhase("idle"); setSaveMessage(""); }
   }
-  const inputLocked = busy || phase === "submitting" || phase === "cancelling";
+  const inputLocked = busy || Boolean(draftRetry) || staleResume || phase === "submitting" || phase === "cancelling";
   return <fieldset><legend>{question.question}</legend>
     {question.type === "short_answer" ? <label>你的回答<textarea disabled={inputLocked} value={answer} onChange={event => { setAnswer(event.target.value); changed(); }} /></label>
       : question.options?.map(option => <label key={option.value} className="imported-course-option"><input
@@ -111,18 +221,28 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
       {question.analysis ? <p>课件解析：{question.analysis}</p> : null}</div> : null}
     {stored && order !== undefined ? <div className="imported-course-attempts">
       {phase === "idle" || phase === "saved" || phase === "cancelled" || phase === "starting" ? <button type="button" disabled={busy} onClick={() => void begin()}>
-        {phase === "starting" ? "重试开始记录" : phase === "idle" ? "开始记录本次作答" : "开始新一次作答"}</button> : null}
+        {phase === "starting" ? "重试开始记录" : phase === "idle" && !history?.some(row => row.state === "pending") ? "开始记录本次作答" : "开始新一次作答"}</button> : null}
       {phase === "pending" || phase === "submitting" || phase === "cancelling" ? <>
-        <button type="button" disabled={busy || (phase === "cancelling" && !attempt.current?.submission)} onClick={() => void submit()}>
+        {phase === "pending" && working ? <button type="button" disabled={busy || staleResume || !restoreEpoch || !hasDraft} onClick={() => void saveAnswerDraft()}>
+          {draftRetry ? "重试保存同一草稿" : "保存答案草稿"}</button> : null}
+        <button type="button" disabled={busy || Boolean(draftRetry) || staleResume || (phase === "cancelling" && !attempt.current?.submission)} onClick={() => void submit()}>
           {phase === "pending" ? "保存作答" : "重试保存同一作答"}</button>
-        <button type="button" disabled={busy} onClick={() => void cancel()}>{phase === "cancelling" ? "重试取消" : "取消本次"}</button>
+        <button type="button" disabled={busy || staleResume} onClick={() => void cancel()}>{phase === "cancelling" ? "重试取消" : "取消本次"}</button>
       </> : null}
+      {staleResume ? <p>原尝试的恢复代次已变化或暂时无法确认。请读取历史核对。</p> : null}
       <button type="button" disabled={busy} onClick={() => void loadHistory()}>读取已保存作答</button>
       {saveMessage ? <p role="status">{saveMessage}</p> : null}{saveError ? <p role="alert">{saveError}</p> : null}
       {history ? <div><p>以下记录按尝试编号分页，课件参考对照不是供体评分或独立掌握。</p>
         {!history.length ? <p>此版本暂无记录。</p> : <ul>{history.map(row => {
           const values = row.answer === null ? null : courseAnswerValues(row.answer, question);
-          return <li key={row.attemptId}>{row.state === "pending" ? "未提交" : row.state === "cancelled" ? "已取消" : "已提交"}
+          const active = phase === "pending" && attempt.current?.attemptId === row.attemptId;
+          const eligible = restoreEpoch !== undefined && row.originRestoreEpoch === restoreEpoch;
+          return <li key={row.attemptId} data-course-attempt-id={row.attemptId}>{row.state === "pending" ? "未提交" : row.state === "cancelled" ? "已取消" : "已提交"}
+            {row.state === "pending" ? <>
+              <p>编号 {row.attemptId} · {row.createdAt}</p>
+              {eligible ? <button type="button" disabled={busy || !canChooseHistory || active} onClick={() => void resume(row)}>
+                {active ? "正在继续此尝试" : "继续此尝试"}</button> : <p>{restoreEpoch === undefined ? "工作区恢复代次尚未确认。" : "此尝试来自较早的恢复代次，仅保留历史。"}</p>}
+            </> : null}
             {row.answer !== null ? values ? <>：{values.map(value => question.options?.find(option => option.value === value)?.label ?? value).join("；")}
               <p>{feedbackLabels[referenceFeedback(question, values)]} {row.selfReport ? "此记录为自报。" : "此记录未标记自报。"} {row.rating ? `自评：${row.rating}。` : "未记录自评。"}</p></>
               : "；此记录格式无法由本课程读取，原记录仍保留。" : null}</li>;
@@ -131,8 +251,22 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     </div> : null}
   </fieldset>;
 }
-function CoursePreview({ course, identity, stored }: { course: CourseImportDraft; identity: string; stored?: StoredCourseImport }) {
-  if (course.scenes.some(scene => scene.kind)) return <CoursePlayer course={course} identity={identity} stored={stored} />;
+function SceneNarration({ segments, current, resumeAtMs, playerRef, disabled, onChange }: {
+  segments: ReturnType<typeof courseNarrations>; current: number; resumeAtMs: number;
+  playerRef: RefObject<HTMLAudioElement>; disabled: boolean; onChange: (index: number) => void;
+}) {
+  const segment = segments[current];
+  return <>
+    {segments.length > 1 ? <label>讲解片段<select value={current} disabled={disabled} onChange={event => onChange(Number(event.target.value))}>
+      {segments.map(({actionId}, index) => <option key={actionId} value={index}>第 {index + 1} 段</option>)}
+    </select></label> : null}
+    <FixedNarrationPlayer key={segment.actionId} source={segment.audio} text={segment.text} playerRef={playerRef} resumeAtMs={resumeAtMs}
+      mime={segment.memberPath.endsWith(".mp3") ? "audio/mpeg" : "audio/wav"} />
+  </>;
+}
+
+function CoursePreview({ course, identity, stored, onDirtyChange }: { course: CourseImportDraft; identity: string; stored?: StoredCourseImport; onDirtyChange: (dirty:boolean)=>void }) {
+  if (course.scenes.some(scene => scene.kind)) return <CoursePlayer course={course} identity={identity} stored={stored} onDirtyChange={onDirtyChange} />;
   return <article aria-label="外部课程候选预览"><h4>{course.title}</h4>
     <p>外部课程候选 · 来源与参考答案未核验 · 不记录掌握或复习成绩</p>
     <details><summary>转换与呈现说明</summary><ul>{course.report.map(item => <li key={item}>{item}</li>)}</ul></details>
@@ -140,46 +274,217 @@ function CoursePreview({ course, identity, stored }: { course: CourseImportDraft
       {scene.questions.map(q => <Question key={`${identity}:${scene.order}:${q.id}`} group={`${identity}:${scene.order}:${q.id}`} question={q} />)}</section>)}
   </article>;
 }
-export function TextSlide({ slide, focusElement }: { slide: ImportedTextSlide; focusElement?: string }) {
+type CourseSlideMedia = SavedSlideMedia & { index: number };
+type CourseSceneMedia = { placements: CourseSlideMedia[]; videoActions: string[] };
+export function TextSlide({ slide, focusElement, media = [], player }: {
+  slide: ImportedTextSlide; focusElement?: string; media?: readonly CourseSlideMedia[];
+  player?: { id: string; element: ReactNode };
+}) {
   const background = slide.background as Record<string, unknown> | undefined;
   const backgroundColor = typeof background?.color === "string" ? background.color : String(slide.theme.backgroundColor);
   const height = slide.viewportSize * slide.viewportRatio;
-  return <div className="imported-course-slide" aria-label="文本幻灯片" style={{ aspectRatio: `${1 / slide.viewportRatio}`, backgroundColor }}>
-    {slide.elements.map(element => <div key={element.id} className="imported-course-slide-text" data-focused={element.id === focusElement ? "true" : undefined} style={{
+  const geometry = (element: Pick<SavedSlideMedia, "left" | "top" | "width" | "height" | "rotate">) => ({
       left: `${element.left / slide.viewportSize * 100}%`, top: `${element.top / height * 100}%`,
       width: `${element.width / slide.viewportSize * 100}%`, height: `${element.height / height * 100}%`,
-      transform: `rotate(${element.rotate}deg)`, color: element.defaultColor,
+      transform: `rotate(${element.rotate}deg)`,
+  });
+  const elements = slide.elements.map(element => <div key={element.id} className="imported-course-slide-text" data-focused={element.id === focusElement ? "true" : undefined} style={{
+      ...geometry(element), color: element.defaultColor,
       outline: element.id === focusElement ? "3px solid currentColor" : undefined,
-    }}>{slideText(element.content)}</div>)}
+    }}>{slideText(element.content)}</div>);
+  for (const item of media) {
+    elements.splice(item.index, 0, item.type === "image"
+      ? <FixedSlideImage key={item.id} image={item} style={geometry(item)} />
+      : <div key={item.id} style={{ ...geometry(item), position: "absolute" }}>
+        {player?.id === item.id ? player.element : <span>课件中的本地视频</span>}
+      </div>);
+  }
+  return <div className="imported-course-slide" aria-label={media.length ? "静态幻灯片" : "文本幻灯片"}
+    style={{ aspectRatio: `${1 / slide.viewportRatio}`, backgroundColor }}>
+    {elements}
   </div>;
 }
-/** Limited text-canvas view. It does not execute HTML, media, narration, or animation. */
-function CoursePlayer({ course, identity, stored }: { course: CourseImportDraft; identity: string; stored?: StoredCourseImport }) {
+
+function ArchiveMediaSlide({ slide, media, disabled }: { slide: ImportedTextSlide; media: CourseSceneMedia; disabled: boolean }) {
+  const [step, setStep] = useState(0);
+  const [outcome, setOutcome] = useState<VideoOutcome>();
+  const order = [...media.videoActions, ...media.placements.filter(p => p.type === "video" && !media.videoActions.includes(p.id)).map(p => p.id)];
+  const video = media.placements.find(p => p.id === order[step] && p.type === "video");
+  const renderSlide = (element?: ReactNode) => <TextSlide slide={slide} media={media.placements}
+    player={video && element ? { id: video.id, element } : undefined} />;
+  return <>
+    {video && outcome !== "skipped"
+      ? <FixedVideoPlayer key={step} media={video} playback={{ outcome, disabled, finish: setOutcome }} renderSlide={renderSlide} />
+      : renderSlide()}
+    {outcome && <p role="status">{outcome === "ended" ? "本地视频已播放完毕。" : "本次视频未完成播放。"}</p>}
+    {outcome && step + 1 < order.length ? <button type="button" disabled={disabled} onClick={() => {
+      setOutcome(undefined); setStep(step + 1);
+    }}>下一段视频</button> : null}
+  </>;
+}
+
+/** Use local plaintext and verified archive media in the existing course player. */
+function CoursePlayer({ course, identity, stored, onDirtyChange }: { course: CourseImportDraft; identity: string; stored?: StoredCourseImport; onDirtyChange: (dirty:boolean)=>void }) {
   const [current, setCurrent] = useState(0);
+  const [positionBusy,setPositionBusy]=useState(false),[positionReady,setPositionReady]=useState(false);
+  const [positionMessage,setPositionMessage]=useState(""),[positionError,setPositionError]=useState("");
+  const [sliderProgress, setSliderProgress] = useState<readonly ImportedSliderPosition[]>([]);
+  const [narrationProgress, setNarrationProgress] = useState<ImportedNarrationPosition | null>(null);
+  const [narrationRead, setNarrationRead] = useState(0);
+  const narrationAudio = useRef<HTMLAudioElement>(null);
+  const position=useRef<ImportedCoursePosition|null>(null),positionEpoch=useRef(0),positionLock=useRef(false);
+  const dirtyQuestions = useRef(new Set<string>());
+  const working=useOptionalCoreWorkingState();
+  const {workspace_id:workspaceId,restore_epoch:restoreEpoch,recovery_requires_confirmation:recoveryRequired}=working?.server??{};
   const scenes = [...course.scenes].sort((a, b) => a.order - b.order);
+  const origin = stored?.course.provenance;
+  const mediaByOrder = useMemo(() => {
+    const result = new Map<number, CourseSceneMedia>();
+    if (origin?.adapter === OPENMAIC_ARCHIVE_ADAPTER) {
+      result.set(course.scenes[0].order, { videoActions: [],
+        placements: [{ ...origin.archive.image, type: "image", source: origin.archive.media }] });
+    } else if (origin?.adapter === OPENMAIC_MEDIA_ARCHIVE_ADAPTER || origin?.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER
+      || origin?.adapter === OPENMAIC_POSTER_ARCHIVE_ADAPTER || origin?.adapter === OPENMAIC_NARRATION_ARCHIVE_ADAPTER || origin?.adapter === OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER) {
+      const sources = new Map(origin.archive.media.map(member => [member.member, member]));
+      for (const { order, placements, videoActions } of origin.archive.scenes) {
+        result.set(order, { videoActions, placements: placements.map(({ memberPath, posterMemberPath, ...placement }) => {
+          const source = sources.get(memberPath);
+          const poster = posterMemberPath ? sources.get(posterMemberPath) : undefined;
+          if (!source || (posterMemberPath && !poster)) throw new Error("课包的固定素材来源缺失。");
+          return { ...placement, source, ...(poster ? { poster } : {}) };
+        }) });
+      }
+    }
+    return result;
+  }, [course, origin]);
+  const narrations = stored ? courseNarrations(stored.course) : [];
+  const sceneNarrations = narrations.filter(row => row.order === scenes[current]?.order);
+  const activeNarrationIndex = Math.max(0, sceneNarrations.findIndex(row => row.order === narrationProgress?.scene_order
+    && row.actionId === narrationProgress.action_id && row.audio.sha256 === narrationProgress.audio_sha256));
+  const activeNarration = sceneNarrations[activeNarrationIndex];
+  const activeOffset = activeNarration && activeNarration.order === narrationProgress?.scene_order
+    && activeNarration.actionId === narrationProgress.action_id && activeNarration.audio.sha256 === narrationProgress.audio_sha256
+    ? narrationProgress.offset_ms : 0;
+  const sliders = origin?.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? origin.archive.sliders : [];
+  useEffect(()=>{
+    const epoch=++positionEpoch.current;
+    position.current=null;positionLock.current=false;
+    setCurrent(0);setPositionReady(false);setPositionBusy(false);setPositionError("");setPositionMessage("");setSliderProgress([]);setNarrationProgress(null);
+    if (!stored || !workspaceId || recoveryRequired) return;
+    positionLock.current=true;setPositionBusy(true);
+    void (async()=>{
+      try {
+        const record=await ImportedCoursePosition.open(stored,workspaceId);
+        if(epoch!==positionEpoch.current)return;
+        position.current=record;
+        const order=await record.read();
+        if(epoch!==positionEpoch.current)return;
+        setCurrent(scenes.findIndex(scene=>scene.order===order));setPositionReady(true);setSliderProgress(record.sliderProgress);
+        setNarrationProgress(record.narrationProgress);setNarrationRead(value=>value+1);
+      } catch {
+        if(epoch===positionEpoch.current)setPositionError("已保存位置暂时无法核对；可以继续阅读，重新读取后再保存位置。");
+      } finally {
+        if(epoch===positionEpoch.current){positionLock.current=false;setPositionBusy(false);}
+      }
+    })();
+    return()=>{positionEpoch.current++;};
+  },[stored,workspaceId,restoreEpoch,recoveryRequired]);
+  async function updatePosition(save:boolean){
+    const record=position.current;
+    if (!record || positionLock.current || !working?.server || recoveryRequired
+      || (save && (working.status!=="ready" || !positionReady || record.unresolved))) return;
+    const epoch=positionEpoch.current;
+    positionLock.current=true;setPositionBusy(true);setPositionMessage("");setPositionError("");
+    try {
+      let narration: ImportedNarrationPosition | null = null;
+      if (save && activeNarration) {
+        const player = narrationAudio.current;
+        const offset = player && player.readyState >= HTMLMediaElement.HAVE_METADATA && Number.isFinite(player.currentTime)
+          ? Math.max(0, Math.min(Math.floor(player.currentTime * 1000), Math.floor(activeNarration.durationSeconds * 1000)))
+          : activeOffset;
+        narration = { scene_order: activeNarration.order, action_id: activeNarration.actionId,
+          audio_sha256: activeNarration.audio.sha256, offset_ms: offset };
+      }
+      const order=await (save?record.save(scenes[current].order,sliderProgress,narration):record.read());
+      if(epoch!==positionEpoch.current)return;
+      setCurrent(scenes.findIndex(scene=>scene.order===order));setPositionReady(true);setSliderProgress(record.sliderProgress);
+      setNarrationProgress(record.narrationProgress);
+      if (!save) setNarrationRead(value=>value+1);
+      setPositionMessage(save?"课程位置已保存并读回。":"已读取保存的课程位置。");
+    } catch {
+      if(epoch===positionEpoch.current){
+        setPositionReady(false);
+        setPositionError("课程位置结果尚未确认；保留当前场景，请重新读取后再保存。");
+      }
+    } finally {
+      if(epoch===positionEpoch.current){positionLock.current=false;setPositionBusy(false);}
+    }
+  }
   return <article aria-label="外部课程候选预览"><h4>{course.title}</h4>
     <p>外部课程候选 · 来源与参考答案未核验 · {stored ? "可记录作答，不记录掌握" : "预览作答暂不保存，也不记录掌握"}</p>
     <details><summary>转换与呈现说明</summary><ul>{course.report.map(item => <li key={item}>{item}</li>)}</ul></details>
-    <nav aria-label="课程场景"><button type="button" disabled={current === 0} onClick={() => setCurrent(index => index - 1)}>上一节</button>
+    <nav aria-label="课程场景"><button type="button" disabled={positionBusy || current === 0} onClick={() => setCurrent(index => index - 1)}>上一节</button>
       <span aria-live="polite">第 {current + 1} / {scenes.length} 节</span>
-      <button type="button" disabled={current === scenes.length - 1} onClick={() => setCurrent(index => index + 1)}>下一节</button></nav>
-    {scenes.map((scene, index) => <section key={scene.order} hidden={index !== current}><h5>{scene.title}</h5>
-      {scene.kind === "slide" && scene.slide ? <TextSlide slide={scene.slide} /> : null}
-      {scene.kind === "quiz" ? scene.questions.map(q => <Question key={`${identity}:${scene.order}:${q.id}`}
-        group={`${identity}:${scene.order}:${q.id}`} question={q} stored={stored} order={scene.order} />) : null}</section>)}
+      <button type="button" disabled={positionBusy || current === scenes.length - 1} onClick={() => setCurrent(index => index + 1)}>下一节</button>
+      {stored?<><button type="button" disabled={positionBusy || !positionReady || working?.status!=="ready" || recoveryRequired} onClick={()=>void updatePosition(true)}>保存课程位置</button>
+        <button type="button" disabled={positionBusy || !position.current || recoveryRequired} onClick={()=>void updatePosition(false)}>重新读取课程位置</button></>:null}
+    </nav>
+    {positionMessage?<p role="status">{positionMessage}</p>:null}
+    {positionError?<p role="alert">{positionError}</p>:null}
+    {scenes.map((scene, index) => {
+      const media = mediaByOrder.get(scene.order);
+      const slider = sliders.find(item => item.order === scene.order);
+      return <section key={scene.order} hidden={index !== current}><h5>{scene.title}</h5>
+        {scene.kind === "slide" && scene.slide && (!media || index === current)
+          ? media ? <ArchiveMediaSlide slide={scene.slide} media={media} disabled={positionBusy} />
+            : <TextSlide slide={scene.slide} /> : null}
+        {sceneNarrations.length && index === current
+          ? <SceneNarration key={narrationRead} segments={sceneNarrations} current={activeNarrationIndex}
+            resumeAtMs={activeOffset} playerRef={narrationAudio} disabled={positionBusy}
+            onChange={segmentIndex => {
+              const segment = sceneNarrations[segmentIndex];
+              if (segment) setNarrationProgress({ scene_order: segment.order, action_id: segment.actionId,
+                audio_sha256: segment.audio.sha256, offset_ms: 0 });
+            }} /> : null}
+        {scene.kind === "interactive" && slider && index === current ? <SliderActivity
+          slider={slider}
+          progress={sliderProgress.find(item => item.scene_order === scene.order) ?? initialSliderProgress(slider)}
+          disabled={positionBusy || Boolean(position.current?.unresolved)}
+          onChange={next => setSliderProgress(previous => [
+            ...previous.filter(item => item.scene_order !== scene.order),
+            { ...next, scene_order: scene.order, html_sha256: slider.htmlSha256 },
+          ])}
+        /> : null}
+        {scene.kind === "quiz" ? scene.questions.map(q => {
+          const key = `${identity}:${scene.order}:${q.id}`;
+          return <Question key={key} group={key} question={q} stored={stored} order={scene.order}
+            onDirtyChange={stored ? value => {
+              if (value) dirtyQuestions.current.add(key); else dirtyQuestions.current.delete(key);
+              onDirtyChange(dirtyQuestions.current.size > 0);
+            } : undefined} />;
+        }) : null}
+      </section>;
+    })}
   </article>;
 }
 
 /** Optional content adapter UI, mounted by the existing learning space; no new product shell. */
 export function ImportedCoursePanel() {
   const [prepared, setPrepared] = useState<PreparedCourseImport>();
+  const [binary, setBinary] = useState<{ kind: "archive" | "pptx"; pick: CourseArchivePick }>();
   const [stored, setStored] = useState<StoredCourseImport>();
+  const [editable, setEditable] = useState<StoredEditablePptxCourse>();
+  const [visual, setVisual] = useState<StoredVisualPptxCourse>();
   const [unsupported, setUnsupported] = useState<{ bytes: Uint8Array; fileName: string }>();
   const [busy, setBusy] = useState(false), [attempted, setAttempted] = useState(false);
+  const [answersDirty, setAnswersDirty] = useState(false);
+  const dirtyOwner = useId();
   const [message, setMessage] = useState(""), [failure, setFailure] = useState("");
   const [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null), [listed, setListed] = useState(false);
   const locked = useRef(false), epoch = useRef(0), seenCursors = useRef(new Set<string>());
   useEffect(() => () => { epoch.current++; }, []);
+  useEffect(() => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", {detail:{owner:dirtyOwner,dirty:answersDirty}})); }, [dirtyOwner,answersDirty]);
+  useEffect(() => () => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", {detail:{owner:dirtyOwner,dirty:false}})); }, [dirtyOwner]);
   async function action(work: (current: () => boolean) => Promise<void>) {
     if (locked.current) return;
     locked.current = true; setBusy(true); setFailure(""); setMessage(""); const request = epoch.current;
@@ -189,9 +494,22 @@ export function ImportedCoursePanel() {
   }
   async function select(file: File) {
     await action(async current => {
-      setPrepared(undefined); setStored(undefined); setUnsupported(undefined); setAttempted(false);
-      if (file.size > COURSE_IMPORT_MAX_BYTES) throw new Error("文件超过 256 KiB；未读取或截断。");
+      setPrepared(undefined); setBinary(undefined); setStored(undefined); setVisual(undefined); setUnsupported(undefined); setAttempted(false);
+      const zipped = isOpenMaicArchive(file.name);
+      const pptx = isCoursePptx(file.name);
+      const limit = zipped ? COURSE_ARCHIVE_MAX_BYTES : pptx ? PPTX_COURSE_MAX_BYTES : COURSE_IMPORT_MAX_BYTES;
+      if (file.size > limit)
+        throw new Error(`文件超过 ${limit >= 1024 ** 2 ? limit / 1024 ** 2 + " MiB" : limit / 1024 + " KiB"}，未读取或截断。`);
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (zipped || pptx) {
+        const pick = await (zipped ? prepareCourseArchive : prepareCoursePptx)(bytes, file.name);
+        if (current()) {
+          setBinary({ kind: zipped ? "archive" : "pptx", pick });
+          setMessage(zipped ? "已选择 OpenMAIC 课包。确认后使用本地归档读取。"
+            : "已选择 PowerPoint。可在本地生成文本课件，或保留文本位置和表格的视觉课件。");
+        }
+        return;
+      }
       let selected: PreparedCourseImport;
       try { selected = await prepareCourseImport(bytes, file.name); }
       catch (error) { if (current() && bytes.length) setUnsupported({ bytes: bytes.slice(), fileName: file.name }); throw error; }
@@ -206,13 +524,16 @@ export function ImportedCoursePanel() {
     });
   }
   async function save() {
-    if (!prepared) return;
+    if (!prepared && !binary) return;
     await action(async current => {
       setAttempted(true);
-      const saved = await saveCourseImport(prepared, phase => {
+      const checkpoint = (phase: "original_confirmed" | "document_submitted") => {
         if (current()) setMessage(phase === "original_confirmed" ? "原件已保全，正在保存课程候选…" : "课程保存已提交，正在核对结果…");
-      });
-      if (current()) { setStored(saved); setPrepared(undefined); setMessage("候选已保存并读回核对；内容与参考答案仍待复核。"); }
+      };
+      const saved = binary
+        ? await (binary.kind === "pptx" ? saveCoursePptx(binary.pick, checkpoint) : saveCourseArchive(binary.pick))
+        : await saveCourseImport(prepared!, checkpoint);
+      if (current()) { setStored(saved); setPrepared(undefined); setBinary(undefined); setMessage("候选已保存并读回核对；内容与参考答案仍待复核。"); }
     });
   }
   async function list(more = false) {
@@ -232,33 +553,74 @@ export function ImportedCoursePanel() {
       }
     });
   }
-  async function open(id: string) {
+  async function saveVisual() {
+    if (binary?.kind !== "pptx") return;
     await action(async current => {
-      setStored(undefined); setPrepared(undefined); setUnsupported(undefined);
+      const saved = await saveVisualPptxCourse(binary.pick);
+      if (current()) {
+        setVisual(saved); setStored(undefined); setPrepared(undefined); setBinary(undefined);
+        setAttempted(false); setMessage("视觉课堂已保存，原件和投影已读回核对。");
+      }
+    });
+  }
+  async function open(id: string, title?: string) {
+    await action(async current => {
+      setVisual(undefined);
+      if (title?.startsWith(VISUAL_PPTX_COURSE_TITLE_PREFIX)) {
+        const saved = await reopenVisualPptxCourse(id);
+        if (current()) {
+          setStored(undefined); setPrepared(undefined); setBinary(undefined); setUnsupported(undefined);
+          setVisual(saved); setAttempted(false);
+        }
+        return;
+      }
+      if (title?.startsWith(EDITABLE_PPTX_COURSE_TITLE_PREFIX)) {
+        const copy = await reopenEditablePptxCourse(id);
+        if (current()) {
+          setStored(undefined); setPrepared(undefined); setBinary(undefined); setUnsupported(undefined);
+          setEditable(copy);
+        }
+        return;
+      }
+      setStored(undefined); setPrepared(undefined); setBinary(undefined); setUnsupported(undefined);
       try {
         const saved = await reopenCourseImport(id);
         if (current()) { setStored(saved); setAttempted(false); setMessage("已从保存的原件与文档重新核对；仍是未核验课程候选。"); }
       } catch { throw new Error("此文档不是可核对的外部课程候选，或原件、版本、内容已变化。未替换已保存内容。"); }
     });
   }
+  const working = useOptionalCoreWorkingState();
+  const canCreateCopy = working === null
+    || (working.status === "ready" && !working.server?.recovery_requires_confirmation);
+  if (editable) return <Suspense fallback={<p role="status">正在加载 PPTX 编辑器…</p>}>
+    <EditablePptxCourseEditor key={editable.document.document_id} initial={editable}
+      onClose={() => setEditable(undefined)} renderSlide={(slide, selected) => <TextSlide slide={slide} focusElement={selected} />} />
+  </Suspense>;
   return <section className="imported-course-panel" aria-label="外部课程候选">
-    <p>导入 OpenMAIC 导出的 manifest.json。支持测验及 1.3.0 文本幻灯片的有限呈现；完整 ZIP、媒体、互动与讲解尚未接入。保存课程后可记录作答。</p>
-    <label>选择课程 manifest.json<input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
+    <p>支持 OpenMAIC 清单、课包和 PowerPoint。PPTX 保留原件，可生成文本课件或带表格的视觉课件。</p>
+    <label>选择课程文件<input type="file" aria-description="支持 manifest.json、.maic.zip 和 .pptx" accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
     }} /></label>
-    {prepared ? <div><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
-      <button disabled={busy} onClick={() => { setPrepared(undefined); setMessage("已清除预览；不会删除已保全原件或撤销已提交保存。"); setFailure(""); }}>清除预览</button></div> : null}
+    {prepared || binary ? <div><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
+      {binary?.kind === "pptx" ? <button disabled={busy || !canCreateCopy} onClick={() => void saveVisual()}>导入视觉 PPTX 课堂</button> : null}
+      <button disabled={busy} onClick={() => { setPrepared(undefined); setBinary(undefined); setMessage("已清除预览；不会删除已保全原件或撤销已提交保存。"); setFailure(""); }}>清除预览</button></div> : null}
     {busy ? <p role="status">正在核对课程；关闭面板不会撤销已经提交的保存。</p> : null}
     {message ? <p role="status">{message}</p> : null}{failure ? <><p role="alert">{courseFailureMessage(failure, attempted)}</p><RawReceiptButton label="课程导入错误详细信息" payload={{error:failure}}/></> : null}
     {unsupported ? <div><p>课程无法按当前支持范围转换。可单独保全所选原件；这不会创建课程或执行其中的内容。</p>
       <button disabled={busy} onClick={() => void preserveOriginal()}>仅保全课程原件</button></div> : null}
     {stored || prepared ? <CoursePreview key={stored?.document.document_id ?? prepared?.requestId} course={(stored?.course ?? prepared!.draft)}
-      identity={stored?.document.document_id ?? prepared!.requestId} stored={stored?.course.schema === "archeaxis.imported-course/v2" ? stored : undefined} /> : null}
-    {stored ? <button disabled={busy} onClick={() => void open(stored.document.document_id)}>重新核对已保存课程</button> : null}
+      identity={stored?.document.document_id ?? prepared!.requestId} stored={stored?.course.schema === "archeaxis.imported-course/v2" ? stored : undefined} onDirtyChange={setAnswersDirty} /> : null}
+    {visual ? <VisualPptxCourse key={visual.document.document_id} saved={visual} /> : null}
+    {stored ? <button disabled={busy||answersDirty} onClick={() => void open(stored.document.document_id)}>重新核对已保存课程</button> : null}
+    {stored?.course.provenance?.adapter === OPENMAIC_PPTX_TEXT_ADAPTER
+      ? <button disabled={busy || answersDirty || !canCreateCopy} onClick={() => void action(async current => {
+        const copy = await createEditablePptxCourse(stored);
+        if (current()) setEditable(copy);
+      })}>打开或创建 PPTX 编辑副本</button> : null}
     <details><summary>重新打开已保存候选</summary><p>从现有文档中选择，打开时核对课程格式与原件。列表也可能包含普通文档，不凭标题认定课程身份。</p>
       <button disabled={busy} onClick={() => void list()}>浏览已保存文档</button>
       {listed && !rows.length ? <p>没有已保存文档。</p> : null}
-      <ul>{rows.map(row => <li key={row.document_id}><button disabled={busy} onClick={() => void open(row.document_id)}>打开 {row.title}</button></li>)}</ul>
+      <ul>{rows.map(row => <li key={row.document_id}><button disabled={busy||answersDirty} onClick={() => void open(row.document_id, row.title)}>打开 {row.title}</button></li>)}</ul>
       {cursor ? <button disabled={busy} onClick={() => void list(true)}>读取更多文档</button> : null}
     </details>
   </section>;

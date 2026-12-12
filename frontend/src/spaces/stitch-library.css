@@ -65,16 +65,13 @@
 .stitch-reader-details dl>div { padding:8px 0; border-bottom:1px solid var(--ax-border); }
 .stitch-reader-details dt { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
 .stitch-reader-details dd { margin:3px 0 0; overflow-wrap:anywhere; }
-.stitch-reader-details>details { padding-top:10px; margin-top:10px; border-top:1px solid var(--ax-border); min-width:0; }
+.stitch-reader-details>div:not(.reader-study-pane)>details { padding-top:10px; margin-top:10px; border-top:1px solid var(--ax-border); min-width:0; }
 .stitch-reader-details summary,.reader-batch-tools>summary { min-height:30px; cursor:pointer; color:var(--ax-fg-secondary); }
 .stitch-reader-details details[open]>summary,.reader-batch-tools[open]>summary { color:var(--ax-accent); margin-bottom:8px; }
 .stitch-reader-details .draft-restore { display:grid; justify-items:start; gap:8px; margin:10px 0; }
 .stitch-reader-details .draft-restore label { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
 .stitch-reader-details .draft-restore input { margin:0; min-height:34px; }
 .stitch-reader-details :is(.reader-material-tools,.reader-source-tools),.reader-batch-tools { min-width:0; overflow-wrap:anywhere; }
-/* Bound only an opened document, inside the existing desktop viewport. Empty
-   readers and source intake keep their ordinary document flow. */
-.app-shell.cabin-shell[data-stitch-workspace] .space-view:has(> .stitch-reader-page[data-reader-layout="split"],> .stitch-history-page>.stitch-reader-page[data-reader-layout="split"]) { height:100%; min-height:0; }
 .stitch-reader-page[data-reader-layout="split"] { height:100%; min-height:0; overflow:hidden; }
 /* History adds a runtime footer around the same reader. Keep that footer in the
    available height instead of leaving the nested reader's percentage unresolved. */
@@ -156,3 +153,17 @@
 .reader-source-help>p { max-width:75ch; color:var(--ax-fg-secondary); line-height:1.7; }
 @container console (max-height:520px) { .stitch-reader-heading { display:flex; padding-block:2px; } .stitch-reader-heading h2 { font-size:1rem; } }
 
+
+.reader-version-timeline { display: grid; list-style: none; gap: 0.35rem; margin: 0.65rem 0; padding: 0; }
+.reader-version-timeline button, .reader-version-pagination button { min-height: 2rem; }
+.reader-version-timeline button { width: 100%; text-align: start; border-color: var(--ax-border-strong); }
+.reader-version-timeline button[aria-pressed="true"] { font-weight: 700; border-width: 2px; }
+.reader-version-pagination { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.reader-version-comparison { display: grid; gap: 0.6rem; }
+.reader-version-comparison > div { padding: 0.55rem; border: 1px solid var(--ax-border-strong); min-width: 0; }
+.reader-version-comparison h5 { margin: 0; font-size: var(--ax-text-ui); }
+
+.reader-study-pane > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.reader-study-pane > header h3 { margin: 0; }
+.reader-study-pane .imported-course-panel { border: 0; padding-inline: 0; min-width: 0; }
+.reader-study-version-notice { margin-block: 0.5rem; padding: 0.5rem; border: 1px solid var(--ax-border-strong); }

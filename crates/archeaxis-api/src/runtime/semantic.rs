@@ -1,14 +1,29 @@
 //! Bounded query-time ranking of Core-owned knowledge; no vector index or caller-supplied corpus.
+use super::semantic_classifier as classifier;
 use super::*;
 use std::{
     collections::HashSet,
     time::{Duration, Instant},
 };
 const SCHEMA: &str = "archeaxis.semantic-ranking/v1";
+const TOKEN_PROTOCOL: &str = "qwen-yes-no-first-token-logprobs/v1";
+#[derive(Clone, Copy, Deserialize)]
+enum Reranker {
+    #[serde(rename = "local-classifier")]
+    Classifier,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Body {
     q: String,
+    #[serde(default, deserialize_with = "present_reranker")]
+    reranker: Option<Reranker>,
+}
+fn present_reranker<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Reranker>, D::Error> {
+    Reranker::deserialize(deserializer).map(Some)
 }
 fn error(status: StatusCode, reason: &str) -> Response {
     // The same envelope every other route answers with. This module used to answer `{"error": ...}`,
@@ -67,7 +82,14 @@ async fn current(runtime: &Runtime) -> Result<Vec<Value>, Response> {
         })
 }
 
-fn checked_rows(rows: &Value, batch: &[Value], rerank: bool) -> Result<Vec<Value>, &'static str> {
+#[derive(Clone, Copy)]
+enum Scores {
+    Embedding,
+    Logprobs,
+    Classifier,
+}
+
+fn checked_rows(rows: &Value, batch: &[Value], scores: Scores) -> Result<Vec<Value>, &'static str> {
     let rows = rows.as_array().ok_or("worker rank must be an array")?;
     if rows.len() > batch.len() {
         return Err("worker rank exceeds submitted batch");
@@ -89,12 +111,27 @@ fn checked_rows(rows: &Value, batch: &[Value], rerank: bool) -> Result<Vec<Value
             .as_f64()
             .filter(|s| s.is_finite())
             .ok_or("worker score is not finite")?;
-        if !(if rerank { 0.0..=1.0 } else { -1.0..=1.0 }).contains(&score) {
+        if !(if matches!(scores, Scores::Embedding) {
+            -1.0..=1.0
+        } else {
+            0.0..=1.0
+        })
+        .contains(&score)
+        {
             return Err("worker score is outside protocol range");
         }
         let mut checked = json!({"knowledge_id":id,"knowledge_version":candidate["knowledge_version"],"score":score,
             "anchor_id":candidate["anchor_id"],"source_id":candidate["source_id"],"source_revision":candidate["source_revision"]});
-        if rerank {
+        if matches!(scores, Scores::Classifier) {
+            if row["score_kind"] != classifier::PROTOCOL
+                || ["yes_logprob", "no_logprob", "reasoning_tokens"]
+                    .iter()
+                    .any(|key| row.get(key).is_some())
+            {
+                return Err("classifier score evidence is invalid");
+            }
+            checked["score_kind"] = classifier::PROTOCOL.into();
+        } else if matches!(scores, Scores::Logprobs) {
             let yes = row["yes_logprob"]
                 .as_f64()
                 .filter(|v| v.is_finite() && *v <= 0.0)
@@ -140,6 +177,8 @@ fn sort(rows: &mut [Value]) {
 fn validate_batch(
     value: &Value,
     batch: &[Value],
+    classifier_selected: bool,
+    classifier_running: bool,
 ) -> Result<(Vec<Value>, Vec<Value>, bool, bool), &'static str> {
     let doc = &value["document"];
     if doc["schema"] != SCHEMA
@@ -175,26 +214,49 @@ fn validate_batch(
     {
         return Err("worker exit and completeness disagree");
     }
-    let embedding = checked_rows(&doc["embedding_rank"], batch, false)?;
+    let embedding = checked_rows(&doc["embedding_rank"], batch, Scores::Embedding)?;
     if (available[0]
         && (embedding.len() != batch.len() || doc["embedding"]["protocol"] != "openai-embeddings"))
         || (!available[0] && !embedding.is_empty())
     {
         return Err("embedding completeness mismatch");
     }
-    let rerank = checked_rows(&doc["reranker"]["rank"], batch, true)?;
+    let scores = if classifier_selected {
+        Scores::Classifier
+    } else {
+        Scores::Logprobs
+    };
+    let protocol = if classifier_selected {
+        classifier::PROTOCOL
+    } else {
+        TOKEN_PROTOCOL
+    };
+    let reranker = &doc["reranker"];
+    if classifier_selected
+        && (reranker["protocol"] != protocol
+            || (available[1]
+                && (!classifier_running
+                    || reranker["runtime_version"] != classifier::RELEASE
+                    || reranker["model_version"] != classifier::MODEL_SHA256)))
+    {
+        return Err("classifier worker identity mismatch");
+    }
+    let rerank = checked_rows(&reranker["rank"], batch, scores)?;
     let partial = if doc["reranker"].get("partial_scores").is_some() {
-        checked_rows(&doc["reranker"]["partial_scores"], batch, true)?
+        if classifier_selected {
+            return Err("classifier must return the whole batch");
+        }
+        checked_rows(&doc["reranker"]["partial_scores"], batch, scores)?
     } else {
         Vec::new()
     };
-    if !partial.is_empty() && doc["reranker"]["protocol"] != "qwen-yes-no-first-token-logprobs/v1" {
+    if !partial.is_empty() && doc["reranker"]["protocol"] != protocol {
         return Err("partial rerank protocol mismatch");
     }
     if available[1] {
         if rerank.len() != batch.len()
             || !partial.is_empty()
-            || doc["reranker"]["protocol"] != "qwen-yes-no-first-token-logprobs/v1"
+            || doc["reranker"]["protocol"] != protocol
         {
             return Err("rerank completeness mismatch");
         }
@@ -211,6 +273,7 @@ fn validate_batch(
 
 pub(super) async fn search(
     State(runtime): State<Runtime>,
+    headers: HeaderMap,
     body: Result<Json<Body>, axum::extract::rejection::JsonRejection>,
 ) -> Response {
     let Json(body) = match body {
@@ -231,7 +294,13 @@ pub(super) async fn search(
             "query must contain 1..2048 characters",
         );
     }
-    match tokio::time::timeout(Duration::from_secs(90), run(runtime, body.q)).await {
+    if body.reranker.is_some() && crate::request_actor(&headers) != Ok("human") {
+        return error(
+            StatusCode::FORBIDDEN,
+            "local classifier requires an explicit human request",
+        );
+    }
+    match tokio::time::timeout(Duration::from_secs(90), run(runtime, body.q, body.reranker)).await {
         Ok(response) => response,
         Err(_) => error(
             StatusCode::GATEWAY_TIMEOUT,
@@ -239,15 +308,19 @@ pub(super) async fn search(
         ),
     }
 }
-async fn run(runtime: Runtime, q: String) -> Response {
+async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Response {
     let deadline = Instant::now() + Duration::from_secs(90);
     let candidates = match current(&runtime).await {
         Ok(v) => v,
         Err(r) => return r,
     };
     if candidates.is_empty() {
+        let mut reranker = json!({"complete":false,"rank":[]});
+        if requested.is_some() {
+            reranker["protocol"] = classifier::PROTOCOL.into();
+        }
         return Json(json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":"EMPTY","complete":false,"candidate_count":0,
-        "candidates":[],"embedding":{"complete":false,"rank":[]},"reranker":{"complete":false,"rank":[]},"index_persisted":false})).into_response();
+        "candidates":[],"embedding":{"complete":false,"rank":[]},"reranker":reranker,"index_persisted":false})).into_response();
     }
     if candidates.iter().any(|c| {
         c["body"]
@@ -259,6 +332,38 @@ async fn run(runtime: Runtime, q: String) -> Response {
             "eligible knowledge body exceeds worker capacity; no text was truncated",
         );
     }
+    let classifier_selected = requested.is_some();
+    let mut classifier_slot = None;
+    let classifier_session = if classifier_selected {
+        let enabled = runtime
+            .executor
+            .store()
+            .submit_wait(|conn| {
+                archeaxis_store_sqlite::capability_settings::is_enabled(conn, "search.semantic")
+            })
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or(false);
+        if !enabled {
+            return error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "semantic capability is disabled",
+            );
+        }
+        match runtime.semantic_classifier.clone() {
+            Some(profile) => match runtime.semantic_classifier_slot.try_lock() {
+                Ok(slot) => {
+                    classifier_slot = Some(slot);
+                    classifier::start(profile, deadline).await.map(Some)
+                }
+                Err(_) => Err("CLASSIFIER_BUSY"),
+            },
+            None => Err("CLASSIFIER_NOT_REGISTERED"),
+        }
+    } else {
+        Ok(None)
+    };
     if candidates.iter().any(|c| {
         !c["anchor_id"].is_null()
             && (c["source_revision"].is_null()
@@ -279,8 +384,15 @@ async fn run(runtime: Runtime, q: String) -> Response {
     while cursor < candidates.len() {
         let mut end = (cursor + 16).min(candidates.len());
         let request = loop {
-            let request = json!({"schema":SCHEMA,"query":q,"candidates":candidates[cursor..end].iter().map(|c|json!({
+            let mut request = json!({"schema":SCHEMA,"query":q,"candidates":candidates[cursor..end].iter().map(|c|json!({
                 "knowledge_id":c["knowledge_id"],"knowledge_version":c["knowledge_version"],"body":c["body"],"status":"accepted"})).collect::<Vec<_>>()});
+            if classifier_selected {
+                request["classifier"] = match &classifier_session {
+                    Ok(Some(session)) => json!({"port":session.port,"token":session.token}),
+                    Err(reason) => json!({"unavailable":reason}),
+                    Ok(None) => unreachable!("selected classifier session must be resolved"),
+                };
+            }
             // Python's validation serializes ensure_ascii=True; reserve separators too.
             let upper_bound = request
                 .to_string()
@@ -323,7 +435,12 @@ async fn run(runtime: Runtime, q: String) -> Response {
             Ok(v) => v,
             Err(reason) => return error(StatusCode::SERVICE_UNAVAILABLE, &reason),
         };
-        let (e, r, ec, rc) = match validate_batch(&result, batch) {
+        let (e, r, ec, rc) = match validate_batch(
+            &result,
+            batch,
+            classifier_selected,
+            matches!(classifier_session, Ok(Some(_))),
+        ) {
             Ok(v) => v,
             Err(reason) => return error(StatusCode::BAD_GATEWAY, reason),
         };
@@ -349,6 +466,8 @@ async fn run(runtime: Runtime, q: String) -> Response {
         batches.push(json!({"candidate_ids":batch.iter().map(|c|c["knowledge_id"].clone()).collect::<Vec<_>>(),"worker_outcome":result}));
         cursor = end;
     }
+    drop(classifier_session);
+    drop(classifier_slot);
     let latest = match current(&runtime).await {
         Ok(v) => v,
         Err(r) => return r,
@@ -369,7 +488,11 @@ async fn run(runtime: Runtime, q: String) -> Response {
     } else {
         "UNAVAILABLE"
     };
+    let mut reranker = json!({"complete":rerank_complete,"rank":rerank});
+    if classifier_selected {
+        reranker["protocol"] = classifier::PROTOCOL.into();
+    }
     Json(json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":status,"complete":complete,"candidate_count":candidates.len(),
-        "candidates":candidates,"embedding":{"complete":embedding_complete,"rank":embedding},"reranker":{"complete":rerank_complete,"rank":rerank},
+        "candidates":candidates,"embedding":{"complete":embedding_complete,"rank":embedding},"reranker":reranker,
         "batches":batches,"index_persisted":false,"ranking_basis":"query-time worker responses over Core-owned current accepted knowledge; no persistent vector index"})).into_response()
 }

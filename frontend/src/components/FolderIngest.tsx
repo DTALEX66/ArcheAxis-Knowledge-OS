@@ -1,4 +1,4 @@
-import type { FolderMemberSelection } from "../presentation/ingestRelations";
+import { relationSourcePath, type FolderBatchSelection, type FolderMemberSelection } from "../presentation/ingestRelations";
 import { useJobJournal, JobJournalRecovery } from "../presentation/useJobJournal";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
@@ -114,7 +114,11 @@ function refuseBeforeUpload(relative: string, bytes: number): Refusal | null {
   return null;
 }
 
-export function FolderIngest({ onOpenSource, onSelectRelations }: { onOpenSource?: (sourceId: string, jobId?: string, revision?:string) => void; onSelectRelations?:(selection:FolderMemberSelection)=>void }) {
+export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }: {
+  onOpenSource?: (sourceId: string, jobId?: string, revision?:string) => void;
+  onSelectRelations?:(selection:FolderMemberSelection)=>void;
+  requestedBatch?:FolderBatchSelection;
+}) {
   const journal=useJobJournal("folder");
   const [rows, setRows] = useState<Row[]>([]), [folder, setFolder] = useState<string | null>(null);
   const [batchId, setBatchId] = useState<string | null>(null), [message, setMessage] = useState("");
@@ -143,14 +147,21 @@ export function FolderIngest({ onOpenSource, onSelectRelations }: { onOpenSource
     }catch(error){if(current(generation))setMessage(`历史批次未读回：${reportFailure(error)}`);}
     finally{unlock(generation);}
   }
-  async function restoreBatch(batch:string){
+  async function restoreBatch(batch:string,pin?:FolderBatchSelection){
     const generation=lock();if(generation===null)return;
     try{
       let page=await coreCommand<IngestBatchDto>("ingest_batch_get",{batch_id:batch});
       const head=page, members=[...page.members];
+      if(head.batch_id!==batch||pin&&(head.workspace_id!==pin.workspace_id||head.restore_epoch!==pin.restore_epoch)){
+        throw new Error("所选批次或工作区身份已变化，请重新选择。");
+      }
       while(page.next_ordinal!==null){
-        page=await coreCommand<IngestBatchDto>("ingest_batch_get",{batch_id:batch,after_ordinal:page.next_ordinal});
-        if(page.workspace_id!==head.workspace_id||page.restore_epoch!==head.restore_epoch||members.length>=10000)throw new Error("工作区恢复身份已变化，请重新读取。");
+        const after=page.next_ordinal;
+        page=await coreCommand<IngestBatchDto>("ingest_batch_get",{batch_id:batch,after_ordinal:after});
+        if(page.batch_id!==batch||page.workspace_id!==head.workspace_id||page.restore_epoch!==head.restore_epoch
+          ||page.next_ordinal!==null&&page.next_ordinal<=after||members.length+page.members.length>10000){
+          throw new Error("批次分页或工作区恢复身份已变化，请重新读取。");
+        }
         members.push(...page.members);
       }
       if(!current(generation))return;
@@ -434,6 +445,7 @@ export function FolderIngest({ onOpenSource, onSelectRelations }: { onOpenSource
       setNeedsFiles(false);setManifestPending(false);folderRef.current = root; batchRef.current = crypto.randomUUID(); setFolder(root); setBatchId(batchRef.current); setRemaining(0);
       for (const file of files) queue.current.set(relativeOf(file), file); void registerSelection();
     }}/></label>
+    {requestedBatch?<button type="button" disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void restoreBatch(requestedBatch.batch_id,requestedBatch)}>读取从任务记录选定的批次</button>:null}
     <button disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void historyPage()}>读取历史批次</button>
     {history.map(item=><button key={item.batch_id} disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void restoreBatch(item.batch_id)}>查看批次 {item.folder_label}</button>)}
     {historyCursor?<button disabled={busy} onClick={()=>void historyPage(historyCursor)}>更多历史批次</button>:null}
@@ -469,7 +481,7 @@ export function FolderIngest({ onOpenSource, onSelectRelations }: { onOpenSource
         {row.attempt && row.state === "UNKNOWN" && !row.executionRefused ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"same")}>重试上次处理</button> : null}
         {row.attempt&&row.admissionProof&&row.source_id?<FrozenCapabilityRecovery key={row.attempt.request_id} proof={row.admissionProof} attempt={row.attempt} source={row.source_id} kind={row.kind} disabled={busy||cancelBusy||capabilityBusy} current={()=>mounted.current&&!running.current&&!cancelFlight.current&&rowsRef.current.some(item=>item.key===row.key&&item.attempt?.request_id===row.attempt?.request_id)} onBusyChange={value=>{if(mounted.current&&rowsRef.current.some(item=>item.key===row.key&&item.attempt?.request_id===row.attempt?.request_id)){capabilityFlight.current=value;patch(row.key,{capabilityBusy:value});}}}/>:null}{!row.attempt && row.status && freshAttemptEligible(row.status) ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"fresh")}>重新处理失败文件</button> : null}
         {row.attempt ? <button disabled={cancelBusy||capabilityBusy} onClick={() => void cancel(row.key)}>请求取消当前转换</button> : null}
-        {onSelectRelations&&row.source_id&&row.sha256&&row.batch_id===batchId&&/\.(md|markdown)$/i.test(row.relative)?<button disabled={busy||rows.some(item=>!!item.attempt)} onClick={()=>selectRelations(row)}>映射此原件中的链接</button>:null}
+        {onSelectRelations&&row.source_id&&row.sha256&&row.batch_id===batchId&&relationSourcePath(row.relative)?<button disabled={busy||rows.some(item=>!!item.attempt)} onClick={()=>selectRelations(row)}>映射此原件中的链接</button>:null}
         {row.source_id && onOpenSource ? <button disabled={busy || rows.some(item => !!item.attempt)} onClick={() => open(row)}>{row.state === "succeeded" ? "打开成功产物与来源" : "打开保留原件"}</button> : null}</div></td>
     </tr>)}</tbody></table></div><p>任务完成后仍需核对识别内容和专业依据。成功结果可从对应文件的已保存记录中打开。</p></> : null}
   </section>;

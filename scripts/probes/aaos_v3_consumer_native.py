@@ -23,7 +23,7 @@ from scripts.probes.workspace_path_report import checked_workspace_report
 
 
 READS = frozenset({"system_version", "ui_state_read", "sources_list", "source_get",
-    "source_original", "source_job_transform", "jobs_get", "documents_list",
+    "source_original", "anchor_resolve", "source_job_transform", "jobs_get", "documents_list",
     "document_get", "document_version", "knowledge_get", "knowledge_qualification",
     "search", "course_get", "teaching_list", "teaching_get", "anchors_list",
     "machine_task_get", "machine_answer_snapshot", "machine_tasks_list",
@@ -73,6 +73,19 @@ def owned_path(path, root, *, file=True):
     if file and not resolved.is_file():
         raise ValueError("Owned regular file required")
     return resolved
+
+
+def canvas_export_file(receipt, saved, data_root):
+    """The host reports a relative publication directory under its active data root."""
+    document_id, version = saved["document_id"], saved["version"]
+    directory = receipt.get("directory")
+    if (not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", document_id)
+            or type(version) is not int or version < 1
+            or receipt.get("document_id") != document_id or receipt.get("version") != version
+            or receipt.get("format") != "canvas" or not isinstance(directory, str)
+            or not re.fullmatch(rf"exports/{re.escape(document_id)}/canvas/v{version}-[0-9a-f]{{16}}", directory)):
+        raise ValueError("Canvas export receipt does not identify the selected saved version")
+    return owned_path(data_root / directory / "document.canvas", data_root)
 
 
 def load_seed(path, expected_sha256, repo, core_path, source):
@@ -326,10 +339,12 @@ if(!window.__v3NativeObserver){
  const observed=function(command,args){
    const req=command==='core_command'?args?.request:null;
    const allowed=new Set(['document_create','document_draft','document_export','document_export_save',
-    'source_import','learning_deeptutor_question_turn','learning_deeptutor_question_turn_cancel',
+    'source_import','anchor_create','anchor_resolve','source_original','job_enqueue','job_execute',
+    'document_version','learning_deeptutor_question_turn','learning_deeptutor_question_turn_cancel',
     'learning_deeptutor_question_turn_status','learning_deeptutor_question_accept',
     'learning_deeptutor_practice_grade','learning_deeptutor_teaching_feedback',
     'learning_provider_activity_create','learning_provider_attempt_start','learning_provider_attempt_submit',
+    'course_openmaic_outline_generate','course_openmaic_interactive_outline_generate','course_openmaic_scene_generate',
     'teaching_create','course_openmaic_package_projection','machine_task_get','machine_tasks_list']);
    const row=req&&allowed.has(req.operation)?{operation:req.operation,payload:structuredClone(req.payload),state:'pending'}:null;
    if(row){if(window.__v3NativeObserver.length>=512)throw new Error('V3 observation budget exceeded');window.__v3NativeObserver.push(row);}
@@ -377,16 +392,18 @@ if(!window.__v3NativeObserver){
             "title": title, "editor_json": {"type": "doc", "attrs": attrs or {},
             "content": [{"type": "paragraph", "attrs": {"block_id": uuid.uuid4().hex}, "content": [{"type": "text", "text": text}]}] if text else []}}})
 
-    def list_button(self, text, more, scope=""):
+    def list_button(self, text, more, scope="", *, by_aria_label=False):
+        target = "@aria-label" if by_aria_label else "normalize-space(.)"
+        path = scope + "//button[" + target + "=" + literal(text) + "]" + VISIBLE
+        more_scope = scope if by_aria_label else ""
+        next_path = more_scope + "//button[normalize-space(.)=" + literal(more) + "]" + VISIBLE
         for _ in range(20):
-            path = (scope or "") + "//button[normalize-space(.)=" + literal(text) + "]" + VISIBLE
-            next_path = "//button[normalize-space(.)=" + literal(more) + "]" + VISIBLE
             self.wait("return !!document.evaluate(" + json.dumps(path + " | " + next_path) + ",document,null,9,null).singleNodeValue")
             if self.js("return !!document.evaluate(" + json.dumps(path) + ",document,null,9,null).singleNodeValue"):
                 self.enabled(path)
                 self.ui.click_revealed_selector(path)
                 return
-            self.click(more)
+            self.click(more, more_scope)
         raise AssertionError("Requested exact UI list identity not found")
 
     def open_document(self, doc):
@@ -406,7 +423,10 @@ if(!window.__v3NativeObserver){
 
     def material_panel(self, material):
         self.open_document(material)
-        self.summary("围绕此材料学习与练习")
+        button = "//button[normalize-space(.)='围绕此材料学习与练习']" + VISIBLE
+        self.enabled(button)
+        if self.js("return document.evaluate(" + json.dumps(button) + ",document,null,9,null).singleNodeValue.getAttribute('aria-expanded') !== 'true'"):
+            self.ui.click_revealed_selector(button)
         self.text("围绕材料学习与练习", material["title"])
         return self.scope("围绕材料学习与练习")
 
@@ -662,14 +682,213 @@ def cancellation(j, fixtures):
 
 def scene_panel(j, doc):
     j.ui.page("07", confirm_navigation=True)
-    j.click("外部课程", j.scope("学习内容导航"))
-    j.summary("已生成课件与外部课程")
+    j.click("课堂与外部课程", j.scope("学习内容导航"))
     scope = j.scope("已生成课件")
     j.click("浏览生成场景文档", scope)
-    j.list_button("打开场景 " + doc["title"], "读取更多场景文档", scope)
+    j.list_button("打开场景 " + doc["title"], "读取更多场景文档", scope, by_aria_label=True)
     title = doc["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]["worker_document"]["scene"]["title"]
     j.text("固定版本课件", title)
     return scope
+
+
+def _installed_position(j, scope, pin, stage, evidence):
+    initial = stage == "initial"
+    if initial:
+        j.text("讲解步骤", "第 1 / 2 步")
+        j.click("下一步讲解", scope)
+    j.text("讲解步骤", "第 2 / 2 步")
+    j.text("逐步讲解", "SYNTHETIC_SLIDE_OPENING")
+    if initial:
+        j.click("保存阅读位置", scope)
+        j.text("已生成课件", "阅读位置已保存并读回")
+    [(position, value)] = j.namespace("archeaxis_scene_position", lambda v: v["scene"] == snapshot(pin))
+    assert value["workspace_id"] == evidence["workspace_id"]
+    assert value["step"] == 1 and value["learning_evidence"] == "NONE"
+    evidence["position"] = {"document": snapshot(position), "value": value}
+    j.ui.reveal_selector(j.scope("逐步讲解") +
+                         "//p[@aria-live='polite' and normalize-space(.)='SYNTHETIC_SLIDE_OPENING']" + VISIBLE)
+    j.screenshot(f"installed-openmaic-position-{stage}.png")
+
+
+def _installed_answer(j, scope, pin, stage, evidence):
+    initial = stage == "initial"
+    if initial:
+        j.click("开始记录本次作答", scope)
+        option = scope + "//label[normalize-space(.)='Alpha']//input[@type='radio']" + VISIBLE
+        j.enabled(option)
+        j.ui.click_revealed_selector(option)
+        j.click("保存作答", scope)
+        j.text("固定版本课件", "本次作答已保存并读回核对")
+        actions = j.observations()
+        [start] = [r for r in actions if r["operation"] == "learning_provider_attempt_start"]
+        [submit] = [r for r in actions if r["operation"] == "learning_provider_attempt_submit"]
+        for action in (start, submit):
+            assert action["state"] == "returned" and 200 <= action["response"]["status"] < 300
+        pending = start["response"]["body"]
+        result = j.report["quiz_submission"] = submit["response"]["body"]
+        assert pending["state"] == "pending" and pending["duplicate"] is False
+        assert pending["activity_id"] == result["activity_id"] and pending["attempt_id"] == result["attempt_id"]
+        assert result["duplicate"] is False and result["provider_correct"] is None
+        assert result["self_report"] is False and result["rating"] is None
+    result = j.report["quiz_submission"]
+    j.click("读取已保存作答", scope)
+    j.text("固定版本课件", "课件参考对照不是供体评分或独立掌握")
+    j.text("固定版本课件", "已提交：Alpha")
+    history = j.read("learning_provider_activity_get", {"activity_id": result["activity_id"]})
+    assert history["activity"]["material"] == snapshot(pin)
+    assert history["activity"]["activity_id"] == result["activity_id"] and history["next_cursor"] is None
+    assert history["provider_result_verification"] == "unverified_client_report"
+    assert history["independent_mastery"] == "not_established"
+    assert len(history["attempts"]) == 1, "Expected exactly one attempt on this fresh activity"
+    [attempt] = history["attempts"]
+    assert attempt["state"] == "submitted" and attempt["attempt_id"] == result["attempt_id"]
+    assert attempt["origin_restore_epoch"] == evidence["restore_epoch"]
+    assert attempt["client_event_id"] == result["client_event_id"] == attempt["result"]["client_event_id"]
+    assert attempt["result"] == {key: result[key] for key in (
+        "client_event_id", "answer", "provider_correct", "self_report", "rating")}
+    assert json.loads(result["answer"]) == {
+        "schema": "archeaxis.openmaic-response/v1", "question_type": "single", "values": ["A"]}
+    evidence["history"] = history
+    item = scope + "//li[@data-course-attempt-id=" + literal(attempt["attempt_id"]) + "]" + VISIBLE
+    j.ui.reveal_selector(item)
+    text = j.js("return document.evaluate(arguments[0],document,null,9,null).singleNodeValue.innerText", [item])
+    assert "已提交：Alpha" in text and "与课件参考答案一致" in text
+    evidence["answer_text"] = text
+    j.screenshot(f"installed-openmaic-answer-{stage}.png")
+
+
+def _installed_scene(j, seeds, role, needle, label, stage, binding):
+    pin = seeds["scenes"][role]
+    document = j.read("document_get", {"document_id": pin["document_id"]})
+    assert snapshot(document) == snapshot(pin) and document["title"] == pin["title"]
+    saved = document["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
+    assert json.loads(saved["request_frame"])["source"] == seeds["material"]
+    scope = scene_panel(j, document)
+    j.text("固定版本课件", binding)
+    j.text(label, needle)
+    # Check the actual UI projection as well as the independently read document.
+    projections = [r for r in j.observations() if r["operation"] == "course_openmaic_package_projection"]
+    assert projections, "No UI scene projection recorded"
+    selected = projections[-1]
+    assert selected["state"] == "returned" and 200 <= selected["response"]["status"] < 300
+    assert selected["payload"]["body"]["document_ids"] == [pin["document_id"]]
+    [row] = selected["response"]["body"]["scenes"]
+    assert row["scene_type"] == role and row["document_id"] == pin["document_id"]
+    assert row["document_version"] == pin["version"] and row["document_content_sha256"] == pin["content_sha256"]
+    # The classroom may have retained the previous scene's scroll offset.
+    element = "div" if role == "slide" else "legend"
+    j.ui.reveal_selector(j.scope(label) + f"//{element}[normalize-space(.)={literal(needle)}]" + VISIBLE)
+    j.screenshot(f"installed-openmaic-{role}-{stage}.png")
+    return scope
+
+
+def installed_classroom(j, seeds):
+    """Use only the installed generation receipt. No extra scene seeds or bridge writes."""
+    stages = j.report["installed_classroom"] = {}
+    j.observe()
+    for stage in ("initial", "restart"):
+        initial = stage == "initial"
+        if not initial:
+            j.cold()
+            restart = j.report["cold_restarts"][-1]
+            assert restart["normal_exit"] and restart["exit_code"] == 0
+            assert restart["old_pid"] != restart["new_pid"] and restart["old_session"] != restart["new_session"]
+        current = j.read("system_version")
+        assert Path(current["workspace_db"]).samefile(j.work / "data/archeaxis.sqlite")
+        state = j.read("ui_state_read")
+        material = j.read("document_get", {"document_id": seeds["material"]["document_id"]})
+        assert snapshot(material) == seeds["material"]
+        assert material["text_projection"].strip()
+        assert digest(material["text_projection"].encode()) == seeds["material_text_sha256"]
+        evidence = stages[stage] = {"workspace_id": state["workspace_id"], "restore_epoch": state["restore_epoch"]}
+        if not initial:
+            assert all(value == stages["initial"][key] for key, value in evidence.items()), "Workspace or restore epoch changed"
+        for role, needle, label in (("slide", "SYNTHETIC_SLIDE_TEXT", "文本幻灯片"),
+                                    ("quiz", "SYNTHETIC_QUIZ_QUESTION", "固定版本课件")):
+            pin = seeds["scenes"][role]
+            scope = _installed_scene(j, seeds, role, needle, label, stage, "绑定材料仍为当前版本")
+            if role == "slide":
+                _installed_position(j, scope, pin, stage, evidence)
+            else:
+                _installed_answer(j, scope, pin, stage, evidence)
+        operations = [r["operation"] for r in j.observations()]
+        for operation in ("learning_provider_activity_create", "learning_provider_attempt_start",
+                          "learning_provider_attempt_submit", "document_create"):
+            assert operations.count(operation) == int(initial), (stage, operation, operations)
+        assert "document_draft" not in operations
+        assert not any(op.startswith("course_openmaic_") and op.endswith("_generate") for op in operations)
+    j.report["ui_operation_receipts"].extend(j.observations())
+    assert stages["initial"] == stages["restart"], "Installed classroom state changed across restart"
+    j.report.update(quiz_answer_submitted=True, quiz_reference_comparison="MATCH",
+                    quiz_provider_grading="NOT_PERFORMED", independent_mastery="NOT_ESTABLISHED",
+                    saved_position_restored=True)
+
+
+def installed_reading(j, seeds):
+    """Continue the same installed session. The sole revision is a Core fixture write."""
+    from scripts.probes import aaos_installed_ods, aaos_installed_srt
+
+    baseline = j.report["installed_classroom"]["restart"]
+    start = len(j.observations())
+    aaos_installed_srt.run(j, "initial")
+    aaos_installed_ods.run(j, "initial")
+    source = seeds["material"]
+    address = {"document_id": source["document_id"]}
+    head = j.read("document_get", address)
+    assert snapshot(head) == source and source["version"] == 1
+    revision = "SYNTHETIC revised orbit observations v2"
+    payload = {**address, "body": {"expected_version": source["version"], "editor_json": {"type": "doc",
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": revision}]}]}}}
+    updated = j.bridge("document_draft", payload)
+    assert updated["document_id"] == source["document_id"] and updated["version"] == 2
+    assert updated["text_projection"] == revision and updated["content_sha256"] != source["content_sha256"]
+    history = j.report["historical_classroom"] = {
+        "initial_source": source, "fixture_core_revision": snapshot(updated), "scenes": seeds["scenes"]}
+    rows = j.observations()[start:]
+    j.report["ui_operation_receipts"].extend(rows)
+    restart = j.restart()
+    j.report["cold_restarts"].append(restart)
+    assert restart["normal_exit"] and restart["exit_code"] == 0
+    assert restart["old_pid"] != restart["new_pid"] and restart["old_session"] != restart["new_session"]
+    j.observe()
+    assert Path(j.read("system_version")["workspace_db"]).samefile(j.work / "data/archeaxis.sqlite")
+    state = j.read("ui_state_read")
+    evidence = history["readback"] = {k: state[k] for k in ("workspace_id", "restore_epoch")}
+    assert all(evidence[k] == baseline[k] for k in evidence)
+    assert snapshot(j.read("document_get", address)) == snapshot(updated)
+    aaos_installed_srt.run(j, "restart")
+    aaos_installed_ods.run(j, "restart")
+    for role, needle, label in (("slide", "SYNTHETIC_SLIDE_TEXT", "文本幻灯片"),
+                                ("quiz", "SYNTHETIC_QUIZ_QUESTION", "固定版本课件")):
+        pin = seeds["scenes"][role]
+        scope = _installed_scene(j, seeds, role, needle, label, "historical", "绑定历史材料，未自动改用新版")
+        before = len(j.observations())
+        article = j.scope("固定版本课件")
+        j.click("查看固定材料", article)
+        j.text("课件固定材料", "材料版本 1")
+        j.text("课件固定材料", head["text_projection"])
+        [read] = [r for r in j.observations()[before:] if r["operation"] == "document_version"]
+        assert read["state"] == "returned" and read["response"]["status"] == 200
+        assert read["payload"] == {**address, "version": source["version"]}
+        saved = read["response"]["body"]
+        assert snapshot(saved) == source and digest(saved["text_projection"].encode()) == seeds["material_text_sha256"]
+        j.ui.reveal_selector(j.scope("课件固定材料") + "/pre[normalize-space(.)=" + literal(head["text_projection"]) + "]" + VISIBLE)
+        j.screenshot(f"installed-openmaic-{role}-historical-source.png")
+        j.click("收起固定材料", article)
+        if role == "slide":
+            _installed_position(j, scope, pin, "historical", evidence)
+        else:
+            _installed_answer(j, scope, pin, "historical", evidence)
+    assert evidence == baseline, "Historical classroom progress or quiz submission changed"
+    assert snapshot(j.read("document_get", address)) == snapshot(updated)
+    after = j.observations()
+    j.report["ui_operation_receipts"].extend(after)
+    assert not any(r["operation"].startswith("course_openmaic_") and r["operation"].endswith("_generate")
+                   for r in rows + after)
+    assert not any(r["operation"] in {"document_create", "document_draft", "source_import", "job_enqueue",
+        "job_execute", "anchor_create", "learning_provider_activity_create", "learning_provider_attempt_start",
+        "learning_provider_attempt_submit"} for r in after)
+    history["status"] = "PASS"
 
 
 def scenes(j, fixtures):
@@ -751,8 +970,7 @@ def canvas(j):
     rows = j.returned("document_export_save", lambda r: r["payload"]["document_id"] == saved["document_id"])
     proof = [r["response"]["body"] for r in rows if r["operation"] == "document_export" and r["payload"]["document_id"] == saved["document_id"]][-1]
     export = [r["response"]["body"] for r in rows if r["operation"] == "document_export_save" and r["payload"]["document_id"] == saved["document_id"]][-1]
-    directory = owned_path(export["directory"], j.work / "data", file=False)
-    exported = owned_path(directory / "document.canvas", j.work / "data")
+    exported = canvas_export_file(export, saved, j.work / "data")
     parsed = json.loads(exported.read_bytes())
     expected = json.loads(json.dumps(raw)); expected["nodes"][0]["text"] = edited
     assert parsed == expected and proof["version"] == saved["version"]

@@ -39,7 +39,7 @@ def tree(tmp_path: Path) -> Path:
     shared = tmp_path / "shared-install"
     shared.mkdir()
     (shared / "big.js").write_bytes(b"x" * 5000)
-    worktree = tmp_path / "worktree"
+    worktree = tmp_path / ".project-local" / "wt"
     frontend = worktree / "frontend"
     frontend.mkdir(parents=True)
     (frontend / "app.ts").write_bytes(b"y" * 1000)
@@ -50,6 +50,49 @@ def tree(tmp_path: Path) -> Path:
 def test_a_linked_directory_is_not_counted_as_owned_bytes(tree: Path) -> None:
     assert report.directory_size(tree) == 1000, "the shared install was counted into the worktree"
     assert report.directory_size(tree / "frontend" / "node_modules") == 0
+
+
+def test_allocation_counts_a_hard_link_once_and_skips_a_junction(tree: Path) -> None:
+    source = tree / "frontend" / "app.ts"
+    os.link(source, source.with_name("alias.ts"))
+    independent = source.with_name("other.ts")
+    independent.write_bytes(b"z" * 2048)
+
+    allocation = report.allocation_measurement(tree.parent.parent, tree)
+
+    assert allocation["measurement_status"] == "PASS"
+    assert allocation["aliases_excluded"] == 1
+    assert allocation["reparse_links_skipped"] == 1
+    assert allocation["groups"]["frontend"]["file_objects"] == 2
+    assert allocation["groups"]["frontend"]["logical_bytes"] == 3048
+    read = report.windows_allocation_reader()
+    source_allocated, _, source_identity = read(source)
+    independent_allocated, _, independent_identity = read(independent)
+    assert source_identity is not None and independent_identity is None
+    assert allocation["allocated_bytes"] == source_allocated + independent_allocated
+
+
+@pytest.mark.parametrize(
+    ("allocated", "private", "status"),
+    [(8, False, "WITHIN_TARGET"), (8, True, "UNVERIFIED"), (24, True, "ABOVE_TARGET")],
+)
+def test_repository_allocation_target_respects_incomplete_measurements(tmp_path, monkeypatch, allocated, private, status):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "tracked.py").write_text("pass\n", encoding="utf-8")
+    if private:
+        (tmp_path / ".env").write_bytes(b"excluded")
+    monkeypatch.setattr(report, "windows_allocation_reader", lambda: lambda path: (allocated, 5, None))
+    monkeypatch.setattr(report, "REPOSITORY_ALLOCATION_TARGET_BYTES", 20)
+
+    measured = report.allocation_measurement(tmp_path, tmp_path)
+
+    assert measured["groups"]["source"]["file_objects"] == 1
+    assert measured["allocated_bytes"] == allocated
+    assert measured["measurement_status"] == ("PARTIAL" if private else "PASS")
+    assert measured["capacity_review"] == {
+        "target_bytes": 20, "minimum_excess_bytes": max(0, allocated - 20), "status": status,
+    }
 
 
 def test_ordinary_directories_are_still_walked(tmp_path: Path) -> None:

@@ -8,6 +8,10 @@
 //! metadata Core stores beside the existing scene candidate Document.
 use crate::course;
 use crate::document::{self, Error};
+use crate::openmaic_interactive::{
+    DispatchAdmission, DispatchClaim, DispatchDisposition, DispatchFailure,
+    dispatch::{self, SceneDispatchPending},
+};
 use crate::openmaic_outline;
 use crate::openmaic_quiz::bounded_text;
 use crate::provider_material_grant::{Snapshot, valid_snapshot_shape};
@@ -68,12 +72,6 @@ fn model_identity(value: &Value) -> bool {
     })
 }
 
-fn hex_digest(value: &Value) -> bool {
-    value
-        .as_str()
-        .is_some_and(|text| text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
 /// Name everything this route refuses before Core reads an outline or captures a
 /// prompt. `None` means the request may proceed; every later check repeats.
 pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
@@ -88,7 +86,9 @@ pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
             "declared":object.get("schema").cloned().unwrap_or(Value::Null),
             "supported":[OPENMAIC_SLIDE_REQUEST_SCHEMA]}));
     }
-    if object.len() != OPENMAIC_SLIDE_REQUEST_FIELDS.len()
+    let grounded = object.get("ground_in_source");
+    if object.len() != OPENMAIC_SLIDE_REQUEST_FIELDS.len() + usize::from(grounded.is_some())
+        || grounded.is_some_and(|value| value != &json!(true))
         || OPENMAIC_SLIDE_REQUEST_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))
@@ -139,6 +139,26 @@ pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
     None
 }
 
+/// Get the excerpt already used by an outline. The quiz caller must separately
+/// check that these exact bytes occur in its explicitly selected document.
+pub(crate) fn outline_source_excerpt(document: &Value) -> Result<String, Error> {
+    let stored = outline_metadata(document).ok_or(invalid("NOT_AN_OUTLINE_CANDIDATE"))?;
+    let frame = &stored["request_frame"];
+    let replay_frame;
+    let request = if let Some(encoded) = frame.as_str() {
+        replay_frame = serde_json::from_str(encoded)
+            .map_err(|_| invalid("QUIZ_OUTLINE_SOURCE_FRAME_INVALID"))?;
+        &replay_frame
+    } else {
+        frame
+    };
+    request["source_text"]
+        .as_str()
+        .filter(|text| !text.trim().is_empty() && text.len() <= 8192 && !text.contains('\0'))
+        .map(str::to_owned)
+        .ok_or(invalid("QUIZ_OUTLINE_SOURCE_EXCERPT_UNAVAILABLE"))
+}
+
 /// Identity of one caller request bound to the outline document version it read.
 /// The model reply is deliberately excluded: a second run must not write a second
 /// candidate for the same request.
@@ -178,11 +198,37 @@ pub fn read_outline_candidate(
     document_id: &str,
     index: i64,
 ) -> Result<Value, Error> {
+    read_outline_candidate_for_scene(conn, document_id, index, None, &Value::Null)
+}
+
+pub fn read_outline_candidate_for_scene(
+    conn: &Connection,
+    document_id: &str,
+    index: i64,
+    outline_pin: Option<&Snapshot>,
+    source: &Value,
+) -> Result<Value, Error> {
     if !token(document_id) {
         return Err(invalid("OUTLINE_DOCUMENT_ID_INVALID"));
     }
     let document = document::read_verified(conn, document_id, None)?;
+    if let Some(pin) = outline_pin {
+        if !valid_snapshot_shape(pin)
+            || pin.document_id != document_id
+            || document["version"].as_i64() != Some(pin.version)
+            || document["content_sha256"].as_str() != Some(pin.content_sha256.as_str())
+        {
+            return Err(Error::Conflict(document["version"].as_i64().unwrap_or(0)));
+        }
+    }
     let stored = outline_metadata(&document).ok_or(invalid("NOT_AN_OUTLINE_CANDIDATE"))?;
+    if !source.is_null()
+        && stored["request_frame"]
+            .get("source")
+            .is_some_and(|bound| bound != source)
+    {
+        return Err(Error::Conflict(document["version"].as_i64().unwrap_or(0)));
+    }
     let worker = &stored["worker_document"];
     if worker["status"].as_str() != Some("CANDIDATE") {
         return Err(invalid("OUTLINE_CANDIDATE_NOT_CURRENT"));
@@ -766,16 +812,13 @@ fn slide_existing(
 /// Captured by Core before dispatch and checked again when admitting the result.
 #[derive(Clone)]
 pub struct OpenMaicSlidePending {
-    restore_epoch: Option<String>,
-    workspace_id: String,
-    request_sha256: String,
-    create_request_id: String,
-    selection: Value,
+    dispatch: SceneDispatchPending,
 }
 
 #[derive(Clone)]
 pub enum OpenMaicSlidePreparation {
     Existing(Value),
+    Dispatched(DispatchDisposition),
     Pending(OpenMaicSlidePending),
 }
 
@@ -798,36 +841,23 @@ pub fn prepare_openmaic_slide_candidate(
     let material: Snapshot = serde_json::from_value(request["source"].clone())
         .map_err(|_| invalid("INVALID_SOURCE_SNAPSHOT"))?;
     let request_sha256 = openmaic_slide_request_sha256(request, selection);
-    let document_id = selection["document_id"]
-        .as_str()
-        .ok_or(invalid("OUTLINE_DOCUMENT_ID_INVALID"))?;
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let current = document::read_verified(&tx, document_id, None)?;
-    if current["version"] != selection["version"]
-        || current["content_sha256"] != selection["content_sha256"]
+    let dispatch =
+        SceneDispatchPending::capture(&tx, create_request_id, request_sha256, selection, material)?;
+    dispatch.current_documents(&tx)?;
+    if let Some(receipt) =
+        slide_existing(&tx, create_request_id, &dispatch.request_sha256, selection)?
     {
-        return Err(invalid("OUTLINE_DOCUMENT_CHANGED"));
-    }
-    let source = document::read_verified(&tx, &material.document_id, None)?;
-    if source["version"].as_i64() != Some(material.version)
-        || source["content_sha256"].as_str() != Some(material.content_sha256.as_str())
-    {
-        return Err(invalid("SOURCE_SNAPSHOT_NOT_CURRENT"));
-    }
-    if let Some(receipt) = slide_existing(&tx, create_request_id, &request_sha256, selection)? {
         tx.commit()?;
         return Ok(OpenMaicSlidePreparation::Existing(receipt));
     }
-    let restore_epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(&tx)?;
-    let workspace_id = crate::ui_state::workspace_id(&tx)
-        .map_err(|_| invalid("OpenMAIC slide workspace identity unavailable"))?;
+    let dispatched = dispatch::disposition(&tx, &dispatch)?;
     tx.commit()?;
+    if let Some(disposition) = dispatched {
+        return Ok(OpenMaicSlidePreparation::Dispatched(disposition));
+    }
     Ok(OpenMaicSlidePreparation::Pending(OpenMaicSlidePending {
-        restore_epoch,
-        workspace_id,
-        request_sha256,
-        create_request_id: create_request_id.to_owned(),
-        selection: selection.clone(),
+        dispatch,
     }))
 }
 
@@ -842,6 +872,63 @@ pub struct OpenMaicSlideGeneration {
 /// Persist the existing scene candidate together with the Core-derived chain
 /// record in one transaction. The worker document is re-checked against the exact
 /// scene-build frame Core sent by `course::commit_openmaic_scene_with`.
+
+pub fn reserve_dispatch(
+    conn: &mut Connection,
+    pending: &OpenMaicSlidePending,
+    system_sha: &str,
+    user_sha: &str,
+) -> Result<DispatchAdmission, Error> {
+    let pending = &pending.dispatch;
+    dispatch::reserve(conn, pending, system_sha, user_sha, |conn| {
+        slide_existing(
+            conn,
+            &pending.create_request_id,
+            &pending.request_sha256,
+            &pending.selection,
+        )
+    })
+}
+
+pub fn finish_dispatch(
+    conn: &mut Connection,
+    pending: &OpenMaicSlidePending,
+    claim: &DispatchClaim,
+    failure: DispatchFailure,
+) -> Result<(), Error> {
+    dispatch::finish(conn, &pending.dispatch, claim, failure)
+}
+
+pub fn abandon_before_spawn(
+    conn: &mut Connection,
+    pending: &OpenMaicSlidePending,
+    claim: &DispatchClaim,
+) -> Result<(), Error> {
+    dispatch::abandon_before_spawn(conn, &pending.dispatch, claim)
+}
+
+pub fn commit_dispatched_candidate(
+    conn: &mut Connection,
+    request: &Value,
+    pending: &OpenMaicSlidePending,
+    claim: &DispatchClaim,
+    scene_pending: &course::OpenMaicPending,
+    worker_document: &Value,
+    generation: &OpenMaicSlideGeneration,
+) -> Result<Value, Error> {
+    dispatch::assert_owned(conn, claim, &pending.dispatch)?;
+    pending.dispatch.current_documents(conn)?;
+    commit_openmaic_slide_candidate(
+        conn,
+        &pending.dispatch.create_request_id,
+        request,
+        pending,
+        scene_pending,
+        worker_document,
+        generation,
+    )
+}
+
 pub fn commit_openmaic_slide_candidate(
     conn: &mut Connection,
     create_request_id: &str,
@@ -851,13 +938,15 @@ pub fn commit_openmaic_slide_candidate(
     worker_document: &Value,
     generation: &OpenMaicSlideGeneration,
 ) -> Result<Value, Error> {
-    if create_request_id != pending.create_request_id.as_str()
-        || openmaic_slide_request_sha256(request, &pending.selection) != pending.request_sha256
+    if create_request_id != pending.dispatch.create_request_id.as_str()
+        || openmaic_slide_request_sha256(request, &pending.dispatch.selection)
+            != pending.dispatch.request_sha256
         || generation.record["schema"].as_str() != Some(OPENMAIC_SLIDE_RECORD_SCHEMA)
         || generation.record["create_request_id"].as_str() != Some(create_request_id)
-        || generation.record["request_sha256"].as_str() != Some(pending.request_sha256.as_str())
-        || generation.record["outline_document_id"] != pending.selection["document_id"]
-        || generation.record["outline_index"] != pending.selection["index"]
+        || generation.record["request_sha256"].as_str()
+            != Some(pending.dispatch.request_sha256.as_str())
+        || generation.record["outline_document_id"] != pending.dispatch.selection["document_id"]
+        || generation.record["outline_index"] != pending.dispatch.selection["index"]
     {
         return Err(invalid("SLIDE_REQUEST_CHANGED"));
     }
@@ -866,8 +955,8 @@ pub fn commit_openmaic_slide_candidate(
     let epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(conn)?;
     let workspace_id = crate::ui_state::existing_workspace_id(conn)
         .map_err(|_| invalid("OpenMAIC slide workspace identity unavailable"))?;
-    if epoch != pending.restore_epoch
-        || workspace_id.as_deref() != Some(pending.workspace_id.as_str())
+    if epoch != pending.dispatch.restore_epoch
+        || workspace_id.as_deref() != Some(pending.dispatch.workspace_id.as_str())
     {
         return Err(invalid("SLIDE_WORKSPACE_CHANGED"));
     }

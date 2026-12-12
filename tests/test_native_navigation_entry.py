@@ -456,7 +456,8 @@ def test_actual_plain_launch_confirms_recovery_before_hydrated_guide_preparation
                      load=lambda name, path: adapter, request=Mock(), session='SIMULATED',
                      args=SimpleNamespace(**{key: False for key in ('grouped_common_owner_loop',
                           'installed_draft_conflict_loop', 'character_memory_loop',
-                          'configuration_plan_loop', 'be10_handoff_reader_loop')}), material_mode=False,
+                          'configuration_plan_loop', 'be10_handoff_reader_loop', 'v3_consumer_loop')}),
+                     material_mode=False,
                      confirm_restored_working_state=harness_helper('confirm_restored_working_state'),
                      navigate_compatibility_space=compatibility)
     code = compile(ast.Module(body=launch.body[start:end], type_ignores=[]), '<actual-launch-navigation>', 'exec')
@@ -486,6 +487,27 @@ def test_rendered_page_helper_uses_current_native_menu_navigation_and_rejects_mi
     assert actions == [('03', True)] and ui.accept_navigation_alert is accept
     with pytest.raises(AssertionError, match='No visible product navigation'):
         navigate(ui, lambda source: evaluate(source, shell('')), lambda source: None, '03', accept)
+
+
+def test_rendered_page_helper_recognizes_fusion_rail_and_current_page():
+    navigate = harness_helper('navigate_rendered_product_page')
+    actions = []
+
+    class UI:
+        def page(self, page, confirm_navigation=False):
+            actions.append((page, confirm_navigation))
+
+    ui = UI()
+    accept = lambda: None
+    markup = '''<div class="app-shell fusion-workspace" data-fusion-workspace="true" data-cabin-page="05">
+      <nav class="fusion-rail" aria-label="工作区入口"><button data-page-id="05">研究</button></nav>
+      <main><div class="sr-only" data-current-page-id="05">研究</div></main>
+    </div>'''
+    observe = lambda source: evaluate(source, markup)
+    navigate(ui, observe, lambda _: None, '05', accept)
+    assert actions == []
+    navigate(ui, observe, lambda _: None, '07', accept)
+    assert actions == [('07', True)] and ui.accept_navigation_alert is accept
 
 
 @pytest.mark.parametrize('race', ['old_read_new_ack', 'commit_before_ack'])

@@ -223,6 +223,9 @@
             "$ref": "#/$defs/PendingMachine"
           }
         },
+        "pending_openmaic": {
+          "$ref": "#/$defs/PendingOpenMaic"
+        },
         "teaching_drafts": {
           "type": "object",
           "maxProperties": 32,
@@ -658,6 +661,55 @@
         "body"
       ]
     },
+    "OpenMaicDocumentPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+        "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "required": ["document_id", "version", "content_sha256"]
+    },
+    "OpenMaicTarget": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["lesson_outline", "interactive_outline"]},
+            "goal_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          },
+          "required": ["kind", "goal_sha256"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "scene"},
+            "outline": {"$ref": "#/$defs/OpenMaicDocumentPin"},
+            "section_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            "section_index": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+          },
+          "required": ["kind", "outline", "section_id", "section_index"]
+        }
+      ]
+    },
+    "OpenMaicObservedFailure": {
+      "enum": ["unauthorized", "invalid", "unavailable", "timeout"]
+    },
+    "PendingOpenMaic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+        "material": {"$ref": "#/$defs/OpenMaicDocumentPin"},
+        "target": {"$ref": "#/$defs/OpenMaicTarget"},
+        "origin_restore_epoch": {"type": "string", "pattern": "^(initial|[0-9a-f]{32})$"},
+        "observed_failure": {"anyOf": [{"$ref": "#/$defs/OpenMaicObservedFailure"}, {"type": "null"}]}
+      },
+      "required": ["request_id", "material", "target", "origin_restore_epoch", "observed_failure"]
+    },
     "PendingMachine": {
       "type": "object",
       "additionalProperties": false,
@@ -726,6 +778,16 @@
             "asset_context_grant": {
               "$ref": "#/$defs/MachineAssetPacketRequest"
             },
+            "response_format": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MachineResponseFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "model_configuration": {
               "$ref": "#/$defs/ResolvedModel"
             }
@@ -750,6 +812,74 @@
         "origin_restore_epoch",
         "body"
       ]
+    },
+    "MachineResponseFormatFieldName": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}(?![\\s\\S])"
+    },
+    "MachineResponseFormat": {
+      "description": "Core-bounded structured output shape. Core checks that required names exactly match the properties, sorts those names and verifies the request identity.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "json_schema"
+        },
+        "json_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "const": "archeaxis_response"
+            },
+            "strict": {
+              "const": true
+            },
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "object"
+                },
+                "properties": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 32,
+                  "propertyNames": {
+                    "$ref": "#/$defs/MachineResponseFormatFieldName"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "enum": ["string", "boolean", "integer", "number"]
+                      }
+                    },
+                    "required": ["type"]
+                  }
+                },
+                "required": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/MachineResponseFormatFieldName"
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "additionalProperties": {
+                  "const": false
+                }
+              },
+              "required": ["type", "properties", "required", "additionalProperties"]
+            }
+          },
+          "required": ["name", "strict", "schema"]
+        }
+      },
+      "required": ["type", "json_schema"]
     },
     "MachineAssetSnapshot": {
       "type": "object",
@@ -1248,6 +1378,20 @@
         },
         "scoring_status": {
           "const": "not_scored"
+        },
+        "knowledge_state": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "knowledge_id": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_.-]+$"},
+            "status": {"type": "string"},
+            "active": {"type": "boolean"},
+            "currentness": {"enum": ["current", "superseded", "not_current"]},
+            "superseded_by": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "successor_count": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "valid_to": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+          },
+          "required": ["knowledge_id", "status", "active", "currentness", "superseded_by", "successor_count", "valid_to"]
         }
       }
     },

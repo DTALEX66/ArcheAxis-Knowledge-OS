@@ -1,11 +1,12 @@
 import {useDiagnostics, resetDiagnostics} from "../presentation/diagnostics";
 import {renderHook} from "@testing-library/react";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { jobContentCoreFixture } from "./fixtures/jobContentCoreFixture";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { JobContent } from "../components/JobContent";
+import { assertCoreDto } from "../api/generated/core-contract";
 import { conversionKindFor } from "../api/conversionKinds";
 import { describeSplit, splitProgressOf } from "../presentation/mediaEstimate";
 import { asrModelFailure } from "./fixtures/asrModelFailure";
@@ -159,6 +160,50 @@ describe("Core job content",()=>{
  render(<JobContent sourceId="src_bad" name="bad.pptx" sourceRevision={"a".repeat(64)}/>);await userEvent.setup().click(screen.getByRole("button",{name:"执行真实内容转换"}));
  expect(await screen.findByText(/转换未完成/)).toBeInTheDocument();expect(screen.queryByLabelText("Core 提取正文")).not.toBeInTheDocument();expect(bridge.call.mock.calls.some(([op])=>op==="job_output")).toBe(false);
  });
+ it("reads DOCX body image occurrences through the matching Core member and exact original",async()=>{
+  const sourceId="src_docx", revision="a".repeat(64), sourceName="fixture.docx";
+  const encoded="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4v1ILAAR9AdOo2L5KAAAAAElFTkSuQmCC";
+  const sha=createHash("sha256").update(Buffer.from(encoded,"base64")).digest("hex");
+  const member="word/media/used.png", originalId="src_picture";
+  const text="Image: First pixel\nImage: Second pixel\nImage: Legacy";
+  const rows=text.split("\n").map((label,index)=>{
+   const start=text.indexOf(label);
+   return {kind:"embedded_image",path:[`body-paragraph-${index+1}`,"drawing-1","blip-1"],char_start:start,char_end:start+label.length,
+    member_path:member,member_sha256:sha,...(index<2?{member_media_type:"image/png"}:{})};
+  });
+  let mismatch=false;
+  installFixture((op,payload)=>{
+   if(op==="source_jobs")return {source_id:sourceId,jobs:[{job_id:"docx-saved",input_ref:sourceId,kind:"office",state:"succeeded",attempt:1}]};
+   if(op==="jobs_get")return {state:"succeeded"};
+   if(op==="source_job_transform")return {source_id:sourceId,job_id:"docx-saved",transform_id:1,content:text};
+   if(op==="job_output")return {content:payload.kind==="text"?text:payload.kind==="document_structure"?"[]":
+    JSON.stringify({params:{worker_structure:rows,unresolved_body_image_references:1}})};
+   if(op==="source_members")return assertCoreDto("SourceMembersDto",{
+    container_source_id:sourceId,member_count:2,readable_count:0,custody_only_count:2,nesting_limited_count:0,note:"Imported members.",
+    members:[
+     {source_id:"src_decoy",member:"word/media/unused.png",origin_ref:`${sourceId}#word/media/unused.png`,original_name:"unused.png",sha256:sha,readable:false,job_id:null,nesting_limited:false},
+     {source_id:originalId,member,origin_ref:`${sourceId}#${member}`,original_name:"used.png",sha256:sha,readable:false,job_id:null,nesting_limited:false},
+    ],
+   });
+   if(op==="source_original")return {source_id:originalId,name:"used.png",media_type:"image/png",sha256:sha,
+    content_base64:mismatch?"dGFtcGVyZWQ=":encoded};
+   return {};
+  });
+  render(<JobContent sourceId={sourceId} sourceRevision={revision} name={sourceName}/>);
+  const user=userEvent.setup();
+  await user.click(await screen.findByRole("button",{name:"预览图片 1 · First pixel"}));
+  expect(await screen.findByRole("img",{name:"First pixel"})).toHaveAttribute("src",`data:image/png;base64,${encoded}`);
+  await user.click(screen.getByRole("button",{name:"预览图片 2 · Second pixel"}));
+  expect(await screen.findByRole("img",{name:"Second pixel"})).toBeInTheDocument();
+  expect(screen.getByText(/1 处图片关系未解析/)).toBeInTheDocument();
+  expect(screen.getByText(/Legacy（此处理记录没有可预览/)).toBeInTheDocument();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="source_original").map(([,args])=>args.source_id))
+   .toEqual([originalId,originalId]);
+  mismatch=true;
+  await user.click(screen.getByRole("button",{name:"预览图片 2 · Second pixel"}));
+  await screen.findByText(/未能核对该图片的包内成员/);
+  expect(screen.queryByRole("img",{name:"Second pixel"})).not.toBeInTheDocument();
+ });
 
  // SIMULATED late API receipts; the old request remains authorized on its source.
  it.each(["success","failure"])("ignores old knowledge candidate %s receipt after revision switches",async(outcome)=>{
@@ -253,7 +298,7 @@ describe("Core job content",()=>{
  });
  // A04: source and config extensions with an existing text route must reach the UI instead of being
  // reported as read-only custody.
- it.each([["notes.py"],["main.rs"],["App.tsx"],["server.go"],["notes.log"],["settings.ini"],["query.sql"],["readme.markdown"],["document.odt"],["sheet.ods"],["slides.odp"],["notes.rtf"]])("maps text-route source %s to the reading conversion action",async(name)=>{
+ it.each([["notes.py"],["main.rs"],["App.tsx"],["server.go"],["notes.log"],["settings.ini"],["query.sql"],["readme.markdown"],["document.odt"],["sheet.ods"],["slides.odp"],["notes.rtf"],["思源.SY"]])("maps text-route source %s to the reading conversion action",async(name)=>{
   expect(conversionKindFor(name)).toBe("text");
  });
  it("keeps unregistered extensions without a conversion route",()=>{

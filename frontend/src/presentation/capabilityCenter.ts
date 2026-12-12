@@ -30,7 +30,7 @@ const operationNames: Readonly<Record<string,string>> = {
  "html.structure":"网页结构读取", "image.caption":"图片内容说明", "image.ocr":"图片文字识别",
  "media.diarize":"说话人区分", "media.probe":"媒体信息读取", "media.transcribe":"音频转写",
  "media.video":"视频内容处理", "office.structure":"Office文档结构读取", "pdf.extract":"PDF内容提取",
- "subtitles.structure":"字幕读取", "machine.answer":"AI回答", "course.general":"通用课程", "search.semantic":"语义检索",
+ "subtitles.structure":"字幕读取", "deeptutor.question.turn":"DeepTutor 出题", "machine.answer":"AI回答", "course.general":"通用课程", "search.semantic":"语义检索",
 };
 export function capabilityOperationName(operation:string):string{return operationNames[operation]??"处理步骤（名称待核对）";}
 // Display translations only. Original declarations and search aliases stay intact.

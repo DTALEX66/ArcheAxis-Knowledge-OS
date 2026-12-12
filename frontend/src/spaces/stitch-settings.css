@@ -24,7 +24,7 @@
 .stitch-settings-content { min-width: 0; min-height: 0; }
 .stitch-settings-pane { min-width: 0; padding: 16px; border: 1px solid var(--ax-border-strong); border-radius: 8px; background: var(--ax-panel); backdrop-filter: blur(16px); overflow-wrap: anywhere; }
 .stitch-settings [hidden] { display: none !important; }
-.stitch-settings-pane > .card { padding: 0 !important; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.stitch-settings-pane > .card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .stitch-settings-pane :is(h2,h3) { font-size: var(--ax-text-ui); font-weight: 600; color: var(--ax-fg); padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid var(--ax-border); }
 .stitch-settings-pane p { margin-block: 8px; color: var(--ax-fg-secondary); }
 .stitch-settings-pane input, .stitch-settings-pane select { min-height: 36px; width: 100%; border: 1px solid var(--ax-border); border-radius: 5px; padding: 6px 8px; color: var(--ax-fg); background: var(--ax-raised); }

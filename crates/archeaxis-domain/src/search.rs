@@ -1,6 +1,8 @@
 //! FTS5 retrieval across sources, personal knowledge and accepted candidates.
 use rusqlite::Connection;
 
+mod chinese_search;
+
 /// Turn text a person typed into an FTS5 query that means what they typed.
 ///
 /// The query string used to be handed to `MATCH` verbatim, which made FTS5 syntax out of
@@ -87,7 +89,7 @@ pub fn ensure_fts(conn: &Connection) -> rusqlite::Result<()> {
 pub fn reindex(conn: &Connection) -> rusqlite::Result<()> {
     ensure_fts(conn)?;
     backfill_knowledge(conn)?;
-    Ok(())
+    chinese_search::rebuild_if_present(conn)
 }
 
 /// Full-text search returns (knowledge_id, status, snippet-head).
@@ -96,20 +98,16 @@ pub fn search(
     query: &str,
     limit: i64,
 ) -> rusqlite::Result<Vec<(String, String, String)>> {
-    ensure_fts(conn)?;
-    let Some(query) = fts_query(query) else {
-        return Ok(Vec::new());
-    };
-    let mut stmt = conn.prepare(
-        "SELECT knowledge_id, status, substr(body,1,60) FROM knowledge_fts WHERE knowledge_fts MATCH ?1 ORDER BY rank LIMIT ?2")?;
-    let rows = stmt.query_map(rusqlite::params![query, limit], |r| {
-        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-    })?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row?);
-    }
-    Ok(out)
+    search_with_currentness(conn, query, limit, false)
+}
+
+pub fn search_with_currentness(
+    conn: &Connection,
+    query: &str,
+    limit: i64,
+    active_only: bool,
+) -> rusqlite::Result<Vec<(String, String, String)>> {
+    chinese_search::knowledge_search(conn, query, limit, active_only)
 }
 
 const TRANSFORM_FTS_SQL: &str = r#"
@@ -161,7 +159,7 @@ pub fn ensure_transform_fts(conn: &Connection) -> rusqlite::Result<()> {
 pub fn reindex_transforms(conn: &Connection) -> rusqlite::Result<()> {
     ensure_transform_fts(conn)?;
     backfill_transforms(conn)?;
-    Ok(())
+    chinese_search::rebuild_transforms_if_present(conn)
 }
 
 /// R08: search the text extracted by the conversion routes.
@@ -176,6 +174,9 @@ pub fn search_transforms(
     limit: i64,
 ) -> rusqlite::Result<Vec<(i64, String, String, String)>> {
     ensure_transform_fts(conn)?;
+    if chinese_search::has_han(query) {
+        return chinese_search::transform_search(conn, query, limit);
+    }
     let Some(query) = fts_query(query) else {
         return Ok(Vec::new());
     };

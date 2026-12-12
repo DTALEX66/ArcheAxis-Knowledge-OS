@@ -7,6 +7,7 @@ import {beforeEach,expect,it,vi} from "vitest";
 import {act,fireEvent,render,renderHook,screen,waitFor,within} from "@testing-library/react";
 import type {Editor} from "@tiptap/core";
 import {SpaceView} from "../spaces/SpaceView";
+import {CanonicalKnowledgeSpace} from "../spaces/CanonicalKnowledgeSpace";
 import {DocumentEditor} from "../components/DocumentEditor";
 import {DockWorkspace} from "../workspace/DockWorkspace";
 import {outputReceipt} from "./fixtures/jobContentCoreFixture";
@@ -136,6 +137,144 @@ async function createCandidate(){
  fireEvent.click(screen.getByRole("button",{name:"创建知识候选"}));
  fireEvent.click(await screen.findByRole("button",{name:"前往知识库审核"}));
 }
+
+function researchSearch(head:(id:string)=>Promise<unknown>) {
+ mockCore();
+ const original=bridge.call.getMockImplementation()!;
+ const origin=(id:string)=>({document_id:id,version:3,content_sha256:"c".repeat(64),conclusion_id:"origin"});
+ const reference={kind:"source",source_id:source.source_id,sha256:hash};
+ const research={schema:"archeaxis.research/v1",question:"证据范围",materials:[{id:"evidence",reference,note:"证据"}],
+   hypotheses:[],methods:[],experiments:[],counterevidence:[],unresolved:[],
+   conclusions:[{id:"origin",text:"固定引用结论",sources:[reference],basis:[reference]}]};
+ bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+   if(op==="search")return {documents:[],transforms:[],items:["first","second"].map(id=>({knowledge_id:id,head:id,status:"candidate",active:true}))};
+   if(op==="knowledge_get")return {...await original(op,p),knowledge_id:p.id,research_origin:origin(String(p.id))};
+   if(op==="document_version")return {...doc,...origin(String(p.document_id)),title:String(p.document_id),
+     editor_json:{type:"doc",content:[],attrs:{archeaxis_research:research}}};
+   if(op==="document_checks")return head(String(p.document_id));
+   return original(op,p);
+ });
+ render(<CanonicalKnowledgeSpace showMachine={false}/>);
+ fireEvent.click(screen.getByRole("button",{name:"搜索"}));
+}
+it("preserves the pinned conclusion when currentness fails or the same version has changed bytes",async()=>{
+ let mode="conflict";
+ researchSearch(async id=>{
+   if(mode==="offline")throw new Error("offline");
+   return {document_id:id,version:3,content_sha256:"d".repeat(64),historical:false};
+ });
+ fireEvent.click(await screen.findByRole("button",{name:"first"}));
+ expect(await screen.findByText(/同一版本的内容指纹不一致/)).toBeVisible();
+ expect(screen.queryByRole("button",{name:/对照第/})).toBeNull();
+ mode="offline";
+ fireEvent.click(screen.getByRole("button",{name:"重新读取候选"}));
+ expect(await screen.findByText(/未能核对当前研究版本/)).toBeVisible();
+ expect(screen.getByText("固定引用结论")).toBeVisible();
+ expect(screen.queryByRole("button",{name:/对照第/})).toBeNull();
+ expect(bridge.call.mock.calls.some(([op])=>["document_get","knowledge_review","document_draft"].includes(op))).toBe(false);
+});
+
+it("does not apply a late head response to another knowledge selection",async()=>{
+ let release!:(value:unknown)=>void;
+ const delayed=new Promise(resolve=>{release=resolve;});
+ researchSearch(async id=>id==="first"?delayed:{document_id:id,version:3,content_sha256:"c".repeat(64),historical:false});
+ fireEvent.click(await screen.findByRole("button",{name:"first"}));
+ expect(await screen.findByText("正在核对研究版本…")).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"second"}));
+ expect(await screen.findByText("引用的研究版本与当前版本一致。")).toBeVisible();
+ await act(async()=>{release({document_id:"first",version:4,content_sha256:"e".repeat(64),historical:false});await delayed;});
+ expect(screen.getByText("second · 研究版本 3")).toBeVisible();
+ expect(screen.getByText("引用的研究版本与当前版本一致。")).toBeVisible();
+ expect(screen.queryByRole("button",{name:/对照第/})).toBeNull();
+ expect(bridge.call.mock.calls.some(([op])=>["document_get","knowledge_review","document_draft"].includes(op))).toBe(false);
+});
+
+it("SIMULATED research-to-reader and cold review retain the exact conclusion and conflicting evidence",async()=>{
+ mockCore();
+ const original=bridge.call.getMockImplementation()!;
+ const origin={document_id:"research-exact",version:2,content_sha256:"c".repeat(64),conclusion_id:"fixed-uncertain"};
+ const reference={kind:"source",source_id:source.source_id,sha256:hash};
+ const research={schema:"archeaxis.research/v1",question:"需要核对的研究问题",materials:[{id:"fixed-material",reference,note:"固定原件"}],
+  hypotheses:[],methods:[],experiments:[],counterevidence:[{id:"different-scope",text:"原件之间的测量条件不同。",references:[reference]}],
+  unresolved:[{id:"not-yet-proven",text:"能否迁移到长期记忆仍待验证。",references:[reference]}],
+  conclusions:[{id:origin.conclusion_id,text:"现有出处无法确认长期效果。",sources:[reference],basis:[reference]}]};
+ const fixed={...doc,title:"固定研究",...origin,editor_json:{type:"doc",content:[],attrs:{archeaxis_research:research,
+  archeaxis_relations:{schema:"archeaxis.relations/v1",relations:[{id:"observed-contrast",kind:"contradicts",label:"样本范围冲突",target:reference}]}}}};
+ let status="candidate", version=origin.version;
+ let comparisonSha="e".repeat(64);
+ bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+  if(op==="documents_list")return {documents:[fixed],next_cursor:null,snapshot_count:1};
+  if(op==="document_get")return {...fixed,version};
+  if(op==="document_checks")return {document_id:origin.document_id,version,historical:false,
+    content_sha256:version===origin.version?origin.content_sha256:"e".repeat(64),checks:[],default_status:"unverified"};
+  if(op==="document_version")return p.version===3?{...fixed,version:3,content_sha256:comparisonSha,text_projection:"更新后的研究记录"}:fixed;
+  if(op==="search")return {documents:[],transforms:[],items:[{knowledge_id:"knowledge-exact",head:"固定研究条目",status,active:true}]};
+  if(op==="source_jobs")return {source_id:source.source_id,jobs:[await original("jobs_get")]};
+  if(op==="knowledge_from_research_transform")return {...await original("knowledge_from_transform",p),status,research_origin:origin};
+  if(op==="knowledge_get")return {...await original(op,p),status,research_origin:origin};
+  if(op==="knowledge_review")status="accepted";
+  return original(op,p);
+ });
+ function ResearchJourney(){const [page,setPage]=useState("05");return <SpaceView spaceId={page==="05"?"evidence":"library"} uiPageId={page} onInspect={()=>{}} onNavigate={()=>{}} onOpenPage={setPage}/>;}
+ const warm=render(<ResearchJourney/>);
+ fireEvent.click(screen.getByText("研究文档与版本"));
+ fireEvent.click(await screen.findByRole("button",{name:"固定研究 · 版本 2"}));
+ await screen.findByText("固定研究 · 当前基准版本 2");
+ fireEvent.click(screen.getByRole("button",{name:"结论 (1)"}));
+ const organize=screen.getByRole("button",{name:"从已存结论 1整理候选"});
+ expect(organize).toBeEnabled();fireEvent.click(organize);
+ fireEvent.click(await screen.findByRole("button",{name:"整理此来源为知识候选"}));
+ const quote=await screen.findByRole<HTMLTextAreaElement>("textbox",{name:"选择实际引文"});
+ quote.setSelectionRange(0,4);fireEvent.select(quote);
+ fireEvent.change(screen.getByRole("textbox",{name:"知识候选正文"}),{target:{value:"人工整理"}});
+ const create=screen.getByRole("button",{name:"创建知识候选"});fireEvent.click(create);
+ await screen.findByText("已保留绑定固定研究结论和引文的知识候选，尚未接受。");
+ expect(bridge.call).toHaveBeenCalledWith("knowledge_from_research_transform",{body:{knowledge_type:"NOTE",body:"人工整理",source_id:source.source_id,job_id:"job-exact",transform_id:17,selection_start_utf16:0,selection_end_utf16:4,quote:text.slice(0,4),research_origin:origin}});
+ expect(bridge.call.mock.calls.some(([op])=>["job_enqueue","job_execute","knowledge_from_transform","knowledge_review","public_research_search"].includes(op))).toBe(false);
+ fireEvent.click(screen.getByRole("button",{name:"前往知识库审核"}));
+ const pinned=await screen.findByRole("region",{name:"固定研究结论"});
+ expect(within(pinned).getByText("现有出处无法确认长期效果。")).toBeVisible();
+ expect(within(pinned).getByText("原件之间的测量条件不同。")).toBeVisible();
+ expect(within(pinned).getByText("能否迁移到长期记忆仍待验证。")).toBeVisible();
+ expect(within(pinned).getByText("相反 · 样本范围冲突")).toBeVisible();
+ expect(await within(pinned).findByText("引用的研究版本与当前版本一致。")).toBeVisible();
+ const accept=screen.getByRole("button",{name:"接受当前候选"});expect(accept).toBeDisabled();
+ fireEvent.change(screen.getByRole("textbox",{name:"审核者"}),{target:{value:"测试审查人"}});fireEvent.click(accept);
+ await screen.findByText("审核决定已由本地核心记录。");
+ fireEvent.click(create);await screen.findByText("已读回绑定固定研究结论的知识条目，保留原有审核决定。");
+
+ warm.unmount();version=3;bridge.call.mockClear();
+ render(<CanonicalKnowledgeSpace showMachine={false}/>);fireEvent.click(screen.getByRole("button",{name:"搜索"}));
+ fireEvent.click(await screen.findByRole("button",{name:"固定研究条目"}));
+ const reopened=await screen.findByRole("region",{name:"固定研究结论"});
+ expect(within(reopened).getByText("固定研究 · 研究版本 2")).toBeVisible();
+ expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:origin.document_id,version:2});
+ expect(bridge.call.mock.calls.some(([op])=>["document_get","knowledge_review","knowledge_from_research_transform"].includes(op))).toBe(false);
+
+ expect(await within(reopened).findByText("研究已更新至第 3 版。此条目仍引用第 2 版。")).toBeVisible();
+ expect(bridge.call).toHaveBeenCalledWith("document_checks",{document_id:origin.document_id});
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_version")).toHaveLength(1);
+ fireEvent.click(within(reopened).getByRole("button",{name:"对照第 3 版"}));
+ expect(await within(reopened).findByText("更新后的研究记录")).toBeVisible();
+ fireEvent.click(within(reopened).getByRole("button",{name:"查看固定研究版本"}));
+ expect(await within(reopened).findByText("固定研究 · 第 2 版")).toBeVisible();
+ expect(within(reopened).queryByText("更新后的研究记录")).toBeNull();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_version").map(([,p])=>p.version)).toEqual([2,3,2]);
+ comparisonSha="f".repeat(64);
+ fireEvent.click(within(reopened).getByRole("button",{name:"对照第 3 版"}));
+ expect(await within(reopened).findByRole("alert")).toHaveTextContent(/固定版本指纹与搜索观察不一致/);
+ expect(within(reopened).queryByText("更新后的研究记录")).toBeNull();
+ expect(within(reopened).getByText("固定研究 · 研究版本 2")).toBeVisible();
+ expect(within(reopened).getByText("现有出处无法确认长期效果。")).toBeVisible();
+ expect(bridge.call.mock.calls.some(([op])=>["document_get","document_draft","knowledge_review","knowledge_from_research_transform"].includes(op))).toBe(false);
+
+ const read=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation((op,p)=>op==="document_version"?Promise.resolve({...fixed,content_sha256:"d".repeat(64)}):read(op,p));
+ fireEvent.click(screen.getByRole("button",{name:"重新读取候选"}));
+ await screen.findByText("候选或来源绑定读取失败，审核按钮不可用。");
+ expect(screen.queryByRole("region",{name:"固定研究结论"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"接受当前候选"})).toBeNull();
+});
 it("SIMULATED page03 CURRENT locator focuses and selects the exact immutable original text",async()=>{
  mockCore();render(<Journey/>);
  fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));

@@ -21,12 +21,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+REPOSITORY_ALLOCATION_TARGET_BYTES = 20 * 1024 ** 3
 PRIVATE_NAMES = frozenset({".codex", ".hermes", ".zcode", ".mimosa", ".trae", ".dsh", ".ui-task-tree", ".hilo"})
 PRIVATE_FILES = frozenset({".npmrc", ".pypirc", "id_rsa", "id_ed25519"})
 
@@ -212,7 +214,7 @@ def links_under(path: Path) -> list[dict[str, str]]:
     return sorted(directory_measurement(path)["links"], key=lambda item: item["link"])
 
 
-def directory_measurement(path: Path) -> dict:
+def directory_measurement(path: Path, *, account_file=None) -> dict:
     """Bytes owned by *path*, not bytes reachable from it.
 
     A worktree's frontend/node_modules is a link to the single shared install; following it made
@@ -247,12 +249,12 @@ def directory_measurement(path: Path) -> dict:
                     # project evidence, even when it sits below a project-owned worktree.
                     # Sanctioned shared caches are measured instead: a third-party crate's
                     # `.envrc` is not private project state (see `under_shared_cache`).
-                    entry_parts = Path(display_path(entry.path)).parts
-                    if (protected_name(entry.name)
-                            and not under_shared_cache(entry_parts)
-                            and not upstream_env_template(entry_parts, entry.name)):
-                        result["excluded_private"].append(display_path(entry.path))
-                        continue
+                    if protected_name(entry.name):
+                        entry_path = display_path(entry.path)
+                        entry_parts = Path(entry_path).parts
+                        if not under_shared_cache(entry_parts) and not upstream_env_template(entry_parts, entry.name):
+                            result["excluded_private"].append(entry_path)
+                            continue
                     if current.name.casefold() == ".project-local" and entry.name.casefold() == "agents":
                         result["excluded_private"].append(display_path(entry.path))
                         continue
@@ -260,6 +262,8 @@ def directory_measurement(path: Path) -> dict:
                         if is_link(entry):
                             result["links"].append({"link": display_path(entry.path), "target": os.readlink(io_path(entry.path))})
                         elif entry.is_file(follow_symlinks=False):
+                            if account_file is not None:
+                                account_file(Path(display_path(entry.path)))
                             result["bytes"] += entry_stat(entry).st_size
                             result["files"] += 1
                         elif entry.is_dir(follow_symlinks=False):
@@ -276,6 +280,127 @@ def directory_measurement(path: Path) -> dict:
 def directory_size(path: Path) -> int:
     """Readable owned bytes only; use directory_measurement for completeness evidence."""
     return directory_measurement(path)["bytes"]
+
+
+def windows_allocation_reader():
+    """Read allocation and hard-link identity from a single metadata handle."""
+    import ctypes
+    from ctypes import wintypes
+
+    class FileStandardInfo(ctypes.Structure):
+        _fields_ = [
+            ("allocation", ctypes.c_longlong), ("length", ctypes.c_longlong),
+            ("links", wintypes.DWORD), ("delete_pending", ctypes.c_ubyte),
+            ("directory", ctypes.c_ubyte),
+        ]
+
+    class FileAttributeTagInfo(ctypes.Structure):
+        _fields_ = [("attributes", wintypes.DWORD), ("reparse_tag", wintypes.DWORD)]
+
+    class FileIdInfo(ctypes.Structure):
+        _fields_ = [("volume_serial", ctypes.c_uint64), ("identifier", ctypes.c_ubyte * 16)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = (
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    )
+    open_file.restype = wintypes.HANDLE
+    file_info = kernel.GetFileInformationByHandleEx
+    file_info.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD)
+    file_info.restype = wintypes.BOOL
+    close = kernel.CloseHandle
+    close.argtypes = (wintypes.HANDLE,)
+
+    def query(handle, info_class, buffer):
+        if not file_info(handle, info_class, ctypes.byref(buffer), ctypes.sizeof(buffer)):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def read(path: Path) -> tuple[int, int, tuple[int, bytes] | None]:
+        # FILE_READ_ATTRIBUTES and FILE_FLAG_OPEN_REPARSE_POINT keep the read on the entry itself.
+        handle = open_file(io_path(path), 0x80, 7, None, 3, 0x00200000, None)
+        if handle in (None, ctypes.c_void_p(-1).value):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            attributes = FileAttributeTagInfo()
+            query(handle, 9, attributes)
+            if attributes.attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise OSError("file changed during allocation measurement")
+            details = FileStandardInfo()
+            query(handle, 1, details)
+            if details.directory or details.delete_pending or not details.links:
+                raise OSError("file changed during allocation measurement")
+            identity = None
+            if details.links > 1:
+                file_id = FileIdInfo()
+                query(handle, 18, file_id)
+                if not any(file_id.identifier):
+                    raise OSError("hard-link identity unavailable")
+                identity = (file_id.volume_serial, bytes(file_id.identifier))
+            return details.allocation, details.length, identity
+        finally:
+            close(handle)
+
+    return read
+
+
+def allocation_measurement(repo: Path, scope: Path) -> dict:
+    """Count each reachable file object once without changing logical budget accounting."""
+    repo, scope = safe_path(repo), safe_path(scope)
+    whole_repository = scope == repo
+    if not whole_repository and not scope.is_relative_to(repo / ".project-local"):
+        raise ValueError("allocation scope must be the repository root or inside its development root")
+    if not scope.is_dir():
+        raise ValueError("allocation scope does not exist")
+
+    read_allocated = windows_allocation_reader()
+    groups: dict[str, dict[str, int]] = {}
+    seen: set[tuple[int, bytes]] = set()
+    aliases = 0
+
+    def account(path: Path) -> None:
+        nonlocal aliases
+        allocated, logical, identity = read_allocated(path)
+        if identity in seen:
+            aliases += 1
+            return
+        if identity is not None:
+            seen.add(identity)
+        relative = path.relative_to(scope)
+        key = relative.parts[0] if len(relative.parts) > 1 else "(loose files)"
+        group = groups.setdefault(key, {"allocated_bytes": 0, "logical_bytes": 0, "file_objects": 0})
+        group["allocated_bytes"] += allocated
+        group["logical_bytes"] += logical
+        group["file_objects"] += 1
+
+    inventory = directory_measurement(scope, account_file=account)
+    allocated_bytes = sum(group["allocated_bytes"] for group in groups.values())
+    measurement_status = "PARTIAL" if inventory["errors"] or inventory["excluded_private"] else "PASS"
+    report = {
+        "schema": "aaos.storage-allocation/v1",
+        "repository": str(repo),
+        "scope": str(scope),
+        "groups": groups,
+        "allocated_bytes": allocated_bytes,
+        "aliases_excluded": aliases,
+        "excluded_private_count": len(inventory["excluded_private"]),
+        "reparse_links_skipped": len(inventory["links"]),
+        "measurement_errors": inventory["errors"],
+        "measurement_status": measurement_status,
+        "byte_semantics": "allocated bytes per reached file object; names outside the scope may share an object",
+    }
+    if whole_repository:
+        excess = max(0, allocated_bytes - REPOSITORY_ALLOCATION_TARGET_BYTES)
+        capacity_status = "ABOVE_TARGET" if excess else "WITHIN_TARGET"
+        if not excess and measurement_status != "PASS":
+            capacity_status = "UNVERIFIED"
+        report["capacity_review"] = {
+            "target_bytes": REPOSITORY_ALLOCATION_TARGET_BYTES,
+            "minimum_excess_bytes": excess,
+            "status": capacity_status,
+        }
+    return report
 
 
 def protected_bytes(directory: Path, diagnostics: list | None = None) -> int:
@@ -673,15 +798,43 @@ def main() -> int:
     parser.add_argument("--baseline", type=Path, help="same-repository v2 snapshot for growth review")
     parser.add_argument("--check-budgets", action="store_true",
                         help="exit 2 on unreviewed growth/layout or standalone budget review triggers; never delete")
+    parser.add_argument("--allocated", choices=("repo", "local", "build", "runs", "wt", "artifacts", "archives", "rt"),
+                        help="measure Windows file allocation for the repository or a development storage class")
+    parser.add_argument("--checkout", help="limit --allocated runs to a launcher checkout ID")
     # The linked worktrees hold the current scripts while the checked-out repositories hold the
     # dev roots, so measuring a *different* checkout has to be a parameter rather than a reason to
     # copy this file over or to edit the other checkout.
     parser.add_argument("--repo", default=None,
                         help="checkout to measure (default: the repository this script lives in)")
     args = parser.parse_args()
+    if args.checkout and (args.allocated != "runs" or not re.fullmatch(r"[0-9a-f]{10}", args.checkout)):
+        parser.error("--checkout requires --allocated runs and a 10-character launcher checkout ID")
+    if args.allocated and (args.rank_runs or args.baseline or args.check_budgets):
+        parser.error("--allocated cannot be combined with logical ranking or budget review")
     if args.rank_runs and (args.baseline or args.check_budgets):
         parser.error("growth review requires a complete footprint, not --rank-runs")
-    if args.rank_runs:
+    if args.allocated:
+        if os.name != "nt":
+            parser.error("--allocated requires Windows")
+        repo = Path(args.repo) if args.repo else REPO
+        scope = repo
+        if args.allocated != "repo":
+            scope /= ".project-local"
+            if args.allocated != "local":
+                scope /= args.allocated
+        if args.checkout:
+            scope /= args.checkout
+        try:
+            report = allocation_measurement(repo, scope)
+        except ValueError as error:
+            parser.error(str(error))
+        print(f"allocation {report['measurement_status']}: {report['allocated_bytes']} allocated bytes, "
+              f"{report['aliases_excluded']} hard-link aliases excluded")
+        if args.allocated == "repo":
+            review = report["capacity_review"]
+            print(f"repository capacity {review['status']} against the 20 GiB target. "
+                  f"Minimum excess {review['minimum_excess_bytes']} bytes.")
+    elif args.rank_runs:
         report = rank_runs(Path(args.repo) if args.repo else REPO)
         print(f"runs measurement {report['measurement_status']}: {report['readable_bytes']} readable bytes")
         for row in report["rows"][:20]:

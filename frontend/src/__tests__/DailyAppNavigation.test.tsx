@@ -8,14 +8,14 @@ vi.mock("../spaces/SpaceView", async importOriginal => {
 });
 describe("actual App navigation guard with SIMULATED child ports",()=>{
   afterEach(()=>{vi.restoreAllMocks();window.history.replaceState(null,"","#page=01");});
-  it("opens shell tools without remounting the active surface, while the global menu still guards dirty navigation",async()=>{
+  it("opens shell tools without remounting the active surface, while the product navigation still guards dirty navigation",async()=>{
     window.history.replaceState(null,"","#page=01");render(<App/>);
     const surface = screen.getByTestId("page");
     const confirm = vi.spyOn(window,"confirm").mockReturnValue(false);
     act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"shell-tools-test",dirty:true}})));
-    fireEvent.click(screen.getByRole("button",{name:"界面与工具设置"}));
-    const tools=screen.getByRole("dialog",{name:"界面与工具"});
-    expect(within(tools).getByRole("combobox",{name:"界面主题"})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"打开全局命令"}));
+    const tools=screen.getByRole("dialog",{name:"全局命令"});
+    expect(within(tools).getByRole("searchbox",{name:"搜索空间或命令"})).toBeInTheDocument();
     expect(screen.queryByLabelText("导航呈现")).not.toBeInTheDocument();
     expect(screen.getByTestId("page")).toBe(surface);
     expect(confirm).not.toHaveBeenCalled();
@@ -31,7 +31,7 @@ describe("actual App navigation guard with SIMULATED child ports",()=>{
     act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"selection",dirty:true}})));
     openReader();expect(confirm).not.toHaveBeenCalled();expect(screen.getByTestId("page")).toHaveTextContent("03");
     act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"selection",dirty:false}})));
-    fireEvent.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"工作台"}));fireEvent.click(within(screen.getByRole("navigation",{name:"工作空间快捷导航"})).getByRole("button",{name:"知识"}));openReader();
+    fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"工作台"}));fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));openReader();
     expect(screen.getByTestId("document")).toHaveTextContent("doc_actual_selection");expect(window.location.hash).toBe("#page=03");
   });
   it("does not set a review target on refused, composing or restoring navigation",()=>{
@@ -47,9 +47,11 @@ describe("actual App navigation guard with SIMULATED child ports",()=>{
 });
 
 function openReader() {
- const menu=screen.getByRole("navigation",{name:"应用菜单"});
- const summary=within(menu).getByText("知识",{selector:"summary"});
- fireEvent.click(summary); fireEvent.click(within(summary.parentElement!).getByRole("button",{name:"阅读与编辑"}));
+ fireEvent.click(screen.getByRole("button",{name:"全部页面，打开产品导航"}));
+ const drawer=screen.getByRole("dialog",{name:"产品导航"});
+ const allPages=within(drawer).getByText("所有页面",{selector:".fusion-all-pages > summary"});
+ fireEvent.click(allPages);
+ fireEvent.click(allPages.parentElement!.querySelector<HTMLButtonElement>('[data-page-id="03"]')!);
 }
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.

@@ -1,9 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod canvas_link;
+#[cfg(windows)]
 mod core_bridge;
 mod credentials;
 mod model_inventory;
+#[cfg(windows)]
+mod openmaic_html_preview;
 #[cfg(windows)]
 mod ui_host_bridge;
 
@@ -721,6 +725,45 @@ fn recovery_status_snapshot(state: &DesktopBackend) -> Result<RecoveryStatusDto,
         .lock()
         .map(|recovery| recovery.status(Vec::new()))
         .map_err(|_| RECOVERY_STATE_UNAVAILABLE.to_owned())
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn wait_for_core_exit(state: State<'_, DesktopBackend>) -> Result<RecoveryStatusDto, String> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
+    use windows::Win32::System::Threading::{WaitForSingleObject, INFINITE};
+
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || loop {
+        // Inspect the current slot under the same operation lock as retry and
+        // restore. A signal from a replaced child only prompts a fresh read.
+        let handle = {
+            let _operation = state
+                .operations
+                .lock()
+                .map_err(|_| RECOVERY_STATE_UNAVAILABLE)?;
+            refresh_backend_state(&state)?;
+            let process = state
+                .process
+                .lock()
+                .map_err(|_| RECOVERY_STATE_UNAVAILABLE)?;
+            match process.as_ref() {
+                Some(process) => process
+                    .exit_wait_handle()
+                    .map_err(|_| RECOVERY_STATE_UNAVAILABLE)?,
+                None => return recovery_status_snapshot(&state),
+            }
+        };
+        // The duplicate keeps the kernel object alive without holding a host
+        // lock or preventing the child from shutting down during a restore.
+        if unsafe { WaitForSingleObject(HANDLE(handle.as_raw_handle()), INFINITE) } != WAIT_OBJECT_0
+        {
+            return Err(RECOVERY_STATE_UNAVAILABLE.to_owned());
+        }
+    })
+    .await
+    .map_err(|_| RECOVERY_STATE_UNAVAILABLE.to_owned())?
 }
 
 #[cfg(windows)]
@@ -1760,11 +1803,14 @@ fn main() {
         .manage(ApplicationCloseRequests::default())
         .invoke_handler(tauri::generate_handler![
             core_command,
+            canvas_link::open_canvas_web_link,
+            openmaic_html_preview::open_openmaic_html_preview,
             ui_host_command,
             model_credential_create,
             model_credential_remove,
             model_inventory_read,
             backend_info,
+            wait_for_core_exit,
             recovery_status,
             recovery_log_tail,
             enter_safe_mode,
@@ -1906,6 +1952,9 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == openmaic_html_preview::PREVIEW_LABEL {
+                return;
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // Hold the window and Core until this request is checked. This
                 // handler never blocks the event loop or mirrors draft truth.
@@ -2084,7 +2133,9 @@ mod candidate_runtime_tests {
         let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("repository root");
-        let candidate = repository.join(".project-local/rt");
+        let candidate = std::env::var_os("ARCHEAXIS_TEST_RUNTIME_ROOT")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| repository.join(".project-local/rt"));
         let data = tempfile::tempdir().expect("fresh candidate workspace");
         let runtime = crate::runtime::resolve_runtime_with_portable_root(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")),

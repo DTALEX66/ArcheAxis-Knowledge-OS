@@ -14,6 +14,11 @@ The model is a loopback stub with a fixed reply queue; this is not real model
 quality evidence and not Owner acceptance. The staged root is a candidate
 directory; `--installed-runtime` names an installed package root instead.
 
+For the local November 6 example, restore the retired dependency copies
+from the retained stage before running the historical probe.
+
+  python -B .project-local/archives/storage-maintenance-20261204/retired-nov6-actions-stage-dependency-copies-20261204/restore_nov6_actions_stage.py restore actions
+
 Usage:
   python -B scripts/probes/aaos_openmaic_generation_staged_loop.py \
       --root .project-local/rt/staged-20261106-actions \
@@ -35,6 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import time
 
 MODEL = "synthetic-stub-model"
+WINDOWS_NODE_SHA256 = "ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32"
 MODEL_REPLIES = [
     json.dumps({
         "languageDirective": "Use Simplified Chinese.",
@@ -50,8 +56,8 @@ MODEL_REPLIES = [
         ]}, ensure_ascii=False),
     json.dumps({
         "elements": [{"type": "text", "left": 60, "top": 50, "width": 880, "height": 76,
-                      "rotate": 0, "content": "SYNTHETIC_SLIDE_TEXT",
-                      "defaultFontName": "", "defaultColor": ""}],
+                      "rotate": 0, "content": "<p>SYNTHETIC_SLIDE_TEXT</p>",
+                      "defaultFontName": "Microsoft YaHei", "defaultColor": "#222222"}],
         "background": {"type": "solid", "color": "#ffffff"}}, ensure_ascii=False),
     json.dumps([{"type": "action", "name": "spotlight", "params": {"elementId": "el_1"}},
                 {"type": "text", "content": "SYNTHETIC_SLIDE_OPENING"}], ensure_ascii=False),
@@ -126,16 +132,18 @@ def free_port() -> int:
 
 
 class Core:
-    def __init__(self, launcher, data_root: Path) -> None:
+    def __init__(self, launcher, data_root: Path, workspace_name: str | None = None) -> None:
         self.launcher = launcher
         self.data_root = data_root
+        self.workspace_name = workspace_name
         self.port = free_port()
         self.child = None
         self.base = ""
         self.token = ""
 
     def start(self) -> None:
-        self.child, self.base, _receipt, tokens = self.launcher.start(self.data_root, self.port)
+        options = {"workspace_name": self.workspace_name} if self.workspace_name is not None else {}
+        self.child, self.base, _receipt, tokens = self.launcher.start(self.data_root, self.port, **options)
         self.token = tokens["human"]
 
     def stop(self) -> None:
@@ -179,6 +187,40 @@ def expect(step: str, status: int, body: dict, expected: int) -> dict:
 def snapshot(document: dict) -> dict:
     return {"document_id": document["document_id"], "version": document["version"],
             "content_sha256": document["content_sha256"]}
+
+
+def create_material(core: Core, run_id: str, text: str) -> tuple[dict, str]:
+    """Read the exact saved version before handing its text to the outline worker."""
+    if not text.strip():
+        raise ValueError("empty synthetic material")
+    created = expect("create source document", *core.request(
+        "POST", "/api/v1/documents",
+        {"create_request_id": f"probe-src-{run_id}", "title": "Synthetic material",
+         "editor_json": {"type": "doc", "content": [
+             {"type": "paragraph", "content": [{"type": "text", "text": text}]}]}}), 201)
+    source = snapshot(created)
+    saved = expect("read fixed source document", *core.request(
+        "GET", f"/api/v1/documents/{source['document_id']}/versions/{source['version']}"), 200)
+    if snapshot(saved) != source or saved["text_projection"] != text:
+        raise RuntimeError("material or projected text changed before generation")
+    return source, saved["text_projection"]
+
+
+def check_outline(response: dict, field: str, source: dict, text: str) -> dict:
+    doc = response["document"]
+    frame = doc["editor_json"]["attrs"][field]["request_frame"]
+    if frame.get("source") != source or frame.get("source_text") != text:
+        raise RuntimeError("outline did not bind the saved material and its text")
+    return snapshot(doc)
+
+
+def check_selection(response: dict, outline: dict, index: int, source: dict) -> None:
+    saved = response["document"]["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
+    meta = saved["derived_metadata"]
+    pin = {"document_id": meta["outline_document_id"], "version": meta["outline_document_version"],
+           "content_sha256": meta["outline_document_content_sha256"]}
+    if pin != outline or meta["outline_index"] != index or json.loads(saved["request_frame"])["source"] != source:
+        raise RuntimeError("scene changed its outline, chapter or material")
 
 
 def scene_receipt(response: dict, route: str) -> dict:
@@ -232,7 +274,14 @@ def main() -> int:
     parser.add_argument("--data-root", type=Path,
                         help="workspace root for this probe; defaults to <root>/data, so name an "
                              "external directory to leave an installed package unchanged")
+    parser.add_argument("--native-ui-seed", action="store_true",
+                        help="Use a fresh owned data root with the same canonical database name as the native app")
     args = parser.parse_args()
+    if args.native_ui_seed:
+        test_root = Path(__file__).resolve().parents[2] / ".project-local"
+        if (not args.installed_runtime or args.data_root is None or args.data_root.exists()
+                or not args.data_root.resolve().is_relative_to(test_root.resolve())):
+            parser.error("native UI seed requires an installed runtime and a fresh repository-owned data root")
 
     root = args.root.resolve()
     manifest_path = root / "backend-runtime-manifest.json"
@@ -244,6 +293,8 @@ def main() -> int:
     manifest = json.loads(manifest_path.read_bytes())
     core_sha = digest(root / "core/archeaxis-api.exe")
     node_sha = manifest.get("openmaic_scene_build", {}).get("node_sha256")
+    node_path = root / "workers/openmaic/node.exe"
+    actual_node_sha = digest(node_path) if node_path.is_file() else None
 
     stub = StubServer(list(MODEL_REPLIES))
     thread = threading.Thread(target=stub.serve_forever, daemon=True)
@@ -260,7 +311,7 @@ def main() -> int:
 
     data_root = (args.data_root.resolve() if args.data_root
                  else root / "data" / f"probe-{args.run_id}")
-    core = Core(launcher, data_root)
+    core = Core(launcher, data_root, "archeaxis.sqlite" if args.native_ui_seed else None)
     installed = args.installed_runtime
     receipt: dict = {
         "schema": "archeaxis.probe/openmaic-generation-staged/v1",
@@ -274,6 +325,7 @@ def main() -> int:
         "manifest_version": manifest.get("version"),
         "core_sha256": core_sha,
         "node_sha256": node_sha,
+        "actual_node_sha256": actual_node_sha,
         "openmaic_scene_build": manifest.get("openmaic_scene_build"),
         "model": MODEL,
         "boundary": ("Installed package runtime, synthetic material and a loopback stub model. "
@@ -283,33 +335,42 @@ def main() -> int:
                      "Not an installed package, not real model quality, not Owner acceptance."),
     }
     try:
+        if node_sha != WINDOWS_NODE_SHA256 or actual_node_sha != WINDOWS_NODE_SHA256:
+            raise RuntimeError("packaged OpenMAIC Node does not match the Windows scene worker identity")
         core.start()
-        created = expect("create source document", *core.request(
-            "POST", "/api/v1/documents",
-            {"create_request_id": f"probe-src-{args.run_id}", "title": "Synthetic material",
-             "editor_json": {"type": "doc", "content": []}}), 201)
-        source = snapshot(created)
+        if args.native_ui_seed:
+            version = expect("verify canonical database before fixture setup", *core.request("GET", "/api/v1/system/version"), 200)
+            if not Path(version["workspace_db"]).samefile(data_root / "archeaxis.sqlite"):
+                raise RuntimeError("native UI seed opened the wrong canonical database")
+        source, source_text = create_material(core, args.run_id, "SYNTHETIC source material")
+        if args.native_ui_seed:
+            receipt["native_ui_seed"] = {
+                "material": source, "material_text_sha256": hashlib.sha256(source_text.encode()).hexdigest(),
+                "scenes": {}}
         outline = expect("generate outline", *core.request(
             "POST", "/api/v1/courses/openmaic/outlines/generate",
             {"create_request_id": f"probe-outline-{args.run_id}",
              "requirement": "Synthetic requirement",
-             "source_text": "SYNTHETIC source material", "model": None}), 200)
-        outline_id = outline["document"]["document_id"]
+             "source": source, "source_text": source_text, "model": None}), 200)
+        outline_pin = check_outline(outline, "archeaxis_openmaic_outline_generate_candidate", source, source_text)
+        outline_id = outline_pin["document_id"]
         receipt["outline"] = {
-            "document_id": outline_id,
+            **outline_pin,
             "generation_route": outline.get("generation_route"),
             "model_call": outline.get("model_call"),
             "outline_count": outline.get("outline_count"),
             "types": [item.get("type") for item in outline.get("outlines", [])],
         }
+        scene_pins = {}
         scenes: dict[str, dict] = {}
         for index, (label, route, count) in enumerate((
             ("slide", "slide", 2), ("quiz", "quiz", 1))):
             body = {"create_request_id": f"probe-{label}-{args.run_id}",
-                    "outline_document_id": outline_id, "outline_index": index,
+                    "outline_document_id": outline_id, "outline": outline_pin, "outline_index": index,
                     "source": source, "model": None}
             response = expect(f"{label} scene", *core.request(
                 "POST", "/api/v1/courses/openmaic/scenes/generate", body), 200)
+            check_selection(response, outline_pin, index, source)
             scene = scene_receipt(response, route)
             if scene["scene_route"] != route:
                 raise RuntimeError(f"{label} route mismatch: {scene}")
@@ -317,6 +378,10 @@ def main() -> int:
                 raise RuntimeError(f"{label} narration was not admitted: {scene}")
             if scene["action_execution"] != "NOT_PERFORMED" or scene["rendering_authorized"] is not False:
                 raise RuntimeError(f"{label} narration claims execution or rendering: {scene}")
+            if args.native_ui_seed:
+                doc = response["document"]
+                receipt["native_ui_seed"]["scenes"][label] = {**snapshot(doc), "title": doc["title"]}
+            scene_pins[label] = snapshot(response["document"])
             scenes[label] = scene
             receipt.setdefault("steps", []).append({"step": f"{label}_scene", **scene})
         receipt["scenes"] = scenes
@@ -325,10 +390,12 @@ def main() -> int:
             "POST", "/api/v1/courses/openmaic/outlines/generate-interactive",
             {"create_request_id": f"probe-int-outline-{args.run_id}",
              "requirement": "Synthetic interactive requirement",
-             "source_text": "SYNTHETIC interactive source material", "model": None}), 200)
-        interactive_outline_id = interactive_outline["document"]["document_id"]
+             "source": source, "source_text": source_text, "model": None}), 200)
+        interactive_pin = check_outline(
+            interactive_outline, "archeaxis_openmaic_interactive_outline_generate_candidate", source, source_text)
+        interactive_outline_id = interactive_pin["document_id"]
         receipt["interactive_outline"] = {
-            "document_id": interactive_outline_id,
+            **interactive_pin,
             "generation_route": interactive_outline.get("generation_route"),
             "model_call": interactive_outline.get("model_call"),
             "outline_count": interactive_outline.get("outline_count"),
@@ -341,10 +408,12 @@ def main() -> int:
 
         interactive_body = {
             "create_request_id": f"probe-interactive-{args.run_id}",
-            "outline_document_id": interactive_outline_id, "outline_index": 0,
+            "outline_document_id": interactive_outline_id, "outline": interactive_pin, "outline_index": 0,
             "source": source, "model": None}
-        interactive = interactive_scene_receipt(expect("interactive scene", *core.request(
-            "POST", "/api/v1/courses/openmaic/scenes/generate", interactive_body), 200))
+        interactive_response = expect("interactive scene", *core.request(
+            "POST", "/api/v1/courses/openmaic/scenes/generate", interactive_body), 200)
+        check_selection(interactive_response, interactive_pin, 0, source)
+        interactive = interactive_scene_receipt(interactive_response)
         if interactive["scene_route"] != "interactive":
             raise RuntimeError(f"interactive route mismatch: {interactive}")
         if interactive["widget_type"] != "diagram" or interactive["scene_widget_type"] != "diagram":
@@ -366,13 +435,14 @@ def main() -> int:
         replay: dict[str, dict] = {}
         for index, label in enumerate(("slide", "quiz")):
             body = {"create_request_id": f"probe-{label}-{args.run_id}",
-                    "outline_document_id": outline_id, "outline_index": index,
+                    "outline_document_id": outline_id, "outline": outline_pin, "outline_index": index,
                     "source": source, "model": None}
             response = expect(f"{label} replay", *core.request(
                 "POST", "/api/v1/courses/openmaic/scenes/generate", body), 200)
+            check_selection(response, outline_pin, index, source)
             if response.get("worker_invoked") is not False:
                 raise RuntimeError(f"{label} replay reran work: {response}")
-            if response["document"]["document_id"] != scenes[label]["document_id"]:
+            if snapshot(response["document"]) != scene_pins[label]:
                 raise RuntimeError(f"{label} replay returned a different candidate")
             replay[label] = {"worker_invoked": False,
                              "document_id": response["document"]["document_id"]}
@@ -380,23 +450,26 @@ def main() -> int:
             "POST", "/api/v1/courses/openmaic/outlines/generate-interactive",
             {"create_request_id": f"probe-int-outline-{args.run_id}",
              "requirement": "Synthetic interactive requirement",
-             "source_text": "SYNTHETIC interactive source material", "model": None}), 200)
+             "source": source, "source_text": source_text, "model": None}), 200)
         if outline_replay.get("worker_invoked") is not False:
             raise RuntimeError(f"interactive outline replay reran work: {outline_replay}")
-        if outline_replay["document"]["document_id"] != interactive_outline_id:
+        if snapshot(outline_replay["document"]) != interactive_pin:
             raise RuntimeError("interactive outline replay returned a different candidate")
         replay["interactive_outline"] = {
             "worker_invoked": False, "document_id": outline_replay["document"]["document_id"]}
         scene_replay = expect("interactive replay", *core.request(
             "POST", "/api/v1/courses/openmaic/scenes/generate", interactive_body), 200)
+        check_selection(scene_replay, interactive_pin, 0, source)
         if scene_replay.get("worker_invoked") is not False:
             raise RuntimeError(f"interactive replay reran work: {scene_replay}")
-        if scene_replay["document"]["document_id"] != interactive["document_id"]:
+        if snapshot(scene_replay["document"]) != snapshot(interactive_response["document"]):
             raise RuntimeError("interactive replay returned a different candidate")
         replay["interactive"] = {
             "worker_invoked": False, "document_id": scene_replay["document"]["document_id"]}
         receipt["restart_replay"] = replay
         receipt["model_call_after_restart"] = stub.calls
+        if stub.calls != receipt["model_call_count"]:
+            raise RuntimeError("model was called again during restart replay")
         receipt["ok"] = True
     except Exception as error:  # the receipt keeps the named failure
         receipt["ok"] = False

@@ -9,19 +9,21 @@ const editor = (relations: unknown[]) => ({ type: "doc", attrs: { archeaxis_rela
 const doc = (id: string) => ({ document_id: id, version: 1, title: `Title ${id}`, content_sha256: "b".repeat(64), text_projection: `Body ${id}`, blocks: [{ block_id: "selected", text_projection: `Block ${id}` }], editor_json: editor([relation("nested")]) });
 beforeEach(() => { bridge.call.mockReset(); vi.stubGlobal("crypto", webcrypto); bridge.call.mockImplementation(async (_op, payload) => doc(payload.document_id)); });
 afterEach(() => vi.unstubAllGlobals());
-it("keeps imported provenance out of the heading without changing saved labels or user text", async () => {
+it("explains the legacy fixed block label without changing saved labels or user text", async () => {
   const label = `Original CAS ${"b".repeat(64)} · embed: peer#^named (human-selected block)`;
-  const saved = editor([{...relation("one"), id:`ingest_${"c".repeat(64)}`, label}]);
+  const saved = editor([{...relation("one", "selected"), id:`ingest_${"c".repeat(64)}`, label}]);
   const before = JSON.stringify(saved);
   const view = render(<DocumentEmbeds editor={saved}/>);
-  await screen.findByText("Body one");
+  await screen.findByText("Block one");
   expect(screen.getByRole("heading", {name:"嵌入：peer#^named（已选定块）"})).toBeInTheDocument();
-  expect(screen.getByText("原始关系说明")).toBeInTheDocument();
-  expect(screen.getByText(label)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("原始关系说明"));
+  expect(screen.getByText("旧版标签表示此处是固定块引用。导入器也会建立这种绑定。")).toBeVisible();
+  expect(screen.getByText(label)).toBeVisible();
   expect(JSON.stringify(saved)).toBe(before);
   view.rerender(<DocumentEmbeds editor={editor([{...relation("manual"), label}])}/>);
   await screen.findByText("Body manual");
   expect(screen.getByRole("heading", {name:label})).toBeInTheDocument();
+  expect(screen.queryByText("旧版标签表示此处是固定块引用。导入器也会建立这种绑定。")).not.toBeInTheDocument();
 });
 it("renders explicit saved embeds at fixed versions/blocks, without writes, nested fetches or stealing focus", async () => {
   render(<><button autoFocus>Keep typing</button><DocumentEmbeds editor={editor([relation("old"), relation("block", "selected"), { id: "ordinary", kind: "related", label: "link", target: { kind: "document", document_id: "ordinary", version: 1 } }])}/></>);
@@ -29,6 +31,48 @@ it("renders explicit saved embeds at fixed versions/blocks, without writes, nest
   expect(screen.queryByText("Body block")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Keep typing" })).toHaveFocus();
   expect(bridge.call.mock.calls).toEqual([["document_version", { document_id: "old", version: 1 }], ["document_version", { document_id: "block", version: 1 }]]);
+});
+
+it("renders a fixed heading section with its child content up to the next peer heading", async () => {
+  const heading = (block_id: string, text_projection: string, level: number) =>
+    ({block_id, text_projection, kind:"heading", node_json:{attrs:{level}}});
+  const paragraph = (block_id: string, text_projection: string) =>
+    ({block_id, text_projection, kind:"paragraph", node_json:{}});
+  bridge.call.mockResolvedValueOnce({...doc("vault"), blocks:[
+    paragraph("before", "Outside before"),
+    heading("selected", "Fixed heading", 2),
+    paragraph("body", "Fixed body"),
+    heading("child", "Nested heading", 3),
+    paragraph("sub", "Nested body"),
+    heading("peer", "Next peer", 2),
+    paragraph("after", "Outside after"),
+  ]});
+  const embed = {...relation("vault", "selected"), id:`ingest_${"a".repeat(64)}`};
+  const saved = editor([embed]);
+  const headingSections = {
+    schema:"archeaxis.obsidian-heading-sections/v1", targets:{[embed.id]:embed.target},
+  };
+  render(<DocumentEmbeds editor={{...saved, attrs:{...saved.attrs, archeaxis_obsidian_heading_sections:headingSections}}}/>);
+  await screen.findByRole("region", {name:"固定标题区段"});
+  expect(screen.getByRole("heading", {name:"Fixed heading"})).toBeVisible();
+  expect(screen.getByText("Fixed body")).toBeVisible();
+  expect(screen.getByText("Nested heading")).toBeVisible();
+  expect(screen.getByText("Nested body")).toBeVisible();
+  for (const text of ["Outside before", "Next peer", "Outside after"]) {
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+  }
+  expect(bridge.call.mock.calls).toEqual([["document_version", {document_id:"vault", version:1}]]);
+});
+
+it("uses the existing block embed when a sidecar refers to a different fixed target", async () => {
+  const embed = {...relation("vault", "selected"), id:`ingest_${"a".repeat(64)}`};
+  const saved = editor([embed]);
+  const headingSections = {
+    schema:"archeaxis.obsidian-heading-sections/v1", targets:{[embed.id]:{...embed.target, document_id:"other"}},
+  };
+  render(<DocumentEmbeds editor={{...saved, attrs:{...saved.attrs, archeaxis_obsidian_heading_sections:headingSections}}}/>);
+  expect(await screen.findByText("Block vault")).toBeVisible();
+  expect(screen.queryByRole("region", {name:"固定标题区段"})).not.toBeInTheDocument();
 });
 it("bounds active reads and renders other embeds only on explicit pagination", async () => {
   render(<DocumentEmbeds editor={editor(["a", "b", "c", "d"].map(id => relation(id)))}/>);
@@ -85,6 +129,27 @@ it("opens and collapses the same fixed target while ordinary relations remain in
   fireEvent.click(screen.getByRole("button",{name:"收起嵌入"}));expect(screen.queryByText("Block one")).not.toBeInTheDocument();
   expect(document.activeElement).toHaveClass("ui-document-embed");
   fireEvent.click(screen.getByRole("button",{name:"展开嵌入 Embed one"}));await screen.findByText("Block one");
+});
+
+it("offers the exact saved SiYuan attachment on demand without auto-reading bytes", () => {
+  const open = vi.fn();
+  const target = {kind:"source",source_id:"asset",sha256:"a".repeat(64)};
+  const fixture = editor([
+    {id:"siyuan-cli-asset-1",kind:"related",label:"assets/配图.png",target},
+    {id:"ordinary",kind:"related",label:"not an imported attachment",target},
+  ]);
+  const marker = {schema:"archeaxis.siyuan-cli-markdown-archive/v1",member:"潮位.sy"};
+  const view = render(<DocumentEmbeds editor={fixture} onOpenReference={open}/>);
+  expect(screen.queryByText("思源导入附件（1）")).not.toBeInTheDocument();
+  view.rerender(<DocumentEmbeds editor={{...fixture,attrs:{...fixture.attrs,siyuan_cli_archive:marker}}} onOpenReference={open}/>);
+  const toggle = screen.getByText("思源导入附件（1）");
+  expect(toggle.closest("details")).not.toHaveAttribute("open");
+  expect(bridge.call).not.toHaveBeenCalled();
+  toggle.closest("details")!.open = true;
+  fireEvent.click(screen.getByRole("button",{name:"打开附件 配图.png"}));
+  expect(open.mock.calls).toEqual([[target]]);
+  expect(screen.queryByText("not an imported attachment")).not.toBeInTheDocument();
+  expect(bridge.call).not.toHaveBeenCalled();
 });
 
 it("bounds an explicitly selected knowledge embed without reading another object", async () => {

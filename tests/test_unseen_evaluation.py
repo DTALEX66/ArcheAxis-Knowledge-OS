@@ -16,7 +16,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 PROBE = REPO / "scripts" / "probes" / "r11_unseen_evaluation.py"
-SEARCH = REPO / "crates" / "archeaxis-domain" / "src" / "search.rs"
+SEARCH = REPO / "crates" / "archeaxis-domain" / "src" / "search" / "chinese_search.rs"
 
 
 def _load():
@@ -65,6 +65,7 @@ def test_the_head_contract_the_probe_depends_on_is_still_in_the_source():
     """A pointer test: if the Core stops returning a sixty-character head, revisit the probe."""
     source = SEARCH.read_text(encoding="utf-8")
     assert "substr(body,1,60)" in source
+    assert "substr(k.body,1,60)" in source
 
 
 def test_score_counts_a_miss_and_records_why():

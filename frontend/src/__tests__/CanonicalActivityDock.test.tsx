@@ -31,10 +31,26 @@ describe("canonical activity dock", () => {
     await screen.findByText("处理任务读取失败，请刷新重试。");
     expect(screen.queryByText("就绪")).toBeNull();
   });
+  it("reports no processing records after reading saved sources, without implying work is still pending", async () => {
+    bridge({ source_id:source.source_id, jobs:[], jobs_capped:false });
+    render(<ActivityDock />);
+    expect(await screen.findByText("暂无处理记录")).toBeVisible();
+    expect(screen.getByRole("button",{name:"刷新任务"})).toBeEnabled();
+  });
+  it("does not claim a global empty state when older sources were not inspected", async () => {
+    const invoke=bridge();
+    const sources=Array.from({length:21},(_,i)=>({...source,source_id:`source_${i}`}));
+    invoke.mockImplementation(async (_command,args) => args.request.operation==="sources_list"
+      ? {status:200,body:{sources}}
+      : {status:200,body:{source_id:args.request.payload.source_id,jobs:[],jobs_capped:false}});
+    render(<ActivityDock />);
+    expect(await screen.findByText("最近 20 个原件暂无处理记录")).toBeVisible();
+    expect(invoke.mock.calls.filter(([,args])=>args.request.operation==="source_jobs")).toHaveLength(20);
+  });
   it("reads failed durable jobs through finite Core commands without legacy delivery controls", async () => {
     const invoke = bridge(); const inspect = vi.fn(); const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
     render(<ActivityDock onInspect={inspect} />);
-    await screen.findByText("前 1 个原件的处理任务：1");
+    await screen.findByText("处理记录：1 条");
     const user = userEvent.setup(); await user.click(screen.getByRole("button", { name: "展开活动坞" }));
     await user.click(screen.getByRole("button", { name: "查看活动详情" }));
     expect(inspect.mock.calls[0][0].detail).toContain("存在处理错误");
@@ -54,14 +70,14 @@ describe("canonical activity dock", () => {
   });
   it("refreshes from the Core when a real execution announces changed state", async () => {
     const invoke = bridge(); render(<ActivityDock />);
-    await screen.findByText("前 1 个原件的处理任务：1");
+    await screen.findByText("处理记录：1 条");
     const before = invoke.mock.calls.length;
     act(() => window.dispatchEvent(new Event("archeaxis-job-changed")));
     await waitFor(() => expect(invoke.mock.calls.length).toBeGreaterThan(before));
   });
   it("does not present old task rows as current when refreshed Core readback fails", async () => {
     const invoke = bridge(); render(<ActivityDock />); const user = userEvent.setup();
-    await screen.findByText("前 1 个原件的处理任务：1");
+    await screen.findByText("处理记录：1 条");
     await user.click(screen.getByRole("button", { name: "展开活动坞" }));
     expect(screen.getByRole("button", { name: "查看活动详情" })).toBeInTheDocument();
     invoke.mockRejectedValue(new Error("Core stopped"));
@@ -73,7 +89,7 @@ describe("canonical activity dock", () => {
     // SIMULATED bridge: keyboard behavior only, never native/IME qualification.
     const invoke = bridge();
     render(<><textarea aria-label="draft" defaultValue="unsaved words"/><ActivityDock /></>);
-    await screen.findByText("前 1 个原件的处理任务：1");
+    await screen.findByText("处理记录：1 条");
     const calls = invoke.mock.calls.length;
     fireEvent.keyDown(window, { key: "j", ctrlKey: true, altKey: true });
     expect(screen.getByRole("button", {name:"折叠活动坞"})).toHaveAttribute("aria-expanded", "true");
@@ -84,7 +100,7 @@ describe("canonical activity dock", () => {
   });
   it("ignores repeat, composition, AltGraph and an open command palette", async () => {
     bridge(); const view=render(<ActivityDock />);
-    await screen.findByText("前 1 个原件的处理任务：1");
+    await screen.findByText("处理记录：1 条");
     fireEvent.keyDown(window, {key:"j",ctrlKey:true,altKey:true,repeat:true});
     fireEvent.keyDown(window, {key:"j",ctrlKey:true,altKey:true,isComposing:true});
     const graph=new KeyboardEvent("keydown",{key:"j",ctrlKey:true,altKey:true});
@@ -101,7 +117,7 @@ describe("canonical activity dock", () => {
   it("removes its exact shortcut listener on unmount", async () => {
     bridge();const add=vi.spyOn(window,"addEventListener");const remove=vi.spyOn(window,"removeEventListener");
     const view=render(<ActivityDock />);
-    await screen.findByText("前 1 个原件的处理任务：1");
+    await screen.findByText("处理记录：1 条");
     const listener=add.mock.calls.find(([type])=>type==="keydown")?.[1];
     expect(listener).toBeTypeOf("function");view.unmount();
     expect(remove).toHaveBeenCalledWith("keydown",listener);

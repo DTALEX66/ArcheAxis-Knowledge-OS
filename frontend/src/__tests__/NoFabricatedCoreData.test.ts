@@ -28,7 +28,7 @@ const src = join(here, "..");
 // running app displays came from Core, and a green run is not a data-authenticity result.
 const scan: ProductScanConfig = {
   root: src,
-  matches: isTsSource,
+  matches: (name) => isTsSource(name) && !/\.(?:test|spec)\.tsx?$/.test(name),
   recursive: true,
   // Test and generated material is out of scope; the exclusion is what lets the shared
   // scanner module hold the guarded shapes as data, and it is asserted below.
@@ -84,6 +84,7 @@ describe("static guard: no product source writes a Core-owned identity as a lite
     expect(relativePaths.filter((path) => path.startsWith("components/")).length).toBeGreaterThan(1);
     // Exclusion must be real, or this gate would be asserting on its own test material.
     expect(relativePaths.some((path) => path.includes("__tests__"))).toBe(false);
+    expect(relativePaths.some((path) => /\.(?:test|spec)\.tsx?$/.test(path))).toBe(false);
     expect(relativePaths.some((path) => path.includes("generated"))).toBe(false);
   });
 

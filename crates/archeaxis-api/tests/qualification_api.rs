@@ -174,6 +174,39 @@ async fn get_search(router: &axum::Router, q: &str) -> Value {
 }
 
 #[tokio::test]
+async fn global_search_returns_chinese_extraction_with_its_original_source() {
+    use archeaxis_domain::source::{self, ImportOutcome};
+    use archeaxis_store_sqlite::init_workspace;
+
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("api.sqlite");
+    let path = database.to_str().unwrap();
+    let mut conn = init_workspace(path).unwrap();
+    let source_id =
+        match source::import_source(&mut conn, b"%PDF-1.4 scanned fixture", "scan.pdf", None)
+            .unwrap()
+        {
+            ImportOutcome::Imported { source_id, .. } => source_id,
+            _ => unreachable!(),
+        };
+    let engine = "tesseract";
+    let head = "重复扫描页独立识别";
+    let transform_id = source::record_transform(&mut conn, &source_id, engine, head, None).unwrap();
+    drop(conn);
+
+    let router = app(path).unwrap();
+    let result = get_search(&router, "%E6%89%AB%E6%8F%8F%E9%A1%B5").await;
+    assert_eq!(result["count"], 0);
+    assert_eq!(result["transform_count"], 1);
+    assert_eq!(
+        result["transforms"],
+        serde_json::json!([{
+            "transform_id": transform_id, "source_id": source_id, "engine": engine, "head": head
+        }])
+    );
+}
+
+#[tokio::test]
 async fn search_results_carry_active_qualification() {
     let dir = tempfile::tempdir().unwrap();
     let router = app(dir.path().join("api.sqlite").to_str().unwrap()).unwrap();

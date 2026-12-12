@@ -49,6 +49,25 @@ it("shows the failed provider and Crossref fallback separately without claiming 
  expect(screen.getByText("未取得正文或摘录")).toBeInTheDocument();
 });
 
+it("opens the returned DBpedia resource and preserves the original Wikipedia failure",()=>{
+  const url="https://dbpedia.org/resource/Spaced_repetition";
+  const response:PublicResearchSnapshot={
+    status:"read",query:"spaced repetition",families:["encyclopedia"],
+    channels:[{family:"encyclopedia",provider:"wikipedia",status:"offline"},
+      {family:"encyclopedia",provider:"dbpedia",status:"complete"}],
+    hits:[url,"https://dbpedia.org/sparql","https://dbpedia.org.example.test/resource/Spaced_repetition"].map(value=>({
+      ...hit(value,value),family:"encyclopedia",provider:"dbpedia",title:"Spaced repetition",locator:"dbpedia:lookup;comment",
+    })),
+  };
+  render(<PublicResearchPanel snapshot={response} onKeepNote={()=>true}/>);
+  const status=screen.getByRole("list",{name:"本次来源状态"});
+  expect(within(status).getByText("百科 / Wikipedia：离线，结果未知")).toBeInTheDocument();
+  expect(within(status).getByText("百科 / DBpedia：本次检索完成")).toBeInTheDocument();
+  const links=screen.getAllByRole("link",{name:"打开来源页面"});
+  expect(links).toHaveLength(1);
+  expect(links[0]).toHaveAttribute("href",url);
+});
+
 it("opens a returned stats discussion as a source page",()=>{
  const response=read([{...hit("stats","https://stats.stackexchange.com/questions/123/example"),family:"community",provider:"stackexchange"}]);
  render(<PublicResearchPanel snapshot={response} onKeepNote={()=>true}/>);query();

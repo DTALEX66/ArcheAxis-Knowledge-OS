@@ -37,16 +37,37 @@ def test_the_default_ruleset_is_kept() -> None:
 def test_the_allowlist_names_values_not_whole_source_trees() -> None:
     allowlists = config()["allowlists"]
     regexes = [pattern for entry in allowlists for pattern in entry.get("regexes", [])]
-    paths = [pattern for entry in allowlists for pattern in entry.get("paths", [])]
 
     assert len(regexes) >= 5, "the known test-fixture credentials must be named explicitly"
     # Every allowlisted value is a specific literal, never a wildcard that matches anything.
     assert all(len(pattern) >= 12 and ".*" not in pattern for pattern in regexes)
-    # No allowlisted path is a source tree: only generated/vendored locations may be skipped.
-    for pattern in paths:
-        assert not pattern.strip("^$").startswith(("tests", "crates", "app", "services", "shared", "scripts")), (
-            f"allowing {pattern!r} would stop the scanner from ever reading a source tree"
-        )
+    generated = {r"\.project-local/", "node_modules/", "__pycache__/", r"\.venv/", "target/"}
+    for entry in allowlists:
+        paths = entry.get("paths", [])
+        if not paths:
+            continue
+        if not entry.get("regexes"):
+            assert set(paths) <= generated, "only generated or vendored directories can bypass scans"
+            continue
+        assert entry.get("condition") == "AND"
+        if all(path.startswith("^docs/") and path.endswith("$") for path in paths):
+            continue
+        assert set(entry) == {"description", "paths", "regexes", "regexTarget", "condition", "targetRules"}
+        assert entry["targetRules"] == ["generic-api-key"]
+        if paths == [r"^services/learning-providers/openmaic/vendor/pptx-dom-25\.0\.1/dom-host\.cjs$"]:
+            assert entry["regexTarget"] == "secret"
+            assert entry["regexes"] == [r"^vi\.Close(?:Paren|Square|Curly)=$"]
+            continue
+        if paths == [r"^tests/test_axr060_completion_audit\.py$"]:
+            assert entry["regexTarget"] == "secret"
+            assert entry["regexes"] == [r"^2bff3fbf434a9b6514fc882f7e4bc36ade355bcf$"]
+            continue
+        assert paths == [r"^scripts/ingest/apple_notes_exchange\.py$"]
+        assert entry["regexTarget"] == "line"
+        assert entry["regexes"] == [
+            r"^\s*item = msg\.field\.add\(number=number, name=key, "
+            r"label=kind\.LABEL_REPEATED if repeated else kind\.LABEL_OPTIONAL\)\s*$"
+        ]
 
 
 def test_the_secret_scan_is_pinned_verified_and_uses_this_config() -> None:

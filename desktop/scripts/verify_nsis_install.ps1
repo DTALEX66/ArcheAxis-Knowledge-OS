@@ -15,7 +15,8 @@ param(
     [switch]$GroupedOwnerLoop,
     [switch]$GroupedRunAi,
     [switch]$GroupedAuthoredIntervention,
-    [switch]$RequireActualAiLoop
+    [switch]$RequireActualAiLoop,
+    [switch]$RequireInstalledOpenmaicLoop
 )
 
 $ErrorActionPreference = 'Stop'
@@ -746,6 +747,14 @@ try {
             python -B scripts/probes/aaos01_tauri_webdriver_loop.py --host $executable --driver $nativeTools.driver --native-driver $nativeTools.native_driver --installer $Installer --grouped-common-owner-loop @groupedAiArguments
             if ($LASTEXITCODE -ne 0) { throw 'actual installed grouped UI engineering journey failed' }
         }
+    }
+    if ($RequireInstalledOpenmaicLoop) {
+        # Seed only a new WebDriver-owned canonical workspace via the installed
+        # Core/Node and a loopback stub, then read its saved scenes in the installed UI.
+        if (-not $nativeTools -or -not $evidenceDirectory) { throw 'installed OpenMAIC UI requires the native driver and lifecycle evidence' }
+        $probeReceipt = Join-Path $evidenceDirectory 'openmaic-installed.json'
+        python -B scripts/probes/aaos01_tauri_webdriver_loop.py --host $executable --driver $nativeTools.driver --native-driver $nativeTools.native_driver --installer $Installer --installed-openmaic-ui-receipt $probeReceipt
+        if ($LASTEXITCODE -ne 0) { throw 'installed OpenMAIC generation, native scene reading and cold replay failed' }
     }
     $initialProof = Read-CoreCandidateProof -Mode seed
     $pycAfter = @(Get-ChildItem (Join-Path $installRoot 'runtime') -Filter '*.pyc' -File -Recurse).Count

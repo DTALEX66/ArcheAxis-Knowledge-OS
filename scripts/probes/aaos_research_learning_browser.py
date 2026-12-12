@@ -377,8 +377,7 @@ def main():
                     page.screenshot(path=str(out / "actual-material-final-answer.png"))
                     # Read-only historical view must not silently rebind the current v2 request.
                     page.get_by_role("button", name="查看历史版本", exact=True).click()
-                    page.get_by_role("spinbutton", name="恢复历史版本", exact=True).fill("1")
-                    page.get_by_role("button", name="只读查看历史版本", exact=True).click()
+                    page.get_by_role("button", name="只读查看第 1 版", exact=True).click()
                     historical = page.get_by_role("region", name="历史版本详情", exact=True)
                     historical.get_by_role("heading", name="历史版本 1", exact=True).wait_for()
                     assert material_model["model_calls"][0]["request"]["material"]["content_sha256"] != model_document_before["content_sha256"]

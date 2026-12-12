@@ -2,9 +2,9 @@
 
 > **先读这里，再沿表中唯一规范接续。** README、Agent规则与交接入口统一回到本页；定位、闭环、任务和来源不能从旧摘要重新猜测。本页集中导航，不建立第二份定义或实时进度。
 
-**Owner最新确认：以本总入口、[近两日13组对话与任务包总对照](docs/history/owner-dialogue-20261101-current-goals/README.md)、产品身份V2.3与唯一闭环V3为最新基准；其他资料均为历史和补充材料。** [PROJECT_CURRENT.md](PROJECT_CURRENT.md)只作薄导航并指回这里。[统一归档对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)承接只读来源核对与SUP-032治理，不替代所选基准，不从旧包重新选择项目目标。
+**现行产品定义看产品身份 V2.3 和唯一闭环 V3，后续决定沿活动指针及替代账本读取。** [PROJECT_CURRENT.md](PROJECT_CURRENT.md)是接手入口。[2026-11-01 对话与任务包对照](docs/history/owner-dialogue-20261101-current-goals/README.md)和[统一归档对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)记录原话、原包及 SUP-032 的来源。
 
-最新执行后继为[两平台接入与全部未完任务交接](workspace/intake/20261101-learning-platform-integration/README.md)（SUP-033）：DeepTutor1.7.1/OpenMAIC1.3.0原件已归档，适用能力接入沿既有CL/J/X和Core单写者实施；尚未建立产品接入资格。此执行选择不改产品定位和唯一闭环，也不替换上列最新来源入口。
+[两平台接入的最初来源交接](workspace/intake/20261101-learning-platform-integration/README.md)记录 SUP-033。接入范围随后由 SUP-034 扩展，SUP-035 接续实施；当前执行沿[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)选择的后继决定，具体验收查[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)。产品身份和唯一闭环保留其独立定义。
 
 ## 0. 当前定位、定义与最近决定
 
@@ -20,6 +20,9 @@
 | 软件规则、内容规则与事实有什么区别 | 执行边界读[AGENTS.md](AGENTS.md)，普通保存/来源用途读[项目合同content_policy](PROJECT_CONTRACT.yaml)。软件规范的权威不代表资料陈述具有唯一事实权威。 |
 | 当前做什么、做到哪里 | 范围/顺序/暂停/权限只读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)；实际结果与未完成项只读其`active_progress`指向的[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)，接续读[当前交接](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)。历史“只审计”、PASS或旧暂停不冒充后继状态。 |
 | 2026-11-12审计后的执行选择 | Owner要求先归档再执行，随后明确完成现行闭环定义目标；持续补齐前后端与必要验收，不以局部切片代替完成。读[归档与来源](workspace/intake/20261112-local-audit/README.md)、[Owner决定第三十节](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#三十本地审计归档与首批实施2026-11-12)和SUP-035；保留身份V2.3、闭环V3、SUP-034及原稳定ID，具体进度仍归唯一执行记录。 |
+| 正式客户端的融合界面 | [Owner 决定第三十二节](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)与 SUP-037 将 AionUi、DeepTutor、OpenMAIC 的融合布局设为正式前端入口，仅提供暗黑和纯白。SUP-036 记录旧界面的冻结基线。 |
+| 正式客户端的标题栏标志 | SUP-038 选定[命名契约登记的 Owner 矢量源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)。此前 PNG 对应历史构建。 |
+| 首版窗口适配 | [Owner 原要求及澄清](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-fit-20261130)与 SUP-039 纠正了对旧显示基线的执行解释。验收沿[唯一闭环 V3 第 6 节](docs/truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则)。 |
 
 **更新约定**：新的Owner定位或定义决定，须同步相应唯一规范、本页入口、活动指针、决定/替代关系与来源映射；不只追加一份交接摘要。接手与讨论项目方向时先读本节及所指规范，再按需查看包内原文。原包不改字节、不重复展开，历史证据不改签。
 

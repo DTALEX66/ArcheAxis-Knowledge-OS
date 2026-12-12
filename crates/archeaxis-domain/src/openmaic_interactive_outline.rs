@@ -101,7 +101,9 @@ pub fn openmaic_interactive_outline_refusal(request: &Value) -> Option<Value> {
             "declared":object.get("schema").cloned().unwrap_or(Value::Null),
             "supported":[OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_SCHEMA]}));
     }
-    if object.len() != OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS.len()
+    if object.len()
+        != OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS.len()
+            + usize::from(object.contains_key("source"))
         || OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))
@@ -110,6 +112,9 @@ pub fn openmaic_interactive_outline_refusal(request: &Value) -> Option<Value> {
             json!({"reason":"UNEXPECTED_REQUEST_FIELDS","declared":object.len(),
             "supported":OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS.len()}),
         );
+    }
+    if let Some(refusal) = crate::openmaic_outline::generation_source_refusal(request) {
+        return Some(refusal);
     }
     if request["create_request_id"]
         .as_str()
@@ -410,6 +415,7 @@ pub fn prepare_openmaic_interactive_outline(
         tx.commit()?;
         return Ok(OpenMaicInteractiveOutlinePreparation::Existing(receipt));
     }
+    crate::openmaic_outline::verify_generation_source(&tx, request)?;
     let restore_epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(&tx)?;
     let workspace_id = crate::ui_state::workspace_id(&tx)
         .map_err(|_| invalid("OpenMAIC interactive outline workspace identity unavailable"))?;

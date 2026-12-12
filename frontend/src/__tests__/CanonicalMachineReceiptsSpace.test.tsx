@@ -75,3 +75,23 @@ it("SIMULATED: closed detail ignores a late readback", async () => {
   expect(screen.queryByText("SYNTHETIC answer")).toBeNull();
   expect(screen.getByRole("heading", {name:"打开一项任务"})).toBeTruthy();
 });
+
+it("shows retirement of the exact saved answer knowledge without changing the answer", async () => {
+  const original = row();
+  const saved = {...original, conditions: JSON.stringify({...JSON.parse(original.conditions), answer_id: original.task_id, knowledge_id: "knowledge_a"})};
+  bridge.call.mockImplementation(async (op: string) => {
+    if (op === "sources_list") return {sources: []};
+    if (op === "machine_tasks_list") return {items: [], next_cursor: null};
+    if (op === "machine_task_get") return saved;
+    if (op === "knowledge_qualification") return {
+      knowledge_id: "knowledge_a", exists: true, status: "deprecated", currentness: "not_current",
+      active: false, successor_count: 0, superseded_by: null, valid_to: "2026-12-03T06:15:00.000Z",
+    };
+    throw new Error(op);
+  });
+  render(<CanonicalMachineReceiptsSpace initialTaskId="answer_a"/>);
+  expect(await screen.findByText(/知识引用已失效/)).toBeInTheDocument();
+  expect(screen.getByLabelText("历史机器回答")).toHaveTextContent("SYNTHETIC answer");
+  expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification", {id: "knowledge_a"});
+  expect(bridge.call.mock.calls.every(([op]) => ["sources_list", "machine_tasks_list", "machine_task_get", "knowledge_qualification"].includes(op))).toBe(true);
+});
