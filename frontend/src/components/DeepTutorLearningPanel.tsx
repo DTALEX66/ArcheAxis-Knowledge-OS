@@ -1,3 +1,4 @@
+import { StudyArchive } from "./StudyArchive";
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { useAaosConfirm } from "../design-system/AaosPrimitives";
@@ -194,7 +195,7 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
       if(current!==epoch.current)return;
       setReady(true);
       const loaded = historicalMaterial ? "已读取此材料的学习记录。" : "已读取此材料的学习记录，可从保存的阶段继续。";
-      const empty = historicalMaterial ? "本版本尚无学习记录，可保存本版的学习目标。" : "本版本尚无学习记录；填写目标后可保存或开始材料授权。";
+      const empty = identity.restore_epoch!=="initial" ? "本次恢复后还没有新记录。可查看恢复前的学习记录。" : historicalMaterial ? "本版本尚无学习记录，可保存本版的学习目标。" : "本版本尚无学习记录；填写目标后可保存或开始材料授权。";
       setMessage(next.value.pending ? "找到原请求；请查询结果，不会自动重发。" : next.document ? loaded : empty);
       redraw(x=>x+1);
     }).catch(error=>{if(current===epoch.current){setFailure(error);setMessage(error instanceof Error?error.message:"学习记录暂无法读取。 ");}})
@@ -313,6 +314,9 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
     {!identity?<p role="status">正在核对本地工作区身份；普通阅读仍可继续。</p>:null}
     {!lease.canWrite?<p role="status">此学习记录已有编辑视图；当前只读，草稿保留。</p>:null}
     {historicalMaterial && <p>这是历史材料。学习目标仍保存在本版，开始新练习请打开新版材料。</p>}
+    {ready && session && identity && !identity.recovery_requires_confirmation && identity.restore_epoch!=="initial"
+      && sameValue(session.material,snapshot(document)) && session.workspace.workspace_id===identity.workspace_id && session.workspace.restore_epoch===identity.restore_epoch
+      && <StudyArchive key={JSON.stringify([session.material,identity.workspace_id,identity.restore_epoch])} material={session.material} scope={identity}/>}
     {withReview && ready && !(historicalMaterial && (value?.candidate || value?.question)) && <div>
       <p>{reviewGoal}</p>
       {value?.candidate || value?.question ? <p>本轮已有题目，开始新一轮后可加入这个目标。</p>
@@ -323,7 +327,7 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
         }}>加入本次学习目标</button>}
     </div>}
     <label className="practice-goal">本次学习目标<textarea ref={purposeRef} maxLength={4000} disabled={blocked||!!value?.candidate} value={value?.purpose??""} onChange={e=>edit("purpose",e.target.value)}/></label>
-    {!historicalMaterial&&!value?.material_grant?<fieldset disabled={blocked}><legend>材料授权</legend><label><input type="checkbox" checked={materialConsent} onChange={e=>setMaterialConsent(e.target.checked)}/>允许使用此材料固定版本进行本地出题与练习</label><button type="button" disabled={!materialConsent} onClick={()=>act("material_grant")}>保存材料授权</button></fieldset>:!question?<p>已保存本版材料的练习授权，每次使用时会重新核对。</p>:null}
+    {!historicalMaterial&&!value?.material_grant?<fieldset disabled={blocked}><legend>材料授权</legend><label><input type="checkbox" checked={materialConsent} onChange={e=>setMaterialConsent(e.target.checked)}/>允许使用此材料固定版本进行本地出题与练习</label><button type="button" disabled={!materialConsent} onClick={()=>act("material_grant")}>保存材料授权</button></fieldset>:!historicalMaterial&&value?.material_grant&&!question?<p>已保存本版材料的练习授权，每次使用时会重新核对。</p>:null}
     {!historicalMaterial&&!value?.candidate&&!value?.question?<button type="button" disabled={blocked||!value?.material_grant||!value.purpose.trim()||!!value.unknown_requests.length} onClick={()=>act("generate")}>{newTaskAfterFailure?"开始新任务并重新生成题目":"生成一道题目候选"}</button>:null}
     {!historicalMaterial&&canChooseQuestion?<details><summary>从本地题库选择练习</summary>
       <p>先在资料页导入 DeepTutor 格式的 JSON、CSV 或 TSV 题库原件，再选择其中一道题。</p>
