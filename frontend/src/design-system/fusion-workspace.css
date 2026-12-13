@@ -245,17 +245,23 @@ html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: v
 @media (min-width: 1120px) {
   .fusion-rail {
     flex-basis: 184px; padding: 22px 12px 14px; gap: 6px;
-    background: color-mix(in srgb, var(--workspace-text) 3%, var(--workspace-bg));
   }
   .fusion-rail button {
     display: flex; align-items: center; justify-content: flex-start; gap: 12px;
     padding: 10px 14px; min-height: 44px; font-size: var(--ax-text-ui);
   }
   html[data-aaos-theme] .fusion-rail button { border-radius: 9px; }
+  .fusion-brand { width: 166px; }
+}
+@media (min-width: 1120px) and (forced-colors: none) {
+  /* The edge must contrast with both the inverted selection and the rail. */
   html[data-aaos-theme] .fusion-rail button[aria-current="page"] {
     font-weight: 650; color: var(--workspace-on-accent); background: var(--workspace-accent);
+    border-color: #777;
   }
-  .fusion-brand { width: 166px; }
+  html[data-aaos-theme] .fusion-rail button[aria-current="page"]:focus-visible {
+    outline: 2px solid var(--workspace-on-accent); outline-offset: -5px;
+  }
 }
 @media (max-width: 760px) {
   .fusion-rail { gap: 0; padding: 4px 0; }

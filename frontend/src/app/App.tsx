@@ -880,12 +880,11 @@ function AppBody() {
     }catch{/* Explicit choice may still be refused; no candidate replaces local input. */}
     finally{adoptingWorkingScene.current=false;}
   }
-  // First-run scene bookkeeping may report "unsaved" without any real content
-  // draft; keep that engineering state out of the main surface. Show the notice
-  // only when a user-owned draft, a blocked/recovery state or an error exists.
+  // Page-only autosaves must not insert a banner between pointer movement and
+  // click. Keep real draft saves, recovery actions and errors visible.
   const workingNoticeVisible = Boolean(
     unsavedDrafts || working.error || working.server?.recovery_requires_confirmation
-    || working.status === "blocked" || working.status === "saving");
+    || working.status === "blocked" || (working.status === "saving" && working.state.pending_openmaic));
   const recovery = working.server?.recovery_candidates;
   const sceneOnly = recovery && !working.error && !unsavedDrafts && !working.server?.pending_document_id
     && !recovery.pending_openmaic && !recovery.pending_original

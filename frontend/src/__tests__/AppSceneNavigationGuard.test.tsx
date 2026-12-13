@@ -70,6 +70,19 @@ it("SIMULATED mounted App retains a dirty AI journey across receipt panels and s
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(window.location.hash).toBe("#page=14");
 });
+it("keeps the page still during a scene-only save but reports real draft saves", async () => {
+  render(<App/>);
+  await waitFor(() => expect(bridge.call.mock.calls.some(([op]) => op === "ui_state_write")).toBe(true));
+  expect(screen.queryByLabelText("工作草稿状态")).toBeNull();
+  const dirty = (value: boolean) => act(() => {
+    window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", {detail: {owner: "editor", dirty: value}}));
+  });
+  dirty(true);
+  expect(await screen.findByLabelText("工作草稿状态")).toHaveTextContent("正在保存工作草稿");
+  dirty(false);
+  expect(screen.queryByLabelText("工作草稿状态")).toBeNull();
+  await act(async () => release(structuredClone(read)));
+});
 it("SIMULATED mounted App with real CoreWorkingStateSession navigates while only scene CAS ACK is pending",async()=>{const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));expect(read.state.drafts).toEqual({});expect(read.state.pending_original).toBeNull();fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expect(confirm).not.toHaveBeenCalled();await act(async()=>release(structuredClone(read)));});
 it.each(["draft","pending original","editor event"])("SIMULATED mounted App still protects actual %s during navigation",async(kind)=>{window.location.hash="#page=19";read.state.page_id="19";if(kind==="draft"){read.state.drafts["doc-exact"]={base_version:1,editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"保留"}]}]}};read.draft_digests["doc-exact"]="b".repeat(64);}if(kind==="pending original"){read.state.pending_original={create_request_id:"request-exact",title:"保留笔记",editor_json:{type:"doc",content:[]}};read.pending_document_id="doc_req_"+"b".repeat(64);}const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByRole("heading",{name:"设置、权限与恢复"});if(kind==="editor event")act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"actual-editor",dirty:true}})));confirm.mockClear();fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=19");});
 
