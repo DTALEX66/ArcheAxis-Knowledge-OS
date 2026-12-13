@@ -564,3 +564,57 @@ it("leaves long personal goals intact instead of truncating a classroom prompt",
   expect(screen.queryByRole("button",{name:"加入本次学习目标"})).toBeNull();
   expect(screen.getByLabelText("本次学习目标")).toHaveValue(goal);
 });
+
+describe("restored workspace study archive",()=>{
+  async function restore(withQuestion=false) {
+    const saved=await journal();
+    if(withQuestion)await saved.act("import_practice","",{source_id:guideSource.source_id,sha256:guideSource.source_revision,format:"json",row:1});
+    saved.value.purpose="复习原来的潮差练习";
+    saved.value.material_grant=snapshot(material);
+    await saved.save();
+    const entry={...saved.document!,title:"学习记录 · 材料练习"};
+    mock.working.server={...mock.working.server,restore_epoch:"restored"};
+    mock.call.mockImplementation(async (operation,payload)=>{
+      if(operation==="documents_list")return {documents:[entry],next_cursor:null};
+      if(operation==="ui_state_read")return mock.working.server;
+      return transport(operation,payload);
+    });
+    events=[];
+    return entry;
+  }
+  it("shows old goals on demand without copying consent or populating the editor",async()=>{
+    await restore();
+    render(<DeepTutorLearningPanel document={material} historicalMaterial/>);
+    const open=await screen.findByRole("button",{name:"查看恢复前的学习记录"});
+    expect(screen.queryByText(/已保存本版材料的练习授权/)).toBeNull();
+    expect(screen.queryByText("复习原来的潮差练习")).toBeNull();
+    fireEvent.click(open);
+    await screen.findByText("复习原来的潮差练习");
+    expect((screen.getByLabelText("本次学习目标") as HTMLTextAreaElement).value).toBe("");
+    expect(events.every(e=>e==="document_get"||e==="document_version")).toBe(true);
+  });
+  it("does not substitute a different revision when the archive changes during lookup",async()=>{
+    const entry=await restore();
+    entry.version++;
+    render(<DeepTutorLearningPanel document={material}/>);
+    fireEvent.click(await screen.findByRole("button",{name:"查看恢复前的学习记录"}));
+    await screen.findByText(/部分记录无法核对/);
+    expect(screen.queryByText("复习原来的潮差练习")).toBeNull();
+    expect(screen.queryByText(/未找到这版材料/)).toBeNull();
+  });
+  it("reads the pinned exercise stem without starting another attempt",async()=>{
+    await restore(true);
+    render(<DeepTutorLearningPanel document={material} historicalMaterial/>);
+    fireEvent.click(await screen.findByRole("button",{name:"查看恢复前的学习记录"}));
+    await screen.findByText(guideQuestion.question);
+    expect(events.filter(e=>e.startsWith("learning_"))).toEqual(["learning_deeptutor_question_view"]);
+  });
+  it("keeps another workspace out of the archive",async()=>{
+    await restore();
+    mock.working.server.workspace_id="other";
+    render(<DeepTutorLearningPanel document={material}/>);
+    fireEvent.click(await screen.findByRole("button",{name:"查看恢复前的学习记录"}));
+    await screen.findByText(/未找到这版材料/);
+    expect(screen.queryByText("复习原来的潮差练习")).toBeNull();
+  });
+});
