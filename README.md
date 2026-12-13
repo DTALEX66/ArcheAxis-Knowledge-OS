@@ -1,6 +1,6 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
-> **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。
+> **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。能力分类与本期范围见[能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)。
 
 本地优先的个人 Human–AI 双向知识与学习工作台：以资料与知识对象为中心，贯通多格式整理、多源比较、学习与表达和 AI 资产复用。
 
@@ -72,6 +72,8 @@ node scripts/runtime/frontend.mjs build
 
 ## 📖 文档
 
+- [目录用途与兼容路径](docs/README.md#目录用途与兼容路径)：先辨认正式源码、历史供体与保留的兼容入口。
+
 - [正式宿主与命令边界](src-tauri/README.md)
 - [当前构建、运行与交付入口](docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md)
 - [2026-10-18 会话整合（历史）](docs/current/AAOS-SESSION-RECONCILIATION-20261018.md)
@@ -102,13 +104,7 @@ Rust Core（SQLite/CAS唯一写者）
 
 ## 📊 项目状态
 
-当前为 **PARTIAL**，不以测试数量或候选目录条数计算产品完成率。
-
-### 待完成
-- [ ] 性能监控接入实际视图与资源实测
-- [ ] 完整键盘、焦点、状态及主题可访问性验证
-- [ ] 前后端合同、常用格式和人机学习的剩余整任务验收
-- [ ] 同版本原生旅程、重启/恢复及真实交付资产
+实际结果、对应候选、失败项和未验项只维护在[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。此处不另列百分比或待办，以免把不同候选、不同环境的验证合并解读。
 
 ### 历史材料
 

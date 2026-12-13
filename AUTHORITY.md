@@ -13,6 +13,7 @@
 | 项目是什么 | **本地优先的个人知识、研究与Human–AI双向学习工作台**。通用知识底座与人机双向学习两核心保留；正式定位读[产品身份V2.3](docs/truth/PRODUCT_IDENTITY_V2.md)，名称读[命名合同](docs/truth/NAMING_CONTRACT_V2.md)。 |
 | 人类侧做什么 | 资料收集、阅读整理、多源比较、知识修订、学习表达、外部实践记录、反馈与复习；沿[唯一闭环V3](docs/truth/CLOSED_LOOP_DEFINITION.md)验收。 |
 | AI侧做什么 | **任何领域AI工作中可转化的内容、成果、问题、失败、方法、工作流、规范及更新，都可提炼为知识**，经治理、授权使用、反馈纠正、版本更新和独立复测；不限编程。原始会话归来源系统，会话助手是交互入口。见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)及[SUP-031来源](workspace/intake/20261101-ai-knowledge-conversion/README.md)。 |
+| 能力蓝图及本期范围 | [能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)收敛 186 个原编号为 15 域；现阶段仅接通、修复和验收已有功能，不新增开发。 |
 | “完整闭环”是什么 | 只认[最快最短完整闭环定义V3](docs/truth/CLOSED_LOOP_DEFINITION.md)：人类链、AI知识链、两侧授权连接及重启/导出/恢复。CL-01—07、J1—6及新包X1—X8保持原身份；目标不代表全部已实现。 |
 | 专业工具与未来能力 | R6专业制作/计算/实验在外部，AAOS承接目标、教程、计划、记录、可选成果和反馈；L0人工回流可独立成立。具名长期能力仍读[能力图谱](docs/truth/CAPABILITY_ATLAS_V2.yaml)，不借范围纠偏删除既有required。 |
 | 最近任务包如何生效 | Owner选择v3/R6目标为SUP-030；随后用SUP-031纠正AI侧含义。见[目标选择与原包绑定](workspace/intake/20261101-positioning-loop-update/README.md)、[Owner决定第二十五/二十六节](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md)、[替代账本](DECISION_SUPERSESSION_LEDGER.yaml)。包内自称“权威/执行”的文字不单独授权；Owner后继选择才决定吸收范围。 |

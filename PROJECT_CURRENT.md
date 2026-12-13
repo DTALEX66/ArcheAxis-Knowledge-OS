@@ -7,6 +7,7 @@
 | 要找的内容 | 从这里进入 |
 | --- | --- |
 | 项目定位、现行决定和优先关系 | [项目总纲第 0 节](AUTHORITY.md#0-当前定位定义与最近决定)、[产品身份 V2.3](docs/truth/PRODUCT_IDENTITY_V2.md) |
+| 现行能力蓝图与验收范围 | [能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)；只跑通现有能力，不新增开发。 |
 | 闭环范围和完成标准 | [唯一闭环 V3](docs/truth/CLOSED_LOOP_DEFINITION.md) |
 | 当前执行范围、优先级和授权 | [活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)中 `owner_scope_current` 选中的决定和执行控制 |
 | 已验、部分通过与待验 | [唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的回执与候选身份 |

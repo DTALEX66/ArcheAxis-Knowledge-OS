@@ -8,3 +8,19 @@
 - 原件与历史：[资料索引](../AAOS-资料索引.md)、[统一历史入口](history/README.md)。
 
 本页不复制阶段结论、旧交接或版本绑定测试数字。历史文档、导入设计和研究供体保留来源身份，不能覆盖当前授权，也不代表产品已实现或已验收。
+
+
+## 目录用途与兼容路径
+
+目录名称相似不代表职责重复。以下是导航，不改变任何程序入口、目录归属或验证要求。
+
+| 路径 | 作用 | 使用方式 |
+| --- | --- | --- |
+| [`frontend/`](../frontend/) · [`src-tauri/`](../src-tauri/) · [`crates/`](../crates/) | 正式 React/Tauri 桌面源码和 Rust Core | 新贡献从当前架构和运行交付索引进入。 |
+| [`app/`](../app/) | 旧 Python FastAPI 兼容实现 | 不把它当正式 Tauri 宿主。根目录 `run_all.bat`、`run_all.sh`、`run_windows.bat`、`run_windows.ps1` 都是兼容入口。 |
+| [`apps/`](../apps/) | 保留的 Avalonia 桌面路径和供体 | 不是 `app/` 的副本，也不是正式宿主。 |
+| [`inspiration_research/`](../inspiration_research/) | 研究输入的 Python 可导入包 | Python 导入使用下划线。 |
+| [`Inspiration-Research/`](../Inspiration-Research/) | 旧检出启动路径；其 `api.py` 指向上面的可导入包 | CI 仍检查该路径。Git 实际名称有大写和连字符，不是第二套研究实现。 |
+| [`docs/current/`](current/) · [`docs/history/`](history/) · [`workspace/intake/`](../workspace/intake/) | 当前导航、历史冻结证据、来源与交接 | 有日期不等于已失效；是否现行以活动指针和文档路由为准。 |
+
+旧的根 [GitHub 交付参考](../GITHUB_DELIVERY.md)仅保留兼容入口，其旧正文已按原字节冻结；现行交付仍读[运行与交付索引](RUNTIME_DELIVERY_AUTHORITY_INDEX.md)。[经验教训](../LESSONS_LEARNED.md)由执行规则引用，不因文件较早而移动；[资料入口](../AAOS-资料索引.md)同理。
