@@ -30,6 +30,7 @@ def run(j, seeds, stage):
         j.click("加入本次学习目标", pane)
     else:
         j.text("围绕材料学习与练习", "已读取此材料的学习记录")
+        j.text("围绕材料学习与练习", "这是历史材料。学习目标仍保存在本版，开始新练习请打开新版材料。")
     j.ui.reveal_selector(field)
     goal = j.js("return document.evaluate(arguments[0],document,null,9,null).singleNodeValue.value", [field])
     assert goal == GOAL, "The companion must show the saved stem, without the answer or score"

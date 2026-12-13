@@ -556,7 +556,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
         companionTrigger.current?.focus();
       }}><h4>伴学助手</h4>
       {material ? <DeepTutorLearningPanel key={material.document_id + ":" + material.content_sha256} document={material}
-          reviewGoal={review?.goal} onDirtyChange={companionChanged} />
+          historicalMaterial={scene.sourceStatus === "historical"} reviewGoal={review?.goal} onDirtyChange={companionChanged} />
         : <><p>本场材料 · 第 {scene.source.version} 版</p>
           <button type="button" disabled={busy} onClick={() => void openMaterial("companion")}>打开固定材料与练习</button></>}
     </aside>}

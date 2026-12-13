@@ -1287,6 +1287,11 @@ it.each(["fixed", "changed"] as const)("takes a submitted OpenMAIC question to t
   const pane = await screen.findByRole("complementary",{name:"伴学助手"});
   expect(pane).toHaveTextContent("第 1 版");
   const add = await within(pane).findByRole("button",{name:"加入本次学习目标"});
+  expect(pane).toHaveTextContent("这是历史材料。学习目标仍保存在本版，开始新练习请打开新版材料。");
+  expect(within(pane).queryByRole("button",{name:"保存材料授权"})).toBeNull();
+  expect(within(pane).queryByRole("button",{name:"生成一道题目候选"})).toBeNull();
+  expect(within(pane).queryByText("从本地题库选择练习")).toBeNull();
+  expect(within(pane).getByRole("button",{name:"保存学习草稿"})).toBeEnabled();
   await waitFor(()=>expect(add).toBeEnabled());
   const goal = within(pane).getByLabelText("本次学习目标");
   expect(goal).toHaveValue("");
