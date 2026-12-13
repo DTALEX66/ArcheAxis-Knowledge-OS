@@ -123,7 +123,7 @@ function QuestionReference({session,attempt,unavailable,fromBank}:{
 }
 
 /** Existing reading workspace's bounded teaching slice. It neither changes the shell nor infers mastery. */
-export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: DocumentDto; onDirtyChange?: (dirty:boolean)=>void }) {
+export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal }: { document: DocumentDto; reviewGoal?: string; onDirtyChange?: (dirty:boolean)=>void }) {
   const newRoundConfirm = useAaosConfirm();
   const working = useOptionalCoreWorkingState();
   const identity = working?.server;
@@ -221,6 +221,7 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
     }catch(error){if(current===epoch.current){session.recordFailure(error);setFailure(error);setMessage(error instanceof Error?error.message:"结果尚未确认，请保留原记录并查询。");redraw(x=>x+1);}}
     finally{if(current===epoch.current){lock.current=false;setBusy(false);}}
   }
+  const purposeRef = useRef<HTMLTextAreaElement>(null);
   const scoreRef=useRef<HTMLElement>(null);
   const showScore=useRef(false);
   function act(kind:JourneyAction){
@@ -294,6 +295,8 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
       if(result)scoreRef.current?.scrollIntoView?.({block:"nearest"});
     }
   },[result,busy]);
+  const withReview = reviewGoal && value && !value.purpose.includes(reviewGoal)
+    ? (value.purpose ? value.purpose + "\n" : "") + reviewGoal : null;
   const observations=session?.guidance?.teaching_observations;
   const guidance=observations&&typeof observations==="object"&&!Array.isArray(observations)?Object.values(observations).map(row=>row&&typeof row==="object"?(row as Record<string,unknown>).text:null).filter((text):text is string=>typeof text==="string"):[];
   const focus=session?.guidance?.teaching_focus;
@@ -306,7 +309,16 @@ export function DeepTutorLearningPanel({ document, onDirtyChange }: { document: 
     </section>:null}
     {!identity?<p role="status">正在核对本地工作区身份；普通阅读仍可继续。</p>:null}
     {!lease.canWrite?<p role="status">此学习记录已有编辑视图；当前只读，草稿保留。</p>:null}
-    <label className="practice-goal">本次学习目标<textarea maxLength={4000} disabled={blocked||!!value?.candidate} value={value?.purpose??""} onChange={e=>edit("purpose",e.target.value)}/></label>
+    {withReview && ready && <div>
+      <p>{reviewGoal}</p>
+      {value?.candidate || value?.question ? <p>本轮已有题目，开始新一轮后可加入这个目标。</p>
+        : withReview.length > 4000 ? <p>合并后超过 4000 字，请在学习目标中手动摘录。</p>
+        : <button type="button" disabled={blocked} onClick={() => {
+          edit("purpose", withReview);
+          purposeRef.current?.focus();
+        }}>加入本次学习目标</button>}
+    </div>}
+    <label className="practice-goal">本次学习目标<textarea ref={purposeRef} maxLength={4000} disabled={blocked||!!value?.candidate} value={value?.purpose??""} onChange={e=>edit("purpose",e.target.value)}/></label>
     {!value?.material_grant?<fieldset disabled={blocked}><legend>材料授权</legend><label><input type="checkbox" checked={materialConsent} onChange={e=>setMaterialConsent(e.target.checked)}/>允许使用此材料固定版本进行本地出题与练习</label><button type="button" disabled={!materialConsent} onClick={()=>act("material_grant")}>保存材料授权</button></fieldset>:!question?<p>已保存本版材料的练习授权，每次使用时会重新核对。</p>:null}
     {!value?.candidate&&!value?.question?<button type="button" disabled={blocked||!value?.material_grant||!value.purpose.trim()||!!value.unknown_requests.length} onClick={()=>act("generate")}>{newTaskAfterFailure?"开始新任务并重新生成题目":"生成一道题目候选"}</button>:null}
     {canChooseQuestion?<details><summary>从本地题库选择练习</summary>

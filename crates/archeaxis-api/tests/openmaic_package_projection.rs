@@ -110,6 +110,10 @@ async fn call(router: &axum::Router, body: &Value, actor: Option<&str>) -> (Stat
 async fn router(conn: rusqlite::Connection, dir: &tempfile::TempDir) -> axum::Router {
     // The Core must open the database alone, so the fixture connection is closed.
     drop(conn);
+    open_without_providers(dir).await
+}
+
+async fn open_without_providers(dir: &tempfile::TempDir) -> axum::Router {
     let executor = Executor::open_routes(
         &dir.path().join("workspace.sqlite"),
         &dir.path().join("staging"),
@@ -147,12 +151,8 @@ async fn a_fully_recorded_package_reports_its_scenes_and_types() {
     );
     let router = router(conn, &dir).await;
 
-    let (status, body) = call(
-        &router,
-        &json!({"document_ids":[slide, quiz]}),
-        Some("human"),
-    )
-    .await;
+    let request = json!({"document_ids":[slide, quiz]});
+    let (status, body) = call(&router, &request, Some("human")).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(
         body["schema"],
@@ -175,6 +175,25 @@ async fn a_fully_recorded_package_reports_its_scenes_and_types() {
     assert_eq!(body["scenes"][0]["playability"], "playable");
     assert_eq!(body["scenes"][0]["lossless"], true);
     assert_eq!(body["scenes"][1]["scene_type"], "quiz");
+    for (index, id) in [slide, quiz].iter().enumerate() {
+        let scene = &body["scenes"][index];
+        assert_eq!(&scene["document_id"], id);
+        assert_eq!(scene["document_version"], 1);
+        assert_eq!(scene["document_content_sha256"].as_str().unwrap().len(), 64);
+    }
+
+    // Reopen the same workspace without a renderer, worker or model. The read
+    // route must preserve the ordered scene identities and their entire report.
+    drop(router);
+    let reopened = open_without_providers(&dir).await;
+    assert_eq!(
+        call(&reopened, &request, Some("human")).await,
+        (status, body)
+    );
+    assert_eq!(
+        call(&reopened, &request, Some("machine")).await.0,
+        StatusCode::FORBIDDEN
+    );
 }
 
 #[tokio::test]

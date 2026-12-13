@@ -124,7 +124,7 @@ function AppBody() {
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
   // Empty inspection never claims a desktop column until explicitly requested.
   const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [researchPreviewOpen, setResearchPreviewOpen] = useState(true);
+  const [researchPreviewOpen, setResearchPreviewOpen] = useState(false);
   const [learningFocus, setLearningFocus] = useState(false);
   const [desktopReady, setDesktopReady] = useState(!desktop);
   const [verificationPending, setVerificationPending] = useState(desktop);

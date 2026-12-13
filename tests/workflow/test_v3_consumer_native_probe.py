@@ -547,3 +547,72 @@ def test_installed_generation_requires_saved_material_and_exact_chapter(fault):
             verify()
     else:
         verify()
+
+
+@pytest.mark.parametrize("fault", [
+    None, "wrong_version", "wrong_hash", "wrong_workspace", "journal_changed", "wrong_goal",
+    "empty_field", "grant", "resave", "model", "submit",
+])
+def test_installed_quiz_to_study_goal_requires_the_same_saved_journal(probe, fault):
+    """Synthetic probe guards only. Actual application actions run in the installed UI."""
+    study = module("aaos_installed_study")
+
+    def pin(name):
+        return {"document_id": name, "version": 1, "content_sha256": probe.digest(name.encode())}
+
+    source, quiz, journal = pin("source"), pin("quiz"), pin("journal")
+    seeds = {"material": source, "scenes": {"quiz": quiz}}
+    scope = {"workspace_id": "workspace", "restore_epoch": "epoch"}
+    owner = {**scope, "history": {"activity": {"material": quiz}}}
+    events, clicks, images = [], [], []
+    record = {**scope, "schema": "archeaxis.deeptutor-journey/v1", "material": source,
+              "purpose": "复习第 1 题：SYNTHETIC_QUIZ_QUESTION", "unknown_requests": []}
+    created = {"operation": "document_create", "state": "returned", "response": {"status": 201, "body": journal}}
+    historical = False
+
+    def click(label, _scope):
+        clicks.append((historical, label))
+        if label == "用学伴复习这道题":
+            doc = dict(source)
+            if historical and fault == "wrong_version":
+                doc["version"] = 2
+            if historical and fault == "wrong_hash":
+                doc["content_sha256"] = pin("other")["content_sha256"]
+            events.append({"operation": "document_version", "payload": {"document_id": "source", "version": 1},
+                           "state": "returned", "response": {"status": 200, "body": doc}})
+            if historical and fault == "resave":
+                events.append(created)
+            if historical and fault in ("model", "submit"):
+                events.append({"operation": "learning_deeptutor_question_turn" if fault == "model"
+                               else "learning_provider_attempt_submit"})
+        if label == "保存学习草稿":
+            events.append(created)
+
+    def journey(material, field):
+        assert material == source and field == "purpose"
+        if historical:
+            if fault == "journal_changed":
+                return pin("other"), record
+            if fault == "grant":
+                return journal, {**record, "material_grant": pin("grant")}
+            if fault == "wrong_workspace":
+                return journal, {**record, "workspace_id": "other"}
+            if fault == "wrong_goal":
+                return journal, {**record, "purpose": "other"}
+        return journal, record
+
+    j = SimpleNamespace(report={"installed_classroom": {"restart": owner}}, observations=lambda: events,
+                        scope=str, click=click, enabled=lambda _: None, text=lambda *_: None,
+                        ui=SimpleNamespace(reveal_selector=lambda _: None), journey=journey, screenshot=images.append,
+                        js=lambda *_: "" if historical and fault == "empty_field" else record["purpose"])
+    study.run(j, seeds, "initial")
+    historical = True
+    if fault:
+        with pytest.raises(AssertionError):
+            study.run(j, seeds, "historical")
+        return
+    study.run(j, seeds, "historical")
+    assert [label for after, label in clicks if after] == ["用学伴复习这道题", "收起伴学"]
+    assert {label for after, label in clicks if not after} == {"用学伴复习这道题", "加入本次学习目标", "保存学习草稿", "收起伴学"}
+    assert images == ["installed-study-goal-initial.png", "installed-study-goal-historical.png"]
+    assert j.report["classroom_review"]["historical"]["journal"] == journal

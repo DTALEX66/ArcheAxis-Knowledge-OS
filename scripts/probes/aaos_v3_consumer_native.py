@@ -840,10 +840,11 @@ def installed_classroom(j, seeds):
 
 def installed_reading(j, seeds):
     """Continue the same installed session. The sole revision is a Core fixture write."""
-    from scripts.probes import aaos_installed_ods, aaos_installed_srt
+    from scripts.probes import aaos_installed_ods, aaos_installed_srt, aaos_installed_study
 
     baseline = j.report["installed_classroom"]["restart"]
     start = len(j.observations())
+    aaos_installed_study.run(j, seeds, "initial")
     aaos_installed_srt.run(j, "initial")
     aaos_installed_ods.run(j, "initial")
     source = seeds["material"]
@@ -894,6 +895,7 @@ def installed_reading(j, seeds):
         else:
             _installed_answer(j, scope, pin, "historical", evidence)
     assert evidence == baseline, "Historical classroom progress or quiz submission changed"
+    aaos_installed_study.run(j, seeds, "historical")
     assert snapshot(j.read("document_get", address)) == snapshot(updated)
     # Repeat from the revised material itself. The global classroom may retain
     # its last selection, so require a fresh projection in the reader dialog.

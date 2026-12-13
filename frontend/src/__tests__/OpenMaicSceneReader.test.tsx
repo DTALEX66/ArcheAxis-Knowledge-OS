@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { courseActivity } from "../presentation/importedCourseAttempts";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
@@ -1242,4 +1243,59 @@ it.each(["second projection", "scene body", "material body"])("reader classroom 
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("场景投影与固定文档版本不一致");
   expect(screen.queryByRole("article", { name: "固定版本课件" })).toBeNull();
+});
+
+it.each(["fixed", "changed"] as const)("takes a submitted OpenMAIC question to the pinned DeepTutor goal (%s)", async receipt => {
+  const f = fixture();
+  const quiz = openMaic13Fixture().scenes[1];
+  Object.assign(f.scene, quiz, {actions: []});
+  Object.assign(f.saved.render, {scene_type: "quiz", renderer: "openmaic-quiz-objective"});
+  Object.assign(f.row, {scene_type: "quiz", renderer: "openmaic-quiz-objective"});
+  serveSlider(f, "historical");
+  const read = bridge.call.getMockImplementation()!;
+  const activity = await courseActivity(f.doc, quiz.order, sceneView(f.doc, f.row).questions[0]);
+  const answer = JSON.stringify({schema: "archeaxis.openmaic-response/v1", question_type: "single", values: ["guess"]});
+  bridge.call.mockImplementation(async (op, p) => {
+    if (op === "learning_provider_activity_get") {
+      expect(p.activity_id).toBe(activity.activity_id);
+      return {schema:"archeaxis.provider-learning-history/v1", activity, material_status:"current",
+        question_binding:"client_declared_unverified", provider_identity:"adapter_declared_unverified",
+        provider_result_verification:"unverified_client_report", independent_mastery:"not_established", next_cursor:null,
+        attempts:[{state:"submitted", attempt_id:"attempt_1", origin_restore_epoch:"epoch_1", created_at:"start", completed_at:"end",
+          client_event_id:"event_1", result:{answer, client_event_id:"event_1", provider_correct:null, self_report:false, rating:null}}]};
+    }
+    if (op === "document_version" && p.document_id === source.document_id && receipt === "changed")
+      return {...makeDoc(source.document_id, 1, {}), content_sha256:"d".repeat(64)};
+    return read(op,p);
+  });
+  render(<OpenMaicScenePanel/>);
+  fireEvent.click(screen.getByRole("button",{name:"浏览生成场景文档"}));
+  fireEvent.click(await screen.findByRole("button",{name:"打开场景 候选课件"}));
+  const history = await screen.findByRole("button",{name:"读取已保存作答"});
+  expect(screen.queryByRole("button",{name:"用学伴复习这道题"})).toBeNull();
+  fireEvent.click(history);
+  const review = await screen.findByRole("button",{name:"用学伴复习这道题"});
+  expect(screen.getByText(/OpenMAIC 本地评分 0/)).toBeVisible();
+  bridge.call.mockClear();
+  fireEvent.click(review);
+  if (receipt === "changed") {
+    expect(await screen.findByRole("alert")).toHaveTextContent("场景所绑定的材料版本无法核对");
+    expect(screen.queryByRole("complementary",{name:"伴学助手"})).toBeNull();
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["document_version"]);
+    return;
+  }
+  const pane = await screen.findByRole("complementary",{name:"伴学助手"});
+  expect(pane).toHaveTextContent("第 1 版");
+  const add = await within(pane).findByRole("button",{name:"加入本次学习目标"});
+  await waitFor(()=>expect(add).toBeEnabled());
+  const goal = within(pane).getByLabelText("本次学习目标");
+  expect(goal).toHaveValue("");
+  fireEvent.change(goal,{target:{value:"保留自己的目标"}});
+  fireEvent.click(add);
+  expect(goal).toHaveValue("保留自己的目标\n复习第 1 题：选择来源 <script>never()</script>");
+  expect(pane.querySelector("script")).toBeNull();
+  expect(within(pane).queryByRole("button",{name:"加入本次学习目标"})).toBeNull();
+  expect(screen.getByRole("button",{name:"打开场景 候选课件"})).toBeDisabled();
+  expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:source.document_id,version:1});
+  expect(bridge.call.mock.calls.every(([op])=>op==="document_version"||op==="document_get")).toBe(true);
 });

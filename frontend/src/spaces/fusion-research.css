@@ -335,3 +335,17 @@
   padding:10px 0; border:0; border-top:1px solid var(--research-line); border-radius:0; background:transparent;
 }
 .research-original-view > header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+
+/* Let the research question take the space until a source is opened. */
+.stitch-research-space .research-question-summary[hidden] { display:none; }
+.stitch-research-space .research-topic-header h2 { font-size: 21px; }
+html[data-aaos-theme] .stitch-research-space .research-pane-nav button {
+  border:0; border-radius:0; border-bottom:2px solid transparent;
+  background:transparent; box-shadow:none; color:var(--research-muted);
+}
+html[data-aaos-theme] .stitch-research-space .research-pane-nav button[aria-pressed="true"] {
+  border-bottom-color:var(--research-accent); color:var(--research-text); font-weight:650;
+}
+html[data-aaos-theme] .stitch-research-space .research-pane-nav button:hover { background:var(--research-active); }
+.stitch-research-space .research-first-steps:not([open]) { border:0; padding:0; background:transparent; }
+.stitch-research-space .research-first-steps summary { list-style-position:inside; }

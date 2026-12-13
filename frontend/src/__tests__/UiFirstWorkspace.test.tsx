@@ -50,7 +50,15 @@ describe("UI-first real object entry",()=>{
     fireEvent.click(screen.getByRole("button",{name:"打开学习空间"}));expect(navigate).toHaveBeenLastCalledWith("learning");
     fireEvent.click(screen.getByRole("button",{name:"查找文档"}));
     expect(screen.getByRole("searchbox")).toHaveFocus();
-    expect(screen.getByText("搜索本地文档",{selector:"summary"}).parentElement).toHaveAttribute("open");
+    const search = screen.getByRole("button",{name:"查找文档"});
+    expect(search).toHaveAttribute("aria-expanded","true");
+    expect(document.getElementById(search.getAttribute("aria-controls")!)).toContainElement(screen.getByRole("searchbox"));
+    fireEvent.change(screen.getByRole("searchbox"),{target:{value:"继续查找"}});
+    fireEvent.click(search);
+    expect(search).toHaveAttribute("aria-expanded","false");
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    fireEvent.click(search);
+    expect(screen.getByRole("searchbox")).toHaveValue("继续查找");
     expect(screen.queryByText("与小栖继续会话",{selector:"summary"})).toBeNull();
     expect(bridge.call.mock.calls.some(([operation])=>operation==="conversation_history")).toBe(false);
     expect(bridge.call.mock.calls.map(([operation])=>operation)).toEqual(["documents_list","learning_items"]);
@@ -64,7 +72,7 @@ describe("UI-first real object entry",()=>{
     });
     const open=vi.fn();render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onOpenDocument={open}/>);
     if(failed)await screen.findByRole("alert");else await screen.findByRole("heading",{name:"从第一份资料开始"});
-    fireEvent.click(screen.getByText("搜索本地文档",{selector:"summary"}));
+    fireEvent.click(screen.getByRole("button",{name:"查找文档"}));
     fireEvent.change(screen.getByRole("searchbox"),{target:{value:"随后保存"}});
     fireEvent.click(screen.getByRole("button",{name:"搜索文档"}));
     fireEvent.click(await screen.findByRole("button",{name:"随后保存的笔记 · 第 1 版"}));

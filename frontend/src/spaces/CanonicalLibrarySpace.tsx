@@ -1037,14 +1037,14 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
     {knowledgeLedger?.panel}
     {feedback}
     <div className="stitch-library-browser">
-      <aside className="stitch-library-facets" aria-label="内容与视图"><h3>快速视图</h3>
+      <aside className="stitch-library-facets" aria-label="内容与视图"><h3 className="sr-only">快速视图</h3>
         <div className="stitch-library-quick-views" role="group" aria-label="内容筛选">
           <button type="button" aria-pressed={contentFilter==="all"} onClick={()=>setContentFilter("all")}>全部内容</button>
           <button type="button" aria-pressed={contentFilter==="original"} onClick={()=>setContentFilter("original")}>未关联原件</button>
           <button type="button" aria-pressed={contentFilter==="linked"} onClick={()=>setContentFilter("linked")}>关联原件</button>
           <button type="button" aria-pressed={contentFilter==="collection"} onClick={()=>setContentFilter("collection")}>集合文档</button>
         </div>
-        {showTags ? <details open className="stitch-library-tags"><summary>保存版标签</summary>{tagControls}</details> : null}
+        {showTags ? <details open={Boolean(selectedTag || documents.some(item => item.tags?.length))} className="stitch-library-tags"><summary>保存版标签{selectedTag ? " · " + selectedTag : ""}</summary>{tagControls}</details> : null}
         <details className="stitch-library-guide"><summary>集合与视图</summary><p>从集合文档进入保存版表格、列表、看板、日历和画廊；筛选覆盖已加载文档，可继续分页。</p><button type="button" onClick={()=>setContentFilter("collection")}>查看集合文档</button><button type="button" onClick={()=>onOpenCapability?.("CAP-0020")} disabled={!onOpenCapability}>查看集合能力详情</button></details>
       </aside>
       <section className="stitch-library-results" aria-label="已保存内容列表"><header>

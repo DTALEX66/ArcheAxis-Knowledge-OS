@@ -1,3 +1,4 @@
+import { sheetAddress } from "../presentation/sheetAddress";
 import { useLayoutEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { verifiedJobOutput } from "../presentation/jobContentExecution";
@@ -70,6 +71,7 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
    const checksum=await utf8Sha256(quote);
    let position:Record<string,unknown>={type:kind,job_id:jobId,attempt:state.attempt,kind:node.kind,path:node.path};
    let path=Array.isArray(node.path)?node.path.join(" / "):node.path;
+   if(isOds)path=sheetAddress(node.path)+"（"+node.path+"）";
    if(isSubtitle){
     const cueIndex=entries.indexOf(node);
     const start=node.offset_ms,duration=node.duration_ms,end=start+duration;
