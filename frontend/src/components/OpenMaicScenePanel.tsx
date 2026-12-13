@@ -262,6 +262,11 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
   const [positionReady, setPositionReady] = useState(false), [answersDirty, setAnswersDirty] = useState(false);
   const [companionOpen, setCompanionOpen] = useState(false);
   const companionId = useId();
+  const [review, setReview] = useState<{goal: string} | null>(null);
+  const companionPane = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (review) companionPane.current?.focus();
+  }, [review]);
   const companionTrigger = useRef<HTMLButtonElement>(null);
   const historicalId = useId();
   const [historicalSource, setHistoricalSource] = useState<DocumentDto | null>(null);
@@ -280,7 +285,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
   useEffect(() => {
     epoch.current++; position.current = null; setScene(null); setStep(0); setBusy(false); lock.current = false;
     resetVideo();
-    setMaterial(null); setHistoricalSource(null); companionChanged(false); setCompanionOpen(false);
+    setMaterial(null); setReview(null); setHistoricalSource(null); companionChanged(false); setCompanionOpen(false);
     setPreparation(null);
     setSliderProgress(null); setSavedSliderProgress(null);
     setDirty(false); setPositionReady(false); setAnswersDirty(false); dirtyQuestions.current.clear(); setMessage(""); setError(""); setRows([]); setRemaining([]); setCursor(null); seen.current.clear(); knownIds.current.clear();
@@ -352,7 +357,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
       }
       if (dirtyQuestions.current.size) throw new Error("原场景出现未保存作答，保留原场景；先保存或核对作答。");
       if (companionLock.current) throw new Error("请先保存或核对伴学草稿。");
-      setMaterial(null); setHistoricalSource(null); setPreparation(null); setCompanionOpen(false);
+      setMaterial(null); setReview(null); setHistoricalSource(null); setPreparation(null); setCompanionOpen(false);
       setScene(read); position.current = savedPosition; setStep(savedStep); setDirty(false); setPositionReady(knownPosition);
       resetVideo();
       setSliderProgress(savedSlider); setSavedSliderProgress(savedSlider);
@@ -408,7 +413,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
     setStep(next); resetVideo();
     if (positionReady) setDirty(true);
   }
-  async function openMaterial(target: "reader" | "companion") {
+  async function openMaterial(target: "reader" | "companion", goal?: string) {
     if (!scene) return;
     const pin = scene.source;
     await act(async current => {
@@ -417,7 +422,13 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
       if (selected.document_id !== pin.document_id || selected.version !== pin.version || selected.content_sha256 !== pin.content_sha256)
         throw new Error("场景所绑定的材料版本无法核对。");
       if (target === "reader") setHistoricalSource(selected);
-      else setMaterial(selected);
+      else {
+        setMaterial(selected);
+        if (goal) {
+          setReview({goal});
+          setCompanionOpen(true);
+        }
+      }
     });
   }
   async function prepareMilestone(id: string) {
@@ -516,8 +527,9 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
             {whiteboard.map(drawing => <WhiteboardItem key={drawing.id} drawing={drawing} />)}
           </div>
         </section>}
-        {scene.questions.length ? <fieldset disabled={busy}><legend>课件作答</legend>{scene.questions.map(q => <Question key={`${scene.document.document_id}:${scene.document.version}:${q.id}`} question={q}
+        {scene.questions.length ? <fieldset disabled={busy}><legend>课件作答</legend>{scene.questions.map((q, index) => <Question key={`${scene.document.document_id}:${scene.document.version}:${q.id}`} question={q}
           group={`${scene.document.document_id}:${q.id}`} stored={{ document: scene.document }} order={scene.order}
+          onReview={previewScope ? () => void openMaterial("companion", `复习第 ${index + 1} 题：${q.question}`) : undefined}
           onDirtyChange={value => { const key = `${scene.document.document_id}:${scene.document.version}:${q.id}`;
             if (value) dirtyQuestions.current.add(key); else dirtyQuestions.current.delete(key); setAnswersDirty(dirtyQuestions.current.size > 0); }} />)}</fieldset> : null}
         {scene.steps.length ? <section className="fusion-scene-transcript" aria-label="逐步讲解"><h6>讲师讲解</h6>
@@ -535,7 +547,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
         {dirty && !position.current?.unresolved ? <button type="button" disabled={busy} onClick={() => { setDirty(false); setMessage("本地阅读位置未保存；原保存位置未改变。"); }}>不保存本地阅读位置</button> : null}
       </>}
     </article> : <p className="fusion-stage-empty">选择已保存的场景，阅读讲解或开始作答。</p>}
-    {scene && <aside id={companionId} hidden={!companionOpen} className="fusion-scene-companion" aria-label="伴学助手"
+    {scene && <aside ref={companionPane} tabIndex={-1} id={companionId} hidden={!companionOpen} className="fusion-scene-companion" aria-label="伴学助手"
       onKeyDown={event => {
         if (event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
         event.stopPropagation();
@@ -543,9 +555,10 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
         setCompanionOpen(false);
         companionTrigger.current?.focus();
       }}><h4>伴学助手</h4>
-      <p>{material?.title || "本场材料"} · 第 {scene.source.version} 版</p>
-      {material ? <DeepTutorLearningPanel key={material.document_id + ":" + material.content_sha256} document={material} onDirtyChange={companionChanged} />
-        : <button type="button" disabled={busy} onClick={() => void openMaterial("companion")}>打开固定材料与练习</button>}
+      {material ? <DeepTutorLearningPanel key={material.document_id + ":" + material.content_sha256} document={material}
+          historicalMaterial={scene.sourceStatus === "historical"} reviewGoal={review?.goal} onDirtyChange={companionChanged} />
+        : <><p>本场材料 · 第 {scene.source.version} 版</p>
+          <button type="button" disabled={busy} onClick={() => void openMaterial("companion")}>打开固定材料与练习</button></>}
     </aside>}
     </div>
     {busy ? <p role="status">正在读取或保存…</p> : null}

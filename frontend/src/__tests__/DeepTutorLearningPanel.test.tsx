@@ -529,3 +529,38 @@ describe("new bounded teaching journey with JSON transport",()=>{
     expect(events.filter(op=>op==="document_create")).toHaveLength(1);
   });
 });
+
+it("merges an explicitly selected classroom prompt into the existing draft and reopens the same material journal",async()=>{
+  const saved=await journal();
+  saved.value.purpose="辨别潮差和水深";
+  await saved.save();
+  const reviewGoal="复习第 1 题：如何计算潮差？";
+  events=[];
+  const first=render(<DeepTutorLearningPanel document={material} reviewGoal={reviewGoal}/>);
+  const add=await screen.findByRole("button",{name:"加入本次学习目标"});
+  const goal=screen.getByLabelText("本次学习目标");
+  expect(goal).toHaveValue("辨别潮差和水深");
+  fireEvent.change(goal,{target:{value:"先查潮位表"}});
+  fireEvent.click(add);
+  const merged="先查潮位表\n"+reviewGoal;
+  expect(goal).toHaveFocus();
+  expect(goal).toHaveValue(merged);
+  expect(events).toEqual(["document_get"]);
+  fireEvent.click(screen.getByRole("button",{name:"保存学习草稿"}));
+  expect(await screen.findByText(/已保存并读回本次学习记录/)).toBeVisible();
+  first.unmount();
+  render(<DeepTutorLearningPanel document={material}/>);
+  await waitFor(()=>expect(screen.getByLabelText("本次学习目标")).toHaveValue(merged));
+  expect(events).toEqual(["document_get","document_draft","document_get","document_get"]);
+});
+
+it("leaves long personal goals intact instead of truncating a classroom prompt",async()=>{
+  const goal="潮".repeat(3999);
+  const saved=await journal();
+  saved.value.purpose=goal;
+  await saved.save();
+  render(<DeepTutorLearningPanel document={material} reviewGoal="复习第 1 题：如何计算潮差？"/>);
+  expect(await screen.findByText(/合并后超过 4000 字/)).toBeVisible();
+  expect(screen.queryByRole("button",{name:"加入本次学习目标"})).toBeNull();
+  expect(screen.getByLabelText("本次学习目标")).toHaveValue(goal);
+});

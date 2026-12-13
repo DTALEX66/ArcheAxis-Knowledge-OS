@@ -51,7 +51,7 @@ const materialLabels: Record<MaterialStatus, string> = {
   current: "课件绑定的版本仍是当前版本。", historical: "课件绑定的是历史版本，记录不会转移到新版本。",
   unavailable: "课件当前版本暂无法核对；记录仍绑定原版本。",
 };
-export function Question({ question, group, stored, order, onDirtyChange }: { question: ImportedQuestion; group: string; stored?: Pick<StoredCourseImport, "document">; order?: number; onDirtyChange?: (dirty: boolean) => void }) {
+export function Question({ question, group, stored, order, onDirtyChange, onReview }: { onReview?: () => void; question: ImportedQuestion; group: string; stored?: Pick<StoredCourseImport, "document">; order?: number; onDirtyChange?: (dirty: boolean) => void }) {
   const working = useOptionalCoreWorkingState();
   const [selected, setSelected] = useState<string[]>([]), [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<string>();
@@ -217,6 +217,7 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     if (phase === "saved" || phase === "cancelled") { attempt.current = undefined; setPhase("idle"); setSaveMessage(""); }
   }
   const inputLocked = busy || Boolean(draftRetry) || staleResume || phase === "submitting" || phase === "cancelling";
+  const submitted = phase === "saved" || history?.some(row => row.state === "submitted" && row.answer !== null && courseAnswerValues(row.answer, question));
   return <fieldset className="course-question"><legend>{question.question}</legend>
     {question.type === "short_answer" ? <label>你的回答<textarea disabled={inputLocked} value={answer} onChange={event => { setAnswer(event.target.value); changed(); }} /></label>
       : question.options?.map(option => <label key={option.value} className="imported-course-option"><input
@@ -257,6 +258,7 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
               : "；此记录格式无法由本课程读取，原记录仍保留。" : null}</li>;
         })}</ul>}
         {cursor ? <button type="button" disabled={busy} onClick={() => void loadHistory(true)}>读取更多作答</button> : null}</div> : null}
+      {submitted && onReview && <button type="button" disabled={busy || !canChooseHistory} onClick={onReview}>用学伴复习这道题</button>}
     </div> : null}
   </fieldset>;
 }

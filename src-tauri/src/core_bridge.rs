@@ -3,6 +3,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::io::Read;
 
+// The integration test also includes this bridge by path.
+#[path = "core_bridge/providers.rs"]
+mod providers;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
@@ -794,42 +798,7 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
         | LearningDeeptutorQuestionTurnStatus
         | LearningDeeptutorQuestionTurnCancel
         | LearningDeeptutorQuestionAccept
-        | LearningDeeptutorTeachingFeedback => {
-            // Only fixed, human-session Core routes are exposed. The selected
-            // body contains provider data and must not become a generic URL,
-            // job payload, or transport log.
-            if p.as_object().is_none_or(|fields| fields.len() != 1)
-                || !p.get("body").is_some_and(Value::is_object)
-            {
-                return Err("CORE_COMMAND_PROVIDER_PAYLOAD_INVALID".into());
-            }
-            let path = match request.operation {
-                CourseOpenmaicSceneCreate => "/api/v1/courses/openmaic/scenes",
-                CourseOpenmaicOutlineGenerate => "/api/v1/courses/openmaic/outlines/generate",
-                CourseOpenmaicInteractiveOutlineGenerate => {
-                    "/api/v1/courses/openmaic/outlines/generate-interactive"
-                }
-                CourseOpenmaicSceneGenerate => "/api/v1/courses/openmaic/scenes/generate",
-                CourseOpenmaicPackageProjection => "/api/v1/courses/openmaic/package-projection",
-                CourseOpenmaicPptxVisualImport => "/api/v1/courses/openmaic/pptx-visual-import",
-                LearningDeeptutorPracticeImport => "/api/v1/learning/deeptutor/practice-import",
-                LearningDeeptutorPracticeGrade => "/api/v1/learning/deeptutor/practice-grade",
-                LearningDeeptutorQuestionView => "/api/v1/learning/deeptutor/question-view",
-                LearningDeeptutorQuestionTurn => "/api/v1/learning/deeptutor/question-turn",
-                LearningDeeptutorQuestionTurnStatus => {
-                    "/api/v1/learning/deeptutor/question-turn/status"
-                }
-                LearningDeeptutorQuestionTurnCancel => {
-                    "/api/v1/learning/deeptutor/question-turn/cancel"
-                }
-                LearningDeeptutorQuestionAccept => {
-                    "/api/v1/learning/deeptutor/question-candidates/accept"
-                }
-                LearningDeeptutorTeachingFeedback => "/api/v1/learning/deeptutor/teaching-feedback",
-                _ => unreachable!(),
-            };
-            ("POST", path.into(), Some(body()?))
-        }
+        | LearningDeeptutorTeachingFeedback => providers::route(request)?,
         LearningItems => ("GET", "/api/v1/learning/items".into(), None),
         LearningState => (
             "GET",
@@ -1901,6 +1870,9 @@ fn reject_link(path: &std::path::Path) -> Result<(), String> {
 /// A client timeout shorter than the operation's own bound aborts the transport while the Core is
 /// still working, so the durable result arrives after the UI has already reported failure.
 fn transport_timeout(operation: &Operation) -> std::time::Duration {
+    if let Some(provider) = providers::endpoint(operation) {
+        return provider.timeout;
+    }
     std::time::Duration::from_secs(match operation {
         // The owned worker permits 120 seconds plus 20 seconds for bounded
         // transport cleanup; keep a finite margin for durable readback.
@@ -1917,55 +1889,16 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
         // The Core caps a job deadline at 300 seconds and the reader polls for 310; real media
         // jobs run past both, so the transport must outlive them.
         Operation::JobExecute => 320,
-        Operation::LearningDeeptutorPracticeImport => 95,
-        Operation::LearningDeeptutorPracticeGrade => 95,
-        // Capture, local-model response and replay are separately bounded by
-        // the Core at 60 + 120 + 60 seconds; allow finite persistence margin.
-        Operation::LearningDeeptutorQuestionTurn => 300,
-        Operation::LearningDeeptutorTeachingFeedback => 95,
-        Operation::CourseOpenmaicPptxVisualImport => 110,
-        Operation::CourseOpenmaicOutlineGenerate
-        | Operation::CourseOpenmaicInteractiveOutlineGenerate => 210,
-        // The slide chain can use six 30 s donor stages and two 120 s model stages.
-        Operation::CourseOpenmaicSceneGenerate => 450,
-        Operation::CourseFromKnowledge
-        | Operation::CourseRender
-        | Operation::CourseOpenmaicSceneCreate => 60,
+        Operation::CourseFromKnowledge | Operation::CourseRender => 60,
         _ => 30,
     })
 }
 
 fn request_byte_limit(operation: &Operation) -> usize {
-    if matches!(
-        operation,
-        Operation::CourseOpenmaicSceneCreate
-            | Operation::CourseOpenmaicOutlineGenerate
-            | Operation::CourseOpenmaicInteractiveOutlineGenerate
-            | Operation::CourseOpenmaicSceneGenerate
-    ) {
-        262_144
-    } else if matches!(operation, Operation::CourseOpenmaicPptxVisualImport) {
-        1_024
-    } else if matches!(operation, Operation::LearningDeeptutorPracticeGrade) {
-        // The Core grading route accepts one bounded answer submission; this is the
-        // route's own 32,768-byte body limit, not the larger import envelope.
-        32_768
+    if let Some(provider) = providers::endpoint(operation) {
+        provider.request_bytes
     } else if matches!(operation, Operation::LearningProviderAnswerDraftWrite) {
         24_576
-    } else if matches!(operation, Operation::LearningDeeptutorTeachingFeedback) {
-        // Match the Core and donor worker's 128 KiB request envelope.
-        131_072
-    } else if matches!(
-        operation,
-        Operation::LearningDeeptutorPracticeImport
-            | Operation::LearningDeeptutorQuestionView
-            | Operation::LearningDeeptutorQuestionTurn
-            | Operation::LearningDeeptutorQuestionTurnStatus
-            | Operation::LearningDeeptutorQuestionTurnCancel
-            | Operation::CourseOpenmaicPackageProjection
-            | Operation::LearningDeeptutorQuestionAccept
-    ) {
-        65_536
     } else if matches!(
         operation,
         Operation::ProjectHandoffPreview | Operation::ProjectHandoffSnapshot
@@ -2052,23 +1985,7 @@ pub fn execute(port: u16, token: &str, request: Request) -> Result<Reply, String
     if bytes.len() > response_limit {
         return Err("CORE_RESPONSE_TOO_LARGE".into());
     }
-    let private_provider_response = matches!(
-        request.operation,
-        Operation::CourseOpenmaicSceneCreate
-            | Operation::CourseOpenmaicOutlineGenerate
-            | Operation::CourseOpenmaicInteractiveOutlineGenerate
-            | Operation::CourseOpenmaicSceneGenerate
-            | Operation::CourseOpenmaicPptxVisualImport
-            | Operation::LearningDeeptutorPracticeImport
-            | Operation::LearningDeeptutorPracticeGrade
-            | Operation::LearningDeeptutorQuestionView
-            | Operation::LearningDeeptutorQuestionTurn
-            | Operation::LearningDeeptutorQuestionTurnStatus
-            | Operation::LearningDeeptutorQuestionTurnCancel
-            | Operation::CourseOpenmaicPackageProjection
-            | Operation::LearningDeeptutorQuestionAccept
-            | Operation::LearningDeeptutorTeachingFeedback
-    );
+    let private_provider_response = providers::endpoint(&request.operation).is_some();
     let body = if bytes.is_empty() && !private_provider_response {
         Value::Null
     } else if private_provider_response {

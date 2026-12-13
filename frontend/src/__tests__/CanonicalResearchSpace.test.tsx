@@ -350,9 +350,10 @@ it("reopens the pinned ODS cell across equal values and refuses a changed projec
  expect(saved).toMatchObject({anchor_id:"anchor_ods",quote,quote_sha256:await hash(quote),anchor_position_sha256:await hash(position)});
  expect(JSON.parse(position)).toMatchObject({type:"format_location",kind:"odf_table_cell",path:"西区/r1c1",job_id:jobId,attempt:1});
  fireEvent.click(screen.getByRole("button",{name:"重新核验引文定位"}));
- const reopen=await screen.findByRole("button",{name:"打开原件单元格 西区/r1c1"});
+ const reopen=await screen.findByRole("button",{name:"打开原件单元格 西区 · A1"});
  fireEvent.click(reopen);
  const cell=await screen.findByLabelText("原件单元格");
+ expect(within(cell).getByRole("heading",{name:"西区 · A1"})).toBeVisible();
  expect(cell).toHaveTextContent("西区/r1c1");
  expect(cell).toHaveTextContent(quote);
  locations[1].value="篡改";

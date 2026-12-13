@@ -11,6 +11,7 @@ MEDIA = "application/vnd.oasis.opendocument.spreadsheet"
 TITLE = "矿物观察记录"
 NAME = "矿物观测.ods"
 ADDRESS = "西区/r1c1"
+DISPLAY_ADDRESS = "西区 · A1"
 VALUE = "石英🌎"
 
 
@@ -52,6 +53,7 @@ def _save(j, source_id):
     _type(j, "引用位置序号", "2")
     j.click("预览所选引用")
     j.text("所选引用预览", ADDRESS)
+    j.text("所选引用预览", DISPLAY_ADDRESS)
     j.text("所选引用预览", VALUE)
     j.ui.reveal_selector(j.scope("所选引用预览") + "/pre")
     j.screenshot("installed-ods-preview.png")
@@ -116,9 +118,10 @@ def run(j, stage):
     j.text("已保存版本的引文快照", VALUE)
     j.click("重新核验引文定位", j.scope("已保存版本的引文快照"))
     j.text("已保存版本的引文快照", "引文定位仍有效")
-    j.click("打开原件单元格 " + ADDRESS, j.scope("已保存版本的引文快照"))
+    j.click("打开原件单元格 " + DISPLAY_ADDRESS, j.scope("已保存版本的引文快照"))
     j.text("已读取并核对指纹的原件", NAME)
     j.text("原件单元格", ADDRESS)
+    j.text("原件单元格", DISPLAY_ADDRESS)
     j.text("原件单元格", VALUE)
     j.ui.reveal_selector(j.scope("原件单元格") + "/pre")
     j.screenshot(f"installed-ods-{stage}.png")
