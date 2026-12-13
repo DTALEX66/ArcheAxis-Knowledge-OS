@@ -41,6 +41,13 @@ export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenP
   const currentSource=(epoch:number)=>mounted.current&&sourceEpoch.current===epoch;
   const currentDocument=(epoch:number)=>mounted.current&&documentEpoch.current===epoch;
   const teachingTrail=useCallback((levels:readonly ObjectTrailLevel[])=>{if(tabRef.current==="teaching")onTrail?.(levels);},[onTrail]);
+  const folderSection = useRef<HTMLDetailsElement>(null);
+  function showFolder() {
+    const panel = folderSection.current;
+    if (!panel) return;
+    panel.open = true;
+    panel.querySelector("summary")?.focus();
+  }
   async function refreshSources() {
     const epoch=++sourceListEpoch.current;setSourceListError(null);
     try{const value=await coreCommand<SourcesListDto>("sources_list");
@@ -107,9 +114,10 @@ export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenP
     {/* Keep sessions mounted across tabs; theme updates never key or recreate an editor. */}
     <section hidden={tab!=="originals"} aria-label="原件与转换" id="exchange-original">
       <section className="exchange-card"><h3>导入自己的资料</h3>
-        <details className="exchange-first-steps"><summary>第一次导入：从一份文档开始</summary><ol><li>在“导入原件”选择一份本地文件，等待保存结果。</li><li>点击“打开刚导入的原件”，或从下方“原件目录”选择它，先核对文件。</li><li>点击“阅读此原件与整理知识候选”进入阅读页；需要识别时，再从该来源的整理工具执行转换，也可直接建立草稿写笔记。</li></ol><p>原件是原始文件；识别结果是从中提取的内容。原件保存、识别是否完整、知识是否接纳，分别确认。</p></details>
-        <SingleOriginalImport onImported={()=>void refreshSources()} onOpenSource={id=>void openSource(id)}/>
-        <details className="exchange-folder-import" open={requestedBatch?true:undefined}><summary>批量导入文件夹</summary><p>每个文件分别显示结果；结果不明时先检查原任务。导入 Markdown 或 JSON Canvas 后，点该行“映射此原件中的链接”，进入阅读页处理本批链接与附件；历史批次也可继续。</p><FolderIngest onOpenSource={(id,job)=>void openSource(id,job)} onSelectRelations={onSelectRelations} requestedBatch={requestedBatch}/></details>
+        <details className="exchange-first-steps"><summary>第一次导入：从一份文档开始</summary><ol><li>在“导入原件”选择一份本地文件，等待保存结果。</li><li>点“直接阅读”查看正文，或点“打开刚导入的原件”核对详情。</li><li>需要识别时，在阅读页执行转换，也可以先写笔记。</li></ol><p>原件是原始文件；识别结果是从中提取的内容。原件保存、识别是否完整、知识是否接纳，分别确认。</p></details>
+        <SingleOriginalImport onImported={()=>void refreshSources()} onOpenSource={id=>void openSource(id)}
+          sources={sourcesLoaded ? sources : undefined} onReadSource={onReadSource} onShowFolder={showFolder}/>
+        <details ref={folderSection} className="exchange-folder-import" open={requestedBatch?true:undefined}><summary>批量导入文件夹</summary><p>每个文件分别显示结果；结果不明时先检查原任务。点“开始处理本批文件”完成转换。再从 Markdown 或 JSON Canvas 所在行点“映射此原件中的链接”，在阅读页选择本批笔记和附件。</p><FolderIngest onOpenSource={(id,job)=>void openSource(id,job)} onSelectRelations={onSelectRelations} requestedBatch={requestedBatch}/></details>
       </section>
       <div className="exchange-columns"><section className="exchange-card"><h3>原件目录</h3><button onClick={()=>void refreshSources()}>刷新原件目录</button>{sourceListError?<><p role="alert">目录读取失败：{sourceListError.message}。保留旧目录，不表示空库。</p><RawReceiptButton label="原件目录读取错误详情" payload={{error:sourceListError.detail}}/></>:null}{!sourcesLoaded&&!sourceListError?<p role="status">正在读取原件目录…</p>:null}
         <label>筛选已读原件<input value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)}/></label><ul className="exchange-object-list">{sources.filter(s=>`${s.original_name} ${s.source_id}`.includes(sourceFilter)).map(s=><li key={s.source_id}><button aria-pressed={original?.source.source_id===s.source_id} onClick={()=>void openSource(s.source_id)}>{s.original_name}</button></li>)}</ul>

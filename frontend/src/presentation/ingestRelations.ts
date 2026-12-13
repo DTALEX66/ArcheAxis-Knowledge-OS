@@ -7,6 +7,9 @@ export type RelationAttempt = {selection:FolderMemberSelection; body:IngestRelat
 export type RelationRead = <T>(operation:CoreOperation,payload:Record<string,unknown>)=>Promise<T>;
 export const markdownMember=(member:IngestBatchMemberDto)=>/\.(md|markdown)$/i.test(member.relative_path);
 
+export const conversionIncomplete = (member: IngestBatchMemberDto) =>
+ Boolean(member.job_id && member.job_state !== "succeeded");
+
 export const relationSourcePath=(path:string)=>/\.(md|markdown|canvas)$/i.test(path);
 
 export function selectedFragments(receipt:IngestRelationsDto|null,choices:Record<number,string>,targets:IngestRelationsApplyInput["targets"],snapshots:Record<number,DocumentDto>):IngestRelationFragmentBinding[] {
@@ -49,10 +52,10 @@ export function freezeRelations(selection:FolderMemberSelection,batch:IngestBatc
  if(targets.length>200||new Set(targets.map(t=>t.ordinal)).size!==targets.length)throw new Error("目标数量或身份重复");
  for(const t of targets){const m=batch.members.find(m=>m.ordinal===t.ordinal);
   if(!m||!t.source_id||m.source_id!==t.source_id||m.source_revision!==t.source_revision||m.disposition!=="pending")throw new Error("目标不是本批次的已导入原件");
-  if(markdownMember(m)&&(!t.document||(m.job_id&&m.job_state!=="succeeded")))throw new Error("笔记目标须显式选择固定文档，已有转换须成功");
+  if(markdownMember(m)&&(!t.document||conversionIncomplete(m)))throw new Error("笔记目标须显式选择固定文档，已有转换须成功");
  }
  const member=batch.members.find(m=>m.ordinal===selection.ordinal);
- if(!member||member.source_id!==selection.source_id||member.source_revision!==selection.source_revision||(member.job_id&&member.job_state!=="succeeded"))throw new Error("原始成员身份或转换状态未确认");
+ if(!member||member.source_id!==selection.source_id||member.source_revision!==selection.source_revision||conversionIncomplete(member))throw new Error("原始成员身份或转换状态未确认");
  return structuredClone({selection,before:document,body:{workspace_id:selection.workspace_id,restore_epoch:selection.restore_epoch,source_id:selection.source_id,source_revision:selection.source_revision,document_id:document.document_id,expected_version:document.version,content_sha256:document.content_sha256,targets,...(fragments.length?{fragment_bindings:fragments}:{})}});
 }
 export function verifyRelationReceipt(attempt:RelationAttempt,receipt:IngestRelationsDto,readback:DocumentDto) {

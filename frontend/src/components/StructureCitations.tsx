@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { verifiedJobOutput } from "../presentation/jobContentExecution";
 import { timeLabel } from "../presentation/subtitleLocation";
@@ -45,7 +45,8 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
  const isSubtitle=kind==="subtitle_time";
  const isOds=kind==="format_location"&&!!onQuote;
  const needsPreview=isSubtitle||isOds;
- useEffect(()=>{epoch.current++;flight.current=null;savedBindings.current.clear();setBusy(false);setMessage("");setOrdinal("1");setPreview(null);return()=>{epoch.current++;};},[sourceId,revision,jobId,kind]);
+ // Bind the mounted identity before the first click. A passive reset can discard its in-flight preview.
+ useLayoutEffect(()=>{epoch.current++;flight.current=null;savedBindings.current.clear();setBusy(false);setMessage("");setOrdinal("1");setPreview(null);return()=>{epoch.current++;};},[sourceId,revision,jobId,kind]);
  async function cite(previewOnly=false){
   if(flight.current!==null||needsPreview&&!previewOnly&&(!preview||savedBindings.current.has(preview.binding)))return;
   const current=epoch.current;flight.current=current;setBusy(true);

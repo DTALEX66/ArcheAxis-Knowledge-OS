@@ -8,7 +8,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "rea
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, DocumentsListDto } from "../api/generated/core-contract";
 import { COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
-import { referenceFeedback, slideText, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
+import { localChoiceScore, referenceFeedback, slideText, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
 import { cancelCourseAttempt, courseActivity, courseAnswerValues, freezeCourseAnswer, newCourseAttempt, readCourseHistory,
   resumeCourseAttempt, startCourseAttempt, submitCourseAttempt, type CourseAttempt, type CourseHistoryRow, type MaterialStatus } from "../presentation/importedCourseAttempts";
 import { courseNarrations, ImportedCoursePosition, prepareCourseImport, preserveCourseOriginal, reopenCourseImport, saveCourseArchive, saveCourseImport, saveCoursePptx,
@@ -42,6 +42,11 @@ function courseFailureMessage(failure: string, pendingSave: boolean) {
 const feedbackLabels = { invalid_response: "请选择有效选项后核对。", no_reference: "此题未提供可用参考答案，请自行复核。",
   review_required: "短答需要自行复核，不自动判对。", matches_reference: "与课件参考答案一致；不代表掌握，也未记录复习成绩。",
   differs_from_reference: "与课件参考答案不同；请复核原件和解析。" };
+function localResult(question: ImportedQuestion, values: string[]) {
+  const score = localChoiceScore(question, values);
+  return score ? `OpenMAIC 本地评分 ${score.earned} / ${score.possible} · ${score.correct ? "与课件参考答案一致" : "与课件参考答案不同"}`
+    : feedbackLabels[referenceFeedback(question, values)];
+}
 const materialLabels: Record<MaterialStatus, string> = {
   current: "课件绑定的版本仍是当前版本。", historical: "课件绑定的是历史版本，记录不会转移到新版本。",
   unavailable: "课件当前版本暂无法核对；记录仍绑定原版本。",
@@ -173,7 +178,9 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
       const status = await submitCourseAttempt(attempt.current, current);
       if (status) {
         clearHistoryPage();
-        setPhase("saved"); setSaveMessage(`本次作答已保存并读回核对；课件参考对照未核验，未建立独立掌握。${materialLabels[status]}`);
+        const saved = attempt.current.submission && courseAnswerValues(attempt.current.submission.answer, question);
+        setPhase("saved");
+        setSaveMessage(`本次作答已保存并读回核对。${saved ? localResult(question, saved).replace(/。$/, "") + "。" : ""}未建立独立掌握。${materialLabels[status]}`);
       }
     });
   }
@@ -202,7 +209,7 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
       if (next) seenCursors.current.add(next);
       setHistory(previous => more ? [...(previous ?? []), ...page.rows] : page.rows);
       setCursor(page.nextCursor);
-      setSaveMessage(`已读取 Core 中此课件版本的作答记录；课件来源与参考答案仍未核验。${materialLabels[page.materialStatus]}`);
+      setSaveMessage(`已读回本版作答，参考答案待核验。${materialLabels[page.materialStatus]}`);
     });
   }
   function changed() {
@@ -210,7 +217,7 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     if (phase === "saved" || phase === "cancelled") { attempt.current = undefined; setPhase("idle"); setSaveMessage(""); }
   }
   const inputLocked = busy || Boolean(draftRetry) || staleResume || phase === "submitting" || phase === "cancelling";
-  return <fieldset><legend>{question.question}</legend>
+  return <fieldset className="course-question"><legend>{question.question}</legend>
     {question.type === "short_answer" ? <label>你的回答<textarea disabled={inputLocked} value={answer} onChange={event => { setAnswer(event.target.value); changed(); }} /></label>
       : question.options?.map(option => <label key={option.value} className="imported-course-option"><input
         type={question.type === "single" ? "radio" : "checkbox"} name={group} checked={selected.includes(option.value)} disabled={inputLocked}
@@ -220,6 +227,7 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
     {feedback ? <div role="status"><p>{feedback}</p>{question.hasAnswer !== false && question.answer?.length ? <p>课件参考答案：{question.answer.map(v => question.options?.find(o => o.value === v)?.label ?? v).join("；")}</p> : null}
       {question.analysis ? <p>课件解析：{question.analysis}</p> : null}</div> : null}
     {stored && order !== undefined ? <div className="imported-course-attempts">
+      <div className="course-answer-actions">
       {phase === "idle" || phase === "saved" || phase === "cancelled" || phase === "starting" ? <button type="button" disabled={busy} onClick={() => void begin()}>
         {phase === "starting" ? "重试开始记录" : phase === "idle" && !history?.some(row => row.state === "pending") ? "开始记录本次作答" : "开始新一次作答"}</button> : null}
       {phase === "pending" || phase === "submitting" || phase === "cancelling" ? <>
@@ -231,8 +239,9 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
       </> : null}
       {staleResume ? <p>原尝试的恢复代次已变化或暂时无法确认。请读取历史核对。</p> : null}
       <button type="button" disabled={busy} onClick={() => void loadHistory()}>读取已保存作答</button>
+      </div>
       {saveMessage ? <p role="status">{saveMessage}</p> : null}{saveError ? <p role="alert">{saveError}</p> : null}
-      {history ? <div><p>以下记录按尝试编号分页，课件参考对照不是供体评分或独立掌握。</p>
+      {history ? <div className="course-attempt-history"><p>选择题按原课件在本机计分，未计入复习或掌握。</p>
         {!history.length ? <p>此版本暂无记录。</p> : <ul>{history.map(row => {
           const values = row.answer === null ? null : courseAnswerValues(row.answer, question);
           const active = phase === "pending" && attempt.current?.attemptId === row.attemptId;
@@ -244,7 +253,7 @@ export function Question({ question, group, stored, order, onDirtyChange }: { qu
                 {active ? "正在继续此尝试" : "继续此尝试"}</button> : <p>{restoreEpoch === undefined ? "工作区恢复代次尚未确认。" : "此尝试来自较早的恢复代次，仅保留历史。"}</p>}
             </> : null}
             {row.answer !== null ? values ? <>：{values.map(value => question.options?.find(option => option.value === value)?.label ?? value).join("；")}
-              <p>{feedbackLabels[referenceFeedback(question, values)]} {row.selfReport ? "此记录为自报。" : "此记录未标记自报。"} {row.rating ? `自评：${row.rating}。` : "未记录自评。"}</p></>
+              <p>{localResult(question, values)}{row.selfReport && " · 自报"}{row.rating && ` · 自评 ${row.rating}`}</p></>
               : "；此记录格式无法由本课程读取，原记录仍保留。" : null}</li>;
         })}</ul>}
         {cursor ? <button type="button" disabled={busy} onClick={() => void loadHistory(true)}>读取更多作答</button> : null}</div> : null}

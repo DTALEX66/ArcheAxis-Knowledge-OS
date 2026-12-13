@@ -3,7 +3,7 @@ import {useDraftOwner} from "../workspace/draftProtection";
 import {useDraftRecoverySource} from "../workspace/draftRecovery";
 import {coreCommand} from "../api/core";
 import type {DocumentDto,DocumentSummaryDto,IngestBatchDto,IngestRelationsDto,IngestRelationsLinkDto,IngestRelationsApplyInput,RelationProjectionDto} from "../api/generated/core-contract";
-import {freezeRelations,markdownMember,readRelationBatch,selectedFragments,verifyRelationReceipt,type FolderMemberSelection,type RelationAttempt} from "../presentation/ingestRelations";
+import {conversionIncomplete,freezeRelations,markdownMember,readRelationBatch,selectedFragments,verifyRelationReceipt,type FolderMemberSelection,type RelationAttempt} from "../presentation/ingestRelations";
 import {failureMessage} from "../presentation/labels";
 import {RawReceiptButton} from "./DiagnosticConsole";
 
@@ -79,6 +79,11 @@ export function IngestRelationsPanel({selection,document,documents,dirty,canWrit
   if(d.document_id!==attempt.body.document_id||d.source_id!==attempt.body.source_id||d.source_revision!==attempt.body.source_revision)throw new Error("读回对象身份不符");
    if(valid(e)){setObserved(d);setMessage(`已只读取得当前保存的第 ${d.version} 版；缺少本次操作的确认记录，处理结果仍待确认。本次请求保留，没有重新发送，也没有改用其他版本重试。`);await projection(d,e);}
  });}
+ // Mirror the commit-time rule only for the current source and selected note targets.
+ // Attachments can be fixed to their original bytes without a completed OCR job.
+ const blocked = batch?.members.find(member =>
+   (member.ordinal === selection.ordinal || (choices[member.ordinal] && markdownMember(member)))
+   && conversionIncomplete(member));
  const candidates=documents.filter(d=>d.source_id===selection.source_id&&d.source_revision===selection.source_revision);
  return <section aria-label="文件夹原件链接接入"><h4>接入原件中的链接与附件</h4><p>仅本批次身份映射。代码、外链、歧义、缺失或未支持语法不会猜测关联；附件嵌入仅保存引用。普通正文与手工关系保留。</p>
   <button disabled={busy||!!attempt} onClick={()=>void load()}>读取完整批次映射</button>
@@ -88,7 +93,14 @@ export function IngestRelationsPanel({selection,document,documents,dirty,canWrit
   {batch?<><p>批次 {batch.folder_label}；当前文档 {document?.title??"未选择"}{document?` · 第 ${document.version} 版`:""}。目标最多显式选择 200 项。</p>
    {batch.members.slice(page*200,(page+1)*200).map(m=><label key={m.ordinal}>{m.relative_path}<select aria-label={`链接目标 ${m.relative_path}`} disabled={busy||!!attempt||!m.source_id} value={choices[m.ordinal]??""} onChange={e=>{setChoices(old=>({...old,[m.ordinal]:e.target.value}));setFragmentChoices({});setTargetDocs({});setReceipt(null);}}><option value="">不映射（保留未解析）</option>{markdownMember(m)?documents.filter(d=>d.source_id===m.source_id&&d.source_revision===m.source_revision).map(d=><option key={d.document_id} value={d.document_id}>{d.title} · 第 {d.version} 版</option>):<option value="source">固定原件</option>}</select></label>)}
    <button disabled={busy||page===0} onClick={()=>setPage(p=>p-1)}>上一页成员</button><button disabled={busy||(page+1)*200>=batch.members.length} onClick={()=>setPage(p=>p+1)}>下一页成员</button>
-   <button disabled={busy||!!attempt||dirty||!canWrite||!document||document.source_id!==selection.source_id||document.source_revision!==selection.source_revision} onClick={()=>void apply()}>确认映射并保存原件关系</button></>:null}
+   {blocked && <p role="status">
+     {blocked.relative_path}　{blocked.job_state === "queued" || blocked.job_state === "pending"
+       ? "等待转换。先点“读取当前原件所在批次”，再点“开始处理本批文件”。"
+       : blocked.job_state === "failed" ? "转换失败。请在文件夹批次里查看原因，重新处理该文件。"
+       : "转换尚未完成，请查看这份文件的处理状态。"}
+     转换成功后，点“读取完整批次映射”更新状态。
+   </p>}
+   <button disabled={!!blocked||busy||!!attempt||dirty||!canWrite||!document||document.source_id!==selection.source_id||document.source_revision!==selection.source_revision} onClick={()=>void apply()}>确认映射并保存原件关系</button></>:null}
    {attempt?<><p role="alert">处理结果待确认：本次处理记录保留，请先只读核对；不会自动重发，也不会重复建立关系。</p><RawReceiptButton label="未确认关系请求" payload={attempt}/><button disabled={busy} onClick={()=>void readUnknown()}>只读核对原关系请求</button></>:null}
    {receipt?<><RawReceiptButton label="原件链接接入回执" payload={receipt}/><ul aria-label="链接处理结果">{receipt.links.map(l=><li key={l.ordinal}>{l.canvas_node_id ? `节点 ${l.canvas_node_id} · ` : ""}{l.target}：{linkStatusLabel(l.status)}{l.reason?`；${l.syntax==="canvas_file"&&!l.fragment&&l.reason==="fragment_resolution_not_supported"?"此画布节点的子位置暂不支持。":linkReasons[l.reason]??"原因尚未确认，请查看详细记录；不要自行建立关联。"}`:l.status==="unresolved"?"；请核对目标，必要时手动选择。":""}</li>)}</ul></>:null}
   {receipt?.links.some(l=>l.fragment&&l.target_ordinal!==null&&targetDocs[l.target_ordinal])?<fieldset disabled={busy||!!attempt||dirty||!canWrite}><legend>人工映射标题或块引用</legend><p>先核对原件定位，再选择此固定版本中的块。这里保存你的明确映射，不自动推断标题或认定内容一致。未选择项仍保持未解析。</p>{receipt.links.filter(l=>l.fragment&&l.target_ordinal!==null&&targetDocs[l.target_ordinal]).map(l=>{const d=targetDocs[l.target_ordinal!];return <label key={l.ordinal}>{l.canvas_node_id ? `节点 ${l.canvas_node_id} · ` : ""}{l.target}#{l.fragment_is_block?"^":""}{l.fragment}<select aria-label={`固定块映射 ${l.ordinal}`} value={fragmentChoices[l.ordinal]??""} onChange={e=>setFragmentChoices(old=>({...old,[l.ordinal]:e.target.value}))}><option value="">不映射</option>{d.blocks.map(b=><option key={b.block_id} value={b.block_id}>{d.title} · 第 {d.version} 版 · {b.text_projection.slice(0,100)||b.kind}</option>)}</select></label>;})}</fieldset>:null}

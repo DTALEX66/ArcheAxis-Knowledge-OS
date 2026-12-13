@@ -31,3 +31,37 @@ def test_exchange_is_a_runnable_bundled_resource(tmp_path):
     help_result = subprocess.run([*command, "exchange", "notion", "export", "--help"], cwd=tmp_path,
                                  capture_output=True, text=True, check=True)
     assert "--document" in help_result.stdout and "--output" in help_result.stdout
+
+
+def test_registry_drives_staging_without_loading_unlisted_code(tmp_path):
+    ingest = tmp_path / "scripts/ingest"
+    ingest.mkdir(parents=True)
+    (ingest / "exchange_formats.json").write_text('{"sample":"sample_exchange"}', encoding="utf-8")
+    for name in ("sample_exchange", "unlisted"):
+        (ingest / f"{name}.py").write_text("raise RuntimeError()", encoding="utf-8")
+    sources = stage.exchange_sources(tmp_path)
+    assert sources["scripts/ingest/sample_exchange.py"] == ingest / "sample_exchange.py"
+    assert "scripts/ingest/unlisted.py" not in sources
+
+
+def test_registry_rejects_ambiguous_and_unsafe_names(tmp_path):
+    import pytest
+
+    registry = tmp_path / "scripts/ingest/exchange_formats.json"
+    registry.parent.mkdir(parents=True)
+    for payload in ('{"a":"../a"}', '{"a":"b","a":"c"}', '{"a":1}', '[]', '{}'):
+        registry.write_text(payload, encoding="utf-8")
+        with pytest.raises(ValueError):
+            stage.exchange_sources(tmp_path)
+
+
+def test_knowledge_help_covers_bundled_file_adapters():
+    import re
+
+    help_text = (ROOT / "frontend/src/components/KnowledgeFileHelp.tsx").read_text(encoding="utf-8")
+    rows = help_text.split("const formats = [", 1)[1].split("] as const", 1)[0]
+    keys = re.findall(r'^\s*\[\s*"([a-z0-9-]+)"', rows, re.MULTILINE)
+    registry = json.loads((ROOT / "scripts/ingest/exchange_formats.json").read_text(encoding="utf-8"))
+    # H5P is a learning activity. Single Markdown / Canvas files use the original reader.
+    assert len(set(keys)) == len(keys)
+    assert set(keys) == (set(registry) - {"h5p-observation"}) | {"markdown", "canvas"}

@@ -17,20 +17,12 @@ else:
     spec.loader.exec_module(growth)
 
 
-def _ignored(_: str, names: list[str]) -> set[str]:
-    return {
-        name
-        for name in names
-        if name in {"__pycache__", "site-packages"} or name.endswith((".pyc", ".pyo"))
-    }
-
-
 def runtime_inputs(source, *, interpreter_binding=None):
     source = growth.safe(source)
     def validate(path):
         if any(growth.portable.storage_report.protected_name(part) for part in path.relative_to(source).parts):
             raise ValueError("protected base Python donor member")
-    return growth.snapshot(source, _ignored, validate=validate, interpreter_binding=interpreter_binding)
+    return growth.snapshot(source, growth.base_python_ignore(source), validate=validate, interpreter_binding=interpreter_binding)
 
 
 def stage_runtime(*, repository: Path, destination: Path, _backend_in_place: bool = False,
@@ -58,7 +50,7 @@ def stage_runtime(*, repository: Path, destination: Path, _backend_in_place: boo
     with growth.batch(destination, inputs, sum(item["bytes"] for item in inputs.values()), storage_context,
                       interpreter_binding=binding):
         python_destination.parent.mkdir(parents=True, exist_ok=_backend_in_place)
-        growth.copytree(source, python_destination, ignore=_ignored, inputs=inputs)
+        growth.copytree(source, python_destination, ignore=growth.base_python_ignore(source), inputs=inputs)
         if not _backend_in_place:
             with (destination / "python-source-binding.json").open("x", encoding="utf-8") as receipt:
                 json.dump(binding, receipt, indent=2)

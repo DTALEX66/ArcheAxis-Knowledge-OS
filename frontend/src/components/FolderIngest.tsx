@@ -117,7 +117,7 @@ function refuseBeforeUpload(relative: string, bytes: number): Refusal | null {
 export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }: {
   onOpenSource?: (sourceId: string, jobId?: string, revision?:string) => void;
   onSelectRelations?:(selection:FolderMemberSelection)=>void;
-  requestedBatch?:FolderBatchSelection;
+  requestedBatch?:FolderBatchSelection | FolderMemberSelection;
 }) {
   const journal=useJobJournal("folder");
   const [rows, setRows] = useState<Row[]>([]), [folder, setFolder] = useState<string | null>(null);
@@ -147,7 +147,7 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
     }catch(error){if(current(generation))setMessage(`历史批次未读回：${reportFailure(error)}`);}
     finally{unlock(generation);}
   }
-  async function restoreBatch(batch:string,pin?:FolderBatchSelection){
+  async function restoreBatch(batch:string,pin?:FolderBatchSelection | FolderMemberSelection){
     const generation=lock();if(generation===null)return;
     try{
       let page=await coreCommand<IngestBatchDto>("ingest_batch_get",{batch_id:batch});
@@ -165,6 +165,12 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
         members.push(...page.members);
       }
       if(!current(generation))return;
+      if(pin && "ordinal" in pin){
+        const matches=members.filter(member=>member.ordinal===pin.ordinal);
+        if(matches.length!==1 || matches[0].source_id!==pin.source_id || matches[0].source_revision!==pin.source_revision){
+          throw new Error("批次里的原件或版本已变化，请重新选择。");
+        }
+      }
       durable.current={...head,members};registration.current=null;setManifestPending(false);
       batchRef.current=batch;folderRef.current=head.folder_label;setBatchId(batch);setFolder(head.folder_label);
       queue.current.clear();handled.current.clear();ordinals.current.clear();setRemaining(0);
@@ -445,7 +451,7 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
       setNeedsFiles(false);setManifestPending(false);folderRef.current = root; batchRef.current = crypto.randomUUID(); setFolder(root); setBatchId(batchRef.current); setRemaining(0);
       for (const file of files) queue.current.set(relativeOf(file), file); void registerSelection();
     }}/></label>
-    {requestedBatch?<button type="button" disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void restoreBatch(requestedBatch.batch_id,requestedBatch)}>读取从任务记录选定的批次</button>:null}
+    {requestedBatch?<button type="button" disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void restoreBatch(requestedBatch.batch_id,requestedBatch)}>{"ordinal" in requestedBatch?"读取当前原件所在批次":"读取从任务记录选定的批次"}</button>:null}
     <button disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void historyPage()}>读取历史批次</button>
     {history.map(item=><button key={item.batch_id} disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void restoreBatch(item.batch_id)}>查看批次 {item.folder_label}</button>)}
     {historyCursor?<button disabled={busy} onClick={()=>void historyPage(historyCursor)}>更多历史批次</button>:null}

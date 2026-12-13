@@ -95,3 +95,39 @@ it("SIMULATED StrictMode replays document loading and a late first receipt canno
  expect(await screen.findByRole("button",{name:/当前目录/})).toBeInTheDocument();expect(screen.getByText("已读 1 / 1")).toBeInTheDocument();
  expect(screen.getByRole("button",{name:"刷新文档目录"})).toBeEnabled();expect(screen.queryByRole("button",{name:/过期目录/})).toBeNull();expect(resolves).toHaveLength(2);
 });
+
+describe("reading a single import from the exchange page", () => {
+ async function importSrt(rows: ReturnType<typeof source>[]) {
+  const read=vi.fn(),normal=implementation;
+  implementation=async(op,p)=>op==="sources_list"?{sources:rows}:op==="source_import"
+    ?{source_id:"source-1",sha256:sha,duplicate:true}:normal(op,p);
+  render(<CanonicalExchangeSpace onReadSource={read}/>);
+  const file=new File([bytes],"观测.srt");
+  Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes.slice().buffer});
+  fireEvent.change(screen.getByLabelText("导入原件",{exact:true}),{target:{files:[file]}});
+  await screen.findByText(/已确认原件/);
+  return read;
+ }
+ it("reads the acknowledged revision, including duplicate bytes with two identical filenames",async()=>{
+  const item={...source(),original_name:"观测.srt"};
+  const read=await importSrt([{...item,source_id:"other",source_revision:"later"},item]);
+  expect(read).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button",{name:"直接阅读"}));
+  expect(read).toHaveBeenCalledWith({source_id:"source-1",source_revision:"rev-1",sha256:sha});
+  expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>!["sources_list","documents_list"].includes(op)).map(([op])=>op)).toEqual(["source_import"]);
+ });
+ it("keeps the receipt but offers no shortcut for a mismatched version or digest",async()=>{
+  await importSrt([{...source(),sha256:"9".repeat(64)}]);
+  expect(screen.queryByRole("button",{name:"直接阅读"})).toBeNull();
+  expect(screen.getByRole("button",{name:"打开刚导入的原件"})).toBeVisible();
+ });
+ it("takes Obsidian users to the existing folder import and leaves file selection to them",async()=>{
+  render(<CanonicalExchangeSpace/>);
+  fireEvent.click(screen.getByText(/其他知识库怎么迁入或带回/));
+  fireEvent.change(screen.getByLabelText("选择来源软件或格式"),{target:{value:"obsidian"}});
+  fireEvent.click(screen.getByRole("button",{name:"导入笔记文件夹"}));
+  expect(screen.getByText("批量导入文件夹")).toHaveFocus();
+  expect(screen.getByText("定位批量结果")).toBeVisible();
+  expect(vi.mocked(coreCommand).mock.calls.every(([op])=>["sources_list","documents_list"].includes(op))).toBe(true);
+ });
+});

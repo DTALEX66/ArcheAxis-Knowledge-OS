@@ -227,6 +227,10 @@ def test_only_exact_formal_runtime_root_uses_existing_rt_storage_class(prepared,
 @pytest.mark.parametrize("ci_context", [False, True])
 def test_producer_prepares_one_final_runtime_and_real_stager_keeps_formal_contract(prepared, monkeypatch, ci_context):
     c = prepared
+    for name in ("Doc/html/index.html", "python-3.12.10-amd64.exe", "LICENSE.txt"):
+        member = c["base"] / name
+        member.parent.mkdir(parents=True, exist_ok=True)
+        member.write_bytes(name.encode())
     if ci_context:
         from scripts.release import ci_runtime_checkpoint
         c["output"] = c["repo"] / ".project-local/rt"
@@ -248,6 +252,10 @@ def test_producer_prepares_one_final_runtime_and_real_stager_keeps_formal_contra
     assert stager.filesystem_path(c["output"] / "runtime/Lib/site-packages/fastapi/.agents/upstream.md").read_bytes() == b"public fixture"
     manifest = json.loads(stager.filesystem_path(c["output"] / "backend-runtime-manifest.json").read_text(encoding="utf-8"))
     assert manifest["runtime_preparation"]["intermediate_runtime_tree_copies"] == 0
+    assert "runtime/LICENSE.txt" in manifest["files"]
+    for name in ("Doc/html/index.html", "python-3.12.10-amd64.exe"):
+        assert "runtime/" + name not in manifest["files"]
+        assert not (python.parent / name).exists()
     assert manifest["runtime_preparation"]["run_root"] == c["env"]["ARCHEAXIS_RUN_ROOT"]
     assert manifest["files"]["runtime/python.exe"]["sha256"] == hashlib.sha256(stager.filesystem_path(python).read_bytes()).hexdigest()
     assert manifest["files"]["core/archeaxis-api.exe"]["sha256"] == hashlib.sha256(c["core"].read_bytes()).hexdigest()

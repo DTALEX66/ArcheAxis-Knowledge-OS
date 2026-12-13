@@ -1,3 +1,5 @@
+import type { SourceDto } from "../api/generated/core-contract";
+import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { KnowledgeFileHelp } from "./KnowledgeFileHelp";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
@@ -6,10 +8,17 @@ import { confirmedImport, type ImportReceipt } from "../presentation/importRecei
 
 const MAX_BYTES = 64 * 1024 * 1024;
 type Attempt = { name: string; bytes: number; expectedHash: string; body: { name: string; content_base64: string } };
-type Confirmed = { attempt: Attempt; receipt: ImportReceipt };
+type Confirmed = { name: string; bytes: number; receipt: ImportReceipt };
+type ImportActions = {
+  onImported?: (receipt: ImportReceipt) => void;
+  onOpenSource?: (id: string) => void;
+  onReadSource?: (target: SourceJourneyTarget) => void;
+  sources?: readonly SourceDto[];
+  onShowFolder?: () => void;
+};
 
 /** Preserve the selected bytes until canonical custody has been acknowledged. No conversion is started here. */
-export function SingleOriginalImport({ onImported, onOpenSource }: { onImported?: (receipt: ImportReceipt) => void; onOpenSource?: (id: string) => void }) {
+export function SingleOriginalImport({ onImported, onOpenSource, onReadSource, sources, onShowFolder }: ImportActions) {
   const owner = useId();
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Attempt | null>(null);
@@ -22,15 +31,16 @@ export function SingleOriginalImport({ onImported, onOpenSource }: { onImported?
   async function submit(attempt: Attempt) {
     const receipt = confirmedImport(await coreCommand("source_import", { body: attempt.body }), attempt.expectedHash);
     if (!alive.current) return;
-    request.current = null; setPending(null); setConfirmed({ attempt, receipt });
-    setMessage(receipt.duplicate ? "这份原件已在本地，已确认对应记录；内容识别仍需单独检查。" : "原件已保存在本地；尚未执行内容识别。现在可以打开原件，再选择转换或阅读。");
+    request.current = null; setPending(null); setConfirmed({ name: attempt.name, bytes: attempt.bytes, receipt });
+    setMessage(receipt.duplicate ? "这份原件已在本地，已确认对应记录；内容识别仍需单独检查。" : "原件已保存在本地；尚未执行内容识别。");
     try { onImported?.(receipt); }
     catch { setMessage("原件已确认保存；目录刷新未完成。可打开刚导入的原件，或稍后刷新原件目录。"); }
   }
   async function choose(file: File | undefined) {
     if (!file || flight.current || request.current) return;
+    setConfirmed(null);
     if (file.size > MAX_BYTES) { setMessage("文件超过 64 MiB 上限，未发起导入。请先选一份较小的资料。"); return; }
-    flight.current = true; publish(); setBusy(true); setMessage(""); setConfirmed(null);
+    flight.current = true; publish(); setBusy(true); setMessage("");
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (bytes.byteLength !== file.size) throw new Error("所选文件未完整读取");
@@ -52,6 +62,9 @@ export function SingleOriginalImport({ onImported, onOpenSource }: { onImported?
     catch { if (alive.current) setMessage("导入结果仍未确认。请保留原文件，检查本地工作区连接后重试这一次导入。"); }
     finally { flight.current = false; if (alive.current) { setBusy(false); publish(); } }
   }
+  // Only the matching catalogue row carries the revision. The reader rechecks the bytes.
+  const receipt = confirmed?.receipt;
+  const source = receipt && sources?.find(row => row.source_id === receipt.source_id && row.sha256 === receipt.sha256);
   return <section className="exchange-single-import" aria-label="导入一份原件" aria-busy={busy}>
     <h4>先导入一份文件</h4>
     <p>可先选一份 TXT、Markdown 或已有文档，单文件上限 64 MiB。原文件与之后提取的内容分别保留。</p>
@@ -59,7 +72,13 @@ export function SingleOriginalImport({ onImported, onOpenSource }: { onImported?
     {busy ? <p role="status">正在核对并保存这份原件，请稍候…</p> : null}
     {message ? <p role={pending ? "alert" : "status"}>{message}</p> : null}
     {pending && !busy ? <div><p>待核对：{pending.name}（{pending.bytes} 字节）。重试使用刚才同一份内容。</p><button onClick={() => void retry()}>重试这一次原件导入</button></div> : null}
-    {confirmed ? <div className="exchange-import-result"><p>已确认原件：{confirmed.attempt.name}（{confirmed.attempt.bytes} 字节）</p><p>保存后可在下方“原件目录”找到；识别失败时核对该原件的任务，不需要另导入一份。</p>{onOpenSource ? <button onClick={() => onOpenSource(confirmed.receipt.source_id)}>打开刚导入的原件</button> : null}</div> : null}
-    <KnowledgeFileHelp key={confirmed?.attempt.expectedHash} file={confirmed?.attempt.name}/>
+    {confirmed ? <div className="exchange-import-result">
+      <p>已确认原件：{confirmed.name}（{confirmed.bytes} 字节）</p>
+      {source?.source_revision && onReadSource ? <button type="button" className="exchange-read-now" onClick={() => onReadSource({
+        source_id: source.source_id, source_revision: source.source_revision, sha256: source.sha256,
+      })}>直接阅读</button> : null}
+      {onOpenSource ? <button type="button" onClick={() => onOpenSource(confirmed.receipt.source_id)}>打开刚导入的原件</button> : null}
+    </div> : null}
+    <KnowledgeFileHelp key={confirmed?.name} file={confirmed?.name} onShowFolder={onShowFolder}/>
   </section>;
 }

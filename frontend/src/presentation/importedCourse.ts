@@ -1,3 +1,4 @@
+import { gradeChoiceQuestions } from "../../../services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/lib/quiz/grading";
 import type { SavedSlider } from "./sliderActivity";
 
 /** Neutral imported learning content. References are external candidates, never accepted knowledge. */
@@ -72,12 +73,24 @@ export function slideText(content: string): string {
         ? String.fromCodePoint(code) : entity;
     }).replace(/\n{3,}/g, "\n\n").trim();
 }
+// Recompute from a pinned question and submitted option values only. Never persist
+// this client-side score as a verified provider result or a review grade.
+export function localChoiceScore(question: ImportedQuestion, selected: string[]) {
+  if (question.type === "short_answer" || question.hasAnswer === false || !question.answer?.length) return null;
+  const options = new Set(question.options?.map(option => option.value));
+  const possible = question.points ?? 1;
+  const valid = (values: string[]) => values.length > 0 && new Set(values).size === values.length
+    && (question.type === "multiple" || values.length === 1) && values.every(value => options.has(value));
+  if (!Number.isFinite(possible) || possible <= 0 || options.size < 2 || options.size !== question.options?.length
+      || !valid(question.answer) || !valid(selected)) return null;
+  const [grade] = gradeChoiceQuestions([question], { [question.id]: selected });
+  return { earned: grade.earned, possible, correct: grade.correct };
+}
+
 export function referenceFeedback(question: ImportedQuestion, selected: string[]):
   "invalid_response" | "no_reference" | "review_required" | "matches_reference" | "differs_from_reference" {
   if (question.hasAnswer === false || !question.answer?.length) return "no_reference";
   if (question.type === "short_answer") return "review_required";
-  if (!selected.length || new Set(selected).size !== selected.length || (question.type === "single" && selected.length !== 1)
-    || selected.some(v => !question.options?.some(o => o.value === v))) return "invalid_response";
-  return selected.length === question.answer.length && selected.every(v => question.answer!.includes(v))
-    ? "matches_reference" : "differs_from_reference";
+  const score = localChoiceScore(question, selected);
+  return !score ? "invalid_response" : score.correct ? "matches_reference" : "differs_from_reference";
 }
