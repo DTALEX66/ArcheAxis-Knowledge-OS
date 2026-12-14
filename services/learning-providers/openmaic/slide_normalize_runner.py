@@ -11,11 +11,13 @@ import hashlib
 import json
 import math
 import os
+import platform
 from pathlib import Path
 import re
 import secrets
 import stat
 import subprocess
+import sys
 import threading
 import time
 from typing import Any
@@ -23,10 +25,14 @@ from typing import Any
 
 SCHEMA = "archeaxis.openmaic-slide-normalize/v1"
 RESULT = "archeaxis.openmaic-slide-normalize-result/v1"
-NODE_SHA256 = "ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32"
-NODE_BYTES = 93_580_104
+if sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"):
+    NODE_SHA256, NODE_BYTES = "ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32", 93_580_104
+elif sys.platform == "linux" and platform.machine().lower() == "x86_64":
+    NODE_SHA256, NODE_BYTES = "7fde7b8afa198da66257f42ee2001d874c7355631e6d1579a5fb5ef1f246df4c", 126_595_440
+else:
+    NODE_SHA256, NODE_BYTES = "", 0
 WORKER = Path(__file__).absolute().with_name("slide-normalize-worker.mjs")
-WORKER_SHA256 = "d28803cae8168014b4ba54f32a4dcae744fef86b7b2eee711715a9b2f95e3d31"
+WORKER_SHA256 = "c56c16fff600654d29dae7851b55bf7cf35136d789500dfcbe472b668eb37e2a"
 SOURCE_SHA256 = "e4f21f3273d9d65dadd53768afc5049b5473d087d1c525ea804c3d057b5ecf06"
 MAX_SCENE = 16_384
 MAX_STDIN = 32_768
@@ -343,7 +349,7 @@ def run_candidate(scene_json: bytes, *, node_executable: str | Path,
         deadline = time.monotonic() + timeout_seconds
         _check(deadline, cancelled)
         node = Path(node_executable)
-        if not _identity(node, NODE_SHA256, NODE_BYTES, deadline, cancelled, NODE_BYTES):
+        if not NODE_SHA256 or not _identity(node, NODE_SHA256, NODE_BYTES, deadline, cancelled, NODE_BYTES):
             return _reject("NODE_IDENTITY_MISMATCH", process)
         if not _identity(WORKER, WORKER_SHA256, 1_000_000, deadline, cancelled):
             return _reject("WORKER_IDENTITY_MISMATCH", process)

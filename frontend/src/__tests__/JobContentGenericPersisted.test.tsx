@@ -6,13 +6,13 @@ import { jobContentCoreFixture,outputReceipt } from "./fixtures/jobContentCoreFi
 import { verifiedJobOutput } from "../presentation/jobContentExecution";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 const revision="a".repeat(64);const state={job_id:"saved",input_ref:"source",state:"succeeded",attempt:2,request_id:"saved-request",error:null};
-function fixture(change:{state?:Record<string,unknown>;saved?:Record<string,unknown>;listed?:Record<string,unknown>;loss?:unknown}={}){
+function fixture(change:{state?:Record<string,unknown>;saved?:Record<string,unknown>;listed?:Record<string,unknown>;newer?:Record<string,unknown>[];loss?:unknown;structure?:unknown[]}={}){
  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
   if(op==="capabilities_list")return {};
   // Real source_jobs projection does not carry request_id. Keep the fixture honest.
-  if(op==="source_jobs")return {source_id:"source",jobs:[{job_id:"saved",input_ref:"source",kind:"office",state:"succeeded",attempt:2,...change.listed}],jobs_capped:false};
+  if(op==="source_jobs")return {source_id:"source",jobs:[...(change.newer??[]),{job_id:"saved",input_ref:"source",kind:"office",state:"succeeded",attempt:2,...change.listed}],jobs_capped:false};
   if(op==="jobs_get")return {...state,...change.state};
-  if(op==="job_output")return outputReceipt(p.kind,p.kind==="text"?"旧版本😀原产物":p.kind==="document_structure"?"[]":JSON.stringify(change.loss??{}));
+  if(op==="job_output")return outputReceipt(p.kind,p.kind==="text"?"旧版本😀原产物":p.kind==="document_structure"?JSON.stringify(change.structure??[]):JSON.stringify(change.loss??{}));
   if(op==="job_quality")return {job_id:"saved",engine:"SIMULATED",engine_version:"fixture"};
   if(op==="source_job_transform")return {source_id:"source",job_id:"saved",transform_id:2,raw_sha256:revision,content:"旧版本😀原产物",...change.saved};
   throw new Error(`Unexpected operation ${op}`);
@@ -43,6 +43,35 @@ describe("SIMULATED generic persisted source-and-attempt binding",()=>{
   await screen.findByRole("button",{name:"下载派生结构.json"});
   expect(events().filter(op=>op==="source_job_transform")).toHaveLength(1);
   expect(events().filter(op=>op==="job_output")).toHaveLength(3);
+ });
+ const completed="2026-12-14 09:00:00";
+ const ocr={engine:"python-worker-ocr",params:{input_sha256:revision,coverage_unit:"line anchors",regions:[{text:"旧版本"}]}};
+ const lines=[{kind:"line",path:["line-1"],char_start:0,char_end:3}];
+ const failure={job_id:"newer",kind:"image",input_ref:"source",state:"failed",completed_at:"2026-12-14 09:01:00"};
+ it("names the failed conversion without presenting its predecessor as a new success",async()=>{
+  fixture({listed:{kind:"image",completed_at:completed},newer:[failure],loss:ocr,structure:lines});view("scan.png");
+  await screen.findByLabelText("Core 提取正文");
+  expect(screen.getByText(/最近一次处理失败。下方是此前成功的转换结果。/)).toBeInTheDocument();
+  expect(screen.getByText(/识别的是文字行，未还原表格/)).toBeInTheDocument();
+  expect(events().some(op=>["job_execute","job_enqueue","anchor_create"].includes(op))).toBe(false);
+ });
+ it.each(["success","cancelled","running","same-time","missing-time","other-kind"])("does not infer a new failure for %s",async(mode)=>{
+  const newer=mode==="success"?[]:[{...failure,
+   state:["running","cancelled"].includes(mode)?mode:"failed",
+   completed_at:mode==="same-time"?completed:mode==="missing-time"?null:failure.completed_at,
+   kind:mode==="other-kind"?"caption":"image"}];
+  fixture({listed:{kind:"image",completed_at:completed},newer,loss:ocr,structure:lines});view("scan.png");
+  await screen.findByLabelText("Core 提取正文");
+  expect(screen.queryByText(/最近一次处理失败/)).toBeNull();
+  expect(screen.getByText(/识别的是文字行，未还原表格/)).toBeInTheDocument();
+ });
+ it.each(["office","other-engine","other-revision","no-boxes","no-lines","mixed"])("only describes a bound OCR line result: %s",async(mode)=>{
+  const loss={...ocr,engine:mode==="other-engine"?"other":ocr.engine,params:{...ocr.params,
+   input_sha256:mode==="other-revision"?"b".repeat(64):revision,regions:mode==="no-boxes"?undefined:ocr.params.regions}};
+  const structure=mode==="no-lines"?[]:mode==="mixed"?[...lines,{kind:"cell"}]:lines;
+  fixture({listed:{kind:mode==="office"?"office":"image"},loss,structure});view(mode==="office"?"sheet.xlsx":"scan.png");
+  await screen.findByLabelText("Core 提取正文");
+  expect(screen.queryByText(/未还原表格/)).toBeNull();
  });
  it("reopens valid office without executing and enables only verified saved downloads",async()=>{
   fixture();view();expect(await screen.findByLabelText("Core 提取正文")).toHaveTextContent("旧版本😀原产物");expect(screen.getByRole("button",{name:"下载派生正文.txt"})).toBeInTheDocument();expect(bridge.call.mock.calls.some(([op])=>["job_enqueue","job_execute"].includes(op))).toBe(false);

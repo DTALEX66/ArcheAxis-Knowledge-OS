@@ -174,6 +174,7 @@ def test_empty_or_reasoning_only_content_is_no_final_answer():
             code, result = invoke(frame(port), port)
         assert code == 2 and result["status"] == "NO_FINAL_ANSWER", result
         assert result["reason"] == reason
+        assert result["network_performed"] is True
         assert result["content"] is None
         assert "SYNTHETIC_PRIVATE" not in json.dumps(result, ensure_ascii=False)
 
@@ -211,6 +212,7 @@ def test_a_lane_that_refuses_the_request_is_a_named_rejection_without_prompt_tex
     assert code == 2 and result["status"] == "MODEL_REJECTED", result
     assert result["reason"] == "MODEL_HTTP_REJECTED"
     assert result["diagnostic"]["http_status"] == 400
+    assert result["network_performed"] is True
     assert result["diagnostic"]["n_prompt_tokens"] == 9496
     assert result["diagnostic"]["n_ctx"] == 8192
     assert len(seen) == 1 and result["content"] is None
@@ -219,11 +221,25 @@ def test_a_lane_that_refuses_the_request_is_a_named_rejection_without_prompt_tex
     assert "exceeds the available context" not in serialized
 
 
+@pytest.mark.parametrize("status,body,outcome,reason", [
+    (503, b"{}", "MODEL_UNAVAILABLE", "MODEL_ENDPOINT_UNHEALTHY"),
+    (200, b"invalid JSON", "INVALID_MODEL_OUTPUT", "MODEL_RESPONSE_INVALID"),
+    (200, b'{"choices":[]}', "INVALID_MODEL_OUTPUT", "MODEL_RESPONSE_SHAPE"),
+])
+def test_received_http_is_not_a_success_or_no_contact(status, body, outcome, reason):
+    with stub(body, status=status) as (port, seen):
+        code, result = invoke(frame(port), port)
+    assert code == 2 and result["status"] == outcome and result["reason"] == reason
+    assert result["network_performed"] is True and len(seen) == 1
+    assert result["content"] is None and result["persisted"] is False
+
+
 def test_a_reply_beyond_the_replay_budget_is_refused_not_truncated():
     with stub(response(content="x" * 120_001)) as (port, _seen):
         code, result = invoke(frame(port), port)
     assert code == 2 and result["status"] == "INVALID_MODEL_OUTPUT"
     assert result["reason"] == "MODEL_REPLY_BUDGET" and result["content"] is None
+    assert result["network_performed"] is True
 
 
 def test_a_non_loopback_endpoint_is_refused_before_any_request():
@@ -238,6 +254,7 @@ def test_a_non_loopback_endpoint_is_refused_before_any_request():
         result = json.loads(process.stdout.decode("utf-8"))
     assert process.returncode == 2 and result["status"] == "MODEL_UNAVAILABLE", result
     assert result["reason"] == "MODEL_ENDPOINT_INVALID"
+    assert result["network_performed"] is False
     assert result["content"] is None
     assert seen == [], "a refused endpoint contacts nothing"
 

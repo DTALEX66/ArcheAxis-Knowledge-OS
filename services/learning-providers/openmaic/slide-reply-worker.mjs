@@ -8,7 +8,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SCHEMA = 'archeaxis.openmaic-slide-reply/v1';
 const RESULT = 'archeaxis.openmaic-slide-reply-result/v1';
 const MAX_FRAME = 32768, MAX_REPLY = 16384, MAX_OUTPUT = 196608;
-const NODE_HASH = 'ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32';
+// Node v24.21.0: win-x64/node.exe or bin/node from the signed-SHA256 linux-x64.tar.xz.
+const NODE_PIN = process.arch !== 'x64' ? null
+  : process.platform === 'win32' ? Object.freeze({ bytes: 93_580_104, sha256: 'ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32' })
+  : process.platform === 'linux' ? Object.freeze({ bytes: 126_595_440, sha256: '7fde7b8afa198da66257f42ee2001d874c7355631e6d1579a5fb5ef1f246df4c' })
+  : null;
 const GEN_MANIFEST = '5679a80166d41114448ab35a1e2128a56baca7c9611218af590c81f3889d1ce3';
 const DSL_MANIFEST = 'c7564a5741c0807834ebcf77779a50590b927fa8b7e93f49494d1ef8eac6c317';
 const NPM_MANIFEST = '11533c9ff27380455269407795ca6dd72a9c997ae4b4efa0285110ac23e60453';
@@ -79,19 +83,19 @@ function readMember(root, name) {
   finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 function verifyNode() {
-  if (process.versions.node !== '24.21.0' || process.execArgv.length || process.argv.length !== 2)
+  if (!NODE_PIN || process.versions.node !== '24.21.0' || process.execArgv.length || process.argv.length !== 2)
     reject('NODE_IDENTITY_MISMATCH');
   if (Object.hasOwn(process.env, 'NODE_OPTIONS') || Object.hasOwn(process.env, 'NODE_PATH')) reject('ENVIRONMENT_OVERRIDE');
   let fd;
   try {
     const stat = fs.lstatSync(process.execPath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== 93_580_104) reject('NODE_IDENTITY_MISMATCH');
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== NODE_PIN.bytes) reject('NODE_IDENTITY_MISMATCH');
     fd = fs.openSync(process.execPath, 'r'); const hash = createHash('sha256'), buffer = Buffer.allocUnsafe(1024 * 1024);
     let total = 0, count;
     while ((count = fs.readSync(fd, buffer, 0, buffer.length, null)) !== 0) {
-      total += count; if (total > 93_580_104) reject('NODE_IDENTITY_MISMATCH'); hash.update(buffer.subarray(0, count));
+      total += count; if (total > NODE_PIN.bytes) reject('NODE_IDENTITY_MISMATCH'); hash.update(buffer.subarray(0, count));
     }
-    if (total !== 93_580_104 || hash.digest('hex') !== NODE_HASH) reject('NODE_IDENTITY_MISMATCH');
+    if (total !== NODE_PIN.bytes || hash.digest('hex') !== NODE_PIN.sha256) reject('NODE_IDENTITY_MISMATCH');
   } catch (error) { if (error instanceof Refusal) throw error; reject('NODE_IDENTITY_MISMATCH'); }
   finally { if (fd !== undefined) fs.closeSync(fd); }
 }

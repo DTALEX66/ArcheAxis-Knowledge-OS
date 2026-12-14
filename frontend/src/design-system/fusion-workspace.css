@@ -255,15 +255,103 @@ html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: v
 }
 @media (min-width: 1120px) and (forced-colors: none) {
   /* The edge must contrast with both the inverted selection and the rail. */
-  html[data-aaos-theme] .fusion-rail button[aria-current="page"] {
+  html[data-aaos-theme] .fusion-rail button[aria-current="page"],
+  html[data-aaos-theme] .fusion-rail button[aria-current="page"]:hover:not(:disabled) {
     font-weight: 650; color: var(--workspace-on-accent); background: var(--workspace-accent);
     border-color: #777;
   }
   html[data-aaos-theme] .fusion-rail button[aria-current="page"]:focus-visible {
     outline: 2px solid var(--workspace-on-accent); outline-offset: -5px;
+    box-shadow: none;
   }
 }
 @media (max-width: 760px) {
   .fusion-rail { gap: 0; padding: 4px 0; }
   .fusion-rail button { flex: 1 1 0; min-width: 0; line-height: 1.35; }
+}
+
+/* A committed destination, never a pending click or a loading indicator.
+   Swap inverted foreground and background together; animate only the small rule. */
+html[data-aaos-theme] .fusion-rail button {
+  position: relative;
+  transition: none;
+  transform: none;
+}
+.fusion-rail button::before { content: none; }
+.fusion-rail button[data-page-id]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: 7px;
+  inset-block: 0;
+  margin-block: auto;
+  block-size: 16px;
+  border-inline-start: 2px solid currentColor;
+  opacity: 0;
+  transform: scaleY(.25);
+}
+.fusion-rail button[aria-current="page"]::after {
+  opacity: 1;
+  transform: none;
+}
+html[data-aaos-theme] .fusion-rail .fusion-navigation-trigger[aria-expanded="true"] {
+  background: var(--workspace-active);
+  border-color: var(--workspace-accent);
+}
+.ui-navigation-drawer .ui-page-navigation .space-rail-item {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.ui-navigation-drawer .ui-page-navigation .space-rail-item[aria-current] {
+  background: var(--workspace-active);
+  color: var(--workspace-text);
+  font-weight: 650;
+}
+.ui-navigation-drawer .ui-page-navigation .space-rail-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: inherit;
+  transform: none;
+}
+@media (max-width: 760px) {
+  .fusion-rail button[data-page-id]::after {
+    inset-inline: 0;
+    inset-block: auto 3px;
+    margin-inline: auto;
+    inline-size: 16px;
+    block-size: 0;
+    border-inline-start: 0;
+    border-block-end: 2px solid currentColor;
+  }
+  .fusion-rail button[data-page-id]:not([aria-current])::after { transform: scaleX(.25); }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .fusion-rail button[aria-current="page"]::after {
+    transition: transform var(--ax-motion-fast) cubic-bezier(.2,.8,.2,1), opacity var(--ax-motion-fast) ease-out;
+  }
+  .fusion-navigation-trigger svg { transition: transform var(--ax-motion-fast) ease-out; }
+  .fusion-navigation-trigger[aria-expanded="true"] svg { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  /* Global reduced-motion timing also affects inherited SVG stroke colors.
+     Opt out explicitly so even the paths do not start a transition. */
+  .fusion-rail button::after,
+  .fusion-rail button *,
+  .ui-navigation-drawer .ui-page-navigation .space-rail-item,
+  .ui-navigation-drawer .ui-page-navigation .space-rail-item * {
+    transition: none;
+  }
+  .ui-navigation-drawer .ui-page-navigation .space-rail-item:active { transform: none; }
+}
+@media (forced-colors: active) {
+  .fusion-rail button[aria-current="page"]::after { border-color: Highlight; }
+  .ui-navigation-drawer .ui-page-navigation button[aria-current] { text-decoration: underline; }
+  html[data-aaos-theme] .fusion-rail button:focus-visible,
+  .ui-navigation-drawer .ui-page-navigation button:focus-visible {
+    outline: 2px solid ButtonText;
+    outline-offset: -4px;
+  }
 }

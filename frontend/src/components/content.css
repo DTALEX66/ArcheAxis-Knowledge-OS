@@ -8,6 +8,54 @@
 .canonical-reading pre { max-height: 55vh; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; }
 .pdf-reader { max-height: 65vh; overflow: auto; background: var(--ax-raised); padding: 12px; }
 .pdf-reader canvas { display: block; margin: 12px auto; }
+.pdf-reader-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.pdf-reader .pdf-reader-controls button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.pdf-reader-controls > span { min-width: 5ch; text-align: center; }
+.pdf-reader .pdf-reader-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding-inline: 20px 2px;
+  min-width: 10ch;
+}
+.pdf-reader-location { display: inline-flex; position: absolute; inset-inline-start: 1px; color: var(--workspace-accent); }
+.pdf-reader .pdf-reader-controls button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .pdf-reader-location { animation: pdf-reference-arrived var(--ax-motion-fast) ease-out; }
+  @keyframes pdf-reference-arrived {
+    from { opacity: 0; transform: translateY(2px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .pdf-reader .pdf-reader-controls *,
+  .pdf-reader .pdf-reader-controls button:active:not(:disabled) {
+    transform: none;
+    transition: none;
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .pdf-reader-location { color: CanvasText; }
+  .pdf-reader-count:has(.pdf-reader-location) { text-decoration: underline; }
+}
 .pdf-reader nav, .document-editor nav, .draft-restore { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pdf-reader:focus-visible, .canonical-reading pre:focus-visible, .document-editor .tiptap:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 3px; }
 .document-editor { margin-top: 20px; }

@@ -66,6 +66,30 @@ describe("local OpenMAIC scoring never supplies a Core verification", () => {
     expect(localChoiceScore(multi, ["source"])?.earned).toBe(0);
     expect(localChoiceScore(multi, ["source", "source"])).toBeNull();
   });
+  it.each(["single", "multiple"] as const)("keeps %s duplicate labels readable but never grades by hidden option IDs", type => {
+    const input = openMaicFixture();
+    const item = input.scenes[0].content.questions[0];
+    item.type = type;
+    item.options[1].label = item.options[0].label;
+    if (type === "multiple") {
+      item.options.push({ label: "另一项", value: "other" });
+      item.answer.push("other");
+    }
+    const parsed = parseOpenMaicCourse(bytes(input)).scenes[0].questions[0];
+    expect(parsed).toEqual(item);
+    for (const id of ["source", "guess"]) {
+      const selected = type === "multiple" ? [id, "other"] : [id];
+      expect(localChoiceScore(parsed, selected)).toBeNull();
+      expect(referenceFeedback(parsed, selected)).toBe("duplicate_labels");
+    }
+  });
+  it("compares visible whitespace without folding case or changing the pinned labels", () => {
+    const options = [{ value: "source", label: "A B" }, { value: "guess", label: " A  B " }];
+    expect(localChoiceScore({ ...q, options }, ["source"])).toBeNull();
+    expect(options[1].label).toBe(" A  B ");
+    options[1].label = "a B";
+    expect(localChoiceScore({ ...q, options }, ["source"])?.correct).toBe(true);
+  });
   it("does not score missing, disabled, short, ambiguous or malformed answers", () => {
     for (const item of [{ ...q, answer: [] }, { ...q, hasAnswer: false }, { ...q, type: "short_answer" as const },
       { ...q, answer: ["原件"] }, { ...q, points: NaN }, { ...q, options: [q.options![0], q.options![0]] }]) {

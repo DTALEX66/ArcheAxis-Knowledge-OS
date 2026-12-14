@@ -14,8 +14,8 @@ import types
 import pytest
 
 from scripts.release.tauri_portable_candidate import native
-from tests.integrations.test_openmaic_interactive_url_map import checked_node, digest, read_bytes, write_new
-from tests.integrations.test_openmaic_slide_normalize import raw_call
+from tests.integrations.test_openmaic_interactive_url_map import digest, read_bytes, write_new
+from tests.integrations.test_openmaic_slide_normalize import ACTIVE_NODE_SHA256, bind_slide_pipe_runtime, checked_node, raw_call
 from tests.integrations.test_openmaic_interactive_html_rewrite_candidate import (
     test_pipe_close_exception_keeps_slot_and_reports_io_failure as exercise_close_exception,
     test_non_os_pipe_io_exception_is_private_and_releases_confirmed_closures as exercise_io_exception,
@@ -78,7 +78,8 @@ def stage(tmp_path_factory):
 
 
 @pytest.fixture
-def runner(stage):
+def runner(stage, monkeypatch):
+    bind_slide_pipe_runtime(monkeypatch)
     module = types.ModuleType("openmaic_slide_prompt_test")
     module.__file__ = str(RUNNER)
     exec(compile(read_bytes(RUNNER), str(RUNNER), "exec"), module.__dict__)
@@ -244,7 +245,7 @@ def test_lexical_unc_rejected_before_filesystem_probe(stage, runner, monkeypatch
 @requires_node
 def test_worker_independently_checks_node_identity(stage):
     source = read_bytes(stage / WORKER.name)
-    actual = b"ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32"
+    actual = ACTIVE_NODE_SHA256
     assert source.count(actual) == 1
     probe = stage / "synthetic-wrong-node-hash.mjs"
     write_new(probe, source.replace(actual, b"0" * 64))

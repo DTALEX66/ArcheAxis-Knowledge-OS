@@ -41,16 +41,16 @@
    "sha256": "bfa8e2e3ccfb9a1f3507ac0ab0882b9b79b5ebce2b5b5cb0f19afc2bc55f10af"
   },
   "slide-normalize-worker.mjs": {
-   "bytes": 16282,
-   "sha256": "d28803cae8168014b4ba54f32a4dcae744fef86b7b2eee711715a9b2f95e3d31"
+   "bytes": 16665,
+   "sha256": "c56c16fff600654d29dae7851b55bf7cf35136d789500dfcbe472b668eb37e2a"
   },
   "slide-prompt-worker.mjs": {
-   "bytes": 13823,
-   "sha256": "8034b902686eaf594d5e6527d1afccdbfbafa5a927460a1a23befa84039bdf84"
+   "bytes": 14210,
+   "sha256": "46cea72dadd71a6c49372e57c8c68c189266ae1cfcedcc3508ea5decee71aa38"
   },
   "slide-reply-worker.mjs": {
-   "bytes": 17894,
-   "sha256": "3281029743fcd71673d5b2fbc6aadf3324edc3d66ac0cfa8eb0e28ba73ace0eb"
+   "bytes": 18281,
+   "sha256": "08bce3227e3a2b10e066700cc5002624158fa480faf6269f8104b4db44c65721"
   },
   "vendor/dsl-0.12.0-actions/LICENSE": {
    "bytes": 1065,

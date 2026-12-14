@@ -11,12 +11,12 @@ import pytest
 
 from scripts.release.tauri_portable_candidate import native
 from tests.integrations.test_openmaic_interactive_url_map import digest, read_bytes, write_new
-from tests.integrations.test_openmaic_slide_normalize import raw_call
+from tests.integrations.test_openmaic_slide_normalize import ACTIVE_NODE_SHA256, raw_call
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVICE = ROOT / "services/learning-providers/openmaic"
 WORKER = SERVICE / "slide-reply-worker.mjs"
-WORKER_SHA256 = "3281029743fcd71673d5b2fbc6aadf3324edc3d66ac0cfa8eb0e28ba73ace0eb"
+WORKER_SHA256 = "08bce3227e3a2b10e066700cc5002624158fa480faf6269f8104b4db44c65721"
 NODE = os.environ.get("ARCHEAXIS_TEST_NODE")
 requires_node = pytest.mark.skipif(not NODE, reason="explicit preverified ARCHEAXIS_TEST_NODE is required")
 GEN = "vendor/scene-content-0.3.28-original/generation"
@@ -321,7 +321,7 @@ def test_file_growth_during_identity_check_does_not_expand_read(stage):
 @requires_node
 def test_changed_node_digest_cannot_be_mistaken_for_fixed_runtime(stage):
     source = read_bytes(stage / WORKER.name)
-    expected = b"ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32"
+    expected = ACTIVE_NODE_SHA256
     assert source.count(expected) == 1
     probe = stage / "synthetic-wrong-node-hash.mjs"
     write_new(probe, source.replace(expected, b"0" * 64))

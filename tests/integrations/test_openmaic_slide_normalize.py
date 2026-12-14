@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import base64
 import copy
+from functools import lru_cache
+import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import threading
 import time
 import types
@@ -14,7 +17,8 @@ import types
 import pytest
 
 from scripts.release.tauri_portable_candidate import native
-from tests.integrations.test_openmaic_interactive_url_map import checked_node, digest, read_bytes, write_new
+from tests.integrations.test_openmaic_interactive_url_map import checked_node as checked_windows_node
+from tests.integrations.test_openmaic_interactive_url_map import digest, read_bytes, write_new
 from tests.integrations.test_openmaic_interactive_html_rewrite_candidate import (
     test_pipe_close_exception_keeps_slot_and_reports_io_failure as exercise_close_exception,
     test_non_os_pipe_io_exception_is_private_and_releases_confirmed_closures as exercise_io_exception,
@@ -44,6 +48,39 @@ ORIGINALS = {
 }
 
 
+WINDOWS_NODE_SHA256 = b"ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32"
+LINUX_NODE_SHA256 = b"7fde7b8afa198da66257f42ee2001d874c7355631e6d1579a5fb5ef1f246df4c"
+ACTIVE_NODE_SHA256 = LINUX_NODE_SHA256 if sys.platform == "linux" else WINDOWS_NODE_SHA256
+
+
+@lru_cache(maxsize=1)
+def checked_node() -> Path:
+    if sys.platform != "linux":
+        return checked_windows_node()
+    assert NODE and Path(NODE).is_absolute()
+    node = Path(NODE)
+    assert node.is_file() and not node.is_symlink() and node.stat().st_size == 126_595_440
+    with node.open("rb") as stream:
+        assert hashlib.file_digest(stream, "sha256").hexdigest().encode("ascii") == LINUX_NODE_SHA256
+    return node
+
+
+def bind_slide_pipe_runtime(monkeypatch):
+    # The shared pipe exercises normally pin the HTML worker's Windows runtime.
+    # Only these slide tests use the separately pinned Linux binary.
+    if sys.platform == "linux":
+        monkeypatch.setattr("tests.integrations.test_openmaic_interactive_html_rewrite_candidate.checked_node",
+                            checked_node)
+
+
+@pytest.mark.parametrize("kind", ["prompt", "reply", "normalize"])
+def test_slide_runtime_pins_stay_platform_specific(kind):
+    source = read_bytes(SERVICE / f"slide-{kind}-worker.mjs")
+    assert source.count(WINDOWS_NODE_SHA256) == source.count(LINUX_NODE_SHA256) == 1
+    assert b"93_580_104" in source and b"126_595_440" in source
+    assert b"process.arch" in source and b"process.platform" in source and b"24.21.0" in source
+
+
 @pytest.fixture(scope="module")
 def stage(tmp_path_factory) -> Path:
     target = tmp_path_factory.mktemp("slide-normalize") / "h"
@@ -57,7 +94,8 @@ def stage(tmp_path_factory) -> Path:
 
 
 @pytest.fixture
-def runner(stage):
+def runner(stage, monkeypatch):
+    bind_slide_pipe_runtime(monkeypatch)
     module = types.ModuleType("openmaic_slide_normalize_test")
     module.__file__ = str(RUNNER)
     exec(compile(read_bytes(RUNNER), str(RUNNER), "exec"), module.__dict__)

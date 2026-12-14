@@ -230,3 +230,72 @@ it("treats only a confirmed absent initial reading position as empty, leaving or
     expect(invoke).toHaveBeenCalledTimes(5);
   } finally { log.mockRestore(); }
 });
+
+describe("imported classroom reading positions", () => {
+  async function positionFixture() {
+    const { webcrypto } = await import("node:crypto");
+    vi.stubGlobal("crypto", webcrypto);
+    const { ImportedCoursePosition } = await import("../presentation/importedCourseStorage");
+    const diagnostics = await import("../presentation/diagnostics");
+    const log = vi.spyOn(diagnostics, "recordDiagnosticFailure");
+    const missing = { status: 404, body: { code: "AAK-DOC-002" } };
+    const invoke = vi.fn().mockResolvedValue(missing);
+    window.__TAURI__ = { core: { invoke } };
+    const binding = { document_id: "course_1", version: 1, content_sha256: "b".repeat(64) };
+    const title = "本地测试课堂";
+    const position = await ImportedCoursePosition.forScenes(
+      { ...binding, title, editor_json: {}, text_projection: title, blocks: [], source_id: null, source_revision: null },
+      "workspace_1", [{order: 1}, {order: 2}], title,
+    );
+    const saved = () => ({ status: 200, body: {
+      document_id: invoke.mock.calls[0][1].request.payload.document_id, title: "课程阅读位置 · " + title,
+      version: 1, content_sha256: "a".repeat(64), text_projection: "", blocks: [], source_id: null, source_revision: null,
+      editor_json: { type: "doc", content: [], attrs: { archeaxis_imported_course_position: {
+        schema: "archeaxis.imported-course-position/v1", workspace_id: "workspace_1",
+        course: binding, scene_order: 2, learning_evidence: "NONE",
+      } } },
+    } });
+    return { log, invoke, position, saved };
+  }
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("only treats an absent, not-yet-saved position as empty and keeps genuine read failures visible", async () => {
+    const { log, invoke, position } = await positionFixture();
+    await expect(position.read()).resolves.toBe(1);
+    await expect(position.read()).resolves.toBe(1);
+    expect(log).not.toHaveBeenCalled();
+    for (const status of [404, 403, 503]) {
+      invoke.mockResolvedValueOnce({ status, body: {} });
+      await expect(position.read()).rejects.toMatchObject({ status });
+    }
+    expect(log).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not reset a known position to page one on a missing document, including after a write conflict", async () => {
+    const { log, invoke, position, saved } = await positionFixture();
+    await position.read();
+    invoke.mockResolvedValueOnce(saved());
+    await expect(position.read()).resolves.toBe(2);
+    await expect(position.read()).rejects.toMatchObject({ status: 404 });
+    invoke.mockResolvedValueOnce({ status: 409, body: {} });
+    await expect(position.save(1)).rejects.toMatchObject({ status: 409 });
+    await expect(position.read()).rejects.toMatchObject({ status: 404 });
+    await expect(position.save(1)).rejects.toThrow("请先读取");
+    expect(invoke.mock.calls.map(([, args]) => args.request.operation))
+      .toEqual(["document_get", "document_get", "document_get", "document_draft", "document_get"]);
+    expect(log).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not swallow a missing readback while the first save is unresolved", async () => {
+    const { position, invoke, saved, log } = await positionFixture();
+    await position.read();
+    invoke.mockResolvedValueOnce(saved());
+    await expect(position.save(2)).rejects.toMatchObject({ status: 404 });
+    expect(position.unresolved).toBe(true);
+    await expect(position.save(1)).rejects.toThrow("尚未确认");
+    expect(log).toHaveBeenCalledTimes(1);
+    invoke.mockResolvedValueOnce(saved());
+    await expect(position.read()).resolves.toBe(2);
+    expect(position.unresolved).toBe(false);
+  });
+});

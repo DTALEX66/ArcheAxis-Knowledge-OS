@@ -238,6 +238,7 @@ def process(request) -> dict:
                         elapsed_ms=int((time.monotonic() - started) * 1000),
                         diagnostic={"error_type": type(error).__name__})
     except urllib.error.HTTPError as error:
+        # Receiving an HTTP response proves transport, not successful inference.
         # A 4xx is the lane refusing this request (a context overflow or an
         # unsupported parameter): an operator-visible capacity decision, not an
         # unreachable endpoint. A 5xx is the lane itself failing healthy delivery.
@@ -245,12 +246,12 @@ def process(request) -> dict:
             return _receipt("MODEL_UNAVAILABLE", "MODEL_ENDPOINT_UNHEALTHY",
                             model=model, requested_model=model,
                             endpoint=endpoint["base"], protocol=endpoint["protocol"],
-                            elapsed_ms=int((time.monotonic() - started) * 1000),
+                            network_performed=True, elapsed_ms=int((time.monotonic() - started) * 1000),
                             diagnostic={"error_type": "HTTPError", "http_status": int(error.code)})
         return _receipt("MODEL_REJECTED", "MODEL_HTTP_REJECTED",
                         model=model, requested_model=model,
                         endpoint=endpoint["base"], protocol=endpoint["protocol"],
-                        elapsed_ms=int((time.monotonic() - started) * 1000),
+                        network_performed=True, elapsed_ms=int((time.monotonic() - started) * 1000),
                         diagnostic=_rejection_diagnostic(error))
     except Exception as error:  # noqa: BLE001 - unreachable/timed-out lanes stay local failures
         timed_out = isinstance(error, TimeoutError) or (
@@ -271,7 +272,7 @@ def process(request) -> dict:
         return _receipt("INVALID_MODEL_OUTPUT", "MODEL_RESPONSE_INVALID",
                         model=model, requested_model=model,
                         endpoint=endpoint["base"], protocol=endpoint["protocol"],
-                        elapsed_ms=int((time.monotonic() - started) * 1000),
+                        network_performed=True, elapsed_ms=int((time.monotonic() - started) * 1000),
                         diagnostic={"error_type": type(error).__name__})
     elapsed = time.monotonic() - started
     if elapsed >= timeout_s:
@@ -279,7 +280,7 @@ def process(request) -> dict:
         return _receipt("MODEL_TIMEOUT", "MODEL_RESPONSE_AFTER_DEADLINE",
                         model=model, requested_model=model,
                         endpoint=endpoint["base"], protocol=endpoint["protocol"],
-                        elapsed_ms=int(elapsed * 1000))
+                        network_performed=True, elapsed_ms=int(elapsed * 1000))
     answer, reason, observed = _answer(payload, endpoint["protocol"])
     if answer is None:
         return _receipt("NO_FINAL_ANSWER" if reason in ("EMPTY_CONTENT", "REASONING_ONLY")
@@ -287,7 +288,7 @@ def process(request) -> dict:
                         model=model, requested_model=model, observed_model=observed,
                         endpoint=endpoint["base"], protocol=endpoint["protocol"],
                         max_tokens=max_tokens, timeout_s=timeout_s,
-                        elapsed_ms=int(elapsed * 1000))
+                        network_performed=True, elapsed_ms=int(elapsed * 1000))
     content = answer["content"]
     if len(content.encode("utf-8")) > MAX_REPLY_BYTES:
         # A reply the replay contract cannot carry is refused, never truncated.
@@ -296,7 +297,7 @@ def process(request) -> dict:
                         finish_reason=answer["finish_reason"],
                         endpoint=endpoint["base"], protocol=endpoint["protocol"],
                         max_tokens=max_tokens, timeout_s=timeout_s,
-                        elapsed_ms=int(elapsed * 1000))
+                        network_performed=True, elapsed_ms=int(elapsed * 1000))
     usage = machine.reported_usage(payload, endpoint["protocol"])
     return _receipt("REPLY", None,
                     content=content,

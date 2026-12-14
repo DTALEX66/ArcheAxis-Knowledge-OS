@@ -73,10 +73,18 @@ export function slideText(content: string): string {
         ? String.fromCodePoint(code) : entity;
     }).replace(/\n{3,}/g, "\n\n").trim();
 }
+// Compare the text shown by the player, not the hidden option IDs. Collapse
+// ordinary layout whitespace only; case and symbols may be the point of a quiz.
+export function duplicateChoiceLabels(question: ImportedQuestion): boolean {
+  if (question.type === "short_answer" || !question.options) return false;
+  const labels = question.options.map(option => option.label.replace(/[ \t\r\n]+/g, " ").trim());
+  return new Set(labels).size !== labels.length;
+}
+
 // Recompute from a pinned question and submitted option values only. Never persist
 // this client-side score as a verified provider result or a review grade.
 export function localChoiceScore(question: ImportedQuestion, selected: string[]) {
-  if (question.type === "short_answer" || question.hasAnswer === false || !question.answer?.length) return null;
+  if (question.type === "short_answer" || question.hasAnswer === false || !question.answer?.length || duplicateChoiceLabels(question)) return null;
   const options = new Set(question.options?.map(option => option.value));
   const possible = question.points ?? 1;
   const valid = (values: string[]) => values.length > 0 && new Set(values).size === values.length
@@ -88,9 +96,10 @@ export function localChoiceScore(question: ImportedQuestion, selected: string[])
 }
 
 export function referenceFeedback(question: ImportedQuestion, selected: string[]):
-  "invalid_response" | "no_reference" | "review_required" | "matches_reference" | "differs_from_reference" {
+  "invalid_response" | "duplicate_labels" | "no_reference" | "review_required" | "matches_reference" | "differs_from_reference" {
   if (question.hasAnswer === false || !question.answer?.length) return "no_reference";
   if (question.type === "short_answer") return "review_required";
   const score = localChoiceScore(question, selected);
-  return !score ? "invalid_response" : score.correct ? "matches_reference" : "differs_from_reference";
+  if (!score) return duplicateChoiceLabels(question) ? "duplicate_labels" : "invalid_response";
+  return score.correct ? "matches_reference" : "differs_from_reference";
 }

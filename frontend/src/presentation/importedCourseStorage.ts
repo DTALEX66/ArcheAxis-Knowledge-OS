@@ -1,4 +1,4 @@
-import { coreCommand } from "../api/core";
+import { coreCommand, readInitialScenePosition } from "../api/core";
 import { ApiError } from "../api/client";
 import type { DocumentDto, OriginalDto } from "../api/generated/core-contract";
 import { parseOpenMaicCourse, OPENMAIC_COMMIT, COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
@@ -262,7 +262,7 @@ export function courseNarrations(course: AnyImportedCourse): CourseNarration[] {
 
 /** Position is a separate Core document; course contents and attempts keep their own identities. */
 export class ImportedCoursePosition {
-  private version:number|null=null;
+  private version: number | null | "reload" = null;
   private pending:{editor:ReturnType<ImportedCoursePosition["editor"]>;version:number;sha256?:string}|null=null;
   private savedSliders: ImportedSliderPosition[] = [];
   private savedNarration: ImportedNarrationPosition | null = null;
@@ -316,18 +316,25 @@ export class ImportedCoursePosition {
   }
 
   get unresolved(){return this.pending!==null;}
+  // Version 0 is an unsaved first-scene fallback, not a verified position.
+  get hasSavedPosition(): boolean {
+    return !this.unresolved && typeof this.version === "number" && this.version > 0;
+  }
   get sliderProgress(): readonly ImportedSliderPosition[] { return this.savedSliders; }
   get narrationProgress(): ImportedNarrationPosition | null { return this.savedNarration; }
 
   async read():Promise<number> {
-    let document:DocumentDto;
-    try { document=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:this.documentId}),this.documentId); }
-    catch(error) {
-      if (!this.pending && error instanceof ApiError && error.status===404) {
-        this.version=0; this.savedSliders=[]; this.savedNarration=null; return this.orders[0];
-      }
-      throw error;
+    // Only a position that has never been saved may start on the first page.
+    // A pending save, a known version or a conflict requires an actual readback.
+    const initial = !this.pending && (this.version === null || this.version === 0);
+    const value = initial ? await readInitialScenePosition(this.documentId)
+      : await coreCommand<DocumentDto>("document_get", { document_id: this.documentId });
+    if (value === null) {
+      if (!initial) throw new Error("已保存的课程位置暂时无法核对。");
+      this.version = 0;
+      return this.orders[0];
     }
+    const document = pinnedDocument(value, this.documentId);
     const editor=object(document.editor_json), record=object(object(editor.attrs).archeaxis_imported_course_position);
     const order=record.scene_order;
     const sliders = this.sliders.length && Array.isArray(record.sliders) ? record.sliders.map(item => {
@@ -356,7 +363,7 @@ export class ImportedCoursePosition {
   async save(order:number, sliders: readonly ImportedSliderPosition[] = this.savedSliders,
     narration: ImportedNarrationPosition | null = null):Promise<number> {
     if (this.pending) throw new Error("上次课程位置保存尚未确认，请先重新读取。");
-    if(this.version===null)throw new Error("请先读取课程的已保存位置。");
+    if (typeof this.version !== "number") throw new Error("请先读取课程的已保存位置。");
     const editor=this.editor(order, sliders, narration),version=this.version;
     const pending:NonNullable<ImportedCoursePosition["pending"]>={editor,version};
     this.pending=pending;
@@ -367,7 +374,7 @@ export class ImportedCoursePosition {
         : {body:{create_request_id:this.requestId,title:this.title,editor_json:editor}});
     } catch(error) {
       // Core rejected an existing-document CAS before writing. The next save still requires re-reading.
-      if(version && error instanceof ApiError && error.status===409){this.pending=null;this.version=null;}
+      if(version && error instanceof ApiError && error.status===409){this.pending=null;this.version="reload";}
       throw error;
     }
     const written=pinnedDocument(receipt,this.documentId);

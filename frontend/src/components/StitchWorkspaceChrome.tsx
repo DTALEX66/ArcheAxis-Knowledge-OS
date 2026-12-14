@@ -2,7 +2,7 @@
 import { createContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { createPortal } from "react-dom";
-import { AaosIcon, type AaosIconName } from "./AaosIcon";
+import { AaosIcon, workspaceEntryIcon, type AaosIconName } from "./AaosIcon";
 import aaosMarkLight from "../assets/brand/aaos-mark-light.svg";
 import { UI_DAILY_ENTRY_POINTS, UI_PAGES } from "../presentation/uiPages";
 import "./StitchWorkspaceChrome.css";
@@ -11,8 +11,7 @@ import "./StitchWorkspaceChrome.css";
 // null keeps standalone rendering; a managed outlet with no host is closed/parked.
 export const StitchResearchOutlet = createContext<{ host: HTMLElement | null; onLocate: () => void; onPreview?: () => void } | null>(null);
 
-const entryIcons: Record<string, AaosIconName> = { "01": "Workspace", "02": "Knowledge", "06": "Learning", "05": "Research", "13": "Context", "15": "Extension" };
-const entries = UI_DAILY_ENTRY_POINTS.map(entry => ({ page: entry.pageId, label: entry.label, pages: entry.pageIds, icon: entryIcons[entry.pageId] }));
+const entries = UI_DAILY_ENTRY_POINTS.map(entry => ({ page: entry.pageId, label: entry.label, pages: entry.pageIds, icon: workspaceEntryIcon(entry.pageId) }));
 export type WorkspaceLayoutMode = "companion" | "focus" | "compare";
 const menus = [
   { label: "文件", pages: [] },

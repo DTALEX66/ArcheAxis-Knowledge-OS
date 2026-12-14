@@ -187,6 +187,10 @@ export function CanonicalLibrarySpace({activationRevision,initialSourceTarget,pu
   const [anchors, setAnchors] = useState<AnchorDto[]>([]);
   const [page, setPage] = useState(1);
   const [focusRequest, setFocusRequest] = useState(0);
+  // A PDF jump is a one-view focus request, not a sticky property of an open document.
+  // Reopening the original after manual paging must not mark the wrong page as cited.
+  useEffect(() => { if (!showSource) setFocusRequest(0); }, [showSource]);
+  useEffect(() => { setFocusRequest(0); }, [source?.source_id, source?.source_revision, document?.document_id]);
   const [ocrSeek,setOcrSeek]=useState<OcrImageSeek>();
   const [epubSeek,setEpubSeek]=useState<{sourceId:string;position:EpubPosition}|undefined>();
   const [mediaSeek,setMediaSeek]=useState<{sourceId:string;milliseconds:number;sequence:number}|undefined>();

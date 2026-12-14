@@ -69,4 +69,67 @@ describe("local PDF reading", () => {
     view.rerender(<><PdfReader bytes={bytes} page={1} onPageChange={vi.fn()} focusRequest={2}/><input aria-label="继续输入"/></>);
     await waitFor(()=>expect(screen.getByRole("region",{name:"PDF 原件阅读器"})).toHaveFocus());
   });
+  it("keeps localized keyboard controls in the shared icon family, with the existing bounds", async () => {
+    const change = vi.fn(), user = userEvent.setup();
+    const bytes = new Uint8Array([1]);
+    const view = render(<PdfReader bytes={bytes} page={1} onPageChange={change} />);
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledOnce());
+    for (const [name, icon] of [["上一页", "Previous"], ["下一页", "Next"], ["缩小", "ZoomOut"], ["放大", "ZoomIn"]]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveAttribute("title", name);
+      const svg = button.querySelector("svg");
+      expect(svg).toHaveAttribute("data-aaos-icon", icon);
+      expect(svg).toHaveAttribute("stroke-width", "1.7");
+      expect(svg).toHaveAttribute("width", "20");
+      expect(svg).toHaveAttribute("height", "20");
+      expect(svg).toHaveAttribute("aria-hidden", "true");
+      expect(svg).toHaveAttribute("focusable", "false");
+    }
+    expect(screen.getByRole("button", { name: "上一页" })).toBeDisabled();
+    screen.getByRole("button", { name: "下一页" }).focus();
+    await user.keyboard("{Enter}");
+    expect(change).toHaveBeenCalledWith(2);
+    view.rerender(<PdfReader bytes={bytes} page={3} onPageChange={change} />);
+    expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
+    expect(screen.queryByTitle("已定位引用页")).toBeNull();
+  });
+  it("marks only an explicit, finished page jump; manual returns and clamped requests do not inherit it", async () => {
+    const bytes = new Uint8Array([1]);
+    const read = (page: number, focusRequest: number) =>
+      <PdfReader bytes={bytes} page={page} onPageChange={vi.fn()} focusRequest={focusRequest} />;
+    const view = render(read(1, 0));
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledOnce());
+    let finish!: () => void;
+    pdf.render.mockReturnValueOnce({ promise: new Promise<void>(resolve => { finish = resolve; }), cancel: vi.fn() });
+    view.rerender(read(2, 1));
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTitle("已定位引用页")).toBeNull();
+    await act(async () => finish());
+    const mark = await screen.findByTitle("已定位引用页");
+    expect(mark.querySelector("svg")).toHaveAttribute("data-aaos-icon", "SourceReview");
+    await userEvent.setup().click(screen.getByRole("button", { name: "放大" }));
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledTimes(3));
+    expect(screen.getByTitle("已定位引用页")).toBe(mark);
+    view.rerender(read(1, 1));
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledTimes(4));
+    view.rerender(read(2, 1));
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledTimes(5));
+    expect(screen.queryByTitle("已定位引用页")).toBeNull();
+    view.rerender(read(8, 2));
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledTimes(6));
+    expect(screen.queryByTitle("已定位引用页")).toBeNull();
+  });
+  it("does not mark a manual page that interrupted an unfinished citation", async () => {
+    const bytes = new Uint8Array([1]);
+    const read = (page: number) => <PdfReader bytes={bytes} page={page} onPageChange={vi.fn()} focusRequest={1} />;
+    let finish!: () => void;
+    pdf.render.mockReturnValueOnce({ promise: new Promise<void>(resolve => { finish = resolve; }), cancel: vi.fn() });
+    const view = render(read(2));
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledOnce());
+    view.rerender(read(3));
+    await waitFor(() => expect(pdf.render).toHaveBeenCalledTimes(2));
+    await act(async () => finish());
+    expect(screen.queryByTitle("已定位引用页")).toBeNull();
+    expect(screen.getByRole("region", { name: "PDF 原件阅读器" })).not.toHaveFocus();
+  });
 });

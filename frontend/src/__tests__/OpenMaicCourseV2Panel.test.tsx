@@ -5,7 +5,16 @@ import userEvent from "@testing-library/user-event";
 const storage = vi.hoisted(() => ({ prepare: vi.fn(), save: vi.fn(), reopen: vi.fn(), preserve: vi.fn(), call: vi.fn() }));
 vi.mock("../presentation/importedCourseStorage", async original => ({ ...await original<typeof import("../presentation/importedCourseStorage")>(),
   prepareCourseImport: storage.prepare, saveCourseImport: storage.save, reopenCourseImport: storage.reopen, preserveCourseOriginal: storage.preserve }));
-vi.mock("../api/core", () => ({ coreCommand: storage.call }));
+vi.mock("../api/core", () => ({
+  coreCommand: storage.call,
+  async readInitialScenePosition(document_id: string) {
+    try { return await storage.call("document_get", { document_id }); }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 404 && error.message === "absent") return null;
+      throw error;
+    }
+  },
+}));
 import { ImportedCoursePanel, Question } from "../components/ImportedCoursePanel";
 import { parseOpenMaicCourseV2 } from "../adapters/openmaicCourseV2";
 import { fixture13Bytes } from "../test/fixtures/openmaicV2";
@@ -78,8 +87,7 @@ it("keeps an unconfirmed quiz answer protected, retries exactly, and restores th
   ]);
 });
 
-async function reopenedQuestion(onDirtyChange = vi.fn()) {
-  const question = parseOpenMaicCourseV2(fixture13Bytes()).scenes[1].questions[0];
+async function reopenedQuestion(onDirtyChange = vi.fn(), question = parseOpenMaicCourseV2(fixture13Bytes()).scenes[1].questions[0]) {
   const doc: DocumentDto = {
     document_id: "course_reopened", version: 2, content_sha256: "a".repeat(64),
     title: "保存的课程", source_id: "src_course", source_revision: "b".repeat(64),
@@ -105,6 +113,98 @@ describe("saved OpenMAIC pending attempts", () => {
     client_cancel_id: null, created_at: "2026-12-03T08:00:00Z", completed_at: null,
   });
   const remembered = [pendingRow("attempt_a"), pendingRow("attempt_b"), pendingRow("attempt_orphan", "initial")];
+
+  it("withdraws the old draft success on edit and keeps a competing revision until an explicit save", async () => {
+    const { activity, user, onDirtyChange } = await reopenedQuestion(vi.fn(), {
+      id: "distance", type: "short_answer", question: "距离是多少？",
+    });
+    const id = "draft_conflict";
+    const writes: number[] = [];
+    let revision = 0;
+    storage.call.mockImplementation(async (op, req) => {
+      if (op === "learning_provider_activity_get") return {
+        schema: "archeaxis.provider-learning-history/v1", activity, question_binding: "client_declared_unverified",
+        provider_identity: "adapter_declared_unverified", provider_result_verification: "unverified_client_report",
+        independent_mastery: "not_established", material_status: "current", next_cursor: null, attempts: [pendingRow(id)],
+      };
+      expect(req.attempt_id).toBe(id);
+      if (op === "learning_provider_answer_draft_read") return draftReceipt(activity, id,
+        revision ? { request_id: "other", expected_revision: 1, values: ["另一窗口"] } : undefined);
+      expect(op).toBe("learning_provider_answer_draft_write");
+      writes.push(req.body.expected_revision);
+      if (req.body.expected_revision !== revision) throw new ApiError(409, "answer draft revision changed");
+      revision++;
+      return draftReceipt(activity, id, req.body);
+    });
+    await user.click(screen.getByRole("button", { name: "读取已保存作答" }));
+    await user.click(await screen.findByRole("button", { name: "继续此尝试" }));
+    const answer = screen.getByLabelText("你的回答");
+    const save = await screen.findByRole("button", { name: "保存答案草稿" });
+    await user.type(answer, "5");
+    await user.click(save);
+    await screen.findByText(/答案草稿已保存/);
+    await user.type(answer, " 秒差距");
+    expect(screen.queryByText(/答案草稿已保存/)).toBeNull();
+    revision = 2; // Another window saved revision 2 from revision 1.
+    await user.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent("其他窗口更新");
+    expect(screen.queryByText(/答案草稿已保存/)).toBeNull();
+    expect(answer).toHaveValue("5 秒差距");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(writes).toEqual([0, 1]);
+    await user.click(save);
+    await screen.findByText(/答案草稿已保存/);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(writes).toEqual([0, 1, 2]);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("omits choice scoring from short-answer history without hiding pending work", async () => {
+    const { activity, user } = await reopenedQuestion(vi.fn(), {
+      id: "short", type: "short_answer", question: "如何换算？",
+    });
+    storage.call.mockResolvedValueOnce({
+      schema: "archeaxis.provider-learning-history/v1", activity, question_binding: "client_declared_unverified",
+      provider_identity: "adapter_declared_unverified", provider_result_verification: "unverified_client_report",
+      independent_mastery: "not_established", material_status: "current", next_cursor: null, attempts: [pendingRow("short_work")],
+    });
+    await user.click(screen.getByRole("button", { name: "读取已保存作答" }));
+    expect(await screen.findByRole("button", { name: "继续此尝试" })).toBeEnabled();
+    expect(screen.queryByText(/按原课件在本机计分/)).toBeNull();
+    expect(storage.call.mock.calls.map(([op]) => op)).toEqual(["learning_provider_activity_get"]);
+  });
+
+  it("keeps old results and drafts with duplicate labels read-only, without regrading or starting a new attempt", async () => {
+    const question = parseOpenMaicCourseV2(fixture13Bytes()).scenes[1].questions[0];
+    question.options![1].label = question.options![0].label;
+    const { activity, user, onDirtyChange } = await reopenedQuestion(vi.fn(), question);
+    const answer = JSON.stringify({ schema: "archeaxis.openmaic-response/v1", question_type: "single", values: ["guess"] });
+    storage.call.mockImplementation(async (op, request) => {
+      expect(request.activity_id).toBe(activity.activity_id);
+      if (op === "learning_provider_activity_get") return {
+        schema: "archeaxis.provider-learning-history/v1", activity, question_binding: "client_declared_unverified",
+        provider_identity: "adapter_declared_unverified", provider_result_verification: "unverified_client_report",
+        independent_mastery: "not_established", material_status: "current", next_cursor: null,
+        attempts: [pendingRow("attempt_a"), { ...pendingRow("attempt_b"), state: "submitted", completed_at: "now",
+          client_event_id: "evt_1", result: { answer, client_event_id: "evt_1", provider_correct: null, self_report: false, rating: null } }],
+      };
+      expect(op).toBe("learning_provider_answer_draft_read");
+      return draftReceipt(activity, "attempt_a", { request_id: "draft_1", expected_revision: 0, values: ["source"] });
+    });
+    expect(screen.getByText(/选项文字重复/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "核对课件参考答案" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /开始.*作答/ })).toBeNull();
+    for (const option of screen.getAllByRole("radio")) expect(option).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "读取已保存作答" }));
+    expect(await screen.findByText(/已提交：第 2 项/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "查看原草稿" }));
+    await waitFor(() => expect(screen.getAllByRole("radio")[0]).toBeChecked());
+    expect(screen.getAllByRole("radio")[0]).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^(保存作答|保存答案草稿|取消本次)$/ })).toBeNull();
+    expect(screen.queryByText(/OpenMAIC 本地评分|与课件参考答案|按原课件在本机计分/)).toBeNull();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(storage.call.mock.calls.map(([op]) => op)).toEqual(["learning_provider_activity_get", "learning_provider_answer_draft_read"]);
+  });
 
   it.each(["submit", "cancel"] as const)("only uses the explicitly selected original ID to %s", async action => {
     const { activity, onDirtyChange, user } = await reopenedQuestion();
@@ -238,18 +338,38 @@ describe("limited offline v2 course view", () => {
     const workspace="e".repeat(32);
     const first=await mount(workspace);
     expect(screen.getByText("第 1 / 2 节")).toBeVisible();
-    await first.user.click(screen.getByRole("button",{name:"下一节"}));
+    const controls = screen.getByRole("navigation", { name: "课程场景" });
+    expect(Array.from(controls.querySelectorAll('svg[aria-hidden="true"][focusable="false"]'), icon => icon.getAttribute("data-aaos-icon")))
+      .toEqual(["Previous", "Next", "SavePosition", "ReadPosition"]);
+    const next = screen.getByRole("button", { name: "下一节" });
+    next.focus();
+    await first.user.keyboard("{Enter}");
+    expect(screen.getByText("第 2 / 2 节")).toHaveFocus();
+    const reload = screen.getByRole("button", { name: "重新读取课程位置" });
+    await first.user.click(reload);
+    const empty = await screen.findByText("尚未保存课程位置，从第一节开始。");
+    expect(empty.querySelector('svg[data-aaos-icon="Info"]')).not.toBeNull();
+    expect(reload).toHaveFocus();
+    expect(screen.queryByText("已读取保存的课程位置。")).toBeNull();
+    await first.user.click(next);
+    expect(empty).not.toBeInTheDocument();
     await first.user.click(screen.getByRole("button",{name:"上一节"}));
     await first.user.click(screen.getByRole("button",{name:"下一节"}));
     expect(storage.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(0);
     await first.user.click(screen.getByRole("button",{name:"保存课程位置"}));
-    await screen.findByText("课程位置已保存并读回。");
+    const confirmed = await screen.findByText("课程位置已保存并读回。");
+    expect(confirmed.querySelector('svg[data-aaos-icon="PositionSaved"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: "保存课程位置" })).toHaveFocus();
+    await first.user.click(screen.getByRole("button", { name: "上一节" }));
+    expect(screen.getByText("第 1 / 2 节")).toHaveFocus();
+    expect(confirmed).not.toBeInTheDocument();
     expect(lastPosition?.editor_json).toEqual({type:"doc",content:[],attrs:{archeaxis_imported_course_position:{
       schema:"archeaxis.imported-course-position/v1",workspace_id:workspace,course:material,scene_order:9,learning_evidence:"NONE"}}});
     expect(lastPosition?.document_id).not.toBe(doc.document_id);
     first.mounted.unmount();
     const second=await mount(workspace);
     expect(screen.getByText("第 2 / 2 节")).toBeVisible();
+    expect(screen.getByText("已读取保存的课程位置。")).toBeVisible();
     await second.user.click(screen.getByRole("button",{name:"读取已保存作答"}));
     expect(await screen.findByText("已提交：原件")).toBeVisible();
     second.mounted.unmount();
