@@ -3070,7 +3070,7 @@
       "visual": ".project-local/runs/be268a2d33/native-visual-glass-20261024-10/artifacts/visual-receipt.json",
       "retention_total_gb": 31.26,
       "retention_receipt": ".project-local/runs/be268a2d33/evidence-retention-20261024-02/retention-applied.json",
-      "reference_resolution": "reports/full-audit-20261024/reference-resolution.json",
+      "reference_resolution": "reports/history/audit-20261024/reference-resolution.json",
       "reference_current_break": 0,
       "archive_verification": "52 ZIP / 1,907 members / 745 archive files / 20 manifests; 3 restores hash-verified",
       "archive_recovery_receipt": ".project-local/runs/be268a2d33/reference-recovery-20261024/receipt.json",

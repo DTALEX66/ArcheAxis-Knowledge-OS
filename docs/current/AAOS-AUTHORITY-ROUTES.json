@@ -293,6 +293,26 @@
     {
       "path": "workspace/intake/20261101-positioning-loop-update/README.md",
       "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/full-audit-20261024.html",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/metrics.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/reference-resolution.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/reference-rot.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/ui-novice-flow-audit-20261024.html",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
     }
   ],
   "rules": [
@@ -489,6 +509,31 @@
       "old_path": "migrations/reports/phase-0/TEST_BASELINE.md",
       "canonical_path": "docs/history/migrations/phase-0/TEST_BASELINE.md",
       "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "reports/full-audit-20261024/full-audit-20261024.html",
+      "canonical_path": "reports/history/audit-20261024/full-audit-20261024.html",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    },
+    {
+      "old_path": "reports/full-audit-20261024/metrics.json",
+      "canonical_path": "reports/history/audit-20261024/metrics.json",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    },
+    {
+      "old_path": "reports/full-audit-20261024/reference-resolution.json",
+      "canonical_path": "reports/history/audit-20261024/reference-resolution.json",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    },
+    {
+      "old_path": "reports/full-audit-20261024/reference-rot.json",
+      "canonical_path": "reports/history/audit-20261024/reference-rot.json",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    },
+    {
+      "old_path": "reports/ui-novice-flow-audit-20261024/ui-novice-flow-audit-20261024.html",
+      "canonical_path": "reports/history/audit-20261024/ui-novice-flow-audit-20261024.html",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
     }
   ],
   "consumer_policy": {
