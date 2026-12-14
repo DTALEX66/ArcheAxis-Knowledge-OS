@@ -157,7 +157,7 @@ def test_registry_rejects_unknown_service_names() -> None:
 def test_registry_service_ids_match_the_api_route_contract() -> None:
     registry = load_naming_registry(ROOT / "config" / "naming-registry.yaml")
     route_map = json.loads(
-        (ROOT / "migrations" / "reports" / "phase-0" / "API_ROUTE_MAP.json").read_text(
+        (ROOT / "docs" / "history" / "migrations" / "phase-0" / "API_ROUTE_MAP.json").read_text(
             encoding="utf-8"
         )
     )

@@ -235,7 +235,7 @@ it('should render upload button', () => {
 
 - 📧 Email: support@archeaxis.com
 - 💬 Issues: [GitHub Issues](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/issues)
-- 📚 文档: [docs/](docs/)
+- 📚 文档: [文档导航](README.md)
 
 ## 许可证
 

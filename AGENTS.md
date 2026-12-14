@@ -134,7 +134,7 @@ active pointer's exact-path grant, candidate qualification, data preservation an
 rollback conditions. Release and real-data overwrite require separate authority.
 Execution controls and allowance handling come from the active pointer; a dated
 threshold or delivery note does not resume monitoring or authorize publication.
-Project lessons: `LESSONS_LEARNED.md` (verify facts, keep governance small, prefer
+Project lessons: [LESSONS_LEARNED.md](docs/LESSONS_LEARNED.md) (verify facts, keep governance small, prefer
 official capabilities). No external workflow repository is required for execution.
 
 1. Confirm repository status.
@@ -171,7 +171,7 @@ current peer projects to maintain. It may optionally coordinate via stable
 CLI/API protocol and is never an AAOS runtime prerequisite. AAOS runs standalone
 locally, in CI, RC and Release without it. Cross-repo
 changes are two tasks, two branches, two PRs, two test suites, two rollbacks.
-`.codex.example/config.example.toml` is a minimal project pointer only; real
+`docs/examples/codex/config.example.toml` is a minimal project pointer only; real
 `.codex/` state remains private and uncommitted.
 
 ## 10. Archived input lookup
