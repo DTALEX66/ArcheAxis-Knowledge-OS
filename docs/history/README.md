@@ -6,6 +6,7 @@
 | --- | --- |
 | 根目录资料迁移 | [旧路径、新位置与校验值](ROOT-RELOCATIONS.md)，仅整理资料，不切换运行时。 |
 | 2026-11-01 最近对话、定位定义与R2/R5/R6/v3后继包 | [原话摘录、来源总对照与权威映射](owner-dialogue-20261101-current-goals/README.md)、[清单](owner-dialogue-20261101-current-goals/MANIFEST.json)；现行总纲仍在根AUTHORITY，实际状态沿活动指针 |
+| 2026-10-24 仓库与使用流程审计 | 旧记录中的 `reports/full-audit-20261024/` 对应[仓库报告](../../reports/history/audit-20261024/full-audit-20261024.html)、[指标](../../reports/history/audit-20261024/metrics.json)、[引用核对](../../reports/history/audit-20261024/reference-resolution.json)与[旧路径分类](../../reports/history/audit-20261024/reference-rot.json)；`reports/ui-novice-flow-audit-20261024/` 对应[首次使用流程](../../reports/history/audit-20261024/ui-novice-flow-audit-20261024.html)。两组报告现归入同一历史目录，文件名与原文不变，仅反映当时的检查结果。 |
 | 2026-10-24 换TRAE Agent完整汇总 | [交接、未完成任务与体积／分支审计](trae-agent-handoff-20261024/README.md)、[MANIFEST](trae-agent-handoff-20261024/MANIFEST.json)；冻结快照，后继仍核活动指针与唯一执行记录 |
 | 2026-10-23 人类＋AI＋双侧连接完整交接 | [冻结交接](owner-dialogue-20261023-thread-handoff/README.md)、[MANIFEST](owner-dialogue-20261023-thread-handoff/MANIFEST.json)；完整读取追溯范围和证据，“本次只交接”不限制后继已授权继续 |
 | 2026-10-23 规则入口去重、状态导航收敛 | [修复报告、原文副本与映射](rules-entry-repair-20261023/README.md)；冻结副本不作为当前规则 |
