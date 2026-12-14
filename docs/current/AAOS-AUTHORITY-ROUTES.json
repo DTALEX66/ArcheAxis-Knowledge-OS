@@ -51,7 +51,7 @@
       "role": "HISTORICAL_SOURCE_OR_RECEIPT"
     },
     {
-      "path": ".codex.example/README.md",
+      "path": "docs/examples/codex/README.md",
       "role": "LIVE_NAVIGATION"
     },
     {
@@ -379,6 +379,116 @@
       "old_path": "HERMES_HANDOFF.md",
       "canonical_path": "docs/history/handoff-archive-20261018/HERMES_HANDOFF.md",
       "policy": "Archived original bytes; historical source only; current execution uses docs/current/AAOS-AGENT-HANDOFF-CURRENT.md"
+    },
+    {
+      "old_path": ".codex.example/README.md",
+      "canonical_path": "docs/examples/codex/README.md",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": ".codex.example/config.example.toml",
+      "canonical_path": "docs/examples/codex/config.example.toml",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": "CONTRIBUTING.md",
+      "canonical_path": "docs/CONTRIBUTING.md",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": "GITHUB_DELIVERY.md",
+      "canonical_path": "docs/history/root-entry-normalization-20261213/GITHUB_DELIVERY.md",
+      "policy": "Historical delivery example only; current delivery follows docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md"
+    },
+    {
+      "old_path": "LEGACY_MANIFEST.example.yaml",
+      "canonical_path": "docs/examples/LEGACY_MANIFEST.example.yaml",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": "LESSONS_LEARNED.md",
+      "canonical_path": "docs/LESSONS_LEARNED.md",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/ASSET_DELTA.md",
+      "canonical_path": "docs/history/migrations/current-reconciliation/ASSET_DELTA.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/CURRENT_DIFF.stat",
+      "canonical_path": "docs/history/migrations/current-reconciliation/CURRENT_DIFF.stat",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/CURRENT_PHASE_EVIDENCE.md",
+      "canonical_path": "docs/history/migrations/current-reconciliation/CURRENT_PHASE_EVIDENCE.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/LOCAL_BRANCHES.txt",
+      "canonical_path": "docs/history/migrations/current-reconciliation/LOCAL_BRANCHES.txt",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/LOCAL_COMMITS.txt",
+      "canonical_path": "docs/history/migrations/current-reconciliation/LOCAL_COMMITS.txt",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/LOCAL_REMOTE_STATE.md",
+      "canonical_path": "docs/history/migrations/current-reconciliation/LOCAL_REMOTE_STATE.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/STASH_STATE.txt",
+      "canonical_path": "docs/history/migrations/current-reconciliation/STASH_STATE.txt",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/WORKTREE_STATE.txt",
+      "canonical_path": "docs/history/migrations/current-reconciliation/WORKTREE_STATE.txt",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/API_ROUTE_MAP.json",
+      "canonical_path": "docs/history/migrations/phase-0/API_ROUTE_MAP.json",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/ARCHITECTURE_GAPS.md",
+      "canonical_path": "docs/history/migrations/phase-0/ARCHITECTURE_GAPS.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/ASSET_MAP.md",
+      "canonical_path": "docs/history/migrations/phase-0/ASSET_MAP.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/DEPENDENCY_REPORT.md",
+      "canonical_path": "docs/history/migrations/phase-0/DEPENDENCY_REPORT.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/FILE_INVENTORY.csv",
+      "canonical_path": "docs/history/migrations/phase-0/FILE_INVENTORY.csv",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/REUSE_DECISIONS.md",
+      "canonical_path": "docs/history/migrations/phase-0/REUSE_DECISIONS.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/SECURITY_BASELINE.md",
+      "canonical_path": "docs/history/migrations/phase-0/SECURITY_BASELINE.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/TEST_BASELINE.md",
+      "canonical_path": "docs/history/migrations/phase-0/TEST_BASELINE.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
     }
   ],
   "consumer_policy": {

@@ -45,7 +45,7 @@ def test_tracked_paths_preserve_unicode_names_and_ignore_index_and_reports(
     subprocess.run(
         ["git", "config", "user.email", "test@example.invalid"], cwd=tmp_path, check=True
     )
-    report_dir = tmp_path / "migrations" / "reports" / "phase-0"
+    report_dir = tmp_path / "docs" / "history" / "migrations" / "phase-0"
     report_dir.mkdir(parents=True)
     (tmp_path / "中文文档.md").write_text("# 文档\n", encoding="utf-8")
     (report_dir / "old.md").write_text("old\n", encoding="utf-8")
@@ -56,7 +56,7 @@ def test_tracked_paths_preserve_unicode_names_and_ignore_index_and_reports(
     (tmp_path / "中文文档.md").write_text("dirty worktree\n", encoding="utf-8")
 
     tracked = _tracked_paths(
-        tmp_path, excluded_prefixes=("migrations/reports/phase-0/",)
+        tmp_path, excluded_prefixes=("docs/history/migrations/phase-0/",)
     )
 
     assert tracked == ["中文文档.md"]
@@ -205,7 +205,7 @@ def test_phase0_writer_creates_all_required_reports(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "README.md").write_text("# Repo\n", encoding="utf-8")
-    output = repo / "migrations" / "reports" / "phase-0"
+    output = repo / "docs" / "history" / "migrations" / "phase-0"
 
     written = write_phase0_reports(
         repo_root=repo,

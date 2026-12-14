@@ -605,6 +605,10 @@ authorities:
     owner: legacy-python-product
     execution_lane: migration
     write_mode: maintenance-only-task-envelope
+  - path: docs/history/migrations/**
+    owner: legacy-python-product
+    execution_lane: migration
+    write_mode: maintenance-only-task-envelope
   - path: workspace/**
     owner: legacy-intake-history
     execution_lane: migration
@@ -784,6 +788,43 @@ authorities:
     execution_lane: owner
     write_mode: serial-grant
     protected_resource: governance
+  # Moving a document must not implicitly weaken its repository-metadata protection.
+  - path: docs/examples/codex/README.md
+    owner: repository-governance
+    execution_lane: owner
+    write_mode: serial-grant
+    note: Same ownership and protection after relocation from .codex.example/README.md.
+    protected_resource: repository-metadata
+  - path: docs/examples/codex/config.example.toml
+    owner: repository-governance
+    execution_lane: owner
+    write_mode: serial-grant
+    note: Same ownership and protection after relocation from .codex.example/config.example.toml.
+    protected_resource: repository-metadata
+  - path: docs/CONTRIBUTING.md
+    owner: repository-governance
+    execution_lane: owner
+    write_mode: serial-grant
+    protected_resource: repository-metadata
+    note: Same ownership and protection after relocation from CONTRIBUTING.md.
+  - path: docs/history/root-entry-normalization-20261213/GITHUB_DELIVERY.md
+    owner: repository-governance
+    execution_lane: owner
+    write_mode: serial-grant
+    note: Same ownership and protection after relocation from GITHUB_DELIVERY.md.
+    protected_resource: repository-metadata
+  - path: docs/examples/LEGACY_MANIFEST.example.yaml
+    owner: repository-governance
+    execution_lane: owner
+    write_mode: serial-grant
+    note: Same ownership and protection after relocation from LEGACY_MANIFEST.example.yaml.
+    protected_resource: repository-metadata
+  - path: docs/LESSONS_LEARNED.md
+    owner: repository-governance
+    execution_lane: owner
+    write_mode: serial-grant
+    note: Same ownership and protection after relocation from LESSONS_LEARNED.md.
+    protected_resource: repository-metadata
   - path: docs/**
     owner: documentation
     execution_lanes: [owner, contract, ci, release, rust-core, rust-store, avalonia-ui, python-worker, journey, migration, frontend-host]

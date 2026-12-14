@@ -117,7 +117,7 @@ Rust Core（SQLite/CAS唯一写者）
 
 ## 🤝 贡献
 
-欢迎贡献！请查看 [贡献指南](CONTRIBUTING.md)
+欢迎贡献！请查看 [贡献指南](docs/CONTRIBUTING.md)
 
 ## 📝 更新日志
 

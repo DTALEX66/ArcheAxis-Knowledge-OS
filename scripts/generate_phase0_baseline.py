@@ -1,7 +1,7 @@
 """Generate the reproducible Phase 0 repository baseline.
 
 The collector is intentionally read-only with respect to business code and databases. It writes
-only the requested reports under ``migrations/reports/phase-0``. Runtime imports and tests use a
+only the requested reports under ``docs/history/migrations/phase-0``. Runtime imports and tests use a
 fresh temporary data root that is removed after every run.
 """
 
@@ -1035,10 +1035,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     repo_root = args.repo_root.resolve()
-    output_dir = repo_root / "migrations" / "reports" / "phase-0"
+    output_dir = repo_root / "docs" / "history" / "migrations" / "phase-0"
     tracked = _tracked_paths(
         repo_root,
-        excluded_prefixes=("migrations/reports/phase-0/",),
+        excluded_prefixes=("docs/history/migrations/phase-0/",),
     )
     head_blobs = _read_head_blobs(repo_root, tracked)
     git_head = subprocess.run(
