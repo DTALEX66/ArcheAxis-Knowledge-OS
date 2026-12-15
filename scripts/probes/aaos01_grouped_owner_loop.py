@@ -632,7 +632,20 @@ return new Promise(resolve=>{
   };
   const kinds=['pointerdown','pointerup','click'];
   kinds.forEach(kind=>document.addEventListener(kind,capture,true));
-  const observer={finish:()=>{
+  // Two frames can agree while the dock is temporarily narrower. Check the
+  // same node, exact box and scroll chain again at the driver handoff. A new
+  // center is never a substitute for the actual point about to be sent.
+  const observer={preflight:(reveal,point)=>{
+   const now=sample(),samePoint=p=>p?.x===last.point.x&&p?.y===last.point.y;
+   const same=now.node===node&&JSON.stringify(now.rect)===JSON.stringify(last.rect)&&
+    now.ancestors.length===last.ancestors.length&&now.ancestors.every((a,i)=>
+     a.node===last.ancestors[i].node&&a.x===last.ancestors[i].x&&a.y===last.ancestors[i].y);
+   const hit=document.elementFromPoint(last.point.x,last.point.y);
+   const target=!!hit&&node.contains(hit),aligned=samePoint(reveal)&&samePoint(point);
+   return {ready:aligned&&same&&target&&now.hit===true&&events.length===0&&overflow===0,
+    aligned,same,target,rect:now.rect,point:now.point,
+    ancestor_scroll:now.ancestors?.map(a=>({x:a.x,y:a.y}))};
+  },finish:()=>{
    kinds.forEach(kind=>document.removeEventListener(kind,capture,true));
    if(window.__aaosTargetPointerProbe===observer)delete window.__aaosTargetPointerProbe;
    const current=sample();
@@ -778,16 +791,32 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
             time.sleep(.15)
         raise TimeoutError("Target remains clipped after bounded trusted scrolling")
 
+    def _confirm_pointer_target(self, revealed, armed, sampled_at):
+        # A missing observation is not permission to dispatch. Never replay
+        # uncertain input, even if it happened before the planned command.
+        check = self.js("return window.__aaosTargetPointerProbe?.preflight("
+                        + json.dumps(revealed.get("point")) + "," + json.dumps(armed["point"]) + ")??null;")
+        armed["before_input"] = check
+        if isinstance(check, dict) and check.get("ready") is True and time.monotonic() - sampled_at < .15:
+            return True
+        retired = self.js("return window.__aaosTargetPointerProbe?.finish()??null;")
+        assert isinstance(retired, dict) and retired.get("events") == [] and retired.get("overflow") == 0, \
+            "Uncertain pre-dispatch input; action is not replayed"
+        armed["retired_before_input"] = True
+        return False
+
     def click_revealed_selector(self, selector):
         for _ in range(3):
-            self.reveal_selector(selector)
+            revealed = self.reveal_selector(selector)
             # Keep the original three pre-input attempts. Each attempt samples the
             # same unique node/box/ancestor scroll on consecutive animation frames,
             # then recalculates the point and arms a passive delivery observer.
             sampled_at = time.monotonic()
             still_there = self.js(pointer_actionability_script(selector))
             self.evidence.append({"action": "target_pointer_readiness", "selector": selector, "observation": still_there})
-            if still_there.get("hit") and still_there.get("stable") and still_there.get("armed") and still_there.get("count") == 1 and still_there.get("disabled") is False:
+            if (still_there.get("hit") and still_there.get("stable") and still_there.get("armed")
+                    and still_there.get("count") == 1 and still_there.get("disabled") is False
+                    and self._confirm_pointer_target(revealed, still_there, sampled_at)):
                 point = still_there["point"]
                 delivered = {"action": "trusted_pointer_delivery", "selector": selector, "command_completed": False}
                 try:

@@ -122,6 +122,8 @@ document.elementFromPoint=()=>document.querySelector('button[data-page-id="03"]'
         actions = []
         def observe(script):
             # Synthetic actionability/delivery facts for this dispatcher unit test.
+            if "__aaosTargetPointerProbe?.preflight(" in script:
+                return {"ready": True}
             if "__aaosTargetPointerProbe?.finish()" in script:
                 return {"overflow": 0, "events": [
                     {"type": kind, "trusted": True, "target": True, "button": 0}

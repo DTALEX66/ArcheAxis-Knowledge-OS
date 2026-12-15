@@ -500,7 +500,7 @@ console.log(JSON.stringify(window.__aaosNavPointerProbe.samples[0]));
     def test_revealed_click_is_one_pointer_click_after_hit_testing(self):
         probe = load_probe()
         commands, evidence = [], []
-        values = iter([{"ready":True,"disabled":False,"point":{"x":30,"y":40}}, pointer_ready(), pointer_proof()])
+        values = iter([{"ready":True,"disabled":False,"point":{"x":30,"y":40}}, pointer_ready(), {"ready": True}, pointer_proof()])
         ui = probe.GroupedUI(lambda _:next(values), lambda _:None,
             lambda *_:"node", lambda *args:commands.append(args), evidence)
         ui.click_revealed_selector("//button[@id='target']")
@@ -539,7 +539,7 @@ console.log(JSON.stringify(window.__aaosNavPointerProbe.samples[0]));
         commands, evidence = [], []
         values = iter([{"ready": False, "disabled": True},
                        {"ready": True, "disabled": False, "point": {"x": 30, "y": 40}},
-                       pointer_ready(), pointer_proof()])
+                       pointer_ready(), {"ready": True}, pointer_proof()])
         ui = probe.GroupedUI(lambda _: next(values), lambda _: None, lambda *_: "node",
             lambda *args: commands.append(args), evidence)
         with patch.object(probe.time, "sleep") as sleep:
@@ -577,7 +577,7 @@ console.log(JSON.stringify(window.__aaosNavPointerProbe.samples[0]));
         values = iter([{"ready": True, "disabled": False, "point": {"x": 10, "y": 20}},
                        {"hit": False, "disabled": True},
                        {"ready": True, "disabled": False, "point": {"x": 30, "y": 40}},
-                       pointer_ready(), pointer_proof()])
+                       pointer_ready(), {"ready": True}, pointer_proof()])
         ui = probe.GroupedUI(lambda _: next(values), lambda _: None, lambda *_: "node",
             lambda *args: commands.append(args), [])
         with patch.object(probe.time, "sleep") as sleep:
@@ -616,7 +616,7 @@ console.log(JSON.stringify(window.__aaosNavPointerProbe.samples[0]));
         values = iter([
             {"ready": False, "reason": "No reachable scroll container", "target": {"x": 1043, "y": 679}},
             {"ready": True, "disabled": False, "point": {"x": 770, "y": 679}},
-            pointer_ready(770, 679), pointer_proof(),
+            pointer_ready(770, 679), {"ready": True}, pointer_proof(),
         ])
         ui = probe.GroupedUI(lambda _: next(values), lambda _: None, lambda *_: "node",
             lambda *args: commands.append(args), evidence)
@@ -630,7 +630,7 @@ console.log(JSON.stringify(window.__aaosNavPointerProbe.samples[0]));
         commands = []
         values = iter([
             {"ready": True, "disabled": False, "point": {"x": 10, "y": 20}}, {"hit": False, "disabled": False},
-            {"ready": True, "disabled": False, "point": {"x": 30, "y": 40}}, pointer_ready(), pointer_proof(),
+            {"ready": True, "disabled": False, "point": {"x": 30, "y": 40}}, pointer_ready(), {"ready": True}, pointer_proof(),
         ])
         ui = probe.GroupedUI(lambda _: next(values), lambda _: None, lambda *_: "node",
             lambda *args: commands.append(args), [])
@@ -678,6 +678,78 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 else:
                     self.assertFalse(row["facts"].get("armed", False))
 
+    def test_handoff_refuses_drift_without_spending_an_input(self):
+        probe = load_probe()
+        for check in [None, {"ready": False}, {"ready": "unknown"}]:
+            with self.subTest(check=check):
+                commands, evidence = [], []
+                observations = iter(sum(([
+                    {"ready": True, "disabled": False, "point": {"x": 610, "y": 464}},
+                    pointer_ready(624, 500), check, {"events": [], "overflow": 0}
+                ] for _ in range(3)), []))
+                ui = probe.GroupedUI(lambda _: next(observations), lambda _: None, lambda *_: "node",
+                                     lambda *args: commands.append(args), evidence)
+                with patch.object(probe.time, "sleep") as sleep, self.assertRaises(TimeoutError):
+                    ui.click_revealed_selector("//button")
+                self.assertEqual(commands, [])
+                self.assertEqual(sleep.call_count, 3)
+                self.assertEqual(sum(row.get("observation", {}).get("retired_before_input", False)
+                                     for row in evidence), 3)
+
+    def test_handoff_never_retries_unexpected_events_or_dispatches_after_deadline(self):
+        probe = load_probe()
+        for retired in [None, {"events": [{"type": "click"}], "overflow": 0}, {"events": [], "overflow": 1}]:
+            values = iter([{"ready": True, "disabled": False, "point": {"x": 30, "y": 40}},
+                           pointer_ready(), {"ready": True}, retired])
+            commands = []
+            ui = probe.GroupedUI(lambda _: next(values), lambda _: None, lambda *_: "node",
+                                 lambda *args: commands.append(args), [])
+            with patch.object(probe.time, "monotonic", side_effect=[0, .151]), \
+                    self.assertRaisesRegex(AssertionError, "not replayed"):
+                ui.click_revealed_selector("//button")
+            self.assertEqual(commands, [])
+
+    def test_handoff_observes_original_point_not_just_changed_center(self):
+        probe = load_probe()
+        script = probe.pointer_actionability_script("//button")
+        harness = r"""
+const script=SCRIPT;
+(async()=>{const rows=[];
+for(const k of ['stable','reveal','moved','scroll','covered','replaced','disabled','wire','early-input']){
+ let after=false;const listeners=new Map(),window={};
+ const parent={parentElement:null,closest:()=>null,get scrollTop(){return after&&k==='scroll'?528:480},scrollLeft:0};
+ const make=()=>({parentElement:parent,getClientRects:()=>[{}],closest:()=>null,
+  matches:()=>after&&k==='disabled',contains(n){return n===this},
+  getBoundingClientRect(){const top=446.8125-(after&&k==='moved'?48:0);
+   return {left:290.921875,right:930.03125,top,bottom:top+36,width:639.109375,height:36};}});
+ const save=make(),replacement=make(),read=make(),node=()=>after&&k==='replaced'?replacement:save;
+ const document={evaluate:()=>({snapshotLength:1,snapshotItem:()=>node()}),
+  elementFromPoint:(x,y)=>after&&(k==='covered'||(k==='moved'&&y===464))?read:node(),
+  addEventListener:(kind,fn)=>listeners.set(kind,fn),removeEventListener:kind=>listeners.delete(kind)};
+ const run=new Function('document','window','getComputedStyle','XPathResult','requestAnimationFrame','innerWidth','innerHeight',script);
+ const facts=await run(document,window,()=>({display:'block',visibility:'visible'}),{ORDERED_NODE_SNAPSHOT_TYPE:7},cb=>cb(),960,624);
+ after=true;
+ if(k==='early-input')listeners.get('pointerdown')({type:'pointerdown',isTrusted:true,target:save,button:0,clientX:610,clientY:464});
+ const observer=window.__aaosTargetPointerProbe,probe=observer.preflight(k==='reveal'?{x:624,y:500}:facts.point,k==='wire'?{x:0,y:0}:facts.point);
+ const proof=observer.finish();
+ rows.push({k,point:facts.point,armed:facts.armed,probe,pending:proof.events.length,listeners:listeners.size});
+}console.log(JSON.stringify(rows))})().catch(err=>{console.error(err);process.exit(1)});
+""".replace("SCRIPT", json.dumps(script))
+        result = subprocess.run([shutil.which("node") or "node", "-e", harness], capture_output=True,
+                                text=True, encoding="utf-8", check=True)
+        rows = json.loads(result.stdout)
+        self.assertEqual(len(rows), 9)
+        for row in rows:
+            self.assertTrue(row["armed"])
+            self.assertEqual(row["point"], {"x": 610, "y": 464})
+            self.assertIs(row["probe"]["ready"], row["k"] == "stable")
+            self.assertEqual(row["listeners"], 0)
+            self.assertEqual(row["pending"], int(row["k"] == "early-input"))
+            if row["k"] == "moved":
+                self.assertFalse(row["probe"]["target"])
+                self.assertEqual(row["probe"]["point"], {"x": 610, "y": 416})
+
+
     def test_unstable_pre_pointer_samples_share_three_original_attempts_without_input(self):
         probe = load_probe()
         for change in ({"stable": False}, {"count": 2}, {"disabled": True}, {"hit": False}):
@@ -700,7 +772,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         for proof in variants:
             with self.subTest(proof=proof):
                 commands, evidence = [], []
-                values = iter([{"ready": True, "disabled": False, "point": {"x": 10, "y": 20}}, pointer_ready(), proof])
+                values = iter([{"ready": True, "disabled": False, "point": {"x": 30, "y": 40}}, pointer_ready(), {"ready": True}, proof])
                 ui = probe.GroupedUI(lambda _: next(values), lambda _: None, lambda *_: "node",
                                      lambda *args: commands.append(args), evidence)
                 with self.assertRaisesRegex(AssertionError, "not replayed"):
@@ -713,7 +785,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         probe = load_probe()
         commands, evidence = [], []
         reason = RuntimeError("unknown delivery")
-        values = iter([{"ready": True, "disabled": False}, pointer_ready(), None])
+        values = iter([{"ready": True, "disabled": False, "point": {"x": 30, "y": 40}}, pointer_ready(), {"ready": True}, None])
         def command(*args):
             commands.append(args)
             raise reason
@@ -1203,6 +1275,8 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         commands, observations, actions = [], [], []
         def observe(script):
             observations.append(script)
+            if "__aaosTargetPointerProbe?.preflight(" in script:
+                return {"ready": True}
             if script.startswith("return window.__aaosTargetPointerProbe"):
                 return pointer_proof()
             if "requestAnimationFrame" in script:
@@ -1287,6 +1361,8 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 self.probe.assert_quote_selection({**proof, field: wrong}, text)
         commands, scripts, result = [], [], {}
         def observe(script):
+            if "__aaosTargetPointerProbe?.preflight(" in script:
+                return {"ready": True}
             if script.startswith("return window.__aaosTargetPointerProbe"):
                 return pointer_proof()
             if "requestAnimationFrame" in script:

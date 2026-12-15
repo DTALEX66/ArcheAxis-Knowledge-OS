@@ -75,6 +75,8 @@ class TeachingDraftProbeTests(unittest.TestCase):
         calls = []
         def observe(script):
             # Synthetic facts keep this test focused on the current Dock scope.
+            if "__aaosTargetPointerProbe?.preflight(" in script:
+                return {"ready": True}
             if '__aaosTargetPointerProbe?.finish()' in script:
                 return {'overflow': 0, 'events': [
                     {'type': kind, 'trusted': True, 'target': True, 'button': 0}
