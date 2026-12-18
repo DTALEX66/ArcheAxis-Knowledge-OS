@@ -1,3 +1,4 @@
+import { expectUnsavedDraftDialog, expectNoUnsavedDraftDialog, stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import {act,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {useState} from "react";
@@ -11,9 +12,9 @@ import {layoutPresets} from "../workspace/WorkspaceController";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call,verifyCanonicalCore:vi.fn().mockResolvedValue(undefined)}));
 vi.mock("../api/workspace",async original=>({...await original<typeof import("../api/workspace")>(),getRecoveryStatus:vi.fn().mockResolvedValue({state:"ready",safe_mode:false,backend_available:true,message:"SIMULATED ready",backups:[],external_dev:false})}));
-vi.mock("../spaces/SpaceView",async original=>({...await original<typeof import("../spaces/SpaceView")>(),SpaceView:(props:{uiPageId?:string;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void})=>{
+vi.mock("../spaces/SpaceView",async original=>({...await original<typeof import("../spaces/SpaceView")>(),SpaceView:(props:{uiPageId?:string;initialLearningItemKey?:string;onReviewItem?:(key:string)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void})=>{
  const [draft,setDraft]=useState("");
- return <section aria-label={`SIMULATED view ${props.uiPageId}`}><output data-testid="dock-document">{props.initialDocumentId}</output><input aria-label={`draft-${props.uiPageId}`} value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>props.onOpenDocument?.("doc_a")}>模拟打开A</button><button onClick={()=>props.onOpenDocument?.("doc_b")}>模拟打开B</button><button onClick={()=>props.onOpenPage?.("22")}>模拟查看回执</button><button onClick={()=>props.onOpenPage?.("14")}>SIMULATED goto 14</button></section>;
+ return <section aria-label={`SIMULATED view ${props.uiPageId}`}>{props.uiPageId==="06"&&<><button onClick={()=>props.onReviewItem?.("same-draft")}>模拟打开草稿题目</button><output data-testid="review-key">{props.initialLearningItemKey}</output></>}<output data-testid="dock-document">{props.initialDocumentId}</output><input aria-label={`draft-${props.uiPageId}`} value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>props.onOpenDocument?.("doc_a")}>模拟打开A</button><button onClick={()=>props.onOpenDocument?.("doc_b")}>模拟打开B</button><button onClick={()=>props.onOpenPage?.("22")}>模拟查看回执</button><button onClick={()=>props.onOpenPage?.("14")}>SIMULATED goto 14</button></section>;
 }}));
 class ResizeObserverStub{observe(){}unobserve(){}disconnect(){}}
 let read:WorkingRead;
@@ -49,12 +50,19 @@ async function page(id:string){
   }
   await waitFor(()=>expect(document.querySelector(".app-shell")).toHaveAttribute("data-cabin-page",id));
 }
+function revealHomeTab() {
+  const layout = screen.getByTitle("布局与面板");
+  fireEvent.click(layout);
+  fireEvent.click(screen.getByRole("button", { name: "显示标签栏" }));
+  fireEvent.click(layout);
+  expect(tab("今日工作台")).toHaveAttribute("aria-selected", "true");
+}
 function tab(name:string){return screen.getByRole("tab",{name});}
 function select(name:string){tab(name).focus();fireEvent.keyDown(tab(name),{key:"Enter"});}
 function dirty(value:boolean){act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"dock-regression",dirty:value}})));}
 
 it("actual App/Dock sync native activation and close fallback without reopening the closed tab",async()=>{
- await start();await page("17");select("今日工作台");
+ await start();revealHomeTab();await page("17");select("今日工作台");
  await waitFor(()=>expect(window.location.hash).toBe("#page=01"));expect(screen.getByLabelText("draft-01")).toBeVisible();
  select("全部能力与未来蓝图");await waitFor(()=>expect(window.location.hash).toBe("#page=17"));
  fireEvent.click(screen.getByRole("button",{name:"关闭视图 全部能力与未来蓝图"}));
@@ -63,14 +71,103 @@ it("actual App/Dock sync native activation and close fallback without reopening 
 });
 it("same-page navigation reopens the final closed view with the exact retained draft",async()=>{
  await start();const draft=screen.getByLabelText("draft-01");fireEvent.change(draft,{target:{value:"retained final draft"}});
+ revealHomeTab();
  fireEvent.click(screen.getByRole("button",{name:"关闭视图 今日工作台"}));expect(screen.queryByRole("tab",{name:"今日工作台"})).not.toBeInTheDocument();
  await page("01");await waitFor(()=>expect(draft).toBeVisible());expect(screen.getByLabelText("draft-01")).toBe(draft);expect(draft).toHaveValue("retained final draft");
 });
+it.each([["左右分栏","new"],["上下分栏","existing"],["并排打开当前文档","document"]] as const)(
+ "asks before %s changes any group and applies the approved placement only once",async(label,kind)=>{
+  const view=await start();
+  if(kind==="existing"){await page("17");await page("01");}
+  if(kind==="document")fireEvent.click(screen.getByRole("button",{name:"模拟打开A"}));
+  const draft=await screen.findByLabelText<HTMLInputElement>(kind==="document"?"draft-03":"draft-01");
+  fireEvent.change(draft,{target:{value:"分栏前保留的草稿"}});
+  const layout=screen.getByTitle("布局与面板");
+  const dock=screen.getByLabelText("自由布局工作区");
+  const groups=()=>view.container.querySelectorAll(".dv-groupview");
+  const before=Number(dock.getAttribute("data-panel-count")),hash=window.location.hash;
+  expect(groups()).toHaveLength(1);
+  dirty(true);
+  function request(){
+   if(!layout.closest("details")!.open)fireEvent.click(layout);
+   const button=screen.getByRole("button",{name:label});
+   button.focus();fireEvent.click(button);
+   const dialog=expectUnsavedDraftDialog();
+   expect(groups()).toHaveLength(1);
+   expect(dock).toHaveAttribute("data-panel-count",String(before));
+   expect(window.location.hash).toBe(hash);
+   return dialog;
+  }
+  request();stayWithUnsavedDraft();
+  await waitFor(()=>expect(layout).toHaveFocus());
+  expect(groups()).toHaveLength(1);
+  expect(dock).toHaveAttribute("data-panel-count",String(before));
+  expect(window.location.hash).toBe(hash);expect(draft).toBeVisible();
+  expect(draft).toHaveValue("分栏前保留的草稿");
+  const dialog=request();
+  fireEvent.click(within(dialog).getByRole("button",{name:"仍然离开"}));
+  await waitFor(()=>expect(groups()).toHaveLength(2));
+  expectNoUnsavedDraftDialog();
+  expect(dock).toHaveAttribute("data-panel-count",String(before+(kind==="existing"?0:1)));
+  expect(window.location.hash).toBe(kind==="document"?"#page=03":"#page=17");
+  expect(tab(kind==="document"?"文档 · doc_a":"全部能力与未来蓝图")).toHaveAttribute("aria-selected","true");
+  expect(draft).toBeVisible();expect(draft).toHaveValue("分栏前保留的草稿");
+  dirty(false);
+ });
+it.each(["rail","hash"])("retains the exact selection, focus, scroll and draft when cancelling %s",async path=>{
+ await start();
+ await page("17");
+ const draft=await screen.findByLabelText<HTMLInputElement>("draft-17");
+ const region=draft.closest("section")!;
+ const value="第一段\n第二段保留原稿";
+ fireEvent.change(draft,{target:{value}});
+ draft.focus();
+ draft.setSelectionRange(2,6);
+ region.scrollTop=73;
+ dirty(true);
+ const previous=[draft.selectionStart,draft.selectionEnd,region.scrollTop];
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
+ if(path==="hash")act(()=>{
+  window.history.replaceState(null,"","#page=05");
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+ });
+ else fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"研究与比较"}));
+ expect(confirm).not.toHaveBeenCalled();
+ const dialog=expectUnsavedDraftDialog();
+ expect(within(dialog).getByRole("button",{name:"留在本页"})).toHaveFocus();
+ if(path==="hash")stayWithUnsavedDraft();
+ else fireEvent.keyDown(document.activeElement!,{key:"Escape",code:"Escape"});
+ await waitFor(()=>expect(draft).toHaveFocus());
+ expect(screen.getByLabelText("draft-17")).toBe(draft);
+ expect(draft).toBeVisible();
+ expect(draft).toHaveValue(value.replace("\n",""));
+ expect([draft.selectionStart,draft.selectionEnd,region.scrollTop]).toEqual(previous);
+ expect(window.location.hash).toBe("#page=17");
+ dirty(false);
+});
+it("activates only the confirmed tab after rolling back a protected change",async()=>{
+ await start();revealHomeTab();
+ await page("17");
+ const draft=screen.getByLabelText("draft-17");
+ fireEvent.change(draft,{target:{value:"逐字保留"}});
+ dirty(true);
+ select("今日工作台");
+ const dialog=await screen.findByRole("alertdialog");
+ await waitFor(()=>expect(draft).toBeVisible());
+ expect(window.location.hash).toBe("#page=17");
+ fireEvent.click(within(dialog).getByRole("button",{name:"仍然离开"}));
+ await waitFor(()=>expect(window.location.hash).toBe("#page=01"));
+ expect(tab("今日工作台")).toHaveAttribute("aria-selected","true");
+ dirty(false);
+ await page("17");
+ expect(screen.getByLabelText("draft-17")).toBe(draft);
+ expect(draft).toHaveValue("逐字保留");
+});
 it("refused, composing and restoring native tab changes retain the accepted view and draft",async()=>{
- await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"never discarded"}});
+ await start();revealHomeTab();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"never discarded"}});
  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);dirty(true);select("今日工作台");
- await waitFor(()=>expect(draft).toBeVisible());expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=17");
- fireEvent.click(screen.getByRole("button",{name:"关闭视图 全部能力与未来蓝图"}));await waitFor(()=>expect(draft).toBeVisible());expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true");
+ await waitFor(()=>expect(draft).toBeVisible());stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();expect(window.location.hash).toBe("#page=17");
+ fireEvent.click(screen.getByRole("button",{name:"关闭视图 全部能力与未来蓝图"}));await screen.findByRole("alertdialog");stayWithUnsavedDraft();await waitFor(()=>expect(draft).toBeVisible());expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true");
  dirty(false);fireEvent.compositionStart(window);select("今日工作台");await waitFor(()=>expect(draft).toBeVisible());fireEvent.compositionEnd(window);
  act(()=>window.dispatchEvent(new Event("workspace-restore-start")));select("今日工作台");expect(draft).toBeVisible();act(()=>window.dispatchEvent(new Event("workspace-restore-finish")));
  expect(draft).toHaveValue("never discarded");expect(window.location.hash).toBe("#page=17");
@@ -78,6 +175,7 @@ it("refused, composing and restoring native tab changes retain the accepted view
 });
 it("late layout hydration cannot reopen a final view the user has already closed",async()=>{
  await start(false);const draft=screen.getByLabelText("draft-01");fireEvent.change(draft,{target:{value:"closed during read"}});
+ revealHomeTab();
  fireEvent.click(screen.getByRole("button",{name:"关闭视图 今日工作台"}));
  await act(async()=>resolveLayout(layoutReply()));
  expect(screen.queryByRole("tab",{name:"今日工作台"})).not.toBeInTheDocument();expect(screen.getByText(/已读取已保存的布局；保留当前视图/)).toBeInTheDocument();
@@ -89,10 +187,29 @@ it("late layout hydration keeps the accepted object presentation instead of repl
  await waitFor(()=>expect(tab("文档 · doc_a")).toHaveAttribute("aria-selected","true"));
  await act(async()=>resolveLayout(layoutReply()));expect(tab("文档 · doc_a")).toHaveAttribute("aria-selected","true");expect(screen.getByText(/已读取已保存的布局；保留当前视图/)).toBeInTheDocument();
 });
+it("keeps a same-pane review selection local and still asks before leaving the review",async()=>{
+ await start();revealHomeTab();await page("06");
+ const draft=await screen.findByLabelText("draft-06");
+ fireEvent.change(draft,{target:{value:"本题原答案"}});
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
+ dirty(true);
+ fireEvent.click(screen.getByRole("button",{name:"模拟打开草稿题目"}));
+ await waitFor(()=>expect(screen.getByTestId("review-key")).toHaveTextContent("same-draft"));
+ expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();
+ expect(screen.getByLabelText("draft-06")).toBe(draft);
+ expect(draft).toHaveValue("本题原答案");
+ select("今日工作台");
+ await screen.findByRole("alertdialog");stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();
+ expect(window.location.hash).toBe("#page=06");
+ expect(draft).toBeVisible();
+ expect(draft).toHaveValue("本题原答案");
+ dirty(false);
+});
+
 it("native return to an AI family restores the last requested receipt page and retained session",async()=>{
- await start();await page("14");const draft=screen.getByLabelText("draft-14");fireEvent.change(draft,{target:{value:"frozen request"}});dirty(true);
+ await start();revealHomeTab();await page("14");const draft=screen.getByLabelText("draft-14");fireEvent.change(draft,{target:{value:"frozen request"}});dirty(true);
  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
- await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(confirm).not.toHaveBeenCalled();expect(screen.getByLabelText("draft-22")).toBe(draft);
+ await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();expect(screen.getByLabelText("draft-22")).toBe(draft);
  dirty(false);await page("17");select("任务与记录");
  await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(screen.getByLabelText("draft-22")).toBe(draft);expect(draft).toHaveValue("frozen request");
 });
@@ -130,6 +247,73 @@ it("explicit working recovery adopts its scene without overwriting a retained do
  await waitFor(()=>expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true"));expect(window.location.hash).toBe("#page=17");expect(object).toHaveAttribute("aria-label","draft-03");expect(object).toHaveValue("object A is not page17");
 });
 
+it("retains one Orbit header and usable Dock controls across the five workspaces and the blueprint", async () => {
+  await start();
+  const location = screen.getByLabelText("当前工作位置");
+  const header = within(location.closest("header")!);
+  const tools = header.getByRole("group", { name: "搜索与工作空间工具" });
+  const more = within(tools).getByTitle("更多");
+  const command = within(tools).getByRole("button", { name: "打开全局命令" });
+  const views = header.getByTitle("已打开视图");
+  const layout = header.getByTitle("布局与面板");
+  const list = within(views.closest("details")!);
+  const routes = [
+    ["01", "工作台", "今日工作台"], ["02", "资料与知识", "知识库"],
+    ["05", "研究与比较", "研究空间"], ["06", "学习与表达", "学习路径"],
+    ["07", "课程与视觉教学", "课程与视觉教学"], ["13", "AI 复用", "项目记忆与上下文"],
+    ["17", "全部能力与未来蓝图", "全部能力与未来蓝图"],
+  ];
+  for (const [id, label, title] of routes) {
+    if (id !== "01") await page(id);
+    await waitFor(() => expect(screen.getByLabelText("draft-" + id)).toBeVisible());
+    expect(screen.getByLabelText("当前工作位置")).toBe(location);
+    expect(location).toHaveTextContent(label);
+    expect(header.getByRole("group", { name: "搜索与工作空间工具" })).toBe(tools);
+    expect(within(tools).getByTitle("更多")).toBe(more);
+    expect(header.getByRole("button", { name: "打开全局命令" })).toBe(command);
+    for (const entry of [more, command, views, layout]) expect(entry).toBeVisible();
+    expect(command).toHaveAttribute("aria-keyshortcuts", "Control+K");
+
+    fireEvent.click(more);
+    const menu = within(more.closest("details")!);
+    for (const name of ["打开伴学", "使用引导", "系统与诊断"]) {
+      const action = menu.getByRole("button", { name });
+      expect(action).toBeVisible();
+      expect(action).toBeEnabled();
+    }
+    fireEvent.click(more);
+    fireEvent.click(views);
+    await waitFor(() => expect(list.getByRole("button", { name: title, current: "page" })).toBeVisible());
+    fireEvent.click(views);
+    fireEvent.click(layout);
+    const bar = within(header.getByRole("toolbar", { name: "布局操作" }));
+    expect(bar.getByRole("button", { name: "显示标签栏" })).toBeEnabled();
+    fireEvent.click(layout);
+  }
+
+  fireEvent.click(command);
+  const palette = within(await screen.findByRole("dialog", { name: "全局命令" }));
+  fireEvent.change(palette.getByRole("searchbox", { name: "搜索空间或命令" }), { target: { value: "项目记忆与上下文" } });
+  fireEvent.click(within(palette.getByRole("group", { name: "页面" })).getByRole("option", { name: /项目记忆与上下文/ }));
+  await waitFor(() => expect(screen.getByLabelText("draft-13")).toBeVisible());
+  expect(location).toHaveTextContent("AI 复用");
+  fireEvent.click(views);
+  fireEvent.click(list.getByRole("button", { name: "全部能力与未来蓝图" }));
+  await waitFor(() => expect(screen.getByLabelText("draft-17")).toBeVisible());
+  if (views.closest("details")!.open) fireEvent.click(views);
+  fireEvent.click(layout);
+  const bar = within(header.getByRole("toolbar", { name: "布局操作" }));
+  const lock = bar.getByRole("button", { name: "锁定布局" });
+  const split = bar.getByRole("button", { name: "左右分栏" });
+  expect(split).toBeEnabled();
+  fireEvent.click(lock);
+  expect(split).toBeDisabled();
+  fireEvent.click(lock);
+  expect(split).toBeEnabled();
+  fireEvent.click(bar.getByRole("button", { name: "显示标签栏" }));
+  expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected", "true");
+});
+
 it("uses the Fusion rail even when a retired sidebar preference is saved", async()=>{
  localStorage.setItem("aaos.navigation-appearance.v1","sidebar");await start();
  expect(screen.getByRole("navigation",{name:"工作区入口"})).toBeInTheDocument();
@@ -142,7 +326,7 @@ it("the Fusion rail uses the existing draft refusal guard without replacing the 
  await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"retained through rail navigation"}});dirty(true);
  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
  fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
- await waitFor(()=>expect(confirm).toHaveBeenCalledOnce());expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through rail navigation");dirty(false);
+ await screen.findByRole("alertdialog");stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through rail navigation");dirty(false);
 });
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.

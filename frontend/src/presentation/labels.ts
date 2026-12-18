@@ -155,7 +155,7 @@ export function sourceLabel(value: unknown, index = 0): string {
   return `本地资料 ${index + 1}`;
 }
 
-const SAFE_ERROR = "本地数据暂时不可用，请稍后重试或打开运行诊断。";
+const SAFE_ERROR = "本地数据暂时不可用，请稍后重试。";
 
 // UI-03: 离线、冲突、权限、缺失对象是四种不同的用户处境，合并成一句话会让人去查错误的地方。
 // 只分类本地核心的已知失败形状，其它错误不编造原因。通用的“核心不可用”故意不在此列：
@@ -190,7 +190,7 @@ export function coreFailureReason(error: unknown): string | null {
   if (value.code === "unauthorized") return "权限：你暂时不能执行此操作；内容未改动。";
   if (value.status === 404) return "缺失：此条目暂时找不到，请刷新列表；当前内容已保留。";
   if (value.status === 429) return "繁忙：正在处理其他任务，请稍后重试；本次结果尚未确认。";
-  if (value.code === "incompatible") return "不兼容：应用版本暂不兼容，已停止读取；请查看运行诊断，本次结果尚未确认。";
+  if (value.code === "incompatible") return "不兼容：版本不匹配，已停止读取，结果待确认。";
   return null;
 }
 

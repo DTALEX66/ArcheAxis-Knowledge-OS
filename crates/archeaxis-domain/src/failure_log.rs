@@ -251,7 +251,9 @@ pub fn append(conn: &mut Connection, input: Append) -> Result<Value, Error> {
     })?;
     let mut previous = None;
     for (i, e) in value.entries.iter().enumerate() {
-        if e.operation == input.operation
+        // The unknown placeholder can represent unrelated requests. Never combine them.
+        if input.operation != Operation::UnknownOperation
+            && e.operation == input.operation
             && e.status == input.status
             && e.code == input.code
             && e.reason == input.reason

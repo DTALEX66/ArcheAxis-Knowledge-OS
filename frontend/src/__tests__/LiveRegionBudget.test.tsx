@@ -422,11 +422,11 @@ describe("raw payloads stay off the reading surface", () => {
     const { container } = render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} />);
     expect(bridge.call).not.toHaveBeenCalled();
     await userEvent.setup().click(screen.getByRole("button", { name: /AI 学习资产与受控调用/ }));
-    await screen.findByText(/已读取当前视图的范围化状态/);
+    await screen.findByText(/已读取当前视图权限/);
 
-    // The human-readable summary is still on the reading surface...
-    expect(screen.getByText(/连接\/权限/)).toHaveTextContent("已禁用");
-    expect(screen.getByText(/连接\/权限/)).toHaveTextContent("状态未知");
+    const permission = screen.getByText("查看各项权限 · 1 项已禁用",{selector:"summary"});
+    expect(permission).toBeVisible();
+    expect(permission.closest("details")?.open).toBe(false);
     // ...and the raw dump that used to sit under it is gone.
     const details = screen.getByRole("article", { name: "能力详情" });
     expect(details.querySelectorAll("pre")).toHaveLength(0);
@@ -436,7 +436,7 @@ describe("raw payloads stay off the reading surface", () => {
 
     const entries = renderHook(useDiagnostics);
     const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
-    await userEvent.setup().click(screen.getByText("查看连接、权限与运行情况",{selector:"summary"}));
+    await userEvent.setup().click(permission);
     await userEvent.setup().click(screen.getByRole("button", { name: /能力运行详细信息 · AI回答/ }));
     expect(entries.result.current[0]).toMatchObject({label:"能力运行详细信息 · AI回答",payload:{...observation,enabled:false,health:"UNKNOWN"}});
     expect(debug).not.toHaveBeenCalled();

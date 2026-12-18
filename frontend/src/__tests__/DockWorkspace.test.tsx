@@ -11,7 +11,7 @@ import {useDocumentWriteLease} from "../workspace/documentSessions";
 import {layoutPresets} from "../workspace/WorkspaceController";
 const counters=vi.hoisted(()=>({mounts:0,closes:0,inspect:new Map<string,InspectionHandler>(),working:null as null|{server:{workspace_id:string;restore_epoch:string};state:{active_document:null;drafts?:Record<string,unknown>}}}));
 vi.mock("../presentation/useCoreWorkingState",()=>({useOptionalCoreWorkingState:()=>counters.working}));
-vi.mock("../spaces/SpaceView",()=>({SpaceView:({uiPageId,initialDocumentId,onInspect}:{uiPageId:string;initialDocumentId?:string;onInspect:InspectionHandler})=>{counters.inspect.set(`${uiPageId}:${initialDocumentId??""}`,onInspect);const [draft,setDraft]=useState(()=>{counters.mounts++;return "";});const outlet=useContext(StitchResearchOutlet);const lease=useDocumentWriteLease(initialDocumentId);return <><label>文档草稿 {uiPageId}<input aria-label={`draft-${uiPageId}${initialDocumentId?":"+initialDocumentId:""}`} disabled={!lease.canWrite} value={draft} onChange={e=>setDraft(e.target.value)}/></label>{uiPageId==="05"&&outlet?.host?createPortal(<span>SIMULATED related 05</span>,outlet.host):null}</>;}}));
+vi.mock("../spaces/SpaceView",()=>({SpaceView:({uiPageId,initialDocumentId,onInspect}:{uiPageId:string;initialDocumentId?:string;onInspect:InspectionHandler})=>{counters.inspect.set(`${uiPageId}:${initialDocumentId??""}`,onInspect);const [draft,setDraft]=useState(()=>{counters.mounts++;return "";});const outlet=useContext(StitchResearchOutlet);const lease=useDocumentWriteLease(initialDocumentId,{releaseOnClose:!draft});return <><label>文档草稿 {uiPageId}<input aria-label={`draft-${uiPageId}${initialDocumentId?":"+initialDocumentId:""}`} disabled={!lease.canWrite} value={draft} onChange={e=>setDraft(e.target.value)}/></label>{uiPageId==="05"&&outlet?.host?createPortal(<span>SIMULATED related 05</span>,outlet.host):null}</>;}}));
 const observers=new Set<ResizeObserverStub>();
 class ResizeObserverStub{
  targets=new Set<Element>();
@@ -40,11 +40,11 @@ describe("actual Dockview retained business consumer",()=>{
   render(<><DockWorkspace {...props}/><DiagnosticConsole/></>);
   const draft=await screen.findByLabelText("draft-03");
   fireEvent.change(draft,{target:{value:"keep the original draft"}});
-  const notice=await screen.findByText("本地数据暂时不可用，请稍后重试或打开运行诊断。");
+  const notice=await screen.findByText("本地数据暂时不可用，请稍后重试。");
   expect(notice).toHaveAttribute("role","alert");
   expect(notice).not.toHaveTextContent("LAYOUT_DTO_INVALID");
   expect(screen.getByRole("region",{name:"诊断控制台"})).not.toHaveTextContent("LAYOUT_DTO_INVALID");
-  fireEvent.click(screen.getByRole("button",{name:"查看布局诊断：布局错误详情"}));
+  fireEvent.click(screen.getByRole("button",{name:"查看诊断：布局错误详情"}));
   expect(screen.getByRole("region",{name:"诊断控制台"})).toHaveTextContent("LAYOUT_DTO_INVALID");
   expect(draft).toHaveValue("keep the original draft");
  });
@@ -226,6 +226,29 @@ describe("actual Dockview retained business consumer",()=>{
   view.rerender(<DockWorkspace {...props}/>);
   await waitFor(()=>expect(draft).toBeVisible());expect(draft).toHaveValue("navigation draft");
  });
+ it.each([false,true])("distinguishes a closed reader from an inactive tab, dirty=%s",async dirty=>{
+  const view=render(<DockWorkspace {...props} initialDocumentId="doc-a"/>);
+  const reader=await screen.findByLabelText("draft-03:doc-a");
+  await waitFor(()=>expect(reader).toBeEnabled());
+  if(dirty)fireEvent.change(reader,{target:{value:"retain this reader draft"}});
+  view.rerender(<DockWorkspace {...props} uiPageId="05" spaceId="vault" initialDocumentId="doc-a"/>);
+  const research=await screen.findByLabelText("draft-05:doc-a");
+  await waitFor(()=>expect(research).toBeVisible());
+  expect(reader).toBeEnabled();
+  expect(research).toBeDisabled();
+  fireEvent.click(screen.getByText("布局与面板"));
+  fireEvent.click(screen.getByRole("button",{name:"关闭其他视图"}));
+  await waitFor(()=>expect(screen.getByText("已打开视图（1）")).toBeInTheDocument());
+  if(dirty){
+   expect(reader).toBeEnabled();
+   expect(reader).toHaveValue("retain this reader draft");
+   expect(research).toBeDisabled();
+  }else{
+   await waitFor(()=>expect(research).toBeEnabled());
+   expect(reader).toBeDisabled();
+  }
+  expect(counters.mounts).toBe(2);
+ });
  it("keeps tabs free of nested controls and closes the owning group without losing drafts",async()=>{
   const view=render(<DockWorkspace {...props}/>);
   const draft=await screen.findByLabelText("draft-03");
@@ -256,12 +279,19 @@ describe("actual Dockview retained business consumer",()=>{
   document.body.append(shell);
   try{
    const view=render(<DockWorkspace {...props} toolsHost={host}/>,{container:desk});
-   const close=await screen.findByRole("button",{name:"关闭视图 阅读与编辑"});
+   const layout=await screen.findByTitle("布局与面板");
+   expect(host).toContainElement(layout);
    expect(desk.querySelector(".dock-layout-options")).toBeNull();
-   const layout=host.querySelector<HTMLElement>(".dock-layout-options summary")!;
+   expect(screen.queryByRole("button",{name:"关闭视图 阅读与编辑"})).toBeNull();
    fireEvent.click(layout);
+   fireEvent.click(await screen.findByRole("button",{name:"显示标签栏"}));
+   const close=await screen.findByRole("button",{name:"关闭视图 阅读与编辑"});
    const lock=screen.getByRole("button",{name:"锁定布局"});
-   lock.focus();fireEvent.keyDown(lock,{key:"Escape"});
+   lock.focus();
+   fireEvent.keyDown(lock,{key:"Escape",keyCode:229});
+   expect(lock).toHaveFocus();
+   expect(host.querySelector("details[open]")).not.toBeNull();
+   fireEvent.keyDown(lock,{key:"Escape"});
    expect(layout).toHaveFocus();
    expect(host.querySelector("details[open]")).toBeNull();
    close.focus();fireEvent.click(close);

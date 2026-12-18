@@ -1,3 +1,4 @@
+import { stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -36,7 +37,7 @@ describe("审计缺陷回归：实际 App 与 SIMULATED 业务子端口", () => 
     };
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     act(() => window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner: "audit", dirty: true } })));
-    openSettings(); expect(confirm).toHaveBeenCalled(); expect(window.location.hash).toBe("#page=01");
+    openSettings(); stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled(); expect(window.location.hash).toBe("#page=01");
     act(() => window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner: "audit", dirty: false } })));
     fireEvent.compositionStart(window); openSettings(); expect(window.location.hash).toBe("#page=01"); fireEvent.compositionEnd(window);
     act(() => window.dispatchEvent(new Event("workspace-restore-start"))); fireEvent.click(screen.getByRole("button",{name:"界面与工具设置"})); expect(screen.queryByRole("dialog",{name:"界面与工具"})).not.toBeInTheDocument(); expect(window.location.hash).toBe("#page=01");

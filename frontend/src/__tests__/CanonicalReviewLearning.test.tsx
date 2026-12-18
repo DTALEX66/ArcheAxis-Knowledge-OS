@@ -1,3 +1,4 @@
+import {storedReview} from "./fixtures/storedReview";
 import {findLearningItemButton,getLearningItemButton} from "../test/learningQueue";
 import {useDiagnostics, resetDiagnostics} from "../presentation/diagnostics";
 import {renderHook} from "@testing-library/react";
@@ -127,8 +128,8 @@ describe("finite knowledge and learning commands",()=>{
   await user.click(screen.getByRole("button",{name:"记录复习结果"}));
   const status=await screen.findByRole("status");expect(status).toHaveTextContent("复习提交未完成");expect(status).toHaveTextContent("答案仍保留");
   expect(status).not.toHaveTextContent(/Core|REVIEW_CONTRACT|422|\/api/);expect(screen.getByLabelText("本次答案")).toHaveValue("保留我的答案");expect(screen.getByLabelText("本次答案")).toBeEnabled();
-  await user.click(screen.getByRole("button",{name:"状态与诊断：学习操作错误详情"}));
-  expect(diagnostics.result.current[0].payload).toEqual({message:rawError,status:422,code:"unavailable"});
+  await user.click(screen.getByRole("button",{name:"查看诊断：学习操作错误详情"}));
+  expect(diagnostics.result.current[0].payload).toMatchObject({message:rawError,status:422,code:"unavailable"});
   expect(bridge.call.mock.calls.filter(([op])=>op==="learning_review")).toHaveLength(1);
  });
  it("presents a failed review preflight without leaking its error or submitting the answer",async()=>{
@@ -147,7 +148,7 @@ describe("finite knowledge and learning commands",()=>{
   const status=await screen.findByRole("status");expect(status).toHaveTextContent("未发送复习，答案仍可编辑");expect(status).not.toHaveTextContent(/Core|journal|DTO/);
   expect(screen.getByLabelText("本次答案")).toHaveValue("预先保留的答案");expect(screen.getByLabelText("本次答案")).toBeEnabled();
   expect(bridge.call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);expect(session.getSnapshot().state.pending_reviews).toBeUndefined();
-  await user.click(screen.getByRole("button",{name:"状态与诊断：学习操作错误详情"}));expect(diagnostics.result.current[0].payload).toEqual({message:rawError});
+  await user.click(screen.getByRole("button",{name:"查看诊断：学习操作错误详情"}));expect(diagnostics.result.current[0].payload).toEqual({message:rawError});
  });
  it("separates machine state and retries the same review event after unconfirmed response",async()=>{
   bridge.call.mockImplementation(async(op:string)=>{
@@ -214,12 +215,12 @@ describe("finite knowledge and learning commands",()=>{
  });
 
  it("reads the updated state after a confirmed review while the submission is still busy",async()=>{
-  let reviewed=false;
-  bridge.call.mockImplementation(async(op:string)=>{
+  let reviewed:ReturnType<typeof storedReview>|undefined;
+  bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
    if(op==="learning_items")return {items:[{item_key:"a1"}]};
    if(op==="learning_state")return {item_key:"a1",learner:{assessment:{assessment_id:"assessment",question:reviewed?"已读回新状态":"提交前状态",content:"content",knowledge_version:"kv"}},machine:{status:"not_recorded"}};
-   if(op==="learning_history")return {events:reviewed?[{event_id:"event"}]:[]};
-   if(op==="learning_review"){reviewed=true;return {next_review:"tomorrow"};}throw new Error("unexpected");
+   if(op==="learning_history")return reviewed?.history??{events:[]};
+   if(op==="learning_review"){reviewed=storedReview(payload.body as Record<string,unknown>);return reviewed.receipt;}throw new Error("unexpected");
   });
   render(<CanonicalLearningSpace/>);const user=userEvent.setup();await user.click(await findLearningItemButton("a1"));
   await user.type(screen.getByLabelText("本次答案"),"answer");await user.click(screen.getByRole("button",{name:"查看答案与核对内容"}));await user.click(screen.getByLabelText("回答正确"));await user.selectOptions(screen.getByLabelText("学习者自评"),"3");await user.click(screen.getByRole("button",{name:"记录复习结果"}));

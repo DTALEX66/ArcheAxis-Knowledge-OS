@@ -816,6 +816,24 @@ fn text_worker_for(root: &Path, python: &Path, data_dir: &Path) -> Option<serde_
 }
 
 impl CoreSpec {
+    fn configure_core_environment(&self, command: &mut Command) {
+        for name in SANITIZED_ENVIRONMENT {
+            command.env_remove(name);
+        }
+        // Tauri starts Core directly. Its FSRS client resolves the interpreter
+        // separately from the stdin worker routes. Mirror start-backend.py:
+        // a shell's Python and the compiled-in source tree are not the bundle.
+        if let Some(root) = self.executable.parent().and_then(Path::parent) {
+            command.env_remove("ARCHEAXIS_PYTHON");
+            let profile = contract_path(&root.join("worker-profile.json"));
+            let worker = contract_path(&root.join("workers/learning/worker_schedule.py"));
+            for prefix in ["ARCHEAXIS", "ARCHAXIS"] {
+                command.env(format!("{prefix}_WORKER_PROFILE"), &profile);
+                command.env(format!("{prefix}_SCHEDULER_WORKER"), &worker);
+            }
+        }
+    }
+
     /// Find the canonical Core beside the runtime the resolver chose.
     ///
     /// The resolver accepts `<root>/runtime/python.exe` and
@@ -1037,9 +1055,7 @@ impl BackendProcess {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        for name in SANITIZED_ENVIRONMENT {
-            command.env_remove(name);
-        }
+        spec.configure_core_environment(&mut command);
         let mut child = command
             .spawn()
             .map_err(|error| format!("failed to start canonical Core: {error}"))?;
@@ -1903,6 +1919,39 @@ mod tests {
     fn write_discovery_marker(path: &TestPath) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, b"synthetic marker, never executed").unwrap();
+    }
+
+    #[test]
+    fn installed_scheduler_uses_bundle_profile_and_worker_even_under_dev_launcher() {
+        let temp = tempdir().unwrap();
+        let bundle = temp.path().join("test bundle");
+        let profile = bundle.join("worker-profile.json");
+        let script = bundle.join("workers/learning/worker_schedule.py");
+        write_discovery_marker(&bundle.join("core/archeaxis-api.exe"));
+        write_discovery_marker(&bundle.join("workers/transport/text_ndjson.py"));
+        write_discovery_marker(&profile);
+        // Even a missing script must not fall through to the checkout's worker.
+        for python in ["runtime/python.exe", "runtime/python/python.exe"] {
+            let python = bundle.join(python);
+            write_discovery_marker(&python);
+            let runtime = discovery_runtime(python, &temp.path().join("data"), false);
+            let spec = CoreSpec::beside_runtime(&runtime).unwrap();
+            let mut command = Command::new(&spec.executable);
+            command.env("ARCHEAXIS_PYTHON", "wrong-venv");
+            command.env("ARCHAXIS_SCHEDULER_WORKER", "wrong-worker");
+            spec.configure_core_environment(&mut command);
+            let env: std::collections::HashMap<_, _> = command.get_envs().collect();
+            assert_eq!(env[OsStr::new("ARCHEAXIS_PYTHON")], None);
+            for prefix in ["ARCHEAXIS", "ARCHAXIS"] {
+                for (suffix, path) in [("WORKER_PROFILE", &profile), ("SCHEDULER_WORKER", &script)]
+                {
+                    let key = format!("{prefix}_{suffix}");
+                    let expected = contract_path(path);
+                    assert_eq!(env[OsStr::new(&key)], Some(OsStr::new(&expected)));
+                }
+            }
+            write_discovery_marker(&script);
+        }
     }
 
     #[test]

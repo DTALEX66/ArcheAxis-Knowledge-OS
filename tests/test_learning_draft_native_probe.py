@@ -16,6 +16,29 @@ def load_probe():
 
 
 class LearningDraftNativeProbeTests(unittest.TestCase):
+    def test_navigation_prompt_during_pointer_receipt_does_not_reissue_input(self):
+        calls = []
+
+        class Alert(Exception):
+            value = {"error": "unexpected alert open"}
+
+        class UI:
+            def js(self, query):
+                calls.append(query)
+                if calls.count(query) == 1:
+                    raise Alert()
+                return "trusted proof"
+
+            def click(self, label):
+                calls.append(label)
+                calls.append(self.js("read receipt"))
+
+            def accept_navigation_alert(self):
+                calls.append("check alert")
+
+        self.probe.click_with_navigation(UI(), "练习此学习项目")
+        self.assertEqual(calls, ["练习此学习项目", "read receipt", "check alert", "read receipt", "trusted proof", "check alert"])
+
     def test_delayed_navigation_prompt_retries_observation_only(self):
         calls = []
         class Alert(Exception):

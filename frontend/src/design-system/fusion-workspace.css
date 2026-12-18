@@ -69,7 +69,7 @@ html[data-aaos-theme] .fusion-reference > .inspector {
   border-right: 1px solid var(--workspace-line);
 }
 
-html[data-aaos-theme] .fusion-rail button,
+html[data-aaos-theme] .fusion-rail > button,
 html[data-aaos-theme] .fusion-header > button,
 html[data-aaos-theme] .fusion-panel-bar button {
   color: var(--workspace-text);
@@ -80,7 +80,7 @@ html[data-aaos-theme] .fusion-panel-bar button {
   cursor: pointer;
 }
 
-.fusion-rail button {
+.fusion-rail > button {
   display: grid;
   justify-items: center;
   align-content: center;
@@ -92,8 +92,8 @@ html[data-aaos-theme] .fusion-panel-bar button {
   font-size: var(--ax-text-caption);
 }
 
-html[data-aaos-theme] .fusion-rail button[aria-current="page"],
-html[data-aaos-theme] .fusion-rail button:hover:not(:disabled),
+html[data-aaos-theme] .fusion-rail > button[aria-current="page"],
+html[data-aaos-theme] .fusion-rail > button:hover:not(:disabled),
 html[data-aaos-theme] .fusion-header > button:hover:not(:disabled),
 html[data-aaos-theme] .fusion-panel-bar button:hover:not(:disabled) {
   background: var(--workspace-active);
@@ -101,13 +101,13 @@ html[data-aaos-theme] .fusion-panel-bar button:hover:not(:disabled) {
 }
 
 /* The rail separator is decorative; the current destination needs its own visible edge. */
-html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: var(--workspace-accent); }
+html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color: var(--workspace-accent); }
 @media (forced-colors: active) {
-  html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: Highlight; }
+  html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color: Highlight; }
 }
 
 .fusion-header > button, .fusion-panel-bar button { min-height: 32px; padding: 4px 8px; }
-.fusion-rail button:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: -2px; }
+.fusion-rail > button:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: -2px; }
 .fusion-header .fusion-companion-trigger svg { display: block; }
 .fusion-navigation-trigger { margin-top: auto; }
 .fusion-all-pages { margin-block: 12px; }
@@ -192,7 +192,7 @@ html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: v
 @media (max-width: 760px) {
   .fusion-workspace .app-body { display: block; overflow: auto; }
   .fusion-rail { flex-direction: row; padding: 5px; border: 0; border-bottom: 1px solid var(--workspace-line); }
-  .fusion-rail button { min-width: 61px; flex: 1 0 auto; min-height: 46px; }
+  .fusion-rail > button { min-width: 61px; flex: 1 0 auto; min-height: 46px; }
   .fusion-navigation-trigger { margin-top: 0; }
   .fusion-desk[data-side-by-side],
   .fusion-desk[data-research-workspace][data-side-by-side] { grid-template-columns: minmax(0,1fr); }
@@ -246,24 +246,24 @@ html[data-aaos-theme] .fusion-rail button[aria-current="page"] { border-color: v
   .fusion-rail {
     flex-basis: 184px; padding: 22px 12px 14px; gap: 6px;
   }
-  .fusion-rail button {
+  .fusion-rail > button {
     display: flex; align-items: center; justify-content: flex-start; gap: 12px;
     padding: 10px 14px; min-height: 44px; font-size: var(--ax-text-ui);
   }
-  html[data-aaos-theme] .fusion-rail button { border-radius: 9px; }
+  html[data-aaos-theme] .fusion-rail > button { border-radius: 9px; }
   .fusion-brand { width: 166px; }
 }
 @media (min-width: 1120px) and (forced-colors: none) {
   /* The edge must contrast with both the inverted selection and the rail. */
-  html[data-aaos-theme] .fusion-rail button[aria-current="page"] {
+  html[data-aaos-theme] .fusion-rail > button[aria-current="page"] {
     font-weight: 650; color: var(--workspace-on-accent); background: var(--workspace-accent);
     border-color: #777;
   }
-  html[data-aaos-theme] .fusion-rail button[aria-current="page"]:focus-visible {
+  html[data-aaos-theme] .fusion-rail > button[aria-current="page"]:focus-visible {
     outline: 2px solid var(--workspace-on-accent); outline-offset: -5px;
   }
 }
 @media (max-width: 760px) {
   .fusion-rail { gap: 0; padding: 4px 0; }
-  .fusion-rail button { flex: 1 1 0; min-width: 0; line-height: 1.35; }
+  .fusion-rail > button { flex: 1 1 0; min-width: 0; line-height: 1.35; }
 }

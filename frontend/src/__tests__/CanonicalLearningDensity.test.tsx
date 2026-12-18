@@ -1,3 +1,5 @@
+import {storedReview} from "./fixtures/storedReview";
+let last:ReturnType<typeof storedReview>|undefined;
 import {StrictMode,useEffect,useState} from "react";
 import {beforeEach,it,expect,vi} from "vitest";
 import {render,screen,fireEvent,waitFor,within} from "@testing-library/react";
@@ -10,11 +12,11 @@ vi.mock("../api/core",()=>({coreCommand:call}));
 const key="course:course-0123456789abcdef:artifact:lesson-0123456789abcdef";
 const revision="knowledge-0123456789abcdef";
 const assessment={assessment_id:"assessment-0123456789abcdef",knowledge_id:revision,knowledge_version:revision,question_version:"question-version-exact",source_id:"source-exact",anchor_id:"anchor-exact",question:"请解释来源证据",content:"尚未揭示的答案"};
-beforeEach(()=>{resetDiagnostics();call.mockReset();call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
+beforeEach(()=>{last=undefined;resetDiagnostics();call.mockReset();call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
  if(op==="learning_items")return {items:[{item_key:key,display_title:"来源证据练习",next_review:"2026-10-18T21:15:49.961000+00:00"}]};
  if(op==="learning_state")return {item_key:payload.item_key,learner:{assessment},machine:{status:"not_recorded"}};
- if(op==="learning_history")return {item_key:payload.item_key,events:[]};
- if(op==="learning_review")return {item_key:key,next_review:"2026-10-20T08:00:00Z"};
+ if(op==="learning_history")return last?.history??{item_key:payload.item_key,events:[]};
+ if(op==="learning_review")return (last=storedReview(payload.body as Record<string,unknown>)).receipt;
  throw new Error(`Unexpected ${op}`);
 });});
 it("SYNTHETIC manual exact-key locating is opt-in and sends the unchanged key after explicit expansion",async()=>{
@@ -44,7 +46,7 @@ it("SYNTHETIC missing display title is explicitly unverified and never replaced 
 });
 it("SYNTHETIC the existing diagnostic channel preserves all exact assessment identity fields without opening the answer",async()=>{
  render(<><CanonicalLearningSpace initialItemKey={key}/><DiagnosticConsole/></>);await screen.findByLabelText("本次答案");
- fireEvent.click(screen.getByRole("button",{name:"状态与诊断：学习项目与题目版本"}));
+ fireEvent.click(screen.getByRole("button",{name:"查看诊断：学习项目与题目版本"}));
  const payload=JSON.parse(screen.getByLabelText("诊断控制台").querySelector("pre")!.textContent!);
  expect(payload).toEqual({item_key:key,assessment_id:assessment.assessment_id,knowledge_id:revision,knowledge_version:revision,question_version:assessment.question_version,source_id:assessment.source_id,anchor_id:assessment.anchor_id});
  expect(screen.queryByText("尚未揭示的答案")).not.toBeInTheDocument();
@@ -61,8 +63,15 @@ it("SYNTHETIC entering an answer does not put the opaque item and revision back 
  const drafts=screen.getByLabelText("未提交学习草稿");const summary=drafts.querySelector("summary")!;
  expect(summary).toHaveTextContent("来源证据练习");expect(summary).not.toHaveTextContent(key);expect(summary).not.toHaveTextContent(revision);
  expect(summary.closest("details")).not.toHaveAttribute("open");fireEvent.click(summary);
- expect(drafts).toHaveTextContent(key);expect(drafts).toHaveTextContent(revision);
- expect(screen.getByLabelText(`保留的学习答案 ${assessment.assessment_id}`)).toHaveValue("保留的独立答案");
+ const draft=summary.closest("details")!;
+ const open=within(draft).getByRole("button",{name:"打开草稿题目"});
+ expect(open.textContent).toBe("打开草稿题目");
+ expect(draft.dataset.assessmentId).toBe(assessment.assessment_id);
+ expect(within(draft).getByLabelText("草稿答案")).toHaveValue("保留的独立答案");
+ const identity=within(draft).getByText("题目与版本").closest("details")!;
+ expect(identity).not.toHaveAttribute("open");
+ fireEvent.click(within(draft).getByText("题目与版本"));
+ for(const field of [key,revision,assessment.assessment_id])expect(identity).toHaveTextContent(field);
  expect(screen.getByLabelText("本次答案")).toHaveValue("保留的独立答案");
  expect(call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);
 });

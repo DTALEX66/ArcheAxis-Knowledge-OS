@@ -22,8 +22,12 @@ beforeEach(() => { vi.stubGlobal("crypto", webcrypto); docs = new Map([['doc_a',
 async function open(id = 'doc_a') { fireEvent.click(await screen.findByRole('button', { name: new RegExp('^' + id + ' ·') })); await screen.findByText(/关系已读取/); const editor=screen.getByText(/^编辑当前对象关系/,{selector:'summary'});if(!editor.parentElement!.hasAttribute('open'))fireEvent.click(editor); }
 it('starts with the graph and exact object actions while advanced filters and relation edits remain collapsed',async()=>{
  render(<CanonicalRelationSpace/>);
+ expect(screen.getByRole("button",{name:"只看列表"})).toBeDisabled();
+ expect(screen.queryByText(/图形不可用/)).toBeNull();
+ expect(screen.getByText("尚未编辑")).toBeVisible();
  fireEvent.click(await screen.findByRole('button',{name:'打开关系：doc_a'}));
  await screen.findByText(/关系已读取/);
+ expect(screen.getByRole("button",{name:"只看列表"})).toBeEnabled();
  expect(screen.getByLabelText('同版本关系图')).toBeVisible();
  expect(screen.getByLabelText('筛选关系方向')).not.toBeVisible();
  expect(screen.getByRole('button',{name:'选择关联对象'})).not.toBeVisible();
@@ -76,7 +80,7 @@ it('reuses the original selector without asking the user to transcribe its ident
   await screen.findByText('关系已保存并读回核对。');
   expect(writes[0].body.editor_json.attrs.archeaxis_relations.relations[0].target).toEqual({kind:'source',source_id:'source_exact',sha256:sha});
 });
-it('graph and fallback list retain exact pinned target despite current target version5', async () => { const jump = vi.fn(); render(<CanonicalRelationSpace onOpenDocument={jump}/>); await open(); fireEvent.click(screen.getByRole('button', { name: '图形不可用，切换列表' })); expect(screen.queryByLabelText('同版本关系图')).toBeNull(); fireEvent.click(screen.getByRole('button', { name: /打开关联内容：文档（名称尚未读取） · 第 3 版/ })); expect(jump).toHaveBeenCalledWith('doc_b', 3, 'old_block'); expect(bridge.call).toHaveBeenCalledWith('document_graph', { document_id: 'doc_a', version: 1, provenance: true }); });
+it('graph and fallback list retain exact pinned target despite current target version5', async () => { const jump = vi.fn(); render(<CanonicalRelationSpace onOpenDocument={jump}/>); await open(); fireEvent.click(screen.getByRole('button', { name: '只看列表' })); expect(screen.queryByLabelText('同版本关系图')).toBeNull(); fireEvent.click(screen.getByRole('button', { name: /打开关联内容：文档（名称尚未读取） · 第 3 版/ })); expect(jump).toHaveBeenCalledWith('doc_b', 3, 'old_block'); expect(bridge.call).toHaveBeenCalledWith('document_graph', { document_id: 'doc_a', version: 1, provenance: true }); });
 it('keeps unregistered edges distinct and declares only the manually added edge when saving', async () => {
   const call = bridge.call.getMockImplementation()!;
   docs.get('doc_a')!.editor_json.attrs.archeaxis_relations.relations.push({

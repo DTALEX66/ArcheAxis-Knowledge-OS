@@ -1,5 +1,7 @@
 import { jobContentCoreFixture } from "./fixtures/jobContentCoreFixture";
 // SIMULATED API/UI fixtures; no real EPUB parsing claim.
+import { DiagnosticConsole } from "../components/DiagnosticConsole";
+import { resetDiagnostics } from "../presentation/diagnostics";
 import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
@@ -27,14 +29,18 @@ describe("EPUB receipt-native reading (SIMULATED)",()=>{
    if(op==="job_execute")return {};
    throw new Error(`unexpected ${op}`);
   });
-  render(<JobContent sourceId={proof.sourceId} sourceRevision={proof.revision} name="book.epub"/>);
+  resetDiagnostics();
+  render(<><JobContent sourceId={proof.sourceId} sourceRevision={proof.revision} name="book.epub"/><DiagnosticConsole/></>);
   await screen.findByText("EPUB 章节段落");
   expect(command.mock.calls.some(call=>call[0]==="job_enqueue")).toBe(false);
   expect(command.mock.calls.filter(call=>call[0]==="source_jobs").every(call=>!('offset' in call[1]))).toBe(true);
   fireEvent.click(screen.getByText("执行真实内容转换"));
   await screen.findByText(/转换未完成或产物读取失败/);
   expect(screen.getByText("EPUB 章节段落")).toBeInTheDocument();
-  expect(screen.getByText(/成功任务 old-success/)).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain("old-success");
+  fireEvent.click(screen.getByRole("button",{name:"查看诊断：EPUB 正文处理记录"}));
+  expect(screen.getByLabelText("诊断控制台")).toHaveTextContent("old-success");
+  resetDiagnostics();
  });
  it("rejects actual mismatched source job and tampered output digest",async()=>{
   const content=JSON.stringify({params:{format:{format:"epub",parsed:true,locations:proof.locations}}});

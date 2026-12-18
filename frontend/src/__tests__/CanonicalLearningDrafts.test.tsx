@@ -1,3 +1,5 @@
+import {storedReview} from "./fixtures/storedReview";
+let last:ReturnType<typeof storedReview>|undefined;
 import {findLearningItemButton,getLearningItemButton} from "../test/learningQueue";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,11 +13,11 @@ vi.mock("../api/core", () => ({ coreCommand: call }));
 const assessment = (key:string, version="v1") => ({ assessment_id:`assessment_${key}_${version}`, question:`question ${key}`, content:`content ${key}`, knowledge_version:version });
 afterEach(()=>vi.restoreAllMocks());
 beforeEach(() => {
-  call.mockReset();
+  last=undefined;call.mockReset();
   call.mockImplementation(async (op:string, payload:any) => {
     if(op==="learning_items") return {items:[{item_key:"a"},{item_key:"b"}]};
     if(op==="learning_state") return {item_key:payload.item_key,learner:{assessment:assessment(payload.item_key)},machine:{status:"not_recorded"}};
-    if(op==="learning_history") return {events:[]};
+    if(op==="learning_history") return last && last.history.item_key===payload.item_key ? last.history : {events:[]};
     throw new Error(`Unexpected ${op}`);
   });
 });
@@ -57,7 +59,7 @@ it("retains an old assessment answer separately when the item's current assessme
   await user.type(screen.getByLabelText("本次答案"),"new revision answer");
   expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v1.answer).toBe("original revision answer");
   expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v2.answer).toBe("new revision answer");
-  expect(screen.getByLabelText("保留的学习答案 assessment_a_v1")).toHaveValue("original revision answer");
+  expect(within(document.querySelector<HTMLElement>('[data-assessment-id="assessment_a_v1"]')!).getByLabelText("草稿答案")).toHaveValue("original revision answer");
   expect(call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);
 });
 it("ignores a delayed question readback after another question has been edited",async()=>{
@@ -72,7 +74,7 @@ it("ignores a delayed question readback after another question has been edited",
 });
 it("keeps both drafts on an uncertain review and clears only the exactly submitted draft after confirmation",async()=>{
   const f=fixture();await f.session.load();let attempts=0;
-  const original=call.getMockImplementation()!;call.mockImplementation(async(op,payload)=>{if(op==="learning_review"){if(++attempts===1)throw new Error("lost receipt");return {next_review_days:1};}return original(op,payload);});
+  const original=call.getMockImplementation()!;call.mockImplementation(async(op,payload)=>{if(op==="learning_review"){if(++attempts===1)throw new Error("lost receipt");return (last=storedReview(payload.body)).receipt;}return original(op,payload);});
   render(<CoreWorkingStateProvider session={f.session}><CanonicalLearningSpace/></CoreWorkingStateProvider>);
   const user=userEvent.setup();await user.click(await findLearningItemButton("b"));await user.type(await screen.findByLabelText("本次答案"),"answer B");
   await user.click(getLearningItemButton("a"));await user.type(await screen.findByLabelText("本次答案"),"  answer A  ");
@@ -100,11 +102,11 @@ it("opens the pinned learning draft only after the user preserves a restore cand
 it("discards only an explicitly confirmed draft and resets the current answer after Core ACK",async()=>{
   const f=fixture();await f.session.load();render(<CoreWorkingStateProvider session={f.session}><CanonicalLearningSpace/></CoreWorkingStateProvider>);
   const user=userEvent.setup();await user.click(await findLearningItemButton("a"));await user.type(await screen.findByLabelText("本次答案"),"discard only on request");
-  await user.click(screen.getByLabelText("保留的学习答案 assessment_a_v1").closest("details")!.querySelector("summary")!);
-  await user.click(screen.getByRole("button",{name:"丢弃草稿 a"}));expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v1.answer).toBe("discard only on request");
+  await user.click(within(document.querySelector<HTMLElement>('[data-assessment-id="assessment_a_v1"]')!).getByLabelText("草稿答案").closest("details")!.querySelector("summary")!);
+  await user.click(screen.getByRole("button",{name:"丢弃草稿"}));expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v1.answer).toBe("discard only on request");
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"保留答案"}));
   await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-  await user.click(screen.getByRole("button",{name:"丢弃草稿 a"}));
+  await user.click(screen.getByRole("button",{name:"丢弃草稿"}));
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"丢弃答案"}));
   await screen.findByText("已丢弃这份学习草稿。");
   expect(f.session.getSnapshot().state.learning_drafts).toBeUndefined();expect(screen.getByLabelText("本次答案")).toHaveValue("");
@@ -117,8 +119,12 @@ it("refuses an oversized review journal before freezing input and permits freein
   await screen.findByLabelText("本次答案");const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"记录复习结果"}));await screen.findByText(/复习内容与其他草稿合计超过 1 MiB；请先保存或明确丢弃其他草稿/);
   expect(screen.getByLabelText("本次答案")).toBeEnabled();expect(f.session.getSnapshot().status).toBe("ready");expect(f.session.getSnapshot().state.pending_reviews).toBeUndefined();expect(f.transport.write).not.toHaveBeenCalled();
   expect(call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);
-  await user.click(screen.getByLabelText("保留的学习答案 assessment_1").closest("details")!.querySelector("summary")!);await user.click(screen.getByRole("button",{name:"丢弃草稿 item1"}));
+  const target=document.querySelector<HTMLElement>('[data-assessment-id="assessment_1"]')!;
+  await user.click(target.querySelector("summary")!);
+  await user.click(within(target).getByRole("button",{name:"丢弃草稿"}));
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"丢弃答案"}));
   await screen.findByText("已丢弃这份学习草稿。");
+  expect(f.session.getSnapshot().state.learning_drafts?.assessment_1).toBeUndefined();
+  expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v1).toEqual(drafts.assessment_a_v1);
   expect(Object.keys(f.session.getSnapshot().state.learning_drafts??{})).toHaveLength(14);expect(f.session.getSnapshot().status).toBe("ready");
 });

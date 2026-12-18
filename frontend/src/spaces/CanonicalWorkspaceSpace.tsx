@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, LearningItemsDto } from "../api/generated/core-contract";
-import { coreFailureReason } from "../presentation/labels";
+import { RawReceiptButton } from "../components/DiagnosticConsole";
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { SpaceId } from "./spaces";
 import { LocalDocumentSearch } from "../components/LocalDocumentSearch";
@@ -9,22 +9,29 @@ import { workspaceReviews } from "../presentation/workspaceReview";
 import { learningTitle } from "../presentation/learningTitle";
 import { AaosIcon } from "../components/AaosIcon";
 import { WorkbenchDocuments } from "./WorkbenchDocuments";
+import type { SourceJourneyTarget } from "../presentation/sourceJourney";
+import { OrbitReading } from "./OrbitReading";
 import "./stitch-workbench.css";
 
 /** Stitch workbench presentation; existing Core readbacks remain the only source. */
-export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenReference, onReviewItem }: {
+export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenReference, onReviewItem, onReadSource, activationRevision }: {
+  activationRevision?:number;
+  onReadSource?: (target: SourceJourneyTarget) => boolean;
   onNavigate: (space: SpaceId) => void;
   onOpenDocument?: (id: string) => void;
   onOpenReference?: (reference: ObjectReference, expectedDocumentSha: string) => void;
   onReviewItem?: (key: string) => void;
 }) {
   const searchId = useId();
+  const searchTrigger = useRef<HTMLButtonElement>(null);
   const searchOptions = useRef<HTMLDivElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+
   const [documents, setDocuments] = useState<DocumentSummaryDto[]>([]);
   const [learning, setLearning] = useState<LearningItemsDto["items"]>([]);
-  const [state, setState] = useState("正在读取本地工作区…");
-  const [failed, setFailed] = useState(false);
+  type Load = {state:"loading"|"ready"} | {state:"error"; cause:unknown};
+  const [docsState,setDocsState] = useState<Load>({state:"loading"});
+  const [studyState,setStudyState] = useState<Load>({state:"loading"});
   const [retry, setRetry] = useState(0);
   const [clock, setClock] = useState(Date.now);
   useEffect(() => {
@@ -33,49 +40,63 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
   }, []);
   useEffect(() => {
     let alive = true;
-    setState("正在读取本地工作区…"); setFailed(false);
-    Promise.all([
-      coreCommand<{ documents: DocumentSummaryDto[] }>("documents_list"),
-      coreCommand<LearningItemsDto>("learning_items"),
-    ]).then(([docs, items]) => {
-      if (!Array.isArray(docs.documents) || !Array.isArray(items.items)) throw new Error("工作区内容结构不兼容");
-      if (alive) { setDocuments(docs.documents); setLearning(items.items); setState(""); }
-    }).catch(error => {
-      if (alive) { setState(coreFailureReason(error) ?? "本地工作区暂时无法读取，请重试。"); setFailed(true); }
-    });
+    setDocsState({state:"loading"});
+    setStudyState({state:"loading"});
+    // Reading a pinned original must never depend on an unrelated review or list query.
+    coreCommand<{documents:DocumentSummaryDto[]}>("documents_list").then(docs => {
+      if (!Array.isArray(docs.documents)) throw new Error("文档列表结构不兼容");
+      if (alive) { setDocuments(docs.documents); setDocsState({state:"ready"}); }
+    }).catch(cause => { if (alive) setDocsState({state:"error",cause}); });
+    coreCommand<LearningItemsDto>("learning_items").then(items => {
+      if (!Array.isArray(items.items)) throw new Error("复习列表结构不兼容");
+      if (alive) { setLearning(items.items); setStudyState({state:"ready"}); }
+    }).catch(cause => { if (alive) setStudyState({state:"error",cause}); });
     return () => { alive = false; };
-  }, [retry]);
+  }, [retry,activationRevision]);
   const reviews = workspaceReviews(learning, clock);
-  const ready = !failed && !state;
+  const ready = docsState.state === "ready" && studyState.state === "ready";
   const empty = ready && documents.length === 0 && learning.length === 0;
   useEffect(() => {
     if (searchOpen) searchOptions.current?.querySelector<HTMLInputElement>("input[type='search']")?.focus();
   }, [searchOpen]);
 
-  return <section className="stitch-workbench" aria-label="今日工作台内容">
-    <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
-      <div className="stitch-workbench-topic">
-        <h2>{empty ? "从第一份资料开始" : "今日工作台"}</h2>
-        <p>{empty ? "导入资料，或先记下一个想法。" : "继续阅读已保存文档，处理已到期的复习。"}</p>
-      </div>
-      <div className="stitch-workbench-actions" aria-label="工作台快捷操作">
-          <button type="button" className="stitch-workbench-primary" onClick={() => onNavigate("intake")}><AaosIcon name="ImportDocument" size={16}/>{empty ? "导入第一份资料" : "导入资料"}</button>
-          <button type="button" aria-label="新建笔记与阅读" onClick={() => onNavigate("library")}><AaosIcon name="Write" size={16}/>新建笔记</button>
-          <button type="button" aria-expanded={searchOpen} aria-controls={searchId} onClick={() => setSearchOpen(open => !open)}><AaosIcon name="Search" size={16}/>查找文档</button>
-          <button type="button" aria-label="打开学习空间" onClick={() => onNavigate("learning")}><AaosIcon name="Review" size={16}/>学习</button>
-
-      </div>
-    </header>
-
-    <div id={searchId} ref={searchOptions} hidden={!searchOpen} className="stitch-workbench-search"><LocalDocumentSearch
+  const findButton = <button ref={searchTrigger} type="button" aria-label="查找文档" title="查找本地文档"
+    aria-expanded={searchOpen} aria-controls={searchId} onClick={()=>setSearchOpen(open=>!open)}>
+    <AaosIcon name="Search" size={16}/>{!onReadSource && "查找文档"}
+  </button>;
+  const findPanel = <div id={searchId} ref={searchOptions} hidden={!searchOpen} className="stitch-workbench-search"
+      onKeyDown={event=>{
+        if(event.key!=="Escape"||(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)||event.defaultPrevented)return;
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchOpen(false);
+        searchTrigger.current?.focus();
+      }}><LocalDocumentSearch
       onOpenDocument={onOpenDocument}
       onOpenResult={onOpenReference && (row => onOpenReference(
         { kind: "document", document_id: row.document_id, version: row.version }, row.content_sha256
       ))}
-    /></div>
-    {state ? <div className="stitch-workbench-status"><p role={failed ? "alert" : "status"}>{state}</p>{failed ? <button type="button" onClick={() => setRetry(value => value + 1)}>重新读取工作区</button> : null}</div> : null}
-    {empty ? <p className="stitch-workbench-empty">导入后可直接阅读、摘录原文，也能用同一份材料开始练习。</p> : null}
-
+    /></div>;
+  return <section className="stitch-workbench orbit-workbench" aria-label="今日工作台内容">
+    <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
+      <div className="stitch-workbench-topic"><h2>工作台</h2></div>
+      <div className="stitch-workbench-actions" aria-label="工作台快捷操作">
+        <button type="button" className="orbit-import" onClick={() => onNavigate("intake")}><AaosIcon name="ImportDocument" size={16}/>导入资料</button>
+        <button type="button" aria-label="新建笔记与阅读" onClick={() => onNavigate("library")}><AaosIcon name="Write" size={16}/>新建笔记</button>
+        {!onReadSource && findButton}
+      </div>
+    </header>
+    {!onReadSource && findPanel}
+    {(docsState.state === "error" || studyState.state === "error") &&
+      <div className="stitch-workbench-status">
+        {docsState.state === "error" && <div role="alert">文档列表读取失败。 <RawReceiptButton label="读取文档列表" payload={docsState.cause}/></div>}
+        {studyState.state === "error" && <div role="alert">复习队列读取失败。 <RawReceiptButton label="读取复习队列" payload={studyState.cause}/></div>}
+        <button type="button" onClick={() => setRetry(value => value + 1)}>重新读取工作区</button>
+      </div>}
+    {!onReadSource && (docsState.state === "loading" || studyState.state === "loading") && <p role="status">正在读取本地工作区…</p>}
+    {onReadSource && <OrbitReading documents={docsState.state === "ready" ? documents : []}
+      documentsReady={docsState.state === "ready"} onOpenDocument={onOpenDocument} onReference={onOpenReference}
+      findButton={findButton} findPanel={findPanel} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/>}
     {ready && !empty ? <div className="stitch-workbench-grid">
       <WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />
 

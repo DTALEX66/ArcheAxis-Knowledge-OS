@@ -823,4 +823,40 @@ async fn one_slide_outline_becomes_a_scene_candidate_and_every_failure_stays_nam
         assert_eq!(*calls.lock().unwrap(), before_dispatches + 2);
         assert_eq!(document_count(&live).await, before_documents + 1);
     }
+
+    // A missing optional narration must not discard already validated content.
+    // The refusal and empty action list must survive replay of the same request.
+    for (index, kind, content) in [
+        (1, "quiz", quiz_reply_content()),
+        (0, "slide", slide_reply_content()),
+    ] {
+        let mut body = request(&outline_id, index, &source);
+        body["create_request_id"] = json!(format!("{kind}_no_narration"));
+        *stub.lock().unwrap() = StubState::new(200, content).then("");
+        let previous_calls = *calls.lock().unwrap();
+        let previous_documents = document_count(&live).await;
+        let (status, saved) = call(&router, "human", &body).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {saved}");
+        let stage = &saved["actions_stage"];
+        assert_eq!(stage["status"], "NO_FINAL_ANSWER");
+        assert_eq!(stage["reason"], "EMPTY_CONTENT");
+        assert_eq!(stage["action_count"], 0);
+        assert_eq!(stage["action_execution"], "NOT_PERFORMED");
+        assert_eq!(saved["human_review_required"], true);
+        assert_eq!(saved["rendering_authorized"], false);
+        let candidate =
+            &saved["document"]["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"];
+        assert_eq!(&candidate["derived_metadata"]["actions_stage"], stage);
+        let scene = &candidate["worker_document"]["scene"];
+        assert_eq!(scene["type"], kind);
+        assert_eq!(scene["actions"], json!([]));
+        assert_eq!(saved["projection"]["status"], "RECORDED");
+        let (status, cached) = call(&router, "human", &body).await;
+        assert_eq!(status, StatusCode::OK, "{cached}");
+        assert_eq!(cached["worker_invoked"], false);
+        assert_eq!(cached["document"], saved["document"]);
+        assert_eq!(&cached["actions_stage"], stage);
+        assert_eq!(*calls.lock().unwrap(), previous_calls + 2);
+        assert_eq!(document_count(&live).await, previous_documents + 1);
+    }
 }

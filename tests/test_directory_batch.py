@@ -209,6 +209,84 @@ def test_a_conflicting_job_is_checked_before_marking_it_enqueued(tmp_path, same_
     assert batch.counts_ok(receipt["counts"]) is same_source
 
 
+@pytest.mark.parametrize("evidence, confirmed", [
+    ("kind_in_source_jobs", True), ("visible_when_capped", True),
+    ("wrong_job", False), ("wrong_kind", False), ("wrong_source", False),
+    ("wrong_page", False), ("unknown_cap", False), ("not_in_capped_page", False),
+    ("duplicate", False), ("missing_id", False), ("no_page", False),
+])
+def test_conflict_checks_exact_core_attempt_and_source_job(tmp_path, evidence, confirmed):
+    root = tmp_path / "input"
+    root.mkdir()
+    (root / "one.txt").write_text("synthetic", encoding="utf-8")
+    core = FakeCore(job_status=409)
+    lookups = []
+
+    def calls(method, path, body):
+        if method != "GET":
+            return core(method, path, body)
+        lookups.append(path)
+        wanted = core.calls[-1][2]
+        if path == "/api/v1/jobs/" + wanted["job_id"]:
+            status = {"input_ref": wanted["input_ref"], "job_id": wanted["job_id"]}
+            if evidence == "missing_id":
+                del status["job_id"]
+            return 200, status
+        assert path == "/api/v1/sources/" + wanted["input_ref"] + "/jobs"
+        if evidence == "no_page":
+            return 503, None
+        item = dict(wanted)
+        if evidence in {"wrong_source", "wrong_kind", "wrong_job"}:
+            item[{"wrong_source": "input_ref", "wrong_kind": "kind", "wrong_job": "job_id"}[evidence]] = "other"
+        rows = [] if evidence == "not_in_capped_page" else [item]
+        if evidence == "duplicate":
+            rows.append({**item, "kind": "other"})
+        return 200, {
+            "source_id": "other" if evidence == "wrong_page" else wanted["input_ref"],
+            "jobs": rows,
+            "jobs_capped": None if evidence == "unknown_cap" else "capped" in evidence,
+        }
+
+    result = batch.run_batch(root, core_call=calls, manifest_path=tmp_path / "jobs.jsonl")
+    assert result["counts"]["already_enqueued" if confirmed else "failed"] == 1
+    assert core.paths() == ["/api/v1/imports", "/api/v1/jobs"]
+    if evidence == "missing_id":
+        assert len(lookups) == 1
+
+
+def test_migrate_legacy_manifest_rechecks_job_without_reimporting(tmp_path, monkeypatch):
+    root = _folder(tmp_path)
+    legacy = tmp_path / "legacy.jsonl"
+    journal = tmp_path / "confirmed.jsonl"
+    base = "http://127.0.0.1:17890"
+    monkeypatch.setattr(batch, "default_manifest", lambda _, key: legacy if key == base else journal)
+    batch.run_batch(root, core_call=FakeCore(), manifest_path=legacy)
+    before = legacy.read_bytes()
+    rows = batch.read_manifest(legacy)
+    sources = {row["source_id"]: row for row in rows}
+
+    def current(method, path, body):
+        assert method == "GET" and body is None
+        if path == "/api/v1/ingest-batches?limit=1":
+            return 200, {"schema": "archeaxis.ingest-batches/v1", "workspace_id": "isolated", "restore_epoch": "a"}
+        if path.startswith("/api/v1/jobs/"):
+            row = next(r for r in rows if r.get("job_id") == path.split("/")[-1])
+            return 200, {"job_id": row["job_id"], "input_ref": row["source_id"]}
+        row = sources[path.split("/")[4]]
+        if path.endswith("/jobs"):
+            return 200, {"source_id": row["source_id"], "jobs_capped": False, "jobs": [
+                {"job_id": row["job_id"], "input_ref": row["source_id"], "kind": row["kind"]},
+            ]}
+        return 200, {"source_id": row["source_id"], "sha256": row["sha256"]}
+
+    target = batch.resume_manifest(root, base, current)
+    assert legacy.read_bytes() == before
+    assert target == journal and batch.read_manifest(target) == rows
+    restarted = FakeCore()
+    batch.run_batch(root, core_call=restarted, manifest_path=target)
+    assert restarted.calls == []
+
+
 def test_a_second_run_skips_what_did_not_change(tmp_path):
     root = _folder(tmp_path)
     manifest = tmp_path / "manifest.jsonl"

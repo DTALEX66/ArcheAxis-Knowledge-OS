@@ -24,7 +24,7 @@ it.each(["FAILED","UNKNOWN","ACK_LOSS","CANCELLED_LOCAL_WORKER"])("SIMULATED col
   const user=userEvent.setup();await screen.findByText(/已恢复未确认/);
   if(mode==="CANCELLED_LOCAL_WORKER"){
     await user.click(screen.getByRole("button",{name:"请求取消本次本地生成"}));
-    await screen.findByText(/取消请求已接收；尚未确认停止/);
+    await screen.findByText(/取消请求已接收，停止状态、用量与费用仍未知/);
     expect(clear).not.toHaveBeenCalled();expect(session.getSnapshot().state.pending_machine?.failed_fixed).toEqual(entry);
   }
   await user.click(screen.getByRole("button",{name:"检查上次调用结果"}));
@@ -80,7 +80,7 @@ it("SIMULATED journal ACK loss prevents inference and reopening restores a read-
     const session=new CoreWorkingStateSession(transport);await session.load();
     const ui=render(<CoreWorkingStateProvider session={session}><MachineAnswerPanel knowledgeId="k1"/></CoreWorkingStateProvider>);
     const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"Frozen synthetic question");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
-    await screen.findByText(/回答未完成或持久化读回未确认/);expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get"]);
+    await screen.findByText(/回答结果待核对/);expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get"]);
     const entries=Object.values(server.state.pending_machine??{});expect(entries).toHaveLength(1);expect(entries[0].body.client_request_id).toBe(entries[0].journal_id);
     ui.unmount();const reopened=new CoreWorkingStateSession(transport);await reopened.load();
     render(<CoreWorkingStateProvider session={reopened}><MachineAnswerPanel knowledgeId="k1"/></CoreWorkingStateProvider>);

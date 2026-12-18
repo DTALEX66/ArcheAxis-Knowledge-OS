@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, HashSet};
 const ID_KEY: &str = "ui_workspace_identity_v1";
 const STATE_KEY: &str = "ui_working_state_v1";
 const OPENMAIC_PENDING_MAX_BYTES: usize = 4096;
+// Each scalar may serialize as a six-byte JSON escape, plus the bounded pin and envelope.
+const OPENMAIC_PROMPT_MAX_BYTES: usize = 24_000 * 6 + 2_048;
 const ABANDONED_KEY: &str = "ui_job_abandonments_v1";
 const MAX_BYTES: usize = 1_048_576;
 const BASIS: &str = "archeaxis.ui-working-state/v1";
@@ -220,6 +222,52 @@ pub struct OpenMaicDocumentPin {
     pub content_sha256: String,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenMaicPromptMode {
+    Lesson,
+    Interactive,
+}
+
+/// Inert user text only. Neither a submitted generation request nor permission to run it.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct OpenMaicPromptDraft {
+    pub original: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub candidate: Option<String>,
+    pub mode: OpenMaicPromptMode,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub material: Option<OpenMaicDocumentPin>,
+}
+
+impl OpenMaicPromptDraft {
+    // The slot may be omitted by older clients. Explicit null is not a deletion operation.
+    fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Self>, D::Error> {
+        Self::deserialize(d).map(Some)
+    }
+
+    fn check_binding(&self, conn: &Connection) -> Result<(), Error> {
+        if let Some(pin) = &self.material {
+            let document =
+                crate::document::read_verified(conn, &pin.document_id, Some(pin.version))
+                    .map_err(|_| Error::Invalid("OpenMAIC prompt material version unavailable"))?;
+            if document["content_sha256"] != pin.content_sha256 {
+                return Err(Error::Invalid("OpenMAIC prompt material hash mismatch"));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct StoredOpenMaicPrompt {
+    workspace_id: String,
+    restore_epoch: String,
+    draft: OpenMaicPromptDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum OpenMaicTarget {
     LessonOutline {
@@ -315,6 +363,12 @@ pub struct State {
     pub pending_machine: BTreeMap<String, PendingMachine>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending_openmaic: Option<PendingOpenMaic>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "OpenMaicPromptDraft::present"
+    )]
+    pub openmaic_prompt_draft: Option<OpenMaicPromptDraft>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -346,6 +400,8 @@ pub struct ClearSaved {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Stored {
+    #[serde(skip)]
+    prompt_unavailable: bool,
     schema: String,
     workspace_id: String,
     restore_epoch: String,
@@ -669,18 +725,28 @@ fn check_preparation_saved(conn: &Connection, attempt: &PreparationAttempt) -> R
     Ok(())
 }
 fn validate(state: &State) -> Result<(), Error> {
+    let sha = |value: &str| {
+        value.len() == 64
+            && value
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    };
+    let pin = |value: &OpenMaicDocumentPin| {
+        identity(&value.document_id)
+            && (1..=9_007_199_254_740_991).contains(&value.version)
+            && sha(&value.content_sha256)
+    };
+    if let Some(draft) = &state.openmaic_prompt_draft {
+        let candidate = draft.candidate.as_deref().unwrap_or_default();
+        if (draft.original.trim().is_empty() && candidate.trim().is_empty())
+            || draft.original.chars().count() > 8_000
+            || candidate.chars().count() > 16_000
+            || draft.material.as_ref().is_some_and(|value| !pin(value))
+        {
+            return Err(Error::Invalid("invalid OpenMAIC prompt draft"));
+        }
+    }
     if let Some(pending) = &state.pending_openmaic {
-        let sha = |value: &str| {
-            value.len() == 64
-                && value
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        };
-        let pin = |value: &OpenMaicDocumentPin| {
-            identity(&value.document_id)
-                && (1..=9_007_199_254_740_991).contains(&value.version)
-                && sha(&value.content_sha256)
-        };
         let target_valid = match &pending.target {
             OpenMaicTarget::LessonOutline { goal_sha256 }
             | OpenMaicTarget::InteractiveOutline { goal_sha256 } => sha(goal_sha256),
@@ -1054,9 +1120,46 @@ fn validate(state: &State) -> Result<(), Error> {
 fn openmaic_pending_key(workspace_id: &str) -> String {
     format!("ui_pending_openmaic_v1_{workspace_id}")
 }
+fn openmaic_prompt_key(workspace_id: &str) -> String {
+    format!("ui_openmaic_prompt_v1_{workspace_id}")
+}
+
+// A stale or damaged side record must neither block other drafts nor be silently replaced.
+fn attach_prompt(record: &mut Stored, draft: Option<OpenMaicPromptDraft>) {
+    record.state.openmaic_prompt_draft = draft;
+    if record.state.openmaic_prompt_draft.is_none() || validate(&record.state).is_err() {
+        record.state.openmaic_prompt_draft = None;
+        record.prompt_unavailable = true;
+    }
+}
+
+fn save_prompt(tx: &rusqlite::Transaction<'_>, record: &Stored) -> Result<(), Error> {
+    let key = openmaic_prompt_key(&record.workspace_id);
+    if let Some(draft) = &record.state.openmaic_prompt_draft {
+        let raw = serde_json::to_string(&StoredOpenMaicPrompt {
+            workspace_id: record.workspace_id.clone(),
+            restore_epoch: record.restore_epoch.clone(),
+            draft: draft.clone(),
+        })
+        .map_err(|_| Error::Invalid("invalid OpenMAIC prompt draft"))?;
+        if raw.len() > OPENMAIC_PROMPT_MAX_BYTES {
+            return Err(Error::Invalid("OpenMAIC prompt draft exceeds bound"));
+        }
+        tx.execute(
+            "INSERT INTO workspace_meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            rusqlite::params![key, raw],
+        )?;
+    } else {
+        // Only explicit post-restore discard of a visible draft reaches this branch.
+        tx.execute("DELETE FROM workspace_meta WHERE key=?1", [key])?;
+    }
+    Ok(())
+}
+
 fn stored(conn: &Connection, id: &str, restore_epoch: &str) -> Result<Stored, Error> {
     let mut record = match meta(conn, STATE_KEY)? {
         None => Stored {
+            prompt_unavailable: false,
             schema: BASIS.into(),
             workspace_id: id.into(),
             restore_epoch: restore_epoch.into(),
@@ -1092,7 +1195,25 @@ fn stored(conn: &Connection, id: &str, restore_epoch: &str) -> Result<Stored, Er
         Some(None) => return Err(Error::Invalid("OpenMAIC recovery identity exceeds bound")),
         None => None,
     };
+    record.state.openmaic_prompt_draft = None;
     validate(&record.state)?;
+    let raw: Option<Option<Vec<u8>>> = conn
+        .query_row(
+            "SELECT CASE WHEN typeof(value)='text' AND length(CAST(value AS BLOB)) <= ?2
+            THEN CAST(value AS BLOB) END FROM workspace_meta WHERE key=?1",
+            rusqlite::params![openmaic_prompt_key(id), OPENMAIC_PROMPT_MAX_BYTES as i64],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(raw) = raw {
+        let draft = raw
+            .and_then(|bytes| serde_json::from_slice::<StoredOpenMaicPrompt>(&bytes).ok())
+            .filter(|slot| slot.workspace_id == id && slot.restore_epoch == record.restore_epoch)
+            .map(|slot| slot.draft);
+        // Preserve readable text even when the material is later missing. The reader must
+        // verify the exact pin before application. No model, document save or rebind here.
+        attach_prompt(&mut record, draft);
+    }
     Ok(record)
 }
 fn response(record: &Stored, current_epoch: &str) -> Value {
@@ -1102,12 +1223,16 @@ fn response(record: &Stored, current_epoch: &str) -> Value {
     } else {
         record.state.clone()
     };
-    json!({"schema": BASIS, "workspace_id": record.workspace_id, "restore_epoch": current_epoch,
+    let mut result = json!({"schema": BASIS, "workspace_id": record.workspace_id, "restore_epoch": current_epoch,
         "state_revision": record.state_revision, "state": state,
         "pending_document_id": if candidates { None } else { record.state.pending_original.as_ref().map(|a|format!("doc_req_{}",hex::encode(Sha256::digest(a.create_request_id.as_bytes())))) },
         "draft_digests": if candidates { BTreeMap::new() } else { record.state.drafts.iter().map(|(id,d)| (id.clone(),digest(&d.editor_json))).collect::<BTreeMap<_,_>>() },
         "recovery_candidates": if candidates { Some(&record.state) } else { None },
-        "recovery_requires_confirmation": candidates})
+        "recovery_requires_confirmation": candidates});
+    if record.prompt_unavailable {
+        result["openmaic_prompt_unavailable"] = Value::Bool(true);
+    }
+    result
 }
 fn next_revision(record: &Stored) -> Result<i64, Error> {
     if record.state_revision >= 9_007_199_254_740_991 {
@@ -1116,11 +1241,13 @@ fn next_revision(record: &Stored) -> Result<i64, Error> {
     Ok(record.state_revision + 1)
 }
 fn publish(conn: &Connection, record: &Stored) -> Result<(), Error> {
-    // Older releases decode this key strictly. Keep the optional recovery slot
-    // in a sibling workspace_meta key so a program rollback can read the drafts.
-    let legacy = record.state.pending_openmaic.as_ref().map(|_| {
+    // Older releases decode this key strictly. The optional slots live in sibling keys.
+    let legacy = (record.state.pending_openmaic.is_some()
+        || record.state.openmaic_prompt_draft.is_some())
+    .then(|| {
         let mut legacy = record.clone();
         legacy.state.pending_openmaic = None;
+        legacy.state.openmaic_prompt_draft = None;
         legacy
     });
     conn.execute("INSERT INTO workspace_meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", rusqlite::params![STATE_KEY,serde_json::to_string(legacy.as_ref().unwrap_or(record)).map_err(|_|Error::Invalid("invalid state JSON"))?])?;
@@ -1428,13 +1555,30 @@ pub fn write(conn: &mut Connection, request: Write) -> Result<Value, Error> {
             return Err(Error::Invalid("draft base version missing"));
         }
     }
-    let record = Stored {
+    let mut record = Stored {
+        prompt_unavailable: old.prompt_unavailable,
         schema: BASIS.into(),
         workspace_id: id,
         restore_epoch: current_epoch.clone(),
         state_revision: next_revision(&old)?,
         state: request.state,
     };
+    match &record.state.openmaic_prompt_draft {
+        Some(draft) if old.state.openmaic_prompt_draft.as_ref() != Some(draft) => {
+            if old.prompt_unavailable {
+                return Err(Error::Invalid(
+                    "OpenMAIC prompt draft unavailable; existing record retained",
+                ));
+            }
+            draft.check_binding(&tx)?;
+            save_prompt(&tx, &record)?;
+        }
+        None if old.state.openmaic_prompt_draft.is_some() => {
+            // An older writer omits this field. Keep the stored draft and return its current state.
+            attach_prompt(&mut record, old.state.openmaic_prompt_draft);
+        }
+        _ => {}
+    }
     if old.state.pending_openmaic != record.state.pending_openmaic {
         let key = openmaic_pending_key(&record.workspace_id);
         if let Some(pending) = &record.state.pending_openmaic {
@@ -1531,6 +1675,7 @@ pub fn recover(conn: &mut Connection, request: Recover) -> Result<Value, Error> 
     if record.restore_epoch == current_epoch {
         return Err(Error::Conflict);
     }
+    let had_prompt = record.state.openmaic_prompt_draft.is_some();
     match request.action {
         RecoveryAction::Discard => {
             if !record.state.pending_machine.is_empty()
@@ -1573,6 +1718,9 @@ pub fn recover(conn: &mut Connection, request: Recover) -> Result<Value, Error> 
     }
     record.restore_epoch = current_epoch.clone();
     record.state_revision = next_revision(&record)?;
+    if had_prompt {
+        save_prompt(&tx, &record)?;
+    }
     publish(&tx, &record)?;
     let result = response(&record, &current_epoch);
     tx.commit()?;

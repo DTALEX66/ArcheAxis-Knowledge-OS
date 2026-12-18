@@ -20,7 +20,6 @@ import type { FolderBatchSelection } from "../presentation/ingestRelations";
 import { CanonicalCapabilitiesSpace } from "./CanonicalCapabilitiesSpace";
 import { CanonicalResourcesSpace } from "./CanonicalResourcesSpace";
 import { StitchSettingsSpace } from "./StitchSettingsSpace";
-import { VersionSourcePanel } from "../components/VersionSourcePanel";
 import type { InspectionHandler } from "../components/Inspector";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import type { CanonicalSurface } from "../presentation/spaceSections";
@@ -59,6 +58,11 @@ function navigationFor(spaceId: SpaceId, navigation?: SpaceNavigation) {
 }
 
 // SpaceView renders the active space content (AXW-UI-802).
+// Shortcuts and the workspace rail must activate the same retained page.
+const workbenchDestinations: Partial<Record<SpaceId, string>> = {
+  library: "02", intake: "16", settings: "17", learning: "06", "ai-assets": "13",
+};
+
 export function SpaceView({
   spaceId,
   onInspect,
@@ -73,11 +77,11 @@ export function SpaceView({
   spaceId: SpaceId;
   onInspect: InspectionHandler;
   onNavigate: (id: SpaceId) => void;
-  onOpenCapability?: (id: string) => void; onOpenPage?: (id:string)=>boolean|void;
+  onOpenCapability?: (id: string) => void; onOpenPage?: (id:string, keepRailFocus?:boolean, onAccepted?:()=>void)=>boolean|void|"pending";
   navigation?: SpaceNavigation;
   keepRailFocus?: boolean;
   selectedCapabilityId?: string | null;
-  uiPageId?: string; initialDocumentId?: string; readerFocusRequest?:ReaderFocusRequest; onOpenDocument?: (id:string,keyboardTrigger?:HTMLButtonElement)=>void;
+  uiPageId?: string; initialDocumentId?: string; readerFocusRequest?:ReaderFocusRequest; onOpenDocument?: (id:string,keyboardTrigger?:HTMLButtonElement,onAccepted?:()=>void)=>void;
   hasUnsavedDrafts?: boolean;
   onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
   initialLearningItemKey?: string; onReviewItem?: (key:string)=>void;
@@ -102,12 +106,19 @@ export function SpaceView({
   const [knowledgeLedger,setKnowledgeLedger]=useState<"new"|"open"|"closed">("new");
   const externalDocument=useRef(initialDocumentId);
   useEffect(()=>{if(externalDocument.current!==initialDocumentId){externalDocument.current=initialDocumentId;if(!sourceJourney)setLocalSourceTarget(undefined);}},[initialDocumentId,sourceJourney]);
-  const openJourneyDocument=(id:string,trigger?:HTMLButtonElement)=>{setSourceTarget(undefined);if(trigger)onOpenDocument?.(id,trigger);else onOpenDocument?.(id);};
+  const openJourneyDocument=(id:string,trigger?:HTMLButtonElement)=>{
+    if(sourceTarget)onOpenDocument?.(id,trigger,()=>setSourceTarget(undefined));
+    else if(trigger)onOpenDocument?.(id,trigger);
+    else onOpenDocument?.(id);
+  };
   const readSourceJourney=(target:SourceJourneyTarget)=>{
-    // The existing shell guard decides before a hidden retained reader changes.
-    if(!onOpenPage||onOpenPage("03")===false)return false;
-    setSourceTarget(target);setCandidateTarget(undefined);
-    return true;
+    if(!onOpenPage)return false;
+    // The shell commits the exact target only after accepting the transition.
+    let applied=false;
+    const accepted=()=>{applied=true;setSourceTarget(target);setCandidateTarget(undefined);};
+    const result=onOpenPage("03",false,accepted);
+    if(!applied && result!=="pending" && result!==false)accepted();
+    return result!==false;
   };
   const candidateReview=(target?:CandidateJourneyTarget)=>{if(target)setCandidateTarget(target);else onNavigate("vault");};
   useEffect(()=>{if(sourceTarget)setCandidateTarget(undefined);},[sourceTarget]);
@@ -145,7 +156,7 @@ export function SpaceView({
   if (selectedCapabilityId) {
     return <CanonicalCapabilitiesSpace onNavigate={onNavigate} onOpenPage={onOpenPage} selectedCapabilityId={selectedCapabilityId} navigation={navigation} onTrail={onTrail} />;
   }
-  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} initialDocumentId={initialDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openJourneyDocument} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={uiPageId === "02" && keepRailFocus ? undefined : {section:"documents",sequence:1}} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
+  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace onReadSource={readSourceJourney} onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} initialDocumentId={initialDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openJourneyDocument} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={uiPageId === "02" && keepRailFocus ? undefined : {section:"documents",sequence:1}} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
     expanded: knowledgeLedger === "open",
     onToggle: () => setKnowledgeLedger(mode => mode === "open" ? "closed" : "open"),
     panel: knowledgeLedger !== "new" && <CanonicalKnowledgeSpace embeddedLedgerOpen={knowledgeLedger === "open"}
@@ -165,10 +176,14 @@ export function SpaceView({
   if (uiPageId === "16") return <section className="stitch-exchange-workspace" aria-label="互通工作区"><CanonicalExchangeSpace requestedBatch={requestedBatch} onReadSource={readSourceJourney} onSelectRelations={selection=>readSourceJourney({source_id:selection.source_id,source_revision:selection.source_revision,sha256:selection.source_revision,folder_member:selection})} initialDocumentId={initialDocumentId} onOpenDocument={onOpenDocument} onOpenPage={onOpenPage} onTrail={onTrail}/><details className="exchange-card"><summary>项目交接资料</summary><ProjectHandoffReader /></details></section>;
   const semanticPage = uiPageId ? findUiPage(uiPageId) : undefined;
   if (semanticPage && !semanticPage.implemented) return <section className="ui-pending-page" aria-label={semanticPage.label}><h2>{semanticPage.label}尚未提供界面</h2><p>该能力的入口已保留，但当前版本还没有完整的用户路径。</p><button onClick={()=>onNavigate("settings")}>查看能力、依赖与系统状态</button></section>;
-  if (spaceId === "workspace") return <CanonicalWorkspaceSpace onNavigate={id=>{if(uiPageId === "01" && onOpenPage && (id === "library" || id === "settings" || id === "intake")) onOpenPage(id === "library" ? "02" : id === "intake" ? "16" : "17"); else onNavigate(id);}} onOpenDocument={onOpenDocument} onOpenReference={setPinnedReference} onReviewItem={onReviewItem}/>;
+  if (spaceId === "workspace") return <CanonicalWorkspaceSpace activationRevision={activationRevision} onReadSource={readSourceJourney} onNavigate={id=>{
+    const destination = workbenchDestinations[id];
+    if (uiPageId === "01" && onOpenPage && destination) onOpenPage(destination);
+    else onNavigate(id);
+  }} onOpenDocument={onOpenDocument} onOpenReference={setPinnedReference} onReviewItem={onReviewItem}/>;
   if (uiPageId === "19") return <StitchSettingsSpace hasUnsavedDrafts={hasUnsavedDrafts} />;
-  if (uiPageId === "20") return <section className="stitch-history-page" aria-label="历史与来源"><CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose="history" initialDocumentId={initialDocumentId} onInspect={onInspect} navigation={{section:"versions",sequence:1}} onTrail={onTrail} /><details className="stitch-runtime-details"><summary>当前运行身份与来源</summary><VersionSourcePanel /></details></section>;
-  if (uiPageId === "18") return <CanonicalCapabilitiesSpace onNavigate={onNavigate} onOpenPage={onOpenPage} onTrail={onTrail}/>;
+  if (uiPageId === "20") return <section className="stitch-history-page" aria-label="历史与来源"><CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose="history" initialDocumentId={initialDocumentId} onInspect={onInspect} navigation={{section:"versions",sequence:1}} onTrail={onTrail} /></section>;
+  if (uiPageId === "18") return <CanonicalCapabilitiesSpace detailLanding onNavigate={onNavigate} onOpenPage={onOpenPage} onTrail={onTrail}/>;
   switch (spaceId) {
     case "library": case "intake": case "exchange":
       return <CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} initialDocumentId={initialDocumentId} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={navigationFor(spaceId,navigation)} onTrail={onTrail}/>;

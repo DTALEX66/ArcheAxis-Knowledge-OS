@@ -1,3 +1,4 @@
+import { focusVisibleTarget } from "../presentation/focus";
 import { useEffect, useRef, useState } from "react";
 import { AaosDialog } from "../design-system/AaosPrimitives";
 import { beginFirstUseTour } from "../presentation/firstUseTour";
@@ -22,7 +23,7 @@ export const FIRST_USE_STEPS = [
 
 const STEP_HELP: Record<typeof FIRST_USE_STEPS[number]["id"], { todo: readonly string[]; where: string; retry: string; terms: readonly [string, string][] }> = {
   import: { todo: ["打开导入页，选择一份 TXT、Markdown 或已有文档。", "等到出现导入记录，再点击这份原件查看内容。"], where: "原件保存在本地资料库；识别、转换的状态仍在对应任务中。", retry: "保存结果未确认时，先检查本地工作区连接，再点“重试这一次原件导入”；转换问题从对应任务核对。", terms: [["原件", "导入时保留的原始文件。"], ["识别", "把文件里的文字、图片或语音转成能阅读和定位的内容。"]] },
-  read: { todo: ["从已保存文档列表选一份内容；还没有内容时，先导入或新建笔记。", "对照原件阅读，写下自己的笔记并查看保存状态。"], where: "保存后的正文在知识库中；旧版可从“版本、来源与历史”重开。", retry: "列表读取失败先点“刷新资料列表”；保存结果未确认时保留草稿并核对原请求。", terms: [["引用定位", "记录这段内容来自哪份原件、哪个位置。"], ["版本", "某次保存后的内容记录，便于找回和比较。"]] },
+  read: { todo: ["从已保存文档列表选一份内容；还没有内容时，先导入或新建笔记。", "对照原件阅读，写下自己的笔记并查看保存状态。"], where: "在“阅读与编辑”打开已保存文档，点“版本”可只读查看旧版。", retry: "列表读取失败先点“刷新资料列表”；保存结果未确认时保留草稿并核对原请求。", terms: [["引用定位", "记录这段内容来自哪份原件、哪个位置。"], ["版本", "某次保存后的内容记录，便于找回和比较。"]] },
   research: { todo: ["先写一个具体问题，例如“这两份资料的结论为什么不同？”", "添加实际材料，再分别记录支持、反对或还没弄清的地方；最后保存研究草稿。"], where: "保存在本地研究文档；展开“研究文档与版本”可再次打开。", retry: "公开检索未接通时，仍可比较本地资料；保存未确认时用“重试原保存请求”，不要另建一份。", terms: [["证据", "用来支持或反对某个说法的材料和出处。"], ["未决", "暂时没有答案、还需要查证的问题。"]] },
   knowledge: { todo: ["回到知识库打开自己的笔记和研究结论，检查来源与版本。", "普通笔记直接保存；要成为正式知识时，再按页面流程审查和接纳。"], where: "普通内容仍在知识库；正式知识保留自己的状态与依据。", retry: "依据不足时先保留笔记或候选，补充材料后再决定是否接纳。", terms: [["候选", "已保留但仍需检查的内容。"], ["接纳", "检查后明确采用对应版本；不会自动采用 AI 的所有回答。"]] },
   learning: { todo: ["从已保存内容选择一个小主题，建立学习路径。", "完成一次练习或用自己的话讲解，再记录反馈并安排复习。"], where: "学习路径、练习和反馈保留在各自页面，可重开继续。", retry: "还没有学习条目时，先回到已保存内容选择材料；没有实际作答时保留未完成。", terms: [["Teach-back", "用自己的话讲给别人听，检查哪里还没弄懂。"], ["复习", "隔一段时间再次回忆和作答，而不只是重看。"]] },
@@ -99,22 +100,21 @@ export function FirstUseGuide({ onPage, enabled = true, autoOpen = true }: { onP
       setOpen(false); setNotice("");
     } catch { navigating.current = false; setNotice("页面未能打开，当前引导进度已保留，可稍后重试。"); }
   }
-  return <AaosDialog open={open} onOpenChange={setOpen} title="首次使用引导" description="从第一份资料开始，逐步走过人类学习与 AI 知识流程。可以随时暂停。"
+  return <AaosDialog open={open} onOpenChange={setOpen} title="首次使用引导" description="可随时暂停，在「使用引导」中继续。"
     contentClassName="first-use-guide" overlayClassName="first-use-guide-overlay"
     onOpenAutoFocus={event => { event.preventDefault(); (referenceOpen?routeButton.current:startButton.current)?.focus(); }}
     onCloseAutoFocus={event => {
       event.preventDefault();
-      if (!navigating.current && closeTarget.current?.isConnected) closeTarget.current.focus();
+      if (!navigating.current) focusVisibleTarget(closeTarget.current, null);
       navigating.current = false;
     }}>
     <header className="first-use-guide-progress"><span>{progress.completed.length} / {FIRST_USE_STEPS.length} 步已手动记录</span><button type="button" onClick={() => setOpen(false)} aria-label="暂时跳过，暂停并关闭首次使用引导">暂时跳过</button></header>
-    <p className="first-use-guide-resume">随时从顶部「使用引导」或设置中的「使用引导」继续。</p>
-    <section className="first-use-guide-quickstart" aria-label="先完成一次真实保存"><div><h3>先把一份资料变成自己的笔记</h3><p>只需三步：导入资料 → 打开阅读 → 写下并保存。离线、未连接模型时也可以开始。</p></div>
+    <section className="first-use-guide-quickstart" aria-label="先完成一次真实保存"><div><h3>用一份资料写笔记</h3></div>
     <button ref={startButton} type="button" className="first-use-guide-start-tour" onClick={() => {
       setOpen(false); navigating.current = true;
       stopTour.current?.();
       stopTour.current = beginFirstUseTour(onPage, message => { setNotice(message); setOpen(true); });
-    }}>带我操作：导入、阅读与保存</button><p className="first-use-guide-quickstart-note">操作提示会指出控件位置；文件选择和保存由你亲自完成，结果以页面实际状态为准。</p></section>
+    }}>带我操作：导入、阅读与保存</button><p className="first-use-guide-quickstart-note">离线也能用，请自行选择文件并保存。</p></section>
     <details className="first-use-guide-reference" open={referenceOpen} onToggle={event=>setReferenceOpen(event.currentTarget.open)}><summary>查看完整10步流程参考</summary>
     <div className="first-use-guide-layout">
       <nav aria-label="引导步骤"><ol>{FIRST_USE_STEPS.map((entry, index) => <li key={entry.id}><button type="button" aria-current={progress.current === index ? "step" : undefined} onClick={() => { save({ ...progress, current: index }); setNotice(""); }}><span aria-hidden="true">{progress.completed.includes(entry.id) ? "✓" : index + 1}</span><span>{entry.label}</span>{progress.completed.includes(entry.id) ? <span className="aaos-sr-only">已手动记录</span> : null}</button></li>)}</ol></nav>
@@ -127,7 +127,7 @@ export function FirstUseGuide({ onPage, enabled = true, autoOpen = true }: { onP
         <label className="first-use-guide-mark"><input type="checkbox" checked={completed} onChange={event => save({ ...progress, completed: event.target.checked ? [...progress.completed, step.id] : progress.completed.filter(id => id !== step.id) })}/>我已核对这一步（手动记录）</label>
       </section>
     </div>
-    <footer className="first-use-guide-footer"><p>勾选只保存你的引导进度，不代表业务成功或完整闭环验收通过。</p><div><button type="button" disabled={progress.current === 0} onClick={() => save({ ...progress, current: progress.current - 1 })}>上一步</button>{progress.current < FIRST_USE_STEPS.length - 1 ? <button type="button" onClick={() => save({ ...progress, current: progress.current + 1 })}>下一步</button> : <button type="button" disabled={!allCompleted} onClick={() => setOpen(false)}>完成引导</button>}</div></footer>
+    <footer className="first-use-guide-footer"><p>勾选只记录引导进度。</p><div><button type="button" disabled={progress.current === 0} onClick={() => save({ ...progress, current: progress.current - 1 })}>上一步</button>{progress.current < FIRST_USE_STEPS.length - 1 ? <button type="button" onClick={() => save({ ...progress, current: progress.current + 1 })}>下一步</button> : <button type="button" disabled={!allCompleted} onClick={() => setOpen(false)}>完成引导</button>}</div></footer>
     </details>
     {notice ? <p role="status">{notice}</p> : null}
     {storageUnavailable ? <p role="status">本机暂不能保存引导偏好，本次进度仅保留到窗口关闭。</p> : null}

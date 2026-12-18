@@ -133,11 +133,11 @@ describe("receipt-bound transcription cues",()=>{
   const pipeline={processing_status:"future_phase",alignment_status:"unlocated",visual_results:[{state:"future_frame",reason:"future_reason",sampling_seek_requested_ms:1000},{state:"partial",reason:"model_output_truncated",description:"已完成的部分描述"}]};
   render(<TranscriptionCues proof={{...proof,cues:[],pipeline}}/>);const diagnostics=renderHook(useDiagnostics);
   const region=screen.getByLabelText("独立视频帧识别结果");
-  expect(region).toHaveTextContent("处理状态：状态未知");expect(region).toHaveTextContent("帧 1：状态未知");expect(region).toHaveTextContent("原因尚未确认，请查看状态与诊断");
+  expect(region).toHaveTextContent("处理状态：状态未知");expect(region).toHaveTextContent("帧 1：状态未知");expect(region).toHaveTextContent("原因尚未确认，请查看诊断");
   expect(region).toHaveTextContent("帧 2：部分完成");expect(region).toHaveTextContent("疑点：模型描述被截断");expect(region).toHaveTextContent("可用语音原文仍保留");
   expect(region).not.toHaveTextContent(/future_phase|future_frame|future_reason|model_output_truncated/);
   expect(screen.queryByRole("button",{name:"引用时间段"})).not.toBeInTheDocument();
-  await userEvent.setup().click(screen.getByRole("button",{name:"状态与诊断：阶段与原始定位记录"}));
+  await userEvent.setup().click(screen.getByRole("button",{name:"查看诊断：阶段与原始定位记录"}));
   expect(diagnostics.result.current[0].payload).toMatchObject(pipeline);expect(bridge.call).not.toHaveBeenCalled();
  });
 

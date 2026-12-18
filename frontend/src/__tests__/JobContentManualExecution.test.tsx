@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { JobContent } from "../components/JobContent";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
@@ -52,9 +52,9 @@ describe("SIMULATED manual finite execution boundaries",()=>{
   fireEvent.click(screen.getByRole("button",{name:"检查上次处理结果"}));
   await waitFor(()=>expect(screen.getByRole("button",{name:"检查上次处理结果"})).toBeEnabled());
   expect(screen.getByRole("button",{name:"重试上次处理"})).toBeDisabled();
-  fireEvent.click(screen.getByText("上次处理错误详情"));
+  expect(screen.getByRole("button",{name:"查看诊断：上次处理错误详细信息"})).toBeVisible();
   expect(document.body.textContent).not.toContain("尚未读回冻结执行身份");
-  fireEvent.click(screen.getByRole("button",{name:"状态与诊断：上次处理错误详细信息"}));
+  fireEvent.click(screen.getByRole("button",{name:"查看诊断：上次处理错误详细信息"}));
   expect(screen.getByRole("region",{name:"诊断控制台"})).toHaveTextContent("尚未读回冻结执行身份");
  });
  it("claims singleflight before React flush and sends the actual finite request identity",async()=>{
@@ -65,10 +65,16 @@ describe("SIMULATED manual finite execution boundaries",()=>{
   expect(screen.queryByText(/引擎回执均来自 Core/)).toBeNull();
  });
  it("lost execute ACK freezes all identity, same retry replays and does not enqueue a new job",async()=>{
-  fixture({lost:true});render(view());fireEvent.click(screen.getByRole("button",{name:"执行真实内容转换"}));await screen.findByText(/处理结果尚未确认/);
-  const original=bridge.call.mock.calls.find(([op])=>op==="job_execute")![1];const details=screen.getByText("上次处理请求详情").closest("details")!;
-  expect(screen.getByText(/单次处理上限 约 1 分 0 秒/)).toBeVisible();expect(details).not.toHaveAttribute("open");
-  const request=within(details).getByText(/^执行请求已冻结：/);expect(request).not.toBeVisible();fireEvent.click(within(details).getByText("上次处理请求详情"));expect(request).toBeVisible();expect(request).toHaveTextContent(original.request_id);expect(request).toHaveTextContent("单次预算 60s");expect(within(details).getByText(`最新任务 ${original.job_id}`)).toBeVisible();
+  fixture({lost:true});render(<>{view()}<DiagnosticConsole/></>);fireEvent.click(screen.getByRole("button",{name:"执行真实内容转换"}));await screen.findByText(/处理结果尚未确认/);
+  const original=bridge.call.mock.calls.find(([op])=>op==="job_execute")![1];
+  expect(screen.getByText(/单次处理上限 约 1 分 0 秒/)).toBeVisible();
+  expect(document.body.textContent).not.toContain(original.request_id);
+  expect(document.body.textContent).not.toContain(original.job_id);
+  fireEvent.click(screen.getByRole("button",{name:"查看诊断：上次处理错误详细信息"}));
+  const selected=screen.getByLabelText("诊断控制台").querySelector('[data-diagnostic-selected] pre')!;
+  const payload=JSON.parse(selected.textContent!);
+  expect(payload.details??payload).toMatchObject({request_id:original.request_id,deadline_ms:60000,job_id:original.job_id});
+  expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);
   expect(screen.getByRole("button",{name:"执行真实内容转换"})).toBeDisabled();fireEvent.click(screen.getByRole("button",{name:"重试上次处理"}));await screen.findByLabelText("Core 提取正文");
   const calls=bridge.call.mock.calls.filter(([op])=>op==="job_execute");expect(calls).toHaveLength(2);expect(calls[0][1]).toEqual(calls[1][1]);expect(bridge.call.mock.calls.filter(([op])=>op==="job_enqueue")).toHaveLength(1);
  });

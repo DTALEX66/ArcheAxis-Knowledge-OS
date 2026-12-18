@@ -128,6 +128,21 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_orbit_v31_20261217": {
+      "decision_id": "OWNER-ORBIT-V31-WIN-20261217",
+      "supersession": "SUP-040",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "continues": "#/execution_control/owner_vector_brand_20261128",
+      "scope": "Local synthetic Windows core journeys, existing defects, Orbit workbench and research visual comparison, isolated portable delivery and reversible repository governance only.",
+      "limits": "No real-library tests, remote writes, extra CI, cloud engineering, paid calls, release or Green replacement. Dot audits receipts. Owner signs off.",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-win-close-1217",
+      "handoff_20261218": {
+        "state": "STOPPED_FOR_HANDOFF",
+        "scope": "Owner requested end-of-round upload of reviewed AAOS source, tests and documentation to codex/aaos-orbit-v31-win-local only. The one-time transfer does not authorize subsequent pushes, PRs, main changes, CI, tags, releases, local evidence uploads or capacity registration.",
+        "resume": "Read the single execution record through P19-24 and the local Dot.md. B18 remains the last native candidate. No B19 package was built."
+      }
+    },
     "owner_vector_brand_20261128": {
       "decision_id": "OWNER-VECTOR-BRAND-20261128",
       "supersession": "SUP-038",
@@ -1603,13 +1618,98 @@
         "sha256": "01790bec9e5c9aab3e774febce4699b6bb4bce49ebcd5373807a9263e7f65ca3"
       },
       "operator_storage_checkpoint": {
-        "bytes": 840087,
-        "measurement_scope": "167929040194 readable bytes across 1635272 files. PARTIAL. The existing 2 GiB review threshold remains active.",
-        "path": ".project-local/runs/be268a2d33/post-rustsec-0100-seal-1204/artifacts/portable-storage-post.json",
-        "recorded_by": "0.1.00 post-RustSec non-deletion retention review: .project-local/runs/be268a2d33/post-rustsec-0100-retention-r2-1204/artifacts/retention-review.json (0f84ff80e5c578b83b14aa1cfeed4ed9ed905a262194be274c6d9803160fcccc).",
+        "bytes": 16870,
+        "measurement_scope": "27040064239 readable bytes across 328917 files. PARTIAL. One linked checkout excluded, no measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+        "path": ".project-local/runs/be268a2d33/aaos-b18-local-1218/artifacts/operator-storage-b18-1218.json",
+        "recorded_by": "2026-12-18 AAOS Owner authorized a single B18 local registration after review of 397 retained runs. Review .project-local/runs/be268a2d33/aaos-b18-local-1218/artifacts/review/retention.json (ee3b24d93191b6414d9ecb8813d2c3cdfc12bcd2747083c2be93a5d35d082eb6).",
         "report_schema": "aaos.storage-footprint/v2",
         "schema": "aaos.operator-storage-checkpoint/v1",
-        "sha256": "720612e235ebfe474d9b22ed6c227804c97a3295d06aa618c34a694aa7b9ec23"
+        "sha256": "1e099da2bae85bf6d0e6da13024a795ca37e571ad628f15d0c1ecfa3ece9bb8e"
+      },
+      "owner_storage_recheck_b18_20261218": {
+        "review": ".project-local/runs/be268a2d33/aaos-b18-local-1218/artifacts/review/retention.json",
+        "review_sha256": "ee3b24d93191b6414d9ecb8813d2c3cdfc12bcd2747083c2be93a5d35d082eb6",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "bytes": 16870,
+          "measurement_scope": "24186315859 readable bytes across 293227 files. PARTIAL. One linked checkout excluded, no measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+          "path": ".project-local/runs/be268a2d33/aaos-b17-local-1217/artifacts/operator-storage-b17-1217.json",
+          "recorded_by": "2026-12-17 AAOS Owner authorized a single B17 local registration after review of 357 retained runs. Review .project-local/runs/be268a2d33/aaos-b17-local-1217/artifacts/review/retention.json (1699fc1affdada0da8546b52a534644d3551f8b640d8b7b6eeb606b6d9c825f8).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "sha256": "46a0c762a778a8e51ebef780bf66ffedae854fdb7498850e0faa1df34ff08bdf"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "REVIEW_REQUIRED +2853445837 measured including the staged B18 runtime. Keeping one further package of the same size would exceed the threshold by 1811085756 bytes. No deletion or exemption.",
+        "owner_confirmation": "允许 B18 单次复核登记，独立装配并后台验收"
+      },
+      "owner_storage_recheck_b17_20261217": {
+        "review": ".project-local/runs/be268a2d33/aaos-b17-local-1217/artifacts/review/retention.json",
+        "review_sha256": "1699fc1affdada0da8546b52a534644d3551f8b640d8b7b6eeb606b6d9c825f8",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "bytes": 16870,
+          "measurement_scope": "21151556310 readable bytes across 256481 files. PARTIAL. One linked checkout excluded, no measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+          "path": ".project-local/runs/be268a2d33/aaos-b16-local-1217/artifacts/operator-storage-b16-1217.json",
+          "recorded_by": "2026-12-17 AAOS Owner authorized a single B16 local registration after review of 312 retained runs. Review .project-local/runs/be268a2d33/aaos-b16-local-1217/artifacts/review/retention.json (9d64ba44c59ec4d78aa7631fe18fe35db9d1d94c1364e78013a4e4fe96196d50).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "sha256": "3b03c09b84b28be60442b1e4bb189db599c37e7239108fefb06465094e29aab5"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "REVIEW_REQUIRED +3034500777 measured including the staged B17 runtime. Keeping one further package of the same size would exceed the threshold by 1992124886 bytes. No deletion or exemption.",
+        "owner_confirmation": "允许 B17 单次复核登记，独立装配并后台验收"
+      },
+      "owner_storage_recheck_b16_20261217": {
+        "review": ".project-local/runs/be268a2d33/aaos-b16-local-1217/artifacts/review/retention.json",
+        "review_sha256": "9d64ba44c59ec4d78aa7631fe18fe35db9d1d94c1364e78013a4e4fe96196d50",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "bytes": 16869,
+          "measurement_scope": "19384583145 readable bytes across 235815 files. PARTIAL. One linked checkout excluded, no measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+          "path": ".project-local/runs/be268a2d33/aaos-b15-local-1217/artifacts/operator-storage-b15-1217.json",
+          "recorded_by": "2026-12-17 AAOS Owner authorized a single B15 local registration after review of 278 retained runs. Review .project-local/runs/be268a2d33/aaos-b15-local-1217/artifacts/review/retention.json (644bec342f608808b53975d8a6c733faad5e7805468c226ef626cb41eba89ff2).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "sha256": "9cb9e4975f76a8e2bbbc68bdf7376b3b45cee91d83929cbbb125055c9f3f3f05"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "NO_NEW_GROWTH_TRIGGER +1766668800 measured. Keeping one further package of the same size would exceed the threshold by 724290861 bytes. No deletion or exemption.",
+        "owner_confirmation": "允许 B16 单次登记，独立装配并后台复验"
+      },
+      "owner_storage_recheck_b15_20261217": {
+        "review": ".project-local/runs/be268a2d33/aaos-b15-local-1217/artifacts/review/retention.json",
+        "review_sha256": "644bec342f608808b53975d8a6c733faad5e7805468c226ef626cb41eba89ff2",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "bytes": 16868,
+          "measurement_scope": "16778260165 readable bytes across 204542 files. PARTIAL. One linked checkout excluded, no measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+          "path": ".project-local/runs/be268a2d33/goal-b13-local-1217/artifacts/operator-storage-1217.json",
+          "recorded_by": "2026-12-17 AAOS Owner authorized one local registration after review of 253 retained runs. Review .project-local/runs/be268a2d33/goal-b13-local-1217/artifacts/review/retention.json (e96c5bc61edd04e13fd45472e259cf40e5a4e6fe54de35e23f3eef39e78cc385).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "sha256": "3779c07aaa504dd684da74286ee2df69feff4580bf02f5505f733ac5a51aa62c"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "REVIEW_REQUIRED +2606119686 readable bytes preserved in the review. No deletion or exemption.",
+        "owner_confirmation": "允许为 B15 再复核并登记一次，保留原门禁"
+      },
+      "owner_storage_recheck_20261217": {
+        "review": ".project-local/runs/be268a2d33/goal-b13-local-1217/artifacts/review/retention.json",
+        "review_sha256": "e96c5bc61edd04e13fd45472e259cf40e5a4e6fe54de35e23f3eef39e78cc385",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "bytes": 840087,
+          "measurement_scope": "167929040194 readable bytes across 1635272 files. PARTIAL. The existing 2 GiB review threshold remains active.",
+          "path": ".project-local/runs/be268a2d33/post-rustsec-0100-seal-1204/artifacts/portable-storage-post.json",
+          "recorded_by": "0.1.00 post-RustSec non-deletion retention review: .project-local/runs/be268a2d33/post-rustsec-0100-retention-r2-1204/artifacts/retention-review.json (0f84ff80e5c578b83b14aa1cfeed4ed9ed905a262194be274c6d9803160fcccc).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "sha256": "720612e235ebfe474d9b22ed6c227804c97a3295d06aa618c34a694aa7b9ec23"
+        },
+        "prior_report_status": "REGISTERED_PATH_ABSENT_NO_SUBSTITUTION",
+        "previous_growth_review": "REVIEW_REQUIRED +2312401596 readable bytes preserved in the review. No deletion or exemption.",
+        "owner_confirmation": "允许单次登记新基线，保留所有原门禁"
       },
       "openmaic_generated_diagram_retention_review_20261203": {
         "state": "RETAINED_INPUTS_REVIEWED_AND_FIXED_CHECKPOINT_RECORDED",
@@ -2937,7 +3037,7 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
-    "latest_execution_overlay": "execution_control.owner_vector_brand_20261128",
+    "latest_execution_overlay": "execution_control.owner_orbit_v31_20261217",
     "execution_state_ref": "#/execution_control/owner_resume_20261114",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",

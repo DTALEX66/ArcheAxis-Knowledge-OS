@@ -6,7 +6,7 @@ import type { SourcesListDto, SourceJobsDto } from "../api/generated/core-contra
 import { FormatQualificationPanel } from "./FormatQualificationPanel";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { ConversionRecoveryNotice } from "./ConversionRecoveryNotice";
-import { failureMessage, jobKindLabel, stateLabel } from "../presentation/labels";
+import { jobKindLabel, stateLabel } from "../presentation/labels";
 import "./bounded-job.css";
 
 /** Integration port: add these finite operations to generated Core/native contracts first. */
@@ -33,7 +33,7 @@ function checkpointSummary(receipt: Record<string, unknown>): string {
   const continuation = receipt.continuation && typeof receipt.continuation === "object" ? receipt.continuation as Record<string, unknown> : {};
   const saved = checkpoint.status === "CORE_COMMITTED" ? "有已保存的输出记录" : checkpoint.status === "NOT_OBSERVED" ? "尚未观察到已保存的输出" : "输出保存状态尚未确认";
   const resume = continuation.resume_status === "NOT_SUPPORTED" ? "不支持从保存位置继续" : "能否从保存位置继续尚未核实";
-  return `${saved}；${resume}。`;
+  return `${saved} · ${resume}`;
 }
 
 export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJobCommand; pollMs?: number }) {
@@ -54,7 +54,7 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
   const [cancelPending, setCancelPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [readFailure, setReadFailure] = useState<unknown>(null);
+  const [error, setReadFailure] = useState<unknown>(null);
   const epoch = useRef(0), alive = useRef(true), readSerial = useRef(0), action = useRef(false);
   const currentAttempt = useRef(attempt); currentAttempt.current = attempt;
   const cancelRequest = useRef<string | null>(null);
@@ -72,7 +72,7 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
     command("sources_list", {}).then(value => {
       const row = object(value); if (!Array.isArray(row.sources)) throw new Error("来源列表无效");
       if (alive.current) setSources(row.sources as SourcesListDto["sources"]);
-    }).catch(() => { if (alive.current) setMessage("来源列表读取失败；不会自动创建任务。"); });
+    }).catch(error => { if (alive.current) {setMessage("来源列表读取失败，请稍后重试。");setReadFailure(error);} });
     return () => { alive.current = false; epoch.current++; };
   }, [command]);
   useEffect(() => {
@@ -83,7 +83,7 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
       const row = object(value);
       if (row.source_id !== sourceId || !Array.isArray(row.jobs) || row.jobs.length > 50 || row.jobs.some(raw => object(raw).input_ref !== sourceId)) throw new Error("来源任务不匹配");
       if (alive.current && generation === epoch.current) { setJobs(row.jobs as SourceJobsDto["jobs"]); setCapped(row.jobs_capped === true);if(restoreEntry.current?.source_id===sourceId)setJobId(restoreEntry.current.job_id); }
-    }).catch(() => { if (alive.current && generation === epoch.current) setMessage("来源任务读取失败；保留预算设置。"); });
+    }).catch(error => { if (alive.current && generation === epoch.current) {setMessage("来源任务读取失败，预算已保留。");setReadFailure(error);} });
   }, [command, sourceId]);
   async function refresh(job = jobId, source = sourceId, generation = epoch.current, initial = false) {
     const serial = ++readSerial.current;
@@ -100,6 +100,7 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
       if (expectedRequest && value.request_id !== expectedRequest) throw new Error("当前任务已是另一请求；保留原请求回执");
       setStatus(value);
       setReadFailure(null);
+      if (terminal(value.state) || frozen && value.request_id === frozen.request_id) setMessage("");
       if (!frozen && terminal(value.state)) setCancelPending(false);
       if(frozen&&journal.available&&terminal(value.state)&&value.request_id===frozen.request_id){
         await journal.clear(frozen.request_id);
@@ -111,8 +112,8 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
       }
     } catch (error) {
       if (alive.current && generation === epoch.current && serial === readSerial.current) {
-        setMessage(`任务状态暂时无法确认。${failureMessage(error)}已有处理记录和进度保留。`);
-        setReadFailure(error instanceof Error ? { name: error.name, message: error.message } : error);
+        setMessage("任务状态暂时无法确认，已有处理记录和进度保留。");
+        setReadFailure(error);
       }
     }
   }
@@ -140,9 +141,9 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
   }, [jobId, sourceId, pending, status?.state, command, pollMs]);
   async function execute(retry: boolean) {
     if (action.current || !jobId || journal.blocked) return;
-    if(!retry&&journal.getJobOwner(jobId)){setMessage("该任务有尚未确认的处理请求；请先找回原操作，避免重复提交。");return;}
+    if(!retry&&journal.getJobOwner(jobId)){setMessage("请先找回原请求，避免重复提交。");return;}
     const budget = Number(deadline);
-    if (!retry && (!/^\d+$/.test(deadline) || !Number.isSafeInteger(budget) || budget < 1 || budget > 300000)) { setMessage("预算必须为 1..300000 的整数毫秒。"); return; }
+    if (!retry && (!/^\d+$/.test(deadline) || !Number.isSafeInteger(budget) || budget < 1 || budget > 300000)) { setMessage("预算必须是 1 至 300000 毫秒的整数。"); return; }
     const frozen = retry ? currentAttempt.current : { job_id: jobId, request_id: `job_${crypto.randomUUID()}`, body: { deadline_ms: budget, split: selectedJob?.kind === "transcribe" && split, words: selectedJob?.kind === "transcribe" && words } };
     if (!frozen) return;
     action.current = true; setBusy(true); setAttempt(frozen); currentAttempt.current = frozen; setUncertain(true);
@@ -155,9 +156,9 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
       if(!alive.current||generation!==epoch.current)return;
       const receipt = object(await command("job_execute", { ...frozen }));
       if (receipt.job_id !== frozen.job_id || receipt.request_id !== frozen.request_id || typeof receipt.state !== "string") throw new Error("执行回执身份不匹配");
-      if (alive.current && generation === epoch.current) { setMessage("处理请求已收到，正在核对保存的任务状态。"); await refresh(); }
-    } catch {
-      if (alive.current && generation === epoch.current) setMessage("执行未确认；请用同一请求重试或读取状态，不能改预算产生另一请求。");
+      if (alive.current && generation === epoch.current) { setMessage("正在核对任务状态…"); await refresh(); }
+    } catch (error) {
+      if (alive.current && generation === epoch.current) {setMessage("执行未确认，请先刷新状态。");setReadFailure(error);}
     } finally { action.current = false; if (alive.current && generation === epoch.current) setBusy(false); }
   }
   async function cancel() {
@@ -167,39 +168,39 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
     try {
       const receipt = object(await command("job_execution_cancel", { job_id: jobId, request_id: request }));
       if (receipt.job_id !== jobId || receipt.request_id !== request || typeof receipt.cancel_requested !== "boolean") throw new Error("取消回执身份不匹配");
-      if (alive.current && generation === epoch.current) { setMessage("取消申请已收到，或任务此前已结束；请以更新后的任务状态确认是否取消。"); await refresh(); }
-    } catch { if (alive.current && generation === epoch.current) setMessage("取消请求未确认；保留请求身份，请重试取消或读取状态。"); }
+      if (alive.current && generation === epoch.current) { setMessage("正在核对取消结果…"); await refresh(); }
+    } catch (error) { if (alive.current && generation === epoch.current) {setMessage("取消请求未确认，请刷新状态。");setReadFailure(error);} }
     finally { action.current = false; if (alive.current && generation === epoch.current) setBusy(false); }
   }
   const locked = busy || pending || status?.state === "running";
-  return <section aria-label="受限任务执行"><JobJournalRecovery entries={journal.allEntries} disabled={busy||journal.blocked} onRestore={entry=>{if(currentAttempt.current&&currentAttempt.current.request_id!==entry.request_id)return;restoreEntry.current=entry;if(sourceId!==entry.source_id)setSourceId(entry.source_id);else if(jobId!==entry.job_id)setJobId(entry.job_id);else{const frozen={job_id:entry.job_id,request_id:entry.request_id,body:entry.body};currentAttempt.current=frozen;setAttempt(frozen);setUncertain(true);setDeadline(String(entry.body.deadline_ms));setSplit(entry.body.split);setWords(entry.body.words);restoreEntry.current=null;}setMessage("待确认任务已找回；仅检查实际状态，不会自动执行。");}} onAbandon={async entry=>{await journal.clear(entry.request_id,"abandon_unadmitted");if(alive.current&&currentAttempt.current?.request_id===entry.request_id){currentAttempt.current=null;setAttempt(null);setUncertain(false);}}}/>
+  return <section aria-label="受限任务执行"><JobJournalRecovery entries={journal.allEntries} disabled={busy||journal.blocked} onRestore={entry=>{if(currentAttempt.current&&currentAttempt.current.request_id!==entry.request_id)return;restoreEntry.current=entry;if(sourceId!==entry.source_id)setSourceId(entry.source_id);else if(jobId!==entry.job_id)setJobId(entry.job_id);else{const frozen={job_id:entry.job_id,request_id:entry.request_id,body:entry.body};currentAttempt.current=frozen;setAttempt(frozen);setUncertain(true);setDeadline(String(entry.body.deadline_ms));setSplit(entry.body.split);setWords(entry.body.words);restoreEntry.current=null;}setMessage("已找回任务，未重新执行。");}} onAbandon={async entry=>{await journal.clear(entry.request_id,"abandon_unadmitted");if(alive.current&&currentAttempt.current?.request_id===entry.request_id){currentAttempt.current=null;setAttempt(null);setUncertain(false);}}}/>
     <h2>资料处理与进度</h2>
     {message ? <p role="status">{message}</p> : null}
-      {readFailure !== null ? <RawReceiptButton label="任务状态读取错误详细信息" payload={readFailure} /> : null}
-    <p>这里只运行已保存的任务；AI 回答历史可另行查看。</p>
+      {error != null ? <RawReceiptButton label="任务状态读取错误详细信息" payload={error} /> : null}
+
     <label>已保存来源 <select value={sourceId} disabled={locked} onChange={event => { setSourceId(event.target.value); setMessage(""); }}><option value="">选择来源</option>{sources.map(row => <option key={row.source_id} value={row.source_id}>{row.original_name}</option>)}</select></label>
     <label>来源任务 <select value={jobId} disabled={locked} onChange={event => { setJobId(event.target.value); setMessage(""); }}><option value="">选择任务</option>{jobs.map(row => <option key={row.job_id} value={row.job_id}>{jobKindLabel(row.kind)} · {stateLabel(row.state)}</option>)}</select></label>
-    {capped ? <p>只列最近 50 个来源任务；未列出不表示不存在。</p> : null}
+    {capped ? <p>只列最近 50 个任务。</p> : null}
     <details className="bounded-job-options"><summary>处理选项 · 默认等待 60 秒</summary><div>
     <label>最长等待时间（毫秒）<input type="number" min={1} max={300000} step={1} value={deadline} disabled={locked} onChange={event => setDeadline(event.target.value)} /></label>
     <label><input type="checkbox" checked={split} disabled={locked || selectedJob?.kind !== "transcribe"} onChange={event => setSplit(event.target.checked)} />分段处理媒体</label>
     <label><input type="checkbox" checked={words} disabled={locked || selectedJob?.kind !== "transcribe"} onChange={event => setWords(event.target.checked)} />词级时间</label>
     </div></details>
-    {!jobId?<p className="bounded-job-next">先选择已保存来源，再选择该来源的处理任务。</p>:<header className="bounded-job-selection"><h3>{selectedJob?jobKindLabel(selectedJob.kind):"所选处理任务"}</h3><p>{status?stateLabel(status.state):"正在核对任务的实际状态"}</p></header>}
+    {!jobId?<p className="bounded-job-next">{sourceId?"请选择来源任务。":"请选择已保存来源。"}</p>:<header className="bounded-job-selection"><h3>{selectedJob?jobKindLabel(selectedJob.kind):"所选处理任务"}</h3>{!status && !error?<p>正在核对任务状态…</p>:null}</header>}
     <div className="bounded-job-actions">
     <button className={uncertain||cancelPending?"bounded-job-primary":undefined} disabled={!jobId || busy} title={!jobId?"需要先执行或选择一项任务":undefined} onClick={() => void refresh()}>刷新实际状态</button>
     <button disabled={!status || locked || journal.blocked || !!persistedOwner || !["queued", "pending"].includes(status.state)} title={!status || locked || journal.blocked || !!persistedOwner || !["queued", "pending"].includes(status.state)?"需要先选择已保存来源和任务，且没有正在运行的请求":undefined} onClick={() => void execute(false)}>执行已保存任务</button>
     <button disabled={!attempt || !uncertain || busy} title={!attempt || !uncertain?"当前没有需要同请求重试的任务":undefined} onClick={() => void execute(true)}>同请求重试</button>
-    <button disabled={locked || journal.blocked || !!persistedOwner || !status || !["failed", "cancelled"].includes(status.state) || continuation?.new_attempt_eligible_state !== true} title={locked || journal.blocked || !!persistedOwner || !status || !["failed", "cancelled"].includes(status.state) || continuation?.new_attempt_eligible_state !== true?"当前状态不允许新请求重试":undefined} onClick={() => void execute(false)}>新请求重试（不等于检查点恢复）</button>
+    <button disabled={locked || journal.blocked || !!persistedOwner || !status || !["failed", "cancelled"].includes(status.state) || continuation?.new_attempt_eligible_state !== true} title={locked || journal.blocked || !!persistedOwner || !status || !["failed", "cancelled"].includes(status.state) || continuation?.new_attempt_eligible_state !== true?"当前状态不允许新请求重试":undefined} onClick={() => void execute(false)}>重新处理</button>
     <button disabled={busy || !(status?.state === "running" || pending) || !(attempt?.request_id || status?.request_id)} title={!(status?.state === "running" || pending) || !(attempt?.request_id || status?.request_id)?"当前没有可取消的请求":undefined} onClick={() => void cancel()}>请求取消</button>
     </div>
-    {cancelPending ? <p>取消待确认：继续轮询实际状态。</p> : null}
+    {cancelPending ? <p>取消待确认，正在查询状态。</p> : null}
     <ConversionRecoveryNotice status={status}/>
     {status && status.job_id === jobId && status.input_ref === sourceId ? <FormatQualificationPanel
       key={JSON.stringify([sourceId, sources.find(row => row.source_id === sourceId)?.source_revision, jobId, status.attempt, status.state])}
       command={command} identity={{sourceId, sourceRevision: sources.find(row => row.source_id === sourceId)?.source_revision ?? "", jobId, attempt: status.attempt, jobState: status.state}} error={status.error}/> : null}
-    {attempt ? <><p>有待确认的任务请求，最长等待 {attempt.body.deadline_ms} 毫秒。</p><RawReceiptButton label="待确认任务详细信息" payload={attempt}/></> : null}
-    {currentReceipt ? <><h3>处理进度与记录</h3><p>{checkpointSummary(currentReceipt)}</p><RawReceiptButton label="任务步骤与继续条件详细信息" payload={currentReceipt}/><p>已保存进度只代表应用记录过的步骤；未观察到不等于没有数据。不支持继续的任务需重新开始，并再次检查来源和使用权限。</p></> : <p>暂未获取到详细进度，尚不能确认能否从保存位置继续。</p>}
-    {status ? <><p>当前状态：{status.state === "succeeded" ? "已完成" : status.state === "failed" ? "失败" : status.state === "cancelled" ? "已取消" : status.state === "running" ? "正在处理" : "待确认"}。{status.error ? "失败详情可在运行诊断中查看。" : ""}</p><RawReceiptButton label="任务状态与保存进度详细信息" payload={status}/>{["failed", "cancelled", "rejected"].includes(status.state) ? <p>此尝试已终止，原提交记录与错误保留。只有当前任务允许时才开放新请求重试；它不是同请求重放，也不自动证明媒体检查点已恢复。</p> : null}</> : null}
+    {attempt ? <>{pending?<p>有待确认的任务请求，最长等待 {attempt.body.deadline_ms} 毫秒。</p>:null}<RawReceiptButton label={pending?"待确认任务详细信息":"历史处理请求"} payload={attempt}/></> : null}
+    {currentReceipt ? <><h3>处理进度与记录</h3><p>{checkpointSummary(currentReceipt)}</p><RawReceiptButton label="任务步骤与继续条件详细信息" payload={currentReceipt}/></> : jobId && status ? <p>暂无进度记录，能否续接待核对。</p> : null}
+    {status ? <><p>当前状态：{status.state === "succeeded" ? "已完成" : status.state === "failed" ? "失败" : status.state === "cancelled" ? "已取消" : status.state === "running" ? "正在处理" : status.state === "rejected" ? "已拒绝" : "待确认"}。{status.error ? "可查看诊断。" : ""}</p><RawReceiptButton label="任务状态与保存进度详细信息" payload={status}/>{["failed", "cancelled", "rejected"].includes(status.state) ? <details><summary>查看说明</summary><p>“同请求重试”沿用原请求，“重新处理”会新建一次请求，不保证从上次进度继续。</p></details> : null}</> : null}
   </section>;
 }

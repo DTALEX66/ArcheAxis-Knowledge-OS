@@ -32,7 +32,7 @@ it("SIMULATED requires file selection and explicit save; unknown failure reuses 
   fireEvent.change(screen.getByLabelText("选择本地文档包"),{target:{files:[file()]}});
   await screen.findByText(/待保存：合成包/);expect(coreCommand).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:"确认保存为新普通文档"}));
-  fireEvent.click(await screen.findByRole("button",{name:"状态与诊断：文档便携包错误详细信息"}));
+  fireEvent.click(await screen.findByRole("button",{name:"查看诊断：文档便携包错误详细信息"}));
   expect(screen.getByRole("region",{name:"诊断控制台"})).toHaveTextContent('"message": "unknown transport"');
   const first=vi.mocked(coreCommand).mock.calls[0][1];fail=false;
   fireEvent.click(screen.getByRole("button",{name:"检查结果并重试同一次导入"}));
@@ -45,7 +45,7 @@ it("SIMULATED reselecting the same package after remount retains its idempotency
   const firstRender=render(<><PortableDocumentExchange saved={null}/><DiagnosticConsole/></>);
   fireEvent.change(screen.getByLabelText("选择本地文档包"),{target:{files:[file()]}});await screen.findByText(/待保存/);
   fireEvent.click(screen.getByRole("button",{name:"确认保存为新普通文档"}));
-  fireEvent.click(await screen.findByRole("button",{name:"状态与诊断：文档便携包错误详细信息"}));
+  fireEvent.click(await screen.findByRole("button",{name:"查看诊断：文档便携包错误详细信息"}));
   expect(screen.getByRole("region",{name:"诊断控制台"})).toHaveTextContent('"message": "unknown"');
   const first=vi.mocked(coreCommand).mock.calls[0][1];firstRender.unmount();
   render(<PortableDocumentExchange saved={null}/>);fireEvent.change(screen.getByLabelText("选择本地文档包"),{target:{files:[file()]}});await screen.findByText(/待保存/);

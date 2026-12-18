@@ -12,6 +12,7 @@ import {DocumentEditor} from "../components/DocumentEditor";
 import {DockWorkspace} from "../workspace/DockWorkspace";
 import {outputReceipt} from "./fixtures/jobContentCoreFixture";
 import {resetDiagnostics,useDiagnosticState} from "../presentation/diagnostics";
+import {appendEvidenceComparisons,type EvidenceComparison} from "../presentation/publicEvidenceComparison";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 // Read the same canonical vocabulary that generates Rust KNOWLEDGE_TYPES.
 // This remains a SIMULATED transport, but may not accept a type Core rejects.
@@ -31,6 +32,7 @@ const doc={document_id:"doc-exact",source_id:source.source_id,source_revision:ha
 function mockCore(mismatch=false,candidateStatus="CURRENT"){let accepted=false,knowledgeReads=0;bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
  const state={job_id:"job-exact",input_ref:source.source_id,kind:"text",state:"succeeded",attempt:1,request_id:"request-exact"};
  switch(op){
+ case "source_get":if(p.source_id!==source.source_id)throw new Error("unexpected original");return source;
  case "sources_list":return {sources:[source]};case "documents_list":return {documents:[doc]};
  case "source_original":return {source_id:source.source_id,name:source.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")};
  case "document_get":return doc;case "anchors_list":return {anchors:[anchor]};case "capabilities_list":return {};
@@ -48,7 +50,7 @@ function mockCore(mismatch=false,candidateStatus="CURRENT"){let accepted=false,k
 function expectSourceDiagnostic(region:HTMLElement, expectedId:string){
  expect(region).not.toHaveTextContent(expectedId);
  const diagnostics=renderHook(useDiagnosticState);
- fireEvent.click(within(region).getByRole("button",{name:"状态与诊断：原件编号与版本详细信息"}));
+ fireEvent.click(within(region).getByRole("button",{name:"查看诊断：原件编号与版本详细信息"}));
  expect(diagnostics.result.current.entries[0].payload).toEqual({source_id:expectedId,source_revision:hash});
  diagnostics.unmount();
 }
@@ -100,7 +102,7 @@ it.each(["16","03"])("SIMULATED real Dockview transfers the exact source/job int
 it("SIMULATED refused Dock navigation leaves the retained reader unchanged and discards the pending source",async()=>{
  mockCore();const previous=bridge.call.getMockImplementation()!;
  const other={...source,source_id:"source-other",original_name:"other.txt"};
- bridge.call.mockImplementation((op:string,p:Record<string,unknown>={})=>op==="sources_list"?Promise.resolve({sources:[source,other]}):op==="source_original"&&p.source_id===other.source_id?Promise.resolve({source_id:other.source_id,name:other.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")}):previous(op,p));
+ bridge.call.mockImplementation((op:string,p:Record<string,unknown>={})=>op==="sources_list"?Promise.resolve({sources:[source,other]}):op==="source_get"&&p.source_id===other.source_id?Promise.resolve(other):op==="source_original"&&p.source_id===other.source_id?Promise.resolve({source_id:other.source_id,name:other.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")}):previous(op,p));
  const view=render(<DockJourney/>);
  fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));
  fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));
@@ -189,6 +191,108 @@ it("does not apply a late head response to another knowledge selection",async()=
  expect(bridge.call.mock.calls.some(([op])=>["document_get","knowledge_review","document_draft"].includes(op))).toBe(false);
 });
 
+
+// Synthetic transport. The envelope itself comes from the production public-comparison writer.
+function storedComparisons() {
+  const origin={document_id:"research-frozen",version:5,content_sha256:"b".repeat(64),conclusion_id:"fixed-judgment"};
+  const original={kind:"source" as const,source_id:source.source_id,sha256:hash};
+  const rawText="同名文件中的原始响应",raw={kind:"source" as const,source_id:"raw",sha256:createHash("sha256").update(rawText).digest("hex")};
+  const first:EvidenceComparison={
+    id:"1".repeat(64),query:"查证样本",stance:"opposes",
+    hit:{id:"hit-1",family:"community",provider:"stackexchange",title:"报告甲",url:"https://example.invalid/report",
+      retrieved_at:"2026-10-22T00:00:00Z",content:"excerpt",excerpt:text,locator:null,license:null,free_access:"unknown",
+      upstream_revision:null,representation:"html_text",truncated:false},
+    selection:{schema:"archeaxis.public-research-selection/v1",request_id:"request-1",family:"community",hit_id:"hit-1",
+      reference:original,raw_reference:raw,title:"报告甲",representation:"html_text",truncated:false,note:"",knowledge_admission:"not_executed"},
+    citation:{schema:"archeaxis.research-citation/v1",anchor_id:"quote-1",source_sha256:hash,read_snapshot_sha256:hash,quote:text,quote_sha256:hash,anchor_position_sha256:"d".repeat(64)}
+  };
+  // Deliberately reuse the same CAS material. There are two judgments, not two independent sources.
+  const second:EvidenceComparison={...first,id:"2".repeat(64),stance:"uncertain",hit:{...first.hit,id:"hit-2",title:"报告乙"},
+    selection:{...first.selection,hit_id:"hit-2",title:"报告乙"}};
+  const data=appendEvidenceComparisons({schema:"archeaxis.research/v1",question:"合成问题",materials:[],hypotheses:[],methods:[],
+    experiments:[],counterevidence:[],unresolved:[],conclusions:[{id:origin.conclusion_id,text:"待确认的判断",sources:[original],basis:[]}]},
+    undefined,[first,second]);
+  data.relations.relations.push({id:"manual-relation",kind:"contradicts",label:"手写反证不可合并",target:original});
+  data.research.unresolved.push({id:"manual-note",text:"作者判断：手写备注不可合并",references:[original]});
+  const fixed={...doc,title:"合成研究",...origin,editor_json:{type:"doc",content:[],attrs:{archeaxis_research:data.research,archeaxis_relations:data.relations}}};
+  mockCore();
+  const serve=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+    if(op==="document_version")return fixed;
+    if(op==="document_checks")return {...origin,version:6,content_sha256:"d".repeat(64),historical:false};
+    if(op==="search")return {documents:[],transforms:[],items:[{knowledge_id:"knowledge-exact",head:"合成条目",status:"accepted",active:true}]};
+    if(op==="knowledge_get")return {...await serve(op,p),status:"accepted",research_origin:origin};
+    if(op==="source_original"&&p.source_id===raw.source_id)return {...raw,name:source.original_name,media_type:"text/plain",content_base64:Buffer.from(rawText).toString("base64")};
+    return serve(op,p);
+  });
+  const mount=async()=>{
+    render(<CanonicalKnowledgeSpace showMachine={false}/>);
+    fireEvent.click(screen.getByRole("button",{name:"搜索"}));
+    fireEvent.click(await screen.findByRole("button",{name:"合成条目"}));
+    const view=within(await screen.findByRole("region",{name:"固定研究结论"}));
+    await view.findByText("研究已更新至第 6 版。此条目仍引用第 5 版。");
+    return view;
+  };
+  return {mount,rawText,first,original,raw,origin,fixed,...data};
+}
+
+it("SYNTHETIC presents fixed judgments once, preserving raw details, both source identities and manual notes",async()=>{
+  const {mount,rawText,original,raw,origin,fixed,first}=storedComparisons();
+  const unchanged=structuredClone(fixed);
+  const view=await mount();
+  expect(view.getByText("公开来源待核对，独立性待确认。")).toBeVisible();
+  expect(view.getByText("报告甲").closest("p")).toHaveTextContent("摘录 · 作者判断为反对");
+  expect(view.getByText("报告乙").closest("p")).toHaveTextContent("作者判断为不确定");
+  expect(view.getByText("相反 · 手写反证不可合并")).toBeVisible();
+  expect(view.getByText("作者判断：手写备注不可合并")).toBeVisible();
+  const label=view.getByText(new RegExp(first.id));
+  const rawJudgment=view.getAllByText(/example\.invalid\/report/)[0];
+  expect(label).not.toBeVisible();expect(rawJudgment).not.toBeVisible();
+  expect(view.queryByRole("link")).toBeNull();
+  expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
+  const summary=view.getByText("来源详情 1",{selector:"summary"});
+  summary.focus();expect(summary).toHaveFocus();
+  await userEvent.click(summary);
+  expect(label).toBeVisible();expect(rawJudgment).toBeVisible();
+  fireEvent.click(view.getByRole("button",{name:"查看原始响应 1"}));
+  expect(await view.findByText(rawText)).toBeVisible();
+  await userEvent.click(summary);
+  expect(label).not.toBeVisible();
+  fireEvent.click(view.getByRole("button",{name:"查看固定快照 1"}));
+  expect(await view.findByText(text)).toBeVisible();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toEqual([
+    ["source_original",{source_id:raw.source_id}],["source_original",{source_id:original.source_id}]]);
+  expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:origin.document_id,version:5});
+  expect(bridge.call.mock.calls.some(([op])=>["knowledge_review","document_draft","document_get","public_research_search"].includes(op))).toBe(false);
+  expect(fixed).toEqual(unchanged);
+});
+
+it.each(["different target","different original","manual edit","same prefix","duplicate relation","different citation"])(
+  "SYNTHETIC never folds an ambiguous generated-looking record: %s",async fault=>{
+    const {mount,research,relations,raw,first}=storedComparisons();
+    const judgment=research.unresolved[0],relation=relations.relations[0];
+    if(fault==="different target")relation.target=raw;
+    if(fault==="different original")judgment.references[1]={...raw,source_id:"different-raw"};
+    if(fault==="manual edit")judgment.text+="\n人工补记仍须可见";
+    if(fault==="same prefix")relation.label="同前缀但不同判断";
+    if(fault==="duplicate relation")relations.relations.push({...relation});
+    if(fault==="different citation")research.materials[0].citation!.source_sha256=raw.sha256;
+    const view=await mount();
+    expect(view.queryByText("来源详情 1")).toBeNull();
+    expect(view.getAllByText(/example\.invalid\/report/)[0]).toBeVisible();
+    expect(view.getAllByText(fault==="same prefix"?/同前缀但不同判断/:new RegExp(first.id))[0]).toBeVisible();
+    expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
+  });
+
+it("SYNTHETIC keeps an opaque title inside details only and does not assert a full text",async()=>{
+  const {mount,research}=storedComparisons();
+  const opaque="a".repeat(64);
+  research.unresolved[0].text=research.unresolved[0].text.replace("报告甲",opaque).replace("excerpt / html_text","metadata / metadata");
+  const view=await mount();
+  expect(view.getByText("公开资料").closest("p")).toHaveTextContent("仅元数据");
+  expect(view.getByText(new RegExp(opaque))).not.toBeVisible();
+});
+
 it("SIMULATED research-to-reader and cold review retain the exact conclusion and conflicting evidence",async()=>{
  mockCore();
  const original=bridge.call.getMockImplementation()!;
@@ -241,7 +345,12 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
  const accept=screen.getByRole("button",{name:"接受当前候选"});expect(accept).toBeDisabled();
  fireEvent.change(screen.getByRole("textbox",{name:"审核者"}),{target:{value:"测试审查人"}});fireEvent.click(accept);
  await screen.findByText("审核决定已由本地核心记录。");
- fireEvent.click(create);await screen.findByText("已读回绑定固定研究结论的知识条目，保留原有审核决定。");
+ const next=bridge.call.mock.calls.length;
+ fireEvent.click(screen.getByRole("button",{name:"重新读取审核状态"}));
+ await screen.findByText("已读回绑定固定研究结论的知识条目，保留原有审核决定。");
+ const refreshed=bridge.call.mock.calls.slice(next);
+ expect(refreshed.filter(([op])=>op==="knowledge_get")).toEqual([["knowledge_get",{id:"knowledge-exact"}]]);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="knowledge_from_research_transform")).toHaveLength(1);
 
  warm.unmount();version=3;bridge.call.mockClear();
  render(<CanonicalKnowledgeSpace showMachine={false}/>);fireEvent.click(screen.getByRole("button",{name:"搜索"}));

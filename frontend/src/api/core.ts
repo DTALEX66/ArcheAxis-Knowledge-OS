@@ -187,6 +187,34 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       if (admission) throw new ApiError(409, "能力已禁用，原请求未受理；启用后可显式同请求重试。", "unavailable", undefined, admission);
     }
     const refusal = response.body as Record<string,unknown> | null;
+    if (operation === "course_openmaic_outline_generate" && response.status === 422
+        && refusal?.code === "AAK-VAL-001" && refusal.stage === "replay" && refusal.retryable === false) {
+      const outcome = refusal.worker_outcome as {status?:unknown; differences?:unknown} | null;
+      if (outcome?.status === "UPSTREAM_RESULT_NOT_ADMITTED" && Array.isArray(outcome.differences)
+          && outcome.differences.some(d => d?.kind === "OUTLINE_COUNT_OR_SHAPE_UNSUPPORTED")) {
+        const error = new ApiError(422, "大纲数量或结构不符合要求，未保存。");
+        error.openMaicReason = "INVALID_OUTLINE";
+        throw error;
+      }
+    }
+    if ((operation === "course_openmaic_outline_generate" || operation === "course_openmaic_interactive_outline_generate"
+        || operation === "course_openmaic_scene_generate") && refusal?.stage === "local_model" && refusal.retryable === false) {
+      const outcome = refusal.worker_outcome as Record<string, unknown> | null;
+      const reason = outcome?.status;
+      if ((response.status === 504 && refusal.code === "AAK-WORKER-001" && (reason === "NO_FINAL_ANSWER" || reason === "MODEL_TIMEOUT"))
+          || (response.status === 422 && refusal.code === "AAK-VAL-001"
+            && (reason === "MODEL_REJECTED" || (reason === "INVALID_MODEL_OUTPUT" && outcome?.reason === "MODEL_NONSTOP")))) {
+        const error = new ApiError(response.status, "本地模型未完成课件生成。");
+        if (reason !== "INVALID_MODEL_OUTPUT") error.openMaicReason = reason;
+        // Use only bounded measurements. The worker envelope may include private source or model text.
+        const measurements = readMachineFailureDiagnostics({
+          finish_reason: outcome?.finish_reason, max_tokens: outcome?.max_tokens,
+          timeout_s: outcome?.timeout_s, usage: outcome?.usage,
+        });
+        if (measurements) error.openMaicMeasurements = measurements;
+        throw error;
+      }
+    }
     if (operation==="learning_deeptutor_practice_import" && refusal?.code==="DEEPTUTOR_PRACTICE_IMPORT") {
       const rejected =
         response.status===503 && ["practice_worker_input_invalid","practice_worker_rejected"].includes(String(refusal.reason))

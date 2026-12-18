@@ -144,7 +144,7 @@ export function VaultSpace() {
     if (!openFile) return;
     const confirmed = await restoreConfirm.request({
       title: "恢复备份",
-      description: `恢复备份 ${backupName}？当前状态会先被快照。`,
+      description: `恢复「${backupName}」将替换当前文件。替换前会备份当前内容。`,
       confirmLabel: "恢复此备份",
       cancelLabel: "取消",
       tone: "danger",

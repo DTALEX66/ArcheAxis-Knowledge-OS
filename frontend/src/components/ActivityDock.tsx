@@ -1,3 +1,5 @@
+import { RawReceiptButton } from "./DiagnosticConsole";
+import { workspaceDialogOpen } from "../presentation/focus";
 import { useCallback, useEffect, useState } from "react";
 import {
   dispatchDelivery,
@@ -20,10 +22,10 @@ function useDockExpansion(commandPaletteOpen: boolean) {
   const toggle = useCallback(() => setExpanded(value => !value), []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (commandPaletteOpen || event.defaultPrevented || event.repeat || event.isComposing || event.getModifierState("AltGraph")) return;
+      if (commandPaletteOpen || event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229 || event.getModifierState("AltGraph")) return;
       if (!event.ctrlKey || !event.altKey || event.shiftKey || event.metaKey || event.key.toLowerCase() !== "j") return;
       event.preventDefault();
-      toggle();
+      if (!workspaceDialogOpen()) toggle();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -32,6 +34,7 @@ function useDockExpansion(commandPaletteOpen: boolean) {
 }
 
 function CanonicalActivityDock({ onInspect, commandPaletteOpen = false }: DockProps) {
+  const [failure,setFailure] = useState<{origin:unknown}|null>(null);
   const [jobs, setJobs] = useState<Array<SourceJobDto & { name: string }>>([]);
   const [message, setMessage] = useState("正在读取处理任务…");
   const { expanded, toggle } = useDockExpansion(commandPaletteOpen);
@@ -52,17 +55,18 @@ function CanonicalActivityDock({ onInspect, commandPaletteOpen = false }: DockPr
       }
       if (!alive) return;
       const rows = results.flat().sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at));
+      setFailure(null);
       setJobs(rows.slice(0, 5));
       if (sources.length === 0) setMessage("就绪");
       else if (sources.length > 20) setMessage(`最近 20 个原件${rows.length === 0 ? "暂无处理记录" : `有 ${rows.length} 条处理记录`}${capped ? "（部分原件仅读取最近 50 条）" : ""}`);
       else if (rows.length === 0 && !capped) setMessage("暂无处理记录");
       else setMessage(`处理记录：${rows.length} 条${capped ? "（部分原件仅读取最近 50 条）" : ""}`);
-    }).catch(() => { if (alive) { setJobs([]); setMessage("处理任务读取失败，请刷新重试。"); } });
+    }).catch(error => { if (alive) { setFailure({origin:error}); setJobs([]); setMessage("处理任务读取失败，请刷新重试。"); } });
     return () => { alive = false; window.removeEventListener("archeaxis-job-changed", changed); };
   }, [refresh]);
   return <footer id="activity-dock" className="activity-dock" aria-label="活动坞">
-    <div className="activity-dock-summary"><span className="activity-dock-indicator" aria-hidden="true" /><span className="activity-dock-item">{message}</span>{message !== "就绪" || expanded ? <button type="button" onClick={() => setRefresh(value => value + 1)}>刷新任务</button> : null}<button type="button" aria-label={expanded ? "折叠活动坞" : "展开活动坞"} aria-expanded={expanded} title="展开/收起处理记录（Ctrl+Alt+J）" aria-keyshortcuts="Control+Alt+J" onClick={toggle}><AaosIcon name={expanded ? "Expand" : "Collapse"} size={16} /></button></div>
-    {expanded ? <div className="activity-dock-body">{jobs.map(job => <span className="activity-dock-item" key={job.job_id}>{job.name} · {stateLabel(job.state)} <button type="button" onClick={() => onInspect?.({ title: job.name, source: "Rust Core 任务记录", lifecycle: stateLabel(job.state), updatedAt: job.completed_at ?? job.created_at, detail: `尝试 ${job.attempt ?? "尚未执行"}${job.error ? "；存在处理错误，请在资料页面查看错误与重试" : ""}` })}>查看活动详情</button></span>)}<span className="activity-dock-item">处理成功不等同识别核验或专业依据已确认。</span></div> : null}
+    <div className="activity-dock-summary"><span className="activity-dock-indicator" aria-hidden="true" /><span className="activity-dock-item">{message}</span>{failure && <RawReceiptButton label="处理记录读取错误" payload={failure.origin}/>}{message !== "就绪" || expanded ? <button type="button" onClick={() => setRefresh(value => value + 1)}>刷新任务</button> : null}<button type="button" aria-label={expanded ? "折叠活动坞" : "展开活动坞"} aria-expanded={expanded} title="展开/收起处理记录（Ctrl+Alt+J）" aria-keyshortcuts="Control+Alt+J" onClick={toggle}><AaosIcon name={expanded ? "Expand" : "Collapse"} size={16} /></button></div>
+    {expanded ? <div className="activity-dock-body">{jobs.map(job => <span className="activity-dock-item" key={job.job_id}>{job.name} · {stateLabel(job.state)} <button type="button" onClick={() => onInspect?.({ title: job.name, source: "资料处理", lifecycle: stateLabel(job.state), updatedAt: job.completed_at ?? job.created_at, detail: `尝试 ${job.attempt ?? "尚未执行"}${job.error ? "，存在处理错误，请到资料页核对。" : ""}` })}>查看活动详情</button> <RawReceiptButton label="处理任务记录" payload={job} iconOnly={!job.error}/></span>)}</div> : null}
   </footer>;
 }
 

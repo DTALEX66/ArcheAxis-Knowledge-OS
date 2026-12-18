@@ -14,7 +14,7 @@ export function CapabilityPackageDetails({ capabilityId }: { capabilityId: strin
       <p>依赖来源：{row.manifest.resource_keys.join("、") || "无外部来源声明"}</p>
       <p>许可声明：{row.manifest.license.expression ?? "未知"} · 审查尚未完成；声明校验不提供商业许可结论。</p>
       <p>业务验证尚未完成 · 当前运行状态未知；当前健康与权限仍以下方读取结果为准。</p>
-      <p>权限仅限所选资料；{row.manifest.permissions.network==="none"?"不请求联网":"联网范围待审查"}，{row.manifest.permissions.cost==="none"?"不请求付费":"费用待核对"}；均未授权执行。具体申请项见运行诊断。</p>
+      <p>权限仅限所选资料；{row.manifest.permissions.network==="none"?"不请求联网":"联网范围待审查"}，{row.manifest.permissions.cost==="none"?"不请求付费":"费用待核对"}；均未授权执行。</p>
       <p>缺少前提时不可用；损失：{row.manifest.fallback.losses.join("、") || "未声明损失"}；不自动降级或重试。</p>
       <RawReceiptButton label="包说明身份与来源" payload={{ ...row, sources: CAPABILITY_PACKAGE_DETAILS.sources }} />
     </article>)}

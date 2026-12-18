@@ -39,7 +39,7 @@ const outputKinds = ["text", "document_structure", "loss_report"] as const;
 
 export class CoursePptxJobFailure extends Error {
   constructor(public readonly jobId: string, public readonly state: string) {
-    super(`PPTX 转换未成功（${state}）。任务 ${jobId} 可在运行诊断中核对。`);
+    super("PPTX 转换未成功。");
   }
 }
 

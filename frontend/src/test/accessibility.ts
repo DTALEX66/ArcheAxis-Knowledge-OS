@@ -81,40 +81,45 @@ export function auditKeyboardNavigation(container: HTMLElement): AccessibilityIs
   return issues;
 }
 
-/**
- * Check color contrast (simplified check)
- */
+/** Solid CSS layers only. Complex paints require a rendered pixel measurement. */
 export function auditColorContrast(container: HTMLElement): AccessibilityIssue[] {
   const issues: AccessibilityIssue[] = [];
-  const textElements = container.querySelectorAll("p, span, div, label, button, a");
-
-  textElements.forEach((el) => {
-    const style = window.getComputedStyle(el);
-    const color = style.color;
-    const bgColor = style.backgroundColor;
-
-    // Only check if we have both colors
-    if (color && bgColor && bgColor !== "rgba(0, 0, 0, 0)") {
-      const ratio = getContrastRatio(color, bgColor);
-      if(ratio===null){issues.push({severity:"info",element:el.tagName.toLowerCase(),issue:"Contrast not evaluated: unresolved or translucent color",recommendation:"Measure composited colors in the actual browser/theme"});return;}
-
-      // WCAG AA requires 4.5:1 for normal text, 3:1 for large text
-      const fontSize = parseFloat(style.fontSize);
-      const bold = style.fontWeight === "bold" || Number(style.fontWeight)>=700;
-      const isLargeText = fontSize >= 24 || (fontSize >= 18.6667 && bold);
-      const requiredRatio = isLargeText ? 3 : 4.5;
-
-      if (ratio < requiredRatio) {
-        issues.push({
-          severity: "error",
-          element: el.tagName.toLowerCase(),
-          issue: `Insufficient contrast ratio ${ratio.toFixed(2)}:1 (required ${requiredRatio}:1)`,
-          recommendation: "Increase color contrast between text and background",
-        });
+  const styles = new Map<Element, CSSStyleDeclaration>();
+  const styleOf = (el:Element) => {
+    if (!styles.has(el)) styles.set(el, window.getComputedStyle(el));
+    return styles.get(el)!;
+  };
+  for (const el of [container,...container.querySelectorAll("*")]) {
+    if (el.matches("script,style,template,option,svg *,input[type=hidden]")) continue;
+    if (!Array.from(el.childNodes).some(n => n.nodeType===Node.TEXT_NODE && n.textContent?.trim())
+        && !el.matches("input:not([type=checkbox],[type=radio]),textarea,select")) continue;
+    const layers:CSSStyleDeclaration[]=[];
+    let hidden=false;
+    for (let node:Element|null=el; node; node=node.parentElement) {
+      const style=styleOf(node);
+      if (node.hasAttribute("hidden") || style.display==="none" || style.visibility==="hidden" ||
+          style.visibility==="collapse" || style.opacity==="0" ||
+          (node.matches("details:not([open])") && !node.querySelector(":scope > summary")?.contains(el))) {
+        hidden=true;
+        break;
       }
+      layers.push(style);
     }
-  });
-
+    if (hidden) continue;
+    const style=layers[0];
+    const ratio = compositeContrast(layers);
+    const fontSize=parseFloat(style.fontSize);
+    const bold=style.fontWeight==="bold" || Number(style.fontWeight)>=700;
+    const requiredRatio=fontSize>=24 || (fontSize>=56/3 && bold) ? 3 : 4.5;
+    if (ratio===null || ratio<requiredRatio) issues.push({
+      severity:"error",
+      element:el.tagName.toLowerCase(),
+      issue:ratio===null ? "Contrast not evaluated: unresolved paint or background"
+        : "Insufficient contrast ratio "+ratio.toFixed(2)+":1 (required "+requiredRatio+":1)",
+      recommendation:ratio===null ? "Measure composited colors in the actual browser/theme"
+        : "Increase color contrast between text and background",
+    });
+  }
   return issues;
 }
 
@@ -124,43 +129,53 @@ export function auditColorContrast(container: HTMLElement): AccessibilityIssue[]
 function getLuminance(r: number, g: number, b: number): number {
   const [rs, gs, bs] = [r, g, b].map((c) => {
     c = c / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
   });
   return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
 }
 
-/**
- * Calculate contrast ratio between two colors
- */
-function getContrastRatio(color1: string, color2: string): number | null {
-  const rgb1 = parseColor(color1);
-  const rgb2 = parseColor(color2);
-
-  if (!rgb1 || !rgb2) return null;
-
-  const l1 = getLuminance(rgb1.r, rgb1.g, rgb1.b);
-  const l2 = getLuminance(rgb2.r, rgb2.g, rgb2.b);
-
-  const lighter = Math.max(l1, l2);
-  const darker = Math.min(l1, l2);
-
-  return (lighter + 0.05) / (darker + 0.05);
+type Paint={r:number;g:number;b:number;a:number};
+const clear:Paint={r:0,g:0,b:0,a:0};
+function over(top:Paint,base:Paint,opacity:number):Paint {
+  const below=base.a*(1-top.a);
+  const a=top.a+below;
+  if (!a) return clear;
+  const channel=(k:"r"|"g"|"b")=>(top[k]*top.a+base[k]*below)/a;
+  return {r:channel("r"),g:channel("g"),b:channel("b"),a:a*opacity};
 }
 
-/**
- * Parse CSS color to RGB
- */
-function parseColor(color: string): { r: number; g: number; b: number } | null {
-  const rgb = color.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/);
-  if (rgb) {
-    if(rgb[4]!==undefined&&Number(rgb[4])!==1)return null;
-    return {
-      r: parseInt(rgb[1]),
-      g: parseInt(rgb[2]),
-      b: parseInt(rgb[3]),
-    };
+function compositeContrast(layers:CSSStyleDeclaration[]):number|null {
+  let ink=parseColor(layers[0].color);
+  let paper=clear;
+  if (!ink) return null;
+  for (const layer of layers) {
+    if ((layer.filter && layer.filter!=="none") || (layer.mixBlendMode && layer.mixBlendMode!=="normal")) return null;
+    const opacity=Number(layer.opacity || "1");
+    if (!Number.isFinite(opacity) || opacity<0 || opacity>1) return null;
+    if (paper.a<1 && layer.backgroundImage && layer.backgroundImage!=="none") return null;
+    const base=paper.a===1 ? clear : parseColor(layer.backgroundColor);
+    if (!base) return null;
+    ink=over(ink,base,opacity);
+    paper=over(paper,base,opacity);
   }
-  return null;
+  if (paper.a!==1 || ink.a!==1) return null;
+  const a=getLuminance(ink.r,ink.g,ink.b), b=getLuminance(paper.r,paper.g,paper.b);
+  return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+}
+
+function parseColor(color:string):Paint|null {
+  if (color==="transparent") return clear;
+  const match=/^(rgba?\(|color\(srgb\s+)([^)]+)\)$/.exec(color.trim());
+  if (!match) return null;
+  const values=match[2].trim().split(/\s*[,/]\s*|\s+/);
+  if (values.length!==3 && values.length!==4) return null;
+  const [r,g,b,a=1]=values.map((v,i)=>{
+    if (!/^(?:\d+\.?\d*|\.\d+)%?$/.test(v)) return NaN;
+    const unit=i===3 ? 1 : 255;
+    const n=v.endsWith("%") ? parseFloat(v)/100 : Number(v)/(i===3 || match[1].startsWith("color") ? 1 : 255);
+    return n>=0 && n<=1 ? n*unit : NaN;
+  });
+  return [r,g,b,a].every(Number.isFinite) ? {r,g,b,a} : null;
 }
 
 /**

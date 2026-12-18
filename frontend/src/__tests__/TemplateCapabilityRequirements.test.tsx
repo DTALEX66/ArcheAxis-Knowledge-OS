@@ -186,6 +186,31 @@ describe("template detail renders the requirement table", () => {
     });
   });
 
+  it("groups only unlinked built-ins on the resource page and retains disabled steps and exact routes", async () => {
+    const user = userEvent.setup();
+    const onOpenCapability = vi.fn();
+    render(<TemplateWorkspace resourceOverview onOpen={vi.fn()} onOpenCapability={onOpenCapability} />);
+    const saved = await screen.findByRole("button", { name: "tpl · v1" });
+    const panel = within(screen.getByRole("region", { name: "模板能力需求" }));
+    const summary = panel.getByText(/查看 5 项需求/);
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(summary).toHaveTextContent("内置操作尚未关联目录");
+    expect(panel.getByRole("button", { name: "查看诊断：模板能力登记与运行状态" })).toHaveTextContent("查看诊断");
+    await user.click(summary);
+    expect(panel.getByText(/模板声明的内置操作/)).toHaveTextContent("文档保存、固定版本引用、反向链接、文档关系图、画布引用");
+    expect(panel.queryByRole("table")).not.toBeInTheDocument();
+    await user.click(saved);
+    const next = await panel.findByText(/查看 7 项需求/);
+    expect(next.closest("details")).not.toHaveAttribute("open");
+    expect(next).toHaveTextContent("已禁用");
+    await user.click(next);
+    expect(panel.getByRole("row", { name: /网页结构读取/ })).toHaveTextContent("已禁用");
+    expect(panel.getByRole("row", { name: /PDF内容提取/ })).toHaveTextContent("当前应用未接入此处理服务");
+    expect(panel.getByRole("row", { name: /本地内容检索/ })).toHaveTextContent("只有需求说明，尚未接入实际处理");
+    await user.click(panel.getByRole("button", { name: "查看网页结构读取的能力详情" }));
+    expect(onOpenCapability).toHaveBeenCalledWith("CAP-0020");
+  });
+
   it("keeps protocol details out of template reading while retaining the complete diagnostic record", async () => {
     resetDiagnostics();
     const view = render(<><TemplateWorkspace onOpen={vi.fn()} onOpenCapability={vi.fn()} /><DiagnosticConsole /></>);
@@ -196,7 +221,7 @@ describe("template detail renders the requirement table", () => {
     expect(within(panel).getByRole("row", { name: /网页结构读取/ })).toHaveTextContent("已禁用");
     expect(within(panel).getByRole("row", { name: /PDF内容提取/ })).toHaveTextContent("当前应用未接入此处理服务");
     expect(within(panel).getByRole("row", { name: /本地内容检索/ })).toHaveTextContent("只有需求说明，尚未接入实际处理");
-    fireEvent.click(within(panel).getByRole("button", { name: "状态与诊断：模板能力登记与运行状态" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "查看诊断：模板能力登记与运行状态" }));
     const observed = { capability: "html.structure", enabled: false, health: "handshake_ready" };
     expect(JSON.parse(view.container.querySelector(".diagnostic-console pre")!.textContent!)).toEqual({
       template: TEMPLATES.find(template => template.id === "T2"),
@@ -311,8 +336,11 @@ describe("capability detail is the plugin side of the same join", () => {
     render(<CanonicalCapabilitiesSpace onNavigate={onNavigate} />);
     expect(api.call).not.toHaveBeenCalled();
     await userEvent.setup().click(screen.getByRole("button", { name: /多格式转换/ }));
-    await screen.findByText(/已读取当前视图的范围化状态/);
+    await screen.findByText(/已读取当前视图权限/);
     const detail = screen.getByRole("article", { name: "能力详情" });
+    const templates=within(detail).getByText(/查看关联的学科模板/,{selector:"summary"});
+    expect(templates.closest("details")?.open).toBe(false);
+    await userEvent.setup().click(templates);
     expect(within(detail).getByRole("heading", { name: "使用此能力的模板" })).toBeInTheDocument();
     expect(detail.textContent).toContain("研究与项目");
     expect(detail.textContent).toContain("Office文档结构读取");
@@ -326,14 +354,14 @@ describe("capability detail is the plugin side of the same join", () => {
     expect(api.call).not.toHaveBeenCalled();
     await userEvent.setup().click(screen.getByRole("button", { name: /搜索、图谱与索引/ }));
     const detail = screen.getByRole("article", { name: "能力详情" });
-    expect(detail.textContent).toContain("模板套件当前没有声明此能力");
+    expect(detail.textContent).toContain("尚无关联模板。");
     expect(screen.queryByRole("button", { name: "到资料库打开学科模板" })).toBeNull();
   });
   it("shows each joined absorption source with its own class, and does not call them all plugins", async () => {
     render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} />);
     expect(api.call).not.toHaveBeenCalled();
     await userEvent.setup().click(screen.getByRole("button", { name: /多格式转换/ }));
-    await screen.findByText(/已读取当前视图的范围化状态/);
+    await screen.findByText(/已读取当前视图权限/);
     const detail = screen.getByRole("article", { name: "能力详情" });
     // The class now comes from the generated crosswalk projection, so a joined capability names its
     // sources instead of hiding behind 分类未确认.
@@ -407,7 +435,7 @@ describe("app shell wiring of the template→capability route", () => {
       expect(within(table).getAllByText("尚未关联到能力目录", { selector: "span" })).toHaveLength(5);
       fireEvent.change(screen.getByLabelText("模板"), { target: { value: "T2" } });
       fireEvent.click(await screen.findByRole("button", { name: "查看网页结构读取的能力详情" }));
-      expect(await screen.findByRole("heading", { name: "能力中心" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "全部能力与未来蓝图" })).toBeInTheDocument();
       expect(screen.getByRole("article", { name: "能力详情" })).toHaveTextContent("多格式转换");
       expect(screen.getByRole("article", { name: "能力详情" })).not.toHaveTextContent("稳定入口 ID CAP-0020");
       expect(window.location.hash).toBe("#capability/CAP-0020");

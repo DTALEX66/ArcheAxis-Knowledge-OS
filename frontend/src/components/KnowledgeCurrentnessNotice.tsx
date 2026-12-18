@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RawReceiptButton } from "./DiagnosticConsole";
 import { coreCommand } from "../api/core";
 import type { ObjectReference } from "../api/generated/research-contract";
 
@@ -11,7 +12,7 @@ type Currentness = {
   successor_count: number;
   valid_to: string | null;
 };
-type Observation = { identity: string; state: "reading" | "unknown" } |
+type Observation = { identity: string; state: "reading" | "unknown"; error?:unknown } |
   { identity: string; state: "read"; value: Currentness };
 const token = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,255}$/.test(value);
 
@@ -56,25 +57,27 @@ export function KnowledgeCurrentnessNotice({ knowledgeId, onOpenReference }: {
     void coreCommand("knowledge_qualification", { id: knowledgeId }).then(value => {
       const current = readCurrentness(value, knowledgeId);
       if (alive) setObservation({ identity, state: "read", value: current });
-    }).catch(() => {
-      if (alive) setObservation({ identity, state: "unknown" });
+    }).catch(error => {
+      if (alive) setObservation({ identity, state: "unknown", error });
     });
     return () => { alive = false; };
   }, [identity, knowledgeId]);
   // On a prop change, the old observation must not be shown even before the effect runs.
   const current = observation.identity === identity ? observation : { identity, state: "reading" as const };
   const view = current.state === "read" ? current.value : null;
+  const error = current.state === "unknown" ? current.error : null;
   return <aside aria-label="知识引用当前性" data-knowledge-id={knowledgeId}>
     <p aria-live="polite">{current.state === "reading" ? "正在核对固定知识引用…"
-      : current.state === "unknown" ? "当前性尚未核对：读取失败或返回身份不符；未当作当前版本。"
-      : view?.currentness === "superseded" ? "历史知识版本：已有后继修订，原引用保持不变。"
-      : view?.currentness === "not_current" ? "知识引用已失效：该版本已拒绝或弃用，仍保留历史。"
-      : view?.status === "candidate" ? "当前知识候选：尚未接纳，不代表内容已核验。"
-      : "当前知识版本：当前性已核对，不代表内容已核验。"}</p>
-    {view?.superseded_by ? <p>后继修订：<code>{view.superseded_by}</code>（共 {view.successor_count} 项；未自动选择）。
+      : current.state === "unknown" ? "当前性尚未核对，请重试。"
+      : view?.currentness === "superseded" ? "历史知识版本，已有后续修订。"
+      : view?.currentness === "not_current" ? "知识引用已失效，历史已保留。"
+      : view?.status === "candidate" ? "当前知识候选，尚未接纳。"
+      : "当前知识版本，内容仍需核验。"}</p>
+    {view?.superseded_by ? <p>后继修订：<code>{view.superseded_by}</code>（共 {view.successor_count} 项，未自动选择）
       {onOpenReference ? <button type="button" onClick={() => onOpenReference({ kind: "knowledge", knowledge_id: view.superseded_by! })}>查看首个后继修订</button> : null}
     </p> : null}
-    <p>原引用和旧评价保持原绑定；当前性不授予 AI 使用权限或人类掌握。</p>
+    <details><summary>查看说明</summary><p>原引用和旧评价保持原绑定，核对版本不会授权 AI 使用或判定掌握。</p></details>
     <button type="button" disabled={current.state === "reading"} onClick={() => setRevision(value => value + 1)}>重新核对当前性</button>
+    {error!=null?<RawReceiptButton label="知识版本核对失败" payload={error}/>:null}
   </aside>;
 }

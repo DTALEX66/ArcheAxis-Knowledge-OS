@@ -207,7 +207,7 @@ describe("optional external course import and reference practice", () => {
     await userEvent.setup().upload(screen.getByLabelText("选择课程文件"), file);
     expect(await screen.findByRole("alert")).toHaveTextContent("请核对文件格式");
     expect(document.body.textContent).not.toContain("$.scenes[0].type");
-    fireEvent.click(screen.getByRole("button", { name: "状态与诊断：课程导入错误详细信息" }));
+    fireEvent.click(screen.getByRole("button", { name: "查看诊断：课程导入错误详细信息" }));
     expect(screen.getByRole("region", { name: "诊断控制台" })).toHaveTextContent("$.scenes[0].type：不支持 slide");
     expect(screen.queryByRole("button", { name: "保全原件并保存课程候选" })).not.toBeInTheDocument();
     expect(storage.save).not.toHaveBeenCalled();
@@ -222,6 +222,21 @@ describe("optional external course import and reference practice", () => {
     await screen.findByText(/候选已保存并读回核对/);
     expect(storage.save.mock.calls[0][0]).toBe(storage.save.mock.calls[1][0]);
     expect(storage.prepare).toHaveBeenCalledTimes(1);
+  });
+  it("does not preserve an obsolete empty list or lose the specific diagnostic when reloading fails", async () => {
+    const user = userEvent.setup();
+    storage.call.mockResolvedValueOnce({ documents: [], next_cursor: null }).mockRejectedValueOnce(new Error("catalog read dropped"));
+    render(<><ImportedCoursePanel /><DiagnosticConsole /></>);
+    const browse = screen.getByRole("button", { name: "浏览已保存文档" });
+    await user.click(browse);
+    expect(await screen.findByText("没有已保存文档。")).toBeInTheDocument();
+    await user.click(browse);
+    expect(await screen.findByRole("alert")).toHaveTextContent("列表读取失败");
+    expect(screen.queryByText("没有已保存文档。")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("catalog read dropped");
+    await user.click(screen.getByRole("button", { name: "查看诊断：课程导入错误详细信息" }));
+    expect(screen.getByRole("region", { name: "诊断控制台" })).toHaveTextContent("catalog read dropped");
+    expect(storage.call).toHaveBeenCalledTimes(2);
   });
   it("lists only on request, reads selected documents, and never presents a failed list as empty", async () => {
     render(<ImportedCoursePanel />); expect(storage.call).not.toHaveBeenCalled();

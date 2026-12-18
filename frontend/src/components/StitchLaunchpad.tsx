@@ -44,7 +44,7 @@ export function StitchLaunchpad({ open, onOpenChange, onPage, onCapability }: {
     return !term || [entry.label, entry.description, ...entry.aliases, ...entry.keywords].join(" ").toLocaleLowerCase().includes(term) || Boolean(entry.capability && capabilityDesignDetails(entry.entry_id, term).length);
   });
   const close = () => onOpenChange(false);
-  return <AaosDialog open={open} onOpenChange={onOpenChange} title="全部能力" description="“常用入口”只是部分工作页面。查看所有能力请选“全部能力族”；查看完整蓝图请点“查看完整能力目录”，再选“全部设计细项”。"
+  return <AaosDialog open={open} onOpenChange={onOpenChange} brief title="全部能力" description="常用入口只列部分页面。完整清单见「查看完整能力目录」。"
     overlayClassName="stitch-launchpad-overlay" contentClassName="stitch-launchpad"
     onOpenAutoFocus={event => { event.preventDefault(); searchInput.current?.focus(); }}
     onCloseAutoFocus={event => { event.preventDefault(); document.getElementById("stitch-launchpad-toggle")?.focus(); }}>

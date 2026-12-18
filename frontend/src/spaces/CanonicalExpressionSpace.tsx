@@ -6,6 +6,7 @@ import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, DocumentExportDto, SourcesListDto, SourceDto, OriginalDto, SearchDto, KnowledgeDto } from "../api/generated/core-contract";
 import type { RecordView, RecordPage } from "../api/generated/teaching-contract";
 import { CanonicalExpressionBoard } from "../components/CanonicalExpressionBoard";
+import { RawReceiptButton } from "../components/DiagnosticConsole";
 import "./stitch-expression.css";
 import { parseExpressionDocument, validExpressionMedia } from "../presentation/expression";
 import type { ExpressionDocument, ExpressionMedia, ExpressionNode } from "../presentation/expression";
@@ -90,11 +91,13 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     onOpenCapability?: (id: string) => void;
 }) {
     const section = useRef<HTMLElement>(null), pendingBoard = useRef(false);
+    const historyEpoch = useRef(0);
+    const [fault, setFault] = useState<{ cause: unknown }>();
     const [boardPending, setBoardPending] = useState(false);
     const buffers = useRef(new Map<string, Buffer>()), active = useRef("new"), epoch = useRef(0), lock = useRef(false), listLock = useRef(false), mounted = useRef(true);
     if (!buffers.current.size)
         buffers.current.set("new", { value: blank(), base: null, envelope: { type: "doc", content: [] }, dirty: false, serial: 0 });
-    const [, redraw] = useState(0), [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null), [loading, setLoading] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState("读取已保存表达文档…"), [failed, setFailed] = useState(false), [pending, setPending] = useState<string | null>(null), [history, setHistory] = useState<DocumentDto | null>(null), [unsupported, setUnsupported] = useState<DocumentDto | null>(null), [version, setVersion] = useState("1");
+    const [, redraw] = useState(0), [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null), [loading, setLoading] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState("读取已保存表达文档…"), [failed, setFailed] = useState(false), [pending, setPending] = useState<{ key: string; row?: DocumentSummaryDto } | null>(null), [history, setHistory] = useState<DocumentDto | null>(null), [unsupported, setUnsupported] = useState<DocumentDto | null>(null), [version, setVersion] = useState("1");
     const [sources, setSources] = useState<SourceDto[]>([]), [sourceId, setSourceId] = useState(""), [query, setQuery] = useState(""), [knowledgeRows, setKnowledgeRows] = useState<SearchDto["items"]>([]), [courses, setCourses] = useState<{
         manifest_id: string;
         title: string;
@@ -110,14 +113,16 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     const pendingChanged = useCallback((value: boolean) => {
         if (!mounted.current)
             return;
+        if (value) historyEpoch.current++;
         pendingBoard.current = value;
         setBoardPending(value);
         publish();
     }, []);
-    function note(text: string, error = false) {
+    function note(text: string, error = false, cause?: unknown) {
         if (mounted.current) {
             setMessage(text);
             setFailed(error);
+            setFault(error && cause != null ? { cause } : undefined);
         }
     }
     useEffect(() => { mounted.current = true; void list(false); return () => { mounted.current = false; epoch.current++; window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: {owner:dirtyOwner,dirty:false} })); }; }, []);
@@ -133,10 +138,10 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
                 return;
             setRows(old => more ? [...old, ...result.documents.filter(v => !old.some(o => o.document_id === v.document_id))] : result.documents);
             setCursor(result.next_cursor);
-            note("文档列表已读取；打开时核对表达格式，普通文档不会被覆盖。");
+            note("文档列表已更新，打开时会核对表达格式。");
         }
-        catch {
-            note("文档列表读取失败；未当成空列表。", true);
+        catch (cause) {
+            note("文档列表读取失败，请刷新文档。", true, cause);
         }
         finally {
             listLock.current = false;
@@ -144,7 +149,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
                 setLoading(false);
         }
     }
-    function change(v: ExpressionDocument) {if(!documentLease.canWrite)return; const current = buffers.current.get(active.current)!; current.value = structuredClone(v); current.dirty = true; current.serial++; setHistory(null); publish(); }
+    function change(v: ExpressionDocument) {if(!documentLease.canWrite)return; const current = buffers.current.get(active.current)!; current.value = structuredClone(v); current.dirty = true; current.serial++; historyEpoch.current++; setHistory(null); publish(); }
     function capabilityNote(field: "animation_note" | "simulation_note" | "spatial_note", text: string) {
         if (new TextEncoder().encode(text).length > 4096) {
             note("能力说明超出 4096 UTF-8 字节；原说明与其他能力数据保留。", true);
@@ -159,7 +164,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         change(next);
         note("能力说明已修改，尚未保存；生成引擎尚未接入。");
     }
-    async function open(key: string) {
+    async function open(key: string, row?: DocumentSummaryDto) {
         const request = ++epoch.current, priorKey = active.current, priorSerial = buffers.current.get(priorKey)!.serial;
         setPending(null);
         setHistory(null);
@@ -171,9 +176,14 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             publish();
             return;
         }
-        if (buffers.current.has(key)) {
+        const cached = buffers.current.get(key);
+        const matches = (doc: DocumentDto | null) => !!doc && !!row && row.document_id === doc.document_id
+            && row.version === doc.version && !!row.content_sha256 && row.content_sha256 === doc.content_sha256;
+        if (cached && (cached.dirty || cached.attempt || matches(cached.base))) {
             active.current = key;
             publish();
+            if (!matches(cached.base)) note("列表版本已变化，已保留原版本的本地草稿，请先核对。", true);
+            else note(cached.dirty || cached.attempt ? "已回到保留的本地草稿。" : "已回到打开的表达对象。");
             return;
         }
         let received: DocumentDto | null = null;
@@ -181,6 +191,10 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             const doc = await coreCommand<DocumentDto>("document_get", { document_id: key });
             if (doc.document_id !== key)
                 throw new Error("identity mismatch");
+            if (!matches(doc)) {
+                if (request === epoch.current) note("列表版本或内容已变化，请刷新文档后再打开。", true, new Error("expression list binding mismatch"));
+                return;
+            }
             received = doc;
             const value = decode(doc);
             if (request !== epoch.current || !mounted.current)
@@ -194,11 +208,11 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             publish();
             note("表达对象已读取。");
         }
-        catch {
+        catch (cause) {
             if (request === epoch.current && mounted.current) {
                 if (received)
                     setUnsupported(received);
-                note("表达对象读取失败或格式不支持；当前草稿保留。原始文档仅只读查看，未转换或覆盖。", true);
+                note(received ? "无法读取此表达对象，草稿已保留，原始文档仅只读查看。" : "表达对象读取失败，当前草稿已保留。", true, cause);
             }
         }
     }
@@ -209,10 +223,11 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         }
         if (lock.current)
             return;
+        const row = key === "__new" ? undefined : rows.find(item => item.document_id === key);
         if (b.dirty || b.attempt)
-            setPending(key);
+            setPending({ key, row });
         else
-            void open(key);
+            void open(key, row);
     }
     async function validateContext(value: ExpressionDocument) {
         const context = value.context;
@@ -237,7 +252,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     async function save() {try{await documentLease.write(saveExpression);}catch(error){note(error instanceof Error?error.message:"此文档视图只读",true);}}
     async function saveExpression() {
         if (pendingBoard.current) {
-            note("先完成或取消位置／连线编辑；未发送旧画布，也未报告全部保存。", true);
+            note("未发送旧画布，请先完成或取消位置、连线编辑。", true);
             return;
         }
         if (lock.current)
@@ -254,7 +269,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             if (current.base && saved.document_id !== current.base.document_id)
                 throw new Error("保存身份不一致");
             const readback = await coreCommand<DocumentDto>("document_get", { document_id: saved.document_id });
-            if (readback.document_id !== saved.document_id || readback.version !== saved.version || !same(readback.editor_json, attempt.editor))
+            if (readback.document_id !== saved.document_id || readback.version !== saved.version || !saved.content_sha256 || readback.content_sha256 !== saved.content_sha256 || !same(readback.editor_json, attempt.editor))
                 throw new Error("保存读回不一致");
             current.base = readback;
             buffers.current.set(readback.document_id, current);
@@ -268,8 +283,8 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
                 note(current.dirty ? "已保存发送时的版本；随后编辑仍是未保存草稿。" : "表达草稿已保存并读回核对。");
             }
         }
-        catch {
-            note("保存未确认；草稿与冻结请求保留。重试不会另建首份对象；版本冲突需先核对，未报告成功。", true);
+        catch (cause) {
+            note("保存未确认，草稿和原请求已保留，请先核对最新版本再重试。", true, cause);
         }
         finally {
             lock.current = false;
@@ -288,7 +303,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         publish();
         try {
             const d = await coreCommand<DocumentDto>("document_get", { document_id: id });
-            if (d.document_id !== id)
+            if (d.document_id !== id || d.version < current.base!.version || (d.version === current.base!.version && d.content_sha256 !== current.base!.content_sha256))
                 throw new Error("读回身份不符");
             decode(d);
             const attempt = current.attempt;
@@ -305,15 +320,15 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
                 }
             }
             else if (d.version === current.base!.version) {
-                note("当前保存版本未变化；原冻结请求与草稿保留，可重试。");
+                note("保存版本未变，草稿已保留，可重试原请求。");
             }
             else if (mounted.current) {
                 setUnsupported(d);
-                note("最新版本不同，已提供只读原文；当前草稿与原保存版本保留，未自动覆盖或合并。", true);
+                note("发现新版本，请对照只读原文，草稿和原版本均保留。", true);
             }
         }
-        catch {
-            note("最新保存版本核对失败；当前草稿保留。", true);
+        catch (cause) {
+            note("最新保存版本核对失败；当前草稿保留。", true, cause);
         }
         finally {
             lock.current = false;
@@ -324,6 +339,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         }
     }
     async function readHistory() {
+        const sequence = ++historyEpoch.current;
         if (pendingBoard.current) {
             note("先完成或取消位置／连线编辑；历史读取未改变当前输入。", true);
             return;
@@ -337,17 +353,17 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         }
         try {
             const d = await coreCommand<DocumentDto>("document_version", { document_id: id, version: n });
-            if (d.document_id !== id || d.version !== n)
+            if (d.document_id !== id || d.version !== n || (n === b.base.version && d.content_sha256 !== b.base.content_sha256))
                 throw new Error("历史身份不符");
             decode(d);
-            if (request === epoch.current && mounted.current) {
+            if (sequence === historyEpoch.current && request === epoch.current && mounted.current) {
                 setHistory(d);
                 note("历史只读；当前草稿未替换。");
             }
         }
-        catch {
-            if (request === epoch.current)
-                note("历史读取失败；当前草稿保留。", true);
+        catch (cause) {
+            if (sequence === historyEpoch.current && request === epoch.current)
+                note("历史读取失败，当前草稿保留。", true, cause);
         }
     }
     async function exportSnapshot(format: "markdown" | "canvas") {
@@ -401,10 +417,10 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             a.download = `expression-${base.document_id}-v${base.version}-references.json`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 0);
-            note("已导出已保存版本快照与媒体引用；不是全媒体包，未发送给其他客户端。");
+            note("仅导出已保存版本的快照和媒体引用，未外发。");
         }
-        catch {
-            if (request === epoch.current) note(format === "canvas" ? "JSON Canvas 导出未确认；已保存版本与草稿仍保留。" : "导出失败或版本变化；未报告成功。", true);
+        catch (cause) {
+            if (request === epoch.current) note(format === "canvas" ? "JSON Canvas 导出未确认；已保存版本与草稿仍保留。" : "导出失败或版本已变化，请核对版本后重试。", true, cause);
         }
         finally {
             lock.current = false;
@@ -420,8 +436,8 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             if (mounted.current)
                 setSources(r.sources);
         }
-        catch {
-            note("来源读取失败；未添加虚构媒体。", true);
+        catch (cause) {
+            note("来源读取失败；未添加虚构媒体。", true, cause);
         }
     }
     async function addMedia(): Promise<ExpressionMedia | null> {
@@ -443,8 +459,8 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             await original(m);
             return key === active.current && serial === buffers.current.get(key)?.serial && mounted.current ? m : null;
         }
-        catch {
-            note("媒体不支持、来源或文件指纹核对失败；未添加。", true);
+        catch (cause) {
+            note("媒体不支持、来源或文件指纹核对失败；未添加。", true, cause);
             return null;
         }
     }
@@ -455,8 +471,8 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             if (request === epoch.current && mounted.current)
                 setKnowledgeRows(r.items);
         }
-        catch {
-            note("知识搜索失败。", true);
+        catch (cause) {
+            note("知识搜索失败。", true, cause);
         }
     }
     async function contextChoices() {
@@ -471,8 +487,8 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
                 setProposals(t.items.filter(v => !v.withdrawn && ["proposal", "revision", "delivery"].includes(v.record.kind)));
             }
         }
-        catch {
-            note("课程或方案目录读取失败；未假造空成功。", true);
+        catch (cause) {
+            note("课程或方案未能读取，请重试。", true, cause);
         }
     }
     async function selectContext(field: "knowledge_id" | "course_id" | "teaching_record_id", id: string) {
@@ -491,33 +507,34 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
                 note("上下文真实身份已核对；尚未保存。");
             }
         }
-        catch {
-            note("上下文不匹配或读取失败；未改变草稿绑定。", true);
+        catch (cause) {
+            note("上下文不匹配或读取失败；未改变草稿绑定。", true, cause);
         }
     }
     const shown = history ? decode(history) : b.value;
     return <section ref={section} tabIndex={-1} className="stitch-expression-page" aria-label="表达工作区">
-      <header className="stitch-expression-heading"><div><span>画布与表达</span><h2>表达工作区</h2></div><div className="stitch-expression-primary-actions"><button disabled={busy} onClick={() => requestOpen("__new")}>新表达草稿</button><button disabled={busy || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试冻结保存" : "保存表达草稿"}</button></div></header>
+      <header className="stitch-expression-heading"><div><h2>表达工作区</h2></div><div className="stitch-expression-primary-actions"><button disabled={busy} onClick={() => requestOpen("__new")}>新表达草稿</button><button disabled={busy || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></div></header>
       {!documentLease.canWrite?<p role="status">此文档已有写入视图；画布只读，草稿保留。</p>:null}
       <p role={failed ? "alert" : "status"} className="stitch-expression-feedback">{message}</p>
-      <div className="stitch-expression-state"><p>{boardPending ? "位置／连线输入尚未提交；先完成或取消位置／连线编辑。" : null}</p><p>{b.base ? `${b.base.title} · 第 ${b.base.version} 版` : "本地未登记草稿"} · {history?`正在查看第 ${history.version} 版历史，原草稿保留`:b.dirty ? "未保存" : "无未保存编辑"}</p>{b.base?<details><summary>对象编号与保存版本</summary><p>{b.base.document_id} · 第 {b.base.version} 版</p></details>:null}</div>
-      <>{unsupported ? <details aria-label="原始文档／核对版本（只读）"><summary>只读原文 {unsupported.document_id} · v{unsupported.version}</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(unsupported.editor_json, null, 2)}</pre></details> : null}</>
+      {fault ? <RawReceiptButton label="表达操作失败" payload={fault.cause}/> : null}
+      <div className="stitch-expression-state"><p>{boardPending ? "位置或连线未提交，请完成或取消编辑。" : null}</p><p>{b.base ? `${b.base.title} · 第 ${b.base.version} 版` : "本地草稿"} · {history?`正在查看第 ${history.version} 版历史，原草稿保留`:b.dirty ? "未保存" : "无未保存编辑"}</p>{b.base?<details><summary>对象编号与保存版本</summary><p>{b.base.document_id} · 第 {b.base.version} 版</p></details>:null}</div>
+      <>{unsupported ? <details aria-label="原始文档／核对版本（只读）"><summary>只读原文 {unsupported.title} · v{unsupported.version}</summary><p>文档编号 {unsupported.document_id}</p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(unsupported.editor_json, null, 2)}</pre></details> : null}</>
       <div className="stitch-expression-workspace"><section className="stitch-expression-stage" aria-label="表达画布与节点工具"><CanonicalExpressionBoard key={active.current + (history ? `:history:${history.version}` : "")} onPendingEditChange={pendingChanged} value={shown} onChange={change} onAddMedia={addMedia} renderMedia={(media: ExpressionMedia, _node: ExpressionNode) => <CasMedia media={media}/>} readOnly={!!history||!documentLease.canWrite}/></section>
       <div className="stitch-expression-toolkit">
         <section className="stitch-expression-card"><header><h3>已保存对象</h3><div className="stitch-expression-document-actions"><button disabled={busy || loading} onClick={() => void list(false)}>刷新文档</button>{cursor ? <button disabled={loading} onClick={() => void list(true)}>更多文档</button> : null}</div></header><ul aria-label="已保存文档">{rows.map(row => <li key={row.document_id}><button disabled={busy} onClick={() => requestOpen(row.document_id)}>{row.title} · v{row.version}</button></li>)}</ul></section>
-        <section className="stitch-expression-card stitch-expression-history"><header><h3>保存核对与历史</h3></header><div className="stitch-expression-secondary-actions"><button disabled={busy || !b.base || boardPending} title={!b.base?"需要先打开或保存一份表达文档":boardPending?"需要先完成当前节点或连线输入":undefined} onClick={() => void reconcileSave()}>核对最新保存版本（不覆盖草稿）</button><button disabled={busy || !b.base || !!history} title={!b.base?"需要先打开或保存一份表达文档":history?"历史视图不导出，请先回到保留草稿":undefined} onClick={() => void exportSnapshot("markdown")}>导出已保存快照 / 引用</button><button disabled={busy || !b.base || !!history} title={!b.base?"需要先打开或保存一份表达文档":history?"历史视图不导出，请先回到保留草稿":undefined} onClick={() => void exportSnapshot("canvas")}>导出已保存 JSON Canvas</button></div><p>仅导出当前已保存版本；历史视图不导出。未保存编辑不进入导出快照。</p><label>历史版本<input inputMode="numeric" value={version} onChange={e => setVersion(e.target.value)}/></label><button disabled={!b.base} title={!b.base?"需要先打开或保存一份表达文档":undefined} onClick={() => void readHistory()}>读取历史（只读）</button>{history ? <button onClick={() => setHistory(null)}>回到保留草稿</button> : null}</section>
+        <section className="stitch-expression-card stitch-expression-history"><header><h3>保存核对与历史</h3></header><div className="stitch-expression-secondary-actions"><button disabled={busy || !b.base || boardPending} title={!b.base?"需要先打开或保存一份表达文档":boardPending?"需要先完成当前节点或连线输入":undefined} onClick={() => void reconcileSave()}>核对最新保存版本（不覆盖草稿）</button><button disabled={busy || !b.base || !!history} title={!b.base?"需要先打开或保存一份表达文档":history?"历史视图不导出，请先回到保留草稿":undefined} onClick={() => void exportSnapshot("markdown")}>导出已保存快照 / 引用</button><button disabled={busy || !b.base || !!history} title={!b.base?"需要先打开或保存一份表达文档":history?"历史视图不导出，请先回到保留草稿":undefined} onClick={() => void exportSnapshot("canvas")}>导出已保存 JSON Canvas</button></div><p>只导出当前已保存版本，不含未保存的编辑或历史版本。</p><label>历史版本<input inputMode="numeric" value={version} onChange={e => { historyEpoch.current++; setVersion(e.target.value); }}/></label><button disabled={busy || !b.base} title={!b.base?"需要先打开或保存一份表达文档":undefined} onClick={() => void readHistory()}>读取历史（只读）</button>{history ? <button onClick={() => { historyEpoch.current++; setHistory(null); note("已回到保留草稿。"); }}>回到保留草稿</button> : null}</section>
         <div className="stitch-expression-support">
-          <section className="stitch-expression-card"><details><summary>上下文与来源</summary><label>知识搜索<input value={query} onChange={e => setQuery(e.target.value)}/></label><button onClick={() => void search()}>查找实际知识</button><label>知识版本<select value={b.value.context?.knowledge_id ?? ""} onChange={e => void selectContext("knowledge_id", e.target.value)}><option value="">无知识绑定</option>{b.value.context?.knowledge_id && !knowledgeRows.some(k => k.knowledge_id === b.value.context?.knowledge_id) ? <option>已绑定知识（当前列表未包含）</option> : null}{knowledgeRows.map(k => <option key={k.knowledge_id} value={k.knowledge_id}>{k.head} · {stateLabel(k.status)}</option>)}</select></label><button onClick={() => void contextChoices()}>读取实际课程与方案</button><label>课程<select value={b.value.context?.course_id ?? ""} onChange={e => void selectContext("course_id", e.target.value)}><option value="">无课程绑定</option>{courses.map(c => <option key={c.manifest_id} value={c.manifest_id}>{c.title} {c.stale ? "陈旧" : ""}</option>)}</select></label><label>方案 / 修订 / 交付<select value={b.value.context?.teaching_record_id ?? ""} onChange={e => void selectContext("teaching_record_id", e.target.value)}><option value="">无教学绑定</option>{proposals.map(p => <option key={p.record.record_id} value={p.record.record_id}>{p.record.purpose}</option>)}</select></label><button onClick={() => void readSources()}>读取媒体来源</button><label>来源原件<select value={sourceId} onChange={e => setSourceId(e.target.value)}><option value="">选择来源</option>{sources.map(s => <option key={s.source_id} value={s.source_id}>{s.original_name}</option>)}</select></label></details></section>
-          <section className="stitch-expression-card"><details><summary>后续表达能力说明</summary><p>动画、参数仿真、空间 / XR 引擎尚未接入。以下仅为文本说明，保存不执行脚本或场景；其他已有能力说明保留。</p>{([["animation_note", "动画产物说明", "CAP-0070"], ["simulation_note", "仿真参数说明", "CAP-0070"], ["spatial_note", "空间 XR 场景说明", "CAP-0080"]] as const).map(([field, label, cap]) => <div key={field}><label>{label}<textarea disabled={!!history} value={typeof shown.capability_metadata?.[field] === "string" ? shown.capability_metadata[field] as string : ""} onChange={e => capabilityNote(field, e.target.value)}/></label>{shown.capability_metadata?.[field] != null && typeof shown.capability_metadata[field] !== "string" ? <p>原说明采用其他结构，保持原值；输入文本时只替换此项。</p> : null}{onOpenCapability ? <button onClick={() => onOpenCapability(cap)}>查看{label}能力状态</button> : null}</div>)}</details><div className="stitch-expression-secondary-actions">{onOpenCapability ? <button onClick={() => onOpenCapability("CAP-0160")}>能力与资格</button> : null}</div><p>文字、媒体与关系都保存在可版本化的文档中。动画、仿真与空间引擎尚未验证；媒体只引用已保存的原件。</p></section>
+          <section className="stitch-expression-card"><details><summary>上下文与来源</summary><label>知识搜索<input value={query} onChange={e => setQuery(e.target.value)}/></label><button onClick={() => void search()}>查找实际知识</button><label>知识版本<select disabled={!!history || !documentLease.canWrite} value={b.value.context?.knowledge_id ?? ""} onChange={e => void selectContext("knowledge_id", e.target.value)}><option value="">无知识绑定</option>{b.value.context?.knowledge_id && !knowledgeRows.some(k => k.knowledge_id === b.value.context?.knowledge_id) ? <option>已绑定知识（当前列表未包含）</option> : null}{knowledgeRows.map(k => <option key={k.knowledge_id} value={k.knowledge_id}>{k.head} · {stateLabel(k.status)}</option>)}</select></label><button onClick={() => void contextChoices()}>读取实际课程与方案</button><label>课程<select disabled={!!history || !documentLease.canWrite} value={b.value.context?.course_id ?? ""} onChange={e => void selectContext("course_id", e.target.value)}><option value="">无课程绑定</option>{courses.map(c => <option key={c.manifest_id} value={c.manifest_id}>{c.title} {c.stale ? "陈旧" : ""}</option>)}</select></label><label>方案 / 修订 / 交付<select disabled={!!history || !documentLease.canWrite} value={b.value.context?.teaching_record_id ?? ""} onChange={e => void selectContext("teaching_record_id", e.target.value)}><option value="">无教学绑定</option>{proposals.map(p => <option key={p.record.record_id} value={p.record.record_id}>{p.record.purpose}</option>)}</select></label><button onClick={() => void readSources()}>读取媒体来源</button><label>来源原件<select value={sourceId} onChange={e => setSourceId(e.target.value)}><option value="">选择来源</option>{sources.map(s => <option key={s.source_id} value={s.source_id}>{s.original_name}</option>)}</select></label></details></section>
+          <section className="stitch-expression-card"><details><summary>动画、仿真与空间说明</summary><p>仅保存文字说明，尚不支持运行动画、仿真或空间场景。</p>{([["animation_note", "动画产物说明", "CAP-0070"], ["simulation_note", "仿真参数说明", "CAP-0070"], ["spatial_note", "空间 XR 场景说明", "CAP-0080"]] as const).map(([field, label, cap]) => <div key={field}><label>{label}<textarea disabled={!!history} value={typeof shown.capability_metadata?.[field] === "string" ? shown.capability_metadata[field] as string : ""} onChange={e => capabilityNote(field, e.target.value)}/></label>{shown.capability_metadata?.[field] != null && typeof shown.capability_metadata[field] !== "string" ? <p>原说明格式不同，输入文字将替换此项。</p> : null}{onOpenCapability ? <button onClick={() => onOpenCapability(cap)}>查看{label}能力状态</button> : null}</div>)}</details><div className="stitch-expression-secondary-actions">{onOpenCapability ? <button onClick={() => onOpenCapability("CAP-0160")}>能力与资格</button> : null}</div><p>文档保留版本，媒体只引用已保存的原件。</p></section>
         </div>
       </div>
       </div>
       <AaosDialog trigger={<button disabled={pending === null}>审阅对象切换</button>} onCloseAutoFocus={event => { event.preventDefault(); section.current?.focus(); }} open={pending !== null} onOpenChange={v => {
             if (!v)
                 setPending(null);
-        }} title="切换表达对象？" description="未保存草稿保留在当前页面内存；离开整个工作区需先保存。取消保持当前编辑。"><button onClick={() => setPending(null)}>取消切换</button><button disabled={boardPending} onClick={() => {
+        }} title="切换表达对象？" description="草稿只在本页保留，离开工作区前请保存。"><button onClick={() => setPending(null)}>取消切换</button><button disabled={boardPending} onClick={() => {
             if (pending && !pendingBoard.current)
-                void open(pending);
+                void open(pending.key, pending.row);
         }}>保留草稿并切换</button></AaosDialog>
     </section>;
 }

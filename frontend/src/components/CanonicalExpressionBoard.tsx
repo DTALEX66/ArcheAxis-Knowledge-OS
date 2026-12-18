@@ -16,7 +16,7 @@ export interface CanonicalExpressionBoardProps {
   onPendingEditChange?: (pending: boolean) => void;
 }
 function GeometryInput({ label, value, onDraft, onCommit, onCancel, pending }: { label: string; value: string; onDraft: (raw: string) => void; onCommit: () => void; onCancel: () => void; pending: boolean }) {
-  return <span className="expression-geometry-input"><input aria-label={label} type="text" inputMode="decimal" value={value} onChange={event => onDraft(event.target.value)} onBlur={onCommit} onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); onCommit(); } if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); onCancel(); } }} />{pending ? <button type="button" aria-label={`取消${label}修改`} onMouseDown={event => event.preventDefault()} onClick={onCancel}>取消</button> : null}</span>;
+  return <span className="expression-geometry-input"><input aria-label={label} type="text" inputMode="decimal" value={value} onChange={event => onDraft(event.target.value)} onBlur={onCommit} onKeyDown={event => { if (event.key === "Enter" && !(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) { event.preventDefault(); onCommit(); } if (event.key === "Escape" && !(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) { event.preventDefault(); onCancel(); } }} />{pending ? <button type="button" aria-label={`取消${label}修改`} onMouseDown={event => event.preventDefault()} onClick={onCancel}>取消</button> : null}</span>;
 }
 export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMedia, readOnly = false, disabled = false, documentKey = "default", onPendingEditChange }: CanonicalExpressionBoardProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -50,6 +50,7 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   const width = Math.max(600, ...value.nodes.map(n => n.x + n.width - originX + 24));
   const height = Math.max(400, ...value.nodes.map(n => n.y + n.height - originY + 24));
   const nodeMap = new Map(value.nodes.map(n => [n.id, n]));
+  const noNodes = nodeMap.size === 0;
   useLayoutEffect(()=>{
     const viewport=viewportElement.current;if(!selected||!viewport||!viewport.clientWidth||!viewport.clientHeight)return;
     const left=selected.x-originX,top=selected.y-originY;
@@ -99,7 +100,7 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
     updateNode(node.id, { x, y });
   }
   function keyboard(event: KeyboardEvent<HTMLElement>, node: ExpressionNode) {
-    if (locked || event.isDefaultPrevented() || event.nativeEvent.isComposing || (event.target as HTMLElement).closest("input, textarea, select, button")) return;
+    if (locked || event.isDefaultPrevented() || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || (event.target as HTMLElement).closest("input, textarea, select, button")) return;
     const deltas: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const delta = deltas[event.key]; if (!delta) return;
     event.preventDefault(); const step = event.shiftKey ? 10 : 1; move(node, node.x + delta[0] * step, node.y + delta[1] * step);
@@ -126,7 +127,7 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
       {addingMedia ? <button type="button" onClick={cancelMedia}>取消媒体添加</button> : null}
       <span>节点 {value.nodes.length} · 连线 {value.edges.length}</span>
     </div>
-    <p className="muted">选择节点后用方向键移动，Shift + 方向键移动 10；负坐标原样保留。媒体来自已校验来源。</p>
+    <details aria-label="画布操作"><summary>查看说明</summary><p className="muted">选中节点后用方向键移动，按住 Shift 每次移动 10 个单位。负坐标原样保留，媒体来自已校验的来源。</p></details>
     {error ? <p role="alert">{error}</p> : null}
     <div className="expression-workspace"><div className="expression-canvas-column">
     <div ref={viewportElement} className="expression-viewport" role="region" aria-label="画布滚动区域" tabIndex={0}>
@@ -148,11 +149,10 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
         </article>)}
       </div>
     </div>
-    {value.nodes.length === 0 ? <p className="muted">空画布。添加节点开始表达。</p> : null}
     </div><aside className="expression-inspector" aria-label="当前节点属性与连线">
-    <label className="expression-picker">当前节点<select aria-label="当前节点" value={selected?.id ?? ""} onChange={e => setSelectedId(e.target.value || null)}><option value="">选择节点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1} · {n.type === "text" ? "文字" : "媒体"}</option>)}</select></label>
-    {selected ? <fieldset className="expression-properties" disabled={locked}><legend>节点位置与尺寸</legend>{(["x", "y", "width", "height"] as const).map((key, i) => <label key={key}>{["X 坐标", "Y 坐标", "宽度", "高度"][i]}<GeometryInput key={`${documentKey}-${selected.id}-${key}`} label={["X 坐标", "Y 坐标", "宽度", "高度"][i]} value={geometryDrafts[`${selected.id}:${key}`] ?? String(selected[key])} pending={geometryDrafts[`${selected.id}:${key}`] !== undefined} onDraft={raw => draftGeometry(`${selected.id}:${key}`, raw, selected[key])} onCommit={() => { const raw = geometryDrafts[`${selected.id}:${key}`]; if (raw !== undefined && changeNumber(selected, key, raw)) clearGeometry(`${selected.id}:${key}`); }} onCancel={() => { clearGeometry(`${selected.id}:${key}`); setError(null); }} /></label>)}</fieldset> : <p className="muted">选择画布节点或上方列表中的节点，在此调整位置与尺寸。</p>}
-    <fieldset className="expression-connect" disabled={locked}><legend>添加连线</legend><label>起点<select aria-label="连线起点" value={from} onChange={e => setFrom(e.target.value)}><option value="">选择起点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>终点<select aria-label="连线终点" value={to} onChange={e => setTo(e.target.value)}><option value="">选择终点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>文字<textarea aria-label="新连线文字" value={label} onChange={e => setLabel(e.target.value)} /></label><button type="button" onClick={addEdge}>添加连线</button><button type="button" onClick={cancelConnection} disabled={!from && !to && !label} title={!from && !to && !label?"当前没有未提交的连线":undefined}>取消未提交连线</button></fieldset>
+    <label className="expression-picker">当前节点<select aria-label="当前节点" disabled={noNodes} value={selected?.id ?? ""} onChange={e => setSelectedId(e.target.value || null)}><option value="">选择节点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1} · {n.type === "text" ? "文字" : "媒体"}</option>)}</select></label>
+    {selected ? <fieldset className="expression-properties" disabled={locked}><legend>节点位置与尺寸</legend>{(["x", "y", "width", "height"] as const).map((key, i) => <label key={key}>{["X 坐标", "Y 坐标", "宽度", "高度"][i]}<GeometryInput key={`${documentKey}-${selected.id}-${key}`} label={["X 坐标", "Y 坐标", "宽度", "高度"][i]} value={geometryDrafts[`${selected.id}:${key}`] ?? String(selected[key])} pending={geometryDrafts[`${selected.id}:${key}`] !== undefined} onDraft={raw => draftGeometry(`${selected.id}:${key}`, raw, selected[key])} onCommit={() => { const raw = geometryDrafts[`${selected.id}:${key}`]; if (raw !== undefined && changeNumber(selected, key, raw)) clearGeometry(`${selected.id}:${key}`); }} onCancel={() => { clearGeometry(`${selected.id}:${key}`); setError(null); }} /></label>)}</fieldset> : <p className="muted">{noNodes ? (locked ? "当前画布为空。" : "先添加节点，再选择连线起点和终点。") : "选中节点后可调整位置和尺寸。"}</p>}
+    <fieldset className="expression-connect" disabled={locked}><legend>添加连线</legend><label>起点<select aria-label="连线起点" disabled={noNodes} value={from} onChange={e => setFrom(e.target.value)}><option value="">选择起点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>终点<select aria-label="连线终点" disabled={noNodes} value={to} onChange={e => setTo(e.target.value)}><option value="">选择终点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>文字<textarea aria-label="新连线文字" value={label} onChange={e => setLabel(e.target.value)} /></label><button type="button" disabled={noNodes} onClick={addEdge}>添加连线</button><button type="button" onClick={cancelConnection} disabled={!from && !to && !label} title={!from && !to && !label?"当前没有未提交的连线":undefined}>取消未提交连线</button></fieldset>
     <ul className="expression-edge-list" aria-label="连线列表">{value.edges.map((edge, i) => <li key={edge.id}><label>连线 {i + 1}<textarea aria-label={`连线文字 ${i + 1}`} value={edge.label} readOnly={locked} onChange={e => { if (expressionTextBytes(e.target.value) > EXPRESSION_LIMITS.labelBytes) { setError("连线文字超出 1024 字节上限。"); return; } emit({ ...value, edges: value.edges.map(item => item.id === edge.id ? { ...item, label: e.target.value } : item) }); }} /></label><button type="button" disabled={locked} aria-label={`删除连线 ${i + 1}`} onClick={() => emit({ ...value, edges: value.edges.filter(item => item.id !== edge.id) })}>删除连线</button></li>)}</ul>
     </aside></div>
   </section>;

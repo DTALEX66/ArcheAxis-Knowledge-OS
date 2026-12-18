@@ -67,7 +67,7 @@ it.each(["body","digest","version"])("SIMULATED valid save ACK followed by wrong
 it("SIMULATED preparation keeps empty paragraphs and updates the same document with exact CAS revision",async()=>{
  const user=userEvent.setup();render(<Harness/>);const input=screen.getByRole("textbox",{name:"内容"});await user.type(input,"第一行\n\n第二行\n");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);
  const [id,first]=[...preparations.entries()][0];expect(first.editor_json.content).toHaveLength(4);expect(first.text_projection).toBe("第一行\n第二行");
- const diagnostics=renderHook(useDiagnosticState);await user.click(screen.getByRole("button",{name:"状态与诊断：准备草稿文档详细信息"}));
+ const diagnostics=renderHook(useDiagnosticState);await user.click(screen.getByRole("button",{name:"查看诊断：准备草稿文档详细信息"}));
  expect(diagnostics.result.current.entries[0].payload).toEqual({document_id:id,version:1,title:first.title});expect(screen.queryByText(id)).not.toBeInTheDocument();
  await user.type(input,"第三行");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(new RegExp("已保存文档第 2 版"));expect(preparations.size).toBe(1);expect(preparations.get(id)?.editor_json.content).toHaveLength(4);expect(bridge.call).toHaveBeenCalledWith("document_draft",expect.objectContaining({document_id:id,body:expect.objectContaining({expected_version:1})}));
 });
@@ -89,10 +89,25 @@ it("SIMULATED failed document listing is unconfirmed and is never shown as empty
  const base=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:Json)=>op==="documents_list"?Promise.reject(new Error("offline")):base(op,p));const user=userEvent.setup();render(<Harness/>);await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));await screen.findByText(/操作未确认完成/);expect(screen.queryByText("本地文档列表为空。")).not.toBeInTheDocument();
 });
 it("SIMULATED preparation reopens the current head instead of saving with a stale list revision",async()=>{
- const doc=preparationSnapshot({title:"当前正文",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"版本一"}]}]}},"current_head");preparations.set(doc.document_id,doc);const user=userEvent.setup();render(<Harness/>);await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));await screen.findByRole("button",{name:"重开正文 · 当前正文"});preparations.set(doc.document_id,preparationSnapshot({title:doc.title,editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"版本四"}]}]}},doc.document_id,4));await user.click(screen.getByRole("button",{name:"重开正文 · 当前正文"}));await screen.findByText(/准备正文已从本地文档重开/);expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("版本四");await user.type(screen.getByRole("textbox",{name:"内容"}),"编辑");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/已保存文档第 5 版/);expect(bridge.call).toHaveBeenCalledWith("document_draft",expect.objectContaining({document_id:doc.document_id,body:expect.objectContaining({expected_version:4})}));
+ const doc=preparationSnapshot({title:"当前正文",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"版本一"}]}]}},"current_head");preparations.set(doc.document_id,doc);const user=userEvent.setup();render(<Harness/>);await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));await screen.findByRole("button",{name:"重开正文 · 当前正文"});preparations.set(doc.document_id,preparationSnapshot({title:doc.title,editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"版本四"}]}]}},doc.document_id,4));await user.click(screen.getByRole("button",{name:"重开正文 · 当前正文"}));await screen.findByText(/准备正文已从本地文档重开，当前为第 4 版/);expect(screen.getByText("列表第 1 版 · 打开最新版")).toBeVisible();expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("版本四");await user.type(screen.getByRole("textbox",{name:"内容"}),"编辑");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/已保存文档第 5 版/);expect(bridge.call).toHaveBeenCalledWith("document_draft",expect.objectContaining({document_id:doc.document_id,body:expect.objectContaining({expected_version:4})}));
 });
 it("SIMULATED preparation rejects duplicate listing identities without showing a false empty list",async()=>{
  const doc=preparationSnapshot({title:"重复",editor_json:{type:"doc",content:[{type:"paragraph"}]}},"duplicate_doc");preparations.set(doc.document_id,doc);const base=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:Json)=>{const value=await base(op,p);if(op==="documents_list")value.documents.push(value.documents[0]);return value;});const user=userEvent.setup();render(<Harness/>);await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));await screen.findByText(/操作未确认完成/);expect(screen.queryByRole("button",{name:"重开正文 · 重复"})).not.toBeInTheDocument();expect(screen.queryByText("本地文档列表为空。")).not.toBeInTheDocument();
+});
+it.each(["10","12"])("SIMULATED %s distinguishes a saved preparation from the next edit and an unsubmitted record",async initial=>{
+ const user=userEvent.setup();render(<Harness initial={initial}/>);await screen.findByText(/本页尚无已保存记录/);
+ await fill(user,"版本一");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));
+ await screen.findByText(/正文草稿已保存并核对/);expect(screen.getByText("教学记录待提交")).toBeVisible();
+ const content=screen.getByLabelText("内容");await user.type(content,"，继续编辑");
+ expect(screen.queryByText(/正文草稿已保存并核对/)).toBeNull();
+ expect(screen.getByText("已核对文档第 1 版，当前改动未保存。")).toBeVisible();
+ await user.clear(screen.getByLabelText("用途"));await user.clear(content);
+ expect(screen.getByText("已核对文档第 1 版，当前改动未保存。")).toBeVisible();
+ await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));
+ await user.click(await screen.findByRole("button",{name:"重开正文 · 版本一"}));
+ await screen.findByText(/当前准备正文尚未保存/);expect(content).toHaveValue("");
+ expect([...preparations.values()][0].text_projection).toBe("内容 版本一");
+ expect(creates).toHaveLength(0);
 });
 it("SIMULATED body draft saving preserves unsaved purpose changes instead of marking a title rename saved",async()=>{
  const user=userEvent.setup();const dirty:unknown[]=[];const listener=(event:Event)=>dirty.push((event as CustomEvent<{owner:string;dirty:boolean}>).detail.dirty);window.addEventListener("archeaxis-draft-dirty",listener);
@@ -106,6 +121,59 @@ it("SIMULATED starting a new preparation preserves current text and creates anot
 });
 async function fill(user:ReturnType<typeof userEvent.setup>,purpose:string){await user.type(screen.getByRole("textbox",{name:"用途"}),purpose);await user.type(screen.getByRole("textbox",{name:"内容"}),`内容 ${purpose}`);}
 async function save(user:ReturnType<typeof userEvent.setup>){await user.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText("教学记录已保存；仍为不计分的人工作业记录。");}
+it.each(["09","10","11","12"])("SIMULATED %s opens parent details on keyboard submission without dispatch or loss of text",async initial=>{
+ const user=userEvent.setup();render(<Harness initial={initial}/>);await screen.findByText(/本页尚无已保存记录/);
+ await fill(user,"保留原文");
+ const parent=screen.getByLabelText("父记录"), properties=parent.closest("details")!;
+ expect(properties.open).toBe(false);
+ screen.getByRole("button",{name:"保存教学记录"}).focus();await user.keyboard("{Enter}");
+ const alert=await screen.findByRole("alert");
+ expect(alert).toHaveTextContent(/教学记录未提交，.*父记录/);
+ expect(properties.open).toBe(true);expect(parent).toHaveFocus();
+ expect(parent).toHaveAttribute("aria-describedby",alert.id);expect(parent).toHaveAttribute("aria-required","true");
+ expect(screen.getByLabelText("内容")).toHaveValue("内容 保留原文");
+ expect(screen.queryByText(/操作未确认完成|上次写入尚未确认/)).not.toBeInTheDocument();
+ expect(bridge.call.mock.calls.some(([op])=>op==="teaching_create")).toBe(false);
+});
+it("SIMULATED 08 focuses a missing source, purpose, body and byte overflow in turn and keeps the draft editable",async()=>{
+ const user=userEvent.setup();render(<Harness/>);await screen.findByText(/本页尚无已保存记录/);
+ const submit=screen.getByRole("button",{name:"保存教学记录"});
+ await user.click(submit);expect(screen.getByLabelText("查找来源知识")).toHaveFocus();
+ await chooseSource(user);await user.click(submit);
+ const purpose=screen.getByLabelText("用途"), content=screen.getByLabelText("内容");
+ expect(purpose).toHaveFocus();expect(screen.getByRole("alert")).toHaveTextContent("请填写用途");
+ fireEvent.change(purpose,{target:{value:"测".repeat(171)}});await user.click(submit);
+ expect(purpose).toHaveFocus();expect(screen.getByRole("alert")).toHaveTextContent("512 字节");
+ fireEvent.change(purpose,{target:{value:"交流"}});await user.click(submit);
+ expect(content).toHaveFocus();expect(screen.getByRole("alert")).toHaveTextContent("请填写内容");
+ expect(screen.getByLabelText("父记录").closest("details")!.open).toBe(false);
+ expect(creates).toHaveLength(0);await user.type(content,"原文");await save(user);
+ expect(creates).toHaveLength(1);expect(creates[0]).toMatchObject({purpose:"交流",content:"原文",parent_id:null});
+});
+it("SIMULATED 12 points to the missing classification after keeping an explicit parent, then sends only one corrected request",async()=>{
+ records=[record("original_observation","observation")];const user=userEvent.setup();render(<Harness initial="12"/>);
+ await screen.findByText(/本页尚无已保存记录/);
+ const parent=screen.getByLabelText("父记录"),summary=screen.getByText("记录属性与关联");
+ await user.click(summary);await user.selectOptions(parent,"original_observation");await user.click(summary);
+ await fill(user,"我的反馈");await user.click(screen.getByRole("button",{name:"保存教学记录"}));
+ const field=screen.getByLabelText("反馈分类");expect(field).toHaveFocus();expect(field.closest("details")!.open).toBe(true);
+ expect(field).toHaveAccessibleDescription("教学记录未提交，请选择反馈分类。");expect(parent).toHaveValue("original_observation");
+ expect(creates).toHaveLength(0);await user.selectOptions(field,"expression_fit");
+ expect(field).not.toHaveAttribute("aria-invalid");await save(user);expect(creates).toHaveLength(1);
+ expect(creates[0]).toMatchObject({parent_id:"original_observation",kind:"feedback",feedback_class:"expression_fit",content:"内容 我的反馈"});
+ await user.type(screen.getByLabelText("内容"),"下一条反馈");expect(screen.queryByText(/教学记录已保存/)).toBeNull();expect(screen.getByText("教学记录待提交")).toBeVisible();
+});
+it("SIMULATED 10 reports a failed knowledge preflight as unsent and allows editing",async()=>{
+ records=[record("original_plan","proposal","req_1")];
+ const previous=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation((op:string,p:Json)=>op==="knowledge_get"?Promise.reject(new Error("source unavailable")):previous(op,p));
+ const user=userEvent.setup();render(<Harness initial="10"/>);await screen.findByText(/本页尚无已保存记录/);
+ await user.click(screen.getByText("记录属性与关联"));await user.selectOptions(screen.getByLabelText("父记录"),"original_plan");await fill(user,"保留交付内容");
+ await user.click(screen.getByRole("button",{name:"保存教学记录"}));
+ expect(await screen.findByRole("alert")).toHaveTextContent(/教学记录未提交/);
+ expect(screen.queryByText(/操作未确认完成|上次写入尚未确认/)).not.toBeInTheDocument();
+ expect(screen.getByLabelText("内容")).toBeEnabled();expect(creates).toHaveLength(0);
+});
 it("SIMULATED complete requirement/proposal/delivery/teachback/feedback/revision/redelivery sends the actual parent IDs",async()=>{
  const user=userEvent.setup();render(<Harness/>);await chooseSource(user);await user.selectOptions(screen.getByLabelText("记录类型"),"requirement");await fill(user,"初始需求");await save(user);
  const requirement=creates[0];expect(requirement.parent_id).toBeNull();
@@ -113,10 +181,10 @@ it("SIMULATED complete requirement/proposal/delivery/teachback/feedback/revision
  let delivery:Json|undefined, feedback:Json|undefined, previous=requirement;
  for(const stage of stages){await user.click(screen.getByRole("button",{name:stage.page}));await user.selectOptions(screen.getByLabelText("记录类型"),stage.kind);const parent=stage.kind==="feedback"?delivery!:stage.kind==="revision"?feedback!:previous;await user.selectOptions(screen.getByLabelText("父记录"),parent.record_id);await fill(user,stage.label);if(stage.kind==="feedback"){await user.selectOptions(screen.getByLabelText("反馈分类"),screen.getByRole("option",{name:"表达是否合适"}));expect(screen.getByLabelText("反馈分类")).toHaveValue("expression_fit");}if(stage.kind==="teach_back")await user.click(screen.getByLabelText("使用了辅助（不自动判定行为者）"));await save(user);const saved=creates.at(-1)!;expect(saved.parent_id).toBe(parent.record_id);expect(saved.knowledge_id).toBe("knowledge_actual_v1");expect(saved.knowledge_version).toBe("knowledge_actual_v1");if(stage.kind==="delivery")delivery=saved;if(stage.kind==="feedback"){feedback=saved;expect(saved.feedback_class).toBe("expression_fit");}if(stage.kind==="teach_back"){expect(saved.assisted).toBe(true);expect(saved.assessment_id).toBeNull();}previous=saved;}
  expect(new Set(creates.map(row=>row.record_id)).size).toBe(7);expect(creates.every(row=>/^teaching_[A-Za-z0-9-]+$/.test(row.record_id))).toBe(true);const savedArticle=screen.getByRole("article",{name:"已保存教学记录"});expect(within(savedArticle).getByText(/记录有效，不计分/)).toBeInTheDocument();
-  const diagnostics=renderHook(useDiagnosticState);await user.click(within(savedArticle).getByRole("button",{name:"状态与诊断：教学记录与关联详细信息"}));
+  const diagnostics=renderHook(useDiagnosticState);await user.click(within(savedArticle).getByRole("button",{name:"查看诊断：教学记录与关联详细信息"}));
   expect(diagnostics.result.current.entries[0].payload).toMatchObject({record:{record_id:previous.record_id,knowledge_id:"knowledge_actual_v1"},scoring_status:"not_scored"});expect(bridge.call).not.toHaveBeenCalledWith("learning_review",expect.anything());
 },15000);
-it("persists incomplete preparation body without knowledge then keeps formal registration separate",async()=>{const user=userEvent.setup();render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"内容"}),"只有不完整准备正文");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);expect(bridge.call).toHaveBeenCalledWith("document_create",{body:{create_request_id:expect.stringMatching(/^preparation_[A-Za-z0-9_-]+$/),title:"教学准备草稿",editor_json:{type:"doc",content:[{type:"paragraph",attrs:{block_id:expect.stringMatching(/^[a-f0-9-]{36}$/)},content:[{type:"text",text:"只有不完整准备正文"}]}]}}});expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:[...preparations.keys()][0]});expect(creates).toHaveLength(0);await user.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/操作未确认完成/);expect(creates).toHaveLength(0);});
+it("persists incomplete preparation body without knowledge then keeps formal registration separate",async()=>{const user=userEvent.setup();render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"内容"}),"只有不完整准备正文");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);expect(bridge.call).toHaveBeenCalledWith("document_create",{body:{create_request_id:expect.stringMatching(/^preparation_[A-Za-z0-9_-]+$/),title:"教学准备草稿",editor_json:{type:"doc",content:[{type:"paragraph",attrs:{block_id:expect.stringMatching(/^[a-f0-9-]{36}$/)},content:[{type:"text",text:"只有不完整准备正文"}]}]}}});expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:[...preparations.keys()][0]});expect(creates).toHaveLength(0);await user.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/教学记录未提交，.*来源知识/);expect(screen.getByLabelText("查找来源知识")).toHaveFocus();expect(creates).toHaveLength(0);});
 it("recovers an uncertain create by reading the original frozen record without a second write",async()=>{
  const original=bridge.call.getMockImplementation()!;
  bridge.call.mockImplementation(async(op:string,p:Json)=>{
@@ -127,7 +195,7 @@ it("recovers an uncertain create by reading the original frozen record without a
  const user=userEvent.setup();render(<Harness/>);await chooseSource(user);
  await user.selectOptions(screen.getByLabelText("记录类型"),"requirement");await fill(user,"不确定保存");
  await user.click(screen.getByRole("button",{name:"保存教学记录"}));
- await screen.findByText(/上次写入尚未确认/);
+ await screen.findByText(/上次写入尚未确认/);expect(screen.queryByText(/教学记录未提交/)).not.toBeInTheDocument();
  expect(screen.getByRole("textbox",{name:"内容"})).toBeDisabled();
  expect(creates).toHaveLength(1);
  const frozen=structuredClone(creates[0]);
@@ -138,9 +206,9 @@ it("recovers an uncertain create by reading the original frozen record without a
  expect(bridge.call.mock.calls.slice(beforeRetry)).toEqual([["teaching_get",{record_id:frozen.record_id}]]);
  expect(creates).toEqual([frozen]);expect(records).toEqual([frozen]);
 });
-it("cannot derive from a withdrawn parent or substitute arbitrary parent IDs",async()=>{records=[record("withdrawn_requirement")];withdrawn.add(records[0].record_id);const user=userEvent.setup();render(<Harness initial="09"/>);await screen.findByText(/本页尚无已保存记录/);expect(screen.queryByRole("option",{name:"需求 · 目的 withdrawn_requirement"})).not.toBeInTheDocument();await chooseSource(user);await fill(user,"无父方案");await user.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/操作未确认完成/);expect(creates).toHaveLength(0);});
-it("failed list remains a failure and is never empty success",async()=>{bridge.call.mockRejectedValue(new Error("Core refused actor"));render(<Harness/>);await screen.findByText("教学记录读取失败；不会把失败显示为空列表。");expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();});
-it("refresh failure hides a previous empty-success statement instead of labeling the failed read empty",async()=>{const user=userEvent.setup();render(<Harness/>);await screen.findByText(/本页尚无已保存记录/);bridge.call.mockRejectedValue(new Error("Core unavailable on refresh"));await user.click(screen.getByRole("button",{name:"刷新教学记录"}));await screen.findByText("教学记录读取失败；不会把失败显示为空列表。");expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();});
+it("cannot derive from a withdrawn parent or substitute arbitrary parent IDs",async()=>{records=[record("withdrawn_requirement")];withdrawn.add(records[0].record_id);const user=userEvent.setup();render(<Harness initial="09"/>);await screen.findByText(/本页尚无已保存记录/);expect(screen.queryByRole("option",{name:"需求 · 目的 withdrawn_requirement"})).not.toBeInTheDocument();await chooseSource(user);await fill(user,"无父方案");await user.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/教学记录未提交，.*父记录/);expect(screen.getByLabelText("父记录")).toHaveFocus();expect(creates).toHaveLength(0);});
+it("failed list remains a failure and is never empty success",async()=>{bridge.call.mockRejectedValue(new Error("Core refused actor"));render(<Harness/>);await screen.findByText("教学记录读取失败，请刷新教学记录。");expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();});
+it("refresh failure hides a previous empty-success statement instead of labeling the failed read empty",async()=>{const user=userEvent.setup();render(<Harness/>);await screen.findByText(/本页尚无已保存记录/);bridge.call.mockRejectedValue(new Error("Core unavailable on refresh"));await user.click(screen.getByRole("button",{name:"刷新教学记录"}));await screen.findByText("教学记录读取失败，请刷新教学记录。");expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();});
 it("withdraw cancellation writes nothing; confirmation uses the actual selected ID and reads back withdrawn",async()=>{records=[record("req_live")];const user=userEvent.setup();render(<Harness/>);await user.click(await screen.findByRole("button",{name:"需求 · 目的 req_live"}));await user.click(screen.getByRole("button",{name:"审阅撤回记录"}));await user.click(screen.getByRole("button",{name:"取消撤回"}));expect(bridge.call).not.toHaveBeenCalledWith("teaching_withdraw",expect.anything());await user.click(screen.getByRole("button",{name:"审阅撤回记录"}));await user.type(screen.getByLabelText("撤回原因"),"人工审阅后撤回");await user.click(screen.getByRole("button",{name:"确认撤回"}));await screen.findByText(/撤回已读回/);const args=bridge.call.mock.calls.find(([op])=>op==="teaching_withdraw")![1];expect(args.body.record_id).toBe("req_live");expect(args.body.reason).toBe("人工审阅后撤回");expect(withdrawn.has("req_live")).toBe(true);});
 it("file JSON requires Core preview and separate confirmation, imports exact selected bundle without running material",async()=>{const user=userEvent.setup();render(<Harness initial="16"/>);const bundle={schema:"archeaxis.teaching-exchange/v2",records:[{...record("external_record"),producer_kind:"external_material"}],package_sha256:"b".repeat(64)};const file=new File([JSON.stringify(bundle)],"manual.json",{type:"application/json"});Object.defineProperty(file,"text",{value:async()=>JSON.stringify(bundle)});await user.upload(screen.getByLabelText("选择人工交换 JSON"),file);await screen.findByText(/已读取用户选择的JSON/);await user.click(screen.getByRole("button",{name:"检查交换文件"}));await screen.findByRole("alertdialog",{name:"确认人工交换导入"});expect(bridge.call).not.toHaveBeenCalledWith("teaching_import",expect.anything());await user.click(screen.getByRole("button",{name:"确认人工导入"}));await screen.findByText(/人工导入已读回 1 条/);expect(bridge.call).toHaveBeenCalledWith("teaching_import_preview",{body:bundle});expect(bridge.call).toHaveBeenCalledWith("teaching_import",{body:bundle});expect(bridge.call.mock.calls.some(([op])=>["job_execute","learning_review","assessment_create"].includes(op))).toBe(false);});
 it("new file invalidates an old delayed preview and cannot import the wrong bundle",async()=>{let resolvePreview:(v:unknown)=>void=()=>{};const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:Json)=>op==="teaching_import_preview"?new Promise(resolve=>{resolvePreview=resolve;}):original(op,p));const user=userEvent.setup();render(<Harness initial="16"/>);const bundle={schema:"archeaxis.teaching-exchange/v2",records:[record("external_record")],package_sha256:"c".repeat(64)};const file=new File([JSON.stringify(bundle)],"manual.json",{type:"application/json"});Object.defineProperty(file,"text",{value:async()=>JSON.stringify(bundle)});await user.upload(screen.getByLabelText("选择人工交换 JSON"),file);await user.click(screen.getByRole("button",{name:"检查交换文件"}));expect(screen.getByLabelText("选择人工交换 JSON")).toBeDisabled();resolvePreview({valid:true,record_count:1,duplicate_count:0,package_sha256:bundle.package_sha256});await screen.findByRole("alertdialog",{name:"确认人工交换导入"});const second={...bundle,package_sha256:"d".repeat(64),records:[record("second_external")]};const other=new File([JSON.stringify(second)],"second.json",{type:"application/json"});Object.defineProperty(other,"text",{value:async()=>JSON.stringify(second)});fireEvent.change(screen.getByLabelText("选择人工交换 JSON"),{target:{files:[other]}});await waitFor(()=>expect(screen.queryByRole("alertdialog",{name:"确认人工交换导入"})).not.toBeInTheDocument());expect(bridge.call).not.toHaveBeenCalledWith("teaching_import",expect.anything());});
@@ -148,7 +216,7 @@ it("corrupt JSON never reaches import or preview",async()=>{const user=userEvent
 it("binds Teach-back to the real parent course/knowledge assessment without inventing a score",async()=>{records=[{...record("delivery_assessed","delivery","proposal_actual"),course_id:"course_actual"}];const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:Json)=>{
  if(op==="course_get")return Promise.resolve({stale:false,manifest:{manifest_id:"course_actual",artifacts:[{artifact_id:"lesson_actual",artifact_type:"lesson",renderer:"native-lesson"}]},bindings:[{knowledge_id:"knowledge_actual_v1",knowledge_version:"knowledge_actual_v1"}]});
  if(op==="assessment_get")return Promise.resolve({assessment_id:"assessment_actual",knowledge_id:"knowledge_actual_v1",knowledge_version:"knowledge_actual_v1",item_key:"course:course_actual:artifact:lesson_actual"});return original(op,p);
- });const user=userEvent.setup();render(<Harness initial="11"/>);await waitFor(()=>expect(screen.getByRole("option",{name:"交付 · 目的 delivery_assessed"})).toBeInTheDocument());await user.selectOptions(screen.getByLabelText("父记录"),"delivery_assessed");await user.click(screen.getByRole("button",{name:"核对父课程并读取练习入口"}));await user.click(screen.getByRole("button",{name:"读取绑定的真实学习问题"}));await screen.findByText(/已读取真实学习问题身份/);await user.click(screen.getByRole("button",{name:"打开真实练习队列"}));expect(screen.getByText("真实练习入口 course:course_actual:artifact:lesson_actual")).toBeInTheDocument();await fill(user,"有真实问题的复述");await save(user);expect(creates[0]).toMatchObject({parent_id:"delivery_assessed",course_id:"course_actual",knowledge_id:"knowledge_actual_v1",assessment_id:"assessment_actual",assisted:false});expect(bridge.call).toHaveBeenCalledWith("assessment_get",{item_key:"course:course_actual:artifact:lesson_actual"});expect(bridge.call).not.toHaveBeenCalledWith("learning_review",expect.anything());
+ });const user=userEvent.setup();render(<Harness initial="11"/>);await waitFor(()=>expect(screen.getByRole("option",{name:"交付 · 目的 delivery_assessed"})).toBeInTheDocument());await user.selectOptions(screen.getByLabelText("父记录"),"delivery_assessed");await user.click(screen.getByRole("button",{name:"核对父课程并读取练习入口"}));await user.click(screen.getByRole("button",{name:"读取绑定的真实学习问题"}));await screen.findByText(/已读取真实学习问题身份/);await user.click(screen.getByRole("button",{name:"打开练习队列"}));expect(screen.getByText("真实练习入口 course:course_actual:artifact:lesson_actual")).toBeInTheDocument();await fill(user,"有真实问题的复述");await save(user);expect(creates[0]).toMatchObject({parent_id:"delivery_assessed",course_id:"course_actual",knowledge_id:"knowledge_actual_v1",assessment_id:"assessment_actual",assisted:false});expect(bridge.call).toHaveBeenCalledWith("assessment_get",{item_key:"course:course_actual:artifact:lesson_actual"});expect(bridge.call).not.toHaveBeenCalledWith("learning_review",expect.anything());
 });
 it("cannot attach an assessment whose immutable knowledge differs",async()=>{records=[{...record("delivery_assessed","delivery","proposal_actual"),course_id:"course_actual"}];const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:Json)=>op==="course_get"?Promise.resolve({stale:false,manifest:{manifest_id:"course_actual",artifacts:[{artifact_id:"lesson_actual",artifact_type:"lesson",renderer:"native-lesson"}]},bindings:[{knowledge_id:"knowledge_actual_v1",knowledge_version:"knowledge_actual_v1"}]}):op==="assessment_get"?Promise.resolve({assessment_id:"wrong_assessment",knowledge_id:"other",knowledge_version:"other"}):original(op,p));const user=userEvent.setup();render(<Harness initial="11"/>);await waitFor(()=>expect(screen.getByRole("option",{name:"交付 · 目的 delivery_assessed"})).toBeInTheDocument());await user.selectOptions(screen.getByLabelText("父记录"),"delivery_assessed");await user.click(screen.getByRole("button",{name:"核对父课程并读取练习入口"}));await user.click(screen.getByRole("button",{name:"读取绑定的真实学习问题"}));await screen.findByText(/操作未确认完成/);expect(screen.queryByText(/wrong_assessment/)).not.toBeInTheDocument();});
 it("late source response cannot replace state after an external semantic page change",async()=>{let resolve:(value:unknown)=>void=()=>{};const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:Json)=>op==="search"?new Promise(done=>{resolve=done;}):original(op,p));const user=userEvent.setup();const host=render(<CanonicalTeachingSpace pageId="08"/>);await user.click(screen.getByRole("button",{name:"搜索来源知识"}));host.rerender(<CanonicalTeachingSpace pageId="09"/>);resolve({items:[{knowledge_id:"late_id",head:"过期来源响应"}]});await waitFor(()=>expect(screen.getByRole("button",{name:"搜索来源知识"})).toBeEnabled());expect(screen.queryByRole("button",{name:"过期来源响应"})).not.toBeInTheDocument();});
@@ -160,16 +228,36 @@ it("preparation lost create ack retries stable request and original snapshot wit
  const original=bridge.call.getMockImplementation()!;let first=true;const attempts:Json[]=[];const persisted=new Map<string,Json>();
  bridge.call.mockImplementation(async(op:string,p:Json)=>{if(op==="document_create"){attempts.push(p.body);const key=p.body.create_request_id;if(!persisted.has(key)){const doc=await preparationDocument(p.body);persisted.set(key,doc);preparations.set(doc.document_id,doc);}if(first){first=false;throw new Error("lost ack after commit");}return persisted.get(key);}return original(op,p);});
  const user=userEvent.setup();render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"内容"}),"保存原文");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/操作未确认完成/);
- await user.type(screen.getByRole("textbox",{name:"内容"})," 新编辑仍未保存");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);expect(attempts).toHaveLength(2);expect(attempts[0]).toEqual(attempts[1]);expect(persisted.size).toBe(1);expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("保存原文 新编辑仍未保存");
+ await user.type(screen.getByRole("textbox",{name:"内容"})," 新编辑仍未保存");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText("已核对文档第 1 版，当前改动未保存。");expect(screen.queryByText(/正文草稿已保存并核对/)).toBeNull();expect(attempts).toHaveLength(2);expect(attempts[0]).toEqual(attempts[1]);expect(persisted.size).toBe(1);expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("保存原文 新编辑仍未保存");
 });
 it("preparation lost readback reuses exact create identity",async()=>{
  const original=bridge.call.getMockImplementation()!;let first=true;const attempts:Json[]=[];bridge.call.mockImplementation(async(op:string,p:Json)=>{if(op==="document_create")attempts.push(p.body);if(op==="document_get"&&first){first=false;throw new Error("readback lost");}return original(op,p);});const user=userEvent.setup();render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"内容"}),"保留正文");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/操作未确认完成/);await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);expect(attempts[0]).toEqual(attempts[1]);
+});
+it("keeps an unconfirmed withdrawal and its diagnostic inside the active dialog",async()=>{
+ const original=bridge.call.getMockImplementation()!;
+ records=[record("req_lost")];let sent=false;
+ bridge.call.mockImplementation(async(op:string,p:Json)=>{
+  if(op==="teaching_withdraw")sent=true;
+  if(sent&&op==="teaching_get")throw new Error("withdraw readback failed");
+  return original(op,p);
+ });
+ const user=userEvent.setup();render(<Harness/>);
+ await user.click(await screen.findByRole("button",{name:"需求 · 目的 req_lost"}));
+ await user.click(screen.getByRole("button",{name:"审阅撤回记录"}));
+ const dialog=within(await screen.findByRole("alertdialog",{name:"确认撤回教学记录"}));
+ await user.type(dialog.getByLabelText("撤回原因"),"需再核对");
+ await user.click(dialog.getByRole("button",{name:"确认撤回"}));
+ expect(await dialog.findByRole("alert")).toHaveTextContent(/操作未确认完成/);
+ expect(dialog.getByLabelText("撤回原因")).toHaveValue("需再核对");
+ expect(dialog.getByRole("button",{name:"查看诊断：教学操作失败"})).toBeEnabled();
+ expect(screen.queryByText(/撤回已读回/)).not.toBeInTheDocument();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="teaching_withdraw")).toHaveLength(1);
 });
 it("withdrawal dialog traps Tab and Escape restores trigger without mutation",async()=>{
  records=[record("withdraw-me")];const user=userEvent.setup();render(<Harness/>);await user.click(await screen.findByRole("button",{name:"需求 · 目的 withdraw-me"}));const trigger=screen.getByRole("button",{name:"审阅撤回记录"});await user.click(trigger);const dialog=await screen.findByRole("alertdialog",{name:"确认撤回教学记录"});expect(dialog).toContainElement(document.activeElement as HTMLElement);await user.click(within(dialog).getByRole("button",{name:"取消撤回"}));await waitFor(()=>expect(trigger).toHaveFocus());await user.click(trigger);const cancel=screen.getByRole("button",{name:"取消撤回"});cancel.focus();await user.tab();expect(screen.getByRole("textbox",{name:"撤回原因"})).toHaveFocus();await user.keyboard("{Escape}");await waitFor(()=>expect(trigger).toHaveFocus());expect(bridge.call).not.toHaveBeenCalledWith("teaching_withdraw",expect.anything());
 });
 it("exchange dialog Escape and cancel return to preview trigger without import",async()=>{
- const user=userEvent.setup();render(<Harness initial="16"/>);const b={schema:"archeaxis.teaching-exchange/v2",records:[record("external")],package_sha256:"e".repeat(64)};const f=new File([JSON.stringify(b)],"manual.json",{type:"application/json"});Object.defineProperty(f,"text",{value:async()=>JSON.stringify(b)});await user.upload(screen.getByLabelText("选择人工交换 JSON"),f);const trigger=screen.getByRole("button",{name:"检查交换文件"});await user.click(trigger);const d=await screen.findByRole("alertdialog",{name:"确认人工交换导入"});expect(d).toContainElement(document.activeElement as HTMLElement);screen.getByRole("button",{name:"取消导入"}).focus();await user.tab();expect(screen.getByRole("button",{name:"状态与诊断：交换文件核对详细信息"})).toHaveFocus();await user.tab();expect(screen.getByRole("button",{name:"确认人工导入"})).toHaveFocus();await user.keyboard("{Escape}");await waitFor(()=>expect(trigger).toHaveFocus());await user.click(trigger);await user.click(await screen.findByRole("button",{name:"取消导入"}));await waitFor(()=>expect(trigger).toHaveFocus());expect(bridge.call).not.toHaveBeenCalledWith("teaching_import",expect.anything());
+ const user=userEvent.setup();render(<Harness initial="16"/>);const b={schema:"archeaxis.teaching-exchange/v2",records:[record("external")],package_sha256:"e".repeat(64)};const f=new File([JSON.stringify(b)],"manual.json",{type:"application/json"});Object.defineProperty(f,"text",{value:async()=>JSON.stringify(b)});await user.upload(screen.getByLabelText("选择人工交换 JSON"),f);const trigger=screen.getByRole("button",{name:"检查交换文件"});await user.click(trigger);const d=await screen.findByRole("alertdialog",{name:"确认人工交换导入"});expect(d).toContainElement(document.activeElement as HTMLElement);screen.getByRole("button",{name:"取消导入"}).focus();await user.tab();expect(screen.getByRole("button",{name:"查看诊断：交换文件核对详细信息"})).toHaveFocus();await user.tab();expect(screen.getByRole("button",{name:"确认人工导入"})).toHaveFocus();await user.keyboard("{Escape}");await waitFor(()=>expect(trigger).toHaveFocus());await user.click(trigger);await user.click(await screen.findByRole("button",{name:"取消导入"}));await waitFor(()=>expect(trigger).toHaveFocus());expect(bridge.call).not.toHaveBeenCalledWith("teaching_import",expect.anything());
 });
 it.each(["{bad JSON",JSON.stringify({schema:"future.exchange/v99",extra:{unknown:"完整😀"}})])("downloads exact original rejected File without canonical import: %s",async(raw)=>{
  const make=vi.fn(()=>"blob:raw-file"),revoke=vi.fn(),click=vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>{});Object.defineProperty(URL,"createObjectURL",{configurable:true,value:make});Object.defineProperty(URL,"revokeObjectURL",{configurable:true,value:revoke});const user=userEvent.setup();render(<Harness initial="16"/>);const f=new File([raw],"unknown-original.json",{type:"application/json"});Object.defineProperty(f,"text",{value:async()=>raw});await user.upload(screen.getByLabelText("选择人工交换 JSON"),f);await screen.findByText("交换JSON读取失败；未导入。");await user.click(screen.getByRole("button",{name:"下载所选原始交换文件"}));expect(make).toHaveBeenCalledWith(f);expect(click).toHaveBeenCalledTimes(1);expect(revoke).toHaveBeenCalledWith("blob:raw-file");expect(bridge.call.mock.calls.some(([op])=>["teaching_import","teaching_import_preview","document_create","source_import"].includes(op))).toBe(false);click.mockRestore();

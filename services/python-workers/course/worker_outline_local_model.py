@@ -184,6 +184,10 @@ def _answer(payload: dict, protocol: str):
         if not (content or "").strip():
             reason = "REASONING_ONLY" if (reasoning or "").strip() else "EMPTY_CONTENT"
             return None, reason, observed
+        # The donor can repair JSON. An explicitly interrupted answer must not
+        # become a complete candidate just because its text is repairable.
+        if finish in ("length", "content_filter", "tool_calls", "function_call", "error"):
+            return None, "MODEL_NONSTOP", observed
         return {"content": content, "finish_reason": finish or None, "observed": observed}, None, None
     text = payload.get("response")
     if not isinstance(text, str):
@@ -195,6 +199,8 @@ def _answer(payload: dict, protocol: str):
     observed = observed.strip() if isinstance(observed, str) and observed.strip() else None
     if not text.strip():
         return None, "EMPTY_CONTENT", observed
+    if finish == "length":
+        return None, "MODEL_NONSTOP", observed
     return {"content": text, "finish_reason": finish or None, "observed": observed}, None, None
 
 
@@ -267,6 +273,13 @@ def process(request) -> dict:
     try:
         with response:
             payload = machine.read_model_json(response)
+    except TimeoutError:
+        # The local lane answered, then timed out while sending its body.
+        return _receipt("MODEL_TIMEOUT", "MODEL_BODY_TIMEOUT",
+                        model=model, requested_model=model, network_performed=True,
+                        endpoint=endpoint["base"], protocol=endpoint["protocol"],
+                        max_tokens=max_tokens, timeout_s=timeout_s,
+                        elapsed_ms=int((time.monotonic() - started) * 1000))
     except (ValueError, TypeError, UnicodeError, OSError) as error:
         return _receipt("INVALID_MODEL_OUTPUT", "MODEL_RESPONSE_INVALID",
                         model=model, requested_model=model,
@@ -282,9 +295,20 @@ def process(request) -> dict:
                         elapsed_ms=int(elapsed * 1000))
     answer, reason, observed = _answer(payload, endpoint["protocol"])
     if answer is None:
+        # Preserve bounded measurements even for reasoning-only output. Never
+        # forward provider text or assume an empty answer means token exhaustion.
+        choices = payload.get("choices")
+        first = (choices[0] if isinstance(choices, list) and choices
+                 and isinstance(choices[0], dict) else {})
+        finish = (first.get("finish_reason") if endpoint["protocol"] == "openai"
+                  else payload.get("done_reason"))
+        safe = machine.failure_diagnostics({"finish_reason": finish, "observed_model": observed})
+        usage = machine.reported_usage(payload, endpoint["protocol"])
         return _receipt("NO_FINAL_ANSWER" if reason in ("EMPTY_CONTENT", "REASONING_ONLY")
                         else "INVALID_MODEL_OUTPUT", reason,
-                        model=model, requested_model=model, observed_model=observed,
+                        model=model, requested_model=model, observed_model=safe.get("observed_model"),
+                        finish_reason=safe.get("finish_reason"), network_performed=True,
+                        usage=usage, usage_status="REPORTED" if usage is not None else "UNKNOWN",
                         endpoint=endpoint["base"], protocol=endpoint["protocol"],
                         max_tokens=max_tokens, timeout_s=timeout_s,
                         elapsed_ms=int(elapsed * 1000))

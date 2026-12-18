@@ -66,7 +66,7 @@ export function H5pObservationImport({ onSaved }: { onSaved: (row: RecordView) =
       const page = await coreCommand<{ items: Knowledge[] }>("search", { q, active_only: true });
       if (alive.current) {
         setResults(page.items);
-        if (!page.items.length) setMessage("没有匹配的知识。请选择已有参数来源锚点的知识。");
+        if (!page.items.length) setMessage("未找到匹配记录，请选择已关联参数来源的知识。");
       }
     });
   }
@@ -94,7 +94,7 @@ export function H5pObservationImport({ onSaved }: { onSaved: (row: RecordView) =
 
   return <details>
     <summary>导入 H5P 外部捕获</summary>
-    <p>选择带固定参数锚点的知识、原课件和捕获 JSON。确认后，原始捕获字节保存在当前工作区。</p>
+    <p>请选择已关联参数来源的知识，确认导入后会在当前工作区保留原始捕获文件。</p>
     <form onSubmit={event => { event.preventDefault(); void search(); }}>
       <label>查找 H5P 参数对应知识<input value={query} disabled={busy}
         onChange={event => { setQuery(event.currentTarget.value); clearPreview(); }} /></label>

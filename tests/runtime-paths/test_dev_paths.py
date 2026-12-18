@@ -7,13 +7,37 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest.mock import Mock, patch
 
 LAUNCHER = Path(__file__).resolve().parents[2] / 'scripts/runtime/dev.py'
 SPEC = importlib.util.spec_from_file_location('dev_paths', LAUNCHER)
 dev = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(dev)
+
+
+def test_cross_drive_pytest_does_not_need_an_invalid_tauri_overlay(tmp_path):
+    import pytest
+
+    # The common Git directory owns the artifacts, while the checkout can be on C:.
+    run = tmp_path / 'run'
+    paths = {name: run / name for name in ('tmp', 'logs', 'artifacts', 'cache', 'build')}
+    paths.update(run=run, root=PureWindowsPath('C:/worktree'),
+                 frontend_dist=PureWindowsPath('D:/runs/test/frontend-dist'),
+                 tauri_config=run / 'tmp/tauri-build.json')
+    values = {'ARCHEAXIS_SOURCE_COMMIT': 'a'*40, 'ARCHEAXIS_SOURCE_PATCH_SHA256': 'b'*64,
+              'ARCHEAXIS_TAURI_CONFIG': str(paths['tauri_config'])}
+    with patch.object(dev, 'environment', return_value=values), \
+            patch.object(dev, 'tauri_overlay', side_effect=ValueError('different volumes')) as overlay:
+        # A real build still requires the original relative-path contract.
+        with pytest.raises(ValueError, match='different volumes'):
+            dev.prepare(paths)
+        assert not run.exists()
+        env = dev.prepare(paths, pytest_only=True)
+        overlay.assert_called_once()
+    assert 'ARCHEAXIS_TAURI_CONFIG' not in env
+    assert not paths['tauri_config'].exists()
+    assert (run / 'run-metadata.json').is_file()
 
 
 class DevelopmentPaths(unittest.TestCase):

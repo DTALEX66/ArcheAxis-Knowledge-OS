@@ -54,8 +54,10 @@ describe("BoundedJobPanel isolated finite-port behavior", () => {
     expect(diagnostics.result.current).toHaveLength(0);
     expect(state.request_id).toBe(request);
     expect(screen.getByRole("button", { name: "执行已保存任务" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "状态与诊断：任务状态读取错误详细信息" }));
-    expect(diagnostics.result.current[0]).toMatchObject({ payload: { name: "Error", message: raw } });
+    fireEvent.click(screen.getByRole("button", { name: "查看诊断：任务状态读取错误详细信息" }));
+    expect(diagnostics.result.current).toHaveLength(1);
+    expect(diagnostics.result.current[0].label).toBe("任务状态读取错误详细信息");
+    expect(JSON.stringify(diagnostics.result.current[0].payload)).not.toContain("/workspace/private-input");
     expect(diagnostics.result.current[0].automatic).not.toBe(true);
     expect(command.mock.calls.filter(([op]) => op === "job_execute")).toHaveLength(1);
   });
@@ -67,10 +69,13 @@ describe("BoundedJobPanel isolated finite-port behavior", () => {
     state=row("failed",request,{error,attempts:[{attempt:1,request_id:request,continuation:{new_attempt_eligible_state:false}}]});
     fireEvent.click(screen.getByRole("button",{name:"刷新实际状态"}));
     expect(await screen.findByRole("region",{name:"语音转写组件恢复指引"})).toHaveTextContent("缺少语音转写模型");
-    expect(screen.getByRole("button",{name:"新请求重试（不等于检查点恢复）"})).toBeDisabled();
-    fireEvent.click(screen.getByRole("button",{name:"查看语音组件诊断：语音转写模型缺失诊断"}));
+    expect(screen.getByRole("button",{name:"重新处理"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("button",{name:"查看诊断：语音转写模型缺失诊断"}));
     const details=screen.getByLabelText("诊断控制台").querySelector("details[open] pre")!;
-    expect(JSON.parse(details.textContent!).error).toBe(error);
+    const displayed = JSON.parse(details.textContent!).error;
+    expect(JSON.parse(displayed)).toMatchObject({job_id:"j1",request_id:request,attempt:1});
+    expect(displayed).not.toContain("C:/");
+    expect(displayed).toContain("[本地路径]");
     expect(command.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);
     expect(screen.getByRole("button",{name:"刷新实际状态"})).toBeEnabled();
   });
@@ -80,11 +85,11 @@ describe("BoundedJobPanel isolated finite-port behavior", () => {
     const priorRequest = state.request_id;
     state = row("failed", priorRequest, { attempts: [{ attempt: 1, request_id: priorRequest, budget: { deadline_ms: 60000 }, steps: { terminal_write: "RECORDED" }, checkpoint: { status: "NOT_OBSERVED" }, continuation: { new_attempt_eligible_state: false, resume_status: "NOT_SUPPORTED" } }] });
     fireEvent.click(screen.getByText("刷新实际状态")); await screen.findByText(/^当前状态：失败。/);
-    expect(screen.getByText("新请求重试（不等于检查点恢复）")).toBeDisabled();
+    expect(screen.getByText("重新处理")).toBeDisabled();
     state = row("failed", priorRequest, { attempts: [{ attempt: 1, request_id: priorRequest, budget: { deadline_ms: 60000 }, steps: { terminal_write: "RECORDED" }, checkpoint: { status: "NOT_OBSERVED" }, continuation: { new_attempt_eligible_state: true, resume_status: "NOT_SUPPORTED" } }] });
     fireEvent.click(screen.getByText("刷新实际状态"));
-    await waitFor(() => expect(screen.getByText("新请求重试（不等于检查点恢复）")).toBeEnabled());
-    fireEvent.click(screen.getByText("新请求重试（不等于检查点恢复）"));
+    await waitFor(() => expect(screen.getByText("重新处理")).toBeEnabled());
+    fireEvent.click(screen.getByText("重新处理"));
     await waitFor(() => expect(command.mock.calls.filter(([op]) => op === "job_execute")).toHaveLength(2));
     const calls=command.mock.calls.filter(([op]) => op === "job_execute");
     expect(calls[1][1].request_id).not.toBe(calls[0][1].request_id);
@@ -191,8 +196,11 @@ describe("BoundedJobPanel isolated finite-port behavior", () => {
     await waitFor(() => expect(screen.getByText("执行已保存任务")).toBeEnabled());
     fireEvent.click(screen.getByText("执行已保存任务"));
     await screen.findByText(/^当前状态：正在处理。/);
+    expect(screen.getByText(/有待确认的任务请求/)).toBeVisible();
     state = row("succeeded", state.request_id);
     await screen.findByText(/^当前状态：已完成。/);
+    expect(screen.queryByText(/有待确认的任务请求/)).toBeNull();
+    expect(screen.getByRole("button",{name:"查看诊断：历史处理请求"})).toBeEnabled();
     expect(command.mock.calls.filter(([op]) => op === "job_execution_status").length).toBeGreaterThanOrEqual(2);
   });
   it("cancellation of reopened running job pins request even without a local execution attempt", async () => {
@@ -215,7 +223,7 @@ describe("BoundedJobPanel isolated finite-port behavior", () => {
 });
 
 function jobStatusDetails() {
-  fireEvent.click(screen.getByRole("button", { name: "状态与诊断：任务状态与保存进度详细信息" }));
+  fireEvent.click(screen.getByRole("button", { name: "查看诊断：任务状态与保存进度详细信息" }));
   const payloads = screen.getByLabelText("诊断控制台").querySelectorAll("details[open] pre");
   expect(payloads).toHaveLength(1);
   return payloads[0];

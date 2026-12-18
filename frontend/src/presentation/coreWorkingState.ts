@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
-import type { UiWorkingStateTeachingDraft, UiWorkingStateLearningDraft, UiWorkingStatePendingJob, UiWorkingStatePendingReview, UiWorkingStatePendingMachine, UiWorkingStatePendingOpenMaic } from "../api/generated/ui-working-state-contract";
+import type { UiWorkingStateTeachingDraft, UiWorkingStateLearningDraft, UiWorkingStatePendingJob, UiWorkingStatePendingReview, UiWorkingStatePendingMachine, UiWorkingStatePendingOpenMaic, UiWorkingStateOpenMaicPromptDraft } from "../api/generated/ui-working-state-contract";
 import { assertUiWorkingState } from "../api/generated/ui-working-state-contract";
 
 export type WorkingEditor = JSONContent & {type:"doc";content:JSONContent[]};
@@ -9,6 +9,7 @@ export type PendingJob = UiWorkingStatePendingJob;
 export type PendingReview = UiWorkingStatePendingReview;
 export type PendingMachine = UiWorkingStatePendingMachine;
 export type PendingOpenMaic = UiWorkingStatePendingOpenMaic;
+export type LessonPromptDraft = UiWorkingStateOpenMaicPromptDraft;
 export type LearningDraft = UiWorkingStateLearningDraft;
 export type TeachingDraft = UiWorkingStateTeachingDraft;
 
@@ -27,8 +28,8 @@ function applyPreparationFinish(state:WorkingState,finish:PreparationFinish):voi
   if(finish.remove&&equal(entry,finish.original)){delete state.teaching_drafts![finish.key];if(!Object.keys(state.teaching_drafts!).length)delete state.teaching_drafts;return;}
   entry.preparation=structuredClone(finish.preparation);entry.saved_preparation=finish.saved;delete entry.preparation_attempt;
 }
-export type WorkingState = {drafts:Record<string,WorkingDraft>;teaching_drafts?:Record<string,TeachingDraft>;learning_drafts?:Record<string,LearningDraft>;opened_documents:string[];active_document:string|null;page_id:string|null;pending_original?:PendingOriginal|null;pending_jobs?:Record<string,PendingJob>;pending_reviews?:Record<string,PendingReview>;pending_machine?:Record<string,UiWorkingStatePendingMachine>;pending_openmaic?:PendingOpenMaic};
-export type WorkingRead = {schema:"archeaxis.ui-working-state/v1";workspace_id:string;restore_epoch:string;state_revision:number;state:WorkingState;draft_digests:Record<string,string>;pending_document_id:string|null;recovery_candidates:WorkingState|null;recovery_requires_confirmation:boolean};
+export type WorkingState = {drafts:Record<string,WorkingDraft>;teaching_drafts?:Record<string,TeachingDraft>;learning_drafts?:Record<string,LearningDraft>;opened_documents:string[];active_document:string|null;page_id:string|null;pending_original?:PendingOriginal|null;pending_jobs?:Record<string,PendingJob>;pending_reviews?:Record<string,PendingReview>;pending_machine?:Record<string,UiWorkingStatePendingMachine>;pending_openmaic?:PendingOpenMaic;openmaic_prompt_draft?:LessonPromptDraft};
+export type WorkingRead = {schema:"archeaxis.ui-working-state/v1";workspace_id:string;restore_epoch:string;state_revision:number;state:WorkingState;draft_digests:Record<string,string>;pending_document_id:string|null;recovery_candidates:WorkingState|null;recovery_requires_confirmation:boolean;openmaic_prompt_unavailable?:true};
 type Basis = Pick<WorkingRead,"workspace_id"|"restore_epoch"|"state_revision">;
 export type WorkingTransport = {
   read:()=>Promise<WorkingRead>;
@@ -56,6 +57,7 @@ export class CoreWorkingStateSession {
   private view:WorkingView={state:empty(),server:null,status:"loading",error:null};
   private listeners=new Set<()=>void>();
   private serial=0;
+  private pendingRecovery: {base:WorkingRead; expected:WorkingState; serial:number} | null = null;
   private inFlight:Promise<WorkingRead>|null=null;
   private readFlight:Promise<WorkingRead>|null=null;
   private clearFlight:Promise<boolean>|null=null;
@@ -77,6 +79,16 @@ export class CoreWorkingStateSession {
   private async readOnce():Promise<WorkingRead> {
     try {
       const read=assertUiWorkingState<WorkingRead>("Read",await this.transport.read());
+      if (this.pendingRecovery) {
+        if (equal(read, this.pendingRecovery.base)) {
+          // The decision did not commit. Require another explicit choice.
+          this.pendingRecovery = null;
+          this.publish({server:read,status:"recovery",error:null});
+        } else {
+          this.acceptRecovery(read);
+        }
+        return read;
+      }
       if(this.view.server&&!sameWorkspace(this.view.server,read)) {
         this.publish({server:read,status:read.recovery_requires_confirmation?"recovery":"blocked",error:"工作区或恢复身份已变化；本地草稿保留，请明确核对。"});
         return read;
@@ -110,7 +122,17 @@ export class CoreWorkingStateSession {
           this.unknown=null;this.publish({server:read,status:equal(read.state,this.view.state)?"ready":"unsaved",error:null});return read;
         }
         if(read.state_revision===pending.base.state_revision&&equal(read.state,pending.base.state)) {
-          this.unknown=null;this.publish({server:read,status:"unsaved",error:null});return read;
+          // A rejected explicit prompt save must not ride along with a later automatic scene save.
+          // Reconcile only its field, preserving concurrent edits in the rest of the workspace.
+          const state = structuredClone(this.view.state);
+          if (!equal(pending.state.openmaic_prompt_draft, read.state.openmaic_prompt_draft)
+              && equal(state.openmaic_prompt_draft, pending.state.openmaic_prompt_draft)) {
+            if (read.state.openmaic_prompt_draft) state.openmaic_prompt_draft = structuredClone(read.state.openmaic_prompt_draft);
+            else delete state.openmaic_prompt_draft;
+          }
+          this.unknown = null;
+          this.publish({state,server:read,status:equal(read.state,state) ? "ready" : "unsaved",error:null});
+          return read;
         }
         return this.fail(new Error("工作状态存在其他修订；本地草稿与冻结请求保留，请比较后明确恢复。"));
       }
@@ -245,6 +267,28 @@ export class CoreWorkingStateSession {
     const read=await this.flush();
     if(!equal(read.state.pending_machine?.[entry.journal_id],entry))throw new Error("机器请求落盘未确认；尚未发送。");
   }
+  /** Save a single explicit draft. It carries no grant or applied/generation state. */
+  async saveLessonPrompt(draft: LessonPromptDraft, previous: LessonPromptDraft | undefined): Promise<void> {
+    assertUiWorkingState("OpenMaicPromptDraft", draft);
+    const base = this.view.server;
+    if (this.readFlight) await this.readFlight;
+    if (this.inFlight) await this.inFlight;
+    const { server, state, status } = this.view;
+    if (!base || !server || !sameWorkspace(base, server) || !["ready", "unsaved"].includes(status)
+      || server.openmaic_prompt_unavailable || state.pending_openmaic
+      || !equal(state.openmaic_prompt_draft, previous) || !equal(server.state.openmaic_prompt_draft, previous)) {
+      throw new Error("工作进度已变化，请先核对已存草稿。");
+    }
+    const next = { ...state, openmaic_prompt_draft: draft };
+    if (new TextEncoder().encode(JSON.stringify(next)).length > 1_048_576) {
+      throw new Error("工作草稿总量超过 1 MiB，请先处理其他草稿。");
+    }
+    this.change(value => { value.openmaic_prompt_draft = structuredClone(draft); });
+    const saved = await this.flush();
+    if (!sameWorkspace(server, saved) || !equal(saved.state.openmaic_prompt_draft, draft)
+      || !equal(this.view.state.openmaic_prompt_draft, draft)) throw new Error("草稿尚未确认保存。");
+  }
+
   async replaceOpenMaic(previous:PendingOpenMaic|undefined, next:PendingOpenMaic|undefined):Promise<void> {
     if(next)assertUiWorkingState("PendingOpenMaic",next);
     const scope=this.view.server;
@@ -263,7 +307,7 @@ export class CoreWorkingStateSession {
     if(this.readFlight)await this.readFlight;
     if(this.inFlight){await this.inFlight;return this.flush();}
     const server=this.view.server;
-    if(!server||this.unknown||this.view.status==="blocked"||this.view.status==="recovery"||server.recovery_requires_confirmation)throw new Error("请先读取或明确恢复工作状态；本地输入保留。");
+    if(!server||this.unknown||this.pendingRecovery||this.view.status==="blocked"||this.view.status==="recovery"||server.recovery_requires_confirmation)throw new Error("请先读取或明确恢复工作状态；本地输入保留。");
     if(equal(server.state,this.view.state)) {
       if(this.view.status!=="ready"||this.view.error!==null)this.publish({status:"ready",error:null});
       return server;
@@ -404,22 +448,39 @@ export class CoreWorkingStateSession {
     }
     finally{this.inFlight=null;}
   }
+  /** A lost recovery reply must never turn the empty preview into a new draft write. */
+  private acceptRecovery(read: WorkingRead): void {
+    const pending = this.pendingRecovery;
+    if (!pending || !sameWorkspace(pending.base, read) || read.recovery_requires_confirmation
+        || read.recovery_candidates !== null || read.state_revision !== pending.base.state_revision + 1
+        || this.serial !== pending.serial || !equal(read.state, pending.expected)) {
+      throw new Error("恢复确认期间本地输入或身份已变化；未自动应用。");
+    }
+    const local = this.view.state;
+    if (this.unknown || local.pending_original || local.pending_openmaic || "openmaic_prompt_draft" in local
+        || [local.drafts, local.teaching_drafts, local.learning_drafts, local.pending_jobs,
+            local.pending_reviews, local.pending_machine].some(items => Object.keys(items ?? {}).length > 0)) {
+      // Keep the comparison barrier on later reads, even when serial was zero at startup.
+      this.publish({server:read,status:"blocked",error:"Core恢复候选已处理；现场另有本地草稿，请比较保全后再继续，未自动覆盖。"});
+      return;
+    }
+    this.pendingRecovery = null;
+    this.serial=0;this.unknown=null;this.publish({state:structuredClone(read.state),server:read,status:"ready",error:null});
+  }
   /** Must be called by an explicit human action after presenting recovery_candidates. */
   async recover(action:"preserve"|"discard"):Promise<void> {
+    if (this.pendingRecovery) throw new Error("请先核对上次恢复结果。");
     const server=this.view.server;
     if(!server?.recovery_requires_confirmation||this.inFlight||this.readFlight||this.clearFlight)throw new Error("没有可确认的恢复候选，或请求仍在执行。");
     if(action==="discard"&&(server.recovery_candidates?.pending_openmaic||Object.keys(server.recovery_candidates?.pending_machine??{}).length||Object.keys(server.recovery_candidates?.pending_reviews??{}).length||Object.values(server.recovery_candidates?.teaching_drafts??{}).some(d=>d.pending_record||d.preparation_attempt)))throw new Error("恢复候选含未确认的机器、课件、复习或教学请求；请保留候选后核对回执，不能直接丢弃执行记录。");
-    const serial=this.serial;
     const expected=action==="preserve"?server.recovery_candidates:empty();
-    const run=this.transport.recover({...basis(server),action});this.inFlight=run;
+    if (!expected) throw new Error("缺少待恢复内容。");
+    this.pendingRecovery = {base:structuredClone(server),expected:structuredClone(expected),serial:this.serial};
     try {
+      const run=this.transport.recover({...basis(server),action});this.inFlight=run;
       const read=assertUiWorkingState<WorkingRead>("Read",await run);
-      if(!sameWorkspace(server,read)||read.recovery_requires_confirmation||read.state_revision!==server.state_revision+1||this.serial!==serial||!equal(read.state,expected))throw new Error("恢复确认期间本地输入或身份已变化；未自动应用。");
-      if(Object.keys(this.view.state.drafts).length||Object.keys(this.view.state.teaching_drafts??{}).length||Object.keys(this.view.state.learning_drafts??{}).length||this.view.state.pending_original||Object.keys(this.view.state.pending_jobs??{}).length||Object.keys(this.view.state.pending_reviews??{}).length||Object.keys(this.view.state.pending_machine??{}).length) {
-        this.unknown=null;this.publish({server:read,status:"blocked",error:"Core恢复候选已处理；现场另有本地草稿，请比较保全后再继续，未自动覆盖。"});return;
-      }
-      this.serial=0;this.unknown=null;this.publish({state:structuredClone(read.state),server:read,status:"ready",error:null});
-    } catch(error){if(expected)this.unknown={base:server,state:expected};this.fail(error);}
+      this.acceptRecovery(read);
+    } catch(error){this.fail(error);}
     finally{this.inFlight=null;}
   }
 }

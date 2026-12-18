@@ -1,3 +1,4 @@
+import { expectNoUnsavedDraftDialog, stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import {act,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {webcrypto} from "node:crypto";
@@ -21,7 +22,9 @@ afterEach(()=>{delete window.__TAURI__;vi.unstubAllGlobals();vi.restoreAllMocks(
 it("SIMULATED restore notice exposes separate machine and review candidates without dispatch",async()=>{
   read.recovery_requires_confirmation=true;read.recovery_candidates={...empty(),pending_machine:{machine:{journal_id:"machine",owner_knowledge_id:"k1",operation:"answer",origin_restore_epoch:"initial",body:{knowledge_id:"k1",question:"Synthetic retained request",max_tokens:2048,timeout_s:120,client_request_id:"machine"}}},pending_reviews:{event:{item_key:"item",client_event_id:"event",origin_restore_epoch:"initial",body:{item_key:"item",client_event_id:"event",answer:"Synthetic retained review",assessment_id:"assessment",knowledge_version:"v1",correct:true,rating:3}}}};
   render(<App/>);
-  await screen.findByText(/0 份独立草稿、0 个转换任务、1 个 AI 任务及 1 个复习任务/);
+  await screen.findByText(/1 个 AI 任务、1 个复习任务/);
+  expect(screen.queryByText(/0 份|0 个|工作进度已保存/)).toBeNull();
+  expect(screen.queryByText("预览待恢复草稿")).toBeNull();
   expect(screen.getByRole("button",{name:"保留恢复候选"})).toBeEnabled();
   expect(screen.getByRole("button",{name:"丢弃恢复候选"})).toBeDisabled();
   expect(bridge.call.mock.calls.every(([op])=>op!=="machine_answer"&&op!=="machine_retest"&&op!=="learning_review"&&op!=="ui_state_recover")).toBe(true);
@@ -32,18 +35,18 @@ it("SIMULATED App guards leaving when only a frozen review is pending",async()=>
   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));
   confirm.mockClear();
   fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
-  expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=03");
+  stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();expect(window.location.hash).toBe("#page=03");
 });
 it("SIMULATED App guards an unsubmitted learning draft even outside the learning page",async()=>{
   read.state.learning_drafts={assessment:{item_key:"item",assessment_id:"assessment",knowledge_version:"v1",answer:"retained learning answer",checked_correct:null,rating:null,answer_revealed:false}};
   const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);
   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));confirm.mockClear();
   fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
-  expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=03");
+  stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();expect(window.location.hash).toBe("#page=03");
 });
 it("SIMULATED restore notice lists learning drafts without applying or submitting them",async()=>{
   read.recovery_requires_confirmation=true;read.recovery_candidates={...empty(),learning_drafts:{assessment:{item_key:"retained-item",assessment_id:"assessment",knowledge_version:"v1",answer:"answer",checked_correct:null,rating:null,answer_revealed:false}}};
-  render(<App/>);await screen.findByText("另有 1 份未提交学习草稿，以及 0 份教学正文草稿。");fireEvent.click(screen.getByText("预览待恢复草稿"));expect(screen.getByText("学习草稿 1：answer")).toBeVisible();expect(screen.queryByText("retained-item · v1")).not.toBeInTheDocument();
+  render(<App/>);await screen.findByText("待恢复内容包括 1 份学习草稿。");fireEvent.click(screen.getByText("预览待恢复草稿"));expect(screen.getByText("学习草稿 1：answer")).toBeVisible();expect(screen.queryByText("retained-item · v1")).not.toBeInTheDocument();
   expect(bridge.call.mock.calls.some(([op])=>op==="learning_review"||op==="ui_state_recover")).toBe(false);
 });
 it("SIMULATED mounted App retains a dirty AI journey across receipt panels and still guards leaving",async()=>{
@@ -56,18 +59,18 @@ it("SIMULATED mounted App retains a dirty AI journey across receipt panels and s
   confirm.mockClear();
   fireEvent.click(screen.getByRole("button",{name:"SIMULATED read journey receipt"}));
   await waitFor(()=>expect(window.location.hash).toBe("#page=22"));
-  expect(confirm).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button",{name:"返回同一纠正与复测旅程"}));
+  expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"返回纠正与复测"}));
   await waitFor(()=>expect(window.location.hash).toBe("#page=14"));
   expect(screen.getByLabelText("SIMULATED retained machine request")).toBe(request);
   expect(request).toHaveValue("uncertain-request-retained");
   act(()=>{window.history.replaceState(null,"","/#page=22");window.dispatchEvent(new HashChangeEvent("hashchange"));});
-  await screen.findByRole("button",{name:"返回同一纠正与复测旅程"});
-  expect(confirm).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button",{name:"返回同一纠正与复测旅程"}));
+  await screen.findByRole("button",{name:"返回纠正与复测"});
+  expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"返回纠正与复测"}));
   expect(request).toHaveValue("uncertain-request-retained");
   fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
-  expect(confirm).toHaveBeenCalledTimes(1);
+  stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();
   expect(window.location.hash).toBe("#page=14");
 });
 it("keeps the page still during a scene-only save but reports real draft saves", async () => {
@@ -83,10 +86,10 @@ it("keeps the page still during a scene-only save but reports real draft saves",
   expect(screen.queryByLabelText("工作草稿状态")).toBeNull();
   await act(async () => release(structuredClone(read)));
 });
-it("SIMULATED mounted App with real CoreWorkingStateSession navigates while only scene CAS ACK is pending",async()=>{const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));expect(read.state.drafts).toEqual({});expect(read.state.pending_original).toBeNull();fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expect(confirm).not.toHaveBeenCalled();await act(async()=>release(structuredClone(read)));});
-it.each(["draft","pending original","editor event"])("SIMULATED mounted App still protects actual %s during navigation",async(kind)=>{window.location.hash="#page=19";read.state.page_id="19";if(kind==="draft"){read.state.drafts["doc-exact"]={base_version:1,editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"保留"}]}]}};read.draft_digests["doc-exact"]="b".repeat(64);}if(kind==="pending original"){read.state.pending_original={create_request_id:"request-exact",title:"保留笔记",editor_json:{type:"doc",content:[]}};read.pending_document_id="doc_req_"+"b".repeat(64);}const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByRole("heading",{name:"设置、权限与恢复"});if(kind==="editor event")act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"actual-editor",dirty:true}})));confirm.mockClear();fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=19");});
+it("SIMULATED mounted App with real CoreWorkingStateSession navigates while only scene CAS ACK is pending",async()=>{const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(true));expect(read.state.drafts).toEqual({});expect(read.state.pending_original).toBeNull();fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();await act(async()=>release(structuredClone(read)));});
+it.each(["draft","pending original","editor event"])("SIMULATED mounted App still protects actual %s during navigation",async(kind)=>{window.location.hash="#page=19";read.state.page_id="19";if(kind==="draft"){read.state.drafts["doc-exact"]={base_version:1,editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"保留"}]}]}};read.draft_digests["doc-exact"]="b".repeat(64);}if(kind==="pending original"){read.state.pending_original={create_request_id:"request-exact",title:"保留笔记",editor_json:{type:"doc",content:[]}};read.pending_document_id="doc_req_"+"b".repeat(64);}const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByRole("heading",{name:"设置、权限与恢复"});if(kind==="editor event")act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"actual-editor",dirty:true}})));confirm.mockClear();fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();expect(window.location.hash).toBe("#page=19");});
 
-it("SIMULATED scene-only unknown ACK retains journal error without claiming a content draft",async()=>{const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op,p)=>{if(op==="ui_state_write")throw new Error("SIMULATED scene ACK lost");return original(op,p);});const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByText("本地数据暂时不可用，请稍后重试或打开运行诊断。");fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expect(confirm).not.toHaveBeenCalled();expect(screen.getByText("本地数据暂时不可用，请稍后重试或打开运行诊断。")).toBeInTheDocument();});
+it("SIMULATED scene-only unknown ACK retains journal error without claiming a content draft",async()=>{const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op,p)=>{if(op==="ui_state_write")throw new Error("SIMULATED scene ACK lost");return original(op,p);});const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);render(<App/>);await screen.findByText("本地数据暂时不可用，请稍后重试。");fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));await waitFor(()=>expect(window.location.hash).toBe("#page=02"));expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();expect(screen.getByText("本地数据暂时不可用，请稍后重试。")).toBeInTheDocument();});
 
 it.each([false,true])("SIMULATED hydrated same-page click normalizes an empty URL with retained draft=%s",async(withDraft)=>{
   window.history.replaceState(null,"","/");
@@ -105,7 +108,7 @@ it.each([false,true])("SIMULATED hydrated same-page click normalizes an empty UR
   fireEvent.click(allPages);
   fireEvent.click(allPages.parentElement!.querySelector<HTMLButtonElement>('[data-page-id="19"]')!);
   expect(window.location.hash).toBe("#page=19");
-  expect(confirm).not.toHaveBeenCalled();
+  expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();
   expect(read.state.drafts).toEqual(retained);
   expect(bridge.call.mock.calls.filter(([op])=>op==="ui_state_write")).toHaveLength(writes);
 });
@@ -113,6 +116,36 @@ it.each([false,true])("SIMULATED hydrated same-page click normalizes an empty UR
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.
 vi.mock("../components/FirstUseGuide", async importOriginal => ({ ...await importOriginal<object>(), FirstUseGuide: () => null, requestFirstUseGuide: vi.fn() }));
 
+it("SIMULATED a prompt-only restore identifies both inert texts and does not dispatch",async () => {
+  const original = "  保留两行\n<未执行>  ";
+  const candidate = "<button>只做预览</button>";
+  read.recovery_requires_confirmation = true;
+  read.recovery_candidates = {...empty(),page_id:"07",openmaic_prompt_draft:{
+    original,candidate,mode:"lesson",material:{document_id:"doc-a",version:1,content_sha256:"a".repeat(64)},
+  }};
+  render(<App/>);
+  expect(await screen.findByText(/1 份课件提示词草稿/)).toBeVisible();
+  expect(screen.queryByText(/要恢复上次的浏览位置吗/)).toBeNull();
+  fireEvent.click(screen.getByText("预览待恢复草稿"));
+  const preview = within(screen.getByRole("region",{name:"待恢复草稿预览"}));
+  expect(preview.getByText(/资料 v1/)).toBeVisible();
+  expect(preview.getByText(/保留两行/).textContent).toBe(original);
+  expect(preview.getByText(/只做预览/).textContent).toBe(candidate);
+  expect(preview.queryByRole("button")).toBeNull();
+  expect(screen.getByRole("button",{name:"保留恢复候选"})).toBeEnabled();
+  expect(screen.getByRole("button",{name:"丢弃恢复候选"})).toBeEnabled();
+  expect(bridge.call.mock.calls.some(([op]) => op==="ui_state_write" || op==="ui_state_recover"
+    || String(op).includes("generate") || op==="document_create")).toBe(false);
+});
+it("SIMULATED a quarantined prompt is reported as retained with no preview",async () => {
+  read.recovery_requires_confirmation = true;
+  read.recovery_candidates = {...empty(),page_id:"07"};
+  read.openmaic_prompt_unavailable = true;
+  render(<App/>);
+  expect(await screen.findByText(/课件提示词暂不可读/)).toBeVisible();
+  expect(screen.queryByText(/要恢复上次的浏览位置吗|预览待恢复草稿/)).toBeNull();
+  expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_recover" || op==="ui_state_write")).toBe(false);
+});
 it("asks explicitly about a restored page without claiming that drafts exist", async () => {
   read.recovery_requires_confirmation = true;
   read.recovery_candidates = { ...empty(), page_id: "07" };
@@ -122,4 +155,24 @@ it("asks explicitly about a restored page without claiming that drafts exist", a
   expect(screen.getByRole("button", {name: "保留恢复候选"})).toBeEnabled();
   expect(screen.getByRole("button", {name: "丢弃恢复候选"})).toBeEnabled();
   expect(bridge.call.mock.calls.some(([op]) => op === "ui_state_recover")).toBe(false);
+});
+
+it("SIMULATED a lost preserve reply adopts the same page after readback with no recovery replay",async () => {
+  read.recovery_requires_confirmation = true;
+  read.recovery_candidates = {...empty(),page_id:"19"};
+  const prior = bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async (op,p) => {
+    if (op !== "ui_state_recover") return prior(op,p);
+    read = {...read,state:structuredClone(read.recovery_candidates!),state_revision:read.state_revision+1,
+      recovery_candidates:null,recovery_requires_confirmation:false};
+    throw new Error("SIMULATED lost recovery ACK");
+  });
+  render(<App/>);
+  fireEvent.click(await screen.findByRole("button",{name:"保留恢复候选"}));
+  fireEvent.click(await screen.findByRole("button",{name:"核对工作状态"}));
+  await screen.findByRole("heading",{name:"设置、权限与恢复"});
+  await waitFor(() => expect(window.location.hash).toBe("#page=19"));
+  expect(screen.queryByText("保留恢复候选")).toBeNull();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="ui_state_recover")).toHaveLength(1);
+  expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(false);
 });

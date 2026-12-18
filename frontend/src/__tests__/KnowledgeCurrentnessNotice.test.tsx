@@ -11,8 +11,8 @@ beforeEach(() => { bridge.call.mockReset(); });
 it("a current candidate remains unaccepted and the observation grants no evaluation or execution", async () => {
   bridge.call.mockResolvedValue({ ...current(), status: "candidate" });
   render(<KnowledgeCurrentnessNotice knowledgeId="knowledge-old"/>);
-  expect(await screen.findByText("当前知识候选：尚未接纳，不代表内容已核验。")).toBeInTheDocument();
-  expect(screen.getByText(/不授予 AI 使用权限或人类掌握/)).toBeInTheDocument();
+  expect(await screen.findByText("当前知识候选，尚未接纳。")).toBeInTheDocument();
+  expect(screen.getByText(/核对版本不会授权 AI 使用或判定掌握/)).toBeInTheDocument();
   expect(bridge.call.mock.calls).toEqual([["knowledge_qualification", { id: "knowledge-old" }]]);
 });
 
@@ -40,8 +40,8 @@ it("refreshes the same old identity after revision and only navigates to a succe
   render(<KnowledgeCurrentnessNotice knowledgeId="knowledge-old" onOpenReference={open}/>);
   await screen.findByText(/^当前知识版本/);
   fireEvent.click(screen.getByRole("button", { name: "重新核对当前性" }));
-  await screen.findByText("历史知识版本：已有后继修订，原引用保持不变。");
-  expect(screen.getByText(/共 2 项；未自动选择/)).toBeInTheDocument();
+  await screen.findByText("历史知识版本，已有后续修订。");
+  expect(screen.getByText(/共 2 项，未自动选择/)).toBeInTheDocument();
   expect(bridge.call.mock.calls).toEqual(Array(2).fill(["knowledge_qualification", { id: "knowledge-old" }]));
   expect(open).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "查看首个后继修订" }));

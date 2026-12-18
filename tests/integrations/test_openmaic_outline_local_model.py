@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import hashlib
+import importlib.util
+import io
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -143,6 +145,16 @@ def test_the_two_captured_messages_are_sent_and_the_text_is_returned_verbatim():
     assert result["human_review_required"] is True
 
 
+@pytest.mark.parametrize("finish", ["length", "content_filter", "error", "tool_calls", "function_call"])
+def test_an_interrupted_nonempty_reply_is_never_sent_to_json_repair(finish):
+    with stub(response(content='{"title":"SYNTHETIC_PRIVATE"', finish=finish)) as (port, seen):
+        code, result = invoke(frame(port), port)
+    assert code == 2 and len(seen) == 1
+    assert result["status"] == "INVALID_MODEL_OUTPUT" and result["reason"] == "MODEL_NONSTOP"
+    assert result["content"] is None and result["content_sha256"] is None
+    assert "SYNTHETIC_PRIVATE" not in json.dumps(result)
+
+
 def test_an_explicit_model_selection_overrides_the_lane_model():
     with stub(response()) as (port, seen):
         code, result = invoke(frame(port, model="synthetic-other-model"), port,
@@ -195,6 +207,49 @@ def test_unusable_provider_bodies_are_invalid_output_not_a_candidate(body, reaso
     assert code == 2 and result["status"] == "INVALID_MODEL_OUTPUT", result
     assert result["reason"] == reason
     assert result["content"] is None and len(seen) == 1
+    assert "SYNTHETIC_PRIVATE" not in json.dumps(result)
+
+
+def test_no_answer_keeps_only_bounded_finish_and_usage():
+    for finish in ("length", "stop", "SYNTHETIC_PRIVATE"):
+        payload = {"model": "synthetic-requested-model",
+                   "choices": [{"finish_reason": finish,
+                                "message": {"content": "", "reasoning_content": "SYNTHETIC_PRIVATE"}}],
+                   "usage": {"prompt_tokens": -1, "completion_tokens": 2048,
+                             "total_tokens": True, "private": "SYNTHETIC_PRIVATE"}}
+        with stub(json.dumps(payload).encode("utf-8")) as (port, seen):
+            code, result = invoke(frame(port), port)
+        assert code == 2 and len(seen) == 1
+        assert result["status"] == "NO_FINAL_ANSWER" and result["reason"] == "REASONING_ONLY"
+        assert result["content"] is None and result["network_performed"] is True
+        assert result["finish_reason"] == (finish if finish in ("length", "stop") else None)
+        assert result["usage_status"] == "REPORTED" and result["usage"] == {"output_tokens": 2048}
+        assert "SYNTHETIC_PRIVATE" not in json.dumps(result)
+
+
+def test_timeout_after_headers_stays_a_timeout_without_retry(monkeypatch):
+    spec = importlib.util.spec_from_file_location("synthetic_course_worker", WORKER)
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+    machine = worker._machine()
+    calls = []
+
+    class TimedOutBody(io.BytesIO):
+        def read(self, size=-1):
+            raise TimeoutError("SYNTHETIC_PRIVATE")
+
+    def reply(request, timeout):
+        calls.append((request.get_method(), timeout))
+        return TimedOutBody()
+
+    monkeypatch.setattr(worker, "_machine", lambda: machine)
+    monkeypatch.setattr(machine, "_endpoint", lambda: {"base": "http://127.0.0.1:1/v1",
+                                                       "protocol": "openai", "model": "synthetic"})
+    monkeypatch.setattr(machine, "local_urlopen", reply)
+    result = worker.process(frame(1, timeout_s=110))
+    assert calls == [("POST", 110)]
+    assert result["status"] == "MODEL_TIMEOUT" and result["reason"] == "MODEL_BODY_TIMEOUT"
+    assert result["network_performed"] is True and result["content"] is None
     assert "SYNTHETIC_PRIVATE" not in json.dumps(result)
 
 

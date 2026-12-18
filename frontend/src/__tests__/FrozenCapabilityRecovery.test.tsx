@@ -57,7 +57,7 @@ describe("SIMULATED onsite capability decision, frozen identity retained",()=>{
     expect(panel).toHaveTextContent("本地服务已确认本次处理请求未受理");
     expect(within(panel).getByRole("button",{name:"启用文字解析"})).toBeEnabled();
     expect(panel).not.toHaveTextContent(/Core|UNKNOWN|text\.extract|冻结/);
-    fireEvent.click(within(panel).getByRole("button",{name:"状态与诊断：未受理请求与能力记录"}));
+    fireEvent.click(within(panel).getByRole("button",{name:"查看诊断：未受理请求与能力记录"}));
     const raw=within(screen.getByRole("region",{name:"诊断控制台"})).getByText(/"NOT_ADMITTED"/,{selector:"pre"});
     expect(JSON.parse(raw.textContent!)).toEqual({proof,attempt});
     expect(bridge.call).not.toHaveBeenCalled();

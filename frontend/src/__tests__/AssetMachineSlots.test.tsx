@@ -6,6 +6,17 @@ const helpers=vi.hoisted(()=>({read:vi.fn()}));vi.mock("../presentation/assetCon
 const initial:AssetPacketRequest={request_id:"selection",asset:{document_id:"a",version:2,content_sha256:"a".repeat(64)},grant:{document_id:"g",version:3,content_sha256:"b".repeat(64)},purpose:"固定用途",consumer:"local-machine",operation:"answer"};
 const selection={request:initial,grant:{state:"granted"},asset:{state:"adopted"},current:true};
 beforeEach(()=>helpers.read.mockReset());
+it("shortens only the displayed asset ID and keeps the full answer pin with retest unselected",async()=>{
+ const id="asset_01"+"a".repeat(48)+"000007";
+ const req={...initial,asset:{...initial.asset,document_id:id}};
+ const value={...selection,request:req};helpers.read.mockResolvedValue(value);
+ const onAnswer=vi.fn(),onRetest=vi.fn();
+ render(<AssetMachineSlots initial={req} onAnswer={onAnswer} onRetest={onRetest} blocked={()=>false}/>);
+ expect(await screen.findByText(/asset_01…000007 · v2/)).toHaveTextContent("授权 v3");
+ expect(screen.getByRole("region",{name:"资产回答授权"})).not.toHaveTextContent(id);
+ expect(onAnswer).toHaveBeenCalledWith(value);expect(onRetest).not.toHaveBeenCalled();
+ expect(helpers.read).toHaveBeenCalledWith(req.grant,"answer",req);
+});
 it("initial actual snapshot sets only selected operation without inference or manufacturing retest",async()=>{helpers.read.mockResolvedValue(selection);const answer=vi.fn(),retest=vi.fn();render(<AssetMachineSlots initial={initial} onAnswer={answer} onRetest={retest} blocked={()=>false}/>);await waitFor(()=>expect(answer).toHaveBeenCalledWith(selection));expect(retest).not.toHaveBeenCalled();expect(helpers.read).toHaveBeenCalledWith(initial.grant,"answer",initial);});
-it("refresh after revoke keeps original snapshot and marks unavailable rather than upgrading",async()=>{helpers.read.mockResolvedValueOnce(selection).mockRejectedValueOnce(new Error("revoked"));const answer=vi.fn();render(<AssetMachineSlots initial={initial} onAnswer={answer} onRetest={vi.fn()} blocked={()=>false}/>);await screen.findByText(/a · v2/);fireEvent.click(screen.getByRole("button",{name:"核对回答资产当前授权"}));await waitFor(()=>expect(answer).toHaveBeenLastCalledWith({...selection,current:false}));expect(screen.getByText("当前授权不可执行；原消费快照和历史保留")).toBeInTheDocument();});
+it("refresh after revoke keeps original snapshot and marks unavailable rather than upgrading",async()=>{helpers.read.mockResolvedValueOnce(selection).mockRejectedValueOnce(new Error("revoked"));const answer=vi.fn();render(<AssetMachineSlots initial={initial} onAnswer={answer} onRetest={vi.fn()} blocked={()=>false}/>);await screen.findByText(/a · v2/);fireEvent.click(screen.getByRole("button",{name:"核对回答资产当前授权"}));await waitFor(()=>expect(answer).toHaveBeenLastCalledWith({...selection,current:false}));expect(screen.getByText("授权不可用，请重新核对")).toBeInTheDocument();});
 it("dirty parent prevents new choice and clear, preserving both question and selection",async()=>{let dirty=false;helpers.read.mockResolvedValue(selection);const answer=vi.fn();render(<AssetMachineSlots initial={initial} onAnswer={answer} onRetest={vi.fn()} blocked={()=>dirty}/>);await screen.findByText(/a · v2/);dirty=true;fireEvent.click(screen.getByRole("button",{name:"取消回答资产选择"}));expect(answer).toHaveBeenCalledTimes(1);expect(screen.getByText(/a · v2/)).toBeInTheDocument();});

@@ -57,7 +57,7 @@ function H5pHistory() {
       setRecords(previous => next ? [...previous, ...rows.filter(row =>
         !previous.some(item => item.record.record_id === row.record.record_id))] : rows);
       setCursor(page.next_cursor);
-      if (!next && !rows.length && !page.next_cursor) setMessage("没有保存的 H5P 外部作答。");
+      if (!next && !rows.length && !page.next_cursor) setMessage("暂无 H5P 作答，请先导入外部捕获。");
       if (!rows.length && page.next_cursor) setMessage("本页没有 H5P 记录，可以继续读取较早历史。");
     });
   }
@@ -81,13 +81,14 @@ function H5pHistory() {
       const result = await prepareH5pContinuation(selected, new Uint8Array(await file.arrayBuffer()));
       if (!current()) return;
       downloadBytes(JSON.stringify(result, null, 2), result.record_id + "-resume.json", "application/json");
-      setMessage("续做配置已交给浏览器下载。可将 player.options 交给外部 h5p-standalone 3.8.2 播放器。");
+      setMessage("续做配置已交给浏览器下载。");
     });
   }
 
   return <section aria-label="H5P 外部作答续做">
     <h3>H5P 外部作答</h3>
-    <p>从已保存的外部观察续做。配合同一原始课件，可下载 h5p-standalone 3.8.2 的续做配置。</p>
+    <p>核对同一份原课件后，可下载续做配置。</p>
+    <details aria-label="外部续做方式"><summary>查看说明</summary><p>将下载的 player.options 交给外部 h5p-standalone 3.8.2 播放器，与原课件配合使用。</p></details>
     <H5pObservationImport onSaved={row => {
       setRecords(previous => [row, ...previous.filter(item => item.record.record_id !== row.record.record_id)]);
       setSelected(row);

@@ -4,7 +4,7 @@ import {IngestRelationsPanel} from "../components/IngestRelationsPanel";
 import {freezeRelations,readRelationBatch,selectedFragments,verifiedSource,verifyRelationReceipt,type RelationRead} from "../presentation/ingestRelations";
 import type {DocumentDto,IngestBatchDto,IngestRelationsDto} from "../api/generated/core-contract";
 import {DiagnosticConsole} from "../components/DiagnosticConsole";
-import {clearDiagnostics} from "../presentation/diagnostics";
+import {beginDiagnosticObservation,clearDiagnostics,recordDiagnosticFailure} from "../presentation/diagnostics";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 const a="a".repeat(64),b="b".repeat(64),c="c".repeat(64);
 const selection={batch_id:"batch",ordinal:0,workspace_id:"workspace",restore_epoch:"initial",source_id:"src_a",source_revision:a};
@@ -39,7 +39,7 @@ describe("SYNTHETIC explicit folder relation consumer",()=>{
    expect(results).toHaveTextContent("当前不支持在正文中直接显示");
    expect(results).not.toHaveTextContent(/resolved_reference|embed_rendering_not_supported/);
    expect(screen.getByText(/已读取现有关系图/)).toHaveTextContent("不代表全库");
-   fireEvent.click(screen.getByRole("button",{name:"状态与诊断：原件链接接入回执"}));
+   fireEvent.click(screen.getByRole("button",{name:"查看诊断：原件链接接入回执"}));
    const raw=within(screen.getByRole("region",{name:"诊断控制台"})).getByText(/"resolved_reference"/,{selector:"pre"});
    expect(JSON.parse(raw.textContent!)).toEqual(receipt);
  });
@@ -61,10 +61,27 @@ describe("SYNTHETIC explicit folder relation consumer",()=>{
   render(<IngestRelationsPanel {...props()}/>);await ready();const normal=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op,p)=>op==="ingest_batch_get"?Promise.resolve({...batch,restore_epoch:"restored"}):normal(op,p));
   fireEvent.click(screen.getByRole("button",{name:"确认映射并保存原件关系"}));await screen.findByText(/批次或恢复身份已变化/);expect(bridge.call.mock.calls.some(([op])=>op==="ingest_member_relations_apply")).toBe(false);
  });
+ it("keeps the original batch failure selected without another read or a manual duplicate", async()=>{
+   bridge.call.mockImplementationOnce(async(op:string)=>{
+     const failure=Object.assign(new Error("PRIVATE_BATCH_ERROR"),{status:404,code:"unavailable"});
+     recordDiagnosticFailure(op,failure,beginDiagnosticObservation());
+     throw failure;
+   });
+   render(<><IngestRelationsPanel {...props()}/><DiagnosticConsole/></>);
+   fireEvent.click(screen.getByRole("button",{name:"读取完整批次映射"}));
+   const open=await screen.findByRole("button",{name:"查看诊断：原件链接处理错误详情"});
+   act(()=>recordDiagnosticFailure("document_draft",{status:409},beginDiagnosticObservation()));
+   fireEvent.click(open);
+   const log=screen.getByRole("region",{name:"诊断控制台"});
+   expect(within(log).getAllByRole("listitem")).toHaveLength(2);
+   expect(log.querySelector('li[data-diagnostic-selected="true"] pre')).toHaveTextContent("404");
+   expect(log).not.toHaveTextContent("PRIVATE_BATCH_ERROR");
+   expect(bridge.call).toHaveBeenCalledTimes(1);
+ });
  it("does not publish a response carrying a different source or version",async()=>{
   const normal=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op,p)=>op==="ingest_member_relations_apply"?Promise.resolve({...receipt,source_id:"foreign"}):normal(op,p));
-   render(<><IngestRelationsPanel {...props()}/><DiagnosticConsole/></>);await ready();fireEvent.click(screen.getByRole("button",{name:"确认映射并保存原件关系"}));await screen.findByText("本地数据暂时不可用，请稍后重试或打开运行诊断。");expect(onApplied).not.toHaveBeenCalled();expect(screen.getByRole("alert")).toHaveTextContent("处理结果待确认");
-   fireEvent.click(screen.getByRole("button",{name:"状态与诊断：原件链接处理错误详情"}));
+   render(<><IngestRelationsPanel {...props()}/><DiagnosticConsole/></>);await ready();fireEvent.click(screen.getByRole("button",{name:"确认映射并保存原件关系"}));await screen.findByText("本地数据暂时不可用，请稍后重试。");expect(onApplied).not.toHaveBeenCalled();expect(screen.getByRole("alert")).toHaveTextContent("处理结果待确认");
+   fireEvent.click(screen.getByRole("button",{name:"查看诊断：原件链接处理错误详情"}));
    expect(within(screen.getByRole("region",{name:"诊断控制台"})).getByText(/关系回执与固定版本读回不符/,{selector:"pre"})).toBeVisible();
  });
  it("does not submit when editing begins during the fresh batch read",async()=>{
@@ -85,7 +102,7 @@ describe("SYNTHETIC explicit folder relation consumer",()=>{
    const results=screen.getByRole("list",{name:"链接处理结果"});
    expect(results).toHaveTextContent("尚未关联");expect(results).toHaveTextContent(explanation);
    expect(results).not.toHaveTextContent(reason);expect(results).not.toHaveTextContent("已建立固定引用");
-   fireEvent.click(screen.getByRole("button",{name:"状态与诊断：原件链接接入回执"}));
+   fireEvent.click(screen.getByRole("button",{name:"查看诊断：原件链接接入回执"}));
    const raw=within(screen.getByRole("region",{name:"诊断控制台"})).getByText(new RegExp(reason),{selector:"pre"});
    expect(JSON.parse(raw.textContent!)).toEqual(unresolved);
    expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_relations_apply")).toHaveLength(1);

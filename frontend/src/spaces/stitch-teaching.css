@@ -24,6 +24,8 @@
 .stitch-teaching-card, .stitch-teaching-selected > article, .stitch-teaching-learning > section { min-width: 0; padding: 12px; border: 1px solid var(--ax-border-strong); border-radius: 8px; background: var(--ax-panel); backdrop-filter: blur(16px); }
 .stitch-teaching-card > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--ax-border); }
 .stitch-teaching-card h3, .stitch-teaching-selected h3, .stitch-teaching-learning > section > h3 { font-size: var(--ax-text-ui); font-weight: 600; line-height: 1.5; }
+.stitch-teaching-learning > section > h3[tabindex="-1"] { scroll-margin-block-start: 12px; }
+.stitch-teaching-learning > section > h3[tabindex="-1"]:focus { outline: 2px solid var(--ax-focus-ring, currentColor); outline-offset: 2px; }
 .stitch-teaching-card > header > span { color: var(--ax-fg-tertiary); font-size: var(--ax-text-caption); }
 .stitch-teaching-card > summary { color: var(--ax-fg); font-weight: 600; }
 .stitch-teaching-card[open] > summary { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--ax-border); }

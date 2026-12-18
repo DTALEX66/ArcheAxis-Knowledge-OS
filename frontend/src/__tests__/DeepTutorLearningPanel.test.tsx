@@ -1,7 +1,7 @@
 import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { useDiagnostics } from "../presentation/diagnostics";
+import { beginDiagnosticObservation, recordDiagnosticFailure, resetDiagnostics, useDiagnosticState, useDiagnostics } from "../presentation/diagnostics";
 import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
 const mock = vi.hoisted(() => ({ call:vi.fn(), working:null as any }));
@@ -398,6 +398,33 @@ describe("new material teaching UI recovery boundaries",()=>{
     expect(screen.queryByText("draft save proof mismatch")).not.toBeInTheDocument();
     expect(Object.keys(mock.working.state.drafts)).toHaveLength(0);
   });
+  it("selects the original learning failure and leaves the unsaved goal in place",async()=>{
+    resetDiagnostics();
+    await journal();
+    render(<DeepTutorLearningPanel document={material}/>);
+    await waitFor(()=>expect(screen.getByLabelText("本次学习目标")).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("本次学习目标"),{target:{value:"PRIVATE_STUDY_GOAL"}});
+    mock.call.mockImplementation(async(op,payload)=>{
+      if(op!=="document_draft")return transport(op,payload);
+      const failure=new ApiError(503,"PRIVATE_SAVE_ERROR","unavailable");
+      recordDiagnosticFailure(op,failure,beginDiagnosticObservation());
+      throw failure;
+    });
+    fireEvent.click(screen.getByRole("button",{name:"保存学习草稿"}));
+    const open=await screen.findByRole("button",{name:"查看诊断：材料练习操作详情"});
+    const {result}=renderHook(useDiagnosticState);
+    const row=result.current.entries[0];
+    expect(row.automatic).toBe(true);
+    act(()=>recordDiagnosticFailure("document_get",{status:404},beginDiagnosticObservation()));
+    const calls=mock.call.mock.calls.length;
+    fireEvent.click(open);
+    expect(result.current.selected).toBe(row.sequence);
+    expect(result.current.entries).toHaveLength(2);
+    expect(JSON.stringify(result.current)).not.toContain("PRIVATE_");
+    expect(mock.call).toHaveBeenCalledTimes(calls);
+    expect(screen.getByDisplayValue("PRIVATE_STUDY_GOAL")).toBeInTheDocument();
+    act(resetDiagnostics);
+  });
   it("recovers a lost save acknowledgement by readback, preserving and clearing its exact draft",async()=>{
     const original=await journal();render(<DeepTutorLearningPanel document={material}/>);
     await waitFor(()=>expect(screen.getByLabelText("本次学习目标")).toBeEnabled());
@@ -409,7 +436,7 @@ describe("new material teaching UI recovery boundaries",()=>{
     fireEvent.click(screen.getByRole("button",{name:"保存学习草稿"}));
     await screen.findByRole("heading", {name:"学习记录保存尚未确认"});
     const diagnostics=renderHook(useDiagnostics);
-    fireEvent.click(screen.getByRole("button",{name:"状态与诊断：材料练习操作详情"}));
+    fireEvent.click(screen.getByRole("button",{name:"查看诊断：材料练习操作详情"}));
     expect(diagnostics.result.current[0].payload).toMatchObject({error:"save response lost"});
     expect(mock.working.state.drafts[original.document!.document_id]).toBeDefined();
     const writes=events.filter(op=>op==="document_draft").length;
@@ -445,7 +472,7 @@ describe("new material teaching UI recovery boundaries",()=>{
     await waitFor(()=>expect(screen.getByRole("button",{name:"建立本次材料练习"})).toBeEnabled());fireEvent.click(screen.getByRole("button",{name:"建立本次材料练习"}));
     await waitFor(()=>expect(screen.getByRole("button",{name:"开始本次作答"})).toBeEnabled());fireEvent.click(screen.getByRole("button",{name:"开始本次作答"}));
     await waitFor(()=>expect(screen.getByLabelText("作答选项")).toBeEnabled());fireEvent.change(screen.getByLabelText("作答选项"),{target:{value:"A"}});fireEvent.click(screen.getByRole("button",{name:"保存作答并评分"}));
-    await screen.findByText(/本地供体评分：与人工答案键一致/);
+    await screen.findByText(/本地评分：与人工答案键一致/);
     await waitFor(()=>expect(screen.getByLabelText("本人的反馈与学习需要")).toBeEnabled());expect(screen.getByLabelText("本人的反馈与学习需要")).toHaveAttribute("maxLength","300");
     fireEvent.change(screen.getByLabelText("本人的反馈与学习需要"),{target:{value:"请增加例子"}});fireEvent.click(screen.getByRole("button",{name:"保存反馈与教学策略"}));
     expect(await screen.findByRole("heading",{name:"已保存的本人反馈"})).toBeInTheDocument();

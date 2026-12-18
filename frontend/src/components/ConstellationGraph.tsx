@@ -171,7 +171,7 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
     {edges.length !== drawableEdges.length && <p className="cg-budget">{edges.length - drawableEdges.length} 条关系端点未出现在当前投影，未绘制连线；完整关系列表保留。</p>}
     <svg ref={svg} className="cg-viewport" viewBox="0 0 1200 760" tabIndex={0} aria-label="关系星图视口"
       onKeyDown={event => {
-        if (event.nativeEvent.isComposing) return;
+        if ((event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) return;
         if (event.key === "Escape" && focusedGroup) { event.preventDefault(); event.stopPropagation(); focusGroup(null); return; }
         if (event.target !== event.currentTarget) return;
         if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) { event.preventDefault(); changeViewport({ ...viewport, x: viewport.x + (event.key === "ArrowLeft" ? 60 : event.key === "ArrowRight" ? -60 : 0), y: viewport.y + (event.key === "ArrowUp" ? 60 : event.key === "ArrowDown" ? -60 : 0) }); }
@@ -236,7 +236,7 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
               if (x < 100 || x > 1100 || y < 55 || y > 705) changeViewport({ ...viewport, x: 600 - position.x * viewport.scale, y: 380 - position.y * viewport.scale });
             }} onBlur={() => setFocusedNode(null)}
             onClick={() => node.status === "resolved" && onOpen(node.id)}
-            onKeyDown={event => { if ((event.key === "Enter" || event.key === " ") && !event.nativeEvent.isComposing && node.status === "resolved") { event.preventDefault(); event.stopPropagation(); onOpen(node.id); } }}>
+            onKeyDown={event => { if ((event.key === "Enter" || event.key === " ") && !(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) && node.status === "resolved") { event.preventDefault(); event.stopPropagation(); onOpen(node.id); } }}>
             <title>{node.label} · {node.referenceLabel} · {node.status}</title>
             <rect data-relation-node={node.id} x="-86" y="-27" width="172" height="54" rx="12"/>
             <circle className="cg-node-star" cx="-72" cy="-6" r={node.id === centerId ? 4 : 2.8}/>

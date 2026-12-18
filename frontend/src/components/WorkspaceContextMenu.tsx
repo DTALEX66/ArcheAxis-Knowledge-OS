@@ -1,3 +1,4 @@
+import { workspaceDialogOpen } from "../presentation/focus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Menu, MenuOptions } from "@tauri-apps/api/menu";
@@ -90,7 +91,7 @@ export function WorkspaceContextMenu(props: Props) {
           run: () => { if (button.isConnected && !button.disabled) button.click(); } });
       });
       const state = current.current;
-      const modalOpen = [...document.querySelectorAll<HTMLElement>('[role="dialog"],[role="alertdialog"],dialog[open]')].some(dialog => !dialog.hidden && getComputedStyle(dialog).display !== "none");
+      const modalOpen = workspaceDialogOpen();
       if (!modalOpen && !editor && !surface && !selected && state.props.workspaceActions !== false) {
         if (state.consoleWindow && state.consoleWindow.mode !== "compact") actions.push(
           { id: "expand", label: state.consoleWindow?.mode === "full" ? "还原主控台" : "铺满主控台", group: "window", run: () => current.current.consoleWindow?.toggle() },

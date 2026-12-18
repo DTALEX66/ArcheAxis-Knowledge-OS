@@ -4,6 +4,8 @@
 
 ## 当前设计来源
 
+- [SUP-040](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)选定工作台和研究页的 Orbit V3.1 原稿。其余工作区沿用原有职责，五个入口与顺序见[产品身份](../truth/PRODUCT_IDENTITY_V2.md#4-五个稳定入口与共享辅助入口)。
+
 - SUP-037 将 [AionUi、DeepTutor 与 OpenMAIC 融合工作区](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 设为正式布局。
 - 全界面默认暗黑（`black`），可切换纯白（`white`）。两种主题共用布局和交互，各自采用全局一致的中性色。主题切换只更新前端宿主资源，不更改 Core 配置或知识数据。
 - 标题栏 [最新版矢量标志](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) 随 SUP-038 生效。

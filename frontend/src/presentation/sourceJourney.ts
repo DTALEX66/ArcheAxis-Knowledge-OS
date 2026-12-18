@@ -1,7 +1,7 @@
 /** Ephemeral navigation identities; canonical content remains owned by Core. */
 import type { FolderMemberSelection } from "./ingestRelations";
 export type ResearchOrigin = {document_id:string;version:number;content_sha256:string;conclusion_id:string};
-export type SourceJourneyTarget = {source_id:string;source_revision:string;sha256:string;job_id?:string;folder_member?:FolderMemberSelection;research_origin?:ResearchOrigin};
+export type SourceJourneyTarget = {source_id:string;source_revision:string;sha256:string;pdfPage?:number;resume?:{anchor_id:string;position:string};job_id?:string;folder_member?:FolderMemberSelection;research_origin?:ResearchOrigin};
 export type CandidateJourneyTarget = SourceJourneyTarget & {knowledge_id:string;anchor_id:string;transform_id:number};
 
 export function parseResearchOrigin(value: unknown): ResearchOrigin | undefined {

@@ -52,7 +52,7 @@ export function KnowledgeCoursePanel({ knowledgeId, courseId, expectedItemKey, e
   const [lesson, setLesson] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
   const epoch = useRef(0);
   const current = (request: number) => request === epoch.current;
   async function renderCourse(value: Course, request: number) {
@@ -72,12 +72,12 @@ export function KnowledgeCoursePanel({ knowledgeId, courseId, expectedItemKey, e
       if (!current(request)) return;
       if ((readOnly && saved.stale) || saved.id !== id || (expectedItemKey !== undefined && itemKey(saved) !== expectedItemKey)) throw new Error("stored course identity changed");
       if (saved.stale) {
-        setCourse(saved); setMessage("来源绑定已失效：保留原课程与知识版本，仅供历史阅读。不会自动升级、渲染或建立新学习问题。");
+        setCourse(saved); setMessage("来源绑定已失效，原课程只读，不能创建新题。");
         return;
       }
       const rendered = await renderCourse(saved, request);
-      if (current(request) && rendered) {setCourse(saved);setLesson(rendered);setMessage("已读取保存的课程候选，仍需人工复核。");}
-    } catch (error) {if (current(request)) {setMessage("课程未能读取。保存的版本不会被替换，请重试。");setFailure(coreFailureReason(error));}}
+      if (current(request) && rendered) {setCourse(saved);setLesson(rendered);setMessage("已打开保存的课程。");}
+    } catch (error) {if (current(request)) {setMessage("课程未能读取，请核对已保存版本。");setFailure({cause:error});}}
     finally {if (current(request)) setBusy(false);}
   }
   useEffect(() => {
@@ -101,8 +101,8 @@ export function KnowledgeCoursePanel({ knowledgeId, courseId, expectedItemKey, e
       const saved = readCourse(await coreCommand("course_get", { course_id: candidate.id }), knowledgeId, candidate);
       if (!current(request)) return;
       const rendered = await renderCourse(saved, request);
-      if (current(request) && rendered) {setCourse(saved);setLesson(rendered);setMessage("课程候选与课时已读取，仍需人工复核。");onCourseCreated?.(saved.id);}
-    } catch (error) {if (current(request)) {setMessage("课程未能读取。请重新读取知识后重试；失效版本不能继续学习。");setFailure(coreFailureReason(error));}}
+      if (current(request) && rendered) {setCourse(saved);setLesson(rendered);setMessage("已打开新课时。");onCourseCreated?.(saved.id);}
+    } catch (error) {if (current(request)) {setMessage("课程未能读取，请先核对所选知识及保存结果。");setFailure({cause:error});}}
     finally {if (current(request)) setBusy(false);}
   }
   async function study() {
@@ -123,20 +123,21 @@ export function KnowledgeCoursePanel({ knowledgeId, courseId, expectedItemKey, e
       if (assessment.item_key !== key || assessment.knowledge_id !== saved.knowledgeId || assessment.knowledge_version !== saved.knowledgeId
         || !nonempty(assessment.assessment_id) || !nonempty(assessment.question)) throw new Error("invalid assessment");
       setMessage("已建立绑定此课程课时的学习问题，请在学习队列打开。");onLearning?.(key);
-    } catch (error) {if (current(request)) {setCourse(null);setLesson(null);setMessage("学习问题未完成，请重新读取课程。未记录复习成绩。");setFailure(coreFailureReason(error));}}
+    } catch (error) {if (current(request)) {setCourse(null);setLesson(null);setMessage("学习问题未确认，请先核对学习队列，未记录复习成绩。");setFailure({cause:error});}}
     finally {if (current(request)) setBusy(false);}
   }
   return <section aria-label="课程与课时">
-    <h4>课程与课时</h4><p>由已接受知识生成课程候选；课时是派生阅读内容，生成不等于人工接受或掌握。</p>
+    <h4>课程与课时</h4><p>课程取自已接受的知识，生成不计入掌握记录。</p>
     {!readOnly && knowledgeId && !courseId ? <button disabled={busy} onClick={() => void generate()}>从当前知识生成课程与课时</button> : null}
     {courseId ? <button disabled={busy} onClick={() => {const request=++epoch.current;setCourse(null);setLesson(null);setMessage("");setFailure(null);void loadStored(courseId,request);}}>重新读取保存的课程</button> : null}
     {course && (lesson !== null || course.stale) ? <article className="library-document" aria-label="课程候选课时"><h5>{course.title}</h5><p>{course.stale ? "历史课程 · 来源绑定失效 · 只读" : "课程候选 · 需人工复核 · 来源版本已由本地服务核对"}</p>
       <h6>知识要点</h6>{course.components.map((component, index) => <div key={index}><strong>{component.title}</strong><p className="course-statement">{component.statement}</p></div>)}
       <h6>学习目标</h6><ul>{course.objectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul>
-      <p>绑定知识版本：{course.knowledgeId} · 来源修订：{course.sourceRevision}</p>
+      <details><summary>查看绑定版本</summary><p>绑定知识版本：{course.knowledgeId} · 来源修订：{course.sourceRevision}</p></details>
       <KnowledgeCurrentnessNotice knowledgeId={course.knowledgeId}/>
       {lesson ? <RawReceiptButton label="课程课时渲染回执" payload={lesson} /> : null}
       {!readOnly && !course.stale && lesson ? <button disabled={busy} onClick={() => void study()}>由课程课时建立学习问题</button> : null}</article> : null}
-    {message ? <p role="status">{message}</p> : null}{failure ? <p className="state-reason">{failure}</p> : null}
+    {message ? <p role={failure ? "alert" : "status"}>{message}{failure ? coreFailureReason(failure.cause) : null}</p> : null}
+    {failure ? <RawReceiptButton label="课程与课时操作失败" payload={failure.cause}/> : null}
   </section>;
 }

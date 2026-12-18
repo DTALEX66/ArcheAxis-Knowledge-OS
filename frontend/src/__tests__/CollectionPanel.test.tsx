@@ -15,7 +15,7 @@ function Harness({initial=definition(),document=doc(),pending=vi.fn(),readonly=f
 const draftValue = () => JSON.parse(screen.getByTestId('value').textContent!);
 function expectLocalFailure(label: string, detail: string) {
  const diagnostics=renderHook(useDiagnostics);
- fireEvent.click(screen.getByRole('button',{name:`状态与诊断：集合输入错误详细信息：${label}`}));
+ fireEvent.click(screen.getByRole('button',{name:`查看诊断：集合输入错误详细信息：${label}`}));
  expect(diagnostics.result.current[0].payload).toMatchObject({message:expect.stringContaining(detail)});
  expect(diagnostics.result.current[0].automatic).not.toBe(true);
 }
@@ -27,7 +27,7 @@ it('local parse errors keep input fragments out of ordinary alerts and log only 
  expect(screen.getByRole('alert')).not.toHaveTextContent(/SyntaxError|JSON|合成敏感片段|invalid/);
  expect(area).toHaveValue(raw);expect(pending).toHaveBeenLastCalledWith(true);expect(draftValue()).toEqual(definition());
  expect(diagnostics.result.current).toHaveLength(0);expect(bridge.call).not.toHaveBeenCalled();
- fireEvent.click(screen.getByRole('button',{name:'状态与诊断：集合输入错误详细信息：过滤 table'}));
+ fireEvent.click(screen.getByRole('button',{name:'查看诊断：集合输入错误详细信息：过滤 table'}));
  expect(diagnostics.result.current[0].payload).toMatchObject({name:'SyntaxError',message:expect.any(String)});
  expect(diagnostics.result.current[0].automatic).not.toBe(true);expect(bridge.call).not.toHaveBeenCalled();
 });
@@ -49,8 +49,8 @@ it.each([undefined,409])('keeps raw collection failures in explicit details and 
  if(status)expect(alert).toHaveTextContent('冲突');
  expect(screen.queryByRole('table')).toBeNull();expect(draftValue()).toEqual(definition());
  expect(bridge.call).toHaveBeenCalledTimes(1);expect(bridge.call).toHaveBeenCalledWith('collection_query',{document_id:'doc1',version:2,view_id:'table',offset:0,limit:20});
- fireEvent.click(screen.getByRole('button',{name:'状态与诊断：集合读取错误详细信息'}));
- expect(diagnostics.result.current[0].payload).toMatchObject({name:'Error',message:error.message,...(status?{status}:{})});expect(bridge.call).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole('button',{name:'查看诊断：集合读取错误详细信息'}));
+ expect(diagnostics.result.current[0].payload).toMatchObject({name:'Error',message:"COLLECTION_DTO_INVALID: CollectionQueryDto [本地路径]",...(status?{status}:{})});expect(bridge.call).toHaveBeenCalledTimes(1);
 });
 it('late query result cannot overwrite changed document',async()=>{let done!:(x:unknown)=>void;bridge.call.mockImplementation(()=>new Promise(r=>done=r));const {rerender}=render(<CollectionPanel document={doc('doc1')} value={definition()} onChange={vi.fn()}/>);fireEvent.click(screen.getByText('读取已保存视图'));rerender(<CollectionPanel document={doc('doc2')} value={definition()} onChange={vi.fn()}/>);await act(async()=>done(response(doc('doc1'))));expect(screen.queryByRole('table')).toBeNull();expect(screen.queryByText(/保存版 v2 ·/)).toBeNull();});
 it('identity mismatch fails closed and double click has synchronous guard',async()=>{let done!:(x:unknown)=>void;bridge.call.mockImplementation(()=>new Promise(r=>done=r));render(<Harness/>);const button=screen.getByText('读取已保存视图');fireEvent.click(button);fireEvent.click(button);expect(bridge.call).toHaveBeenCalledTimes(1);await act(async()=>done(response(doc('wrong'))));expect(screen.getByRole('alert')).toHaveTextContent('快照不一致');});

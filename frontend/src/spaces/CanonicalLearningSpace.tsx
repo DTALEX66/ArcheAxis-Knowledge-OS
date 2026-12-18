@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import {reviewAnswers, validateSubmission, type ReviewSubmission} from "../presentation/learningReviewReadback";
 import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import {useOptionalCoreWorkingState} from "../presentation/useCoreWorkingState";
 import type {LearningDraft, PendingReview} from "../presentation/coreWorkingState";
@@ -39,7 +40,7 @@ function historySummary(history: unknown): string {
   const value = history as Record<string, unknown>;
   const events = eventCount(value);
   const parts: string[] = [events === null ? "本次回执未附带可数的复习事件记录。" : `已读回 ${events} 条复习事件记录。`];
-  if (value.receipt !== undefined && value.receipt !== null) parts.push("已记录本次提交的 Core 回执。");
+
   return parts.join("");
 }
 import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentation/learningJourney";
@@ -57,6 +58,8 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
   const [itemKey, setItemKey] = useState("");
   const [state, setState] = useState<Record<string, unknown>|null>(null);
   const [history, setHistory] = useState<unknown>(null);
+  const [pastAnswers,setPastAnswers]=useState<ReturnType<typeof reviewAnswers>>([]);
+  const [readIssue,setReadIssue]=useState<{key:string;submission?:ReviewSubmission}|null>(null);
   const [answer, setAnswer] = useState("");
   const [rating, setRating] = useState("");
   const [checkedCorrect, setCheckedCorrect] = useState<boolean|null>(null);
@@ -64,9 +67,9 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
   const ratingConsistent = rating !== "" && checkedCorrect !== null && ((Number(rating) === 1) === !checkedCorrect);
   const [message, setMessage] = useState("");
   const [failureReason, setFailureReason] = useState<string | null>(null);
-  const [failureDetails, setFailureDetails] = useState<{message:string;status?:number;code?:string}|null>(null);
-  function captureFailure(error: unknown) {
-    setFailureDetails({message:error instanceof Error?error.message:String(error),...(error instanceof ApiError?{status:error.status,code:error.code}:{})});
+  const [failureDetails, setFailureDetails] = useState<{origin:unknown}|null>(null);
+  function captureFailure(origin: unknown) {
+    setFailureDetails({origin});
   }
   const [busy, setBusy] = useState(false);
   const epoch = useRef(0);
@@ -78,13 +81,17 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
   const learningDrafts=working?.state.learning_drafts??localDrafts.current;
   useEffect(()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:reviewPending||busy||Object.keys(learningDrafts).length>0}}));},[reviewPending,busy,learningDrafts,answer,rating,dirtyOwner]);
   useEffect(()=>()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:false}}));},[dirtyOwner]);
-  async function refresh() {
+  async function refresh(savedMessage="") {
+    const start=epoch.current;
     try {
       const list = await coreCommand<LearningItemsDto>("learning_items");
       if (!Array.isArray(list.items)) throw new Error("invalid items");
       if (list.items.some(row=>typeof row.item_key !== "string")) throw new Error("invalid item key");
       setItems(list.items);
-    } catch (error) {setMessage("学习队列读取失败，请重试。");setFailureReason(coreFailureReason(error));}
+    } catch (error) {
+      if (start!==epoch.current) return;
+      setMessage(savedMessage+"学习队列读取失败，请重试。");captureFailure(error);setFailureReason(coreFailureReason(error));
+    }
   }
   useEffect(()=>{void refresh();return()=>{epoch.current+=1;};},[]);
   useEffect(()=>{
@@ -127,7 +134,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
     if(busy||Object.values(working?.session.getSnapshot().state.pending_reviews??{}).some(entry=>entry.item_key===draft.item_key)||frozenReview.current&&itemKey===draft.item_key)return;
     const confirmed=await discardConfirm.request({
       title:"丢弃未提交答案",
-      description:"丢弃该题的未提交答案？此操作不会创建复习记录。",
+      description:"丢弃后不会生成复习记录。",
       confirmLabel:"丢弃答案",
       cancelLabel:"保留答案",
       tone:"danger",
@@ -154,16 +161,18 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
       setAnswer(draft.answer);setRating(draft.rating===null?"":String(draft.rating));setCheckedCorrect(draft.checked_correct);setAnswerRevealed(draft.answer_revealed);eventId.current=null;
     }catch(error){captureFailure(error);setMessage(`${failureMessage(error)} 学习草稿保存未确认，原答案保留。`);}
   }
-  async function open(key: string, restored?:PendingReview) {
+  async function open(key: string, restored?:PendingReview, submission?:ReviewSubmission) {
     if(busy&&frozenReview.current)return;
     restored??=Object.values(working?.session.getSnapshot().state.pending_reviews??{}).find(row=>row.item_key===key);
     const retained=journalReview.current&&working?.session.getSnapshot().state.pending_reviews?.[journalReview.current.client_event_id];
     if(frozenReview.current&&(!restored||!retained)){setMessage("复习结果尚未确认；请重试同一次提交。原答案仍保留。");return;}
     if(restored){journalReview.current=restored;const server=working?.session.getSnapshot().server;journalWorkspace.current=server?{workspace_id:server.workspace_id,restore_epoch:server.restore_epoch}:null;frozenReview.current=structuredClone(restored.body);eventId.current=restored.client_event_id;setReviewPending(true);}
     const current = ++epoch.current; setState(null);setHistory(null);setItemKey(key);setFailureReason(null);setFailureDetails(null);if(!restored)eventId.current=null;
+    setReadIssue(null);setMessage("");setPastAnswers([]);
     try {
       const [raw, events] = await Promise.all([coreCommand("learning_state",{item_key:key}),coreCommand("learning_history",{item_key:key})]);
       const data = record(raw);
+      const answers=reviewAnswers(events,key,submission);
       if (data.item_key !== key || !data.learner || !data.machine) throw new Error("invalid learning state");
       if(restored){const assessment=record(record(data.learner).assessment);if(assessment.assessment_id!==restored.body.assessment_id||assessment.knowledge_version!==restored.body.knowledge_version)throw new Error("frozen assessment changed");}
       if(expectedJourney){if(key!==expectedJourney.item_key)throw new Error("different pinned learning item");assertJourneyAssessment(record(data.learner).assessment,expectedJourney);}
@@ -174,9 +183,26 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
         const draft=candidate&&candidate.item_key===key&&candidate.knowledge_version===bound?.knowledge_version&&candidate.question_version===(typeof bound?.question_version==="string"?bound.question_version:undefined)?candidate:undefined;
         draftAtReview.current=draft;
         setAnswer(restored?.body.answer??draft?.answer??"");setRating(restored?String(restored.body.rating):draft?.rating?String(draft.rating):"");setCheckedCorrect(restored?.body.correct??draft?.checked_correct??null);setAnswerRevealed(!!restored||!!draft?.answer_revealed);
-        setState(data);setHistory(events);setMessage(candidate&&!draft?"已有草稿与当前题目修订不同；原答案单独保留，未套入当前题目。":"");if(key!==initialItemKey)onItemSelected?.(key);
+        const draftNotice=candidate&&!draft?"已有草稿与当前题目修订不同；原答案单独保留，未套入当前题目。":"";
+        setState(data);setPastAnswers(answers);
+        setHistory(submission?{receipt:submission.receipt,history:events}:events);
+        if(key!==initialItemKey)onItemSelected?.(key);
+        if(submission){
+          const receipt=submission.receipt;
+          const scheduled=typeof receipt.next_review==="string"&&receipt.next_review.trim()
+            ? `下次复习：${nextReviewTime(receipt.next_review)}`
+            : receipt.next_review_days===-1?"暂时无法安排下次复习。":"下次复习时间未提供。";
+          const saved=`复习记录已保存。${scheduled}${draftNotice}`;
+          setMessage(saved);
+          await refresh(saved);
+        }else setMessage(draftNotice);
       }
-    } catch (error) {if(current===epoch.current){setMessage("学习记录读取失败，暂时不能提交结果。");setFailureReason(coreFailureReason(error));}}
+    } catch (error) {
+      if(current!==epoch.current)return;
+      setReadIssue({key,submission});
+      setMessage(submission?"已收到提交回执，复习历史未能核对。":"学习记录读取失败，暂时不能提交结果。");
+      captureFailure(error);setFailureReason(coreFailureReason(error));
+    }
   }
   async function review() {
     if (!state || busy) return;
@@ -203,42 +229,82 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
           throw error;
         }
       }
-      const receipt = record(await coreCommand("learning_review",{body:structuredClone(frozenReview.current)}));
+      const submitted=structuredClone(frozenReview.current);
+      const receipt = record(await coreCommand("learning_review",{body:submitted}));
+      const confirmation=validateSubmission(submitted,receipt);
       if(working&&journalReview.current)await working.session.finishReview(journalReview.current,draftAtReview.current);
       else if(draftAtReview.current&&localDrafts.current[draftAtReview.current.assessment_id]===draftAtReview.current){const next={...localDrafts.current};delete next[draftAtReview.current.assessment_id];localDrafts.current=next;}
       draftAtReview.current=undefined;
       journalReview.current=null;journalWorkspace.current=null;frozenReview.current=null;setReviewPending(false);
-      if (current === epoch.current) {await open(itemKey);const scheduled=typeof receipt.next_review==="string"&&receipt.next_review.trim()?`下次复习：${nextReviewTime(receipt.next_review)}`:receipt.next_review_days===-1?"学习记录已保存；暂时无法安排下次复习。":"学习记录已保存；下次复习时间未提供。";setMessage(`复习记录已保存。${scheduled}`);setHistory((previous:unknown)=>({receipt,history:previous}));await refresh();}
+      if (current === epoch.current) await open(itemKey,undefined,confirmation);
     } catch (error) {captureFailure(error);if(working&&!journalReview.current&&!frozenReview.current){setMessage(`${failureMessage(error)} 未发送复习，答案仍可编辑。`);return;}if(!journalReview.current&&error instanceof ApiError && error.status>=400 && error.status<500){frozenReview.current=null;setReviewPending(false);}setMessage(error instanceof ApiError && error.status >= 400 && error.status < 500
       ? `复习提交未完成。${failureMessage(error)} 请检查答案与自评，答案仍保留。`
-      : "复习提交未确认，请保留答案并用同一条目重试；不会假定成功。");}
+      : "复习提交未确认，请保留答案并重试同一条目。");}
     finally {setBusy(false);}
   }
-  const queue = <>{!focusMode?<button onClick={()=>void refresh()}>刷新学习队列</button>:null}
+  const queue = <>{!focusMode?<button type="button" className="learning-refresh-queue" onClick={()=>void refresh()}>刷新学习队列</button>:null}
     <ul className="stitch-learning-queue" tabIndex={-1} data-section="review" aria-label="复习队列">{items.map(item=><li key={String(item.item_key)}><button aria-pressed={itemKey===item.item_key} data-learning-item-key={item.item_key} disabled={busy} onClick={()=>void open(item.item_key)}>{learningTitle(item.display_title, "学习项目（标题尚未核对）")}</button> · 下次复习 {nextReviewTime(item.next_review)}</li>)}</ul></>;
-  return <section className="stitch-learning-review" data-focus={focusMode} aria-label={expectedJourney?"练习与复习":"学习"}><header className="stitch-learning-review-heading"><div><p className="stitch-learning-eyebrow">学习项目 · 绑定题目与版本</p><h2>{expectedJourney?"练习与复习":"学习"}</h2></div><button type="button" aria-pressed={focusMode} onClick={()=>{const next=!focusMode;setFocusMode(next);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:next}));}}>{focusMode?"退出聚焦模式":"进入聚焦模式"}</button></header>
-    {Object.values(learningDrafts).length>0?<section className="stitch-learning-drafts stitch-learning-glass" aria-label="未提交学习草稿"><p>以下答案尚未提交复习；题目修订分别保留。</p>{Object.values(learningDrafts).map(draft=><details key={draft.assessment_id}><summary>学习草稿 · {learningTitle(items.find(item=>item.item_key===draft.item_key)?.display_title, expectedJourney?.item_key===draft.item_key?expectedJourney.display_title:undefined, "学习项目（标题尚未核对）")}</summary><p>学习项目键 {draft.item_key} · 知识修订 {draft.knowledge_version}</p><label>保留的学习答案 {draft.assessment_id}<textarea readOnly value={draft.answer}/></label><button disabled={busy} onClick={()=>void open(draft.item_key)}>打开草稿题目 {draft.item_key}</button><button disabled={busy||pendingReviews.some(entry=>entry.item_key===draft.item_key)||reviewPending&&itemKey===draft.item_key} onClick={()=>void discardDraft(draft)}>丢弃草稿 {draft.item_key}</button></details>)}</section>:null}
+  return <section className="stitch-learning-review" data-focus={focusMode} aria-label={expectedJourney?"练习与复习":"学习"}><header className="stitch-learning-review-heading"><div><h2>{expectedJourney||onReturnCourse?"练习与复习":"学习"}</h2></div><button type="button" aria-pressed={focusMode} onClick={()=>{const next=!focusMode;setFocusMode(next);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:next}));}}>{focusMode?"退出聚焦模式":"进入聚焦模式"}</button></header>
+    {Object.values(learningDrafts).length>0&&<section className="stitch-learning-drafts stitch-learning-glass" aria-label="未提交学习草稿">
+      {Object.values(learningDrafts).map((draft,index,list)=><details key={draft.assessment_id} data-assessment-id={draft.assessment_id}>
+        <summary>学习草稿 · {learningTitle(items.find(item=>item.item_key===draft.item_key)?.display_title,
+          expectedJourney?.item_key===draft.item_key?expectedJourney.display_title:undefined, "学习项目（标题尚未核对）")}
+          <small>未提交{list.length>1?` · ${index+1}/${list.length}`:""}</small>
+        </summary>
+        <label>草稿答案<textarea readOnly rows={2} value={draft.answer}/></label>
+        <div className="learning-draft-actions">
+          <button type="button" disabled={busy} onClick={()=>void open(draft.item_key)}>打开草稿题目</button>
+          <button type="button" disabled={busy||pendingReviews.some(entry=>entry.item_key===draft.item_key)||reviewPending&&itemKey===draft.item_key} onClick={()=>void discardDraft(draft)}>丢弃草稿</button>
+        </div>
+        <details className="learning-draft-identity"><summary>题目与版本</summary>
+          <p>学习项目键 {draft.item_key}</p><p>题目 {draft.assessment_id}</p>
+          {draft.question_version&&<p>题目版本 {draft.question_version}</p>}
+          <p className="learning-draft-revision">知识修订：{draft.knowledge_version}</p>
+        </details>
+      </details>)}
+    </section>}
     {pendingReviews.length>1?<section className="stitch-learning-glass" aria-label="未确认复习请求"><p>有多个未确认的复习请求，请明确选择；其他请求仍保留。</p>{pendingReviews.map(entry=><button key={entry.client_event_id} disabled={busy} onClick={()=>void open(entry.item_key)}>恢复复习请求 {entry.item_key}</button>)}</section>:null}
     <section className="stitch-learning-glass" aria-label="学习项目目录"><header className="stitch-learning-card-heading"><h3>学习队列</h3><span>当前已读 {items.length} 项</span></header>{expectedJourney?<details aria-label="学习队列工具"><summary>学习队列</summary>{queue}</details>:queue}</section>
-    <details className="stitch-learning-locator" aria-label="按键定位学习项目"><summary>按学习项目键定位</summary><form onSubmit={event=>{event.preventDefault();void open(itemKey);}}><label>学习项目键 <input value={itemKey} disabled={busy||reviewPending} onChange={event=>{epoch.current+=1;setItemKey(event.target.value);setState(null);}} /></label><button disabled={!itemKey.trim()||busy} title={!itemKey.trim()?"需要先输入学习项目键":undefined}>读取项目</button></form></details>
+    <details className="stitch-learning-locator" aria-label="按键定位学习项目"><summary>按学习项目键定位</summary><form onSubmit={event=>{event.preventDefault();void open(itemKey);}}><label>学习项目键 <input value={itemKey} disabled={busy||reviewPending} onChange={event=>{epoch.current+=1;setItemKey(event.target.value);setState(null);setReadIssue(null);setMessage("");setFailureDetails(null);setFailureReason(null);}} /></label><button disabled={!itemKey.trim()||busy} title={!itemKey.trim()?"需要先输入学习项目键":undefined}>读取项目</button></form></details>
     {state?<article className="stitch-learning-assessment stitch-learning-glass">{(()=>{const learner=record(state.learner);const assessment=learner.assessment?record(learner.assessment):null;return <>
       {!expectedJourney?<p aria-label="当前学习项目">{learningTitle(items.find(item=>item.item_key===itemKey)?.display_title, "学习项目（标题尚未核对）")}</p>:null}
       <h3>复习题</h3>
       {onReturnCourse && courseLearningTarget(itemKey) && assessment && typeof assessment.knowledge_id === "string" && assessment.knowledge_id.length > 0 && assessment.knowledge_version === assessment.knowledge_id ? <button type="button" disabled={busy||reviewPending} onClick={()=>onReturnCourse(itemKey, assessment.knowledge_id as string, assessment.knowledge_version as string)}>返回原课程与绑定版本</button> : null}
-      {assessment&&typeof assessment.question==="string"?<p>{assessment.question}</p>:<p>此学习项目没有可用的真实题目。请从知识页面创建学习题后再来复习。</p>}
+      {assessment&&typeof assessment.question==="string"?<p className="learning-question">{assessment.question}</p>:<p>暂无题目，请先从知识页创建学习题。</p>}
       <RawReceiptButton label="学习项目与题目版本" category="data" payload={{item_key:state.item_key,...Object.fromEntries(["assessment_id","question_version","knowledge_id","knowledge_version","source_id","anchor_id"].filter(field=>assessment?.[field]!==undefined).map(field=>[field,assessment![field]]))}} />
       <section className="stitch-learning-answer"><h4>先独立作答</h4><label>本次答案 <textarea value={answer} disabled={busy||reviewPending||!assessment||!!working&&!working.server} onChange={event=>edit({answer:event.target.value,checked_correct:null,rating:null})} /></label>
       <button type="button" disabled={busy||!assessment||!answer.trim()} onClick={()=>edit({answer_revealed:true})}>{answerRevealed?"已显示核对内容":"查看答案与核对内容"}</button></section>
       {answerRevealed&&assessment&&typeof assessment.content==="string"?<section className="stitch-learning-revealed" aria-label="答案与核对内容"><h4>答案与核对内容</h4><p>{assessment.content}</p><small>来自本题绑定的知识修订快照</small></section>:null}
       <div className="stitch-learning-review-controls"><fieldset disabled={busy||reviewPending||!answerRevealed}><legend>按答案核对</legend><label><input type="radio" name="learning-correct" checked={checkedCorrect===true} onChange={()=>edit({checked_correct:true})} /> 回答正确</label><label><input type="radio" name="learning-correct" checked={checkedCorrect===false} onChange={()=>edit({checked_correct:false})} /> 回答不正确</label></fieldset>
       <label>学习者自评 <select value={rating} disabled={busy||reviewPending||!answerRevealed} onChange={event=>edit({rating:event.target.value?Number(event.target.value):null})}><option value="">选择本次难度</option><option value="1">忘记</option><option value="2">困难</option><option value="3">一般</option><option value="4">轻松</option></select></label>
-      <p>对错反馈与难度自评分别选择；当前复习规则要求答错选“忘记”，答对选“困难 / 一般 / 轻松”。两者均不会证明知识正确或机器能力。</p>
-      {rating&&checkedCorrect!==null&&!ratingConsistent?<p role="alert">所选难度与对错不符合当前复习规则；答错选“忘记”，答对选择其他难度。</p>:null}
+      <p>答错选“忘记”，答对按难度自评。</p>
+      {rating&&checkedCorrect!==null&&!ratingConsistent?<p role="alert">{checkedCorrect?"答对请选择其他难度。":"答错请选择“忘记”。"}</p>:null}
       <button disabled={busy||!assessment||!answer.trim()||!ratingConsistent} onClick={()=>void review()}>记录复习结果</button></div>
-      <section className="stitch-learning-machine"><h4>机器能力状态</h4><p>{record(state.machine).status==="not_recorded"?"尚无机器能力记录。": "机器能力有单独记录，请查看详情。"}</p><RawReceiptButton label="机器能力详细记录" payload={state.machine} /></section>
-    </>})()}<details className="stitch-learning-history" tabIndex={-1} data-section="record" aria-label="复习记录与回执"><summary>历史与回执</summary><p>{historySummary(history)}</p><RawReceiptButton label="复习历史与提交详情" payload={history} /></details></article>:null}
+      <RawReceiptButton label="机器能力详细记录" category="runtime" payload={state.machine}/>
+    </>})()}<details className="stitch-learning-history" tabIndex={-1} data-section="record" aria-label="复习记录与回执">
+      <summary>历史与回执</summary><p>{historySummary(history)}</p>
+      {pastAnswers.length>0&&<ol aria-label="已保存作答">{pastAnswers.map(row=>{
+        const assessment=record(state.learner).assessment;
+        const same=assessment && typeof assessment==="object" && record(assessment).assessment_id===row.assessmentId
+          && record(assessment).knowledge_version===row.knowledgeVersion
+          && (record(assessment).question_version??null)===row.questionVersion;
+        return <li key={row.eventId}>
+          <strong>{same?"本题":"其他题目版本"} · {row.correct?"自评答对":"自评答错"}</strong>
+          <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{row.answer}</p>
+          <small>当时安排 · {nextReviewTime(row.nextReview)}</small>
+        </li>;
+      })}</ol>}
+      <RawReceiptButton label="复习历史与提交详情" payload={history} />
+    </details></article>:null}
     {message?<p role="status">{message}</p>:null}
-    {failureDetails?<RawReceiptButton label="学习操作错误详情" payload={failureDetails}/>:null}
+    {readIssue?.key===itemKey&&<>
+      {readIssue.submission&&<details><summary>本次提交</summary>
+        <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{String(readIssue.submission.body.answer)}</p>
+        <small>回执中的复习安排 · {nextReviewTime(readIssue.submission.receipt.next_review)}</small>
+      </details>}
+      <button type="button" disabled={busy} onClick={()=>void open(itemKey,undefined,readIssue.submission)}>重新读取复习记录</button>
+    </>}
+    {failureDetails?<RawReceiptButton label="学习操作错误详情" failure={readIssue?.submission?failureDetails.origin:undefined} payload={readIssue?.submission?.receipt??failureDetails.origin}/>:null}
     {failureReason ? <p className="state-reason">{failureReason}</p> : null}
     {discardConfirm.dialog}</section>;
 }

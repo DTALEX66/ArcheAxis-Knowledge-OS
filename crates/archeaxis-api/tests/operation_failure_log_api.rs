@@ -50,6 +50,35 @@ async fn initial(app: &Router) -> Value {
     v
 }
 #[tokio::test]
+async fn unknown_operations_with_identical_metadata_get_independent_entries() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("workspace.sqlite")).unwrap();
+    let app = router(store.clone());
+    let state = initial(&app).await;
+    let (status, history) = log(&app, "read", scope(&state)).await;
+    assert_eq!(status, 200);
+    let mut unknown = event(&history);
+    unknown["operation"] = json!("unknown_operation");
+    let (status, first) = log(&app, "append", unknown.clone()).await;
+    assert_eq!(status, 200);
+    let (status, second) = log(&app, "append", unknown).await;
+    assert_eq!(status, 200);
+    let rows = second["entries"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_ne!(rows[0]["entry_id"], rows[1]["entry_id"]);
+    assert_eq!(rows[0]["count"], 1);
+    assert_eq!(rows[1], first["entries"][0]);
+    assert_eq!(log(&app, "read", scope(&state)).await.1, second);
+    drop(app);
+    store.close().await.unwrap();
+    let reopened = Store::open(&dir.path().join("workspace.sqlite")).unwrap();
+    let app = router(reopened.clone());
+    assert_eq!(log(&app, "read", scope(&state)).await.1, second);
+    drop(app);
+    reopened.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn real_store_reopen_preserves_only_bounded_metadata_without_touching_near_budget_drafts() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("workspace.sqlite");

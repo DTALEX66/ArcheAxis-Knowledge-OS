@@ -9,13 +9,13 @@ function matchingTitle(material: RequestSummary["material"], presentation?: Mate
   return identity(material)===identity(presentation.identity)?presentation.title:undefined;
 }
 /** User confirmation reads the exact frozen request, never the current configuration. */
-export function FrozenRequestSummary({request, destinationCandidates, materialPresentation}: {request: RequestSummary; destinationCandidates?: string[]; materialPresentation?: MaterialPresentation}) {
+export function FrozenRequestSummary({request, destinationCandidates, materialPresentation, historical=false}: {historical?:boolean; request: RequestSummary; destinationCandidates?: string[]; materialPresentation?: MaterialPresentation}) {
   const profile = request.model_configuration?.profile;
   const purposes: Record<string, string> = {companion: "日常陪伴", material_learning: "材料学习"};
   const material = request.material;
   const materialTitle=matchingTitle(material,materialPresentation);
-  return <section className="frozen-request-summary" aria-label="待确认请求">
-    <p>待发送问题：{request.question}</p>
+  return <section className="frozen-request-summary" aria-label={historical?"原请求":"待确认请求"}>
+    <p>{historical?"原问题":"待发送问题"}：{request.question}</p>
     <dl>
       <dt>用途</dt><dd>{purposes[request.purpose] ?? request.purpose}</dd>
       <dt>材料范围</dt><dd>{material?.kind === "document" ? `${materialTitle?`《${materialTitle}》，`:""}已保存文档第 ${material.version} 版${material.block_id?"，指定内容块":""}` : material ? `${materialTitle?`《${materialTitle}》，`:""}已固定提取结果` : "不附加材料"}{request.selection ? "，仅所选片段" : material ? "，当前版本全文" : ""}</dd>

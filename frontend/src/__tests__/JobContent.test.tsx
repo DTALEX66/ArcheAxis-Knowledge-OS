@@ -32,7 +32,7 @@ describe("Core job content",()=>{
   expect(notice).toHaveTextContent("当前界面没有语音模型目录选择器");
   expect(notice).not.toHaveTextContent("C:/registered/asr");
   const diagnostics=renderHook(useDiagnostics);
-  await userEvent.setup().click(screen.getByRole("button",{name:"查看语音组件诊断：语音转写模型缺失诊断"}));
+  await userEvent.setup().click(screen.getByRole("button",{name:"查看诊断：语音转写模型缺失诊断"}));
   expect(diagnostics.result.current.some(entry=>entry.label==="语音转写模型缺失诊断"&&JSON.stringify(entry.payload).includes("ASR model directory not found"))).toBe(true);
   await waitFor(()=>expect(screen.getByRole("button",{name:"执行真实语音转写"})).toBeEnabled());
   expect(screen.queryByLabelText("Core 提取正文")).not.toBeInTheDocument();
@@ -232,7 +232,7 @@ describe("Core job content",()=>{
    else rejectCandidate(new Error("old request failure"));
   });
   expect(screen.queryByText("已创建来源与引文绑定的知识候选，尚未接受。")).toBeNull();
-  expect(screen.queryByText("知识候选创建未确认，请保留正文与选区重试。")).toBeNull();
+  expect(screen.queryByText(/知识候选创建未确认|候选读回未确认|知识候选创建被拒绝/)).toBeNull();
   expect(screen.queryByText(/候选 old-knowledge/)).toBeNull();
  });
  it("SIMULATED: tells the user the expected cost before executing media, and refuses to promise a whole job past the ceiling",async()=>{

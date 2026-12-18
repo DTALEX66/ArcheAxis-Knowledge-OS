@@ -41,7 +41,7 @@ describe("App shell", () => {
   it.each([
     ["workspace","今日工作台"], ["library","资料库"], ["intake","资料库"],
     ["vault","知识库"], ["evidence","知识库"], ["ai-assets","知识库"],
-    ["learning","学习"], ["exchange","资料库"], ["settings","能力中心"],
+    ["learning","练习与复习"], ["exchange","资料库"], ["settings","全部能力与未来蓝图"],
   ] as [SpaceId,string][])("routes native %s to the existing canonical view",async(spaceId,heading)=>{
     const invoke=vi.fn(async(command:string,_args?:Record<string,unknown>)=>{
       if(command!=="core_command")throw new Error("legacy native command forbidden");
@@ -96,6 +96,7 @@ describe("App shell", () => {
       new KeyboardEvent("keydown", {key:"i",ctrlKey:true,altKey:true,metaKey:true}),
       new KeyboardEvent("keydown", {key:"i",ctrlKey:true,altKey:true}),
     ];
+    events.push(new KeyboardEvent("keydown",{key:"i",ctrlKey:true,altKey:true,keyCode:229}));
     Object.defineProperty(events[4], "getModifierState", {value:(key:string)=>key==="AltGraph"});
     for(const event of events) act(() => window.dispatchEvent(event));
     expect(screen.queryByRole("complementary", {name:"相关资料"})).not.toBeInTheDocument();

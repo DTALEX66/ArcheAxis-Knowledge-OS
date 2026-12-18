@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import type { PublicResearchReceiptDto } from "../api/generated/core-contract";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PublicResearchPanel, type PublicResearchHit, type PublicResearchSnapshot } from "../components/PublicResearchPanel";
 
@@ -17,6 +18,12 @@ it("never sends a query from an unavailable production panel and keeps only an e
 
 it("passes only explicitly entered public terms and selected families to a supplied presentation callback",()=>{
  const search=vi.fn();render(<PublicResearchPanel snapshot={{status:"idle"}} onSearch={search} onKeepNote={()=>true}/>);
+ const help=screen.getByLabelText("检索范围和结果");
+ expect(help).not.toHaveAttribute("open");
+ expect(screen.getByText("只向所选来源发送关键词，不发送正文或附件，请勿填写隐私内容。")).toBeVisible();
+ expect(screen.getByText(/英文 Wikipedia/)).toHaveTextContent("OpenAlex");
+ fireEvent.click(within(help).getByText("查看说明"));
+ expect(within(help).getByText(/每个来源最多返回 3 条/)).toBeVisible();
  expect(search).not.toHaveBeenCalled();query();fireEvent.click(screen.getByRole("checkbox",{name:"社区"}));
  fireEvent.click(screen.getByRole("button",{name:"检索公开资料"}));
  expect(search).toHaveBeenCalledWith("公开关键词",["encyclopedia","research"],"academia");
@@ -74,6 +81,72 @@ it("opens a returned stats discussion as a source page",()=>{
  expect(screen.getByRole("link",{name:"打开来源页面"})).toHaveAttribute("href","https://stats.stackexchange.com/questions/123/example");
 });
 
+it("keeps long excerpts in keyboard-accessible reading areas without truncating selected text",()=>{
+ const first={...hit("one"),excerpt:"开始\n"+"公开资料 ".repeat(1500)+"末尾"};
+ const second=hit("two","https://example.test/other");
+ render(<PublicResearchPanel snapshot={read([first,second])} onKeepNote={()=>true}/>);query();
+ for(const n of [1,2])fireEvent.click(screen.getByRole("checkbox",{name:"对照结果 "+n}));
+ const compare=within(screen.getByRole("region",{name:"公开来源对照"}));
+ [first,second].forEach((entry,index)=>{
+  const area=compare.getByRole("region",{name:"对照 "+(index+1)+" 摘录"});
+  expect(area.tabIndex).toBe(0);
+  expect(area.textContent).toContain(entry.excerpt);
+  expect(compare.getByRole("combobox",{name:"对照 "+(index+1)+" 判断"})).toHaveValue("unclassified");
+ });
+});
+
+const wikiRecord=(excerpt:string):PublicResearchHit=>({
+  ...hit("wiki","https://en.wikipedia.org/w/index.php?oldid=81"),family:"encyclopedia",provider:"wikipedia",
+  locator:"pageid=7;revid=81;section=0",excerpt,
+});
+
+it("shows a continuous Wikipedia lead while keeping the unmodified excerpt, stance and authored note",()=>{
+ const prose="中文 e\u0301 与 [[观测]] 的说明。";
+ const original="{{Short description|模板}}\n{{Infobox\n| link={{nested|1}}\n}}\n"+prose+"<ref>出处</ref>下一句。";
+ const source=wikiRecord(original),save=vi.fn((_text:string)=>true);
+ render(<PublicResearchPanel snapshot={read([source])} onKeepNote={save}/>);query();
+ fireEvent.click(screen.getByRole("checkbox",{name:"对照结果 1"}));
+ const compare=within(screen.getByRole("region",{name:"公开来源对照"}));
+ const lead=compare.getByRole("region",{name:"对照 1 正文节选"});
+ expect(lead.querySelector("[data-research-lead]")?.textContent).toBe(prose);
+ expect(lead).not.toHaveTextContent(/Infobox|下一句/);
+ expect(compare.getByRole("combobox",{name:"对照 1 判断"})).toHaveValue("unclassified");
+ const toggle=compare.getByText("查看原始摘录");
+ expect(toggle.closest("details")).not.toHaveAttribute("open");
+ fireEvent.click(toggle);
+ const raw=compare.getByRole("region",{name:"对照 1 摘录"});
+ expect(raw).toBeVisible();
+ expect(raw.tabIndex).toBe(0);
+ expect(raw.textContent).toBe("wikipedia · "+original);
+ expect(save).not.toHaveBeenCalled();
+ fireEvent.click(compare.getByRole("button",{name:"把对照记录加入未决草稿"}));
+ expect(save.mock.calls[0][0]).toContain("摘录："+original);
+});
+
+it.each([
+ ["unbalanced template",{excerpt:"{{Infobox\n下一行。"}],
+ ["fragment interrupted by a citation",{excerpt:"{{note}}\n主语<ref>引用</ref>谓语。"}],
+ ["ambiguous formatting",{excerpt:"{{note|<nowiki>}}</nowiki>}}\n错误边界。"}],
+ ["other site",{provider:"dbpedia"}],["metadata",{content:"metadata"}],
+ ["mismatched upstream revision",{locator:"pageid=7;revid=82;section=0"}],
+ ["missing locator",{locator:null}],
+] as const)("keeps the complete Wikipedia lead source for %s",(_,overrides)=>{
+ const source={...wikiRecord("{{note}}\n一条原始陈述。"),...overrides};
+ render(<PublicResearchPanel snapshot={read([source])} onKeepNote={()=>true}/>);query();
+ fireEvent.click(screen.getByRole("checkbox",{name:"对照结果 1"}));
+ const compare=within(screen.getByRole("region",{name:"公开来源对照"}));
+ expect(compare.queryByText("查看原始摘录")).toBeNull();
+ expect(compare.getByRole("region",{name:"对照 1 摘录"}).textContent).toContain(source.excerpt);
+});
+
+it("does not replace same-address Wikipedia lead records with a single preview",()=>{
+ const source=wikiRecord("{{note}}\n先前陈述。"), newer={...source,id:"also",excerpt:"{{note}}\n另一条完整陈述。"};
+ render(<PublicResearchPanel snapshot={read([source,newer])} onKeepNote={()=>true}/>);query();
+ fireEvent.click(screen.getByRole("checkbox",{name:"对照结果 1"}));
+ const raw=screen.getByRole("region",{name:"对照 1 摘录"});
+ for(const item of [source,newer])expect(raw.textContent).toContain(item.excerpt);
+});
+
 it("preserves every same-address record and writes comparisons only as unverified authored notes",()=>{
  const save=vi.fn((_text:string)=>true);const hits=[hit("first"),hit("second"),hit("other","https://example.test/other")];
  render(<PublicResearchPanel snapshot={read(hits)} onKeepNote={save}/>);query();
@@ -98,9 +171,27 @@ it("does not call a partial empty response a completed zero-result search",()=>{
  expect(screen.getByText("本次所选来源均完成，未返回匹配结果。")).toBeInTheDocument();
 });
 
+it.each([["partial","部分完成"],["failed","检索失败"],["cancelled","已请求停止"],["unknown","结果未知"]] as const)(
+ "keeps %s recovery visible and uses readable journal labels", (state,label)=>{
+  const stored:PublicResearchReceiptDto={
+    schema:"archeaxis.public-research-receipt/v1",workspace_id:"isolated",restore_epoch:"epoch",request_id:"one-request",
+    query:"公开关键词",families:["encyclopedia","community","research"],limit:3,state,channels:null,reason_code:null,
+    provider_stop_state:"unknown",knowledge_admission:"not_executed",
+  };
+  const reload=vi.fn(),search=vi.fn();
+  render(<PublicResearchPanel receipt={stored} journal={[stored]} requestId={stored.request_id} snapshot={read([])}
+    onKeepNote={()=>true} onSearch={search} onRead={reload}/>);
+  expect(screen.getByText("请求状态："+label+" · 知识采用：未执行。")).toBeVisible();
+  expect(screen.getByRole("list",{name:"最近公开请求"})).toHaveTextContent("公开关键词 · "+label);
+  expect(screen.getByRole("button",{name:"回读本次公开请求"})).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"回读请求 公开关键词"}));
+  expect(reload).toHaveBeenCalledWith(stored);expect(reload).toHaveBeenCalledOnce();expect(search).not.toHaveBeenCalled();
+});
 it("distinguishes reading the stored receipt from a new explicit network search and keeps partial results",()=>{
  const search=vi.fn(),readReceipt=vi.fn();
  render(<PublicResearchPanel snapshot={read([hit("retained")])} requestId="synthetic-request" onRead={readReceipt} onSearch={search} onKeepNote={()=>true}/>);query();
+ expect(screen.queryByText("synthetic-request")).toBeNull();
+ expect(screen.getByRole("button",{name:/公开检索请求编号/})).toBeEnabled();
  expect(screen.getByText(/回读只读取这次请求的已存回执/)).toHaveTextContent("不会重新联网");
  expect(screen.getByText(/部分来源尚未完成/)).toHaveTextContent("已返回的结果仍保留");
  fireEvent.click(screen.getByRole("button",{name:"回读本次公开请求"}));

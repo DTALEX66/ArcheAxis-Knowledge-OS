@@ -92,6 +92,9 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
   it("explains concrete actions, saved locations, failure next steps and terms for every stage", async () => {
     const onPage = vi.fn(); render(<FirstUseGuide onPage={onPage}/>);
     await screen.findByRole("dialog", { name: "首次使用引导" });
+    const start=within(screen.getByRole("region",{name:"先完成一次真实保存"}));
+    expect(start.getByRole("button",{name:"带我操作：导入、阅读与保存"})).toBeEnabled();
+    expect(start.getByText("离线也能用，请自行选择文件并保存。")).toBeVisible();
     fireEvent.click(screen.getByText("查看完整10步流程参考"));
     for (const step of FIRST_USE_STEPS) {
       fireEvent.click(within(screen.getByRole("navigation", { name: "引导步骤" })).getByRole("button", { name: step.label }));
@@ -99,6 +102,7 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
       expect(screen.getByText("保存后在哪找")).toBeInTheDocument(); expect(screen.getByText("没有成功怎么办")).toBeInTheDocument();
       const summary = screen.getByText("核对结果与名词说明"); expect(summary.parentElement).not.toHaveAttribute("open");
       fireEvent.click(summary); expect(summary.parentElement?.querySelectorAll("dt")).toHaveLength(2);
+      if (step.id === "read") expect(dialog()).toHaveTextContent("点“版本”可只读查看旧版");
       if (step.id === "recovery") {
         expect(dialog()).not.toHaveTextContent(/隔离测试|核对产物|回执|Core|CAS/);
         expect(dialog()).toHaveTextContent("确认它已出现在备份列表中");

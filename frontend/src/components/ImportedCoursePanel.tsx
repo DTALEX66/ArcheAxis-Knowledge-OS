@@ -32,11 +32,34 @@ import "./ImportedCoursePanel.css";
 
 const EditablePptxCourseEditor = lazy(() => import("./EditablePptxCourseEditor"));
 
+// Only known local validation hints belong on the lesson surface.
+// A service error can share their prefix and still include a path or request data.
+const answerHints = new Set([
+  "请先填写有效答案。", "短答只能保存一份文字答案。", "请选择有效选项后保存。",
+  "这次未提交的作答属于另一恢复代次，不能继续。请保留历史记录并开始新一次作答。",
+  "答题草稿所属恢复代次已变化；原输入保留。", "答题草稿回执或版本身份不一致；原输入保留。",
+  "答题草稿超限或选项无效；原输入保留。", "答题草稿保存回执或正文不一致；原输入保留。",
+  "答题草稿所属工作区或恢复代次已变化；原输入保留。",
+  "答题草稿已在其他窗口更新，本次输入保留，请核对后再保存。",
+]);
+function answerFailureMessage(error: unknown) {
+  if (error instanceof Error) {
+    if (error.message === "答案超过 Core 限额；未提交。") return "答案过长，未提交。请缩短后再保存。";
+    if (answerHints.has(error.message)) return error.message;
+  }
+  return "作答结果未确认，请先查已保存作答，或用相同请求重试。";
+}
+
 function courseFailureMessage(failure: string, pendingSave: boolean) {
+  if (failure === "文档列表读取失败，请重新浏览已保存文档。" || failure === "课程格式、原件或版本无法核对，已保存内容未替换。") return failure;
+  if (failure.startsWith("PPTX 原件已保全；课程尚未保存。")) return "PPTX 原件已保全，课程尚未保存。";
+  if (failure.startsWith("原件已保全；课程尚未保存。")) return "原件已保全，课程尚未保存。";
+  if (failure.startsWith("原件保全结果尚未确认")) return "原件保全结果未知，课程尚未提交。";
+  if (/^(PPTX )?原件已保全；课程保存结果待核对。/.test(failure)) return "原件已保全，课程保存结果待核对。";
   const summary = userErrorMessage(failure);
   return summary !== userErrorMessage(null) ? summary : pendingSave
-    ? "课程保存结果仍待核对；请保留当前选择，使用同一次保存重试或打开运行诊断。"
-    : "课程内容暂时无法读取，请核对文件格式；具体原因见运行诊断。";
+    ? "课程保存结果待核对，请保留当前选择，重试原保存请求。"
+    : "课程暂时无法读取，请核对文件格式。";
 }
 
 const feedbackLabels = { invalid_response: "请选择有效选项后核对。", no_reference: "此题未提供可用参考答案，请自行复核。",
@@ -57,6 +80,7 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
   const [feedback, setFeedback] = useState<string>();
   const [phase, setPhase] = useState<"idle" | "starting" | "pending" | "submitting" | "saved" | "cancelling" | "cancelled">("idle");
   const [busy, setBusy] = useState(false), [saveMessage, setSaveMessage] = useState(""), [saveError, setSaveError] = useState("");
+  const [answerFailure, setAnswerFailure] = useState<{ cause: unknown }>();
   const [savedDraft, setSavedDraft] = useState({ revision: 0, values: [] as string[] });
   const [draftRetry, setDraftRetry] = useState<AnswerDraftWrite>();
   const [history, setHistory] = useState<CourseHistoryRow[] | null>(null), [cursor, setCursor] = useState<string | null>(null);
@@ -75,11 +99,16 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
   useEffect(() => () => { epoch.current++; }, []);
   async function action(work: (current: () => boolean) => Promise<void>) {
     if (lock.current) return;
-    lock.current = true; setBusy(true); setSaveError(""); const request = epoch.current;
+    lock.current = true; setBusy(true); setSaveMessage(""); setSaveError(""); setAnswerFailure(undefined); const request = epoch.current;
     const current = () => epoch.current === request;
     try { await work(current); }
-    catch (error) { if (current()) setSaveError(error instanceof Error && /^(请先填写|短答只能|请选择有效|答案超过|这次未提交的作答属于|答题草稿)/.test(error.message)
-      ? error.message : "作答操作结果未确认；保留当前请求，可同请求重试或读取已保存记录。"); }
+    catch (error) {
+      if (current()) {
+        setSaveMessage("");
+        setAnswerFailure({ cause: error });
+        setSaveError(answerFailureMessage(error));
+      }
+    }
     finally { lock.current = false; if (current()) setBusy(false); }
   }
   function activeDraftBasis(): AnswerDraftBasis | undefined {
@@ -90,7 +119,8 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
   function writableAttempt() {
     const current = attempt.current;
     if (current?.originRestoreEpoch !== undefined && current.originRestoreEpoch !== activeRestoreEpoch()) {
-      setSaveError("原尝试的恢复代次已变化或暂时无法确认。请读取历史核对。");
+      setSaveMessage(""); setAnswerFailure(undefined);
+      setSaveError("无法核对原作答的恢复状态，请读取已保存作答。");
       return undefined;
     }
     return current;
@@ -133,7 +163,7 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
       });
       if (status) {
         setSavedDraft({ revision: 0, values: [] });
-        setPhase("pending"); setSaveMessage(`已开始记录；可保存草稿、提交或取消。${materialLabels[status]}`);
+        setPhase("pending"); setSaveMessage(`已开始记录。${materialLabels[status]}`);
       }
     });
   }
@@ -160,13 +190,13 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
         if (observed.revision <= request.expected_revision) throw error;
         setSavedDraft({ revision: observed.revision, values: observed.values ?? [] });
         setDraftRetry(undefined);
-        throw new Error("答题草稿已在其他窗口更新；本次输入保留，请核对后再次选择保存。");
+        throw new Error("答题草稿已在其他窗口更新，本次输入保留，请核对后再保存。");
       }
       if (!current()) return;
       checkDraftBasis(basis);
       setSavedDraft({ revision: receipt.revision, values: request.values });
       setDraftRetry(undefined);
-      setSaveMessage("答案草稿已保存；可以离开并在重开后继续原尝试。");
+      setSaveMessage("答案草稿已保存，重开后可继续。");
     });
   }
   async function submit() {
@@ -192,7 +222,7 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
       await cancelCourseAttempt(active);
       if (current()) {
         clearHistoryPage(); setDraftRetry(undefined);
-        setPhase("cancelled"); setSaveMessage("本次作答已取消；未将它当作已提交结果。");
+        setPhase("cancelled"); setSaveMessage("本次作答已取消，未提交。");
       }
     });
   }
@@ -209,7 +239,7 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
       if (next) seenCursors.current.add(next);
       setHistory(previous => more ? [...(previous ?? []), ...page.rows] : page.rows);
       setCursor(page.nextCursor);
-      setSaveMessage(`已读回本版作答，参考答案待核验。${materialLabels[page.materialStatus]}`);
+      setSaveMessage(!more && !page.rows.length ? materialLabels[page.materialStatus] : `已读回本版作答，参考答案待核验。${materialLabels[page.materialStatus]}`);
     });
   }
   function changed() {
@@ -238,18 +268,19 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
           {phase === "pending" ? "保存作答" : "重试保存同一作答"}</button>
         <button type="button" disabled={busy || staleResume} onClick={() => void cancel()}>{phase === "cancelling" ? "重试取消" : "取消本次"}</button>
       </> : null}
-      {staleResume ? <p>原尝试的恢复代次已变化或暂时无法确认。请读取历史核对。</p> : null}
+      {staleResume ? <p>无法核对原作答的恢复状态，请读取已保存作答。</p> : null}
       <button type="button" disabled={busy} onClick={() => void loadHistory()}>读取已保存作答</button>
       </div>
-      {saveMessage ? <p role="status">{saveMessage}</p> : null}{saveError ? <p role="alert">{saveError}</p> : null}
+      {saveMessage ? <p role="status">{saveMessage}</p> : null}
+      {saveError ? <><p role="alert">{saveError}</p>{answerFailure ? <RawReceiptButton label="课件作答失败" payload={answerFailure.cause}/> : null}</> : null}
       {history ? <div className="course-attempt-history"><p>选择题按原课件在本机计分，未计入复习或掌握。</p>
-        {!history.length ? <p>此版本暂无记录。</p> : <ul>{history.map(row => {
+        {!history.length ? saveError ? null : <p>此版本暂无记录，可开始记录本次作答。</p> : <ul>{history.map((row, index) => {
           const values = row.answer === null ? null : courseAnswerValues(row.answer, question);
           const active = phase === "pending" && attempt.current?.attemptId === row.attemptId;
           const eligible = restoreEpoch !== undefined && row.originRestoreEpoch === restoreEpoch;
           return <li key={row.attemptId} data-course-attempt-id={row.attemptId}>{row.state === "pending" ? "未提交" : row.state === "cancelled" ? "已取消" : "已提交"}
             {row.state === "pending" ? <>
-              <p>编号 {row.attemptId} · {row.createdAt}</p>
+              <p>第 {index + 1} 条 · {row.createdAt}</p>
               {eligible ? <button type="button" disabled={busy || !canChooseHistory || active} onClick={() => void resume(row)}>
                 {active ? "正在继续此尝试" : "继续此尝试"}</button> : <p>{restoreEpoch === undefined ? "工作区恢复代次尚未确认。" : "此尝试来自较早的恢复代次，仅保留历史。"}</p>}
             </> : null}
@@ -257,6 +288,7 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
               <p>{localResult(question, values)}{row.selfReport && " · 自报"}{row.rating && ` · 自评 ${row.rating}`}</p></>
               : "；此记录格式无法由本课程读取，原记录仍保留。" : null}</li>;
         })}</ul>}
+        {history.some(row => row.state === "pending") ? <RawReceiptButton label="课件作答记录标识" category="data" payload={history.map((row, index) => ({ row: index + 1, attempt_id: row.attemptId, state: row.state }))}/> : null}
         {cursor ? <button type="button" disabled={busy} onClick={() => void loadHistory(true)}>读取更多作答</button> : null}</div> : null}
       {submitted && onReview && <button type="button" disabled={busy || !canChooseHistory} onClick={onReview}>用学伴复习这道题</button>}
     </div> : null}
@@ -393,7 +425,7 @@ function CoursePlayer({ course, identity, stored, onDirtyChange }: { course: Cou
         setCurrent(scenes.findIndex(scene=>scene.order===order));setPositionReady(true);setSliderProgress(record.sliderProgress);
         setNarrationProgress(record.narrationProgress);setNarrationRead(value=>value+1);
       } catch {
-        if(epoch===positionEpoch.current)setPositionError("已保存位置暂时无法核对；可以继续阅读，重新读取后再保存位置。");
+        if(epoch===positionEpoch.current)setPositionError("已保存位置暂时无法核对，可继续阅读，请重读位置后再保存。");
       } finally {
         if(epoch===positionEpoch.current){positionLock.current=false;setPositionBusy(false);}
       }
@@ -425,7 +457,7 @@ function CoursePlayer({ course, identity, stored, onDirtyChange }: { course: Cou
     } catch {
       if(epoch===positionEpoch.current){
         setPositionReady(false);
-        setPositionError("课程位置结果尚未确认；保留当前场景，请重新读取后再保存。");
+        setPositionError("位置未确认，当前场景保留，请重新读取后再保存。");
       }
     } finally {
       if(epoch===positionEpoch.current){positionLock.current=false;setPositionBusy(false);}
@@ -491,6 +523,8 @@ export function ImportedCoursePanel() {
   const [answersDirty, setAnswersDirty] = useState(false);
   const dirtyOwner = useId();
   const [message, setMessage] = useState(""), [failure, setFailure] = useState("");
+  const [importFailure, setImportFailure] = useState<{ cause: unknown }>();
+  const [preservedSource, setPreservedSource] = useState<string>();
   const [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null), [listed, setListed] = useState(false);
   const locked = useRef(false), epoch = useRef(0), seenCursors = useRef(new Set<string>());
   useEffect(() => () => { epoch.current++; }, []);
@@ -499,8 +533,15 @@ export function ImportedCoursePanel() {
   async function action(work: (current: () => boolean) => Promise<void>) {
     if (locked.current) return;
     locked.current = true; setBusy(true); setFailure(""); setMessage(""); const request = epoch.current;
+    setImportFailure(undefined); setPreservedSource(undefined);
     try { await work(() => request === epoch.current); }
-    catch (error) { if (request === epoch.current) { setMessage(""); setFailure(error instanceof Error ? error.message : "操作未完成，请保留文件后重试。"); } }
+    catch (error) {
+      if (request === epoch.current) {
+        setMessage("");
+        setImportFailure({ cause: error instanceof Error && error.cause != null ? error.cause : error });
+        setFailure(error instanceof Error && error.message ? error.message : "操作未完成，请保留文件后重试。");
+      }
+    }
     finally { locked.current = false; if (request === epoch.current) setBusy(false); }
   }
   async function select(file: File) {
@@ -516,22 +557,22 @@ export function ImportedCoursePanel() {
         const pick = await (zipped ? prepareCourseArchive : prepareCoursePptx)(bytes, file.name);
         if (current()) {
           setBinary({ kind: zipped ? "archive" : "pptx", pick });
-          setMessage(zipped ? "已选择 OpenMAIC 课包。确认后使用本地归档读取。"
-            : "已选择 PowerPoint。可在本地生成文本课件，或保留文本位置和表格的视觉课件。");
+          setMessage(zipped ? "已选择 OpenMAIC 课包，确认后在本机读取。"
+            : "已选择 PowerPoint，可生成文本课件或保留位置和表格的视觉课件。");
         }
         return;
       }
       let selected: PreparedCourseImport;
       try { selected = await prepareCourseImport(bytes, file.name); }
       catch (error) { if (current() && bytes.length) setUnsupported({ bytes: bytes.slice(), fileName: file.name }); throw error; }
-      if (current()) { setPrepared(selected); setMessage("预览就绪，尚未保全或保存。请核对后确认。"); }
+      if (current()) { setPrepared(selected); setMessage("预览尚未保全或保存，请核对后确认。"); }
     });
   }
   async function preserveOriginal() {
     if (!unsupported) return;
     await action(async current => {
       const receipt = await preserveCourseOriginal(unsupported.bytes, unsupported.fileName);
-      if (current()) { setUnsupported(undefined); setMessage(`原件已保全并读回核对（来源 ${receipt.sourceId}）；未创建课程或执行不支持的内容。`); }
+      if (current()) { setUnsupported(undefined); setPreservedSource(receipt.sourceId); setMessage("原件已保全并读回核对，未创建课程或执行不支持的内容。"); }
     });
   }
   async function save() {
@@ -553,7 +594,7 @@ export function ImportedCoursePanel() {
       if (next && seenCursors.current.has(next)) throw new Error("分页已重复；请从首页刷新文档列表。");
       let page: DocumentsListDto;
       try { page = await coreCommand<DocumentsListDto>("documents_list", next ? { cursor: next } : {}); }
-      catch { throw new Error("文档列表读取失败；未当作没有已保存文档。"); }
+      catch (cause) { if (current() && !more) setListed(false); throw new Error("文档列表读取失败，请重新浏览已保存文档。", { cause }); }
       if (!Array.isArray(page.documents) || !(page.next_cursor === null || typeof page.next_cursor === "string")
         || page.documents.some(row => typeof row.document_id !== "string" || !row.document_id || typeof row.title !== "string")) throw new Error("文档列表格式无法核对。");
       if (current()) {
@@ -597,7 +638,7 @@ export function ImportedCoursePanel() {
       try {
         const saved = await reopenCourseImport(id);
         if (current()) { setStored(saved); setAttempted(false); setMessage("已从保存的原件与文档重新核对；仍是未核验课程候选。"); }
-      } catch { throw new Error("此文档不是可核对的外部课程候选，或原件、版本、内容已变化。未替换已保存内容。"); }
+      } catch (cause) { throw new Error("课程格式、原件或版本无法核对，已保存内容未替换。", { cause }); }
     });
   }
   const working = useOptionalCoreWorkingState();
@@ -608,16 +649,18 @@ export function ImportedCoursePanel() {
       onClose={() => setEditable(undefined)} renderSlide={(slide, selected) => <TextSlide slide={slide} focusElement={selected} />} />
   </Suspense>;
   return <section className="imported-course-panel" aria-label="外部课程候选">
-    <p>支持 OpenMAIC 清单、课包和 PowerPoint。PPTX 保留原件，可生成文本课件或带表格的视觉课件。</p>
+    <p>选择 OpenMAIC 清单、课包或 PowerPoint，导入时保留原件。</p>
     <label>选择课程文件<input type="file" aria-description="支持 manifest.json、.maic.zip 和 .pptx" accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
     }} /></label>
     {prepared || binary ? <div><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
       {binary?.kind === "pptx" ? <button disabled={busy || !canCreateCopy} onClick={() => void saveVisual()}>导入视觉 PPTX 课堂</button> : null}
-      <button disabled={busy} onClick={() => { setPrepared(undefined); setBinary(undefined); setMessage("已清除预览；不会删除已保全原件或撤销已提交保存。"); setFailure(""); }}>清除预览</button></div> : null}
+      <button disabled={busy} onClick={() => { setPrepared(undefined); setBinary(undefined); setMessage("预览已清除，已保全的原件和已提交的保存不受影响。"); setFailure(""); }}>清除预览</button></div> : null}
     {busy ? <p role="status">正在核对课程；关闭面板不会撤销已经提交的保存。</p> : null}
-    {message ? <p role="status">{message}</p> : null}{failure ? <><p role="alert">{courseFailureMessage(failure, attempted)}</p><RawReceiptButton label="课程导入错误详细信息" payload={{error:failure}}/></> : null}
-    {unsupported ? <div><p>课程无法按当前支持范围转换。可单独保全所选原件；这不会创建课程或执行其中的内容。</p>
+    {message ? <p role="status">{message}</p> : null}
+    {preservedSource ? <RawReceiptButton label="课程原件标识" category="data" payload={{ source_id: preservedSource }}/> : null}
+    {failure ? <><p role="alert">{courseFailureMessage(failure, attempted)}</p><RawReceiptButton label="课程导入错误详细信息" failure={importFailure?.cause} payload={{error:failure}}/></> : null}
+    {unsupported ? <div><p>无法转换此课程，可单独保全原件，不创建课程或执行内容。</p>
       <button disabled={busy} onClick={() => void preserveOriginal()}>仅保全课程原件</button></div> : null}
     {stored || prepared ? <CoursePreview key={stored?.document.document_id ?? prepared?.requestId} course={(stored?.course ?? prepared!.draft)}
       identity={stored?.document.document_id ?? prepared!.requestId} stored={stored?.course.schema === "archeaxis.imported-course/v2" ? stored : undefined} onDirtyChange={setAnswersDirty} /> : null}
@@ -628,7 +671,7 @@ export function ImportedCoursePanel() {
         const copy = await createEditablePptxCourse(stored);
         if (current()) setEditable(copy);
       })}>打开或创建 PPTX 编辑副本</button> : null}
-    <details><summary>重新打开已保存候选</summary><p>从现有文档中选择，打开时核对课程格式与原件。列表也可能包含普通文档，不凭标题认定课程身份。</p>
+    <details><summary>重新打开已保存候选</summary><p>列表包含普通文档，打开时会核对课程格式与原件。</p>
       <button disabled={busy} onClick={() => void list()}>浏览已保存文档</button>
       {listed && !rows.length ? <p>没有已保存文档。</p> : null}
       <ul>{rows.map(row => <li key={row.document_id}><button disabled={busy||answersDirty} onClick={() => void open(row.document_id, row.title)}>打开 {row.title}</button></li>)}</ul>

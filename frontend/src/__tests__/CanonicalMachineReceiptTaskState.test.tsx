@@ -36,7 +36,7 @@ it("parent and receipt-list refresh preserve pending cancellation, frozen budget
   fireEvent.click(screen.getByRole("button", { name: "执行已保存任务" }));
   await screen.findByText("当前状态：正在处理。");
   fireEvent.click(screen.getByRole("button", { name: "请求取消" }));
-  await screen.findByText("取消待确认：继续轮询实际状态。");
+  await screen.findByText("取消待确认，正在查询状态。");
   const frozenRequest = request;
   view.rerender(<><CanonicalMachineReceiptsSpace /><DiagnosticConsole /></>);
   fireEvent.click(screen.getByRole("button", {name:"AI 任务记录"}));
@@ -46,11 +46,11 @@ it("parent and receipt-list refresh preserve pending cancellation, frozen budget
   expect(screen.getByRole("combobox", { name: /^来源任务/ })).toHaveValue("j1");
   expect(screen.getByLabelText("最长等待时间（毫秒）")).toBeDisabled();
   expect(screen.getByLabelText("最长等待时间（毫秒）")).toHaveValue(45000);
-  fireEvent.click(screen.getByRole("button", { name: "状态与诊断：任务步骤与继续条件详细信息" }));
+  fireEvent.click(screen.getByRole("button", { name: "查看诊断：任务步骤与继续条件详细信息" }));
   const payloads = screen.getByLabelText("诊断控制台").querySelectorAll("details[open] pre");
   expect(payloads).toHaveLength(1);
   expect(payloads[0]).toHaveTextContent("committed-output");
-  expect(screen.getByText("取消待确认：继续轮询实际状态。")).toBeInTheDocument();
+  expect(screen.getByText("取消待确认，正在查询状态。")).toBeInTheDocument();
   expect(request).toBe(frozenRequest);
   expect(bridge.call.mock.calls.filter(([op]) => op === "job_execute")).toHaveLength(1);
 });

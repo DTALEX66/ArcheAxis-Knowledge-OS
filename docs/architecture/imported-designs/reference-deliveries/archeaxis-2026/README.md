@@ -2,7 +2,7 @@
 
 > **状态：外部设计与验收参考，非当前实现、非运行时依赖、非可直接执行任务。**
 >
-> 本目录保留用户提供的原始交付，以支持未来的设计追溯。当前可验证能力以 `docs/PROJECT_STATUS.md`、实际代码、测试和 Git 历史为准；可执行排序以 `docs/FUTURE_EXECUTION_BLUEPRINT.md` 为准。
+> 本目录保留用户提供的原始交付。现行范围与顺序见[项目入口](../../../../../PROJECT_CURRENT.md)及[活动指针](../../../../current/AAOS-ACTIVE-EXECUTION.json)。历史 `docs/PROJECT_STATUS.md`、`docs/FUTURE_EXECUTION_BLUEPRINT.md` 只供追溯。
 
 ## 使用边界
 
@@ -24,4 +24,4 @@
 
 ## 已吸收的稳定决策
 
-这些交付中可复用且已被收敛到仓库规划的原则，见 [`../../../FUTURE_EXECUTION_BLUEPRINT.md`](../../../../FUTURE_EXECUTION_BLUEPRINT.md)：模块化单体、候选默认、审核门、追加式事实、版本/审计、命令幂等、事务 outbox、可恢复 worker、结构化可编辑教学资产，以及 2D 优先的空间记忆。
+[旧版蓝图归档](../../../../history/repository-consolidation-20261019/legacy-docs/FUTURE_EXECUTION_BLUEPRINT.md)记录了以下设计原则，包括模块化单体、候选默认、审核门、追加式事实、版本/审计、命令幂等、事务 outbox、可恢复 worker、结构化可编辑教学资产，以及 2D 优先的空间记忆。

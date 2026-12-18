@@ -1,27 +1,52 @@
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { coreCommand } from "../api/core";
-import { coreFailureReason } from "../presentation/labels";
-import { RawReceiptButton } from "./DiagnosticConsole";
+import type { MachineConfigurationDto } from "../api/generated/core-contract";
+import { ModelTaskRoles } from "./ModelTaskRoles";
+import { DiagnosticDetails } from "./DiagnosticDetails";
 
-export function VersionSourcePanel() {
-  const [version, setVersion] = useState<Record<string, unknown> | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    coreCommand<Record<string, unknown>>("system_version").then(value => {
-      if (value.runtime !== "archeaxis-api" || typeof value.contract !== "string"
-        || !Number.isInteger(value.schema_version) || typeof value.sqlite_version !== "string") throw new Error("version identity invalid");
-      if (alive) setVersion(value);
-    }).catch(reason => { if (alive) { setVersion(null); setError(coreFailureReason(reason) ?? "版本读取失败"); } });
-    return () => { alive = false; };
-  }, [retry]);
-  return <section className="ui-reliability-panel" aria-label="版本与来源" data-section="runtime" tabIndex={-1}>
-    <h2>当前运行身份</h2>
-    {error ? <p role="alert">{error}</p> : version ? <><p>当前运行服务已连接。</p><RawReceiptButton label="运行版本详细信息" category="runtime" payload={version}/></> : <p role="status">正在读取当前运行信息…</p>}
-    <button type="button" onClick={() => setRetry(value => value + 1)}>重新读取运行身份</button>
-    <p>安装来源与构建版本尚未核实。详细原因可在运行诊断中查看。</p>
-    <p>下方原件、来源引用与文档版本来自当前工作区。历史版本是只读记录；恢复文档版本会创建新版本。</p>
+type Check = {name:string; read:() => Promise<{caption:string; details:unknown}>};
+
+function ReadStatus({name,read}: Check) {
+  const [busy,setBusy] = useState(false);
+  const [result,setResult] = useState<{caption:string; details:unknown}|null>(null);
+  async function run() {
+    if (busy) return;
+    setBusy(true);
+    setResult(null);
+    try { setResult(await read()); }
+    catch (reason) { setResult({caption:"读取失败，状态未知。", details:reason}); }
+    finally { setBusy(false); }
+  }
+  return <div>
+    <button type="button" disabled={busy} onClick={() => void run()}>{name}</button>
+    {busy && <span role="status">正在读取…</span>}
+    {result && <>
+      <p role="status">{result.caption}</p>
+      <details><summary>查看详情</summary><DiagnosticDetails payload={result.details}/></details>
+    </>}
+  </div>;
+}
+
+async function version() {
+  const value = await coreCommand<Record<string, unknown>>("system_version");
+  if (value.runtime !== "archeaxis-api" || typeof value.contract !== "string" ||
+      !Number.isInteger(value.schema_version) || typeof value.sqlite_version !== "string") {
+    throw new Error("运行身份无法核实");
+  }
+  return {caption:`Core 已连接 · SQLite ${value.sqlite_version}`, details:value};
+}
+
+async function connection() {
+  const status = await coreCommand<MachineConfigurationDto>("machine_configuration");
+  return {caption:status.worker_registered ? "已配置本地服务，未验证推理。" : "本地回答服务尚未配置。", details:status};
+}
+
+export function VersionSourcePanel({children}: {children:ReactNode}) {
+  return <section className="diagnostic-runtime" aria-label="版本与连接">
+    <h4>版本与连接</h4>
+    {children}
+    <ReadStatus name="核对组件版本" read={version}/>
+    <ReadStatus name="读取模型配置状态" read={connection}/>
+    <details><summary>模型与工具说明</summary><ModelTaskRoles capabilities={null}/></details>
   </section>;
 }

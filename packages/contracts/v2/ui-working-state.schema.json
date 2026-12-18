@@ -226,6 +226,9 @@
         "pending_openmaic": {
           "$ref": "#/$defs/PendingOpenMaic"
         },
+        "openmaic_prompt_draft": {
+          "$ref": "#/$defs/OpenMaicPromptDraft"
+        },
         "teaching_drafts": {
           "type": "object",
           "maxProperties": 32,
@@ -398,6 +401,10 @@
         },
         "recovery_requires_confirmation": {
           "type": "boolean"
+        },
+        "openmaic_prompt_unavailable": {
+          "const": true,
+          "description": "Only reported if this auxiliary slot is unreadable or outside the saved workspace/restore epoch. The slot is retained."
         },
         "pending_document_id": {
           "anyOf": [
@@ -670,6 +677,33 @@
         "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
       "required": ["document_id", "version", "content_sha256"]
+    },
+    "OpenMaicPromptDraft": {
+      "description": "Inert, explicitly saved input. Omitting this field preserves an existing draft. No grant, submitted request, source text projection or automatic application.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "original": {"type": "string", "maxLength": 8000, "pattern": "[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"},
+            "candidate": {"anyOf": [{"type": "string", "maxLength": 16000}, {"type": "null"}]},
+            "mode": {"enum": ["lesson", "interactive"]},
+            "material": {"anyOf": [{"$ref": "#/$defs/OpenMaicDocumentPin"}, {"type": "null"}]}
+          },
+          "required": ["original", "candidate", "mode", "material"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "original": {"type": "string", "maxLength": 8000},
+            "candidate": {"type": "string", "maxLength": 16000, "pattern": "[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"},
+            "mode": {"enum": ["lesson", "interactive"]},
+            "material": {"anyOf": [{"$ref": "#/$defs/OpenMaicDocumentPin"}, {"type": "null"}]}
+          },
+          "required": ["original", "candidate", "mode", "material"]
+        }
+      ]
     },
     "OpenMaicTarget": {
       "anyOf": [

@@ -19,7 +19,7 @@ describe("existing capability donor projection", () => {
     expect(screen.getByText(/以下复用来源按当前能力登记关联/)).toBeInTheDocument();
     expect(screen.getByText("SYSTRAN/faster-whisper")).toBeInTheDocument();
     expect(screen.queryByText(/供体映射未建立/)).not.toBeInTheDocument();
-    await screen.findByText(/已读取当前视图的范围化状态/);
+    await screen.findByText(/已读取当前视图权限/);
     expect(bridge.call.mock.calls[0][0]).toBe("operation_readiness");expect(bridge.call.mock.calls[0][1].body.scope).toBe("view:CAP-0020");
   });
   it("keeps unbound future capability honest without a guessed donor join", () => {

@@ -1,4 +1,4 @@
-import {useDiagnostics, resetDiagnostics} from "../presentation/diagnostics";
+import {beginDiagnosticObservation, recordDiagnosticFailure, useDiagnosticState, useDiagnostics, resetDiagnostics} from "../presentation/diagnostics";
 import {renderHook} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -82,7 +82,7 @@ describe("knowledge → course → lesson → existing learning queue", () => {
       expect(article).not.toHaveTextContent("Core");
       expect(article).not.toHaveTextContent("RAW_PROJECTION_METADATA");
       expect(article).not.toHaveTextContent(courseId);
-      await user.click(screen.getByRole("button", { name: "状态与诊断：课程课时渲染回执" }));
+      await user.click(screen.getByRole("button", { name: "查看诊断：课程课时渲染回执" }));
       expect(diagnostics.result.current.map(entry => [null, entry.label, entry.payload]).some(args => args.some(arg => arg && typeof arg === "object" && JSON.stringify(arg).includes("RAW_PROJECTION_METADATA")))).toBe(true);
     } finally { expect(debug).not.toHaveBeenCalled(); debug.mockRestore(); }
   });
@@ -93,6 +93,28 @@ describe("knowledge → course → lesson → existing learning queue", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "从当前知识生成课程与课时" }));
     await screen.findByText(/课程未能读取/);
     expect(screen.queryByLabelText("课程候选课时")).not.toBeInTheDocument();
+  });
+  it("uses the assessment error for diagnostics without regenerating the lesson", async () => {
+    const original=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:unknown)=>{
+      if(op!=="assessment_create") return original(op,payload);
+      const failure=Object.assign(new Error("assessment interrupted"),{status:503});
+      recordDiagnosticFailure(op,failure,beginDiagnosticObservation());
+      throw failure;
+    });
+    const user=userEvent.setup();const onLearning=vi.fn();
+    render(<KnowledgeCoursePanel knowledgeId="k1" onLearning={onLearning}/>);
+    await user.click(screen.getByRole("button",{name:"从当前知识生成课程与课时"}));
+    await user.click(await screen.findByRole("button",{name:"由课程课时建立学习问题"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("学习问题未确认");
+    expect(onLearning).not.toHaveBeenCalled();
+    const diagnostics=renderHook(useDiagnosticState);
+    const failure=diagnostics.result.current.entries.find(entry=>entry.automatic);
+    expect(failure).toBeDefined();
+    await user.click(screen.getByRole("button",{name:"查看诊断：课程与课时操作失败"}));
+    expect(diagnostics.result.current.selected).toBe(failure!.sequence);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="assessment_create")).toHaveLength(1);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="course_from_knowledge")).toHaveLength(1);
   });
   it("rechecks staleness before assessment and preserves a refusal as no review result", async () => {
     render(<KnowledgeCoursePanel knowledgeId="k1" />); const user = userEvent.setup();
@@ -251,6 +273,10 @@ describe("course return through the real learning components (simulated Core)", 
       return;
     }
     const article = await screen.findByLabelText("课程候选课时");
+    const versions=screen.getByText("查看绑定版本");
+    expect(versions.closest("details")).not.toHaveAttribute("open");
+    await user.click(versions);
+    expect(versions.closest("details")).toHaveAttribute("open");
     expect(article).toHaveTextContent("sha-source"); expect(article).toHaveTextContent("绑定知识版本：k1");
     await user.click(screen.getByRole("button",{name:"学习路径"}));expect(screen.getByRole("textbox",{name:"本次答案"})).toHaveValue("独立答案");await user.click(screen.getByRole("button",{name:"课程与课时"}));
     const expectedReads = [["course_get", {course_id:courseId}]] as unknown[][];

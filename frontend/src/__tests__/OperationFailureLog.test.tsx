@@ -23,8 +23,8 @@ it("automatically records a real bridge failure without changing the request, re
   expect(invoke).toHaveBeenCalledWith("core_command", {request:{operation:"document_draft", payload}});
   expect(editor).toHaveFocus();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", {name:"运行诊断"}));
-  const dialog = screen.getByRole("dialog", {name:"运行诊断"});
+  await user.click(screen.getByRole("button", {name:"系统与诊断"}));
+  const dialog = screen.getByRole("dialog", {name:"系统与诊断"});
   expect(dialog).toHaveTextContent("保存文档：冲突");
   expect(dialog).not.toHaveTextContent(/private-document|private-unsaved-text/);
   expect(dialog.querySelector("details")?.open).toBe(false);
@@ -124,5 +124,5 @@ it("describes verified refusal semantics before a generic status classification"
 });
 
 it.each(["读取失败：TypeError at Reader.tsx:42", "错误位置 C:\\private\\file.py:19", "任务 client_request_id 无效", "执行失败：Traceback", "出错：`code()`"])("keeps mixed Chinese technical errors out of ordinary messages: %s", message => {
-  expect(userErrorMessage(message)).toBe("本地数据暂时不可用，请稍后重试或打开运行诊断。");
+  expect(userErrorMessage(message)).toBe("本地数据暂时不可用，请稍后重试。");
 });

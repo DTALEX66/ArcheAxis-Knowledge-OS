@@ -37,6 +37,7 @@ export type SceneStep = { id: string; kind: "speech" | "spotlight" | "laser" | "
 export type SavedStaticSlide = { canvas: ImportedTextSlide; elements: (ImportedTextElement | SavedSlideMedia)[] };
 export type SavedScene = { document: DocumentDto; title: string; order: number; source: Snapshot; sourceStatus: "current" | "historical" | "unavailable";
   slide?: ImportedTextSlide; questions: ImportedQuestion[]; steps: SceneStep[]; limitations: string[]; fallback?: string;
+  quizReadFailure?: true; quizWarning?: string;
   staticSlide?: SavedStaticSlide; slider?: SavedSlider; reviewedSliderHtml?: string; diagram?: SavedDiagram; diagramSteps?: DiagramStep[]; project?: SavedProject };
 const snapshot = (d: Snapshot): Snapshot => ({ document_id: d.document_id, version: d.version, content_sha256: d.content_sha256 });
 const bounded = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -253,6 +254,26 @@ export function whiteboardAt(steps: readonly SceneStep[], step: number) {
   return open ? drawings : null;
 }
 
+// OpenMAIC 1.3.0 / generation 0.3.28 keeps the original answer spelling beside its normalized values.
+// Validate the duplicate against the final options, retaining the original object for courseActivity hashing.
+function readQuizQuestion(input: unknown, path: string, generated: boolean): ImportedQuestion {
+  const row = object(input);
+  const aliases = ["correctAnswer", "correct_answer"].filter(key => Object.hasOwn(row, key));
+  if (!generated || !aliases.length) return parseOpenMaicQuestion(row, path);
+  if (aliases.length !== 1) mismatch();
+  const { [aliases[0]]: original, ...canonical } = row;
+  const question = parseOpenMaicQuestion(canonical, path);
+  const originalValues = Array.isArray(original) ? original : [original];
+  if (question.type === "short_answer" || question.hasAnswer !== true || !question.answer?.length
+    || question.answer.length !== originalValues.length) mismatch();
+  for (const [index, value] of originalValues.entries()) {
+    if (!bounded(value, 4000)) mismatch();
+    const choices = new Set(question.options?.filter(o => (o.value === value || o.label === value)).map(o => o.value));
+    if (choices.size !== 1 || !choices.has(question.answer[index])) mismatch();
+  }
+  return input as ImportedQuestion;
+}
+
 /** Consumes saved scene Documents, never impersonates an imported upstream manifest.
  * Action fields follow the in-repo OpenMAIC 1.3.0 packages/@openmaic/dsl/src/action.ts.
  * Speech is a transcript; spotlight/laser are static focus, not upstream audio/effect execution.
@@ -301,11 +322,19 @@ export function sceneView(document: DocumentDto, report: unknown): SavedScene {
         : "已绑定的 PNG 与文字按原画布位置呈现。图片从本地原件核对读取，聚焦只显示静态边框。");
     } else if (scene.type === "quiz" && render.renderer === "openmaic-quiz-objective" && content.type === "quiz") {
       if (!Array.isArray(content.questions) || !content.questions.length || content.questions.length > 200) throw new Error("题目数量无效");
-      result.questions = content.questions.map((q, i) => parseOpenMaicQuestion(q, `questions[${i}]`));
+      const info = saved.derived_metadata && typeof saved.derived_metadata === "object"
+        ? saved.derived_metadata as Record<string,unknown> : null;
+      const generated = info?.schema === "archeaxis.openmaic-quiz-candidate/v1" && info.outline_type === "quiz"
+        && info.provider === "openmaic" && info.provider_version === "1.3.0" && info.generation_version === "0.3.28";
+      result.questions = content.questions.map((q, i) => readQuizQuestion(q, `questions[${i}]`, generated));
+      const changes = generated ? (info.replay as {transformations?:unknown}|undefined)?.transformations : null;
+      if (Array.isArray(changes) && changes.some(t => t === "QUESTION_COUNT_DIFFERS_FROM_REQUEST" || t === "QUESTION_TYPE_DIFFERS_FROM_REQUEST"))
+        result.quizWarning = "题数或题型与大纲不符，请先核对。";
       if (new Set(result.questions.map(q => q.id)).size !== result.questions.length) throw new Error("题目身份重复");
     } else throw new Error("未知呈现版本");
   } catch (error) {
     result.slide = undefined; result.questions = [];
+    if (scene.type === "quiz") result.quizReadFailure = true;
     result.fallback = error instanceof MissingOpenMaicTextStyle && render.renderer === "openmaic-canvas-text"
       ? `第 ${error.elementIndex + 1} 个文本元素缺少默认${error.field === "font" ? "字体" : "文字颜色"}，无法播放此场景。原文档仍保留，可返回资料页读取或导出。`
       : "当前视图不能完整读取此画布或题目；原文档保留，未忽略不支持内容并宣称成功。";

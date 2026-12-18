@@ -19,7 +19,7 @@ export type PreparedCourseImport = { bytes: Uint8Array; fileName: string; sha256
   draft: CourseImportDraft; requestId: string; documentId: string };
 export type StoredCourseImport = { document: DocumentDto; course: AnyImportedCourse };
 export class CourseImportFailure extends Error {
-  constructor(message: string, public originalConfirmed: boolean, public sourceId?: string) { super(message); }
+  constructor(message: string, public originalConfirmed: boolean, public sourceId?: string, cause?:unknown) { super(message,{cause}); }
 }
 export async function prepareCourseImport(selected: Uint8Array, fileName: string): Promise<PreparedCourseImport> {
   if (!fileName.trim() || fileName.length > 240 || /[\u0000-\u001f/\\]/.test(fileName)) throw new Error("文件名无效。");
@@ -118,10 +118,10 @@ export async function saveCourseImport(prepared: PreparedCourseImport,
     return await writeCourseCandidate(course, prepared.requestId, prepared.documentId, () => {
       submitted = true; checkpoint?.("document_submitted");
     });
-  } catch {
+  } catch (error) {
     throw new CourseImportFailure(submitted ? "原件已保全；课程保存结果待核对。请保留原请求，重新核对或同请求重试。"
       : originalConfirmed ? "原件已保全；课程尚未保存。请保留原请求。"
-      : "原件保全结果尚未确认；未提交课程文档。请保留文件并重新核对。", originalConfirmed, sourceId);
+      : "原件保全结果尚未确认；未提交课程文档。请保留文件并重新核对。", originalConfirmed, sourceId, error);
   }
 }
 
@@ -211,9 +211,9 @@ export async function saveCoursePptx(pick: CourseArchivePick,
       submitted = true; checkpoint?.("document_submitted");
     });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "请检查运行诊断。";
+    const reason = error instanceof Error ? error.message : "请查看诊断。";
     throw new CourseImportFailure((submitted ? "PPTX 原件已保全；课程保存结果待核对。" : "PPTX 原件已保全；课程尚未保存。")
-      + reason, true, origin.source_id);
+      + reason, true, origin.source_id, error);
   }
 }
 

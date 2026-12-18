@@ -40,7 +40,7 @@ describe("UI-03 distinct failure states", () => {
     const refresh = screen.getByRole("button", { name: "刷新当前健康与权限" });
     bridge.call.mockResolvedValueOnce(scopedReadiness({scope:"view:CAP-0050",operations:CAPABILITY_CATALOG.entries.find(entry=>entry.atlas.capability_id==="CAP-0050")!.implementation.runtime_capabilities}));
     await user.click(refresh);
-    await screen.findByText("已读取当前视图的范围化状态；连接与运行资格分别保留未知，不加载模型。");
+    await screen.findByText("已读取当前视图权限，不加载模型。");
     expect(screen.queryByText(/^离线：/)).not.toBeInTheDocument();
     expect(screen.getAllByRole("status")).toHaveLength(1);
     bridge.call.mockRejectedValueOnce(new ApiError(403, "denied", "unauthorized"));
@@ -48,9 +48,9 @@ describe("UI-03 distinct failure states", () => {
     await screen.findByText(/^权限：/);
     bridge.call.mockResolvedValueOnce({...scopedReadiness({scope:"view:CAP-0050",operations:["machine.answer"]}),scope:"other-view"});
     await user.click(refresh);
-    await screen.findByText("当前健康与权限读取失败，显示未知；目录详情仍可浏览。");
+    await screen.findByText("权限读取失败，显示未知。");
     expect(screen.queryByText(/^权限：/)).not.toBeInTheDocument();
-    expect(screen.queryByText("已读取当前视图的范围化状态；连接与运行资格分别保留未知，不加载模型。")).not.toBeInTheDocument();
+    expect(screen.queryByText("已读取当前视图权限，不加载模型。")).not.toBeInTheDocument();
     expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 
@@ -125,7 +125,7 @@ describe("UI-03 distinct failure states", () => {
     expect(failureMessage(new ApiError(503, "workspace migration is unavailable", "backend_starting"))).toMatch(/^正在启动：/);
     // A transport failure the Core contract does not describe keeps the established sentence.
     expect(failureMessage(new ApiError(500, "/workspace/api/v1/home -> 500", "unavailable"))).toBe(
-      "本地数据暂时不可用，请稍后重试或打开运行诊断。",
+      "本地数据暂时不可用，请稍后重试。",
     );
   });
 

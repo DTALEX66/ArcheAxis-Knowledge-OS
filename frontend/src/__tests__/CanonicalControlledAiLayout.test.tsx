@@ -6,6 +6,16 @@ vi.mock("../spaces/CanonicalContextSpace",()=>({CanonicalContextSpace:()=> <labe
 vi.mock("../spaces/CanonicalAiJourneySpace",()=>({CanonicalAiJourneySpace:()=> <p>纠正与复测</p>}));
 vi.mock("../spaces/CanonicalMachineReceiptsSpace",()=>({CanonicalMachineReceiptsSpace:()=> <p>任务记录</p>}));
 vi.mock("../components/CharacterMemoryPanel",()=>({CharacterMemoryPanel:()=>null}));
+it("keeps a single visible current workflow label when moving between AI pages",()=>{
+ const open=vi.fn();
+ const ui=render(<CanonicalControlledAiSpace pageId="13" onOpenPage={open}/>);
+ for(const [id,label] of [["13","项目记忆与上下文"],["14","纠正、评测与复测"],["22","任务与记录"]]){
+  ui.rerender(<CanonicalControlledAiSpace pageId={id} onOpenPage={open}/>);
+  expect(screen.getAllByText(label)).toHaveLength(1);
+  const current=screen.getByRole("button",{name:label,current:"page"});
+  expect(current).toBeVisible();fireEvent.click(current);expect(open).toHaveBeenLastCalledWith(id);
+ }
+});
 it("shows one object editor and retains both mounted drafts while switching workspace modes",()=>{
  render(<CanonicalControlledAiSpace pageId="13" onOpenPage={vi.fn()}/>);
  const context=screen.getByLabelText("上下文保留草稿"),asset=screen.getByLabelText("资产保留草稿");

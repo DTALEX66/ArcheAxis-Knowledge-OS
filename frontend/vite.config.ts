@@ -1,8 +1,8 @@
 /// <reference types="vitest" />
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve, relative, dirname } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { checkCapabilityPackageDetails } from "../scripts/contracts/check_capability_package_details.mjs";
@@ -55,6 +55,19 @@ export default defineConfig(({ command }) => {
   },
   plugins: [react(), { name: "canonical-frontend-output", apply: "build", configResolved(config) {
     if (resolve(config.build.outDir) !== resolve(frontendDist!)) throw new Error("Vite output override rejected by the project run router");
+  }, writeBundle(_options, bundle) {
+    // Keep the evidence outside frontendDist so the host never embeds source paths.
+    if (process.env.AAOS_RECORD_FRONTEND_INPUTS !== "1") return;
+    const paths = (id: string) => relative(frontendRoot, id).replaceAll("\\", "/");
+    const chunks = Object.values(bundle).filter(item => item.type === "chunk");
+    const modules = [...this.getModuleIds()].filter(id => !id.includes("\0") && !id.includes("?") &&
+      (paths(id).startsWith("src/") || paths(id) === "index.html")).sort().map(id => ({
+        path: "frontend/" + paths(id),
+        sha256: createHash("sha256").update(readFileSync(id)).digest("hex"),
+        importers: this.getModuleInfo(id)?.importers.map(paths),
+        chunks: chunks.filter(chunk => Object.hasOwn(chunk.modules, id)).map(chunk => chunk.fileName),
+    }));
+    writeFileSync(join(dirname(frontendDist!), "frontend-inputs.json"), JSON.stringify(modules, null, 2));
   } }, { name: "frontend-license-notices", apply: "build", generateBundle() {
     const notices = {
       "KaTeX-LICENSE.txt": "katex/LICENSE",

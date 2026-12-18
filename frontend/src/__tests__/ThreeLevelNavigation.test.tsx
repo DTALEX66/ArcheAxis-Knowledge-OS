@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ContextNav } from "../components/ContextNav";
+import { FusionWorkspaceRail } from "../components/FusionWorkspaceRail";
 import { NavTrail } from "../components/NavTrail";
 import { SPACES } from "../spaces/spaces";
 import { canonicalSurface } from "../spaces/SpaceView";
@@ -99,7 +100,7 @@ describe("UI-02 tertiary object path", () => {
   });
 });
 
-describe("UI-02 primary level stays labelled when the window narrows", () => {
+describe("UI-02 preserved stylesheet contracts (static checks only)", () => {
   const src = join(dirname(fileURLToPath(import.meta.url)), "..");
   const sheet = ["design-system/tokens.css", "design-system/themes.css", "components/content.css"]
     .map((file) => readFileSync(join(src, file), "utf8"))
@@ -112,6 +113,26 @@ describe("UI-02 primary level stays labelled when the window narrows", () => {
   it("narrows the shell instead of dropping the section switcher", () => {
     expect(sheet).toMatch(/\.context-subnav\s*\{[^}]*width:\s*168px/);
   });
+});
+
+it("uses five named controls in order and keeps keyboard focus at a refused transition",async()=>{
+  const onPage=vi.fn((page:string)=>page!=="05");
+  const user=userEvent.setup();
+  render(<FusionWorkspaceRail pageId="01" onPage={onPage} onNavigation={vi.fn()}/>);
+  const rail=within(screen.getByRole("navigation",{name:"工作区入口"}));
+  const actions=rail.getAllByRole("button");
+  expect(actions.slice(0,5).map(button=>button.textContent)).toEqual(["工作台","资料与知识","研究与比较","学习与表达","AI 复用"]);
+  for(const button of actions)expect(button).toBeVisible();
+  actions[0].focus();
+  await user.keyboard("{ArrowRight}");
+  expect(actions[1]).toHaveFocus();
+  await user.keyboard("{ArrowRight}");
+  expect(onPage).toHaveBeenLastCalledWith("05",true);
+  expect(actions[1]).toHaveFocus();
+  await user.keyboard("{End}");
+  expect(actions[4]).toHaveFocus();
+  await user.keyboard("{Home}");
+  expect(actions[0]).toHaveFocus();
 });
 
 describe("UI-02 levels reach the objects Core actually returns", () => {

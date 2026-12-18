@@ -516,3 +516,13 @@ Owner明确：“两个项目先全量吸收进来，全量融入进来”。这
 <a id="owner-window-fit-20261130"></a>
 
 Owner 在本次会话澄清「这条是我最开始说的适配窗口缩放，我从来没提过双屏的开发」。原要求见[活动指针 `native_window_policy.latest_owner_clarification`](AAOS-ACTIVE-EXECUTION.json)，可在 OpenViking 项目记录 `2026/10/28/窗口适配方案修正.md` 复核。SUP-039 纠正此前将 AXW-UI-804 的混合双屏组合当作首版阻塞的执行解释。按[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则)验收应用窗口适配，双屏预检作为[历史观察](AAOS-UI-FIRST-EXECUTION-20261009.md#j6-native-display-scope)保留。
+
+## 三十五、工作台和研究页的 Orbit 视觉基准与现有核心范围（2026-12-17）
+
+<a id="owner-orbit-v31-20261217"></a>
+
+决定 `OWNER-ORBIT-V31-WIN-20261217`（SUP-040）。Owner 在 AAOS 本地接续消息中指定 12 月 15 日最后确认的 `AAOS_Orbit_UI_V3.1(1).html`，以 SHA-256 `246dad5b6023aae8983c93bfc52571d3ce4a255eb42390f039c899cd2fbbb353` 识别同字节副本。该 HTML 只作工作台、研究页的视觉和交互基准。原型账号、数据、模拟状态不进入产品。五区按工作台、资料与知识、研究与比较、学习与表达、AI 复用排列。保留真实命令、工具、已打开视图、状态文字与键盘操作。工作台按当前资料和明确保存的位置提供一个主要动作。研究页区分原件版本、研究记录版本，以及展示、打开和人工核对。
+
+继续使用 SUP-037 的正式宿主与黑白主题、SUP-038 的矢量品牌及 SUP-039 的窗口约束。桌面比对以同主题、同滚动位置的 1280×800 CSS 内容视口及实测 DPR 为基准，640 为窄桌面。浏览器预览、Win11 实装、Owner 视觉签收分别取证。旧参考与早期第五区称谓保留追溯用途。
+
+[能力蓝图](AAOS-CAPABILITY-BLUEPRINT.md)接替旧分类。DeepTutor 和 OpenMAIC 归入人的学习，AI 复用另验授权、消费与修正。沿[唯一闭环](../truth/CLOSED_LOOP_DEFINITION.md)接通和验证现有核心，修复可复现缺陷，独立便携交付与本地可逆治理分别记录。禁止将本轮授权扩展到发布、替换 Green、远端写入、额外 CI、付费调用或真实库试验。实际状态见[本轮对账](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-win-close-1217)。

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { AnchorDto } from "../api/generated/core-contract";
 import { utf8Sha256 } from "./TranscriptionCues";
+import { RawReceiptButton } from "./DiagnosticConsole";
 import { Section } from "./RealData";
 
 export type EpubPosition = {type:"epub";job_id:string;attempt:number;result_sha256:string;path:string;chapter:number;paragraph:number};
@@ -78,5 +79,5 @@ export function EpubParagraphs({proof,seek,onSeek,onAnchor}:{proof:EpubProof;see
    onAnchor?.(anchor);setMessage("段落与解析回执关联已校验；不等同原件视觉布局或内容正确性认可。");
   }catch{if(generation===epoch.current)setMessage("EPUB 段落引用未确认。");}finally{if(generation===epoch.current)setBusy(false);}
  }
- return <Section title="EPUB 章节段落"><p>成功任务 {proof.jobId} / 尝试 {proof.attempt} 的正文；CSS、分页和图片布局未渲染。</p>{proof.toc?.length?<EpubToc entries={proof.toc} onJump={jumpToChapter}/>:null}{proof.locations.slice(page*30,(page+1)*30).map((row,offset)=>{const index=page*30+offset;return <div key={JSON.stringify([row.path,row.chapter,row.paragraph])}><p>第 {row.chapter} 章 / 段落 {row.paragraph} · {row.path}</p><p tabIndex={-1} data-epub-focused={focused===index} ref={node=>{if(node)nodes.current.set(index,node);else nodes.current.delete(index);}}>{row.value}</p>{onSeek?<button onClick={()=>onSeek(position(index))}>定位 EPUB 段落</button>:null}<button disabled={busy} onClick={()=>void cite(index)}>引用 EPUB 段落</button></div>;})}{proof.locations.length>30?<nav aria-label="EPUB 段落分页"><button disabled={!page} onClick={()=>setPage(value=>value-1)}>上一组段落</button><button disabled={(page+1)*30>=proof.locations.length} onClick={()=>setPage(value=>value+1)}>下一组段落</button></nav>:null}{message?<p role="status">{message}</p>:null}</Section>;
+ return <Section title="EPUB 章节段落"><p>仅展示已保存的正文，未还原原书版式。 <RawReceiptButton label="EPUB 正文处理记录" payload={{job_id:proof.jobId,attempt:proof.attempt}}/></p>{proof.toc?.length?<EpubToc entries={proof.toc} onJump={jumpToChapter}/>:null}{proof.locations.slice(page*30,(page+1)*30).map((row,offset)=>{const index=page*30+offset;return <div key={JSON.stringify([row.path,row.chapter,row.paragraph])}><p>第 {row.chapter} 章 / 段落 {row.paragraph} · {row.path}</p><p tabIndex={-1} data-epub-focused={focused===index} ref={node=>{if(node)nodes.current.set(index,node);else nodes.current.delete(index);}}>{row.value}</p>{onSeek?<button onClick={()=>onSeek(position(index))}>定位 EPUB 段落</button>:null}<button disabled={busy} onClick={()=>void cite(index)}>引用 EPUB 段落</button></div>;})}{proof.locations.length>30?<nav aria-label="EPUB 段落分页"><button disabled={!page} onClick={()=>setPage(value=>value-1)}>上一组段落</button><button disabled={(page+1)*30>=proof.locations.length} onClick={()=>setPage(value=>value+1)}>下一组段落</button></nav>:null}{message?<p role="status">{message}</p>:null}</Section>;
 }

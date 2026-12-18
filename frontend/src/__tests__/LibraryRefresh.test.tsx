@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createHash, webcrypto } from "node:crypto";
+import { simulateCitationLayout } from "../test/citationLayout";
+import { CoreWorkingStateSession } from "../presentation/coreWorkingState";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import { DockWorkspace } from "../workspace/DockWorkspace";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
@@ -26,6 +29,116 @@ beforeEach(()=>{
 });
 afterEach(()=>vi.unstubAllGlobals());
 const dockProps={spaceId:"library" as const,onInspect:vi.fn(),onNavigate:vi.fn()};
+const resume={anchor_id:"anchor_501",position:JSON.stringify({type:"text",start:6,end:12,location_status:"located"})};
+const fixedTarget={source_id:source.source_id,source_revision:hash,sha256:hash,resume};
+it("does not retry a failed direct read on a background refresh or substitute the recent copy",async()=>{
+  imported=true;
+  const served=bridge.call.getMockImplementation()!;
+  let missing=true;
+  bridge.call.mockImplementation(async(op,payload)=>{
+    if(op==="source_get"){
+      if(missing)throw new Error("offline");
+      return source;
+    }
+    if(op==="anchor_resolve")return {...source,...resume,position:"{}",status:"CURRENT",scope:"locator_provenance_only",current_source_revision:hash};
+    return served(op,payload);
+  });
+  render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={fixedTarget}/>);
+  await screen.findByText(/暂时无法核对原件/);
+  missing=false;
+  act(()=>window.dispatchEvent(new Event("archeaxis-job-changed")));
+  const refresh=screen.getByRole("button",{name:"刷新资料列表"});
+  await waitFor(()=>expect(refresh).toBeEnabled());
+  expect(bridge.call.mock.calls.filter(([op])=>op==="source_get")).toHaveLength(1);
+  expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
+  fireEvent.click(refresh);
+  await screen.findByText(/找不到该版本的已保存引文/);
+  expect(bridge.call.mock.calls.filter(([op])=>op==="source_get")).toHaveLength(2);
+  expect(screen.queryByLabelText("并排原件正文")).toBeNull();
+});
+it("reads both pinned identities outside their lists and refuses to report an invisible range as located",async()=>{
+  const served=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op,payload)=>{
+    if(op==="source_get")return source;
+    if(op==="anchor_resolve")return {...source,...resume,status:"CURRENT",scope:"locator_provenance_only",current_source_revision:hash};
+    return served(op,payload);
+  });
+  const rectangles=Range.prototype.getClientRects;
+  try {
+    Range.prototype.getClientRects=()=>[] as unknown as DOMRectList;
+    render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={fixedTarget}/>);
+    expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原始导入内容");
+    await screen.findByText(/未能显示指定位置/);
+    expect(screen.queryByText("已定位原文。")).toBeNull();
+    expect(bridge.call).toHaveBeenCalledWith("source_get",{source_id:source.source_id});
+    expect(bridge.call).toHaveBeenCalledWith("anchor_resolve",{source_id:source.source_id,anchor_id:resume.anchor_id});
+    expect(window.getSelection()?.toString()).toBe("导入");
+  } finally {Range.prototype.getClientRects=rectangles;}
+});
+it.each(["zero-width","zero-height","obscured","multiline"] as const)(
+  "only offers to save the exact displayed range (simulated layout: %s)",async layout=>{
+    const quote=layout==="zero-width"?"\u200b":"中文e\u0301\n下一行", text="甲"+quote+"乙";
+    const digest=createHash("sha256").update(text).digest("hex");
+    const row={...source,sha256:digest,source_revision:digest};
+    const position=JSON.stringify({type:"text",start:3,end:3+Buffer.byteLength(quote),location_status:"located",
+      checksum:createHash("sha256").update(quote).digest("hex")});
+    const pin={source_id:row.source_id,source_revision:digest,sha256:digest,resume:{anchor_id:"quote",position}};
+    const serve=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op,payload)=>{
+      if(op==="source_get")return row;
+      if(op==="source_original")return {source_id:row.source_id,name:row.original_name,media_type:"text/plain",sha256:digest,
+        content_base64:Buffer.from(text).toString("base64")};
+      if(op==="anchor_resolve")return {...row,...pin.resume,status:"CURRENT",scope:"locator_provenance_only",current_source_revision:digest};
+      return serve(op,payload);
+    });
+    // The reader enables the saved-position control only in the native host.
+    vi.stubGlobal("__TAURI__", {core: {invoke: vi.fn()}});
+    const session=new CoreWorkingStateSession({read:async()=>({schema:"archeaxis.ui-working-state/v1" as const,
+      workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:0,
+      state:{drafts:{},opened_documents:[],active_document:null,page_id:"03",pending_original:null},
+      draft_digests:{},pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false}),
+      write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
+    await session.load();
+    simulateCitationLayout('pre[aria-label="并排原件正文"]',quote,layout);
+    render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="reader" initialSourceTarget={pin}/></CoreWorkingStateProvider>);
+    expect((await screen.findByLabelText("并排原件正文")).textContent).toBe(text);
+    if(layout==="multiline"){
+      expect(await screen.findByText("已定位原文。")).toHaveAttribute("role","status");
+      expect(screen.getByRole("button",{name:"保存阅读位置"})).toBeEnabled();
+    }else{
+      expect(await screen.findByText(/未能显示指定位置/)).toHaveAttribute("role","alert");
+      expect(screen.queryByText("已定位原文。")).toBeNull();
+      expect(screen.queryByRole("button",{name:"保存阅读位置"})).toBeNull();
+    }
+    expect(window.getSelection()?.toString()).toBe(quote);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="anchor_resolve")).toHaveLength(1);
+  });
+it.each(["fixed","ordinary"])("does not let a delayed %s lookup displace a later explicit selection",async mode=>{
+  imported=true;
+  let finish!:(row:unknown)=>void;
+  const served=bridge.call.getMockImplementation()!;
+  const other={...source,source_id:"old-pin"};
+  bridge.call.mockImplementation(async(op,payload)=>op==="source_get"?new Promise(resolve=>{finish=resolve;}):served(op,payload));
+  render(<CanonicalLibrarySpace initialSourceTarget={mode==="fixed"?{...fixedTarget,source_id:other.source_id}:other}/>);
+  await waitFor(()=>expect(finish).toBeTypeOf("function"));
+  fireEvent.click(await screen.findByRole("button",{name:source.original_name}));
+  await screen.findByLabelText("原件正文");
+  await act(async()=>finish(other));
+  expect(bridge.call).not.toHaveBeenCalledWith("source_original",{source_id:other.source_id});
+  expect(screen.getByLabelText("原件正文")).toHaveTextContent("原始导入内容");
+});
+it.each(["missing","conflict"])("rejects an ordinary target with %s metadata instead of switching revisions",async variant=>{
+  const previous=bridge.call.getMockImplementation()!, next="b".repeat(64);
+  bridge.call.mockImplementation(async(op,payload)=>{
+    if(op==="sources_list")return {sources:variant==="missing"?[]:[{...source,source_revision:next,sha256:next}]};
+    if(op==="source_get")return {...source,source_id:"wrong_id"};
+    return previous(op,payload);
+  });
+  render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={source}/>);
+  await screen.findByText(variant==="missing"?/固定版本不可用/:/所选原件版本未唯一核对/);
+  expect(bridge.call.mock.calls.filter(([op])=>op==="source_get")).toHaveLength(variant==="missing"?1:0);
+  expect(bridge.call.mock.calls.some(([op])=>op==="source_original"||op==="document_get")).toBe(false);
+});
 it("rereads the retained real library when a Dockview panel becomes visible after an outside import",async()=>{
   const view=render(<DockWorkspace {...dockProps}/>);
   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="sources_list")).toBe(true));
@@ -88,6 +201,7 @@ it("resolves a new source navigation target from a fresh snapshot only once",asy
   const reads=bridge.call.mock.calls.filter(([op])=>op==="source_original").length;
   act(()=>window.dispatchEvent(new Event("archeaxis-job-changed")));await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资料列表"})).toBeEnabled());
   expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(reads);
+  expect(bridge.call.mock.calls.some(([op])=>op==="source_get")).toBe(false);
 });
 
 it("retries an unresolved source navigation after list failure without using old metadata",async()=>{

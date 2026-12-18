@@ -217,6 +217,27 @@ def default_manifest(root: Path, core_base: str) -> Path:
     return runtime.state_path(repo, "directory-batch", f"{key}.jsonl")
 
 
+def _job_matches(core_call, job_id: str, source_id: str, kind: str) -> bool:
+    """Read the actual job identity. Missing type evidence must never confirm a match."""
+    if not all(isinstance(x, str) and x for x in (job_id, source_id, kind)):
+        return False
+    code, job = core_call("GET", "/api/v1/jobs/" + quote(job_id, safe=""), None)
+    if (code != 200 or not isinstance(job, dict) or job.get("input_ref") != source_id
+            or job.get("job_id", job_id) != job_id):
+        return False
+    if "kind" in job:  # Older status receipts included the kind.
+        return job["kind"] == kind
+    if job.get("job_id") != job_id:
+        return False
+    # Current status reports the attempt. Only the per-source job list carries kind.
+    code, page = core_call("GET", "/api/v1/sources/" + quote(source_id, safe="") + "/jobs", None)
+    if (code != 200 or not isinstance(page, dict) or page.get("source_id") != source_id
+            or not isinstance(page.get("jobs"), list) or type(page.get("jobs_capped")) is not bool):
+        return False
+    matches = [row for row in page["jobs"] if isinstance(row, dict) and row.get("job_id") == job_id]
+    return len(matches) == 1 and matches[0].get("input_ref") == source_id and matches[0].get("kind") == kind
+
+
 def _confirmed_legacy_records(path: Path, core_call) -> list[dict]:
     records = []
     for entry in latest_decidable_by_path(read_manifest(path)).values():
@@ -230,8 +251,7 @@ def _confirmed_legacy_records(path: Path, core_call) -> list[dict]:
             job_id = entry.get("job_id")
             if not job_id:
                 continue
-            code, job = core_call("GET", "/api/v1/jobs/" + quote(job_id, safe=""), None)
-            if code != 200 or not isinstance(job, dict) or (job.get("input_ref"), job.get("kind")) != (source_id, entry.get("kind")):
+            if not _job_matches(core_call, job_id, source_id, entry.get("kind")):
                 continue
         records.append(entry)
     return records
@@ -356,9 +376,7 @@ def run_batch(
         if status in (200, 201, 202):
             entry.update({"status": "enqueued", "detail": f"{entry['kind']} job accepted"})
         elif status == 409:
-            code, existing = core_call("GET", "/api/v1/jobs/" + quote(job_id, safe=""), None)
-            if (code == 200 and isinstance(existing, dict) and existing.get("input_ref") == entry["source_id"]
-                    and existing.get("kind") == entry["kind"]):
+            if _job_matches(core_call, job_id, entry["source_id"], entry["kind"]):
                 entry.update({"status": "already_enqueued", "detail": f"the Core already holds job {job_id} for this content"})
             else:
                 entry.update({"status": "failed", "detail": f"job {job_id} conflicts with the requested source or kind: {body}"})

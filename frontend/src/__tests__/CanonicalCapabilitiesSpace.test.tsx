@@ -12,6 +12,27 @@ import { resetDiagnostics } from "../presentation/diagnostics";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 const repository=basename(process.cwd()) === "frontend" ? resolve(process.cwd(),"..") : process.cwd();
 describe("single-source capability exploration",()=>{
+ it("does not inherit the last directory selection on an explicit empty detail route",async()=>{
+  const user=userEvent.setup();
+  bridge.call.mockImplementation(async(_op:string,p:{body:{scope:string,operations:string[]}})=>scopedReadiness(p.body));
+  const dispatch=vi.fn();
+  const ui=render(<CanonicalCapabilitiesSpace onNavigate={dispatch}/>);
+  await user.click(screen.getByRole("button",{name:/AI 学习资产与受控调用/}));
+  await screen.findByText(/已读取当前视图/);
+  expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("AI 学习资产与受控调用");
+  ui.rerender(<CanonicalCapabilitiesSpace detailLanding onNavigate={dispatch}/>);
+  expect(await screen.findByRole("heading",{name:"尚未选择能力"})).toBeVisible();
+  expect(screen.queryByRole("article",{name:"能力详情"})).toBeNull();
+  expect(screen.queryByText(/已读取当前视图/)).toBeNull();
+  expect(bridge.call).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button",{name:"返回能力目录"}));
+  expect(screen.getByRole("tab",{name:"目录与搜索"})).toHaveAttribute("aria-selected","true");
+  ui.rerender(<CanonicalCapabilitiesSpace onNavigate={dispatch} selectedCapabilityId="CAP-0020"/>);
+  expect(await screen.findByRole("heading",{name:"多格式转换"})).toBeVisible();
+  ui.rerender(<CanonicalCapabilitiesSpace onNavigate={dispatch}/>);
+  expect(screen.getByRole("tab",{name:"目录与搜索"})).toHaveAttribute("aria-selected","true");
+  expect(dispatch).not.toHaveBeenCalled();
+ });
  beforeEach(()=>{bridge.call.mockReset();resetDiagnostics();});
  it("keeps internal directory identity and state in diagnostics while future capability limits remain visible",async()=>{
   const entry=CAPABILITY_CATALOG.entries.find(item=>item.atlas.capability_id==="CAP-0080")!;
@@ -40,7 +61,11 @@ describe("single-source capability exploration",()=>{
  it("separates observed handshake/permissions from implementation declaration and routes only a real UI",async()=>{
   bridge.call.mockImplementation(async(_op:string,p:{body:{scope:string,operations:string[]}})=>{const snapshot=scopedReadiness(p.body);snapshot.operations.forEach(row=>{row.permission="DISABLED";row.reasons=["CAPABILITY_DISABLED"];});return snapshot;});const navigate=vi.fn();render(<><CanonicalCapabilitiesSpace onNavigate={navigate}/><DiagnosticConsole/></>);
   await userEvent.setup().click(screen.getByRole("button",{name:/AI 学习资产与受控调用/}));await screen.findByText(/已读取当前视图/);
-  expect(screen.getByText(/连接\/权限/)).toHaveTextContent("已禁用");expect(screen.getByText(/连接\/权限/)).toHaveTextContent("状态未知");
+  const permission = screen.getByText("查看各项权限 · 1 项已禁用", {selector:"summary"});
+  expect(permission).toBeVisible();
+  expect(screen.getByRole("article",{name:"能力详情"})).not.toHaveTextContent(/"health"|连接状态未知/);
+  await userEvent.setup().click(permission);
+  expect(screen.getByText(/· 权限已禁用/)).toBeVisible();
   await userEvent.setup().click(screen.getByRole("button",{name:/能力运行详细信息/}));
   const observed=JSON.parse(screen.getByLabelText("诊断控制台").querySelector("pre")!.textContent!);
   expect(observed).toMatchObject({enabled:false,health:"UNKNOWN",qualification:"UNVERIFIED",reasons:["CAPABILITY_DISABLED"]});

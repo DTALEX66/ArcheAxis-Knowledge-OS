@@ -15,7 +15,7 @@ it("shows source names with a short distinction while retaining the exact full r
  bridge.call.mockImplementation(async(op:string)=>{if(op==="sources_list")return {sources:[source]};throw new Error("unexpected "+op);});
  render(<><ObjectReferencePicker onPick={pick}/><DiagnosticConsole/></>);fireEvent.click(screen.getByRole("button",{name:"浏览来源原件"}));
  await screen.findByRole("option",{name:"原始图片.png · 12345678"});fireEvent.change(screen.getByLabelText("选择来源原件"),{target:{value:source.source_id}});
- expect(screen.queryByText(source.sha256,{exact:false})).not.toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"状态与诊断：所选引用完整身份"}));
+ expect(screen.queryByText(source.sha256,{exact:false})).not.toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"查看诊断：所选引用完整身份"}));
  expect(screen.getByRole("region",{name:"诊断控制台"})).toHaveTextContent(source.sha256);expect(screen.getByRole("region",{name:"诊断控制台"})).toHaveTextContent(source.source_id);
  fireEvent.click(screen.getByRole("button",{name:"加入此固定引用"}));expect(pick).toHaveBeenCalledWith({kind:"source",source_id:source.source_id,sha256:source.sha256});
 });

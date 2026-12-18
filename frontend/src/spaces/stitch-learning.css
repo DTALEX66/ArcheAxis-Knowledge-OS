@@ -48,7 +48,13 @@
 .stitch-learning-queue li { min-width:0; display:grid; gap:4px; color:var(--ax-fg-tertiary); font-size:var(--ax-text-caption); overflow-wrap:anywhere; }
 .stitch-learning-queue button { color:var(--ax-fg); text-align:start; font-size:var(--ax-text-ui); }
 .stitch-learning-review button[aria-pressed="true"] { color:var(--ax-accent); border-color:var(--ax-accent); background:var(--ax-accent-soft); }
-.stitch-learning-locator,.stitch-learning-drafts details,.stitch-learning-history { min-width:0; padding:8px 12px; border:1px solid var(--ax-border); border-radius:6px; background:var(--ax-bg-inset); }
+.stitch-learning-drafts > details > summary { overflow-wrap:anywhere; line-height:1.6; }
+.stitch-learning-drafts > details > summary small { margin-inline-start:10px; font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
+.stitch-learning-drafts > details > label { display:grid; gap:5px; font-size:var(--ax-text-ui); }
+.stitch-learning-drafts .learning-draft-actions { display:flex; flex-wrap:wrap; gap:8px; margin-block:10px 6px; }
+.stitch-learning-drafts .learning-draft-identity { font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); overflow-wrap:anywhere; }
+.stitch-learning-drafts .learning-draft-identity p { margin:4px 0; }
+.stitch-learning-locator,.stitch-learning-drafts > details,.stitch-learning-history { min-width:0; padding:8px 12px; border:1px solid var(--ax-border); border-radius:6px; background:var(--ax-bg-inset); }
 .stitch-learning-review summary { display:list-item; color:var(--ax-fg-secondary); }
 .stitch-learning-review details[open] > summary { color:var(--ax-accent); margin-bottom:8px; }
 .stitch-learning-locator form { display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
@@ -100,3 +106,9 @@
 }
 .fusion-course-import { margin-top: 16px; }
 .fusion-course-import > summary { padding: 8px 0; color: var(--workspace-muted, var(--ax-fg-secondary)); }
+/* Queue refresh remains a secondary action, even in the one-column review grid. */
+.fusion-learning .stitch-learning-review .learning-refresh-queue {
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+}

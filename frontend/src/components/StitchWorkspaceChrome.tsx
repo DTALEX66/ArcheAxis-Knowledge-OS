@@ -56,7 +56,7 @@ export function StitchWorkspaceMenu({ pageId, onPage, onNavigation, onGuide, lay
     return () => { document.removeEventListener("pointerdown", outside); window.removeEventListener("resize", resize); };
   }, []);
   return <nav ref={root} className="stitch-workspace-menu" aria-label="应用菜单" onKeyDown={event => {
-    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) return;
     if (event.key === "Escape") { dismiss(true); event.preventDefault(); return; }
     const menu = (event.target as Element).closest("details");
     if (!menu) return;
@@ -156,7 +156,7 @@ export function StitchCompanionWindow({ children, onClose, focusOnOpen = false, 
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
   return createPortal(<motion.aside hidden={hidden} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }} id="stitch-companion-window" ref={panel} className="stitch-companion-window" aria-labelledby="stitch-companion-title" tabIndex={-1} style={position ? { left: position.x, top: position.y, right: "auto" } : undefined} onKeyDown={event => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.key !== "Escape" || event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) return;
     if (gesture.current) { setPosition(gesture.current.previous); gesture.current = null; } else close();
     event.preventDefault(); event.stopPropagation();
   }}>

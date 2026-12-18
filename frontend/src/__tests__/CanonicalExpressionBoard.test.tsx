@@ -41,6 +41,21 @@ describe("CanonicalExpressionBoard",()=>{
   const change=vi.fn();render(<Harness onChange={change}/>);fireEvent.change(screen.getByLabelText("连线起点"),{target:{value:"two"}});fireEvent.change(screen.getByLabelText("连线终点"),{target:{value:"one"}});fireEvent.change(screen.getByLabelText("新连线文字"),{target:{value:"反向\n关系"}});fireEvent.click(screen.getByRole("button",{name:"添加连线"}));expect(change.mock.calls.at(-1)![0].edges[1]).toMatchObject({fromNode:"two",toNode:"one",label:"反向\n关系"});
   fireEvent.change(screen.getByLabelText("连线文字 2"),{target:{value:"新关系"}});expect(change.mock.calls.at(-1)![0].edges[1].label).toBe("新关系");fireEvent.click(screen.getByLabelText("删除连线 2"));expect(change.mock.calls.at(-1)![0].edges).toEqual(initial.edges);
  });
+ it("keeps the draft label editable but only offers endpoints after the first node",()=>{
+  const change=vi.fn();
+  render(<Harness value={{...initial,nodes:[],edges:[]}} onChange={change}/>);
+  const controls=[screen.getByLabelText("当前节点"),screen.getByLabelText("连线起点"),screen.getByLabelText("连线终点"),screen.getByRole("button",{name:"添加连线"})];
+  for(const control of controls) expect(control).toBeDisabled();
+  expect(screen.getByText("先添加节点，再选择连线起点和终点。")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("新连线文字"),{target:{value:"引用原文"}});
+  expect(screen.getByRole("button",{name:"取消未提交连线"})).toBeEnabled();
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"添加文本节点"}));
+  expect(change).toHaveBeenCalledOnce();
+  for(const control of controls) expect(control).toBeEnabled();
+  expect(screen.getByLabelText("新连线文字")).toHaveValue("引用原文");
+  expect(screen.queryByText("先添加节点，再选择连线起点和终点。")).toBeNull();
+ });
  it("rejects a missing endpoint instead of inventing a node",()=>{
   const change=vi.fn();render(<Harness onChange={change}/>);fireEvent.click(screen.getByRole("button",{name:"添加连线"}));expect(change).not.toHaveBeenCalled();expect(screen.getByRole("alert")).toHaveTextContent("真实起点");
  });

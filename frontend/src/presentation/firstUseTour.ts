@@ -2,11 +2,11 @@ import { driver, type Driver } from "driver.js";
 import "driver.js/dist/driver.css";
 
 const stages: readonly { page: string; selector: string; prepare?: string; title: string; description: string; next: string }[] = [
-  { page: "16", prepare: '[data-guide="import-originals-tab"]', selector: '[data-guide="first-original"]', title: "1 / 3 · 导入一份资料", description: "在这里选择本地文件。原件保存后，查看实际处理状态；阅读、保存和后续学习不需要先连接模型。", next: "去阅读页" },
+  { page: "16", prepare: '[data-guide="import-originals-tab"]', selector: '[data-guide="first-original"]', title: "1 / 3 · 导入一份资料", description: "选择本地文件，保存原件后再核对识别状态。", next: "去阅读页" },
   // History reactivation remounts the reader: its temporary empty state is
   // replaced after document_get. The reader region survives that async read.
-  { page: "03", selector: '.stitch-reader-page[data-stitch-library="reader"]', title: "2 / 3 · 打开内容", description: "从已保存文档中打开阅读。空工作区可先新建原创笔记；导入原件与完成文字识别是两个步骤。", next: "看保存位置" },
-  { page: "03", selector: '[data-guide="document-save"], [data-guide="new-note"]', title: "3 / 3 · 写下并保存", description: "打开文档后，在正文中编辑并保存草稿；空工作区可先点新建原创笔记。保存后核对页面状态。关闭提示不会替你执行或确认保存。", next: "结束操作提示" },
+  { page: "03", selector: '.stitch-reader-page[data-stitch-library="reader"]', title: "2 / 3 · 打开内容", description: "打开已保存文档，暂无文档可先点“新建原创笔记”。", next: "看保存位置" },
+  { page: "03", selector: '[data-guide="document-save"], [data-guide="new-note"]', title: "3 / 3 · 写下并保存", description: "写完后请点“保存草稿”并核对结果，结束提示不会代为保存。", next: "结束操作提示" },
 ] as const;
 
 /** Presentation only: navigation uses the existing draft guard; no business commands. */
@@ -70,7 +70,10 @@ export function beginFirstUseTour(onPage: (page: string) => boolean | void, onUn
       instance.highlight({ element, popover: {
         // highlight() suppresses config-level buttons; this popover must opt in.
         showButtons: ["next", "close"],
-        title: stage.title, description: stage.description, nextBtnText: stage.next, doneBtnText: stage.next,
+        title: stage.title,
+        description: index === 2 && element.matches('[data-guide="new-note"]')
+          ? "请先点“新建原创笔记”，结束提示不会代为创建或保存。" : stage.description,
+        nextBtnText: stage.next, doneBtnText: stage.next,
         onNextClick: () => {
           watch?.disconnect(); active = null; instance.destroy();
           if (index === stages.length - 1) stop(); else void show(index + 1);

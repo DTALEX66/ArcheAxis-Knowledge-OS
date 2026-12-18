@@ -1,12 +1,8 @@
 .stitch-ai-space { display:grid; gap:12px; min-width:0; font-size:var(--ax-text-ui); }
 .stitch-ai-space [hidden] { display:none!important; }
-.stitch-ai-topic { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-raised); }
-.stitch-ai-topic h2 { margin:4px 0; font-size:var(--ax-text-body); }
-.stitch-ai-topic p { margin:0; color:var(--ax-fg-secondary); }
-.stitch-ai-topic > span,.stitch-ai-topic p:first-child { color:var(--ax-accent); font-size:var(--ax-text-caption); }
 .stitch-ai-nav { display:flex; flex-wrap:wrap; gap:16px; border-bottom:1px solid var(--ax-border); }
 .stitch-ai-nav button { border:0; border-radius:0; border-bottom:2px solid transparent; background:transparent; color:var(--ax-fg-secondary); padding:8px 0; font:inherit; min-height:36px; }
-.stitch-ai-nav button[aria-current] { border-color:var(--ax-accent); color:var(--ax-accent); }
+.stitch-ai-space .stitch-ai-nav button[aria-current] { border-block-end:2px solid var(--ax-accent); color:var(--ax-accent); font-weight:600; }
 .stitch-ai-context-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
 .stitch-ai-object-switcher { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; padding-block:8px; }
 .stitch-ai-object-switcher h3 { margin:0 0 6px; font-size:var(--ax-text-body); }
@@ -15,6 +11,25 @@
 .stitch-ai-object-switcher button { min-height:40px; padding:8px 14px; }
 .stitch-ai-object-switcher button[aria-pressed="true"] { color:var(--ax-accent); border-color:var(--ax-accent); background:var(--ax-accent-soft); }
 .stitch-ai-object-pane { min-width:0; }
+.ai-grant-actions,.ai-grant-rows > li,.context-library-actions,.asset-operation-slots,
+.context-grant-options,.context-grant-status,.context-grant-actions {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0;
+}
+.ai-grant-actions,.context-library-actions { margin-bottom:8px; }
+.ai-grant-rows { list-style:none; margin:0; padding:0; }
+.ai-grant-rows > li { padding-block:8px; border-bottom:1px solid var(--ax-border); }
+.ai-grant-rows > li > span { flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
+.asset-machine-slots > p { margin:0 0 8px; }
+.asset-operation-slots { align-items:flex-start; }
+.asset-operation-slots > section { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.context-grant-status p,.context-grant-status + [role="alert"] { margin:4px 0; font-weight:600; }
+.stitch-ai-object-pane .action-list button[aria-current="true"] { font-weight:600; border-inline-start:3px solid var(--ax-accent); }
+.context-grant-options { column-gap:18px; }
+.semantic-panel .context-grant-options > label {
+  display:inline-flex; align-items:center; gap:8px; margin:0; min-height:36px;
+}
+.context-grant-options input[type="checkbox"] { flex:none; width:auto; margin:0; }
+.context-grant-actions { margin-block:8px; }
 .stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(190px,.65fr) minmax(0,2fr); }
 .stitch-ai-card,.stitch-ai-context-layout > section { min-width:0; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); overflow-wrap:anywhere; }
 .stitch-ai-card > section { margin:0; padding:0; border:0; background:transparent; }
@@ -25,4 +40,4 @@
 .stitch-ai-space :focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
 @container content (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
-@media (forced-colors:active) { .stitch-ai-topic,.stitch-ai-card,.stitch-ai-context-layout > section { background:Canvas; color:CanvasText; border-color:CanvasText; } .stitch-ai-nav button[aria-current] { color:Highlight; border-color:Highlight; } }
+@media (forced-colors:active) { .stitch-ai-card,.stitch-ai-context-layout > section { background:Canvas; color:CanvasText; border-color:CanvasText; } .stitch-ai-space .stitch-ai-nav button[aria-current] { color:Highlight; border-color:Highlight; } }

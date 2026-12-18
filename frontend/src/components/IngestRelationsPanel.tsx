@@ -6,6 +6,7 @@ import type {DocumentDto,DocumentSummaryDto,IngestBatchDto,IngestRelationsDto,In
 import {conversionIncomplete,freezeRelations,markdownMember,readRelationBatch,selectedFragments,verifyRelationReceipt,type FolderMemberSelection,type RelationAttempt} from "../presentation/ingestRelations";
 import {failureMessage} from "../presentation/labels";
 import {RawReceiptButton} from "./DiagnosticConsole";
+import { diagnosticFailurePayload } from "../presentation/diagnostics";
 
 const linkReasons:Record<NonNullable<IngestRelationsLinkDto["reason"]>,string>={
  external_reference_not_followed:"外部链接未自动访问；请核对地址，按需手动打开。",
@@ -29,14 +30,14 @@ export function IngestRelationsPanel({selection,document,documents,dirty,canWrit
  const [targetDocs,setTargetDocs]=useState<Record<number,DocumentDto>>({}),[fragmentChoices,setFragmentChoices]=useState<Record<number,string>>({});
  const [attempt,setAttempt]=useState<RelationAttempt|null>(null),[receipt,setReceipt]=useState<IngestRelationsDto|null>(null),[observed,setObserved]=useState<DocumentDto|null>(null),[graph,setGraph]=useState<RelationProjectionDto|null>(null);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("请读取本批次，再显式选择已保存文档和链接目标。"),[page,setPage]=useState(0);
-  const [failure,setFailure]=useState<string|null>(null);
+  const [failure,setFailure]=useState<{origin:unknown}|null>(null);
  const locked=useRef(false),alive=useRef(true),generation=useRef(0);const current=useRef({document,dirty,canWrite});current.current={document,dirty,canWrite};
  const recoveryOwner=useDraftOwner("ingest-relations-input");
  useDraftRecoverySource(recoveryOwner,"原件链接未确认输入",()=>attempt||Object.values(choices).some(Boolean)||Object.values(fragmentChoices).some(Boolean)?[{label:"原件链接未确认输入",text:JSON.stringify({selection,choices,fragmentChoices,...(attempt?{pending_request:attempt}:{})},null,2)}]:[]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;++generation.current;};},[]);
  const key=JSON.stringify(selection);
   useEffect(()=>{++generation.current;setBatch(null);setChoices({});setReceipt(null);setObserved(null);setGraph(null);setFailure(null);setPage(0);setTargetDocs({});setFragmentChoices({});},[key]);
-  async function action(work:(epoch:number)=>Promise<void>){if(locked.current)return;locked.current=true;setBusy(true);setFailure(null);const epoch=generation.current;try{await work(epoch);}catch(error){if(alive.current&&epoch===generation.current){setFailure(error instanceof Error?error.message:String(error));setMessage(failureMessage(error));}}finally{locked.current=false;if(alive.current)setBusy(false);}}
+  async function action(work:(epoch:number)=>Promise<void>){if(locked.current)return;locked.current=true;setBusy(true);setFailure(null);const epoch=generation.current;try{await work(epoch);}catch(error){if(alive.current&&epoch===generation.current){setFailure({origin:error});setMessage(failureMessage(error));}}finally{locked.current=false;if(alive.current)setBusy(false);}}
  const valid=(epoch:number)=>alive.current&&epoch===generation.current;
   async function load(){await action(async e=>{const value=await readRelationBatch(coreCommand,selection);if(valid(e)){setBatch(value);setMessage("已读取完整导入批次。这里只整理原件中的链接，不代表当前编辑正文或内容已经审核。");}});}
  async function projection(d:DocumentDto,e:number){const p=await coreCommand<RelationProjectionDto>("document_graph",{document_id:d.document_id,version:d.version});if(p.center.document_id!==d.document_id||p.center.version!==d.version||p.center.content_sha256!==d.content_sha256)throw new Error("关系投影身份不符");if(valid(e))setGraph(p);}
@@ -106,7 +107,7 @@ export function IngestRelationsPanel({selection,document,documents,dirty,canWrit
   {receipt?.links.some(l=>l.fragment&&l.target_ordinal!==null&&targetDocs[l.target_ordinal])?<fieldset disabled={busy||!!attempt||dirty||!canWrite}><legend>人工映射标题或块引用</legend><p>先核对原件定位，再选择此固定版本中的块。这里保存你的明确映射，不自动推断标题或认定内容一致。未选择项仍保持未解析。</p>{receipt.links.filter(l=>l.fragment&&l.target_ordinal!==null&&targetDocs[l.target_ordinal]).map(l=>{const d=targetDocs[l.target_ordinal!];return <label key={l.ordinal}>{l.canvas_node_id ? `节点 ${l.canvas_node_id} · ` : ""}{l.target}#{l.fragment_is_block?"^":""}{l.fragment}<select aria-label={`固定块映射 ${l.ordinal}`} value={fragmentChoices[l.ordinal]??""} onChange={e=>setFragmentChoices(old=>({...old,[l.ordinal]:e.target.value}))}><option value="">不映射</option>{d.blocks.map(b=><option key={b.block_id} value={b.block_id}>{d.title} · 第 {d.version} 版 · {b.text_projection.slice(0,100)||b.kind}</option>)}</select></label>;})}</fieldset>:null}
   {observed?<RawReceiptButton label="关系文档实际读回" payload={observed}/>:null}
    {graph?<><p>已读取现有关系图：本页 {graph.edges.length} 条关系，仅限当前扫描范围，不代表全库。可在关系空间查看同一固定版本。</p><RawReceiptButton label="现有关系图投影" payload={graph}/></>:null}
-   {failure?<RawReceiptButton label="原件链接处理错误详情" payload={{error:failure}}/>:null}
+   {failure?<RawReceiptButton label="原件链接处理错误详情" payload={diagnosticFailurePayload(failure.origin)}/>:null}
   <p role="status">{message}</p>
  </section>;
 }

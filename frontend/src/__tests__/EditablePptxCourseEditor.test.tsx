@@ -5,6 +5,10 @@ import { expect, it, vi } from "vitest";
 import EditablePptxCourseEditor from "../components/EditablePptxCourseEditor";
 import { slideText } from "../presentation/importedCourse";
 import type { StoredEditablePptxCourse } from "../presentation/editablePptxCourse";
+import { VisualPptxCourse } from "../components/VisualPptxCourse";
+import { ImportedCoursePosition } from "../presentation/importedCourseStorage";
+import { CoreWorkingStateSession, type WorkingRead } from "../presentation/coreWorkingState";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 
 const bridge = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock("../presentation/editablePptxCourse", () => ({ saveEditablePptxCourse: bridge.save }));
@@ -49,4 +53,53 @@ it("uses the donor to add, edit and move a textbox, then saves only the derivati
   expect(onClose).toHaveBeenCalledOnce();
   unmount();
   vi.unstubAllGlobals();
+});
+
+it("keeps the edited text and puts a technical save failure in diagnostics", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  bridge.save.mockReset().mockRejectedValueOnce(new Error("Core /api/workspace request_id=private_probe"));
+  try {
+    const user = userEvent.setup();
+    render(<EditablePptxCourseEditor initial={initial()} onClose={vi.fn()} renderSlide={() => null} />);
+    await user.click(screen.getByRole("button", {name:"新增文本框"}));
+    fireEvent.change(screen.getByLabelText("文字"),{target:{value:"保留本次编辑"}});
+    await user.click(screen.getByRole("button",{name:"保存可编辑副本"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("保存结果未确认");
+    expect(document.body.textContent).not.toContain("private_probe");
+    expect(screen.getByLabelText("文字")).toHaveValue("保留本次编辑");
+    expect(screen.getByRole("button",{name:"查看诊断：幻灯片编辑失败"})).toBeEnabled();
+    expect(bridge.save).toHaveBeenCalledTimes(1);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("permits a manual visual-course position read after the first read failed and blocks writes until then", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const read = vi.spyOn(ImportedCoursePosition.prototype,"read")
+    .mockRejectedValueOnce(new Error("offline position")).mockResolvedValueOnce(2);
+  const save = vi.spyOn(ImportedCoursePosition.prototype,"save");
+  try {
+    const state: WorkingRead = {
+      schema:"archeaxis.ui-working-state/v1", workspace_id:"b".repeat(32), restore_epoch:"c".repeat(32), state_revision:0,
+      state:{ drafts:{}, opened_documents:[], active_document:null, page_id:null, pending_original:null },
+      draft_digests:{}, pending_document_id:null, recovery_candidates:null, recovery_requires_confirmation:false,
+    };
+    const session = new CoreWorkingStateSession({ read:async()=>state, write:vi.fn(), clearSaved:vi.fn(), recover:vi.fn() });
+    await session.load();
+    const user = userEvent.setup();
+    const slides = [1,2].map(order=>({order,viewport_width:960,viewport_height:720,elements:[]}));
+    render(<CoreWorkingStateProvider session={session}>
+      <VisualPptxCourse saved={{document:initial().document, slides, losses:[], images:new Map(), media:new Map(), downloadOriginal:vi.fn()}}/>
+    </CoreWorkingStateProvider>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("课程位置未确认");
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button",{name:"保存课程位置"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"查看诊断：课程位置核对失败"})).toBeEnabled();
+    await user.click(screen.getByRole("button",{name:"重新读取课程位置"}));
+    expect(await screen.findByText("已读取保存的课程位置。")).toBeVisible();
+    expect(screen.getByText("第 2 / 2 页")).toBeVisible();
+    expect(screen.getByRole("button",{name:"保存课程位置"})).toBeEnabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(save).not.toHaveBeenCalled();
+  } finally { read.mockRestore(); save.mockRestore(); vi.unstubAllGlobals(); }
 });

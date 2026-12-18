@@ -1,5 +1,5 @@
 schema_version: '1.0'
-updated: '2026-11-12'
+updated: '2026-12-18'
 source_of_truth: docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml
 canonical_truth_owner: ArcheAxis Rust SQLite writer
 allowed_absorption_modes:
@@ -26,7 +26,7 @@ entries:
   absorption_mode: DIRECT_DEPENDENCY
   authority_boundary: Only the Rust writer may mutate canonical truth; projections are rebuildable.
   data_boundary: Project-root sources and isolated staging; never live shared Green data.
-  benchmark: Rust API/domain/store tests and exact-SHA evidence
+  benchmark: 本期必验 · 项目自持。核对同一固定原件、资料版本、锚点、权限和历史，Rust 契约和同一 EXE 冷读分别记证。
   fallback: SQLite FTS5 and append-only receipt paths
   status: integrated
   replacement_candidate: null
@@ -53,8 +53,8 @@ entries:
   absorption_mode: ALGORITHM_DONOR
   authority_boundary: Provider only; ArcheAxis retains source, knowledge, learning, and permission truth.
   data_boundary: Loopback and project-local synthetic home; no real Green data by default.
-  benchmark: Inherit named historical receipts; no old tests rerun for 20261112 audit.
-  fallback: ArcheAxis native source and learning contracts
+  benchmark: 本期必验 · 源码复用。原题与资料版本绑定，答错、反馈、再练和冷启核同一原答，单列模型与规则结果。
+  fallback: 保留原答、反馈和人工练习，禁用不可用提供方，不自动换题或换模。
   status: candidate
   replacement_candidate: null
   reason_not_absorbed: Full source retained and bounded modules integrated; full applicable teaching/renderer journey is PARTIAL.
@@ -147,8 +147,8 @@ entries:
   absorption_mode: CONTRACT_ADAPTER
   authority_boundary: Artifacts are derived, provenance-bound objects; Core owns lifecycle and acceptance.
   data_boundary: Renderer staging under .project-local; no direct canonical writes.
-  benchmark: Inherit named historical receipts; no old tests rerun for 20261112 audit.
-  fallback: Native LearningArtifact contract and simple renderer
+  benchmark: 本期必验 · 格式或接口适配及限定源码复用。固定课件回放、大纲、生成场景、打开、作答与冷读分项验。
+  fallback: 固定 LearningArtifact 与已存场景离线可读。保留旧请求，人工确认后才能再次生成。
   status: candidate
   replacement_candidate: null
   reason_not_absorbed: Full source retained and bounded modules integrated; full applicable teaching/renderer journey is PARTIAL.
@@ -275,16 +275,17 @@ entries:
   current_internal_implementation: frontend/src/spaces; crates/archeaxis-domain (formal Tauri/React; Avalonia historical donor)
   legacy_donor: null
   upstream_project: WeKnora
-  upstream_commit_or_release: UNPINNED_REVIEW_REQUIRED
-  license: UNVERIFIED_PENDING_SOURCE_READBACK
+  upstream_commit_or_release: v0.9.1 @ 71c32af9273482e0dad013d0e3bea2f4d719516c
+  license: MIT (first-party), separate third-party notices including MPL-2.0
+  source_url: https://github.com/Tencent/WeKnora/tree/71c32af9273482e0dad013d0e3bea2f4d719516c
   model_license: null
   runtime_requirement: UX/contract donor
   local_resource_requirement: No external runtime required for reference study
   absorption_mode: UX_DONOR
   authority_boundary: UI operations route through Core contracts and permissions.
   data_boundary: Reference-only until exact UX behavior is reimplemented and tested.
-  benchmark: Revision, diff, rollback, metadata, and task progress flows
-  fallback: Existing formal Tauri/React workspace and Core contracts
+  benchmark: 本期必验 · 仅参考。角标到原件再回来源，标出页级、文本匹配或定位失败，核版本差异及撤回。
+  fallback: 沿用 Core 原件 ID、修订、摘要及锚点。无法定位时保留原件与引文。
   status: reference
   replacement_candidate: null
   reason_not_absorbed: No upstream implementation is copied; only behavior patterns are under review.
@@ -314,3 +315,239 @@ entries:
     report: reports/AAOS-AUDIT-20261112-OSS.md
     status_scope: Whole capability, not a claim that every module is unimplemented
     proposal_only: true
+- capability_id: CAP-ATELIER
+  capability_name: "研究草稿插入证据和引文"
+  current_internal_implementation: "frontend/src/spaces/OrbitResearch.tsx"
+  legacy_donor: null
+  upstream_project: "Atelier"
+  upstream_commit_or_release: "研究手册 p.19，未标构建号"
+  license: "商业产品，公开手册无代码授权"
+  model_license: null
+  runtime_requirement: "只对照公开行为，不新增运行时"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: UX_DONOR
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 仅参考。逐条验证插入后证据定位和来源，跨软件文献排版属可选扩展。"
+  fallback: "原件和草稿各自保留，导出失败仍可读。"
+  status: reference
+  replacement_candidate: null
+  reason_not_absorbed: "原件与笔记并读，证据回到原处。CSL、Word 或 Pandoc 输出仅对照，不引入文库或导出器。"
+  source_url: "https://atelierworkspace.com/resources/atelier-researcher-manual.pdf#page=19"
+- capability_id: CAP-NODUS
+  capability_name: "固定原件与可重建的阅读副本"
+  current_internal_implementation: "frontend/src/presentation/readingPlace.ts"
+  legacy_donor: null
+  upstream_project: "Nodus Research"
+  upstream_commit_or_release: "5.22.0 @ 2f0400321d9187f326421f73cc4b3b6730f6b515"
+  license: "AGPL-3.0-only，仅阅读"
+  model_license: null
+  runtime_requirement: "只对照公开行为，不新增运行时"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: REFERENCE_ONLY
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 仅参考。同名不同字节、过期定位、原件不可读。主张与支持、反对、冲突、待核逐项核实际字段，图谱属后续升级。"
+  fallback: "刷新失败保留旧版并提示不可定位，禁止替换原件。"
+  status: reference
+  replacement_candidate: null
+  reason_not_absorbed: "只读刷新时按原件身份、页坐标、版本及摘要检查副本。不接 Electron、better-sqlite3 或 PDF.js 副本。"
+  source_url: "https://github.com/jorgepb96/nodus-research/blob/2f0400321d9187f326421f73cc4b3b6730f6b515/docs/global-library.md"
+- capability_id: CAP-ZOTERO
+  capability_name: "文献、附件和批注归属"
+  current_internal_implementation: "scripts/ingest/zotero_public.py"
+  legacy_donor: null
+  upstream_project: "Zotero"
+  upstream_commit_or_release: "Web API v3 与开放导出格式"
+  license: "接口及文件适配，不分发客户端源码。条目、附件和 CSL 样式许可分开。"
+  model_license: null
+  runtime_requirement: "AAOS 既有格式处理器，不需要上游桌面端"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: CONTRACT_ADAPTER
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 格式或接口适配。同一条文献加附件和批注，重导、缺件、重启分别取证。Local API 真客户端另验。"
+  fallback: "保留原文件、条目和未匹配关系，离线走已支持文件。"
+  status: adapter
+  replacement_candidate: null
+  reason_not_absorbed: "按库、key、父子关系及 version 区分外部身份，列表退避即停。RIS、BibTeX、CSL-JSON 经 zotero_exchange.py 进入原有导入链。"
+  source_url: "https://www.zotero.org/support/dev/web_api/v3/basics"
+  implementation_evidence:
+  - scripts/ingest/zotero_public.py
+- capability_id: CAP-OPEN-NOTEBOOK
+  capability_name: "逐份选择上下文并接受派生候选"
+  current_internal_implementation: "frontend/src/components/OpenMaicLocalGeneration.tsx"
+  legacy_donor: null
+  upstream_project: "Open Notebook"
+  upstream_commit_or_release: "1.16.0"
+  license: "MIT，自有代码。模型独立。"
+  model_license: null
+  runtime_requirement: "只对照公开行为，不新增运行时"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: UX_DONOR
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 仅参考。固定资料和草稿不变，取消零请求，接纳前不入库。"
+  fallback: "失败保留原文与待审稿，无隐式换模。"
+  status: reference
+  replacement_candidate: null
+  reason_not_absorbed: "排除、摘要、全文与转换结果分开。execute 和 source_insight 分离，不引入 Next、SurrealDB、FastAPI、LangGraph。"
+  source_url: "https://github.com/lfnovo/open-notebook/tree/v1.16.0"
+- capability_id: CAP-OBSIDIAN
+  capability_name: "Vault 内链和画布引用"
+  current_internal_implementation: "scripts/ingest/obsidian_vault.py"
+  legacy_donor: null
+  upstream_project: "Obsidian"
+  upstream_commit_or_release: "1.13.7，JSON Canvas 1.0"
+  license: "应用专有条款，JSON Canvas 规范仓 MIT"
+  model_license: null
+  runtime_requirement: "AAOS 既有格式处理器，不需要上游桌面端"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: CONTRACT_ADAPTER
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 格式或接口适配。改名、同名异字节、块锚、附件摘要与新目录回送，客户端再读另验。"
+  fallback: "原 Vault 只读保留，未知属性及冲突单列。"
+  status: adapter
+  replacement_candidate: null
+  reason_not_absorbed: "双链回原文。按路径、subpath、nodes、edges 和端点映射，不依赖客户端。"
+  source_url: "https://jsoncanvas.org/spec/1.0/"
+  implementation_evidence:
+  - scripts/ingest/obsidian_vault.py
+- capability_id: CAP-SIYUAN
+  capability_name: "块引用、原始树和附件"
+  current_internal_implementation: "scripts/ingest/siyuan_exchange.py"
+  legacy_donor: null
+  upstream_project: "SiYuan"
+  upstream_commit_or_release: "3.9.0，仅 .sy Spec 2/3"
+  license: "AGPL-3.0，上游实现未迁入"
+  model_license: null
+  runtime_requirement: "AAOS 既有格式处理器，不需要上游桌面端"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: CONTRACT_ADAPTER
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 格式或接口适配。按块定位、引用、附件、回送冷读，Spec 4–7 是明确缺口。"
+  fallback: "超范围拒绝解析，原树不写回。"
+  status: adapter
+  replacement_candidate: null
+  reason_not_absorbed: "以 NodeDocument、Children、Type、ID 核块，来源投影只读。未迁 Go、Lute、Electron。"
+  source_url: "https://github.com/siyuan-note/siyuan/blob/v3.9.0/docs/SY-FORMAT.md"
+  implementation_evidence:
+  - scripts/ingest/siyuan_exchange.py
+- capability_id: CAP-HEPTABASE
+  capability_name: "固定版本卡片与公开投影"
+  current_internal_implementation: "scripts/ingest/heptabase_exchange.py"
+  legacy_donor: null
+  upstream_project: "Heptabase"
+  upstream_commit_or_release: "公开 Markdown 导出说明，未标格式版本"
+  license: "商业服务，仅公开文件投影"
+  model_license: null
+  runtime_requirement: "AAOS 既有格式处理器，不需要上游桌面端"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: CONTRACT_ADAPTER
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "可选扩展 · 格式或接口适配。逐版比对标题、正文、链接、文件数，白板布局和元数据丢失单列。"
+  fallback: "保留原始备份，回退至固定卡片，禁止覆盖目录。"
+  status: adapter
+  replacement_candidate: null
+  reason_not_absorbed: "按版本输出 Markdown 卡片或既存投影。不接在线私有库，不推定 All-Data.json 所有字段。"
+  source_url: "https://support.heptabase.com/en/articles/10364279-business-sustainability-and-data-portability"
+  implementation_evidence:
+  - scripts/ingest/heptabase_exchange.py
+- capability_id: CAP-GOOGLE-STUDY
+  capability_name: "固定错题、解释和再练"
+  current_internal_implementation: "frontend/src/components/LearningReviewCard.tsx"
+  legacy_donor: null
+  upstream_project: "Google Gemini Notebook"
+  upstream_commit_or_release: "在线帮助，原 NotebookLM，无固定构建号"
+  license: "Google 服务条款，无代码移入"
+  model_license: null
+  runtime_requirement: "只对照公开行为，不新增运行时"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: UX_DONOR
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 仅参考。原答和解释重启可读，复习排程单验，媒体和闪卡互通属可选扩展。"
+  fallback: "离线保留已有题目，不上传材料。"
+  status: reference
+  replacement_candidate: null
+  reason_not_absorbed: "按来源出题、答错和重练。闪卡 CSV 与测验接口不同，不接账号、云端或媒体依赖。"
+  source_url: "https://blog.google/innovation-and-ai/products/gemini-notebook/notebooklm-gemini-notebook/"
+- capability_id: CAP-DEVONTHINK
+  capability_name: "旧版预览和显式恢复"
+  current_internal_implementation: "frontend/src/spaces/CanonicalLibrarySpace.tsx"
+  legacy_donor: null
+  upstream_project: "DEVONthink"
+  upstream_commit_or_release: "4.5"
+  license: "商业软件，仅参考历史预览"
+  model_license: null
+  runtime_requirement: "只对照公开行为，不新增运行时"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: UX_DONOR
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 仅参考。旧版可读、取消不写、恢复产生新版本，核同名异字节。"
+  fallback: "缺版或摘要不符时保留历史并说明原因。"
+  status: reference
+  replacement_candidate: null
+  reason_not_absorbed: "对象链接缺历史版和内容摘要。由 documents.rs 读取与恢复，不依赖 macOS 及专用数据库。"
+  source_url: "https://www.devontechnologies.com/apps/devonthink"
+- capability_id: CAP-ELABFTW
+  capability_name: "证据导出与归档复核"
+  current_internal_implementation: "frontend/src/presentation/exchangeProof.ts"
+  legacy_donor: null
+  upstream_project: "eLabFTW"
+  upstream_commit_or_release: "6.0.0"
+  license: "AGPL-3.0-or-later，参考行为"
+  model_license: null
+  runtime_requirement: "只对照公开行为，不新增运行时"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: REFERENCE_ONLY
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 仅参考。原件、固定版、清单逐件核验，篡改应拒绝。签名和 .eln 属可选扩展。"
+  fallback: "保留本地摘要和旧归档，不宣称可信时间戳。"
+  status: reference
+  replacement_candidate: null
+  reason_not_absorbed: "按条目摘要核 ZIP 附件，不接 PHP、ELN 服务或 RFC 3161 外部授时。"
+  source_url: "https://doc.elabftw.net/docs/6.0/usage/traceability-and-auditability/"
+- capability_id: CAP-OPENHUMAN
+  capability_name: "上下文按来源分组"
+  current_internal_implementation: "frontend/src/spaces/CanonicalContextSpace.tsx"
+  legacy_donor: null
+  upstream_project: "OpenHuman"
+  upstream_commit_or_release: "0.64.20 @ 737e798ed9d649fa8f92b3440480c5ac536cf582"
+  license: "GPL-3.0-only，assistant-ui 衍生文件另审"
+  model_license: null
+  runtime_requirement: "只对照公开行为，不新增运行时"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: UX_DONOR
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 仅参考。切换对象后忽略迟到结果，核到期、授权与撤回冷读。"
+  fallback: "状态未确认时停用消费，保留原授权记录。"
+  status: reference
+  replacement_candidate: null
+  reason_not_absorbed: "对照 MemoryHitRow 和 agent_context_breakdown，估算量不算消费。沿用 context_grant.rs，没有注册组件、记忆服务或 Agent 迁入。"
+  source_url: "https://github.com/tinyhumansai/openhuman/tree/737e798ed9d649fa8f92b3440480c5ac536cf582"
+- capability_id: CAP-AIONUI
+  capability_name: "统一侧栏与任务详情"
+  current_internal_implementation: "frontend/src/components/FusionWorkspaceRail.tsx"
+  legacy_donor: null
+  upstream_project: "AionUi"
+  upstream_commit_or_release: "2.2.2 @ e108b6b56b1a6eb99a00904878d0582f657b2908"
+  license: "Apache-2.0，图标、预览器及品牌独立"
+  model_license: null
+  runtime_requirement: "只对照公开行为，不新增运行时"
+  local_resource_requirement: "既有项目隔离环境，只使用合成样本或公开授权资料"
+  absorption_mode: UX_DONOR
+  authority_boundary: "业务写入仅由 AAOS Rust Core 执行。"
+  data_boundary: "不读取用户私有库，不写回上游，不自动外发。"
+  benchmark: "本期必验 · 仅参考。主区和子路由同框，草稿取消离开、还焦、查看同一诊断、返回再操作。"
+  fallback: "保留正式五区、已打开视图和任务详情。"
+  status: reference
+  replacement_candidate: null
+  reason_not_absorbed: "参考 SiderItem、PreviewPanel、TaskCard 和状态字段。不迁 Arco、IconPark、i18next、Electron IPC 或终端。"
+  source_url: "https://github.com/iOfficeAI/AionUi/tree/e108b6b56b1a6eb99a00904878d0582f657b2908"

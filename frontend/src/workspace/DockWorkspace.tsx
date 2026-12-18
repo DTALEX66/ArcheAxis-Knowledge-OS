@@ -19,7 +19,7 @@ import { desktopLayoutTransport } from "./layoutPort";
 import { captureLayout,restoreLayout,layoutFitsSurface,tabbedLayout } from "./dockLayout";
 type ViewProps=ComponentProps<typeof SpaceView>;
 const layoutPresetLabels:Record<keyof typeof layoutPresets,string>={default:"默认",reading:"阅读",research:"研究",learning:"学习"};
-export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId">&{panelId:string};
+export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId">&{panelId:string;placeSplit?:()=>boolean};
 type Props=ViewProps&{toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean};
 function AccessibleDockTab(props:IDockviewPanelHeaderProps){
  const middleDown=useRef(false);
@@ -53,8 +53,8 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const parking=useRef<HTMLDivElement>(null),api=useRef<DockviewApi|null>(null),hydrating=useRef(false),mounted=useRef(true);
  const surface=useRef<HTMLDivElement>(null),surfaceSize=useRef({width:0,height:0}),responsiveLayout=useRef<typeof layoutPresets.default|null>(null);
  const [compactFallback,setCompactFallback]=useState(false);
- const [layoutError,setLayoutError]=useState<{message:string;detail:string}>();
- const reportLayoutError=(error:unknown)=>{const message=failureMessage(error);setLayoutError({message,detail:error instanceof Error?error.message:String(error)});setNotice(message);};
+ const [layoutError,setLayoutError]=useState<{message:string;origin:unknown}>();
+ const reportLayoutError=(error:unknown)=>{const message=failureMessage(error);setLayoutError({message,origin:error});setNotice(message);};
  const [version,refresh]=useState(0),[ready,setReady]=useState(false),[locked,setLocked]=useState(false),[preset,setPreset]=useState<keyof typeof layoutPresets>("default"),[notice,setNotice]=useState("");
  const lockedRef=useRef(locked);lockedRef.current=locked;
  const presetRef=useRef(preset);presetRef.current=preset;
@@ -83,7 +83,12 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  useLayoutEffect(()=>{setPendingSource(undefined);setSourceTarget(undefined);},[view.initialDocumentId]);
  useEffect(()=>{const clear=(event:Event)=>{if((event as CustomEvent<{confirmed?:boolean}>).detail?.confirmed)changeSource(undefined);};window.addEventListener("workspace-invalidated",clear);return()=>window.removeEventListener("workspace-invalidated",clear);},[changeSource]);
  const components=useMemo(()=>({business:function BusinessSlot(panel:IDockviewPanelProps){const slot=useRef<HTMLDivElement>(null);const panelId=presentationPanelId(panel.api.id);useLayoutEffect(()=>{const container=slot.current;if(container)container.appendChild(registry.host(panelId));const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{visibility.dispose();if(parking.current&&registry.host(panelId).parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
- const ensure=(panelId:string)=>{if(!retained.current.has(panelId)){const objectId=documentObjectId(panelId),pageId=objectId?"03":panelId,definition=findUiPage(pageId);retained.current.set(panelId,{...current.current,uiPageId:pageId,spaceId:definition?.space??"workspace",selectedCapabilityId:null,initialDocumentId:objectId,navigation:undefined,onTrail:undefined});}registry.host(panelId);};
+ const viewFor=(panelId:string):ViewProps=>{
+  const saved=retained.current.get(panelId);if(saved)return saved;
+  const objectId=documentObjectId(panelId),pageId=objectId?"03":panelId,definition=findUiPage(pageId);
+  return {...current.current,uiPageId:pageId,spaceId:definition?.space??"workspace",selectedCapabilityId:null,initialDocumentId:objectId,navigation:undefined,onTrail:undefined};
+ };
+ const ensure=(panelId:string)=>{if(!retained.current.has(panelId))retained.current.set(panelId,viewFor(panelId));registry.host(panelId);};
  // 宿主身份只决定保留的业务会话；标签使用该宿主最后获准展示的页面。
  const titleFor=(panelId:string)=>{const saved=retained.current.get(panelId),objectId=documentObjectId(panelId)??(saved?.uiPageId==="03"?saved.initialDocumentId:undefined);if(objectId){const title=documentTitles.current.get(objectId)??(documentObjectId(panelId)?`文档 · ${objectId.slice(-8)}`:findUiPage(saved?.uiPageId??"03")?.label??"文档"),owner=documentSessions.session(objectId).owner;return `${title}${working?.state.drafts?.[objectId]?" · 未保存":""}${owner&&owner!==registry.key(panelId)?" · 只读":""}`;}return findUiPage(saved?.selectedCapabilityId?"17":saved?.uiPageId??panelId)?.label??panelId;};
  const updateTitles=()=>{if(!api.current)return;quiet(()=>{for(const panel of api.current!.panels){const title=titleFor(panel.id);if(panel.title!==title)panel.api.setTitle(title);}});};
@@ -167,19 +172,55 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   controller.stage(expandedPreference()??layout);setNotice("");
  }catch(error){reportLayoutError(error);}});setReady(true);};
  const action=(operation:()=>void|Promise<unknown>)=>{interaction.current++;try{Promise.resolve(operation()).catch(error=>reportLayoutError(error));}catch(error){reportLayoutError(error);}};
- const split=(direction:"right"|"below")=>action(()=>{const candidate=id==="17"?"03":"17";open(candidate,responsiveLayout.current?undefined:direction);fitCurrent.current();});
+ // Describe the destination without creating its host. A pending choice owns only this placement.
+ const requestSplit=(panelId:string,direction:"right"|"below")=>{
+  const owner=api.current,from=acceptedPanel.current,started=interaction.current;
+  if(!owner||lockedRef.current)return;
+  const {uiPageId,spaceId,initialDocumentId,selectedCapabilityId}=viewFor(panelId);
+  const fit=!documentObjectId(panelId);
+  let attempted=false;
+  const placeSplit=()=>{
+   if(attempted||!mounted.current||owner!==api.current||lockedRef.current||from!==acceptedPanel.current||started!==interaction.current)return false;
+   attempted=true;
+   try{
+    // App already owns the guard. Suppress the ordinary activation callback for this placement only.
+    open(panelId,fit&&responsiveLayout.current?undefined:direction,false);
+    if(fit)fitCurrent.current();
+    return true;
+   }catch(error){reportLayoutError(error);return false;}
+  };
+  const opener=document.activeElement;
+  if(current.current.hasUnsavedDrafts&&toolsHost?.contains(opener))opener?.closest(".dock-layout-options")?.querySelector("summary")?.focus();
+  const accepted=acceptance.current?.({panelId,uiPageId,spaceId,initialDocumentId,selectedCapabilityId,placeSplit});
+  if(accepted!==false&&!attempted)placeSplit();
+ };
+ const split=(direction:"right"|"below")=>action(()=>requestSplit(id==="17"?"03":"17",direction));
  const active=()=>api.current?.activePanel;
  // Navigation already exposes these singleton pages. Keep tabs for every real
  // multi-group, floating or object view; compacting never closes a business host.
  const compactReader=page==="03"&&api.current?.groups.length===1&&api.current.groups[0].api.location.type==="grid"&&api.current.panels.every(panel=>panel.id==="01"||panel.id==="03");
+ // A single dock always offers the same view picker. Opening a secondary page
+ // must not turn on the tab bar. Keep it for splits, floating panes and responsive fallback.
+ const [showTabs,setShowTabs]=useState(false);
+ const dock=api.current;
+ const compactGroup=toolsHost && dock?.groups.length===1 &&
+   dock.groups[0].api.location.type==="grid" && !compactFallback ? dock.groups[0] : null;
+ useLayoutEffect(()=>{
+   if(!compactGroup || showTabs)return;
+   const header=compactGroup.model.header;
+   const previous=header.hidden;
+   header.hidden=true;
+   return ()=>{header.hidden=previous;};
+ },[compactGroup,showTabs]);
  const controls=<>
   <details className="dock-open-views"><summary title="已打开视图">{toolsHost && <AaosIcon name="Canvas" size={17}/>}<span>已打开视图（{api.current?.panels.length??1}）</span></summary><div className="dock-open-view-list"><label>查找已打开视图<input type="search" value={viewQuery} onChange={event=>setViewQuery(event.target.value)}/></label>{api.current?.panels.filter(panel=>titleFor(panel.id).toLocaleLowerCase().includes(viewQuery.toLocaleLowerCase())).map(panel=><button type="button" key={panel.id} aria-current={panel.api.isActive?"page":undefined} title={titleFor(panel.id)} onClick={()=>{panel.api.setActive();synchronize();}}>{titleFor(panel.id)}</button>)}</div></details>
   <details className="dock-layout-options"><summary title="布局与面板">{toolsHost ? <><AaosIcon name="Workspace" size={17}/><span>布局与面板</span></> : "布局与面板"}</summary><div className="dock-layout-body"><div className="dock-toolbar" role="toolbar" aria-label="布局操作">
+   {compactGroup && <button type="button" aria-pressed={showTabs} onClick={()=>setShowTabs(value=>!value)}>{showTabs?"收起标签栏":"显示标签栏"}</button>}
    <button onClick={()=>split("right")} disabled={locked}>左右分栏</button><button onClick={()=>split("below")} disabled={locked}>上下分栏</button>
-   <button disabled={locked||!(view.initialDocumentId??working?.state.active_document)} onClick={()=>action(()=>open(documentPanelId(view.initialDocumentId??working!.state.active_document!),"right"))}>并排打开当前文档</button>
+   <button disabled={locked||!(view.initialDocumentId??working?.state.active_document)} onClick={()=>action(()=>requestSplit(documentPanelId(view.initialDocumentId??working!.state.active_document!),"right"))}>并排打开当前文档</button>
    <button onClick={()=>{const panel=active();if(panel)api.current?.removePanel(panel);}}>关闭当前视图</button>
-   <button disabled={locked||!api.current?.activePanel} onClick={()=>action(async()=>{const selected=document.querySelector('.dock-workspace [role="tab"][aria-selected="true"]')?.getAttribute("data-tab-panel-id");const keep=api.current?.panels.find(panel=>panel.id===selected)??active();if(!keep||!api.current)return;if(view.hasUnsavedDrafts){const ok=await closeOthersConfirm.request({title:"关闭其他视图",description:"有未保存草稿。关闭其他视图只关闭视图，草稿与已提交任务仍保留。",confirmLabel:"关闭其他视图",cancelLabel:"取消"});if(!ok)return;}for(const panel of [...api.current.panels]){if(panel.id!==keep.id)api.current.removePanel(panel);}})}>关闭其他视图</button>
-   {[...retained.current.keys()].filter(panelId=>documentObjectId(panelId)).map(panelId=><button key={panelId} onClick={()=>open(panelId,"right")}>重开 {titleFor(panelId)}</button>)}
+   <button disabled={locked||!api.current?.activePanel} onClick={()=>action(async()=>{const selected=document.querySelector('.dock-workspace [role="tab"][aria-selected="true"]')?.getAttribute("data-tab-panel-id");const keep=api.current?.panels.find(panel=>panel.id===selected)??active();if(!keep||!api.current)return;if(view.hasUnsavedDrafts){const ok=await closeOthersConfirm.request({title:"关闭其他视图",description:"草稿和已提交的任务都会保留。",confirmLabel:"关闭其他视图",cancelLabel:"取消"});if(!ok)return;}for(const panel of [...api.current.panels]){if(panel.id!==keep.id)api.current.removePanel(panel);}})}>关闭其他视图</button>
+   {[...retained.current.keys()].filter(panelId=>documentObjectId(panelId)).map(panelId=><button key={panelId} disabled={locked} onClick={()=>action(()=>requestSplit(panelId,"right"))}>重开 {titleFor(panelId)}</button>)}
    {[...retained.current.keys()].some(panelId=>documentObjectId(panelId))&&<RawReceiptButton label="文档视图详细信息" visibleLabel="查看文档详情" category="data" payload={[...retained.current.keys()].filter(panelId=>documentObjectId(panelId)).map(panelId=>({title:titleFor(panelId),document_id:documentObjectId(panelId)}))}/>}
    <button disabled={locked||compactFallback} onClick={()=>action(()=>{const panel=active();if(panel)api.current?.addFloatingGroup(panel,{position:{left:24,top:24},width:600,height:440});fitCurrent.current();})}>浮动当前面板</button>
    <button disabled={locked} onClick={()=>action(()=>{const panel=active(),target=api.current?.panels.find(p=>p.group!==panel?.group);if(panel&&target)panel.api.moveTo({group:target.group,position:"right"});})}>停靠当前面板</button>
@@ -198,7 +239,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   const dismiss=(event:Event)=>{
    for(const panel of toolsHost.querySelectorAll<HTMLDetailsElement>("details[open]")){
     if(event instanceof KeyboardEvent){
-     if(event.key!=="Escape"||!panel.contains(event.target as Node))continue;
+     if(event.key!=="Escape"||event.defaultPrevented||event.isComposing||event.keyCode===229||!panel.contains(event.target as Node))continue;
      panel.querySelector("summary")?.focus();
     }else if(panel.contains(event.target as Node))continue;
     panel.open=false;
@@ -215,13 +256,14 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  },[toolsHost]);
  return <section className="dock-workspace" aria-label="自由布局工作区" data-layout-version={version} data-panel-count={api.current?.panels.length??1} data-compact-reader={compactReader||undefined} data-responsive-tabs={compactFallback||undefined}>
   {toolsHost?createPortal(controls,toolsHost):controls}
-  {notice?<p role="alert">{notice}</p>:null}
-  {notice&&notice===layoutError?.message?<RawReceiptButton label="布局错误详情" visibleLabel="查看布局诊断" category="data" payload={{error:layoutError.detail}}/>:null}
+  {notice?<p className="dock-workspace-notice" role="alert">{notice}
+   {notice===layoutError?.message&&<RawReceiptButton label="布局错误详情" category="data" payload={layoutError.origin}/>}
+  </p>:null}
   {compactFallback?<p role="status">当前面板空间不足，已改为标签视图；空间足够时恢复分栏，已保存布局与草稿保留。</p>:null}
   {controller.snapshot?.recovery_reason?<p role="alert">布局需要确认恢复。请展开“布局与面板”核对并确认恢复。</p>:null}
   <div className="dock-surface" ref={surface}><DockviewReact components={components} defaultTabComponent={AccessibleDockTab} rightHeaderActionsComponent={DockGroupActions} theme={themeDark} onReady={onReady} locked={locked} disableDnd={locked||compactFallback}/></div>
   <div hidden aria-hidden="true" ref={parking}/>
-  {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
+  {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} closed={ready && !!dock && !dock.getPanel(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
  {closeOthersConfirm.dialog}
  </section>;
 }

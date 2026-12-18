@@ -45,6 +45,36 @@ it("equal scene flush still waits for the active write before confirming ready",
   finish(f.publish(sent));await writing;await flushing;
   expect(f.session.getSnapshot().status).toBe("ready");expect(f.get().state.page_id).toBe("01");expect(f.transport.write).toHaveBeenCalledTimes(2);
 });
+it.each([false,true])("checks an explicit prompt save ACK without a later scene save replay (committed=%s)",async committed => {
+  const before = {original:"  原文  ",candidate:"旧候选",material:null,mode:"lesson" as const};
+  const next = {...before,candidate:"待确认保存"};
+  const f = fixture({...state(),openmaic_prompt_draft:before});
+  await f.session.load();
+  vi.mocked(f.transport.write).mockImplementationOnce(async request => {
+    if (committed) f.publish(request.state);
+    throw new Error("lost prompt ACK");
+  });
+  await expect(f.session.saveLessonPrompt(next,before)).rejects.toThrow();
+  await f.session.load();
+  expect(f.session.getSnapshot().state.openmaic_prompt_draft).toEqual(committed ? next : before);
+  await f.session.flush();
+  expect(f.transport.write).toHaveBeenCalledTimes(1);
+  expect(f.get().state.openmaic_prompt_draft).toEqual(committed ? next : before);
+});
+it("does not replay a missing prompt draft when saving an unrelated page after failed confirmation", async () => {
+  const f = fixture();
+  await f.session.load();
+  vi.mocked(f.transport.write).mockRejectedValueOnce(new Error("lost prompt ACK"));
+  await expect(f.session.saveLessonPrompt({
+    original:"  目标  ", candidate:"未确认的提示", material:null, mode:"lesson",
+  }, undefined)).rejects.toThrow("lost prompt ACK");
+  f.session.rememberScene("07");
+  await f.session.load();
+  await f.session.flush();
+  expect(f.get().state.page_id).toBe("07");
+  expect(f.get().state).not.toHaveProperty("openmaic_prompt_draft");
+  expect(f.transport.write).toHaveBeenCalledTimes(2);
+});
 it("retains the newer learning answer while reconciling a lost draft ACK",async()=>{
   const f=fixture();await f.session.load();const sent=learningDraft();f.session.rememberLearningDraft(sent);
   vi.mocked(f.transport.write).mockImplementationOnce(async request=>{f.publish(request.state);throw new Error("lost draft ACK");});
@@ -256,6 +286,82 @@ it.each(["preserve","discard"] as const)("restore candidates require explicit %s
   await f.session.load();expect(f.session.getSnapshot().state.drafts).toEqual({});expect(f.transport.recover).not.toHaveBeenCalled();
   await expect(f.session.flush()).rejects.toThrow();await f.session.recover(action);
   expect(f.session.getSnapshot().state).toEqual(action==="preserve"?candidate:state());
+});
+function interruptedRecovery(confirmed: boolean, initial = state()) {
+  const f = fixture(initial);
+  const candidate = {...state(),page_id:"07",drafts:{"doc-a":{base_version:1,editor_json:editor("恢复正文")}}};
+  const start = async () => {
+    f.set({...f.get(),restore_epoch:"c".repeat(32),state:state(),
+      recovery_candidates:candidate,recovery_requires_confirmation:true});
+    await f.session.load();
+    const commit = vi.mocked(f.transport.recover).getMockImplementation()!;
+    vi.mocked(f.transport.recover).mockImplementationOnce(async request => {
+      if (confirmed) await commit(request);
+      throw new Error("lost recovery ACK");
+    });
+  };
+  return {...f,candidate,start};
+}
+it.each(["preserve","discard"] as const)("a lost %s reply is read back once without overwriting Core",async action => {
+  const f = interruptedRecovery(true);
+  await f.start();
+  await expect(f.session.recover(action)).rejects.toThrow("lost recovery ACK");
+  await expect(f.session.flush()).rejects.toThrow();
+  await f.session.load();
+  expect(f.session.getSnapshot().status).toBe("ready");
+  expect(f.session.getSnapshot().state).toStrictEqual(action === "preserve" ? f.candidate : state());
+  await f.session.flush();
+  expect(f.transport.recover).toHaveBeenCalledTimes(1);
+  expect(f.transport.write).not.toHaveBeenCalled();
+});
+it("an unresolved decision cannot be replaced before rereading the exact preview",async () => {
+  const f = interruptedRecovery(false);
+  await f.start();
+  await expect(f.session.recover("preserve")).rejects.toThrow("lost recovery ACK");
+  await expect(f.session.recover("discard")).rejects.toThrow();
+  expect(f.transport.recover).toHaveBeenCalledTimes(1);
+  await f.session.load();
+  expect(f.session.getSnapshot().status).toBe("recovery");
+  expect(f.session.getSnapshot().server?.recovery_candidates).toEqual(f.candidate);
+  await expect(f.session.flush()).rejects.toThrow();
+  await f.session.recover("preserve");
+  expect(f.session.getSnapshot().state).toEqual(f.candidate);
+  expect(f.transport.write).not.toHaveBeenCalled();
+});
+it.each(["local edit","wrong workspace","wrong epoch","changed content","later revision","still quarantined"])(
+  "a lost recovery ACK stays blocked on %s",async scenario => {
+    const f = interruptedRecovery(true);
+    await f.start();
+    await expect(f.session.recover("preserve")).rejects.toThrow("lost recovery ACK");
+    if (scenario === "local edit") f.session.rememberDraft("doc-b",editor("本地输入"),1);
+    if (scenario === "wrong workspace") f.set({...f.get(),workspace_id:"d".repeat(32)});
+    if (scenario === "wrong epoch") f.set({...f.get(),restore_epoch:"d".repeat(32)});
+    if (scenario === "changed content") f.set({...f.get(),state:state()});
+    if (scenario === "later revision") f.set({...f.get(),state_revision:f.get().state_revision+1});
+    if (scenario === "still quarantined") f.set({...f.get(),recovery_requires_confirmation:true,recovery_candidates:f.candidate});
+    const retained = structuredClone(f.session.getSnapshot().state);
+    await expect(f.session.load()).rejects.toThrow();
+    expect(f.session.getSnapshot().status).toBe("blocked");
+    expect(f.session.getSnapshot().state).toEqual(retained);
+    await expect(f.session.flush()).rejects.toThrow();
+    expect(f.transport.recover).toHaveBeenCalledTimes(1);
+    expect(f.transport.write).not.toHaveBeenCalled();
+  });
+it("repeated reads cannot replace a frozen local course request after a lost recovery ACK",async () => {
+  const local:WorkingState = {...state(),pending_openmaic:{request_id:"frozen_outline",
+    origin_restore_epoch:"initial",observed_failure:null,
+    material:{document_id:"doc-a",version:1,content_sha256:"a".repeat(64)},
+    target:{kind:"lesson_outline",goal_sha256:"b".repeat(64)}}};
+  const f = interruptedRecovery(true,local);
+  await f.session.load();
+  await f.start();
+  await expect(f.session.recover("preserve")).rejects.toThrow("lost recovery ACK");
+  await f.session.load();
+  await f.session.load();
+  expect(f.session.getSnapshot().status).toBe("blocked");
+  expect(f.session.getSnapshot().state).toEqual(local);
+  expect(f.transport.recover).toHaveBeenCalledTimes(1);
+  expect(f.transport.write).not.toHaveBeenCalled();
 });
 it.each(["pending_machine","pending_reviews"] as const)("Core %s recovery candidate cannot be discarded with empty local state",async kind=>{
   const f=fixture();const candidate=state();

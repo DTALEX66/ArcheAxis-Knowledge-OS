@@ -4,6 +4,7 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { focusVisibleTarget } from "../presentation/focus";
 import "./primitives.css";
 
 function classes(...values: Array<string | undefined | false>) {
@@ -46,6 +47,8 @@ type DialogProps = {
   role?: "dialog" | "alertdialog";
   title: string;
   description: string;
+  /** Use when the controls themselves already give the same instruction. */
+  brief?: boolean;
   trigger?: React.ReactElement;
   children: React.ReactNode;
   open?: boolean;
@@ -57,14 +60,38 @@ type DialogProps = {
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
 };
 
-export function AaosDialog({ role = "dialog", title, description, trigger, children, open, onOpenChange, overlayClassName, contentClassName, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown }: DialogProps) {
+export function AaosDialog({ role = "dialog", title, description, brief, trigger, children, open, onOpenChange, overlayClassName, contentClassName, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown }: DialogProps) {
+  // Controlled prompts have no Radix trigger. Remember the opener before focus
+  // enters the portal, but leave explicit return policies and nested views alone.
+  const opener = React.useRef<HTMLElement | null>(null);
+  const remember = (event: Event) => {
+    const element = document.activeElement;
+    opener.current = !trigger && !onCloseAutoFocus && element instanceof HTMLElement && element !== document.body
+      ? element : null;
+    onOpenAutoFocus?.(event);
+  };
+  const restore = (event: Event) => {
+    const previous = opener.current;
+    opener.current = null;
+    if (onCloseAutoFocus) { onCloseAutoFocus(event); return; }
+    if (trigger || !previous || event.defaultPrevented) return;
+    event.preventDefault();
+    const focused = document.activeElement;
+    if (focused === document.body || !focused || (event.target instanceof Node && event.target.contains(focused))) {
+      focusVisibleTarget(previous, null);
+    }
+  };
   return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
     {trigger ? <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger> : null}
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={classes("aaos-dialog-overlay", overlayClassName)} />
-      <DialogPrimitive.Content role={role} className={classes("aaos-dialog-content", contentClassName)} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onEscapeKeyDown={onEscapeKeyDown}>
+      <DialogPrimitive.Content role={role} className={classes("aaos-dialog-content", contentClassName)} onOpenAutoFocus={remember} onCloseAutoFocus={restore} onEscapeKeyDown={event => {
+        // During composition Escape cancels the IME selection, not the surrounding dialog.
+        if (event.isComposing || event.keyCode === 229) event.preventDefault();
+        else onEscapeKeyDown?.(event);
+      }}>
         <DialogPrimitive.Title className="aaos-dialog-title">{title}</DialogPrimitive.Title>
-        <DialogPrimitive.Description className="aaos-help">{description}</DialogPrimitive.Description>
+        <DialogPrimitive.Description className={brief ? "aaos-sr-only" : "aaos-help"}>{description}</DialogPrimitive.Description>
         {children}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

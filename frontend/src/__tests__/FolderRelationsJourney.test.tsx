@@ -1,3 +1,4 @@
+import { stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import {useEffect,useRef,useState} from "react";
 import {createHash,webcrypto} from "node:crypto";
 import {fireEvent,render,screen,waitFor,within} from "@testing-library/react";
@@ -119,7 +120,7 @@ it("SIMULATED actual App navigation guard protects an UNKNOWN request from the r
  fireEvent.click(within(panel).getByRole("button",{name:"确认映射并保存原件关系"}));
  await within(panel).findByText(/处理结果待确认/);confirm.mockClear();
  fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
- expect(confirm).toHaveBeenCalledTimes(1);expect(window.location.hash).toBe("#page=03");
+ stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();expect(window.location.hash).toBe("#page=03");
  expect(screen.getByRole("region",{name:"文件夹原件链接接入"})).toBe(panel);
  expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_relations_apply")).toHaveLength(1);
 });

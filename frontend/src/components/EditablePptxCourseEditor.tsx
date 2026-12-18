@@ -6,6 +6,8 @@ import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
+import { failureMessage, userErrorMessage } from "../presentation/labels";
+import { RawReceiptButton } from "./DiagnosticConsole";
 
 type Fields = { id: string; text: string; x: string; y: string };
 function fieldsFor(element?: ImportedTextElement): Fields | undefined {
@@ -23,7 +25,12 @@ export default function EditablePptxCourseEditor({ initial, onClose, renderSlide
   const [fields, setFields] = useState(() => fieldsFor(initial.pages[0].slide.elements[0]));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ text: string; cause: unknown }>();
+  function showError(cause: unknown, fallback: string) {
+    const safe = failureMessage(cause);
+    setMessage("");
+    setError({ text: safe === userErrorMessage(null) ? fallback : safe, cause });
+  }
   const inFlight = useRef(false);
   const page = pages[index];
   const selected = page.slide.elements.find(element => element.id === fields?.id);
@@ -58,21 +65,21 @@ export default function EditablePptxCourseEditor({ initial, onClose, renderSlide
       const slide = change ? applySlideEdit(pending, change) : pending;
       setPages(previous => previous.map((item, i) => i === index ? { ...item, slide } : item));
       setFields(fieldsFor(slide.elements.find(element => element.id === (change?.id ?? fields?.id))));
-      setError(""); setMessage("");
+      setError(undefined); setMessage("");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "幻灯片编辑失败。");
+      showError(failure, "幻灯片编辑失败，请核对文本和位置。");
     }
   }
 
   function navigate(next: number) {
     setIndex(next);
     setFields(fieldsFor(pages[next].slide.elements[0]));
-    setMessage(""); setError("");
+    setMessage(""); setError(undefined);
   }
 
   async function save() {
     if (inFlight.current || readOnly || !dirty) return;
-    inFlight.current = true; setBusy(true); setError(""); setMessage("");
+    inFlight.current = true; setBusy(true); setError(undefined); setMessage("");
     try {
       const slide = edits(page.slide);
       const pending = pages.map((item, i) => i === index && slide !== item.slide ? { ...item, slide } : item);
@@ -81,7 +88,7 @@ export default function EditablePptxCourseEditor({ initial, onClose, renderSlide
       setFields(fieldsFor(result.pages[index].slide.elements.find(element => element.id === fields?.id)));
       setMessage(`可编辑副本已保存为第 ${result.document.version} 版。`);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "保存结果待核对。");
+      showError(failure, "保存结果未确认，请保留修改并核对副本版本。");
     } finally {
       inFlight.current = false; setBusy(false);
     }
@@ -122,9 +129,9 @@ export default function EditablePptxCourseEditor({ initial, onClose, renderSlide
     <button type="button" disabled={busy || readOnly || !dirty} onClick={() => void save()}>保存可编辑副本</button>
     <button type="button" disabled={busy || dirty} onClick={onClose}>返回课堂候选</button>
     {dirty ? <button type="button" disabled={busy} onClick={() => {
-      setPages(saved.pages); setFields(fieldsFor(saved.pages[index].slide.elements[0])); setError(""); setMessage("已恢复最近保存的版本。");
+      setPages(saved.pages); setFields(fieldsFor(saved.pages[index].slide.elements[0])); setError(undefined); setMessage("已恢复最近保存的版本。");
     }}>放弃本次未保存的修改</button> : null}
     {message ? <p role="status">{message}</p> : null}
-    {error ? <p role="alert">{error}</p> : null}
+    {error ? <><p role="alert">{error.text}</p><RawReceiptButton label="幻灯片编辑失败" payload={error.cause}/></> : null}
   </section>;
 }

@@ -515,11 +515,58 @@ fn openmaic_stage_diagnostics(document: &Value) -> Value {
 fn openmaic_stage_outcome(result: &Value) -> Value {
     let document = &result["document"];
     let diagnostics = openmaic_stage_diagnostics(document);
-    json!({"status":document["status"],"reason":document["reason"],
+    let mut outcome = json!({"status":document["status"],"reason":document["reason"],
         "error_code":document["error_code"],
         "exit_code":result["exit_code"],
         "differences":diagnostics["differences"],
-        "transformations":diagnostics["transformations"]})
+        "transformations":diagnostics["transformations"]});
+    if document["schema"] == openmaic_outline::OPENMAIC_OUTLINE_MODEL_REPLY_SCHEMA
+        && document["status"] != "REPLY"
+    {
+        // The dispatch failure can be archived. Only finite measurements leave
+        // the worker, never a prompt, reasoning, endpoint or provider error.
+        if matches!(
+            document["finish_reason"].as_str(),
+            Some("stop" | "length" | "content_filter" | "tool_calls" | "function_call" | "error")
+        ) {
+            outcome["finish_reason"] = document["finish_reason"].clone();
+        }
+        let bounded = |v: &Value| v.as_u64().is_some_and(|n| n <= 9_007_199_254_740_991);
+        for key in ["max_tokens", "timeout_s", "elapsed_ms"] {
+            if bounded(&document[key]) {
+                outcome[key] = document[key].clone();
+            }
+        }
+        for key in ["input_tokens", "output_tokens", "total_tokens"] {
+            if bounded(&document["usage"][key]) {
+                outcome["usage"][key] = document["usage"][key].clone();
+            }
+        }
+    }
+    outcome
+}
+
+#[test]
+fn openmaic_failed_reply_keeps_safe_measurements_only() {
+    let mut result = json!({"exit_code":2,"document":{
+        "schema":openmaic_outline::OPENMAIC_OUTLINE_MODEL_REPLY_SCHEMA,
+        "status":"NO_FINAL_ANSWER","reason":"REASONING_ONLY",
+        "finish_reason":"length","max_tokens":2048,"timeout_s":110,"elapsed_ms":10323,
+        "usage":{"input_tokens":-1,"output_tokens":2048,"total_tokens":9007199254740992u64,
+                 "extra":"PRIVATE"},
+        "reasoning_content":"PRIVATE","endpoint":"PRIVATE"
+    }});
+    let outcome = openmaic_stage_outcome(&result);
+    assert_eq!(outcome["finish_reason"], "length");
+    assert_eq!(outcome["usage"], json!({"output_tokens":2048}));
+    assert_eq!(outcome["max_tokens"], 2048);
+    assert_eq!(outcome["timeout_s"], 110);
+    assert_eq!(outcome["elapsed_ms"], 10323);
+    assert!(!outcome.to_string().contains("PRIVATE"));
+    result["document"]["finish_reason"] = json!("PRIVATE");
+    assert!(openmaic_stage_outcome(&result).get("finish_reason").is_none());
+    result["document"]["schema"] = json!("synthetic-replay");
+    assert!(openmaic_stage_outcome(&result).get("usage").is_none());
 }
 
 pub(super) async fn generate_openmaic_outline(
@@ -2049,13 +2096,25 @@ async fn openmaic_slide_chain(
         )
     };
     // Stage 6: the existing scene builder and the existing v2 candidate writer.
-    let scene_request = match openmaic_slide::openmaic_slide_scene_build_request_with_actions(
-        &create_request_id,
-        &selection,
-        &normalized_scene,
-        &request["source"],
-        &actions,
-    ) {
+    // Core records missing narration in actions_stage. Only admitted actions
+    // go through the non-empty validator. Never retry a rejected action list.
+    let scene = if actions == empty_actions {
+        openmaic_slide::openmaic_slide_scene_build_request(
+            &create_request_id,
+            &selection,
+            &normalized_scene,
+            &request["source"],
+        )
+    } else {
+        openmaic_slide::openmaic_slide_scene_build_request_with_actions(
+            &create_request_id,
+            &selection,
+            &normalized_scene,
+            &request["source"],
+            &actions,
+        )
+    };
+    let scene_request = match scene {
         Ok(value) => value,
         Err(failure) => return openmaic_slide_error(failure),
     };
@@ -2605,13 +2664,25 @@ async fn openmaic_quiz_chain(
         )
     };
     // Stage 5: the existing scene builder and the existing v2 candidate writer.
-    let scene_request = match openmaic_quiz::openmaic_quiz_scene_build_request_with_actions(
-        &create_request_id,
-        &selection,
-        &questions,
-        &request["source"],
-        &actions,
-    ) {
+    // The question list already passed replay. Missing optional speech is
+    // recorded separately and must not turn a valid quiz into a 422.
+    let scene = if actions == empty_actions {
+        openmaic_quiz::openmaic_quiz_scene_build_request(
+            &create_request_id,
+            &selection,
+            &questions,
+            &request["source"],
+        )
+    } else {
+        openmaic_quiz::openmaic_quiz_scene_build_request_with_actions(
+            &create_request_id,
+            &selection,
+            &questions,
+            &request["source"],
+            &actions,
+        )
+    };
+    let scene_request = match scene {
         Ok(value) => value,
         Err(failure) => return openmaic_quiz_error(failure),
     };

@@ -3,6 +3,7 @@ import { ImportedCoursePosition } from "../presentation/importedCourseStorage";
 import type { StoredVisualPptxCourse, VisualPptxPage } from "../presentation/visualPptxCourse";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { PortableDocumentExchange } from "./PortableDocumentExchange";
+import { RawReceiptButton } from "./DiagnosticConsole";
 import { FixedPptxImage, FixedPptxPlayback } from "./FixedSlideMedia";
 import { defaultOpenMaicChartColors, type WhiteboardChartData } from "../presentation/openMaicWhiteboardChart";
 
@@ -71,7 +72,7 @@ export function VisualPptxCourse({ saved }: { saved: StoredVisualPptxCourse }) {
   const working = useOptionalCoreWorkingState();
   const { workspace_id: workspaceId, restore_epoch: restoreEpoch, recovery_requires_confirmation: recoveryRequired } = working?.server ?? {};
   const [order, setOrder] = useState(1), [busy, setBusy] = useState(false);
-  const [available, setAvailable] = useState(false), [message, setMessage] = useState(""), [failure, setFailure] = useState("");
+  const [available, setAvailable] = useState(false), [message, setMessage] = useState(""), [failure, setFailure] = useState<{ text: string; cause: unknown }>();
   const position = useRef<ImportedCoursePosition>(), lock = useRef(false);
   const { document, slides, losses } = saved;
   useEffect(() => {
@@ -80,17 +81,25 @@ export function VisualPptxCourse({ saved }: { saved: StoredVisualPptxCourse }) {
     setAvailable(false);
     setBusy(false);
     setMessage("");
-    setFailure("");
+    setFailure(undefined);
     if (!workspaceId || recoveryRequired) return;
     let cancelled = false;
+    let active: ImportedCoursePosition | undefined;
     void ImportedCoursePosition.forScenes(document, workspaceId, slides, document.title).then(async record => {
+      if (cancelled) return;
+      active = record;
       const next = await record.read();
       if (!cancelled) {
         position.current = record;
         setOrder(next);
         setAvailable(true);
       }
-    }).catch(() => { if (!cancelled) setFailure("暂时无法核对已保存的课程位置。"); });
+    }).catch(cause => {
+      if (!cancelled) {
+        position.current = active;
+        setFailure({ cause, text: active ? "课程位置未确认，请重新读取。" : "无法核对课程版本，请重新打开课件。" });
+      }
+    });
     return () => { cancelled = true; position.current = undefined; };
   }, [document, slides, workspaceId, restoreEpoch, recoveryRequired]);
 
@@ -100,15 +109,18 @@ export function VisualPptxCourse({ saved }: { saved: StoredVisualPptxCourse }) {
     lock.current = true;
     setBusy(true);
     setMessage("");
-    setFailure("");
+    setFailure(undefined);
     try {
       const next = await (save ? record.save(order) : record.read());
       if (position.current === record) {
-        setOrder(next);
+        setOrder(next); setAvailable(true);
         setMessage(save ? "课程位置已保存并核对。" : "已读取保存的课程位置。");
       }
-    } catch {
-      if (position.current === record) setFailure("课程位置暂时无法确认，请重新读取。");
+    } catch (cause) {
+      if (position.current === record) {
+        setAvailable(false);
+        setFailure({ text: "课程位置暂时无法确认，请重新读取。", cause });
+      }
     } finally {
       if (position.current === record) { lock.current = false; setBusy(false); }
     }
@@ -125,11 +137,11 @@ export function VisualPptxCourse({ saved }: { saved: StoredVisualPptxCourse }) {
       {workspaceId ? <>
         <button type="button" disabled={busy || !available || working?.status !== "ready" || position.current?.unresolved}
           onClick={() => void updatePosition(true)}>保存课程位置</button>
-        <button type="button" disabled={busy || !available} onClick={() => void updatePosition(false)}>重新读取课程位置</button>
+        <button type="button" disabled={busy || !position.current || working?.status !== "ready" || recoveryRequired} onClick={() => void updatePosition(false)}>重新读取课程位置</button>
       </> : null}
     </nav>
     {message ? <p role="status">{message}</p> : null}
-    {failure ? <p role="alert">{failure}</p> : null}
+    {failure ? <><p role="alert">{failure.text}</p><RawReceiptButton label="课程位置核对失败" payload={failure.cause}/></> : null}
     <Slide page={slides[order - 1]} images={saved.images} media={saved.media} />
     {losses.length ? <details><summary>导入范围</summary><ul>
       {[...new Set(losses.map(loss => loss.code))].map(code => <li key={code}>{lossLabels[code]}</li>)}

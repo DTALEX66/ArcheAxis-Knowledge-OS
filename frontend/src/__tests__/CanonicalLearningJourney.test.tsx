@@ -73,6 +73,23 @@ it("uses Core's cursor for more courses and keeps the existing selection", async
   expect(screen.getByText(/课程读回 c1/)).toBeInTheDocument();
   expect(bridge.call).toHaveBeenCalledWith("course_list", { cursor: "c1" });
 });
+it("offers one source action and never labels a failed refresh as an empty course list", async () => {
+  bridge.call.mockResolvedValueOnce({items:[],next_cursor:null}).mockRejectedValueOnce(new Error("SQLite fixture path /private/failed"));
+  render(<CanonicalLearningJourneySpace pageId="07"/>);
+  expect(await screen.findByText("尚无已保存课程。")).toBeVisible();
+  expect(screen.queryByText(/请选择课程或来源知识|打开一份课程/)).toBeNull();
+  expect(screen.getByRole("button",{name:"选择课程来源"})).toBeEnabled();
+  await userEvent.click(screen.getByRole("button",{name:"刷新课程"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("课程列表读取失败");
+  expect(screen.queryByText(/尚无已保存课程|SQLite fixture/)).toBeNull();
+  expect(screen.getByRole("button",{name:"查看诊断：课程列表读取失败"})).toBeEnabled();
+  await userEvent.click(screen.getByRole("button",{name:"选择课程来源"}));
+  expect(screen.getByRole("region",{name:"课程来源选择"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"查看诊断：课程列表读取失败"})).toBeNull();
+  await userEvent.click(screen.getByRole("button",{name:"课程与课时"}));
+  expect(screen.getByRole("button",{name:"查看诊断：课程列表读取失败"})).toBeEnabled();
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["course_list","course_list"]);
+});
 it("shows an unavailable Core as a read failure instead of empty or demo courses", async () => {
   bridge.call.mockRejectedValue(new Error("no Core")); render(<CanonicalLearningJourneySpace pageId="07" />);
   expect(await screen.findByText(/课程列表读取失败/)).toBeInTheDocument();
@@ -95,6 +112,7 @@ it("does not treat rejected knowledge as a usable course source", async () => {
   await userEvent.click(screen.getByRole("button", { name: "搜索知识" }));
   await userEvent.click(await screen.findByRole("button", { name: "真实知识" }));
   expect(await screen.findByText(/此知识暂不能用于生成课程/)).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"查看诊断：课程来源核对失败"})).toBeEnabled();
   expect(screen.queryByText(/课程读回 k1/)).not.toBeInTheDocument();
 });
 

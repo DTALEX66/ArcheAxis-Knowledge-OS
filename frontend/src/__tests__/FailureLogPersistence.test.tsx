@@ -1,11 +1,11 @@
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
-import {act,render,screen,waitFor} from "@testing-library/react";
+import {act,render,renderHook,screen,waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {DiagnosticConsole} from "../components/DiagnosticConsole";
 import {coreCommand} from "../api/core";
 import {createApiClient} from "../api/client";
 import type {FailureLogSnapshot} from "../api/generated/core-contract";
-import {beginDiagnosticObservation,recordDiagnosticFailure,connectDiagnosticPersistence,resetDiagnostics,publishDiagnostic,suspendDiagnostics} from "../presentation/diagnostics";
+import {beginDiagnosticObservation,recordDiagnosticFailure,connectDiagnosticPersistence,resetDiagnostics,publishDiagnostic,suspendDiagnostics,useDiagnosticState} from "../presentation/diagnostics";
 const scope={workspace_id:"a".repeat(32),restore_epoch:"initial"};
 const snapshot=(extra:Partial<FailureLogSnapshot>={}):FailureLogSnapshot=>({schema:"archeaxis.operation-failure-log/v1",...scope,log_generation:"c".repeat(32),entries:[],corrupt:false,limit:50,...extra});
 const entry=(extra:Partial<FailureLogSnapshot["entries"][number]>={})=>({entry_id:"d".repeat(32),operation:"document_get" as const,status:404,code:"unavailable" as const,reason:"missing" as const,restore_epoch:"initial",first_at:"2026-10-28T01:00:00.000Z",at:"2026-10-28T01:00:00.000Z",count:1,...extra});
@@ -92,4 +92,103 @@ it("maps an arbitrary operation string to the finite unknown value before persis
   act(()=>connectDiagnosticPersistence(scope,{read:async()=>snapshot(),append,clear:async()=>snapshot()}));await screen.findByText(/备份也会保留/);
   act(()=>recordDiagnosticFailure("private_document_title",{message:"PRIVATE_ERROR",stack:"PRIVATE_STACK"},beginDiagnosticObservation()));
   await waitFor(()=>expect(append).toHaveBeenCalledWith({...scope,log_generation:"c".repeat(32),operation:"unknown_operation",status:null,code:"unknown",reason:"unknown_result"}));
+});
+it("opens the matching error before and after ACK instead of a newer failure, without appending on click",async()=>{
+  const missing = {status:404,code:"unavailable",message:"private path"};
+  const other = {status:409,code:"unavailable"};
+  const second = entry({entry_id:"9".repeat(32),operation:"document_draft",status:409,reason:"conflict"});
+  let ack!:(value:FailureLogSnapshot)=>void;
+  const append = vi.fn().mockImplementationOnce(()=>new Promise(resolve=>{ack=resolve;}))
+    .mockResolvedValue(snapshot({entries:[second,entry()]}));
+  const {container} = render(<DiagnosticConsole/>);
+  act(()=>connectDiagnosticPersistence(scope,{read:async()=>snapshot(),append,clear:async()=>snapshot()}));
+  await screen.findByText(/备份也会保留/);
+  const selected = () => container.querySelector('li[data-diagnostic-selected="true"]');
+  act(()=>recordDiagnosticFailure("document_get",missing,beginDiagnosticObservation()));
+  act(()=>publishDiagnostic("读取详情",missing));
+  expect(selected()).toHaveTextContent("打开文档");
+  await act(async()=>ack(snapshot({entries:[entry()]})));
+  expect(selected()).toHaveTextContent("已保存");
+  await act(async()=>recordDiagnosticFailure("document_draft",other,beginDiagnosticObservation()));
+  act(()=>publishDiagnostic("读取详情",missing));
+  act(()=>publishDiagnostic("读取详情",missing));
+  expect(selected()?.querySelector("details")?.open).toBe(true);
+  expect(selected()).toHaveTextContent("404");
+  expect(selected()).not.toHaveTextContent(/private path|409/);
+  expect(container.querySelectorAll("li")).toHaveLength(2);
+  expect(append).toHaveBeenCalledTimes(2);
+  await userEvent.setup().click(screen.getByRole("button",{name:"清空诊断"}));
+  act(()=>publishDiagnostic("读取详情",missing));
+  expect(selected()).toBeNull();
+  expect(screen.getByRole("alert")).toHaveTextContent("无法定位");
+  expect(container.querySelector("li")).toBeNull();
+});
+
+it("keeps independent unknown failures reachable before, between and after append acknowledgements",async()=>{
+  const {result}=renderHook(useDiagnosticState);
+  const first={status:404,code:"unavailable"}, second={...first};
+  const a=entry({operation:"unknown_operation"}), b=entry({operation:"unknown_operation",entry_id:"e".repeat(32)});
+  const releases:Array<(value:FailureLogSnapshot)=>void>=[];
+  const append=vi.fn(()=>new Promise<FailureLogSnapshot>(resolve=>releases.push(resolve)));
+  await act(async()=>connectDiagnosticPersistence(scope,{read:async()=>snapshot(),append,clear:async()=>snapshot()}));
+  act(()=>{
+    recordDiagnosticFailure("ingest_batch_get",first,beginDiagnosticObservation());
+    recordDiagnosticFailure("learning_deeptutor_teaching_feedback",second,beginDiagnosticObservation());
+  });
+  const select=(failure:object)=>{
+    act(()=>publishDiagnostic("操作详情",failure));
+    const state=result.current;
+    expect(state.entries).toHaveLength(2);
+    const row=state.entries.find(item=>item.sequence===state.selected);
+    expect(row?.automatic).toBe(true);
+    return row!;
+  };
+  expect(select(first).sequence).not.toBe(select(second).sequence);
+  await act(async()=>releases[0](snapshot({entries:[a]})));
+  expect(select(first).recordId).toBe(a.entry_id);
+  expect(select(second).persisted).not.toBe(true);
+  await act(async()=>releases[1](snapshot({entries:[b,a]})));
+  expect(select(first).recordId).toBe(a.entry_id);
+  expect(select(second).recordId).toBe(b.entry_id);
+  expect(append).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(append.mock.calls)).not.toMatch(/ingest_batch_get|teaching_feedback/);
+});
+
+it("drops private bodies and pending input before storing or copying manual details",async()=>{
+  const user=userEvent.setup();
+  const copy=vi.spyOn(navigator.clipboard,"writeText").mockResolvedValue();
+  const {container}=render(<DiagnosticConsole/>);
+  const {result}=renderHook(useDiagnosticState);
+  const receipt={request_id:"ok-id",status:503,body:{text:"PRIVATE_DRAFT"},
+    pending:{kind:"feedback",payload:{body:{current_message:"PRIVATE_REFLECTION"}},memo:"PRIVATE_NOTE"},
+    nested:JSON.stringify({status:404,pending:"PRIVATE_PENDING",requestBody:"PRIVATE_QUERY"}),
+    message:"passwd=PRIVATE_PASSWORD",broken:'{"body":"PRIVATE_BROKEN"',content_base64:"PRIVATE_DATA"};
+  act(()=>publishDiagnostic("操作详情",receipt));
+  const stored=JSON.stringify(result.current.entries);
+  expect(stored).not.toContain("PRIVATE_");
+  expect(stored).toContain("ok-id");
+  expect(stored).toContain("404");
+  const displayed=container.querySelector("pre")!.textContent;
+  expect(displayed).toContain("ok-id");
+  expect(displayed).not.toContain("PRIVATE_");
+  await user.click(screen.getByRole("button",{name:"复制脱敏详情"}));
+  expect(copy).toHaveBeenCalledWith(displayed);
+  expect(receipt.pending.payload.body.current_message).toBe("PRIVATE_REFLECTION");
+});
+
+it("redacts nested manual details once and copies only the displayed receipt",async()=>{
+  const user=userEvent.setup();
+  const copy=vi.spyOn(navigator.clipboard,"writeText").mockResolvedValue();
+  const {container}=render(<DiagnosticConsole/>);
+  const receipt = {request_id:"run-123",nested:[{api_key:"never-copy-one",Authorization:"Bearer never-copy-two",
+    info:"apiKey=never-copy-three",url:"https://user:never-copy-four@localhost/api?key=never-copy-five",
+    message:"missing /workspace/private-input/never-copy-six.txt",privateKey:"never-copy-seven"}]};
+  act(()=>publishDiagnostic("回执",receipt));
+  act(()=>publishDiagnostic("回执",receipt));
+  expect(container.querySelectorAll("li")).toHaveLength(1);
+  expect(container).toHaveTextContent("run-123");
+  expect(container).not.toHaveTextContent(/never-copy|api_key|private-input/);
+  await user.click(screen.getByRole("button",{name:"复制脱敏详情"}));
+  expect(copy).toHaveBeenCalledWith(container.querySelector("pre")!.textContent);
+  expect(receipt.nested[0].api_key).toBe("never-copy-one");
 });

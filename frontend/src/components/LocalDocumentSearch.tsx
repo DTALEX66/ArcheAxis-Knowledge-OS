@@ -48,7 +48,7 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult }: {
     <form onSubmit={event => { event.preventDefault(); void search(); }}>
       <label>搜索本地文档<input type="search" value={query}
         onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
-        onKeyDown={event => { if (event.key === "Enter" && (event.nativeEvent.isComposing || composing.current)) event.preventDefault(); }}
+        onKeyDown={event => { if (event.key === "Enter" && ((event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || composing.current)) event.preventDefault(); }}
         onChange={event => {
           epoch.current++; setQuery(event.target.value); setBusy(false); setResults([]); setSearchedQuery(null); setFailure("");
         }} /></label>

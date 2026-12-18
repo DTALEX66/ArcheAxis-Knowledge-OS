@@ -1,0 +1,29 @@
+.material-question, .job-excerpt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-block: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, currentColor);
+  overflow-wrap: anywhere;
+}
+.material-question :is(p, h4), .job-excerpt > p { margin: 0; }
+.material-question .material-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0;
+}
+.material-question .material-check input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+}
+.material-question summary, .job-excerpt summary { cursor: pointer; }
+.material-question details textarea, .job-excerpt > label textarea { width: 100%; min-height: 8em; }
+.material-question .material-scope { font-weight: 600; }
+.material-question .material-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.material-question .material-controls > :is(.frozen-request-summary, [role="status"]) { flex-basis: 100%; min-width: 0; }

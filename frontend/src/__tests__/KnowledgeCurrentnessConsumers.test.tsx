@@ -78,7 +78,7 @@ it.each<Consumer>(["资料固定引用", "研究引用", "课程绑定", "AI资�
   await within(notice).findByText(/^当前知识版本/);
   phase = "superseded";
   fireEvent.click(within(notice).getByRole("button", { name: "重新核对当前性" }));
-  await within(notice).findByText("历史知识版本：已有后继修订，原引用保持不变。");
+  await within(notice).findByText("历史知识版本，已有后续修订。");
   expect(notice).toHaveAttribute("data-knowledge-id", fixed.knowledge_id);
   expect(within(notice).getByText(/原引用和旧评价保持原绑定/)).toBeInTheDocument();
   view.unmount();

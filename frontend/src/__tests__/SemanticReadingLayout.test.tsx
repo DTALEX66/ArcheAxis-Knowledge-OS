@@ -1,3 +1,4 @@
+import { expectNoUnsavedDraftDialog, stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import type { Editor } from "@tiptap/core";
 import { createHash, webcrypto } from "node:crypto";
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
@@ -100,13 +101,13 @@ describe("semantic 02 and 03 layouts",()=>{
     fireEvent.compositionStart(textbox);
     act(()=>{(textbox as HTMLElement & {editor:Editor}).editor.commands.insertContent(" 未保存中文");});
     await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
-    expect(confirm).not.toHaveBeenCalled();
+    expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).toBeInTheDocument();
     expect(textbox).toHaveTextContent("未保存中文");
     expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);
     fireEvent.compositionEnd(textbox);
     await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("草稿尚未保存"));
+    stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();
     expect(textbox).toHaveTextContent("未保存中文");
     await user.click(screen.getByRole("button",{name:"保存草稿"}));
     const save=bridge.call.mock.calls.find(([op])=>op==="document_draft");

@@ -1,5 +1,6 @@
 import { CAPABILITY_NAVIGATION_ENTRIES, navigationEntryMatches } from "../presentation/navigation";
 import { CAPABILITY_CATALOG } from "../api/generated/capability-catalog";
+import { capabilityDetailText } from "../presentation/capabilityCenter";
 import { createHash } from "node:crypto";
 import originalText from "./fixtures/ui-capability-details-original.json?raw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +29,7 @@ describe("preserved independent design intentions",()=>{
     expect(boundary).toHaveTextContent("安装态、真人验收与来源平台语义资格仍分别核验");
     if(id==="CAP-0100")for(const term of ["Rollup","公式方言","单位换算","时区","往返语义"])expect(boundary).toHaveTextContent(term);
     if(id==="CAP-0110")expect(boundary).toHaveTextContent("GraphRAG");
+    await userEvent.setup().click(screen.getByText(/^查看设计细项/,{selector:"summary"}));
     expect(within(screen.getByRole("region",{name:"设计细项与独立证据"})).getAllByRole("listitem")).toHaveLength(expected[id].length);
   });
   it("retains all 16 parent mappings and all 186 authored child strings in their original order",()=>{
@@ -44,10 +46,15 @@ describe("preserved independent design intentions",()=>{
     bridge.call.mockResolvedValue({capabilities:parent.implementation.runtime_capabilities.map(capability=>({capability,enabled:true,health:"handshake_ready"}))});
     render(<><CanonicalCapabilitiesSpace onNavigate={vi.fn()} selectedCapabilityId={id}/><DiagnosticConsole/></>);
     const detail=await screen.findByRole("region",{name:"设计细项与独立证据"});
-    expect(detail).toHaveTextContent("父能力声明和运行握手不证明这些细项全部完成");
+    const toggle=within(detail).getByText(/^查看设计细项/,{selector:"summary"});
+    expect(toggle.closest("details")?.open).toBe(false);
+    await userEvent.setup().click(toggle);
+    expect(toggle.closest("details")?.open).toBe(true);
+    expect(within(detail).getByText("以下细项尚未逐条核验。")).toBeVisible();
     const items=within(detail).getAllByRole("listitem");
     expect(items).toHaveLength(expected[id].length);
-    for(const item of items){expect(item).toHaveTextContent("独立证据未核验");expect(item.textContent!.split(" · ")[0].trim()).not.toBe("");}
+    expect(items.map(item=>item.textContent)).toEqual(expected[id].map(capabilityDetailText));
+    for(const item of items) expect(item.textContent?.trim()).not.toBe("");
     const article=screen.getByRole("article",{name:"能力详情"});
     expect(article.querySelectorAll("pre")).toHaveLength(0);
     const implementationDetails=within(article).getByText("实现与来源详情",{selector:"summary"}).closest("details")!;

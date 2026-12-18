@@ -5,7 +5,7 @@ import { canNavigateToCapability, EFFECTIVE_NAVIGATION_ENTRIES, navigationEntryM
 import type { SpaceId } from "../spaces/spaces";
 import { GlobalObjectSearch } from "./GlobalObjectSearch";
 import type { ObjectReference } from "../api/generated/research-contract";
-import { focusVisibleTarget } from "../presentation/focus";
+import { focusVisibleTarget, workspaceDialogOpen } from "../presentation/focus";
 import { commandKeyLabel } from "../presentation/keyboardShortcuts";
 
 export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onPage, onOpenObject, openRequest = 0 }: { onNavigate: (id: SpaceId) => void; onOpenCapability?: (id: string) => void; onOpenChange?: (open: boolean) => void; onPage?: (id:string)=>void; onOpenObject?:(reference:ObjectReference,contentSha?:string)=>void; openRequest?: number }) {
@@ -53,7 +53,7 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat || event.getModifierState("AltGraph") || event.altKey || event.shiftKey) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        openPalette();
+        if (!workspaceDialogOpen()) openPalette();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -105,10 +105,10 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
   };
 
   return <AaosDialog
-    title="全局命令"
-    description="搜索页面与能力；未来能力可查看前提、依赖和降级方式。"
+    brief title="全局命令"
+    description="搜索页面或命令。"
     trigger={<button ref={triggerRef} type="button" className="command-trigger" aria-label="打开全局命令" aria-keyshortcuts="Control+K" title={`打开全局命令（${commandKeyLabel()} K）`}>
-      <AaosIcon name="Search" size={18} /><span>打开全局命令</span>
+      <AaosIcon name="Search" size={15} /><span>{onOpenObject ? "搜索资料与笔记" : "搜索页面与命令"}</span><kbd className="orbit-command-key">{commandKeyLabel()} K</kbd>
     </button>}
     open={open}
     onOpenChange={onDialogOpenChange}

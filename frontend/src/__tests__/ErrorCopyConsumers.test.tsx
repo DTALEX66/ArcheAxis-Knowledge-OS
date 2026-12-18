@@ -45,10 +45,10 @@ async function diagnosticOnly(label: string) {
   const selector = `button[data-diagnostic-label="${label}"]`;
   await waitFor(() => expect(document.querySelector(selector)).not.toBeNull());
   expect(document.body.textContent).not.toContain("FAULT_ONLY_HTTP_500");
-  expect(screen.queryByRole("dialog", { name: "运行诊断" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "系统与诊断" })).toBeNull();
   const callsBefore = mocks.call.mock.calls.length;
   fireEvent.click(document.querySelector(selector)!);
-  const dialog = await screen.findByRole("dialog", { name: "运行诊断" });
+  const dialog = await screen.findByRole("dialog", { name: "系统与诊断" });
   const payloads = Array.from(within(dialog).getByRole("region", { name: "诊断控制台" }).querySelectorAll("pre"))
     .map(element => JSON.parse(element.textContent!));
   expect(payloads.some(containsOriginal)).toBe(true);
@@ -90,7 +90,7 @@ it("SIMULATED_IO preserves a portable package read error without performing an i
 it("SIMULATED_IO preserves a model connection error without filtering normal LM Studio instructions", async () => {
   render(<><ModelConfigurationPanel/><DiagnosticCenter/></>);
   fireEvent.click(screen.getByRole("button", { name: "一键连接本机 LM Studio" }));
-  await diagnosticOnly("最近模型连接错误详细信息");
+  await diagnosticOnly("模型连接错误");
   expect(mocks.inventory).toHaveBeenCalledTimes(1);
   expect(mocks.call).not.toHaveBeenCalled();
 });
@@ -102,11 +102,11 @@ it("SIMULATED_IO keeps a folder history failure readable without importing or ru
   expect(mocks.call.mock.calls.map(([operation]) => operation)).toEqual(["ingest_batches_list"]);
 });
 
-it("SIMULATED_IO keeps raw conversion details in diagnostics even after opening the failure disclosure", async () => {
+it("SIMULATED_IO links the failed conversion directly to the matching diagnostic", async () => {
   render(<><JobContent sourceId="source" sourceRevision={"a".repeat(64)} name="sample.xlsx"/><DiagnosticCenter/></>);
   fireEvent.click(screen.getByRole("button", { name: "执行真实内容转换" }));
   await screen.findByText(/转换未完成或产物读取失败/);
-  fireEvent.click(screen.getByText("上次处理错误详情"));
+  expect(screen.getByRole("button",{name:"查看诊断：上次处理错误详细信息"})).toBeVisible();
   await diagnosticOnly("上次处理错误详细信息");
   expect(mocks.call.mock.calls.filter(([operation]) => operation === "job_enqueue")).toHaveLength(1);
   expect(mocks.call.mock.calls.some(([operation]) => operation === "job_execute")).toBe(false);

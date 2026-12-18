@@ -21,7 +21,7 @@ it("SIMULATED: failed list cannot masquerade as empty or success", async () => {
   bridge.call.mockRejectedValue(new Error("read failed"));
   render(<CanonicalMachineReceiptsSpace />);
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.queryByText("尚无已保存的机器任务。执行回答后可在此查看详细记录。")).toBeNull();
+  expect(screen.queryByText("运行一次回答后可查看记录。")).toBeNull();
 });
 it("shows a local readable task time while preserving the exact timestamp and task identity", async () => {
   const saved={...row("answer_exact"),recorded_at:"2026-10-27T06:35:12.000Z"};
@@ -41,11 +41,10 @@ it("SIMULATED: shows the actual failed-evaluation scope and preserves its raw fa
   render(<><CanonicalMachineReceiptsSpace /><DiagnosticConsole /></>);
   fireEvent.click(await screen.findByRole("button", { name: "回答评测 1 · 失败" }));
   await screen.findByText("SYNTHETIC answer");
-  const failureNote = screen.getByText("SYNTHETIC_RAW_FAILURE");
-  expect(failureNote.closest("details")).not.toHaveAttribute("open");
-  fireEvent.click(screen.getByText("查看失败说明"));
-  expect(failureNote).toHaveTextContent("SYNTHETIC_RAW_FAILURE");
-  fireEvent.click(screen.getByRole("button", { name: "状态与诊断：完整任务详细信息" }));
+  expect(screen.getByText("任务失败，请查看诊断。")).toBeVisible();
+  expect(screen.queryByText("SYNTHETIC_RAW_FAILURE")).toBeNull();
+  expect(screen.queryByText("evaluation_a")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "查看诊断：完整任务详细信息" }));
   expect(screen.getByLabelText("诊断控制台")).toHaveTextContent("SYNTHETIC_RAW_FAILURE");
   expect(bridge.call).toHaveBeenCalledWith("machine_task_get", { task_id: "evaluation_a" });
   expect(bridge.call.mock.calls.some(([op]) => ["machine_answer", "machine_evaluate", "machine_retest"].includes(op))).toBe(false);
@@ -73,7 +72,7 @@ it("SIMULATED: closed detail ignores a late readback", async () => {
   fireEvent.click(screen.getByRole("button", { name: "关闭任务详情" }));
   await act(async () => finish(row()));
   expect(screen.queryByText("SYNTHETIC answer")).toBeNull();
-  expect(screen.getByRole("heading", {name:"打开一项任务"})).toBeTruthy();
+  expect(screen.getByRole("heading", {name:"选择一条任务记录"})).toBeTruthy();
 });
 
 it("shows retirement of the exact saved answer knowledge without changing the answer", async () => {

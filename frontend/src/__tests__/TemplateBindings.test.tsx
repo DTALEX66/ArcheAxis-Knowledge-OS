@@ -152,8 +152,37 @@ describe("SIMULATED host binding; Core persistence is separately integrated",()=
     expect(state.closest("nav")).toHaveAttribute("aria-label","已保存模板");
     expect(state.hasAttribute("role")).toBe(false);
     // The count is the read that happened, and the invalid-metadata advisory is not noise here.
-    expect(screen.getByText(/本次完整读回 0 个文档对象，其中 0 个带可解析模板属性/)).toBeInTheDocument();
+    expect(screen.getByText(/已读 0 份文档 · 0 份模板/)).toBeInTheDocument();
     expect(screen.queryByText(/无效模板属性不参与集合汇总/)).toBeNull();
+  });
+  it.each([true,false])("keeps template collection pending and recovers after a failed refresh (overview %s)",async resourceOverview=>{
+    let resolveFirst!:(value:unknown)=>void;
+    const first=new Promise(resolve=>{resolveFirst=resolve;});
+    let reads=0;
+    api.call.mockImplementation(async(operation:string)=>{
+      if(operation!=="documents_list")throw new Error(operation);
+      if(++reads===1)return first;
+      if(reads===2)throw new Error("模板读取失败：SQLite /fixture/private.sqlite");
+      return {documents:[],next_cursor:null,snapshot_count:0};
+    });
+    render(<TemplateWorkspace resourceOverview={resourceOverview} onOpen={vi.fn()}/>);
+    const refresh=screen.getByRole("button",{name:"重新读取模板集合"});
+    expect(refresh).toBeDisabled();
+    expect(screen.getByText("正在读取模板集合…")).toBeVisible();
+    expect(screen.queryByText(/已读 0 份文档|尚无已保存的模板对象/)).toBeNull();
+    resolveFirst({documents:[],next_cursor:null,snapshot_count:0});
+    expect(await screen.findByText(/尚无已保存的模板对象/)).toBeVisible();
+    fireEvent.click(refresh);
+    expect(await screen.findByText("模板对象读取失败，请重试。")).toHaveAttribute("role","status");
+    expect(screen.getByRole("button",{name:"查看诊断：模板集合读取失败"})).toBeEnabled();
+    expect(screen.queryByText(/SQLite|private\.sqlite|已读 0 份文档|尚无已保存的模板对象/)).toBeNull();
+    expect(screen.getByText(/当前集合是否为空未知/)).toBeVisible();
+    expect(reads).toBe(2);
+    fireEvent.click(refresh);
+    expect(await screen.findByText(/已读 0 份文档 · 0 份模板/)).toBeVisible();
+    expect(screen.queryByText("模板对象读取失败，请重试。")).toBeNull();
+    expect(screen.queryByRole("button",{name:"查看诊断：模板集合读取失败"})).toBeNull();
+    expect(reads).toBe(3);
   });
   it("reports a failed template read as a failed read, not as an empty collection",async()=>{
     // "Core answered nothing" does not establish "there are no template objects"; claiming the
@@ -166,7 +195,9 @@ describe("SIMULATED host binding; Core persistence is separately integrated",()=
     render(<TemplateWorkspace onOpen={vi.fn()}/>);
     const announced=await screen.findByText("模板对象读取失败，请重试。");
     expect(announced).toHaveAttribute("role","status");
-    const state=await screen.findByText(/此前对象仅供保留草稿，当前集合是否为空未知/);
+    expect(screen.getByRole("button",{name:"查看诊断：模板集合读取失败"})).toBeEnabled();
+    expect(screen.queryByText(/document_get|503/)).toBeNull();
+    const state=await screen.findByText(/当前集合是否为空未知/);
     expect(state.hasAttribute("role")).toBe(false);
     expect(screen.queryByText(/尚无已保存的模板对象/)).toBeNull();
     expect(screen.queryByText(/本次读回/)).toBeNull();
@@ -177,7 +208,7 @@ describe("SIMULATED host binding; Core persistence is separately integrated",()=
     render(<TemplateWorkspace onOpen={vi.fn()}/>);
     await screen.findByRole("button",{name:"target · v1"});
     expect(screen.getByText(/无效模板属性不参与集合汇总/)).toBeInTheDocument();
-    expect(screen.getByText(/本次完整读回 2 个文档对象，其中 1 个带可解析模板属性/)).toBeInTheDocument();
+    expect(screen.getByText(/已读 2 份文档 · 1 份模板/)).toBeInTheDocument();
     expect(screen.queryByText(/尚无已保存的模板对象/)).toBeNull();
   });
 });
@@ -196,12 +227,12 @@ describe("complete template document membership",()=>{
     expect(screen.getByRole("button",{name:"d100"})).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("查找已保存模板"),{target:{value:"missing-title"}});
     expect(screen.getByText(/没有匹配的模板标题/)).toBeInTheDocument();
-    expect(screen.getByText(/本次完整读回 101 个/)).toBeInTheDocument();
+    expect(screen.getByText(/已读 101 份文档 · 101 份模板/)).toBeInTheDocument();
   });
   it("withdraws complete counts and backlinks when a later refresh fails",async()=>{
     render(<TemplateWorkspace onOpen={vi.fn()}/>);
     fireEvent.click(await screen.findByRole("button",{name:"target · v1"}));
-    expect(screen.getByText(/本次完整读回 1 个/)).toBeInTheDocument();
+    expect(screen.getByText(/已读 1 份文档 · 1 份模板/)).toBeInTheDocument();
     const original=api.call.getMockImplementation()!;
     api.call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
       if(op==="documents_list")throw new Error("later page unavailable");
@@ -209,7 +240,7 @@ describe("complete template document membership",()=>{
     });
     fireEvent.click(screen.getByRole("button",{name:"创建学科对象"}));
     await screen.findByText("集合刷新未完成，当前反向引用未知。");
-    expect(screen.queryByText(/本次完整读回/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/已读 \d+ 份文档 · \d+ 份模板/)).not.toBeInTheDocument();
     expect(screen.queryByText(/当前学科集合 1 个/)).not.toBeInTheDocument();
   });
   it.each([101,501])("reads all %i objects and includes the final cross-page relationship",async count=>{

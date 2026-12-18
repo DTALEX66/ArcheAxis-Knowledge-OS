@@ -78,7 +78,10 @@ def test_tauri_overlay_is_last_config_before_runner_arguments_and_hook_reuses_ru
         with monkeypatch.context() as inner:
             inner.setattr(router.subprocess, "call", successful_compiler)
             for name, value in env.items():
-                inner.setenv(name, value)
+                # On Windows reassigning an inherited empty value can remove it
+                # from the native environment (including Git's config pairs).
+                if os.environ.get(name) != value:
+                    inner.setenv(name, value)
             assert router.build(project, "node", "build", []) == 0
         return 0
     monkeypatch.setattr(router.subprocess, "call", compiler)

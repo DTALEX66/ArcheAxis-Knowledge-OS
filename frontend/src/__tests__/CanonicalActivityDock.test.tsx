@@ -103,6 +103,7 @@ describe("canonical activity dock", () => {
     await screen.findByText("处理记录：1 条");
     fireEvent.keyDown(window, {key:"j",ctrlKey:true,altKey:true,repeat:true});
     fireEvent.keyDown(window, {key:"j",ctrlKey:true,altKey:true,isComposing:true});
+    fireEvent.keyDown(window, {key:"j",ctrlKey:true,altKey:true,keyCode:229});
     const graph=new KeyboardEvent("keydown",{key:"j",ctrlKey:true,altKey:true});
     Object.defineProperty(graph,"getModifierState",{value:(key:string)=>key==="AltGraph"});
     act(()=>window.dispatchEvent(graph));

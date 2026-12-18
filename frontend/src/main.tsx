@@ -11,6 +11,7 @@ import "./design-system/primitives.css";
 import "./spaces/ui-first.css";
 import "./design-system/ui-polish.css";
 import "./design-system/fusion-workspace.css";
+import "./design-system/orbit.css";
 
 applyTheme(readThemePreference());
 

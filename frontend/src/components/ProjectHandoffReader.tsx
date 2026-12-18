@@ -105,7 +105,7 @@ export function ProjectHandoffReader() {
     }
   }
   return <section ref={root} tabIndex={-1} aria-label="跨项目固定引用">
-    <AaosDialog title="跨项目固定引用阅读" description="只在本机读取固定版本；不会执行提案或接纳知识。关闭后返回原交换页面。"
+    <AaosDialog title="跨项目固定引用阅读" description="仅在本机阅读，不会执行提案或入库。"
       open={open} onOpenChange={changeOpen} trigger={<button ref={trigger} type="button">预览跨项目引用</button>}
       onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(trigger.current, root.current); }}>
       <label>上下文提案 JSON<textarea aria-label="上下文提案 JSON" value={text} onChange={event => {clear();setText(event.target.value);}} /></label>
@@ -115,8 +115,8 @@ export function ProjectHandoffReader() {
       {error ? <p role="alert">{error}</p> : null}
       {preview && preview.proposal.payload.kind === "context" ? <section aria-label="提案只读预览">
         <h3>本机文档第 {preview.proposal.payload.source.reference.version} 版</h3>
-        <p>来源身份尚未认证（UNVERIFIED）；所声明选区尚未核验（UNVERIFIED）。</p>
-        <p>仅显示固定版本全文；不保证所声明选区已定位或内容已获依据支持。</p>
+        <p>来源身份未认证，选区尚未核验。</p>
+        <p>仅显示固定版本全文，请自行核对位置和依据。</p>
         <p>{preview.reference_state === "CURRENT" ? "预览时，此引用与当前保存版本一致。" : preview.reference_state === "STALE" ? "预览时，当前保存版本已变化；可明确读取所引用的旧版，不替代为新版。" : "本机未找到此引用，正文不可用。"}</p>
         <RawReceiptButton label="跨项目引用预览" payload={preview} category="data" />
         <button type="button" disabled={paused || busy || preview.reference_state === "NOT_FOUND" || snapshot !== null} onClick={() => void read(true)}>打开固定版本全文</button>

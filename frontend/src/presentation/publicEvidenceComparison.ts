@@ -103,6 +103,40 @@ function comparisonRelation(id:string, stance:ComparisonStance, target:DocumentR
     label:`作者判断：${comparisonStances[stance]}；未核验；独立性UNKNOWN；对照ID：${id}`,target};
 }
 
+/** Read-only projection of generated, unresolved comparisons. Leave independent notes and ambiguous rows alone. */
+export function storedComparisonPreviews(research:ResearchDocument, relations:unknown) {
+  const result=new Map<string,{title:string;judgment:string;scope:string;relation:DocumentRelation}>();
+  let graph:DocumentRelations;
+  try { graph=assertCoreDto<DocumentRelations>("DocumentRelationsDto",relations); } catch { return result; }
+  for (const entry of research.unresolved) {
+    const id=/^cmp_judgment_([a-z]+)_([a-f0-9]{64})$/.exec(entry.id);
+    const [snapshot,raw]=entry.references;
+    if(!id || !Object.hasOwn(comparisonStances,id[1]) || entry.references.length!==2
+      || snapshot.kind!=="source" || raw.kind!=="source" || snapshot.source_id===raw.source_id) continue;
+    const stance=id[1] as ComparisonStance, judgment=comparisonStances[stance];
+    const relation=comparisonRelation(id[2],stance,snapshot);
+    const rows=graph.relations.filter(row=>row.id===relation.id);
+    if(rows.length!==1 || !same(rows[0],relation))continue;
+    // A previous selection may have provided the same fixed source under a different material id.
+    if(!research.materials.some(m=>same(m.reference,snapshot) && m.citation?.source_sha256===snapshot.sha256
+      && m.citation.read_snapshot_sha256===snapshot.sha256
+      && m.note.split("\n").some(line=>line==="对应原始API："+raw.source_id+" / "+raw.sha256 || line==="对应原始 API："+raw.source_id+" / "+raw.sha256))
+      || !research.materials.some(m=>same(m.reference,raw)&&m.note.startsWith("原始 API 响应字节已保全（未核验；不是文章全文）\n")))continue;
+    const lines=entry.text.split("\n");
+    if(lines.length!==9 || lines[0]!=="作者判断："+judgment+"（未核验，未知识采用）" || !lines[1].startsWith("主题：")
+      || lines[2]!=="来源独立性：UNKNOWN；相同地址分组不是独立证据判定。" || !lines[4].startsWith("标题：")
+      || !lines[5].startsWith("地址：") || !lines[6].startsWith("取得时间：") || !lines[7].startsWith("许可：")
+      || lines[8]!=="定位仅指完整Core派生快照；不是原API字节偏移或原站定位。") continue;
+    const range=/^内容范围：(metadata|excerpt|full_text) \/ (wikitext|html_text|abstract|metadata)(；上游返回已截断)?$/.exec(lines[3]);
+    if(!range)continue;
+    const scope=range[1]==="metadata"||range[2]==="metadata"?"仅元数据":range[2]==="abstract"?"摘要":range[1]==="excerpt"?"摘录":"正文";
+    const title=lines[4].slice(3).trim();
+    result.set(entry.id,{title:title && title.length<=128 && !/[a-f0-9]{48,}|https?:\/\/|[\u202A-\u202E\u2066-\u2069]/i.test(title)?title:"公开资料",
+      judgment,scope:scope+(range[3]?"（已截断）":""),relation:rows[0]});
+  }
+  return result;
+}
+
 // Deleting an authored judgment withdraws its generated graph assertion only.
 // Never infer ownership from a shared source, a label, or a prefix alone.
 export function withoutComparisonRelation(relations:unknown, entry:ResearchEntry):unknown {

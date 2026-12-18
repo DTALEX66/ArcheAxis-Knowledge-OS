@@ -23,11 +23,143 @@ describe("independent document checks",()=>{
    records=[{...check,dimension:p.body.dimension,local_only:true}];return records[0];
   });
   render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);const user=userEvent.setup();
-  await user.click(screen.getByLabelText("本次申请仅本地，禁止联网"));
-  await user.click(screen.getByRole("button",{name:"申请专业云端核验"}));
-  expect(await screen.findByText("本次申请仅限本地；禁止云端执行和联网检索。")).toBeInTheDocument();
+  const local=screen.getByRole("checkbox",{name:"本次申请仅本地，禁止联网"});
+  expect(local.closest("details")).toBeNull();
+  expect(local).toBeVisible();
+  await user.click(local);
+  expect(screen.queryByRole("button",{name:/申请(识别|专业)云端核验/})).toBeNull();
+  expect(screen.getByRole("button",{name:"记录识别核验申请（仅本地）"})).toBeVisible();
+  const save=screen.getByRole("button",{name:"记录专业核验申请（仅本地）"});
+  expect(save).toHaveAccessibleDescription("仅对新申请生效，保存后不能改为联网。");
+  await user.click(save);
+  expect(await screen.findByText("本次申请仅限本地；禁止云端执行和联网检索。")).toBeVisible();
+  expect(screen.queryByText(/云端尚未执行|云端核验尚未执行/)).toBeNull();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_check_record")).toEqual([
+   ["document_check_record",{document_id:"d",body:{version:2,dimension:"professional_basis",provider_mode:"cloud",local_only:true}}],
+  ]);
+  await user.click(local);
+  expect(screen.getByRole("button",{name:"申请专业云端核验"})).toHaveAccessibleDescription("申请不会发送材料，联网前需另行确认。");
+  expect(screen.getByText("本次申请仅限本地；禁止云端执行和联网检索。")).toBeVisible();
   expect(screen.queryByRole("button",{name:"明确执行核验"})).not.toBeInTheDocument();
   expect(bridge.call.mock.calls.some(([op])=>op==="document_check_execute")).toBe(false);
+ });
+ it.each([false,undefined])("does not claim local-only protection from a mismatched save receipt (%s)",async local_only=>{
+  bridge.call.mockImplementation(async(op:string)=>{
+   if(op==="document_checks")return {document_id:"d",version:2,content_sha256:"hash",historical:false,default_status:"unverified",checks_capped:false,next_offset:null,checks:[]};
+   if(op==="document_check_record")return {...check,local_only};
+   throw new Error(op);
+  });
+  const user=userEvent.setup();
+  render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);
+  await user.click(screen.getByRole("checkbox",{name:"本次申请仅本地，禁止联网"}));
+  await user.click(screen.getByRole("button",{name:"记录识别核验申请（仅本地）"}));
+  expect(await screen.findByText("仅本地限制未确认，请先读回记录。")).toBeVisible();
+  expect(screen.queryByText(/申请已记录/)).toBeNull();
+  expect(screen.getByRole("button",{name:/查看诊断.*核验记录保存错误/})).toBeEnabled();
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["document_checks","document_check_record"]);
+ });
+ it("limits only the new application and leaves an existing cloud request under separate confirmation",async()=>{
+  bridge.call.mockImplementation(async(op:string)=>{
+   if(op==="document_checks")return {document_id:"d",version:2,content_sha256:"hash",historical:false,default_status:"unverified",checks_capped:false,next_offset:null,checks:[check]};
+   if(op==="document_check_execute")return preview();
+   throw new Error(op);
+  });
+  const user=userEvent.setup();
+  render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);
+  const execute=await screen.findByRole("button",{name:"明确执行核验"});
+  await user.click(screen.getByRole("checkbox",{name:"本次申请仅本地，禁止联网"}));
+  expect(screen.getByRole("button",{name:"记录识别核验申请（仅本地）"})).toBeVisible();
+  expect(execute).toBeEnabled();
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["document_checks"]);
+  await user.click(execute);
+  expect(await screen.findByLabelText("本次外发确认")).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"取消本次外发"}));
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_check_execute")).toEqual([
+   ["document_check_execute",{document_id:"d",body:{check_id:"c",expected_content_sha256:"hash",preview:true}}],
+  ]);
+ });
+ it("SIMULATED: a confirmed withdrawal survives failed readback and a stale page without removing history",async()=>{
+  const event={...check,check_id:"withdrawal",status:"unverified",execution_state:"withdrawn",reason:"egress_withdrawn",
+   event_kind:"egress_control",control:"withdraw_request",target_request_check_id:"c"};
+  let reads=0;
+  bridge.call.mockImplementation(async(op:string,p:any)=>{
+   if(op==="document_checks"){
+    if(++reads===2)throw new Error("lost readback");
+    return {document_id:"d",version:2,content_sha256:"hash",historical:false,default_status:"unverified",checks_capped:false,next_offset:null,checks:[check]};
+   }
+   if(op==="document_check_execute"&&p.body.withdraw)return event;
+   throw new Error("Unexpected operation");
+  });
+  render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);const user=userEvent.setup();
+  await user.click(await screen.findByRole("button",{name:"撤回此申请"}));
+  expect(await screen.findByRole("button",{name:/查看诊断.*撤回申请读回错误/})).toBeEnabled();
+  expect(screen.getByText(/已收到撤回回执，状态待读回/)).toBeVisible();
+  expect(screen.queryByText(/申请已撤回/)).toBeNull();
+  expect(screen.queryByRole("button",{name:/明确执行核验|明确重试执行核验|撤回此申请/})).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"读取版本记录"}));
+  await waitFor(()=>expect(reads).toBe(3));
+  expect(screen.getByText(/已收到撤回回执，状态待读回/)).toBeVisible();
+  expect(screen.queryByText(/申请已撤回/)).toBeNull();
+  expect(screen.queryByRole("button",{name:/明确执行核验|撤回此申请/})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"申请识别云端核验"})).toBeEnabled();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_check_execute")).toHaveLength(1);
+ });
+ it("SIMULATED: an unconfirmed withdrawal blocks new execution until a fresh read of this request",async()=>{
+  let reject!:(reason:Error)=>void;
+  bridge.call.mockImplementation(async(op:string,p:any)=>{
+   if(op==="document_checks")return {document_id:"d",version:2,content_sha256:"hash",historical:false,default_status:"unverified",checks_capped:false,next_offset:null,checks:[check]};
+   if(op==="document_check_execute"&&p.body.withdraw)return new Promise((_,no)=>{reject=no;});
+   throw new Error("Unexpected operation");
+  });
+  render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);const user=userEvent.setup();
+  await user.click(await screen.findByRole("button",{name:"撤回此申请"}));
+  expect(screen.queryByText(/申请已撤回/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"明确执行核验"})).toBeDisabled();
+  await act(async()=>{reject(new Error("lost withdrawal receipt"));});
+  await screen.findByText("撤回结果待核对，请重新读取版本记录。");
+  expect(screen.queryByText(/申请已撤回/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:/明确执行核验|撤回此申请/})).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"读取版本记录"}));
+  expect(await screen.findByRole("button",{name:"撤回此申请"})).toBeEnabled();
+  expect(screen.getByRole("button",{name:"明确执行核验"})).toBeEnabled();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_check_execute")).toHaveLength(1);
+ });
+ it("SIMULATED: a withdrawal on the next page suppresses only its request, keeping a different first-page request usable",async()=>{
+  const other={...check,check_id:"other"};
+  const event={...check,check_id:"withdrawal",status:"unverified",execution_state:"withdrawn",reason:"egress_withdrawn",
+   event_kind:"egress_control",control:"withdraw_request",target_request_check_id:"c"};
+  bridge.call.mockImplementation(async(op:string,p:any)=>{
+   if(op==="document_checks")return {document_id:"d",version:2,content_sha256:"hash",historical:false,default_status:"unverified",
+     checks_capped:!p.offset,next_offset:p.offset?null:1000,checks:p.offset?[event]:[check,other]};
+   if(op==="document_check_execute"&&p.body.preview&&p.body.check_id==="other")return preview(other);
+   throw new Error("Unexpected operation");
+  });
+  render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);const user=userEvent.setup();
+  const next=await screen.findByRole("button",{name:"读取下一页核验记录"});
+  expect(screen.queryByRole("button",{name:/明确执行核验|撤回此申请/})).not.toBeInTheDocument();
+  expect(screen.queryByText("该版本尚无核验记录。")).not.toBeInTheDocument();
+  await user.click(next);
+  await screen.findByText("该申请已撤回；重新联网需要新申请及重新确认。");
+  expect(screen.getByText("已撤回外发申请，已发出的材料无法收回。")).toBeInTheDocument();
+  expect(screen.queryByText(/egress_withdrawn/)).not.toBeInTheDocument();
+  expect(screen.getAllByText(/云端尚未执行/)).toHaveLength(1);
+  expect(screen.getByRole("button",{name:"查看诊断：外发撤回记录"})).toBeEnabled();
+  expect(screen.getByRole("button",{name:"撤回此申请"})).toBeEnabled();
+  await user.click(screen.getByRole("button",{name:"明确执行核验"}));
+  await screen.findByLabelText("本次外发确认");
+  expect(bridge.call).toHaveBeenCalledWith("document_checks",{document_id:"d",version:2,offset:1000});
+  expect(bridge.call).toHaveBeenCalledWith("document_check_execute",{document_id:"d",body:{check_id:"other",expected_content_sha256:"hash",preview:true}});
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_check_execute")).toHaveLength(1);
+ });
+ it("SIMULATED: cannot stitch pages from different material hashes or release incomplete controls",async()=>{
+  bridge.call.mockImplementation(async(_op:string,p:any)=>({document_id:"d",version:2,content_sha256:p.offset?"different":"hash",
+   historical:false,default_status:"unverified",checks_capped:!p.offset,next_offset:p.offset?null:1000,checks:p.offset?[]:[check]}));
+  render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);
+  await userEvent.setup().click(await screen.findByRole("button",{name:"读取下一页核验记录"}));
+  await screen.findByText("下一页记录未读取，请重试。");
+  expect(screen.getByRole("button",{name:"读取下一页核验记录"})).toBeEnabled();
+  expect(screen.queryByRole("button",{name:/明确执行核验|撤回此申请/})).not.toBeInTheDocument();
+  expect(bridge.call.mock.calls.every(([op])=>op==="document_checks")).toBe(true);
  });
  it("SIMULATED: withdraws a request durably and never executes the control event",async()=>{
   let records:any[]=[check];
@@ -38,10 +170,12 @@ describe("independent document checks",()=>{
   });
   const view=render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);
   await userEvent.setup().click(await screen.findByRole("button",{name:"撤回此申请"}));
-  await screen.findByText("申请已撤回；后续执行和重试已禁止。已发出的材料无法收回。");
+  await screen.findByText("该申请已撤回；重新联网需要新申请及重新确认。");
   expect(screen.queryByRole("button",{name:"明确执行核验"})).not.toBeInTheDocument();
   view.unmount();render(<CheckPanel document={document} onRevisionBasis={vi.fn()}/>);
   await screen.findByText("该申请已撤回；重新联网需要新申请及重新确认。");
+  expect(screen.queryByText(/云端尚未执行|egress_withdrawn/)).not.toBeInTheDocument();
+  expect(screen.getByText("已撤回外发申请，已发出的材料无法收回。")).toBeInTheDocument();
   expect(screen.queryByRole("button",{name:"明确执行核验"})).not.toBeInTheDocument();
   expect(bridge.call.mock.calls.filter(([op])=>op==="document_check_execute")).toHaveLength(1);
  });
@@ -61,9 +195,10 @@ describe("independent document checks",()=>{
   await waitFor(()=>expect(resolve).toBeTypeOf("function"));
   expect(screen.getByRole("button",{name:"撤回此申请"})).toBeEnabled();
   await user.click(screen.getByRole("button",{name:"撤回此申请"}));
-  await screen.findByText("申请已撤回；后续执行和重试已禁止。已发出的材料无法收回。");
+  await screen.findByText("该申请已撤回；重新联网需要新申请及重新确认。");
+  expect(screen.getByText("已撤回外发申请，已发出的材料无法收回。")).toBeVisible();
   await act(async()=>{if(late==="resolve")resolve(receipt);else reject(new Error("synthetic lost ACK"));});
-  expect(screen.getByText("申请已撤回；后续执行和重试已禁止。已发出的材料无法收回。")).toBeInTheDocument();
+  expect(screen.getByText("该申请已撤回；重新联网需要新申请及重新确认。")).toBeInTheDocument();
   expect(screen.queryByText(/真实核验任务已执行/)).not.toBeInTheDocument();
   expect(screen.queryByText(/执行回执未确认/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button",{name:"明确执行核验"})).not.toBeInTheDocument();

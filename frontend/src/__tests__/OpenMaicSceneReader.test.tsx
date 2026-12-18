@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { useDiagnosticState } from "../presentation/diagnostics";
 import { courseActivity } from "../presentation/importedCourseAttempts";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -66,13 +67,104 @@ function serveSlider(f: Pick<ReturnType<typeof fixture>, "doc" | "pack">, materi
   });
 }
 
+
+function generatedQuizProbe(caseName: string) {
+  const f = fixture();
+  const question: Record<string,unknown> = { id:"quiz", type:"single", question:"选一项",
+    options:[{value:"A",label:"甲"},{value:"B",label:"乙"}], answer:["A"],hasAnswer:true };
+  if (caseName === "oneOption") question.options = [{value:"A", label:"甲"}];
+  if (caseName === "zero") question.points = 0;
+  if (caseName === "alias") question.correct_answer = ["A"];
+  if (caseName === "label") question.correctAnswer = "甲";
+  if (caseName === "conflict") question.correctAnswer = "B";
+  if (caseName === "ambiguous") {
+    question.correctAnswer = "A";
+    question.options = [{value:"A",label:"甲"},{value:"B",label:"A"}];
+  }
+  if (caseName === "both") Object.assign(question,{correctAnswer:"A",correct_answer:["A"]});
+  if (caseName === "other") question.correctAnswer = "A";
+  const questions = caseName === "extra" ? [question,{...question,id:"quiz_2"}] : [question];
+  const render = {...f.saved.render,renderer:"openmaic-quiz-objective",scene_type:"quiz"};
+  const saved = {...f.saved,render,
+    derived_metadata:{schema:"archeaxis.openmaic-quiz-candidate/v1",outline_type:"quiz",provider:"openmaic",
+      provider_version:caseName === "other" ? "unknown" : "1.3.0",generation_version:"0.3.28",
+      replay:{status:"CANDIDATE",question_count:questions.length,
+        transformations:caseName === "extra" ? ["QUESTION_COUNT_DIFFERS_FROM_REQUEST"] : []}},
+    worker_document:{...f.saved.worker_document,scene:{type:"quiz",title:"合成测验",order:2,actions:[],content:{type:"quiz",questions}}}};
+  const doc = {...makeDoc("scene_quiz",1,{type:"doc",attrs:{archeaxis_openmaic_scene_candidate:saved},content:[]}),title:"合成测验"};
+  const row = {...f.row,document_id:doc.document_id,renderer:render.renderer,scene_type:"quiz"};
+  return {doc,row,question};
+}
+
+it.each(["alias","label"])("SYNTHETIC fixed quiz reconciles %s without changing the attempt identity",async name=>{
+  const {doc,row,question}=generatedQuizProbe(name);
+  const before=structuredClone(question);
+  const view=sceneView(doc,row);
+  expect(view.fallback).toBeUndefined();
+  expect(view.questions[0]).toBe(question);
+  expect(view.questions[0]).toEqual(before);
+  expect((await courseActivity(doc,2,view.questions[0])).question.question_version)
+    .toBe(await sha256(new TextEncoder().encode(JSON.stringify(["openmaic-question-content/v1",before]))));
+});
+
+it.each(["conflict","ambiguous","both","other","oneOption","zero"])("SYNTHETIC fixed quiz still rejects %s",name=>{
+  const {doc,row}=generatedQuizProbe(name);
+  const view=sceneView(doc,row);
+  expect(view.fallback).toContain("不能完整读取");
+  expect(view.questions).toEqual([]);
+});
+
+it("SYNTHETIC fixed quiz preserves both questions and reports an explicit question-count warning",async()=>{
+  const {doc,row}=generatedQuizProbe("extra");
+  const view=sceneView(doc,row);
+  expect(view.questions).toHaveLength(2);
+  const pack={...fixture().pack,scenes:[row]};
+  serveSlider({doc,pack});
+  render(<OpenMaicScenePanel/>);
+  fireEvent.click(screen.getByRole("button",{name:"浏览生成场景文档"}));
+  fireEvent.click(await screen.findByRole("button",{name:"打开场景 合成测验"}));
+  expect(await screen.findByText("题数或题型与大纲不符，请先核对。")).toBeVisible();
+});
+
+it.each(["oneOption","zero","transport"])("SYNTHETIC fixed quiz failed switch should not discard the previous fixed lesson (%s)",async name=>{
+ const old=fixture(), next=generatedQuizProbe(name==="transport"?"single":name);
+ serveSlider(old);
+ const serve=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation(async(op,p={})=>{
+  if(op==="documents_list")return {documents:[old.doc,next.doc],next_cursor:null};
+  if(op==="course_openmaic_package_projection")return {...old.pack,document_count:p.body.document_ids.length,
+   scenes:p.body.document_ids.map((id:string)=>id===next.doc.document_id?next.row:old.row)};
+  if(op==="document_version"&&p.document_id===next.doc.document_id){
+   if(name==="transport")throw new ApiError(503,"synthetic lost");
+   return next.doc;
+  }
+  return serve(op,p);
+ });
+ render(<OpenMaicScenePanel/>);
+ fireEvent.click(screen.getByRole("button",{name:"浏览生成场景文档"}));
+ fireEvent.click(await screen.findByRole("button",{name:"打开场景 候选课件"}));
+ const current=await screen.findByRole("article",{name:"固定版本课件"});
+ expect(current).toHaveTextContent(old.scene.title);
+ const button=screen.getByRole("button",{name:"打开场景 合成测验"});
+ await waitFor(()=>expect(button).toBeEnabled());
+ fireEvent.click(button);
+ await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:next.doc.document_id,version:1}));
+ await waitFor(()=>expect(button).toBeEnabled());
+ if(name!=="transport")expect(screen.getByText("新测验无法完整读取，已保留当前课件。")).toBeVisible();
+ expect(screen.getByRole("article",{name:"固定版本课件"})).toHaveTextContent(old.scene.title);
+ expect(screen.getByRole("button",{name:"打开场景 候选课件"})).toHaveAttribute("aria-current","page");
+});
+
 it("keeps the scene primary and opens the companion only on request, with Escape returning focus", async () => {
   const f = fixture();
   serveSlider(f, "historical");
   render(<OpenMaicScenePanel />);
+  expect(screen.getByText("打开已保存的场景，继续学习。")).toBeVisible();
+  expect(screen.queryByText("点击“浏览生成场景文档”查找课件。")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(await screen.findByRole("article", { name: "固定版本课件" })).toHaveTextContent("绑定历史材料，未自动改用新版");
+  expect(screen.queryByText("打开已保存的场景，继续学习。")).not.toBeInTheDocument();
   const toggle = screen.getByRole("button", { name: "打开伴学" });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect(screen.queryByRole("complementary", { name: "伴学助手" })).toBeNull();
@@ -678,10 +770,15 @@ it("resumes the paused slider and its last drawn value after recovering one lost
   fireEvent.click(screen.getByRole("checkbox", { name: "暂停自动绘制" }));
   fireEvent.change(slider(), { target: { value: "7" } });
   fireEvent.click(screen.getByRole("button", { name: "保存实验进度" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("保存回执中断");
+  expect(await screen.findByRole("alert")).toHaveTextContent("保存结果未确认");
+  expect(screen.queryByText("保存回执中断")).not.toBeInTheDocument();
+  const diagnostics = renderHook(useDiagnosticState);
+  fireEvent.click(screen.getByRole("button", { name: "查看诊断：课件场景操作失败" }));
+  expect(diagnostics.result.current.entries[0].payload).toMatchObject({message: "保存回执中断"});
   expect(screen.getByRole("button", { name: "保存实验进度" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "读取已保存实验进度" }));
   await screen.findByText("已读取固定场景版本的实验进度。");
+  expect(screen.queryByRole("button", { name: "查看诊断：课件场景操作失败" })).not.toBeInTheDocument();
   expect(persisted?.editor_json).toMatchObject({ attrs: { archeaxis_scene_slider: {
     value: 7, drawn: 4, paused: true, learning_evidence: "NONE",
   } } });
@@ -1108,6 +1205,18 @@ it.each(["version", "hash"])("rejects a scene changed after listing by %s before
   expect(await screen.findByRole("alert")).toHaveTextContent("场景版本已变化");
   expect(screen.queryByRole("article", { name: "固定版本课件" })).toBeNull();
   expect(bridge.call.mock.calls.map(([op]) => op)).toEqual(["documents_list", "course_openmaic_package_projection", "course_openmaic_package_projection"]);
+});
+
+it("keeps internal request details out of the scene list and never repeats the request to inspect an error", async () => {
+  const diagnostics = renderHook(useDiagnosticState);
+  bridge.call.mockRejectedValueOnce(new Error("Core: /api/scene request_id=internal_task"));
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("课件列表读取失败");
+  expect(document.body.textContent).not.toContain("internal_task");
+  fireEvent.click(screen.getByRole("button", {name:"查看诊断：课件场景操作失败"}));
+  expect(diagnostics.result.current.entries[0].label).toBe("课件场景操作失败");
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["documents_list"]);
 });
 
 it("refuses a substituted document in a scene index report", async () => {

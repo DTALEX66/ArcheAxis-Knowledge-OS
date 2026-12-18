@@ -1,3 +1,5 @@
+import { safeDiagnosticDetails } from "./diagnosticDetails";
+import { focusVisibleTarget } from "./focus";
 import { useSyncExternalStore } from "react";
 import { coreFailureReason } from "./labels";
 import type {FailureLogSnapshot, FailureLogOperation, FailureLogCode, FailureLogReason} from "../api/generated/core-contract";
@@ -13,11 +15,12 @@ export interface DiagnosticEntry {
   automatic?: boolean;
   persisted?: boolean;
   historical?: boolean;
+  recordId?: string;
 }
 export const diagnosticCategories = {runtime: "运行与连接", operation: "操作与回执", data: "对象与来源"} as const;
 export type DiagnosticCategory = keyof typeof diagnosticCategories;
 type Persistence = "session" | "loading" | "ready" | "unavailable" | "corrupt" | "clearing";
-type DiagnosticState = {entries: DiagnosticEntry[]; open: boolean; filter: DiagnosticCategory | "all"; selected: number | null; suspended: boolean; persistence: Persistence; persistenceFailure:"read"|"append"|"clear"|null};
+type DiagnosticState = {context?:unknown; entries: DiagnosticEntry[]; open: boolean; filter: DiagnosticCategory | "all"; selected: number | null; suspended: boolean; persistence: Persistence; persistenceFailure:"read"|"append"|"clear"|null};
 const LIMIT = 50;
 let state: DiagnosticState = {entries: [], open: false, filter: "all", selected: null, suspended: false, persistence:"session",persistenceFailure:null};
 let memory: DiagnosticEntry[] = [];
@@ -25,7 +28,11 @@ let durable: DiagnosticEntry[] = [];
 type Scope = {workspace_id:string; restore_epoch:string};
 type Metadata = {operation:FailureLogOperation; status:number|null; code:FailureLogCode; reason:FailureLogReason};
 type LogTransport = {read:(body:Scope)=>Promise<FailureLogSnapshot>; append:(body:Scope & Metadata & {log_generation:string})=>Promise<FailureLogSnapshot>; clear:(body:Scope & {log_generation:string|null})=>Promise<FailureLogSnapshot>};
-type LogSession = {scope:Scope; transport:LogTransport; generation:string|null; ready:boolean; flushing:boolean; clearing:boolean; clearVersion:number; queue:Array<{sequence:number; token:number; metadata:Metadata}>; versions:Map<number,number>};
+// Bridge catches and rethrows the same error. Follow its own append ACK, never the latest UI action.
+type FailureTarget = {epoch:number; sequence:number; recordId?:string};
+const failedRequest = new WeakMap<object, FailureTarget>();
+type AppendEvent = {sequence:number; token:number; metadata:Metadata; target:FailureTarget};
+type LogSession = {scope:Scope; transport:LogTransport; generation:string|null; ready:boolean; flushing:boolean; clearing:boolean; clearVersion:number; queue:AppendEvent[]; versions:Map<number,number>};
 let persistent: LogSession|null=null;
 let eventToken=0;
 const listeners = new Set<() => void>();
@@ -72,15 +79,33 @@ function reasonSummary(reason:FailureLogReason):string {
 }
 function refresh(patch:Partial<DiagnosticState>={}) {
   const key=(e:DiagnosticEntry)=>{const p=e.payload as Partial<Metadata>;return JSON.stringify([p.operation,p.status,p.code,p.reason]);};
-  const pending=new Set(memory.filter(e=>e.automatic).map(key));
+  // An unknown operation is a privacy placeholder, never an identity for another request.
+  const pending=new Set(memory.filter(e=>e.automatic && (e.payload as Metadata).operation!=="unknown_operation").map(key));
   const entries=[...memory,...durable.filter(e=>e.historical||!pending.has(key(e)))].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,LIMIT);
   update({...patch,entries});
 }
-function accept(session:LogSession,snapshot:FailureLogSnapshot) {
+function accept(session:LogSession,snapshot:FailureLogSnapshot,event?:AppendEvent) {
   if(persistent!==session||state.suspended||snapshot.workspace_id!==session.scope.workspace_id||snapshot.restore_epoch!==session.scope.restore_epoch)throw new Error("Diagnostic scope changed");
   session.generation=snapshot.log_generation;session.ready=!snapshot.corrupt&&snapshot.log_generation!==null;
-  durable=snapshot.entries.map(e=>{const summary=reasonSummary(e.reason);return {sequence:++sequence,label:operationLabels[e.operation]??"功能操作",payload:{operation:e.operation,status:e.status,code:e.code,reason:e.reason,summary},at:e.at,category:"operation",summary,occurrences:e.count,automatic:true,persisted:true,historical:e.restore_epoch!==snapshot.restore_epoch};});
-  refresh({persistence:snapshot.corrupt?"corrupt":"ready",persistenceFailure:null});
+  const byId = new Map(durable.map(entry => [entry.recordId, entry.sequence]));
+  let selected = state.selected;
+  durable = snapshot.entries.map((entry, index): DiagnosticEntry => {
+    const {entry_id, operation, status, code, reason, restore_epoch, at, count} = entry;
+    const summary = reasonSummary(reason);
+    // The Core inserts or coalesces this ACK at the front (failure_log.rs).
+    const ack = event && index === 0 && restore_epoch === session.scope.restore_epoch &&
+      operation === event.metadata.operation && status === event.metadata.status &&
+      code === event.metadata.code && reason === event.metadata.reason;
+    const number = byId.get(entry_id) ?? (ack ? event.sequence : ++sequence);
+    if (ack) {
+      event.target.recordId = entry_id;
+      if (selected === event.sequence && !memory.some(item => item.sequence === selected)) selected = number;
+    }
+    return {sequence:number, recordId:entry_id, label:operationLabels[operation] ?? "功能操作",
+      payload:{operation,status,code,reason,summary}, at, category:"operation", summary,
+      occurrences:count, automatic:true, persisted:true, historical:restore_epoch !== snapshot.restore_epoch};
+  });
+  refresh({selected, persistence:snapshot.corrupt?"corrupt":"ready", persistenceFailure:null});
 }
 async function flush(session:LogSession) {
   if(session.flushing||!session.ready||session.clearing||persistent!==session)return;
@@ -94,7 +119,7 @@ async function flush(session:LogSession) {
       const result=await session.transport.append({...session.scope,...event.metadata,log_generation:generation});
       if(persistent!==session||state.suspended||session.clearing||session.generation!==generation||session.clearVersion!==sentClearVersion)return;
       if(session.versions.get(event.sequence)===event.token){memory=memory.filter(e=>e.sequence!==event.sequence);session.versions.delete(event.sequence);}
-      accept(session,result);
+      accept(session,result,event);
     }
   } catch {
     if(persistent===session&&!session.clearing&&session.generation===sentGeneration&&session.clearVersion===sentClearVersion){session.ready=false;session.queue=[];refresh({persistence:"unavailable",persistenceFailure:"append"});}
@@ -131,47 +156,61 @@ export function recordDiagnosticFailure(operation: string, error: unknown, obser
     const now = new Date();
     const reason=metadataReason(error);
     const payload = {operation: safeOperation, status, code, reason, summary};
-    const previous = memory.find(entry => entry.automatic && entry.label === label && JSON.stringify(entry.payload) === JSON.stringify(payload) && now.getTime() - Date.parse(entry.at) < 30_000);
+    const previous = safeOperation === "unknown_operation" ? undefined : memory.find(entry => entry.automatic && entry.label === label && JSON.stringify(entry.payload) === JSON.stringify(payload) && now.getTime() - Date.parse(entry.at) < 30_000);
     const entry: DiagnosticEntry = {label, payload, summary, automatic: true, occurrences: (previous?.occurrences ?? 0) + 1, category: "operation", at: now.toISOString(), sequence: previous?.sequence ?? ++sequence};
+    const target: FailureTarget = {epoch:observationEpoch, sequence:entry.sequence};
+    if (value) failedRequest.set(value,target);
     memory=[entry,...memory.filter(item=>item!==previous)].slice(0,LIMIT);refresh();
     const session=persistent;
     if(session&&(session.ready||state.persistence==="loading"||session.clearing)) {
-      const token=++eventToken;session.versions.set(entry.sequence,token);session.versions=new Map([...session.versions].filter(([id])=>memory.some(e=>e.sequence===id)));session.queue.push({sequence:entry.sequence,token,metadata:{operation:safeOperation,status,code,reason}});session.queue=session.queue.slice(-LIMIT);void flush(session);
+      const token=++eventToken;session.versions.set(entry.sequence,token);session.versions=new Map([...session.versions].filter(([id])=>memory.some(e=>e.sequence===id)));session.queue.push({sequence:entry.sequence,token,target,metadata:{operation:safeOperation,status,code,reason}});session.queue=session.queue.slice(-LIMIT);void flush(session);
     }
   } catch { /* Logging must never replace the original business result or error. */ }
 }
 
-/**
- * Raw backend payloads belong in a diagnostic channel, not in the reading surface.
- * Session-local observations only: never persist or mirror full receipts to console.
- * Publications are explicit user clicks, not asynchronous completion handlers.
- */
-export function publishDiagnostic(label: string, payload: unknown, category: DiagnosticCategory = "operation", trigger?: HTMLElement): void {
+/** Keep bridge identity, including stale targets. Local validation has only a message. */
+export function diagnosticFailurePayload(error: unknown): unknown {
+  if (error && typeof error === "object" && failedRequest.has(error)) return error;
+  return {error: error instanceof Error ? error.message : String(error)};
+}
+
+/** Explicit detail requests never replay business actions or persist full receipts. */
+export function publishDiagnostic(label: string, payload: unknown, category: DiagnosticCategory = "operation", trigger?: HTMLElement, failure?: unknown): void {
   if (state.suspended) return;
-  const entry: DiagnosticEntry = {label, payload, category, at: new Date().toISOString(), sequence: ++sequence};
   opener = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  memory=[entry,...memory].slice(0,LIMIT);refresh({open: true, filter: category, selected: entry.sequence});
+  const source = failure ?? payload;
+  const target = source && typeof source === "object" ? failedRequest.get(source) : undefined;
+  if (target) {
+    const found = target.epoch === observationEpoch && state.entries.find(entry =>
+      entry.automatic && !entry.historical &&
+      (target.recordId ? entry.recordId === target.recordId : entry.sequence === target.sequence));
+    update({open:true, filter:"operation", selected:found ? found.sequence : -1, context:found && failure ? safeDiagnosticDetails(payload) : undefined});
+    return;
+  }
+  const details = safeDiagnosticDetails(failure ? {error:failure,details:payload} : payload);
+  const safeLabel = String(safeDiagnosticDetails(label));
+  const json = JSON.stringify(details);
+  const present = state.entries.find(entry => !entry.automatic && entry.label === safeLabel &&
+    entry.category === category && JSON.stringify(entry.payload) === json);
+  if (present) {
+    update({open:true, filter:category, context:undefined, selected:present.sequence});
+    return;
+  }
+  const entry: DiagnosticEntry = {label:safeLabel, payload:details, category, at:new Date().toISOString(), sequence:++sequence};
+  memory = [entry,...memory].slice(0,LIMIT);
+  refresh({open:true, filter:category, context:undefined, selected:entry.sequence});
 }
 export function openDiagnostics(trigger: HTMLElement): void {
   if (state.suspended) return;
   opener = trigger;
-  update({open: true});
+  update({open:true, filter:"all", selected:null, context:undefined});
 }
-export function closeDiagnostics(): void {update({open: false});}
+export function closeDiagnostics(): void {update({open: false, context:undefined});}
 export function restoreDiagnosticFocus(): void {
-  const usable = (element: HTMLElement | null): element is HTMLElement => {
-    if (!element?.isConnected || element.closest('[hidden],[inert],[aria-hidden="true"]') || element.matches(':disabled')) return false;
-    for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      if (style.display === "none" || style.visibility === "hidden") return false;
-    }
-    return true;
-  };
-  const target = usable(opener) ? opener : document.querySelector<HTMLElement>('[data-diagnostic-trigger="true"]');
-  if (!state.suspended && usable(target)) target.focus();
+  if (!state.suspended) focusVisibleTarget(opener, document.querySelector<HTMLElement>('[data-diagnostic-trigger="true"]'));
   opener = null;
 }
-export function setDiagnosticFilter(filter: DiagnosticState["filter"]): void {update({filter});}
+export function setDiagnosticFilter(filter: DiagnosticState["filter"]): void {update({filter,selected:null,context:undefined});}
 export async function clearDiagnostics(): Promise<void> {
   const session=persistent;
   if(!session){memory=[];durable=[];refresh({selected:null,filter:"all"});return;}
@@ -181,7 +220,7 @@ export async function clearDiagnostics(): Promise<void> {
   try {const result=await session.transport.clear({...session.scope,log_generation:session.generation});if(persistent!==session||state.suspended)return;memory=memory.filter(e=>!clearedMemory.has(e));session.versions=new Map([...session.versions].filter(([id])=>memory.some(e=>e.sequence===id)));session.clearing=false;accept(session,result);refresh({selected:null,filter:"all"});void flush(session);}
   catch {if(persistent===session){session.clearing=false;session.ready=false;refresh({persistence:"unavailable",persistenceFailure:"clear"});}}
 }
-export function resetDiagnostics(): void {observationEpoch++;opener=null;persistent=null;memory=[];durable=[];update({entries:[],open:false,filter:"all",selected:null,suspended:false,persistence:"session",persistenceFailure:null});}
+export function resetDiagnostics(): void {observationEpoch++;opener=null;persistent=null;memory=[];durable=[];update({entries:[],open:false,context:undefined,filter:"all",selected:null,suspended:false,persistence:"session",persistenceFailure:null});}
 export function suspendDiagnostics(): void {if (!state.suspended) observationEpoch++;persistent=null;update({open:false,suspended:true,persistence:"session",persistenceFailure:null});}
 export function resumeDiagnostics(): void {update({suspended: false});}
 export function useDiagnosticState(): DiagnosticState {return useSyncExternalStore(subscribe, snapshot, snapshot);}

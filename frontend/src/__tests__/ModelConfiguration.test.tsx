@@ -2,6 +2,7 @@ import {beforeEach,afterEach,it,expect,vi} from "vitest";
 import {render,screen,waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {ModelConfigurationPanel} from "../components/ModelConfigurationPanel";
+import {DiagnosticCenter} from "../components/DiagnosticConsole";
 import {MachineAnswerPanel} from "../components/MachineAnswerPanel";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 const profile={endpoint:"http://127.0.0.1:1234/v1",protocol:"openai",model:"configured",credential_ref:null,max_tokens:512,timeout_s:20};
@@ -15,6 +16,11 @@ it("opens the actual material DEEP binding without rewriting its old budget, the
  const user=userEvent.setup();render(<ModelConfigurationPanel materialBudgetLane="deep"/>);
  expect(await screen.findByLabelText("最大输出 token")).toHaveValue(2048);
  expect(screen.getByText(/当前配置：deep；模型：deep-model；已保存预算：2048/)).toBeInTheDocument();
+ const scope = screen.getByText("共用配置，保存后也影响日常陪伴（深度）的新请求。");
+ expect(scope).toBeVisible();
+ expect(scope.closest("details")).toBeNull();
+ expect(screen.getByRole("button",{name:"保存材料输出预算"})).toHaveAccessibleDescription(scope.textContent!);
+ expect(screen.getByLabelText("最大输出 token")).toHaveAccessibleDescription(scope.textContent!);
  expect(screen.getByRole("button",{name:"保存材料输出预算"})).toBeDisabled();
  expect(bridge.call.mock.calls.every(c=>c[0]==="model_configuration_get")).toBe(true);
  await user.clear(screen.getByLabelText("最大输出 token"));await user.type(screen.getByLabelText("最大输出 token"),"4096");
@@ -25,6 +31,77 @@ it("opens the actual material DEEP binding without rewriting its old budget, the
  expect(bridge.call.mock.calls.every(c=>["model_configuration_get","model_configuration_put"].includes(c[0]))).toBe(true);
 });
 
+it("shows other material lanes by profile ID and removes stale sharing after a fresh read",async()=>{
+ const sameModel={...profile,model:"shared-model",max_tokens:1024};
+ const shared={...configuration,profiles:{a:sameModel,b:sameModel},bindings:[
+  {purpose:"material",lane:"fast",profile_id:"a"},{purpose:"material",lane:"deep",profile_id:"a"},
+  {purpose:"answer",lane:"fast",profile_id:"b"},{purpose:"retest",lane:"fast",profile_id:"a"},
+ ]};
+ const single={...shared,revision:4,bindings:[shared.bindings[0],shared.bindings[2]]};
+ bridge.call.mockResolvedValueOnce(shared).mockResolvedValueOnce(single);
+ render(<ModelConfigurationPanel materialBudgetLane="fast"/>);
+ const input=await screen.findByLabelText("最大输出 token");
+ expect(input).toHaveAccessibleDescription("共用配置，保存后也影响材料问答（深度）、AI 复测（快速）的新请求。");
+ await userEvent.setup().click(screen.getByRole("button",{name:"重新读取材料模型配置"}));
+ await waitFor(()=>expect(input).toHaveAccessibleDescription("仅影响本通道的新请求。"));
+ expect(screen.queryByText(/共用配置/)).toBeNull();
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get","model_configuration_get"]);
+});
+
+it("updates the settings warning for an unsaved binding without submitting it",async()=>{
+ bridge.call.mockResolvedValue({...configuration,bindings:[...configuration.bindings,{purpose:"material",lane:"fast",profile_id:"local"}]});
+ const user=userEvent.setup();render(<ModelConfigurationPanel/>);
+ await user.click(screen.getByRole("button",{name:"读取模型配置"}));
+ await user.click(await screen.findByText(/高级配置/));
+ const save=screen.getByRole("button",{name:"保存配置与用途绑定"});
+ expect(save).toHaveAccessibleDescription(/AI 回答（深度）、材料问答（快速）/);
+ await user.selectOptions(screen.getByLabelText("material / FAST"),"");
+ expect(screen.queryByText(/共用配置/)).toBeNull();
+ expect(save).not.toHaveAttribute("aria-describedby");
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get"]);
+});
+
+it("shows changed shared profiles in the save scope after switching to a different profile",async()=>{
+ const shared={...configuration,profiles:{local:profile,other:{...profile,model:"other"}},bindings:[
+  ...configuration.bindings,{purpose:"material",lane:"fast",profile_id:"local"},{purpose:"companion",lane:"fast",profile_id:"other"}
+ ]};
+ bridge.call.mockImplementation(async(op:string,p:any)=>op==="model_configuration_get"?shared:{...p.body.configuration,revision:4});
+ const user=userEvent.setup();render(<ModelConfigurationPanel/>);
+ await user.click(screen.getByRole("button",{name:"读取模型配置"}));await user.click(await screen.findByText(/高级配置/));
+ const output=screen.getByLabelText("最大输出 token");
+ await user.clear(output);await user.type(output,"1024");await user.selectOptions(screen.getByLabelText("选择配置"),"other");
+ expect(output).toHaveValue(512);expect(screen.getByText("模型配置有未保存的修改。")).toBeVisible();
+ const save=screen.getByRole("button",{name:"保存配置与用途绑定"});
+ expect(save).toHaveAccessibleDescription(/local.*AI 回答（深度）、材料问答（快速）/);
+ await user.click(save);await screen.findByText(/已保存版本 4/);
+ expect(screen.queryByText(/有未保存的修改/)).toBeNull();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="model_configuration_put")).toEqual([["model_configuration_put",{
+   body:{expected_revision:3,configuration:{...shared,profiles:{...shared.profiles,local:{...profile,max_tokens:1024}}}}
+ }]]);
+});
+it("declining reload or quick connect keeps the unsaved model, draft binding and outgoing calls unchanged",async()=>{
+ bridge.call.mockResolvedValue(configuration);const inventory=vi.fn();vi.stubGlobal("fetch",inventory);
+ const user=userEvent.setup();render(<ModelConfigurationPanel/>);
+ await user.click(screen.getByRole("button",{name:"读取模型配置"}));await user.click(await screen.findByText(/高级配置/));
+ await user.type(screen.getByLabelText("模型名称"),"-draft");await user.selectOptions(screen.getByLabelText("material / FAST"),"local");
+ for(const name of ["读取模型配置","一键连接本机 LM Studio"]){
+  const trigger=screen.getByRole("button",{name});await user.click(trigger);
+  expect(await screen.findByRole("alertdialog",{name:"放弃未保存的修改？"})).toBeVisible();
+  await user.keyboard("{Escape}");await waitFor(()=>expect(trigger).toHaveFocus());
+  expect(screen.getByLabelText("模型名称")).toHaveValue("configured-draft");
+  expect(screen.getByLabelText("material / FAST")).toHaveValue("local");
+ }
+ expect(inventory).not.toHaveBeenCalled();expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get"]);
+});
+it("only discards an edited material budget after explicit reload confirmation",async()=>{
+ bridge.call.mockResolvedValue({...configuration,bindings:[{purpose:"material",lane:"deep",profile_id:"local"}]});
+ const user=userEvent.setup();render(<ModelConfigurationPanel materialBudgetLane="deep"/>);
+ const output=await screen.findByLabelText("最大输出 token");await user.clear(output);await user.type(output,"1536");
+ await user.click(screen.getByRole("button",{name:"重新读取材料模型配置"}));
+ expect(bridge.call.mock.calls).toHaveLength(1);expect(output).toHaveValue(1536);
+ await user.click(screen.getByRole("button",{name:"放弃并重读"}));await waitFor(()=>expect(output).toHaveValue(512));
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get","model_configuration_get"]);
+});
 it("follows a changed material budget lane and ignores its stale read without creating an unbound profile",async()=>{
  let oldRead!:(value:unknown)=>void;
  const initial={...configuration,profiles:{fast:{...profile,max_tokens:1024}},bindings:[{purpose:"material",lane:"fast",profile_id:"fast"}]};
@@ -109,8 +186,27 @@ it("keeps edited custom profiles, existing bindings and embedding identity while
  expect(saved.profiles.local.model).toBe("custom-edited");expect(saved.profiles.index).toEqual(initial.profiles.index);expect(saved.bindings).toEqual(expect.arrayContaining(initial.bindings));
 });
 
+it("keeps a draft on lost save acknowledgement and links one failure without retrying",async()=>{
+ bridge.call.mockImplementation(async(op:string)=>{if(op==="model_configuration_get")return configuration;throw Error("SYNTHETIC transport");});
+ const user=userEvent.setup();render(<><ModelConfigurationPanel/><DiagnosticCenter/></>);
+ await user.click(screen.getByText("读取模型配置"));
+ await user.click(await screen.findByText(/高级配置/));
+ await user.type(screen.getByLabelText("模型名称"),"-edited");
+ await user.click(screen.getByText("保存配置与用途绑定"));
+ expect(await screen.findByText(/保存结果未知/)).toBeVisible();
+ expect(screen.getByLabelText("模型名称")).toHaveValue("configured-edited");
+ expect(screen.getAllByRole("button",{name:/查看诊断.*模型配置保存错误/})).toHaveLength(1);
+ const trigger=screen.getByRole("button",{name:/查看诊断.*模型配置保存错误/});await user.click(trigger);
+ expect(await screen.findByRole("dialog",{name:"系统与诊断"})).toBeVisible();
+ await user.keyboard("{Escape}");await waitFor(()=>expect(trigger).toHaveFocus());
+ expect(screen.getByLabelText("模型名称")).toHaveValue("configured-edited");
+ expect(screen.getByText(/保存结果未知/)).toBeVisible();
+ expect(screen.queryByText(/保存被拒绝|已保存版本/)).toBeNull();
+ expect(bridge.call.mock.calls.filter(c=>c[0]==="model_configuration_put")).toHaveLength(1);
+});
+
 it("rejects a missing MTP destination without partial draft changes and keeps a CAS-rejected draft",async()=>{
- bridge.call.mockImplementation(async(op:string)=>{if(op==="model_configuration_get")return configuration;throw Error("SYNTHETIC CAS conflict");});
+ bridge.call.mockImplementation(async(op:string)=>{if(op==="model_configuration_get")return configuration;throw Object.assign(new Error("SYNTHETIC CAS conflict"),{status:409});});
  const fetcher=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>({data:[{id:"qwen3.5-4b"},{id:"qwen3.8-27b"}]})}).mockResolvedValue({ok:true,json:async()=>({data:[{id:"qwen3.5-4b"},{id:"aaos-deep-27b-mtp"}]})});vi.stubGlobal("fetch",fetcher);
  const user=userEvent.setup();render(<ModelConfigurationPanel/>);await user.click(screen.getByText("读取模型配置"));await user.click(screen.getByText("补齐 LM Studio FAST/DEEP 配置"));await screen.findByText(/请先加载相应模型/);
  expect(screen.getByLabelText("material / FAST")).toHaveValue("");expect(screen.getByLabelText("模型名称")).toHaveValue("configured");

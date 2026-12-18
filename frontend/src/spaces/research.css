@@ -39,6 +39,40 @@
 .public-research-panel label:has(> input[type="checkbox"]) { display:inline-flex; flex-direction:row; align-items:center; gap:var(--ax-space-2); min-height:40px; cursor:pointer; }
 .public-research-panel input[type="checkbox"] { flex:none; width:1rem; height:1rem; min-height:0; margin:0; }
 .public-research-panel input:not([type="checkbox"]), .public-research-panel select { max-width:100%; box-sizing:border-box; }
+/* The picker lives in the dialog portal, outside the research workspace. */
+.research-citation-picker { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; font-size:var(--ax-text-ui); }
+.research-citation-picker label { display:grid; min-width:0; gap:5px; font-weight:500; }
+.research-citation-picker :is(select,input,textarea) { width:100%; min-width:0; max-width:100%; box-sizing:border-box; font-weight:400; }
+.research-citation-picker textarea { min-height:4.25rem; resize:vertical; }
+.research-citation-picker p { margin:0; font-size:var(--ax-text-ui); }
+.citation-source, .citation-local-search { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
+.citation-source .raw-receipt { align-self:end; margin-block:2px; }
+.citation-selection { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:8px 10px; background:var(--ax-bg-inset); border-radius:var(--ax-radius-md); }
+.citation-selection p { min-width:0; overflow-wrap:anywhere; }
+.citation-selection button { flex:none; }
+.citation-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding-top:14px; border-top:1px solid var(--ax-border); }
+.citation-actions :first-child:nth-last-child(3) { margin-inline-end:auto; }
+.research-citation-picker .citation-primary:not(:disabled) { background:var(--ax-fg); border-color:var(--ax-fg); color:var(--ax-panel); }
+.research-citation-picker .citation-primary:not(:disabled):hover { background:var(--ax-fg-secondary); }
+.public-search-scope, .comparison-note { font-size:var(--ax-text-ui); color:var(--ax-fg-secondary); }
+.public-search-scope p,.comparison-note p { margin:0 0 4px; }
+.public-search-scope summary,.comparison-note summary { cursor:pointer; padding-block:4px; }
+.public-research-panel .public-research-results a[href] { color:var(--ax-fg); text-decoration:underline; text-underline-offset:3px; width:fit-content; max-width:100%; }
+.public-research-panel input[type="checkbox"] { appearance:auto; accent-color:var(--ax-fg); color-scheme:inherit; }
+.public-research-panel .public-research-comparison article { display:grid; grid-template-rows:auto 1fr auto; align-items:start; gap:10px; background:var(--ax-raised); }
+.public-research-comparison h5 { font-size:var(--ax-text-ui); margin:0; line-height:1.5; }
+.public-research-panel :is(.public-research-excerpt, .public-research-lead) {
+  margin:0; max-block-size:clamp(7rem,20vh,11rem); min-width:0; overflow:auto;
+  scrollbar-gutter:stable; overflow-wrap:anywhere; white-space:pre-wrap;
+  font-size:var(--ax-text-ui); line-height:1.65; padding-inline-end:6px;
+}
+.public-research-panel :is(.public-research-excerpt, .public-research-lead, summary, a[href]):focus-visible { outline:2px solid var(--ax-fg); outline-offset:3px; }
+.public-research-comparison label { min-width:0; padding-top:8px; border-top:1px solid var(--ax-border); }
+@media (max-width:520px) {
+  .citation-local-search { grid-template-columns:minmax(0,1fr); }
+  .citation-actions { display:grid; grid-template-columns:1fr auto; }
+  .citation-actions :first-child:nth-last-child(3) { grid-column:1/-1; margin-inline-end:0; }
+}
 .public-research-results { display:grid; gap:var(--ax-space-3); list-style:none; padding:0; }
 .public-research-results article, .public-research-comparison article { padding:var(--ax-space-3); border:1px solid var(--ax-border-strong); border-radius:var(--ax-radius-md); min-width:0; overflow-wrap:anywhere; }
 .public-research-results blockquote, .public-research-comparison p { white-space:pre-wrap; }

@@ -18,7 +18,7 @@ it("freezes unscoped launch-default answers across lost acknowledgments",async()
   });
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();
   await user.type(screen.getByLabelText("实际问题"),"默认模型问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
-  await screen.findByText(/回答未完成或持久化读回未确认/);
+  await screen.findByText(/回答结果待核对/);
   await user.click(screen.getByRole("button",{name:"重试同一回答请求"}));
   expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
   expect(requests).toHaveLength(1);
@@ -34,7 +34,7 @@ it.each([400,403,404,422])("retains frozen answer and blocks unknown retry befor
   });
   const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);const user=userEvent.setup();
   await user.type(screen.getByLabelText("实际问题"),"固定问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
-  await screen.findByText(/回答未完成或持久化读回未确认/);
+  await screen.findByText(/回答结果待核对/);
   ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={changed}/>);
   await user.click(screen.getByRole("button",{name:"重试同一回答请求"}));
   expect(requests).toHaveLength(1);expect(requests[0].context_grant).toEqual(grant);
@@ -45,15 +45,12 @@ function answer(request:J){return {schema:"archeaxis.machine-answer/v1",answer_i
 function task(doc:J,scope="runtime.answer"){return {task_id:doc.answer_id,conditions:JSON.stringify(doc),scope,knowledge_version:String(doc.knowledge_id)+"@v1",model_version:(doc.answer as J).model,outcome:"unmeasured",retest_of:scope==="runtime.retest"?doc.retest_of:null,principal:"machine",recorded_at:"SIMULATED",method_version:null,tool_version:null,failure:null};}
 async function enterQuestion(){const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"固定问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));return user;}
 describe("SIMULATED real scoped Panel lostACK contracts",()=>{
- it("reads configuration only on explicit action and does not claim model connection",async()=>{
-  bridge.call.mockResolvedValue({worker_registered:true,availability:"CONFIGURED_UNVERIFIED"});
+ it("keeps connection checks in system diagnostics and shows the local use boundary",()=>{
   render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);
   expect(bridge.call).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button",{name:"读取模型配置状态"}));
-  expect(await screen.findByText(/模型是否已加载和能否回答仍需实际验证/)).toBeInTheDocument();
-  expect(bridge.call).toHaveBeenCalledTimes(1);
-  expect(bridge.call).toHaveBeenCalledWith("machine_configuration");
-  expect(screen.getByText(/用量和费用.*未知/)).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"读取模型配置状态"})).toBeNull();
+  expect(screen.getByRole("button",{name:"探测本地模型清单"})).toBeEnabled();
+  expect(screen.getByText(/仅向本机服务.*用量和费用未知/)).toBeVisible();
  });
  beforeEach(()=>{bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);});afterEach(()=>vi.unstubAllGlobals());
  it("keeps frozen answer after precise restore refusal, reports current invocation only and never substitutes a new grant",async()=>{
@@ -76,7 +73,7 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
   bridge.call.mockRejectedValue(new ApiError(403,"wrong proof","unauthorized",undefined,undefined,{schema:"archeaxis.context-admission-refusal/v1",reason_code:"RESTORED_GRANT_FENCED",execution_state:"NOT_EXECUTED",execution_scope:"CURRENT_INVOCATION",prior_request_execution:"UNVERIFIED",answer_published:false,
    operation:"answer",knowledge_id:"other",client_request_id:"other",retest_of:null,request_sha256:"a".repeat(64),grant:{document_id:grant.document_id,version:grant.version,content_sha256:grant.content_sha256}}));
   render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);await enterQuestion();
-  await screen.findByText(/授权拒绝身份未确认，状态尚未确认/);
+  await screen.findByText(/授权拒绝身份未确认，请核对历史/);
   expect(screen.queryByLabelText("恢复授权拒绝")).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
   expect(bridge.call).toHaveBeenCalledTimes(1);
  });
@@ -102,16 +99,86 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
    if(op==="machine_answer"){calls.push(structuredClone(p.body as J));saved=answer(p.body as J);if(calls.length===1)throw new ApiError(502,"lost ACK");return saved;}
    if(op==="machine_task_get")return task(saved!);throw new Error("unexpected "+op);
   });
-  const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);const user=await enterQuestion();await screen.findByText(/状态尚未确认。请读取历史核对/);
+  const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);const user=await enterQuestion();await screen.findByText(/回答结果待核对，请读取历史/);
   ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={changed}/>);
   await user.clear(screen.getByLabelText("实际问题"));await user.type(screen.getByLabelText("实际问题"),"后续不同草稿");await user.click(screen.getByRole("button",{name:"重试同一回答请求"}));
   expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();expect(calls).toHaveLength(1);expect((calls[0].context_grant as J).purpose).toBe("固定原用途");
   expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
   expect(screen.getByLabelText("实际问题")).toHaveValue("后续不同草稿");
  });
+ it.each(["same", "different", "missing"])("plain answer context digest readback: %s", async mode => {
+  let result: ReturnType<typeof answer>;
+  bridge.call.mockImplementation(async (op:string, p:J) => {
+   if (op === "machine_answer") { result = answer(p.body as J); return result; }
+   if (op !== "machine_task_get") throw new Error(op);
+   const digest = mode === "same" ? result.request.context_sha256 : mode === "different" ? "c".repeat(64) : undefined;
+   return task({...result, request:{...result.request, context_sha256:digest}});
+  });
+  const onTask = vi.fn();
+  render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} onTask={onTask}/>);
+  await enterQuestion();
+  if (mode === "same") {
+   expect(await screen.findByLabelText("真实机器回答")).toHaveTextContent("SIMULATED实际返回");
+   expect(onTask).toHaveBeenCalledTimes(1);
+  } else {
+   await screen.findByText(/回答结果待核对/);
+   expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
+   expect(screen.getByLabelText("实际问题")).toHaveValue("固定问题");
+   expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
+   expect(onTask).not.toHaveBeenCalled();
+  }
+  expect(bridge.call.mock.calls.map(([op]) => op)).toEqual(["machine_answer", "machine_task_get"]);
+ });
+ it.each(["same", "different", "missing", "malformed"])("plain retest context digest readback: %s", async mode => {
+  const original = {schema:"archeaxis.machine-answer/v1", answer_id:"old", knowledge_id:"k1",
+   question:"旧问题", answer:{answer:"旧回答", model:"fixture-model"}, authority:"candidate"};
+  const evaluation = {...original, correction:{answer_id:"old", failed_task_id:"evaluation_old",
+   correction_candidate_id:"correction1", corrects_knowledge_id:"k1", question:"旧问题", machine_answer:"旧回答",
+   corrected_answer:"修正", error_note:"依据", reviewer:"human"}};
+  const failed = {...task(evaluation), task_id:"evaluation_old", scope:"runtime.evaluation.failed", outcome:"failed"};
+  let result:J;
+  bridge.call.mockImplementation(async (op:string, p:J={}) => {
+   if (op === "machine_tasks_list") return {items:[failed], next_cursor:null};
+   if (op === "knowledge_get") return {knowledge_id:"correction1", body:"修正", version:"review-v2", status:"accepted"};
+   if (op === "machine_task_get") {
+    if (p.task_id === "old") return task(original);
+    if (p.task_id === "evaluation_old") return failed;
+    const saved = structuredClone(result);
+    if (mode === "different") (saved.execution_request as J).context_sha256 = "d".repeat(64);
+    return task(saved, "runtime.retest");
+   }
+   if (op !== "machine_retest") throw new Error(op);
+   const {timeout_s, ...request} = p.body as J;
+   const digest = mode === "missing" ? undefined : mode === "malformed" ? "bad" : "c".repeat(64);
+   result = {schema:"archeaxis.machine-retest/v1", retest_task_id:"retest1", answer_id:"retest1",
+    retest_of:request.retest_of, knowledge_id:request.knowledge_id, question:request.question,
+    answer:{answer:"复测回答", model:"fixture-model"}, authority:"candidate", prior:{conditions:evaluation}, request,
+    execution_request:{schema:"archeaxis.machine-retest-execution/v1", request, timeout_s, context_sha256:digest}};
+   return result;
+  });
+  const onTask = vi.fn();
+  render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={grant} onTask={onTask}/>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
+  await user.click(await savedTaskButton("evaluation_old"));
+  await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));
+  if (mode === "same") {
+   expect(await screen.findByLabelText("独立复测机器回答")).toHaveTextContent("复测回答");
+   expect(onTask).toHaveBeenCalledWith("retest1");
+  } else {
+   await screen.findByText(/复测结果待核对/);
+   expect(JSON.parse(screen.getByLabelText("知识到机器回答").dataset.retestFailure!).phase)
+    .toBe(mode === "different" ? "task_readback" : "receipt_validation");
+   expect(screen.queryByLabelText("独立复测机器回答")).not.toBeInTheDocument();
+   expect(screen.getByLabelText("真实机器回答")).toHaveTextContent("旧回答");
+   expect(screen.getByRole("button",{name:"重试上次复测"})).toBeDisabled();
+   expect(onTask).not.toHaveBeenCalledWith("retest1");
+  }
+  expect(bridge.call.mock.calls.filter(([op]) => op === "machine_retest")).toHaveLength(1);
+ });
  it("withholds publication when Core returns another deterministic request identity",async()=>{
   bridge.call.mockImplementation(async(op:string,p:J={})=>op==="machine_answer"?{...answer(p.body as J),answer_id:"wrong"}:Promise.reject(new Error("must not read false identity")));
-  render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);await enterQuestion();await screen.findByText(/状态尚未确认。请读取历史核对/);
+  render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);await enterQuestion();await screen.findByText(/回答结果待核对，请读取历史/);
   expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();expect(bridge.call).toHaveBeenCalledTimes(1);
  });
  it("does not call inference after current answer permission disappears",async()=>{
@@ -119,7 +186,7 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
   ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped/>);expect(screen.getByRole("button",{name:"执行本地机器回答"})).toBeDisabled();expect(screen.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();expect(bridge.call).not.toHaveBeenCalled();
  });
  it("executed-but-unconfirmed response remains UNKNOWN, never NOT_RUN or automatic retry",async()=>{
-  bridge.call.mockRejectedValue(new ApiError(502,"executed response withheld, confirmation unavailable"));render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);await enterQuestion();await screen.findByText(/状态尚未确认。请读取历史核对/);
+  bridge.call.mockRejectedValue(new ApiError(502,"executed response withheld, confirmation unavailable"));render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);await enterQuestion();await screen.findByText(/回答结果待核对，请读取历史/);
   expect(bridge.call).toHaveBeenCalledTimes(1);expect(screen.queryByText(/NOT_RUN|未执行模型/)).not.toBeInTheDocument();expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
  });
  it("history restoration cannot replace an unfinished question",async()=>{
@@ -147,7 +214,7 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
    throw new Error("unexpected "+op);
   });
   const onTask=vi.fn();const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={grant} onTask={onTask}/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看这次任务"});await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="evaluation_old"] button')!);
-  await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));await screen.findByText(mode==="lostACK"?/复测未完成或持久化读回未确认/:/本地知识库明确拒绝复测请求/);
+  await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));await screen.findByText(mode==="lostACK"?/复测结果待核对/:/本次复测请求被拒绝/);
   expect(JSON.parse(screen.getByLabelText("知识到机器回答").dataset.retestFailure!)).toEqual({phase:"invoke",status:mode==="lostACK"?502:403,code:mode==="lostACK"?"unavailable":"unauthorized"});
   ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={changed} onTask={onTask}/>);await user.click(screen.getByRole("button",{name:"重试上次复测"}));
   expect(screen.getByRole("button",{name:"重试上次复测"})).toBeDisabled();expect(requests).toHaveLength(1);

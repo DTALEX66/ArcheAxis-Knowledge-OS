@@ -1,3 +1,5 @@
+import {storedReview} from "./fixtures/storedReview";
+let last:ReturnType<typeof storedReview>|undefined;
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
@@ -8,10 +10,10 @@ const call=vi.hoisted(()=>vi.fn());
 vi.mock("../api/core",()=>({coreCommand:call}));
 const draft=(key:string):LearningDraft=>({item_key:key,assessment_id:`assessment_${key}`,knowledge_version:"v1",answer:`  raw ${key}\n第二行  `,rating:3,checked_correct:true,answer_revealed:true});
 beforeEach(()=>{
-  call.mockReset();call.mockImplementation(async(op:string,payload:any)=>{
+  last=undefined;call.mockReset();call.mockImplementation(async(op:string,payload:any)=>{
     if(op==="learning_items")return {items:[{item_key:"a"},{item_key:"b"}]};
     if(op==="learning_state")return {item_key:payload.item_key,learner:{assessment:{assessment_id:`assessment_${payload.item_key}`,knowledge_version:"v1",question:`question ${payload.item_key}`,content:`content ${payload.item_key}`}},machine:{status:"not_recorded"}};
-    if(op==="learning_history")return {events:[]};
+    if(op==="learning_history")return last && last.history.item_key===payload.item_key ? last.history : {events:[]};
     throw new Error(`Unexpected ${op}`);
   });
 });
@@ -40,7 +42,7 @@ it("releases every retained same-item controller after another view confirms the
   const f=await views();try{
     fireEvent.click(f.review.getByRole("button",{name:"记录复习结果"}));
     await waitFor(()=>expect(f.parked.getByLabelText("本次答案")).toBeDisabled());
-    await act(async()=>resolve({next_review_days:1}));
+    await act(async()=>resolve((last=storedReview(call.mock.calls.find(([op])=>op==="learning_review")![1].body)).receipt));
     await f.review.findByText(/复习记录已保存/);
     expect(f.server().state.pending_reviews).toBeUndefined();expect(f.server().state.learning_drafts).toBeUndefined();
     await waitFor(()=>expect(f.parked.getByLabelText("本次答案")).toBeEnabled());
@@ -52,7 +54,7 @@ it("releases every retained same-item controller after another view confirms the
 });
 it("keeps unknown ACKs frozen and restores a newer shared raw draft without changing another item's answer",async()=>{
   const original=call.getMockImplementation()!;let attempts=0;
-  call.mockImplementation(async(op,payload)=>{if(op==="learning_review"){if(++attempts===1)throw new Error("unknown ACK");return {next_review_days:1};}return original(op,payload);});
+  call.mockImplementation(async(op,payload)=>{if(op==="learning_review"){if(++attempts===1)throw new Error("unknown ACK");return (last=storedReview(payload.body)).receipt;}return original(op,payload);});
   const f=await views(true);try{
     const other=within(f.view.getByTestId("other"));await waitFor(()=>expect(other.getByLabelText("本次答案")).toHaveValue(draft("b").answer));
     fireEvent.click(f.review.getByRole("button",{name:"记录复习结果"}));await f.review.findByText(/复习提交未确认/);
@@ -74,7 +76,7 @@ it("keeps unknown ACKs frozen and restores a newer shared raw draft without chan
   }finally{f.stop();}
 });
 it("does not release another item's frozen request when the same-item retained views reconcile",async()=>{
-  const original=call.getMockImplementation()!;call.mockImplementation(async(op,payload)=>op==="learning_review"?{next_review_days:1}:original(op,payload));
+  const original=call.getMockImplementation()!;call.mockImplementation(async(op,payload)=>op==="learning_review"?(last=storedReview(payload.body)).receipt:original(op,payload));
   const f=await views(true);try{
     const other=within(f.view.getByTestId("other"));await other.findByLabelText("本次答案");
     const pending={item_key:"b",client_event_id:"frozen_b",origin_restore_epoch:"initial",body:{item_key:"b",client_event_id:"frozen_b",assessment_id:"assessment_b",knowledge_version:"v1",answer:draft("b").answer.trim(),rating:3,correct:true}};
@@ -89,7 +91,7 @@ it("does not release another item's frozen request when the same-item retained v
   }finally{f.stop();}
 });
 it("reconciles two retained views of an explicitly preserved old-origin journal without replacing its request identity",async()=>{
-  const original=call.getMockImplementation()!;call.mockImplementation(async(op,payload)=>op==="learning_review"?{next_review_days:1}:original(op,payload));
+  const original=call.getMockImplementation()!;call.mockImplementation(async(op,payload)=>op==="learning_review"?(last=storedReview(payload.body)).receipt:original(op,payload));
   const f=await views(false,async f=>{
     const server=f.server(),candidate=structuredClone(server.state);candidate.pending_reviews={preserved_a:structuredClone(frozenA)};
     Object.assign(server,{restore_epoch:"c".repeat(32),state:{drafts:{},opened_documents:[],active_document:null,page_id:null,pending_original:null},recovery_candidates:candidate,recovery_requires_confirmation:true});

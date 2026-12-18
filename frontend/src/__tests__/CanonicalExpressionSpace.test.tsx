@@ -65,7 +65,7 @@ it('initial create acknowledgement loss retries identical client key and frozen 
     fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' }));
     await screen.findByRole('alert');
     edit('LATER');
-    fireEvent.click(screen.getByRole('button', { name: '重试冻结保存' }));
+    fireEvent.click(screen.getByRole('button', { name: '重试原保存请求' }));
     await screen.findByText(/随后编辑仍是未保存草稿/);
     expect(requests).toHaveLength(2);
     expect(requests[0]).toEqual(requests[1]);
@@ -98,7 +98,7 @@ it('late successful save updates base version without replacing newly edited boa
 });
 it('409 failure keeps original editor and never claims success', async () => { const original = bridge.call.getMockImplementation()!; bridge.call.mockImplementation((op: string, p: J) => op === 'document_draft' ? Promise.reject(new Error('409 conflict')) : original(op, p)); render(<CanonicalExpressionSpace />); await open('doc_a'); edit('CONFLICT DRAFT'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByRole('alert'); expect(screen.getByLabelText('节点文字 1')).toHaveValue('CONFLICT DRAFT'); expect(screen.queryByText('表达草稿已保存并读回核对。')).toBeNull(); });
 it('history reads saved ID/version and does not replace unsaved current board', async () => { render(<CanonicalExpressionSpace />); await open('doc_a'); edit('CURRENT'); fireEvent.click(screen.getByRole('button', { name: '读取历史（只读）' })); await waitFor(() => expect(screen.getByLabelText('节点文字 1')).toHaveValue('HISTORY')); expect(screen.getByLabelText('节点文字 1')).toHaveAttribute('readonly'); fireEvent.click(screen.getByRole('button', { name: '回到保留草稿' })); expect(screen.getByLabelText('节点文字 1')).toHaveValue('CURRENT'); expect(bridge.call).toHaveBeenCalledWith('document_version', { document_id: 'doc_a', version: 1 }); });
-it('list failure is visible instead of empty success and foreign document remains untouched', async () => { bridge.call.mockRejectedValue(new Error('503')); render(<CanonicalExpressionSpace />); await screen.findByText('文档列表读取失败；未当成空列表。'); expect(requests).toHaveLength(0); });
+it('list failure is visible instead of empty success and foreign document remains untouched', async () => { bridge.call.mockRejectedValue(new Error('503')); render(<CanonicalExpressionSpace />); await screen.findByText('文档列表读取失败，请刷新文档。'); expect(requests).toHaveLength(0); });
 it('preserves foreign document attrs and inert capability metadata on save', async () => { render(<CanonicalExpressionSpace />); await open('doc_a'); edit('CHANGED'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.attrs.retained).toBe('inert'); expect(requests[0].body.editor_json.attrs.archeaxis_expression.capability_metadata).toEqual({ qualification: 'NOT_EXECUTED' }); });
 it('readback key ordering differences do not produce false save failure', async () => {
     const original = bridge.call.getMockImplementation()!;
@@ -117,6 +117,56 @@ it('readback key ordering differences do not produce false save failure', async 
     await screen.findByText('表达草稿已保存并读回核对。');
 });
 it('publishes aggregate dirty and clears on unmount', async () => { const states: boolean[] = []; const listener = (e: Event) => states.push((e as CustomEvent<{owner:string;dirty:boolean}>).detail.dirty); window.addEventListener('archeaxis-draft-dirty', listener); const v = render(<CanonicalExpressionSpace />); edit('DIRTY'); expect(states.at(-1)).toBe(true); v.unmount(); expect(states.at(-1)).toBe(false); window.removeEventListener('archeaxis-draft-dirty', listener); });
+it.each(['version','hash'])('does not silently adopt a changed %s from a stale list', async mismatch => {
+    render(<CanonicalExpressionSpace />);
+    await open('doc_a');
+    docs.set('doc_b', { ...dto('doc_b','REPLACEMENT',mismatch === 'version' ? 2 : 1),
+        content_sha256: (mismatch === 'hash' ? 'c' : 'a').repeat(64) });
+    fireEvent.click(screen.getByRole('button', { name: 'doc_b · v1' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('列表版本或内容已变化');
+    expect(screen.getByLabelText('节点文字 1')).toHaveValue('A');
+    expect(screen.getByRole('button', {name:'查看诊断：表达操作失败'})).toBeEnabled();
+    expect(requests).toHaveLength(0);
+});
+it('retains an edited cached version and identifies it after a refresh returns a newer one', async () => {
+    render(<CanonicalExpressionSpace />);
+    await open('doc_a'); edit('UNSAVED');
+    fireEvent.click(screen.getByRole('button', {name:'doc_b · v1'}));
+    fireEvent.click(screen.getByRole('button', {name:'保留草稿并切换'}));
+    await waitFor(() => expect(screen.getByLabelText('节点文字 1')).toHaveValue('B'));
+    docs.set('doc_a',dto('doc_a','REPLACEMENT',2));
+    fireEvent.click(screen.getByRole('button', {name:'刷新文档'}));
+    fireEvent.click(await screen.findByRole('button', {name:'doc_a · v2'}));
+    expect(await screen.findByRole('alert')).toHaveTextContent('原版本的本地草稿');
+    expect(screen.getByLabelText('节点文字 1')).toHaveValue('UNSAVED');
+    expect(requests).toHaveLength(0);
+});
+it.each([true,false])('ignores a late historical reply after the newer selection succeeds=%s', async success => {
+    docs.set('doc_a',dto('doc_a','A',2));
+    const original=bridge.call.getMockImplementation()!;
+    let complete!: (value:unknown)=>void;
+    bridge.call.mockImplementation(async(op:string,p:J)=>{
+        if(op !== 'document_version')return original(op,p);
+        if(p.version===1)return new Promise(resolve=>{complete=resolve;});
+        return { ...dto('doc_a','SECOND',2),content_sha256:(success?'a':'b').repeat(64) };
+    });
+    render(<CanonicalExpressionSpace/>);await open('doc_a');edit('KEEP');
+    const read=screen.getByRole('button',{name:'读取历史（只读）'});
+    fireEvent.click(read);
+    fireEvent.change(screen.getByLabelText('历史版本'),{target:{value:'2'}});
+    fireEvent.click(read);
+    if(success)await screen.findByText(/正在查看第 2 版历史/);
+    else expect(await screen.findByRole('alert')).toHaveTextContent('历史读取失败');
+    await act(async()=>complete(dto('doc_a','LATE',1)));
+    expect(screen.getByLabelText('节点文字 1')).toHaveValue(success?'SECOND':'KEEP');
+    if(success){
+        expect(screen.getByRole('button',{name:'保存表达草稿'})).toBeDisabled();
+        expect(screen.getByLabelText('知识版本')).toBeDisabled();
+        fireEvent.click(screen.getByRole('button',{name:'回到保留草稿'}));
+        expect(screen.getByLabelText('节点文字 1')).toHaveValue('KEEP');
+    }else expect(screen.getByRole('button',{name:'查看诊断：表达操作失败'})).toBeEnabled();
+    expect(requests).toHaveLength(0);
+});
 it('late document selection never overwrites edits made while get was pending', async () => {
     const original = bridge.call.getMockImplementation()!;
     let done: (v: any) => void = () => { };
@@ -190,7 +240,7 @@ it.each(['snapshot', 'digest', 'scope'])('refuses a Canvas preview with a mismat
     } finally { vi.unstubAllGlobals(); }
 });
 it('standalone historical course remains a valid reference without formal knowledge adoption', async () => { const original = bridge.call.getMockImplementation()!; bridge.call.mockImplementation((op: string, p: J) => op === 'course_list' ? Promise.resolve({ items: [{ manifest_id: 'old_course', title: 'Historical', stale: true }] }) : op === 'course_get' ? Promise.resolve({ stale: true, manifest: { manifest_id: 'old_course' }, bindings: [] }) : op === 'teaching_list' ? Promise.resolve({ items: [], next_cursor: null }) : original(op, p)); render(<CanonicalExpressionSpace />); fireEvent.click(screen.getByRole('button', { name: '读取实际课程与方案' })); await screen.findByText(/Historical/); fireEvent.change(screen.getByLabelText('课程'), { target: { value: 'old_course' } }); await screen.findByText(/上下文真实身份已核对/); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.attrs.archeaxis_expression.context).toMatchObject({ course_id: 'old_course' }); expect(bridge.call).not.toHaveBeenCalledWith('knowledge_get', expect.anything()); });
-it('pending geometry participates in Shell dirty and blocks stale save/history/object switch until completed', async () => { const states: boolean[] = []; const listener = (e: Event) => states.push((e as CustomEvent<{owner:string;dirty:boolean}>).detail.dirty); window.addEventListener('archeaxis-draft-dirty', listener); render(<CanonicalExpressionSpace />); await open('doc_a'); edit('BOARD'); fireEvent.focus(screen.getByLabelText('节点文字 1')); const x = screen.getByLabelText('X 坐标'); fireEvent.change(x, { target: { value: '-' } }); await waitFor(() => expect(states.at(-1)).toBe(true)); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText(/未发送旧画布/); fireEvent.click(screen.getByRole('button', { name: '读取历史（只读）' })); await screen.findByText(/历史读取未改变当前输入/); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); await screen.findByText(/当前输入保留/); expect(x).toHaveValue('-'); expect(requests).toHaveLength(0); expect(screen.getByLabelText('节点文字 1')).toHaveValue('BOARD'); fireEvent.change(x, { target: { value: '-10' } }); fireEvent.blur(x); await waitFor(() => expect(screen.queryByText('位置／连线输入尚未提交；先完成或取消位置／连线编辑。')).toBeNull()); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.attrs.archeaxis_expression.nodes[0].x).toBe(-10); window.removeEventListener('archeaxis-draft-dirty', listener); });
+it('pending geometry participates in Shell dirty and blocks stale save/history/object switch until completed', async () => { const states: boolean[] = []; const listener = (e: Event) => states.push((e as CustomEvent<{owner:string;dirty:boolean}>).detail.dirty); window.addEventListener('archeaxis-draft-dirty', listener); render(<CanonicalExpressionSpace />); await open('doc_a'); edit('BOARD'); fireEvent.focus(screen.getByLabelText('节点文字 1')); const x = screen.getByLabelText('X 坐标'); fireEvent.change(x, { target: { value: '-' } }); await waitFor(() => expect(states.at(-1)).toBe(true)); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText(/未发送旧画布/); fireEvent.click(screen.getByRole('button', { name: '读取历史（只读）' })); await screen.findByText(/历史读取未改变当前输入/); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); await screen.findByText(/当前输入保留/); expect(x).toHaveValue('-'); expect(requests).toHaveLength(0); expect(screen.getByLabelText('节点文字 1')).toHaveValue('BOARD'); fireEvent.change(x, { target: { value: '-10' } }); fireEvent.blur(x); await waitFor(() => expect(screen.queryByText('位置或连线未提交，请完成或取消编辑。')).toBeNull()); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.attrs.archeaxis_expression.nodes[0].x).toBe(-10); window.removeEventListener('archeaxis-draft-dirty', listener); });
 it('unknown expression fields are shown as readonly original JSON and never stripped or overwritten', async () => { docs.get('doc_b')!.editor_json.attrs.archeaxis_expression.unknown_payload = { keep: 'complete' }; const before = structuredClone(docs.get('doc_b')); render(<CanonicalExpressionSpace />); await open('doc_a'); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); await screen.findByText(/原始文档仅只读查看/); expect(screen.getByText(/"unknown_payload"/)).toHaveTextContent('complete'); expect(screen.getByLabelText('节点文字 1')).toHaveValue('A'); expect(docs.get('doc_b')).toEqual(before); expect(requests).toHaveLength(0); });
 it('unknown draft acknowledgement stays failure until explicit exact readback reconciliation then preserves later edit', async () => {
     const original = bridge.call.getMockImplementation()!;
@@ -219,9 +269,9 @@ it('unknown draft acknowledgement stays failure until explicit exact readback re
     expect(docs.get('doc_a')!.version).toBe(3);
 });
 it('three inert capability notes preserve nested metadata and reject excess UTF8 without changing qualification', async () => { docs.get('doc_a')!.editor_json.attrs.archeaxis_expression.capability_metadata = { qualification: 'NOT_EXECUTED', nested: { scene: ['original', 3] } }; const capability = vi.fn(); render(<CanonicalExpressionSpace onOpenCapability={capability}/>); await open('doc_a'); fireEvent.change(screen.getByLabelText('动画产物说明'), { target: { value: '动画分步说明' } }); fireEvent.change(screen.getByLabelText('仿真参数说明'), { target: { value: '质量=1；时间步0.1；未执行' } }); fireEvent.change(screen.getByLabelText('空间 XR 场景说明'), { target: { value: '房间—记忆位置；未执行' } }); fireEvent.change(screen.getByLabelText('动画产物说明'), { target: { value: '字'.repeat(1366) } }); await screen.findByText(/超出 4096 UTF-8 字节/); expect(screen.getByLabelText('动画产物说明')).toHaveValue('动画分步说明'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.attrs.archeaxis_expression.capability_metadata).toEqual({ qualification: 'NOT_EXECUTED', nested: { scene: ['original', 3] }, animation_note: '动画分步说明', simulation_note: '质量=1；时间步0.1；未执行', spatial_note: '房间—记忆位置；未执行' }); fireEvent.click(screen.getByRole('button', { name: '查看动画产物说明能力状态' })); expect(capability).toHaveBeenCalledWith('CAP-0070'); fireEvent.click(screen.getByRole('button', { name: '查看空间 XR 场景说明能力状态' })); expect(capability).toHaveBeenCalledWith('CAP-0080'); });
-it('pending relation text blocks saving old edges until explicit cancellation then allows save', async () => { render(<CanonicalExpressionSpace />); await open('doc_a'); edit('BOARD'); fireEvent.change(screen.getByLabelText('新连线文字'), { target: { value: 'UNCOMMITTED EDGE' } }); await screen.findByText('位置／连线输入尚未提交；先完成或取消位置／连线编辑。'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText(/未发送旧画布/); expect(requests).toHaveLength(0); fireEvent.click(screen.getByRole('button', { name: '取消未提交连线' })); await waitFor(() => expect(screen.getByLabelText('新连线文字')).toHaveValue('')); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.attrs.archeaxis_expression.edges).toEqual([]); });
+it('pending relation text blocks saving old edges until explicit cancellation then allows save', async () => { render(<CanonicalExpressionSpace />); await open('doc_a'); edit('BOARD'); fireEvent.change(screen.getByLabelText('新连线文字'), { target: { value: 'UNCOMMITTED EDGE' } }); await screen.findByText('位置或连线未提交，请完成或取消编辑。'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText(/未发送旧画布/); expect(requests).toHaveLength(0); fireEvent.click(screen.getByRole('button', { name: '取消未提交连线' })); await waitFor(() => expect(screen.getByLabelText('新连线文字')).toHaveValue('')); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.attrs.archeaxis_expression.edges).toEqual([]); });
 it('new expression uses empty body matching normalized Core create shape and exact readback succeeds', async () => { render(<CanonicalExpressionSpace />); edit('CAPTION'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.content).toEqual([]); expect(docs.get(requests[0].body.create_request_id)!.editor_json).toEqual(requests[0].body.editor_json); expect(normalizeEditor({ type: 'doc', content: [{ type: 'paragraph' }] }).content[0].attrs.block_id).toBe('assigned_block_0'); });
 it('explicit new expression after an existing object also has no placeholder body block', async () => { render(<CanonicalExpressionSpace />); await open('doc_a'); fireEvent.click(screen.getByRole('button', { name: '新表达草稿' })); edit('NEW CAPTION'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.content).toEqual([]); expect(requests[0].body.editor_json.attrs.archeaxis_expression.nodes[0].text).toBe('NEW CAPTION'); });
 it('existing normalized body retains stable block IDs and unknown body fields under full-envelope comparison', async () => { render(<CanonicalExpressionSpace />); await open('doc_a'); edit('CHANGED EXPRESSION'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.content).toEqual([{ type: 'paragraph', attrs: { block_id: 'block_doc_a', preserved_body_field: 'original' } }]); expect(docs.get('doc_a')!.editor_json.content).toEqual(requests[0].body.editor_json.content); });
 it('expression-only match never hides loss of an unknown ordinary body field in readback', async () => { const original = bridge.call.getMockImplementation()!; bridge.call.mockImplementation(async (op: string, p: J) => { const d = await original(op, p); if (op === 'document_get' && d.version === 2)
-    delete d.editor_json.content[0].attrs.preserved_body_field; return d; }); render(<CanonicalExpressionSpace />); await open('doc_a'); edit('BOARD MATCHES'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByRole('alert'); expect(screen.queryByText('表达草稿已保存并读回核对。')).toBeNull(); expect(screen.getByLabelText('节点文字 1')).toHaveValue('BOARD MATCHES'); expect(screen.getByRole('button', { name: '重试冻结保存' })).toBeEnabled(); });
+    delete d.editor_json.content[0].attrs.preserved_body_field; return d; }); render(<CanonicalExpressionSpace />); await open('doc_a'); edit('BOARD MATCHES'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByRole('alert'); expect(screen.queryByText('表达草稿已保存并读回核对。')).toBeNull(); expect(screen.getByLabelText('节点文字 1')).toHaveValue('BOARD MATCHES'); expect(screen.getByRole('button', { name: '重试原保存请求' })).toBeEnabled(); });

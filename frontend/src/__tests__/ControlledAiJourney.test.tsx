@@ -29,17 +29,67 @@ function setup(){bridge.call.mockImplementation(async(op:string,p:J={})=>{
  if(op==="sources_list")return {sources:[]};
  if(op==="machine_correction"){writes.push({op,body:structuredClone(p.body)});return {answer_id:p.body.answer_id,failed_task_id:"evaluation_"+p.body.answer_id,correction_candidate_id:candidateId,status:"candidate",authority:"candidate",corrects_knowledge_id:p.body.knowledge_id,question:p.body.question,machine_answer:p.body.machine_answer,corrected_answer:p.body.corrected_answer,error_note:p.body.error_note,reviewer:p.body.reviewer};}
  if(op==="knowledge_review"){writes.push({op,body:structuredClone(p.body),id:p.id});correctionStatus=p.body.action;return {knowledge_id:p.id,version:p.id+"-review-v1"};}
- if(op==="machine_retest"){writes.push({op,body:structuredClone(p.body)});const b=p.body,answer={schema:"archeaxis.machine-retest/v1",answer_id:"retest-exact",retest_task_id:"retest-exact",retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,answer:{answer:"SIMULATED 复测回答",model:"SIMULATED-model"},authority:"candidate",request:{retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,max_tokens:b.max_tokens,context_grant:b.context_grant}};Object.assign(answer,{execution_request:{schema:"archeaxis.machine-retest-execution/v1",timeout_s:b.timeout_s,request:answer.request}});tasks.set("retest-exact",task(answer,"runtime.retest"));return answer;}
+ if(op==="machine_retest"){writes.push({op,body:structuredClone(p.body)});const b=p.body,answer={schema:"archeaxis.machine-retest/v1",answer_id:"retest-exact",retest_task_id:"retest-exact",retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,answer:{answer:"SIMULATED 复测回答",model:"SIMULATED-model"},authority:"candidate",request:{retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,max_tokens:b.max_tokens,context_grant:b.context_grant}};Object.assign(answer,{execution_request:{schema:"archeaxis.machine-retest-execution/v1",timeout_s:b.timeout_s,context_sha256:hash,request:answer.request}});tasks.set("retest-exact",task(answer,"runtime.retest"));return answer;}
  throw new Error(`unconfigured ${op}`);
 });}
 function Journey(){const[page,setPage]=useState("13");return <SpaceView spaceId={findUiPage(page)!.space} uiPageId={page} onOpenPage={setPage} initialLearningItemKey="assessment-exact" onInspect={()=>{}} onNavigate={()=>{throw new Error("legacy navigation forbidden");}}/>;}
 beforeEach(()=>{vi.stubGlobal("crypto",webcrypto);docs.clear();tasks.clear();writes.length=0;correctionStatus="candidate";bridge.call.mockReset();setup();});
 async function grant(operation:"answer"|"retest",purpose:string){
- fireEvent.click(await screen.findByRole("button",{name:"读取指定知识并建立上下文候选"}));await screen.findByText(/仅建立上下文候选/);
+ fireEvent.click(await screen.findByRole("button",{name:"读取指定知识并建立上下文候选"}));await screen.findByText(/已选知识，请填写用途和授权依据/);
  fireEvent.change(screen.getByLabelText("用途"),{target:{value:purpose}});fireEvent.change(screen.getByLabelText("授权依据"),{target:{value:"SYNTHETIC explicit human authorization"}});fireEvent.click(screen.getByLabelText(operation==="answer"?"允许本地回答":"允许本地复测"));
  expect(writes.filter(w=>w.op==="document_create")).toHaveLength(operation==="answer"?0:1);
- fireEvent.click(screen.getByRole("button",{name:"明确授权并保存"}));await screen.findByText("授权版本已保存并读回，使用时再次校验用途、知识与时效。");fireEvent.click(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"}));
+ fireEvent.click(screen.getByRole("button",{name:"明确授权并保存"}));await screen.findByText("已保存并核对授权。");fireEvent.click(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"}));
 }
+it.each(["confirmed","unknown","offline","changed"])("SIMULATED retained grant blocks stale answer after %s without discarding a question",async mode=>{
+ const read=bridge.call.getMockImplementation()!;
+ let failGet=false;
+ bridge.call.mockImplementation(async(op:string,p:J={})=>{
+  if(op==="document_draft"){
+   const old=docs.get(p.document_id)!;
+   expect(p.body.expected_version).toBe(old.version);
+   const updated={...old,version:old.version+1,content_sha256:"b".repeat(64),editor_json:structuredClone(p.body.editor_json)};
+   docs.set(old.document_id,updated);failGet=mode==="unknown";return structuredClone(updated);
+  }
+  if(op==="document_get"&&failGet)throw new Error("SIMULATED unavailable");
+  return read(op,p);
+ });
+ render(<Journey/>);await grant("answer","授权返回检查");
+ await screen.findByLabelText("原知识当前正文");
+ fireEvent.change(screen.getByLabelText("实际问题"),{target:{value:"保留的问题"}});
+ fireEvent.click(screen.getByRole("button",{name:"项目记忆与上下文"}));
+ await waitFor(()=>expect(screen.getByRole("button",{name:"撤回上下文授权"})).toBeEnabled());
+ if(mode==="offline")failGet=true;
+ else if(mode==="changed"){
+  const old=[...docs.values()][0];docs.set(old.document_id,{...old,version:2,content_sha256:"b".repeat(64)});
+ }else{
+  fireEvent.click(screen.getByRole("button",{name:"撤回上下文授权"}));
+  await screen.findByText(mode==="unknown"?"状态：撤回结果待核对":"已撤回并核对授权。");
+ }
+ fireEvent.click(screen.getByRole("button",{name:"纠正、评测与复测"}));
+ const panel=screen.getByRole("region",{name:"原知识授权快照"});
+ await waitFor(()=>expect(panel).toHaveTextContent(mode==="confirmed"?"已撤回（当前 v2）":mode==="changed"?"授权版本或内容已变化":"授权待核对"));
+ expect(panel).not.toHaveTextContent(/已授权|本机允许/);
+ expect(screen.getByLabelText("实际问题")).toHaveValue("保留的问题");
+ const run=screen.getByRole("button",{name:"执行本地机器回答"});
+ expect(run).toBeDisabled();fireEvent.click(run);
+ expect(screen.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();
+ expect(bridge.call.mock.calls.some(([op])=>op==="machine_answer"||op==="machine_retest")).toBe(false);
+});
+it("SIMULATED an external revoke blocks the old editor on return, even during readback",async()=>{
+ render(<Journey/>);await grant("answer","跨视图编辑");
+ await screen.findByLabelText("原知识当前正文");
+ const old=[...docs.values()][0],newer=structuredClone(old);
+ newer.editor_json.attrs.archeaxis_context_grant.state="revoked";
+ let finish!:(doc:J)=>void;
+ const read=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation(async(op:string,p:J={})=>op==="document_get"?new Promise(done=>{finish=done;}):read(op,p));
+ fireEvent.click(screen.getByRole("button",{name:"项目记忆与上下文"}));
+ const use=screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"});
+ expect(use).toBeDisabled();
+ await act(async()=>{finish({...newer,version:2,content_sha256:"b".repeat(64)});});
+ expect(screen.getByText("状态：已撤回（当前 v2）")).toBeVisible();
+ expect(use).toBeDisabled();expect(screen.getByRole("button",{name:"撤回上下文授权"})).toBeDisabled();
+});
 it("SIMULATED actual mounted 13→14 correction/review→13 independent grant→14 retest→22 exact readback retains one source journey",async()=>{
  render(<Journey/>);await grant("answer","原知识回答用途");
  expect(await screen.findByLabelText("原知识当前正文")).toHaveTextContent("同一原件的已接受正文");
@@ -55,10 +105,10 @@ it("SIMULATED actual mounted 13→14 correction/review→13 independent grant→
  expect(knowledge(candidateId)).toMatchObject({source_id:null,anchor_id:null});const correction=writes.find(w=>w.op==="machine_correction")!.body;expect(correction.knowledge_id).toBe(originalId);expect(correction.answer_id).toBe("answer_req_"+createHash("sha256").update(answer.client_request_id).digest("hex"));expect(correction.question).toBe(answer.question);expect(correction.machine_answer).toBe("SIMULATED 错误回答");
  expect(answer.knowledge_id).toBe(originalId);expect(retest.knowledge_id).toBe(candidateId);expect(retest.question).toBe(answer.question);expect(retest.retest_of).toBe("evaluation_"+"answer_req_"+createHash("sha256").update(answer.client_request_id).digest("hex"));expect(retest.context_grant.document_id).not.toBe(answer.context_grant.document_id);
  fireEvent.click(screen.getByRole("button",{name:"查看本次运行详细记录"}));expect(await screen.findByLabelText("历史机器回答")).toHaveTextContent("SIMULATED 复测回答");expect(bridge.call).toHaveBeenCalledWith("machine_task_get",{task_id:"retest-exact"});
- fireEvent.click(screen.getByRole("button",{name:"返回同一纠正与复测旅程"}));expect(screen.getByLabelText("独立复测机器回答")).toHaveTextContent("SIMULATED 复测回答");expect(writes.filter(w=>w.op==="machine_answer")).toHaveLength(1);expect(writes.filter(w=>w.op==="machine_retest")).toHaveLength(1);
+ fireEvent.click(screen.getByRole("button",{name:"返回纠正与复测"}));expect(screen.getByLabelText("独立复测机器回答")).toHaveTextContent("SIMULATED 复测回答");expect(writes.filter(w=>w.op==="machine_answer")).toHaveLength(1);expect(writes.filter(w=>w.op==="machine_retest")).toHaveLength(1);
 });
 it("SIMULATED binding learning knowledge only reads a candidate and never grants permissions or invokes a model",async()=>{
- render(<Journey/>);fireEvent.click(screen.getByRole("button",{name:"读取指定知识并建立上下文候选"}));await screen.findByText(/仅建立上下文候选/);expect(screen.getByTitle(originalId).closest("p")).toHaveTextContent(`固定知识：${originalId}`);expect(screen.getByRole("button",{name:"明确授权并保存"})).toBeDisabled();expect(writes).toEqual([]);
+ render(<Journey/>);fireEvent.click(screen.getByRole("button",{name:"读取指定知识并建立上下文候选"}));await screen.findByText(/已选知识，请填写用途和授权依据/);expect(screen.getByTitle(originalId).closest("p")).toHaveTextContent(`固定知识：${originalId}`);expect(screen.getByRole("button",{name:"明确授权并保存"})).toBeDisabled();expect(writes).toEqual([]);
 });
 it("SIMULATED wrong current learning knowledge cannot prepare or authorize a context",async()=>{
  const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:J={})=>op==="knowledge_get"?{...knowledge(p.id),knowledge_id:"other"}:previous(op,p));
@@ -74,5 +124,5 @@ it("SIMULATED late knowledge preparation does not replace edits made while its r
  // The existing form fences editing while busy; no candidate or grant has yet been written.
  expect(screen.getByLabelText("用途")).toBeDisabled();fireEvent.change(screen.getByLabelText("用途"),{target:{value:"读取期间新增用途"}});expect(writes).toEqual([]);
  await act(async()=>finish({item_key:"assessment-exact",assessment_id:"assessment-id-exact",knowledge_id:originalId,knowledge_version:originalId,question:"原学习问题",content:"同一原件的已接受正文",source_id:"source-exact",anchor_id:"anchor-exact"}));
- await screen.findByText("读取期间的编辑已保留；指定知识未覆盖当前草稿。");expect(screen.getByLabelText("用途")).toHaveValue("读取期间新增用途");expect(writes).toEqual([]);
+ await screen.findByText("已保留草稿，未切换知识。");expect(screen.getByLabelText("用途")).toHaveValue("读取期间新增用途");expect(writes).toEqual([]);
 });

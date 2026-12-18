@@ -11,8 +11,18 @@ it.each([["09","表达预览"],["10","交付快照"],["11","我的讲解"],["12"
   expect(within(stage).getByRole("article",{name:"当前产物预览"})).toHaveTextContent("当前实际正文");
   expect(within(stage).queryByRole("progressbar")).toBeNull();
 });
+it.each([["08","写清谁遇到了什么困难。"],["10","标明与方案的差异和待解决的问题。"],["11","作答和复习请到学习区。"]])("shows a single actionable hint for %s",(pageId,hint)=>{
+  render(<TeachingStageWorkspace pageId={pageId} parent={null} purpose="" content="" disabled={false} onOutline={vi.fn()}/>);
+  expect(screen.getByText(hint)).toBeVisible();
+  expect(screen.getByRole("button",{name:/^插入.*提纲$/})).toBeEnabled();
+});
 it("offers an explicit brief outline only for an empty draft and never overwrites existing text",()=>{
  const onOutline=vi.fn(); const {rerender}=render(<TeachingStageWorkspace pageId="08" parent={null} purpose="" content="" disabled={false} onOutline={onOutline}/>);
+ const guide=screen.getByLabelText("需求问题");
+ expect(guide).not.toHaveAttribute("open");
+ fireEvent.click(screen.getByText("查看说明"));
+ expect(screen.getByText("具体卡在哪一步？")).toBeVisible();
+ expect(onOutline).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole("button",{name:"插入需求简报提纲"}));
  expect(onOutline).toHaveBeenCalledWith(expect.stringContaining("希望达到的结果"));
  rerender(<TeachingStageWorkspace pageId="08" parent={null} purpose="" content="我写的内容" disabled={false} onOutline={onOutline}/>);

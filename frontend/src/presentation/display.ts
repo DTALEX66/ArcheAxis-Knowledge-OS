@@ -8,6 +8,19 @@ export function displayTitle(value: string | null | undefined, fallback = "未�
   return value?.trim() || fallback;
 }
 
+// A short ID is not unique. Equal titles also get a visible list position for keyboard and pointer users.
+export function contextRowLabels(rows: readonly { title: string; document_id: string }[]): string[] {
+  const names = rows.map(row => displayTitle(row.title, "未命名上下文"));
+  const seen = new Set<string>(), repeated = new Set<string>();
+  for (const name of names) {
+    if (seen.has(name)) repeated.add(name);
+    seen.add(name);
+  }
+  return names.map((name, index) => repeated.has(name)
+    ? `${name} · 第 ${index + 1} 项 · ${compactIdentity(rows[index].document_id)}`
+    : name);
+}
+
 /** ISO instants use the device's locale/timezone; date-only values stay calendar dates. */
 export function localDateTime(value: string | null | undefined): string {
   if (!value?.trim()) return "时间未记录";

@@ -15,6 +15,13 @@ describe("local PDF reading", () => {
     pdf.page.mockResolvedValue({ getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }), render: pdf.render });
     pdf.load.mockReturnValue({ promise: Promise.resolve({ numPages: 3, getPage: pdf.page }), destroy: pdf.destroy });
   });
+  it("refuses a missing page instead of rendering the nearest page",async()=>{
+    const save=vi.fn();
+    render(<PdfReader bytes={new Uint8Array([37])} page={4} onPageChange={vi.fn()} onSavePage={save}/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("指定页码不在本版");
+    expect(pdf.page).not.toHaveBeenCalled();
+    expect(screen.getByRole("button",{name:"保存阅读位置"})).toBeDisabled();
+  });
   it("renders only the requested page, supports zoom and evidence jump with focus", async () => {
     const view = render(<PdfReader bytes={new Uint8Array([37, 80, 68, 70])} page={1} onPageChange={vi.fn()} />);
     await waitFor(() => expect(pdf.page).toHaveBeenCalledWith(1));

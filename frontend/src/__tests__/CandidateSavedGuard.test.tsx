@@ -20,6 +20,7 @@ function mockCore(mismatch=false){let accepted=false;bridge.call.mockImplementat
  const state={job_id:"job-exact",input_ref:source.source_id,kind:"text",state:"succeeded",attempt:1,request_id:"request-exact"};
  switch(op){
  case "sources_list":return {sources:[source]};case "documents_list":return {documents:[doc]};
+ case "source_get":if(p.source_id!==source.source_id)throw Error("wrong original");return source;
  case "source_original":return {source_id:source.source_id,name:source.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")};
  case "document_get":return doc;case "anchors_list":return {anchors:[anchor]};case "capabilities_list":return {};
  case "jobs_get":case "job_execution_status":return state;
@@ -61,7 +62,7 @@ it.each(["lost ack","wrong provenance","wrong body"])("SIMULATED mounted candida
  const listener=(e:Event)=>{const detail=(e as CustomEvent).detail;if(detail?.owner?.startsWith("job-content-"))dirty(detail.dirty);};window.addEventListener("archeaxis-draft-dirty",listener);
  try{render(<Journey/>);fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));fireEvent.click(await screen.findByRole("button",{name:"整理此来源为知识候选"}));
  const quote=await screen.findByRole("textbox",{name:"选择实际引文"});(quote as HTMLTextAreaElement).setSelectionRange(0,4);fireEvent.select(quote);fireEvent.change(screen.getByRole("textbox",{name:"知识候选正文"}),{target:{value:"人工整理"}});fireEvent.click(screen.getByRole("button",{name:"创建知识候选"}));
- await screen.findByText("知识候选创建未确认，请保留正文与选区重试。");expect(screen.getByRole("textbox",{name:"知识候选正文"})).toHaveValue("人工整理");expect(dirty.mock.calls.at(-1)).toEqual([true]);expect(screen.queryByRole("button",{name:"前往知识库审核"})).toBeNull();
+ await screen.findByText(mode==="wrong body"?/候选读回未确认/:/知识候选创建未确认/);expect(screen.getByRole("textbox",{name:"知识候选正文"})).toHaveValue("人工整理");expect(dirty.mock.calls.at(-1)).toEqual([true]);expect(screen.queryByRole("button",{name:"前往知识库审核"})).toBeNull();
  }finally{window.removeEventListener("archeaxis-draft-dirty",listener);}
 });
 it("SIMULATED mounted delayed candidate body readback preserves later input and dirty owner",async()=>{

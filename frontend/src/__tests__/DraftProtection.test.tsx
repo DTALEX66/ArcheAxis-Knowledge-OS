@@ -1,3 +1,4 @@
+import { stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../app/App";
@@ -62,7 +63,7 @@ it("SIMULATED real expression views: B save and close never release A's App clos
     expect(within(a.container).getByLabelText("节点文字 1")).toHaveValue("UNSAVED A");
     confirm.mockClear();
     fireEvent.click(within(screen.getByRole("navigation", { name: "工作区入口" })).getByRole("button", { name: "资料与知识" }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();
     expect(window.location.hash).toBe("#page=01");
     a.unmount();
     await waitFor(() => expect(closeBlocked()).toBe(false));

@@ -1,3 +1,4 @@
+import { savePlace, readPlace } from "../presentation/readingPlace";
 import {getLearningItemButton} from "../test/learningQueue";
 import { CommandPalette } from "../components/CommandPalette";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,83 @@ const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 afterEach(()=>{cleanup();bridge.call.mockReset();});
 describe("UI-first real object entry",()=>{
+  it("returns focus to the citation trigger on Escape and closes when focus leaves",async()=>{
+    const sha="a".repeat(64);
+    bridge.call.mockImplementation(async(op:string)=>({
+      documents_list:{documents:[]},learning_items:{items:[]},
+      sources_list:{sources:[{source_id:"s",sha256:sha,source_revision:sha,original_name:"focus.txt"}]},
+    }[op]));
+    const read=vi.fn(()=>true);
+    render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onReadSource={read}/>);
+    const trigger=await screen.findByRole("button",{name:"查找已保存引文"});
+    const header=within(screen.getByRole("group",{name:"工作台概览"}));
+    expect(header.queryByRole("button",{name:"查找文档"})).toBeNull();
+    const find=within(screen.getByLabelText("最近资料")).getByRole("button",{name:"查找文档"});
+    fireEvent.click(find);
+    const search=screen.getByRole("searchbox");
+    expect(search).toHaveFocus();
+    fireEvent.keyDown(search,{key:"Escape"});
+    expect(find).toHaveFocus();
+    const list=within(screen.getByLabelText("手动引文回链"));
+    trigger.focus();
+    fireEvent.click(trigger);
+    const row=await list.findByRole("button",{name:"focus.txt"});
+    row.focus();
+    fireEvent.keyDown(row,{key:"Escape"});
+    expect(trigger).toHaveAttribute("aria-expanded","false");
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    const again=await list.findByRole("button",{name:"focus.txt"});
+    fireEvent.blur(again,{relatedTarget:screen.getByRole("button",{name:"打开资料库"})});
+    expect(trigger).toHaveAttribute("aria-expanded","false");
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("only routes a confirmed empty library to first import",async()=>{
+    const navigate=vi.fn();
+    bridge.call.mockImplementation(async(op:string)=>({
+      documents_list:{documents:[]},learning_items:{items:[]},sources_list:{sources:[]},
+    }[op]));
+    render(<CanonicalWorkspaceSpace onNavigate={navigate} onReadSource={()=>true}/>);
+    const next=within(await screen.findByLabelText("接续阅读"));
+    fireEvent.click(await next.findByRole("button",{name:"导入第一份资料"}));
+    expect(navigate).toHaveBeenCalledWith("intake");
+    expect(next.queryByRole("button",{name:"打开资料库"})).toBeNull();
+  });
+  it("retains a revision and paragraph independently of original-file membership",async()=>{
+    const scope={workspace_id:"test-pin",restore_epoch:"epoch"};
+    const pin={kind:"document" as const,document_id:"B",version:1,block_id:"block2",paragraph:2,content_sha256:"c".repeat(64)};
+    bridge.call.mockResolvedValue({...pin,title:"B 观测记录",blocks:[
+      {kind:"paragraph",block_id:"block1",text_projection:"第一段"},
+      {kind:"paragraph",block_id:pin.block_id,text_projection:"第二段"},
+    ]});
+    savePlace(scope,pin);
+    expect((await readPlace(scope)).document).toEqual(pin);
+    expect((await readPlace({...scope,restore_epoch:"other"})).document).toBeUndefined();
+    expect(bridge.call).toHaveBeenCalledTimes(1);
+    expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:pin.document_id,version:pin.version});
+    localStorage.removeItem("aaos.reading-place.v1."+JSON.stringify(["test-pin","epoch"]));
+  });
+  it("resumes only an explicitly chosen saved location on the matching original",async()=>{
+    const sha="a".repeat(64);
+    const source={source_id:"source2",sha256:sha,source_revision:sha,original_name:"orbit.srt"};
+    const position=JSON.stringify({type:"time",start_ms:2500,end_ms:4500,cue_index:1,job_id:"job",attempt:1,checksum:sha,result_sha256:sha});
+    const anchor={...source,anchor_id:"second",position,location_status:"located"};
+    bridge.call.mockImplementation(async(op:string)=>({
+      documents_list:{documents:[]},learning_items:{items:[]},sources_list:{sources:[{...source,source_id:"first"},source]},
+      anchors_list:{anchors:[{...anchor,anchor_id:"old",source_revision:"b".repeat(64)},anchor]},
+    }[op]));
+    const read=vi.fn(()=>true);
+    render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onReadSource={read}/>);
+    fireEvent.click(await screen.findByRole("button",{name:"查找已保存引文"}));
+    fireEvent.click((await within(screen.getByLabelText("手动引文回链")).findAllByRole("button",{name:"orbit.srt"}))[1]);
+    expect(screen.queryByRole("heading",{name:"从第一份资料开始"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"继续阅读"})).toBeNull();
+    expect(screen.getByRole("button",{name:"打开资料库"})).toBeVisible();
+    await screen.findByText(/此引文的位置无法核对/);
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:"定位 · 字幕 2 · 00:00:02.500 – 00:00:04.500"}));
+    expect(read).toHaveBeenCalledWith({source_id:source.source_id,source_revision:sha,sha256:sha,resume:{anchor_id:"second",position}});
+  });
   it("SIMULATED: keeps the workbench heading, description and actions visible while loading and after an empty read", async()=>{
     let finishDocuments: (value: unknown) => void = () => { throw new Error("documents read did not start"); };
     bridge.call.mockImplementation((operation:string)=>{
@@ -20,23 +98,23 @@ describe("UI-first real object entry",()=>{
     render(<CanonicalWorkspaceSpace onNavigate={navigate}/>);
     const overview=within(screen.getByRole("group",{name:"工作台概览"}));
     const expectActions=(importLabel:string)=>{
-      for(const name of [importLabel,"新建笔记与阅读","查找文档","打开学习空间"]){
+      for(const name of [importLabel,"新建笔记与阅读","查找文档"]){
         expect(overview.getByRole("button",{name})).toBeVisible();
         expect(overview.getByRole("button",{name})).toBeEnabled();
       }
     };
     expect(screen.getByRole("status")).toHaveTextContent("正在读取本地工作区");
-    expect(overview.getByRole("heading",{name:"今日工作台"})).toBeVisible();
-    expect(overview.getByText("继续阅读已保存文档，处理已到期的复习。")).toBeVisible();
+    expect(overview.getByRole("heading",{name:"工作台"})).toBeVisible();
+    expect(screen.queryByRole("button",{name:"继续阅读"})).toBeNull();
     expectActions("导入资料");
     fireEvent.click(overview.getByRole("button",{name:"导入资料"}));
     expect(navigate).toHaveBeenLastCalledWith("intake");
 
     finishDocuments({documents:[]});
-    expect(await overview.findByRole("heading",{name:"从第一份资料开始"})).toBeVisible();
-    expect(overview.getByText("导入资料，或先记下一个想法。")).toBeVisible();
-    expectActions("导入第一份资料");
-    fireEvent.click(overview.getByRole("button",{name:"导入第一份资料"}));
+    expect(await overview.findByRole("heading",{name:"工作台"})).toBeVisible();
+    await waitFor(()=>expect(screen.queryByText("正在读取本地工作区…")).toBeNull());
+    expectActions("导入资料");
+    fireEvent.click(overview.getByRole("button",{name:"导入资料"}));
     expect(navigate.mock.calls).toEqual([["intake"],["intake"]]);
   });
   it("SIMULATED: Stitch workbench preserves real object callbacks and uses the shared companion without a home conversation request", async()=>{
@@ -47,7 +125,7 @@ describe("UI-first real object entry",()=>{
     expect(getLearningItemButton("due_item")).toHaveTextContent("学习项目");
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(screen.getByRole("button",{name:"导入资料"}));expect(navigate).toHaveBeenLastCalledWith("intake");
-    fireEvent.click(screen.getByRole("button",{name:"打开学习空间"}));expect(navigate).toHaveBeenLastCalledWith("learning");
+    fireEvent.click(screen.getByRole("button",{name:/查看全部学习条目/}));expect(navigate).toHaveBeenLastCalledWith("learning");
     fireEvent.click(screen.getByRole("button",{name:"查找文档"}));
     expect(screen.getByRole("searchbox")).toHaveFocus();
     const search = screen.getByRole("button",{name:"查找文档"});
@@ -59,6 +137,9 @@ describe("UI-first real object entry",()=>{
     expect(screen.queryByRole("searchbox")).toBeNull();
     fireEvent.click(search);
     expect(screen.getByRole("searchbox")).toHaveValue("继续查找");
+    fireEvent.keyDown(screen.getByRole("searchbox"),{key:"Escape"});
+    expect(search).toHaveFocus();
+    expect(search).toHaveAttribute("aria-expanded","false");
     expect(screen.queryByText("与小栖继续会话",{selector:"summary"})).toBeNull();
     expect(bridge.call.mock.calls.some(([operation])=>operation==="conversation_history")).toBe(false);
     expect(bridge.call.mock.calls.map(([operation])=>operation)).toEqual(["documents_list","learning_items"]);
@@ -71,7 +152,7 @@ describe("UI-first real object entry",()=>{
       throw new Error(operation);
     });
     const open=vi.fn();render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onOpenDocument={open}/>);
-    if(failed)await screen.findByRole("alert");else await screen.findByRole("heading",{name:"从第一份资料开始"});
+    if(failed)await screen.findByRole("alert");else await screen.findByRole("heading",{name:"工作台"});
     fireEvent.click(screen.getByRole("button",{name:"查找文档"}));
     fireEvent.change(screen.getByRole("searchbox"),{target:{value:"随后保存"}});
     fireEvent.click(screen.getByRole("button",{name:"搜索文档"}));
@@ -83,9 +164,9 @@ describe("UI-first real object entry",()=>{
     let finish:(value:unknown)=>void=()=>{};
     bridge.call.mockImplementation((operation:string)=>operation==="documents_list"?new Promise(resolve=>{finish=resolve;}):Promise.resolve({items:[]}));
     const navigate=vi.fn();render(<CanonicalWorkspaceSpace onNavigate={navigate}/>);
-    expect(screen.queryByRole("heading",{name:"从第一份资料开始"})).toBeNull();
-    finish({documents:[]});await screen.findByRole("heading",{name:"从第一份资料开始"});
-    fireEvent.click(screen.getByRole("button",{name:/导入第一份资料/}));
+    expect(screen.getByRole("status")).toHaveTextContent("正在读取");
+    finish({documents:[]});await waitFor(()=>expect(screen.queryByText("正在读取本地工作区…")).toBeNull());
+    fireEvent.click(screen.getByRole("button",{name:/导入资料/}));
     fireEvent.click(screen.getByRole("button",{name:/新建笔记与阅读/}));
     expect(navigate.mock.calls).toEqual([["intake"],["library"]]);
     expect(screen.queryByText(/到期复习/)).toBeNull();
@@ -101,12 +182,12 @@ describe("UI-first real object entry",()=>{
   it("SIMULATED: a refused Core read remains unavailable and retries instead of displaying an empty workspace",async()=>{
     bridge.call.mockRejectedValue(new Error("offline"));
     render(<CanonicalWorkspaceSpace onNavigate={vi.fn()}/>);
-    await screen.findByRole("alert");
+    expect(await screen.findAllByRole("alert")).toHaveLength(2);
     expect(screen.queryByText("还没有已保存文档，可从新建笔记开始。")).toBeNull();
     bridge.call.mockResolvedValue({documents:[],items:[]});
     fireEvent.click(screen.getByRole("button",{name:"重新读取工作区"}));
     await waitFor(()=>expect(screen.queryByRole("alert")).toBeNull());
-    await screen.findByRole("heading",{name:"从第一份资料开始"});
+    await screen.findByRole("heading",{name:"工作台"});
   });
   it("finds a new semantic page through global commands without treating its backing space as the page",async()=>{
     const onPage=vi.fn(); const onNavigate=vi.fn();

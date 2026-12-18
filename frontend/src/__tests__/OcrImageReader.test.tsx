@@ -35,7 +35,7 @@ it.each([undefined,429])("SYNTHETIC: raw location failures remain explicit detai
  const alert=await screen.findByRole("alert");expect(alert).not.toHaveTextContent(error.message);if(status){expect(alert).toHaveTextContent("繁忙");expect(alert).toHaveTextContent("结果尚未确认");}
  expect(container.querySelector("svg")).toBeNull();expect(screen.queryByLabelText("定位识别原文")).toBeNull();expect(screen.getByRole("img")).toHaveAttribute("src",`data:image/png;base64,${original.content_base64}`);
  expect(bridge.call).toHaveBeenCalledTimes(1);expect(bridge.call).toHaveBeenCalledWith("anchor_resolve",{source_id:anchor.source_id,anchor_id:anchor.anchor_id});
- fireEvent.click(screen.getByRole("button",{name:"状态与诊断：识别位置错误详细信息"}));expect(diagnostics.result.current[0].payload).toMatchObject({message:error.message,...(status?{status}:{})});expect(bridge.call).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole("button",{name:"查看诊断：识别位置错误详细信息"}));expect(diagnostics.result.current[0].payload).toMatchObject({message:"ANCHOR_READ_FAILED [本地路径]",...(status?{status}:{})});expect(bridge.call).toHaveBeenCalledTimes(1);
 });
 
 it("SYNTHETIC: displays the pinned Unicode quote and original-image region without running OCR or substituting the latest job",async()=>{

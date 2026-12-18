@@ -49,14 +49,14 @@ it("distinguishes fixed materials through matching business labels and preserves
   expect(screen.getByRole("region",{name:"待确认请求"})).toHaveTextContent("《同名材料》，已保存文档第 7 版，仅所选片段");
   await user.click(screen.getByRole("button",{name:/冻结材料身份与选区/}));
   expect(screen.getByRole("dialog").querySelector("pre")?.textContent).toBe(JSON.stringify({material:first,selection:request.selection},null,2));
-  await user.click(screen.getByRole("button",{name:"关闭运行诊断"}));
+  await user.click(screen.getByRole("button",{name:"关闭系统与诊断"}));
   const other={kind:"document" as const,document_id:"document-other",version:7,content_sha256:"e".repeat(64),block_id:"block-other"};
   view.rerender(<><FrozenRequestSummary request={{...request,material:other}} materialPresentation={{identity:other,title:"同名材料"}}/><DiagnosticCenter/></>);
   expect(screen.getByRole("region",{name:"待确认请求"})).toHaveTextContent("已保存文档第 7 版，指定内容块");
   expect(screen.getByRole("region",{name:"待确认请求"})).not.toHaveTextContent(/document-other|block-other/);
   await user.click(screen.getByRole("button",{name:/冻结材料身份与选区/}));
   expect(screen.getByRole("dialog").querySelector("pre")?.textContent).toBe(JSON.stringify({material:other,selection:request.selection},null,2));
-  await user.click(screen.getByRole("button",{name:"关闭运行诊断"}));
+  await user.click(screen.getByRole("button",{name:"关闭系统与诊断"}));
   const nextVersion={...other,version:8};
   view.rerender(<><FrozenRequestSummary request={{...request,material:nextVersion}} materialPresentation={{identity:nextVersion,title:"同名材料"}}/><DiagnosticCenter/></>);
   expect(screen.getByRole("region",{name:"待确认请求"})).toHaveTextContent("已保存文档第 8 版，指定内容块");

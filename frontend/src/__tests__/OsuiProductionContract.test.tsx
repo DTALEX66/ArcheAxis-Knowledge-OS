@@ -114,7 +114,7 @@ describe("OSUI v3 production contract", () => {
     render(<App />);
 
     const rail = screen.getByRole("navigation", { name: "工作区入口" });
-    for (const name of ["工作台", "资料与知识", "研究与比较", "学习与表达", "AI 助手"]) {
+    for (const name of ["工作台", "资料与知识", "研究与比较", "学习与表达", "AI 复用"]) {
       expect(within(rail).getByRole("button", { name })).toBeVisible();
     }
     const workbench = within(rail).getByRole("button", { name: "工作台" });
@@ -132,7 +132,7 @@ describe("OSUI v3 production contract", () => {
     const rail = within(screen.getByRole("navigation", { name: "工作区入口" }));
     const workbench = rail.getByRole("button", { name: "工作台" });
     const sources = rail.getByRole("button", { name: "资料与知识" });
-    const agent = rail.getByRole("button", { name: "AI 助手" });
+    const agent = rail.getByRole("button", { name: "AI 复用" });
     await user.click(workbench);
 
     await user.keyboard("{ArrowDown}");

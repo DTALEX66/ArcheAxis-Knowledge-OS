@@ -67,6 +67,9 @@ it.each([true, false])("real Driver survives the history-to-reader remount and a
   fireEvent.click(screen.getByRole("button", { name: "看保存位置" }));
   await waitFor(() => expect(document.querySelector(".driver-popover-title")).toHaveTextContent("3 / 3"));
   expect(document.querySelector(".driver-active-element")).toBe(screen.getByRole("button", { name: selected ? "保存草稿" : "新建原创笔记" }));
+  const hint = document.querySelector(".driver-popover-description");
+  expect(hint).toHaveTextContent(selected ? "保存草稿" : "新建原创笔记");
+  expect(hint).toHaveTextContent("结束提示不会代为");
   fireEvent.click(screen.getByRole("button", { name: "结束操作提示" }));
   await waitFor(() => expect(document.querySelector(".driver-popover")).toBeNull());
   expect(mocks.unavailable).not.toHaveBeenCalled();

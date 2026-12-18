@@ -451,6 +451,7 @@ fn request(receipt: &Value, text: &str) -> Write {
         state: State {
             pending_machine: BTreeMap::new(),
             pending_openmaic: None,
+            openmaic_prompt_draft: None,
             drafts: BTreeMap::from([(
                 "doc_a".into(),
                 Draft {
@@ -529,6 +530,358 @@ fn openmaic_recovery_survives_reopen_without_changing_the_legacy_storage_shape()
     let later = ui_state::write(&mut conn, ordinary).unwrap();
     assert_eq!(later["state"]["pending_openmaic"], pending);
     assert_ne!(later["state"]["drafts"], reopened["state"]["drafts"]);
+}
+
+fn prompt(draft: Value) -> ui_state::OpenMaicPromptDraft {
+    serde_json::from_value(draft).unwrap()
+}
+
+fn prompt_key(receipt: &Value) -> String {
+    format!(
+        "ui_openmaic_prompt_v1_{}",
+        receipt["workspace_id"].as_str().unwrap()
+    )
+}
+
+#[test]
+fn openmaic_prompt_preserves_raw_text_and_omission_is_not_deletion() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("prompt.sqlite");
+    let mut conn = fixture(&path);
+    let initial = ui_state::read(&mut conn).unwrap();
+    let ordinary = ui_state::write(&mut conn, request(&initial, "ordinary")).unwrap();
+    assert!(ordinary.get("openmaic_prompt_unavailable").is_none());
+    assert_eq!(
+        conn.query_row(
+            "SELECT count(*) FROM workspace_meta WHERE key=?1",
+            [prompt_key(&ordinary)],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        0
+    );
+    let draft = json!({"original":"  第一行\r\n\t<脚本>🪐  ","candidate":null,"mode":"lesson","material":null});
+    let mut write = request(&ordinary, "ordinary");
+    write.state.openmaic_prompt_draft = Some(prompt(draft.clone()));
+    let stale = write.clone();
+    let saved = ui_state::write(&mut conn, write).unwrap();
+    assert_eq!(saved["state"]["openmaic_prompt_draft"], draft);
+    assert!(matches!(
+        ui_state::write(&mut conn, stale),
+        Err(Error::Conflict)
+    ));
+    let legacy: String = conn
+        .query_row(
+            "SELECT value FROM workspace_meta WHERE key='ui_working_state_v1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(!legacy.contains("openmaic_prompt") && !legacy.contains("第一行"));
+    drop(conn);
+    let mut conn = fixture(&path);
+    assert_eq!(ui_state::read(&mut conn).unwrap(), saved);
+    let updated = ui_state::write(&mut conn, request(&saved, "other page")).unwrap();
+    assert_eq!(updated["state"]["openmaic_prompt_draft"], draft);
+    assert_eq!(
+        updated["state"]["drafts"]["doc_a"]["editor_json"],
+        body("other page")
+    );
+    assert_eq!(
+        conn.query_row("SELECT count(*) FROM document_versions", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn openmaic_prompt_bounds_and_inert_shape_are_checked_before_persistence() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = fixture(&dir.path().join("db.sqlite"));
+    let initial = ui_state::read(&mut conn).unwrap();
+    let base = json!({"original":"","candidate":"候选","mode":"interactive","material":null});
+    for field in ["original", "candidate", "mode", "material"] {
+        let mut omitted = base.clone();
+        omitted.as_object_mut().unwrap().remove(field);
+        assert!(serde_json::from_value::<ui_state::OpenMaicPromptDraft>(omitted).is_err());
+    }
+    for (field, value) in [
+        ("source_text", json!("body")),
+        ("applied", json!(true)),
+        ("url", json!("external")),
+        ("mode", json!("other")),
+    ] {
+        let mut invalid = base.clone();
+        invalid[field] = value;
+        assert!(serde_json::from_value::<ui_state::OpenMaicPromptDraft>(invalid).is_err());
+    }
+    let mut explicit_null = initial["state"].clone();
+    explicit_null["openmaic_prompt_draft"] = Value::Null;
+    assert!(serde_json::from_value::<State>(explicit_null).is_err());
+    for (field, value) in [
+        ("candidate", Value::Null),
+        ("candidate", json!(" \t\u{3000}")),
+        ("original", json!("🪐".repeat(8001))),
+        ("candidate", json!("文".repeat(16001))),
+    ] {
+        let mut invalid = base.clone();
+        invalid[field] = value;
+        let mut w = request(&initial, "other");
+        w.state.openmaic_prompt_draft = Some(prompt(invalid));
+        assert!(matches!(
+            ui_state::write(&mut conn, w),
+            Err(Error::Invalid(_))
+        ));
+        assert_eq!(ui_state::read(&mut conn).unwrap(), initial);
+    }
+    let mut w = request(&initial, "ordinary");
+    let max = json!({"original":"🪐".repeat(8000),"candidate":"\u{0001}".repeat(16000),"mode":"interactive","material":null});
+    w.state.openmaic_prompt_draft = Some(prompt(max.clone()));
+    let saved = ui_state::write(&mut conn, w).unwrap();
+    assert_eq!(
+        ui_state::read(&mut conn).unwrap()["state"]["openmaic_prompt_draft"],
+        max
+    );
+    let mut change = request(&saved, "ordinary");
+    change.state.openmaic_prompt_draft = Some(prompt(base.clone()));
+    assert_eq!(
+        ui_state::write(&mut conn, change).unwrap()["state"]["openmaic_prompt_draft"],
+        base
+    );
+}
+
+#[test]
+fn openmaic_prompt_checks_exact_historical_material_and_keeps_the_old_pin() {
+    use archeaxis_domain::document;
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn =
+        archeaxis_store_sqlite::init_workspace(dir.path().join("db.sqlite").to_str().unwrap())
+            .unwrap();
+    let doc = document::create_optional(&mut conn, None, None, "same title", body("v1")).unwrap();
+    let id = doc["document_id"].as_str().unwrap();
+    let latest = document::save(&mut conn, id, 1, body("v2")).unwrap();
+    let initial = ui_state::read(&mut conn).unwrap();
+    let draft = json!({"original":"keep","candidate":"edit","mode":"lesson",
+        "material":{"document_id":id,"version":1,"content_sha256":doc["content_sha256"]}});
+    let mut w = request(&initial, "unused");
+    w.state = State::default();
+    w.state.openmaic_prompt_draft = Some(prompt(draft.clone()));
+    let saved = ui_state::write(&mut conn, w).unwrap();
+    assert_eq!(saved["state"]["openmaic_prompt_draft"], draft);
+    for (field, value) in [
+        ("version", json!(2)),
+        ("document_id", json!("missing")),
+        ("content_sha256", latest["content_sha256"].clone()),
+    ] {
+        let mut invalid = draft.clone();
+        invalid["material"][field] = value;
+        let mut change = request(&saved, "unused");
+        change.state = State::default();
+        change.state.openmaic_prompt_draft = Some(prompt(invalid));
+        assert!(matches!(
+            ui_state::write(&mut conn, change),
+            Err(Error::Invalid(_))
+        ));
+        assert_eq!(ui_state::read(&mut conn).unwrap(), saved);
+    }
+    assert_eq!(document::read(&conn, id, None).unwrap(), latest);
+}
+
+#[test]
+fn openmaic_prompt_recovery_requires_an_explicit_choice_and_keeps_pending_separate() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = fixture(&dir.path().join("db.sqlite"));
+    let initial = ui_state::read(&mut conn).unwrap();
+    let draft = json!({"original":"unchanged","candidate":null,"material":null,"mode":"lesson"});
+    let mut w = request(&initial, "ordinary");
+    w.state.openmaic_prompt_draft = Some(prompt(draft.clone()));
+    ui_state::write(&mut conn, w).unwrap();
+    for (epoch, action) in [
+        ("a", RecoveryAction::Preserve),
+        ("b", RecoveryAction::Discard),
+    ] {
+        conn.execute("INSERT OR REPLACE INTO workspace_meta(key,value) VALUES('authorization_restore_fence',?1)",
+            [json!({"schema":"archeaxis.authorization-restore-fence/v1","epoch":epoch.repeat(32),"blocked_grant_ids":[]}).to_string()]).unwrap();
+        let preview = ui_state::read(&mut conn).unwrap();
+        assert_eq!(preview["recovery_requires_confirmation"], true);
+        assert!(preview["state"].get("openmaic_prompt_draft").is_none());
+        assert_eq!(
+            preview["recovery_candidates"]["openmaic_prompt_draft"],
+            draft
+        );
+        assert!(matches!(
+            ui_state::write(&mut conn, request(&preview, "early")),
+            Err(Error::Conflict)
+        ));
+        let action = Recover {
+            workspace_id: preview["workspace_id"].as_str().unwrap().into(),
+            restore_epoch: preview["restore_epoch"].as_str().unwrap().into(),
+            state_revision: preview["state_revision"].as_i64().unwrap(),
+            action,
+        };
+        let result = ui_state::recover(&mut conn, action).unwrap();
+        assert_eq!(result, ui_state::read(&mut conn).unwrap());
+        assert!(result["state"].get("pending_openmaic").is_none());
+        if epoch == "a" {
+            assert_eq!(result["state"]["openmaic_prompt_draft"], draft);
+        } else {
+            assert!(result["state"].get("openmaic_prompt_draft").is_none());
+            assert_eq!(
+                conn.query_row(
+                    "SELECT count(*) FROM workspace_meta WHERE key=?1",
+                    [prompt_key(&initial)],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+                0
+            );
+        }
+    }
+}
+
+#[test]
+fn openmaic_prompt_and_unconfirmed_request_survive_document_ack_and_confirmed_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("coexist.sqlite");
+    let mut conn = fixture(&path);
+    let initial = ui_state::read(&mut conn).unwrap();
+    let draft =
+        json!({"original":"  只保存原文\r\n","candidate":"候选","mode":"lesson","material":null});
+    let pending = json!({
+        "request_id": "pending_first",
+        "material": {"document_id":"doc_a","version":1,"content_sha256":"a".repeat(64)},
+        "target": {"kind":"lesson_outline","goal_sha256":"b".repeat(64)},
+        "origin_restore_epoch":"initial",
+        "observed_failure":null
+    });
+    let mut first = request(&initial, "committed");
+    first.state.openmaic_prompt_draft = Some(prompt(draft.clone()));
+    first.state.pending_openmaic = Some(serde_json::from_value(pending.clone()).unwrap());
+    let saved = ui_state::write(&mut conn, first).unwrap();
+    conn.execute(
+        "INSERT INTO document_versions VALUES('doc_a',2,?1)",
+        [body("committed").to_string()],
+    )
+    .unwrap();
+    let clear = ClearSaved {
+        workspace_id: saved["workspace_id"].as_str().unwrap().into(),
+        restore_epoch: "initial".into(),
+        state_revision: saved["state_revision"].as_i64().unwrap(),
+        document_id: "doc_a".into(),
+        base_version: 1,
+        content_sha256: saved["draft_digests"]["doc_a"].as_str().unwrap().into(),
+        saved_version: 2,
+    };
+    let cleared = ui_state::clear_saved(&mut conn, clear).unwrap();
+    assert_eq!(cleared["state"]["drafts"], json!({}));
+    assert_eq!(cleared["state"]["openmaic_prompt_draft"], draft);
+    assert_eq!(cleared["state"]["pending_openmaic"], pending);
+    conn.execute(
+        "INSERT INTO workspace_meta VALUES('authorization_restore_fence',?1)",
+        [json!({"schema":"archeaxis.authorization-restore-fence/v1",
+            "epoch":"a".repeat(32),"blocked_grant_ids":[]})
+        .to_string()],
+    )
+    .unwrap();
+    let preview = ui_state::read(&mut conn).unwrap();
+    assert_eq!(preview["recovery_candidates"], cleared["state"]);
+    assert!(preview["state"].get("openmaic_prompt_draft").is_none());
+    let choice = |action| Recover {
+        workspace_id: preview["workspace_id"].as_str().unwrap().into(),
+        restore_epoch: preview["restore_epoch"].as_str().unwrap().into(),
+        state_revision: preview["state_revision"].as_i64().unwrap(),
+        action,
+    };
+    assert!(matches!(
+        ui_state::recover(&mut conn, choice(RecoveryAction::Discard)),
+        Err(Error::Invalid(_))
+    ));
+    assert_eq!(ui_state::read(&mut conn).unwrap(), preview);
+    let kept = ui_state::recover(&mut conn, choice(RecoveryAction::Preserve)).unwrap();
+    assert_eq!(kept["state"], cleared["state"]);
+    assert_eq!(kept["restore_epoch"], "a".repeat(32));
+    assert_eq!(
+        kept["state"]["pending_openmaic"]["origin_restore_epoch"],
+        "initial"
+    );
+    assert!(matches!(
+        ui_state::write(&mut conn, request(&cleared, "stale")),
+        Err(Error::Conflict)
+    ));
+    drop(conn);
+    let mut conn = fixture(&path);
+    assert_eq!(ui_state::read(&mut conn).unwrap(), kept);
+}
+
+#[test]
+fn openmaic_prompt_and_main_state_rollback_together_when_publish_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("atomic.sqlite");
+    let mut conn = fixture(&path);
+    let initial = ui_state::read(&mut conn).unwrap();
+    let mut first = request(&initial, "old main");
+    first.state.openmaic_prompt_draft = Some(prompt(json!({
+        "original":"old","candidate":null,"mode":"lesson","material":null
+    })));
+    let saved = ui_state::write(&mut conn, first).unwrap();
+    // Only this synthetic connection fails after the side record has been written.
+    conn.execute_batch(
+        "CREATE TEMP TRIGGER fail_main BEFORE UPDATE ON workspace_meta
+         WHEN NEW.key='ui_working_state_v1'
+         BEGIN SELECT RAISE(ABORT, 'synthetic main update failure'); END;",
+    )
+    .unwrap();
+    let mut change = request(&saved, "new main");
+    change.state.openmaic_prompt_draft = Some(prompt(json!({
+        "original":"new","candidate":null,"mode":"interactive","material":null
+    })));
+    assert!(matches!(
+        ui_state::write(&mut conn, change),
+        Err(Error::Store(_))
+    ));
+    drop(conn);
+    let mut conn = fixture(&path);
+    assert_eq!(ui_state::read(&mut conn).unwrap(), saved);
+}
+
+#[test]
+fn openmaic_prompt_damaged_or_foreign_slot_cannot_break_or_replace_ordinary_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = fixture(&dir.path().join("db.sqlite"));
+    let initial = ui_state::read(&mut conn).unwrap();
+    let draft = json!({"original":"keep","candidate":null,"material":null,"mode":"lesson"});
+    let slot = json!({"workspace_id":initial["workspace_id"],"restore_epoch":"f".repeat(32),"draft":draft});
+    for raw in ["{".into(), "x".repeat(150_000), slot.to_string()] {
+        conn.execute(
+            "INSERT OR REPLACE INTO workspace_meta(key,value) VALUES(?1,?2)",
+            rusqlite::params![prompt_key(&initial), raw],
+        )
+        .unwrap();
+        let preview = ui_state::read(&mut conn).unwrap();
+        assert_eq!(preview["openmaic_prompt_unavailable"], true);
+        assert!(preview["state"].get("openmaic_prompt_draft").is_none());
+        let saved = ui_state::write(&mut conn, request(&preview, "still works")).unwrap();
+        assert_eq!(
+            saved["state"]["drafts"]["doc_a"]["editor_json"],
+            body("still works")
+        );
+        let mut replace = request(&saved, "blocked");
+        replace.state.openmaic_prompt_draft = Some(prompt(draft.clone()));
+        assert!(matches!(
+            ui_state::write(&mut conn, replace),
+            Err(Error::Invalid(_))
+        ));
+        assert_eq!(
+            conn.query_row(
+                "SELECT value FROM workspace_meta WHERE key=?1",
+                [prompt_key(&initial)],
+                |r| r.get::<_, String>(0)
+            )
+            .unwrap(),
+            raw
+        );
+    }
 }
 
 #[test]

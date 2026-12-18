@@ -455,9 +455,14 @@ describe("folder ingest", () => {
     expect(within(row).getByRole("button",{name:"查看处理进度"})).toBeEnabled();
     expect(within(row).getByRole("button",{name:"重新处理失败文件"})).toBeEnabled();
     const diagnostics=render(<DiagnosticConsole/>);
-    fireEvent.click(within(row).getByRole("button",{name:"查看语音组件诊断：语音转写模型缺失诊断"}));
+    fireEvent.click(within(row).getByRole("button",{name:"查看诊断：语音转写模型缺失诊断"}));
     await waitFor(()=>expect(diagnostics.container.querySelector("pre")).not.toBeNull());
-    expect(JSON.parse(diagnostics.container.querySelector("pre")!.textContent!).error).toBe(raw);
+    const report=JSON.parse(diagnostics.container.querySelector("pre")!.textContent!);
+    expect(report.error).not.toMatch(/registered\/asr|app\/runtime|model-dir/);
+    const original=JSON.parse(raw);
+    expect(JSON.parse(report.error)).toEqual({
+      ...original,error:{...original.error,message:"ASR model directory not found: [本地路径]"},
+    });
     expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);
     expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_import")).toHaveLength(1);
   });
@@ -471,7 +476,7 @@ describe("folder ingest", () => {
     // Worker retryable:false is not a substitute for Core's continuation grant.
     expect(within(row).getByRole("button",{name:"重新处理失败文件"})).toBeEnabled();
     const diagnostics=render(<DiagnosticConsole/>);
-    fireEvent.click(within(row).getByRole("button",{name:"状态与诊断：此文件导入与转换详细信息"}));
+    fireEvent.click(within(row).getByRole("button",{name:"查看诊断：此文件导入与转换详细信息"}));
     await waitFor(()=>expect(diagnostics.container.querySelector("pre")).not.toBeNull());
     expect(JSON.parse(diagnostics.container.querySelector("pre")!.textContent!).status.error).toBe(raw);
     expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);
@@ -530,14 +535,14 @@ describe("folder ingest", () => {
     bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{const value=await fixture(op,p);return op==="job_execute"?{...(value as object),job_id:"wrong_job"}:value;});
     upload([picked("册/a.md")]);fireEvent.click(await screen.findByRole("button",{name:"开始处理本批文件"}));await screen.findByRole("button",{name:"重试上次处理"});expect(screen.queryByText("已成功",{exact:true})).not.toBeInTheDocument();
     expect(screen.queryByText(/执行回执身份不匹配/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button",{name:"状态与诊断：此文件导入与转换详细信息"}));
+    fireEvent.click(screen.getByRole("button",{name:"查看诊断：此文件导入与转换详细信息"}));
     expect(screen.getByRole("region",{name:"诊断控制台"})).toHaveTextContent("执行回执身份不匹配");
   });
   it("wrong request/source/budget readback cannot settle a frozen write",async()=>{
     render(<DiagnosticConsole/>);
     bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{const value=await fixture(op,p);return op==="job_execution_status"&&requests.size?{...(value as object),input_ref:"wrong_source"}:value;});
     upload([picked("册/a.md")]);fireEvent.click(await screen.findByRole("button",{name:"开始处理本批文件"}));await screen.findByRole("button",{name:"重试上次处理"});expect(screen.queryByText(/状态回执身份不匹配/)).not.toBeInTheDocument();expect(screen.queryByText("已成功",{exact:true})).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button",{name:"状态与诊断：此文件导入与转换详细信息"}));
+    fireEvent.click(screen.getByRole("button",{name:"查看诊断：此文件导入与转换详细信息"}));
     expect(screen.getByRole("region",{name:"诊断控制台"})).toHaveTextContent("状态回执身份不匹配");
   });
   it("a rejected job or missing current eligibility never exposes a fresh execute",async()=>{

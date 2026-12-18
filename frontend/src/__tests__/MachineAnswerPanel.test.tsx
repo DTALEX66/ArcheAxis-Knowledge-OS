@@ -9,7 +9,7 @@ import { resetDiagnostics,useDiagnostics } from "../presentation/diagnostics";
 import { renderHook } from "@testing-library/react";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:(op:string,...args:unknown[])=>op==="model_configuration_get"?Promise.resolve({schema:"archeaxis.model-configuration/v1",revision:0,workspace_id:"a".repeat(32),restore_epoch:"initial",profiles:{},bindings:[]}):bridge.call(op,...args)}));
 const answer={schema:"archeaxis.machine-answer/v1",answer_id:"answer1",knowledge_id:"k1",question:"实际问题",answer:{answer:"实际机器回答",model:"local-model"},authority:"candidate"};
-const retestReceipt={schema:"archeaxis.machine-retest/v1",retest_task_id:"retest1",answer_id:"retest1",retest_of:"evaluation_answer1",knowledge_id:"correction1",question:"实际问题",answer:{answer:"纠正后复测回答",model:"local-model"},authority:"candidate",prior:{},request:{retest_of:"evaluation_answer1",knowledge_id:"correction1",question:"实际问题",max_tokens:2048},execution_request:{schema:"archeaxis.machine-retest-execution/v1",timeout_s:120,request:{retest_of:"evaluation_answer1",knowledge_id:"correction1",question:"实际问题",max_tokens:2048}},note:"human compares"};
+const retestReceipt={schema:"archeaxis.machine-retest/v1",retest_task_id:"retest1",answer_id:"retest1",retest_of:"evaluation_answer1",knowledge_id:"correction1",question:"实际问题",answer:{answer:"纠正后复测回答",model:"local-model"},authority:"candidate",prior:{},request:{retest_of:"evaluation_answer1",knowledge_id:"correction1",question:"实际问题",max_tokens:2048},execution_request:{schema:"archeaxis.machine-retest-execution/v1",timeout_s:120,context_sha256:"c".repeat(64),request:{retest_of:"evaluation_answer1",knowledge_id:"correction1",question:"实际问题",max_tokens:2048}},note:"human compares"};
 function task(doc:typeof answer|typeof retestReceipt,scope="runtime.answer") {return {task_id:doc.answer_id,conditions:JSON.stringify(doc),scope,knowledge_version:doc.knowledge_id+"@v1",model_version:doc.answer.model,outcome:"unmeasured",retest_of:scope==="runtime.retest"?"evaluation_answer1":null};}
 describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
  beforeEach(()=>{bridge.call.mockReset();});
@@ -19,7 +19,7 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   const entries=renderHook(useDiagnostics);const debug=vi.spyOn(console,"debug").mockImplementation(()=>{});
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();
   await user.type(screen.getByLabelText("实际问题"),"保留原问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
-  const detail=await screen.findByRole("button",{name:"状态与诊断：回答失败脱敏诊断"});
+  const detail=await screen.findByRole("button",{name:"查看诊断：回答失败脱敏诊断"});
   expect(screen.getByLabelText("实际问题")).toHaveValue("保留原问题");
   expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
   expect(bridge.call.mock.calls.filter(([op])=>op==="machine_answer")).toHaveLength(1);
@@ -54,7 +54,7 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("machine_retest",{body:{retest_of:"evaluation_answer1",knowledge_id:"correction1",question:"实际问题",max_tokens:2048,timeout_s:120}}));
   expect(await screen.findByLabelText("独立复测机器回答")).toHaveTextContent("纠正后复测回答");
-  expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("结果尚未由真人比较。");
+  expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("请人工比较两次回答。");
   await user.click(screen.getByRole("button",{name:"撤回已接受纠正（标记为弃用）"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("knowledge_review",{id:"correction1",body:{action:"deprecated",reviewer:"实际使用者",note:"已对照专业来源",expected_version:"correction-v2"}}));
   expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("纠正后复测回答");
@@ -62,7 +62,7 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
  it("withholds an answer when the persistent task readback differs",async()=>{
   bridge.call.mockImplementation(async(op:string)=>op==="machine_answer"?answer:{task_id:"answer1",conditions:JSON.stringify({...answer,answer:{answer:"different"}})});
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"实际问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
-  expect(await screen.findByText(/持久化读回未确认/)).toBeInTheDocument();expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
+  expect(await screen.findByText(/回答结果待核对/)).toBeInTheDocument();expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
  });
 });
 
@@ -71,13 +71,13 @@ describe("machine identity and history regressions",()=>{
  it("rejects the wrong original question and blocks UNKNOWN inference retry",async()=>{
   bridge.call.mockResolvedValue({...answer,question:"错问题"});render(<MachineAnswerPanel knowledgeId="k1"/>);
   const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"实际问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
-  expect(await screen.findByText(/状态尚未确认。请读取历史核对/)).toBeInTheDocument();expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
+  expect(await screen.findByText(/回答结果待核对，请读取历史/)).toBeInTheDocument();expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
   expect(bridge.call).toHaveBeenCalledTimes(1);expect(screen.queryByRole("button",{name:"执行本地机器回答"})).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();await user.click(screen.getByRole("button",{name:"重试同一回答请求"}));expect(bridge.call).toHaveBeenCalledTimes(1);
  });
  it("rejects wrong task knowledge with matching answer text",async()=>{
   bridge.call.mockImplementation(async(op:string)=>op==="machine_answer"?answer:task({...answer,knowledge_id:"other"}));
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"实际问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
-  expect(await screen.findByText(/状态尚未确认。请读取历史核对/)).toBeInTheDocument();expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
+  expect(await screen.findByText(/回答结果待核对，请读取历史/)).toBeInTheDocument();expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
  });
  it("restores a saved answer from paged Core history without inference",async()=>{
   const receipt={...task(answer),principal:"machine",recorded_at:"2026-10-10",method_version:null,tool_version:null,failure:null};
@@ -113,7 +113,7 @@ describe("persisted correction and withdrawal history",()=>{
   expect(history.querySelector('[data-task-id="actual_failure"]')).toHaveTextContent("回答 · 失败");
   await user.click(await savedTaskButton("evaluation_answer1"));
   expect(await screen.findByLabelText("真实机器回答")).toHaveTextContent("实际机器回答");
-  expect(screen.getByText("纠正记录本身不证明原回答错误，请结合提交者与依据核验。")).toBeInTheDocument();
+  expect(screen.getByText("先核对纠正依据和提交人，再决定接受或拒绝。")).toBeInTheDocument();
   expect(screen.getByText("纠正记录提交者").parentElement).toHaveTextContent("human");
   expect(screen.getByText("提交的纠正依据").parentElement).toHaveTextContent("依据");
   expect(bridge.call.mock.calls.every(([op])=>["machine_tasks_list","machine_task_get","knowledge_get"].includes(op))).toBe(true);

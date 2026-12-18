@@ -123,6 +123,58 @@ it.each(["SYNTHETIC_PRIVATE","__proto__"])("SIMULATED unknown machine reason %s 
   expect(error.message).not.toContain(reason_code);
 });
 
+it.each([
+  ["course_openmaic_outline_generate", 504, "AAK-WORKER-001", "NO_FINAL_ANSWER", "local_model", false, true],
+  ["course_openmaic_scene_generate", 504, "AAK-WORKER-001", "MODEL_TIMEOUT", "local_model", false, true],
+  ["course_openmaic_interactive_outline_generate", 422, "AAK-VAL-001", "MODEL_REJECTED", "local_model", false, true],
+  ["course_openmaic_outline_generate", 504, "OTHER", "NO_FINAL_ANSWER", "local_model", false, false],
+  ["course_openmaic_outline_generate", 504, "AAK-WORKER-001", "MODEL_REJECTED", "local_model", false, false],
+  ["course_openmaic_outline_generate", 504, "AAK-WORKER-001", "PRIVATE", "local_model", false, false],
+  ["course_openmaic_outline_generate", 504, "AAK-WORKER-001", "NO_FINAL_ANSWER", "parse", false, false],
+  ["course_openmaic_outline_generate", 504, "AAK-WORKER-001", "NO_FINAL_ANSWER", "local_model", true, false],
+  ["documents_list", 504, "AAK-WORKER-001", "NO_FINAL_ANSWER", "local_model", false, false],
+] as const)("SIMULATED %s only reports an explicit local model failure (%i %s %s %s %s)", async (operation, status, code, failure, stage, retryable, valid) => {
+  const invoke = vi.fn().mockResolvedValue({ status, body: { code, stage, retryable, message: "PRIVATE", worker_outcome: { status: failure, reason: "PRIVATE" } } });
+  window.__TAURI__ = { core: { invoke } };
+  const error = await coreCommand(operation, {}).catch(e => e);
+  expect(error).toBeInstanceOf(ApiError);
+  if (!(error instanceof ApiError)) throw new Error("Expected a finite local generation failure");
+  expect(error.openMaicReason).toBe(valid ? failure : undefined);
+  expect(error.message + JSON.stringify(error)).not.toContain("PRIVATE");
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [504, "AAK-WORKER-001", "NO_FINAL_ANSWER", "REASONING_ONLY", "local_model", true],
+  [422, "AAK-VAL-001", "INVALID_MODEL_OUTPUT", "MODEL_NONSTOP", "local_model", true],
+  [422, "AAK-VAL-001", "INVALID_MODEL_OUTPUT", "PRIVATE", "local_model", false],
+  [504, "AAK-WORKER-001", "NO_FINAL_ANSWER", "REASONING_ONLY", "replay", false],
+] as const)("SIMULATED course error %i %s %s %s %s only carries safe measurements", async (status, code, failure, reason, stage, valid) => {
+  const outcome = {status:failure, reason, finish_reason:"length", max_tokens:2048, timeout_s:110,
+    usage:{input_tokens:-1, output_tokens:2048, total_tokens:2**53, raw:"PRIVATE"},
+    requested_model:"PRIVATE", observed_model:"PRIVATE", reasoning_content:"PRIVATE", user:"PRIVATE", api_key:"PRIVATE"};
+  const invoke = vi.fn().mockResolvedValue({status, body:{code, stage, retryable:false, worker_outcome:outcome}});
+  window.__TAURI__ = {core:{invoke}};
+  const error = await coreCommand("course_openmaic_scene_generate", {}).catch(e => e);
+  if (!(error instanceof ApiError)) throw new Error("Expected a finite local generation failure");
+  expect(error.openMaicMeasurements).toEqual(valid
+    ? {finish_reason:"length", max_tokens:2048, timeout_s:110, usage:{output_tokens:2048}} : undefined);
+  expect(JSON.stringify(error)).not.toContain("PRIVATE");
+  expect(invoke).toHaveBeenCalledOnce();
+});
+
+it("SIMULATED malformed course metrics are absent even for a recognized 504", async () => {
+  const worker_outcome = {status:"NO_FINAL_ANSWER", finish_reason:"PRIVATE", max_tokens:-1, timeout_s:"PRIVATE",
+    usage:{input_tokens:true, output_tokens:"PRIVATE", total_tokens:2**53}, content:"PRIVATE"};
+  window.__TAURI__ = {core:{invoke:vi.fn().mockResolvedValue({status:504,
+    body:{code:"AAK-WORKER-001", stage:"local_model", retryable:false, worker_outcome}})}};
+  const error = await coreCommand("course_openmaic_scene_generate", {}).catch(e => e);
+  if (!(error instanceof ApiError)) throw new Error("Expected a finite local generation failure");
+  expect(error.openMaicReason).toBe("NO_FINAL_ANSWER");
+  expect(error.openMaicMeasurements).toBeUndefined();
+  expect(JSON.stringify(error)).not.toContain("PRIVATE");
+});
+
 it.each(["machine_answer","machine_retest"] as const)("SIMULATED %s keeps a typed timeout and finite phase without claiming success",async operation=>{
  const diagnostics={request_stage:"model_request",discovery_elapsed_s:0.25,elapsed_s:5,error_type:"TimeoutError"};
  window.__TAURI__={core:{invoke:vi.fn().mockResolvedValue({status:503,body:{schema:"archeaxis.machine-call-failure/v1",operation:operation==="machine_answer"?"answer":"retest",reason_code:"MODEL_CALL_TIMEOUT",execution_state:"UNVERIFIED",answer_published:false,diagnostics:{...diagnostics,raw:"PRIVATE"}}})}};
@@ -230,3 +282,25 @@ it("treats only a confirmed absent initial reading position as empty, leaving or
     expect(invoke).toHaveBeenCalledTimes(5);
   } finally { log.mockRestore(); }
 });
+
+it.each(["exact", "different operation", "wrong stage", "wrong outcome", "different cause", "retryable", "empty"] as const)(
+  "maps a rejected outline shape only on an exact replay refusal (%s)", async scenario => {
+    const body = {
+      code: "AAK-VAL-001", stage: scenario === "wrong stage" ? "local_model" : "replay",
+      retryable: scenario === "retryable", message: "PRIVATE",
+      worker_outcome: {
+        status: scenario === "wrong outcome" ? "OTHER" : "UPSTREAM_RESULT_NOT_ADMITTED",
+        differences: scenario === "empty" ? [] : [{ kind: scenario === "different cause" ? "OTHER" : "OUTLINE_COUNT_OR_SHAPE_UNSUPPORTED" }],
+      },
+    };
+    const invoke = vi.fn().mockResolvedValue({ status: 422, body });
+    window.__TAURI__ = { core: { invoke } };
+    const op = scenario === "different operation" ? "course_openmaic_scene_generate" : "course_openmaic_outline_generate";
+    const error = await coreCommand(op, {}).catch(e => e);
+    expect(error).toBeInstanceOf(ApiError);
+    if (!(error instanceof ApiError)) throw new Error("Expected an outline refusal");
+    expect(error.openMaicReason).toBe(scenario === "exact" ? "INVALID_OUTLINE" : undefined);
+    expect(error.message + JSON.stringify(error)).not.toContain("PRIVATE");
+    expect(invoke).toHaveBeenCalledTimes(1);
+  },
+);

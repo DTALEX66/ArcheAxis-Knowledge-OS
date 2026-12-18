@@ -434,15 +434,25 @@ def tauri_overlay(paths: dict[str, Path]) -> dict[str, dict[str, str]]:
     return {"build": {"frontendDist": directory.replace(os.sep, "/")}}
 
 
-def prepare(paths: dict[str, Path]) -> dict[str, str]:
+def prepare(paths: dict[str, Path], *, pytest_only: bool = False) -> dict[str, str]:
     values = environment(paths)
+    # A linked checkout can live on a different drive from the shared run root.
+    # Pytest needs the run directory, not a Tauri manifest. Builds must still
+    # validate the relative directory before allocating an otherwise empty run.
+    if pytest_only and paths["root"].drive.casefold() != paths["frontend_dist"].drive.casefold():
+        overlay = None
+        values.pop("ARCHEAXIS_TAURI_CONFIG", None)
+        values.pop("ARCHEAXIS_FRONTEND_DIST", None)
+    else:
+        overlay = tauri_overlay(paths)
     # Exclusive run allocation prevents two callers from sharing writable results.
     paths["run"].mkdir(parents=True, exist_ok=False)
     for key in ("tmp", "logs", "artifacts", "cache", "build"):
         paths[key].mkdir(parents=True, exist_ok=True)
-    with paths["tauri_config"].open("x", encoding="utf-8", newline="\n") as output:
-        json.dump(tauri_overlay(paths), output)
-        output.write("\n")
+    if overlay is not None:
+        with paths["tauri_config"].open("x", encoding="utf-8", newline="\n") as output:
+            json.dump(overlay, output)
+            output.write("\n")
     # Every new run starts with a named ownership/retention record. Unknown
     # retention is preserved until reviewed, never expired by age alone.
     with (paths["run"] / "run-metadata.json").open("x", encoding="utf-8", newline="\n") as output:
@@ -512,7 +522,7 @@ def pytest_environment(root: Path) -> Path:
             raise ValueError("pytest run belongs to a different worktree")
         return run
     paths = layout(root)
-    os.environ.update(prepare(paths))
+    os.environ.update(prepare(paths, pytest_only=True))
     return paths["run"]
 
 
@@ -648,7 +658,12 @@ def main() -> int:
                     f"worktree guard: resolved root {paths['root']} is not the required "
                     f"{required}")
         env = dict(os.environ)
-        env.update(prepare(paths))
+        pytest_only = args.pytest and not args.github_env and args.env_file is None
+        prepared = prepare(paths, pytest_only=pytest_only)
+        if "ARCHEAXIS_TAURI_CONFIG" not in prepared:
+            env.pop("ARCHEAXIS_TAURI_CONFIG", None)
+            env.pop("ARCHEAXIS_FRONTEND_DIST", None)
+        env.update(prepared)
         if args.github_env:
             # GITHUB_ENV is the runner-owned environment API, not project storage.
             # Never inspect its existing content or any authentication variables.

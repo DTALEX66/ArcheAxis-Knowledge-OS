@@ -1,8 +1,8 @@
 import {
   Activity, CircleHelp, Info, AudioLines, BookOpen, Bot, BrainCircuit, CalendarCheck, ChevronDown, ChevronRight, ChevronUp,
-  Download, Files, FileText, FileUp, FlaskConical, GraduationCap, Grid2X2, House, LayoutDashboard,
-  LockKeyhole, Network, Orbit, PanelsTopLeft, Puzzle, Route, Search, Settings, Sidebar, SquarePen,
-  Waypoints, X,
+  Download, Ellipsis, Files, FileText, FileUp, FlaskConical, Folder, GraduationCap, Grid2X2, House, LayoutDashboard,
+  LockKeyhole, Network, Orbit, PanelsTopLeft, Puzzle, Route, Search, Settings, Sidebar, Sparkles, SquarePen,
+  Waypoints, X, ZoomOut,
 } from "lucide-react";
 import licenseUrl from "./lucide-NOTICE.txt?url";
 
@@ -10,8 +10,9 @@ import licenseUrl from "./lucide-NOTICE.txt?url";
 // Unicode glyphs (◧ ⌕ ◇ × ⌄ ⌃ ▸ ▾ ›) must not be used in the UI: they render
 // inconsistently across fonts and break the single-family icon contract.
 const icons = {
-  Diagnostics: Activity, Help: CircleHelp, Info, Home: House, ImportDocument: FileUp, Write: SquarePen, Lock: LockKeyhole,
+  More: Ellipsis, Diagnostics: Activity, Help: CircleHelp, Info, Home: House, ImportDocument: FileUp, Write: SquarePen, Lock: LockKeyhole,
   Workspace: LayoutDashboard, Source: FileText, Import: Download,
+  Folder, Compare: ZoomOut, Sparkles,
   Knowledge: BookOpen, Evidence: Files, Review: CalendarCheck, HumanAi: Bot,
   Connection: Network, Settings, Search, Close: X, Apps: Grid2X2,
   Research: FlaskConical, Learning: GraduationCap, Extension: Puzzle,

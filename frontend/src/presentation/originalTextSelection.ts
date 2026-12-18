@@ -5,6 +5,8 @@ export function textareaOriginalRange(text:string,start:number,end:number){
   boundaries.push(index+1);
  }
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>=boundaries.length)throw new Error("invalid displayed selection");
+ const splitsCharacter=(index:number)=>index>0&&index<text.length&&/[\uD800-\uDBFF]/.test(text[index-1])&&/[\uDC00-\uDFFF]/.test(text[index]);
+ if(splitsCharacter(boundaries[start])||splitsCharacter(boundaries[end]))throw new Error("split Unicode character");
  return {start:boundaries[start],end:boundaries[end]};
 }
 

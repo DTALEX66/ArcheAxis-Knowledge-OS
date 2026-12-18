@@ -67,9 +67,21 @@ function freeze(entry:TeachingDraft){
   return entry;
 }
 function view(record:NonNullable<TeachingDraft["pending_record"]>){return {record:structuredClone(record),content_sha256:"a".repeat(64),withdrawn:false,scoring_status:"not_scored"};}
+it("keeps a pre-dispatch journal failure distinct from an uncertain create and never resends",async()=>{
+  const f=fixture(),entry=draft("08");entry.knowledge_id="knowledge_v1";f.server().state.teaching_drafts={"08:":entry};
+  await f.session.load();render(component(f.session,"08"));await screen.findByText(/本页尚无已保存记录/);
+  const flush=vi.spyOn(f.session,"flush").mockRejectedValueOnce(new Error("teaching journal unavailable"));
+  fireEvent.click(screen.getByRole("button",{name:"保存教学记录"}));
+  await screen.findByText(/教学记录未提交，草稿保存未确认/);
+  expect(flush).toHaveBeenCalled();flush.mockRestore();
+  expect(screen.queryByText(/上次写入尚未确认|操作未确认完成|写入待确认/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText("内容")).toHaveValue(entry.form.content);
+  expect(call.mock.calls.some(([op])=>op==="teaching_create")).toBe(false);
+  expect(screen.getByRole("button",{name:"检查结果并恢复编辑"})).toBeEnabled();
+});
 it("keeps locally invalid rubric text editable when no teaching request was dispatched",async()=>{
   const f=fixture(),entry=draft("08");entry.knowledge_id="knowledge_v1";f.server().state.teaching_drafts={"08:":entry};await f.session.load();render(component(f.session,"08"));
-  fireEvent.change(screen.getByLabelText("评测准则版本"),{target:{value:"v 1"}});fireEvent.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/操作未确认完成/);
+  fireEvent.change(screen.getByLabelText("评测准则版本"),{target:{value:"v 1"}});fireEvent.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/教学记录未提交，.*评测准则版本/);expect(screen.getByLabelText("评测准则版本")).toHaveFocus();expect(screen.getByLabelText("评测准则版本").closest("details")!.open).toBe(true);
   expect(screen.getByLabelText("内容")).toBeEnabled();expect(screen.getByLabelText("评测准则版本")).toHaveValue("v 1");expect(call.mock.calls.some(([op])=>op==="teaching_create")).toBe(false);expect(f.session.getSnapshot().state.teaching_drafts?.["08:"].pending_record).toBeNull();
 });
 it("explicitly releases a definitely refused teaching identity into the unchanged editable draft",async()=>{

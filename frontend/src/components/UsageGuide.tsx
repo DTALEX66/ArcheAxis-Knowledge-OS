@@ -10,7 +10,7 @@ export const USAGE_GUIDE_STEPS: readonly GuideStep[] = FIRST_USE_STEPS.map((step
 /** Settings → 使用引导: the finite product loop without adding home-page chrome. */
 export function UsageGuidePanel() {
   return <div className="usage-guide-panel">
-    <p>用十步引导熟悉现有页面与双侧学习流程；普通导入、阅读和笔记不需要模型。引导记录与实际业务验收分别判断。</p>
+    <p>导入、阅读和记笔记都不需要模型。</p>
     <button className="usage-guide-resume" type="button" onClick={requestFirstUseGuide}>开始或继续首次使用引导</button>
     <ol className="usage-guide-steps">
       {USAGE_GUIDE_STEPS.map((step, index) => <li key={step.label}>
@@ -19,6 +19,6 @@ export function UsageGuidePanel() {
         <span><strong>{step.label}</strong><small>{step.description}</small></span>
       </li>)}
     </ol>
-    <p className="usage-guide-note">需要 AI 回答时：设置 → 模型与连接 → 一键连接本机 LM Studio。云端模型需要你自己录入密钥，且只在材料请求中按次确认上传与费用。</p>
+    <p className="usage-guide-note">可在「模型与连接」配置本机模型，云端请求需逐次确认上传与费用。</p>
   </div>;
 }

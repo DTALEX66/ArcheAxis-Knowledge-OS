@@ -27,7 +27,7 @@ function frameReasonLabel(item: Record<string, unknown>): string {
       default: return "抽样帧识别失败";
     }
   }
-  return item.reason === undefined || item.reason === null ? "识别未完成" : "原因尚未确认，请查看状态与诊断";
+  return item.reason === undefined || item.reason === null ? "识别未完成" : "原因尚未确认，请查看诊断";
 }
 
 // A bounded view of a verified job receipt, never a second persistence DTO.

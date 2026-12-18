@@ -10,6 +10,27 @@ const bridge = vi.hoisted(() => ({call: vi.fn()}));
 vi.mock("../api/core", () => ({coreCommand: bridge.call}));
 describe("capability center uses existing identities without inventing runtime availability", () => {
   beforeEach(() => { bridge.call.mockReset(); bridge.call.mockImplementation(async (_: string, p: any) => scopedReadiness(p.body)); });
+  it("labels only actual destinations, and opens details before any page", async () => {
+    const user = userEvent.setup(), onNavigate = vi.fn(), onOpenPage = vi.fn();
+    const { rerender } = render(<CanonicalCapabilitiesSpace onNavigate={onNavigate}/>);
+    const course = () => screen.getByRole("button", { name: /LER 视觉教学与课件/ });
+    expect(course()).toHaveTextContent("查看详情");
+    expect(course().closest("li")).toHaveTextContent("暂无产品入口");
+    expect(screen.queryByText("显示 16 / 16 个能力族")).toBeNull();
+    await user.click(screen.getByRole("button", {name:"扩展能力"}));
+    expect(screen.getByText("显示 1 / 16 个能力族")).toBeVisible();
+    rerender(<CanonicalCapabilitiesSpace onNavigate={onNavigate} onOpenPage={onOpenPage}/>);
+    expect(course().closest("li")).toHaveTextContent("有入口 · 运行待核对");
+    await user.click(course());
+    expect(onOpenPage).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button",{name:"打开当前产品入口"}));
+    expect(onOpenPage).toHaveBeenCalledWith("07");
+    expect(onNavigate).not.toHaveBeenCalled();
+    // Opening an actual detail may read its scoped permissions, but never loads a model.
+    expect(bridge.call.mock.calls).toEqual([["operation_readiness", {body:{
+      scope:"view:CAP-0060",operations:["course.general","course.openmaic.outline-model"],
+    }}]]);
+  });
   it("filters the existing catalog, keeps future details and never installs or probes during browsing", async () => {
     render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>); const user = userEvent.setup();
     expect(document.querySelectorAll("button[data-entry-id]")).toHaveLength(16);
@@ -57,9 +78,10 @@ describe("capability center uses existing identities without inventing runtime a
     await screen.findByText(/已读取当前视图/);
     expect(screen.getAllByText(/历史可用登记/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/当前可用：/)).not.toBeInTheDocument();
-    expect(screen.getByText(/仅观察「多格式转换」/)).toBeInTheDocument();
+    expect(screen.getByRole("heading",{name:"多格式转换"})).toBeInTheDocument();
     expect(screen.queryByText(/当前 Core 登记/)).not.toBeInTheDocument();
-    expect(screen.getByText(/本次没有观察本地回答路由/)).toBeInTheDocument();
+    expect(screen.queryByRole("region",{name:"模型与工具职责"})).toBeNull();
+    expect(bridge.call.mock.calls.every(([,arg])=>!arg?.body?.operations.includes("machine.answer"))).toBe(true);
   });
   it("opens an existing course page through the guarded callback and keeps partial model configuration separate", async () => {
     const open=vi.fn(),navigate=vi.fn();const view=render(<CanonicalCapabilitiesSpace onNavigate={navigate} onOpenPage={open} selectedCapabilityId="CAP-0060"/>);
@@ -93,8 +115,8 @@ describe("capability center uses existing identities without inventing runtime a
     await screen.findByText(/已读取当前视图/);
     await act(async () => { if(mode === "resolve") finish(scopedReadiness({scope:"view:CAP-0050",operations:["machine.answer"]})); else fail(new Error("late failure")); });
     expect(screen.queryByText(/读取失败/)).not.toBeInTheDocument();
-    expect(screen.getByText(/仅观察「多格式转换」/)).toBeInTheDocument();
-    expect(screen.getAllByText(/连接\/权限/)).toHaveLength(13);
+    expect(screen.getByRole("heading",{name:"多格式转换"})).toBeInTheDocument();
+    expect(screen.getAllByText(/· 权限(允许|未知|已禁用)/,{selector:"li"})).toHaveLength(13);
     bridge.call.mockRejectedValueOnce(new Error("current failure"));
     await userEvent.setup().click(screen.getByRole("tab",{name:"目录与搜索"}));
     await userEvent.setup().click(screen.getByRole("button",{name:"刷新当前健康与权限"}));

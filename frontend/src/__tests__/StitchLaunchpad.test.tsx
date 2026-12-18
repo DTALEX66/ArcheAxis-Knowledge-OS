@@ -57,7 +57,7 @@ it("exposes all 16 capability families and a guarded complete catalog entry", as
   expect(frequentButtons.length).toBeLessThan(CAPABILITY_NAVIGATION_ENTRIES.length);
   expect(frequentButtons.length).toBeLessThan(CAPABILITY_DESIGN_DETAIL_COUNT);
   expect(screen.getByText("当前显示 10 个常用入口（部分工作页面）")).toBeVisible();
-  expect(screen.getByRole("dialog", { name: "全部能力" })).toHaveAccessibleDescription("“常用入口”只是部分工作页面。查看所有能力请选“全部能力族”；查看完整蓝图请点“查看完整能力目录”，再选“全部设计细项”。");
+  expect(screen.getByRole("dialog", { name: "全部能力" })).toHaveAccessibleDescription("常用入口只列部分页面。完整清单见「查看完整能力目录」。");
   await user.click(screen.getByRole("button", { name: "查看完整能力目录" }));
   expect(onPage).toHaveBeenCalledWith("17"); expect(onOpenChange).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog", { name: "全部能力" })).toBeVisible();

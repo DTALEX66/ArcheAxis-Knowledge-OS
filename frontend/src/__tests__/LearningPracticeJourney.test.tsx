@@ -1,3 +1,4 @@
+import {storedReview} from "./fixtures/storedReview";
 import {useDiagnostics} from "../presentation/diagnostics";
 import {findLearningItemButton} from "../test/learningQueue";
 import {useState} from "react";
@@ -28,8 +29,8 @@ function setup(failure?:"course"|"assessment"|"state"){bridge.call.mockImplement
  case "learning_reference":return {item_key:key};case "assessment_create":return assessment();case "assessment_get":return failure==="assessment"?{...assessment(),item_key:"different-item"}:assessment();
  case "learning_items":return {items:events.length?[{item_key:key,next_review:"2026-10-12T08:00:00Z"}]:[]};
  case "learning_state":return {item_key:p.item_key,learner:{assessment:failure==="state"?{...assessment(),knowledge_version:"other"}:assessment(),references:[{knowledge_id:knowledgeId,active:true}]},machine:{status:"not_recorded"}};
- case "learning_history":return {item_key:p.item_key,events:[...events]};
- case "learning_review":events.push(p.body);return {item_key:key,event_id:events.length,next_review:"2026-10-12T08:00:00Z"};
+ case "learning_history":return {item_key:p.item_key,events:events.map((body,index)=>storedReview(body as Record<string,unknown>,"2026-10-12T08:00:00Z",index+1).history.events[0])};
+ case "learning_review":events.push(p.body);return storedReview(p.body as Record<string,unknown>,"2026-10-12T08:00:00Z",events.length).receipt;
  default:throw new Error(`unconfigured ${op}`);
  }
 });}
@@ -51,8 +52,27 @@ it("SIMULATED mounted accepted knowledge→actual course/assessment→page11 pra
  expect(bridge.call.mock.calls.filter(([op])=>op==="assessment_create")).toHaveLength(1);
  expect(bridge.call).toHaveBeenCalledWith("course_get",{course_id:"course-exact"});
 });
+it("moves focus back to the already open exercise without replacing either draft or requesting another item",async()=>{
+ setup();render(<CanonicalTeachingSpace pageId="11" initialItemKey={key}/>);
+ const answer=await screen.findByRole("textbox",{name:"本次答案"});
+ const teaching=screen.getByLabelText("内容");
+ fireEvent.change(teaching,{target:{value:"保留讲解原稿"}});
+ fireEvent.change(answer,{target:{value:"保留独立答案"}});
+ const section=screen.getByLabelText("同对象练习与复习");
+ const heading=within(section).getByRole("heading",{name:"同源课程"});
+ const locate=screen.getByRole("button",{name:"定位当前练习"});
+ expect(screen.queryByRole("button",{name:"打开练习队列"})).toBeNull();
+ const before=bridge.call.mock.calls.length;
+ locate.focus();fireEvent.click(locate);
+ expect(heading).toHaveFocus();
+ expect(screen.getByRole("textbox",{name:"本次答案"})).toBe(answer);
+ expect(answer).toHaveValue("保留独立答案");
+ expect(teaching).toHaveValue("保留讲解原稿");
+ expect(bridge.call.mock.calls.slice(before)).toEqual([]);
+});
 it.each(["course","assessment"] as const)("SIMULATED page11 refuses %s identity substitution without creating another object",async failure=>{
  setup(failure);render(<CanonicalTeachingSpace pageId="11" initialItemKey={key}/>);await screen.findByRole("alert");expect(screen.queryByRole("textbox",{name:"本次答案"})).toBeNull();expect(bridge.call.mock.calls.some(([op])=>["assessment_create","learning_review","course_from_knowledge"].includes(op))).toBe(false);
+ expect(screen.getByRole("button",{name:"定位当前练习"})).toBeDisabled();
 });
 it("SIMULATED page12 rejects learning_state bound to a different immutable knowledge version",async()=>{
  setup("state");render(<CanonicalTeachingSpace pageId="12" initialItemKey={key}/>);await screen.findByText("学习记录读取失败，暂时不能提交结果。");expect(screen.queryByRole("button",{name:"记录复习结果"})).toBeNull();expect(events).toHaveLength(0);
@@ -133,7 +153,7 @@ it.each(["11","12"])("SYNTHETIC page%s presents the verified course title and pu
  await screen.findByLabelText("本次答案");const section=screen.getByLabelText("同对象练习与复习");
  expect(within(section).getByRole("heading",{name:"同源课程"})).toBeInTheDocument();
  expect(section.textContent).not.toContain("知识 knowledge-exact · 问题 assessment-exact");
- const identity=within(section).getByRole("button",{name:"状态与诊断：同对象学习身份"});
+ const identity=within(section).getByRole("button",{name:"查看诊断：同对象学习身份"});
  fireEvent.click(identity);
  expect(getDiagnosticEntries().at(0)?.payload).toMatchObject({item_key:key,knowledge_id:knowledgeId,knowledge_version:knowledgeId,assessment_id:"assessment-exact",source_id:"source-exact",anchor_id:"anchor-exact",course:{id:"course-exact",artifactId:"lesson-exact"}});
  expect(within(section).getByLabelText("学习项目键").closest("details")).not.toHaveAttribute("open");

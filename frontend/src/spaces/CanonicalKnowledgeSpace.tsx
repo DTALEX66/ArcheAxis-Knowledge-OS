@@ -9,6 +9,7 @@ import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { isResearchReference, parseResearch } from "../presentation/researchRecord";
+import { storedComparisonPreviews } from "../presentation/publicEvidenceComparison";
 import type { DocumentChecksDto, DocumentDto } from "../api/generated/core-contract";
 import type { ObjectReference, ResearchConclusion, ResearchDocument } from "../api/generated/research-contract";
 import { coreFailureReason, failureMessage, stateLabel } from "../presentation/labels";
@@ -76,8 +77,10 @@ function FixedResearchPreview({value}:{value:FixedResearch}) {
   const newer = observed?.newer;
   const attrs=(document.editor_json as {attrs?:{archeaxis_relations?:{schema?:unknown;relations?:unknown}}}).attrs;
   const rawRelations=attrs?.archeaxis_relations;
+  const previews=storedComparisonPreviews(research,rawRelations);
+  const shown=new Set(Array.from(previews.values(),item=>item.relation.id));
   const relations=rawRelations?.schema==="archeaxis.relations/v1"&&Array.isArray(rawRelations.relations)
-    ? rawRelations.relations.flatMap(relation=>relation&&typeof relation.id==="string"&&typeof relation.label==="string"
+    ? rawRelations.relations.flatMap(relation=>relation&&typeof relation.id==="string"&&typeof relation.label==="string" && !shown.has(relation.id)
         &&(relation.kind==="supports"||relation.kind==="contradicts")&&isResearchReference(relation.target)?[{
           id:relation.id as string,label:relation.label as string,kind:relation.kind as "supports"|"contradicts",target:relation.target as ObjectReference,
         }]:[])
@@ -100,7 +103,25 @@ function FixedResearchPreview({value}:{value:FixedResearch}) {
     {relations.length?<section aria-label="研究快照中的对照判断"><h6>研究快照中的对照判断</h6><ul>{relations.map(row=><li key={row.id}>
       <p>{row.kind==="supports"?"支持":"相反"} · {row.label}</p>{showRefs([row.target])}</li>)}</ul></section>:null}
     {research.counterevidence.length?<section aria-label="研究快照中的反证"><h6>研究快照中的反证</h6>{research.counterevidence.map(entry=><div key={entry.id}><p>{entry.text}</p>{showRefs(entry.references)}</div>)}</section>:null}
-    {research.unresolved.length?<section aria-label="研究快照中的未决事项"><h6>研究快照中的未决事项</h6>{research.unresolved.map(entry=><div key={entry.id}><p>{entry.text}</p>{showRefs(entry.references)}</div>)}</section>:null}
+    {research.unresolved.length?<section aria-label="研究快照中的未决事项">
+      <h6>研究快照中的未决事项</h6>
+      {previews.size>0&&<p>公开来源待核对，独立性待确认。</p>}
+      {research.unresolved.map((entry,index)=>{
+        const comparison=previews.get(entry.id);
+        if (!comparison) return <div key={entry.id}><p>{entry.text}</p>{showRefs(entry.references)}</div>;
+        const [snapshot,raw]=entry.references;
+        return <div key={entry.id} style={{overflowWrap:"anywhere"}}>
+          <p><strong><bdi>{comparison.title}</bdi></strong> · {comparison.scope} · {comparison.judgment==="尚未判断"?"作者尚未判断":"作者判断为"+comparison.judgment}</p>
+          <button type="button" onClick={()=>setOpened({reference:snapshot})}>查看固定快照 {index+1}</button>
+          <details>
+            <summary>来源详情 {index+1}</summary>
+            <p style={{whiteSpace:"pre-wrap"}}>{entry.text}</p>
+            <p>{comparison.relation.label}</p>
+            <button type="button" onClick={()=>setOpened({reference:raw})}>查看原始响应 {index+1}</button>
+          </details>
+        </div>;
+      })}
+    </section>:null}
     {opened?<PinnedReferencePanel reference={opened.reference} expectedDocumentSha={opened.sha} onOpenReference={reference=>setOpened({reference})} onClose={()=>setOpened(undefined)} embedded/>:null}
   </section>;
 }
@@ -249,7 +270,7 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
     if(draftDirty.current){
       const confirmed = await unsavedDraft.request({
         title: "草稿尚未保存",
-        description: "草稿尚未保存，关闭或切换文档后本次编辑内容将丢失。",
+        description: "关闭或切换文档会丢失本次修改。",
         confirmLabel: "离开并放弃草稿",
         cancelLabel: "留在本页",
         tone: "danger",

@@ -1,13 +1,21 @@
 /**
  * Accessibility test for core components
  */
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { runAccessibilityAudit } from "../test/accessibility";
 import { FileUpload } from "../components/FileUpload";
 import { CanvasBoard } from "../components/CanvasBoard";
 
 describe("Accessibility", () => {
+  // JSDOM has no painted window or resolved system palette. Supply the host
+  // surface explicitly. These fixtures cannot qualify either WebView theme.
+  beforeEach(()=>{
+    const style=document.createElement("style");
+    style.textContent="body,button {color:rgb(25,25,25);background-color:rgb(255,255,255)}";
+    document.head.appendChild(style);
+    return ()=>style.remove();
+  });
   it("FileUpload has no critical accessibility issues", () => {
     const { container } = render(<FileUpload />);
     const audit = runAccessibilityAudit(container);

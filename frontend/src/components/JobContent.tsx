@@ -1,4 +1,5 @@
-import { failureMessage, userErrorMessage } from "../presentation/labels";
+import { failureMessage } from "../presentation/labels";
+import {textareaOriginalRange} from "../presentation/originalTextSelection";
 import {MaterialQuestionPanel} from "./MaterialQuestionPanel";
 import { useJobJournal, JobJournalRecovery } from "../presentation/useJobJournal";
 import { savedSubtitleOutputs } from "../presentation/subtitleLocation";
@@ -132,6 +133,8 @@ function ResultTransparency({proof}:{proof:unknown}) {
  return <Section title="转换与损失说明"><p>本次记录 {count} 项内容损失；{field(loss.loss_note)}</p><RawReceiptButton label="转换方式、版本与损失详细信息" category="data" payload={{quality:q,loss}}/><p>结构中的页、段落或字符范围是转换提供的位置事实；未独立核验原件定位，也不表示专业内容正确。</p></Section>;
 }
 import { matchesResearchOrigin, type CandidateJourneyTarget, type ResearchOrigin } from "../presentation/sourceJourney";
+type CandidateRead = { target: CandidateJourneyTarget; body: string; start: number; end: number };
+type CandidateFailure = { origin: unknown; stage: "write" | "read" | "refused" };
 
 export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge,onDirtyChange,sourceRevision,onTimeSeek,onAnchor,epubSeek,onEpubSeek,mediaDurationSeconds,researchOrigin}:{sourceId:string;name:string;pinnedJobId?:string;readOnly?:boolean;onKnowledge?:(target?:CandidateJourneyTarget)=>void;onDirtyChange?:(dirty:boolean)=>void;sourceRevision?:string;onTimeSeek?:(seconds:number)=>void;onAnchor?:(anchor:AnchorDto)=>void;epubSeek?:EpubPosition;onEpubSeek?:(position:EpubPosition)=>void;mediaDurationSeconds?:number;researchOrigin?:ResearchOrigin}) {
  const [mhtmlRoot,setMhtmlRoot]=useState<MhtmlRoot|null>(null);
@@ -144,16 +147,36 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
  const extension=name.split(".").pop()?.toLowerCase();
  const [latestState,setLatestState]=useState<unknown>(null);
  const [splitProgress,setSplitProgress]=useState<SplitProgress|null>(null);
+ const [quoteError,setQuoteError]=useState(false);
+ const [candidateFailure,setCandidateFailure]=useState<CandidateFailure|null>(null);
+ const quoteRef=useRef({start:0,end:0});
+ function setQuote(next:{start:number;end:number}){
+  quoteRef.current=next;setSelection(next);
+  if(candidateRef.current.trim())publishDirty();
+ }
+ function selectQuote(area:HTMLTextAreaElement){
+  setQuoteError(false);
+  if(area.selectionStart===area.selectionEnd){setQuote({start:0,end:0});return;}
+  try{setQuote(textareaOriginalRange(text,area.selectionStart,area.selectionEnd));}
+  catch{setQuote({start:0,end:0});setQuoteError(true);}
+ }
  const [transform,setTransform]=useState<Record<string,unknown>|null>(null);const [selection,setSelection]=useState({start:0,end:0});const [candidateBody,setCandidateBody]=useState("");const [candidateId,setCandidateId]=useState("");const [candidateTarget,setCandidateTarget]=useState<CandidateJourneyTarget>();
  const owner=`job-content-${useId()}`; const dirtyCallback=useRef(onDirtyChange);dirtyCallback.current=onDirtyChange;
  const journal=useJobJournal("manual");
- const flight=useRef(false), cancelFlight=useRef(false), pending=useRef<ManualAttempt|null>(null), candidateRef=useRef(""), savedCandidateBody=useRef<string|null>(null);
+ const flight=useRef(false), cancelFlight=useRef(false), pending=useRef<ManualAttempt|null>(null), candidateRef=useRef(""), savedCandidate=useRef<CandidateRead|null>(null);
+ // A valid write receipt authorizes readback only. Missing acknowledgements need a user check.
+ const pendingCandidate=useRef<CandidateRead|"unknown"|null>(null);
+ const conversionBlocked=!!pendingCandidate.current||!!candidateBody.trim();
+ function matchesSaved(){
+  const saved=savedCandidate.current;
+  return !!saved&&saved.body===candidateRef.current&&saved.start===quoteRef.current.start&&saved.end===quoteRef.current.end;
+ }
  const [frozen,setFrozen]=useState<ManualAttempt|null>(null),[cancelBusy,setCancelBusy]=useState(false),[refused,setRefused]=useState(false);
  const [admissionProof,setAdmissionProof]=useState<JobAdmissionRefusal|null>(null),[capabilityBusy,setCapabilityBusy]=useState(false);const capabilityFlight=useRef(false);
- const [failureDetails,setFailureDetails]=useState<{error:string;result:"UNKNOWN"|null;request:ManualAttempt|null}|null>(null);
- function reportFailure(error:unknown){setFailureDetails({error:error instanceof Error?error.message:String(error),result:pending.current?"UNKNOWN":null,request:pending.current});return failureMessage(error);}
+ const [failureDetails,setFailureDetails]=useState<{origin:unknown;error:string;result:"UNKNOWN"|null;request:ManualAttempt|null}|null>(null);
+ function reportFailure(error:unknown){setFailureDetails({origin:error,error:error instanceof Error?error.message:String(error),result:pending.current?"UNKNOWN":null,request:pending.current});return failureMessage(error);}
  const queued=useRef(new Set<string>()),committed=useRef(new Set<string>()),timers=useRef(new Map<number,()=>void>());
- function publishDirty(){if(!alive.current)return;const dirty=flight.current||cancelFlight.current||!!pending.current||(!!candidateRef.current.trim()&&candidateRef.current!==savedCandidateBody.current);dirtyCallback.current?.(dirty);window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner,dirty}}));}
+ function publishDirty(){if(!alive.current)return;const dirty=flight.current||cancelFlight.current||!!pending.current||!!pendingCandidate.current||(!!candidateRef.current.trim()&&!matchesSaved());dirtyCallback.current?.(dirty);window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner,dirty}}));}
  function setAttempt(a:ManualAttempt|null){pending.current=a;setFrozen(a);if(!a){setAdmissionProof(null);setCapabilityBusy(false);capabilityFlight.current=false;}publishDirty();}
  async function finish(a:ManualAttempt){await journal.clear(a.request_id);if(alive.current&&currentIdentity.current===a.identity&&pending.current?.request_id===a.request_id)setAttempt(null);}
  function wait(ms:number):Promise<void>{return new Promise(resolve=>{const id=window.setTimeout(()=>{timers.current.delete(id);resolve();},ms);timers.current.set(id,resolve);});}
@@ -164,11 +187,13 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
  // recording is expected to cost before anything is executed.
  const mediaEstimate=mediaDurationSeconds&&(kind==="transcribe"||kind==="video")?estimateMediaWork(Math.round(mediaDurationSeconds*1000)):null;
  const identity=JSON.stringify([sourceId,sourceRevision??"",extension??"",pinnedJobId??""]);const currentIdentity=useRef(identity);currentIdentity.current=identity;
+ const originKey=researchOrigin?JSON.stringify([researchOrigin.document_id,researchOrigin.version,researchOrigin.content_sha256,researchOrigin.conclusion_id]):"";
+ const currentOrigin=useRef(originKey);currentOrigin.current=originKey;
 
  useEffect(()=>{
   let active=true;const generation=++loadGeneration.current;
-  flight.current=false;cancelFlight.current=false;pending.current=null;setFrozen(null);setRefused(false);setAdmissionProof(null);setCapabilityBusy(false);capabilityFlight.current=false;setCancelBusy(false);candidateRef.current="";savedCandidateBody.current=null;setCandidateBody("");publishDirty();
-  setReadbackFiles([]);setEpub(null);setTranscription(null);setMhtmlRoot(null);setText("");setTransform(null);setProof(null);setLatestState(null);setSplitProgress(null);setJob("");setBusy(false);setMessage("");setFailureDetails(null);setCandidateId("");setSelection({start:0,end:0});
+  flight.current=false;cancelFlight.current=false;pending.current=null;setFrozen(null);setRefused(false);setAdmissionProof(null);setCapabilityBusy(false);capabilityFlight.current=false;setCancelBusy(false);candidateRef.current="";savedCandidate.current=null;pendingCandidate.current=null;quoteRef.current={start:0,end:0};setCandidateTarget(undefined);setCandidateBody("");publishDirty();
+  setReadbackFiles([]);setEpub(null);setTranscription(null);setMhtmlRoot(null);setText("");setTransform(null);setProof(null);setLatestState(null);setSplitProgress(null);setJob("");setBusy(false);setMessage("");setFailureDetails(null);setCandidateId("");setSelection({start:0,end:0});setQuoteError(false);setCandidateFailure(null);
   if(!sourceRevision)return()=>{active=false;};
   const current=()=>active&&generation===loadGeneration.current;
   (async()=>{
@@ -234,7 +259,7 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
    setMessage(`已读回持久化${resultLabel}；最新处理状态与已成功的内容分别保留。${listing.jobs_capped===true?"仅检查最近 50 个来源任务。":""}`);
   })().catch(()=>{if(current())setMessage("持久化结果读回未完成；不会自动重新执行任务。");});
   return()=>{active=false;};
- },[sourceId,sourceRevision,extension,pinnedJobId,readOnly]);
+ },[sourceId,sourceRevision,extension,pinnedJobId,readOnly,originKey]);
 
  useEffect(()=>{alive.current=true;coreCommand("capabilities_list").then(value=>{if(alive.current)setCapabilities(value);}).catch(()=>{if(alive.current)setMessage("处理能力读取失败；本次处理是否成功仍需单独检查。");});return()=>{alive.current=false;};},[]);
  /** Run one job to a terminal state and publish whatever it produced.
@@ -273,7 +298,7 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
   const verifiedTranscription=(executionKind==="transcribe"||executionKind==="video")?await transcriptionProof(a.source_id,a.source_revision,job_id,state,lossOutput,actualSourceJob!,executionKind):null;
   const sourceTransform=record(await coreCommand("source_job_transform",{source_id:a.source_id,job_id}));
   if(sourceTransform.source_id!==a.source_id||sourceTransform.job_id!==job_id||sourceTransform.raw_sha256!==a.source_revision||!Number.isSafeInteger(sourceTransform.transform_id)||Number(sourceTransform.transform_id)<1||sourceTransform.content!==result.content)throw new Error("source transform mismatch");
-   if(current()){setMhtmlRoot(verifiedMhtml);if(verifiedTranscription)setTranscription(verifiedTranscription);if(verifiedEpub)setEpub(verifiedEpub);setText(result.content);setTransform(sourceTransform);setCandidateId("");setSelection({start:0,end:0});setLatestState(state);setProof({structure:parsedStructure,loss:parsedLoss,quality});setReadbackFiles([{source_id:a.source_id,job_id,request_id:a.request_id,attempt:Number(state.attempt),name:"正文.txt",content:result.content,media_type:"text/plain"},{source_id:a.source_id,job_id,request_id:a.request_id,attempt:Number(state.attempt),name:"结构.json",content:structureOutput.content,media_type:"application/json"},{source_id:a.source_id,job_id,request_id:a.request_id,attempt:Number(state.attempt),name:"损失.json",content:lossOutput.content,media_type:"application/json"},{source_id:a.source_id,job_id,request_id:a.request_id,attempt:Number(state.attempt),name:"引擎回执.json",content:JSON.stringify(quality,null,2),media_type:"application/json"}]);await finish(a);}return record(parsedLoss);
+   if(current()){setMhtmlRoot(verifiedMhtml);if(verifiedTranscription)setTranscription(verifiedTranscription);if(verifiedEpub)setEpub(verifiedEpub);setText(result.content);setTransform(sourceTransform);savedCandidate.current=null;quoteRef.current={start:0,end:0};setCandidateTarget(undefined);setCandidateId("");setSelection({start:0,end:0});setQuoteError(false);setCandidateFailure(null);setLatestState(state);setProof({structure:parsedStructure,loss:parsedLoss,quality});setReadbackFiles([{source_id:a.source_id,job_id,request_id:a.request_id,attempt:Number(state.attempt),name:"正文.txt",content:result.content,media_type:"text/plain"},{source_id:a.source_id,job_id,request_id:a.request_id,attempt:Number(state.attempt),name:"结构.json",content:structureOutput.content,media_type:"application/json"},{source_id:a.source_id,job_id,request_id:a.request_id,attempt:Number(state.attempt),name:"损失.json",content:lossOutput.content,media_type:"application/json"},{source_id:a.source_id,job_id,request_id:a.request_id,attempt:Number(state.attempt),name:"引擎回执.json",content:JSON.stringify(quality,null,2),media_type:"application/json"}]);await finish(a);}return record(parsedLoss);
  }
  async function drive(a:ManualAttempt,send:boolean,current:()=>boolean){
   let next=a;const cap=a.mode==="split"?(mediaEstimate?.windowsTotal??0)+1:1;
@@ -290,47 +315,77 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
  async function perform(a:ManualAttempt,send:boolean){
    if(flight.current||capabilityFlight.current)return;flight.current=true;setBusy(true);setFailureDetails(null);if(send){setRefused(false);setAdmissionProof(null);}setAttempt(a);
   const generation=++loadGeneration.current;const current=()=>alive.current&&currentIdentity.current===a.identity&&loadGeneration.current===generation;publishDirty();
-  try{await drive(a,send,current);}catch(error){if(current()){const recovery=recoverableJobRefusal(error,a,a.source_id,a.kind);setFailureDetails({error:error instanceof Error?error.message:String(error),result:recovery?null:pending.current?"UNKNOWN":null,request:pending.current});if(recovery)setAdmissionProof((error as ApiError).jobAdmission!);else if(send&&error instanceof ApiError&&error.status>=400&&error.status<500){setRefused(true);setAdmissionProof(null);}setMessage(recovery?"已确认上次处理未受理；处理功能已停用。可在此启用，再点击“重试上次处理”；请求信息会保持不变。":`转换未完成或产物读取失败。${pending.current?"处理结果尚未确认；已保留上次请求，请检查结果或重试上次处理。":"已保留上次处理状态；仅显示已核对的内容。"}`);}}
+  try{await drive(a,send,current);}catch(error){if(current()){const recovery=recoverableJobRefusal(error,a,a.source_id,a.kind);setFailureDetails({origin:error,error:error instanceof Error?error.message:String(error),result:recovery?null:pending.current?"UNKNOWN":null,request:pending.current});if(recovery)setAdmissionProof((error as ApiError).jobAdmission!);else if(send&&error instanceof ApiError&&error.status>=400&&error.status<500){setRefused(true);setAdmissionProof(null);}setMessage(error instanceof Error&&error.message==="分段记录未提供；不能自动启动下一轮"
+   ?"分段记录未提供，已停止后续处理。":recovery?"已确认上次处理未受理；处理功能已停用。可在此启用，再点击“重试上次处理”；请求信息会保持不变。":`转换未完成或产物读取失败。${pending.current?"处理结果尚未确认；已保留上次请求，请检查结果或重试上次处理。":"已保留上次处理状态；仅显示已核对的内容。"}`);}}
   finally{window.dispatchEvent(new Event("archeaxis-job-changed"));if(current()){flight.current=false;setBusy(false);publishDirty();}}
  }
  async function execute(executionKind=kind){
-  if(readOnly||journal.blocked||journal.entries.some(e=>e.source_id===sourceId&&e.source_revision===sourceRevision)||!executionKind||flight.current||cancelFlight.current||pending.current||candidateRef.current.trim())return;
+  if(readOnly||journal.blocked||journal.entries.some(e=>e.source_id===sourceId&&e.source_revision===sourceRevision)||!executionKind||flight.current||cancelFlight.current||pending.current||pendingCandidate.current||candidateRef.current.trim())return;
   try{const a=freezeManualAttempt(sourceId,sourceRevision,executionKind,identity,false,executionKind==="transcribe"&&extension==="wav");setSplitProgress(null);setLatestState({state:"starting"});setMessage("正在启动真实转换…");await perform(a,true);}catch(error){setMessage(reportFailure(error));}
  }
  async function executeSplit(){
-  if(readOnly||journal.blocked||journal.entries.some(e=>e.source_id===sourceId&&e.source_revision===sourceRevision)||!kind||flight.current||cancelFlight.current||pending.current||candidateRef.current.trim()||!mediaEstimate)return;
+  if(readOnly||journal.blocked||journal.entries.some(e=>e.source_id===sourceId&&e.source_revision===sourceRevision)||!kind||flight.current||cancelFlight.current||pending.current||pendingCandidate.current||candidateRef.current.trim()||!mediaEstimate)return;
   try{const a=freezeManualAttempt(sourceId,sourceRevision,kind,identity,true,kind==="transcribe"&&extension==="wav");setSplitProgress(null);setLatestState({state:"starting"});setMessage(`分段执行第 1 次（单次上限 ${formatEstimate(MEDIA_CEILING_MS)}）；完成窗口仅以真实回执为准。`);await perform(a,true);}catch(error){setMessage(reportFailure(error));}
  }
  async function cancelCurrent(){
   const a=pending.current;if(!a||cancelFlight.current||capabilityFlight.current)return;cancelFlight.current=true;setCancelBusy(true);publishDirty();
   const boundIdentity=a.identity;let generation=loadGeneration.current;const current=()=>alive.current&&currentIdentity.current===boundIdentity&&loadGeneration.current===generation&&pending.current?.request_id===a.request_id;
   try{const ack=await coreCommand("job_execution_cancel",{job_id:a.job_id,request_id:a.request_id});if(!current())return;folderCancelAck(ack,a);setMessage("已收到取消申请；处理尚未确认取消，请以上次处理的最新状态为准。");if(!flight.current){const reconciliation=perform(a,false);generation=loadGeneration.current;await reconciliation;}}
-  catch(error){if(current()){reportFailure(error);setMessage("取消尚未确认；上次处理已保留。请查看运行诊断了解原因。");}}
+  catch(error){if(current()){reportFailure(error);setMessage("取消尚未确认，已保留上次处理。");}}
   finally{if(alive.current&&currentIdentity.current===boundIdentity&&loadGeneration.current===generation&&(!pending.current||pending.current.request_id===a.request_id)){cancelFlight.current=false;setCancelBusy(false);publishDirty();}}
  }
- async function createCandidate(){
-  if(readOnly||!transform||flight.current||cancelFlight.current||pending.current||selection.end<=selection.start||!candidateBody.trim())return;flight.current=true;publishDirty();const boundIdentity=identity;const generation=loadGeneration.current;const current=()=>alive.current&&currentIdentity.current===boundIdentity&&loadGeneration.current===generation;setBusy(true);const submittedBody=candidateRef.current;
+ async function createCandidate(readOnlyRetry=false){
+  if(readOnly||!transform||flight.current||cancelFlight.current||pending.current||!sourceRevision)return;
+  const checkDecision=readOnlyRetry&&!pendingCandidate.current&&!!researchOrigin&&matchesSaved();
+  const previous=checkDecision?savedCandidate.current:pendingCandidate.current;
+  if(previous==="unknown"||readOnlyRetry!==!!previous)return;
+  if(!previous&&(selection.end<=selection.start||!candidateBody.trim()||matchesSaved()))return;
+  if(transform.source_id!==sourceId||transform.raw_sha256!==sourceRevision||transform.content!==text
+     ||typeof transform.job_id!=="string"||typeof transform.transform_id!=="number")return;
+  const generation=loadGeneration.current;
+  const current=()=>alive.current&&currentIdentity.current===identity&&currentOrigin.current===originKey&&loadGeneration.current===generation;
+  let submitted=previous;
+  flight.current=true;publishDirty();setCandidateFailure(null);setCandidateTarget(undefined);setCandidateId("");setBusy(true);setMessage("");
   try{
-   const body={knowledge_type:"NOTE",body:submittedBody.trim(),source_id:sourceId,job_id:transform.job_id,transform_id:transform.transform_id,selection_start_utf16:selection.start,selection_end_utf16:selection.end,quote:text.slice(selection.start,selection.end)};
-   const receipt=record(await (researchOrigin
-    ?coreCommand("knowledge_from_research_transform",{body:{...body,research_origin:researchOrigin}})
-    :coreCommand("knowledge_from_transform",{body})));
-   const statusMatches=(status:unknown)=>status==="candidate"||(researchOrigin&&["accepted","rejected","superseded"].some(value=>value===status));
-   if(!statusMatches(receipt.status)||typeof receipt.knowledge_id!=="string"||typeof receipt.anchor_id!=="string")throw new Error("invalid candidate receipt");
+   const origin=researchOrigin?structuredClone(researchOrigin):undefined;
+   const matchesOrigin=(actual:unknown)=>origin?matchesResearchOrigin(actual,origin):actual==null;
+   const statusMatches=(status:unknown)=>status==="candidate"||!!origin&&["accepted","rejected","superseded"].some(value=>value===status);
+   if(!submitted){
+    const exactBody=candidateRef.current;
+    const {start,end}=selection;
+    const body={knowledge_type:"NOTE",body:exactBody.trim(),source_id:sourceId,job_id:transform.job_id,transform_id:transform.transform_id,selection_start_utf16:start,selection_end_utf16:end,quote:text.slice(start,end)};
+    pendingCandidate.current="unknown";
+    const receipt=record(await (origin
+     ?coreCommand("knowledge_from_research_transform",{body:{...body,research_origin:origin}})
+     :coreCommand("knowledge_from_transform",{body})));
+    if(!current())return;
+    if(!statusMatches(receipt.status)||typeof receipt.knowledge_id!=="string"||!receipt.knowledge_id.trim()
+       ||typeof receipt.anchor_id!=="string"||!receipt.anchor_id.trim()||receipt.source_id!==sourceId
+       ||receipt.raw_sha256!==sourceRevision||receipt.job_id!==transform.job_id||receipt.transform_id!==transform.transform_id
+       ||!matchesOrigin(receipt.research_origin))throw new Error("candidate receipt mismatch");
+    submitted={body:exactBody,start,end,target:{source_id:sourceId,source_revision:sourceRevision,sha256:sourceRevision,
+     job_id:transform.job_id,transform_id:transform.transform_id,knowledge_id:receipt.knowledge_id,anchor_id:receipt.anchor_id,
+     ...(origin?{research_origin:origin}:{})}};
+   }
+   pendingCandidate.current=submitted;
+   const {target}=submitted;
+   if(target.source_id!==sourceId||target.source_revision!==sourceRevision||target.job_id!==transform.job_id
+      ||target.transform_id!==transform.transform_id||!matchesOrigin(target.research_origin))throw new Error("candidate selection changed");
+   const saved=record(await coreCommand("knowledge_get",{id:target.knowledge_id}));
    if(!current())return;
-   if(receipt.source_id!==sourceId||receipt.raw_sha256!==sourceRevision||receipt.job_id!==transform.job_id||receipt.transform_id!==transform.transform_id
-      ||(researchOrigin&&!matchesResearchOrigin(receipt.research_origin,researchOrigin)))throw new Error("candidate provenance mismatch");
-   const saved=record(await coreCommand("knowledge_get",{id:receipt.knowledge_id}));
-   if(!current())return;
-   if(saved.knowledge_id!==receipt.knowledge_id||saved.source_id!==sourceId||saved.anchor_id!==receipt.anchor_id||saved.body!==submittedBody.trim()
+   if(saved.knowledge_id!==target.knowledge_id||saved.source_id!==sourceId||saved.anchor_id!==target.anchor_id||saved.body!==submitted.body.trim()
       ||!statusMatches(saved.status)||typeof saved.version!=="string"||!saved.version
-      ||(researchOrigin&&!matchesResearchOrigin(saved.research_origin,researchOrigin)))throw new Error("candidate body readback mismatch");
-   savedCandidateBody.current=submittedBody;
-   setCandidateTarget({source_id:sourceId,source_revision:sourceRevision!,sha256:sourceRevision!,job_id:String(transform.job_id),transform_id:Number(transform.transform_id),knowledge_id:receipt.knowledge_id,anchor_id:receipt.anchor_id,...(researchOrigin?{research_origin:researchOrigin}:{})});
-   setCandidateId(receipt.knowledge_id);
-   setMessage(!researchOrigin?"已创建来源与引文绑定的知识候选，尚未接受。":saved.status==="candidate"
+      ||!matchesOrigin(saved.research_origin))throw new Error("candidate body readback mismatch");
+   savedCandidate.current=submitted;pendingCandidate.current=null;
+   setCandidateTarget(target);setCandidateId(target.knowledge_id);
+   setMessage(readOnlyRetry&&saved.status==="candidate"?"已读回原候选，未再次创建。":!origin?"已创建来源与引文绑定的知识候选，尚未接受。":saved.status==="candidate"
     ?"已保留绑定固定研究结论和引文的知识候选，尚未接受。":"已读回绑定固定研究结论的知识条目，保留原有审核决定。");
-  }catch{if(current())setMessage("知识候选创建未确认，请保留正文与选区重试。");}finally{if(current()){flight.current=false;setBusy(false);publishDirty();}}
+  }catch(error){
+   if(!current())return;
+   const refused=!submitted&&error instanceof ApiError&&[400,403,404,409,422].includes(error.status);
+   if(refused)pendingCandidate.current=null;
+   setCandidateFailure({origin:error,stage:submitted?"read":refused?"refused":"write"});
+  }finally{if(current()){flight.current=false;setBusy(false);publishDirty();}}
  }
   // These existing text.extract readers report native values in params.format.locations.
   // Missing/ambiguous locations remain a Core refusal, never an invented page or byte offset.
@@ -348,7 +403,28 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
  return <section aria-label="真实转换产物">
  {ankiHistory ? <AnkiReviewHistory history={ankiHistory}/> : null}
  {htmlSnapshot?<HtmlSnapshot key={JSON.stringify([identity,citationJob])} snapshot={htmlSnapshot}/>:null}
- {mhtmlRoot?<section aria-label="MHTML 正文根部件"><h4>MHTML 正文根部件</h4><p>根部件：{mhtmlRoot.path}；字符集：{mhtmlRoot.charset}。其他部件 {mhtmlRoot.resources} 个，原字节保留在网页归档中。</p>{mhtmlRoot.contentId?<p>Content-ID 声明：{mhtmlRoot.contentId}</p>:null}{mhtmlRoot.location?<p>Content-Location 声明（未访问）：{mhtmlRoot.location}</p>:null}<p>以下位置对应解码 HTML 后的派生正文，含 MIME 部件路径；不是整份原件的字节位置或浏览器坐标。脚本、图片、样式和嵌入对象未执行或加载，引用地址仅作文字显示。</p></section>:null}{!readOnly?<JobJournalRecovery entries={journal.entries.filter(e=>e.source_id===sourceId&&e.source_revision===sourceRevision)} disabled={busy||cancelBusy||capabilityBusy||journal.blocked} onRestore={entry=>{if(pending.current&&pending.current.request_id!==entry.request_id)return;const restored:ManualAttempt={...entry,mode:entry.mode,identity};setAttempt(restored);setRefused(false);setAdmissionProof(null);setJob(entry.job_id);setMessage("已找回待确认的转换请求；请先检查实际状态。不会自动再次执行。");}} onAbandon={async entry=>{await journal.clear(entry.request_id,"abandon_unadmitted");if(alive.current&&pending.current?.request_id===entry.request_id)setAttempt(null);}}/>:null}{readOnly?<p>当前可以查看转换结果；转换执行和知识候选编辑暂不可用。定位引用时会另行保存位置。</p>:null}{readOnly&&readbackFiles.length?<section aria-label="派生结果下载"><p>以下是已保存的转换结果文件，可分别下载；它们不包含原件或全部媒体。</p><RawReceiptButton label="转换结果文件来源详细信息" category="data" payload={readbackFiles.map(file=>({source_id:file.source_id,job_id:file.job_id,request_id:file.request_id,attempt:file.attempt,name:file.name}))}/>{readbackFiles.map(file=><button key={file.name} onClick={()=>{try{downloadBytes(file.content,`${file.source_id}-${file.job_id}-${file.request_id}-attempt-${file.attempt>0?file.attempt:"UNVERIFIED"}-${file.name}`,file.media_type);setMessage(`已请求浏览器下载派生${file.name}；请在下载位置确认文件。`);}catch{setMessage("派生结果下载未完成；保留实际任务与输出。");}}}>下载派生{file.name}</button>)}</section>:null}{citationKind&&sourceRevision&&typeof citationJob==="string"?<StructureCitations sourceId={sourceId} revision={sourceRevision} jobId={citationJob} kind={citationKind} onAnchor={onAnchor}/>:null}<p>功能已连接不代表处理成功；请以本次任务结果和内容损失说明为准。</p>{["transcribe","video"].includes(kind??"")?<p>媒体头信息探测不表示已解码、转写或核对时间段内容。</p>:null}{kind==="media"?<p>仅探测媒体头信息；不表示已解码、转写或核对时间段内容。</p>:kind==="archive"?<p>容器清点与成员正文处理分别记录；清点成功不表示所有成员已读取。</p>:null}<RawReceiptButton label="处理能力详细信息" payload={capabilities} />{mediaEstimate?<div className="media-estimate"><p>原件时长 {formatEstimate(Math.round((mediaDurationSeconds??0)*1000))}；按当前声明策略（CPU 系数 {MEDIA_REALTIME_FACTOR}、单作业上限 {formatEstimate(MEDIA_CEILING_MS)}）整体执行预计 {formatEstimate(mediaEstimate.wholeEstimatedMs)}。</p>{mediaEstimate.wholeExceedsCeiling?<p>整体执行预计 {formatEstimate(mediaEstimate.wholeEstimatedMs)}，已超过单作业上限，无法在一次执行内完成；此原件需分 {mediaEstimate.windowsTotal} 段（每段约 {formatEstimate(mediaEstimate.windowAudioMs)} 音频，单段预计 {formatEstimate(mediaEstimate.windows[0].estimatedMs)}）。请选择“切分执行”；整体执行会在 {formatEstimate(MEDIA_CEILING_MS)} 处被中止。</p>:<p>整体执行在上限内，可直接执行；也可由你选择切分执行——分段按录音自身的时长在同一策略下划分，结果同源。</p>}{splitProgress?<p>{describeSplit(splitProgress)}</p>:null}</div>:null}{!readOnly&&(mediaEstimate?<><button disabled={busy||cancelBusy||journal.blocked||persistedFrozen||!!frozen||!!candidateBody.trim()||mediaEstimate.wholeExceedsCeiling} onClick={()=>void execute()}>{mediaEstimate.wholeExceedsCeiling?"整体执行（超过单作业上限，已停用）":"整体执行"}</button><button disabled={busy||cancelBusy||journal.blocked||persistedFrozen||!!frozen||!!candidateBody.trim()} onClick={()=>void executeSplit()}>切分执行（{mediaEstimate.windowsTotal} 段，可续跑）</button></>:kind?<button disabled={busy||cancelBusy||journal.blocked||persistedFrozen||!!frozen||!!candidateBody.trim()} onClick={()=>void execute()}>{kind==="media"?"执行媒体头信息探测":kind==="archive"?"清点容器与登记成员":kind==="transcribe"?"执行真实语音转写":kind==="video"?"执行真实视频分析":"执行真实内容转换"}</button>:<p>此格式尚无当前阅读转换通路，原件已保留。</p>)}{!readOnly&&["transcribe","video"].includes(kind??"")?<button disabled={busy||cancelBusy||journal.blocked||persistedFrozen||!!frozen||!!candidateBody.trim()} onClick={()=>void execute("media")}>执行媒体头信息探测</button>:null}{!readOnly&&frozen?<div><p>已保留本次处理请求；单次处理上限 {formatEstimate(frozen.body.deadline_ms)}。检查或重试时沿用已保存的请求信息。</p>{frozen.mode==="split"?<p>检查完成的分段后，会按既有计划继续下一轮处理；已完成的分段会复用。</p>:null}<details><summary>上次处理请求详情</summary><p>执行请求已冻结：{frozen.request_id}；单次预算 {frozen.body.deadline_ms/1000}s。未知结果不会产生新作业。</p>{job?<p>最新任务 {job}</p>:null}</details><button disabled={busy||cancelBusy||capabilityBusy||refused} onClick={()=>void perform(frozen,true)}>重试上次处理</button><button disabled={busy||cancelBusy||capabilityBusy} onClick={()=>void perform(frozen,false)}>检查上次处理结果</button><button disabled={cancelBusy||capabilityBusy} onClick={()=>void cancelCurrent()}>请求取消当前转换</button>{admissionProof?<FrozenCapabilityRecovery key={frozen.request_id} proof={admissionProof} attempt={frozen} source={frozen.source_id} kind={frozen.kind} disabled={busy||cancelBusy} current={()=>alive.current&&currentIdentity.current===frozen.identity&&pending.current?.request_id===frozen.request_id&&!flight.current&&!cancelFlight.current} onBusyChange={value=>{if(alive.current&&currentIdentity.current===frozen.identity&&pending.current?.request_id===frozen.request_id){capabilityFlight.current=value;setCapabilityBusy(value);}}}/>:null}</div>:null}{epub?<EpubParagraphs proof={epub} seek={epubSeek} onSeek={onEpubSeek} onAnchor={onAnchor}/>:null}{transcription?<TranscriptionCues proof={transcription} onTimeSeek={onTimeSeek} onAnchor={onAnchor}/>:null}{job&&!frozen?<details><summary>处理任务详情</summary><p>最新任务 {job}</p></details>:null}<ConversionRecoveryNotice status={latestState}/>{latestState?<RawReceiptButton label="最新处理状态与错误记录" payload={latestState} />:null}{/* The one announce path of this surface: every round of execute / split-execute / candidate creation writes its loading, success or failure sentence here, and the persisted ceiling advisory and split readout above stay plain text, so one action is announced exactly once instead of three times. */}{message?<p role="status">{message}</p>:null}{failureDetails?<details><summary>上次处理错误详情</summary><p>{userErrorMessage(failureDetails.error)}</p><RawReceiptButton label="上次处理错误详细信息" payload={failureDetails}/></details>:null}{text&&transform&&typeof transform.transform_id==="number"&&typeof transform.raw_sha256==="string"&&typeof transform.content==="string"?<TransformQuestion key={`material:${transform.job_id}:${transform.transform_id}:${transform.raw_sha256}`} sourceId={sourceId} transform={transform}/>:null}{text?<><pre aria-label="Core 提取正文">{text}</pre><label>选择实际引文 <textarea readOnly value={text} onSelect={event=>setSelection({start:event.currentTarget.selectionStart,end:event.currentTarget.selectionEnd})}/></label><p>已选引文：{text.slice(selection.start,selection.end)}</p>{!readOnly?<><label>知识候选正文 <textarea value={candidateBody} disabled={busy} onChange={event=>{candidateRef.current=event.target.value;setCandidateBody(event.target.value);publishDirty();}}/></label><button disabled={busy||cancelBusy||!!frozen||!transform||selection.end<=selection.start||!candidateBody.trim()} onClick={()=>void createCandidate()}>创建知识候选</button>{candidateId?<p>候选 {candidateId} <button disabled={!candidateTarget} onClick={()=>onKnowledge?.(candidateTarget)}>前往知识库审核</button></p>:null}</>:null}</>:null}{docxResult?<DocxBodyImages key={JSON.stringify([identity,citationJob])} sourceId={sourceId} structure={docxResult.loss?.params?.worker_structure} text={text} unresolved={docxResult.loss?.params?.unresolved_body_image_references}/>:null}{proof&&typeof proof==="object"&&"structure" in proof?<StructurePreview key={job} structure={proof.structure} text={text}/>:null}{proof?<><ResultTransparency proof={proof}/><p>请结合正文、结构和内容损失说明检查本次结果；处理能力可用不代表内容识别准确。</p><RawReceiptButton label="损失、引擎与处理记录" payload={proof} /></>:null}</section>;
+ {mhtmlRoot?<section aria-label="MHTML 正文根部件"><h4>MHTML 正文根部件</h4><p>根部件：{mhtmlRoot.path}；字符集：{mhtmlRoot.charset}。其他部件 {mhtmlRoot.resources} 个，原字节保留在网页归档中。</p>{mhtmlRoot.contentId?<p>Content-ID 声明：{mhtmlRoot.contentId}</p>:null}{mhtmlRoot.location?<p>Content-Location 声明（未访问）：{mhtmlRoot.location}</p>:null}<p>以下位置对应解码 HTML 后的派生正文，含 MIME 部件路径；不是整份原件的字节位置或浏览器坐标。脚本、图片、样式和嵌入对象未执行或加载，引用地址仅作文字显示。</p></section>:null}{!readOnly?<JobJournalRecovery entries={journal.entries.filter(e=>e.source_id===sourceId&&e.source_revision===sourceRevision)} disabled={busy||cancelBusy||capabilityBusy||journal.blocked} onRestore={entry=>{if(pending.current&&pending.current.request_id!==entry.request_id)return;const restored:ManualAttempt={...entry,mode:entry.mode,identity};setAttempt(restored);setRefused(false);setAdmissionProof(null);setJob(entry.job_id);setMessage("已找回待确认的转换请求；请先检查实际状态。不会自动再次执行。");}} onAbandon={async entry=>{await journal.clear(entry.request_id,"abandon_unadmitted");if(alive.current&&pending.current?.request_id===entry.request_id)setAttempt(null);}}/>:null}{readOnly?<p>当前可以查看转换结果；转换执行和知识候选编辑暂不可用。定位引用时会另行保存位置。</p>:null}{readOnly&&readbackFiles.length?<section aria-label="派生结果下载"><p>以下是已保存的转换结果文件，可分别下载；它们不包含原件或全部媒体。</p><RawReceiptButton label="转换结果文件来源详细信息" category="data" payload={readbackFiles.map(file=>({source_id:file.source_id,job_id:file.job_id,request_id:file.request_id,attempt:file.attempt,name:file.name}))}/>{readbackFiles.map(file=><button key={file.name} onClick={()=>{try{downloadBytes(file.content,`${file.source_id}-${file.job_id}-${file.request_id}-attempt-${file.attempt>0?file.attempt:"UNVERIFIED"}-${file.name}`,file.media_type);setMessage(`已请求浏览器下载派生${file.name}；请在下载位置确认文件。`);}catch{setMessage("派生结果下载未完成；保留实际任务与输出。");}}}>下载派生{file.name}</button>)}</section>:null}{citationKind&&sourceRevision&&typeof citationJob==="string"?<StructureCitations sourceId={sourceId} revision={sourceRevision} jobId={citationJob} kind={citationKind} onAnchor={onAnchor}/>:null}{["transcribe","video"].includes(kind??"")?<p>媒体头信息探测不表示已解码、转写或核对时间段内容。</p>:null}{kind==="media"?<p>仅探测媒体头信息；不表示已解码、转写或核对时间段内容。</p>:kind==="archive"?<p>容器清点与成员正文处理分别记录；清点成功不表示所有成员已读取。</p>:null}<RawReceiptButton label="处理能力详细信息" payload={capabilities} />{mediaEstimate?<div className="media-estimate"><p>原件时长 {formatEstimate(Math.round((mediaDurationSeconds??0)*1000))}；按当前声明策略（CPU 系数 {MEDIA_REALTIME_FACTOR}、单作业上限 {formatEstimate(MEDIA_CEILING_MS)}）整体执行预计 {formatEstimate(mediaEstimate.wholeEstimatedMs)}。</p>{mediaEstimate.wholeExceedsCeiling?<p>整体执行预计 {formatEstimate(mediaEstimate.wholeEstimatedMs)}，已超过单作业上限，无法在一次执行内完成；此原件需分 {mediaEstimate.windowsTotal} 段（每段约 {formatEstimate(mediaEstimate.windowAudioMs)} 音频，单段预计 {formatEstimate(mediaEstimate.windows[0].estimatedMs)}）。请选择“切分执行”；整体执行会在 {formatEstimate(MEDIA_CEILING_MS)} 处被中止。</p>:<p>整体执行在上限内，可直接执行；也可由你选择切分执行——分段按录音自身的时长在同一策略下划分，结果同源。</p>}{splitProgress?<p>{describeSplit(splitProgress)}</p>:null}</div>:null}{!readOnly&&(mediaEstimate?<><button disabled={busy||cancelBusy||journal.blocked||persistedFrozen||!!frozen||conversionBlocked||mediaEstimate.wholeExceedsCeiling} onClick={()=>void execute()}>{mediaEstimate.wholeExceedsCeiling?"整体执行（超过单作业上限，已停用）":"整体执行"}</button><button disabled={busy||cancelBusy||journal.blocked||persistedFrozen||!!frozen||conversionBlocked} onClick={()=>void executeSplit()}>切分执行（{mediaEstimate.windowsTotal} 段，可续跑）</button></>:kind?<button disabled={busy||cancelBusy||journal.blocked||persistedFrozen||!!frozen||conversionBlocked} onClick={()=>void execute()}>{kind==="media"?"执行媒体头信息探测":kind==="archive"?"清点容器与登记成员":kind==="transcribe"?"执行真实语音转写":kind==="video"?"执行真实视频分析":"执行真实内容转换"}</button>:<p>此格式尚无当前阅读转换通路，原件已保留。</p>)}{!readOnly&&["transcribe","video"].includes(kind??"")?<button disabled={busy||cancelBusy||journal.blocked||persistedFrozen||!!frozen||conversionBlocked} onClick={()=>void execute("media")}>执行媒体头信息探测</button>:null}{!readOnly&&frozen?<div><p>已保留本次处理请求；单次处理上限 {formatEstimate(frozen.body.deadline_ms)}。检查或重试时沿用已保存的请求信息。</p>{frozen.mode==="split"?<p>检查完成的分段后，会按既有计划继续下一轮处理；已完成的分段会复用。</p>:null}{!failureDetails&&<RawReceiptButton label="上次处理请求详情" payload={{request_id:frozen.request_id,job_id:job||null,deadline_ms:frozen.body.deadline_ms}}/>}<button disabled={busy||cancelBusy||capabilityBusy||refused} onClick={()=>void perform(frozen,true)}>重试上次处理</button><button disabled={busy||cancelBusy||capabilityBusy} onClick={()=>void perform(frozen,false)}>检查上次处理结果</button><button disabled={cancelBusy||capabilityBusy} onClick={()=>void cancelCurrent()}>请求取消当前转换</button>{admissionProof?<FrozenCapabilityRecovery key={frozen.request_id} proof={admissionProof} attempt={frozen} source={frozen.source_id} kind={frozen.kind} disabled={busy||cancelBusy} current={()=>alive.current&&currentIdentity.current===frozen.identity&&pending.current?.request_id===frozen.request_id&&!flight.current&&!cancelFlight.current} onBusyChange={value=>{if(alive.current&&currentIdentity.current===frozen.identity&&pending.current?.request_id===frozen.request_id){capabilityFlight.current=value;setCapabilityBusy(value);}}}/>:null}</div>:null}{epub?<EpubParagraphs proof={epub} seek={epubSeek} onSeek={onEpubSeek} onAnchor={onAnchor}/>:null}{transcription?<TranscriptionCues proof={transcription} onTimeSeek={onTimeSeek} onAnchor={onAnchor}/>:null}<ConversionRecoveryNotice status={latestState}/>{latestState?<RawReceiptButton label="最新处理状态与错误记录" payload={latestState} />:null}{/* The one announce path of this surface: every round of execute / split-execute / candidate creation writes its loading, success or failure sentence here, and the persisted ceiling advisory and split readout above stay plain text, so one action is announced exactly once instead of three times. */}{message?<p role="status">{message}</p>:null}{failureDetails&&<RawReceiptButton label="上次处理错误详细信息" failure={failureDetails.origin} payload={{
+   error:failureDetails.error,result:failureDetails.result,
+   request_id:failureDetails.request?.request_id??frozen?.request_id,job_id:failureDetails.request?.job_id??job,deadline_ms:failureDetails.request?.body.deadline_ms??frozen?.body.deadline_ms
+ }}/>}{text&&transform&&typeof transform.transform_id==="number"&&typeof transform.raw_sha256==="string"&&typeof transform.content==="string"?<TransformQuestion key={`material:${transform.job_id}:${transform.transform_id}:${transform.raw_sha256}`} sourceId={sourceId} transform={transform}/>:null}{text?<section className="job-excerpt" aria-label="引文与知识候选">
+    <details><summary>查看提取正文</summary><pre aria-label="Core 提取正文">{text}</pre></details>
+    <label>选择实际引文 <textarea readOnly value={text} onSelect={event=>selectQuote(event.currentTarget)}/></label>
+    {quoteError?<p role="alert">引文截断了字符，请重新选择。</p>
+      :selection.end>selection.start?<p>已选引文：{text.slice(selection.start,selection.end)}</p>:null}
+    {!readOnly?<><label>知识候选正文 <textarea value={candidateBody} disabled={busy} onChange={event=>{candidateRef.current=event.target.value;setCandidateBody(event.target.value);publishDirty();}}/></label>
+    {pendingCandidate.current==="unknown"?
+      <button disabled={busy} onClick={()=>{pendingCandidate.current=null;setCandidateFailure(null);publishDirty();}}>{busy?"正在创建候选…":"已核对，继续编辑"}</button>
+     :pendingCandidate.current?
+      <button disabled={busy||cancelBusy||!!frozen||!transform} onClick={()=>void createCandidate(true)}>{busy?"正在读取候选…":"重新读取候选"}</button>
+     :researchOrigin&&matchesSaved()?
+      <button disabled={busy||cancelBusy||!!frozen||!transform} onClick={()=>void createCandidate(true)}>重新读取审核状态</button>
+     :<button disabled={busy||cancelBusy||!!frozen||!transform||selection.end<=selection.start||!candidateBody.trim()||matchesSaved()} onClick={()=>void createCandidate()}>创建知识候选</button>}
+    {candidateFailure&&<>
+      <p role="alert">{candidateFailure.stage==="read"?"候选读回未确认，重新读取不会再次创建。":candidateFailure.stage==="refused"?"知识候选创建被拒绝，请检查已有候选和引文。":"知识候选创建未确认，请先在知识库核对。"}</p>
+      <RawReceiptButton label={candidateFailure.stage==="read"?"知识候选读回未确认":candidateFailure.stage==="refused"?"知识候选创建被拒绝":"知识候选创建未确认"} failure={candidateFailure.origin} payload={{state:candidateFailure.stage==="refused"?"refused":"unknown"}}/>
+    </>}
+    {candidateId?<p>{!matchesSaved()&&"当前正文或选区变更未保存，审核入口仅对应上次候选。"}<button disabled={!candidateTarget} onClick={()=>onKnowledge?.(candidateTarget)}>前往知识库审核</button></p>:null}</>:null}
+   </section>:null}{docxResult?<DocxBodyImages key={JSON.stringify([identity,citationJob])} sourceId={sourceId} structure={docxResult.loss?.params?.worker_structure} text={text} unresolved={docxResult.loss?.params?.unresolved_body_image_references}/>:null}{proof&&typeof proof==="object"&&"structure" in proof?<StructurePreview key={job} structure={proof.structure} text={text}/>:null}{proof?<><ResultTransparency proof={proof}/><RawReceiptButton label="损失、引擎与处理记录" payload={proof} /></>:null}</section>;
 }
 
 function TransformQuestion({sourceId,transform}:{sourceId:string;transform:Record<string,unknown>}){

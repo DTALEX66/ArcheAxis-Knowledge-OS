@@ -30,7 +30,7 @@ it("probes only after an explicit click and blocks a duplicate pending request",
   expect(bridge.call).toHaveBeenCalledTimes(1);
   expect(bridge.call).toHaveBeenCalledWith("machine_inventory");
   resolve(reply);
-  await waitFor(() => expect(screen.getByLabelText("本地模型清单探测结果")).toHaveTextContent("加载状态未知，推理尚未验证"));
+  await waitFor(() => expect(screen.getByLabelText("本地模型清单探测结果")).toHaveTextContent("共 1 项，推理未验证"));
 });
 
 it("ignores a late result after changing knowledge", async () => {
@@ -40,7 +40,7 @@ it("ignores a late result after changing knowledge", async () => {
   await userEvent.setup().click(screen.getByRole("button", {name:"探测本地模型清单"}));
   ui.rerender(<MachineAnswerPanel knowledgeId="k2" />);
   resolve(reply);
-  await waitFor(() => expect(screen.getByLabelText("本地模型清单探测结果")).toHaveTextContent("清单未探测"));
+  await waitFor(() => expect(screen.getByLabelText("本地模型清单探测结果")).toBeEmptyDOMElement());
   expect(screen.getByLabelText("本地模型清单探测结果")).not.toHaveTextContent("共 1 项");
 });
 

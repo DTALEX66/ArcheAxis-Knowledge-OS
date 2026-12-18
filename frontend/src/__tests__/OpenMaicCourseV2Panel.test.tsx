@@ -125,7 +125,7 @@ describe("saved OpenMAIC pending attempts", () => {
       if (operation === "learning_provider_answer_draft_read") return draftReceipt(activity, request.attempt_id);
       expect(operation).toBe(`learning_provider_attempt_${action}`);
       expect(request.attempt_id).toBe("attempt_b");
-      if (++writes === 1) throw new Error("lost acknowledgement");
+      if (++writes === 1) throw new Error(action === "submit" ? "答题草稿写入失败：SQLite /fixture/private.sqlite" : "lost acknowledgement");
       if (action === "cancel") {
         cancelled = request.body.client_cancel_id;
         return {
@@ -149,6 +149,8 @@ describe("saved OpenMAIC pending attempts", () => {
     expect(storage.call.mock.calls.map(([op]) => op)).toEqual(["learning_provider_activity_get"]);
     const orphan = screen.getByText("此尝试来自较早的恢复代次，仅保留历史。").closest("li")!;
     expect(orphan).toHaveAttribute("data-course-attempt-id", "attempt_orphan");
+    expect(orphan.textContent).not.toContain("attempt_orphan");
+    expect(screen.getByRole("button", { name: "查看诊断：课件作答记录标识" })).toBeEnabled();
     expect(orphan).toBeVisible();
     expect(within(orphan).queryByRole("button")).not.toBeInTheDocument();
 
@@ -163,8 +165,13 @@ describe("saved OpenMAIC pending attempts", () => {
     expect(screen.getByRole("button", { name: "继续此尝试" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: action === "submit" ? "保存作答" : "取消本次" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("同请求重试");
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/答题草稿写入失败|SQLite|private\.sqlite|lost acknowledgement/);
+    expect(screen.queryByText(/正在保存并核对同一作答|正在核对取消结果/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "查看诊断：课件作答失败" })).toBeEnabled();
+    expect(writes).toBe(1);
     await user.click(screen.getByRole("button", { name: action === "submit" ? "重试保存同一作答" : "重试取消" }));
     expect(await screen.findByText(action === "submit" ? /本次作答已保存并读回核对/ : /本次作答已取消/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "查看诊断：课件作答失败" })).not.toBeInTheDocument();
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
     const requests = storage.call.mock.calls.filter(([op]) => op === `learning_provider_attempt_${action}`);
     expect(requests).toHaveLength(2);
@@ -281,6 +288,8 @@ describe("limited offline v2 course view", () => {
     render(<ImportedCoursePanel />); await select();
     await userEvent.setup().click(await screen.findByRole("button", { name: "仅保全课程原件" }));
     expect(await screen.findByText(/原件已保全并读回核对/)).toHaveTextContent("未创建课程");
+    expect(screen.queryByText(/source1/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "查看诊断：课程原件标识" })).toBeEnabled();
     expect(storage.preserve).toHaveBeenCalledTimes(1);
     expect(storage.save).not.toHaveBeenCalled();
   });

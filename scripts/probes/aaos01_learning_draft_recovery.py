@@ -8,6 +8,7 @@ injected ACK loss, model calls, or submitted review counts stand in for recovery
 from __future__ import annotations
 
 import base64
+import copy
 import json
 import uuid
 
@@ -54,8 +55,7 @@ const observed={answer:answer?.value,editable:!!answer&&!answer.disabled,
 answer_revealed:!!article?.querySelector('section[aria-label="答案与核对内容"]'),
 checked_correct:correct?.checked?true:incorrect?.checked?false:null,
 rating:rating?.value?Number(rating.value):null,
-question:article?.querySelector('h3 + p')?.textContent,
-knowledge:article?.querySelector('small')?.textContent};
+question:article?.querySelector('.learning-question')?.textContent};
 """
 
 
@@ -68,7 +68,11 @@ def assert_visible(observed, expected, assessment):
 
 
 def click_with_navigation(ui, label):
-    ui.click(label)
+    # A leave prompt can block the native pointer observer *during* click().
+    # Resume the read only. Never deliver the click twice or skip its proof.
+    guarded = copy.copy(ui)
+    guarded.js = lambda script, *args: wait_with_navigation(ui, lambda value: ui.js(value, *args), script)
+    guarded.click(label)
     if ui.accept_navigation_alert:
         ui.accept_navigation_alert()
 
@@ -99,14 +103,38 @@ def cold_recover(*, ui, read, js, wait, restart, poll, pin, expected, page, repo
     assert after["state"].get("learning_drafts", {}) == before["state"].get("learning_drafts", {})
     assert_unsubmitted(after, expected, history, read("learning_history", {"item_key": key}), read("assessment_get", {"item_key": key}), pin)
     ui.page("06", confirm_navigation=True)
-    summary = json.dumps("学习草稿 " + key + " · " + pin["knowledge_version"], ensure_ascii=False)
-    ui.click_selector("//section[@aria-label='未提交学习草稿']//summary[normalize-space(.)=" + summary + " and not(ancestor-or-self::*[@hidden])]")
-    click_with_navigation(ui, "打开草稿题目 " + key)
+    # Use the fixed question, never a title, list index or the first same-named item.
+    assert '"' not in pin["assessment_id"]
+    row = ("//section[@aria-label='未提交学习草稿']/details[@data-assessment-id="
+           + json.dumps(pin["assessment_id"]) + " and not(ancestor-or-self::*[@hidden])]")
+    ui.click_revealed_selector(row + "/summary")
+    ui.click_revealed_selector(row + "//button[normalize-space(.)='打开草稿题目']")
     wait(OBSERVE + "return observed.editable && observed.answer===" + json.dumps(expected["answer"]) + ";")
     click_with_navigation(ui, "练习此学习项目" if page == "11" else "复习此学习项目")
     wait("return location.hash===" + json.dumps("#page=" + page))
     wait(OBSERVE + "return observed.editable && observed.answer===" + json.dumps(expected["answer"]) + ";")
-    observed = js(OBSERVE + "return observed;")
+    # The complete binding is disclosed on demand, also for the restored destination.
+    def expanded(selector):
+        return js("return document.evaluate(" + json.dumps(selector) +
+                  ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue?.open;")
+    if not expanded(row):
+        ui.click_revealed_selector(row + "/summary")
+    identity = row + "/details"
+    if not expanded(identity):
+        ui.click_revealed_selector(identity + "/summary")
+    revision = identity + "/p[@class='learning-draft-revision']"
+    ui.reveal_selector(revision)
+    # Bind the visible revision to this exact expanded draft and visible review.
+    # A different draft can precede this one in the list, even after a cold start.
+    observed = js(OBSERVE + "const path=" + json.dumps(revision) + """;
+const hits=document.evaluate(path,document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);
+const n=hits.snapshotItem(0), r=n?.getBoundingClientRect();
+const target=r&&document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);
+if(hits.snapshotLength===1 && n.closest('details[open][data-assessment-id]') &&
+   n.parentElement.open && n.closest('.stitch-learning-review')===article?.closest('.stitch-learning-review') &&
+   target && n.contains(target)) observed.knowledge=n.textContent;
+return observed;""")
+    report["visible"] = observed
     assert_visible(observed, expected, assessment)
     assert_unsubmitted(read("ui_state_read"), expected, history, read("learning_history", {"item_key": key}), read("assessment_get", {"item_key": key}), pin)
     report.update(status="PASS", cold_restart=True, visible=observed, pending_reviews=0, new_review_events=0, source_binding="EXACT_ASSESSMENT_SOURCE_AND_KNOWLEDGE")

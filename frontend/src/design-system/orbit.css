@@ -1,0 +1,323 @@
+/* Orbit 3.1. A single workspace frame for every page. Keep retained tabs and native tools operable. */
+.fusion-workspace[data-fusion-workspace="true"] {
+  --orbit-line:#e2e6ee;
+  --orbit-frame:#eef0f4;
+  --orbit-paper:var(--workspace-panel);
+  --orbit-soft:#f6f7f9;
+  --orbit-blue:#2556c9;
+  --orbit-muted:color-mix(in srgb,var(--workspace-text) 68%,var(--orbit-paper));
+  --orbit-pad:clamp(18px,3.65vw,52px);
+  background:var(--orbit-frame);
+}
+.fusion-location strong {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--workspace-text)}
+.fusion-location .orbit-location-root {margin:0;white-space:nowrap}
+.dock-workspace > .dock-workspace-notice {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:4px var(--orbit-pad);margin:0;border-bottom:1px solid var(--orbit-line);
+}
+html[data-aaos-theme] .fusion-workspace .activity-dock .activity-dock-summary button {
+  background:transparent;box-shadow:none;border:1px solid transparent;color:inherit;
+  padding:2px 6px;border-radius:6px;
+}
+html[data-aaos-theme] .fusion-workspace .activity-dock .activity-dock-summary button:hover {
+  background:var(--orbit-soft);border-color:var(--orbit-line);
+}
+html[data-aaos-theme] .fusion-workspace .activity-dock .activity-dock-summary .raw-receipt {color:var(--orbit-blue)}
+.orbit-paragraph-pin {display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin:8px 0 14px}
+.orbit-paragraph-pin select {max-width:min(32ch,42vw);margin-left:8px}
+.orbit-paragraph-pin small {color:inherit}
+html[data-aaos-theme="black"] .fusion-workspace[data-fusion-workspace="true"] {
+  --orbit-blue:#93b9ff;
+  --orbit-line:color-mix(in srgb,var(--workspace-text) 15%,var(--orbit-paper));
+  --orbit-soft:color-mix(in srgb,var(--workspace-text) 6%,var(--orbit-paper));
+  --orbit-frame:#0b0d11;
+}
+@media (min-width:961px) {
+  html[data-aaos-theme] .fusion-workspace[data-fusion-workspace="true"] {
+    padding:9px 9px 9px 0;
+    --rail:218px;
+    & .fusion-header { background:transparent;border-radius:0 18px 0 0; padding:0; min-height:58px; gap:0; border:0; flex-wrap:nowrap }
+    & .fusion-brand { width:var(--rail); justify-content:center }
+    & .fusion-location { margin:0; min-width:0; padding:0 24px; font-size:13px; align-self:stretch; display:flex; align-items:center; background:var(--orbit-paper); border-radius:18px 0 0 0 }
+    & .fusion-header > :not(.fusion-brand,.fusion-location) {background:var(--orbit-paper);align-self:stretch;display:flex;align-items:center;padding-inline:7px;border-radius:0}
+    & .fusion-header > :last-child {border-radius:0 18px 0 0;padding-right:18px}
+    & .fusion-header button { box-shadow:none; font-size:13px; font-weight:500; border-color:transparent }
+    & .fusion-rail { flex:0 0 var(--rail); width:var(--rail); background:transparent; border:0; gap:6px; padding:40px 13px 4px 15px }
+    & .fusion-rail > button { display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:46px; flex-shrink:0; padding:0 12px; font-size:14px; font-weight:450; color:var(--orbit-muted); border-radius:13px; box-shadow:none; border-color:transparent }
+    & .fusion-rail > button[aria-current="page"] {background:linear-gradient(120deg,color-mix(in srgb,#38bdf8 9%,var(--orbit-paper)),color-mix(in srgb,#818cf8 7%,var(--orbit-paper)));color:var(--workspace-text);border:1px solid var(--orbit-paper);box-shadow:0 3px 9px #1927440a;font-weight:650}
+    & .fusion-rail > [aria-current="page"] {position:relative}
+    & .fusion-rail > [aria-current="page"]::before {content:"";display:block;position:absolute;left:1px;top:calc(50% - 11px);width:3px;height:22px;border-radius:3px;background:var(--orbit-blue)}
+    & .fusion-rail > [aria-current="page"] svg {color:var(--orbit-blue)}
+    & .fusion-rail [data-page-id="05"][aria-current="page"] svg {color:#e64c78}
+    & .fusion-rail [data-page-id="06"][aria-current="page"] svg {color:#099e79}
+    & .fusion-rail > button:hover {background:var(--orbit-paper);color:var(--workspace-text)}
+    & .orbit-view-section {border-top:1px solid var(--orbit-line);padding-top:21px;margin-top:17px;color:var(--orbit-muted)}
+    & .orbit-view-section > span {display:block;padding:3px 11px 9px;font-size:13px}
+    & .orbit-view-section .fusion-view-tools details {position:static;margin:0;padding:0;background:transparent;border:0}
+    & .orbit-view-section .fusion-view-tools details > summary {
+      display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:8px 12px;min-height:40px;font-size:14px;font-weight:450;
+    }
+    & .orbit-view-section .fusion-view-tools details > summary > span {
+      position:static;clip-path:none;width:auto;height:auto;overflow:visible;white-space:normal;
+    }
+    & .orbit-view-section .fusion-view-tools :is(.dock-open-view-list,.dock-layout-body) {
+      position:fixed;top:min(42dvh,360px);left:calc(var(--rail) + 6px);right:auto;max-height:54dvh;z-index:30;
+      overflow:auto;box-shadow:0 6px 26px #11182721;
+    }
+    & .fusion-desk { border-top:1px solid var(--orbit-line); background:var(--orbit-paper);border-radius:0;overflow:hidden }
+    & .dock-business-host>.space-view:has(>.orbit-workbench) {padding:0}
+    & .activity-dock {font-size:12px;margin-left:var(--rail);min-height:32px;padding-inline:24px;background:var(--orbit-paper);border-color:var(--orbit-line);border-radius:0 0 18px 18px}
+  }
+}
+html[data-aaos-theme] .fusion-workspace :is(.orbit-workbench,.orbit-research) {
+  color:var(--workspace-text); font-size:14px;
+  & :is(h3,p,header) {margin:0}
+  & h3 {font-size:16px;line-height:1.4;font-weight:650}
+  & button {font-size:13px;box-shadow:none;border:1px solid var(--orbit-line);background:transparent;border-radius:10px;font-weight:550;cursor:pointer}
+  & small {font-size:13px;color:var(--orbit-muted);font-weight:400}
+  & :is(.orbit-tools,.orbit-recent,.orbit-claim,.orbit-pair) button {display:flex;align-items:center;gap:12px;background:transparent;border:0;padding:4px 0;color:var(--orbit-blue);min-height:28px}
+  & :is(.orbit-tools,.orbit-recent,.orbit-pair) :is(b,span) {min-width:0;color:var(--workspace-text);text-align:left}
+  & :is(.orbit-tools,.orbit-recent,.orbit-pair) i {display:grid;place-items:center;background:#4586de20;color:var(--orbit-blue);width:33px;height:33px;border-radius:9px;flex:none}
+  & button:hover:not(:disabled) { background:var(--orbit-soft); color:var(--orbit-blue) }
+  & :is(.orbit-file,.orbit-pair button)>span {flex:1}
+  & :is(.orbit-file,.orbit-pair) b {font-size:15px;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  & :is(.orbit-file,.orbit-pair) small {display:block;margin-top:2px}
+  & :is(.orbit-recent,.orbit-pair)>header, & .orbit-pair article header {display:flex;align-items:center;gap:16px;justify-content:space-between}
+}
+html[data-aaos-theme] .fusion-workspace .orbit-workbench {
+  padding:18px var(--orbit-pad) 36px;gap:0;background:var(--orbit-paper);
+  & .stitch-workbench-summary {padding-bottom:18px;border-bottom:1px solid var(--orbit-line)}
+  & h2 {font-size:26px}
+  & .stitch-workbench-card h2 {font-size:16px}
+  & .orbit-next {padding:28px 0 26px;border-bottom:1px solid var(--orbit-line)}
+  & .orbit-next small {display:flex;align-items:center;gap:9px}
+  & .orbit-next h3 {font-size:21px;margin:16px 0;overflow-wrap:anywhere}
+  & .orbit-primary {margin-top:21px;padding:0 19px;min-height:42px;color:var(--orbit-paper);background:var(--workspace-text);display:inline-flex;align-items:center;gap:16px}
+  & .orbit-primary:hover {background:var(--workspace-text);color:var(--orbit-paper);opacity:.85}
+  & .orbit-tools {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:22px 0 32px}
+  & .orbit-tools button {color:var(--workspace-text);padding:4px}
+  & .orbit-tools button>svg {margin-left:auto;color:var(--orbit-muted)}
+  & .orbit-tools i {background:linear-gradient(145deg,#4099d9,#405ec9);color:white;box-shadow:inset 0 2px 4px #ffffff90,0 3px 7px #36517a24}
+  & .orbit-tools button:nth-child(2) i {background:linear-gradient(145deg,#ed6967,#c53a71)}
+  & .orbit-tools button:nth-child(3) i {background:linear-gradient(145deg,#20aa91,#007261)}
+  & .orbit-tools button:nth-child(4) i {background:linear-gradient(145deg,#a89cf8,#4950df)}
+  & .orbit-recent>header {flex-wrap:wrap;border-bottom:1px solid var(--orbit-line);padding-bottom:10px}
+  & .orbit-recent h3 {margin-right:auto}
+  & .orbit-recent>header>button[aria-label="查找文档"] {width:32px;justify-content:center;color:var(--orbit-muted)}
+  & .orbit-file {width:100%;min-height:68px;padding:8px;border-bottom:1px solid var(--orbit-line);border-radius:0;color:var(--orbit-muted)}
+  & .orbit-file b {font-size:15px}
+  & .orbit-file i[data-format="PDF"] {background-color:#df475824;color:color-mix(in srgb,#df4758 68%,var(--workspace-text))}
+  & .orbit-file i:is([data-format="ODS"],[data-format="XLSX"]) {background-color:#15a66921;color:color-mix(in srgb,#15a669 68%,var(--workspace-text))}
+  & .orbit-file i[data-format="SRT"] {background-color:#397bea20;color:color-mix(in srgb,#397bea 78%,var(--workspace-text))}
+  & .orbit-citations {position:relative}
+  & .orbit-pins {position:absolute;right:0;top:100%;width:min(380px,75vw);max-height:230px;overflow:auto;z-index:4;padding:14px;border-radius:14px;background:var(--orbit-paper);border:1px solid var(--orbit-line);box-shadow:0 8px 24px #1112}
+  & .orbit-pins button {overflow-wrap:anywhere;text-align:left}
+  & .stitch-workbench-grid {margin-top:22px}
+}
+html[data-aaos-theme] .fusion-workspace .stitch-research-space {
+  & .research-topic-header {padding:12px var(--orbit-pad)}
+  & .research-topic-title {display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  & .research-topic-title h2 {font-size:26px}
+  & .research-topic-title span {color:var(--orbit-muted);font-size:13px}
+  & .research-pane-nav {padding:2px var(--orbit-pad)}
+  & :is(.research-topic-header,.research-pane-nav,.research-save-bar) button {font-size:13px;box-shadow:none;border-radius:8px;border-color:transparent}
+  & .research-topic-header button {border-color:var(--orbit-line)}
+  & .research-document-tools {padding:1px var(--orbit-pad);font-size:13px}
+  & .research-stage-content {padding:14px var(--orbit-pad) 24px}
+  & .research-save-bar {padding:7px var(--orbit-pad)}
+}
+html[data-aaos-theme] .fusion-workspace .orbit-research {
+  margin-bottom:24px;
+  & .orbit-claim {padding:0 0 13px;border-bottom:1px solid var(--orbit-line)}
+  & .orbit-claim>div,&>header {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  & .orbit-claim h3 {font-size:21px;margin:8px 0;overflow-wrap:anywhere}
+  &>header {justify-content:space-between;margin:16px 0 9px}
+  & .orbit-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--orbit-line);border-radius:13px}
+  & .orbit-pair article {min-width:0;padding:10px 16px 13px}
+  & .orbit-pair article+article {border-left:1px solid var(--orbit-line)}
+  & .orbit-pair article>button {width:100%;font-weight:500;gap:8px}
+  & .orbit-pair article:first-child i {background:#15b26f1c;color:#199568}
+  & .orbit-pair article+article i {background:#f052651a;color:#db4b62}
+  & .orbit-pair p {line-height:1.65;margin-top:7px;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+  & :is(.orbit-pair p,.orbit-claim h3) {max-height:4.9em;overflow:auto}
+  & .orbit-check {display:flex;align-items:center;gap:6px;font-size:13px;color:var(--orbit-muted)}
+  & .orbit-check input {width:15px;min-height:15px;height:15px}
+  & .orbit-diff {background:var(--orbit-soft);margin-bottom:14px}
+  & .orbit-diff button {white-space:nowrap}
+  & .orbit-diff mark {background:#f65a7426;color:inherit;border-bottom:1px dashed #cb5a69}
+  & .orbit-diff article+article mark {background:#10b98a26;border-bottom:1px solid #239978}
+  & .orbit-revision-preview {
+    margin:12px 0;overflow-wrap:anywhere;white-space:pre-wrap;
+    border-inline-start:2px solid var(--orbit-blue);padding-inline-start:12px;
+  }
+  & .orbit-decision {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 24px}
+  & .orbit-decision small {margin-right:auto}
+  & .orbit-decision button {
+    min-height:38px;padding:8px 15px;display:inline-flex;align-items:center;justify-content:center;
+    color:var(--workspace-text);gap:8px;border-radius:9px;
+  }
+  & .orbit-decision button:last-child:enabled {
+    background:var(--workspace-text);color:var(--orbit-paper);border-color:transparent;
+  }
+  & .orbit-decision button:last-child:enabled:hover {opacity:.88}
+}
+/* Keep both evidence cards readable alongside a checked original. */
+@media (min-width:1050px) {
+  html[data-aaos-theme] .fusion-workspace .fusion-desk[data-research-workspace][data-side-by-side]:has(.orbit-research) {
+    grid-template-columns:minmax(0,1fr) clamp(320px,28vw,480px);
+    --orbit-pad:18px;
+    & .orbit-research .orbit-pair article {padding:8px 12px}
+    & .orbit-research .orbit-pair article>button {gap:6px}
+    & .orbit-research .orbit-pair article>button i {width:28px;height:28px}
+    & .orbit-research .orbit-pair b {font-size:14px;white-space:normal;overflow-wrap:anywhere}
+    & .orbit-research .orbit-pair small {font-size:12px}
+    & .orbit-research>header {margin:10px 0 6px}
+    & .orbit-claim {padding-bottom:6px}
+    & .orbit-research .orbit-pair p {margin-top:4px}
+    & .research-related-materials {padding:10px}
+    & .research-related-materials li button {font-size:13px;line-height:1.6;box-shadow:none;border-color:var(--orbit-line)}
+    & .research-original-view {border:0;padding:0 0 12px; border-bottom:1px solid var(--orbit-line)}
+  }
+}
+@media(max-width:760px){
+  html[data-aaos-theme] .fusion-workspace .orbit-workbench .orbit-tools {grid-template-columns:1fr 1fr}
+  html[data-aaos-theme] .fusion-workspace .orbit-research .orbit-pair {grid-template-columns:1fr}
+  html[data-aaos-theme] .fusion-workspace .orbit-research .orbit-pair article+article {border-left:0;border-top:1px solid var(--orbit-line)}
+}
+/* One command bar on the two Orbit surfaces. Normal operation is quiet,
+   connection failures and development mode remain visible without a menu. */
+.orbit-command-key { display:none }
+html[data-aaos-theme] .fusion-workspace[data-fusion-workspace="true"] {
+  & .fusion-header {z-index:5}
+  & .fusion-header .stitch-window-tool-settings {display:grid;place-items:center;padding:6px;min-width:34px;min-height:34px;color:var(--orbit-muted)}
+  & :is(.fusion-header,.fusion-rail,.orbit-workbench,.stitch-research-space) :is(button,summary,input,mark):focus-visible {
+    outline:2px solid var(--orbit-blue);outline-offset:-2px;
+  }
+  & .research-original-view {grid-template-columns:minmax(0,1fr);min-width:0;overflow-wrap:anywhere}
+  & .research-original-view :is(h4,article) {min-width:0;overflow-wrap:anywhere}
+  & .research-original-view article[aria-label="原件单元格"] pre {
+    max-width:100%;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.6;
+  }
+  & .research-original-view mark {background:color-mix(in srgb,#f59e0b 30%,var(--orbit-paper));color:inherit;outline-offset:2px}
+  & .fusion-header .stitch-window-tools {flex:0 1 auto;gap:6px}
+  & .fusion-header .command-trigger {
+    display:flex;align-items:center;gap:9px;justify-content:flex-start;
+    width:clamp(195px,32vw,325px);min-height:35px;padding:5px 10px;
+    background:var(--orbit-soft);border:1px solid var(--orbit-line);
+    color:var(--orbit-muted);border-radius:9px;font-weight:400;
+  }
+  & .orbit-command-key {display:inline-block;margin-left:auto;border:1px solid var(--orbit-line);border-radius:5px;padding:2px 6px;font:inherit;font-size:12px}
+  & .fusion-view-tools :is(.dock-open-views,.dock-layout-options) summary {
+    display:grid;place-items:center;min-width:34px;min-height:34px;padding:6px;color:var(--orbit-muted);
+  }
+  & .fusion-view-tools .dock-open-views summary span {position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
+  & .orbit-utilities {position:relative;margin:0;padding:0;border:0;box-shadow:none}
+  & .orbit-utilities summary {list-style:none;cursor:pointer;padding:8px;font-size:13px;color:var(--orbit-muted);border-radius:7px}
+  & .orbit-utilities summary:hover, & .orbit-utilities[open] summary {background:var(--orbit-soft)}
+  & .orbit-utilities > div {
+    position:absolute;top:calc(100% + 6px);right:0;z-index:10;min-width:168px;
+    display:grid;gap:4px;padding:8px;background:var(--orbit-paper);
+    border:1px solid var(--orbit-line);border-radius:12px;box-shadow:0 8px 32px #10182820;
+  }
+  & .orbit-utilities button {display:flex;justify-content:flex-start;align-items:center;gap:10px;width:100%;padding:8px 10px;color:var(--workspace-text);background:transparent}
+  & .orbit-utilities button:hover {background:var(--orbit-soft)}
+  & .orbit-utilities .stitch-connection-state {border-top:1px solid var(--orbit-line);padding:10px 10px 4px;font-size:12px}
+  & .orbit-workbench {padding-top:26px}
+  & .orbit-workbench .stitch-workbench-summary {padding-bottom:24px}
+  & .orbit-workbench:has(.orbit-next[data-empty]) .orbit-import {display:none}
+  & .orbit-workbench .orbit-next[data-empty] {padding:clamp(50px,12vh,110px) 0;text-align:center;border:0}
+  & .orbit-next[data-empty] small {justify-content:center}
+  & .orbit-workbench .orbit-recent .orbit-file {padding:10px 8px;min-height:70px;border-radius:0;border-bottom:1px solid var(--orbit-line)}
+  & .orbit-research-nav {display:flex;align-items:center;flex-wrap:wrap;padding-inline:var(--orbit-pad);border-bottom:1px solid var(--orbit-line);gap:0 12px}
+  & .orbit-research-nav :is(.research-pane-nav,.research-document-tools) {min-width:0;margin:0;padding:2px 0;border:0}
+  & .orbit-research-nav .research-pane-nav {display:flex;flex-wrap:wrap;gap:2px;flex:1 1 auto}
+  & .orbit-research-nav .research-pane-nav button {padding:6px 9px;min-height:32px;font-weight:450}
+  & .orbit-research-nav .research-pane-nav [aria-pressed=true] {color:var(--orbit-blue);background:var(--orbit-soft);font-weight:600}
+  & .orbit-research-nav .research-document-tools {width:auto;flex:0 1 auto;color:var(--orbit-muted)}
+  & .orbit-research-nav .research-document-tools[open] {flex-basis:100%;color:var(--workspace-text)}
+  & .orbit-research-nav summary {min-height:32px;line-height:32px;cursor:pointer}
+  & .stitch-research-space .research-topic-header {padding-block:16px}
+  & .research-editor:has(.orbit-research) {
+    & .research-topic-header {padding-block:20px 8px;border-bottom:none}
+    & .orbit-research-nav {padding-block:0 5px}
+    & .research-pane-nav [aria-pressed=true] {text-decoration:underline;text-underline-offset:5px;background:transparent}
+    & .research-pane-nav button:first-child {padding-left:0}
+    & .research-document-tools:not([open]) summary {color:var(--workspace-text)}
+  }
+  & .orbit-research {margin-bottom:10px}
+  & .orbit-research .orbit-claim {padding-bottom:10px}
+  & .orbit-research .orbit-pair article {padding-block:9px 11px}
+  & .orbit-research .orbit-diff article {padding-block:12px 15px}
+  & .orbit-research .orbit-pair button {overflow-wrap:anywhere}
+  & .orbit-research .orbit-pair button>span {min-width:0}
+  & .orbit-research .orbit-pair button>span b {text-overflow:ellipsis}
+}
+@media(max-width:960px) {
+  html[data-aaos-theme] .fusion-workspace[data-fusion-workspace="true"] {
+    & .fusion-header {padding:5px 10px;gap:4px;justify-content:space-between}
+    & .fusion-brand img {width:104px}
+    & .fusion-header .fusion-location {display:flex;min-width:0;margin:0;font-size:12px;white-space:nowrap;flex:1 1 auto}
+    & .fusion-header .stitch-window-tools {gap:3px;flex-wrap:wrap}
+    & .fusion-header .command-trigger {width:auto;min-width:34px;padding:6px}
+    & .command-trigger .orbit-command-key {display:none}
+    & .orbit-workbench {padding-top:16px}
+    & .orbit-workbench .stitch-workbench-summary {padding-bottom:14px}
+    & .orbit-workbench .orbit-recent>header {gap:6px 12px}
+    & .stitch-research-space .research-topic-header {flex-wrap:wrap;gap:8px}
+    & .orbit-research-nav {gap:0 4px}
+    & .orbit-research-nav .research-pane-nav button {padding-inline:6px}
+    & .orbit-research .orbit-pair b {white-space:normal;overflow-wrap:anywhere}
+    & .research-stage-content, & .research-main-column {min-width:0}
+  }
+}
+@media(max-width:760px){
+  html[data-aaos-theme] .fusion-workspace[data-fusion-workspace="true"] {
+    /* In a single pane, use the space left by the real header and rail.
+       The shared 70dvh dock otherwise clips the primary action above an empty strip. */
+    & .app-body:has(> .fusion-desk:not([data-side-by-side])) {display:flex;flex-direction:column}
+    & .app-body > .fusion-desk:not([data-side-by-side]) {flex:1 1 0;grid-template-rows:minmax(0,1fr)}
+    & .fusion-desk:not([data-side-by-side]) :is(.app-center,.dock-workspace) {height:100%;min-height:0}
+    & .fusion-rail {width:100%;flex:0 0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+    & .fusion-rail button {padding:4px 0;display:flex;flex-direction:column;gap:4px;justify-content:center;min-width:0;font-size:12px}
+    & .fusion-rail button span {display:block}
+    & .fusion-rail > [aria-current="page"] {color:var(--orbit-blue);background:var(--orbit-soft)}
+    & .orbit-workbench .orbit-tools {margin:14px 0 22px}
+    & .orbit-workbench .orbit-next {padding-block:16px}
+    & .orbit-research .orbit-claim button {white-space:normal;text-align:left;height:auto}
+    & .orbit-decision small {flex:1 0 100%}
+    & .research-save-bar, & .research-save-bar>div {flex-wrap:wrap}
+  }
+}
+/* The compact layout reuses the same keyboard navigation and workspace state. */
+@media(max-width:599px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace {
+    & .app-body {display:flex;flex-direction:column;overflow:hidden}
+    & .app-body > .fusion-desk {min-height:0;overflow:auto;flex:1 1 auto}
+    & .app-body > .fusion-rail {
+      order:1;display:grid;grid-template-columns:.88fr 1.14fr 1.14fr 1.14fr .85fr 36px;
+      flex:0 0 auto;gap:1px;padding:4px 2px;width:100%;border:0;border-top:1px solid var(--workspace-line);
+    }
+    & .app-body > .fusion-rail button {
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      min-width:0;min-height:50px;padding:3px 0;font-size:12px;gap:4px;
+    }
+    & .app-body > .fusion-rail button[data-page-id] span {display:block}
+    & .app-body > .fusion-rail [aria-current="page"] {font-weight:700;text-decoration:underline;text-underline-offset:2px}
+    & .app-body > .fusion-rail .fusion-navigation-trigger span {display:none}
+    & .fusion-header {padding:4px 8px;gap:3px}
+    & .fusion-header .orbit-location-root {display:none}
+    & .fusion-header .fusion-brand img {width:90px}
+    & .fusion-header .stitch-window-tools {flex:1 1 auto;justify-content:flex-end;flex-wrap:wrap;gap:3px}
+    & .fusion-header .stitch-window-tools .command-trigger {min-width:34px;width:auto;gap:5px;padding:5px}
+    & .fusion-header .fusion-location {display:flex;font-size:12px;flex:1 1 auto}
+    & .orbit-workbench .stitch-workbench-actions {flex-wrap:wrap;gap:6px}
+    & .orbit-workbench .stitch-workbench-actions button {font-size:12px;padding-inline:7px}
+    & .orbit-workbench .orbit-recent > header {position:relative;flex-wrap:wrap}
+    & .orbit-workbench .orbit-citations {position:static}
+    & .orbit-workbench .orbit-pins {width:100%;box-sizing:border-box}
+    & .orbit-workbench .orbit-file {flex-wrap:wrap;gap:4px 8px}
+    & .orbit-workbench .orbit-file span {overflow-wrap:anywhere}
+    & .research-save-bar > div {gap:5px}
+    & .research-save-bar button {min-width:0;padding-inline:8px}
+  }
+}
