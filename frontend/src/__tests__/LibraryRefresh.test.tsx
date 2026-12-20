@@ -60,6 +60,25 @@ it("does not retry a failed direct read on a background refresh or substitute th
   expect(bridge.call.mock.calls.filter(([op])=>op==="source_get")).toHaveLength(2);
   expect(screen.queryByLabelText("并排原件正文")).toBeNull();
 });
+it.each([false,true])("focuses a loaded original only if no later control has focus (%s)",async userMoved=>{
+  imported=true;
+  const rects=vi.spyOn(HTMLElement.prototype,"getClientRects").mockImplementation(()=>{
+    const list=[new DOMRect(0,0,100,24)];
+    return Object.assign(list,{item:(i:number)=>list[i]??null});
+  });
+  try {
+    render(<><button>其它操作</button><CanonicalLibrarySpace purpose="reader" initialSourceTarget={source}/></>);
+    const other=screen.getByRole("button",{name:"其它操作"});
+    if(userMoved)other.focus();
+    const heading=await screen.findByRole("heading",{name:"来源 "+source.original_name});
+    await act(async()=>{await new Promise(requestAnimationFrame);});
+    expect(userMoved?other:heading).toHaveFocus();
+    expect(screen.getByText("文件与导入时一致。草稿与原件分开保存。")).toBeVisible();
+    expect(screen.getByText("待核对")).toBeVisible();
+    expect(bridge.call.mock.calls.some(([op])=>op==="material_review_record")).toBe(false);
+  } finally {rects.mockRestore();}
+});
+
 it.each(["same name in lists", "linked draft"])("opens only verified original bytes after locator failure (%s)",async variant=>{
   const served=bridge.call.getMockImplementation()!;
   const namesake={...source,source_id:"other-source"};

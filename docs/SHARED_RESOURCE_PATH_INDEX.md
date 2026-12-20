@@ -1,6 +1,8 @@
 # ArcheAxis 本机共享资源与数据路径索引
 
-> **2026-10-11 当前路由与状态**：Owner 已恢复完整框架、常用格式与最短闭环实施，整体 PARTIAL；当前执行入口读 [活动指针](current/AAOS-ACTIVE-EXECUTION.json)，实际进度读该指针指定的 UI 执行记录。2026-10-10 暂停和下方带日期执行说明保留为历史快照。读取旧路径前先按 [路径身份路由](current/AAOS-AUTHORITY-ROUTES.json) 分类，不从文件名CURRENT、旧COMPLETE或旧grant推导授权。六项核心能力增量 FROZEN_BY_OWNER；V01暂停、FT01–04冻结；公开发布和真实用户数据覆盖未授权；2026-10-19后继Owner允许覆盖下表Green目录的程序文件，具体范围见活动指针green_update_authorization。
+本页只登记资源路径。当前执行状态和权限看[活动指针](current/AAOS-ACTIVE-EXECUTION.json)及其唯一执行记录；下列日期观察不是新授权。
+
+> **2026-10-11 历史路由与当时状态**：Owner 已恢复完整框架、常用格式与最短闭环实施，整体 PARTIAL；当前执行入口读 [活动指针](current/AAOS-ACTIVE-EXECUTION.json)，实际进度读该指针指定的 UI 执行记录。2026-10-10 暂停和下方带日期执行说明保留为历史快照。读取旧路径前先按 [路径身份路由](current/AAOS-AUTHORITY-ROUTES.json) 分类，不从文件名CURRENT、旧COMPLETE或旧grant推导授权。六项核心能力增量 FROZEN_BY_OWNER；V01暂停、FT01–04冻结；公开发布和真实用户数据覆盖未授权；2026-10-19后继Owner允许覆盖下表Green目录的程序文件，具体范围见活动指针green_update_authorization。
 
 > 本项目本机资源路径的唯一登记入口。来源：用户 2026-09-07 明确指定；路径不是猜测、扫描推断或旧任务包默认值。
 > 本文件登记执行时如何找到资源，**不修改产品运行配置，也不证明软件已经读取这些路径**。配置文件、环境和启动参数仍遵循配置权威索引。

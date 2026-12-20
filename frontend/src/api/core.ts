@@ -195,9 +195,17 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
     }
     const refusal = response.body as Record<string,unknown> | null;
     if (["course_openmaic_outline_generate","course_openmaic_interactive_outline_generate","course_openmaic_scene_generate"].includes(operation)
-        && response.status===409 && refusal?.code==="MATERIAL_REVIEW_REQUIRED" && refusal.worker_invoked===false) {
-      const error=new ApiError(409,"材料核对结果已变化，请重新核对固定版本。未启动生成。");
+        && response.status===409 && refusal?.code==="MATERIAL_REVIEW_REQUIRED"
+        && (refusal.worker_invoked===false || refusal.model_invoked===false)) {
+      const error=new ApiError(409,"材料核对结果已变化，请重新核对固定版本。未发送给模型。");
       error.openMaicReason="MATERIAL_REVIEW_REQUIRED";
+      throw error;
+    }
+    if (["course_openmaic_outline_generate","course_openmaic_interactive_outline_generate","course_openmaic_scene_generate"].includes(operation)
+        && response.status===422 && refusal?.code==="AAK-VAL-001" && refusal.stage==="local_model"
+        && refusal.retryable===false && (refusal.worker_outcome as {status?: unknown}|null)?.status==="MATERIAL_REVIEW_CHANGED") {
+      const error=new ApiError(422,"模型已运行，校对决定已变化，生成结果未保存。");
+      error.openMaicReason="MATERIAL_REVIEW_CHANGED";
       throw error;
     }
     if (["course_openmaic_outline_generate","course_openmaic_interactive_outline_generate","course_openmaic_scene_generate"].includes(operation)

@@ -194,9 +194,14 @@ describe("optional external course import and reference practice", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "保全原件并保存课程候选" }));
     expect(await screen.findByText(/候选已保存并读回核对/)).toBeInTheDocument();
     expect(storage.save).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", {name:"核对课件参考答案"})).toBeDisabled();
+    expect(screen.queryByText(/课件解析：/)).toBeNull();
     await userEvent.setup().click(screen.getByLabelText("原件"));
     await userEvent.setup().click(screen.getByRole("button", { name: "核对课件参考答案" }));
     expect(screen.getByText(/与课件参考答案一致/)).toHaveTextContent("不代表掌握");
+    await userEvent.setup().click(screen.getByLabelText("猜测"));
+    expect(screen.queryByText(/课件解析：/)).toBeNull();
+    expect(screen.queryByText(/与课件参考答案一致/)).toBeNull();
     expect(storage.call).not.toHaveBeenCalled();
   });
   it("invalid files keep the parser reason in explicit diagnostics and never offer a write", async () => {

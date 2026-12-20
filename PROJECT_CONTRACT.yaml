@@ -16,7 +16,7 @@ closed_loop_definition:
 scope:
   included:
     - knowledge-learning object workspace with five stable entry projections and 22 historical page identities, qualified slice by slice
-    - default cosmic palette for new or invalid preferences, preserved valid saved preferences and five switchable themes with consistent semantic colors
+    - official desktop uses dark by default and pure white as the alternative; migration and exact accepted values follow config/product/UI_CONTRACT_V2.json theme_policy, SUP-037 and SUP-041
     - bounded recovery contract and capability discoverability without promoting intent to qualification
     - local Windows desktop knowledge workflow
     - trustworthy import, anchor, review, retrieval, learning, restart, export and restore
@@ -32,7 +32,8 @@ scope:
     - reuse the declared shared model library and real learning material; missing sample formats may use traceable public sources or documented conversions
   excluded_until_v01_go:
     - system-level platform
-    - AI-WORK-LAB (AIWORKLAB) runtime contracts; WORK-LAB and DESIGN-LAB are historical and migration sources of that independent merged project (SUP-032)
+    # V01 does not change the product dependency boundary; AI-WORK-LAB remains independent.
+    - AI-WORK-LAB runtime contracts are outside AAOS scope and never an AAOS runtime or acceptance prerequisite; optional evidence exchange is separately authorized (SUP-032)
     - public plugin distribution and paid marketplace; built-in capability catalog and controlled integrations follow the closed_loop_definition
     - online collaboration and cross-device sync
     - graph database and full event sourcing

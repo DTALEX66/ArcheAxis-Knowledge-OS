@@ -596,6 +596,7 @@ pub fn openmaic_outline_generate_refusal(request: &Value) -> Option<Value> {
     if object.len()
         != OPENMAIC_OUTLINE_GENERATE_FIELDS.len() + usize::from(object.contains_key("source"))
             + usize::from(object.contains_key("local_profile"))
+            + usize::from(object.contains_key("confirmed_review"))
         || OPENMAIC_OUTLINE_GENERATE_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))
@@ -642,7 +643,27 @@ pub fn openmaic_outline_generate_request_sha256(request: &Value) -> String {
     digest(request.to_string().as_bytes())
 }
 
+/// The pin is part of the durable request identity. It is never prompt text.
+/// The API checks the actual versioned decision with the workspace writer.
+pub(crate) fn review_pin_refusal(request: &Value) -> Option<Value> {
+    let pin = request.get("confirmed_review")?;
+    if request.get("source").is_some()
+        && pin.as_object().is_some_and(|p| p.len() == 2)
+        && pin["revision"].as_i64().is_some_and(|n| n > 0)
+        && pin["issue_id"].as_str().is_some_and(|id| {
+            (1..=160).contains(&id.len())
+                && id.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
+        })
+    {
+        return None;
+    }
+    Some(json!({"reason":"INVALID_MATERIAL_REVIEW_PIN"}))
+}
+
 pub(crate) fn generation_source_refusal(request: &Value) -> Option<Value> {
+    if let Some(reason) = review_pin_refusal(request) {
+        return Some(reason);
+    }
     let source = request.get("source")?;
     if serde_json::from_value::<crate::provider_material_grant::Snapshot>(source.clone())
         .is_ok_and(|pin| crate::provider_material_grant::valid_snapshot_shape(&pin))

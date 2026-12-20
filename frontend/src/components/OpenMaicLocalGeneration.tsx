@@ -9,7 +9,7 @@ import type { ModelConfiguration } from "../api/generated/model-configuration-co
 import type { LocalLessonModel } from "../presentation/openMaicGeneration";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
-import { canGenerateScene, checkGeneration, describeGeneration, documentPin, generateOpenMaic, outlineChoices, prepareOutline,
+import { canGenerateScene, checkGeneration, describeGeneration, documentPin, generateOpenMaic, outlineChoices, outlineReview, prepareOutline,
   UnexpectedQuizSource, isStoredOutline, prepareScene, quizExcerpt, readStoredOutline, readSelectedMaterial, recoverSceneInput, type DocumentPin, type OutlineChoice,
   type OutlineMode } from "../presentation/openMaicGeneration";
 import type { PendingOpenMaic, WorkingRead } from "../presentation/coreWorkingState";
@@ -24,6 +24,7 @@ type ObservedFailure = NonNullable<PendingOpenMaic["observed_failure"]>;
 type Props = {
   pinnedMaterial?:DocumentDto;
   initialGoal?:string;
+  openRequest?: number;
   onGoalDirty?:(dirty:boolean)=>void;
   blocked: boolean;
   openedScene?: DocumentPin;
@@ -43,6 +44,7 @@ const failureMessages: Record<ObservedFailure, string> = {
 
 const modelMessages: Record<NonNullable<ApiError["openMaicReason"]>, string> = {
   MATERIAL_REVIEW_REQUIRED: "校对决定已变更或不适用。没有发给模型，请重新核对资料。",
+  MATERIAL_REVIEW_CHANGED: "模型已运行，校对决定随后发生变化。结果未保存，请重新核对资料。",
   INVALID_OUTLINE: "大纲数量或结构不符合要求，未保存。",
   INVALID_SLIDE: "课件格式未通过检查，未保存本章。已保存的大纲仍可使用。",
   NO_FINAL_ANSWER: "模型没有返回最终内容。请先核对原结果。",
@@ -61,7 +63,7 @@ function confirmedFailure(error: unknown): ObservedFailure | null {
   return null;
 }
 
-export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoalDirty, blocked, onBusy, onOpen, openedScene }: Props) {
+export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGoal="", onGoalDirty, blocked, onBusy, onOpen, openedScene }: Props) {
   const id = useId();
   const working = useOptionalCoreWorkingState();
   const pending = working?.state.pending_openmaic;
@@ -70,19 +72,26 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
   const [cursor, setCursor] = useState<string | null>(null);
   const [material, setMaterial] = useState<DocumentDto | null>(pinnedMaterial??null);
   const [reviewName, setReviewName] = useState<string|null>(null);
+  const [outline, setOutline] = useState<Outline | null>(null);
+  const boundReview = outline && outlineReview(outline.doc);
+  const requireReview = !!boundReview || reviewName !== null;
   const [consent, setConsent] = useState<{material:DocumentPin; scope:OpenedIn; issue_id:string; revision:number; quote:string}|null>(null);
   const reviewed = !!(consent && working?.server && material && sameValue(documentPin(material),consent.material)
+    && (!boundReview || (boundReview.issue_id === consent.issue_id && boundReview.revision === consent.revision))
     && working.server.workspace_id === consent.scope.workspace_id && working.server.restore_epoch === consent.scope.restore_epoch);
-  const needsReview = reviewName !== null && !reviewed;
+  const needsReview = requireReview && !reviewed;
   async function chooseReview() {
-    if (!working?.server || !material || reviewName === null || !ready) return;
+    if (!working?.server || !material || !requireReview || !ready) return;
     const {workspace_id,restore_epoch} = working.server;
     const scope = {workspace_id,restore_epoch};
     setConsent(null);
     await run(async current => {
-      const issue_id = await issueKey(reviewName);
+      const issue_id = boundReview?.issue_id ?? await issueKey(reviewName ?? "");
       const value = await readReview(material,scope,issue_id);
       if (!current()) return;
+      if (boundReview && (value.revision !== boundReview.revision || !value.confirmed_for_course)) {
+        throw new Error("原大纲的校对决定已失效。请回资料库核对，再从原资料生成新大纲。");
+      }
       if (!value.confirmed_for_course || !value.record) throw new Error("本版疑点尚未确认。请先在资料库完成校对。");
       setConsent({scope,material:documentPin(material),issue_id,revision:value.revision,quote:value.record.decision.target.quote});
     });
@@ -111,7 +120,6 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
     && sameValue(savedPrompt.material, material && documentPin(material));
   const goal = applied ?? requirement;
   const goalError = lessonPromptLimit(goal, mode);
-  const [outline, setOutline] = useState<Outline | null>(null);
   const [selectedOutline, setSelectedOutline] = useState<{doc: DocumentDto; origin: OpenedIn} | null>(null);
   const chapter = useRef<HTMLSelectElement>(null);
   const focusOpenedChapter = useRef(false);
@@ -231,6 +239,8 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
     const server = working?.server;
     setSelectedOutline(null);
     setApplied(null);
+    setConsent(null);
+    setReviewName(null);
     setMaterial(null);
     resetOutline();
     const row = rows.find(item => item.document_id === documentId);
@@ -276,6 +286,8 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
         const result = await readInWorkspace(documentPin(doc), origin);
         if (!current()) return;
         setMaterial(result.material);
+        setConsent(null);
+        setReviewName(null);
         setRequirement(result.requirement);
         setMode(result.mode);
         focusOpenedChapter.current = true;
@@ -332,7 +344,10 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
           revision:latest.revision,profile_id:modelId}};
       }
       const request = await prepare();
-      if (consent) {
+      if (requireReview && (!consent || !reviewed)) {
+        throw new Error("请先读取本版校对结果。未发送生成请求。");
+      }
+      if (requireReview && consent) {
         const decision = await readReview(material,consent.scope,consent.issue_id);
         if (!current()) return;
         if (!decision.confirmed_for_course || decision.revision !== consent.revision
@@ -352,7 +367,9 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
       setStatus(stage === "outline" ? "正在本机生成大纲…" : "正在本机生成课件…");
       let result: DocumentDto;
       try {
-        result = await generateOpenMaic(request, selected, consent ? {issue_id:consent.issue_id, revision:consent.revision} : undefined);
+        result = await generateOpenMaic(request, selected, requireReview && consent
+          ? {require_confirmed_review:true, confirmed_review:{issue_id:consent.issue_id, revision:consent.revision}}
+          : {require_confirmed_review:false});
       } catch (e) {
         const failure = confirmedFailure(e);
         if (failure) await session.replaceOpenMaic(descriptor, { ...descriptor, observed_failure: failure });
@@ -361,7 +378,7 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
           setFailure({cause:e, request:descriptor.request_id});
           if (e instanceof UnexpectedQuizSource) setError(e.message);
           if (e instanceof ApiError && e.openMaicReason) {
-            if (e.openMaicReason === "MATERIAL_REVIEW_REQUIRED") setConsent(null);
+            if (e.openMaicReason === "MATERIAL_REVIEW_REQUIRED" || e.openMaicReason === "MATERIAL_REVIEW_CHANGED") setConsent(null);
             setNotice({ request: descriptor.request_id, message: modelMessages[e.openMaicReason] });
           }
         }
@@ -441,6 +458,8 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
         // Only a recorded failure can be ended. A 404 in a restored copy says nothing about
         // the previous workspace. Never replay the old request, material or authorization.
         setMaterial(pinnedMaterial??null);
+        setConsent(null);
+        setReviewName(null);
         setApplied(null);
         setRequirement(initialGoal);
         resetOutline();
@@ -453,6 +472,7 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
         setRequirement(requirement);
         setApplied(null);
         setOutline(outline);
+        setConsent(null);
         setQuizConsent(null);
         setChoice(choice);
         setScene(null);
@@ -483,6 +503,9 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
     : status || stage;
   useEffect(()=>{onGoalDirty?.(!outline&&!scene&&(requirement!==initialGoal||!!applied));},[outline,scene,requirement,initialGoal,applied,onGoalDirty]);
   const editor = useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    if(openRequest && editor.current) editor.current.open=true;
+  },[openRequest]);
   useEffect(()=>{if(pinnedMaterial&&editor.current){editor.current.open=true;editor.current.scrollIntoView?.({block:"nearest"});}},[pinnedMaterial]);
   useEffect(() => {
     if (!focusOpenedChapter.current || inputDisabled) return;
@@ -526,13 +549,16 @@ export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoal
           {cursor && <button type="button" disabled={inputDisabled} onClick={() => void load(true)}>读取更多资料</button>}</>}
           {selectedOutline && selectedOutline.doc === material && !pending && !outline && !scene &&
             <button type="button" disabled={inputDisabled || !ready} onClick={() => void openStoredOutline()}>打开已存大纲</button>}
-          {material && !pending && !scene && (material.source_id || reviewName !== null) && <div>
+          {material && !pending && !scene && (material.source_id || requireReview) && <div>
+            {boundReview ? <p>本章沿用原大纲的资料校对决定。{!reviewed && "生成前请读取原记录。"}</p> :
             <label><input type="checkbox" disabled={inputDisabled} checked={reviewName !== null}
-              onChange={e=>{setReviewName(e.target.checked ? "" : null);setConsent(null);}}/>使用已确认的资料校对结果</label>
-            {reviewName !== null && <>
-              <label>资料库中的疑点名称 <input value={reviewName} disabled={inputDisabled} maxLength={120}
-                onChange={e=>{setReviewName(e.target.value);setConsent(null);}}/></label>
-              <button type="button" disabled={inputDisabled || !ready || !reviewName.trim()} onClick={()=>void chooseReview()}>读取本版校对结果</button>
+              onChange={e=>{setReviewName(e.target.checked ? "" : null);setConsent(null);}}/>使用已确认的资料校对结果</label>}
+            {requireReview && <>
+              {!boundReview && <label>资料库中的疑点名称 <input value={reviewName ?? ""} disabled={inputDisabled} maxLength={120}
+                onChange={e=>{setReviewName(e.target.value);setConsent(null);}}/></label>}
+              <button type="button" disabled={inputDisabled || !ready || (!boundReview && !reviewName?.trim())} onClick={()=>void chooseReview()}>
+                {boundReview ? "读取原校对记录" : "读取本版校对结果"}
+              </button>
               {reviewed && consent && <p>已确认 · 第 {material.version} 版 · {consent.quote}</p>}
             </>}
           </div>}

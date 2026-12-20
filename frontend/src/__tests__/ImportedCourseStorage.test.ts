@@ -2,7 +2,8 @@ import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
-import { prepareCourseImport, saveCourseImport, reopenCourseImport, importedCourseEditor, CourseImportFailure } from "../presentation/importedCourseStorage";
+import { ApiError } from "../api/client";
+import { ImportedCoursePosition, prepareCourseImport, saveCourseImport, reopenCourseImport, importedCourseEditor, CourseImportFailure } from "../presentation/importedCourseStorage";
 import { fixtureBytes } from "../test/fixtures/openmaic";
 import { sha256 } from "../presentation/exchangeProof";
 
@@ -28,6 +29,25 @@ async function setup() {
   return prepared;
 }
 describe("external course custody → Core document → explicit readback", () => {
+  it("never substitutes a first scene for an explicit missing or superseded saved position",async()=>{
+    const { document }=await saveCourseImport(await setup());
+    const position=await ImportedCoursePosition.forScenes(document,"workspace",[{order:2},{order:9}],"课堂");
+    let id="";
+    bridge.call.mockReset().mockImplementation(async(op:string,payload:{document_id:string})=>{
+      expect(op).toBe("document_get");
+      id=payload.document_id;
+      throw new ApiError(404,"位置不可用","unavailable");
+    });
+    await expect(position.read()).resolves.toBe(2);
+    const pin={document_id:id,version:1,content_sha256:"d".repeat(64)};
+    await expect(position.read(pin)).rejects.toMatchObject({status:404});
+    await expect(position.read({...pin,document_id:"other"})).rejects.toThrow("工作区不匹配");
+    for (const changed of [{version:2},{content_sha256:"e".repeat(64)}]){
+      bridge.call.mockResolvedValueOnce({...pin,text_projection:"课堂",...changed});
+      await expect(position.read(pin)).rejects.toThrow("课程位置已变化");
+    }
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(Array(4).fill("document_get"));
+  });
   it("freezes identity, verifies CAS bytes, then saves and reads complete metadata; duplicate source name is allowed", async () => {
     const prepared = await setup();
     const stages: string[] = [];

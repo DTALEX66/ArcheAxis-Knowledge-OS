@@ -3,6 +3,18 @@ import { coreCommand, listKnowledgeLedger, verifyCanonicalCore } from "../api/co
 import { ApiError } from "../api/client";
 
 afterEach(() => { delete window.__TAURI__; });
+it.each(["course_openmaic_outline_generate","course_openmaic_interactive_outline_generate","course_openmaic_scene_generate"] as const)(
+  "distinguishes admission and post-model review changes on %s",async operation=>{
+    const invoke=vi.fn()
+      .mockResolvedValueOnce({status:409,body:{code:"MATERIAL_REVIEW_REQUIRED",worker_invoked:false}})
+      .mockResolvedValueOnce({status:422,body:{code:"AAK-VAL-001",stage:"local_model",retryable:false,
+        worker_outcome:{status:"MATERIAL_REVIEW_CHANGED"}}});
+    window.__TAURI__={core:{invoke}};
+    await expect(coreCommand(operation,{})).rejects.toMatchObject({status:409,openMaicReason:"MATERIAL_REVIEW_REQUIRED"});
+    await expect(coreCommand(operation,{})).rejects.toMatchObject({status:422,openMaicReason:"MATERIAL_REVIEW_CHANGED"});
+    expect(invoke).toHaveBeenCalledTimes(2);
+  },
+);
 it.each([false, true])("reads currentness on projected knowledge nodes (provenance %s)", async (provenance) => {
   const document = {kind:"document", document_id:"doc_center", version:2, block_id:null};
   const target = {kind:"knowledge", knowledge_id:"knowledge_1"};

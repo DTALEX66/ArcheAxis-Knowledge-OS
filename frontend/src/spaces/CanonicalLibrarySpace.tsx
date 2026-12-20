@@ -583,6 +583,25 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
     }
   }
   const readerTitle=useRef<HTMLHeadingElement>(null);
+  const originalTitle=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{
+    // Loading a standalone original replaces the temporary page heading.
+    // Preserve explicit selection, citation focus and any newer user action.
+    if(purpose!=="reader" || document || !source || !original || !initialSourceTarget
+      || initialSourceTarget.resume || initialSourceTarget.pdfPage!==undefined
+      || source.source_id!==initialSourceTarget.source_id
+      || source.source_revision!==initialSourceTarget.source_revision
+      || source.sha256!==initialSourceTarget.sha256)return;
+    const frame=requestAnimationFrame(()=>{
+      const title=originalTitle.current;
+      if(!title?.isConnected || !title.getClientRects().length
+        || title.closest("[inert], [hidden], [aria-hidden=true], details:not([open])")
+        || title.ownerDocument.activeElement!==title.ownerDocument.body)return;
+      title.focus({preventScroll:true});
+      title.scrollIntoView?.({block:"nearest",inline:"nearest"});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[purpose,document,source,original,sourceTargetKey]);
   const [loadedForFocus,setLoadedForFocus]=useState<{request:ReaderFocusRequest;generation:number;document:DocumentDto}>();
   useEffect(()=>{
     if(initialDocumentId&&!initialSourceTarget&&libraryBootSettled&&purpose!=="library") {
@@ -704,7 +723,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
       setExportProof(null); setFailureReason(null);
       setEditorEpoch((value) => value + 1); setPage(pdfPage??1);
       if(pdfPage!==undefined) setFocusRequest(value=>value+1);
-      setMessage(originalOnly?"固定原件已打开；未恢复保存的阅读位置。":"原件完整性已核对；草稿与原件独立保存。");
+      setMessage(originalOnly?"固定原件已打开；未恢复保存的阅读位置。":"文件与导入时一致。草稿与原件分开保存。");
       publishDirtyState();
       if(resume) {
         setMessage("原件已打开，正在核对位置…");
@@ -1476,7 +1495,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
   const courseSource = purpose==="reader" && Boolean(onReturnToCourse && !document && source && original && bytes &&
     initialSourceTarget?.source_id===source.source_id && initialSourceTarget.source_revision===source.source_revision &&
     initialSourceTarget.sha256===source.sha256);
-  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理" data-course-source={courseSource || undefined}><header className="reader-original-title"><h3>来源 {source.original_name}</h3>
+  const readerSourceTools=purpose==="reader"&&source&&original&&bytes?<section className="stitch-reader-source-tools" aria-label="同源知识整理" data-course-source={courseSource || undefined}><header className="reader-original-title"><h3 ref={originalTitle} tabIndex={-1}>来源 {source.original_name}</h3>
     <span className="material-status" data-review={visit.status(source)}>{reviewLabels[visit.status(source)]}</span>
     <button type="button" onClick={()=>visit.mark(source,visit.status(source)==="checked"?"pending":"checked")}>
       {visit.status(source)==="checked"?"取消本次核对":"标记本次已核对"}</button>{onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}<details><summary>系统与诊断</summary><RawReceiptButton iconOnly label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/></details>{!document?listControls:null}</header>{document&&!courseSource&&originalTextCitation}{!document?<><details ref={sourceEvidence} tabIndex={-1}><summary>已保存引文（{anchors.length}）</summary>{standaloneSubtitleLinks??standaloneTextAnchorLinks??sourceAnchorLinks}</details>{sourcePreview}{originalTextCitation}<button disabled={busy||canvasDraftBlocked} title={canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>创建可编辑草稿</button></>:null}<button ref={parseButton} aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>解析原件并整理为知识候选</button>{researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;

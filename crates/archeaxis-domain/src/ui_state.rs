@@ -420,6 +420,9 @@ fn hex32(s: &str) -> bool {
         && s.bytes()
             .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
+pub(crate) fn valid_origin_epoch(s: &str) -> bool {
+    s == "initial" || hex32(s)
+}
 fn meta(conn: &Connection, key: &str) -> Result<Option<String>, Error> {
     Ok(conn
         .query_row(
@@ -1176,7 +1179,7 @@ fn stored(conn: &Connection, id: &str, restore_epoch: &str) -> Result<Stored, Er
                 || result.workspace_id != id
                 || result.state_revision < 0
                 || result.state_revision > 9_007_199_254_740_991
-                || !(result.restore_epoch == "initial" || hex32(&result.restore_epoch))
+                || !valid_origin_epoch(&result.restore_epoch)
             {
                 return Err(Error::Invalid("corrupt UI state identity"));
             }

@@ -1,6 +1,8 @@
 # Verification Policy
 
-> **2026-10-11 当前路由与状态**：Owner 已恢复完整核心框架、常见常用格式与最短完整闭环；RUNNING_BY_OWNER / PARTIAL，读 [活动指针](current/AAOS-ACTIVE-EXECUTION.json) 与 [恢复决定](current/AAOS-CLOSED-LOOP-OWNER-RESUME-20261011.json)。2026-10-10 暂停和治理回读仅为历史时点；实际进度读当前 UI 执行记录，旧证据保留各自 SHA。读取旧路径前按 [路径身份路由](current/AAOS-AUTHORITY-ROUTES.json) 分类。六项核心能力增量 FROZEN_BY_OWNER；V01暂停、FT01–04冻结；当前范围完整 CI 已授权，公开发布和真实用户数据覆盖未授权；指定Green程序更新已授权，须先满足活动指针`green_update_authorization`的候选资格、备份及精确成员核验；当前范围的 commit/push/merge 按活动指针中的单独交付授权执行。
+当前执行、验证权限与候选只看[活动指针](current/AAOS-ACTIVE-EXECUTION.json)与[唯一执行记录](current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。下列日期段落只记录当时授权，不自动批准本轮 CI、Green、commit、push 或 merge。
+
+> **2026-10-11 历史路由与当时状态**：Owner 已恢复完整核心框架、常见常用格式与最短完整闭环；RUNNING_BY_OWNER / PARTIAL，读 [活动指针](current/AAOS-ACTIVE-EXECUTION.json) 与 [恢复决定](current/AAOS-CLOSED-LOOP-OWNER-RESUME-20261011.json)。2026-10-10 暂停和治理回读仅为历史时点；实际进度读当前 UI 执行记录，旧证据保留各自 SHA。读取旧路径前按 [路径身份路由](current/AAOS-AUTHORITY-ROUTES.json) 分类。六项核心能力增量 FROZEN_BY_OWNER；V01暂停、FT01–04冻结；当前范围完整 CI 已授权，公开发布和真实用户数据覆盖未授权；指定Green程序更新已授权，须先满足活动指针`green_update_authorization`的候选资格、备份及精确成员核验；当前范围的 commit/push/merge 按活动指针中的单独交付授权执行。
 
 > **2026-10-09 当前执行覆盖**：用户已选择新 UI 优先任务及 G01；规范活动指针为 [AAOS-ACTIVE-EXECUTION](current/AAOS-ACTIVE-EXECUTION.json)，当前任务来源为 [UI 优先 TaskPack](taskpacks/aaos-ui-first-20261009/TASKPACK.md)，实际进度只读 [UI 执行记录](current/AAOS-UI-FIRST-EXECUTION-20261009.md)。规划原文的 PLANNING_READY / NOT_EXECUTED 是规划时状态，激活与实际结果由当前覆盖记录，不改写不可变原包。AAOS-01 Q00–Q15 台账仅记录该继承工作流，不代表新 UI 全队列；旧 R6/M0 整包顺序冻结，有效合同、单一 Rust Core writer、内容先保存及历史证据保留。V01 继续暂停。
 > 正式界面验收按 [SUP-037 融合工作区](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 和 [SUP-038 品牌规范](truth/NAMING_CONTRACT_V2.md#active-vector-brand)。以同一正式宿主核对默认暗黑与可切换的纯白，检查侧栏、正文、原件、课堂、伴学及弹窗的主题一致性，并对照标题栏载入的矢量原件。旧界面与五主题的验收记录保留在各自历史候选。

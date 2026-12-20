@@ -4,16 +4,16 @@
 .aaos-interactive-course-sample h2{font-size:clamp(19px,2.9vw,31px);line-height:1.15}
 .aaos-pendulum-header,.aaos-pendulum-control-header,.aaos-pendulum-stage figcaption{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .aaos-pendulum-header :is(small,span),.aaos-pendulum-controls details,.aaos-pendulum-practice>p{color:var(--ax-fg-secondary)}
-.aaos-pendulum-lessons,.aaos-pendulum-actions{display:flex;gap:8px;flex-wrap:wrap}
+.aaos-pendulum-actions{display:flex;gap:8px;flex-wrap:wrap}
 .aaos-interactive-course-sample button{min-height:38px;padding:5px 10px;color:var(--ax-fg);background:var(--ax-panel);border:1px solid var(--ax-border-strong);border-radius:6px;font:inherit}
-.aaos-interactive-course-sample button:hover,.aaos-interactive-course-sample [aria-current=step]{border-color:var(--ax-accent)}
+.aaos-interactive-course-sample button:hover{border-color:var(--ax-accent)}
 .aaos-interactive-course-sample button.aaos-pendulum-primary{color:var(--ax-canvas);background:var(--ax-fg);border-color:var(--ax-fg);font-weight:650}
 .aaos-interactive-course-sample :is(button,summary,input,h3):focus-visible{outline:2px solid var(--ax-focus-ring);outline-offset:3px}
 .aaos-pendulum-stage{display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.15fr);gap:12px;margin:9px 0 12px}
 .aaos-pendulum-stage figure,.aaos-pendulum-controls,.aaos-pendulum-question{margin:0;min-width:0;padding:12px;border:1px solid var(--ax-border-strong);border-radius:8px;background:var(--ax-panel)}
 .aaos-pendulum-stage figcaption{font-weight:600}
 .aaos-pendulum-stage output{font-variant-numeric:tabular-nums;color:var(--ax-accent);font-size:20px}
-.aaos-pendulum-stage svg{width:100%;height:clamp(155px,26vh,220px);display:block}
+.aaos-pendulum-stage svg{width:100%;height:clamp(145px,21vh,195px);display:block}
 .aaos-pendulum-stage svg text{fill:var(--ax-fg-secondary);font-size:11px}
 .aaos-pendulum-grid,.aaos-pendulum-dashed{fill:none;stroke:var(--ax-border-strong)}
 .aaos-pendulum-dashed{stroke:var(--ax-fg-secondary);stroke-dasharray:4 5}
@@ -29,4 +29,14 @@
 .aaos-pendulum-question label{display:flex;gap:8px;width:fit-content;margin:5px 0}
 .aaos-pendulum-question [role=status]:not(:empty){margin-top:6px;color:var(--ax-accent)}
 .aaos-interactive-course-sample>div>p:last-child{margin-top:8px}
-@media(max-width:720px){.aaos-pendulum-stage{grid-template-columns:1fr}.aaos-pendulum-stage svg{height:160px}}
+.aaos-pendulum-controls + p { display:flex;justify-content:end;margin-block-start:12px }
+.aaos-interactive-course-sample .aaos-pendulum-question label { align-items:center;min-height:36px;cursor:pointer }
+@container learning-library (max-width:700px) {
+  .aaos-pendulum-stage svg { height:135px }
+  .aaos-pendulum-stage figcaption { gap:4px }
+  .aaos-pendulum-stage svg text { font-size:17px }
+}
+@container learning-library (max-width:480px) {
+  .aaos-pendulum-stage,.aaos-pendulum-sliders { grid-template-columns:1fr }
+  .aaos-pendulum-stage svg { height:160px }
+}

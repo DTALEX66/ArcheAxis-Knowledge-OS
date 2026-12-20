@@ -2,7 +2,7 @@ import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
 import { AaosDialog } from "../design-system/AaosPrimitives";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { assertCoreDto, type DocumentDto, type DocumentSummaryDto, type DocumentsListDto } from "../api/generated/core-contract";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
@@ -16,6 +16,9 @@ import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import { TeachingStageWorkspace } from "../components/TeachingStageWorkspace";
 import { ExternalPracticeActions } from "../components/ExternalPracticeActions";
 import { practiceActions,practiceDraft,practicePreparationEditor,teachingParents as parents,teachingParentRequired,usableTeachingSource,type PracticeAction } from "../presentation/externalPractice";
+import { ApiError } from "../api/client";
+import { LearningContentVisible } from "./LearningLibraryTabs";
+import { LearningPracticeList } from "./LearningPracticeList";
 import { CanonicalLearningSpace } from "./CanonicalLearningSpace";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
@@ -32,9 +35,9 @@ type TeachingField = "purpose" | "content" | "knowledge" | "parent" | "kind" | "
 type Knowledge = { knowledge_id: string; head: string };
 type Course = { manifest_id: string; title: string; stale: boolean };
 type PreparationAttempt = NonNullable<TeachingDraft["preparation_attempt"]>;
-const pages = [ ["08", "教学需求"], ["09", "表达方案"], ["10", "交付与版本"], ["11", "练习 / Teach-back"], ["12", "反馈与修订"], ["16", "人工交换"] ] as const;
+const pages = [ ["08", "教学需求"], ["09", "表达方案"], ["10", "交付与版本"], ["11", "复述练习"], ["12", "反馈与修订"], ["16", "人工交换"] ] as const;
 const kinds: Record<string, Kind[]> = { "08": ["observation", "requirement"], "09": ["proposal"], "10": ["delivery"], "11": ["teach_back"], "12": ["feedback", "revision"], "16": [] };
-const names: Record<Kind, string> = { observation:"观察", requirement:"需求", proposal:"表达方案", delivery:"交付", teach_back:"Teach-back", feedback:"反馈", revision:"修订" };
+const names: Record<Kind, string> = { observation:"观察", requirement:"需求", proposal:"表达方案", delivery:"交付", teach_back:"复述练习", feedback:"反馈", revision:"修订" };
 const feedbackClasses = ["professional_basis", "evidence_fidelity", "recognition_quality", "expression_fit", "operation_fault", "mastery", "ai_qualification"] as const;
 const feedbackLabels: Record<typeof feedbackClasses[number], string> = { professional_basis:"专业依据", evidence_fidelity:"来源内容一致性", recognition_quality:"文字识别质量", expression_fit:"表达是否合适", operation_fault:"操作问题", mastery:"理解与掌握", ai_qualification:"AI 学习评估" };
 function object(value: unknown): Record<string, unknown> { if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid teaching response"); return value as Record<string, unknown>; }
@@ -63,7 +66,7 @@ function preparationText(doc:DocumentDto):string {
 }
 function blank(kind: Kind) { return { kind, purpose:"", content:"", scope:"personal" as TeachingRecord["scope"], privacy:"local_only" as TeachingRecord["privacy"], assisted:false, feedback_class: null as TeachingRecord["feedback_class"], rubric_version:"", producer_kind:"human_authored" as TeachingRecord["producer_kind"] }; }
 
-type TeachingProps={initialItemKey?:string;pageId?:string;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;initialPracticePreparation?:PblPracticeSnapshot;onOpenReference?:(reference:ObjectReference,expectedDocumentSha?:string)=>void};
+type TeachingProps={libraryTabs?:boolean;onPracticeItem?:(key:string,page:"11"|"12")=>void;initialItemKey?:string;pageId?:string;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;initialPracticePreparation?:PblPracticeSnapshot;onOpenReference?:(reference:ObjectReference,expectedDocumentSha?:string)=>void};
 /** A form belongs to one page/object and one acknowledged workspace epoch. */
 export function CanonicalTeachingSpace(props:TeachingProps) {
   const working=useOptionalCoreWorkingState();
@@ -73,7 +76,7 @@ export function CanonicalTeachingSpace(props:TeachingProps) {
   return <TeachingEditor key={working?`${working.server!.workspace_id}:${working.server!.restore_epoch}:${props.pageId??"08"}:${props.initialItemKey??""}`:undefined} {...props}/>;
 }
 /** Manual records share one canonical Core state; a record never constitutes a score. */
-function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey, initialPracticePreparation, onOpenReference}:TeachingProps) {
+function TeachingEditor({pageId="08", libraryTabs, onPracticeItem, onOpenPage, onTrail, initialItemKey, initialPracticePreparation, onOpenReference}:TeachingProps) {
   const working=useOptionalCoreWorkingState(),draftKey=`${pageId}:${initialItemKey??""}`;
   const retained=working?.state.teaching_drafts?.[draftKey];
   const reading=useCoreReadingPlace();
@@ -97,15 +100,28 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey, initi
     alert.focus({preventScroll:true});
     alert.scrollIntoView?.({block:"center",inline:"nearest",behavior:"instant"});
   },[journeyFailure]);
-  const archiveOpen=useRef(false);
+  const [listing,setListing]=useState(false);
+  const [editing,setEditing]=useState(Boolean(retained?.pending_record || retained?.preparation_attempt));
+  const practiceVisible=useContext(LearningContentVisible) && !listing;
+  const [checkingPractice,setCheckingPractice]=useState(false);
+  const practiceRoot=useRef<HTMLDivElement>(null);
+  const parkedFocus=useRef<HTMLElement|null>(null);
+  const verifiedPractice=useRef(false);
+  useLayoutEffect(()=>{
+    if(checkingPractice)return;
+    const prior=parkedFocus.current;parkedFocus.current=null;
+    if(prior?.isConnected && prior.getClientRects().length && document.activeElement===document.body)
+      prior.focus({preventScroll:true});
+  },[checkingPractice]);
   function recheckArchive() {
     revealFailure.current = true;
     setJourney(undefined);
     retryJourney(value => value + 1);
   }
-  function withholdArchive(error:unknown) {
-    if(archiveOpen.current)revealFailure.current=true;
-    archiveOpen.current=false;
+  function withholdPractice(error:unknown) {
+    if(verifiedPractice.current)revealFailure.current=true;
+    verifiedPractice.current=false;
+    setCheckingPractice(false);
     ++journeyEpoch.current;
     setJourney(undefined);
     setReturnedCourse(undefined);
@@ -114,6 +130,7 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey, initi
   const currentPracticeHeading=useRef<HTMLHeadingElement>(null);
   function returnCourse(key:string,knowledgeId:string,knowledgeVersion:string) {
     if(!journey?.course||journey.item_key!==key||journey.knowledge_id!==knowledgeId||journey.knowledge_version!==knowledgeVersion||knowledgeVersion!==knowledgeId)return;
+    focusNext.current="source";
     setReturnedCourse(journey);setCourseRead(value=>value+1);
   }
   const [items,setItems]=useState<RecordView[]>([]), [cursor,setCursor]=useState<string|null>(null), [loaded,setLoaded]=useState(false);
@@ -185,36 +202,44 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey, initi
   useEffect(()=>{epoch.current++;setIssue(null);if(!working&&!createAttempt.current){setDraft(previous=>({...previous,kind:kinds[pageId]?.[0] ?? previous.kind}));}setPractice(Boolean(initialItemKey&&["11","12"].includes(pageId)));},[pageId,initialItemKey]);
   useLayoutEffect(()=>{
     setJourneyFailure(null);
-    if(!initialItemKey||!["11","12"].includes(pageId)){setJourney(undefined);return;}
+    if(!initialItemKey||!["11","12"].includes(pageId)){verifiedPractice.current=false;setCheckingPractice(false);setJourney(undefined);return;}
     const scope=standalone?"standalone":workspace&&restoreEpoch?{workspace_id:workspace,restore_epoch:restoreEpoch}:undefined;
-    archiveOpen.current=false;
     const verify=()=>{
       const request=++journeyEpoch.current;
+      const focused=document.activeElement;
+      if(focused instanceof HTMLElement && practiceRoot.current?.contains(focused))parkedFocus.current=focused;
+      setCheckingPractice(verifiedPractice.current);
+      // Discard read-only history immediately. Keep a live editor mounted behind
+      // the access check so that validation cannot erase a draft or replay a write.
       setJourney(previous=>previous?.item_key===initialItemKey&&!previous.archivedReview?previous:undefined);
       void resolveLearningJourney(initialItemKey,coreCommand,scope).then(target=>{
         if(request!==journeyEpoch.current)return;
         revealFailure.current=false;
-        archiveOpen.current=Boolean(target.archivedReview);
+        verifiedPractice.current=true;
         setJourney(target);
-        setReturnedCourse(previous=>previous?.archivedReview ? (archiveOpen.current?target:undefined) : previous);
+        setReturnedCourse(previous=>previous?.item_key===target.item_key && previous.knowledge_id===target.knowledge_id
+          && previous.assessment_id===target.assessment_id ? target : undefined);
+        setCheckingPractice(false);
       }).catch(error=>{
-        if(request===journeyEpoch.current)withholdArchive(error);
+        if(request===journeyEpoch.current)withholdPractice(error);
       });
     };
-    // The question, answer and returned lesson share the same access decision.
-    const recheck=()=>{if(archiveOpen.current&&document.visibilityState!=="hidden")verify();};
-    const invalidate=()=>{archiveOpen.current=false;journeyEpoch.current++;setJourney(undefined);setReturnedCourse(undefined);};
+    const recheck=()=>{if(practiceVisible && verifiedPractice.current && document.visibilityState!=="hidden")verify();};
+    const invalidate=()=>{
+      verifiedPractice.current=false;journeyEpoch.current++;setCheckingPractice(false);
+      setJourney(undefined);setReturnedCourse(undefined);
+    };
     window.addEventListener("workspace-invalidated",invalidate);
     window.addEventListener("focus",recheck);
     document.addEventListener("visibilitychange",recheck);
-    verify();
+    if(practiceVisible)verify();
     return ()=>{
       journeyEpoch.current++;
       window.removeEventListener("workspace-invalidated",invalidate);
       window.removeEventListener("focus",recheck);
       document.removeEventListener("visibilitychange",recheck);
     };
-  },[initialItemKey,pageId,standalone,workspace,restoreEpoch,journeyRetry]);
+  },[initialItemKey,pageId,standalone,workspace,restoreEpoch,journeyRetry,practiceVisible]);
   useEffect(()=>{const dirty=preparationChanged||pending;window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty}}));},[preparationChanged,pending,dirtyOwner]);
   useEffect(()=>()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:false}}));},[dirtyOwner]);
   useEffect(()=>{onTrail?.(selected?[{id:`teaching:${selected.record.record_id}`,label:names[selected.record.kind],region:"teaching"}]:[]);},[selected,onTrail]);
@@ -273,7 +298,7 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey, initi
     }
   });}
   async function chooseCourse(id:string) {if(pending||lock.current)return;setAssessmentId(null);setItemKey(null);if(!id){setCourseId(null);return;}await run(async request=>{const saved=object(await coreCommand("course_get",{course_id:id})),manifest=object(saved.manifest);if(saved.stale!==false||manifest.manifest_id!==id||!Array.isArray(saved.bindings)||!Array.isArray(manifest.artifacts))throw new Error("invalid course binding");const bindings=saved.bindings.map(object);if(!knowledge||!bindings.some(row=>row.knowledge_id===knowledge.knowledge_id&&row.knowledge_version===knowledge.knowledge_id))throw new Error("course is bound to different knowledge");const artifact=manifest.artifacts.map(object).find(row=>row.artifact_type==="lesson"&&row.renderer==="native-lesson");if(!artifact||typeof artifact.artifact_id!=="string")throw new Error("no native lesson");if(request===epoch.current){setCourseId(id);setItemKey(`course:${id}:artifact:${artifact.artifact_id}`);note("课程与知识版本已核对。尚未声明学习成绩。");}});}
-  async function readAssessment() {if(!itemKey)return;await run(async request=>{const saved=object(await coreCommand("assessment_get",{item_key:itemKey}));if(typeof saved.assessment_id!=="string"||saved.knowledge_id!==knowledge?.knowledge_id||saved.knowledge_version!==knowledge?.knowledge_id)throw new Error("assessment knowledge mismatch");if(request===epoch.current){setAssessmentId(saved.assessment_id);note("已读取真实学习问题身份；Teach-back记录仍不计分。");}});}
+  async function readAssessment() {if(!itemKey)return;await run(async request=>{const saved=object(await coreCommand("assessment_get",{item_key:itemKey}));if(typeof saved.assessment_id!=="string"||saved.knowledge_id!==knowledge?.knowledge_id||saved.knowledge_version!==knowledge?.knowledge_id)throw new Error("assessment knowledge mismatch");if(request===epoch.current){setAssessmentId(saved.assessment_id);note("已核对关联题目，复述记录不计分。");}});}
   async function savePreparation() {try{await documentLease.write(savePreparationDocument);}catch(error){report("此文档视图未保存，请保留正文。",error);}}
   function newPreparation() {
     if(lock.current||pending)return;
@@ -459,28 +484,108 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey, initi
   const pageKinds=kinds[pageId]??[],formKinds=[...new Set([...pageKinds,draft.kind])], visible=pageId==="16"?items:items.filter(row=>pageKinds.includes(row.record.kind));
   const eligible=items.filter(row=>!row.withdrawn&&parents[draft.kind]?.includes(row.record.kind));
   const archive=journey?.item_key===initialItemKey?journey?.archivedReview:undefined;
-  const learningWorkspace=<div className="stitch-teaching-learning">{initialItemKey&&["11","12"].includes(pageId)?<section aria-label="同对象练习与复习"><h3 ref={currentPracticeHeading} tabIndex={-1}>{learningTitle(journey?.display_title, "学习项目（标题尚未核对）")}</h3>{archive&&journey?
-      <section aria-label="历史答卷">
-        <h4>历史答卷 · 只读</h4>
-        <p>知识已有修订。这里保留当时的题目和作答。</p>
-        <h5>原题</h5><p>{archive.question}</p>
-        {archive.answers.length?<ol aria-label="已保存作答">{archive.answers.map(row=><li key={row.eventId}>
-          <strong>{row.correct?"自评答对":"自评答错"}</strong>
-          <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{row.answer}</p>
-        </li>)}</ol>:<p>没有可核对的本题作答。</p>}
-        <h5>当时的核对内容</h5><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{archive.content}</p>
-        <button type="button" onClick={()=>returnCourse(journey.item_key,journey.knowledge_id,journey.knowledge_version)}>返回原课程与绑定版本</button>
-      </section>:journey&&!journey.course?.stale?<><RawReceiptButton label="同对象学习身份" category="data" payload={journey} /><CanonicalLearningSpace key={journey.item_key} initialItemKey={journey.item_key} expectedJourney={journey} onReturnCourse={journey.course?returnCourse:undefined} onTrail={onTrail}/></>:journeyFailure?<><p role="alert" ref={journeyAlert} tabIndex={-1}>暂时无法打开这份学习记录，不能提交结果。{coreFailureReason(journeyFailure.error)}</p><RawReceiptButton label="学习项目核对失败" payload={journeyFailure.error}/><button type="button" onClick={()=>{revealFailure.current=true;retryJourney(n=>n+1);}}>重新核对学习记录</button></>:<p role="status">正在核对原学习项目、知识与问题身份…</p>}</section>:null}
-    {returnedCourse?.course && returnedCourse===journey?<section aria-label="原课程与绑定版本"><h3>当前学习问题绑定的原课程</h3><p>只读查看当时的课时，不会改变学习记录。</p><button type="button" onClick={()=>setReturnedCourse(undefined)}>关闭课程并继续编辑</button><KnowledgeCoursePanel key={courseRead} readOnly courseId={returnedCourse.course.id} knowledgeId={returnedCourse.knowledge_id} expectedItemKey={returnedCourse.item_key} expectedCourse={returnedCourse.course} onReadFailure={returnedCourse.archivedReview?withholdArchive:undefined} onRecheckArchive={returnedCourse.archivedReview?recheckArchive:undefined}/></section>:null}
-    {!initialItemKey&&practice&&itemKey?<CanonicalLearningSpace initialItemKey={itemKey} onTrail={onTrail}/>:null}</div>;
+  const learningPage=pageId==="11"||pageId==="12";
+  const inLibrary=learningPage && Boolean(initialItemKey || libraryTabs);
+  const listVisible=listing||!initialItemKey;
+  useEffect(()=>setListing(false),[initialItemKey,pageId]);
+  const sourceTrigger=useRef<HTMLButtonElement>(null);
+  const sourceBack=useRef<HTMLButtonElement>(null);
+  const manualBack=useRef<HTMLButtonElement>(null);
+  const focusNext=useRef<"source"|"exercise"|"manual"|"return"|null>(null);
+  const readingCourse=Boolean(returnedCourse?.course && returnedCourse===journey);
+  const practicing=inLibrary && !editing;
+  function leaveCourse(){
+    focusNext.current="return";
+    setReturnedCourse(undefined);
+  }
+  function showEditor(next:boolean){
+    focusNext.current=next?"manual":"exercise";
+    setEditing(next);
+  }
+  useLayoutEffect(()=>{
+    const move=focusNext.current;
+    if(!move||checkingPractice)return;
+    focusNext.current=null;
+    const dest=move==="source"?sourceBack.current:move==="manual"?manualBack.current:
+      move==="return"?sourceTrigger.current:currentPracticeHeading.current;
+    if(move==="exercise"&&listVisible)return;
+    dest?.focus({preventScroll:true});
+    dest?.scrollIntoView?.({block:"nearest",inline:"nearest"});
+  },[readingCourse,practicing,listVisible,checkingPractice]);
+  const manualAction=<><button type="button" className="learning-note-action" onClick={()=>showEditor(true)}>
+    {pageId==="11"?"记录我的讲解":"编写反馈或修订"}{preparationChanged?" · 有草稿":""}
+  </button>
+    {onOpenPage&&initialItemKey&&pageId==="11"&&<button type="button" disabled={busy||pending} onClick={()=>onOpenPage("12")}>反馈与修订</button>}
+  </>;
+  function selectPractice(key:string,page:"11"|"12"){
+    if(key===initialItemKey){
+      focusNext.current="exercise";
+      setCheckingPractice(true);
+      setListing(false);
+    }else onPracticeItem?.(key,page);
+  }
+  const learningWorkspace=<div ref={practiceRoot} className="practice-surface" hidden={!practicing}>
+    {checkingPractice&&!listVisible&&<p role="status">正在核对学习记录…</p>}
+    {listVisible&&practicing&&<LearningPracticeList current={initialItemKey} open={selectPractice} courses={()=>onOpenPage?.("07")} tools={manualAction}/>}
+    {initialItemKey&&<section aria-label="同对象练习与复习" hidden={readingCourse||listing||checkingPractice}>
+      <header className="practice-heading">
+        {onPracticeItem&&<button type="button" className="learning-back" onClick={()=>setListing(true)}>
+          <span aria-hidden="true">‹</span> 返回练习列表
+        </button>}
+        <h2 ref={currentPracticeHeading} tabIndex={-1}>
+          {journey ? learningTitle(journey.display_title,"复习题") : "学习项目（标题尚未核对）"}
+        </h2>
+        {journey?.course&&<button type="button" className="practice-source" ref={sourceTrigger}
+          aria-label="返回原课程与绑定版本" title="查看本题对应的固定版本"
+          onClick={()=>returnCourse(journey.item_key,journey.knowledge_id,journey.knowledge_version)}>
+          回原课 <span aria-hidden="true">↗</span>
+        </button>}
+      </header>
+      {archive&&journey?
+        <section className="practice-archive" aria-label="历史答卷">
+          <h3>历史答卷 · 只读</h3>
+          <p>知识已有修订。这里保留当时的题目和作答。</p>
+          <h4>原题</h4><p>{archive.question}</p>
+          {archive.answers.length?<ol aria-label="已保存作答">{archive.answers.map(row=><li key={row.eventId}>
+            <strong>{row.correct?"自评答对":"自评答错"}</strong>
+            <p>{row.answer}</p>
+          </li>)}</ol>:<p>没有可核对的本题作答。</p>}
+          <h4>当时的核对内容</h4><p>{archive.content}</p>
+        </section>:journey&&!journey.course?.stale?
+        <CanonicalLearningSpace key={JSON.stringify([journey.item_key,journey.knowledge_version,journey.assessment_id])} initialItemKey={journey.item_key}
+          onAccessDenied={()=>withholdPractice(new Error("这版知识暂不可用，原作答已保留。"))}
+          expectedJourney={journey} reviewHistory={pageId==="12"} tools={manualAction} onTrail={onTrail}/>
+        :journeyFailure?<div className="practice-problem"><p role="alert" ref={journeyAlert} tabIndex={-1}>暂时无法打开这份学习记录，不能提交结果。{coreFailureReason(journeyFailure.error)}</p>
+          <button type="button" className="learning-primary" onClick={()=>{revealFailure.current=true;retryJourney(n=>n+1);}}>重新核对学习记录</button>
+        </div>:<p role="status">正在核对学习记录…</p>}
+      {(archive||journeyFailure)&&<details className="practice-tools"><summary>练习工具与诊断</summary>
+        {manualAction}
+        {journeyFailure?<RawReceiptButton label="学习项目核对失败" payload={journeyFailure.error}/>:null}
+      </details>}
+    </section>}
+    {readingCourse&&returnedCourse?.course&&<section className="practice-original" hidden={checkingPractice} aria-label="原课程与绑定版本"
+      onKeyDown={event=>{if(event.key==="Escape"&&!event.defaultPrevented&&!event.nativeEvent.isComposing){
+        event.preventDefault();event.stopPropagation();leaveCourse();
+      }}}>
+      <header className="practice-heading"><h2>原课 · 固定版本</h2>
+        <button type="button" ref={sourceBack} aria-label="关闭课程并继续编辑" onClick={leaveCourse}>返回练习</button>
+      </header>
+      <KnowledgeCoursePanel compact key={courseRead} readOnly courseId={returnedCourse.course.id}
+        knowledgeId={returnedCourse.knowledge_id} expectedItemKey={returnedCourse.item_key} expectedCourse={returnedCourse.course}
+        onReadFailure={error=>{if(returnedCourse.archivedReview || error instanceof ApiError && error.status===403)withholdPractice(error);}} onRecheckArchive={returnedCourse.archivedReview?recheckArchive:undefined}/>
+    </section>}
+  </div>;
   const failureNotice=failure?<><p className="stitch-teaching-failure" role="alert">{failure.text}{coreFailureReason(failure.error)}</p><RawReceiptButton label="教学操作失败" payload={failure.error}/></>:null;
-  return <section ref={editor} className="stitch-teaching" aria-label="手工教学旅程">
+  return <>
+    {inLibrary&&learningWorkspace}
+    <section ref={editor} className="stitch-teaching" hidden={practicing} aria-label="手工教学旅程">
+    {inLibrary&&<button className="teaching-return" type="button" ref={manualBack}
+      onClick={()=>showEditor(false)}>返回练习</button>}
     <header className="stitch-teaching-topic"><div><h2>{pages.find(([id])=>id===pageId)?.[1]??"教学旅程"}</h2></div><span>手工记录 · 不计分</span></header>
     <nav className="stitch-teaching-stages" aria-label="教学阶段">{pages.map(([id,label])=><button type="button" key={id} aria-pressed={pageId===id} disabled={busy||pending} onClick={()=>onOpenPage?.(id)}>{label}</button>)}</nav>
     {message&&(!noticeForm||noticeForm===draft)?<p className="stitch-teaching-message" role="status">{message}</p>:null}{!withdrawDialog&&!exchangeDialog?failureNotice:null}
     <details className="stitch-teaching-rules" aria-label="记录规则与资格"><summary>查看说明</summary><p>保存时核对权限，并保留父记录、知识和课程版本。手工记录不计分，人工反馈不改变掌握状态或 AI 授权。</p></details>
-    {pageId==="11"&&!initialItemKey&&!itemKey&&onOpenPage&&<button type="button" onClick={()=>onOpenPage("06")}>去学习路径选择练习</button>}
-    {learningWorkspace}
+    {!initialItemKey&&practice&&itemKey?<CanonicalLearningSpace initialItemKey={itemKey} onTrail={onTrail}/>:null}
     {pageId!=="16"?<ExternalPracticeActions items={items} disabled={busy||pending||!!preparationAttempt.current} onPrepare={(action,basis)=>void preparePractice(action,basis)}/>:null}
     {!draft.purpose.startsWith("外部实践 · ")?<TeachingStageWorkspace pageId={pageId} parent={parent?.record??null} purpose={draft.purpose} content={draft.content} disabled={busy||pending} onOutline={content=>setDraft(previous=>({...previous,content}))}/>:<p>实践草稿将按所选父记录保存为{names[draft.kind]}。</p>}
     <div className="stitch-teaching-layout">
@@ -519,12 +624,10 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey, initi
       {parent&&courseId?<button disabled={busy} onClick={()=>void chooseCourse(courseId)}>核对父课程并读取练习入口</button>:null}
       {pageId==="11"?<>
         <button type="button" disabled={busy||!itemKey||pending} onClick={()=>void readAssessment()}>读取绑定的真实学习问题</button>
-        {initialItemKey ? <button type="button" disabled={busy||journey?.item_key!==initialItemKey} onClick={()=>{
-          const heading=currentPracticeHeading.current;
-          if(!heading||journey?.item_key!==initialItemKey)return;
-          heading.focus({preventScroll:true});
-          heading.scrollIntoView?.({block:"start",inline:"nearest"});
-        }}>定位当前练习</button> : <button type="button" disabled={busy||!itemKey} aria-expanded={practice&&!!itemKey} onClick={()=>setPractice(value=>!value)}>{practice&&itemKey?"收起练习队列":"打开练习队列"}</button>}
+        {initialItemKey ? <button type="button" disabled={busy||journey?.item_key!==initialItemKey}
+          onClick={()=>{setListing(false);showEditor(false);}}>定位当前练习</button> :
+          <button type="button" disabled={busy||!itemKey} aria-expanded={practice&&!!itemKey}
+            onClick={()=>setPractice(value=>!value)}>{practice&&itemKey?"收起练习队列":"打开练习队列"}</button>}
         {!itemKey?<p className="muted">为讲解关联题目，请先核对课程。</p>:null}
       </>:null}
     </section>
@@ -535,5 +638,5 @@ function TeachingEditor({pageId="08", onOpenPage, onTrail, initialItemKey, initi
         {pageId!=="16"?<details className="stitch-teaching-card stitch-teaching-preparations" open><summary>本地准备文档</summary><section aria-label="重开准备正文"><h3>选择文档</h3><button disabled={busy||pending} type="button" onClick={()=>void listPreparations()}>读取准备文档列表</button><p>仅可编辑普通段落，其他格式和已绑定来源的文档保留原件。</p>{preparationListed&&!preparationRows.length?<p>本地文档列表为空。</p>:null}<ul>{preparationRows.map(row=><li key={row.document_id}><button disabled={busy||pending} type="button" onClick={()=>void openPreparation(row.document_id)}>重开正文 · {row.title}</button><small>列表第 {row.version} 版 · 打开最新版</small></li>)}</ul>{preparationCursor?<button disabled={busy||pending} type="button" onClick={()=>void listPreparations(true)}>读取更多正文文档</button>:null}</section></details>:null}
       </aside>
     </div>
-  </section>;
+  </section></>;
 }

@@ -1,5 +1,9 @@
-import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import "./learning-library-tabs.css";
+
+// Retained children share the tab's actual visibility. Returning to a
+// retained question rechecks access even without a new page identifier.
+export const LearningContentVisible = createContext(true);
 
 const InteractiveSample = lazy(() => import("./LearningInteractiveCourseSample").then(module => ({ default: module.LearningInteractiveCourseSample })));
 const tabs = [
@@ -64,12 +68,20 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
       let checks = 0;
       const move = () => {
         const current = document.activeElement;
+        // After accepting the leave prompt the dialog releases focus after
+        // the route commit. Do not leave the keyboard on a detached trigger.
+        if (current?.closest('[role="alertdialog"]') || document.querySelector('[role="alertdialog"][data-state="open"]')) {
+          if (++checks < 32) requestAnimationFrame(move);
+          return;
+        }
         if (current && current !== previous && current !== document.body && !current.closest("[data-learning-library-tabs]")) return;
         if (current?.matches("[role=tab]") && current !== previous) return;
         const visible = [...document.querySelectorAll<HTMLButtonElement>('[data-learning-library-tab="' + tab.id + '"][aria-selected="true"]')]
           .find(button => button.getClientRects().length > 0 && !button.closest("[hidden], [inert], [aria-hidden=true]"));
-        if (visible) visible.focus({ preventScroll: true });
-        else if (++checks < 6) requestAnimationFrame(move);
+        if (visible) {
+          visible.focus({ preventScroll: true });
+          visible.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        } else if (++checks < 32) requestAnimationFrame(move);
       };
       requestAnimationFrame(move);
     };
@@ -86,7 +98,9 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
         onKeyDown={event => onKeys(event, index)} onClick={() => choose(tab)}>{tab.label}</button>)}
     </div>
     <div role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}>
-      <div hidden={interactive}>{children}</div>
+      <LearningContentVisible.Provider value={active && !interactive}>
+        <div hidden={interactive}>{children}</div>
+      </LearningContentVisible.Provider>
       {interactive && active && <Suspense fallback={<p role="status">正在打开内置课件…</p>}><InteractiveSample /></Suspense>}
     </div>
   </section>;

@@ -5,6 +5,17 @@ type Answer = {
 };
 export type ReviewSubmission = {body:Row; receipt:Row};
 
+/** A restricted event wins over a state read that finished before revocation. */
+export function hasRestrictedReview(raw: unknown, key: string, eventId?: unknown) {
+  if (!object(raw) || raw.item_key !== key || !Array.isArray(raw.events)) return false;
+  return raw.events.some(event => {
+    if (!object(event) || (eventId !== undefined && event.event_id !== eventId)
+      || typeof event.outcome !== "string") return false;
+    try { return JSON.parse(event.outcome)?.restricted === true; }
+    catch { return false; }
+  });
+}
+
 function object(value:unknown):value is Row {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }

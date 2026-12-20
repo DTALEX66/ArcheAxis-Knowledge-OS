@@ -80,8 +80,11 @@ def execute(frame, *, resolve_credential, transport):
     result = _run_once(intent, prepared["plan_sha256"], transport=transport,
                            resolve_credential=resolve_credential, assert_current=lambda _: True,
                            cancelled=lambda: False, deadline=time.monotonic()+request["timeout_s"])
+    # The caller may change profiles during transport. Attribute the receipt
+    # to the plan whose digest was checked before the single request.
     result.update(activation="REQUEST_AUTHORIZED", evidence_scope="PROVIDER_RESPONSE",
-                  endpoint=config["profile"]["endpoint"], protocol="openai-buffered", model=result["observed_model"])
+                  endpoint=prepared["plan"]["configuration"]["profile"]["endpoint"],
+                  protocol="openai-buffered", model=result["observed_model"])
     return result
 
 

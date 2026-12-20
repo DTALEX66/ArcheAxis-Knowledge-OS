@@ -6,7 +6,7 @@ const storage = vi.hoisted(() => ({ prepare: vi.fn(), save: vi.fn(), reopen: vi.
 vi.mock("../presentation/importedCourseStorage", async original => ({ ...await original<typeof import("../presentation/importedCourseStorage")>(),
   prepareCourseImport: storage.prepare, saveCourseImport: storage.save, reopenCourseImport: storage.reopen, preserveCourseOriginal: storage.preserve }));
 vi.mock("../api/core", () => ({ coreCommand: storage.call }));
-import { ImportedCoursePanel, Question } from "../components/ImportedCoursePanel";
+import { CoursePreview, ImportedCoursePanel, Question } from "../components/ImportedCoursePanel";
 import { parseOpenMaicCourseV2 } from "../adapters/openmaicCourseV2";
 import { fixture13Bytes } from "../test/fixtures/openmaicV2";
 import { ApiError } from "../api/client";
@@ -240,7 +240,7 @@ describe("limited offline v2 course view", () => {
       await user.click(screen.getByRole("button",{name:"浏览已保存文档"}));
       await user.click(await screen.findByRole("button",{name:"打开 外部课程"}));
       await waitFor(()=>expect(screen.getByRole("button",{name:"保存课程位置"})).toBeEnabled());
-      return {mounted,user};
+      return {mounted,user,session};
     }
     const workspace="e".repeat(32);
     const first=await mount(workspace);
@@ -260,6 +260,19 @@ describe("limited offline v2 course view", () => {
     await second.user.click(screen.getByRole("button",{name:"读取已保存作答"}));
     expect(await screen.findByText("已提交：原件")).toBeVisible();
     second.mounted.unmount();
+    // A failed pinned read replaces its retry button. Only the matching section
+    // should receive keyboard focus when the same position becomes readable.
+    const pin=lastPosition!;
+    positions.delete(pin.document_id);
+    const retry=render(<CoreWorkingStateProvider session={second.session}>
+      <CoursePreview course={saved.course} stored={saved} identity={doc.document_id} resume={pin} onDirtyChange={()=>{}}/>
+    </CoreWorkingStateProvider>);
+    const action=await screen.findByRole("button",{name:"重新核对"});
+    expect(screen.queryByText("第 1 / 2 节")).toBeNull();
+    positions.set(pin.document_id,pin);
+    await second.user.click(action);
+    expect(await screen.findByRole("heading",{name:scenes[1].title,level:5})).toHaveFocus();
+    retry.unmount();
     const other=await mount("f".repeat(32));
     expect(screen.getByText("第 1 / 2 节")).toBeVisible();
     other.mounted.unmount();

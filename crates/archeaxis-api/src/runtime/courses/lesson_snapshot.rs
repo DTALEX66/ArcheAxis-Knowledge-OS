@@ -46,6 +46,13 @@ async fn handle(
     if crate::request_actor(&headers) != Ok("human") {
         return failure(Error::Forbidden);
     }
+    // Keep preparation, the asynchronous render and publication in one
+    // per-course critical section. Reads still see the last committed state.
+    let _capture = if save {
+        Some(runtime.executor.lock_lesson_capture(&id).await)
+    } else {
+        None
+    };
     let lookup = id.clone();
     let expected = pin.clone();
     let prepared = match runtime

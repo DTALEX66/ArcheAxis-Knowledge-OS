@@ -17,6 +17,7 @@ import { validSliderProgress, type SliderProgress } from "./sliderActivity";
 export type PreparedCourseImport = { bytes: Uint8Array; fileName: string; sha256: string;
   adapter: "openmaic-manifest/v1" | typeof OPENMAIC_13_ADAPTER;
   draft: CourseImportDraft; requestId: string; documentId: string };
+export type CourseDocumentPin = Pick<DocumentDto, "document_id" | "version" | "content_sha256">;
 export type StoredCourseImport = { document: DocumentDto; course: AnyImportedCourse };
 export class CourseImportFailure extends Error {
   constructor(message: string, public originalConfirmed: boolean, public sourceId?: string, cause?:unknown) { super(message,{cause}); }
@@ -260,6 +261,24 @@ export function courseNarrations(course: AnyImportedCourse): CourseNarration[] {
   return [];
 }
 
+/** A list label only suggests a candidate. Verify the original, immutable
+ * course, position identity, workspace, scene and actual record before resume. */
+export async function readSavedCoursePosition(pin: CourseDocumentPin, workspaceId: string) {
+  const raw = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: pin.document_id }), pin.document_id);
+  const record = object(object(object(raw.editor_json).attrs).archeaxis_imported_course_position);
+  const binding = object(record.course);
+  if (raw.version !== pin.version || raw.content_sha256 !== pin.content_sha256 || record.workspace_id !== workspaceId ||
+      typeof binding.document_id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(binding.document_id))
+    throw new Error("课程位置已变化，请重新核对。");
+  const stored = await reopenCourseImport(binding.document_id);
+  const position = await ImportedCoursePosition.open(stored, workspaceId);
+  const order = await position.read(pin);
+  const scenes = [...stored.course.scenes].sort((a,b) => a.order - b.order);
+  const offset = scenes.findIndex(scene => scene.order === order);
+  if (offset < 0) throw new Error("原课时无法定位。");
+  return { stored, pin, order, offset, label: scenes[offset].title };
+}
+
 /** Position is a separate Core document; course contents and attempts keep their own identities. */
 export class ImportedCoursePosition {
   private version:number|null=null;
@@ -319,14 +338,18 @@ export class ImportedCoursePosition {
   get sliderProgress(): readonly ImportedSliderPosition[] { return this.savedSliders; }
   get narrationProgress(): ImportedNarrationPosition | null { return this.savedNarration; }
 
-  async read():Promise<number> {
+  async read(expected?: CourseDocumentPin):Promise<number> {
+    if (expected && expected.document_id !== this.documentId) throw new Error("课程位置与工作区不匹配。");
     let document:DocumentDto;
     try { document=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:this.documentId}),this.documentId); }
     catch(error) {
-      if (!this.pending && error instanceof ApiError && error.status===404) {
+      if (!expected && !this.pending && error instanceof ApiError && error.status===404) {
         this.version=0; this.savedSliders=[]; this.savedNarration=null; return this.orders[0];
       }
       throw error;
+    }
+    if (expected && (document.version !== expected.version || document.content_sha256 !== expected.content_sha256)) {
+      throw new Error("课程位置已变化，请重新核对。");
     }
     const editor=object(document.editor_json), record=object(object(editor.attrs).archeaxis_imported_course_position);
     const order=record.scene_order;

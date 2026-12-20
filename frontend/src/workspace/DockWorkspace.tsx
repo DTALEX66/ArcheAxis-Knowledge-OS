@@ -18,6 +18,12 @@ import { WorkspaceController,layoutPresets } from "./WorkspaceController";
 import { desktopLayoutTransport } from "./layoutPort";
 import { captureLayout,restoreLayout,layoutFitsSurface,tabbedLayout } from "./dockLayout";
 type ViewProps=ComponentProps<typeof SpaceView>;
+const learningAnnouncement: NonNullable<ComponentProps<typeof DockviewReact>["getAnnouncement"]> = ({panel,kind}) => {
+  if (!["06","07","11","12"].includes(panel.id)) return undefined;
+  const actions = {open:"已打开", close:"已关闭", maximize:"已最大化", restore:"已恢复",
+    float:"已浮动显示", dock:"已停靠", popout:"已在新窗口打开"};
+  return actions[kind] + (panel.title || findUiPage(panel.id)?.label || "学习库");
+};
 const layoutPresetLabels:Record<keyof typeof layoutPresets,string>={default:"默认",reading:"阅读",research:"研究",learning:"学习"};
 export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId">&{panelId:string;placeSplit?:()=>boolean};
 type Props=ViewProps&{onInitialLayoutSettled?:()=>void;toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean};
@@ -274,7 +280,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   </p>:null}
   {compactFallback?<p role="status">当前面板空间不足，已改为标签视图；空间足够时恢复分栏，已保存布局与草稿保留。</p>:null}
   {controller.snapshot?.recovery_reason?<p role="alert">布局需要确认恢复。请展开“布局与面板”核对并确认恢复。</p>:null}
-  <div className="dock-surface" ref={surface}><DockviewReact components={components} defaultTabComponent={AccessibleDockTab} rightHeaderActionsComponent={DockGroupActions} theme={themeDark} onReady={onReady} locked={locked} disableDnd={locked||compactFallback}/></div>
+  <div className="dock-surface" ref={surface}><DockviewReact getAnnouncement={learningAnnouncement} components={components} defaultTabComponent={AccessibleDockTab} rightHeaderActionsComponent={DockGroupActions} theme={themeDark} onReady={onReady} locked={locked} disableDnd={locked||compactFallback}/></div>
   <div hidden aria-hidden="true" ref={parking}/>
   {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} closed={ready && !!dock && !dock.getPanel(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} returnedCourse={panelId===businessPanelId("07") && saved.uiPageId==="07" ? returnedCourse : undefined} onReturnedCourse={setReturnedCourse} sourceVisitActive={panelId===id} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
  {closeOthersConfirm.dialog}

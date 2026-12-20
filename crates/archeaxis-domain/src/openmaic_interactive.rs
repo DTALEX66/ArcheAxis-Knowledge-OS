@@ -113,6 +113,7 @@ pub fn openmaic_interactive_refusal(request: &Value) -> Option<Value> {
     }
     if object.len() != OPENMAIC_INTERACTIVE_REQUEST_FIELDS.len()
             + usize::from(object.contains_key("local_profile"))
+            + usize::from(object.contains_key("confirmed_review"))
         || OPENMAIC_INTERACTIVE_REQUEST_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))
@@ -145,6 +146,9 @@ pub fn openmaic_interactive_refusal(request: &Value) -> Option<Value> {
         return Some(json!({"reason":"OUTLINE_INDEX_OUT_OF_RANGE",
             "declared":request["outline_index"],
             "supported":"0 to 29 (the stored outline list is 1-30 entries)"}));
+    }
+    if let Some(reason) = crate::openmaic_outline::review_pin_refusal(request) {
+        return Some(reason);
     }
     let source_ok = serde_json::from_value::<Snapshot>(request["source"].clone())
         .is_ok_and(|snapshot| crate::provider_material_grant::valid_snapshot_shape(&snapshot));

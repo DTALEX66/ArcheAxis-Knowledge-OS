@@ -236,7 +236,8 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
 }
 
 /** A human-selected view of stored Core candidates. Reviewable HTML opens in a separate preview. */
-export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState }: {
+export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState, buildRequest }: {
+  buildRequest?: number;
   onOpenPractice?: (preparation: PblPracticeSnapshot) => void;
   readerSource?: DocumentPin;
   onLeaveState?: (state: "ready" | "busy" | "dirty") => void;
@@ -507,7 +508,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
     {readerSource&&workspaceScope&&!activeBuilder&&(otherPending?
       <p>另一份材料的课件请求待核对，请先到「学习与表达 → 课堂与外部课程」查看原结果。</p>:
       <button type="button" disabled={busy||generationBusy} onClick={()=>void prepareLesson()}>用此材料生成课件</button>)}
-    {workspaceScope && (!readerSource||activeBuilder) && <OpenMaicLocalGeneration
+    {workspaceScope && (!readerSource||activeBuilder) && <OpenMaicLocalGeneration openRequest={buildRequest}
       pinnedMaterial={activeBuilder?.doc} initialGoal={activeBuilder?.goal} onGoalDirty={readerSource?setGoalDirty:undefined}
       key={workspaceScope+(activeBuilder?.doc.content_sha256??"")} onBusy={setGenerationBusy} openedScene={scene?.document}
       blocked={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)}

@@ -14,7 +14,7 @@ export const UI_PAGES: readonly UiPage[] = [
   page("08", "教学需求", "人类学习", "learning", true, "UF07"),
   page("09", "表达方案", "人类学习", "learning", true, "UF07"),
   page("10", "交付与版本", "人类学习", "learning", true, "UF07"),
-  page("11", "练习 / Teach-back", "人类学习", "learning", true, "UF07"),
+  page("11", "复述练习", "人类学习", "learning", true, "UF07"),
   page("12", "反馈与修订", "人类学习", "learning", true, "UF07"),
   page("13", "项目记忆与上下文", "AI 知识与学习", "ai-assets", true, "UF09"),
   page("14", "纠正、评测与复测", "AI 知识与学习", "ai-assets", true, "UF09"),

@@ -682,6 +682,27 @@ async fn generated_course_snapshot_is_scoped_immutable_and_fails_closed() {
         call(&app, "POST", &read, pin.clone(), "human").await,
         (200, expected.clone())
     );
+    // A restore fences the request, not the hash-bound historical lesson.
+    ex.store()
+        .submit_wait(|conn| {
+            let tx = conn.transaction().unwrap();
+            archeaxis_store_sqlite::authorization_fence::install_after_restore(&tx).unwrap();
+            tx.commit().unwrap();
+        })
+        .await
+        .unwrap();
+    assert_eq!(call(&app, "POST", &read, pin.clone(), "human").await.0, 409);
+    let (status, restored) =
+        call(&app, "GET", "/api/v1/reading-place", json!({}), "human").await;
+    assert_eq!(status, 200);
+    assert_ne!(restored["restore_epoch"], pin["restore_epoch"]);
+    let mut pin = pin;
+    pin["restore_epoch"] = restored["restore_epoch"].clone();
+    expected["restore_epoch"] = restored["restore_epoch"].clone();
+    assert_eq!(
+        call(&app, "POST", &read, pin.clone(), "human").await,
+        (200, expected)
+    );
     // Corrupt only this isolated synthetic workspace. Never repair a missing
     // or changed payload by rerendering the manifest.
     let sha = saved["snapshot_sha256"].as_str().unwrap().to_owned();
@@ -1039,6 +1060,224 @@ async fn generated_course_assessment_and_review_keep_original_versions_after_reo
         .await
         .unwrap();
     assert_eq!(actual_counts, (1, 1));
+    // Supersession alone preserved the original answer above. An explicit
+    // withdrawal of that very same revision must now hide it on every read.
+    executor
+        .store()
+        .submit_wait(move |conn| {
+            knowledge::review(
+                conn,
+                &knowledge_id,
+                "deprecated",
+                "fixture-owner",
+                None,
+                None,
+            )
+            .unwrap();
+        })
+        .await
+        .unwrap();
+    for session in [Some((executor, app)), None] {
+        let (reopened, client) = match session {
+            Some(live) => live,
+            None => {
+                let next = open(dir.path()).await;
+                let client = archeaxis_api::runtime::router(next.clone());
+                (next, client)
+            }
+        };
+        for path in [&state_path, &history_path, &assessment_path] {
+            let (code, view) = call(&client, "GET", path, json!({}), "human").await;
+            assert_eq!(code, 200, "{path}");
+            assert!(
+                !view
+                    .to_string()
+                    .contains(review["answer"].as_str().unwrap())
+            );
+            assert!(
+                !view
+                    .to_string()
+                    .contains(assessment["content"].as_str().unwrap())
+            );
+            if path == &state_path {
+                assert_eq!(view["learner"]["event_count"], 1);
+                assert_eq!(view["learner"]["assessment"]["restricted"], true);
+                assert!(view["learner"]["latest_review"]["answer"].is_null());
+            } else if path == &history_path {
+                assert_eq!(view["count"], 1);
+                assert_eq!(view["events"][0]["event_id"], receipt["event_id"]);
+                assert_eq!(view["events"][0]["outcome"], r#"{"restricted":true}"#);
+            } else {
+                assert_eq!(view["restricted"], true);
+                assert_eq!(view["assessment_id"], assessment["assessment_id"]);
+            }
+        }
+        let (_, queue) = call(&client, "GET", "/api/v1/learning/items", json!({}), "human").await;
+        assert_eq!(queue["items"][0]["display_title"], "学习项目需重新核对");
+        let mut next = review.clone();
+        next["client_event_id"] = json!("another-submit");
+        for attempt in [review.clone(), next] {
+            let (code, denied) = call(
+                &client,
+                "POST",
+                "/api/v1/learning/reviews",
+                attempt,
+                "human",
+            )
+            .await;
+            assert_eq!(code, 403, "{denied}");
+            assert!(
+                !denied
+                    .to_string()
+                    .contains(review["answer"].as_str().unwrap())
+            );
+        }
+        let fixed_key = item_key.clone();
+        let original = reopened
+            .store()
+            .submit_wait(move |conn| {
+                archeaxis_domain::learning::events_for_item(conn, &fixed_key).unwrap()
+            })
+            .await
+            .unwrap();
+        assert_eq!(original.len(), 1);
+        assert_eq!(original[0].2, history["events"][0]["outcome"]);
+    }
+}
+
+/// Count actual render processes while two first saves overlap. The ordinary
+/// validation and --hello calls must not contribute to this count.
+#[tokio::test]
+async fn native_snapshot_concurrent_first_save_renders_once_and_rechecks_each_pin() {
+    use std::time::{Duration, Instant};
+    let dir = tempfile::tempdir().unwrap();
+    let worker = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../services/python-workers/course/worker_general_course.py")
+        .canonicalize()
+        .unwrap();
+    let wrapper = dir.path().join("observed_course.py");
+    let counts = dir.path().join("renders");
+    std::fs::create_dir(&counts).unwrap();
+    let release = dir.path().join("release");
+    std::fs::write(
+        &wrapper,
+        format!(
+            r#"import io,json,pathlib,runpy,sys,time,uuid
+if not sys.argv[1:]:
+    raw=sys.stdin.buffer.readline(256001)
+    if json.loads(raw)["operation"]=="render":
+        (pathlib.Path({}) / uuid.uuid4().hex).touch(exist_ok=False)
+        deadline=time.monotonic()+15
+        while not pathlib.Path({}).exists():
+            if time.monotonic()>deadline:
+                raise TimeoutError("render barrier timed out")
+            time.sleep(.01)
+    sys.stdin=io.TextIOWrapper(io.BytesIO(raw),encoding="utf8")
+runpy.run_path({}, run_name="__main__")
+"#,
+            serde_json::to_string(&counts).unwrap(),
+            serde_json::to_string(&release).unwrap(),
+            serde_json::to_string(&worker).unwrap()
+        ),
+    )
+    .unwrap();
+    let python = PathBuf::from(std::env::var_os("ARCHEAXIS_PYTHON").unwrap());
+    let ex = Executor::open_routes(
+        &dir.path().join("db.sqlite"),
+        &dir.path().join("staging"),
+        &python,
+        &wrapper,
+        &[("course.general", wrapper.clone())],
+    )
+    .await
+    .unwrap();
+    let initial = fixture(&ex).await;
+    let app = archeaxis_api::runtime::router(ex.clone());
+    let (code, generated) = call(
+        &app,
+        "POST",
+        "/api/v1/courses/from-knowledge",
+        json!({"knowledge_id":initial["bindings"][0]["knowledge_id"]}),
+        "human",
+    )
+    .await;
+    assert_eq!(code, 201, "{generated}");
+    let item = &generated["suggested_learning_item"];
+    let course = item["course_id"].as_str().unwrap();
+    let save = format!("/api/v1/courses/{course}/lesson-snapshot");
+    let read = format!("{save}/read");
+    let (code, state) = call(
+        &app,
+        "GET",
+        "/api/v1/workspace/ui-state",
+        json!({}),
+        "human",
+    )
+    .await;
+    assert_eq!(code, 200);
+    let pin = json!({"artifact_id":item["artifact_id"],"knowledge_id":item["knowledge_id"],
+        "source_id":item["source_id"],"source_revision":item["source_revision"],
+        "workspace_id":state["workspace_id"],"restore_epoch":state["restore_epoch"]});
+    let dispatched = || std::fs::read_dir(&counts).unwrap().count();
+    assert_eq!(dispatched(), 0);
+    let launch = |app: Router, data: Value| {
+        let path = save.clone();
+        let (started, wait) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let _ = started.send(());
+            call(&app, "POST", &path, data, "human").await
+        });
+        (task, wait)
+    };
+    let (first, started) = launch(app.clone(), pin.clone());
+    started.await.unwrap();
+    let end = Instant::now() + Duration::from_secs(10);
+    while dispatched() == 0 {
+        assert!(
+            !first.is_finished() && Instant::now() < end,
+            "no render reached worker"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let (other, started) = launch(archeaxis_api::runtime::router(ex.clone()), pin.clone());
+    started.await.unwrap();
+    let mut invalid = pin.clone();
+    invalid["restore_epoch"] = json!("wrong");
+    let (wrong, started) = launch(app.clone(), invalid);
+    started.await.unwrap();
+    let (status, while_pending) = tokio::time::timeout(
+        Duration::from_secs(3),
+        call(&app, "POST", &read, pin.clone(), "human"),
+    )
+    .await
+    .expect("read must not wait for a render");
+    assert_eq!(status, 200);
+    assert_eq!(while_pending["status"], "summary_only");
+    // The first worker cannot finish until both requests are outstanding.
+    let until = Instant::now() + Duration::from_secs(1);
+    while dispatched() == 1 && !other.is_finished() && Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(!first.is_finished() && !other.is_finished());
+    std::fs::write(&release, b"release").unwrap();
+    let (a, b, refused) = tokio::join!(first, other, wrong);
+    let ((ac, mut saved), (bc, second)) = (a.unwrap(), b.unwrap());
+    assert_eq!((ac, bc, refused.unwrap().0), (200, 200, 409));
+    println!(
+        "native snapshot: concurrent saves=2, actual render dispatches={}, stale pin=409",
+        dispatched()
+    );
+    assert_eq!(dispatched(), 1);
+    assert_eq!(saved["worker_invoked"], true);
+    saved["worker_invoked"] = json!(false);
+    assert_eq!(second, saved);
     drop(app);
-    drop(executor);
+    drop(ex);
+    let reopened = open(dir.path()).await;
+    let restart = archeaxis_api::runtime::router(reopened);
+    assert_eq!(
+        call(&restart, "POST", &read, pin, "human").await,
+        (200, saved)
+    );
+    assert_eq!(dispatched(), 1);
 }

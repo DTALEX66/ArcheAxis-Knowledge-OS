@@ -541,7 +541,7 @@ async fn learning_history(
     Path(item_key): Path<String>,
 ) -> impl IntoResponse {
     with_store(state, move |conn| {
-        match learning::events_for_item(conn, &item_key) {
+        match learning::visible_events_for_item(conn, &item_key) {
             Ok(events) => {
                 let rows: Vec<serde_json::Value> = events
                     .into_iter()
@@ -652,7 +652,7 @@ async fn item_state(
     Path(item_key): Path<String>,
 ) -> impl IntoResponse {
     with_store(state, move |conn| {
-        let events = match learning::events_for_item(conn, &item_key) {
+        let events = match learning::visible_events_for_item(conn, &item_key) {
             Ok(rows) => rows,
             Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
         };
@@ -1068,11 +1068,19 @@ mod stateful_schedule_failures {
 }
 
 fn assessment_json(conn: &Connection, value: &learning::AssessmentRecord) -> serde_json::Value {
-    serde_json::json!({"assessment_id": value.assessment_id, "item_key": value.item_key,
+    let mut view = serde_json::json!({"assessment_id": value.assessment_id, "item_key": value.item_key,
         "knowledge_id": value.knowledge_id, "knowledge_version": value.knowledge_version,
         "knowledge_state": reference_view(conn, &value.knowledge_id),
-        "question": value.question, "content": value.content,
-        "source_id": value.source_id, "anchor_id": value.anchor_id, "created_at": value.created_at})
+        "source_id": value.source_id, "anchor_id": value.anchor_id, "created_at": value.created_at});
+    if learning::assessment_readable(conn, value).unwrap_or(false) {
+        view["question"] = serde_json::json!(value.question);
+        view["content"] = serde_json::json!(value.content);
+    } else {
+        view["restricted"] = serde_json::json!(true);
+        view["question"] = serde_json::json!("请重新核对学习项目");
+        view["content"] = serde_json::json!("");
+    }
+    view
 }
 
 async fn create_assessment(
@@ -1103,6 +1111,37 @@ async fn read_assessment(
         }
     })
     .await
+}
+
+fn check_review_access(
+    conn: &Connection,
+    item_key: &str,
+    assessment_id: Option<&str>,
+    version: Option<&str>,
+) -> Result<(), (StatusCode, String)> {
+    let Some(id) = assessment_id else {
+        // Schedule-only legacy reviews have no answer.
+        return Ok(());
+    };
+    let db_error = |e: rusqlite::Error| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    let assessment = learning::assessment_for_item(conn, id, item_key)
+        .map_err(db_error)?
+        .ok_or_else(|| {
+            (
+                StatusCode::BAD_REQUEST,
+                "assessment does not match item".into(),
+            )
+        })?;
+    if version.is_some_and(|v| v != assessment.knowledge_version) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "knowledge_version does not match assessment".into(),
+        ));
+    }
+    if !learning::assessment_readable(conn, &assessment).map_err(db_error)? {
+        return Err((StatusCode::FORBIDDEN, "assessment access restricted".into()));
+    }
+    Ok(())
 }
 
 async fn record_stateful_review(
@@ -1166,22 +1205,34 @@ async fn record_stateful_review(
     // writer while it does, so a slow schedule cannot block document saves or other reads.
     let snapshot_key = body.item_key.clone();
     let snapshot_now = body.now.clone();
+    let snapshot_assessment = assessment_id.clone();
+    let snapshot_version = body.knowledge_version.clone();
     let (previous_fsrs_state, instant) = match state
         .clone()
-        .submit_wait(move |conn| -> rusqlite::Result<(Option<String>, String)> {
-            let previous = learning::latest_fsrs_state_json(conn, &snapshot_key)?;
+        .submit_wait(move |conn| {
+            check_review_access(
+                conn,
+                &snapshot_key,
+                snapshot_assessment.as_deref(),
+                snapshot_version.as_deref(),
+            )?;
+            let db_error = |e: rusqlite::Error| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+            let previous =
+                learning::latest_fsrs_state_json(conn, &snapshot_key).map_err(db_error)?;
             let instant = match snapshot_now.as_ref() {
                 Some(now) => now.clone(),
-                None => conn.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')", [], |r| {
-                    r.get::<_, String>(0)
-                })?,
+                None => conn
+                    .query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')", [], |r| {
+                        r.get::<_, String>(0)
+                    })
+                    .map_err(db_error)?,
             };
-            Ok((previous, instant))
+            Ok::<_, (StatusCode, String)>((previous, instant))
         })
         .await
     {
         Ok(Ok(value)) => value,
-        Ok(Err(e)) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+        Ok(Err(e)) => return e.into_response(),
         Err(e) => return (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response(),
     };
 
@@ -1208,15 +1259,10 @@ async fn record_stateful_review(
                 Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
             }
         }
-        if let Some(assessment_id) = assessment_id.as_deref() {
-            let assessment = match learning::assessment_for_item(conn, assessment_id, &body.item_key) {
-                Ok(Some(value)) => value,
-                Ok(None) => return (StatusCode::BAD_REQUEST, "assessment does not match item").into_response(),
-                Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
-            };
-            if body.knowledge_version.as_deref().is_some_and(|v| v != assessment.knowledge_version) {
-                return (StatusCode::BAD_REQUEST, "knowledge_version does not match assessment").into_response();
-            }
+        // The permission may have changed while the scheduler was running.
+        // Recheck before both a new write and an idempotent receipt replay.
+        if let Err(e) = check_review_access(conn, &body.item_key, assessment_id.as_deref(), body.knowledge_version.as_deref()) {
+            return e.into_response();
         }
         let result = learning::record_review_with_state_and_answer(conn, &body.item_key, "review", body.correct,
             &body.client_event_id, &canonical, body.answer.as_deref(), assessment_id.as_deref(),

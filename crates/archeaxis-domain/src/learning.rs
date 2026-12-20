@@ -696,6 +696,46 @@ pub fn events_for_item(
     rows.collect()
 }
 
+/// Project stored reviews without exposing a withdrawn answer through the
+/// history or the latest-review view. A newer assessment cannot authorize a
+/// different, older event. The stored event and its idempotency key stay intact.
+pub fn visible_events_for_item(
+    conn: &Connection,
+    item_key: &str,
+) -> rusqlite::Result<Vec<(i64, String, String, Option<String>)>> {
+    let mut events = events_for_item(conn, item_key)?;
+    let mut grants = std::collections::HashMap::<String, bool>::new();
+    for (_, _, outcome, _) in &mut events {
+        let Ok(row) = serde_json::from_str::<serde_json::Value>(outcome) else {
+            // Legacy ladder events store a bare correct/incorrect marker.
+            if course_learning_identity(item_key).is_some()
+                && !matches!(outcome.as_str(), "correct" | "incorrect")
+            {
+                *outcome = r#"{"restricted":true}"#.to_owned();
+            }
+            continue;
+        };
+        let allowed = match row["assessment_id"].as_str() {
+            Some(id) => match grants.get(id) {
+                Some(&grant) => grant,
+                None => {
+                    let grant = match assessment_for_item(conn, id, item_key)? {
+                        Some(assessment) => assessment_readable(conn, &assessment)?,
+                        None => false,
+                    };
+                    grants.insert(id.to_owned(), grant);
+                    grant
+                }
+            },
+            None => row["answer"].is_null(),
+        };
+        if !allowed {
+            *outcome = r#"{"restricted":true}"#.to_owned();
+        }
+    }
+    Ok(events)
+}
+
 /// Return each referenced learning item once with its latest persisted review
 /// deadline. A referenced item with no review is a valid first-use queue entry
 /// and has a null deadline. This read projection never infers mastery or writes
@@ -750,16 +790,35 @@ fn course_learning_identity(item_key: &str) -> Option<(&str, &str)> {
     (valid_id(course_id) && valid_id(artifact_id)).then_some((course_id, artifact_id))
 }
 
-/// Read a human-readable label without writing, following latest knowledge, or
-/// inferring mastery. A course prefix alone never establishes artifact ownership.
-pub fn item_display_title(conn: &Connection, item_key: &str) -> rusqlite::Result<String> {
-    let assessment = assessment_for_item_key(conn, item_key)?;
-    if let (Some((course_id, artifact_id)), Some(assessment)) =
-        (course_learning_identity(item_key), assessment.as_ref())
-    {
-        let title: Option<String> = conn
-            .query_row(
-                "SELECT c.title FROM general_courses c
+/// A historical revision can have a successor and still be readable. Checking
+/// currentness alone misses a subsequent rejection, retirement or expiry.
+fn knowledge_readable(conn: &Connection, knowledge_id: &str) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(
+            SELECT 1 FROM knowledge k
+            LEFT JOIN knowledge_v3_metadata v ON v.knowledge_id=k.knowledge_id
+            WHERE k.knowledge_id=?1 AND (k.status='accepted' OR
+                (k.status='candidate' AND k.knowledge_type IN ('PERSONAL_DEFINITION','PERSONAL_EXPERIENCE')))
+              AND (v.valid_from IS NULL OR julianday(v.valid_from)<=julianday('now'))
+              AND (v.valid_to IS NULL OR julianday(v.valid_to)>julianday('now')))",
+        [knowledge_id],
+        |row| row.get(0),
+    )
+}
+
+fn course_binding(
+    conn: &Connection,
+    assessment: &AssessmentRecord,
+    course_id: &str,
+    artifact_id: &str,
+) -> rusqlite::Result<Option<(String, bool)>> {
+    conn.query_row(
+        "SELECT c.title, EXISTS(
+                    SELECT 1 FROM knowledge k JOIN sources s ON s.source_id=b.source_id
+                    WHERE k.knowledge_id=b.knowledge_id AND k.anchor_id=h.anchor_id
+                      AND k.status='accepted' AND s.sha256=b.source_revision
+                      AND b.knowledge_id=b.knowledge_version)
+                 FROM general_courses c
                  JOIN general_course_artifacts a ON a.manifest_id=c.manifest_id
                  JOIN general_course_bindings b ON b.manifest_id=c.manifest_id
                  JOIN json_each(a.artifact_json,'$.knowledge_ids') component
@@ -769,24 +828,49 @@ pub fn item_display_title(conn: &Connection, item_key: &str) -> rusqlite::Result
                  WHERE c.manifest_id=?1 AND a.artifact_id=?2
                    AND b.knowledge_id=?3 AND b.knowledge_version=?4 AND b.source_id=?5
                  LIMIT 1",
-                rusqlite::params![
-                    course_id,
-                    artifact_id,
-                    assessment.knowledge_id,
-                    assessment.knowledge_version,
-                    assessment.source_id,
-                    assessment.anchor_id
-                ],
-                |row| row.get(0),
-            )
-            .optional()?;
-        if let Some(title) = title.as_deref().and_then(learning_title_excerpt) {
-            return Ok(title);
-        }
+        rusqlite::params![
+            course_id,
+            artifact_id,
+            assessment.knowledge_id,
+            assessment.knowledge_version,
+            assessment.source_id,
+            assessment.anchor_id
+        ],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+    .optional()
+}
+
+pub fn assessment_readable(
+    conn: &Connection,
+    assessment: &AssessmentRecord,
+) -> rusqlite::Result<bool> {
+    if !knowledge_readable(conn, &assessment.knowledge_id)? {
+        return Ok(false);
     }
-    if let Some(assessment) = assessment {
-        if let Some(title) = learning_title_excerpt(&assessment.content) {
-            return Ok(title);
+    match course_learning_identity(&assessment.item_key) {
+        Some((course, artifact)) => Ok(course_binding(conn, assessment, course, artifact)?
+            .is_some_and(|(_, readable)| readable)),
+        None => Ok(true),
+    }
+}
+
+/// Historical labels keep the fixed source title across later source revisions.
+/// Never use a withdrawn assessment's text as the fallback title.
+pub fn item_display_title(conn: &Connection, item_key: &str) -> rusqlite::Result<String> {
+    if let Some(assessment) = assessment_for_item_key(conn, item_key)? {
+        if !knowledge_readable(conn, &assessment.knowledge_id)? {
+            return Ok("学习项目需重新核对".to_owned());
+        }
+        if let Some((course, artifact)) = course_learning_identity(item_key) {
+            if let Some((title, _)) = course_binding(conn, &assessment, course, artifact)? {
+                if let Some(title) = learning_title_excerpt(&title) {
+                    return Ok(title);
+                }
+            }
+        }
+        if let Some(excerpt) = learning_title_excerpt(&assessment.content) {
+            return Ok(excerpt);
         }
     }
     Ok("学习项目".to_owned())

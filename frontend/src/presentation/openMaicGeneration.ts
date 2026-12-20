@@ -7,6 +7,10 @@ import type { PendingOpenMaic } from "./coreWorkingState";
 export type DocumentPin = Pick<DocumentDto, "document_id" | "version" | "content_sha256">;
 export type OutlineMode = "lesson" | "interactive";
 export type OutlineChoice = { id: string; title: string; kind: string; index: number };
+export type CourseReviewPin = { issue_id: string; revision: number };
+type GenerationReview =
+  | { require_confirmed_review: true; confirmed_review: CourseReviewPin }
+  | { require_confirmed_review: false; confirmed_review?: never };
 
 const outlines = {
   lesson: {
@@ -113,6 +117,7 @@ export function outlineChoices(document: DocumentDto, request: OutlineIdentity):
     || !sameValue(frame.source, request.material) || frame.requirement !== request.requirement
     || saved.human_review_required !== true || saved.response_origin !== "LOCAL_MODEL_UNVERIFIED"
     || !Array.isArray(saved.outlines) || !saved.outlines.length) throw new Error("大纲回读与固定生成请求不符。");
+  reviewFromFrame(frame);
   const ids = new Set<string>();
   return saved.outlines.map((value, index) => {
     const row = object(value);
@@ -159,6 +164,20 @@ function outlineEnvelope(doc: DocumentDto) {
   const saved = object(attrs[outlines[mode].field]);
   const frame = object(saved.request_frame);
   return { mode, saved, frame };
+}
+
+function reviewFromFrame(frame: Record<string, unknown>): CourseReviewPin | undefined {
+  if (!Object.hasOwn(frame, "confirmed_review")) return undefined;
+  const pin = object(frame.confirmed_review);
+  if (Object.keys(pin).length !== 2 || typeof pin.issue_id !== "string" || !/^[A-Za-z0-9_.-]{1,160}$/.test(pin.issue_id)
+    || typeof pin.revision !== "number" || !Number.isSafeInteger(pin.revision) || pin.revision < 1) {
+    throw new Error("无法核对原大纲的资料校对记录。");
+  }
+  return { issue_id: pin.issue_id, revision: pin.revision };
+}
+
+export function outlineReview(doc: DocumentDto) {
+  return reviewFromFrame(outlineEnvelope(doc).frame);
 }
 
 async function verifiedOutline(doc: DocumentDto, material: DocumentDto) {
@@ -297,9 +316,12 @@ export type LocalLessonModel = {
   model: string;
   local_profile: { workspace_id: string; restore_epoch: string; revision: number; profile_id: string };
 };
-export async function generateOpenMaic(request: GenerationRequest, selection: LocalLessonModel | null = null,
-  confirmed_review?: {issue_id:string;revision:number}): Promise<DocumentDto> {
-  const selected = {...(selection ?? {model:null}), ...(confirmed_review ? {confirmed_review} : {})};
+export async function generateOpenMaic(request: GenerationRequest, selection: LocalLessonModel | null,
+  review: GenerationReview): Promise<DocumentDto> {
+  if (review.require_confirmed_review && !review.confirmed_review) {
+    throw new Error("请先读取本版校对结果。未发送生成请求。");
+  }
+  const selected = {...(selection ?? {model:null}), ...(review.require_confirmed_review ? review : {})};
   if (request.stage === "scene" && ((request.choice.kind === "quiz") !== !!request.quizBasis
     || (request.quizBasis === "source") !== !!request.sourceContext
     || (request.sourceContext && !sameValue(request.sourceContext.document, request.material)))) {
@@ -324,5 +346,8 @@ export async function generateOpenMaic(request: GenerationRequest, selection: Lo
   if (request.stage === "scene" && request.choice.kind === "quiz") verifyGenerated(received, request);
   const saved = verifyGenerated(await fixedResult(request.expectedDocument), request);
   if (!sameValue(documentPin(saved), documentPin(received))) throw new Error("保存的固定版本和生成回执不一致。");
+  if (request.stage === "outline" && !sameValue(outlineReview(saved) ?? null, review.confirmed_review ?? null)) {
+    throw new Error("大纲与本次校对决定不一致。请核对原生成结果。");
+  }
   return saved;
 }

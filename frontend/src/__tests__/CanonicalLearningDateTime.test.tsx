@@ -82,6 +82,32 @@ async function submitMistake() {
   fireEvent.click(screen.getByRole("button",{name:"记录复习结果"}));
 }
 
+it.each(["state","history","state with failed history"])("hides the acknowledged answer when access changes during %s readback", async fault=>{
+  const serve=call.getMockImplementation()!;
+  call.mockImplementation(async(op,payload)=>{
+    if (last && op==="learning_state" && fault!=="history") {
+      return {item_key:key,learner:{assessment:{...assessment,restricted:true,content:""}},machine:{}};
+    }
+    if (last && op==="learning_history") {
+      if (fault==="state with failed history") throw new Error("unavailable");
+      if (fault==="history") {
+        const history=structuredClone(last.history);
+        history.events[0].outcome=JSON.stringify({restricted:true});
+        return history;
+      }
+    }
+    return serve(op,payload);
+  });
+  render(<CanonicalLearningSpace initialItemKey={key}/>);
+  await submitMistake();
+  await screen.findByText(/这版知识暂不可用/);
+  expect(screen.queryByText("本次提交")).toBeNull();
+  expect(screen.queryByText("我的原答")).toBeNull();
+  expect(screen.queryByLabelText("本次答案")).toBeNull();
+  expect(screen.queryByText("历史与回执")).toBeNull();
+  expect(call.mock.calls.filter(([op])=>op==="learning_review")).toHaveLength(1);
+});
+
 it.each(["read failed","different key","different event","wrong answer","different question","changed schedule","duplicate"])
  ("SYNTHETIC keeps an acknowledged submission across %s and rechecks without resending",async fault=>{
   const serve=call.getMockImplementation()!;

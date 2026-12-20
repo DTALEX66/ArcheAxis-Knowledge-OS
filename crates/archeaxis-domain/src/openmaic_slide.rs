@@ -89,6 +89,7 @@ pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
     let grounded = object.get("ground_in_source");
     if object.len() != OPENMAIC_SLIDE_REQUEST_FIELDS.len() + usize::from(grounded.is_some())
             + usize::from(object.contains_key("local_profile"))
+            + usize::from(object.contains_key("confirmed_review"))
         || grounded.is_some_and(|value| value != &json!(true))
         || OPENMAIC_SLIDE_REQUEST_FIELDS
             .iter()
@@ -122,6 +123,9 @@ pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
         return Some(json!({"reason":"OUTLINE_INDEX_OUT_OF_RANGE",
             "declared":request["outline_index"],
             "supported":"0 to 29 (the stored outline list is 1-30 entries)"}));
+    }
+    if let Some(reason) = openmaic_outline::review_pin_refusal(request) {
+        return Some(reason);
     }
     let source_ok = serde_json::from_value::<Snapshot>(request["source"].clone())
         .is_ok_and(|snapshot| valid_snapshot_shape(&snapshot));
@@ -189,6 +193,36 @@ fn outline_metadata(document: &Value) -> Option<&Value> {
         return Some(replay);
     }
     None
+}
+
+/// A later edit to the outline cannot remove the original review requirement.
+/// Require the exact original outline, material and decision for continuation.
+pub fn matches_outline_review(
+    conn: &Connection,
+    id: &str,
+    outline_pin: Option<&Snapshot>,
+    request: &Value,
+) -> Result<bool, Error> {
+    let original = match document::read_verified(conn, id, Some(1)) {
+        Ok(doc) => doc,
+        // Missing outlines are rejected by the ordinary selection path. A
+        // later head without its first version cannot establish provenance.
+        Err(Error::NotFound) => return Ok(matches!(document::read_verified(conn, id, None), Err(Error::NotFound))),
+        Err(e) => return Err(e),
+    };
+    let Some(saved) = outline_metadata(&original) else {
+        return Ok(true);
+    };
+    let frame = &saved["request_frame"];
+    let Some(review) = frame.get("confirmed_review") else {
+        return Ok(true);
+    };
+    Ok(outline_pin.is_some_and(|p| {
+        p.document_id == id && p.version == 1 && original["content_sha256"] == p.content_sha256
+    }) && saved["generation_request_sha256"] == openmaic_outline::openmaic_outline_generate_request_sha256(frame)
+        && openmaic_outline::review_pin_refusal(frame).is_none()
+        && request.get("confirmed_review") == Some(review)
+        && request["source"] == frame["source"])
 }
 
 /// Read the current version of one persisted outline candidate and select the

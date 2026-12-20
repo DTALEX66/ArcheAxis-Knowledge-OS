@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
-import { CoreWorkingStateSession, type WorkingRead, type WorkingTransport } from "../presentation/coreWorkingState";
+import { CoreWorkingStateSession, isSavedPracticeReturn, type WorkingRead, type WorkingTransport } from "../presentation/coreWorkingState";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 
 const call = vi.hoisted(() => vi.fn());
@@ -26,6 +26,40 @@ function fixture() {
   const transport:WorkingTransport={read:async()=>structuredClone(server),write:vi.fn(async request=>{server={...server,state:structuredClone(request.state),state_revision:server.state_revision+1};return structuredClone(server);}),clearSaved:vi.fn(),recover:vi.fn()};
   return {transport,session:new CoreWorkingStateSession(transport),server:()=>server};
 }
+it("returns directly to the one matching saved practice without waiving another guard",async()=>{
+  const {session,transport}=fixture();await session.load();
+  const practiceOnly=new Set(["learning-review:active"]);
+  const owners=new Set([...practiceOnly,"core-working-state"]);
+  const draft={item_key:"a",assessment_id:"assessment_a_v1",knowledge_version:"v1",answer:"尚未提交",checked_correct:null,rating:null,answer_revealed:false};
+  session.rememberLearningDraft(draft);
+  const canReturn=()=>isSavedPracticeReturn(session.getSnapshot(),session.getSnapshot().state.learning_drafts![draft.assessment_id],owners,practiceOnly);
+  expect(canReturn()).toBe(false);
+  await session.flush();
+  const view=session.getSnapshot(), live=view.state.learning_drafts![draft.assessment_id];
+  expect(canReturn()).toBe(true);
+  for (const owner of ["learning-review:busy","editor:dirty","teaching:other"])
+    expect(isSavedPracticeReturn(view,live,new Set([...owners,owner]),practiceOnly)).toBe(false);
+  for (const status of ["blocked","recovery","saving","unsaved"] as const)
+    expect(isSavedPracticeReturn({...view,status},live,owners,practiceOnly)).toBe(false);
+  expect(isSavedPracticeReturn(view,{...live,knowledge_version:"v2"},owners,practiceOnly)).toBe(false);
+  const changed={...view.server!,state:{...view.state,learning_drafts:{[draft.assessment_id]:{...live,answer:"另一份草稿"}}}};
+  expect(isSavedPracticeReturn({...view,server:changed},live,owners,practiceOnly)).toBe(false);
+  expect(transport.write).toHaveBeenCalledTimes(1);
+  session.rememberLearningDraft({...draft,item_key:"b",assessment_id:"assessment_b_v1"});
+  await session.flush();
+  expect(canReturn()).toBe(false);
+});
+
+it("protects a pending review even when its exact draft has been read back",async()=>{
+  const {session}=fixture();await session.load();
+  const draft={item_key:"a",assessment_id:"assessment_a_v1",knowledge_version:"v1",answer:"原答",checked_correct:true,rating:3,answer_revealed:true};
+  session.rememberLearningDraft(draft);await session.flush();
+  await session.freezeReview({item_key:"a",client_event_id:"event",origin_restore_epoch:"initial",
+    body:{item_key:"a",client_event_id:"event",answer:"原答",assessment_id:draft.assessment_id,knowledge_version:"v1",correct:true,rating:3}});
+  const view=session.getSnapshot();
+  expect(isSavedPracticeReturn(view,view.state.learning_drafts![draft.assessment_id],new Set(["core-working-state"]),new Set())).toBe(false);
+});
+
 it("preserves independent unsubmitted answers and checks when switching a -> b -> a",async()=>{
   const f=fixture();await f.session.load();
   render(<CoreWorkingStateProvider session={f.session}><CanonicalLearningSpace/></CoreWorkingStateProvider>);

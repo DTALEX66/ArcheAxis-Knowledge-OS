@@ -68,8 +68,8 @@ function nativeLessonBody(course: Course, receipt: Record<string, unknown>) {
   return body[0].slice(offset+mark.length,-1);
 }
 
-export function KnowledgeCoursePanel({ knowledgeId, courseId, expectedItemKey, expectedCourse, readOnly = false, onCourseCreated, onLearning, onReadSource, onReadFailure, onRecheckArchive, sourceVisitActive = false, courseReturn, consumeCourseReturn, activationRevision }: {
-  knowledgeId?: string; courseId?: string; expectedItemKey?: string; expectedCourse?: Course; readOnly?: boolean;
+export function KnowledgeCoursePanel({ compact = false, knowledgeId, courseId, expectedItemKey, expectedCourse, readOnly = false, onCourseCreated, onLearning, onReadSource, onReadFailure, onRecheckArchive, sourceVisitActive = false, courseReturn, consumeCourseReturn, activationRevision }: {
+  compact?: boolean; knowledgeId?: string; courseId?: string; expectedItemKey?: string; expectedCourse?: Course; readOnly?: boolean;
   onReadFailure?: (error: unknown) => void;
   onRecheckArchive?: () => void;
   onCourseCreated?: (courseId: string) => void; onLearning?: (itemKey: string) => void;
@@ -252,24 +252,33 @@ export function KnowledgeCoursePanel({ knowledgeId, courseId, expectedItemKey, e
   }
   const text=lesson?String(record(lesson.lesson).content):null;
   const body=course&&lesson?nativeLessonBody(course,lesson):null;
-  return <section aria-label="课程与课时">
-    <h4>课程与课时</h4><p>课程取自已接受的知识，生成不计入掌握记录。</p>
+  const refresh=courseId?<button type="button" disabled={busy} onClick={refreshStored}>重新读取保存的课程</button>:null;
+  return <section aria-label="课程与课时" className={compact?"learning-lesson":undefined}>
+    {!compact&&<><h4>课程与课时</h4><p>课程取自已接受的知识，生成不计入掌握记录。</p></>}
     {!readOnly && knowledgeId && !courseId ? <button disabled={busy} onClick={() => void generate()}>从当前知识生成课程与课时</button> : null}
-    {courseId ? <button disabled={busy} onClick={refreshStored}>重新读取保存的课程</button> : null}
-    {course ? <article className="library-document" aria-label="课程候选课时"><h5>{course.title}</h5><p>{course.stale ? "历史课程 · 来源绑定失效 · 只读" : "课程候选 · 需人工复核 · 来源版本已由本地服务核对"}</p>
+    {(!compact || !course) && refresh}
+    {course ? <article className="library-document" aria-label="课程候选课时">{compact?<h2>{course.title}</h2>:<h5>{course.title}</h5>}<p>{course.stale ? "历史课程 · 来源绑定失效 · 只读" : compact ? "固定版本 · 课程待复核" : "课程候选 · 需人工复核 · 来源版本已由本地服务核对"}</p>
       {body!==null?<section aria-label="已保存课时正文"><h6>课时正文</h6><div className="course-statement" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{body}</div></section>:
         <><h6>知识要点</h6>{course.components.map((component, index) => <div key={index}><strong>{component.title}</strong><p className="course-statement">{component.statement}</p></div>)}</>}
+      {compact&&<div className="learning-lesson-actions">
+        {onReadSource&&sourceVisitActive&&lesson&&<button type="button" ref={sourceTrigger} disabled={busy||sourceChecking} onClick={()=>void visitSource()}>{sourceChecking?"正在核对课时来源…":"定位课时原文"}</button>}
+        {!readOnly&&!course.stale&&lesson&&<button className="learning-primary" type="button" disabled={busy} onClick={()=>void study()}>由课程课时建立学习问题</button>}
+      </div>}
       <h6>学习目标</h6><ul>{course.objectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul>
-      <details><summary>查看绑定版本</summary><p>绑定知识版本：{course.knowledgeId} · 来源修订：{course.sourceRevision}</p></details>
-      <KnowledgeCurrentnessNotice knowledgeId={course.knowledgeId} onRecheck={refreshStored}/>
+      <details><summary>查看绑定版本</summary><p>绑定知识版本：{course.knowledgeId} · 来源修订：{course.sourceRevision}</p>
+        {compact&&<><KnowledgeCurrentnessNotice knowledgeId={course.knowledgeId} onRecheck={refreshStored}/>{refresh}
+          {lesson&&<RawReceiptButton label="课程课时渲染回执" payload={lesson}/>}</>}
+      </details>
+      {!compact&&<KnowledgeCurrentnessNotice knowledgeId={course.knowledgeId} onRecheck={refreshStored}/>}
+
       {text!==null && (body!==null?
         <details><summary>查看课时原始记录</summary><div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{text}</div></details>:
         <section aria-label="已保存课时正文"><h6>课时正文</h6><div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{text}</div></section>)}
-      {lesson ? <RawReceiptButton label="课程课时渲染回执" payload={lesson} /> : null}
-      {onReadSource && sourceVisitActive && lesson ? <button type="button" ref={sourceTrigger} disabled={busy || sourceChecking}
+      {!compact && lesson ? <RawReceiptButton label="课程课时渲染回执" payload={lesson} /> : null}
+      {!compact && onReadSource && sourceVisitActive && lesson ? <button type="button" ref={sourceTrigger} disabled={busy || sourceChecking}
         onClick={() => void visitSource()}>{sourceChecking ? "正在核对课时来源…" : "定位课时原文"}</button> : null}
-      {!readOnly && !course.stale && lesson ? <button disabled={busy} onClick={() => void study()}>由课程课时建立学习问题</button> : null}</article> : null}
-    {message ? <p role={failure ? "alert" : "status"}>{message}{failure ? coreFailureReason(failure.cause) : null}</p> : null}
+      {!compact && !readOnly && !course.stale && lesson ? <button disabled={busy} onClick={() => void study()}>由课程课时建立学习问题</button> : null}</article> : null}
+    {message && !(compact && course && !failure && (message==="已打开保存的课程。" || message==="已打开新课时。")) ? <p role={failure ? "alert" : "status"}>{message}{failure ? coreFailureReason(failure.cause) : null}</p> : null}
     {failure ? <RawReceiptButton label="课程与课时操作失败" payload={failure.cause}/> : null}
   </section>;
 }

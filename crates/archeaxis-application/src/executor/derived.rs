@@ -5,6 +5,11 @@ use sha2::{Digest, Sha256};
 
 mod local_model_cancel;
 
+/// Core-only check executed on the workspace writer after the model slot is
+/// available. Credentials and material-review metadata never enter worker JSON.
+pub type CourseReviewCheck = Box<dyn FnOnce(&mut rusqlite::Connection) -> bool + Send>;
+pub const COURSE_REVIEW_CHANGED: &str = "course material review changed before spawn";
+
 /// Only the named local course stages have a larger, still finite inference
 /// budget. Callers cannot extend a deadline by providing a timeout field.
 pub fn course_worker_limit(capability: &str, request: &Value) -> Duration {
@@ -399,6 +404,25 @@ impl Executor {
             .await
     }
 
+    pub async fn course_model_json(
+        &self,
+        request: Value,
+        timeout: Duration,
+        check: Option<CourseReviewCheck>,
+    ) -> Result<Value, String> {
+        self.derived_json_checked_script_cancel(
+            "course.openmaic.outline-model",
+            request,
+            timeout,
+            None,
+            OpenMaicScript::Scene,
+            None,
+            None,
+            check,
+        )
+        .await
+    }
+
     /// One request-owned local-model call. Cancelling or dropping this future
     /// stops only its private transport worker; provider-side stop stays unknown.
     pub async fn local_model_json_cancellable(
@@ -420,6 +444,7 @@ impl Executor {
                 None,
                 OpenMaicScript::Scene,
                 Some(cancel),
+                None,
                 None,
             )
             .await;
@@ -470,6 +495,7 @@ impl Executor {
                 OpenMaicScript::PptxImport,
                 None,
                 Some(source),
+                None,
             )
             .await?;
         Ok(result["document"].clone())
@@ -689,6 +715,7 @@ impl Executor {
             script_kind,
             None,
             None,
+            None,
         )
         .await
     }
@@ -702,6 +729,7 @@ impl Executor {
         script_kind: OpenMaicScript,
         cancel: Option<Cancellation>,
         pptx: Option<Vec<u8>>,
+        review_check: Option<CourseReviewCheck>,
     ) -> Result<Value, String> {
         local_model_cancel::check(&cancel)?;
         let deadline = Instant::now() + timeout.min(course_worker_limit(capability, &request));
@@ -845,6 +873,17 @@ impl Executor {
             } else {
                 None
             };
+            if let Some(check) = review_check {
+                let current = runtime.block_on(tokio::time::timeout(
+                    deadline.saturating_duration_since(Instant::now()),
+                    store.submit_wait(check),
+                ))
+                .map_err(|_| "derived worker timed out before spawn")?
+                .map_err(|_| "course material review unavailable")?;
+                if !current {
+                    return Err(COURSE_REVIEW_CHANGED.into());
+                }
+            }
             local_model_cancel::check(&cancel)?;
             let timeout = deadline.saturating_duration_since(Instant::now());
             if timeout.is_zero() {

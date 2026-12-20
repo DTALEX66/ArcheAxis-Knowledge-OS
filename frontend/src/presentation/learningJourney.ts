@@ -38,6 +38,7 @@ async function archivedReview(course:Course,a:Record<string,unknown>,read:Learni
 /** Read the exact persisted assessment; never create a substitute or select a search hit. */
 export async function resolveLearningJourney(item_key:string,read:LearningJourneyReader=coreCommand,archiveScope?:ArchiveScope|"standalone"):Promise<LearningJourneyTarget>{
  const a=record(await read("assessment_get",{item_key}));
+ if(a.restricted===true)throw new Error("learning assessment access restricted");
  if(a.item_key!==item_key||typeof a.assessment_id!=="string"||!a.assessment_id||typeof a.knowledge_id!=="string"||!a.knowledge_id||a.knowledge_version!==a.knowledge_id||typeof a.question!=="string"||typeof a.content!=="string"||!(a.source_id===null||typeof a.source_id==="string")||!(a.anchor_id===null||typeof a.anchor_id==="string"))throw new Error("unverified assessment binding");
  const knowledge=record(await read("knowledge_get",{id:a.knowledge_id}));
  if(knowledge.knowledge_id!==a.knowledge_id||knowledge.status!=="accepted"||knowledge.source_id!==a.source_id||knowledge.anchor_id!==a.anchor_id)throw new Error("learning requires the exact accepted knowledge");

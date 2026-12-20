@@ -118,6 +118,24 @@ it("checks again before dispatch and refuses a changed confirmation",async()=>{
   expect(create).toBeDisabled();
 });
 
+it("keeps the original review mandatory across dispatch and reports a decision lost during generation",async()=>{
+  const changed=new ApiError(422,"MATERIAL_REVIEW_CHANGED");
+  changed.openMaicReason="MATERIAL_REVIEW_CHANGED";
+  bridge.mockResolvedValueOnce(fresh()).mockResolvedValueOnce(fresh()).mockRejectedValueOnce(changed);
+  await mount();
+  fireEvent.click(screen.getByLabelText("使用已确认的资料校对结果"));
+  fireEvent.change(screen.getByLabelText("资料库中的疑点名称"),{target:{value:"pressure"}});
+  fireEvent.click(screen.getByText("读取本版校对结果"));
+  const create=screen.getByText("确认在本机生成大纲");
+  await waitFor(()=>expect(create).toBeEnabled());
+  fireEvent.click(create);
+  await screen.findByText(/模型已运行，校对决定随后发生变化/);
+  expect(bridge.mock.calls.map(([op])=>op)).toEqual(["material_review_read","material_review_read","course_openmaic_outline_generate"]);
+  expect(bridge.mock.calls[2][1].body).toMatchObject({
+    require_confirmed_review:true,confirmed_review:{issue_id:"pressure",revision:3},
+  });
+});
+
 it("keeps the same confirmed pin on all three generation routes, even on 409",async()=>{
   bridge.mockRejectedValue(new ApiError(409,"MATERIAL_REVIEW_REQUIRED"));
   const requests:GenerationRequest[]=[
@@ -126,7 +144,8 @@ it("keeps the same confirmed pin on all three generation routes, even on 409",as
     {stage:"scene",id:"c",expectedDocument:"3",material:documentPin(doc),outline:documentPin(doc),choice:{id:"slide",title:"S",kind:"slide",index:0}},
   ];
   const confirmed={issue_id:"pressure",revision:3};
-  for(const request of requests) await expect(generateOpenMaic(request,null,confirmed)).rejects.toThrow();
+  await expect(generateOpenMaic(requests[0],null,{require_confirmed_review:true} as never)).rejects.toThrow(/未发送生成请求/);
+  for(const request of requests) await expect(generateOpenMaic(request,null,{require_confirmed_review:true,confirmed_review:confirmed})).rejects.toThrow();
   expect(bridge.mock.calls.map(([op])=>op)).toEqual(["course_openmaic_outline_generate","course_openmaic_interactive_outline_generate","course_openmaic_scene_generate"]);
-  for(const [,payload] of bridge.mock.calls) expect(payload.body).toMatchObject({source:documentPin(doc),confirmed_review:confirmed});
+  for(const [,payload] of bridge.mock.calls) expect(payload.body).toMatchObject({source:documentPin(doc),require_confirmed_review:true,confirmed_review:confirmed});
 });

@@ -75,6 +75,14 @@
       "role": "LIVE_NAVIGATION"
     },
     {
+      "path": "PROJECT_CURRENT.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/current/AAOS-CAPABILITY-BLUEPRINT.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
       "path": "CLAUDE.md",
       "role": "LIVE_NAVIGATION"
     },

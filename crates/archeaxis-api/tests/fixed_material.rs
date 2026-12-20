@@ -126,9 +126,104 @@ async fn fixed_review_requires_located_independent_sources_and_explicit_transiti
     let confirmed = call(&app, "POST", write, input(2, "confirmed", pair), 200).await;
     assert_eq!(confirmed["confirmed_for_course"], true);
     assert!(confirmed["locations"][0]["position"].get("page").is_none());
-    assert_eq!(call(&app, "POST", read, key, 200).await, confirmed);
+    assert_eq!(call(&app, "POST", read, key.clone(), 200).await, confirmed);
     assert_eq!(
         call(&app, "GET", "reading-place", Value::Null, 200).await,
         saved
     );
+    drop(app);
+
+    // Every route below must stop before a provider. An absent local profile
+    // distinguishes "passed material admission" from "called a model".
+    let executor = archeaxis_application::executor::Executor::open_routes(
+        &path,
+        &dir.path().join("staging"),
+        &dir.path().join("unused-python"),
+        &dir.path().join("unused-worker"),
+        &[],
+    )
+    .await
+    .unwrap();
+    let app = archeaxis_api::runtime::router(executor.clone());
+    let material = json!({"document_id":doc["document_id"],"version":1,
+        "content_sha256":doc["content_sha256"]});
+    let profile = json!({"workspace_id":initial["workspace_id"],"restore_epoch":initial["restore_epoch"],
+        "revision":0,"profile_id":"none"});
+    let pin = json!({"issue_id":"pressure","revision":3});
+    let routes = [
+        "courses/openmaic/outlines/generate",
+        "courses/openmaic/outlines/generate-interactive",
+        "courses/openmaic/scenes/generate",
+    ];
+    let draft = |index: usize| {
+        let mut body = json!({"create_request_id":"material_test","source":material,
+            "local_profile":profile,"model":null});
+        if index == 2 {
+            body["outline_document_id"] = json!("doc_ghost");
+            body["outline_index"] = json!(0);
+        } else {
+            body["source_text"] = doc["text_projection"].clone();
+            body["requirement"] = json!("Explain pressure");
+        }
+        body
+    };
+    for (i, route) in routes.iter().enumerate() {
+        let mut body = draft(i);
+        // Explicitly unreviewed legacy request still reaches model selection.
+        assert_eq!(
+            call(&app, "POST", route, body.clone(), 422).await["stage"],
+            "model_selection"
+        );
+        body["require_confirmed_review"] = json!(true);
+        reject_generation(&app, route, &body).await;
+        for bad in [
+            Value::Null,
+            json!({"issue_id":"pressure","revision":2}),
+            json!({"issue_id":"other","revision":3}),
+        ] {
+            body["confirmed_review"] = bad;
+            reject_generation(&app, route, &body).await;
+        }
+        body["confirmed_review"] = pin.clone();
+        assert_eq!(
+            call(&app, "POST", route, body.clone(), 422).await["stage"],
+            "model_selection"
+        );
+        body["source"]["content_sha256"] = json!("0".repeat(64));
+        reject_generation(&app, route, &body).await;
+    }
+    let mut revoked = confirmed["record"]["decision"].clone();
+    revoked["action"] = json!("pending");
+    revoked["expected_revision"] = json!(3);
+    let pending = call(&app, "POST", write, revoked, 200).await;
+    for (i, route) in routes.iter().enumerate() {
+        let mut body = draft(i);
+        // Older clients that send a credential without a marker must still
+        // have that credential verified. A false marker cannot suppress it.
+        body["confirmed_review"] = pin.clone();
+        reject_generation(&app, route, &body).await;
+        body["require_confirmed_review"] = json!(false);
+        reject_generation(&app, route, &body).await;
+        body["require_confirmed_review"] = json!(true);
+        reject_generation(&app, route, &body).await;
+    }
+    assert_eq!(call(&app, "POST", read, key, 200).await, pending);
+    let count: i64 = executor
+        .store()
+        .submit_wait(|conn| {
+            conn.query_row("SELECT count(*) FROM documents", [], |row| row.get(0))
+                .unwrap()
+        })
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+}
+
+async fn reject_generation(app: &Router, route: &str, body: &Value) {
+    let refused = call(app, "POST", route, body.clone(), 409).await;
+    assert_eq!(refused["code"], "MATERIAL_REVIEW_REQUIRED");
+    assert_eq!(refused["stage"], "material_selection");
+    assert_eq!(refused["worker_invoked"], false);
+    assert_eq!(refused["model_invoked"], false);
+    assert_eq!(refused["retryable"], false);
 }

@@ -2,13 +2,16 @@
 mod candidates;
 mod lesson_snapshot;
 mod queries;
+mod review;
 
 pub(super) use candidates::{create, from_knowledge};
 pub(super) use lesson_snapshot::{read_lesson, save_lesson};
 pub(super) use queries::{list, openmaic_package_projection, read, render};
 
 use super::*;
-use archeaxis_application::executor::{OpenMaicInteractiveStage, OpenMaicSlideStage, course_worker_limit};
+use archeaxis_application::executor::{
+    COURSE_REVIEW_CHANGED, OpenMaicInteractiveStage, OpenMaicSlideStage, course_worker_limit,
+};
 use archeaxis_domain::course;
 use archeaxis_domain::model_configuration::CourseProfile;
 use archeaxis_domain::openmaic_interactive;
@@ -365,6 +368,8 @@ pub(super) async fn create_openmaic_outline(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OpenMaicOutlineGenerateBody {
+    #[serde(default)]
+    require_confirmed_review: bool,
     confirmed_review: Option<ConfirmedReview>,
     create_request_id: String,
     requirement: String,
@@ -390,6 +395,9 @@ fn openmaic_outline_generation_frame(body: &OpenMaicOutlineGenerateBody, schema:
     }
     if let Some(source) = &body.source {
         request["source"] = json!(source);
+    }
+    if let Some(pin) = &body.confirmed_review {
+        request["confirmed_review"] = json!(pin);
     }
     request
 }
@@ -556,27 +564,20 @@ fn openmaic_stage_outcome(result: &Value) -> Value {
 
 // Only the stage determines the outer ceiling. Missing or changed user
 // selections must never be redirected to another service or model.
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct ConfirmedReview {
     issue_id: String,
     revision: i64,
 }
 
-async fn validate_course_profile(runtime: &Runtime, request: &Value, review: Option<ConfirmedReview>) -> Result<(), Response> {
-    // This claim is admission metadata, never a model parameter or a substitute
-    // for the underlying immutable snapshot check.
-    if let Some(pin) = review {
-        let source = request["source"].clone();
-        if !matches!(runtime.executor.store().submit_wait(move |conn|
-            crate::material_reviews::confirmed(conn, &source, &pin.issue_id, pin.revision)
-        ).await, Ok(true)) {
-            return Err((StatusCode::CONFLICT, Json(json!({
-                "code":"MATERIAL_REVIEW_REQUIRED","stage":"material_selection",
-                "worker_invoked":false,"retryable":false
-            }))).into_response());
-        }
-    }
+async fn validate_course_profile(
+    runtime: &Runtime,
+    request: &Value,
+    require_review: bool,
+    outline: Option<&Snapshot>,
+) -> Result<(), Response> {
+    review::admit(runtime, request, require_review, outline).await?;
     let Some(pin) = request.get("local_profile") else { return Ok(()); };
     let Ok(profile) = serde_json::from_value::<CourseProfile>(pin.clone()) else {
         return Err(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid local model selection"));
@@ -661,7 +662,7 @@ pub(super) async fn generate_openmaic_outline(
         );
     }
     let request = openmaic_outline_generate_request(&body);
-    if let Err(response) = validate_course_profile(&runtime, &request, body.confirmed_review).await {
+    if let Err(response) = validate_course_profile(&runtime, &request, body.require_confirmed_review, None).await {
         return response;
     }
     let create_request_id = body.create_request_id;
@@ -775,14 +776,11 @@ pub(super) async fn generate_openmaic_outline(
     let model_request = openmaic_stage_request(&binding, &request, "openmaic_outline");
     let model = runtime
         .executor
-        .derived_json(
-            openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
-            model_request,
-            Duration::from_secs(120),
-        )
+        .course_model_json(model_request, Duration::from_secs(120), review::before_model(&request))
         .await;
     let model = match model {
         Ok(value) => value,
+        Err(reason) if reason == COURSE_REVIEW_CHANGED => return review::refused(false),
         Err(reason) => {
             return openmaic_stage_failure(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -855,6 +853,7 @@ pub(super) async fn generate_openmaic_outline(
     let committed = runtime
         .executor
         .commit_openmaic_if_current(generation, move |conn| {
+            review::recheck(conn, &request)?;
             openmaic_outline::commit_openmaic_outline_generation(
                 conn,
                 &create_request_id,
@@ -866,6 +865,7 @@ pub(super) async fn generate_openmaic_outline(
         .await;
     match committed {
         Ok(Ok(receipt)) => openmaic_outline_generate_response(&receipt, true),
+        Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => review::after_model(),
         Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
         | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
         | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(
@@ -899,7 +899,7 @@ pub(super) async fn generate_openmaic_interactive_outline(
         );
     }
     let request = openmaic_interactive_outline_generate_request(&body);
-    if let Err(response) = validate_course_profile(&runtime, &request, body.confirmed_review).await {
+    if let Err(response) = validate_course_profile(&runtime, &request, body.require_confirmed_review, None).await {
         return response;
     }
     let create_request_id = body.create_request_id;
@@ -1027,14 +1027,11 @@ pub(super) async fn generate_openmaic_interactive_outline(
     let model_request = openmaic_stage_request(&binding, &request, "");
     let model = match runtime
         .executor
-        .derived_json(
-            openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
-            model_request,
-            Duration::from_secs(120),
-        )
+        .course_model_json(model_request, Duration::from_secs(120), review::before_model(&request))
         .await
     {
         Ok(value) => value,
+        Err(reason) if reason == COURSE_REVIEW_CHANGED => return review::refused(false),
         Err(reason) => {
             return openmaic_stage_failure(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -1110,6 +1107,7 @@ pub(super) async fn generate_openmaic_interactive_outline(
     let committed = runtime
         .executor
         .commit_openmaic_if_current(generation, move |conn| {
+            review::recheck(conn, &request)?;
             openmaic_interactive_outline::commit_openmaic_interactive_outline_generation(
                 conn,
                 &create_request_id,
@@ -1121,6 +1119,7 @@ pub(super) async fn generate_openmaic_interactive_outline(
         .await;
     match committed {
         Ok(Ok(receipt)) => openmaic_interactive_outline_generate_response(&receipt, true),
+        Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => review::after_model(),
         Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
         | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
         | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(
@@ -1145,6 +1144,8 @@ pub(super) async fn generate_openmaic_interactive_outline(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OpenMaicSlideCandidateBody {
+    #[serde(default)]
+    require_confirmed_review: bool,
     confirmed_review: Option<ConfirmedReview>,
     create_request_id: String,
     outline_document_id: String,
@@ -1169,6 +1170,9 @@ fn openmaic_slide_request(body: &OpenMaicSlideCandidateBody) -> Value {
     }
     if body.ground_in_source {
         request["ground_in_source"] = json!(true);
+    }
+    if let Some(pin) = &body.confirmed_review {
+        request["confirmed_review"] = json!(pin);
     }
     request
 }
@@ -1462,6 +1466,7 @@ async fn reserve_openmaic_dispatch(
 
 async fn run_claimed_openmaic_model(
     runtime: &Runtime,
+    frame: &Value,
     request: Value,
     kind: &str,
     abandon: impl FnOnce(&mut rusqlite::Connection) -> Result<(), archeaxis_domain::document::Error>
@@ -1471,11 +1476,7 @@ async fn run_claimed_openmaic_model(
     let timeout = course_stage_limit(&request);
     match runtime
         .executor
-        .derived_json(
-            openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
-            request,
-            timeout,
-        )
+        .course_model_json(request, timeout, review::before_model(frame))
         .await
     {
         Ok(value) => Ok(value),
@@ -1488,12 +1489,17 @@ async fn run_claimed_openmaic_model(
                     | "derived capability was disabled before spawn"
                     | "derived worker is not registered"
                     | "course model selection changed before spawn"
+                    | COURSE_REVIEW_CHANGED
                     | "derived worker timed out before spawn"
             ) && matches!(
                 runtime.executor.store().submit_wait(abandon).await,
                 Ok(Ok(()))
             ) {
-                return Err(openmaic_model_unavailable());
+                return Err(if reason == COURSE_REVIEW_CHANGED {
+                    review::refused(false)
+                } else {
+                    openmaic_model_unavailable()
+                });
             }
             Err(openmaic_dispatch_disposition(
                 DispatchDisposition::Unknown,
@@ -1627,7 +1633,7 @@ pub(super) async fn generate_openmaic_scene_from_outline(
         );
     }
     let request = openmaic_slide_request(&body);
-    if let Err(response) = validate_course_profile(&runtime, &request, body.confirmed_review).await {
+    if let Err(response) = validate_course_profile(&runtime, &request, body.require_confirmed_review, body.outline.as_ref()).await {
         return response;
     }
     let create_request_id = body.create_request_id.clone();
@@ -1842,7 +1848,7 @@ async fn openmaic_slide_chain(
         let model_request = openmaic_stage_request(&binding, &request, "openmaic_slide");
         let abandoned_pending = pending.clone();
         let abandoned_claim = claim.clone();
-        let model = match run_claimed_openmaic_model(&runtime, model_request, "slide", move |conn| {
+        let model = match run_claimed_openmaic_model(&runtime, &request, model_request, "slide", move |conn| {
             openmaic_slide::abandon_before_spawn(conn, &abandoned_pending, &abandoned_claim)
         }).await {
             Ok(model) => model,
@@ -2046,13 +2052,10 @@ async fn openmaic_slide_chain(
         let timeout = course_stage_limit(&actions_model_request);
         let actions_model = runtime
             .executor
-            .derived_json(
-                openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
-                actions_model_request,
-                timeout,
-            )
+            .course_model_json(actions_model_request, timeout, review::before_model(&request))
             .await;
         match actions_model {
+            Err(reason) if reason == COURSE_REVIEW_CHANGED => return review::after_model(),
             Err(reason) => (
                 empty_actions.clone(),
                 openmaic_slide_actions::openmaic_slide_actions_stage(
@@ -2295,6 +2298,7 @@ async fn openmaic_slide_chain(
     let committed = runtime
         .executor
         .commit_openmaic_if_current(generation, move |conn| {
+            review::recheck(conn, &commit_request)?;
             openmaic_slide::commit_dispatched_candidate(
                 conn,
                 &commit_request,
@@ -2308,6 +2312,7 @@ async fn openmaic_slide_chain(
         .await;
     match committed {
         Ok(Ok(receipt)) => openmaic_slide_receipt_response(&receipt, true),
+        Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => review::after_model(),
         Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
         | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
         | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(
@@ -2471,7 +2476,7 @@ async fn openmaic_quiz_chain(
         let model_request = openmaic_stage_request(&binding, &request, "openmaic_quiz");
         let abandoned_pending = pending.clone();
         let abandoned_claim = claim.clone();
-        let model = match run_claimed_openmaic_model(&runtime, model_request, "quiz", move |conn| {
+        let model = match run_claimed_openmaic_model(&runtime, &request, model_request, "quiz", move |conn| {
             openmaic_quiz::abandon_before_spawn(conn, &abandoned_pending, &abandoned_claim)
         }).await {
             Ok(model) => model,
@@ -2615,13 +2620,10 @@ async fn openmaic_quiz_chain(
             openmaic_stage_request(&binding, &request, "openmaic_quiz_actions");
         let actions_model = runtime
             .executor
-            .derived_json(
-                openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
-                actions_model_request,
-                Duration::from_secs(120),
-            )
+            .course_model_json(actions_model_request, Duration::from_secs(120), review::before_model(&request))
             .await;
         match actions_model {
+            Err(reason) if reason == COURSE_REVIEW_CHANGED => return review::after_model(),
             Err(reason) => (
                 empty_actions.clone(),
                 openmaic_quiz_actions::openmaic_quiz_actions_stage(
@@ -2865,6 +2867,7 @@ async fn openmaic_quiz_chain(
     let committed = runtime
         .executor
         .commit_openmaic_if_current(generation, move |conn| {
+            review::recheck(conn, &commit_request)?;
             openmaic_quiz::commit_dispatched_candidate(
                 conn,
                 &commit_request,
@@ -2878,6 +2881,7 @@ async fn openmaic_quiz_chain(
         .await;
     match committed {
         Ok(Ok(receipt)) => openmaic_quiz_receipt_response(&receipt, true),
+        Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => review::after_model(),
         Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
         | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
         | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(
@@ -3076,7 +3080,7 @@ async fn openmaic_interactive_chain(
         let model_request = openmaic_stage_request(&binding, &request, "");
         let abandoned_pending = pending.clone();
         let abandoned_claim = claim.clone();
-        let model = match run_claimed_openmaic_model(&runtime, model_request, "interactive", move |conn| {
+        let model = match run_claimed_openmaic_model(&runtime, &request, model_request, "interactive", move |conn| {
             openmaic_interactive::abandon_before_spawn(conn, &abandoned_pending, &abandoned_claim)
         }).await {
             Ok(model) => model,
@@ -3283,6 +3287,7 @@ async fn openmaic_interactive_chain(
         let committed = runtime
             .executor
             .commit_openmaic_if_current(generation, move |conn| {
+                review::recheck(conn, &commit_request)?;
                 openmaic_interactive::commit_dispatched_interactive_candidate(
                     conn,
                     &commit_request,
@@ -3296,6 +3301,7 @@ async fn openmaic_interactive_chain(
             .await;
         match committed {
             Ok(Ok(receipt)) => openmaic_interactive_receipt_response(&receipt, true),
+            Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => review::after_model(),
             Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
             | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
             | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(

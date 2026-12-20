@@ -1,6 +1,8 @@
 # AAOS 当前状态与执行入口
 
-入口角色：navigation-only。项目身份：**ArcheAxis-Knowledge-OS（AAOS／星环知识系统）**。
+文档身份按[权威路由登记](docs/current/AAOS-AUTHORITY-ROUTES.json)核对。
+
+入口角色：navigation-only。项目身份：**ArcheAxis-Knowledge-OS（AAOS／星环知识系统）**。本地优先的个人知识、研究与 Human–AI 双向学习工作台；项目行为、两条学习链和完成标准分别沿下表的唯一规范读取。
 
 **重开会话**｜打开[当前交接与可复制提示词](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md#new-chat-prompt)，随后按[闭环对账与接续动作](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)继续。
 
@@ -9,7 +11,7 @@
 | 项目定位、现行决定和优先关系 | [项目总纲第 0 节](AUTHORITY.md#0-当前定位定义与最近决定)、[产品身份 V2.3](docs/truth/PRODUCT_IDENTITY_V2.md) |
 | 现行能力蓝图与验收范围 | [能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)、[增强与扩展池](docs/current/AAOS-CAPABILITY-BLUEPRINT.md#增强与扩展池)、[上游与现有入口](docs/current/AAOS-CAPABILITY-BLUEPRINT.md#上游与现有入口)、[吸收登记](docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml)。本期仅修复和验收现有流程。 |
 | 闭环范围和完成标准 | [唯一闭环 V3](docs/truth/CLOSED_LOOP_DEFINITION.md) |
-| 当前执行范围、优先级和授权 | [活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)中 `owner_scope_current` 选中的决定和执行控制 |
+| 当前执行范围、优先级和授权 | [活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)中 `owner_scope_current` 选中的决定和执行控制；本机存在较新的未提交记录时与云端 Git 摘要分开 |
 | 已验、部分通过与待验 | [唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的回执与候选身份 |
 | 为何作出这些决定 | [过程时间线](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md#project-timeline)、[Owner 决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md)、[替代账本](DECISION_SUPERSESSION_LEDGER.yaml) |
 | 旧包、历史对话摘录与原件 | [2026-11-01 来源对照](docs/history/owner-dialogue-20261101-current-goals/README.md)、[统一归档对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)、[本地资料索引](AAOS-资料索引.md) |

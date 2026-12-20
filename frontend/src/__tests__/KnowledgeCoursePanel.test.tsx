@@ -341,6 +341,7 @@ describe("course return through the real learning components (simulated Core)", 
     }
     render(<Host />); const user = userEvent.setup();
     if (mode === "generated") {
+      await user.click(screen.getByText("课程工具"));
       await user.click(screen.getByRole("button", { name: "课程来源" }));
       await user.click(screen.getByRole("button", { name: "搜索知识" }));
       await user.click(await screen.findByRole("button", { name: "来源知识" }));
@@ -354,7 +355,12 @@ describe("course return through the real learning components (simulated Core)", 
     await user.click(await within(overview).findByRole("button", { name: "继续练习" }));
     const answer = await screen.findByRole("textbox", { name: "本次答案" });
     await user.type(answer, "独立答案");
-    await user.type(screen.getByRole("textbox", { name: "内容" }), "独立教学草稿");
+    await user.click(screen.getByText("练习工具与诊断"));
+    await user.click(screen.getByRole("button", { name: "记录我的讲解" }));
+    const handDraft = screen.getByRole("textbox", { name: "内容" });
+    await user.type(handDraft, "独立教学草稿");
+    await user.click(screen.getByRole("button", { name: "返回练习" }));
+    expect(handDraft).not.toBeVisible();
     const beforeReturn = bridge.call.mock.calls.length;
     stale = mode === "stale-on-return"; changedKnowledge = mode === "changed-knowledge-on-return";
     await user.click(screen.getByRole("button", { name: "返回原课程与绑定版本" }));
@@ -383,7 +389,7 @@ describe("course return through the real learning components (simulated Core)", 
     expect(screen.queryByLabelText("原课程与绑定版本")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "本次答案" })).toBe(answer);
     expect(answer).toHaveValue("独立答案");
-    expect(screen.getByRole("textbox", { name: "内容" })).toHaveValue("独立教学草稿");
+    expect(handDraft).toHaveValue("独立教学草稿");
     expect(bridge.call.mock.calls.filter(([op]) => op === "course_from_knowledge")).toHaveLength(mode === "generated" ? 1 : 0);
     expect(bridge.call.mock.calls.filter(([op]) => op === "assessment_create")).toHaveLength(1);
     expect(bridge.call.mock.calls.slice(beforeReturn).some(([op]) => ["course_from_knowledge", "assessment_create", "learning_reference", "learning_review", "teaching_create"].includes(op))).toBe(false);

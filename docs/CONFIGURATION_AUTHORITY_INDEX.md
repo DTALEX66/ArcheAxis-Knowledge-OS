@@ -1,6 +1,6 @@
 # Configuration Authority Index (AXC-010)
 
-[PROJECT_CURRENT薄入口](../PROJECT_CURRENT.md)和[统一归档对账](../workspace/intake/20261101-project-archiving-reconciliation/README.md)承接SUP-032；AAOS仍独立，当前外部协作为融合后的AI-WORK-LAB，旧WORK/DESIGN只作历史来源。配置仍各归原单源，本次不改全局工具/模型/provider配置。
+[PROJECT_CURRENT薄入口](../PROJECT_CURRENT.md)和[统一归档对账](../workspace/intake/20261101-project-archiving-reconciliation/README.md)承接SUP-032；AAOS独立运行；AI-WORK-LAB 是融合后的独立外部项目，不是固定提供方或运行前置，旧WORK/DESIGN只作历史来源。配置仍各归原单源，本次不改全局工具/模型/provider配置。
 
 定位、闭环、近期对话与任务包的共同总入口为[根项目总纲第0节](../AUTHORITY.md#0-当前定位定义与最近决定)；本表继续只维护各配置concern的唯一来源。
 

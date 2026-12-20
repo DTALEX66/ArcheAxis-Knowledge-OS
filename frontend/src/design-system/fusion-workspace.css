@@ -128,15 +128,13 @@ html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color:
 .fusion-desk[data-research-workspace][data-side-by-side] { grid-template-columns: minmax(0, 47fr) minmax(310px, 53fr); }
 .fusion-workspace .app-center { width: auto; min-width: 0; min-height: 0; overflow: auto; padding: 0; background: var(--workspace-bg); }
 .fusion-workspace .app-center > .space-view { padding: clamp(16px,2.8vw,40px); }
-.fusion-workspace[data-cabin-page="05"] .app-center > .space-view,
-.fusion-workspace[data-cabin-page="07"] .app-center > .space-view { padding: 0; }
+.fusion-workspace[data-cabin-page="05"] .app-center > .space-view { padding: 0; }
 .fusion-workspace .space-view { width: 100%; }
 .fusion-workspace .dock-workspace { height: 100%; min-height: 0; }
 .fusion-workspace .dock-surface { min-height: 0; }
 .fusion-workspace .dock-business-host { scrollbar-gutter: stable; }
 .fusion-workspace .dock-business-host > .space-view { padding: 24px; }
-.fusion-workspace [data-research-workspace] .dock-business-host > .space-view,
-.fusion-workspace[data-cabin-page="07"] .dock-business-host > .space-view { padding: 0; }
+.fusion-workspace [data-research-workspace] .dock-business-host > .space-view { padding: 0; }
 .fusion-workspace [data-research-workspace] :is(.app-center, .dock-business-host) > .space-view:has(> .stitch-research-space) {
   height: 100%;
   min-height: 0;

@@ -20,6 +20,22 @@ function emptyNewTeachingDraft(d:TeachingDraft):boolean {
     f.purpose==="" && f.content==="" && f.scope==="personal" && f.privacy==="local_only" &&
     !f.assisted && !f.feedback_class && !f.rubric_version && f.producer_kind==="human_authored";
 }
+/** The only protected content belongs to the exact practice the user is
+ * reopening. Any uncertain write, competing draft or other owner keeps the
+ * ordinary leave confirmation. This never clears a draft or approves a write. */
+export function isSavedPracticeReturn(view:WorkingView, draft:LearningDraft, owners:ReadonlySet<string>, practiceOnly:ReadonlySet<string>):boolean {
+  const {state,server}=view;
+  if(view.status!=="ready" || view.error || !server || server.recovery_requires_confirmation ||
+    server.pending_document_id || !draft.answer.trim() || !draft.assessment_id ||
+    state.learning_drafts?.[draft.assessment_id]!==draft ||
+    !equal(state.learning_drafts,server.state.learning_drafts) ||
+    Object.keys(state.learning_drafts).length!==1)return false;
+  if([...owners].some(owner=>owner!=="core-working-state" && !practiceOnly.has(owner)))return false;
+  return [state,server.state].every(snapshot=>!snapshot.pending_original && !snapshot.pending_openmaic &&
+    !snapshot.openmaic_prompt_draft && !Object.values(snapshot.teaching_drafts??{}).some(teachingDraftNeedsProtection) &&
+    [snapshot.drafts,snapshot.pending_reviews,snapshot.pending_jobs,snapshot.pending_machine].every(group=>!Object.keys(group??{}).length));
+}
+
 
 /** A journal entry can also remember an unchanged, already saved preparation. */
 export function teachingDraftNeedsProtection(draft: TeachingDraft): boolean {

@@ -12,7 +12,10 @@ pub use deeptutor_practice_import::{
 };
 pub use deeptutor_question_turn::QuestionTurnWorkerError;
 pub use deeptutor_teaching_feedback::TeachingFeedbackWorkerError;
-pub use derived::{OpenMaicInteractiveStage, OpenMaicSlideStage, course_worker_limit};
+pub use derived::{
+    COURSE_REVIEW_CHANGED, CourseReviewCheck, OpenMaicInteractiveStage, OpenMaicSlideStage,
+    course_worker_limit,
+};
 mod dispatch;
 mod health;
 mod inventory;
@@ -105,6 +108,8 @@ struct OpenMaicNodeWorker {
     script: PathBuf,
 }
 
+type LessonWrites = std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>;
+
 #[derive(Clone)]
 pub struct Executor {
     store: Store,
@@ -128,6 +133,8 @@ pub struct Executor {
     document_check_config_error: Option<String>,
     health_slots: Arc<tokio::sync::Semaphore>,
     derived_slots: Arc<tokio::sync::Semaphore>,
+    // Shared by all routers using this workspace executor. No response is cached.
+    lesson_writes: Arc<tokio::sync::Mutex<LessonWrites>>,
 }
 impl Executor {
     /// Read launch policy only. No network, inventory probe or inference.
@@ -260,6 +267,7 @@ impl Executor {
             document_check_config_error: None,
             health_slots: Arc::new(tokio::sync::Semaphore::new(4)),
             derived_slots: Arc::new(tokio::sync::Semaphore::new(4)),
+            lesson_writes: Default::default(),
         })
     }
 
@@ -871,6 +879,22 @@ impl Executor {
     }
     pub fn store(&self) -> &Store {
         &self.store
+    }
+
+    /// Serialize only captures of the same native lesson. A queued caller still
+    /// has to recheck its own pin and permissions against the current store.
+    pub async fn lock_lesson_capture(&self, course_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let gate = {
+            let mut writes = self.lesson_writes.lock().await;
+            writes.retain(|_, weak| weak.strong_count() != 0);
+            let slot = writes.entry(course_id.to_owned()).or_default();
+            slot.upgrade().unwrap_or_else(|| {
+                let mutex = Arc::new(tokio::sync::Mutex::new(()));
+                *slot = Arc::downgrade(&mutex);
+                mutex
+            })
+        };
+        gate.lock_owned().await
     }
 
     /// The interpreter the routes were opened with. A capability record reports whether the

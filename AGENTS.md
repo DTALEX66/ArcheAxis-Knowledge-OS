@@ -4,7 +4,7 @@
 
 接手从根[PROJECT_CURRENT.md 当前入口](PROJECT_CURRENT.md)开始。涉及项目定位、定义、闭环或范围时，完整读取[AUTHORITY 第 0 节](AUTHORITY.md#0-当前定位定义与最近决定)及其所指产品身份和唯一闭环。日常任务按实际涉及的合同、源码与证据读取。原话和历史包按问题查[历史来源对照](docs/history/owner-dialogue-20261101-current-goals/README.md)及[统一归档对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)，保留现有历史和原件。
 
-当前执行先读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `owner_scope_current` 所选决定和 `execution_control` 对应条目，再沿 `active_progress` 查已有验收与下一步。涉及权限恢复、额度或监控的操作，才核对应实时条件。有日期的记录按其日期和替代关系解释，OpenViking 用于定位原话，产品结论以现行规范与实际证据为准。
+当前执行先读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `owner_scope_current` 所选决定和 `execution_control` 对应条目，再沿 `active_progress` 查已有验收与下一步。涉及权限恢复、额度或监控的操作，才核对应实时条件。有日期的记录按其日期和替代关系解释。涉及产品定位、历史决策或验收时，先用 OpenViking 和可访问的本地 Working 对话查定位所需的原话与附件，再对照[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)、[唯一闭环](docs/truth/CLOSED_LOOP_DEFINITION.md)、当前仓库及对应候选的回执。原件或本机不可读时明确标记未核，不以回忆、旧聊天摘要或云端旧分支代签。
 
 实际实现和验收只写唯一执行记录。Owner 更改定义时更新相应规范、决定、替代关系和来源，入口或指针仅在导航或所选决定变化时更新。执行授权和状态变更写活动指针。改动规范、来源、执行指针或导航时跑现有文档门禁。无需为日常进度在四处重复维护状态。
 

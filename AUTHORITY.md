@@ -1,6 +1,6 @@
 # 项目总纲与权威总入口 — AUTHORITY.md
 
-> **先读这里，再沿表中唯一规范接续。** README、Agent规则与交接入口统一回到本页；定位、闭环、任务和来源不能从旧摘要重新猜测。本页集中导航，不建立第二份定义或实时进度。
+> **先读这里，再沿表中唯一规范接续。** README、Agent规则与交接入口统一回到本页；定位、闭环、任务和来源不能从旧摘要重新猜测。本页集中导航，不建立第二份定义或实时进度。AI-WORK-LAB 是独立工作系统，不是 AAOS 产品范围、运行依赖或验收前置。
 
 **现行产品定义看产品身份 V2.3 和唯一闭环 V3，后续决定沿活动指针及替代账本读取。** [PROJECT_CURRENT.md](PROJECT_CURRENT.md)是接手入口。[2026-11-01 对话与任务包对照](docs/history/owner-dialogue-20261101-current-goals/README.md)和[统一归档对账](workspace/intake/20261101-project-archiving-reconciliation/README.md)记录原话、原包及 SUP-032 的来源。
 
@@ -10,7 +10,7 @@
 
 | 要确认什么 | 现行内容与唯一落点 |
 | --- | --- |
-| 项目是什么 | **本地优先的个人知识、研究与Human–AI双向学习工作台**。通用知识底座与人机双向学习两核心保留；正式定位读[产品身份V2.3](docs/truth/PRODUCT_IDENTITY_V2.md)，名称读[命名合同](docs/truth/NAMING_CONTRACT_V2.md)。 |
+| 项目是什么 | **本地优先的个人知识、研究与 Human–AI 双向学习工作台**。同一知识底座上，人和 AI 两条学习闭环同等验收；正式定位读[产品身份V2.3](docs/truth/PRODUCT_IDENTITY_V2.md)，名称读[命名合同](docs/truth/NAMING_CONTRACT_V2.md)。 |
 | 人类侧做什么 | 资料收集、阅读整理、多源比较、知识修订、学习表达、外部实践记录、反馈与复习；沿[唯一闭环V3](docs/truth/CLOSED_LOOP_DEFINITION.md)验收。 |
 | AI侧做什么 | **任何领域AI工作中可转化的内容、成果、问题、失败、方法、工作流、规范及更新，都可提炼为知识**，经治理、授权使用、反馈纠正、版本更新和独立复测；不限编程。原始会话归来源系统，会话助手是交互入口。见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)及[SUP-031来源](workspace/intake/20261101-ai-knowledge-conversion/README.md)。 |
 | 能力蓝图及本期范围 | [能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)按 15 个领域导航到 186 个原编号。必验范围仍按唯一闭环和现行决定核定。 |

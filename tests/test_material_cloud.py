@@ -170,6 +170,19 @@ def test_owned_worker_mock_vault_private_input_to_single_transport(cloud):
             worker.credential_target(bad)
 
 
+def test_owned_receipt_uses_the_confirmed_endpoint_after_profile_change(cloud):
+    frame = production_frame()
+    profile = frame["plan"]["request"]["model_configuration"]["profile"]
+    original = profile["endpoint"]
+    h = Harness(cloud)
+    h.after = lambda: profile.update(endpoint="https://later.invalid/v1")
+    result = cloud.execute(frame, resolve_credential=h.resolve, transport=h.transport)
+    assert profile["endpoint"] != original
+    assert len(h.calls) == 1 and not any(h.secret)
+    assert result["endpoint"] == original
+    assert h.calls[0][0] == result["endpoint"] + "/chat/completions"
+
+
 @pytest.mark.parametrize("field", ["cloud_upload_confirmed", "cloud_unknown_cost_confirmed"])
 def test_owned_entry_refuses_missing_grant_before_secret(cloud, field):
     frame = production_frame()

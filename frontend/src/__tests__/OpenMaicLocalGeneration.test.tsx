@@ -475,6 +475,7 @@ async function savedOutlineFixture(fault = "") {
   const latest = { ...source, version: 6, content_sha256: "6".repeat(64), text_projection: "新版不能替换" };
   const requirement = "核对预印本的出版状态";
   const frame = {
+    ...(fault==="reviewed" ? {confirmed_review:{issue_id:"pressure",revision:3}} : {}),
     create_request_id: id, model: null, requirement, schema: "archeaxis.openmaic-outline-generate/v1",
     source: { content_sha256: source.content_sha256, document_id: source.document_id, version: source.version },
     source_text: fault === "wrong source text" ? latest.text_projection : source.text_projection,
@@ -496,6 +497,10 @@ async function savedOutlineFixture(fault = "") {
   const other = { ...makeDoc("same_title", {}, "c"), title: outline.title };
   let moved = fault === "stale outline";
   bridge.call.mockImplementation(async (op, p = {}) => {
+    if (op === "material_review_read") return {
+      workspace_id:savedWorkspace.workspace_id,restore_epoch:savedWorkspace.restore_epoch,
+      status:"unreviewed",revision:0,record:null,locations:[],human_checked:false,confirmed_for_course:false,
+    };
     if (op === "documents_list") return { documents: [other, ...(fault==="stale source" ? [latest] : []), outline], next_cursor: null };
     if (op === "document_get" && p.document_id === source.document_id) return fault==="stale source" ? latest : source;
     if (op === "ui_state_read") return { ...savedWorkspace,
@@ -521,6 +526,21 @@ async function savedOutlineFixture(fault = "") {
   const reopen = await screen.findByRole("button",{name:"打开已存大纲"});
   return {unmount,reopen,source,outline,requirement,select,move:()=>{moved=true;}};
 }
+
+it("cannot downgrade a reopened reviewed outline to an unchecked chapter",async()=>{
+  const {reopen}=await savedOutlineFixture("reviewed");
+  fireEvent.click(reopen);
+  const sections=await screen.findByLabelText("要生成的章节");
+  fireEvent.change(sections,{target:{value:"scene_1"}});
+  expect(screen.queryByLabelText("使用已确认的资料校对结果")).toBeNull();
+  const submit=promptButton("确认在本机生成所选章节");
+  expect(submit).toBeDisabled();
+  fireEvent.click(promptButton("读取原校对记录"));
+  await screen.findByText(/原大纲的校对决定已失效/);
+  expect(calls("material_review_read")).toHaveLength(1);
+  expect(submit).toBeDisabled();
+  expectNoPromptRequests();
+});
 
 it("reopens only the saved result, requires explicit chapter selection and never regenerates the outline",async()=>{
   const {reopen,source,outline,requirement,select}=await savedOutlineFixture();

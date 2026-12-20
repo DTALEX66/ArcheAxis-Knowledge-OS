@@ -1,6 +1,6 @@
 import { MaterialVisit } from "../presentation/materialVisit";
 import { workspaceDialogOpen } from "../presentation/focus";
-import { CoreWorkingStateSession, teachingDraftNeedsProtection, type WorkingRead } from "../presentation/coreWorkingState";
+import { CoreWorkingStateSession, isSavedPracticeReturn, teachingDraftNeedsProtection, type LearningDraft, type WorkingRead } from "../presentation/coreWorkingState";
 import { CoreReadingPlaceProvider, useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
 import { CoreWorkingStateProvider, useCoreWorkingState } from "../presentation/useCoreWorkingState";
 import {CompanionSessionProvider} from "../companion/CompanionSessionProvider";
@@ -163,6 +163,7 @@ function AppBody() {
   const [searchedContentSha,setSearchedContentSha]=useState<string>();
   const draftDirty = useRef(false);
   const draftOwners = useRef(new Set<string>());
+  const practiceDraftOwners = useRef(new Set<string>());
   const [unsavedDrafts, setUnsavedDrafts] = useState(false);
   const [nativeClosePending, setNativeClosePending] = useState(false);
   const [nativeCloseError, setNativeCloseError] = useState("");
@@ -320,6 +321,12 @@ function AppBody() {
     const listener = (event: Event) => {
       const value = (event as CustomEvent<unknown>).detail;
       draftDirty.current = updateDraftOwners(draftOwners.current, value);
+      if (value && typeof value==="object" && "owner" in value && typeof value.owner==="string" &&
+        value.owner.startsWith("learning-review:")) {
+        if (draftOwners.current.has(value.owner) && "practiceDraftOnly" in value && value.practiceDraftOnly===true)
+          practiceDraftOwners.current.add(value.owner);
+        else practiceDraftOwners.current.delete(value.owner);
+      }
       setUnsavedDrafts(draftDirty.current);
     };
     window.addEventListener("archeaxis-draft-dirty", listener);
@@ -348,7 +355,7 @@ function AppBody() {
       composing.current = false;
       resetRuntimeClient();
       // Every mounted data view and editor belongs to the replaced workspace.
-      draftOwners.current.clear(); draftDirty.current = false; setUnsavedDrafts(false);
+      draftOwners.current.clear(); practiceDraftOwners.current.clear(); draftDirty.current = false; setUnsavedDrafts(false);
       workspaceMounted.current = false; setWorkingEntered(false);
       setWorkspaceEpoch(value => value + 1);
       requestDockNavigation();
@@ -511,8 +518,17 @@ function AppBody() {
     window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
     navigationHash.current = hash;
   })===true,[guardTransition,enterSpace,uiPageId,cancelReaderFocus]);
-  const openReviewItem = useCallback((itemKey: string) => {
+  const openReviewItem = useCallback((itemKey: string, practicePage?: "11" | "12", resume?: LearningDraft) => {
     if (!itemKey || restoringRef.current || recoveryBarrier.current || composing.current) return;
+    if (practicePage) {
+      // The list and the exercise share the selected item. Change it only
+      // when the normal navigation and draft guards accept the request.
+      const sameDraft = uiPageId==="06" && activeSpace==="learning" && !selectedCapabilityId &&
+        practicePage==="11" && resume?.item_key===itemKey &&
+        isSavedPracticeReturn(working.session.getSnapshot(),resume,draftOwners.current,practiceDraftOwners.current);
+      requestPage(practicePage, false, () => setInitialLearningItemKey(itemKey), undefined, sameDraft);
+      return;
+    }
     // A selection in this review pane only echoes the loaded item to its owner.
     // Other entry points still use normal navigation, including the draft guard.
     if (uiPageId === "06" && activeSpace === "learning" && !selectedCapabilityId) {
@@ -520,7 +536,7 @@ function AppBody() {
       return;
     }
     requestPage("06",false,()=>setInitialLearningItemKey(itemKey));
-  }, [requestPage, uiPageId, activeSpace, selectedCapabilityId]);
+  }, [requestPage, uiPageId, activeSpace, selectedCapabilityId, working.session]);
   const openCapability = useCallback((id: string) => {
     if(restoringRef.current || recoveryBarrier.current || composing.current)return false;
     const entry = EFFECTIVE_NAVIGATION_ENTRIES.find((item) => item.entry_id === id && item.capability);
@@ -1198,7 +1214,7 @@ function AppBody() {
             }}>回到这份教学草稿</button>
           </div>)}
         {Object.keys(working.state.drafts).length>0&&<p>阅读与编辑 · 有 {Object.keys(working.state.drafts).length} 份文档草稿</p>}
-        {Object.keys(working.state.learning_drafts??{}).length>0&&<p>学习路径 · 有练习草稿</p>}
+        {Object.keys(working.state.learning_drafts??{}).length>0&&<p>练习与复盘 · 有未提交的作答</p>}
         {(working.state.pending_original||Object.keys(working.state.pending_jobs??{}).length>0)&&<p>资料处理 · 请先核对未完成的任务</p>}
         {Object.keys(working.state.pending_machine??{}).length>0&&<p>AI 复用 · 有待核对的请求</p>}
       </div>}

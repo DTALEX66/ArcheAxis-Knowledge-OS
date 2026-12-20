@@ -95,13 +95,9 @@ export function LearningInteractiveCourseSample() {
     : "比基准（2.01 秒）" + (difference > 0 ? "长 " : "短 ") + Math.abs(difference).toFixed(2) + " 秒";
   return <section className="aaos-interactive-course-sample" aria-label="单摆互动样课">
     <div className="aaos-pendulum-header">
-      <div><small>内置互动样课 · 物理实验</small><h2>哪些变量会改变单摆周期？</h2></div>
+      <div><small>内置互动样课 · {lesson==="lab"?"第 1 / 2 节 · 单摆实验":"第 2 / 2 节 · 验证结论"}</small><h2>哪些变量会改变单摆周期？</h2></div>
       <span>本次练习不计入学习记录</span>
     </div>
-    <nav className="aaos-pendulum-lessons" aria-label="单摆样课课程目录">
-      <button type="button" aria-current={lesson === "lab" ? "step" : undefined} onClick={() => go("lab")}>01 单摆实验</button>
-      <button type="button" aria-current={lesson === "quiz" ? "step" : undefined} onClick={() => go("quiz")}>02 验证结论</button>
-    </nav>
     <h3 ref={heading} tabIndex={-1}>{lesson === "lab" ? "一次只改变一个变量" : "用实验解释你的判断"}</h3>
     <div hidden={lesson !== "lab"}>
       <div className="aaos-pendulum-stage">
@@ -128,7 +124,7 @@ export function LearningInteractiveCourseSample() {
       <div className="aaos-pendulum-controls">
         <div className="aaos-pendulum-control-header">
           <p role="status">{summary}</p>
-          <div className="aaos-pendulum-actions"><button type="button" className="aaos-pendulum-primary" onClick={() => {
+          <div className="aaos-pendulum-actions"><button type="button" onClick={() => {
             if (position.current >= duration) rewind(); setPlay(!play);
           }}>{play ? "暂停" : "播放"}</button>
           <button type="button" onClick={() => { setPlay(false); setSettings(baseline); rewind(); }}>重置实验</button></div>
@@ -142,7 +138,7 @@ export function LearningInteractiveCourseSample() {
         })}</div>
         <details><summary>查看模型与公式</summary><p>周期是摆球完成一次往返的时间。小角度近似 T = 2π√(L/g)，假定无空气阻力、轻绳不可伸长。质量不在周期公式中；结论不应外推至大摆角。曲线来自模型计算，不是测量数据。</p></details>
       </div>
-      <p><button type="button" onClick={() => go("quiz")}>完成比较，去验证 →</button></p>
+      <p><button type="button" className="aaos-pendulum-primary" onClick={() => go("quiz")}>完成比较，去验证 →</button></p>
     </div>
     <div hidden={lesson !== "quiz"} className="aaos-pendulum-practice">
       <p>本次 {solved} / 2 题已答对。可重做，不记录成绩。</p>

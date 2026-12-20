@@ -196,7 +196,17 @@ impl State {
         if digest(raw.as_bytes()) != sha {
             return Err(Error::Conflict);
         }
-        let payload: Value = serde_json::from_str(&raw).map_err(|_| Error::Conflict)?;
+        let mut payload: Value = serde_json::from_str(&raw).map_err(|_| Error::Conflict)?;
+        // resolve() already checked the request against the current workspace
+        // and fence. The hash-verified body records the epoch at save time.
+        // Compare all other bindings exactly, without rewriting stored bytes.
+        if self.identity["restore_epoch"] != "initial"
+            && payload["identity"]["restore_epoch"]
+                .as_str()
+                .is_some_and(ui_state::valid_origin_epoch)
+        {
+            payload["identity"]["restore_epoch"] = self.identity["restore_epoch"].clone();
+        }
         if payload["identity"] != self.identity {
             return Err(Error::Conflict);
         }

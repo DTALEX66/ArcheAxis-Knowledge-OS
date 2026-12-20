@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState } from "react";
+import { coreCommand } from "../api/core";
+import type { DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
+import type { ObjectReference } from "../api/generated/research-contract";
+import type { CourseDocumentPin, StoredCourseImport, readSavedCoursePosition } from "../presentation/importedCourseStorage";
+import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
+import type { SourceJourneyTarget } from "../presentation/sourceJourney";
+import { useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
+import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import type { LearningStart } from "./CanonicalLearningSpace";
+
+type Position = Awaited<ReturnType<typeof readSavedCoursePosition>>;
+type OpenCourse = { scope: string; page: string; stored: StoredCourseImport; pin?: CourseDocumentPin };
+type Catalog = { key: string; courses: DocumentSummaryDto[]; positions: DocumentSummaryDto[]; more: boolean;
+  position?: Position; reading?: SavedReading; error?: string };
+
+const externalPrefix = "外部课程候选 · ";
+const positionPrefix = "课程阅读位置 · ";
+
+// List titles are hints, not proof. Opening a suggestion always goes through
+// Core and the existing course/original verifier. Never pick one of several pins.
+export function useLearningStart({ enabled, page, activation, hasCourses, onOpenPage, onReadSource, onOpenReference }: {
+  enabled: boolean; page: string; activation?: number; hasCourses: boolean; onOpenPage?: (id:string)=>void;
+  onReadSource?: (target:SourceJourneyTarget)=>boolean; onOpenReference?: (reference:ObjectReference, sha:string)=>void;
+}) {
+  const working = useOptionalCoreWorkingState();
+  const reading = useCoreReadingPlace();
+  const snapshot = reading?.phase === "ready" ? reading.snapshot : undefined;
+  const workspace = working?.server?.workspace_id;
+  const allowed = enabled && !!workspace && !working?.server?.recovery_requires_confirmation && working?.status !== "blocked";
+  const scope = JSON.stringify([workspace, working?.server?.restore_epoch]);
+  const [revision, refresh] = useState(0);
+  const [pages, setPages] = useState(1);
+  const key = JSON.stringify([scope, page, activation, revision, pages, snapshot?.revision, reading?.phase]);
+  const [data, setData] = useState<Catalog>();
+  const [selected, select] = useState<OpenCourse>();
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState("");
+  const request = useRef(0);
+
+  useEffect(() => {
+    const epoch = ++request.current;
+    setOpening(false); setOpenError("");
+    if (!allowed) return;
+    const result: Catalog = { key, courses: [], positions: [], more: false };
+    void (async () => {
+      const seen = new Set<string>();
+      let cursor: string | null = null;
+      for (let n = 0; n < pages; n++) {
+        const list: DocumentsListDto = await coreCommand("documents_list", cursor ? { cursor } : {});
+        if (epoch !== request.current) return;
+        if (!Array.isArray(list.documents) || list.documents.some(row => !row.document_id || typeof row.title !== "string" || seen.has(row.document_id))) throw Error();
+        for (const row of list.documents) {
+          seen.add(row.document_id);
+          if (row.title.startsWith(externalPrefix)) result.courses.push(row);
+          if (row.title.startsWith(positionPrefix)) result.positions.push(row);
+        }
+        cursor = list.next_cursor;
+        if (cursor === null) break;
+        if (!cursor || typeof cursor !== "string") throw Error();
+      }
+      result.more = cursor !== null;
+      if (page === "06") {
+        if (result.positions.length === 1 && !result.more) {
+          const { readSavedCoursePosition } = await import("../presentation/importedCourseStorage");
+          if (epoch !== request.current) return;
+          result.position = await readSavedCoursePosition(result.positions[0], workspace);
+        } else if (!result.positions.length && snapshot) result.reading = await projectCoreReading(snapshot);
+      }
+      if (request.current === epoch) setData(result);
+    })().catch(() => {
+      if (request.current === epoch) setData({ ...result, error: result.positions.length ?
+        "无法确认原课或课时位置，已保留原记录。" : "暂时无法读取课程记录。" });
+    });
+    return () => { ++request.current; };
+  }, [allowed, key, workspace, page, pages, snapshot]);
+
+  function reload() { refresh(n => n + 1); void reading?.session.refresh(); }
+  const catalog = allowed && data?.key === key ? data : undefined;
+  const error = openError || catalog?.error;
+  async function open(row:DocumentSummaryDto, isPosition:boolean) {
+    if (!allowed || opening || !catalog) return;
+    const epoch = ++request.current;
+    setOpening(true); setOpenError("");
+    try {
+      const api = await import("../presentation/importedCourseStorage");
+      if (epoch !== request.current) return;
+      const stored = isPosition ? (await api.readSavedCoursePosition(row, workspace)).stored : await api.reopenCourseImport(row.document_id);
+      if (!isPosition && (stored.document.version !== row.version || stored.document.content_sha256 !== row.content_sha256)) throw Error();
+      if (epoch === request.current) select({ scope, page, stored, pin:isPosition ? row : undefined });
+    } catch {
+      if (epoch === request.current) setOpenError("原课或课时位置已变化，请重新核对。");
+    } finally { if (epoch === request.current) setOpening(false); }
+  }
+  function next():LearningStart {
+    const saved = catalog?.reading, position = catalog?.position;
+    const problem = error || saved?.error || (reading?.phase === "unknown" ? "上次保存的结果待核对，未重复提交。" :
+      reading?.phase === "unavailable" ? "暂时无法读取保存的位置。" : undefined);
+    if (enabled && working && (!allowed || problem)) return { heading:"学习位置待确认", hint:problem || "请先核对当前工作区。", startLabel:"重新核对", onStart:reload, saved:true };
+    if (allowed && (!catalog || opening || reading?.phase === "checking" || reading?.phase === "saving"))
+      return { startLabel:"正在核对…", onStart:()=>{}, checking:true };
+    if (position && catalog) return { heading:position.stored.course.title,
+      hint:"课程版本 " + position.stored.document.version + " · 第 " + (position.offset + 1) + " 节 · " + position.label,
+      startLabel:"继续学习", saved:true, onStart:()=>void open(catalog.positions[0], true) };
+    if (saved?.document && onOpenReference) {
+      const {document_id, version, block_id, content_sha256} = saved.document;
+      return { heading:saved.documentTitle, hint:saved.label, startLabel:"继续学习", saved:true,
+        onStart:()=>onOpenReference({kind:"document", document_id, version, block_id}, content_sha256) };
+    }
+    if (saved?.target && onReadSource) {
+      const target = saved.target;
+      return { heading:saved.source?.original_name, hint:"原件版本 " + target.source_revision.slice(0,8) + " · " + saved.label,
+        startLabel:"继续学习", saved:true, onStart:()=>{ if (!onReadSource(target)) setOpenError("暂时无法打开原文，已保留原位置。"); } };
+    }
+    if (hasCourses || catalog?.courses.length || catalog?.positions.length) return {
+      heading:catalog?.positions.length ? "选择要继续的课程" : "从已保存的课程开始",
+      startLabel:"查看课程", onStart:()=>onOpenPage?.("07") };
+    if (saved?.presence === "empty") return {
+      heading:"导入第一份学习资料", hint:"从一篇文章、一份文档或一段笔记开始。",
+      startLabel:"导入资料", onStart:()=>onOpenPage?.("16") };
+    return { heading:"选择一份资料开始学习", startLabel:"查看资料", onStart:()=>onOpenPage?.("02") };
+  }
+  return { next:next(), catalog, error, opening, open, reload, more:()=>setPages(n => n + 1),
+    current:allowed && selected?.scope === scope ? selected : undefined,
+    visible:allowed && selected?.scope === scope && selected.page === page,
+    close:()=>{ select(undefined); refresh(n => n + 1); } };
+}

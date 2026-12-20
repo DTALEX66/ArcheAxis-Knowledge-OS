@@ -89,7 +89,7 @@ it("SYNTHETIC UI06 clears global and local focus when switching to course source
     expect(answer).toHaveValue(draft);
     expect(screen.getByRole("radio", { name: "回答正确" })).toBeChecked();
     expect(screen.getByRole("combobox", { name: "学习者自评" })).toHaveValue("3");
-    expect(screen.getByRole("button", { name: "已显示核对内容" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "答案与核对内容" })).toBeVisible();
     expect(focusEvents).toEqual([true, false]);
     expect(bridge.call.mock.calls.some(([operation]) => [
       "learning_review", "assessment_create", "learning_reference", "course_from_knowledge",

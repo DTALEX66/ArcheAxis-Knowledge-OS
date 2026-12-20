@@ -1,6 +1,6 @@
 # ArcheAxis Knowledge — 正式 Tauri 2 宿主
 
-本目录与 `frontend/` 是 SUP-022 的正式宿主。先读 [AUTHORITY](../AUTHORITY.md)、[当前架构](../docs/architecture/CURRENT_ARCHITECTURE.md)、[运行交付索引](../docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md) 与 [活动指针](../docs/current/AAOS-ACTIVE-EXECUTION.json)。产品执行目前暂停，源码存在不等于已安装验收。
+本目录与 `frontend/` 是 SUP-022 的正式宿主。先读 [AUTHORITY](../AUTHORITY.md)、[当前架构](../docs/architecture/CURRENT_ARCHITECTURE.md)、[运行交付索引](../docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md) 与 [活动指针](../docs/current/AAOS-ACTIVE-EXECUTION.json)。执行是否暂停以及恢复范围只读活动指针，不从本页推断；源码存在不等于已安装验收。
 
 `src/main.rs` 复用 `desktop/src-tauri/` 生命周期与有限 HostAdapter 桥；宿主监督 Rust Core，SQLite/CAS 的正典业务写入只在 Core。Python workers由Core隔离调度。旧FastAPI/8000拓扑是历史兼容参考，不能从本目录恢复为正式后端。
 

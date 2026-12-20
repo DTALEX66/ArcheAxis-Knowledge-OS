@@ -1,9 +1,57 @@
-.aaos-learning-library-tabs { min-width: 0; width: 100%; display: flex; flex-direction: column; gap: 12px; }
-.aaos-learning-tablist { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 2px; margin-bottom: 2px; border-bottom: 1px solid var(--ax-border-strong); }
-.aaos-learning-tablist [role=tab] { min-height: 39px; padding: 5px 8px; border: 0; border-block-end: 2px solid transparent; border-radius: 0; color: var(--ax-fg-secondary); background: transparent; font: inherit; font-weight: 600; }
-.aaos-learning-tablist [role=tab]:hover { color: var(--ax-fg); }
-.aaos-learning-tablist [role=tab][aria-selected=true] { color: var(--ax-fg); border-block-end-color: var(--ax-fg); }
-.aaos-learning-library-tabs :is([role=tab], [role=tabpanel]):focus-visible { outline: 2px solid var(--ax-focus-ring); outline-offset: 2px; }
-.aaos-learning-library-tabs [role=tabpanel] { min-width: 0; }
+/* One selector row on both themes. The white theme's general button treatment
+   must not make every tab look selected. */
+.aaos-learning-library-tabs {
+  width: 100%; min-width: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 20px;
+  container: learning-library / inline-size;
+}
+.aaos-learning-tablist {
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 0 14px; border-bottom: 1px solid var(--ax-border);
+}
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] {
+  flex: none; min-height: 42px; padding: 8px 19px;
+  border: 1px solid transparent; border-radius: 8px; box-shadow: none;
+  background: transparent; color: var(--ax-fg-secondary); white-space: nowrap;
+  font: inherit; font-weight: 550; line-height: 1.45; cursor: pointer;
+}
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"]::before { content: none; }
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="false"]:hover {
+  color: var(--ax-fg); background: var(--ax-hover); border-color: var(--ax-border-strong);
+}
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="true"] {
+  background: var(--ax-fg); color: var(--ax-canvas); border-color: var(--ax-fg);
+  font-weight: 700;
+}
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="true"]:hover {
+  background: var(--ax-fg); color: var(--ax-canvas); border-color: var(--ax-fg);
+  box-shadow: inset 0 0 0 2px var(--ax-canvas);
+}
+.aaos-learning-library-tabs :is([role="tab"], [role="tabpanel"], summary, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--ax-focus-ring); outline-offset: 3px;
+}
+.aaos-learning-library-tabs [role="tabpanel"] { min-width: 0; }
 .aaos-learning-library-tabs [hidden] { display: none !important; }
+/* Keep the tabs and the task on a single reading measure as the pane grows. */
+@container learning-library (min-width: 720px) {
+  .aaos-learning-library-tabs > :is(.aaos-learning-tablist, [role="tabpanel"]) {
+    box-sizing: border-box; width: 100%; max-inline-size: 64rem; margin-inline: auto;
+  }
+}
+@container learning-library (max-width: 520px) {
+  .aaos-learning-tablist { gap: 4px; justify-content: space-between; }
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] { flex: 1 0 auto; padding-inline: 5px; }
+}
+@container learning-library (max-width: 316px) {
+  .aaos-learning-tablist { overflow-x: auto; padding: 5px; }
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] { padding-inline: 9px; }
+}
+@media (forced-colors: active) {
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="true"] {
+    border-color: Highlight; outline: 2px solid Highlight; outline-offset: -4px; text-decoration: underline;
+  }
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"]:focus-visible {
+    outline: 2px dashed CanvasText; outline-offset: 2px;
+  }
+}
 .stitch-learning-course-options > summary { width: fit-content; max-width: 100%; cursor: pointer; }
