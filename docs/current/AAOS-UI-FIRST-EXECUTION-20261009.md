@@ -6,7 +6,7 @@
 
 本页是活动指针 `active_progress` 指定的**唯一执行记录**。先从[活动指针](AAOS-ACTIVE-EXECUTION.json)确认所选任务、执行控制和授权，再核对实际检出的分支、目标提交和候选身份。下方各段是发生时的回执；不能把旧段落的“今天”“最新”或通过、失败、暂停状态套用到其他版本或本次执行。
 
-- [12 月 20 日暂停交接与实装停点](#r19c-pause-1220)是本轮入口。先看[原 30 组接续表](#r19c-scope-30)及活动指针，未经 Owner 明确恢复不执行。
+- 先读[学习库第六版实装与原生证据](#learning-native-1220)和[本轮收尾暂停](#learning-stop-1220)。同日较早的[本机恢复](#r19c-resume-1220)、[旧 R2 的停点](#r19c-pause-1220)与[原 30 组接续表](#r19c-scope-30)按候选和替代关系回查。
 - [12-17 本地候选、需求和实测对账](#aaos-win-close-1217)覆盖 Orbit 本轮接手次序。按候选身份定位可复用的结果。
 - **本期目标和缺口**：先读[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md)与[V3 分项对账](#v3-handoff-reconciliation-20261130)，再按目标查[后续接手对账及差异取证入口](#v3-handoff-takeover-20261205)。只采用能绑定本次目标、适用范围和环境的结果。
 - **源码、安装与真人分开**：对源码查目标 SHA 的 CI；对实体和安装查实际候选的封签暨[Windows 安装与回退](#v3-post-rustsec-0100-installed-20261204)；真人评分和 Owner 接受另走[Owner 验收入口](#v3-owner-review-20261204)。历史通过、跳过或 Git 同步均不提升当前安装、发布或 Green 资格。
@@ -10293,3 +10293,160 @@ P19-98　**上传与停点。** 源码提交 [ad59bd89](https://github.com/DTALE
 - Stitch 限定 10/11 的取件在先，SUP-041 与四库在后，R19c 授权 Codex 合入指定补丁。只有一套正式壳。原件、核对和研究、学习记录、AI 用途授权分别保留真实语义。Dot 仅作审计，Owner 最终签收。
 - 原 R19c 的权限显示失败、R1 的保存回信异常、R2 的首次安装失败和 ODS 中断均保留。后来的分项通过只替代同一对象、同一操作的旧状态。未完成的模型、外部互通和人评独立留项。
 - 12 月 18 日交接稿第 9 节的 10 个输入和 255 个阶段键沿 P19-25 的 667 与 326 条引用核对结果回查。旧索引只作证据导航。后来新增记录沿 P19-26 至本节追踪，不把回执数折成通过数。
+
+<a id="r19c-resume-1220"></a>
+
+## 2026-12-20 · 恢复本机验收
+
+P19-99　Owner 在暂停交接及只读核对之后指示“继续任务”。分支 `codex/aaos-orbit-v31-win-local`，起点 `d743726d96ff2df3a66c7c18d8493881ba150e86`，工作树干净。沿用 P19-94 的冻结制品及 [30 组表](#r19c-scope-30)，不重做 SRT 和安装生命周期。实装只在全新离线隔离环境用合成库。后续源码变化独立记账。旧授权不顺延。整体 PARTIAL，监控仍暂停。
+
+本机回执统一前缀 `.project-local/runs/be268a2d33/`。复核安装器、Host、Core、交接及其 51 份索引项，共 55 份大小和摘要吻合。旧 ODS 首次 Host 8796 和 Core 4032 正常退出。第二次 Host 6516 已见 WebView2，旧脚本只在拿到页面后才登记 Core，最终记录截断了首异常。工作区未能移出也不能直接证明串库。见 `r19r-validation/artifacts/sandbox-output/ods-first/receipt.json`、`exit-ods-first.json`。本次容量基线仍为 `r19r-ledger/artifacts/checkpoint-retry.json`，首次检查 `r2-resume/artifacts/space-before.json` 退出 1，原有排除和 runs 超预算保留，已读增量 1,705,593,285 字节，未触发新的增长复核。不更换基线。
+
+### 同一 R2 制品的原生续验
+
+P19-100　冻结件仍是 P19-94 的未签名安装器 370,478,006 B，SHA-256 `a6a306ad52598cbeff079a52f7d7a040e4b6b98c555a26b7c531658b4cdf44d4`，Host `a8b78eae`、Core `06b9753f`。全新离线 Windows Sandbox 10.0.26100，WebView2 156.0.4314.42，缩放 125%。只改隔离观察脚本，在等候页面期间分派 Playwright 事件。第二次 WebView2 的 Tauri 目标已在调试列表出现，Core 已运行，观察器起初仍报 about:blank。同一进程内收到了页面，不需重启。旧截断回执不足以断定上次唯一根因。两次 Host/Core 为 7868/6024、7312/6580，同工作区 `7d3c8e0cc4845515a8dede1ed32ca149`，代次 initial，均正常退出 0。查 `r2-windows/artifacts/sandbox-output/`（下表均相对此目录）的 `ods-resume/receipt.json`、`launch-1.json`、`trace.ndjson`。保持原失败、原件和输入不变，核对 `r2-resume/artifacts/inputs-after.json`。独立沙盒已关闭，见 `r2-windows/artifacts/terminal.json`。
+
+P19-101　`terminal-all-ods-resume.json` 的安装与成员校验各 0，12 项合计退出 **1**。9 PASS、3 FAIL，历史 SRT 单列。各行原始凭据是 `exit-<项>-resume.json` 和 `<项>-resume/receipt.json`，不可用准备进程的 0 代替。原生运行复核文件见 `r2-resume/artifacts/native-index.json`，检查退出 0 仅表示回执核对成功。
+
+| 原生动作 | 状态与复核 |
+| --- | --- |
+| ods、badlinks | PASS。研究 V2 → V1 原件 Beta/C14「石英」→ Esc → 原任务 V2。原件与版本区分，未代核对。见 `ods-resume/03-beta.png`、`03b-escape.png`、`04-return-v2.png`。错表、指纹、引文及其摘要共四项 400，失效研究版 999 为 404，五种失效字幕定位 422。 |
+| course | PASS。新版 11 kPa 后，冷启回查旧课 10 kPa、原答 12 kPa 和旧定位。独立同名样本 98 kPa 缺快照仅摘要。见 `course-resume/03-cold-answer.png`、`04-old.png`、`06-return-focus.png`、`08-summary.png`。只证原生单课快照。 |
+| clash、review、pdf、picker | PASS。并发冲突拒绝覆盖，核对明确转换与退回，PDF 第 2 页第 3 行，Windows 选择器真实取消及受控读取失败。 |
+| ai、grant | PASS。恢复后旧授权禁止实际消费，新授权与撤回按版本分开，冷启仍成立。无实际模型质量结论。 |
+| deny、recheck | FAIL，分别点「重新读取保存的课程」「重新核对当前性」。人工退役后快照接口 403，界面均隐藏旧答。两份回执中 `withdrawn_reads` 的 03-rechecked 和 04-cold 阶段，`learning_history` 及 `learning_state` 均为 200 且 `answer=true`，仍含 12 kPa。响应摘要分别以 f62bb9d9 和 a3d6b71f 开头。原断言在 walk_installed.py 第 393 行失败。 |
+| layout | FAIL 于 window-1280-02，boundary.py 第 258 行。选中项计入收起列表内仍有几何尺寸的隐藏项。`diagnosis-rails.json` 1，保留 1280×800 和 640×800 五区及设置 12 次切换、焦点、无横滚、Esc 和主题图，见 `layout-rails/1280-02.png`、`640-06.png`。`diagnosis-focus.json` 0，`layout-focus/receipt.json` 用可见性与可访问角色复核，收起、打开、再收起分别为 1、2、1，展开时分属不同导航。减少动态生效，活跃 0、最长 0.01 ms。原始批次不改判。 |
+
+### 新代码的分层验证
+
+P19-102　下列 R3 是本机工作树衍生代码，未重新装配、安装或发布。每个运行目录以 `artifacts/execution.json` 的执行及子进程退出码、改动指纹和 `logs/execution.log` 为准。原生 R2 保留以上失败。只列本轮执行所动产品路径，另有同期说明、规范、入口等更改，保留且不归为本轮产品修复。
+
+- 在 `archeaxis-domain/src/learning.rs`、`archeaxis-api/src/lib.rs` 和学习界面读回处按当前可见性约束内容、历史、重发和晚回。早期修复 Core `d8b6f0be`，`r3-answer-http/artifacts/real/verified.json` 0，同种子 `174544fc`。仅被新版替代时仍能查原答。退役后和冷启后 HTTP 与 Rust pipe 一致，历史和状态返回 200 但 answer、quote 均 false，快照及新交、重放均 403。原事件摘要 `b0dde756` 未变。
+- 首次同时请求原生静态快照确有重复工作。Rust `contract_general_course.rs` 的 `r2-concurrent-red` 101，两次 worker。改 `archeaxis-application/src/executor.rs` 和 API 的 `runtime/courses/lesson_snapshot.rs`，相同课程串行，等候者重新验证。`r2-lessons-green` 0，一次 worker，错版 409，独立读取和重开均核验。不代签 OpenMAIC。
+- 恢复后合法新代次原先也遭 409，`r3-restore-red` 1。修 `archeaxis-domain/src/course/lesson_snapshot.rs` 及 `ui_state.rs`，校验当前请求与存档内容各自绑定的代次。`r3-lesson-restore` 和 `r3-restore-verified` 子项 0、整体 3，期间工作树有其他文件变化，未采为通过。`r3-boundaries` 退出 0，指纹 `27649a32`，Core `26400f68d02805095f717a375ee6f30d5e719951f99374cc0755aeeeff74e9bb`。错代次、工作区、来源 409，新代次读回 200，原答、旧快照保留，未重生成。类型检查及 10 个文件 283 项通过。
+
+P19-103　已核资料出课的范围。前端 `OpenMaicLocalGeneration`、`openMaicGeneration`、`api/core.ts` 与 `client.ts` 传递确认凭据。普通/互动大纲、对应章节场景及续做从已核资料入口进入时，必须携带同一资料的确认项和修订号。Core 在准入、排队派发、提交前复查，章节沿用大纲绑定，不能省略凭据降级。见 `runtime/courses.rs`、新增 `runtime/courses/review.rs`、`executor/derived.rs` 和四类 OpenMAIC 领域记录。保留直接草稿、其他来源及旧课仅读的原有合同，普通保存、阅读无新增审批。
+
+- `r3-contracts` 0，6 个测试程序共 13 项。`r3-review-http/artifacts/real/verified.json` 0，Core `f16c2444`，真实 HTTP 和本地 worker，模型为合成端点。46 项中 32 项错误、过期或降级凭据在 worker 前 409，8 项通过准入后缺模型等返回 422，6 次 200 覆盖两份大纲、一份章节和三次幂等读回。第 47 项模型返回前核对修订 3→4，返回 422 MATERIAL_REVIEW_CHANGED，文档数 6→6，原件未改。不能代签在线整课。
+
+P19-104　生产前端与真实 Rust Core `26400f68`、pipe `38769f96`、隔离合成库，Edge 159.0.4402.55，宿主生命周期模拟。前端构建 `r2-resume/artifacts/r3-dist.json` 0，树 `f9fece16`。首个 `r3-view-shell` 1 缺少宿主等待事件。`r3-view-live` 0，`artifacts/routes/{1280,640}-{01,02,05,06,13,19}.png` 显示五区与设置切换、可见 H2 归焦、无横滚，窄窗菜单 Esc 归焦。学习四标签与设置七分区可达。空库先导入，有资料无进度打开资料库。查 `artifacts/first/`，选择文件没有代确认核对。`r3-read` 0，资料库待核对排除对比中，键盘选行，返回保留筛选和选中项，研究页 Ctrl+K 定位实际 B7，Esc 归焦。但 `artifacts/library/03-original.png` 对应焦点落到 BODY，单列修正。
+
+- `CanonicalLibrarySpace.tsx` 仅在原文打开且焦点丢失时聚焦 H3，避免抢走已定位的正文选区或操作控件。区分原件完整性与用户核对。`r3-focus-tests` 1 为调用参数错误未执行，`r3-focus-checks` 0，类型与 4 个文件 102 项，和先前测试有交集。第二次前端构建 `r2-resume/artifacts/r3-reader-dist.json` 0，指纹 `823fadc7`、前端树 `1142b445`。`r3-reader-live/artifacts/reading/` 的 01–04 证实 H3、正文 0–161 字节选区、一次显式保存及另开 B7 不覆盖。错锚、错指纹均 422，查 saved.json、rejected.json。该脚本冷启时错把阅读子页 03 当成一级导航，应选资料库 02，退出 1。以原数据库 `7322dd6b` 仅续验冷启，`r3-reader-cold/artifacts/resumed/05-cold-640.png`、`06-resumed-640.png` 和 receipt.json 退出 0，同 A4、V1、原锚与文字选区，焦点 PRE，无额外写入。
+
+P19-105　非编程样本 AAOS-SW-L7-01。先封存 `r2-resume/artifacts/balance-sealed.json`，SHA-256 `cb0f2add0a96a4ff032997038ca2eeeb1378e769a67593c9a1eeeda96d35cec2`。分别判定与所见材料一致、与复核单一致，核克数、依据及越界拒答，预留迁移题。采用由 Owner 确认，评分为预封存程序，练习者是脚本角色。工作区 `da8218a2cf6d542c4e3fcb95a37097d8`，知识 `k_7ec62a9780faa40965c3bf2e`。`r3-balance-v1/artifacts/baseline/` 0，A4 重复导入回同一来源，原文 161 UTF-8 字节、选择 62 UTF-16 单位。建研究 V1、旧课、提交 41 克，保留错因与复习读回。`r3-balance-prepare` 1 为核验脚本未计入 Core 分配的段落 ID，保留库后按实际 ID 独立核对。`r3-balance-admission/artifacts/ready/pre-admission.json` 0，B7 原件 215 字节、84 UTF-16 单位，冲突候选 `c91f73da` 初始未采用，机器角色不得审批。真实人与脚本答题分开。
+
+P19-106　承接 P19-105 的隔离试验。以下 r3-* 为同一运行根下独立目录，退出码查各自 artifacts/execution.json，L 指 r2-resume/artifacts。r3-balance-protocol 退出 0 仅用于正式 Core、worker 与本机模拟端点核对协议。Owner 限定本次临时使用已有 qwen3.8-27b，未更改默认值。L/lm-pre-1.json 确认桌面原有的 127.0.0.1 服务和嵌入实例，首次隔离探测不可见，原先的“未运行”已纠正。lm-load.json 退出 1，lm-load-gguf.json 退出 0，既有 GGUF、8192 上下文、单并行。lm-unload.json 退出 0，仅卸载本次模型，保留原服务。实验授权已用，未付费或切换模型。
+
+- 正式 Core 26400f68 和本地 Python worker，实际 27B。r3-lm-first/artifacts/real/verified-v1-first.json 与 v1-first-reply.json，退出 0。固定 A4 原答 answer_req_c61f73e2… 为 41 克，按 B7 应为 38 克。三条无效机器授权均在 worker 前拒绝。r3-lm-control/artifacts/control/{first-evaluation,control-evaluation}.json 退出 0，程序评分与人工决定分开。A4 对所给资料 4/4，按复核单 2/4，迁移题 67 克，另两题越界拒答。
+- r3-lm-revise/artifacts/change 退出 0。invalid-corrections.json 中机器审批 403、错 ID 404、错题或错答 409，拒绝时零写。candidate-only.json 区分原答评测产生的未采纳候选 k_983ead228f0b3fdf75c8dbe8 与 Owner 单独确认的 B7 候选 c91f73da。version-2.json 和 cold-revision.json 保留 K1、K2 k_f2730ae316f56015e25da122、研究 V2 及独立复核单 B7。只在 L7 且 20°C 时减 3 克。两条旧授权均撤回，实用请求拒绝。修订后的旧课程来源绑定仍指 A4，B7 另见研究和采用证据，不将课程回源记为直达 B7。
+- r3-lm-pairs/artifacts/paired/v2-first-reply.json 的驱动退出 0，原题复测实际 503 WORKER_TIMEOUT，约 120 秒，未发布答案、未重发。r3-lm-transfer/artifacts/independent/comparison.json 退出 0，独立迁移题 64 克、依据 B7，两条条件不符均拒答。八次只有七次收到回答，V2 三题符合，原题未证实，gain_supported=false。不据此推断模型提升、权重改变或真人掌握。
+- r3-lm-study/artifacts/practice/{post-study,independent-cold}.json 退出 0，脚本作答与自评，旧答 41 克与修订答 64 克两次记录冷读保留，仅静态课。r3-lm-fences/artifacts/{withdrawn,restored} 退出 0，篡改备份摘要 409。撤回前备份恢复到合成隔离副本，工作区不变，恢复代次已变。撤权前后边界按撤回后的热、冷启与恢复后的热、冷启分别取证。20 次历史或新消费请求、4 次材料读取均拒绝，未进模型。历史授权记录留存不表示恢复后有效。
+- r3-exchange/artifacts/{export,import} 退出 0。分别以 V1/V2 的一个、两个原件包进入另一空 AAOS 合成库，独立冷读及再导出核对原字节与历史引用。单字节篡改 400、六表零写。未移入可用锚点、课程、授权。查 import/independent-receipt.json、export/markdown-boundary.json。未签第三方往返。
+
+P19-107　学习撤权和可用性分开。r3-ui-rights 退出 1，热态 deny、recheck 的 03-denied-proof、04-rechecked-proof 保留，历史事件仍在，HTTP 和 pipe 内容均已隐去。脚本把子页 12 当成一级 06，r3-rights-cold 退出 1 又误等原题标题。r3-rights-redacted 退出 0，冷启隐去，发现焦点落到 BODY。CanonicalLearningSpace 保留重试按钮并抑制重复读取。r3-keyboard-primary 类型通过、44 项通过 1 项夹具缺事件，r3-keyboard-recheck 修正夹具后单项 0。另有 material_cloud.py 仅以确认的计划写回端点身份，r3-cloud-identity 1、r3-cloud-stable 0、r3-cloud-regression 0，7 项绑定及 59 项无外发检查，不作真实云推理。
+
+- L/r3-focus-dist.json 退出 0，未记录可选输入表，r3-final-focus 启动前退出 1。r3-focus-match 0，用相同 Vite 配置内存重建对比全部 45 文件和 330 份输入，见 artifacts/verified.json。前端树 a6157bcef5bd、Core 26400f68、pipe 38769f96。r3-ui-keyboard 退出 0，1280 deny、640 recheck 冷启焦点保留，各一次读取。r3-actual-ui 退出 0，但 normal/queue-labels.json 证实同名旧课、新课肉眼无法区分，脚本靠键选择。此处及 P19-104 仅签指定功能，不签视觉，不更改冻结 R2 的三个未过结果。
+
+P19-108　Owner 将 16:03 两图列为视觉失败样本。L/failure-1603-codex-clipboard-99321e31-17b2-47eb-9367-4bd5f610036d.png（5b373489125f）、L/failure-1603-codex-clipboard-c4f32c2c-f03f-4e81-a31f-adde794710d6.png（ac9d0c227c46），后补 L/failure-language-codex-clipboard-1ed4a3c2-e07c-4e8e-80e9-8ec962f0203f.png（e12a9754e937）。旧图原件均已核对摘要。只修学习库与练习子页相关显示、流程和必要验证。一次本地容量复核前测 L/space-ui-steps.json 退出 1，计量不完整，runs 可读 36,850,846,876 字节，整体可读 44,779,352,138 字节，距原 2 GiB 线 6,625,739 字节。Owner 仅允许这一次新增验收文件不超过 268,435,456 字节。旧基线、门槛、证据均保留，不授权打包。
+
+- 复查 Dot 交接 A/B/C 对 r19c-link/artifacts/manifest.json 的 17、41、68 份登记内容，126 份摘要相符。单发《AAOS-对标证据台账-22时13分》与 C 包原件 SHA-256 90fda6de4a1ce79c923cebd1dddfc46f7b4ec138eda9b2235ea012cdee697540 一致。A 包 05-history《半月原对话与素材落实索引》第 12、17 行早已收录旧学习路径超长，逐项审计第 36、41–42 行要求首屏下一步、题面与输入前置。B 包练习、反馈两份母图与 C 包样例实操分开。Viking 回查已有旧答卷残留与草稿回读反例。导航可达、组件键盘通过不能抵这次三类视觉失败。
+- 修前同一生产树 a6157bcef5bd 的 r3-learn-before/artifacts，first、deny、return 各用同一只读种子分开克隆至 1280×800 和 640×800，暗／白主题。首次指学习队列为空，非首次安装。09-practice-dark 的内容高分别 2566 和 3477 像素，答题区首屏不可见，白主题四个标签都有底边。失效仍计入到期，诊断重复，单选项被通用输入框样式撑大。原驱动退出 1，保存后误在 outcome 顶层找 knowledge_version。r3-learn-saved-before 退出 0，只读副本和 WAL 核对 review_evidence.knowledge_version，另以相同种子补两档保存后截图。每份副本仅增一条，原数据未改。
+
+<a id="learning-main-review-1220"></a>
+
+### 2026-12-20 · 学习库、复述练习和两个主窗口
+
+P19-109　**范围与原件**。接 P19-108，保留 d743726d 的现有工作树和全部旧回执。L 仍指 `r2-resume/artifacts`，下文的运行目录均相对 `.project-local/runs/be268a2d33/`，进程退出码看各自 `artifacts/execution.json`，场景在同层的子目录中。Owner 后续明确冻结窄窗，主尺寸以默认非最大化内容区及 1920×1080 满屏视口为准。冻结后没有再跑 640，也没有为它新增布局。前期窄窗图和失败现场仅保全。视觉由 Owner 签收。
+
+- 16:03 两图仍为失败样本。另存 L/failure-language-codex-clipboard-1ed4a3c2-e07c-4e8e-80e9-8ec962f0203f.png（e12a9754e937），实物是深色中英文混排局部图。未独立确认另一张标注时间的白色原图，以下白色对照均为本机实拍。对照《AAOS-学习库与练习-发给本地Codex-定向实施提示词》11332 字节，SHA-256 `ba71f42fb26c6198d84c3ae4f929c46903e84dd37c5b45c1360a64b01466f2d1`。
+- 沿用原 React 路由 06、07、11、12 与同一应用壳。四个标签共用一排，当前项黑白反差填充，悬停与键盘轮廓分开，方向键先移焦，确认后才换内容。打开课程、课件或题目替换当前内容。空库导入、已有资料无续点查看资料、可恢复时继续、无效时重新核对。无效项目保留历史但不计入可做复习。旧课只按固定版读。新增页面名用「复述练习」。题前只给题目、作答框和查看答案，回原课跟随标题，核对后才出现正误、自评、保存、历史及回执，诊断仅留一处折叠入口。正常保存路径未加审批。
+- 主要改动在 `frontend/src/` 的 spaces 下 LearningLibraryTabs、CanonicalLearningJourneySpace、CanonicalLearningSpace、CanonicalTeachingSpace、LearningPracticeList、useLearningQueue、useLearningStart、LearningInteractiveCourseSample、SpaceView 及相应样式，components 下 ImportedCoursePanel、KnowledgeCoursePanel、OpenMaicLocalGeneration、OpenMaicScenePanel、FirstUseGuide，另涉及 app/App、workspace/DockWorkspace、design-system/fusion-workspace.css 和 presentation 下 uiPages、coreWorkingState、importedCourseStorage 及对应测试。保留原有未提交工作。仅确认过的单一草稿免二次离开警告，其他草稿和待确认请求仍受原约束。保留已打开视图切回后的重新核权。
+- 历史补样 `r3-learning-seeds` 退出 1，旧课程样本不支持保存位置。`r3-lesson-seeds` 退出 0，使用隔离的「实测记录与证据」课件和第 2 节「核对依据」。`r3-learn-more-before` 退出 0，补空库、续点、历史课、回原课和返回。沿用 P19-108 的修前驱动失败及独立补拍记录。满屏修前 `r3-learn-desktop-prior` 退出 0，重新读取已验树 a6157bcef5bd 的 45 个文件，保留 40 幅图（含两组滚动后画面）。每组检查同一封存样本、数据库、WAL、Core 与管道身份，分开克隆，未复用用户真实库。
+
+P19-110　**先前排错与复用范围**。以下积累不相加，早期通过项不移记为后续候选同版结果。
+
+- `r3-learning-layout-unit` 退出 1（229/249），`r3-learning-split-unit` 退出 2（类型检查及设计调整后旧路径断言，259/275）。修正早期引用及实际入口后，`r3-learn-path-unit` 142/142、`r3-learn-ui-unit` 436/436、`r3-learning-route-unit` 95/95，分别退出 0。早期构建见 L/r3-learn-view1.json、L/r3-learn-view2.json、L/r3-learn-view3.json，各 0。`r3-learn-prototype-check` 退出 1，驱动选择器重名。第二版 `r3-learn-screens2` 退出 0 但目检退回，单选框被通用样式改为圆角方框，返回分隔线也带圆角。`r3-learning-walk2` 退出 1，离开保护未区分已确认的同一份草稿。
+- `r3-learn-guard-unit` 退出 1（146/152），修复保留视图的身份和草稿保护后 `r3-learn-return-unit` 64/64。`r3-learn-live-focus-red`、`r3-learn-access-unit` 各退出 1，暴露重新激活时的核权及旧断言，修后 `r3-learn-focus-return-unit` 130/130。第三版 `r3-learn-screens3` 退出 0，`r3-learning-walk3` 退出 1。页面隐藏前曾把焦点交给旧课程标题，切走后落回 BODY，目录首帧也有问题。见 `r3-learn-focus-tabs` 和 `r3-learn-focus-trace`。另有 `r3-learn-focus-denied` 退出 1，撤权后概览仍显示继续作答，随后修正。
+- 第四版 `r3-learn-retained-unit` 类型 0、165/165，`r3-learn-vite-match` 与同输入的正式构建比对 46/46 文件、333 份输入，退出 0。`r3-learn-view4` 前端树 737c0503bb77，`r3-learn-screens4` 12 例、72 幅，`r3-learning-walk4` 15 例，均退出 0。此批在冻结前完成。默认宽度证据包括 keys-1280 的键盘、草稿与交互实验，lesson-1280 的课堂，reader-1280 的固定位置，archive-1280 和 recheck-1280 的撤权后内容遮蔽与独立读回，stale-1280 的错误版本拒绝。撤权需看响应内容和实际渲染，不能仅看 200。该批为合成样本、真实本机 Rust Core 与管道，离线交互示例不签在线整课生成。
+
+P19-111　**主窗口实测与版面纠偏**。L/learning-monitor.json 记录主屏 2560×1440、Windows 11 26100、120 DPI（125%）、可用物理区域 2560×1380，折合工作区 2048×1104。根据 `src-tauri/src/main.rs` 的 startup_window_size 和 inner_size，默认逻辑内容区 1280×800，对应 1600×1000 物理像素。外框仅有 Win32 通用样式估算，没有把它当作实装测量。1920×1080 是满屏内容视口目标。下列原图均来自本机无界面 Edge 159.0.4402.72、应用 100% 缩放、减少动态、生产 Vite 5.4.21、Core `26400f68d02805095f717a375ee6f30d5e719951f99374cc0755aeeeff74e9bb`、pipe `38769f964783699adc4eb704c08c857b72ef65eba595374c28110d98d69f7af6`，真实 HTTP、本地桥与合成克隆，Tauri 生命周期模拟。界面第 4 至 6 版是本地前端迭代编号，不是安装器版本。
+
+- `r3-learn-desktop` 退出 0，第四版 1920 两主题和默认窗口 125% 抽样。目检不接受。满屏正文宽 1592，标题和开始复习相隔约 1226，回原课挤到页最右。课时目录按钮上下紧贴，当前节弱。只改 `spaces/learning-library-tabs.css`、`spaces/stitch-learning.css`，正文与标签同宽居中，限制到 64rem。主动作靠近标题，目录增加间隔、边界和当前节底色，未添加第二套导航或编辑器。
+- 第五版 `r3-learn-view5` 退出 0，源码摘要 `a78f2be5581cad2c1b1216c17da23aed03c54c5820315f294b989d7cec44b152`，333 份输入表 `125a3eb61db4c397add48d41e8a32eff01cba6c5f90cf50f869fa55ea8c2144f`，46 文件前端树 `08095dbd43add6143a634f101fc1c072a2154632e80b4cabd1abc4ea330d85d6`。按 production-output.json 比对 10 个相同静态图片，物理复用原字节。画面 00–17 覆盖空库、无续点、空练习、失效、回访、课程目录、互动实验、历史答卷、选题、作答前、查看依据、自评、保存后、课程位置、原第 2 节、历史课、固定版回源和返回草稿。
+- `r3-learn-main5` 批退出 **1**。return-1920、lesson-1280 各有 verified.json 与正常退出。detail-1920 先回原课，再点击全局主题，焦点离开原课后按 Esc 没有关闭。真实处理范围为 CanonicalTeachingSpace 内的 practice-original 区域，不能称全局 Esc 通过。`r3-learn-main5b` 退出 **0**，其余十例，包括两个尺寸的 detail。点原课内「查看绑定版本」确认新旧身份后按 Esc，回「回原课」并保留完整草稿，见 esc-restore.json。两档 return 的 review-check.json 分别 2→3，只有一次 learning_review，HTTP 201，复习版本与题目一致。另有 18-hover、19-focus 及 tab-styles.json，移动焦点不提前切页。
+- 目检这版两个尺寸的黑白 72 幅图及重点原图。选中标签用反色整块，诊断默认收起，失效只留一次「重新核对」，作答前未出现自评和历史，正误文字完整。内容列宽 952／1088，开始复习距提示 24，回原课距标题 14，正误圆点 17×17。1280 的作答前内容高由 2566 降至约 573，1920 由约 2608 降至约 583。两个尺寸中「查看答案」底边距活动坞 196／466，「保存复习结果」相距 201／476，单位均为 CSS 像素。已核首屏点击命中和无横溢。此为助手目检，Owner 未签。
+- `r3-learn-main-scale5` 退出 0，以 DPR 1.25 抽查默认逻辑视口。live-1280 切走后真实撤权再切回，作答及旧内容不可用，无提交。refuse-1280 自评后撤权，实际提交 403，两例独立读库均仍有原两条。lost-1280 模拟 Core 写入后回信丢失，读回没有重发。missing-1280 注入固定位置第三次读取 404，未切到其他节。后两例虽守住数据边界，核对后焦点落在 BODY，因此继续修复。`r3-learn-main-focus5` 退出 0，fixed-location-1280/trace.json 证实首次打开后焦点有效，核对按钮卸载后焦点丢失。
+
+P19-112　**当前前端对焦点问题的定向复验**。第六版仅变动两份生产输入。CanonicalLearningSpace 在未知结果及再次读回后把原操作的焦点交回重新核对。ImportedCoursePanel 在主动核对恢复后聚焦相同凭据指向的实际课时标题。仅在原操作拥有焦点且当前没有其它目标时执行，未更改请求、读写顺序、权限或布局。测试在 LearningPracticeJourney.test.tsx 和 OpenMaicCourseV2Panel.test.tsx，含晚回不抢焦。
+
+- `r3-learn-focus-unit6` 类型退出 0，4 组 74/74，模拟 Core。`r3-learn-main6` 生产构建和实测退出 0，源码指纹 `f356238b0d3ad4c5993b8b0cebd2c41e0f9caf1a728da6ced0f5979d0569f247`，333 份输入表 `9004a2b04b3b723701e731794c3d67c0e02dad062f8e41b00f2ed63f1d77e385`，前端树 `38cb85e58260d1d78876fcebf458b72c66626c4df4e01f504615a02e2c5f78f3`。Vite 生产构建后按字节核对复用 35 个文件，另 11 个使用本次构建内存原件，浏览器关闭后保存 changed-assets.zip，见同层 production-output.json 和 verified-assets.json。该 ZIP 仅是差异资源，未打 Windows 包。
+- 同一会话在每个步骤切换 1280×800 和 1920×1080，深色 14 幅。missing/01-no-fallback-* 明确失效，不取第一节，02-same-pin-* 焦点回 H5「核对依据」。lost/00-return-* → 00-start-* → 01-rated-* → 02-no-ack-* → 03-readback-no-replay-*，真实 Core 201 后向前端注入一次回信中断，直接按回车只读，核对前后均聚焦「重新核对」，不伪报成功，原 2 条加 1 条。见 dropped.json、proof.json、receipt.json。两份工作区 Core 和 pipe 均正常退出 0。未把上一版的黑白全套及 125% 记录改签到本版。
+- **可直接打开 L/learning-main-review.html**，选「版面对照」或「键盘复验」。纯本地看图，附原始 PNG、可见文本、无障碍树和回执。检查 `r3-learn-review-main/artifacts/checks.json` 退出 0，144 组切换、216 幅不同版面原图、14 幅最新复验、746 项本地链接，图片尺寸和摘要相符，无外部请求。对照页 SHA-256 `46f52b541b95ead466c497e4bd3e74349c00659e30469836edd4425657d1a37c`。`r3-learn-main-final-read/artifacts/verified.json` 独立复核退出 0，重新核对 333 输入与 46 制品、两档按钮命中和离底间距、正常保存和拒绝及未知结果的事件数量。有 WAL 的三份关闭样本按原摘要复制主文件和 WAL 后用 SQLite 只读查询，未改证据原件。
+- **边界**。上述真实前端联调不替代 Windows WebView2、安装验收、在线模型整课生成或实际使用者的视觉签收。P19-101 冻结 R19c-R2 的 9 项通过、deny／recheck／layout 未过及单列 SRT 均未改判。未运行远端 CI，未推送、合并、发布、安装或覆盖 Green，未接触真实资料。其余旧任务仍按原决定和替代关系保留。
+
+P19-113　**本机验收文件增长复核**。这是项目磁盘复核，和模型账户用量、费用无关。原基线 `r19r-ledger/artifacts/checkpoint-retry.json` 及 2 GiB 线不变。Owner 本次 256 MiB 加后续仅限主窗口的一次 32 MiB，合计最多 301,989,888 字节，包含新临时浏览器占用。L/space-ui-steps.json 读到相对原基线增量 2,140,857,909 字节，L/space-learning-desk-v4.json 为 2,396,968,490 字节，当时净增 244.25 MiB。L/space-main-focus6-pre.json 为 2,432,980,569，主窗口第六版单次运行内抽样最高 8,607,097 字节。完成截图、浏览器退出和独立读回后，L/space-learning-main-close6.json 为 2,440,176,514 字节，相对本轮起点新增 299,318,605 字节（285.45 MiB）。这些是可读文件的实测点，包含隐私排除，不能声称全盘精确峰值。容量检查均为退出 2、REVIEW_REQUIRED、PARTIAL，没有新增规范外路径。保留旧登记、全部图和失败证据，不自动续用此授权。
+
+- 记录和门禁回执落盘后的收尾读数见 L/space-learning-main-final6.json 及同名 .exit（2）。相对旧基线为 2,440,219,096 字节，扣除本轮起点为 299,361,187 字节，约 285.49 MiB。L/learning-main-docs6.log 与 .exit 对应文档权威检查 0，外部及私人输入依旧按未验证处理。L/learning-main-worktree6.log 记录 git diff --check、git diff --stat、git status --short 均为 0。现有分支 79 个已跟踪改动路径、4 个未跟踪路径，含先前任务，未暂存或提交。文档回填不属于前端生产输入。收尾核查见 L/learning-main-check6.log。
+
+<a id="learning-native-1220"></a>
+
+### 2026-12-20　学习库第六版 Windows 本机验收与前端归档
+
+P19-114　**权限及冻结**。本节路径均在本机 `.project-local/runs/be268a2d33/` 下，`N/` 表示其中 `l6-native/artifacts/`，`W/` 表示 `l6-windows/artifacts/`，`O/` 表示 `W/sandbox-output/`。本机记录不随 Git 上传。Owner 单独确认第六版正式链路所需的本机复核登记、落盘、清单暂存恢复、独立装配与全新离线 Windows 沙盒实装验收。见活动指针 `owner_resume_r19c_20261220.learning_native_20261220` 和 N/authorization.json。没有沿用 P19-113 额度或 R2 的一次性许可。
+
+- N/freeze.json、N/freeze.exit（0）核对分支 `codex/aaos-orbit-v31-win-local`、HEAD `d743726d96ff2df3a66c7c18d8493881ba150e86`、79 个已跟踪改动和 4 个未跟踪路径，暂存区无改动。入场工作树摘要 `1845dad1…` 比第六版多本记录 P19-109～113 共 36 行。仅在内存扣除该段，原补丁指纹还原为 `f356238b0d3ad4c5993b8b0cebd2c41e0f9caf1a728da6ced0f5979d0569f247`。核 15,235 个文件，非 docs 的产品内容摘要 `8ad46ad7a7942377c6cee97482ba8f53e1fd58c99d332f8ed418fbe0c390d669`。后续构建前的工作树变化仅为本轮授权和容量登记，未重做前端。
+- `r3-learn-main6/artifacts/frontend-inputs.json` 333 项输入表 SHA-256 `9004a2b04b3b723701e731794c3d67c0e02dad062f8e41b00f2ed63f1d77e385`。原 46 项生产树共 41,819,026 字节，摘要 `38cb85e58260d1d78876fcebf458b72c66626c4df4e01f504615a02e2c5f78f3`。分开记录 P19-101 旧 R2、P19-109～113 前端联调和下述新安装候选。原 R2 的九项通过、三项未过及单列 SRT 均未改判。
+
+P19-115　**本机清理和前端迁移**。两次清理均先查 Git、精确解析路径、占用、共享、链接及回执，实际删除使用同一 PowerShell 会话逐目录 `Remove-Item -LiteralPath`。两次各自的 HEAD、索引和工作树内容前后一致。新构建只为已获授权的 Windows 实装，后续构建重新产生的缓存单独计量。
+
+- N/cleanup-summary.json 和 N/cleanup-directories.csv 列出第一批全部路径、字节和跳过项。六项原合计 2,851,608,298 字节，删除 `.project-local/build/cargo/release/` 下的 `.fingerprint` 172,186、`build` 83,461,772，及 `.project-local/build/tauri/release/` 下的 `.fingerprint` 5,011,687、`build` 372,779,489、`deps` 1,268,798,617 字节。`cargo/release/deps` 整项 1,121,384,547 字节跳过，P19-102/103 的 `r2-lessons-green` 与 `r3-contracts` 执行记录仍引用 7 个测试可执行文件。另清理已结束的 122 份旧隔离浏览器配置内 732 个纯缓存目录，共 1,244,573,338 字节。保留配置本身、日志、截图、数据库、运行时与整包。
+- 第一批逻辑删除 2,974,797,089 字节。仓库逻辑字节 45,078,743,530 → 42,103,946,441，未跟随一处测试联接点。`.project-local` 43,137,628,576 → 40,162,831,487，其中 build 4,383,330,296 → 2,653,106,545、runs 37,150,140,655 → 35,905,567,317。D 盘即时可用字节 225,372,901,376 → 228,243,374,080。N/cleanup-top10.csv 和 .json 列出十个历史大目录、保留理由、清单及大件指纹。初次普通路径检查因长路径退出 1，N/top10-wide.exit 为 0。四份局部归档不能替代整目录，未删这批历史目录。
+- Owner 随后要求仅保留最新前端和验证记录，并迁移归档。原因是此前为节省空间，V6 以 `common` 绝对路径从 `r3-learn-view5` 借 25 项、从 `77940289f998` 借 10 项，另 11 项留在 ZIP。原始回执和 ZIP 不改写，旧路径仅描述当时现场。已按 SHA-256 去重迁移到仓库内 `.project-local/archives/frontend-ui/`。封存 v1 含 62 个物理目录的登记、2,669 个文件项、3 套补全映射、50 棵不同内容树、520 个对象，合计 268,653,789 字节。N/migration/verified-copy.json、removed.json 和 after-removal.json 记录逐文件复原、移除及独立读回。
+- 删除已验档的 60 个旧 `artifacts/frontend-dist` 共 2,428,510,412 字节，D 盘即时可用字节 223,846,146,048 → 226,280,259,584。保留 Host 本轮使用的 `abd778ab7fcb/artifacts/frontend-dist` 一份完整实体树及 `r3-learn-main6` 547 字节的原始入口证据。147 项核对记录前后摘要一致。N/archive-replay.exit 为 0，旧目录缺席时独立读取 35 个复用项和完整 46 项，逐字节比对 Host 前端，并拒绝越界路径和未知 ID。
+- 后续本机前端入档从上述归档根目录的 GUIDE.md 和 `ingest_frontend.py current` 进入，历史查 `verify_frontend.py`。新登记要求真实运行的独立生产树和输入表，按摘要验证，登记与切换分离，禁止运行间借用文件。N/archive-reader.exit 为 0。本轮使用本机工具，未修改正式构建器、启用自动清扫或切换到未来版本。
+
+P19-116　**第六版构建和包装**。N/ 下各步保留原始 .log 与 .exit。每阶段先读前次容量登记、逐条保留运行记录、人工复核后单独登记一次。runtime、assemble、package 的 `*-retention.json` 分别覆盖 778、779、783 个运行，`checkpoint-*.json` 摘要依次以 `461c65f4`、`c70e13ad`、`f3ed3f3a` 开头。包装登记使用迁移后更低的实测值，旧登记均保留。容量报告排除 3 处隐私子树及 1 处其他检出，退出 1、PARTIAL，无读取错误，历史 runs 超预算仍在。三阶段 `portable-storage-receipt.json` 的复制前、预计和复制后均无新增增长触发，2 GiB 门槛未变。
+
+- 离线依赖预编首次误把构建依赖当常规依赖，N/deps-offline.exit 为 101，改选现有常规依赖后 N/deps-normal.exit 为 0。`l6-core` 新 Core、`l6-runtime` 独立运行时退出 0，13,731 个文件共 1,126,402,831 字节。原 WebView2 的 43,533 字节清单已原位还原并核验，见 N/pack/inventory-restored.json。旧联调 Core `26400f68…` 另存 N/prior-api-26400f68.exe。
+- `l6-host/artifacts/host-rc.json`、N/pack/host.exit 为 0。Host 构建补丁指纹 `5563ef6b…`。原 Host 过程没有输出 333 项模块表，N/pack-host.exit 因读取该文件退出 1。另以相同补丁开启记录开关生成 `e5dc9a6e3507`，333 输入和 46 项输出与冻结版一致，后者与 Host 所用前端逐字节相同。N/host-independent-inputs.exit 与 N/host-verify-actual.exit 为 0，N/pack/bound.json 和 embedded-assets.json 另核 19 个嵌入脚本及样式。没有把补生成清单归为 Host 原始输出。
+- `l6-assemble/artifacts/星环便携候选` 共 13,734 个成员，逻辑载荷 1,174,416,143 字节。N/pack/portable-verified.json 已核完整候选。仅此一套候选，一次本机 NSIS 包装，安装器位于 `s/artifacts/package/target/release/bundle/nsis/ArcheAxis Knowledge_0.6.14_x64-setup.exe`。N/pack-assemble、pack-pack-plan、pack-package、pack-verify 对应退出码均为 0。包装前预计 2,020,452,736 字节，包装后相对登记实测增量 1,563,834,314 字节。N/pack/package-verified.json 记录 `LOCAL_PACKAGING_PASS`、未发布。安装器 370,476,395 字节，SHA-256 `83e4f90b5188b4914933d858fa4d21e76751bfeb1c84b121dbab9d42cfc98aed`，Host `aded03dcb3dec4ed97a8e6ec2122e8ca1c3f93b5c5a425f34597e5593085ec48`，Core `9bf821e2f87fc600c838b83659399439e44f395864505756d95671c571b96d74`。
+
+
+P19-117　**安装 PASS，初轮自动验收 FAIL**。同一安装器在全新、无默认网络路由的 Windows Sandbox 交互会话内运行。来宾为 Windows NT 10.0.26100，PowerShell 7.7.0，安装前无客户端和工作区。仅复制隔离的合成 SQLite 和 CAS 到来宾，未运行真实用户资料或生产安装。O/shared-probe.json 核实 15,321 个映射输入和只读边界。O/walk-install-l6.json 的安装与成员校验各 0，O/installed-members-l6.json 和 W/l6-audit.json 核实 13,733 个安装成员，另有安装过程生成的卸载程序。
+
+- 运行的是安装路径下的 Host、子进程 Core 和固定 WebView2 156.0.4314.42，后者 SHA-256 `337a496fffec9940ef7142e67162f80e40c878cb8fc2af66e5bd9aa75ffcdbae`。每次启动在 O/对应目录的 launch-*.json、receipt.json 或 observer.json 内记录 PID、镜像、工作区与恢复代次、就绪及退出。初轮与布局补测 18 次，针对样式和焦点另查 4 次。22 次 Host/Core 均正常退出，未强停。N/guest-finish.exit 为 0，W/terminal.json 确认仅本次沙盒已关闭。连接窗复位前已被最小化，保护检查拒绝改动，见 W/remote-window-intervening.json。系统显示设置未改。
+- O/terminal-all-deny-l6.json、N/guest-native.exit、N/final-audit.exit 和 N/observed-final.exit 均为 **1**。六项原始 `O/exit-<项>-l6.json` 和 `O/<项>-l6/receipt.json` 原样保留。五项完成业务断言后停在加载资源的文本摘要对比。layout 首次用未限定范围的 tabpanel 选择器，实有两层面板，中断于互动课件。保留 O/layout-l6/stopped.png 和首次中断所处尺寸。先前 R2 的隐藏导航断言和此处失败成因分开。
+- **加载前端另核**。前端树和 333 个输入见 P19-114。所有 44 次启动或退出观测的实际 HTML 均为 541 字节，摘要 `d12bb1a92260835b32ce8254a64a02cadfe4bb22f365d60db572bd022b437e4e`，与 Tauri 注入后的内嵌文件一致。逐项核实际出现的资源，不声称 46 项均在每屏加载。主 CSS 原件 496,782 字节，按 Windows-1252 映射后再编码为 UTF-8，精确复现 44 次文本读值 497,231 字节和 `8725afaa…`。O/layout-focus1/main-on-reload.json 通过 CDP 在本机应用重载时读到原始响应，HTTP 200，未修改响应，字节摘要 `a4b9c8bf362a85e1fb0175265bdc2242c33f63277a90332caeaad4cc5bc8a722`，与 Host 一致。该次重载不能还原先前每次首载的网络字节。
+- 课件仅一次得到样式表序列化文本 3,801 字节 `f3c248b9…`，等于按规则序列化再补换行。O/layout-css1/network-capture.json 在预览前单独捕获首次打开课件的响应。样式 3,375 字节 `59861ce8…`、脚本 7,413 字节 `4909f245…`，均为 200 并与冻结输入对应的产物一致。N/identity-check/observed-final.json 还列出布局截图核验的 KeyError。28 张截图的 layout 字段由采集器在总回执追加，逐图 JSON 保存路由、视口、焦点、宽度和文本。按实际结构核双方共同字段，另核总回执几何、图片尺寸与原文件 SHA。保留所有原失败，不重算原始自动门结果。
+
+P19-118　**旧答案与撤权，实装业务分项 PASS**。同一安装、不同合成样本副本。逐项查 O/deny-l6、recheck-l6、course-l6。N/final-red.exit 为 1，直接读回脚本仍把原脚本退出和资源比对列为失败。N/red-check/installed-original-readback.json 的 independent_business 和 N/installed-readback.json 为独立内容核验。
+
+| 项目 | 实际操作与核对 | 直接证据 |
+| --- | --- | --- |
+| deny | 先打开旧答案，退役绑定知识，点「重新读取保存的课程」，回查并冷启。界面不再显示旧答案，返回按钮可见且有焦点。 | O/deny-l6 的 01-previous-answer、02-fenced、03-rechecked、04-cold 同名 PNG、JSON 与 receipt.json |
+| recheck | 按同一前提改点「重新核对当前性」，再核热态、手动复核和冷启。没有旧答、受限评分或原文重新出现，未退回新版。 | O/recheck-l6 同名原图、读回和权限回执 |
+| course | 新版 11 kPa 存在时查原 10 kPa 课及 12 kPa 原答，Esc 返回，冷启再开历史答卷、课时目录、原始定位和原课。原事件 1，来源修订 `3312e74e…`，锚点 `anc_d84cd93ae5ff6e0da05add91`，按原课时归焦「定位课时原文」。 | O/course-l6 的 03-cold-answer、04-old、04b-directory、04c-pin、05-anchor、06-return-focus、07-return 及 course_pin |
+
+两项撤权各 3 个阶段，每次核 4 份实际正文，共 24 份。learning_history、learning_state、assessment_get 返回 200 时均未带出受限内容，course_lesson_snapshot_read 返回 403。原历史事件保留，仍可读次数、连续答对数、下次复习时间等进度元数据。采样时的 DOM、可见内容及输入控件均未命中旧内容。仅签所采状态和接口正文，未作逐帧、全缓存取证。该撤权为知识退役下的旧课边界，AI 资产撤权的旧结果仍单列。
+
+P19-119　**主窗口操作、旧课时及回执丢失**。N/views-confirm.exit、N/activities-confirm.exit 均 0，仅签各项独立核查。N/view-check/layout-verified.json、activities-verified.json 和 activities.json 给出每个操作、像素、版本、读回及断言。本轮没有再跑窄窗。
+
+- 125% 缩放，沙盒初次可用桌面较小，启动为 1280×738，见 O/layout-l6。只扩大本次连接窗口后，O/layout-fix1 启动实测 1280×800。1280×800、1920×1080 均按内容区测量，分别输出 1600×1000、2400×1350 原图。真实 Windows 最大化另为 1920×1059，截图 2400×1324，Win32 client 高 1323，两个实测值相差 1 物理像素。两种主题均落在可用工作区。查看 O/layout-fix1 的 03-continue、07-before、11-rated、12-saved 各尺寸与主题，以及 08-maximized-dark、08-maximized-white。
+- O/layout-fix2 为 1280 深色、fix3 为 1280 浅色、fix4 为 1920 深色、fix1 为 1920 浅色。每组独立执行「开始复习 → 输入 → 回原课 → Esc → 查看答案 → 正确 → 选择难度 → 保存」，共 32 个操作位置，四份原脚本均因样式摘要退出 1。41 张布局原图、24 份像素检查、四标签和键盘移动分别读回。首屏题目、输入框与一个主动作可见，揭示后出现核对、自评和历史。四组各仅一次提交，SQLite 学习事件从 2 到 3，冷启保留结果。展开绑定版本后有一处次按钮贴边，单列 P19-120。
+- O/lesson-l6 的 first-resume、first-second-lesson、cold-resume、cold-second-lesson 证明按已存 V1 课件定位和恢复第 2/2 课时「核对依据」，3 组原件、课程与进度读回一致。没有把原生静态课、导入课件、OpenMAIC 整课生成互相代签。该项重启后导航前首个焦点未单独采集。
+- O/lost-l6 的 02-ready、03-unknown、04-read-only 证明正式请求提交后故意截去一次应用层 201 回信，仅这一处注入故障。结果未知时点「重新核对」，仅调用 learning_state 和 learning_history，焦点回核对按钮。只发 1 次 learning_review，独立 SQLite 从 2 到 3，事件 3 和原版本一致，未重发。未模拟任意网络中断。初次活动核验脚本因元组与 JSON 列表差异退出 1，独立按同一数值重新核验 9 张图片，原回执不变。
+
+P19-120　**安装版间距 FAIL，局部修复及临时预览 PASS，修后安装 NOT_RUN，视觉待 Owner**。练习 → 回原课 → 查看绑定版本。实装版「重新核对当前性」「重新读取保存的课程」「查看诊断」相邻边框间隔约 0。仅在已装 WebView2 中临时附加一张样式表，四组各拍原图和预览后原位撤下。O/layout-css1 的 base-*.png、preview-*.png 与 captured.json 可逐对核查。桌面宽度条件内，两处水平间距均为 10 CSS 像素，顶部外距 8 像素，说明和正文位置不变，三个按钮均可命中、同行、无溢出，撤下后原值恢复。N/spacing-source.exit 为 0，PostCSS 验证范围和语法。
+
+- 覆盖跨区域焦点的补测保留错误过程。N/css-contrast.exit 为 1，四组样式已撤下，切换主题后焦点在顶栏，直接按 Esc 不能触发原课面板的局部返回。N/panel-focus.exit 为 1，已先核实主样式原始响应，随后误等首次入库的 06，但实际已恢复到 11。N/panel-return.exit 为 1，重新切页触发「草稿尚未保存」保护。未选择放弃。N/draft-entry.exit 为 0，从原有第 11 页的「继续作答」行进入，冷启读回原草稿，同一绑定版本。置焦顶栏按 Esc 保留原课，重新聚焦「查看绑定版本」后按 Esc 返回原入口，草稿一致，前后学习事件均为两条。O/layout-focus3/captured.json、continued-draft.png、outside-escape.png、inside-restored.png 和 return-to-draft.png 可复核。未添加全局 Esc 捕获。
+- 正式实机取证及原始复核结束后，仅在 `frontend/src/spaces/stitch-learning.css` 末尾增加上述规则，限定 learning-library 容器最小宽度 720 和原课的知识引用详情。原 31,452 字节 `7b067e8e…` 未改，备份 N/stitch-learning.before-spacing.css。追加内容与临时预览 `ce087fc0…` 一致，另有一个分隔换行。新文件 `bff7d9fa6418e03454f7e6666fa045c58fdb279a3753ca5e5a8f971e0aba7175`。保留四标签和作答逻辑，未改其他屏幕、路由、存储与 API。新产品文件集合摘要 `f4561b5580bb7ac1dff1628dbf6c23d2ba16b1dee5e7c0bc5144d6c66d5af261`。未再生成生产树或 Windows 包，不把临时预览归入 83e4f90b 安装器，也不沿用其旧指纹。
+
+<a id="learning-stop-1220"></a>
+
+P19-121　**本轮交接与暂停**。Owner 要求本轮完成后停止，归档并将项目改动上传到云端仓库。活动指针选择 `owner_pause_learning_20261220`。本次上传限当前 AAOS 工作分支，不触发远端 CI，不发 PR、合并、打标签或发布。未动用户库、在用客户端、Green 或其他项目。本机原始交接与个人资料、运行时、安装包及测试数据均保持本地。当前总体为 PARTIAL，监控保持暂停。后续需 Owner 明确恢复。
+
+- **看图与核原件**。N/native-review.html 含 99 张图和分项原始记录，N/native-review-links.json 固定摘要。N/installed-readback.json 的 SHA-256 `3caa99c868e8c276e18267e77ab6cebee9d9e783760e46584d6c77ed9204b3e4`，N/installed-readback-final.exit 为 0，含实际启动、载入、退出、业务与失败项的交叉核对。早两次独立复核因最大化取整、历史报告追加字段及等价时区表示退出 1。分开核对物理尺寸、共同字段与同一 UTC 时刻后通过。均为读回，没有重复跑产品。
+- **本机归档**。N/learning-native-handoff.zip 共 14,396,319 字节，SHA-256 `9e30a58eac6b220d26c9db121e3ffee158511d23f9d2ba7a21b6d66b6c4570bb`。保留相对层级解压后打开 `l6-native/artifacts/native-review.html`，不执行归档探针。N/handoff-verified.json、seal-handoff.exit 为 0，583 个成员逐一核 CRC 和 SHA-256，另含 SHA256.json。图册 322 处文件引用、218 个独立文件、11 个页内目标，无断链。封档前检查路径拼接曾退出 1，见 N/verify-handoff.log。没有复制整套运行时与旧包。N/kept-proofs.exit 为 0，旧证据保留表 188 项、旧图册及其 51 个目标、旧原生 291 项均核对。q 中 R2 原安装器 370,478,006 字节 `a6a306ad…`，p 首轮失败、旧整包及 aaos-close-1217 均留存。
+- **收尾空间**。本轮两次清理合计移除目录逻辑字节 5,403,307,501。归档和新构建另占空间，不能按此数声称 D 盘净释放。N/closing-space.json 与 N/closing-ranks.json 分开测量。合并参数的首个请求被工具拒绝，N/closing-space.exit 为 2。收尾测量时 runs 37,619,108,093 字节，旧超预算仍在。相对包装登记增长 1,714,850,767 字节，未越 2 GiB。另有新出现的未跟踪根目录 `frontend-prototype/`，首个文件写于本机 20:45，晚于本轮源码封存，测量时 8 项，此后继续增加。其归属和写入不在本轮冻结范围。N/closing-footprint.exit 为 2、REVIEW_REQUIRED，原因是新增未分类目录。没有调整基线、改规则、在此后装配或将新目录提交。N/closing-ranks.exit 为 1、PARTIAL。N/close-rank.exit 为 0，N/closing-top10.csv 更新当前十项共 15,557,390,739 字节的目录路径、索引、实测大小、路径大小表摘要、代表文件摘要与保留理由。未核得可替代整目录的归档，全部保留。
+- **云端交付范围**。起点 `d743726d96ff2df3a66c7c18d8493881ba150e86`，工作分支 `codex/aaos-orbit-v31-win-local`。N/outbound/scope.json 固定 83 个路径，首次提交 `35004b5863d94adab7598b62c25fbcb9235756e1` 含 80 个路径，实装等价性限 P19-114 的产品文件集合。第二次提交 `ad4af747915994a6e4d3ba097fe1ed2f4997d7aa` 仅桌面间距修复。两次逐项核对 Git blob，Gitleaks 8.30.1 按完整目录与单提交扫描均退出 0。最后一提交限活动指针、当前交接、本记录三份文档。远端状态以推送返回及推送后同名引用读回为准，不能用上传替代构建、CI、原生验收或人工签收。
+- **保留未完成项**。原 [30 组和历史替代](#r19c-scope-30) 与 [P19-101～113](#r19c-resume-1220) 继续按版本生效。若以后明确恢复，先只读核新的工作树和并行写入来源，确认收尾新增目录归属。优先让 Owner 查看对照图。需要修后实装时按新候选核算，仅补受影响路径并完善原始验证器的读取方式。窄窗继续冻结。旧 R2 其余通过项、本机核心实验、模型与开放材料传输都不能移签第六版。P19-106 的 B7 决定仅限合成试验，独立迁移题已读回 64 克，V2 原题复测超时且未重发，模型增益未证。完整新课质量、独立真人效果、第三方往返、跨版本升级与回退、生产安装、Green 和发布资格未在本轮验收。普通阅读保存不增审批，模型由用户选择，扩展池不自动开启。

@@ -128,6 +128,79 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_pause_learning_20261220": {
+      "decision_id": "OWNER-L6-CLOSE-20261220",
+      "date": "2026-12-20",
+      "state": "PAUSED_BY_OWNER",
+      "continues": "#/execution_control/owner_resume_r19c_20261220",
+      "instruction": "做完本轮就停止任务  做好交接和归档  全部上传到云端仓库   体积可以继续清理",
+      "scope": "Close the local L6 round. Seal evidence in AAOS, preserve original receipts and deliver reviewed project changes plus handoff to the same working branch. Stop after verification. This decision supersedes the earlier no-push limit for this delivery only.",
+      "branch": "codex/aaos-orbit-v31-win-local",
+      "previous_remote": "d743726d96ff2df3a66c7c18d8493881ba150e86",
+      "installed_source_equivalent": "35004b5863d94adab7598b62c25fbcb9235756e1",
+      "source_commit": "ad4af747915994a6e4d3ba097fe1ed2f4997d7aa",
+      "installed_frontend_tree": "38cb85e58260d1d78876fcebf458b72c66626c4df4e01f504615a02e2c5f78f3",
+      "installer_sha256": "83e4f90b5188b4914933d858fa4d21e76751bfeb1c84b121dbab9d42cfc98aed",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#learning-native-1220",
+      "handoff_ref": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md#learning-pause-1220",
+      "remaining_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-scope-30",
+      "limits": "The installed build predates the spacing-only change. Local storage registrations, assembly, packaging and installation have been used. Keep raw evidence, private material, original samples, runtime, installers and user data local. Preserve protected and ambiguous files. No CI, PR, merge, tag, release, real library, production install, Green, payment or cross-project access. Narrow layout remains frozen.",
+      "automatic_continuation": false,
+      "whole_scope": "PARTIAL",
+      "monitor": "PAUSED_UNCHANGED",
+      "resumption": "Only a new explicit Owner instruction resumes work. No reusable upload, model, build or storage allowance. Owner visual acceptance pending."
+    },
+    "owner_resume_r19c_20261220": {
+      "decision_id": "OWNER-R19C-RESUME-20261220",
+      "date": "2026-12-20",
+      "state": "RUNNING_BY_OWNER",
+      "continues": "#/execution_control/owner_pause_r19c_20261220",
+      "instruction": "继续任务",
+      "scope": "Resume the 2026-12-20 local handoff. Diagnose the second cold launch, then verify ODS, historical lessons and remaining native cases serially. Use the frozen R2 installer only in fresh verified offline Windows Sandbox with synthetic data. Make bounded local repairs and verify reviewed course generation and concurrent static snapshots separately.",
+      "owner_clarification": "Continue from the latest local receipts. Preserve independent native, source, simulated-provider and real-model evidence. Resolve the old-answer access and layout assertions before continuing the human and AI learning paths on the same synthetic sources. Record outcomes only in active_progress. No cross-project integration.",
+      "learning_native_20261220": {
+        "decision_id": "OWNER-L6-NATIVE-20261220",
+        "remaining_uses": 0,
+        "closed_by": "#/execution_control/owner_pause_learning_20261220",
+        "confirmation": "仅授权这一次第六版正式链路所需的复核登记、落盘、清单暂存恢复、独立装配和隔离实装验收",
+        "authorization": ".project-local/runs/be268a2d33/l6-native/artifacts/authorization.json",
+        "authorization_sha256": "23df0126a39e9b412dd91b4c67ba6d6bf9b93deddc934d591e4f2edf4183136a",
+        "frozen_tree": "38cb85e58260d1d78876fcebf458b72c66626c4df4e01f504615a02e2c5f78f3",
+        "product_sha256": "8ad46ad7a7942377c6cee97482ba8f53e1fd58c99d332f8ed418fbe0c390d669",
+        "scope": "One L6 candidate only. Qualify local Core and Host, stage the required runtime, assemble in l6-assemble, package once in s/artifacts/package, verify the same installation offline in a fresh Windows Sandbox with synthetic fixtures. The 43533-byte WebView2 build manifest may be temporarily stored inside this repository with mandatory restoration and verification. Each of runtime, assembly and packaging requires a separate measured review and at most one registration. Preserve prior checkpoints and all original evidence. Stop the affected stage on failed preflight.",
+        "limits": "This grants only the named local exception to the earlier R2 limits. No inherited grants, threshold changes, production or Green replacement, real library, network services, remote CI, upload, merge or release. Narrow-window work remains frozen. Owner visual review pending.",
+        "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#learning-native-1220"
+      },
+      "learning_ui_review_20261220": {
+        "instruction": "允许这一次有上限的本地复核和验收，保留原基线",
+        "scope": "One local review for learning library UI source checks, production frontend, synthetic fixtures, screenshots and receipts only. Preserve the existing baseline and 2 GiB threshold. No capacity renewal, cleanup, packaging, production install, real workspace, Green or remote operations.",
+        "max_additional_bytes": 268435456,
+        "pre_measurement": ".project-local/runs/be268a2d33/r2-resume/artifacts/space-ui-steps.json",
+        "main_window_followup": {
+          "instruction": "窄窗口先冻结，先把主要窗口尺寸跑明白了再说。只追加这一次 32 MiB，完成两个主尺寸验收",
+          "review_targets": ["default non-maximized client (1280x800 logical on the measured primary display)", "1920x1080 full viewport"],
+          "narrow_window": "FROZEN_BY_OWNER. Preserve the existing evidence. No new narrow-window work or runs.",
+          "one_time_additional_bytes": 33554432,
+          "combined_max_additional_bytes_from_original_pre_measurement": 301989888,
+          "interim_measurement": ".project-local/runs/be268a2d33/r2-resume/artifacts/space-learning-desk-v4.json",
+          "scope": "Only the two main sizes for learning and practice. Includes production frontend, paired screenshots, isolated receipts and temporary browser storage. Same original baseline, 2 GiB review line and exclusions. No further allowance implied."
+        },
+        "result_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-resume-1220"
+      },
+      "isolated_trial": {
+        "id": "AAOS-SW-L7-01",
+        "provider_scope": "Owner selected already present qwen3.8-27b for this local experiment only. Temporarily start LM Studio on 127.0.0.1 only. No downloads, external data, changes to defaults or global configuration. Stop only the service started for this experiment at the end.",
+        "adoption_scope": "Owner confirmed isolated candidate c91f73daa208e5d03e7ffeb10d0cfd34677b63566f885c9f2139741c362cb6c6. Freeze the original V1 answer first. Use B7 only for L7 at 20 degrees C, subtract 3 grams, otherwise abstain. Preserve old lesson and answers. This is not product acceptance."
+      },
+      "branch": "codex/aaos-orbit-v31-win-local",
+      "baseline": "d743726d96ff2df3a66c7c18d8493881ba150e86",
+      "installer_sha256": "a6a306ad52598cbeff079a52f7d7a040e4b6b98c555a26b7c531658b4cdf44d4",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-resume-1220",
+      "remaining_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-scope-30",
+      "limits": "No previous grants carry over. No production install, real data, Green, remote work, CI, release, payment, capacity renewal, reassembly or repackaging. Keep failure evidence. Any product revision has its own identity and cannot inherit R2 native acceptance.",
+      "whole_scope": "PARTIAL",
+      "monitor": "PAUSED_UNCHANGED"
+    },
     "owner_pause_r19c_20261220": {
       "decision_id": "OWNER-R19C-PAUSE-20261220",
       "date": "2026-12-20",
@@ -1744,12 +1817,63 @@
         "previous_growth_review": "NO_NEW_GROWTH_TRIGGER measured delta 1193469154 bytes. R19c-R2 retry additional projection 2020564672 bytes exceeds the prior limit by 1066550178 bytes. No deletion, exemption or automatic renewal.",
         "owner_confirmation": "仅授权这一次同版包装补登记和重试，预检通过后继续沙盒验收"
       },
+      "owner_storage_recheck_l6_runtime_20261220": {
+        "review": ".project-local/runs/be268a2d33/l6-native/artifacts/runtime-retention.json",
+        "review_sha256": "fc112a4792f6fb1b961d46c8e1afc2fc2797cb81952c89636379e5a41735bb96",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "path": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/checkpoint-retry.json",
+          "bytes": 18303,
+          "sha256": "ea37862630c623f3d8c3f9abc4f78fe2a93b5866743a23aa2b50ea6b6a42f481",
+          "measurement_scope": "42638494229 readable bytes, 508461 files. PARTIAL. Preserved excluded linked checkout and private paths. No measurement errors. Existing runs debt retained. The 2 GiB pre-copy, projection and post-copy growth rule is unchanged.",
+          "recorded_by": "Owner authorized one R19c-R2 retry registration after review of 678 retained runs on 2026-12-20. .project-local/runs/be268a2d33/r19r-ledger/artifacts/retry-retention.json (48ee30054ae6eb6bbf8589c75acc072bbbe6b8235b8d717a9ad46510f6620bb2).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "NO_NEW_GROWTH_TRIGGER. Measured total delta 1056816894 B. L6 runtime payload projection 1131908564 B. Excess over prior growth line 63988242 B. No deletion or waiver.",
+        "owner_confirmation": "仅授权这一次第六版正式链路所需的复核登记、落盘、清单暂存恢复、独立装配和隔离实装验收"
+      },
+      "owner_storage_recheck_l6_assemble_20261220": {
+        "review": ".project-local/runs/be268a2d33/l6-native/artifacts/assemble-retention.json",
+        "review_sha256": "97c805d65d813dfcfecbde4b055c6b27e81299bbcffb4ad10771cb14a07838f7",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "path": ".project-local/runs/be268a2d33/l6-native/artifacts/checkpoint-runtime.json",
+          "bytes": 18303,
+          "sha256": "461c65f4e334799dcff27335e63e178c6db40fa6b137b27d85abd40df04c2c6b",
+          "measurement_scope": "43696208290 readable bytes, 523227 files. PARTIAL. Preserved excluded private paths, linked checkout and existing runs debt. No measurement errors. The 2 GiB pre-copy, projection and post-copy checks remain in effect.",
+          "recorded_by": "Owner authorized one L6 runtime registration after review of 778 retained runs on 2026-12-20. .project-local/runs/be268a2d33/l6-native/artifacts/runtime-retention.json (fc112a4792f6fb1b961d46c8e1afc2fc2797cb81952c89636379e5a41735bb96).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "NO_NEW_GROWTH_TRIGGER. Measured total delta 1126966015 B. L6 assemble payload projection 1191181071 B. Excess over prior growth line 170663438 B. No deletion or waiver.",
+        "owner_confirmation": "仅授权这一次第六版正式链路所需的复核登记、落盘、清单暂存恢复、独立装配和隔离实装验收"
+      },
+      "owner_storage_recheck_l6_package_20261220": {
+        "review": ".project-local/runs/be268a2d33/l6-native/artifacts/package-retention.json",
+        "review_sha256": "bbd645435a9bf5e2f84022cdd5dcbf894242c1a2427344912bb772109737433a",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "path": ".project-local/runs/be268a2d33/l6-native/artifacts/checkpoint-assemble.json",
+          "bytes": 18303,
+          "sha256": "c70e13ad33b8613bcbd47d2394ed11c44e6d23e177e8b27385128c9cb37edc8b",
+          "measurement_scope": "44824047997 readable bytes, 536999 files. PARTIAL. Preserved excluded private paths, linked checkout and existing runs debt. No measurement errors. The 2 GiB pre-copy, projection and post-copy checks remain in effect.",
+          "recorded_by": "Owner authorized one L6 assemble registration after review of 779 retained runs on 2026-12-20. .project-local/runs/be268a2d33/l6-native/artifacts/assemble-retention.json (97c805d65d813dfcfecbde4b055c6b27e81299bbcffb4ad10771cb14a07838f7).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "NO_NEW_GROWTH_TRIGGER. Measured total delta -665925779 B. L6 package payload projection 2020452736 B. Projected headroom under prior growth line 792956691 B. Stricter post-cleanup baseline after a separate approved migration of 60 past frontend outputs. Original receipts and thresholds preserved.",
+        "owner_confirmation": "仅授权这一次第六版正式链路所需的复核登记、落盘、清单暂存恢复、独立装配和隔离实装验收"
+      },
       "operator_storage_checkpoint": {
-        "path": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/checkpoint-retry.json",
-        "bytes": 18303,
-        "sha256": "ea37862630c623f3d8c3f9abc4f78fe2a93b5866743a23aa2b50ea6b6a42f481",
-        "measurement_scope": "42638494229 readable bytes, 508461 files. PARTIAL. Preserved excluded linked checkout and private paths. No measurement errors. Existing runs debt retained. The 2 GiB pre-copy, projection and post-copy growth rule is unchanged.",
-        "recorded_by": "Owner authorized one R19c-R2 retry registration after review of 678 retained runs on 2026-12-20. .project-local/runs/be268a2d33/r19r-ledger/artifacts/retry-retention.json (48ee30054ae6eb6bbf8589c75acc072bbbe6b8235b8d717a9ad46510f6620bb2).",
+        "path": ".project-local/runs/be268a2d33/l6-native/artifacts/checkpoint-package.json",
+        "bytes": 18706,
+        "sha256": "f3ed3f3a2efdb1401b9ce967b36aade71632594b69fab4833aca3f368645308d",
+        "measurement_scope": "44159014073 readable bytes, 549235 files. PARTIAL. Preserved excluded private paths, linked checkout and existing runs debt. No measurement errors. The 2 GiB pre-copy, projection and post-copy checks remain in effect.",
+        "recorded_by": "Owner authorized one L6 package registration after review of 783 retained runs on 2026-12-20. .project-local/runs/be268a2d33/l6-native/artifacts/package-retention.json (bbd645435a9bf5e2f84022cdd5dcbf894242c1a2427344912bb772109737433a).",
         "report_schema": "aaos.storage-footprint/v2",
         "schema": "aaos.operator-storage-checkpoint/v1"
       },
@@ -3226,8 +3350,8 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
-    "latest_execution_overlay": "execution_control.owner_pause_r19c_20261220",
-    "execution_state_ref": "#/execution_control/owner_pause_r19c_20261220",
+    "latest_execution_overlay": "execution_control.owner_pause_learning_20261220",
+    "execution_state_ref": "#/execution_control/owner_pause_learning_20261220",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [

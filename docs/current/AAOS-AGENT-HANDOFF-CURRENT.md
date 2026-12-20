@@ -4,9 +4,25 @@
 
 本地 Orbit 接续先查[12 月 17 日的范围与签收边界](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)和[当前候选对账](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-win-close-1217)。对新候选按实际源码、制品与操作分别验收。
 
+<a id="learning-pause-1220"></a>
+
+### 2026-12-20 学习库第六版收尾后暂停
+
+**当前为 PAUSED_BY_OWNER。** [活动指针](AAOS-ACTIVE-EXECUTION.json) 选择 `execution_control.owner_pause_learning_20261220`。本次只收尾、保全并向同一工作分支交付已核对的项目文件。下方早先的恢复指令和“下一步”保留作历史，收到这份交接、发现旧任务或看到 Git 更新都不恢复执行。
+
+1. **先分清三份内容。** 分支 `codex/aaos-orbit-v31-win-local` 从 `d743726d` 继续。提交 `35004b5863d94adab7598b62c25fbcb9235756e1` 保存第六版实装时的产品源码。实际构建来自当时的本机工作树，见[唯一执行记录 P19-114～121](AAOS-UI-FIRST-EXECUTION-20261009.md#learning-native-1220)。下一提交 `ad4af747915994a6e4d3ba097fe1ed2f4997d7aa` 只改桌面原课绑定详情的按钮间距，尚未装包。分支再往后一提交只收三份交接文档。取件以完整 SHA、输入表和制品摘要为准，版本号 0.6.14 不能区分旧 R2 与本次第六版。
+2. **本机先看图。** 在当前仓库下打开 `.project-local/runs/be268a2d33/l6-native/artifacts/native-review.html`。先看作答前后和回原课，再看左右对照。左边是已安装版，右边是同一 WebView2 中临时加载的修复。原始自动验收失败、业务逐项读回、修后源码和 Owner 视觉签收各自独立。图册和同目录 `learning-native-handoff.zip` 均为本机原件，云端只交付项目改动与可复核的定位、摘要、步骤和限制。缺本机证据时标未复核。
+3. **按时间找依据。** [原 30 组及历史替代](AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-scope-30)保留总范围。[后续本机恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-resume-1220)的 P19-101 已覆盖旧 R2 的 ODS 和旧课停点，P19-102～107 分开记录源码、真实 Core、模型与隔离实验，P19-108～113 记录失败样本和学习库定稿。第六版实装及例外仅认 P19-114～121。旧 R2 的三项失败保留，不改签。
+4. **恢复后的最小动作。** 先核新的 Owner 指令、实际 HEAD、工作树、活动写入和证据。若仅看视觉，直接打开图册。需要修后安装版时，先明确新候选及授权，仅验受影响的原课详情、两种主尺寸与主题、返回、焦点和草稿。务必按标签名找学习库面板，在页面实际显示“继续作答”时从该行进入，原课内和壳外 Esc 分开取证。主样式按响应原字节验，截图附档与总回执按各自字段验。无需重复旧版已通过项。保留窄窗冻结、模型由用户配置、真实库和 Green 的边界。Dot 只审计，Owner 视觉签收仍待定。
+5. **避免再借用旧目录。** 本机从 `.project-local/archives/frontend-ui/GUIDE.md` 进入。当前冻结前端用 `ingest_frontend.py current` 查询，历史对象从同级 `verify_frontend.py` 按运行 ID 和相对路径读回。历史清单中的旧绝对路径保留当时来源。新运行用新目录，验证成功再登记，当前版本单独切换。不要复建旧目录来迎合历史路径，也不要把旧收件 ZIP 当新版本。
+
 <a id="aaos-r19c-pause-1220"></a>
 
-### 2026-12-20 当前交接
+### 2026-12-20 较早的本机接续（已由上方暂停决定替代）
+
+Owner 在下方 R2 暂停之后曾要求“继续任务”。[恢复记录](AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-resume-1220)与 `owner_resume_r19c_20261220` 说明当时范围。当前授权按上方第六版收尾决定核实。
+
+### 2026-12-20 上传时的暂停交接
 
 **Owner 要求本轮收尾后暂停。** 查 [当前决定](AAOS-ACTIVE-EXECUTION.json) 的 `execution_control.owner_pause_r19c_20261220`。只读接手不构成恢复。旧版“继续执行”、工具自动建议、上传成功和历史额度均不恢复任务。
 
@@ -53,9 +69,11 @@ Owner 要求本轮收尾，仅将已核对的项目源码、测试和文档上�
 ## 新会话可复制提示词
 
 ```text
-这是 AAOS／星环知识系统的暂停交接。单独读取本段不授权恢复。若 Owner 未明确要求恢复，只核对和回答，不执行开发、安装、测试、推送或监控。
+这是 AAOS／星环知识系统的接手索引。第六版本机收口后 Owner 明确暂停，先只读核查。检查 docs/current/AAOS-ACTIVE-EXECUTION.json 中 owner_scope_current 选中的决定。当前交接 #learning-pause-1220，唯一执行记录 #learning-native-1220。只有 Owner 后续明确要求恢复才执行。已用的上传、模型、额度和安装授权不续用。
 
-恢复时只在当前 AAOS 仓库工作，先核分支、完整 HEAD、工作树、并行写入者及用户授权。读 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份与 docs/truth/CLOSED_LOOP_DEFINITION.md，再读 docs/current/AAOS-ACTIVE-EXECUTION.json 所选决定和执行控制。唯一进度在 docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md 的 #r19c-pause-1220、#r19c-scope-30。上查 #aaos-r19c-1219、#aaos-core-link-1219 和 #aaos-chain-1218。既有 30 组及历史分母保留，优先补失败或未覆盖的核心流程。
+恢复时只在当前 AAOS 仓库工作，先核分支、完整 HEAD、工作树、并行写入者及用户授权。读 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份与 docs/truth/CLOSED_LOOP_DEFINITION.md，再读 docs/current/AAOS-ACTIVE-EXECUTION.json 所选决定和执行控制。唯一进度在 docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md 的 最新段 #learning-native-1220，再查 #r19c-resume-1220、#r19c-pause-1220、#r19c-scope-30。上查 #aaos-r19c-1219、#aaos-core-link-1219 和 #aaos-chain-1218。既有 30 组及历史分母保留，优先补失败或未覆盖的核心流程。
+
+第六版实装前端树 38cb85e5，安装器 83e4f90b。产品代码对应 35004b58，ad4af747 是未装包的间距修复。先核本机 l6-native/artifacts 的 native-review.html、installed-readback.json 与 handoff-verified.json。原自动脚本退出 1，详情参照 P19-117～121。不能把旧 R2、本次实装、后改源码、临时样式及真人签收混写，也不要重跑已核对的 ODS 正路径。
 
 四库和工作台保持同一 React/Tauri 外壳。资料库、学习库、研究库和 AI 库各自承接细分能力，设置与系统诊断按需打开。Rust Core 是唯一业务写入者，Python Worker 隔离。严格绑定工作区、恢复代次、对象、版本、摘要、锚点及用途授权。普通保存不强制联网或模型审批。未确认结果不能自动重发，失权不能继续露出历史敏感内容。
 
