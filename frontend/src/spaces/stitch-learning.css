@@ -379,3 +379,17 @@
 @media (max-width: 700px) {
   .fusion-workspace :is(.app-center,.dock-business-host) > .space-view:has(>.aaos-learning-library-tabs) { padding: 16px; }
 }
+
+@container learning-library (min-width: 720px) {
+  /* Keep the notice in the accessibility tree and align its action with the two siblings. */
+  .practice-original .learning-lesson .library-document > details > aside[data-knowledge-id] {
+    display: inline;
+  }
+  .practice-original .learning-lesson .library-document > details:has(> aside[data-knowledge-id]) > button,
+  .practice-original .learning-lesson .library-document > details > aside[data-knowledge-id] > button + button {
+    margin-inline-start: 10px;
+  }
+  .practice-original .learning-lesson .library-document > details:has(> aside[data-knowledge-id]) button {
+    margin-block-start: 8px;
+  }
+}
