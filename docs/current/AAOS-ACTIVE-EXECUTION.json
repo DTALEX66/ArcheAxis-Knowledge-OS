@@ -128,6 +128,60 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_pause_r19c_20261220": {
+      "decision_id": "OWNER-R19C-PAUSE-20261220",
+      "date": "2026-12-20",
+      "state": "PAUSED_BY_OWNER",
+      "continues": "#/execution_control/owner_r19c_r2_20261220",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "scope": "Finish this round, deliver reviewed repository files and a complete handoff on the existing working branch, then pause. No automatic resumption.",
+      "branch": "codex/aaos-orbit-v31-win-local",
+      "source_commit": "ad59bd89ac09b1204605a271a98234e2fddb37d1",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-pause-1220",
+      "handoff_ref": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md#aaos-r19c-pause-1220",
+      "remaining_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-scope-30",
+      "limits": "This delivery covers reviewed AAOS repository files only. No new CI, PR, merge, tag, publication, private materials, real data, Green, payments, reassembly, packaging, storage renewal or new installation. Previous grants do not carry over.",
+      "automatic_continuation": false,
+      "whole_scope": "PARTIAL",
+      "monitor": "PAUSED_UNCHANGED",
+      "resumption": "Explicit new Owner instruction required."
+    },
+    "owner_r19c_r2_20261220": {
+      "decision_id": "OWNER-R19C-R2-LOCAL-20261220",
+      "continues": "#/execution_control/owner_r19c_20261219",
+      "scope": "R19c-R2 only. Replaces the original packaging request and R1 approval without stacking allowances. Local base b619341f6ab65b375298d7aebeff6360505ba572, tested build e33f99be2ac75310cce9419b89cb8e3d49bb5efabe0b19970f25ee1e7a53603b, non-document product 9434b62acd0eb43af8e4fb93a8122b69b3590026d65ec9d2910293c88277b326, Core 06b9753fbb481243b14319a5d2628b1fab4ff0cd74b458940a05da540f94b72e. Only evidence and authorization records can differ from that tested source. Owner retains final acceptance.",
+      "limits": "One independent Windows candidate. Only locked official PyPI dependencies and official Tauri NSIS tools in AAOS. At most one reviewed registration for each of runtime, candidate, packaging. Stop the affected stage on failed preflight. Installation only inside a fresh verified Windows sandbox. Preserve existing data, packages and receipts. No budget change, production install, Green, real library, remote operations, payment or distribution.",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-r19c-1219",
+      "same_r2_package_retry_20261220": {
+        "confirmation": "仅授权这一次同版包装补登记和重试，预检通过后继续沙盒验收",
+        "request": "OWNER-R19C-R2-LOCAL-20261220-NSIS-RETRY",
+        "scope": "One supplementary storage registration for packaging only and one NSIS retry in q/artifacts/package after the compiler failed to start in p. No second candidate, rebuild, deletion, global change or waiver. All other limits remain unchanged. Continue only in a verified fresh offline Windows sandbox after success.",
+        "candidate_host": "a8b78eaea3f919654bf7d17e3ec2e1e4c951423e68eb16f5d24749213d2926a3",
+        "core": "06b9753fbb481243b14319a5d2628b1fab4ff0cd74b458940a05da540f94b72e",
+        "failed_run": {
+          "path": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/p-failure.json",
+          "bytes": 6176,
+          "sha256": "653a407e0eadb9785859d312a3cc230af0f14adaa45e0cf9c54d3025654ad5b8"
+        },
+        "registration": "execution_control.owner_priority_20261030.owner_storage_recheck_r19r_retry_20261220"
+      }
+    },
+    "owner_r19c_20261219": {
+      "decision_id": "OWNER-R19C-LOCAL-20261219",
+      "continues": "#/execution_control/owner_four_libraries_20261219",
+      "scope": "Owner requested Codex to integrate the single R19c cumulative patch into the existing local frontend and connect it to Core. This replaces the earlier Dot-only frontend assignment for these changes. SUP-041 product boundaries continue. Owner signs off.",
+      "limits": "One R19c capacity registration, one independent gated Windows candidate and isolated acceptance. Official PyPI PyMuPDF isolated verification only. No new allowance for production installation, real libraries, Green, remote CI, push, merge, paid service or release.",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-r19c-1219"
+    },
+    "owner_four_libraries_20261219": {
+      "decision_id": "OWNER-FOUR-LIBRARIES-20261219",
+      "supersession": "SUP-041",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219",
+      "continues": "#/execution_control/owner_orbit_v31_20261217",
+      "scope": "Local backend contracts, Core, worker and bridge verification with synthetic data. Dot owns the board 27 frontend. Owner signs off.",
+      "limits": "No new packaging or capacity approval, real libraries, Green changes, external inference, remote writes, CI or release.",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-core-link-1219"
+    },
     "owner_orbit_v31_20261217": {
       "decision_id": "OWNER-ORBIT-V31-WIN-20261217",
       "supersession": "SUP-040",
@@ -137,6 +191,11 @@
       "scope": "Local synthetic Windows core journeys, existing defects, Orbit workbench and research visual comparison, isolated portable delivery and reversible repository governance only.",
       "limits": "No real-library tests, remote writes, extra CI, cloud engineering, paid calls, release or Green replacement. Dot audits receipts. Owner signs off.",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-win-close-1217",
+      "local_resume_20261218": {
+        "state": "RESUMED_BY_OWNER",
+        "scope": "Continue the same AAOS goal from P19-24 with local fixes, isolated synthetic verification and read-only audits. Preserve prior evidence and reuse equivalent results. Dot audits only. Owner acceptance remains separate.",
+        "limits": "The previous transfer and B18 checkpoint are spent. No new checkpoint, large assembly, Green change, live data, paid calls, remote writes, CI or release authorized by this resumption."
+      },
       "handoff_20261218": {
         "state": "STOPPED_FOR_HANDOFF",
         "scope": "Owner requested end-of-round upload of reviewed AAOS source, tests and documentation to codex/aaos-orbit-v31-win-local only. The one-time transfer does not authorize subsequent pushes, PRs, main changes, CI, tags, releases, local evidence uploads or capacity registration.",
@@ -1210,7 +1269,7 @@
       "receipt": ".project-local/task-runtime/aaos01-light/50685e064dcc4c298fd8483d1c441c0f/receipt.json",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
     },
-    "state": "RUNNING_BY_OWNER",
+    "state": "PAUSED_BY_OWNER",
     "previous_pause_reason": "2026-11-01 official usage readback reached the Owner's remaining <=10 percent allowance threshold; Owner then explicitly requested continuation after seeing the reading",
     "owner_resume_after_threshold_20261101": {
       "owner_instruction": "继续",
@@ -1617,14 +1676,133 @@
         "bytes": 490055,
         "sha256": "01790bec9e5c9aab3e774febce4699b6bb4bce49ebcd5373807a9263e7f65ca3"
       },
+      "owner_storage_recheck_r19r_rt_20261220": {
+        "review": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/rt-retention.json",
+        "review_sha256": "97be730c3b4775903c1d98a069a4c2e92f7afa8baf6dea0845c973a1a9437ddc",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "path": ".project-local/runs/be268a2d33/r19c-storage/artifacts/operator-storage-r19c-1219.json",
+          "bytes": 18305,
+          "sha256": "3059b0b34b50f866906ff0d1441d31656db4e5eb953e08b79f21dcf912fd9560",
+          "measurement_scope": "36343179808 readable bytes across 434029 files. PARTIAL. Linked checkout and private paths excluded. No measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+          "recorded_by": "2026-12-19 AAOS Owner authorized a single R19c local registration after review of 638 retained runs. Review .project-local/runs/be268a2d33/r19c-storage/artifacts/retention.json (3ade9e078e67976a059878fab3816f1a4099ecd745e90f29e144c3af3708f4f7).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "NO_NEW_GROWTH_TRIGGER measured delta 2046881680 bytes. R19c-R2 rt additional projection 1387937748 bytes exceeds the prior limit by 1287335780 bytes. No deletion, exemption or automatic renewal.",
+        "owner_confirmation": "仅授权 R19c-R2 按上述范围补齐依赖、分阶段登记、独立装配和隔离安装验收"
+      },
+      "owner_storage_recheck_r19r_portable_20261220": {
+        "review": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/portable-retention.json",
+        "review_sha256": "661b3cb3967b46285df76e1577dd2569c306549afa79ec159f336bb38abee834",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "path": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/checkpoint-rt.json",
+          "bytes": 18303,
+          "sha256": "106c1114190443710ca798f27e4cd6ceb3b8911ca085fe8baca9439643ad9730",
+          "measurement_scope": "38396047096 readable bytes, 453854 files. PARTIAL. Preserved excluded linked checkout and private paths. No measurement errors. Existing runs debt retained. The 2 GiB pre-copy, projection and post-copy growth rule is unchanged.",
+          "recorded_by": "Owner authorized one R19c-R2 rt registration after review of 670 retained runs on 2026-12-20. .project-local/runs/be268a2d33/r19r-ledger/artifacts/rt-retention.json (97be730c3b4775903c1d98a069a4c2e92f7afa8baf6dea0845c973a1a9437ddc).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "NO_NEW_GROWTH_TRIGGER measured delta 1739764596 bytes. R19c-R2 portable additional projection 1191303247 bytes exceeds the prior limit by 783584195 bytes. No deletion, exemption or automatic renewal.",
+        "owner_confirmation": "仅授权 R19c-R2 按上述范围补齐依赖、分阶段登记、独立装配和隔离安装验收"
+      },
+      "owner_storage_recheck_r19r_bundle_20261220": {
+        "review": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/bundle-retention.json",
+        "review_sha256": "1a43f8371e7387e7a107d9463a10bf6bc58559a6e14dff297a90b81b4f454e08",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "path": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/checkpoint-portable.json",
+          "bytes": 18300,
+          "sha256": "b53c138cc812201e4c8e1f94bb17e581dc8282649d9caedb3a794975dae741bb",
+          "measurement_scope": "40136705140 readable bytes, 479136 files. PARTIAL. Preserved excluded linked checkout and private paths. No measurement errors. Existing runs debt retained. The 2 GiB pre-copy, projection and post-copy growth rule is unchanged.",
+          "recorded_by": "Owner authorized one R19c-R2 portable registration after review of 673 retained runs on 2026-12-20. .project-local/runs/be268a2d33/r19r-ledger/artifacts/portable-retention.json (661b3cb3967b46285df76e1577dd2569c306549afa79ec159f336bb38abee834).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "NO_NEW_GROWTH_TRIGGER measured delta 1303723310 bytes. R19c-R2 bundle additional projection 2020564672 bytes exceeds the prior limit by 1176804334 bytes. No deletion, exemption or automatic renewal.",
+        "owner_confirmation": "仅授权 R19c-R2 按上述范围补齐依赖、分阶段登记、独立装配和隔离安装验收"
+      },
+      "owner_storage_recheck_r19r_retry_20261220": {
+        "review": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/retry-retention.json",
+        "review_sha256": "48ee30054ae6eb6bbf8589c75acc072bbbe6b8235b8d717a9ad46510f6620bb2",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "path": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/checkpoint-bundle.json",
+          "bytes": 18301,
+          "sha256": "659608fc1fb5a3b5f7804393de4ca149d59bcb3c85ec86b496a25151e28161bc",
+          "measurement_scope": "41441283642 readable bytes, 494204 files. PARTIAL. Preserved excluded linked checkout and private paths. No measurement errors. Existing runs debt retained. The 2 GiB pre-copy, projection and post-copy growth rule is unchanged.",
+          "recorded_by": "Owner authorized one R19c-R2 bundle registration after review of 677 retained runs on 2026-12-20. .project-local/runs/be268a2d33/r19r-ledger/artifacts/bundle-retention.json (1a43f8371e7387e7a107d9463a10bf6bc58559a6e14dff297a90b81b4f454e08).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "NO_NEW_GROWTH_TRIGGER measured delta 1193469154 bytes. R19c-R2 retry additional projection 2020564672 bytes exceeds the prior limit by 1066550178 bytes. No deletion, exemption or automatic renewal.",
+        "owner_confirmation": "仅授权这一次同版包装补登记和重试，预检通过后继续沙盒验收"
+      },
       "operator_storage_checkpoint": {
-        "bytes": 16870,
-        "measurement_scope": "27040064239 readable bytes across 328917 files. PARTIAL. One linked checkout excluded, no measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
-        "path": ".project-local/runs/be268a2d33/aaos-b18-local-1218/artifacts/operator-storage-b18-1218.json",
-        "recorded_by": "2026-12-18 AAOS Owner authorized a single B18 local registration after review of 397 retained runs. Review .project-local/runs/be268a2d33/aaos-b18-local-1218/artifacts/review/retention.json (ee3b24d93191b6414d9ecb8813d2c3cdfc12bcd2747083c2be93a5d35d082eb6).",
+        "path": ".project-local/runs/be268a2d33/r19r-ledger/artifacts/checkpoint-retry.json",
+        "bytes": 18303,
+        "sha256": "ea37862630c623f3d8c3f9abc4f78fe2a93b5866743a23aa2b50ea6b6a42f481",
+        "measurement_scope": "42638494229 readable bytes, 508461 files. PARTIAL. Preserved excluded linked checkout and private paths. No measurement errors. Existing runs debt retained. The 2 GiB pre-copy, projection and post-copy growth rule is unchanged.",
+        "recorded_by": "Owner authorized one R19c-R2 retry registration after review of 678 retained runs on 2026-12-20. .project-local/runs/be268a2d33/r19r-ledger/artifacts/retry-retention.json (48ee30054ae6eb6bbf8589c75acc072bbbe6b8235b8d717a9ad46510f6620bb2).",
         "report_schema": "aaos.storage-footprint/v2",
-        "schema": "aaos.operator-storage-checkpoint/v1",
-        "sha256": "1e099da2bae85bf6d0e6da13024a795ca37e571ad628f15d0c1ecfa3ece9bb8e"
+        "schema": "aaos.operator-storage-checkpoint/v1"
+      },
+      "owner_storage_recheck_r19c_20261219": {
+        "review": ".project-local/runs/be268a2d33/r19c-storage/artifacts/retention.json",
+        "review_sha256": "3ade9e078e67976a059878fab3816f1a4099ecd745e90f29e144c3af3708f4f7",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "bytes": 18300,
+          "measurement_scope": "32836421645 readable bytes across 399909 files. PARTIAL. Linked checkout and private paths excluded. No measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+          "path": ".project-local/runs/be268a2d33/ux-fixes-1218/artifacts/operator-storage-b20-1218.json",
+          "recorded_by": "2026-12-18 AAOS Owner authorized a single B20 local registration after review of 515 retained runs. Review .project-local/runs/be268a2d33/ux-fixes-1218/artifacts/retention.json (b83f7ee3e2fa6ddd918ebb5572867632164792c3540c7e3f51b7879ceefdb766).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "sha256": "32e512a2332a52b20d2848e9107ff542eca1608aeb73c42664c7484538494ac7"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "REVIEW_REQUIRED +3493115740 measured including R19c runtime. Further package projection exceeds threshold by 2468235974 bytes. No deletion or exemption.",
+        "owner_confirmation": "授权本次单独登记、装配与隔离安装验收"
+      },
+      "owner_storage_recheck_b20_20261218": {
+        "review": ".project-local/runs/be268a2d33/ux-fixes-1218/artifacts/retention.json",
+        "review_sha256": "b83f7ee3e2fa6ddd918ebb5572867632164792c3540c7e3f51b7879ceefdb766",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "bytes": 18300,
+          "measurement_scope": "30340040001 readable bytes across 369993 files. PARTIAL. Linked checkout and private paths excluded. No measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+          "path": ".project-local/runs/be268a2d33/aaos-win-core-1218/artifacts/operator-storage-b19-1218.json",
+          "recorded_by": "2026-12-18 AAOS Owner authorized a single B19 local registration after review of 479 retained runs. Review .project-local/runs/be268a2d33/aaos-win-core-1218/artifacts/retention.json (06e1331005ddc812791aaf98f025ab87fe05bd0f8e3d16f68c5b359632586fcc).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "sha256": "66433e83da95d6e7982dd562c14c09da4caf8d1ec506b37f0827678e96029bb1"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "REVIEW_REQUIRED +2496084041 measured including B20 runtime. Further package projection exceeds threshold by 1463288720 bytes. No deletion or exemption.",
+        "owner_confirmation": "授权 B20 本次一次复核登记、独立装配与隔离复验"
+      },
+      "owner_storage_recheck_b19_20261218": {
+        "review": ".project-local/runs/be268a2d33/aaos-win-core-1218/artifacts/retention.json",
+        "review_sha256": "06e1331005ddc812791aaf98f025ab87fe05bd0f8e3d16f68c5b359632586fcc",
+        "state": "REVIEWED_PRESERVED_REGISTERED_ONCE",
+        "prior_fixed_checkpoint": {
+          "bytes": 16870,
+          "measurement_scope": "27040064239 readable bytes across 328917 files. PARTIAL. One linked checkout excluded, no measurement errors. Existing runs debt retained. The fixed 2 GiB rule remains active for pre-copy, projection and post-copy.",
+          "path": ".project-local/runs/be268a2d33/aaos-b18-local-1218/artifacts/operator-storage-b18-1218.json",
+          "recorded_by": "2026-12-18 AAOS Owner authorized a single B18 local registration after review of 397 retained runs. Review .project-local/runs/be268a2d33/aaos-b18-local-1218/artifacts/review/retention.json (ee3b24d93191b6414d9ecb8813d2c3cdfc12bcd2747083c2be93a5d35d082eb6).",
+          "report_schema": "aaos.storage-footprint/v2",
+          "schema": "aaos.operator-storage-checkpoint/v1",
+          "sha256": "1e099da2bae85bf6d0e6da13024a795ca37e571ad628f15d0c1ecfa3ece9bb8e"
+        },
+        "prior_report_status": "VERIFIED_REGULAR_SINGLE_LINK_PRESERVED",
+        "previous_growth_review": "REVIEW_REQUIRED +3299680629 measured including B19 runtime. Further package projection exceeds threshold by 2262677555 bytes. No deletion or exemption.",
+        "owner_confirmation": "授权本次 B19 单次复核登记、独立装配和后台验收"
       },
       "owner_storage_recheck_b18_20261218": {
         "review": ".project-local/runs/be268a2d33/aaos-b18-local-1218/artifacts/review/retention.json",
@@ -2102,7 +2280,8 @@
       "owner_authorization": "RETAINED; not an Owner pause",
       "monitor": "PAUSED_UNCHANGED"
     },
-    "instruction": "Resolve the current Owner execution state and interface from owner_scope_current. Continue local V3 closure with the backend-first ordering selected on 2026-11-21 and the formal fused workbench selected on 2026-11-28. Follow native_window_policy.first_release_scope_ref for the window acceptance scope. Reuse applicable evidence, verify concrete gaps, and record results only in active_progress. Apply resource, authority and delivery checks to the operations they govern.",
+    "instruction": "Product work is paused by the Owner. Keep the handoff and evidence intact. Resume only on a new Owner instruction. Resolve current scope before any action.",
+    "instruction_before_pause_20261220": "Resolve the current Owner execution state and interface from owner_scope_current. Continue local V3 closure with the backend-first ordering selected on 2026-11-21 and the formal fused workbench selected on 2026-11-28. Follow native_window_policy.first_release_scope_ref for the window acceptance scope. Reuse applicable evidence, verify concrete gaps, and record results only in active_progress. Apply resource, authority and delivery checks to the operations they govern.",
     "historical_instruction_20261030": "Owner 2026-10-30 prioritizes project-local report/audit archival, reviewed storage cleanup, directory normalization and continued growth governance before existing finite backend qualification. Read owner_priority_20261030 and the sole progress record. UI implementation remains paused while Owner refines frontend layouts in cloud GPT; no agent upload or monitor operation. Preserve the <=10 percent allowance guard, local-only handoff, original evidence, frozen scope and distinct acceptance layers.",
     "whole_scope": "PARTIAL",
     "owner_resume_record": "docs/current/AAOS-OWNER-RESUME-20261018.json",
@@ -2223,6 +2402,15 @@
     },
     "last_pause": {
       "state": "PAUSED_BY_OWNER",
+      "observed_at": "2026-12-20",
+      "reason": "Owner requested completion of this round, branch upload, full handoff and pause.",
+      "whole_scope": "PARTIAL",
+      "checkpoint_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-pause-1220",
+      "monitor": "PAUSED_UNCHANGED",
+      "resumption": "Explicit Owner instruction required"
+    },
+    "historical_pause_20261022": {
+      "state": "PAUSED_BY_OWNER",
       "observed_at": "2026-10-22T14:11:33.95Z",
       "reason": "完成本次后暂停",
       "whole_scope": "PARTIAL",
@@ -2256,6 +2444,7 @@
       "first_release_gate": "LOCAL_REAL_MODEL_AND_PROFESSIONAL_CLOUD_INTERFACE",
       "real_cloud_inference": "DEFERRED_UNEXECUTED_NOT_FIRST_RELEASE_BLOCKER",
       "existing_local_configuration": "PRESERVE_EXISTING_TESTED_ROUTE_NO_GLOBAL_CHANGE",
+      "owner_model_selection_20261218": "Users select and configure local and cloud models through standard interfaces. Prior model trials do not set product defaults. No automatic selection or switching.",
       "product_scope": "Human+AI+permissioned shared knowledge and same-candidate reliability remain required; optional expansions/monitor unchanged",
       "credential_cost_material_boundary": "No borrowed credentials, external material or paid calls by this decision"
     }
@@ -3037,15 +3226,15 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
-    "latest_execution_overlay": "execution_control.owner_orbit_v31_20261217",
-    "execution_state_ref": "#/execution_control/owner_resume_20261114",
+    "latest_execution_overlay": "execution_control.owner_pause_r19c_20261220",
+    "execution_state_ref": "#/execution_control/owner_pause_r19c_20261220",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [
       "人类侧不冻结，还是按照闭环执行",
       "最新讨论的都是人类侧 闭环应该还要包括AI侧啊"
     ],
-    "state": "RESUMED_BY_OWNER",
+    "state": "PAUSED_BY_OWNER",
     "historical_state_20261023": "PAUSED_BY_OWNER",
     "overall": "PARTIAL",
     "human_learning": "CONTINUE_EXISTING_CLOSED_LOOP",
@@ -3066,6 +3255,7 @@
       "first_release_gate": "LOCAL_REAL_MODEL_AND_PROFESSIONAL_CLOUD_INTERFACE",
       "real_cloud_inference": "DEFERRED_UNEXECUTED_NOT_FIRST_RELEASE_BLOCKER",
       "existing_local_configuration": "PRESERVE_EXISTING_TESTED_ROUTE_NO_GLOBAL_CHANGE",
+      "owner_model_selection_20261218": "Users select and configure local and cloud models through standard interfaces. Prior model trials do not set product defaults. No automatic selection or switching.",
       "product_scope": "Human+AI+permissioned shared knowledge and same-candidate reliability remain required; optional expansions/monitor unchanged",
       "credential_cost_material_boundary": "No borrowed credentials, external material or paid calls by this decision"
     },

@@ -4,7 +4,20 @@
 
 本地 Orbit 接续先查[12 月 17 日的范围与签收边界](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)和[当前候选对账](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-win-close-1217)。对新候选按实际源码、制品与操作分别验收。
 
-### 2026-12-18 本轮停止与交接
+<a id="aaos-r19c-pause-1220"></a>
+
+### 2026-12-20 当前交接
+
+**Owner 要求本轮收尾后暂停。** 查 [当前决定](AAOS-ACTIVE-EXECUTION.json) 的 `execution_control.owner_pause_r19c_20261220`。只读接手不构成恢复。旧版“继续执行”、工具自动建议、上传成功和历史额度均不恢复任务。
+
+1. **找版本。** 先看[本轮候选与同版验收表](AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-pause-1220)。指定工作分支为 `codex/aaos-orbit-v31-win-local`，源码交付点 `ad59bd89ac09b1204605a271a98234e2fddb37d1`。实际分支尖端另含本次文档。云端只存项目文件。安装器、运行库、原始截图、样本和失败日志仅在本机保全。
+2. **找断点。** [原 30 组接续表](AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-scope-30)保留历史替代关系和未验项。查旧证据依次沿 [12 月 17 日](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-win-close-1217)、[12 月 18 日恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-resume-1218)、[同版链路](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-chain-1218)、[前后端联调](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-core-link-1219)、[R19c 合入](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-r19c-1219)回查。旧版本结论不自动升级。
+3. **找原物。** 仅在原机查 `.project-local/runs/be268a2d33/` 下 `aaos-close-1217/artifacts/` 的 `Dot.md`、`AAOS-新会话完整交接提示词-20261218.txt` 第 7–9 节，以及 `r19r-ledger/artifacts/` 的 `windows-inputs.json`、`native-first.json`、`environment-defect.json`、`native-final.json`、`R19c-R2-实机对照.html`。回执索引不等于通过。若仅从云端克隆，先标原物未核，勿拿旧包补位。
+4. **找恢复顺序。** Owner 明确恢复后，先核 ODS 第二次冷启的首个异常和关闭路径。确认隔离及授权后，补旧研究 V1 的 Beta/C14、返回 V2、旧生成课 10 kPa 与 12 kPa 旧答卷、11 kPa 修订知识、仅摘要、错版及权限拒绝。剩余原生边界按执行表补。用户自行选择本机或云端接口，不自动改提供方。视觉及效果留给 Owner 和独立人员。
+
+以下为 12 月 18 日历史快照。此后的版本、状态和执行边界见上。
+
+### 2026-12-18 历史停止与交接
 
 Owner 要求本轮收尾，仅将已核对的项目源码、测试和文档上传到 `codex/aaos-orbit-v31-win-local`。该次交接不授予后续推送、合并、发布、CI、替换 Green 或滚动容量基线的权限。下次在本机接续时，以实际 Git 状态和[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#aaos-win-close-1217)的 `18-*`、`P19-*` 为准。
 
@@ -29,7 +42,7 @@ Owner 要求本轮收尾，仅将已核对的项目源码、测试和文档上�
 | 源码与云端 CI | 整理开始时，本地和 GitHub 同名分支 `codex/siyuan-exchange-review-20261123` 均为 `262f3f97906ed255041db0182c5fdbcb7dc9be64`，GitHub `main` 为另一提交 `fc53d39d`。全量云端 CI 的 20 项成功绑定源码 `682e91364cb2aacec4b5709d3ac605c27c708f8a`，云端安装为 `0.6.14`。后续分支有容量治理、探针和测试差异，其精确 SHA CI 状态需按实际交付目标核查。[通过运行](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/47156968886) |
 | 实际使用与接受 | 具名工程回执使用其登记的环境与数据。完整 V3 仍需 J4 独立真人评分、X7 真人作答与学习效果、Owner 对具名候选的体验及接受决定。材料已备妥，历史/真实工作区写入、Green 替换和发布均按各自有效授权推进。[Owner 验收入口](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-owner-review-20261204) |
 
-### 下一步按以下顺序接手
+### 2026-12-05 的历史接手顺序
 
 1. **锁定候选和差异。** 用现有 Windows `0.1.00` 基座和累计更新检查需要验收的对象。基座 EXE SHA-256 为 `aff838b8025326a2befb8be739d2268252db08e81a690504334a7fb8221f4154`，累计更新 ZIP SHA-256 为 `0da0c74ede855585fd63e6a67198b6840cb5003a08f338e8e480718ca59647fb`。只补会影响当次验收的差异或实际断点。[基座安装器回执](AAOS-UI-FIRST-EXECUTION-20261009.md#integrated-t3-7568-setup) · [更新包封签与回退](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-post-rustsec-0100-installed-20261204)
 2. **收齐三项人工回执。** J4 用已备盲评包拿到独立评阅。X7 用已备材料记录同一资料版本的前后作答、反馈和复习，收集独立评分。向 Owner 交付候选身份和实际体验入口，记录接受范围及保留意见。[两套材料与验收方式](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-post-rustsec-0100-installed-20261204) · [Owner 回执格式](AAOS-UI-FIRST-EXECUTION-20261009.md#v3-owner-review-20261204)
@@ -40,19 +53,15 @@ Owner 要求本轮收尾，仅将已核对的项目源码、测试和文档上�
 ## 新会话可复制提示词
 
 ```text
-继续推进当前检出的 ArcheAxis-Knowledge-OS（AAOS／星环知识系统），不预设本机盘符或分支。先核当前 Git 工作区、分支、完整 HEAD SHA 和未提交改动，并明确本次要验证或交付的目标 SHA；保护已有成果。读根 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份 V2.3、docs/truth/CLOSED_LOOP_DEFINITION.md 和 docs/current/AAOS-ACTIVE-EXECUTION.json。按 owner_scope_current 选中的决定和 execution_control 核实实际范围、暂停项和权限。项目的实际结果只从 active_progress 指向的唯一执行记录核实。活动指针曾恢复 Owner 选中的闭环实施，自动接续和监控按当前设置执行。
+这是 AAOS／星环知识系统的暂停交接。单独读取本段不授权恢复。若 Owner 未明确要求恢复，只核对和回答，不执行开发、安装、测试、推送或监控。
 
-先看 docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md 的 #aaos-win-close-1217。旧安装资料才查 docs/current/AAOS-AGENT-HANDOFF-CURRENT.md 的 #handoff-integrity-20261205 和 #retired-history-20261205。执行记录先查 #current-execution；历史对账查 #v3-handoff-reconciliation-20261130，再按目标看 #v3-final-physical-and-x8-20261203、#v3-post-rustsec-0100-installed-20261204、#v3-owner-review-20261204 及当日后继内容。旧任务包、旧候选、旧失败和已退役内容在追溯索引里按需查。历史接续以可检索文档为入口，保留现有原件和回执，写清当时决定、为什么退役或被替代、保留的约束、证据位置及原件恢复条件。沿现成清单和 Git 定位原件。停止容量专项、滚动重压缩、搬迁、反复清理及与当前项目无关的重复审计。
+恢复时只在当前 AAOS 仓库工作，先核分支、完整 HEAD、工作树、并行写入者及用户授权。读 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份与 docs/truth/CLOSED_LOOP_DEFINITION.md，再读 docs/current/AAOS-ACTIVE-EXECUTION.json 所选决定和执行控制。唯一进度在 docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md 的 #r19c-pause-1220、#r19c-scope-30。上查 #aaos-r19c-1219、#aaos-core-link-1219 和 #aaos-chain-1218。既有 30 组及历史分母保留，优先补失败或未覆盖的核心流程。
 
-目标是完成 AAOS-SHORTEST-COMPLETE-LOOP-V3 的本期承诺。人类侧跑通资料、研究比较、知识、学习表达、外部实践、反馈复习。AI 侧把任意领域工作中的可复用内容转成知识候选，经治理、授权使用、纠正、版本更新和独立复测。两侧共用带权限、来源和版本的对象，验证保存、重启、导出、备份及恢复。沿 CL-01～07、J1～6、X1～X8 和本期 required 原编号推进。22 格式、37 平台、186 意图和 22 职责只按登记范围和证据认定。首版本地真实模型和专业云接口分别验；真实云推理按现行决定延期。专业实践走外部工具，AAOS 保留 L0 计划、记录和反馈。
+四库和工作台保持同一 React/Tauri 外壳。资料库、学习库、研究库和 AI 库各自承接细分能力，设置与系统诊断按需打开。Rust Core 是唯一业务写入者，Python Worker 隔离。严格绑定工作区、恢复代次、对象、版本、摘要、锚点及用途授权。普通保存不强制联网或模型审批。未确认结果不能自动重发，失权不能继续露出历史敏感内容。
 
-正式宿主沿 SUP-037 的 React/Tauri 融合工作台，Rust Core 为唯一业务写入者，Python workers 隔离。保持 AionUi／DeepTutor／OpenMAIC 融合入口和暗黑／纯白主题，SUP-038 使用现行矢量标志，SUP-039 以默认普通小窗及 1920×1080 满屏为两种状态，中间自然适配，极小尺寸整体缩放；单屏完成本期取证。普通保存、阅读和学习沿既有离线能力。用项目 .venv 和 scripts/runtime/dev.py，保护真实库和来源原件。
+接手先读本轮停点与原始退出码。不要重复套补丁、重跑同版已过测试、向真实库注入夹具或把 Edge 联调移签给安装版。已用的容量、装配、包装与上传许可不续用。按新授权和现行门禁判断是否可复验，保留所有失败和首个异常。历史扩展池不阻塞本轮核心。模型与接口由用户选择。禁止擅自上传原始资料、改 Green、发布、付费、合并主线或额外触发 CI。
 
-现有 Windows 0.1.00 基座与累计更新优先复用。最新累计更新 SHA-256 为 0da0c74ede855585fd63e6a67198b6840cb5003a08f338e8e480718ca59647fb，已完成隔离安装、冷启和正式回退。前序候选有实体两小时、60 Hz 及 X8 冷读回执。源码 682e91364cb2aacec4b5709d3ac605c27c708f8a 的 GitHub Actions 运行 47156968886 有 20 项成功，云端实装版本为 0.6.14。核实当日源码、构建和物料身份，源码 CI、本地实装、实体实测、真实模型、真人质量、Owner 接受都按各自证据记录。只补新差异、实际失败或证据缺口，避免重跑已经等价通过的产品测试。
-
-现在优先收尾已有候选，不另开大改造。先看三个待验收项：J4 独立真人盲评、X7 真人学习效果、Owner 对具名候选的接受。两个本地验收包和样例已在执行记录登记。实际使用前核材料范围，保存原始作答和评分依据。需要真人输入时指出具体待确认动作，同时处理可独立修复的缺口。对要交付的源码 SHA 按现有授权检查相关门禁。发布、Green 替换、真实库写入、对外发送材料和批量删除分别沿现有有效授权。
-
-请先给出简短状态和本会话第一个实质动作，随后直接推进。已验、部分、待验和具名延期分别按原证据写入唯一执行记录。遇到阻塞只暂停受影响项。完成时交代候选标识、实际验收范围、回执路径和剩余责任人。
+交付按候选与环境、合成与真实、操作、结果与反例、回执路径、未验原因与下一步分列。实际模型、原生、CI、扩展和人工签收分别结论。Dot 只审计，Owner 最终签收。
 ```
 
 <a id="project-timeline"></a>
