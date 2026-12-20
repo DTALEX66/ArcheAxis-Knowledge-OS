@@ -1,0 +1,329 @@
+import {open,commit,collect,same,uuid,text,raw,cues,prepare,receive,sha,bytes,ensure} from './exchange.js'
+const assets=globalThis.AAOS_BUNDLE
+const asset=key=>assets?.[key]||'/'+key
+const $=q=>document.querySelector(q)
+const main=$('main')
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const icons={
+ home:'M3 10L12 3L21 10V20H15V14H9V20H3Z',
+ book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
+ add:'M5 12H19M12 5V19',
+ tray:'M3 14L6 4H18L21 14V20H3ZM3 14H8L10 16H14L16 14H21',
+ search:'M16 16L21 21M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5',
+ sun:'M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',
+ pc:'M3 4H21V17H3ZM12 17V21M8 21H16',
+ arrow:'M4 12H20M14 6L20 12L14 18',
+ back:'M20 12H4M10 6L4 12L10 18',
+ mark:'M6 4H18V21L12 17L6 21Z',
+ more:'M10 6L16 12L10 18', file:'M5 3H14L19 8V21H5ZM14 3V9H19M9 13H15M9 17H13',
+ send:'M12 16V3M6 9L12 3L18 9M4 15V21H20V15'
+}
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'
+const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+cl+'" '+attrs+'>'+t+'</button>'
+const ib=(a,k,title)=>btn(a,icon(k),'ib','aria-label="'+title+'"')
+const arrow=icon('more')
+const label=i=>({pdf:'PDF',srt:'字幕',note:'说明',link:'链接'}[i.kind])
+const art=i=>({pdf:'arch',srt:'wave',note:'leaf',link:'city'}[i.kind])
+const title=i=>i.kind==='link'?text(i):i.kind==='note'?text(i).slice(0,42):i.name.replace(/\.[^.]+$/,'')
+const clock=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0')
+const at=l=>l.type==='time'?'第 '+(l.cue_index+1)+' 条字幕 · '+clock(l.start_ms):l.path?'第 '+l.path[0].slice(5)+' 页 · 行 '+l.path[1].slice(5):'第 '+l.page+' 页'
+let state,page='home',reader,toastTimer,busy=false,back='home',renderId=0
+function toast(msg){
+  clearTimeout(toastTimer);$('#toast').textContent=msg
+  toastTimer=setTimeout(()=>$('#toast').textContent='',4800)
+}
+async function save(fn){
+  const next=structuredClone(state)
+  const value=await fn(next)
+  state=await commit(next)
+  return value
+}
+const opBy=(id,s=state)=>s.ops.find(o=>o.id===id)
+const rows=()=>state.ops.flatMap(o=>o.items.map((i,k)=>({o,i,k})))
+const waiting=()=>state.ops.filter(o=>!o.ack).length
+const versions=(o,k)=>o.copies.filter(c=>c.item===k).sort((a,b)=>b.version-a.version)
+const ver=v=>v?'V'+v:'手机原件'
+const stale=o=>o.target&&!same(state.target,o.target)
+const status=o=>stale(o)?'交接已失效':o.sources?'正式入库':o.ack?(o.progress?'续点待选择':'桌面收件箱已收到'):o.digest?'待发 · 等待回执':'手机已保存 · 待发'
+const location=m=>at(m.locator)+' · '+ver(m.v)
+const readAction=(o,k,v=versions(o,k)[0]?.version||0)=>'read:'+o.id+':'+k+':'+v
+function row({o,i,k}){
+  const copy=versions(o,k)[0]
+  return btn(readAction(o,k),`<img alt="" src="${asset(art(i)+'.webp')}"><span><strong>${esc(title(i))}</strong><small>${label(i)} · ${copy?'V'+copy.version+' · 可在手机继续':status(o)}</small></span>${arrow}`,'row')
+}
+function heading(t,extra=''){return '<div class="between"><h2>'+t+'</h2>'+extra+'</div>'}
+function device(){
+  return btn('device',icon('pc')+(state.target?'文件交接':'仅本机')+arrow,'pill')
+}
+function home(){
+  const m=state.mark,o=m&&opBy(m.id),i=o?.items[m.k]
+  const valid=i&&i.sha256===m.sha&&(!m.v||versions(o,m.k).find(c=>c.version===m.v)?.pins[m.cursor]?.place.anchor_id===m.anchor)
+  const has=rows().length
+  const recent=rows().filter(x=>x.o.seen?.[x.k])
+  const t=valid?title(i):has?'打开资料':'收下第一份资料'
+  const subtitle=valid?location(m):has?'手机已留存 '+has+' 份资料':'文件、链接或一段想法'
+  return `<div class="between"><h1>工作台</h1>${device()}</div>
+    <section class="hero">
+      <div class="kicker">${icon('mark')}${valid?'上次读到':'本机留存'}</div>
+      <h2>${esc(t)}</h2><p>${esc(subtitle)}</p>
+      ${btn(valid?'resume':has?'learn':'collect',(valid?'继续阅读':has?'选一份':'收资料')+icon('arrow'),'primary')}
+    </section>
+    ${m&&!valid?'<p>上次的固定版本不可用，请从桌面重新带回。</p>':''}
+    ${heading(recent.length||!has?'最近打开':'本机资料',has?btn('learn','查看全部'+arrow,'link'):'')}
+    ${has?'<div class="cards">'+(recent.length?recent:rows()).sort((a,b)=>(b.o.seen?.[b.k]||0)-(a.o.seen?.[a.k]||0)).slice(0,2).map(({i,o,k})=>btn(readAction(o,k,o.last?.[k]),`<img alt="" src="${asset(art(i)+'.webp')}"><span class="chip">${label(i)}</span><strong>${esc(title(i))}</strong><small>${ver(o.last?.[k]??versions(o,k)[0]?.version)}</small>`,'card')).join('')+'</div>':
+    '<div class="empty">'+icon('book')+'<div><b>还没有阅读记录</b><small>收下的原件可以离线打开。</small></div></div>'}
+    ${heading('桌面交接')}
+    <div class="panel">${btn('queue',icon('tray')+'<span>收件队列<small>'+(waiting()?waiting()+' 项待发':'暂无待发内容')+'</small></span>'+arrow,'row')}
+    ${btn('import',icon('file')+'<span>导入交接文件<small>工作区、回执或阅读副本</small></span>'+arrow,'row')}</div>`
+}
+function learn(search=false){
+  const notes=state.ops.filter(o=>o.progress?.note)
+  return '<h1>'+(search?'搜索':'学习')+'</h1>'+
+    (search?'<input id="query" type="search" placeholder="搜索本机文件名、链接和说明" aria-label="搜索本机资料">':
+     (state.mark?btn('resume',icon('mark')+'<span>继续阅读<small>'+esc(location(state.mark))+'</small></span>'+arrow,'row panel'):'')+heading('本机资料'))+
+    '<div id="results" class="panel">'+(rows().map(row).join('')||'<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>')+'</div>'+
+    (!search&&notes.length?heading('批注与作答')+notes.map(o=>`<article><small>${esc(o.title)} · V${o.progress.pin.version}</small><p>${esc(o.progress.note)}</p><small>${esc(at(o.progress.pin.locator))} · ${status(o)}</small></article>`).join(''):'')
+}
+function collectPage(){
+  return `<div class="between"><h1>收集</h1>${btn('queue','队列 · '+waiting()+arrow,'pill')}</div>
+  <form id="capture">
+    <label class="picker">${icon('add')}<b>选择本地文件</b><small>文本 PDF 或 SRT 字幕 · 共 8 MiB 以内</small><input type="file" multiple accept=".pdf,.srt" id="files"></label>
+    <div id="chosen"></div>
+    <label>网页链接<input type="url" id="url" placeholder="https://" autocomplete="off"></label>
+    <label>说明<textarea id="note" rows="3" placeholder="把想法记在这里"></textarea></label>
+    ${btn('capture','保存到手机','primary wide')}
+  </form><p>无需配对。链接只保存地址，资料不会自动交给 AI。</p>
+  <details><summary>哪些内容要在桌面处理</summary><p>扫描件和照片需在桌面识别，无字幕媒体需转写。请先核对结果，再用于学习。</p></details>
+  ${btn('import','导入桌面交接文件'+arrow,'link')}`
+}
+function queue(){
+  return `<div class="between"><h1>收件队列</h1>${device()}</div>
+  <p>文件需手动送到桌面，带回回执后才算收到。</p>${btn('import',icon('file')+'导入交接文件','wide')}
+  ${state.ops.map(o=>{
+    const d=o.ack?.desktop
+    const conflict=!stale(o)&&d&&d.status&&(d.status==='desktop_only'||d.place&&d.place.anchor_id!==o.progress?.pin.place.anchor_id)
+    return `<article><div class="between"><b class="flag">${status(o)}</b><small>${o.progress?'学习进度':o.items.length+' 项'}</small></div>
+      ${o.items.map((i,k)=>row({o,i,k})).join('')}
+      ${o.progress?'<h3>'+esc(o.title)+'</h3><small>手机 · '+esc(at(o.progress.pin.locator))+' · V'+o.progress.pin.version+'</small><p>'+esc(o.progress.note)+'</p>':''}
+      ${conflict?'<div class="notice"><b>有两处续点</b><p>桌面 · '+(d.locator?esc(at(d.locator)):'另一处位置')+'</p><small>已保留两条。请在桌面选择工作台续点。</small></div>':''}
+      ${o.sources?'<small>'+ (o.copies.length?'已留存阅读副本，原件仍可打开。':'可读原件，解析和核对请在桌面进行。')+'</small>':o.ack&&!o.progress?'<small>待桌面核对，尚未入库。</small>':''}
+      ${stale(o)?'<p>工作区已更换或交接已撤销。旧包不会自动重发。</p>'+(!o.progress?btn('redraft:'+o.id,'另存新草稿','link'):''):!o.ack?btn('export:'+o.id,icon('send')+(o.digest?'再次导出同一包':'导出交接包'),'wide'):''}
+      <details><summary>交接记录</summary><small>操作 ID · ${o.id}</small><small>回执 · ${esc(o.ack?.receipt_id||'尚未带回')}</small></details>
+    </article>`
+  }).join('')||'<p>暂无收件。</p>'}${btn('collect','再收一份'+icon('add'),'link')}`
+}
+function devicePage(){
+  const t=state.target
+  return '<h1>桌面交接</h1><article><b>'+icon('pc')+' 当前未直连</b><p>桌面开关机状态未知。可阅读手机副本、收资料、保留待发内容。</p><small>'+
+   (t?'已记住工作区 · '+esc(t.workspace_id)+'<br>恢复代次 · '+esc(t.restore_epoch):'尚未指定工作区')+'</small></article>'+
+   heading('通过文件交接')+'<ol><li>在桌面导出工作区文件，带到手机。</li><li>从队列导出交接包，手动复制到桌面。</li><li>桌面确认后，导入回执或指定版本。</li></ol>'+
+   btn('import','导入交接文件','primary wide')+btn('queue','打开收件队列'+arrow,'wide')+
+   '<p>只导入来自自己桌面的文件。没有加密或签名，请妥善保管。撤销后不会远程删除已有副本。</p><small id="offline"></small>'
+}
+let pdf,loadingTask,renderTask
+function dispose(){
+  renderId++
+  renderTask?.cancel()
+  renderTask=null
+  loadingTask?.destroy()
+  loadingTask=null
+  pdf=null
+}
+async function startRead(id,k,v,mark=null){
+  const o=opBy(id),i=o?.items[k]
+  ensure(i,'原件未下载，请从手机重新选择。')
+  ensure(await sha(raw(i))===i.sha256&&(!mark||mark.sha===i.sha256),'原件校验失败。请重新取得原件。')
+  const copy=versions(o,k).find(c=>c.version===v)
+  ensure(!v||copy,'固定版本未下载，请在桌面导出该版。')
+  let entries=copy?.pins
+  let fallback=''
+  if(!entries&&i.kind==='srt'){
+    try{entries=cues(i)}catch{fallback='字幕无法定位。保留原文，请在桌面核对。'}
+  }
+  dispose()
+  if(i.kind==='pdf'){
+    try{
+      const lib=await import(asset('pdf.mjs'))
+      lib.GlobalWorkerOptions.workerSrc=asset('pdf.worker.mjs')
+      loadingTask=lib.getDocument({data:raw(i),isEvalSupported:false,useWasm:false,disableAutoFetch:true,disableStream:true,maxImageSize:8000000})
+      pdf=await loadingTask.promise
+      if(!entries)entries=Array.from({length:Math.min(pdf.numPages,5000)},(_,n)=>({locator:{page:n+1}}))
+    }catch{fallback='此设备不能显示这份 PDF。原件已保留，请在桌面打开。'}
+  }
+  const cursor=mark?.cursor||0
+  const entry=entries?.[cursor]
+  if(mark)ensure(entry&&mark.anchor===entry.place?.anchor_id&&JSON.stringify(mark.locator)===JSON.stringify(entry.locator),'保存的页段已不可定位。请带回同一版。')
+  await save(s=>{const x=opBy(id,s);x.seen={...x.seen,[k]:Date.now()};x.last={...x.last,[k]:v}})
+  reader={id,k,v,cursor,entries,copy,fallback,note:mark?.note||state.notes?.[entry?.place?.anchor_id||[id,k,v,cursor].join('-')]||''}
+  if(page!=='reader')back=page
+  show('reader')
+}
+function reading(){
+  const {id,k,v,entries,cursor,copy,fallback,note}=reader
+  const o=opBy(id),i=o.items[k],entry=entries?.[cursor],l=entry?.locator
+  const options=[...versions(o,k).map(c=>c.version),0]
+  const list=options.map(n=>'<option value="'+n+'" '+(n===v?'selected':'')+'>'+ver(n)+(n&&n!==options[0]?' · 旧版':'')+'</option>').join('')
+  return `<div class="between"><small>${label(i)} · 本机可读</small><select aria-label="选择版本" id="versions">${list}</select></div>
+    <h1 class="reader-title">${esc(title(i))}</h1>
+    ${v&&v!==options[0]?'<div class="notice">正在读 V'+v+'，已留存 V'+options[0]+'。不会自动跳转。</div>':''}
+    ${fallback?'<p class="notice">'+fallback+'</p>':''}
+    ${entry?'<div class="between controls">'+ib('prev','back','上一处')+'<b>'+esc(at(l))+'</b>'+ib('next','arrow','下一处')+'</div>':''}
+    ${pdf?'<canvas aria-label="PDF 原件"></canvas><small id="pdfStatus"></small>':''}
+    ${i.kind==='srt'&&entry?'<div class="subtitle"><small>'+clock(l.start_ms)+' – '+clock(l.end_ms)+'</small><blockquote>'+esc(entry.quote)+'</blockquote><small>第 '+(cursor+1)+' / '+entries.length+' 处</small></div>':''}
+    ${entry&&v&&i.kind==='pdf'?'<blockquote>'+esc(entry.quote)+'</blockquote>':''}
+    ${!entry&&i.kind!=='pdf'?'<article class="original">'+esc(text(i))+'</article>':''}
+    ${copy&&copy.total>entries.length?'<p>已带回前 '+entries.length+' 处，更多位置请到桌面打开。</p>':''}
+    ${entry?`<label>批注或作答<textarea rows="2" id="annotation" placeholder="写下你对这一处的理解">${esc(note)}</textarea></label>
+      ${btn('bookmark',icon('mark')+'读到这里','primary wide')}
+      <small>${v&&!stale(o)?'保存到手机，续点和批注由你手动送出。':'只保存在手机。同步精确续点需带回有效的桌面版本。'}</small>`:''}
+    <details><summary>来源、纠错与 AI 使用</summary><p>${esc(i.name)} · ${ver(v)}</p><small>原件 SHA-256 · ${i.sha256}</small>
+    ${o.sources?'<small>资料 ID · '+esc(o.sources[k].source_id)+'</small>':''}
+    ${v?'<small>解析 · '+esc(l.job_id)+' / '+l.attempt+'<br>结果 · '+l.result_sha256+'<br>锚 · '+esc(entry.place.anchor_id)+'</small>':''}
+    <p>核对与纠错状态未带回。收集没有授予 AI 权限。请在桌面查看授权、研究证据和学习成果。</p></details>
+    ${btn('original','另存原件','link')}`
+}
+async function paintPdf(){
+  const token=++renderId,canvas=$('canvas')
+  renderTask?.cancel()
+  if(!canvas||!pdf)return
+  try{
+    const loc=reader.entries[reader.cursor].locator
+    const p=await pdf.getPage(loc.page||Number(loc.path[0].slice(5)))
+    if(token!==renderId)return
+    const viewport=p.getViewport({scale:Math.min(2,canvas.clientWidth*devicePixelRatio/p.getViewport({scale:1}).width)})
+    ensure(viewport.width*viewport.height<8000000,'页面太大')
+    canvas.width=viewport.width;canvas.height=viewport.height
+    renderTask=p.render({canvasContext:canvas.getContext('2d'),viewport})
+    await renderTask.promise
+    if(token===renderId)$('#pdfStatus').textContent='原件 · 第 '+p.pageNumber+' / '+pdf.numPages+' 页'
+  }catch{if(token===renderId)$('#pdfStatus').textContent='此页无法展示，请在桌面查看原件。'}
+}
+async function bookmark(){
+  const {id,k,v,cursor,entries}=reader
+  const pin=entries[cursor]
+  const note=$('#annotation').value
+  ensure(bytes(note).length<=4096,'批注过长，请缩短到 4096 字节以内。')
+  await save(s=>{
+    const o=opBy(id,s)
+    s.mark={id,k,v,cursor,locator:pin.locator,anchor:pin.place?.anchor_id,note,sha:o.items[k].sha256}
+    const key=pin.place?.anchor_id||[id,k,v,cursor].join('-')
+    s.notes={...s.notes,[key]:note}
+    if(v&&!stale(o)){
+      const progress={pin,note}
+      if(!s.ops.some(x=>same(x.target,o.target)&&JSON.stringify(x.progress)===JSON.stringify(progress)))
+        s.ops.unshift({id:uuid(),items:[],progress,title:title(o.items[k]),copies:[],target:o.target})
+    }
+  })
+  show('home');toast('已保存到手机')
+}
+function show(route){
+  if(page==='reader'&&route!=='reader')dispose()
+  document.body.dataset.page=route
+  page=route
+  document.documentElement.dataset.theme=state.theme
+  $('header').innerHTML=(['reader','device','queue','search'].includes(route)?ib('back','back','返回'):'')+
+    btn('home','<img src="'+asset('brand.svg')+'" alt="">星环','brand')+'<div class="tools">'+ib('search','search','搜索')+ib('theme','sun','切换主题')+ib('device','pc','桌面交接')+'</div>'
+  $('nav').innerHTML=[['home','继续','home'],['learn','学习','book'],['collect','收集','tray']].map(([k,t,s])=>
+    btn(k,icon(s)+t,'',k===({reader:'learn',queue:'collect'}[page]||page)?'aria-current="page"':'')).join('')
+  main.innerHTML=({home,collect:collectPage,learn,queue,search:()=>learn(true),reader:reading,device:devicePage})[page]()
+  if(route==='reader'){
+    const {entries,cursor}=reader
+    if(entries){
+      $('[data-a="prev"]').disabled=cursor===0
+      $('[data-a="next"]').disabled=cursor===entries.length-1
+    }
+    paintPdf()
+  }
+  if(route==='search')$('#query').focus()
+  if(route==='device'&&assets)$('#offline').textContent='单文件离线版。请保留原文件及浏览器数据。'
+  else if(route==='device'&&'caches' in window)caches.match('/').then(v=>{if($('#offline'))$('#offline').textContent=v?'本机已缓存应用。清理浏览器数据会丢失副本。':'应用尚未缓存，请保持页面打开。'})
+  main.scrollTo(0,0)
+  window.scrollTo(0,0)
+}
+function download(data,name){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+async function act(action){
+  const [a,id,k,v]=action.split(':')
+  if(page==='reader'&&$('#annotation')&&$('#annotation').value!==reader.note&&['back','home','search','device','learn','collect'].includes(a)&&!confirm('这段批注还没保存。放弃修改并离开？'))return
+  if(a==='back')return show(page==='reader'?back:'home')
+  if(a==='theme'){
+    await save(s=>s.theme=s.theme==='dark'?'light':'dark')
+    document.documentElement.dataset.theme=state.theme;return
+  }
+  if(a==='capture'){
+    const op=await collect([...$('#files').files],$('#url').value.trim(),$('#note').value.trim())
+    await save(s=>s.ops.unshift(op));show('queue');toast('手机已保存');return
+  }
+  if(a==='import')return $('#exchange').click()
+  if(a==='export'){
+    if(!state.target){show('device');toast('草稿已保留。请先导入工作区文件。');return}
+    const body=await save(s=>prepare(opBy(id,s),s.target))
+    download(body,id+'.aaoshandoff');show('queue');return
+  }
+  if(a==='redraft'){
+    await save(s=>s.ops.unshift({id:uuid(),items:opBy(id,s).items,progress:null,copies:[]}))
+    show('queue');return
+  }
+  if(a==='original'){
+    const i=opBy(reader.id).items[reader.k]
+    download(raw(i),i.name);return
+  }
+  if(a==='read')return startRead(id,Number(k),Number(v))
+  if(a==='resume'){
+    const m=state.mark
+    return startRead(m.id,m.k,m.v,m)
+  }
+  if(a==='prev'||a==='next'){
+    const cursor=reader.cursor+(a==='prev'?-1:1)
+    const entry=reader.entries[cursor]
+    if(!entry)return
+    if($('#annotation').value!==reader.note&&!confirm('这段批注还没保存。放弃修改并切换位置？'))return
+    reader.cursor=cursor
+    reader.note=state.notes?.[entry.place?.anchor_id||[reader.id,reader.k,reader.v,cursor].join('-')]||''
+    show('reader');return
+  }
+  if(a==='bookmark')return bookmark()
+  show(a)
+}
+async function run(fn){
+  if(busy)return
+  busy=true
+  try{await fn()}catch(e){
+    toast(e instanceof SyntaxError||e instanceof TypeError?'文件或内容无效，请核对格式。原有记录已保留。':e.message)
+  }finally{busy=false}
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-a]')
+  if(button)run(()=>act(button.dataset.a))
+})
+document.addEventListener('input',e=>{
+  if(e.target.id==='query'){
+    const q=e.target.value.toLowerCase().trim()
+    $('#results').innerHTML=rows().filter(({i})=>(i.name+' '+(['note','link'].includes(i.kind)?text(i):'')).toLowerCase().includes(q)).map(row).join('')||'<p class="pad">没有匹配的本机资料。</p>'
+  }
+})
+document.addEventListener('submit',e=>e.preventDefault())
+document.addEventListener('change',e=>{
+  const field=e.target
+  if(field.id==='files')$('#chosen').textContent=[...field.files].map(f=>f.name).join(' · ')
+  if(field.id==='versions')run(async()=>{
+    const version=Number(field.value)
+    field.value=String(reader.v)
+    if($('#annotation')&&$('#annotation').value!==reader.note&&!confirm('批注还没保存。放弃并切换版本？'))return
+    await startRead(reader.id,reader.k,version)
+  })
+  if(field.id==='exchange')run(async()=>{
+    const file=field.files[0]
+    field.value=''
+    if(!file)return
+    ensure(file.size<=2*1024*1024,'回传文件过大。请选择回执或阅读副本。')
+    const data=JSON.parse(await file.text())
+    const msg=await save(s=>receive(s,data))
+    show('queue');toast(msg)
+  })
+})
+if(!assets&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>toast('应用离线缓存失败。请在本机安全环境重试。'))
+try{state=await open();show('home')}catch{main.textContent='无法打开本机存储。请检查浏览器权限与可用空间，再重新打开。'}

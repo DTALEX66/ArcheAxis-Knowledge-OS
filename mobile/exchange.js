@@ -1,0 +1,159 @@
+// The browser owns only drafts, receipts and selected reading copies.
+// One atomic transaction per action. A stale tab cannot overwrite a newer queue.
+const encoder=new TextEncoder()
+export const uuid=()=>crypto.randomUUID().replaceAll('-','')
+export const bytes=s=>encoder.encode(s)
+export const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('')
+export const ensure=(test,reason)=>{if(!test) throw Error(reason)}
+export const raw=item=>Uint8Array.from(atob(item.content_base64),c=>c.charCodeAt(0))
+export const text=item=>new TextDecoder('utf-8',{fatal:true}).decode(raw(item))
+export const limit=8*1024*1024
+export const same=(a,b)=>!!a&&!!b&&a.workspace_id===b.workspace_id&&a.restore_epoch===b.restore_epoch&&a.ticket===b.ticket
+const validHash=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v)
+const validId=v=>typeof v==='string'&&/^[0-9a-f]{32}$/.test(v)
+export const state0={seq:0,ops:[],theme:'dark'}
+let db
+export async function open(){
+  db=await new Promise((ok,no)=>{
+    const r=indexedDB.open('aaos-companion',1)
+    r.onupgradeneeded=()=>r.result.createObjectStore('local')
+    r.onsuccess=()=>ok(r.result)
+    r.onerror=()=>no(r.error)
+  })
+  return new Promise((ok,no)=>{
+    const r=db.transaction('local').objectStore('local').get('state')
+    r.onsuccess=()=>ok(r.result||structuredClone(state0))
+    r.onerror=()=>no(r.error)
+  })
+}
+export function commit(next){
+  return new Promise((ok,no)=>{
+    const tx=db.transaction('local','readwrite',{durability:'strict'})
+    const store=tx.objectStore('local')
+    const r=store.get('state')
+    tx.onabort=()=>no(Error('存储空间不足或写入中断。请保留原件，释放空间后重试。'))
+    tx.oncomplete=()=>ok(next)
+    r.onsuccess=()=>{
+      if((r.result?.seq||0)!==next.seq){no(Error('另一个窗口保存了新内容。请刷新后重新选择。'));tx.abort();return}
+      next.seq++
+      store.put(next,'state')
+    }
+  })
+}
+export function cues(item){
+  const ms=s=>s.split(/[:,.]/).reduce((v,n,i)=>v*(i===3?1000:60)+Number(i===3?n.padEnd(3,'0'):n),0)
+  return text(item).replace(/\r\n?/g,'\n').trim().split(/\n[ \t]*\n+/).map((block,i)=>{
+    const match=block.match(/^(?:\d+\n)?(\d+:[0-5]\d:[0-5]\d[,.]\d{1,3})\s*-->\s*(\d+:[0-5]\d:[0-5]\d[,.]\d{1,3})[^\n]*\n([^]*)$/)
+    ensure(match&&ms(match[2])>ms(match[1])&&i<5000,'字幕暂不可定位。请在桌面核对时间和编码。')
+    return {quote:match[3],locator:{type:'time',cue_index:i,start_ms:ms(match[1]),end_ms:ms(match[2])}}
+  })
+}
+async function item(name,kind,b){
+  ensure(b.length>0&&b.length<=limit,'原件为空或超过 8 MiB。请在桌面处理。')
+  ensure(bytes(name).length<=240&&!/^[.]|[\\/:<>"|?*\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(name)&&name.trim()===name,'文件名过长或有路径字符。请改名后再选。')
+  let data=''
+  for(let i=0;i<b.length;i+=16384)data+=String.fromCharCode(...b.subarray(i,i+16384))
+  const value={name,kind,size:b.length,sha256:await sha(b),content_base64:btoa(data)}
+  if(kind==='pdf')ensure(data.startsWith('%PDF-'),'文件头无法识别，请核对 PDF。')
+  if(kind==='srt')ensure(text(value).includes('-->'),'请核对字幕时间轴。')
+  return value
+}
+export async function collect(files,url,note){
+  ensure(files.length+Number(!!url)+Number(!!note)<=8,'每次最多收 8 项，请分开保存。')
+  const incoming=files.reduce((sum,f)=>sum+f.size,0)+bytes(url+note).length
+  ensure(incoming<=limit,'选中的文件超过 8 MiB，请分开收集或在桌面处理。')
+  const space=await navigator.storage?.estimate?.().catch(()=>null)
+  if(space?.quota>0)ensure(space.usage+Math.ceil(incoming*4/3)<=space.quota,'存储空间不足。请保留原件，释放空间后再保存。')
+  const items=[]
+  let total=0
+  for(const f of files){
+    total+=f.size
+    ensure(total<=limit,'选中的文件超过 8 MiB，请分开收集或在桌面处理。')
+    const kind=f.name.split('.').pop().toLowerCase()
+    ensure(['srt','pdf'].includes(kind),'照片、扫描件和音视频请在桌面处理。')
+    items.push(await item(f.name,kind,new Uint8Array(await f.arrayBuffer())))
+  }
+  if(url){
+    const u=new URL(url)
+    ensure(['https:','http:'].includes(u.protocol)&&!u.username&&!u.password&&!u.href.includes('@')&&bytes(u.href).length<=4096,'请使用不带账户信息的网页链接。')
+    items.push(await item('网页链接.txt','link',bytes(u.href)))
+  }
+  if(note){
+    ensure(bytes(note).length<=65536&&!note.includes('\0'),'说明过长或含无效字符。')
+    items.push(await item('收集说明.txt','note',bytes(note)))
+  }
+  ensure(items.length&&items.reduce((s,i)=>s+i.size,0)<=limit,'请选择原件、粘贴链接或填写说明，合计最多 8 MiB。')
+  ensure(new Set(items.map(i=>i.sha256)).size===items.length,'选中了相同内容，请只保留一份。')
+  return {id:uuid(),items,progress:null,copies:[]}
+}
+export function wire(op){
+  return JSON.stringify({format:'aaoshandoff/1',operation_id:op.id,target:op.target,items:op.items,progress:op.progress})
+}
+export async function prepare(op,target){
+  ensure(target,'先导入桌面工作区文件。草稿已保存在手机。')
+  ensure(!op.target||same(target,op.target),'旧交接标识已失效。请核对工作区，另存为新草稿。')
+  op.target=target
+  const body=wire(op)
+  const digest=await sha(bytes(body))
+  ensure(!op.digest||digest===op.digest,'原包内容已改变，请另存新草稿。')
+  op.digest=digest
+  return body
+}
+export async function receive(state,data){
+  const f=data.format
+  if(f==='aaos.target/1'){
+    const t=data.target
+    ensure(validId(t.ticket)&&validId(t.workspace_id)&&(t.restore_epoch==='initial'||validId(t.restore_epoch)),'工作区文件无效。')
+    const target={ticket:t.ticket,workspace_id:t.workspace_id,restore_epoch:t.restore_epoch}
+    if(state.target&&!same(state.target,t)){
+      ensure(confirm('更换交接工作区或恢复代次？旧包保留，不能自动重发。'),'已保留原工作区。')
+      state.retired=[...(state.retired||[]),state.target.ticket]
+    }
+    ensure(!state.retired?.includes(t.ticket),'已失效的工作区文件。请从桌面重新取得。')
+    state.target=target
+    return '已记住工作区。仍通过文件交接。'
+  }
+  if(f==='aaos.revoked/1'){
+    ensure(same(state.target,data.target),'撤销记录不属于此工作区。')
+    state.retired=[...(state.retired||[]),state.target.ticket]
+    state.target=null
+    return '交接已撤销。手机副本保留。'
+  }
+  ensure(['aaos.receipt/1','aaos.admitted/1','aaos.copy/1'].includes(f),'请选择桌面导出的工作区、回执或阅读副本。')
+  const admission=f==='aaos.copy/1'?data.admission:f==='aaos.admitted/1'?data:null
+  const ack=admission?admission.receipt:data
+  const op=state.ops.find(o=>o.id===ack.operation_id)
+  ensure(op?.digest&&validId(ack.receipt_id)&&ack.format==='aaos.receipt/1'&&same(ack.target,op.target)&&same(state.target,op.target)
+      &&ack.request_sha256===op.digest&&(!op.ack||ack.receipt_id===op.ack.receipt_id)&&ack.state===(op.progress?'candidate':'inbox'),'回执与原包或工作区不符。待发内容已保留。')
+  op.ack=ack
+  if(!admission)return op.progress?'桌面已保留候选续点。':'桌面收件箱已收到。'
+  ensure(!op.progress&&admission.format==='aaos.admitted/1'&&admission.sources.length===op.items.length&&op.items.every((i,k)=>{
+    const s=admission.sources[k]
+    return s.source_revision===i.sha256&&s.kind===i.kind&&/^src_[0-9a-f]{24}$/.test(s.source_id)
+  }),'原件版本不符，请在桌面重导。')
+  op.sources=admission.sources
+  if(f!=='aaos.copy/1')return '已正式入库。解析和核对请在桌面进行。'
+  const {item,version,pins}=data
+  const s=op.sources[item]
+  ensure(Number.isInteger(item)&&s&&Number.isSafeInteger(version)&&version>0&&Array.isArray(pins)&&pins.length&&pins.length<=64,'阅读版本不可用。')
+  const timeline=s.kind==='srt'?cues(op.items[item]):null
+  const job=pins[0].locator.job_id
+  for(const p of pins){
+    const l=p.locator
+    ensure(p.version===version&&p.place.source_id===s.source_id&&p.place.source_revision===s.source_revision
+      &&/^anc_[0-9a-f]{24}$/.test(p.place.anchor_id)&&p.place.kind==='source'&&l.job_id===job&&/^mobile-[0-9a-f]{32}$/.test(job)
+      &&l.attempt===pins[0].locator.attempt&&Number.isInteger(l.attempt)&&l.attempt>0&&validHash(l.result_sha256)
+      &&l.result_sha256===pins[0].locator.result_sha256&&typeof p.quote==='string'&&l.checksum===await sha(bytes(p.quote)),'定位校验失败，请重新导出该版本。')
+    if(timeline){
+      const line=timeline[l.cue_index]?.locator
+      ensure(l.type==='time'&&Number.isInteger(l.cue_index)&&line&&line.start_ms===l.start_ms&&line.end_ms===l.end_ms,'字幕序号或时间与原件不符。')
+    }else{
+      ensure(s.kind==='pdf'&&l.type==='pdf_line'&&l.kind==='line'&&/^page-[1-9]\d*$/.test(l.path[0])&&/^line-[1-9]\d*$/.test(l.path[1])
+        &&Number.isInteger(l.char_start)&&l.char_start>=0&&l.char_end-l.char_start===Array.from(p.quote).length,'PDF 页段无法定位。')
+    }
+  }
+  const old=op.copies.find(c=>c.item===item&&c.version===version)
+  ensure(!old||JSON.stringify(old.pins)===JSON.stringify(pins),'版本冲突。保留旧版，请在桌面核对。')
+  if(!old)op.copies.push({item,version,pins,total:data.total})
+  return '已留存 V'+version+'，可在手机继续。'
+}
