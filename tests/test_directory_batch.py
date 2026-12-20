@@ -319,17 +319,18 @@ def test_a_third_run_still_skips(tmp_path):
     assert decidable["notes.md"]["status"] == "enqueued", "the decision must read the last real attempt"
 
 
+@pytest.mark.parametrize("extension", ["sy", "jsonl", "ndjson", "eml", "epub", "rtf", "odt", "ods", "odp"])
 @pytest.mark.parametrize("verify_first", [True, False])
-def test_existing_siyuan_original_is_resumed_once_after_route_is_added(tmp_path, monkeypatch, verify_first):
+def test_existing_text_original_is_resumed_once_after_route_is_added(tmp_path, monkeypatch, verify_first, extension):
     root = tmp_path / "folder"
     root.mkdir()
-    source = root / "原件.SY"
+    source = root / f"原件.{extension.upper()}"
     source.write_text("native fixture", encoding="utf-8")
     (root / "readme.md").write_text("# Existing job", encoding="utf-8")
     (root / "unknown.xyz").write_text("custody only", encoding="utf-8")
     manifest = tmp_path / "old.jsonl"
     with monkeypatch.context() as older:
-        older.delitem(batch.KIND_BY_EXTENSION, "sy")
+        older.delitem(batch.KIND_BY_EXTENSION, extension, raising=False)
         before = batch.run_batch(root, core_call=FakeCore(), manifest_path=manifest)
     old = next(row for row in before["entries"] if row["path"] == source.name)
     assert old["status"] == "imported_no_job" and old["kind"] is None

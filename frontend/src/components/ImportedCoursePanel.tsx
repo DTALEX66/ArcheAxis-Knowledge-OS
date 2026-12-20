@@ -319,9 +319,10 @@ function CoursePreview({ course, identity, stored, onDirtyChange }: { course: Co
 }
 type CourseSlideMedia = SavedSlideMedia & { index: number };
 type CourseSceneMedia = { placements: CourseSlideMedia[]; videoActions: string[] };
-export function TextSlide({ slide, focusElement, media = [], player }: {
+export function TextSlide({ slide, focusElement, media = [], player, reflow }: {
   slide: ImportedTextSlide; focusElement?: string; media?: readonly CourseSlideMedia[];
   player?: { id: string; element: ReactNode };
+  reflow?: boolean;
 }) {
   const background = slide.background as Record<string, unknown> | undefined;
   const backgroundColor = typeof background?.color === "string" ? background.color : String(slide.theme.backgroundColor);
@@ -331,7 +332,12 @@ export function TextSlide({ slide, focusElement, media = [], player }: {
       width: `${element.width / slide.viewportSize * 100}%`, height: `${element.height / height * 100}%`,
       transform: `rotate(${element.rotate}deg)`,
   });
+  // Retain the column of each comparison point. The narrow grid lets rows
+  // grow with their text instead of giving every box a separate scrollbar.
+  const flow = reflow && !media.length && slide.elements.every(element => element.rotate === 0);
+  const column = (x: number) => Math.max(1, Math.min(101, 1 + Math.round(100 * x / slide.viewportSize)));
   const elements = slide.elements.map(element => <div key={element.id} className="imported-course-slide-text" data-focused={element.id === focusElement ? "true" : undefined} style={{
+      gridColumn: flow ? `${Math.min(100,column(element.left))} / ${column(element.left+element.width)}` : undefined,
       ...geometry(element), color: element.defaultColor,
       outline: element.id === focusElement ? "3px solid currentColor" : undefined,
     }}>{slideText(element.content)}</div>);
@@ -342,7 +348,7 @@ export function TextSlide({ slide, focusElement, media = [], player }: {
         {player?.id === item.id ? player.element : <span>课件中的本地视频</span>}
       </div>);
   }
-  return <div className="imported-course-slide" aria-label={media.length ? "静态幻灯片" : "文本幻灯片"}
+  return <div className="imported-course-slide" data-reflow={flow || undefined} aria-label={media.length ? "静态幻灯片" : "文本幻灯片"}
     style={{ aspectRatio: `${1 / slide.viewportRatio}`, backgroundColor }}>
     {elements}
   </div>;

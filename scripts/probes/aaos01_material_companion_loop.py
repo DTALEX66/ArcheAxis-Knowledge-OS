@@ -200,7 +200,7 @@ def run(ui, read, js, wait, screenshot, document, saved, stage):
         raw = document["text_projection"].encode("utf-16-le")
         assert selection["end_utf16"] == len(raw) // 2 and selection["quote_sha256"] == hashlib.sha256(raw.decode("utf-16-le").encode()).hexdigest()
         assert request["model_configuration"] == stage["resolved"]["material"]
-        ui.click_revealed("确认提问或查询原请求", scope)
+        ui.click_revealed("确认发送本次提问", scope)
         wait_execution(js, wait, stage, "material", preview)
         wait("return " + node(scope) + ".textContent.includes('回答已记录，仍是待判断的模型候选。')", seconds=150)
         expected.append(("material_question", False)); assert_calls(proof(js), expected)
@@ -295,7 +295,7 @@ def run_cancel(ui, read, js, wait, screenshot, document, stage, poll):
                 ui.type("材料问题", questions["material_question"], scope=scope)
                 ui.type("提问用途", "自有合成材料取消验证", scope=scope)
                 op, cancel_op, status_op = "material_question", "material_question_cancel", "material_question_status"
-                preview_label, execute_label, cancel_label = "预览材料提问", "确认提问或查询原请求", "取消材料提问"
+                preview_label, execute_label, cancel_label = "预览材料提问", "确认发送本次提问", "取消材料提问"
             else:
                 # 材料取消保留自有合成草稿；沿用产品的受信离开确认。
                 ui.page("14", confirm_navigation=True)
@@ -331,7 +331,7 @@ def run_cancel(ui, read, js, wait, screenshot, document, stage, poll):
             item["receipt"] = read(status_op, {"body": identity})
             assert_cancelled_receipt(item["receipt"], preview, purpose)
             expected.extend([(op, False), (cancel_op, False)]); assert_calls(proof(js), expected)
-            message = "执行失败或取消，原请求和材料保留。" if purpose == "material" else "cancelled"
+            message = "材料提问已取消，提供者是否停止尚未确认。" if purpose == "material" else "cancelled"
             if purpose == "material":
                 wait("return " + node(scope) + ".textContent.includes(" + json.dumps(message) + ")")
             else:

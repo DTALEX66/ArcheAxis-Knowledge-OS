@@ -22,7 +22,7 @@
 | 当前做什么、做到哪里 | 范围/顺序/暂停/权限只读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)；实际结果与未完成项只读其`active_progress`指向的[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)，接续读[当前交接](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)。历史“只审计”、PASS或旧暂停不冒充后继状态。 |
 | 2026-11-12审计后的执行选择 | Owner要求先归档再执行，随后明确完成现行闭环定义目标；持续补齐前后端与必要验收，不以局部切片代替完成。读[归档与来源](workspace/intake/20261112-local-audit/README.md)、[Owner决定第三十节](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#三十本地审计归档与首批实施2026-11-12)和SUP-035；保留身份V2.3、闭环V3、SUP-034及原稳定ID，具体进度仍归唯一执行记录。 |
 | 正式客户端的融合界面 | [Owner 决定第三十二节](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)与 SUP-037 将 AionUi、DeepTutor、OpenMAIC 的融合布局设为正式前端入口，仅提供暗黑和纯白。SUP-036 记录旧界面的冻结基线。 |
-| 工作台与研究页 | [Orbit V3.1 的指定原稿及适用范围](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)按 SUP-040 承接正式融合宿主。 |
+| 工作台与四库 | [现行入口、分工和兼容范围](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)按 SUP-041 承接正式融合宿主。[Orbit V3.1](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)保留历史对照。 |
 | 正式客户端的标题栏标志 | SUP-038 选定[命名契约登记的 Owner 矢量源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)。此前 PNG 对应历史构建。 |
 | 首版窗口适配 | [Owner 原要求及澄清](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-fit-20261130)与 SUP-039 纠正了对旧显示基线的执行解释。验收沿[唯一闭环 V3 第 6 节](docs/truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则)。 |
 

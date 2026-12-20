@@ -92,8 +92,9 @@ describe("SIMULATED template write lifecycle; real Core separately qualified",()
     let lost=true;api.call.mockImplementation(async(op,payload)=>{const result=await host(op,payload);if(op==="document_create"&&lost){lost=false;throw new Error("lost ACK");}return result;});
     const dirty=vi.fn();render(<TemplateWorkspace onOpen={vi.fn()} onDirtyChange={dirty}/>);
     await screen.findByRole("button",{name:"saved · v1"});fireEvent.click(screen.getByRole("button",{name:"创建学科对象"}));
-    await screen.findByText(/模板请求结果尚未确认/);expect(screen.getByRole("button",{name:"创建学科对象"})).toBeDisabled();
-    fireEvent.click(screen.getByRole("button",{name:"重试冻结模板请求"}));await screen.findByText(/模板对象与属性已保存并完整读回/);
+    await screen.findByText(/模板请求结果尚未确认；草稿和冻结请求保留/);expect(screen.getByRole("button",{name:"创建学科对象"})).toBeDisabled();
+    const retry=screen.getByRole("button",{name:"重试冻结模板请求"});expect(retry).toBeEnabled();
+    fireEvent.click(retry);await screen.findByText(/模板对象与属性已保存并完整读回/);
     const calls=api.call.mock.calls.filter(([op])=>op==="document_create");expect(calls).toHaveLength(2);expect(calls[0][1]).toEqual(calls[1][1]);expect(docs).toHaveLength(2);
     await waitFor(()=>expect(dirty).toHaveBeenLastCalledWith(false));
   });
@@ -102,7 +103,7 @@ describe("SIMULATED template write lifecycle; real Core separately qualified",()
     const dirty=vi.fn();render(<TemplateWorkspace onOpen={vi.fn()} onDirtyChange={dirty}/>);
     fireEvent.click(await screen.findByRole("button",{name:"saved · v1"}));
     fireEvent.change(screen.getByLabelText("status"),{target:{value:"sent"}});fireEvent.click(screen.getByRole("button",{name:"保存模板属性与关系"}));
-    await screen.findByText(/模板请求结果尚未确认/);fireEvent.change(screen.getByLabelText("status"),{target:{value:"later"}});
+    await screen.findByText(/模板请求结果尚未确认；草稿和冻结请求保留/);fireEvent.change(screen.getByLabelText("status"),{target:{value:"later"}});
     fireEvent.click(screen.getByRole("button",{name:"核对冻结模板请求"}));await screen.findByText(/后续属性修改仍未保存/);
     expect(screen.getByLabelText("status")).toHaveValue("later");expect(api.call.mock.calls.filter(([op])=>op==="document_draft")).toHaveLength(1);
     expect(binding(docs[0])?.fields.status).toBe("sent");await waitFor(()=>expect(dirty).toHaveBeenLastCalledWith(true));

@@ -21,6 +21,11 @@ def load_probe():
     spec = importlib.util.spec_from_file_location("grouped_native_probe_contract", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    contract = module.ai_receipt_contract
+    def configured_contract():
+        with patch.dict(os.environ, {"ARCHEAXIS_MACHINE_MODEL": "chosen-local"}):
+            return contract()
+    module.ai_receipt_contract = configured_contract
     return module
 
 
@@ -232,7 +237,9 @@ class GroupedNativeProbeTests(unittest.TestCase):
         self.assertEqual(stage['saved_deep_binding']['configuration'], after)
         self.assertEqual(stage['saved_deep_binding']['configuration_inference_calls'], 0)
         for purpose in purposes:
-            self.assertTrue(any(purpose + " / " + lane.upper() in action for action in actions))
+            label = {"answer": "AI 回答", "retest": "AI 复测", "material": "材料问答", "companion": "日常陪伴"}[purpose]
+            expected = label + (" / 快速" if lane == "fast" else " / 深度")
+            self.assertTrue(any(expected in action for action in actions))
 
     def test_fast_binding_uses_formal_ui_and_matching_resolved_profile(self):
         self.test_saved_binding_waits_for_load_and_opens_advanced_before_all_fields_and_bindings(lane="fast")
@@ -746,7 +753,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
             with patch.object(ui, "click_revealed_selector", click):
                 ui.open_reader_source_tools()
             self.assertEqual(len(clicks), 1 if initially_open else 2)
-            self.assertIn("整理此来源为知识候选", clicks[-1])
+            self.assertIn("解析原件并整理为知识候选", clicks[-1])
 
     def test_reader_source_tools_refuses_failed_or_ambiguous_disclosure(self):
         probe = load_probe()

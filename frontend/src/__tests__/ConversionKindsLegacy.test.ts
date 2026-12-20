@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { conversionKindFor, legacyOfficeRequirementFor } from "../api/conversionKinds";
+it.each(["jsonl", "NDJSON", "epub", "eml", "rtf", "odt", "ods", "odp"])("uses the text route for .%s", ext => {
+  expect(conversionKindFor("原件." + ext)).toBe("text");
+});
 describe("Legacy Office request kinds do not imply runtime qualification", () => {
   it.each(["saved.doc", "saved.DOC", "sheet.xls", "slide.ppt"])("maps Core-supported %s to Office with unmet engine requirement", name => {
     expect(conversionKindFor(name)).toBe("office");

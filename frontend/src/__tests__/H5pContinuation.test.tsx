@@ -110,7 +110,7 @@ describe("H5P external continuation", () => {
     const original = { name: "Berries.h5p", size: data.bytes.length, arrayBuffer: async () => data.bytes.buffer };
     fireEvent.change(input, { target: { files: [original] } });
     fireEvent.click(screen.getByRole("button", { name: "核对原件并下载续做配置" }));
-    await screen.findByText(/player.options/);
+    await screen.findByText("续做配置已交给浏览器下载。");
     const [json, filename, mediaType] = vi.mocked(downloadBytes).mock.calls[0];
     expect(filename).toBe(legacyRecordId + "-resume.json");
     expect(mediaType).toBe("application/json");

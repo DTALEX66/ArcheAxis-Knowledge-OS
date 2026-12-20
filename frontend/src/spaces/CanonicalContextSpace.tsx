@@ -7,12 +7,13 @@ import { documentRequestIdentity } from "../presentation/documentRequestIdentity
 import { localExpiryValue, parseLocalExpiry, expiryDescription } from "../presentation/localExpiry";
 import { compactIdentity, contextRowLabels, displayTitle } from "../presentation/display";
 import { ContextSnapshotMismatch, verifyContextSnapshot } from "../presentation/contextSnapshot";
-import { useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
+import { grantScopeHold, notifyGrantWrite, useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
 import { failureMessage, stateLabel } from "../presentation/labels";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import type { ObjectReference } from "../api/generated/research-contract";
 
+const revokedWithDraft = "已撤回并核对原授权。未保存的编辑已保留为新草稿，尚未授权。";
 const revokeChecked = "撤回未保存，原授权仍有效";
 const revokeUnknown = "撤回未保存，原授权状态待核对";
 type Draft = { value: ContextGrantDto; envelope: Record<string, unknown>; base: DocumentDto | null; serial: number; dirty: boolean };
@@ -35,6 +36,12 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
   const [refusedRevoke, setRefusedRevoke] = useState<{base:DocumentDto; workspace:string|null; checked:boolean}|null>(null);
   const draft = useRef<Draft>(blank()); const attempt = useRef<Attempt | null>(null);
   const written = useRef<DocumentDto | null>(null);
+  const peerTicket = useRef<string | null>(null);
+  function notifyPeers(id: string, state: GrantWrite["state"]) {
+    const ticket = peerTicket.current ??= crypto.randomUUID();
+    notifyGrantWrite({ id, state, ticket });
+    if (state === "settled") peerTicket.current = null;
+  }
   const documentLease=useDocumentWriteLease(draft.current.base?.document_id);
   const dirtyOwner = useId();
   const mounted = useRef(true), epoch = useRef(0), saving = useRef(false);
@@ -93,8 +100,13 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
         || (receipt && (receipt.document_id !== doc.document_id || receipt.version !== doc.version || receipt.content_sha256 !== doc.content_sha256))
         || !equal(metadata(doc), frozen.value) || !equal(doc.editor_json, requestedEditor(frozen))) return false;
     const current = draft.current;
-    current.base = doc; current.envelope = structuredClone(record(doc.editor_json)); current.dirty = current.serial !== frozen.serial;
-    if (!current.dirty) current.value = structuredClone(frozen.value);
+    if (frozen.value.state === "revoked" && current.base && !equal(current.value, metadata(current.base))) {
+      // The original document is now terminal. Keep edits in memory without granting or creating another record.
+      draft.current = { ...blank(), value: { ...current.value, state: "candidate" }, dirty: true, serial: current.serial + 1 };
+    } else {
+      current.base = doc; current.envelope = structuredClone(record(doc.editor_json)); current.dirty = current.serial !== frozen.serial;
+      if (!current.dirty) current.value = structuredClone(frozen.value);
+    }
     attempt.current = null; written.current = null;
     return true;
   }
@@ -113,7 +125,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
     const last = workspace.session.getSnapshot();
     return last.status === "ready" && last.server?.workspace_id === server.workspace_id &&
       last.server.restore_epoch === "initial" && !last.server.recovery_requires_confirmation &&
-      read.document_id === base.document_id && read.version === base.version &&
+      !grantScopeHold(read, last.server) && read.document_id === base.document_id && read.version === base.version &&
       read.content_sha256 === base.content_sha256 && equal(read.editor_json, base.editor_json) &&
       (saved.expires_at == null || saved.expires_at * 1000 > Date.now());
   }
@@ -135,11 +147,14 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
     searchEpoch.current++;
     setRefusedRevoke(null);
     const previousId = current.base?.document_id;
-    if (previousId) onGrantWrite?.({ id: previousId, state: "saving" });
+    if (previousId) {
+      notifyPeers(previousId, "saving");
+      onGrantWrite?.({ id: previousId, state: "saving" });
+    }
     saving.current = true; setBusy(true); setMessage("正在保存并核对…"); setError(null); publish();
     try {
       if (!attempt.current) {
-        const value = structuredClone(current.value);
+        const value = structuredClone(target === "revoked" && current.base ? metadata(current.base) : current.value);
         if (target) value.state = target;
         const attrs = current.envelope.attrs ? record(current.envelope.attrs) : {};
         const editor = { ...current.envelope, attrs: { ...attrs, archeaxis_context_grant: value } };
@@ -151,7 +166,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
       written.current = await coreCommand<DocumentDto>(frozen.operation, structuredClone(frozen.payload));
       const read = await coreCommand<DocumentDto>("document_get", { document_id: frozen.expectedId });
       if (!confirmReadback(read, frozen)) throw new Error("context saved snapshot mismatch");
-      setMessage(current.dirty ? "已保存提交版本，后续编辑已保留。" : frozen.value.state === "candidate" ? "已保存候选，尚未授权。" : frozen.value.state === "granted" ? "已保存并核对授权。" : "已撤回并核对授权。"); void list();
+      setMessage(draft.current !== current ? revokedWithDraft : current.dirty ? "已保存提交版本，后续编辑已保留。" : frozen.value.state === "candidate" ? "已保存候选，尚未授权。" : frozen.value.state === "granted" ? "已保存并核对授权。" : "已撤回并核对授权。"); void list();
     } catch (reason) {
       const refused = !retrying && !written.current && reason instanceof ApiError && [400,403,422].includes(reason.status);
       if (refused) attempt.current = null;
@@ -170,6 +185,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
       setMessage(attempt.current ? "请核对原保存结果。" : "未保存，已保留输入。");
     } finally {
       saving.current = false;
+      if (previousId) notifyPeers(previousId, attempt.current ? "uncertain" : "settled");
       if (mounted.current) {
         if (previousId) onGrantWrite?.({ id: previousId, state: attempt.current ? "uncertain" : "settled" });
         setBusy(false); publish();
@@ -183,12 +199,13 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
       const doc = await coreCommand<DocumentDto>("document_get", { document_id: frozen.expectedId });
       if (doc.document_id !== frozen.expectedId) throw new Error("context identity mismatch");
       if (confirmReadback(doc, frozen)) {
-        setMessage(draft.current.dirty ? "已保存提交版本，后续编辑已保留。" : "原保存结果已核对。");
+        setMessage(!draft.current.base ? revokedWithDraft : draft.current.dirty ? "已保存提交版本，后续编辑已保留。" : "原保存结果已核对。");
         void list();
       } else { setUnsupported(doc); setMessage("读回版本不符，已保留草稿。"); }
     } catch (reason) { setError(reason); setMessage("原保存结果仍待核对。"); }
     finally {
       saving.current = false;
+      if (frozen.operation === "document_draft") notifyPeers(frozen.expectedId, attempt.current ? "uncertain" : "settled");
       if (mounted.current) {
         if (frozen.operation === "document_draft") onGrantWrite?.({ id: frozen.expectedId, state: attempt.current ? "uncertain" : "settled" });
         setBusy(false); publish();
@@ -217,6 +234,16 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
     catch(reason){if(seq===searchEpoch.current&&mounted.current)setError(reason);}finally{if(seq===searchEpoch.current&&mounted.current)setBusy(false);}
   }
   const current = draft.current, grant = current.value;
+  const saved=current.base?metadata(current.base):null;
+  const nextVersion=(current.base?.version??0)+1;
+  const savedExpiry = saved?.state === "granted" ? saved.expires_at : null;
+  const [expiryTick, tickExpiry] = useState(0);
+  const expired = savedExpiry != null && savedExpiry * 1000 <= Date.now();
+  useEffect(() => {
+    if (expired || savedExpiry == null) return;
+    const timer = window.setTimeout(() => tickExpiry(n => n + 1), Math.min(2_147_483_647, Math.max(0, savedExpiry * 1000 - Date.now())));
+    return () => window.clearTimeout(timer);
+  }, [expired, savedExpiry, expiryTick]);
   const stale = !!current.base && staleBase === current.base;
   const refusal = refusedRevoke?.base === current.base ? refusedRevoke : null;
   const checkedExpiry = refusal?.checked ? metadata(refusal.base).expires_at : null;
@@ -234,7 +261,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
   }, [refusal, checkedExpiry, unchanged]);
   const pending = attempt.current?.value.state;
   const pendingAction = pending === "granted" ? "授权" : pending === "revoked" ? "撤回" : null;
-  const locked = busy || stale || !documentLease.canWrite || grant.state === "revoked" || !!pendingAction;
+  const locked = busy || stale || !!readHold?.fenced || !documentLease.canWrite || grant.state === "revoked" || !!pendingAction;
   const missingPurpose = !grant.purpose.trim();
   const grantReady = !missingPurpose && !!grant.knowledge_id && !!grant.authorization_basis.trim() && grant.operations.length > 0;
   const rowLabels = contextRowLabels(rows);
@@ -271,21 +298,25 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
         {localExpiryValue(grant.expires_at) === null ? <><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={locked} onClick={() => { expiryRef.current = ""; setExpiry(""); publish(); }}>修改为不限时</button></> : null}
         {expiry !== null ? <><button disabled={locked} onClick={() => { try { const value = parseLocalExpiry(expiry, grant.expires_at); edit({ expires_at: value }); expiryRef.current = null; setExpiry(null); publish(); } catch (e) { setError(e instanceof Error ? e.message : "到期时间无效，原时间保留。"); } }}>应用到期时间</button><button onClick={() => { expiryRef.current = null; setExpiry(null); publish(); }}>取消到期时间修改</button></> : null}
         <div className="context-grant-status">
-          <p aria-live="polite">状态：{pendingAction ? pendingAction+"结果待核对" : readHold ? readHold.label + (current.dirty ? " · 已保留未保存输入" : "") : stale || refusal && !checked ? "授权待核对" : current.dirty && grant.state === "granted" ? "上次读回已授权，修改未生效" : grant.state === "candidate" ? "候选，尚未授权" : stateLabel(grant.state)}</p>
+          <p aria-live="polite">状态：{pendingAction ? pendingAction+"结果待核对" : readHold ? readHold.label + (current.dirty ? " · 已保留未保存输入" : "") : stale || refusal && !checked ? "授权待核对" : expired ? "已到期，请重新授权。" : current.dirty && grant.state === "granted" ? "上次读回已授权，修改未生效" : grant.state === "candidate" ? "候选，尚未授权" : stateLabel(grant.state)}</p>
           <RawReceiptButton iconOnly label="完整上下文授权" payload={grant} />
           {readHold?.error != null && <RawReceiptButton iconOnly label="上下文授权核对失败" payload={readHold.error} />}
         </div>
         {refusal && <p role="alert">{checked ? revokeChecked : revokeUnknown}</p>}
         {missingPurpose && !pending && grant.knowledge_id && <p role="status">{grant.state === "granted" ? "补填用途后才能撤回。" : "授权前请填写用途。"}</p>}
+        {!busy&&!pending&&!stale&&!readHold&&(!refusal||checked)&&(
+          saved?.state==="granted"&&current.base?<p>第 {current.base.version} 版授权用于“{saved.purpose}”，范围为{saved.operations.map(op=>op==="answer"?"本地回答":"本地复测").join("、")}。{current.dirty?"撤回只针对已保存的授权，未保存的修改将保留为新草稿。":""}撤回将保存第 {nextVersion} 版，停止用这份授权发起新任务。历史回答和其他授权保留。</p>:
+          saved?.state==="revoked"&&current.base?<p>第 {current.base.version} 版已撤回。既有回答仍可查阅，继续使用请另行授权。</p>:
+          <p>保存草稿不会授权。明确授权后将保存第 {nextVersion} 版，只允许所选知识在指定用途和期限内执行勾选的操作。</p>)}
         <div className="context-grant-actions">
           {!written.current && <button disabled={busy || stale || !!readHold || !documentLease.canWrite || expiry !== null || (!attempt.current && (grant.state === "revoked" || (grant.state === "granted" && (!current.dirty || !grantReady))))} onClick={() => void save()}>
             {attempt.current ? "重试原上下文保存" : grant.state === "granted" ? "更新授权并保存" : "保存上下文草稿"}
           </button>}
           {attempt.current ? <button disabled={busy} onClick={() => void reconcile()}>核对原保存结果</button> : null}
           <button disabled={locked || !!attempt.current || expiry !== null || grant.state !== "candidate" || !grantReady} onClick={() => void save("granted")}>明确授权并保存</button>
-          <button disabled={locked || !!readHold || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted" || missingPurpose} onClick={() => void save("revoked")}>撤回上下文授权</button>
-          <button disabled={busy || stale || !!readHold || (!!refusal && !checked) || current.dirty || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted"} onClick={() => {
-            if (stale || readHold || !current.base || !grant.knowledge_id) return;
+          {current.base&&saved?.state!=="revoked"&&!readHold?.revoked&&!readHold?.fenced&&<button disabled={locked || !!readHold || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted" || missingPurpose} onClick={() => void save("revoked")}>撤回上下文授权</button>}
+          <button disabled={busy || stale || expired || !!readHold || (!!refusal && !checked) || current.dirty || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted"} onClick={() => {
+            if (stale || readHold || !current.base || !grant.knowledge_id || (savedExpiry != null && savedExpiry * 1000 <= Date.now())) return;
             onUse?.({ document_id: current.base.document_id, version: current.base.version, content_sha256: current.base.content_sha256, purpose: grant.purpose }, grant);
           }}>使用已保存上下文进入纠正与评测</button>
         </div>

@@ -130,13 +130,18 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
           className="command-search-input"
           aria-label="搜索空间或命令"
           aria-controls="command-options"
-          placeholder="搜索页面与能力…"
+          placeholder={onOpenObject?"输入资料名按回车，或选择下方功能":"搜索页面与能力…"}
           value={query}
           onCompositionStart={()=>setComposing(true)}
           onCompositionEnd={()=>setComposing(false)}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat || event.getModifierState("AltGraph")) return;
+            if(event.key==="Enter"&&onOpenObject&&query.trim()){
+              event.preventDefault();
+              event.currentTarget.closest(".command-palette")?.querySelector<HTMLButtonElement>("[data-search-local]")?.click();
+              return;
+            }
             if (event.key === "ArrowDown") {
               event.preventDefault();
               focusOption(0);
@@ -148,6 +153,7 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
         />
         <AaosButton variant="ghost" aria-label="关闭全局命令" onClick={closePalette}>关闭</AaosButton>
       </header>
+      {onOpenObject&&open?<section aria-label="已保存内容"><h3 className="command-result-heading">已保存内容</h3><GlobalObjectSearch query={query} composing={composing} onOpen={(reference,sha)=>{onOpenObject(reference,sha);closePalette();}}/></section>:null}
       {([{ label: "页面", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.page) }, { label: "产品空间", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.space) }, { label: "能力说明", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.capability) }]).map(group => matches.some(group.accepts) ? <h3 className="command-result-heading" key={`heading-${group.label}`} aria-hidden="true">{group.label}</h3> : null)}
       <div id="command-options" role="listbox" aria-label="可用命令">
         {([{ label: "页面", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.page) }, { label: "产品空间", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.space) }, { label: "能力说明", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.capability) }]).map(group => matches.some(group.accepts) ? <div role="group" aria-label={group.label} key={group.label}>{matches.map((entry, index) => group.accepts(entry) ? <button
@@ -182,8 +188,7 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
           <span className="command-icon" aria-hidden="true">{entry.space ? <AaosIcon name={entry.space.icon} /> : <AaosIcon name="Marker" />}</span>
           <span><b>{entry.label}</b><small>{entry.capability ? `${canNavigateToCapability(entry.capability) ? "能力说明" : "查看详情 · 尚未实现"} · ${entry.description}` : `${entry.group_id} · ${entry.description}`}</small></span>
         </button> : null)}</div> : null)}
-        {matches.length === 0 ? <p className="command-empty">没有匹配的页面、空间或能力说明。<button type="button" onClick={() => { setQuery(""); setActiveIndex(-1); inputRef.current?.focus(); }}>清空查询</button></p> : null}
+        {matches.length === 0 && !onOpenObject ? <p className="command-empty">没有匹配的页面、空间或能力说明。<button type="button" onClick={() => { setQuery(""); setActiveIndex(-1); inputRef.current?.focus(); }}>清空查询</button></p> : null}
       </div>
-      {onOpenObject&&open?<section aria-label="已保存内容"><h3 className="command-result-heading">已保存内容</h3><GlobalObjectSearch query={query} composing={composing} onOpen={(reference,sha)=>{onOpenObject(reference,sha);closePalette();}}/></section>:null}
   </AaosDialog>;
 }

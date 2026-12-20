@@ -29,8 +29,8 @@ it.each(["accepted","refused","wrong-id","missing-ack"])("checks the exact mater
   if(p.body.preview)return Promise.resolve(previewFor(p.body,"saved"));
   running=p.body;return new Promise(resolve=>{finish=resolve;});
  });
- render(<MaterialQuestionPanel material={material} text="saved"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");
- fireEvent.click(screen.getByText("确认提问或查询原请求"));fireEvent.click(await screen.findByText("取消材料提问"));
+ render(<MaterialQuestionPanel material={material} text="saved"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
+ fireEvent.click(screen.getByText("确认发送本次提问"));fireEvent.click(await screen.findByText("取消材料提问"));
  await screen.findByText(mode==="accepted"?"取消已请求，等待实际回执；提供者停止状态未确认。":mode==="refused"?"该请求已不接受取消，请查询原请求终态。":"取消未确认；原请求仍保留，可重试取消或等待实际回执。");
  expect(bridge.call.mock.calls.find(c=>c[0]==="material_question_cancel")![1].body).toEqual({request_id:running.request_id});
  expect(bridge.call.mock.calls.filter(c=>c[0]==="material_question"&&!c[1].body.preview)).toHaveLength(1);
@@ -44,7 +44,7 @@ it.each(["reject","wrong-id","invalid-outcome"])("keeps recovered request locked
   return answerFor(request.request_id,"SYNTHETIC confirmed recovery");
  });
  render(<MaterialQuestionPanel material={material} text="saved material"/>);fireEvent.click(screen.getByText("恢复本版材料的上次提问"));await screen.findByText("材料请求历史未确认，当前输入保留。");
- expect(screen.getByLabelText("材料问题")).toHaveValue("saved question");expect(screen.getByLabelText("材料模型通道")).toBeDisabled();expect(screen.getByText("确认提问或查询原请求")).toBeDisabled();expect(screen.queryByText("unconfirmed answer")).toBeNull();
+ expect(screen.getByLabelText("材料问题")).toHaveValue("saved question");expect(screen.getByLabelText("材料模型通道")).toBeDisabled();expect(screen.getByText("确认发送本次提问")).toBeDisabled();expect(screen.queryByText("unconfirmed answer")).toBeNull();
  fireEvent.click(screen.getByText("查询未确认材料请求"));await screen.findByText("SYNTHETIC confirmed recovery");expect(bridge.call.mock.calls.at(-1)?.[1].body).toEqual({request_id:request.request_id});expect(bridge.call.mock.calls.every(c=>c[0]==="material_question_status")).toBe(true);
 });
 beforeEach(()=>{vi.stubGlobal("crypto",webcrypto);bridge.call.mockReset();previews.clear();bridge.configuration={revision:0};});afterEach(()=>vi.unstubAllGlobals());
@@ -64,7 +64,7 @@ it.each([["fast",1024],["deep",2048]] as const)("SYNTHETIC recovers %s no-final-
  });
  render(<MaterialQuestionPanel material={material} text="saved material"/>);
  fireEvent.change(screen.getByLabelText("材料模型通道"),{target:{value:lane}});fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"original question"}});fireEvent.click(screen.getByText("预览材料提问"));
- fireEvent.click(await screen.findByText("确认提问或查询原请求"));await screen.findByText(/模型在输出上限处停止/);
+ fireEvent.click(await screen.findByText("确认发送本次提问"));await screen.findByText(/模型在输出上限处停止/);
  const original=structuredClone(bridge.call.mock.calls.find(([op,p])=>op==="material_question"&&!p.body.preview)![1].body);
  fireEvent.click(screen.getByRole("button",{name:"调整材料模型输出预算"}));
  const dialog=screen.getByRole("dialog",{name:"调整材料模型输出预算"});
@@ -79,7 +79,7 @@ it.each([["fast",1024],["deep",2048]] as const)("SYNTHETIC recovers %s no-final-
  await waitFor(()=>expect(screen.queryByRole("dialog",{name:"调整材料模型输出预算"})).toBeNull());
  await waitFor(()=>expect(screen.getByRole("button",{name:"调整材料模型输出预算"})).toHaveFocus());
  expect(screen.getByRole("region",{name:"原请求"})).toHaveTextContent(`最多 ${budget} token`);
- expect(screen.getByText("确认提问或查询原请求")).toBeDisabled();expect(screen.getByLabelText("材料问题")).toHaveValue("original question");
+ expect(screen.getByText("确认发送本次提问")).toBeDisabled();expect(screen.getByLabelText("材料问题")).toHaveValue("original question");
  expect(bridge.call.mock.calls.filter(([op,p])=>op==="material_question"&&!p.body.preview)).toHaveLength(1);
  expect(bridge.call.mock.calls.find(([op,p])=>op==="material_question"&&!p.body.preview)![1].body).toEqual(original);
  fireEvent.click(screen.getByText("预览材料提问"));await waitFor(()=>expect(screen.getByRole("region",{name:"待确认请求"})).toHaveTextContent("最多 4096 token"));
@@ -87,7 +87,7 @@ it.each([["fast",1024],["deep",2048]] as const)("SYNTHETIC recovers %s no-final-
  const next=bridge.call.mock.calls.filter(([op,p])=>op==="material_question"&&p.body.preview).at(-1)![1].body;
  expect(next.request_id).not.toBe(original.request_id);expect(next).toMatchObject({max_tokens:4096,model_configuration:{configuration_revision:4,lane,profile_id:"chosen"}});
  expect(bridge.call.mock.calls.filter(([op,p])=>op==="material_question"&&!p.body.preview)).toHaveLength(1);
- fireEvent.click(screen.getByText("确认提问或查询原请求"));await screen.findByText("SYNTHETIC recovered final answer");
+ fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("SYNTHETIC recovered final answer");
  expect(bridge.call.mock.calls.filter(([op,p])=>op==="material_question"&&!p.body.preview)).toHaveLength(2);
 });
 
@@ -114,7 +114,7 @@ it.each(["length","stop"])("explains a missing final answer with finish reason %
   :answerFor(p.body.request_id,null,"material_no_final_answer",{finish_reason:finishReason,answer_source:"reasoning_content",max_tokens:2048,reasoning_content:"PRIVATE reasoning must stay absent"}));
  render(<MaterialQuestionPanel material={material} text="saved material"/>);
  fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));
- fireEvent.click(await screen.findByText("确认提问或查询原请求"));
+ fireEvent.click(await screen.findByText("确认发送本次提问"));
  await screen.findByText(finishReason==="length"
   ?"模型在输出上限处停止，未生成最终回答；可在模型设置调整预算后预览新请求。原请求保留，没有自动重试。"
   :"模型未返回最终回答；原请求与材料保留，没有自动重试。");
@@ -161,38 +161,38 @@ it.each(["lost-response","invalid-receipt"])("retains a submitted %s request and
   if(p.body.preview)return previewFor(p.body,"material");
   id=p.body.request_id;if(mode==="lost-response")throw Error("SYNTHETIC lost acknowledgement");return {schema:"wrong",request_id:id};
  });
- render(<MaterialQuestionPanel material={material} text="material"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");fireEvent.click(screen.getByText("确认提问或查询原请求"));await screen.findByText("材料请求状态未确认，请查询原请求。");
+ render(<MaterialQuestionPanel material={material} text="material"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("材料请求状态未确认，请查询原请求。");
  for(const label of ["材料问题","提问用途","材料模型通道","材料问答选区"])expect(screen.getByLabelText(label)).toBeDisabled();
- expect(screen.getByText("预览材料提问")).toBeDisabled();expect(screen.getByText("确认提问或查询原请求")).toBeDisabled();
+ expect(screen.getByText("预览材料提问")).toBeDisabled();expect(screen.getByText("确认发送本次提问")).toBeDisabled();
  fireEvent.click(screen.getByText("查询未确认材料请求"));await screen.findByText("SYNTHETIC recovered");expect(bridge.call.mock.calls.filter(c=>c[0]==="material_question")).toHaveLength(2);expect(bridge.call.mock.calls.find(c=>c[0]==="material_question_status")![1].body).toEqual({request_id:id});expect(screen.getByLabelText("材料模型通道")).toBeEnabled();
 });
 it.each([1024,3072])("resolves the selected DEEP material lane with saved budget %i and freezes it across confirmation",async maxTokens=>{
  bridge.configuration={revision:3,workspace_id:"a".repeat(32),restore_epoch:"initial"};
  const resolved={workspace_id:"a".repeat(32),restore_epoch:"initial",schema:"archeaxis.resolved-model/v1",configuration_revision:3,configuration_sha256:"c".repeat(64),purpose:"material",lane:"deep",profile_id:"mtp",profile:{endpoint:"http://127.0.0.1:1234/v1",protocol:"openai",model:"aaos-deep-27b-mtp",credential_ref:null,max_tokens:maxTokens,timeout_s:120}};
  bridge.call.mockImplementation(async(op,p)=>op==="model_configuration_resolve"?resolved:p.body.preview?previewFor(p.body,"material"):answerFor(p.body.request_id,"SYNTHETIC DEEP"));
- render(<MaterialQuestionPanel material={material} text="material"/>);fireEvent.change(screen.getByLabelText("材料模型通道"),{target:{value:"deep"}});fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");
+ render(<MaterialQuestionPanel material={material} text="material"/>);fireEvent.change(screen.getByLabelText("材料模型通道"),{target:{value:"deep"}});fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
  expect(bridge.call.mock.calls.find(c=>c[0]==="model_configuration_resolve")![1].body).toEqual({purpose:"material",lane:"deep"});
  const preview=bridge.call.mock.calls.find(c=>c[0]==="material_question")![1].body;
  expect(preview).toMatchObject({model:"aaos-deep-27b-mtp",max_tokens:maxTokens,model_configuration:resolved});
- fireEvent.click(screen.getByText("确认提问或查询原请求"));await screen.findByText("SYNTHETIC DEEP");
+ fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("SYNTHETIC DEEP");
  expect(bridge.call.mock.calls.filter(c=>c[0]==="model_configuration_resolve")).toHaveLength(1);
  expect(bridge.call.mock.calls.filter(c=>c[0]==="material_question")[1][1].body).toEqual({...preview,preview:false,confirmed_plan_sha256:previews.get(preview.request_id)!.plan_sha256});
- fireEvent.change(screen.getByLabelText("材料模型通道"),{target:{value:"fast"}});expect(screen.queryByText("确认提问或查询原请求")).toBeNull();
+ fireEvent.change(screen.getByLabelText("材料模型通道"),{target:{value:"fast"}});expect(screen.queryByText("确认发送本次提问")).toBeNull();
 });
 it("previews exact Unicode selection and executes only the explicitly confirmed frozen request",async()=>{
  bridge.call.mockImplementation(async(op,p)=>{expect(op).toBe("material_question");return p.body.preview?previewFor(p.body,"前缀原文😀后缀"):answerFor(p.body.request_id,"SIMULATED answer");});
  render(<MaterialQuestionPanel material={material} text="前缀原文😀后缀"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"解释选区"}});
- const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;area.setSelectionRange(2,6);fireEvent.select(area);fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");expect(bridge.call).toHaveBeenCalledTimes(1);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;area.setSelectionRange(2,6);fireEvent.select(area);fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");expect(bridge.call).toHaveBeenCalledTimes(1);
  const preview=bridge.call.mock.calls[0][1].body;expect(preview.selection).toEqual({start_utf16:2,end_utf16:6,quote_sha256:Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",new TextEncoder().encode("原文😀")))).map(x=>x.toString(16).padStart(2,"0")).join("")});
- fireEvent.click(screen.getByText("确认提问或查询原请求"));await screen.findByText("SIMULATED answer");expect(bridge.call.mock.calls[1][1].body).toEqual({...preview,preview:false,confirmed_plan_sha256:previews.get(preview.request_id)!.plan_sha256});
+ fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("SIMULATED answer");expect(bridge.call.mock.calls[1][1].body).toEqual({...preview,preview:false,confirmed_plan_sha256:previews.get(preview.request_id)!.plan_sha256});
 });
 it("changing objects discards delayed preview and never binds it to the new material",async()=>{
- let resolve!:(value:unknown)=>void;bridge.call.mockImplementation(()=>new Promise(r=>{resolve=r;}));const view=render(<MaterialQuestionPanel material={material} text="first"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await waitFor(()=>expect(bridge.call).toHaveBeenCalledTimes(1));view.rerender(<MaterialQuestionPanel material={{...material,document_id:"doc_b"}} text="second"/>);await act(async()=>resolve(previewFor(bridge.call.mock.calls[0][1].body,"first")));expect(screen.queryByText("确认提问或查询原请求")).toBeNull();
+ let resolve!:(value:unknown)=>void;bridge.call.mockImplementation(()=>new Promise(r=>{resolve=r;}));const view=render(<MaterialQuestionPanel material={material} text="first"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await waitFor(()=>expect(bridge.call).toHaveBeenCalledTimes(1));view.rerender(<MaterialQuestionPanel material={{...material,document_id:"doc_b"}} text="second"/>);await act(async()=>resolve(previewFor(bridge.call.mock.calls[0][1].body,"first")));expect(screen.queryByText("确认发送本次提问")).toBeNull();
 });
 it("maps textarea LF offsets to the original CRLF quote and clears selection on object change",async()=>{
  bridge.call.mockImplementation(async(_op,p)=>previewFor(p.body,"前\r\n原文😀"));
  const view=render(<MaterialQuestionPanel material={material} text={"前\r\n原文😀"}/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});
- const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;area.setSelectionRange(2,6);fireEvent.select(area);fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");expect(bridge.call.mock.calls[0][1].body.selection).toMatchObject({start_utf16:3,end_utf16:7});
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;area.setSelectionRange(2,6);fireEvent.select(area);fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");expect(bridge.call.mock.calls[0][1].body.selection).toMatchObject({start_utf16:3,end_utf16:7});
  view.rerender(<MaterialQuestionPanel material={{...material,document_id:"doc_b"}} text="new"/>);expect(screen.getByText("提问范围 · 固定版本全文")).toBeTruthy();
 });
 it("reads a persisted same-version request without performing inference",async()=>{
@@ -209,7 +209,7 @@ it("SIMULATED recovery restores original CRLF/emoji selection and queries the sa
  bridge.call.mockImplementation(async(op,p)=>{expect(op).toBe("material_question_status");return p.body.request_id===null?journalFor(request,text):++statusReads===1?pendingFor(request.request_id,"UNKNOWN"):answerFor(request.request_id,"recovered selection answer");});
  render(<MaterialQuestionPanel material={material} text={text}/>);fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
  await screen.findByText(/执行结果尚未确认/);expect(screen.getByText("已选文本：原文😀")).toBeInTheDocument();
- expect(screen.getByText("确认提问或查询原请求")).toBeDisabled();fireEvent.click(screen.getByText("查询未确认材料请求"));await screen.findByText("recovered selection answer");
+ expect(screen.getByText("确认发送本次提问")).toBeDisabled();fireEvent.click(screen.getByText("查询未确认材料请求"));await screen.findByText("recovered selection answer");
  expect(bridge.call.mock.calls.some(([op])=>op==="material_question")).toBe(false);expect(bridge.call.mock.calls.at(-1)?.[1].body).toEqual({request_id:request.request_id});
 });
 
@@ -217,15 +217,15 @@ it("SIMULATED recovery rejects a historical selection whose quote does not match
  const request={request_id:"bad_selection",material,selection:{start_utf16:0,end_utf16:4,quote_sha256:"f".repeat(64)},question:"bad",purpose:"理解",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
  bridge.call.mockImplementation(async()=>journalFor(request,"other material"));
  render(<MaterialQuestionPanel material={material} text="other material"/>);fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
- await screen.findByText("材料请求历史未确认，当前输入保留。");expect(screen.queryByText("确认提问或查询原请求")).toBeNull();
+ await screen.findByText("材料请求历史未确认，当前输入保留。");expect(screen.queryByText("确认发送本次提问")).toBeNull();
  expect(bridge.call).toHaveBeenCalledTimes(1);
 });
 
 it("SIMULATED cancel refusal is shown and the same running request can be cancelled again",async()=>{
  let finish!:(value:unknown)=>void;
  bridge.call.mockImplementation((op,p)=>op==="material_question_cancel"?Promise.reject(new Error("HTTP 503")):p.body.preview?Promise.resolve(previewFor(p.body,"saved")):new Promise(r=>{finish=r;}));
- render(<MaterialQuestionPanel material={material} text="saved"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");
- fireEvent.click(screen.getByText("确认提问或查询原请求"));const cancel=await screen.findByText("取消材料提问");fireEvent.click(cancel);
+ render(<MaterialQuestionPanel material={material} text="saved"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
+ fireEvent.click(screen.getByText("确认发送本次提问"));const cancel=await screen.findByText("取消材料提问");fireEvent.click(cancel);
  await screen.findByText("取消未确认；原请求仍保留，可重试取消或等待实际回执。");fireEvent.click(cancel);await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="material_question_cancel")).toHaveLength(2));
  const request=bridge.call.mock.calls.find(([op,p])=>op==="material_question"&&!p.body.preview)![1].body;
  await act(async()=>finish(answerFor(request.request_id,"completed despite cancel failure")));await screen.findByText("completed despite cancel failure");
@@ -234,7 +234,7 @@ it("SIMULATED cancel refusal is shown and the same running request can be cancel
 it("SIMULATED late cancel ACK does not replace a completed request's result",async()=>{
  let finish!:(value:unknown)=>void,ack!:(value:unknown)=>void;
  bridge.call.mockImplementation((op,p)=>op==="material_question_cancel"?new Promise(r=>{ack=r;}):p.body.preview?Promise.resolve(previewFor(p.body,"saved")):new Promise(r=>{finish=r;}));
- render(<MaterialQuestionPanel material={material} text="saved"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");fireEvent.click(screen.getByText("确认提问或查询原请求"));fireEvent.click(await screen.findByText("取消材料提问"));
+ render(<MaterialQuestionPanel material={material} text="saved"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");fireEvent.click(screen.getByText("确认发送本次提问"));fireEvent.click(await screen.findByText("取消材料提问"));
  const request=bridge.call.mock.calls.find(([op,p])=>op==="material_question"&&!p.body.preview)![1].body;
  await act(async()=>finish(answerFor(request.request_id,"finished")));await screen.findByText("回答已记录，仍是待判断的模型候选。");
  await act(async()=>ack({request_id:request.request_id}));expect(screen.getByText("回答已记录，仍是待判断的模型候选。")).toBeInTheDocument();
@@ -244,8 +244,8 @@ it("closing a view does not cancel its recorded backend execution",async()=>{
  let finish!:(value:unknown)=>void;
  bridge.call.mockImplementation((op,p)=>{expect(op).toBe("material_question");return p.body.preview?Promise.resolve(previewFor(p.body)):new Promise(r=>{finish=r;});});
  const view=render(<MaterialQuestionPanel material={material} text="saved material"/>);
- fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");
- fireEvent.click(screen.getByText("确认提问或查询原请求"));await waitFor(()=>expect(bridge.call).toHaveBeenCalledTimes(2));const request=bridge.call.mock.calls[1][1].body;
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
+ fireEvent.click(screen.getByText("确认发送本次提问"));await waitFor(()=>expect(bridge.call).toHaveBeenCalledTimes(2));const request=bridge.call.mock.calls[1][1].body;
  view.unmount();expect(bridge.call).toHaveBeenCalledTimes(2);
  await act(async()=>finish(answerFor(request.request_id,"late")));expect(bridge.call).toHaveBeenCalledTimes(2);
 });
@@ -254,17 +254,17 @@ it("freezes the configured Material profile once and keeps it for execution retr
  bridge.configuration={revision:1,workspace_id:"a".repeat(32),restore_epoch:"initial"};
  const resolved={schema:"archeaxis.resolved-model/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",configuration_revision:1,configuration_sha256:"c".repeat(64),purpose:"material",lane:"fast",profile_id:"local",profile:{endpoint:"http://127.0.0.1:1234/v1",protocol:"openai",model:"fixed-material-model",credential_ref:null,max_tokens:512,timeout_s:9}};
  bridge.call.mockImplementation(async(op,p)=>op==="model_configuration_resolve"?resolved:p.body.preview?previewFor(p.body):answerFor(p.body.request_id,"configured"));
- render(<MaterialQuestionPanel material={material} text="saved material"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");
+ render(<MaterialQuestionPanel material={material} text="saved material"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
  expect(bridge.call.mock.calls[0]).toEqual(["model_configuration_resolve",{body:{purpose:"material",lane:"fast"}}]);
  const preview=bridge.call.mock.calls[1][1].body;expect(preview).toMatchObject({model_configuration:resolved,model:"fixed-material-model",max_tokens:512,timeout_s:9});
- fireEvent.click(screen.getByText("确认提问或查询原请求"));await screen.findByText("configured");expect(bridge.call.mock.calls[2][1].body.model_configuration).toEqual(resolved);expect(bridge.call.mock.calls.filter(([op])=>op==="model_configuration_resolve")).toHaveLength(1);
+ fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("configured");expect(bridge.call.mock.calls[2][1].body.model_configuration).toEqual(resolved);expect(bridge.call.mock.calls.filter(([op])=>op==="model_configuration_resolve")).toHaveLength(1);
 });
 
 it("shows the actual material title bound to the frozen saved version without changing the confirmed request",async()=>{
  bridge.call.mockImplementation(async(_op,p)=>p.body.preview?previewFor(p.body,"original"):answerFor(p.body.request_id,null,"material_destination_unverified"));
- render(<MaterialQuestionPanel material={material} text="original" materialTitle="已读材料标题"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"冻结问题"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");
+ render(<MaterialQuestionPanel material={material} text="original" materialTitle="已读材料标题"/>);fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"冻结问题"}});fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
  expect(screen.getByRole("region",{name:"待确认请求"})).toHaveTextContent("《已读材料标题》，已保存文档第 1 版");const frozen=structuredClone(bridge.call.mock.calls[0][1].body);
- fireEvent.click(screen.getByText("确认提问或查询原请求"));await screen.findByText("执行失败或取消，原请求和材料保留。");expect(bridge.call.mock.calls[1][1].body).toEqual({...frozen,preview:false,confirmed_plan_sha256:previews.get(frozen.request_id)!.plan_sha256});expect(bridge.call.mock.calls[1][1].body).not.toHaveProperty("materialTitle");
+ fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("未能核对实际回答的模型或地址，未发布答案。原请求和材料保留。");expect(bridge.call.mock.calls[1][1].body).toEqual({...frozen,preview:false,confirmed_plan_sha256:previews.get(frozen.request_id)!.plan_sha256});expect(bridge.call.mock.calls[1][1].body).not.toHaveProperty("materialTitle");
 });
 
 it.each(["execute","status","history"])("reports a failed material timeout after %s without repeating inference",async mode=>{
@@ -278,7 +278,7 @@ it.each(["execute","status","history"])("reports a failed material timeout after
  render(<MaterialQuestionPanel material={material} text="saved material"/>);
  if(mode==="history")fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
  else {
-  fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));fireEvent.click(await screen.findByText("确认提问或查询原请求"));
+  fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览材料提问"));fireEvent.click(await screen.findByText("确认发送本次提问"));
   if(mode==="status")fireEvent.click(await screen.findByText("查询未确认材料请求"));
  }
  await screen.findByText("模型调用超时，未生成可用回答；原请求已保留，没有自动重试。");
@@ -298,7 +298,7 @@ it("SYNTHETIC async submission freezes mode, polls running to terminal, and neve
   if(op==="material_question_status")return ++reads===1?{request_id:p.body.request_id,plan:preview.plan,execution_state:"RUNNING",answer_published:false,provider_stop_state:"UNKNOWN"}:answerFor(p.body.request_id,"SYNTHETIC async result");
   throw Error(op);
  });
- render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认提问或查询原请求"));
+ render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认发送本次提问"));
  await screen.findByText("正在处理原材料请求；关闭页面只停止等待，不会自动取消。");await screen.findByText("SYNTHETIC async result");
  const submitted=bridge.call.mock.calls.filter(([op])=>op==="material_question_submit");expect(submitted).toHaveLength(1);expect(submitted[0][1].body).toMatchObject({execution_mode:"async",timeout_s:120,preview:false});expect(reads).toBe(2);
  expect(bridge.call.mock.calls.filter(([op])=>op==="material_question")).toHaveLength(1);
@@ -313,21 +313,21 @@ it.each(["wrong-id","wrong-plan","terminal-disguise","unknown-field","lost-ack"]
   if(op==="material_question_status")return answerFor(p.body.request_id,null,"material_model_timeout");
   throw Error(op);
  });
- render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认提问或查询原请求"));await screen.findByText("结果未确认；请查询原请求状态，不另发新请求。");
+ render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认发送本次提问"));await screen.findByText("结果未确认；请查询原请求状态，不另发新请求。");
  expect(bridge.call.mock.calls.some(([op])=>op==="material_question_status")).toBe(false);fireEvent.click(screen.getByText("查询未确认材料请求"));await screen.findByText("模型调用超时，未生成可用回答；原请求已保留，没有自动重试。");
  expect(bridge.call.mock.calls.filter(([op])=>op==="material_question_submit")).toHaveLength(1);
 });
 it("SYNTHETIC async view exit ignores delayed status and does not cancel the Core-owned request",async()=>{
  let finish!:(v:unknown)=>void;
  bridge.call.mockImplementation(async(op,p)=>op==="material_question"?asyncPreview(p.body):op==="material_question_submit"?asyncAck(p.body):new Promise(r=>{finish=r;}));
- const view=render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认提问或查询原请求"));await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="material_question_status")).toBe(true));
+ const view=render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认发送本次提问"));await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="material_question_status")).toBe(true));
  const request=bridge.call.mock.calls.find(([op])=>op==="material_question_submit")![1].body;view.rerender(<MaterialQuestionPanel material={{...material,document_id:"other"}} text="other"/>);
  await act(async()=>finish(answerFor(request.request_id,"late old async result")));expect(screen.queryByText("late old async result")).toBeNull();expect(bridge.call.mock.calls.some(([op])=>op==="material_question_cancel")).toBe(false);
 });
 it("SYNTHETIC async UNKNOWN stops polling while keeping explicit status recovery",async()=>{
  let preview:Awaited<ReturnType<typeof asyncPreview>>;
  bridge.call.mockImplementation(async(op,p)=>op==="material_question"?(preview=await asyncPreview(p.body)):op==="material_question_submit"?asyncAck(p.body):{request_id:p.body.request_id,plan:preview.plan,execution_state:"UNKNOWN",answer_published:false,provider_stop_state:"UNKNOWN"});
- render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认提问或查询原请求"));await screen.findByText("执行状态未确认，保留原请求；可显式查询，没有自动重试。");
+ render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认发送本次提问"));await screen.findByText("执行状态未确认，保留原请求；可显式查询，没有自动重试。");
  expect(screen.getByText("查询未确认材料请求")).toBeEnabled();expect(bridge.call.mock.calls.filter(([op])=>op==="material_question_status")).toHaveLength(1);expect(screen.getByLabelText("离开此页后继续提问")).toBeDisabled();
 });
 
@@ -339,9 +339,9 @@ it("SYNTHETIC async cancel remains explicit and keeps the provider state unknown
   if(op==="material_question_cancel")return {request_id:p.body.request_id,cancel_requested:true,execution_state:"UNKNOWN",provider_stop_state:"UNKNOWN"};
   return new Promise(r=>{finish=r;});
  });
- render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认提问或查询原请求"));await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="material_question_status")).toBe(true));
+ render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();fireEvent.click(await screen.findByText("确认发送本次提问"));await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="material_question_status")).toBe(true));
  fireEvent.click(screen.getByText("取消材料提问"));await screen.findByText("取消已请求，等待实际回执；提供者停止状态未确认。");
- await act(async()=>finish(answerFor(id,null,"material_question_cancelled")));await screen.findByText("执行失败或取消，原请求和材料保留。");
+ await act(async()=>finish(answerFor(id,null,"material_question_cancelled")));await screen.findByText("材料提问已取消，提供者是否停止尚未确认。");
  expect(bridge.call.mock.calls.filter(([op])=>op==="material_question_submit")).toHaveLength(1);expect(bridge.call.mock.calls.find(([op])=>op==="material_question_cancel")![1].body).toEqual({request_id:id});
 });
 
@@ -354,10 +354,10 @@ it("SYNTHETIC cloud consent precedes preview, is frozen for submit, and edits re
  await screen.findByRole("region",{name:"云端材料发送确认"});expect(bridge.call.mock.calls.filter(([op])=>op==="material_question")).toHaveLength(0);
  expect(screen.getByText(/费用未知（unknown cost）/)).toBeInTheDocument();expect(screen.getByText(/PUBLIC_HTTPS/)).toHaveTextContent(resolved.profile.endpoint);
  fireEvent.click(screen.getByLabelText("我确认向上述云端目的地上传本次材料与问题"));fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("请先确认材料上传和未知费用。");expect(bridge.call.mock.calls.filter(([op])=>op==="material_question")).toHaveLength(0);
- fireEvent.click(screen.getByLabelText("我确认费用未知并继续本次请求"));fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认提问或查询原请求");
+ fireEvent.click(screen.getByLabelText("我确认费用未知并继续本次请求"));fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
  const preview=structuredClone(bridge.call.mock.calls.find(([op])=>op==="material_question")![1].body);expect(preview).toMatchObject({cloud_upload_confirmed:true,cloud_unknown_cost_confirmed:true,execution_mode:"async"});
- fireEvent.click(screen.getByText("确认提问或查询原请求"));await screen.findByText("SYNTHETIC cloud answer");expect(bridge.call.mock.calls.at(-1)![1].body).toEqual({...preview,preview:false,confirmed_plan_sha256:previews.get(preview.request_id)!.plan_sha256});
- fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"changed question"}});expect(screen.queryByText("确认提问或查询原请求")).toBeNull();fireEvent.click(screen.getByText("预览材料提问"));await screen.findByRole("region",{name:"云端材料发送确认"});expect(screen.getByLabelText("我确认向上述云端目的地上传本次材料与问题")).not.toBeChecked();
+ fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("SYNTHETIC cloud answer");expect(bridge.call.mock.calls.at(-1)![1].body).toEqual({...preview,preview:false,confirmed_plan_sha256:previews.get(preview.request_id)!.plan_sha256});
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"changed question"}});expect(screen.queryByText("确认发送本次提问")).toBeNull();fireEvent.click(screen.getByText("预览材料提问"));await screen.findByRole("region",{name:"云端材料发送确认"});expect(screen.getByLabelText("我确认向上述云端目的地上传本次材料与问题")).not.toBeChecked();
 });
 
 // Synthetic status replies, independent of the production Core and any model.
@@ -382,10 +382,10 @@ it.each(["empty","blank","missing-answer","wrong-digest","wrong-task","altered-p
  });
  render(<MaterialQuestionPanel material={material} text="saved material"/>);
  fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});
- fireEvent.click(screen.getByText("预览材料提问"));fireEvent.click(await screen.findByText("确认提问或查询原请求"));
+ fireEvent.click(screen.getByText("预览材料提问"));fireEvent.click(await screen.findByText("确认发送本次提问"));
  await screen.findByText("材料请求状态未确认，请查询原请求。");
  expect(screen.getAllByRole("status")).toHaveLength(1);
- expect(screen.getByText("确认提问或查询原请求")).toBeDisabled();
+ expect(screen.getByText("确认发送本次提问")).toBeDisabled();
  expect(screen.getByLabelText("材料问题")).toBeDisabled();
  expect(screen.queryByText("unverified answer")).toBeNull();
  fireEvent.click(screen.getByText("查询未确认材料请求"));
@@ -415,14 +415,14 @@ it.each(["no-plan","other-plan","published","extra-field","bad-answer"])(
  });
  render(<MaterialQuestionPanel material={material} text="saved material"/>);
  fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"question"}});
- fireEvent.click(screen.getByText("预览材料提问"));fireEvent.click(await screen.findByText("确认提问或查询原请求"));
+ fireEvent.click(screen.getByText("预览材料提问"));fireEvent.click(await screen.findByText("确认发送本次提问"));
  fireEvent.click(await screen.findByText("查询未确认材料请求"));
  await screen.findByText("原请求状态未确认，冻结请求保留。");
- expect(screen.getByText("确认提问或查询原请求")).toBeDisabled();
+ expect(screen.getByText("确认发送本次提问")).toBeDisabled();
  expect(screen.getByLabelText("材料问题")).toBeDisabled();
  fireEvent.click(screen.getByText("查询未确认材料请求"));
  await screen.findByText("已确认原请求尚未执行，可以确认原计划。");
- expect(screen.getByText("确认提问或查询原请求")).toBeEnabled();
+ expect(screen.getByText("确认发送本次提问")).toBeEnabled();
  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["material_question","material_question","material_question_status","material_question_status"]);
 });
 
@@ -440,14 +440,70 @@ it("never releases an accepted async request on contradictory NOT_EXECUTED or a 
   return reads===2?pendingFor(id,"NOT_EXECUTED"):answerFor(id,"original async result");
  });
  render(<MaterialQuestionPanel material={material} text="material"/>);chooseAsync();
- fireEvent.click(await screen.findByText("确认提问或查询原请求"));
+ fireEvent.click(await screen.findByText("确认发送本次提问"));
  await screen.findByText("结果未确认；请查询原请求状态，不另发新请求。");
  expect(screen.queryByText("other result")).toBeNull();
  fireEvent.click(screen.getByText("查询未确认材料请求"));
  await screen.findByText("原请求状态未确认，冻结请求保留。");
- expect(screen.getByText("确认提问或查询原请求")).toBeDisabled();
+ expect(screen.getByText("确认发送本次提问")).toBeDisabled();
  fireEvent.click(screen.getByText("查询未确认材料请求"));await screen.findByText("original async result");
  expect(bridge.call.mock.calls.filter(([op])=>op==="material_question_submit")).toHaveLength(1);
+});
+
+it.each(["source","revision","job","transform","text","valid"])("binds a transform question to its original job and bytes: %s",async mode=>{
+ const text="正文😀";
+ const transform={kind:"transform" as const,source_id:"src_1",raw_sha256:"b".repeat(64),job_id:"job_1",transform_id:17,
+  transform_sha256:await digest(mode==="text"?"旧正文":text)};
+ bridge.call.mockImplementation(async(_op,p)=>{
+  const preview=previewFor(p.body,text),proof=preview.plan.context.provenance;
+  if(mode==="source")proof.source_id="src_2";
+  if(mode==="revision")proof.source_revision="c".repeat(64);
+  if(mode==="job")proof.job_id="job_2";
+  if(mode==="transform")proof.transform_id=18;
+  return {...preview,plan_sha256:await digest(JSON.stringify(preview.plan))};
+ });
+ render(<MaterialQuestionPanel material={transform} text={text}/>);
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"查哪一处？"}});
+ fireEvent.click(screen.getByText("预览材料提问"));
+ await waitFor(()=>expect(screen.getByLabelText("材料问题")).toBeEnabled());
+ expect(!!screen.queryByText("确认发送本次提问")).toBe(mode==="valid");
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a historical plan for a different document source before reading an answer",async()=>{
+ const saved={request_id:"prior",material,selection:null,question:"旧问题",purpose:"learning",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ bridge.call.mockImplementation(async(_op,p)=>p.body.request_id===null?journalFor(saved):answerFor("prior","wrong source"));
+ render(<MaterialQuestionPanel material={material} text="saved material" documentSource={{source_id:"src_1",source_revision:"b".repeat(64)}}/>);
+ fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
+ await waitFor(()=>expect(screen.getByLabelText("材料问题")).toBeEnabled());
+ expect(screen.queryByText("wrong source")).toBeNull();
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+});
+
+it("preserves a different draft and selection until the user chooses the exact saved plan",async()=>{
+ const saved={request_id:"prior",material,selection:null,question:"旧问题",purpose:"learning",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ bridge.call.mockImplementation(async(op,p)=>{
+  expect(op).toBe("material_question_status");
+  return p.body.request_id===null?journalFor(saved):answerFor("prior","saved response");
+ });
+ render(<MaterialQuestionPanel material={material} text="saved material"/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.setSelectionRange(0,5);fireEvent.select(area);
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"尚未提交的问题"}});
+ fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
+ await waitFor(()=>expect(screen.getByLabelText("材料问题")).toBeEnabled());
+ expect(screen.getByLabelText("材料问题")).toHaveValue("尚未提交的问题");
+ expect(screen.getByText("已选文本：saved")).toBeInTheDocument();
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByText("保留当前输入"));
+ expect(screen.queryByText("切换到这条记录")).toBeNull();
+ fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
+ fireEvent.click(await screen.findByText("切换到这条记录"));
+ await screen.findByText("saved response");
+ expect(screen.getByLabelText("材料问题")).toHaveValue("旧问题");
+ expect(screen.getByRole("region",{name:"原请求"})).toHaveTextContent("当前版本全文");
+ expect(screen.queryByText("确认发送本次提问")).toBeNull();
+ expect(bridge.call.mock.calls.map(([,p])=>p.body.request_id)).toEqual([null,null,"prior"]);
 });
 
 it.each(["digest","purpose","context","destination"])("does not freeze a mismatched preview %s",async bad=>{
@@ -463,6 +519,6 @@ it.each(["digest","purpose","context","destination"])("does not freeze a mismatc
  fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"original"}});
  fireEvent.click(screen.getByText("预览材料提问"));
  await screen.findByText(/材料准备失败/);expect(screen.getByLabelText("材料问题")).toHaveValue("original");
- expect(screen.queryByText("确认提问或查询原请求")).toBeNull();
+ expect(screen.queryByText("确认发送本次提问")).toBeNull();
  expect(bridge.call.mock.calls).toHaveLength(1);
 });

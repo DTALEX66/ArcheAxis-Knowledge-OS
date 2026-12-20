@@ -130,8 +130,8 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
     const timer=window.setTimeout(()=>tickExpiry(n=>n+1),Math.min(2_147_483_647,Math.max(0,nextExpiry*1000-Date.now())));
     return ()=>window.clearTimeout(timer);
   },[nextExpiry,expiryTick]);
-  const answerHold=useRetainedGrant(active,original?.grant.state==="granted"?original.document:null,grantWrite);
-  const retestHold=useRetainedGrant(active,corrected?.grant.state==="granted"?corrected.document:null,grantWrite);
+  const answerHold=useRetainedGrant(active,original?.grant.state==="granted"?original.document:null,grantWrite,true);
+  const retestHold=useRetainedGrant(active,corrected?.grant.state==="granted"?corrected.document:null,grantWrite,true);
   const answerPermission=!answerHold&&eligible(original,"answer",knowledgeId,now)?original!.snapshot:undefined;
   const retestPermission=!retestHold&&eligible(corrected,"retest",retestKnowledgeId,now)?corrected!.snapshot:undefined;
   function receiveCandidate(id:string){

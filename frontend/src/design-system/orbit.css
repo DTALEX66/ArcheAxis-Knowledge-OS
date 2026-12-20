@@ -142,6 +142,11 @@ html[data-aaos-theme] .fusion-workspace .orbit-research {
   & :is(.orbit-pair p,.orbit-claim h3) {max-height:4.9em;overflow:auto}
   & .orbit-check {display:flex;align-items:center;gap:6px;font-size:13px;color:var(--orbit-muted)}
   & .orbit-check input {width:15px;min-height:15px;height:15px}
+  & .orbit-compare-controls {display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:12px 0}
+  & .orbit-compare-controls label {display:grid;gap:4px}
+  & .orbit-compare-controls input {width:8ch;min-width:0}
+  & .orbit-compare code {display:block;overflow-wrap:anywhere;white-space:normal;font-size:12px}
+  & .orbit-compare .orbit-diff p {max-height:12em}
   & .orbit-diff {background:var(--orbit-soft);margin-bottom:14px}
   & .orbit-diff button {white-space:nowrap}
   & .orbit-diff mark {background:#f65a7426;color:inherit;border-bottom:1px dashed #cb5a69}
@@ -294,7 +299,7 @@ html[data-aaos-theme] .fusion-workspace[data-fusion-workspace="true"] {
     & .app-body {display:flex;flex-direction:column;overflow:hidden}
     & .app-body > .fusion-desk {min-height:0;overflow:auto;flex:1 1 auto}
     & .app-body > .fusion-rail {
-      order:1;display:grid;grid-template-columns:.88fr 1.14fr 1.14fr 1.14fr .85fr 36px;
+      order:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(36px,.8fr);
       flex:0 0 auto;gap:1px;padding:4px 2px;width:100%;border:0;border-top:1px solid var(--workspace-line);
     }
     & .app-body > .fusion-rail button {

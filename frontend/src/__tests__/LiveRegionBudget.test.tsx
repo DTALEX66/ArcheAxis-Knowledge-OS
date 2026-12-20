@@ -217,7 +217,8 @@ describe("Library page announce budget", () => {
     bridge.call.mockRejectedValue(error);
     render(<CanonicalLibrarySpace />);
 
-    await screen.findByText(/资料暂时无法读取，请检查本地核心。/);
+    const gate=within(screen.getByRole("region",{name:"资料列表刷新"}));
+    expect(await gate.findByRole("alert")).toHaveTextContent(/资料列表读取失败.*刷新/);
     expect(liveRegions()).toHaveLength(1);
     // The classified reason stays readable-but-not-live, exactly as CoreFailureStates pins it:
     // promoting it would make one failed read announce twice.

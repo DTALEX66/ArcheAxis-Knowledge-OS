@@ -6,7 +6,7 @@ const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 const journal = vi.hoisted(() => ({ value: null as null | {state:{pending_reviews:Record<string,{item_key:string}>}} }));
 vi.mock("../presentation/useCoreWorkingState", () => ({useOptionalCoreWorkingState:()=>journal.value}));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
-vi.mock("../spaces/CanonicalLearningSpace", () => ({ CanonicalLearningSpace: ({ initialItemKey }: { initialItemKey?: string }) => <div>真实练习入口 {initialItemKey}</div> }));
+vi.mock("../spaces/CanonicalLearningSpace", () => ({ CanonicalLearningSpace: ({ initialItemKey, overview }: { initialItemKey?: string; overview?:{startLabel:string;onStart:()=>void} }) => <div>真实练习入口 {initialItemKey}{overview&&<button onClick={overview.onStart}>{overview.startLabel}</button>}</div> }));
 vi.mock("../components/KnowledgeCoursePanel", () => ({ KnowledgeCoursePanel: ({ courseId, knowledgeId, onLearning }: { courseId?: string; knowledgeId?: string; onLearning: (key: string) => void }) => <div>课程读回 {courseId ?? knowledgeId}<button onClick={() => onLearning("real-course-item")}>练习当前课时</button></div> }));
 const row = (id: string, stale = false) => ({ manifest_id: id, title: `课程${id}`, stale, status: "candidate", human_review_required: true });
 beforeEach(() => {
@@ -21,8 +21,8 @@ beforeEach(() => {
 it("offers an actionable first step without disabled practice controls before an item is selected",async()=>{
  const onOpenPage=vi.fn();render(<CanonicalLearningJourneySpace pageId="06" onOpenPage={onOpenPage}/>);
  await waitFor(()=>expect(screen.getByRole("button",{name:"选择已有课程"})).toBeEnabled());
- expect(screen.queryByRole("button",{name:"练习此学习项目"})).toBeNull();
- expect(screen.queryByRole("button",{name:"复习此学习项目"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"记录我的讲解"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"记录复习反馈"})).toBeNull();
  await userEvent.click(screen.getByRole("button",{name:"选择已有课程"}));
  expect(screen.getByRole("button",{name:"课程c1"})).toBeVisible();
 });

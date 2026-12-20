@@ -1,0 +1,134 @@
+//! Public router, temporary SQLite/CAS, no model or external network.
+use archeaxis_domain::{
+    document,
+    source::{self, ImportOutcome},
+};
+use axum::{Router, body::Body, http::Request};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tower::ServiceExt;
+
+async fn call(app: &Router, verb: &str, path: &str, body: Value, expected: u16) -> Value {
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(verb)
+                .uri(format!("/api/v1/{path}"))
+                .header("content-type", "application/json")
+                .header("x-archeaxis-actor", "human")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status().as_u16();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(status, expected, "{}", String::from_utf8_lossy(&bytes));
+    serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+}
+
+fn import(conn: &mut rusqlite::Connection, domain: &str, quote: &str) -> Value {
+    let raw = format!("https://{domain}/source\n{quote}");
+    let ImportOutcome::Imported { source_id, sha256 } =
+        source::import_source(conn, raw.as_bytes(), &format!("{domain}.md"), None).unwrap()
+    else {
+        panic!("duplicate")
+    };
+    json!({"source_id":source_id,"source_revision":sha256,"origin":domain,"quote":quote})
+}
+
+async fn locate(app: &Router, mut pin: Value, code: u16) -> Value {
+    let start = format!("https://{}/source\n", pin["origin"].as_str().unwrap()).len();
+    let text = pin["quote"].as_str().unwrap();
+    let path = format!("sources/{}/anchors", pin["source_id"].as_str().unwrap());
+    let input = json!({"revision":pin["source_revision"],"checksum":format!("{:x}",Sha256::digest(text.as_bytes())),
+        "position":json!({"type":"text","start":start,"end":start+text.len(),"page":999}).to_string()});
+    let result = call(app, "POST", &path, input, code).await;
+    pin["anchor_id"] = result["anchor_id"].clone();
+    pin
+}
+
+#[tokio::test]
+async fn fixed_review_requires_located_independent_sources_and_explicit_transitions() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("fixed.sqlite");
+    let db = path.to_str().unwrap();
+    let mut conn = archeaxis_store_sqlite::init_workspace(db).unwrap();
+    let source = import(&mut conn, "plant.example", "Pump pressure 10 kPa.");
+    let a = import(
+        &mut conn,
+        "lab.example",
+        "Pump pressure measured at 10 kPa.",
+    );
+    let b = import(&mut conn, "gauge.example", "Pump pressure nominal 10 kPa.");
+    let mirror = import(
+        &mut conn,
+        "mirror.lab.example",
+        "Pump pressure about 10 kPa.",
+    );
+    let rate = import(&mut conn, "rate.example", "Pump pressure change 10 kPa/s.");
+    let blank = import(&mut conn, "blank.example", "\u{200b}\u{2060}");
+    let doc=document::create_optional(&mut conn,source["source_id"].as_str(),source["source_revision"].as_str(),
+        "Pump",json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":source["quote"]}]}]})).unwrap();
+    drop(conn);
+    let app = archeaxis_api::app(db).unwrap();
+    locate(&app, blank, 400).await;
+    let target = locate(&app, source, 201).await;
+    let a = locate(&app, a, 201).await;
+    let b = locate(&app, b, 201).await;
+    let mirror = locate(&app, mirror, 201).await;
+    let rate = locate(&app, rate, 201).await;
+    let before = call(&app, "GET", "reading-place", Value::Null, 200).await;
+    assert_eq!(before["status"], "no_place");
+    let save = json!({"workspace_id":before["workspace_id"],"restore_epoch":before["restore_epoch"],
+        "expected_revision":0,"place":{"kind":"source","source_id":target["source_id"],
+        "source_revision":target["source_revision"],"anchor_id":target["anchor_id"]}});
+    let saved = call(&app, "PUT", "reading-place", save.clone(), 200).await;
+    assert_eq!(saved["status"], "resumable");
+    assert!(saved["locator"].get("page").is_none());
+    call(&app, "PUT", "reading-place", save, 409).await;
+    let key = json!({"document_id":doc["document_id"],"version":1,"issue_id":"pressure"});
+    let read = "material-reviews/read";
+    let write = "material-reviews/record";
+    let initial = call(&app, "POST", read, key.clone(), 200).await;
+    assert_eq!(initial["status"], "unreviewed");
+    let input = |rev: u64, action: &str, items: Value| {
+        json!({"workspace_id":initial["workspace_id"],
+        "restore_epoch":initial["restore_epoch"],"expected_revision":rev,"document_id":doc["document_id"],
+        "version":1,"content_sha256":doc["content_sha256"],"issue_id":"pressure","subject":"Pump pressure",
+        "unit":"kPa","target":target,"evidence":items,"action":action})
+    };
+    let pending = call(&app, "POST", write, input(0, "pending", json!([])), 200).await;
+    for invalid in [&target, &a, &mirror, &rate] {
+        call(
+            &app,
+            "POST",
+            write,
+            input(1, "checked", json!([a, invalid])),
+            422,
+        )
+        .await;
+    }
+    let pair = json!([a, b]);
+    call(
+        &app,
+        "POST",
+        write,
+        input(1, "confirmed", pair.clone()),
+        422,
+    )
+    .await;
+    assert_eq!(call(&app, "POST", read, key.clone(), 200).await, pending);
+    let checked = call(&app, "POST", write, input(1, "checked", pair.clone()), 200).await;
+    assert_eq!(checked["confirmed_for_course"], false);
+    let confirmed = call(&app, "POST", write, input(2, "confirmed", pair), 200).await;
+    assert_eq!(confirmed["confirmed_for_course"], true);
+    assert!(confirmed["locations"][0]["position"].get("page").is_none());
+    assert_eq!(call(&app, "POST", read, key, 200).await, confirmed);
+    assert_eq!(
+        call(&app, "GET", "reading-place", Value::Null, 200).await,
+        saved
+    );
+}

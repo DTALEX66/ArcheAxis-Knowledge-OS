@@ -27,3 +27,5 @@
 .material-question .material-scope { font-weight: 600; }
 .material-question .material-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .material-question .material-controls > :is(.frozen-request-summary, [role="status"]) { flex-basis: 100%; min-width: 0; }
+
+.material-question-range textarea { box-sizing:border-box; max-inline-size:100%; }

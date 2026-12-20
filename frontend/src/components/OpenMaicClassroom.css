@@ -86,8 +86,28 @@
 
 /* Keep authoring controls in the teaching area, independently of the scene list. */
 .fusion-scene-main { min-width: 0; }
+.fusion-scene-stage:has(> [data-reflow]) { container: lesson-text / inline-size; }
+@container lesson-text (max-width: 48rem) {
+  .fusion-scene-stage > .imported-course-slide[data-reflow] {
+    display: grid;
+    grid-template-columns: repeat(100, minmax(0, 1fr));
+    row-gap: .8rem;
+    aspect-ratio: auto !important;
+    padding-block: 1rem;
+    box-sizing: border-box;
+  }
+  .fusion-scene-stage > [data-reflow] > .imported-course-slide-text {
+    position: static;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible;
+    padding-inline: .2rem;
+    font-size: .94rem;
+    line-height: 1.55;
+  }
+}
 .fusion-scene-main > .fusion-stage-empty { text-align: center; }
-.fusion-learning[data-learning-pane="imports"] {
+:is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) {
   --lesson-line: var(--orbit-line, var(--workspace-line));
   --lesson-paper: var(--workspace-panel, var(--ax-panel));
   --lesson-ink: var(--workspace-text, var(--ax-fg));
@@ -216,17 +236,17 @@
   }
 }
 @container (min-width: 500px) {
-  .fusion-learning[data-learning-pane="imports"] .lesson-build-content:has(.lesson-build-options) {
+  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) .lesson-build-content:has(.lesson-build-options) {
     grid-template-columns: minmax(0,1.55fr) minmax(168px,1fr);
   }
 }
 @container (max-width: 56rem) {
-  .fusion-learning[data-learning-pane="imports"] .fusion-classroom-body[data-authoring][data-companion="true"] {
+  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) .fusion-classroom-body[data-authoring][data-companion="true"] {
     grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr);
   }
 }
 @container (max-width: 47rem) {
-  .fusion-learning[data-learning-pane="imports"] {
+  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) {
     & .fusion-classroom-body[data-authoring], & .fusion-classroom-body[data-authoring][data-companion="true"] {
       grid-template-columns: minmax(0,1fr);
     }
@@ -240,7 +260,7 @@
   }
 }
 @container (max-width: 639px) {
-  .fusion-learning[data-learning-pane="imports"] {
+  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) {
     & .lesson-builder > summary { padding-block: 12px; }
     & .lesson-build-content { gap: 12px 16px; padding-block: 10px 14px; }
     & .lesson-build-content textarea { height: 82px; min-height: 70px; }
@@ -248,7 +268,7 @@
   }
 }
 @container (max-width: 499px) {
-  .fusion-learning[data-learning-pane="imports"] {
+  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) {
     & .lesson-build-options > label:first-child > span { min-height: 0; }
     & .lesson-build-actions { gap: 8px; }
     & .lesson-build-actions > * { flex: 1 0 100%; }
@@ -269,7 +289,7 @@
 }
 
 /* The optional comparison lives in the existing dialog portal, outside the course layout. */
-.fusion-learning[data-learning-pane="imports"] .lesson-builder .lesson-goal-head {
+:is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) .lesson-builder .lesson-goal-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

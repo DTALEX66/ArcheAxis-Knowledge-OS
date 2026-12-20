@@ -30,9 +30,9 @@ pub(super) fn endpoint(operation: &Operation) -> Option<Endpoint> {
             262_144,
             210,
         ),
-        // Six bounded 30 s stages and two 120 s model calls can precede persistence.
+        // Six adapters plus two bounded slide generation stages and persistence.
         CourseOpenmaicSceneGenerate => {
-            post("/api/v1/courses/openmaic/scenes/generate", 262_144, 450)
+            post("/api/v1/courses/openmaic/scenes/generate", 262_144, 830)
         }
         CourseOpenmaicPackageProjection => {
             post("/api/v1/courses/openmaic/package-projection", 65_536, 30)
@@ -120,7 +120,7 @@ mod tests {
             "course_openmaic_scene_generate",
             "courses/openmaic/scenes/generate",
             256,
-            450,
+            830,
         ),
         (
             "course_openmaic_package_projection",

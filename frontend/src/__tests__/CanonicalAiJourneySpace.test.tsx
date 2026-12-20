@@ -7,7 +7,7 @@ const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCo
 vi.mock("../components/MachineEvaluationPanel",()=>({MachineEvaluationPanel:()=>null}));
 vi.mock("../components/MachineAnswerPanel",()=>({MachineAnswerPanel:(props:{knowledgeId:string;contextGrant?:ContextConsumptionDto;retestContextGrant?:ContextConsumptionDto;onTask?:(id:string)=>void;onCandidate?:(id:string)=>void})=><section aria-label="scoped panel"><span>原知识 {props.knowledgeId}</span><span>回答授权 {props.contextGrant?.document_id??"无"}</span><span>复测授权 {props.retestContextGrant?.document_id??"无"}</span><button onClick={()=>props.onCandidate?.("correction1")}>模拟实际候选读回</button><button onClick={()=>props.onTask?.("task1")}>模拟实际任务读回</button><button>读取既有历史</button></section>}));
 const hash="a".repeat(64);
-function document(id:string,knowledge="k1",changes:Partial<ContextGrantDto>={}):DocumentDto{return {document_id:id,version:2,title:id,content_sha256:hash,source_id:null,source_revision:null,text_projection:"正文",blocks:[],editor_json:{type:"doc",content:[],attrs:{ownerUnknown:{retained:true},archeaxis_context_grant:{schema:"archeaxis.context-grant/v1",purpose:"项目问题",consumer:"local-machine",operations:["answer","retest"],knowledge_id:knowledge,provenance:[],authorization_basis:"真人明确允许",expires_at:null,state:"granted",...changes}}}};}
+function document(id:string,knowledge="k1",changes:Partial<ContextGrantDto>={}):DocumentDto{return {context_grant_access:{workspace_id:"workspace_one",restore_epoch:"initial",fenced:false},document_id:id,version:2,title:id,content_sha256:hash,source_id:null,source_revision:null,text_projection:"正文",blocks:[],editor_json:{type:"doc",content:[],attrs:{ownerUnknown:{retained:true},archeaxis_context_grant:{schema:"archeaxis.context-grant/v1",purpose:"项目问题",consumer:"local-machine",operations:["answer","retest"],knowledge_id:knowledge,provenance:[],authorization_basis:"真人明确允许",expires_at:null,state:"granted",...changes}}}};}
 const snap=(id:string):ContextConsumptionDto=>({document_id:id,version:2,content_sha256:hash,purpose:"项目问题"});
 function fixture(docs:DocumentDto[]){bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
  if(op==="machine_contexts_list")return {items:docs.map(d=>({document_id:d.document_id,version:d.version,title:d.title,content_sha256:d.content_sha256})),next_cursor:null};
@@ -17,6 +17,69 @@ function fixture(docs:DocumentDto[]){bridge.call.mockImplementation(async(op:str
 });}
 describe("SIMULATED canonical AI journey scoped grants",()=>{
 beforeEach(()=>{bridge.call.mockReset();});
+ it("does not call a changed-purpose revocation a verified revoke of the selected grant",async()=>{
+  const docs=[document("one")];fixture(docs);
+  render(<CanonicalAiJourneySpace initialConsumption={snap("one")}/>);
+  await screen.findByText("回答授权 one");
+  docs[0]={...document("one","k1",{state:"revoked",purpose:"另一个用途"}),version:3,content_sha256:"f".repeat(64)};
+  await act(async()=>{window.dispatchEvent(new Event("focus"));});
+  const panel=screen.getByRole("region",{name:"原知识授权快照"});
+  expect(panel).toHaveTextContent("授权版本或内容已变化");
+  expect(panel).not.toHaveTextContent(/已撤回|已授权|本机允许/);
+  expect(screen.getByText("回答授权 无")).toBeVisible();
+ });
+ it.each(["original","corrected"] as const)("never arms a %s grant revoked while reading knowledge",async which=>{
+  const corrected=which==="corrected";
+  const docs=[document("first"),document("second","correction1")];
+  fixture(docs);
+  const user=userEvent.setup();
+  const read=bridge.call.getMockImplementation()!;
+  const index=corrected?1:0;
+  const doc=docs[index];
+  const target=corrected?"correction1":"k1";
+  let release!:()=>void;
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+    const value=await read(op,p);
+    if(op==="knowledge_get"&&p.id===target)await new Promise<void>(done=>{release=done;});
+    return value;
+  });
+  render(<CanonicalAiJourneySpace/>);
+  await user.click(await screen.findByRole("button",{name:"选择原知识授权 first"}));
+  if(corrected){
+   await user.click(await screen.findByRole("button",{name:"模拟实际候选读回"}));
+   await user.click(screen.getByRole("button",{name:"选择纠正候选授权 second"}));
+  }
+  await waitFor(()=>expect(release).toBeTypeOf("function"));
+  docs[index]={...document(doc.document_id,target,{state:"revoked"}),version:3,content_sha256:"b".repeat(64)};
+  await act(async()=>release());
+  expect(screen.queryByText(corrected?"复测授权 second":"回答授权 first")).not.toBeInTheDocument();
+  expect(await screen.findByText("已撤回（当前 v3）")).toBeVisible();
+  expect(screen.getByText(corrected?"复测授权 无":"回答授权 无")).toBeVisible();
+  if(corrected)expect(screen.getByText("回答授权 first")).toBeVisible();
+  expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+ });
+ it.each(["missing","fenced","other-body","failed-read"] as const)("keeps history but withholds answer when access cannot be verified (%s)",async mode=>{
+  const doc=document("one");
+  if(mode==="missing")delete doc.context_grant_access;
+  if(mode==="fenced")doc.context_grant_access!.fenced=true;
+  fixture([doc]);
+  const read=bridge.call.getMockImplementation()!;
+  let calls=0;
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+    if(op==="document_get"&&++calls===2){
+      if(mode==="other-body")return document("one","k1",{purpose:"不同目的"});
+      if(mode==="failed-read")throw new Error("SYNTHETIC_READ_TIMEOUT");
+    }
+    return read(op,p);
+  });
+  await act(async()=>{render(<CanonicalAiJourneySpace initialConsumption={snap("one")}/>);});
+  const panel=screen.getByRole("region",{name:"原知识授权快照"});
+  expect(panel).not.toHaveTextContent(/已授权|本机允许/);
+  expect(panel).toHaveTextContent(mode==="fenced"?"恢复前的授权已停用":mode==="other-body"?"授权版本或内容已变化":"授权待核对");
+  expect(screen.getByText("回答授权 无")).toBeVisible();
+  expect(screen.getByRole("button",{name:"读取既有历史"})).toBeEnabled();
+  expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+ });
  it("keeps the next actions visible without placeholder grant snapshots",async()=>{
   fixture([]);const onOpenContext=vi.fn();render(<CanonicalAiJourneySpace onOpenContext={onOpenContext}/>);
   expect(await screen.findByText("请先在项目记忆页授权。")).toBeVisible();

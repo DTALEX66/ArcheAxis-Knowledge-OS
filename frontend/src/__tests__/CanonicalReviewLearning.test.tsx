@@ -113,6 +113,26 @@ describe("finite knowledge and learning commands",()=>{
   expect(bridge.call.mock.calls.filter(([op])=>op===failedOperation)).toHaveLength(1);
   if(failedOperation==="learning_reference")expect(bridge.call.mock.calls.some(([op])=>op==="assessment_create")).toBe(false);
  });
+ it.each(["knowledge_id","knowledge_version","source_id","anchor_id"] as const)(
+ "fails closed when the assessment receipt changes the fixed %s",async(field)=>{
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+   if(op==="search")return {items:[{knowledge_id:"k1",head:"固定知识",status:"accepted",active:true}],transforms:[]};
+   if(op==="knowledge_get")return {knowledge_id:"k1",body:"已保存正文",version:"review-v1",status:"accepted",title:"固定知识",source_id:"source-1",anchor_id:"anchor-1"};
+   if(op==="knowledge_qualification")return {};
+   if(op==="learning_reference")return {item_key:p.item_key};
+   if(op==="assessment_create")return {item_key:p.item_key,assessment_id:"assessment-1",question:"固定问题",knowledge_id:"k1",
+    knowledge_version:"k1",source_id:"source-1",anchor_id:"anchor-1",[field]:"wrong-binding"};
+   throw new Error(op);
+  });
+  const onLearning=vi.fn();render(<CanonicalKnowledgeSpace showMachine={false} onLearning={onLearning}/>);
+  fireEvent.click(screen.getByRole("button",{name:"搜索"}));
+  fireEvent.click(await screen.findByRole("button",{name:"固定知识"}));
+  fireEvent.click(await screen.findByRole("button",{name:"由当前知识建立学习问题"}));
+  expect(await screen.findByRole("status")).toHaveTextContent("学习问题创建未完成，请先核对学习队列。");
+  expect(screen.getByRole("article",{name:"候选对照"})).toHaveTextContent("状态 已接受");
+  expect(onLearning).not.toHaveBeenCalled();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="assessment_create")).toHaveLength(1);
+ });
  it("keeps review errors in diagnostics and the answer editable after an explicit refusal",async()=>{
   const rawError="Core REVIEW_CONTRACT /api/learning refused";
   bridge.call.mockImplementation(async(op:string)=>{

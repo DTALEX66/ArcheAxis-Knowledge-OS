@@ -51,6 +51,18 @@ AI 复用沿同一来源另行记录提炼、审查、用途授权、真实消�
 
 资料分诊按现有对象判断。待分诊对应导入链接有歧义或缺目标，保留未关联项供人选择。来源待检查对应当前版本的核验记录，区分未读取、待核验和人工结论。待确认对应知识候选的接受或拒绝。作业排队、结果未知和内容审核各自显示，不据此推算全库数量。
 
+### 已有适配与待选方案
+
+按已有能力和操作方向查找。下表补充[吸收登记](../truth/CAPABILITY_ABSORPTION_REGISTRY.yaml)和[供应链记录](../truth/SUPPLY_CHAIN_LEDGER.json)中的别名与适用范围。候选未获得引入许可。采用前要核实所需版本、模块许可、依赖及离线退路，保留现有读取方式。
+
+| 领域 | 本期已有路径与限制 | 可选扩展与后续升级 |
+| --- | --- | --- |
+| 01、02 文档 | [Office worker](../../services/python-workers/document/worker_office.py) 对旧 PPT 使用 Apache Tika 和 JVM 提取文字。XLSX 走 openpyxl，ODS 走[轻格式解析](../../services/python-workers/document/worker_light_formats.py)。缺引擎时保留原件，注明缺失。 | MarkItDown 有[旧转换入口](../../app/ingestion/multi_format.py)，正式读取仍看实际路由。Foliate-js 用于 EPUB 阅读对照，GROBID 用于学术结构候选。只有缺口复现后才对照 Calamine 的表格坐标或其他解析器。 |
+| 02、04 识别与研究 | PDF.js 阅读、Tesseract OCR、音视频 ASR 按[现有依赖声明](../../config/environment/capability-requirements.yaml)和实际定位验收。缺字、页码、时间与原文命中分别记录。Wikidata 仅作实体线索。 | 扫描表格按行列、合并和页框比较 Docling、PaddleOCR。MinerU、Marker、OCRmyPDF 保留对照。Kiwix 用于离线检索，Webrecorder / ReplayWeb.page 用于可回查的网页快照，SearXNG 仅作检索参考。未核的网页内容与转载不能当作独立依据。 |
+| 03、06 检索与复用 | SQLite 全文检索保底。已有 [WeKnora FAQ](../../scripts/ingest/weknora_exchange.py) 和 [RAGFlow 静态交换](../../scripts/ingest/ragflow_exchange.py)只按样本方向验证。 | PageIndex、LightRAG 归入可重建索引候选。先对照固定材料的召回、引用、延迟和离线退路。RAGFlow 不接管运行时。 |
+| 05、10 学习与互通 | [Logseq 文件](../../scripts/ingest/logseq_exchange.py)与[数据库快照](../../scripts/ingest/logseq_db_exchange.py)分开。[Anki](../../scripts/ingest/anki_exchange.py)按笔记字段交换，FSRS 负责排程。[H5P](../../scripts/ingest/h5p_external_activity.py)限已有活动的外部观察和续做。 | xAPI 成绩需另核来源、活动和作答身份。TTS 朗读与 ASR 转写分测。高阶课件、OpenMAIC 仿真、独立导出与审阅保留在现有课程边界，每种产物单验版本、离线可读性、反馈与回退。 |
+| 15 协作 | 个人离线资料与人工文字记录可独立使用。 | 社会协作、跨设备同步和共享审阅留待授权、撤回和冲突恢复条件明确后再评估。 |
+
 ### 上游与现有入口
 
 [吸收登记](../truth/CAPABILITY_ABSORPTION_REGISTRY.yaml)按下表编号保存版本、许可、落点、失败处理和回退条件。[互通矩阵](AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)保留格式层级。[执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)按 `18-` 任务键查本次证据。表中“本期必验”指已有的 AAOS 操作，参考产品不进入交付依赖。除注明的本地已接部分，其余均为公开源码或文档对读，未安装对跑。

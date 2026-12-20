@@ -96,6 +96,8 @@ pub enum Operation {
     TeachingImportPreview,
     TeachingImport,
     CourseRender,
+    CourseLessonSnapshotSave,
+    CourseLessonSnapshotRead,
     LearningItems,
     LearningState,
     LearningHistory,
@@ -175,6 +177,10 @@ pub enum Operation {
     LayoutWrite,
     LayoutRecover,
     UiStateRead,
+    ReadingPlaceRead,
+    ReadingPlaceWrite,
+    MaterialReviewRead,
+    MaterialReviewRecord,
     OperationFailureLogRead,
     OperationFailureLogAppend,
     OperationFailureLogClear,
@@ -780,6 +786,13 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             format!("/api/v1/courses/{}", id(p, "course_id")?),
             None,
         ),
+        CourseLessonSnapshotSave | CourseLessonSnapshotRead => {
+            if !p.as_object().is_some_and(|v| v.len() == 2 && v.contains_key("course_id") && v.contains_key("body")) {
+                return Err("CORE_COURSE_SNAPSHOT_INVALID".into());
+            }
+            let suffix = if matches!(request.operation, CourseLessonSnapshotRead) { "/read" } else { "" };
+            ("POST", format!("/api/v1/courses/{}/lesson-snapshot{}", id(p, "course_id")?, suffix), Some(body()?))
+        }
         CourseRender => (
             "POST",
             format!("/api/v1/courses/{}/render", id(p, "course_id")?),
@@ -1118,6 +1131,24 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 format!("/api/v1/workspace/operation-failures/{action}"),
                 Some(value),
             )
+        }
+        ReadingPlaceRead => {
+            if !p.as_object().is_some_and(|v| v.is_empty()) {
+                return Err("CORE_READING_PAYLOAD_INVALID".into());
+            }
+            ("GET", "/api/v1/reading-place".into(), None)
+        }
+        ReadingPlaceWrite | MaterialReviewRead | MaterialReviewRecord => {
+            if !p.as_object().is_some_and(|v| v.len()==1 && v.get("body").is_some_and(|b| b.is_object())) {
+                return Err("CORE_MATERIAL_PAYLOAD_INVALID".into());
+            }
+            let (method, path) = match request.operation {
+                ReadingPlaceWrite => ("PUT", "/api/v1/reading-place"),
+                MaterialReviewRead => ("POST", "/api/v1/material-reviews/read"),
+                MaterialReviewRecord => ("POST", "/api/v1/material-reviews/record"),
+                _ => unreachable!(),
+            };
+            (method, path.into(), Some(body()?))
         }
         UiStateRead => {
             if !p.as_object().is_some_and(|object| object.is_empty()) {
@@ -1889,7 +1920,7 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
         // The Core caps a job deadline at 300 seconds and the reader polls for 310; real media
         // jobs run past both, so the transport must outlive them.
         Operation::JobExecute => 320,
-        Operation::CourseFromKnowledge | Operation::CourseRender => 60,
+        Operation::CourseFromKnowledge | Operation::CourseRender | Operation::CourseLessonSnapshotSave => 60,
         _ => 30,
     })
 }
@@ -1943,6 +1974,12 @@ fn response_byte_limit(operation: &Operation) -> usize {
     } else {
         24 * 1024 * 1024
     }
+}
+
+#[test]
+fn course_deadlines_are_independent_of_model_identity() {
+    assert_eq!(transport_timeout(&Operation::CourseOpenmaicSceneGenerate).as_secs(), 830);
+    assert_eq!(transport_timeout(&Operation::CourseOpenmaicOutlineGenerate).as_secs(), 210);
 }
 
 pub fn execute(port: u16, token: &str, request: Request) -> Result<Reply, String> {

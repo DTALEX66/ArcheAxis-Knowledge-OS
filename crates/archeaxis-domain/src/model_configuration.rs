@@ -62,6 +62,32 @@ pub struct Resolved {
     pub profile_id: String,
     pub profile: Profile,
 }
+/// Public identity only. Never let a course request provide a transport URL or credential.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CourseProfile {
+    pub workspace_id: String,
+    pub restore_epoch: String,
+    pub revision: u64,
+    pub profile_id: String,
+}
+impl CourseProfile {
+    pub fn resolve(&self, conn: &Connection, model: &str) -> rusqlite::Result<Profile> {
+        let config = read(conn)?;
+        if config.workspace_id != self.workspace_id
+            || config.restore_epoch != self.restore_epoch
+            || config.revision != self.revision
+        {
+            return Err(invalid());
+        }
+        config.profiles.get(&self.profile_id)
+            .filter(|p| p.model == model && p.credential_ref.is_none()
+                && matches!(p.protocol.as_str(), "openai" | "ollama"))
+            .cloned()
+            .ok_or_else(invalid)
+    }
+}
+
 fn invalid() -> rusqlite::Error {
     rusqlite::Error::InvalidParameterName("MODEL_CONFIGURATION_INVALID".into())
 }

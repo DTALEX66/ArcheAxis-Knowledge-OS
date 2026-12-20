@@ -13,8 +13,17 @@ export type LessonPromptDraft = UiWorkingStateOpenMaicPromptDraft;
 export type LearningDraft = UiWorkingStateLearningDraft;
 export type TeachingDraft = UiWorkingStateTeachingDraft;
 
+function emptyNewTeachingDraft(d:TeachingDraft):boolean {
+  const f=d.form;
+  return !d.preparation && !d.saved_preparation && !d.pending_record && !d.preparation_attempt &&
+    !d.knowledge_id && !d.course_id && !d.item_key && !d.assessment_id && !d.parent &&
+    f.purpose==="" && f.content==="" && f.scope==="personal" && f.privacy==="local_only" &&
+    !f.assisted && !f.feedback_class && !f.rubric_version && f.producer_kind==="human_authored";
+}
+
 /** A journal entry can also remember an unchanged, already saved preparation. */
 export function teachingDraftNeedsProtection(draft: TeachingDraft): boolean {
+  if(emptyNewTeachingDraft(draft))return false;
   const { purpose, content } = draft.form;
   return !draft.preparation || Boolean(draft.pending_record || draft.preparation_attempt)
     || draft.saved_preparation !== JSON.stringify({ purpose, content });
@@ -176,6 +185,13 @@ export class CoreWorkingStateSession {
     const old=this.view.state.teaching_drafts?.[key];
     if(old?.pending_record&&!equal(old,draft))throw new Error("教学请求已冻结；请先核对同一记录回执。");
     if(old?.preparation_attempt&&!equal(old.preparation_attempt,draft.preparation_attempt))throw new Error("准备正文请求已冻结；请先核对同一保存回执。");
+    if(emptyNewTeachingDraft(draft)&&!old?.preparation&&!old?.saved_preparation){
+      if(old)this.change(next=>{
+        if(next.teaching_drafts)delete next.teaching_drafts[key];
+        if(!Object.keys(next.teaching_drafts??{}).length)delete next.teaching_drafts;
+      });
+      return;
+    }
     if(!old&&Object.keys(this.view.state.teaching_drafts??{}).length>=32)throw new Error("最多保留 32 份教学草稿；请先保存已有正文，当前原文保留。");
     if(new TextEncoder().encode(draft.form.content).length>65_536||new TextEncoder().encode(draft.form.purpose).length>512||new TextEncoder().encode(draft.form.rubric_version).length>128)throw new Error("教学正文或用途超过 UTF-8 字节上限；本次输入未保全，请保留原文。");
     const state=structuredClone(this.view.state);state.teaching_drafts??={};state.teaching_drafts[key]=structuredClone(draft);

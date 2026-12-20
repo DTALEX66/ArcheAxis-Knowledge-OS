@@ -346,7 +346,7 @@ def ai_receipt_contract():
     helper = _read_module("grouped_ai_receipt_binding", root / "scripts/probes/aaos01_ai_receipt_qualification.py")
     paths = _read_module("grouped_ai_tool_paths", root / "services/python-workers/tool_paths.py")
     source = (root / "services/python-workers/machine/worker_machine_answer.py").read_text(encoding="utf-8")
-    return helper, helper.declared_identities(source, paths.local_runtime_lanes())
+    return helper, helper.declared_identities(source, paths.local_runtime_lanes(), configured_model=os.environ.get('ARCHEAXIS_MACHINE_MODEL'))
 
 
 def receipt_binding(task, knowledge, question, grant, *, prior_failed_task=None, selected_model=None):
@@ -814,7 +814,7 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
 
     def open_reader_source_tools(self):
         scope = "//section[@aria-label='阅读与编辑文档视图' and not(ancestor-or-self::*[@hidden])]"
-        candidate = button_selector("整理此来源为知识候选", scope)
+        candidate = button_selector("解析原件并整理为知识候选", scope)
         self.find(candidate)
         disclosure = self.js(READER_SOURCE_TOOLS_OBSERVATION)
         assert len(disclosure) <= 1, "Ambiguous visible reader source tools"
@@ -1519,7 +1519,7 @@ def run_grouped_loop(
         {},
         lambda value: not value["state"]["drafts"] and not value["state"].get("pending_original"),
     )
-    ui.click("整理此来源为知识候选")
+    ui.click("解析原件并整理为知识候选")
     select_full_quote(ui, js, wait, text, result)
     candidate_body = text.strip()
     ui.type("知识候选正文", candidate_body, "textarea")
@@ -1937,10 +1937,12 @@ def save_deep_model_binding(ui, read, wait, stage, model, purposes=("answer", "r
     ui.type("最大输出 token", str(budget), scope=scope)
     ui.type("超时秒数", "120", scope=scope)
     ui.click_revealed("测试连接", scope)
-    wait(model_configuration_status_observation('目录读取成功，已找到所选模型'))
+    wait(model_configuration_status_observation('已找到模型，尚未测试回答'))
     assert set(purposes) <= {"answer", "retest", "material", "companion"} and len(set(purposes)) == len(purposes)
     for purpose in purposes:
-        selector = scope + "/descendant::label[contains(.,'" + purpose + " / " + lane.upper() + "')]/select"
+        label = {"answer": "AI 回答", "retest": "AI 复测", "material": "材料问答", "companion": "日常陪伴"}[purpose]
+        speed = {"fast": "快速", "deep": "深度"}[lane]
+        selector = scope + f"/descendant::label[normalize-space(text()[1])='{label} / {speed}']/select"
         ui.reveal_selector(selector)
         ui.click_selector(selector + "/option[@value='local']")
     ui.click_revealed("保存配置与用途绑定", scope)

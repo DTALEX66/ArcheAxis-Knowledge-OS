@@ -14,7 +14,7 @@ export function ModelTaskRoles({capabilities,scopeLabel}:{capabilities:ReadonlyM
     </article>
     <article><h4>日常对话与学习</h4>
       <p>{answer?answer.enabled===false?"本地回答路由已禁用":"本地回答路由已登记；模型推理状态尚未由此验证":scopeLabel?"本次没有观察本地回答路由；不据此判断它未配置或不可用。":"本地回答路由未确认"}</p>
-      <p>在受控 AI 任务中显式读取本地清单、选择模型和预算；清单、已加载与实际回答分别核对。4B 或 27B 的历史测试不固定最终基座。</p>
+      <p>请在「模型与连接」中选择模型和用途。读取目录只列出可选模型，生成前请确认服务已就绪。</p>
       <p>仅使用当前任务获准的知识材料；本地失败不静默转云。返回的模型身份、用量与未知费用随任务保存。</p>
     </article>
     <article><h4>联网研究与核验</h4>

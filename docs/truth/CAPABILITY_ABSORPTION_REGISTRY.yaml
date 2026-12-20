@@ -135,7 +135,7 @@ entries:
     proposal_only: true
 - capability_id: CAP-OPENMAIC
   capability_name: Course DSL, renderer, and interactive learning artifacts
-  current_internal_implementation: services/learning-providers/openmaic; crates/archeaxis-domain; frontend/src/spaces/CanonicalLearningSpace.tsx
+  current_internal_implementation: services/learning-providers/openmaic; crates/archeaxis-domain; crates/archeaxis-api/src/runtime/courses.rs; services/python-workers/course/worker_outline_local_model.py; frontend/src/components/OpenMaicScenePanel.tsx; frontend/src/spaces/CanonicalLearningSpace.tsx
   legacy_donor: null
   upstream_project: OpenMAIC
   upstream_commit_or_release: 1.3.0
@@ -147,7 +147,7 @@ entries:
   absorption_mode: CONTRACT_ADAPTER
   authority_boundary: Artifacts are derived, provenance-bound objects; Core owns lifecycle and acceptance.
   data_boundary: Renderer staging under .project-local; no direct canonical writes.
-  benchmark: 本期必验 · 格式或接口适配及限定源码复用。固定课件回放、大纲、生成场景、打开、作答与冷读分项验。
+  benchmark: 本期必验 · 格式或接口适配及限定源码复用。固定课件回放、大纲、生成场景、打开、作答与冷读分项验。固定材料当前性未知时保留原版和已有记录，暂停新增授权与出题。高阶仿真、导出和审阅见能力蓝图增强与扩展池。
   fallback: 固定 LearningArtifact 与已存场景离线可读。保留旧请求，人工确认后才能再次生成。
   status: candidate
   replacement_candidate: null

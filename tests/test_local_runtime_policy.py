@@ -76,7 +76,14 @@ def test_automatic_route_never_contacts_retired_runtime(worker, layout, reachabl
     assert endpoint["protocol"] == "openai"
     assert endpoint["base"] == "http://127.0.0.1:1234/v1"
     assert calls == ["http://127.0.0.1:1234/v1/models"]
-    assert module.DEFAULT_MODEL == module.OPENAI_MODEL
+    if worker.startswith("machine/"):
+        assert endpoint["model"] is None
+        monkeypatch.setenv("ARCHEAXIS_MACHINE_MODEL", "my-service/model-a")
+        assert module._endpoint()["model"] == "my-service/model-a"
+    else:
+        assert endpoint["model"] is None
+        monkeypatch.setenv("ARCHEAXIS_CAPTION_MODEL", "custom/vision")
+        assert module._endpoint()["model"] == "custom/vision"
 
 
 def test_old_manifest_order_cannot_reactivate_retired_runtime(worker, tmp_path, monkeypatch):

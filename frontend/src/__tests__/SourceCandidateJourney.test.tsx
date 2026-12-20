@@ -50,6 +50,7 @@ function mockCore(mismatch=false,candidateStatus="CURRENT"){let accepted=false,k
 function expectSourceDiagnostic(region:HTMLElement, expectedId:string){
  expect(region).not.toHaveTextContent(expectedId);
  const diagnostics=renderHook(useDiagnosticState);
+ fireEvent.click(within(region).getByText("系统与诊断",{selector:"summary"}));
  fireEvent.click(within(region).getByRole("button",{name:"查看诊断：原件编号与版本详细信息"}));
  expect(diagnostics.result.current.entries[0].payload).toEqual({source_id:expectedId,source_revision:hash});
  diagnostics.unmount();
@@ -77,7 +78,7 @@ it("SIMULATED actual native probe observes and opens the current Stitch reader d
    expect(observe(document)).toEqual([{open:false,summary:true}]);
    await userEvent.click(summary);
    expect(details.open).toBe(true);expect(observe(document)).toEqual([{open:true,summary:true}]);
-   await userEvent.click(within(details).getByRole("button",{name:"整理此来源为知识候选"}));
+   await userEvent.click(within(details).getByRole("button",{name:"解析原件并整理为知识候选"}));
    expect(await within(reader).findByRole("region",{name:"真实转换产物"})).toBeVisible();
  }finally{rectangles.mockRestore();}
 });
@@ -92,7 +93,7 @@ it.each(["16","03"])("SIMULATED real Dockview transfers the exact source/job int
  const preparation=await within(reader).findByRole("region",{name:"同源知识整理"});
  expectSourceDiagnostic(preparation,source.source_id);expect(preparation).not.toHaveTextContent(hash);
  expect(bridge.call).toHaveBeenCalledWith("source_original",{source_id:source.source_id});
- fireEvent.click(within(preparation).getByRole("button",{name:"整理此来源为知识候选"}));
+ fireEvent.click(within(preparation).getByRole("button",{name:"解析原件并整理为知识候选"}));
  expect(await within(reader).findByRole("textbox",{name:"选择实际引文"})).toHaveValue(text);
  expect(bridge.call).toHaveBeenCalledWith("source_job_transform",expect.objectContaining({source_id:source.source_id,job_id:"job-exact"}));
  fireEvent.click(screen.getByRole("button",{name:"手动进入导入页"}));
@@ -133,7 +134,7 @@ it("SIMULATED transport follows canonical knowledge enum and rejects the old sou
 async function createCandidate(){
  fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));
  fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));
- fireEvent.click(await screen.findByRole("button",{name:"整理此来源为知识候选"}));
+ fireEvent.click(await screen.findByRole("button",{name:"解析原件并整理为知识候选"}));
  const quote=await screen.findByRole("textbox",{name:"选择实际引文"});(quote as HTMLTextAreaElement).setSelectionRange(0,4);fireEvent.select(quote);
  fireEvent.change(screen.getByRole("textbox",{name:"知识候选正文"}),{target:{value:"人工整理"}});
  fireEvent.click(screen.getByRole("button",{name:"创建知识候选"}));
@@ -278,6 +279,10 @@ it.each(["different target","different original","manual edit","same prefix","du
     if(fault==="duplicate relation")relations.relations.push({...relation});
     if(fault==="different citation")research.materials[0].citation!.source_sha256=raw.sha256;
     const view=await mount();
+    if(fault==="duplicate relation"){
+      const rawRelations=within(view.getByRole("region",{name:"研究快照中的对照判断"}));
+      expect(rawRelations.getAllByText(new RegExp(first.id))).toHaveLength(2);
+    }
     expect(view.queryByText("来源详情 1")).toBeNull();
     expect(view.getAllByText(/example\.invalid\/report/)[0]).toBeVisible();
     expect(view.getAllByText(fault==="same prefix"?/同前缀但不同判断/:new RegExp(first.id))[0]).toBeVisible();
@@ -306,6 +311,7 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
   archeaxis_relations:{schema:"archeaxis.relations/v1",relations:[{id:"observed-contrast",kind:"contradicts",label:"样本范围冲突",target:reference}]}}}};
  let status="candidate", version=origin.version;
  let comparisonSha="e".repeat(64);
+ const learning=vi.fn();
  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
   if(op==="documents_list")return {documents:[fixed],next_cursor:null,snapshot_count:1};
   if(op==="document_get")return {...fixed,version};
@@ -316,18 +322,29 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
   if(op==="source_jobs")return {source_id:source.source_id,jobs:[await original("jobs_get")]};
   if(op==="knowledge_from_research_transform")return {...await original("knowledge_from_transform",p),status,research_origin:origin};
   if(op==="knowledge_get")return {...await original(op,p),status,research_origin:origin};
+  if(op==="learning_reference")return {item_key:p.item_key};
+  if(op==="assessment_create")return {item_key:p.item_key,assessment_id:"assessment-research-v2",
+    question:"哪条固定证据支持结论？",knowledge_id:"knowledge-exact",knowledge_version:"knowledge-exact",
+    source_id:source.source_id,anchor_id:candidateAnchor.anchor_id};
   if(op==="knowledge_review")status="accepted";
   return original(op,p);
  });
- function ResearchJourney(){const [page,setPage]=useState("05");return <SpaceView spaceId={page==="05"?"evidence":"library"} uiPageId={page} onInspect={()=>{}} onNavigate={()=>{}} onOpenPage={setPage}/>;}
+ function ResearchJourney(){const [page,setPage]=useState("02");return <>
+   <button onClick={()=>setPage("05")}>进入研究校准</button>
+   <SpaceView spaceId={page==="05"?"evidence":"library"} uiPageId={page} onInspect={()=>{}} onNavigate={()=>{}} onOpenPage={setPage}/>
+ </>;}
  const warm=render(<ResearchJourney/>);
+ fireEvent.click(await screen.findByRole("button",{name:new RegExp(`打开原件 ${source.original_name}`)}));
+ expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent(text);
+ expect(bridge.call).toHaveBeenCalledWith("source_original",{source_id:source.source_id});
+ fireEvent.click(screen.getByRole("button",{name:"进入研究校准"}));
  fireEvent.click(screen.getByText("研究文档与版本"));
  fireEvent.click(await screen.findByRole("button",{name:"固定研究 · 版本 2"}));
  await screen.findByText("固定研究 · 当前基准版本 2");
  fireEvent.click(screen.getByRole("button",{name:"结论 (1)"}));
  const organize=screen.getByRole("button",{name:"从已存结论 1整理候选"});
  expect(organize).toBeEnabled();fireEvent.click(organize);
- fireEvent.click(await screen.findByRole("button",{name:"整理此来源为知识候选"}));
+ fireEvent.click(await screen.findByRole("button",{name:"解析原件并整理为知识候选"}));
  const quote=await screen.findByRole<HTMLTextAreaElement>("textbox",{name:"选择实际引文"});
  quote.setSelectionRange(0,4);fireEvent.select(quote);
  fireEvent.change(screen.getByRole("textbox",{name:"知识候选正文"}),{target:{value:"人工整理"}});
@@ -353,8 +370,12 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
  expect(bridge.call.mock.calls.filter(([op])=>op==="knowledge_from_research_transform")).toHaveLength(1);
 
  warm.unmount();version=3;bridge.call.mockClear();
- render(<CanonicalKnowledgeSpace showMachine={false}/>);fireEvent.click(screen.getByRole("button",{name:"搜索"}));
- fireEvent.click(await screen.findByRole("button",{name:"固定研究条目"}));
+ render(<SpaceView spaceId="library" uiPageId="02" onInspect={()=>{}} onNavigate={()=>{}}
+   onReviewItem={learning}/>);
+ fireEvent.click(await screen.findByRole("button",{name:"浏览知识账本"}));
+ const ledger=within(await screen.findByRole("region",{name:"知识账本"}));
+ fireEvent.click(ledger.getByRole("button",{name:"搜索"}));
+ fireEvent.click(await ledger.findByRole("button",{name:"固定研究条目"}));
  const reopened=await screen.findByRole("region",{name:"固定研究结论"});
  expect(within(reopened).getByText("固定研究 · 研究版本 2")).toBeVisible();
  expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:origin.document_id,version:2});
@@ -376,6 +397,13 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
  expect(within(reopened).getByText("固定研究 · 研究版本 2")).toBeVisible();
  expect(within(reopened).getByText("现有出处无法确认长期效果。")).toBeVisible();
  expect(bridge.call.mock.calls.some(([op])=>["document_get","document_draft","knowledge_review","knowledge_from_research_transform"].includes(op))).toBe(false);
+ fireEvent.click(ledger.getByRole("button",{name:"由当前知识建立学习问题"}));
+ await waitFor(()=>expect(learning).toHaveBeenCalledTimes(1));
+ const item_key=learning.mock.calls[0][0];
+ expect(bridge.call.mock.calls.filter(([op])=>["learning_reference","assessment_create"].includes(op))).toEqual([
+   ["learning_reference",{item_key,body:{knowledge_id:"knowledge-exact"}}],
+   ["assessment_create",{item_key,body:{knowledge_id:"knowledge-exact"}}],
+ ]);
 
  const read=bridge.call.getMockImplementation()!;
  bridge.call.mockImplementation((op,p)=>op==="document_version"?Promise.resolve({...fixed,content_sha256:"d".repeat(64)}):read(op,p));
@@ -383,6 +411,8 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
  await screen.findByText("候选或来源绑定读取失败，审核按钮不可用。");
  expect(screen.queryByRole("region",{name:"固定研究结论"})).toBeNull();
  expect(screen.queryByRole("button",{name:"接受当前候选"})).toBeNull();
+ expect(ledger.queryByRole("button",{name:"由当前知识建立学习问题"})).toBeNull();
+ expect(learning).toHaveBeenCalledTimes(1);
 });
 it("SIMULATED page03 CURRENT locator focuses and selects the exact immutable original text",async()=>{
  mockCore();render(<Journey/>);

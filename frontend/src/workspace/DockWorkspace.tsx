@@ -11,7 +11,7 @@ import { StitchResearchOutlet } from "../components/StitchWorkspaceChrome";
 import { findUiPage,defaultUiPage } from "../presentation/uiPages";
 import { failureMessage, userErrorMessage } from "../presentation/labels";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
-import type {SourceJourneyTarget} from "../presentation/sourceJourney";
+import type {CourseSourceOrigin,SourceJourneyTarget} from "../presentation/sourceJourney";
 import { PanelRegistry,businessPanelId,documentPanelId,documentObjectId,presentationPanelId } from "./PanelRegistry";
 import { DocumentBusinessSessions,DocumentBusinessProvider } from "./documentSessions";
 import { WorkspaceController,layoutPresets } from "./WorkspaceController";
@@ -20,7 +20,7 @@ import { captureLayout,restoreLayout,layoutFitsSurface,tabbedLayout } from "./do
 type ViewProps=ComponentProps<typeof SpaceView>;
 const layoutPresetLabels:Record<keyof typeof layoutPresets,string>={default:"默认",reading:"阅读",research:"研究",learning:"学习"};
 export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId">&{panelId:string;placeSplit?:()=>boolean};
-type Props=ViewProps&{toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean};
+type Props=ViewProps&{onInitialLayoutSettled?:()=>void;toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean};
 function AccessibleDockTab(props:IDockviewPanelHeaderProps){
  const middleDown=useRef(false);
  // 标签内部只保留标签内容；关闭操作放在 tablist 的同级区域。
@@ -43,7 +43,7 @@ export function DockWorkspace(props:Props){
 }
 function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const researchOutlet=useContext(StitchResearchOutlet);
- const {workspaceId,epoch,toolsHost,activePanelId,navigationRevision=0,onActivateView,...view}=props;
+ const {workspaceId,epoch,toolsHost,activePanelId,navigationRevision=0,onActivateView,onInitialLayoutSettled,...view}=props;
  const page=view.uiPageId??defaultUiPage(view.spaceId),id=activePanelId??businessPanelId(view.selectedCapabilityId?"17":page);
  const registry=useMemo(()=>new PanelRegistry(workspaceId,epoch),[workspaceId,epoch]);
  const documentSessions=useMemo(()=>new DocumentBusinessSessions(workspaceId,epoch),[workspaceId,epoch]);
@@ -71,9 +71,10 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const controller=useMemo(()=>new WorkspaceController(desktopLayoutTransport(),()=>{if(mounted.current)refresh(v=>v+1);},{workspace_id:workspaceId,restore_epoch:epoch}),[]);
  const current=useRef(view);current.current=view;
  const [sourceTarget,setSourceTarget]=useState<SourceJourneyTarget>();
+ const [returnedCourse,setReturnedCourse]=useState<CourseSourceOrigin>();
  const [pendingSource,setPendingSource]=useState<{target:SourceJourneyTarget;documentId?:string}>();
  const changeSource=useCallback((target?:SourceJourneyTarget)=>{
-  if(target)setPendingSource({target,documentId:current.current.initialDocumentId});
+  if(target){setReturnedCourse(undefined);setPendingSource({target,documentId:current.current.initialDocumentId});}
   else {setPendingSource(undefined);setSourceTarget(undefined);}
  },[]);
  // App navigation guards run synchronously in the requesting event. Commit only
@@ -81,7 +82,16 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  // or survive to a later, unrelated visit to page 03.
  useEffect(()=>{if(pendingSource){if(page==="03"&&pendingSource.documentId===view.initialDocumentId)setSourceTarget(pendingSource.target);setPendingSource(undefined);}},[pendingSource,page,view.initialDocumentId]);
  useLayoutEffect(()=>{setPendingSource(undefined);setSourceTarget(undefined);},[view.initialDocumentId]);
- useEffect(()=>{const clear=(event:Event)=>{if((event as CustomEvent<{confirmed?:boolean}>).detail?.confirmed)changeSource(undefined);};window.addEventListener("workspace-invalidated",clear);return()=>window.removeEventListener("workspace-invalidated",clear);},[changeSource]);
+ useEffect(()=>{
+  if(page!=="03"&&sourceTarget?.courseOrigin)setSourceTarget(undefined);
+  if(page!=="07"&&returnedCourse)setReturnedCourse(undefined);
+ },[page,sourceTarget,returnedCourse]);
+ useEffect(()=>{
+  const clear=()=>{changeSource(undefined);setReturnedCourse(undefined);};
+  window.addEventListener("workspace-restore-start",clear);
+  window.addEventListener("workspace-invalidated",clear);
+  return()=>{window.removeEventListener("workspace-restore-start",clear);window.removeEventListener("workspace-invalidated",clear);};
+ },[changeSource]);
  const components=useMemo(()=>({business:function BusinessSlot(panel:IDockviewPanelProps){const slot=useRef<HTMLDivElement>(null);const panelId=presentationPanelId(panel.api.id);useLayoutEffect(()=>{const container=slot.current;if(container)container.appendChild(registry.host(panelId));const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{visibility.dispose();if(parking.current&&registry.host(panelId).parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
  const viewFor=(panelId:string):ViewProps=>{
   const saved=retained.current.get(panelId);if(saved)return saved;
@@ -164,7 +174,10 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  };
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;controller.invalidate();};},[controller]);
  useEffect(()=>{if(ready)open(id,undefined,false);},[id,ready,page,navigationRevision]);
- useEffect(()=>{if(!ready||workspaceId==="unverified")return;let alive=true;const started=interaction.current;void controller.read().then(result=>{if(!alive)return;if(result.workspace_id!==workspaceId||result.restore_epoch!==epoch)throw new Error("布局属于其他工作区；保留当前视图");if([...Object.values(result.layout.floating_bounds),...(result.layout.schema_version===2?result.layout.floating_groups??[]:[]).map(g=>g.bounds)].some(b=>b.x+b.width>window.innerWidth||b.y+b.height>window.innerHeight))throw new Error("屏幕范围已变化；请确认布局恢复以调整浮动面板");if(!result.recovery_reason){if(started!==interaction.current){setNotice("已读取已保存的布局；保留当前视图。需要时可选择“应用已保存布局”。");return;}apply(result.layout,false);const latest=current.current;open(businessPanelId(latest.selectedCapabilityId?"17":latest.uiPageId??defaultUiPage(latest.spaceId)),undefined,false);}}).catch(error=>{if(alive)reportLayoutError(error);});return()=>{alive=false;};},[ready,workspaceId,epoch]);
+ useEffect(()=>{if(!ready||workspaceId==="unverified")return;let alive=true;const started=interaction.current;void controller.read().then(result=>{if(!alive)return;if(result.workspace_id!==workspaceId||result.restore_epoch!==epoch)throw new Error("布局属于其他工作区；保留当前视图");if([...Object.values(result.layout.floating_bounds),...(result.layout.schema_version===2?result.layout.floating_groups??[]:[]).map(g=>g.bounds)].some(b=>b.x+b.width>window.innerWidth||b.y+b.height>window.innerHeight))throw new Error("屏幕范围已变化；请确认布局恢复以调整浮动面板");if(!result.recovery_reason){if(started!==interaction.current){setNotice("已读取已保存的布局；保留当前视图。需要时可选择“应用已保存布局”。");return;}apply(result.layout,false);const latest=current.current;open(businessPanelId(latest.selectedCapabilityId?"17":latest.uiPageId??defaultUiPage(latest.spaceId)),undefined,false);}}).catch(error=>{if(alive)reportLayoutError(error);}).finally(()=>{
+    // Dockview can detach and remount the focused title when restoring a layout.
+    if(alive)onInitialLayoutSettled?.();
+  });return()=>{alive=false;};},[ready,workspaceId,epoch,onInitialLayoutSettled]);
  const onReady=(event:DockviewReadyEvent)=>{api.current=event.api;open(id,undefined,false);event.api.onDidActivePanelChange(()=>synchronize());event.api.onDidRemovePanel(()=>{if(!hydrating.current&&!controlled.current)interaction.current++;refresh(v=>v+1);});event.api.onDidLayoutChange(()=>{if(hydrating.current||!mounted.current)return;try{
   const layout=captureLayout(event.api,presetRef.current,{workspaceId,epoch,locked:lockedRef.current});
   // Tab selection is presentation only. A deliberate panel addition/close replaces
@@ -263,7 +276,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   {controller.snapshot?.recovery_reason?<p role="alert">布局需要确认恢复。请展开“布局与面板”核对并确认恢复。</p>:null}
   <div className="dock-surface" ref={surface}><DockviewReact components={components} defaultTabComponent={AccessibleDockTab} rightHeaderActionsComponent={DockGroupActions} theme={themeDark} onReady={onReady} locked={locked} disableDnd={locked||compactFallback}/></div>
   <div hidden aria-hidden="true" ref={parking}/>
-  {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} closed={ready && !!dock && !dock.getPanel(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
+  {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} closed={ready && !!dock && !dock.getPanel(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} returnedCourse={panelId===businessPanelId("07") && saved.uiPageId==="07" ? returnedCourse : undefined} onReturnedCourse={setReturnedCourse} sourceVisitActive={panelId===id} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
  {closeOthersConfirm.dialog}
  </section>;
 }

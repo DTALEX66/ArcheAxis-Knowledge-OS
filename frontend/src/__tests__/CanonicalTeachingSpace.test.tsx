@@ -58,6 +58,25 @@ it.each(["identity","version","title","source","body","projection","block","dige
  await screen.findByText(/操作未确认完成/);expect(screen.queryByText(/正文草稿已保存并核对/)).not.toBeInTheDocument();expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("保留原文");
 });
 
+it("SIMULATED practice needs a contribution beyond spacing changes to the outline", async () => {
+ const user = userEvent.setup();
+ render(<Harness/>);
+ await user.click(screen.getByRole("button", {name:"准备实践文字草稿"}));
+ const input = screen.getByRole<HTMLTextAreaElement>("textbox", {name:"内容"});
+ await waitFor(() => expect(input.value).toContain("想练习什么"));
+ await chooseSource(user);
+ const submit = screen.getByRole("button", {name:"保存教学记录"});
+ const spaced = input.value.replaceAll("\n", "\n　\u200b") + "  ";
+ fireEvent.change(input, {target:{value:spaced}});
+ await user.click(submit);
+ expect(creates).toHaveLength(0);
+ expect(input).toHaveFocus();
+ fireEvent.change(input, {target:{value:spaced+"区分原件和预印本版本"}});
+ await user.click(submit);
+ await waitFor(() => expect(creates).toHaveLength(1));
+ expect(creates[0].content).toBe(spaced+"区分原件和预印本版本");
+});
+
 it.each(["body","digest","version"])("SIMULATED valid save ACK followed by wrong %s readback remains unconfirmed",async(field)=>{
  const original=bridge.call.getMockImplementation()!;
  bridge.call.mockImplementation(async(op:string,p:Json)=>{const value=await original(op,p);if(op!=="document_get")return value;const wrong=structuredClone(value);if(field==="body")wrong.editor_json.content[0].content[0].text="晚到的其他正文";if(field==="digest")wrong.content_sha256="b".repeat(64);if(field==="version")wrong.version++;return wrong;});

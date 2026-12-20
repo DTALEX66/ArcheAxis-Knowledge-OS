@@ -89,7 +89,7 @@ it("SIMULATED_IO preserves a portable package read error without performing an i
 
 it("SIMULATED_IO preserves a model connection error without filtering normal LM Studio instructions", async () => {
   render(<><ModelConfigurationPanel/><DiagnosticCenter/></>);
-  fireEvent.click(screen.getByRole("button", { name: "一键连接本机 LM Studio" }));
+  fireEvent.click(screen.getByRole("button", { name: "读取本机模型目录" }));
   await diagnosticOnly("模型连接错误");
   expect(mocks.inventory).toHaveBeenCalledTimes(1);
   expect(mocks.call).not.toHaveBeenCalled();

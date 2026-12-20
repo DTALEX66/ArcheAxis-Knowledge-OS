@@ -24,15 +24,18 @@ it("keeps the default workspace visible and opens guarded first-use routes from 
   for (const [step, route, page] of [
     ["阅读、定位与保存", "打开阅读与编辑", "03"],
     ["搜索并比较证据", "打开研究空间", "05"],
-    ["学习、练习与复习", "打开学习路径", "06"],
+    ["学习、练习与复习", "打开学习路径并开始练习", "06"],
     ["审查 AI 经验与授权", "打开 AI 资产与上下文", "13"],
     ["纠正回答并复测", "打开纠正与复测", "14"],
+    ["连接本地 AI", "打开模型与匹配", "19"],
+    ["重开、导出与恢复", "打开数据与备份", "19"],
   ]) {
     fireEvent.click(screen.getByRole("button", { name: "使用引导" }));
     const guide = screen.getByRole("dialog", { name: "首次使用引导" });
     fireEvent.click(within(guide).getByRole("button", { name: step }));
     fireEvent.click(within(guide).getByRole("button", { name: route }));
     await waitFor(() => expect(document.querySelector(`[data-current-page-id="${page}"]`)).not.toBeNull());
+    if(page==="19") await screen.findByRole("tabpanel",{name:route.replace("打开","")});
     expect(screen.queryByRole("dialog", { name: "首次使用引导" })).not.toBeInTheDocument();
   }
   expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!).completed).toEqual([]);

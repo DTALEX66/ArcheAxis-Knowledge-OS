@@ -1048,6 +1048,17 @@
     "DocumentDto": {
       "type": "object",
       "properties": {
+        "context_grant_access": {
+          "type": "object",
+          "description": "Read-only current document observation. Never persisted in the editor or sufficient for machine admission.",
+          "required": ["workspace_id", "restore_epoch", "fenced"],
+          "additionalProperties": false,
+          "properties": {
+            "workspace_id": { "type": ["string", "null"] },
+            "restore_epoch": { "type": "string", "pattern": "^(?:initial|[0-9a-f]{32})$" },
+            "fenced": { "type": "boolean" }
+          }
+        },
         "document_id": {
           "type": "string"
         },

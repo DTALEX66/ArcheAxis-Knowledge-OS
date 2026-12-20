@@ -31,7 +31,7 @@ const interoperability=[
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { verifiedSource, type FolderBatchSelection, type FolderMemberSelection } from "../presentation/ingestRelations";
 
-export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenPage,onTrail,onReadSource,onSelectRelations,requestedBatch}:{requestedBatch?:FolderBatchSelection;onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
+export function CanonicalExchangeSpace({resultTarget,importRequest,initialDocumentId,onOpenDocument,onOpenPage,onTrail,onReadSource,onSelectRelations,requestedBatch}:{resultTarget?:{source_id:string;sha256:string;jobId:string};importRequest?:number;requestedBatch?:FolderBatchSelection;onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
   const [tab,setTab]=useState<Tab>(initialDocumentId?"documents":"originals"),tabRef=useRef(tab);tabRef.current=tab;
   const [sources,setSources]=useState<SourceDto[]>([]),[sourcesLoaded,setSourcesLoaded]=useState(false),[sourceListError,setSourceListError]=useState<ExchangeFailure|null>(null);
   const [sourceFilter,setSourceFilter]=useState(""),[sourceId,setSourceId]=useState("");
@@ -116,8 +116,17 @@ export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenP
   useEffect(()=>{mounted.current=true;void refreshSources();void loadDocuments();return()=>{mounted.current=false;sourceEpoch.current++;sourceListEpoch.current++;documentEpoch.current++;docListEpoch.current++;docListLock.current=false;};},[]);
   // Apply the document-driven default before observers or explicit tab actions.
   // The asynchronous read must not later overwrite the user's import selection.
-  useLayoutEffect(()=>{if(requestedBatch)setTab("originals");else if(initialDocumentId)setTab("documents");},[initialDocumentId,requestedBatch]);
-  useEffect(()=>{if(initialDocumentId)void openDocument(initialDocumentId);},[initialDocumentId]);
+  useLayoutEffect(()=>{if(requestedBatch||importRequest)setTab("originals");else if(initialDocumentId)setTab("documents");},[initialDocumentId,requestedBatch,importRequest]);
+  const resultHeading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{
+    if(resultTarget)void openSource(resultTarget.source_id,resultTarget.jobId,resultTarget);
+  },[resultTarget,importRequest]);
+  useEffect(()=>{
+    if(!original||tabRef.current!=="originals")return;
+    resultHeading.current?.focus({preventScroll:true});
+    resultHeading.current?.scrollIntoView?.({block:"nearest"});
+  },[original]);
+  useEffect(()=>{if(initialDocumentId&&!importRequest)void openDocument(initialDocumentId);},[initialDocumentId,importRequest]);
   useEffect(()=>{if(tab==="teaching")return;onTrail?.(tab==="originals"&&original?[{id:`source:${original.source.source_id}`,label:original.original.name,region:"exchange-original",detail:original.jobId??"原件"}]:tab==="documents"&&saved?[{id:`document:${saved.document_id}`,label:saved.title,region:"exchange-export",detail:`已保存 v${saved.version}`}]:[]);},[tab,original,saved,onTrail]);
   return <section className="stitch-exchange-page" aria-label="导入、导出与互通">
     <header className="exchange-header"><h2>导入、导出与互通</h2></header>
@@ -125,8 +134,8 @@ export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenP
     {/* Keep sessions mounted across tabs; theme updates never key or recreate an editor. */}
     <section hidden={tab!=="originals"} aria-label="原件与转换" id="exchange-original">
       <section className="exchange-card"><h3>导入资料</h3>
-        <details className="exchange-first-steps"><summary>查看说明</summary><ol><li>在“导入原件”选择一份本地文件，等待保存结果。</li><li>点“直接阅读”查看正文，或点“打开刚导入的原件”核对详情。</li><li>需要识别时，在阅读页执行转换，也可以先写笔记。</li></ol><p>原件是原始文件；识别结果是从中提取的内容。原件保存、识别是否完整、知识是否接纳，分别确认。</p></details>
-        <SingleOriginalImport onImported={receipt=>{imported.current=receipt;void refreshSources();}}
+        <details className="exchange-first-steps"><summary>查看说明</summary><ol><li>在“导入原件”选择一份本地文件，等待保存结果。</li><li>点“直接阅读”查看正文，或点“查看文件与解析结果”核对详情。</li><li>需要识别时，在阅读页执行转换，也可以先写笔记。</li></ol><p>原件是原始文件；识别结果是从中提取的内容。原件保存、识别是否完整、知识是否接纳，分别确认。</p></details>
+        <SingleOriginalImport importRequest={importRequest} onImported={receipt=>{imported.current=receipt;sourceEpoch.current++;setOriginal(null);setSourceError(null);setSourceBusy(false);setSourceMessage("原件保存成功。点「直接阅读」看原文，点「查看文件与解析结果」核对转换。");void refreshSources();}}
           onOpenSource={id=>void openSource(id,undefined,imported.current)}
           sources={sourcesLoaded ? sources : undefined} onReadSource={onReadSource} onShowFolder={showFolder}/>
         <details ref={folderSection} className="exchange-folder-import" open={requestedBatch?true:undefined}><summary>批量导入文件夹</summary><p>每个文件分别显示结果；结果不明时先检查原任务。点“开始处理本批文件”完成转换。再从 Markdown 或 JSON Canvas 所在行点“映射此原件中的链接”，在阅读页选择本批笔记和附件。</p><FolderIngest onOpenSource={(id,job,revision)=>void openSource(id,job,revision===undefined?undefined:{source_id:id,sha256:revision})} onSelectRelations={onSelectRelations} requestedBatch={requestedBatch}/></details>
@@ -135,7 +144,7 @@ export function CanonicalExchangeSpace({initialDocumentId,onOpenDocument,onOpenP
         <label>筛选已读原件<input value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)}/></label><ul className="exchange-object-list">{sources.filter(s=>`${s.original_name} ${s.source_id}`.includes(sourceFilter)).map(s=><li key={s.source_id}><button aria-pressed={original?.source.source_id===s.source_id} onClick={()=>void openSource(s.source_id,undefined,s)}>{s.original_name}</button></li>)}</ul>
         {sourcesLoaded&&!sources.length?<p>还没有原件，请先导入资料。</p>:null}<form onSubmit={e=>{e.preventDefault();if(sourceId.trim())void openSource(sourceId.trim());}}><label>按原件编号定位<input value={sourceId} onChange={e=>setSourceId(e.target.value)}/></label><button disabled={!sourceId.trim()}>读取所选原件</button></form>{sources.length >= 500 && <p>仅列出最近 500 份原件，较早的请按编号打开。</p>}
       </section><section className="exchange-card" aria-label="原件及转换详情">{sourceBusy?<p role="status">读取与核验所选原件…</p>:null}{sourceError?<><p role="alert">原件未核验：{sourceError.message}</p><RawReceiptButton label="原件读取错误详情" payload={sourceError.origin}/></>:null}{sourceMessage?<p role="status">{sourceMessage}</p>:null}
-        {original?<><h3>{original.original.name}</h3><p>原文件校验通过 · {original.bytes.byteLength} 字节</p><RawReceiptButton label="原件与处理任务详细信息" category="data" payload={{source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId}}/><button onClick={downloadOriginal}>下载已核对的原文件</button>{onReadSource?<button onClick={()=>onReadSource({source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId})}>阅读此原件与整理知识候选</button>:null}<h3>派生正文、结构、定位与损失</h3><JobContent sourceId={original.source.source_id} sourceRevision={original.source.source_revision} name={original.original.name} pinnedJobId={original.jobId} readOnly/></>:sources.length > 0 && !sourceError && !sourceBusy ? <p>请选择一份原件。</p> : null}
+        {original?<><h3 ref={resultHeading} tabIndex={-1}>{original.original.name}</h3><p>原文件校验通过 · {original.bytes.byteLength} 字节</p><details><summary>系统与诊断</summary><RawReceiptButton label="原件与处理任务详细信息" category="data" payload={{source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId}}/></details><button onClick={downloadOriginal}>下载已核对的原文件</button>{onReadSource?<button onClick={()=>onReadSource({source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId})}>阅读此原件与整理知识候选</button>:null}<h3>派生正文、结构、定位与损失</h3><JobContent sourceId={original.source.source_id} sourceRevision={original.source.source_revision} name={original.original.name} pinnedJobId={original.jobId} readOnly/></>:sources.length > 0 && !sourceMessage && !sourceError && !sourceBusy ? <p>请选择一份原件。</p> : null}
       </section></div>
     </section>
     <section hidden={tab!=="documents"} aria-label="文档导出" id="exchange-export"><div className="exchange-columns"><section className="exchange-card"><h3>选择已保存文档</h3><button disabled={docsBusy} onClick={()=>void loadDocuments()}>刷新文档目录</button>{docsError?<><p role="alert">文档列表未更新，{docsError.message}</p><RawReceiptButton label="文档目录读取错误详情" payload={docsError.origin}/></>:null}{docsBusy?<p role="status">正在读取文档页面…</p>:null}<p>已读 {documents.length} / {count??"总数待确认"}</p><ul className="exchange-object-list">{documents.map(d=><li key={d.document_id}><button disabled={documentBusy} aria-pressed={saved?.document_id===d.document_id} onClick={()=>void openDocument(d.document_id)}>{d.title}<small>第 {d.version} 版</small></button></li>)}</ul>{cursor?<button disabled={docsBusy} onClick={()=>void loadDocuments(cursor)}>加载更多文档</button>:null}{docsLoaded&&!documents.length?<p>当前列表没有文档。</p>:null}<form onSubmit={e=>{e.preventDefault();if(documentId.trim())void openDocument(documentId.trim());}}><label>按文档编号定位<input disabled={documentBusy} value={documentId} onChange={e=>setDocumentId(e.target.value)}/></label><button disabled={documentBusy||!documentId.trim()}>读取已保存文档</button></form></section>

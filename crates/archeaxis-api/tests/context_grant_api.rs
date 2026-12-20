@@ -238,6 +238,55 @@ print(json.dumps({'answer':'{"kind":"supports","label":"Same explicit basis"}','
 }
 
 #[tokio::test]
+async fn context_grant_access_follows_restore_without_rewriting_the_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let (router, id) = fixture(dir.path()).await;
+    let create = json!({"title":"SYNTHETIC grant","editor_json":editor(&id,"granted")});
+    let (status, doc) = call(
+        &router,
+        "POST",
+        "/api/v1/documents",
+        "human",
+        create.clone(),
+    )
+    .await;
+    assert_eq!(status, 201);
+    let route = format!("/api/v1/documents/{}", doc["document_id"].as_str().unwrap());
+    let (status, before) = call(&router, "GET", &route, "human", Value::Null).await;
+    assert_eq!(status, 200);
+    assert_eq!(before["context_grant_access"]["restore_epoch"], "initial");
+    assert_eq!(before["context_grant_access"]["fenced"], false);
+    drop(router);
+    let mut conn =
+        archeaxis_store_sqlite::init_workspace(dir.path().join("db.sqlite").to_str().unwrap())
+            .unwrap();
+    let tx = conn.transaction().unwrap();
+    archeaxis_store_sqlite::authorization_fence::install_after_restore(&tx).unwrap();
+    tx.commit().unwrap();
+    let epoch = archeaxis_store_sqlite::authorization_fence::authorization_epoch(&conn)
+        .unwrap()
+        .unwrap();
+    drop(conn);
+    let (router, _) = fixture(dir.path()).await;
+    let (status, old) = call(&router, "GET", &route, "human", Value::Null).await;
+    assert_eq!(status, 200);
+    for key in ["editor_json", "content_sha256", "document_id", "version"] {
+        assert_eq!(old[key], doc[key]);
+    }
+    assert_eq!(old["context_grant_access"]["restore_epoch"], epoch);
+    assert_eq!(old["context_grant_access"]["fenced"], true);
+    let (status, new) = call(&router, "POST", "/api/v1/documents", "human", create).await;
+    assert_eq!(status, 201, "{new}");
+    let new_route = format!("/api/v1/documents/{}", new["document_id"].as_str().unwrap());
+    assert_ne!(route, new_route);
+    let (status, fresh) = call(&router, "GET", &new_route, "human", Value::Null).await;
+    assert_eq!(status, 200);
+    assert_eq!(fresh["context_grant_access"]["restore_epoch"], epoch);
+    assert_eq!(fresh["context_grant_access"]["fenced"], false);
+    assert!(!dir.path().join("answer.count").exists());
+}
+
+#[tokio::test]
 async fn restored_grant_receipt_binds_request_but_never_claims_prior_execution_did_not_happen() {
     use sha2::{Digest, Sha256};
     let dir = tempfile::tempdir().unwrap();
@@ -667,12 +716,21 @@ async fn wrong_purpose_or_hash_and_candidate_context_are_refused_before_worker()
 async fn human_fixed_rubric_evaluation_never_rewrites_runtime_receipt_or_credits_mastery() {
     let dir = tempfile::tempdir().unwrap();
     let (router, id) = fixture(dir.path()).await;
+    let mut question = json!({"knowledge_id":id,"question":"SYNTHETIC question"});
+    assert_eq!(call(&router, "POST", "/api/v1/machine/answers", "human", question.clone()).await.0, 403);
+    assert!(!dir.path().join("answer.count").exists());
+    let (created, grant) = call(
+        &router, "POST", "/api/v1/documents", "human",
+        json!({"title":"rubric evaluation","editor_json":editor(&id,"granted")}),
+    ).await;
+    assert_eq!(created, 201);
+    question["context_grant"] = consumption(&grant);
     let (status, answer) = call(
         &router,
         "POST",
         "/api/v1/machine/answers",
         "human",
-        json!({"knowledge_id":id,"question":"SYNTHETIC question"}),
+        question,
     )
     .await;
     assert_eq!(status, 200);

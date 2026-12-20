@@ -283,6 +283,19 @@ it("treats only a confirmed absent initial reading position as empty, leaving or
   } finally { log.mockRestore(); }
 });
 
+it.each(["exact", "other stage", "other status", "retryable"])("identifies only rejected slide replies (%s)", async scenario => {
+  const invoke = vi.fn().mockResolvedValue({status:422,body:{
+    code:"AAK-VAL-001", stage:scenario==="other stage"?"replay":"slide_reply", retryable:scenario==="retryable",
+    worker_outcome:{status:scenario==="other status"?"OTHER":"QUARANTINED", reason:"PRIVATE"}
+  }});
+  window.__TAURI__={core:{invoke}};
+  const error=await coreCommand("course_openmaic_scene_generate",{}).catch(e=>e);
+  if(!(error instanceof ApiError)) throw new Error("Expected a slide refusal");
+  expect(error.openMaicReason).toBe(scenario==="exact"?"INVALID_SLIDE":undefined);
+  expect(error.message + JSON.stringify(error)).not.toContain("PRIVATE");
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
+
 it.each(["exact", "different operation", "wrong stage", "wrong outcome", "different cause", "retryable", "empty"] as const)(
   "maps a rejected outline shape only on an exact replay refusal (%s)", async scenario => {
     const body = {

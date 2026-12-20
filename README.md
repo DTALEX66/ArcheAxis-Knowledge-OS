@@ -16,7 +16,7 @@
 
 工作台、资料与知识、研究与比较、学习与表达、AI 复用共享同一份资料及其版本。课堂、讲解、练习和复习属于人的学习。AI 复用另行记录审查、授权、实际使用和纠正。
 
-- [现行能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)按领域整理既有能力、可选适配与未来方向。
+- [现行能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)按领域整理已有功能。[增强与扩展池](docs/current/AAOS-CAPABILITY-BLUEPRINT.md#增强与扩展池)列出可选适配、参考方案和启用条件。
 - [目录用途与兼容路径](docs/README.md#目录用途与兼容路径)区分正式宿主、供体、交付脚本和兼容包。
 - [旧版能力介绍与来源](docs/history/aaos-capability-blueprint-20261213/README.md)保留原编号和历史说明。[项目资料与实施收敛](docs/current/AAOS-PROJECT-CLOSURE-20261018.md)用于查找历史依据。
 

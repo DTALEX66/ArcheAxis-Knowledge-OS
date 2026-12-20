@@ -34,15 +34,13 @@ export const defaultUiPage = (space: SpaceId): string => ({workspace:"01",librar
 export type UiEntryPoint = { label: string; pageId: string; pageIds: readonly string[] };
 export const UI_DAILY_ENTRY_POINTS: readonly UiEntryPoint[] = [
   { label: "工作台", pageId: "01", pageIds: ["01"] },
-  { label: "知识", pageId: "02", pageIds: ["02", "03", "04", "20"] },
-  { label: "学习", pageId: "06", pageIds: ["06", "07", "08", "09", "10", "11", "12", "21"] },
-  { label: "研究专题", pageId: "05", pageIds: ["05"] },
-  { label: "AI", pageId: "13", pageIds: ["13", "14", "22"] },
-  { label: "资源", pageId: "15", pageIds: ["15", "16"] },
+  { label: "资料库", pageId: "02", pageIds: ["02", "03", "16", "20"] },
+  { label: "学习库", pageId: "06", pageIds: ["06", "07", "08", "09", "10", "11", "12", "04", "21"] },
+  { label: "研究库", pageId: "05", pageIds: ["05"] },
+  { label: "AI 库", pageId: "13", pageIds: ["13", "14", "22"] },
 ];
 export const UI_FIXED_ENTRY_POINTS: readonly UiEntryPoint[] = [
-  { label: "全部能力", pageId: "17", pageIds: ["17", "18"] },
-  { label: "设置", pageId: "19", pageIds: ["19"] },
+  { label: "设置", pageId: "19", pageIds: ["19", "15", "17", "18"] },
 ];
 export const uiEntryForPage = (id: string): UiEntryPoint | undefined =>
   [...UI_DAILY_ENTRY_POINTS, ...UI_FIXED_ENTRY_POINTS].find(entry => entry.pageIds.includes(id));

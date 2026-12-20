@@ -281,7 +281,7 @@ export async function checkGeneration(pending: PendingOpenMaic) {
       material, outline: target.outline, choice: { id: target.section_id, index: target.section_index } });
     return { stage: "scene" as const, doc };
   }
-  const mode = target.kind === "lesson_outline" ? "lesson" : "interactive";
+  const mode: OutlineMode = target.kind === "lesson_outline" ? "lesson" : "interactive";
   const expectedDocument = await resultIdentity(id, outlines[mode].prefix);
   const doc = await fixedResult(expectedDocument);
   const saved = object(object(object(doc.editor_json).attrs)[outlines[mode].field]);
@@ -290,10 +290,16 @@ export async function checkGeneration(pending: PendingOpenMaic) {
     throw new Error("大纲回读与固定生成目标不符。");
   }
   const choices = outlineChoices(doc, { stage: "outline", id, expectedDocument, mode, material, requirement });
-  return { stage: "outline" as const, doc, choices };
+  return { stage: "outline" as const, doc, choices, mode, requirement };
 }
 
-export async function generateOpenMaic(request: GenerationRequest): Promise<DocumentDto> {
+export type LocalLessonModel = {
+  model: string;
+  local_profile: { workspace_id: string; restore_epoch: string; revision: number; profile_id: string };
+};
+export async function generateOpenMaic(request: GenerationRequest, selection: LocalLessonModel | null = null,
+  confirmed_review?: {issue_id:string;revision:number}): Promise<DocumentDto> {
+  const selected = {...(selection ?? {model:null}), ...(confirmed_review ? {confirmed_review} : {})};
   if (request.stage === "scene" && ((request.choice.kind === "quiz") !== !!request.quizBasis
     || (request.quizBasis === "source") !== !!request.sourceContext
     || (request.sourceContext && !sameValue(request.sourceContext.document, request.material)))) {
@@ -303,9 +309,9 @@ export async function generateOpenMaic(request: GenerationRequest): Promise<Docu
   const operation: CoreOperation = outline?.operation ?? "course_openmaic_scene_generate";
   const body = request.stage === "outline" ? {
     create_request_id: request.id, requirement: request.requirement, source: request.material,
-    source_text: request.sourceText, model: null,
+    source_text: request.sourceText, ...selected,
   } : {
-    create_request_id: request.id, source: request.material, model: null,
+    create_request_id: request.id, source: request.material, ...selected,
     outline_document_id: request.outline.document_id, outline: request.outline, outline_index: request.choice.index,
     ...(request.sourceContext ? { ground_in_source: true } : {}),
   };

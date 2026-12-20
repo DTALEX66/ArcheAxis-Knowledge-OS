@@ -591,6 +591,139 @@ async fn course_catalog_paginates_persists_and_retains_stale_history() {
     drop(restarted);
 }
 
+/// A disabled or missing renderer cannot manufacture history. Only an explicit
+/// human save can create a body, and an immutable binding cannot be repointed.
+#[tokio::test]
+async fn generated_course_snapshot_is_scoped_immutable_and_fails_closed() {
+    use archeaxis_store_sqlite::capability_settings;
+    let dir = tempfile::tempdir().unwrap();
+    let ex = open(dir.path()).await;
+    let initial = fixture(&ex).await;
+    let app = archeaxis_api::runtime::router(ex.clone());
+    let (code, generated) = call(
+        &app,
+        "POST",
+        "/api/v1/courses/from-knowledge",
+        json!({"knowledge_id":initial["bindings"][0]["knowledge_id"]}),
+        "human",
+    )
+    .await;
+    assert_eq!(code, 201, "{generated}");
+    let item = &generated["suggested_learning_item"];
+    let course = item["course_id"].as_str().unwrap();
+    let save = format!("/api/v1/courses/{course}/lesson-snapshot");
+    let read = format!("{save}/read");
+    let (code, state) = call(
+        &app,
+        "GET",
+        "/api/v1/workspace/ui-state",
+        json!({}),
+        "human",
+    )
+    .await;
+    assert_eq!(code, 200);
+    let pin = json!({"artifact_id":item["artifact_id"],"knowledge_id":item["knowledge_id"],
+        "source_id":item["source_id"],"source_revision":item["source_revision"],
+        "workspace_id":state["workspace_id"],"restore_epoch":state["restore_epoch"]});
+    for path in [&save, &read] {
+        assert_eq!(
+            call(&app, "POST", path, pin.clone(), "machine").await.0,
+            403
+        );
+        let mut spoof = pin.clone();
+        spoof["lesson"] = json!({"content":"spoof"});
+        assert_eq!(call(&app, "POST", path, spoof, "human").await.0, 422);
+        for key in [
+            "source_revision",
+            "source_id",
+            "artifact_id",
+            "knowledge_id",
+            "workspace_id",
+            "restore_epoch",
+        ] {
+            let mut wrong = pin.clone();
+            wrong[key] = json!("wrong");
+            assert_eq!(
+                call(&app, "POST", path, wrong, "human").await.0,
+                409,
+                "{key}"
+            );
+        }
+    }
+    let (status, summary) = call(&app, "POST", &read, pin.clone(), "human").await;
+    assert_eq!(status, 200, "{summary}");
+    assert_eq!(summary["status"], "summary_only");
+    assert!(summary["lesson"].is_null() && summary["snapshot_sha256"].is_null());
+    assert_eq!(summary["worker_invoked"], false);
+    let (status, saved) = call(&app, "POST", &save, pin.clone(), "human").await;
+    assert_eq!(status, 200, "{saved}");
+    assert_eq!(saved["worker_invoked"], true);
+    assert_eq!(saved["status"], "saved");
+    assert_eq!(saved["snapshot_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(saved["lesson"]["frontmatter"]["manifest_id"], course);
+    assert_eq!(
+        saved["lesson"]["frontmatter"]["artifact_id"],
+        pin["artifact_id"]
+    );
+    let mut expected = saved.clone();
+    expected["worker_invoked"] = json!(false);
+    assert_eq!(
+        call(&app, "POST", &save, pin.clone(), "human").await,
+        (200, expected.clone())
+    );
+    ex.store()
+        .submit_wait(|conn| {
+            capability_settings::set_enabled(conn, "course.general", false).unwrap()
+        })
+        .await
+        .unwrap();
+    assert_eq!(call(&app, "POST", &save, pin.clone(), "human").await.0, 403);
+    assert_eq!(
+        call(&app, "POST", &read, pin.clone(), "human").await,
+        (200, expected.clone())
+    );
+    // Corrupt only this isolated synthetic workspace. Never repair a missing
+    // or changed payload by rerendering the manifest.
+    let sha = saved["snapshot_sha256"].as_str().unwrap().to_owned();
+    ex.store()
+        .submit_wait(move |conn| {
+            let digest_key = format!("native_lesson_payload_v1:{sha}");
+            let raw: String = conn
+                .query_row(
+                    "SELECT value FROM workspace_meta WHERE key=?1",
+                    [&digest_key],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                format!(
+                    "{:x}",
+                    <sha2::Sha256 as sha2::Digest>::digest(raw.as_bytes())
+                ),
+                sha
+            );
+            assert_eq!(
+                conn.execute(
+                    "UPDATE workspace_meta SET value='{}' WHERE key=?1",
+                    [digest_key]
+                )
+                .unwrap(),
+                1
+            );
+        })
+        .await
+        .unwrap();
+    assert_eq!(call(&app, "POST", &read, pin.clone(), "human").await.0, 409);
+    let old = item["knowledge_id"].as_str().unwrap().to_owned();
+    ex.store()
+        .submit_wait(move |conn| {
+            knowledge::review(conn, &old, "deprecated", "owner", None, None).unwrap()
+        })
+        .await
+        .unwrap();
+    assert_eq!(call(&app, "POST", &read, pin, "human").await.0, 403);
+}
+
 /// One integrated fixture journey, not a claim of real learner mastery or knowledge qualification.
 #[tokio::test]
 async fn generated_course_assessment_and_review_keep_original_versions_after_reopen() {
@@ -643,6 +776,30 @@ async fn generated_course_assessment_and_review_keep_original_versions_after_reo
     assert_eq!(rendered["course"], original_course);
     assert_eq!(rendered["canonical_bindings_verified"], true);
     assert_eq!(rendered["derived_only"], true);
+    let (code, scope) = call(
+        &app,
+        "GET",
+        "/api/v1/workspace/ui-state",
+        json!({}),
+        "human",
+    )
+    .await;
+    assert_eq!(code, 200);
+    let snapshot_path = format!("{course_path}/lesson-snapshot");
+    let snapshot_read = format!("{snapshot_path}/read");
+    let lesson_pin = json!({"artifact_id":artifact_id,"knowledge_id":knowledge_id,
+        "source_id":suggested["source_id"],"source_revision":suggested["source_revision"],
+        "workspace_id":scope["workspace_id"],"restore_epoch":scope["restore_epoch"]});
+    let (code, mut saved_lesson) =
+        call(&app, "POST", &snapshot_path, lesson_pin.clone(), "human").await;
+    assert_eq!(code, 200, "{saved_lesson}");
+    assert_eq!(saved_lesson["lesson"], rendered["render"]["lesson"]);
+    assert_eq!(saved_lesson["worker_invoked"], true);
+    saved_lesson["worker_invoked"] = json!(false);
+    assert_eq!(
+        call(&app, "POST", &snapshot_read, lesson_pin.clone(), "human").await,
+        (200, saved_lesson.clone())
+    );
     let item_path = format!("/api/v1/learning/items/{item_key}");
     let assessment_path = format!("{item_path}/assessment");
     let state_path = format!("{item_path}/state");
@@ -845,6 +1002,18 @@ async fn generated_course_assessment_and_review_keep_original_versions_after_reo
         (200, stale)
     );
     // Reopening must not rewrite the binding; the same post-revision view is read back.
+    // The obsolete lesson is historical, never fresh input for a renderer.
+    assert_eq!(
+        call(&app, "POST", &snapshot_path, lesson_pin.clone(), "human")
+            .await
+            .0,
+        409
+    );
+    saved_lesson["stale"] = json!(true);
+    assert_eq!(
+        call(&app, "POST", &snapshot_read, lesson_pin, "human").await,
+        (200, saved_lesson)
+    );
     let (status, reopened_assessment) =
         call(&app, "GET", &assessment_path, json!({}), "human").await;
     assert_eq!(status, 200);

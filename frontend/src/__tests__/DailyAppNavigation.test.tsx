@@ -60,7 +60,7 @@ describe("actual App navigation guard with SIMULATED child ports",()=>{
     act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"selection",dirty:true}})));
     openReader();expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();expect(screen.getByTestId("page")).toHaveTextContent("03");
     act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"selection",dirty:false}})));
-    fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"工作台"}));fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));openReader();
+    fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"工作台"}));fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料库"}));openReader();
     expect(screen.getByTestId("document")).toHaveTextContent("doc_actual_selection");expect(window.location.hash).toBe("#page=03");
   });
   it("does not set a review target on refused, composing or restoring navigation",()=>{

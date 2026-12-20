@@ -1,13 +1,16 @@
 //! Course routes: candidate creation, stored projections and OpenMAIC generation.
 mod candidates;
+mod lesson_snapshot;
 mod queries;
 
 pub(super) use candidates::{create, from_knowledge};
+pub(super) use lesson_snapshot::{read_lesson, save_lesson};
 pub(super) use queries::{list, openmaic_package_projection, read, render};
 
 use super::*;
-use archeaxis_application::executor::{OpenMaicInteractiveStage, OpenMaicSlideStage};
+use archeaxis_application::executor::{OpenMaicInteractiveStage, OpenMaicSlideStage, course_worker_limit};
 use archeaxis_domain::course;
+use archeaxis_domain::model_configuration::CourseProfile;
 use archeaxis_domain::openmaic_interactive;
 use archeaxis_domain::openmaic_interactive::{
     DispatchAdmission, DispatchClaim, DispatchDisposition, DispatchFailure,
@@ -362,10 +365,12 @@ pub(super) async fn create_openmaic_outline(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OpenMaicOutlineGenerateBody {
+    confirmed_review: Option<ConfirmedReview>,
     create_request_id: String,
     requirement: String,
     source_text: String,
     model: Option<String>,
+    local_profile: Option<CourseProfile>,
     source: Option<Snapshot>,
 }
 
@@ -380,6 +385,9 @@ fn openmaic_outline_generation_frame(body: &OpenMaicOutlineGenerateBody, schema:
     let mut request = json!({"schema":schema,
         "create_request_id":&body.create_request_id, "requirement":&body.requirement,
         "source_text":&body.source_text, "model":&body.model});
+    if let Some(profile) = &body.local_profile {
+        request["local_profile"] = json!(profile);
+    }
     if let Some(source) = &body.source {
         request["source"] = json!(source);
     }
@@ -546,6 +554,74 @@ fn openmaic_stage_outcome(result: &Value) -> Value {
     outcome
 }
 
+// Only the stage determines the outer ceiling. Missing or changed user
+// selections must never be redirected to another service or model.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConfirmedReview {
+    issue_id: String,
+    revision: i64,
+}
+
+async fn validate_course_profile(runtime: &Runtime, request: &Value, review: Option<ConfirmedReview>) -> Result<(), Response> {
+    // This claim is admission metadata, never a model parameter or a substitute
+    // for the underlying immutable snapshot check.
+    if let Some(pin) = review {
+        let source = request["source"].clone();
+        if !matches!(runtime.executor.store().submit_wait(move |conn|
+            crate::material_reviews::confirmed(conn, &source, &pin.issue_id, pin.revision)
+        ).await, Ok(true)) {
+            return Err((StatusCode::CONFLICT, Json(json!({
+                "code":"MATERIAL_REVIEW_REQUIRED","stage":"material_selection",
+                "worker_invoked":false,"retryable":false
+            }))).into_response());
+        }
+    }
+    let Some(pin) = request.get("local_profile") else { return Ok(()); };
+    let Ok(profile) = serde_json::from_value::<CourseProfile>(pin.clone()) else {
+        return Err(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid local model selection"));
+    };
+    let model = request["model"].as_str().unwrap_or_default().to_owned();
+    match runtime.executor.store().submit_wait(move |conn| profile.resolve(conn, &model)).await {
+        Ok(Ok(_)) => Ok(()),
+        _ => Err((StatusCode::UNPROCESSABLE_ENTITY, Json(json!({
+            "code":"AAK-VAL-001","stage":"model_selection","retryable":false,
+            "message":"select a current local course model"
+        }))).into_response()),
+    }
+}
+
+fn openmaic_stage_request(binding: &Value, frame: &Value, stage: &str) -> Value {
+    let mut request = openmaic_outline::openmaic_outline_model_request(binding, &frame["model"]);
+    if let Some(profile) = frame.get("local_profile") {
+        request["local_profile"] = profile.clone();
+    }
+    if !stage.is_empty() {
+        request["task"] = json!(stage);
+        request["timeout_s"] = json!(course_stage_limit(&request).as_secs() - 10);
+    }
+    request
+}
+
+fn course_stage_limit(request: &Value) -> Duration {
+    course_worker_limit(openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY, request)
+}
+
+#[test]
+fn openmaic_stage_hint_is_model_independent() {
+    let binding = json!({"system":"captured", "user":"openmaic_quiz", "task":"ignore"});
+    for task in ["openmaic_outline", "openmaic_slide", "openmaic_slide_actions", "openmaic_quiz", "openmaic_quiz_actions"] {
+        for model in [Value::Null, json!("my-local"), json!("another/variant")] {
+            let mut expected = openmaic_outline::openmaic_outline_model_request(&binding, &model);
+            expected["task"] = json!(task);
+            expected["timeout_s"] = json!(if matches!(task, "openmaic_slide" | "openmaic_slide_actions") { 300 } else { 110 });
+            let frame = json!({"model":model});
+            assert_eq!(openmaic_stage_request(&binding, &frame, task), expected);
+            assert_eq!(course_worker_limit("course.general", &expected), Duration::from_secs(120));
+        }
+    }
+}
+
 #[test]
 fn openmaic_failed_reply_keeps_safe_measurements_only() {
     let mut result = json!({"exit_code":2,"document":{
@@ -564,7 +640,11 @@ fn openmaic_failed_reply_keeps_safe_measurements_only() {
     assert_eq!(outcome["elapsed_ms"], 10323);
     assert!(!outcome.to_string().contains("PRIVATE"));
     result["document"]["finish_reason"] = json!("PRIVATE");
-    assert!(openmaic_stage_outcome(&result).get("finish_reason").is_none());
+    assert!(
+        openmaic_stage_outcome(&result)
+            .get("finish_reason")
+            .is_none()
+    );
     result["document"]["schema"] = json!("synthetic-replay");
     assert!(openmaic_stage_outcome(&result).get("usage").is_none());
 }
@@ -581,6 +661,9 @@ pub(super) async fn generate_openmaic_outline(
         );
     }
     let request = openmaic_outline_generate_request(&body);
+    if let Err(response) = validate_course_profile(&runtime, &request, body.confirmed_review).await {
+        return response;
+    }
     let create_request_id = body.create_request_id;
     if let Some(refusal) = openmaic_outline::openmaic_outline_generate_refusal(&request) {
         return (
@@ -689,8 +772,7 @@ pub(super) async fn generate_openmaic_outline(
     };
     // Stage 2: the local model. An unregistered or disabled capability is an
     // unavailability that names itself, never a fabricated reply.
-    let model_request =
-        openmaic_outline::openmaic_outline_model_request(&binding, &request["model"]);
+    let model_request = openmaic_stage_request(&binding, &request, "openmaic_outline");
     let model = runtime
         .executor
         .derived_json(
@@ -817,6 +899,9 @@ pub(super) async fn generate_openmaic_interactive_outline(
         );
     }
     let request = openmaic_interactive_outline_generate_request(&body);
+    if let Err(response) = validate_course_profile(&runtime, &request, body.confirmed_review).await {
+        return response;
+    }
     let create_request_id = body.create_request_id;
     if let Some(refusal) =
         openmaic_interactive_outline::openmaic_interactive_outline_refusal(&request)
@@ -939,10 +1024,7 @@ pub(super) async fn generate_openmaic_interactive_outline(
     };
     // Stage 2: the declared local model, through the same capability as the
     // standard outline route. An unavailable capability names itself.
-    let model_request = openmaic_interactive_outline::openmaic_interactive_outline_model_request(
-        &binding,
-        &request["model"],
-    );
+    let model_request = openmaic_stage_request(&binding, &request, "");
     let model = match runtime
         .executor
         .derived_json(
@@ -1063,12 +1145,14 @@ pub(super) async fn generate_openmaic_interactive_outline(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OpenMaicSlideCandidateBody {
+    confirmed_review: Option<ConfirmedReview>,
     create_request_id: String,
     outline_document_id: String,
     outline_index: i64,
     source: Value,
     outline: Option<Snapshot>,
     model: Option<String>,
+    local_profile: Option<CourseProfile>,
     #[serde(default)]
     ground_in_source: bool,
 }
@@ -1080,6 +1164,9 @@ fn openmaic_slide_request(body: &OpenMaicSlideCandidateBody) -> Value {
         "outline_index":body.outline_index,
         "source":&body.source,
         "model":body.model.clone().map(Value::String).unwrap_or(Value::Null)});
+    if let Some(profile) = &body.local_profile {
+        request["local_profile"] = json!(profile);
+    }
     if body.ground_in_source {
         request["ground_in_source"] = json!(true);
     }
@@ -1381,12 +1468,13 @@ async fn run_claimed_openmaic_model(
     + Send
     + 'static,
 ) -> Result<Value, Response> {
+    let timeout = course_stage_limit(&request);
     match runtime
         .executor
         .derived_json(
             openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
             request,
-            Duration::from_secs(120),
+            timeout,
         )
         .await
     {
@@ -1399,6 +1487,7 @@ async fn run_claimed_openmaic_model(
                     | "derived capability was disabled while queued"
                     | "derived capability was disabled before spawn"
                     | "derived worker is not registered"
+                    | "course model selection changed before spawn"
                     | "derived worker timed out before spawn"
             ) && matches!(
                 runtime.executor.store().submit_wait(abandon).await,
@@ -1538,6 +1627,9 @@ pub(super) async fn generate_openmaic_scene_from_outline(
         );
     }
     let request = openmaic_slide_request(&body);
+    if let Err(response) = validate_course_profile(&runtime, &request, body.confirmed_review).await {
+        return response;
+    }
     let create_request_id = body.create_request_id.clone();
     if let Some(refusal) = openmaic_slide::openmaic_slide_refusal(&request) {
         return (
@@ -1747,7 +1839,7 @@ async fn openmaic_slide_chain(
         Err(response) => return response,
     };
     let response = async {
-        let model_request = openmaic_outline::openmaic_outline_model_request(&binding, &request["model"]);
+        let model_request = openmaic_stage_request(&binding, &request, "openmaic_slide");
         let abandoned_pending = pending.clone();
         let abandoned_claim = claim.clone();
         let model = match run_claimed_openmaic_model(&runtime, model_request, "slide", move |conn| {
@@ -1950,13 +2042,14 @@ async fn openmaic_slide_chain(
             }
         };
         let actions_model_request =
-            openmaic_outline::openmaic_outline_model_request(&binding, &request["model"]);
+            openmaic_stage_request(&binding, &request, "openmaic_slide_actions");
+        let timeout = course_stage_limit(&actions_model_request);
         let actions_model = runtime
             .executor
             .derived_json(
                 openmaic_outline::OPENMAIC_OUTLINE_MODEL_CAPABILITY,
                 actions_model_request,
-                Duration::from_secs(120),
+                timeout,
             )
             .await;
         match actions_model {
@@ -2375,7 +2468,7 @@ async fn openmaic_quiz_chain(
         Err(response) => return response,
     };
     let response = async {
-        let model_request = openmaic_outline::openmaic_outline_model_request(&binding, &request["model"]);
+        let model_request = openmaic_stage_request(&binding, &request, "openmaic_quiz");
         let abandoned_pending = pending.clone();
         let abandoned_claim = claim.clone();
         let model = match run_claimed_openmaic_model(&runtime, model_request, "quiz", move |conn| {
@@ -2519,7 +2612,7 @@ async fn openmaic_quiz_chain(
             }
         };
         let actions_model_request =
-            openmaic_outline::openmaic_outline_model_request(&binding, &request["model"]);
+            openmaic_stage_request(&binding, &request, "openmaic_quiz_actions");
         let actions_model = runtime
             .executor
             .derived_json(
@@ -2980,7 +3073,7 @@ async fn openmaic_interactive_chain(
         Err(response) => return response,
     };
     let response = async {
-        let model_request = openmaic_interactive::openmaic_interactive_model_request(&binding, &request["model"]);
+        let model_request = openmaic_stage_request(&binding, &request, "");
         let abandoned_pending = pending.clone();
         let abandoned_claim = claim.clone();
         let model = match run_claimed_openmaic_model(&runtime, model_request, "interactive", move |conn| {

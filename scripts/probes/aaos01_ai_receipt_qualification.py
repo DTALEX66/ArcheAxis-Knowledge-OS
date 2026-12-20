@@ -29,14 +29,14 @@ def genuine_name(value):
                     ('stub', 'synthetic', 'simulated', 'fixture', 'manual', 'unknown', 'mock')), 'Non-model identity refused')
     return name
 
-def declared_identities(worker_source, lanes):
+def declared_identities(worker_source, lanes, *, configured_model=None):
     """Read formal worker literals + declared tool_paths lanes; no importing worker/HTTP."""
     constants = {}
     for node in ast.parse(text(worker_source, 'worker source')).body:
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id in {
-                    'OLLAMA_MODEL', 'OPENAI_MODEL', 'ENGINE', 'ENGINE_VERSION', 'PROMPT_VERSION'}:
+                    'ENGINE', 'ENGINE_VERSION', 'PROMPT_VERSION'}:
                     constants[target.id] = ast.literal_eval(node.value)
     require(type(lanes) is list and bool(lanes), 'Declared runtime lanes missing')
     records = []
@@ -49,7 +49,7 @@ def declared_identities(worker_source, lanes):
         require(parsed.scheme in ('http', 'https') and parsed.hostname in ('127.0.0.1', 'localhost', '::1')
                 and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment,
                 'Declared endpoint must be local and credential-free')
-        model = genuine_name(constants.get('OLLAMA_MODEL' if protocol == 'ollama' else 'OPENAI_MODEL'))
+        model = genuine_name(configured_model) if configured_model is not None else None
         records.append({'protocol': protocol, 'endpoint': base, 'model': model,
                         **{key.lower(): text(constants.get(key), key) for key in ('ENGINE', 'ENGINE_VERSION', 'PROMPT_VERSION')}})
     return records

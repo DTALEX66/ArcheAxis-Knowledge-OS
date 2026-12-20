@@ -158,3 +158,18 @@ it("ignores late semantic results when query composition changes", async () => {
   expect(screen.queryByRole("list",{name:"本地语义搜索结果"})).not.toBeInTheDocument();
   expect(bridge.call).toHaveBeenCalledTimes(1);
 });
+
+it("finds an unparsed file by name and binds the result to its original hash",async()=>{
+ const empty={items:[],count:0,documents:[],document_count:0,transforms:[],transform_count:0};
+ bridge.call.mockImplementation(async op=>op==="search"?empty:{sources:[
+  {source_id:"new-id",original_name:"观测.TXT",sha256:sha},
+  {source_id:"bad-id",original_name:"无效.txt",sha256:"malformed"},
+ ]});
+ const open=vi.fn();
+ render(<GlobalObjectSearch query=".txt" onOpen={open}/>);
+ fireEvent.click(screen.getByRole("button",{name:"搜索本地内容"}));
+ fireEvent.click(await screen.findByRole("button",{name:"原件 · 观测.TXT"}));
+ expect(open).toHaveBeenCalledWith({kind:"source",source_id:"new-id",sha256:sha},undefined);
+ expect(screen.queryByText("原件 · 无效.txt")).toBeNull();
+ expect(screen.getByText(/文件名检索不完整/)).toBeVisible();
+});

@@ -114,3 +114,52 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
     expect(skip.getAttribute("aria-label")).toContain(skip.textContent); expect(onPage).not.toHaveBeenCalled();
   });
 });
+
+it("keeps protected settings behind the navigation decision without completing a step", async () => {
+  localStorage.setItem(FIRST_USE_GUIDE_STORAGE_KEY, JSON.stringify({version:1,shown:true,current:5,completed:[]}));
+  const user = userEvent.setup();
+  const onPage=vi.fn();
+  let accept: (()=>void) | undefined;
+  let mode: false | "pending" | true = false;
+  const onSettingsSection=vi.fn((_section:"models"|"workspace", next:()=>void):false|"pending"|true => {
+    if(mode==="pending") accept=next;
+    if(mode===true) next();
+    return mode;
+  });
+  render(<FirstUseGuide onPage={onPage} onSettingsSection={onSettingsSection} autoOpen={false} />);
+  act(() => requestFirstUseGuide());
+  await user.click(within(dialog()).getByRole("button",{name:"打开模型与匹配"}));
+  expect(dialog()).toBeVisible();
+  expect(within(dialog()).getByText(/当前页面暂未切换/)).toBeVisible();
+  mode="pending";
+  await user.click(within(dialog()).getByRole("button",{name:"打开模型与匹配"}));
+  expect(onSettingsSection.mock.calls.at(-1)?.[0]).toBe("models");
+  expect(dialog()).toBeVisible();
+  act(() => accept?.());
+  expect(screen.queryByRole("dialog",{name:"首次使用引导"})).not.toBeInTheDocument();
+  act(() => requestFirstUseGuide());
+  await user.click(within(dialog()).getByRole("button",{name:"重开、导出与恢复"}));
+  mode=true;
+  await user.click(within(dialog()).getByRole("button",{name:"打开数据与备份"}));
+  expect(onSettingsSection.mock.calls.at(-1)?.[0]).toBe("workspace");
+  expect(screen.queryByRole("dialog",{name:"首次使用引导"})).not.toBeInTheDocument();
+  expect(onPage).not.toHaveBeenCalled();
+  expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!).completed).toEqual([]);
+});
+
+
+it("keeps the guide start visible and leaves the complete reference collapsed",async()=>{
+  render(<UsageGuidePanel/>);
+  const user=userEvent.setup();
+  const reference=screen.getByText("查看完整引导步骤",{selector:"summary"});
+  const details=reference.closest("details");
+  const start=screen.getByRole("button",{name:"开始或继续首次使用引导"});
+  expect(start).toBeVisible();
+  expect(details).not.toHaveAttribute("open");
+  await user.click(reference);
+  expect(details).toHaveAttribute("open");
+  expect(within(details!).getAllByRole("listitem")).toHaveLength(FIRST_USE_STEPS.length);
+  await user.click(reference);
+  expect(details).not.toHaveAttribute("open");
+  expect(reference).toHaveFocus();
+});

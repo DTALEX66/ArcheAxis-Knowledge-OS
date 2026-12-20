@@ -1,6 +1,6 @@
 // SIMULATED UI journeys; native FE24 installation/restart is a separate gate.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, waitFor, render, screen, within } from "@testing-library/react";
+import { fireEvent, act, cleanup, waitFor, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ModelConfigurationPanel } from "../components/ModelConfigurationPanel";
 import { DiagnosticCenter } from "../components/DiagnosticConsole";
@@ -26,7 +26,7 @@ async function open() {
   const user = userEvent.setup(); render(<><ModelConfigurationPanel /><DiagnosticCenter/></>);
   await user.click(screen.getByRole("button", { name: "读取模型配置" }));
   const advanced=await screen.findByText(/高级配置/,{selector:"summary"});
-  await user.click(advanced);
+  expect(advanced.closest("details")).toHaveAttribute("open");
   expect(await screen.findByLabelText("模型名称")).toBeVisible();return user;
 }
 async function originalDiagnostic(user:ReturnType<typeof userEvent.setup>, message:string) {
@@ -74,11 +74,18 @@ describe("SIMULATED configuration read → diagnose → save → read", () => {
     expect(fetcher.mock.calls[0][0]).toBe(new URL(path as string, endpoint as string).href);
     expect(fetcher.mock.calls[0][1]).toMatchObject({ credentials: "omit", redirect: "error" });
     expect(bridge.call.mock.calls.some(([op]) => op === "model_configuration_put")).toBe(false);
-    await user.click(screen.getByRole("button", { name: "保存配置与用途绑定" })); await screen.findByText(/已保存版本 4/);
+    const save=screen.getByRole("button", { name:"保存配置与用途绑定" });
+    if(saved.profiles.local.protocol===protocol&&saved.profiles.local.endpoint===endpoint)expect(save).toBeDisabled();
+    const timeout=screen.getByLabelText("超时秒数");
+    const amendedTimeout=Number((timeout as HTMLInputElement).value)+1;
+    fireEvent.change(timeout,{target:{value:String(amendedTimeout)}});
+    expect(save).toBeEnabled();
+    await user.click(save); await screen.findByText(/已保存版本 4/);
     await user.click(screen.getByRole("button", { name: "读取模型配置" }));
+    expect(screen.getByLabelText("超时秒数")).toHaveValue(amendedTimeout);
     expect(screen.getByLabelText("本地服务地址")).toHaveValue((endpoint as string).replace(/\/+$/, ""));
     expect(saved.profiles.local.endpoint).toBe((endpoint as string).replace(/\/+$/, ""));
-    expect(screen.getByLabelText("answer / DEEP")).toHaveValue("local");
+    expect(screen.getByLabelText("AI 回答 / 深度")).toHaveValue("local");
     expect(saved.profiles.local.protocol).toBe(protocol);
   });
   it.each([null, { data: {} }, { data: [{ id: "" }] }, { models: [] }])("rejects malformed inventory %j", async inventory => {

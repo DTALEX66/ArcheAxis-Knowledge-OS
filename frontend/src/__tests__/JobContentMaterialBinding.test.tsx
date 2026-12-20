@@ -72,23 +72,23 @@ describe("reader material identity after a newer unsuccessful conversion",()=>{
   await screen.findByLabelText("Core 提取正文");
   fireEvent.change(await screen.findByLabelText("材料问题"),{target:{value:"保留这次问题"}});
   fireEvent.click(screen.getByRole("button",{name:"预览材料提问"}));
-  await screen.findByRole("button",{name:"确认提问或查询原请求"});
+  await screen.findByRole("button",{name:"确认发送本次提问"});
   fireEvent.click(screen.getByRole("button",{name:"执行真实内容转换"}));
   await screen.findByText(/转换未完成或产物读取失败/);
   expect(screen.getByLabelText("Core 提取正文")).toHaveTextContent(content);
   expect(screen.getByLabelText("材料问题")).toHaveValue("保留这次问题");
-  expect(screen.getByRole("button",{name:"确认提问或查询原请求"})).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"确认发送本次提问"})).toBeInTheDocument();
   expect(bridge.call.mock.calls.filter(([op])=>op==="material_question")).toHaveLength(1);
  });
  it("invalidates the old preview and uses the new identity after a successful conversion",async()=>{
   fixture("failed",true);render(<JobContent sourceId="source" sourceRevision={revision} name="report.xlsx"/>);
   fireEvent.change(await screen.findByLabelText("材料问题"),{target:{value:"旧正文的问题"}});
   fireEvent.click(screen.getByRole("button",{name:"预览材料提问"}));
-  await screen.findByRole("button",{name:"确认提问或查询原请求"});
+  await screen.findByRole("button",{name:"确认发送本次提问"});
   fireEvent.click(screen.getByRole("button",{name:"执行真实内容转换"}));
   await waitFor(()=>expect(screen.getByLabelText("Core 提取正文")).toHaveTextContent("新的成功正文"));
   await waitFor(()=>expect(screen.getByLabelText("材料问题")).toHaveValue(""));
-  expect(screen.queryByRole("button",{name:"确认提问或查询原请求"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"确认发送本次提问"})).toBeNull();
   fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"新正文的问题"}});
   fireEvent.click(screen.getByRole("button",{name:"预览材料提问"}));
   const newJob=(bridge.call.mock.calls.find(([op])=>op==="job_enqueue")![1].body as Record<string,unknown>).job_id;

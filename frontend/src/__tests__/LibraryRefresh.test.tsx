@@ -1,4 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {useLayoutEffect,type ReactNode} from "react";
+import {CoreReadingPlaceProvider,useCoreReadingPlace} from "../presentation/useCoreReadingPlace";
+import {ApiError} from "../api/client";
+import type {ReadingSnapshot,ReadingWrite} from "../presentation/coreReadingPlace";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createHash, webcrypto } from "node:crypto";
 import { simulateCitationLayout } from "../test/citationLayout";
@@ -56,6 +60,27 @@ it("does not retry a failed direct read on a background refresh or substitute th
   expect(bridge.call.mock.calls.filter(([op])=>op==="source_get")).toHaveLength(2);
   expect(screen.queryByLabelText("并排原件正文")).toBeNull();
 });
+it.each(["same name in lists", "linked draft"])("opens only verified original bytes after locator failure (%s)",async variant=>{
+  const served=bridge.call.getMockImplementation()!;
+  const namesake={...source,source_id:"other-source"};
+  bridge.call.mockImplementation(async(op,payload)=>{
+    if(op==="sources_list")return {sources:variant==="linked draft"?[source]:[namesake]};
+    if(op==="documents_list")return {documents:[{...documentRow("linked-draft"),
+      source_id:source.source_id,source_revision:source.source_revision}],next_cursor:null,snapshot_count:1};
+    if(op==="source_get")return source;
+    return served(op,payload);
+  });
+  const {resume:obsoleteLocator,...pin}=fixedTarget;
+  // Intentionally include an obsolete locator: original-only must not use it.
+  render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...pin,
+    originalOnly:true,resume:obsoleteLocator}}/>);
+  expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原始导入内容");
+  expect(await screen.findByText("固定原件已打开；未恢复保存的阅读位置。")).toBeVisible();
+  expect(screen.queryByText(/^已定位/)).toBeNull();
+  expect(bridge.call).toHaveBeenCalledWith("source_get",{source_id:source.source_id});
+  expect(bridge.call).toHaveBeenCalledWith("source_original",{source_id:source.source_id});
+  expect(bridge.call.mock.calls.some(([op])=>op==="anchor_resolve"||op==="document_get")).toBe(false);
+});
 it("reads both pinned identities outside their lists and refuses to report an invisible range as located",async()=>{
   const served=bridge.call.getMockImplementation()!;
   bridge.call.mockImplementation(async(op,payload)=>{
@@ -83,8 +108,15 @@ it.each(["zero-width","zero-height","obscured","multiline"] as const)(
     const position=JSON.stringify({type:"text",start:3,end:3+Buffer.byteLength(quote),location_status:"located",
       checksum:createHash("sha256").update(quote).digest("hex")});
     const pin={source_id:row.source_id,source_revision:digest,sha256:digest,resume:{anchor_id:"quote",position}};
+    const scoped={workspace_id:"a".repeat(32),restore_epoch:"initial"};
+    function ReadingScope({children}:{children:ReactNode}){
+      const reading=useCoreReadingPlace()?.session;
+      useLayoutEffect(()=>{reading?.setScope(scoped);},[reading]);
+      return children;
+    }
     const serve=bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation(async(op,payload)=>{
+      if(op==="reading_place_read")return {...scoped,revision:0,status:"no_place",place:null,locator:null,saved_at:null};
       if(op==="source_get")return row;
       if(op==="source_original")return {source_id:row.source_id,name:row.original_name,media_type:"text/plain",sha256:digest,
         content_base64:Buffer.from(text).toString("base64")};
@@ -100,7 +132,7 @@ it.each(["zero-width","zero-height","obscured","multiline"] as const)(
       write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
     await session.load();
     simulateCitationLayout('pre[aria-label="并排原件正文"]',quote,layout);
-    render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="reader" initialSourceTarget={pin}/></CoreWorkingStateProvider>);
+    render(<CoreWorkingStateProvider session={session}><CoreReadingPlaceProvider><ReadingScope><CanonicalLibrarySpace purpose="reader" initialSourceTarget={pin}/></ReadingScope></CoreReadingPlaceProvider></CoreWorkingStateProvider>);
     expect((await screen.findByLabelText("并排原件正文")).textContent).toBe(text);
     if(layout==="multiline"){
       expect(await screen.findByText("已定位原文。")).toHaveAttribute("role","status");
@@ -113,6 +145,173 @@ it.each(["zero-width","zero-height","obscured","multiline"] as const)(
     expect(window.getSelection()?.toString()).toBe(quote);
     expect(bridge.call.mock.calls.filter(([op])=>op==="anchor_resolve")).toHaveLength(1);
   });
+it.each(["same","other","locator","offline","conflict","rejected"] as const)(
+  "reconciles a reading receipt without rewriting or keeping the old warning (%s)",async outcome=>{
+    const scope={workspace_id:"c".repeat(32),restore_epoch:"initial"};
+    const quote="导入";
+    const locator={type:"text",start:6,end:12,checksum:createHash("sha256").update(quote).digest("hex")};
+    const target={...fixedTarget,resume:{...resume,position:JSON.stringify({...locator,location_status:"located"})}};
+    let saved:ReadingSnapshot|undefined;
+    const serve=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="reading_place_read"){
+        if(saved && outcome==="offline")throw new Error("unavailable");
+        return saved??{...scope,revision:0,status:"no_place",place:null,locator:null,saved_at:null};
+      }
+      if(op==="reading_place_write"){
+        if(outcome==="rejected")throw new ApiError(422,"invalid anchor");
+        saved={...scope,revision:1,status:"resumable",saved_at:"2026-12-19T10:00:00Z",
+          place:outcome==="other"||outcome==="conflict"?{...p.body.place,anchor_id:"another"}:p.body.place,
+          locator:outcome==="locator"?{...locator,start:0,end:6}:locator};
+        if(outcome==="conflict")throw new ApiError(409,"newer position");
+        throw new Error("response lost");
+      }
+      if(op==="source_get")return source;
+      if(op==="anchor_resolve")return {...source,...target.resume,status:"CURRENT",scope:"locator_provenance_only",current_source_revision:hash};
+      return serve(op,p);
+    });
+    function ScopedReader(){
+      const session=useCoreReadingPlace()!.session;
+      useLayoutEffect(()=>{session.setScope(scope);},[session]);
+      return <CanonicalLibrarySpace purpose="reader" initialSourceTarget={target}/>;
+    }
+    simulateCitationLayout('pre[aria-label="并排原件正文"]',quote,"rendered");
+    render(<CoreReadingPlaceProvider><ScopedReader/></CoreReadingPlaceProvider>);
+    const save=await screen.findByRole("button",{name:"保存阅读位置"});
+    await waitFor(()=>expect(save).toBeEnabled());
+    fireEvent.click(save);
+    if(outcome==="conflict"||outcome==="rejected"){
+      if(outcome==="conflict"){
+        const again=await screen.findByRole("button",{name:"重新选择这里"});
+        expect(screen.getByRole("alert")).toHaveTextContent("阅读位置已变更");
+        expect(save).toBeDisabled();
+        fireEvent.click(again);
+        expect(screen.queryByText(/阅读位置已变更/)).toBeNull();
+      }else{
+        expect(await screen.findByRole("alert")).toHaveTextContent("之前的阅读位置保留");
+      }
+      expect(save).toBeEnabled();
+      expect(bridge.call.mock.calls.filter(([op])=>op==="reading_place_read")).toHaveLength(outcome==="conflict"?2:1);
+      expect(bridge.call.mock.calls.filter(([op])=>op==="reading_place_write")).toHaveLength(1);
+      return;
+    }
+    await screen.findByText(/保存结果尚未核对/);
+    expect(save).toBeDisabled();
+    const check=screen.getByRole("button",{name:"重新核对阅读位置"});
+    check.focus();
+    fireEvent.click(check);
+    await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="reading_place_read")).toHaveLength(2));
+    expect(screen.queryByText(/保存结果尚未核对/)).toBeNull();
+    const note=await screen.findByText(outcome==="same"?"已核对，工作台可从这里继续。":
+      outcome==="offline"?"暂时无法核对阅读位置，请稍后再试。":"当前续读位置与这里不一致，未再次保存。");
+    expect(note).toBeVisible();
+    if(outcome==="offline"){
+      expect(save).toBeDisabled();
+      expect(screen.getByRole("button",{name:"重新核对阅读位置"})).toBeEnabled();
+    }else{
+      expect(save).toBeEnabled();
+      expect(note).toHaveFocus();
+    }
+    expect(screen.queryByText(/已保存阅读位置/)).toBeNull();
+    expect(bridge.call.mock.calls.filter(([op])=>op==="reading_place_write")).toHaveLength(1);
+  });
+it("locates a newly created standalone Markdown raw anchor without accepting other, old, or transform anchors or silently saving",async()=>{
+  const text="前缀\n\n重复证据\n\n中间\n\n重复证据\n\n结尾",quote="重复证据";
+  const second=text.lastIndexOf(quote),start=Buffer.byteLength(text.slice(0,second)),length=Buffer.byteLength(quote);
+  const digest=createHash("sha256").update(text).digest("hex");
+  const row={...source,original_name:"定位资料.md",sha256:digest,source_revision:digest};
+  const position=(start:number,end:number)=>JSON.stringify({type:"text",start,end,location_status:"located",
+     checksum:createHash("sha256").update(quote).digest("hex")});
+  const raw={source_id:row.source_id,source_revision:digest,anchor_id:"new-raw",location_status:"located",position:position(start,start+length)};
+  const stale={...raw,anchor_id:"stale-raw",position:position(0,1)};
+  const workspace_id="b".repeat(32),restore_epoch="initial";
+  const scoped={workspace_id,restore_epoch};
+  const savedAt="2026-12-19T10:00:00Z";
+  let stored:ReadingSnapshot={...scoped,revision:0,status:"no_place",place:null,locator:null,saved_at:null};
+  let releaseReadback!:(value:ReadingSnapshot)=>void;
+  const waitReadback=new Promise<ReadingSnapshot>(resolve=>{releaseReadback=resolve;});
+  function ReadingScope({children}:{children:ReactNode}){
+    const reading=useCoreReadingPlace()?.session;
+    useLayoutEffect(()=>{reading?.setScope(scoped);},[reading]);
+    return children;
+  }
+  const serve=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op,p)=>{
+    if(op==="reading_place_read")return stored.revision===1?waitReadback:structuredClone(stored);
+    if(op==="reading_place_write"){
+      const body:ReadingWrite=p.body;
+      expect(body).toEqual({...scoped,expected_revision:0,place:{kind:"source",source_id:row.source_id,source_revision:digest,anchor_id:raw.anchor_id}});
+      stored={...scoped,revision:1,status:"resumable",place:body.place,saved_at:savedAt,
+        locator:{type:"text",start,end:start+length,checksum:createHash("sha256").update(quote).digest("hex")}};
+      return structuredClone(stored);
+    }
+    if(op==="source_get")return row;
+    if(op==="source_original")return {source_id:row.source_id,name:row.original_name,media_type:"text/markdown",
+      sha256:digest,content_base64:Buffer.from(text).toString("base64")};
+    if(op==="anchors_list")return {anchors:[stale,
+      {...raw,anchor_id:"wrong-source",source_id:"other",position:position(1,3)},
+      {...raw,anchor_id:"old-rev",source_revision:"b".repeat(64),position:position(4,7)},
+      {...raw,anchor_id:"transform",position:JSON.stringify({schema:"archeaxis.transform-text-selection/v1",
+        type:"text",start:8,end:11,location_status:"located",checksum:digest})}]};
+    if(op==="anchor_create")return raw;
+    if(op==="anchor_resolve"){
+      const a=p.anchor_id===raw.anchor_id?raw:stale;
+      return {...a,status:a===raw?"CURRENT":"STALE",scope:"locator_provenance_only",current_source_revision:digest};
+    }
+    return serve(op,p);
+  });
+  const storageKey="aaos.reading-place.v1."+JSON.stringify([workspace_id,restore_epoch]);
+  localStorage.removeItem(storageKey);
+  vi.stubGlobal("__TAURI__",{core:{invoke:vi.fn()}});
+  const session=new CoreWorkingStateSession({read:async()=>({schema:"archeaxis.ui-working-state/v1" as const,
+    workspace_id,restore_epoch,state_revision:0,
+    state:{drafts:{},opened_documents:[],active_document:null,page_id:"03",pending_original:null},
+    draft_digests:{},pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false}),
+    write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
+  await session.load();
+  const ranges:Array<[number,number]>=[];
+  simulateCitationLayout('pre[aria-label="并排原件正文"]',quote,"rendered",range=>{ranges.push([range.startOffset,range.endOffset]);});
+  render(<CoreWorkingStateProvider session={session}><CoreReadingPlaceProvider><ReadingScope><CanonicalLibrarySpace purpose="reader"
+    initialSourceTarget={{source_id:row.source_id,source_revision:digest,sha256:digest}}/></ReadingScope></CoreReadingPlaceProvider></CoreWorkingStateProvider>);
+  const area=await screen.findByRole("region",{name:"原件文本范围引用"});
+  const sourceTitle=screen.getByRole("heading",{name:`来源 ${row.original_name}`});
+  const originalBody=screen.getByLabelText("并排原件正文");
+  expect(sourceTitle.compareDocumentPosition(originalBody)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(originalBody.compareDocumentPosition(area)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const selection=window.getSelection()!, range=document.createRange();
+  range.setStart(originalBody.firstChild!,second);range.setEnd(originalBody.firstChild!,second+quote.length);
+  selection.removeAllRanges();selection.addRange(range);fireEvent.mouseUp(originalBody);
+  fireEvent.click(screen.getByRole("button",{name:"引用所选原文"}));
+  expect(await screen.findByText(/所选原件字节范围已引用并解析；不表示内容已证实。/)).toBeVisible();
+  fireEvent.click(screen.getByText(/已保存引文（/));
+  const links=within(screen.getByRole("region",{name:"原件引用定位"}));
+  expect(links.getAllByRole("button")).toHaveLength(2);
+  const current=links.getByRole("button",{name:`定位 · 正文 · 字节 ${start}–${start+length}`});
+  expect(current).toHaveAttribute("aria-pressed","false");
+  expect(bridge.call).toHaveBeenCalledWith("anchor_create",{source_id:row.source_id,body:{revision:digest,
+    position:JSON.stringify({type:"text",start,end:start+length}),checksum:createHash("sha256").update(quote).digest("hex")}});
+  expect(localStorage.getItem(storageKey)).toBeNull();
+  fireEvent.click(links.getByRole("button",{name:"定位 · 正文 · 字节 0–1"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("引用定位未通过当前核验");
+  expect(screen.queryByRole("button",{name:"保存阅读位置"})).toBeNull();
+  fireEvent.click(current);
+  expect(await screen.findByText("已定位原文。")).toBeVisible();
+  expect(current).toHaveAttribute("aria-pressed","true");
+  expect(ranges.length).toBeGreaterThan(0);
+  expect(ranges.every(range=>range[0]===second&&range[1]===second+quote.length)).toBe(true);
+  expect(localStorage.getItem(storageKey)).toBeNull();
+  try {
+    expect(bridge.call.mock.calls.filter(([op])=>op==="reading_place_write")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button",{name:"保存阅读位置"}));
+    await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="reading_place_read")).toHaveLength(2));
+    expect(screen.queryByText("已保存阅读位置，下次可从工作台继续。")).toBeNull();
+    expect(screen.getByRole("button",{name:"保存阅读位置"})).toBeDisabled();
+    await act(async()=>releaseReadback(structuredClone(stored)));
+    expect(await screen.findByText("已保存阅读位置，下次可从工作台继续。")).toBeVisible();
+    expect(localStorage.getItem(storageKey)).toBeNull();
+    expect(bridge.call.mock.calls.filter(([op])=>op==="reading_place_write")).toHaveLength(1);
+  }finally{localStorage.removeItem(storageKey);}
+});
 it.each(["fixed","ordinary"])("does not let a delayed %s lookup displace a later explicit selection",async mode=>{
   imported=true;
   let finish!:(row:unknown)=>void;

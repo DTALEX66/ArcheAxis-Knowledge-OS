@@ -45,6 +45,8 @@ KIND_BY_EXTENSION = {
     "ps1": "text", "bat": "text", "toml": "text", "yaml": "text", "yml": "text", "ini": "text",
     "cfg": "text", "sql": "text", "md": "text", "markdown": "text", "csv": "text",
     "tsv": "text", "json": "text", "xml": "text", "csljson": "text", "sy": "text",
+    "jsonl": "text", "ndjson": "text", "epub": "text", "eml": "text",
+    "odt": "text", "ods": "text", "odp": "text", "rtf": "text",
     "ris": "text", "bib": "text", "bibtex": "text", "biblatex": "text",
     "pdf": "pdf",
     "zip": "archive", "tar": "archive", "jex": "archive", "apkg": "archive", "colpkg": "archive",

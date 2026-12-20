@@ -10,7 +10,7 @@ spec = importlib.util.spec_from_file_location('ai_binding', ROOT/'scripts/probes
 helper = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(helper)
 IDENTITIES = helper.declared_identities((ROOT/'services/python-workers/machine/worker_machine_answer.py').read_text(),
-                                      [{'protocol':'openai','base':'http://127.0.0.1:1234/v1'}])
+                                      [{'protocol':'openai','base':'http://127.0.0.1:1234/v1'}], configured_model='explicit-model')
 
 def fixture(retest=False, asset=False):
     knowledge = {'knowledge_id':'kid', 'body':'中文采用正文\n尾行。', 'status':'accepted'}
@@ -141,4 +141,4 @@ def test_declarations_require_current_worker_and_local_lane_not_adapter_stub():
     for lanes in ([],[{'protocol':'openai','base':'https://example.invalid/v1'}]):
         with pytest.raises(helper.BindingError):helper.declared_identities(source,lanes)
     with pytest.raises(helper.BindingError):
-        helper.declared_identities(source.replace('qwen3.5-4b','local-stub'),[{'protocol':'openai','base':'http://127.0.0.1:1234/v1'}])
+        helper.declared_identities(source,[{'protocol':'openai','base':'http://127.0.0.1:1234/v1'}],configured_model='local-stub')

@@ -37,7 +37,7 @@ export type SceneStep = { id: string; kind: "speech" | "spotlight" | "laser" | "
 export type SavedStaticSlide = { canvas: ImportedTextSlide; elements: (ImportedTextElement | SavedSlideMedia)[] };
 export type SavedScene = { document: DocumentDto; title: string; order: number; source: Snapshot; sourceStatus: "current" | "historical" | "unavailable";
   slide?: ImportedTextSlide; questions: ImportedQuestion[]; steps: SceneStep[]; limitations: string[]; fallback?: string;
-  quizReadFailure?: true; quizWarning?: string;
+  quizReadFailure?: true; quizWarning?: string; narrationWarning?: string; outlineSlide?: true;
   staticSlide?: SavedStaticSlide; slider?: SavedSlider; reviewedSliderHtml?: string; diagram?: SavedDiagram; diagramSteps?: DiagramStep[]; project?: SavedProject };
 const snapshot = (d: Snapshot): Snapshot => ({ document_id: d.document_id, version: d.version, content_sha256: d.content_sha256 });
 const bounded = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -310,10 +310,15 @@ export function sceneView(document: DocumentDto, report: unknown): SavedScene {
   }
   try {
     const content = object(scene.content);
+    const info = saved.derived_metadata && typeof saved.derived_metadata === "object"
+      ? saved.derived_metadata as Record<string,unknown> : null;
+    if (scene.type === "slide" && info?.schema === "archeaxis.openmaic-slide-candidate/v1"
+        && info.provider === "openmaic") result.outlineSlide = true;
     if (scene.type === "slide" && render.renderer === "openmaic-canvas-text" && content.type === "slide") {
       if (content.schemaVersion !== undefined && content.schemaVersion !== 1) throw new Error("未知画布版本");
       result.slide = parseOpenMaicTextCanvas(content.canvas);
-      result.limitations.push("文字按原画布位置呈现；富文本格式、媒体、动画与音频未播放。聚焦只显示静态边框。");
+      result.limitations.push(result.outlineSlide ? "窄窗可按分栏重排文字。仅显示文字和静态聚焦框。" :
+        "文字按原画布位置呈现；富文本格式、媒体、动画与音频未播放。聚焦只显示静态边框。");
     } else if (scene.type === "slide" && render.renderer === "openmaic-canvas-static" && content.type === "slide") {
       if (content.schemaVersion !== undefined && content.schemaVersion !== 1) mismatch();
       result.staticSlide = staticSlide(content.canvas);
@@ -322,8 +327,6 @@ export function sceneView(document: DocumentDto, report: unknown): SavedScene {
         : "已绑定的 PNG 与文字按原画布位置呈现。图片从本地原件核对读取，聚焦只显示静态边框。");
     } else if (scene.type === "quiz" && render.renderer === "openmaic-quiz-objective" && content.type === "quiz") {
       if (!Array.isArray(content.questions) || !content.questions.length || content.questions.length > 200) throw new Error("题目数量无效");
-      const info = saved.derived_metadata && typeof saved.derived_metadata === "object"
-        ? saved.derived_metadata as Record<string,unknown> : null;
       const generated = info?.schema === "archeaxis.openmaic-quiz-candidate/v1" && info.outline_type === "quiz"
         && info.provider === "openmaic" && info.provider_version === "1.3.0" && info.generation_version === "0.3.28";
       result.questions = content.questions.map((q, i) => readQuizQuestion(q, `questions[${i}]`, generated));
@@ -331,6 +334,15 @@ export function sceneView(document: DocumentDto, report: unknown): SavedScene {
       if (Array.isArray(changes) && changes.some(t => t === "QUESTION_COUNT_DIFFERS_FROM_REQUEST" || t === "QUESTION_TYPE_DIFFERS_FROM_REQUEST"))
         result.quizWarning = "题数或题型与大纲不符，请先核对。";
       if (new Set(result.questions.map(q => q.id)).size !== result.questions.length) throw new Error("题目身份重复");
+      const narration = generated ? info.actions_stage as {schema?:unknown;status?:unknown;action_count?:unknown} | undefined : undefined;
+      if (narration?.schema === "archeaxis.openmaic-quiz-actions-record/v1" && narration.action_count === 0
+        && typeof narration.status === "string" && narration.status && narration.status !== "CANDIDATE") {
+        const reason = narration.status === "NO_FINAL_ANSWER" ? "讲解模型未返回最终内容"
+          : narration.status === "MODEL_TIMEOUT" ? "讲解生成超时"
+          : narration.status === "MODEL_UNAVAILABLE" ? "讲解模型不可用"
+          : "本次未能生成可用的讲解";
+        result.narrationWarning = `测验已保存，${reason}。仍可作答。`;
+      }
     } else throw new Error("未知呈现版本");
   } catch (error) {
     result.slide = undefined; result.questions = [];
@@ -412,7 +424,7 @@ async function sceneReports(ids: string[]) {
 function verifyListedScene(row: Record<string, unknown>, expected: Snapshot) {
   if (!validSnapshot(expected) || row.document_id !== expected.document_id
     || row.document_version !== expected.version || row.document_content_sha256 !== expected.content_sha256)
-    throw new Error("场景版本已变化。请重新浏览生成场景文档，核对版本后再打开。");
+    throw new Error("场景版本已变化。请重新浏览课件，核对版本后再打开。");
 }
 
 export type ListedScene = DocumentSummaryDto & { sourcePin?: Snapshot; resume?: boolean };
@@ -452,7 +464,8 @@ export async function readSceneCandidate(id: string, expected?: Snapshot, source
   if (sourcePin && !sameValue(view.source, sourcePin)) mismatch();
   try {
     const source = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: view.source.document_id }), view.source.document_id);
-    view.sourceStatus = sameValue(snapshot(source), view.source) ? "current" : "historical";
+    view.sourceStatus = sameValue(snapshot(source), view.source) ? "current"
+      : source.version > view.source.version ? "historical" : "unavailable";
   } catch { view.sourceStatus = "unavailable"; }
   if (sourcePin && view.sourceStatus !== "current") {
     const fixed = pinnedDocument(await coreCommand<DocumentDto>("document_version", {

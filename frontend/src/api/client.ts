@@ -45,7 +45,7 @@ export class ApiError extends Error {
   /** Finite public reason only; never retain the provider response or prompt. */
   public deeptutorReason?: "question_turn_execution_outcome_unresolved" | "question_turn_request_id_conflict" | "question_turn_capability_disabled";
   public deeptutorImportRejected?: true;
-  public openMaicReason?: "INVALID_OUTLINE" | "NO_FINAL_ANSWER" | "MODEL_TIMEOUT" | "MODEL_REJECTED";
+  public openMaicReason?: "MATERIAL_REVIEW_REQUIRED" | "INVALID_OUTLINE" | "INVALID_SLIDE" | "MODEL_SELECTION" | "NO_FINAL_ANSWER" | "MODEL_TIMEOUT" | "MODEL_REJECTED";
   public openMaicMeasurements?: import("./machineFailure").MachineFailureDiagnostics;
   constructor(
     public status: number,

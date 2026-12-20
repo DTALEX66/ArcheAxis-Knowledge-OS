@@ -282,3 +282,5 @@
 .app-shell .navigation-sidebar .space-rail,
 .app-shell .navigation-sidebar .context-subnav,
 .app-shell .navigation-sidebar .capability-rail > summary { background: var(--aaos-sidebar); }
+
+.diagnostic-runtime { min-inline-size:0; overflow-wrap:anywhere; }

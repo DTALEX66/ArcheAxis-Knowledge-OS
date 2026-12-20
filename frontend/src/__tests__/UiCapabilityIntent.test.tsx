@@ -72,7 +72,7 @@ describe("preserved independent design intentions",()=>{
       expect(parent,`missing parent ${id}`).toBeDefined();
       for(const intent of intents)expect(navigationEntryMatches(parent!,intent),`${id}: ${intent}`).toBe(true);
     }
-  });  it("keeps six daily entry points and two fixed entries across themes",()=>{
+  });  it("keeps five daily entry points and one settings entry across themes",()=>{
     expect(AAOS_THEMES.map(theme=>theme.id)).toEqual(["black","white"]);
     expect(readThemePreference({getItem:()=>null})).toBe("black");
     render(<SpaceRail active="workspace" spaces={SPACES} onNavigate={vi.fn()} pageId="01" onPage={vi.fn()}/>);
@@ -82,8 +82,8 @@ describe("preserved independent design intentions",()=>{
       for(const entry of [...UI_DAILY_ENTRY_POINTS,...UI_FIXED_ENTRY_POINTS])expect(within(rail).getByRole("button",{name:entry.label})).toBeInTheDocument();
       expect(within(rail).queryByRole("button",{name:"研究空间"})).toBeNull();
       expect(rail.querySelectorAll("[data-space-id]")).toHaveLength(0);
-      expect([...UI_DAILY_ENTRY_POINTS,...UI_FIXED_ENTRY_POINTS].map(entry=>[entry.label,entry.pageId])).toEqual([["工作台","01"],["知识","02"],["学习","06"],["研究专题","05"],["AI","13"],["资源","15"],["全部能力","17"],["设置","19"]]);
-      expect([...rail.querySelectorAll("[data-page-id]")].map(node=>node.getAttribute("data-page-id"))).toEqual(["01","02","06","05","13","15","17","19"]);
+      expect([...UI_DAILY_ENTRY_POINTS,...UI_FIXED_ENTRY_POINTS].map(entry=>[entry.label,entry.pageId])).toEqual([["工作台","01"],["资料库","02"],["学习库","06"],["研究库","05"],["AI 库","13"],["设置","19"]]);
+      expect([...rail.querySelectorAll("[data-page-id]")].map(node=>node.getAttribute("data-page-id"))).toEqual(["01","02","06","05","13","19"]);
     }
     applyTheme("black");
   });

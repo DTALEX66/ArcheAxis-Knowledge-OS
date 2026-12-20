@@ -538,11 +538,41 @@ def test_repaired_response_is_admitted_with_its_repair_declared_and_structure_ch
     code, result = invoke(replay_frame(request, binding, malformed))
     assert code == 0 and result["status"] == "CANDIDATE", result
     assert result["exact_json_output"] is False
-    assert result["transformations"] == ["UPSTREAM_JSON_REPAIRED", "UPSTREAM_NORMALIZATIONS_UNRECONSTRUCTED"]
+    assert result["transformations"] == ["UPSTREAM_JSON_REPAIRED", "UPSTREAM_NORMALIZATIONS_UNRECONSTRUCTED",
+                                         "QUESTION_COUNT_DIFFERS_FROM_REQUEST"]
     assert result["data"]["questions"][0]["id"] == "q1"
     assert result["data"]["questions"][0]["answer"] == ["A"]
     assert "original_reply" not in result and "observed_upstream" not in result
     assert result["output_privacy_filter"] == "NOT_APPLIED"
+
+
+@requires_node
+def test_repaired_quiz_reports_wrong_type_even_when_count_matches():
+    request, binding = capture_prompt()
+    reply = '[{"id":"q1","type":"short_answer","question":"Q",},' \
+            '{"id":"q2","type":"single","question":"Q2","options":["a","b"],"answer":"A"}]'
+    code, result = invoke(replay_frame(request, binding, reply))
+    assert code == 0 and result["status"] == "CANDIDATE"
+    assert result["exact_json_output"] is False
+    assert "QUESTION_TYPE_DIFFERS_FROM_REQUEST" in result["transformations"]
+    assert "QUESTION_COUNT_DIFFERS_FROM_REQUEST" not in result["transformations"]
+
+
+@requires_node
+@pytest.mark.parametrize("repaired", [False, True])
+@pytest.mark.parametrize("options,points,reason", [
+    (["only"], 1, "QUIZ_TOO_FEW_OPTIONS"),
+    (["a", "b"], 0, "QUIZ_INVALID_POINTS"),
+])
+def test_quiz_unreadable_by_course_is_rejected_before_actions(repaired, options, points, reason):
+    request, binding = capture_prompt()
+    item = {"id": "q1", "type": "single", "question": "Q", "options": options, "answer": "A", "points": points}
+    raw = json.dumps([item])
+    reply = raw[:-2] + ",}]" if repaired else raw
+    code, result = invoke(replay_frame(request, binding, reply))
+    assert code == 2 and result["status"] == "UPSTREAM_RESULT_NOT_ADMITTED"
+    assert result["data"] is None and result["original_reply"] == reply
+    assert {"kind": reason, "question_index": 0} in result["differences"]
 
 
 @requires_node

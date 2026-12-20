@@ -200,3 +200,17 @@ def test_openai_image_mime_matches_declared_suffix_and_preserves_bytes(
         assert result["engine_receipt"]["completion_state"] == "complete"
     else:
         assert result["engine_receipt"] is None
+
+def test_inventory_does_not_choose_or_send_an_image(tmp_path, monkeypatch):
+    caption = load_caption()
+    endpoint = {"base": "http://127.0.0.1:1234/v1", "protocol": "openai", "model": None}
+    monkeypatch.setattr(caption, "_endpoint", lambda: endpoint)
+    monkeypatch.setattr(caption, "_installed_models", lambda _: ["custom/vision"])
+    monkeypatch.setattr(caption, "_call", lambda *a, **k: pytest.fail("image sent without selection"))
+    assert caption.probe()["reason"] == "MODEL_NOT_SELECTED"
+    image = tmp_path / "input.jpg"
+    image.write_bytes(b"synthetic")
+    with pytest.raises(caption.CaptionError) as error:
+        caption.describe(image)
+    assert error.value.code == "model_not_selected"
+    assert caption.probe("custom/vision")["capability"] is True

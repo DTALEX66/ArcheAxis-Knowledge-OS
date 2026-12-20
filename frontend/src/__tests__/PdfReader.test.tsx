@@ -16,10 +16,11 @@ describe("local PDF reading", () => {
     pdf.load.mockReturnValue({ promise: Promise.resolve({ numPages: 3, getPage: pdf.page }), destroy: pdf.destroy });
   });
   it("refuses a missing page instead of rendering the nearest page",async()=>{
-    const save=vi.fn();
-    render(<PdfReader bytes={new Uint8Array([37])} page={4} onPageChange={vi.fn()} onSavePage={save}/>);
+    const save=vi.fn(), rendered=vi.fn();
+    render(<PdfReader bytes={new Uint8Array([37])} page={4} onPageChange={vi.fn()} onSavePage={save} onRendered={rendered}/>);
     expect(await screen.findByRole("alert")).toHaveTextContent("指定页码不在本版");
     expect(pdf.page).not.toHaveBeenCalled();
+    expect(rendered).not.toHaveBeenCalled();
     expect(screen.getByRole("button",{name:"保存阅读位置"})).toBeDisabled();
   });
   it("renders only the requested page, supports zoom and evidence jump with focus", async () => {
@@ -33,6 +34,17 @@ describe("local PDF reading", () => {
     expect(screen.getByRole("region", { name: "PDF 原件阅读器" })).toHaveFocus();
     view.unmount();
     expect(pdf.destroy).toHaveBeenCalled();
+  });
+  it("emits the exact rendered page with its own original bytes; a late prior page cannot emit",async()=>{
+    const first=new Uint8Array([1]),second=new Uint8Array([2]),rendered=vi.fn();
+    let resolvePrior!:()=>void;
+    pdf.render.mockReturnValueOnce({promise:new Promise<void>(resolve=>{resolvePrior=resolve;}),cancel:vi.fn()});
+    const view=render(<PdfReader bytes={first} page={1} onPageChange={vi.fn()} onRendered={rendered}/>);
+    await waitFor(()=>expect(pdf.render).toHaveBeenCalledTimes(1));
+    view.rerender(<PdfReader bytes={second} page={2} onPageChange={vi.fn()} onRendered={rendered}/>);
+    await waitFor(()=>expect(rendered).toHaveBeenCalledWith(second,2));
+    await act(async()=>resolvePrior());
+    expect(rendered.mock.calls).toEqual([[second,2]]);
   });
   it("reports rejected PDF instead of a blank successful reader", async () => {
     pdf.load.mockReturnValue({ promise: Promise.reject(new Error("broken PDF")), destroy: pdf.destroy });

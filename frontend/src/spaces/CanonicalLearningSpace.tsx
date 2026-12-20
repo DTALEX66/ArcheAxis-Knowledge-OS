@@ -11,6 +11,7 @@ import { ApiError } from "../api/client";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import { coreFailureReason, failureMessage } from "../presentation/labels";
+import { reviewDeadline, workspaceReviews } from "../presentation/workspaceReview";
 import { localDateTime } from "../presentation/display";
 import "./stitch-learning.css";
 function record(value: unknown): Record<string, unknown> {
@@ -45,7 +46,8 @@ function historySummary(history: unknown): string {
 }
 import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentation/learningJourney";
 
-export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, expectedJourney, onItemSelected, onReturnCourse}:{active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
+type LearningOverview = { startLabel:string; onStart:()=>void; onPractice:(key:string)=>void; onReview:(key:string)=>void };
+export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, expectedJourney, onItemSelected, onReturnCourse, overview}:{overview?:LearningOverview;active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
   const working=useOptionalCoreWorkingState();
   const discardConfirm=useAaosConfirm();
   const journalReview=useRef<PendingReview|null>(null);
@@ -55,6 +57,16 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
   const [focusMode, setFocusMode] = useState(false);
   useEffect(()=>{if(!active&&focusMode){setFocusMode(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}},[active,focusMode]);
   const [items, setItems] = useState<LearningItemsDto["items"]>([]);
+  const [queueStatus,setQueueStatus]=useState<"loading"|"ready"|"error">("loading");
+  const [queueError,setQueueError]=useState<{cause:unknown}>();
+  const queueGeneration=useRef(0);
+  const firstDue=useRef<HTMLButtonElement>(null),firstOther=useRef<HTMLButtonElement>(null);
+  const [today,setToday]=useState(Date.now);
+  useEffect(()=>{
+    if(!overview||!active)return;
+    const timer=window.setInterval(()=>setToday(Date.now()),60_000);
+    return ()=>window.clearInterval(timer);
+  },[Boolean(overview),active]);
   const [itemKey, setItemKey] = useState("");
   const [state, setState] = useState<Record<string, unknown>|null>(null);
   const [history, setHistory] = useState<unknown>(null);
@@ -82,18 +94,23 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
   useEffect(()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:reviewPending||busy||Object.keys(learningDrafts).length>0}}));},[reviewPending,busy,learningDrafts,answer,rating,dirtyOwner]);
   useEffect(()=>()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:false}}));},[dirtyOwner]);
   async function refresh(savedMessage="") {
-    const start=epoch.current;
+    const start=epoch.current, request=++queueGeneration.current;
+    setQueueError(undefined);setQueueStatus("loading");
     try {
       const list = await coreCommand<LearningItemsDto>("learning_items");
       if (!Array.isArray(list.items)) throw new Error("invalid items");
-      if (list.items.some(row=>typeof row.item_key !== "string")) throw new Error("invalid item key");
-      setItems(list.items);
+      if (list.items.some(row=>typeof row.item_key !== "string") ||
+        new Set(list.items.map(row=>row.item_key)).size!==list.items.length) throw new Error("invalid item key");
+      if(request!==queueGeneration.current)return;
+      setItems(list.items);setQueueStatus("ready");
     } catch (error) {
-      if (start!==epoch.current) return;
+      if(request!==queueGeneration.current)return;
+      setQueueStatus("error");setQueueError({cause:error});
+      if (overview || start!==epoch.current) return;
       setMessage(savedMessage+"学习队列读取失败，请重试。");captureFailure(error);setFailureReason(coreFailureReason(error));
     }
   }
-  useEffect(()=>{void refresh();return()=>{epoch.current+=1;};},[]);
+  useEffect(()=>{void refresh();return()=>{epoch.current+=1;queueGeneration.current++;};},[]);
   useEffect(()=>{
     const context={workspaceId:working?.server?.workspace_id,restoreEpoch:working?.server?.restore_epoch,recovery:working?.server?.recovery_requires_confirmation};
     const previous=initialSelectionContext.current;
@@ -241,6 +258,100 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
       ? `复习提交未完成。${failureMessage(error)} 请检查答案与自评，答案仍保留。`
       : "复习提交未确认，请保留答案并重试同一条目。");}
     finally {setBusy(false);}
+  }
+  if(overview) {
+    const assessment=state?.learner && typeof state.learner==="object"
+      ? (state.learner as {assessment?:Record<string,unknown>}).assessment : undefined;
+    const ready=!!(itemKey && state?.item_key===itemKey && assessment?.item_key===itemKey &&
+      typeof assessment.assessment_id==="string" && assessment.assessment_id &&
+      typeof assessment.knowledge_id==="string" && assessment.knowledge_id &&
+      assessment.knowledge_version===assessment.knowledge_id &&
+      typeof assessment.question==="string" && assessment.question.trim());
+    const currentItem=items.find(item=>item.item_key===itemKey);
+    const pending=pendingReviews.some(entry=>entry.item_key===itemKey);
+    const draft=ready && !!draftAtReview.current;
+    const readyTitle=learningTitle(currentItem?.display_title,"已选学习项目");
+    const due=queueStatus==="ready"?workspaceReviews(items,today).due:[];
+    const dueKeys=new Set(due.map(item=>item.item_key));
+    const other=queueStatus==="ready"?items.filter(item=>!dueKeys.has(item.item_key)):[];
+    const picking=!!itemKey&&!state&&!readIssue;
+    const reference=assessment?.knowledge_state as Record<string,unknown>|undefined;
+    const historical=ready && !!courseLearningTarget(itemKey) && reference?.knowledge_id===assessment?.knowledge_id
+      && reference?.status==="accepted" && reference.currentness==="superseded" && reference.active===false;
+    const unavailable=ready && reference!==undefined && !historical &&
+      (reference?.knowledge_id!==assessment?.knowledge_id || reference?.active!==true || reference.currentness!=="current");
+    const primary=unavailable ? "重新核对学习项目" : historical ? "查看复习" : ready ? (pending ? "继续核对复习" : "继续练习")
+      : readIssue ? "重读学习项目" : itemKey && state && other.length ? "选择其它项目"
+      : due.length ? "选择今日复习" : overview.startLabel;
+    function chooseNext() {
+      if(unavailable)void open(itemKey);
+      else if(ready) { if(pending||historical)overview!.onReview(itemKey);else overview!.onPractice(itemKey); }
+      else if(readIssue)void open(itemKey,undefined,readIssue.submission);
+      else if(itemKey&&state&&other.length)firstOther.current?.focus();
+      else if(due.length)firstDue.current?.focus();
+      else overview!.onStart();
+    }
+    function itemRow(item:LearningItemsDto["items"][number],isDue:boolean,index:number){
+      const deadline=reviewDeadline(item.next_review);
+      const timing=isDue?"已到期":item.next_review===null?"未安排":deadline===null?"日期待核对":"已安排";
+      return <li key={item.item_key}>
+        <button ref={index===0?(isDue?firstDue:firstOther):undefined} type="button" aria-pressed={state?.item_key===item.item_key}
+          data-learning-item-key={item.item_key} onClick={()=>void open(item.item_key)} disabled={busy}>
+          {learningTitle(item.display_title,"学习项目（标题待核对）")}
+        </button><small>{timing}</small>
+      </li>;
+    }
+    const know=assessment?.knowledge_id;
+    return <section className="learning-path-overview" aria-label="学习路径总览">
+      <header className="learning-path-lead">
+        <div><p className="learning-path-eyebrow">下一步</p>
+          <h3>{ready?readyTitle:picking?"正在核对学习项目":readIssue?"学习项目未能读取":itemKey&&state?"此项目还没有题目":"今天学什么？"}</h3>
+          <p>{unavailable?"这版知识暂不可用。学习记录已保留，请重新核对。"
+            :historical?"知识已有修订。可以查看原题和当时的答卷。"
+            :ready?(pending?"上次提交还待核对，不会重复记录。":draft?"未提交作答已保留，可以接着做。":"题目已读回，先独立作答，再核对原课程依据。")
+            :picking?"正在读取所选题目和复习记录。":readIssue?"暂不进入练习，原记录与未提交内容保留。"
+            :itemKey&&state?"可以重新选择项目，或从已保存课程建立练习。":"从一份已保存课程开始，也可以先选要复习的项目。"}</p>
+        </div>
+        {!picking&&<button type="button" className="learning-path-primary" onClick={chooseNext} disabled={busy}>{primary}</button>}
+      </header>
+      <ol className="learning-path-steps" aria-label="学习流程">
+        <li><small>01</small>选材料或课程</li><li><small>02</small>学习课时</li>
+        <li aria-current={ready&&!pending&&!unavailable&&!historical?"step":undefined}><small>03</small>独立练习</li><li><small>04</small>复习回源</li>
+      </ol>
+      {ready && !unavailable && <div className="learning-path-context" aria-label="所选学习项目的相关操作">
+        {!pending&&!historical&&<button type="button" onClick={()=>overview.onReview(itemKey)}>查看复习</button>}
+        {onReturnCourse&&typeof know==="string"&&courseLearningTarget(itemKey)&&<button type="button"
+          onClick={()=>onReturnCourse(itemKey,know,know)}>返回原课程与绑定版本</button>}
+      </div>}
+      <section className="learning-path-queue" aria-label="今日与其它学习项目">
+        <div><h3>今日要复习 <small>{due.length||null}</small></h3>
+          {queueStatus==="loading"?<p role="status">正在读取学习队列…</p>:queueStatus==="error"?
+            <p role="alert">学习队列读取失败，可在下方工具重试。</p>:due.length?
+            <ul>{due.slice(0,3).map((item,i)=>itemRow(item,true,i))}</ul>:<p>当前没有已核实的到期项目。</p>}
+          {due.length>3&&<details><summary>其余到期项目（{due.length-3}）</summary><ul>{due.slice(3).map((item,i)=>itemRow(item,true,i+3))}</ul></details>}
+        </div>
+        <div><h3>其它项目</h3>
+          {queueStatus==="ready"&&!other.length?<p>还没有其它学习项目。</p>:other.length?
+            <ul>{other.slice(0,3).map((item,i)=>itemRow(item,false,i))}</ul>:null}
+          {other.length>3&&<details><summary>更多项目（{other.length-3}）</summary><ul>{other.slice(3).map((item,i)=>itemRow(item,false,i+3))}</ul></details>}
+        </div>
+      </section>
+      <details className="learning-path-tools">
+        <summary>学习工具与诊断</summary>
+        <button type="button" disabled={queueStatus==="loading"} onClick={()=>void refresh()}>刷新学习队列</button>
+        {queueError&&<RawReceiptButton label="学习队列读取失败" payload={queueError.cause}/>}
+        {failureDetails&&<RawReceiptButton label="学习操作错误详情" payload={failureDetails.origin}/>}
+        {currentItem?.next_review&&reviewDeadline(currentItem.next_review)!==null&&<p>所选项目安排：{nextReviewTime(currentItem.next_review)}</p>}
+        <form onSubmit={event=>{event.preventDefault();const key=new FormData(event.currentTarget).get("itemKey");if(typeof key==="string"&&key.trim())void open(key.trim());}}>
+          <label>学习项目键 <input name="itemKey" disabled={busy||reviewPending}/></label>
+          <button type="submit" disabled={busy||reviewPending}>读取项目</button>
+        </form>
+        {Object.values(learningDrafts).map(d=><div key={d.assessment_id}><span>未提交作答 · {learningTitle(items.find(i=>i.item_key===d.item_key)?.display_title,"保留的学习项目")}</span>
+          <button type="button" disabled={busy} onClick={()=>void open(d.item_key)}>读取草稿题目</button></div>)}
+        {pendingReviews.filter(entry=>entry.item_key!==itemKey).map(entry=><button type="button" key={entry.client_event_id} disabled={busy}
+          onClick={()=>void open(entry.item_key)}>读取未确认复习请求</button>)}
+      </details>
+    </section>;
   }
   const queue = <>{!focusMode?<button type="button" className="learning-refresh-queue" onClick={()=>void refresh()}>刷新学习队列</button>:null}
     <ul className="stitch-learning-queue" tabIndex={-1} data-section="review" aria-label="复习队列">{items.map(item=><li key={String(item.item_key)}><button aria-pressed={itemKey===item.item_key} data-learning-item-key={item.item_key} disabled={busy} onClick={()=>void open(item.item_key)}>{learningTitle(item.display_title, "学习项目（标题尚未核对）")}</button> · 下次复习 {nextReviewTime(item.next_review)}</li>)}</ul></>;

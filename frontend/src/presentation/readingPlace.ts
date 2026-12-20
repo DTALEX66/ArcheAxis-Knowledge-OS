@@ -1,4 +1,5 @@
 import { coreCommand } from "../api/core";
+import { matchesPinnedLocator, type ReadingSnapshot } from "./coreReadingPlace";
 import { ApiError } from "../api/client";
 import { verifiedJobOutput } from "./jobContentExecution";
 import { utf8Sha256 } from "../components/TranscriptionCues";
@@ -9,24 +10,6 @@ import type { SourceJourneyTarget } from "./sourceJourney";
 
 export type Place = Required<Pick<SourceJourneyTarget, "source_id" | "source_revision" | "sha256" | "resume">>;
 type DocumentPlace = {kind:"document";document_id:string;version:number;block_id:string;content_sha256:string;paragraph:number};
-type PagePlace = Omit<Place,"resume"> & {pdfPage:number};
-type Identity = {workspace_id: string; restore_epoch: string};
-export const placeChanged = "aaos-reading-place-changed";
-
-function keyOf(scope: Identity) {
-  if (!scope.workspace_id || !scope.restore_epoch) throw Error("工作区身份未确认");
-  return "aaos.reading-place.v1." + JSON.stringify([scope.workspace_id,scope.restore_epoch]);
-}
-
-// A local UI preference, never an authoring operation or an implicit citation.
-export function savePlace(scope: Identity, place: Place | DocumentPlace | PagePlace) {
-  const key = keyOf(scope);
-  const raw = JSON.stringify(place);
-  localStorage.setItem(key, raw);
-  if (localStorage.getItem(key) !== raw) throw Error("未读回位置");
-  window.dispatchEvent(new Event(placeChanged));
-}
-
 export function citationLabel(source:SourceDto, raw:string) {
   const loc=JSON.parse(raw);
   if (/\.ods$/i.test(source.original_name) && loc.type==="format_location" && loc.kind==="odf_table_cell"
@@ -41,15 +24,31 @@ export function citationLabel(source:SourceDto, raw:string) {
 }
 
 type SourcePin = Pick<Place, "source_id" | "source_revision" | "sha256">;
-type ReadFailure = {error:string; retry?:boolean};
+type FailureKind = "unavailable" | "refused" | "unknown";
+type ReadFailure = {error:string; retry?:boolean; failureKind?:FailureKind};
+export type FixedReading =
+  | {kind:"source"; target:SourcePin}
+  | {kind:"document"; target:Pick<DocumentPlace,"document_id"|"version"|"content_sha256">};
+
+function commandFailure(error:unknown, missing:string, unknown:string):ReadFailure {
+  if (error instanceof ApiError) {
+    if (error.status===401 || error.status===403)
+      return {error:"读取请求被拒绝，已保存的位置保留。",failureKind:"refused"};
+    if (error.status===404) return {error:missing,failureKind:"unavailable"};
+  }
+  return {error:unknown,failureKind:"unknown",retry:true};
+}
 export type SavedReading = {
   document?:DocumentPlace;
   documentTitle?:string;
   source?:SourceDto;
-  target?:Place | PagePlace;
+  target?:Place;
+  presence?:"empty"|"no_place";
   label?:string;
   error?:string;
   retry?:boolean;
+  failureKind?:FailureKind;
+  fixedReading?:FixedReading;
 };
 const validId = (id:unknown) => typeof id==="string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
 const validHash = (hash:unknown) => typeof hash==="string" && /^[a-f0-9]{64}$/.test(hash);
@@ -64,9 +63,7 @@ export async function readPinnedSource(pin:SourcePin):Promise<{source:SourceDto}
       return {error:"固定版本不可用，未切换到新版。"};
     return {source};
   } catch (error) {
-    return error instanceof ApiError && error.status===404
-      ? {error:"找不到已保存的原件，请在资料库核对。"}
-      : {error:"暂时无法核对原件，已保存的位置保留。",retry:true};
+    return commandFailure(error,"找不到已保存的原件，请在资料库核对。","暂时无法核对原件，已保存的位置保留。");
   }
 }
 
@@ -87,9 +84,7 @@ async function readPinnedDocument(pin:DocumentPlace):Promise<SavedReading> {
   try {
     snapshot=await coreCommand<DocumentDto>("document_version",{document_id:pin.document_id,version:pin.version});
   } catch (error) {
-    return error instanceof ApiError && error.status===404
-      ? {error:"找不到已保存的文档版本，原位置保留。"}
-      : {error:"暂时无法核对文档版本，原位置保留。",retry:true};
+    return commandFailure(error,"找不到已保存的文档版本，原位置保留。","暂时无法核对文档版本，原位置保留。");
   }
   if (snapshot?.document_id!==pin.document_id || snapshot.version!==pin.version ||
       snapshot.content_sha256!==pin.content_sha256 || typeof snapshot.title!=="string")
@@ -98,47 +93,47 @@ async function readPinnedDocument(pin:DocumentPlace):Promise<SavedReading> {
   const blocks=Array.isArray(snapshot.blocks) ? snapshot.blocks : [];
   const paragraphs=blocks.filter(block=>block?.kind==="paragraph" && typeof block.text_projection==="string" && block.text_projection.trim() && block.block_id);
   if (paragraphs[pin.paragraph-1]?.block_id!==pin.block_id || blocks.filter(block=>block?.block_id===pin.block_id).length!==1)
-    return {error:"固定版本中找不到对应段落，原位置保留。"};
+    return {error:"固定版本中找不到对应段落，原位置保留。",documentTitle:snapshot.title.trim() || "未命名文档",
+      fixedReading:{kind:"document", target:{document_id:pin.document_id,version:pin.version,content_sha256:pin.content_sha256}}};
   return {document:pin, documentTitle:snapshot.title.trim() || "未命名文档",
     label:"固定文档 V"+pin.version+" · 第 "+pin.paragraph+" 段"};
 }
 
-export async function readPlace(scope: Identity):Promise<SavedReading> {
+export async function projectCoreReading(snapshot:ReadingSnapshot):Promise<SavedReading> {
+  const {status,place,locator}=snapshot;
+  if (status==="empty"||status==="no_place")return {presence:status};
+  if (status==="source_unavailable")return {error:"找不到已保存的原件，请在资料库核对。"};
+  if (status==="version_unavailable")return {error:"固定版本不可用，未切换到新版。"};
+  if (!place)throw Error("missing pinned place");
+  const pin=place.kind==="source"?{kind:"source" as const,target:{source_id:place.source_id,source_revision:place.source_revision,sha256:place.source_revision}}:
+    {kind:"document" as const,target:{document_id:place.document_id,version:place.version,content_sha256:place.content_sha256}};
+  const fixedOnly=(error:string):SavedReading=>({error,fixedReading:pin});
+  if(status==="fixed_only")return fixedOnly("只有固定版本可用；打开后不会恢复阅读位置。");
+  if(status==="locator_invalid")return fixedOnly("已保存位置无法定位，原记录保留。");
+  if(!locator)throw Error("missing locator");
+  if(place.kind==="document"){
+    if(typeof locator.paragraph!=="number"||typeof place.block_id!=="string")throw Error("missing document locator");
+    return readPinnedDocument({...place,block_id:place.block_id,paragraph:locator.paragraph});
+  }
+  // The PDF reader can render a fixed page, not position the typed PDF line.
+  // Expose a fixed-source action rather than advertising a false exact resume.
+  if(locator.type==="pdf_line")return fixedOnly("此阅读器尚不能定位到所存 PDF 行；可打开固定原件。");
+  if(!place.anchor_id||pin.kind!=="source")throw Error("missing source anchor");
+  const lookup=await readPinnedSource(pin.target);
+  if("error" in lookup)return lookup;
+  const {source}=lookup;
   try {
-    const raw = localStorage.getItem(keyOf(scope));
-    if (raw === null) return {};
-    const p: Place | DocumentPlace | PagePlace = JSON.parse(raw);
-    if ("kind" in p) {
-      if (p.kind!=="document" || !Number.isSafeInteger(p.version) || p.version<1 ||
-          typeof p.document_id!=="string" || !p.document_id || typeof p.block_id!=="string" || !p.block_id ||
-          !Number.isSafeInteger(p.paragraph) || p.paragraph<1 || !validHash(p.content_sha256))
-        return {error:"保存的文档版本或段落信息不完整，原记录保留。"};
-      return await readPinnedDocument(p);
-    }
-    const lookup = await readPinnedSource(p);
-    if ("error" in lookup) return lookup;
-    const {source} = lookup;
-    if ("pdfPage" in p) {
-      if ("resume" in p || !Number.isSafeInteger(p.pdfPage) || p.pdfPage<1 || !/\.pdf$/i.test(source.original_name))
-        return {error:"已保存的页码无法识别，原记录保留。"};
-      return {source,label:"第 "+p.pdfPage+" 页",target:{source_id:p.source_id,source_revision:p.source_revision,sha256:p.sha256,pdfPage:p.pdfPage}};
-    }
-    if (!validId(p.resume?.anchor_id) || typeof p.resume.position !== "string")
-      return {error:"引文位置不完整，原记录保留。"};
-    const label = citationLabel(source, p.resume.position);
-    if (!label) return {error:"已存位置无法识别，请重新选择。"};
-    try {
-      if (!await resolvePosition(source,p.resume))
-        return {error:"保存的引文与原位置不符，原记录保留。"};
-    } catch (error) {
-      return error instanceof ApiError && error.status===404
-        ? {error:"找不到该版本的已保存引文，原记录保留。"}
-        : {error:"暂时无法核对引文，原记录保留。",retry:true};
-    }
-    return {source, label, target:{source_id:source.source_id,source_revision:source.source_revision,
-      sha256:source.sha256,resume:{anchor_id:p.resume.anchor_id,position:p.resume.position}}};
-  } catch {
-    return {error:"无法读取保存的阅读位置，原记录保留。"};
+    const proof=await coreCommand<AnchorResolutionDto>("anchor_resolve",{source_id:place.source_id,anchor_id:place.anchor_id});
+    if(proof.source_id!==place.source_id||proof.anchor_id!==place.anchor_id||proof.scope!=="locator_provenance_only"||
+      proof.status!=="CURRENT"||proof.source_revision!==place.source_revision||proof.current_source_revision!==place.source_revision||
+      typeof proof.position!=="string"||!matchesPinnedLocator(proof.position,locator))
+      return {...fixedOnly("保存的引文与原位置不符，原记录保留。"),source};
+    const label=citationLabel(source,proof.position);
+    if(!label)return {...fixedOnly("已存位置无法识别，原记录保留。"),source};
+    return {source,label,target:{...pin.target,resume:{anchor_id:place.anchor_id,position:proof.position}}};
+  } catch(error) {
+    const failure=commandFailure(error,"找不到该版本的已保存引文，原记录保留。","暂时无法核对引文，原记录保留。");
+    return failure.failureKind==="unavailable"?{...fixedOnly(failure.error),source}:failure;
   }
 }
 

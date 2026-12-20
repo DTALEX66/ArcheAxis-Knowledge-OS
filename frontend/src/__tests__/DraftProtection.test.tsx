@@ -62,7 +62,7 @@ it("SIMULATED real expression views: B save and close never release A's App clos
     expect(details.at(-1)).toEqual({ owner: [...dirtyOwners].find(owner => owner !== aOwner), dirty: false });
     expect(within(a.container).getByLabelText("节点文字 1")).toHaveValue("UNSAVED A");
     confirm.mockClear();
-    fireEvent.click(within(screen.getByRole("navigation", { name: "工作区入口" })).getByRole("button", { name: "资料与知识" }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "工作区入口" })).getByRole("button", { name: "资料库" }));
     stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();
     expect(window.location.hash).toBe("#page=01");
     a.unmount();

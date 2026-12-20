@@ -4,14 +4,14 @@ import { FolderBatchTasks } from "../components/FolderBatchTasks";
 import type { FolderBatchSelection } from "../presentation/ingestRelations";
 import { BoundedJobPanel, type BoundedJobCommand } from "../components/BoundedJobPanel";
 import type { MachineTaskRowDto, MachineTasksPageDto } from "../api/generated/core-contract";
-import { localDateTime } from "../presentation/display";
+import { machineTime, machineExcerpt, machineSummary } from "../presentation/machineHistory";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import "./machine-receipts.css";
 
 const outcomeLabel = { succeeded: "已完成", failed: "失败", unmeasured: "未测评" };
 function taskKind(scope: string): string {
-  return ({ "runtime.answer": "AI 回答", "runtime.retest": "纠正后复测", "runtime.evaluation.failed": "回答评测", "runtime.execution.withheld": "未发布的 AI 运行" } as Record<string, string>)[scope] ?? "AI 任务";
+  return ({ "runtime.material.answer": "材料提问", "runtime.answer": "AI 回答", "runtime.retest": "纠正后复测", "runtime.evaluation.failed": "回答评测", "runtime.execution.withheld": "未发布的 AI 运行" } as Record<string, string>)[scope] ?? "AI 任务";
 }
 // Parent updates must not replace the port and reset an accepted running job.
 const boundedJobCommand: BoundedJobCommand = (operation,payload) => coreCommand(operation,payload);
@@ -61,7 +61,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
 
   useEffect(()=>{if(!initialTaskId)return;const epoch=++detailEpoch.current;setReceipt(null);setSelected(null);setReading(true);setDetailError(null);void coreCommand<Record<string,unknown>>("machine_task_get",{task_id:initialTaskId}).then(proof=>{if(epoch!==detailEpoch.current)return;if(proof.task_id!==initialTaskId||typeof proof.conditions!=="string"||typeof proof.scope!=="string"||typeof proof.model_version!=="string"||!["succeeded","failed","unmeasured"].includes(String(proof.outcome))||["knowledge_version","method_version","tool_version","failure","retest_of"].some(key=>proof[key]!==null&&typeof proof[key]!=="string"))throw new Error("pinned task identity mismatch");setSelected(proof as TaskIdentity);setReceipt(proof);}).catch(reason=>{if(epoch===detailEpoch.current)setDetailError(reason);}).finally(()=>{if(epoch===detailEpoch.current)setReading(false);});return()=>{detailEpoch.current++;};},[initialTaskId]);
   let conditions: Record<string, unknown> | null = null;
-  if (receipt && typeof receipt.conditions === "string") {
+  if (receipt && selected?.scope!=="runtime.execution.withheld" && typeof receipt.conditions === "string") {
     try { const parsed: unknown = JSON.parse(receipt.conditions); if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) conditions = parsed as Record<string, unknown>; }
     catch { /* Non-JSON conditions are retained in the immutable receipt below. */ }
   }
@@ -83,7 +83,8 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
       {loaded && !loading && !error && rows.length === 0 ? <p>运行一次回答后可查看记录。</p> : null}
       <ul className="action-list">{rows.map((row, index) => <li key={row.task_id}>
         <button aria-pressed={selected?.task_id === row.task_id} onClick={() => void open(row)}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
-        <p>模型 {row.model_version} · <time dateTime={row.recorded_at} title={row.recorded_at}>{localDateTime(row.recorded_at)}</time></p>
+        {machineExcerpt(row)&&<p>{machineExcerpt(row)}</p>}
+        <p>模型 {row.model_version==="UNKNOWN"?"未记录":row.model_version} · <time dateTime={row.recorded_at} title={row.recorded_at}>{machineTime(row.recorded_at)}</time></p>
       </li>)}</ul>
       {cursor ? <button disabled={loading} onClick={() => void load(cursor)}>查看更多任务记录</button> : null}
 
@@ -97,11 +98,12 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
         {receipt ? <>
           <details><summary>来源与版本详情</summary><dl><dt>知识版本</dt><dd>{selected.knowledge_version ?? "未绑定"}</dd><dt>模型版本</dt><dd>{selected.model_version}</dd>
             <dt>方法版本</dt><dd>{selected.method_version ?? "未记录"}</dd><dt>工具版本</dt><dd>{selected.tool_version ?? "未记录"}</dd>
-            <dt>复测关联</dt><dd>{selected.retest_of ? "已关联原回答" : "非复测"}</dd></dl></details>
-          {typeof conditions?.question === "string" ? <><h4>原问题</h4><p>{conditions.question}</p></> : null}
+            <dt>复测关联</dt><dd>{selected.retest_of ? "已关联未通过的评测" : "非复测"}</dd></dl></details>
+          {selected.recorded_at&&<p>记录时间 · {machineTime(selected.recorded_at)}</p>}
+          {machineSummary(selected)?.question ? <><h4>原问题</h4><p>{machineSummary(selected)?.question}</p></> : null}
           {typeof answer === "string" ? <><h4>原机器回答</h4><pre aria-label="历史机器回答">{answer}</pre></> : null}
           {fixedKnowledgeId ? <KnowledgeCurrentnessNotice knowledgeId={fixedKnowledgeId}/> : null}
-          {selected.failure ? <p>任务失败，请查看诊断。</p> : null}
+          {selected.outcome==="failed" && <p><span>任务失败，请查看诊断。</span>历史记录已保留，查看记录不会重发。{selected.scope==="runtime.material.answer"?"请回到材料，先恢复本版上次提问并核对模型设置。":"请检查知识授权与模型设置后再决定是否新建任务。"}</p>}
           <details><summary>查看说明</summary><p>历史只读，撤回授权会保留先前回答。</p><p>运行完成不代表回答正确。</p></details>
           <RawReceiptButton label="完整任务详细信息" payload={{ ...receipt, principal: selected.principal, recorded_at: selected.recorded_at }} />
         </> : null}

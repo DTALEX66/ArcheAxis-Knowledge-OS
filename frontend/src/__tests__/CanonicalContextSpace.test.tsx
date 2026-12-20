@@ -13,7 +13,7 @@ import { resetDiagnostics } from "../presentation/diagnostics";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 type J=Record<string,any>;
 const grant=(state:ContextGrantDto["state"]="candidate"):ContextGrantDto=>({schema:"archeaxis.context-grant/v1",purpose:"学习资料",consumer:"local-machine",operations:["answer"],knowledge_id:"knowledge_original",provenance:[{kind:"knowledge",knowledge_id:"knowledge_original"}],authorization_basis:"本人决定",expires_at:null,state});
-function dto(id:string,value=grant(),version=1):DocumentDto{return {document_id:id,title:id,version,content_sha256:"a".repeat(64),source_id:null,source_revision:null,text_projection:"原文",blocks:[],editor_json:{type:"doc",attrs:{archeaxis_context_grant:value,ownerUnknown:{raw:"原始载荷"}},content:[{type:"future",payload:"保留原文"}]}};}
+function dto(id:string,value=grant(),version=1):DocumentDto{return {context_grant_access:{workspace_id:"workspace_one",restore_epoch:"initial",fenced:false},document_id:id,title:id,version,content_sha256:"a".repeat(64),source_id:null,source_revision:null,text_projection:"原文",blocks:[],editor_json:{type:"doc",attrs:{archeaxis_context_grant:value,ownerUnknown:{raw:"原始载荷"}},content:[{type:"future",payload:"保留原文"}]}};}
 let docs:Map<string,DocumentDto>,writes:J[],original:(op:string,p?:J)=>Promise<unknown>;
 beforeEach(()=>{vi.stubGlobal("crypto",webcrypto);docs=new Map([["context_saved",dto("context_saved")]]);writes=[];bridge.call.mockReset();original=async(op,p={})=>{
  if(op==="machine_contexts_list")return {items:[...docs.values()].map(d=>({document_id:d.document_id,title:d.title,version:d.version,content_sha256:d.content_sha256})),next_cursor:null};
@@ -179,12 +179,92 @@ it("acknowledged write followed by a mismatched read must not be resent or accep
   expect(writes).toHaveLength(1);
 });
 
+it.each([false,true])("revokes only the last saved grant and keeps unsaved fields ungranted (lost acknowledgement %s)",async lost=>{
+  const saved=dto("context_saved",grant("granted"));
+  docs.set(saved.document_id,saved);
+  bridge.call.mockImplementation(async(op,p)=>{
+    const result=await original(op,p);
+    if(lost && op==="document_draft")throw new Error("LOST_ACK");
+    return result;
+  });
+  const use=vi.fn();
+  render(<CanonicalContextSpace onUse={use}/>);await open();
+  const purpose=screen.getByLabelText("用途");
+  fireEvent.change(purpose,{target:{value:"待讨论的另一个用途"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:"允许本地复测"}));
+  expect(button(useLabel)).toBeDisabled();
+  fireEvent.click(button("撤回上下文授权"));
+  await waitFor(()=>expect(writes).toHaveLength(1));
+  expect(writes[0].document_id).toBe(saved.document_id);
+  expect(writes[0].body.expected_version).toBe(1);
+  const revoked=structuredClone(saved.editor_json) as J;
+  revoked.attrs.archeaxis_context_grant.state="revoked";
+  expect(writes[0].body.editor_json).toEqual(revoked);
+  if(lost){
+    await screen.findByRole("alert");
+    expect(screen.getByText(/^状态：/)).toHaveTextContent("撤回结果待核对");
+    expect(screen.queryByText(/已撤回并核对/)).toBeNull();
+    fireEvent.click(button("核对原保存结果"));
+  }
+  expect(await screen.findByText(/已撤回并核对原授权/)).toBeVisible();
+  expect(screen.getByText(/^状态：/)).toHaveTextContent("候选，尚未授权");
+  expect(purpose).toHaveValue("待讨论的另一个用途");
+  expect(screen.getByRole("checkbox",{name:"允许本地复测"})).toBeChecked();
+  expect(screen.queryByRole("button",{name:"撤回上下文授权"})).toBeNull();
+  expect(button(useLabel)).toBeDisabled();
+  expect(button("保存上下文草稿")).toBeEnabled();
+  expect(docs.size).toBe(1);
+  expect(writes).toHaveLength(1);
+  expect(use).not.toHaveBeenCalled();
+});
+it("keeps an expired grant readable and revocable without allowing reuse",async()=>{
+  docs.set("context_saved",dto("context_saved",{...grant("granted"),expires_at:1}));
+  const use=vi.fn();
+  render(<CanonicalContextSpace onUse={use}/>);await open();
+  expect(screen.getByText(/^状态：/)).toHaveTextContent("已到期");
+  expect(button(useLabel)).toBeDisabled();
+  fireEvent.click(button(useLabel));
+  expect(use).not.toHaveBeenCalled();
+  expect(button("撤回上下文授权")).toBeEnabled();
+  expect(writes).toEqual([]);
+});
+it.each(["fenced","missing","other-epoch","other-workspace","recovery","fresh"] as const)(
+ "only uses a matching current grant after restore (%s)", async mode=>{
+  const saved=dto("context_saved",grant("granted"));
+  const server={workspace_id:"workspace_one",restore_epoch:"d".repeat(32),recovery_requires_confirmation:mode==="recovery"};
+  saved.context_grant_access=mode==="missing"?undefined:{
+    workspace_id:mode==="other-workspace"?"other":server.workspace_id,
+    restore_epoch:mode==="other-epoch"?"initial":server.restore_epoch,fenced:mode==="fenced",
+  };
+  docs.set(saved.document_id,saved);
+  const view={server,status:"ready",state:{}};
+  const session={subscribe:()=>()=>{},getSnapshot:()=>view} as unknown as CoreWorkingStateSession;
+  const use=vi.fn();
+  render(<CoreWorkingStateProvider session={session}><CanonicalContextSpace onUse={use}/></CoreWorkingStateProvider>);
+  await open();
+  const status=screen.getByText(/^状态：/);
+  if(mode==="fresh"){
+    expect(status).toHaveTextContent("已授权");
+    expect(button(useLabel)).toBeEnabled();
+  }else{
+    expect(status).not.toHaveTextContent("已授权");
+    if(mode==="fenced"){
+      expect(status).toHaveTextContent("恢复前的授权已停用");
+      expect(screen.queryByRole("button",{name:"撤回上下文授权"})).toBeNull();
+    }
+    expect(button(useLabel)).toBeDisabled();
+  }
+  fireEvent.click(button(useLabel));
+  expect(use).toHaveBeenCalledTimes(mode==="fresh"?1:0);
+  expect(writes).toEqual([]);
+ });
 it.each(["verified","restored","inactive","expired","drift","other-id","other-version","other-hash","other-editor","timeout"])(
   "only reports continued permission after a refused revoke and an exact eligible read (%s)", async mode => {
     const originalGrant = { ...grant("granted"), expires_at: mode === "expired" ? 0 : null };
     const doc = dto("context_saved", originalGrant);
     docs.set(doc.document_id, doc);
     const server = { workspace_id:"workspace_one", restore_epoch:mode==="restored" ? "a".repeat(32) : "initial",recovery_requires_confirmation:false };
+    doc.context_grant_access = {workspace_id:server.workspace_id,restore_epoch:server.restore_epoch,fenced:false};
     const view = { server, status:"ready", state:{} };
     const session = { subscribe:()=>()=>{}, getSnapshot:()=>view } as unknown as CoreWorkingStateSession;
     let writes=0;
@@ -212,7 +292,8 @@ it.each(["verified","restored","inactive","expired","drift","other-id","other-ve
     expect(notice).toBeVisible();
     expect(screen.getByText(/^状态：/)).not.toHaveTextContent("已撤回");
     expect(screen.queryByText(/SYNTHETIC_/)).toBeNull();
-    expect(button("撤回上下文授权")).toBeEnabled();
+    if(mode==="drift")expect(button("撤回上下文授权")).toBeDisabled();
+    else expect(button("撤回上下文授权")).toBeEnabled();
     if(mode!=="verified") expect(button(useLabel)).toBeDisabled();
     expect(writes).toBe(1);
     expect(bridge.call.mock.calls.filter(([op])=>op==="document_get").length).toBeLessThanOrEqual(2);
@@ -242,4 +323,32 @@ it("retains a confirmed write through a read timeout and ignores other selection
   await screen.findByText("原保存结果已核对。");
   expect(screen.getByText(/^状态：/)).toHaveTextContent("已撤回");
   expect(writes).toHaveLength(1);
+});
+
+it("keeps other views blocked across unknown saves, rechecking the exact grant only after settlement",async()=>{
+ const channel=new BroadcastChannel("aaos-context-invalidation-v1");
+ try {
+ const id="context_saved";
+ docs.set(id,dto(id,grant("granted")));
+ const onUse=vi.fn();
+ render(<CanonicalContextSpace onUse={onUse}/>);
+ fireEvent.click(await screen.findByRole("button",{name:"context_saved · v1"}));
+ await screen.findByText("上下文版本 1");
+ const use=screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"});
+ const send=(state:string,ticket:string,doc=id)=>channel.postMessage({id:doc,state,ticket});
+ send("saving","a","unrelated");
+ expect(use).toBeEnabled();
+ send("saving","a");await waitFor(()=>expect(use).toBeDisabled());
+ send("uncertain","a");send("saving","b");send("settled","b");
+ await waitFor(()=>expect(screen.getByText(/^状态：/)).toHaveTextContent("授权待核对"));
+ fireEvent.focus(window);expect(use).toBeDisabled();
+ const get=vi.fn();
+ bridge.call.mockImplementation(async(op,p)=>{if(op==="document_get")get(p);return original(op,p);});
+ docs.set(id,dto(id,grant("revoked"),2));send("settled","a");
+ await waitFor(()=>expect(screen.getByText(/^状态：/)).toHaveTextContent("已撤回（当前 v2）"));
+ expect(get).toHaveBeenCalledWith({document_id:id});
+ expect(use).toBeDisabled();fireEvent.click(use);expect(onUse).not.toHaveBeenCalled();
+ expect(screen.queryByRole("button",{name:"撤回上下文授权"})).toBeNull();
+ expect(writes).toHaveLength(0);
+ } finally {channel.close();}
 });

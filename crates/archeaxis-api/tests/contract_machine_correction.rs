@@ -376,6 +376,67 @@ async fn a_failed_review_write_rolls_back_the_candidate_and_evaluation() {
 }
 
 #[tokio::test]
+async fn different_answer_text_does_not_disambiguate_a_repeated_question() {
+    let (dir, router, knowledge_id) = fixture().await;
+    let conn = rusqlite::Connection::open(dir.path().join("db.sqlite")).unwrap();
+    conn.execute(
+        "INSERT INTO machine_tasks(task_id,principal,conditions,knowledge_version,model_version,scope,outcome)
+         SELECT 'answer_other',principal,json_set(conditions,'$.answer.answer','Different answer'),
+                knowledge_version,model_version,scope,outcome
+         FROM machine_tasks WHERE task_id='answer_fixture'",
+        [],
+    )
+    .unwrap();
+    let counts = || {
+        conn.query_row(
+            "SELECT (SELECT count(*) FROM knowledge), (SELECT count(*) FROM machine_tasks),
+                    (SELECT count(*) FROM review_events)",
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                ))
+            },
+        )
+        .unwrap()
+    };
+    let before = counts();
+    let mut request: serde_json::Value = serde_json::from_str(&body(&knowledge_id, &[])).unwrap();
+    for (id, expected) in [
+        (None, 409),
+        (Some("answer_other"), 409),
+        (Some("missing"), 404),
+    ] {
+        if let Some(id) = id {
+            request["answer_id"] = id.into();
+        }
+        let result = post(
+            &router,
+            "/api/v1/machine/corrections",
+            &request.to_string(),
+            None,
+        )
+        .await;
+        assert_eq!(result.0, expected);
+        assert_eq!(counts(), before);
+    }
+    request["answer_id"] = "answer_fixture".into();
+    let result = post(
+        &router,
+        "/api/v1/machine/corrections",
+        &request.to_string(),
+        None,
+    )
+    .await;
+    assert_eq!(result.0, 200, "{}", result.1);
+    let correction: serde_json::Value = serde_json::from_str(&result.1).unwrap();
+    assert_eq!(correction["answer_id"], "answer_fixture");
+    assert_eq!(counts(), (before.0 + 1, before.1 + 1, before.2 + 1));
+}
+
+#[tokio::test]
 async fn different_answers_with_identical_corrections_get_independent_candidates() {
     let (dir, router, knowledge_id) = fixture().await;
     let conn = rusqlite::Connection::open(dir.path().join("db.sqlite")).unwrap();
@@ -383,6 +444,23 @@ async fn different_answers_with_identical_corrections_get_independent_candidates
         SELECT 'answer_second',principal,conditions,knowledge_version,model_version,scope,outcome
         FROM machine_tasks WHERE task_id='answer_fixture'", []).unwrap();
     let mut request: serde_json::Value = serde_json::from_str(&body(&knowledge_id, &[])).unwrap();
+    let ambiguous = post(
+        &router,
+        "/api/v1/machine/corrections",
+        &request.to_string(),
+        None,
+    )
+    .await;
+    assert_eq!(ambiguous.0, 409);
+    assert!(ambiguous.1.contains("answer_id"));
+    let failed: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM machine_tasks WHERE scope='runtime.evaluation.failed'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(failed, 0);
     request["answer_id"] = "answer_fixture".into();
     let first = post(
         &router,

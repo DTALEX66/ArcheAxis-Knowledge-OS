@@ -5,6 +5,7 @@ import { RawReceiptButton } from "../components/DiagnosticConsole";
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { SpaceId } from "./spaces";
 import { LocalDocumentSearch } from "../components/LocalDocumentSearch";
+import { localDateTime } from "../presentation/display";
 import { workspaceReviews } from "../presentation/workspaceReview";
 import { learningTitle } from "../presentation/learningTitle";
 import { AaosIcon } from "../components/AaosIcon";
@@ -79,10 +80,11 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     /></div>;
   return <section className="stitch-workbench orbit-workbench" aria-label="今日工作台内容">
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
-      <div className="stitch-workbench-topic"><h2>工作台</h2></div>
+      <div className="stitch-workbench-topic"><h2>工作台</h2><p>继续阅读，或处理待复习的内容。</p></div>
       <div className="stitch-workbench-actions" aria-label="工作台快捷操作">
         <button type="button" className="orbit-import" onClick={() => onNavigate("intake")}><AaosIcon name="ImportDocument" size={16}/>导入资料</button>
         <button type="button" aria-label="新建笔记与阅读" onClick={() => onNavigate("library")}><AaosIcon name="Write" size={16}/>新建笔记</button>
+        <button type="button" onClick={()=>onNavigate("settings")}>全部能力与规划</button>
         {!onReadSource && findButton}
       </div>
     </header>
@@ -97,20 +99,20 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     {onReadSource && <OrbitReading documents={docsState.state === "ready" ? documents : []}
       documentsReady={docsState.state === "ready"} onOpenDocument={onOpenDocument} onReference={onOpenReference}
       findButton={findButton} findPanel={findPanel} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/>}
-    {ready && !empty ? <div className="stitch-workbench-grid">
-      <WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />
+    {(docsState.state==="ready"||studyState.state==="ready") && !empty ? <div className="stitch-workbench-grid">
+      {docsState.state==="ready"&&<WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />}
 
-      <section className="stitch-workbench-card" data-section="review" tabIndex={-1} aria-labelledby="stitch-workbench-reviews">
+      {studyState.state==="ready"&&<section className="stitch-workbench-card" data-section="review" tabIndex={-1} aria-labelledby="stitch-workbench-reviews">
         <header><h2 id="stitch-workbench-reviews"><AaosIcon name="Review" size={17}/>到期复习</h2></header>
         <p className="stitch-workbench-caption">{reviews.due.length} 个已到期 · {reviews.unscheduled} 个未安排 · {reviews.unverified} 个日期待核实</p>
         <div className="stitch-workbench-card-content">
           {reviews.due.length ? <ul className="stitch-workbench-objects">{reviews.due.slice(0, 8).map(item => <li key={item.item_key}>
             <button type="button" data-learning-item-key={item.item_key} disabled={!onReviewItem} onClick={() => onReviewItem?.(item.item_key)}><span>{learningTitle(item.display_title)}</span><AaosIcon name="Review" size={15}/></button>
-            <small>到期 {item.next_review}（UTC）</small>
+            <small>到期 {localDateTime(item.next_review)}</small>
           </li>)}</ul> : <p className="stitch-workbench-empty">{learning.length ? "当前没有已核实的到期复习。" : "还没有学习条目。可以从一份资料开始学习。"}</p>}
         </div>
         <footer>{reviews.due.length > 8 ? <span>先显示最早到期的 8 个。</span> : null}<button type="button" onClick={() => onNavigate("learning")}>查看全部学习条目 →</button></footer>
-      </section>
+      </section>}
     </div> : null}
   </section>;
 }

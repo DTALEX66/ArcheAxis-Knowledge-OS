@@ -96,6 +96,9 @@ pub(super) async fn machine_lease(
 
 fn claim_error(error: rusqlite::Error) -> (StatusCode, String) {
     match error {
+        rusqlite::Error::InvalidParameterName(reason) if reason == CLAIM_CHANGED => {
+            (StatusCode::CONFLICT, CLAIM_CHANGED.into())
+        }
         rusqlite::Error::InvalidParameterName(_) => (StatusCode::CONFLICT,"previous execution claim is unfinished, conflicting or unreadable; prior execution UNVERIFIED; inference not repeated".into()),
         _ => (StatusCode::INTERNAL_SERVER_ERROR,"execution claim persistence unconfirmed; inference not started".into()),
     }
@@ -106,33 +109,12 @@ fn consume_grant(
     operation: Operation,
     knowledge_id: &str,
 ) -> Result<Value, archeaxis_domain::document::Error> {
-    match grant {
-        Some(grant) => context_grant::consume(conn, grant, operation, knowledge_id, now_seconds()),
-        None => {
-            let restored: bool = conn.query_row(
-                "SELECT EXISTS(SELECT 1 FROM workspace_meta WHERE key=?1)",
-                [archeaxis_store_sqlite::authorization_fence::KEY],
-                |r| r.get(0),
-            )?;
-            if restored {
-                return Err(archeaxis_domain::document::Error::Invalid(
-                    "restored workspace requires a new explicit context grant; legacy omission cannot restore permission",
-                ));
-            }
-            let governed:bool=conn.query_row("SELECT EXISTS(SELECT 1 FROM document_versions
-                WHERE json_extract(editor_json,'$.attrs.archeaxis_context_grant.knowledge_id')=?1
-                AND json_extract(editor_json,'$.attrs.archeaxis_context_grant.state') IN ('granted','revoked'))",
-                [knowledge_id],|r|r.get(0))?;
-            if governed {
-                return Err(archeaxis_domain::document::Error::Invalid(
-                    "governed knowledge requires an explicit current context grant",
-                ));
-            }
-            Ok(
-                json!({"mode":"legacy_knowledge_eligibility_only","context_grant":"NOT_PROVIDED","scoped_context_qualification":false}),
-            )
-        }
-    }
+    // Historical executions remain available through task history. A generation
+    // or replay request always needs its own current, scoped authorization.
+    let grant = grant.ok_or(archeaxis_domain::document::Error::Invalid(
+        "machine consumption requires an explicit current context grant",
+    ))?;
+    context_grant::consume(conn, grant, operation, knowledge_id, now_seconds())
 }
 fn check_budget(question: &str, tokens: Option<u64>, seconds: Option<u64>) -> Result<(), Response> {
     if question.len() > 8192
@@ -153,13 +135,19 @@ fn context(conn: &rusqlite::Connection, id: &str) -> rusqlite::Result<Option<Str
     if !knowledge::is_knowledge_active(conn, id)? {
         return Ok(None);
     }
-    conn.query_row(
-        "SELECT body FROM knowledge WHERE knowledge_id=?1 AND
+    let row: Option<(String, Option<String>)> = conn.query_row(
+        "SELECT body,anchor_id FROM knowledge WHERE knowledge_id=?1 AND
          (status='accepted' OR knowledge_type IN ('PERSONAL_DEFINITION','PERSONAL_EXPERIENCE'))",
         [id],
-        |row| row.get(0),
+        |row| Ok((row.get(0)?, row.get(1)?)),
     )
-    .optional()
+    .optional()?;
+    let Some((body, anchor)) = row else { return Ok(None) };
+    match knowledge::check_research_claim(conn, id, &body, anchor.as_deref()) {
+        Ok(()) => Ok(Some(body)),
+        Err(rusqlite::Error::InvalidParameterName(_)) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn id(conn: &rusqlite::Connection, prefix: &str) -> rusqlite::Result<String> {
@@ -344,6 +332,44 @@ fn merged_asset_context(
     }
     Ok(combined)
 }
+const CLAIM_CHANGED: &str = "authorized context changed before execution; inference not started";
+
+// Preparation and claim acquisition are separate Store operations. Re-read the
+// same pins inside the claim operation before issuing any durable admission.
+fn check_claim_context(
+    conn: &rusqlite::Connection,
+    knowledge_id: &str,
+    grant: Option<&Consumption>,
+    asset: Option<&archeaxis_domain::asset_context_grant::PacketRequest>,
+    operation: Operation,
+    request: &Value,
+    proposal: Option<&archeaxis_domain::relation_proposal::RelationProposalRequest>,
+) -> rusqlite::Result<()> {
+    use archeaxis_domain::asset_context_grant::Operation as AssetOperation;
+    let changed = || rusqlite::Error::InvalidParameterName(CLAIM_CHANGED.into());
+    let asset_op = match operation {
+        Operation::Answer => AssetOperation::Answer,
+        Operation::Retest => AssetOperation::Retest,
+    };
+    consume_grant(conn, grant, operation, knowledge_id).map_err(|_| changed())?;
+    let text = context(conn, knowledge_id)?.ok_or_else(changed)?;
+    let packet = asset_admission(conn, asset, asset_op).map_err(|_| changed())?;
+    if let Some(packet) = &packet {
+        if request["asset_context"] != asset_proof(packet) {
+            return Err(changed());
+        }
+    }
+    let current = match proposal {
+        Some(p) => archeaxis_domain::relation_proposal::context(conn, p, knowledge_id, &text)
+            .map_err(|_| changed())?,
+        None => merged_asset_context(&text, packet.as_ref()).map_err(|_| changed())?,
+    };
+    if request["context_sha256"] != answer_context_digest(&current) {
+        return Err(changed());
+    }
+    Ok(())
+}
+
 /// New asset requests freeze an effective execution request independently of the
 /// older no-asset cache protocol. Caller key reuse never silently runs new input.
 fn frozen_asset_request(
@@ -611,31 +637,20 @@ pub(super) async fn machine_answer(
     let claim_proposal = body.relation_proposal.clone();
     let claim_knowledge = body.knowledge_id.clone();
     let claim_grant = body.context_grant.clone();
+    let claim_asset = body.asset_context_grant.clone();
     match runtime
         .executor
         .store()
         .submit_wait(move |conn: &mut rusqlite::Connection| {
-            if let Some(proposal) = &claim_proposal {
-                let refusal = || {
-                    rusqlite::Error::InvalidParameterName(
-                        "relation source or authorization changed; inference not started".into(),
-                    )
-                };
-                consume_grant(
-                    conn,
-                    claim_grant.as_ref(),
-                    Operation::Answer,
-                    &claim_knowledge,
-                )
-                .map_err(|_| refusal())?;
-                let target = context(conn, &claim_knowledge)?.ok_or_else(refusal)?;
-                let material =
-                    relation_proposal::context(conn, proposal, &claim_knowledge, &target)
-                        .map_err(|_| refusal())?;
-                if claim_request["context_sha256"] != answer_context_digest(&material) {
-                    return Err(refusal());
-                }
-            }
+            check_claim_context(
+                conn,
+                &claim_knowledge,
+                claim_grant.as_ref(),
+                claim_asset.as_ref(),
+                Operation::Answer,
+                &claim_request,
+                claim_proposal.as_ref(),
+            )?;
             super::execution_claim::admit(conn, &claim_id, &claim_request)
         })
         .await
@@ -831,7 +846,7 @@ pub(super) async fn record_correction(
                 .into_response();
         }
     }
-    if crate::request_actor(&headers).unwrap_or("human") == "machine" {
+    if crate::request_actor(&headers) != Ok("human") {
         return (
             StatusCode::FORBIDDEN,
             "a correction is a human act; a machine principal cannot record one",
@@ -841,20 +856,35 @@ pub(super) async fn record_correction(
     let _guard = runtime.colearning_admission.lock().await;
     let written = runtime.executor.store().submit_wait(move |conn: &mut rusqlite::Connection| -> Result<Value,(StatusCode,String)> {
         let db = |e:rusqlite::Error| (StatusCode::INTERNAL_SERVER_ERROR,e.to_string());
-        // Legacy clients may omit the id, but only a byte-identical stored tuple can resolve it.
+        // An answer's text is an integrity check, not an invocation ID. Count all
+        // attempts for this knowledge and question before matching the supplied text.
         let answer_id = match body.answer_id {
             Some(id) => id,
-            None => conn.query_row(
-                "SELECT task_id FROM machine_tasks WHERE scope IN ('runtime.answer','runtime.retest')
-                 AND json_extract(conditions,'$.knowledge_id')=?1
-                 AND json_extract(conditions,'$.question')=?2
-                 AND json_extract(conditions,'$.answer.answer')=?3 ORDER BY rowid DESC LIMIT 1",
-                rusqlite::params![body.knowledge_id,body.question,body.machine_answer], |r| r.get(0)
-            ).optional().map_err(db)?.ok_or((StatusCode::NOT_FOUND,"no persisted machine answer matches this correction".into()))?,
+            None => {
+                let (count, matched): (i64, Option<String>) = conn.query_row(
+                    "SELECT count(*), min(CASE WHEN answer=?3 THEN task_id END) FROM (
+                       SELECT task_id, json_extract(conditions,'$.answer.answer') AS answer
+                       FROM machine_tasks WHERE scope IN ('runtime.answer','runtime.retest')
+                       AND json_extract(conditions,'$.knowledge_id')=?1
+                       AND json_extract(conditions,'$.question')=?2 LIMIT 2
+                     )",
+                    rusqlite::params![body.knowledge_id,body.question,body.machine_answer],
+                    |r| Ok((r.get(0)?, r.get(1)?))
+                ).map_err(db)?;
+                if count > 1 {
+                    return Err((StatusCode::CONFLICT,"multiple matching answers; specify answer_id".into()));
+                }
+                matched.ok_or((StatusCode::NOT_FOUND,"no persisted machine answer matches this correction".into()))?
+            }
         };
         let mut original = read_doc(conn,&answer_id,"runtime.answer").map_err(db)?
             .or(read_doc(conn,&answer_id,"runtime.retest").map_err(db)?)
             .ok_or((StatusCode::NOT_FOUND,"no persisted machine answer".into()))?;
+        for key in ["answer_id", "retest_task_id"] {
+            if original.get(key).is_some_and(|value| value.as_str()!=Some(answer_id.as_str())) {
+                return Err((StatusCode::CONFLICT,"stored answer identity does not match the task".into()));
+            }
+        }
         original["answer_id"] = answer_id.clone().into();
         if original["knowledge_id"] != body.knowledge_id || original["question"] != body.question ||
             original["answer"]["answer"] != body.machine_answer {
@@ -992,8 +1022,7 @@ pub(super) async fn run_retest(
     if prior["request"].get("asset_context_grant").is_some() && body.asset_context_grant.is_none() {
         return (StatusCode::CONFLICT,"retest of an asset-grounded answer requires explicit asset consumption; omission cannot reuse its authority").into_response();
     }
-    // COMPATIBILITY: preserve original frozen four-field positive-cache matching.
-    // Only explicit context_grant adds the already-existing fifth field.
+    // Preserve frozen request field names; a legacy grant-less task remains historical.
     let mut request = json!({"retest_of":body.retest_of,"knowledge_id":body.knowledge_id,
         "question":body.question,"max_tokens":body.max_tokens.unwrap_or(2048)});
     if let Some(model) = &body.model {
@@ -1051,24 +1080,6 @@ pub(super) async fn run_retest(
         archeaxis_domain::ui_state::machine_admission_guard(conn,&original_id,"retest",&frozen_input)
             .map_err(|_|(StatusCode::CONFLICT,"unresolved frozen journey differs; retain request and read history before new inference".into()))?;
         consume_grant(conn,cache_grant.as_ref(),Operation::Retest,&cache_knowledge).map_err(permission_error)?;
-        // Legacy cached answers are historical reads, never renewed scoped permission.
-        // Governed knowledge has already refused an omitted grant above.
-        if cache_grant.is_none() && cache_asset.is_none() {
-            let raw:Option<String>=conn.query_row(
-                "SELECT conditions FROM machine_tasks WHERE scope='runtime.retest'
-                 AND json_extract(conditions,'$.request')=json(?1)
-                 AND (json_extract(conditions,'$.execution_request.timeout_s')=?2 OR json_type(conditions,'$.execution_request.timeout_s') IS NOT 'integer') LIMIT 1",
-                rusqlite::params![wanted,effective_timeout as i64],|r|r.get(0)).optional()
-                .map_err(|_|(StatusCode::INTERNAL_SERVER_ERROR,"retest history unavailable".into()))?;
-            if let Some(raw)=raw {
-                let cached=serde_json::from_str::<Value>(&raw)
-                    .map_err(|_|(StatusCode::INTERNAL_SERVER_ERROR,"retest history unreadable".into()))?;
-                if cached["execution_request"]["timeout_s"].as_u64()!=Some(effective_timeout) {
-                    return Err((StatusCode::CONFLICT,"legacy retest budget unverified; read historical task without repeating inference".into()));
-                }
-                return Ok((String::new(),Value::Null,String::new(),Some(cached)));
-            }
-        }
         let text=context(conn,&cache_knowledge)
             .map_err(|_|(StatusCode::INTERNAL_SERVER_ERROR,"knowledge context unavailable".into()))?
             .filter(|s|!s.trim().is_empty())
@@ -1121,8 +1132,8 @@ pub(super) async fn run_retest(
             if cached["execution_request"]["timeout_s"].as_u64()!=Some(effective_timeout) {
                 return Err((StatusCode::CONFLICT,"legacy retest budget unverified; read historical task without repeating inference".into()));
             }
-            if cache_asset.is_some() && cached["execution_request"]!=execution_request {
-                return Err((StatusCode::CONFLICT,"asset retest cache differs from frozen execution context or budget".into()));
+            if cached["execution_request"]!=execution_request {
+                return Err((StatusCode::CONFLICT,"retest cache differs from frozen execution context or budget".into()));
             }
         }
         Ok((text,execution_request,execution_id,cached))
@@ -1146,10 +1157,22 @@ pub(super) async fn run_retest(
     }
     let claim_id = durable_claim_id.clone();
     let claim_request = execution_request.clone();
+    let claim_knowledge = body.knowledge_id.clone();
+    let claim_grant = body.context_grant.clone();
+    let claim_asset = body.asset_context_grant.clone();
     match runtime
         .executor
         .store()
         .submit_wait(move |conn: &mut rusqlite::Connection| {
+            check_claim_context(
+                conn,
+                &claim_knowledge,
+                claim_grant.as_ref(),
+                claim_asset.as_ref(),
+                Operation::Retest,
+                &claim_request,
+                None,
+            )?;
             super::execution_claim::admit(conn, &claim_id, &claim_request)
         })
         .await

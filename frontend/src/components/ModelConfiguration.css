@@ -22,3 +22,28 @@
 .material-budget-dialog label { display:grid; gap:6px; min-width:0; }
 .material-budget-dialog input { width:100%; min-width:0; box-sizing:border-box; }
 .material-budget-dialog button { min-height:36px; white-space:normal; overflow-wrap:anywhere; }
+
+.model-advanced > fieldset,
+.model-quick-start > fieldset {
+ display: grid;
+ min-inline-size: 0;
+ gap: 12px;
+ margin: 8px 0;
+ padding: 14px;
+ border: 1px solid var(--ax-border);
+ border-radius: 10px;
+}
+.model-advanced :is(p,h3) { margin: 0; overflow-wrap: anywhere; }
+.model-advanced p { font-size: 13px; line-height: 1.5; color: var(--ax-fg-secondary); }
+.model-advanced label, .model-quick-start label { display: grid; gap: 6px; min-width: 0; }
+.model-advanced :is(select,input), .model-quick-start select {
+ width: 100%; box-sizing: border-box; min-width: 0; max-width: 100%;
+}
+.model-advanced button { justify-self: start; min-height: 36px; white-space: normal; }
+.model-profile-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.model-pairs {
+ display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+ gap: 12px;
+}
+.model-advanced { container-type: inline-size; }
+@container (max-width: 450px) { .model-pairs { grid-template-columns: minmax(0,1fr); } }

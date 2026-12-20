@@ -112,6 +112,7 @@ pub fn openmaic_interactive_refusal(request: &Value) -> Option<Value> {
             "supported":[OPENMAIC_INTERACTIVE_REQUEST_SCHEMA]}));
     }
     if object.len() != OPENMAIC_INTERACTIVE_REQUEST_FIELDS.len()
+            + usize::from(object.contains_key("local_profile"))
         || OPENMAIC_INTERACTIVE_REQUEST_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))

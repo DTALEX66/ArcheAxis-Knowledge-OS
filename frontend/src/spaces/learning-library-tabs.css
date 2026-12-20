@@ -1,0 +1,9 @@
+.aaos-learning-library-tabs { min-width: 0; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.aaos-learning-tablist { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 2px; margin-bottom: 2px; border-bottom: 1px solid var(--ax-border-strong); }
+.aaos-learning-tablist [role=tab] { min-height: 39px; padding: 5px 8px; border: 0; border-block-end: 2px solid transparent; border-radius: 0; color: var(--ax-fg-secondary); background: transparent; font: inherit; font-weight: 600; }
+.aaos-learning-tablist [role=tab]:hover { color: var(--ax-fg); }
+.aaos-learning-tablist [role=tab][aria-selected=true] { color: var(--ax-fg); border-block-end-color: var(--ax-fg); }
+.aaos-learning-library-tabs :is([role=tab], [role=tabpanel]):focus-visible { outline: 2px solid var(--ax-focus-ring); outline-offset: 2px; }
+.aaos-learning-library-tabs [role=tabpanel] { min-width: 0; }
+.aaos-learning-library-tabs [hidden] { display: none !important; }
+.stitch-learning-course-options > summary { width: fit-content; max-width: 100%; cursor: pointer; }

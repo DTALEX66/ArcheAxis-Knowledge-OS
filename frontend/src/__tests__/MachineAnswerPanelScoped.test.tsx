@@ -4,6 +4,9 @@ import { createHash, webcrypto } from "node:crypto";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
+import * as modelBinding from "../runtime/modelBinding";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
+import type { CoreWorkingStateSession, PendingMachine } from "../presentation/coreWorkingState";
 import { ApiError } from "../api/client";
 import type { ContextConsumptionDto } from "../api/generated/core-contract";
 import { machineAdmissionRequestSha } from "../api/machineAdmission";
@@ -129,7 +132,7 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
   }
   expect(bridge.call.mock.calls.map(([op]) => op)).toEqual(["machine_answer", "machine_task_get"]);
  });
- it.each(["same", "different", "missing", "malformed"])("plain retest context digest readback: %s", async mode => {
+ it.each(["same", "different", "missing", "malformed", "changedGrant"])("plain retest context digest readback: %s", async mode => {
   const original = {schema:"archeaxis.machine-answer/v1", answer_id:"old", knowledge_id:"k1",
    question:"旧问题", answer:{answer:"旧回答", model:"fixture-model"}, authority:"candidate"};
   const evaluation = {...original, correction:{answer_id:"old", failed_task_id:"evaluation_old",
@@ -157,10 +160,24 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
    return result;
   });
   const onTask = vi.fn();
-  render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={grant} onTask={onTask}/>);
+  const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={grant} onTask={onTask}/>);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
   await user.click(await savedTaskButton("evaluation_old"));
+  if(mode==="changedGrant"){
+   let release!:()=>void;
+   const binding=vi.spyOn(modelBinding,"resolveProductModel").mockImplementationOnce(()=>new Promise(resolve=>{release=()=>resolve(null);}));
+   try {
+    await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));
+    expect(binding).toHaveBeenCalledWith("retest","fast");
+    ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={changed} onTask={onTask}/>);
+    release();
+    await waitFor(()=>expect(screen.getByLabelText("实际问题")).toBeEnabled());
+    expect(bridge.call.mock.calls.some(([op])=>op==="machine_retest")).toBe(false);
+    expect(screen.getByRole("status")).toHaveTextContent("未发送复测");
+   } finally {binding.mockRestore();}
+   return;
+  }
   await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));
   if (mode === "same") {
    expect(await screen.findByLabelText("独立复测机器回答")).toHaveTextContent("复测回答");
@@ -180,6 +197,30 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
   bridge.call.mockImplementation(async(op:string,p:J={})=>op==="machine_answer"?{...answer(p.body as J),answer_id:"wrong"}:Promise.reject(new Error("must not read false identity")));
   render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);await enterQuestion();await screen.findByText(/回答结果待核对，请读取历史/);
   expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();expect(bridge.call).toHaveBeenCalledTimes(1);
+ });
+ it.each(["configuration","journal"])("stops an answer when access changes during %s",async phase=>{
+  let release!:()=>void;
+  const pause=new Promise<void>(resolve=>{release=resolve;});
+  const pending:Record<string,PendingMachine>={};
+  const view={state:{pending_machine:pending},status:"ready",server:{restore_epoch:"initial"}};
+  const stageMachine=vi.fn(async(entry:PendingMachine)=>{pending[entry.journal_id]=entry;await pause;});
+  const session={subscribe:()=>()=>{},getSnapshot:()=>view,stageMachine,clearMachine:vi.fn()} as unknown as CoreWorkingStateSession;
+  const binding=vi.spyOn(modelBinding,"resolveProductModel").mockImplementationOnce(async()=>{if(phase==="configuration")await pause;return null;});
+  const panel=(hold:boolean)=><CoreWorkingStateProvider session={session}>
+   <MachineAnswerPanel knowledgeId="k1" scoped answerHold={hold} contextGrant={hold?undefined:grant}/>
+  </CoreWorkingStateProvider>;
+  try {
+   const ui=render(panel(false));await enterQuestion();
+   expect(binding).toHaveBeenCalledWith("answer","fast");
+   if(phase==="journal")expect(stageMachine).toHaveBeenCalledTimes(1);
+   ui.rerender(panel(true));ui.rerender(panel(false));release();
+   await waitFor(()=>expect(screen.getByLabelText("实际问题")).toBeEnabled());
+   expect(bridge.call.mock.calls.some(([op])=>op==="machine_answer")).toBe(false);
+   expect(screen.getByLabelText("实际问题")).toHaveValue("固定问题");
+   expect(screen.getByRole("status")).toHaveTextContent("未发送问题");
+   expect(Object.keys(pending)).toHaveLength(phase==="journal"?1:0);
+   expect(session.clearMachine).not.toHaveBeenCalled();
+  } finally {binding.mockRestore();release();}
  });
  it("does not call inference after current answer permission disappears",async()=>{
   const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"问题");
@@ -218,9 +259,11 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
   expect(JSON.parse(screen.getByLabelText("知识到机器回答").dataset.retestFailure!)).toEqual({phase:"invoke",status:mode==="lostACK"?502:403,code:mode==="lostACK"?"unavailable":"unauthorized"});
   ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={changed} onTask={onTask}/>);await user.click(screen.getByRole("button",{name:"重试上次复测"}));
   expect(screen.getByRole("button",{name:"重试上次复测"})).toBeDisabled();expect(requests).toHaveLength(1);
+  if(mode==="lostACK")await user.type(screen.getByLabelText("实际问题")," · 新草稿");
   await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
   await user.click(await savedTaskButton("retest1"));
   await waitFor(()=>expect(onTask).toHaveBeenLastCalledWith("retest1"));
+  if(mode==="lostACK")expect(screen.getByLabelText("实际问题")).toHaveValue("旧问题 · 新草稿");
  });
 });
 

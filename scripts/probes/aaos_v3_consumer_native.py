@@ -684,7 +684,7 @@ def scene_panel(j, doc):
     j.ui.page("07", confirm_navigation=True)
     j.click("课堂与外部课程", j.scope("学习内容导航"))
     scope = j.scope("已生成课件")
-    j.click("浏览生成场景文档", scope)
+    j.click("浏览课件", scope)
     j.list_button("打开场景 " + doc["title"], "读取更多场景文档", scope, by_aria_label=True)
     title = doc["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]["worker_document"]["scene"]["title"]
     j.text("固定版本课件", title)
@@ -991,7 +991,7 @@ def canvas(j):
     element = j.ui.find(selector)
     j.ui.command(element, "value", {"text": str(path), "value": list(str(path))})
     j.report.setdefault("ui_file_inputs", []).append({"path": str(path), "sha256": digest(path.read_bytes())})
-    j.click("打开刚导入的原件", j.scope("导入一份原件"))
+    j.click("查看文件与解析结果", j.scope("导入一份原件"))
     j.click("阅读此原件与整理知识候选")
     j.text("只读画布", "原画布中文🙂")
     j.click("创建可编辑草稿")

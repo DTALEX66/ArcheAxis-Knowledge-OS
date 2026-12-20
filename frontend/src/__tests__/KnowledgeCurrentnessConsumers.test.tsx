@@ -47,6 +47,15 @@ beforeEach(() => {
     if (op === "ai_assets_list") return { items: [assetDocument], next_cursor: null };
     if (op === "document_get") return structuredClone(payload.document_id === research.document_id ? research : assetDocument);
     if (op === "course_get") return structuredClone(course);
+    if (op === "reading_place_read") return { workspace_id: "current-workspace", restore_epoch: "current-epoch" };
+    if (op === "course_lesson_snapshot_read") {
+      const identity = { workspace_id: "current-workspace", restore_epoch: "current-epoch", knowledge_id: fixed.knowledge_id,
+        source_id: "source-old", source_revision: "b".repeat(64), artifact_id: "lesson-old" };
+      expect(payload).toEqual({ course_id: course.manifest.manifest_id, body: identity });
+      return { ...identity, schema: "archeaxis.course-lesson-snapshot/v1", course_id: course.manifest.manifest_id,
+        stale: true, renderer: "native-lesson", renderer_version: "1.0.0", derived_only: true, human_review_required: true,
+        worker_invoked: false, status: "summary_only", snapshot_sha256: null, lesson: null };
+    }
     throw new Error(`Unexpected operation ${op}`);
   });
 });
@@ -78,19 +87,23 @@ it.each<Consumer>(["资料固定引用", "研究引用", "课程绑定", "AI资�
   await within(notice).findByText(/^当前知识版本/);
   phase = "superseded";
   fireEvent.click(within(notice).getByRole("button", { name: "重新核对当前性" }));
-  await within(notice).findByText("历史知识版本，已有后续修订。");
-  expect(notice).toHaveAttribute("data-knowledge-id", fixed.knowledge_id);
-  expect(within(notice).getByText(/原引用和旧评价保持原绑定/)).toBeInTheDocument();
+  const refreshed = await screen.findByLabelText("知识引用当前性");
+  await within(refreshed).findByText("历史知识版本，已有后续修订。");
+  expect(refreshed).toHaveAttribute("data-knowledge-id", fixed.knowledge_id);
+  expect(within(refreshed).getByText(/原引用和旧评价保持原绑定/)).toBeInTheDocument();
   view.unmount();
   phase = "not_current";
   const reopened = await mount(consumer);
   await screen.findByText(/^知识引用已失效/);
   expect(screen.getByLabelText("知识引用当前性")).toHaveAttribute("data-knowledge-id", fixed.knowledge_id);
   expect({ research, assetDocument, course }).toEqual(originals);
-  const reads = new Set(["knowledge_qualification", "knowledge_get", "documents_list", "ai_assets_list", "document_get", "course_get"]);
+  const reads = new Set(["knowledge_qualification", "knowledge_get", "documents_list", "ai_assets_list", "document_get", "course_get", "reading_place_read", "course_lesson_snapshot_read"]);
   expect(bridge.call.mock.calls.every(([op]) => reads.has(op))).toBe(true);
   expect(bridge.call.mock.calls.filter(([op]) => op === "knowledge_qualification").every(([, payload]) => payload.id === fixed.knowledge_id)).toBe(true);
   if (consumer === "课程绑定") {
+    expect(bridge.call.mock.calls.filter(([op]) => op === "course_lesson_snapshot_read")).toHaveLength(3);
+    expect(screen.getByText(/^仅摘要/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("已保存课时正文")).not.toBeInTheDocument();
     expect(screen.getByText(oldBody)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "由课程课时建立学习问题" })).not.toBeInTheDocument();
   }

@@ -72,7 +72,7 @@ async function assertFrozenRequest(kind:"generate"|"accept"|"feedback",body:Json
     throw new JourneyRecoveryError("conflict","持久化结果未绑定本次冻结请求；保留原请求，不接纳其他内容。");
   }
 }
-function validSnapshot(value: unknown): value is Snapshot {
+export function validSnapshot(value: unknown): value is Snapshot {
   if (!value || typeof value !== "object") return false;
   const row = value as Snapshot;
   return /^[A-Za-z0-9_-]{1,128}$/.test(row.document_id) && Number.isSafeInteger(row.version) && row.version > 0 && /^[a-f0-9]{64}$/.test(row.content_sha256);

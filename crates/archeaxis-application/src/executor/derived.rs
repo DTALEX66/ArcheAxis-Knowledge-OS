@@ -5,6 +5,21 @@ use sha2::{Digest, Sha256};
 
 mod local_model_cancel;
 
+/// Only the named local course stages have a larger, still finite inference
+/// budget. Callers cannot extend a deadline by providing a timeout field.
+pub fn course_worker_limit(capability: &str, request: &Value) -> Duration {
+    if capability == "course.openmaic.outline-model"
+        && matches!(
+            request["task"].as_str(),
+            Some("openmaic_slide" | "openmaic_slide_actions")
+        )
+    {
+        Duration::from_secs(310)
+    } else {
+        Duration::from_secs(120)
+    }
+}
+
 const MAX_INPUT: usize = 256_000;
 const MAX_OUTPUT: usize = 1_000_000;
 const MAX_PPTX_OUTPUT: usize = 2 * 1024 * 1024;
@@ -681,7 +696,7 @@ impl Executor {
     async fn derived_json_checked_script_cancel(
         &self,
         capability: &str,
-        request: Value,
+        mut request: Value,
         timeout: Duration,
         expected_generation: Option<u64>,
         script_kind: OpenMaicScript,
@@ -689,7 +704,7 @@ impl Executor {
         pptx: Option<Vec<u8>>,
     ) -> Result<Value, String> {
         local_model_cancel::check(&cancel)?;
-        let deadline = Instant::now() + timeout.min(Duration::from_secs(120));
+        let deadline = Instant::now() + timeout.min(course_worker_limit(capability, &request));
         if !supported(capability) {
             return Err("unsupported derived capability".into());
         }
@@ -731,6 +746,15 @@ impl Executor {
         if disabled.iter().any(|name| name == capability) {
             return Err("derived capability is disabled".into());
         }
+        // Only Core may resolve the local destination. The child receives the
+        // selected protocol, endpoint and model in its isolated environment.
+        let selected = if capability == "course.openmaic.outline-model" && cancel.is_none() {
+            request.as_object_mut().and_then(|obj| obj.remove("local_profile"))
+                .map(serde_json::from_value::<archeaxis_domain::model_configuration::CourseProfile>)
+                .transpose().map_err(|_| "course model selection changed before spawn")?
+        } else {
+            None
+        };
         let mut bytes = serde_json::to_vec(&request).map_err(|_| "invalid JSON request")?;
         bytes.push(b'\n');
         if bytes.len() > MAX_INPUT {
@@ -800,6 +824,27 @@ impl Executor {
             if !enabled {
                 return Err("derived capability was disabled before spawn".into());
             }
+            let profile = if let Some(pin) = selected {
+                let model = request["model"].as_str().unwrap_or_default().to_owned();
+                let profile = runtime.block_on(async {
+                    tokio::time::timeout(
+                        deadline.saturating_duration_since(Instant::now()),
+                        store.submit_wait(move |conn| pin.resolve(conn, &model)),
+                    ).await
+                }).map_err(|_| "derived worker timed out before spawn")?
+                    .map_err(|_| "capability settings unavailable")?
+                    .map_err(|_| "course model selection changed before spawn")?;
+                request["max_tokens"] = json!(profile.max_tokens);
+                request["timeout_s"] = json!(profile.timeout_s.min(request["timeout_s"].as_u64().unwrap_or(110)));
+                bytes = serde_json::to_vec(&request).map_err(|_| "invalid JSON request")?;
+                bytes.push(b'\n');
+                if bytes.len() > MAX_INPUT {
+                    return Err("derived input exceeds bound".into());
+                }
+                Some(profile)
+            } else {
+                None
+            };
             local_model_cancel::check(&cancel)?;
             let timeout = deadline.saturating_duration_since(Instant::now());
             if timeout.is_zero() {
@@ -873,7 +918,7 @@ impl Executor {
                         &staging, &program, &worker, site, bytes, deadline, cancel,
                     )?
                 } else {
-                    run_local_model(&staging, &program, &worker, site, Some(bytes), timeout)?
+                    run_local_model(&staging, &program, &worker, site, Some(bytes), timeout, profile.as_ref())?
                 }
             } else {
                 run(&staging, &program, &worker, site, Some(bytes), timeout)?
@@ -1444,6 +1489,7 @@ fn run_local_model(
     site: bool,
     input: Option<Vec<u8>>,
     timeout: Duration,
+    profile: Option<&archeaxis_domain::model_configuration::Profile>,
 ) -> Result<Value, String> {
     run_mode(
         staging,
@@ -1454,8 +1500,8 @@ fn run_local_model(
         DerivedMode::Python {
             site,
             inventory: false,
-            profile: None,
-            machine_env: true,
+            profile,
+            machine_env: profile.is_none(),
         },
     )
 }

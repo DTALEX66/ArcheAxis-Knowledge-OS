@@ -97,3 +97,21 @@ describe("SIMULATED finite human machine evaluation UI",()=>{
   render(<MachineEvaluationPanel/>);const user=await setupEvaluation();await user.click(screen.getByRole("button",{name:"登记人工评测"}));await screen.findByText(/保存待核对/);expect(screen.queryByText(/已登记并核对固定版本/)).not.toBeInTheDocument();expect(screen.getByLabelText("人工依据 1")).toHaveValue("此项需要继续核实");
  });
 });
+
+it("disambiguates two unmeasured answers by excerpt and reads exactly the chosen ID without inference",async()=>{
+ const rows=["回答甲","回答乙"].map((answer,i)=>({task_id:"task"+(i+1),scope:"runtime.answer",model_version:"local-model",outcome:"unmeasured",
+   conditions:JSON.stringify({question:"同一个问题",answer:{answer}}),recorded_at:"2026-12-18 12:45:00"}));
+ bridge.call.mockReset();
+ bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{
+   if(op==="machine_tasks_list")return {items:rows,next_cursor:null};
+   if(op==="machine_answer_snapshot"&&p.task_id==="task2")return {...snapshot,task_id:"task2",receipt:rows[1],question:"同一个问题",original_answer:"回答乙"};
+   throw new Error("unexpected call");
+ });
+ render(<MachineEvaluationPanel/>);
+ const user=userEvent.setup();
+ await user.click(screen.getByRole("button",{name:"按问题查找历史回答"}));
+ await user.click(await screen.findByRole("button",{name:/同一个问题.*回答乙/}));
+ expect(await screen.findByText("回答乙",{selector:"pre"})).toBeVisible();
+ expect(bridge.call.mock.calls.map(c=>c[0])).toEqual(["machine_tasks_list","machine_answer_snapshot"]);
+ expect(bridge.call.mock.calls[1][1]).toEqual({task_id:"task2"});
+});

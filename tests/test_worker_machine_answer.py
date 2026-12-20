@@ -935,8 +935,8 @@ def test_staged_sdk_deadline_surfaces_as_model_timeout(monkeypatch, tmp_path):
         machine.answer("synthetic", "fixed question", model="local-test", response_format=_output_format())
 
 
-@pytest.mark.parametrize("profile", [True, "auto"])
-def test_packaged_fast_local_selects_kit_node_for_only_the_registered_structured_model(tmp_path, monkeypatch, profile):
+def test_packaged_sdk_uses_the_explicit_user_model(tmp_path, monkeypatch):
+    profile = True
     from types import SimpleNamespace
 
     directory = tmp_path / "workers/machine"
@@ -949,35 +949,34 @@ def test_packaged_fast_local_selects_kit_node_for_only_the_registered_structured
     monkeypatch.setattr(machine, "__file__", str(directory / "worker_machine_answer.py"))
     monkeypatch.setattr(machine, "PACKAGED_FAST_LOCAL", profile, raising=False)
     monkeypatch.setattr(machine, "local_urlopen", lambda *a, **k: pytest.fail("selected structured call downgraded to HTTP"))
-    endpoint = {"base": machine.OPENAI_BASE, "protocol": "openai", "model": "aaos-fast-4b"}
+    endpoint = {"base": machine.OPENAI_BASE, "protocol": "openai", "model": "user-selected"}
     monkeypatch.setattr(machine, "_endpoint", lambda: endpoint)
     transport = {"protocol": "lmstudio-sdk", "endpoint": "ws://127.0.0.1:1234", "reasoning_tokens": 1536}
 
     def run(argv, **options):
         assert argv == [str(node), str(directory / "lmstudio_structured.mjs"), "--packaged-fast-local"]
         request = json.loads(options["input"])
-        assert request["model"] == "aaos-fast-4b"
+        assert request["model"] == "user-selected"
         assert request["max_tokens"] == 2048 and "runtime" not in request
-        return SimpleNamespace(stdout=json.dumps({"model": "aaos-fast-4b", "answer": '{"writer":"author","frozen":false}',
+        return SimpleNamespace(stdout=json.dumps({"model": "user-selected", "answer": '{"writer":"author","frozen":false}',
                                   "reasoning_seen": True, "finish": "stop", "usage": {}, "transport": transport}).encode())
 
     monkeypatch.setattr(machine.subprocess, "run", run)
     fmt = _output_format()
-    result = machine.answer("synthetic", "fixed question", model="aaos-fast-4b", response_format=fmt)
+    result = machine.answer("synthetic", "fixed question", model="user-selected", response_format=fmt)
     assert result["format_validation"] == "VALID" and result["structured_transport"] == transport
-    assert machine._structured_sdk(endpoint, "another-model", "unused", 20, 2048, fmt) is None
     if profile is True:
-        with pytest.raises(ValueError, match="local LM Studio endpoint"):
-            machine._structured_sdk({**endpoint, "base": "http://127.0.0.1:1/v1"}, "aaos-fast-4b", "unused", 20, 2048, fmt)
+        with pytest.raises(ValueError, match="loopback endpoint"):
+            machine._structured_sdk({**endpoint, "base": "http://127.0.0.1:1/v1"}, "user-selected", "unused", 20, 2048, fmt)
     node.unlink()
     with pytest.raises(machine.ModelCallFailure):
-        machine.answer("synthetic", "fixed question", model="aaos-fast-4b", response_format=fmt)
+        machine.answer("synthetic", "fixed question", model="user-selected", response_format=fmt)
 
 
 @pytest.mark.parametrize(("base", "model", "structured"), [
-    ("http://127.0.0.1:4321/v1", "aaos-fast-4b", True),
+    ("http://127.0.0.1:4321/v1", "user-selected", True),
     (machine.OPENAI_BASE, "another-model", True),
-    (machine.OPENAI_BASE, "aaos-fast-4b", False),
+    (machine.OPENAI_BASE, "user-selected", False),
 ])
 def test_packaged_sdk_keeps_generic_local_http_requests(monkeypatch, base, model, structured):
     import io
@@ -1018,3 +1017,13 @@ def test_output_format_cli_reads_exact_staged_format_and_preserves_receipt(monke
     assert machine.main() == 0
     receipt = json.loads(capsys.readouterr().out)
     assert receipt["response_format"] == observed[0] and receipt["format_validation"] == "VALID"
+
+def test_missing_selection_never_invokes_model(monkeypatch):
+    lane = {"base": machine.OPENAI_BASE, "protocol": "openai", "model": None}
+    monkeypatch.setattr(machine, "_endpoint", lambda: lane)
+    monkeypatch.setattr(machine, "_installed_models", lambda endpoint: ["single-listed"])
+    monkeypatch.setattr(machine, "_call", lambda *args: pytest.fail("unselected inference"))
+    assert machine.probe()["availability"] == "MODEL_NOT_SELECTED"
+    with pytest.raises(machine.ModelCallFailure) as exc:
+        machine.answer("context", "question")
+    assert str(exc.value.__cause__) == "MODEL_SELECTION_REQUIRED"

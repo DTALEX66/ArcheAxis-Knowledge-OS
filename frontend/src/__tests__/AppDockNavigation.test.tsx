@@ -131,7 +131,7 @@ it.each(["rail","hash"])("retains the exact selection, focus, scroll and draft w
   window.history.replaceState(null,"","#page=05");
   window.dispatchEvent(new HashChangeEvent("hashchange"));
  });
- else fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"研究与比较"}));
+ else fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"研究库"}));
  expect(confirm).not.toHaveBeenCalled();
  const dialog=expectUnsavedDraftDialog();
  expect(within(dialog).getByRole("button",{name:"留在本页"})).toHaveFocus();
@@ -258,9 +258,9 @@ it("retains one Orbit header and usable Dock controls across the five workspaces
   const layout = header.getByTitle("布局与面板");
   const list = within(views.closest("details")!);
   const routes = [
-    ["01", "工作台", "今日工作台"], ["02", "资料与知识", "知识库"],
-    ["05", "研究与比较", "研究空间"], ["06", "学习与表达", "学习路径"],
-    ["07", "课程与视觉教学", "课程与视觉教学"], ["13", "AI 复用", "项目记忆与上下文"],
+    ["01", "工作台", "今日工作台"], ["02", "资料库", "知识库"],
+    ["05", "研究库", "研究空间"], ["06", "学习库", "学习路径"],
+    ["07", "课程与视觉教学", "课程与视觉教学"], ["13", "AI 库", "项目记忆与上下文"],
     ["17", "全部能力与未来蓝图", "全部能力与未来蓝图"],
   ];
   for (const [id, label, title] of routes) {
@@ -296,7 +296,7 @@ it("retains one Orbit header and usable Dock controls across the five workspaces
   fireEvent.change(palette.getByRole("searchbox", { name: "搜索空间或命令" }), { target: { value: "项目记忆与上下文" } });
   fireEvent.click(within(palette.getByRole("group", { name: "页面" })).getByRole("option", { name: /项目记忆与上下文/ }));
   await waitFor(() => expect(screen.getByLabelText("draft-13")).toBeVisible());
-  expect(location).toHaveTextContent("AI 复用");
+  expect(location).toHaveTextContent("AI 库");
   fireEvent.click(views);
   fireEvent.click(list.getByRole("button", { name: "全部能力与未来蓝图" }));
   await waitFor(() => expect(screen.getByLabelText("draft-17")).toBeVisible());
@@ -325,7 +325,7 @@ it("uses the Fusion rail even when a retired sidebar preference is saved", async
 it("the Fusion rail uses the existing draft refusal guard without replacing the active view", async()=>{
  await start();await page("17");const draft=screen.getByLabelText("draft-17");fireEvent.change(draft,{target:{value:"retained through rail navigation"}});dirty(true);
  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
- fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料与知识"}));
+ fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料库"}));
  await screen.findByRole("alertdialog");stayWithUnsavedDraft();expect(confirm).not.toHaveBeenCalled();expect(window.location.hash).toBe("#page=17");expect(draft).toBeVisible();expect(draft).toHaveValue("retained through rail navigation");dirty(false);
 });
 

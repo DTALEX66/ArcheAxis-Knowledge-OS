@@ -66,8 +66,13 @@ describe("OSUI v3 production contract", () => {
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     options.at(-1)?.focus();
     await user.tab();
-    expect(screen.getByRole("checkbox", { name: "使用本机分类重排" })).toHaveFocus();
+    expect(search).toHaveFocus();
     await user.tab();
+    expect(screen.getByRole("button", { name: "关闭全局命令" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("checkbox", { name: "使用本机分类重排" })).toHaveFocus();
+    await user.tab({shift:true});
+    await user.tab({shift:true});
     expect(search).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(trigger).toHaveFocus();
@@ -83,7 +88,7 @@ describe("OSUI v3 production contract", () => {
       return screen.getByRole("navigation", { name: "主空间导航" });
     };
 
-    await user.click(within(await rail()).getByRole("button", { name: "知识" }));
+    await user.click(within(await rail()).getByRole("button", { name: "资料库" }));
     await user.click(within(await rail()).getByRole("button", { name: /阅读与编辑/ }));
     expect((await screen.findAllByRole("heading", { name: "阅读与编辑" })).length).toBeGreaterThan(0);
     await user.click(within(await rail()).getByRole("button", { name: "工作台" }));
@@ -114,7 +119,7 @@ describe("OSUI v3 production contract", () => {
     render(<App />);
 
     const rail = screen.getByRole("navigation", { name: "工作区入口" });
-    for (const name of ["工作台", "资料与知识", "研究与比较", "学习与表达", "AI 复用"]) {
+    for (const name of ["工作台", "资料库", "学习库", "研究库", "AI 库"]) {
       expect(within(rail).getByRole("button", { name })).toBeVisible();
     }
     const workbench = within(rail).getByRole("button", { name: "工作台" });
@@ -131,8 +136,8 @@ describe("OSUI v3 production contract", () => {
     render(<App />);
     const rail = within(screen.getByRole("navigation", { name: "工作区入口" }));
     const workbench = rail.getByRole("button", { name: "工作台" });
-    const sources = rail.getByRole("button", { name: "资料与知识" });
-    const agent = rail.getByRole("button", { name: "AI 复用" });
+    const sources = rail.getByRole("button", { name: "资料库" });
+    const settings = rail.getByRole("button", { name: "设置" });
     await user.click(workbench);
 
     await user.keyboard("{ArrowDown}");
@@ -142,13 +147,13 @@ describe("OSUI v3 production contract", () => {
     expect(sources).toHaveFocus();
     expect(sources).toHaveAttribute("aria-current", "page");
     await user.keyboard("{End}");
-    expect(agent).toHaveFocus();
-    expect(agent).toHaveAttribute("aria-current", "page");
+    expect(settings).toHaveFocus();
+    expect(settings).toHaveAttribute("aria-current", "page");
     await user.keyboard("{ArrowRight}");
     expect(workbench).toHaveFocus();
     expect(workbench).toHaveAttribute("aria-current", "page");
     await user.keyboard("{ArrowLeft}");
-    expect(agent).toHaveFocus();
+    expect(settings).toHaveFocus();
     await user.keyboard("{Home}");
     expect(workbench).toHaveFocus();
     expect(workbench).toHaveAttribute("aria-current", "page");

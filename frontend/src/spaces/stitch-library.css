@@ -229,6 +229,15 @@ html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views butto
 .reader-original-title .library-list-controls { margin-left:auto; }
 .stitch-reader-source-tools > pre { margin:16px 0; padding:12px 0; border-block:1px solid var(--ax-border); }
 .stitch-reader-source-tools > button { margin-right:6px; }
+.stitch-reader-return-course { align-self:flex-start; min-height:34px; max-width:100%; }
+.stitch-reader-source-tools[data-course-source] .reader-original-title { margin-bottom:0; }
+.stitch-reader-source-tools[data-course-source] > pre {
+  margin:8px 0 12px;
+  padding:12px;
+  border:1px solid var(--ax-border);
+  border-radius:6px;
+  background:var(--ax-bg-inset);
+}
 .stitch-reader-source-tools [aria-label="已定位字幕段"] {
   margin-top:8px; padding:10px 14px; border-left:3px solid var(--ax-accent); background:var(--ax-accent-soft);
 }

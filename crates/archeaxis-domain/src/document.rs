@@ -166,7 +166,7 @@ pub fn read(conn: &Connection, id: &str, requested: Option<i64>) -> Result<Value
 /// Read a snapshot for version-bound provider access and verify its persisted
 /// editor bytes and derived projections. Ordinary document reads keep their
 /// existing behavior; an inconsistent snapshot is unavailable to a provider.
-pub(crate) fn read_verified(
+pub fn read_verified(
     conn: &Connection,
     id: &str,
     requested: Option<i64>,

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { SingleOriginalImport } from "./SingleOriginalImport";
+import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import type { DocumentDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
@@ -124,8 +125,10 @@ function QuestionReference({session,attempt,unavailable,fromBank}:{
 }
 
 /** Existing reading workspace's bounded teaching slice. It neither changes the shell nor infers mastery. */
-export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, historicalMaterial = false }: { document: DocumentDto; historicalMaterial?: boolean; reviewGoal?: string; onDirtyChange?: (dirty:boolean)=>void }) {
+export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, materialStatus = "current" }: { document: DocumentDto; materialStatus?: "current" | "historical" | "unavailable"; reviewGoal?: string; onDirtyChange?: (dirty:boolean)=>void }) {
   const newRoundConfirm = useAaosConfirm();
+  const goalHintId = useId();
+  const restrictedMaterial = materialStatus !== "current";
   const working = useOptionalCoreWorkingState();
   const identity = working?.server;
   const [session,setSession] = useState<DeepTutorJourneySession|null>(null);
@@ -194,8 +197,8 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
       }
       if(current!==epoch.current)return;
       setReady(true);
-      const loaded = historicalMaterial ? "已读取此材料的学习记录。" : "已读取学习记录，可继续上次练习。";
-      const empty = historicalMaterial ? "本版暂无记录，可保存学习目标。" : "本版暂无记录，请填写学习目标。";
+      const loaded = restrictedMaterial ? "已读取此材料的学习记录。" : "已读取学习记录，可继续上次练习。";
+      const empty = restrictedMaterial ? "本版暂无记录，可保存学习目标。" : "本版暂无记录，请填写学习目标。";
       setMessage(next.value.pending ? "找到原请求；请查询结果，不会自动重发。" : next.document ? loaded : empty);
       redraw(x=>x+1);
     }).catch(error=>{if(current===epoch.current){setFailure(error);setMessage(error instanceof Error?error.message:"学习记录暂无法读取。 ");}})
@@ -203,7 +206,7 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
     return()=>{epoch.current++;next.deactivate();};
   },[document.document_id,document.version,document.content_sha256,identity?.workspace_id,identity?.restore_epoch,identity?.recovery_requires_confirmation]);
   function edit(field:"purpose"|"correct_answer"|"explanation"|"answer"|"reflection",value:string){
-    if(!session||busy||session.unresolved||!lease.canWrite)return;
+    if(!session||busy||session.unresolved||!lease.canWrite||(field==="purpose"&&session.value.candidate))return;
     session.value={...session.value,[field]:value};setDirty(true);redraw(x=>x+1);
     if(field==="correct_answer"||field==="explanation")setReviewed(false);
     if(session.document)working?.session.rememberDraft(session.document.document_id,journeyEditor(session.value),session.document.version);
@@ -244,7 +247,7 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
       if(current!==epoch.current)return;
       const supported=sources.filter(source=>practiceFormat(source.original_name));
       setPracticeSources(supported);
-      if(!supported.length)setSourceMessage("请先在资料页导入 JSON、CSV 或 TSV 题库。");
+      if(!supported.length)setSourceMessage("请在这里导入 JSON、CSV 或 TSV 题库，保存后会刷新列表。");
     } catch(error) {
       if(current===epoch.current)setSourceMessage(failureMessage(error));
     } finally {
@@ -305,6 +308,22 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
   const guidance=observations&&typeof observations==="object"&&!Array.isArray(observations)?Object.values(observations).map(row=>row&&typeof row==="object"?(row as Record<string,unknown>).text:null).filter((text):text is string=>typeof text==="string"):[];
   const focus=session?.guidance?.teaching_focus;
   const strategies=[session?.guidance?.teaching_guidance,focus&&typeof focus==="object"&&!Array.isArray(focus)?(focus as Record<string,unknown>).instruction:undefined].filter((text):text is string=>typeof text==="string");
+  const nextRound = !restrictedMaterial && session?.document ? <>
+    {dirty && <p>请先保存学习草稿，再开始新一轮。</p>}
+    <button type="button" disabled={blocked||dirty||!session.canStartNewRound} onClick={async()=>{
+      const current=epoch.current, prior=session.value;
+      if(dirty || blocked || !session.canStartNewRound)return;
+      const ok=await newRoundConfirm.request({
+        title:"开始新一轮材料练习",
+        description:"已保存的题目和作答会保留。新一轮可以修改学习目标。",
+        confirmLabel:"开始新一轮",
+        cancelLabel:"取消",
+      });
+      if(!ok || current!==epoch.current || prior!==session.value || dirtyRef.current || !session.canStartNewRound)return;
+      setCancelMessage("");
+      void run(()=>session.newRound());
+    }}>保留历史并开始新一轮</button>
+  </> : null;
   return <section aria-label="围绕材料学习与练习" className="imported-course-panel reader-practice">
     <p className="practice-source">{document.title} · 第 {document.version} 版</p>
     {result?<section ref={scoreRef} role="status" aria-label="本次作答结果" className="practice-result">
@@ -313,8 +332,8 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
     </section>:null}
     {!identity?<p role="status">正在核对本地工作区身份；普通阅读仍可继续。</p>:null}
     {!lease.canWrite?<p role="status">此学习记录已有编辑视图；当前只读，草稿保留。</p>:null}
-    {historicalMaterial && <p>这是历史材料。学习目标仍保存在本版，开始新练习请打开新版材料。</p>}
-    {withReview && ready && !(historicalMaterial && (value?.candidate || value?.question)) && <div>
+    {materialStatus === "unavailable" ? <p>材料当前版本暂未核对，可查看本版记录。核对后再开始新练习。</p> : materialStatus === "historical" && <p>这是历史材料。学习目标仍保存在本版，开始新练习请打开新版材料。</p>}
+    {withReview && ready && !(restrictedMaterial && (value?.candidate || value?.question)) && <div>
       <p>{reviewGoal}</p>
       {value?.candidate || value?.question ? <p>本轮已有题目，开始新一轮后可加入这个目标。</p>
         : withReview.length > 4000 ? <p>合并后超过 4000 字，请在学习目标中手动摘录。</p>
@@ -323,11 +342,14 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
           purposeRef.current?.focus();
         }}>加入本次学习目标</button>}
     </div>}
-    <label className="practice-goal">本次学习目标<textarea ref={purposeRef} maxLength={4000} disabled={blocked||!!value?.candidate} value={value?.purpose??""} onChange={e=>edit("purpose",e.target.value)}/></label>
-    {!historicalMaterial&&!value?.material_grant?<fieldset disabled={blocked}><legend>材料授权</legend><label><input type="checkbox" checked={materialConsent} onChange={e=>setMaterialConsent(e.target.checked)}/>允许使用此材料固定版本进行本地出题与练习</label><button type="button" disabled={!materialConsent} onClick={()=>act("material_grant")}>保存材料授权</button></fieldset>:!question?<p>已保存本版材料的练习授权，每次使用时会重新核对。</p>:null}
-    {!historicalMaterial&&!value?.candidate&&!value?.question?<button type="button" disabled={blocked||!value?.material_grant||!value.purpose.trim()||!!value.unknown_requests.length} onClick={()=>act("generate")}>{newTaskAfterFailure?"开始新任务并重新生成题目":"生成一道题目候选"}</button>:null}
-    {!historicalMaterial&&canChooseQuestion?<details><summary>从本地题库选择练习</summary>
+    <label className="practice-goal">本次学习目标<textarea ref={purposeRef} maxLength={4000} disabled={blocked} readOnly={!!value?.candidate}
+      aria-describedby={value?.candidate?goalHintId:undefined} value={value?.purpose??""} onChange={e=>edit("purpose",e.target.value)}/></label>
+    {value?.candidate && <><p id={goalHintId}>本轮题目已按此目标生成。{nextRound?"开始新一轮后可修改目标。":"本轮目标只读。"}</p>{nextRound}</>}
+    {!restrictedMaterial&&!value?.material_grant?<fieldset disabled={blocked}><legend>材料授权</legend><label><input type="checkbox" checked={materialConsent} onChange={e=>setMaterialConsent(e.target.checked)}/>允许使用此材料固定版本进行本地出题与练习</label><button type="button" disabled={!materialConsent} onClick={()=>act("material_grant")}>保存材料授权</button></fieldset>:value?.material_grant&&!question?<p>已保存本版材料的练习授权，每次使用时会重新核对。</p>:null}
+    {!restrictedMaterial&&!value?.candidate&&!value?.question?<button type="button" disabled={blocked||!value?.material_grant||!value.purpose.trim()||!!value.unknown_requests.length} onClick={()=>act("generate")}>{newTaskAfterFailure?"开始新任务并重新生成题目":"生成一道题目候选"}</button>:null}
+    {!restrictedMaterial&&canChooseQuestion?<details><summary>从本地题库选择练习</summary>
       <p>可选择已导入的 DeepTutor 题库（JSON、CSV 或 TSV）。</p>
+      <details><summary>导入新题库</summary><SingleOriginalImport practiceBank onImported={()=>void readPracticeSources()}/></details>
       <fieldset disabled={blocked||sourceReading}>
         <button type="button" onClick={()=>void readPracticeSources()}>浏览已导入的题库</button>
         <label>题库原件<select value={practiceSourceId} onChange={e=>{setPracticeSourceId(e.target.value);setPracticeRow("1");}}>
@@ -342,14 +364,14 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
     </details>:null}
     {value?.pending?.kind==="generate"?<button type="button" disabled={initialReading||cancelling||!session?.canCancelGeneration||!lease.canWrite} onClick={()=>void cancelGeneration()}>{cancelling?"正在请求取消…":"取消本次生成"}</button>:null}
     {cancelMessage?<p role="status">{cancelMessage}</p>:null}
-    {!historicalMaterial&&newTaskAfterFailure&&!session?.unresolved?<p>原失败记录已保留，重新生成会新建任务并再次调用本地模型。</p>:null}
+    {!restrictedMaterial&&newTaskAfterFailure&&!session?.unresolved?<p>原失败记录已保留，重新生成会新建任务并再次调用本地模型。</p>:null}
     {question?<article aria-label="题目内容"><h4>{typeof question.question==="string"?question.question:"题目内容尚未核对"}</h4><ul>{options.map(([key,text])=><li key={key}>{key} · {typeof text==="string"?text:"不支持的选项内容"}</li>)}</ul></article>:null}
-    {!historicalMaterial&&value?.candidate&&!value.question?<fieldset disabled={blocked}><legend>人工复核题目</legend><p>题目由模型生成，请核对答案。</p>{options.length?<label>你确认的正确选项<select value={value.correct_answer} onChange={e=>edit("correct_answer",e.target.value)}><option value="">请选择</option>{options.map(([key])=><option key={key} value={key} data-value={key}>{key}</option>)}</select></label>:<p role="status">缺少选项，无法确认答案，请保留原文并重新生成。</p>}<label>你核对后的解释<textarea maxLength={8000} value={value.explanation} onChange={e=>edit("explanation",e.target.value)}/></label><label><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>我已核对题目和答案，作为人工声明的答案键保存</label><button type="button" disabled={!reviewed||!value.correct_answer} onClick={()=>act("accept")}>接纳为练习题</button></fieldset>:null}
+    {!restrictedMaterial&&value?.candidate&&!value.question?<fieldset disabled={blocked}><legend>人工复核题目</legend><p>题目由模型生成，请核对答案。</p>{options.length?<label>你确认的正确选项<select value={value.correct_answer} onChange={e=>edit("correct_answer",e.target.value)}><option value="">请选择</option>{options.map(([key])=><option key={key} value={key} data-value={key}>{key}</option>)}</select></label>:<p role="status">缺少选项，无法确认答案，请保留原文并重新生成。</p>}<label>你核对后的解释<textarea maxLength={8000} value={value.explanation} onChange={e=>edit("explanation",e.target.value)}/></label><label><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>我已核对题目和答案，作为人工声明的答案键保存</label><button type="button" disabled={!reviewed||!value.correct_answer} onClick={()=>act("accept")}>接纳为练习题</button></fieldset>:null}
     {value?.question?<>
       <p>{imported?"本地题库自测，按题库参考答案评分。":"你已在复核中看过答案，此次自测不计入独立评测或掌握记录。"}</p>
-      {!historicalMaterial&&!value.question_grant?<fieldset disabled={blocked}><legend>题目评分授权</legend><label><input type="checkbox" checked={questionConsent} onChange={e=>setQuestionConsent(e.target.checked)}/>{imported?"允许使用此导入题目固定版本进行本地评分":"允许使用此接纳题目固定版本进行本地评分"}</label><button type="button" disabled={!questionConsent} onClick={()=>act("question_grant")}>保存题目授权</button></fieldset>:null}
-      {!historicalMaterial&&!value.activity?<button type="button" disabled={blocked||!value.material_grant||!value.question_grant} onClick={()=>act("activity")}>建立本次材料练习</button>:null}
-      {!historicalMaterial&&value.activity&&!value.attempt_id?<button type="button" disabled={blocked} onClick={()=>act("start")}>开始本次作答</button>:null}
+      {!restrictedMaterial&&!value.question_grant?<fieldset disabled={blocked}><legend>题目评分授权</legend><label><input type="checkbox" checked={questionConsent} onChange={e=>setQuestionConsent(e.target.checked)}/>{imported?"允许使用此导入题目固定版本进行本地评分":"允许使用此接纳题目固定版本进行本地评分"}</label><button type="button" disabled={!questionConsent} onClick={()=>act("question_grant")}>保存题目授权</button></fieldset>:null}
+      {!restrictedMaterial&&!value.activity?<button type="button" disabled={blocked||!value.material_grant||!value.question_grant} onClick={()=>act("activity")}>建立本次材料练习</button>:null}
+      {!restrictedMaterial&&value.activity&&!value.attempt_id?<button type="button" disabled={blocked} onClick={()=>act("start")}>开始本次作答</button>:null}
       {session?.previousAttempts.length?<section aria-label="同题复练记录">
         <h4>同题复练记录</h4>
         <ol>{session.previousAttempts.map((attempt,index)=><li key={String(attempt.attempt_id)}>
@@ -357,8 +379,8 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
         </li>)}</ol>
         <p>当前为第 {session.previousAttempts.length+1} 次作答。</p>
       </section>:null}
-      {!historicalMaterial&&session?.canRetryWrongQuestion?<button type="button" disabled={blocked} onClick={()=>void run(()=>session.retryWrongQuestion())}>复练这道错题</button>:null}
-      {value.attempt_id?<fieldset disabled={historicalMaterial||blocked||session?.result?.state==="submitted"}><legend>我的作答</legend>
+      {!restrictedMaterial&&session?.canRetryWrongQuestion?<button type="button" disabled={blocked} onClick={()=>void run(()=>session.retryWrongQuestion())}>复练这道错题</button>:null}
+      {value.attempt_id?<fieldset disabled={restrictedMaterial||blocked||session?.result?.state==="submitted"}><legend>我的作答</legend>
         {multiple?<div role="group" aria-label="作答选项（可多选）">{options.map(([key,text])=><label key={key}>
           <input type="checkbox" checked={selectedOptions.includes(key)} onChange={e=>{
             const checked=e.target.checked;
@@ -370,8 +392,8 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
       {session&&questionReview?<QuestionReference key={JSON.stringify(questionReview)} session={session} attempt={questionReview}
         unavailable={busy||cancelling} fromBank={imported}/>:null}
     </>:null}
-    {value?.attempt_id&&(!historicalMaterial||guidance.length>0||strategies.length>0)?<fieldset disabled={blocked}><legend>反馈与下一步学习</legend>{!historicalMaterial && <><label>本人的反馈与学习需要<textarea maxLength={300} value={value.reflection} onChange={e=>edit("reflection",e.target.value)}/></label><p>限 300 字，自报反馈未经核验，不计入掌握度或复习成绩。</p><button type="button" disabled={!value.reflection.trim()} onClick={()=>act("feedback")}>保存反馈与教学策略</button></>}{guidance.length?<div aria-label="已保存的本人反馈"><h4>已保存的本人反馈</h4>{guidance.map((text,index)=><p key={index}>{text}</p>)}</div>:null}{strategies.length?<details><summary>DeepTutor 返回的教学策略原文</summary><p>以下是规则生成的策略建议，不代表已完成讲解或掌握。</p>{strategies.map((text,index)=><p key={index}>{text}</p>)}</details>:null}</fieldset>:null}
-    {!historicalMaterial&&ready&&session?.canBindFeedbackReview&&working?.status==="ready"&&!identity?.recovery_requires_confirmation?
+    {value?.attempt_id&&(!restrictedMaterial||guidance.length>0||strategies.length>0)?<fieldset disabled={blocked}><legend>反馈与下一步学习</legend>{!restrictedMaterial && <><label>本人的反馈与学习需要<textarea maxLength={300} value={value.reflection} onChange={e=>edit("reflection",e.target.value)}/></label><p>限 300 字，自报反馈未经核验，不计入掌握度或复习成绩。</p><button type="button" disabled={!value.reflection.trim()} onClick={()=>act("feedback")}>保存反馈与教学策略</button></>}{guidance.length?<div aria-label="已保存的本人反馈"><h4>已保存的本人反馈</h4>{guidance.map((text,index)=><p key={index}>{text}</p>)}</div>:null}{strategies.length?<details><summary>DeepTutor 返回的教学策略原文</summary><p>以下是规则生成的策略建议，不代表已完成讲解或掌握。</p>{strategies.map((text,index)=><p key={index}>{text}</p>)}</details>:null}</fieldset>:null}
+    {!restrictedMaterial&&ready&&session?.canBindFeedbackReview&&working?.status==="ready"&&!identity?.recovery_requires_confirmation?
       <FeedbackReview key={JSON.stringify([identity?.workspace_id,identity?.restore_epoch,session.material,value?.attempt_id,value?.feedback])}
         session={session} unavailable={busy||cancelling||dirty||session.unresolved} canBind={lease.canWrite}
         onBind={itemKey=>void run(()=>session.bindFeedbackReview(itemKey))}/>:null}
@@ -379,16 +401,11 @@ export function DeepTutorLearningPanel({ document, onDirtyChange, reviewGoal, hi
     <div><button type="button" disabled={blocked} onClick={()=>void run(()=>session!.save())}>保存学习草稿</button>
       <button type="button" disabled={initialReading||busy||cancelling||!session||dirty&&!session.unresolved||!lease.canWrite} onClick={()=>void run(()=>session!.recover())}>查询原请求与已保存记录</button>
       <button type="button" disabled={!session} onClick={()=>{if(session)downloadBytes(session.recoveryRecord(),`DeepTutor-恢复-${document.document_id}-v${document.version}.json`,"application/json");}}>保全恢复记录到文件</button>
-      {!historicalMaterial&&session?.document?<button type="button" disabled={blocked||!session.canStartNewRound} onClick={()=>{void newRoundConfirm.request({
-        title:"开始新一轮材料练习",
-        description:"上次的题目和作答会保留。",
-        confirmLabel:"开始新一轮",
-        cancelLabel:"取消",
-      }).then(ok=>{if(ok){setCancelMessage("");void run(()=>session.newRound());}});}}>保留历史并开始新一轮</button>:null}
+      {!value?.candidate && nextRound}
     </div>
     {session?.unresolved?<p role="alert">请先查询上次结果，核对前不能重发或开始新一轮。</p>:null}
     {value?.unknown_requests.length?<details><summary>核对 {value.unknown_requests.length} 个未确认的历史请求</summary><p>当前轮次会保存为历史，接回旧请求仅查询，不会重发。</p>{value.unknown_requests.map((pending,index)=>pending.kind==="generate"?<button key={pending.document_id??index} type="button" disabled={busy||!!session?.unresolved||!lease.canWrite||!ready} onClick={()=>void run(()=>session!.resumeHistoricalRequest(index))}>接回第 {index+1} 个历史请求并查询</button>:<p key={index}>第 {index+1} 个操作需原学习记录，请保全并核对文档版本，不会重发。</p>)}</details>:null}
-    {message&&!recoveryCopy?<p role="status">{message}</p>:null}
+    {message&&!recoveryCopy&&!(value?.purpose.trim()&&message==="本版暂无记录，请填写学习目标。")?<p role="status">{message}</p>:null}
     {failure?<RawReceiptButton label="材料练习操作详情" payload={diagnosticFailurePayload(failure)}/>:null}
     {newRoundConfirm.dialog}
   </section>;

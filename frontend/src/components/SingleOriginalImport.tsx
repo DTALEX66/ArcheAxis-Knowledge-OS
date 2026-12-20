@@ -10,6 +10,8 @@ const MAX_BYTES = 64 * 1024 * 1024;
 type Attempt = { name: string; bytes: number; expectedHash: string; body: { name: string; content_base64: string } };
 type Confirmed = { name: string; bytes: number; receipt: ImportReceipt };
 type ImportActions = {
+  importRequest?:number;
+  practiceBank?:boolean;
   onImported?: (receipt: ImportReceipt) => void;
   onOpenSource?: (id: string) => void;
   onReadSource?: (target: SourceJourneyTarget) => void;
@@ -18,7 +20,7 @@ type ImportActions = {
 };
 
 /** Preserve the selected bytes until canonical custody has been acknowledged. No conversion is started here. */
-export function SingleOriginalImport({ onImported, onOpenSource, onReadSource, sources, onShowFolder }: ImportActions) {
+export function SingleOriginalImport({ importRequest, practiceBank, onImported, onOpenSource, onReadSource, sources, onShowFolder }: ImportActions) {
   const owner = useId();
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Attempt | null>(null);
@@ -28,17 +30,22 @@ export function SingleOriginalImport({ onImported, onOpenSource, onReadSource, s
   function publish() { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: flight.current || !!request.current } })); }
   useEffect(() => { alive.current = true; return () => { alive.current = false; window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: false } })); }; }, [owner]);
 
+  useEffect(()=>{
+    // A fresh import intent can dismiss an old file validation message only.
+    if(importRequest&&!flight.current&&!request.current&&!confirmed)setMessage("");
+  },[importRequest]);
   async function submit(attempt: Attempt) {
     const receipt = confirmedImport(await coreCommand("source_import", { body: attempt.body }), attempt.expectedHash);
     if (!alive.current) return;
     request.current = null; setPending(null); setConfirmed({ name: attempt.name, bytes: attempt.bytes, receipt });
-    setMessage(receipt.duplicate ? "这份原件已在本地，已确认对应记录；内容识别仍需单独检查。" : "原件已保存在本地；尚未执行内容识别。");
+    setMessage(practiceBank?"已保存题库文件，请从题库列表选择文件和题目位置。":receipt.duplicate ? "这份原件已在本地，已确认对应记录；可查看当前解析结果。" : "原件已保存在本地。可直接阅读，或查看解析结果。");
     try { onImported?.(receipt); }
     catch { setMessage("原件已确认保存；目录刷新未完成。可打开刚导入的原件，或稍后刷新原件目录。"); }
   }
   async function choose(file: File | undefined) {
     if (!file || flight.current || request.current) return;
     setConfirmed(null);
+    if(practiceBank&&!/\.(json|csv|tsv)$/i.test(file.name)){setMessage("请选择 JSON、CSV 或 TSV 题库。");return;}
     if (file.size > MAX_BYTES) { setMessage("文件超过 64 MiB 上限，未发起导入。请先选一份较小的资料。"); return; }
     flight.current = true; publish(); setBusy(true); setMessage("");
     try {
@@ -66,9 +73,9 @@ export function SingleOriginalImport({ onImported, onOpenSource, onReadSource, s
   const receipt = confirmed?.receipt;
   const source = receipt && sources?.find(row => row.source_id === receipt.source_id && row.sha256 === receipt.sha256);
   return <section className="exchange-single-import" aria-label="导入一份原件" aria-busy={busy}>
-    <h4>先导入一份文件</h4>
-    <p>可先选一份 TXT、Markdown 或已有文档，单文件上限 64 MiB。原文件与之后提取的内容分别保留。</p>
-    <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" data-guide="first-original" aria-label="导入原件" disabled={busy || !!pending} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
+    {practiceBank?<h4>选择 JSON、CSV 或 TSV 题库文件</h4>:<><h4>先导入一份文件</h4>
+    <p>可先选一份 TXT、Markdown 或已有文档，单文件上限 64 MiB。原文件与之后提取的内容分别保留。</p></>}
+    <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" accept={practiceBank?".json,.csv,.tsv":undefined} data-guide={practiceBank?undefined:"first-original"} aria-label={practiceBank?"导入题库文件":"导入原件"} disabled={busy || !!pending} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
     {busy ? <p role="status">正在核对并保存这份原件，请稍候…</p> : null}
     {message ? <p role={pending ? "alert" : "status"}>{message}</p> : null}
     {pending && !busy ? <div><p>待核对：{pending.name}（{pending.bytes} 字节）。重试使用刚才同一份内容。</p><button onClick={() => void retry()}>重试这一次原件导入</button></div> : null}
@@ -77,8 +84,8 @@ export function SingleOriginalImport({ onImported, onOpenSource, onReadSource, s
       {source?.source_revision && onReadSource ? <button type="button" className="exchange-read-now" onClick={() => onReadSource({
         source_id: source.source_id, source_revision: source.source_revision, sha256: source.sha256,
       })}>直接阅读</button> : null}
-      {onOpenSource ? <button type="button" onClick={() => onOpenSource(confirmed.receipt.source_id)}>打开刚导入的原件</button> : null}
+      {onOpenSource ? <button type="button" onClick={() => onOpenSource(confirmed.receipt.source_id)} title="打开刚导入的原件">查看文件与解析结果</button> : null}
     </div> : null}
-    <KnowledgeFileHelp key={confirmed?.name} file={confirmed?.name} onShowFolder={onShowFolder}/>
+    {!practiceBank&&<KnowledgeFileHelp key={confirmed?.name} file={confirmed?.name} onShowFolder={onShowFolder}/>}
   </section>;
 }

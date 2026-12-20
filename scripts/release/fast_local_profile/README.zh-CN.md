@@ -1,16 +1,12 @@
 # 在 Windows 独立后端启用本地结构化回答
 
-本补充包适用于星环知识系统 0.1.00 的 Windows x64 独立后端，以及同版安装器所带的后端目录。它让本次后端进程通过 LM Studio 的 SDK 调用本机 Qwen 模型，并为最终回答预留生成空间。
+本补充包适用于星环知识系统 0.1.00 的 Windows x64 独立后端，以及同版安装器所带的后端目录。它让本次后端进程通过 LM Studio 的 SDK 调用你已加载并明确选择的本机对话模型，并为最终回答预留生成空间。
 
 ## 第一次启动
 
 1. 将本 ZIP 完整解压到一个新目录。准备好同一下载页的独立后端 ZIP 并解压，或使用已安装的 0.1.00 后端。
-2. 启动本机 LM Studio，在开发者页面启动端口 1234 的本地服务器。准备好模型 `qwen3.5-4b` 及其推理运行时。断网使用前，先在这台电脑上备齐两者。[LM Studio 离线说明](https://lmstudio.ai/docs/app/offline)
-3. 在 LM Studio 终端运行 `lms ps` 查看已加载模型。如果已有 `aaos-fast-4b` 实例，沿用它。如果本机已备好权重且有可用资源，运行下方命令加载。模型键可用 `lms ls` 核对。[LM Studio 加载说明](https://lmstudio.ai/docs/cli/local-models/load)
-
-   ```powershell
-   lms load qwen3.5-4b --identifier aaos-fast-4b --context-length 4096 --parallel 1 --ttl 1800
-   ```
+2. 启动本机 LM Studio，在开发者页面启动端口 1234 的本地服务器。自行选择支持结构化回答的模型，备好运行时并加载。断网前请确认可以本地运行。[LM Studio 离线说明](https://lmstudio.ai/docs/app/offline)
+3. 在 LM Studio 终端运行 `lms ps` 查看已加载实例。将所选实例的标识填入本地 OpenAI 兼容配置的“模型名称”，再将配置绑定到所需用途。请使用唯一的实例标识。目录中的模型可能尚未加载。[LM Studio 加载说明](https://lmstudio.ai/docs/cli/local-models/load)
 
 4. 双击 `start-fast-local.cmd`。如果补充目录与名为 `backend` 的目录并列，会自动找到后端。放在其他位置时，选择原后端目录中的 `start-backend.cmd`。也可以把该文件拖到补充包启动器上。
 

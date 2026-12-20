@@ -1,14 +1,25 @@
-import { savePlace, readPlace } from "../presentation/readingPlace";
+import { projectCoreReading } from "../presentation/readingPlace";
+import {useLayoutEffect,type ReactNode} from "react";
+import {CoreReadingPlaceProvider,useCoreReadingPlace} from "../presentation/useCoreReadingPlace";
+import {decodeReading} from "../presentation/coreReadingPlace";
 import {getLearningItemButton} from "../test/learningQueue";
 import { CommandPalette } from "../components/CommandPalette";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CanonicalWorkspaceSpace } from "../spaces/CanonicalWorkspaceSpace";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
+import { CoreWorkingStateSession, type WorkingRead } from "../presentation/coreWorkingState";
 import { resolveNavigationHash } from "../presentation/navigation";
 import { UI_PAGES } from "../presentation/uiPages";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 afterEach(()=>{cleanup();bridge.call.mockReset();});
+const readingScope={workspace_id:"e".repeat(32),restore_epoch:"initial"};
+function Scope({children}:{children:ReactNode}){
+  const session=useCoreReadingPlace()?.session;
+  useLayoutEffect(()=>{session?.setScope(readingScope);},[session]);
+  return children;
+}
 describe("UI-first real object entry",()=>{
   it("returns focus to the citation trigger on Escape and closes when focus leaves",async()=>{
     const sha="a".repeat(64);
@@ -45,8 +56,12 @@ describe("UI-first real object entry",()=>{
     const navigate=vi.fn();
     bridge.call.mockImplementation(async(op:string)=>({
       documents_list:{documents:[]},learning_items:{items:[]},sources_list:{sources:[]},
+      reading_place_read:{...readingScope,revision:0,status:"empty",place:null,saved_at:null,locator:null},
     }[op]));
-    render(<CanonicalWorkspaceSpace onNavigate={navigate} onReadSource={()=>true}/>);
+    const server:WorkingRead={schema:"archeaxis.ui-working-state/v1",workspace_id:"e".repeat(32),restore_epoch:"initial",state_revision:0,state:{drafts:{},opened_documents:[],active_document:null,page_id:"01",pending_original:null},draft_digests:{},pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
+    const session=new CoreWorkingStateSession({read:async()=>structuredClone(server),write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
+    await session.load();
+    render(<CoreWorkingStateProvider session={session}><CoreReadingPlaceProvider><Scope><CanonicalWorkspaceSpace onNavigate={navigate} onReadSource={()=>true}/></Scope></CoreReadingPlaceProvider></CoreWorkingStateProvider>);
     const next=within(await screen.findByLabelText("接续阅读"));
     fireEvent.click(await next.findByRole("button",{name:"导入第一份资料"}));
     expect(navigate).toHaveBeenCalledWith("intake");
@@ -59,9 +74,10 @@ describe("UI-first real object entry",()=>{
       {kind:"paragraph",block_id:"block1",text_projection:"第一段"},
       {kind:"paragraph",block_id:pin.block_id,text_projection:"第二段"},
     ]});
-    savePlace(scope,pin);
-    expect((await readPlace(scope)).document).toEqual(pin);
-    expect((await readPlace({...scope,restore_epoch:"other"})).document).toBeUndefined();
+    const {paragraph,...place}=pin;
+    const wire={...scope,revision:1,status:"resumable",place,saved_at:"2026-12-19T10:00:00Z",locator:{type:"paragraph",paragraph,block_id:pin.block_id}};
+    expect((await projectCoreReading(decodeReading(wire,scope))).document).toEqual(pin);
+    expect(()=>decodeReading(wire,{...scope,restore_epoch:"other"})).toThrow();
     expect(bridge.call).toHaveBeenCalledTimes(1);
     expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:pin.document_id,version:pin.version});
     localStorage.removeItem("aaos.reading-place.v1."+JSON.stringify(["test-pin","epoch"]));

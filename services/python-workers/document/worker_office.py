@@ -602,7 +602,17 @@ def _xlsx_text(path: Path) -> dict:
     locations: list[dict] = []
     formula_count = 0
     formula_cache_count = 0
+    merged_ranges = []
+    merged_total = 0
     for sheet in workbook.worksheets:
+        # openpyxl stores merges in a set. Preserve source coordinates even
+        # for blank merges, without inventing values for covered cells.
+        ranges = sheet.merged_cells.ranges
+        merged_total += len(ranges)
+        remaining = CELL_LOCATION_CAP - len(merged_ranges)
+        if remaining:
+            ordered = sorted(ranges, key=lambda r: (r.min_row, r.min_col, r.max_row, r.max_col))
+            merged_ranges.extend({"sheet": sheet.title, "range": str(r)} for r in ordered[:remaining])
         for row in sheet.iter_rows():
             cells = []
             for cell in row:
@@ -676,6 +686,9 @@ def _xlsx_text(path: Path) -> dict:
                     "locations_reported": min(len(locations), CELL_LOCATION_CAP),
                     "locations_total": len(locations),
                     "locations_capped": len(locations) > CELL_LOCATION_CAP,
+                    "merged_ranges": merged_ranges,
+                    "merged_ranges_total": merged_total,
+                    "merged_ranges_capped": merged_total > len(merged_ranges),
                 },
             },
             "loss_note": (
@@ -683,7 +696,9 @@ def _xlsx_text(path: Path) -> dict:
                 "cached results may be stale and are never evaluated as live calculations; "
                 "Excel display formatting is not reproduced; blank formula caches may be "
                 "indistinguishable from absent caches; "
-                "macros never executed; merged ranges reported per sheet only"
+                "macros never executed; merged ranges reported by sheet, covered cells not expanded"
+                + (f"; merged ranges capped at {len(merged_ranges)} of {merged_total}"
+                   if merged_total > len(merged_ranges) else "")
                 + (f"; cell locations capped at {CELL_LOCATION_CAP} of {len(locations)}, the rest "
                    "stay addressable by row only" if len(locations) > CELL_LOCATION_CAP else "")
             ),

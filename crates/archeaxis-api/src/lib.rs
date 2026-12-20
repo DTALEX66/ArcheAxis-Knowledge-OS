@@ -24,6 +24,8 @@ pub mod project_handoff;
 mod project_handoff_preview;
 pub mod project_observer;
 mod provider_learning;
+mod reading_place;
+mod material_reviews;
 pub mod runtime;
 pub mod session_shutdown;
 mod siyuan_assets;
@@ -102,6 +104,9 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
         )
         .layer(axum::extract::DefaultBodyLimit::max(65536));
     let ui_routes = Router::new()
+        .route("/api/v1/reading-place", get(reading_place::read).put(reading_place::write).layer(axum::extract::DefaultBodyLimit::max(4096)))
+        .route("/api/v1/material-reviews/read", post(material_reviews::read).layer(axum::extract::DefaultBodyLimit::max(4096)))
+        .route("/api/v1/material-reviews/record", post(material_reviews::record).layer(axum::extract::DefaultBodyLimit::max(65536)))
         .route(
             "/api/v1/workspace/operation-failures/read",
             post(failure_log::read).layer(axum::extract::DefaultBodyLimit::max(2048)),
@@ -1430,7 +1435,7 @@ fn verify_time_anchor(
         let quote: String = chars.get(first..last)?.iter().collect();
         return Some(
             cue["kind"] == "cue"
-                && !quote.is_empty()
+                && has_anchor_text(&quote)
                 && start < end
                 && offset == start
                 && finish == end
@@ -1442,6 +1447,7 @@ fn verify_time_anchor(
     let text = cue["text"].as_str()?;
     Some(
         start < end
+            && has_anchor_text(text)
             && end <= output["duration_ms"].as_u64()?
             && cue["start_ms"].as_u64()? == start
             && cue["end_ms"].as_u64()? == end
@@ -1743,7 +1749,7 @@ fn verify_format_location_anchor(
     let value = entry.get("value")?;
     if let Some(value) = value.as_str() {
         return Some(
-            !value.trim().is_empty()
+            has_anchor_text(value)
                 && text.contains(value)
                 && format!("{:x}", Sha256::digest(value.as_bytes())) == checksum,
         );
@@ -1821,6 +1827,18 @@ fn verify_format_location_anchor(
     Some(false)
 }
 
+// Preserve original bytes for checksums. Spacing and format controls alone
+// are not a highlightable excerpt.
+fn has_anchor_text(text: &str) -> bool {
+    text.chars().any(|c| {
+        !c.is_whitespace()
+            && !c.is_control()
+            && !matches!(c, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{180e}'
+                | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}')
+    })
+}
+
 /// Shared by anchor creation and independent read-time resolution. Verification establishes
 /// locator provenance only; it never grants recognition accuracy or business approval.
 fn verify_anchor_location(
@@ -1858,6 +1876,9 @@ fn verify_anchor_location(
         archeaxis_store_sqlite::raw_objects::read_bounded(conn, revision, 4 * 1024 * 1024).ok()?;
     let text = std::str::from_utf8(&bytes).ok()?;
     let excerpt = text.get(start..end)?;
+    if !has_anchor_text(excerpt) {
+        return Some(false);
+    }
     Some(format!("{:x}", Sha256::digest(excerpt.as_bytes())) == checksum)
 }
 

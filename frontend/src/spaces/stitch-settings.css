@@ -47,3 +47,24 @@
 @container content (max-width: 640px) { .stitch-settings-topic { align-items: flex-start; flex-direction: column; gap: 4px; } .stitch-settings-topic > p { text-align: left; } .stitch-settings-models fieldset { grid-template-columns: minmax(0,1fr); } .stitch-settings-pane { padding: 12px; } }
 @media (max-width: 640px) { .stitch-settings-topic { align-items: flex-start; flex-direction: column; gap: 4px; } .stitch-settings-topic > p { text-align: left; } .stitch-settings-models fieldset { grid-template-columns: minmax(0,1fr); } .stitch-settings-pane { padding: 12px; } }
 @media (forced-colors: active) { .stitch-settings :is(section,div,button,input,select) { border-color: CanvasText; } .stitch-settings-pane, .stitch-settings-intro { color: CanvasText; background: Canvas; } .stitch-settings button[aria-selected="true"] { border-color: Highlight; color: Highlight; } }
+
+/* Orbit 27: same settings workspace, with a section list beside the content. */
+.stitch-settings-layout { display:grid; grid-template-columns:minmax(134px,180px) minmax(0,1fr); align-items:start; gap:12px; min-width:0; }
+.stitch-settings-layout > .stitch-settings-subnav { display:block; padding:0; border:0; min-width:0; }
+.stitch-settings-layout > .stitch-settings-subnav > [role="tablist"] { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; }
+.stitch-settings-layout .stitch-settings-subnav button[role="tab"] { text-align:start; width:100%; border-radius:5px; }
+/* Wrapped tabs keep their row-major DOM order and one-dimensional keyboard model. */
+@container content (max-width: 470px) {
+  .stitch-settings-layout { grid-template-columns:minmax(0,1fr); }
+  .stitch-settings-layout > .stitch-settings-subnav > [role="tablist"] { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .stitch-settings-layout .stitch-settings-subnav button[role="tab"] { min-block-size:44px; min-inline-size:0; }
+}
+@media (max-width: 470px) {
+  .stitch-settings-layout { grid-template-columns:minmax(0,1fr); }
+  .stitch-settings-layout > .stitch-settings-subnav > [role="tablist"] { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .stitch-settings-layout .stitch-settings-subnav button[role="tab"] { min-block-size:44px; min-inline-size:0; }
+}
+
+.stitch-settings-general .theme-picker { display:grid; gap:6px; max-width:18rem; }
+
+.stitch-settings-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin-block:10px; }

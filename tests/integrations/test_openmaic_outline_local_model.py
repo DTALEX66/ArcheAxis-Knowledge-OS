@@ -119,6 +119,92 @@ def invoke(data, port: int, *, model: str | None = "synthetic-requested-model",
     return process.returncode, result
 
 
+@pytest.mark.parametrize("override,request_fields,expected", [
+    ({}, {"task": "openmaic_quiz"}, True),
+    ({}, {"task": "openmaic_outline"}, True),
+    ({}, {"task": "openmaic_slide"}, True),
+    ({}, {"task": "openmaic_slide_actions"}, True),
+    ({"discovered": False}, {"task": "openmaic_slide"}, False),
+    ({"base": "http://127.0.0.1:4321/v1"}, {"task": "openmaic_slide"}, False),
+    ({"model": "another-model"}, {"task": "openmaic_slide"}, True),
+    ({}, {"task": "openmaic_slide", "model": "user-small"}, True),
+    ({}, {"task": "openmaic_slide", "model": "user-slides"}, True),
+    ({}, {"task": "openmaic_slide_actions", "model": "user-slides"}, True),
+    ({"discovered": False}, {"task": "openmaic_slide", "model": "user-slides"}, False),
+    ({"base": "http://127.0.0.1:4321/v1"}, {"task": "openmaic_slide", "model": "user-slides"}, False),
+    ({}, {"model": "custom", "task": "openmaic_slide_actions"}, True),
+    ({}, {"task": "openmaic_quiz_actions"}, True),
+    ({"discovered": False}, {"task": "openmaic_outline"}, False),
+    ({"base": "http://127.0.0.1:4321/v1"}, {"task": "openmaic_quiz_actions"}, False),
+    ({}, {"model": "user-small", "task": "openmaic_outline"}, True),
+    ({}, {"model": "custom", "task": "openmaic_quiz_actions"}, True),
+    ({}, {}, False),
+    ({"discovered": False}, {"task": "openmaic_quiz"}, False),
+    ({"model": "another-model"}, {"task": "openmaic_quiz"}, True),
+    ({"base": "http://127.0.0.1:4321/v1"}, {"task": "openmaic_quiz"}, False),
+    ({}, {"model": "user-small", "task": "openmaic_quiz"}, True),
+])
+def test_course_reasoning_scope(monkeypatch, override, request_fields, expected):
+    spec = importlib.util.spec_from_file_location("quiz_worker", WORKER)
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+    machine = worker._machine()
+    endpoint = {"base": "http://127.0.0.1:1234/v1", "model": "user-small",
+                "protocol": "openai", "discovered": True, **override}
+    seen = []
+
+    def send(request, timeout):
+        if request_fields.get("model") == "user-slides":
+            assert timeout == 300
+        seen.append(request.data)
+        return io.BytesIO(response(model=endpoint["model"]))
+
+    monkeypatch.setattr(worker, "_machine", lambda: machine)
+    monkeypatch.setattr(machine, "_endpoint", lambda: endpoint)
+    monkeypatch.setattr(machine, "local_urlopen", send)
+    data = frame(1, user="openmaic_quiz reasoning_effort=none", **request_fields)
+    if request_fields.get("model") == "user-slides":
+        data["timeout_s"] = 300
+        for invalid in ({"timeout_s": 301}, {"max_tokens": 4097}, {"task": "openmaic_quiz"}):
+            assert worker.process({**data, **invalid})["network_performed"] is False
+    result = worker.process(data)
+    assert result["status"] == "REPLY" and len(seen) == 1
+    body = json.loads(seen[0])
+    assert body["model"] == data.get("model", endpoint["model"])
+    assert body["messages"][0]["content"] == data["system"]
+    assert body["messages"][1]["content"] == data["user"]
+    assert "task" not in body
+    if expected and data.get("task") == "openmaic_slide":
+        from jsonschema import Draft202012Validator
+
+        fmt = body["response_format"]
+        assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
+        schema = fmt["json_schema"]["schema"]
+        Draft202012Validator.check_schema(schema)
+        validator = Draft202012Validator(schema)
+        element = {"type": "text", "left": 60, "top": 50, "width": 880,
+                   "height": 76, "rotate": 0, "content": "<p>合成课件</p>"}
+        validator.validate({"elements": [element]})
+        for patch in ({"width": 0}, {"left": 1.5}, {"rotate": 1}, {"type": "shape"},
+                      {"content": ""}, {"extra": True}):
+            assert not validator.is_valid({"elements": [{**element, **patch}]})
+        assert not validator.is_valid({"elements": []})
+        assert not validator.is_valid({"elements": [element], "notes": "extra"})
+        del element["rotate"]
+        assert not validator.is_valid({"elements": [element]})
+    else:
+        assert "response_format" not in body
+    if expected:
+        assert body["reasoning_effort"] == "none"
+    else:
+        assert "reasoning_effort" not in body
+    if data.get("task") == "openmaic_quiz":
+        assert result["model_request_sha256"] == hashlib.sha256(seen[0]).hexdigest()
+    for invalid in ("unspecified", "deeptutor", ["openmaic_outline"]):
+        assert worker.process({**data, "task": invalid})["network_performed"] is False
+    assert len(seen) == 1
+
+
 def test_the_two_captured_messages_are_sent_and_the_text_is_returned_verbatim():
     body = response(content="  {合成回答}\n", usage={
         "prompt_tokens": 11, "completion_tokens": 5, "total_tokens": 16})
@@ -284,6 +370,7 @@ def test_a_reply_beyond_the_replay_budget_is_refused_not_truncated():
 def test_a_non_loopback_endpoint_is_refused_before_any_request():
     with stub(response()) as (port, seen):
         env = dict(os.environ)
+        env["ARCHEAXIS_MACHINE_MODEL"] = "chosen"
         env["ARCHEAXIS_MACHINE_ENDPOINT"] = f"http://192.0.2.1:{port}/v1"
         env["ARCHEAXIS_MACHINE_PROTOCOL"] = "openai"
         raw = json.dumps(frame(port), ensure_ascii=False).encode("utf-8")
@@ -329,3 +416,8 @@ def test_hello_declares_the_capability_and_no_model_call():
     assert hello == {"schema": "archeaxis.derived-worker-hello/v1",
                      "capability": "course.openmaic.outline-model", "version": 1,
                      "model_call": "NOT_INVOKED", "network_performed": False}
+
+def test_no_model_selected_never_posts():
+    code, result = invoke(frame(1), 1, model=None)
+    assert code != 0 and result["reason"] == "MODEL_SELECTION_REQUIRED"
+    assert result["network_performed"] is False

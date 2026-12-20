@@ -139,6 +139,13 @@
   border-radius: 10px;
 }
 
+.stitch-research-space .research-authoring > .research-composer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
 .research-composer label {
   display: grid;
   gap: 6px;
@@ -168,7 +175,7 @@
   color: var(--research-text);
 }
 
-.stitch-research-space .research-save-bar button:nth-child(2):not(:disabled) {
+.stitch-research-space .research-save-bar .research-save-primary:not(:disabled) {
   color: var(--research-on-accent);
   background: var(--research-accent);
   border-color: var(--research-accent);
@@ -349,3 +356,29 @@ html[data-aaos-theme] .stitch-research-space .research-pane-nav button[aria-pres
 html[data-aaos-theme] .stitch-research-space .research-pane-nav button:hover { background:var(--research-active); }
 .stitch-research-space .research-first-steps:not([open]) { border:0; padding:0; background:transparent; }
 .stitch-research-space .research-first-steps summary { list-style-position:inside; }
+
+/* Overview: author the question before opening optional tools. */
+.stitch-research-space .research-overview-disclosures:not([hidden]) {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:start;
+  gap:8px 20px;
+}
+.stitch-research-space .research-overview-disclosures details {
+  margin:0;
+  padding:0;
+  border:0;
+  background:transparent;
+}
+.stitch-research-space .research-overview-disclosures summary,
+.stitch-research-space .research-public-disclosure > summary {
+  cursor:pointer;
+  color:var(--research-text);
+  padding:6px 0;
+  list-style-position:inside;
+}
+.stitch-research-space .research-public-disclosure {
+  margin-block:8px;
+  border-top:1px solid var(--research-line);
+}
+.stitch-research-space .research-public-disclosure > .public-research-panel { margin-block-start:8px; }

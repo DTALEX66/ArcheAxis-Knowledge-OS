@@ -19,7 +19,8 @@ it("keeps drafts and focus without exposing errors, opening dialogs or replaying
   expect(screen.getByText(/"kind": "event"/)).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent("SECRET_");
   fireEvent.click(screen.getByRole("button", {name:"关闭提示"}));
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("status",{name:"操作遇到问题"})).toBeNull();
+  expect(screen.getByText(/"kind": "event"/)).toBeInTheDocument();
   expect(draft).toHaveValue("尚未保存");
 });
 it("handles rejection without reading its reason and removes listeners on unmount", () => {

@@ -44,7 +44,7 @@ const PAGE_PURPOSES: Readonly<Record<string, string>> = {
   "08": "记录学习对象、目标与教学需求",
   "09": "整理讲解思路与表达方案",
   "10": "查看教学交付内容与版本",
-  "11": "通过练习与复述检查理解",
+  "11": "用自己的话讲解，手工记录理解",
   "12": "汇总反馈并修订学习内容",
   "13": "管理项目记忆与模型上下文",
   "14": "查看纠正记录、评测与复测结果",
@@ -100,7 +100,14 @@ export const CAPABILITY_NAVIGATION_ENTRIES = EFFECTIVE_NAVIGATION_ENTRIES.filter
 export function navigationEntryMatches(entry: EffectiveNavigationEntry, query: string): boolean {
   const needle = query.trim().toLocaleLowerCase("zh-CN");
   if (!needle) return true;
-  return [entry.entry_id, entry.label, entry.description, entry.group_id, ...entry.aliases, ...entry.keywords]
+  const everyday = ({
+    "16":"上传 添加文件 导入资料 题库 CSV TSV",
+    "07":"OpenMAIC 课件 生成课程 做课件",
+    "06":"练习 做题 复习 作答",
+    "17":"全部功能 全部能力与规划 未来规划 路线图",
+    "22":"任务历史 失败记录 AI 问答记录",
+  } as Record<string,string>)[entry.page?.id??CAPABILITY_PAGES[entry.entry_id]??""]??"";
+  return [entry.entry_id, entry.label, entry.description, entry.group_id, everyday, ...entry.aliases, ...entry.keywords]
     .some((value) => value.toLocaleLowerCase("zh-CN").includes(needle));
 }
 

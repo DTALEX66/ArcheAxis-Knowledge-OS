@@ -1,14 +1,14 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { AaosIcon, type AaosIconName } from "./AaosIcon";
-import { uiEntryForPage } from "../presentation/uiPages";
+import { UI_DAILY_ENTRY_POINTS, UI_FIXED_ENTRY_POINTS, uiEntryForPage } from "../presentation/uiPages";
 
-const entries: ReadonlyArray<{ page: string; label: string; icon: AaosIconName }> = [
-  { page: "01", label: "工作台", icon: "Home" },
-  { page: "02", label: "资料与知识", icon: "Folder" },
-  { page: "05", label: "研究与比较", icon: "Compare" },
-  { page: "06", label: "学习与表达", icon: "Knowledge" },
-  { page: "13", label: "AI 复用", icon: "Sparkles" },
-];
+const railIcons: Readonly<Record<string, AaosIconName>> = {
+  "01": "Home", "02": "Folder", "06": "Knowledge", "05": "Compare", "13": "Sparkles", "19": "Settings",
+};
+const entries = [...UI_DAILY_ENTRY_POINTS, ...UI_FIXED_ENTRY_POINTS].map(entry => ({
+  page: entry.pageId, label: entry.label, icon: railIcons[entry.pageId] ?? "Home",
+  kind: entry.pageId === "19" ? "settings" : "primary",
+}));
 
 export function workspaceEntryLabel(pageId?:string) {
   return entries.find(entry=>entry.page===pageId)?.label;
@@ -43,8 +43,8 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools }:
   }
 
   return <nav className="fusion-rail" aria-label="工作区入口">
-    {entries.map(({ page, label, icon }, index) => <button key={page} type="button" title={label}
-      data-page-id={page} aria-current={page === current ? "page" : undefined}
+    {entries.map(({ page, label, icon, kind }, index) => <button key={page} type="button" title={label}
+      data-page-id={page} data-nav-kind={kind} aria-current={page === current ? "page" : undefined}
       onKeyDown={event => navigateByKey(event, index)} onClick={() => onPage(page)}>
       <AaosIcon name={icon} size={18} />
       <span>{label}</span>

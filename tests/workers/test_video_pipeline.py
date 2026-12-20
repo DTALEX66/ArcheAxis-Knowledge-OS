@@ -17,6 +17,7 @@ import pytest
         "visual_http",
         "frame_mismatch",
         "not_configured",
+        "no_model",
         "invalid_cue",
         "asr_timeout",
         "asr_processing_partial",
@@ -92,7 +93,7 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     def caption(*a, **k):
         caption_calls.append(True)
         if mode == "default_local":
-            assert k["model"] == "qwen2.5-vl-7b-instruct"
+            assert k["model"] == "requested-model"
             assert k["endpoint_override"]["base"] == "http://127.0.0.1:1234/v1"
         if mode == "visual_fail":
             raise RuntimeError("controlled failure")
@@ -114,7 +115,8 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         assert mode != "explicit_http", "an explicit endpoint must bypass SDK discovery"
         return None
 
-    def describe_sdk(node, image, sha, caption, timeout_s):
+    def describe_sdk(node, image, sha, caption, timeout_s, model):
+        assert model == "requested-model"
         sdk_calls.append((node, image, sha, timeout_s))
         if mode == "sdk_missing_instance":
             raise caption.CaptionError("model_unavailable", "controlled preflight refusal")
@@ -122,7 +124,7 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
             raise caption.CaptionError("transport_timeout", "controlled SDK timeout")
         return {
             "description": "sampled by SDK",
-            "engine_receipt": {"actual_model": caption.OPENAI_MODEL,
+            "engine_receipt": {"actual_model": model,
                                "completion_state": "complete", "protocol": "lmstudio-sdk"},
         }
 
@@ -136,18 +138,18 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
             SimpleNamespace(extract=asr)
             if name == "video_asr"
             else SimpleNamespace(describe=caption, CaptionError=caption_worker.CaptionError,
-                                 OPENAI_BASE="http://127.0.0.1:1234/v1", OPENAI_MODEL="qwen2.5-vl-7b-instruct")
+                                 OPENAI_BASE="http://127.0.0.1:1234/v1")
         ),
     )
     monkeypatch.setenv("ARCHEAXIS_CAPTION_ENDPOINT", "http://127.0.0.1:1234/v1")
     monkeypatch.setenv("ARCHEAXIS_CAPTION_PROTOCOL", "openai")
     monkeypatch.setenv(
-        "ARCHEAXIS_CAPTION_MODEL", "" if mode == "not_configured" else "requested-model"
+        "ARCHEAXIS_CAPTION_MODEL", "" if mode == "no_model" else "requested-model"
     )
     if mode == "not_configured":
         monkeypatch.setenv("ARCHEAXIS_CAPTION_ENDPOINT", "http://example.invalid/v1")
     if mode in {"default_local", "sdk_success", "sdk_failure", "sdk_missing_instance"}:
-        for key in ["ARCHEAXIS_CAPTION_ENDPOINT", "ARCHEAXIS_CAPTION_MODEL", "ARCHEAXIS_CAPTION_PROTOCOL"]:
+        for key in ["ARCHEAXIS_CAPTION_ENDPOINT", "ARCHEAXIS_CAPTION_PROTOCOL"]:
             monkeypatch.delenv(key)
     result = worker.extract_job(source, tmp_path, None, "auto", "cpu")
     assert result["text"] == (
@@ -169,6 +171,9 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         assert result["visual_results"][0]["engine_receipt"]["protocol"] == "lmstudio-sdk"
     else:
         assert result["pipeline_state"] == "partial"
+    if mode == "no_model":
+        assert not sdk_calls and not caption_calls
+        assert result["stages"]["visual"]["reason"] == "model_not_selected"
     if mode in {"sdk_success", "sdk_failure"}:
         assert sdk_calls == [(Path("controlled-node.exe"), image, sha, 60)]
         assert not caption_calls
@@ -349,6 +354,7 @@ def test_video_duration_uses_precise_probe_instead_of_rounded_console_duration(t
     ("stop", "stop", None),
     ("length", "length", None),
     ("wrong_model", None, "response_identity_unverified"),
+    ("wrong_key", None, "response_identity_unverified"),
     ("missing_model", None, "model_unavailable"),
     ("upload_timeout", None, "transport_timeout"),
 ])
@@ -374,7 +380,7 @@ export class LMStudioClient {
   constructor(config) {
     if (config.baseUrl !== 'ws://127.0.0.1:1234' || process.env.NODE_OPTIONS)
       throw Error('wrong endpoint or inherited Node options');
-    const model = 'qwen2.5-vl-7b-instruct';
+    const model = 'my-vision/instance';
     const expected = EXPECTED_PROMPT;
     const test = CASE;
     const respond = async (prompt, settings) => {
@@ -382,10 +388,11 @@ export class LMStudioClient {
           || prompt[0].images[0] !== 'verified-handle') throw Error('invalid prediction arguments');
       return {content: 'full with private thinking', nonReasoningContent: 'visible final description',
         stats: {stopReason: test === 'length' ? 'maxPredictedTokensReached' : 'eosFound'},
-        modelInfo: {identifier: test === 'wrong_model' ? 'not-selected' : model}};
+        modelInfo: {identifier: test === 'wrong_model' ? 'not-selected' : model,
+                    modelKey: test === 'wrong_key' ? 'wrong' : 'loaded-vision-key'}};
     };
-    this.llm = {listLoaded: async () => [{identifier: model,
-      modelKey: test === 'missing_model' ? 'other-model-key' : model, respond}]};
+    this.llm = {listLoaded: async () => [{identifier: test === 'missing_model' ? 'other-instance' : model,
+      modelKey: 'loaded-vision-key', respond}]};
     this.files = {prepareImageBase64: async (name, image) => {
       if (name !== 'frame.jpg' || Buffer.from(image, 'base64').toString() !== 'exact-frame')
         throw Error('wrong frame');
@@ -400,7 +407,7 @@ export class LMStudioClient {
     frame.write_bytes(b"exact-frame")
     # The explicit bundled subprocess must not accept a parent customization.
     monkeypatch.setenv("NODE_OPTIONS", "intentionally-invalid-do-not-inherit")
-    args = Path(node), frame, worker._sha256(frame), caption, 1.2 if case == "upload_timeout" else 5
+    args = Path(node), frame, worker._sha256(frame), caption, 1.2 if case == "upload_timeout" else 5, "my-vision/instance"
     if error:
         with pytest.raises(caption.CaptionError) as caught:
             worker._describe_sdk_frame(*args)
@@ -409,6 +416,6 @@ export class LMStudioClient {
         result = worker._describe_sdk_frame(*args)
         assert result["description"] == "visible final description"
         receipt = result["engine_receipt"]
-        assert receipt["actual_model"] == caption.OPENAI_MODEL
+        assert receipt["actual_model"] == receipt["requested_model"] == "my-vision/instance"
         assert receipt["finish_reason"] == finish
         assert receipt["completion_state"] == ("complete" if finish == "stop" else "partial")

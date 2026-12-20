@@ -29,12 +29,22 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
  it("reads a persisted answer and requires explicit human correction fields without accepting",async()=>{
   let liveAnswer:typeof answer & Record<string,unknown>=answer;
   let candidateStatus="candidate",candidateVersion="correction-v1";
+  let liveRetest=structuredClone(retestReceipt);
+  let liveCorrection:Record<string,unknown>;
   bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
    if(op==="machine_answer"){const body=payload.body as Record<string,unknown>;liveAnswer={...answer,answer_id:"answer_req_"+createHash("sha256").update(String(body.client_request_id)).digest("hex"),client_request_id:body.client_request_id,request:{...body,schema:"archeaxis.machine-answer-request/v1",context_grant:null,context_sha256:"a".repeat(64)}};return liveAnswer;}
-   if(op==="machine_task_get" && payload.task_id==="retest1")return task(retestReceipt,"runtime.retest");
+   if(op==="machine_task_get" && payload.task_id==="retest1")return {...task(liveRetest,"runtime.retest"),retest_of:liveRetest.retest_of};
+   if(op==="machine_task_get" && payload.task_id===liveCorrection?.failed_task_id)
+    return {...task(liveAnswer),task_id:liveCorrection.failed_task_id,scope:"runtime.evaluation.failed",outcome:"failed",conditions:JSON.stringify({...liveAnswer,correction:liveCorrection})};
    if(op==="machine_task_get")return task(liveAnswer);
-   if(op==="machine_correction")return {answer_id:liveAnswer.answer_id,failed_task_id:"evaluation_answer1",correction_candidate_id:"correction1",status:"candidate",authority:"candidate",corrects_knowledge_id:"k1",question:"实际问题",machine_answer:"实际机器回答",corrected_answer:"使用者纠正",error_note:"具体错误依据",reviewer:"实际使用者"};
-   if(op==="machine_retest")return retestReceipt;
+   if(op==="machine_correction"){
+    const id="evaluation_"+liveAnswer.answer_id;
+    liveRetest={...retestReceipt,retest_of:id,request:{...retestReceipt.request,retest_of:id},
+     execution_request:{...retestReceipt.execution_request,request:{...retestReceipt.request,retest_of:id}}};
+    liveCorrection={answer_id:liveAnswer.answer_id,failed_task_id:id,correction_candidate_id:"correction1",status:"candidate",authority:"candidate",corrects_knowledge_id:"k1",question:"实际问题",machine_answer:"实际机器回答",corrected_answer:"使用者纠正",error_note:"具体错误依据",reviewer:"实际使用者"};
+    return liveCorrection;
+   }
+   if(op==="machine_retest")return liveRetest;
    if(op==="knowledge_get")return {knowledge_id:"correction1",body:"使用者纠正",version:candidateVersion,status:candidateStatus};
    if(op==="knowledge_review"){candidateStatus=(payload.body as Record<string,unknown>).action as string;candidateVersion=candidateVersion==="correction-v1"?"correction-v2":"correction-v3";return {knowledge_id:"correction1",version:candidateVersion};}
    if (op === undefined) return undefined;
@@ -52,7 +62,7 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   await user.type(screen.getByLabelText("审核依据"),"已对照专业来源");await user.click(screen.getByRole("button",{name:"接受纠正知识"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("knowledge_review",{id:"correction1",body:{action:"accepted",reviewer:"实际使用者",note:"已对照专业来源",expected_version:"correction-v1"}}));
   await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));
-  await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("machine_retest",{body:{retest_of:"evaluation_answer1",knowledge_id:"correction1",question:"实际问题",max_tokens:2048,timeout_s:120}}));
+  await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("machine_retest",{body:{retest_of:"evaluation_"+liveAnswer.answer_id,knowledge_id:"correction1",question:"实际问题",max_tokens:2048,timeout_s:120}}));
   expect(await screen.findByLabelText("独立复测机器回答")).toHaveTextContent("纠正后复测回答");
   expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("请人工比较两次回答。");
   await user.click(screen.getByRole("button",{name:"撤回已接受纠正（标记为弃用）"}));
@@ -99,6 +109,30 @@ describe("persisted correction and withdrawal history",()=>{
  const evaluation={...answer,correction};
  const savedRetest={...retestReceipt,prior:{conditions:evaluation}};
  const failed={...task(answer),task_id:"evaluation_answer1",conditions:JSON.stringify(evaluation),scope:"runtime.evaluation.failed",outcome:"failed"};
+ it("checks a saved correction against the evaluation and recovers by ID without another write",async()=>{
+  let confirmed=false;
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+   if(op==="machine_tasks_list")return {items:[task(answer)],next_cursor:null};
+   if(op==="machine_task_get"&&p.task_id==="answer1")return task(answer);
+   if(op==="machine_correction")return correction;
+   if(op==="machine_task_get"&&p.task_id===failed.task_id)
+    return confirmed?failed:{...failed,conditions:JSON.stringify({...evaluation,question:"另一题"})};
+   if(op==="knowledge_get")return {knowledge_id:"correction1",body:"使用者纠正",version:"v1",status:"candidate",anchor_id:null};
+   throw new Error("unexpected write");
+  });
+  const user=userEvent.setup();render(<MachineAnswerPanel knowledgeId="k1"/>);
+  await user.click(screen.getByText("读取机器学习历史"));await user.click(await screen.findByText("查看这次任务"));
+  await user.type(await screen.findByLabelText("正确答案"),"使用者纠正");await user.type(screen.getByLabelText("具体错误依据"),"依据");
+  await user.type(screen.getByLabelText("纠正提交者"),"human");await user.click(screen.getByText("记录使用者纠正候选"));
+  expect(screen.queryByRole("region",{name:"纠正候选审核"})).toBeNull();
+  expect(screen.getByText("记录使用者纠正候选")).toBeDisabled();
+  expect(bridge.call.mock.calls.some(([op])=>op==="knowledge_get")).toBe(false);
+  confirmed=true;await user.click(screen.getByText("重新读取纠正候选"));
+  expect(await screen.findByRole("region",{name:"纠正候选审核"})).toBeVisible();
+  expect(screen.getByText(/未单独绑定原件/)).toBeVisible();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="machine_correction")).toHaveLength(1);
+  expect(bridge.call.mock.calls.filter(([op])=>op==="knowledge_get")).toEqual([["knowledge_get",{id:"correction1"}]]);
+ });
  it("presents a recorded correction without treating its storage outcome as independent model failure",async()=>{
   const row={...failed,principal:"machine",recorded_at:"2026-10-10",method_version:null,tool_version:null,failure:"依据"};
   bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
@@ -117,6 +151,33 @@ describe("persisted correction and withdrawal history",()=>{
   expect(screen.getByText("纠正记录提交者").parentElement).toHaveTextContent("human");
   expect(screen.getByText("提交的纠正依据").parentElement).toHaveTextContent("依据");
   expect(bridge.call.mock.calls.every(([op])=>["machine_tasks_list","machine_task_get","knowledge_get"].includes(op))).toBe(true);
+ });
+ it.each(["question","timeout","digest","answerId","taskId","failedId","failedQuestion","authorization","prior"])("rejects inconsistent saved retest evidence: %s",async mode=>{
+  const doc=structuredClone(savedRetest);
+  const proof={...failed};
+  if(mode==="question")doc.execution_request.request.question="另一道题";
+  if(mode==="timeout")doc.execution_request.timeout_s=121;
+  if(mode==="digest")doc.execution_request.context_sha256="x";
+  if(mode==="answerId")doc.answer_id="another_answer";
+  if(mode==="taskId")doc.retest_task_id="another_retest";
+  if(mode==="failedId")proof.task_id="evaluation_another";
+  if(mode==="failedQuestion")proof.conditions=JSON.stringify({...evaluation,question:"不同的问题"});
+  if(mode==="authorization")Object.assign(doc,{context_authorization:{operation:"answer"}});
+  if(mode==="prior")Object.assign(doc.prior,{outcome:"succeeded"});
+  const row={...task(doc,"runtime.retest"),task_id:"retest1"};
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+   if(op==="machine_tasks_list")return {items:[row],next_cursor:null};
+   if(op==="knowledge_get")return {knowledge_id:"correction1",body:"使用者纠正",version:"v1",status:"accepted"};
+   if(op==="machine_task_get")return p.task_id==="retest1"?row:p.task_id==="evaluation_answer1"?proof:task(answer);
+   throw new Error("unexpected write");
+  });
+  const onTask=vi.fn();render(<MachineAnswerPanel knowledgeId="k1" onTask={onTask}/>);const user=userEvent.setup();
+  await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
+  await user.click(await screen.findByRole("button",{name:"查看这次任务"}));
+  await waitFor(()=>expect(screen.getByLabelText("实际问题")).toBeEnabled());
+  expect(screen.getByRole("status")).toHaveTextContent("历史记录不符");
+  expect(screen.queryByLabelText("独立复测机器回答")).toBeNull();
+  expect(onTask).not.toHaveBeenCalled();
  });
  it("recovers the whole withdrawn chain with original answer and retest visible",async()=>{
   const row={...task(savedRetest,"runtime.retest"),principal:"machine",recorded_at:"2026-10-10",method_version:null,tool_version:null,failure:null};

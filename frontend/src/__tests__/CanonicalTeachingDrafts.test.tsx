@@ -176,3 +176,22 @@ it("reuses an already persisted preparation create after lost ACK and cold sessi
   const reopened=new CoreWorkingStateSession(f.transport);await reopened.load();render(component(reopened,"12"));fireEvent.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);
   const creates=call.mock.calls.filter(([op])=>op==="document_create");expect(creates).toHaveLength(2);expect(creates[1][1]).toEqual(creates[0][1]);expect(documents.size).toBe(1);
 });
+
+it("clearing a new teaching outline releases only that empty draft, including after a reload",async()=>{
+  const f=fixture();await f.session.load();
+  const view=render(component(f.session));
+  const content=screen.getByLabelText("内容");
+  fireEvent.change(content,{target:{value:"一条讲解提纲"}});
+  await act(async()=>{await f.session.flush();});
+  expect(Object.values(f.server().state.teaching_drafts??{}).some(teachingDraftNeedsProtection)).toBe(true);
+  fireEvent.change(content,{target:{value:""}});
+  await act(async()=>{await f.session.flush();});
+  expect(Object.keys(f.server().state.teaching_drafts??{})).toHaveLength(0);
+  view.unmount();
+  const restored=new CoreWorkingStateSession(f.transport);await restored.load();render(component(restored));
+  expect(screen.getByLabelText("内容")).toHaveValue("");
+  const original=draft();original.form.content="";original.form.purpose="";
+  expect(teachingDraftNeedsProtection(original)).toBe(false);
+  original.form.privacy="local_only";original.form.assisted=true;
+  expect(teachingDraftNeedsProtection(original)).toBe(true);
+});

@@ -152,7 +152,32 @@ fn activity_shape(a: &Activity) -> Result<()> {
         )),
     }
 }
+// Imported-course IDs are computed by importedCourseAttempts.ts before the
+// first POST. Check that binding even when no earlier activity exists to
+// conflict with. Other client-declared IDs keep the original v1 contract.
+fn verify_course_identity(a: &Activity) -> Result<()> {
+    let Some(hash) = a.activity_id.strip_prefix("openmaic_") else {
+        return Ok(());
+    };
+    if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok(());
+    }
+    // Serialize Snapshot directly: its field order is part of the wire identity.
+    let basis = serde_json::to_string(&(
+        "openmaic-activity/v1",
+        &a.material,
+        &a.question.question_id,
+        &a.question.question_version,
+    ))
+    .map_err(|_| Error::Invalid("invalid course activity identity"))?;
+    if a.provider.id != "openmaic" || digest(&basis) != hash {
+        return Err(Error::Invalid("course activity binding mismatch"));
+    }
+    Ok(())
+}
+
 pub(crate) fn authorize(conn: &Connection, a: &Activity) -> Result<()> {
+    verify_course_identity(a)?;
     grant::assert_material(conn, &a.material)
         .map_err(|_| Error::Invalid("material snapshot unavailable or changed"))?;
     if a.provider.id == "deeptutor" {
@@ -273,6 +298,33 @@ pub(crate) fn submission_shape(s: &Submission) -> Result<()> {
     }
     Ok(())
 }
+
+fn validate_course_answer(answer: &str) -> Result<()> {
+    // Keep opaque legacy text as text. Only the explicit course response
+    // format carries typed selections. Never convert them into a Core grade.
+    let Ok(body) = serde_json::from_str::<Value>(answer) else {
+        return Ok(());
+    };
+    if body["schema"] != "archeaxis.openmaic-response/v1" {
+        return Ok(());
+    }
+    let invalid = || Error::Invalid("invalid course answer");
+    let values = body["values"].as_array().ok_or_else(invalid)?;
+    match body["question_type"].as_str() {
+        Some("single" | "short_answer") if values.len() == 1 => {}
+        Some("multiple") if !values.is_empty() => {}
+        _ => return Err(invalid()),
+    }
+    let mut seen = std::collections::HashSet::new();
+    for value in values {
+        let text = value.as_str().ok_or_else(invalid)?;
+        if text.trim().is_empty() || text.contains('\0') || !seen.insert(text) {
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn result_receipt(
     activity_id: &str,
     attempt_id: &str,
@@ -352,6 +404,14 @@ pub fn submit(
     }
     if origin != epoch(&tx)? {
         return Err(Error::Conflict("restored attempt requires a new attempt"));
+    }
+    // A blank edit is a draft, not a final answer. Do not consume its attempt
+    // or event ID. Already submitted v1 observations remain replayable above.
+    if request.answer.trim().is_empty() {
+        return Err(Error::Invalid("empty practice answer"));
+    }
+    if a.provider.id == "openmaic" {
+        validate_course_answer(&request.answer)?;
     }
     if a.provider.id == "deeptutor" && request.self_report && request.provider_correct.is_some() {
         return Err(Error::Invalid("self-report cannot be a provider grade"));

@@ -8,12 +8,12 @@ async function predict() {
     sdk: fileURLToPath(new URL('./lmstudio-sdk/node_modules/@lmstudio/sdk', import.meta.url)),
     sdk_version: '2.0.0',
     endpoint: 'ws://127.0.0.1:1234',
-    model: 'aaos-fast-4b',
-    model_key: 'qwen3.5-4b',
     reasoning_tokens: 1536,
   } : JSON.parse(readFileSync(new URL('./lmstudio-structured-runtime.json', import.meta.url), 'utf8'));
   const request = JSON.parse(readFileSync(0, 'utf8'));
-  if (runtime.endpoint !== 'ws://127.0.0.1:1234' || runtime.model !== request.model
+  if (runtime.endpoint !== 'ws://127.0.0.1:1234' || typeof request.model !== 'string'
+      || !request.model.trim() || request.model !== request.model.trim()
+      || (process.argv[2] !== '--packaged-fast-local' && runtime.model !== request.model)
       || !path.isAbsolute(runtime.sdk) || !Number.isSafeInteger(runtime.reasoning_tokens)
       || runtime.reasoning_tokens < 1) throw Error('Invalid local structured worker configuration');
   const installed = JSON.parse(readFileSync(path.join(runtime.sdk, 'package.json'), 'utf8'));
@@ -22,7 +22,9 @@ async function predict() {
   const quiet = () => {};
   const client = new LMStudioClient({baseUrl:runtime.endpoint, verboseErrorMessages:false,
                                      logger:{debug:quiet,info:quiet,warn:quiet,error:quiet}});
-  const matches = (await client.llm.listLoaded()).filter(m => m.identifier === request.model && m.modelKey === runtime.model_key);
+  const matches = (await client.llm.listLoaded()).filter(m => m.identifier === request.model
+    && typeof m.modelKey === 'string' && m.modelKey.length > 0
+    && (process.argv[2] === '--packaged-fast-local' || m.modelKey === runtime.model_key));
   if (matches.length !== 1) throw Error('Selected local instance is unavailable');
   const reasoningBudget = Math.min(runtime.reasoning_tokens, Math.floor(request.max_tokens * 3 / 4));
   const parent = process.ppid;
@@ -40,6 +42,8 @@ async function predict() {
     });
     const setting = result.predictionConfig.fields.find(f => f.key === 'llm.prediction.reasoning.budgetTokens')?.value;
     if (setting?.checked !== true || setting.value !== reasoningBudget) throw Error('Reasoning budget was not confirmed');
+    if (result.modelInfo.identifier !== request.model || result.modelInfo.modelKey !== matches[0].modelKey)
+      throw Error('Selected model changed');
     const stop = result.stats.stopReason;
     const finish = ['eosFound','stopStringFound'].includes(stop) ? 'stop'
       : ['maxPredictedTokensReached','contextLengthReached'].includes(stop) ? 'length' : 'error';

@@ -14,7 +14,8 @@ import { DeepTutorLearningPanel } from "./DeepTutorLearningPanel";
 import { FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
 import { SliderActivity } from "./SliderActivity";
 import { initialSliderProgress, type SliderProgress } from "../presentation/sliderActivity";
-import { documentPin, type DocumentPin } from "../presentation/openMaicGeneration";
+import { savedLearningGoal } from "./StudyRecordReader";
+import { documentPin, readSelectedMaterial, type DocumentPin } from "../presentation/openMaicGeneration";
 import { sameValue } from "../presentation/exchangeProof";
 import { practiceSnapshot } from "../presentation/pblPracticeHandoff";
 import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
@@ -261,6 +262,21 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState("");
   const [fault, setFault] = useState<{ cause: unknown }>();
   const [generationBusy, setGenerationBusy] = useState(false);
+  const [goalDirty,setGoalDirty]=useState(false);
+  const [builder,setBuilder]=useState<{scope:string;doc:DocumentDto;goal:string}>();
+  const activeBuilder=builder&&readerSource&&builder.scope===workspaceScope&&
+    sameValue(documentPin(builder.doc),documentPin(readerSource))?builder:undefined;
+  const otherPending=!!readerSource&&!!working?.state.pending_openmaic&&
+    !sameValue(working.state.pending_openmaic.material,documentPin(readerSource));
+  async function prepareLesson(){
+    if(!readerSource||!workspaceScope||!identity||otherPending)return;
+    await act(async current=>{
+      const doc=await readSelectedMaterial(documentPin(readerSource));
+      if(!current())return;
+      const goal=await savedLearningGoal(doc,identity).catch(()=>"");
+      if(current())setBuilder({scope:workspaceScope,doc,goal});
+    },"未能核对材料版本，未调用模型。");
+  }
   const [dirty, setDirty] = useState(false);
   const [positionReady, setPositionReady] = useState(false), [answersDirty, setAnswersDirty] = useState(false);
   const [companionOpen, setCompanionOpen] = useState(false);
@@ -296,14 +312,14 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
   }, [identity?.workspace_id, identity?.restore_epoch, identity?.recovery_requires_confirmation]);
   useEffect(() => { setPreview(null); }, [previewScope, scene]);
   const leaveState = busy || generationBusy ? "busy"
-    : dirty || answersDirty || companionDirty || position.current?.unresolved ? "dirty" : "ready";
+    : goalDirty || dirty || answersDirty || companionDirty || position.current?.unresolved ? "dirty" : "ready";
   useEffect(() => { onLeaveState?.(leaveState); }, [leaveState, onLeaveState]);
   useEffect(() => {
     if (!readerSource || !workspaceScope) return;
     const token = epoch.current;
     queueMicrotask(() => { if (epoch.current === token) void list(); });
   }, [workspaceScope, readerSource?.document_id, readerSource?.version, readerSource?.content_sha256]);
-  useEffect(() => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: dirty || answersDirty || busy || generationBusy || Boolean(position.current?.unresolved) } })); }, [owner, dirty, answersDirty, busy, generationBusy]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: goalDirty || dirty || answersDirty || busy || generationBusy || Boolean(position.current?.unresolved) } })); }, [owner, goalDirty, dirty, answersDirty, busy, generationBusy]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: false } })); }, [owner]);
   async function act(work: (current: () => boolean) => Promise<void>, fallback = "操作未确认，请先核对原内容。") {
     if (lock.current || generationBusy) return;
@@ -466,10 +482,10 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
     {(scene || readerSource) && <header className="fusion-classroom-head"><h3>{scene?.title || "课堂"}</h3>
       {scene && <button ref={companionTrigger} type="button" aria-controls={companionId} aria-expanded={companionOpen} onClick={() => setCompanionOpen(value => !value)}>{companionOpen ? "收起伴学" : "打开伴学"}</button>}
     </header>}
-    <div className="fusion-classroom-body" data-authoring={!readerSource || undefined} data-companion={Boolean(scene && companionOpen)}>
-    <nav className="fusion-scene-index" aria-label="场景文档"><h4>课程场景</h4>
+    <div className="fusion-classroom-body" data-authoring={!readerSource || !!activeBuilder || undefined} data-companion={Boolean(scene && companionOpen)}>
+    <nav className="fusion-scene-index" aria-label="场景文档"><h4>已存课件</h4>
     <button type="button" disabled={busy || generationBusy || Boolean(readerSource && !workspaceScope)}
-      onClick={() => void list()}>{readerSource ? "刷新此材料的课件" : "浏览生成场景文档"}</button>
+      onClick={() => void list()}>{readerSource ? "刷新此材料的课件" : "浏览课件"}</button>
     {readerSource && !workspaceScope && <p>请先确认工作区，再读取材料课件。</p>}
     <ul>{rows.map(row => {
       const title = row.title.startsWith(candidatePrefix) ? row.title.slice(candidatePrefix.length).trim() || row.title : row.title;
@@ -488,12 +504,17 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
     {cursor || remaining.length ? <button type="button" disabled={busy || generationBusy} onClick={() => void list(true)}>读取更多场景文档</button> : null}
     </nav>
     <div className="fusion-scene-main">
-    {workspaceScope && !readerSource && <OpenMaicLocalGeneration key={workspaceScope} onBusy={setGenerationBusy} openedScene={scene?.document}
+    {readerSource&&workspaceScope&&!activeBuilder&&(otherPending?
+      <p>另一份材料的课件请求待核对，请先到「学习与表达 → 课堂与外部课程」查看原结果。</p>:
+      <button type="button" disabled={busy||generationBusy} onClick={()=>void prepareLesson()}>用此材料生成课件</button>)}
+    {workspaceScope && (!readerSource||activeBuilder) && <OpenMaicLocalGeneration
+      pinnedMaterial={activeBuilder?.doc} initialGoal={activeBuilder?.goal} onGoalDirty={readerSource?setGoalDirty:undefined}
+      key={workspaceScope+(activeBuilder?.doc.content_sha256??"")} onBusy={setGenerationBusy} openedScene={scene?.document}
       blocked={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)}
-      onOpen={pin => void open(pin)} />}
+      onOpen={pin => void open(pin,readerSource?documentPin(readerSource):undefined)} />}
     {scene ? <article className="fusion-scene-stage" aria-label="固定版本课件"><h5>{scene.title}</h5>
       <p>场景版本 {scene.document.version} · {scene.sourceStatus === "current" ? "绑定材料仍为当前版本" : scene.sourceStatus === "historical" ? "绑定历史材料，未自动改用新版" : "材料当前性暂未核对"}</p>
-      {scene.sourceStatus === "historical" && <>
+      {scene.outlineSlide && <p>本页按大纲生成。请对照材料核实结论和引文。</p>}
         <button type="button" aria-controls={historicalId} aria-expanded={Boolean(historicalSource)} disabled={busy || generationBusy}
           onClick={() => historicalSource ? setHistoricalSource(null) : void openMaterial("reader")}>
           {historicalSource ? "收起固定材料" : "查看固定材料"}
@@ -504,7 +525,6 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
             <pre tabIndex={0}>{historicalSource.text_projection}</pre>
           </>}
         </section>
-      </>}
       <details><summary>呈现范围</summary><ul>{scene.limitations.map(text => <li key={text}>{text}</li>)}</ul></details>
       {scene.project ? <section aria-label="项目实践"><h6>{scene.project.title}</h6>
         <p>{scene.project.description}</p>
@@ -544,7 +564,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
         {scene.staticSlide ? <FixedMediaSlide key={JSON.stringify([identity?.workspace_id, identity?.restore_epoch,
           scene.document.document_id, scene.document.version, scene.document.content_sha256])}
           slide={scene.staticSlide} focusElement={action?.elementId} playback={playback} /> :
-          scene.slide ? <TextSlide slide={scene.slide} focusElement={action?.elementId} /> : null}
+          scene.slide ? <TextSlide slide={scene.slide} reflow={scene.outlineSlide} focusElement={action?.elementId} /> : null}
         {whiteboard && <section className="fusion-scene-whiteboard" aria-label="讲解白板">
           <h6>讲解白板</h6>
           <div className="fusion-scene-whiteboard-canvas">
@@ -564,7 +584,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
             <span>第 {step + 1} / {scene.steps.length} 步</span>
             <button type="button" disabled={busy || step === scene.steps.length - 1 || Boolean(position.current?.unresolved)
               || Boolean(playback && !playback.outcome)} onClick={() => moveTo(step + 1)}>下一步讲解</button></nav>
-        </section> : <p>此场景没有讲解步骤。</p>}
+        </section> : <p>{scene.narrationWarning ?? "此场景没有讲解步骤。"}</p>}
       </>}
       {(!scene.fallback || scriptedDiagram) && <>
         <button type="button" disabled={busy || !positionReady || working?.status !== "ready" || !position.current || Boolean(position.current.unresolved)} onClick={() => void save()}>保存阅读位置</button>
@@ -572,7 +592,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
         {dirty && !position.current?.unresolved ? <button type="button" disabled={busy} onClick={() => { setDirty(false); setMessage("本地阅读位置未保存；原保存位置未改变。"); }}>不保存本地阅读位置</button> : null}
       </>}
     </article> : busy || generationBusy || error || (readerSource && !workspaceScope) || (!rows.length && message) ? null : (
-      <p className="fusion-stage-empty">{rows.length ? "选择场景开始学习。" : readerSource ? "点击“刷新此材料的课件”查找课件。" : "打开已保存的场景，继续学习。"}</p>
+      <p className="fusion-stage-empty">{rows.length ? "选择课件开始学习。" : readerSource ? "点击“刷新此材料的课件”查找课件。" : "点击“浏览课件”查看已保存的课程。"}</p>
     )}
     </div>
     {scene && <aside ref={companionPane} tabIndex={-1} id={companionId} hidden={!companionOpen} className="fusion-scene-companion" aria-label="伴学助手"
@@ -584,7 +604,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState 
         companionTrigger.current?.focus();
       }}><h4>伴学助手</h4>
       {material ? <DeepTutorLearningPanel key={material.document_id + ":" + material.content_sha256} document={material}
-          historicalMaterial={scene.sourceStatus === "historical"} reviewGoal={review?.goal} onDirtyChange={companionChanged} />
+          materialStatus={scene.sourceStatus} reviewGoal={review?.goal} onDirtyChange={companionChanged} />
         : <><p>本场材料 · 第 {scene.source.version} 版</p>
           <button type="button" disabled={busy} onClick={() => void openMaterial("companion")}>打开固定材料与练习</button></>}
     </aside>}

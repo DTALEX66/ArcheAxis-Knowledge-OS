@@ -1,3 +1,4 @@
+import { readStudyRecord, savedLearningGoal } from "../components/StudyRecordReader";
 import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
@@ -456,6 +457,20 @@ describe("new material teaching UI recovery boundaries",()=>{
     expect([...control.querySelectorAll("option")].map(option=>option.getAttribute("value"))).toEqual(["","A","B","C","D"]);
     expect([...control.querySelectorAll("option")].map(option=>option.getAttribute("data-value"))).toEqual([null,"A","B","C","D"]);
     expect([...control.querySelectorAll("option")].map(option=>option.textContent)).toEqual(["请选择","A","B","C","D"]);
+    const goal=screen.getByLabelText("本次学习目标");
+    expect(goal).toHaveAttribute("readonly");
+    expect(goal).toHaveAccessibleDescription(/开始新一轮后可修改目标/);
+    const next=screen.getByRole("button",{name:"保留历史并开始新一轮"});
+    expect(next).toBeEnabled();
+    fireEvent.change(control,{target:{value:"A"}});
+    expect(next).toBeDisabled();
+    expect(screen.getByText("请先保存学习草稿，再开始新一轮。")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"保存学习草稿"}));
+    await waitFor(()=>expect(next).toBeEnabled());
+    fireEvent.click(next);
+    fireEvent.click(await screen.findByRole("button",{name:"取消"}));
+    expect(goal).toHaveValue("理解材料");
+    expect(screen.getByLabelText("你确认的正确选项")).toHaveValue("A");
   });
   it("offers the full material-to-feedback click flow with separate grants and honest result labels",async()=>{
     render(<DeepTutorLearningPanel document={material}/>);
@@ -590,4 +605,20 @@ it("leaves long personal goals intact instead of truncating a classroom prompt",
   expect(await screen.findByText(/合并后超过 4000 字/)).toBeVisible();
   expect(screen.queryByRole("button",{name:"加入本次学习目标"})).toBeNull();
   expect(screen.getByLabelText("本次学习目标")).toHaveValue(goal);
+});
+
+it("continues from a learning record only with the pinned material, goal and workspace",async()=>{
+  const s=new DeepTutorJourneySession(snapshot(material),scope,mock.call);
+  await s.load();s.value.purpose="比对西窗两次照度";await s.save();
+  const record=s.document!;
+  expect(await savedLearningGoal(material,scope)).toBe(s.value.purpose);
+  mock.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+    if(op==="document_version"&&payload.document_id===material.document_id&&payload.version===1)return material;
+    if(op==="document_get")return {...material,version:2,content_sha256:"d".repeat(64)};
+    throw new Error("unexpected request");
+  });
+  expect(await readStudyRecord(record,scope)).toMatchObject({doc:material,status:"historical",purpose:"比对西窗两次照度"});
+  await expect(readStudyRecord(record,{...scope,restore_epoch:"another"})).rejects.toThrow("当前工作区");
+  mock.call.mockResolvedValueOnce({...material,content_sha256:"c".repeat(64)});
+  await expect(readStudyRecord(record,scope)).rejects.toThrow("材料版本不一致");
 });

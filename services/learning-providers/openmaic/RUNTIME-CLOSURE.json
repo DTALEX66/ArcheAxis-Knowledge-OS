@@ -29,8 +29,8 @@
    "sha256": "d82ec18513d03af07f7317a668c9b76c412c402d442eda37334315edc56feb51"
   },
   "quiz-replay-worker.mjs": {
-   "bytes": 38392,
-   "sha256": "36b2c39126e9dfb614d3fdea2dc78fc2dd02eb01d6fca32d18cf087e1b00b4ef"
+   "bytes": 39363,
+   "sha256": "d135c758f0be7be8b700e6ce712e360fb562578674bc2d041e4a75d628e6137e"
   },
   "scene-build-worker.mjs": {
    "bytes": 7315,

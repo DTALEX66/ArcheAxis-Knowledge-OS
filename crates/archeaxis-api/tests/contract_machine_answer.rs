@@ -103,7 +103,7 @@ async fn actual_failure_status_and_clear_do_not_repeat_worker() {
         let basis: serde_json::Value =
             serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes())
                 .unwrap();
-        let body = serde_json::json!({"knowledge_id":id,"question":"Synthetic failure recovery","max_tokens":2048,"timeout_s":120,"client_request_id":"failure_recovery"});
+        let body = serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"Synthetic failure recovery","max_tokens":2048,"timeout_s":120,"client_request_id":"failure_recovery"});
         let entry = serde_json::json!({"journal_id":"failure_recovery","owner_knowledge_id":id,"operation":"answer","origin_restore_epoch":"initial","body":body});
         let payload = serde_json::json!({"workspace_id":basis["workspace_id"],"restore_epoch":basis["restore_epoch"],"state_revision":basis["state_revision"],"state":{"drafts":{},"opened_documents":[],"active_document":null,"page_id":null,"pending_machine":{"failure_recovery":entry}}});
         let response = router
@@ -218,7 +218,7 @@ async fn unfinished_durable_claim_refuses_before_worker_invocation() {
             |r| r.get(0),
         )
         .unwrap();
-    let request = serde_json::json!({"schema":"archeaxis.machine-answer-request/v1","knowledge_id":knowledge_id,"question":"Synthetic crash recovery","max_tokens":2048,"timeout_s":120,"context_grant":null,"context_sha256":format!("{:x}",Sha256::digest(context.as_bytes()))});
+    let request = serde_json::json!({"schema":"archeaxis.machine-answer-request/v1","knowledge_id":knowledge_id,"question":"Synthetic crash recovery","max_tokens":2048,"timeout_s":120,"context_grant":authorize(&router,&knowledge_id).await,"context_sha256":format!("{:x}",Sha256::digest(context.as_bytes()))});
     let value = serde_json::json!({"schema":"archeaxis.machine-execution-claim/v1","state":"IN_FLIGHT","request_sha256":format!("{:x}",Sha256::digest(request.to_string().as_bytes()))});
     conn.execute(
         "INSERT INTO workspace_meta(key,value) VALUES(?1,?2)",
@@ -226,7 +226,7 @@ async fn unfinished_durable_claim_refuses_before_worker_invocation() {
     )
     .unwrap();
     drop(conn);
-    let body=serde_json::json!({"knowledge_id":knowledge_id,"question":"Synthetic crash recovery","client_request_id":client}).to_string();
+    let body=serde_json::json!({"knowledge_id":knowledge_id,"context_grant":request["context_grant"],"question":"Synthetic crash recovery","client_request_id":client}).to_string();
     let (status, message) = post(&router, "/api/v1/machine/answers", &body).await;
     assert_eq!(status, 409);
     assert!(message.contains("UNVERIFIED"));
@@ -249,7 +249,7 @@ async fn journal_cancellation_is_attempt_bound_and_terminal_readback_follows_own
         .unwrap();
     let basis: serde_json::Value =
         serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
-    let body = serde_json::json!({"knowledge_id":id,"question":"Synthetic cancellation","max_tokens":2048,"timeout_s":30,"client_request_id":"cancel_fixed"});
+    let body = serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"Synthetic cancellation","max_tokens":2048,"timeout_s":30,"client_request_id":"cancel_fixed"});
     let entry = serde_json::json!({"journal_id":"cancel_fixed","owner_knowledge_id":id,"operation":"answer","origin_restore_epoch":"initial","body":body});
     let payload = serde_json::json!({"workspace_id":basis["workspace_id"],"restore_epoch":basis["restore_epoch"],"state_revision":basis["state_revision"],"state":{"drafts":{},"opened_documents":[],"active_document":null,"page_id":null,"pending_machine":{"cancel_fixed":entry}}});
     let response = router
@@ -356,7 +356,7 @@ async fn unfinished_retest_claim_cannot_be_bypassed_by_changing_knowledge_body()
     let (status, raw) = post(
         &router,
         "/api/v1/machine/answers",
-        &serde_json::json!({"knowledge_id":id,"question":question}).to_string(),
+        &serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":question}).to_string(),
     )
     .await;
     assert_eq!(status, 200, "{raw}");
@@ -375,8 +375,8 @@ async fn unfinished_retest_claim_cannot_be_bypassed_by_changing_knowledge_body()
         .0,
         200
     );
-    let body = serde_json::json!({"retest_of":correction["failed_task_id"],"knowledge_id":candidate,"question":question});
-    let normalized = serde_json::json!({"operation":"retest","request":{"knowledge_id":candidate,"question":question,"max_tokens":2048,"timeout_s":120,"context_grant":null,"asset_context_grant":null,"client_request_id":null,"retest_of":correction["failed_task_id"]}});
+    let body = serde_json::json!({"retest_of":correction["failed_task_id"],"knowledge_id":candidate,"context_grant":authorize(&router,candidate).await,"question":question});
+    let normalized = serde_json::json!({"operation":"retest","request":{"knowledge_id":candidate,"question":question,"max_tokens":2048,"timeout_s":120,"context_grant":body["context_grant"],"asset_context_grant":null,"client_request_id":null,"retest_of":correction["failed_task_id"]}});
     let claim_id = format!("retest_input_{}", hash(&normalized.to_string()));
     let conn = rusqlite::Connection::open(dir.path().join("db.sqlite")).unwrap();
     let old_body: String = conn
@@ -386,7 +386,7 @@ async fn unfinished_retest_claim_cannot_be_bypassed_by_changing_knowledge_body()
             |r| r.get(0),
         )
         .unwrap();
-    let cache_request = serde_json::json!({"retest_of":correction["failed_task_id"],"knowledge_id":candidate,"question":question,"max_tokens":2048});
+    let cache_request = serde_json::json!({"retest_of":correction["failed_task_id"],"knowledge_id":candidate,"context_grant":body["context_grant"],"question":question,"max_tokens":2048});
     let old_execution = serde_json::json!({"schema":"archeaxis.machine-retest-execution/v1","request":cache_request,"timeout_s":120,"context_sha256":hash(&old_body)});
     let claim = serde_json::json!({"schema":"archeaxis.machine-execution-claim/v1","state":"IN_FLIGHT","request_sha256":hash(&old_execution.to_string())});
     conn.execute(
@@ -496,6 +496,23 @@ print(json.dumps({'inventory_status':'READ_VERIFIED','loaded_status':'UNKNOWN','
     assert!(value["items"].as_array().unwrap().is_empty());
 }
 
+// Each eligible synthetic asset gets explicit, independently pinned consent.
+async fn authorize(router: &Router, id: &str) -> serde_json::Value {
+    let purpose = "isolated answer contract";
+    let body = serde_json::json!({"title":"Test authorization","editor_json":{
+        "type":"doc","content":[],"attrs":{"archeaxis_context_grant":{
+            "schema":"archeaxis.context-grant/v1","state":"granted","purpose":purpose,
+            "consumer":"local-machine","knowledge_id":id,"operations":["answer","retest"],
+            "authorization_basis":"synthetic test only","provenance":[],"expires_at":null
+        }}
+    }});
+    let (status, raw) = post(router, "/api/v1/documents", &body.to_string()).await;
+    assert_eq!(status, 201, "{raw}");
+    let doc: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    serde_json::json!({"document_id":doc["document_id"],"version":doc["version"],
+        "content_sha256":doc["content_sha256"],"purpose":purpose})
+}
+
 async fn post(router: &Router, path: &str, body: &str) -> (u16, String) {
     let response = router
         .clone()
@@ -529,7 +546,7 @@ async fn a_question_is_required_rather_than_answering_nothing() {
 }
 
 #[tokio::test]
-async fn an_unknown_knowledge_item_is_a_not_found_rather_than_a_free_answer() {
+async fn an_unauthorized_request_does_not_disclose_unknown_knowledge() {
     // Without this, a typo in the id would silently answer from nothing and look like a capability.
     let (_dir, router, _) = fixture().await;
     let (status, body) = post(
@@ -539,8 +556,8 @@ async fn an_unknown_knowledge_item_is_a_not_found_rather_than_a_free_answer() {
     )
     .await;
 
-    assert_eq!(status, 404, "{body}");
-    assert!(body.contains("no knowledge item"), "{body}");
+    assert_eq!(status, 403, "{body}");
+    assert!(!body.contains("no knowledge item"), "{body}");
 }
 
 #[tokio::test]
@@ -560,7 +577,7 @@ async fn candidate_and_deprecated_knowledge_are_refused_before_inference() {
                 .to_string(),
         )
         .await;
-        assert_eq!(status, 404, "{body}");
+        assert_eq!(status, 403, "{body}");
     }
 }
 
@@ -578,24 +595,25 @@ async fn active_personal_knowledge_is_allowed_but_superseded_knowledge_is_not() 
         "human",
     )
     .unwrap();
-    let request = serde_json::json!({"knowledge_id":personal,"question":"what?"});
+    let request = serde_json::json!({"knowledge_id":personal,"context_grant":authorize(&router,&personal).await,"question":"what?"});
     assert_eq!(
         post(&router, "/api/v1/machine/answers", &request.to_string())
             .await
             .0,
         200
     );
+    let original_grant = authorize(&router, &id).await;
     conn.execute(
         "INSERT INTO knowledge_supersedes(old_knowledge_id,new_knowledge_id) VALUES(?1,?2)",
         [&id, &personal],
     )
     .unwrap();
-    let request = serde_json::json!({"knowledge_id":id,"question":"what?"});
+    let request = serde_json::json!({"knowledge_id":id,"context_grant":original_grant,"question":"what?"});
     assert_eq!(
         post(&router, "/api/v1/machine/answers", &request.to_string())
             .await
             .0,
-        404
+        403
     );
     assert_eq!(
         std::fs::read_to_string(dir.path().join("answer.count")).unwrap(),
@@ -669,7 +687,7 @@ async fn an_answer_is_either_a_labelled_candidate_or_a_named_failure() {
     // and a defect in the test rather than in the route.
     let question = "What writes the canonical store, and is the release frozen?";
     let body =
-        format!(r#"{{"knowledge_id":"{knowledge_id}","question":"{question}","timeout_s":120}}"#);
+        serde_json::json!({"knowledge_id":knowledge_id,"context_grant":authorize(&router,&knowledge_id).await,"question":question,"timeout_s":120}).to_string();
     let (status, body) = post(&router, "/api/v1/machine/answers", &body).await;
 
     match status {
@@ -714,7 +732,7 @@ async fn an_answer_is_either_a_labelled_candidate_or_a_named_failure() {
 #[tokio::test]
 async fn persisted_answer_correction_review_and_retest_form_one_chain() {
     let (dir, router, id) = fixture().await;
-    let request = serde_json::json!({"knowledge_id":id,"question":"what writes the store?"});
+    let request = serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"what writes the store?"});
     let (status, answer) = post(&router, "/api/v1/machine/answers", &request.to_string()).await;
     assert_eq!(status, 200, "{answer}");
     let answer: serde_json::Value = serde_json::from_str(&answer).unwrap();
@@ -730,13 +748,13 @@ async fn persisted_answer_correction_review_and_retest_form_one_chain() {
     assert_eq!(status, 200, "{correction}");
     let correction: serde_json::Value = serde_json::from_str(&correction).unwrap();
     let candidate = correction["correction_candidate_id"].as_str().unwrap();
-    let retest = serde_json::json!({"retest_of":correction["failed_task_id"],
+    let mut retest = serde_json::json!({"retest_of":correction["failed_task_id"],
         "knowledge_id":candidate,"question":request["question"]});
     assert_eq!(
         post(&router, "/api/v1/machine/retests", &retest.to_string())
             .await
             .0,
-        404
+        403
     );
     assert_eq!(
         post(
@@ -748,6 +766,7 @@ async fn persisted_answer_correction_review_and_retest_form_one_chain() {
         .0,
         200
     );
+    retest["context_grant"] = authorize(&router, candidate).await;
     let (status, result) = post(&router, "/api/v1/machine/retests", &retest.to_string()).await;
     assert_eq!(status, 200, "{result}");
     let result: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -811,7 +830,7 @@ async fn persisted_answer_correction_review_and_retest_form_one_chain() {
         200
     );
     let second_retest = serde_json::json!({
-        "retest_of": second["failed_task_id"], "knowledge_id": second_id,
+        "retest_of": second["failed_task_id"], "knowledge_id": second_id, "context_grant": authorize(&router,second_id).await,
         "question": request["question"]
     });
     let (status, response) = post(
@@ -836,7 +855,7 @@ else:
  p.write_text(str(int(p.read_text())+1) if p.exists() else '1')
  print(json.dumps({'answer':'Synthetic answer','model':model,'requested_model':model,'loss_receipt':{'params':{'authority':'candidate'}}}))
 "#).unwrap();
-    let mut request = serde_json::json!({"knowledge_id":id,"question":"what writes?","model":"m1"});
+    let mut request = serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"what writes?","model":"m1"});
     assert_eq!(
         post(&router, "/api/v1/machine/answers", &request.to_string())
             .await
@@ -888,7 +907,7 @@ else:
         post(&router, "/api/v1/machine/retests", &retest.to_string())
             .await
             .0,
-        404
+        403
     );
     assert_eq!(
         post(
@@ -900,6 +919,7 @@ else:
         .0,
         200
     );
+    retest["context_grant"] = authorize(&router, candidate).await;
     let (status, raw) = post(&router, "/api/v1/machine/retests", &retest.to_string()).await;
     assert_eq!(status, 200, "{raw}");
     let first: serde_json::Value = serde_json::from_str(&raw).unwrap();
@@ -949,7 +969,7 @@ async fn failed_worker_diagnostic_is_safe_and_never_creates_success_task() {
         let (status, body) = post(
             &router,
             "/api/v1/machine/answers",
-            &serde_json::json!({"knowledge_id":id,"question":"synthetic question"}).to_string(),
+            &serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"synthetic question"}).to_string(),
         )
         .await;
         assert_eq!(status, 503, "{body}");
@@ -967,7 +987,7 @@ async fn failed_worker_diagnostic_is_safe_and_never_creates_success_task() {
 
 async fn assert_failed_worker_measurements(retest: bool) {
     let (dir, router, id) = fixture().await;
-    let mut request = serde_json::json!({"knowledge_id":id,"question":"SYNTHETIC_PRIVATE question","client_request_id":"diagnostic_failure"});
+    let mut request = serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"SYNTHETIC_PRIVATE question","client_request_id":"diagnostic_failure"});
     let path = if retest {
         let (status, raw) = post(&router, "/api/v1/machine/answers", &request.to_string()).await;
         assert_eq!(status, 200, "{raw}");
@@ -992,7 +1012,7 @@ async fn assert_failed_worker_measurements(retest: bool) {
             .0,
             200
         );
-        request = serde_json::json!({"knowledge_id":candidate,"question":"SYNTHETIC_PRIVATE question","retest_of":correction["failed_task_id"]});
+        request = serde_json::json!({"knowledge_id":candidate,"context_grant":authorize(&router,candidate).await,"question":"SYNTHETIC_PRIVATE question","retest_of":correction["failed_task_id"]});
         "/api/v1/machine/retests"
     } else {
         "/api/v1/machine/answers"
@@ -1102,7 +1122,7 @@ p.write_text(str(int(p.read_text())+1) if p.exists() else '1')
 print(json.dumps({'schema':'archeaxis.machine-worker-failure/v1','reason_code':'MODEL_CALL_FAILED'}))
 sys.exit(1)
 "#).unwrap();
-    let body=serde_json::json!({"knowledge_id":id,"question":"Synthetic bounded failure","client_request_id":"bounded_failure"}).to_string();
+    let body=serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"Synthetic bounded failure","client_request_id":"bounded_failure"}).to_string();
     for attempt in 1..=3 {
         let (status, raw) = post(&router, "/api/v1/machine/answers", &body).await;
         assert_eq!(status, 503, "{raw}");
@@ -1159,7 +1179,7 @@ print(json.dumps({'answer':'{"writer":"Python worker","frozen":false}', 'model':
  'response_format':f,'response_format_sha256':h,'format_validation':'VALID','answer_source':'content',
  'finish_reason':'stop','truncated':False,'loss_receipt':{'params':{'authority':'candidate'}}}))
 "#).unwrap();
-    let mut request = serde_json::json!({"knowledge_id":id,"question":"what writes the store?",
+    let mut request = serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"what writes the store?",
         "client_request_id":"structured-shape","response_format":structured_format()});
     let mut bad = request.clone();
     bad["response_format"]["json_schema"]["schema"]["properties"]["writer"]["const"] =
@@ -1219,7 +1239,7 @@ print(json.dumps({'answer':'{"writer":"Python worker","frozen":false}', 'model':
     .await;
     assert_eq!(status, 200, "{raw}");
     let correction: serde_json::Value = serde_json::from_str(&raw).unwrap();
-    let mut retest = serde_json::json!({"knowledge_id":id,"question":request["question"],"retest_of":correction["failed_task_id"]});
+    let mut retest = serde_json::json!({"knowledge_id":id,"context_grant":request["context_grant"],"question":request["question"],"retest_of":correction["failed_task_id"]});
     assert_eq!(
         post(&router, "/api/v1/machine/retests", &retest.to_string())
             .await
@@ -1265,7 +1285,7 @@ print(json.dumps({'answer':'{"writer":"Python worker","frozen":false}', 'model':
 #[tokio::test]
 async fn structured_answer_rejects_worker_that_drops_format_without_success_publication() {
     let (dir, router, id) = fixture().await;
-    let request = serde_json::json!({"knowledge_id":id,"question":"what writes?","client_request_id":"dropped-format","response_format":structured_format()});
+    let request = serde_json::json!({"knowledge_id":id,"context_grant":authorize(&router,&id).await,"question":"what writes?","client_request_id":"dropped-format","response_format":structured_format()});
     let (status, raw) = post(&router, "/api/v1/machine/answers", &request.to_string()).await;
     assert_eq!(status, 503, "{raw}");
     let receipt: serde_json::Value = serde_json::from_str(&raw).unwrap();

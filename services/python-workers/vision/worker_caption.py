@@ -41,14 +41,11 @@ ENGINE_VERSION = "0.2.0"
 # R15/F04: the identity advertised in the sidecar handshake for this route.
 WORKER_IDENTITY = "python-worker-caption-ndjson"
 
-# The declaration supplies the current LM Studio lane. An undeclared staged runtime uses the
-# same endpoint; the old model spelling exists only for explicit legacy overrides.
-OLLAMA_MODEL = "qwen2.5vl:7b"
+# Discovery identifies a service only. The caller must select a model.
 OPENAI_BASE = "http://127.0.0.1:1234/v1"
-OPENAI_MODEL = "qwen2.5-vl-7b-instruct"
 
 FALLBACK_LANES = [
-    {"protocol": "openai", "base": OPENAI_BASE, "model": OPENAI_MODEL, "name": "undeclared-fallback"},
+    {"protocol": "openai", "base": OPENAI_BASE, "model": None, "name": "undeclared-fallback"},
 ]
 
 
@@ -77,12 +74,8 @@ def _declared_lanes() -> list[dict]:
         return [dict(lane, declared=False) for lane in FALLBACK_LANES]
     if not lanes:
         return [dict(lane, declared=False) for lane in FALLBACK_LANES]
-    return [{**lane, "model": lane.get("model") or (
-        OPENAI_MODEL if lane["protocol"] == "openai" else OLLAMA_MODEL), "declared": True}
-        for lane in lanes]
+    return [{**lane, "model": None, "declared": True} for lane in lanes]
 
-
-DEFAULT_MODEL = OPENAI_MODEL
 
 PROMPT_TEMPLATE = (
     "Describe this image for a knowledge workspace. "
@@ -107,6 +100,7 @@ def _endpoint() -> dict:
     that assumed one shape would break on the other. When nothing answers, the failure names
     each declared lane and where it came from, instead of pointing at one hardcoded address.
     """
+    chosen = _env("ARCHEAXIS_CAPTION_MODEL") or None
     explicit = _env("ARCHEAXIS_CAPTION_ENDPOINT")
     if explicit:
         protocol = _env("ARCHEAXIS_CAPTION_PROTOCOL") or (
@@ -114,11 +108,10 @@ def _endpoint() -> dict:
         return {
             "protocol": protocol,
             "base": explicit.rstrip("/"),
-            "model": _env("ARCHEAXIS_CAPTION_MODEL")
-            or (OPENAI_MODEL if protocol == "openai" else OLLAMA_MODEL),
+            "model": chosen,
             "discovered": False,
         }
-    lanes = _declared_lanes()
+    lanes = [{**lane, "model": chosen} for lane in _declared_lanes()]
     for candidate in lanes:
         try:
             with local_urlopen(
@@ -166,6 +159,9 @@ def probe(model: str | None = None) -> dict:
             "endpoint": endpoint["base"],
             "protocol": endpoint["protocol"],
         }
+    if not model or not model.strip():
+        return {"capability": False, "reason": "MODEL_NOT_SELECTED", "engine": ENGINE,
+                "available": installed, "protocol": endpoint["protocol"], "endpoint": endpoint["base"]}
     if model not in installed:
         return {
             "capability": False,
@@ -267,6 +263,8 @@ def describe(image: Path, model: str | None = None, timeout_s: int = 300, *, req
     if endpoint.get("protocol") not in {"openai", "ollama"}:
         raise CaptionError("protocol_refused", "Unsupported local vision protocol")
     model = model or endpoint["model"]
+    if not model or not model.strip():
+        raise CaptionError("model_not_selected", "Select a local vision model before describing an image")
     encoded = base64.b64encode(image.read_bytes()).decode("ascii")
     started = time.monotonic()
     trace = {"mime": mime}
@@ -398,7 +396,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="ArcheAxis vision description worker")
     parser.add_argument("input", nargs="?", help="image file")
     parser.add_argument("--model", default=None,
-                        help="override the model; the endpoint's own default is used otherwise")
+                        help="select a model explicitly or set ARCHEAXIS_CAPTION_MODEL")
     parser.add_argument("--probe", action="store_true")
     args = parser.parse_args()
     if args.probe:

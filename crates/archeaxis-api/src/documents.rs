@@ -319,9 +319,36 @@ pub(crate) async fn restore(
     .await
 }
 pub(crate) async fn read(State(state): State<AppState>, Path(id): Path<String>) -> Response {
-    crate::with_store(state, move |conn| match document::read(conn, &id, None) {
-        Ok(value) => Json(value).into_response(),
-        Err(error) => failure(error),
+    crate::with_store(state, move |conn| {
+        let mut value = match document::read(conn, &id, None) {
+            Ok(value) => value,
+            Err(error) => return failure(error),
+        };
+        // A restored document retains its original bytes and "granted" flag. Only the
+        // current GET carries the additional read-only, workspace-bound observation.
+        if value["editor_json"]["attrs"]["archeaxis_context_grant"].is_object() {
+            use archeaxis_domain::ui_state::existing_workspace_id;
+            use archeaxis_store_sqlite::authorization_fence::{
+                authorization_epoch, grant_is_fenced,
+            };
+            let (Ok(workspace), Ok(epoch), Ok(fenced)) = (
+                existing_workspace_id(conn),
+                authorization_epoch(conn),
+                grant_is_fenced(conn, &id),
+            ) else {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"code":"CONTEXT_ACCESS_UNAVAILABLE"})),
+                )
+                    .into_response();
+            };
+            value["context_grant_access"] = json!({
+                "workspace_id": workspace,
+                "restore_epoch": epoch.as_deref().unwrap_or("initial"),
+                "fenced": fenced
+            });
+        }
+        Json(value).into_response()
     })
     .await
 }

@@ -36,6 +36,33 @@ def cell_locations() -> list[dict]:
     return RESULT["loss_receipt"]["params"]["format"]["locations"]
 
 
+def test_merged_ranges_keep_sheet_and_absolute_extent_without_inventing_cells(tmp_path, monkeypatch):
+    book = Workbook()
+    first = book.active
+    first.title = "西区"
+    first.merge_cells("C5:D5")
+    first.merge_cells("A1:B2")
+    second = book.create_sheet("西区乙")
+    second.merge_cells("C5:E7")
+    first["A1"] = first["C5"] = second["C5"] = "同值"
+    path = tmp_path / "offset.xlsx"
+    book.save(path)
+    fmt = worker._xlsx_text(path)["loss_receipt"]["params"]["format"]
+    assert [cell["path"] for cell in fmt["locations"]] == ["西区!A1", "西区!C5", "西区乙!C5"]
+    assert fmt["merged_ranges"] == [
+        {"sheet": "西区", "range": "A1:B2"},
+        {"sheet": "西区", "range": "C5:D5"},
+        {"sheet": "西区乙", "range": "C5:E7"},
+    ]
+    assert fmt["merged_ranges_total"] == 3 and not fmt["merged_ranges_capped"]
+    monkeypatch.setattr(worker, "CELL_LOCATION_CAP", 1)
+    receipt = worker._xlsx_text(path)["loss_receipt"]
+    limited = receipt["params"]["format"]
+    assert limited["merged_ranges"] == fmt["merged_ranges"][:1]
+    assert limited["merged_ranges_total"] == 3 and limited["merged_ranges_capped"]
+    assert "merged ranges capped at 1 of 3" in receipt["loss_note"]
+
+
 def test_a_cell_reports_a_location_of_its_own() -> None:
     locations = cell_locations()
     assert locations, "the projection has cells, so it must report cell locations"

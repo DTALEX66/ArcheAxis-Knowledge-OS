@@ -33,6 +33,8 @@ async function docId(prefix: string, request: string) {
 function fixture({ lostOutlineAck = false, missingOutline = false, wrongScene = false, outlineFailure = 502, reason = "", sceneTimeout = false, lateScene = false } = {}) {
   const documents = new Map([[material.document_id, material]]);
   bridge.call.mockImplementation(async (op, payload = {}) => {
+    if (op === "model_configuration_get") return {revision:7,workspace_id:savedWorkspace.workspace_id,restore_epoch:savedWorkspace.restore_epoch,
+      profiles:{chosen:{model:"arbitrary-id",protocol:"ollama",credential_ref:null},external:{model:"cloud",protocol:"openai-buffered"}}};
     if (op === "documents_list") return { documents: [material], next_cursor: null };
     if (op === "document_version") {
       const found = documents.get(payload.document_id);
@@ -193,6 +195,37 @@ it("shows the pinned version when refreshing the list until the newer version is
   expect(calls("document_version").at(-1)?.[1]).toEqual({ document_id: material.document_id, version: 2 });
   expect(calls(outlineOperation)).toHaveLength(0);
   expect(calls(sceneOperation)).toHaveLength(0);
+});
+
+it("uses the explicitly chosen local profile for both confirmations without starting on selection", async () => {
+  fixture();
+  await enter();
+  fireEvent.click(screen.getByRole("button",{name:"选择已配置的本地模型"}));
+  const dropdown=await screen.findByLabelText("生成模型");
+  expect(screen.queryByRole("option",{name:/cloud/})).toBeNull();
+  expect(screen.getByRole("button",{name:"确认在本机生成大纲"})).toBeDisabled();
+  fireEvent.change(dropdown, { target: { value: "chosen" } });
+  expect(calls(outlineOperation)).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "确认在本机生成大纲" }));
+  const section = await screen.findByLabelText("要生成的章节");
+  expect(calls(outlineOperation)[0][1].body).toMatchObject({model:"arbitrary-id",local_profile:{profile_id:"chosen",revision:7}});
+  fireEvent.change(section, { target: { value: "diagram_a" } });
+  expect(calls(sceneOperation)).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "确认在本机生成所选章节" }));
+  await screen.findByRole("button", { name: "打开本次生成的课件" });
+  expect(calls(sceneOperation)[0][1].body).toMatchObject({model:"arbitrary-id",local_profile:{profile_id:"chosen",revision:7}});
+  expect(calls(sceneOperation)).toHaveLength(1);
+});
+
+it("stops before saving a pending request when a selected model becomes stale", async()=>{
+  fixture();await enter();
+  fireEvent.click(screen.getByRole("button",{name:"选择已配置的本地模型"}));
+  fireEvent.change(await screen.findByLabelText("生成模型"),{target:{value:"chosen"}});
+  bridge.call.mockResolvedValueOnce({revision:8,profiles:{}});
+  fireEvent.click(screen.getByRole("button",{name:"确认在本机生成大纲"}));
+  await screen.findByText(/模型配置已变化/);
+  expect(calls(outlineOperation)).toHaveLength(0);
+  expect(savedWorkspace.state.pending_openmaic).toBeFalsy();
 });
 
 it("requires two explicit confirmations and opens just the verified saved scene", async () => {
@@ -736,6 +769,7 @@ it("clears the quiz basis on refresh, keeps the original selected and never appl
 
 it("keeps outline-only generation explicit and never sends a previously selected excerpt", async () => {
   const {source}=await chooseStoredQuiz();
+  expect(screen.getByText(/出题和讲解.*两次/)).toBeVisible();
   const outlineOnly=screen.getByRole("radio",{name:"只用大纲"});
   expect(outlineOnly).not.toBeChecked();
   expect(consentBox()).not.toBeChecked();

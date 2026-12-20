@@ -1,3 +1,4 @@
+import {assertReadingWrite} from "../presentation/coreReadingPlace";
 // Native finite business commands only. No URL, method or credential reaches UI.
 import { assertMaterialQuestionDto } from "./generated/material-question";
 import { ApiError } from "./client";
@@ -144,6 +145,12 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
     try { if(Object.keys(payload).length!==1||!("body" in payload))throw new Error("invalid wrapper");assertCoreDto(teachingInput[operation]!,payload.body); }
     catch { throw new ApiError(422,"教学请求格式无效；没有发送生成、接纳或反馈操作。","incompatible"); }
   }
+  if(operation==="reading_place_read"||operation==="reading_place_write"){
+    try {
+      if(operation==="reading_place_read"){if(Object.keys(payload).length!==0)throw Error("invalid wrapper");}
+      else {if(Object.keys(payload).length!==1||!("body" in payload))throw Error("invalid wrapper");assertReadingWrite(payload.body);}
+    } catch {throw new ApiError(422,"阅读位置请求格式无效；未发送保存。","incompatible");}
+  }
   if (operation === "semantic_search") {
     try {
       if (Object.keys(payload).length !== 1 || !("body" in payload)) throw new Error("invalid payload");
@@ -187,6 +194,28 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       if (admission) throw new ApiError(409, "能力已禁用，原请求未受理；启用后可显式同请求重试。", "unavailable", undefined, admission);
     }
     const refusal = response.body as Record<string,unknown> | null;
+    if (["course_openmaic_outline_generate","course_openmaic_interactive_outline_generate","course_openmaic_scene_generate"].includes(operation)
+        && response.status===409 && refusal?.code==="MATERIAL_REVIEW_REQUIRED" && refusal.worker_invoked===false) {
+      const error=new ApiError(409,"材料核对结果已变化，请重新核对固定版本。未启动生成。");
+      error.openMaicReason="MATERIAL_REVIEW_REQUIRED";
+      throw error;
+    }
+    if (["course_openmaic_outline_generate","course_openmaic_interactive_outline_generate","course_openmaic_scene_generate"].includes(operation)
+        && refusal?.retryable === false && (
+          (response.status === 422 && refusal.code === "AAK-VAL-001" && refusal.stage === "model_selection")
+          || (response.status === 503 && refusal.stage === "local_model"
+              && (refusal.worker_outcome as {reason?:unknown}|null)?.reason === "MODEL_SELECTION_REQUIRED"))) {
+      const error = new ApiError(response.status,"请先选择已配置的本地模型。");
+      error.openMaicReason = "MODEL_SELECTION";
+      throw error;
+    }
+    if (operation === "course_openmaic_scene_generate" && response.status === 422
+        && refusal?.code === "AAK-VAL-001" && refusal.stage === "slide_reply" && refusal.retryable === false
+        && (refusal.worker_outcome as {status?: unknown} | null)?.status === "QUARANTINED") {
+      const error = new ApiError(422, "课件格式未通过检查，未保存本章。");
+      error.openMaicReason = "INVALID_SLIDE";
+      throw error;
+    }
     if (operation === "course_openmaic_outline_generate" && response.status === 422
         && refusal?.code === "AAK-VAL-001" && refusal.stage === "replay" && refusal.retryable === false) {
       const outcome = refusal.worker_outcome as {status?:unknown; differences?:unknown} | null;

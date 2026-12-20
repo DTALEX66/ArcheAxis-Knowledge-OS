@@ -40,7 +40,8 @@ function readCurrentness(value: unknown, knowledgeId: string): Currentness {
 }
 
 /** Always reads the original immutable knowledge ID; a successor is an explicit navigation only. */
-export function KnowledgeCurrentnessNotice({ knowledgeId, onOpenReference }: {
+export function KnowledgeCurrentnessNotice({ knowledgeId, onOpenReference, onRecheck }: {
+  onRecheck?: () => void;
   knowledgeId: string;
   onOpenReference?: (reference: ObjectReference) => void;
 }) {
@@ -73,11 +74,11 @@ export function KnowledgeCurrentnessNotice({ knowledgeId, onOpenReference }: {
       : view?.currentness === "not_current" ? "知识引用已失效，历史已保留。"
       : view?.status === "candidate" ? "当前知识候选，尚未接纳。"
       : "当前知识版本，内容仍需核验。"}</p>
-    {view?.superseded_by ? <p>后继修订：<code>{view.superseded_by}</code>（共 {view.successor_count} 项，未自动选择）
+    {view?.superseded_by ? <p>后续修订共 {view.successor_count} 项，未自动选择。
       {onOpenReference ? <button type="button" onClick={() => onOpenReference({ kind: "knowledge", knowledge_id: view.superseded_by! })}>查看首个后继修订</button> : null}
     </p> : null}
-    <details><summary>查看说明</summary><p>原引用和旧评价保持原绑定，核对版本不会授权 AI 使用或判定掌握。</p></details>
-    <button type="button" disabled={current.state === "reading"} onClick={() => setRevision(value => value + 1)}>重新核对当前性</button>
+    <details><summary>查看说明</summary>{view?.superseded_by?<p>后继修订：<code>{view.superseded_by}</code></p>:null}<p>原引用和旧评价保持原绑定，核对版本不会授权 AI 使用或判定掌握。</p></details>
+    <button type="button" disabled={current.state === "reading"} onClick={onRecheck ?? (() => setRevision(value => value + 1))}>重新核对当前性</button>
     {error!=null?<RawReceiptButton label="知识版本核对失败" payload={error}/>:null}
   </aside>;
 }

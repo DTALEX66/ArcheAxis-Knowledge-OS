@@ -6,7 +6,7 @@ import {useDraftOwner} from "../workspace/draftProtection";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { diagnoseModelConnection, readModelInventory } from "../runtime/modelConnection";
-import { addLmStudioPreset, addLmStudioQuickConnection, LM_STUDIO_DEFAULT_MAX_TOKENS } from "../runtime/lmStudioPreset";
+import { addLmStudioPreset, addLmStudioQuickConnection, missingLocalLanes, type LocalChoices, LM_STUDIO_DEFAULT_MAX_TOKENS } from "../runtime/lmStudioPreset";
 import type { ModelConfiguration, ModelPurpose, ModelLane, ModelProfile } from "../api/generated/model-configuration-contract";
 import "./ModelConfiguration.css";
 const purposes: ModelPurpose[] = ["answer","retest","material","companion","document_check","embedding"];
@@ -54,8 +54,27 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
  useEffect(()=>{if(materialBudgetLane)void load();return()=>{configurationRequest.current++;};},[materialBudgetLane]);
  useEffect(()=>()=>{presetRequest.current++;presetAbort.current?.abort();},[]);
  useEffect(()=>{connectionRequest.current++;connectionAbort.current?.abort();setConnectionStatus({status:"idle"});setFailure(previous=>previous?.action==="模型配置保存错误"?previous:null);return()=>{connectionRequest.current++;connectionAbort.current?.abort();};},[profileId,profile]);
- function editing(){if(!failure){setMessage("");setQuickMessage("");}}
+ function editing(){setDirectory(null);if(!failure){setMessage("");setQuickMessage("");}}
  function editProfile(value:ModelProfile){editing();if(value.protocol!==profile.protocol)setSecret("");setProfile(value);setProfileEdited(true);}
+ function newProfile(protocol:ModelProfile["protocol"]){
+  const cloud=protocol==="openai-buffered";
+  const previous=profilesWithEdit();
+  const prefix=cloud?"cloud":"local";
+  let id=prefix;
+  for(let index=2;Object.hasOwn(previous,id);index++)id=prefix+"-"+index;
+  editing();setSecret("");setDraftProfiles(previous);setProfileId(id);
+  setProfile({...blank,protocol,endpoint:"",timeout_s:cloud?60:blank.timeout_s});
+  setProfileEdited(false);
+ }
+ function switchProtocol(protocol:ModelProfile["protocol"]){
+  const crossesBoundary=(protocol==="openai-buffered")!==(profile.protocol==="openai-buffered");
+  if(crossesBoundary&&(Object.hasOwn(draftProfiles,profileId)||bindings.some(b=>b.profile_id===profileId))){
+   newProfile(protocol);
+   return;
+  }
+  editProfile({...profile,protocol,...(crossesBoundary?{endpoint:"",model:"",credential_ref:null}:{}),
+    timeout_s:protocol==="openai-buffered"?Math.min(profile.timeout_s,60):profile.timeout_s});
+ }
  function profilesWithEdit(){return {...draftProfiles,...(profileEdited||Object.hasOwn(draftProfiles,profileId)?{[profileId]:profile}:{})};}
  // Saving commits every edited profile, including those no longer selected.
  const draft=profilesWithEdit();
@@ -69,14 +88,14 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
   if(busy||quickBusy)return;
   if(dirty&&!await replace.request({
     title:"放弃未保存的修改？",
-    description:action==="read"?"重读会替换模型配置草稿。":"连接会替换草稿，并保存缺少的用途绑定。",
+    description:action==="read"?"重读会替换模型配置草稿。":"读取本机目录后，可选择模型并确认保存。",
     cancelLabel:"保留草稿",confirmLabel:action==="read"?"放弃并重读":"放弃并连接",tone:"danger",
   }))return;
   setSecret("");
   if(action==="read")await load();else await quickConnect();
  }
  const draftNotice=changed?<p role="status">模型配置有未保存的修改。</p>:null;
- function selectProfile(id:string){setSecret("");const drafts=profilesWithEdit();setDraftProfiles(drafts);setProfileId(id);setProfile(Object.hasOwn(drafts,id)?drafts[id]:blank);setProfileEdited(false);}
+ function selectProfile(id:string){editing();setSecret("");const drafts=profilesWithEdit();setDraftProfiles(drafts);setProfileId(id);setProfile(Object.hasOwn(drafts,id)?drafts[id]:blank);setProfileEdited(false);}
  async function storeCredential(){
   const value=secret;setSecret("");if(!value)return;clearFeedback();setBusy(true);
   try{const invoke=window.__TAURI__?.core?.invoke;if(!invoke)throw new Error("native_required");
@@ -85,30 +104,69 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
    editProfile({...profile,credential_ref:reference});setMessage("凭证已存入本机安全存储；请保存配置以绑定引用。");
   }catch{setFailure({action:"凭证写入错误",origin:{operation:"model_credential_create",result:"unconfirmed"}});setMessage("安全存储写入失败，输入已清空。");}finally{setSecret("");setBusy(false);}
  }
- async function load(){clearFeedback();const request=++configurationRequest.current;setBusy(true);try{const value=await coreCommand<ModelConfiguration>("model_configuration_get");if(request!==configurationRequest.current)return;setSnapshot(value);setDraftProfiles(value.profiles);setBindings(value.bindings);const id=(materialBudgetLane?value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===materialBudgetLane)?.profile_id:undefined)??(materialBudgetLane?"":Object.keys(value.profiles)[0]??"local");setProfileId(id);setProfile(Object.hasOwn(value.profiles,id)?value.profiles[id]:blank);setProfileEdited(false);setMessage(`已读取版本 ${value.revision}；保存后新请求使用用途绑定。`);}catch(error){if(request===configurationRequest.current){setFailure({action:"模型配置读取错误",origin:error});setMessage("配置读取失败，已保留草稿。");}}finally{if(request===configurationRequest.current)setBusy(false);}}
- async function save(){if(!snapshot)return;clearFeedback();setBusy(true);try{const configuration={...snapshot,profiles:Object.fromEntries(Object.entries({...draftProfiles,[profileId]:profile}).map(([id,value])=>[id,{...value,endpoint:materialBudgetLane?value.endpoint:value.endpoint.replace(/\/+$/,"")} ])),bindings};const value=await coreCommand<ModelConfiguration>("model_configuration_put",{body:{expected_revision:snapshot.revision,configuration}});setSnapshot(value);setDraftProfiles(value.profiles);setBindings(value.bindings);setProfile(value.profiles[profileId]??profile);setProfileEdited(false);setMessage(materialBudgetLane?`已保存版本 ${value.revision}；请回到材料问答点击“预览材料提问”，核对后确认新请求。旧请求不会重试。`:`已保存版本 ${value.revision}，新请求生效。`);}catch(error){
+ async function load(){setDirectory(null);clearFeedback();const request=++configurationRequest.current;setBusy(true);try{const value=await coreCommand<ModelConfiguration>("model_configuration_get");if(request!==configurationRequest.current)return;setSnapshot(value);setDraftProfiles(value.profiles);setBindings(value.bindings);const id=(materialBudgetLane?value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===materialBudgetLane)?.profile_id:undefined)??(materialBudgetLane?"":Object.keys(value.profiles)[0]??"local");setProfileId(id);setProfile(Object.hasOwn(value.profiles,id)?value.profiles[id]:blank);setProfileEdited(false);setMessage(`已读取版本 ${value.revision}；保存后新请求使用用途绑定。`);}catch(error){if(request===configurationRequest.current){setFailure({action:"模型配置读取错误",origin:error});setMessage("配置读取失败，已保留草稿。");}}finally{if(request===configurationRequest.current)setBusy(false);}}
+ async function save(){if(!snapshot||!changed)return;clearFeedback();setBusy(true);try{const configuration={...snapshot,profiles:Object.fromEntries(Object.entries(profilesWithEdit()).map(([id,value])=>[id,{...value,endpoint:materialBudgetLane?value.endpoint:value.endpoint.replace(/\/+$/,"")} ])),bindings};const value=await coreCommand<ModelConfiguration>("model_configuration_put",{body:{expected_revision:snapshot.revision,configuration}});setSnapshot(value);setDraftProfiles(value.profiles);setBindings(value.bindings);setProfile(value.profiles[profileId]??profile);setProfileEdited(false);setMessage(materialBudgetLane?`已保存版本 ${value.revision}；请回到材料问答点击“预览材料提问”，核对后确认新请求。旧请求不会重试。`:`已保存版本 ${value.revision}，新请求生效。`);}catch(error){
    const status=(error as {status?:unknown}|null)?.status;
    setFailure({action:"模型配置保存错误",origin:error});
    setMessage(typeof status==="number"&&[400,401,403,409,422].includes(status)
     ?"保存被拒绝，请核对配置与版本。":"保存结果未知，已保留草稿，请核对后再操作。");
   }finally{setBusy(false);}}
- async function preset(){if(!snapshot||busy)return;clearFeedback();setBusy(true);const request=++presetRequest.current;presetAbort.current?.abort();const controller=new AbortController();presetAbort.current=controller;const timer=setTimeout(()=>controller.abort(),5000);try{const names=await readModelInventory(blank,controller.signal);if(request!==presetRequest.current)return;const next=addLmStudioPreset({...snapshot,profiles:profilesWithEdit(),bindings},names);setDraftProfiles(next.profiles);setBindings(next.bindings);const id=next.bindings.find(binding=>binding.purpose==="material"&&binding.lane==="fast")?.profile_id??profileId;setProfileId(id);setProfile(next.profiles[id]??blank);setProfileEdited(false);setMessage("已补齐缺失的 LM Studio FAST/DEEP 配置草稿，保存后生效；已有绑定保留。模型加载需在本地服务完成。");}catch(error){if(request===presetRequest.current){const summary=reportFailure(error);setMessage(controller.signal.aborted?"本地模型目录读取超时；配置草稿保留。":summary);}}finally{clearTimeout(timer);if(request===presetRequest.current)setBusy(false);}}
- const [quickBusy,setQuickBusy]=useState(false);const [quickMessage,setQuickMessage]=useState("");
- async function quickConnect(){
-  clearFeedback();setQuickBusy(true);setQuickMessage("正在读取本机 LM Studio 模型目录…");
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),5000);
+ const [quickBusy,setQuickBusy]=useState(false);
+ const [quickMessage,setQuickMessage]=useState("");
+ const [directory,setDirectory]=useState<{names:string[];configuration:ModelConfiguration;draftOnly:boolean}|null>(null);
+ const [choices,setChoices]=useState<LocalChoices>({fast:"",deep:""});
+ async function quickConnect(draftOnly=false){
+  if(busy||quickBusy)return;
+  clearFeedback();setQuickBusy(true);setDirectory(null);setChoices({fast:"",deep:""});
+  setQuickMessage("正在读取本机模型目录…");
+  const request=++presetRequest.current;
+  presetAbort.current?.abort();
+  const controller=new AbortController();presetAbort.current=controller;
+  const timer=setTimeout(()=>controller.abort(),5000);
   try{
-   const names=await readModelInventory({endpoint:"http://127.0.0.1:1234/v1",protocol:"openai"},controller.signal);
-   const current=await coreCommand<ModelConfiguration>("model_configuration_get");
-   const next=addLmStudioQuickConnection(current,names);
-   const changed=next.bindings.length!==current.bindings.length;
-   const value=changed?await coreCommand<ModelConfiguration>("model_configuration_put",{body:{expected_revision:current.revision,configuration:next}}):current;
-   const id=value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===(materialBudgetLane??"fast"))?.profile_id??Object.keys(value.profiles)[0]??"local";
-   setSnapshot(value);setDraftProfiles(value.profiles);setBindings(value.bindings);setProfileId(id);setProfile(value.profiles[id]??blank);setProfileEdited(false);
-   setQuickMessage(changed?"已补齐并保存本机 LM Studio 的缺失用途绑定；新配置输出预算为 4096，已有配置与绑定保留。":"现有用途绑定已完整，已有配置与输出预算保留；未重复保存。");
-  }catch(error){const summary=reportFailure(error);setQuickMessage(controller.signal.aborted?"读取本机模型目录超时；请确认 LM Studio 服务已启动。":`连接未完成：${summary}`);}
-  finally{clearTimeout(timer);setQuickBusy(false);}
+   const names=[...new Set(await readModelInventory(blank,controller.signal))];
+   if(request!==presetRequest.current)return;
+   const configuration=draftOnly&&snapshot?{...snapshot,profiles:profilesWithEdit(),bindings}
+    :await coreCommand<ModelConfiguration>("model_configuration_get");
+   if(request!==presetRequest.current)return;
+   if(!missingLocalLanes(configuration).length){
+    setQuickMessage("现有用途绑定已完整，已有配置与输出预算保留，未重复保存。");return;
+   }
+   if(!names.length){setQuickMessage("目录中没有模型。请检查本地服务，或手动配置。");return;}
+   setDirectory({configuration,names,draftOnly});setQuickMessage("");
+  }catch(error){
+   if(request===presetRequest.current)setQuickMessage(controller.signal.aborted?"读取本机目录超时，请核对服务地址。":reportFailure(error));
+  }finally{clearTimeout(timer);if(request===presetRequest.current)setQuickBusy(false);}
  }
+ async function applySelection(){
+  if(!directory||busy||quickBusy)return;
+  const {configuration:current,names,draftOnly}=directory;
+  setQuickBusy(true);clearFeedback();
+  try{
+   const next=(draftOnly?addLmStudioPreset:addLmStudioQuickConnection)(current,names,choices);
+   setDirectory(null);
+   const value=draftOnly?next:await coreCommand<ModelConfiguration>("model_configuration_put",{body:{expected_revision:current.revision,configuration:next}});
+   const id=value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===(materialBudgetLane??"fast"))?.profile_id??Object.keys(value.profiles)[0]??"local";
+   if(!draftOnly)setSnapshot(value);
+   setDraftProfiles(value.profiles);setBindings(value.bindings);setProfileId(id);setProfile(value.profiles[id]??blank);setProfileEdited(false);
+   if(draftOnly)setMessage("已补齐缺失的用途绑定，保存后生效。");
+   else setQuickMessage("已保存所选模型，新配置输出预算为 4096，已有配置与绑定保留。");
+  }catch(error){setQuickMessage(reportFailure(error,"模型配置保存错误"));}
+  finally{setQuickBusy(false);}
+ }
+ const chooseLocal=directory&&<fieldset disabled={busy||quickBusy}>
+   <legend>选择本地对话模型</legend>
+   <p>仅补齐 AI 回答、复测、材料问答和陪伴的空缺。同一模型可用于两种速度。</p>
+   {missingLocalLanes(directory.configuration).map(lane=><label key={lane}>{lane==="fast"?"快速模型":"深度模型"}
+     <select value={choices[lane]} onChange={event=>setChoices({...choices,[lane]:event.target.value})}>
+       <option value="">请选择模型</option>
+       {directory.names.map(name=><option key={name} value={name}>{name}</option>)}
+     </select>
+   </label>)}
+   <button type="button" disabled={missingLocalLanes(directory.configuration).some(lane=>!choices[lane])}
+     onClick={()=>void applySelection()}>{directory.draftOnly?"应用到草稿":"保存所选模型与用途"}</button>
+   <button type="button" onClick={()=>setDirectory(null)}>取消选择</button>
+ </fieldset>;
  async function testConnection(){
   if(profile.protocol==="openai-buffered"){setConnectionStatus({status:"error",message:"云端配置仅在已确认的材料请求中使用；此处不发送云端诊断。"});return;}
   clearFeedback();const request=++connectionRequest.current;const controller=new AbortController();connectionAbort.current=controller;
@@ -132,7 +190,7 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
       : "仅影响本通道的新请求。"}</p>
      <label>最大输出 token <input aria-describedby={budgetScopeId} type="number" min="128" max="4096" step="1" value={profile.max_tokens} onChange={e=>editProfile({...profile,max_tokens:Number(e.target.value)})}/></label>
      {draftNotice}<button type="button" aria-describedby={budgetScopeId} disabled={!profileEdited||!Number.isInteger(profile.max_tokens)||profile.max_tokens<128||profile.max_tokens>4096} onClick={()=>void save()}>保存材料输出预算</button>
-    </fieldset></>:snapshot?<><p>当前材料通道尚未绑定有效模型，请先明确连接并保存用途绑定。</p><button type="button" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"正在连接…":"一键连接本机 LM Studio"}</button></>:null}
+    </fieldset></>:snapshot?<><p>当前材料通道尚未绑定有效模型，请先明确连接并保存用途绑定。</p><button type="button" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"正在连接…":"读取本机模型目录"}</button>{chooseLocal}</>:null}
    <button type="button" disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>重新读取材料模型配置</button>
    <p role="status">{message}</p>{!quickMessage&&connectionStatus.status!=="error"&&failureLink()}{quickMessage?<p role="status">{quickMessage}{failureLink()}</p>:null}
   </section>;
@@ -147,6 +205,19 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
  const sharedScope=draftUses.length>1?budgetScopeId:undefined;
  const otherScope=otherShared.length?budgetScopeId+"-remaining":undefined;
  const saveScope=[sharedScope,otherScope].filter(Boolean).join(" ")||undefined;
- return <div className="card" style={{padding:16}}>{replace.dialog}<h2>产品模型与用途绑定</h2>{draftNotice}<section className="model-quick-start" aria-label="快速连接本机模型"><p>请先在 LM Studio 加载模型，连接后将补齐缺少的用途绑定。</p><button type="button" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"正在连接…":"一键连接本机 LM Studio"}</button>{quickMessage&&<p role="status">{quickMessage}{failureLink()}</p>}</section><button disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>读取模型配置</button>{snapshot&&<details className="model-advanced"><summary>高级配置（协议、端点、凭据、用途绑定）</summary><fieldset disabled={busy||quickBusy}><legend>配置版本 {snapshot.revision}</legend><button type="button" onClick={()=>void preset()}>补齐 LM Studio FAST/DEEP 配置</button><label>选择配置 <select value={profileId} onChange={e=>selectProfile(e.target.value)}>{Array.from(new Set([...Object.keys(draftProfiles),profileId])).filter(Boolean).map(id=><option key={id} value={id}>{id}</option>)}</select></label><label>配置名称 <input value={profileId} onChange={e=>selectProfile(e.target.value)} /></label><label>{profile.protocol==="openai-buffered"?"云端 HTTPS 服务地址 ":"本地服务地址 "}<input value={profile.endpoint} onChange={e=>editProfile({...profile,endpoint:e.target.value})}/></label><button type="button" disabled={profile.protocol==="openai-buffered"||connectionStatus.status==="testing"||!profile.endpoint} onClick={()=>void testConnection()}>{connectionStatus.status==="testing"?"测试中...":"测试连接"}</button>{connectionStatus.status==="success"&&<p role="status">已找到模型，尚未测试回答。 <RawReceiptButton label="模型连接诊断" category="runtime" payload={{profile_id:profileId,endpoint:profile.endpoint,protocol:profile.protocol,model:profile.model,...connectionStatus}}/></p>}
-   {connectionStatus.status==="error"&&<p role="alert">{connectionStatus.message} {failureLink()}</p>}<label>协议 <select value={profile.protocol} onChange={e=>editProfile({...profile,protocol:e.target.value as ModelProfile["protocol"],timeout_s:e.target.value==="openai-buffered"?Math.min(profile.timeout_s,60):profile.timeout_s})}><option value="openai">LM Studio / OpenAI compatible</option><option value="ollama">Ollama（手动兼容）</option><option value="openai-buffered">云端 OpenAI buffered（仅材料）</option></select></label>{profile.protocol==="openai-buffered"?<><p>仅支持公网 HTTPS 域名。每次材料请求单独确认上传及未知费用。</p><label>凭证引用 <input placeholder="aak_cred_ + 32 位小写十六进制" value={profile.credential_ref??""} onChange={e=>editProfile({...profile,credential_ref:e.target.value||null})}/></label><p>仅填凭证引用，请勿填密钥。</p><label>新增云端密钥 <input type="password" autoComplete="off" maxLength={2560} value={secret} onChange={e=>setSecret(e.target.value)}/></label><button type="button" disabled={!secret||busy} onClick={()=>void storeCredential()}>存入本机安全存储</button><button type="button" disabled={!secret} onClick={()=>setSecret("")}>清空密钥输入</button><p>密钥仅存本机，请使用服务返回的固定模型 ID。</p></>:null}<label>模型名称 <input value={profile.model} onChange={e=>editProfile({...profile,model:e.target.value})}/></label>{sharedScope?<p id={sharedScope}>按当前绑定，共用配置的用途为{draftUses.join("、")}。保存后对新请求生效。</p>:null}<label>最大输出 token <input aria-describedby={sharedScope} type="number" min="128" max="4096" value={profile.max_tokens} onChange={e=>editProfile({...profile,max_tokens:Number(e.target.value)})}/></label><label>超时秒数 <input type="number" min="1" max={profile.protocol==="openai-buffered"?60:120} value={profile.timeout_s} onChange={e=>editProfile({...profile,timeout_s:Number(e.target.value)})}/></label>{purposes.flatMap(purpose=>lanes.map(lane=><label key={`${purpose}-${lane}`}>{purpose} / {lane.toUpperCase()} <select value={bindings.find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??""} onChange={e=>{editing();setBindings([...bindings.filter(b=>b.purpose!==purpose||b.lane!==lane),...(e.target.value?[{purpose,lane,profile_id:e.target.value}]:[])]);}}><option value="">未绑定（请求将阻止）</option>{Array.from(new Set([...Object.keys(draftProfiles),profileId])).filter(id=>Boolean(id)&&(purpose==="material"||(id===profileId?profile:draftProfiles[id])?.protocol!=="openai-buffered")).map(id=><option key={id} value={id}>{id}</option>)}</select></label>))}{otherScope?<p id={otherScope}>本次还会保存共用配置 {otherShared.join("、")}，对新请求生效。</p>:null}<button aria-describedby={saveScope} onClick={()=>void save()}>保存配置与用途绑定</button></fieldset></details>}<p role="status">{message}</p>{!quickMessage&&connectionStatus.status!=="error"&&failureLink()}</div>;
+ return <div className="card" style={{padding:16}}>{replace.dialog}<h2>产品模型与用途绑定</h2>{draftNotice}<section className="model-quick-start" aria-label="快速连接本机模型"><p>本机默认目录为 127.0.0.1:1234。其他地址、Ollama 或云端请点“读取模型配置”，自行填写协议、地址和模型名称。</p><button type="button" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"正在连接…":"读取本机模型目录"}</button>{!directory?.draftOnly&&chooseLocal}{quickMessage&&<p role="status">{quickMessage}{failureLink()}</p>}</section><button disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>读取模型配置</button>{snapshot&&<details className="model-advanced" open><summary>高级配置（协议、端点、凭据、用途绑定）</summary><fieldset disabled={busy||quickBusy}><legend>配置版本 {snapshot.revision}</legend><div className="model-profile-actions">
+    <button type="button" onClick={()=>newProfile("openai")}>新增本地配置</button>
+    <button type="button" onClick={()=>newProfile("openai-buffered")}>新增云端配置</button>
+    <button type="button" onClick={()=>void quickConnect(true)}>从本机目录选择模型</button>
+   </div>{directory?.draftOnly&&chooseLocal}<div className="model-pairs"><label>选择配置 <select value={profileId} onChange={e=>selectProfile(e.target.value)}>{Array.from(new Set([...Object.keys(draftProfiles),profileId])).filter(Boolean).map(id=><option key={id} value={id}>{id}</option>)}</select></label><label>配置名称 <input value={profileId} onChange={e=>selectProfile(e.target.value)} /></label></div><label>协议 <select value={profile.protocol} onChange={e=>switchProtocol(e.target.value as ModelProfile["protocol"])}><option value="openai">本地 OpenAI 兼容</option><option value="ollama">本地 Ollama</option><option value="openai-buffered">云端 OpenAI 兼容（仅材料问答）</option></select></label>
+   <label>{profile.protocol==="openai-buffered"?"云端 HTTPS 服务地址 ":"本地服务地址 "}<input value={profile.endpoint} onChange={e=>{
+     const endpoint=e.target.value;
+     if(profile.protocol==="openai-buffered"){
+      setSecret("");editProfile({...profile,endpoint,credential_ref:null});
+     }else editProfile({...profile,endpoint});
+    }}/></label><button type="button" disabled={profile.protocol==="openai-buffered"||connectionStatus.status==="testing"||!profile.endpoint} onClick={()=>void testConnection()}>{connectionStatus.status==="testing"?"测试中...":"测试连接"}</button>{connectionStatus.status==="success"&&<p role="status">已找到模型，尚未测试回答。 <RawReceiptButton label="模型连接诊断" category="runtime" payload={{profile_id:profileId,endpoint:profile.endpoint,protocol:profile.protocol,model:profile.model,...connectionStatus}}/></p>}
+   {connectionStatus.status==="error"&&<p role="alert">{connectionStatus.message} {failureLink()}</p>}{profile.protocol==="openai-buffered"?<><p>更换地址后需重新绑定凭证。仅支持公网 HTTPS 域名。每次材料请求单独确认上传及未知费用。</p><label>凭证引用 <input placeholder="aak_cred_ + 32 位小写十六进制" value={profile.credential_ref??""} onChange={e=>editProfile({...profile,credential_ref:e.target.value||null})}/></label><p>仅填凭证引用，请勿填密钥。</p><label>新增云端密钥 <input type="password" autoComplete="off" maxLength={2560} value={secret} onChange={e=>setSecret(e.target.value)}/></label><button type="button" disabled={!secret||busy} onClick={()=>void storeCredential()}>存入本机安全存储</button><button type="button" disabled={!secret} onClick={()=>setSecret("")}>清空密钥输入</button><p>密钥仅存本机，请填写所选服务提供的模型 ID。</p></>:null}<label>模型名称 <input value={profile.model} onChange={e=>editProfile({...profile,model:e.target.value})}/></label>{sharedScope?<p id={sharedScope}>按当前绑定，共用配置的用途为{draftUses.join("、")}。保存后对新请求生效。</p>:null}<div className="model-pairs"><label>最大输出 token <input aria-describedby={sharedScope} type="number" min="128" max="4096" value={profile.max_tokens} onChange={e=>editProfile({...profile,max_tokens:Number(e.target.value)})}/></label><label>超时秒数 <input type="number" min="1" max={profile.protocol==="openai-buffered"?60:120} value={profile.timeout_s} onChange={e=>editProfile({...profile,timeout_s:Number(e.target.value)})}/></label></div>
+   <h3>各用途使用的配置</h3>
+   <p>{profile.protocol==="openai-buffered"?"只有材料问答可选择云端配置。请选择快速或深度，用途不会自动切换。":"按需选择。没有绑定的用途不会自动调用其他模型。"}</p>
+   <div className="model-pairs">{purposes.flatMap(purpose=>lanes.map(lane=><label key={`${purpose}-${lane}`}>{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"} <select value={bindings.find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??""} onChange={e=>{editing();setBindings([...bindings.filter(b=>b.purpose!==purpose||b.lane!==lane),...(e.target.value?[{purpose,lane,profile_id:e.target.value}]:[])]);}}><option value="">未绑定</option>{Array.from(new Set([...Object.keys(draftProfiles),profileId])).filter(id=>Boolean(id)&&(purpose==="material"||(id===profileId?profile:draftProfiles[id])?.protocol!=="openai-buffered")).map(id=><option key={id} value={id}>{id}</option>)}</select></label>))}</div>{otherScope?<p id={otherScope}>本次还会保存共用配置 {otherShared.join("、")}，对新请求生效。</p>:null}<button aria-describedby={saveScope} disabled={!changed} onClick={()=>void save()}>保存配置与用途绑定</button></fieldset></details>}<p role="status">{message}</p>{!quickMessage&&connectionStatus.status!=="error"&&failureLink()}</div>;
 }

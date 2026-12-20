@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CourseSourceOrigin, SourceJourneyTarget } from "../presentation/sourceJourney";
 import { courseLearningTarget } from "../presentation/courseLearningTarget";
 import { coreCommand } from "../api/core";
 import { coreFailureReason } from "../presentation/labels";
@@ -31,13 +32,18 @@ function coursePage(value: unknown): { items: CourseRow[]; next: string | null }
 }
 
 /** One canonical course/learning journey shared by semantic pages 06 and 07. */
-export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTrail, initialItemKey, onLearningItem, onOpenPracticePreparation }: {
-  pageId?: string; onOpenPage?: (id: string) => void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
+export function CanonicalLearningJourneySpace({ reviewRequest, pageId = "06", libraryTabs = false, onOpenPage, onTrail, initialItemKey, onLearningItem, onOpenPracticePreparation, onReadSource, sourceVisitActive, courseReturn, consumeCourseReturn, activationRevision }: {
+  reviewRequest?:number; pageId?: string; libraryTabs?: boolean; onOpenPage?: (id: string) => void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
   initialItemKey?: string; onLearningItem?:(key:string)=>void;
   onOpenPracticePreparation?: (preparation: PblPracticeSnapshot) => void;
+  onReadSource?: (target: SourceJourneyTarget) => boolean;
+  sourceVisitActive?: boolean;
+  courseReturn?: CourseSourceOrigin;
+  consumeCourseReturn?: (receipt: CourseSourceOrigin) => void;
+  activationRevision?: number;
 }) {
   const [learningPane, setLearningPane] = useState<"courses"|"review"|"sources"|"imports"|"context">(pageId === "07" ? "courses" : "review");
-  useEffect(() => { setLearningPane(pageId === "07" ? "courses" : "review"); }, [pageId]);
+  useEffect(() => { setLearningPane(pageId === "07" ? "courses" : "review"); }, [pageId,reviewRequest]);
   const stageContent=useRef<HTMLDivElement>(null),paneOpener=useRef<HTMLElement|null>(null);
   function showLearningPane(next:typeof learningPane){
     if(next===learningPane)return;
@@ -63,6 +69,15 @@ export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTra
   const [courseId, setCourseId] = useState<string>();
   const [returnItemKey, setReturnItemKey] = useState<string>();
   const [courseRead, setCourseRead] = useState(0);
+  const [adoption,setAdoption]=useState<{receipt:CourseSourceOrigin;serial:number}>();
+  useEffect(()=>{
+    if(!courseReturn || !sourceVisitActive || adoption?.receipt===courseReturn)return;
+    setLearningPane("courses");
+    setCourseId(courseReturn.courseId);
+    setKnowledgeId(courseReturn.knowledgeId);
+    setReturnItemKey(`course:${courseReturn.courseId}:artifact:${courseReturn.artifactId}`);
+    setAdoption(previous=>({receipt:courseReturn,serial:(previous?.serial??0)+1}));
+  },[courseReturn,sourceVisitActive,adoption]);
   const [externalCourseOpen, setExternalCourseOpen] = useState(false);
   const [classroomVisited, setClassroomVisited] = useState(false);
   const [itemKey, setItemKey] = useState<string | undefined>(initialItemKey);
@@ -76,7 +91,7 @@ export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTra
   type ReadFailure = { label: string; message: string; cause: unknown };
   const [catalogFailure, setCatalogFailure] = useState<ReadFailure | null>(null);
   const [sourceFailure, setSourceFailure] = useState<ReadFailure | null>(null);
-  const failure = learningPane === "sources" ? sourceFailure : catalogFailure;
+  const failure = learningPane === "sources" ? sourceFailure : learningPane === "courses" ? catalogFailure : null;
   const reason = failure && coreFailureReason(failure.cause);
   const catalogEpoch = useRef(0), sourceEpoch = useRef(0);
   async function load(next?: string) {
@@ -132,35 +147,57 @@ export function CanonicalLearningJourneySpace({ pageId = "06", onOpenPage, onTra
   const topic = courses.find(course => course.manifest_id === courseId)?.title || knowledgeTitle || (pageId === "07" ? "课程与课时" : "");
   return <section className="stitch-learning-family fusion-learning" aria-label={pageId === "07" ? "课程与视觉教学内容" : "学习路径内容"} data-learning-pane={learningPane}>
     <header className="stitch-learning-topic">
-      {topic ? <div><h2>{topic}</h2></div> : null}
-      <div className="stitch-learning-topic-state"><span>{loaded ? "已读课程 · "+courses.length : courses.length ? "上次读取 · "+courses.length : "课程目录待读取"}</span>{itemKey ? <span>已选学习项目</span> : null}</div>
+      {pageId==="06"?<div><h2>学习路径</h2></div>:topic ? <div><h2>{topic}</h2></div> : null}
+      {pageId!=="06"&&<div className="stitch-learning-topic-state"><span>{loaded ? "已读课程 · "+courses.length : courses.length ? "上次读取 · "+courses.length : "课程目录待读取"}</span></div>}
     </header>
-    <nav className="stitch-learning-navigation" aria-label="学习内容导航">
+    {!libraryTabs && <nav className="stitch-learning-navigation" aria-label="学习内容导航">
       <button type="button" aria-pressed={learningPane === "review"} onClick={() => {showLearningPane("review");onOpenPage?.("06");}}>学习路径</button>
       <button type="button" aria-pressed={learningPane === "courses"} onClick={() => {showLearningPane("courses");onOpenPage?.("07");}}>课程与课时</button>
       <button type="button" aria-pressed={learningPane === "sources"} onClick={() => showLearningPane("sources")}>课程来源</button>
       <button type="button" aria-pressed={learningPane === "imports"} onClick={() => showLearningPane("imports")}>课堂与外部课程</button>
       <button type="button" aria-pressed={learningPane === "context"} onClick={() => showLearningPane("context")}>学习说明</button>
-    </nav>
+    </nav>}
+    {libraryTabs && pageId === "07" && <details className="stitch-learning-glass stitch-learning-course-options">
+      <summary>课程工具</summary>
+      <div className="stitch-learning-navigation" aria-label="课程工具选项">
+        <button type="button" aria-pressed={learningPane === "courses"} onClick={() => showLearningPane("courses")}>返回课程目录</button>
+        <button type="button" aria-pressed={learningPane === "sources"} onClick={() => showLearningPane("sources")}>课程来源</button>
+        <button type="button" aria-pressed={learningPane === "imports"} onClick={() => showLearningPane("imports")}>课堂与外部课程</button>
+        <button type="button" aria-pressed={learningPane === "context"} onClick={() => showLearningPane("context")}>学习说明</button>
+      </div>
+    </details>}
     {failure ? <div className="stitch-learning-notice"><p role="alert">{failure.message}</p>{reason ? <p className="state-reason">{reason}</p> : null}<RawReceiptButton label={failure.label} payload={failure.cause}/></div> : null}
     <div className="stitch-learning-stage-content" ref={stageContent}>
       <section tabIndex={-1} hidden={learningPane !== "courses"} className="stitch-learning-stage" aria-label="课程内容槽">
-        <section className="stitch-learning-glass" aria-label="已保存课程"><header className="stitch-learning-card-heading"><h3>已保存课程</h3><button disabled={loading} onClick={() => void load()}>刷新课程</button></header>
+        <section className="stitch-learning-glass" aria-label="已保存课程"><header className="stitch-learning-card-heading"><h3>已保存课程</h3><button type="button" onClick={()=>showLearningPane("imports")}>用资料制作课件</button><button disabled={loading} onClick={() => void load()}>刷新课程</button></header>
           {loading ? <p role="status">正在读取课程…</p> : null}
           {loaded && !loading && !cursor && courses.length === 0 ? <p className="stitch-learning-empty">尚无已保存课程。</p> : null}
           <ul className="stitch-learning-course-list">{courses.map(course => <li key={course.manifest_id} data-selected={course.manifest_id === courseId}><button aria-pressed={course.manifest_id === courseId} onClick={() => {showLearningPane("courses");chooseCourse(course);}}>{course.title}</button><small>{course.stale ? "来源已变化 · 历史只读" : "绑定版本待打开核实"} · 候选 · 待复核</small></li>)}</ul>
           {cursor ? <button disabled={loading} onClick={() => void load(cursor)}>读取更多课程</button> : null}
         </section>
-        <div className="stitch-learning-course-detail">{courseId || knowledgeId ? <KnowledgeCoursePanel key={(courseId ?? knowledgeId)+":"+courseRead} courseId={courseId} knowledgeId={knowledgeId} expectedItemKey={returnItemKey}
+        <div className="stitch-learning-course-detail">{courseId || knowledgeId ? <KnowledgeCoursePanel key={(courseId ?? knowledgeId)+":"+courseRead+":"+(adoption?.serial??0)} courseId={courseId} knowledgeId={knowledgeId} expectedItemKey={returnItemKey}
+          onReadSource={onReadSource} sourceVisitActive={sourceVisitActive && learningPane==="courses"}
+          courseReturn={adoption?.receipt===courseReturn?courseReturn:undefined} consumeCourseReturn={consumeCourseReturn} activationRevision={activationRevision}
           onCourseCreated={id => { setCourseId(id); void load(); }} onLearning={key => { setItemKey(key);showLearningPane("review"); onLearningItem?.(key); onOpenPage?.("06"); }} /> : <section className="stitch-learning-glass stitch-learning-empty"><h3>{courses.length ? "打开一份课程" : "从已有知识建课"}</h3><button type="button" onClick={() => showLearningPane("sources")}>选择课程来源</button></section>}
           {knowledgeId ? <p className="stitch-learning-caption">课程来源：{knowledgeTitle}。生成课程不改写原知识，也不记录掌握。</p> : null}
         </div>
       </section>
       <section tabIndex={-1} hidden={learningPane !== "review"} className="stitch-learning-stage" aria-label="练习内容槽">
-        <section className="stitch-learning-next" aria-label="本次学习下一步"><div><h3>{itemKey?"继续练习":courses.length?"选择课程":"选择学习资料"}</h3>{itemKey?<p>先独立作答，再核对答案。</p>:null}</div><div className="stitch-learning-item-actions">{itemKey?<><button onClick={()=>{onLearningItem?.(itemKey);onOpenPage?.("11");}}>练习此学习项目</button><button onClick={()=>{onLearningItem?.(itemKey);onOpenPage?.("12");}}>复习此学习项目</button></>:<><button type="button" onClick={()=>showLearningPane(courses.length?"courses":"sources")}>{courses.length?"选择已有课程":"从已有知识开始"}</button>{onOpenPage?<button type="button" onClick={()=>onOpenPage("16")}>导入学习资料</button>:null}</>}</div></section>
-        {pageId === "06" || itemKey ? <CanonicalLearningSpace active={learningPane === "review"} onReturnCourse={returnCourse} onTrail={onTrail} initialItemKey={itemKey} onItemSelected={key=>{setItemKey(key);onLearningItem?.(key);}} /> : <section className="stitch-learning-glass stitch-learning-empty"><h3>选择本次学习项目</h3><p>先从课时建立练习题。</p><button type="button" onClick={() => showLearningPane("courses")}>查看已保存课程</button></section>}
+        {!onOpenPage&&!itemKey&&<section className="stitch-learning-next" aria-label="本次学习下一步">
+          <h3>{courses.length?"选择课程":"选择学习资料"}</h3>
+          <button type="button" onClick={()=>showLearningPane(courses.length?"courses":"sources")}>{courses.length?"选择已有课程":"从已有知识开始"}</button>
+        </section>}
+        {pageId === "06" || itemKey ? <CanonicalLearningSpace active={learningPane === "review"}
+          overview={onOpenPage ? {
+            startLabel:courses.length?"选择已有课程":libraryTabs?"查看课程":"从已有知识开始",
+            onStart:()=>{if(libraryTabs) onOpenPage("07");else showLearningPane(courses.length?"courses":"sources");},
+            onPractice:key=>{onLearningItem?.(key);onOpenPage("11");},
+            onReview:key=>{onLearningItem?.(key);onOpenPage("12");},
+          }:undefined} onReturnCourse={returnCourse} onTrail={onTrail} initialItemKey={itemKey} onItemSelected={key=>{setItemKey(key);onLearningItem?.(key);}} /> : <section className="stitch-learning-glass stitch-learning-empty"><h3>选择本次学习项目</h3><p>先从课时建立练习题。</p><button type="button" onClick={() => showLearningPane("courses")}>查看已保存课程</button></section>}
       </section>
       <section tabIndex={-1} hidden={learningPane !== "sources"} className="stitch-learning-stage stitch-learning-glass" aria-label="课程来源选择"><h3>选择课程来源</h3>
+        <p>这里查找已接纳的知识。要从原件、笔记或学习记录继续，请打开资料库。</p>
+        {onOpenPage&&<button type="button" onClick={()=>onOpenPage("02")}>从资料库继续学习</button>}
         <form className="stitch-learning-source-search" onSubmit={event => { event.preventDefault(); void search(); }}><label>查找课程来源知识<input value={query} onChange={event => setQuery(event.target.value)} /></label><button disabled={searching}>搜索知识</button></form>
         {searched && !results.length ? <p>未找到知识，请更换关键词。</p> : null}
         <ul className="stitch-learning-course-list" aria-label="课程来源搜索结果">{results.map(row => <li key={row.knowledge_id}><button disabled={searching} onClick={() => void chooseKnowledge(row)}>{row.head}</button></li>)}</ul>

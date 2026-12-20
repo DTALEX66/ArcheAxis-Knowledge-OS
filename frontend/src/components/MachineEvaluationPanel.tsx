@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
-import type { CoreOperation, DocumentDto, MachineAnswerSnapshotDto, MachineDocumentsPageDto, MachineDocumentSummaryDto, MachineEvaluationDto, MachineEvaluationRequestDto, MachineJudgmentDto, MachineRubricDto, MachineRubricSnapshotDto } from "../api/generated/core-contract";
+import { machineTime, machineExcerpt } from "../presentation/machineHistory";
+import type { MachineTaskRowDto, MachineTasksPageDto, CoreOperation, DocumentDto, MachineAnswerSnapshotDto, MachineDocumentsPageDto, MachineDocumentSummaryDto, MachineEvaluationDto, MachineEvaluationRequestDto, MachineJudgmentDto, MachineRubricDto, MachineRubricSnapshotDto } from "../api/generated/core-contract";
 import { assertCoreDto } from "../api/generated/core-contract";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { RawReceiptButton } from "./DiagnosticConsole";
@@ -57,11 +58,27 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
   function applyHint() { if(evalDirty || lock.current) {setMessage("请先保存当前评测。");return;} setTaskInput(taskId??""); }
   function begin() { if(lock.current) return false; lock.current=true;setError(null);setBusy(true);return true; }
   function end() {lock.current=false;if(alive.current){setBusy(false);redraw(x=>x+1);}}
-  async function loadTask() {
+  const [answers,setAnswers]=useState<MachineTaskRowDto[]|null>(null);
+  const [next,setNext]=useState<string|null>(null);
+  async function browse(more=false){
+    if(!begin())return;
+    try{
+      const page=await coreCommand<MachineTasksPageDto>("machine_tasks_list",more&&next?{cursor:next}:{});
+      if(!alive.current)return;
+      if(new Set(page.items.map(row=>row.task_id)).size!==page.items.length || (more&&next&&page.next_cursor===next))throw new Error("回答分页不一致");
+      const rows=page.items.filter(row=>row.outcome!=="failed" && ["runtime.answer","runtime.retest"].includes(row.scope));
+      setAnswers(old=>more&&old?[...old,...rows.filter(row=>!old.some(x=>x.task_id===row.task_id))]:rows);
+      setNext(page.next_cursor);
+      setMessage("只读取历史记录，未调用模型。");
+    }catch(reason){failed(reason,"历史回答读取失败，原评测已保留。");}
+    finally{end();}
+  }
+  async function loadTask(row?:MachineTaskRowDto) {
     if(evalDirty){setMessage("请先完成或清空本地评测。");return;} if(!begin())return;
-    const epoch=++epochs.current.task, id=taskInput;
+    const epoch=++epochs.current.task, id=row?.task_id??taskInput;
     try {const s=await coreCommand<MachineAnswerSnapshotDto>("machine_answer_snapshot",{task_id:id});checkSnapshot(s,id);
-      if(alive.current && epoch===epochs.current.task){setSnapshot(s);setReviewer("");setBasis("");setJudgments(old=>old.map(j=>({...j,outcome:"unmeasured",basis:""})));setSavedEvaluation("");setMessage("已读取原回答，未调用模型。");}}
+      if(row&&(s.receipt.scope!==row.scope||s.model_version!==row.model_version||s.receipt.conditions!==row.conditions||s.receipt.recorded_at!==row.recorded_at))throw new Error("所选回答已变化");
+      if(alive.current && epoch===epochs.current.task){setTaskInput(id);setSnapshot(s);setReviewer("");setBasis("");setJudgments(old=>old.map(j=>({...j,outcome:"unmeasured",basis:""})));setSavedEvaluation("");setMessage("已读取原回答，未调用模型。");}}
     catch(reason){failed(reason,"原答案读取失败，原表单已保留。");} finally{end();}
   }
   async function list(kind:"rubric"|"evaluation",more=false) {
@@ -126,6 +143,15 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
     <details><summary>查看评测说明</summary><p>先读取原回答，选择一版准则，再逐项填写人工判断和署名。</p><p>评测只记录判断，不会自动采纳为知识。</p></details>
     {taskId&&<p> <button disabled={busy} onClick={applyHint}>选择刚才的回答</button></p>}
     <fieldset disabled={busy||!!evaluationAttempt.current}><legend>选择要评测的回答</legend>
+      <button type="button" onClick={()=>void browse()}>按问题查找历史回答</button>
+      {answers && <section aria-label="历史回答">
+        {answers.length===0 && <p>已读取的记录中没有可评测的知识回答。</p>}
+        {answers.map((row,i)=><button key={row.task_id} type="button" disabled={evalDirty}
+          aria-pressed={snapshot?.task_id===row.task_id} onClick={()=>void loadTask(row)}>
+          {machineExcerpt(row)||"知识回答"} · {machineTime(row.recorded_at)} · {row.model_version} · 第 {i+1} 条
+        </button>)}
+        {next&&<button type="button" onClick={()=>void browse(true)}>更多历史回答</button>}
+      </section>}
       <details><summary>按编号选择历史回答</summary><label>回答记录编号<input value={taskInput} onChange={e=>setTaskInput(e.target.value)}/></label></details>
       <p>{taskInput?"读取所选回答后开始评测。":"请先选择一条回答。"}</p><button onClick={()=>void loadTask()}>读取所选回答</button>
     </fieldset>

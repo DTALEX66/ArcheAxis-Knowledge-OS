@@ -28,7 +28,7 @@ beforeEach(()=>{
 describe("SYNTHETIC first-party T3 host lifecycle through finite native commands",()=>{
   it("existing resource center offers actual update, rollback, disable, enable, uninstall and reinstall controls",async()=>{
     render(<CanonicalResourcesSpace/>);
-    await screen.findByText(/本次完整读回 0 个文档对象/);
+    await screen.findByText(/已读 0 份文档 · 0 份模板/);
     await userEvent.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
     fireEvent.click(await screen.findByRole("button",{name:"更新到模板 v2"}));
     await waitFor(()=>expect(state.definition.version).toBe(2));

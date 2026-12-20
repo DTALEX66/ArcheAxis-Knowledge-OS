@@ -64,3 +64,8 @@ html[data-aaos-theme] .stitch-workbench-objects li > button {
 @media (forced-colors: active) {
   html[data-aaos-theme] .workbench-views button[aria-pressed="true"] { border-color: Highlight; }
 }
+
+
+.workbench-resume-help { margin-block-start: 10px; color: var(--workspace-muted); font-size: var(--ax-text-caption); }
+.workbench-resume-help summary { width: fit-content; }
+.workbench-resume-help > p { margin-block-start: 6px; }

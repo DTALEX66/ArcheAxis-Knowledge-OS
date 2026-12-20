@@ -2,11 +2,12 @@
 import {readFileSync} from 'node:fs';
 
 const endpoint = 'ws://127.0.0.1:1234';
-const model = 'qwen2.5-vl-7b-instruct';
 const sdkVersion = '2.0.0';
 const sdk = new URL('../machine/lmstudio-sdk/node_modules/@lmstudio/sdk/', import.meta.url);
 
 async function describe(request, signal) {
+  const model = request.model;
+  if (typeof model !== 'string' || !model.trim() || Buffer.byteLength(model) > 256) throw Error('INVALID_MODEL');
   const installed = JSON.parse(readFileSync(new URL('package.json', sdk), 'utf8'));
   if (installed.name !== '@lmstudio/sdk' || installed.version !== sdkVersion) throw Error('SDK_IDENTITY');
   const {LMStudioClient} = await import(new URL('dist/index.mjs', sdk).href);
@@ -14,11 +15,13 @@ async function describe(request, signal) {
   const client = new LMStudioClient({baseUrl: endpoint, verboseErrorMessages: false,
     logger: {debug: quiet, info: quiet, warn: quiet, error: quiet}});
   const loaded = (await client.llm.listLoaded()).filter(
-    row => row.identifier === model && row.modelKey === model);
+    row => row.identifier === model && Boolean(row.modelKey));
   if (loaded.length !== 1) return null;
   const image = await client.files.prepareImageBase64('frame.jpg', request.image);
   const result = await loaded[0].respond([{role: 'user', content: request.prompt, images: [image]}],
     {maxTokens: 400, contextOverflowPolicy: 'stopAtLimit', signal});
+  if (result.modelInfo.identifier !== model || result.modelInfo.modelKey !== loaded[0].modelKey)
+    throw Error('MODEL_IDENTITY');
   const stop = result.stats.stopReason;
   const finish = ['eosFound', 'stopStringFound'].includes(stop) ? 'stop'
     : ['maxPredictedTokensReached', 'contextLengthReached'].includes(stop) ? 'length' : 'error';
@@ -50,8 +53,9 @@ try {
       if (Buffer.byteLength(output) <= 32 * 1024) code = 0;
       else output = '';
     }
-  } catch {
+  } catch (error) {
     if (deadline.aborted) code = 124;
+    else if (error.message === 'MODEL_IDENTITY') code = 3;
   } finally {
     clearTimeout(watchdog);
     clearInterval(parentWatch);

@@ -221,7 +221,7 @@ it("native menu disclosures support keyboard traversal without changing guarded 
 
 it("dock marks only a genuine page group and delegates genuine navigation", async () => {
   const user = userEvent.setup(), onPage = vi.fn(), onCompanion = vi.fn();
-  const groups: Record<string, string> = {"01":"工作台","02":"知识","03":"知识","04":"知识","20":"知识","05":"研究专题","06":"学习","07":"学习","08":"学习","09":"学习","10":"学习","11":"学习","12":"学习","21":"学习","13":"AI","14":"AI","22":"AI","15":"资源","16":"资源"};
+  const groups: Record<string, string> = {"01":"工作台","02":"资料库","03":"资料库","04":"学习库","20":"资料库","05":"研究库","06":"学习库","07":"学习库","08":"学习库","09":"学习库","10":"学习库","11":"学习库","12":"学习库","21":"学习库","13":"AI 库","14":"AI 库","22":"AI 库","16":"资料库"};
   const view = render(<StitchWorkspaceDock pageId="01" onPage={onPage} companionOpen={false} onCompanion={onCompanion}/>);
   for (const page of UI_PAGES) {
     view.rerender(<StitchWorkspaceDock pageId={page.id} onPage={onPage} companionOpen={false} onCompanion={onCompanion}/>);
@@ -230,7 +230,7 @@ it("dock marks only a genuine page group and delegates genuine navigation", asyn
     if (groups[page.id]) expect(current[0]).toHaveTextContent(groups[page.id]);
     expect(screen.getByRole("button", { name: "全部能力" })).not.toHaveAttribute("aria-current");
   }
-  await user.click(screen.getByRole("button", { name: "研究专题" })); expect(onPage).toHaveBeenLastCalledWith("05");
+  await user.click(screen.getByRole("button", { name: "研究库" })); expect(onPage).toHaveBeenLastCalledWith("05");
   await user.click(screen.getByRole("button", { name: "小栖" })); expect(onCompanion).toHaveBeenCalledOnce();
 });
 

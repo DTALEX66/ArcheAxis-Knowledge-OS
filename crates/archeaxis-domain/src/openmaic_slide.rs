@@ -88,6 +88,7 @@ pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
     }
     let grounded = object.get("ground_in_source");
     if object.len() != OPENMAIC_SLIDE_REQUEST_FIELDS.len() + usize::from(grounded.is_some())
+            + usize::from(object.contains_key("local_profile"))
         || grounded.is_some_and(|value| value != &json!(true))
         || OPENMAIC_SLIDE_REQUEST_FIELDS
             .iter()

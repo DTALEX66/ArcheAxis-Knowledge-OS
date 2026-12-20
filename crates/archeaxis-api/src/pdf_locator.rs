@@ -94,7 +94,7 @@ pub(super) fn verify(
     let excerpt: String = text.chars().skip(start).take(end - start).collect();
     Some(
         excerpt.chars().count() == end - start
-            && !excerpt.trim().is_empty()
+            && crate::has_anchor_text(&excerpt)
             && format!("{:x}", Sha256::digest(excerpt.as_bytes())) == checksum,
     )
 }

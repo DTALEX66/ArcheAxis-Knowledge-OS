@@ -21,7 +21,7 @@ describe("single original import — SIMULATED canonical custody", () => {
     await screen.findByText(/原件已保存在本地/);
     expect(coreCommand).toHaveBeenCalledTimes(1); expect(coreCommand).toHaveBeenCalledWith("source_import", { body: { name: "第一份资料.md", content_base64: Buffer.from(bytes).toString("base64") } });
     expect(imported).toHaveBeenCalledTimes(1); expect(imported).toHaveBeenCalledWith({ source_id: "source-exact", sha256: hash, duplicate: false });
-    expect(open).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole("button", { name: "打开刚导入的原件" }));
+    expect(open).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole("button", { name: "查看文件与解析结果" }));
     expect(open).toHaveBeenCalledTimes(1); expect(open).toHaveBeenCalledWith("source-exact");
     expect(screen.getByLabelText("导入原件", { exact: true })).toBeEnabled();
   });
@@ -30,10 +30,10 @@ describe("single original import — SIMULATED canonical custody", () => {
     vi.mocked(coreCommand).mockResolvedValueOnce({ source_id: "wrong", sha256: "f".repeat(64), duplicate: false });
     render(<SingleOriginalImport onImported={imported} onOpenSource={open} />); pick();
     expect(await screen.findByRole("alert")).toHaveTextContent("导入结果尚未确认");
-    expect(imported).not.toHaveBeenCalled(); expect(screen.queryByRole("button", { name: "打开刚导入的原件" })).toBeNull();
+    expect(imported).not.toHaveBeenCalled(); expect(screen.queryByRole("button", { name: "查看文件与解析结果" })).toBeNull();
     expect(screen.getByLabelText("导入原件", { exact: true })).toBeDisabled();
     const first = vi.mocked(coreCommand).mock.calls[0];
-    fireEvent.click(screen.getByRole("button", { name: "重试这一次原件导入" })); await screen.findByRole("button", { name: "打开刚导入的原件" });
+    fireEvent.click(screen.getByRole("button", { name: "重试这一次原件导入" })); await screen.findByRole("button", { name: "查看文件与解析结果" });
     expect(vi.mocked(coreCommand).mock.calls).toEqual([first, first]);
     expect(imported).toHaveBeenCalledTimes(1); expect(open).not.toHaveBeenCalled();
   });

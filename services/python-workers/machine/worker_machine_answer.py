@@ -178,12 +178,8 @@ ENGINE_VERSION = "0.1.0"
 # The identity advertised in the sidecar handshake for this route.
 WORKER_IDENTITY = "python-worker-machine-answer-ndjson"
 
-# LM Studio is the current runtime. The old model spelling is for explicit legacy overrides only.
-OLLAMA_MODEL = "qwen3.5:4b"
+# Discovery locates a loopback service. Model identity always comes from the user.
 OPENAI_BASE = "http://127.0.0.1:1234/v1"
-OPENAI_MODEL = "qwen3.5-4b"
-
-DEFAULT_MODEL = OPENAI_MODEL
 
 # A reasoning model spends tokens thinking before it answers, and the budget is shared between the
 # two. Measured on this host: a simple question answered with `finish_reason: stop` inside 600 tokens
@@ -237,12 +233,8 @@ def answer_prompt(context: str, question: str, answer_policy: str,
 
 
 def _declared_lanes() -> list[dict]:
-    """The local runtime lanes the capability manifest declares, in declared order.
-
-    Falls back to LM Studio only when no declaration can be read (a staged
-    runtime without a manifest beside it), and the model id is this route's own per protocol.
-    """
-    per_protocol_model = {"openai": OPENAI_MODEL}
+    """Loopback discovery never chooses a model from the directory."""
+    selected = os.environ.get("ARCHEAXIS_MACHINE_MODEL")
     module_path = Path(__file__).resolve().parent.parent / "tool_paths.py"
     lanes: list[dict] = []
     if module_path.is_file():
@@ -254,15 +246,15 @@ def _declared_lanes() -> list[dict]:
             try:
                 spec.loader.exec_module(module)
                 lanes = [{"protocol": lane["protocol"], "base": lane["base"],
-                          "model": per_protocol_model[lane["protocol"]],
+                          "model": selected,
                           "resource": lane.get("name")}
                          for lane in module.local_runtime_lanes()
-                         if lane.get("protocol") in per_protocol_model]
+                         if lane.get("protocol") == "openai"]
             except Exception:  # noqa: BLE001 - an unread declaration must not look like an empty host
                 lanes = []
     if lanes:
         return lanes
-    return [{"protocol": "openai", "base": OPENAI_BASE, "model": OPENAI_MODEL, "resource": None}]
+    return [{"protocol": "openai", "base": OPENAI_BASE, "model": selected, "resource": None}]
 
 
 def _env(name: str) -> str:
@@ -270,15 +262,7 @@ def _env(name: str) -> str:
 
 
 def _endpoint() -> dict:
-    """Which text endpoint to use, and under which protocol.
-
-    Explicit configuration wins; otherwise every local lane the capability declaration names is
-    probed in declared order and the first that answers is used. The result carries the protocol
-    because the request body and the response field differ between them. The addresses come from
-    `config/environment/capability-requirements.yaml` (the `models/*` rows carrying an `endpoint`);
-    the constants below are what this route asks each protocol for, since the model a text answer
-    needs is this worker's own choice, not the lane's declared vision identity.
-    """
+    """Prefer a configured endpoint. Discovery supplies only protocol and address."""
     explicit = _env("ARCHEAXIS_MACHINE_ENDPOINT")
     if explicit:
         protocol = _env("ARCHEAXIS_MACHINE_PROTOCOL") or (
@@ -286,8 +270,7 @@ def _endpoint() -> dict:
         return {
             "protocol": protocol,
             "base": explicit.rstrip("/"),
-            "model": _env("ARCHEAXIS_MACHINE_MODEL")
-            or (OPENAI_MODEL if protocol == "openai" else OLLAMA_MODEL),
+            "model": os.environ.get("ARCHEAXIS_MACHINE_MODEL"),
             "discovered": False,
         }
     for candidate in _declared_lanes():
@@ -322,7 +305,7 @@ def probe(model: str | None = None, *, answer_policy: str = "grounded",
     """Read inventory only; presence never proves loading or inference success."""
     _, actual_prompt_version = answer_prompt("", "", answer_policy, prompt_version)
     endpoint = _endpoint()
-    model = model or endpoint["model"]
+    model = endpoint.get("model") if model is None else model
     try:
         installed = _installed_models(endpoint)
     except Exception as error:  # noqa: BLE001 - failed inventory is not an empty successful read
@@ -346,9 +329,10 @@ def probe(model: str | None = None, *, answer_policy: str = "grounded",
     if model not in installed:
         return {
             "capability": False,
-            "reason": f"model {model} is not available",
+            "reason": "select a model" if not model else f"model {model} is not available",
+            "model": model or None,
             "inventory_status": "READ_VERIFIED",
-            "availability": "MODEL_NOT_LISTED",
+            "availability": "MODEL_NOT_LISTED" if model else "MODEL_NOT_SELECTED",
             "evidence_scope": "MODEL_INVENTORY_ONLY",
             "inference_status": "NOT_EXECUTED",
             "loaded_status": "UNKNOWN",
@@ -507,13 +491,14 @@ def _structured_sdk(endpoint, model, prompt, timeout_s, max_tokens, response_for
     """Use SDK prediction only on the registered local lane with its selected model."""
     config = Path(__file__).with_name("lmstudio-structured-runtime.json")
     packaged = globals().get("PACKAGED_FAST_LOCAL", False)
+    # Ordinary packaged connections speak the selected standard protocol.
+    if packaged == "auto":
+        return None
     if endpoint["base"].rstrip("/") != OPENAI_BASE:
-        if packaged is True and model == "aaos-fast-4b":
-            raise ValueError("fast-local requires the local LM Studio endpoint")
+        if packaged is True:
+            raise ValueError("the explicit local SDK requires its loopback endpoint")
         return None
     if packaged:
-        if model != "aaos-fast-4b":
-            return None
         node = Path(sys.executable).resolve().parent.parent / "workers/openmaic/node.exe"
     else:
         if not config.is_file():
@@ -661,7 +646,10 @@ def answer(context: str, question: str, model: str | None = None,
     try:
         endpoint = _endpoint()
         diagnostics["discovery_elapsed_s"] = round(time.monotonic() - started, 4)
-        model = endpoint["model"] if model is None else model
+        model = endpoint.get("model") if model is None else model
+        if (not isinstance(model, str) or not model or model != model.strip()
+                or len(model) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in model)):
+            raise ValueError("MODEL_SELECTION_REQUIRED")
         diagnostics["requested_model"] = model
         # 发现服务消耗同一预算；过期后不再发起推理。Core另有严格进程总时限。
         remaining = timeout_s - (time.monotonic() - started)

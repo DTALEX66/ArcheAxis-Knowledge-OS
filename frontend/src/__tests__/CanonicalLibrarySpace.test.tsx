@@ -36,8 +36,8 @@ describe("canonical content sample", () => {
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[]}:previous(op,payload));
     render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{source_id:source.source_id,source_revision:hash,sha256:hash}}/>);
     await screen.findByRole("button",{name:"创建可编辑草稿"});
-    expect(screen.getByText(/需要提取文字时，点“整理此来源为知识候选”/)).toHaveTextContent("草稿保存在本地知识库");
-    expect(screen.getByRole("button",{name:"整理此来源为知识候选"})).toBeEnabled();
+    expect(screen.getByText(/需要提取文字时，点“解析原件并整理为知识候选”/)).toHaveTextContent("草稿保存在本地知识库");
+    expect(screen.getByRole("button",{name:"解析原件并整理为知识候选"})).toBeEnabled();
     expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="job_enqueue")).toBe(false);
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-layout");
   });
@@ -184,7 +184,7 @@ describe("canonical content sample", () => {
       Object.defineProperties(video, { readyState: { value: 1 }, duration: { value: 11.735 } });
       fireEvent.loadedMetadata(video);
       const user = userEvent.setup();
-      await user.click(screen.getByRole("button", { name: "整理此来源为知识候选" }));
+      await user.click(screen.getByRole("button", { name: "解析原件并整理为知识候选" }));
       const row = within(await screen.findByRole("row", { name: /8\.560–11\.760/ }));
       expect(row.getByText(tail.text)).toBeInTheDocument();
       expect(row.getByText("结束时间超出媒体时长，无法建立固定时间引用。")).toBeInTheDocument();
@@ -353,7 +353,7 @@ describe("canonical content sample", () => {
   });
   it("SIMULATED: reader backlinks belong to the selected historical version and open a pinned source", async () => {
     const previous = bridge.call.getMockImplementation()!, open = vi.fn();
-    const current = { ...doc, version: 3 }, old = { ...doc, version: 1, content_sha256: "a".repeat(64) };
+    const current = { ...doc, version: 3, text_projection: doc.text_projection+"追加的判断" }, old = { ...doc, version: 1, content_sha256: "a".repeat(64) };
     const source = { kind: "document", document_id: "source_note", version: 4, block_id: null };
     bridge.call.mockImplementation(async (op, payload) => {
       if (op === "documents_list") return { documents: [current] };
@@ -375,6 +375,7 @@ describe("canonical content sample", () => {
     await user.click(screen.getByRole("button", { name: "版本" }));
     await user.click(screen.getByRole("button", { name: "只读查看第 1 版" }));
     const history = within(await screen.findByRole("region", { name: "历史版本详情" }));
+    expect(history.getByRole("region",{name:"两版正文变化"})).toHaveTextContent(/新增正文.*追加的判断/);
     expect(bridge.call.mock.calls.some(([op]) => op === "document_graph")).toBe(false);
     await user.click(history.getByRole("button", { name: "读取第 1 版反向链接" }));
     expect(bridge.call).toHaveBeenCalledWith("document_graph", { document_id: doc.document_id, version: 1 });

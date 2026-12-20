@@ -31,6 +31,13 @@
 :root[data-aaos-theme="black"] .aaos-brand-mark { filter: brightness(0) invert(1); }
 .fusion-location { flex: 1; min-width: 10ch; color: var(--workspace-muted); }
 .fusion-location span { margin-inline: 6px; }
+.research-inspector-caption { display: none; }
+.fusion-workspace[data-cabin-page="05"] .fusion-header .inspector-trigger {
+  width: auto; min-width: max-content; padding-inline: 6px; gap: 4px;
+}
+.fusion-workspace[data-cabin-page="05"] .fusion-header .research-inspector-caption {
+  display: inline; font-size: var(--ax-text-caption); white-space: nowrap;
+}
 .fusion-header .stitch-window-tools { min-width: 0; margin-left: auto; }
 .fusion-header .stitch-connection-state { color: var(--workspace-muted); }
 
@@ -126,6 +133,7 @@ html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color:
 .fusion-workspace .space-view { width: 100%; }
 .fusion-workspace .dock-workspace { height: 100%; min-height: 0; }
 .fusion-workspace .dock-surface { min-height: 0; }
+.fusion-workspace .dock-business-host { scrollbar-gutter: stable; }
 .fusion-workspace .dock-business-host > .space-view { padding: 24px; }
 .fusion-workspace [data-research-workspace] .dock-business-host > .space-view,
 .fusion-workspace[data-cabin-page="07"] .dock-business-host > .space-view { padding: 0; }
@@ -267,3 +275,27 @@ html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color:
   .fusion-rail { gap: 0; padding: 4px 0; }
   .fusion-rail > button { flex: 1 1 0; min-width: 0; line-height: 1.35; }
 }
+
+/* Reading and resuming a saved learning record use the same controls. */
+.reader-practice input:is([type="checkbox"],[type="radio"]) {
+  inline-size: 1rem !important;
+  width: 1rem !important;
+  min-inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-end: .5rem;
+  vertical-align: middle;
+}
+.study-resume { overflow: auto; padding: 1rem; min-height: 0; }
+.study-resume pre, .material-details { white-space: pre-wrap; overflow-wrap: anywhere; }
+.inspector:has(.material-details) { overflow-y: auto; min-height: 0; }
+.inspector .material-details h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+.inspector .material-details p { margin-block: .5rem; }
+.inspector .material-details button, .inspector > button { max-width: 100%; white-space: normal; margin-block: .25rem; }
+
+.capability-shortcuts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.draft-origins { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
+.library-guide { margin: 0; color: var(--workspace-muted, var(--ax-fg-secondary)); }
+
+.version-delta { padding: .75rem; border-inline-start: 3px solid var(--orbit-blue, var(--ax-accent)); }
+.version-delta p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.version-delta mark { color: inherit; background: color-mix(in srgb, var(--orbit-blue, var(--ax-accent)) 25%, transparent); }

@@ -5,6 +5,8 @@ import { LessonPromptDialog } from "./LessonPromptDialog";
 import { lessonPromptLimit } from "../presentation/lessonPrompt";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { ApiError } from "../api/client";
+import type { ModelConfiguration } from "../api/generated/model-configuration-contract";
+import type { LocalLessonModel } from "../presentation/openMaicGeneration";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
 import { canGenerateScene, checkGeneration, describeGeneration, documentPin, generateOpenMaic, outlineChoices, prepareOutline,
@@ -13,12 +15,16 @@ import { canGenerateScene, checkGeneration, describeGeneration, documentPin, gen
 import type { PendingOpenMaic, WorkingRead } from "../presentation/coreWorkingState";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { sameValue } from "../presentation/exchangeProof";
+import { issueKey, readReview } from "../presentation/materialReview";
 
 type OpenedIn = Pick<WorkingRead, "workspace_id" | "restore_epoch">;
 type Outline = { doc: DocumentDto; choices: OutlineChoice[]; openedIn?: OpenedIn };
 type ObservedFailure = NonNullable<PendingOpenMaic["observed_failure"]>;
 
 type Props = {
+  pinnedMaterial?:DocumentDto;
+  initialGoal?:string;
+  onGoalDirty?:(dirty:boolean)=>void;
   blocked: boolean;
   openedScene?: DocumentPin;
   onBusy: (busy: boolean) => void;
@@ -36,13 +42,17 @@ const failureMessages: Record<ObservedFailure, string> = {
 };
 
 const modelMessages: Record<NonNullable<ApiError["openMaicReason"]>, string> = {
+  MATERIAL_REVIEW_REQUIRED: "校对决定已变更或不适用。没有发给模型，请重新核对资料。",
   INVALID_OUTLINE: "大纲数量或结构不符合要求，未保存。",
+  INVALID_SLIDE: "课件格式未通过检查，未保存本章。已保存的大纲仍可使用。",
   NO_FINAL_ANSWER: "模型没有返回最终内容。请先核对原结果。",
+  MODEL_SELECTION: "请在设置中保存本地模型，核对原结果后重新选择。",
   MODEL_TIMEOUT: "本地模型响应超时。请先核对原结果。",
   MODEL_REJECTED: "本地模型拒绝了请求。请检查模型设置。",
 };
 
 function confirmedFailure(error: unknown): ObservedFailure | null {
+  if (error instanceof ApiError && error.openMaicReason === "MATERIAL_REVIEW_REQUIRED") return "invalid";
   const status = error instanceof ApiError ? error.status : null;
   if (status === 401 || status === 403) return "unauthorized";
   if (status === 422 || (error instanceof ApiError && error.openMaicReason === "NO_FINAL_ANSWER")) return "invalid";
@@ -51,16 +61,47 @@ function confirmedFailure(error: unknown): ObservedFailure | null {
   return null;
 }
 
-export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }: Props) {
+export function OpenMaicLocalGeneration({ pinnedMaterial, initialGoal="", onGoalDirty, blocked, onBusy, onOpen, openedScene }: Props) {
   const id = useId();
   const working = useOptionalCoreWorkingState();
   const pending = working?.state.pending_openmaic;
   const ready = Boolean(working?.server && ["ready", "unsaved"].includes(working.status));
   const [rows, setRows] = useState<DocumentSummaryDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [material, setMaterial] = useState<DocumentDto | null>(null);
-  const [requirement, setRequirement] = useState("");
+  const [material, setMaterial] = useState<DocumentDto | null>(pinnedMaterial??null);
+  const [reviewName, setReviewName] = useState<string|null>(null);
+  const [consent, setConsent] = useState<{material:DocumentPin; scope:OpenedIn; issue_id:string; revision:number; quote:string}|null>(null);
+  const reviewed = !!(consent && working?.server && material && sameValue(documentPin(material),consent.material)
+    && working.server.workspace_id === consent.scope.workspace_id && working.server.restore_epoch === consent.scope.restore_epoch);
+  const needsReview = reviewName !== null && !reviewed;
+  async function chooseReview() {
+    if (!working?.server || !material || reviewName === null || !ready) return;
+    const {workspace_id,restore_epoch} = working.server;
+    const scope = {workspace_id,restore_epoch};
+    setConsent(null);
+    await run(async current => {
+      const issue_id = await issueKey(reviewName);
+      const value = await readReview(material,scope,issue_id);
+      if (!current()) return;
+      if (!value.confirmed_for_course || !value.record) throw new Error("本版疑点尚未确认。请先在资料库完成校对。");
+      setConsent({scope,material:documentPin(material),issue_id,revision:value.revision,quote:value.record.decision.target.quote});
+    });
+  }
+  const [requirement, setRequirement] = useState(initialGoal);
   const [mode, setMode] = useState<OutlineMode>("lesson");
+  const [modelList,setModelList]=useState<ModelConfiguration|null>(null);
+  const [modelId,setModelId]=useState("");
+  const localProfiles=(config:ModelConfiguration)=>Object.entries(config.profiles).filter(([,p])=>
+    (p.protocol==="openai"||p.protocol==="ollama")&&!p.credential_ref);
+  function loadModels(){
+    void run(async current=>{
+      const list=await coreCommand<ModelConfiguration>("model_configuration_get");
+      if(!current())return;
+      setModelList(list);
+      setModelId("");
+      setStatus(localProfiles(list).length?"请选择本次使用的本地模型。":"请先在设置中保存本地模型。课堂不会使用云端配置。");
+    });
+  }
   const [applied, setApplied] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
   const promptTrigger = useRef<HTMLButtonElement>(null);
@@ -172,6 +213,20 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
     });
   }
 
+  async function loadStudyGoal(){
+    const scope=working?.server;
+    if(!scope||!material||goal.trim()||pending||outline||scene)return;
+    await run(async current=>{
+      const {savedLearningGoal}=await import("./StudyRecordReader");
+      const text=await savedLearningGoal(material,scope).catch(()=>"");
+      if(!current())return;
+      const active=working?.session.getSnapshot().server;
+      if(active?.workspace_id!==scope.workspace_id||active.restore_epoch!==scope.restore_epoch||active.recovery_requires_confirmation)return;
+      if(!text.trim()){setStatus("本版没有可核对的学习目标，请直接填写。");return;}
+      setRequirement(text);setStatus("已带入本版学习目标，请核对。");
+    });
+  }
+
   async function selectMaterial(documentId: string) {
     const server = working?.server;
     setSelectedOutline(null);
@@ -235,6 +290,7 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
   function accept(result: Awaited<ReturnType<typeof checkGeneration>>) {
     setQuizConsent(null);
     if (result.stage === "outline") {
+      setMode(result.mode);setRequirement(result.requirement);setApplied(null);
       setOutline({ doc: result.doc, choices: result.choices });
       setChoice(null);
       setStatus("大纲已保存并读回。");
@@ -245,7 +301,7 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
   }
 
   async function submit(stage: "outline" | "scene") {
-    if (!material || pending || !working?.server || !ready) return;
+    if (!material || pending || !working?.server || !ready || needsReview) return;
     const { session, server } = working;
     const prepare = stage === "outline" && !goalError ? () => prepareOutline(material, goal, mode)
       : stage === "scene" && outline && choice && canGenerateScene(choice)
@@ -262,7 +318,29 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
             || !choice || !sameValue(stored.outline.choices[choice.index], choice)) throw new Error("章节不一致");
         } catch (cause) { if (current()) outlineError(cause); return; }
       }
+      let selected: LocalLessonModel | null=null;
+      if(modelList){
+        const latest=await coreCommand<ModelConfiguration>("model_configuration_get");
+        if(!current())return;
+        const profile=localProfiles(latest).find(([id])=>id===modelId)?.[1];
+        if(!profile||latest.revision!==modelList.revision||latest.workspace_id!==server.workspace_id
+           ||latest.restore_epoch!==server.restore_epoch||latest.workspace_id!==modelList.workspace_id
+           ||latest.restore_epoch!==modelList.restore_epoch||!sameValue(profile,modelList.profiles[modelId])){
+          throw new Error("模型配置已变化，请重新读取并选择。未发送生成请求。");
+        }
+        selected={model:profile.model,local_profile:{workspace_id:latest.workspace_id,restore_epoch:latest.restore_epoch,
+          revision:latest.revision,profile_id:modelId}};
+      }
       const request = await prepare();
+      if (consent) {
+        const decision = await readReview(material,consent.scope,consent.issue_id);
+        if (!current()) return;
+        if (!decision.confirmed_for_course || decision.revision !== consent.revision
+          || decision.record?.decision.target.quote !== consent.quote) {
+          setConsent(null);
+          throw new Error("资料校对已变化，未发送生成请求。请重新核对。");
+        }
+      }
       const descriptor = await describeGeneration(request, server.restore_epoch);
       if (!current()) return;
       const scope = session.getSnapshot().server;
@@ -274,7 +352,7 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
       setStatus(stage === "outline" ? "正在本机生成大纲…" : "正在本机生成课件…");
       let result: DocumentDto;
       try {
-        result = await generateOpenMaic(request);
+        result = await generateOpenMaic(request, selected, consent ? {issue_id:consent.issue_id, revision:consent.revision} : undefined);
       } catch (e) {
         const failure = confirmedFailure(e);
         if (failure) await session.replaceOpenMaic(descriptor, { ...descriptor, observed_failure: failure });
@@ -283,6 +361,7 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
           setFailure({cause:e, request:descriptor.request_id});
           if (e instanceof UnexpectedQuizSource) setError(e.message);
           if (e instanceof ApiError && e.openMaicReason) {
+            if (e.openMaicReason === "MATERIAL_REVIEW_REQUIRED") setConsent(null);
             setNotice({ request: descriptor.request_id, message: modelMessages[e.openMaicReason] });
           }
         }
@@ -291,7 +370,7 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
       if (!current()) return;
       await session.replaceOpenMaic(descriptor, undefined);
       if (current()) accept(request.stage === "outline"
-        ? { stage: "outline", doc: result, choices: outlineChoices(result, request) }
+        ? { stage: "outline", doc: result, choices: outlineChoices(result, request),mode:request.mode,requirement:request.requirement }
         : { stage: "scene", doc: result });
     }, "generate");
   }
@@ -361,9 +440,9 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
       if (fromBackup) {
         // Only a recorded failure can be ended. A 404 in a restored copy says nothing about
         // the previous workspace. Never replay the old request, material or authorization.
-        setMaterial(null);
+        setMaterial(pinnedMaterial??null);
         setApplied(null);
-        setRequirement("");
+        setRequirement(initialGoal);
         resetOutline();
         setStatus("旧失败请求已结束。请重新选择资料。");
       } else if (restored) {
@@ -402,7 +481,9 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
       ? notice?.request === pending.request_id ? notice.message : failureMessages[pending.observed_failure]
       : "原请求结果未知。请先核对，不会自动重试。"
     : status || stage;
+  useEffect(()=>{onGoalDirty?.(!outline&&!scene&&(requirement!==initialGoal||!!applied));},[outline,scene,requirement,initialGoal,applied,onGoalDirty]);
   const editor = useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{if(pinnedMaterial&&editor.current){editor.current.open=true;editor.current.scrollIntoView?.({block:"nearest"});}},[pinnedMaterial]);
   useEffect(() => {
     if (!focusOpenedChapter.current || inputDisabled) return;
     focusOpenedChapter.current = false;
@@ -416,6 +497,8 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
       editor.current.open = false;
     }
   }, [openedScene]);
+  if(pinnedMaterial&&pending&&!sameValue(documentPin(pinnedMaterial),pending.material))
+    return <p role="status">另一份材料有未确认的课件请求。请到课堂核对，当前输入已保留。</p>;
   return <details className="lesson-builder" ref={editor} onKeyDown={event => {
     if (!event.currentTarget.contains(event.target as Node) || event.key !== "Escape" || event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || !event.currentTarget.open) return;
     event.stopPropagation();
@@ -428,7 +511,9 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
     <section className="lesson-build-content" aria-label="本地课件生成" aria-busy={busy}>
       {(!checking || material) && <>
         <div className="lesson-build-source">
-          <div className="lesson-build-intro">
+          {pinnedMaterial&&<p>已固定《{pinnedMaterial.title}》第 {pinnedMaterial.version} 版。先核对目标，再生成大纲。</p>}
+          <details><summary>生成前检查</summary><p>需要本机模型和课程组件。可到「设置 → 模型」检查服务。大纲、出题和讲解分别生成，某一步失败时保留已保存的内容。也可返回材料，用本地题库练习。</p></details>
+          {!pinnedMaterial&&<><div className="lesson-build-intro">
             {hasMaterials ? <label htmlFor={id+"-material"}>用于生成的资料</label> : <p>在本机生成，内容由你核对。</p>}
             <button type="button" disabled={inputDisabled} onClick={() => void load()}>读取可用资料</button>
           </div>
@@ -438,12 +523,23 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
               {pinOutsideList && <option value={`${id}-pinned`} disabled>{material.title} · v{material.version}（已固定）</option>}
               {rows.map(row => <option key={row.document_id} value={row.document_id}>{row.title} · v{row.version}</option>)}
             </select>}
-          {cursor && <button type="button" disabled={inputDisabled} onClick={() => void load(true)}>读取更多资料</button>}
+          {cursor && <button type="button" disabled={inputDisabled} onClick={() => void load(true)}>读取更多资料</button>}</>}
           {selectedOutline && selectedOutline.doc === material && !pending && !outline && !scene &&
             <button type="button" disabled={inputDisabled || !ready} onClick={() => void openStoredOutline()}>打开已存大纲</button>}
+          {material && !pending && !scene && (material.source_id || reviewName !== null) && <div>
+            <label><input type="checkbox" disabled={inputDisabled} checked={reviewName !== null}
+              onChange={e=>{setReviewName(e.target.checked ? "" : null);setConsent(null);}}/>使用已确认的资料校对结果</label>
+            {reviewName !== null && <>
+              <label>资料库中的疑点名称 <input value={reviewName} disabled={inputDisabled} maxLength={120}
+                onChange={e=>{setReviewName(e.target.value);setConsent(null);}}/></label>
+              <button type="button" disabled={inputDisabled || !ready || !reviewName.trim()} onClick={()=>void chooseReview()}>读取本版校对结果</button>
+              {reviewed && consent && <p>已确认 · 第 {material.version} 版 · {consent.quote}</p>}
+            </>}
+          </div>}
           <div className="lesson-goal-head">
             <label htmlFor={id+"-objective"}>生成目标</label>
-            {savedPrompt && !matchesDraft && <button type="button" disabled={inputDisabled || !ready}
+            {material&&!goal.trim()&&!pending&&!outline&&!scene&&<button type="button" disabled={inputDisabled||!ready} onClick={()=>void loadStudyGoal()}>使用本版学习目标</button>}
+            {!pinnedMaterial && savedPrompt && !matchesDraft && <button type="button" disabled={inputDisabled || !ready}
               onClick={() => void restorePrompt()}>恢复草稿</button>}
             {applied !== null && <button type="button" disabled={inputDisabled}
               onClick={() => { promptTrigger.current?.focus(); setApplied(null); resetOutline(); }}>撤销应用</button>}
@@ -466,6 +562,16 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
             }} />}
         </div>
         {material && <div className="lesson-build-options">
+          {!scene&&<div className="lesson-build-meta">
+            <button type="button" disabled={inputDisabled} onClick={loadModels}>{modelList?"重新读取模型":"选择已配置的本地模型"}</button>
+            {modelList?<><label htmlFor={id+"-model"}>生成模型</label>
+              <select id={id+"-model"} disabled={inputDisabled} value={modelId} onChange={event=>setModelId(event.target.value)}>
+                <option value="">请选择模型</option>
+                {localProfiles(modelList).map(([id,p])=><option key={id} value={id}>{id} · {p.model}</option>)}
+              </select>
+              <button type="button" disabled={inputDisabled} onClick={()=>{setModelList(null);setModelId("");setStatus("");}}>使用服务端配置</button>
+            </>:<span>沿用本地服务端已指定的模型</span>}
+          </div>}
           <label htmlFor={`${id}-mode`}><span>大纲类型</span>
             <select id={`${id}-mode`} value={mode} disabled={inputDisabled}
               onChange={event => { setApplied(null); setMode(event.target.value === "interactive" ? "interactive" : "lesson"); resetOutline(); }}>
@@ -485,6 +591,10 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
             <p className="lesson-build-meta" title={outline.doc.title}>
               固定大纲 {outline.doc.title.replace(/^OpenMAIC (?:local-model |interactive )?outline candidate · /, "") || outline.doc.title} · v{outline.doc.version}
             </p>
+            {choice?.kind==="slide" && !pending && !scene &&
+              <p className="lesson-build-meta">幻灯片只使用大纲。生成后可对照固定材料核实内容。</p>}
+            {choice?.kind==="quiz" && !pending && !scene &&
+              <p className="lesson-build-meta">出题和讲解分两次调用本机模型。讲解失败时仍可保留测验。</p>}
             {excerpt && material && !pending && !scene && <div className="lesson-build-basis" role="radiogroup" aria-label="本次在本机出题的依据">
               <label className="lesson-build-pin">
                 <input type="radio" name={id+"-basis"} disabled={inputDisabled || !ready || !consentKey} checked={quizBasis === "outline"}
@@ -506,7 +616,7 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
           </>}
         </div>}
       </>}
-      {savedPrompt && (!matchesDraft || pending) && <details className="lesson-saved-preview">
+      {!pinnedMaterial && savedPrompt && (!matchesDraft || pending) && <details className="lesson-saved-preview">
         <summary>查看已存草稿</summary>
         <p>{savedPrompt.material
           ? <>固定资料 <code>{savedPrompt.material.document_id}</code> · v{savedPrompt.material.version}</>
@@ -519,6 +629,7 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
           {material && <p className="lesson-build-pin"><AaosIcon name="Source" size={15} />
             <span>使用固定版本 {material.title} · v{material.version}</span></p>}
           {error ? <p role="alert">{error}</p> : progress && <p role="status">{progress}</p>}
+          {pending&&checking&&pending.observed_failure&&!fromBackup&&<p>请先核对原生成结果，这一步不会重发。若未找到，请检查本机模型和课程组件，再决定是否准备新请求。原材料和已保存的内容仍可阅读。</p>}
           {pending && checking ?
             <RawReceiptButton label="课件生成请求" failure={requestFailure} payload={{
               request_id:pending.request_id, stage:pending.target.kind, observed_failure:pending.observed_failure,
@@ -543,10 +654,10 @@ export function OpenMaicLocalGeneration({ blocked, onBusy, onOpen, openedScene }
             </div>
           </AaosDialog>}
         </> : material && !outline && !scene ?
-          <button type="button" className="lesson-build-primary" disabled={inputDisabled || !ready || !!goalError}
+          <button type="button" className="lesson-build-primary" disabled={inputDisabled || !ready || needsReview || !!goalError || (!!modelList&&!modelId)}
             onClick={() => void submit("outline")}>确认在本机生成大纲</button>
           : outline && !scene ?
-            <button type="button" className="lesson-build-primary" disabled={inputDisabled || !ready || !choice || !canGenerateScene(choice)
+            <button type="button" className="lesson-build-primary" disabled={inputDisabled || !ready || needsReview || (!!modelList&&!modelId) || !choice || !canGenerateScene(choice)
                 || (choice.kind === "quiz" && !quizBasis)}
               onClick={() => void submit("scene")}>确认在本机生成所选章节</button>
             : scene && <button type="button" className="lesson-build-primary" disabled={blocked || busy}

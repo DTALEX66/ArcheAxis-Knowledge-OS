@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import {afterEach, describe, expect, it, vi} from "vitest";
+import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+vi.mock("../components/BackupPanel",()=>({BackupPanel:({hasUnsavedDrafts}:{hasUnsavedDrafts:boolean})=><div>备份组件 {hasUnsavedDrafts ? "保护草稿":""}</div>}));
+vi.mock("../components/ModelConfigurationPanel",()=>({ModelConfigurationPanel:()=><input aria-label="本地模型草稿"/>}));
+vi.mock("../components/ConfigurationPlanPanel",()=>({ConfigurationPlanPanel:()=><div>已有配置计划</div>}));
+vi.mock("../components/UsageGuide",()=>({UsageGuidePanel:()=><div>已有使用引导</div>}));
+vi.mock("../components/DiagnosticConsole",()=>({DiagnosticCenterTrigger:()=><button>真实诊断入口</button>}));
+import {ThemePicker} from "../components/ThemePicker";
+import {ThemeProvider} from "../design-system/ThemeProvider";
+import {StitchSettingsSpace} from "../spaces/StitchSettingsSpace";
+afterEach(()=>{cleanup();localStorage.removeItem("aaos.ui.theme.v1");delete document.documentElement.dataset.aaosTheme;});
+describe("Orbit27 formal settings assembly",()=>{
+ it("has one default and seven tabs in order; each uses its matching panel",()=>{
+   render(<StitchSettingsSpace hasUnsavedDrafts/>);
+   const labels=["通用与外观","模型与匹配","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断"];
+   expect(within(screen.getByRole("tablist")).getAllByRole("tab").map(x=>x.textContent)).toEqual(labels);
+   expect(screen.getByRole("tabpanel",{name:labels[0]})).toBeTruthy();
+   for(const name of labels){fireEvent.click(screen.getByRole("tab",{name}));expect(screen.getAllByRole("tabpanel")).toHaveLength(1);expect(screen.getByRole("tabpanel",{name})).toBeTruthy();}
+   expect(screen.getByRole("button",{name:"真实诊断入口"})).toBeTruthy();
+ });
+ it("keeps model editing state, retains backup guard and has no fake policy or plugin toggles",()=>{
+   render(<StitchSettingsSpace hasUnsavedDrafts/>);
+   fireEvent.click(screen.getByRole("tab",{name:"模型与匹配"}));
+   const input=screen.getByRole("textbox",{name:"本地模型草稿"}) as HTMLInputElement;
+   fireEvent.input(input,{target:{value:"草稿不会切页清除"}});
+   fireEvent.click(screen.getByRole("tab",{name:"数据与备份"}));
+   expect(screen.getByText(/备份组件 保护草稿/)).toBeTruthy();
+   fireEvent.click(screen.getByRole("tab",{name:"扩展与插件"}));
+   expect(within(screen.getByRole("tabpanel")).queryByRole("button",{name:/启用|停用|安装/})).toBeNull();
+   fireEvent.click(screen.getByRole("tab",{name:"隐私与权限"}));
+   expect(within(screen.getByRole("tabpanel")).queryByRole("switch")).toBeNull();
+   fireEvent.click(screen.getByRole("tab",{name:"模型与匹配"}));
+   expect(screen.getByRole("textbox")).toBe(input);
+   expect(input.value).toBe("草稿不会切页清除");
+ });
+ it("supports ArrowDown / End / Home with real focus and keeps IME composition untouched",()=>{
+   render(<StitchSettingsSpace/>);
+   const start=screen.getByRole("tab",{name:"通用与外观"}); start.focus();
+   fireEvent.keyDown(start,{key:"ArrowDown",isComposing:true});
+   expect(document.activeElement).toBe(start);
+   fireEvent.keyDown(start,{key:"ArrowDown"});
+   const models=screen.getByRole("tab",{name:"模型与匹配"}); expect(document.activeElement).toBe(models);
+   fireEvent.keyDown(models,{key:"End"});
+   const end=screen.getByRole("tab",{name:"系统与诊断"}); expect(document.activeElement).toBe(end);
+   fireEvent.keyDown(end,{key:"Home"}); expect(document.activeElement).toBe(start);
+ });
+});
+
+it("shares live theme with the workspace selector and persists across reopen",()=>{
+ const tree=<ThemeProvider><aside aria-label="外部工具"><ThemePicker /></aside><StitchSettingsSpace /></ThemeProvider>;
+ const first=render(tree);
+ const settings=()=>within(screen.getByRole("tabpanel",{name:"通用与外观"})).getByRole("combobox",{name:"界面主题"});
+ const tools=()=>within(screen.getByRole("complementary",{name:"外部工具"})).getByRole("combobox",{name:"界面主题"});
+ fireEvent.change(settings(),{target:{value:"white"}});
+ expect(tools()).toHaveValue("white");
+ expect(document.documentElement.dataset.aaosTheme).toBe("white");
+ expect(localStorage.getItem("aaos.ui.theme.v1")).toBe("white");
+ first.unmount();
+ render(tree);
+ expect(settings()).toHaveValue("white");
+ fireEvent.change(tools(),{target:{value:"black"}});
+ expect(settings()).toHaveValue("black");
+ expect(document.documentElement.dataset.aaosTheme).toBe("black");
+});
+
+it("routes existing settings shortcuts without writing policy or bypassing a navigation decision",()=>{
+ const open=vi.fn(()=>"pending" as const);
+ render(<StitchSettingsSpace onOpenPage={open} />);
+ for(const [group,label,page] of [
+   ["资料处理与连接","导入导出与互通","16"],["资料处理与连接","版本、来源与历史","20"],["资料处理与连接","研究空间与检索","05"],
+   ["扩展与插件","资源与扩展","15"],["扩展与插件","全部能力与未来蓝图","17"],["隐私与权限","打开项目记忆与上下文","13"],
+ ]){
+   fireEvent.click(screen.getByRole("tab",{name:group}));
+   const panel=within(screen.getByRole("tabpanel",{name:group}));
+   fireEvent.click(panel.getByRole("button",{name:label}));
+   expect(open).toHaveBeenLastCalledWith(page);
+   expect(panel.queryByRole("switch")).toBeNull();
+ }
+ expect(within(screen.getByRole("tabpanel",{name:"隐私与权限"})).getByRole("button",{name:"真实诊断入口"})).toBeVisible();
+ expect(open).toHaveBeenCalledTimes(6);
+});

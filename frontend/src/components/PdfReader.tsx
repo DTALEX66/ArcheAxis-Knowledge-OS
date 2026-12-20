@@ -13,16 +13,17 @@ export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, f
   onPageChange: (page: number) => void;
   focusRequest?: number;
   onSavePage?: (page:number)=>void;
-  onRendered?: (bytes:Uint8Array)=>void;
+  onRendered?: (bytes:Uint8Array,page:number)=>void;
 }) {
-  const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
+  const [loaded, setLoaded] = useState<{bytes:Uint8Array;document:PDFDocumentProxy} | null>(null);
+  const document=loaded?.bytes===bytes?loaded.document:null;
   const [drawn,setDrawn]=useState<{bytes:Uint8Array;page:number}>();
   const ready=drawn?.bytes===bytes && drawn.page===page;
   const [scale, setScale] = useState(1);
   const [error, setError] = useState(false);
   useEffect(() => {
-    if (ready && !error) onRendered?.(bytes);
-  }, [ready, error, onRendered, bytes]);
+    if (ready && !error) onRendered?.(bytes, page);
+  }, [ready, error, onRendered, bytes, page]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const region = useRef<HTMLElement>(null);
   const focusIntent = useRef<{owner: Element | null; pending: boolean}>({owner:null,pending:false});
@@ -32,10 +33,10 @@ export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, f
   }, [focusRequest]);
   useEffect(() => {
     let alive = true;
-    setDocument(null);setDrawn(undefined);
+    setLoaded(null);setDrawn(undefined);
     setError(false);
     const task = getDocument({ data: bytes.slice() });
-    task.promise.then((loaded) => { if (alive) setDocument(loaded); }).catch(() => { if (alive) setError(true); });
+    task.promise.then((loaded) => { if (alive) setLoaded({bytes,document:loaded}); }).catch(() => { if (alive) setError(true); });
     return () => { alive = false; void task.destroy(); };
   }, [bytes]);
   useEffect(() => {

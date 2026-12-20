@@ -50,8 +50,37 @@ MAX_PROMPT_BYTES = 200_000
 MAX_REPLY_BYTES = 120_000
 DEFAULT_TIMEOUT_S = 30
 MAX_TIMEOUT_S = 120
-REQUEST_KEYS = {"schema", "system", "user", "model", "timeout_s"}
+REQUEST_KEYS = {"schema", "system", "user", "model", "timeout_s", "task", "max_tokens"}
+FINAL_ONLY_TASKS = (
+    "openmaic_outline", "openmaic_slide", "openmaic_slide_actions",
+    "openmaic_quiz", "openmaic_quiz_actions",
+)
 MAX_REJECTION_BYTES = 8192
+
+
+def _text_slide_format() -> dict:
+    """Constrain decoding to the text-only subset accepted by slide-reply-worker.
+
+    Keep layout coordinates integral (the adapter rejects ambiguous numeric
+    spellings). Core binds IDs and the adapter supplies font and color defaults.
+    No reply is rewritten here. The ordinary replay gates still apply.
+    """
+    fields = {
+        "type": {"type": "string", "enum": ["text"]},
+        "left": {"type": "integer", "minimum": 0, "maximum": 999},
+        "top": {"type": "integer", "minimum": 0, "maximum": 561},
+        "width": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "height": {"type": "integer", "minimum": 1, "maximum": 562},
+        "rotate": {"type": "integer", "enum": [0]},
+        "content": {"type": "string", "minLength": 1, "maxLength": 400},
+    }
+    element = {"type": "object", "additionalProperties": False,
+               "properties": fields, "required": list(fields)}
+    schema = {"type": "object", "additionalProperties": False, "required": ["elements"],
+              "properties": {"elements": {"type": "array", "minItems": 1, "maxItems": 6,
+                                          "items": element}}}
+    return {"type": "json_schema", "json_schema": {
+        "name": "aaos_text_slide", "strict": True, "schema": schema}}
 
 
 def _rejection_diagnostic(error: urllib.error.HTTPError) -> dict:
@@ -138,9 +167,16 @@ def _request_valid(request) -> bool:
         return False
     if "model" in request and not _model_selection(request["model"]):
         return False
+    if "task" in request and request["task"] not in FINAL_ONLY_TASKS:
+        return False
+    if "max_tokens" in request:
+        value = request["max_tokens"]
+        if type(value) is not int or not 128 <= value <= 4096:
+            return False
     if "timeout_s" in request:
         value = request["timeout_s"]
-        if type(value) is not int or not 1 <= value <= MAX_TIMEOUT_S:
+        slide = request.get("task") in ("openmaic_slide", "openmaic_slide_actions")
+        if type(value) is not int or not 1 <= value <= (300 if slide else MAX_TIMEOUT_S):
             return False
     return True
 
@@ -214,7 +250,7 @@ def process(request) -> dict:
         return _receipt("MODEL_UNAVAILABLE", "local model worker is unavailable")
 
     timeout_s = request.get("timeout_s", DEFAULT_TIMEOUT_S)
-    max_tokens = machine.DEFAULT_MAX_TOKENS
+    max_tokens = request.get("max_tokens", machine.DEFAULT_MAX_TOKENS)
     system, user = request["system"], request["user"]
     started = time.monotonic()
     try:
@@ -223,12 +259,30 @@ def process(request) -> dict:
         return _receipt("MODEL_UNAVAILABLE", "MODEL_ENDPOINT_UNRESOLVED",
                         elapsed_ms=int((time.monotonic() - started) * 1000),
                         diagnostic={"error_type": type(error).__name__})
-    model = request.get("model") or endpoint["model"]
+    model = request.get("model", endpoint.get("model"))
+    if not _model_selection(model):
+        return _receipt("MODEL_UNAVAILABLE", "MODEL_SELECTION_REQUIRED",
+                        elapsed_ms=int((time.monotonic() - started) * 1000))
     try:
-        body = json.dumps(_body(endpoint["protocol"], model, system, user, max_tokens),
-                          ensure_ascii=False, allow_nan=False).encode("utf-8")
+        payload = _body(endpoint["protocol"], model, system, user, max_tokens)
+        # Only the discovered local adapter uses its optional JSON controls.
+        # User-defined endpoints keep their standard protocol payload.
+        if (request.get("task") in FINAL_ONLY_TASKS
+                and endpoint.get("discovered") is True and endpoint["protocol"] == "openai"
+                and endpoint["base"] == "http://127.0.0.1:1234/v1"):
+            payload["reasoning_effort"] = "none"
+            if request["task"] == "openmaic_slide":
+                payload["response_format"] = _text_slide_format()
+        body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
     except (ValueError, UnicodeError):
         return _receipt("INVALID_MODEL_OUTPUT", "request body could not be encoded")
+    result = _dispatch(machine, endpoint, model, body, max_tokens, timeout_s, started)
+    if request.get("task") == "openmaic_quiz":
+        result["model_request_sha256"] = hashlib.sha256(body).hexdigest()
+    return result
+
+
+def _dispatch(machine, endpoint, model, body, max_tokens, timeout_s, started):
     path = "/chat/completions" if endpoint["protocol"] == "openai" else "/api/generate"
     http_request = urllib.request.Request(
         f"{endpoint['base']}{path}", data=body,

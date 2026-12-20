@@ -2,6 +2,7 @@ import {useState} from "react";
 import {createHash,webcrypto} from "node:crypto";
 import {beforeEach,it,expect,vi} from "vitest";
 import {act,render,screen,fireEvent,waitFor} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {SpaceView} from "../spaces/SpaceView";
 import {findUiPage} from "../presentation/uiPages";
 import {documentRequestIdentity} from "../presentation/documentRequestIdentity";
@@ -22,12 +23,18 @@ function setup(){bridge.call.mockImplementation(async(op:string,p:J={})=>{
  if(op==="assessment_get")return {item_key:"assessment-exact",assessment_id:"assessment-id-exact",knowledge_id:originalId,knowledge_version:originalId,question:"原学习问题",content:"同一原件的已接受正文",source_id:"source-exact",anchor_id:"anchor-exact"};
  if(op==="knowledge_get")return knowledge(p.id);
  if(op==="document_get")return structuredClone(docs.get(p.document_id));
- if(op==="document_create"){const id=await documentRequestIdentity(p.body.create_request_id);const d={document_id:id,version:1,title:p.body.title,source_id:null,source_revision:null,content_sha256:hash,text_projection:"",blocks:[],editor_json:structuredClone(p.body.editor_json)};docs.set(id,d);writes.push({op,body:structuredClone(p.body)});return structuredClone(d);}
+ if(op==="document_create"){const id=await documentRequestIdentity(p.body.create_request_id);const d={context_grant_access:{workspace_id:"workspace_one",restore_epoch:"initial",fenced:false},document_id:id,version:1,title:p.body.title,source_id:null,source_revision:null,content_sha256:hash,text_projection:"",blocks:[],editor_json:structuredClone(p.body.editor_json)};docs.set(id,d);writes.push({op,body:structuredClone(p.body)});return structuredClone(d);}
  if(op==="machine_answer"){writes.push({op,body:structuredClone(p.body)});const b=p.body,id="answer_req_"+createHash("sha256").update(b.client_request_id).digest("hex");const answer={schema:"archeaxis.machine-answer/v1",answer_id:id,client_request_id:b.client_request_id,knowledge_id:b.knowledge_id,question:b.question,answer:{answer:"SIMULATED 错误回答",model:"SIMULATED-model"},authority:"candidate",request:{schema:"archeaxis.machine-answer-request/v1",knowledge_id:b.knowledge_id,question:b.question,max_tokens:b.max_tokens,timeout_s:b.timeout_s,context_sha256:hash,context_grant:b.context_grant}};tasks.set(id,task(answer));return answer;}
  if(op==="machine_task_get")return structuredClone(tasks.get(p.task_id));
  if(op==="machine_tasks_list")return {items:[],next_cursor:null};
  if(op==="sources_list")return {sources:[]};
- if(op==="machine_correction"){writes.push({op,body:structuredClone(p.body)});return {answer_id:p.body.answer_id,failed_task_id:"evaluation_"+p.body.answer_id,correction_candidate_id:candidateId,status:"candidate",authority:"candidate",corrects_knowledge_id:p.body.knowledge_id,question:p.body.question,machine_answer:p.body.machine_answer,corrected_answer:p.body.corrected_answer,error_note:p.body.error_note,reviewer:p.body.reviewer};}
+ if(op==="machine_correction"){
+  writes.push({op,body:structuredClone(p.body)});
+  const correction={answer_id:p.body.answer_id,failed_task_id:"evaluation_"+p.body.answer_id,correction_candidate_id:candidateId,status:"candidate",authority:"candidate",corrects_knowledge_id:p.body.knowledge_id,question:p.body.question,machine_answer:p.body.machine_answer,corrected_answer:p.body.corrected_answer,error_note:p.body.error_note,reviewer:p.body.reviewer};
+  const original=tasks.get(p.body.answer_id)!;
+  tasks.set(correction.failed_task_id,{...original,task_id:correction.failed_task_id,scope:"runtime.evaluation.failed",outcome:"failed",conditions:JSON.stringify({...JSON.parse(original.conditions),correction})});
+  return correction;
+ }
  if(op==="knowledge_review"){writes.push({op,body:structuredClone(p.body),id:p.id});correctionStatus=p.body.action;return {knowledge_id:p.id,version:p.id+"-review-v1"};}
  if(op==="machine_retest"){writes.push({op,body:structuredClone(p.body)});const b=p.body,answer={schema:"archeaxis.machine-retest/v1",answer_id:"retest-exact",retest_task_id:"retest-exact",retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,answer:{answer:"SIMULATED 复测回答",model:"SIMULATED-model"},authority:"candidate",request:{retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,max_tokens:b.max_tokens,context_grant:b.context_grant}};Object.assign(answer,{execution_request:{schema:"archeaxis.machine-retest-execution/v1",timeout_s:b.timeout_s,context_sha256:hash,request:answer.request}});tasks.set("retest-exact",task(answer,"runtime.retest"));return answer;}
  throw new Error(`unconfigured ${op}`);
@@ -75,6 +82,47 @@ it.each(["confirmed","unknown","offline","changed"])("SIMULATED retained grant b
  expect(screen.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();
  expect(bridge.call.mock.calls.some(([op])=>op==="machine_answer"||op==="machine_retest")).toBe(false);
 });
+it("SIMULATED leaving a retained machine view during configuration stops the pending answer",async()=>{
+ render(<Journey/>);await grant("answer","后台切换");await screen.findByLabelText("原知识当前正文");
+ const read=bridge.call.getMockImplementation()!;
+ let finish!:()=>void;
+ bridge.call.mockImplementation(async(op:string,p:J={})=>op==="model_configuration_get"
+  ?new Promise(resolve=>{finish=()=>resolve(read(op,p));}):read(op,p));
+ fireEvent.change(screen.getByLabelText("实际问题"),{target:{value:"切换时保留的问题"}});
+ fireEvent.click(screen.getByRole("button",{name:"执行本地机器回答"}));
+ expect(finish).toBeTypeOf("function");
+ fireEvent.click(screen.getByRole("button",{name:"项目记忆与上下文"}));
+ await screen.findByRole("button",{name:"撤回上下文授权"});
+ await act(async()=>{finish();});
+ expect(bridge.call.mock.calls.some(([op])=>op==="machine_answer")).toBe(false);
+ expect(tasks.size).toBe(0);
+ fireEvent.click(screen.getByRole("button",{name:"纠正、评测与复测"}));
+ expect(screen.getByLabelText("实际问题")).toHaveValue("切换时保留的问题");
+ await waitFor(()=>expect(screen.getByRole("button",{name:"执行本地机器回答"})).toBeEnabled());
+});
+it("SIMULATED refocus ignores late permission and Tab skips the blocked answer",async()=>{
+ render(<Journey/>);await grant("answer","重新聚焦");await screen.findByLabelText("原知识当前正文");
+ const input=screen.getByLabelText("实际问题"),user=userEvent.setup();
+ fireEvent.change(input,{target:{value:"保留这份草稿"}});
+ const old=[...docs.values()][0],revoked=structuredClone(old);
+ revoked.editor_json.attrs.archeaxis_context_grant.state="revoked";
+ const resolveReads:Array<(doc:J)=>void>=[];
+ const read=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation(async(op:string,p:J={})=>op==="document_get"
+  ?new Promise(resolve=>resolveReads.push(resolve)):read(op,p));
+ const button=screen.getByRole("button",{name:"执行本地机器回答"});
+ expect(button).toBeEnabled();
+ fireEvent.focus(window);expect(button).toBeDisabled();
+ fireEvent.focus(window);expect(resolveReads).toHaveLength(2);
+ await act(async()=>{resolveReads[1]({...revoked,version:2,content_sha256:"c".repeat(64)});});
+ await act(async()=>{resolveReads[0](old);});
+ expect(screen.getByRole("region",{name:"原知识授权快照"})).toHaveTextContent("已撤回（当前 v2）");
+ expect(button).toBeDisabled();input.focus();await user.tab();
+ expect(input).not.toHaveFocus();expect(button).not.toHaveFocus();
+ fireEvent.click(button);expect(input).toHaveValue("保留这份草稿");
+ expect(bridge.call.mock.calls.some(([op])=>op==="machine_answer"||op==="machine_retest")).toBe(false);
+ expect(tasks.size).toBe(0);
+});
 it("SIMULATED an external revoke blocks the old editor on return, even during readback",async()=>{
  render(<Journey/>);await grant("answer","跨视图编辑");
  await screen.findByLabelText("原知识当前正文");
@@ -88,7 +136,7 @@ it("SIMULATED an external revoke blocks the old editor on return, even during re
  expect(use).toBeDisabled();
  await act(async()=>{finish({...newer,version:2,content_sha256:"b".repeat(64)});});
  expect(screen.getByText("状态：已撤回（当前 v2）")).toBeVisible();
- expect(use).toBeDisabled();expect(screen.getByRole("button",{name:"撤回上下文授权"})).toBeDisabled();
+ expect(use).toBeDisabled();expect(screen.queryByRole("button",{name:"撤回上下文授权"})).toBeNull();
 });
 it("SIMULATED actual mounted 13→14 correction/review→13 independent grant→14 retest→22 exact readback retains one source journey",async()=>{
  render(<Journey/>);await grant("answer","原知识回答用途");

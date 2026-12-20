@@ -15,7 +15,7 @@ import { stateLabel, userErrorMessage } from "../presentation/labels";
 import { coreCommand } from "../api/core";
 import type { SourceDto, SourceJobDto, SourceJobsDto } from "../api/generated/core-contract";
 
-type DockProps = { onInspect?: (target: InspectionTarget) => void; commandPaletteOpen?: boolean };
+type DockProps = { onResult?:(result:{source_id:string;sha256:string;jobId:string})=>void; onTasks?:()=>void; onInspect?: (target: InspectionTarget) => void; commandPaletteOpen?: boolean };
 
 function useDockExpansion(commandPaletteOpen: boolean) {
   const [expanded, setExpanded] = useState(false);
@@ -33,9 +33,9 @@ function useDockExpansion(commandPaletteOpen: boolean) {
   return { expanded, toggle };
 }
 
-function CanonicalActivityDock({ onInspect, commandPaletteOpen = false }: DockProps) {
+function CanonicalActivityDock({ onResult, onTasks, onInspect, commandPaletteOpen = false }: DockProps) {
   const [failure,setFailure] = useState<{origin:unknown}|null>(null);
-  const [jobs, setJobs] = useState<Array<SourceJobDto & { name: string }>>([]);
+  const [jobs, setJobs] = useState<Array<SourceJobDto & { name: string; result:{source_id:string;sha256:string;jobId:string} }>>([]);
   const [message, setMessage] = useState("正在读取处理任务…");
   const { expanded, toggle } = useDockExpansion(commandPaletteOpen);
   const [refresh, setRefresh] = useState(0);
@@ -45,13 +45,13 @@ function CanonicalActivityDock({ onInspect, commandPaletteOpen = false }: DockPr
     window.addEventListener("archeaxis-job-changed", changed);
     coreCommand<{ sources: SourceDto[] }>("sources_list").then(async ({ sources }) => {
       let capped = false;
-      const results: Array<Array<SourceJobDto & { name: string }>> = [];
+      const results: Array<Array<SourceJobDto & { name: string; result:{source_id:string;sha256:string;jobId:string} }>> = [];
       for (const source of sources.slice(0, 20)) {
         if (!alive) return;
         const result = await coreCommand<SourceJobsDto>("source_jobs", { source_id: source.source_id });
         if (result.source_id !== source.source_id || result.jobs.some(job => job.input_ref !== source.source_id)) throw new Error("source jobs identity mismatch");
         capped ||= result.jobs_capped;
-        results.push(result.jobs.map(job => ({ ...job, name: source.original_name })));
+        results.push(result.jobs.map(job => ({ ...job, result:{source_id:source.source_id,sha256:source.sha256,jobId:job.job_id}, name: source.original_name })));
       }
       if (!alive) return;
       const rows = results.flat().sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at));
@@ -65,15 +65,15 @@ function CanonicalActivityDock({ onInspect, commandPaletteOpen = false }: DockPr
     return () => { alive = false; window.removeEventListener("archeaxis-job-changed", changed); };
   }, [refresh]);
   return <footer id="activity-dock" className="activity-dock" aria-label="活动坞">
-    <div className="activity-dock-summary"><span className="activity-dock-indicator" aria-hidden="true" /><span className="activity-dock-item">{message}</span>{failure && <RawReceiptButton label="处理记录读取错误" payload={failure.origin}/>}{message !== "就绪" || expanded ? <button type="button" onClick={() => setRefresh(value => value + 1)}>刷新任务</button> : null}<button type="button" aria-label={expanded ? "折叠活动坞" : "展开活动坞"} aria-expanded={expanded} title="展开/收起处理记录（Ctrl+Alt+J）" aria-keyshortcuts="Control+Alt+J" onClick={toggle}><AaosIcon name={expanded ? "Expand" : "Collapse"} size={16} /></button></div>
-    {expanded ? <div className="activity-dock-body">{jobs.map(job => <span className="activity-dock-item" key={job.job_id}>{job.name} · {stateLabel(job.state)} <button type="button" onClick={() => onInspect?.({ title: job.name, source: "资料处理", lifecycle: stateLabel(job.state), updatedAt: job.completed_at ?? job.created_at, detail: `尝试 ${job.attempt ?? "尚未执行"}${job.error ? "，存在处理错误，请到资料页核对。" : ""}` })}>查看活动详情</button> <RawReceiptButton label="处理任务记录" payload={job} iconOnly={!job.error}/></span>)}</div> : null}
+    <div className="activity-dock-summary"><span className="activity-dock-indicator" aria-hidden="true" /><span className="activity-dock-item">资料处理 · <span>{message}</span></span>{failure && <RawReceiptButton label="处理记录读取错误" payload={failure.origin}/>}{message !== "就绪" || expanded ? <button type="button" onClick={() => setRefresh(value => value + 1)}>刷新任务</button> : null}<button type="button" aria-label={expanded ? "折叠活动坞" : "展开活动坞"} aria-expanded={expanded} title="展开/收起处理记录（Ctrl+Alt+J）" aria-keyshortcuts="Control+Alt+J" onClick={toggle}><AaosIcon name={expanded ? "Expand" : "Collapse"} size={16} /></button></div>
+    {expanded ? <div className="activity-dock-body">{onTasks&&<button type="button" onClick={onTasks}>查看 AI 任务记录</button>}{jobs.map(job => <span className="activity-dock-item" key={job.job_id}>{job.name} · {stateLabel(job.state)} <button type="button" onClick={() => onInspect?.({ title: job.name, source: "资料处理", actions:onResult?[{label:"打开这次处理结果",run:()=>onResult(job.result)}]:undefined, material:{sourceId:job.result.source_id,revision:job.result.sha256}, lifecycle: stateLabel(job.state), updatedAt: job.completed_at ?? job.created_at, detail: `尝试 ${job.attempt ?? "尚未执行"}${job.error ? "，存在处理错误，请到资料页核对。" : ""}` })}>查看活动详情</button>{onResult&&<button type="button" onClick={()=>onResult(job.result)}>查看处理结果</button>} <RawReceiptButton label="处理任务记录" payload={job} iconOnly={!job.error}/></span>)}</div> : null}
   </footer>;
 }
 
 // Bottom activity dock: always projects durable Job/Outbox state. It never
 // labels arbitrary controls as completed work.
-export function ActivityDock({ onInspect, commandPaletteOpen = false }: DockProps) {
-  return window.__TAURI__?.core?.invoke ? <CanonicalActivityDock onInspect={onInspect} commandPaletteOpen={commandPaletteOpen} /> : <LegacyActivityDock onInspect={onInspect} commandPaletteOpen={commandPaletteOpen} />;
+export function ActivityDock({ onResult, onTasks, onInspect, commandPaletteOpen = false }: DockProps) {
+  return window.__TAURI__?.core?.invoke ? <CanonicalActivityDock onResult={onResult} onTasks={onTasks} onInspect={onInspect} commandPaletteOpen={commandPaletteOpen} /> : <LegacyActivityDock onInspect={onInspect} commandPaletteOpen={commandPaletteOpen} />;
 }
 
 function LegacyActivityDock({ onInspect, commandPaletteOpen = false }: DockProps) {

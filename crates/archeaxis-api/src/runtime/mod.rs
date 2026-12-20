@@ -585,6 +585,8 @@ pub fn router_with_semantic_classifier(
         )
         .route("/api/v1/courses/:id", get(courses::read))
         .route("/api/v1/courses/:id/render", post(courses::render))
+        .route("/api/v1/courses/:id/lesson-snapshot", post(courses::save_lesson))
+        .route("/api/v1/courses/:id/lesson-snapshot/read", post(courses::read_lesson))
         // G2: the vault link graph of one note. It takes the note's text rather than a path, because
         // the Core does not walk a directory and this must not be the place that starts to.
         .route("/api/v1/vault/links", post(vault_links))

@@ -68,7 +68,23 @@ function serveSlider(f: Pick<ReturnType<typeof fixture>, "doc" | "pack">, materi
 }
 
 
-function generatedQuizProbe(caseName: string) {
+it("makes the exact source available even when a generated slide still points to the current version", async () => {
+  const f=fixture();
+  Object.assign(f.saved,{derived_metadata:{schema:"archeaxis.openmaic-slide-candidate/v1",provider:"openmaic"}});
+  serveSlider(f);
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button",{name:"浏览课件"}));
+  fireEvent.click(await screen.findByRole("button",{name:"打开场景 候选课件"}));
+  const page = await screen.findByRole("article",{name:"固定版本课件"});
+  expect(page).toHaveTextContent("绑定材料仍为当前版本");
+  expect(page).toHaveTextContent("本页按大纲生成");
+  bridge.call.mockClear();
+  fireEvent.click(within(page).getByRole("button",{name:"查看固定材料"}));
+  expect(await within(page).findByRole("region",{name:"课件固定材料"})).toHaveTextContent("材料版本 1");
+  expect(bridge.call.mock.calls).toEqual([["document_version",{document_id:source.document_id,version:source.version}]]);
+});
+
+function generatedQuizProbe(caseName: string, actionsStage?:unknown) {
   const f = fixture();
   const question: Record<string,unknown> = { id:"quiz", type:"single", question:"选一项",
     options:[{value:"A",label:"甲"},{value:"B",label:"乙"}], answer:["A"],hasAnswer:true };
@@ -88,6 +104,7 @@ function generatedQuizProbe(caseName: string) {
   const saved = {...f.saved,render,
     derived_metadata:{schema:"archeaxis.openmaic-quiz-candidate/v1",outline_type:"quiz",provider:"openmaic",
       provider_version:caseName === "other" ? "unknown" : "1.3.0",generation_version:"0.3.28",
+      ...(actionsStage===undefined?{}:{actions_stage:actionsStage}),
       replay:{status:"CANDIDATE",question_count:questions.length,
         transformations:caseName === "extra" ? ["QUESTION_COUNT_DIFFERS_FROM_REQUEST"] : []}},
     worker_document:{...f.saved.worker_document,scene:{type:"quiz",title:"合成测验",order:2,actions:[],content:{type:"quiz",questions}}}};
@@ -114,16 +131,33 @@ it.each(["conflict","ambiguous","both","other","oneOption","zero"])("SYNTHETIC f
   expect(view.questions).toEqual([]);
 });
 
+it.each(["NO_FINAL_ANSWER","MODEL_TIMEOUT","MODEL_UNAVAILABLE","NOT_ADMITTED","CANDIDATE","legacy"])(
+ "SYNTHETIC quiz narration result stays separate from saved questions: %s",status=>{
+  const stage={schema:"archeaxis.openmaic-quiz-actions-record/v1",status,reason:"private text",action_count:0};
+  const {doc,row}=generatedQuizProbe("single",status==="legacy"?undefined:stage);
+  const view=sceneView(doc,row);
+  expect(view.questions).toHaveLength(1);
+  if(status==="legacy"||status==="CANDIDATE")expect(view.narrationWarning).toBeUndefined();
+  else {
+    expect(view.narrationWarning).toContain("测验已保存");
+    expect(view.narrationWarning).not.toContain("private text");
+    if(status==="MODEL_TIMEOUT")expect(view.narrationWarning).toContain("超时");
+    if(status==="NO_FINAL_ANSWER")expect(view.narrationWarning).toContain("未返回最终内容");
+  }
+ });
+
 it("SYNTHETIC fixed quiz preserves both questions and reports an explicit question-count warning",async()=>{
-  const {doc,row}=generatedQuizProbe("extra");
+  const {doc,row}=generatedQuizProbe("extra",{schema:"archeaxis.openmaic-quiz-actions-record/v1",status:"NO_FINAL_ANSWER",reason:"REASONING_ONLY",action_count:0});
   const view=sceneView(doc,row);
   expect(view.questions).toHaveLength(2);
   const pack={...fixture().pack,scenes:[row]};
   serveSlider({doc,pack});
   render(<OpenMaicScenePanel/>);
-  fireEvent.click(screen.getByRole("button",{name:"浏览生成场景文档"}));
+  fireEvent.click(screen.getByRole("button",{name:"浏览课件"}));
   fireEvent.click(await screen.findByRole("button",{name:"打开场景 合成测验"}));
   expect(await screen.findByText("题数或题型与大纲不符，请先核对。")).toBeVisible();
+  expect(screen.getByText(/测验已保存.*未返回最终内容/)).toBeVisible();
+  expect(screen.queryByText("此场景没有讲解步骤。")).toBeNull();
 });
 
 it.each(["oneOption","zero","transport"])("SYNTHETIC fixed quiz failed switch should not discard the previous fixed lesson (%s)",async name=>{
@@ -141,7 +175,7 @@ it.each(["oneOption","zero","transport"])("SYNTHETIC fixed quiz failed switch sh
   return serve(op,p);
  });
  render(<OpenMaicScenePanel/>);
- fireEvent.click(screen.getByRole("button",{name:"浏览生成场景文档"}));
+ fireEvent.click(screen.getByRole("button",{name:"浏览课件"}));
  fireEvent.click(await screen.findByRole("button",{name:"打开场景 候选课件"}));
  const current=await screen.findByRole("article",{name:"固定版本课件"});
  expect(current).toHaveTextContent(old.scene.title);
@@ -159,12 +193,12 @@ it("keeps the scene primary and opens the companion only on request, with Escape
   const f = fixture();
   serveSlider(f, "historical");
   render(<OpenMaicScenePanel />);
-  expect(screen.getByText("打开已保存的场景，继续学习。")).toBeVisible();
-  expect(screen.queryByText("点击“浏览生成场景文档”查找课件。")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  expect(screen.getByText("点击“浏览课件”查看已保存的课程。")).toBeVisible();
+  expect(screen.queryByText("点击“浏览课件”查找课件。")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(await screen.findByRole("article", { name: "固定版本课件" })).toHaveTextContent("绑定历史材料，未自动改用新版");
-  expect(screen.queryByText("打开已保存的场景，继续学习。")).not.toBeInTheDocument();
+  expect(screen.queryByText("点击“浏览课件”查看已保存的课程。")).not.toBeInTheDocument();
   const toggle = screen.getByRole("button", { name: "打开伴学" });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect(screen.queryByRole("complementary", { name: "伴学助手" })).toBeNull();
@@ -200,7 +234,7 @@ it.each(["verified", "mismatched"] as const)("keeps slide text usable with a %s 
   vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
   try {
     const { unmount, container } = render(<OpenMaicScenePanel />);
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     expect(await screen.findByText("核对原件 & 来源")).toBeVisible();
     if (result === "verified") {
@@ -253,7 +287,7 @@ it.each(["ended", "exit", "failed"] as const)("handles %s of user-started fixed 
   vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
   try {
     const { unmount, container } = render(<OpenMaicScenePanel />);
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     const video = await screen.findByLabelText<HTMLVideoElement>("课件中的本地视频");
     const start = screen.getByRole("button", { name: "播放本地视频" });
@@ -348,7 +382,7 @@ it("opens the fixed PBL project and prepares a local L0 document without submitt
   });
   const onOpenPractice = vi.fn();
   render(<OpenMaicScenePanel onOpenPractice={onOpenPractice} />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   const project = await screen.findByRole("region", { name: "项目实践" });
   expect(project).toHaveTextContent(/比较资料.*记录关键差异.*写下发现/);
@@ -376,7 +410,7 @@ it("replays saved diagram actions with node IDs, safe annotations and rewind", a
     { id: "unknown", type: "widget_highlight", target: "#branch > p" },
   ]));
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开本地交互预览" }));
   const next = () => fireEvent.click(screen.getByRole("button", { name: "下一个图表动作" }));
@@ -406,7 +440,7 @@ it("applies saved diagram node state without revealing nodes and restores state 
     { id: "invalid", type: "widget_setState", state: { root: "false" } },
   ]));
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开本地交互预览" }));
   const next = () => fireEvent.click(screen.getByRole("button", { name: "下一个图表动作" }));
@@ -455,7 +489,7 @@ it.each([[
   serveSlider(f);
   expect((await readSceneCandidate(f.doc.document_id)).diagram?.edges.map(edge => edge.id)).toEqual([edgeId]);
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(screen.queryByRole("img", { name: "图表节点与连线" })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "打开本地交互预览" }));
@@ -494,7 +528,7 @@ it("restores the saved diagram action after reopening the pinned scene", async (
   });
   async function open() {
     const view = render(<OpenMaicScenePanel />);
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     await screen.findByText(stored ? "已打开固定场景版本与保存的阅读位置。" : "已打开固定版本课件，尚未保存阅读位置。");
     fireEvent.click(screen.getByRole("button", { name: "打开本地交互预览" }));
@@ -576,7 +610,7 @@ it("renders code marked up as text in the whiteboard reader", async () => {
   ] });
   serveSlider(f);
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   const board = await screen.findByRole("region", { name: "白板代码" });
   fireEvent.click(screen.getByRole("button", { name: "下一步讲解" }));
@@ -603,7 +637,7 @@ it("renders saved whiteboard formulas as MathML and replays removal and rewind",
   ] });
   serveSlider(f);
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   const formula = () => screen.getByRole("region", { name: "白板公式" });
   const next = () => fireEvent.click(screen.getByRole("button", { name: "下一步讲解" }));
@@ -680,7 +714,7 @@ it("launches only the reviewed, still-pinned HTML via the native preview command
   vi.stubGlobal("__TAURI__", { core: { invoke } });
   try {
     render(<OpenMaicScenePanel />);
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开本地交互预览" }));
     const launch = await screen.findByRole("button", { name: "打开原始互动预览" });
@@ -706,7 +740,7 @@ it("runs the declarative slider on explicit launch and resets after close or wor
   serveSlider(sliderFixture());
   const { rerender } = render(<OpenMaicScenePanel />);
   const browse = async () => {
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     return screen.findByRole("button", { name: "打开本地交互预览" });
   };
@@ -758,7 +792,7 @@ it("resumes the paused slider and its last drawn value after recovering one lost
     return normal(op, params);
   });
   const open = async () => {
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开本地交互预览" }));
   };
@@ -813,7 +847,7 @@ it("shows a version-bound non-text element reason in the existing classroom fall
     throw new ApiError(404, "missing");
   });
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(await screen.findByText("第 3 个画布元素不是文本，当前课堂只呈现文本元素。原文档仍保留，可返回资料页读取或导出。")).toBeVisible();
   expect(screen.queryByLabelText("文本幻灯片")).toBeNull();
@@ -828,7 +862,7 @@ it.each([["defaultFontName", "字体"], ["defaultColor", "文字颜色"]] as con
     const message = `第 1 个文本元素缺少默认${label}，无法播放此场景。原文档仍保留，可返回资料页读取或导出。`;
     expect(sceneView(f.doc, f.row)).toMatchObject({ fallback: message, steps: [] });
     render(<OpenMaicScenePanel />);
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     expect(await screen.findByText(message)).toBeVisible();
     expect(screen.queryByLabelText("文本幻灯片")).toBeNull();
@@ -845,6 +879,35 @@ it("reads the exact projected version and reports newer material without rebindi
   expect(view.source).toEqual(source); expect(view.sourceStatus).toBe("historical");
   expect(bridge.call).toHaveBeenCalledWith("document_version", { document_id: "scene_1", version: 1 });
   expect(bridge.call.mock.calls.every(([op]) => ["course_openmaic_package_projection", "document_version", "document_get"].includes(op))).toBe(true);
+});
+it.each([1, 2])("does not call an inconsistent material head v%i historical for pinned v2", async version => {
+  const f = fixture();
+  f.saved.request_frame = JSON.stringify({ source: { ...source, version: 2 } });
+  bridge.call.mockImplementation(async op => op === "course_openmaic_package_projection" ? f.pack
+    : op === "document_version" ? f.doc : makeDoc(source.document_id, version, {}));
+  expect((await readSceneCandidate("scene_1")).sourceStatus).toBe("unavailable");
+});
+it("keeps the pinned text but offers no new grant or generation when the head is unknown", async () => {
+  const f = fixture();
+  serveSlider(f);
+  const read = bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async (op, p) => {
+    if (op === "document_get" && p.document_id === source.document_id) throw new Error("offline");
+    return read(op, p);
+  });
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开伴学" }));
+  fireEvent.click(screen.getByRole("button", { name: "打开固定材料与练习" }));
+  const pane = screen.getByRole("complementary", { name: "伴学助手" });
+  await within(pane).findByLabelText("本次学习目标");
+  expect(within(pane).queryByText("保存材料授权")).toBeNull();
+  expect(within(pane).queryByText("生成一道题目候选")).toBeNull();
+  expect(pane).not.toHaveTextContent("已保存本版材料的练习授权");
+  expect(pane).not.toHaveTextContent("这是历史材料");
+  fireEvent.click(screen.getByRole("button", { name: "查看固定材料" }));
+  expect(await screen.findByRole("region", { name: "课件固定材料" })).toHaveTextContent("材料版本 1");
 });
 it("keeps source availability unknown and refuses forged package authority", async () => {
   const f = fixture();
@@ -892,7 +955,7 @@ it("the product panel opens real documents-list shape and navigates from the def
     throw new ApiError(404, "missing");
   });
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(await screen.findByText("先区分来源和证据")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "下一步讲解" }));
@@ -917,7 +980,7 @@ it("renders whiteboard table headers and literal cells, then replays deletion an
     throw new ApiError(404, "missing");
   });
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   const next = () => fireEvent.click(screen.getByRole("button", { name: "下一步讲解" }));
   const table = () => screen.getByRole("table", { name: "白板表格" });
@@ -972,7 +1035,7 @@ it("replays plain whiteboard text through backward navigation and a cold saved-p
   });
   const open = async () => {
     const panel = render(<OpenMaicScenePanel />);
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     await screen.findByText(storedPosition ? "已打开固定场景版本与保存的阅读位置。" : "已打开固定版本课件，尚未保存阅读位置。");
     return panel;
@@ -1033,7 +1096,7 @@ it("replays donor whiteboard shapes and a dashed arrow from the saved step", asy
   });
   const open = async () => {
     const panel = render(<OpenMaicScenePanel />);
-    fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     await screen.findByText(storedPosition ? "已打开固定场景版本与保存的阅读位置。" : "已打开固定版本课件，尚未保存阅读位置。");
     return panel;
@@ -1090,7 +1153,7 @@ it.each(["unsaved", "saving"])("opens a pinned position while navigation is %s a
   });
   working.status = status;
   const panel = render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   const save = await screen.findByRole("button", { name: "保存阅读位置" });
   expect(screen.getByLabelText("讲解步骤")).toHaveTextContent("第 2 /");
@@ -1113,7 +1176,7 @@ it.each(["blocked", "recovery", "loading"])("does not adopt a reading position w
   working.status = status;
   working.server.recovery_requires_confirmation = status === "recovery";
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(await screen.findByRole("button", { name: "保存阅读位置" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "读取已保存位置" })).toBeDisabled();
@@ -1129,7 +1192,7 @@ it("a failed position read does not block the lesson or trap read-only navigatio
     if (p.document_id === source.document_id) return { ...makeDoc(source.document_id, 1, {}), content_sha256: source.content_sha256 };
     throw new ApiError(500, "position unavailable");
   });
-  render(<OpenMaicScenePanel />); fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  render(<OpenMaicScenePanel />); fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(await screen.findByText("先区分来源和证据")).toBeVisible();
   expect(screen.getByRole("button", { name: "保存阅读位置" })).toBeDisabled();
@@ -1152,7 +1215,7 @@ it("a learner answer prevents changing scenes and publishes unsaved-work protect
   const observed: boolean[] = [], listener = (event: Event) => { observed.push((event as CustomEvent).detail.dirty); };
   window.addEventListener("archeaxis-draft-dirty", listener);
   try {
-    render(<OpenMaicScenePanel />); fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+    render(<OpenMaicScenePanel />); fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
     fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "你的回答" }), { target: { value: "尚未保存的解释" } });
     expect(screen.getByRole("button", { name: "打开场景 候选课件" })).toBeDisabled();
@@ -1176,7 +1239,7 @@ it("browses only Core-reported scenes, retaining the rest of the page across bat
     throw new Error(op);
   });
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   const more = await screen.findByRole("button", { name: "读取更多场景文档" });
   expect(screen.queryAllByRole("button", { name: "打开场景 候选课件" })).toHaveLength(0);
   fireEvent.click(more);
@@ -1200,7 +1263,7 @@ it.each(["version", "hash"])("rejects a scene changed after listing by %s before
     throw new ApiError(404, "missing");
   });
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("场景版本已变化");
   expect(screen.queryByRole("article", { name: "固定版本课件" })).toBeNull();
@@ -1211,7 +1274,7 @@ it("keeps internal request details out of the scene list and never repeats the r
   const diagnostics = renderHook(useDiagnosticState);
   bridge.call.mockRejectedValueOnce(new Error("Core: /api/scene request_id=internal_task"));
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("课件列表读取失败");
   expect(document.body.textContent).not.toContain("internal_task");
   fireEvent.click(screen.getByRole("button", {name:"查看诊断：课件场景操作失败"}));
@@ -1227,7 +1290,7 @@ it("refuses a substituted document in a scene index report", async () => {
     throw new Error(op);
   });
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("场景投影与固定文档版本不一致");
   expect(screen.queryByRole("button", { name: "打开场景 候选课件" })).toBeNull();
 });
@@ -1254,7 +1317,7 @@ it.each(["fixed", "other version", "other hash"] as const)("shows only the verif
       content_sha256: receipt === "other hash" ? "b".repeat(64) : source.content_sha256, text_projection: text }
     : read(op, p));
   render(<OpenMaicScenePanel />);
-  fireEvent.click(screen.getByRole("button", { name: "浏览生成场景文档" }));
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   const stage = await screen.findByRole("article", { name: "固定版本课件" });
   expect(stage).toHaveTextContent("绑定历史材料，未自动改用新版");
@@ -1378,7 +1441,7 @@ it.each(["fixed", "changed"] as const)("takes a submitted OpenMAIC question to t
     return read(op,p);
   });
   render(<OpenMaicScenePanel/>);
-  fireEvent.click(screen.getByRole("button",{name:"浏览生成场景文档"}));
+  fireEvent.click(screen.getByRole("button",{name:"浏览课件"}));
   fireEvent.click(await screen.findByRole("button",{name:"打开场景 候选课件"}));
   const history = await screen.findByRole("button",{name:"读取已保存作答"});
   expect(screen.queryByRole("button",{name:"用学伴复习这道题"})).toBeNull();

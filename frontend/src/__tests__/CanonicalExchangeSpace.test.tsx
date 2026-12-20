@@ -24,7 +24,7 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
   render(<CanonicalExchangeSpace onReadSource={read}/>);
   const file=new File([bytes],"原件.txt",{type:"text/plain"});Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes.slice().buffer});
   fireEvent.change(screen.getByLabelText("导入原件",{exact:true}),{target:{files:[file]}});
-  fireEvent.click(await screen.findByRole("button",{name:"打开刚导入的原件"}));
+  fireEvent.click(await screen.findByRole("button",{name:"查看文件与解析结果"}));
   fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));
   expect(read).toHaveBeenCalledWith({source_id:"source-1",source_revision:sha,sha256:sha,job_id:undefined});
   expect(coreCommand).toHaveBeenCalledWith("source_get",{source_id:"source-1"});
@@ -75,7 +75,7 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
   if(variant==="import-version"){
    const file=new File([bytes],"原件.txt");Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes.slice().buffer});
    fireEvent.change(screen.getByLabelText("导入原件",{exact:true}),{target:{files:[file]}});
-   fireEvent.click(await screen.findByRole("button",{name:"打开刚导入的原件"}));
+   fireEvent.click(await screen.findByRole("button",{name:"查看文件与解析结果"}));
   }else if(variant==="batch-version")fireEvent.click(screen.getByRole("button",{name:"定位批量结果"}));
   else fireEvent.click(await screen.findByRole("button",{name:"原件.txt"}));
   expect(await screen.findByRole("alert")).toHaveTextContent("原件未核验");
@@ -170,7 +170,7 @@ describe("reading a single import from the exchange page", () => {
  it("keeps the receipt but offers no shortcut for a mismatched version or digest",async()=>{
   await importSrt([{...source(),sha256:"9".repeat(64)}]);
   expect(screen.queryByRole("button",{name:"直接阅读"})).toBeNull();
-  expect(screen.getByRole("button",{name:"打开刚导入的原件"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"查看文件与解析结果"})).toBeVisible();
  });
  it("takes Obsidian users to the existing folder import and leaves file selection to them",async()=>{
   render(<CanonicalExchangeSpace/>);
@@ -181,4 +181,22 @@ describe("reading a single import from the exchange page", () => {
   expect(screen.getByText("定位批量结果")).toBeVisible();
   expect(vi.mocked(coreCommand).mock.calls.every(([op])=>["sources_list","documents_list"].includes(op))).toBe(true);
  });
+});
+
+it("reopens file intake from either retained tab without losing the exchange draft or triggering a job",async()=>{
+ const view=render(<CanonicalExchangeSpace initialDocumentId="doc-1" importRequest={1}/>);
+ const tab=(name:string)=>screen.getByRole("button",{name});
+ expect(tab("原件与转换")).toHaveAttribute("aria-pressed","true");
+ fireEvent.click(tab("人工教学交换"));
+ fireEvent.change(screen.getByLabelText("交换会话草稿"),{target:{value:"待核对"}});
+ view.rerender(<CanonicalExchangeSpace initialDocumentId="doc-1" importRequest={2}/>);
+ expect(screen.getByLabelText("导入原件",{exact:true})).toBeInTheDocument();
+ expect(tab("原件与转换")).toHaveAttribute("aria-pressed","true");
+ fireEvent.click(tab("人工教学交换"));
+ expect(screen.getByLabelText("交换会话草稿")).toHaveValue("待核对");
+ fireEvent.click(tab("文档导出"));
+ view.rerender(<CanonicalExchangeSpace initialDocumentId="doc-1" importRequest={3} resultTarget={{source_id:"source-1",jobId:"job-old-77",sha256:sha}}/>);
+ expect(await screen.findByText("真实作业入口 source-1 / job-old-77")).toBeVisible();
+ expect(tab("原件与转换")).toHaveAttribute("aria-pressed","true");
+ expect(vi.mocked(coreCommand).mock.calls.some(([op])=>op==="job_enqueue"||op==="source_import")).toBe(false);
 });

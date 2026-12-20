@@ -29,7 +29,7 @@ function mockCore(mismatch=false){let accepted=false;bridge.call.mockImplementat
  case "knowledge_from_transform":return {knowledge_id:"knowledge-exact",anchor_id:anchor.anchor_id,status:"candidate",source_id:source.source_id,raw_sha256:hash,job_id:"job-exact",transform_id:17};
  case "knowledge_get":return {knowledge_id:"knowledge-exact",anchor_id:anchor.anchor_id,source_id:mismatch?"other-source":source.source_id,version:"knowledge-v1",title:"知识候选",body:"人工整理",status:accepted?"accepted":"candidate"};
  case "knowledge_qualification":return {knowledge_id:"knowledge-exact",requires_human_review:true};
- case "learning_reference":return {};case "assessment_create":return {item_key:p.item_key,assessment_id:"assessment-exact",question:"实际问题"};case "learning_items":return {items:[],count:0};case "knowledge_review":accepted=true;return {knowledge_id:"knowledge-exact",version:"knowledge-v1"};
+ case "learning_reference":return {};case "assessment_create":return {item_key:p.item_key,assessment_id:"assessment-exact",question:"实际问题",knowledge_id:"knowledge-exact",knowledge_version:"knowledge-exact",source_id:source.source_id,anchor_id:anchor.anchor_id};case "learning_items":return {items:[],count:0};case "knowledge_review":accepted=true;return {knowledge_id:"knowledge-exact",version:"knowledge-v1"};
  case "anchor_resolve":return {source_id:source.source_id,anchor_id:anchor.anchor_id,source_revision:hash,current_source_revision:hash,status:"CURRENT",scope:"locator_provenance_only",position};
  default:throw new Error(`unconfigured ${op}`);
  }
@@ -39,7 +39,7 @@ beforeEach(()=>{bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);window
 async function createCandidate(){
  fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));
  fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));
- fireEvent.click(await screen.findByRole("button",{name:"整理此来源为知识候选"}));
+ fireEvent.click(await screen.findByRole("button",{name:"解析原件并整理为知识候选"}));
  const quote=await screen.findByRole("textbox",{name:"选择实际引文"});(quote as HTMLTextAreaElement).setSelectionRange(0,4);fireEvent.select(quote);
  fireEvent.change(screen.getByRole("textbox",{name:"知识候选正文"}),{target:{value:"人工整理"}});
  fireEvent.click(screen.getByRole("button",{name:"创建知识候选"}));
@@ -60,14 +60,14 @@ it.each(["lost ack","wrong provenance","wrong body"])("SIMULATED mounted candida
  mockCore();const original=bridge.call.getMockImplementation()!;const dirty=vi.fn();
  bridge.call.mockImplementation(async(op,p)=>{if(op==="knowledge_from_transform"&&mode==="lost ack")throw new Error("ACK lost");const value=await original(op,p);if(op==="knowledge_from_transform"&&mode==="wrong provenance")return {...value,source_id:"other"};if(op==="knowledge_get"&&mode==="wrong body")return {...value,body:"other"};return value;});
  const listener=(e:Event)=>{const detail=(e as CustomEvent).detail;if(detail?.owner?.startsWith("job-content-"))dirty(detail.dirty);};window.addEventListener("archeaxis-draft-dirty",listener);
- try{render(<Journey/>);fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));fireEvent.click(await screen.findByRole("button",{name:"整理此来源为知识候选"}));
+ try{render(<Journey/>);fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));fireEvent.click(await screen.findByRole("button",{name:"解析原件并整理为知识候选"}));
  const quote=await screen.findByRole("textbox",{name:"选择实际引文"});(quote as HTMLTextAreaElement).setSelectionRange(0,4);fireEvent.select(quote);fireEvent.change(screen.getByRole("textbox",{name:"知识候选正文"}),{target:{value:"人工整理"}});fireEvent.click(screen.getByRole("button",{name:"创建知识候选"}));
  await screen.findByText(mode==="wrong body"?/候选读回未确认/:/知识候选创建未确认/);expect(screen.getByRole("textbox",{name:"知识候选正文"})).toHaveValue("人工整理");expect(dirty.mock.calls.at(-1)).toEqual([true]);expect(screen.queryByRole("button",{name:"前往知识库审核"})).toBeNull();
  }finally{window.removeEventListener("archeaxis-draft-dirty",listener);}
 });
 it("SIMULATED mounted delayed candidate body readback preserves later input and dirty owner",async()=>{
  mockCore();const original=bridge.call.getMockImplementation()!;let release!:(value:unknown)=>void;bridge.call.mockImplementation(async(op,p)=>op==="knowledge_get"?new Promise(resolve=>{release=resolve;}):original(op,p));const dirty=vi.fn();const listener=(e:Event)=>{const detail=(e as CustomEvent).detail;if(detail?.owner?.startsWith("job-content-"))dirty(detail.dirty);};window.addEventListener("archeaxis-draft-dirty",listener);
- try{render(<Journey/>);fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));fireEvent.click(await screen.findByRole("button",{name:"整理此来源为知识候选"}));const quote=await screen.findByRole("textbox",{name:"选择实际引文"});(quote as HTMLTextAreaElement).setSelectionRange(0,4);fireEvent.select(quote);const body=screen.getByRole("textbox",{name:"知识候选正文"});fireEvent.change(body,{target:{value:"人工整理"}});fireEvent.click(screen.getByRole("button",{name:"创建知识候选"}));await waitFor(()=>expect(release).toBeDefined());
+ try{render(<Journey/>);fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));fireEvent.click(await screen.findByRole("button",{name:"解析原件并整理为知识候选"}));const quote=await screen.findByRole("textbox",{name:"选择实际引文"});(quote as HTMLTextAreaElement).setSelectionRange(0,4);fireEvent.select(quote);const body=screen.getByRole("textbox",{name:"知识候选正文"});fireEvent.change(body,{target:{value:"人工整理"}});fireEvent.click(screen.getByRole("button",{name:"创建知识候选"}));await waitFor(()=>expect(release).toBeDefined());
  // A queued editor event arriving while the readback is pending must survive.
  fireEvent.change(body,{target:{value:"人工整理 后来编辑"}});await act(async()=>{release(await original("knowledge_get",{id:"knowledge-exact"}));});await screen.findByRole("button",{name:"前往知识库审核"});expect(body).toHaveValue("人工整理 后来编辑");expect(dirty.mock.calls.at(-1)).toEqual([true]);
  }finally{window.removeEventListener("archeaxis-draft-dirty",listener);}

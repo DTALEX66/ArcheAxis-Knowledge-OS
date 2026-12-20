@@ -4,6 +4,8 @@ import { AaosDialog } from "../design-system/AaosPrimitives";
 import { beginFirstUseTour } from "../presentation/firstUseTour";
 import "./FirstUseGuide.css";
 
+export type GuideSettingsSection = "models" | "workspace";
+
 const OPEN_EVENT = "archeaxis-open-first-use-guide";
 export const FIRST_USE_GUIDE_STORAGE_KEY = "archeaxis.first-use-guide.v1";
 export function requestFirstUseGuide() { window.dispatchEvent(new Event(OPEN_EVENT)); }
@@ -13,11 +15,11 @@ export const FIRST_USE_STEPS = [
   { id: "read", label: "阅读、定位与保存", description: "检查识别后的正文、图片或时间位置，尝试保存一段自己的笔记。", check: "对照原件查看识别损失和引用位置；普通笔记、草稿可先保存，不要求模型或知识审批。", routes: [{ page: "03", label: "打开阅读与编辑" }, { page: "20", label: "查看来源与版本" }] },
   { id: "research", label: "搜索并比较证据", description: "围绕一个问题建立研究专题，比较自己的资料与合法可取得的外部来源。", check: "分别查看百科、社区与科研来源的实际结果；保存支持、反对、冲突及不确定性，并能回到原文。未连接的通道不能算已搜索。", routes: [{ page: "05", label: "打开研究空间" }] },
   { id: "knowledge", label: "整理为自己的知识", description: "把研究结论与原件、引用和版本关联，区分笔记、候选与已接纳知识。", check: "确认依据和适用范围后，再执行页面提供的明确接纳操作；AI 回答不会自动成为权威。", routes: [{ page: "02", label: "打开知识库" }] },
-  { id: "learning", label: "学习、练习与复习", description: "从已保存内容建立学习路径，尝试一次练习或用自己的话讲解。", check: "按实际作答记录反馈和修订，再回到学习路径继续复习；展示过内容不等于已经掌握。", routes: [{ page: "06", label: "打开学习路径" }, { page: "11", label: "开始练习" }, { page: "12", label: "查看反馈与修订" }, { page: "21", label: "打开画布表达" }] },
-  { id: "model", label: "连接本地 AI", description: "需要 AI 时，再到设置连接已有的本地模型服务。基础阅读和保存可先使用。", check: "核对用途与连接状态；提问前检查所用资料、版本及授权。云端真实推理留后续接通，配置界面不代表已经可用。", routes: [{ page: "19", label: "打开模型与连接" }] },
+  { id: "learning", label: "学习、练习与复习", description: "从已保存内容建立学习路径，尝试一次练习或用自己的话讲解。", check: "按实际作答记录反馈和修订，再回到学习路径继续复习；展示过内容不等于已经掌握。", routes: [{ page: "06", label: "打开学习路径并开始练习" }, { page: "11", label: "开始练习" }, { page: "12", label: "查看反馈与修订" }, { page: "21", label: "打开画布表达" }] },
+  { id: "model", label: "连接本地 AI", description: "需要 AI 时，再到设置连接已有的本地模型服务。基础阅读和保存可先使用。", check: "核对用途与连接状态；提问前检查所用资料、版本及授权。云端真实推理留后续接通，配置界面不代表已经可用。", routes: [{ page: "19", label: "打开模型与匹配", section: "models" }] },
   { id: "ai-assets", label: "审查 AI 经验与授权", description: "AI 的经验、记忆和知识先作为候选，保留来源与证据。", check: "先保存候选，再核对去重、冲突、适用范围和逐项人工评审；明确采用对应版本后，按用途建立授权上下文。外部运行记忆未连接时保留未连接状态。", routes: [{ page: "13", label: "打开 AI 资产与上下文" }] },
   { id: "retest", label: "纠正回答并复测", description: "对实际回答指出问题，补充依据，并为修订后的知识建立独立复测授权。", check: "保留原问题、原回答、纠正与复测结果；查看任务中的失败、取消或未知状态，不以请求成功替代质量判断。", routes: [{ page: "14", label: "打开纠正与复测" }, { page: "22", label: "查看任务与记录" }] },
-  { id: "recovery", label: "重开、导出与恢复", description: "保存工作后关闭并重新打开，确认资料、草稿、学习和 AI 资产仍可找到。", check: "在设置创建备份，确认它已出现在备份列表中。需要恢复时，先保存或复制未保存的文字，再阅读替换范围与授权影响并确认。引导本身不会替你恢复或覆盖资料。", routes: [{ page: "19", label: "打开工作区与恢复" }, { page: "16", label: "打开导出与互通" }] },
+  { id: "recovery", label: "重开、导出与恢复", description: "保存工作后关闭并重新打开，确认资料、草稿、学习和 AI 资产仍可找到。", check: "在设置创建备份，确认它已出现在备份列表中。需要恢复时，先保存或复制未保存的文字，再阅读替换范围与授权影响并确认。引导本身不会替你恢复或覆盖资料。", routes: [{ page: "19", label: "打开数据与备份", section: "workspace" }, { page: "16", label: "打开导出与互通" }] },
   { id: "discover", label: "发现全部能力与蓝图", description: "最后浏览完整目录，了解内置能力、可接入扩展和未来规划。", check: "查看具体子项、依赖与证据状态；规划卡片表示方向，不表示功能已实现。", routes: [{ page: "17", label: "打开完整能力目录" }] },
 ] as const;
 
@@ -30,7 +32,7 @@ const STEP_HELP: Record<typeof FIRST_USE_STEPS[number]["id"], { todo: readonly s
   model: { todo: ["在设置中核对已有的本地模型连接，不需要先配置云端。", "需要提问时回到材料页，预览本次允许使用的内容再确认执行。"], where: "连接保留在本地设置；问题、回答和请求状态在原会话或任务中。", retry: "连接失败时确认本地服务已运行，再重试连接；材料阅读和普通保存可继续。", terms: [["本地模型", "在这台电脑的模型服务中运行的 AI。"], ["授权", "明确允许本次请求使用哪些资料、版本和用途。"]] },
   "ai-assets": { todo: ["先保存一条带来源的 AI 经验候选，检查是否重复、冲突或只适用于特定场景。", "在对应版本完成逐项人工评审，再明确采用并建立允许用途的上下文。"], where: "AI 资产与上下文保留候选、评审、采用状态及授权版本。", retry: "评审或依据不完整时继续保留候选；不要跳过评审，也不要借用别的版本授权。", terms: [["AI 资产", "供 AI 按授权使用的经验、记忆或知识。"], ["上下文", "本次回答实际获准读取的材料。"]] },
   retest: { todo: ["选取一次真实回答，指出具体问题并附上可核对的依据。", "对修订内容建立独立复测授权，查看新的结果和任务状态。"], where: "纠正、评测与复测页保留旅程；任务与记录页查看执行状态。", retry: "失败、取消或结果未知时，先查询原请求；没有复测结果就保留未完成。", terms: [["复测", "修正之后再用问题检验效果。"], ["结果未知", "还不能确认请求是否完成，先查询，避免重复执行。"]] },
-  recovery: { todo: ["保存工作，关闭后重新打开，检查刚才的内容是否仍在。", "在设置创建备份，确认它已列出；只有需要恢复时才检查并确认替换工作区。"], where: "在设置的“工作区与恢复”查看备份列表；导出内容在导出结果中查看。", retry: "创建失败时重试，并检查备份是否已列出；恢复结果未确认时保留当前内容，先检查恢复状态。", terms: [["导出", "把选定内容写成可供其他工具使用的文件。"], ["备份", "保留可用于恢复工作区的资料副本。"]] },
+  recovery: { todo: ["保存工作，关闭后重新打开，检查刚才的内容是否仍在。", "在设置创建备份，确认它已列出；只有需要恢复时才检查并确认替换工作区。"], where: "在设置的“数据与备份”查看备份列表；导出内容在导出结果中查看。", retry: "创建失败时重试，并检查备份是否已列出；恢复结果未确认时保留当前内容，先检查恢复状态。", terms: [["导出", "把选定内容写成可供其他工具使用的文件。"], ["备份", "保留可用于恢复工作区的资料副本。"]] },
   discover: { todo: ["打开完整目录，用想完成的事情搜索能力或具体子项。", "查看当前可用、接入条件和未来规划，再选择实际入口。"], where: "目录用于发现已有页面与蓝图；不会另外复制你的业务内容。", retry: "规划项或缺少依赖的能力先查看说明，返回已接通的页面继续当前任务。", terms: [["能力子项", "一个大类中更具体的功能。"], ["规划中", "保留在蓝图里，当前不能据此当作已实现。"]] },
 };
 
@@ -45,7 +47,7 @@ function readProgress(): Progress {
 }
 
 /** UI-only checklist. It never infers business success, writes knowledge, or changes model settings. */
-export function FirstUseGuide({ onPage, enabled = true, autoOpen = true }: { onPage: (page: string) => boolean | void; enabled?: boolean; autoOpen?: boolean }) {
+export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoOpen = true }: { onPage: (page: string) => boolean | void; onSettingsSection?: (section: GuideSettingsSection, accepted: () => void) => boolean | "pending"; enabled?: boolean; autoOpen?: boolean }) {
   const [progress, setProgress] = useState(readProgress);
   const [open, setOpen] = useState(false);
   const [referenceOpen,setReferenceOpen] = useState(progress.current>0||progress.completed.length>0);
@@ -93,7 +95,15 @@ export function FirstUseGuide({ onPage, enabled = true, autoOpen = true }: { onP
   const help = STEP_HELP[step.id];
   const completed = progress.completed.includes(step.id);
   const allCompleted = progress.completed.length === FIRST_USE_STEPS.length;
-  function go(page: string) {
+  function go(page: string, section?: GuideSettingsSection) {
+    if (section && onSettingsSection) {
+      try {
+        const result = onSettingsSection(section, () => { navigating.current = true; setOpen(false); setNotice(""); });
+        if (result === false) setNotice("当前页面暂未切换，请先处理保留的草稿或当前操作，再继续引导。");
+        else if (result === "pending") setNotice("");
+      } catch { setNotice("页面未能打开，当前引导进度已保留，可稍后重试。"); }
+      return;
+    }
     navigating.current = true;
     try {
       if (onPage(page) === false) { navigating.current = false; setNotice("当前页面暂未切换，请先处理保留的草稿或当前操作，再继续引导。"); return; }
@@ -123,7 +133,7 @@ export function FirstUseGuide({ onPage, enabled = true, autoOpen = true }: { onP
         <ol className="first-use-guide-todo" aria-label="现在做什么">{help.todo.map(item => <li key={item}>{item}</li>)}</ol>
         <dl className="first-use-guide-help"><div><dt>保存后在哪找</dt><dd>{help.where}</dd></div><div><dt>没有成功怎么办</dt><dd>{help.retry}</dd></div></dl>
         <details className="first-use-guide-check" key={step.id}><summary>核对结果与名词说明</summary><p>{step.check}</p><dl>{help.terms.map(([term, meaning]) => <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl></details>
-        <div className="first-use-guide-routes">{step.routes.map((route, index) => <button key={route.page} ref={index === 0 ? routeButton : undefined} type="button" onClick={() => go(route.page)}>{route.label}<span aria-hidden="true"> ↗</span></button>)}</div>
+        <div className="first-use-guide-routes">{step.routes.map((route, index) => <button key={route.page} ref={index === 0 ? routeButton : undefined} type="button" onClick={() => go(route.page, "section" in route ? route.section : undefined)}>{route.label}<span aria-hidden="true"> ↗</span></button>)}</div>
         <label className="first-use-guide-mark"><input type="checkbox" checked={completed} onChange={event => save({ ...progress, completed: event.target.checked ? [...progress.completed, step.id] : progress.completed.filter(id => id !== step.id) })}/>我已核对这一步（手动记录）</label>
       </section>
     </div>

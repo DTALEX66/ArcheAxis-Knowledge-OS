@@ -383,14 +383,14 @@ def _vision_sdk_node() -> Path | None:
     return node if all(_long(path).is_file() for path in paths) else None
 
 
-def _describe_sdk_frame(node: Path, image: Path, frame_sha: str, caption, timeout_s: float) -> dict:
+def _describe_sdk_frame(node: Path, image: Path, frame_sha: str, caption, timeout_s: float, model: str) -> dict:
     # Send the exact validated bytes. The SDK upload must not reopen the artifact path.
     with _long(image).open("rb") as incoming:
         frame = incoming.read(VISION_FRAME_BYTES + 1)
     if not frame or len(frame) > VISION_FRAME_BYTES or hashlib.sha256(frame).hexdigest() != frame_sha:
         raise ValueError("frame identity or size mismatch")
     payload = json.dumps({"image": base64.b64encode(frame).decode("ascii"),
-                          "prompt": caption.PROMPT_TEMPLATE,
+                          "prompt": caption.PROMPT_TEMPLATE, "model": model,
                           "timeout_ms": max(1, int(timeout_s * 1000) - 300)}).encode("utf-8")
     child_env = {key: value for key, value in os.environ.items()
                  if not key.upper().startswith("NODE_")}
@@ -409,6 +409,8 @@ def _describe_sdk_frame(node: Path, image: Path, frame_sha: str, caption, timeou
         raise caption.CaptionError("transport_timeout", "Local vision SDK timed out")
     if child.returncode == 2:
         raise caption.CaptionError("model_unavailable", "Selected local vision model is not loaded")
+    if child.returncode == 3:
+        raise caption.CaptionError("response_identity_unverified", "Vision SDK model identity mismatch")
     if child.returncode:
         raise caption.CaptionError("transport_failed", "Local vision SDK prediction failed")
     try:
@@ -423,10 +425,10 @@ def _describe_sdk_frame(node: Path, image: Path, frame_sha: str, caption, timeou
     if not isinstance(description, str) or not description.strip():
         raise caption.CaptionError("response_empty", "Vision model returned an empty description")
     finish = reply.get("finish_reason")
-    if reply.get("actual_model") != caption.OPENAI_MODEL or finish not in ("stop", "length"):
+    if reply.get("actual_model") != model or finish not in ("stop", "length"):
         raise caption.CaptionError("response_identity_unverified", "Vision actual model/finish identity unverified")
     return {"description": description.strip(), "engine_receipt": {
-        "mime": "image/jpeg", "actual_model": reply["actual_model"], "requested_model": caption.OPENAI_MODEL,
+        "mime": "image/jpeg", "actual_model": reply["actual_model"], "requested_model": model,
         "finish_reason": finish, "completion_state": "complete" if finish == "stop" else "partial",
         "protocol": "lmstudio-sdk", "endpoint": "ws://127.0.0.1:1234", "sdk_version": "2.0.0",
         "prompt_version": caption.PROMPT_VERSION,
@@ -472,20 +474,19 @@ def extract_job(path: Path, out_dir: Path, model_path: str | None, language: str
         else:
             issues.append({"index": cue.get("raw_index"), "start_ms": cue["start_ms"], "end_ms": cue["end_ms"], "reason": "out_of_video_duration", "location_status": "unlocated"})
     caption = _load_worker("video_caption", Path(__file__).parent.parent / "vision" / "worker_caption.py")
-    # Reuse the existing product LM Studio defaults; overrides are job-process
-    # configuration, never a machine-wide model/provider change.
-    overrides = tuple(os.environ.get(name, "").strip() for name in (
+    # Only an explicitly chosen model can receive a frame. Custom endpoints use HTTP.
+    base, model, protocol = (os.environ.get(name, "").strip() for name in (
         "ARCHEAXIS_CAPTION_ENDPOINT", "ARCHEAXIS_CAPTION_MODEL", "ARCHEAXIS_CAPTION_PROTOCOL"))
-    endpoint, model, protocol = (value or default for value, default in
-                                 zip(overrides, (caption.OPENAI_BASE, caption.OPENAI_MODEL, "openai"), strict=True))
-    sdk_node = _vision_sdk_node() if not any(overrides) else None
+    sdk_node = _vision_sdk_node() if model and not base and not protocol else None
+    endpoint = base or caption.OPENAI_BASE
+    protocol = protocol or "openai"
     visual_timeout = VISION_SDK_SECONDS if sdk_node is not None else VISION_HTTP_SECONDS
     parts = urlsplit(endpoint)
     configured = bool(model.strip()) and protocol == "openai" and parts.scheme == "http" and parts.hostname in {"127.0.0.1", "localhost", "::1"} and not parts.username and not parts.password and not parts.query and not parts.fragment
     frames = decoded["frames"]
     visual = []
     if not configured:
-        stages["visual"] = {"state": "failed", "reason": "invalid_local_visual_configuration"}
+        stages["visual"] = {"state": "failed", "reason": "invalid_local_visual_configuration" if model else "model_not_selected"}
     else:
         for frame in frames:
             item = {
@@ -505,7 +506,7 @@ def extract_job(path: Path, out_dir: Path, model_path: str | None, language: str
                     item["visual_transport"] = "lmstudio-sdk"
                     try:
                         result = _describe_sdk_frame(sdk_node, image, frame["sha256"], caption,
-                                                     min(VISION_SDK_SECONDS, remaining))
+                                                     min(VISION_SDK_SECONDS, remaining), model)
                     except caption.CaptionError as exc:
                         if exc.code != "model_unavailable":
                             raise

@@ -20,7 +20,7 @@
     "contract_refs": [
       {
         "path": "packages/contracts/v1/core-document.schema.json",
-        "sha256": "41b3363ce97b38588bafd0a60ec01d1ffd37498b4565bea4939ef0871e7df269"
+        "sha256": "78c11ded1e8d4a756e71e4cc895477cf2acdd987f5f74dbcc3af8011abab5ec3"
       }
     ]
   },
@@ -59,7 +59,7 @@
       "kind": "raw_asset_reference",
       "contract": {
         "path": "packages/contracts/v1/core-document.schema.json",
-        "sha256": "41b3363ce97b38588bafd0a60ec01d1ffd37498b4565bea4939ef0871e7df269"
+        "sha256": "78c11ded1e8d4a756e71e4cc895477cf2acdd987f5f74dbcc3af8011abab5ec3"
       },
       "max_bytes": 1048576
     }
@@ -69,7 +69,7 @@
       "kind": "document_reference",
       "contract": {
         "path": "packages/contracts/v1/core-document.schema.json",
-        "sha256": "41b3363ce97b38588bafd0a60ec01d1ffd37498b4565bea4939ef0871e7df269"
+        "sha256": "78c11ded1e8d4a756e71e4cc895477cf2acdd987f5f74dbcc3af8011abab5ec3"
       },
       "max_bytes": 1048576
     }

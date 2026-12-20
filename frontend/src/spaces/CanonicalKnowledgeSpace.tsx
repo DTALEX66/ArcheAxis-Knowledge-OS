@@ -100,7 +100,7 @@ function FixedResearchPreview({value}:{value:FixedResearch}) {
     })}>对照第 {newer.version} 版</button>}
     {conclusion.sources.length?<section aria-label="结论来源"><h6>结论来源</h6>{showRefs(conclusion.sources)}</section>:null}
     {conclusion.basis.length?<section aria-label="结论依据"><h6>结论依据</h6>{showRefs(conclusion.basis)}</section>:null}
-    {relations.length?<section aria-label="研究快照中的对照判断"><h6>研究快照中的对照判断</h6><ul>{relations.map(row=><li key={row.id}>
+    {relations.length?<section aria-label="研究快照中的对照判断"><h6>研究快照中的对照判断</h6><ul>{relations.map((row,index)=><li key={JSON.stringify([row.id,index])}>
       <p>{row.kind==="supports"?"支持":"相反"} · {row.label}</p>{showRefs([row.target])}</li>)}</ul></section>:null}
     {research.counterevidence.length?<section aria-label="研究快照中的反证"><h6>研究快照中的反证</h6>{research.counterevidence.map(entry=><div key={entry.id}><p>{entry.text}</p>{showRefs(entry.references)}</div>)}</section>:null}
     {research.unresolved.length?<section aria-label="研究快照中的未决事项">
@@ -328,16 +328,23 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
     finally {setBusy(false);}
   }
   async function study() {
-    if (!selected || busy) return;
-    setBusy(true); setFailureReason(null);
+    if (!selected || busy || selected.status!=="accepted" || typeof selected.knowledge_id!=="string") return;
+    const request=epoch.current, knowledgeId=selected.knowledge_id;
+    const sourceId=selected.source_id??null, anchorId=selected.anchor_id??null;
+    setBusy(true); setFailureReason(null); setMessage("");
     const item_key = `assessment_${crypto.randomUUID()}`;
     try {
-      await coreCommand("learning_reference", {item_key,body:{knowledge_id:selected.knowledge_id}});
-      const assessment = record(await coreCommand("assessment_create", {item_key,body:{knowledge_id:selected.knowledge_id}}));
-      if (assessment.item_key !== item_key || typeof assessment.assessment_id !== "string" || typeof assessment.question !== "string") throw new Error("invalid assessment");
+      await coreCommand("learning_reference", {item_key,body:{knowledge_id:knowledgeId}});
+      if(request!==epoch.current)return;
+      const assessment = record(await coreCommand("assessment_create", {item_key,body:{knowledge_id:knowledgeId}}));
+      if(request!==epoch.current)return;
+      if (assessment.item_key!==item_key || assessment.knowledge_id!==knowledgeId || assessment.knowledge_version!==knowledgeId ||
+        assessment.source_id!==sourceId || assessment.anchor_id!==anchorId ||
+        typeof assessment.assessment_id!=="string" || !assessment.assessment_id.trim() ||
+        typeof assessment.question!=="string" || !assessment.question.trim()) throw new Error("invalid assessment binding");
       setMessage("已创建绑定此知识版本的问题，请在学习队列打开。");
       onLearning?.(item_key);
-    } catch (error) {setMessage("学习问题创建未完成，请保留当前知识后重试。");setFailureReason(failureMessage(error));}
+    } catch (error) {if(request===epoch.current){setMessage("学习问题创建未完成，请先核对学习队列。");setFailureReason(failureMessage(error));}}
     finally {setBusy(false);}
   }
   useEffect(() => {

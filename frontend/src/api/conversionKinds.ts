@@ -13,7 +13,7 @@ export const EXTENSION_TO_KIND: Record<string, string> = {
   srt: "subtitles", vtt: "subtitles",
   wav: "transcribe", mp3: "transcribe", m4a: "transcribe", flac: "transcribe", ogg: "transcribe", opus: "transcribe",
   mp4: "video", mov: "video", mkv: "video", webm: "video",
-  txt: "text", md: "text", markdown: "text", csv: "text", tsv: "text", json: "text", jsonl: "text",
+  txt: "text", md: "text", markdown: "text", csv: "text", tsv: "text", json: "text", jsonl: "text", ndjson: "text",
   csljson: "text", ris: "text", bib: "text", bibtex: "text", biblatex: "text", sy: "text",
   yaml: "text", yml: "text", toml: "text", xml: "text", log: "text", text: "text",
   ini: "text", cfg: "text", sql: "text",

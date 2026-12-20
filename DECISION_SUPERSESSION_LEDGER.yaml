@@ -235,3 +235,9 @@ decisions:
     old_claim: 'Legacy reference screens or prototype data define the current workbench, research display and AI assistant workspace.'
     replacement: 'Use the Owner-selected Orbit V3.1 HTML by hash for visual comparison only. Keep real operations, the five ordered workspaces ending in AI 复用, the fusion host and neutral themes, the vector brand and the window-fit policy.'
     reason: 'AAOS local Owner request on 2026-12-17. See decision OWNER-ORBIT-V31-WIN-20261217 in section 35. No deployment, release or external-data permission follows.'
+  - id: SUP-041
+    status: effective
+    supersedes: 'SUP-040 navigation labels, order, reference precedence and audit-only role of Dot for this task'
+    old_claim: 'Orbit defines the workbench and research UI. Research precedes learning and the fifth entry is AI 复用.'
+    replacement: '工作台｜资料库｜学习库｜研究库｜AI 库. Settings stays separate. Material checks belong to 资料库. Learning, topical research and governed AI reuse branch independently from a fixed source. Retain the host, identifiers, references, themes, brand, window policy and permission boundaries.'
+    reason: 'Owner instruction of 2026-12-19. See OWNER-FOUR-LIBRARIES-20261219 section 36. Dot owns the board 27 frontend. Prototype evidence cannot qualify a backend, installation or user acceptance.'

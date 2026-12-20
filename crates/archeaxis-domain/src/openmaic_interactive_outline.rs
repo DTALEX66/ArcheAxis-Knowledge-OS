@@ -104,6 +104,7 @@ pub fn openmaic_interactive_outline_refusal(request: &Value) -> Option<Value> {
     if object.len()
         != OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS.len()
             + usize::from(object.contains_key("source"))
+            + usize::from(object.contains_key("local_profile"))
         || OPENMAIC_INTERACTIVE_OUTLINE_REQUEST_FIELDS
             .iter()
             .any(|key| !object.contains_key(*key))

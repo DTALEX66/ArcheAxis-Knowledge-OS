@@ -175,8 +175,9 @@ describe("SpaceView routing", () => {
 describe("current settings plan route",()=>{
  it("mounts configuration and plans on page19 alongside existing recovery",()=>{
   render(<SpaceView spaceId="settings" uiPageId="19" {...props}/>);
+  fireEvent.click(screen.getByRole("tab",{name:"模型与匹配"}));
   expect(screen.getByRole("button",{name:"读取模型配置"})).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab",{name:"配置计划"}));
+  fireEvent.click(screen.getByRole("tab",{name:"扩展与插件"}));
   expect(screen.getByRole("button",{name:"读取配置与部署计划"})).toBeInTheDocument();
  });
  it("keeps capability detail and catalogs free of settings configuration forms",()=>{

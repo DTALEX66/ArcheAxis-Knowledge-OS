@@ -1,9 +1,16 @@
+import { workspaceDialogOpen } from "../presentation/focus";
+import { MaterialDetails, type MaterialPin } from "./MaterialDetails";
+import type { ObjectReferenceDto } from "../api/generated/core-contract";
 import { useEffect } from "react";
 import { RawReceiptButton } from "./DiagnosticConsole";
+import { machineTime } from "../presentation/machineHistory";
 import { stateLabel } from "../presentation/labels";
 import { displayTitle, localDateTime } from "../presentation/display";
 
 export interface InspectionTarget {
+  material?:MaterialPin;
+  openReference?:(reference:ObjectReferenceDto)=>void;
+  actions?:Array<{label:string;run:()=>void}>;
   title: string;
   source: string;
   lifecycle: string;
@@ -32,9 +39,9 @@ export interface InspectionTarget {
 export type InspectionHandler = (target: InspectionTarget, options?: { reveal?: boolean }) => void;
 
 // Right inspector: source/evidence/conflict/version (task pack §15.3).
-export function Inspector({ target, onClose }: { target: InspectionTarget | null; onClose?: () => void }) {
+export function Inspector({ target, onClose, onTasks }: { onTasks?:()=>void; target: InspectionTarget | null; onClose?: () => void }) {
   useEffect(() => {
-    const dismiss = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"][data-state="open"]')) onClose?.(); };
+    const dismiss = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing && event.keyCode!==229 && !event.repeat && !workspaceDialogOpen()) onClose?.(); };
     window.addEventListener("keydown", dismiss);
     return () => {
       window.removeEventListener("keydown", dismiss);
@@ -54,7 +61,7 @@ export function Inspector({ target, onClose }: { target: InspectionTarget | null
           {target.rawSha256 ? <><dt>原件保存信息</dt><dd>已记录</dd></> : null}
           {target.version ? <><dt>版本</dt><dd>{target.version}</dd></> : null}
           {target.evidenceSource ? <><dt>证据来源</dt><dd>{target.evidenceSource}</dd></> : null}
-          {target.updatedAt ? <><dt>更新时间</dt><dd><time dateTime={target.updatedAt} title={target.updatedAt}>{localDateTime(target.updatedAt)}</time></dd></> : null}
+          {target.updatedAt ? <><dt>更新时间</dt><dd><time dateTime={target.updatedAt} title={target.updatedAt}>{target.material?machineTime(target.updatedAt):localDateTime(target.updatedAt)}</time></dd></> : null}
           {target.conflict !== undefined ? <><dt>证据冲突</dt><dd>{target.conflict ? "存在支持/反驳冲突" : "未发现支持/反驳冲突"}</dd></> : null}
           {target.rights?.length ? <><dt>权利标记</dt><dd>{target.rights.join("、")}</dd></> : null}
           {target.scopes?.length ? <><dt>适用范围</dt><dd>{target.scopes.join("、")}</dd></> : null}
@@ -64,7 +71,10 @@ export function Inspector({ target, onClose }: { target: InspectionTarget | null
           ))}</dd></> : null}
           {target.detail ? <><dt>说明</dt><dd>{target.detail}</dd></> : null}
         </dl>
-        {target.identityDetails?<RawReceiptButton label="条目来源详细信息" visibleLabel="查看来源详情" category="data" payload={target.identityDetails}/>:null}
+        {target.actions?.map(action=><button type="button" key={action.label} onClick={()=>{onClose?.();action.run();}}>{action.label}</button>)}
+        {target.material&&<MaterialDetails key={JSON.stringify(target.material)} pin={target.material} onOpen={target.openReference}/>}
+        {onTasks&&<button type="button" onClick={onTasks}>全部任务与 AI 记录</button>}
+        {target.identityDetails?<details><summary>系统与诊断</summary><RawReceiptButton label="条目来源详细信息" visibleLabel="查看来源详情" category="data" payload={target.identityDetails}/></details>:null}
       </aside>
     );
   }

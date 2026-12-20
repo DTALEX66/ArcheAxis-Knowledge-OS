@@ -82,8 +82,40 @@ pub fn read_verified_research_origin(
     let id = anchor_id.ok_or_else(|| v3_error("research candidate anchor is missing"))?;
     let (source_id, raw_sha256, _) = crate::anchor::get_anchor(conn, id)?
         .ok_or_else(|| v3_error("research candidate anchor is unavailable"))?;
-    verify_research_origin(conn, &origin, &source_id, &raw_sha256)?;
+    // Historical links must still resolve even if an old record was only a question.
+    verify_research_origin(conn, &origin, &source_id, &raw_sha256, None)?;
     Ok(Some(origin))
+}
+
+// This is a structural check only. It cannot establish the truth of a claim.
+fn research_statement(text: &str, question: &str) -> bool {
+    fn words(text: &str) -> String {
+        text.chars()
+            .filter(|c| !c.is_whitespace() && !matches!(*c, '\u{200b}' | '\u{feff}'))
+            .collect::<String>()
+            .trim_end_matches(['?', '？', '。', '.', '!', '！'])
+            .to_lowercase()
+    }
+    let candidate = words(text);
+    candidate.chars().any(char::is_alphanumeric)
+        && candidate != words(question)
+        && (!text.trim_end().ends_with(['?', '？'])
+            || text.contains(['。', '!', '！'])
+            || text.contains(". "))
+}
+
+#[cfg(test)]
+mod research_claim_tests {
+    use super::research_statement;
+
+    #[test]
+    fn drafts_and_title_echoes_are_not_claims() {
+        for value in ["", " \u{200b}", "?", "压力如何", "压力 如何？", "多少？"] {
+            assert!(!research_statement(value, "压力如何？"));
+        }
+        assert!(research_statement("压力为 10 kPa。", "压力如何？"));
+        assert!(research_statement("值为 10。原因呢？", "压力如何？"));
+    }
 }
 
 fn verify_research_origin(
@@ -91,6 +123,7 @@ fn verify_research_origin(
     origin: &KnowledgeResearchOrigin,
     source_id: &str,
     raw_sha256: &str,
+    proposed_body: Option<&str>,
 ) -> rusqlite::Result<()> {
     let snapshot = crate::document::read_verified(conn, &origin.document_id, Some(origin.version))
         .map_err(|error| v3_error(format!("fixed research snapshot unavailable: {error:?}")))?;
@@ -111,6 +144,15 @@ fn verify_research_origin(
         .next()
         .filter(|_| matched.next().is_none())
         .ok_or_else(|| v3_error("fixed research conclusion is unavailable"))?;
+    if let Some(body) = proposed_body {
+        if !research_statement(&conclusion.text, &research.question)
+            || !research_statement(body, &research.question)
+        {
+            return Err(v3_error(
+                "research extraction needs a substantive conclusion and candidate, not the question",
+            ));
+        }
+    }
     let selected = crate::object_reference::Reference::Source {
         source_id: source_id.to_owned(),
         sha256: raw_sha256.to_owned(),
@@ -130,6 +172,33 @@ fn verify_research_origin(
         ));
     }
     Ok(())
+}
+
+/// Re-check a historical research candidate before accepting, revising or consuming it.
+/// Ordinary notes and legacy knowledge with no research binding are unaffected.
+pub fn check_research_claim(
+    conn: &Connection,
+    knowledge_id: &str,
+    body: &str,
+    anchor_id: Option<&str>,
+) -> rusqlite::Result<()> {
+    let Some(origin) = research_origin(conn, knowledge_id)? else {
+        let research: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM knowledge_v3_metadata
+             WHERE knowledge_id=?1 AND source_type='research_result')",
+            [knowledge_id],
+            |r| r.get(0),
+        )?;
+        return if research {
+            Err(v3_error("research result requires a fixed conclusion"))
+        } else {
+            Ok(())
+        };
+    };
+    let id = anchor_id.ok_or_else(|| v3_error("research candidate anchor is missing"))?;
+    let (source, sha, _) = crate::anchor::get_anchor(conn, id)?
+        .ok_or_else(|| v3_error("research candidate anchor is unavailable"))?;
+    verify_research_origin(conn, &origin, &source, &sha, Some(body))
 }
 
 fn validate_v3(status: &str, metadata: &KnowledgeV3Metadata) -> rusqlite::Result<()> {
@@ -285,6 +354,9 @@ fn create_knowledge_v3_scoped(
     }
     if let Some(metadata) = metadata {
         validate_v3(status, metadata)?;
+        if metadata.source_type == "research_result" {
+            return Err(v3_error("use a fixed research conclusion for research results"));
+        }
     }
     let mut h = Sha256::new();
     h.update(format!("{knowledge_type}|{body}|{created_by}").as_bytes());
@@ -382,6 +454,9 @@ pub fn create_transform_candidate(
         )));
     }
     validate_v3("candidate", metadata)?;
+    if (metadata.source_type == "research_result") != origin.is_some() {
+        return Err(v3_error("research candidate and origin must be supplied together"));
+    }
     if metadata.owner != "human" || !metadata.requires_human_review {
         return Err(v3_error(
             "source-bound Candidates must remain human-owned and require human review",
@@ -428,7 +503,7 @@ pub fn create_transform_candidate(
     .to_string();
     let mut h = Sha256::new();
     if let Some(origin) = origin {
-        verify_research_origin(&tx, origin, source_id, &raw_sha256)?;
+        verify_research_origin(&tx, origin, source_id, &raw_sha256, Some(body))?;
         h.update(b"archeaxis.research-transform-candidate/v1\0");
         h.update(
             serde_json::to_vec(&(
@@ -581,6 +656,14 @@ pub fn review_checked(
         return Err(rusqlite::Error::InvalidParameterName(
             "new_body requires the modified action; accept/reject/deprecate never overwrite the reviewed body".into(),
         ));
+    }
+    if matches!(action, "modified" | "accepted") {
+        check_research_claim(
+            &tx,
+            knowledge_id,
+            new_body.unwrap_or(&old_body),
+            anchor_id.as_deref(),
+        )?;
     }
     if action == "modified" {
         // A modification creates a NEW candidate row carrying the corrected

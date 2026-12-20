@@ -12,19 +12,27 @@ function comparable(body:MaterialQuestionRequestDto) {
     cloud_unknown_cost_confirmed:body.cloud_unknown_cost_confirmed??false};
 }
 
-export async function boundMaterialPlan(plan:MaterialQuestionPlanDto,body:MaterialQuestionRequestDto,text:string) {
+export type DocumentSource = {source_id:string|null;source_revision:string|null};
+
+export async function boundMaterialPlan(plan:MaterialQuestionPlanDto,body:MaterialQuestionRequestDto,text:string,documentSource?:DocumentSource) {
   const {material,selection,model_configuration:config}=body;
   const {context,request}=plan;
   const expected={...body,preview:false,confirmed_plan_sha256:null};
   if(!sameValue(comparable(request),comparable(expected))||
     !sameValue(context.material,material)||!sameValue(context.selection,selection))
     throw Error("material plan identity");
+  const origin=material.kind==="transform"
+    ?{source_id:material.source_id,source_revision:material.raw_sha256,job_id:material.job_id,transform_id:material.transform_id}
+    :documentSource;
+  if(origin && !sameValue(context.provenance,origin))throw Error("material provenance");
   const start=selection?.start_utf16??0,end=selection?.end_utf16??text.length;
   const split=(n:number)=>/[\uD800-\uDBFF]/.test(text.charAt(n-1))&&/[\uDC00-\uDFFF]/.test(text.charAt(n));
   if(start>=end||end>text.length||split(start)||split(end))throw Error("material selection");
   const quote=new TextEncoder().encode(text.slice(start,end));
   if(context.bytes!==quote.length||context.context_sha256!==await sha256(quote)||
     (selection&&selection.quote_sha256!==context.context_sha256))throw Error("material quote");
+  if(material.kind==="transform" && material.transform_sha256!==(selection?await materialDigest(text):context.context_sha256))
+    throw Error("material transform text");
   const cloud=config?.profile.protocol==="openai-buffered";
   if((body.execution_mode==="async"&&!plan.workspace_id)||
     (config&&(config.purpose!=="material"||body.model!==config.profile.model||

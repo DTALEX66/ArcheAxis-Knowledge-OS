@@ -59,7 +59,7 @@ describe("SIMULATED onsite capability decision, frozen identity retained",()=>{
     expect(panel).not.toHaveTextContent(/Core|UNKNOWN|text\.extract|冻结/);
     fireEvent.click(within(panel).getByRole("button",{name:"查看诊断：未受理请求与能力记录"}));
     const raw=within(screen.getByRole("region",{name:"诊断控制台"})).getByText(/"NOT_ADMITTED"/,{selector:"pre"});
-    expect(JSON.parse(raw.textContent!)).toEqual({proof,attempt});
+    expect(JSON.parse(raw.textContent!)).toEqual({proof,attempt:{job_id:attempt.job_id,request_id:attempt.request_id}});
     expect(bridge.call).not.toHaveBeenCalled();
   });
 });

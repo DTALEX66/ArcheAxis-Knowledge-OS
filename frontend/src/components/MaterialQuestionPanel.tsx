@@ -12,8 +12,9 @@ import {ModelConfigurationPanel} from "./ModelConfigurationPanel";
 import {AaosDialog} from "../design-system/AaosPrimitives";
 import {textareaOriginalRange} from "../presentation/originalTextSelection";
 import {sameValue} from "../presentation/exchangeProof";
-import {boundMaterialPlan,boundMaterialStatus,materialDigest as hash} from "../presentation/materialQuestionReceipt";
-export function MaterialQuestionPanel({material,text,materialTitle}:{material:MaterialContextDto;text:string;materialTitle?:string}){
+import {boundMaterialPlan,boundMaterialStatus,materialDigest as hash,type DocumentSource} from "../presentation/materialQuestionReceipt";
+type SavedQuestion={plan:MaterialQuestionPlanDto;digest:string};
+export function MaterialQuestionPanel({material,text,materialTitle,documentSource}:{material:MaterialContextDto;text:string;materialTitle?:string;documentSource?:DocumentSource}){
  const [question,setQuestion]=useState(""),[purpose,setPurpose]=useState("理解当前材料"),[range,setRange]=useState({start:0,end:0}),[plan,setPlan]=useState<Record<string,unknown>|null>(null),[receipt,setReceipt]=useState<Record<string,unknown>|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const [unconfirmedId,setUnconfirmedId]=useState<string|null>(null);
  const [lane,setLane]=useState<ModelLane>("fast");
@@ -24,9 +25,10 @@ export function MaterialQuestionPanel({material,text,materialTitle}:{material:Ma
  const frozen=useRef<MaterialQuestionRequestDto|null>(null),epoch=useRef(0),active=useRef<string|null>(null),admitted=useRef<string|null>(null),cancelRequest=useRef<string|null>(null);
  const [issue,setIssue]=useState<{origin:unknown;label:string}|null>(null);
  const [invalidRange,setInvalidRange]=useState(false);
- const contextKey=JSON.stringify(material);
- useEffect(()=>{epoch.current++;admitted.current=null;frozen.current=null;setIssue(null);setInvalidRange(false);setPlan(null);setReceipt(null);setRange({start:0,end:0});setUnconfirmedId(null);setMessage("");setBusy(false);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setCloudProfile(null);setCloudUpload(false);setCloudCost(false);return()=>{epoch.current++;active.current=null;};},[contextKey,text]);
- function invalidate(resetCloud=true){admitted.current=null;frozen.current=null;setIssue(null);setMessage("");setPlan(null);setReceipt(null);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);if(resetCloud){setCloudProfile(null);setCloudUpload(false);setCloudCost(false);}}
+ const [restoreChoice,setRestoreChoice]=useState<SavedQuestion|null>(null);
+ const contextKey=JSON.stringify([material,documentSource]);
+ useEffect(()=>{epoch.current++;setRestoreChoice(null);admitted.current=null;frozen.current=null;setIssue(null);setInvalidRange(false);setPlan(null);setReceipt(null);setRange({start:0,end:0});setUnconfirmedId(null);setMessage("");setBusy(false);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setCloudProfile(null);setCloudUpload(false);setCloudCost(false);return()=>{epoch.current++;active.current=null;};},[contextKey,text]);
+ function invalidate(resetCloud=true){setRestoreChoice(null);admitted.current=null;frozen.current=null;setIssue(null);setMessage("");setPlan(null);setReceipt(null);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);if(resetCloud){setCloudProfile(null);setCloudUpload(false);setCloudCost(false);}}
  function select(area:HTMLTextAreaElement){
   if(busy||unconfirmedId||active.current)return;invalidate();setInvalidRange(false);
   if(area.selectionStart===area.selectionEnd){setRange({start:0,end:0});return;}
@@ -47,7 +49,7 @@ export function MaterialQuestionPanel({material,text,materialTitle}:{material:Ma
   if(resolved){body.model_configuration=resolved;body.model=resolved.profile.model;body.max_tokens=resolved.profile.max_tokens;body.timeout_s=resolved.profile.timeout_s;}
   const result=await coreCommand<Record<string,unknown>>("material_question",{body});if(e!==epoch.current)return;
   const preview=assertMaterialQuestionDto<MaterialQuestionPreviewDto>("MaterialQuestionPreviewDto",result);
-  if(await boundMaterialPlan(preview.plan,body,text)!==preview.plan_sha256)throw Error("preview digest");
+  if(await boundMaterialPlan(preview.plan,body,text,documentSource)!==preview.plan_sha256)throw Error("preview digest");
   if(e!==epoch.current)return;
   frozen.current={...body,preview:false,confirmed_plan_sha256:preview.plan_sha256};setPlan(result);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setReceipt(null);setMessage("核对问题、范围、用途和模型目的地后确认提问。");
  }catch(error){if(e===epoch.current){setIssue({origin:error,label:"材料提问准备失败"});setMessage(error instanceof ModelBindingRequiredError?error.message:"材料准备失败：请核对已保存版本、提取结果与模型配置。");}}finally{if(e===epoch.current)setBusy(false);}}
@@ -57,9 +59,12 @@ export function MaterialQuestionPanel({material,text,materialTitle}:{material:Ma
   if("outcome" in checked){
    const history=source==="history",manual=source==="manual";
    const success=history?"原请求历史回执已读回；没有再次推理。":manual?"原请求状态已读回，没有再次推理。":"回答已记录，仍是待判断的模型候选。";
-   const failure=history?"原请求执行失败，历史回执已读回；没有再次推理。":manual?"原请求执行失败，状态已读回，没有再次推理。":"执行失败或取消，原请求和材料保留。";
+   const failure=history?"原请求执行失败，历史回执已读回；没有再次推理。":manual?"原请求执行失败，状态已读回，没有再次推理。":"提问失败，原请求和材料保留。";
    setIssue(null);setReceipt(checked);setUnconfirmedId(null);
-   setMessage(checked.outcome==="succeeded"?success:materialModelFailureMessage(checked.reason_code,checked.diagnostics)??failure);
+   setMessage(checked.outcome==="succeeded"?success:
+     checked.reason_code==="material_question_cancelled"?"材料提问已取消，提供者是否停止尚未确认。":
+     checked.reason_code==="material_destination_unverified"?"未能核对实际回答的模型或地址，未发布答案。原请求和材料保留。":
+     materialModelFailureMessage(checked.reason_code,checked.diagnostics)??failure);
    return;
   }
   const state=checked.execution_state;
@@ -84,7 +89,7 @@ export function MaterialQuestionPanel({material,text,materialTitle}:{material:Ma
   }
   if(e===epoch.current&&active.current===body.request_id)setMessage("等待终态的时限已到；原请求保留，请显式查询，没有自动重试。");
  }
- async function execute(){const body=frozen.current;if(!body||busy||active.current||finished||invalidRange||unconfirmedId||budgetNeedsPreview||(body.model_configuration?.profile.protocol==="openai-buffered"&&(!body.cloud_upload_confirmed||!body.cloud_unknown_cost_confirmed)))return;const e=epoch.current;active.current=body.request_id;setIssue(null);setUnconfirmedId(body.request_id);setBusy(true);try{
+ async function execute(){const body=frozen.current;if(!body||busy||active.current||finished||invalidRange||unconfirmedId||budgetNeedsPreview||(body.model_configuration?.profile.protocol==="openai-buffered"&&(!body.cloud_upload_confirmed||!body.cloud_unknown_cost_confirmed)))return;const e=epoch.current;active.current=body.request_id;setRestoreChoice(null);setIssue(null);setUnconfirmedId(body.request_id);setBusy(true);try{
   const result=await coreCommand<Record<string,unknown>>(body.execution_mode==="async"?"material_question_submit":"material_question",{body});if(e!==epoch.current)return;
   if(result.schema==="archeaxis.material-answer/v1"){await receive(result,body,e,"submit");return;}
   if(body.execution_mode!=="async")throw new Error("receipt");
@@ -98,18 +103,26 @@ export function MaterialQuestionPanel({material,text,materialTitle}:{material:Ma
   try{const result=await coreCommand<Record<string,unknown>>("material_question_cancel",{body:{request_id}});if(result.request_id!==request_id||typeof result.cancel_requested!=="boolean")throw new Error("cancel identity");if(e===epoch.current&&active.current===request_id)setMessage(result.cancel_requested?"取消已请求，等待实际回执；提供者停止状态未确认。":"该请求已不接受取消，请查询原请求终态。");}
   catch(error){if(e===epoch.current&&active.current===request_id){setIssue({origin:error,label:"取消未确认"});setMessage("取消未确认；原请求仍保留，可重试取消或等待实际回执。");}}
   finally{if(cancelRequest.current===request_id)cancelRequest.current=null;}}
- async function recover(){if(unconfirmedId||busy)return;setIssue(null);const e=epoch.current;setBusy(true);try{
+ async function recover(chosen?:SavedQuestion){if(unconfirmedId||busy)return;setIssue(null);setRestoreChoice(null);const e=epoch.current;setBusy(true);try{
+   if(chosen){await restoreSaved(chosen,e);return;}
    const journal=await coreCommand<Record<string,unknown>>("material_question_status",{body:{request_id:null}});if(e!==epoch.current)return;
    if(journal.schema!=="archeaxis.material-question-journal/v1"||!Array.isArray(journal.plans))throw new Error("journal");
    const saved=journal.plans.find(p=>p&&typeof p==="object"&&sameValue(p.request?.material,material));
    if(!saved){setMessage("最近 16 个材料请求中没有当前版本；未创建新推理。");return;}
    const {request:body}=assertMaterialQuestionDto<MaterialQuestionPlanDto>("MaterialQuestionPlanDto",saved);
-   const selection=body.selection;
-   const digest=await boundMaterialPlan(saved,body,text);if(e!==epoch.current)return;
+   const digest=await boundMaterialPlan(saved,body,text,documentSource);if(e!==epoch.current)return;
+   if(!finished && (question!=="" || purpose!=="理解当前材料" || selected || invalidRange || plan || lane!=="fast" || asynchronous || cloudProfile)){
+     setRestoreChoice({plan:saved,digest});return;
+   }
+   await restoreSaved({plan:saved,digest},e);
+ }catch(error){if(e===epoch.current){setIssue({origin:error,label:"提问历史未确认"});setMessage("材料请求历史未确认，当前输入保留。");}}finally{if(e===epoch.current)setBusy(false);}}
+ async function restoreSaved({plan:saved,digest}:SavedQuestion,e:number){
+   const {request:body}=saved,selection=body.selection;
    const recovered={...body,preview:false,confirmed_plan_sha256:digest};
    setInvalidRange(false);frozen.current=recovered;setUnconfirmedId(body.request_id);setReceipt(null);setPlan({schema:"archeaxis.material-question-preview/v1",plan:saved,plan_sha256:digest});setQuestion(body.question);setPurpose(body.purpose);setLane(body.model_configuration?.lane??"fast");setAsynchronous(body.execution_mode==="async");setCloudProfile(body.model_configuration?.profile.protocol==="openai-buffered"?body.model_configuration:null);setCloudUpload(body.cloud_upload_confirmed===true);setCloudCost(body.cloud_unknown_cost_confirmed===true);setRange(selection?{start:selection.start_utf16,end:selection.end_utf16}:{start:0,end:0});
+   setBudgetEditorOpen(false);setBudgetNeedsPreview(false);
    await queryOriginal(recovered,e,"history");
- }catch(error){if(e===epoch.current){setIssue({origin:error,label:"提问历史未确认"});setMessage("材料请求历史未确认，当前输入保留。");}}finally{if(e===epoch.current)setBusy(false);}}
+ }
  async function queryOriginal(body:MaterialQuestionRequestDto,e:number,source:"history"|"manual"){
   const value=await coreCommand<Record<string,unknown>>("material_question_status",{body:{request_id:body.request_id}});
   if(e!==epoch.current||!await receive(value,body,e,source)||e!==epoch.current||frozen.current!==body)return;
@@ -150,17 +163,33 @@ export function MaterialQuestionPanel({material,text,materialTitle}:{material:Ma
   {invalidRange?<p role="alert">选区截断了字符，请重新选择完整的文字。</p>:
     !cloudProfile && !plan?<p className="material-scope">{selected?"提问范围 · 仅所选片段":"提问范围 · 固定版本全文"}</p>:null}
   {selected&&<details><summary>查看所选片段</summary><p>已选文本：{text.slice(range.start,range.end)}</p></details>}
+  {restoreChoice&&<div role="group" aria-label="选择要恢复的提问">
+    <p>上次提问为「{restoreChoice.plan.request.question}」（{restoreChoice.plan.request.selection?"选区":"全文"}）。切换将替换当前问题、用途和选区。</p>
+    <button type="button" onClick={()=>setRestoreChoice(null)}>保留当前输入</button>
+    <button type="button" onClick={()=>void recover(restoreChoice)}>切换到这条记录</button>
+  </div>}
   <div className="material-controls">
     <button disabled={busy||!!unconfirmedId||invalidRange||!question.trim()||!purpose.trim()} onClick={()=>void prepare()}>预览材料提问</button>
-    <button disabled={busy||!!unconfirmedId} onClick={()=>void recover()}>恢复本版材料的上次提问</button>{plan && (!finished||receipt.outcome==="failed") ? <>{frozen.current?<FrozenRequestSummary historical={finished} request={frozen.current} materialPresentation={materialTitle?{identity:material,title:materialTitle}:undefined} destinationCandidates={(plan.plan as {destination_candidates?:string[]}|undefined)?.destination_candidates}/>:null}<RawReceiptButton label="提问材料与目的地计划" payload={{schema:plan.schema,plan_sha256:plan.plan_sha256,request_id:frozen.current?.request_id}} category="runtime"/><button disabled={busy||!!unconfirmedId||finished||budgetNeedsPreview||!!cloudProfile&&(!cloudUpload||!cloudCost)} onClick={()=>void execute()}>确认提问或查询原请求</button></>:null}
+    <button disabled={busy||!!unconfirmedId} onClick={()=>void recover()}>恢复本版材料的上次提问</button>
+    {plan && <>
+      {frozen.current && <FrozenRequestSummary historical={finished} request={frozen.current}
+        materialPresentation={materialTitle?{identity:material,title:materialTitle}:undefined}
+        destinationCandidates={(plan.plan as {destination_candidates?:string[]}|undefined)?.destination_candidates}/>}
+      <RawReceiptButton label="提问材料与目的地计划" payload={{schema:plan.schema,plan_sha256:plan.plan_sha256,request_id:frozen.current?.request_id}} category="runtime"/>
+      {(!finished||receipt.outcome==="failed") && <button disabled={busy||!!unconfirmedId||finished||budgetNeedsPreview||!!cloudProfile&&(!cloudUpload||!cloudCost)}
+        onClick={()=>void execute()}>确认发送本次提问</button>}
+    </>}
     {busy&&active.current?<button onClick={()=>void cancel()}>取消材料提问</button>:null}
-    {unconfirmedId&&!busy?<button disabled={busy} onClick={()=>void readUnconfirmed()}>查询未确认材料请求</button>:null}
+    {finished&&receipt.outcome==="failed"&&receipt.reason_code!=="material_question_cancelled"&&<p>这次没有得到回答。原问题和材料仍在。请先在模型设置中检查所选服务，重新预览后才能发起新提问。</p>}
+  {unconfirmedId&&!busy&&<p>只查询上次提问的结果，不会再次发送材料。</p>}
+  {unconfirmedId&&!busy?<button disabled={busy} onClick={()=>void readUnconfirmed()}>查询未确认材料请求</button>:null}
   </div>
   {finished&&receipt.outcome==="succeeded"&&typeof answer?.answer==="string"?<p style={{whiteSpace:"pre-wrap"}}>{answer.answer}</p>:null}
   {message?<p role="status">{message}</p>:null}
   {issue?<RawReceiptButton label={issue.label} failure={issue.origin} payload={{request_id:frozen.current?.request_id,stage:issue.label}}/>
     :receipt?<RawReceiptButton label="来源与实际模型回执" payload={{schema:receipt.schema,request_id:receipt.request_id,
       task_id:receipt.task_id,outcome:receipt.outcome,execution_state:receipt.execution_state,reason_code:receipt.reason_code,
-      model:receipt.model,diagnostics:receipt.diagnostics,material}}/>:null}
+      model:answer?.model??receipt.model,plan_sha256:receipt.plan_sha256,answer_sha256:receipt.answer_sha256,
+      diagnostics:receipt.diagnostics,material}}/>:null}
   {receipt?.outcome==="failed"&&receipt.reason_code==="material_no_final_answer"?<AaosDialog title="调整材料模型输出预算" description="保存后请重新预览并确认。原请求不会自动重试。" open={budgetEditorOpen} onOpenChange={open=>{setBudgetEditorOpen(open);if(open)setBudgetNeedsPreview(true);}} contentClassName="material-budget-dialog" trigger={<button type="button" disabled={busy||!!unconfirmedId}>调整材料模型输出预算</button>}><ModelConfigurationPanel key={frozen.current?.model_configuration?.lane??lane} materialBudgetLane={frozen.current?.model_configuration?.lane??lane}/><button type="button" onClick={()=>setBudgetEditorOpen(false)}>返回材料问答</button></AaosDialog>:null}</section>;
 }

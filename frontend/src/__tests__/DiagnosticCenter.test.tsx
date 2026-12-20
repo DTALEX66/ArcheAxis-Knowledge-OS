@@ -174,7 +174,8 @@ it("opens the same diagnostic from settings and checks components or models only
   const user=userEvent.setup();
   render(<><DiagnosticCenterTrigger/><StitchSettingsSpace/><DiagnosticCenter/></>);
   const settings=within(screen.getByRole("region",{name:"系统与可靠性"}));
-  const button=settings.getByRole("button",{name:"系统与诊断"});
+  await user.click(settings.getByRole("tab",{name:"系统与诊断"}));
+  const button=within(settings.getByRole("tabpanel",{name:"系统与诊断"})).getByRole("button",{name:"系统与诊断"});
   button.focus();
   await user.keyboard("{Enter}");
   const dialog=within(await screen.findByRole("dialog",{name:"系统与诊断"}));

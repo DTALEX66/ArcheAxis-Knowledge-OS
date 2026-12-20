@@ -32,6 +32,9 @@ fn project(reply: &Value) -> Value {
         return outcome("READ_FAILED", None, None);
     }
     let mut result = match doc["availability"].as_str() {
+        Some("MODEL_NOT_SELECTED") if doc["capability"] == false && doc["model"].is_null() => {
+            outcome("READ_VERIFIED", Some(models.len()), None)
+        }
         Some("MODEL_NOT_LISTED") if doc["capability"] == false => {
             outcome("READ_VERIFIED", Some(models.len()), Some(false))
         }

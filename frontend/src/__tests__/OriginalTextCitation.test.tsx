@@ -1,3 +1,4 @@
+import {createRef} from "react";
 import {beforeEach,describe,expect,it,vi} from "vitest";
 import {fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {OriginalTextCitation} from "../components/OriginalTextCitation";
@@ -25,4 +26,18 @@ describe("SIMULATED original text citations",()=>{
   else{expect(await screen.findByRole("status")).toHaveTextContent("未确认");expect(adopted).not.toHaveBeenCalled();}
   expect(bridge.call.mock.calls.every(([op])=>["anchor_create","anchor_resolve"].includes(op))).toBe(true);
  });
+});
+
+it("quotes the visible reading surface directly with BOM, CRLF and an emoji",async()=>{
+ const region=createRef<HTMLPreElement>();
+ bridge.call.mockReset().mockRejectedValue(new Error("stop after inspecting request"));
+ render(<><OriginalTextCitation sourceId="source" revision={revision} bytes={bytes} readingRegion={region}/><pre ref={region}>{new TextDecoder().decode(bytes)}</pre></>);
+ expect(screen.queryByRole("textbox")).toBeNull();
+ const selection=window.getSelection()!,range=document.createRange(),node=region.current!.firstChild!;
+ range.setStart(node,3);range.setEnd(node,5);selection.removeAllRanges();selection.addRange(range);
+ fireEvent.mouseUp(region.current!);
+ fireEvent.click(screen.getByRole("button",{name:"引用所选原文"}));
+ await waitFor(()=>expect(bridge.call).toHaveBeenCalledOnce());
+ expect(JSON.parse(bridge.call.mock.calls[0][1].body.position)).toEqual({type:"text",start:8,end:12});
+ expect(bridge.call.mock.calls[0][1].body.checksum).toBe(await utf8Sha256("😀"));
 });

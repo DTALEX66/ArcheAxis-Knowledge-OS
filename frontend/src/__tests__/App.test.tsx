@@ -17,6 +17,23 @@ describe("App shell", () => {
     vi.unstubAllGlobals();
     localStorage.removeItem("aaos:workspace-presentation:v1");
   });
+  it.each([false,true])("focuses a visible initial page title without stealing early keyboard focus (already focused: %s)",async focused=>{
+    const frames=new Map<number,FrameRequestCallback>();
+    let id=0;
+    vi.stubGlobal("requestAnimationFrame",(callback:FrameRequestCallback)=>{frames.set(++id,callback);return id;});
+    vi.stubGlobal("cancelAnimationFrame",(key:number)=>frames.delete(key));
+    window.history.replaceState(null,"","#page=01");
+    render(<App/>);
+    const title=document.querySelector<HTMLElement>(".fusion-desk main .space-view h2, .fusion-desk main .space-view h1")!;
+    expect(title).toBeInTheDocument();
+    Object.defineProperties(title,{
+      getClientRects:{value:()=>[{}]},offsetHeight:{value:28},scrollIntoView:{value:vi.fn()},
+    });
+    const start=screen.getByRole("button",{name:"导入"});
+    if(focused)start.focus();
+    await act(async()=>{for (const [i,callback] of [...frames]) {frames.delete(i); callback(16);}});
+    expect(focused?start:title).toHaveFocus();
+  });
   it("switches the two auxiliary panels in place and returns focus when they close", async () => {
     const user = userEvent.setup();
     render(<App/>);
@@ -237,7 +254,7 @@ describe("App shell", () => {
     await user.click(within(menu).getByText("所有页面", { selector: "summary" }));
     await user.click(within(menu).getByRole("button", { name: "阅读与编辑" }));
     expect(within(main).getByRole("heading", { name: "阅读与编辑", level: 1 })).toBeInTheDocument();
-    expect(within(dock).getByRole("button", { name: "资料与知识" })).toHaveAttribute("aria-current", "page");
+    expect(within(dock).getByRole("button", { name: "资料库" })).toHaveAttribute("aria-current", "page");
     expect(within(dock).getByRole("button", { name: "工作台" })).not.toHaveAttribute("aria-current");
   });
   it("moves from the Recovery Shell into the workspace when background startup becomes ready", async () => {

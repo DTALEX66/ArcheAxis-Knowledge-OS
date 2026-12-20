@@ -31,7 +31,7 @@ def _open(j, initial, name, start):
         j.report.setdefault("ui_file_inputs", []).append({"path": str(path), "sha256": REVISION})
         j.text("导入一份原件", "已确认原件：" + name)
         scope = j.scope("导入一份原件")
-        j.enabled(scope + "//button[normalize-space(.)='打开刚导入的原件']")
+        j.enabled(scope + "//button[normalize-space(.)='查看文件与解析结果']")
         j.ui.reveal_selector(scope + "//button[normalize-space(.)='直接阅读']")
         j.screenshot("installed-srt-receipt.png")
         assert not any(r["operation"] == "source_original" for r in j.observations()[start:])
@@ -63,7 +63,7 @@ return nodes.length===1&&nodes[0].childElementCount===0&&nodes[0].textContent===
 
 
 def _cite(j):
-    j.click("整理此来源为知识候选")
+    j.click("解析原件并整理为知识候选")
     j.click("执行真实内容转换")
     scope = j.scope("转换结构引用")
     j.ui.reveal_selector(scope + "//label[normalize-space(.)='引用位置序号']/input")

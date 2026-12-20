@@ -249,6 +249,25 @@ function samePreservedField(expected, observed) {
     (typeof expected === "string" || (typeof expected === "number" && Number.isFinite(expected))) && expected === observed;
 }
 
+function quizRequestChanges(questions, outline) {
+  const config = outline.quizConfig ?? { questionCount: 3, questionTypes: ["single"] };
+  const changes = [];
+  if (questions.length !== config.questionCount) changes.push("QUESTION_COUNT_DIFFERS_FROM_REQUEST");
+  if (questions.some(q => !config.questionTypes.includes(q.type))) changes.push("QUESTION_TYPE_DIFFERS_FROM_REQUEST");
+  return changes;
+}
+
+// Keep both replay paths compatible with the course reader before requesting narration.
+function courseQuestionDifferences(question, index) {
+  const differences = [];
+  if (question.type !== "short_answer" && Array.isArray(question.options) && question.options.length < 2)
+    differences.push({ kind: "QUIZ_TOO_FEW_OPTIONS", question_index: index });
+  if (Object.hasOwn(question, "points") &&
+      (!Number.isInteger(question.points) || question.points < 1 || question.points > 1_000))
+    differences.push({ kind: "QUIZ_INVALID_POINTS", question_index: index });
+  return differences;
+}
+
 // Shared by the legacy synthetic replay and the two-stage prompt replay.
 // Both check cross-question IDs; the latter also checks preserved fields.
 function assessQuiz(parsed, upstream, outline, strict = false) {
@@ -281,6 +300,7 @@ function assessQuiz(parsed, upstream, outline, strict = false) {
   const seen = new Map();
   for (let index = 0; index < questions.length; index++) {
     const source = parsed[index], result = questions[index];
+    inspection.differences.push(...courseQuestionDifferences(result, index));
     if (seen.has(result.id)) inspection.differences.push({ kind: "DUPLICATE_QUESTION_ID",
       question_index: index, first_question_index: seen.get(result.id), id: result.id });
     else seen.set(result.id, index);
@@ -308,9 +328,7 @@ function assessQuiz(parsed, upstream, outline, strict = false) {
       JSON.stringify(q.answer ?? q.correctAnswer ?? q.correct_answer) !== JSON.stringify(questions[i].answer)))
     transformations.push("ANSWER_REFERENCE_NORMALIZED");
   if (parsed.some(q => q.type === "short_answer")) transformations.push("SHORT_ANSWER_NOT_GRADED");
-  const config = outline.quizConfig ?? { questionCount: 3, questionTypes: ["single"] };
-  if (questions.length !== config.questionCount) transformations.push("QUESTION_COUNT_DIFFERS_FROM_REQUEST");
-  if (questions.some(q => !config.questionTypes.includes(q.type))) transformations.push("QUESTION_TYPE_DIFFERS_FROM_REQUEST");
+  transformations.push(...quizRequestChanges(questions, outline));
   return { status: "CANDIDATE", reason: null, transformations, data: upstream, human_review_required: true };
 }
 
@@ -333,6 +351,7 @@ function repairedQuizDifferences(data) {
     }
     const allowed = ["id", "type", "question", "options", "answer", "correctAnswer", "correct_answer",
       "analysis", "points", "commentPrompt", "hasAnswer"];
+    differences.push(...courseQuestionDifferences(question, index));
     const unknown = Object.keys(question).filter(field => !allowed.includes(field));
     if (unknown.length)
       differences.push({ kind: "UPSTREAM_QUESTION_FIELDS_UNSUPPORTED", question_index: index,
@@ -527,6 +546,7 @@ async function processPromptFrame(request) {
       "unknown, unsupported or altered data", request), callback_count: guard.state.calls,
       warnings, failures, original_reply: request.reply.value, differences, transformations,
       observed_upstream: upstream };
+    transformations.push(...quizRequestChanges(upstream.questions, request.outline));
     return { ...promptBase("CANDIDATE", null, request), callback_count: guard.state.calls,
       warnings, failures, transformations, exact_json_output: false, data: upstream,
       human_review_required: true };
