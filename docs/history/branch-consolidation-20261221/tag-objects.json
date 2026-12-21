@@ -1,0 +1,189 @@
+{
+  "schema": "git-tag-object-archive/1",
+  "tags": {
+    "aaos-candidate-20261008": {
+      "ref_object": "61af0036e9f69f00cb3129d10e85b6299622519e",
+      "target_commit": "d17bac63b636ab9091159bbe8ba32dee2341aa66",
+      "type": "tag"
+    },
+    "preserve/AAOS-integration-verification-413ad3a0": {
+      "ref_object": "62f23189c3bd607967f3313d7809e4d636f58f1b",
+      "target_commit": "62f23189c3bd607967f3313d7809e4d636f58f1b",
+      "type": "commit"
+    },
+    "preserve/aaos-ui-phase2-20261001": {
+      "ref_object": "1a981a4482b01f31989074e79c82a63400aa07a7",
+      "target_commit": "1a981a4482b01f31989074e79c82a63400aa07a7",
+      "type": "commit"
+    },
+    "preserve/aaos-ui-phase2-integrate": {
+      "ref_object": "1a981a4482b01f31989074e79c82a63400aa07a7",
+      "target_commit": "1a981a4482b01f31989074e79c82a63400aa07a7",
+      "type": "commit"
+    },
+    "preserve/asr-pipe-utf8-20261007": {
+      "ref_object": "7d27a1cabd6394db67549bd3fd19e5a6e31377e8",
+      "target_commit": "7d27a1cabd6394db67549bd3fd19e5a6e31377e8",
+      "type": "commit"
+    },
+    "preserve/canonical-browser-host-20261007": {
+      "ref_object": "fa3cc7fb7535ae9cb40e6396ef37785a5e569325",
+      "target_commit": "fa3cc7fb7535ae9cb40e6396ef37785a5e569325",
+      "type": "commit"
+    },
+    "preserve/codex-Audit": {
+      "ref_object": "1a981a4482b01f31989074e79c82a63400aa07a7",
+      "target_commit": "1a981a4482b01f31989074e79c82a63400aa07a7",
+      "type": "commit"
+    },
+    "preserve/f10-supply-20261007": {
+      "ref_object": "995a2cdf5b13860bc695adb66246c15d4b78f63a",
+      "target_commit": "995a2cdf5b13860bc695adb66246c15d4b78f63a",
+      "type": "commit"
+    },
+    "preserve/f15-folder-ingest-20261007": {
+      "ref_object": "3742603faf4c36aae95b31daca979587318653c0",
+      "target_commit": "3742603faf4c36aae95b31daca979587318653c0",
+      "type": "commit"
+    },
+    "preserve/f15-status-row-20261007": {
+      "ref_object": "815c6f70b6190b119da3eaae20297b288660c6fe",
+      "target_commit": "815c6f70b6190b119da3eaae20297b288660c6fe",
+      "type": "commit"
+    },
+    "preserve/github-delivery-docs-20260929": {
+      "ref_object": "aa8046996c14db7da8b01dab133b46de80e89614",
+      "target_commit": "aa8046996c14db7da8b01dab133b46de80e89614",
+      "type": "commit"
+    },
+    "v0.4.0": {
+      "ref_object": "1bf48807415e4e058f030194f1a0e95506b50b96",
+      "target_commit": "5369ae6cfa1e97632cde52850669815c45d1e156",
+      "type": "tag"
+    },
+    "v0.4.1": {
+      "ref_object": "8b9690b3bdd54b936426d66504d321bdfb5ad676",
+      "target_commit": "eccd99249c805cecb4b5ee28dc5e7ffbc0c30ed5",
+      "type": "tag"
+    },
+    "v0.4.2": {
+      "ref_object": "fb35ee257f4b56b6a07d5274802c052ad3707d21",
+      "target_commit": "785d5fd3355f229fb065e5ae7407fbb572c159cb",
+      "type": "tag"
+    },
+    "v0.4.3": {
+      "ref_object": "8132f5f2e7440932d9c27c6eabfad9d14adde9f4",
+      "target_commit": "6362da2878df76eea23d7d895d0b0e874dc59f94",
+      "type": "tag"
+    },
+    "v0.4.4": {
+      "ref_object": "7de5c7640b89c3f90d2fa7ebdf2c80ce2b6d08a6",
+      "target_commit": "f1117aebc19680513023bac6d20358ebfc7aabe6",
+      "type": "tag"
+    },
+    "v0.5.0": {
+      "ref_object": "643739b189be3b5849d348edd240b4cff0773e09",
+      "target_commit": "fe977577da53dafa4528da908898995ba316b53a",
+      "type": "tag"
+    },
+    "v0.6.0": {
+      "ref_object": "90ec5b789f946bd1a70fc1b076f11488d81a72ea",
+      "target_commit": "0b633a619bf47e3a2d00f7f174c563d1ce939224",
+      "type": "tag"
+    },
+    "v0.6.1": {
+      "ref_object": "f5104b1ac2116f89ebf4a37c1190b4d2d1008360",
+      "target_commit": "f75021cb416625c203ccbee1f6e2b772db9da6fe",
+      "type": "tag"
+    },
+    "v0.6.10": {
+      "ref_object": "d33555c88050e0d558409765da35dd81ea797da2",
+      "target_commit": "3428a65cf6445918365f76b114cc11630d9640bb",
+      "type": "tag"
+    },
+    "v0.6.11": {
+      "ref_object": "394feaadfb289c0570f9b259faf4f3232d57567c",
+      "target_commit": "86cecc7272152ef334869f61aae1f4d5ce82679b",
+      "type": "tag"
+    },
+    "v0.6.12": {
+      "ref_object": "0811833af6f7ebeb38fcbc5a92fa096855428025",
+      "target_commit": "48c962d4e23378e304301834875a228fdf82e93a",
+      "type": "tag"
+    },
+    "v0.6.13": {
+      "ref_object": "538c1086b3a8f44acc4e5765ad0f94bd12229da0",
+      "target_commit": "72e6e94ff8415ffb4c0b3fbb849887914aed0f05",
+      "type": "tag"
+    },
+    "v0.6.14": {
+      "ref_object": "691aaf2d940dcd3c790b9e1fb8b4298d23628965",
+      "target_commit": "c202c5b5a4789f0dc21accaa7ccbfed4676f0573",
+      "type": "tag"
+    },
+    "v0.6.2": {
+      "ref_object": "d304a41b4e0c3fa7177f83fed38be774e4fbeab5",
+      "target_commit": "8c649be35947c6626db3e053366261451e017309",
+      "type": "tag"
+    },
+    "v0.6.3": {
+      "ref_object": "d424f460853203d673f20662d93f63642d2e9913",
+      "target_commit": "61b226a57b4394e9ab3fb6ac64c0035c3e7de00e",
+      "type": "tag"
+    },
+    "v0.6.4": {
+      "ref_object": "67e1e924fea5a670fcf8da10c719392e8afd9d6e",
+      "target_commit": "5a71ffafbb5274d207b2c3008ebb53163575911f",
+      "type": "tag"
+    },
+    "v0.6.5": {
+      "ref_object": "6afa2cfe22111081c1a0cfb1c24c702444099040",
+      "target_commit": "809cd5dda2c38c121a0ee11cd9ffdfa2f4194025",
+      "type": "tag"
+    },
+    "v0.6.6": {
+      "ref_object": "a47063ddf8a3cad2ece93b27f17e2d8021972de6",
+      "target_commit": "b6c92bdc32f613d293978a7678d1dc9644b4be49",
+      "type": "tag"
+    },
+    "v0.6.7": {
+      "ref_object": "49bf7c0bfa278a9f4424a808b14d3cbb480113e0",
+      "target_commit": "347d9f957b0509185df8c64e0578061a1ce2f9e3",
+      "type": "tag"
+    },
+    "v0.6.8": {
+      "ref_object": "2615a5175caed5245de5839036e5eafdaab52904",
+      "target_commit": "93e58a3b2c537dd348903dd2296933e0cfb5a503",
+      "type": "tag"
+    },
+    "v0.6.9": {
+      "ref_object": "0198a2ff4ff1070a20e189ee9a260f844f874448",
+      "target_commit": "de5b5ba6efde2f306d029725c046b56d91226e4c",
+      "type": "tag"
+    }
+  },
+  "annotated_object_payloads_base64": {
+    "61af0036e9f69f00cb3129d10e85b6299622519e": "b2JqZWN0IGQxN2JhYzYzYjYzNmFiOTA5MTE1OWJiZThiYTMyZGVlMjM0MWFhNjYKdHlwZSBjb21taXQKdGFnIGFhb3MtY2FuZGlkYXRlLTIwMjYxMDA4CnRhZ2dlciBEVEFMRVg2NiA8RFRBTEVYNjZAdXNlcnMubm9yZXBseS5naXRodWIuY29tPiAxNzkxMzkwMDE5ICswODAwCgpBQU9TLTAxIGxvY2FsIGNhbmRpZGF0ZSBmcmVlemUuIFNsaWNlczogUDAyKEEwNC9BMDUpLFAwMyhBMDEtMDMvQTA2L0ExMCksUDA1KEEwNyksQTA0LU9ERi4gQ2FuZGlkYXRlIE5TSVMgaW5zdGFsbGVyIFNIQTI1NiA0NDFkMDgyMjdmNDIwMGNjNjU2YzA4OGU5ZjNiNTc0MzViZGMxYTE2YmIzYjk1MDY2NjQxZmNmZGY0OTNiN2RmICgxNTA4MjMzMzQgQikuIExvY2FsIGZyZWV6ZSBvbmx5OyBmdWxsIGZvcmNlX2Z1bGwgQ0kgKyBuaW5lLXN0ZXAgam91cm5leSBhcmUgb3duZXIvcHVzaC1nYXRlZC4K",
+    "1bf48807415e4e058f030194f1a0e95506b50b96": "b2JqZWN0IDUzNjlhZTZjZmExZTk3NjMyY2RlNTI4NTA2Njk4MTVjNDVkMWUxNTYKdHlwZSBjb21taXQKdGFnIHYwLjQuMAp0YWdnZXIgRFRBTEVYNjYgPDE1MTE5NTk5MitEVEFMRVg2NkB1c2Vycy5ub3JlcGx5LmdpdGh1Yi5jb20+IDE3ODU0MjgwNDAgKzA4MDAKCkFyY2hlQXhpcyBPUyB2MC40LjAK",
+    "8b9690b3bdd54b936426d66504d321bdfb5ad676": "b2JqZWN0IGVjY2Q5OTI0OWM4MDVjZWNiNGI1ZWUyOGRjNWU3ZmZiYzBjMzBlZDUKdHlwZSBjb21taXQKdGFnIHYwLjQuMQp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NTU5ODcxMiArMDgwMAoKQXJjaGVBeGlzIE9TIHYwLjQuMQo=",
+    "fb35ee257f4b56b6a07d5274802c052ad3707d21": "b2JqZWN0IDc4NWQ1ZmQzMzU1ZjIyOWZiMDY1ZTVhZTc0MDdmYmI1NzJjMTU5Y2IKdHlwZSBjb21taXQKdGFnIHYwLjQuMgp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NTYzODQ3MiArMDgwMAoKUmVsZWFzZSB2MC40LjIK",
+    "8132f5f2e7440932d9c27c6eabfad9d14adde9f4": "b2JqZWN0IDYzNjJkYTI4NzhkZjc2ZWVhMjNkN2Q4OTVkMGIwZTg3NGRjNTlmOTQKdHlwZSBjb21taXQKdGFnIHYwLjQuMwp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NTc3NTIzNyArMDgwMAoKUmVsZWFzZSB2MC40LjMK",
+    "7de5c7640b89c3f90d2fa7ebdf2c80ce2b6d08a6": "b2JqZWN0IGYxMTE3YWViYzE5NjgwNTEzMDIzYmFjNmQyMDM1OGViZmM3YWFiZTYKdHlwZSBjb21taXQKdGFnIHYwLjQuNAp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NTc4MDEyOSArMDgwMAoKQXJjaGVBeGlzIE9TIHYwLjQuNAo=",
+    "643739b189be3b5849d348edd240b4cff0773e09": "b2JqZWN0IGZlOTc3NTc3ZGE1M2RhZmE0NTI4ZGE5MDg4OTg5OTViYTMxNmI1M2EKdHlwZSBjb21taXQKdGFnIHYwLjUuMAp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NjIyMTAxMSArMDgwMAoKQXJjaGVBeGlzIE9TIDAuNS4wCg==",
+    "90ec5b789f946bd1a70fc1b076f11488d81a72ea": "b2JqZWN0IDBiNjMzYTYxOWJmNDdlM2EyZDAwZjdmMTc0YzU2M2QxY2U5MzkyMjQKdHlwZSBjb21taXQKdGFnIHYwLjYuMAp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzI3MDU4MCArMDgwMAoKUmVsZWFzZSB2MC42LjAK",
+    "f5104b1ac2116f89ebf4a37c1190b4d2d1008360": "b2JqZWN0IGY3NTAyMWNiNDE2NjI1YzIwM2NjYmVlMWY2ZTJiNzcyZGI5ZGE2ZmUKdHlwZSBjb21taXQKdGFnIHYwLjYuMQp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQxODQyNiArMDgwMAoKUmVsZWFzZSB2MC42LjEK",
+    "d33555c88050e0d558409765da35dd81ea797da2": "b2JqZWN0IDM0MjhhNjVjZjY0NDU5MTgzNjVmNzZiMTE0Y2MxMTYzMGQ5NjQwYmIKdHlwZSBjb21taXQKdGFnIHYwLjYuMTAKdGFnZ2VyIERUQUxFWDY2IDxEVEFMRVg2NkB1c2Vycy5ub3JlcGx5LmdpdGh1Yi5jb20+IDE3ODc1MTg0NDYgKzA4MDAKCkFyY2hlQXhpcyBLbm93bGVkZ2UgdjAuNi4xMAo=",
+    "394feaadfb289c0570f9b259faf4f3232d57567c": "b2JqZWN0IDg2Y2VjYzcyNzIxNTJlZjMzNDg2OWY2MWFhZTFmNGQ1Y2U4MjY3OWIKdHlwZSBjb21taXQKdGFnIHYwLjYuMTEKdGFnZ2VyIERUQUxFWDY2IDxEVEFMRVg2NkB1c2Vycy5ub3JlcGx5LmdpdGh1Yi5jb20+IDE3ODc4Mzc4MjIgKzA4MDAKCkFyY2hlQXhpcyBLbm93bGVkZ2UgdjAuNi4xMQoKUjIgT1NTIGZhc3QtdHJhY2sgcmVsZWFzZSBjYW5kaWRhdGU6IGF1dGhvcml0eS1zYWZlIGR1YWwgbWFzdGVyeSwgU291cmNlL0FuY2hvci9QUk9WL09DRkwgVjIsIERlZXBUdXRvciBwcm9kdWN0IGJhc2Ugd2l0aCB2ZXJpZmllZCBsb2NhbCBPbGxhbWEgZ29sZGVuIGZsb3csIFBERi5qcyA2LjIuMTA4LCByZWNlaXB0LWdhdGVkIGRpc3RpbGxhdGlvbiwgYW5kIGV4YWN0LVNIQSBXaW5kb3dzIGxpZmVjeWNsZSBxdWFsaWZpY2F0aW9uLgo=",
+    "0811833af6f7ebeb38fcbc5a92fa096855428025": "b2JqZWN0IDQ4Yzk2MmQ0ZTIzMzc4ZTMwNDMwMTgzNDg3NWEyMjhmZGY4MmU5M2EKdHlwZSBjb21taXQKdGFnIHYwLjYuMTIKdGFnZ2VyIERUQUxFWDY2IDxEVEFMRVg2NkB1c2Vycy5ub3JlcGx5LmdpdGh1Yi5jb20+IDE3ODgwMTU0ODggKzA4MDAKCnYwLjYuMTI6IHBpcGVsaW5lIGNvbnNvbGUsIHZhdWx0IENSTEYgZml4LCBjYW52YXMgZHJhZywgZXhjaGFuZ2UgaW1wb3J0LCBob25lc3QgUERGIGxhYmVsaW5nCg==",
+    "538c1086b3a8f44acc4e5765ad0f94bd12229da0": "b2JqZWN0IDcyZTZlOTRmZjg0MTVmZmI0YzBiM2ZiYjg0OTg4NzkxNGFlZDBmMDUKdHlwZSBjb21taXQKdGFnIHYwLjYuMTMKdGFnZ2VyIERUQUxFWDY2IDxEVEFMRVg2NkB1c2Vycy5ub3JlcGx5LmdpdGh1Yi5jb20+IDE3ODgwMTgwMzQgKzA4MDAKCnYwLjYuMTM6IG11bHRpLWZvcm1hdCBwaXBlbGluZSBjb25zb2xlLCB2YXVsdCBDUkxGIGZpeCwgY2FudmFzIGRyYWcsIGV4Y2hhbmdlIGltcG9ydAo=",
+    "691aaf2d940dcd3c790b9e1fb8b4298d23628965": "b2JqZWN0IGMyMDJjNWI1YTQ3ODlmMGRjMjFhY2NhYTdjY2JmZWQ0Njc2ZjA1NzMKdHlwZSBjb21taXQKdGFnIHYwLjYuMTQKdGFnZ2VyIERUQUxFWDY2IDxEVEFMRVg2NkB1c2Vycy5ub3JlcGx5LmdpdGh1Yi5jb20+IDE3ODgwMTk3MzkgKzA4MDAKCnYwLjYuMTQ6IG11bHRpLWZvcm1hdCBwaXBlbGluZSBjb25zb2xlLCB2YXVsdCBDUkxGIGZpeCwgY2FudmFzIGRyYWcsIGV4Y2hhbmdlIGltcG9ydCwgUG93ZXJTaGVsbCA3IGZpeAo=",
+    "d304a41b4e0c3fa7177f83fed38be774e4fbeab5": "b2JqZWN0IDhjNjQ5YmUzNTk0N2M2NjI2ZGIzZTA1MzM2NjI2MTQ1MWUwMTczMDkKdHlwZSBjb21taXQKdGFnIHYwLjYuMgp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQyMDExNiArMDgwMAoKUmVsZWFzZSB2MC42LjIK",
+    "d424f460853203d673f20662d93f63642d2e9913": "b2JqZWN0IDYxYjIyNmE1N2I0Mzk0ZTlhYjNmYjZhYzY0YzAwMzVjM2U3ZGUwMGUKdHlwZSBjb21taXQKdGFnIHYwLjYuMwp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQyMjY4NiArMDgwMAoKUmVsZWFzZSB2MC42LjMK",
+    "67e1e924fea5a670fcf8da10c719392e8afd9d6e": "b2JqZWN0IDVhNzFmZmFmYmI1Mjc0ZDIwN2IyYzMwMDhlYmI1MzE2MzU3NTkxMWYKdHlwZSBjb21taXQKdGFnIHYwLjYuNAp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQyNTI2MiArMDgwMAoKUmVsZWFzZSB2MC42LjQK",
+    "6afa2cfe22111081c1a0cfb1c24c702444099040": "b2JqZWN0IDgwOWNkNWRkYTJjMzhjMTIxYTBlZTExY2Q5ZmZkZmEyZjQxOTQwMjUKdHlwZSBjb21taXQKdGFnIHYwLjYuNQp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQyODA0NiArMDgwMAoKUmVsZWFzZSB2MC42LjUK",
+    "a47063ddf8a3cad2ece93b27f17e2d8021972de6": "b2JqZWN0IGI2YzkyYmRjMzJmNjEzZDI5Mzk3OGE3Njc4ZDFkYzk2NDRiNGJlNDkKdHlwZSBjb21taXQKdGFnIHYwLjYuNgp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQzMTQ1NiArMDgwMAoKUmVsZWFzZSB2MC42LjYK",
+    "49bf7c0bfa278a9f4424a808b14d3cbb480113e0": "b2JqZWN0IDM0N2Q5Zjk1N2IwNTA5MTg1ZGY4YzY0ZTA1NzgwNjFhMWNlMmY5ZTMKdHlwZSBjb21taXQKdGFnIHYwLjYuNwp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQzNDMwMSArMDgwMAoKQXJjaGVBeGlzIEtub3dsZWRnZSB2MC42LjcK",
+    "2615a5175caed5245de5839036e5eafdaab52904": "b2JqZWN0IDkzZTU4YTNiMmM1MzdkZDM0ODkwM2RkMjI5NjkzM2UwY2ZiNWE1MDMKdHlwZSBjb21taXQKdGFnIHYwLjYuOAp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQ0NDY4OSArMDgwMAoKQXJjaGVBeGlzIEtub3dsZWRnZSB2MC42LjgK",
+    "0198a2ff4ff1070a20e189ee9a260f844f874448": "b2JqZWN0IGRlNWI1YmE2ZWZkZTJmMzA2ZDAyOTcyNWMwNDZiNTZkOTEyMjZlNGMKdHlwZSBjb21taXQKdGFnIHYwLjYuOQp0YWdnZXIgRFRBTEVYNjYgPERUQUxFWDY2QHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbT4gMTc4NzQ2NjUyNCArMDgwMAoKQXJjaGVBeGlzIEtub3dsZWRnZSB2MC42LjkK"
+  }
+}
