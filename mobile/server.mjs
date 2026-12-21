@@ -7,7 +7,9 @@ import {createHash} from 'node:crypto'
 
 const here=fileURLToPath(new URL('.',import.meta.url))
 const desktop=resolve(process.env.AAOS_DESIGN_ROOT || join(here,'../../ArcheAxis-Knowledge-OS'))
-const expected='bc0d63fdf74e0f62dd9b2f9f35948a01c2712a466507604bf5b0de4ed3268264'
+const expected='82d5a13b930343dfff69d036f4ca389b343edea3f2ea3e6ad715340bbb1d24d1'
+const logoHash='07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb'
+const sha=data=>createHash('sha256').update(data).digest('hex')
 let ui,html
 try{
   ui=JSON.parse(read(join(desktop,'docs/current/AAOS-UI-AUTHORITY.json')))
@@ -15,7 +17,9 @@ try{
 }catch{
   throw Error('UI UNVERIFIED. The current SUP-042 register and artifact are required. Run mobile/check-protocol.mjs for nonvisual QA.')
 }
-if(ui?.version!=='20261221-tide-liquid'||ui.sha256!==expected||createHash('sha256').update(html).digest('hex')!==expected)
+if(ui?.supersession!=='SUP-042'||ui.version!=='20261221-tide-liquid-r6'||
+   ui.entry!=='.project-local/archives/frontend-ui/current/index.html'||ui.bytes!==html.length||
+   ui.sha256!==expected||sha(html)!==expected)
   throw Error('UI UNVERIFIED. Check the current SUP-042 source before rebasing mobile.')
 const source=html.toString()
 const routes=new Map()
@@ -23,8 +27,11 @@ for(const name of ['sea','night','leaf','arch','city','wave']){
   const encoded=source.split('"'+name+'":"data:image/webp;base64,')[1].split('"')[0]
   routes.set('/'+name+'.webp',['image/webp',Buffer.from(encoded,'base64')])
 }
-const logo=source.match(/const brand=.([^]*?<\/svg>)/)[1]
-routes.set('/brand.svg',['image/svg+xml',Buffer.from(logo.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" color="white" '))])
+// Use the complete Owner SVG embedded by SUP-042, with its original bytes.
+const mark=source.match(/const brand=.<img class="aaos-brand-mark"[^>]+src="data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)"/)
+const logo=Buffer.from(mark?.[1]||'','base64')
+if(sha(logo)!==logoHash)throw Error('UI UNVERIFIED. The approved AAOS-2.svg is required.')
+routes.set('/brand.svg',['image/svg+xml',logo])
 const add=(url,type,path)=>routes.set(url,[type,read(join(here,path))])
 add('/','text/html; charset=utf-8','index.html')
 add('/app.css','text/css','app.css')

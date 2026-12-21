@@ -89,7 +89,7 @@ function home(){
     </section>
     ${issue?'<p>'+esc(issue)+'</p>':''}
     ${heading(recent.length||!has?'最近打开':'本机资料',has?btn('learn','查看全部'+arrow,'link'):'')}
-    ${has?'<div class="cards">'+(recent.length?recent:rows()).sort((a,b)=>(b.o.seen?.[b.k]||0)-(a.o.seen?.[a.k]||0)).slice(0,2).map(({i,o,k})=>btn(readAction(o,k,o.last?.[k]),`<img alt="" src="${asset(art(i)+'.webp')}"><span class="chip">${label(i)}</span><strong>${esc(title(i))}</strong><small>${ver(o.last?.[k]??versions(o,k)[0]?.version)}</small>`,'card')).join('')+'</div>':
+    ${has?'<div class="cards">'+(recent.length?recent:rows()).sort((a,b)=>(b.o.seen?.[b.k]||0)-(a.o.seen?.[a.k]||0)).slice(0,2).map(({i,o,k})=>btn(readAction(o,k,o.last?.[k]),`<img alt="" src="${asset(art(i)+'.webp')}"><span class="chip">${label(i)}</span><strong>${esc(title(i))}</strong><small>${ver(o.last?.[k]??versions(o,k)[0]?.version)}</small>`,'card','style="display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:0;align-items:start"')).join('')+'</div>':
     '<div class="empty">'+icon('book')+'<div><b>还没有阅读记录</b><small>收下的原件可以离线打开。</small></div></div>'}
     ${heading('桌面交接')}
     <div class="panel">${btn('queue',icon('tray')+'<span>收件队列<small>'+(waiting()?waiting()+' 项待发':'暂无待发内容')+'</small></span>'+arrow,'row')}
@@ -245,13 +245,19 @@ async function bookmark(){
   })
   show('home');toast('已保存到手机')
 }
+function applyTheme(){
+  document.documentElement.dataset.theme=state.theme
+  $('header .aaos-brand-mark').style.filter=state.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'
+}
 function show(route){
   if(page==='reader'&&route!=='reader')dispose()
   document.body.dataset.page=route
   page=route
-  document.documentElement.dataset.theme=state.theme
+  const mark='<img class="aaos-brand-mark" src="'+asset('brand.svg')+'" alt="星环知识系统" width="592" height="174" style="display:block;width:100%;height:auto;object-fit:contain;background:none;border-radius:0;padding:0">'
   $('header').innerHTML=(['reader','device','queue','search'].includes(route)?ib('back','back','返回'):'')+
-    btn('home','<img src="'+asset('brand.svg')+'" alt="">星环','brand')+'<div class="tools">'+ib('search','search','搜索')+ib('theme','sun','切换主题')+ib('device','pc','桌面交接')+'</div>'
+    btn('home',mark,'brand','style="flex:1 1 0;min-width:0;max-width:192px"')+
+    '<div class="tools">'+ib('search','search','搜索')+ib('theme','sun','切换主题')+ib('device','pc','桌面交接')+'</div>'
+  applyTheme()
   $('nav').innerHTML=[['home','继续','home'],['learn','学习','book'],['collect','收集','tray']].map(([k,t,s])=>
     btn(k,icon(s)+t,'',k===({reader:'learn',queue:'collect'}[page]||page)?'aria-current="page"':'')).join('')
   main.innerHTML=({home,collect:collectPage,learn,queue,search:()=>learn(true),reader:reading,device:devicePage})[page]()
@@ -280,7 +286,7 @@ async function act(action){
   if(a==='back')return show(page==='reader'?back:'home')
   if(a==='theme'){
     await save(s=>s.theme=s.theme==='dark'?'light':'dark')
-    document.documentElement.dataset.theme=state.theme;return
+    applyTheme();return
   }
   if(a==='capture'){
     const op=await collect([...$('#files').files],$('#url').value.trim(),$('#note').value.trim())

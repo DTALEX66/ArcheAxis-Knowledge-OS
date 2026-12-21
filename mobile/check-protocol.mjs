@@ -37,11 +37,19 @@ const profile=join(out,'profile')
 let ctx,p
 const events=[],external=[]
 const info={scope:'Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only. No product visuals, PDF.js rendering or native host.',platform:process.platform,node:process.version,events,external}
-async function launch(offline=false){
+async function launch(offline=false,limited=false){
   ctx=await chromium.launchPersistentContext(profile,{...browserOptions(),headless:true,offline})
   info.browser=ctx.browser().version()
   p=ctx.pages()[0]||await ctx.newPage()
   p.on('request',r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==origin)external.push(r.url())})
+  if(limited){
+    // Impose the quota before opening IndexedDB. An open connection can retain space.
+    const cdp=await ctx.newCDPSession(p)
+    await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:4096})
+    const {usage,quota,overrideActive}=await cdp.send('Storage.getUsageAndQuota',{origin})
+    assert.ok(overrideActive&&usage>quota)
+    info.quota={usage,quota,overrideActive}
+  }
   await p.goto(origin)
 }
 const add=msg=>{events.push(msg);console.log(msg)}
@@ -192,16 +200,24 @@ try{
   assert.deepEqual(now,{status:'reconciled_present',receipt:first.receipt_id,count:0,copy:pin})
   add('真实回件：撤销后重新设交接目标，只读确认历史收件仍存在，不自动重发')
 
-  const cdp=await ctx.newCDPSession(p)
-  await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:4096})
-  const cap=await cdp.send('Storage.getUsageAndQuota',{origin})
-  assert.ok(cap.overrideActive&&cap.usage>cap.quota)
+  await ctx.close();ctx=null
+  await launch(true,true)
+  info.quota.estimate=await p.evaluate(()=>navigator.storage.estimate())
+  const beforeQuota=await p.evaluate(async()=>await (await import('/exchange.js')).open())
+  // Chrome may hide the actual quota in estimate(). Exercise the same collect
+  // and commit sequence as the app, including an actual IndexedDB write.
   await assert.rejects(p.evaluate(async()=>{
-    const m=await import('/exchange.js')
-    await m.collect([],'','这次收集不能在空间不足时冒充成功')
+    const m=await import('/exchange.js'),s=await m.open()
+    const data=new Uint8Array(2*1024*1024)
+    for(let n=0;n<data.length;n+=65536)crypto.getRandomValues(data.subarray(n,n+65536))
+    data.set(m.bytes('%PDF-1.7'))
+    const op=await m.collect([new File([data],'容量检查.pdf')],'','这次收集不能在空间不足时冒充成功')
+    s.ops.unshift(op)
+    await m.commit(s)
   }),/存储空间不足/)
-  const afterQuota=await p.evaluate(async()=>(await (await import('/exchange.js')).open()).mark)
-  assert.deepEqual(afterQuota,savedMark)
+  const afterQuota=await p.evaluate(async()=>await (await import('/exchange.js')).open())
+  assert.deepEqual(afterQuota,beforeQuota)
+  assert.deepEqual(afterQuota.mark,savedMark)
   add('Chromium 人工压低配额：新收件明确失败，原来的固定续点仍可读回')
   assert.deepEqual(external,[])
   add('续点候选不抢桌面；旧修订拒绝，显式选择后准确读回；撤销保留现有手机副本')

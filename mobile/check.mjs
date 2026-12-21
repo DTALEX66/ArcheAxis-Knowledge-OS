@@ -51,7 +51,26 @@ async function shot(name,width=390){
   await p.waitForTimeout(100)
   const [w,client]=await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth])
   assert.equal(w,width);assert.equal(client,width)
-  report.shots.push({name,width})
+  const logo=await p.locator('header .brand .aaos-brand-mark').evaluate(async img=>{
+    const rect=img.getBoundingClientRect(),tools=document.querySelector('.tools').getBoundingClientRect()
+    const head=document.querySelector('header').getBoundingClientRect()
+    const back=document.querySelector('header [data-a="back"]')?.getBoundingClientRect()
+    const bytes=await (await fetch(img.src)).arrayBuffer()
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
+    return {hash,theme:document.documentElement.dataset.theme,width:rect.width,height:rect.height,
+      fits:rect.left>=(back?.right??head.left)&&rect.right<=tools.left&&rect.top>=head.top&&rect.bottom<=head.bottom,
+      filter:getComputedStyle(img).filter}
+  })
+  assert.equal(logo.hash,'07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb')
+  assert.ok(logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1)
+  assert.equal(logo.filter,logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)')
+  const cards=await p.locator('.cards .card').evaluateAll(buttons=>buttons.map(button=>{
+    const rect=tag=>button.querySelector(tag).getBoundingClientRect()
+    return [button.getBoundingClientRect().bottom,rect('img').top,rect('strong').top,rect('small').bottom]
+  }))
+  if(name==='uneven-titles')assert.equal(cards.length,2)
+  if(cards.length===2)assert.ok(cards[0].every((y,i)=>Math.abs(y-cards[1][i])<=0.5))
+  report.shots.push({name,width,logo,cards})
   await p.screenshot({path:join(out,name+'.png'),animations:'disabled'})
 }
 async function load(data){
@@ -150,7 +169,14 @@ try{
   await shot('pdf-v1')
   await act('bookmark')
   await visible('上次读到')
+  await ctx.close()
+  await launch(true)
   await act('resume');await visible('原件 · 第 2 / 2 页')
+  await visible('正在读 V1')
+  const mark=await p.evaluate(async()=> (await (await import('/exchange.js')).open()).mark)
+  assert.equal(mark.anchor,copies[0].pins[idx].place.anchor_id)
+  assert.deepEqual(mark.locator,copies[0].pins[idx].locator)
+  record('Chrome offline cold restart preserved exact V1 PDF anchor and page 2')
   await act('home');await act('learn')
   await act('read:'+op+':1:2')
   await p.locator('#versions').selectOption('1')
@@ -215,6 +241,11 @@ try{
   await visible('手机已保存 · 待发')
   await clearToast()
   await shot('long-name',320)
+  await p.locator('.row').first().click()
+  await visible('第 1 条字幕')
+  await act('home')
+  await shot('uneven-titles',320)
+  assert.match(await p.locator('.card strong').first().innerText(),/沿海站点/)
   await act('search');await p.fill('#query','海面高度')
   await visible('复查海面高度')
   record('offline capture, filename, search, limits, invalid locator and revoked access')
