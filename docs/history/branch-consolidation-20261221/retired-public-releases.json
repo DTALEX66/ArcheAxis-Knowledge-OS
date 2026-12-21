@@ -1,0 +1,428 @@
+{
+  "schema": "release-retirement-inventory/1",
+  "repository": "DTALEX66/ArcheAxis-Knowledge-OS",
+  "snapshot": "2026-12-21T07:36:00Z",
+  "notes": "Release metadata and attachment inventory only; no backup of the installation binary is claimed. Old download URLs are retained here as history and may stop working. Original source tags are separate Git ref objects.",
+  "releases": [
+    {
+      "id": 375325166,
+      "tag_name": "v0.6.10",
+      "name": "ArcheAxis Knowledge v0.6.10",
+      "published_at": "2026-08-23T21:02:53Z",
+      "prerelease": false,
+      "release_notes": "## What's Changed\n* Document v0.6.9 release closure by @DTALEX66 in https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/144\n\n\n**Full Changelog**: https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/compare/v0.6.9...v0.6.10",
+      "original_release_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/tag/v0.6.10",
+      "assets": [
+        {
+          "id": 526640267,
+          "name": "ArcheAxis.Knowledge-v0.6.10-Windows-x64-Green.zip",
+          "size": 224093380,
+          "digest": "sha256:dbb50cf3e1a1b97658f20a89d6e082ce58bd638fdfc1622fa89dee479d2f97e4",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/ArcheAxis.Knowledge-v0.6.10-Windows-x64-Green.zip"
+        },
+        {
+          "id": 526640272,
+          "name": "ArcheAxis.Knowledge-v0.6.10-Windows-x64-Portable.zip",
+          "size": 224237038,
+          "digest": "sha256:579f3e5a0c5dacf049419f73081771c6f9fd870e9889fa2c2ab9e02ba64e35c5",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/ArcheAxis.Knowledge-v0.6.10-Windows-x64-Portable.zip"
+        },
+        {
+          "id": 526640268,
+          "name": "ArcheAxis.Knowledge-v0.6.10-Windows-x64-Setup.exe",
+          "size": 154438161,
+          "digest": "sha256:1a3bda372dbb125c51a334ba04e2aa9dd69d524b337c232e6d40478f6593de78",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/ArcheAxis.Knowledge-v0.6.10-Windows-x64-Setup.exe"
+        },
+        {
+          "id": 526640266,
+          "name": "archeaxis_workspace-0.6.10-py3-none-any.whl",
+          "size": 1073850,
+          "digest": "sha256:53735d73a71b917b78c86261afaed81a64ba288b21ec206f6d5c52457d14ca99",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/archeaxis_workspace-0.6.10-py3-none-any.whl"
+        },
+        {
+          "id": 526640271,
+          "name": "release-identity.json",
+          "size": 1818,
+          "digest": "sha256:d09b2bc88b6554b623fbe1de208db2d99af3390dfa9465ec7d5d79800c5652df",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/release-identity.json"
+        },
+        {
+          "id": 526640276,
+          "name": "release-manifest.json",
+          "size": 1699,
+          "digest": "sha256:13580f65287ff120eced263d1f2960a2b968f2fa396eb0b4e522d258675d29c8",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/release-manifest.json"
+        },
+        {
+          "id": 526640277,
+          "name": "SBOM.cdx.json",
+          "size": 90766,
+          "digest": "sha256:7409adf2cd81170b79fdcf11f3910057a1cdd9fce9634aad2c35a687de9ec256",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/SBOM.cdx.json"
+        },
+        {
+          "id": 526640288,
+          "name": "SHA256SUMS.txt",
+          "size": 815,
+          "digest": "sha256:292f40a9f01957ce5356118062df18b5f5950b618a9aad1d2d80426fe9337127",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/SHA256SUMS.txt"
+        },
+        {
+          "id": 526640279,
+          "name": "THIRD_PARTY_NOTICES.txt",
+          "size": 26766,
+          "digest": "sha256:4e9f45b6f616be60253766eaf98a39066064a7d9fb1dd6086112244e8db36d68",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.10/THIRD_PARTY_NOTICES.txt"
+        }
+      ]
+    },
+    {
+      "id": 375136434,
+      "tag_name": "v0.6.9",
+      "name": "ArcheAxis Knowledge v0.6.9",
+      "published_at": "2026-08-23T06:48:11Z",
+      "prerelease": false,
+      "release_notes": "## What's Changed\n* docs: close v0.6.8 release evidence by @DTALEX66 in https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/141\n* Recovery shell closed loop and fast delivery gates by @DTALEX66 in https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/142\n* Release v0.6.9 by @DTALEX66 in https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/143\n\n\n**Full Changelog**: https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/compare/v0.6.8...v0.6.9",
+      "original_release_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/tag/v0.6.9",
+      "assets": [
+        {
+          "id": 525930527,
+          "name": "ArcheAxis.Knowledge-v0.6.9-Windows-x64-Green.zip",
+          "size": 224083602,
+          "digest": "sha256:b90f1e52e0fff5549d86b80c331a6313aa4221f0d98edec69c105e6b3953769b",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/ArcheAxis.Knowledge-v0.6.9-Windows-x64-Green.zip"
+        },
+        {
+          "id": 525930525,
+          "name": "ArcheAxis.Knowledge-v0.6.9-Windows-x64-Portable.zip",
+          "size": 224227254,
+          "digest": "sha256:244b0e5db1589fcb9b6be0c2bfd77da608f591e7018b5d6d1d26bdc4d6477a45",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/ArcheAxis.Knowledge-v0.6.9-Windows-x64-Portable.zip"
+        },
+        {
+          "id": 525930522,
+          "name": "ArcheAxis.Knowledge-v0.6.9-Windows-x64-Setup.exe",
+          "size": 154430015,
+          "digest": "sha256:01b45e677fc92dc967d338d7c2cfe16106654e56addc57bd0ee47128ad81bd19",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/ArcheAxis.Knowledge-v0.6.9-Windows-x64-Setup.exe"
+        },
+        {
+          "id": 525930523,
+          "name": "archeaxis_workspace-0.6.9-py3-none-any.whl",
+          "size": 1068050,
+          "digest": "sha256:a014e150eeb5d9f2aa3099794a7066c546d16226a889a45dfb5640e52718c3a2",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/archeaxis_workspace-0.6.9-py3-none-any.whl"
+        },
+        {
+          "id": 525930524,
+          "name": "release-identity.json",
+          "size": 1811,
+          "digest": "sha256:6b2119abcaef37aa79504f1cf053d2d67cbf87ff7b9d20d9b9959b3316dfad0e",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/release-identity.json"
+        },
+        {
+          "id": 525930537,
+          "name": "release-manifest.json",
+          "size": 1694,
+          "digest": "sha256:aba8cf3a42091a04c0dbaba4c99b98b6cec6e57865ca784c4f334347c51d5a3a",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/release-manifest.json"
+        },
+        {
+          "id": 525930538,
+          "name": "SBOM.cdx.json",
+          "size": 90760,
+          "digest": "sha256:2bfeb90ee2407888e134ed59d56e93ef5f4fdc2b31c601050db78123904d225b",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/SBOM.cdx.json"
+        },
+        {
+          "id": 525930544,
+          "name": "SHA256SUMS.txt",
+          "size": 811,
+          "digest": "sha256:67d8fe401a78b2937051f286443f3e23c5134325165dc26cf70610238378bcd3",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/SHA256SUMS.txt"
+        },
+        {
+          "id": 525930543,
+          "name": "THIRD_PARTY_NOTICES.txt",
+          "size": 26764,
+          "digest": "sha256:d69cd58494ba3a62b35efe9be217aa4a8e1bd81240734abcf4198344031004f0",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.9/THIRD_PARTY_NOTICES.txt"
+        }
+      ]
+    },
+    {
+      "id": 375077866,
+      "tag_name": "v0.6.8",
+      "name": "ArcheAxis Knowledge v0.6.8",
+      "published_at": "2026-08-23T00:45:26Z",
+      "prerelease": false,
+      "release_notes": "## What's Changed\n* Release v0.6.8: close six-space trusted-knowledge loops by @DTALEX66 in https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/pull/140\n\n\n**Full Changelog**: https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/compare/v0.6.7...v0.6.8",
+      "original_release_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/tag/v0.6.8",
+      "assets": [
+        {
+          "id": 525616690,
+          "name": "ArcheAxis.Knowledge-v0.6.8-Windows-x64-Green.zip",
+          "size": 223972334,
+          "digest": "sha256:9a7b6c70fce906203a7474f56794784e8dc8b6a6a2ff1d8541f4469e89c1411b",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/ArcheAxis.Knowledge-v0.6.8-Windows-x64-Green.zip"
+        },
+        {
+          "id": 525616691,
+          "name": "ArcheAxis.Knowledge-v0.6.8-Windows-x64-Portable.zip",
+          "size": 224115986,
+          "digest": "sha256:173c0b7a5e5bc8062faabb760fe686909eb9a2b029c21cbfb8e08e6b17ace019",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/ArcheAxis.Knowledge-v0.6.8-Windows-x64-Portable.zip"
+        },
+        {
+          "id": 525616692,
+          "name": "ArcheAxis.Knowledge-v0.6.8-Windows-x64-Setup.exe",
+          "size": 154349543,
+          "digest": "sha256:132d40a70f2ee1c82a1e57285aa7de57d987a3427d9d0c81952d76e4bc6fa3fc",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/ArcheAxis.Knowledge-v0.6.8-Windows-x64-Setup.exe"
+        },
+        {
+          "id": 525616688,
+          "name": "archeaxis_workspace-0.6.8-py3-none-any.whl",
+          "size": 1068019,
+          "digest": "sha256:0cd48e51340882543b1c4259ec28a18c99d913195aceccaea6aea058e4724667",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/archeaxis_workspace-0.6.8-py3-none-any.whl"
+        },
+        {
+          "id": 525616689,
+          "name": "release-identity.json",
+          "size": 1811,
+          "digest": "sha256:e721f4ec63e03497c4f7ad412ea41b35992becaf49c0f40303f80d7a1785e28d",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/release-identity.json"
+        },
+        {
+          "id": 525616694,
+          "name": "release-manifest.json",
+          "size": 1694,
+          "digest": "sha256:2fa2df150cbab003f2a270d8e0570e4ab152693bd3529c20f69dc315ee717644",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/release-manifest.json"
+        },
+        {
+          "id": 525616696,
+          "name": "SBOM.cdx.json",
+          "size": 90760,
+          "digest": "sha256:a774cb6ef31f2b9ddc61aefe0e450310e3345880ca093bbb3063b346c7b88296",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/SBOM.cdx.json"
+        },
+        {
+          "id": 525616699,
+          "name": "SHA256SUMS.txt",
+          "size": 811,
+          "digest": "sha256:7fe4e0694720d2edf9a0cae602a25a67c4d08f759c74a9263a5ac86a74cf3ee7",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/SHA256SUMS.txt"
+        },
+        {
+          "id": 525616697,
+          "name": "THIRD_PARTY_NOTICES.txt",
+          "size": 26764,
+          "digest": "sha256:4ed609a56d846bda3f2bd55948cd6b7096319ea68a41b8845317bc8e4141fb47",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.8/THIRD_PARTY_NOTICES.txt"
+        }
+      ]
+    },
+    {
+      "id": 375048357,
+      "tag_name": "v0.6.7",
+      "name": "ArcheAxis Knowledge v0.6.7",
+      "published_at": "2026-08-22T21:50:57Z",
+      "prerelease": false,
+      "release_notes": "**Full Changelog**: https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/compare/v0.6.6...v0.6.7",
+      "original_release_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/tag/v0.6.7",
+      "assets": [
+        {
+          "id": 525484864,
+          "name": "ArcheAxis.Knowledge-v0.6.7-Windows-x64-Green.zip",
+          "size": 223968176,
+          "digest": "sha256:044f48b489aaca115b4318ea806ddfb6e84cbbd91a478144f6b4e1bc71cbcea3",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/ArcheAxis.Knowledge-v0.6.7-Windows-x64-Green.zip"
+        },
+        {
+          "id": 525484866,
+          "name": "ArcheAxis.Knowledge-v0.6.7-Windows-x64-Portable.zip",
+          "size": 224111828,
+          "digest": "sha256:416b735fddcd032dfc4280c9824a37cac682cc392a9bcb016b4a866efaa9fef1",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/ArcheAxis.Knowledge-v0.6.7-Windows-x64-Portable.zip"
+        },
+        {
+          "id": 525484867,
+          "name": "ArcheAxis.Knowledge-v0.6.7-Windows-x64-Setup.exe",
+          "size": 154351652,
+          "digest": "sha256:521d7d7c913682f0ef80b37f5bd333afc1abab8ac56043daee6ec98ac9989fd3",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/ArcheAxis.Knowledge-v0.6.7-Windows-x64-Setup.exe"
+        },
+        {
+          "id": 525484863,
+          "name": "archeaxis_workspace-0.6.7-py3-none-any.whl",
+          "size": 1067060,
+          "digest": "sha256:5b592f7a2aa72f970944e926e22fdf49d2a1dfc988275091cc4b32b11ef1a6c8",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/archeaxis_workspace-0.6.7-py3-none-any.whl"
+        },
+        {
+          "id": 525484868,
+          "name": "release-identity.json",
+          "size": 1811,
+          "digest": "sha256:2d82b2e69baa247c06d4aa78abf4c9e91ba8ad7603d6f6bf2d46e6660af09ca1",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/release-identity.json"
+        },
+        {
+          "id": 525484875,
+          "name": "release-manifest.json",
+          "size": 1694,
+          "digest": "sha256:d5d39c8d44e98ffba6de736f7d5154f51fca42e19f54234eafd63e32c1d031d3",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/release-manifest.json"
+        },
+        {
+          "id": 525484876,
+          "name": "SBOM.cdx.json",
+          "size": 90760,
+          "digest": "sha256:e51644adf13fb78c27acdbd8312f2016e1d69e7e60613343f8020577e0499af8",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/SBOM.cdx.json"
+        },
+        {
+          "id": 525484879,
+          "name": "SHA256SUMS.txt",
+          "size": 811,
+          "digest": "sha256:66945349746b00a094b9f1c02584d1d233283db90a0e031f2b50f1269bb8c6a4",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/SHA256SUMS.txt"
+        },
+        {
+          "id": 525484878,
+          "name": "THIRD_PARTY_NOTICES.txt",
+          "size": 26764,
+          "digest": "sha256:b68e40ae34b96c4537c0a8144049513245e07232b536e698c0fadc166e7f97f9",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.6.7/THIRD_PARTY_NOTICES.txt"
+        }
+      ]
+    },
+    {
+      "id": 367298659,
+      "tag_name": "v0.5.0",
+      "name": "ArcheAxis Knowledge v0.5.0（历史品牌 / legacy brand）",
+      "published_at": "2026-08-08T20:41:54Z",
+      "prerelease": false,
+      "release_notes": "> **历史品牌版本（ArcheAxis OS → ArcheAxis Knowledge）**\n>\n> 本版本以旧品牌名 *ArcheAxis OS* 发布，资产保持原样不做改写。\n> 后续版本统一使用 **ArcheAxis Knowledge** 品牌（见 AXW-SUP-704）。\n\n---\n\n## What's Changed\n* feat(workspace): add read-only v1 BFF projections by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/25\n* feat(workspace): align UI01 navigation shell by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/31\n* fix(ci): wait for desktop window before lifecycle close by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/32\n* feat(registry): add fail-closed provenance contract by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/33\n* fix(desktop): explicitly close native window by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/34\n* feat(desktop): add explicit portable data root by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/35\n* feat(workspace): add task cockpit and cognitive canvas by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/36\n* docs: record project naming alignment matrix by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/37\n* fix(desktop): make WM_CLOSE lifecycle deterministic by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/38\n* fix(product): align public learning workspace identity by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/39\n* fix(desktop): prevent close lifecycle reentry by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/40\n* fix(release): align development version truth by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/41\n* fix(release): schema v2 identity, cross-step verification run, release ledger by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/42\n* feat(ci): deterministic GatePlan classifier, PR concurrency, shadow mode by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/43\n* feat(ci): selective PR gating with GatePlan-driven ci-verdict by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/44\n* fix(ci): classify tests/** as ordinary-python, not unknown by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/46\n* fix(ci): match root-level **/*.md globs (AGENTS.md, README.md) by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/47\n* feat(k0): product truth reset — AGENTS positioning, fail-closed 501 endpoints by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/45\n* docs(k1): P0 upstream selection ADR + feasibility spike by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/48\n* ci: route gates by risk and split desktop verification by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/50\n* fix(k2): support Python 3.11 vault traversal by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/51\n* feat(k3): add Obsidian semantic compatibility analysis by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/52\n* fix(k5): restore governed workspace closed loop by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/53\n* feat(workspace): add lease-fenced background worker by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/54\n* feat(product): close naming and workspace truth contract by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/55\n* feat(compat): harden attachments and revision fencing by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/56\n* feat(workspace): make audit SSE resumable by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/57\n* feat(workspace): execute bounded planner reads by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/58\n* fix(runtime): support Windows long-path backup validation by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/59\n* release: close 0.5.0 version matrix by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/60\n\n\n**Full Changelog**: https://github.com/DTALEX66/Cognitive-Loop-OS/compare/v0.4.4...v0.5.0",
+      "original_release_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/tag/v0.5.0",
+      "assets": [
+        {
+          "id": 506743514,
+          "name": "ArcheAxis.OS-Windows-x64-setup.exe",
+          "size": 121291189,
+          "digest": "sha256:142a56e8fff2bdcb0ef5d78f287e0f500eafe58f0e3f9ba1f0db73c28bb58239",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.5.0/ArcheAxis.OS-Windows-x64-setup.exe"
+        },
+        {
+          "id": 506743513,
+          "name": "cognitive_loop_os-0.5.0-py3-none-any.whl",
+          "size": 439569,
+          "digest": "sha256:5ec1c460096f06376636e18379cbac44b06038c8203e39a8f106258c165018a1",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.5.0/cognitive_loop_os-0.5.0-py3-none-any.whl"
+        },
+        {
+          "id": 506743512,
+          "name": "release-identity.json",
+          "size": 647,
+          "digest": "sha256:aaf4cc157bde171b6670a5d8dcb7f7d7314361d8ff264bb6ef56a2126d8983b1",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.5.0/release-identity.json"
+        },
+        {
+          "id": 506743511,
+          "name": "SHA256SUMS.txt",
+          "size": 299,
+          "digest": "sha256:7df2637e185e8fe8d2d4be193f95527e984117ffb9ac83d60362ac5e66341deb",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.5.0/SHA256SUMS.txt"
+        }
+      ]
+    },
+    {
+      "id": 364408447,
+      "tag_name": "v0.4.4",
+      "name": "ArcheAxis OS v0.4.4",
+      "published_at": "2026-08-03T18:14:05Z",
+      "prerelease": false,
+      "release_notes": "## What's Changed\n* fix(release): close desktop shell on window exit by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/30\n\n\n**Full Changelog**: https://github.com/DTALEX66/Cognitive-Loop-OS/compare/v0.4.3...v0.4.4",
+      "original_release_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/tag/v0.4.4",
+      "assets": [
+        {
+          "id": 500381635,
+          "name": "ArcheAxis.OS-Windows-x64-setup.exe",
+          "size": 121277223,
+          "digest": "sha256:d39677fa91752f99eeb4a372d4af80a7c769a37f4f92e863e178193d968ea93c",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.4/ArcheAxis.OS-Windows-x64-setup.exe"
+        },
+        {
+          "id": 500381637,
+          "name": "cognitive_loop_os-0.4.4-py3-none-any.whl",
+          "size": 418441,
+          "digest": "sha256:595fe6cd424964a0a8859591af8cce97741bd4c9bb91e578513b565f381d9dbc",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.4/cognitive_loop_os-0.4.4-py3-none-any.whl"
+        },
+        {
+          "id": 500381638,
+          "name": "release-identity.json",
+          "size": 484,
+          "digest": "sha256:06ae73210df4a7be5902f07992e23637f7ea82ffebf19f93ab4c4783e3215dfb",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.4/release-identity.json"
+        },
+        {
+          "id": 500381634,
+          "name": "SHA256SUMS.txt",
+          "size": 299,
+          "digest": "sha256:5c71bfb4ede795269fae228b873c005078b8daf4a7a3e4f14f76e29265500174",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.4/SHA256SUMS.txt"
+        }
+      ]
+    },
+    {
+      "id": 362570959,
+      "tag_name": "v0.4.0",
+      "name": "ArcheAxis OS v0.4.0",
+      "published_at": "2026-07-30T16:27:19Z",
+      "prerelease": false,
+      "release_notes": "## What's Changed\n* feat: complete production container delivery by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/2\n* feat(research): close Phase 4 candidate pipeline by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/1\n* refactor(runtime): remove container stack by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/3\n* feat(workspace): add governed cognitive workspace MVP by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/4\n* feat(workspace): harden governed persistence workflows by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/5\n* feat(desktop): ship verified Windows workspace shell by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/6\n* feat(runtime): govern evaluation and durable sleep execution by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/7\n* feat(workspace): complete governed lifecycle delivery loop by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/8\n* fix(boundary): expose root node compile cache leaks by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/9\n* docs: clarify workspace product focus by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/10\n* docs: align product claims with verified scope by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/11\n* test(workspace): prove Chromium delivery readback by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/12\n* feat(absorption): complete evidence baseline and project boundary repair by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/13\n* ci: raise supported Python runtime baseline by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/16\n* feat(config): add verifiable runtime profiles by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/17\n* docs: record Windows and Linux platform verification by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/18\n* docs: align ArcheAxis repository description by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/19\n* feat(workspace): migrate ArcheAxis desktop A1 by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/20\n* ci(release): publish verified Windows artifacts by @DTALEX66 in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/21\n\n## New Contributors\n* @DTALEX66 made their first contribution in https://github.com/DTALEX66/Cognitive-Loop-OS/pull/2\n\n**Full Changelog**: https://github.com/DTALEX66/Cognitive-Loop-OS/commits/v0.4.0",
+      "original_release_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/tag/v0.4.0",
+      "assets": [
+        {
+          "id": 495592664,
+          "name": "ArcheAxis.OS_0.4.0_x64-setup.exe",
+          "size": 121277821,
+          "digest": "sha256:55ed1c48963050cbdb88119a3d291957815e56c20cd049806f4e952883013d1f",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.0/ArcheAxis.OS_0.4.0_x64-setup.exe"
+        },
+        {
+          "id": 495592663,
+          "name": "cognitive_loop_os-0.4.0-py3-none-any.whl",
+          "size": 417228,
+          "digest": "sha256:87ddc7f93c1697188824d258de9c9a43a154368d99c4815b9e1fd2d41cf412e1",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.0/cognitive_loop_os-0.4.0-py3-none-any.whl"
+        },
+        {
+          "id": 495592662,
+          "name": "default.gitignore",
+          "size": 1,
+          "digest": "sha256:684888c0ebb17f374298b65ee2807526c066094c701bcc7ebbe1c1095f494fc1",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.0/default.gitignore"
+        },
+        {
+          "id": 495592665,
+          "name": "release-identity.json",
+          "size": 484,
+          "digest": "sha256:d905b411d31a6d13437e858d343abf44aa1e4367b4dee4dbbf356204aa4809a2",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.0/release-identity.json"
+        },
+        {
+          "id": 495592661,
+          "name": "SHA256SUMS.txt",
+          "size": 297,
+          "digest": "sha256:e3cddb9cbea318394a31c56b4aafb19837afafc61b32d219586721b8a3d8b97b",
+          "original_download_url": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/releases/download/v0.4.0/SHA256SUMS.txt"
+        }
+      ]
+    }
+  ]
+}
