@@ -434,6 +434,8 @@ pub(crate) async fn version(
 #[serde(deny_unknown_fields)]
 pub(crate) struct ListQuery {
     cursor: Option<String>,
+    #[serde(default)]
+    include_research: bool,
 }
 
 #[derive(Deserialize)]
@@ -495,7 +497,7 @@ pub(crate) async fn list(
         Ok(value) => value,
         Err(error) => return failure(error),
     };
-    crate::with_store(state, move |conn| match document::list_page(conn,cursor) {
+    crate::with_store(state, move |conn| match document::list_page_with_research(conn,cursor,query.include_research) {
         Ok((documents,next,count)) => {
             let next_cursor = next.map(|value|base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(serde_json::to_vec(&json!({"v":value.v,"watermark_rowid":value.watermark_rowid,"snapshot_count":value.snapshot_count,"after_created_at":value.after_created_at,"after_document_id":value.after_document_id})).unwrap()));
             Json(json!({"documents":documents,"next_cursor":next_cursor,"snapshot_count":count})).into_response()

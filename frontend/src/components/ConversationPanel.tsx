@@ -1,3 +1,4 @@
+import { XiaoqiVoiceButton } from "./XiaoqiVoiceButton";
 import type {ModelLane} from "../api/generated/model-configuration-contract";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import type {MaterialContextDto,MaterialSelectionDto} from "../api/generated/conversation";
@@ -62,10 +63,10 @@ function ConversationView({material,materialTitle,selection,slot="full",session}
     <p>当前会话：{current.title}</p>{slot!=="sidebar"?historyControls:null}
    {current.events.map(event=><div key={event.sequence}>
     {event.kind==="accepted"?<p>{"question" in event.data?event.data.question:""}</p>:null}
-    {event.kind==="completed"&&"answer" in event.data&&answerText(event.data.answer)!==""?<p className="companion-answer-text">{answerText(event.data.answer)}</p>:null}
+    {event.kind==="completed"&&"answer" in event.data&&answerText(event.data.answer)!==""?<><p className="companion-answer-text">{answerText(event.data.answer)}</p><XiaoqiVoiceButton text={answerText(event.data.answer)} scope={JSON.stringify([current.session_id,event.request_id])} disabled={paused}/></>:null}
     {event.kind==="failed"||event.kind==="cancelled"?<p>{requestState(event.kind)}，可以查看诊断或查询原请求。</p>:null}
    </div>)}
-   {confirmedReceipts.filter(r=>r.state==="completed"&&answerText(r.answer)!==""&&!current.events.some(e=>e.request_id===r.request_id&&e.kind==="completed"&&"answer" in e.data&&answerText(e.data.answer)!=="")).map(r=><p key={r.request_id} className="companion-answer-text">{answerText(r.answer)}</p>)}
+   {confirmedReceipts.filter(r=>r.state==="completed"&&answerText(r.answer)!==""&&!current.events.some(e=>e.request_id===r.request_id&&e.kind==="completed"&&"answer" in e.data&&answerText(e.data.answer)!=="")).map(r=><div key={r.request_id}><p className="companion-answer-text">{answerText(r.answer)}</p><XiaoqiVoiceButton text={answerText(r.answer)} scope={JSON.stringify([current.session_id,r.request_id])} disabled={paused}/></div>)}
    {(current.events.at(-1)?.sequence??0)<current.last_sequence?<button disabled={busy||paused} onClick={()=>void session.more()}>读取后续会话事件</button>:null}
    {current.requests.map((r,index)=><button key={r.request_id} disabled={busy||paused} onClick={()=>void session.readRequest(r.request_id)}>查询第 {index+1} 次提问 · {requestState(confirmedReceipts.find(receipt=>receipt.request_id===r.request_id)?.state??r.state)}</button>)}
    <label>会话模型通道<select disabled={busy||paused||uncertain} value={lane} onChange={e=>{session.setLane(e.target.value as ModelLane);}}><option value="fast">快速</option><option value="deep">深度</option></select></label>

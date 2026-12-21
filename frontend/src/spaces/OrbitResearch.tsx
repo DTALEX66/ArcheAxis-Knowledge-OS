@@ -22,7 +22,33 @@ function boundQuote(m:ResearchMaterial) {
   return ref.kind==="source" && c?.source_sha256===ref.sha256 && c.read_snapshot_sha256===ref.sha256 ? c.quote : "";
 }
 
-function publicInfo(m:ResearchMaterial) {
+// Selection-only records and partial citations may not contain the snapshot
+// header. Use the saved hit only if the generated pair agrees in both directions.
+function pairedWork(m:ResearchMaterial,byId:Map<string,ResearchMaterial>){
+  const ref=m.reference;
+  if(ref.kind!=="source"||!m.note.startsWith("公开资料派生快照（未核验，未知识采用）\n"))return;
+  const cmp=m.id.startsWith("cmp_material_");
+  const peer=byId.get(m.id.replace(/^(cmp_material|public_snapshot)_/,cmp?"cmp_raw_":"public_raw_"));
+  const raw=peer?.reference;
+  if(!peer||raw?.kind!=="source"||raw.source_id===ref.source_id)return;
+  const [label,request,reverse,...extra]=peer.note.split("\n");
+  if(extra.length||label!=="原始 API 响应字节已保全（未核验；不是文章全文）"||
+    reverse!=="对应派生快照："+ref.source_id+" / "+ref.sha256)return;
+  const forward=(cmp?"对应原始API：":"对应原始 API：")+raw.source_id+" / "+raw.sha256;
+  if(!m.note.endsWith("\n"+request+"\n"+forward+(cmp?"\n定位仅指派生快照。":"")))return;
+  const fields=/^请求 [a-zA-Z0-9_-]{1,128} \/ (encyclopedia|community|research) \/ (\S+)$/.exec(request);
+  if(!fields)return;
+  const [,family,hit]=fields;
+  if(family==="encyclopedia"){
+    const wiki=/^(wikipedia:en:[1-9]\d*):[1-9]\d*$/.exec(hit);
+    if(wiki)return wiki[1];
+    if(/^https:\/\/dbpedia\.org\/resource\/[^\s/?#]+$/.test(hit))return hit;
+  }
+  if(family==="community"&&/^stackexchange:(academia|stats):question:[1-9]\d*$/.test(hit))return hit;
+  if(family==="research"&&/^https:\/\/(openalex\.org\/W[1-9]\d*|doi\.org\/10\.\d{4,9}\/[^\s?#]+)$/.test(hit))return hit;
+}
+
+function publicInfo(m:ResearchMaterial,byId?:Map<string,ResearchMaterial>) {
   if(!/^(cmp_material|public_snapshot)_[0-9a-f]{64}$/.test(m.id)||m.reference.kind!=="source")return;
   const quote=boundQuote(m);
   if (m.citation && !quote) return;
@@ -33,13 +59,20 @@ function publicInfo(m:ResearchMaterial) {
   const url=field("地址");
   const wiki=field("来源")==="encyclopedia / wikipedia" &&
     /^pageid=(\d+);revid=(\d+);/.exec(field("定位说明")??"");
+  const question=field("来源")==="community / stackexchange" &&
+    /^https:\/\/(stats|academia)\.stackexchange\.com\/questions\/([1-9]\d*)(?:\/[^/?#\s]*)?$/.exec(url??"");
+  // Slugs and revisions change. Page IDs and question numbers are site-local.
+  let group=url;
+  if(wiki&&/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=\d+$/.test(url??""))group="wikipedia:en:"+wiki[1];
+  else if(question)group="stackexchange:"+question[1]+":question:"+question[2];
+  else if(!header&&byId)group=pairedWork(m,byId);
   const text=cut<0?quote:quote.slice(cut+separator.length);
   const lead=wiki && field("表示")==="wikitext" && field("内容范围")==="excerpt"
     ? wikipediaLead(text,field("定位说明"),url) : undefined;
   return {
     snapshotTitle:field("标题"),
     title:field("标题")||m.note.split("\n")[1],
-    group:wiki?"wikipedia:"+wiki[1]:url,
+    group,
     version:wiki?"维基修订 "+wiki[2]:undefined,
     text, lead,
   };
@@ -63,10 +96,11 @@ export function sourceCaption(material:ResearchMaterial|undefined, source:Pick<S
 
 function distinct(value:ResearchDocument) {
   const rows:Material[]=[];
+  const byId=new Map(value.materials.map(m=>[m.id,m]));
   for(const m of value.materials) {
     const ref=m.reference;
     if(ref.kind!=="source" || pairedResponse(m,value))continue;
-    const info=publicInfo(m);
+    const info=publicInfo(m,byId);
     if(!rows.some(r=>r.reference.source_id===ref.source_id || r.reference.sha256===ref.sha256 ||
       (info?.group && r.publicInfo?.group===info.group)))rows.push({...m,reference:ref,publicInfo:info});
   }

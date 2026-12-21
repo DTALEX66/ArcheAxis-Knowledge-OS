@@ -3,6 +3,7 @@ import type { DocumentDto, DocumentSummaryDto } from "../api/generated/core-cont
 import { parseOpenMaicQuestion } from "../adapters/openmaicCourse";
 import { MissingOpenMaicTextStyle, parseOpenMaicTextCanvas } from "../adapters/openmaicCourseV2";
 import { slideText, type ImportedQuestion, type ImportedTextElement, type ImportedTextSlide } from "./importedCourse";
+import { lectureText } from "./offlineLectureText";
 import { documentRequestIdentity } from "./documentRequestIdentity";
 import { practiceDraft, practicePreparationEditor } from "./externalPractice";
 import { PBL_PREPARATION_ATTR } from "./pblPracticeHandoff";
@@ -37,7 +38,7 @@ export type SceneStep = { id: string; kind: "speech" | "spotlight" | "laser" | "
 export type SavedStaticSlide = { canvas: ImportedTextSlide; elements: (ImportedTextElement | SavedSlideMedia)[] };
 export type SavedScene = { document: DocumentDto; title: string; order: number; source: Snapshot; sourceStatus: "current" | "historical" | "unavailable";
   slide?: ImportedTextSlide; questions: ImportedQuestion[]; steps: SceneStep[]; limitations: string[]; fallback?: string;
-  quizReadFailure?: true; quizWarning?: string; narrationWarning?: string; outlineSlide?: true;
+  quizReadFailure?: true; quizWarning?: string; narrationWarning?: string; outlineSlide?: true; lectureText?: string;
   staticSlide?: SavedStaticSlide; slider?: SavedSlider; reviewedSliderHtml?: string; diagram?: SavedDiagram; diagramSteps?: DiagramStep[]; project?: SavedProject };
 const snapshot = (d: Snapshot): Snapshot => ({ document_id: d.document_id, version: d.version, content_sha256: d.content_sha256 });
 const bounded = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -317,7 +318,12 @@ export function sceneView(document: DocumentDto, report: unknown): SavedScene {
     if (scene.type === "slide" && render.renderer === "openmaic-canvas-text" && content.type === "slide") {
       if (content.schemaVersion !== undefined && content.schemaVersion !== 1) throw new Error("未知画布版本");
       result.slide = parseOpenMaicTextCanvas(content.canvas);
-      result.limitations.push(result.outlineSlide ? "窄窗可按分栏重排文字。仅显示文字和静态聚焦框。" :
+      if (saved.source_derivation === "client_declared_unverified" && !info && worker.model_call === "NOT_INVOKED"
+        && Array.isArray(scene.actions) && scene.actions.every(a => a?.type === "speech") && sameValue(frame.actions,scene.actions)) {
+        result.lectureText = lectureText(frame,result.slide,saved.create_request_id);
+      }
+      result.limitations.push(result.lectureText !== undefined ? "手写正文按可用宽度换行，内容与材料的关系待核对。" :
+        result.outlineSlide ? "文字按分栏重排，仅显示文字和静态聚焦框。" :
         "文字按原画布位置呈现；富文本格式、媒体、动画与音频未播放。聚焦只显示静态边框。");
     } else if (scene.type === "slide" && render.renderer === "openmaic-canvas-static" && content.type === "slide") {
       if (content.schemaVersion !== undefined && content.schemaVersion !== 1) mismatch();
@@ -569,6 +575,23 @@ export async function saveProjectPreparation(scene: SavedScene, milestoneId: str
   return read;
 }
 
+export type SceneResume = { kind:"scene"; scene:Snapshot; pin:Snapshot; step:number; title:string };
+
+export async function readSceneResume(doc:DocumentDto, workspaceId:string):Promise<SceneResume> {
+  const position = object(object(object(doc.editor_json).attrs).archeaxis_scene_position);
+  const { scene, step } = position;
+  if (!validSnapshot(scene) || typeof step !== "number" || !Number.isSafeInteger(step) || step < 0
+    || !sameValue(doc.editor_json, scenePositionEditor(scene, workspaceId, step))
+    || (await ScenePosition.identity(scene, workspaceId)).documentId !== doc.document_id) mismatch();
+  return {kind:"scene", scene, step, pin:snapshot(doc), title:doc.title};
+}
+
+function scenePositionEditor(scene: Snapshot, workspace_id: string, step: number) {
+  return { type:"doc", content:[], attrs:{ archeaxis_scene_position:{
+    schema:"archeaxis.scene-position/v1", workspace_id, scene:snapshot(scene), step, learning_evidence:"NONE",
+  } } };
+}
+
 /** Ordinary Core Document holding a reading position, with CAS and exact readback.
  * No grades, mastery, provider authorization or automatic generation live here. */
 export class ScenePosition {
@@ -588,8 +611,7 @@ export class ScenePosition {
   private editor(step: number) {
     const lastStep = Math.max(this.scene.steps.length - 1, diagramPlaybackLength(this.scene.diagramSteps));
     if (!Number.isSafeInteger(step) || step < 0 || step > lastStep) mismatch();
-    return { type: "doc", content: [], attrs: { archeaxis_scene_position: { schema: "archeaxis.scene-position/v1",
-      workspace_id: this.workspaceId, scene: snapshot(this.scene.document), step, learning_evidence: "NONE" } } };
+    return scenePositionEditor(this.scene.document, this.workspaceId, step);
   }
   private sliderEditor(value: SliderProgress) {
     const slider = this.scene.slider;
@@ -612,12 +634,15 @@ export class ScenePosition {
       throw new Error("位置保存仍未确认；保留当前步骤，不覆盖其他版本。");
     this.document = d; this.pending = null; return value;
   }
-  async read(): Promise<number> {
-    return this.readRecord(0, editor => {
+  async read(resume?: SceneResume): Promise<number> {
+    const result = await this.readRecord(0, editor => {
       const step = object(object(object(editor).attrs).archeaxis_scene_position).step;
       if (typeof step !== "number" || !sameValue(editor, this.editor(step))) mismatch();
       return step;
     });
+    if (resume && (!this.document || !sameValue(snapshot(this.document), resume.pin)
+      || result !== resume.step || this.document.title !== resume.title)) mismatch();
+    return result;
   }
   async readSlider(): Promise<SliderProgress> {
     if (!this.scene.slider) mismatch();

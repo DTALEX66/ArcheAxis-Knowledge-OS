@@ -1,5 +1,5 @@
 import {assertMaterialQuestionDto} from "../api/generated/material-question";
-import type {MaterialAnswerDto,MaterialQuestionPendingDto,MaterialQuestionPlanDto,MaterialQuestionRequestDto} from "../api/generated/material-question";
+import type {MaterialAnswerDto,MaterialContextProofDto,MaterialContextRequestDto,MaterialContextResultDto,MaterialQuestionPendingDto,MaterialQuestionPlanDto,MaterialQuestionRequestDto} from "../api/generated/material-question";
 import {readMachineFailureDiagnostics} from "../api/machineFailure";
 import {sameValue,sha256} from "./exchangeProof";
 
@@ -14,13 +14,10 @@ function comparable(body:MaterialQuestionRequestDto) {
 
 export type DocumentSource = {source_id:string|null;source_revision:string|null};
 
-export async function boundMaterialPlan(plan:MaterialQuestionPlanDto,body:MaterialQuestionRequestDto,text:string,documentSource?:DocumentSource) {
-  const {material,selection,model_configuration:config}=body;
-  const {context,request}=plan;
-  const expected={...body,preview:false,confirmed_plan_sha256:null};
-  if(!sameValue(comparable(request),comparable(expected))||
-    !sameValue(context.material,material)||!sameValue(context.selection,selection))
-    throw Error("material plan identity");
+// Local readback and the eventual question plan must describe exactly the same range.
+async function boundContext(context:MaterialContextProofDto,{material,selection}:MaterialContextRequestDto,text:string,documentSource?:DocumentSource) {
+  if(!sameValue(context.material,material)||!sameValue(context.selection,selection))
+    throw Error("material context identity");
   const origin=material.kind==="transform"
     ?{source_id:material.source_id,source_revision:material.raw_sha256,job_id:material.job_id,transform_id:material.transform_id}
     :documentSource;
@@ -28,11 +25,27 @@ export async function boundMaterialPlan(plan:MaterialQuestionPlanDto,body:Materi
   const start=selection?.start_utf16??0,end=selection?.end_utf16??text.length;
   const split=(n:number)=>/[\uD800-\uDBFF]/.test(text.charAt(n-1))&&/[\uDC00-\uDFFF]/.test(text.charAt(n));
   if(start>=end||end>text.length||split(start)||split(end))throw Error("material selection");
-  const quote=new TextEncoder().encode(text.slice(start,end));
+  const expected=text.slice(start,end);
+  const quote=new TextEncoder().encode(expected);
   if(context.bytes!==quote.length||context.context_sha256!==await sha256(quote)||
     (selection&&selection.quote_sha256!==context.context_sha256))throw Error("material quote");
   if(material.kind==="transform" && material.transform_sha256!==(selection?await materialDigest(text):context.context_sha256))
     throw Error("material transform text");
+  return expected;
+}
+
+export async function checkedMaterialText(value:unknown,body:MaterialContextRequestDto,text:string,documentSource?:DocumentSource) {
+  const result=assertMaterialQuestionDto<MaterialContextResultDto>("MaterialContextResultDto",value);
+  const expected=await boundContext(result.proof,body,text,documentSource);
+  if(!expected.trim()||result.text!==expected)throw Error("material readback text");
+  return result.text;
+}
+
+export async function boundMaterialPlan(plan:MaterialQuestionPlanDto,body:MaterialQuestionRequestDto,text:string,documentSource?:DocumentSource) {
+  const config=body.model_configuration;
+  const expected={...body,preview:false,confirmed_plan_sha256:null};
+  if(!sameValue(comparable(plan.request),comparable(expected)))throw Error("material plan identity");
+  await boundContext(plan.context,body,text,documentSource);
   const cloud=config?.profile.protocol==="openai-buffered";
   if((body.execution_mode==="async"&&!plan.workspace_id)||
     (config&&(config.purpose!=="material"||body.model!==config.profile.model||

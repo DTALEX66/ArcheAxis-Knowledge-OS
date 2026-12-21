@@ -51,6 +51,57 @@ async fn locate(app: &Router, mut pin: Value, code: u16) -> Value {
 }
 
 #[tokio::test]
+async fn review_unit_boundaries_allow_numbers_and_chinese_prose() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("units.sqlite");
+    let db = path.to_str().unwrap();
+    let mut conn = archeaxis_store_sqlite::init_workspace(db).unwrap();
+    let cases = [
+        ("毛重", "克", "毛重 41 千克", 422),
+        ("毛重", "克", "毛重 41 毫克", 422),
+        ("毛重", "克", "毛重 41 克每升", 422),
+        ("毛重", "克", "毛重 41 克 每升", 422),
+        ("面积", "m", "面积 10 m2", 422),
+        ("面积", "米", "面积 10 平方米", 422),
+        ("毛重", "克", "毛重 41 克", 200),
+        ("毛重", "克", "毛重 1000克", 200),
+        ("毛重", "克", "毛重单位为克", 200),
+        ("长度", "m", "长度 10 m measured", 200),
+        ("长度", "米", "长度约10米左右", 200),
+        ("面积", "m2", "面积 10 m2 复测", 200),
+        ("毛重", "千克", "毛重 41 千克复测", 200),
+    ];
+    let mut pins = Vec::new();
+    for (_, _, quote, _) in cases {
+        let source = import(&mut conn, "survey.example", quote);
+        let doc = document::create_optional(
+            &mut conn,
+            source["source_id"].as_str(),
+            source["source_revision"].as_str(),
+            "Survey",
+            json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":quote}]}]}),
+        ).unwrap();
+        pins.push((source, doc));
+    }
+    drop(conn);
+    let app = archeaxis_api::app(db).unwrap();
+    let owner = call(&app, "GET", "reading-place", Value::Null, 200).await;
+    for ((source, doc), (subject, unit, _, expected)) in pins.into_iter().zip(cases) {
+        let target = locate(&app, source, 201).await;
+        let input = json!({"workspace_id":owner["workspace_id"],"restore_epoch":owner["restore_epoch"],
+            "expected_revision":0,"document_id":doc["document_id"],"version":1,
+            "content_sha256":doc["content_sha256"],"issue_id":"survey","subject":subject,
+            "unit":unit,"target":target,"evidence":[],"action":"pending"});
+        let reply = call(&app, "POST", "material-reviews/record", input, expected).await;
+        if expected == 422 {
+            assert_eq!(reply["error"], "unrelated_evidence");
+        } else {
+            assert_eq!(reply["status"], "pending");
+        }
+    }
+}
+
+#[tokio::test]
 async fn fixed_review_requires_located_independent_sources_and_explicit_transitions() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("fixed.sqlite");
@@ -69,6 +120,14 @@ async fn fixed_review_requires_located_independent_sources_and_explicit_transiti
         "Pump pressure about 10 kPa.",
     );
     let rate = import(&mut conn, "rate.example", "Pump pressure change 10 kPa/s.");
+    let spaced_rate = import(
+        &mut conn,
+        "spaced.example",
+        "Pump pressure change 10 kPa / s.",
+    );
+    let inverse = import(&mut conn, "inverse.example", "Pump pressure inverse kPa⁻¹.");
+    let ratio = import(&mut conn, "ratio.example", "Pump pressure ratio Pa ／ kPa.");
+    let power = import(&mut conn, "power.example", "Pump pressure variance kPa^2.");
     let blank = import(&mut conn, "blank.example", "\u{200b}\u{2060}");
     let doc=document::create_optional(&mut conn,source["source_id"].as_str(),source["source_revision"].as_str(),
         "Pump",json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":source["quote"]}]}]})).unwrap();
@@ -80,6 +139,10 @@ async fn fixed_review_requires_located_independent_sources_and_explicit_transiti
     let b = locate(&app, b, 201).await;
     let mirror = locate(&app, mirror, 201).await;
     let rate = locate(&app, rate, 201).await;
+    let spaced_rate = locate(&app, spaced_rate, 201).await;
+    let inverse = locate(&app, inverse, 201).await;
+    let ratio = locate(&app, ratio, 201).await;
+    let power = locate(&app, power, 201).await;
     let before = call(&app, "GET", "reading-place", Value::Null, 200).await;
     assert_eq!(before["status"], "no_place");
     let save = json!({"workspace_id":before["workspace_id"],"restore_epoch":before["restore_epoch"],
@@ -110,6 +173,17 @@ async fn fixed_review_requires_located_independent_sources_and_explicit_transiti
             422,
         )
         .await;
+    }
+    for invalid in [&spaced_rate, &inverse, &ratio, &power] {
+        let error = call(
+            &app,
+            "POST",
+            write,
+            input(1, "checked", json!([a, invalid])),
+            422,
+        )
+        .await;
+        assert_eq!(error["error"], "unrelated_evidence");
     }
     let pair = json!([a, b]);
     call(

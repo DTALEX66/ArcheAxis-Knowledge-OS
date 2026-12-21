@@ -275,7 +275,7 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       && refusal.request_id === (payload.body as {create_request_id?: string}).create_request_id) {
       const invocation = refusal.current_invocation as Record<string, unknown> | undefined;
       if (invocation?.worker_invoked === false && invocation.model_invoked === false) {
-        const error = new ApiError(409, "DeepTutor 出题已停用。本次未启动，可在资源管理启用后再生成。");
+        const error = new ApiError(409, "练习出题已停用。本次未启动，可在资源管理启用后再生成。");
         error.deeptutorReason = "question_turn_capability_disabled";
         throw error;
       }

@@ -1,4 +1,8 @@
 {
+  "ui_design_scope": {
+    "role": "reference_only",
+    "current": "docs/current/AAOS-UI-AUTHORITY.json"
+  },
   "schema": "aaos.ui.asset-manifest/v1",
   "date": "2026-10-07",
   "scope": "Current frontend and native assets, with historical brand variants retained as evidence",

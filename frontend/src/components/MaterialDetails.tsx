@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, MachineTaskRowDto, MachineTasksPageDto, ObjectReferenceDto, SourceJobsDto } from "../api/generated/core-contract";
@@ -109,7 +110,7 @@ export function MaterialDetails({pin,onOpen}:{pin:MaterialPin;onOpen?:(reference
       {jobs&&(jobs.jobs_capped||jobs.jobs.length>5)&&<small>只显示最近五项。</small>}</>}
     <h3>同源文档、研究与学习</h3>
     {cursor===undefined&&!loading&&<p>尚未查询关联记录。</p>}
-    {linked.map(({doc,label})=><p key={doc.document_id}>{label} · {doc.title} · 第 {doc.version} 版
+    {linked.map(({doc,label})=><p key={doc.document_id}>{label} · {documentDisplayTitle(doc.title)} · 第 {doc.version} 版
       {onOpen&&<button onClick={()=>onOpen({kind:"document",document_id:doc.document_id,version:doc.version})}>查看固定版本</button>}</p>)}
     {cursor!==undefined&&!linked.length&&!loading&&<p>已核对的文档中未找到关联。</p>}
     {errors>0&&<p>{errors} 份文档未能核对。</p>}

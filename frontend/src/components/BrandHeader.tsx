@@ -23,7 +23,7 @@ export function BrandHeader({
       <div className="brand-header-left">
         <img
           src={AAOS_THEME_REGISTRY[theme].brandMark}
-          alt="ArcheAxis"
+          alt="星环知识系统"
           className="brand-logo aaos-brand-mark"
         />
         <div className="brand-header-text">

@@ -39,22 +39,39 @@ export function sameReadingValue(a:unknown,b:unknown):boolean {
   if(Array.isArray(a)&&Array.isArray(b))return a.length===b.length&&a.every((v,i)=>sameReadingValue(v,b[i]));
   return object(a)&&object(b)&&exact(a,Object.keys(b))&&Object.keys(b).every(key=>sameReadingValue(a[key],b[key]));
 }
+// An anchor points to a PDF line even when the reader only displays its page.
+export function pdfLinePage(path: unknown): number | undefined {
+  if (!Array.isArray(path) || path.length !== 2) return undefined;
+  const [page, line] = path;
+  if (typeof page !== "string" || !/^page-[1-9]\d*$/.test(page)
+      || typeof line !== "string" || !/^line-[1-9]\d*$/.test(line)) return undefined;
+  const number = Number(page.slice(5));
+  return Number.isSafeInteger(number) && Number.isSafeInteger(Number(line.slice(5))) ? number : undefined;
+}
+
+// Core reads the last /r…c… suffix, preserving the full sheet name, and uses u32 coordinates.
+export function isOdsCellPath(path: unknown): path is string {
+  if (typeof path !== "string") return false;
+  const parts = /^(.+)\/r([1-9]\d*)c([1-9]\d*)$/.exec(path);
+  return !!parts && !!parts[1].trim() && Number(parts[2]) <= 0xffffffff && Number(parts[3]) <= 0xffffffff;
+}
+
 export function readReadingLocator(value:unknown):Record<string,unknown> {
   if(!object(value))throw Error("reading locator");
   const common=(keys:string[])=>exact(value,["type",...keys]);
   const range=(start:unknown,end:unknown)=>rev(start)&&rev(end)&&start<end;
   const signature=()=>id(value.job_id)&&rev(value.attempt,1)&&digest(value.checksum);
-  const coords=(s:unknown,prefix:string)=>typeof s==="string"&&new RegExp("^"+prefix+"-[1-9][0-9]*$").test(s)&&rev(Number(s.slice(prefix.length+1)),1);
   switch(value.type){
     case "paragraph":if(common(["paragraph","block_id"])&&rev(value.paragraph,1)&&id(value.block_id))return value;break;
     case "text":if(common(["start","end","checksum"])&&range(value.start,value.end)&&digest(value.checksum))return value;break;
     case "time":if(common(["job_id","attempt","cue_index","start_ms","end_ms","result_sha256","checksum"])&&signature()&&rev(value.cue_index)&&range(value.start_ms,value.end_ms)&&digest(value.result_sha256))return value;break;
-    case "format_location":{
-      const path=typeof value.path==="string"?/^(.*)\/r([1-9][0-9]*)c([1-9][0-9]*)$/.exec(value.path):null;
-      if(common(["job_id","attempt","kind","path","checksum"])&&signature()&&value.kind==="odf_table_cell"&&path&&path[1].trim()&&Number(path[2])<=0xffffffff&&Number(path[3])<=0xffffffff)return value;
+    case "format_location":
+      if(common(["job_id","attempt","kind","path","checksum"])&&signature()&&value.kind==="odf_table_cell"&&isOdsCellPath(value.path))return value;
       break;
-    }
-    case "pdf_line":if(common(["job_id","attempt","kind","path","char_start","char_end","result_sha256","checksum"])&&signature()&&value.kind==="line"&&Array.isArray(value.path)&&value.path.length===2&&coords(value.path[0],"page")&&coords(value.path[1],"line")&&range(value.char_start,value.char_end)&&digest(value.result_sha256))return value;break;
+    case "pdf_line":
+      if(common(["job_id","attempt","kind","path","char_start","char_end","result_sha256","checksum"])&&signature()&&value.kind==="line"
+          &&pdfLinePage(value.path)!==undefined&&range(value.char_start,value.char_end)&&digest(value.result_sha256))return value;
+      break;
   }
   throw Error("reading locator");
 }

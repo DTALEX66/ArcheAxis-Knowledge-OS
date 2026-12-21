@@ -8,6 +8,8 @@
 
 | 要找的内容 | 从这里进入 |
 | --- | --- |
+| 窗口验收 | [SUP-043](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221) 只选默认非最大化窗口和全屏。脚本与接手清单读取[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `native_window_policy.acceptance_viewports`。 |
+| 界面原稿、源码、归档与变更 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)（SUP-042）。本机打开 `.project-local/archives/frontend-ui/current/index.html`。后续 UI 调整先核对该登记。 |
 | 项目定位、现行决定和优先关系 | [项目总纲第 0 节](AUTHORITY.md#0-当前定位定义与最近决定)、[产品身份 V2.3](docs/truth/PRODUCT_IDENTITY_V2.md) |
 | 现行能力蓝图与验收范围 | [能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)、[增强与扩展池](docs/current/AAOS-CAPABILITY-BLUEPRINT.md#增强与扩展池)、[上游与现有入口](docs/current/AAOS-CAPABILITY-BLUEPRINT.md#上游与现有入口)、[吸收登记](docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml)。本期仅修复和验收现有流程。 |
 | 闭环范围和完成标准 | [唯一闭环 V3](docs/truth/CLOSED_LOOP_DEFINITION.md) |

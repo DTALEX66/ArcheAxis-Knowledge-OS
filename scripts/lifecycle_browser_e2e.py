@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from playwright.sync_api import Page, sync_playwright
 from runtime_http_smoke import running_core
+from window_acceptance import DEFAULT_VIEWPORT
 
 FORBIDDEN_INTERNAL_IDS = {"package_id", "job_id", "command_id", "unit_id", "artifact_id"}
 
@@ -203,7 +204,8 @@ def main() -> int:
     with running_core() as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         try:
-            page = browser.new_page(viewport={"width": 1440, "height": 1000})
+            width, height = DEFAULT_VIEWPORT
+            page = browser.new_page(viewport={"width": width, "height": height})
             _verify_lifecycle_page(page, base_url)
         finally:
             browser.close()

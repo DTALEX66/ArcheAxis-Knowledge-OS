@@ -20,6 +20,14 @@ const dispositionLabel: Record<string,string> = { CURRENT_PAGE_SELECTED:"当时�
 const absorptionLabel: Record<string,string> = { ALGORITHM_DONOR:"参考处理方法", CONTRACT_ADAPTER:"通过适配器接入", DIRECT_DEPENDENCY:"作为基础组件", PYTHON_WORKER:"通过文件处理服务接入", REFERENCE_ONLY:"仅供参考", SELF_BUILD_GAP:"功能仍待实现", SIDECAR:"通过独立服务接入", UX_DONOR:"参考交互设计" };
 const capabilityName = (capability: string) => capability === "text.extract" ? jobKindLabel(capability) : capabilityOperationName(capability);
 
+function resourceTitle(entry: ResourceEntry) {
+  switch (entry.stable_key) {
+    case "deeptutor": return "练习与教学反馈";
+    case "openmaic": return "互动课件与讲解";
+    default: return entry.display_names[0] || entry.stable_key;
+  }
+}
+
 function Evidence({ title, evidence }: { title: string; evidence: ResourceEvidence }) {
   return <section aria-label={title} className="resources-evidence">
     <h5>{title} · {evidenceStateLabel[evidence.state] ?? "尚未核实"}</h5>
@@ -118,7 +126,7 @@ export function CanonicalResourcesSpace({ onOpenDocument, onOpenCapability, onDi
   }
   const term = query.trim().toLocaleLowerCase();
   const visible = RESOURCE_CATALOG.entries.filter(entry => (category === "all" || entry.surface_class === category)
-    && (!term || JSON.stringify({ names: entry.display_names, key: entry.stable_key, mode: entry.absorption_mode, reason: entry.classification_reason, qualification: entry.qualification.reason, conflicts: entry.original_surface.conflicts }).toLocaleLowerCase().includes(term)));
+    && (!term || JSON.stringify({ names: [resourceTitle(entry), ...entry.display_names], key: entry.stable_key, mode: entry.absorption_mode, reason: entry.classification_reason, qualification: entry.qualification.reason, conflicts: entry.original_surface.conflicts }).toLocaleLowerCase().includes(term)));
   const observed = selected?.declared_runtime_route && read.state === "read" ? read.rows.find(row => row.capability === selected.declared_runtime_route) : undefined;
   const originalConflicts = selected?.original_surface.conflicts;
   const conflicts = Array.isArray(originalConflicts) ? originalConflicts : [];
@@ -131,10 +139,10 @@ export function CanonicalResourcesSpace({ onOpenDocument, onOpenCapability, onDi
     <p>筛选结果 {visible.length} 项。浏览不会安装、升级、授权或启动组件。</p>
     <div className="stitch-resource-browser resources-directory">
       <ul className="resources-list">{visible.map(entry => <li key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => setSelected(entry)}>
-        <strong>{entry.display_names[0] || entry.stable_key}</strong><span>{SURFACE_CLASS_LABEL[entry.surface_class]} · {absorptionLabel[entry.absorption_mode] ?? "待确认"}</span>
+        <strong>{resourceTitle(entry)}</strong><span>{SURFACE_CLASS_LABEL[entry.surface_class]} · {absorptionLabel[entry.absorption_mode] ?? "待确认"}</span>
       </button></li>)}</ul>
       <aside aria-label="资源来源详情" className="stitch-resource-details">{selected ? <>
-        <h3>{selected.display_names[0]}</h3>
+        <h3>{resourceTitle(selected)}</h3>
         <p>来源类别：{SURFACE_CLASS_LABEL[selected.surface_class]}；接入方式：{absorptionLabel[selected.absorption_mode] ?? "待确认"}</p>
         <RawReceiptButton visibleLabel="查看诊断" label="资源分类与选择依据详细信息" category="data" payload={{stable_key:selected.stable_key,absorption_mode:selected.absorption_mode,classification_reason:selected.classification_reason,qualification:selected.qualification}}/>
         <p>登记时选择：{dispositionLabel[selected.qualification.disposition] ?? "当时尚未核实"}</p>

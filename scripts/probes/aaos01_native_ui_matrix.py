@@ -1,4 +1,4 @@
-"""Owned candidate WebView2, actual embedded bytes, 13x3 simulated viewport sweep."""
+"""Owned candidate WebView2, actual embedded bytes, selected desktop viewports and themes (simulated geometry)."""
 import argparse
 import uuid
 import hashlib
@@ -165,7 +165,10 @@ def main():
                     assert (png_width,png_height)==(round(width*scale),round(height*scale)), case['screenshot_dimensions']
                     case['screenshot'] = str(shot)
                     report['cases'].append(case)
-            assert len(report['cases']) == 39 and len(report['assets']) >= 5
+            expected = {(v[0], theme) for v in a0.DESKTOP_MATRIX for theme in a0.AAOS_THEME_IDS}
+            observed = [(case['viewport'], case['theme']) for case in report['cases']]
+            assert set(observed) == expected and len(observed) == len(expected)
+            assert len(report['assets']) >= 5
             assert not report['errors'], report['errors']
             report['status'] = 'PASS'
             processes = owned.owned_process_rows(owned.native_process_rows(), process.pid)

@@ -1,3 +1,5 @@
+import { motion } from "motion/react";
+import { ProjectHandoffReader } from "./ProjectHandoffReader";
 import type { KeyboardEvent, ReactNode } from "react";
 import { AaosIcon, type AaosIconName } from "./AaosIcon";
 import { UI_DAILY_ENTRY_POINTS, UI_FIXED_ENTRY_POINTS, uiEntryForPage } from "../presentation/uiPages";
@@ -14,7 +16,8 @@ export function workspaceEntryLabel(pageId?:string) {
   return entries.find(entry=>entry.page===pageId)?.label;
 }
 
-export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools }: {
+export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, mast }: {
+  mast?: (settings:ReactNode, navigation:ReactNode) => ReactNode;
   viewTools?: ReactNode;
   pageId?: string;
   onPage: (page: string, keepRailFocus?: boolean) => boolean | void;
@@ -22,40 +25,55 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools }:
 }) {
   const current = uiEntryForPage(pageId ?? "")?.pageId;
 
-  function navigateByKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  function navigateByKey(event: KeyboardEvent<HTMLElement>) {
+    // Ignore key events bubbling out of the portalled handoff dialog.
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".tide-areas button, button[data-nav-kind=settings]"));
+    const index = controls.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
         event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const count = controls.length;
     let next: number;
     switch (event.key) {
       case "ArrowDown":
-      case "ArrowRight": next = (index + 1) % entries.length; break;
+      case "ArrowRight": next = (index + 1) % count; break;
       case "ArrowUp":
-      case "ArrowLeft": next = (index + entries.length - 1) % entries.length; break;
+      case "ArrowLeft": next = (index + count - 1) % count; break;
       case "Home": next = 0; break;
-      case "End": next = entries.length - 1; break;
+      case "End": next = count - 1; break;
       default: return;
     }
     event.preventDefault();
-    const page = entries[next].page;
-    if (onPage(page, true) !== false) {
-      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`button[data-page-id="${page}"]`)?.focus();
-    }
+    const target = controls[next];
+    const page = target.dataset.pageId;
+    // Only Enter or Space opens collaboration. A refused page change keeps focus.
+    if (!page || onPage(page, true) !== false) target.focus();
   }
 
-  return <nav className="fusion-rail" aria-label="工作区入口">
-    {entries.map(({ page, label, icon, kind }, index) => <button key={page} type="button" title={label}
+  function entry({page, label, icon, kind}: typeof entries[number]) {
+    return <button key={page} type="button" title={label} aria-label={label}
       data-page-id={page} data-nav-kind={kind} aria-current={page === current ? "page" : undefined}
-      onKeyDown={event => navigateByKey(event, index)} onClick={() => onPage(page)}>
+      onClick={() => onPage(page)}>
+      {page === current && kind === "primary" && <motion.i aria-hidden="true" className="tide-lens" layoutId="tide-current"
+        transition={{type:"spring", stiffness:420, damping:34}}/>}
       <AaosIcon name={icon} size={18} />
       <span>{label}</span>
-    </button>)}
+    </button>;
+  }
+  const settings = entries.filter(item => item.kind === "settings").map(entry);
+  const navigation = <button type="button" className="fusion-navigation-trigger" aria-label="全部页面，打开产品导航" title="全部页面与能力" onClick={onNavigation}>
+    <AaosIcon name="Apps" size={19} /><span>全部页面</span>
+  </button>;
+  return <nav className="fusion-rail" aria-label="工作区入口" onKeyDown={navigateByKey}>
+    <div className="tide-areas">
+      {entries.filter(item => item.kind === "primary").map(entry)}
+      <ProjectHandoffReader navigation/>
+    </div>
+    {mast ? mast(settings,navigation) : <>{settings}
     {viewTools && <div className="orbit-view-section" role="group" aria-label="工作视图">
       <span>工作视图</span>
       {viewTools}
     </div>}
-    <button type="button" className="fusion-navigation-trigger" aria-label="全部页面，打开产品导航" title="全部页面与能力" onClick={onNavigation}>
-      <AaosIcon name="Apps" size={19} />
-      <span>全部页面</span>
-    </button>
+    {navigation}</>}
   </nav>;
 }

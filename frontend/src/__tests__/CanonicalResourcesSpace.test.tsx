@@ -83,7 +83,10 @@ describe("resource source catalog", () => {
       return within(directory).getAllByRole("button").find(button => button.querySelector("strong")?.textContent === name)!;
     };
 
-    await user.click(findSource("deeptutor"));
+    expect(directory).not.toHaveTextContent(/DeepTutor|OpenMAIC/i);
+    await user.click(within(directory).getByRole("button", { name: /互动课件与讲解/ }));
+    expect(within(detail).getByRole("heading", { name: "互动课件与讲解" })).toBeVisible();
+    await user.click(within(directory).getByRole("button", { name: /练习与教学反馈/ }));
     expect(detail).toHaveTextContent("登记时选择：当时未选用");
     expect(within(detail).getByRole("region", { name: "启用条件" })).toHaveTextContent("登记时启用条件 · 当时冻结");
     expect(within(detail).getByRole("region", { name: "资源连接状态" })).toHaveTextContent("当前无法直接确认运行连接");

@@ -108,7 +108,7 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
     brief title="全局命令"
     description="搜索页面或命令。"
     trigger={<button ref={triggerRef} type="button" className="command-trigger" aria-label="打开全局命令" aria-keyshortcuts="Control+K" title={`打开全局命令（${commandKeyLabel()} K）`}>
-      <AaosIcon name="Search" size={15} /><span>{onOpenObject ? "搜索资料与笔记" : "搜索页面与命令"}</span><kbd className="orbit-command-key">{commandKeyLabel()} K</kbd>
+      <AaosIcon name="Search" size={15} /><span>{onOpenObject ? "搜索" : "搜索页面与命令"}</span><kbd className="orbit-command-key">{commandKeyLabel()} K</kbd>
     </button>}
     open={open}
     onOpenChange={onDialogOpenChange}

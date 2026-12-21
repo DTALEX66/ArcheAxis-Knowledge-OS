@@ -12,6 +12,7 @@ const unknown = { label: "授权待核对，暂不可用" };
 
 // Same-origin views exchange invalidations only. A notification can never authorize use.
 type PeerWrite = GrantWrite & { ticket: string };
+const localListeners = new Set<(change: PeerWrite) => void>();
 let bus: BroadcastChannel | undefined;
 function grantChannel() {
   try {
@@ -20,7 +21,23 @@ function grantChannel() {
   } catch { /* Unavailable in some embedded views. Core still checks every use. */ }
 }
 export function notifyGrantWrite(change: PeerWrite) {
+  // BroadcastChannel excludes its sending instance. Dock views share that instance.
+  for (const changed of localListeners) changed(change);
   try { grantChannel()?.postMessage(change); } catch { /* The actual save result takes priority. */ }
+}
+
+export function subscribeGrantWrites(changed: (change: PeerWrite) => void) {
+  const channel = grantChannel();
+  const receive = ({data}: MessageEvent<PeerWrite>) => {
+    if (!data || typeof data.id !== "string" || !data.id || typeof data.ticket !== "string" || !data.ticket) return;
+    if (data.state === "settled" || data.state === "saving" || data.state === "uncertain") changed(data);
+  };
+  localListeners.add(changed);
+  channel?.addEventListener("message", receive);
+  return () => {
+    localListeners.delete(changed);
+    channel?.removeEventListener("message", receive);
+  };
 }
 
 function usePeerWrite(id?: string) {
@@ -28,23 +45,15 @@ function usePeerWrite(id?: string) {
   // selection too, so switching away and back cannot clear an unknown outcome.
   const pending = useRef(new Map<string, Map<string, GrantWrite["state"]>>());
   const [notice, setNotice] = useState<GrantWrite>();
-  useLayoutEffect(() => {
-    const channel = grantChannel();
-    if (!channel) return;
-    function changed({data}: MessageEvent<PeerWrite>) {
-      if (!data || typeof data.id !== "string" || !data.id || typeof data.ticket !== "string" || !data.ticket) return;
-      const tickets = pending.current.get(data.id) ?? new Map<string, GrantWrite["state"]>();
-      if (data.state === "settled") tickets.delete(data.ticket);
-      else if (data.state === "saving" || data.state === "uncertain") tickets.set(data.ticket, data.state);
-      else return;
-      if (tickets.size) pending.current.set(data.id, tickets);
-      else pending.current.delete(data.id);
-      if (id === data.id) setNotice({id, state: tickets.size === 0 ? "settled" :
-        [...tickets.values()].includes("uncertain") ? "uncertain" : "saving"});
-    }
-    channel.addEventListener("message", changed);
-    return () => channel.removeEventListener("message", changed);
-  }, [id]);
+  useLayoutEffect(() => subscribeGrantWrites(data => {
+    const tickets = pending.current.get(data.id) ?? new Map<string, GrantWrite["state"]>();
+    if (data.state === "settled") tickets.delete(data.ticket);
+    else tickets.set(data.ticket, data.state);
+    if (tickets.size) pending.current.set(data.id, tickets);
+    else pending.current.delete(data.id);
+    if (id === data.id) setNotice({id, state: tickets.size === 0 ? "settled" :
+      [...tickets.values()].includes("uncertain") ? "uncertain" : "saving"});
+  }), [id]);
   return useMemo(() => {
     if (!id) return;
     const tickets = pending.current.get(id);

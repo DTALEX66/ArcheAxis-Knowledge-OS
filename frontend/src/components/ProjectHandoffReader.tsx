@@ -18,7 +18,7 @@ class SnapshotProjection extends Component<{value: JSONContent}, {failed:boolean
 }
 
 /** Local human reads only: the proposal never grants navigation, execution or acceptance. */
-export function ProjectHandoffReader() {
+export function ProjectHandoffReader({ navigation = false }: { navigation?: boolean }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -104,10 +104,11 @@ export function ProjectHandoffReader() {
       if (current(request)) { locked.current = false; setBusy(false); }
     }
   }
-  return <section ref={root} tabIndex={-1} aria-label="跨项目固定引用">
+  return <section ref={root} tabIndex={-1} aria-label={navigation ? "协作与交接" : "跨项目固定引用"}>
     <AaosDialog title="跨项目固定引用阅读" description="仅在本机阅读，不会执行提案或入库。"
-      open={open} onOpenChange={changeOpen} trigger={<button ref={trigger} type="button">预览跨项目引用</button>}
+      open={open} onOpenChange={changeOpen} trigger={<button ref={trigger} type="button">{navigation ? "协作" : "预览跨项目引用"}</button>}
       onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(trigger.current, root.current); }}>
+      {navigation && <p>可粘贴交接提案，核对本机文档的固定版本。跨端同步、共同审阅和发送尚未接入。请先在本机核对引用，另行确认交接范围。</p>}
       <label>上下文提案 JSON<textarea aria-label="上下文提案 JSON" value={text} onChange={event => {clear();setText(event.target.value);}} /></label>
       <button type="button" disabled={paused || busy || !text.trim()} onClick={() => void read(false)}>预览引用信息</button>
       {paused ? <p role="status">恢复核对中，暂不读取引用。</p> : null}

@@ -67,7 +67,7 @@ describe("semantic 02 and 03 layouts",()=>{
   it("SIMULATED: new workspace shortcut opens semantic 02 while the old hash retains its compatibility surface",async()=>{
     window.history.replaceState(null,"","#page=01");
     const user=userEvent.setup();const view=render(<App/>);
-    await user.click(screen.getByRole("button",{name:"新建笔记与阅读"}));
+    await user.click(within(screen.getByRole("navigation",{name:"工作台常用入口"})).getByRole("button",{name:"知识笔记"}));
     expect(screen.getByRole("region",{name:"知识库文档视图"})).toBeInTheDocument();
     expect(window.location.hash).toBe("#page=02");
     view.unmount();window.history.replaceState(null,"","#space=library");
@@ -249,8 +249,8 @@ it("SIMULATED: library Inspector describes the actual loaded document without le
 });
 
 
-it("SIMULATED: narrow document navigation keeps reading clear and the explicit Inspector control opens the synchronized object", async()=>{
-  vi.stubGlobal("innerWidth",640);
+it("SIMULATED: document navigation keeps reading clear and the explicit Inspector control opens the synchronized object", async()=>{
+  vi.stubGlobal("innerWidth",1280); vi.stubGlobal("innerHeight",800);
   const user=userEvent.setup();render(<App/>);
   await user.click(await screen.findByRole("button",{name:"打开文档 中文普通笔记"}));
   const editor=await screen.findByRole("textbox",{name:"文档草稿"});

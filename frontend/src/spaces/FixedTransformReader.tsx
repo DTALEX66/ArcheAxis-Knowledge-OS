@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { AnchorResolutionDto } from "../api/generated/core-contract";
+import { visibleCitation } from "../presentation/citationVisibility";
 import { readPinnedSource } from "../presentation/readingPlace";
 import { transformSelection, verifyFixedTransformReadback } from "../presentation/fixedTransformExcerpt";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
@@ -59,8 +60,10 @@ export function FixedTransformReader({target,active,onReturn}:{
     const frame=requestAnimationFrame(()=>{
       const mark=marker.current;
       if(!mark?.isConnected || mark.closest("[hidden],[inert],[aria-hidden='true']"))return;
-      mark.scrollIntoView?.({block:"nearest"});
-      const displayed=[...mark.getClientRects()].some(rect=>rect.width>0&&rect.height>0);
+      mark.scrollIntoView?.({block:"center",inline:"nearest",behavior:"instant"});
+      const range=mark.ownerDocument.createRange();
+      range.selectNodeContents(mark);
+      const displayed=visibleCitation(mark,range,excerpt.quote);
       if(displayed)mark.focus({preventScroll:true});
       setShown(displayed && mark.ownerDocument.activeElement===mark);
     });

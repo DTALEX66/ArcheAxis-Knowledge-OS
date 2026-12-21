@@ -1,6 +1,8 @@
 # Stitch全量界面接入约束
 
-> **2026-10-21／22 历史设计约束**。其布局、五主题和暂停语句记录该阶段。正式窗口沿 [SUP-037 融合工作区](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)。
+当前界面仅按[唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-042）修改。以下内容保留当时的来源与要求。
+
+> **2026-10-21／22 历史设计约束**。其布局、五主题和暂停语句记录该阶段。该阶段的宿主约束沿 [SUP-037 融合工作区](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)。
 
 > **2026-10-22 启动台与材质纠偏**：沿现有Stitch增加能力启动台窗口，不重做全套界面；图标复用标准库，生成图中的大号彩色发光方块已被Owner否定。窗口、卡片、标题栏和弹层须共同核对背景透出、模糊、单层边缘和可读性，声明blur不等于已呈现毛玻璃。现行规范见[决定二十节](AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十玻璃材质与标准图标纠偏2026-10-22)，本轮设计说明见[DESIGN.md](../history/owner-dialogue-20261022-desktop-launcher/DESIGN.md)。后者是设计候选说明，不是第二权威或产品PASS；现有五主题与减少动画／透明回退保留。
 
@@ -25,7 +27,7 @@
 
 新建或无效偏好默认cosmic，保留有效已存偏好；blueprint、blueprint-light、black、white可切换。所有菜单、按钮、正文、状态和portal使用同一语义token；主题只影响呈现。
 
-玻璃底材、单层边框与圆角保持一致，中文正文和控件按可读字号与点击区排列。主要内容独立滚动；窄屏／矮屏折叠辅助区和导航，最小640×480仍能操作，不能靠整体缩字或裁掉内容适配。键盘、焦点返回、减少动画／透明、高对比须保留。沿用本地资产与字体，不新增CDN、远程字体或未审许可素材。
+玻璃底材、单层边框与圆角保持一致，中文正文和控件按可读字号与点击区排列。主要内容独立滚动；按 SUP-043 仅验默认非最大化窗口与全屏，保留必要操作与正文。键盘、焦点返回、减少动画／透明、高对比须保留。沿用本地资产与字体，不新增CDN、远程字体或未审许可素材。
 
 ## 接通与证据
 

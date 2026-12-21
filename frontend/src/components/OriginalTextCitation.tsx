@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {coreCommand} from "../api/core";
 import type {AnchorDto} from "../api/generated/core-contract";
-import {originalTextSelection,textareaOriginalRange} from "../presentation/originalTextSelection";
+import {originalTextSelection,textareaOriginalRange,selectReadOnlyText} from "../presentation/originalTextSelection";
 
 export function OriginalTextCitation({sourceId,revision,bytes,onAnchor,readingRegion}:{readingRegion?:React.RefObject<HTMLPreElement|null>;sourceId:string;revision:string;bytes:Uint8Array;onAnchor?:(anchor:AnchorDto)=>void}){
  const [range,setRange]=useState({start:0,end:0}),[busy,setBusy]=useState(false),[message,setMessage]=useState("");const epoch=useRef(0);
@@ -50,5 +50,5 @@ export function OriginalTextCitation({sourceId,revision,bytes,onAnchor,readingRe
   if(resolved.status!=="CURRENT"||resolved.source_id!==sourceId||resolved.anchor_id!==anchor.anchor_id||resolved.source_revision!==revision||resolved.current_source_revision!==revision||resolved.scope!=="locator_provenance_only")throw new Error("original resolution mismatch");
   setMessage("已保存引文，可在工作台的「查找已保存引文」中找回。所选原件字节范围已引用并解析；不表示内容已证实。");onAnchor?.(anchor);
  }catch{if(current===epoch.current)setMessage("原件范围引用未确认，请保留原件后重试。");}finally{if(current===epoch.current)setBusy(false);}}
- return <section aria-label="原件文本范围引用">{readingRegion?<p>直接在原件正文中选中文字，再点「引用所选原文」。</p>:<label>选择原件引用文字 <textarea readOnly value={text.replace(/\r\n?/g,"\n")} disabled={busy} onSelect={event=>select(event.currentTarget)} onKeyUp={event=>select(event.currentTarget)} onMouseUp={event=>select(event.currentTarget)}/></label>}<p>所选原文：{text.slice(range.start,range.end)}</p><button disabled={busy||range.end<=range.start} onClick={()=>void cite()}>引用所选原文</button>{message?<p role="status">{message}</p>:null}</section>;
+ return <section aria-label="原件文本范围引用">{readingRegion?<p>直接在原件正文中选中文字，再点「引用所选原文」。</p>:<label>选择原件引用文字 <textarea readOnly value={text.replace(/\r\n?/g,"\n")} disabled={busy} onKeyDown={selectReadOnlyText} onSelect={event=>select(event.currentTarget)} onKeyUp={event=>select(event.currentTarget)} onMouseUp={event=>select(event.currentTarget)}/></label>}<p>所选原文：{text.slice(range.start,range.end)}</p><button disabled={busy||range.end<=range.start} onClick={()=>void cite()}>引用所选原文</button>{message?<p role="status">{message}</p>:null}</section>;
 }

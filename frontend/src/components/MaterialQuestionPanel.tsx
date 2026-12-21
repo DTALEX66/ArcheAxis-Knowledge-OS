@@ -2,18 +2,19 @@ import {materialModelFailureMessage} from "../api/machineFailure";
 import "./MaterialQuestionPanel.css";
 import {resolveProductModel,ModelBindingRequiredError} from "../runtime/modelBinding";
 import type {ModelLane,ResolvedModel} from "../api/generated/model-configuration-contract";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {coreCommand} from "../api/core";
 import {assertMaterialQuestionDto} from "../api/generated/material-question";
-import type {MaterialContextDto,MaterialQuestionRequestDto,MaterialQuestionPreviewDto,MaterialQuestionPlanDto} from "../api/generated/material-question";
+import type {MaterialContextDto,MaterialContextRequestDto,MaterialQuestionRequestDto,MaterialQuestionPreviewDto,MaterialQuestionPlanDto} from "../api/generated/material-question";
 import {RawReceiptButton} from "./DiagnosticConsole";
 import {FrozenRequestSummary} from "./FrozenRequestSummary";
 import {ModelConfigurationPanel} from "./ModelConfigurationPanel";
 import {AaosDialog} from "../design-system/AaosPrimitives";
-import {textareaOriginalRange} from "../presentation/originalTextSelection";
+import {textareaOriginalRange,selectReadOnlyText} from "../presentation/originalTextSelection";
 import {sameValue} from "../presentation/exchangeProof";
-import {boundMaterialPlan,boundMaterialStatus,materialDigest as hash,type DocumentSource} from "../presentation/materialQuestionReceipt";
+import {boundMaterialPlan,boundMaterialStatus,checkedMaterialText,materialDigest as hash,type DocumentSource} from "../presentation/materialQuestionReceipt";
 type SavedQuestion={plan:MaterialQuestionPlanDto;digest:string};
+type MaterialReadback="idle"|"reading"|"error"|{text:string};
 export function MaterialQuestionPanel({material,text,materialTitle,documentSource}:{material:MaterialContextDto;text:string;materialTitle?:string;documentSource?:DocumentSource}){
  const [question,setQuestion]=useState(""),[purpose,setPurpose]=useState("理解当前材料"),[range,setRange]=useState({start:0,end:0}),[plan,setPlan]=useState<Record<string,unknown>|null>(null),[receipt,setReceipt]=useState<Record<string,unknown>|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const [unconfirmedId,setUnconfirmedId]=useState<string|null>(null);
@@ -27,6 +28,12 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  const [invalidRange,setInvalidRange]=useState(false);
  const [restoreChoice,setRestoreChoice]=useState<SavedQuestion|null>(null);
  const contextKey=JSON.stringify([material,documentSource]);
+ const checkEpoch=useRef(0);
+ const [readback,setReadback]=useState<MaterialReadback>("idle");
+ useLayoutEffect(()=>{
+  setReadback("idle");
+  return ()=>{checkEpoch.current++;};
+ },[contextKey,text,range.start,range.end,invalidRange]);
  useEffect(()=>{epoch.current++;setRestoreChoice(null);admitted.current=null;frozen.current=null;setIssue(null);setInvalidRange(false);setPlan(null);setReceipt(null);setRange({start:0,end:0});setUnconfirmedId(null);setMessage("");setBusy(false);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setCloudProfile(null);setCloudUpload(false);setCloudCost(false);return()=>{epoch.current++;active.current=null;};},[contextKey,text]);
  function invalidate(resetCloud=true){setRestoreChoice(null);admitted.current=null;frozen.current=null;setIssue(null);setMessage("");setPlan(null);setReceipt(null);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);if(resetCloud){setCloudProfile(null);setCloudUpload(false);setCloudCost(false);}}
  function select(area:HTMLTextAreaElement){
@@ -35,9 +42,27 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   try{setRange(textareaOriginalRange(text,area.selectionStart,area.selectionEnd));}
   catch{setRange({start:0,end:0});setInvalidRange(true);}
  }
+ async function selectedRange(){
+  return {start_utf16:range.start,end_utf16:range.end,quote_sha256:await hash(text.slice(range.start,range.end))};
+ }
+ // This read is independent of model resolution, consent and any frozen question.
+ async function checkMaterial(){
+  if(invalidRange)return;
+  const check=++checkEpoch.current;
+  if(readback==="reading"||typeof readback==="object"){setReadback("idle");return;}
+  setReadback("reading");
+  try{
+   const body:MaterialContextRequestDto={material,selection:selected?await selectedRange():null};
+   if(check!==checkEpoch.current)return;
+   const value=await coreCommand<unknown>("material_context_prepare",{body});
+   if(check!==checkEpoch.current)return;
+   const verified=await checkedMaterialText(value,body,text,documentSource);
+   if(check===checkEpoch.current)setReadback({text:verified});
+  }catch{if(check===checkEpoch.current)setReadback("error");}
+ }
  async function prepare(){if(unconfirmedId||invalidRange||busy)return;const e=epoch.current;
   invalidate(false);setBusy(true);try{
-  const body:MaterialQuestionRequestDto={request_id:crypto.randomUUID(),material,selection:range.end>range.start?{start_utf16:range.start,end_utf16:range.end,quote_sha256:await hash(text.slice(range.start,range.end))}:null,question,purpose,model:null,max_tokens:2048,timeout_s:120,preview:true,confirmed_plan_sha256:null,cloud_upload_confirmed:false,cloud_unknown_cost_confirmed:false};
+  const body:MaterialQuestionRequestDto={request_id:crypto.randomUUID(),material,selection:selected?await selectedRange():null,question,purpose,model:null,max_tokens:2048,timeout_s:120,preview:true,confirmed_plan_sha256:null,cloud_upload_confirmed:false,cloud_unknown_cost_confirmed:false};
   if(asynchronous)body.execution_mode="async";
   const resolved=await resolveProductModel("material",lane);if(e!==epoch.current)return;
   if(resolved?.profile.protocol==="openai-buffered"){
@@ -144,8 +169,20 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   <h4>材料问答</h4>
   <details className="material-question-range">
    <summary>选择问答片段</summary>
-   <label>材料问答选区<textarea readOnly value={text.replace(/\r\n?/g,"\n")} disabled={busy||!!unconfirmedId} onSelect={e=>select(e.currentTarget)}/></label>
+   <label>材料问答选区<textarea readOnly value={text.replace(/\r\n?/g,"\n")} disabled={busy||!!unconfirmedId} onKeyDown={selectReadOnlyText} onSelect={e=>select(e.currentTarget)}/></label>
   </details>
+  <div className="material-readback">
+   <button type="button" disabled={invalidRange} aria-expanded={typeof readback==="object"} onClick={()=>void checkMaterial()}>
+    {readback==="reading"?"停止等待":typeof readback==="object"?"收起本次材料":"核对本次材料"}
+   </button>
+   <small>仅在本机读取，不调用模型，不授权外发。</small>
+   {readback==="reading"?<p role="status">正在读取本次材料…</p>:null}
+   {readback==="error"?<p role="alert">未能核对本次材料。请检查已保存版本或重新选择较短的片段。</p>:null}
+   {typeof readback==="object"?<>
+    <p role="status">{material.kind==="document"?"已保存文档第 "+material.version+" 版":"固定提取结果"} · {selected?"仅所选片段":material.kind==="document"&&material.block_id?"指定内容块":"全文"}</p>
+    <pre tabIndex={0} aria-label="本次材料正文">{readback.text}</pre>
+   </>:null}
+  </div>
   <label>材料模型通道<select disabled={busy||!!unconfirmedId} value={lane} onChange={e=>{invalidate();setLane(e.target.value as ModelLane);}}>
     <option value="fast">快速</option><option value="deep">深度</option>
   </select></label>

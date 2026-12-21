@@ -83,7 +83,7 @@ async function archiveJob(original: CourseArchiveOriginal, execute: boolean): Pr
 
 export async function prepareCourseArchive(bytes: Uint8Array, fileName: string): Promise<CourseArchivePick> {
   if (!isOpenMaicArchive(fileName) || fileName.length > 240 || /[\u0000-\u001f/\\]/.test(fileName))
-    throw new Error("请选择 OpenMAIC 导出的 .maic.zip 课包。");
+    throw new Error("请选择扩展名为 .maic.zip 的课包。");
   if (bytes.length > COURSE_ARCHIVE_MAX_BYTES || bytes.length < 4
     || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 3 || bytes[3] !== 4)
     throw new Error("课包需要有效 ZIP 文件，最多 8 MiB。");

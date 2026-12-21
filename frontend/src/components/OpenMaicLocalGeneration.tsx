@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useId, useRef, useState } from "react";
 import { AaosIcon } from "./AaosIcon";
 import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
@@ -74,7 +75,10 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
   const [reviewName, setReviewName] = useState<string|null>(null);
   const [outline, setOutline] = useState<Outline | null>(null);
   const boundReview = outline && outlineReview(outline.doc);
-  const requireReview = !!boundReview || reviewName !== null;
+  // The course directory's explicit creation path requires the reviewed
+  // source and a selected profile. Ordinary reading and legacy flows remain independent.
+  const guided = !!openRequest;
+  const requireReview = guided || !!boundReview || reviewName !== null;
   const [consent, setConsent] = useState<{material:DocumentPin; scope:OpenedIn; issue_id:string; revision:number; quote:string}|null>(null);
   const reviewed = !!(consent && working?.server && material && sameValue(documentPin(material),consent.material)
     && (!boundReview || (boundReview.issue_id === consent.issue_id && boundReview.revision === consent.revision))
@@ -100,6 +104,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
   const [mode, setMode] = useState<OutlineMode>("lesson");
   const [modelList,setModelList]=useState<ModelConfiguration|null>(null);
   const [modelId,setModelId]=useState("");
+  const needsModel = (guided || !!modelList) && !modelId;
   const localProfiles=(config:ModelConfiguration)=>Object.entries(config.profiles).filter(([,p])=>
     (p.protocol==="openai"||p.protocol==="ollama")&&!p.credential_ref);
   function loadModels(){
@@ -313,7 +318,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
   }
 
   async function submit(stage: "outline" | "scene") {
-    if (!material || pending || !working?.server || !ready || needsReview) return;
+    if (!material || pending || !working?.server || !ready || needsReview || needsModel) return;
     const { session, server } = working;
     const prepare = stage === "outline" && !goalError ? () => prepareOutline(material, goal, mode)
       : stage === "scene" && outline && choice && canGenerateScene(choice)
@@ -331,6 +336,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
         } catch (cause) { if (current()) outlineError(cause); return; }
       }
       let selected: LocalLessonModel | null=null;
+      if (guided && !modelList) throw new Error("请选择本次使用的本地模型。");
       if(modelList){
         const latest=await coreCommand<ModelConfiguration>("model_configuration_get");
         if(!current())return;
@@ -534,7 +540,8 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
     <section className="lesson-build-content" aria-label="本地课件生成" aria-busy={busy}>
       {(!checking || material) && <>
         <div className="lesson-build-source">
-          {pinnedMaterial&&<p>已固定《{pinnedMaterial.title}》第 {pinnedMaterial.version} 版。先核对目标，再生成大纲。</p>}
+          {pinnedMaterial&&<p>已固定《{documentDisplayTitle(pinnedMaterial.title)}》第 {pinnedMaterial.version} 版。先核对目标，再生成大纲。</p>}
+          {guided && <p>选择资料库中已确认的资料，读取本版校对结果，再选择本次使用的本地模型。阅读知识无需建课。</p>}
           <details><summary>生成前检查</summary><p>需要本机模型和课程组件。可到「设置 → 模型」检查服务。大纲、出题和讲解分别生成，某一步失败时保留已保存的内容。也可返回材料，用本地题库练习。</p></details>
           {!pinnedMaterial&&<><div className="lesson-build-intro">
             {hasMaterials ? <label htmlFor={id+"-material"}>用于生成的资料</label> : <p>在本机生成，内容由你核对。</p>}
@@ -543,15 +550,18 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
           {hasMaterials && <select id={`${id}-material`} value={pinOutsideList ? `${id}-pinned` : material?.document_id ?? ""} disabled={inputDisabled}
               onChange={event => void selectMaterial(event.target.value)}>
               <option value="">请选择已保存资料</option>
-              {pinOutsideList && <option value={`${id}-pinned`} disabled>{material.title} · v{material.version}（已固定）</option>}
-              {rows.map(row => <option key={row.document_id} value={row.document_id}>{row.title} · v{row.version}</option>)}
+              {pinOutsideList && <option value={`${id}-pinned`} disabled>{documentDisplayTitle(material.title)} · v{material.version}（已固定）</option>}
+              {rows.map(row => <option key={row.document_id} value={row.document_id}>{documentDisplayTitle(row.title)} · v{row.version}</option>)}
             </select>}
           {cursor && <button type="button" disabled={inputDisabled} onClick={() => void load(true)}>读取更多资料</button>}</>}
           {selectedOutline && selectedOutline.doc === material && !pending && !outline && !scene &&
             <button type="button" disabled={inputDisabled || !ready} onClick={() => void openStoredOutline()}>打开已存大纲</button>}
-          {material && !pending && !scene && (material.source_id || requireReview) && <div>
+          {guided && material && !pending && !scene && !material.source_id && <p role="status">
+            {selectedOutline ? "请先打开已存大纲，核对原资料。" : "此文档未绑定原件。请选择带原件的已核资料。"}
+          </p>}
+          {material && !pending && !scene && (material.source_id || (!guided && requireReview)) && <div>
             {boundReview ? <p>本章沿用原大纲的资料校对决定。{!reviewed && "生成前请读取原记录。"}</p> :
-            <label><input type="checkbox" disabled={inputDisabled} checked={reviewName !== null}
+            !guided && <label><input type="checkbox" disabled={inputDisabled} checked={reviewName !== null}
               onChange={e=>{setReviewName(e.target.checked ? "" : null);setConsent(null);}}/>使用已确认的资料校对结果</label>}
             {requireReview && <>
               {!boundReview && <label>资料库中的疑点名称 <input value={reviewName ?? ""} disabled={inputDisabled} maxLength={120}
@@ -595,8 +605,8 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
                 <option value="">请选择模型</option>
                 {localProfiles(modelList).map(([id,p])=><option key={id} value={id}>{id} · {p.model}</option>)}
               </select>
-              <button type="button" disabled={inputDisabled} onClick={()=>{setModelList(null);setModelId("");setStatus("");}}>使用服务端配置</button>
-            </>:<span>沿用本地服务端已指定的模型</span>}
+              {!guided && <button type="button" disabled={inputDisabled} onClick={()=>{setModelList(null);setModelId("");setStatus("");}}>使用服务端配置</button>}
+            </>:!guided && <span>沿用本地服务端已指定的模型</span>}
           </div>}
           <label htmlFor={`${id}-mode`}><span>大纲类型</span>
             <select id={`${id}-mode`} value={mode} disabled={inputDisabled}
@@ -614,8 +624,8 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
                 </option>)}
               </select>
             </label>
-            <p className="lesson-build-meta" title={outline.doc.title}>
-              固定大纲 {outline.doc.title.replace(/^OpenMAIC (?:local-model |interactive )?outline candidate · /, "") || outline.doc.title} · v{outline.doc.version}
+            <p className="lesson-build-meta" title={documentDisplayTitle(outline.doc.title)}>
+              固定大纲 {documentDisplayTitle(outline.doc.title, true)} · v{outline.doc.version}
             </p>
             {choice?.kind==="slide" && !pending && !scene &&
               <p className="lesson-build-meta">幻灯片只使用大纲。生成后可对照固定材料核实内容。</p>}
@@ -634,7 +644,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
                   使用固定原文
                 </label>
                 <details className="lesson-build-meta">
-                  <summary>查看出题原文 · {material.title} · v{material.version} · {excerpt.bytes} 字节</summary>
+                  <summary>查看出题原文 · {documentDisplayTitle(material.title)} · v{material.version} · {excerpt.bytes} 字节</summary>
                   <textarea aria-label="本次出题原文" readOnly value={excerpt.text} rows={4} />
                 </details>
               </>}
@@ -653,7 +663,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
       {(material || pending || progress || error) && <div className="lesson-build-actions" role="group" aria-label="生成进度">
         <div className="lesson-build-state">
           {material && <p className="lesson-build-pin"><AaosIcon name="Source" size={15} />
-            <span>使用固定版本 {material.title} · v{material.version}</span></p>}
+            <span>使用固定版本 {documentDisplayTitle(material.title)} · v{material.version}</span></p>}
           {error ? <p role="alert">{error}</p> : progress && <p role="status">{progress}</p>}
           {pending&&checking&&pending.observed_failure&&!fromBackup&&<p>请先核对原生成结果，这一步不会重发。若未找到，请检查本机模型和课程组件，再决定是否准备新请求。原材料和已保存的内容仍可阅读。</p>}
           {pending && checking ?
@@ -680,10 +690,10 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
             </div>
           </AaosDialog>}
         </> : material && !outline && !scene ?
-          <button type="button" className="lesson-build-primary" disabled={inputDisabled || !ready || needsReview || !!goalError || (!!modelList&&!modelId)}
+          <button type="button" className="lesson-build-primary" disabled={inputDisabled || !ready || needsReview || !!goalError || needsModel}
             onClick={() => void submit("outline")}>确认在本机生成大纲</button>
           : outline && !scene ?
-            <button type="button" className="lesson-build-primary" disabled={inputDisabled || !ready || needsReview || (!!modelList&&!modelId) || !choice || !canGenerateScene(choice)
+            <button type="button" className="lesson-build-primary" disabled={inputDisabled || !ready || needsReview || needsModel || !choice || !canGenerateScene(choice)
                 || (choice.kind === "quiz" && !quizBasis)}
               onClick={() => void submit("scene")}>确认在本机生成所选章节</button>
             : scene && <button type="button" className="lesson-build-primary" disabled={blocked || busy}

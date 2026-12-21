@@ -96,6 +96,53 @@ fn request(key: &str, a: &Value, g: &Value, consumer: &str) -> Value {
 }
 
 #[tokio::test]
+async fn waiting_for_the_writer_cannot_extend_a_packet_grant() {
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("expiry.sqlite")).unwrap();
+    let router = archeaxis_api::router(store.clone());
+    let rule = rubric(&router).await;
+    let asset = adopted(&router, "expiring", asset("memory"), &rule).await;
+    let consumer = "manual-context-packet";
+    let until = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        + 2;
+    let grant = create(
+        &router,
+        "limited",
+        json!({"type":"doc","content":[],"attrs":{"archeaxis_asset_context_grant":{
+            "schema":"archeaxis.asset-context-grant/v1","asset":snapshot(&asset),
+            "purpose":"owned API purpose","consumer":consumer,"operations":["read_packet"],
+            "authorization_basis":"SYNTHETIC limited window","expires_at":until,"state":"granted"
+        }}}),
+    )
+    .await;
+    let path = "/api/v1/ai/context-packets";
+    let first = request("before-expiry", &asset, &grant, consumer);
+    let second = request("while-waiting", &asset, &grant, consumer);
+    let ok = call(&router, "POST", path, "human", first.clone()).await;
+    assert_eq!(ok.0, 200);
+    let expiry = UNIX_EPOCH + Duration::from_secs(until);
+    assert!(SystemTime::now() < expiry);
+    // Poll in order. The first callback holds the sole writer beyond the deadline.
+    let (blocked, fresh, replay) = tokio::join!(
+        biased;
+        store.submit(move |_| {
+            if let Ok(delay) = expiry.duration_since(SystemTime::now()) {
+                std::thread::sleep(delay + Duration::from_millis(20));
+            }
+        }),
+        call(&router, "POST", path, "human", second),
+        call(&router, "POST", path, "human", first),
+    );
+    blocked.unwrap();
+    assert_eq!(fresh.0, 403);
+    assert_eq!(replay.0, 403);
+}
+
+#[tokio::test]
 async fn candidate_review_adoption_consumer_exact_retry_and_redacted_audit_survive_reopen() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("assets.sqlite");

@@ -1,6 +1,6 @@
 # Directory Authority Index
 
-> **现行入口**：任务与授权按[活动指针](current/AAOS-ACTIVE-EXECUTION.json)，实际进度按其指定的唯一执行记录。正式界面和品牌沿 [SUP-037 融合工作区](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)与 [SUP-038 品牌规范](truth/NAMING_CONTRACT_V2.md#active-vector-brand)。文件身份及旧路径按[路径身份路由](current/AAOS-AUTHORITY-ROUTES.json)分类。
+> **现行入口**：任务与授权按[活动指针](current/AAOS-ACTIVE-EXECUTION.json)，实际进度按其指定的唯一执行记录。UI 原稿、索引与归档仅沿[唯一 UI 设计入口](current/AAOS-UI-AUTHORITY.json)（SUP-042）。正式宿主实现和品牌沿 [SUP-037 融合工作区](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)与 [SUP-038 品牌规范](truth/NAMING_CONTRACT_V2.md#active-vector-brand)。文件身份及旧路径按[路径身份路由](current/AAOS-AUTHORITY-ROUTES.json)分类。
 
 > **2026-10 历史快照**：当时选择了 [UI 优先 TaskPack](taskpacks/aaos-ui-first-20261009/TASKPACK.md)和 G01，仓库收敛记录见[当时接续](history/repository-consolidation-20261019/current/AAOS-REPOSITORY-CONTINUITY-20261012.md)。旧布局、五主题和任务暂停状态按原日期保存在历次决定中。
 > 平台指令优先；平台范围内用户当前明确决定优先于项目旧描述。此文档同步不授予 commit、push、merge、发布、私人账户/会话访问或恢复暂停的云端任务权限；本机资源索引不是云端权限。

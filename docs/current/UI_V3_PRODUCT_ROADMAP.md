@@ -1,12 +1,14 @@
 # 当前 UI 设计与历史路线图
 
+后续所有 UI 改动以 [唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-042）为准。
+
 > **现行导航**：执行范围和主题读取 [活动指针](AAOS-ACTIVE-EXECUTION.json)，实际结果读取 [唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)。页面职责沿 [PAGE-PLAN](../taskpacks/aaos-ui-first-20261009/PAGE-PLAN.csv) 保留。
 
 ## 当前设计来源
 
-- [SUP-041](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)明确覆盖入口名、顺序和画板优先级。五个入口与责任见[产品身份](../truth/PRODUCT_IDENTITY_V2.md#4-五个稳定入口与共享辅助入口)；[SUP-040](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)的 Orbit V3.1 原稿仅保留对应历史与视觉参考，不覆盖后继决定。
+- [SUP-041](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)保留入口名与四库顺序。五个入口与责任见[产品身份](../truth/PRODUCT_IDENTITY_V2.md#4-五个稳定入口与共享辅助入口)；[SUP-040](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)的 Orbit V3.1 原稿仅保留对应历史与视觉参考，不覆盖后继决定。
 
-- SUP-037 将 [AionUi、DeepTutor 与 OpenMAIC 融合工作区](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 设为正式布局。
+- SUP-037 将 [AionUi、DeepTutor 与 OpenMAIC 融合工作区](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 作为既有宿主实现。界面设计已由 SUP-042 接替。
 - 全界面默认暗黑（`black`），可切换纯白（`white`）。两种主题共用布局和交互，各自采用全局一致的中性色。主题切换只更新前端宿主资源，不更改 Core 配置或知识数据。
 - 标题栏 [最新版矢量标志](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) 随 SUP-038 生效。
 
@@ -34,9 +36,9 @@
 - 设计底座：用户采用的 B10 最终可部署母版；Aurora 与黑白深色两套配色共用布局及状态
 - 语言：中文优先
 
-## 视觉权威与历史参考
+## 历史阶段的视觉权威与参考（已由 SUP-042 替代）
 
-- 当前用户采用提示词指定的 **B10 最终高保真可部署母版是最高视觉依据**，决定其覆盖的页面布局、导航、区域关系、整体构图与交互；不能由旧测试、原型或较早 B03 参考反向覆盖。此前 B03 优先解释属于历史阶段，已被本次明确方向取代。
+- 在该历史阶段，用户采用提示词指定的 B10 最终高保真可部署母版为当时的最高视觉依据，决定其覆盖的页面布局、导航、区域关系、整体构图与交互；不能由旧测试、原型或较早 B03 参考反向覆盖。此前 B03 优先解释属于历史阶段，已被本次明确方向取代。
 - 母版上的深空黑蓝、Ivory、Aurora Teal 与少量星辉金为 AAOS 品牌皮肤。用户同时要求保留黑白深色方案并提供配套主题化：两套主题共用 ArcheAxis 母版布局、组件状态、页面密度和缩放规则；只切换已定义的色彩资源。主题切换只更新前端宿主资源，不更改 Core 配置或知识数据。
 - B03/B05 页面参考、B04 组件与 tokens、B06/B07 响应式和工程合同、B09 交互补充仅在不冲突 B10 和当前用户指令时吸收。B10 中的示例计数、证据与图谱不能充当 Core 真值；保留真实数据、未知/不可用状态、键盘可达和减少动画边界。双主题采用同构页面，只切换已定义配色资源。
 - Archive Desk / Liquid Glass 是历史参考，不是默认主题。其他主题方向仍须有独立设计决策、

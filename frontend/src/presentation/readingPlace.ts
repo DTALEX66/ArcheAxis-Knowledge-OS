@@ -1,5 +1,5 @@
 import { coreCommand } from "../api/core";
-import { matchesPinnedLocator, type ReadingSnapshot } from "./coreReadingPlace";
+import { isOdsCellPath, matchesPinnedLocator, pdfLinePage, type ReadingSnapshot } from "./coreReadingPlace";
 import { ApiError } from "../api/client";
 import { verifiedJobOutput } from "./jobContentExecution";
 import { utf8Sha256 } from "../components/TranscriptionCues";
@@ -13,9 +13,11 @@ type DocumentPlace = {kind:"document";document_id:string;version:number;block_id
 export function citationLabel(source:SourceDto, raw:string) {
   const loc=JSON.parse(raw);
   if (/\.ods$/i.test(source.original_name) && loc.type==="format_location" && loc.kind==="odf_table_cell"
-      && typeof loc.path==="string" && /^.+\/r[1-9]\d*c[1-9]\d*$/.test(loc.path)) return sheetAddress(loc.path);
-  if (/\.pdf$/i.test(source.original_name) && loc.type==="pdf_line" && Array.isArray(loc.path)
-      && /^page-[1-9]\d*$/.test(loc.path[0])) return "第 "+loc.path[0].slice(5)+" 页";
+      && isOdsCellPath(loc.path)) return sheetAddress(loc.path);
+  if (/\.pdf$/i.test(source.original_name) && loc.type==="pdf_line") {
+    const page=pdfLinePage(loc.path);
+    return page===undefined ? null : "第 "+page+" 页";
+  }
   const cue=subtitleTiming(loc);
   if (cue && /\.(srt|vtt)$/i.test(source.original_name)) return "字幕 "+(cue.cue_index+1)+" · "+cue.label;
   if (/\.(md|txt)$/i.test(source.original_name) && loc.type==="text" && Number.isSafeInteger(loc.start)
@@ -138,17 +140,22 @@ export async function projectCoreReading(snapshot:ReadingSnapshot):Promise<Saved
 }
 
 export type OdsCell = {job_id:string; attempt:number; path:string; value:string};
+function assertOdsLocator({job_id,attempt,path}:Pick<OdsCell,"job_id"|"attempt"|"path">) {
+  if (!isOdsCellPath(path) || typeof job_id!=="string" || !job_id.trim()
+      || !Number.isSafeInteger(attempt) || attempt<1) throw new Error("ODS locator");
+}
 export function odsCellFromPosition(raw:string, value:string):OdsCell|undefined {
   const p=JSON.parse(raw);
   if(p?.type!=="format_location"||p.kind!=="odf_table_cell")return undefined;
-  if(p.location_status!=="located"||typeof p.path!=="string"||!/^.+\/r[1-9]\d*c[1-9]\d*$/.test(p.path)
-    ||typeof p.job_id!=="string"||!p.job_id||!Number.isSafeInteger(p.attempt)||p.attempt<1)throw new Error("ODS locator");
+  if(p.location_status!=="located")throw new Error("ODS locator");
+  assertOdsLocator(p);
   return {job_id:p.job_id,attempt:p.attempt,path:p.path,value};
 }
 
 // Read the pinned extraction again. Never substitute an equal value from a
 // different worksheet, a newer job, or the authored quote for the original.
-export async function readOdsCell(sourceId:string, cell:OdsCell, checksum?:string):Promise<OdsCell> {
+async function odsExtraction(sourceId:string, cell:OdsCell, checksum?:string) {
+  assertOdsLocator(cell);
   const {job_id,attempt,path}=cell;
   const [job,raw]=await Promise.all([
     coreCommand<Record<string,unknown>>("jobs_get",{job_id}),
@@ -164,13 +171,41 @@ export async function readOdsCell(sourceId:string, cell:OdsCell, checksum?:strin
   if (checksum===undefined) {
     if (node.value!==cell.value) throw new Error("ODS quote mismatch");
   } else if (await utf8Sha256(node.value)!==checksum) throw new Error("ODS cell checksum mismatch");
-  return {job_id,attempt,path:node.path,value:node.value};
+  if (typeof node.sheet!=="string" || !Number.isSafeInteger(node.row) || !Number.isSafeInteger(node.column)
+      || node.row<1 || node.column<1) throw new Error("ODS coordinates");
+  return {cell:{job_id,attempt,path,value:node.value as string},sheet:node.sheet as string,row:Number(node.row),
+    column:Number(node.column),locations:facts.locations as Record<string,unknown>[]};
+}
+
+export async function readOdsCell(sourceId:string, cell:OdsCell, checksum?:string):Promise<OdsCell> {
+  return (await odsExtraction(sourceId,cell,checksum)).cell;
+}
+
+export type OdsWindow = OdsCell & {
+  sheet:string;row:number;column:number;
+  columns:number[]; rows:{number:number; values:(string|null)[]}[];
+};
+
+/** Only the pinned cell is a quote. Context must be from the same extraction and sheet. */
+export async function readOdsWindow(sourceId:string, cell:OdsCell):Promise<OdsWindow> {
+  const verified=await odsExtraction(sourceId,cell);
+  const {sheet,row,column,locations}=verified;
+  const range=(at:number,count:number)=>Array.from({length:count},(_,i)=>Math.max(1,at-2)+i).filter(Number.isSafeInteger);
+  const rows=range(row,4),columns=range(column,3);
+  const values=new Map<string,string|null>();
+  for (const item of locations) {
+    if(item?.kind!=="odf_table_cell" || item.sheet!==sheet || typeof item.value!=="string"
+      || typeof item.row!=="number" || !rows.includes(item.row) || typeof item.column!=="number" || !columns.includes(item.column)) continue;
+    const key=sheet+"/r"+item.row+"c"+item.column;
+    if(item.path!==key) continue;
+    values.set(key,values.has(key)?null:item.value);
+  }
+  return {...verified.cell,sheet,row,column,columns,rows:rows.map(number=>({
+    number,values:columns.map(col=>values.get(sheet+"/r"+number+"c"+col)??null),
+  }))};
 }
 
 export function pdfPageFromPosition(raw: string): number | undefined {
   const position = JSON.parse(raw);
-  const path = position?.type === "pdf_line" && position.path?.[0];
-  if (typeof path !== "string" || !/^page-[1-9]\d*$/.test(path)) return undefined;
-  const page = Number(path.slice(5));
-  return Number.isSafeInteger(page) ? page : undefined;
+  return position?.type === "pdf_line" ? pdfLinePage(position.path) : undefined;
 }

@@ -1,17 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
-import type { DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
+import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/generated/core-contract";
+import { object, pinnedDocument } from "../presentation/exchangeProof";
 import type { ObjectReference } from "../api/generated/research-contract";
-import type { CourseDocumentPin, StoredCourseImport, readSavedCoursePosition } from "../presentation/importedCourseStorage";
+import type { CourseDocumentPin, StoredCourseImport } from "../presentation/importedCourseStorage";
+import type { SceneResume } from "../presentation/openMaicSceneReader";
 import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import type { LearningStart } from "./CanonicalLearningSpace";
 
-type Position = Awaited<ReturnType<typeof readSavedCoursePosition>>;
-type OpenCourse = { scope: string; page: string; stored: StoredCourseImport; pin?: CourseDocumentPin };
-type Catalog = { key: string; courses: DocumentSummaryDto[]; positions: DocumentSummaryDto[]; more: boolean;
+// Both players use the same title prefix. Verify identity before loading the
+// selected player so a scene does not need the external archive importers.
+async function readPosition(pin: CourseDocumentPin, workspace: string) {
+  const raw = pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:pin.document_id}),pin.document_id);
+  if (raw.version !== pin.version || raw.content_sha256 !== pin.content_sha256) throw new Error("课程位置已变化。");
+  if ("archeaxis_scene_position" in object(object(raw.editor_json).attrs)) {
+    const { readSceneResume } = await import("../presentation/openMaicSceneReader");
+    return readSceneResume(raw, workspace);
+  }
+  const { readSavedCoursePosition } = await import("../presentation/importedCourseStorage");
+  return { kind:"imported" as const, ...await readSavedCoursePosition(pin,workspace,raw) };
+}
+type Position = Awaited<ReturnType<typeof readPosition>>;
+type OpenCourse = { scope: string; page: string } & (
+  { stored: StoredCourseImport; pin?: CourseDocumentPin } | { scene: CourseDocumentPin; resume?: SceneResume }
+);
+type Catalog = { key: string; courses: DocumentSummaryDto[]; positions: DocumentSummaryDto[]; scenes: DocumentSummaryDto[]; more: boolean;
   position?: Position; reading?: SavedReading; error?: string };
 
 const externalPrefix = "外部课程候选 · ";
@@ -42,7 +58,7 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
     const epoch = ++request.current;
     setOpening(false); setOpenError("");
     if (!allowed) return;
-    const result: Catalog = { key, courses: [], positions: [], more: false };
+    const result: Catalog = { key, courses: [], positions: [], scenes: [], more: false };
     void (async () => {
       const seen = new Set<string>();
       let cursor: string | null = null;
@@ -54,6 +70,7 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
           seen.add(row.document_id);
           if (row.title.startsWith(externalPrefix)) result.courses.push(row);
           if (row.title.startsWith(positionPrefix)) result.positions.push(row);
+          if (row.title.startsWith("OpenMAIC candidate · ")) result.scenes.push(row);
         }
         cursor = list.next_cursor;
         if (cursor === null) break;
@@ -62,9 +79,7 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
       result.more = cursor !== null;
       if (page === "06") {
         if (result.positions.length === 1 && !result.more) {
-          const { readSavedCoursePosition } = await import("../presentation/importedCourseStorage");
-          if (epoch !== request.current) return;
-          result.position = await readSavedCoursePosition(result.positions[0], workspace);
+          result.position = await readPosition(result.positions[0], workspace);
         } else if (!result.positions.length && snapshot) result.reading = await projectCoreReading(snapshot);
       }
       if (request.current === epoch) setData(result);
@@ -83,9 +98,18 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
     const epoch = ++request.current;
     setOpening(true); setOpenError("");
     try {
-      const api = await import("../presentation/importedCourseStorage");
+      const resume = isPosition ? await readPosition(row, workspace) : undefined;
       if (epoch !== request.current) return;
-      const stored = isPosition ? (await api.readSavedCoursePosition(row, workspace)).stored : await api.reopenCourseImport(row.document_id);
+      if (resume?.kind === "scene") {
+        select({ scope, page, scene:resume.scene, resume });
+        return;
+      }
+      let stored = resume?.stored;
+      if (!stored) {
+        const api = await import("../presentation/importedCourseStorage");
+        if (epoch !== request.current) return;
+        stored = await api.reopenCourseImport(row.document_id);
+      }
       if (!isPosition && (stored.document.version !== row.version || stored.document.content_sha256 !== row.content_sha256)) throw Error();
       if (epoch === request.current) select({ scope, page, stored, pin:isPosition ? row : undefined });
     } catch {
@@ -99,9 +123,12 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
     if (enabled && working && (!allowed || problem)) return { heading:"学习位置待确认", hint:problem || "请先核对当前工作区。", startLabel:"重新核对", onStart:reload, saved:true };
     if (allowed && (!catalog || opening || reading?.phase === "checking" || reading?.phase === "saving"))
       return { startLabel:"正在核对…", onStart:()=>{}, checking:true };
-    if (position && catalog) return { heading:position.stored.course.title,
+    if (position?.kind === "scene" && catalog) return { heading:position.title.slice(positionPrefix.length),
+      hint:"课件版本 " + position.scene.version + " · 第 " + (position.step + 1) + " 步 · 打开时核对",
+      startLabel:"继续听课",saved:true,onStart:()=>void open(catalog.positions[0],true) };
+    if (position?.kind === "imported" && catalog) return { heading:position.stored.course.title,
       hint:"课程版本 " + position.stored.document.version + " · 第 " + (position.offset + 1) + " 节 · " + position.label,
-      startLabel:"继续学习", saved:true, onStart:()=>void open(catalog.positions[0], true) };
+      startLabel:"继续听课", saved:true, onStart:()=>void open(catalog.positions[0], true) };
     if (saved?.document && onOpenReference) {
       const {document_id, version, block_id, content_sha256} = saved.document;
       return { heading:saved.documentTitle, hint:saved.label, startLabel:"继续学习", saved:true,
@@ -112,7 +139,7 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
       return { heading:saved.source?.original_name, hint:"原件版本 " + target.source_revision.slice(0,8) + " · " + saved.label,
         startLabel:"继续学习", saved:true, onStart:()=>{ if (!onReadSource(target)) setOpenError("暂时无法打开原文，已保留原位置。"); } };
     }
-    if (hasCourses || catalog?.courses.length || catalog?.positions.length) return {
+    if (hasCourses || catalog?.courses.length || catalog?.positions.length || catalog?.scenes.length) return {
       heading:catalog?.positions.length ? "选择要继续的课程" : "从已保存的课程开始",
       startLabel:"查看课程", onStart:()=>onOpenPage?.("07") };
     if (saved?.presence === "empty") return {
@@ -121,6 +148,10 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
     return { heading:"选择一份资料开始学习", startLabel:"查看资料", onStart:()=>onOpenPage?.("02") };
   }
   return { next:next(), catalog, error, opening, open, reload, more:()=>setPages(n => n + 1),
+    checking:allowed && !catalog,
+    openScene:(row:DocumentSummaryDto)=>{
+      if (allowed && !opening && catalog?.scenes.includes(row)) select({scope,page,scene:row});
+    },
     current:allowed && selected?.scope === scope ? selected : undefined,
     visible:allowed && selected?.scope === scope && selected.page === page,
     close:()=>{ select(undefined); refresh(n => n + 1); } };

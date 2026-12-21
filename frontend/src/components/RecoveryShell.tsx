@@ -50,6 +50,14 @@ const RECOVERY_MESSAGES: Record<RecoveryStatusDto["state"], string> = {
   stopped: "本地核心已停止。",
 };
 
+// The host restores by the exact filename. Keep all six fractional digits in the label.
+function backupLabel(name: string): string {
+  return name.replace(
+    /^cognitive_os_(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})_(\d{6})Z\.sqlite$/,
+    "历史备份 · $1-$2-$3 $4时$5分$6.$7秒 UTC",
+  );
+}
+
 export function RecoveryShell({
   status,
   hasUnsavedDrafts = false,
@@ -255,7 +263,7 @@ export function RecoveryShell({
               }}
             >
               {status.backups.length === 0 ? <option value="">没有已验证备份</option> : null}
-              {status.backups.map((name) => <option key={name} value={name}>{name}</option>)}
+              {status.backups.map((name) => <option key={name} value={name}>{backupLabel(name)}</option>)}
             </select>
           </div>
 

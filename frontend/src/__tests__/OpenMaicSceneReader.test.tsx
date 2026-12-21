@@ -6,6 +6,7 @@ import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { sceneView, readSceneCandidate, ScenePosition, whiteboardAt } from "../presentation/openMaicSceneReader";
 import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
+import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourneySpace";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { sha256 } from "../presentation/exchangeProof";
 import { openMaic13Fixture } from "../test/fixtures/openmaicV2";
@@ -1132,6 +1133,44 @@ it("replays donor whiteboard shapes and a dashed arrow from the saved step", asy
     .toEqual(["白板矩形", "白板圆形", "白板三角形", "白板箭头"]);
 });
 
+it.each(["current", "changed", "wrong-workspace"])("resumes a scene via the course directory and checks the saved position again (%s)", async fault => {
+  const f = fixture();
+  const position = await ScenePosition.open(sceneView(f.doc, f.row), working.server.workspace_id);
+  const saved = makeDoc(position.documentId, 1, { type: "doc", content: [], attrs: { archeaxis_scene_position: {
+    schema: "archeaxis.scene-position/v1", workspace_id: fault === "wrong-workspace" ? "another" : working.server.workspace_id,
+    scene: { document_id: f.doc.document_id, version: f.doc.version, content_sha256: f.doc.content_sha256 },
+    step: 1, learning_evidence: "NONE",
+  } } });
+  saved.title = "课程阅读位置 · " + position.scene.title;
+  let projected = false;
+  bridge.call.mockImplementation(async (op,p) => {
+    if (op === "course_list") return { items:[], next_cursor:null };
+    if (op === "documents_list") return { documents:[saved], next_cursor:null };
+    if (op === "course_openmaic_package_projection") { projected = true; return f.pack; }
+    if (op === "document_version" && p.document_id === f.doc.document_id && p.version === 1) return f.doc;
+    if (op === "document_get" && p.document_id === source.document_id) return { ...makeDoc(source.document_id, 1, {}), content_sha256: source.content_sha256 };
+    if (op === "document_get" && p.document_id === position.documentId) {
+      return projected && fault === "changed" ? { ...saved,version:2,content_sha256:"f".repeat(64) } : saved;
+    }
+    throw new Error(op);
+  });
+  render(<CanonicalLearningJourneySpace pageId="07" libraryTabs onOpenPage={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button", {name:"继续听课"}));
+  if (fault === "current") {
+    expect(await screen.findByLabelText("讲解步骤")).toHaveTextContent("第 2 / 4 步");
+    const lesson = screen.getByRole("article",{name:"固定版本课件"});
+    expect(lesson.closest('[role=dialog]')).toBeNull();
+    expect(lesson.closest('[data-scene-page=true]')).toContainElement(screen.getByRole("navigation",{name:"场景文档"}));
+    expect(within(lesson).getByRole("group",{name:"课堂视图"})).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"返回课程目录"}));
+    expect(await screen.findByRole("button",{name:"继续听课"})).toBeVisible();
+  } else {
+    expect(await screen.findByRole("alert")).toHaveTextContent(/变化|核对|版本/);
+    expect(screen.queryByLabelText("讲解步骤")).toBeNull();
+  }
+  expect(bridge.call.mock.calls.every(([op])=>["course_list","documents_list","document_get","document_version","course_openmaic_package_projection"].includes(op))).toBe(true);
+});
+
 it.each(["unsaved", "saving"])("opens a pinned position while navigation is %s and saves only once ready", async status => {
   const f = fixture();
   const position = await ScenePosition.open(sceneView(f.doc, f.row), working.server.workspace_id);
@@ -1371,7 +1410,12 @@ it("reader classroom filters by material without loading bodies and resumes the 
   expect(bridge.call.mock.calls.some(([op]) => op === "course_openmaic_package_projection")).toBe(false);
   bridge.call.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "此材料的课堂" }));
-  const panel = within(await screen.findByRole("dialog", { name: "此材料的课堂" }));
+  const room = await screen.findByRole("region", { name: "此材料的课堂" });
+  expect(room.closest('[role="dialog"]')).toBeNull();
+  expect(screen.queryByRole("dialog",{name:"此材料的课堂"})).toBeNull();
+  expect(editor).not.toBeVisible();
+  const panel = within(room);
+  expect(panel.getByRole("button",{name:"返回阅读"})).toHaveFocus();
   const lesson = await panel.findByRole("button", { name: "打开场景 候选课件" });
   expect(panel.queryByRole("button", { name: /打开场景 其他课件/ })).toBeNull();
   expect(lesson).toHaveTextContent("材料版本 1（历史）");
@@ -1390,6 +1434,7 @@ it("reader classroom filters by material without loading bodies and resumes the 
   fireEvent.click(panel.getByRole("button", { name: "不保存本地阅读位置" }));
   fireEvent.click(panel.getByRole("button", { name: "返回阅读" }));
   expect(await screen.findByRole("textbox", { name: "文档草稿" })).toBe(editor);
+  expect(screen.getByRole("button",{name:"此材料的课堂"})).toHaveFocus();
   expect(bridge.call.mock.calls.some(([op]) => !["documents_list", "course_openmaic_package_projection",
     "document_version", "document_get"].includes(op))).toBe(false);
 });
@@ -1447,7 +1492,7 @@ it.each(["fixed", "changed"] as const)("takes a submitted OpenMAIC question to t
   expect(screen.queryByRole("button",{name:"用学伴复习这道题"})).toBeNull();
   fireEvent.click(history);
   const review = await screen.findByRole("button",{name:"用学伴复习这道题"});
-  expect(screen.getByText(/OpenMAIC 本地评分 0/)).toBeVisible();
+  expect(screen.getByText(/本地评分 0/)).toBeVisible();
   bridge.call.mockClear();
   fireEvent.click(review);
   if (receipt === "changed") {

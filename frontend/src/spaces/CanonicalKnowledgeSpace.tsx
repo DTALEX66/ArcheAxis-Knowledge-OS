@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { coreCommand, listKnowledgeLedger, type KnowledgeLedgerDto, type KnowledgeLedgerItemDto } from "../api/core";
@@ -90,7 +91,7 @@ function FixedResearchPreview({value}:{value:FixedResearch}) {
   </li>)}</ul>:null;
   const openResearch=()=>setOpened({reference:{kind:"document",document_id:origin.document_id,version:origin.version},sha:origin.content_sha256});
   return <section aria-label="固定研究结论">
-    <h5>{document.title} · 研究版本 {origin.version}</h5>
+    <h5>{documentDisplayTitle(document.title)} · 研究版本 {origin.version}</h5>
     <p role="status" aria-label="研究版本对照">{observed?.message ?? "正在核对研究版本…"}</p>
     <p>{conclusion.text}</p>
     <button type="button" onClick={openResearch}>查看固定研究版本</button>
@@ -136,7 +137,7 @@ const ledgerCurrentness: Record<KnowledgeLedgerItemDto["currentness"], string> =
   unavailable: "有效状态暂不可用",
 };
 
-function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: string) => void }) {
+export function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: string, trigger: HTMLButtonElement) => void }) {
   const [page, setPage] = useState<KnowledgeLedgerDto | null>(null);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<{ message: string; retry: "page" | "restart" | "none"; cursor?: string } | null>(null);
@@ -209,7 +210,7 @@ function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (id: str
     return <li className="knowledge-ledger-row" key={item.knowledge_id} data-knowledge-ledger-row=""
       data-knowledge-id={item.knowledge_id} aria-posinset={index + 1} aria-setsize={page?.snapshot_count}
       style={{ top: index * LEDGER_ROW_HEIGHT, height: LEDGER_ROW_HEIGHT }}>
-      <button type="button" title={label} onClick={() => onOpen(item.knowledge_id)}
+      <button type="button" title={label} onClick={event => onOpen(item.knowledge_id, event.currentTarget)}
         onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}>{label}</button>
       <span>{stateLabel(item.status)} · {ledgerCurrentness[item.currentness]}</span>
     </li>;
@@ -369,7 +370,7 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
       {(embedded || ledgerMode !== "new") && <KnowledgeLedger hidden={embedded ? !embeddedLedgerOpen : ledgerMode !== "visible"} onOpen={id => void open(id)} />}
     </div>
     <h4>来源提取文本</h4><ul tabIndex={-1} data-section="transforms" aria-label="来源提取文本列表">{transforms.map(item=><li key={String(item.transform_id)}>{String(item.head)} · 来源 {String(item.source_id)} · 引擎 {String(item.engine)}</li>)}</ul>
-    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button onClick={()=>void selectDocument(String(item.document_id))}>{String(item.title)} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
+    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button onClick={()=>void selectDocument(String(item.document_id))}>{documentDisplayTitle(String(item.title))} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
     {documentId?<div><button onClick={()=>void selectDocument(null)}>关闭搜索文档</button><CanonicalLibrarySpace key={documentId} initialDocumentId={documentId} onDirtyChange={value=>{draftDirty.current=value;}}/></div>:null}
     {selected ? <article aria-label="候选对照" data-knowledge-id={String(selected.knowledge_id)}><h4>类型 {String(selected.title)}</h4><pre>{String(selected.body)}</pre><p>状态 {stateLabel(selected.status)} · 版本 {String(selected.version)}</p><p>{qualificationState==="ready"?"来源与核验标注已读取；采用仍由使用者决定。":qualificationState==="pending"?"来源与核验标注尚未读回；可独立作出采用选择。":"来源与核验标注读取失败，可重新读取；未将失败写成核验通过，也不替代采用选择。"}</p>{qualificationState==="ready"?<RawReceiptButton label="Core 证据与资格回执" payload={qualification} />:null}
       {fixedResearch?<FixedResearchPreview key={String(selected.knowledge_id)} value={fixedResearch}/>:null}

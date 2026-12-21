@@ -23,7 +23,7 @@ use windows_webview2::{
 };
 
 pub(crate) const PREVIEW_LABEL: &str = "openmaic-html-preview";
-const PREVIEW_TITLE: &str = "OpenMAIC · 隔离互动预览";
+const PREVIEW_TITLE: &str = "星环知识系统 · 隔离互动预览";
 const REFUSED: &str = "OPENMAIC_HTML_PREVIEW_REFUSED";
 const UNAVAILABLE: &str = "OPENMAIC_HTML_PREVIEW_UNAVAILABLE";
 const ALREADY_OPEN: &str = "OPENMAIC_HTML_PREVIEW_ALREADY_OPEN";

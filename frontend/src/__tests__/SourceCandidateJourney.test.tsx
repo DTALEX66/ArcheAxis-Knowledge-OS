@@ -341,7 +341,7 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
  fireEvent.click(screen.getByText("研究文档与版本"));
  fireEvent.click(await screen.findByRole("button",{name:"固定研究 · 版本 2"}));
  await screen.findByText("固定研究 · 当前基准版本 2");
- fireEvent.click(screen.getByRole("button",{name:"结论 (1)"}));
+ fireEvent.click(screen.getByRole("button",{name:"记录判断 · 结论 (1)"}));
  const organize=screen.getByRole("button",{name:"从已存结论 1整理候选"});
  expect(organize).toBeEnabled();fireEvent.click(organize);
  fireEvent.click(await screen.findByRole("button",{name:"解析原件并整理为知识候选"}));

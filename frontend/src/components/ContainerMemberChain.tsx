@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "./DiagnosticConsole";
+import { selectReadOnlyText, textareaOriginalRange } from "../presentation/originalTextSelection";
 import { stateLabel } from "../presentation/labels";
 
 type Member = { source_id: string; member: string; origin_ref: string; original_name: string | null; sha256: string; readable: boolean; job_id: string | null };
@@ -71,8 +72,11 @@ export function ContainerMemberChain({ sourceId }: { sourceId: string }) {
 
   function captureSelection(event: { currentTarget: HTMLTextAreaElement }) {
     const { selectionStart, selectionEnd } = event.currentTarget;
-    const text = event.currentTarget.value.slice(selectionStart, selectionEnd);
-    setQuote(text.length ? { start: selectionStart, end: selectionEnd, text } : null);
+    if (!reading || selectionStart === selectionEnd) { setQuote(null); return; }
+    try {
+      const range = textareaOriginalRange(reading.content, selectionStart, selectionEnd);
+      setQuote({ ...range, text: reading.content.slice(range.start, range.end) });
+    } catch { setQuote(null); }
   }
 
   async function promote() {
@@ -124,7 +128,7 @@ export function ContainerMemberChain({ sourceId }: { sourceId: string }) {
       {reading ? (
         <>
           <label htmlFor="member-reading">该成员的识别结果（在此选中原文）</label>
-          <textarea id="member-reading" readOnly rows={8} value={reading.content} onSelect={captureSelection} />
+          <textarea id="member-reading" readOnly rows={8} value={reading.content.replace(/\r\n?/g,"\n")} onKeyDown={selectReadOnlyText} onSelect={captureSelection} />
           <details><summary>识别结果内容指纹</summary><p>原件内容指纹：<code>{reading.raw_sha256}</code></p></details>
           <p>{quote ? `选中 ${quote.text.length} 个 UTF-16 代码单位，偏移 ${quote.start}–${quote.end}` : "尚未选中原文。"}</p>
           <label htmlFor="member-statement">要登记为候选的陈述</label>

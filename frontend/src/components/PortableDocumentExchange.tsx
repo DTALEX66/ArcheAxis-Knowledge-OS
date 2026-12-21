@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { failureMessage } from "../presentation/labels";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { useEffect, useRef, useState } from "react";
@@ -86,7 +87,7 @@ export function PortableDocumentExchange({ saved, onImported, exportOnly = false
     <p>文档包包含已保存的内容、绑定的原件和媒体文件。原件与媒体合计最多 8 MiB，视觉 PPTX 课堂可另含最多 512 KiB 的固定投影，以及合计最多 1 MiB 的内嵌图片和音视频。JSON 包最多 40 MiB。导入会在当前工作区保存一份新文档。</p>
     {exportButton}
     <label>选择本地文档包<input type="file" accept=".json,application/json" disabled={busy||!!pending} onChange={event=>void choose(event.target.files?.[0])}/></label>
-    {selected?<p>待保存：{selected.document.title}；{selected.objects.length} 个绑定原件／媒体。模型核验不是保存前置。</p>:null}
+    {selected?<p>待保存：{documentDisplayTitle(selected.document.title)}；{selected.objects.length} 个绑定原件／媒体。模型核验不是保存前置。</p>:null}
     <button disabled={busy||(!selected&&!pending)} onClick={()=>void importPackage()}>{pending?"检查结果并重试同一次导入":"确认保存为新普通文档"}</button>
     {status}
   </section>;

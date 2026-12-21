@@ -29,7 +29,7 @@ describe("App shell", () => {
     Object.defineProperties(title,{
       getClientRects:{value:()=>[{}]},offsetHeight:{value:28},scrollIntoView:{value:vi.fn()},
     });
-    const start=screen.getByRole("button",{name:"导入"});
+    const start=screen.getByRole("button",{name:"打开小栖"});
     if(focused)start.focus();
     await act(async()=>{for (const [i,callback] of [...frames]) {frames.delete(i); callback(16);}});
     expect(focused?start:title).toHaveFocus();
@@ -39,7 +39,7 @@ describe("App shell", () => {
     render(<App/>);
     const main = screen.getByRole("main");
     expect(screen.queryByRole("complementary", { name: "相关资料" })).not.toBeInTheDocument();
-    const toggle = () => screen.getByRole("button", { name: /^(打开|收起)伴学$/ });
+    const toggle = () => screen.getByRole("button", { name: /^(打开|收起)小栖$/ });
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
     await user.click(toggle());
     const companion = screen.getByRole("complementary", { name: "伴学会话" });
@@ -50,7 +50,7 @@ describe("App shell", () => {
     expect(companion).toHaveAttribute("hidden");
     expect(screen.getByRole("button", { name: "关闭相关资料" })).toHaveFocus();
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: "显示相关资料" })).toHaveFocus();
+    expect(screen.getByTitle("更多")).toHaveFocus();
     await user.click(toggle());
     expect(screen.getByRole("complementary", { name: "伴学会话" })).toBe(companion);
     expect(screen.getByRole("main")).toBe(main);
@@ -249,6 +249,7 @@ describe("App shell", () => {
     const main = screen.getByRole("main");
     const dock = screen.getByRole("navigation", { name: "工作区入口" });
     expect(within(dock).getByRole("button", { name: "工作台" })).toHaveAttribute("aria-current", "page");
+    await user.click(screen.getByTitle("更多"));
     await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
     const menu = screen.getByRole("dialog", { name: "产品导航" });
     await user.click(within(menu).getByText("所有页面", { selector: "summary" }));
@@ -477,6 +478,7 @@ describe("App shell", () => {
 describe("recovery barrier regression",()=>{
  it("blocks portal shortcuts and external hashes synchronously; uncertain restore invalidates old views",async()=>{
   delete window.__TAURI__;window.history.replaceState(null,"","#page=01");render(<App/>);const user=userEvent.setup();
+  await user.click(screen.getByTitle("更多"));
   await user.click(screen.getByRole("button",{name:"全部页面，打开产品导航"}));expect(screen.getByRole("dialog",{name:"产品导航"})).toBeInTheDocument();
   const before=document.querySelector(".app-body");
   act(()=>{window.dispatchEvent(new CustomEvent("workspace-restore-start"));window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true}));window.dispatchEvent(new KeyboardEvent("keydown",{key:"i",ctrlKey:true,altKey:true,bubbles:true}));window.history.replaceState(null,"","#capability/CAP-0050");window.dispatchEvent(new HashChangeEvent("hashchange"));});

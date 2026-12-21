@@ -13,9 +13,9 @@ export const ORBIT_SETTINGS_SECTIONS = [
   {id:"workspace", label:"数据与备份"}, {id:"privacy", label:"隐私与权限"},
   {id:"diagnostics", label:"系统与诊断"},
 ] as const;
-type SettingsSection = typeof ORBIT_SETTINGS_SECTIONS[number]["id"];
+export type SettingsSection = typeof ORBIT_SETTINGS_SECTIONS[number]["id"];
 
-export type SettingsEntry = { section: "models" | "workspace" };
+export type SettingsEntry = { section: SettingsSection };
 export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPage }: { hasUnsavedDrafts?: boolean; entry?: SettingsEntry; onOpenPage?: (page:string)=>boolean|void|"pending" }) {
   const [active, setActive] = useState<SettingsSection>(entry?.section ?? "general");
   useEffect(() => { setActive(entry?.section ?? "general"); }, [entry]);

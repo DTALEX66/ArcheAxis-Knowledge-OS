@@ -38,11 +38,16 @@ beforeEach(()=>{
 });
 afterEach(()=>{delete window.__TAURI__;vi.unstubAllGlobals();vi.restoreAllMocks();window.history.replaceState(null,"","#page=01");});
 async function start(hydrate=true){const view=render(<App/>);await waitFor(()=>expect(screen.getByLabelText("draft-01")).toBeVisible());if(hydrate){await act(async()=>resolveLayout(layoutReply()));await waitFor(()=>expect(screen.getByLabelText("draft-01")).toBeVisible());}return view;}
+function showTools() {
+  const more = screen.getByTitle("更多");
+  if (!more.closest("details")!.open) fireEvent.click(more);
+}
 async function page(id:string){
   const rail=screen.getByRole("navigation",{name:"工作区入口"});
   const daily=rail.querySelector<HTMLButtonElement>(`button[data-page-id="${id}"]`);
   if(daily) fireEvent.click(daily);
   else {
+    showTools();
     fireEvent.click(within(rail).getByRole("button",{name:"全部页面，打开产品导航"}));
     const dialog=screen.getByRole("dialog",{name:"产品导航"});
     fireEvent.click(within(dialog).getByText("所有页面",{selector:"summary"}));
@@ -51,6 +56,7 @@ async function page(id:string){
   await waitFor(()=>expect(document.querySelector(".app-shell")).toHaveAttribute("data-cabin-page",id));
 }
 function revealHomeTab() {
+  showTools();
   const layout = screen.getByTitle("布局与面板");
   fireEvent.click(layout);
   fireEvent.click(screen.getByRole("button", { name: "显示标签栏" }));
@@ -89,6 +95,7 @@ it.each([["左右分栏","new"],["上下分栏","existing"],["并排打开当前
   expect(groups()).toHaveLength(1);
   dirty(true);
   function request(){
+   showTools();
    if(!layout.closest("details")!.open)fireEvent.click(layout);
    const button=screen.getByRole("button",{name:label});
    button.focus();fireEvent.click(button);
@@ -183,7 +190,7 @@ it("late layout hydration cannot reopen a final view the user has already closed
 });
 it("late layout hydration keeps the accepted object presentation instead of replacing it with singleton 03",async()=>{
  await start(false);fireEvent.click(screen.getByRole("button",{name:"模拟打开A"}));await screen.findByLabelText("draft-03");
- fireEvent.click(screen.getByText("布局与面板"));fireEvent.click(screen.getByRole("button",{name:"并排打开当前文档"}));
+ showTools();fireEvent.click(screen.getByTitle("布局与面板"));fireEvent.click(screen.getByRole("button",{name:"并排打开当前文档"}));
  await waitFor(()=>expect(tab("文档 · doc_a")).toHaveAttribute("aria-selected","true"));
  await act(async()=>resolveLayout(layoutReply()));expect(tab("文档 · doc_a")).toHaveAttribute("aria-selected","true");expect(screen.getByText(/已读取已保存的布局；保留当前视图/)).toBeInTheDocument();
 });
@@ -216,7 +223,7 @@ it("native return to an AI family restores the last requested receipt page and r
 it("native object activation preserves full document identity and does not overwrite the singleton reader",async()=>{
  await start();fireEvent.click(screen.getByRole("button",{name:"模拟打开A"}));await screen.findByLabelText("draft-03");
  const main=screen.getByLabelText("draft-03");fireEvent.change(main,{target:{value:"singleton A"}});
- fireEvent.click(screen.getByText("布局与面板"));fireEvent.click(screen.getByRole("button",{name:"并排打开当前文档"}));
+ showTools();fireEvent.click(screen.getByTitle("布局与面板"));fireEvent.click(screen.getByRole("button",{name:"并排打开当前文档"}));
  await waitFor(()=>expect(screen.getAllByLabelText("draft-03")).toHaveLength(2));
  const object=screen.getAllByLabelText("draft-03").find(input=>input!==main)!;fireEvent.change(object,{target:{value:"object A"}});
  await page("17");select("文档 · doc_a");await waitFor(()=>expect(window.location.hash).toBe("#page=03"));
@@ -225,7 +232,7 @@ it("native object activation preserves full document identity and does not overw
 });
 
 it("late automatic layout read cannot undo a user lock",async()=>{
- await start(false);fireEvent.click(screen.getByText("布局与面板"));const lock=screen.getByRole("button",{name:"锁定布局"});fireEvent.click(lock);expect(lock).toHaveAttribute("aria-pressed","true");
+ await start(false);showTools();fireEvent.click(screen.getByTitle("布局与面板"));const lock=screen.getByRole("button",{name:"锁定布局"});fireEvent.click(lock);expect(lock).toHaveAttribute("aria-pressed","true");
  await act(async()=>resolveLayout(layoutReply()));expect(lock).toHaveAttribute("aria-pressed","true");expect(screen.getByRole("button",{name:"左右分栏"})).toBeDisabled();expect(screen.getByText(/已读取已保存的布局；保留当前视图/)).toBeInTheDocument();
 });
 it("explicit working recovery adopts its scene without overwriting a retained document object host",async()=>{
@@ -238,7 +245,7 @@ it("explicit working recovery adopts its scene without overwriting a retained do
   return original(op,p);
  });
  fireEvent.click(screen.getByRole("button",{name:"模拟打开A"}));await screen.findByLabelText("draft-03");const main=screen.getByLabelText("draft-03");
- fireEvent.click(screen.getByText("布局与面板"));fireEvent.click(screen.getByRole("button",{name:"并排打开当前文档"}));await waitFor(()=>expect(tab("文档 · doc_a")).toHaveAttribute("aria-selected","true"));
+ showTools();fireEvent.click(screen.getByTitle("布局与面板"));fireEvent.click(screen.getByRole("button",{name:"并排打开当前文档"}));await waitFor(()=>expect(tab("文档 · doc_a")).toHaveAttribute("aria-selected","true"));
  const object=screen.getAllByLabelText("draft-03").find(input=>input!==main)!;fireEvent.change(object,{target:{value:"object A is not page17"}});
  await waitFor(()=>expect(rejectWrite).toBeTypeOf("function"));await act(async()=>rejectWrite!(new Error("SIMULATED scene write acknowledgement lost")));
  recovery={...structuredClone(failedBase!),recovery_candidates:candidate,recovery_requires_confirmation:true};
@@ -247,7 +254,7 @@ it("explicit working recovery adopts its scene without overwriting a retained do
  await waitFor(()=>expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true"));expect(window.location.hash).toBe("#page=17");expect(object).toHaveAttribute("aria-label","draft-03");expect(object).toHaveValue("object A is not page17");
 });
 
-it("retains one Orbit header and usable Dock controls across the five workspaces and the blueprint", async () => {
+it("retains one Tide masthead and usable Dock controls across the five workspaces and the blueprint", async () => {
   await start();
   const location = screen.getByLabelText("当前工作位置");
   const header = within(location.closest("header")!);
@@ -271,17 +278,17 @@ it("retains one Orbit header and usable Dock controls across the five workspaces
     expect(header.getByRole("group", { name: "搜索与工作空间工具" })).toBe(tools);
     expect(within(tools).getByTitle("更多")).toBe(more);
     expect(header.getByRole("button", { name: "打开全局命令" })).toBe(command);
-    for (const entry of [more, command, views, layout]) expect(entry).toBeVisible();
+    for (const entry of [more, command, header.getByRole("button", {name:"打开小栖"})]) expect(entry).toBeVisible();
     expect(command).toHaveAttribute("aria-keyshortcuts", "Control+K");
 
-    fireEvent.click(more);
+    showTools();
+    for (const entry of [views, layout]) expect(entry).toBeVisible();
     const menu = within(more.closest("details")!);
-    for (const name of ["打开伴学", "使用引导", "系统与诊断"]) {
+    for (const name of ["全部页面，打开产品导航", "打开伴学", "导入", "使用引导", "系统与诊断", "界面与工具设置"]) {
       const action = menu.getByRole("button", { name });
       expect(action).toBeVisible();
       expect(action).toBeEnabled();
     }
-    fireEvent.click(more);
     fireEvent.click(views);
     await waitFor(() => expect(list.getByRole("button", { name: title, current: "page" })).toBeVisible());
     fireEvent.click(views);
@@ -289,6 +296,8 @@ it("retains one Orbit header and usable Dock controls across the five workspaces
     const bar = within(header.getByRole("toolbar", { name: "布局操作" }));
     expect(bar.getByRole("button", { name: "显示标签栏" })).toBeEnabled();
     fireEvent.click(layout);
+    fireEvent.click(more);
+    for (const entry of [views, layout]) expect(entry).not.toBeVisible();
   }
 
   fireEvent.click(command);
@@ -297,9 +306,11 @@ it("retains one Orbit header and usable Dock controls across the five workspaces
   fireEvent.click(within(palette.getByRole("group", { name: "页面" })).getByRole("option", { name: /项目记忆与上下文/ }));
   await waitFor(() => expect(screen.getByLabelText("draft-13")).toBeVisible());
   expect(location).toHaveTextContent("AI 库");
+  showTools();
   fireEvent.click(views);
   fireEvent.click(list.getByRole("button", { name: "全部能力与未来蓝图" }));
   await waitFor(() => expect(screen.getByLabelText("draft-17")).toBeVisible());
+  showTools();
   if (views.closest("details")!.open) fireEvent.click(views);
   fireEvent.click(layout);
   const bar = within(header.getByRole("toolbar", { name: "布局操作" }));

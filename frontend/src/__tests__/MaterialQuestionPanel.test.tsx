@@ -1,8 +1,8 @@
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {fireEvent,render,screen,waitFor,act,within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {webcrypto} from "node:crypto";
-import type {MaterialQuestionRequestDto} from "../api/generated/material-question";
+import {createHash,webcrypto} from "node:crypto";
+import type {MaterialContextRequestDto,MaterialContextResultDto,MaterialQuestionRequestDto} from "../api/generated/material-question";
 import {materialPreviewFixture,materialAnswerFixture} from "./fixtures/materialReceipt";
 import {MaterialQuestionPanel} from "../components/MaterialQuestionPanel";
 const bridge=vi.hoisted(()=>({call:vi.fn(),configuration:{revision:0} as Record<string,unknown>}));vi.mock("../api/core",()=>({coreCommand:(op:string,p:unknown)=>op==="model_configuration_get"?Promise.resolve(bridge.configuration):bridge.call(op,p)}));
@@ -48,6 +48,105 @@ it.each(["reject","wrong-id","invalid-outcome"])("keeps recovered request locked
  fireEvent.click(screen.getByText("查询未确认材料请求"));await screen.findByText("SYNTHETIC confirmed recovery");expect(bridge.call.mock.calls.at(-1)?.[1].body).toEqual({request_id:request.request_id});expect(bridge.call.mock.calls.every(c=>c[0]==="material_question_status")).toBe(true);
 });
 beforeEach(()=>{vi.stubGlobal("crypto",webcrypto);bridge.call.mockReset();previews.clear();bridge.configuration={revision:0};});afterEach(()=>vi.unstubAllGlobals());
+
+const digestText=(text:string)=>createHash("sha256").update(text).digest("hex");
+function localRead({material,selection}:MaterialContextRequestDto,text:string):MaterialContextResultDto {
+ const provenance=material.kind==="document"?{source_id:null,source_revision:null}:
+  {source_id:material.source_id,source_revision:material.raw_sha256,job_id:material.job_id,transform_id:material.transform_id};
+ return {schema:"archeaxis.material-context/v1",network_performed:false,text,proof:{material,selection,provenance,
+  context_sha256:digestText(text),bytes:new TextEncoder().encode(text).length,authority:"unverified_material"}};
+}
+it("checks only original CRLF and emoji bytes locally without a question, model or permission",async()=>{
+ const text="甲\r\n😀乙",quote="\r\n😀";
+ const selection={start_utf16:1,end_utf16:5,quote_sha256:digestText(quote)};
+ bridge.call.mockResolvedValue(localRead({material,selection},quote));
+ render(<MaterialQuestionPanel material={material} text={text}/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.setSelectionRange(1,4);fireEvent.select(area);
+ expect(bridge.call).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByText("核对本次材料"));
+ const body=await screen.findByLabelText("本次材料正文");
+ expect(body.textContent).toBe(quote);
+ expect(body).toHaveAttribute("tabindex","0");
+ expect(bridge.call.mock.calls).toEqual([["material_context_prepare",{body:{material,selection}}]]);
+ expect(screen.queryByText("确认发送本次提问")).toBeNull();
+ area.setSelectionRange(0,1);fireEvent.select(area);
+ expect(screen.queryByLabelText("本次材料正文")).toBeNull();
+});
+
+it("selects complete graphemes in both directions by keyboard without changing the pinned text",async()=>{
+ const text="甲\r\n👩‍🔬e\u0301乙",quote="👩‍🔬e\u0301";
+ render(<MaterialQuestionPanel material={material} text={text}/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.focus();
+ const press=(key:string,shiftKey=false,ctrlKey=false)=>{
+  fireEvent.keyDown(area,{key,shiftKey,ctrlKey});fireEvent.keyUp(area,{key,shiftKey,ctrlKey});
+ };
+ press("End",false,true);press("ArrowLeft");press("ArrowLeft",true);press("ArrowLeft",true);
+ expect([area.selectionStart,area.selectionEnd,area.selectionDirection]).toEqual([2,2+quote.length,"backward"]);
+ expect(area.value.slice(area.selectionStart,area.selectionEnd)).toBe(quote);
+ press("ArrowLeft");press("ArrowRight",true);press("ArrowRight",true);
+ expect([area.selectionStart,area.selectionEnd,area.selectionDirection]).toEqual([2,2+quote.length,"forward"]);
+ fireEvent.keyDown(area,{key:"ArrowRight",isComposing:true});
+ expect(area.value.slice(area.selectionStart,area.selectionEnd)).toBe(quote);
+ expect(bridge.call).not.toHaveBeenCalled();
+ bridge.call.mockResolvedValue(localRead({material,selection:{start_utf16:3,end_utf16:3+quote.length,quote_sha256:digestText(quote)}},quote));
+ fireEvent.click(screen.getByText("核对本次材料"));
+ expect((await screen.findByLabelText("本次材料正文")).textContent).toBe(quote);
+ expect(area.value).toBe(text.replace("\r\n","\n"));
+});
+
+it("checks the full pinned extraction and preserves an independently frozen question when collapsed",async()=>{
+ const text="saved material";
+ const transform={kind:"transform" as const,source_id:"src_a",raw_sha256:"a".repeat(64),job_id:"job_a",transform_id:2,transform_sha256:digestText(text)};
+ bridge.call.mockImplementation(async(op,p)=>op==="material_context_prepare"?localRead(p.body,text):previewFor(p.body,text));
+ render(<MaterialQuestionPanel material={transform} text={text}/>);
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"保留这个问题"}});
+ fireEvent.click(screen.getByText("预览材料提问"));
+ const confirm=await screen.findByText("确认发送本次提问");
+ fireEvent.click(screen.getByText("核对本次材料"));
+ expect(await screen.findByLabelText("本次材料正文")).toHaveTextContent(text);
+ fireEvent.click(screen.getByText("收起本次材料"));
+ expect(screen.queryByLabelText("本次材料正文")).toBeNull();
+ expect(confirm).toBeEnabled();
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["material_question","material_context_prepare"]);
+ expect(bridge.call.mock.calls[1][1]).toEqual({body:{material:transform,selection:null}});
+});
+
+it.each(["version","range","stop"])("discards a delayed material read after a change to %s",async(change)=>{
+ let finish!:(result:unknown)=>void;
+ bridge.call.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+ const view=render(<MaterialQuestionPanel material={material} text="原始全文"/>);
+ fireEvent.click(screen.getByText("核对本次材料"));
+ if(change==="version")view.rerender(<MaterialQuestionPanel material={{...material,version:2}} text="原始全文"/>);
+ else if(change==="range"){
+  const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+  area.setSelectionRange(0,2);fireEvent.select(area);
+ }else fireEvent.click(screen.getByText("停止等待"));
+ await act(async()=>finish(localRead({material,selection:null},"原始全文")));
+ expect(screen.queryByLabelText("本次材料正文")).toBeNull();
+ expect(screen.getByText("核对本次材料")).toBeEnabled();
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+});
+
+it.each(["text","digest","bytes","selection","material","provenance","network"])("does not display mismatched %s from material readback",async(bad)=>{
+ const result=localRead({material,selection:null},"正文");
+ switch(bad){
+  case "text":result.text="foreign response";break;
+  case "digest":result.proof.context_sha256="0".repeat(64);break;
+  case "bytes":result.proof.bytes++;break;
+  case "selection":result.proof.selection={start_utf16:0,end_utf16:2,quote_sha256:digestText("正文")};break;
+  case "material":result.proof.material={...material,version:2};break;
+  case "provenance":result.proof.provenance={source_id:"src_b",source_revision:"b".repeat(64)};break;
+ }
+ bridge.call.mockResolvedValue(bad==="network"?{...result,network_performed:true}:result);
+ render(<MaterialQuestionPanel material={material} documentSource={{source_id:null,source_revision:null}} text="正文"/>);
+ fireEvent.click(screen.getByText("核对本次材料"));
+ expect(await screen.findByRole("alert")).toHaveTextContent("未能核对本次材料");
+ expect(screen.queryByLabelText("本次材料正文")).toBeNull();
+ expect(screen.queryByText("foreign response")).toBeNull();
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+});
 
 it.each([["fast",1024],["deep",2048]] as const)("SYNTHETIC recovers %s no-final-answer through the exact bound budget and an explicitly previewed new request",async(lane,budget)=>{
  const base={endpoint:"http://127.0.0.1:1234/v1",protocol:"openai",model:"unrelated",credential_ref:null,max_tokens:512,timeout_s:120};
@@ -131,6 +230,7 @@ it("invalid text boundaries never change a question into full material or upload
  expect(screen.getByRole("alert")).toHaveTextContent("请重新选择完整的文字");
  expect(screen.queryByText("提问范围 · 固定版本全文")).toBeNull();
  expect(screen.getByText("预览材料提问")).toBeDisabled();
+ expect(screen.getByText("核对本次材料")).toBeDisabled();
  fireEvent.click(screen.getByText("预览材料提问"));
  expect(bridge.call).not.toHaveBeenCalled();
  area.setSelectionRange(1,3);fireEvent.select(area);

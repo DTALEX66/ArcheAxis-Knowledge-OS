@@ -6,6 +6,18 @@ const empty: ModelConfiguration = {schema:"archeaxis.model-configuration/v1", re
 const selected = {fast:"my-local-service",deep:"other-identifier"};
 const inventory = [selected.deep, "unrelated", selected.fast];
 describe("Local model choices", () => {
+  it("uses the final free slot once for the same draft route across both lanes, without merging custom budgets", () => {
+    const profile = {endpoint:"http://127.0.0.1:1234/v1",protocol:"openai" as const,model:"shared",credential_ref:null,max_tokens:512,timeout_s:120};
+    const profiles = Object.fromEntries(Array.from({length:31},(_,i) => ["saved-"+i,{...profile,model:i ? "old-"+i : profile.model}]));
+    const choice = {fast:"shared",deep:"shared"};
+    const draft = addLmStudioPreset({...empty,profiles},["shared"],choice);
+    expect(Object.keys(draft.profiles)).toHaveLength(32);
+    expect(draft.bindings).toHaveLength(8);
+    expect(new Set(draft.bindings.map(binding => binding.profile_id))).toEqual(new Set(["lmstudio-fast"]));
+    expect(draft.profiles["lmstudio-fast"].max_tokens).toBe(4096);
+    expect(draft.profiles["saved-0"].max_tokens).toBe(512);
+    expect(addLmStudioQuickConnection({...draft,bindings:[]},["shared"],choice)).toEqual(draft);
+  });
   it("never selects a model from list order or a familiar name", () => {
     expect(() => addLmStudioQuickConnection(empty, ["qwen3.5-4b", ...inventory], {fast:"",deep:""})).toThrow(/选择模型/);
     const one=addLmStudioQuickConnection(empty,inventory,{fast:selected.deep,deep:selected.deep});

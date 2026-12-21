@@ -43,8 +43,24 @@ describe("审计缺陷回归：实际 App 与 SIMULATED 业务子端口", () => 
     act(() => window.dispatchEvent(new Event("workspace-restore-start"))); fireEvent.click(screen.getByRole("button",{name:"界面与工具设置"})); expect(screen.queryByRole("dialog",{name:"界面与工具"})).not.toBeInTheDocument(); expect(window.location.hash).toBe("#page=01");
     act(() => window.dispatchEvent(new Event("workspace-restore-finish"))); openSettings(); expect(window.location.hash).toBe("#page=19");
   });
-  it("窄窗口自动更新检查对象保留阅读区，显式打开与已打开检查器仍正常", () => {
-    vi.stubGlobal("innerWidth", 640); render(<App />);
+  it("点击星环横标返回工作台时仍保护未保存的内容", async () => {
+    window.history.replaceState(null, "", "#page=02");
+    const user = userEvent.setup();
+    render(<App />);
+    const logo = screen.getByRole("button", { name: "星环知识系统 · 返回工作台" });
+    const setDirty = (dirty: boolean) => act(() => {
+      window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner: "brand", dirty } }));
+    });
+    setDirty(true);
+    await user.click(logo);
+    stayWithUnsavedDraft();
+    expect(window.location.hash).toBe("#page=02");
+    setDirty(false);
+    await user.click(logo);
+    expect(window.location.hash).toBe("#page=01");
+  });
+  it("默认窗口自动更新检查对象保留阅读区，显式打开与已打开检查器仍正常", () => {
+    vi.stubGlobal("innerWidth", 1280); vi.stubGlobal("innerHeight", 800); render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "同步当前条目" }));
     expect(screen.queryByRole("complementary", { name: "相关资料" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "主动检查" }));

@@ -491,7 +491,7 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             } else {
                 "/api/v1/documents"
             };
-            let path = if let Some(cursor) = p.get("cursor") {
+            let mut path = if let Some(cursor) = p.get("cursor") {
                 let cursor = cursor.as_str().ok_or("cursor must be a string")?;
                 if cursor.is_empty()
                     || cursor.len() > 1024
@@ -509,6 +509,12 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             } else {
                 base.into()
             };
+            if let Some(value) = p.get("include_research") {
+                if value.as_bool().ok_or("CORE_COMMAND_RESEARCH_FLAG_INVALID")? {
+                    path.push(if p.get("cursor").is_some() { '&' } else { '?' });
+                    path.push_str("include_research=true");
+                }
+            }
             ("GET", path, None)
         }
         DocumentCreate => ("POST", "/api/v1/documents".into(), Some(body()?)),
@@ -3119,6 +3125,26 @@ mod media_bridge_budget_tests {
             .unwrap();
             assert!(route(&request).is_err());
         }
+    }
+
+    #[test]
+    fn research_previews_require_explicit_document_list_opt_in() {
+        use super::*;
+        let request = |operation, payload| {
+            serde_json::from_value::<Request>(
+                serde_json::json!({"operation":operation,"payload":payload}),
+            )
+            .unwrap()
+        };
+        for (payload, expected) in [
+            (serde_json::json!({"include_research":false}), "/api/v1/documents"),
+            (serde_json::json!({"include_research":true}), "/api/v1/documents?include_research=true"),
+            (serde_json::json!({"cursor":"abc","include_research":true}), "/api/v1/documents?cursor=abc&include_research=true"),
+        ] {
+            assert_eq!(route(&request("documents_list", payload)).unwrap().1, expected);
+        }
+        assert!(route(&request("documents_list", serde_json::json!({"include_research":"true"}))).is_err());
+        assert!(route(&request("knowledge_ledger_list", serde_json::json!({"include_research":true}))).is_err());
     }
 
     #[test]

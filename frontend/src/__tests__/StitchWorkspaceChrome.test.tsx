@@ -150,8 +150,8 @@ it("a delayed menu-strip scroll repositions the open popup without hiding its fo
   expect(knowledge.parentElement).not.toHaveAttribute("open"); expect(knowledge).toHaveFocus();
 });
 
-it.each([{ left: -40, expected: "12px" }, { left: 300, expected: "58px" }])("scroll positioning retains the popup viewport clamp: %j", async ({ left, expected }) => {
-  vi.stubGlobal("innerWidth", 390);
+it.each([{ left: -40, expected: "12px" }, { left: 1190, expected: "948px" }])("scroll positioning retains the popup viewport clamp: %j", async ({ left, expected }) => {
+  vi.stubGlobal("innerWidth", 1280); vi.stubGlobal("innerHeight", 800);
   const user = userEvent.setup();
   const view = render(<StitchWorkspaceMenu onPage={vi.fn()} onNavigation={vi.fn()}/>);
   const knowledge = screen.getByText("知识", { selector: "summary" });

@@ -15,6 +15,7 @@ closed_loop_definition:
 # V01 paused; this contract declares product requirements, never a remote/installation grant.
 scope:
   included:
+    - All frontend UI changes follow the single design registered in docs/current/AAOS-UI-AUTHORITY.json (SUP-042)
     - knowledge-learning object workspace with five stable entry projections and 22 historical page identities, qualified slice by slice
     - official desktop uses dark by default and pure white as the alternative; migration and exact accepted values follow config/product/UI_CONTRACT_V2.json theme_policy, SUP-037 and SUP-041
     - bounded recovery contract and capability discoverability without promoting intent to qualification

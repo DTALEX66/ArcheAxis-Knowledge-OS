@@ -4,36 +4,38 @@ import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
 const knowledge = { knowledge_id: "knowledge_v1", version: "immutable_v1", status: "candidate", body: "SYNTHETIC knowledge", source_id: "source_real", anchor_id: null };
+const bound = { source_id: "source_real", sha256: "a".repeat(64), source_revision: "a".repeat(64) };
 const reference = { kind: "knowledge" as const, knowledge_id: "knowledge_v1" };
 beforeEach(() => { bridge.call.mockReset(); });
 it("SIMULATED: knowledge source jump uses the exact bound ID and immutable ingestion hash", async () => {
-  bridge.call.mockImplementation(async (op: string) => op === "knowledge_get" ? knowledge : { sources: [{ source_id: "other", sha256: "b".repeat(64) }, { source_id: "source_real", sha256: "a".repeat(64) }] });
+  bridge.call.mockImplementation(async (op: string) => op === "knowledge_get" ? knowledge : bound);
   const jump = vi.fn(); render(<PinnedReferencePanel reference={reference} onClose={() => {}} onOpenReference={jump} />);
   fireEvent.click(await screen.findByRole("button", { name: "读取知识绑定的来源原件" }));
   await screen.findByText("SYNTHETIC knowledge"); await act(async () => {});
+  expect(bridge.call).toHaveBeenCalledWith("source_get", {source_id:knowledge.source_id});
   expect(jump).toHaveBeenCalledTimes(1);
   expect(jump).toHaveBeenCalledWith({ kind: "source", source_id: "source_real", sha256: "a".repeat(64) });
 });
 it("SIMULATED: missing bound source is an error and never substitutes another original", async () => {
-  bridge.call.mockImplementation(async (op: string) => op === "knowledge_get" ? knowledge : { sources: [{ source_id: "other", sha256: "b".repeat(64) }] });
+  bridge.call.mockImplementation(async (op: string) => op === "knowledge_get" ? knowledge : { ...bound, source_id: "other" });
   const jump = vi.fn(); render(<PinnedReferencePanel reference={reference} onClose={() => {}} onOpenReference={jump} />);
   fireEvent.click(await screen.findByRole("button", { name: "读取知识绑定的来源原件" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("未换成其他原件"); expect(jump).not.toHaveBeenCalled();
 });
 it("SIMULATED: late source lookup cannot replace a newly selected knowledge object", async () => {
   let done!: (value: unknown) => void;
-  bridge.call.mockImplementation((op: string, p: { id?: string }) => op === "sources_list" ? new Promise(resolve => { done = resolve; }) : Promise.resolve({ ...knowledge, knowledge_id: p.id }));
+  bridge.call.mockImplementation((op: string, p: { id?: string }) => op === "source_get" ? new Promise(resolve => { done = resolve; }) : Promise.resolve({ ...knowledge, knowledge_id: p.id }));
   const jump = vi.fn(); const host = render(<PinnedReferencePanel reference={reference} onClose={() => {}} onOpenReference={jump} />);
   fireEvent.click(await screen.findByRole("button", { name: "读取知识绑定的来源原件" }));
   host.rerender(<PinnedReferencePanel reference={{ kind: "knowledge", knowledge_id: "knowledge_v2" }} onClose={() => {}} onOpenReference={jump} />);
-  await screen.findByText("knowledge_v2"); await act(async () => done({ sources: [{ source_id: "source_real", sha256: "a".repeat(64) }] }));
+  await screen.findByText("knowledge_v2"); await act(async () => done(bound));
   expect(jump).not.toHaveBeenCalled();
 });
 it("SIMULATED: duplicate clicks share one lookup and unmounted lookup cannot navigate", async () => {
   let done!: (value: unknown) => void;
-  bridge.call.mockImplementation((op: string) => op === "sources_list" ? new Promise(resolve => { done = resolve; }) : Promise.resolve(knowledge));
+  bridge.call.mockImplementation((op: string) => op === "source_get" ? new Promise(resolve => { done = resolve; }) : Promise.resolve(knowledge));
   const jump = vi.fn(); const host = render(<PinnedReferencePanel reference={reference} onClose={() => {}} onOpenReference={jump} />);
   const button = await screen.findByRole("button", { name: "读取知识绑定的来源原件" }); fireEvent.click(button); fireEvent.click(button);
-  expect(bridge.call.mock.calls.filter(([op]) => op === "sources_list")).toHaveLength(1); host.unmount();
-  await act(async () => done({ sources: [{ source_id: "source_real", sha256: "a".repeat(64) }] })); expect(jump).not.toHaveBeenCalled();
+  expect(bridge.call.mock.calls.filter(([op]) => op === "source_get")).toHaveLength(1); host.unmount();
+  await act(async () => done(bound)); expect(jump).not.toHaveBeenCalled();
 });

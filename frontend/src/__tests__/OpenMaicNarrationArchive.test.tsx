@@ -258,11 +258,17 @@ it.each(["different scenes", "same scene"])("saves and cold-reopens %s narration
   const first = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
   expect(first).toHaveAttribute("src","blob:first");
   expect(first.controls && first.paused).toBe(true);
+  function metadata(audio:HTMLAudioElement) {
+    Object.defineProperties(audio, { readyState: { value: HTMLMediaElement.HAVE_METADATA }, duration: { value: 1 } });
+    fireEvent.loadedMetadata(audio);
+  }
+  metadata(first);
+  first.currentTime=.275;
   expect(screen.getByText(firstText)).toBeVisible();
   expect(screen.queryByText(nextText)).toBeNull();
   if (sameScene) fireEvent.change(screen.getByLabelText("讲解片段"), { target: { value: "1" } });
   else fireEvent.click(screen.getByRole("button",{name:"下一节"}));
-  const other = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
+  let other = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
   expect(other).toHaveAttribute("src","blob:second");
   expect(other.controls && other.paused).toBe(true);
   expect(screen.getAllByLabelText("课件中的本地讲解语音")).toHaveLength(1);
@@ -271,15 +277,65 @@ it.each(["different scenes", "same scene"])("saves and cold-reopens %s narration
   expect(revokeObjectURL).toHaveBeenCalledWith("blob:first");
   expect(play).not.toHaveBeenCalled();
   expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+  metadata(other);
+  expect(other.currentTime).toBe(0);
+  other.currentTime=.625;
+  if (sameScene) fireEvent.change(screen.getByLabelText("讲解片段"), { target: { value: "0" } });
+  else fireEvent.click(screen.getByRole("button",{name:"上一节"}));
+  const returned = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
+  metadata(returned);
+  expect(returned.currentTime).toBe(.275);
+  expect(screen.getByText(firstText)).toBeVisible();
+  if (sameScene) fireEvent.change(screen.getByLabelText("讲解片段"), { target: { value: "1" } });
+  else {
+    fireEvent.click(screen.getByText("课时目录"));
+    // The fixture deliberately repeats the scene title. Order, not title, identifies a scene.
+    fireEvent.click(screen.getAllByRole("button",{name:later.title})[1]);
+  }
+  other = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
+  metadata(other);
+  expect(other.currentTime).toBe(.625);
+  expect(other.paused).toBe(true);
+  expect(screen.getByText(nextText)).toBeVisible();
+  expect(play).not.toHaveBeenCalled();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_draft")).toHaveLength(0);
   if (sameScene) {
-    Object.defineProperties(other, { readyState: { value: HTMLMediaElement.HAVE_METADATA }, duration: { value: 1 } });
-    other.currentTime = .625;
     fireEvent.click(screen.getByRole("button", { name: "保存课程位置" }));
     expect(await screen.findByText("课程位置已保存并读回。")).toBeVisible();
     const recorded = { scene_order: 2, action_id: "speech-2", audio_sha256: files[4].sha256, offset_ms: 625 };
     expect(positionDocument?.editor_json).toMatchObject({ attrs: { archeaxis_imported_course_position: {
       schema: "archeaxis.imported-course-position/v3", learning_evidence: "NONE", narration: recorded,
     } } });
+    other.currentTime=.875;
+    fireEvent.click(screen.getByRole("button",{name:"上一节"}));
+    fireEvent.click(screen.getByRole("button",{name:"下一节"}));
+    const unsaved = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
+    metadata(unsaved);
+    expect(unsaved.currentTime).toBe(.875);
+    expect(screen.getByLabelText("讲解片段")).toHaveValue("1");
+    fireEvent.click(screen.getByText("转换与呈现说明"));
+    fireEvent.click(screen.getByRole("button",{name:"重新读取课程位置"}));
+    await screen.findByText("已读取保存的课程位置。");
+    const reread = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
+    metadata(reread);
+    expect(reread.currentTime).toBe(.625);
+    fireEvent.change(screen.getByLabelText("讲解片段"), { target: { value: "0" } });
+    const cleared = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
+    metadata(cleared);
+    expect(cleared.currentTime).toBe(0);
+    const original = working.server.workspace_id;
+    try {
+      working.server.workspace_id = "workspace_other";
+      player.rerender(<ImportedCoursePanel />);
+      await waitFor(() => expect(screen.getByRole("button",{name:"下一节"})).toBeEnabled());
+      fireEvent.click(screen.getByRole("button",{name:"下一节"}));
+      fireEvent.change(screen.getByLabelText("讲解片段"), { target: { value: "1" } });
+      const isolated = await screen.findByLabelText<HTMLAudioElement>("课件中的本地讲解语音");
+      metadata(isolated);
+      expect(isolated.currentTime).toBe(0);
+    } finally {
+      working.server.workspace_id=original;
+    }
     player.unmount();
     const reopened = render(<ImportedCoursePanel />);
     fireEvent.click(screen.getByRole("button", { name: "浏览已保存文档" }));

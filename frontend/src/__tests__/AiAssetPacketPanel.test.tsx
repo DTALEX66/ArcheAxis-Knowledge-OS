@@ -23,6 +23,35 @@ it("manual context packet is prepared only after explicit saved authorization an
 it("lost packet acknowledgement freezes exact identity for explicit retry",async()=>{let first=true;const packet=vi.fn(async (r:AssetPacketRequest)=>{if(first){first=false;throw new Error("lost packet ack");}return {...response(r),duplicate:true};});render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);await authorize();fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));await screen.findByRole("alert");expect(packet).toHaveBeenCalledTimes(1);fireEvent.click(screen.getByRole("button",{name:"重试原手工包请求"}));await screen.findByText("已取回原手工包，未发送或执行。");expect(packet.mock.calls[0][0]).toEqual(packet.mock.calls[1][0]);});
 it.each(["grant","purpose","delivery_status"])("rejects %s mismatch instead of claiming prepared or delivered",async(field)=>{const packet=vi.fn(async (r:AssetPacketRequest)=>{const out=response(r);if(field==="grant")out.receipt.grant={...out.receipt.grant,version:99};else if(field==="purpose")out.packet.purpose="错用途";else (out.receipt as J).delivery_status="DELIVERED";return out;});render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);await authorize();fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));await screen.findByRole("alert");expect(screen.queryByText("已准备手工包，未发送或执行。")).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"重试原手工包请求"})).toBeInTheDocument();});
 
+it("reads a packet in place and returns to the same saved grant with Escape",async()=>{
+ const packet=vi.fn(async(r:AssetPacketRequest)=>response(r));
+ render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ await authorize();
+ fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));
+ const trigger=await screen.findByRole("button",{name:/查看已准备的手工包/});
+ fireEvent.click(trigger);
+ const summary=screen.getByRole("region",{name:"手工包内容"});
+ expect(summary).toHaveFocus();expect(summary).toHaveTextContent("准备时的用途：手工接续");
+ expect(summary).toHaveTextContent("此版本未返回引用状态");
+ expect(screen.queryByRole("region",{name:"固定版授权"})).toBeNull();
+ expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled();
+ fireEvent.keyDown(summary,{key:"Escape"});
+ expect(trigger).toHaveFocus();
+ expect(screen.getByLabelText("使用用途")).toHaveValue("手工接续");
+ expect(packet).toHaveBeenCalledTimes(1);
+});
+it("releases a refused request so a user can reselect a saved grant without replaying the packet",async()=>{
+ const packet=vi.fn(async()=>{throw Object.assign(new Error("old grant"),{status:403});});
+ render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ await authorize();
+ fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));
+ await screen.findByText(/本次手工包请求被拒绝/);
+ expect(screen.queryByText("重试原手工包请求")).toBeNull();
+ expect(screen.getByRole("button",{name:"选择已保存资产授权"})).toBeEnabled();
+ expect(screen.queryByText(/已准备手工包/)).toBeNull();
+ expect(packet).toHaveBeenCalledTimes(1);
+});
+
 it("local authorization expiry requires apply and keeps candidate permission until explicit authorization",async()=>{
  const packet=vi.fn();render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);fireEvent.click(screen.getByRole("button",{name:"为当前已采用资产新建授权"}));fireEvent.change(screen.getByLabelText("使用用途"),{target:{value:"限时参考"}});fireEvent.change(screen.getByLabelText("使用授权依据"),{target:{value:"本人决定"}});const local="2033-08-10T11:12:39";fireEvent.change(screen.getByLabelText("授权到期时间（本地时间）"),{target:{value:local}});expect(screen.getByRole("button",{name:"明确授权手工包"})).toBeDisabled();expect(writes).toEqual([]);fireEvent.click(screen.getByRole("button",{name:"为当前已采用资产新建授权"}));expect(parseLocalExpiry((screen.getByLabelText("授权到期时间（本地时间）") as HTMLInputElement).value)).toBe(parseLocalExpiry(local));fireEvent.click(screen.getByRole("button",{name:"取消授权到期时间修改"}));expect(screen.getByLabelText("授权到期时间（本地时间）")).toHaveValue("");
  fireEvent.change(screen.getByLabelText("授权到期时间（本地时间）"),{target:{value:local}});fireEvent.click(screen.getByRole("button",{name:"应用授权到期时间"}));fireEvent.click(screen.getByRole("button",{name:"保存授权候选"}));await screen.findByText("已读回授权候选，尚未生效。");expect(writes[0].body.editor_json.attrs.archeaxis_asset_context_grant.expires_at).toBe(parseLocalExpiry(local));expect(writes[0].body.editor_json.attrs.archeaxis_asset_context_grant.state).toBe("candidate");expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled();expect(packet).not.toHaveBeenCalled();

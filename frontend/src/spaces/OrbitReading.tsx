@@ -1,5 +1,6 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useState, type ReactNode } from "react";
-import { Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, NotebookText, BookOpen, Sparkles } from "lucide-react";
+import { ArrowRight, Bookmark, LayoutGrid, List, Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, NotebookText, BookOpen, Sparkles } from "lucide-react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -30,6 +31,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,onR
   activationRevision?:number;
 }) {
   const visit=useMaterialVisit();
+  const [cards,setCards]=useState(true);
   const [fullNames,setFullNames]=useState(false);
   const core=useCoreReadingPlace();
   const snapshot=core?.phase==="ready"?core.snapshot:null;
@@ -93,13 +95,16 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,onR
   }
   return <>
     <section className="orbit-next" data-empty={empty || undefined} aria-label="接续阅读" aria-busy={checking}>
-      <small><Folder size={16}/> {canResume?"上次保存的阅读位置":"本地资料库"}</small>
+      <small>{canResume?<Bookmark size={17} fill="currentColor"/>:<BookOpen size={17}/>}
+        {canResume?"上次读到":failure?"无法续读":"个人资料库"}{canResume && saved.label && <> · <span>{saved.label}</span></>}
+      </small>
       {checking ? <p role="status">正在核对阅读位置…</p> : <>
       <h3>{fixed ? saved.documentTitle :
-        saved.documentTitle ?? saved.source?.original_name ?? (failure?"无法继续阅读":empty?"资料库还没有资料":"还没有保存阅读位置")}</h3>
+        saved.documentTitle ?? saved.source?.original_name ?? (failure?"无法继续阅读":empty?"从第一份资料开始":"从资料库开始阅读")}</h3>
       {error||failure?<p role="alert">{error||failure?.message}</p>:
-        canResume?<p>{fixed?saved.label:saved.target ? "固定原件 "+saved.target.source_revision.slice(0,12)+" · "+saved.label : null}</p>:null}
-      {canResume?<button className="orbit-primary" onClick={resume}>继续阅读 <ChevronRight size={16}/></button>:
+        canResume && saved.target?<p>固定原件 {saved.target.source_revision.slice(0,12)}</p>:
+        !canResume?<p>{empty?"导入本机文件，保留原件并开始阅读。":"还没有保存阅读位置。"}</p>:null}
+      {canResume?<button className="orbit-primary" onClick={resume}>继续阅读 <ArrowRight size={18}/></button>:
         empty?<button className="orbit-primary" onClick={()=>onNavigate("intake")}>导入第一份资料 <Folder size={16}/></button>:
         failure?.fixedReading?<button className="orbit-primary" onClick={openFixed}>打开固定版本 <ChevronRight size={16}/></button>:
         <button className="orbit-primary" onClick={()=>onNavigate("library")}>打开资料库 <Folder size={16}/></button>}
@@ -112,31 +117,37 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,onR
     </section>
     {!empty && <nav className="orbit-tools" aria-label="工作台常用入口">{tools.map(([name,id,Icon])=>
       <button key={id} onClick={()=>onNavigate(id)}><i><Icon size={18}/></i>{name}<ChevronRight size={14}/></button>)}</nav>}
-    {!empty && <section className="orbit-recent" aria-label="最近资料" data-full-names={fullNames || undefined}>
+    {!empty && <section className="orbit-recent" data-view={cards?"cards":"list"} aria-label="最近资料" data-full-names={fullNames || undefined}>
       <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>
+        {Boolean(sources?.length) && <div className="tide-switch" role="group" aria-label="资料显示方式">
+          <button type="button" aria-label="卡片视图" aria-pressed={cards} onClick={()=>setCards(true)}><LayoutGrid size={15}/></button>
+          <button type="button" aria-label="列表视图" aria-pressed={!cards} onClick={()=>setCards(false)}><List size={15}/></button>
+        </div>}
         {sources?.slice(0,5).some(row=>row.original_name.length>22) &&
           <button type="button" aria-pressed={fullNames} onClick={()=>setFullNames(current=>!current)}>{fullNames?"收起全名":"展开全名"}</button>}
         {findButton}<SavedCitationResume onRead={onRead}/>
         <button onClick={()=>onNavigate("library")}>查看全部</button></header>
       {findPanel}
       {listFailure&&<p role="alert">原件列表读取失败。 <button onClick={()=>refresh(n=>n+1)}>重试</button> <RawReceiptButton label="读取原件列表" payload={listFailure.origin}/></p>}
+      <div className="tide-files">
       {sources?.slice(0,5).map(row=>{
         const format = /\.([a-z0-9]{1,8})$/i.exec(row.original_name)?.[1]?.toUpperCase();
         const Icon = format==="ODS" || format==="XLSX" ? FileSpreadsheet : format==="SRT" ? Captions : FileText;
         const pin = saved.target;
         const here = pin?.source_id===row.source_id && pin.sha256===row.sha256 && pin.source_revision===row.source_revision;
         return (
-        <button className="orbit-file" title={row.original_name} key={row.source_id} onClick={()=>open({source_id:row.source_id,source_revision:row.source_revision,sha256:row.sha256})}>
-          <i data-format={format}><Icon size={16}/></i>
-          <span><b>{row.original_name}</b><small>{format ? format+" · " : ""}固定原件 {row.source_revision.slice(0,10)}{here && " · "+saved.label}</small></span>
+        <button type="button" className="orbit-file" title={row.original_name} key={row.source_id} onClick={()=>open({source_id:row.source_id,source_revision:row.source_revision,sha256:row.sha256})}>
+          <i data-format={format}><Icon size={16}/>{cards && (format||"原件")}</i>
+          <span><b>{row.original_name}</b><small>{!cards && format ? format+" · " : ""}固定原件 {row.source_revision.slice(0,10)}{here && " · "+saved.label}</small></span>
           <span className="commercial-file-state">
             <span className="material-status" data-review={visit.status(row)}>{reviewLabels[visit.status(row)]}</span>
             <small>{row.imported_at?.slice(0,10)}</small>
           </span><ChevronRight size={15}/>
         </button>);})}
+      </div>
       {!sources?.length && onOpenDocument && documents.slice(0,5).map(doc=>
         <button className="orbit-file" key={doc.document_id} onClick={()=>onOpenDocument(doc.document_id)}>
-          <i><FileText size={16}/></i><span><b>{doc.title}</b><small>文档 V{doc.version}</small></span><ChevronRight size={15}/>
+          <i><FileText size={16}/></i><span><b>{documentDisplayTitle(doc.title)}</b><small>文档 V{doc.version}</small></span><ChevronRight size={15}/>
         </button>)}
     </section>}
   </>;

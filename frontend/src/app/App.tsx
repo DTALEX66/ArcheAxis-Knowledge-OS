@@ -1,3 +1,4 @@
+import { ClassroomLocation } from "../spaces/ReaderClassroom";
 import { MaterialVisit } from "../presentation/materialVisit";
 import { workspaceDialogOpen } from "../presentation/focus";
 import { CoreWorkingStateSession, isSavedPracticeReturn, teachingDraftNeedsProtection, type LearningDraft, type WorkingRead } from "../presentation/coreWorkingState";
@@ -26,9 +27,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { SpaceId, SPACES } from "../spaces/spaces";
 import { StatusBar } from "../components/StatusBar";
 import { SpaceRail } from "../components/SpaceRail";
+import { Moon, Sun } from "lucide-react";
+import qiPortrait from "../assets/tide/qi.png";
 import { MotionConfig } from "motion/react";
 import { ActivityDock } from "../components/ActivityDock";
 import { Inspector, type InspectionTarget } from "../components/Inspector";
+import type { SettingsEntry, SettingsSection } from "../spaces/StitchSettingsSpace";
 import { SpaceView, canonicalSurface } from "../spaces/SpaceView";
 import type {ReaderFocusRequest} from "../spaces/CanonicalLibrarySpace";
 import { DockWorkspace, type DockNavigationTarget } from "../workspace/DockWorkspace";
@@ -103,6 +107,12 @@ function recoverySummary(state: WorkingRead["recovery_candidates"] | undefined):
   return items.length ? "待恢复内容包括 " + items.join("、") + "。" : "请核对上次的工作进度。";
 }
 
+function hasProtectedWork(state: WorkingRead["state"]) {
+  return !!state.pending_original || Object.values(state.teaching_drafts ?? {}).some(teachingDraftNeedsProtection) ||
+    [state.drafts, state.pending_jobs, state.pending_reviews, state.learning_drafts, state.pending_machine]
+      .some(items => Object.keys(items ?? {}).length > 0);
+}
+
 function AppBody() {
   const working=useCoreWorkingState();
   const { theme, setTheme } = useAaosTheme();
@@ -124,7 +134,9 @@ function AppBody() {
   const companionPanel = useRef<HTMLElement>(null);
   const focusNextAuxiliary = useRef(false);
   const [uiPageId,setUiPageId] = useState<string|undefined>(initialNavigation?.capabilityId ? "18" : initialNavigation?.pageId ?? (initialNavigation ? undefined : "01"));
-  const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;result?:{source_id:string;sha256:string;jobId:string}}>();
+  const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;taskId?:string;result?:{source_id:string;sha256:string;jobId:string}}|undefined>(
+    initialNavigation?.view==="index" ? {id:"17", sequence:1, taskId:initialNavigation.taskId} : undefined);
+  const [inClassroom,setInClassroom] = useState(false);
   const [openedDocumentId,setOpenedDocumentId] = useState<string|undefined>();
   const [activeDockPanelId,setActiveDockPanelId] = useState<string>();
   const [dockNavigationRevision,setDockNavigationRevision] = useState(0);
@@ -231,7 +243,19 @@ function AppBody() {
           const startup=firstPageFocus.current;
           firstPageFocus.current=false;
           if(startup && document.activeElement && document.activeElement!==document.body)return;
-          if(host?.contains(document.activeElement)&&document.activeElement?.matches("input,textarea,[contenteditable=true],[data-reader-position]"))return;
+          if(host?.contains(document.activeElement)&&document.activeElement?.matches("input,textarea,[contenteditable=true],[data-reader-position],[data-task-id]"))return;
+          // Restoring a saved dock layout can detach a focused catalog row.
+          // Use the accepted target only if it survived the restore and filters.
+          if (uiPageId === "17" && pageRequest?.id === "17" && pageRequest.taskId) {
+            const row = Array.from(host?.querySelectorAll<HTMLElement>("[data-task-id]") ?? [])
+              .find(el => el.dataset.taskId === pageRequest.taskId && el.getClientRects().length &&
+                !el.closest("[inert],[hidden],[aria-hidden=true]"));
+            if (row) {
+              row.focus({preventScroll:true});
+              row.scrollIntoView?.({block:"center",inline:"nearest",behavior:"instant"});
+              return;
+            }
+          }
           heading.tabIndex=-1;
           heading.focus({preventScroll:true});
           heading.scrollIntoView?.({block:"nearest",inline:"nearest",behavior:"instant"});
@@ -242,20 +266,11 @@ function AppBody() {
     };
     frame=requestAnimationFrame(focusTitle);
     return ()=>cancelAnimationFrame(frame);
-  },[uiPageId,railKeyboardPage,drawerOpen,navigationOpen,initialLayoutReady,contentEntered]);
-  const [wideRail, setWideRail] = useState(() => window.matchMedia?.("(min-width: 961px) and (min-height: 625px)").matches ?? false);
-  useEffect(() => {
-    const query = window.matchMedia?.("(min-width: 961px) and (min-height: 625px)");
-    if (!query) return;
-    const sync = () => setWideRail(query.matches);
-    sync();
-    query.addEventListener?.("change", sync);
-    return () => query.removeEventListener?.("change", sync);
-  }, []);
+  },[uiPageId,railKeyboardPage,drawerOpen,navigationOpen,initialLayoutReady,contentEntered,pageRequest]);
   const [researchMaterialsHost, setResearchMaterialsHost] = useState<HTMLDivElement | null>(null);
   const closeReference = useCallback(() => {
     if (document.activeElement?.closest(".fusion-reference")) {
-      document.querySelector<HTMLElement>("button.inspector-trigger")?.focus();
+      document.querySelector<HTMLElement>(".orbit-utilities:not([open]) > summary, button.inspector-trigger")?.focus();
     }
     if (showResearchPreview) setResearchPreviewOpen(false);
     else setInspectorOpen(false);
@@ -433,7 +448,8 @@ function AppBody() {
   const navigate = useCallback((id:SpaceId)=>guardTransition(()=>enterSpace(id))===true,
     [enterSpace,guardTransition]);
 
-  const [settingsEntry, setSettingsEntry] = useState<{ section: "models" | "workspace" }>();
+  const [settingsEntry, setSettingsEntry] = useState<SettingsEntry|undefined>(
+    initialNavigation?.view==="models" ? {section:"models"} : undefined);
   const requestPage = useCallback((id:string, keepRailFocus = false, onAccepted?:()=>void, stillCurrent?:()=>boolean, returningToDraft=false) => {
     const page=findUiPage(id);
     if (!page || (stillCurrent && !stillCurrent())) return false;
@@ -457,8 +473,8 @@ function AppBody() {
       onAccepted?.();
     },!same && !retainedAiJourney && !returningToDraft);
   },[enterSpace, guardTransition, uiPageId, activeSpace, selectedCapabilityId, requestDockNavigation]);
-  const requestSettingsSection = useCallback((section: "models" | "workspace", accepted: () => void) =>
-    requestPage("19", false, () => { setSettingsEntry({section}); accepted(); }), [requestPage]);
+  const requestSettingsSection = useCallback((section: SettingsSection, accepted?: () => void) =>
+    requestPage("19", false, () => { setSettingsEntry({section}); accepted?.(); }), [requestPage]);
   const openPage=useCallback((id:string,keepRailFocus=false)=>requestPage(id,keepRailFocus)===true,[requestPage]);
   const openPracticePreparation = useCallback((preparation: PblPracticeSnapshot) => {
     requestPage("08",false,()=>setInitialPracticePreparation(preparation));
@@ -574,6 +590,8 @@ function AppBody() {
         navigationHash.current = window.location.hash;
         requestDockNavigation();
         setRailKeyboardPage(null);
+        if(target.pageId==="17") setPageRequest(last=>({id:"17",sequence:(last?.sequence??0)+1,taskId:target.taskId}));
+        if(target.pageId==="19") setSettingsEntry(target.view==="models"?{section:"models"}:undefined);
         setUiPageId(target.capabilityId ? "18" : target.pageId);
         setActiveSpace(target.spaceId);
         setSelectedCapabilityId(target.capabilityId);
@@ -968,7 +986,18 @@ function AppBody() {
       if(hydratedSession.current!==working.session) {
         hydratedSession.current=working.session;
         requestDockNavigation();
-        const page=findUiPage(snapshot.state.page_id??"");
+        // An explicit index/settings link wins over the last idle page only.
+        // Recovery and pending work always retain their original destination.
+        const target=resolveNavigationHash(navigationHash.current);
+        const requested=target?.view && !draftDirty.current && !read.pending_document_id && !hasProtectedWork(snapshot.state);
+        if (target?.view && !requested) {
+          setPageRequest(undefined);
+          setSettingsEntry(undefined);
+          const restored = "#page=" + (snapshot.state.page_id ?? "01");
+          window.history.replaceState(null, "", window.location.pathname + window.location.search + restored);
+          navigationHash.current = restored;
+        }
+        const page=findUiPage((requested ? target.pageId : snapshot.state.page_id)??(target?.view ? "01" : ""));
         if(page){setUiPageId(page.id);setActiveSpace(page.space);setSelectedCapabilityId(null);}
         setOpenedDocumentId(snapshot.state.active_document??undefined);
       }
@@ -980,7 +1009,7 @@ function AppBody() {
     if(!desktop)return;
     // Scene CAS status also includes page/opened-object bookkeeping. Only actual
     // content drafts or a frozen create request own the content navigation guard.
-    const dirty=Object.values(working.state.teaching_drafts??{}).some(teachingDraftNeedsProtection)||Object.keys(working.state.drafts).length>0||Boolean(working.state.pending_original)||Object.keys(working.state.pending_jobs??{}).length>0||Object.keys(working.state.pending_reviews??{}).length>0||Object.keys(working.state.learning_drafts??{}).length>0||Object.keys(working.state.pending_machine??{}).length>0;
+    const dirty=hasProtectedWork(working.state);
     if(dirty)draftOwners.current.add("core-working-state");else draftOwners.current.delete("core-working-state");
     draftDirty.current=draftOwners.current.size>0;setUnsavedDrafts(draftDirty.current);
   },[desktop,working.state,working.status,workspaceEpoch]);
@@ -1101,7 +1130,7 @@ function AppBody() {
   ];
   const toggleCompanion = () => {
     if (restoringRef.current || recoveryBarrier.current) return;
-    if (companionOpen) document.querySelector<HTMLElement>(".orbit-utilities:not([open]) > summary, .fusion-companion-trigger")?.focus();
+    if (companionOpen) document.querySelector<HTMLElement>(".tide-companion-trigger, .orbit-utilities:not([open]) > summary, .fusion-companion-trigger")?.focus();
     else {
       closeReference();
       if (researchReference) setResearchPreviewOpen(false);
@@ -1109,19 +1138,48 @@ function AppBody() {
     }
     setCompanionOpen(!companionOpen);
   };
-  const toolsInRail = wideRail && !learningFocus;
   const viewTools = desktop && <div className="fusion-view-tools" ref={setDockToolsHost} />;
-  const rail=<FusionWorkspaceRail pageId={uiPageId} onPage={(page,keepFocus)=>{
+  function mast(settings?:React.ReactNode, navigation?:React.ReactNode) {
+    return <>
+        {learningFocus && viewTools}
+        {!learningFocus && <button type="button" className="tide-companion-trigger" title="小栖 · 伴学会话"
+          aria-label={companionVisible ? "收起小栖" : "打开小栖"} aria-expanded={companionVisible}
+          onClick={toggleCompanion}>
+          <span aria-hidden="true"><i><img src={qiPortrait} alt=""/></i></span>小栖
+        </button>}
+      <StatusBar
+        mastActions={<>{!learningFocus&&<button type="button" className="commercial-theme" aria-label={theme==="white"?"切换到暗黑主题":"切换到纯白主题"}
+          onClick={()=>setTheme(theme==="white"?"black":"white")}>{theme==="white"?<Moon size={18}/>:<Sun size={18}/>}</button>}{settings}</>}
+        auxiliaryActions={learningFocus ? undefined : <>{navigation}{auxiliaryActions}{viewTools}</>}
+        key={desktopReady ? "connected-tools" : "unavailable-tools"}
+        activeSpace={activeSpace}
+        backendState={!desktop
+          ? "web"
+          : verificationPending ? "checking" : desktopReady ? "available" : "unavailable"}
+        externalDev={recoveryStatus?.external_dev === true}
+        onPage={openPage} onNavigate={navigate}
+        onOpenCapability={openCapability}
+        selectedCapabilityId={selectedCapabilityId}
+        onCommandPaletteOpenChange={setCommandPaletteOpen}
+        onOpenObject={(reference,sha)=>{if(!restoringRef.current&&!recoveryBarrier.current){setSearchedObject(reference);setSearchedContentSha(sha);}}}
+        inspectorOpen={referenceVisible}
+        onToggleInspector={toggleInspector}
+      />
+    </>;
+  }
+  const shownPage = inClassroom && uiPageId==="03" ? "06" : uiPageId;
+  const rail=<FusionWorkspaceRail mast={compactRail?undefined:mast} pageId={shownPage} onPage={(page,keepFocus)=>{
     const accepted=openPage(page,keepFocus);
     if(compactRail&&!keepFocus){
       drawerSelected.current=accepted&&page!==uiPageId;
       setDrawerOpen(false);
     }
     return accepted;
-  }} onNavigation={()=>{setDrawerOpen(false);setNavigationOpen(true);}} viewTools={toolsInRail && viewTools}/>;
+  }} onNavigation={()=>{setDrawerOpen(false);setNavigationOpen(true);}}/>;
 
   const auxiliaryActions = !learningFocus && <>
     <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={toggleCompanion}><AaosIcon name="HumanAi" size={17} />{companionVisible ? "收起伴学" : "打开伴学"}</button>
+    <button type="button" onClick={()=>openPage("16")}><AaosIcon name="ImportDocument" size={17}/>导入</button>
     <button type="button" data-fusion-help="" aria-label="使用引导" title="使用引导" onClick={requestFirstUseGuide}><AaosIcon name="Help" size={17}/>使用引导</button>
   </>;
   return (
@@ -1137,28 +1195,11 @@ function AppBody() {
           <button type="button" onClick={()=>setDrawerOpen(false)}>关闭导航抽屉</button>
           {rail}
         </AaosDialog>}
-        <div className="fusion-brand"><img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} /></div>
-        <div className="fusion-location" aria-label="当前工作位置"><span className="orbit-location-root">个人空间 <span aria-hidden="true">/</span></span> <strong>{workspaceEntryLabel(uiPageId) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
-        {!toolsInRail && viewTools}
-      <StatusBar
-        auxiliaryActions={auxiliaryActions}
-        key={desktopReady ? "connected-tools" : "unavailable-tools"}
-        activeSpace={activeSpace}
-        backendState={!desktop
-          ? "web"
-          : verificationPending ? "checking" : desktopReady ? "available" : "unavailable"}
-        externalDev={recoveryStatus?.external_dev === true}
-        onPage={openPage} onNavigate={navigate}
-        onOpenCapability={openCapability}
-        selectedCapabilityId={selectedCapabilityId}
-        onCommandPaletteOpenChange={setCommandPaletteOpen}
-        onOpenObject={(reference,sha)=>{if(!restoringRef.current&&!recoveryBarrier.current){setSearchedObject(reference);setSearchedContentSha(sha);}}}
-        inspectorOpen={referenceVisible}
-        onToggleInspector={toggleInspector}
-      />
-        {!learningFocus&&<button type="button" className="commercial-theme" aria-label={theme==="white"?"切换到暗黑主题":"切换到纯白主题"}
-          onClick={()=>setTheme(theme==="white"?"black":"white")}>◐</button>}
-        {!learningFocus&&<button type="button" className="commercial-import" onClick={()=>openPage("16")}>导入</button>}
+        <button type="button" className="fusion-brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
+          <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
+        </button>
+        <div className="fusion-location" aria-label="当前工作位置"><span className="orbit-location-root">个人空间 <span aria-hidden="true">/</span></span> <strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
+        {!learningFocus && !compactRail ? rail : mast()}
       </header>
       {nativeClosePending ? <p role="status">正在确认退出，页面编辑已暂停；取消退出后可继续。</p> : null}
       {nativeCloseError ? <p role="alert">{nativeCloseError}</p> : null}
@@ -1166,7 +1207,7 @@ function AppBody() {
       {workspaceRestoring ? <div role="status" className="workspace-restore-overlay">正在恢复工作区，请等待读取完成…</div> : null}
       {workingNotice}
 
-      {!learningFocus && <AaosDialog brief title="产品导航" description="选择要打开的页面。" open={navigationOpen} onOpenChange={setNavigationOpen} onCloseAutoFocus={event=>{const pending=pendingSection.current;pendingSection.current=null;event.preventDefault();if(pending){activateSection(pending);return;}(menuTrigger.current??document.querySelector<HTMLButtonElement>('button[aria-label="全部页面，打开产品导航"]'))?.focus();}} contentClassName="ui-navigation-drawer"><button onClick={()=>setNavigationOpen(false)}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{setNavigationOpen(false);globalThis.setTimeout(()=>focusRegion(region),120);}} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
+      {!learningFocus && <AaosDialog brief title="产品导航" description="选择要打开的页面。" open={navigationOpen} onOpenChange={setNavigationOpen} onCloseAutoFocus={event=>{const pending=pendingSection.current;pendingSection.current=null;event.preventDefault();if(pending){activateSection(pending);return;}(menuTrigger.current??document.querySelector<HTMLElement>('.orbit-utilities:not([open]) > summary, button[aria-label="全部页面，打开产品导航"]'))?.focus();}} contentClassName="ui-navigation-drawer"><button onClick={()=>setNavigationOpen(false)}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{setNavigationOpen(false);globalThis.setTimeout(()=>focusRegion(region),120);}} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
         <button type="button" onClick={()=>openPage("17")}>全部能力与规划</button>
         <details className="fusion-all-pages">
           <summary>所有页面</summary>
@@ -1175,14 +1216,13 @@ function AppBody() {
         </details>
         {!selectedCapabilityId && ["02","03","16","17","19","20"].includes(uiPageId ?? "03") && <ContextNav active={activeSpace} onNavigate={navigate} sections={sections} activeSection={activeSection} onSection={section=>{if(restoringRef.current||section.state!=="ready")return;pendingSection.current=section;setNavigationOpen(false);globalThis.setTimeout(()=>{if(pendingSection.current!==section)return;pendingSection.current=null;activateSection(section);},120);}} />}</AaosDialog>}
       <div className="app-body" key={`workspace:${workspaceEpoch}`} aria-busy={workspaceRestoring}>
-        {!learningFocus && !compactRail && rail}
-        <MaterialVisit><div className="fusion-desk" data-side-by-side={referenceVisible || companionVisible || undefined} data-research-workspace={researchReference || undefined}>
+        <MaterialVisit><ClassroomLocation.Provider value={setInClassroom}><div className="fusion-desk" data-side-by-side={referenceVisible || undefined} data-research-workspace={researchReference || undefined}>
         <main className="app-center" role="main" aria-label="当前空间内容">
           {searchedObject?<PinnedReferencePanel reference={searchedObject} expectedDocumentSha={searchedContentSha} onClose={()=>setSearchedObject(null)} onOpenReference={reference=>{setSearchedObject(reference);setSearchedContentSha(undefined);}}/>:null}
 
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
-          {contentEntered?(desktop?<DockWorkspace onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+          {contentEntered?(desktop?<DockWorkspace onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView onSettingsSection={requestSettingsSection} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
         {referenceVisible && <div className="fusion-reference"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); closeReference(); } }}>
@@ -1190,10 +1230,10 @@ function AppBody() {
         </div>}
         {contentEntered && <aside className="fusion-reference fusion-companion" ref={companionPanel} tabIndex={-1} hidden={!companionVisible} aria-label="伴学会话"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); toggleCompanion(); } }}>
-          <div className="fusion-panel-bar"><strong>伴学助手</strong><button type="button" onClick={toggleCompanion}>收起伴学</button></div>
+          <div className="fusion-panel-bar"><strong>小栖 · 伴学助手</strong><button type="button" onClick={toggleCompanion}>收起伴学</button></div>
           <ConversationPanel slot="sidebar" />
         </aside>}
-        </div></MaterialVisit>
+        </div></ClassroomLocation.Provider></MaterialVisit>
       </div>
       {!learningFocus && <ActivityDock onResult={result=>requestPage("16",false,()=>setPageRequest(last=>last?.id==="16"?{...last,result}:last))} onTasks={()=>openPage("22")} key={`activity:${workspaceEpoch}`} onInspect={inspect} commandPaletteOpen={commandPaletteOpen} />}
       <WorkspaceContextMenu onPage={openPage} onCompanion={toggleCompanion} onInspector={toggleInspector} companionOpen={companionVisible} inspectorOpen={referenceVisible} disabled={workspaceRestoring} workspaceActions={!learningFocus}/>

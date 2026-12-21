@@ -31,8 +31,16 @@ from playwright.sync_api import Route, sync_playwright
 
 if __package__:
     from .browser_color import composite
-else:
+    from .window_acceptance import DESKTOP_MATRIX
+elif __name__ == "__main__":
     from browser_color import composite
+    from window_acceptance import DESKTOP_MATRIX
+else:
+    # File-based probes can load this module without putting scripts/ on sys.path.
+    from runpy import run_path
+
+    composite = run_path(str(Path(__file__).with_name("browser_color.py")))["composite"]
+    DESKTOP_MATRIX = run_path(str(Path(__file__).with_name("window_acceptance.py")))["DESKTOP_MATRIX"]
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -67,30 +75,6 @@ URL = f"http://127.0.0.1:{PORT}"
 API_PREFIX = "/" + "api"
 WORKSPACE_PREFIX = "/" + "workspace"
 
-# The owner scoped the formal UI to the desktop host on 2026-10-07 and retired the phone
-# end, so this matrix is Windows desktop resolutions plus the CSS viewports that
-# 125/150/200% display scaling leaves behind them (physical pixels / scale).
-DESKTOP_MATRIX: tuple[tuple[str, int, int, float], ...] = (
-    ("1920x1080@100", 1920, 1080, 1.0),
-    ("2560x1440@100", 2560, 1440, 1.0),
-    ("1440x1000@100", 1440, 1000, 1.0),
-    ("1280x800@100", 1280, 800, 1.0),
-    ("1024x768@100", 1024, 768, 1.0),
-    # Retain the inherited 900/840 content-layout boundaries; chrome now also compacts
-    # at <=1100 CSS width or <=760 CSS height, covered by 1024/1280@150/960@200.
-    ("900x800@100", 900, 800, 1.0),
-    ("840x800@100", 840, 800, 1.0),
-    # 760 and 640 are inside the shell's supported range; 640x480 is the exact floor the
-    # window now refuses to go below, so the gate measures the boundary rather than a
-    # fictional one. Measured before the minimum was declared: 640 renders clean, 520 pushes
-    # 120px of the reading column outside the viewport.
-    ("760x800@100", 760, 800, 1.0),
-    ("640x800@100", 640, 800, 1.0),
-    ("640x480@100", 640, 480, 1.0),
-    ("1920x1080@125", 1536, 864, 1.25),
-    ("1920x1080@150", 1280, 720, 1.5),
-    ("1920x1080@200", 960, 540, 2.0),
-)
 AAOS_THEME_IDS = ("black", "white")
 CHROME_BANDS = {
     "header": ".fusion-header",
@@ -98,6 +82,14 @@ CHROME_BANDS = {
     "center": ".app-center",
     "dock": ".activity-dock",
 }
+
+
+def viewport_options(viewport: tuple[str, int, int, float]) -> dict:
+    """All A0 browser contexts use the active desktop acceptance policy."""
+    if viewport not in DESKTOP_MATRIX:
+        raise ValueError(f"Unregistered acceptance viewport: {viewport!r}")
+    _, width, height, scale = viewport
+    return {"viewport": {"width": width, "height": height}, "device_scale_factor": scale}
 
 
 def chrome_bands(page):
@@ -202,7 +194,9 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
           box:[rect.width,rect.height], decoded:[img.naturalWidth,img.naturalHeight]};
     }""")
     assert mark['sha256'] == sha256(svg.read_bytes()).hexdigest(), mark
-    assert abs(mark["box"][0] - 148) <= 1, mark
+    size = (page.viewport_size["width"], page.viewport_size["height"])
+    expected_width = {(1280, 800): 236, (1920, 1080): 272}[size]
+    assert abs(mark["box"][0] - expected_width) <= 1, mark
     assert min(mark['box']) >= 24 and abs(mark['box'][0]/mark['box'][1] - viewbox[2]/viewbox[3]) < .03, mark
     raster = node.evaluate("""img => {
       const r=img.getBoundingClientRect(), canvas=document.createElement('canvas');
@@ -228,6 +222,22 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
     mark['paint_contrast'] = (levels[1] + .05) / (levels[0] + .05)
     mark['intrinsic_viewbox'] = viewbox
     assert mark['paint_contrast'] >= 3, (theme, viewport, mark)
+    # In AAOS-2.svg the Chinese name is below the Latin line to the right of
+    # the emblem. A clipped wordmark can still pass the overall median.
+    background = median(backdrop)
+    name_pixels = [
+        (i // painted.width, luminance(pixel))
+        for i, (pixel, opacity) in enumerate(zip(pixels, alpha, strict=True))
+        if opacity >= 160 and i % painted.width > .45 * painted.width
+        and i // painted.width >= .60 * painted.height
+    ]
+    assert name_pixels, ("missing Chinese wordmark", mark)
+    visible_rows = {
+        row for row, level in name_pixels
+        if (max(background, level) + .05) / (min(background, level) + .05) >= 3
+    }
+    mark["chinese_visible_rows"] = len(visible_rows)
+    assert len(visible_rows) >= (11 if expected_width == 236 else 13), ("clipped Chinese wordmark", mark)
     return {"top_mark": mark}
 
 
@@ -1031,14 +1041,12 @@ def check_geometry(
     bands: dict[str, str],
 ) -> dict[str, object]:
     """Fail unless every declared band is present, none overlaps, and none escapes the viewport."""
-    assert geometry["scrollWidth"] <= geometry["clientWidth"], geometry
+    assert geometry["scrollWidth"] <= geometry["clientWidth"] <= width, geometry
     assert geometry["dock"]["bottom"] <= height + 0.5, geometry
     main = geometry["main"]
     assert geometry["header"]["bottom"] <= main["y"] + 1, geometry
-    if width <= 760:
-        assert geometry["rail"]["bottom"] <= main["y"] + 1, geometry
-    else:
-        assert geometry["rail"]["right"] <= main["x"] + 1, geometry
+    # The workspace navigation shares the Tide header at both accepted sizes.
+    assert geometry["rail"]["bottom"] <= main["y"] + 1, geometry
     assert main["width"] >= 280 and main["height"] > 100, geometry
     assert geometry["body"]["bottom"] <= geometry["dock"]["y"] + 1, geometry
     # The Stitch shell keeps one related-materials inspector beside the reading column; a second
@@ -1059,10 +1067,6 @@ def check_geometry(
     assert not geometry["unscrollableBands"], geometry
     assert not geometry["escapedChildren"], geometry
     assert geometry["motionFast"] == "0ms", geometry
-    console = geometry.get("console", {"width": width, "height": height})
-    if console["width"] <= 1200 or console["height"] <= 760:
-        # Compact chrome also serves short scaled desktop viewports. Keep the reading floor.
-        assert geometry["main"]["width"] >= 280, geometry
     return geometry
 
 
@@ -1281,10 +1285,8 @@ def open_library_page(
     The template probes each need their own browsing context (a faulted transport must not leak
     into the geometry run and back), so the shared set-up lives here rather than being copied.
     """
-    _, width, height, scale = viewport
     context = browser.new_context(
-        viewport={"width": width, "height": height},
-        device_scale_factor=scale,
+        **viewport_options(viewport),
         reduced_motion="reduce",
         service_workers="block",
     )
@@ -1633,9 +1635,7 @@ def read_semantic_reading(browser, viewport, problems, theme):
         row = library.get_by_role("button", name="打开文档 引用目标 1 · 独立历史正文", exact=True)
         row.wait_for()
         library_targets = check_shell_pointer_targets(page)
-        # Loaded rows can legitimately start below the fold at scaled/short
-        # viewports. Scroll the real nested surface before measuring the hit
-        # target; clipping and pointer reachability remain mandatory.
+        # Scroll the real nested surface before checking a row below the fold.
         row.scroll_into_view_if_needed()
         library_row = visible_control_box(row)
         library_shot = ARTIFACTS / f"semantic-library-{theme}-{label}.png"
@@ -1696,16 +1696,11 @@ def read_semantic_reading(browser, viewport, problems, theme):
         doc, details = geometry["document"], geometry["details"]
         assert doc["width"] > 100 and doc["right"] <= geometry["width"] + 1, geometry
         assert details["width"] > 100 and details["right"] <= geometry["width"] + 1, geometry
-        # Side rails leave less room than the window width; the selected UI
-        # stacks reading details below the document in a narrow content container.
-        if geometry["container_width"] > 960:
-            assert doc["right"] <= details["x"], geometry
-        else:
-            assert doc["bottom"] <= details["y"], geometry
+        # The inspector can change the layout inside the same application window.
+        assert doc["right"] <= details["x"] or doc["bottom"] <= details["y"], geometry
         inspector_box = geometry["inspector"]
         assert inspector_box["width"] > 200 and inspector_box["right"] <= geometry["width"] + 1, geometry
         assert geometry["scroll_width"] <= geometry["width"], geometry
-        # Scroll the inspector into the narrow workbench before checking the close control.
         geometry["shell_targets"] = check_shell_pointer_targets(page)
         geometry["library_targets"] = library_targets
         inspector.get_by_role("button", name="关闭相关资料", exact=True).scroll_into_view_if_needed()
@@ -1738,10 +1733,7 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert paragraph["reachable"] and paragraph["height"] >= paragraph["lineHeight"] - 1, geometry
         assert abs(area["width"] - area["rawWidth"]) <= 1 and area["width"] >= 280, geometry
         assert abs(paragraph["width"] - paragraph["rawWidth"]) <= 1, geometry
-        # The declared 640x480 floor fits the titlebar, dock and reader toolbar around a
-        # three-line reading viewport; normal windows retain the four-line floor.
-        required_lines = 4 if geometry["console_height"] >= 600 else 3
-        assert area["fontSize"] >= 17 and area["height"] >= min(required_lines * area["lineHeight"], area["rawHeight"]), geometry
+        assert area["fontSize"] >= 17 and area["height"] >= min(4 * area["lineHeight"], area["rawHeight"]), geometry
         page.get_by_role("button", name="显示相关资料", exact=True).click()
         assert "引用目标 1" in inspector.inner_text()
         reader_shot = ARTIFACTS / f"semantic-reader-{theme}-{label}.png"
@@ -1758,8 +1750,9 @@ def read_semantic_reading(browser, viewport, problems, theme):
         context.close()
 
 
-def read_narrow_dock_library(browser, problems, theme, viewport=("1440x1000@100", 1440, 1000, 1.0)):
-    """A wide window can contain narrow real Dock panels; clicks must still work."""
+def read_split_dock_library(browser, problems, theme):
+    """Exercise the user's split panels without changing the application window."""
+    viewport = DESKTOP_MATRIX[0]
     context, page = open_library_page(browser, problems,
         stub=host_bridge_stub(stateful_documents=True), viewport=viewport)
     try:
@@ -1784,11 +1777,11 @@ def read_narrow_dock_library(browser, problems, theme, viewport=("1440x1000@100"
             results:box(node.querySelector('.stitch-library-results')),
             facets:box(node.querySelector('.stitch-library-facets'))};
         }""")
-        library_shot = ARTIFACTS / f"narrow-dock-library-{theme}-{viewport[0]}.png"
+        library_shot = ARTIFACTS / f"split-dock-library-{theme}-{viewport[0]}.png"
         page.screenshot(path=str(library_shot), full_page=True)
         assert geometry["window_width"] == viewport[1], geometry
-        assert 220 <= geometry["library"]["width"] < 700, geometry
-        # A narrow panel stacks the facets above the results instead of clipping them.
+        assert 220 <= geometry["library"]["width"] < geometry["window_width"], geometry
+        # Facets and results share one of the two panes.
         assert geometry["results"]["width"] >= geometry["library"]["width"] - 2, geometry
         assert geometry["facets"]["bottom"] <= geometry["results"]["y"] + 1, geometry
         if __package__:
@@ -1836,7 +1829,7 @@ def read_narrow_dock_library(browser, problems, theme, viewport=("1440x1000@100"
         assert reader_geometry["details"]["y"] >= reader_geometry["document"]["bottom"], reader_geometry
         calls = page.evaluate("() => window.__A0_DOCUMENT_FIXTURE__.calls")
         assert not any(call["operation"] == "document_draft" for call in calls), calls
-        reader_shot = ARTIFACTS / f"narrow-dock-reader-{theme}-{viewport[0]}.png"
+        reader_shot = ARTIFACTS / f"split-dock-reader-{theme}-{viewport[0]}.png"
         page.screenshot(path=str(reader_shot), full_page=True)
         return {"evidence":"SIMULATED_HOST_CORE_FIXTURE", "theme":theme, "viewport":viewport[0],
             "library_geometry":geometry, "reader_geometry":reader_geometry,
@@ -1865,10 +1858,6 @@ def check_companion_panel(page):
     assert panel.get_by_role("button", name="收起人物", exact=True).get_attribute("aria-pressed") == "true"
     panel.get_by_role("button", name="收起伴学", exact=True).click()
     return {"ownership_retained": True, "keyboard_open_close": True, "presentation_retained": True}
-
-
-LIBRARY_GEOMETRY_VIEWPORTS = ("900x800@100", "840x800@100", "760x800@100", "640x800@100", "640x480@100")
-READER_VIEWPORTS = ("1440x1000@100", "640x800@100", "640x480@100", "1920x1080@125", "1920x1080@150", "1920x1080@200")
 
 
 def read_catalog_at_viewport(browser, viewport, problems):
@@ -1927,13 +1916,12 @@ def canonical_host_surface(browser, problems):
                 "diagnostics_focus_restored": True, "learning_focus_restored": True,
                 "source_navigation": source_navigation,
                 "semantic_reading": [read_semantic_reading(browser, viewport, problems, theme)
-                    for viewport in DESKTOP_MATRIX if viewport[0] in READER_VIEWPORTS for theme in AAOS_THEME_IDS],
-                "narrow_dock_reading": [read_narrow_dock_library(browser, problems, theme) for theme in AAOS_THEME_IDS],
+                    for viewport in DESKTOP_MATRIX for theme in AAOS_THEME_IDS],
+                "split_dock_reading": [read_split_dock_library(browser, problems, theme) for theme in AAOS_THEME_IDS],
                 "template_catalog": [read_catalog_at_viewport(browser, viewport, problems)
-                    for viewport in DESKTOP_MATRIX if viewport[0] in LIBRARY_GEOMETRY_VIEWPORTS],
+                    for viewport in DESKTOP_MATRIX],
                 "template_roundtrip": [read_template_roundtrip(browser, viewport, problems, theme)
-                    for viewport in DESKTOP_MATRIX if viewport[0] in ("900x800@100", "640x480@100")
-                    for theme in AAOS_THEME_IDS],
+                    for viewport in DESKTOP_MATRIX for theme in AAOS_THEME_IDS],
                 "template_unreadable": read_template_failure(browser, problems)}
     finally:
         context.close()
@@ -1993,10 +1981,10 @@ def main(dist: Path | None = None) -> None:
                 raise RuntimeError("Declared Chromium build does not match this Playwright runtime")
             browser_options["executable_path"] = chromium
         browser = playwright.chromium.launch(**browser_options)
-        for label, width, height, scale in DESKTOP_MATRIX:
+        for viewport in DESKTOP_MATRIX:
+            label, width, height, scale = viewport
             context = browser.new_context(
-                viewport={"width": width, "height": height},
-                device_scale_factor=scale,
+                **viewport_options(viewport),
                 reduced_motion="reduce",
                 service_workers="block",
             )
@@ -2037,7 +2025,7 @@ def main(dist: Path | None = None) -> None:
                     page.screenshot(path=str(shot))
                     themes[theme] = {"brand": brand_identity[theme], "screenshot": _recorded(shot)}
             select_ui_theme(page, "black")
-            faults = status_fault_selftest(page, width, height, scale) if (width, height) == (640, 480) else []
+            faults = status_fault_selftest(page, width, height, scale) if viewport == DESKTOP_MATRIX[0] else []
 
             page.get_by_role("button", name="打开全局命令").click()
             page.get_by_role("dialog", name="全局命令").wait_for()

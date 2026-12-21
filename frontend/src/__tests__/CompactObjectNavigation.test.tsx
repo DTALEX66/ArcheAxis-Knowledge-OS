@@ -25,6 +25,8 @@ describe("compact object navigation (SIMULATED shell)", () => {
   it("opens all four current object controls and closes before focusing each target", async () => {
     const user = userEvent.setup(); render(<App />);
     for (const [label, region] of [["来源锚点", "anchors"], ["文档版本", "versions"], ["已保存文档", "documents"], ["来源原件", "sources"]]) {
+      const tools = screen.getByTitle("更多");
+      if (!tools.closest("details")!.open) await user.click(tools);
       await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
       const dialog = screen.getByRole("dialog", { name: "产品导航" });
       const list = within(dialog).getByRole("list", { name: "资料库对象导航" });
@@ -42,7 +44,9 @@ describe("compact object navigation (SIMULATED shell)", () => {
 
   it("returns focus to the trigger on Escape without choosing an object", async () => {
     const user = userEvent.setup(); render(<App />);
+    await user.click(screen.getByTitle("更多"));
     const trigger = screen.getByRole("button", { name: "全部页面，打开产品导航" });
+    expect(trigger).toBeVisible();
     await user.click(trigger); await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
@@ -52,6 +56,7 @@ describe("compact object navigation (SIMULATED shell)", () => {
   it("keeps unavailable surfaces as explained rows without active object buttons", async () => {
     fixture.surface = "legacy";
     const user = userEvent.setup(); render(<App />);
+    await user.click(screen.getByTitle("更多"));
     await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
     const list = within(screen.getByRole("dialog", { name: "产品导航" })).getByRole("list", { name: "资料库对象导航" });
     expect(within(list).queryAllByRole("button")).toHaveLength(0);

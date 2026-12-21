@@ -4,7 +4,7 @@
 
 **首要总入口：[根项目总纲](../AUTHORITY.md#0-当前定位定义与最近决定)**；最近对话/任务包/原话与选定规范的集中映射见[2026-11-01来源总对照](history/owner-dialogue-20261101-current-goals/README.md)及其[清单](history/owner-dialogue-20261101-current-goals/MANIFEST.json)。本页与根入口路由同一产品身份、唯一闭环和活动指针，不再新增定义。
 
-现行定位及闭环目标按[Owner选择新任务包](../workspace/intake/20261101-positioning-loop-update/README.md)和`SUP-030`，AI侧按[任意领域工作内容转知识澄清](../workspace/intake/20261101-ai-knowledge-conversion/README.md)及`SUP-031`：产品身份V2.3、同路径唯一闭环V3；X1—X8映射原CL/J。SUP-029继续规定来源用途；入口名称、顺序及原型的现行选用由[SUP-041](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)覆盖旧映射。
+现行定位及闭环目标按[Owner选择新任务包](../workspace/intake/20261101-positioning-loop-update/README.md)和`SUP-030`，AI侧按[任意领域工作内容转知识澄清](../workspace/intake/20261101-ai-knowledge-conversion/README.md)及`SUP-031`：产品身份V2.3、同路径唯一闭环V3；X1—X8映射原CL/J。SUP-029继续规定来源用途；界面版本仅由[唯一 UI 设计入口](current/AAOS-UI-AUTHORITY.json)（SUP-042）选定。入口名称和四库顺序由[SUP-041](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)覆盖旧映射。
 
 来源用途继续按[Owner决定第二十四节](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十四多源检索辅助纠错与成熟方案优先2026-10-26)及 `SUP-029`，定位目标按第二十五/二十六节及 `SUP-030/031`。定位读[产品身份](truth/PRODUCT_IDENTITY_V2.md)，内容规则读[项目合同 content_policy](../PROJECT_CONTRACT.yaml)及[配置索引](CONFIGURATION_AUTHORITY_INDEX.md)；这里的文档权威用于解决规则引用，不代表资料内容有唯一事实权威。
 
@@ -12,15 +12,16 @@
 
 | 职责 | 规范入口 | 使用边界 |
 | --- | --- | --- |
+| 所有 UI 设计、修改与对版 | [唯一界面版本](current/AAOS-UI-AUTHORITY.json) | SUP-042 指定唯一源码、页面和历史归档。从仓库根运行 `python -B -I -S -X utf8 scripts/maintenance/verify_ui_authority.py` 核对版本。 |
 | 产品能力分组与现阶段验收范围 | [能力蓝图](current/AAOS-CAPABILITY-BLUEPRINT.md) | 按场景分组导航，人的学习、AI 学习和共用底座分开核证；不覆盖正式定义、当前授权、进度账或原证据。 |
 | 活跃范围、任务来源与接续顺序 | [活动指针](current/AAOS-ACTIVE-EXECUTION.json) | 由指针选择当前任务包及覆盖合同；不从文件日期或旧 COMPLETE 推断当前队列。 |
 | 闭环／最快最短完整闭环的含义 | [唯一闭环定义](truth/CLOSED_LOOP_DEFINITION.md) | 人类链、AI链与两侧授权知识连接，以及有限首版、兼容、免费检索、模型双通道和同候选验收的Owner规范；原始跨软件会话外置，不另设进度。 |
 | 软件／版本／特色／方向验收矩阵 | [CL-04/J3现行矩阵](current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)、[新包来源绑定](../workspace/intake/20261101-positioning-loop-update/SOURCE-BINDING.json) | 既有35平台种子与新包37平台覆盖表按原身份对照，不互相冒充。官方文档、AAOS自造材料、本地消费者、外部往返分别记账，UNKNOWN不升级为支持；实际进度仍归唯一执行记录。 |
-| Stitch 分片的历史执行来源 | [执行分片覆盖](current/AAOS-FRONTEND-FIRST-EXECUTION-OVERLAY-20261019.md) | UI-P/BE-P 是历史来源映射；正式入口按 SUP-037/041 与当前宿主接线，原型不证明运行资格。实际进度仍只在下一行所指记录。 |
+| Stitch 分片的历史执行来源 | [执行分片覆盖](current/AAOS-FRONTEND-FIRST-EXECUTION-OVERLAY-20261019.md) | UI-P/BE-P 是历史来源映射。界面沿 SUP-042，宿主及业务分工沿 SUP-037/041。原型不证明运行资格。实际进度仍只在下一行所指记录。 |
 | 实际实施进度与验收证据 | [唯一 UI 执行记录](current/AAOS-UI-FIRST-EXECUTION-20261009.md) | 回执只证明其绑定源码、对象和环境；规划包中的 NOT_EXECUTED 不回填为运行结果。 |
 | 当前交接与未完成事项 | [接手入口](current/AAOS-AGENT-HANDOFF-CURRENT.md)、[来源待办索引](current/AAOS-EXECUTION-BACKLOG-20261018.json) | 交接与待办用于续接，实际进度仍归唯一执行记录。 |
 | Owner 决定、范围与替代关系 | [当前决定](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md)、[替代账本](../DECISION_SUPERSESSION_LEDGER.yaml)、[稳定真相](truth/README.md) | 决定出处与历史摘录由历史入口导航；实现证据不能取消已批准目标。 |
-| 首版、Stitch能力启动台与玻璃／标准图标 | [决定十九／二十节](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#十九首个可用版本核心收敛与能力启动台2026-10-22)、[本轮归档](history/owner-dialogue-20261022-desktop-launcher/README.md) | 在现有界面增加启动台，复用Core；设计参考和实际实现分开；适用授权及后继恢复由活动指针与替代关系解析。 |
+| 历史首版、Stitch 能力启动台与玻璃／标准图标 | [决定十九／二十节](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#十九首个可用版本核心收敛与能力启动台2026-10-22)、[本轮归档](history/owner-dialogue-20261022-desktop-launcher/README.md) | 保留原设计参考和实装证据。当前界面由 SUP-042 选定。 |
 | 2026-10-23 完整交接与原始上下文边界 | [冻结完整交接](history/owner-dialogue-20261023-thread-handoff/README.md)、[来源清单](history/owner-dialogue-20261023-thread-handoff/MANIFEST.json)、[AI上下文边界](current/AAOS-AI-CONTEXT-BOUNDARY-20261023.md) | 冻结交接必须完整读；仅交接是该回合身份，后继执行由当前Owner决定及指针控制。候选接口不等于外部连接或AI全链完成。 |
 | 冻结Owner对话来源 | [39主题摘录与映射](history/owner-dialogue-20261019/README.md) | 冻结原件不改写；迁移引用由现行manifest按字节身份解释，维护校验入口为`scripts/maintenance/verify_owner_dialogue.py`。 |
 | 产品原则与任务合同 | [项目合同](../PROJECT_CONTRACT.yaml)、[当前任务包](taskpacks/aaos-ui-first-20261009/TASKPACK.md)；继承／覆盖合同：[后端合同](authority/taskpack-20261013-backend-host/TASKS.json)、[前端合同](authority/taskpack-20261013-frontend-ui/01-Frontend-UI/TASKS.json) | 具体激活范围读活动指针；不可变任务包是合同来源，不是第二份实时进度。 |

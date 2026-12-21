@@ -1,3 +1,5 @@
+import { documentDisplayTitle } from "./documentDisplayTitle";
+
 /** Display only. Never use a shortened identity or formatted time in a request. */
 export function compactIdentity(value: string | null | undefined): string {
   if (!value?.trim()) return "编号未记录";
@@ -5,7 +7,8 @@ export function compactIdentity(value: string | null | undefined): string {
 }
 
 export function displayTitle(value: string | null | undefined, fallback = "未命名文档"): string {
-  return value?.trim() || fallback;
+  const title = value?.trim();
+  return title ? documentDisplayTitle(title) : fallback;
 }
 
 // A short ID is not unique. Equal titles also get a visible list position for keyboard and pointer users.

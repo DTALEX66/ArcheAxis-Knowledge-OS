@@ -8,7 +8,7 @@ import { SpaceView } from "../spaces/SpaceView";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
-vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
+vi.mock("../api/core", () => ({ coreCommand: bridge.call, listKnowledgeLedger: async () => ({items:[],snapshot_count:0,next_cursor:null}) }));
 const courseId = `course-${"a".repeat(64)}`, artifactId = `lesson-${"b".repeat(64)}`;
 const key = `course:${courseId}:artifact:${artifactId}`;
 function course() { return { status: "candidate", human_review_required: true, stale: false,
@@ -48,6 +48,25 @@ function setup() {
 beforeEach(resetDiagnostics);
 describe("knowledge → course → lesson → existing learning queue", () => {
   beforeEach(() => { bridge.call.mockReset(); setup(); });
+  it("rechecks a stored lesson after reading knowledge and clears the body on refusal", async () => {
+    const user=userEvent.setup();
+    const read=bridge.call.getMockImplementation()!;
+    let denied=false;
+    bridge.call.mockImplementation(async (op,payload)=>{
+      if(op==="course_list")return {items:[{manifest_id:courseId,title:"原课程",stale:false,status:"candidate",human_review_required:true}],next_cursor:null};
+      if(op==="course_lesson_snapshot_read" && denied)throw new Error("withdrawn");
+      return read(op,payload);
+    });
+    render(<SpaceView spaceId="learning" uiPageId="07" onOpenPage={vi.fn()} onInspect={vi.fn()} onNavigate={vi.fn()}/>);
+    await user.click(await screen.findByRole("button",{name:"继续听课"}));
+    expect(await screen.findByLabelText("课程候选课时")).toHaveTextContent("旧版课时正文");
+    await user.click(screen.getByRole("tab",{name:"知识"}));
+    denied=true;
+    await user.click(screen.getByRole("tab",{name:"课程"}));
+    expect(screen.queryByText(/旧版课时正文/)).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("课程未能读取");
+    expect(bridge.call.mock.calls.filter(([op])=>op==="course_lesson_snapshot_read")).toEqual([readCall,readCall]);
+  });
   it("reads the Core course and text projection before binding the exact long learning key", async () => {
     const onLearning = vi.fn(); render(<KnowledgeCoursePanel knowledgeId="k1" onLearning={onLearning} />);
     const user = userEvent.setup(); await user.click(screen.getByRole("button", { name: "从当前知识生成课程与课时" }));

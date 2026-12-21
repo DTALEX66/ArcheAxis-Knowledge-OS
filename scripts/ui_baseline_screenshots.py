@@ -28,11 +28,10 @@ def load_smoke():
     return module
 
 
-# 两个评审基线：默认普通小窗与 1920x1080 满屏，均取自已声明的桌面矩阵。
-BASELINES = {
-    "default-window": ("1280x800@100", 1280, 800, 1.0),
-    "fullscreen-1920x1080": ("1920x1080@100", 1920, 1080, 1.0),
-}
+def review_baselines(smoke):
+    # Keep receipt names stable while sharing the selected window policy.
+    default, fullscreen = smoke.DESKTOP_MATRIX
+    return {"default-window": default, "fullscreen-1920x1080": fullscreen}
 
 # 逐页覆盖的界面入口。
 PAGES = ["01", "02", "03", "06", "08", "13", "17", "18", "19"]
@@ -123,7 +122,7 @@ def main() -> int:
         browser = playwright.chromium.launch(**browser_options)
         problems: list[str] = report["problems"]  # type: ignore[assignment]
         try:
-            for baseline_id, viewport in BASELINES.items():
+            for baseline_id, viewport in review_baselines(smoke).items():
                 _, width, height, scale = viewport
                 baseline: dict[str, object] = {"viewport": {"width": width, "height": height, "scale": scale}, "themes": {}}
                 for theme in smoke.AAOS_THEME_IDS:

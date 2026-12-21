@@ -1,5 +1,5 @@
 import { coreCommand } from "./core";
-import { assertCoreDto, type CharacterProfile, type CharacterMemoryWrite, type CharacterMemoryReceipt, type CharacterMemoryExport } from "./generated/core-contract";
+import { assertCoreDto, type CharacterContext, type CharacterProfile, type CharacterMemoryWrite, type CharacterMemoryReceipt, type CharacterMemoryExport } from "./generated/core-contract";
 import { sameValue } from "../presentation/exchangeProof";
 
 export type MemoryCommand = CharacterMemoryWrite["command"];
@@ -13,6 +13,18 @@ export function memoryProfile(value:unknown):CharacterProfile {
   return profile;
 }
 export async function readMemoryProfile(){return memoryProfile(await coreCommand("character_memory_get"));}
+export async function readMemoryContext(profile:CharacterProfile) {
+  const base=structuredClone(memoryProfile(profile));
+  const context=assertCoreDto<CharacterContext>("CharacterContext",await coreCommand("character_memory_context"));
+  const expected:CharacterContext={
+    schema:"archeaxis.character-context/v1",workspace_id:base.workspace_id,
+    restore_epoch:base.restore_epoch,revision:base.revision,enabled:base.enabled,
+    preferences:base.enabled?base.preferences:"",learning_goals:base.enabled?base.learning_goals:"",
+    approved_memories:base.enabled?base.memories:[],authority:"human_preferences_only",grants:[],knowledge_admitted:false,
+  };
+  if(!sameValue(context,expected)||!sameValue(await readMemoryProfile(),base))throw new Error("MEMORY_CONTEXT_CHANGED");
+  return context;
+}
 export function memoryAttempt(base:CharacterProfile,command:MemoryCommand) {
   const profile=structuredClone(memoryProfile(base));
   if(profile.revision>=Number.MAX_SAFE_INTEGER)throw new Error("MEMORY_REVISION_LIMIT");

@@ -14,7 +14,16 @@ import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { OrbitReading } from "./OrbitReading";
 import "./stitch-workbench.css";
 
-/** Stitch workbench presentation; existing Core readbacks remain the only source. */
+function workbenchDate(clock:number) {
+  const date = new Date(clock);
+  const greetings = ["凌晨好","早上好","上午好","中午好","下午好","晚上好"];
+  return <div className="tide-greeting">
+    <h2>{greetings[[5,9,11,14,18,24].findIndex(hour => date.getHours()<hour)]}</h2>
+    <time dateTime={date.toISOString()}>{date.getMonth()+1} 月 {date.getDate()} 日　星期{"日一二三四五六"[date.getDay()]}</time>
+  </div>;
+}
+
+/** SUP-042. The local clock supplies the greeting. All tasks and materials come from Core. */
 export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenReference, onReviewItem, onReadSource, activationRevision }: {
   activationRevision?:number;
   onReadSource?: (target: SourceJourneyTarget) => boolean;
@@ -80,12 +89,12 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     /></div>;
   return <section className="stitch-workbench orbit-workbench" aria-label="今日工作台内容">
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
-      <div className="stitch-workbench-topic"><h2>工作台</h2><p>继续阅读，或处理待复习的内容。</p></div>
+      {onReadSource ? workbenchDate(clock) : <div className="stitch-workbench-topic"><h2>工作台</h2><p>继续阅读，或处理待复习的内容。</p></div>}
       <div className="stitch-workbench-actions" aria-label="工作台快捷操作">
         <button type="button" className="orbit-import" onClick={() => onNavigate("intake")}><AaosIcon name="ImportDocument" size={16}/>导入资料</button>
-        <button type="button" aria-label="新建笔记与阅读" onClick={() => onNavigate("library")}><AaosIcon name="Write" size={16}/>新建笔记</button>
+        {!onReadSource && <><button type="button" aria-label="新建笔记与阅读" onClick={() => onNavigate("library")}><AaosIcon name="Write" size={16}/>新建笔记</button>
         <button type="button" onClick={()=>onNavigate("settings")}>全部能力与规划</button>
-        {!onReadSource && findButton}
+        {findButton}</>}
       </div>
     </header>
     {!onReadSource && findPanel}
@@ -100,7 +109,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
       documentsReady={docsState.state === "ready"} onOpenDocument={onOpenDocument} onReference={onOpenReference}
       findButton={findButton} findPanel={findPanel} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/>}
     {(docsState.state==="ready"||studyState.state==="ready") && !empty ? <div className="stitch-workbench-grid">
-      {docsState.state==="ready"&&<WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />}
+      {docsState.state==="ready"&&(!onReadSource||documents.length>0)&&<WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />}
 
       {studyState.state==="ready"&&<section className="stitch-workbench-card" data-section="review" tabIndex={-1} aria-labelledby="stitch-workbench-reviews">
         <header><h2 id="stitch-workbench-reviews"><AaosIcon name="Review" size={17}/>到期复习</h2></header>

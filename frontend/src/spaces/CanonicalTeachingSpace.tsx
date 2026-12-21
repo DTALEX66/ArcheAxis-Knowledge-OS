@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
@@ -598,6 +599,7 @@ function TeachingEditor({pageId="08", libraryTabs, onPracticeItem, onOpenPage, o
         <section className="stitch-teaching-card stitch-teaching-editor" aria-label={pageId==="16"?"当前人工交换文件":"当前教学编辑"}>
           <header><h3>{pageId==="16"?"人工交换文件":pageId==="08"?"编写需求简报":pageId==="09"?"编写表达方案":pageId==="10"?"整理交付正文":pageId==="11"?"记录我的讲解":"编写反馈或修订"}</h3><span>{pending?beforeDispatch?"草稿锁定":"写入待确认":pageId==="16"?"选择后检查":preparationAttempt.current?"准备正文保存待确认":!issue&&!failure&&(draft.content||draft.purpose||parent||draft.feedback_class)?"教学记录待提交":"正文草稿"}</span></header>
           {pageId!=="16"?<form onSubmit={event=>{event.preventDefault();void save();}} aria-label="创建教学记录">
+        <div className="tide-teaching-scroll" role="region" aria-label="教学记录正文与属性" tabIndex={0}>
         {initialPracticePreparation&&!fixedPreparation?<button type="button" disabled={busy||pending} onClick={()=>void openPreparation(initialPracticePreparation.document_id,initialPracticePreparation)}>使用固定里程碑准备正文</button>:null}
         {fixedPreparation?<p>已绑定固定里程碑，请选择同源知识。</p>:null}
         <fieldset disabled={busy||pending}><legend>准备正文</legend>
@@ -613,14 +615,18 @@ function TeachingEditor({pageId="08", libraryTabs, onPracticeItem, onOpenPage, o
         <button disabled={busy||pending||fixedPreparation||!documentLease.canWrite} type="button" onClick={()=>void savePreparation()}>保存准备正文草稿</button>{preparation?<button disabled={busy||pending} type="button" onClick={newPreparation}>作为新准备草稿</button>:null}<p>{preparationAttempt.current?"请重试上次准备正文，当前输入会保留。"
           :fixedPreparation&&preparation?`固定准备正文第 ${preparation.version} 版`
           :preparation&&preparationChanged?`已核对文档第 ${preparation.version} 版，当前改动未保存。`
-          :preparation?`已保存文档第 ${preparation.version} 版`:"尚未保存准备正文"}</p><details aria-label="准备正文保存方式"><summary>查看说明</summary><p>需求、父记录或知识尚未填全时，也可先保存准备正文。首次用途会成为文档标题，更换标题需另存为新草稿。</p></details>{preparation?<RawReceiptButton label="准备草稿文档详细信息" category="data" payload={preparation}/>:null}<button disabled={busy} type="submit">{pending?"重试同一记录":"保存教学记录"}</button>{pending?<><p role="status">{beforeDispatch?"草稿已锁定，请检查结果并恢复编辑。":"上次写入尚未确认，正文已保留并锁定，重试只读原记录，不会再次提交。"}</p>{working?<><button type="button" disabled={busy} onClick={()=>void releasePending()}>检查结果并恢复编辑</button><p>确认未登记并停用原请求后才能恢复编辑，已保存的请查原记录。</p></>:null}</>:null}
+          :preparation?`已保存文档第 ${preparation.version} 版`:"尚未保存准备正文"}</p><details aria-label="准备正文保存方式"><summary>查看说明</summary><p>需求、父记录或知识尚未填全时，也可先保存准备正文。首次用途会成为文档标题，更换标题需另存为新草稿。</p></details>{preparation?<RawReceiptButton label="准备草稿文档详细信息" category="data" payload={preparation}/>:null}
+        </div>
+        <button disabled={busy} type="submit">{pending?"重试同一记录":"保存教学记录"}</button>{pending?<><p role="status">{beforeDispatch?"草稿已锁定，请检查结果并恢复编辑。":"上次写入尚未确认，正文已保留并锁定，重试只读原记录，不会再次提交。"}</p>{working?<><button type="button" disabled={busy} onClick={()=>void releasePending()}>检查结果并恢复编辑</button><p>确认未登记并停用原请求后才能恢复编辑，已保存的请查原记录。</p></>:null}</>:null}
       </form>:<section aria-label="人工交换导入"><h3>导入交换文件</h3><input aria-label="选择人工交换 JSON" type="file" accept="application/json,.json" disabled={busy} onChange={event=>void chooseFile(event.target.files?.[0])}/><AaosDialog role="alertdialog" title="确认人工交换导入" description="仅导入本机，不外发或执行文件内容。" open={exchangeDialog} onOpenChange={open=>{if(!open&&!busy)setExchangeDialog(false);}} trigger={<button disabled={busy||!bundle} onClick={()=>void previewImport()}>检查交换文件</button>}>{preview?<><p>文件包含 {preview.record_count} 条记录，其中 {preview.duplicate_count} 条已存在。</p><RawReceiptButton label="交换文件核对详细信息" category="data" payload={preview}/>{failureNotice}<button disabled={busy} onClick={()=>void importBundle()}>确认人工导入</button><button disabled={busy} onClick={()=>setExchangeDialog(false)}>取消导入</button></>:null}</AaosDialog>{originalExchange?<><button type="button" onClick={downloadOriginalExchange}>下载所选原始交换文件</button><p>原件：{originalExchange.name} · {originalExchange.size} 字节，无法导入时仍可下载原件。</p></>:null}<p>仅检查所选文件，内容损坏、记录冲突或权限不足时无法导入。</p></section>}
         </section>
       </div>
       <aside className="stitch-teaching-support" aria-label="教学历史与来源">
-        <section className="stitch-teaching-card stitch-teaching-source" aria-label="真实教学来源"><h3>选择来源</h3>{explain("knowledge")}<form onSubmit={event=>{event.preventDefault();void search();}}><label>查找来源知识<input {...fieldProps("knowledge")} value={query} disabled={busy||pending} onChange={event=>setQuery(event.target.value)}/></label><button disabled={busy||pending}>搜索来源知识</button></form><ul>{results.map(row=><li key={row.knowledge_id}><button disabled={busy||pending} onClick={()=>void chooseKnowledge(row)}>{row.head}</button></li>)}</ul>
+        <section className="stitch-teaching-card stitch-teaching-source" aria-label="真实教学来源"><h3>选择来源</h3>
+        <div className="tide-teaching-scroll" role="region" aria-label="教学来源选择" tabIndex={0}>
+        {explain("knowledge")}<form onSubmit={event=>{event.preventDefault();void search();}}><label>查找来源知识<input {...fieldProps("knowledge")} value={query} disabled={busy||pending} onChange={event=>setQuery(event.target.value)}/></label><button disabled={busy||pending}>搜索来源知识</button></form><ul>{results.map(row=><li key={row.knowledge_id}><button disabled={busy||pending} onClick={()=>void chooseKnowledge(row)}>{row.head}</button></li>)}</ul>
       <button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses()}>读取可选课程</button><p>{courseMessage}</p>
-      <label>绑定实际课程<select disabled={busy||pending||!knowledge||!!parent} value={courseId??""} onChange={event=>void chooseCourse(event.target.value)}><option value="">不绑定课程</option>{courses.map(row=><option disabled={row.stale} key={row.manifest_id} value={row.manifest_id}>{row.title}{row.stale?" · 来源失效":""}</option>)}</select></label>
+      <label>绑定实际课程<select disabled={busy||pending||!knowledge||!!parent} value={courseId??""} onChange={event=>void chooseCourse(event.target.value)}><option value="">不绑定课程</option>{courses.map(row=><option disabled={row.stale} key={row.manifest_id} value={row.manifest_id}>{documentDisplayTitle(row.title)}{row.stale?" · 来源失效":""}</option>)}</select></label>
       {parent&&courseId?<button disabled={busy} onClick={()=>void chooseCourse(courseId)}>核对父课程并读取练习入口</button>:null}
       {pageId==="11"?<>
         <button type="button" disabled={busy||!itemKey||pending} onClick={()=>void readAssessment()}>读取绑定的真实学习问题</button>
@@ -630,12 +636,13 @@ function TeachingEditor({pageId="08", libraryTabs, onPracticeItem, onOpenPage, o
             onClick={()=>setPractice(value=>!value)}>{practice&&itemKey?"收起练习队列":"打开练习队列"}</button>}
         {!itemKey?<p className="muted">为讲解关联题目，请先核对课程。</p>:null}
       </>:null}
+        </div>
     </section>
         <details className="stitch-teaching-card stitch-teaching-history" open><summary>教学历史与记录</summary><div><button disabled={busy} onClick={()=>void load()}>刷新教学记录</button>
       {loaded&&!visible.length?<p>本页尚无已保存记录，请先选择来源。</p>:null}
       <ul>{visible.map(row=><li key={row.record.record_id}><button disabled={busy||pending} onClick={()=>void open(row)}>{names[row.record.kind]} · {row.record.purpose}</button><small>{row.withdrawn?"已撤回 · 历史只读":"已保存 · 不计分"}</small></li>)}</ul>
       {cursor?<button disabled={busy} onClick={()=>void load(cursor)}>读取更多教学记录</button>:null}</div></details>
-        {pageId!=="16"?<details className="stitch-teaching-card stitch-teaching-preparations" open><summary>本地准备文档</summary><section aria-label="重开准备正文"><h3>选择文档</h3><button disabled={busy||pending} type="button" onClick={()=>void listPreparations()}>读取准备文档列表</button><p>仅可编辑普通段落，其他格式和已绑定来源的文档保留原件。</p>{preparationListed&&!preparationRows.length?<p>本地文档列表为空。</p>:null}<ul>{preparationRows.map(row=><li key={row.document_id}><button disabled={busy||pending} type="button" onClick={()=>void openPreparation(row.document_id)}>重开正文 · {row.title}</button><small>列表第 {row.version} 版 · 打开最新版</small></li>)}</ul>{preparationCursor?<button disabled={busy||pending} type="button" onClick={()=>void listPreparations(true)}>读取更多正文文档</button>:null}</section></details>:null}
+        {pageId!=="16"?<details className="stitch-teaching-card stitch-teaching-preparations" open><summary>本地准备文档</summary><section aria-label="重开准备正文"><h3>选择文档</h3><button disabled={busy||pending} type="button" onClick={()=>void listPreparations()}>读取准备文档列表</button><p>仅可编辑普通段落，其他格式和已绑定来源的文档保留原件。</p>{preparationListed&&!preparationRows.length?<p>本地文档列表为空。</p>:null}<ul>{preparationRows.map(row=><li key={row.document_id}><button disabled={busy||pending} type="button" onClick={()=>void openPreparation(row.document_id)}>重开正文 · {documentDisplayTitle(row.title)}</button><small>列表第 {row.version} 版 · 打开最新版</small></li>)}</ul>{preparationCursor?<button disabled={busy||pending} type="button" onClick={()=>void listPreparations(true)}>读取更多正文文档</button>:null}</section></details>:null}
       </aside>
     </div>
   </section></>;

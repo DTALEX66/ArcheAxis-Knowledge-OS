@@ -1,5 +1,7 @@
 # UI 深化设计吸收与任务增量 · 2026-10-10
 
+当前界面仅按[唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-042）修改。以下内容保留当时的来源与要求。
+
 已分析用户提供的《AAOS_UI_成熟落地深化方案_20261009.txt》及 SHA 清单，正文15662 B、SHA-256与清单一致；两份原始TXT按字节归档。新要求沿当前Authority/合同链进入原UI任务，不替换10月9日不可变TaskPack，不新造生产能力/接口/永久状态ID。当前实施结果仍读 [UI执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)，本文件只登记设计要求与后续验收。
 
 原件与归档哈希见 [来源索引](../history/ui-design-increment-20261009/INDEX.md) / [Manifest](../history/ui-design-increment-20261009/MANIFEST.json)；[机器增量](AAOS-UI-DESIGN-INCREMENT-20261010.json) 把每项绑定正文行号、原任务及验收；[22页新入口映射](../history/ui-design-increment-20261009/PAGE-ENTRY-MAPPING.csv) 保留页面ID、原CAP和路由身份。新增编号只作资料/分析导航。

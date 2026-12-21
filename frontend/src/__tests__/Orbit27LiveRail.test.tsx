@@ -8,7 +8,7 @@ import { FusionWorkspaceRail, workspaceEntryLabel } from "../components/FusionWo
 import { UI_PAGES, uiEntryForPage } from "../presentation/uiPages";
 
 afterEach(cleanup);
-const keys=["工作台","资料库","学习库","研究库","AI 库","设置"];
+const keys=["工作台","资料库","学习库","研究库","AI 库","协作","设置"];
 const guard=()=>true;
 const noarg=()=>{};
 describe("mounted App rail contract, Orbit 27",()=>{

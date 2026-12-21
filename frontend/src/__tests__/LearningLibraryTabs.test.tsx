@@ -7,11 +7,15 @@ it("opens the bundled course only on activation, keeps the original study draft 
   const openPage = vi.fn();
   render(<LearningLibraryTabs page="06" active openPage={openPage}><textarea aria-label="练习草稿" defaultValue="已有原稿"/></LearningLibraryTabs>);
   const list = screen.getByRole("tablist", { name:"学习库功能" });
-  const tabs = within(list).getAllByRole("tab");
-  expect(tabs.map(tab => tab.textContent)).toEqual(["继续学习","课程","互动课件","练习与复盘"]);
+  const [knowledge, ...tabs] = within(list).getAllByRole("tab");
+  expect([knowledge, ...tabs].map(tab => tab.textContent)).toEqual(["知识","继续学习","课程","互动课件","练习与复盘"]);
   expect(tabs[0]).toHaveAttribute("aria-selected","true");
   expect(screen.queryByRole("region",{name:"单摆互动样课"})).toBeNull();
   tabs[0].focus();
+  fireEvent.keyDown(tabs[0],{key:"Home"});
+  expect(knowledge).toHaveFocus();
+  fireEvent.keyDown(knowledge,{key:"ArrowRight"});
+  expect(tabs[0]).toHaveFocus();
   fireEvent.keyDown(tabs[0],{key:"ArrowRight"});
   expect(tabs[1]).toHaveFocus();
   expect(tabs[0]).toHaveAttribute("aria-selected","true");

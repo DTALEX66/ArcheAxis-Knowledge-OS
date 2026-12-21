@@ -6,6 +6,25 @@ import { ThemeProvider } from "../design-system/ThemeProvider";
 
 // Single Stitch window tool group; business navigation remains owned by App.
 describe("StatusBar as Stitch window tools", () => {
+  it.each([["web","浏览预览"],["available","本机空间"],["checking","连接中"],["unavailable","本机离线"]] as const)(
+    "shows the actual %s workspace and keeps secondary tools reachable by keyboard", async (state, label) => {
+      const user = userEvent.setup();
+      render(<StatusBar activeSpace="workspace" backendState={state} auxiliaryActions={<button>导入</button>}/>);
+      const more = screen.getByTitle("更多");
+      expect(more).toHaveTextContent(label);
+      expect(more.closest("details")).not.toHaveAttribute("open");
+      await user.click(more);
+      const menu = within(more.closest("details")!);
+      for (const name of ["导入","界面与工具设置","收起相关资料","系统与诊断"])
+        expect(menu.getByRole("button", { name })).toBeVisible();
+      expect(menu.getByRole("status")).toHaveAttribute("data-state", state);
+      await user.tab();
+      expect(menu.getByRole("button", { name: "导入" })).toHaveFocus();
+      await user.keyboard("{Escape}");
+      expect(more.closest("details")).not.toHaveAttribute("open");
+      expect(more).toHaveFocus();
+    }
+  );
   it("exposes one command trigger and tools without duplicating global navigation or branding", () => {
     render(<StatusBar activeSpace="library" backendState="available" />);
     const tools = screen.getByRole("group", { name: "搜索与工作空间工具" });

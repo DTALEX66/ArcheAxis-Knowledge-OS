@@ -1,7 +1,3 @@
-.aaos-dialog-content.reader-classroom-dialog {
-  width: min(1160px, calc(100vw - 32px)); box-sizing: border-box; padding: clamp(12px, 2vw, 24px);
-}
-.reader-classroom-dialog > .aaos-button { margin-block-end: 12px; }
 .fusion-classroom {
   container-type: inline-size;
   border: 1px solid var(--workspace-line, var(--ax-border-strong));
@@ -42,6 +38,9 @@
 }
 .fusion-scene-stage { display: flex; flex-direction: column; gap: 12px; }
 .fusion-scene-stage h5 { font-size: 1.12rem; }
+.offline-lecture-reading { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.offline-lecture-reading > button { align-self:flex-start; }
+.offline-lecture-body { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8; }
 .fusion-scene-stage > p, .fusion-stage-empty, .fusion-scene-companion > p { color: var(--workspace-muted, var(--ax-fg-secondary)); }
 .fusion-stage-empty { align-self: center; justify-self: center; padding: 24px; }
 .fusion-scene-transcript { padding-block: 12px; border-block: 1px solid var(--workspace-line, var(--ax-border-strong)); }
@@ -107,7 +106,7 @@
   }
 }
 .fusion-scene-main > .fusion-stage-empty { text-align: center; }
-:is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) {
+:is(.fusion-learning[data-learning-pane="imports"], .tide-lesson-page) {
   --lesson-line: var(--orbit-line, var(--workspace-line));
   --lesson-paper: var(--workspace-panel, var(--ax-panel));
   --lesson-ink: var(--workspace-text, var(--ax-fg));
@@ -236,17 +235,17 @@
   }
 }
 @container (min-width: 500px) {
-  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) .lesson-build-content:has(.lesson-build-options) {
+  :is(.fusion-learning[data-learning-pane="imports"], .tide-lesson-page) .lesson-build-content:has(.lesson-build-options) {
     grid-template-columns: minmax(0,1.55fr) minmax(168px,1fr);
   }
 }
 @container (max-width: 56rem) {
-  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) .fusion-classroom-body[data-authoring][data-companion="true"] {
+  :is(.fusion-learning[data-learning-pane="imports"], .tide-lesson-page) .fusion-classroom-body[data-authoring][data-companion="true"] {
     grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr);
   }
 }
 @container (max-width: 47rem) {
-  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) {
+  :is(.fusion-learning[data-learning-pane="imports"], .tide-lesson-page) {
     & .fusion-classroom-body[data-authoring], & .fusion-classroom-body[data-authoring][data-companion="true"] {
       grid-template-columns: minmax(0,1fr);
     }
@@ -260,7 +259,7 @@
   }
 }
 @container (max-width: 639px) {
-  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) {
+  :is(.fusion-learning[data-learning-pane="imports"], .tide-lesson-page) {
     & .lesson-builder > summary { padding-block: 12px; }
     & .lesson-build-content { gap: 12px 16px; padding-block: 10px 14px; }
     & .lesson-build-content textarea { height: 82px; min-height: 70px; }
@@ -268,7 +267,7 @@
   }
 }
 @container (max-width: 499px) {
-  :is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) {
+  :is(.fusion-learning[data-learning-pane="imports"], .tide-lesson-page) {
     & .lesson-build-options > label:first-child > span { min-height: 0; }
     & .lesson-build-actions { gap: 8px; }
     & .lesson-build-actions > * { flex: 1 0 100%; }
@@ -289,7 +288,7 @@
 }
 
 /* The optional comparison lives in the existing dialog portal, outside the course layout. */
-:is(.fusion-learning[data-learning-pane="imports"], .reader-classroom-dialog) .lesson-builder .lesson-goal-head {
+:is(.fusion-learning[data-learning-pane="imports"], .tide-lesson-page) .lesson-builder .lesson-goal-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

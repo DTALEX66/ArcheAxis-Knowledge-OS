@@ -5,27 +5,45 @@
   display: flex; flex-direction: column; gap: 20px;
   container: learning-library / inline-size;
 }
-.aaos-learning-tablist {
-  display: flex; align-items: center; gap: 8px;
-  padding: 0 0 14px; border-bottom: 1px solid var(--ax-border);
+.aaos-learning-library-tabs .aaos-learning-tablist {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px;
+  box-sizing: border-box; width: fit-content; max-width: 100%; padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--ax-border), transparent 50%);
+  background: var(--rail, var(--ax-raised)); border-radius: 24px;
+  box-shadow: inset 0 1px 2px #142c2110, 0 1px var(--shine, transparent);
 }
 .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] {
-  flex: none; min-height: 42px; padding: 8px 19px;
-  border: 1px solid transparent; border-radius: 8px; box-shadow: none;
+  flex: none; min-height: 34px; padding: 7px clamp(10px,1.15vw,19px);
+  border: 0; border-radius: 99px; box-shadow: none;
   background: transparent; color: var(--ax-fg-secondary); white-space: nowrap;
-  font: inherit; font-weight: 550; line-height: 1.45; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 550; line-height: 1.45; cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] {
+    transition: background-color .16s, color .16s, box-shadow .21s;
+  }
 }
 .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"]::before { content: none; }
 .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="false"]:hover {
-  color: var(--ax-fg); background: var(--ax-hover); border-color: var(--ax-border-strong);
+  color: var(--sea,var(--ax-fg)); background: var(--low,var(--ax-hover));
 }
 .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="true"] {
-  background: var(--ax-fg); color: var(--ax-canvas); border-color: var(--ax-fg);
-  font-weight: 700;
+  background: linear-gradient(160deg,var(--sheen, transparent),var(--mist,transparent)), var(--wash,var(--ax-panel));
+  color: var(--sea,var(--ax-fg)); font-weight: 700;
+  box-shadow: var(--bevel,none), var(--depth,none);
 }
-.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="true"]:hover {
-  background: var(--ax-fg); color: var(--ax-canvas); border-color: var(--ax-fg);
-  box-shadow: inset 0 0 0 2px var(--ax-canvas);
+.learning-knowledge > div, .learning-knowledge .ui-pinned-reference {
+  display: grid; gap: 16px; grid-template-columns:minmax(0,1fr);
+}
+.learning-knowledge > div > button { justify-self: start; }
+.learning-knowledge .ui-pinned-reference { border: none; padding: 0; }
+.learning-knowledge .ui-pinned-reference pre {
+  margin: 0; padding: 0; color: var(--ax-fg); background: none;
+  font: inherit; font-size: 17px; line-height: 1.9;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-library-tabs :is(.learning-directory,.learning-path-overview) button:is(.learning-primary,.learning-path-primary) {
+  border: 0; border-radius: 99px; background: var(--filled,var(--ax-fg));
+  color: var(--filled-ink,var(--ax-canvas)); box-shadow: var(--fill-shadow,none);
 }
 .aaos-learning-library-tabs :is([role="tab"], [role="tabpanel"], summary, button, input, textarea, select):focus-visible {
   outline: 2px solid var(--ax-focus-ring); outline-offset: 3px;
@@ -34,9 +52,10 @@
 .aaos-learning-library-tabs [hidden] { display: none !important; }
 /* Keep the tabs and the task on a single reading measure as the pane grows. */
 @container learning-library (min-width: 720px) {
-  .aaos-learning-library-tabs > :is(.aaos-learning-tablist, [role="tabpanel"]) {
+  .aaos-learning-library-tabs > [role="tabpanel"] {
     box-sizing: border-box; width: 100%; max-inline-size: 64rem; margin-inline: auto;
   }
+  .aaos-learning-library-tabs > .aaos-learning-tablist { margin-inline-start: max(0px, (100% - 64rem) / 2); }
 }
 @container learning-library (max-width: 520px) {
   .aaos-learning-tablist { gap: 4px; justify-content: space-between; }

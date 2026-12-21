@@ -41,7 +41,7 @@ it("reports the complete request once without claiming knowledge admission",asyn
 function selection(){return {schema:"archeaxis.public-research-selection/v1",request_id:request.request_id,family:"research",hit_id:hit.id,reference:derived,raw_reference:raw,title:hit.title,representation:hit.representation,truncated:false,note:"仅元数据，未核验",knowledge_admission:"not_executed"};}
 beforeEach(()=>{assertUiWorkingState("Read",ui);docs=new Map([["doc_a",doc("doc_a")],["doc_b",doc("doc_b")]]);saved=[];bridge.call.mockReset();bridge.call.mockImplementation(async(op:string,p:any={})=>{if(op==="documents_list")return {documents:[...docs.values()],next_cursor:null,snapshot_count:docs.size};if(op==="document_get")return structuredClone(docs.get(p.document_id));if(op==="ui_state_read")return ui;if(op==="public_research_search"){request=p.body;return receipt();}if(op==="public_research_materialize")return selection();if(op==="document_draft"){saved.push(structuredClone(p));const old=docs.get(p.document_id)!;const next={...old,version:old.version+1,editor_json:structuredClone(p.body.editor_json)};docs.set(p.document_id,next);return next;}throw Error(op);});});
 async function search(){fireEvent.click(screen.getByText("研究文档与版本"));await screen.findByRole("button",{name:"doc_a · 版本 1"});fireEvent.click(screen.getByRole("button",{name:"doc_a · 版本 1"}));await waitFor(()=>expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("private research body"));fireEvent.click(screen.getByText("展开公开检索"));const panel=screen.getByRole("region",{name:"公开资料检索"});expect(within(panel).getByRole("textbox",{name:"公开检索关键词"})).toHaveValue("");fireEvent.change(within(panel).getByRole("textbox",{name:"公开检索关键词"}),{target:{value:"public"}});fireEvent.click(within(panel).getByRole("button",{name:"检索公开资料"}));await screen.findByRole("heading",{name:hit.title});fireEvent.click(within(panel).getByText("查看结果 1 详情 · 相同地址 1 条记录"));return panel;}
-it("materializes derived and raw fixed references as two unverified materials, then saves via the existing draft operation",async()=>{const open=vi.fn();render(<CanonicalResearchSpace onOpenReference={open}/>);const panel=await search();expect(request.query).toBe("public");expect(JSON.stringify(request)).not.toContain("private research");expect(saved).toEqual([]);fireEvent.click(within(panel).getByText("查看检索记录"));fireEvent.click(within(panel).getByRole("button",{name:"读取科研原始 API 原件"}));expect(open).toHaveBeenCalledWith(raw);fireEvent.click(within(panel).getByRole("button",{name:`将${hit.title}固定快照与原始 API 加入材料`}));fireEvent.click(await screen.findByRole("button",{name:"证据对比 (2)"}));fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));await screen.findByRole("textbox",{name:"材料说明 2"});fireEvent.click(screen.getByRole("button",{name:"材料 1 · 选择对照"}));expect((screen.getByRole("textbox",{name:"材料说明 1"}) as HTMLTextAreaElement).value).toContain("仅元数据");fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));expect((screen.getByRole("textbox",{name:"材料说明 2"}) as HTMLTextAreaElement).value).toContain("原始 API 响应字节已保全");expect(saved).toEqual([]);fireEvent.click(screen.getByRole("button",{name:"保存研究草稿"}));await waitFor(()=>expect(saved).toHaveLength(1));const materials=(saved[0] as any).body.editor_json.attrs.archeaxis_research.materials;expect(materials.map((m:any)=>m.reference)).toEqual([derived,raw]);expect(materials[0].id).not.toBe(materials[1].id);expect(materials.every((m:any)=>m.citation===undefined)).toBe(true);expect(bridge.call.mock.calls.some(([op])=>String(op).includes("knowledge"))).toBe(false);});
+it("materializes derived and raw fixed references as two unverified materials, then saves via the existing draft operation",async()=>{const open=vi.fn();render(<CanonicalResearchSpace onOpenReference={open}/>);const panel=await search();expect(request.query).toBe("public");expect(JSON.stringify(request)).not.toContain("private research");expect(saved).toEqual([]);fireEvent.click(within(panel).getByText("查看检索记录"));fireEvent.click(within(panel).getByRole("button",{name:"读取科研原始 API 原件"}));expect(open).toHaveBeenCalledWith(raw);fireEvent.click(within(panel).getByRole("button",{name:`将${hit.title}固定快照与原始 API 加入材料`}));fireEvent.click(await screen.findByRole("button",{name:"文献与批注 · 证据对比 (2)"}));fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));await screen.findByRole("textbox",{name:"材料说明 2"});fireEvent.click(screen.getByRole("button",{name:"材料 1 · 选择对照"}));expect((screen.getByRole("textbox",{name:"材料说明 1"}) as HTMLTextAreaElement).value).toContain("仅元数据");fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));expect((screen.getByRole("textbox",{name:"材料说明 2"}) as HTMLTextAreaElement).value).toContain("原始 API 响应字节已保全");expect(saved).toEqual([]);fireEvent.click(screen.getByRole("button",{name:"保存研究草稿"}));await waitFor(()=>expect(saved).toHaveLength(1));const materials=(saved[0] as any).body.editor_json.attrs.archeaxis_research.materials;expect(materials.map((m:any)=>m.reference)).toEqual([derived,raw]);expect(materials[0].id).not.toBe(materials[1].id);expect(materials.every((m:any)=>m.citation===undefined)).toBe(true);expect(bridge.call.mock.calls.some(([op])=>String(op).includes("knowledge"))).toBe(false);});
 
 it("keeps one fixed pair for a repeated public hit without changing the edited note or skipping another hit",async()=>{
  const secondHit={...hit,id:"https://openalex.org/W124",url:"https://openalex.org/W124",title:"Second public record"};
@@ -63,24 +63,24 @@ it("keeps one fixed pair for a repeated public hit without changing the edited n
  const add=within(panel).getByRole("button",{name:`将${hit.title}固定快照与原始 API 加入材料`});
  fireEvent.click(add);
  await within(panel).findByText("已将派生快照与原始 API 加入材料草稿；未核验，仍需保存。");
- fireEvent.click(await screen.findByRole("button",{name:"证据对比 (2)"}));
+ fireEvent.click(await screen.findByRole("button",{name:"文献与批注 · 证据对比 (2)"}));
  const note=await screen.findByRole("textbox",{name:"材料说明 1"});
  fireEvent.change(note,{target:{value:"人工说明保留"}});
  fireEvent.click(screen.getByRole("button",{name:"保存研究草稿"}));
  await screen.findByText("doc_a · 当前基准版本 2");
  expect(saved).toHaveLength(1);
- fireEvent.click(screen.getByRole("button",{name:"概览"}));
+ fireEvent.click(screen.getByRole("button",{name:"证据对照"}));
  fireEvent.click(add);
  await waitFor(()=>{
   expect(bridge.call.mock.calls.filter(([op])=>op==="public_research_materialize")).toHaveLength(2);
   expect(add).toBeEnabled();
  });
- const materials=screen.getByRole("button",{name:/^证据对比/});
+ const materials=screen.getByRole("button",{name:/证据对比/});
  expect(materials).toHaveTextContent("证据对比 (2)");
  await within(panel).findByText("这条公开结果的固定快照和原始 API 已在研究材料中。");
  fireEvent.click(materials);
  expect(await screen.findByRole("textbox",{name:"材料说明 1"})).toHaveValue("人工说明保留");
- fireEvent.click(screen.getByRole("button",{name:"概览"}));
+ fireEvent.click(screen.getByRole("button",{name:"证据对照"}));
  fireEvent.click(within(panel).getByText("查看结果 2 详情 · 相同地址 1 条记录"));
  fireEvent.click(within(panel).getByRole("button",{name:`将${secondHit.title}固定快照与原始 API 加入材料`}));
  await within(panel).findByText("已将派生快照与原始 API 加入材料草稿；未核验，仍需保存。");
@@ -121,16 +121,16 @@ it.each(["add", "compare"] as const)("keeps the same material rows when %s is fi
   await within(panel).findByText("判断和引文已加入草稿，请保存。尚未入库。");
  };
  await (first === "add" ? add() : compare());
- fireEvent.click(await screen.findByRole("button", { name: "证据对比 (2)" }));
+ fireEvent.click(await screen.findByRole("button", { name: "文献与批注 · 证据对比 (2)" }));
  fireEvent.change(await screen.findByRole("textbox", { name: "材料说明 1" }), { target: { value: "人工来源说明保持" } });
  fireEvent.click(screen.getByRole("button", { name: "材料 2 · 选择对照" }));
  fireEvent.change(await screen.findByRole("textbox", { name: "材料说明 2" }), { target: { value: "人工 API 备注保持" } });
  fireEvent.click(screen.getByRole("button", { name: "保存研究草稿" }));
  await screen.findByText("doc_a · 当前基准版本 2");
  const prior = (saved[0] as any).body.editor_json.attrs.archeaxis_research.materials;
- fireEvent.click(screen.getByRole("button", { name: "概览" }));
+ fireEvent.click(screen.getByRole("button", { name: "证据对照" }));
  await (first === "add" ? compare() : add());
- expect(screen.getByRole("button", { name: "证据对比 (2)" })).toBeInTheDocument();
+ expect(screen.getByRole("button", { name: "文献与批注 · 证据对比 (2)" })).toBeInTheDocument();
  fireEvent.click(screen.getByRole("button", { name: "保存研究草稿" }));
  await screen.findByText("doc_a · 当前基准版本 3");
  const attrs=(saved[1] as any).body.editor_json.attrs, research=attrs.archeaxis_research;
@@ -149,7 +149,7 @@ it.each(["add", "compare"] as const)("keeps the same material rows when %s is fi
 async function savedPublicMaterial(onReadSource:(target:any)=>boolean|void){
  render(<CanonicalResearchSpace onReadSource={onReadSource}/>);const panel=await search();
  fireEvent.click(within(panel).getByRole("button",{name:`将${hit.title}固定快照与原始 API 加入材料`}));
- fireEvent.click(await screen.findByRole("button",{name:"证据对比 (2)"}));
+ fireEvent.click(await screen.findByRole("button",{name:"文献与批注 · 证据对比 (2)"}));
  const next=screen.getByRole("button",{name:"在阅读页整理材料 1"});
  expect(next).toBeDisabled();expect(onReadSource).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole("button",{name:"保存研究草稿"}));
@@ -211,7 +211,7 @@ it("does not turn a readonly saved reference into a current-version reader actio
  (savedDoc.editor_json as any).attrs.archeaxis_research.materials=[{id:"readonly_material",reference:derived,note:"固定来源材料"}];
  const sessions=new DocumentBusinessSessions(scope.workspace_id,"initial");sessions.acquire("doc_a","writer");
  render(<DocumentBusinessProvider sessions={sessions} viewId="reader"><CanonicalResearchSpace onReadSource={open}/></DocumentBusinessProvider>);
- await search();fireEvent.click(screen.getByRole("button",{name:"证据对比 (1)"}));
+ await search();fireEvent.click(screen.getByRole("button",{name:"文献与批注 · 证据对比 (1)"}));
  const before=bridge.call.mock.calls.length;
  const next=screen.getByRole("button",{name:"在阅读页整理材料 1"});expect(next).toBeDisabled();fireEvent.click(next);
  expect(open).not.toHaveBeenCalled();

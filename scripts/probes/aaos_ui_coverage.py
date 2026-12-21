@@ -12,14 +12,18 @@ import json
 import os
 import re
 import socket
+import sys
 import time
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from scripts import a0_browser_smoke as a0
-from playwright.sync_api import expect, sync_playwright
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.window_acceptance import VIEWPORTS, require_viewport
 
 
 PARENTS = {"03": "02", "04": "02", "05": "02", "07": "06", "08": "06", "09": "06", "10": "06",
@@ -41,6 +45,8 @@ def axe_report(page, source: str) -> dict:
 
 def quick_menu_tab(page) -> dict:
     """Keep native Tab order usable while the menu's opacity is still opening."""
+    from playwright.sync_api import expect
+
     menu = page.locator(".stitch-menus > details").filter(
         has=page.locator("summary").get_by_text("文件", exact=True))
     trigger = menu.locator("summary")
@@ -129,6 +135,7 @@ def console_gestures(page, output: Path, theme: str) -> list[dict]:
             assert abs(after["x"] + after["width"] - before["x"] - before["width"]) < 1
         if "n" in edge:
             assert abs(after["y"] + after["height"] - before["y"] - before["height"]) < 1
+        # Minimum size of the floating console within the desktop viewport.
         assert after["width"] >= 640 and after["height"] >= 480
         page.keyboard.press("Escape")
         page.mouse.up()
@@ -137,7 +144,8 @@ def console_gestures(page, output: Path, theme: str) -> list[dict]:
         restored = console.bounding_box()
         assert restored == before, (edge, before, restored)
         observations.append({"edge": edge, "before": before, "after": after, "cancelled": restored})
-    page.screenshot(path=str(output / f"console-edges-{theme}.png"))
+    size = page.viewport_size
+    page.screenshot(path=str(output / f"console-edges-{theme}-{size['width']}x{size['height']}.png"))
     return observations
 
 
@@ -177,8 +185,9 @@ def navigate(page, page_id: str, capability_id: str | None = None) -> None:
 
 
 def dock_interactions(page, output: Path, theme: str) -> dict:
-    """Visible input against existing tabs and the real changing dock rectangle."""
-    page.set_viewport_size({"width": 1600, "height": 1000})
+    """Exercise both split directions and tab access at the requested desktop size."""
+    width, height = require_viewport(page.viewport_size["width"], page.viewport_size["height"])
+    case_id = f"{theme}-{width}x{height}"
     navigate(page, "03")
     navigate(page, "17")
     navigate(page, "03")
@@ -187,7 +196,7 @@ def dock_interactions(page, output: Path, theme: str) -> dict:
 
     def observe(label):
         page.wait_for_timeout(350)
-        path = output / f"dock-{label}-{theme}.png"
+        path = output / f"dock-{label}-{case_id}.png"
         page.screenshot(path=str(path))
         return {"screenshot": str(path), "viewport": page.viewport_size,
                 "surface": workspace.locator(".dock-surface").bounding_box(),
@@ -200,23 +209,20 @@ def dock_interactions(page, output: Path, theme: str) -> dict:
     workspace.get_by_role("button", name="上下分栏", exact=True).click()
     result["vertical"] = observe("vertical")
     workspace.get_by_role("button", name="左右分栏", exact=True).click()
-    page.set_viewport_size({"width": 640, "height": 480})
-    result["narrow"] = observe("narrow")
     workspace.get_by_role("tab", name="阅读与编辑", exact=True).click()
     page.get_by_role("region", name="阅读与编辑文档视图", exact=True).wait_for()
     result["reader_tab_reachable"] = True
-    page.set_viewport_size({"width": 1600, "height": 1000})
     result["restored"] = observe("restored")
     horizontal, vertical = result["horizontal"]["groups"], result["vertical"]["groups"]
     result["axes_verified"] = (len(horizontal) == len(vertical) == 2 and
         abs(horizontal[0]["y"] - horizontal[1]["y"]) < 2 and abs(horizontal[0]["x"] - horizontal[1]["x"]) > 100 and
         abs(vertical[0]["x"] - vertical[1]["x"]) < 2 and abs(vertical[0]["y"] - vertical[1]["y"]) > 100)
     result["status"] = "PASS" if (len(result["horizontal"]["groups"]) == 2 and
-        len(result["vertical"]["groups"]) == 2 and len(result["narrow"]["groups"]) == 1 and
+        len(result["vertical"]["groups"]) == 2 and
         len(result["restored"]["groups"]) == 2 and result["axes_verified"]) else "FAIL"
     # Entry-state coverage below is intentionally separate from the multi-panel
     # gesture journey. Reset using the visible product control, retaining hosts.
-    (output / f"dock-journey-{theme}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    (output / f"dock-journey-{case_id}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     workspace.get_by_role("button", name="重置视图布局", exact=True).click()
     workspace.locator(".dock-layout-options > summary").click()
     return result
@@ -224,6 +230,8 @@ def dock_interactions(page, output: Path, theme: str) -> dict:
 
 def template_requirements(page, output: Path, case_id: str) -> dict:
     """Exercise the actual template disclosure, diagnostic channel and capability route."""
+    from scripts import a0_browser_smoke as a0
+
     page.get_by_role("tab", name="学科模板", exact=True).click()
     launcher = page.get_by_role("region", name="学科模板工作区", exact=True)
     launcher.get_by_role("combobox", name="模板", exact=True).select_option("T2")
@@ -335,6 +343,9 @@ def research_fixture_bridge(fixture: dict) -> str:
 
 
 def research_citations(page, output: Path, case_id: str, fixture: dict, axe_source: str) -> dict:
+    from playwright.sync_api import expect
+    from scripts import a0_browser_smoke as a0
+
     def dismiss_diagnostic(dialog, trigger):
         # Visible portal text can precede Radix's focus/effect setup. Assert the
         # real keyboard target before sending one Escape; never force focus or
@@ -424,6 +435,8 @@ def research_citations(page, output: Path, case_id: str, fixture: dict, axe_sour
 
 
 def public_research(page, output: Path, case_id: str) -> dict:
+    from playwright.sync_api import expect
+
     panel = page.get_by_role("region", name="公开资料检索", exact=True)
     query = panel.get_by_role("textbox", name="公开检索关键词", exact=True)
     expect(query).to_have_value("")
@@ -445,9 +458,10 @@ def public_research(page, output: Path, case_id: str) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--axe-source", type=Path, required=True)
-    parser.add_argument("--themes", nargs="+", choices=a0.AAOS_THEME_IDS, default=["cosmic"])
+    parser.add_argument("--themes", nargs="+", metavar="THEME")
     parser.add_argument("--pages", nargs="+")
-    parser.add_argument("--sizes", nargs="+", default=["1600x1000", "640x480"])
+    sizes_by_name = {f"{width}x{height}": require_viewport(width, height) for width, height in VIEWPORTS}
+    parser.add_argument("--sizes", nargs="+", choices=tuple(sizes_by_name), default=list(sizes_by_name))
     parser.add_argument("--state", choices=["baseline", "read-failure"], default="baseline")
     parser.add_argument("--console-gestures", action="store_true")
     parser.add_argument("--dock-interactions", action="store_true")
@@ -462,6 +476,14 @@ def main() -> int:
         parser.error("--research-citations requires baseline state and production page 05")
     if args.public_research and (args.state != "baseline" or (args.pages and "05" not in args.pages)):
         parser.error("--public-research requires baseline state and production page 05")
+
+    # Reject out-of-scope sizes before importing the browser harness or creating artifacts.
+    from playwright.sync_api import sync_playwright
+    from scripts import a0_browser_smoke as a0
+
+    themes = args.themes or [a0.AAOS_THEME_IDS[0]]
+    if not set(themes).issubset(a0.AAOS_THEME_IDS):
+        parser.error(f"--themes requires one or more of {a0.AAOS_THEME_IDS}")
     root = Path(os.environ["ARCHEAXIS_RUN_ROOT"])
     output = root / "artifacts" / "ui-coverage"
     output.mkdir(parents=True, exist_ok=False)
@@ -472,7 +494,7 @@ def main() -> int:
     if args.pages:
         assert set(args.pages) <= {id_ for id_, _ in roles}
         roles = [(id_, label) for id_, label in roles if id_ in args.pages]
-    sizes = [tuple(map(int, size.split("x"))) for size in args.sizes]
+    sizes = [sizes_by_name[name] for name in dict.fromkeys(args.sizes)]
     report = {"schema": "archeaxis/ui-coverage/v1", "evidence": "SYNTHETIC",
               "source": a0.source_revision(), "started_at": datetime.now(timezone.utc).isoformat(),
               "state": args.state, "axe_sha256": sha256(axe_source.encode()).hexdigest(),
@@ -490,7 +512,7 @@ def main() -> int:
             browser = p.chromium.launch(headless=True, **({"executable_path": executable} if executable else {}))
             report["browser"] = browser.version
             for width, height in sizes:
-                for theme in args.themes:
+                for theme in themes:
                     context = browser.new_context(viewport={"width": width, "height": height},
                                                   device_scale_factor=1, reduced_motion="reduce")
                     faults = {"documents_list": 503, "sources_list": 503} if args.state == "read-failure" else {}

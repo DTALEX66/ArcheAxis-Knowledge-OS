@@ -1,4 +1,8 @@
 {
+  "ui_design_scope": {
+    "role": "reference_only",
+    "current": "docs/current/AAOS-UI-AUTHORITY.json"
+  },
   "schema": "archeaxis.owner-ui-direction/v1",
   "date": "2026-10-15",
   "role": "DESIGN_REQUIREMENTS_OVERLAY_NOT_REPLACEMENT_TASKPACK",

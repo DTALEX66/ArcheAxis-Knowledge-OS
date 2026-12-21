@@ -3,8 +3,9 @@ import { ApiError } from "../api/client";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, SourceDto } from "../api/generated/core-contract";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
-import { issueKey, readReview, recordReview, sourceExcerpts, type Action, type Pin, type Review, type ReviewScope } from "../presentation/materialReview";
+import { issueKey, readReview, recordReview, reviewSubtitleLabel, sourceExcerpts, type Action, type Pin, type Review, type ReviewScope } from "../presentation/materialReview";
 import { OriginalTextCitation } from "./OriginalTextCitation";
+import "./MaterialReview.css";
 
 type Props = { document: DocumentDto; disabled: boolean };
 const labels = {
@@ -32,9 +33,10 @@ function Excerpt({label, source, pin, onChange}: {
     <label>{label}引文
       <select value={pin?.anchor_id ?? ""} onChange={e=>onChange(data.excerpts.find(row=>row.anchor_id===e.target.value) ?? null)}>
         <option value="">请选择已定位的文字</option>
-        {data.excerpts.map((p,i)=><option key={p.anchor_id} value={p.anchor_id}>{i+1} · {p.quote.slice(0,90)}</option>)}
+        {data.excerpts.map((p,i)=><option key={p.anchor_id} value={p.anchor_id}>{data.labels.get(p.anchor_id) ?? i+1} · {p.quote.slice(0,90)}</option>)}
       </select>
     </label>
+    {data.unavailable>0 && <p role="status">有 {data.unavailable} 条引文无法核对，请回到原件检查位置和处理结果。</p>}
     <details><summary>从这份原件新增引文</summary>
       <OriginalTextCitation sourceId={source.source_id} revision={source.source_revision} bytes={data.bytes}
         onAnchor={()=>{onChange(null);setRefresh(n=>n+1);}}/>
@@ -120,9 +122,10 @@ function ReviewEditor({document:doc,disabled,scope}: Props & {scope:ReviewScope}
     }
   }
   const d=review?.record?.decision;
+  const subtitle = review?.locations[0] && reviewSubtitleLabel(review.locations[0].position);
   const checked=review?.status==="checked";
   const editing=review?.status==="pending" || review?.status==="needs_review";
-  return <details><summary>校对这份资料 · 第 {doc.version} 版</summary>
+  return <details className="material-review"><summary>校对这份资料 · 第 {doc.version} 版</summary>
     <fieldset disabled={busy}>
       <label>疑点名称 <input maxLength={120} value={name} placeholder="例如 泵压" onChange={e=>{
         setName(e.target.value);setReview(null);setMessage("");
@@ -132,21 +135,26 @@ function ReviewEditor({document:doc,disabled,scope}: Props & {scope:ReviewScope}
         <legend>{labels[review.status]}</legend>
         {!d ? <>
           <Excerpt label="待核原文" source={{source_id:doc.source_id!,source_revision:doc.source_revision!}} pin={target} onChange={setTarget}/>
+          <div className="review-quantity">
           <label>共同主题 <input placeholder="引文中的原词" value={subject} onChange={e=>setSubject(e.target.value)}/></label>
           <label>单位（可选）<input value={unit} onChange={e=>setUnit(e.target.value)}/></label>
-          <button type="button" disabled={!target?.origin || subject.trim().length<2} onClick={()=>void run(()=>write("pending"))}>登记待复核</button>
+          </div>
+          <button className="review-submit" type="button" disabled={!target?.origin || subject.trim().length<2} onClick={()=>void run(()=>write("pending"))}>登记待复核</button>
         </> : <>
           <p>{d.subject} · {d.unit} · {d.target.origin}</p>
+          {subtitle && <p>{subtitle}</p>}
           <blockquote>{d.target.quote}</blockquote>
           {editing ? <>
             <p>从两家独立来源选取含相同主题和单位的引文。每份原件须保留原始 https 地址。</p>
-            {evidence.map((p,i)=><Evidence key={i} index={i} sources={sources} pin={p} onChange={next=>setEvidence(prev=>prev.map((v,j)=>i===j ? next:v))}/>)}
+            {!!evidence.length && <div className="review-sources">
+              {evidence.map((p,i)=><Evidence key={i} index={i} sources={sources} pin={p} onChange={next=>setEvidence(prev=>prev.map((v,j)=>i===j ? next:v))}/>)}
+            </div>}
             {evidence.length<8 && <button type="button" onClick={()=>setEvidence(prev=>[...prev,null])}>添加证据</button>}
             {!!evidence.length && <button type="button" onClick={()=>setEvidence(prev=>prev.slice(0,-1))}>移除最后一份</button>}
-            <button type="button" disabled={incomplete||!pins.length} onClick={()=>void run(()=>write("checked"))}>我已核对这些证据</button>
+            <button className="review-submit" type="button" disabled={incomplete||!pins.length} onClick={()=>void run(()=>write("checked"))}>我已核对这些证据</button>
           </> : d.evidence.map((p,i)=><p key={p.anchor_id}>证据 {i+1} · {p.origin} · {p.quote}</p>)}
           {checked && pins.length>=2 && <>
-            <button type="button" onClick={()=>void run(()=>write("confirmed"))}>确认保留原文</button>
+            <button className="review-submit" type="button" onClick={()=>void run(()=>write("confirmed"))}>确认保留原文</button>
             <label>修订意见 <textarea value={note} onChange={e=>setNote(e.target.value)}/></label>
             <button type="button" disabled={!note.trim()} onClick={()=>void run(()=>write("revised"))}>另记修订意见</button>
           </>}

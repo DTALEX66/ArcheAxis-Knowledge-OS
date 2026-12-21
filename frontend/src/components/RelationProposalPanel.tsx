@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { assertCoreDto, type ContextConsumptionDto, type ContextGrantDto, type DocumentDto, type KnowledgeDto, type MachineDocumentsPageDto, type MachineTaskRowDto, type MachineTasksPageDto, type RelationDto } from "../api/generated/core-contract";
@@ -129,11 +130,11 @@ export function RelationProposalPanel({source, enabled, onAdopt}: {
     <p>建议保存在本机回答历史。你可以查看建议，再决定是否加入草稿。</p>
     <button type="button" disabled={busy || !enabled || !canSend} onClick={grantPage}>{grants?.next_cursor?"读取下一页授权":"读取已保存的回答授权"}</button>
     {grants && <label>目标知识的回答授权<select disabled={busy || !!answerId} value={selection?.snapshot.document_id ?? ""} onChange={event=>select(event.target.value)}>
-      <option value="">选择一份授权</option>{grants.items.map(row=><option key={row.document_id} value={row.document_id}>{row.title} · v{row.version}</option>)}
+      <option value="">选择一份授权</option>{grants.items.map(row=><option key={row.document_id} value={row.document_id}>{documentDisplayTitle(row.title)} · v{row.version}</option>)}
     </select></label>}
     {!canSend && <p>此版本没有可提交的正文，或正文超过 16 KiB。</p>}
     {selection && canSend && <details open><summary>将交给本机模型的材料</summary>
-      <p>{source.title} · v{source.version}</p><pre>{text}</pre>
+      <p>{documentDisplayTitle(source.title)} · v{source.version}</p><pre>{text}</pre>
       <p>目标知识 · {selection.knowledge.knowledge_id}</p><pre>{selection.knowledge.body}</pre>
       <button type="button" disabled={busy || !enabled || !!answerId} onClick={generate}>提交所示材料并生成建议</button>
     </details>}

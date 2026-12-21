@@ -241,7 +241,7 @@ export function SettingsSpace() {
       {loading ? <Loading label="设置" /> : error ? <DataError label="设置" message={error} /> : <>
         {stage === "welcome" && (
           <div className="setup-card">
-            <h4>欢迎使用星环知识</h4>
+            <h4>欢迎使用星环知识系统</h4>
             <p className="muted" style={{ marginBottom: 16 }}>先选择四库的位置，系统会在创建前检查路径可写性与可用空间。</p>
             <button type="button" className="primary" onClick={() => setStage("mode")}>开始设置</button>
           </div>

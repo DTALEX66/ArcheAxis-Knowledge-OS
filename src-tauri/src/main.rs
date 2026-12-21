@@ -10,6 +10,8 @@ mod model_inventory;
 mod openmaic_html_preview;
 #[cfg(windows)]
 mod ui_host_bridge;
+#[cfg(windows)]
+mod xiaoqi_voice;
 
 // An explicit, process-local automation opt-in. WebView2 150+ ignores its
 // environment switch overrides for elevated hosts; pass only a validated
@@ -1809,6 +1811,8 @@ fn main() {
             model_credential_create,
             model_credential_remove,
             model_inventory_read,
+            xiaoqi_voice::xiaoqi_voice,
+            xiaoqi_voice::stop_xiaoqi_voice,
             backend_info,
             wait_for_core_exit,
             recovery_status,
@@ -1992,7 +1996,7 @@ fn main() {
             }
             context
         })
-        .expect("ArcheAxis desktop shell startup failed");
+        .expect("ArcheAxis Knowledge desktop shell startup failed");
 
     app.run(move |handle, event| {
         if let tauri::RunEvent::ExitRequested { code, .. } = event {
@@ -2021,7 +2025,7 @@ fn main() {
 
 #[cfg(not(windows))]
 fn main() {
-    panic!("ArcheAxis desktop shell is supported only on Windows");
+    panic!("ArcheAxis Knowledge desktop shell is supported only on Windows");
 }
 
 #[cfg(all(test, windows))]

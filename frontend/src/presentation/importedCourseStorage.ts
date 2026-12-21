@@ -237,7 +237,7 @@ async function reopenStoredCourse(document: DocumentDto): Promise<StoredCourseIm
     if (!isCoursePptx(origin.file_name)) throw new Error("原件不是可核对的 PowerPoint 文件。");
     course = await pptxCandidate(origin, false);
   } else if (archive) {
-    if (!isOpenMaicArchive(origin.file_name)) throw new Error("原件不是可核对的 OpenMAIC 课包。");
+    if (!isOpenMaicArchive(origin.file_name)) throw new Error("无法核对原课包，请检查 .maic.zip 文件。");
     course = await archiveCandidate(origin, false, adapter);
   } else throw new Error("找不到课包适配器。");
   if (!sameValue(stored, course) || !sameValue(editor, importedCourseEditor(course))
@@ -263,8 +263,8 @@ export function courseNarrations(course: AnyImportedCourse): CourseNarration[] {
 
 /** A list label only suggests a candidate. Verify the original, immutable
  * course, position identity, workspace, scene and actual record before resume. */
-export async function readSavedCoursePosition(pin: CourseDocumentPin, workspaceId: string) {
-  const raw = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: pin.document_id }), pin.document_id);
+export async function readSavedCoursePosition(pin: CourseDocumentPin, workspaceId: string, listed?: DocumentDto) {
+  const raw = pinnedDocument(listed ?? await coreCommand<DocumentDto>("document_get", { document_id: pin.document_id }), pin.document_id);
   const record = object(object(object(raw.editor_json).attrs).archeaxis_imported_course_position);
   const binding = object(record.course);
   if (raw.version !== pin.version || raw.content_sha256 !== pin.content_sha256 || record.workspace_id !== workspaceId ||

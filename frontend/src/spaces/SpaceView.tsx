@@ -72,7 +72,7 @@ export function SpaceView({
   onNavigate,
   onOpenCapability, onOpenPage,
   navigation, keepRailFocus,
-  selectedCapabilityId, uiPageId, initialDocumentId, readerFocusRequest, onOpenDocument, hasUnsavedDrafts, settingsEntry,
+  selectedCapabilityId, uiPageId, initialDocumentId, readerFocusRequest, onOpenDocument, hasUnsavedDrafts, settingsEntry, onSettingsSection,
   onTrail,
   initialLearningItemKey, onReviewItem, initialPracticePreparation, onOpenPracticePreparation, requestedBatch, onOpenFolderBatch,
   activationRevision, sourceJourney, pageRequest, sourceVisitActive = true, returnedCourse, onReturnedCourse,
@@ -87,12 +87,13 @@ export function SpaceView({
   uiPageId?: string; initialDocumentId?: string; readerFocusRequest?:ReaderFocusRequest; onOpenDocument?: (id:string,keyboardTrigger?:HTMLButtonElement,onAccepted?:()=>void)=>void;
   hasUnsavedDrafts?: boolean;
   settingsEntry?: SettingsEntry;
+  onSettingsSection?: (section:SettingsEntry["section"])=>void;
   onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
   initialLearningItemKey?: string; onReviewItem?: (key:string, practicePage?:"11"|"12", resume?:LearningDraft)=>void;
   initialPracticePreparation?: PblPracticeSnapshot;
   requestedBatch?:FolderBatchSelection; onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;
   onOpenPracticePreparation?: (preparation: PblPracticeSnapshot) => void;
-  pageRequest?:{id:string;sequence:number;result?:{source_id:string;sha256:string;jobId:string}};
+  pageRequest?:{id:string;sequence:number;taskId?:string;result?:{source_id:string;sha256:string;jobId:string}};
   activationRevision?: number;
   sourceVisitActive?: boolean;
   returnedCourse?: CourseSourceOrigin;
@@ -214,7 +215,7 @@ export function SpaceView({
   const learningLibrary = Boolean(onOpenPage) && !selectedCapabilityId && isLearningLibraryPage(uiPageId);
   const content = (() => {
   if (selectedCapabilityId) {
-    return <CanonicalCapabilitiesSpace onNavigate={onNavigate} onOpenPage={onOpenPage} selectedCapabilityId={selectedCapabilityId} navigation={navigation} onTrail={onTrail} />;
+    return <CanonicalCapabilitiesSpace onSettingsSection={onSettingsSection} onNavigate={onNavigate} onOpenPage={onOpenPage} selectedCapabilityId={selectedCapabilityId} navigation={navigation} onTrail={onTrail} />;
   }
   if(uiPageId==="03" && sourceTarget?.courseOrigin && sourceTarget.extracted) return <FixedTransformReader
     target={sourceTarget} active={sourceVisitActive} onReturn={sourceVisitActive?returnToCourse:undefined} />;
@@ -229,7 +230,7 @@ export function SpaceView({
     const attrs=envelope.attrs && typeof envelope.attrs==="object" && !Array.isArray(envelope.attrs) ? envelope.attrs as Record<string,unknown> : {};
     return <CollectionPanel document={document} value={attrs.archeaxis_collection} readOnly={readOnly} onPendingEditChange={pending} onOpenReference={setPinnedReference} onChange={value=>change({...envelope,attrs:{...attrs,archeaxis_collection:value}})}/>;
   }}/>;
-  if (uiPageId === "05") return <CanonicalResearchSpace onOpenReference={setPinnedReference} onReadSource={readSourceJourney} onTrail={onTrail}/>;
+  if (uiPageId === "05") return <CanonicalResearchSpace startAtTopics onOpenReference={setPinnedReference} onReadSource={readSourceJourney} onTrail={onTrail}/>;
   if(uiPageId&&["13","14","22"].includes(uiPageId))return <CanonicalControlledAiSpace pageId={uiPageId} initialLearningItemKey={initialLearningItemKey ?? pendingReviewItemKey} onOpenPage={onOpenPage} onOpenReference={setPinnedReference} onOpenFolderBatch={onOpenFolderBatch}/>;
   if (uiPageId === "15") return <CanonicalResourcesSpace onOpenDocument={onOpenDocument} onOpenCapability={onOpenCapability}/>;
   if (uiPageId === "06" || uiPageId === "07") return <CanonicalLearningJourneySpace onOpenReference={setPinnedReference} reviewRequest={pageRequest?.id==="06"?pageRequest.sequence:undefined} libraryTabs={Boolean(onOpenPage)} pageId={uiPageId} initialItemKey={initialLearningItemKey} onLearningItem={onReviewItem} onResumePractice={onReviewItem?draft=>onReviewItem(draft.item_key,"11",draft):undefined} onOpenPage={onOpenPage} onTrail={onTrail} onOpenPracticePreparation={onOpenPracticePreparation} onReadSource={readSourceJourney} sourceVisitActive={uiPageId==="07"&&sourceVisitActive} courseReturn={uiPageId==="07" && courseReturn!==focusedCourseReturn.current?courseReturn:undefined}
@@ -246,14 +247,14 @@ export function SpaceView({
   }} onOpenDocument={onOpenDocument} onOpenReference={setPinnedReference} onReviewItem={onReviewItem}/>;
   if (uiPageId === "19") return <StitchSettingsSpace hasUnsavedDrafts={hasUnsavedDrafts} entry={settingsEntry} onOpenPage={onOpenPage} />;
   if (uiPageId === "20") return <section className="stitch-history-page" aria-label="历史与来源"><CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose="history" initialDocumentId={initialDocumentId} onInspect={onInspect} navigation={{section:"versions",sequence:1}} onTrail={onTrail} /></section>;
-  if (uiPageId === "18") return <CanonicalCapabilitiesSpace detailLanding onNavigate={onNavigate} onOpenPage={onOpenPage} onTrail={onTrail}/>;
+  if (uiPageId === "18") return <CanonicalCapabilitiesSpace onSettingsSection={onSettingsSection} detailLanding onNavigate={onNavigate} onOpenPage={onOpenPage} onTrail={onTrail}/>;
   switch (spaceId) {
     case "library": case "intake": case "exchange":
       return <CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} initialDocumentId={initialDocumentId} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={navigationFor(spaceId,navigation)} onTrail={onTrail}/>;
     case "vault": case "evidence": case "ai-assets":
       return <CanonicalKnowledgeSpace onLearning={()=>onNavigate("learning")} onTrail={onTrail}/>;
     case "learning": return <CanonicalLearningJourneySpace onOpenPage={onOpenPage} onTrail={onTrail}/>;
-    case "settings": return <CanonicalCapabilitiesSpace catalogRequest={pageRequest?.id==="17"?pageRequest.sequence:undefined} onNavigate={onNavigate} onOpenPage={onOpenPage} navigation={navigationFor(spaceId,navigation)} onTrail={onTrail}/>;
+    case "settings": return <CanonicalCapabilitiesSpace onSettingsSection={onSettingsSection} taskId={pageRequest?.id==="17"?pageRequest.taskId:undefined} catalogRequest={pageRequest?.id==="17"?pageRequest.sequence:undefined} onNavigate={onNavigate} onOpenPage={onOpenPage} navigation={navigationFor(spaceId,navigation)} onTrail={onTrail}/>;
   }
   })();
 

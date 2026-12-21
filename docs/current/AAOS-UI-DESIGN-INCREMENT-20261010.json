@@ -1,4 +1,8 @@
 {
+  "ui_design_scope": {
+    "role": "reference_only",
+    "current": "docs/current/AAOS-UI-AUTHORITY.json"
+  },
   "schema": "aaos.ui-design-increment/v1",
   "role": "DESIGN_REQUIREMENTS_OVERLAY_NOT_REPLACEMENT_TASKPACK",
   "owner_request": "Analyze useful supplied material into UI tasks and archive in project repository",

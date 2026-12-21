@@ -163,15 +163,36 @@ fn site(pin: &Pin) -> ResultOf<String> {
     };
     Ok(labels[labels.len() - count..].join("."))
 }
-// Numeric quantities may be adjacent to units. Do not let Pa match kPa
-// or a pressure unit match a rate such as kPa/s.
+// Allow ordinary Chinese prose around a unit ("单位为克", "10米长").
+// Reject common attached metric prefixes, not all adjacent Han characters.
+fn prefixed_unit(left: &str, unit: &str) -> bool {
+    let prefix = left.trim_end();
+    prefix.ends_with("平方")
+        || prefix.ends_with("立方")
+        || (unit.starts_with([
+            '克', '米', '升', '秒', '帕', '瓦', '伏', '安', '牛', '焦', '赫', '欧',
+        ]) && left.ends_with(['公', '千', '百', '分', '厘', '毫', '微', '纳', '皮', '兆']))
+}
+
+// Numeric quantities can precede units (1000克). A trailing digit can
+// be an exponent (m2), and must not match the unqualified unit.
 fn contains_unit(quote: &str, unit: &str) -> bool {
     let unit = unit.trim();
-    unit.is_empty() || quote.match_indices(unit).any(|(i, _)| {
-        let continuation = |c: char| c.is_ascii_alphabetic() || matches!(c, '/' | '·' | 'µ' | 'μ' | '²' | '³');
-        !quote[..i].chars().next_back().is_some_and(continuation)
-            && !quote[i + unit.len()..].chars().next().is_some_and(continuation)
-    })
+    // Whitespace can separate the terms of a compound unit (cm / s).
+    // Do not trim around prefixes: "10 cm measured" has two word boundaries.
+    let prefix_or_suffix = |c: char| c.is_ascii_alphabetic() || matches!(c, 'µ' | 'μ');
+    let compound = |c: char| "/／∕⁄·⋅×*^⁻⁺每⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c);
+    unit.is_empty()
+        || quote.match_indices(unit).any(|(i, _)| {
+            let left = &quote[..i];
+            let right = &quote[i + unit.len()..];
+            !left.ends_with(prefix_or_suffix)
+                && !prefixed_unit(left, unit)
+                && !right.starts_with(prefix_or_suffix)
+                && !right.starts_with(|c: char| c.is_ascii_digit() || ('０'..='９').contains(&c))
+                && !left.trim_end().ends_with(compound)
+                && !right.trim_start().starts_with(compound)
+        })
 }
 
 fn verify(conn: &Connection, d: &Decision) -> ResultOf<Vec<Value>> {

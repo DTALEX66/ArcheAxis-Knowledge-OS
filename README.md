@@ -8,7 +8,7 @@
 
 保留原件便于回查识别、转换和整理中的错误；通过百科、社区、论坛及学术等公开来源搜索比较，呈现一致、差异和待核实内容，支持持续修订。来源记录用于回查与纠错，单份原件、网络结果或模型回答均不自动具有唯一事实权威。普通保存、展示和学习不等待联网核验或人工事实审批；实际来源覆盖、限流与失败状态按运行结果说明。新任务包定位、目标及来源见[Owner选择记录](workspace/intake/20261101-positioning-loop-update/README.md)；定位与规则见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)、[内容规范](PROJECT_CONTRACT.yaml)和[AI 知识转化决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十六任意领域ai工作内容转化为知识2026-11-01)。
 
-人类侧贯通资料、研究、学习与表达；AI侧将任意领域AI工作中的可复用内容、成果、问题、错误、解决办法、工作流、规范及更新转化为知识候选，沿既有治理流程进入授权使用、反馈、纠正和复测。编程只是示例；原始会话与运行上下文仍留在来源系统。会话与任务面板是交互入口，内容校验、人类掌握和AI采用分别呈现。专业制作/科研执行在外部完成，AAOS承接目标、计划、可选成果、反馈和复习。现行稳定入口为「工作台｜资料库｜学习库｜研究库｜AI 库」，顺序按[SUP-041 工作台与四库](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)；现行澄清见[AI知识转化决定](workspace/intake/20261101-ai-knowledge-conversion/README.md)，这是产品目标，实际资格另验。
+人类侧贯通资料、研究、学习与表达；AI侧将任意领域AI工作中的可复用内容、成果、问题、错误、解决办法、工作流、规范及更新转化为知识候选，沿既有治理流程进入授权使用、反馈、纠正和复测。编程只是示例；原始会话与运行上下文仍留在来源系统。会话与任务面板是交互入口，内容校验、人类掌握和AI采用分别呈现。专业制作/科研执行在外部完成，AAOS承接目标、计划、可选成果、反馈和复习。五个稳定业务入口为「工作台｜资料库｜学习库｜研究库｜AI 库」，当前界面另设协作入口。四库顺序按[SUP-041 工作台与四库](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)；现行澄清见[AI知识转化决定](workspace/intake/20261101-ai-knowledge-conversion/README.md)，这是产品目标，实际资格另验。
 
 执行范围读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)，实际进度、候选版本与未验项读[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。[新会话交接](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)包含项目过程和接续提示词。
 
@@ -28,7 +28,8 @@ Windows 用户请从已验收的候选下载对应的安装器，核对公布的
 
 | 需要处理的内容 | 从这里进入 |
 | --- | --- |
-| 正式界面与桌面启动 | [frontend](frontend/) · [src-tauri](src-tauri/) |
+| 界面设计与修改 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json) · SUP-042 |
+| 客户端实现与桌面启动 | [frontend](frontend/) · [src-tauri](src-tauri/) |
 | 命令桥、真实后端与存储 | [宿主适配](desktop/src-tauri/) · [Rust Core](crates/) |
 | 原件解析与课程生成 | [Python workers](services/python-workers/) · [学习服务](services/learning-providers/) |
 | 本地构建与安装验收 | [运行命令](scripts/runtime/) · [原生验收](scripts/probes/) · [安装脚本](desktop/scripts/) |

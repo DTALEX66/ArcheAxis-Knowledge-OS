@@ -13,15 +13,12 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, urlsplit
-
-import aaos01_office_runtime_loop as office
-import aaos_public_research_runtime_loop as helper
-from aaos_research_learning_runtime import require, sha
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -32,6 +29,16 @@ def main():
     parser.add_argument("--build-receipt", type=Path, required=True)
     parser.add_argument("--input-receipt", type=Path, required=True)
     args = parser.parse_args()
+    # File-based probe launchers do not automatically add sibling modules.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import aaos01_office_runtime_loop as office
+        import aaos_public_research_runtime_loop as helper
+        from aaos_research_learning_runtime import require, sha
+    finally:
+        sys.path.pop(0)
+    windows = office.load("tags_windows", ROOT / "scripts/window_acceptance.py")
+    default, fullscreen = ({"width": w, "height": h} for w, h in windows.VIEWPORTS)
     dev = office.load("tags_dev", ROOT / "scripts/runtime/dev.py")
     run = dev.safe_path(Path(os.environ["ARCHEAXIS_RUN_ROOT"]))
     paths = dev.layout(ROOT, run.name)
@@ -84,6 +91,7 @@ def main():
         "stopped": [],
         "cleanup": {},
         "screenshots": [],
+        "viewport_targets": {"default": default, "fullscreen": fullscreen},
         "limits": [
             "No actual external application or software-version roundtrip qualification",
             "Browser host/layout/lease simulated; no native/installed/Green/Owner/CI acceptance",
@@ -308,7 +316,7 @@ def main():
                 str(paths["tmp"] / "tag-browser-profile"),
                 executable_path=chromium,
                 headless=True,
-                viewport={"width": 1440, "height": 1000},
+                viewport=default,
                 reduced_motion="reduce",
                 service_workers="block",
                 accept_downloads=False,
@@ -395,16 +403,16 @@ window.__tagShimCalls.push({command,operation:op});return previous(command,reque
                 tags.scroll_into_view_if_needed()
                 page.screenshot(path=str(paths["artifacts"] / "tags-navigation-tree.png"))
                 receipt["screenshots"].append("tags-navigation-tree.png")
-                page.set_viewport_size({"width": 640, "height": 480})
+                page.set_viewport_size(fullscreen)
                 tags.get_by_role("combobox", name="标签显示方式", exact=True).scroll_into_view_if_needed()
                 navigation_bounds = tags.evaluate("n=>({client:n.clientWidth,scroll:n.scrollWidth})")
-                require(navigation_bounds["scroll"] <= navigation_bounds["client"] + 2, "Narrow tag navigation overflow")
-                page.screenshot(path=str(paths["artifacts"] / "tags-navigation-narrow.png"))
-                receipt["screenshots"].append("tags-navigation-narrow.png")
+                require(navigation_bounds["scroll"] <= navigation_bounds["client"] + 2, "Fullscreen tag navigation overflow")
+                page.screenshot(path=str(paths["artifacts"] / "tags-navigation-fullscreen.png"))
+                receipt["screenshots"].append("tags-navigation-fullscreen.png")
                 tags.get_by_role("combobox", name="标签显示方式", exact=True).select_option("flat")
                 expect(tags.get_by_role("button", name="筛选标签 Read/Next，1篇已加载文档", exact=True)).to_be_visible()
-                page.set_viewport_size({"width": 1440, "height": 1000})
-                receipt["tag_navigation"] = {"sort": "distinct_loaded_document_count", "tree_flat": True, "collapse_keyboard": "Enter", "narrow_bounds": navigation_bounds, "metadata_writes": False}
+                page.set_viewport_size(default)
+                receipt["tag_navigation"] = {"sort": "distinct_loaded_document_count", "tree_flat": True, "collapse_keyboard": "Enter", "fullscreen_bounds": navigation_bounds, "metadata_writes": False}
                 search = page.get_by_role("searchbox", name="按标签筛选，包含下级标签")
                 search.fill("#READ")
                 expect(
@@ -422,22 +430,22 @@ window.__tagShimCalls.push({command,operation:op});return previous(command,reque
                 expect(page.get_by_role("region", name="标签关联文档")).to_be_visible()
                 page.screenshot(path=str(paths["artifacts"] / "tags-reader.png"))
                 receipt["screenshots"].append("tags-reader.png")
-                page.set_viewport_size({"width": 640, "height": 480})
+                page.set_viewport_size(fullscreen)
                 panel.get_by_role("heading").scroll_into_view_if_needed()
                 bounds = panel.evaluate("(e)=>({client:e.clientWidth,scroll:e.scrollWidth})")
-                require(bounds["scroll"] <= bounds["client"] + 2, "Narrow metadata overflow")
+                require(bounds["scroll"] <= bounds["client"] + 2, "Fullscreen metadata overflow")
                 tag_bounds = panel.get_by_role(
                     "button", name="查看标签 Read/Next 的文档", exact=True
                 ).bounding_box()
                 require(
                     tag_bounds and tag_bounds["y"] >= 0
-                    and tag_bounds["y"] + tag_bounds["height"] <= 480,
-                    "Narrow tag not in viewport",
+                    and tag_bounds["y"] + tag_bounds["height"] <= fullscreen["height"],
+                    "Tag outside fullscreen viewport",
                 )
-                page.screenshot(path=str(paths["artifacts"] / "tags-narrow.png"))
-                receipt["screenshots"].append("tags-narrow.png")
-                receipt["narrow_bounds"] = bounds
-                receipt["narrow_tag_bounds"] = tag_bounds
+                page.screenshot(path=str(paths["artifacts"] / "tags-fullscreen.png"))
+                receipt["screenshots"].append("tags-fullscreen.png")
+                receipt["fullscreen_bounds"] = bounds
+                receipt["fullscreen_tag_bounds"] = tag_bounds
                 updated_text = text.replace(
                     "tags: [Read/Next, 中文, '🧠/练习']", "tags: [Updated/中文]"
                 ).replace("#READ/next #Learn #1984", "#Updated/中文")
@@ -450,7 +458,7 @@ window.__tagShimCalls.push({command,operation:op});return previous(command,reque
                     updated["tags"] == [{"name": "Updated/中文", "key": "updated/中文"}],
                     "Saved tags did not update",
                 )
-                page.set_viewport_size({"width": 1440, "height": 1000})
+                page.set_viewport_size(default)
                 page.goto(url, wait_until="networkidle")
                 # Same hash navigation preserves the mounted list; consume the normal refresh action.
                 page.get_by_role("button", name="刷新资料列表", exact=True).click()

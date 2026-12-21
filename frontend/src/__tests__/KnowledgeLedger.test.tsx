@@ -5,6 +5,7 @@ import { ApiError } from "../api/client";
 import type { KnowledgeLedgerDto } from "../api/core";
 import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
 import { SpaceView } from "../spaces/SpaceView";
+import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
 
 const api = vi.hoisted(() => ({ coreCommand: vi.fn(), listKnowledgeLedger: vi.fn() }));
 vi.mock("../api/core", () => api);
@@ -29,6 +30,65 @@ function page(first: number, next_cursor: string | null, snapshot_count = 10000)
     }),
   };
 }
+
+it("reads the chosen immutable knowledge and its successor without creating a course or losing a practice draft", async () => {
+  api.listKnowledgeLedger.mockResolvedValue(page(48, null, 50));
+  api.coreCommand.mockImplementation(async (op, {id}) => {
+    if (op === "knowledge_get") return { knowledge_id:id, version:id, body:"正文 " + id, status:"accepted" };
+    if (op === "knowledge_qualification") return {
+      knowledge_id:id, status:"accepted", exists:true, currentness:id==="version-48"?"superseded":"current",
+      active:id!=="version-48", superseded_by:id==="version-48"?"version-1":null, successor_count:id==="version-48"?1:0, valid_to:null,
+    };
+    throw new Error(op);
+  });
+  render(<LearningLibraryTabs active page="11"><textarea defaultValue="还未交卷"/></LearningLibraryTabs>);
+  const draft = screen.getByRole("textbox");
+  expect(api.listKnowledgeLedger).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("tab",{name:"知识"}));
+  const row = await screen.findByRole("button",{name:"知识 48"});
+  fireEvent.click(row);
+  expect(await screen.findByText("正文 version-48")).toBeVisible();
+  expect(screen.queryByText("正文 version-1")).toBeNull();
+  fireEvent.click(await screen.findByRole("button",{name:"查看首个后继修订"}));
+  expect(await screen.findByText("正文 version-1")).toBeVisible();
+  fireEvent.keyDown(screen.getByText("正文 version-1"),{key:"Escape"});
+  expect(await screen.findByText("正文 version-48")).toBeVisible();
+  fireEvent.keyDown(screen.getByText("正文 version-48"),{key:"Escape"});
+  expect(row).toHaveFocus();
+  fireEvent.click(screen.getByRole("tab",{name:"练习与复盘"}));
+  expect(draft).toBeVisible();
+  expect(draft).toHaveValue("还未交卷");
+  expect(api.coreCommand.mock.calls.every(([op])=>["knowledge_get","knowledge_qualification"].includes(op))).toBe(true);
+});
+
+it("reads saved notes, rejects mismatched document bytes, and queries backlinks only at the selected version", async () => {
+  api.listKnowledgeLedger.mockResolvedValue({ ...page(1,null,0),items:[] });
+  const note={ document_id:"note", version:3, content_sha256:"a".repeat(64), title:"保留的笔记" };
+  let changed = true;
+  api.coreCommand.mockImplementation(async op => {
+    if(op==="documents_list")return {documents:[note],next_cursor:null,snapshot_count:1};
+    if(op==="document_version")return {...note, content_sha256:changed?"b".repeat(64):note.content_sha256,
+      blocks:[],text_projection:changed?"错误的笔记":"原版笔记"};
+    if(op==="document_graph")return { schema:"archeaxis.relation-projection/v1",center:note,nodes:[],edges:[],
+      unsupported_sources:[],scan:{scanned:5,complete:true} };
+    throw new Error(op);
+  });
+  render(<LearningLibraryTabs active page="07"><span>课程目录</span></LearningLibraryTabs>);
+  fireEvent.click(screen.getByRole("tab",{name:"知识"}));
+  fireEvent.click(await screen.findByRole("button",{name:"浏览文档与笔记"}));
+  fireEvent.click(await screen.findByRole("button",{name:/保留的笔记/}));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/引用暂时无法读取/);
+  expect(screen.queryByText("错误的笔记")).toBeNull();
+  changed=false;
+  fireEvent.click(screen.getByRole("button",{name:"重试引用"}));
+  expect(await screen.findByText("原版笔记")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"读取第 3 版反向链接"}));
+  expect(await screen.findByText(/已显示 0 条反链/)).toBeVisible();
+  expect(api.coreCommand.mock.calls).toEqual([
+    ["documents_list",{}],["document_version",{document_id:"note",version:3}],
+    ["document_version",{document_id:"note",version:3}],["document_graph",{document_id:"note",version:3}],
+  ]);
+});
 
 it("updates the rendered window only at its anchor while preserving forward coverage", async () => {
   api.listKnowledgeLedger.mockResolvedValue(page(1, "next"));
@@ -143,7 +203,7 @@ it("opens the ledger directly from production page 02 without remounting the lib
   fireEvent.click(screen.getByRole("button", { name: "浏览知识账本" }));
   const viewport = await screen.findByRole("region", { name: "知识账本滚动区域" });
   expect(within(viewport).getByRole("button", { name: "知识 1" })).toBeVisible();
-  expect(screen.getAllByRole("heading", { name: "知识库" })).toHaveLength(1);
+  expect(screen.getAllByRole("heading", { name: "资料与知识" })).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "浏览知识账本" })).not.toBeInTheDocument();
   expect(screen.getByRole("searchbox", { name: "筛选已加载文档标题与来源" })).toBe(filter);
   expect(filter).toHaveValue("保留筛选");

@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { userErrorMessage } from "../presentation/labels";
 import { ApiError } from "../api/client";
 import { sameValue } from "../presentation/exchangeProof";
@@ -67,7 +68,7 @@ const feedbackLabels = { invalid_response: "请选择有效选项后核对。", 
   differs_from_reference: "与课件参考答案不同；请复核原件和解析。" };
 function localResult(question: ImportedQuestion, values: string[]) {
   const score = localChoiceScore(question, values);
-  return score ? `OpenMAIC 本地评分 ${score.earned} / ${score.possible} · ${score.correct ? "与课件参考答案一致" : "与课件参考答案不同"}`
+  return score ? `本地评分 ${score.earned} / ${score.possible} · ${score.correct ? "与课件参考答案一致" : "与课件参考答案不同"}`
     : feedbackLabels[referenceFeedback(question, values)];
 }
 const materialLabels: Record<MaterialStatus, string> = {
@@ -413,6 +414,9 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
   const [narrationProgress, setNarrationProgress] = useState<ImportedNarrationPosition | null>(null);
   const [narrationRead, setNarrationRead] = useState(0);
   const narrationAudio = useRef<HTMLAudioElement>(null);
+  // Last visited segment first within each scene. Only the explicitly saved
+  // current segment goes to the versioned Core position document.
+  const visits = useRef(new Map<number, ImportedNarrationPosition[]>());
   const position=useRef<ImportedCoursePosition|null>(null),positionEpoch=useRef(0),positionLock=useRef(false);
   const dirtyQuestions = useRef(new Set<string>());
   const working=useOptionalCoreWorkingState();
@@ -446,10 +450,35 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
   const activeOffset = activeNarration && activeNarration.order === narrationProgress?.scene_order
     && activeNarration.actionId === narrationProgress.action_id && activeNarration.audio.sha256 === narrationProgress.audio_sha256
     ? narrationProgress.offset_ms : 0;
+  function captureNarration(): ImportedNarrationPosition | null {
+    if (!activeNarration) return null;
+    const player = narrationAudio.current;
+    // A quick second jump can happen before the verified audio has loaded.
+    const offset = player && player.readyState >= HTMLMediaElement.HAVE_METADATA && Number.isFinite(player.currentTime)
+      ? Math.max(0, Math.min(Math.floor(player.currentTime * 1000), Math.floor(activeNarration.durationSeconds * 1000)))
+      : activeOffset;
+    return { scene_order: activeNarration.order, action_id: activeNarration.actionId,
+      audio_sha256: activeNarration.audio.sha256, offset_ms: offset };
+  }
+  function visit(index:number, segment?:typeof activeNarration) {
+    if (positionLock.current || !scenes[index] || (index === current && !segment)) return;
+    const leaving = captureNarration();
+    if (leaving) {
+      const previous = visits.current.get(leaving.scene_order) ?? [];
+      visits.current.set(leaving.scene_order, [leaving, ...previous.filter(row => row.action_id !== leaving.action_id)]);
+    }
+    const recalled = visits.current.get(scenes[index].order)?.find(row => !segment ||
+      (row.action_id === segment.actionId && row.audio_sha256 === segment.audio.sha256));
+    setNarrationProgress(recalled ?? (segment ? { scene_order: segment.order, action_id: segment.actionId,
+      audio_sha256: segment.audio.sha256, offset_ms: 0 } : null));
+    setPositionMessage("");
+    setCurrent(index);
+  }
   const sliders = origin?.adapter === OPENMAIC_SLIDER_ARCHIVE_ADAPTER ? origin.archive.sliders : [];
   useEffect(()=>{
     const epoch=++positionEpoch.current;
     setOpenedPin(undefined);
+    visits.current.clear();
     position.current=null;positionLock.current=false;
     setCurrent(0);setPositionReady(false);setPositionBusy(false);setPositionError("");setPositionMessage("");setSliderProgress([]);setNarrationProgress(null);
     if (!stored || !workspaceId || recoveryRequired) return;
@@ -479,20 +508,11 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
     const epoch=positionEpoch.current;
     positionLock.current=true;setPositionBusy(true);setPositionMessage("");setPositionError("");
     try {
-      let narration: ImportedNarrationPosition | null = null;
-      if (save && activeNarration) {
-        const player = narrationAudio.current;
-        const offset = player && player.readyState >= HTMLMediaElement.HAVE_METADATA && Number.isFinite(player.currentTime)
-          ? Math.max(0, Math.min(Math.floor(player.currentTime * 1000), Math.floor(activeNarration.durationSeconds * 1000)))
-          : activeOffset;
-        narration = { scene_order: activeNarration.order, action_id: activeNarration.actionId,
-          audio_sha256: activeNarration.audio.sha256, offset_ms: offset };
-      }
-      const order=await (save?record.save(scenes[current].order,sliderProgress,narration):record.read());
+      const order=await (save?record.save(scenes[current].order,sliderProgress,captureNarration()):record.read());
       if(epoch!==positionEpoch.current)return;
       setCurrent(scenes.findIndex(scene=>scene.order===order));setPositionReady(true);setSliderProgress(record.sliderProgress);
       setNarrationProgress(record.narrationProgress);
-      if (!save) setNarrationRead(value=>value+1);
+      if (!save) { visits.current.clear(); setNarrationRead(value=>value+1); }
       setPositionMessage(save?"课程位置已保存并读回。":"已读取保存的课程位置。");
     } catch {
       if(epoch===positionEpoch.current){
@@ -512,15 +532,15 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
     : <p role="status">正在核对上次保存的课时…</p>;
   return <article aria-label="外部课程候选预览"><h4>{course.title}</h4>
     <p>外部课程候选 · 来源与参考答案未核验 · {stored ? "可记录作答，不记录掌握" : "预览作答暂不保存，也不记录掌握"}</p>
-    <nav aria-label="课程场景"><button type="button" disabled={positionBusy || current === 0} onClick={() => setCurrent(index => index - 1)}>上一节</button>
+    <nav aria-label="课程场景"><button type="button" disabled={positionBusy || current === 0} onClick={() => visit(current - 1)}>上一节</button>
       <span aria-live="polite">第 {current + 1} / {scenes.length} 节</span>
-      <button type="button" disabled={positionBusy || current === scenes.length - 1} onClick={() => setCurrent(index => index + 1)}>下一节</button>
+      <button type="button" disabled={positionBusy || current === scenes.length - 1} onClick={() => visit(current + 1)}>下一节</button>
       {stored?<button type="button" disabled={positionBusy || !positionReady || working?.status!=="ready" || recoveryRequired} onClick={()=>void updatePosition(true)}>保存课程位置</button>:null}
     </nav>
     {scenes.length > 1 && <details className="learning-scene-directory" ref={directory}><summary>课时目录</summary>
       <ol>{scenes.map((scene,index) => <li key={scene.order}>
         <button type="button" aria-current={index === current ? "step" : undefined}
-          disabled={positionBusy} onClick={()=>setCurrent(index)}>{scene.title}</button>
+          disabled={positionBusy} onClick={()=>visit(index)}>{scene.title}</button>
       </li>)}</ol></details>}
     {positionMessage?<p role="status">{positionMessage}</p>:null}
     {positionError&&<p role="alert">{positionError} {position.current&&<button type="button" disabled={positionBusy||recoveryRequired} onClick={()=>void updatePosition(false)}>重新读取课程位置</button>}</p>}
@@ -533,12 +553,12 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
           ? media ? <ArchiveMediaSlide slide={scene.slide} media={media} disabled={positionBusy} />
             : <TextSlide slide={scene.slide} /> : null}
         {sceneNarrations.length && index === current
-          ? <SceneNarration key={narrationRead} segments={sceneNarrations} current={activeNarrationIndex}
+          ? <SceneNarration key={JSON.stringify([workspaceId, restoreEpoch, recoveryRequired, stored?.document.document_id,
+              stored?.document.version, stored?.document.content_sha256, narrationRead])} segments={sceneNarrations} current={activeNarrationIndex}
             resumeAtMs={activeOffset} playerRef={narrationAudio} disabled={positionBusy}
             onChange={segmentIndex => {
               const segment = sceneNarrations[segmentIndex];
-              if (segment) setNarrationProgress({ scene_order: segment.order, action_id: segment.actionId,
-                audio_sha256: segment.audio.sha256, offset_ms: 0 });
+              if (segment) visit(current, segment);
             }} /> : null}
         {scene.kind === "interactive" && slider && index === current ? <SliderActivity
           slider={slider}
@@ -612,7 +632,7 @@ export function ImportedCoursePanel() {
         const pick = await (zipped ? prepareCourseArchive : prepareCoursePptx)(bytes, file.name);
         if (current()) {
           setBinary({ kind: zipped ? "archive" : "pptx", pick });
-          setMessage(zipped ? "已选择 OpenMAIC 课包，确认后在本机读取。"
+          setMessage(zipped ? "已选择本地课包，确认后在本机读取。"
             : "已选择 PowerPoint，可生成文本课件或保留位置和表格的视觉课件。");
         }
         return;
@@ -704,7 +724,7 @@ export function ImportedCoursePanel() {
       onClose={() => setEditable(undefined)} renderSlide={(slide, selected) => <TextSlide slide={slide} focusElement={selected} />} />
   </Suspense>;
   return <section className="imported-course-panel" aria-label="外部课程候选">
-    <p>选择 OpenMAIC 清单、课包或 PowerPoint，导入时保留原件。</p>
+    <p>选择课程清单、.maic.zip 课包或 PowerPoint，导入时保留原件。</p>
     <label>选择课程文件<input type="file" aria-description="支持 manifest.json、.maic.zip 和 .pptx" accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
     }} /></label>
@@ -729,7 +749,7 @@ export function ImportedCoursePanel() {
     <details><summary>重新打开已保存候选</summary><p>列表包含普通文档，打开时会核对课程格式与原件。</p>
       <button disabled={busy} onClick={() => void list()}>浏览已保存文档</button>
       {listed && !rows.length ? <p>没有已保存文档。</p> : null}
-      <ul>{rows.map(row => <li key={row.document_id}><button disabled={busy||answersDirty} onClick={() => void open(row.document_id, row.title)}>打开 {row.title}</button></li>)}</ul>
+      <ul>{rows.map(row => <li key={row.document_id}><button disabled={busy||answersDirty} onClick={() => void open(row.document_id, row.title)}>打开 {documentDisplayTitle(row.title)}</button></li>)}</ul>
       {cursor ? <button disabled={busy} onClick={() => void list(true)}>读取更多文档</button> : null}
     </details>
   </section>;

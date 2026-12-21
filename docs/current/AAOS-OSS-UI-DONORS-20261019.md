@@ -1,5 +1,7 @@
 # 图谱视觉吸收与 UI 跟进收敛（2026-10-19）
 
+当前界面仅按[唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-042）修改。以下内容保留当时的来源与要求。
+
 本轮把 Neural Creator 的星团/曲线/弹簧交互改造并入 AAOS **原有语义 SVG 图谱**，没有引入第二主壳或画布。实现及限定本地验证 PASS；整体产品、已安装宿主、真实 Core 图谱与视觉逐像素还原仍 PARTIAL / UNVERIFIED。机器收据见 `receipts/AAOS-NEURAL-GRAPH-ABSORPTION-20261019.json`，后续 OpenMAIC 研究见 `AAOS-OPENMAIC-ABSORPTION-20261019.md`。
 
 ## 上游分型与证据

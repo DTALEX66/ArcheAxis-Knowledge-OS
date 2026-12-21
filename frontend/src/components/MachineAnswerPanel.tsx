@@ -12,6 +12,7 @@ import { readMachineAdmissionRefusal } from "../api/machineAdmission";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import { subscribeGrantWrites } from "../presentation/useRetainedGrant";
 import type { PendingMachine } from "../presentation/coreWorkingState";
 import { assertUiWorkingState, type UiWorkingStateMachineResponseFormat } from "../api/generated/ui-working-state-contract";
 
@@ -64,10 +65,14 @@ type ReviewAction = "accepted" | "rejected" | "deprecated";
 type RetestSuccessor = { id:string; version:string; body:string };
 
 // A permission withdrawn and then restored during the same await still invalidates the click.
-function useAccessRevision(inputs: unknown[]) {
+function useAccessRevision(inputs: unknown[], grantId?: string) {
   const key=canonical(inputs);
   const revision=useRef(0);
   useLayoutEffect(()=>()=>{ revision.current+=1; },[key]);
+  // Invalidate immediately, even before React commits a sibling's pending grant state.
+  useLayoutEffect(()=>grantId ? subscribeGrantWrites(change=>{
+    if (change.id===grantId) revision.current+=1;
+  }) : undefined,[grantId]);
   return revision;
 }
 
@@ -129,8 +134,8 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
   const [selectedJournal,setSelectedJournal]=useState("");
   const [question, setQuestion] = useState("");
   const editedQuestion=useRef(false);
-  const answerAccess=useAccessRevision([knowledgeId,answerHold,scoped,contextGrant,assetScoped,assetContextGrant]);
-  const retestAccess=useAccessRevision([knowledgeId,retestHold,scoped,retestContextGrant,retestGrantKnowledgeId,retestAssetScoped,retestAssetContextGrant]);
+  const answerAccess=useAccessRevision([knowledgeId,answerHold,scoped,contextGrant,assetScoped,assetContextGrant],contextGrant?.document_id);
+  const retestAccess=useAccessRevision([knowledgeId,retestHold,scoped,retestContextGrant,retestGrantKnowledgeId,retestAssetScoped,retestAssetContextGrant],retestContextGrant?.document_id);
   const [answer, setAnswer] = useState<Record<string, unknown> | null>(null);
   const [task, setTask] = useState<unknown>(null);
   const [corrected, setCorrected] = useState("");
@@ -166,6 +171,14 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
   const frozenRetest = useRef<Record<string, unknown> | null>(null);
   const dirtyOwner = useId(); const savedReview = useRef("");
   const requestLive = (generation: number) => alive.current && epoch.current === generation;
+  function staleResult(generation: number, permission: number, access: {current:number}) {
+    if (!requestLive(generation)) return true;
+    if (permission===access.current) return false;
+    // This request already left the panel. Keep its identity and the user's draft for reconciliation.
+    setUncertain(true);
+    setMessage("授权已变化，未显示返回内容。请核对机器学习历史。");
+    return true;
+  }
   const originalHasSuccessors=Array.isArray(candidate?.superseded_by) && candidate.superseded_by.length>0;
   const targetNeedsGrant=scoped||Boolean(successor)||retestAssetScoped||Boolean(retestAssetContextGrant)||record(answer?.request??{}).asset_context!==undefined;
   const targetGrant=Boolean(retestContextGrant) && (!successor || retestGrantKnowledgeId===successor.id);
@@ -549,17 +562,21 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
         setUncertain(true);setRestoredPending(true);setMessage("授权已变化，未发送问题。已保留请求，请核对记录。");return;
       }
       const response = record(await coreCommand("machine_answer", { body: request }));
+      if (staleResult(generation,permission,answerAccess)) return;
       await validateFrozenAnswer(response,request);
+      if (staleResult(generation,permission,answerAccess)) return;
       const proof = record(await coreCommand("machine_task_get", { task_id: response.answer_id }));
+      if (staleResult(generation,permission,answerAccess)) return;
       validateTask(proof, response, "runtime.answer", String(response.answer_id));
       if(working&&pendingAnswer.current&&requestLive(generation)){await working.session.clearMachine(pendingAnswer.current,String(response.answer_id));if(requestLive(generation))pendingAnswer.current=null;}
-      if (requestLive(generation)) { editedQuestion.current=false; frozenAnswer.current = null; setUncertain(false); setAnswer(response); setTask(proof); onTask?.(String(response.answer_id)); setMessage("已读取保存的回答，可能来自同一请求的历史。"); }
+      if (staleResult(generation,permission,answerAccess)) return;
+      editedQuestion.current=false; frozenAnswer.current = null; setUncertain(false); setAnswer(response); setTask(proof); onTask?.(String(response.answer_id)); setMessage("已读取保存的回答，可能来自同一请求的历史。");
     } catch (reason) {
-      if (requestLive(generation)) {
+      if (!staleResult(generation,permission,answerAccess)) {
         if (!(reason instanceof ApiError && reason.machineAdmission)) setAnswerFailure(reason instanceof ApiError ? reason.machineFailure ?? reason.execution ?? reason : reason);
         if (reason instanceof ApiError && reason.machineAdmission) {
           const refusal=await readMachineAdmissionRefusal(reason.machineAdmission,"answer",request);
-          if(!requestLive(generation))return;
+          if(staleResult(generation,permission,answerAccess))return;
           setUncertain(true);setAdmissionRefusal(refusal??null);
           setMessage(refusal?"本次请求被拒绝，请核对历史并重新授权。":"授权拒绝身份未确认，请核对历史。");
         }
@@ -716,6 +733,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
         setUncertain(true);setRestoredPending(true);setMessage("授权已变化，未发送复测。已保留请求，请核对记录。");return;
       }
       const response = record(await coreCommand("machine_retest", { body: request }));
+      if (staleResult(generation,permission,retestAccess)) return;
       phase = "receipt_validation";
       const machine = record(response.answer);
       if (response.schema !== "archeaxis.machine-retest/v1" || response.retest_of !== failedTaskId
@@ -732,19 +750,20 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
       }
       phase = "task_readback";
       const proof = record(await coreCommand("machine_task_get", { task_id: response.retest_task_id }));
+      if (staleResult(generation,permission,retestAccess)) return;
       validateTask(proof, response, "runtime.retest", String(response.retest_task_id));
       if(working&&pendingRetest.current&&requestLive(generation)){await working.session.clearMachine(pendingRetest.current,String(response.retest_task_id));if(requestLive(generation))pendingRetest.current=null;}
-      if (requestLive(generation)) {
+      if (!staleResult(generation,permission,retestAccess)) {
         setRetest(response); setRetestTask(proof);
         frozenRetest.current=null;
         onTask?.(String(response.retest_task_id));
         setMessage("已保存复测，尚未评测。");
       }
     } catch (reason) {
-      if (requestLive(generation)) {
+      if (!staleResult(generation,permission,retestAccess)) {
         if (reason instanceof ApiError && reason.machineAdmission) {
           const refusal=await readMachineAdmissionRefusal(reason.machineAdmission,"retest",request);
-          if(!requestLive(generation))return;
+          if(staleResult(generation,permission,retestAccess))return;
           setUncertain(true);setAdmissionRefusal(refusal??null);
           setMessage(refusal?"本次复测请求被拒绝，请核对历史并重新授权。":"复测授权拒绝身份未确认，请核对历史。");
         }

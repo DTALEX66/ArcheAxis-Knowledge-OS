@@ -30,11 +30,17 @@ const operationNames: Readonly<Record<string,string>> = {
  "html.structure":"网页结构读取", "image.caption":"图片内容说明", "image.ocr":"图片文字识别",
  "media.diarize":"说话人区分", "media.probe":"媒体信息读取", "media.transcribe":"音频转写",
  "media.video":"视频内容处理", "office.structure":"Office文档结构读取", "pdf.extract":"PDF内容提取",
- "subtitles.structure":"字幕读取", "deeptutor.question.turn":"DeepTutor 出题", "machine.answer":"AI回答", "course.general":"通用课程", "search.semantic":"语义检索",
+ "subtitles.structure":"字幕读取", "deeptutor.question.turn":"练习出题",
+ "course.openmaic.scene-build":"课件场景生成", "course.openmaic.outline-model":"课件大纲生成", "machine.answer":"AI回答", "course.general":"通用课程", "search.semantic":"语义检索",
 };
 export function capabilityOperationName(operation:string):string{return operationNames[operation]??"处理步骤（名称待核对）";}
+export function capabilityDisplayId(operation: string): string {
+  return /(?:^|[._-])(?:deeptutor|openmaic)(?:[._-]|$)/i.test(operation)
+    ? capabilityOperationName(operation) : operation;
+}
 // Display translations only. Original declarations and search aliases stay intact.
 const detailNames: Readonly<Record<string,string>> = {
+ "复杂编排WORK-LAB主责":"复杂编排交由外部工具处理",
  "approved root":"已获访问授权的资料目录", "hash before write":"写入前核对原件指纹", "hash 读回":"重新读取并核对内容指纹",
  "fixture":"可复现样例", "fixture 通过":"可复现样例通过", "CER/WER gate":"文字识别与转写错误率检查",
  "extension fallback":"可选扩展替代方案", "honest unavailable":"缺少支持时明确显示不可用",

@@ -1575,6 +1575,24 @@
           "type": "boolean",
           "description": "Presence of attrs.archeaxis_collection in this saved version; not schema validity or external-platform parity. Absence means an older producer did not provide discovery metadata."
         },
+        "research_summary": {
+          "type": "object",
+          "description": "Current authored research discovery only. Returned on documents_list with include_research=true. Missing on older producers or unsupported metadata. A preview does not establish verification or authorization.",
+          "properties": {
+            "schema": {
+              "const": "archeaxis.research/v1"
+            },
+            "question_preview": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "schema",
+            "question_preview"
+          ],
+          "additionalProperties": false
+        },
         "document_id": {
           "type": "string"
         },

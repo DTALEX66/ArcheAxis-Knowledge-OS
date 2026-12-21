@@ -1,0 +1,42 @@
+{
+  "04/conversation_status": {
+    "level": "STATIC",
+    "action": "静态追踪 conversation_status 的适配、消费者、Rust 分派与现有测试",
+    "expected": "会话请求状态可按 session_id 与 request_id 读回，并与同一会话的 history、cancel 对齐",
+    "negative": "status 与 history、cancel 共用 frontend/src/api/conversation.ts 的身份校验，session_id 或 request_id 缺失即抛 conversation_result_identity_mismatch；不要与学习状态 learning_state 混为一条",
+    "gap": "未核：真实状态回读、超时未明与迟到回包；探针 scripts/probes/aaos01_material_companion_loop.py 未在本轮运行",
+    "owner": "本人可处理静态复核；真实状态回读由主会话接线"
+  },
+  "04/course_openmaic_scene_create": {
+    "level": "STATIC",
+    "action": "静态追踪 course_openmaic_scene_create 的 Rust 分派、provider 约束与前端调用面",
+    "expected": "离线场景保存有 Rust 路由且前端有可调用入口，并与在线生成明确分开",
+    "negative": "前端没有任何调用点：frontend/src 内只有 frontend/src/api/generated/core-contract.ts 的 CoreOperation 联合类型命中该字符串；Rust 侧 src-tauri/src/core_bridge.rs:801 与其他 OpenMAIC 操作共用一个分派臂，src-tauri/src/core_bridge/providers.rs:100-105 的 EXPECTED 表把它列为 provider 命令（courses/openmaic/scenes、256 KiB、60 秒）",
+    "gap": "未核：离线保存与在线生成的区分、未授权是否调用模型、失败如何回原件；仓内只有探针 scripts/probes/aaos_v3_consumer_native.py:503 用 HTTP 直接播种",
+    "owner": "主会话接线（OpenMAIC 课堂属主开发范围）；本人可继续核 Rust 侧 provider 的体积与超时约束"
+  },
+  "04/course_render": {
+    "level": "STATIC",
+    "action": "静态追踪 course_render 的分派、provider 归属与前端调用面",
+    "expected": "固定场景能经 course_render 打开，失败可回原件",
+    "negative": "Rust 侧有路由 src-tauri/src/core_bridge.rs:796-800（POST /api/v1/courses/{course_id}/render，传输超时 60 秒见 :1923），src-tauri/src/core_bridge/providers.rs:213 断言它不是 provider 命令；但前端没有任何调用点，frontend/src/__tests__/KnowledgeCoursePanel.test.tsx:264 明确断言该面板不调用 course_render（只显示摘要）",
+    "gap": "当前固定场景如何打开在前端没有路径，失败回原件无代码可核",
+    "owner": "主会话接线；本人可继续核 Rust 侧渲染失败返回码与原件回退"
+  },
+  "04/knowledge_ledger_list": {
+    "level": "STATIC",
+    "action": "静态追踪 knowledge_ledger_list 的适配、消费者、Rust 分派与测试",
+    "expected": "知识台账可列出条目、当前性与后继，供知识直读使用",
+    "negative": "该操作与 documents_list 共用一个分派臂 src-tauri/src/core_bridge.rs:481，返回类型由 frontend/src/api/core.ts 的 responseSchemas 约束为 KnowledgeLedgerDto；前端只经 frontend/src/api/core.ts 的 listKnowledgeLedger 调用",
+    "gap": "未核：分页、超量与退役条目可见性；只有 frontend/src/__tests__/CoreBridge.test.ts 覆盖桥接",
+    "owner": "本人可处理静态复核；台账真实回读由主会话接线"
+  },
+  "04/material_context_prepare": {
+    "level": "STATIC",
+    "action": "按 02 的重点命令静态追踪 material_context_prepare：选区、范围、目的地与允许外发内容的提交前核对",
+    "expected": "问答提交前能核本次选区、范围、目的地和允许外发的内容",
+    "negative": "前端零调用点：frontend/src 内只有 frontend/src/api/generated/core-contract.ts 的联合类型命中该字符串；Rust 侧 src-tauri/src/core_bridge.rs:135 与 :913（POST /api/v1/material/context）存在；frontend/src/api/generated/ui-host-contract.ts 中 material.context.prepare 与 material.answer 均为 null，没有 V2 宿主路径；仓内没有测试或探针命中该操作",
+    "gap": "提交前核对允许外发内容在前端没有实现入口；material_question 提交链是否真的经过该准备步骤本轮未核",
+    "owner": "主会话接线（材料问答属主开发范围）；本人可继续核 Rust 侧 material_question 的实际调用顺序"
+  }
+}

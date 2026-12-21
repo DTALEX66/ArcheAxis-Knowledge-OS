@@ -1,6 +1,7 @@
 import { coreCommand } from "../api/core";
 import type { AnchorDto, DocumentDto, OriginalDto } from "../api/generated/core-contract";
 import { sameValue, sha256, verifiedOriginal } from "./exchangeProof";
+import { savedSubtitleOutputs, subtitleLocation, subtitleTiming } from "./subtitleLocation";
 
 export type ReviewScope = { workspace_id: string; restore_epoch: string };
 export type Pin = { source_id: string; source_revision: string; anchor_id: string; quote: string; origin: string };
@@ -78,7 +79,23 @@ export async function recordReview(doc: DocumentDto, input: Decision) {
   return latest;
 }
 
-// Only original UTF-8 byte ranges can be independently previewed by this selector.
+export function reviewSubtitleLabel(position:Record<string,unknown>) {
+  const timing = subtitleTiming(position);
+  return timing ? "字幕 " + (timing.cue_index + 1) + " · " + timing.label : null;
+}
+
+async function subtitleEvidence(source_id:string, job_id:string) {
+  const transform = await coreCommand<Record<string,unknown>>("source_job_transform",{source_id,job_id});
+  const saved = savedSubtitleOutputs(transform);
+  if (saved) return {transform,...saved};
+  const [job,loss,text] = await Promise.all([
+    coreCommand("jobs_get",{job_id}),
+    coreCommand("job_output",{job_id,kind:"loss_report"}),
+    coreCommand("job_output",{job_id,kind:"text"}),
+  ]);
+  return {transform,job,loss,text};
+}
+
 export async function sourceExcerpts(source_id:string, source_revision:string) {
   const [asset, rows] = await Promise.all([
     coreCommand<OriginalDto>("source_original",{source_id}),
@@ -86,10 +103,36 @@ export async function sourceExcerpts(source_id:string, source_revision:string) {
   ]);
   const bytes = await verifiedOriginal({source_id,sha256:source_revision},asset);
   const excerpts: Pin[] = [];
+  // Keep display labels out of the strict Pin payload and caches local to this read.
+  const labels = new Map<string,string>();
+  const jobs = new Map<string,ReturnType<typeof subtitleEvidence>>();
+  const byJob = new Map<string,{index:number;pin:Pin}[]>();
+  let unavailable = 0;
   for(const anchor of rows.anchors) {
     if (anchor.source_id !== source_id || anchor.source_revision !== source_revision || !anchor.anchor_id) continue;
     try {
       const p = JSON.parse(anchor.position);
+      if (p.type === "time" && /\.(srt|vtt)$/i.test(asset.name)) {
+        const timing = subtitleTiming(p);
+        const label = reviewSubtitleLabel(p);
+        if (anchor.location_status !== "located" || p.location_status !== "located" || !timing || !label) {
+          unavailable++;
+          continue;
+        }
+        const result = jobs.get(timing.job_id) ?? subtitleEvidence(source_id,timing.job_id);
+        jobs.set(timing.job_id,result);
+        const {transform,job,loss,text} = await result;
+        const cue = await subtitleLocation(source_id,source_revision,p,job,transform,loss,text);
+        if (!cue?.quote.trim() || new TextEncoder().encode(cue.quote).length > 8192) {
+          unavailable++;
+          continue;
+        }
+        labels.set(anchor.anchor_id,label);
+        const group = byJob.get(timing.job_id) ?? [];
+        group.push({index:cue.index,pin:{source_id,source_revision,anchor_id:anchor.anchor_id,origin:"",quote:cue.quote}});
+        byJob.set(timing.job_id,group);
+        continue;
+      }
       if (p.location_status !== "located" || p.type !== "text" || !Number.isSafeInteger(p.start)
         || !Number.isSafeInteger(p.end) || p.start < 0 || p.end <= p.start || p.end > bytes.length || p.end-p.start > 8192) continue;
       const selected = bytes.subarray(p.start,p.end);
@@ -97,7 +140,11 @@ export async function sourceExcerpts(source_id:string, source_revision:string) {
       if (quote.trim() && await sha256(selected) === p.checksum) {
         excerpts.push({source_id,source_revision,anchor_id:anchor.anchor_id,origin:"",quote});
       }
-    } catch { /* Unsupported or damaged anchors cannot participate in this decision. */ }
+    } catch { unavailable++; }
   }
-  return {bytes,excerpts};
+  // Anchor creation order can differ from subtitle order, even within a second.
+  for (const group of byJob.values()) {
+    for (const row of group.sort((a,b)=>a.index-b.index)) excerpts.push(row.pin);
+  }
+  return {bytes,excerpts,labels,unavailable};
 }

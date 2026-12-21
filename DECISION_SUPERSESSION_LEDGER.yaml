@@ -241,3 +241,15 @@ decisions:
     old_claim: 'Orbit defines the workbench and research UI. Research precedes learning and the fifth entry is AI 复用.'
     replacement: '工作台｜资料库｜学习库｜研究库｜AI 库. Settings stays separate. Material checks belong to 资料库. Learning, topical research and governed AI reuse branch independently from a fixed source. Retain the host, identifiers, references, themes, brand, window policy and permission boundaries.'
     reason: 'Owner instruction of 2026-12-19. See OWNER-FOUR-LIBRARIES-20261219 section 36. Dot owns the board 27 frontend. Prototype evidence cannot qualify a backend, installation or user acceptance.'
+  - id: SUP-042
+    status: effective
+    supersedes: 'Prior visual baseline choices under SUP-037, SUP-040 and SUP-041, including historical boards and named frontend assignees. Preserve host, role, object, brand, theme, window and permission contracts.'
+    old_claim: 'A previous board, concept, installed build or parallel prototype may serve as the starting point for new UI changes.'
+    replacement: 'Use only docs/current/AAOS-UI-AUTHORITY.json for UI design, visual comparison and future changes. The selected Tide-Liquid contains the collaboration entry after the workbench and four libraries. Retain prior versions as evidence.'
+    reason: 'Owner instruction OWNER-UI-AUTHORITY-20261221. See section 37 and workspace/intake/20261221-ui-authority/README.md.'
+  - id: SUP-043
+    status: effective
+    supersedes: 'Window acceptance clauses in prior task indexes, UF01, UI-P06, group 19, historical viewport sweeps and the temporary freeze. Retain SUP-039 and SUP-042.'
+    old_claim: 'Additional desktop widths remain pending or can be reactivated by a legacy checklist, prototype breakpoint, minimum size, screenshot or runner.'
+    replacement: 'Only the default non-maximized and fullscreen windows are review targets. Retire all other size-specific tasks and gates. Preserve historical evidence and actual host constraints.'
+    reason: 'Owner instruction on 2026-12-21. See section 38 and workspace/intake/20261221-window-acceptance/README.md.'

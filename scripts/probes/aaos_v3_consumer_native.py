@@ -753,7 +753,7 @@ def _installed_answer(j, scope, pin, stage, evidence):
     j.ui.reveal_selector(item)
     text = j.js("return document.evaluate(arguments[0],document,null,9,null).singleNodeValue.innerText", [item])
     assert "已提交：Alpha" in text and "与课件参考答案一致" in text
-    assert "OpenMAIC 本地评分 5 / 5 · 与课件参考答案一致" in text
+    assert "本地评分 5 / 5 · 与课件参考答案一致" in text
     evidence["answer_text"] = text
     j.screenshot(f"installed-openmaic-answer-{stage}.png")
 

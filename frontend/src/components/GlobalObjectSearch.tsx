@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { coreCommand } from "../api/core";
@@ -31,7 +32,7 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
         ||data.items.some(row=>typeof row.knowledge_id!=="string"||!row.knowledge_id||typeof row.head!=="string"||typeof row.status!=="string"||typeof row.active!=="boolean")
         ||data.transforms.some(row=>!Number.isSafeInteger(row.transform_id)||row.transform_id<1||typeof row.source_id!=="string"||!row.source_id||typeof row.head!=="string"||typeof row.engine!=="string"))throw new Error("搜索结果身份或数量不兼容。");
       const rows:Result[]=[
-        ...data.documents.map(row=>({key:`document:${row.document_id}`,label:`文档 · ${row.title} · v${row.version}`,detail:row.head,contentSha:row.content_sha256,reference:{kind:"document" as const,document_id:row.document_id,version:row.version}})),
+        ...data.documents.map(row=>({key:`document:${row.document_id}`,label:`文档 · ${documentDisplayTitle(row.title)} · v${row.version}`,detail:row.head,contentSha:row.content_sha256,reference:{kind:"document" as const,document_id:row.document_id,version:row.version}})),
         ...data.items.map(row=>({key:`knowledge:${row.knowledge_id}`,label:`知识 · ${row.head}`,detail:`${row.status} · ${row.active?"有效":"非有效"} · ${row.knowledge_id}`,reference:{kind:"knowledge" as const,knowledge_id:row.knowledge_id}})),
         ...data.transforms.map(row=>({key:`transform:${row.transform_id}`,label:`提取文本 · ${row.head}`,detail:`来源 ${row.source_id} · 引擎 ${row.engine} · 提取 ${row.transform_id}；打开原件，未声明精确选区定位。`,sourceId:row.source_id})),
       ];

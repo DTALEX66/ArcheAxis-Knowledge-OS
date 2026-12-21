@@ -53,7 +53,7 @@ export async function readSelectedMaterial(pick: DocumentPin): Promise<DocumentD
   return doc;
 }
 
-async function resultIdentity(id: string, prefix: string) {
+export async function resultIdentity(id: string, prefix: string) {
   const first = await documentRequestIdentity(id);
   return documentRequestIdentity(prefix + first.slice("doc_req_".length));
 }

@@ -303,16 +303,13 @@ it("preserves the explicit character view on resize without losing session state
   expect(sidebar.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
   expect(slot("reader").getByRole("img", {name: "小栖：待命"}).closest(".xiaoqi-avatar")).toHaveAttribute("data-presentation", "avatar");
   await user.click(sidebar.getByRole("button", {name: "半身"}));
-  vi.stubGlobal("innerHeight", 720);
+  vi.stubGlobal("innerWidth", 1280); vi.stubGlobal("innerHeight", 800);
   act(() => window.dispatchEvent(new Event("resize")));
   expect(sidebar.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
   await user.click(sidebar.getByRole("button", {name: "半身"}));
   expect(sidebar.getByRole("img", {name: "小栖：待命"}).closest(".xiaoqi-avatar")).toHaveAttribute("data-presentation", "portrait");
   expect(sidebar.getByLabelText("会话问题")).toHaveValue("缩放前草稿");
-  vi.stubGlobal("innerHeight", 1080); vi.stubGlobal("innerWidth", 1000);
-  act(() => window.dispatchEvent(new Event("resize")));
-  expect(sidebar.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
-  vi.stubGlobal("innerWidth", 1920);
+  vi.stubGlobal("innerHeight", 1080); vi.stubGlobal("innerWidth", 1920);
   act(() => window.dispatchEvent(new Event("resize")));
   expect(sidebar.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
   expect(sidebar.getByLabelText("会话问题")).toHaveValue("缩放前草稿");

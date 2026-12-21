@@ -23,6 +23,10 @@ from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.window_acceptance import DEFAULT_VIEWPORT, DESKTOP_MATRIX, require_viewport
 
 
 def load_a0():
@@ -437,7 +441,7 @@ def start_vite(a0, run: Path, probe: Probe):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--groups", choices=["all", "desktop", "narrow", "research"], default="all")
+    parser.add_argument("--groups", choices=["all", "desktop", "research"], default="all")
     args = parser.parse_args()
     run_env = os.environ.get("ARCHEAXIS_RUN_ROOT")
     if not run_env:
@@ -477,7 +481,8 @@ def main() -> int:
             profile = run / "tmp/stitch-browser-profile"
             print("[stitch-browser] launching owned Chromium", flush=True)
             context = playwright.chromium.launch_persistent_context(
-                str(profile), executable_path=chromium, headless=True, viewport={"width": 1440, "height": 1000},
+                str(profile), executable_path=chromium, headless=True,
+                viewport={"width": DEFAULT_VIEWPORT[0], "height": DEFAULT_VIEWPORT[1]},
                 timeout=30000,
                 reduced_motion="reduce", service_workers="block", accept_downloads=False,
                 args=["--disable-background-networking", "--disable-component-update", "--no-first-run", "--no-default-browser-check",
@@ -517,12 +522,13 @@ def main() -> int:
             context.route_web_socket("**/*", lambda websocket: None)
             context.add_init_script("if(location.protocol==='http:'){\n" + synthetic_research(a0) + "\n}")
             groups = []
-            if args.groups in {"all", "desktop"}:
-                groups += [("desktop-" + t, t, ("1440x1000@100", 1440, 1000, 1), list(labels)) for t in a0.AAOS_THEME_IDS]
-            if args.groups in {"all", "narrow"}:
-                groups += [("narrow-" + v[0], "cosmic", v, list(labels)) for v in a0.DESKTOP_MATRIX if v[1:3] in {(640, 480), (960, 540)}]
-            if args.groups in {"all", "research"}:
-                groups += [("research-" + v[0], "cosmic", v, ["05"]) for v in a0.DESKTOP_MATRIX]
+            for viewport in DESKTOP_MATRIX:
+                if args.groups == "research":
+                    groups.append(("research-" + viewport[0], a0.AAOS_THEME_IDS[0], viewport, ["05"]))
+                else:
+                    # Page 05 runs the same research checks in the complete desktop matrix.
+                    groups.extend((f"desktop-{theme}-{viewport[0]}", theme, viewport, list(labels))
+                                  for theme in a0.AAOS_THEME_IDS)
             probe.report["planned_cases"] = sum(len(ids) for _, _, _, ids in groups)
             for group, theme, viewport, ids in groups:
                 probe.case = group + "-startup"
@@ -533,13 +539,14 @@ def main() -> int:
                 page.on("dialog", lambda dialog: dialog.dismiss())
                 try:
                     _, width, height, scale = viewport
+                    require_viewport(width, height)
                     page.set_viewport_size({"width": width, "height": height})
                     cdp = context.new_cdp_session(page)
                     cdp.send("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": scale, "mobile": False})
                     page.goto(origin + "/#page=01", wait_until="networkidle", timeout=20000)
                     page.locator(".stitch-workspace-menu").wait_for(state="visible")
                     def passive_companion_focus():
-                        if width >= 1280 and height >= 700 and page.locator("#stitch-companion-window").is_visible():
+                        if page.locator("#stitch-companion-window").is_visible():
                             assert not page.locator("#stitch-companion-window").evaluate("n=>n===document.activeElement||n.contains(document.activeElement)"), "automatic companion opening stole business focus"
                     probe.step("automatic-companion-no-focus-steal", passive_companion_focus)
                     theme_select(page, theme, a0)
@@ -569,7 +576,7 @@ def main() -> int:
                                 case["research_original_focus"] = probe.step("research-original-no-focus-steal", lambda: research_original_no_focus_steal(page))
                                 if case["research_focus"] and case["research_original_focus"]:
                                     page.get_by_role("navigation", name="研究内容导航").get_by_role("button", name="证据对比 (2)", exact=True).click(timeout=4000)
-                                    if width >= 1280 and height >= 700 and not page.locator("#stitch-companion-window").is_visible():
+                                    if not page.locator("#stitch-companion-window").is_visible():
                                         page.get_by_role("button", name="小栖", exact=True).click(timeout=4000)
                             case["geometry"] = probe.step("geometry-and-hit-targets", lambda: measure(page))
                             if case["geometry"] is not None:

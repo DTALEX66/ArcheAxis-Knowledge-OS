@@ -12,7 +12,7 @@ import sys
 import threading
 from urllib.parse import urlsplit, quote
 
-ROOT = Path.cwd().resolve()
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def load(name, path):
@@ -31,6 +31,8 @@ def main():
     parser.add_argument('--ui-only-build', action='store_true', help='Interim built UI + hash-identical existing Core; not qualification of a new portable candidate')
     parser.add_argument('--discovery', action='store_true', help='Verify saved collection discovery through the normal library before opening the reader')
     args = parser.parse_args()
+    windows = load('collection_windows', ROOT / 'scripts/window_acceptance.py')
+    default, fullscreen = ({'width': w, 'height': h} for w, h in windows.VIEWPORTS)
     run = Path(os.environ['ARCHEAXIS_RUN_ROOT']).resolve()
     run.relative_to(ROOT / '.project-local/runs')
     build = json.loads(args.build_receipt.read_text(encoding='utf-8'))
@@ -71,6 +73,7 @@ def main():
     out = run / 'artifacts/real-collection-reader-browser'
     out.mkdir(exist_ok=False)
     receipt = {'schema': 'archeaxis.collection-reader-real-browser/v1', 'status': 'RUNNING',
+               'viewport_targets': {'default': default, 'fullscreen': fullscreen},
                'evidence_level': 'INTEGRATED_REAL_CORE_WITH_SIMULATED_HOST_TRANSPORT',
                'native_host': 'NOT_EXECUTED', 'installed': 'NOT_EXECUTED', 'portable_qualification':'NOT_EXECUTED_INTERIM_UI_ONLY' if args.ui_only_build else 'read bound candidate manifest; host not executed',
                'candidate': str(candidate), 'built_ui': str(dist), 'built_host_sha256': build['host_sha256'], 'runtime_candidate_host_sha256':manifest['host_sha256'], 'candidate_host_executed':False, 'ui_only_build':args.ui_only_build,
@@ -156,7 +159,7 @@ def main():
             assert chromium
             assert next(x for x in Path(chromium).parts if x.startswith('chromium-')) == next(x for x in Path(playwright.chromium.executable_path).parts if x.startswith('chromium-'))
             context = playwright.chromium.launch_persistent_context(str(run / 'tmp/real-collection-profile'), executable_path=chromium,
-                headless=True, viewport={'width': 1440, 'height': 1000}, reduced_motion='reduce', service_workers='block', accept_downloads=False,
+                headless=True, viewport=default, reduced_motion='reduce', service_workers='block', accept_downloads=False,
                 args=['--disable-background-networking', '--disable-component-update', '--no-first-run', '--no-default-browser-check', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
             session = context.browser.new_browser_cdp_session()
             browser_pids = [p['id'] for p in session.send('SystemInfo.getProcessInfo')['processInfo'] if p['type'] == 'browser']
@@ -233,13 +236,15 @@ def main():
                     if kind in ('board','calendar'): expect(panel.get_by_label('分组总数',exact=True)).to_be_visible()
                     receipt['views'].append({'kind':kind,'actual_core_values_visible':True,'pagination_checked':kind=='table'})
                     if kind=='gallery':
-                        page.set_viewport_size({'width':640,'height':480})
-                        panel.get_by_text('资料条目 00',exact=True).scroll_into_view_if_needed()
-                        expect(panel.get_by_text('资料条目 00',exact=True)).to_be_visible()
-                        assert panel.locator('.collection-gallery').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
-                        page.screenshot(path=str(out/'collection-gallery-narrow.png'))
-                        receipt['narrow_gallery_visible']=True
-                        page.set_viewport_size({'width':1440,'height':1000})
+                        receipt['gallery_visible'] = {}
+                        for mode, viewport in receipt['viewport_targets'].items():
+                            page.set_viewport_size(viewport)
+                            panel.get_by_text('资料条目 00',exact=True).scroll_into_view_if_needed()
+                            expect(panel.get_by_text('资料条目 00',exact=True)).to_be_visible()
+                            assert panel.locator('.collection-gallery').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+                            page.screenshot(path=str(out/f'collection-gallery-{mode}.png'))
+                            receipt['gallery_visible'][mode] = True
+                        page.set_viewport_size(default)
                 panel.get_by_role('button',name='查看文档 v1',exact=True).first.click()
                 pinned=page.get_by_role('complementary',name='固定版本引用阅读',exact=True)
                 expect(pinned.get_by_role('heading',name=runtime['target']['title']+' · v1',exact=True)).to_be_visible()

@@ -1,7 +1,7 @@
 # AAOS Production HTTP Contract (maintained derivative) — 2026-10-21
 
 Contract id: `archeaxis.production-http/v1`
-Status: `PARTIAL` — this is the maintained derivative contract for the current source route inventory, not a new execution grant or runtime acceptance receipt. §§3/6 reflect the 2026-11-02 source inventory; the dated §16 count and historical observations retain their own scope. The current Rust storage declaration is `SCHEMA_VERSION = 15` (`crates/archeaxis-store-sqlite/src/lib.rs`); storage schema 15 is not a new HTTP contract or launch-protocol version.
+Status: `PARTIAL` — this is the maintained derivative contract for the current source route inventory, not a new execution grant or runtime acceptance receipt. §§3/6 reflect the 2026-12-21 source inventory; the dated §16 count and historical observations retain their own scope. The current Rust storage declaration is `SCHEMA_VERSION = 15` (`crates/archeaxis-store-sqlite/src/lib.rs`); storage schema 15 is not a new HTTP contract or launch-protocol version.
 
 本文件是派生维护合同：保留[2026-10-01 冻结合同](../history/repository-consolidation-20261019/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261001.md)的历史语义，维护本轮现行完整路由及调用约束。历史原字节和归档 manifest 不变；原文中的 `OBSERVED`、收据、SHA、机器路径与响应示例只属于各自日期和版本，不迁为当前源码、CI、已安装版本或 Owner 验收资格。后续 source inventory 段落同样不是运行通过声明。
 
@@ -203,7 +203,7 @@ against what it launched; a mismatch means it is talking to a different Core.
 `runtime` and `contract` are hard-coded string literals, not derived from the crate
 version. Do not use them to infer a build.
 
-## 3. Route inventory (168 pairs in a `text_worker` launch)
+## 3. Route inventory (174 pairs in a `text_worker` launch)
 
 `PROD` identifies a route mounted in the current source for the specified production launch shape.
 Whether the UI can rely on it also depends on the applicable capability/provider availability,
@@ -217,6 +217,8 @@ All paths are relative to the loopback base URL.
 | --- | --- | --- | --- |
 | 1 | `GET /api/v1/system/version` | any token | Session/identity readback. See §2. |
 | 26 | `GET /api/v1/workspaces/info` | any token | Workspace projection. |
+| 257 | `GET /api/v1/reading-place` | **human only** | Returns the current workspace and restore epoch, revision and saved place. Without a current record the status is `empty` or `no_place`. Core verifies the pinned source or document version on every read. Only `resumable` includes a verified locator. A fixed object without an anchor or block is `fixed_only`. Unavailable objects and invalid locators retain their failure status. |
+| 258 | `PUT /api/v1/reading-place` | **human only** | Explicit save, at most 4,096 bytes. Supply `workspace_id`, `restore_epoch`, `expected_revision` and `place`. A source place pins `source_id`, `source_revision` and optional `anchor_id`. A document place pins `document_id`, `version`, `content_sha256` and optional `block_id`. Use `kind` of `source` or `document`. A stale scope or revision returns 409. An invalid place returns 422. Neither refusal moves the bookmark. Success returns the saved place with its new revision. |
 
 ### Capability registry (R7/G1)
 
@@ -298,7 +300,9 @@ These additions reflect the current Rust handlers and generated `core-document.s
 | 27 | `GET /api/v1/sources` | any token | `SourcesListDto`; immutable source revisions and original SHA. |
 | 28 | `GET /api/v1/sources/{source_id}/original` | any token | `OriginalDto`; bounded original bytes in `content_base64`, name, media type and SHA. |
 | 29 | `GET /api/v1/sources/{source_id}/anchors` | any token | `AnchorsListDto`; `located`, `unverified` and `revision_mismatch` remain distinct. |
-| 30 | `GET /api/v1/documents` | any token | `DocumentsListDto` of metadata `DocumentSummaryDto`, not full editor content. |
+| 30 | `GET /api/v1/documents` | any token | `DocumentsListDto` returns up to 500 summaries. Pass `next_cursor` as `cursor` to continue. Optional `include_research=true` adds the schema and up to 120 Unicode code points of question preview for supported research documents on the requested page. The default omits that summary. Membership and `snapshot_count` cover all documents. Use the returned version for a fixed read. |
+| 259 | `POST /api/v1/material-reviews/read` | **human only** | Read the latest decision by `document_id`, `version` and `issue_id` in a body of at most 4,096 bytes. The reply includes workspace scope and revision. An absent decision is `unreviewed`. A changed scope or failed evidence check preserves the record as `needs_review` and clears both `human_checked` and `confirmed_for_course`. |
+| 260 | `POST /api/v1/material-reviews/record` | **human only** | At most 65,536 bytes. Supply the read key, `workspace_id`, `restore_epoch`, `expected_revision`, `content_sha256`, `subject`, `unit`, `target`, `evidence`, `action` and optional `note`. Each pin binds a quote and origin to a source revision and anchor. Start with `pending`. A subsequent `checked` needs evidence. Both `confirmed` and `revised` require a preceding check of the same evidence with at least two qualifying pins. Revision also requires a note. Returning to `pending` withdraws confirmation. Success returns the new revision and checked locations. Scope or revision conflicts return 409 and failed evidence or transitions return 422. |
 | 31 | `POST /api/v1/documents` | **human only** | Body `{title, editor_json}` with optional source_id/source_revision pair; real source revision required. Returns `DocumentDto`, stable block IDs; unknown node JSON preserved. |
 | 32 | `GET /api/v1/documents/{document_id}` | any token | Current `DocumentDto`, editor JSON, blocks and derived text in one version. |
 | 33 | `PUT /api/v1/documents/{document_id}/draft` | **human only** | Body `{expected_version, editor_json}`; atomic save returns new `DocumentDto`; stale version `409`. |
@@ -387,6 +391,8 @@ A successful model process leaves evaluation `unmeasured`; it does not prove ans
 | R17 | `POST /api/v1/courses/from-knowledge` | **human only** | Builds a candidate course from **active accepted** canonical knowledge that carries an anchor. The Core re-checks the worker's manifest against the canonical knowledge and answers `502` when the worker rewrote the body, id or title, so a tampered lesson never reaches the store. Knowledge without an anchor is refused rather than guessed. Asserted by `contract_general_course.rs`. |
 | R18 | `GET /api/v1/courses/{id}` | any token | Course readback. Each binding reports `stale` plus its `knowledge_state` (`status`, `active`, `currentness`, `superseded_by`, `successor_count`, `valid_to`), so a stale course says which knowledge changed and what replaced it; the historical `knowledge_id` is never rewritten to the successor. |
 | R19 | `POST /api/v1/courses/{id}/render` | any token | Renders the stored course. |
+| 261 | `POST /api/v1/courses/{id}/lesson-snapshot` | **human only** | Explicitly capture one noninteractive native lesson for a current single-source candidate. Supply only `workspace_id`, `restore_epoch`, `artifact_id`, `knowledge_id`, `source_id` and `source_revision`. Core requires enabled `course.general`, verifies the accepted knowledge and source binding, and reuses a matching snapshot. A first capture invokes the render worker and rechecks the binding before committing up to 1 MiB. The derived lesson still requires human review. |
+| 262 | `POST /api/v1/courses/{id}/lesson-snapshot/read` | **human only** | Send the same six fields. Core independently verifies the stored identity and digest without invoking a worker. A valid binding with no saved lesson returns `summary_only` with a null lesson. A verified snapshot returns `saved`, `snapshot_sha256` and `stale`. Superseded knowledge can retain historical access. Rejection, retirement or expiry blocks lesson access. An unknown course returns 404 and a mismatched pin returns 409. |
 
 ### 3.1. 2026-10-21 successor: durable folder batches and explicit public research
 
@@ -685,18 +691,13 @@ Before the fix this endpoint answered `500` with a raw FTS5 parser message for
 
 | Launch | Routes served | Consequence for the UI |
 | --- | --- | --- |
-| **no** `text_worker` | 101 addresses: 100 projection method/path pairs (85 unconditional mounts, fifteen dual-method mounts) + one session-control pair; manual legacy `/jobs/{id}/receipts` remains absent from production | Batch registration/read/import/enqueue and bounded problem-history metadata are present; public research and `/jobs/{id}`, `/executions`, `/outputs`, `/cancel`, `/capabilities` and its enable/disable write are **absent** (`404`). |
-| **with** `text_worker` | 168 addresses (99 base projection method/path pairs + 68 runtime method/path pairs on 65 runtime mounts + one session-control pair) | All routes above are served, subject to launch registration and the individual authorization/availability guards; route presence alone is not worker qualification. |
+| **no** `text_worker` | 105 method/path pairs (104 projection pairs on 88 mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
+| **with** `text_worker` | 174 method/path pairs (103 base projection pairs plus 70 runtime pairs on 67 runtime mounts and one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
 
-The runtime builder carries **64** route mounts, mounted there rather than with the projections because
-the capability surface reads the executor's registered routes, and the executor is the runtime
-router's state while the projection builder holds only the store. In groups: the four
-job-execution routes; the three capability-registry paths; `POST /api/v1/ask` and the semantic
-search route; the machine answer, correction and retest routes; the three vault routes; the
-four course routes; the four OpenMAIC candidate routes (scene build, offline outline replay,
-local-model outline generate and outline-to-slide scene generate); the DeepTutor question-turn
-candidate route; the DeepTutor teaching-feedback candidate route; the job-journal clearance route; and the document-check execution route replacing the projection-only
-unconfigured handler at the same method/path.
+The runtime router holds the executor and can inspect its registered capabilities.
+It supplies the document-check execution handler at the same method and path used by
+the projection-only launch for an unconfigured check. The inventory counts that pair once.
+The course lesson capture and independent read both use the runtime router.
 
 Historical launch shapes were started from the real binary and asked over HTTP; the 2026-10-19 additions below are source inventory only. Launch-shape behavior is asserted by
 `crates/archeaxis-api/tests/contract_launch_shape.rs`. **How to tell "absent" from "no such

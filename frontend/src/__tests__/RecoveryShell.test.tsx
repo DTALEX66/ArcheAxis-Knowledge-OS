@@ -181,6 +181,12 @@ describe("Recovery Shell", () => {
 
   it("shows only Tauri-provided sanitized logs and restores only a selected opaque backup", async () => {
     const user = userEvent.setup();
+    const modern = "0123456789abcdef0123456789abcdef.sqlite";
+    const legacy = "cognitive_os_20260823T010203_000000Z.sqlite";
+    const later = "cognitive_os_20260823T010203_000001Z.sqlite";
+    recovery.getRecoveryStatus.mockResolvedValue(
+      normalizeRecoveryStatus({ ...failedRecovery, backups: [modern, legacy, later, "../" + legacy] }),
+    );
     render(<App />);
 
     await user.click(await screen.findByRole("button", { name: "安全诊断" }));
@@ -189,19 +195,26 @@ describe("Recovery Shell", () => {
     expect(within(logRegion).getByText("Core startup is unavailable")).toBeInTheDocument();
 
     const backupChoice = await screen.findByLabelText("可用备份");
+    expect(within(backupChoice).getAllByRole("option")).toHaveLength(3);
+    expect(backupChoice).not.toHaveTextContent(/cognitive_os/i);
+    expect(within(backupChoice).getByRole("option", { name: modern })).toHaveValue(modern);
+    expect(backupChoice).toHaveValue(modern);
     const backupOption = within(backupChoice).getByRole("option", {
-      name: "cognitive_os_20260823T010203_000000Z.sqlite",
+      name: "历史备份 · 2026-08-23 01时02分03.000000秒 UTC",
     });
-    expect(backupOption).toHaveValue("cognitive_os_20260823T010203_000000Z.sqlite");
+    expect(backupOption).toHaveValue(legacy);
+    expect(within(backupChoice).getByRole("option", {
+      name: "历史备份 · 2026-08-23 01时02分03.000001秒 UTC",
+    })).toHaveValue(later);
     expect(backupOption).not.toHaveTextContent(/[\\/:]/);
     expect(screen.queryByRole("textbox", { name: /backup/i })).not.toBeInTheDocument();
-    await user.selectOptions(backupChoice, "cognitive_os_20260823T010203_000000Z.sqlite");
+    await user.selectOptions(backupChoice, backupOption);
+    expect(backupChoice).toHaveValue(legacy);
     await user.click(screen.getByRole("button", { name: "恢复备份" }));
     await user.click(await screen.findByRole("button", { name: "确认恢复" }));
 
-    expect(recovery.restoreRecoveryBackup).toHaveBeenCalledWith(
-      "cognitive_os_20260823T010203_000000Z.sqlite",
-    );
+    expect(recovery.restoreRecoveryBackup).toHaveBeenCalledOnce();
+    expect(recovery.restoreRecoveryBackup).toHaveBeenCalledWith(legacy);
   });
 
   it("returns to the six-space shell after a successful retry", async () => {

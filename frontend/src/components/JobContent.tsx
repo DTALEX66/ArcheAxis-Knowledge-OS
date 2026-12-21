@@ -1,5 +1,5 @@
 import { failureMessage } from "../presentation/labels";
-import {textareaOriginalRange} from "../presentation/originalTextSelection";
+import {textareaOriginalRange,selectReadOnlyText} from "../presentation/originalTextSelection";
 import {MaterialQuestionPanel} from "./MaterialQuestionPanel";
 import { useJobJournal, JobJournalRecovery } from "../presentation/useJobJournal";
 import { savedSubtitleOutputs } from "../presentation/subtitleLocation";
@@ -408,7 +408,7 @@ export function JobContent({sourceId,name,pinnedJobId,readOnly=false,onKnowledge
    request_id:failureDetails.request?.request_id??frozen?.request_id,job_id:failureDetails.request?.job_id??job,deadline_ms:failureDetails.request?.body.deadline_ms??frozen?.body.deadline_ms
  }}/>}{text&&transform&&typeof transform.transform_id==="number"&&typeof transform.raw_sha256==="string"&&typeof transform.content==="string"?<TransformQuestion key={`material:${transform.job_id}:${transform.transform_id}:${transform.raw_sha256}`} sourceId={sourceId} transform={transform}/>:null}{text?<section className="job-excerpt" aria-label="引文与知识候选">
     <details><summary>查看提取正文</summary><pre aria-label="Core 提取正文">{text}</pre></details>
-    <label>选择实际引文 <textarea readOnly value={text} onSelect={event=>selectQuote(event.currentTarget)}/></label>
+    <label>选择实际引文 <textarea readOnly value={text.replace(/\r\n?/g,"\n")} onKeyDown={selectReadOnlyText} onSelect={event=>selectQuote(event.currentTarget)}/></label>
     {quoteError?<p role="alert">引文截断了字符，请重新选择。</p>
       :selection.end>selection.start?<p>已选引文：{text.slice(selection.start,selection.end)}</p>:null}
     {!readOnly?<><label>知识候选正文 <textarea value={candidateBody} disabled={busy} onChange={event=>{candidateRef.current=event.target.value;setCandidateBody(event.target.value);publishDirty();}}/></label>

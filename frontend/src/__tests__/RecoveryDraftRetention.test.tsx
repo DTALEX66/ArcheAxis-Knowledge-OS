@@ -25,7 +25,7 @@ function closeBlocked() {
 afterEach(() => { vi.useRealTimers(); delete window.__TAURI__; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it.each([false, true])("SIMULATED actual App retains editor originals through permanent Core loss and retry (background buffers: %s)", async (background) => {
-  vi.useFakeTimers(); vi.stubGlobal("innerWidth", 1024); vi.stubGlobal("innerHeight", 768);
+  vi.useFakeTimers(); vi.stubGlobal("innerWidth", 1280); vi.stubGlobal("innerHeight", 800);
   window.history.replaceState(null, "", "#page=05"); window.__TAURI__ = { core: { invoke: vi.fn() } };
   const ready = { state: "ready", safe_mode: false, backend_available: true, message: "ready", backups: [], external_dev: false };
   const stopped = { ...ready, state: "stopped", backend_available: false, message: "SIMULATED Core stopped", backups: ["cognitive_os_20260823T010203_000000Z.sqlite"] };

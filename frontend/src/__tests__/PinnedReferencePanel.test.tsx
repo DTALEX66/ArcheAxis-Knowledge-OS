@@ -102,3 +102,30 @@ it("uses the finite bridge id payload to open a pinned knowledge reference",asyn
  expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification",{id:"knowledge_fixed"});
  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+it("reads verified subtitle bytes as inert text and preserves repeated cues",async()=>{
+ const text="1\n00:00:01,000 --> 00:00:02,000\n<b>same</b>\n\n2\n00:00:26,000 --> 00:00:27,000\n<b>same</b>";
+ const hash=Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",new TextEncoder().encode(text)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+ bridge.call.mockResolvedValue({source_id:"source_srt",sha256:hash,name:"cue.srt",media_type:"application/x-subrip",content_base64:btoa(text)});
+ const {container}=render(<PinnedReferencePanel reference={{kind:"source",source_id:"source_srt",sha256:hash}} onClose={()=>{}}/>);
+ expect((await screen.findByText(/00:00:26,000/)).textContent).toBe(text);
+ expect(container.querySelector("pre b")).toBeNull();
+});
+
+it.each(["source_revision","anchor_id","source_id"])("rejects an anchor with mismatched %s without losing the knowledge or substituting recent files",async field=>{
+ const id="source_bound", rev="a".repeat(64), open=vi.fn();
+ bridge.call.mockImplementation(async (op:string)=>{
+  if(op==="knowledge_get")return {knowledge_id:"knowledge_fixed",body:"固定知识正文",version:"revision_1",status:"candidate",source_id:id,anchor_id:"anchor_3"};
+  if(op==="knowledge_qualification")return {knowledge_id:"knowledge_fixed",exists:true,status:"candidate",currentness:"current",active:true,superseded_by:null,successor_count:0,valid_to:null};
+  if(op==="source_get")return {source_id:id,source_revision:rev,sha256:rev};
+  if(op==="anchor_resolve")return {status:"CURRENT",scope:"locator_provenance_only",source_id:id,source_revision:rev,current_source_revision:rev,anchor_id:"anchor_3",position:"{}",[field]:"b".repeat(64)};
+  throw Error("unexpected operation "+op);
+ });
+ render(<PinnedReferencePanel reference={{kind:"knowledge",knowledge_id:"knowledge_fixed"}} learningBack="返回" onClose={()=>{}} onOpenReference={open}/>);
+ fireEvent.click(await screen.findByRole("button",{name:"定位提取正文引文"}));
+ await screen.findByText(/来源暂时无法读取/);
+ expect(screen.getByText("固定知识正文")).toBeVisible();
+ expect(bridge.call).toHaveBeenCalledWith("source_get",{source_id:id});
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["knowledge_get","knowledge_qualification","source_get","anchor_resolve"]);
+ expect(open).not.toHaveBeenCalled();
+});

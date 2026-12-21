@@ -88,11 +88,12 @@ it("SIMULATED_IO preserves a portable package read error without performing an i
 });
 
 it("SIMULATED_IO preserves a model connection error without filtering normal LM Studio instructions", async () => {
+  mocks.call.mockResolvedValueOnce({profiles:{}, bindings:[], revision:0});
   render(<><ModelConfigurationPanel/><DiagnosticCenter/></>);
-  fireEvent.click(screen.getByRole("button", { name: "读取本机模型目录" }));
+  fireEvent.click(screen.getByRole("button", { name: "一键查找" }));
   await diagnosticOnly("模型连接错误");
-  expect(mocks.inventory).toHaveBeenCalledTimes(1);
-  expect(mocks.call).not.toHaveBeenCalled();
+  expect(mocks.inventory.mock.calls.map(([service])=>service.endpoint)).toEqual(["http://127.0.0.1:1234/v1", "http://127.0.0.1:11434"]);
+  expect(mocks.call.mock.calls).toEqual([["model_configuration_get"]]);
 });
 
 it("SIMULATED_IO keeps a folder history failure readable without importing or running anything", async () => {

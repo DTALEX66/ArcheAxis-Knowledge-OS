@@ -402,7 +402,7 @@ export class DeepTutorJourneySession {
           || !["json","csv","tsv"].includes(practiceSource.format) || !Number.isInteger(practiceSource.row) || practiceSource.row<1 || practiceSource.row>502) throw new Error("请选择已登记的本地题库和有效题目位置。");
         const body={request_id:id,create_request_id:id,question_id:`${id}_question`,material_snapshot:this.material,
           source_id:practiceSource.source_id,source_sha256:practiceSource.sha256,source_format:practiceSource.format,
-          source_row:practiceSource.row,source_duplicate:false,title:"DeepTutor 本地题库练习"};
+          source_row:practiceSource.row,source_duplicate:false,title:"本地题库练习"};
         pending={kind,operation:"learning_deeptutor_practice_import",payload:{body},document_id:`doc_req_${await textHash(id)}`};
       } else if (kind === "accept") {
         if (!this.value.candidate || !this.value.correct_answer.trim()) throw new Error("先复核候选并明确填写答案键。");
@@ -426,7 +426,7 @@ export class DeepTutorJourneySession {
         pending = {kind,operation:"learning_deeptutor_practice_grade",payload:{body:{activity_id:this.value.activity.activity_id,attempt_id:this.value.attempt_id,request:{client_event_id:id,question_document:this.value.question,question_grant:this.value.question_grant,answer:this.value.answer}}}};
       } else {
         if (!this.value.reflection.trim() || !this.value.purpose.trim()) throw new Error("先填写学习目标和本人的反馈。");
-        if(Array.from(this.value.reflection).length>300)throw new Error("本次反馈请保留在300字以内；原文保留。");
+        if(Array.from(this.value.reflection).length>300)throw new Error("本次反馈请保留在300 字以内；原文保留。");
         const objective = "practice_objective";
         const body: DeepTutorTeachingFeedbackRequestDto = {create_request_id:id,session_id:this.identity?.request??id,turn_id:id,profile:this.value.feedback??null,current_message:this.value.reflection,objective_ids:[objective],focus_objective_id:objective,
           updates:[{kind:"observation",op:"upsert",key:objective,knowledge_point_id:objective,text:this.value.reflection,basis:"learner_report",evidence:this.value.reflection}],include_history:false};

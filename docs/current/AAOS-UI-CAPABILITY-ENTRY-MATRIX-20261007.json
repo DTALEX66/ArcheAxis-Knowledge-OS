@@ -1,4 +1,8 @@
 {
+  "ui_design_scope": {
+    "role": "reference_only",
+    "current": "docs/current/AAOS-UI-AUTHORITY.json"
+  },
   "schema": "aaos.ui.entry-matrix/v1",
   "date": "2026-10-07",
   "purpose": "Read-only UI projection; it is not a second capability authority or progress ledger.",

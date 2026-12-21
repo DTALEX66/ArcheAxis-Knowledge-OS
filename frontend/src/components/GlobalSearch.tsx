@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useState, useRef } from 'react';
 import { coreCommand } from '../api/core';
 import type { SearchDto } from '../api/generated/core-contract';
@@ -225,7 +226,7 @@ export function GlobalSearch({ isOpen, onClose, onSelect }: GlobalSearchProps) {
                       </div>
                       <div className="search-result-content">
                         <div className="search-result-title">
-                          {result.title}
+                          {documentDisplayTitle(result.title)}
                         </div>
                         {result.content && (
                           <div className="search-result-meta">

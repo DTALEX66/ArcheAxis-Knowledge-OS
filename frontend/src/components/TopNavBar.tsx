@@ -10,7 +10,7 @@ export function TopNavBar({ breadcrumbs, children }: { breadcrumbs: Breadcrumb[]
   const window = useConsoleWindow();
   return <header className="stitch-window-toolbar" aria-label="主控台工具栏">
     <div className="stitch-window-title" onPointerDown={event => window?.begin(event, "move")} onPointerMove={window?.move} onPointerUp={window?.end} onPointerCancel={window?.cancel} onLostPointerCapture={window?.end}>
-      {window ? <><span id="console-window-help" className="sr-only">拖动标题移动；方向键移动，Shift 加方向键调整大小；Esc 取消；窄窗口自动铺满。</span><button type="button" className="console-move-handle stitch-window-icon" aria-label="移动主控台" aria-describedby="console-window-help" onKeyDown={window.keys} disabled={window.mode !== "floating"} title={window.mode === "floating" ? "移动主控台" : "当前主控台已铺满"}><AaosIcon name="Workspace" size={18}/></button></> : <AaosIcon name="Workspace" size={18}/>}
+      {window ? <><span id="console-window-help" className="sr-only">拖动标题移动；方向键移动，Shift 加方向键调整大小；Esc 取消。</span><button type="button" className="console-move-handle stitch-window-icon" aria-label="移动主控台" aria-describedby="console-window-help" onKeyDown={window.keys} disabled={window.mode !== "floating"} title={window.mode === "floating" ? "移动主控台" : "当前主控台已铺满"}><AaosIcon name="Workspace" size={18}/></button></> : <AaosIcon name="Workspace" size={18}/>}
       <nav aria-label="当前工作位置"><ol>{breadcrumbs.map((crumb, index) => <li key={index} aria-current={index === breadcrumbs.length - 1 ? "page" : undefined}>{crumb.onClick ? <button type="button" onClick={crumb.onClick}>{crumb.label}</button> : <span title={crumb.label}>{crumb.label}</span>}</li>)}</ol></nav>
     </div>
     {children}

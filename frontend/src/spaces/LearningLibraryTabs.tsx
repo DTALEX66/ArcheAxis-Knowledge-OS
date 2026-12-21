@@ -6,7 +6,9 @@ import "./learning-library-tabs.css";
 export const LearningContentVisible = createContext(true);
 
 const InteractiveSample = lazy(() => import("./LearningInteractiveCourseSample").then(module => ({ default: module.LearningInteractiveCourseSample })));
+const LearningKnowledge = lazy(() => import("./LearningKnowledge"));
 const tabs = [
+  { id: "knowledge", label: "知识" },
   { id: "continue", label: "继续学习", page: "06" },
   { id: "courses", label: "课程", page: "07" },
   { id: "interactive", label: "互动课件" },
@@ -27,9 +29,9 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
   children: ReactNode;
 }) {
   const normal = page === "07" ? "courses" : page === "11" || page === "12" ? "practice" : "continue";
-  const [interactive, setInteractive] = useState(false);
+  const [localTab, setLocalTab] = useState<"knowledge" | "interactive" | null>(null);
   const [focusable, setFocusable] = useState<TabId | null>(null);
-  const selected = interactive ? "interactive" : normal;
+  const selected = localTab ?? normal;
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const tabFocus = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -37,7 +39,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
 
   useLayoutEffect(() => {
     transition.current++;
-    setInteractive(false);
+    setLocalTab(null);
     setFocusable(null);
   }, [page, active, activationRevision]);
 
@@ -59,8 +61,8 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
   function choose(tab: Tab) {
     if (!active) return;
     const ticket = ++transition.current;
-    if (tab.id === "interactive") { setInteractive(true); return; }
-    if (tab.id === normal) { setInteractive(false); return; }
+    if (tab.id === "interactive" || tab.id === "knowledge") { setLocalTab(tab.id); return; }
+    if (tab.id === normal) { setLocalTab(null); return; }
     const previous = document.activeElement;
     const focus = () => {
       // Wait until the requested view is painted, and never steal focus from an
@@ -98,10 +100,13 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
         onKeyDown={event => onKeys(event, index)} onClick={() => choose(tab)}>{tab.label}</button>)}
     </div>
     <div role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}>
-      <LearningContentVisible.Provider value={active && !interactive}>
-        <div hidden={interactive}>{children}</div>
+      <LearningContentVisible.Provider value={active && !localTab}>
+        <div hidden={!!localTab}>{children}</div>
       </LearningContentVisible.Provider>
-      {interactive && active && <Suspense fallback={<p role="status">正在打开内置课件…</p>}><InteractiveSample /></Suspense>}
+      {localTab === "knowledge" && active && <Suspense fallback={<p role="status">正在打开知识…</p>}>
+        <LearningKnowledge openLibrary={openPage ? () => openPage("02") : undefined}/>
+      </Suspense>}
+      {localTab === "interactive" && active && <Suspense fallback={<p role="status">正在打开内置课件…</p>}><InteractiveSample /></Suspense>}
     </div>
   </section>;
 }

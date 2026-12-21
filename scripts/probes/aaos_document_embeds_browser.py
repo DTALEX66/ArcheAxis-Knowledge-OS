@@ -74,6 +74,8 @@ def fixture(a0):
 
 
 def main():
+    windows = load("embed_windows", ROOT / "scripts/window_acceptance.py")
+    default, fullscreen = ({"width": w, "height": h} for w, h in windows.VIEWPORTS)
     run = Path(os.environ["ARCHEAXIS_RUN_ROOT"]).resolve()
     run.relative_to((ROOT / ".project-local/runs").resolve())
     harness = load("embed_browser_harness", ROOT / "scripts/probes/stitch_ui_browser.py")
@@ -81,6 +83,7 @@ def main():
     artifacts.mkdir(parents=True, exist_ok=False)
     probe = harness.Probe(artifacts)
     probe.report["schema"] = "archeaxis.document-embeds-browser/v1"
+    probe.report["viewport_targets"] = {"default": default, "fullscreen": fullscreen}
     probe.report["source_before"] = harness.source_identity()
     process = log = context = None
     browser_pids = []
@@ -99,7 +102,7 @@ def main():
             if declared is None or declared != expected:
                 raise RuntimeError("Registered Chromium build mismatch")
             context = playwright.chromium.launch_persistent_context(str(run / "tmp/embed-profile"), executable_path=chromium,
-                headless=True, viewport={"width": 1440, "height": 1000}, reduced_motion="reduce", service_workers="block", accept_downloads=False,
+                headless=True, viewport=default, reduced_motion="reduce", service_workers="block", accept_downloads=False,
                 args=["--disable-background-networking", "--disable-component-update", "--no-first-run", "--no-default-browser-check", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
             session = context.browser.new_browser_cdp_session()
             browser_pids = [row["id"] for row in session.send("SystemInfo.getProcessInfo")["processInfo"] if row["type"] == "browser"]
@@ -141,20 +144,21 @@ def main():
                 fixed = embeds.get_by_text("固定 v1 块内容，不读取 v2。", exact=True)
                 fixed.scroll_into_view_if_needed()
                 assert fixed.evaluate("n=>{const r=n.getBoundingClientRect(), hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===n||n.contains(hit)}")
-                probe.screenshot(page, "reader-embeds-desktop")
-                page.set_viewport_size({"width": 640, "height": 480})
+                assert page.evaluate("document.scrollingElement.scrollWidth <= innerWidth+2")
+                probe.screenshot(page, "reader-embeds-default")
+                page.set_viewport_size(fullscreen)
                 embeds.get_by_role("button", name="下一组嵌入").click()
                 embeds.get_by_text("固定 v1 块内容，不读取 v2。", exact=True).wait_for()
                 assert embeds.get_by_role("complementary", name="固定版本嵌入阅读").count() == 1
                 assert page.evaluate("document.scrollingElement.scrollWidth <= innerWidth+2")
                 fixed.scroll_into_view_if_needed()
                 assert fixed.evaluate("n=>{const r=n.getBoundingClientRect(), hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===n||n.contains(hit)}")
-                probe.screenshot(page, "reader-embeds-narrow")
+                probe.screenshot(page, "reader-embeds-fullscreen")
                 probe.report["calls"] = page.evaluate("window.__EMBED_CALLS__")
                 assert not any(row["op"] in {"document_draft", "document_create", "ingest_member_relations_apply"} for row in probe.report["calls"])
                 assert all(row["p"].get("version") == 1 for row in probe.report["calls"] if row["op"] == "document_version")
                 assert not probe.report["console_errors"] and not probe.report["blocked_external_requests"]
-                probe.report["cases"] = ["formal-reader-mount", "fixed-block", "verified-source", "missing-version-no-fallback", "three-visible-budget", "explicit-pagination", "body-unchanged-no-writes", "640x480-no-page-overflow"]
+                probe.report["cases"] = ["formal-reader-mount", "fixed-block", "verified-source", "missing-version-no-fallback", "three-visible-budget", "explicit-pagination", "body-unchanged-no-writes", "default-and-fullscreen-no-page-overflow"]
             except Exception:
                 probe.screenshot(page, "failure-surface")
                 (artifacts / "failure-surface.txt").write_text(page.locator("body").inner_text()[:16000], encoding="utf-8")

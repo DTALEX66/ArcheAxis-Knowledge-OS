@@ -1,4 +1,14 @@
 import {createContext,useContext,useEffect,useSyncExternalStore,type ReactNode} from "react";
+import { coreFailureReason } from "../presentation/labels";
+
+// Only messages created by the local lease may pass through verbatim.
+class DocumentLeaseError extends Error {}
+
+export function documentWriteFailure(error: unknown): string {
+  if (error instanceof DocumentLeaseError) return error.message;
+  return coreFailureReason(error) ?? "未能确认写入结果，请保留当前内容并重新核对文档版本。";
+}
+
 /** Runtime business ownership. Draft content remains in CoreWorkingStateSession. */
 export class DocumentBusinessSessions {
  private records=new Map<string,{key:string;owner:string|null;inFlight:boolean;releaseAfterWrite:boolean}>();
@@ -10,7 +20,7 @@ export class DocumentBusinessSessions {
  session(objectId:string){let session=this.records.get(objectId);if(!session){session={key:`${this.workspaceId}:${this.restoreEpoch}:document:${objectId}`,owner:null,inFlight:false,releaseAfterWrite:false};this.records.set(objectId,session);}return session;}
  acquire(objectId:string,viewId:string):boolean{const session=this.session(objectId);if(session.owner&&session.owner!==viewId)return false;session.releaseAfterWrite=false;if(!session.owner){session.owner=viewId;this.publish();}return true;}
  release(objectId:string,viewId:string):void{const session=this.session(objectId);if(session.owner!==viewId)return;if(session.inFlight)session.releaseAfterWrite=true;else{session.owner=null;this.publish();}}
- async write<T>(objectId:string,viewId:string,action:()=>Promise<T>):Promise<T>{const session=this.session(objectId);if(session.owner!==viewId)throw new Error("同一文档已有写入视图；此视图只读，草稿保留");if(session.inFlight)throw new Error("同一文档已有保存进行中");session.inFlight=true;this.publish();try{return await action();}finally{session.inFlight=false;if(session.releaseAfterWrite){session.owner=null;session.releaseAfterWrite=false;}this.publish();}}
+ async write<T>(objectId:string,viewId:string,action:()=>Promise<T>):Promise<T>{const session=this.session(objectId);if(session.owner!==viewId)throw new DocumentLeaseError("同一文档已有写入视图；此视图只读，草稿保留");if(session.inFlight)throw new DocumentLeaseError("同一文档已有保存进行中");session.inFlight=true;this.publish();try{return await action();}finally{session.inFlight=false;if(session.releaseAfterWrite){session.owner=null;session.releaseAfterWrite=false;}this.publish();}}
 }
 const Context=createContext<{sessions:DocumentBusinessSessions;viewId:string;closed:boolean;revealOwner?:(viewId:string)=>void}|null>(null);
 const subscribeEmpty=()=>()=>{};const snapshotEmpty=()=>0;

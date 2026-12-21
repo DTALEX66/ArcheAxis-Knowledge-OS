@@ -41,6 +41,12 @@
   ],
   "inherited_contract_package": "docs/authority/taskpack-1004-aaos01",
   "selection_role": "OWNER_SELECTED_EXECUTION_OVERLAY; immutable planning package is a dated source, not a live implementation receipt",
+  "window_review_override": {
+    "supersession": "SUP-043",
+    "targets": "#/native_window_policy/acceptance_viewports",
+    "applies_to": "All selected tasks including UF01, UI-P06, group 19, handoffs, regressions and audit indexes.",
+    "rule": "Replace earlier size-specific criteria with these two targets. Do not enqueue or replay other sizes from an old plan, a failure, a screenshot or a breakpoint."
+  },
   "selected_tasks": [
     "UF00",
     "UF01",
@@ -83,15 +89,23 @@
       "black",
       "white"
     ],
-    "layout": "The formal SUP-037 fusion workbench uses the same layout in both themes",
+    "layout": "SUP-042 selects one layout for both themes. SUP-037 retains host and preference migration.",
     "colors": "One neutral palette across the entire selected theme",
     "preference": "Keep black and white saved preferences. Migrate known legacy light preferences to white and all other legacy values to black. New or invalid preferences default to black.",
     "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128"
   },
   "native_window_policy": {
+    "acceptance_decision": "SUP-043",
+    "acceptance_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221",
+    "acceptance_viewports": [
+      {"mode": "default", "width": 1280, "height": 800},
+      {"mode": "fullscreen", "width": 1920, "height": 1080}
+    ],
+    "measurement": "Logical client area. Record the actual native outer bounds, client area and DPI separately. Use one layout. Keep window constraints separate from review targets.",
+    "other_size_acceptance": "RETIRED. Exclude from work queues, review indexes, screenshots, regressions and release gates. Historical evidence is read-only.",
     "owner_date": "2026-10-28",
     "owner_instruction": "默认界面打开不要最大化，并按照小窗口重新优化，适配缩放",
-    "startup": "Normal centered window; logical client size up to 1280x800, capped by primary monitor work area and DPI; existing 640x480 minimum retained",
+    "startup": "Normal centered window; logical client size up to 1280x800, capped by primary monitor work area and DPI. Existing host minimum unchanged.",
     "layout": "The 2026-10-29 clarification records the single fluid layout and review sizes. For the current fusion implementation follow owner_scope_current.latest_execution_overlay.",
     "latest_owner_clarification": {
       "recorded_at": "2026-10-29",
@@ -123,11 +137,52 @@
     "UF13"
   ],
   "freeze_register": "docs/taskpacks/aaos-ui-first-20261009/FREEZE-REGISTER.md",
+  "ui_design_authority": "docs/current/AAOS-UI-AUTHORITY.json",
+  "design_overlays_role": "Historical requirements and input hashes only. All UI design changes use ui_design_authority (SUP-042).",
   "design_overlays": [
     "docs/current/AAOS-UI-DESIGN-INCREMENT-20261010.json",
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_dot_upload_20261221": {
+      "date": "2026-12-21",
+      "scope": "One-time Owner request to upload the reviewed AAOS desktop source and independent mobile candidate with a public-safe DOT handoff. No main merge, publication of a release, real data, inference or recurring authority.",
+      "branches": ["codex/aaos-orbit-v31-win-local", "codex/aaos-mobile-dot-20261221"],
+      "handoff": "docs/handoff/20261221-dot/README.md",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221",
+      "whole_scope": "PARTIAL",
+      "reusable": false
+    },
+    "owner_resume_tide_20261221": {
+      "decision_id": "OWNER-RESUME-TIDE-20261221",
+      "date": "2026-12-21",
+      "state": "RUNNING_BY_OWNER",
+      "continues": "#/execution_control/owner_ui_authority_20261221",
+      "design": "docs/current/AAOS-UI-AUTHORITY.json",
+      "instruction": "正式恢复本机源码开发、前后端联动、功能接入和隔离合成数据验证。",
+      "scope": "SUP-042 Tide-Liquid only. Reuse and integrate existing frontend, backend, contracts and data flows. Verify real actions, failures and readbacks locally with isolated synthetic data. Preserve prior changes, evidence, all 30 groups, original capabilities, extensions and compatibility directions.",
+      "window_acceptance": "#/native_window_policy/acceptance_viewports",
+      "limits": "No inherited packaging, installation, model calls, real library, egress, deletion, push, storage exceptions or Green changes. No CI, publication or sign-off.",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#tide-local-1221",
+      "whole_scope": "PARTIAL",
+      "monitor": "PAUSED_UNCHANGED",
+      "automatic_continuation": false
+    },
+    "owner_ui_authority_20261221": {
+      "decision_id": "OWNER-UI-AUTHORITY-20261221",
+      "date": "2026-12-21",
+      "supersession": "SUP-042",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-authority-20261221",
+      "design": "docs/current/AAOS-UI-AUTHORITY.json",
+      "continues": "#/execution_control/owner_pause_learning_20261220",
+      "state": "PAUSED_BY_OWNER",
+      "scope": "UI design selection, local migration, reference repair and reversible archive only. Earlier production work remains paused.",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#ui-authority-1221",
+      "handoff_ref": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md#ui-authority-1221",
+      "automatic_continuation": false,
+      "limits": "No runtime replacement, packaging, external calls, data changes, release, upload or restoration of prior permissions."
+    },
     "owner_pause_learning_20261220": {
       "decision_id": "OWNER-L6-CLOSE-20261220",
       "date": "2026-12-20",
@@ -179,7 +234,6 @@
         "main_window_followup": {
           "instruction": "窄窗口先冻结，先把主要窗口尺寸跑明白了再说。只追加这一次 32 MiB，完成两个主尺寸验收",
           "review_targets": ["default non-maximized client (1280x800 logical on the measured primary display)", "1920x1080 full viewport"],
-          "narrow_window": "FROZEN_BY_OWNER. Preserve the existing evidence. No new narrow-window work or runs.",
           "one_time_additional_bytes": 33554432,
           "combined_max_additional_bytes_from_original_pre_measurement": 301989888,
           "interim_measurement": ".project-local/runs/be268a2d33/r2-resume/artifacts/space-learning-desk-v4.json",
@@ -1342,7 +1396,7 @@
       "receipt": ".project-local/task-runtime/aaos01-light/50685e064dcc4c298fd8483d1c441c0f/receipt.json",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
     },
-    "state": "PAUSED_BY_OWNER",
+    "state": "RUNNING_BY_OWNER",
     "previous_pause_reason": "2026-11-01 official usage readback reached the Owner's remaining <=10 percent allowance threshold; Owner then explicitly requested continuation after seeing the reading",
     "owner_resume_after_threshold_20261101": {
       "owner_instruction": "继续",
@@ -2404,7 +2458,8 @@
       "owner_authorization": "RETAINED; not an Owner pause",
       "monitor": "PAUSED_UNCHANGED"
     },
-    "instruction": "Product work is paused by the Owner. Keep the handoff and evidence intact. Resume only on a new Owner instruction. Resolve current scope before any action.",
+    "instruction": "Resume local source integration and isolated synthetic verification under owner_resume_tide_20261221. Preserve all previous evidence and separate authorizations.",
+    "instruction_before_resume_20261221": "Product work is paused by the Owner. Keep the handoff and evidence intact. Resume only on a new Owner instruction. Resolve current scope before any action.",
     "instruction_before_pause_20261220": "Resolve the current Owner execution state and interface from owner_scope_current. Continue local V3 closure with the backend-first ordering selected on 2026-11-21 and the formal fused workbench selected on 2026-11-28. Follow native_window_policy.first_release_scope_ref for the window acceptance scope. Reuse applicable evidence, verify concrete gaps, and record results only in active_progress. Apply resource, authority and delivery checks to the operations they govern.",
     "historical_instruction_20261030": "Owner 2026-10-30 prioritizes project-local report/audit archival, reviewed storage cleanup, directory normalization and continued growth governance before existing finite backend qualification. Read owner_priority_20261030 and the sole progress record. UI implementation remains paused while Owner refines frontend layouts in cloud GPT; no agent upload or monitor operation. Preserve the <=10 percent allowance guard, local-only handoff, original evidence, frozen scope and distinct acceptance layers.",
     "whole_scope": "PARTIAL",
@@ -2776,7 +2831,8 @@
     "receipt": "docs/history/repository-consolidation-20261019/current/receipts/AAOS-REMAINING-EXECUTION-20261013.json",
     "handoff_summary": "workspace/intake/ui-handoff-20261013/SUMMARY.md",
     "state": "RUNNING_BY_OWNER / PARTIAL",
-    "owner_direction": "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json",
+    "owner_direction": "docs/current/AAOS-UI-AUTHORITY.json",
+    "historical_direction": "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json",
     "delegated_tasks": {
       "FE18": "OWNER_SUPERSEDED_20261018: direct Xiaoqi/ASTRYN integration in AAOS; workspace/intake/20261018-xiaoqi-in-project.md"
     },
@@ -3149,7 +3205,7 @@
     ],
     "role": "Dated 2026-10-21 execution order and acceptance slices; original task IDs retained",
     "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
-    "boundary": "All existing business pages and shared UI follow received Stitch design and connect real consumers in parallel. Preserve Rust sole SQLite/CAS writer, existing renderers, ordinary-save policy, five themes and valid preferences, LM Studio route, freeze/data/paid-call/release boundaries. Historical frontend-only and backend-first orders are superseded; no completion claim.",
+    "boundary": "Historical Stitch stage only, replaced for UI design by SUP-042. At that time all existing business pages and shared UI follow received Stitch design and connect real consumers in parallel. Preserve Rust sole SQLite/CAS writer, existing renderers, ordinary-save policy, five themes and valid preferences, LM Studio route, freeze/data/paid-call/release boundaries. Historical frontend-only and backend-first orders are superseded; no completion claim.",
     "design_ref": "docs/current/AAOS-STITCH-UI-INTEGRATION-20261021.md",
     "scope_control": {
       "subsequent_decision_ref": "#/usable_release_and_launcher_decision",
@@ -3350,15 +3406,16 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
-    "latest_execution_overlay": "execution_control.owner_pause_learning_20261220",
-    "execution_state_ref": "#/execution_control/owner_pause_learning_20261220",
+    "window_acceptance_ref": "#/native_window_policy",
+    "latest_execution_overlay": "execution_control.owner_resume_tide_20261221",
+    "execution_state_ref": "#/execution_control/owner_resume_tide_20261221",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [
       "人类侧不冻结，还是按照闭环执行",
       "最新讨论的都是人类侧 闭环应该还要包括AI侧啊"
     ],
-    "state": "PAUSED_BY_OWNER",
+    "state": "RUNNING_BY_OWNER",
     "historical_state_20261023": "PAUSED_BY_OWNER",
     "overall": "PARTIAL",
     "human_learning": "CONTINUE_EXISTING_CLOSED_LOOP",

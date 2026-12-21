@@ -1,15 +1,10 @@
-"""The window's declared minimum and the gate's narrowest viewport must not drift apart.
-
-The formal Tauri host declared no `min_inner_size` while the recovery entry did, so the
-product window could be dragged under the layout floor - at 520px the shell measures a
-640px scrollWidth and 120px of the reading column sits outside the window. Pinning the
-declaration here means dropping it, or widening the gap between what the app promises and
-what the browser gate actually exercises, fails a test instead of being noticed by hand.
-"""
+"""Native size limits and the Owner's two desktop review targets are separate contracts."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
+import runpy
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -37,14 +32,7 @@ def load_gate():
         "a0_for_minimum", ROOT / "scripts" / "a0_browser_smoke.py")
     assert spec and spec.loader
     gate = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = gate
-    # Match direct script imports without depending on another test's module cache.
-    script_root = str(ROOT / "scripts")
-    sys.path.insert(0, script_root)
-    try:
-        spec.loader.exec_module(gate)
-    finally:
-        sys.path.remove(script_root)
+    spec.loader.exec_module(gate)
     return gate
 
 
@@ -56,17 +44,45 @@ def test_both_window_builders_declare_a_minimum_size() -> None:
         assert 240 <= height <= 1200, f"{label} declares an implausible minimum height {height}"
 
 
-def test_the_formal_host_floor_matches_the_gate_narrowest_viewport() -> None:
-    """The gate must exercise exactly the floor the window enforces: testing only wider
-    sizes would leave the boundary unverified, and testing narrower ones measures a state
-    the product refuses to render, which reads as a pass about nothing."""
+def test_browser_matrix_follows_the_active_desktop_policy() -> None:
+    pointer = json.loads((ROOT / "docs/current/AAOS-ACTIVE-EXECUTION.json").read_text(encoding="utf-8"))
+    rows = pointer["native_window_policy"]["acceptance_viewports"]
+    assert pointer["native_window_policy"]["acceptance_decision"] == "SUP-043"
+    assert rows == [
+        {"mode": "default", "width": 1280, "height": 800},
+        {"mode": "fullscreen", "width": 1920, "height": 1080},
+    ]
     gate = load_gate()
-    width, _height = declared_minimum(BUILDERS["formal host"])
-    narrowest = min(entry[1] for entry in gate.DESKTOP_MATRIX)
-    assert narrowest == width, (
-        f"the window floor is {width}px but the browser gate's narrowest viewport is "
-        f"{narrowest}px; one of them is wrong")
-    assert any(entry[1] == width for entry in gate.DESKTOP_MATRIX)
+    assert gate.DESKTOP_MATRIX == tuple(
+        (f"{row['width']}x{row['height']}@100", row["width"], row["height"], 1.0) for row in rows
+    )
+    assert gate.AAOS_THEME_IDS == ("black", "white")
+
+
+def test_screenshot_index_and_probes_share_the_active_sizes() -> None:
+    gate = load_gate()
+    screenshots = runpy.run_path(str(ROOT / "scripts/ui_baseline_screenshots.py"))
+    assert tuple(screenshots["review_baselines"](gate).values()) == gate.DESKTOP_MATRIX
+    policy = runpy.run_path(str(ROOT / "scripts/window_acceptance.py"))
+    for _, width, height, _ in gate.DESKTOP_MATRIX:
+        assert policy["require_viewport"](width, height) == (width, height)
+    with pytest.raises(ValueError, match="SUP-043"):
+        policy["require_viewport"](1920, 800)
+
+
+@pytest.mark.parametrize(("probe", "args"), [
+    ("aaos_ui_coverage.py", ["--axe-source", "unused", "--sizes", "1920x800"]),
+    ("stitch_ui_browser.py", ["--groups", "narrow"]),
+])
+def test_retired_probe_options_are_rejected_at_argument_parsing(probe, args, monkeypatch, capsys):
+    # No browser, server, data or screenshot should be needed to reject these options.
+    monkeypatch.delenv("ARCHEAXIS_RUN_ROOT", raising=False)
+    path = ROOT / "scripts/probes" / probe
+    monkeypatch.setattr(sys, "argv", [str(path), *args])
+    with pytest.raises(SystemExit) as failure:
+        runpy.run_path(str(path))["main"]()
+    assert failure.value.code == 2
+    assert args[-1] in capsys.readouterr().err
 
 
 def test_the_gate_measures_painted_overlap_not_bounding_boxes() -> None:
@@ -101,22 +117,15 @@ def test_fusion_chrome_landmarks_are_explicit() -> None:
                                  "center": ".app-center", "dock": ".activity-dock"}
 
 
-def test_the_library_geometry_sweep_reaches_the_window_floor() -> None:
-    """Coverage of the host-only component has to extend to the same floor the window enforces,
-    or the boundary is verified only on the pages that have no wide rows."""
+def test_library_rejects_unregistered_viewport_before_creating_a_context() -> None:
     gate = load_gate()
-    floor = declared_minimum(BUILDERS["formal host"])
-    sizes = {entry[0]: (entry[1], entry[2]) for entry in gate.DESKTOP_MATRIX}
-    sweeped = {label: sizes[label] for label in gate.LIBRARY_GEOMETRY_VIEWPORTS}
-    assert sweeped, "the library geometry sweep covers no viewport in the matrix"
-    assert (floor[0], floor[1]) in sweeped.values(), (
-        f"the library surface is never measured at the window floor {floor}; "
-        f"sweep covers {sorted(sweeped)}")
-    assert all(label in sizes for label in gate.LIBRARY_GEOMETRY_VIEWPORTS), (
-        f"a declared library viewport is not in DESKTOP_MATRIX: {gate.LIBRARY_GEOMETRY_VIEWPORTS}")
+    browser = SimpleNamespace(new_context=lambda **_: pytest.fail("unexpected browser context"))
+    label, width, height, scale = gate.DESKTOP_MATRIX[0]
+    with pytest.raises(ValueError, match="Unregistered acceptance viewport"):
+        gate.open_library_page(browser, [], stub="", viewport=(label, height, width, scale))
 
 
-def test_navigation_trigger_is_required_at_every_width() -> None:
+def test_navigation_trigger_is_required_at_both_review_sizes() -> None:
     gate = load_gate()
     page = SimpleNamespace(get_by_role=lambda *_args, **_kwargs: SimpleNamespace(is_visible=lambda: True))
     assert gate.chrome_bands(page) == gate.CHROME_BANDS

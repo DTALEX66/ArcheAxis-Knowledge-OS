@@ -9,6 +9,7 @@ import { AaosIcon } from "./AaosIcon";
 import { AaosDialog } from "../design-system/AaosPrimitives";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { localDateTime } from "../presentation/display";
+import { diagnosticDisplayText } from "../presentation/diagnosticDetails";
 import type {FailureLogSnapshot} from "../api/generated/core-contract";
 import { useDiagnosticState, clearDiagnostics, publishDiagnostic, diagnosticCategories, openDiagnostics, closeDiagnostics, restoreDiagnosticFocus, resetDiagnostics, suspendDiagnostics, resumeDiagnostics, connectDiagnosticPersistence, reloadDiagnosticPersistence, setDiagnosticFilter, type DiagnosticCategory, type DiagnosticEntry } from "../presentation/diagnostics";
 
@@ -19,10 +20,11 @@ function connectLog(workspace_id:string,restore_epoch:string) {
 /** Resolve a failure by identity or open a redacted receipt in the same center. */
 export function RawReceiptButton({ label, payload, failure, visibleLabel, iconOnly = false, category = "operation" }: { label: string; payload: unknown; failure?:unknown; visibleLabel?: string; iconOnly?: boolean; category?: DiagnosticCategory }) {
   const {suspended}=useDiagnosticState();
-  const text = suspended ? "请先核对工作状态" : visibleLabel ?? "查看诊断";
+  const displayLabel = diagnosticDisplayText(label);
+  const text = suspended ? "请先核对工作状态" : diagnosticDisplayText(visibleLabel ?? "查看诊断");
   const compact = iconOnly && !suspended && !visibleLabel;
   return (
-    <button type="button" className="raw-receipt" data-icon-only={compact || undefined} data-diagnostic-label={label} aria-label={`${text}：${label}`} disabled={suspended} title={suspended?"正在恢复或工作状态尚未确认，请先核对工作状态。":`${text}：${label}`} onClick={event => publishDiagnostic(label, payload, category, event.currentTarget, failure)}>
+    <button type="button" className="raw-receipt" data-icon-only={compact || undefined} data-diagnostic-label={displayLabel} aria-label={`${text}：${displayLabel}`} disabled={suspended} title={suspended?"正在恢复或工作状态尚未确认，请先核对工作状态。":`${text}：${displayLabel}`} onClick={event => publishDiagnostic(label, payload, category, event.currentTarget, failure)}>
         {compact ? <AaosIcon name="Info" size={16}/> : text}
     </button>
   );
@@ -52,12 +54,13 @@ function HostBuildIdentity() {
 function DiagnosticRow({entry, selected}: {entry: DiagnosticEntry; selected:boolean}) {
   const [expanded, setExpanded] = useState(selected);
   const {context} = useDiagnosticState();
+  const label = diagnosticDisplayText(entry.label);
   const payload = selected && context && entry.automatic
     ? {...entry.payload as object, details:context} : entry.payload;
   return <li data-diagnostic-selected={selected || undefined}>
-    {entry.summary && <p>{entry.label}：{entry.summary}{entry.occurrences && entry.occurrences > 1 ? `（共发生${entry.occurrences}次）` : ""}</p>}
+    {entry.summary && <p>{label}：{diagnosticDisplayText(entry.summary)}{entry.occurrences && entry.occurrences > 1 ? `（共发生${entry.occurrences}次）` : ""}</p>}
     <details open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
-      <summary>{entry.automatic ? "查看技术信息" : entry.label} · {diagnosticCategories[entry.category]} · {localDateTime(entry.at)}{entry.historical?" · 恢复前记录":""}{entry.persisted?" · 已保存":entry.automatic?" · 本次会话（未确认保存）":""}</summary>
+      <summary>{entry.automatic ? "查看技术信息" : label} · {diagnosticCategories[entry.category]} · {localDateTime(entry.at)}{entry.historical?" · 恢复前记录":""}{entry.persisted?" · 已保存":entry.automatic?" · 本次会话（未确认保存）":""}</summary>
       <DiagnosticDetails key={`${entry.at}:${entry.occurrences}`} payload={payload} />
     </details>
   </li>;

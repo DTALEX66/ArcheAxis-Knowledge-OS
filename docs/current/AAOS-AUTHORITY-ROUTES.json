@@ -19,6 +19,10 @@
   ],
   "entries": [
     {
+      "path": "docs/current/AAOS-UI-AUTHORITY.json",
+      "role": "ACTIVE_ROUTER"
+    },
+    {
       "path": "docs/history/2026-11-01-preoct-archive-batch3/MANIFEST.json",
       "role": "HISTORICAL_SOURCE_OR_RECEIPT"
     },

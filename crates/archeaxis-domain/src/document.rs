@@ -541,9 +541,19 @@ fn source_markdown(conn: &Connection, source_id: Option<&str>) -> Result<bool, E
     }))
 }
 
-fn summary_metadata(conn: &Connection, summary: &mut Value, editor: &str) -> Result<(), Error> {
+fn summary_metadata(
+    conn: &Connection,
+    summary: &mut Value,
+    editor: &str,
+    include_research: bool,
+) -> Result<(), Error> {
     let parsed: Value = serde_json::from_str(editor)
         .map_err(|_| Error::Invalid("stored editor JSON is invalid"))?;
+    if include_research {
+        if let Some(research) = crate::research::summary(&parsed) {
+            summary["research_summary"] = research;
+        }
+    }
     let metadata = crate::document_tags::project(
         &parsed,
         source_markdown(conn, summary["source_id"].as_str())?,
@@ -580,7 +590,7 @@ pub fn list(conn: &Connection) -> Result<Vec<Value>, Error> {
     summaries
         .into_iter()
         .map(|(mut summary, editor)| {
-            summary_metadata(conn, &mut summary, &editor)?;
+            summary_metadata(conn, &mut summary, &editor, false)?;
             Ok(summary)
         })
         .collect()
@@ -600,6 +610,15 @@ pub struct ListCursor {
 pub fn list_page(
     conn: &mut Connection,
     cursor: Option<ListCursor>,
+) -> Result<(Vec<Value>, Option<ListCursor>, i64), Error> {
+    list_page_with_research(conn, cursor, false)
+}
+
+/// Preserve ordinary document list responses unless research discovery is requested.
+pub fn list_page_with_research(
+    conn: &mut Connection,
+    cursor: Option<ListCursor>,
+    include_research: bool,
 ) -> Result<(Vec<Value>, Option<ListCursor>, i64), Error> {
     let tx = conn.transaction()?;
     let mut boundary = match cursor {
@@ -643,7 +662,7 @@ pub fn list_page(
     let summaries = rows
         .into_iter()
         .map(|(mut summary, _, editor)| {
-            summary_metadata(&tx, &mut summary, &editor)?;
+            summary_metadata(&tx, &mut summary, &editor, include_research)?;
             Ok(summary)
         })
         .collect::<Result<Vec<_>, Error>>()?;

@@ -1,7 +1,7 @@
 import {useDiagnostics, resetDiagnostics} from "../presentation/diagnostics";
 import {renderHook} from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createHash, webcrypto } from "node:crypto";
@@ -86,12 +86,31 @@ describe("canonical content sample", () => {
     expect(screen.getByLabelText("并排原件正文").textContent).toBe(bytes.toString("utf8"));
     const link = screen.getByRole("button", {name: "字幕 2 · 00:00:02.500 – 00:00:04.500"});
     expect(bridge.call.mock.calls.some(([op]) => op === "job_output")).toBe(false);
+    // jsdom has no layout or hit testing. Supply each independently so a
+    // verified current anchor alone cannot produce a visual success notice.
+    const rects = Object.getOwnPropertyDescriptor(Range.prototype, "getClientRects");
+    const hit = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+    onTestFinished(() => {
+      if (rects) Object.defineProperty(Range.prototype, "getClientRects", rects);
+      else Reflect.deleteProperty(Range.prototype, "getClientRects");
+      if (hit) Object.defineProperty(document, "elementFromPoint", hit);
+      else Reflect.deleteProperty(document, "elementFromPoint");
+    });
+    Object.defineProperty(Range.prototype, "getClientRects", {configurable:true, value:()=>[new DOMRect(25,30,80,18)]});
+    Object.defineProperty(document, "elementFromPoint", {configurable:true, value:()=>document.querySelector('[aria-label="已定位字幕段"] mark')});
     fireEvent.click(link);
     const excerpt = await screen.findByRole("region", {name: "已定位字幕段"});
     expect(excerpt).toHaveFocus();
     expect(excerpt.querySelector("mark")).toHaveTextContent(quote);
     expect(excerpt).toHaveTextContent("字幕 2 · 00:00:02.500 – 00:00:04.500");
+    expect(await screen.findByText(/已定位到原字幕/)).toBeVisible();
     if (offline) {
+      Object.defineProperty(document, "elementFromPoint", {configurable:true, value:()=>document.body});
+      link.focus();
+      fireEvent.click(link);
+      expect(await screen.findByText(/尚未确认高亮可见/)).toBeVisible();
+      expect(screen.queryByText(/已定位到原字幕/)).toBeNull();
+      expect(link).toHaveFocus();
       damaged = true;
       fireEvent.click(link);
       await screen.findByText(/字幕时间段未通过核验/);

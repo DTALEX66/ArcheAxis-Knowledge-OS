@@ -22,7 +22,14 @@ function apply(body:CharacterMemoryWrite){
  stored.revision++;
  return {schema:"archeaxis.memory-write/v1",profile:structuredClone(stored),live_store_deleted:forgotten.length>0,forgotten_ids:forgotten,historical_chat_modified:false,backups_modified:false,secure_erasure:false};
 }
+function context(){
+ return {schema:"archeaxis.character-context/v1",workspace_id:stored.workspace_id,restore_epoch:stored.restore_epoch,
+   revision:stored.revision,enabled:stored.enabled,preferences:stored.enabled?stored.preferences:"",
+   learning_goals:stored.enabled?stored.learning_goals:"",approved_memories:stored.enabled?structuredClone(stored.memories):[],
+   authority:"human_preferences_only",grants:[],knowledge_admitted:false};
+}
 async function normal(op:string,p:Record<string,unknown>={}){
+ if(op==="character_memory_context")return context();
  if(op==="character_memory_get")return structuredClone(stored);
  if(op==="character_memory_apply")return apply(p.body as CharacterMemoryWrite);
  if(op==="character_memory_export")return {schema:"archeaxis.memory-export/v1",profile:structuredClone(stored),contains_personal_memory:true,network_performed:false};
@@ -30,6 +37,72 @@ async function normal(op:string,p:Record<string,unknown>={}){
 }
 beforeEach(()=>{stored=initial();bridge.call.mockReset();bridge.call.mockImplementation(normal);});
 async function ready(){await screen.findByText(/当前存储 v0/);}
+const previewName={name:"小栖可用记忆"};
+const previewButton={name:"预览小栖可用记忆"};
+it("only previews the verified saved snapshot on request and clears it on disable",async()=>{
+ stored.enabled=true;stored.preferences="已保存";stored.learning_goals="读表";
+ stored.memories=[{id:"approved_one",text:"核对第三列",provenance:"本人确认"}];
+ render(<CharacterMemoryPanel/>);await ready();
+ fireEvent.change(screen.getByLabelText("角色偏好"),{target:{value:"草稿"}});
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole("button",previewButton));
+ const preview=within(screen.getByRole("region",previewName));
+ await preview.findByText("偏好：已保存");expect(preview.getByText("学习目标：读表")).toBeVisible();
+ expect(preview.getByText("核对第三列")).toBeVisible();expect(preview.getByText("来源：本人确认")).toBeVisible();
+ expect(preview.queryByText(/草稿/)).toBeNull();
+ expect(bridge.call.mock.calls.map(c=>c[0])).toEqual(["character_memory_get","character_memory_context","character_memory_get"]);
+ fireEvent.click(screen.getByRole("button",{name:"停用陪伴记忆"}));
+ expect(screen.queryByRole("region",previewName)).toBeNull();
+ fireEvent.click(await screen.findByRole("button",previewButton));
+ await screen.findByText(/新对话不会带入/);
+ expect(screen.getByRole("region",previewName)).not.toHaveTextContent(/已保存|核对第三列|读表/);
+ expect(screen.getByLabelText("角色偏好")).toHaveValue("草稿");
+ expect(stored.memories).toHaveLength(1);
+});
+it.each([{enabled:true},{revision:4},{restore_epoch:"other"},{workspace_id:"e".repeat(32)},
+ {preferences:"不应显示"},{approved_memories:[{id:"injected",text:"不应显示",provenance:"不明"}]},
+ {grants:["execute"]},{knowledge_admitted:true}])("rejects stale or excessive memory snapshot %o",async change=>{
+ bridge.call.mockImplementation((op,p)=>op==="character_memory_context"?{...context(),...change}:normal(op,p));
+ render(<CharacterMemoryPanel/>);await ready();
+ fireEvent.click(screen.getByRole("button",previewButton));
+ await screen.findByText(/无法核对可用记忆/);
+ expect(screen.getByRole("region",previewName)).not.toHaveTextContent(/不应显示|execute/);
+ expect(bridge.call.mock.calls.every(c=>c[0]!=="character_memory_apply")).toBe(true);
+});
+it("refuses a concurrent change during preview and refreshes only clean fields",async()=>{
+ stored.preferences="原偏好";stored.learning_goals="原目标";
+ bridge.call.mockImplementation((op,p)=>{
+   if(op!=="character_memory_context")return normal(op,p);
+   const old=context();stored.revision++;stored.preferences="新偏好";stored.learning_goals="新目标";return old;
+ });
+ render(<CharacterMemoryPanel/>);await ready();
+ fireEvent.change(screen.getByLabelText("角色偏好"),{target:{value:"草稿"}});
+ fireEvent.click(screen.getByRole("button",previewButton));
+ await screen.findByText(/无法核对可用记忆/);
+ fireEvent.click(screen.getByRole("button",{name:"读取当前档案与记忆"}));
+ await screen.findByText(/当前存储 v1/);
+ expect(screen.getByLabelText("角色偏好")).toHaveValue("草稿");
+ expect(screen.getByLabelText("学习目标")).toHaveValue("新目标");
+ expect(screen.queryByRole("region",previewName)).toBeNull();
+});
+it("discards late reads on a retained route and closes a sibling preview on writes",async()=>{
+ let finish!:(v:unknown)=>void;
+ stored.enabled=true;stored.preferences="已保存";
+ bridge.call.mockImplementation((op,p)=>op==="character_memory_context"?new Promise(r=>{finish=r;}):normal(op,p));
+ render(<><div data-testid="route"><CharacterMemoryPanel/></div><CharacterMemoryPanel/></>);
+ await screen.findAllByText(/当前存储 v0/);
+ const pane=screen.getByTestId("route");
+ fireEvent.click(within(pane).getByRole("button",previewButton));
+ await act(async()=>{pane.hidden=true;});
+ await act(async()=>{pane.hidden=false;finish(context());});
+ expect(screen.queryByRole("region",previewName)).toBeNull();
+ bridge.call.mockImplementation(normal);
+ fireEvent.click(within(pane).getByRole("button",previewButton));
+ await screen.findByText(/对话可用的已保存内容/);
+ fireEvent.click(screen.getAllByRole("button",{name:"停用陪伴记忆"})[1]);
+ await screen.findByText(/当前存储 v1/);
+ expect(screen.queryByRole("region",previewName)).toBeNull();
+});
 async function remember(user:ReturnType<typeof userEvent.setup>,text="明确认可的偏好",source="人工确认来源"){
  await user.type(screen.getByRole("textbox",{name:"记忆内容"}),text);await user.type(screen.getByRole("textbox",{name:"记忆来源"}),source);await user.click(screen.getByRole("button",{name:"保存并核对这条记忆"}));await screen.findByText(/已保存并核对更改/);
 }

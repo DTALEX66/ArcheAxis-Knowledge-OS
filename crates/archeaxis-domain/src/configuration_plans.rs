@@ -48,6 +48,11 @@ pub fn catalog(configuration: Configuration, modules: Vec<Module>) -> rusqlite::
     let digest = format!("{:x}", Sha256::digest(&raw));
     let mut plans = Vec::new();
     for (profile_id, profile) in &configuration.profiles {
+        // Keep the full saved configuration in the fingerprint. Only validated
+        // loopback profiles have service or download rows in this catalog.
+        if !matches!(profile.protocol.as_str(), "openai" | "ollama") {
+            continue;
+        }
         for mode in ["existing_service", "local_download"] {
             let id = format!(
                 "{:x}",

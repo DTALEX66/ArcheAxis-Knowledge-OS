@@ -33,6 +33,8 @@ def main():
     parser.add_argument("--runtime-receipt", type=Path, required=True)
     parser.add_argument("--material-model-receipt", type=Path)
     args = parser.parse_args()
+    windows = load("research_windows", ROOT / "scripts/window_acceptance.py")
+    default, fullscreen = ({"width": w, "height": h} for w, h in windows.VIEWPORTS)
     dev = load("research_browser_dev", ROOT / "scripts/runtime/dev.py")
     run = dev.safe_path(Path(os.environ["ARCHEAXIS_RUN_ROOT"]))
     run.relative_to(ROOT / ".project-local/runs")
@@ -106,6 +108,7 @@ def main():
     out.mkdir(exist_ok=False)
     receipt = {
         "schema": "archeaxis.research-learning-real-browser/v1",
+        "viewport_targets": {"default": default, "fullscreen": fullscreen},
         "status": "RUNNING",
         "evidence_level": "INTEGRATED_REAL_CORE_WITH_SIMULATED_HOST_TRANSPORT",
         "native_host": "NOT_EXECUTED",
@@ -269,7 +272,7 @@ def main():
                 str(run / "tmp/real-embed-profile"),
                 executable_path=chromium,
                 headless=True,
-                viewport={"width": 1440, "height": 1000},
+                viewport=default,
                 reduced_motion="reduce",
                 service_workers="block",
                 accept_downloads=False,
@@ -390,12 +393,12 @@ def main():
                         page.get_by_role("button", name="收起小栖窗口").click()
                     page.get_by_role("button", name="打开文档 " + model_document_before["title"], exact=True).click()
                     material_panel = recover_material(keyboard=True)
-                    page.set_viewport_size({"width": 640, "height": 480})
+                    page.set_viewport_size(fullscreen)
                     material_panel.get_by_text(material_model["model_calls"][1]["result"]["answer"]["answer"], exact=True).scroll_into_view_if_needed()
                     receipt["material_panel_geometry"] = material_panel.evaluate("n=>({width:n.clientWidth,scroll_width:n.scrollWidth})")
                     assert receipt["material_panel_geometry"]["scroll_width"] <= receipt["material_panel_geometry"]["width"] + 1
-                    page.screenshot(path=str(out / "actual-material-final-answer-narrow.png"))
-                    page.set_viewport_size({"width": 1440, "height": 1000})
+                    page.screenshot(path=str(out / "actual-material-final-answer-fullscreen.png"))
+                    page.set_viewport_size(default)
                     receipt["material_answer_recovered_without_inference"] = True
                     receipt["material_answer_version_binding"] = 2
                     receipt["material_recovery_keyboard"] = "Enter activates the same read-only recovery button after reload"
@@ -488,19 +491,21 @@ def main():
                     "SYNTHETIC browser draft; not a human learning outcome."
                 )
                 page.get_by_role("button", name="查看答案与核对内容", exact=True).click()
-                radio_geometry = page.locator(
-                    '.ui-learning-review input[type="radio"]'
-                ).evaluate_all(
-                    "nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),l=n.closest('label').getBoundingClientRect();return {width:r.width,height:r.height,label_height:l.height,left_delta:r.left-l.left}})"
-                )
-                receipt["radio_geometry"] = radio_geometry
-                assert len(radio_geometry) == 2 and all(
-                    r["width"] <= 24
-                    and r["height"] <= 24
-                    and r["label_height"] <= 48
-                    and r["left_delta"] <= 16
-                    for r in radio_geometry
-                ), radio_geometry
+
+                def check_radio_geometry():
+                    geometry = page.locator('.ui-learning-review input[type="radio"]').evaluate_all(
+                        "nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),l=n.closest('label').getBoundingClientRect();return {width:r.width,height:r.height,label_height:l.height,left_delta:r.left-l.left}})"
+                    )
+                    assert len(geometry) == 2 and all(
+                        r["width"] <= 24
+                        and r["height"] <= 24
+                        and r["label_height"] <= 48
+                        and r["left_delta"] <= 16
+                        for r in geometry
+                    ), geometry
+                    return geometry
+
+                receipt["radio_geometry"] = check_radio_geometry()
                 page.get_by_label("回答正确", exact=True).check()
                 assert page.get_by_label("回答正确", exact=True).is_checked()
                 page.get_by_label("回答正确", exact=True).focus()
@@ -510,20 +515,11 @@ def main():
                     "textbox", name="本次答案", exact=True
                 ).scroll_into_view_if_needed()
                 page.screenshot(path=str(out / "actual-learning.png"))
-                page.set_viewport_size({"width": 640, "height": 480})
+                page.set_viewport_size(fullscreen)
                 page.get_by_label("回答不正确", exact=True).scroll_into_view_if_needed()
-                narrow = page.locator('.ui-learning-review input[type="radio"]').evaluate_all(
-                    "nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),l=n.closest('label').getBoundingClientRect();return {width:r.width,height:r.height,label_height:l.height,left_delta:r.left-l.left}})"
-                )
-                assert all(
-                    r["width"] <= 24
-                    and r["height"] <= 24
-                    and 44 <= r["label_height"] <= 48
-                    and r["left_delta"] <= 16
-                    for r in narrow
-                ), narrow
-                receipt["narrow_radio_geometry"] = narrow
-                page.screenshot(path=str(out / "actual-learning-narrow.png"))
+                assert page.get_by_label("回答不正确", exact=True).is_checked()
+                receipt["fullscreen_radio_geometry"] = check_radio_geometry()
+                page.screenshot(path=str(out / "actual-learning-fullscreen.png"))
                 receipt["simulated_operations"] = page.evaluate("window.__embedShimCalls")
                 assert any(
                     c["op"] == "learning_state"

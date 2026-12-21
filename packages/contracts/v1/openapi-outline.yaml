@@ -512,8 +512,26 @@ paths:
   /api/v1/documents:
     get:
       operationId: listCanonicalDocuments
-      description: "Metadata summaries only; read one document for full editor JSON."
+      description: >-
+        Returns up to 500 document summaries per page. The first request fixes membership
+        and snapshot_count for all documents. Each row identifies the saved version and
+        content_sha256 current when that page was read. Fetch that version for full editor JSON.
       x-contract-status: implemented-source-slice-not-owner-acceptance
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Omit on the first request. Pass the previous next_cursor unchanged until it is null.
+          schema: {type: string, minLength: 1, maxLength: 1024, pattern: '^[A-Za-z0-9_-]+$'}
+        - name: include_research
+          in: query
+          required: false
+          description: >-
+            Set true on each requested page to include research_summary for supported
+            archeaxis.research/v1 records. The optional summary contains only the schema
+            and a question_preview of at most 120 Unicode code points. The default omits
+            this summary. This flag does not filter documents or change snapshot_count.
+          schema: {type: boolean, default: false}
       responses:
         "200":
           description: Canonical response
@@ -521,6 +539,7 @@ paths:
             application/json:
               schema:
                 $ref: "core-document.schema.json#/$defs/DocumentsListDto"
+        "400": {description: Invalid query, invalid cursor or changed document membership}
     post:
       operationId: createCanonicalDocument
       description: "Human only; body title, editor_json and optional source_id/source_revision pair. Original notes need no external source; supplied pair must reference an existing source revision."

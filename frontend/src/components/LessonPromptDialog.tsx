@@ -1,3 +1,4 @@
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useRef, useState } from "react";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { AaosIcon } from "./AaosIcon";
@@ -82,7 +83,7 @@ export function LessonPromptDialog({ original, initial, mode, material, onApply,
     contentClassName="lesson-prompt-dialog" onOpenChange={next => { if (!next && !locked.current) onClose(); }}>
     <div className="lesson-prompt-pin" aria-label="提示词资料">
       {pin && material ? <>
-        <strong>{material.title} · v{pin.version}</strong>
+        <strong>{documentDisplayTitle(material.title)} · v{pin.version}</strong>
         <span>{material.source_id && material.source_revision != null ? "已关联原件" : "出处待确认"}</span>
         <details><summary>固定版本详情<AaosIcon name="Expand" size={14} /></summary>
           <p>资料 ID <code>{pin.document_id}</code></p>

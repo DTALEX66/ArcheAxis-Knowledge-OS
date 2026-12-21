@@ -65,6 +65,27 @@ describe("container member chain", () => {
     expect(await screen.findByText(/已登记候选（待复核）· 引用位置已记录 · 状态 候选 · 需真人复核 是/)).toBeInTheDocument();
   });
 
+  it("restores Windows newlines in both the member quote and its original offsets", async () => {
+    bridge.call.mockImplementation(async (op: string) => {
+      if (op === "source_members") return members;
+      if (op === "source_job_transform") return { ...reading, content:"甲\r\n乙\r\n😀丙" };
+      return { status:"candidate", requires_human_review:true, anchor_id:"anc_1", knowledge_id:"k_1" };
+    });
+    render(<ContainerMemberChain sourceId="src-outer" />);
+    await userEvent.click(screen.getByRole("button", { name:"读取成员清单" }));
+    await userEvent.click(screen.getByRole("button", { name:"index.md" }));
+    const area = await screen.findByRole("textbox", { name:/识别结果/ }) as HTMLTextAreaElement;
+    area.setSelectionRange(2,6);
+    fireEvent.select(area);
+    expect(await screen.findByText(/选中 5 个 UTF-16 代码单位，偏移 3–8/)).toBeInTheDocument();
+    expect([area.selectionStart,area.selectionEnd]).toEqual([2,6]);
+    await userEvent.type(screen.getByRole("textbox",{ name:/陈述/ }),"保留两行");
+    await userEvent.click(screen.getByRole("button", { name:"把选中原文升为知识候选" }));
+    expect(bridge.call).toHaveBeenCalledWith("knowledge_from_transform", {
+      body:expect.objectContaining({selection_start_utf16:3,selection_end_utf16:8,quote:"乙\r\n😀"}),
+    });
+  });
+
   it("refuses to present a receipt that is not a human-review candidate as promoted", async () => {
     bridge.call.mockImplementation(async (operation: string) => {
       if (operation === "source_members") return members;

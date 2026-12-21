@@ -192,6 +192,62 @@ async fn collection_presence_is_derived_from_the_current_saved_version_without_b
     assert_eq!(after, original_counts);
 }
 
+fn research_editor(question: &str) -> Value {
+    json!({"type":"doc","attrs":{"archeaxis_research":{
+        "schema":"archeaxis.research/v1", "question":question, "materials":[],
+        "hypotheses":[{"id":"h1","text":"private hypothesis","references":[]}],
+        "methods":[], "experiments":[], "counterevidence":[], "conclusions":[], "unresolved":[]
+    }},"content":[]})
+}
+
+#[tokio::test]
+async fn research_preview_is_opt_in_and_bound_to_current_version() {
+    use archeaxis_domain::document;
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("workspace.sqlite");
+    let mut conn = archeaxis_store_sqlite::init_workspace(database.to_str().unwrap()).unwrap();
+    let original = document::create_optional(
+        &mut conn, None, None, "Topic", research_editor("older question"),
+    ).unwrap();
+    let id = original["document_id"].as_str().unwrap();
+    let question = format!("新\n题{}末尾", "🌊".repeat(125));
+    let current = document::save(&mut conn, id, 1, research_editor(&question)).unwrap();
+    let blank = document::create_optional(
+        &mut conn, None, None, "Blank", research_editor(""),
+    ).unwrap();
+    let ordinary = json!({"type":"doc","attrs":{"foreign":research_editor("nested")},"content":[]});
+    document::create_optional(&mut conn, None, None, "Plain", ordinary).unwrap();
+    assert!(document::list(&conn).unwrap().iter().all(|s| s.get("research_summary").is_none()));
+    drop(conn);
+    let app = archeaxis_api::app(database.to_str().unwrap()).unwrap();
+    for path in ["/api/v1/documents", "/api/v1/documents?include_research=false"] {
+        let (status, page) = get(&app, path).await;
+        assert_eq!(status, 200);
+        assert!(!page.to_string().contains("research_summary"));
+    }
+    let (status, page) = get(&app, "/api/v1/documents?include_research=true").await;
+    assert_eq!(status, 200);
+    assert_eq!(page["snapshot_count"], 3);
+    for row in page["documents"].as_array().unwrap() {
+        assert!(row.get("editor_json").is_none() && row.get("text_projection").is_none());
+        let preview = if row["document_id"] == id {
+            assert_eq!(row["version"], 2);
+            assert_eq!(row["content_sha256"], current["content_sha256"]);
+            format!("新 题{}…", "🌊".repeat(116))
+        } else if row["document_id"] == blank["document_id"] {
+            String::new()
+        } else {
+            assert!(row.get("research_summary").is_none());
+            continue;
+        };
+        assert_eq!(row["research_summary"], json!({
+            "schema":"archeaxis.research/v1","question_preview":preview
+        }));
+    }
+    assert!(!page.to_string().contains("private hypothesis"));
+    assert_eq!(get(&app, "/api/v1/documents?include_research=invalid").await.0, 400);
+}
+
 #[tokio::test]
 async fn legacy_ids_at_page_boundary_and_invalid_cursors() {
     use base64::Engine;
@@ -204,7 +260,11 @@ async fn legacy_ids_at_page_boundary_and_invalid_cursors() {
             None,
             None,
             "legacy",
-            json!({"type":"doc","content":[]}),
+            if index == 500 {
+                research_editor("Later topic")
+            } else {
+                json!({"type":"doc","content":[]})
+            },
         )
         .unwrap();
         let tx = conn.transaction().unwrap();
@@ -230,6 +290,13 @@ async fn legacy_ids_at_page_boundary_and_invalid_cursors() {
     )
     .unwrap();
     assert_eq!(cursor["after_document_id"], "legacy_0499");
+    let (_, later) = get(
+        &router,
+        &format!("/api/v1/documents?cursor={encoded}&include_research=true"),
+    ).await;
+    assert_eq!(later["documents"][0]["research_summary"]["question_preview"], "Later topic");
+    assert_eq!(later["snapshot_count"], 501);
+    assert!(later["next_cursor"].is_null());
     assert_eq!(
         get(&router, &format!("/api/v1/documents?cursor={encoded}"))
             .await

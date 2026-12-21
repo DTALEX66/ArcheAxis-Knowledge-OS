@@ -212,6 +212,11 @@
     "v01": "PAUSED",
     "remoteOperationsAuthorizedByThisFile": false
   },
+  "uiDesignAuthority": {
+    "decision": "SUP-042",
+    "registry": "docs/current/AAOS-UI-AUTHORITY.json",
+    "appliesTo": "All frontend design and interface changes. visualProjection records existing desktop implementation only."
+  },
   "visualProjection": {
     "taskSource": "docs/taskpacks/aaos-ui-first-20261009",
     "pagePlanSource": "docs/taskpacks/aaos-ui-first-20261009/PAGE-PLAN.csv",

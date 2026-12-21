@@ -1,50 +1,88 @@
 import { useEffect, useRef, useState } from "react";
 import { readHostConfigurationPlans } from "../api/uiHost";
 import type { ConfigurationPlanCatalog } from "../api/generated/core-contract";
-import { capabilityOperationName } from "../presentation/capabilityCenter";
+import { capabilityDisplayId, capabilityOperationName } from "../presentation/capabilityCenter";
+import { localDirectoryBase } from "../runtime/lmStudioPreset";
+
+// Older hosts returned a pair of plans even for cloud profiles. A download
+// has no endpoint, so require a unique matching local service before showing it.
+function localPlans(plans: ConfigurationPlanCatalog["plans"]) {
+  const models = new Map<string, string | null>();
+  for (const plan of plans) {
+    if (plan.mode !== "existing_service") continue;
+    const local = !models.has(plan.profile_id) && !plan.source.endsWith("/") &&
+      localDirectoryBase(plan.source, "ollama") !== null;
+    models.set(plan.profile_id, local ? plan.model : null);
+  }
+  return plans.filter(plan => models.get(plan.profile_id) === plan.model);
+}
 
 export function ConfigurationPlanPanel() {
   const [catalog, setCatalog] = useState<ConfigurationPlanCatalog | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("尚未读取计划。");
-  const mounted = useRef(false);
-  const pending = useRef(false);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const pending = useRef<symbol | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  useEffect(() => {
+    function invalidate() {
+      pending.current = null;
+      setBusy(false);
+      setCatalog(null);
+      setMessage("配置或工作区已变化，请重新读取计划。");
+    }
+    const pause = () => { setRestoring(true); invalidate(); };
+    const resume = () => { setRestoring(false); };
+    window.addEventListener("archeaxis-model-configuration-saved", invalidate);
+    window.addEventListener("workspace-invalidated", invalidate);
+    window.addEventListener("workspace-restore-start", pause);
+    window.addEventListener("workspace-restore-finish", resume);
+    return () => {
+      pending.current = null;
+      window.removeEventListener("archeaxis-model-configuration-saved", invalidate);
+      window.removeEventListener("workspace-invalidated", invalidate);
+      window.removeEventListener("workspace-restore-start", pause);
+      window.removeEventListener("workspace-restore-finish", resume);
+    };
+  }, []);
   async function read() {
-    if (pending.current) return;
-    pending.current = true;
+    if (pending.current || restoring) return;
+    const request = Symbol();
+    pending.current = request;
     setBusy(true);
     setCatalog(null);
+    setMessage("正在读取已保存的配置…");
     try {
       const next = await readHostConfigurationPlans();
-      if (mounted.current) {
-        setCatalog(next);
-        setMessage("已读取当前配置；服务可用性与安装状态尚未验证。");
+      if (pending.current === request) {
+        setCatalog({ ...next, plans: localPlans(next.plans) });
+        setMessage("已读取当前配置中已保存的版本。服务可用性与安装状态尚未验证。");
       }
     } catch {
-      if (mounted.current) setMessage("计划读取失败，当前状态未知；请手动重试。");
+      if (pending.current === request) setMessage("计划读取失败，当前状态未知。请手动重试。");
     } finally {
-      pending.current = false;
-      if (mounted.current) setBusy(false);
+      if (pending.current === request) {
+        pending.current = null;
+        setBusy(false);
+      }
     }
   }
   return <section aria-label="配置与部署计划" className="card" style={{ padding: 16, overflowWrap: "anywhere" }}>
     <h2>配置与部署计划</h2>
-    <p>在这里查看已保存的配置和可选服务。目前支持读取本机服务配置；远端连接、下载、安装与更新尚不可用。</p>
-    <button disabled={busy} onClick={() => void read()}>读取配置与部署计划</button>
-    <p role="status">{message}</p>
+    <p>这里只列出已保存的本机服务，不包含未保存的模型草稿和云端服务。读取计划不会连接服务、下载或安装模型。</p>
+    <button disabled={busy || restoring} onClick={() => void read()}>读取配置与部署计划</button>
+    <p role="status">{restoring ? "工作区正在恢复，暂时无法读取计划。" : message}</p>
     {catalog && <>
-      <p>配置版本 {catalog.configuration_revision} · 服务连接与安装状态尚未验证</p>
+      <p>上次读取的配置版本 {catalog.configuration_revision}</p>
       <details><summary>配置指纹与功能标识</summary>
-        <p>配置 SHA-256：{catalog.configuration_sha256}（配置内容指纹，不代表模型文件已校验）</p>
-        {catalog.modules.map(row => <p key={row.capability}>功能标识：{row.capability}</p>)}
+        <p>配置 SHA-256：{catalog.configuration_sha256}（全部已保存配置的指纹，不代表模型文件已校验）</p>
+        {catalog.modules.map(row => <p key={row.capability}>功能标识：{capabilityDisplayId(row.capability)}</p>)}
       </details>
       <h3>已登记功能</h3>
       {catalog.modules.length === 0 ? <p>当前未登记功能。</p> : <ul>{catalog.modules.map(row => <li key={row.capability}>
-        {row.capability === "text.extract" ? "文字解析" : capabilityOperationName(row.capability)} · {row.enabled === null ? "启用状态未知" : row.enabled ? "已启用" : "已停用"} · 实际运行尚未验证
+        {row.capability === "text.extract" ? "文字解析" : capabilityOperationName(row.capability)} · {row.enabled === null ? "启用状态未知" : row.enabled ? "已启用（可能为默认设置）" : "已停用"} · 实际运行尚未验证
       </li>)}</ul>}
       <h3>服务与下载候选</h3>
-      {catalog.plans.length === 0 && <p>当前没有已配置的服务候选，请先保存产品服务配置。</p>}
+      {catalog.plans.length === 0 && <p>这个版本没有可展示的本机服务计划。</p>}
       {catalog.plans.map(plan => <article key={plan.plan_id}>
         <h4>{plan.model} · {plan.mode === "existing_service" ? "已有本机服务" : "本机下载"}</h4>
         <p>来源：{plan.source ?? "未知，尚无获准来源"} · 版本：{plan.version ?? "未知"} · 大小：{plan.size_bytes === null ? "未知" : `${plan.size_bytes} 字节`}</p>

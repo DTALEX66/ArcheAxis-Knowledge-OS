@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {createHash,webcrypto} from "node:crypto";
 import {beforeEach,it,expect,vi} from "vitest";
-import {act,render,screen,fireEvent,waitFor} from "@testing-library/react";
+import {act,render,screen,fireEvent,waitFor,within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {SpaceView} from "../spaces/SpaceView";
 import {findUiPage} from "../presentation/uiPages";
@@ -81,6 +81,47 @@ it.each(["confirmed","unknown","offline","changed"])("SIMULATED retained grant b
  expect(run).toBeDisabled();fireEvent.click(run);
  expect(screen.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();
  expect(bridge.call.mock.calls.some(([op])=>op==="machine_answer"||op==="machine_retest")).toBe(false);
+});
+it("SIMULATED a sibling view revokes the grant while a dispatched answer is in flight",async()=>{
+ const ask=within(render(<Journey/>).container);
+ await grant("answer","同窗口跨视图");await ask.findByLabelText("原知识当前正文");
+ const editor=within(render(<Journey/>).container);
+ fireEvent.click(await editor.findByRole("button",{name:/同窗口跨视图 · v1/}));
+ const revoke=await editor.findByRole("button",{name:"撤回上下文授权"});
+ const read=bridge.call.getMockImplementation()!;
+ let finish!:()=>void,commit!:()=>void;
+ bridge.call.mockImplementation(async(op:string,p:J={})=>{
+  if(op==="machine_answer"){
+   const saved=await read(op,p);
+   return new Promise(resolve=>{finish=()=>resolve(saved);});
+  }
+  if(op==="document_draft"){
+   const old=docs.get(p.document_id)!;
+   return new Promise(resolve=>{commit=()=>{
+    const next={...old,version:old.version+1,content_sha256:"c".repeat(64),editor_json:structuredClone(p.body.editor_json)};
+    docs.set(p.document_id,next);resolve(structuredClone(next));
+   };});
+  }
+  return read(op,p);
+ });
+ fireEvent.change(ask.getByLabelText("实际问题"),{target:{value:"撤回时保留本题"}});
+ fireEvent.click(ask.getByRole("button",{name:"执行本地机器回答"}));
+ await waitFor(()=>expect(finish).toBeTypeOf("function"));
+ fireEvent.click(revoke);
+ const snapshot=ask.getByRole("region",{name:"原知识授权快照"});
+ await waitFor(()=>expect(snapshot).toHaveTextContent("正在核对授权"));
+ await act(async()=>commit());
+ await waitFor(()=>expect(snapshot).toHaveTextContent("已撤回（当前 v2）"));
+ await act(async()=>finish());
+ await ask.findByText(/授权已变化，未显示返回内容/);
+ expect(ask.getByLabelText("实际问题")).toHaveValue("撤回时保留本题");
+ expect(ask.queryByLabelText("真实机器回答")).toBeNull();
+ expect(ask.queryByText("查看本次运行详细记录")).toBeNull();
+ expect(ask.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
+ expect(ask.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();
+ expect(tasks.size).toBe(1);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="machine_answer")).toHaveLength(1);
+ expect(bridge.call.mock.calls.some(([op])=>op==="machine_task_get")).toBe(false);
 });
 it("SIMULATED leaving a retained machine view during configuration stops the pending answer",async()=>{
  render(<Journey/>);await grant("answer","后台切换");await screen.findByLabelText("原知识当前正文");

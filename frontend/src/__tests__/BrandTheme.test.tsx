@@ -17,7 +17,7 @@ describe("branding in the active product theme", () => {
     render(<ThemeProvider><TopNavBar breadcrumbs={[{ label: "今日工作台" }]} /><BrandHeader title="工作台" /><Switch theme={id} /></ThemeProvider>);
     await userEvent.setup().click(screen.getByRole("button", { name: "切换主题" }));
     expect(document.documentElement.dataset.aaosTheme).toBe(id);
-    const images = screen.getAllByRole("img", { name: "ArcheAxis" });
+    const images = screen.getAllByRole("img", { name: "星环知识系统" });
     expect(images).toHaveLength(1);
     expect(screen.getByRole("navigation", { name: "当前工作位置" })).toHaveTextContent("今日工作台");
     for (const image of images) expect(image).toHaveAttribute("src", AAOS_THEME_REGISTRY[id].brandMark);

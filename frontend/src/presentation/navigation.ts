@@ -1,3 +1,4 @@
+import { resolveTaskLink } from "../spaces/capabilityTaskGroups";
 import { UI_CAPABILITY_INTENT } from "./uiCapabilityIntent";
 import { findUiPage, uiEntryForPage, UI_PAGES, type UiPage } from "./uiPages";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
@@ -176,11 +177,15 @@ export function validateNavigationProjection(): string[] {
 }
 
 
-export type ResolvedNavigationHash = { spaceId: SpaceId; capabilityId: string | null; pageId?: string };
+export type ResolvedNavigationHash = { spaceId: SpaceId; capabilityId: string | null; pageId?: string; taskId?:string; view?:"models"|"index" };
 
 export function resolveNavigationHash(hash: string): ResolvedNavigationHash | null {
   const value = hash.replace(/^#\/?/, "").trim();
   if (!value) return null;
+  if (value==="view=models") return {spaceId:"settings", capabilityId:null, pageId:"19", view:"models"};
+  if (value==="view=index") return {spaceId:"settings", capabilityId:null, pageId:"17", view:"index"};
+  const taskId=resolveTaskLink(value);
+  if (taskId) return {spaceId:"settings", capabilityId:null, pageId:"17", view:"index", taskId};
   if (value.startsWith("page=")) { const page = findUiPage(value.slice(5)); return page ? {spaceId:page.space, capabilityId:null, pageId:page.id} : null; }
   const capabilityValue = value.startsWith("capability=") ? value.slice("capability=".length)
     : value.startsWith("capability/") ? value.slice("capability/".length) : null;

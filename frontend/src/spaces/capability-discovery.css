@@ -14,3 +14,21 @@
 .stitch-capability-space .capability-runtime-details > summary,
 .stitch-capability-space .capability-template-details > summary { padding: 12px 0; cursor: pointer; min-height: 44px; }
 .capability-select-empty { padding: 24px; }
+.task-index { margin-bottom: 18px; min-width:0; }
+.task-index :is(.org-toolbar,.org-areas,.org-entry,.org-pages) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px;
+}
+.task-index :is(.org-toolbar,.org-entry) { justify-content:space-between; }
+.task-index .org-areas { margin:12px 0; }
+.task-index :is(button,select) {
+  padding:7px 12px; min-height:36px; border-radius:12px; border:1px solid var(--line,var(--ax-border));
+  background:var(--low,var(--ax-panel)); color:var(--ink,var(--ax-fg)); font:inherit; cursor:pointer;
+}
+.task-index button[aria-pressed=true] { color:var(--sea,var(--ax-accent)); background:var(--tint,var(--ax-accent-soft)); }
+.task-index button:disabled { cursor:default; opacity:.6; }
+.task-index .org-step { border-top:1px solid var(--line,var(--ax-border)); padding-block:6px; }
+.task-index .org-step summary { cursor:pointer; font-weight:600; padding:10px 0; }
+.task-index .org-entry { padding:13px 0; border-bottom:1px solid var(--line,var(--ax-border)); }
+.task-index .org-entry > div { min-width:0; flex:1 1 220px; overflow-wrap:anywhere; }
+.task-index :is(small,p) { display:block; margin:4px 0; font-size:13px; line-height:1.55; color:var(--sub,var(--ax-fg-secondary)); }
+.task-index .org-pages { margin:12px 0; justify-content:center; }

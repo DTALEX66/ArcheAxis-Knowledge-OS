@@ -11,6 +11,7 @@ import type {ObjectReference} from "../api/generated/research-contract";
 import type {FolderBatchSelection} from "../presentation/ingestRelations";
 import type { GrantWrite } from "../presentation/useRetainedGrant";
 import "./stitch-ai.css";
+import "./tide-ai.css";
 
 /** The three formal pages retain one journey; grants are still explicit Core documents. */
 export function CanonicalControlledAiSpace({pageId,onOpenPage,onOpenReference,initialLearningItemKey,onOpenFolderBatch}:{onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;pageId:string;onOpenPage?:(id:string)=>void;onOpenReference?:(reference:ObjectReference)=>void;initialLearningItemKey?:string}){
@@ -29,7 +30,7 @@ export function CanonicalControlledAiSpace({pageId,onOpenPage,onOpenReference,in
  function openContext(next:"original"|"corrected"="original",id?:string){setContextPane("context");setSlot(next);setProposedKnowledge(id);setBoundKnowledge(id);setError(null);onOpenPage?.("13");}
  const pages=[["13","项目记忆与上下文"],["14","纠正、评测与复测"],["22","任务与记录"]] as const;
  return <section className="stitch-ai-space" aria-label="AI 受控工作区">
-  <header className="commercial-ai-heading"><h2>AI 复用</h2><p>选择资料和版本，再决定允许的用途。撤回后保留历史记录。</p></header>
+  <header className="commercial-ai-heading"><h2>AI 库</h2><p>选择资料和版本，再决定允许的用途。撤回后保留历史记录。</p></header>
   <nav className="stitch-ai-nav" aria-label="AI 工作流">{pages.map(([id,label])=><button key={id} type="button" aria-current={pageId===id?"page":undefined} disabled={!onOpenPage} onClick={()=>onOpenPage?.(id)}>{label}</button>)}</nav>
   {(visited.has("13")||pageId==="13")?<div className="stitch-ai-context-layout" hidden={pageId!=="13"}>
    <div className="stitch-ai-object-switcher"><details><summary>查看说明</summary><p>上下文限定 AI 可用的知识、用途、操作和时限，使用时会再次核对。</p><p>保存或采用资产不会自动授权。</p></details><div role="group" aria-label="上下文对象类型"><button type="button" aria-pressed={contextPane==="context"} onClick={()=>setContextPane("context")}>授权上下文</button><button type="button" aria-pressed={contextPane==="assets"} onClick={()=>setContextPane("assets")}>AI 资产候选</button></div></div>

@@ -29,3 +29,26 @@
 .material-question .material-controls > :is(.frozen-request-summary, [role="status"]) { flex-basis: 100%; min-width: 0; }
 
 .material-question-range textarea { box-sizing:border-box; max-inline-size:100%; }
+.material-question .material-readback {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 10px;
+  align-items:center;
+  min-width:0;
+}
+.material-question .material-readback > :is(p,pre) { flex-basis:100%; min-width:0; }
+.material-question .material-readback > pre {
+  box-sizing:border-box;
+  max-block-size:min(28vh,14rem);
+  overflow:auto;
+  overscroll-behavior:contain;
+  margin:0;
+  padding:10px 12px;
+  border:1px solid var(--orbit-line,var(--line,currentColor));
+  border-radius:12px;
+  background:var(--orbit-paper,transparent);
+  font:inherit;
+  line-height:1.65;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}

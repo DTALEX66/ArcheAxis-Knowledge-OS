@@ -115,7 +115,7 @@ describe("UI-02 preserved stylesheet contracts (static checks only)", () => {
   });
 });
 
-it("uses five named controls in order and keeps keyboard focus at a refused transition",async()=>{
+it("keeps the five main pages in order, visits collaboration without opening it and respects refused transitions",async()=>{
   const onPage=vi.fn((page:string)=>page!=="05");
   const user=userEvent.setup();
   render(<FusionWorkspaceRail pageId="01" onPage={onPage} onNavigation={vi.fn()}/>);
@@ -132,7 +132,14 @@ it("uses five named controls in order and keeps keyboard focus at a refused tran
   expect(onPage).toHaveBeenLastCalledWith("05",true);
   expect(actions[2]).toHaveFocus();
   await user.keyboard("{End}");
-  expect(actions[5]).toHaveFocus();
+  expect(rail.getByRole("button",{name:"设置"})).toHaveFocus();
+  await user.keyboard("{ArrowLeft}");
+  expect(rail.getByRole("button",{name:"协作"})).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByRole("dialog",{name:"跨项目固定引用阅读"})).toBeVisible();
+  await user.keyboard("{Escape}");
+  await waitFor(()=>expect(rail.getByRole("button",{name:"协作"})).toHaveFocus());
   await user.keyboard("{Home}");
   expect(actions[0]).toHaveFocus();
 });

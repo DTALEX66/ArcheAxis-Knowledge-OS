@@ -10,6 +10,7 @@ describe("OSUI v3 production contract", () => {
     const user = userEvent.setup();
     render(<App/>);
     expect(UI_PAGES).toHaveLength(22);
+    if (!screen.getByTitle("更多").closest("details")!.open) await user.click(screen.getByTitle("更多"));
     await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
     const rail=screen.getByRole("navigation",{name:"主空间导航"});
     for(const entry of [...UI_DAILY_ENTRY_POINTS,...UI_FIXED_ENTRY_POINTS]) expect(within(rail).getByRole("button",{name:entry.label})).toBeInTheDocument();
@@ -32,6 +33,7 @@ describe("OSUI v3 production contract", () => {
     expect(screen.getByRole("button", { name: "打开全局命令" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "显示相关资料" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "展开活动坞" })).toBeInTheDocument();
+    if (!screen.getByTitle("更多").closest("details")!.open) await user.click(screen.getByTitle("更多"));
     await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
     expect(screen.getByRole("navigation", { name: "主空间导航" })).toBeInTheDocument();
   });
@@ -84,6 +86,7 @@ describe("OSUI v3 production contract", () => {
     const user = userEvent.setup();
     render(<App />);
     const rail = async () => {
+      if (!screen.getByTitle("更多").closest("details")!.open) await user.click(screen.getByTitle("更多"));
       await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
       return screen.getByRole("navigation", { name: "主空间导航" });
     };
@@ -125,7 +128,7 @@ describe("OSUI v3 production contract", () => {
     const workbench = within(rail).getByRole("button", { name: "工作台" });
     await user.click(workbench);
     expect(workbench).toHaveAttribute("aria-current", "page");
-    expect(within(document.querySelector(".fusion-brand") as HTMLElement).getByRole("img", { name: "星环知识系统" }))
+    expect(within(screen.getByRole("button", {name:"星环知识系统 · 返回工作台"})).getByRole("img", { name: "星环知识系统" }))
       .toHaveAttribute("src", expect.stringMatching(/AAOS-2\.svg$/));
     expect(screen.getByRole("main", { name: "当前空间内容" }).closest(".fusion-desk")).toBeInTheDocument();
     expect(document.querySelector(".dock-workspace, .space-view[data-motion='enter']")).toBeInTheDocument();

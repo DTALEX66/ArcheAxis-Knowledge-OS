@@ -76,6 +76,7 @@ describe("actual App navigation guard with SIMULATED child ports",()=>{
 });
 
 function openReader() {
+ if (!screen.getByTitle("更多").closest("details")!.open) fireEvent.click(screen.getByTitle("更多"));
  fireEvent.click(screen.getByRole("button",{name:"全部页面，打开产品导航"}));
  const drawer=screen.getByRole("dialog",{name:"产品导航"});
  const allPages=within(drawer).getByText("所有页面",{selector:".fusion-all-pages > summary"});

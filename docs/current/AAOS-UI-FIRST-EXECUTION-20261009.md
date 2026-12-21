@@ -6,8 +6,76 @@
 
 本页是活动指针 `active_progress` 指定的**唯一执行记录**。先从[活动指针](AAOS-ACTIVE-EXECUTION.json)确认所选任务、执行控制和授权，再核对实际检出的分支、目标提交和候选身份。下方各段是发生时的回执；不能把旧段落的“今天”“最新”或通过、失败、暂停状态套用到其他版本或本次执行。
 
-- 先读[学习库第六版实装与原生证据](#learning-native-1220)和[本轮收尾暂停](#learning-stop-1220)。同日较早的[本机恢复](#r19c-resume-1220)、[旧 R2 的停点](#r19c-pause-1220)与[原 30 组接续表](#r19c-scope-30)按候选和替代关系回查。
-- [12-17 本地候选、需求和实测对账](#aaos-win-close-1217)覆盖 Orbit 本轮接手次序。按候选身份定位可复用的结果。
+<a id="dot-handoff-1221"></a>
+**2026-12-21 DOT 接续与本轮收口**　[云端完整接手说明](../handoff/20261221-dot/README.md)和[原任务索引](../handoff/20261221-dot/ledger/README.md)承接本页。本轮状态 PARTIAL。Owner 明确授权本轮桌面支线、独立手机候选和公开整理的交接资料上传。无后续推送、主线合并、安装、模型调用或真实资料库操作授权。
+
+- SUP-042 沿唯一源 r3→r4→r5→r6 修订，当前以[登记](AAOS-UI-AUTHORITY.json)为准。r4 修正课堂、工具的旧项目名和讲解边界，r5 统一外部编排职责，r6 在原课堂控制条和小栖回答区加入同声朗读操作。七版原件与父子关系可[离线复原](../../workspace/intake/20261221-ui-authority/dot/README.md)。默认与全屏、黑白主题、535 锚点普通和空态复验。保留用户横标。题库、课堂、导入、历史生成标题、工作区、配置、诊断与原生预览改展示名，保留协议、资料正文、版权和脱敏原件。
+- [MINIMAX](../handoff/20261221-dot/minimax/README.md) 已按文件合入桌面支线。校验 28 项，纳入 10 项工具和测试，保留 18 项离线原件。修正阅读定位、写入错误、计数与引用核查。90 批 1,018 项分层保留。当前树行号核验的原失败和 28 个重新定位、257 条静态引用再核单列，未替代业务验收。
+- [小栖统一语音](../handoff/20261221-dot/VOICE.md)按本地开源中文候选固定同一音色。Tauri 主窗口、一次性工作进程、会话和课堂播放控制已接线。Windows 能枚举三种中文系统声音，均未代用。缺实际语音包、依赖鉴定、真实出声和听评。已有课件原声独立保留。
+- [可核回执](../handoff/20261221-dot/evidence/checks.json)中 mf-self2 为 160 项、mf-vit2 为 48 文件 924 项，后续 mf-vit6 为 18 文件 352 项，覆盖有重合。mf-types6 和 mf-view6 通过，前端构建仍有大块提示。mf-voice-py2 为 39 项。mf-voice-native3 为 3 项，含 Rust 调用实际 Python 管道和替身生成器。初次 Python 夹具缺少生成器绑定，原生首轮有效测试因并行修改失效，都已纠正重跑。
+- 正式前端 mf-cards6 共 22 页 88 组，72 组同排框体未见超差，正文和辅助标签按旧名词表检查。mf-flow6 首轮浏览器桥没有语音命令，验证脚本的期望不符。改为明确的缺包返回和静音 WAV 输入，mf-flow6b 和 mf-flow6long 经过独立合成库、本机 Core、预览、显式保存、第二步定位、重启读回、卡内滚动、语音播放及停止。实测的是浏览器模拟宿主及合成音频。其余状态、原生安装、真实调用、最终验收仍分开。
+- 手机线分支 `codex/aaos-mobile-dot-20261221` 保留原补丁和 Windows 修订两个提交。离线 Core 7 项、生命周期 6 项、菜单、协议、r6 浏览器页面与单文件已通过。正式宿主、同事务授权、双平台实机及原生分享、P1 仍待，未并入桌面树。原 30 组、186 项、未来扩展和兼容方向保留。
+
+<a id="tide-local-1221"></a>
+**2026-12-21 本机联调恢复**　范围沿活动指针 `owner_resume_tide_20261221`。按 SUP-042 接入正式客户端。沿本机 `aaos-next-1221/artifacts/` 下 01、03、06 表逐项保留原 30 组、535 个入口（含原 186 项、未来扩展及兼容方向）与 CL/J/X。旧判定、原生失败及人工验收仍独立保留。以下暂停与一次性许可按当期解释。
+
+本轮仍为 **PARTIAL**。本机基点 `dcaa6d223414a99fa53a3ffdd4ac384a2a312ff2`，含未提交源码。下表短名指向本机 `.project-local/runs/be268a2d33/<短名>/`。各次运行单独核 `artifacts/execution.json` 内的补丁摘要与 `logs/execution.log`。浏览器回执另列被测前端文件哈希、Core 与管道身份，禁止合计为同一构建的全量验证。
+
+**同排卡片和滚动**　Owner 补充要求覆盖全部环节。此段为 SUP-042 父版 `20261221-tide-liquid-r1` 的历史回执，当前版本见[课堂与标题栏修订](#tide-classroom-1221)，21 个源码片段合成入口 SHA-256 `8d032b4f0922b8b4c9d08f5246fa4d317da1617b6cfb4a3d9e4f67ffb7c3d82d`。同排同级卡片底边对齐，底部操作对齐。长正文在卡片内滚动，保留标题、操作和另一侧的位置。历史与补充材料另起行，列表和独立导航各自滚动。标题栏仍按 SUP-038 保留完整矢量母版。
+
+- 设计原型的本机 `.project-local/archives/frontend-ui/records/20261221-tide-liquid-r1/layout.json` 保存前后测量与图片索引。1280×800「树荫」两卡和操作原差 66.9 px，现均为 0。父版运行时全树有并行修改，仅用核过旧原型指纹的几何和画面对照。当时的 `tide-align-joint` 在 1280×800、1440×900、1920×1080 双主题及常规、空白两状态打开 6,420 次，核 535 个入口和 38 个环节。5,538 组同排元素与 312 组底部操作均在 0.5 CSS px 内。`tide-align-painted` 复查 624 处方向行展开后的键盘可达性，`tide-align-stress2` 核长文 Home/End、复原和版本切换。
+- 正式页面 `tide-cards9` 覆盖 22 页 × 三尺寸 × 双主题，110 组直接同级卡片没有超 1 px 落差。继续沿内部容器核教学、图谱、画布和任务记录。研究页草稿提示一度遮底、缩放时两层容器断点不一致，现按编辑区可用高度和同一容器分栏。`tide-research11` 的 `artifacts/browser-linked/paired.json` 共 49 个双栏读数，卡片、操作最大差值均 0，1280×800 草稿时距任务栏 16 px。左侧正文 2,848 px，视口 257 px，End 至 2,591，滚轮回 2,221，右侧单独从 0 到 70 再回 0，左侧不动。额外缩小浏览器仅检查卡片堆叠与末端操作，不变更宿主窗口合同或宣称原生小窗验收。
+- `tide-peercheck12` 核九页 54 个状态，发现教学表单向外多出 6 px。修正后 `tide-view13` / `tide-peercheck13` 补丁摘要前缀 `20ca9fd7aa5d`，对教学需求、表达方案、交付与版本共 18 个状态逐一复核。编辑和来源卡片上下沿一致，无表单横溢，长正文可滚到底，保存按钮与另一侧保持可见。同一前端再跑 `tide-research13`，与 `tide-peercheck13` 的 55 个文件、入口摘要 `d47f4772a5cc77cf84ba7193ba859deb47062b5864d3cfd742270d2d49a3b7d7`、Core 和管道逐项相同。新合成库重做研究创建、定位、修订、导出、重开、双侧滚动和缩放，49 次测量仍为 0 差值。客户端仍有页面沿用既有业务组件，入口计数不代表全部界面和业务签收。
+
+**按动作回读**　Edge 通过受限管道使用本机 Rust Core 和独立复制的合成库，模拟 Tauri 生命周期。下列浏览器动作未调用模型、未写真实库或外发。实装、合成运行、真实模型和安装验收分开计。
+
+| 操作与可见变化 | 正式实现、请求与响应 | 独立回读、反例与本机证据 |
+| --- | --- | --- |
+| 打开工作台，区分首用、已有资料和继续阅读。打开小栖、协作和固定版本 | App、CanonicalWorkspaceSpace、PinnedReferencePanel、ProjectHandoffReader 调用 reading_place_read、source_get、source_original、anchor_resolve、project_handoff_preview / snapshot | `tide-click9` 的 empty / ready / linked 三组。拒绝错误输入，合规交接仅本机读元数据。续点保持 V1 第三条 00:26，固定知识与原件 Esc 返回 |
+| 从研究库开专题、保存与重开，编辑方法并导出 | CanonicalResearchSpace 用 documents_list 可选 include_research 读取有界当前版摘要。读取固定原件、anchor_create 返回 201，document_create 返回 201，document_draft / document_get / document_export 返回 200 | `tide-research11` 配 `tide-view11`，补丁 `23da6b17fded`。原文三处同句，拖选第三处，按原件字节位置、ID 和摘要复核，不串同名 V2。研究 V1→V2 后刷新、定位与返回，研究条目与 JSON、Markdown 投影一致。详见 `artifacts/browser-linked/receipt.json`、`study-v2.json`、`aligned-white1280.png`、`long-end.png` |
+| 固定材料审核、撤回、复核 | MaterialReview、material_reviews 对照固定来源、值、单位和修订号。重域名与错误单位 422，旧修订 409 | `tide-core-1221-browser6`、`tide-core-1221-zhverify`、`tide-core-1221-legacy`。15 个错单位及 24 个中文正反例，冷读原记录，误确认回到待核。早期浏览器与新增摘要接口后的 Core 分版 |
+| 逐区展开、前后翻页、深链返回 | CapabilityTaskIndex 以编号、来源、所属环节核交接 03。模型选择和目录发现由 ModelConfigurationPanel、ModelDirectory、modelConnection 负责 | `tide-index10` 双主题每次 100 页，7 区 38 环节 535 个 ID，含原 186、未来 26、兼容 185。`tide-click9` 核编号易混、兼容方向、未来项、模型设置与刷新焦点。`tide-model-1221` 130 项仅离线模拟与合成回环 |
+| 学习、课件与撤销后的恢复 | LearningLibraryTabs、LearningKnowledge、OpenMaicScenePanel、useLearningStart 保留出处和人工授权 | `tide-learn-course-3` 281 项组件及逻辑测试。没有真实出课和真人学习结果 |
+
+- `tide-core-1221-rcore` 5 项含分页边界，`tide-core-1221-rcheck2` 回读摘要的选择性与兼容路径。`tide-core-1221-routes` 147 项通过，含能力包、原生 DTO 与路由合同。修正 6 项清单漏记，按挂载方式为 105 或 174 个方法与路径组合。摘要链同步 schema、派生类型和能力包引用。研究浏览器所用 Core SHA-256 为 `f1c1664da4dc7e0b80fb2fe7154fb25ef1f176e16571252e2ee194178ecd7556`，管道为 `f70268d3d7c12df4269fc895899e768ecf9b08ef1df0d552381872c0e66403ae`。
+- `tide-suite10` 329 项和 `tide-peers12` 192 项分别通过，`tide-types9` 类型检查通过。前端构建保留大分块警告。MINIMAX M3.1 FLASH 在独立工作树按冻结输入分工，90 批 1,018 行只表示清单规模。后续 r1 只读快照与纠偏提示独立新增，不覆盖旧输入、旧结果和主树源码。
+- 原 30 组与 CL/J/X 按 01、03、06 表逐项继续。当前仍需补齐各页正式组件与真实数据接线、同链独立核验及更多异常恢复。既有真实出课失败、独立复测、来源与许可、兼容互通、物理输入和人工验收继续保留。未获新授权的打包安装、真实库、真实模型、外发、删除、推送、Green、发布和监控均未恢复。
+
+**2026-12-21 续接研究与 AI 库**　仍沿上述本机记录和 SUP-042。以下为同日不同补丁，合成运行使用独立副本、受限管道与真实 Rust Core，Edge 仅模拟宿主生命周期。第 13、14 页的用户操作均未调用模型。授权、评审、撤回均只发生在合成副本里，不能作为真人验收或真实授权。
+
+- 研究库按工作表与单元格重开历史引文。前端复用 document_version、anchor_resolve、source_original、jobs_get 与 job_output，核验绑定版本、原始字节、摘录、任务轮次与定位。只投影可核对的同表邻格，空缺保持未知。仅在同一篇研究的同一材料换过原件后提供新版对比，按 Esc 可先退回固定引文，再返回触发按钮。适用回执为 `tide-view15`、`tide-types11`、`tide-odstests2`（168 项）和 `tide-odsui2`，补丁摘要前缀 `e25ba9fee248`。在 `artifacts/browser-trio13-ods/` 核 Beta C14「石英」→「长石」→「石英」。实测 1280×800 卡片底部均 749，按钮底部均 722.40625，回读前后两个文档版本、原引文和阅读位置不变。早期画面裁切由第 15 版修正。错表、字节不符、返回草稿后的迟到响应另见 `tide-aiods1`。
+- 同源识别按相同站点和百科条目、问答编号或确定的外部编号分组，无证据时不推断不同库之间的独立性。旧来源和独立复核边界保留。课件临时播放位置绑定工作区、课件、场景、讲解步骤与音频，切换后不借用上一段进度。AI 复用中同窗口授权变更使待用记录和迟到结果失效，既有历史仍保留。对应失败/修正后组件验证分别为 `tide-group-red` / `tide-group-green`（7），`tide-cursor-red` / `tide-cursor-green`（25），`tide-grants-red1` / `tide-grants-green1`（156）。不据此认定真实音视频、跨窗口同步或独立模型复测完成。
+- MINIMAX M3.1 FLASH 独立工作树的 `mf31-check16` 通过 1,018 行结构检查。抽查 F1、F3 后实施；F2 原交接的历史行号只作导航，按当前符号核实。记忆上下文原已供对话使用，正式界面现可显式读取 character_memory_context，与档案、恢复代次、版本、获准内容和空授权逐项核对。手工包原有的 reference_states 被前端封闭契约拒收，按 Rust 返回修复 schema 和派生类型，并保留旧版缺省分支。校验请求摘要、授权和资产身份、回执与引用状态，不在前端重新签发包摘要。适用回执 `tide-asset-red1` / `tide-asset-green1`（68），`tide-memtests2`（41）。`tide-memtests1` 等遇并行源码变更的 INVALIDATED 记录不计。
+- `tide-view19`、`tide-types15`、`tide-aipanels2`（43）、`tide-memui4` 和 `tide-assetui3` 补丁摘要前缀 `988501fba229`。角色档案→保存偏好、学习目标和记忆→启用→核已保存内容并排除本地草稿→停用→核空预览→重启核留存。358 px 预览区的 500 px 长文用 End 到底，外部按钮不动。资产库按真实点击添加来源、保存候选、选择已预置的合成准则、填写合成评审、采用 V2、单独授权手工包、生成、同请求重读、撤回和重启。再次使用旧授权得到 403，资产版本不变。按 `artifacts/browser-linked/receipt.json` 的 pairs 核对两组表单，桌面同排对齐，820×710 浏览器仅检查单列。资产左栏从 0 滚到 1,196，右栏不动。此版展开包有第二处滚动，下轮改为在同一张卡中切换。
+
+**2026-12-21 接续核对 02 中的五条命令**　角色记忆见上。其余四条按页面动作复用现有命令。以下补丁依次推进，原有回执继续按各自版本解释。
+
+- 配置预览已有 `configuration_plans_read` → `configuration.plan.read`。Rust 以完整已保存配置计算摘要，已有服务与本地下载清单排除 HTTPS 云配置，前端兼容旧清单并区分保存版、草稿及可能的默认值。保存和工作区恢复时作废待用结果，跨进程变更需重新读取。`tide-config-rs1` 混合配置单测 1 项，`tide-packet-rs1` 的 configuration_plans_api 位于独立 SQLite，重复读取 1 项通过。未改模型配置、下载或安装服务，未做原生配置窗验收。
+- 同一张卡切换手工包与授权，Esc 返回原焦点，撤回后只读历史。前端按 Rust 返回值复核整包内容和摘要，对照请求、授权、引用与证明。测试覆盖替换正文及同时替换两处摘要。前两次浏览器检查暴露空错误响应处理及底栏包裹层 4 px 偏差，已修正。`tide-view20`、`tide-types16`、`tide-joined20`（9 个文件 182 项）、`tide-assetui4` 同补丁 `e165a7665d2b`。Rust 在写入队列出队后判断授权时效。`tide-packet-rs1` 中 ai_assets_api 4 项通过，包含排队跨过截止点后首次与重复请求均拒绝。
+- `tide-view22`、`tide-types18`、`tide-reader22`（5 个文件 183 项）、`tide-assetui5`、`tide-matui4` 和 `tide-offui3` 补丁 `9f016d142d23`。浏览器回执见各自 `artifacts/browser-linked/receipt.json`。本地离线测试重新编译 Core，SHA-256 `2671f8bbc5f638aa918064e7b5c218c6fde6d5fec3c9e1d982b0c771a81db1e2`。受限管道 `f70268d3d7c12df4269fc895899e768ecf9b08ef1df0d552381872c0e66403ae`。重跑资产采用、授权、准备、重读、撤回、重启，旧授权再用为 403。1280×800 双卡顶部 289.02、底部 733.02，按钮底部 706.42，左侧 End 到 1,196，右侧位置不变。
+- 阅读固定 V1 → 属性与引用 → 围绕此文档提问 → 选择问答片段 → 核对本次材料。鼠标选取“12 cm”[6,11)、改选“12”[6,8)、取消选区回到全文，`material_context_prepare` 核对版本、UTF-16 范围、文本、来源和摘要。独立请求三次读回一致，错误摘要返回 422，原文档不变。未发起问答、授权或外发。读者栏与侧栏在三种桌面尺寸下试用，820×710 仅查浏览器堆叠。键盘另行复验如下，物理输入法待核。
+- 键盘复验 `tide-matkey1` 暴露只读选区已聚焦、按键后仍在 [0,0) 的问题。为材料问答、原件引文、任务引文及容器成员的只读框补齐左右方向、Shift 扩选、Home / End 定位，按完整字符移动。容器成员和任务引文显示时统一换行，提交按原文位置恢复。保留只读和原文，避免每次按键为整篇文字分配位置表。首次容器换行测试 `tide-keytest1` 未通过。修正后 `tide-keytest2`（7 个文件 153 项）、`tide-view26`、`tide-types22`、`tide-matkey2`、`tide-matui6` 同补丁 `686831966311`。键盘从片段折叠项起用 Enter、Tab、方向键与 Shift 建立和更换选区，回到全文。鼠标独立复验。两次均核实 [6,11)、[6,8) 及全文请求和读回，错误摘要均为 422，未触发问答或写入。连续换行、反向选择、组合字符、表情和容器成员原始偏移按组件与函数验证，未将其他三个入口算作浏览器实测。
+- 普通课件保存由 `course_lesson_snapshot_save` 走渲染及快照读取，重开按固定版本读，不重复生成。OpenMAIC 通过包投影和固定文档打开，原件可回查。`course_openmaic_scene_create` 从“手写一页讲解”接入。预览不写，明确保存后运行本机 Node 场景构建，读回请求、固定材料、场景、正文和讲解步骤。回执不明时先按原身份核查，确认缺失才可重试原请求。未确认草稿只在当前课堂留存。`tide-view21`、`tide-types17`、`tide-reader21`（9 个文件 302 项）、`tide-offui2` 对应 `80bf7a5f2d2f`。后续 `tide-offui3` 在新 Core 下复验只保存一次、查看原件、保存第 2 步和重启重开。仅保存待复核候选和阅读位置，`model_call=NOT_INVOKED`，`learning_evidence=NONE`。
+- 复看 `tide-offui3` 截图发现，切到第 2 步后只见固定比例白画布的下半部。手写页改为核对单一纯文本模板，逐字显示已保存正文，保留连续换行及字面转义。普通画布保留坐标和样式。预览、正文、长讲解按需独立滚动，讲解换步从头显示。`tide-offui4`、`tide-offlong1` 发现说明留白过大后再修。最终 `tide-view24`、`tide-types20`、`tide-reader24`（4 个文件 115 项）、`tide-offui5` 和 `tide-offlong2` 同补丁 `6d96a4a9dc23`。三种桌面尺寸均核短文与长文，1280×800 短文重启后可同时看到正文、第 2 步及保存操作。长预览 End 至 4,538，重开正文 End 分别至 3,678 / 3,590 / 3,433。1280×800 第 2 步讲解单独滚到 624，正文、右栏、外层与操作位置保持不变。截图及测量见 `artifacts/browser-linked/` 下的 reopened.png、reopened-end.png 与 receipt.json。
+- 本轮仍为 **PARTIAL**。不同补丁的测试有交集，不累加。仅本机源码、浏览器前端构建、隔离合成联调。构建有大分块和既有 Rust 未用代码警告。原生宿主、实机输入、真实模型、独立复核、原 30 组能力全量及 Owner 体验验收均未由本次替代。未打包安装、写真实库、调用真实模型、外发、删除历史材料或推送。
+
+<a id="tide-classroom-1221"></a>
+**2026-12-21 课堂、标题栏及验收入口纠偏**　执行范围仍为本机源码与隔离合成联调，整体 **PARTIAL**。以 [SUP-042 当前登记](AAOS-UI-AUTHORITY.json) 和 [窗口范围 SUP-043](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221) 为准。
+
+- 用户两张 1280×800 截图解码后的 RGB 像素分别与 `tide-offlong2/artifacts/browser-linked/reopened-end.png`、`tide-offui5/artifacts/browser-linked/reopened.png` 一致。两次从阅读页打开「此材料的课堂」，正式源码仍调用旧全屏对话框。原有保存、恢复、滚动证据保留，不能据此认定课堂符合 SUP-042。此前只核过权威文件身份，漏查了业务入口最终渲染的页面结构。
+- 按 `current/src/workspace.js` 的 lesson() 及 base.css、glass.css，阅读、课程目录及继续学习接入同一课堂页。保留原编辑器和草稿保护，支持返回与焦点恢复。目录和进度条切步，按已存手写文本显示讲解、原文、详情，未把示例插图、练习、答卷或播放时长写进课件。修正了长标题挤压序号、全屏边缘底色不同和旧弹窗挤占正文的问题。较长的正文、逐步讲解各自滚动，底部控制不随滚动移动。
+- 原型 r1 的标题栏仍是橙色占位图，正式客户端已用 SUP-038 横标，但被样式压到 100 px 宽。r2 从用户指定文件取完整字节，r3 只改设置里的窗口说明。当前入口 `20261221-tide-liquid-r3` 共 21 段，SHA-256 为 `38b822bf4d56fc02e110b0d094f8325a0ddd91494919444e80121b5d109087c9`。父版及源快照见本机权威根 CHANGELOG.md。原型内嵌横标、前端资源、浏览器实际加载字节均与用户 `AAOS-2.svg` 一致，摘要见[品牌合同](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)。默认窗口 1280×800、全屏 1920×1080 下，实测横标为 236×69.36 和 272×79.94 CSS 像素。点击横标经既有守卫回工作台。
+- `tide-logo-ref3` 读回课堂与设置。`tide-logo-index3` 通过已登记的旧收藏跳转进入模型和索引页，核双主题、双窗口、小栖、535 个入口常规与空态，535 行索引与 r1 逐行相同。原型数据不代表业务接通。`tide-logo-cards3` 正式前端按路由核 22 页共 88 个状态，标题栏加载及相邻控件间距通过。直接同级卡片 72 组底边差均在 1 px 内，未覆盖全部嵌套状态。详见本机 `.project-local/archives/frontend-ui/records/20261221-tide-liquid-r3/brand-check.json`。
+- `tide-logo-view3` 构建补丁前缀 `50235e6b0509`，保留大分块警告。随后只调整用例，`tide-logo-tests4` 共 20 个文件 435 项、`tide-logo-types4`、`tide-logo-flow3`、`tide-logo-load3` 与上述 cards3、index3 前缀 `de67b4c5e918`。浏览器继续使用 view3 产物。按正常与长课件各走一轮预览、确认写入、Node 场景构建、保存第 2 步、重启、固定版本复读、继续学习及横标返回。对版量取正文、目录、切换栏与进度条的位置和宽度，另核正文和切换栏高度。长文实际滚动 5126 px，讲解 955 px，外层位移均为 0。最初检查误计未展开菜单，纠正为实际可见按钮后复验。
+- `tide-scope-test4` 共 31 项，含真矢量、不可见对比、空图及只裁掉中文的反例。`tide-logo-ink4` 在 view3 工作台截取实际标题栏比对，黑底白标、白底黑标的中位对比度均超过 20，按不透明度和对比度双阈值计中文字可见行数为 11 和 14。`tide-retire-index1` 与 `tide-logo-handoff3` 记录交接、索引和 MINIMAX 分工的修订。当前目录清单 15 项核对通过，原审计 ZIP 和独立工作树输入保持不动。历史尺寸退出当前验收、待办、截图与回归，现行测试只选择活动指针列出的两个窗口。
+- 入口独立审查还发现三组待处理差异。协作仍只打开固定引用阅读，未对齐原稿的协作工作区。设置为七项平铺，原稿四组九项，能力索引和知识库兼容性缺少同级入口。图谱与画布分在 04、21，04 的导航归属与资料库原稿有差异，须结合内容上下文复查。这些属于入口和结构差异，不能推断对应后端全部缺失。
+- Edge 浏览器模拟宿主生命周期，使用本机 Rust Core、受限管道与独立合成库。未打包安装、调用真实模型、读写业务实库、外发、批量清理或推送。原 30 组、186 项及后续扩展兼容方向仍逐项保留，原生实测、独立业务复核、真人与 Owner 验收另计。
+
+<a id="ui-authority-1221"></a>
+**2026-12-21 本机 UI 设计迁移**　[唯一界面登记](AAOS-UI-AUTHORITY.json)落实 SUP-042。Tide-Liquid 原始 HTML 与迁入后独立重建的文件一致。当前页的 535 个锚点在常规和空白场景逐个读回。迁出 2,713 项，另存 412 份保留原位的历史证据及迁移前索引。主清单 3,125 行，1,500 种内容。另封存 968 项图册引用和 2 份历史复核原件，合计 4,095 行、2,317 种内容。详见登记所指本机 `records/20261221` 和历史清单。原根目录临时前端已归入「旧独立工程」，旧地址只保留到唯一界面的跳转。1280×800 与 1440×900 两种尺寸的深浅主题下，能力索引、模型设置和小栖浮层均已离线回读。旧版实装归档 `v1` 未改写。未接生产客户端、后端或真实模型，未改变既有安装和验收状态。下列工作仍按当期范围保留。
+
+- 复核[学习库第六版实装与原生证据](#learning-native-1220)和[本轮收尾暂停](#learning-stop-1220)。同日较早的[本机恢复](#r19c-resume-1220)、[旧 R2 的停点](#r19c-pause-1220)与[原 30 组接续表](#r19c-scope-30)按候选和替代关系回查。
+- [12-17 本地候选、需求和实测对账](#aaos-win-close-1217)保留当期 Orbit 接手次序。以后按 SUP-042 选取界面。
 - **本期目标和缺口**：先读[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md)与[V3 分项对账](#v3-handoff-reconciliation-20261130)，再按目标查[后续接手对账及差异取证入口](#v3-handoff-takeover-20261205)。只采用能绑定本次目标、适用范围和环境的结果。
 - **源码、安装与真人分开**：对源码查目标 SHA 的 CI；对实体和安装查实际候选的封签暨[Windows 安装与回退](#v3-post-rustsec-0100-installed-20261204)；真人评分和 Owner 接受另走[Owner 验收入口](#v3-owner-review-20261204)。历史通过、跳过或 Git 同步均不提升当前安装、发布或 Green 资格。
 - **重拉或恢复旧物料**：如需分支历史、备份或未随 Git 下载的物料，查[云端同步与本地独有资产保全](#cloud-sync-and-local-asset-backup-20261210)，不把该日合法副本或本地路径视为当前拥有的资源。
@@ -207,7 +275,7 @@ Owner要求新会话／其他Agent可接续的完整交接，并明确全量前�
 
 **UI-P03—P05 复核结论：实现已存在，本轮只核差距（不改产品源码）**
 
-- **UI-P03 主背景＋内缩主控台**：[ConsoleWindow.css](../../frontend/src/components/ConsoleWindow.css#L1) 建立 `container: console / size`；[glass-cabin.css](../../frontend/src/design-system/glass-cabin.css#L27-L38) 的 `cabin-shell` 按 `cqh/cqw` 内缩单圆角盒；背景用 `deep-space-background-20261015.png`。A0 geometry（1920×1080）实测主控台 `x96 y54 w1728 h972`，5 bands（top_navigation/status/rail/center/dock）无 clipped/overlap/escaped。
+- **UI-P03 主背景＋内缩主控台**：[ConsoleWindow.css](../../frontend/src/components/ConsoleWindow.css#L1) 建立 `container: console / size`；`glass-cabin.css`（当时第 27–38 行，现已退役） 的 `cabin-shell` 按 `cqh/cqw` 内缩单圆角盒；背景用 `deep-space-background-20261015.png`。A0 geometry（1920×1080）实测主控台 `x96 y54 w1728 h972`，5 bands（top_navigation/status/rail/center/dock）无 clipped/overlap/escaped。
 - **UI-P04 窗口调整**：[ConsoleWindow.tsx](../../frontend/src/components/ConsoleWindow.tsx) 已实现标题区拖动、右下角 resize、方向键移动、Shift＋方向键调整、Esc／pointercancel 回滚、`constrainConsole` 防拖出可视区（最小 640×480）、窄窗（≤900×600）自动铺满。原生系统窗口边缘/标题栏调整属宿主职责，未在本轮原生/安装态验收。
 - **UI-P05 工作区拆分**：[DockWorkspace.tsx](../../frontend/src/workspace/DockWorkspace.tsx) 已实现左右/上下分栏、分隔条、标签、关闭/重开、浮动/停靠/最大化、锁定、预设/重置/保存/读取/应用/确认恢复布局，面板独立滚动（`.dock-slot{overflow:auto}`）；窄屏 `data-compact-reader` 隐藏标签。A0 canonical host surface 的 narrow-dock library/reader 在限定视口通过。
 
@@ -10274,7 +10342,7 @@ P19-98　**上传与停点。** 源码提交 [ad59bd89](https://github.com/DTALE
 | 16 模型接口 | 用户选择并配置本机或云端，4B、27B 只是历史样本 | 自定义接入、预览、取消、未知预算、结构化响应、超时和失败保留。真实云端未验，不自动切换或付费 |
 | 17 可替换性 | P19-31、72 有目录和有限启停证据 | 提供方替换、升降级、未知渲染器、H5P 与 xAPI、外部实践及独立评分 |
 | 18 视觉路线 | B19 帧差不直接代表功能失败。P19-65–68 的 Stitch 10/11 进入旧阶段，后续按四库与 R19c | 同版工作台与研究页原件对照、主动作和工具按需展开，由 Owner 签收 |
-| 19 尺寸 | P19-50、52、58、66、90 有宽窄样本 | 同 EXE 五区和设置在桌面及 640 的滚动、长短页、菜单、遮挡和返回。浏览器小屏不代原生 |
+| 19 尺寸 | P19-50、52、58、66、90 留作历史。范围由 SUP-043 更新 | 同一候选五区和设置只在默认非最大化窗口、全屏核滚动、长短页、菜单、遮挡和返回。浏览器不代原生 |
 | 20 可访问性 | 历史 BODY 焦点失败保留。本轮仅 SRT 首屏标题及续点明确通过 | 草稿、快捷键、Tab 与 Esc、减动、对比度、真实中文输入法逐项验 |
 | 21 详情与诊断 | P19-49–53 有详情、16 组能力及 6 组规划、设置和诊断路径 | 22 入口的非空、空、错误、返回保稿、持久化。规划功能不作现有能力 |
 | 22 人工签收 | 原 J4、X7、Owner 材料仍按历史索引读取 | 独立盲评、学习效果、事实和来源判断、同版视觉由对应人员实际签收 |

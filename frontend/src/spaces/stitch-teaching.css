@@ -39,11 +39,11 @@
 .stitch-teaching-editor .stitch-teaching-purpose, .stitch-teaching-editor .stitch-teaching-body, .stitch-teaching-editor .stitch-teaching-checkbox { grid-column: 1 / -1; }
 .stitch-teaching .stitch-teaching-checkbox { flex-direction: row; align-items: center; }
 .stitch-teaching-checkbox input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; }
-.stitch-teaching-editor form > button { margin-top: 6px; margin-right: 6px; }
+.stitch-teaching-editor :is(form,.tide-teaching-scroll) > button { margin-top: 6px; margin-right: 6px; }
 .stitch-teaching-editor button[type="submit"] { color: var(--ax-accent); border-color: var(--ax-accent); background: var(--ax-accent-soft); }
 .stitch-teaching-source form { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 10px; }
-.stitch-teaching-source > label { margin-top: 10px; }
-.stitch-teaching-source > button { margin-top: 8px; }
+.stitch-teaching-source .tide-teaching-scroll > label { margin-top: 10px; }
+.stitch-teaching-source .tide-teaching-scroll > button { margin-top: 8px; }
 .stitch-teaching ul { display: grid; gap: 8px; list-style: none; padding: 0; margin: 10px 0; }
 .stitch-teaching li { min-width: 0; }
 .stitch-teaching li > button { width: 100%; text-align: left; }

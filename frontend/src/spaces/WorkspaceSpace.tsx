@@ -141,7 +141,7 @@ export function WorkspaceSpace({ onNavigate }: { onNavigate: (id: SpaceId) => vo
       <div className="ws-header">
         <h1 id="ws-title">工作台</h1>
         <p className="ws-subtitle">
-          {version ? `星环知识 · 版本 ${version}` : "星环知识"}
+          {version ? `星环知识系统 · 版本 ${version}` : "星环知识系统"}
         </p>
       </div>
 

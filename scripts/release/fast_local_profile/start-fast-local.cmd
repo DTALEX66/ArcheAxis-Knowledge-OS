@@ -18,8 +18,8 @@ powershell.exe -NoLogo -NoProfile -STA -Command ^
   "    Add-Type -AssemblyName System.Windows.Forms;" ^
   "    $pick = New-Object System.Windows.Forms.OpenFileDialog;" ^
   "    try {" ^
-  "      $pick.Title = 'Select start-backend.cmd from your ArcheAxis backend';" ^
-  "      $pick.Filter = 'ArcheAxis backend (start-backend.cmd)|start-backend.cmd';" ^
+  "      $pick.Title = 'Select start-backend.cmd from your ArcheAxis Knowledge backend';" ^
+  "      $pick.Filter = 'ArcheAxis Knowledge backend (start-backend.cmd)|start-backend.cmd';" ^
   "      if ($pick.ShowDialog() -ne 'OK') { exit 2 }; $target = $pick.FileName" ^
   "    } finally { $pick.Dispose() }" ^
   "  }" ^

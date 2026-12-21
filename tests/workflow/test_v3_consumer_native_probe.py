@@ -487,11 +487,11 @@ def test_installed_classroom_checks_fixed_learning_state_without_replaying_write
 
     def visible(_script, args):
         assert "@data-course-attempt-id='attempt'" in args[0]
-        score = "OpenMAIC 本地评分 5 / 5 · "
+        score = "本地评分 5 / 5 · "
         if fault == "missing_score":
             score = ""
         if fault == "wrong_score":
-            score = "OpenMAIC 本地评分 0 / 5 · "
+            score = "本地评分 0 / 5 · "
         return "已提交：Alpha" + score + ("与课件参考答案不同" if restarted and fault == "wrong_reference" else "与课件参考答案一致")
 
     monkeypatch.setattr(probe, "scene_panel", panel)

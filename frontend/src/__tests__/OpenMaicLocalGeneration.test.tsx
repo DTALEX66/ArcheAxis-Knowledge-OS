@@ -6,6 +6,7 @@ import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { OpenMaicLocalGeneration } from "../components/OpenMaicLocalGeneration";
 import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
+import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourneySpace";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { documentPin } from "../presentation/openMaicGeneration";
 import { sha256 } from "../presentation/exchangeProof";
@@ -80,7 +81,7 @@ function fixture({ lostOutlineAck = false, missingOutline = false, wrongScene = 
   });
 }
 
-async function mount(inClassroom = false) {
+async function mount(inClassroom: boolean | "directory" = false) {
   const session = new CoreWorkingStateSession({
     read: async () => structuredClone(savedWorkspace),
     write: async ({ workspace_id, restore_epoch, state_revision, state }) => {
@@ -96,12 +97,57 @@ async function mount(inClassroom = false) {
   await session.load();
   const open = vi.fn();
   const { container, unmount } = render(<CoreWorkingStateProvider session={session}>
-    {inClassroom ? <OpenMaicScenePanel /> : <OpenMaicLocalGeneration blocked={false} onBusy={vi.fn()} onOpen={open} />}
+    {inClassroom === "directory" ? <CanonicalLearningJourneySpace pageId="07" libraryTabs onOpenPage={vi.fn()}/>
+      : inClassroom ? <OpenMaicScenePanel /> : <OpenMaicLocalGeneration blocked={false} onBusy={vi.fn()} onOpen={open} />}
   </CoreWorkingStateProvider>);
-  const details = container.querySelector("section[aria-label=本地课件生成]")!.closest("details")!;
-  details.open = true;
+  if (inClassroom !== "directory") container.querySelector("section[aria-label=本地课件生成]")!.closest("details")!.open = true;
   return { open, unmount };
 }
+
+it("starts a guided course only with the chosen local model and a current reviewed material pin",async()=>{
+  const scope={workspace_id:savedWorkspace.workspace_id,restore_epoch:savedWorkspace.restore_epoch};
+  const model={...scope,revision:7,profiles:{chosen:{model:"lesson",protocol:"ollama",credential_ref:null}}};
+  const doc={...material,source_id:"s1",source_revision:"1".repeat(64)};
+  const pin=(i:number)=>({source_id:"s"+i,source_revision:String(i).repeat(64),anchor_id:"anchor"+i,
+    quote:doc.text_projection,origin:"lab"+i+".example"});
+  const decision={...scope,...documentPin(doc),issue_id:"pressure",target:pin(1),subject:"pressure",
+    unit:"kPa",action:"confirmed",evidence:[pin(2),pin(3)],expected_revision:2,note:""};
+  bridge.call.mockImplementation(async (op)=>{
+    if(op==="course_list")return {items:[],next_cursor:null};
+    if(op==="documents_list")return {documents:[doc],next_cursor:null};
+    if(op==="document_version")return doc;
+    if(op==="model_configuration_get")return model;
+    if(op==="material_review_read")return {...scope,status:"confirmed",revision:3,confirmed_for_course:true,human_checked:true,
+      record:{decision,revision:3,recorded_at:"2026-12-19 10:10:00"},
+      locations:[1,2,3].map(i=>({...pin(i),position:{type:"text",start:0,end:new TextEncoder().encode(doc.text_projection).length}}))};
+    if(op==="course_openmaic_outline_generate")throw new ApiError(503,"offline");
+    throw new Error(op);
+  });
+  await mount("directory");
+  fireEvent.click(await screen.findByRole("button",{name:"用资料生成 AI 课程"}));
+  fireEvent.click(await screen.findByRole("button",{name:"读取可用资料"}));
+  fireEvent.change(await screen.findByLabelText("用于生成的资料"), {target:{value:doc.document_id}});
+  const issue=await screen.findByLabelText("资料库中的疑点名称");
+  expect(screen.queryByLabelText("使用已确认的资料校对结果")).toBeNull();
+  fireEvent.change(screen.getByLabelText("生成目标"),{target:{value:"理解压力"}});
+  fireEvent.change(issue,{target:{value:"pressure"}});
+  const create=screen.getByRole("button",{name:"确认在本机生成大纲"});
+  expect(create).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"读取本版校对结果"}));
+  await screen.findByText(/已确认 · 第 1 版/);
+  expect(create).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"选择已配置的本地模型"}));
+  fireEvent.change(await screen.findByLabelText("生成模型"),{target:{value:"chosen"}});
+  expect(create).toBeEnabled();
+  fireEvent.click(create);
+  await waitFor(()=>expect(calls("course_openmaic_outline_generate")).toHaveLength(1));
+  expect(calls("material_review_read")).toHaveLength(2);
+  expect(calls("model_configuration_get")).toHaveLength(2);
+  expect(calls("course_openmaic_outline_generate")[0][1].body).toMatchObject({
+    source:documentPin(doc),require_confirmed_review:true,confirmed_review:{issue_id:"pressure",revision:3},
+    local_profile:{...scope,revision:7,profile_id:"chosen"},
+  });
+});
 
 async function enter(inClassroom = false) {
   const mounted = await mount(inClassroom);

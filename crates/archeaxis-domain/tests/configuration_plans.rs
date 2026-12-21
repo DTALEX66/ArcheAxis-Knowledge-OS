@@ -61,6 +61,61 @@ fn plans_follow_persisted_revision_epoch_and_never_expose_credentials_or_artifac
 }
 
 #[test]
+fn cloud_profiles_affect_the_saved_identity_but_never_create_local_plans() {
+    let mut saved = model_configuration::Configuration {
+        workspace_id: "a".repeat(32),
+        restore_epoch: "initial".into(),
+        schema: "archeaxis.model-configuration/v1".into(),
+        revision: 4,
+        profiles: Default::default(),
+        bindings: vec![],
+    };
+    saved.profiles.insert(
+        "remote-only".into(),
+        Profile {
+            endpoint: "https://api.example.org/v1".into(),
+            protocol: "openai-buffered".into(),
+            model: "synthetic-cloud".into(),
+            credential_ref: Some(format!("aak_cred_{}", "a".repeat(32))),
+            max_tokens: 2048,
+            timeout_s: 30,
+        },
+    );
+    let cloud = catalog(saved.clone(), vec![]).unwrap();
+    assert!(cloud.plans.is_empty());
+    assert_eq!(cloud.configuration_revision, 4);
+    saved.profiles.insert(
+        "local".into(),
+        Profile {
+            endpoint: "http://[::1]:11434".into(),
+            protocol: "ollama".into(),
+            model: "synthetic-local".into(),
+            credential_ref: None,
+            max_tokens: 2048,
+            timeout_s: 30,
+        },
+    );
+    let mixed = catalog(saved.clone(), vec![]).unwrap();
+    assert_eq!(mixed.plans.len(), 2);
+    assert!(mixed.plans.iter().all(|p| p.profile_id == "local"));
+    assert_eq!(mixed.plans[0].source.as_deref(), Some("http://[::1]:11434"));
+    assert!(mixed.plans[1].source.is_none());
+    let raw = serde_json::to_string(&mixed).unwrap();
+    for hidden in [
+        "api.example.org",
+        "remote-only",
+        "synthetic-cloud",
+        "aak_cred_",
+    ] {
+        assert!(!raw.contains(hidden));
+    }
+    saved.profiles.get_mut("remote-only").unwrap().model = "other".into();
+    let changed = catalog(saved, vec![]).unwrap();
+    assert_ne!(mixed.configuration_sha256, changed.configuration_sha256);
+    assert_ne!(mixed.plans[0].plan_id, changed.plans[0].plan_id);
+}
+
+#[test]
 fn invalid_remote_profile_cannot_be_turned_into_a_valid_plan() {
     let dir = tempfile::tempdir().unwrap();
     let conn = init_workspace(dir.path().join("db").to_str().unwrap()).unwrap();
