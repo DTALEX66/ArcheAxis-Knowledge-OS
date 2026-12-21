@@ -42,7 +42,7 @@ denied for commit.
 
 ## 已实际归档
 
-[本轮旧研究说明与治理经验](history/repository-hygiene-20261221/README.md)已从活入口分离，原路径保留导航。版本证明、运行依赖和真实资料不在这一批。
+[本轮历史说明与接手记录](history/repository-hygiene-20261221/README.md)已从活入口分离，原路径保留导航。版本证明、运行依赖和真实资料不在这一批。
 
 ## Required records before a move
 

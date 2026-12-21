@@ -18,6 +18,15 @@
       "bytes": 6254,
       "sha256": "e5cfbf7048959c35d855586d8706773364983f0bfe4852ee4d7550d7746458ad",
       "former_path": "active_aaos_compatibility_landing"
+    },
+    {
+      "original_path": "docs/current/AAOS-BACKEND-SCOPE-20261013.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/backend-handoff-scope-20261013.source.md",
+      "source_commit": "5003e06585ada128ac5da0e96b4a3ac2a8c4610a",
+      "source_git_blob": "b3e982c35e8554c7636589b13e822e793eea3a49",
+      "bytes": 1230,
+      "sha256": "7cb1612cbb7b8fdc4539e5e02401e780154266a81f390cbc3a7be7fd7d34915e",
+      "former_path": "redirect"
     }
   ]
 }

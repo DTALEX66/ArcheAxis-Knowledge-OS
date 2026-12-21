@@ -2,7 +2,7 @@
 
 [稳定主线](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) · [现行集成](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) · [历史归档](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/README.md)
 
-这里管理仓库入口和引用，不定义产品能力，也不替代验收门槛。
+这里管理仓库入口和引用，不定义产品能力，也不替代验收门槛。 文件身份及旧路径见[文档路由登记](AAOS-AUTHORITY-ROUTES.json)。
 
 | 引用 | 用途 | 禁止混淆 |
 | --- | --- | --- |
