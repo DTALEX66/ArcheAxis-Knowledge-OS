@@ -117,8 +117,11 @@ def pause_first_use_guide(page) -> None:
     opened_by_user = False
     guide = page.get_by_role("dialog", name="首次使用引导", exact=True)
     if page.locator("[data-fusion-workspace]").count() and not guide.is_visible():
-        # The fusion workspace offers onboarding on demand.
-        page.get_by_role("button", name="使用引导", exact=True).click()
+        # The fusion workspace offers onboarding through the visible utilities menu.
+        utility = page.locator("details.orbit-utilities")
+        if not utility.evaluate("(node) => node.open"):
+            utility.locator(":scope > summary").click()
+        utility.get_by_role("button", name="使用引导", exact=True).click()
         opened_by_user = True
     guide.wait_for(state="visible")
     guide.get_by_role("button", name="暂时跳过，暂停并关闭首次使用引导", exact=True).click()
@@ -250,6 +253,7 @@ def navigate_ui_page(page, page_id: str) -> None:
         target = rail.locator(selector)
         drawer = page.get_by_role('dialog', name='产品导航', exact=True)
         if not target.count():
+            show_status_tools(page)
             rail.get_by_role('button', name='全部页面，打开产品导航', exact=True).click()
             drawer.wait_for(state='visible')
             pages = drawer.locator('details.fusion-all-pages')
@@ -284,6 +288,9 @@ def select_ui_theme(page, theme: str) -> None:
     opened = not picker.is_visible()
     summary = page.get_by_label("界面与工具设置", exact=True)
     if opened:
+        utilities = page.locator("details.orbit-utilities")
+        if not utilities.evaluate("el=>el.open"):
+            utilities.locator(":scope > summary").click()
         summary.click()
     try:
         assert picker.locator("option").evaluate_all("(nodes) => nodes.map(node => node.value)") == list(AAOS_THEME_IDS)
@@ -296,6 +303,8 @@ def select_ui_theme(page, theme: str) -> None:
 
 def check_navigation_drawer(page) -> dict[str, object]:
     trigger = page.get_by_role("button", name="全部页面，打开产品导航")
+    if not trigger.is_visible() and page.locator("details.orbit-utilities").count():
+        show_status_tools(page)
     if not trigger.is_visible():
         return {"state":"desktop-sidebar", "drawer_required":False}
     trigger.click()
@@ -305,6 +314,8 @@ def check_navigation_drawer(page) -> dict[str, object]:
     # child pages belong to their active group, rather than a flat 22-item rail.
     expected = {"01", "02", "06", "05", "13", "15", "17", "19"}
     if page.locator('[data-fusion-workspace]').count():
+        expected = {"01", "02", "06", "05", "13", "19"}
+        assert drawer.get_by_role("button", name="全部能力与规划", exact=True).is_visible()
         rails = drawer.get_by_role('navigation', name='主空间导航', exact=True)
         daily = rails.locator('ul[aria-label="日常工作流"] button[data-page-id], ul[aria-label="固定入口"] button[data-page-id]')
         pages = drawer.locator('details.fusion-all-pages')
@@ -323,7 +334,7 @@ def check_navigation_drawer(page) -> dict[str, object]:
     page.keyboard.press("Escape")
     drawer.wait_for(state="detached")
     page.wait_for_timeout(150)
-    assert trigger.evaluate("node => document.activeElement === node"), "drawer did not restore trigger focus"
+    assert_nav_disclosure_focus(page, trigger)
     return {"state":"PASS", "drawer_required":True, "primary_entry_count":len(expected), "focus_trapped":True}
 
 BRAND_ASSET_DIR = ROOT / "frontend" / "src" / "assets"
@@ -707,11 +718,28 @@ def host_bridge_stub(
     documents: list[dict[str, object]] | None = None,
     failing_operations: dict[str, int] | None = None,
     stateful_documents: bool = False,
+    learning_focus_fixture: bool = False,
 ) -> str:
     import json
 
+    fixture = HOST_BRIDGE_STUB_TEMPLATE
+    if learning_focus_fixture:
+        key="a0-focus-assessment-item"
+        assessment={"item_key":key,"assessment_id":"a0-focus-assessment","knowledge_id":"a0-focus-accepted",
+                    "knowledge_version":"a0-focus-accepted","question":"哪条固定证据支持结论？",
+                    "content":"合成实验：两份独立记录一致。","source_id":None,"anchor_id":None,
+                    "knowledge_state":{"knowledge_id":"a0-focus-accepted","status":"accepted","active":True,"currentness":"current"}}
+        focus_bodies={
+            "learning_items":{"items":[{"item_key":key,"display_title":"AAOS 聚焦模式实测题","next_review":"2020-01-01T00:00:00Z"}],"count":1},
+            "assessment_get":assessment,
+            "knowledge_get":{"knowledge_id":assessment["knowledge_id"],"status":"accepted","body":assessment["content"],"version":"1","source_id":None,"anchor_id":None},
+            "learning_state":{"item_key":key,"learner":{"assessment":assessment,"references":[{"knowledge_id":assessment["knowledge_id"],"active":True}],"event_count":0,"correct_streak":0,"scheduled_events":0,"unscheduled_events":0},"machine":{"status":"not_recorded"}},
+            "learning_history":{"item_key":key,"events":[]},
+            "course_list":{"items":[],"next_cursor":None},
+        }
+        fixture=fixture.replace("    learning_items: { items: [], count: 0 },","    ..."+json.dumps(focus_bodies,ensure_ascii=False)+",",1)
     return (
-        HOST_BRIDGE_STUB_TEMPLATE.replace("__A0_SOURCES__", json.dumps([A0_SOURCE]))
+        fixture.replace("__A0_SOURCES__", json.dumps([A0_SOURCE]))
         .replace("__A0_DOCUMENTS__", json.dumps(documents if documents is not None else []))
         .replace("__A0_FAULTS__", json.dumps(failing_operations or {}))
         .replace("__A0_STATEFUL_DOCUMENTS__", A0_STATEFUL_DOCUMENTS if stateful_documents else "const documentFixture = null;")
@@ -763,7 +791,7 @@ def live_region_texts(page, scope: str = "") -> list[str]:
 
 def read_navigation_levels(page) -> dict[str, object]:
     """UI-02 in a real layout engine: primary labels, secondary groups, tertiary object path."""
-    page.get_by_role("button", name="全部页面，打开产品导航").click()
+    reveal_product_navigation(page).click()
     drawer = page.get_by_role("dialog", name="产品导航")
     drawer.wait_for()
     # The icon span sits in the same button; only the label span carries text. Selecting the
@@ -777,10 +805,16 @@ def read_navigation_levels(page) -> dict[str, object]:
         """nodes => nodes.map((node) => ({ text: node.textContent.trim(),
           width: node.getBoundingClientRect().width }))""")
     assert labels and all(entry["width"] > 8 for entry in labels), labels
-    assert len(labels) == 11, labels  # six daily entries + three knowledge children + two fixed
-    assert [entry["text"] for entry in labels][:6] == ["工作台", "知识", "学习", "研究专题", "AI", "资源"], labels
-    assert {entry["text"] for entry in labels[6:9]} == {"阅读与编辑", "双链与图谱", "版本、来源与历史"}, labels
-    assert {entry["text"] for entry in labels[9:]} == {"全部能力", "设置"}, labels
+    assert [entry["text"] for entry in labels] == [
+        "工作台","资料库","学习库","研究库","AI 库","阅读与编辑",
+        "导入导出与互通","版本、来源与历史","设置"
+    ],labels
+    assert drawer.get_by_role("button",name="全部能力与规划",exact=True).is_visible()
+    pages=drawer.locator("details.fusion-all-pages")
+    pages.locator(":scope > summary").click()
+    graph=pages.get_by_role("button",name="双链与图谱",exact=True)
+    assert graph.is_visible() and graph.get_attribute("data-page-id")=="04"
+    pages.locator(":scope > summary").click()
 
     sections = drawer.locator("ul[aria-label='资料库对象导航'] button")
     section_count = sections.count()
@@ -799,7 +833,7 @@ def read_navigation_levels(page) -> dict[str, object]:
     # The object path is the tertiary level of the product navigation, so it lives in
     # that drawer rather than in the page frame.
     def drawer_trail() -> str:
-        page.get_by_role("button", name="全部页面，打开产品导航").click()
+        reveal_product_navigation(page).click()
         panel = page.get_by_role("dialog", name="产品导航")
         panel.wait_for()
         node = panel.locator("nav[aria-label='对象导航路径']")
@@ -811,29 +845,29 @@ def read_navigation_levels(page) -> dict[str, object]:
 
     # The ordinary trail carries the source's display name and saved-version state.
     # Read the immutable identity through the actual diagnostics action instead.
-    receipt_button = page.get_by_role("button", name="状态与诊断：原件与来源详细信息", exact=True)
+    receipt_button = page.get_by_role("button", name="查看诊断：原件与来源详细信息", exact=True)
     receipt_button.wait_for()
     trail = drawer_trail()
     assert A0_SOURCE["original_name"] in trail and "来源原件" in trail and "已保存原件" in trail, trail
     assert A0_SOURCE["source_id"] not in trail and A0_SOURCE["source_revision"] not in trail, trail
     assert source_button.get_attribute("aria-current") == "true", "source selection was not retained"
     receipt_button.click()
-    diagnostic = page.get_by_role("dialog", name="运行诊断", exact=True)
+    diagnostic = page.get_by_role("dialog", name="系统与诊断", exact=True)
     diagnostic.wait_for()
     payload = diagnostic.locator(".diagnostic-console-list details[open] pre")
     assert payload.count() == 1, "the selected source diagnostic payload is not unique"
     source_identity = json.loads(payload.inner_text())
     assert source_identity == {key: A0_SOURCE[key] for key in ("source_id", "source_revision", "sha256")}, source_identity
-    diagnostic.get_by_role("button", name="关闭运行诊断", exact=True).click()
+    diagnostic.get_by_role("button", name="关闭系统与诊断", exact=True).click()
     diagnostic.wait_for(state="detached")
     assert drawer_trail() == trail, "diagnostics changed the selected source"
 
     page.evaluate("location.hash = 'space=learning'")
     page.get_by_role("heading", name="学习").first.wait_for()
-    page.get_by_role("button", name="全部页面，打开产品导航").click()
+    reveal_product_navigation(page).click()
     learning_drawer = page.get_by_role("dialog", name="产品导航")
     learning_drawer.wait_for()
-    assert learning_drawer.get_by_role("button", name="学习", exact=True).count() == 1, "learning primary entry missing"
+    assert learning_drawer.get_by_role("button", name="学习库", exact=True).count() == 1, "learning primary entry missing"
     page.keyboard.press("Escape")
     learning_drawer.wait_for(state="detached")
     return {
@@ -980,6 +1014,17 @@ def measure_geometry(page, bands: dict[str, str]) -> dict[str, object]:
               unscrollableBands.push([name, band.node.scrollHeight, band.node.clientHeight, style.overflowY]);
             }
           }
+          const toolbar = document.querySelector('.stitch-window-tools');
+          if (toolbar) {
+            const style=getComputedStyle(toolbar);
+            for (const [axis, scroll, client, mode] of [
+              ["x",toolbar.scrollWidth,toolbar.clientWidth,style.overflowX],
+              ["y",toolbar.scrollHeight,toolbar.clientHeight,style.overflowY]
+            ]) {
+              if (scroll > client + 1 && !['auto','scroll'].includes(mode))
+                unscrollableBands.push(["status-tools-"+axis,scroll,client,mode]);
+            }
+          }
           const escapedChildren = [];
           for (const name of names) {
             const band = bands[name];
@@ -1074,10 +1119,12 @@ def check_status_accessibility(page) -> dict[str, object]:
     """Rendered status text, targets and actual focus shadows, including alpha composition."""
     layout = page.evaluate("""() => {
       const bar = document.querySelector('.stitch-window-tools').getBoundingClientRect();
-      const pill = document.querySelector('.stitch-connection-state');
+      const pill = document.querySelector('details.orbit-utilities > summary') ?? document.querySelector('.stitch-connection-state');
       const rect = pill.getBoundingClientRect();
-      const range = document.createRange(); range.selectNodeContents(pill);
-      return {lines: new Set([...range.getClientRects()].map(r => r.top)).size,
+      const lines = [...pill.childNodes].filter(node=>node.nodeType===Node.TEXT_NODE && node.textContent.trim()).flatMap(node=>{
+        const range=document.createRange(); range.selectNodeContents(node); return [...range.getClientRects()].map(r=>r.top);
+      });
+      return {lines: new Set(lines).size,
         spillsAboveBar: Math.max(0, bar.top - rect.top),
         spillsBelowBar: Math.max(0, rect.bottom - bar.bottom),
         controls: [...document.querySelectorAll('.stitch-window-tools > button, .stitch-window-tools .stitch-window-tool-settings')]
@@ -1090,7 +1137,8 @@ def check_status_accessibility(page) -> dict[str, object]:
     }""")
     layout["viewport"] = page.viewport_size
     labels = {c["label"] for c in layout["controls"]}
-    assert {"打开全局命令", "界面与工具设置"} <= labels, layout
+    fusion = bool(page.locator("[data-fusion-workspace]").count())
+    assert {"打开全局命令", "设置" if fusion else "界面与工具设置"} <= labels, layout
     assert layout["lines"] == 1, layout
     assert layout["spillsAboveBar"] == layout["spillsBelowBar"] == 0, layout
     assert all(c["width"] >= 24 and c["height"] >= 24 and c["reachable"] and c["inBar"]
@@ -1165,6 +1213,19 @@ def check_status_accessibility(page) -> dict[str, object]:
         focus.append({"label": style["label"], "contrast": max(ratios), "shadow": style["shadow"],
                       "outline": style.get("outline")})
     page.evaluate("document.activeElement.blur()")
+    if fusion:
+        utilities = page.locator("details.orbit-utilities")
+        summary = utilities.locator(":scope > summary")
+        summary.focus()
+        page.keyboard.press("Enter")
+        detailed = utilities.get_by_label("界面与工具设置", exact=True)
+        detailed.wait_for(state="visible")
+        expanded = utilities.get_by_role("status").evaluate("el=>{const r=el.getBoundingClientRect(), panel=el.parentElement.getBoundingClientRect(), text=document.createRange();text.selectNodeContents(el);return {lines:new Set([...text.getClientRects()].map(i=>i.top)).size, inside:r.top>=panel.top && r.bottom<=panel.bottom && r.left>=panel.left && r.right<=panel.right}}")
+        assert expanded["lines"] == 1 and expanded["inside"], expanded
+        detailed.focus()
+        assert detailed.evaluate("el=>el===document.activeElement")
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => !document.querySelector('details.orbit-utilities').open")
     return {**layout, "focus": focus}
 
 
@@ -1197,9 +1258,28 @@ def check_current_destination(page) -> dict[str, object]:
         low, high = sorted((luminance(a), luminance(b)))
         return (high + .05) / (low + .05)
 
-    text = ratio(style["text"], style["surface"])
-    assert style["edgeWidth"] >= 1 and style["edgeStyle"] == "solid", style
-    edge = min(ratio(style["edge"], style[key]) for key in ("rail", "surface"))
+    if current.locator(".tide-lens").count():
+        # r6 paints the current state on a glass lens over a gradient, not on
+        # the button itself. Read actual browser pixels for the persistent mark.
+        box = current.bounding_box()
+        assert box and box["width"] > 32 and box["height"] > 20, box
+        shot = Image.open(BytesIO(page.screenshot())).convert("RGB")
+        x = round(box["x"]+box["width"]/2)
+        y = round(box["y"]+box["height"])
+        rgb = lambda pos: "rgb(%d, %d, %d)" % shot.getpixel(pos)
+        mark = rgb((x,y-4))
+        fill = rgb((x,y-7))
+        neighbor = rgb((x+12,y-4))
+        top = rgb((x,round(box["y"])+7))
+        text = min(ratio(style["text"],fill),ratio(style["text"],top))
+        edge = min(ratio(mark,neighbor),ratio(mark,fill))
+        cue = current.evaluate("e=>{const s=getComputedStyle(e,'::after');return {width:parseFloat(s.width),rule:parseFloat(s.borderBlockStartWidth)}}")
+        assert cue["width"] >= 12 and cue["rule"] >= 2, cue
+        style.update({"surface":fill,"rendered_persistent_cue":mark})
+    else:
+        text = ratio(style["text"], style["surface"])
+        assert style["edgeWidth"] >= 1 and style["edgeStyle"] == "solid", style
+        edge = min(ratio(style["edge"], style[key]) for key in ("rail", "surface"))
     assert text >= 4.5 and edge >= 3, (style, text, edge)
     for _ in range(30):
         page.keyboard.press("Tab")
@@ -1219,6 +1299,7 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
     """Prove the rendered gates reject injected defects and recover after removal."""
     results = []
     def geometry():
+        dismiss_status_tools(page)
         return check_geometry(measure_geometry(page, CHROME_BANDS), width=width, height=height,
                               scale=scale, bands=CHROME_BANDS)
     faults = (
@@ -1235,8 +1316,9 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
               const parent = document.querySelector(selector);
               parent.dataset.savedStyle = parent.getAttribute('style') || '';
               parent.style.overflow = 'visible';
+              parent.style.position = 'relative';
               const el = document.createElement('div'); el.id = 'a0-injected-fault';
-              el.style.cssText = 'position:fixed;left:10px;top:0;width:80px;height:100vh;background:red';
+              el.style.cssText = 'position:absolute;left:10px;top:0;width:80px;height:100vh;background:red';
               parent.appendChild(el);
             }""", fault)
         else:
@@ -1248,6 +1330,7 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
         except AssertionError:
             rejected = True
         finally:
+            dismiss_status_tools(page)
             page.evaluate("""() => {
               document.querySelector('#a0-injected-fault')?.remove();
               for (const el of document.querySelectorAll('[data-saved-style]')) {
@@ -1256,6 +1339,7 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
             }""")
         assert rejected, f'gate accepted injected {name}'
         checker()
+        dismiss_status_tools(page)
         results.append({"fault": name, "injected": "FAIL", "removed": "PASS"})
     # Use the actual product labels, including the longer native-host states.
     source = (ROOT / 'frontend/src/components/StatusBar.tsx').read_text(encoding='utf-8')
@@ -1373,7 +1457,7 @@ def read_template_surface(page, label: str) -> dict[str, object]:
     assert list_state.first.get_attribute("role") is None, "the empty list speaks twice"
     text = section.first.inner_text()
     # The count line has to report the read it performed, not a plausible collection.
-    assert "本次完整读回 0 个文档对象，其中 0 个带可解析模板属性" in text, text
+    assert "已读 0 份文档 · 0 份模板" in text and "结果可能不完整" not in text,text
     assert "无效模板属性不参与集合汇总" not in text, text
     assert live_region_texts(page, TEMPLATE_SECTION_SELECTOR) == [""], live_region_texts(page, TEMPLATE_SECTION_SELECTOR)
 
@@ -1498,8 +1582,8 @@ def read_template_failure(browser, problems: list[str]) -> dict[str, object]:
         assert section.first.get_by_text("模板对象读取失败，请重试。").count() == 1, section.first.inner_text()
         assert page.locator("nav[aria-label='已保存模板'] button").count() == 0, "an unretrieved object was listed"
         empty_state = page.locator("nav[aria-label='已保存模板'] p").first.inner_text()
-        assert "未能完整读回" in empty_state and "当前集合是否为空未知" in empty_state, empty_state
-        assert "本次完整读回" not in section.first.inner_text(), section.first.inner_text()
+        assert "当前集合是否为空未知" in empty_state and "已有草稿保留" in empty_state,empty_state
+        assert "已读 0 份文档" not in section.first.inner_text(),section.first.inner_text()
         # One event, one region: the failure is announced from the launcher's own status element
         # and from nowhere else on the page.
         spoken = live_region_texts(page, TEMPLATE_SECTION_SELECTOR)
@@ -1542,32 +1626,74 @@ def visible_control_box(locator) -> dict[str, object]:
       return {width:Math.max(0,right-left),height:Math.max(0,bottom-top),rawWidth:r.width,rawHeight:r.height,
         lineHeight:Number.isFinite(parseFloat(style.lineHeight)) ? parseFloat(style.lineHeight) : null,fontSize:parseFloat(style.fontSize),
         reachable:!!hit&&(hit===node||node.contains(hit)||(!!owner&&(owner===node||node.contains(owner)))),
+        receiver:hit?.outerHTML?.slice(0,180),
         label:node.getAttribute('aria-label')||node.textContent};
     }""")
 
 
+def show_status_tools(page):
+    menu=page.locator("details.orbit-utilities")
+    if menu.count() and not menu.evaluate("el=>el.open"):
+        menu.locator(":scope > summary").click()
+    return menu
+
+
+def dismiss_status_tools(page):
+    open_summary=page.locator("details.orbit-utilities[open] > summary")
+    if open_summary.is_visible():
+        open_summary.click()
+    assert page.locator("details.orbit-utilities[open]").count()==0
+
+
+def reveal_product_navigation(page):
+    trigger=page.get_by_role("button",name="全部页面，打开产品导航",exact=True)
+    if not trigger.is_visible():
+        show_status_tools(page)
+    return trigger
+
+
+def assert_nav_disclosure_focus(page, trigger):
+    menu=page.locator("details.orbit-utilities")
+    restored=trigger if trigger.is_visible() else menu.locator(":scope > summary")
+    assert restored.is_visible() and restored.evaluate("node=>node===document.activeElement"), "drawer did not restore reachable origin focus"
+
+
 def check_top_navigation_actions(page, *, diagnostics_suspended: bool) -> None:
-    """Require each action; quarantine adds recheck instead of removing diagnostics."""
-    # The Stitch titlebar keeps settings and diagnostics in the status tools, and the
-    # window controls in their own group; the old right-hand action cluster is gone.
-    settings = page.get_by_label('界面与工具设置', exact=True)
-    assert settings.count() == 1 and settings.is_visible() and settings.is_enabled(), 'settings action missing'
+    """Check persistent settings and disclosure actions without treating them as one control."""
     tools = page.locator('.stitch-window-tools')
-    diagnostic = tools.get_by_role('button', name='运行诊断', exact=True)
-    assert diagnostic.count() == 1 and diagnostic.is_visible(), 'diagnostic action missing'
-    assert diagnostic.is_disabled() == diagnostics_suspended, 'diagnostic action state'
-    recheck = tools.get_by_role('button', name='重新检查诊断连接', exact=True)
-    assert recheck.count() == int(diagnostics_suspended), 'diagnostic recheck disagrees with quarantine'
-    if diagnostics_suspended:
-        assert recheck.is_visible() and recheck.is_enabled(), 'diagnostic recheck unavailable'
+    menu = tools.locator('details.orbit-utilities')
+    if menu.count():
+        direct=tools.get_by_role('button', name='设置', exact=True)
+        assert direct.count()==1 and direct.is_visible() and direct.is_enabled()
+        box=visible_control_box(direct)
+        assert box['width']>=24 and box['height']>=24 and box['reachable'],box
+        show_status_tools(page)
+    try:
+        settings = tools.get_by_label('界面与工具设置', exact=True)
+        assert settings.count() == 1 and settings.is_visible() and settings.is_enabled(), 'settings action missing'
+        diagnostic = tools.get_by_role('button', name='系统与诊断', exact=True)
+        assert diagnostic.count() == 1 and diagnostic.is_visible(), 'diagnostic action missing'
+        assert diagnostic.is_disabled() == diagnostics_suspended, 'diagnostic action state'
+        recheck = tools.get_by_role('button', name='重新检查诊断连接', exact=True)
+        assert recheck.count() == int(diagnostics_suspended), 'diagnostic recheck disagrees with quarantine'
+        if diagnostics_suspended:
+            assert recheck.is_visible() and recheck.is_enabled(), 'diagnostic recheck unavailable'
+        actions=[settings,recheck if diagnostics_suspended else diagnostic]
+        if menu.count():
+            actions.append(tools.get_by_role("button",name="全部页面，打开产品导航",exact=True))
+        for action in actions:
+            assert action.is_visible() and action.is_enabled()
+            box=visible_control_box(action)
+            assert box['width']>=24 and box['height']>=24 and box['reachable'],box
+    finally:
+        if menu.count() and menu.evaluate("el=>el.open"):
+            menu.locator(":scope > summary").click()
 
 
 def check_shell_pointer_targets(page, *, diagnostics_suspended: bool = False) -> list[dict[str, object]]:
     check_top_navigation_actions(page, diagnostics_suspended=diagnostics_suspended)
     assert page.get_by_role('button', name='打开全局命令', exact=True).is_visible()
-    assert page.get_by_label('界面与工具设置', exact=True).is_visible()
-    # One navigation affordance replaces the old wide search field at every size.
-    assert page.get_by_role('button', name='全部页面，打开产品导航', exact=True).is_visible()
+    assert (page.get_by_role('button', name='全部页面，打开产品导航', exact=True, include_hidden=True).count()==1)
     targets=[]
     for node in page.locator('.fusion-header button,.fusion-rail button').all():
         if not node.is_visible():
@@ -1583,15 +1709,24 @@ def check_shell_pointer_targets(page, *, diagnostics_suspended: bool = False) ->
 
 def check_product_navigation_targets(page) -> dict[str, object]:
     trigger=page.get_by_role('button', name='全部页面，打开产品导航', exact=True)
+    if not trigger.is_visible() and page.locator("details.orbit-utilities").count():
+        show_status_tools(page)
     if not trigger.is_visible():
         return {'presentation':'sidebar', 'tested':False}
     entries=[]
     for target in ('01','02','06','05','13','15','17','19'):
+        if not trigger.is_visible():
+            show_status_tools(page)
         trigger.click()
         drawer=page.get_by_role('dialog', name='产品导航', exact=True)
         drawer.wait_for()
+        drawer.evaluate("el=>Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations!=Infinity).map(a=>a.finished.catch(()=>null)))")
         check_menu_text(drawer)
         node=drawer.get_by_role('navigation', name='主空间导航', exact=True).locator(f'[data-page-id="{target}"]')
+        if not node.count() or not node.is_visible():
+            pages=drawer.locator('details.fusion-all-pages')
+            pages.locator(':scope > summary').click()
+            node=pages.locator(f'[data-page-id="{target}"]')
         node.scroll_into_view_if_needed()
         box=visible_control_box(node)
         close=visible_control_box(drawer.get_by_role('button', name='关闭导航', exact=True))
@@ -1602,12 +1737,14 @@ def check_product_navigation_targets(page) -> dict[str, object]:
         page.locator(f'[data-current-page-id="{target}"]').wait_for()
         content = check_business_controls(page)
         entries.append({'page_id':target,'target':box,'close':close,'content':content})
+    if not trigger.is_visible():
+        show_status_tools(page)
     trigger.click()
     drawer=page.get_by_role('dialog', name='产品导航', exact=True)
     drawer.get_by_role('button', name='关闭导航', exact=True).click()
     drawer.wait_for(state='detached')
     page.wait_for_timeout(150)
-    assert trigger.evaluate('node => document.activeElement === node')
+    assert_nav_disclosure_focus(page, trigger)
     return {'presentation':'drawer','tested':True,'entries':entries,'close_restores_focus':True}
 
 
@@ -1620,6 +1757,29 @@ def wait_reader_fit(page) -> None:
       return card && center && card.left >= center.left && card.right <= center.right;
     }""")
 
+
+
+def check_reader_batch_tools(reader, editor):
+    """Reach folder tools through Properties without changing or hiding the reader."""
+    props=reader.get_by_role("button",name="属性与引用",exact=True)
+    assert props.get_attribute("aria-expanded")=="false"
+    folder=reader.locator("input[aria-label='选择文件夹']")
+    assert not folder.is_visible()
+    props.click()
+    batch=reader.locator("details.reader-batch-tools")
+    batch.wait_for(state="visible")
+    assert batch.count()==folder.count()==1
+    assert folder.evaluate("(el,owner)=>el.closest('details')===owner",batch.element_handle())
+    assert batch.get_attribute("open") is None and not folder.is_visible()
+    batch.locator(":scope > summary").click()
+    folder.wait_for(state="visible")
+    assert folder.evaluate("el=>el.webkitdirectory && el.multiple")
+    batch.locator(":scope > summary").click()
+    folder.wait_for(state="hidden")
+    assert batch.get_attribute("open") is None
+    props.click()
+    assert props.get_attribute("aria-expanded")=="false"
+    assert "绑定历史正文 1 v1" in editor.inner_text()
 
 
 def read_semantic_reading(browser, viewport, problems, theme):
@@ -1651,17 +1811,7 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert reader.locator("input[aria-label='导入原件']").count() == 0
         # Batch link/attachment work is an explicit, normally collapsed reader
         # tool. Its retained file input must not leak into the default reading UI.
-        batch = reader.locator('details.reader-batch-tools')
-        folder = reader.locator("input[aria-label='选择文件夹']")
-        assert batch.count() == folder.count() == 1
-        assert batch.get_attribute('open') is None and not folder.is_visible()
-        assert folder.evaluate("(node, owner) => node.closest('details') === owner", batch.element_handle())
-        batch.locator(':scope > summary').click()
-        folder.wait_for(state='visible')
-        batch.locator(':scope > summary').click()
-        folder.wait_for(state='hidden')
-        assert batch.get_attribute('open') is None
-        assert "绑定历史正文 1 v1" in editor.inner_text(), 'batch tools changed the opened document'
+        check_reader_batch_tools(reader, editor)
         properties = reader.get_by_role('button', name='属性与引用', exact=True)
         details_owner = reader.locator('.stitch-reader-details').element_handle()
         assert details_owner is not None and not reader.locator('.stitch-reader-details').is_visible()
@@ -1676,8 +1826,10 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert not any(call["operation"] == "document_draft" for call in calls), calls
         inspector = page.get_by_role("complementary", name="相关资料", exact=True)
         if not inspector.is_visible():
+            show_status_tools(page)
             page.get_by_role("button", name="显示相关资料", exact=True).click()
         inspector.wait_for(state="visible")
+        dismiss_status_tools(page)
         wait_reader_fit(page)
         assert "引用目标 1" in inspector.inner_text()
         geometry = page.evaluate("""() => {
@@ -1714,12 +1866,14 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert properties.get_attribute('aria-expanded') == 'false'
         assert details_owner.evaluate("node => node === document.querySelector('.stitch-reader-details')")
         assert "绑定历史正文 1 v1" in editor.inner_text(), 'closing properties changed the document'
+        show_status_tools(page)
         page.locator(".dock-layout-options > summary").scroll_into_view_if_needed()
         geometry["layout_target"] = visible_control_box(page.locator('.dock-layout-options > summary'))
         assert geometry["layout_target"]["reachable"], geometry
         page.locator('.dock-layout-options > summary').click()
         assert page.locator('.dock-layout-options').get_attribute('open') is not None
         page.locator('.dock-layout-options > summary').click()
+        dismiss_status_tools(page)
         # Read the document after returning the available width to the main panel.
         wait_reader_fit(page)
         # Global chrome leaves a shorter reading viewport: use its actual scroll path,
@@ -1734,7 +1888,10 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert abs(area["width"] - area["rawWidth"]) <= 1 and area["width"] >= 280, geometry
         assert abs(paragraph["width"] - paragraph["rawWidth"]) <= 1, geometry
         assert area["fontSize"] >= 17 and area["height"] >= min(4 * area["lineHeight"], area["rawHeight"]), geometry
+        show_status_tools(page)
         page.get_by_role("button", name="显示相关资料", exact=True).click()
+        inspector.wait_for(state="visible")
+        dismiss_status_tools(page)
         assert "引用目标 1" in inspector.inner_text()
         reader_shot = ARTIFACTS / f"semantic-reader-{theme}-{label}.png"
         page.screenshot(path=str(reader_shot), full_page=True)
@@ -1763,8 +1920,10 @@ def read_split_dock_library(browser, problems, theme):
             name="打开文档 引用目标 1 · 独立历史正文", exact=True).click()
         page.get_by_role("region", name="阅读与编辑文档视图", exact=True).wait_for()
         navigate_ui_page(page, "02")
+        show_status_tools(page)
         page.locator("details.dock-layout-options > summary").click()
         page.get_by_role("button", name="左右分栏", exact=True).click()
+        dismiss_status_tools(page)
         navigate_ui_page(page, "02")
         library = page.get_by_role("region", name="知识库文档视图", exact=True)
         library.wait_for()
@@ -1842,7 +2001,7 @@ def read_split_dock_library(browser, problems, theme):
 
 
 def check_companion_panel(page):
-    trigger = page.locator(".fusion-companion-trigger")
+    trigger = page.locator(".tide-companion-trigger")
     panel = page.locator(".fusion-companion")
     assert not panel.is_visible()
     trigger.press("Enter")
@@ -1857,7 +2016,22 @@ def check_companion_panel(page):
     assert owner.evaluate("el => el === document.querySelector('.fusion-companion')")
     assert panel.get_by_role("button", name="收起人物", exact=True).get_attribute("aria-pressed") == "true"
     panel.get_by_role("button", name="收起伴学", exact=True).click()
-    return {"ownership_retained": True, "keyboard_open_close": True, "presentation_retained": True}
+    utility = page.locator("details.orbit-utilities")
+    summary = utility.locator(":scope > summary")
+    if not utility.evaluate("(node) => node.open"):
+        summary.click()
+    from_menu = utility.locator(".fusion-companion-trigger")
+    from_menu.click()
+    panel.wait_for()
+    page.keyboard.press("Escape")
+    panel.wait_for(state="hidden")
+    target = from_menu if utility.evaluate("(node) => node.open") else summary
+    assert target.evaluate("el => el === document.activeElement"), page.evaluate("""() => ({
+        active: document.activeElement?.outerHTML?.slice(0,220),
+        utilitiesOpen: document.querySelector('details.orbit-utilities')?.open
+    })""")
+    return {"ownership_retained": True, "keyboard_open_close": True,
+            "presentation_retained": True, "utility_focus_retained": True}
 
 
 def read_catalog_at_viewport(browser, viewport, problems):
@@ -1869,15 +2043,17 @@ def read_catalog_at_viewport(browser, viewport, problems):
 
 
 def canonical_host_surface(browser, problems):
-    context, page = open_library_page(browser, problems, stub=host_bridge_stub(stateful_documents=True),
+    context, page = open_library_page(browser, problems, stub=host_bridge_stub(stateful_documents=True,learning_focus_fixture=True),
                                       viewport=DESKTOP_MATRIX[0])
     try:
+        show_status_tools(page)
         page.locator('.stitch-connection-state[data-state="available"]').wait_for()
         check_shell_pointer_targets(page)
-        diagnostic = page.get_by_role("button", name="运行诊断", exact=True)
+        show_status_tools(page)
+        diagnostic = page.locator(".stitch-window-tools").get_by_role("button", name="系统与诊断", exact=True)
         diagnostic.click()
-        dialog = page.get_by_role("dialog", name="运行诊断", exact=True)
-        dialog.get_by_role("button", name="关闭运行诊断", exact=True).click()
+        dialog = page.get_by_role("dialog", name="系统与诊断", exact=True)
+        dialog.get_by_role("button", name="关闭系统与诊断", exact=True).click()
         dialog.wait_for(state="detached")
         page.wait_for_function("document.activeElement?.matches('[data-diagnostic-trigger=true]')")
         navigation = check_product_navigation_targets(page)
@@ -1889,13 +2065,7 @@ def canonical_host_surface(browser, problems):
         editor.wait_for()
         assert "绑定历史正文 1 v1" in editor.inner_text()
         owner = editor.element_handle()
-        batch = reader.locator("details.reader-batch-tools")
-        folder = batch.get_by_label("选择文件夹")
-        assert batch.get_attribute("open") is None and not folder.is_visible()
-        batch.locator("summary").first.click()
-        folder.wait_for()
-        assert folder.evaluate("el => el.webkitdirectory && el.multiple")
-        batch.locator("summary").first.click()
+        check_reader_batch_tools(reader, editor)
         for theme in AAOS_THEME_IDS:
             select_ui_theme(page, theme)
             assert owner.evaluate("el => el.isConnected") and "绑定历史正文 1 v1" in editor.inner_text()
@@ -1906,6 +2076,10 @@ def canonical_host_surface(browser, problems):
         page.get_by_role("heading", name="资料库", exact=True).first.wait_for()
         assert page.get_by_label("导入原件", exact=True).count() == 1
         source_navigation = read_navigation_levels(page)
+        navigate_ui_page(page,"01")
+        page.get_by_role("button",name="AAOS 聚焦模式实测题",exact=True).click()
+        page.get_by_role("button",name="继续练习",exact=True).click()
+        page.locator(".stitch-learning-review details.practice-tools > summary").click()
         enter_focus = page.get_by_role("button", name="进入聚焦模式", exact=True)
         enter_focus.click()
         assert not page.locator(".fusion-rail").is_visible()
@@ -2014,6 +2188,10 @@ def main(dist: Path | None = None) -> None:
             current_destination = {}
             for theme in AAOS_THEME_IDS:
                 select_ui_theme(page, theme)
+                open_utility=page.locator("details.orbit-utilities[open] > summary")
+                if open_utility.is_visible():
+                    open_utility.click()
+                assert page.locator("details.orbit-utilities[open]").count() == 0
                 geometry = check_geometry(measure_geometry(page, CHROME_BANDS),
                     width=width, height=height, scale=scale, bands=CHROME_BANDS)
                 accessibility[theme] = check_status_accessibility(page)

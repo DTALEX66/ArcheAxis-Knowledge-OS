@@ -1,0 +1,17 @@
+{
+  "name": "aaos-mobile-companion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "desk": "node desk.mjs",
+    "portable": "node server.mjs --portable",
+    "check": "node check.mjs && node check-desk.mjs && node check-portable.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.4.299"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
+  }
+}

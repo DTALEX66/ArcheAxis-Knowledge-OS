@@ -83,6 +83,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-areas button svg, & .fusion-header [data-nav-kind=settings] span {display:none}
   & .tide-areas button:is([aria-current],:hover) {color:var(--sea)}
   & .tide-areas button[aria-current] {font-weight:700}
+  /* A quiet high-contrast cue remains legible when the glass fill is subtle. */
+  & .tide-areas button[aria-current=page]::after {
+    content:"";pointer-events:none;position:absolute;inset-inline:0;margin-inline:auto;
+    inset-block-end:3px;width:16px;border-block-start:2px solid currentColor;border-radius:2px;
+  }
   & .tide-lens, & .tide-switch button[aria-pressed=true] {
     background:linear-gradient(160deg,var(--sheen),var(--mist)),var(--wash);
     box-shadow:var(--bevel),var(--depth);border-radius:40px;

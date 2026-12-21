@@ -1,0 +1,458 @@
+{
+  "baseline": "68c9d8ef1a07fedd582ee83512d87e80b0f1ad93",
+  "sourceBranch": "work/aaos-mobile-companion-20261221",
+  "stagedTree": "5b755b59266a421bdb56a48170aca58a6e13b0c0",
+  "stagedPaths": [
+    "crates/archeaxis-api/examples/mobile/inbox.rs",
+    "crates/archeaxis-api/examples/mobile/main.rs",
+    "crates/archeaxis-api/examples/mobile/reading.rs",
+    "crates/archeaxis-api/examples/mobile/tests.rs",
+    "mobile/README.md",
+    "mobile/app.js",
+    "mobile/check-desk.mjs",
+    "mobile/check-env.mjs",
+    "mobile/check-lifecycle.mjs",
+    "mobile/check-portable.mjs",
+    "mobile/check-protocol.mjs",
+    "mobile/check.mjs",
+    "mobile/core.mjs",
+    "mobile/desk.mjs",
+    "mobile/evidence/p0-linux.md",
+    "mobile/exchange.js",
+    "mobile/server.mjs"
+  ],
+  "unstagedPaths": [
+    "mobile/README.md",
+    "mobile/app.js",
+    "mobile/check-portable.mjs",
+    "mobile/check-protocol.mjs",
+    "mobile/check.mjs",
+    "mobile/server.mjs"
+  ],
+  "untrackedPaths": [
+    "mobile/DOT-20261221.md"
+  ],
+  "preflight": [
+    "git status --short --branch",
+    "git rev-parse HEAD",
+    "git worktree list",
+    "git log -1",
+    "git ls-remote --heads origin work/aaos-mobile-companion-20261221 codex/aaos-orbit-v31-win-local main",
+    "Get-FileHash -Algorithm SHA256 -LiteralPath <patch>,<linux>",
+    "git worktree add --detach <candidate> 68c9d8ef1a07fedd582ee83512d87e80b0f1ad93",
+    "clean detached tree",
+    "git apply --stat <patch>",
+    "git apply --check --index <patch>",
+    "git apply --index <patch>",
+    "git diff --cached --name-status",
+    "git diff --cached --check",
+    "git apply --reverse --check --index <patch>",
+    "git write-tree"
+  ],
+  "finalChecks": [
+    "git apply --reverse --check --cached <patch>",
+    "git diff --cached --check",
+    "git diff --check",
+    "git diff HEAD --check",
+    "git status --short --branch --untracked-files=all",
+    "git diff --stat",
+    "git diff --cached --stat",
+    "git diff HEAD --stat",
+    "python -B -I -S -X utf8 scripts/maintenance/verify_ui_authority.py in authorityRoot"
+  ],
+  "ui": {
+    "versions": [
+      {
+        "version": "20261221-tide-liquid-r6",
+        "sha256": "82d5a13b930343dfff69d036f4ca389b343edea3f2ea3e6ad715340bbb1d24d1",
+        "bytes": 6960442,
+        "snapshot_sha256": "318ade89d4c11a27d1f36d41ec99cfe0d2234318af271ffaf70d90a59d7ccae0",
+        "parts": 21
+      },
+      {
+        "version": "20261221-tide-liquid-r5",
+        "sha256": "429775b4a92e7017b6e9cf088ac7f366bc9a0b1ed2de3cd7d96329b907ae154e",
+        "bytes": 6960186,
+        "snapshot_sha256": "4ee47890083344e658aee918876d5f6872c64d7bca7e59ee5491d288efa6b24e",
+        "parts": 21
+      },
+      {
+        "version": "20261221-tide-liquid-r4",
+        "sha256": "3ebc0c4957cf80e6716a723c3a94e4b36be136ae67b85c34c5f9062bedd6cceb",
+        "bytes": 6960166,
+        "snapshot_sha256": "7c29792ef670adce5ca4a8d5654713ef906560a5ed0aa7fbf8a74a4f64329189",
+        "parts": 21
+      },
+      {
+        "version": "20261221-tide-liquid-r3",
+        "sha256": "38b822bf4d56fc02e110b0d094f8325a0ddd91494919444e80121b5d109087c9",
+        "bytes": 6960188,
+        "snapshot_sha256": "0a6431d1eb42ecb877eeaef003978b4fba8cdabbccac98dff0f8f0d17c7b58b3",
+        "parts": 21
+      },
+      {
+        "version": "20261221-tide-liquid-r2",
+        "sha256": "6f1fb46e0701a804186045b92a61a977bc3a60b6be5f256723739d741e53143f",
+        "bytes": 6960209,
+        "snapshot_sha256": "aaba9799dc87bb75374ac05ce646b0210ea7a8365a93ad9089684da583d0042b",
+        "parts": 21
+      },
+      {
+        "version": "20261221-tide-liquid-r1",
+        "sha256": "8d032b4f0922b8b4c9d08f5246fa4d317da1617b6cfb4a3d9e4f67ffb7c3d82d",
+        "bytes": 6935941,
+        "snapshot_sha256": "d37669ccf76cb4197c2dd03d74096e04727b0cf0808b90d40c4728bfe77ad9b0",
+        "parts": 21
+      },
+      {
+        "version": "20261221-tide-liquid",
+        "sha256": "bc0d63fdf74e0f62dd9b2f9f35948a01c2712a466507604bf5b0de4ed3268264",
+        "bytes": 6931683,
+        "snapshot_sha256": "7fa01c3be559e07ca981c10d11875cbd6edb827ec9805260359a8986af681015",
+        "parts": 21
+      }
+    ],
+    "webp": {
+      "sea": "85bcdc0efb9b892b7dc9ad7b79d6822990d45606abc55fa9770d400b70f718f7",
+      "night": "a9e57d6a7fa17ef3e123782527dc826359c8295ae1ebedf0d87d48c8d6b48964",
+      "leaf": "69351ef2a2f625c6ed75398f8c6e7a24d477c54ff6ea56b59e3c9bc004ae5f7f",
+      "arch": "9bcc739b1194a4fae4d1f9be1bd7c848f70e5a41de82c507e6cf46823796e4e9",
+      "city": "848cb4cdf40e911febe27bbaad30cde956fc4736759ec92d7fd24f94f2b49e0c",
+      "wave": "8859201eee2eb57367a53b8aa54928ecf471c96842b3e918e6a7af40c8f13b75"
+    },
+    "brand_sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb"
+  },
+  "commands": [
+    {
+      "command": "npm ci --prefix mobile --ignore-scripts --no-audit --no-fund",
+      "exit": 0,
+      "result": "PASS",
+      "log": "npm-ci.log",
+      "note": "4 packages, no lockfile changes"
+    },
+    {
+      "command": "scripts\\ci\\cargo_test.bat build --offline --locked -p archeaxis-api --example mobile",
+      "exit": 0,
+      "result": "PASS",
+      "log": "cargo-build.log",
+      "note": "5 inherited warnings"
+    },
+    {
+      "command": "scripts\\ci\\cargo_test.bat test --offline --locked -p archeaxis-api --example mobile",
+      "exit": 0,
+      "result": "PASS",
+      "log": "cargo-test1.log",
+      "note": "7/7"
+    },
+    {
+      "command": "node mobile/check-desk.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "desk1.log",
+      "note": ""
+    },
+    {
+      "command": "node mobile/check.mjs",
+      "exit": 1,
+      "result": "BLOCKED",
+      "log": "r3-mismatch-entry.log",
+      "note": "raw DOT hardcoded original; r3 rejected"
+    },
+    {
+      "command": "node mobile/check-portable.mjs",
+      "exit": 1,
+      "result": "BLOCKED",
+      "log": "r3-mismatch-portable.log",
+      "note": "raw DOT hardcoded original; r3 rejected"
+    },
+    {
+      "command": "node --test mobile/check-lifecycle.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "lifecycle1.log",
+      "note": "6/6"
+    },
+    {
+      "command": "node mobile/check-protocol.mjs",
+      "exit": 1,
+      "result": "FAIL",
+      "log": "protocol1.log",
+      "note": "Chrome 159 hides forced quota in storage estimate; preflight in memory cannot prove IndexedDB failure"
+    },
+    {
+      "command": "node mobile/check.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "control-visual.log",
+      "note": "Historical comparison only, original DOT + verified initial source"
+    },
+    {
+      "command": "node mobile/check-portable.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "control-portable.log",
+      "note": "Historical comparison only, original DOT + verified initial source"
+    },
+    {
+      "command": "node mobile/check-protocol.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "protocol-r4-a.log",
+      "note": "Cold-start actual low quota, attempt commit, full persisted state unchanged"
+    },
+    {
+      "command": "node mobile/check.mjs",
+      "exit": 1,
+      "result": "FAIL",
+      "log": "r4-visual.log",
+      "note": "Theme toggle left wrong logo tint"
+    },
+    {
+      "command": "node mobile/check-portable.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "r4-portable.log",
+      "note": "intermediate"
+    },
+    {
+      "command": "node mobile/check.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "r4-visual-b.log",
+      "note": "theme fixed, before card fix"
+    },
+    {
+      "command": "node mobile/check-portable.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "r4-portable-b.log",
+      "note": "intermediate"
+    },
+    {
+      "command": "node mobile/server.mjs --portable",
+      "exit": 1,
+      "result": "EXPECTED REJECTION",
+      "log": "old-negative.log",
+      "note": "legacy-control denied as current"
+    },
+    {
+      "command": "node .project-local/acceptance/check-old-entry.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "old-recovery.log",
+      "note": "before card fix"
+    },
+    {
+      "command": "node .project-local/acceptance/check-pair.mjs AAOS-mobile-1271d8146f8a.html",
+      "exit": 1,
+      "result": "FAIL",
+      "log": "pair-before.log",
+      "note": "11.625 px within equal-height cards"
+    },
+    {
+      "command": "node .project-local/acceptance/check-pair.mjs AAOS-mobile-a764c7f5fdc4.html",
+      "exit": 0,
+      "result": "PASS",
+      "log": "pair-after.log",
+      "note": "4 measurements, zero drift"
+    },
+    {
+      "command": "node .project-local/acceptance/check-pair.mjs AAOS-mobile-a764c7f5fdc4.html",
+      "exit": 0,
+      "result": "PASS",
+      "log": "pair-scroll.log",
+      "note": "4 measurements, zero drift"
+    },
+    {
+      "command": "node mobile/check-portable.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "r4-portable-final.log",
+      "note": "offline same profile cold start page 2"
+    },
+    {
+      "command": "node mobile/check.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "r4-visual-final.log",
+      "note": "16 screenshots, browser mobile emulation, no requests off loopback"
+    },
+    {
+      "command": "node .project-local/acceptance/check-old-entry.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "old-recovery-final.log",
+      "note": "P0 sealed file copy > current > P0 file offline page 2"
+    },
+    {
+      "command": "node mobile/server.mjs --portable",
+      "exit": 0,
+      "result": "PASS",
+      "log": "r5-equivalence.log",
+      "note": "r5 exactly matches r4 portable bytes, no extra UI claim"
+    },
+    {
+      "command": "node mobile/check.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "r6-visual.log",
+      "note": "16 desktop browser mobile simulations; 0 off-origin requests or page errors"
+    },
+    {
+      "command": "node mobile/check-portable.mjs",
+      "exit": 0,
+      "result": "PASS",
+      "log": "r6-portable.log",
+      "note": "Offline Chrome same-file restart page 2"
+    }
+  ],
+  "artifacts": {
+    "qa-1797822581075\\browser.json": "30277b0217d935db4e43e4f5a8f6e8bff1ea3b02c530dbfec27237c89e36ba8f",
+    "portable-1797822575229\\result.json": "80aab18f5ad870249a3b8e1701c1f30aa33c1cd5f881059c831ef4535b565356",
+    "mobile-protocol-yox2HS\\protocol.json": "53c78a49c8af19e172e866a5a7680e5e9c654f5fa93c1c24d44b0ad8339206e2",
+    "acceptance\\entry-TNgk8u\\recovery.json": "02b9194687fb151c9d542dbaf31f2053c32f1ecbf473afae7ea78e7635fed4de",
+    "acceptance\\pair-DW8vr7\\pair.json": "3f25ab701425e78c13000438e48018082008667d4e7855460a8c87cdc01f5bf2",
+    "desk-1797821854139\\desk.txt": "deb3b5b0517ac475b3153b6bd2bc3817e10bbf3b82fb5ffb2bec088360067722",
+    "acceptance\\phone-count.json": "1811ec330433566bc40adda60cee080b1c415024dde30943a351bf8136dc36a3",
+    "acceptance\\pair-YHJUZ2\\pair.json": "f4fca89ed74b99cf123c7fa1c1af32e804f07d45d406e12815075d0d851195bb",
+    "acceptance\\ui-r4-check.json": "167c7dc3528d6a7b21f06a67aec07e7936700a841eec8d8e5b83fb48a77ec50f",
+    "acceptance\\ui-r5-check.json": "ddb287c6bf95d991d4a6507d1e1ce5261634f4871a6384ca32619ba1ada43eb6",
+    "acceptance\\candidate-local.diff": "a3b375af56c408d6e47c69ec10c42d28a5537930c57336da9d969aa5b9a3637d",
+    "acceptance\\server-r4-historical.mjs": "490b2e64beee9fa6fecfde215ee7a529b967ceddfedadad4ad475d6722edcbfa",
+    "acceptance\\patch.paths": "f9279b7451e50bab317db46826afd931160a61ad3587985bbd57901548bc6806",
+    "acceptance\\patch.stat": "472cac1c1994f8ea8e77a640d936031bf143b989e3a4dcc9a9788290d655ee8b",
+    "acceptance\\dot-index-tree.txt": "1de24204799312e56811f75f508cbee04a0b699cb2456db0d3b478560e5a604d",
+    "acceptance\\python-libs.json": "c1c992e3110d34c7c6fa1830b46f43ee49226b742a822531ea5d4170fd1b55ac",
+    "acceptance\\final-status.txt": "3cb9876515945871f1076935bca03c2ae420f9b6f01b4ac9755c931e2c9aed83",
+    "acceptance\\final-hashes.json": "abbde0daa535b0712e75559c5dcbe9e22cabfdef1616f20e4339aac9e3965f3c",
+    "acceptance\\check-pair.mjs": "b2875a84d169228356f3824ffc5d1705f3abf6c2f52a24b3ad4836e549530a80",
+    "acceptance\\check-old-entry.mjs": "775b4b96ad5c0dd1a783c8e4cf221393aeeb14708cdf2973cad897883447d838",
+    "portable\\AAOS-mobile-a764c7f5fdc4.html": "a764c7f5fdc4c08b1f5f4f0bb5b117e4269b6e3f7eb59bc92e2e67e9b7048988",
+    "qa-1797822581075\\collect.png": "f04bac58268feb89655cd55fecd78cc72d4b1cc5ea36928b08dff4e49f94da9e",
+    "qa-1797822581075\\conflict.png": "f4db2231f56788e3204520a2c68d73156dd65278cfb5131fcfaa1d7968d89ffe",
+    "qa-1797822581075\\disconnected.png": "fa2425d63940f8e24b05d0520dd10b2d2d16a454a66fa373798cfdef7ec3494a",
+    "qa-1797822581075\\empty-narrow.png": "a97157bcd04299ec92400309b3dcfd6895bf6c671f2e614e0ae329207099660c",
+    "qa-1797822581075\\empty.png": "841cdba2811ec4646058a3511fb5cf8a2b87b3f2b2a40656a53f48ebc26ada52",
+    "qa-1797822581075\\light.png": "3556e8f4ee3a71cb22b7e23a2bf5ecb3aaa910412a2677e8e7aefda3fda6a676",
+    "qa-1797822581075\\long-name.png": "307d53c2801f6d27a6da250251322011a18373c1d4af64d38b911a82d6f14f92",
+    "qa-1797822581075\\offline-queue.png": "35b0ff330077d89533e5fa1a5f732acd9757f5087a03811cca7f9b8e42e03b16",
+    "qa-1797822581075\\pdf-v1.png": "b984bb088a62e9b5094eeed94adfd042f72c45d37855e9b671fccf14346c02ba",
+    "qa-1797822581075\\quota.png": "846733477798f2904f094bab60d284df8ad6f9086c5f643847a1fed53c2d9383",
+    "qa-1797822581075\\received.png": "7311d1811cc42d8fdf21b4dfe8bc8aad2e6ca48cd14d110347f5cd13d333bcc5",
+    "qa-1797822581075\\return.png": "3cd818d44fbbcb0ef2d473ad876b6252e8b3b310507b3085e9988e77852a74a1",
+    "qa-1797822581075\\revoked.png": "f6d6946e81c0f6e936ed944c3bedaaacbff5f63a20abdaf4650cebf194dd6699",
+    "qa-1797822581075\\srt-narrow.png": "8df862ca098e037b38ddd4119ec90d6017c6d1d0b8a96fbfdfd3a7423e20bf46",
+    "qa-1797822581075\\srt-v1.png": "bd928a7dbcabeaa95e5e06c753b7902900e8c2a2549bc015d9fe8effbcd6d9cc",
+    "qa-1797822581075\\uneven-titles.png": "e306b1410ae018fcc843a36e1739b800085fd0f4efa196b0c4b470c430603c26",
+    "portable-1797822575229\\first.png": "1740cb4bbc5323d65646a32f3a75a94c043778e02057273a39883f5bdcf0bbb1",
+    "portable-1797822575229\\portable.png": "86dbc80c9f4f721ff8caa8fae0160136ef8e1a7539cdd066eac434854fdcce5d",
+    "acceptance\\pair-DW8vr7\\dark-320.png": "4171612aaa2de3fe58dccd2d8e6ecee535ca024c36528ac58a8dcb304da4cf2e",
+    "acceptance\\pair-DW8vr7\\dark-390.png": "ebc7f0ecdfcbe396bd049c93c5b2a58d39f6bfd9b1e6b58f90b07d9a9e2bbf6c",
+    "acceptance\\pair-DW8vr7\\light-320.png": "d39282be0762ce70926c72e872a2506e180cea593a0f23c774341c07694eda0a",
+    "acceptance\\pair-DW8vr7\\light-390.png": "52043905a070bef885996c7091c14624da422fe35f69389023499a02d4f90f5e",
+    "acceptance\\cargo-build.log": "213a503a2add63c7b07c3724a750fa52407193a040090e76fae9a6358acfacac",
+    "acceptance\\cargo-test1.log": "02698fc818d6905e21d3769c69629b5acf58eb24858802111c9eb175626c9732",
+    "acceptance\\control-portable.log": "79ac0f84f0022957a6ed6193ab7a088c71ba1dadb70d1f1b9b2560643ea5b8a1",
+    "acceptance\\control-visual.log": "eefe9a95b85015f7fbe55cc251952960e6dd1779d0acd61fd99cfa885a15a719",
+    "acceptance\\desk1.log": "97a1b9ff41519b19dc31fa25cfbbd01e452151bf6300937dec4f198153daa051",
+    "acceptance\\lifecycle1.log": "ded51bb1b62b8af94f5b0a8f09fc8b0131a06b5d3d135ab2c8f55cf198eb464a",
+    "acceptance\\npm-ci.log": "2332ad3a5910e245efce18583885d0786242e4674d8c6743a0b5ff6886e5b07c",
+    "acceptance\\old-negative.log": "c1654265b27fe834dca75bf8ec571d9b78243b659a642cff1158dba0036ccab1",
+    "acceptance\\old-recovery-final.log": "b3f5bafda46992710391d114e9aa5296d54abaf7e14f51f08874092ab73d6a94",
+    "acceptance\\old-recovery.log": "d4fe44f35474292e6af5484f111fcdea846cb2b55f558740034f18983c7fd770",
+    "acceptance\\pair-after.log": "4601c0e828428260fef827f2494e75e27b1418a3d7f527f67cc4dcb0a1cbfee3",
+    "acceptance\\pair-before.log": "410716606b55944415c608498a5d4dd4120024b7acd988c18d4f5eacaf7c8bf3",
+    "acceptance\\pair-scroll.log": "4d4e569c104b6219812df9833c58823d1c445a6100980f9b4ce8ef00204556f8",
+    "acceptance\\protocol-r4-a.log": "48c15ba627abd4df6cd52795e400a6af365c8b82d824766b596add09a465bcda",
+    "acceptance\\protocol1.log": "3b1924d300038a00abeb75a652f9b32dbe39f4cf0fe843e10ef612c52e87fc64",
+    "acceptance\\r3-mismatch-entry.log": "c4fa82a05eba290cd0b0bb979c52d11e30f8e74b1a55efb1a18ef60eb8a88f04",
+    "acceptance\\r3-mismatch-portable.log": "6525907cd6e9bb4ae4d88743d34e195f092b1672a633c8c5c3eb600f69ba4e62",
+    "acceptance\\r4-portable-b.log": "28f2d543db9d11369ab99535dbc266b62647f5729063a08f0130714c0318bdd0",
+    "acceptance\\r4-portable-final.log": "53b4cfc4c7aac26e2052800140a9c3365c55d92d3e241716e7d0d378cd58777e",
+    "acceptance\\r4-portable.log": "b40e58a640213d70cd0917af26c295b79d0b7095ee67b58f781ee6b4f95104a6",
+    "acceptance\\r4-visual-b.log": "ac971075ad5d074eff20e351ec09271280619642a068023d4ef938a8cce0ce9a",
+    "acceptance\\r4-visual-final.log": "aa6aaabbf2007b1f63754d911bf7b38f22d51e29647f97ad8f985a17dbc3611f",
+    "acceptance\\r4-visual.log": "3e4d851bdad2bd60f9541d647cd403a034d2d08a733c199c9a722b2b8ae2437c",
+    "acceptance\\r5-equivalence.log": "81cc086de342bb7e007e0e854f324be82e2ea39b2a6860929cbe73e7e9429d95",
+    "acceptance\\cargo-test1.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\control-portable.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\control-visual.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\desk1.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\lifecycle1.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\old-negative.exit": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+    "acceptance\\old-recovery-final.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\old-recovery.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\pair-after.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\pair-before.exit": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+    "acceptance\\pair-scroll.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\protocol-r4-a.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\protocol1.exit": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+    "acceptance\\r3-mismatch-entry.exit": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+    "acceptance\\r3-mismatch-portable.exit": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+    "acceptance\\r4-portable-b.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\r4-portable-final.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\r4-portable.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\r4-visual-b.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\r4-visual-final.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\r4-visual.exit": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+    "acceptance\\r5-equivalence.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\final-combined.stat": "7464e40cad1b219bce90eeae59e0ab6279971be0b2bf0a8e1613951e19bf62ce",
+    "acceptance\\final-local.stat": "17f02fbc49f4cdfd7f7fd279bc9b9d5d8e7db031c9b8b79be3c1e268733a63c4",
+    "acceptance\\final-raw.stat": "8d39761568d849b0792b75e916f1e1c1fda44a6c38164d79c51bbb193f1277a3",
+    "qa-1797823649955\\browser.json": "806949a98e1f6807f131dbec84f586fe08577c05d2749f720c7e21af611348f7",
+    "portable-1797823654361\\result.json": "80aab18f5ad870249a3b8e1701c1f30aa33c1cd5f881059c831ef4535b565356",
+    "acceptance\\index-r5.json": "9879f43dfd863bec60d1641e201c80618cbca5f4dc360687ed62a881d8147af0",
+    "acceptance\\server-r5-historical.mjs": "ba8447c0ce757501e5543c07bdf0904364f40c3f07ed41317487a04b358585cc",
+    "acceptance\\README-r5-historical.md": "61f6f828ae9d7eb33e2d1708931e829ea86ff267c6383c958149ad524ac3cc92",
+    "acceptance\\ui-r6-check.json": "efb2d782d4342b3d1f4b83b3c8cb123b7f1d1abcf43ae895d69cf4ea98a052f8",
+    "acceptance\\ui-r6-name-audit.json": "baeacfe564ecfe426411e484d0b9c3c416534320f02b4afc5c2df40558e98911",
+    "acceptance\\final-r6-dot.stat": "863ce6266dc4f90133eb81ab43fcb562a1ad84d840922981c083c6fc7b76e63d",
+    "acceptance\\candidate-r6-dot.diff": "0953c840db03e7d76642f0c85b0f8538fab7d41f1eff9512e497ab3a82ef3874",
+    "acceptance\\final-r6-dot-status.txt": "d7f2d3e60078786c7104fcb532cae39b8b4da5f7681340e2e2849d341acd791e",
+    "qa-1797823649955\\collect.png": "0b1d05520d66de7ae952c1180ceb60bb38ce99bf77dad4d25f3ad6030fb747a2",
+    "qa-1797823649955\\conflict.png": "24e04ca1d681352020e796a7d2602f1a8939d441dabb0dca3a4c6c90ef3767f8",
+    "qa-1797823649955\\disconnected.png": "fa2425d63940f8e24b05d0520dd10b2d2d16a454a66fa373798cfdef7ec3494a",
+    "qa-1797823649955\\empty-narrow.png": "7a599c7c59722ee19b74a754f546714633fc92d6d958445acc95877a48c3d8f9",
+    "qa-1797823649955\\empty.png": "841cdba2811ec4646058a3511fb5cf8a2b87b3f2b2a40656a53f48ebc26ada52",
+    "qa-1797823649955\\light.png": "119718b7882b797841a0a15bc5bcefbe60a2122f48bb32253faa371ec3342432",
+    "qa-1797823649955\\long-name.png": "307d53c2801f6d27a6da250251322011a18373c1d4af64d38b911a82d6f14f92",
+    "qa-1797823649955\\offline-queue.png": "c0fe1946da29c4dce13c3e355b4fe2be8915544b06742b9f7f63c18db4b068be",
+    "qa-1797823649955\\pdf-v1.png": "b984bb088a62e9b5094eeed94adfd042f72c45d37855e9b671fccf14346c02ba",
+    "qa-1797823649955\\quota.png": "846733477798f2904f094bab60d284df8ad6f9086c5f643847a1fed53c2d9383",
+    "qa-1797823649955\\received.png": "48924ff5f8caf5a6b22ad90521e3716f1f4bbb917cc95c4830c9f44a9c16495b",
+    "qa-1797823649955\\return.png": "937e17a2554145e5fd93434266fd5d19fa4fc96e788fdc9731dd38a90a93ac17",
+    "qa-1797823649955\\revoked.png": "f6d6946e81c0f6e936ed944c3bedaaacbff5f63a20abdaf4650cebf194dd6699",
+    "qa-1797823649955\\srt-narrow.png": "8df862ca098e037b38ddd4119ec90d6017c6d1d0b8a96fbfdfd3a7423e20bf46",
+    "qa-1797823649955\\srt-v1.png": "bd928a7dbcabeaa95e5e06c753b7902900e8c2a2549bc015d9fe8effbcd6d9cc",
+    "qa-1797823649955\\uneven-titles.png": "238c18ecc00797e9bcf58534120e2d1fa0622e7bb7e8d13f9395c6e67aad5339",
+    "portable-1797823654361\\first.png": "841cdba2811ec4646058a3511fb5cf8a2b87b3f2b2a40656a53f48ebc26ada52",
+    "portable-1797823654361\\portable.png": "86dbc80c9f4f721ff8caa8fae0160136ef8e1a7539cdd066eac434854fdcce5d",
+    "acceptance\\r6-portable.log": "84dfe575a5851b1f1b5f8c2d417cc43d123de85d0f103d15b9bffa6fe0fc7502",
+    "acceptance\\r6-visual.log": "70039f9f64514de1b37f927e5c8027a64c61b05878f6152aa901b89d4e5467a1",
+    "acceptance\\r6-portable.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "acceptance\\r6-visual.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+  },
+  "unverified": [
+    "production host, data or distribution",
+    "same-transaction authorization check in shared Core",
+    "physical phone and system receive registration, manual sharing and OS permission failures",
+    "real disk full, Windows power off, phone force quit",
+    "P1 pairing and transport",
+    "Owner acceptance"
+  ],
+  "intendedBranch": "codex/aaos-mobile-dot-20261221",
+  "r6": {
+    "latestVisual": "qa-1797823649955\\browser.json",
+    "latestPortable": "portable-1797823654361\\result.json",
+    "portableSha256": "a764c7f5fdc4c08b1f5f4f0bb5b117e4269b6e3f7eb59bc92e2e67e9b7048988",
+    "nameAudit": "acceptance/ui-r6-name-audit.json",
+    "changedFilesAfterR5": [
+      "mobile/server.mjs",
+      "mobile/README.md",
+      "mobile/DOT-20261221.md"
+    ]
+  },
+  "checkpoint": "Windows detached candidate before creating this two-commit branch. Relative logs/artifacts are local-only. First commit = raw applied patch, second = local changes and handoff. Commands include failed attempts.",
+  "patch_sha256": "95500F5AF5A9988F60C7B9B99DC4AD5EFF3AC7538ACA81E1A2072A9742AB46BB",
+  "index_sha256": "6d0c13d97b0061b09f83918c3e73501f9777eeddcef3455828522cfc6060d5a0"
+}

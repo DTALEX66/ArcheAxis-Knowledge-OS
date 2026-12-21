@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { readWithXiaoqi, type VoiceState } from "../presentation/xiaoqiVoice";
+import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 
 export function XiaoqiVoiceButton({ text, scope, disabled = false }: {
   text: string; scope: string; disabled?: boolean;
 }) {
+  const working = useOptionalCoreWorkingState();
+  const workspaceId = working?.server?.workspace_id;
+  const restoreEpoch = working?.server?.restore_epoch;
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState("");
   const cancel = useRef<(() => void) | undefined>(undefined);
@@ -13,7 +17,7 @@ export function XiaoqiVoiceButton({ text, scope, disabled = false }: {
     setState("idle");
     setError("");
     return stop;
-  }, [scope, text, disabled]);
+  }, [scope, text, disabled, workspaceId, restoreEpoch]);
 
   useLayoutEffect(() => {
     if (state === "idle") return;

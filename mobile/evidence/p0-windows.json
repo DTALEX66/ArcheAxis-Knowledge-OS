@@ -1,0 +1,243 @@
+{
+  "scope": "Local Windows synthetic P0 run. Derived summary, no private workspace, transfer ticket, user documents, binaries, images, profile or log payloads.",
+  "baseline": "dcaa6d223414a99fa53a3ffdd4ac384a2a312ff2",
+  "ui": {
+    "version": "20261221-tide-liquid",
+    "sha256": "bc0d63fdf74e0f62dd9b2f9f35948a01c2712a466507604bf5b0de4ed3268264"
+  },
+  "versions": {
+    "windows": "11 Enterprise LTSC 26100",
+    "node": "v24.21.0",
+    "chrome": "159.0.8154.59",
+    "playwright_core": "1.56.1",
+    "pdfjs_dist": "6.4.299",
+    "rustc": "1.97.1",
+    "python": "3.13.14",
+    "pymupdf": "2.3"
+  },
+  "rust_tests_passed": [
+    "no_receipt_on_failed_cas_publish",
+    "quarantine_and_retries",
+    "missing_object_result_and_anchor_are_distinct",
+    "actual_srt_two_versions_candidates_and_restore"
+  ],
+  "desk_synthetic_menu": "passed",
+  "browser": {
+    "lab": "qa-1797791819948",
+    "platform": "win32",
+    "node": "v24.21.0",
+    "events": [
+      {
+        "event": "unpaired PDF page saved across reload"
+      },
+      {
+        "event": "one operation after lost reply, same receipt, forged digest and conflict rejected",
+        "info": {
+          "op": "244c274318174098908ca50718eac266",
+          "receipt": "0a6189b04e4022ce6b5adc75bb5745ac",
+          "sha256": "b8dc2cdd5389f495f53e3b9e4fc1719e239ec4e136b5de9d9735e6d287a94807"
+        }
+      },
+      {
+        "event": "four real worker jobs, both V1 copies still resolve"
+      },
+      {
+        "event": "Chrome full profile restart offline with HTTP server stopped, exact V1 cue 2 + note"
+      },
+      {
+        "event": "Core kept desktop cue 1 until explicit choice of phone cue 2",
+        "info": {
+          "attempt": 1,
+          "checksum": "1b46701404ffe0cd5bb964a2df99f68c23729405dfdb3c9675a60768549447c0",
+          "cue_index": 1,
+          "end_ms": 29900,
+          "job_id": "mobile-8a726630852fcf2df44922394ec9e7b0",
+          "result_sha256": "5071391a3806021069ef0357b7a955e7f1c64c8305d84aa1c8a2a21b612cfb3a",
+          "start_ms": 26500,
+          "type": "time"
+        }
+      },
+      {
+        "event": "offline capture, filename, search, limits, invalid locator and revoked access"
+      },
+      {
+        "event": "small Chrome quota set before reopening IndexedDB",
+        "info": {
+          "usage": 6499416,
+          "quota": 4096
+        }
+      },
+      {
+        "event": "Chrome quota override: failed write retained form and previous IndexedDB bookmark"
+      }
+    ],
+    "shots": [
+      {
+        "name": "empty",
+        "width": 390,
+        "sha256": "51abf3bec04b03c3fad16125ad6c8ac8b68a61c2fac10526a714d368a214ed5b"
+      },
+      {
+        "name": "empty-narrow",
+        "width": 320,
+        "sha256": "2a0c893cd8ff6a9c89283ddf90d6bc64d84b72645ce1b32f7445649683df7c90"
+      },
+      {
+        "name": "light",
+        "width": 390,
+        "sha256": "c74e14ea73993e99c60f87dcee044c8b22556248c917f5fa9fc431931d9d7f17"
+      },
+      {
+        "name": "collect",
+        "width": 390,
+        "sha256": "947d5a0916260a597050c2cf9f90a5389fa859690160a5b09a3522534c8d3736"
+      },
+      {
+        "name": "offline-queue",
+        "width": 390,
+        "sha256": "5371d89d8192ce966c48c050b3e28b613eeca21c30cb71491dec78f158522cce"
+      },
+      {
+        "name": "disconnected",
+        "width": 390,
+        "sha256": "2d0b31a2bee19d6a2816e6604046bcf977a90fd57edaa3a128db8194ace0e481"
+      },
+      {
+        "name": "received",
+        "width": 390,
+        "sha256": "f47a16d410f7f802d174e1f58b49ef4f849a977c8b2fd2dd0a3371ed63045c48"
+      },
+      {
+        "name": "pdf-v1",
+        "width": 390,
+        "sha256": "3e0dcae2f50847daab4f3b60539f74d5422e1347720cfbc2ba4117a26fcd8cb3"
+      },
+      {
+        "name": "return",
+        "width": 390,
+        "sha256": "de017f0dfaa104715cea36119fea3a034374d9c22e88104585a27dc3e565c00a"
+      },
+      {
+        "name": "srt-v1",
+        "width": 390,
+        "sha256": "9354e1e9e1af29ee19caf94a2ecd7ebd343b5f1aa5f1f060a75b7ff9749bc70e"
+      },
+      {
+        "name": "srt-narrow",
+        "width": 320,
+        "sha256": "e1b0eaee92b83072faf792187c4d054bb049e561eed4d2cc90427f68d311a36e"
+      },
+      {
+        "name": "conflict",
+        "width": 390,
+        "sha256": "673601d14c6916cdaad349676fcba2ba4d494a45374724a0a6b8bca3a579c035"
+      },
+      {
+        "name": "revoked",
+        "width": 320,
+        "sha256": "98bfa8b684ae3bae5dc48dbe1eb1138eaf3f8429f2b49009f6fb2dae718111ad"
+      },
+      {
+        "name": "long-name",
+        "width": 320,
+        "sha256": "20b3a9b36f6b5f2d69923db4f60cfd70b8b22027861fb2dd9e5dc859c0dd6ee5"
+      },
+      {
+        "name": "quota",
+        "width": 320,
+        "sha256": "ae94f6c8eb6db6b0593514d66948d95d71231c1bae0fa9b9a5fc6d6af2134fc9"
+      }
+    ],
+    "chrome": "159.0.8154.59",
+    "passed": true,
+    "errors": [],
+    "external": []
+  },
+  "verified_copies": [
+    {
+      "item": 0,
+      "version": 1,
+      "anchors": 6,
+      "source_id": "src_85bd15141932cbadc4188fd2",
+      "source_revision": "07293efcc7df09aee383a5ef1b1f27a40120f8e0e7d69d57eab733187d293d6a",
+      "job_id": "mobile-d8b82beadf458cb6dc393eafe6c7a1b4",
+      "attempt": 1,
+      "result_sha256": "674e08b3412256f4874efc14e8f70964a8617cbfa3921b99f812b43ec4a82d5d"
+    },
+    {
+      "item": 0,
+      "version": 2,
+      "anchors": 6,
+      "source_id": "src_85bd15141932cbadc4188fd2",
+      "source_revision": "07293efcc7df09aee383a5ef1b1f27a40120f8e0e7d69d57eab733187d293d6a",
+      "job_id": "mobile-8b4015f4cab4bc1529db199a10a20522",
+      "attempt": 1,
+      "result_sha256": "674e08b3412256f4874efc14e8f70964a8617cbfa3921b99f812b43ec4a82d5d"
+    },
+    {
+      "item": 1,
+      "version": 1,
+      "anchors": 2,
+      "source_id": "src_6205698afe2fff83eec3c16d",
+      "source_revision": "7f04fd06afa9cf58513a136eea85c77574ab97f287d1ba268661023ef5de41fc",
+      "job_id": "mobile-8a726630852fcf2df44922394ec9e7b0",
+      "attempt": 1,
+      "result_sha256": "5071391a3806021069ef0357b7a955e7f1c64c8305d84aa1c8a2a21b612cfb3a"
+    },
+    {
+      "item": 1,
+      "version": 2,
+      "anchors": 2,
+      "source_id": "src_6205698afe2fff83eec3c16d",
+      "source_revision": "7f04fd06afa9cf58513a136eea85c77574ab97f287d1ba268661023ef5de41fc",
+      "job_id": "mobile-94257d3e526da319a53032e3511b3a84",
+      "attempt": 1,
+      "result_sha256": "5071391a3806021069ef0357b7a955e7f1c64c8305d84aa1c8a2a21b612cfb3a"
+    }
+  ],
+  "chosen": {
+    "status": "resumable",
+    "revision": 2,
+    "locator": {
+      "attempt": 1,
+      "checksum": "1b46701404ffe0cd5bb964a2df99f68c23729405dfdb3c9675a60768549447c0",
+      "cue_index": 1,
+      "end_ms": 29900,
+      "job_id": "mobile-8a726630852fcf2df44922394ec9e7b0",
+      "result_sha256": "5071391a3806021069ef0357b7a955e7f1c64c8305d84aa1c8a2a21b612cfb3a",
+      "start_ms": 26500,
+      "type": "time"
+    }
+  },
+  "portable": {
+    "offline": true,
+    "restoredPage": 2,
+    "errors": [],
+    "urls": []
+  },
+  "files_relative_to_local_ignored_root_sha256": {
+    "mobile-rust-tests.txt": "c96959975238aaddb29f536bc943fb3045e5545e93dbd17a1e3dcf6bbcc8350b",
+    "desk-1797791802992/desk.txt": "96674764c3f11feba2eff7de58f1bda39411139b54e7a87b43822bb950e88d8e",
+    "portable-1797791804637/result.json": "0e8a3331f442f6a5da48516a1348454ff08a83505a6b41232e2a64311de8e290",
+    "portable/AAOS-mobile-896241561011.html": "8962415610110be35c22bd0a46716b6ad79d34a65a35de338cf838599279e1d3",
+    "build/cargo/debug/examples/mobile.exe": "348b31b3055f5fe2b3be4579abb95bb2e645e4f1834b758e065d98f10db75959",
+    "qa-1797791819948/receipt.json": "2c169bcde3d525875e2538d5a163489e468f71ef31fc277d94cdef95aea6705b",
+    "qa-1797791819948/browser.json": "06c8ef03bd567dda4935683f23c5f3011a02b50779e1c8661e28a5971c908716",
+    "qa-1797791819948/candidates.json": "b9b91c38a5fbb950e4a5ea3c271b518e9c6b9e9f7c44db2f60d5c1815ff65b6b",
+    "qa-1797791819948/chosen.json": "6740ec143194c013b782bea78c85533da0e33fdcb551fbdf81e35bf5713f5cc6",
+    "qa-1797791819948/copy-0-v1.json": "19540dd676d07fc3166d090650b92ad3a792f7bd8ced4764389f0247434457e4",
+    "qa-1797791819948/copy-0-v2.json": "facd89e44c0b0d57cb06c46c798006470da46f5f9dd2c37478822b1dfadff2cc",
+    "qa-1797791819948/copy-1-v1.json": "8ca6e037b85dedd38b123cff3ac90a6fe752de7424522acb506db92164ab18af",
+    "qa-1797791819948/copy-1-v2.json": "eeb9ef4eeb4410b78e17e770206e7ad78365ee761f7acb56aa94614a9ed31071",
+    "qa-1797791819948/潮汐观测手册.pdf": "07293efcc7df09aee383a5ef1b1f27a40120f8e0e7d69d57eab733187d293d6a",
+    "qa-1797791819948/月球引力与潮汐.srt": "7f04fd06afa9cf58513a136eea85c77574ab97f287d1ba268661023ef5de41fc"
+  },
+  "not_verified": [
+    "physical phone",
+    "native OS share",
+    "production desktop host",
+    "LAN pairing/transport",
+    "Cloud reproduction",
+    "Owner acceptance"
+  ]
+}

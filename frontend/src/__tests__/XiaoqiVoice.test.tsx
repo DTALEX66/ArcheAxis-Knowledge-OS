@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, act, cleanup } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { XiaoqiVoiceButton } from "../components/XiaoqiVoiceButton";
 import { speechChunks } from "../presentation/xiaoqiVoice";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
+import { CoreWorkingStateSession, type WorkingRead } from "../presentation/coreWorkingState";
 
 const invoke = vi.fn();
 const pause = vi.fn();
@@ -103,3 +105,33 @@ it("rejects malformed responses and cleans up audio on playback rejection", asyn
   await waitFor(() => expect(revoke).toHaveBeenCalledTimes(1));
   expect(document.body).not.toHaveTextContent("LOCAL_PRIVATE_ERROR");
 });
+
+it.each([["another workspace", "b".repeat(32), "initial"], ["a restored workspace", "a".repeat(32), "c".repeat(32)]])(
+  "stops a pending read when entering %s even if the content is unchanged",
+  async (_label, workspace_id, restore_epoch) => {
+    let complete!: (value: ArrayBuffer) => void;
+    invoke.mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+    const state = { drafts: {}, opened_documents: [], active_document: null, page_id: null, pending_original: null };
+    let working: WorkingRead = {
+      schema: "archeaxis.ui-working-state/v1", workspace_id: "a".repeat(32), restore_epoch: "initial",
+      state_revision: 0, state, draft_digests: {}, pending_document_id: null,
+      recovery_candidates: null, recovery_requires_confirmation: false,
+    };
+    const session = new CoreWorkingStateSession({
+      read: async () => working, write: vi.fn(), clearSaved: vi.fn(), recover: vi.fn(),
+    });
+    await session.load();
+    render(<CoreWorkingStateProvider session={session}>
+      <XiaoqiVoiceButton text="相同的一句话。" scope="same-course-or-reply" />
+    </CoreWorkingStateProvider>);
+    fireEvent.click(button());
+    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
+    working = { ...working, workspace_id, restore_epoch };
+    await act(async () => { await session.load(); });
+    const lastCall = invoke.mock.lastCall;
+    await act(async () => { complete(bytes()); });
+    expect(lastCall).toEqual(["stop_xiaoqi_voice", { id: invoke.mock.calls[0][1].id }]);
+    expect(play).not.toHaveBeenCalled();
+    expect(button()).toBeEnabled();
+  },
+);

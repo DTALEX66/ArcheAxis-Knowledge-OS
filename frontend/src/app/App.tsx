@@ -132,6 +132,7 @@ function AppBody() {
   const [navigationOpen,setNavigationOpen] = useState(false);
   const [companionOpen, setCompanionOpen] = useState(false);
   const companionPanel = useRef<HTMLElement>(null);
+  const companionOpener = useRef<HTMLElement | null>(null);
   const focusNextAuxiliary = useRef(false);
   const [uiPageId,setUiPageId] = useState<string|undefined>(initialNavigation?.capabilityId ? "18" : initialNavigation?.pageId ?? (initialNavigation ? undefined : "01"));
   const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;taskId?:string;result?:{source_id:string;sha256:string;jobId:string}}|undefined>(
@@ -1128,10 +1129,22 @@ function AppBody() {
     { id: `space:${activeSpace}`, label: currentSpaceLabel, ...(firstReadyRegion ? { region: firstReadyRegion } : {}) },
     ...objectTrail,
   ];
-  const toggleCompanion = () => {
+  const toggleCompanion = (opener?: HTMLElement) => {
     if (restoringRef.current || recoveryBarrier.current) return;
-    if (companionOpen) document.querySelector<HTMLElement>(".tide-companion-trigger, .orbit-utilities:not([open]) > summary, .fusion-companion-trigger")?.focus();
-    else {
+    if (companionOpen) {
+      const prior = companionOpener.current;
+      const visible = (element: HTMLElement | null) =>
+        element?.isConnected && element.getClientRects().length > 0 && !element.closest("[inert]");
+      const originMenu = prior?.closest<HTMLDetailsElement>("details.orbit-utilities");
+      const menuSummary = originMenu?.querySelector<HTMLElement>(":scope > summary") ?? null;
+      const primaryTrigger = document.querySelector<HTMLElement>(".tide-companion-trigger");
+      // A closed disclosure can retain descendant layout rectangles but cannot focus them.
+      const returnTarget = visible(prior) && (!originMenu || originMenu.open) ? prior :
+        visible(menuSummary) ? menuSummary : primaryTrigger;
+      returnTarget?.focus();
+      companionOpener.current = null;
+    } else {
+      companionOpener.current = opener ?? null;
       closeReference();
       if (researchReference) setResearchPreviewOpen(false);
       focusNextAuxiliary.current = true;
@@ -1144,7 +1157,7 @@ function AppBody() {
         {learningFocus && viewTools}
         {!learningFocus && <button type="button" className="tide-companion-trigger" title="小栖 · 伴学会话"
           aria-label={companionVisible ? "收起小栖" : "打开小栖"} aria-expanded={companionVisible}
-          onClick={toggleCompanion}>
+          onClick={event => toggleCompanion(event.currentTarget)}>
           <span aria-hidden="true"><i><img src={qiPortrait} alt=""/></i></span>小栖
         </button>}
       <StatusBar
@@ -1178,7 +1191,7 @@ function AppBody() {
   }} onNavigation={()=>{setDrawerOpen(false);setNavigationOpen(true);}}/>;
 
   const auxiliaryActions = !learningFocus && <>
-    <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={toggleCompanion}><AaosIcon name="HumanAi" size={17} />{companionVisible ? "收起伴学" : "打开伴学"}</button>
+    <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={event => toggleCompanion(event.currentTarget)}><AaosIcon name="HumanAi" size={17} />{companionVisible ? "收起伴学" : "打开伴学"}</button>
     <button type="button" onClick={()=>openPage("16")}><AaosIcon name="ImportDocument" size={17}/>导入</button>
     <button type="button" data-fusion-help="" aria-label="使用引导" title="使用引导" onClick={requestFirstUseGuide}><AaosIcon name="Help" size={17}/>使用引导</button>
   </>;
@@ -1207,7 +1220,7 @@ function AppBody() {
       {workspaceRestoring ? <div role="status" className="workspace-restore-overlay">正在恢复工作区，请等待读取完成…</div> : null}
       {workingNotice}
 
-      {!learningFocus && <AaosDialog brief title="产品导航" description="选择要打开的页面。" open={navigationOpen} onOpenChange={setNavigationOpen} onCloseAutoFocus={event=>{const pending=pendingSection.current;pendingSection.current=null;event.preventDefault();if(pending){activateSection(pending);return;}(menuTrigger.current??document.querySelector<HTMLElement>('.orbit-utilities:not([open]) > summary, button[aria-label="全部页面，打开产品导航"]'))?.focus();}} contentClassName="ui-navigation-drawer"><button onClick={()=>setNavigationOpen(false)}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{setNavigationOpen(false);globalThis.setTimeout(()=>focusRegion(region),120);}} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
+      {!learningFocus && <AaosDialog brief title="产品导航" description="选择要打开的页面。" open={navigationOpen} onOpenChange={setNavigationOpen} onCloseAutoFocus={event=>{const pending=pendingSection.current;pendingSection.current=null;event.preventDefault();if(pending){activateSection(pending);return;}(menuTrigger.current??document.querySelector<HTMLElement>('.orbit-utilities:not([open]) > summary, button[aria-label="全部页面，打开产品导航"]'))?.focus();}} contentClassName="ui-navigation-drawer"><button className="ui-navigation-close" onClick={()=>setNavigationOpen(false)}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{setNavigationOpen(false);globalThis.setTimeout(()=>focusRegion(region),120);}} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
         <button type="button" onClick={()=>openPage("17")}>全部能力与规划</button>
         <details className="fusion-all-pages">
           <summary>所有页面</summary>
@@ -1230,7 +1243,7 @@ function AppBody() {
         </div>}
         {contentEntered && <aside className="fusion-reference fusion-companion" ref={companionPanel} tabIndex={-1} hidden={!companionVisible} aria-label="伴学会话"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); toggleCompanion(); } }}>
-          <div className="fusion-panel-bar"><strong>小栖 · 伴学助手</strong><button type="button" onClick={toggleCompanion}>收起伴学</button></div>
+          <div className="fusion-panel-bar"><strong>小栖 · 伴学助手</strong><button type="button" onClick={() => toggleCompanion()}>收起伴学</button></div>
           <ConversationPanel slot="sidebar" />
         </aside>}
         </div></ClassroomLocation.Provider></MaterialVisit>
