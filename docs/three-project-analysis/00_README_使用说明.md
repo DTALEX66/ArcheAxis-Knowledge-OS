@@ -1,37 +1,7 @@
-# Cognitive Knowledge System 三项目聚合包
+# 00_README_使用说明（已归档）
 
-生成时间：2026-07-02 06:46:30
+此页属于2026 年 8 月三项目分析，不定义项目现行范围、授权或验收。
 
-本压缩包整理本轮对话中关于三个项目的分析内容：
+[查看归档原件](../history/repository-hygiene-20261221/three-project-analysis/00_README_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md)；追溯原有相对引用请[打开归档前的固定提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/f352b7703b56773c63eb3a36dec10c0acb68439b/docs/three-project-analysis/00_README_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md)。
 
-- `Knowledge-Base`
-- `Inspiration-Research`
-- `Cognitive-OS`
-
-本包不纳入 Obsidian 相关内容，只围绕这三个项目本身进行系统聚合。
-
-## 文件说明
-
-1. `01_全量分析报告.md`
-   三项目融合后的完整系统分析。
-
-2. `02_资产总清单.md`
-   已有资产、可用资产、待补资产、运行资产、学习资产、机器资产。
-
-3. `03_更优开发路线.md`
-   推荐开发阶段、每阶段目标、任务、验收标准。
-
-4. `04_开源项目吸收矩阵.md`
-   可直接套用、可 Adapter 化吸收、仅参考、不建议核心依赖的项目。
-
-5. `05_三项目边界与协作关系.md`
-   明确 IR / KB / Cognitive-OS 的职责边界。
-
-6. `06_CODEX执行任务包.md`
-   可直接交给 CODEX 拆任务开发的工程任务包。
-
-7. `07_风险与安全策略.md`
-   数据边界、安全执行、权限、外部依赖、Prompt Injection、许可证策略。
-
-8. `08_最终系统蓝图.md`
-   最终目标架构与闭环图。
+[返回现行入口](../../PROJECT_CURRENT.md)。

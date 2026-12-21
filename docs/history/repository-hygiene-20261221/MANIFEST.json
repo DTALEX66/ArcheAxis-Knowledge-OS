@@ -27,6 +27,150 @@
       "bytes": 1230,
       "sha256": "7cb1612cbb7b8fdc4539e5e02401e780154266a81f390cbc3a7be7fd7d34915e",
       "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/current/AAOS-AUDIT-TEST-COVERAGE-20261018.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/audit-coverage-20261018.source.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "bd32f9bc5251c8cdb7b203b89c0d39f66bde9b1e",
+      "bytes": 37429,
+      "sha256": "f3170687acb9a99bc1074e4c5c845209762c43df8cd72b92b679bfaef9d564e4",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/00_README_使用说明.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/00_README_使用说明.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "072a82665eac2157e403c97e4ec7bedc5d7136fd",
+      "bytes": 1139,
+      "sha256": "d488dd9a4f4c24c2b46cf7db4aa18b7f82abf4f80f2f81dbd6726ccf7411aa06",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/01_全量分析报告.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/01_全量分析报告.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "8d24a2d4034494686ed741a5b4109ddc363d6f4b",
+      "bytes": 3238,
+      "sha256": "45820cd3f306e60486cee4350bc67ffcf53478eca88da81c03ad5088dd8e245c",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/02_资产总清单.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/02_资产总清单.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "9863536550cffcb710f0168b8ad13cb44d37f229",
+      "bytes": 2898,
+      "sha256": "1048d85df84bdf8447ba559e512ec3727efdcea4e5e329c663028f6affa08b41",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/03_更优开发路线.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/03_更优开发路线.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "50653409ff1caec4a5fcdf330eb052830509f4c9",
+      "bytes": 3664,
+      "sha256": "2ddacf8f97d7c2068b1429663b61a4ffe82e9f4b2abed8882cf6a841d2d6fa1f",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/04_开源项目吸收矩阵.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/04_开源项目吸收矩阵.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "4686a3d776a0164bf16cc239e6a63c1f4af9436d",
+      "bytes": 4848,
+      "sha256": "6e681b02cd73b78018bcdf42968bab88f2a9220633274c3f978f5be4d3d6f93f",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/05_三项目边界与协作关系.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/05_三项目边界与协作关系.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "0b8e92422848ccfce861fd7bb264b4808abe1244",
+      "bytes": 1857,
+      "sha256": "f9de48642b0f9fb54b3fea07b358420fcce023101481c3e673263ccef3b187d8",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/06_CODEX执行任务包.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/06_CODEX执行任务包.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "babe65f2e61ec366130232eca58a1370e2d4b585",
+      "bytes": 2807,
+      "sha256": "9b2c687645854baf118cecaccdfed8460b38e22cbb4c8f2f9ff8699899812a55",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/07_风险与安全策略.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/07_风险与安全策略.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "edc6b8dc186cd73d846f953af262188821bb7f16",
+      "bytes": 2023,
+      "sha256": "33260db70c8317f1b7dfb159d399377b270ebb504ee19a34f9df70742f7abc3e",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/08_最终系统蓝图.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/08_最终系统蓝图.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "af15383dda9d43b6ea04b28454588ed11b1d8727",
+      "bytes": 1326,
+      "sha256": "0ba892a57912a2a1bd0f49b796309b95c60d0024f38636e0167847928d1f3d28",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/three-project-analysis/09_双向学习知识OS调研报告_V1_2026-08-18.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/three-project-analysis/09_双向学习知识OS调研报告_V1_2026-08-18.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "1e0b7068babc6ed426da9b31472341661d5e47ff",
+      "bytes": 45484,
+      "sha256": "ea99c57ba0ab1aeb59e6b5121b9ad9a4c9b169c97a8d84ad12ff9b5ef3f50c28",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/cross-project/THREE_PROJECT_FUTURE_BLUEPRINT_ANALYSIS.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/cross-project/THREE_PROJECT_FUTURE_BLUEPRINT_ANALYSIS.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "c8e5b78199cfde6c1632b4e699da80b28592a687",
+      "bytes": 4783,
+      "sha256": "598d07da4c62f5a6e2492825b047dcafc9c692f7986c6ea8da1fd38bf1a00999",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/cross-project/THREE_PROJECT_LAYERING_AUDIT.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/cross-project/THREE_PROJECT_LAYERING_AUDIT.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "b1a05aefebc19fe69a7969c2a5599ab217813976",
+      "bytes": 7932,
+      "sha256": "57541c650b33e0bcb33abd31d7c796c0c8b99ba8721c0ed4d4e874bc6c021a27",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/cross-project/THREE_PROJECT_LAYERING_DECISION.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/cross-project/THREE_PROJECT_LAYERING_DECISION.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "9177fd2147e4974f04834dce432f4527f48f966b",
+      "bytes": 4738,
+      "sha256": "5ca5f31357401b064b78748347a06585c08bc24f48cd2e44f986d2c1aebb7f63",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/cross-project/TP-20260819-TASKPACK-ARCHEAXIS.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/cross-project/TP-20260819-TASKPACK-ARCHEAXIS.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "35e1312939a956beb4a4523145713a6a90540fb2",
+      "bytes": 2757,
+      "sha256": "612cc6dc37541cfc3aae3d1751f8b151534af508e5a35ada0a4d2b6d318975b1",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/cross-project/WORKLAB_PUSH_PLAN.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/cross-project/WORKLAB_PUSH_PLAN.md",
+      "source_commit": "f352b7703b56773c63eb3a36dec10c0acb68439b",
+      "source_git_blob": "ae7d1e1232d92f3789458f20c71834b4c977d6c7",
+      "bytes": 4571,
+      "sha256": "cdc22651d8a74834a3d55e29de1b37a2b7cfb4fe29b81ce2ecff224aa6f6fd9d",
+      "former_path": "redirect"
     }
   ]
 }
