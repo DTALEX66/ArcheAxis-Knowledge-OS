@@ -1,0 +1,153 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { ArrowRight, Bookmark, LayoutGrid, List, Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, NotebookText, BookOpen, Sparkles } from "lucide-react";
+import { coreCommand } from "../api/core";
+import type { DocumentSummaryDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
+import type { ObjectReference } from "../api/generated/research-contract";
+import type { SourceJourneyTarget } from "../presentation/sourceJourney";
+import { reviewLabels, useMaterialVisit } from "../presentation/materialVisit";
+import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
+import { projectWorkbenchResume } from "../presentation/workbenchResume";
+import { useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
+import type { ReadingSnapshot } from "../presentation/coreReadingPlace";
+import type { SpaceId } from "./spaces";
+import { RawReceiptButton } from "../components/DiagnosticConsole";
+import { SavedCitationResume } from "./SavedCitationResume";
+
+const tools = [
+  ["资料处理","intake",Layers], ["知识笔记","library",NotebookText],
+  ["学习课堂","learning",BookOpen], ["复用记录","ai-assets",Sparkles],
+] as const;
+
+export function OrbitReading({onRead,onNavigate,activationRevision,documents,onReference,onOpenDocument,findButton,findPanel}:{
+  findButton?:ReactNode;
+  findPanel?:ReactNode;
+  documents:DocumentSummaryDto[];
+  documentsReady?:boolean;
+  onOpenDocument?:(id:string)=>void;
+  onReference?:(reference:ObjectReference,sha:string)=>void;
+  onRead:(target:SourceJourneyTarget)=>boolean;
+  onNavigate:(space:SpaceId)=>void;
+  activationRevision?:number;
+}) {
+  const visit=useMaterialVisit();
+  const [cards,setCards]=useState(true);
+  const [fullNames,setFullNames]=useState(false);
+  const core=useCoreReadingPlace();
+  const snapshot=core?.phase==="ready"?core.snapshot:null;
+  const [recent,setRecent]=useState<{key:string; sources?:SourceDto[]; failure?:{origin:unknown}}>();
+  const [reading,setReading]=useState<{snapshot:ReadingSnapshot;saved:SavedReading}>();
+  const [error,setError]=useState("");
+  const [revision,refresh]=useState(0);
+  const scope=core?.session.getScope();
+  const mayListRecent=!core||Boolean(scope);
+  const key=JSON.stringify([scope?.workspace_id,scope?.restore_epoch,activationRevision,revision]);
+  const refreshReading=()=>{setError("");refresh(n=>n+1);void core?.session.refresh();};
+  useEffect(()=>{
+    if(!snapshot)return;
+    let active=true;
+    void projectCoreReading(snapshot).then(saved=>{if(active)setReading({snapshot,saved});})
+      .catch(()=>{if(active)setReading({snapshot,saved:{error:"暂时无法核对阅读位置，原记录保留。",retry:true}});});
+    return()=>{active=false;};
+  },[snapshot]);
+  useEffect(()=>{
+    let active=true;
+    setError("");
+    if(!mayListRecent)return;
+    // A delayed or failed list must not block a pinned read.
+    coreCommand<SourcesListDto>("sources_list").then(result=>{
+      if(!active)return;
+      if(!Array.isArray(result.sources))throw Error();
+      setRecent({key,sources:[...result.sources].sort((a,b)=>(b.imported_at??'').localeCompare(a.imported_at??''))});
+    }).catch(origin=>{if(active)setRecent({key,failure:{origin}});});
+    return ()=>{active=false;};
+  },[key,mayListRecent]);
+
+  const sources=recent?.key===key ? recent.sources : undefined;
+  const listFailure=recent?.key===key ? recent.failure : undefined;
+  const pending=core?.phase==="checking"||core?.phase==="saving"||Boolean(snapshot&&reading?.snapshot!==snapshot);
+  const scopedSaved:SavedReading|undefined=core?.phase==="unknown"?{error:"保存结果尚未核对；请重新读取工作台位置，不会自动重试。",retry:true}:
+    core?.phase==="unavailable"?{error:"暂时无法读取已保存的阅读位置。",retry:true}:snapshot&&reading?.snapshot===snapshot?reading.saved:undefined;
+  const saved=scopedSaved ?? {};
+  const fixed = saved.document;
+  const next = projectWorkbenchResume({pending,saved:scopedSaved,hasDocumentOpener:!!onReference});
+  const empty=next.kind==="empty";
+  const canResume=next.kind==="ready";
+  const checking=next.kind==="checking";
+  const failure="message" in next ? next : undefined;
+  function openFixed() {
+    const recovery=failure?.fixedReading;
+    if (recovery?.kind==="source") open({...recovery.target,originalOnly:true});
+    if (recovery?.kind==="document" && onReference) {
+      const {document_id,version,content_sha256}=recovery.target;
+      onReference({kind:"document",document_id,version},content_sha256);
+    }
+  }
+  function resume() {
+    if (fixed && onReference) {
+      const {document_id,version,block_id,content_sha256}=fixed;
+      onReference({kind:"document",document_id,version,block_id},content_sha256);
+    } else if (saved.target) open(saved.target);
+    else setError("固定版本阅读入口未就绪，保存的位置保留。");
+  }
+  function open(target:SourceJourneyTarget) {
+    if(!onRead(target))setError("阅读页未打开，已保存的位置保留。");
+  }
+  return <>
+    <section className="orbit-next" data-empty={empty || undefined} aria-label="接续阅读" aria-busy={checking}>
+      <small>{canResume?<Bookmark size={17} fill="currentColor"/>:<BookOpen size={17}/>}
+        {canResume?"上次读到":failure?"无法续读":"个人资料库"}{canResume && saved.label && <> · <span>{saved.label}</span></>}
+      </small>
+      {checking ? <p role="status">正在核对阅读位置…</p> : <>
+      <h3>{fixed ? saved.documentTitle :
+        saved.documentTitle ?? saved.source?.original_name ?? (failure?"无法继续阅读":empty?"从第一份资料开始":"从资料库开始阅读")}</h3>
+      {error||failure?<p role="alert">{error||failure?.message}</p>:
+        canResume && saved.target?<p>固定原件 {saved.target.source_revision.slice(0,12)}</p>:
+        !canResume?<p>{empty?"导入本机文件，保留原件并开始阅读。":"还没有保存阅读位置。"}</p>:null}
+      {canResume?<button className="orbit-primary" onClick={resume}>继续阅读 <ArrowRight size={18}/></button>:
+        empty?<button className="orbit-primary" onClick={()=>onNavigate("intake")}>导入第一份资料 <Folder size={16}/></button>:
+        failure?.fixedReading?<button className="orbit-primary" onClick={openFixed}>打开固定版本 <ChevronRight size={16}/></button>:
+        <button className="orbit-primary" onClick={()=>onNavigate("library")}>打开资料库 <Folder size={16}/></button>}
+      {(error||failure?.retry)&&<button onClick={refreshReading}>重新核对</button>}
+      {!empty&&!canResume&&!error&&!failure&&<details className="workbench-resume-help">
+        <summary>怎样保存阅读位置？</summary>
+        <p>在原文选中位置后，点击「保存阅读位置」。</p>
+      </details>}
+      </>}
+    </section>
+    {!empty && <nav className="orbit-tools" aria-label="工作台常用入口">{tools.map(([name,id,Icon])=>
+      <button key={id} onClick={()=>onNavigate(id)}><i><Icon size={18}/></i>{name}<ChevronRight size={14}/></button>)}</nav>}
+    {!empty && <section className="orbit-recent" data-view={cards?"cards":"list"} aria-label="最近资料" data-full-names={fullNames || undefined}>
+      <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>
+        {Boolean(sources?.length) && <div className="tide-switch" role="group" aria-label="资料显示方式">
+          <button type="button" aria-label="卡片视图" aria-pressed={cards} onClick={()=>setCards(true)}><LayoutGrid size={15}/></button>
+          <button type="button" aria-label="列表视图" aria-pressed={!cards} onClick={()=>setCards(false)}><List size={15}/></button>
+        </div>}
+        {sources?.slice(0,5).some(row=>row.original_name.length>22) &&
+          <button type="button" aria-pressed={fullNames} onClick={()=>setFullNames(current=>!current)}>{fullNames?"收起全名":"展开全名"}</button>}
+        {findButton}<SavedCitationResume onRead={onRead}/>
+        <button onClick={()=>onNavigate("library")}>查看全部</button></header>
+      {findPanel}
+      {listFailure&&<p role="alert">原件列表读取失败。 <button onClick={()=>refresh(n=>n+1)}>重试</button> <RawReceiptButton label="读取原件列表" payload={listFailure.origin}/></p>}
+      <div className="tide-files">
+      {sources?.slice(0,5).map(row=>{
+        const format = /\.([a-z0-9]{1,8})$/i.exec(row.original_name)?.[1]?.toUpperCase();
+        const Icon = format==="ODS" || format==="XLSX" ? FileSpreadsheet : format==="SRT" ? Captions : FileText;
+        const pin = saved.target;
+        const here = pin?.source_id===row.source_id && pin.sha256===row.sha256 && pin.source_revision===row.source_revision;
+        return (
+        <button type="button" className="orbit-file" title={row.original_name} key={row.source_id} onClick={()=>open({source_id:row.source_id,source_revision:row.source_revision,sha256:row.sha256})}>
+          <i data-format={format}><Icon size={16}/>{cards && (format||"原件")}</i>
+          <span><b>{row.original_name}</b><small>{!cards && format ? format+" · " : ""}固定原件 {row.source_revision.slice(0,10)}{here && " · "+saved.label}</small></span>
+          <span className="commercial-file-state">
+            <span className="material-status" data-review={visit.status(row)}>{reviewLabels[visit.status(row)]}</span>
+            <small>{row.imported_at?.slice(0,10)}</small>
+          </span><ChevronRight size={15}/>
+        </button>);})}
+      </div>
+      {!sources?.length && onOpenDocument && documents.slice(0,5).map(doc=>
+        <button className="orbit-file" key={doc.document_id} onClick={()=>onOpenDocument(doc.document_id)}>
+          <i><FileText size={16}/></i><span><b>{doc.title}</b><small>文档 V{doc.version}</small></span><ChevronRight size={15}/>
+        </button>)}
+    </section>}
+  </>;
+}

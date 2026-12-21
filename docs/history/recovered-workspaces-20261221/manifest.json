@@ -1,0 +1,430 @@
+{
+  "schema": 1,
+  "classification": "public historical recovery material",
+  "minimax_base": "dcaa6d223414a99fa53a3ffdd4ac384a2a312ff2",
+  "mobile_base": "68c9d8ef1a07fedd582ee83512d87e80b0f1ad93",
+  "compared_integration": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+  "minimax_identical_count": 58,
+  "files": [
+    {
+      "path": "minimax/source/frontend/src/__tests__/App.test.tsx",
+      "sha256": "8010b8032d35a572f065951100f00ebfef23d798b92fbd9aa59b6afc262c95d9",
+      "bytes": 28325,
+      "git_blob": "b77228e0943f883b004f9ae6ed6b1a1d4289653b"
+    },
+    {
+      "path": "minimax/source/frontend/src/__tests__/ModelConfiguration.test.tsx",
+      "sha256": "d41686f34073befe7e626e8d27434d72c110a6f7ee3ceb66e309d531c9c2244f",
+      "bytes": 38649,
+      "git_blob": "8354ae871d592d57496cfde9b1c326338fc2f804"
+    },
+    {
+      "path": "minimax/source/frontend/src/__tests__/OpenMaicSceneReader.test.tsx",
+      "sha256": "02ec8da774bcb3c871a72cbf5d4f949cc00c8eb779b6367ba013e5e57f93f457",
+      "bytes": 95218,
+      "git_blob": "00b15c90362f8f72f23f900a1c164797076e360e"
+    },
+    {
+      "path": "minimax/source/frontend/src/app/App.tsx",
+      "sha256": "42f4de75a4d5d50764876cf894d473e3a15c7e1da550b24c1b3fd27553ede218",
+      "bytes": 77205,
+      "git_blob": "0e1f957eb2d17128e1b918b15a8ec8944b51d30d"
+    },
+    {
+      "path": "minimax/source/frontend/src/components/FusionWorkspaceRail.tsx",
+      "sha256": "b384a74384c763597c4ac755c48defc58b4eda4e2f82066114527389310275d5",
+      "bytes": 3605,
+      "git_blob": "236d77a7acccdac6e29b98a3b0752032d2809648"
+    },
+    {
+      "path": "minimax/source/frontend/src/components/ModelConfigurationPanel.tsx",
+      "sha256": "4e894c9ba63a1a3945e4fa1dcce7e11e5b1aabe81b9b92d3fee7a36901383689",
+      "bytes": 25343,
+      "git_blob": "a75c7b9b32c28192bdfd2b7ad51df874d6df9e88"
+    },
+    {
+      "path": "minimax/source/frontend/src/components/OpenMaicLocalGeneration.tsx",
+      "sha256": "6675292deb33e4d4ea1fde6c1a22f6842b5daa0b3a5510381331f3cd7364845d",
+      "bytes": 41396,
+      "git_blob": "0b853d43872ea713fdf8a59c6a847df3a05868f8"
+    },
+    {
+      "path": "minimax/source/frontend/src/components/OpenMaicScenePanel.tsx",
+      "sha256": "fe6144f01a9645e9adab8925ab06a4c3edfe34c1b7cf79f5de2069c5b10ca148",
+      "bytes": 43076,
+      "git_blob": "d91d7e5432d94802ffc93c1a52ff874d7d242392"
+    },
+    {
+      "path": "minimax/source/frontend/src/components/PinnedReferencePanel.tsx",
+      "sha256": "48a42cf371500de9b1d0b8aaf65c81d14cac18eafb2126f8b3c379eec56fe53a",
+      "bytes": 14862,
+      "git_blob": "02f8a25a2687ff4a3589bfb6a2537286c39b8aa2"
+    },
+    {
+      "path": "minimax/source/frontend/src/components/StatusBar.tsx",
+      "sha256": "dfa9df1cdd0ede1e0831059652b86af0fe110dde4a8702aae55ecc88b6ac9e3a",
+      "bytes": 4593,
+      "git_blob": "d23d493c79d459a59573e5aad0d3c4d3ed49603e"
+    },
+    {
+      "path": "minimax/source/frontend/src/presentation/importedCourseStorage.ts",
+      "sha256": "eff750d65eee9a105e5a75c04cc57cc5aa76ab9c3376ea933a0e721e248ba4ab",
+      "bytes": 27522,
+      "git_blob": "88e6dd5c6e4a6f915d380d007008a4e30f8f4b91"
+    },
+    {
+      "path": "minimax/source/frontend/src/presentation/openMaicSceneReader.ts",
+      "sha256": "886bb1862ba739db205f7ac48d3aa6e5bebbc472024b96b3f3f80cb78138084a",
+      "bytes": 46438,
+      "git_blob": "15cc09938d702ef4904f4e2afd6803914fcd50f2"
+    },
+    {
+      "path": "minimax/source/frontend/src/spaces/CanonicalKnowledgeSpace.tsx",
+      "sha256": "89783269a933f1ba8520b0a9ab8f43bd51ec0d130b7dfb06194368fb90642be6",
+      "bytes": 27791,
+      "git_blob": "2563ef259ff89a716f10c1e76d39c8238f8569fe"
+    },
+    {
+      "path": "minimax/source/frontend/src/spaces/CanonicalLearningJourneySpace.tsx",
+      "sha256": "b2bdb79c120fdb0220141a57437d7930c675472358e0f6bf4c267dc44e887c11",
+      "bytes": 29320,
+      "git_blob": "ff57dcb5d1a7374edac9f6f6b83948f333cdff9c"
+    },
+    {
+      "path": "minimax/source/frontend/src/spaces/CanonicalLibrarySpace.tsx",
+      "sha256": "d4db8815b772aa25eb3ed8efda1fa1ba4e2778870e23c22718b4ba65dd27c446",
+      "bytes": 145009,
+      "git_blob": "838e01d8c3746bde595dfc7db05412e130ec35ef"
+    },
+    {
+      "path": "minimax/source/frontend/src/spaces/OrbitReading.tsx",
+      "sha256": "c058fa5e9dcf47e56fcbd1a123647c582b99389be5e62816d30d3f6c9185a87c",
+      "bytes": 9947,
+      "git_blob": "8814ff3b82bdb92c76c7810dd0bb0334d6a22724"
+    },
+    {
+      "path": "minimax/source/frontend/src/spaces/SpaceView.tsx",
+      "sha256": "f7e3d6f1a509c0ef2777297340d4d22508f2f9a28d49b446b85a6adcee30b3f9",
+      "bytes": 20942,
+      "git_blob": "df2f3a178e150ee99a23d42c97fdf7d99e2053cd"
+    },
+    {
+      "path": "minimax/source/frontend/src/__tests__/minimax_flash/readingPlaceLocator.test.ts",
+      "sha256": "7c317e6307249308c73dc6f3d4e68a64c29db9ae5c1558ce037329d83f33c2a9",
+      "bytes": 3456,
+      "git_blob": "03ffe8b27e907f8f6750de0d495a87f29f1e69d4"
+    },
+    {
+      "path": "minimax/source/frontend/src/__tests__/minimax_flash/readingPlaceOdsCell.test.ts",
+      "sha256": "2e86402634f447643ce6bc5a2e6ef1fbec0359899e0ceb57b4fce69066dd8659",
+      "bytes": 5061,
+      "git_blob": "526626d5fa3fc12f4db4e81218fe6f9365820003"
+    },
+    {
+      "path": "minimax/source/frontend/src/components/subRipPreview.tsx",
+      "sha256": "ff62148ad0bdcd8f2b7ee77158c0e2d289f1a985e14f6205d8b663f899aae11f",
+      "bytes": 1027,
+      "git_blob": "54205aba872b4199da2c1d9441eea6012063ab37"
+    },
+    {
+      "path": "minimax/source/frontend/src/design-system/tide.css",
+      "sha256": "7a5abd4637a40975a887c28892da7feb6fc7772e75eceb20c1d0bc0ee65d1bd5",
+      "bytes": 13674,
+      "git_blob": "f5174714d896748aea51bd0086e782bdcae6cb44"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/audit_crosscutting.py",
+      "sha256": "6843b268f2c0baa88aa612b1e452c989549db6fff523660b27033da81e45a1f9",
+      "bytes": 20441,
+      "git_blob": "54578530b8aff7e4ff3e606a69fe5cff3e82d5a6"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/audit_crosscutting_extra.py",
+      "sha256": "ba8dafb2d57f3e506faf1dc47075a3fd2e447bb887cb49b8370e0d5f5942097f",
+      "bytes": 10807,
+      "git_blob": "4c120cb3c4642889aeca1168f61e2923171228d1"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/audit_domain_coverage.py",
+      "sha256": "90508698aff1bed7e701e3ce6b95059bef8eaecd4ca9e592c78206467430880c",
+      "bytes": 20201,
+      "git_blob": "1019d78966b2417e56cb8248c43e81746fa74cb4"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/audit_engineering.py",
+      "sha256": "b213fc23f08d4eefb032c8e913cbe255173fa1abf098969f67933f5dd300f63b",
+      "bytes": 13168,
+      "git_blob": "938c26795d344f02305a4712f74a2aa35a012fdb"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/audit_entries.py",
+      "sha256": "8bce487c8b50ef0dfc281999f0ac3012097f0afb2ff2f771f6b19c6b050a961d",
+      "bytes": 10846,
+      "git_blob": "7413420bfb574d72b43549b346b4cf7027834f0a"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/audit_extensions.py",
+      "sha256": "5360037dcd79a34ac0a47062cb2005362374c95ab6480ee2f6b885e03612d5a7",
+      "bytes": 6843,
+      "git_blob": "4dd977839c16737e8b328c9d29ed2c93fa386c4b"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/audit_legacy.py",
+      "sha256": "1478bf6e6919fb1f1cb6f81b25b5ccc02d77d294ac8537fd20853d519bddc947",
+      "bytes": 12464,
+      "git_blob": "eed2e57775f1db9cb2b5f22619c337cd3d16834b"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/audit_operations.py",
+      "sha256": "c9cac9a912c111911a1324470709a647c2c9f40dc98be33c5b0ff5e6acf88b48",
+      "bytes": 25390,
+      "git_blob": "716877c7a74a6b80ec7b29c1caca64866ca0174b"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/domain_samples.py",
+      "sha256": "acb7eb14322bc3894ba5003bd8c004e21c9a7abed5101e1562042412fd75671b",
+      "bytes": 22782,
+      "git_blob": "aaa013cf1cd18d4faa3b1fd8297d610b31601e09"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/emit_batch_csv.py",
+      "sha256": "210d64670533e52c743015b210a3e2c316c4db2072700880fd058f439785ef24",
+      "bytes": 20415,
+      "git_blob": "caf15ccb2c5e8054f8718810b0cfe0bac1917cb0"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/emit_coverage_report.py",
+      "sha256": "2654f1cd5e5c7f1441b419fe9142c0ff4bb5dced3e2ab7c81ea342ffc6af5374",
+      "bytes": 5122,
+      "git_blob": "d91b90cf3a4eac21932857323cd27b0fb93dc1d1"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/emit_crosscutting_report.py",
+      "sha256": "cde77f645b060720dff124ff41dbaf2ac87be024eac46847fcf63ddbed5c796a",
+      "bytes": 7002,
+      "git_blob": "7fc13f7ce58eb1853ac7c2286e0aca93cd61a5d3"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/emit_engineering_report.py",
+      "sha256": "4b6ebe70c3f9b6c6db5f784673d0108a6064408b953bdeace453544bff69d856",
+      "bytes": 12530,
+      "git_blob": "8be25e8548a7fa16d583227b2fb46b4011e60a25"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/emit_extensions_report.py",
+      "sha256": "2479bc7b6b74a4fe91fc29babb2fda0d4fd9e5f9315f3cf385deb695e009cade",
+      "bytes": 4368,
+      "git_blob": "f92771851321360c531d998bb91dde528e4812f4"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/emit_newfile_manifest.py",
+      "sha256": "2c1e35867fe1e1ae73529c5dd002733333f934b180df22bbe22a748e6ea4d078",
+      "bytes": 16506,
+      "git_blob": "00a660d39404763ac03c422923aa855d1e7e2917"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/emit_verification_report.py",
+      "sha256": "05fb0c3b69cac2e1b8ddd0979cdcc1a48a869ca7f47087449502cabcc2e05082",
+      "bytes": 4105,
+      "git_blob": "cd8b1f162d329319f4e5bb8918c1f448f3e9dbea"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/inspect_citations.py",
+      "sha256": "0aaf4ef001c72d7d81bc3074d0e2089ea6a747b31f10932ee3647928b10f261c",
+      "bytes": 2838,
+      "git_blob": "08b95137cb457148d708ba29b390ed3cfabc7b5e"
+    },
+    {
+      "path": "minimax/source/scripts/maintenance/minimax_flash/verify_batch_rows.py",
+      "sha256": "7061b9cd5d4d027d031aa70dd11510c01c3adc3235b9be0cc2a29d45ce11150f",
+      "bytes": 9089,
+      "git_blob": "832d49480c1c3991a8d4468df03097f3519678cb"
+    },
+    {
+      "path": "minimax/source/tests/minimax_flash/test_audit_operations.py",
+      "sha256": "c7e14961d85de03592c131d00a23f98885d939a2364aa28decd7daaa45c636be",
+      "bytes": 6416,
+      "git_blob": "ead99e16b097f28687154284b586d0d077491a05"
+    },
+    {
+      "path": "minimax/source/tests/minimax_flash/test_domain_samples.py",
+      "sha256": "2f2af8bd3936ebb8d4706c0b276b269094fff1061d140e67a9e5d05ffd32bba1",
+      "bytes": 14039,
+      "git_blob": "688f41ec300c877b2b49bdf9559f920b0fbe675e"
+    },
+    {
+      "path": "workbuddy/src/App.css",
+      "sha256": "69133798dd1775f52eba2cf0e40135c16ff865d91a087273039d6220cd4ff59d",
+      "bytes": 76686,
+      "git_blob": "fa962ca0aa883ce3bc12225fede0f3f41f2c83c8"
+    },
+    {
+      "path": "workbuddy/src/App.jsx",
+      "sha256": "c85ac362bf52e79f3ac78c602f46068db9424a56aa2e9eba701089402440350c",
+      "bytes": 79567,
+      "git_blob": "677299117d7dd640680371582aaf0defe6d10716"
+    },
+    {
+      "path": "workbuddy/src/assets/hero.png",
+      "sha256": "881ffbcaafc212e49addad08846a5b82761355fa20624253af3477ba33262c5c",
+      "bytes": 13057,
+      "git_blob": "02251f4b956c55af2d76fd0788124d7eee2b45eb"
+    },
+    {
+      "path": "workbuddy/src/assets/react.svg",
+      "sha256": "35ef61ed53b323ae94a16a8ec659b3d0af3880698791133f23b084085ab1c2e5",
+      "bytes": 4126,
+      "git_blob": "6c87de9bb3358469122cc991d5cf578927246184"
+    },
+    {
+      "path": "workbuddy/src/assets/vite.svg",
+      "sha256": "5be21acd42eb7b896e517f4e0f0f11eb5c5d9e54fbbcebe9453f033008fcca6f",
+      "bytes": 8709,
+      "git_blob": "5101b674df391399da71c767aa5c976426c9dc7a"
+    },
+    {
+      "path": "workbuddy/src/index.css",
+      "sha256": "44aa9cbc0ea14f30a5ea9fbe6729b10d8cc8fcae232c23e1e796446efe85963d",
+      "bytes": 2740,
+      "git_blob": "556f2b34effdcf01624f38e5bb233c19f178a07b"
+    },
+    {
+      "path": "workbuddy/src/main.jsx",
+      "sha256": "4b4b864dbe45253425d0c925337180ec07e204295179f80f59551216f466f618",
+      "bytes": 229,
+      "git_blob": "b9a1a6deac8775b5598874b2bc3c7971d82cf211"
+    },
+    {
+      "path": "workbuddy/public/favicon.svg",
+      "sha256": "28bb4fe73be03cebb439a0794c843c0e0d0be494ec83074ea452481318692505",
+      "bytes": 455,
+      "git_blob": "4034650d3e3ffb547d7d280718915845665ab417"
+    },
+    {
+      "path": "workbuddy/public/icons.svg",
+      "sha256": "b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a",
+      "bytes": 5031,
+      "git_blob": "e9522193d9f796a9748e9ad8c952a5df73c87db9"
+    },
+    {
+      "path": "workbuddy/screenshots/01-dashboard-desktop.png",
+      "sha256": "f6214224885214cbca0866f3d44bcedfc9b1e36bc33767562df0e68c719b297c",
+      "bytes": 218807,
+      "git_blob": "a78805748d36c29cfe7290c69bb88c7ae1c9ad6e"
+    },
+    {
+      "path": "workbuddy/screenshots/02-classroom-interaction.png",
+      "sha256": "320bf780969f6fec8e266875cedbb918811751a4b05de31f10481b53992d4b13",
+      "bytes": 200726,
+      "git_blob": "b1207797ce0ef250884d193093a22aa44d4a1102"
+    },
+    {
+      "path": "workbuddy/screenshots/03-transcript-saved-anchor.png",
+      "sha256": "16512ced28f7c1cdaa7772a14ba32d1f4cf8992fdd8ff94640b2bd892fb36231",
+      "bytes": 159729,
+      "git_blob": "14cd32c6a10d4f5b66113f4ef7937f69524d9952"
+    },
+    {
+      "path": "workbuddy/screenshots/04-research-ods-citation.png",
+      "sha256": "8e5c3ad1340cca83f2ef5f2fcc661bd524b73f53f1dcd70dbc1944491fc03e41",
+      "bytes": 144972,
+      "git_blob": "2148dbcf049275f90f4b090f3f4fa82f81a875b9"
+    },
+    {
+      "path": "workbuddy/screenshots/05-ai-permission-revoked.png",
+      "sha256": "d4cf4cd4dd5c08887cb03461fe718bb3a8e80468b821ad7f4dcaf8a61a978956",
+      "bytes": 194467,
+      "git_blob": "2404137f09d90870f0fca1acd065ab3273873f20"
+    },
+    {
+      "path": "workbuddy/screenshots/06-first-use-empty.png",
+      "sha256": "9be545418a3531ce3c514648c6914ac0ea861d3c9fccf009aacab34b8dd5c124",
+      "bytes": 117654,
+      "git_blob": "ab5a778f442239f8f51a0bdaea8ec3ed40a08224"
+    },
+    {
+      "path": "workbuddy/screenshots/07-mobile-dark-dashboard.png",
+      "sha256": "3ddea1eda1164d208c9f4d6ffbd74fb1755044d6802eb77456ce7d913a0daf1f",
+      "bytes": 129618,
+      "git_blob": "9282ca354f46684b4fc55808c664f3f9dfb5dea5"
+    },
+    {
+      "path": "workbuddy/.gitignore",
+      "sha256": "fe718e7babb14f3cbad2d97f08889b9ce5215ed3fe0e43b2b8cfbfb3b9b844e8",
+      "bytes": 253,
+      "git_blob": "a547bf36d8d11a4f89c59c144f24795749086dd1"
+    },
+    {
+      "path": "workbuddy/.oxlintrc.json",
+      "sha256": "1be899e45c49b2a2edc715bc3bfb31d8ed8e866ed7ebab2065ff6e55e88c2396",
+      "bytes": 231,
+      "git_blob": "1255078235d0ce4e80ac34866d5ce2af89aa6220"
+    },
+    {
+      "path": "workbuddy/index.html",
+      "sha256": "6728cf7f2bb9f19d2db1a7750de2d4704099c72374168ce264c98b2001028aee",
+      "bytes": 576,
+      "git_blob": "aa90cdb57194a26cadca9a5d59c23f711133455a"
+    },
+    {
+      "path": "workbuddy/package-lock.json",
+      "sha256": "d2e5b301310277a45e604ac789e6ebb55074b2f00f8e8281baff429e428d14af",
+      "bytes": 43828,
+      "git_blob": "8905da2748a9af70e343c34a34fe0cabd9e7a22f"
+    },
+    {
+      "path": "workbuddy/package.json",
+      "sha256": "6e74a7fd31aa2fc9e51b27b1e21f2bed339d3b1e8a717157204269ee4e701852",
+      "bytes": 540,
+      "git_blob": "1ec8fd04e4a0600e4a6fdef86a649d37bef889fb"
+    },
+    {
+      "path": "workbuddy/vite.config.js",
+      "sha256": "e1eefd0ed1639c88d1213884ef760516884db9e168190e223fee6b063ad3e088",
+      "bytes": 161,
+      "git_blob": "9982072c14949379a05b48f656856691a6f0ab86"
+    },
+    {
+      "path": "mobile/qa/empty-narrow.png",
+      "sha256": "2a0c893cd8ff6a9c89283ddf90d6bc64d84b72645ce1b32f7445649683df7c90",
+      "bytes": 134383,
+      "git_blob": "6f436f9d29c8f652496769bbdc0a84d52c377e25"
+    },
+    {
+      "path": "mobile/qa/pdf-v1.png",
+      "sha256": "3e0dcae2f50847daab4f3b60539f74d5422e1347720cfbc2ba4117a26fcd8cb3",
+      "bytes": 25649,
+      "git_blob": "0cd180f80dabd896a6b2694dde9d48ea52d6d838"
+    },
+    {
+      "path": "mobile/qa/srt-v1.png",
+      "sha256": "9354e1e9e1af29ee19caf94a2ecd7ebd343b5f1aa5f1f060a75b7ff9749bc70e",
+      "bytes": 39787,
+      "git_blob": "78efccca02e3f169a16963e05c9da02b0ce7e1fa"
+    },
+    {
+      "path": "workbuddy/README.md",
+      "sha256": "917445bf5130e9fdfc14204f197ab36d0625d3949e381b941d5136f67ce04d71",
+      "bytes": 6585,
+      "git_blob": "ee42fab88243fa908e3a27b5dc41a21dd7270208"
+    },
+    {
+      "path": "workbuddy/tests/verify.mjs",
+      "sha256": "77b14efe5bb1ebb6482aec2c5eaefa7aff8a36e760a74ba9839aacec597e3b45",
+      "bytes": 7180,
+      "git_blob": "ab477d6d4f9a9ca52a2f3bf0fc16b0d5091dc538"
+    },
+    {
+      "path": "mobile/browser-summary.json",
+      "sha256": "6f67014be31bbb756dc9d8604291e79b9c9758511121b59963543cba51bff877",
+      "bytes": 354,
+      "git_blob": "d906b4d12eb0dfd66eb295966b7c281f8b95ef06"
+    },
+    {
+      "path": "README.md",
+      "sha256": "f05b3493e82ca84d213d53bdec24091bdda7a49c3a55060b4595d1136bb06567",
+      "bytes": 1235,
+      "git_blob": "9d1f168ec540fee41e2d7f9812960f2d1913a280"
+    }
+  ]
+}

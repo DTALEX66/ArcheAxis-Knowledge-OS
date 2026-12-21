@@ -1,0 +1,11 @@
+{
+  "source_reference": "68c9d8ef1a07fedd582ee83512d87e80b0f1ad93",
+  "evidence_kind": "sanitized historical browser report, not native mobile signoff",
+  "platform": "win32",
+  "node": "v24.21.0",
+  "reported_pass": true,
+  "reported_errors": 0,
+  "external_event_count": 0,
+  "receipt_format": "aaos.receipt/1",
+  "receipt_state": "inbox"
+}

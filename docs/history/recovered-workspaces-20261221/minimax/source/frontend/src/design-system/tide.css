@@ -1,0 +1,179 @@
+/* SUP-042 · Tide-Liquid 20261221, glass.css and base.css. The shell owns
+   these tokens. Existing object editors keep their layout and contrast rules. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+  --commercial-surface:#f5f6f3; --commercial-panel:#fff; --commercial-fg:#1a2625;
+  --commercial-muted:#546360; --commercial-edge:#dfe5e1; --commercial-subtle:#edf1ee;
+  --shine:#ffffffeb; --sheen:#ffffff9c; --mist:#ffffff57; --wash:#ffffffb3;
+  --lens-edge:#2d443f21; --sea:#075b55; --ring:#217d75; --rail:#dce6e190; --low:#0e302409;
+  --depth:0 1px 2px #112c2314,0 5px 14px -7px #103b3035;
+  --bevel:inset 0 1.3px 0 var(--shine),inset 1px 0 0 var(--sheen),inset -1px 0 0 var(--mist),inset 0 -1px 1px var(--lens-edge);
+  --filled:linear-gradient(170deg,#317e72,#17675d 44%,#0a554d 77%,#12655c);
+  --filled-ink:white; --fill-shadow:0 1px 1px #082c2840,0 6px 14px -5px #02504a63,inset 0 1px #ffffff6b,inset 0 -1px #083f388c;
+  --tide-art:url("../assets/tide/sea.webp"); --tide-hero-ink:#252823; --tide-hero-sub:#544b3d;
+  --gutter:max(5vw,calc((100vw - 1600px)/2));
+  background:var(--commercial-surface);
+
+  & .fusion-header {
+    padding:0 var(--gutter); min-height:73px; gap:6px; align-items:center;
+    background:linear-gradient(108deg,var(--wash),var(--mist) 54%,var(--sheen));
+    border-bottom:1px solid var(--orbit-line); box-shadow:inset 0 -1px var(--mist);
+  }
+  & .fusion-header > .fusion-brand {width:100px;flex:none;border:0;padding:0;margin-right:clamp(8px,2vw,38px)}
+  & .fusion-brand .aaos-brand-mark {width:100%;max-width:none;height:auto;max-height:41px}
+  & .fusion-header > .fusion-location {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;padding:0}
+  & .activity-dock {margin-left:0}
+  & .fusion-companion img {filter:none}
+  & .fusion-header .stitch-window-tools .stitch-window-tool-settings {display:grid;border-radius:50%;background:none}
+  & .fusion-header .stitch-window-tools button.command-trigger {width:146px}
+  & .fusion-header .command-trigger :is(span,kbd) {flex:none;white-space:nowrap}
+  & .fusion-header .command-trigger kbd {border-radius:7px;padding:2px 6px;background:var(--wash)}
+  & .learning-knowledge .ui-pinned-reference {
+    gap:12px;max-width:810px;margin-inline:auto;align-content:start;padding:14px 8px 32px;
+  }
+  & .learning-knowledge .ui-pinned-reference > button {justify-self:start;width:auto;border-radius:99px;padding-inline:18px}
+  & .learning-knowledge .ui-pinned-reference :is(h3,p) {margin:0}
+  & .learning-knowledge .ui-pinned-reference > pre {padding-block:10px;line-height:1.95;font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+  & .learning-knowledge [aria-label="固定提取正文"] {background:var(--orbit-paper);padding:16px 22px;border-radius:20px;border:1px solid var(--orbit-line)}
+  & .learning-knowledge [aria-label="固定提取正文"] h2 {font-size:18px;margin:0 0 10px}
+  & .learning-knowledge [aria-label="固定提取正文"] p {color:var(--orbit-muted);font-size:14px;line-height:1.8}
+  & .learning-knowledge [aria-label="固定提取正文"] mark {background:var(--commercial-pending);color:var(--commercial-note);border-radius:4px}
+  & .learning-knowledge [aria-label="固定提取正文"] pre {margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+  & .fusion-header .fusion-rail > button[data-nav-kind=settings] {margin-left:10px}
+  & .fusion-header .fusion-rail > button[data-nav-kind=settings] svg {color:var(--workspace-text)}
+  & .fusion-header .tide-areas button:hover {background:var(--mist)}
+  & .space-view [aria-label="原件引用定位"] {display:flex;flex-direction:column;gap:7px}
+  & .space-view [aria-label="已定位字幕段"] {
+    border:1px solid var(--orbit-line);border-radius:16px;padding:18px;background:var(--orbit-paper);margin-block:8px
+  }
+  & .space-view [aria-label="已定位字幕段"] h5 {font-size:14px;margin:0;color:var(--orbit-muted)}
+  & .space-view [aria-label="已定位字幕段"] pre {margin-block:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  & .space-view [aria-label="已定位字幕段"] mark {font:500 17px/1.8 var(--commercial-text);background:var(--commercial-pending);color:var(--commercial-note);border-radius:4px}
+  & .space-view [aria-label="已定位字幕段"] button {border-radius:30px}
+  & .orbit-workbench .orbit-next button:focus-visible {outline-color:var(--tide-hero-ink)}
+  & .fusion-header > .fusion-rail {
+    display:flex; flex-flow:row nowrap; width:auto; flex:0 0 auto; align-items:center;
+    padding:0; gap:5px; margin:0 auto 0 0; border:0; background:none;overflow:visible;
+  }
+  & .tide-areas, & .tide-switch {
+    display:flex;align-items:center;gap:2px;padding:4px;background:linear-gradient(175deg,var(--rail),var(--low)),var(--mist);
+    border-radius:40px;box-shadow:inset 0 1px 3px #0c342611,0 1px var(--sheen);
+    border:1px solid color-mix(in srgb,var(--lens-edge) 44%,transparent)
+  }
+  & .tide-areas button {
+    position:relative;isolation:isolate;height:37px;min-height:37px;padding:0 clamp(11px,1.1vw,19px);
+    font:580 15px/1.25 var(--commercial-text);border-radius:99px;white-space:nowrap;
+    color:var(--orbit-muted);background:none;border:0;
+  }
+  & .tide-areas button svg, & .fusion-rail > button span {display:none}
+  & .tide-areas button:is([aria-current],:hover) {color:var(--sea)}
+  & .tide-areas button[aria-current] {font-weight:700}
+  & .tide-lens, & .tide-switch button[aria-pressed=true] {
+    background:linear-gradient(160deg,var(--sheen),var(--mist)),var(--wash);
+    box-shadow:var(--bevel),var(--depth);border-radius:40px;
+  }
+  & .tide-lens {position:absolute;inset:0;pointer-events:none;z-index:-1}
+  & .fusion-header :is(.fusion-rail > button, .commercial-theme, .stitch-window-icon, .stitch-window-tool-settings) {
+    width:33px;min-width:33px;height:35px;min-height:35px;align-self:center;padding:0;margin:0;
+    border:0;display:grid;place-items:center;border-radius:50%;background:none;color:var(--workspace-text)
+  }
+  & .fusion-header .fusion-rail > button[aria-current] {background:var(--rail);box-shadow:var(--bevel)}
+  & .fusion-header .stitch-window-tools, & .fusion-header .fusion-view-tools {
+    align-items:center;gap:4px;background:none;padding:0;flex:0 0 auto
+  }
+  & .fusion-header .stitch-window-tools .command-trigger {
+    width:auto;min-width:0;gap:9px;border-radius:40px;height:37px;min-height:37px;
+    background:var(--rail);padding:0 12px;border-color:transparent;box-shadow:inset 0 1px 2px #183c3013,0 1px var(--sheen)
+  }
+  & .fusion-header .stitch-window-tools .research-inspector-caption {display:none}
+  & .fusion-header > .tide-companion-trigger {
+    display:flex;align-self:center;min-height:40px;border:0;padding:3px 11px 3px 4px;
+    gap:7px;border-radius:40px;white-space:nowrap;color:var(--workspace-text);
+    background:linear-gradient(160deg,var(--sheen),var(--mist)),var(--wash);box-shadow:var(--bevel),var(--depth)
+  }
+  & .tide-companion-trigger span {width:34px;height:34px;overflow:hidden;position:relative;border-radius:50%;background:#f1ddce}
+  & .tide-companion-trigger i {position:absolute;left:50%;height:328%;top:-34%;aspect-ratio:2/3;transform:translateX(-50%);overflow:hidden}
+  & .tide-companion-trigger img {position:absolute;top:0;left:0;width:300%;height:300%;max-width:none;max-height:none}
+  & .fusion-reference.fusion-companion:not([hidden]) {
+    position:fixed;inset:82px var(--gutter) auto auto;z-index:12;width:min(435px,90vw);height:min(680px,calc(100dvh - 112px));
+    border:1px solid var(--orbit-line);border-radius:22px;box-shadow:var(--bevel),0 22px 75px #0004;
+    background:color-mix(in srgb,var(--orbit-paper) 90%,transparent);backdrop-filter:blur(24px);overflow:auto
+  }
+  & .fusion-companion[hidden] {display:none}
+  & :is(.fusion-header,.orbit-workbench) button:focus-visible {outline:2.5px solid var(--ring);outline-offset:2px}
+  & .space-view:has(> .orbit-workbench) {padding:0}
+  & .orbit-workbench {
+    grid-template-columns:minmax(0,2.4fr) minmax(260px,1fr);gap:22px clamp(22px,3vw,44px);
+    padding:clamp(24px,2.4vw,48px) var(--gutter) 48px;max-width:none;width:100%;margin:0;
+  }
+  & .orbit-workbench .stitch-workbench-summary {padding:0;border:0;min-height:0;align-items:center;margin:0}
+  & .tide-greeting {display:flex;align-items:center;gap:20px}
+  & .tide-greeting h2 {font-size:clamp(25px,2.2vw,34px);line-height:1.45;margin:0;letter-spacing:-.02em}
+  & .tide-greeting time {font-size:14px;color:var(--orbit-muted);border-left:1px solid var(--orbit-line);padding-left:20px;line-height:1.3}
+  & .orbit-workbench section.orbit-next[aria-label] {
+    display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;
+    padding:clamp(30px,3.3vw,58px) clamp(32px,4.1vw,76px);min-height:clamp(260px,22vw,378px);
+    position:relative;border:0;gap:0;border-radius:20px;background:var(--tide-art) center/100% 100% no-repeat;
+    color:var(--tide-hero-ink);overflow-wrap:anywhere;
+  }
+  & .orbit-next h3 {font:720 clamp(34px,3.5vw,60px)/1.35 "Noto Serif SC","Songti SC",SimSun,serif;
+    letter-spacing:.03em;margin:12px 0 7px;color:inherit;max-width:56%;text-wrap:balance}
+  & .orbit-next small {color:inherit;font-size:14px;max-width:62%;flex-wrap:wrap}
+  & .orbit-next small svg {color:#e37948}
+  & .orbit-next p {margin:0;color:var(--tide-hero-sub);font-size:clamp(15px,1.23vw,20px);line-height:1.6;max-width:58%}
+  & .orbit-workbench .orbit-next button.orbit-primary, & .stitch-workbench-actions button.orbit-import {
+    border:0;border-radius:99px;background:var(--filled);color:var(--filled-ink);box-shadow:var(--fill-shadow);
+    padding:0 21px;gap:12px;font-size:15px;min-height:41px;display:inline-flex;align-items:center
+  }
+  & .orbit-workbench .orbit-next button.orbit-primary {margin-top:clamp(22px,2.2vw,42px);min-height:46px}
+  & .orbit-workbench:has(.orbit-next:is([data-empty],[aria-busy=true])) .orbit-import {display:none}
+  & .workbench-resume-help {margin:10px 0 0;color:inherit}
+  & .orbit-workbench .orbit-recent header {min-height:42px;gap:15px;margin-bottom:10px;flex-wrap:wrap}
+  & .orbit-recent header h3, & .stitch-workbench-card header h2 {font-size:20px;margin:0 auto 0 0;color:var(--workspace-text)}
+  & .orbit-recent .tide-switch button {min-height:28px;padding:0 8px;color:var(--workspace-text)}
+  & .orbit-recent[data-view=cards] .tide-files {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  & .orbit-recent[data-view=cards] .tide-files button.orbit-file {
+    display:flex;align-items:stretch;flex-direction:column;gap:6px;overflow:hidden;min-width:0;
+    background:var(--orbit-paper);border:1px solid var(--orbit-line);border-radius:18px;padding:0 0 13px
+  }
+  & .tide-files .orbit-file:nth-child(3n+1) {--cover:url("../assets/tide/arch.webp")}
+  & .tide-files .orbit-file:nth-child(3n+2) {--cover:url("../assets/tide/leaf.webp")}
+  & .tide-files .orbit-file:nth-child(3n) {--cover:url("../assets/tide/city.webp")}
+  & .orbit-recent[data-view=cards] .tide-files .orbit-file i {
+    display:flex;align-items:flex-start;justify-content:flex-start;gap:4px;border-radius:0;width:100%;height:auto;
+    aspect-ratio:2;min-height:80px;padding:16px;color:white;font:600 12px var(--commercial-text);
+    background:linear-gradient(145deg,#1118,transparent 62%),var(--cover) center/cover
+  }
+  & .orbit-recent[data-view=cards] .tide-files .orbit-file > span {margin:0;padding:0 15px;display:grid;gap:5px;justify-items:start}
+  & .orbit-recent[data-view=cards] .tide-files .orbit-file > svg {display:none}
+  & .orbit-recent[data-view=cards] .tide-files .orbit-file b {font-size:16px;width:100%;min-width:0}
+  & .orbit-workbench .orbit-tools {grid-column:1/-1;grid-row:4}
+  & .stitch-workbench-card .stitch-workbench-card-content {border:1px solid var(--orbit-line);padding:16px;border-radius:18px;background:var(--orbit-paper)}
+  @media (prefers-reduced-motion:no-preference) {
+    & :is(.tide-areas,.fusion-header,.orbit-workbench) button {transition:background-color .2s,box-shadow .22s,scale .25s cubic-bezier(.25,1.55,.4,1)}
+    & :is(.fusion-header,.orbit-workbench) button:active {scale:.96}
+  }
+  @media (max-width:1230px) {
+    --gutter:3vw;
+    & .tide-areas button {padding-inline:9px;font-size:14px}
+    & .fusion-header .stitch-window-tools .command-trigger span {display:none}
+    & .fusion-header .fusion-brand {width:85px;margin-right:6px}
+  }
+  @media (max-width:1060px) {
+    & .fusion-header {flex-wrap:wrap;padding-block:6px}
+    & .fusion-header > .fusion-rail {order:3;width:100%;justify-content:center}
+    & .orbit-workbench {grid-template-columns:minmax(0,1fr)}
+    & .orbit-workbench :is(.orbit-recent,.stitch-workbench-grid,.orbit-tools) {grid-column:1/-1;grid-row:auto}
+  }
+}
+html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+  --commercial-surface:#000;--commercial-panel:#141414;--commercial-fg:#f7f7f7;
+  --commercial-muted:#bdbdbd;--commercial-edge:#323232;--commercial-subtle:#222;
+  --shine:#ffffff42;--sheen:#ffffff1c;--mist:#ffffff0a;--wash:#2a2a2ab8;--lens-edge:#ffffff17;
+  --sea:#fff;--ring:#dfdfdf;--rail:#151515e6;--low:#ffffff0f;
+  --depth:0 1px 4px #0005,0 5px 16px -7px #000a;
+  --filled:linear-gradient(168deg,#fff,#f4f4f4 49%,#dedede 90%,#eee);--filled-ink:#101010;
+  --fill-shadow:0 1px 3px #0007,0 5px 16px -8px #fff3,inset 0 1px #fffe,inset 0 -1px 1px #0004;
+  --tide-art:url("../assets/tide/night.webp");--tide-hero-ink:#fff;--tide-hero-sub:#f7f7f7;
+}
+.commercial-drawer .tide-areas {display:grid;gap:6px}
+.commercial-drawer .tide-areas button {width:100%;display:flex;align-items:center;gap:10px}
