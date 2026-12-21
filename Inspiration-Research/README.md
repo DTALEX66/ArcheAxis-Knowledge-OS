@@ -1,1 +1,5 @@
-# Inspiration-Research\n\nB线研究输入层。负责任务：发现 → 调研 → 对比 → 验证 → IntakeCard → EngineeringContract。\n\n## 目录结构\n\n```\nInspiration-Research/\n  project_radar/       # 项目雷达（每日推送+GitHub筛选）\n    collectors/\n    scoring/\n    outputs/\n    filters/\n  ingest/              # 外部输入摄取\n  sources/             # 来源管理\n  analysis/            # 分析引擎\n  intake/              # IntakeCard 生成\n  contracts/           # EngineeringContract 生成\n  tests/\n```\n\n## 输出资产\n\n- Research Note → Intake Card → Engineering Contract\n- Open Source Project Profile\n- License Risk Note\n- Adapter Candidate\n\n## 安全边界\n\n- 不直接执行工具\n- 不直接写 Knowledge-Base active 区\n- 不自动安装/下载高风险项目\n
+# 旧研究输入兼容入口
+
+本目录仅保留旧 checkout 兼容文件，不是 AAOS 现行研究入口。原目录草图已[归档](../docs/history/repository-hygiene-20261221/README.md)，不能当作当前文件清单。
+
+实际兼容实现见 [`inspiration_research/`](../inspiration_research/)，现行产品和接续从 [`PROJECT_CURRENT.md`](../PROJECT_CURRENT.md) 进入。

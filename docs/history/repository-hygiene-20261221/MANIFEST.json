@@ -1,0 +1,23 @@
+{
+  "schema": "aaos.directory-relocation/v1",
+  "items": [
+    {
+      "original_path": "Inspiration-Research/README.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/legacy-inspiration-research.source.md",
+      "source_commit": "4729845771d90be3332d03fca9fddf9a50eba649",
+      "source_git_blob": "e32c53b1b93bc824cb79dad30cdf4c17cebc4f2f",
+      "bytes": 841,
+      "sha256": "1c2aa48b2d8a1d8db9f886612b1b2f7b68b7c17ef189e943e07d533a4fd7f1c0",
+      "former_path": "redirect"
+    },
+    {
+      "original_path": "docs/LESSONS_LEARNED.md",
+      "archive_path": "docs/history/repository-hygiene-20261221/cross-project-governance-lessons.source.md",
+      "source_commit": "4729845771d90be3332d03fca9fddf9a50eba649",
+      "source_git_blob": "49e656dd5a96f34a78d8416479f2eff2d070c504",
+      "bytes": 6254,
+      "sha256": "e5cfbf7048959c35d855586d8706773364983f0bfe4852ee4d7550d7746458ad",
+      "former_path": "active_aaos_compatibility_landing"
+    }
+  ]
+}

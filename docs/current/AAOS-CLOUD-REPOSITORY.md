@@ -14,6 +14,7 @@
 - [历史索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/README.md)、[引用清单](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/refs.json)和[标签原对象](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/tag-objects.json)可恢复原分支和精确附注标签。退役前先确认归档覆盖原对象及使用者，再核对远端未前移。不要用删除记录代替归档。
 - `history-archive` 与 `integration-current` 是已建立的非发布检查点，不使用 `v*` 版本命名。建立或迁移 Git Tag 与公开发布是不同动作；新的正式版本仍按独立授权和验收执行。原 Release 的下架不会删除 Git Tag。现有 `tag-protection` 对 `refs/tags/v*` 禁止更新和删除；整理标签不构成修改防护规则的常设许可。
 - 新源码改动与验证索引写在现行集成；不提交私库、凭据、本机运行路径、缓存或原始日志。历史证据保留原日期、原路径、原提交与原结论。
+- 仓库目录、生成产物和归档的落点统一沿[目录权威索引](../DIRECTORY_AUTHORITY_INDEX.md#现行仓库目录校验)核对。目录台账通过只表示登记一致，不授予写入通道，也不代表真机或发布放行。
 
 ## 合入主线前
 

@@ -117,6 +117,15 @@
     },
     {
       "paths": [
+        "mobile"
+      ],
+      "class": "local-mobile-companion",
+      "disposition": "active",
+      "owner_doc": "docs/DIRECTORY_AUTHORITY_INDEX.md",
+      "note": "Local-first companion source, protocol, fixtures and result evidence. Not a business writer; FYI directory classification does not issue a write lane or qualify native devices."
+    },
+    {
+      "paths": [
         "apps"
       ],
       "class": "vnext-desktop-shell",
@@ -507,13 +516,41 @@
   "legacy_manifest_total_entries": 1246,
   "legacy_manifest_note": "LEGACY_MANIFEST.yaml holds 1246 inventoried assets and every one of them is still INVENTORIED_NOT_SEMANTICALLY_REVIEWED, so nothing in it may be read as absorbed capability. Bulk cleanup or moving directories is not semantic absorption.",
   "current_ownership": {
-    "unowned_paths": [],
-    "unowned_count": 0,
-    "unowned_by_root": {},
-    "source_baseline": "9c3d4d6738bb5a211d75c1df8f1ba0cbfb84f130",
+    "unowned_paths": [
+      "mobile/DOT-20261221.md",
+      "mobile/DOT.md",
+      "mobile/README.md",
+      "mobile/app.css",
+      "mobile/app.js",
+      "mobile/app.webmanifest",
+      "mobile/check-desk.mjs",
+      "mobile/check-env.mjs",
+      "mobile/check-lifecycle.mjs",
+      "mobile/check-portable.mjs",
+      "mobile/check-protocol.mjs",
+      "mobile/check.mjs",
+      "mobile/core.mjs",
+      "mobile/desk.mjs",
+      "mobile/evidence/p0-linux.md",
+      "mobile/evidence/p0-windows.json",
+      "mobile/evidence/windows-dot-20261221.json",
+      "mobile/exchange.js",
+      "mobile/fixture.py",
+      "mobile/index.html",
+      "mobile/package-lock.json",
+      "mobile/package.json",
+      "mobile/portable.mjs",
+      "mobile/server.mjs",
+      "mobile/sw.js"
+    ],
+    "unowned_count": 25,
+    "unowned_by_root": {
+      "mobile": 25
+    },
+    "source_baseline": "4729845771d90be3332d03fca9fddf9a50eba649",
     "authority": "DIRECTORY_AUTHORITY.yaml current classification; historical measurement remains bound to its original commit",
-    "note": "Current inventory relocated to config/governance/path-disposition.json; historical measurement remains bound to its original commit. Current ownership is checked against the real tracked tree."
+    "note": "The current mobile integration added 25 tracked paths without a DIRECTORY_AUTHORITY rule; explicitly inventoried, not granted a write lane. The historical measurement remains unchanged."
   },
-  "current_finding": "Current tracked ownership and top-level dispositions are reconciled without broad future-asset ownership. The current unowned set is empty; original measured values and historical finding remain unchanged. This is metadata classification, not runtime, semantic migration or product completion.",
+  "current_finding": "The mobile companion has an active top-level disposition; 25 specifically inventoried paths remain unowned and write-denied by default. The existing checker detects any new or removed unowned path. This is metadata classification, not a write grant, native-device verification, or product completion.",
   "historical_source": "docs/authority/taskpack-0910-r3/R15-PATH-DISPOSITION.json"
 }

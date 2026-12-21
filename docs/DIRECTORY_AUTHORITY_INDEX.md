@@ -14,7 +14,7 @@
 ## Authoritative topology
 
 Current task selection is resolved by the active-execution pointer; ownership reconciliation retains the R6/M0 preservation constraints, SUP-022 and this index;
-[R5-PATH-DISPOSITION.json](../config/governance/path-disposition.json) is historical evidence.
+[现行目录处置台账](../config/governance/path-disposition.json)同时保留原始测量与当前登记。`measured` 永远按原提交复算；`current_ownership` 按当前 Git 跟踪文件核对。目录归类和逐路径写入授权是两件事。
 The 0910 measurement keeps its original SHA and 69 historical gaps. R5 assigned
 metadata owners and maintenance-only legacy lanes; that historical assignment is
 not semantic absorption or a deletion grant. `.zcode/**` is private state and
@@ -27,6 +27,7 @@ denied for commit.
 | `crates/`, `services/python-workers/`, `packages/contracts/` | `SOURCE` | Rust Core, isolated capabilities, shared contracts | One vNext writer; actual protocol output must be validated. |
 | `frontend/` | `SOURCE` | Formal React/TypeScript/Vite product UI under SUP-022 | Finite HostAdapter commands and generated contracts; no direct database, arbitrary file or Shell access. |
 | `src-tauri/` | `SOURCE` | Formal Tauri 2 host under SUP-022 | Own Core lifecycle and finite authenticated business bridge; Rust Core remains the sole canonical writer. |
+| `mobile/` | `LOCAL_COMPANION` | 纯本地手机伴侣、协议和离线包测试；不持有或写入业务主库 | Rust Core 仍为唯一写入方；手机目录内的运行证据与真实 Windows／手机验收分开。跟踪文件登记并不授予写入通道，未授权路径仍按目录规则默认拒绝。 |
 | `desktop/`, `desktop/bootstrap/` | `COMPATIBILITY_SHIM` | Separate recovery shell/fallback | Preserve until its production-use matrix and G1 gate close. |
 | `docs/current/`, `docs/truth/`, `docs/taskpacks/`, `docs/history/` | `CURRENT_RECORD`, `TRUTH_RECORD`, `PLAN`, `HISTORY` | Evidence, current records, plans and historical snapshots | Classify and link before archival; history is not deletion evidence. |
 | `.hermes/` | `LEGACY_MIXED_PRESERVE` | Historical mixed assets; regenerability unverified | No new development writes; no blanket deletion. |
@@ -34,6 +35,14 @@ denied for commit.
 | `.playwright-cli/` | `TRANSIENT_AUTOMATION` | Ignored browser-session residue | Remove only after exact content/path verification; it must never be staged. |
 | Green `data/` | `PRESERVE_USER_DATA` | Out-of-repository runtime data | Never inspect, copy, clear, rename or delete for a repository repair. |
 | Shared tool/model libraries | `EXTERNAL_BOUNDARY` | Reusable machine-local dependencies | May be consumed by declared path; never absorbed or reorganized by this repository. |
+
+## 现行仓库目录校验
+
+在现行集成分支的独立工作树运行 `python scripts/check_path_conventions.py`。它只核对 Git 跟踪路径的归属、历史测量和根目录角色，不代替体积、发布或运行验收。历史测量提交须存在于本地；浅克隆缺少该提交时，补取记录所指的 Git 对象后再跑，不跳过。体积及生成输出走下方已有存储检查，不复制成第二套目录规范。
+
+## 已实际归档
+
+[本轮旧研究说明与治理经验](history/repository-hygiene-20261221/README.md)已从活入口分离，原路径保留导航。版本证明、运行依赖和真实资料不在这一批。
 
 ## Required records before a move
 
