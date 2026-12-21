@@ -19,6 +19,10 @@
   ],
   "entries": [
     {
+      "path": "docs/current/AAOS-CLOUD-REPOSITORY.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
       "path": "docs/current/AAOS-UI-AUTHORITY.json",
       "role": "ACTIVE_ROUTER"
     },

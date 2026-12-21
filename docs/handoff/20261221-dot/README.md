@@ -1,6 +1,6 @@
 # 星环知识系统 · DOT 交接 2026-12-21
 
-在 `DTALEX66/ArcheAxis-Knowledge-OS` 的 **`codex/aaos-orbit-v31-win-local`** 继续桌面开发。基线为 `dcaa6d223414a99fa53a3ffdd4ac384a2a312ff2`。请从检出的分支读取实际 HEAD，记录已有改动。手机独立候选在 [codex/aaos-mobile-dot-20261221](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/codex/aaos-mobile-dot-20261221/mobile/DOT-20261221.md)，提交 `27006bfb2d6ee7d5f710fa650ffa404d88cf96f1`。两线都没有并到 main。
+远端现行接续使用 **`integration/aaos-current`**，见[仓库治理](../../current/AAOS-CLOUD-REPOSITORY.md)和[现行候选](../../current/AAOS-INTEGRATION-CANDIDATE-20261221.md)。提交前先读实际分支、HEAD 与工作树。历史桌面封签 [6dace87b](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/6dace87b5883b4c2892e21359ea71fb4d3c8d3e7) 和[历史手机交接 27006bfb](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/27006bfb2d6ee7d5f710fa650ffa404d88cf96f1/mobile/DOT-20261221.md)已被集成线继承；原远端分支已退役，历史验收仍按各自封签读取，未并入 main。
 
 ## 可直接交给云端 DOT
 

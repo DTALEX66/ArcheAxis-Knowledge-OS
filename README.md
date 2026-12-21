@@ -1,5 +1,7 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
+云端分支、接手和归档：见[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)。
+
 > **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。
 
 本地优先的个人 Human–AI 双向知识与学习工作台：以资料与知识对象为中心，贯通多源比较、人的学习与表达、AI 的知识提炼、授权采用、实际使用、纠正与独立复测。
@@ -24,7 +26,7 @@
 
 ## 安装与源码入口
 
-Windows 用户请从已验收的候选下载对应的安装器，核对公布的 SHA-256 后运行。安装位置、数据保留和便携副本见 [Windows 安装说明](desktop/README.md)。根目录的 `run_all`、`run_windows` 脚本仅启动兼容版 Python 服务。加 `--help` 可查看命令，不会安装依赖或迁移数据。
+当前无公开 Windows 安装包，请勿使用历史 Release 链接。日后有经批准且同版本验收的安装包，再核对公布的 SHA-256 后运行。安装位置、数据保留和便携副本见 [Windows 安装说明](desktop/README.md)。根目录的 `run_all`、`run_windows` 脚本仅启动兼容版 Python 服务。加 `--help` 可查看命令，不会安装依赖或迁移数据。
 
 | 需要处理的内容 | 从这里进入 |
 | --- | --- |

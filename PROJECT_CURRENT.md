@@ -8,6 +8,7 @@
 
 | 要找的内容 | 从这里进入 |
 | --- | --- |
+| 云端接手和历史恢复 | [云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)；[现行集成候选](docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md)。主线、当前候选与历史索引分开，不代替下列产品权威。 |
 | 窗口验收 | [SUP-043](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221) 只选默认非最大化窗口和全屏。脚本与接手清单读取[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `native_window_policy.acceptance_viewports`。 |
 | 界面原稿、源码、归档与变更 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)（SUP-042）。本机打开 `.project-local/archives/frontend-ui/current/index.html`。后续 UI 调整先核对该登记。 |
 | 项目定位、现行决定和优先关系 | [项目总纲第 0 节](AUTHORITY.md#0-当前定位定义与最近决定)、[产品身份 V2.3](docs/truth/PRODUCT_IDENTITY_V2.md) |
