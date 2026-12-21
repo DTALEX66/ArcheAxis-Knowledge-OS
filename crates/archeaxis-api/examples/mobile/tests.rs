@@ -130,8 +130,9 @@ async fn actual_srt_two_versions_candidates_and_restore() -> Result<()> {
             .to_string(),
         "reading_place_conflict"
     );
-    let chosen = core.choose(anchor, 1).await?;
+    let chosen = core.choose(anchor.clone(), 1).await?;
     assert_eq!(chosen["locator"], second["locator"]);
+    let stale_selection = core.selection(anchor).await?;
     close(core).await?;
     let core = Core::open(dir.path()).await?;
     assert_eq!(chosen, core.current().await?);
@@ -154,7 +155,38 @@ async fn actual_srt_two_versions_candidates_and_restore() -> Result<()> {
         send(&core, &progress).await.unwrap_err().to_string(),
         "restore_epoch_expired"
     );
+    assert_eq!(
+        core.save_selection(stale_selection.0, stale_selection.1, 0)
+            .await
+            .unwrap_err()
+            .to_string(),
+        "restore_epoch_expired"
+    );
     assert_eq!(core.current().await?["revision"], 0);
+    close(core).await
+}
+
+#[tokio::test]
+async fn parallel_retry_returns_one_durable_receipt() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let core = Core::open(dir.path()).await?;
+    let target = cmd(&core, &["target"]).await?;
+    let p = packet(&target);
+    let op = string(&p, "operation_id")?;
+    let (a, b) = tokio::join!(send(&core, &p), send(&core, &p));
+    let a = a?;
+    assert_eq!(a, b?);
+    assert_eq!(a, cmd(&core, &["receipt", op]).await?);
+    assert_eq!(cmd(&core, &["list"]).await?.as_array().unwrap().len(), 1);
+    cmd(&core, &["revoke"]).await?;
+    assert_eq!(
+        send(&core, &p).await.unwrap_err().to_string(),
+        "ticket_revoked"
+    );
+    assert_eq!(
+        cmd(&core, &["receipt", op]).await.unwrap_err().to_string(),
+        "ticket_revoked"
+    );
     close(core).await
 }
 
@@ -223,5 +255,126 @@ async fn no_receipt_on_failed_cas_publish() -> Result<()> {
     assert!(send(&core, &p).await.is_err());
     assert_eq!(cmd(&core, &["list"]).await?, json!([]));
     assert_eq!(core.current().await?["status"], "empty");
+    close(core).await
+}
+
+#[tokio::test]
+async fn fixed_copy_window_beyond_first_sixty_four_positions() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let core = Core::open(dir.path()).await?;
+    let mut p = packet(&cmd(&core, &["target"]).await?);
+    let mut bytes = String::new();
+    for i in 0..66 {
+        use std::fmt::Write as _;
+        write!(
+            &mut bytes,
+            "{}\r\n00:{:02}:{:02},000 --> 00:{:02}:{:02},500\r\n潮汐🌊e\u{301}\r\n\r\n",
+            i + 1,
+            i / 60,
+            i % 60,
+            i / 60,
+            i % 60,
+        )?;
+    }
+    p["items"][0]["sha256"] = json!(hash(bytes.as_bytes()));
+    p["items"][0]["size"] = json!(bytes.len());
+    p["items"][0]["content_base64"] = json!(STANDARD.encode(bytes));
+    let op = string(&p, "operation_id")?;
+    send(&core, &p).await?;
+    cmd(&core, &["admit", op]).await?;
+    cmd(&core, &["parse", op, "0"]).await?;
+    let first = core.copy(op.into(), 0, 1).await?;
+    assert_eq!(first["format"], "aaos.copy/1");
+    assert_eq!(first["total"], 66);
+    assert_eq!(first["pins"].as_array().unwrap().len(), 64);
+    let digest = string(&first["pins"][0]["locator"], "result_sha256")?;
+    let page = cmd(&core, &["copy-window", op, "0", "1", "64", digest]).await?;
+    assert_eq!(page["format"], "aaos.copy-window/1");
+    assert_eq!(page["start_ordinal"], 64);
+    assert!(page["next_ordinal"].is_null());
+    assert_eq!(page["pins"].as_array().unwrap().len(), 2);
+    assert_eq!(page["pins"][0]["locator"]["cue_index"], 64);
+    assert_eq!(page["pins"][0]["locator"]["start_ms"], 64000);
+    assert_eq!(page["pins"][0]["quote"], first["pins"][0]["quote"]);
+    assert_eq!(
+        cmd(&core, &["copy-window", op, "0", "1", "66", digest])
+            .await
+            .unwrap_err()
+            .to_string(),
+        "locator_invalid"
+    );
+    assert_eq!(
+        cmd(&core, &["copy-window", op, "0", "1", "64", "another-result"])
+            .await
+            .unwrap_err()
+            .to_string(),
+        "version_unavailable"
+    );
+    cmd(&core, &["parse", op, "0"]).await?;
+    assert_eq!(
+        page,
+        cmd(&core, &["copy-window", op, "0", "1", "64", digest]).await?
+    );
+    close(core).await
+}
+
+#[tokio::test]
+async fn reconcile_acknowledged_material_after_two_restore_points() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let core = Core::open(dir.path()).await?;
+    let target = cmd(&core, &["target"]).await?;
+    let p = packet(&target);
+    let op = string(&p, "operation_id")?;
+    let workspace = string(&target["target"], "workspace_id")?;
+    let before = dir.path().join("before.sqlite").to_string_lossy().into_owned();
+    let after = dir.path().join("after.sqlite").to_string_lossy().into_owned();
+    let path = before.clone();
+    core.db(move |c| Ok(backup::backup(c, &path)?)).await?;
+    let ack = send(&core, &p).await?;
+    let digest = string(&ack, "request_sha256")?;
+    let path = after.clone();
+    core.db(move |c| Ok(backup::backup(c, &path)?)).await?;
+
+    // S0 predates receipt. No current destination is manufactured by reading.
+    core.db(move |c| Ok(backup::restore_authorized(&before, c)?)).await?;
+    assert_eq!(
+        cmd(&core, &["reconcile", op, workspace, digest]).await.unwrap_err().to_string(),
+        "no_active_ticket"
+    );
+    let target0 = cmd(&core, &["target"]).await?;
+    let absent = cmd(&core, &["reconcile", op, workspace, digest]).await?;
+    assert_eq!(
+        absent,
+        json!({"format":"aaos.reconciliation/1","target":target0["target"],"operation_id":op,
+            "request_sha256":digest,"state":"absent","receipt":null})
+    );
+    assert_eq!(cmd(&core, &["list"]).await?, json!([]));
+
+    // S1 retains the operation. Current readback keeps the immutable prior ACK.
+    core.db(move |c| Ok(backup::restore_authorized(&after, c)?)).await?;
+    let target1 = cmd(&core, &["target"]).await?;
+    let present = cmd(&core, &["reconcile", op, workspace, digest]).await?;
+    assert_eq!(
+        present,
+        json!({"format":"aaos.reconciliation/1","target":target1["target"],"operation_id":op,
+            "request_sha256":digest,"state":"present","receipt":ack})
+    );
+    assert_eq!(
+        cmd(&core, &["reconcile", op, "different-workspace", digest]).await.unwrap_err().to_string(),
+        "workspace_mismatch"
+    );
+    let wrong_digest = "0".repeat(64);
+    assert_eq!(
+        cmd(&core, &["reconcile", op, workspace, &wrong_digest]).await.unwrap_err().to_string(),
+        "operation_conflict"
+    );
+    assert!(cmd(&core, &["receipt", op]).await.is_err());
+    assert_eq!(cmd(&core, &["list"]).await?.as_array().unwrap().len(), 1);
+    assert_eq!(core.current().await?["revision"], 0);
+    cmd(&core, &["revoke"]).await?;
+    assert_eq!(
+        cmd(&core, &["reconcile", op, workspace, digest]).await.unwrap_err().to_string(),
+        "no_active_ticket"
+    );
     close(core).await
 }

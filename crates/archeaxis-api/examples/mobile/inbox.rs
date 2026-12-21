@@ -12,8 +12,8 @@ const MAX_DATA: usize = 8 * 1024 * 1024;
 #[derive(Deserialize, Serialize, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Target {
-    workspace_id: String,
-    restore_epoch: String,
+    pub workspace_id: String,
+    pub restore_epoch: String,
     pub ticket: String,
 }
 #[derive(Deserialize, Serialize)]
@@ -168,7 +168,7 @@ pub fn decode(raw: &[u8]) -> Result<Packet> {
 pub fn fingerprint(p: &Packet) -> Result<String> {
     Ok(hash(&serde_json::to_vec(p)?))
 }
-pub fn existing(c: &Connection, key: &str, digest: &str) -> Result<Option<Value>> {
+fn existing(c: &Connection, key: &str, digest: &str) -> Result<Option<Value>> {
     let prior: Option<(String, String)> = c
         .query_row(
             "SELECT digest,receipt FROM mobile_inbox WHERE op=?1",
@@ -182,6 +182,13 @@ pub fn existing(c: &Connection, key: &str, digest: &str) -> Result<Option<Value>
     } else {
         Ok(None)
     }
+}
+/// Scope and cached result are read from the same SQLite view. A revoke or
+/// restore must not happen between checking scope and looking up a receipt.
+pub fn retry(c: &mut Connection, t: &Target, op: &str, digest: &str) -> Result<Option<Value>> {
+    let tx = c.transaction()?;
+    guard(&tx, t)?;
+    existing(&tx, op, digest)
 }
 pub fn receive(c: &mut Connection, p: Packet, raw: Vec<u8>, prior: Value) -> Result<Value> {
     // Quarantine bytes are in the workspace snapshot too. Unapproved objects are
@@ -219,12 +226,69 @@ pub fn packet(c: &Connection, op: &str) -> Result<Packet> {
     guard(c, &p.target)?;
     Ok(p)
 }
-pub fn receipt(c: &Connection, op: &str) -> Result<Value> {
+fn read_receipt(c: &Connection, op: &str) -> Result<Value> {
     packet(c, op)?;
     let raw: String = c.query_row("SELECT receipt FROM mobile_inbox WHERE op=?1", [op], |r| {
         r.get(0)
     })?;
     Ok(serde_json::from_str(&raw)?)
+}
+pub fn receipt(c: &mut Connection, op: &str) -> Result<Value> {
+    let tx = c.transaction()?;
+    read_receipt(&tx, op)
+}
+/// Read current material delivery without granting a target or re-playing a write.
+pub fn reconcile(
+    c: &mut Connection,
+    op: &str,
+    original_workspace: &str,
+    request_sha256: &str,
+) -> Result<Value> {
+    let hex = |s: &str, len: usize| {
+        s.len() == len && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    };
+    check(hex(op, 32) && hex(request_sha256, 64), "invalid_envelope")?;
+    let tx = c.transaction()?;
+    let (workspace_id, restore_epoch) = identity(&tx)?;
+    check(original_workspace == workspace_id, "workspace_mismatch")?;
+    let ticket: String = tx
+        .query_row(
+            "SELECT ticket FROM mobile_target WHERE singleton=1 AND epoch=?1",
+            [&restore_epoch],
+            |r| r.get(0),
+        )
+        .optional()?
+        .ok_or("no_active_ticket")?;
+    let current = Target { workspace_id, restore_epoch, ticket };
+    let record: Option<(Vec<u8>, String, String)> = tx
+        .query_row(
+            "SELECT wire,digest,receipt FROM mobile_inbox WHERE op=?1",
+            [op],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    let mut receipt = Value::Null;
+    if let Some((wire, digest, text)) = record {
+        let packet = decode(&wire).map_err(|_| "inbox_damaged")?;
+        check(packet.operation_id == op && fingerprint(&packet)? == digest, "inbox_damaged")?;
+        check(packet.target.workspace_id == current.workspace_id, "workspace_mismatch")?;
+        check(!packet.items.is_empty() && packet.progress.is_none(), "not_material")?;
+        let wire_hash = hash(&wire);
+        check(wire_hash == request_sha256, "operation_conflict")?;
+        receipt = serde_json::from_str(&text).map_err(|_| "inbox_damaged")?;
+        check(
+            receipt["format"] == "aaos.receipt/1"
+                && receipt["operation_id"] == op
+                && receipt["target"] == serde_json::to_value(&packet.target)?
+                && receipt["request_sha256"] == wire_hash
+                && receipt["state"] == "inbox"
+                && receipt["receipt_id"].as_str().is_some_and(|s| hex(s, 32)),
+            "inbox_damaged",
+        )?;
+    }
+    Ok(json!({"format":"aaos.reconciliation/1","target":current,"operation_id":op,
+        "request_sha256":request_sha256,"state":if receipt.is_null() {"absent"} else {"present"},
+        "receipt":receipt}))
 }
 pub fn list(c: &mut Connection) -> Result<Value> {
     let mut q=c.prepare("SELECT op,admitted IS NOT NULL,json_extract(receipt,'$.state'),cast(wire AS TEXT) FROM mobile_inbox ORDER BY rowid DESC LIMIT 50")?;
@@ -267,7 +331,7 @@ pub fn admit(c: &mut Connection, op: &str) -> Result<Value> {
             };
         sources.push(json!({"source_id":sid,"source_revision":sha,"kind":item.kind}))
     }
-    let result = json!({"format":"aaos.admitted/1","receipt":receipt(&tx,op)?,"sources":sources});
+    let result = json!({"format":"aaos.admitted/1","receipt":read_receipt(&tx,op)?,"sources":sources});
     tx.execute(
         "UPDATE mobile_inbox SET admitted=?1 WHERE op=?2",
         params![result.to_string(), op],

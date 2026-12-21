@@ -7,10 +7,15 @@ import {createHash} from 'node:crypto'
 
 const here=fileURLToPath(new URL('.',import.meta.url))
 const desktop=resolve(process.env.AAOS_DESIGN_ROOT || join(here,'../../ArcheAxis-Knowledge-OS'))
-const ui=JSON.parse(read(join(desktop,'docs/current/AAOS-UI-AUTHORITY.json')))
 const expected='bc0d63fdf74e0f62dd9b2f9f35948a01c2712a466507604bf5b0de4ed3268264'
-const html=read(join(desktop,'.project-local/archives/frontend-ui/current/index.html'))
-if(ui.version!=='20261221-tide-liquid'||ui.sha256!==expected||createHash('sha256').update(html).digest('hex')!==expected)
+let ui,html
+try{
+  ui=JSON.parse(read(join(desktop,'docs/current/AAOS-UI-AUTHORITY.json')))
+  html=read(join(desktop,'.project-local/archives/frontend-ui/current/index.html'))
+}catch{
+  throw Error('UI UNVERIFIED. The current SUP-042 register and artifact are required. Run mobile/check-protocol.mjs for nonvisual QA.')
+}
+if(ui?.version!=='20261221-tide-liquid'||ui.sha256!==expected||createHash('sha256').update(html).digest('hex')!==expected)
   throw Error('UI UNVERIFIED. Check the current SUP-042 source before rebasing mobile.')
 const source=html.toString()
 const routes=new Map()

@@ -1,23 +1,20 @@
 import {chromium} from 'playwright-core'
 import {execFileSync} from 'node:child_process'
-import {fileURLToPath} from 'node:url'
+import {root,python,coreBin,browserOptions} from './check-env.mjs'
 import {join} from 'node:path'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 
-const root=fileURLToPath(new URL('../',import.meta.url))
 const lab='qa-'+Date.now()
 const out=join(root,'.project-local',lab)
 mkdirSync(out,{recursive:true})
-const python=join(root,'.project-local/py/Scripts/python.exe')
 execFileSync(python,[join(root,'mobile/fixture.py'),out])
-const bin=join(root,'.project-local/build/cargo/debug/examples/mobile.exe')
 const report={lab,platform:process.platform,node:process.version,events:[],shots:[]}
 const record=(event,info)=>{report.events.push({event,info});console.log(event)}
 const core=(...args)=>{
   const input=args[0]==='receive'?args.pop():null
-  return JSON.parse(execFileSync(bin,[lab,...args],{input,cwd:root,stdio:['pipe','pipe','pipe']}))
+  return JSON.parse(execFileSync(coreBin,[lab,...args],{input,cwd:root,stdio:['pipe','pipe','pipe']}))
 }
 const digest=b=>createHash('sha256').update(b).digest('hex')
 const write=(name,obj)=>writeFileSync(join(out,name+'.json'),JSON.stringify(obj,null,2))
@@ -28,7 +25,7 @@ const origin='http://127.0.0.1:'+port+'/'
 const errors=[],external=[]
 let ctx,p
 async function launch(offline=false,limited=false){
-  ctx=await chromium.launchPersistentContext(join(out,'chrome'),{channel:'chrome',headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN'})
+  ctx=await chromium.launchPersistentContext(join(out,'chrome'),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN'})
   report.chrome=ctx.browser().version()
   ctx.setDefaultTimeout(6000)
   p=ctx.pages()[0]||await ctx.newPage()

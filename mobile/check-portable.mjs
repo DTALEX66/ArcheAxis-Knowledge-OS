@@ -1,16 +1,16 @@
 import {chromium} from 'playwright-core'
 import {execFileSync} from 'node:child_process'
-import {fileURLToPath,pathToFileURL} from 'node:url'
+import {pathToFileURL} from 'node:url'
+import {root,python,browserOptions} from './check-env.mjs'
 import {join} from 'node:path'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const root=fileURLToPath(new URL('../',import.meta.url))
 const file=execFileSync('node',['mobile/server.mjs','--portable'],{cwd:root,encoding:'utf8'}).trim()
 const dir=join(root,'.project-local','portable-'+Date.now())
 mkdirSync(dir)
 console.log(file,dir)
 const errors=[],urls=[]
-const b=await chromium.launch({channel:'chrome'})
+const b=await chromium.launch(browserOptions())
 try{
   const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,offline:true})
   p.setDefaultTimeout(5000)
@@ -22,7 +22,7 @@ try{
   const page2=()=>p.getByText('原件 · 第 2 / 2 页').waitFor()
   await p.screenshot({path:join(dir,'first.png')})
   await act('collect')
-  execFileSync(join(root,'.project-local/py/Scripts/python.exe'),[join(root,'mobile/fixture.py'),dir])
+  execFileSync(python,[join(root,'mobile/fixture.py'),dir])
   await p.locator('#files').setInputFiles(join(dir,'潮汐观测手册.pdf'))
   await act('capture')
   await p.locator('.row').first().click()

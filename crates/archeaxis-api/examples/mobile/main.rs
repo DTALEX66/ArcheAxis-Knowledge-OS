@@ -105,11 +105,14 @@ impl Core {
     async fn receive(&self, raw: Vec<u8>) -> Result<Value> {
         let packet = inbox::decode(&raw)?;
         let scope = packet.target.clone();
-        self.db(move |c| inbox::guard(c, &scope)).await?;
         let key = packet.operation_id.clone();
         let digest = inbox::fingerprint(&packet)?;
         // Receipt survives a lost reply, even if a referenced projection later disappears.
-        if let Some(receipt) = self.db(move |c| inbox::existing(c, &key, &digest)).await? {
+        // Scope validation and receipt retrieval share one SQLite read transaction.
+        if let Some(receipt) = self
+            .db(move |c| inbox::retry(c, &scope, &key, &digest))
+            .await?
+        {
             return Ok(receipt);
         }
         let mut prior = Value::Null;
@@ -145,13 +148,18 @@ impl Core {
                 self.receive(bytes).await
             }
             "receipt"=>{let op=arg(1)?;self.db(move |c|inbox::receipt(c,&op)).await}
+            "reconcile"=>{
+                let (op, workspace, digest) = (arg(1)?, arg(2)?, arg(3)?);
+                self.db(move |c| inbox::reconcile(c, &op, &workspace, &digest)).await
+            }
             "list"=>self.db(inbox::list).await,
             "admit"=>{let op=arg(1)?;self.db(move |c|inbox::admit(c,&op)).await}
             "parse"=>self.parse(arg(1)?,arg(2)?.parse()?).await,
             "copy"=>self.copy(arg(1)?,arg(2)?.parse()?,arg(3)?.parse()?).await,
+            "copy-window"=>self.copy_window(arg(1)?,arg(2)?.parse()?,arg(3)?.parse()?,arg(4)?.parse()?,arg(5)?).await,
             "current"=>self.current().await,
             "choose"=>self.choose(arg(1)?,arg(2)?.parse()?).await,
-            _=>Err("target | receive < file | receipt OP | list | admit OP | parse OP ITEM | copy OP ITEM VERSION | current | choose ANCHOR EXPECTED_REV | revoke".into())
+            _=>Err("target | receive < file | receipt OP | reconcile OP ORIGINAL_WORKSPACE_ID INITIAL_REQUEST_SHA256 | list | admit OP | parse OP ITEM | copy OP ITEM VERSION | copy-window OP ITEM VERSION START_ORDINAL RESULT_SHA256 | current | choose ANCHOR EXPECTED_REV | revoke".into())
         }
     }
 }

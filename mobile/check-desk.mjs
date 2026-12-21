@@ -53,9 +53,23 @@ try{
   await prompt('请选择','5')
   await prompt('输入序号','1')
   await prompt('输入“继续”','继续')
-  assert.match(await prompt('请选择','7'),/工作台续点已读回/)
+  const decision=await prompt('请选择','7')
+  assert.match(decision,/工作台续点已读回/)
+  const chosen=fileOf(decision)
+  assert.equal(chosen.format,'aaos.choice/1')
+  assert.equal(chosen.selection.place.anchor_id,copy.pins[0].place.anchor_id)
+  assert.equal(chosen.selection.revision,1)
   await prompt('输入序号','2')
-  assert.deepEqual(fileOf(await prompt('请选择','6')),ack)
+  writeFileSync(join(dir,'reconcile.aaoshandoff'),JSON.stringify({
+    format:'aaos.reconcile-request/1',operation_id:packet.operation_id,
+    original_workspace_id:target.workspace_id,request_sha256:ack.request_sha256
+  }))
+  assert.deepEqual(fileOf(await prompt('请选择','8')),ack)
+  await prompt('拖入手机导出的核查请求',join(dir,'reconcile.aaoshandoff'))
+  assert.deepEqual(fileOf(await prompt('请选择','6')),{
+    format:'aaos.reconciliation/1',target,operation_id:packet.operation_id,
+    request_sha256:ack.request_sha256,state:'present',receipt:ack
+  })
   await prompt('输入“撤销”','撤销')
   assert.equal(fileOf(await prompt('请选择','0')).format,'aaos.revoked/1')
   writeFileSync(join(dir,'desk.txt'),data)

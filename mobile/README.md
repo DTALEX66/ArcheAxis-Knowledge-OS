@@ -84,3 +84,30 @@ node mobile/check-portable.mjs
 本机证据根均在该独立工作树的 `.project-local/`。保留 `mobile-rust-tests.txt`、`desk-1797791802992/desk.txt`、`portable-1797791804637/result.json` 和 `qa-1797791819948/browser.json`。最后一个目录中同名 PNG 对应摘要 JSON 的 shots，含首次、浅色、回访、收件前后、未直连、旧版 PDF/SRT、冲突、撤销、长名和容量不足。无真实在线截图。未提交运行目录、图包、UI 原件、生成 HTML、数据库、票据、浏览器配置、依赖缓存、解释器或可执行文件。
 
 本次仅两处新增目录，潜在冲突集中在后续共享 Core 路由、迁移、前端导航与 SUP-042 登记。若停止使用，退出菜单和本地静态进程，保留分支与证据即可。无需重置、清库或覆盖其他工作树。
+
+## 云端 Linux 非视觉接续验证
+
+保留上面的 Windows 封签证据；以下是同一手机分支增量的新验证入口，不替代 Windows 或真机。运行前仍需按权威登记核验原件才能用 `check.mjs` / `check-portable.mjs` 做整页验收。没有权威稿时可独立运行下面的真实 Core、菜单与协议测试，禁止给视觉入口喂替代图片。
+
+```bash
+export CARGO_TARGET_DIR="$PWD/.project-local/build/cargo"
+export TMPDIR="$PWD/.project-local/tmp" CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+export PYTHONDONTWRITEBYTECODE=1
+mkdir -p "$TMPDIR"
+python3 -m venv .project-local/py
+.project-local/py/bin/python -m pip install "pymupdf==2.3"
+npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
+cargo test --locked --offline -p archeaxis-api --example mobile
+cargo build --locked --offline -p archeaxis-api --example mobile
+node --test mobile/check-lifecycle.mjs
+node mobile/check-desk.mjs
+node mobile/check-protocol.mjs
+```
+
+若 Cargo 缓存还不完整，先经批准的依赖源执行一次带 `--locked` 的同目标构建，再使用 `--offline`；不要改锁。若没有默认 Playwright Chromium，可将 `AAOS_CHROMIUM_PATH` 指向经验证的绝对二进制路径。Windows 未显式指定时仍使用已安装 Chrome。协议试验只提供测试页及测试专用缓存，真正运行 `exchange.js`、IndexedDB 和 Rust Core，**不包括正式手机界面、生产 Service Worker、PDF 的绘制或宿主**。测试输出仍在独立工作树 `.project-local/`。
+
+- **旧回执核查**：桌面恢复后先用菜单 1 导出当前工作区文件。手机导入后只把旧回执当历史，不删除原件。旧材料条目可导出只包含操作 ID、原工作区和包摘要的核查请求；桌面菜单 8 只读核查，将结果带回手机。明确缺失且原件还在，才可手动创建一条待发草稿；如果确认原操作仍在，不重录，不等于准入。无法连接、核查失败、不同工作区及撤销均不是「缺失」。
+- **固定版续段**：桌面菜单 4 输入 `1:64` 导出固定 V1 的第 65 处起后续窗口（冒号后的数字等于已带回的定位数量）。同一位置第一次导出前仍执行原 Core 的原件和语义校验。手机从首段起依次合并，已有重叠必须完全相同；缺前段时提示，不挪到近似位置。历史书签保存的索引不因续段导入改变。
+- **选择回件**：明确选择手机候选后菜单 5 可导出桌面实际读回的决定，只带所选候选和范围。手机不改自身书签，显示桌面曾采用此续点，不宣称一直实时同步。错锚、错库、旧授权或回件冲突拒绝。
+
+完整版本、验收边界与真机放行条件见 [Linux 非视觉验证](evidence/p0-linux.md)。

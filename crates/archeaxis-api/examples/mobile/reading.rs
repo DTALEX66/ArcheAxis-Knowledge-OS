@@ -46,7 +46,30 @@ impl Core {
     }
 
     pub async fn copy(&self, op: String, item: usize, version: i64) -> Result<Value> {
-        let (admission, ticket, job, positions) = self
+        self.copy_positions(op, item, version, 0, None).await
+    }
+
+    pub async fn copy_window(
+        &self,
+        op: String,
+        item: usize,
+        version: i64,
+        start: usize,
+        result_sha256: String,
+    ) -> Result<Value> {
+        self.copy_positions(op, item, version, start, Some(result_sha256))
+            .await
+    }
+
+    async fn copy_positions(
+        &self,
+        op: String,
+        item: usize,
+        version: i64,
+        start: usize,
+        result_sha256: Option<String>,
+    ) -> Result<Value> {
+        let (admission, scope, job, positions) = self
             .db(move |c| {
                 let p = inbox::packet(c, &op)?;
                 let admission = inbox::admission(c, &op)?.ok_or("not_admitted")?;
@@ -62,14 +85,25 @@ impl Core {
                     .optional()?
                     .ok_or("version_unavailable")?;
                 let positions = positions(c, &job, string(s, "kind")? == "pdf")?;
-                Ok((admission, p.target.ticket, job, positions))
+                Ok((admission, p.target, job, positions))
             })
             .await?;
         let s = &admission["sources"][item];
         let source = string(s, "source_id")?;
         let mut pins = Vec::new();
         let count = positions.len();
-        for (ordinal, (mut locator, quote)) in positions.into_iter().take(64).enumerate() {
+        if let Some(expected) = &result_sha256 {
+            check(
+                positions.first().is_some_and(|(locator, _)| {
+                    locator["result_sha256"].as_str() == Some(expected.as_str())
+                }),
+                "version_unavailable",
+            )?;
+            check(start < count, "locator_invalid")?;
+        }
+        for (ordinal, (mut locator, quote)) in
+            positions.into_iter().enumerate().skip(start).take(64)
+        {
             let j = job.clone();
             let stored = self
                 .db(move |c| {
@@ -94,7 +128,7 @@ impl Core {
             let anchor = string(&record, "anchor_id")?.to_owned();
             let pin = json!({"version":version,"place":{"kind":"source","source_id":source,"source_revision":s["source_revision"],"anchor_id":anchor},
                 "locator":locator,"quote":quote});
-            let (data, t, j) = (pin.to_string(), ticket.clone(), job.clone());
+            let (data, t, j) = (pin.to_string(), scope.ticket.clone(), job.clone());
             self.db(move |c| {
                 c.execute(
                     "INSERT INTO mobile_pins VALUES(?1,?2,?3,?4,?5)",
@@ -106,9 +140,18 @@ impl Core {
             pins.push(pin);
         }
         check(!pins.is_empty(), "needs_desktop_processing")?;
-        Ok(
-            json!({"format":"aaos.copy/1","admission":admission,"item":item,"version":version,"pins":pins,"total":count}),
-        )
+        self.db(move |c| inbox::guard(c, &scope)).await?;
+        let end = start + pins.len();
+        let mut copy =
+            json!({"format":"aaos.copy/1","admission":admission,"item":item,"version":version,"pins":pins,"total":count});
+        if result_sha256.is_some() {
+            // Separate wire format: an older client cannot import the window
+            // while assuming it starts at the first exported position.
+            copy["format"] = json!("aaos.copy-window/1");
+            copy["start_ordinal"] = json!(start);
+            copy["next_ordinal"] = json!((end < count).then_some(end));
+        }
+        Ok(copy)
     }
 
     pub async fn verify(&self, pin: &Value) -> Result<()> {
@@ -148,17 +191,43 @@ impl Core {
         check(position == pin["locator"], "locator_invalid")
     }
     pub async fn choose(&self, anchor: String, expected: i64) -> Result<Value> {
-        let pin=self.db(move |c|{
-            let (op,data):(String,String)=c.query_row("SELECT op,data FROM mobile_pins JOIN mobile_jobs USING(job) WHERE anchor=?1",[anchor],|r|Ok((r.get(0)?,r.get(1)?))).optional()?.ok_or("locator_invalid")?;
-            inbox::packet(c,&op)?;
-            Ok(serde_json::from_str::<Value>(&data)?)
-        }).await?;
+        let (pin, scope) = self.selection(anchor).await?;
+        self.save_selection(pin, scope, expected).await
+    }
+
+    pub async fn selection(&self, anchor: String) -> Result<(Value, inbox::Target)> {
+        self.db(move |c| {
+            let tx = c.transaction()?;
+            let (op, data): (String, String) = tx
+                .query_row(
+                    "SELECT op,data FROM mobile_pins JOIN mobile_jobs USING(job) WHERE anchor=?1",
+                    [anchor],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?
+                .ok_or("locator_invalid")?;
+            let packet = inbox::packet(&tx, &op)?;
+            Ok((serde_json::from_str(&data)?, packet.target))
+        })
+        .await
+    }
+
+    pub async fn save_selection(
+        &self,
+        pin: Value,
+        scope: inbox::Target,
+        expected: i64,
+    ) -> Result<Value> {
+        // Do not replace the selected epoch with a subsequent GET's current
+        // epoch. The production ReadingPlace transaction compares the selected
+        // scope and CAS revision in the same transaction as the write.
+        let selected_scope = scope.clone();
+        self.db(move |c| inbox::guard(c, &selected_scope)).await?;
         self.verify(&pin).await?;
-        let current = self.current().await?;
         self.request(
             "PUT",
             "/api/v1/reading-place",
-            json!({"workspace_id":current["workspace_id"],"restore_epoch":current["restore_epoch"],
+            json!({"workspace_id":scope.workspace_id,"restore_epoch":scope.restore_epoch,
             "expected_revision":expected,"place":pin["place"]}),
         )
         .await

@@ -9,6 +9,38 @@ export const raw=item=>Uint8Array.from(atob(item.content_base64),c=>c.charCodeAt
 export const text=item=>new TextDecoder('utf-8',{fatal:true}).decode(raw(item))
 export const limit=8*1024*1024
 export const same=(a,b)=>!!a&&!!b&&a.workspace_id===b.workspace_id&&a.restore_epoch===b.restore_epoch&&a.ticket===b.ticket
+// A historical receipt is not evidence about the current desktop generation.
+export function deliveryState(current,op){
+  if(!op.target||same(current,op.target))return op.ack?'acknowledged':'pending'
+  if(same(current,op.reconciliation?.target))return op.reconciliation.state==='present'?'reconciled_present':'reconciled_absent'
+  if(op.ack)return 'historical'
+  return op.digest?'unconfirmed':'retired_draft'
+}
+export function moveUnsentDraft(op,current){
+  ensure(current&&deliveryState(current,op)==='retired_draft'&&!op.progress&&!op.digest&&!op.ack&&!op.sources
+      &&op.items.length&&!op.copies.length,'此旧包可能已经送达。请保留原件，先在桌面核对。')
+  op.target={...current}
+}
+export function reconciliationRequest(current,op){
+  ensure(current&&op?.target&&op.digest&&!op.progress&&op.items.length&&op.target.workspace_id===current.workspace_id
+    &&!same(current,op.target),'只能为当前工作区中的旧资料交接导出核查请求。')
+  return {format:'aaos.reconcile-request/1',operation_id:op.id,original_workspace_id:op.target.workspace_id,request_sha256:op.digest}
+}
+export function resendMissingCapture(state,id){
+  const old=state.ops.find(op=>op.id===id)
+  ensure(old&&deliveryState(state.target,old)==='reconciled_absent'&&!old.progress
+    &&old.items.length&&old.items.every(i=>i.content_base64),'只能重新提交在当前库确认缺失且仍保有原件的资料。')
+  ensure(!state.ops.some(op=>op.replayOf===id),'已有后续重送草稿，请在那里核对，避免再增加一份。')
+  const draft={id:uuid(),items:old.items,progress:null,copies:[],target:{...state.target},replayOf:id}
+  state.ops.unshift(draft)
+  return draft
+}
+function sameDocument(a,b){
+  if(a===b)return true
+  if(a===null||b===null||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false
+  const keys=Object.keys(a)
+  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameDocument(a[k],b[k]))
+}
 const validHash=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v)
 const validId=v=>typeof v==='string'&&/^[0-9a-f]{32}$/.test(v)
 export const state0={seq:0,ops:[],theme:'dark'}
@@ -105,11 +137,12 @@ export async function receive(state,data){
     const t=data.target
     ensure(validId(t.ticket)&&validId(t.workspace_id)&&(t.restore_epoch==='initial'||validId(t.restore_epoch)),'工作区文件无效。')
     const target={ticket:t.ticket,workspace_id:t.workspace_id,restore_epoch:t.restore_epoch}
+    ensure(!state.retired?.includes(t.ticket),'已失效的工作区文件。请从桌面重新取得。')
     if(state.target&&!same(state.target,t)){
+      ensure(state.target.ticket!==target.ticket,'工作区文件无效，请从桌面重新取得。')
       ensure(confirm('更换交接工作区或恢复代次？旧包保留，不能自动重发。'),'已保留原工作区。')
       state.retired=[...(state.retired||[]),state.target.ticket]
     }
-    ensure(!state.retired?.includes(t.ticket),'已失效的工作区文件。请从桌面重新取得。')
     state.target=target
     return '已记住工作区。仍通过文件交接。'
   }
@@ -119,23 +152,76 @@ export async function receive(state,data){
     state.target=null
     return '交接已撤销。手机副本保留。'
   }
-  ensure(['aaos.receipt/1','aaos.admitted/1','aaos.copy/1'].includes(f),'请选择桌面导出的工作区、回执或阅读副本。')
-  const admission=f==='aaos.copy/1'?data.admission:f==='aaos.admitted/1'?data:null
+  if(f==='aaos.reconciliation/1'){
+    const op=state.ops.find(o=>o.id===data.operation_id)
+    ensure(state.target&&same(state.target,data.target)&&op?.digest&&op.target&&!op.progress&&op.items.length
+      &&op.target.workspace_id===state.target.workspace_id&&!same(state.target,op.target)
+      &&data.request_sha256===op.digest&&['absent','present'].includes(data.state),'复核结果不属于当前工作区或原交接操作。')
+    const ack=data.receipt
+    if(data.state==='present'){
+      ensure(ack?.format==='aaos.receipt/1'&&ack.operation_id===op.id&&validId(ack.receipt_id)
+        &&same(ack.target,op.target)&&ack.request_sha256===op.digest&&ack.state==='inbox'
+        &&(!op.ack||sameDocument(op.ack,ack)),'复核回执与原交接不符。')
+    }else{
+      ensure(ack===null,'缺失结果不能更改原回执。')
+    }
+    const prior=op.reconciliation
+    ensure(!same(state.target,prior?.target)||prior.state!=='present'||data.state==='present','当前库已确认存在，不能用较旧的缺失结果覆盖。')
+    if(data.state==='present')op.ack??=ack
+    op.reconciliation={target:{...state.target},state:data.state}
+    return data.state==='present'?'当前收件箱已确认存在。':'当前收件箱未找到原交接。'
+  }
+  if(f==='aaos.choice/1'){
+    const a=data.receipt, v=data.selection
+    const op=state.ops.find(o=>o.id===a?.operation_id)
+    const pin=op?.progress?.pin
+    ensure(pin&&op.digest===a.request_sha256&&a.format==='aaos.receipt/1'
+      &&a.state==='candidate'&&validId(a.receipt_id)&&same(op.target,a.target)&&same(state.target,a.target)
+      &&(!op.ack||sameDocument(op.ack,a))&&v?.workspace_id===a.target.workspace_id
+      &&v.restore_epoch===a.target.restore_epoch&&v.status==='resumable'
+      &&Number.isSafeInteger(v.revision)&&v.revision>0
+      &&sameDocument(v.place,pin.place)&&sameDocument(v.locator,pin.locator),
+      '续点选择与当前工作区或原候选不符。')
+    const record={revision:v.revision,place:v.place,locator:v.locator}
+    ensure(!op.choice||v.revision>op.choice.revision||sameDocument(op.choice,record),
+      '此选择回件早于已收到的结果。')
+    op.ack??=a
+    op.choice=record
+    return '桌面已明确采用这处续点。手机自己的阅读进度未改动。'
+  }
+  const isWindow=f==='aaos.copy-window/1'
+  const isCopy=f==='aaos.copy/1'||isWindow
+  ensure(f==='aaos.receipt/1'||f==='aaos.admitted/1'||isCopy,'请选择桌面导出的工作区、回执或阅读副本。')
+  const admission=isCopy?data.admission:f==='aaos.admitted/1'?data:null
   const ack=admission?admission.receipt:data
   const op=state.ops.find(o=>o.id===ack.operation_id)
   ensure(op?.digest&&validId(ack.receipt_id)&&ack.format==='aaos.receipt/1'&&same(ack.target,op.target)&&same(state.target,op.target)
-      &&ack.request_sha256===op.digest&&(!op.ack||ack.receipt_id===op.ack.receipt_id)&&ack.state===(op.progress?'candidate':'inbox'),'回执与原包或工作区不符。待发内容已保留。')
-  op.ack=ack
-  if(!admission)return op.progress?'桌面已保留候选续点。':'桌面收件箱已收到。'
-  ensure(!op.progress&&admission.format==='aaos.admitted/1'&&admission.sources.length===op.items.length&&op.items.every((i,k)=>{
-    const s=admission.sources[k]
-    return s.source_revision===i.sha256&&s.kind===i.kind&&/^src_[0-9a-f]{24}$/.test(s.source_id)
-  }),'原件版本不符，请在桌面重导。')
-  op.sources=admission.sources
-  if(f!=='aaos.copy/1')return '已正式入库。解析和核对请在桌面进行。'
-  const {item,version,pins}=data
-  const s=op.sources[item]
-  ensure(Number.isInteger(item)&&s&&Number.isSafeInteger(version)&&version>0&&Array.isArray(pins)&&pins.length&&pins.length<=64,'阅读版本不可用。')
+      &&ack.request_sha256===op.digest&&(!op.ack||sameDocument(ack,op.ack))&&ack.state===(op.progress?'candidate':'inbox'),'回执与原包或工作区不符。待发内容已保留。')
+  if(!admission){
+    op.ack??=ack
+    return op.progress?'桌面已保留候选续点。':'桌面收件箱已收到。'
+  }
+  ensure(!op.progress&&admission.format==='aaos.admitted/1'&&Array.isArray(admission.sources)
+    &&admission.sources.length===op.items.length&&op.items.every((i,k)=>{
+      const s=admission.sources[k]
+      return s.source_revision===i.sha256&&s.kind===i.kind&&/^src_[0-9a-f]{24}$/.test(s.source_id)
+    })&&(!op.sources||sameDocument(op.sources,admission.sources)),'原件身份或版本不符，请在桌面重导。')
+  if(!isCopy){
+    op.ack??=ack
+    op.sources??=admission.sources
+    return '已正式入库。解析和核对请在桌面进行。'
+  }
+  const {item,version,pins,total}=data
+  const s=admission.sources[item]
+  ensure(Number.isSafeInteger(item)&&item>=0&&s&&Number.isSafeInteger(version)&&version>0&&Array.isArray(pins)&&pins.length
+    &&pins.length<=64&&Number.isSafeInteger(total)&&total>=pins.length,'阅读版本不可用。')
+  const start=isWindow?data.start_ordinal:0
+  const end=start+pins.length
+  ensure(Number.isSafeInteger(start)&&start>=0&&end<=total
+    &&(!isWindow||data.next_ordinal===(end<total?end:null)),'补充位置范围无效，请在桌面重新导出。')
+  const old=op.copies.find(c=>c.item===item&&c.version===version)
+  // Do not allow a window to stand in for position zero or to skip a missing range.
+  ensure(start<=(old?.pins.length??0),'缺少前面的固定位置，请先导入前一段。')
   const timeline=s.kind==='srt'?cues(op.items[item]):null
   const job=pins[0].locator.job_id
   for(const p of pins){
@@ -152,8 +238,26 @@ export async function receive(state,data){
         &&Number.isInteger(l.char_start)&&l.char_start>=0&&l.char_end-l.char_start===Array.from(p.quote).length,'PDF 页段无法定位。')
     }
   }
-  const old=op.copies.find(c=>c.item===item&&c.version===version)
-  ensure(!old||JSON.stringify(old.pins)===JSON.stringify(pins),'版本冲突。保留旧版，请在桌面核对。')
-  if(!old)op.copies.push({item,version,pins,total:data.total})
+  ensure(new Set(pins.map(p=>p.place.anchor_id)).size===pins.length,
+    '重复的固定位置，请在桌面重新导出。')
+  if(old){
+    const base=old.pins[0].locator
+    const incoming=pins[0].locator
+    const matches=old.total===total&&base.job_id===incoming.job_id&&base.attempt===incoming.attempt
+      &&base.result_sha256===incoming.result_sha256
+    const overlap=Math.min(pins.length,old.pins.length-start)
+    ensure(matches&&sameDocument(old.pins.slice(start,start+overlap),pins.slice(0,overlap)),
+      '版本冲突。保留旧版，请在桌面核对。')
+    if(overlap<pins.length){
+      const existing=new Set(old.pins.map(p=>p.place.anchor_id))
+      ensure(pins.slice(overlap).every(p=>!existing.has(p.place.anchor_id)),
+        '重复的固定位置，请在桌面重新导出。')
+      old.pins.push(...pins.slice(overlap))
+    }
+  }else{
+    op.copies.push({item,version,pins,total})
+  }
+  op.ack??=ack
+  op.sources??=admission.sources
   return '已留存 V'+version+'，可在手机继续。'
 }
