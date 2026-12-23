@@ -36,14 +36,17 @@
   display: grid; gap: 16px; grid-template-columns:minmax(0,1fr);
 }
 .learning-knowledge > div > button { justify-self: start; }
+.learning-interactive-catalog {display:grid;gap:16px;min-width:0;align-content:start;overflow-wrap:anywhere}
+.learning-interactive-catalog > p {max-width:78ch;margin:0;color:var(--commercial-muted,var(--ax-fg-secondary))}
+.interactive-catalog-actions {display:flex;gap:8px;flex-wrap:wrap}
+.learning-interactive-catalog > .stitch-learning-course-list {margin:0}
+.interactive-sample-disclosure {border-block-start:1px solid var(--commercial-edge,var(--ax-border));padding-block-start:14px}
+.interactive-sample-disclosure > summary {cursor:pointer;width:fit-content;max-width:100%}
+.interactive-sample-disclosure[open] > summary {margin-bottom:14px}
 .learning-knowledge .ui-pinned-reference { border: none; padding: 0; }
 .learning-knowledge .ui-pinned-reference pre {
   margin: 0; padding: 0; color: var(--ax-fg); background: none;
   font: inherit; font-size: 17px; line-height: 1.9;
-}
-html[data-aaos-theme] .app-shell .aaos-learning-library-tabs :is(.learning-directory,.learning-path-overview) button:is(.learning-primary,.learning-path-primary) {
-  border: 0; border-radius: 99px; background: var(--filled,var(--ax-fg));
-  color: var(--filled-ink,var(--ax-canvas)); box-shadow: var(--fill-shadow,none);
 }
 .aaos-learning-library-tabs :is([role="tab"], [role="tabpanel"], summary, button, input, textarea, select):focus-visible {
   outline: 2px solid var(--ax-focus-ring); outline-offset: 3px;
@@ -74,3 +77,68 @@ html[data-aaos-theme] .app-shell .aaos-learning-library-tabs :is(.learning-direc
   }
 }
 .stitch-learning-course-options > summary { width: fit-content; max-width: 100%; cursor: pointer; }
+
+/* The learning library keeps the same left secondary rail as every other
+   space: one vertical list, one line per entry, icon beside the text. The
+   former horizontal pill row is retired here, not hidden. */
+html[data-aaos-theme] .app-shell .aaos-learning-library-tabs {
+  display: grid;
+  grid-template-columns: var(--section-width, 184px) minmax(0, 1fr);
+  gap: 0 var(--section-gap, 24px);
+  align-items: start;
+  width: 100%;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-library-tabs > .aaos-learning-rail {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: start;
+  position: sticky;
+  inset-block-start: 0;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-library-tabs > [role="tabpanel"] {
+  grid-column: 2;
+  max-inline-size: none;
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-rail .aaos-learning-tablist {
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-rail .aaos-learning-tablist button[role="tab"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--commercial-fg);
+  font: 500 14px/1.55 var(--commercial-text);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* The shared lens carries the selection; the old embossed pill is removed. */
+html[data-aaos-theme] .app-shell .aaos-learning-rail .aaos-learning-tablist button[role="tab"][aria-selected="true"] {
+  background: none;
+  box-shadow: none;
+  color: var(--aaos-text);
+  font-weight: 650;
+}

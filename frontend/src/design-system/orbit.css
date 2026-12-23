@@ -87,7 +87,7 @@ html[data-aaos-theme] .fusion-workspace :is(.orbit-workbench,.orbit-research) {
 html[data-aaos-theme] .fusion-workspace .orbit-workbench {
   padding:18px var(--orbit-pad) 36px;gap:0;background:var(--orbit-paper);
   & .stitch-workbench-summary {padding-bottom:18px;border-bottom:1px solid var(--orbit-line)}
-  & h2 {font-size:26px}
+  & h2:not(.aaos-page-title) {font-size:26px}
   & .stitch-workbench-card h2 {font-size:16px}
   & .orbit-next {padding:28px 0 26px;border-bottom:1px solid var(--orbit-line)}
   & .orbit-next small {display:flex;align-items:center;gap:9px}

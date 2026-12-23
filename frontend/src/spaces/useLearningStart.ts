@@ -4,7 +4,7 @@ import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/g
 import { object, pinnedDocument } from "../presentation/exchangeProof";
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { CourseDocumentPin, StoredCourseImport } from "../presentation/importedCourseStorage";
-import type { SceneResume } from "../presentation/openMaicSceneReader";
+import type { InteractiveSceneTarget, SceneResume } from "../presentation/openMaicSceneReader";
 import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
@@ -25,7 +25,7 @@ async function readPosition(pin: CourseDocumentPin, workspace: string) {
 }
 type Position = Awaited<ReturnType<typeof readPosition>>;
 type OpenCourse = { scope: string; page: string } & (
-  { stored: StoredCourseImport; pin?: CourseDocumentPin } | { scene: CourseDocumentPin; resume?: SceneResume }
+  { stored: StoredCourseImport; pin?: CourseDocumentPin } | { scene: CourseDocumentPin; sourcePin?: CourseDocumentPin; resume?: SceneResume }
 );
 type Catalog = { key: string; courses: DocumentSummaryDto[]; positions: DocumentSummaryDto[]; scenes: DocumentSummaryDto[]; more: boolean;
   position?: Position; reading?: SavedReading; error?: string };
@@ -151,6 +151,10 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
     checking:allowed && !catalog,
     openScene:(row:DocumentSummaryDto)=>{
       if (allowed && !opening && catalog?.scenes.includes(row)) select({scope,page,scene:row});
+    },
+    openInteractiveScene:(target:InteractiveSceneTarget)=>{
+      if(!allowed||opening||page!=="07")return false;
+      setOpenError("");select({scope,page,scene:target.scene,sourcePin:target.source});return true;
     },
     current:allowed && selected?.scope === scope ? selected : undefined,
     visible:allowed && selected?.scope === scope && selected.page === page,

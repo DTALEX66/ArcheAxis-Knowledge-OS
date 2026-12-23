@@ -116,7 +116,7 @@ def main():
     args = parser.parse_args()
     paths = dev.layout(ROOT, args.run_id)
     env = dict(os.environ)
-    env.update(dev.prepare(paths))
+    env.update(dev.prepare(paths, task="local-ci", regenerable=True))
     # Use only this run's isolated data, never daily Green or recovery materials.
     env.update(ARCHEAXIS_DATA_ROOT=str(paths["tmp"] / "data"),
                ARCHEAXIS_DB_PATH=str(paths["tmp"] / "data/workspace.sqlite"),
@@ -134,6 +134,22 @@ def main():
                   "owner_local_source_preservation": "NOT_IN_PREFLIGHT_SCOPE" if args.preflight else "REQUIRED",
                   "evidence_boundary": "local execution; no installation or human acceptance"}
         destination = paths["artifacts"] / "local-ci.json"
+        lifecycle_closed = False
+
+        def close_lifecycle(exit_code, consistent):
+            nonlocal lifecycle_closed
+            if lifecycle_closed:
+                return
+            lifecycle_closed = True
+            try:
+                closed = dev.settle_run(
+                    paths, exit_code=exit_code, source_consistent=bool(consistent),
+                    record={"status": report.get("status", "FAIL")})
+                report["lifecycle"] = {"state": closed.get("run_state"),
+                                       "retention": closed.get("retention")}
+            except (OSError, ValueError, KeyError, TimeoutError) as lifecycle_error:
+                report["lifecycle"] = {"error": f"{type(lifecycle_error).__name__}: {lifecycle_error}"}
+                print(f"[local-ci] lifecycle finalization failed: {lifecycle_error}", file=sys.stderr)
 
         def save():
             destination.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -183,7 +199,9 @@ def main():
                         item["status"] = "INVALIDATED"
             states = {item["status"] for item in report["checks"]}
             report["status"] = "INVALIDATED" if not consistent else "FAIL" if "FAIL" in states else "PARTIAL" if "NOT_RUN" in states else "LOCAL_PASS"
-            return 0 if report["status"] == "LOCAL_PASS" else 3 if not consistent else 1
+            exit_code = 0 if report["status"] == "LOCAL_PASS" else 3 if not consistent else 1
+            close_lifecycle(exit_code, consistent)
+            return exit_code
 
         py = [sys.executable, "-B"]
         try:
@@ -278,6 +296,13 @@ def main():
                 missing("installer-lifecycle", "Manual acceptance candidate and user confirmation required before actual install/uninstall/native windows")
             return finish()
         finally:
+            if not lifecycle_closed:
+                consistent = report.get("source_consistent")
+                if consistent is None:
+                    report["source_after"] = source_snapshot(ROOT)
+                    consistent = report["source_before"] == report["source_after"]
+                    report["source_consistent"] = consistent
+                close_lifecycle(3 if not consistent else 1, consistent)
             report["ended_at"] = now()
             save()
             print(f"[local-ci] receipt={destination}", flush=True)

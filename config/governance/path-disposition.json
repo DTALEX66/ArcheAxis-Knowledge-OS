@@ -110,10 +110,10 @@
       "paths": [
         "services"
       ],
-      "class": "vnext-capability-workers",
+      "class": "formal-capability-workers-and-upstream-donors",
       "disposition": "active",
       "owner_doc": "docs/DIRECTORY_AUTHORITY_INDEX.md",
-      "note": "Python capability workers plus the local service; workers hold no database handle"
+      "note": "Formal isolated Python capability workers and local service with preserved upstream donor/source/license trees; workers hold no canonical database handle. Inventory consumers before moving snapshots."
     },
     {
       "paths": [
@@ -128,10 +128,10 @@
       "paths": [
         "apps"
       ],
-      "class": "vnext-desktop-shell",
-      "disposition": "active",
+      "class": "historical-avalonia-donor-and-compatibility",
+      "disposition": "legacy_reference",
       "owner_doc": "docs/DIRECTORY_AUTHORITY_INDEX.md",
-      "note": "the C#/Avalonia shell (UI and supervisor only); apps/desktop/ and apps/.gitignore are legacy leftovers and are recorded as unowned paths"
+      "note": "apps/ArcheAxis.Desktop is the preserved Avalonia behavior/recovery donor under SUP-022, not current formal host. apps/.gitignore and apps/desktop/README.md have exact R5 ownership. Existing lane unchanged."
     },
     {
       "paths": [
@@ -234,40 +234,31 @@
     },
     {
       "paths": [
-        ".codex.example"
-      ],
-      "class": "example-only",
-      "disposition": "legacy_reference",
-      "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "a minimal example pointer only; real .codex state stays private and untracked"
-    },
-    {
-      "paths": [
         "contracts"
       ],
-      "class": "contract-schemas-unowned",
-      "disposition": "migration_pending",
+      "class": "owned-legacy-contract-schemas",
+      "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "plugin and workspace manifest schemas that DIRECTORY_AUTHORITY.yaml does not own yet: they are recorded as unowned and need an owner decision"
+      "note": "R5 exact-owned plugin and workspace manifest schemas, maintained only in legacy-compatibility migration scope. Preserve existing consumers."
     },
     {
       "paths": [
         "shared-contracts"
       ],
-      "class": "legacy-contract-fixtures",
-      "disposition": "legacy_reference",
-      "owner_doc": "LEGACY_MANIFEST.yaml",
-      "note": "legacy contract fixtures and adapters, inventoried in LEGACY_MANIFEST.yaml, unowned by DIRECTORY_AUTHORITY.yaml even though the manifest lists them",
+      "class": "owned-legacy-contract-fixtures",
+      "disposition": "maintenance_only",
+      "owner_doc": "DIRECTORY_AUTHORITY.yaml",
+      "note": "R5-owned legacy adapters, schemas and fixtures. Formal production contracts remain packages/contracts; inventory and ownership do not prove semantic absorption.",
       "migration_status": "inventoried_not_semantically_reviewed"
     },
     {
       "paths": [
         "archeaxis"
       ],
-      "class": "stray-legacy-module-unowned",
-      "disposition": "migration_pending",
+      "class": "owned-legacy-learning-donor",
+      "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "a single stray legacy module outside any declared root; recorded as unowned"
+      "note": "R5-owned Python package and learning donors (__init__, API and FSRS scheduler); not the canonical Rust learning writer or a second production service."
     },
     {
       "paths": [
@@ -283,10 +274,10 @@
       "paths": [
         "shared"
       ],
-      "class": "legacy-python-product",
+      "class": "legacy-python-compatibility-and-worker-inputs",
       "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "legacy shared Python modules: recovery reference, maintenance-only lane",
+      "note": "Preserved shared Python source includes actual formal-worker read-only inputs. Legacy maintenance lane unchanged; verify active runtime and donor consumers before migration; no blanket deletion.",
       "migration_status": "inventoried_not_semantically_reviewed"
     },
     {
@@ -303,21 +294,19 @@
       "paths": [
         "frontend"
       ],
-      "class": "legacy-react-product",
-      "disposition": "maintenance_only",
+      "class": "formal-react-frontend",
+      "disposition": "active",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "legacy React front end: recovery reference, maintenance-only lane",
-      "migration_status": "inventoried_not_semantically_reviewed"
+      "note": "Formal React/TypeScript/Vite production UI under SUP-022; finite HostAdapter, no direct business database or arbitrary file/Shell access."
     },
     {
       "paths": [
         "src-tauri"
       ],
-      "class": "legacy-tauri-product",
-      "disposition": "maintenance_only",
+      "class": "formal-tauri-host",
+      "disposition": "active",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "legacy Tauri shell: recovery reference, maintenance-only lane",
-      "migration_status": "inventoried_not_semantically_reviewed"
+      "note": "Formal Tauri 2 host under SUP-022; owns Core lifecycle and finite authenticated bridge; Rust Core remains sole canonical business writer."
     },
     {
       "paths": [
@@ -333,30 +322,20 @@
       "paths": [
         "Inspiration-Research"
       ],
-      "class": "legacy-python-product",
+      "class": "legacy-research-compatibility-entry",
       "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "legacy research product: recovery reference, maintenance-only lane",
+      "note": "Historical uppercase compatibility wrapper imports inspiration_research.api.app; both roots remain existing CI consumers. Retire only with independent compatibility verification.",
       "migration_status": "inventoried_not_semantically_reviewed"
     },
     {
       "paths": [
         "inspiration_research"
       ],
-      "class": "legacy-python-product",
+      "class": "legacy-research-implementation-donor",
       "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "legacy research package: recovery reference, maintenance-only lane",
-      "migration_status": "inventoried_not_semantically_reviewed"
-    },
-    {
-      "paths": [
-        "migrations"
-      ],
-      "class": "legacy-python-product",
-      "disposition": "maintenance_only",
-      "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "legacy migrations: recovery reference, maintenance-only lane",
+      "note": "Existing lower-case Python package is the implementation used by the compatibility wrapper and CI, not a redundant copy. Existing legacy migration lane unchanged.",
       "migration_status": "inventoried_not_semantically_reviewed"
     },
     {
@@ -388,13 +367,11 @@
         "DIRECTORY_AUTHORITY.yaml",
         "DECISION_SUPERSESSION_LEDGER.yaml",
         "LEGACY_MANIFEST.yaml",
-        "LEGACY_MANIFEST.example.yaml",
         "SECURITY.md",
         "THIRD_PARTY_NOTICES.md",
         "LICENSE",
         "CLAUDE.md",
         "GEMINI.md",
-        "AAOS-后续执行交接提示词-20261009.md",
         "AAOS-资料索引.md"
       ],
       "class": "governance",
@@ -405,10 +382,7 @@
     {
       "paths": [
         "README.md",
-        "CHANGELOG.md",
-        "LESSONS_LEARNED.md",
-        "GITHUB_DELIVERY.md",
-        "HERMES_HANDOFF.md"
+        "CHANGELOG.md"
       ],
       "class": "documentation",
       "disposition": "active",
@@ -458,15 +432,6 @@
       "disposition": "custody",
       "owner_doc": "docs/history/repository-consolidation-20261019/current/AAOS-XIAOQI-MIGRATION-20261018.md",
       "note": "Canonical preserved public donor source/assets remain under assets/astryn-full. The 126 hash-identical public paths formerly under assets/astryn are retired only with their same-relative canonical files and original-archive restore mapping retained. Private local state is outside this public normalization. Other assets require their own reviewed ownership. No donor execution, external source repository deletion or complete migration qualification."
-    },
-    {
-      "paths": [
-        "CONTRIBUTING.md"
-      ],
-      "class": "public-contribution-guidance",
-      "disposition": "active",
-      "owner_doc": "docs/DIRECTORY_AUTHORITY_INDEX.md",
-      "note": "Public contribution guidance; does not replace current task and permission authority."
     }
   ],
   "legacy_roots": [
@@ -552,5 +517,60 @@
     "note": "The current mobile integration added 25 tracked paths without a DIRECTORY_AUTHORITY rule; explicitly inventoried, not granted a write lane. The historical measurement remains unchanged."
   },
   "current_finding": "The mobile companion has an active top-level disposition; 25 specifically inventoried paths remain unowned and write-denied by default. The existing checker detects any new or removed unowned path. This is metadata classification, not a write grant, native-device verification, or product completion.",
-  "historical_source": "docs/authority/taskpack-0910-r3/R15-PATH-DISPOSITION.json"
+  "historical_source": "docs/authority/taskpack-0910-r3/R15-PATH-DISPOSITION.json",
+  "retired_top_level_entries": {
+    "source_commit": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+    "note": "Historical classification of eight names no longer present in the current Git tree. This records past entries, not permission to recreate or to delete anything. Existing measured and legacy inventory records remain unchanged.",
+    "rules": [
+      {
+        "paths": [
+          ".codex.example"
+        ],
+        "class": "example-only",
+        "disposition": "legacy_reference",
+        "owner_doc": "DIRECTORY_AUTHORITY.yaml",
+        "note": "a minimal example pointer only; real .codex state stays private and untracked"
+      },
+      {
+        "paths": [
+          "migrations"
+        ],
+        "class": "legacy-python-product",
+        "disposition": "maintenance_only",
+        "owner_doc": "DIRECTORY_AUTHORITY.yaml",
+        "note": "legacy migrations: recovery reference, maintenance-only lane",
+        "migration_status": "inventoried_not_semantically_reviewed"
+      },
+      {
+        "paths": [
+          "LEGACY_MANIFEST.example.yaml",
+          "AAOS-后续执行交接提示词-20261009.md"
+        ],
+        "class": "governance",
+        "disposition": "active",
+        "owner_doc": "DIRECTORY_AUTHORITY.yaml",
+        "note": "root governance and legal documents; several are protected files and need a grant to change AUTHORITY.md added 2026-10-06: the root navigational entry, checked by scripts/ci/check_document_authority.py."
+      },
+      {
+        "paths": [
+          "LESSONS_LEARNED.md",
+          "GITHUB_DELIVERY.md",
+          "HERMES_HANDOFF.md"
+        ],
+        "class": "documentation",
+        "disposition": "active",
+        "owner_doc": "DIRECTORY_AUTHORITY.yaml",
+        "note": "entry documentation and handoff notes; HERMES_HANDOFF.md documents the preserved legacy tooling"
+      },
+      {
+        "paths": [
+          "CONTRIBUTING.md"
+        ],
+        "class": "public-contribution-guidance",
+        "disposition": "active",
+        "owner_doc": "docs/DIRECTORY_AUTHORITY_INDEX.md",
+        "note": "Public contribution guidance; does not replace current task and permission authority."
+      }
+    ]
+  }
 }

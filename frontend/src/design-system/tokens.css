@@ -116,6 +116,15 @@
   --aaos-warning: var(--ax-warning);
   --aaos-danger: var(--ax-danger);
   --aaos-info: var(--ax-fg-tertiary);
+  /* 统一页面外壳的几何与材质令牌。shell.css 只消费这些值，不再重新定义。 */
+  --aaos-rail-width:184px;
+  --aaos-page-gap:clamp(18px,2vw,32px);
+  --aaos-page-pad:clamp(18px,1.8vw,30px);
+  --aaos-radius-panel:18px;
+  --aaos-radius-control:10px;
+  --aaos-control-h:36px;
+  --aaos-shell-line:var(--glass-rim);
+  --aaos-shell-surface:var(--glass-paper);
 
   /* --workspace-* 布局别名层：唯一指向 --aaos-*，供 fusion-workspace 及业务 CSS 消费。
      历史上由 fusion-workspace.css 自行重定义，造成三套真源互相覆盖；此处为唯一定义点。 */

@@ -147,6 +147,18 @@ it.each(["NO_FINAL_ANSWER","MODEL_TIMEOUT","MODEL_UNAVAILABLE","NOT_ADMITTED","C
   }
  });
 
+it("keeps pinned reading position actions before potentially long quiz content",async()=>{
+ const {doc,row}=generatedQuizProbe("extra");
+ serveSlider({doc,pack:{...fixture().pack,scenes:[row]}});
+ render(<OpenMaicScenePanel/>);
+ fireEvent.click(screen.getByRole("button",{name:"浏览课件"}));
+ fireEvent.click(await screen.findByRole("button",{name:"打开场景 合成测验"}));
+ const form=await screen.findByRole("group",{name:"课件作答"});
+ const save=screen.getByRole("button",{name:"保存阅读位置"});
+ expect(save.compareDocumentPosition(form)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(screen.getByRole("button",{name:"读取已保存位置"}).compareDocumentPosition(form)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(screen.getByRole("button",{name:"打开伴学"}).compareDocumentPosition(form)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
 it("SYNTHETIC fixed quiz preserves both questions and reports an explicit question-count warning",async()=>{
   const {doc,row}=generatedQuizProbe("extra",{schema:"archeaxis.openmaic-quiz-actions-record/v1",status:"NO_FINAL_ANSWER",reason:"REASONING_ONLY",action_count:0});
   const view=sceneView(doc,row);

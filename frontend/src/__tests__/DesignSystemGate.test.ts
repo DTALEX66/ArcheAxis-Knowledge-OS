@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 const repo = resolve(__dirname, "../../..");
 const gate = resolve(repo, "scripts/ci/check_design_system.py");
 const candidates = [
+  ...(process.env.ARCHEAXIS_PYTHON ? [process.env.ARCHEAXIS_PYTHON] : []),
   resolve(repo, ".venv/Scripts/python.exe"),
   resolve(repo, ".venv/bin/python"),
   "python",

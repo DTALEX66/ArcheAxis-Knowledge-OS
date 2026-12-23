@@ -23,7 +23,15 @@
 .aaos-pendulum-sliders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .aaos-pendulum-sliders>div>div{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
 .aaos-pendulum-sliders input{width:100%;accent-color:var(--ax-accent)}
-.aaos-pendulum-practice{display:grid;gap:10px;max-width:740px}
+.aaos-pendulum-practice{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.aaos-pendulum-question{overflow-wrap:anywhere;line-height:1.6}
+@container learning-library (min-width: 48rem) {
+  .aaos-pendulum-practice {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .aaos-pendulum-practice > p {grid-column:1/-1}
+  .aaos-pendulum-question {
+    display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:8px;padding:20px;
+  }
+}
 .aaos-pendulum-question fieldset{margin:0 0 8px;border:0;padding:0;min-width:0}
 .aaos-pendulum-question legend{font-weight:650}
 .aaos-pendulum-question label{display:flex;gap:8px;width:fit-content;margin:5px 0}

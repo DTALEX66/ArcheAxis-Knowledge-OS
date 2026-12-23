@@ -63,7 +63,7 @@ describe("preserved independent design intentions",()=>{
     await user.click(within(implementationDetails).getByText("实现与来源详情",{selector:"summary"}));
     expect(implementationDetails.open).toBe(true);
     await user.click(within(implementationDetails).getByRole("button",{name:/设计来源与校验指纹/}));
-    expect(JSON.parse(screen.getByLabelText("诊断控制台").querySelector("pre")!.textContent!)).toEqual({source:UI_CAPABILITY_SOURCE,items:expected[id]});
+    expect(JSON.parse(screen.getByLabelText("诊断控制台").querySelector("pre")!.textContent!)).toEqual({source:UI_CAPABILITY_SOURCE,items:expected[id].map(item=>item==="复杂编排WORK-LAB主责"?"复杂编排外部制作工具主责":item)});
     expect(detail).not.toHaveTextContent(/独立证据 (PASS|REAL|VERIFIED|已实现|已完成)/);
   });
   it("discovers every original child phrase through its stable parent in the shared command and capability search projection",()=>{
@@ -74,7 +74,7 @@ describe("preserved independent design intentions",()=>{
     }
   });  it("keeps five daily entry points and one settings entry across themes",()=>{
     expect(AAOS_THEMES.map(theme=>theme.id)).toEqual(["black","white"]);
-    expect(readThemePreference({getItem:()=>null})).toBe("black");
+    expect(readThemePreference({getItem:()=>null})).toBe("white");
     render(<SpaceRail active="workspace" spaces={SPACES} onNavigate={vi.fn()} pageId="01" onPage={vi.fn()}/>);
     const rail=screen.getByRole("navigation",{name:"主空间导航"});
     for(const theme of ["black","white"] as const){

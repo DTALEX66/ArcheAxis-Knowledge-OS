@@ -567,6 +567,48 @@ def _ods_rows(table):
             yield from _ods_rows(child)
 
 
+def _ods_cell_text(cell, limit):
+    """Project the cell's displayed text, not its metadata or annotations."""
+    output = []
+    remaining = limit
+
+    def append(text):
+        nonlocal remaining
+        if not text:
+            return
+        remaining -= len(text)
+        if remaining < 0:
+            raise ValueError("ODS displayed text exceeds the extraction limit")
+        output.append(text)
+
+    def visit(node):
+        append(node.text)
+        for child in node:
+            if child.tag == _odf("text", "s"):
+                count = int(child.get(_odf("text", "c"), "1"))
+                if not 1 <= count <= remaining:
+                    raise ValueError("invalid or excessive ODS text:s count")
+                append(" " * count)
+            elif child.tag == _odf("text", "tab"):
+                append("\t")
+            elif child.tag == _odf("text", "line-break"):
+                append("\n")
+            elif child.tag not in {_odf("office", "annotation"), _odf("office", "annotation-end")}:
+                visit(child)
+            append(child.tail)
+
+    paragraphs = {_odf("text", "p"), _odf("text", "h")}
+    body = [child for child in cell if child.tag in paragraphs]
+    if not body:
+        visit(cell)
+        return "".join(output).strip()
+    for index, child in enumerate(body):
+        if index:
+            append("\n")
+        visit(child)
+    return "".join(output)
+
+
 def _ods_cells(root):
     """Keep ODF row and column runs without expanding the spreadsheet grid."""
     spreadsheet = root.find(f"{_odf('office', 'body')}/{_odf('office', 'spreadsheet')}")
@@ -575,6 +617,7 @@ def _ods_cells(root):
     blocks, locations = [], []
     normal = _odf("table", "table-cell")
     covered = _odf("table", "covered-table-cell")
+    display_budget = MAX_BYTES
     for index, table in enumerate(spreadsheet.findall(_odf("table", "table")), 1):
         sheet = table.get(_odf("table", "name")) or f"sheet-{index}"
         next_row = 1
@@ -593,7 +636,8 @@ def _ods_cells(root):
                     raise ValueError("ODS grid coordinate exceeds the exact integer range")
                 if cell.tag == covered:
                     continue
-                label = _odf_text(cell)
+                label = _ods_cell_text(cell, display_budget)
+                display_budget -= len(label)
                 value_type = cell.get(_odf("office", "value-type")) or "text"
                 native = cell.get(_odf("office", ODS_VALUE_ATTRIBUTES.get(value_type, "value")))
                 value = native if native not in (None, "") else label

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ListChecks } from "lucide-react";
 import { coreCommand } from "../api/core";
+import { Button, EmptyState, StatusBanner } from "../design-system/shell";
 import type { LearningItemsDto } from "../api/generated/core-contract";
 import { learningTitle } from "../presentation/learningTitle";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { useLearningQueue } from "./useLearningQueue";
 
-export function LearningPracticeList({ current, open, courses, tools }: {
+export function LearningPracticeList({ current, open, courses, tools, review }: {
+  review?:boolean;
   current?: string;
   open: (key: string, page: "11" | "12") => void;
   courses: () => void;
@@ -38,10 +41,10 @@ export function LearningPracticeList({ current, open, courses, tools }: {
   }, [current, queue.access]);
 
   return <section className="practice-start" aria-label="选择练习">
-    <h2 tabIndex={-1} ref={title}>练习列表</h2>
+    <h3 tabIndex={-1} ref={title}>{review?"复盘记录":"练习列表"}</h3>
     {phase === "loading" || queue.checking ? <p role="status">正在核对练习…</p> : null}
-    {phase === "failed" && <><p role="alert">练习列表暂时无法读取，原记录已保留。</p>
-      <button className="learning-primary" type="button" onClick={() => refresh(n => n + 1)}>重新核对</button></>}
+    {phase === "failed" && <StatusBanner tone="danger" title="练习列表暂时无法读取，原记录已保留。"
+      action={<Button variant="primary" onClick={() => refresh(n => n + 1)}>重新核对</Button>} />}
     {phase === "ready" && (rows.length ? <div className="learning-path-queue">
       <ul>{queue.visible.map(item => {
         const key = item.item_key, access = queue.access?.get(key);
@@ -55,8 +58,10 @@ export function LearningPracticeList({ current, open, courses, tools }: {
         </button></li>;
       })}</ul>
       {queue.more && <button type="button" disabled={queue.checking} onClick={queue.showMore}>查看更多练习</button>}
-    </div> : <><p>还没有练习。打开课程，选择一个课时出题。</p>
-      <button type="button" className="learning-primary" onClick={courses}>查看课程</button></>)}
+    </div> : <EmptyState icon={ListChecks}
+      title={review?"暂无可以复盘的答卷":"还没有练习"}
+      description={review?"完成课程练习后，可在这里查看反馈。":"打开课程，选择一个课时出题。"}
+      action={<Button variant="primary" onClick={courses}>查看课程</Button>} />)}
     <details className="practice-tools"><summary>更多练习方式</summary>{tools}</details>
   </section>;
 }

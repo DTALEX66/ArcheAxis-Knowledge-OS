@@ -434,6 +434,23 @@ function verifyListedScene(row: Record<string, unknown>, expected: Snapshot) {
 }
 
 export type ListedScene = DocumentSummaryDto & { sourcePin?: Snapshot; resume?: boolean };
+export type InteractiveSceneTarget = { scene: Snapshot; source: Snapshot; title: string };
+
+// This directory indexes Core reports; it does not decide renderer admission.
+export async function listInteractiveSceneCandidates(batch: DocumentSummaryDto[]) {
+  const reports = batch.length ? await sceneReports(batch.map(doc => doc.document_id)) : [];
+  const scenes: InteractiveSceneTarget[] = [];
+  let unverified = 0;
+  for (const [i, doc] of batch.entries()) {
+    const row = reports[i];
+    if (row.status === "not_a_scene_candidate" || (row.status === "recorded" && row.scene_type !== "interactive")) continue;
+    if (row.status !== "recorded" || !validSnapshot(row.source_snapshot)) { unverified++; continue; }
+    try { verifyListedScene(row, doc); }
+    catch { unverified++; continue; }
+    scenes.push({ scene: snapshot(doc), source: snapshot(row.source_snapshot), title: doc.title });
+  }
+  return { scenes, unverified };
+}
 export async function listSceneCandidates(batch: DocumentSummaryDto[], reader?: {
   material: Snapshot; workspace: string; knownIds: ReadonlySet<string>;
 }) {

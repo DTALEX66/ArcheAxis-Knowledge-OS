@@ -4,6 +4,9 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { GlassSurface } from "./GlassSurface";
+import { OpticalLayer } from './OpticalLayer';
+import type { GlassMaterial } from "./GlassSurface";
 import { focusVisibleTarget } from "../presentation/focus";
 import "./primitives.css";
 
@@ -44,6 +47,7 @@ export const AaosField = React.forwardRef<HTMLInputElement, FieldProps>(
 );
 
 type DialogProps = {
+  material?: Extract<GlassMaterial, "floating">;
   role?: "dialog" | "alertdialog";
   title: string;
   description: string;
@@ -60,7 +64,7 @@ type DialogProps = {
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
 };
 
-export function AaosDialog({ role = "dialog", title, description, brief, trigger, children, open, onOpenChange, overlayClassName, contentClassName, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown }: DialogProps) {
+export function AaosDialog({ role = "dialog", title, description, brief, trigger, children, open, onOpenChange, overlayClassName, contentClassName, material, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown }: DialogProps) {
   // Controlled prompts have no Radix trigger. Remember the opener before focus
   // enters the portal, but leave explicit return policies and nested views alone.
   const opener = React.useRef<HTMLElement | null>(null);
@@ -85,11 +89,12 @@ export function AaosDialog({ role = "dialog", title, description, brief, trigger
     {trigger ? <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger> : null}
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={classes("aaos-dialog-overlay", overlayClassName)} />
-      <DialogPrimitive.Content role={role} className={classes("aaos-dialog-content", contentClassName)} onOpenAutoFocus={remember} onCloseAutoFocus={restore} onEscapeKeyDown={event => {
+      <DialogPrimitive.Content data-glass-surface={material} role={role} className={classes("aaos-dialog-content", contentClassName)} onOpenAutoFocus={remember} onCloseAutoFocus={restore} onEscapeKeyDown={event => {
         // During composition Escape cancels the IME selection, not the surrounding dialog.
         if (event.isComposing || event.keyCode === 229) event.preventDefault();
         else onEscapeKeyDown?.(event);
       }}>
+        {material === 'floating' && <OpticalLayer role="floating"/>}
         <DialogPrimitive.Title className="aaos-dialog-title">{title}</DialogPrimitive.Title>
         <DialogPrimitive.Description className={brief ? "aaos-sr-only" : "aaos-help"}>{description}</DialogPrimitive.Description>
         {children}
@@ -99,17 +104,21 @@ export function AaosDialog({ role = "dialog", title, description, brief, trigger
 }
 
 type TabsProps = {
+  orientation?: "horizontal" | "vertical";
   value: string;
   onValueChange: (value: string) => void;
   label: string;
   tabs: ReadonlyArray<{ id: string; label: string; content: React.ReactNode; disabled?: boolean }>;
 };
 
-export function AaosTabs({ value, onValueChange, label, tabs }: TabsProps) {
-  return <TabsPrimitive.Root value={value} onValueChange={onValueChange} activationMode="manual">
-    <TabsPrimitive.List aria-label={label} className="aaos-tabs-list">
-      {tabs.map((tab) => <TabsPrimitive.Trigger key={tab.id} value={tab.id} disabled={tab.disabled} className="aaos-tab">{tab.label}</TabsPrimitive.Trigger>)}
-    </TabsPrimitive.List>
+export function AaosTabs({ orientation = "horizontal", value, onValueChange, label, tabs }: TabsProps) {
+  const list = <TabsPrimitive.List aria-label={label} className="aaos-tabs-list">
+    {tabs.map((tab) => <TabsPrimitive.Trigger key={tab.id} value={tab.id} disabled={tab.disabled} className="aaos-tab">{tab.label}</TabsPrimitive.Trigger>)}
+  </TabsPrimitive.List>;
+  return <TabsPrimitive.Root orientation={orientation} value={value} onValueChange={onValueChange} activationMode="manual">
+    {orientation === "vertical"
+      ? <GlassSurface as="div" material="sidebar" className="tide-section-rail aaos-tabs-rail">{list}</GlassSurface>
+      : list}
     {tabs.map((tab) => <TabsPrimitive.Content key={tab.id} value={tab.id} className="aaos-tab-panel">{tab.content}</TabsPrimitive.Content>)}
   </TabsPrimitive.Root>;
 }

@@ -18,7 +18,38 @@ let docs:Map<string,DocumentDto>,writes:J[];
 beforeEach(()=>{vi.stubGlobal("crypto",webcrypto);writes=[];docs=new Map();bridge.call.mockReset();bridge.call.mockImplementation(async(op,p:J)=>{if(op==="document_get")return structuredClone(docs.get(p.document_id));if(op==="document_create"){writes.push(structuredClone(p));const id=await documentRequestIdentity(p.body.create_request_id);if(!docs.has(id))docs.set(id,{...doc,document_id:id,title:p.body.title,version:1,editor_json:p.body.editor_json});return structuredClone(docs.get(id));}if(op==="document_draft"){writes.push(structuredClone(p));const old=docs.get(p.document_id)!;const next={...old,version:old.version+1,editor_json:p.body.editor_json};docs.set(p.document_id,next);return structuredClone(next);}throw new Error("unexpected "+op);});});
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 async function authorize(){fireEvent.click(screen.getByRole("button",{name:"为当前已采用资产新建授权"}));fireEvent.change(screen.getByLabelText("使用用途"),{target:{value:"手工接续"}});fireEvent.change(screen.getByLabelText("使用授权依据"),{target:{value:"本人明确决定"}});fireEvent.click(screen.getByRole("button",{name:"明确授权手工包"}));await screen.findByText("已读回此固定版本的授权记录；使用前仍需核对。");await waitFor(()=>expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeEnabled());}
-it("candidate asset cannot grant and candidate authorization saves without complete purpose",async()=>{render(<AiAssetPacketPanel asset={{...doc,editor_json:{type:"doc",attrs:{archeaxis_ai_asset:{...asset,state:"candidate"}}}}} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={vi.fn()}/>);fireEvent.click(screen.getByRole("button",{name:"为当前已采用资产新建授权"}));await screen.findByText("请先采用资产再授权。");expect(writes).toEqual([]);});
+it("candidate asset cannot grant and candidate authorization saves without complete purpose",async()=>{render(<AiAssetPacketPanel asset={{...doc,editor_json:{type:"doc",attrs:{archeaxis_ai_asset:{...asset,state:"candidate"}}}}} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={vi.fn()}/>);expect(screen.queryByRole("button",{name:"为当前已采用资产新建授权"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"保存授权候选"})).toBeNull();
+ await screen.findByText("请先采用资产再授权。");expect(writes).toEqual([]);});
+it("discards an unsubmitted new grant in the main column and returns focus without a write",()=>{
+ const actionHost=document.createElement("div"),draftHost=document.createElement("div");
+ document.body.append(actionHost,draftHost);
+ const packet=vi.fn(),published=vi.fn();window.addEventListener("archeaxis-draft-dirty",published);
+ try{
+  render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet} actionHost={actionHost} draftHost={draftHost}/>);
+  const start=screen.getByRole("button",{name:"为当前已采用资产新建授权"});expect(actionHost).toContainElement(start);
+  fireEvent.click(start);const purpose=screen.getByLabelText("使用用途");expect(draftHost).toContainElement(purpose);expect(purpose).toHaveFocus();
+  const basis=screen.getByLabelText("使用授权依据"), save=screen.getByRole("button",{name:"保存授权候选"});
+  expect(purpose.compareDocumentPosition(basis)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(basis.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"选择已保存资产授权"})).toBeNull();
+  fireEvent.change(purpose,{target:{value:"尚未提交"}});
+  fireEvent.click(screen.getByRole("button",{name:"取消授权草稿"}));
+  expect(screen.queryByLabelText("使用用途")).toBeNull();expect(draftHost).toBeEmptyDOMElement();expect(start).toHaveFocus();
+  expect(published.mock.calls.at(-1)?.[0].detail.dirty).toBe(false);
+  expect(writes).toEqual([]);expect(packet).not.toHaveBeenCalled();
+  fireEvent.click(start);expect(screen.getByLabelText("使用用途")).toHaveValue("");
+ }finally{window.removeEventListener("archeaxis-draft-dirty",published);actionHost.remove();draftHost.remove();}
+});
+it("keeps an uncertain new grant out of the discard path",async()=>{
+ bridge.call.mockRejectedValueOnce(new Error("lost grant write acknowledgement"));
+ render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={vi.fn()}/>);
+ fireEvent.click(screen.getByRole("button",{name:"为当前已采用资产新建授权"}));
+ fireEvent.click(screen.getByRole("button",{name:"保存授权候选"}));
+ await screen.findByText("授权保存待核对，未自动重试。");
+ expect(screen.queryByRole("button",{name:"取消授权草稿"})).toBeNull();
+ expect(screen.getByRole("button",{name:"核对原保存结果"})).toBeInTheDocument();
+});
 it("manual context packet is prepared only after explicit saved authorization and withdrawal retains receipt",async()=>{const packet=vi.fn(async (r:AssetPacketRequest)=>response(r));render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);await authorize();expect(packet).not.toHaveBeenCalled();fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));await screen.findByText("已准备手工包，未发送或执行。");expect(packet.mock.calls[0][0].consumer).toBe("manual-context-packet");expect(packet.mock.calls[0][0].asset).toEqual({document_id:"asset",version:2,content_sha256:"a".repeat(64)});fireEvent.click(screen.getByRole("button",{name:"撤回使用授权"}));await waitFor(()=>expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled());expect(screen.getByText("已准备手工包，未发送或执行。")).toBeInTheDocument();});
 it("lost packet acknowledgement freezes exact identity for explicit retry",async()=>{let first=true;const packet=vi.fn(async (r:AssetPacketRequest)=>{if(first){first=false;throw new Error("lost packet ack");}return {...response(r),duplicate:true};});render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);await authorize();fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));await screen.findByRole("alert");expect(packet).toHaveBeenCalledTimes(1);fireEvent.click(screen.getByRole("button",{name:"重试原手工包请求"}));await screen.findByText("已取回原手工包，未发送或执行。");expect(packet.mock.calls[0][0]).toEqual(packet.mock.calls[1][0]);});
 it.each(["grant","purpose","delivery_status"])("rejects %s mismatch instead of claiming prepared or delivered",async(field)=>{const packet=vi.fn(async (r:AssetPacketRequest)=>{const out=response(r);if(field==="grant")out.receipt.grant={...out.receipt.grant,version:99};else if(field==="purpose")out.packet.purpose="错用途";else (out.receipt as J).delivery_status="DELIVERED";return out;});render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);await authorize();fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));await screen.findByRole("alert");expect(screen.queryByText("已准备手工包，未发送或执行。")).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"重试原手工包请求"})).toBeInTheDocument();});

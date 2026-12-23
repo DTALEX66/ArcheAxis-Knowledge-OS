@@ -30,7 +30,7 @@ it("opens the searched version and fingerprint while recent documents still open
   fireEvent.click(await within(results).findByRole("button", { name: "本地文档 · 第 3 版" }));
   expect(openReference).toHaveBeenCalledWith({ kind: "document", document_id: "doc_real", version: 3 }, row.content_sha256);
   expect(openLatest).not.toHaveBeenCalled();
-  fireEvent.click(within(screen.getByLabelText("继续阅读与编辑")).getByRole("button", { name: "本地文档 · 第 3 版" }));
+  fireEvent.click(within(screen.getByLabelText("继续阅读与编辑")).getByRole("button", { name: "本地文档 未关联原件 第 3 版" }));
   expect(openLatest).toHaveBeenCalledWith("doc_real");
 });
 it("does not show a failed local search as zero matches",async()=>{

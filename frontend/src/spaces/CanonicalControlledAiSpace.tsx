@@ -1,3 +1,5 @@
+import { PageHeader, SecondaryRail } from "../design-system/shell";
+import { KeyRound, ClipboardCheck, History } from "lucide-react";
 import {CharacterMemoryPanel} from "../components/CharacterMemoryPanel";
 import {useEffect,useState} from "react";
 import {CanonicalContextSpace} from "./CanonicalContextSpace";
@@ -24,14 +26,21 @@ export function CanonicalControlledAiSpace({pageId,onOpenPage,onOpenReference,in
  const [boundKnowledge,setBoundKnowledge]=useState<string>();
  const [taskId,setTaskId]=useState<string>();
  const [error,setError]=useState<string|null>(null);
- const [contextPane,setContextPane]=useState<"assets"|"context">("context");
+ const [contextPane,setContextPane]=useState<"assets"|"context">(()=>initialLearningItemKey?"context":"assets");
  const [grantWrite,setGrantWrite]=useState<GrantWrite>();
  useEffect(()=>{setVisited(previous=>new Set([...previous,pageId]));},[pageId]);
+ useEffect(()=>{if(initialLearningItemKey)setContextPane("context");},[initialLearningItemKey]);
  function openContext(next:"original"|"corrected"="original",id?:string){setContextPane("context");setSlot(next);setProposedKnowledge(id);setBoundKnowledge(id);setError(null);onOpenPage?.("13");}
  const pages=[["13","项目记忆与上下文"],["14","纠正、评测与复测"],["22","任务与记录"]] as const;
  return <section className="stitch-ai-space" aria-label="AI 受控工作区">
-  <header className="commercial-ai-heading"><h2>AI 库</h2><p>选择资料和版本，再决定允许的用途。撤回后保留历史记录。</p></header>
-  <nav className="stitch-ai-nav" aria-label="AI 工作流">{pages.map(([id,label])=><button key={id} type="button" aria-current={pageId===id?"page":undefined} disabled={!onOpenPage} onClick={()=>onOpenPage?.(id)}>{label}</button>)}</nav>
+  <SecondaryRail className="tide-section-rail" title="AI 库" label="AI 工作流" items={pages.map(([id,label])=>({
+      key:id, label, icon:id==="13"?KeyRound:id==="14"?ClipboardCheck:History,
+      current:pageId===id, disabled:!onOpenPage, onSelect:()=>onOpenPage?.(id),
+    }))} />
+  <PageHeader
+    title={pageId==="13"?(contextPane==="assets"?"可复用知识资产":"知识使用授权"):pageId==="14"?"回答质量与反馈":"调用与处理历史"}
+    description={pageId==="13"?"先核对知识、固定版本和用途；采用不等于授权，撤回保留历史。":
+        pageId==="14"?"选择已授权的知识和回答，查看纠正与复测依据。":"查看 AI 调用、资料处理与文件夹导入记录。"} />
   {(visited.has("13")||pageId==="13")?<div className="stitch-ai-context-layout" hidden={pageId!=="13"}>
    <div className="stitch-ai-object-switcher"><details><summary>查看说明</summary><p>上下文限定 AI 可用的知识、用途、操作和时限，使用时会再次核对。</p><p>保存或采用资产不会自动授权。</p></details><div role="group" aria-label="上下文对象类型"><button type="button" aria-pressed={contextPane==="context"} onClick={()=>setContextPane("context")}>授权上下文</button><button type="button" aria-pressed={contextPane==="assets"} onClick={()=>setContextPane("assets")}>AI 资产候选</button></div></div>
    <div hidden={contextPane!=="assets"} className="stitch-ai-object-pane" aria-label="资产候选工作区">

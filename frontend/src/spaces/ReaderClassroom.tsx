@@ -1,8 +1,8 @@
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { useAaosConfirm } from "../design-system/AaosPrimitives";
+import { OpenDesignCoursePath } from "../design-system/OpenDesignCoursePath";
 
 const ScenePanel = lazy(() => import("../components/OpenMaicScenePanel").then(module => ({ default: module.OpenMaicScenePanel })));
 
@@ -58,10 +58,7 @@ function ReaderClassroom({source,onReturn}:{source:DocumentDto;onReturn:()=>void
     event.stopPropagation();event.preventDefault();void close();
   }}>
     <div className="tide-lesson-origin">
-      <button type="button" ref={back} aria-label="返回阅读" disabled={leave==="busy"} onClick={()=>void close()}>
-        <ArrowLeft size={16} aria-hidden="true"/>返回
-      </button>
-      <span title={materialTitle}>学习库　/　{materialTitle}　·　材料 V{source.version}</span>
+      <OpenDesignCoursePath parent={materialTitle} parentLabel="返回阅读" parentRef={back} current="课堂" detail={`材料 V${source.version} · ${materialTitle}`} onReturn={()=>void close()} disabled={leave==="busy"}/>
     </div>
     <Suspense fallback={<p role="status">正在打开课堂…</p>}>
       <ScenePanel readerSource={source} onLeaveState={setLeave}/>

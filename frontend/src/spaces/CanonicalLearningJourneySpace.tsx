@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CourseSourceOrigin, SourceJourneyTarget } from "../presentation/sourceJourney";
 import { courseLearningTarget } from "../presentation/courseLearningTarget";
@@ -8,11 +8,14 @@ import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import type { ObjectReference } from "../api/generated/research-contract";
 import { useLearningStart } from "./useLearningStart";
+import type { InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
 import { LearningContentVisible } from "./LearningLibraryTabs";
 import { CanonicalLearningSpace } from "./CanonicalLearningSpace";
 import type { LearningDraft } from "../presentation/coreWorkingState";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import { EmptyState } from "../design-system/shell";
 import type { ObjectTrailLevel } from "../components/NavTrail";
+import { OpenDesignCoursePath } from "../design-system/OpenDesignCoursePath";
 import "./stitch-learning.css";
 
 type CourseRow = { manifest_id: string; title: string; stale: boolean; status: "candidate"; human_review_required: true };
@@ -38,7 +41,7 @@ function coursePage(value: unknown): { items: CourseRow[]; next: string | null }
 }
 
 /** One canonical course/learning journey shared by semantic pages 06 and 07. */
-export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, pageId = "06", libraryTabs = false, onOpenPage, onTrail, initialItemKey, onLearningItem, onResumePractice, onOpenPracticePreparation, onReadSource, sourceVisitActive, courseReturn, consumeCourseReturn, activationRevision }: {
+export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, pageId = "06", libraryTabs = false, onOpenPage, onTrail, initialItemKey, onLearningItem, onResumePractice, onOpenPracticePreparation, onReadSource, sourceVisitActive, courseReturn, consumeCourseReturn, activationRevision, interactiveRequest }: {
   onOpenReference?:(reference:ObjectReference,sha:string)=>void;
   reviewRequest?:number; pageId?: string; libraryTabs?: boolean; onOpenPage?: (id: string) => void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
   initialItemKey?: string; onLearningItem?:(key:string)=>void;
@@ -49,6 +52,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   courseReturn?: CourseSourceOrigin;
   consumeCourseReturn?: (receipt: CourseSourceOrigin) => void;
   activationRevision?: number;
+  interactiveRequest?: {target:InteractiveSceneTarget;sequence:number};
 }) {
   const [learningPane, setLearningPane] = useState<"courses"|"review"|"sources"|"imports"|"external"|"context">(pageId === "07" ? "courses" : "review");
   // 06 and 07 reuse the same retained panel. Expose the destination before
@@ -161,8 +165,16 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   const start=useLearningStart({enabled:libraryTabs, page:pageId, activation:activationRevision, hasCourses:courses.length>0, onOpenPage,onReadSource,onOpenReference});
   const [answersDirty,setAnswersDirty]=useState(false);
   const [sceneState,setSceneState]=useState<"ready"|"busy"|"dirty">("ready");
+  const [importsSceneState,setImportsSceneState]=useState<"ready"|"busy"|"dirty">("ready");
   const sceneBlocked=!!start.current && "scene" in start.current && sceneState!=="ready";
   const cannotLeave=answersDirty || sceneBlocked;
+  const handledInteractive=useRef<number>();
+  const [interactiveError,setInteractiveError]=useState("");
+  useEffect(()=>{
+    if(!sourceVisitActive||pageId!=="07"||!interactiveRequest||handledInteractive.current===interactiveRequest.sequence)return;
+    if(cannotLeave||importsSceneState!=="ready"){handledInteractive.current=interactiveRequest.sequence;setInteractiveError("请先保存或核对当前作答与课件进度；若原场景在课程工具中，请返回浏览已存课件。之后从互动课件目录重新选择。");return;}
+    if(start.openInteractiveScene(interactiveRequest.target)){handledInteractive.current=interactiveRequest.sequence;setInteractiveError("");}
+  },[sourceVisitActive,pageId,interactiveRequest,cannotLeave,importsSceneState,start]);
   const dirtyOwner=useId();
   useEffect(()=>{
     const notify=(dirty:boolean)=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty}}));
@@ -230,17 +242,15 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
       }
     }}>
     {drilldown&&scenePage ? <div className="tide-lesson-origin">
-      <button ref={back} type="button" aria-label={pageId==="07"?"返回课程目录":"返回继续学习"} disabled={cannotLeave} onClick={goBack}>
-        <ArrowLeft size={16} aria-hidden="true"/>返回
-      </button>
-      <span>学习库　/　{pageId==="07"?"课程目录":"继续学习"}</span>
+      <OpenDesignCoursePath parent={pageId==="07"?"课程目录":"继续学习"} parentLabel={pageId==="07"?"返回课程目录":"返回继续学习"} parentRef={back} current="当前课堂" onReturn={goBack} disabled={cannotLeave} returnToLibrary={pageId==="07"&&onOpenPage?()=>onOpenPage("06"):undefined}/>
     </div> : drilldown&&<button ref={back} type="button" className="learning-back" disabled={cannotLeave} onClick={goBack}>
       <span aria-hidden="true">‹</span> {pageId==="07"?"返回课程目录":"返回继续学习"}
     </button>}
+    {interactiveError&&<p role="alert">{interactiveError}</p>}
     {start.current&&<section className="learning-saved-course imported-course-panel" aria-label="已打开的课程" hidden={!start.visible}>
       <Suspense fallback={<p role="status">正在打开课程…</p>}>
         {"scene" in start.current
-          ? <OpenMaicScenePanel initialScene={start.current.scene} resume={start.current.resume}
+          ? <OpenMaicScenePanel initialScene={start.current.scene} initialSourcePin={start.current.sourcePin} resume={start.current.resume}
               onLeaveState={setSceneState} onOpenPractice={onOpenPracticePreparation}/>
           : <CoursePreview key={start.current.stored.document.document_id} resume={start.current.pin}
           identity={start.current.stored.document.document_id} course={start.current.stored.course}
@@ -272,7 +282,9 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
             {!libraryTabs&&<button disabled={loading} onClick={() => void load()}>刷新课程</button>}
           </header>
           {loading || start.checking ? <p role="status">正在读取课程…</p> : null}
-          {complete && !savedCount && !positions.length ? <p className="stitch-learning-empty">尚无已保存课程。</p> : null}
+          {complete && !savedCount && !positions.length ? <EmptyState icon={GraduationCap}
+            title="尚无已保存课程。"
+            description="想直接看原文或笔记，打开左侧「知识」。需要分课时讲解时，再选择资料生成课程。" /> : null}
           {resumeTitle && <header className="learning-path-lead">
             <div><p className="learning-path-eyebrow">{singlePosition?"上次学到":"已保存课程"}</p>
               <h2>{resumeTitle}</h2>
@@ -350,7 +362,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
       </section>
       <section tabIndex={-1} hidden={learningPane !== "imports"} className="stitch-learning-stage" aria-label="外部课程内容槽">
         {classroomVisited && <Suspense fallback={<p role="status">正在打开课堂…</p>}>
-          <OpenMaicScenePanel buildRequest={buildRequest} onOpenPractice={onOpenPracticePreparation ?? (onOpenPage ? () => onOpenPage("08") : undefined)} />
+          <OpenMaicScenePanel buildRequest={buildRequest} onLeaveState={setImportsSceneState} onOpenPractice={onOpenPracticePreparation ?? (onOpenPage ? () => onOpenPage("08") : undefined)} />
         </Suspense>}
         {!libraryTabs && <details className="fusion-course-import" onToggle={event => { if(event.currentTarget.open)setExternalCourseOpen(true); }}>
           <summary>导入或打开外部课程</summary>

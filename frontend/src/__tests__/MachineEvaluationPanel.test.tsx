@@ -33,6 +33,20 @@ async function defaultBridge() {
  });return {source,persisted};
 }
 describe("SIMULATED finite human machine evaluation UI",()=>{
+ it("keeps first entry content-first, reveals only requested inputs, and preserves a collapsed rubric draft",async()=>{
+  await defaultBridge();render(<MachineEvaluationPanel/>);const user=userEvent.setup();
+  expect(screen.getByLabelText("准则标题")).not.toBeVisible();
+  expect(screen.getByLabelText("评测者署名")).not.toBeVisible();
+  expect(screen.getByRole("button",{name:"浏览评测准则"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"读取评测历史"})).toBeVisible();
+  expect(bridge.call).not.toHaveBeenCalled();
+  const disclosure=screen.getByText("新评测准则",{exact:false});
+  await user.click(disclosure);await user.type(screen.getByLabelText("准则标题"),"待保存准则");
+  await user.click(disclosure);expect(screen.getByLabelText("准则标题")).not.toBeVisible();
+  expect(disclosure).toHaveTextContent("草稿");
+  await user.click(disclosure);expect(screen.getByLabelText("准则标题")).toHaveValue("待保存准则");
+  expect(bridge.call).not.toHaveBeenCalled();
+ });
  it("requires an explicit saved criterion selection and retains the rubric protocol and exact chosen version",async()=>{
   const {source}=await defaultBridge();render(<MachineEvaluationPanel taskId="task1"/>);const user=userEvent.setup();
   await user.click(screen.getByRole("button",{name:"选择刚才的回答"}));await user.click(screen.getByRole("button",{name:"读取所选回答"}));await screen.findByText("实际持久化原答案");
@@ -76,11 +90,11 @@ describe("SIMULATED finite human machine evaluation UI",()=>{
   await defaultBridge();const events: {owner:string;dirty:boolean}[]=[];const listener=(e:Event)=>events.push((e as CustomEvent).detail);window.addEventListener("archeaxis-draft-dirty",listener);
   const view=render(<MachineEvaluationPanel taskId="task1"/>);const user=await setupEvaluation();view.rerender(<MachineEvaluationPanel taskId="task2"/>);await user.click(screen.getByRole("button",{name:"选择刚才的回答"}));
   expect(screen.getByLabelText("回答记录编号")).toHaveValue("task1");expect(screen.getByLabelText("人工依据 1")).toHaveValue("此项需要继续核实");expect(screen.getByText(/请先保存当前评测/)).toBeInTheDocument();
-  await user.type(screen.getByLabelText("准则标题"),"未保存量规");expect(new Set(events.filter(e=>e.dirty).map(e=>e.owner)).size).toBe(2);view.unmount();expect(events.slice(-2).every(e=>e.dirty===false)).toBe(true);window.removeEventListener("archeaxis-draft-dirty",listener);
+  await user.click(screen.getByText("新评测准则",{exact:true}));await user.type(screen.getByLabelText("准则标题"),"未保存量规");expect(new Set(events.filter(e=>e.dirty).map(e=>e.owner)).size).toBe(2);view.unmount();expect(events.slice(-2).every(e=>e.dirty===false)).toBe(true);window.removeEventListener("archeaxis-draft-dirty",listener);
  });
  it("retains rubric request identity after lost ACK and can reconcile with GET without another POST",async()=>{
   await defaultBridge();const impl=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{const result=await impl(op,p);if(op==="machine_rubric_create")throw new Error("ACK lost");return result;});
-  render(<MachineEvaluationPanel/>);const user=userEvent.setup();await user.type(screen.getByLabelText("准则标题"),"新量规");await user.type(screen.getByLabelText("准则用途"),"核对依据");await user.type(screen.getByLabelText("准则名称 1"),"引用");await user.type(screen.getByLabelText("准则预期 1"),"引用可核实");await user.click(screen.getByRole("button",{name:"保存评测准则"}));await screen.findByText(/保存待核对/);
+  render(<MachineEvaluationPanel/>);const user=userEvent.setup();await user.click(screen.getByText("新评测准则",{exact:true}));await user.type(screen.getByLabelText("准则标题"),"新量规");await user.type(screen.getByLabelText("准则用途"),"核对依据");await user.type(screen.getByLabelText("准则名称 1"),"引用");await user.type(screen.getByLabelText("准则预期 1"),"引用可核实");await user.click(screen.getByRole("button",{name:"保存评测准则"}));await screen.findByText(/保存待核对/);
   await user.click(screen.getByRole("button",{name:"检查待确认的准则保存"}));await screen.findByText(/已登记并核对固定版本/);expect(bridge.call.mock.calls.filter(([op])=>op==="machine_rubric_create")).toHaveLength(1);
  });
  it("does not report success when Core rejects machine identity or readback answer hashes differ",async()=>{

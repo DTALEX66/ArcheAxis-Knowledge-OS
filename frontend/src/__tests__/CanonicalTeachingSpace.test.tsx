@@ -1,10 +1,21 @@
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { render, renderHook, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { render as renderUi, renderHook, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { useDiagnosticState } from "../presentation/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { CanonicalTeachingSpace } from "../spaces/CanonicalTeachingSpace";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
+
+// Legacy business-flow cases exercise the editing tools after the user explicitly opens them.
+// The production overview remains closed by default; TeachingContentFirst tests that entry.
+function render(...args: Parameters<typeof renderUi>) {
+  const mounted = renderUi(...args);
+  const edit = screen.queryByRole("button", {name:"新建记录或编辑草稿"});
+  if (edit) fireEvent.click(edit);
+  const disclosure = document.querySelector<HTMLDetailsElement>('details[aria-label="外部实践计划与文字记录"]');
+  if (disclosure && !disclosure.open) fireEvent.click(disclosure.querySelector("summary")!);
+  return mounted;
+}
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 vi.mock("../spaces/CanonicalLearningSpace",()=>({CanonicalLearningSpace:({initialItemKey}:{initialItemKey:string})=><div>真实练习入口 {initialItemKey}</div>}));

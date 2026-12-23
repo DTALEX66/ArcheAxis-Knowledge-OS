@@ -288,6 +288,41 @@ def copytree(source, destination, *, ignore=None, dirs_exist_ok=False, inputs=No
     return result
 
 
+def reviewed_runtime_destination(repository, destination):
+    """Nested staging may consume only the outer producer's exact reviewed path."""
+    active = _batch.get()
+    reviewed = active.get("reviewed_runtime") if active is not None else None
+    if not isinstance(reviewed, dict):
+        return False
+    source = safe(repository)
+    output = safe(destination)
+    return (reviewed.get("source_owner") == str(source)
+            and reviewed.get("destination") == str(output)
+            and reviewed.get("storage_owner") is not None
+            and output.is_relative_to(safe(Path(reviewed["storage_owner"]) / ".project-local")))
+
+
+@contextmanager
+def _shared_runtime_staging(destination):
+    """Only the canonical shared rt root needs cross-worktree serialization.
+
+    The per-process batch ContextVar still avoids nested reacquisition.  The
+    lock covers the pre-measure, producer and sealed post-measure, not unrelated
+    per-run targets.  Never replace or delete an existing runtime tree.
+    """
+    owner = portable._storage_owner()
+    canonical = owner / ".project-local" / "rt"
+    if Path(os.path.abspath(destination)) != canonical:
+        yield
+        return
+    canonical = portable.dev.safe_path(canonical)
+    lock = owner / ".project-local" / "task-runtime" / "runtime-staging.lock"
+    with portable.dev.file_lock(lock):
+        if os.path.lexists(canonical):
+            raise ValueError("refusing to overwrite an existing runtime root")
+        yield
+
+
 @contextmanager
 def batch(destination, inputs, total, context=None, *, unknown_output=False, interpreter_binding=None):
     """Nested preparation shares the outer review; no rolling checkpoint or bypass."""
@@ -306,25 +341,31 @@ def batch(destination, inputs, total, context=None, *, unknown_output=False, int
         _, _, ci_forecast = ci_runtime_checkpoint.load(portable.REPO, context["paths"], context["ci_checkpoint"])
         if total < ci_forecast["generated_bytes"] + sum(value["bytes"] for value in inputs.values()):
             raise ValueError("CI projection omits known inputs or the sealed generated forecast")
-    token = _batch.set({"inputs": inputs, "total": total, "interpreter_binding": interpreter_binding,
-                        "ci_forecast": ci_forecast})
-    try:
-        if total >= portable.LARGE_COPY_BYTES or unknown_output:
-            state = portable._storage_pre(Path(destination), total, context, formal_runtime=True)
-            state["producer"] = "runtime-staging"
-            state["interpreter_binding"] = interpreter_binding
-            state["core_inputs"] = {str(path): identity for path, identity in inputs.items() if "cargo_core" in identity}
-            state["projection_scope"] = "known copy bytes plus caller-declared generated-byte estimate; not a hard quota"
-            if any(state[key]["status"] == "REVIEW_REQUIRED" for key in ("pre_review", "projected_review")):
-                raise portable.GrowthReviewRequiredError("runtime storage growth requires review")
-            state["copy_outcome"] = "STARTED"
-        yield
-        if state is not None:
-            state["copy_outcome"] = "PRODUCER_COMPLETED"
-    finally:
-        error = sys.exc_info()[1]
+    with _shared_runtime_staging(destination):
+        token = _batch.set({"inputs": inputs, "total": total, "interpreter_binding": interpreter_binding,
+                            "ci_forecast": ci_forecast})
         try:
+            if total >= portable.LARGE_COPY_BYTES or unknown_output:
+                state = portable._storage_pre(Path(destination), total, context, formal_runtime=True)
+                state["producer"] = "runtime-staging"
+                state["interpreter_binding"] = interpreter_binding
+                state["core_inputs"] = {str(path): identity for path, identity in inputs.items() if "cargo_core" in identity}
+                state["projection_scope"] = "known copy bytes plus caller-declared generated-byte estimate; not a hard quota"
+                if any(state[key]["status"] == "REVIEW_REQUIRED" for key in ("pre_review", "projected_review")):
+                    raise portable.GrowthReviewRequiredError("runtime storage growth requires review")
+                state["copy_outcome"] = "STARTED"
+                _batch.get()["reviewed_runtime"] = {
+                    "source_owner": state.get("source_owner"),
+                    "storage_owner": state.get("storage_owner"),
+                    "destination": str(safe(destination)),
+                }
+            yield
             if state is not None:
-                portable._storage_post(state, error)
+                state["copy_outcome"] = "PRODUCER_COMPLETED"
         finally:
-            _batch.reset(token)
+            error = sys.exc_info()[1]
+            try:
+                if state is not None:
+                    portable._storage_post(state, error)
+            finally:
+                _batch.reset(token)

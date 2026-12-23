@@ -47,6 +47,7 @@ it("distinguishes equal-title short-ID results and sends the full selected ident
  resetDiagnostics();const first="knowledge_sameprefix_"+"a".repeat(40)+"_tail12",second="knowledge_sameprefix_"+"b".repeat(40)+"_tail12";
  bridge.call.mockImplementation(async(op,p)=>op==="search"?{items:[{knowledge_id:first,head:"同名知识"},{knowledge_id:second,head:"同名知识"}]}:op==="knowledge_get"?{knowledge_id:p.id,status:"accepted"}:original(op,p));
  render(<><CanonicalContextSpace/><DiagnosticConsole/></>);
+ fireEvent.click(screen.getByRole("button",{name:"新建上下文候选"}));
  fireEvent.change(screen.getByLabelText("查找已保存知识"),{target:{value:"同名"}});fireEvent.click(screen.getByRole("button",{name:"查找上下文知识"}));
  fireEvent.click(await screen.findByRole("button",{name:/同名知识 · 结果 2/}));
  await waitFor(()=>expect(screen.getByRole("button",{name:"查看诊断：固定知识完整编号"})).toBeInTheDocument());
@@ -60,7 +61,7 @@ it("preserves unknown envelope while explicit grant/readback supplies exact cons
  const use=vi.fn();render(<CanonicalContextSpace onUse={use}/>);await open();fireEvent.click(screen.getByRole("button",{name:"明确授权并保存"}));await screen.findByText("已保存并核对授权。");expect(writes[0].body.editor_json.attrs.ownerUnknown).toEqual({raw:"原始载荷"});expect(writes[0].body.editor_json.content).toEqual([{type:"future",payload:"保留原文"}]);fireEvent.click(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"}));expect(use.mock.calls[0][0]).toEqual({document_id:"context_saved",version:2,content_sha256:"a".repeat(64),purpose:"学习资料"});fireEvent.click(screen.getByRole("button",{name:"撤回上下文授权"}));await screen.findByText("已撤回并核对授权。");expect(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"})).toBeDisabled();expect((docs.get("context_saved")!.editor_json as J).attrs.archeaxis_context_grant.state).toBe("revoked");
 });
 it("lost acknowledgement freezes create identity and does not erase a later draft",async()=>{
- let first=true;bridge.call.mockImplementation(async(op,p)=>{const result=await original(op,p);if(op==="document_create"&&first){first=false;throw new Error("lost ack");}return result;});render(<CanonicalContextSpace/>);fireEvent.change(screen.getByLabelText("用途"),{target:{value:"发送版本"}});fireEvent.click(screen.getByRole("button",{name:"保存上下文草稿"}));await screen.findByRole("alert");fireEvent.change(screen.getByLabelText("用途"),{target:{value:"随后编辑"}});fireEvent.click(screen.getByRole("button",{name:"重试原上下文保存"}));await screen.findByText("已保存提交版本，后续编辑已保留。");expect(writes).toHaveLength(2);expect(writes[0]).toEqual(writes[1]);expect(screen.getByLabelText("用途")).toHaveValue("随后编辑");expect(docs.size).toBe(2);
+ let first=true;bridge.call.mockImplementation(async(op,p)=>{const result=await original(op,p);if(op==="document_create"&&first){first=false;throw new Error("lost ack");}return result;});render(<CanonicalContextSpace/>);fireEvent.click(screen.getByRole("button",{name:"新建上下文候选"}));fireEvent.change(screen.getByLabelText("用途"),{target:{value:"发送版本"}});fireEvent.click(screen.getByRole("button",{name:"保存上下文草稿"}));await screen.findByRole("alert");fireEvent.change(screen.getByLabelText("用途"),{target:{value:"随后编辑"}});fireEvent.click(screen.getByRole("button",{name:"重试原上下文保存"}));await screen.findByText("已保存提交版本，后续编辑已保留。");expect(writes).toHaveLength(2);expect(writes[0]).toEqual(writes[1]);expect(screen.getByLabelText("用途")).toHaveValue("随后编辑");expect(docs.size).toBe(2);
 });
 it("readback with matching grant but altered owner data cannot qualify a save or consumption",async()=>{
  bridge.call.mockImplementation(async(op,p)=>{const result=await original(op,p) as DocumentDto;if(op==="document_get"&&result?.version===2)(result.editor_json as J).attrs.ownerUnknown={raw:"CHANGED"};return result;});render(<CanonicalContextSpace/>);await open();fireEvent.click(screen.getByRole("button",{name:"明确授权并保存"}));await screen.findByRole("alert");expect(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"})).toBeDisabled();expect(screen.getByRole("button",{name:"核对原保存结果"})).toBeInTheDocument();
@@ -69,6 +70,7 @@ it("preserves the edited purpose and distinguishes list failure from an empty li
  bridge.call.mockRejectedValueOnce(new Error("offline"));
  render(<CanonicalContextSpace/>);
  expect(await screen.findByRole("alert")).toHaveTextContent("上下文列表读取失败");
+ fireEvent.click(screen.getByRole("button",{name:"新建上下文候选"}));
  fireEvent.change(screen.getByLabelText("用途"),{target:{value:"未保存的用途"}});
  expect(screen.getByRole("alert")).toHaveTextContent("上下文列表读取失败");
  fireEvent.click(screen.getByRole("button",{name:"刷新上下文"}));

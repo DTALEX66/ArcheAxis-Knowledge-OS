@@ -7,6 +7,8 @@ import hashlib
 import json
 import os
 import re
+import stat
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -80,6 +82,21 @@ class GrowthReviewRequiredError(ValueError):
     """Exit 2 means review; no implicit permission or automatic cleanup."""
 
 
+def _storage_owner(paths=None) -> Path:
+    """The Git common project root owning shared runs, checkpoints and evidence."""
+    if isinstance(paths, dict) and paths.get("storage_owner"):
+        return dev.safe_path(Path(paths["storage_owner"]))
+    try:
+        if not (REPO / ".git").exists():
+            return dev.safe_path(REPO)
+        owner, _ = dev.owners(REPO)
+        return owner
+    except (ValueError, OSError, subprocess.CalledProcessError):
+        # Synthetic fixtures and non-Git directories keep the launcher's
+        # existing REPO boundary. A real linked worktree resolves its owner.
+        return dev.safe_path(REPO)
+
+
 def _uint(value):
     if type(value) is not int or value < 0:
         raise ValueError("storage byte count must be a nonnegative integer")
@@ -101,9 +118,10 @@ def _plan_bytes(manifest):
     return total
 
 
-def _footprint(report):
+def _footprint(report, owner=None):
+    owner = _storage_owner() if owner is None else dev.safe_path(Path(owner))
     if (not isinstance(report, dict) or report.get("schema") != "aaos.storage-footprint/v2"
-            or report.get("repository") != str(REPO)
+            or report.get("repository") != str(owner)
             or report.get("measurement_status") not in {"PASS", "PARTIAL"}
             or not isinstance(report.get("measured_at"), str)):
         raise ValueError("storage report must be same-repository v2, including coverage")
@@ -129,15 +147,17 @@ def _footprint(report):
     return report
 
 
-def _identity(path):
+def _identity(path, owner=None):
+    owner = _storage_owner() if owner is None else dev.safe_path(Path(owner))
     raw = path.read_bytes()
-    return raw, {"path": path.relative_to(REPO).as_posix(), "bytes": len(raw),
+    return raw, {"path": path.relative_to(owner).as_posix(), "bytes": len(raw),
                  "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def _checkpoint():
-    pointer = dev.safe_path(REPO / "docs/current/AAOS-ACTIVE-EXECUTION.json")
-    raw, pointer_identity = _identity(pointer)
+    owner = _storage_owner()
+    pointer = dev.safe_path(owner / "docs/current/AAOS-ACTIVE-EXECUTION.json")
+    raw, pointer_identity = _identity(pointer, owner)
     try:
         descriptor = json.loads(raw)["execution_control"]["owner_priority_20261030"]["operator_storage_checkpoint"]
     except (KeyError, TypeError) as error:
@@ -160,30 +180,91 @@ def _checkpoint():
             or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", parts[3])
             or parts[4] != "artifacts" or not parts[5].endswith(".json")):
         raise ValueError("checkpoint must be a canonical repository run artifact")
-    path = dev.safe_path(REPO / rel)
+    path = dev.safe_path(owner / rel)
     if not path.is_file() or path.stat().st_nlink != 1:
         raise ValueError("checkpoint must be a regular unlinked report")
-    raw, identity = _identity(path)
+    raw, identity = _identity(path, owner)
     if any(identity[k] != descriptor[k] for k in ("path", "bytes", "sha256")):
         raise ValueError("checkpoint raw bytes differ from registered identity")
     return _footprint(json.loads(raw)), {"descriptor": descriptor, "pointer": pointer_identity}
 
 
-def _evidence(artifacts, name, value):
+def _evidence(artifacts, name, value, owner=None):
+    owner = _storage_owner() if owner is None else dev.safe_path(Path(owner))
     path = dev.safe_path(artifacts / name)
     raw = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     with path.open("xb") as stream:
         stream.write(raw)
-    return {"path": path.relative_to(REPO).as_posix(), "bytes": len(raw),
+    return {"path": path.relative_to(owner).as_posix(), "bytes": len(raw),
             "sha256": hashlib.sha256(raw).hexdigest()}
 
 
-def _measure(artifacts, phase):
+def _measure(artifacts, phase, owner=None):
+    owner = _storage_owner() if owner is None else dev.safe_path(Path(owner))
     started = datetime.now(timezone.utc).isoformat()
-    report = _footprint(storage_report.measure(REPO))
+    report = _footprint(storage_report.measure(owner), owner)
     ended = datetime.now(timezone.utc).isoformat()
-    identity = _evidence(artifacts, "portable-storage-" + phase + ".json", report)
+    identity = _evidence(artifacts, "portable-storage-" + phase + ".json", report, owner)
     return report, {**identity, "measurement_started_at": started, "measurement_ended_at": ended}
+
+
+def _verify_run_source(canonical: dict):
+    """Bind shared-owner storage to the real source worktree and active run."""
+    source = canonical.get("source_owner", canonical["root"])
+    owner = canonical.get("storage_owner", source)
+    run = canonical["run"]
+    metadata_path = run / "run-metadata.json"
+    if not metadata_path.exists():
+        if source != owner:
+            raise ValueError("linked portable storage requires a canonical run identity")
+        return
+    metadata_path = dev.safe_path(metadata_path)
+    info = metadata_path.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("run metadata must be a regular independent file")
+    value = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict) or value.get("schema") != dev.RUN_RETENTION_SCHEMA:
+        raise ValueError("run metadata schema differs from the project lifecycle")
+    if (value.get("worktree_root") != str(source) or value.get("run_id") != run.name):
+        raise ValueError("run metadata belongs to another source worktree or run")
+    if value.get("storage_owner") not in (None, str(owner)):
+        raise ValueError("run metadata belongs to another storage owner")
+    dirty, patch = dev.worktree_identity(source)
+    head = dev.git(source, "rev-parse", "HEAD")
+    tree = dev.git(source, "rev-parse", "HEAD^{tree}")
+    if (value.get("source_commit") != head or value.get("source_patch_sha256") != patch
+            or ("source_tree" in value and value.get("source_tree") != tree)):
+        raise ValueError("run metadata source identity differs from the current worktree")
+    if source != owner:
+        if value.get("source_tree") != tree or value.get("source_dirty") != dirty:
+            raise ValueError("linked run metadata lacks a complete source fingerprint")
+        if value.get("status") != "active":
+            raise ValueError("linked portable storage requires an active source run")
+        lease = value.get("lease")
+        if not isinstance(lease, dict) or lease.get("state") != "active":
+            raise ValueError("linked portable storage requires an active run lease")
+        # A metadata flag is not an active lease: bind it to the owner ledger
+        # and verify that the registered owner is still running.
+        entry = dev.read_ledger(canonical)["runs"].get(dev.run_key(canonical))
+        pid = value.get("pid")
+        if (not isinstance(entry, dict)
+                or entry.get("status") != "active"
+                or entry.get("lease_state") != "active"
+                or not isinstance(lease.get("id"), str) or not lease["id"]
+                or entry.get("lease_id") != lease["id"]
+                or entry.get("pid") != pid or lease.get("holder_pid") != pid
+                or entry.get("source_owner") != str(source)
+                or entry.get("storage_owner") != str(owner)
+                or entry.get("worktree_root") != str(source)
+                or entry.get("run_id") != run.name
+                or entry.get("source_commit") != head
+                or entry.get("source_tree") != tree
+                or entry.get("source_patch_sha256") != patch):
+            raise ValueError("linked run lease does not match the project ledger")
+        if dev.process_state(pid) != "alive":
+            raise ValueError("linked run lease owner is not confirmed alive")
+    elif value.get("status") not in (None, "active"):
+        raise ValueError("portable storage run is no longer active")
 
 
 def _storage_pre(destination, total, context, *, formal_runtime=False, formal_cargo=False, formal_npm=False):
@@ -197,14 +278,34 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
            for k in ("purpose", "sharing", "retention_reason")):
         raise ValueError("large copy declarations must be nonempty")
     paths = context["paths"]
-    canonical = dev.layout(REPO, paths["run"].name)
-    if any(paths[k] != canonical[k] for k in ("root", "run", "artifacts")):
+    try:
+        source_root = dev.safe_path(Path(paths["root"]))
+        run_name = Path(paths["run"]).name
+    except (KeyError, TypeError, ValueError, OSError) as error:
+        raise ValueError("foreign portable storage run context") from error
+    # Context paths must be the exact layout of the real source worktree (which
+    # may be a linked worktree), not merely any path inside the shared owner.
+    try:
+        canonical = dev.layout(source_root, run_name)
+    except (ValueError, OSError) as error:
+        raise ValueError("foreign portable storage run context") from error
+    if any(paths.get(k) != canonical.get(k) for k in ("root", "run", "artifacts")):
         raise ValueError("foreign portable storage run context")
+    for key in ("dev", "storage_owner", "source_owner"):
+        if key in paths and paths[key] != canonical.get(key):
+            raise ValueError("foreign portable storage run context")
+    owner = _storage_owner()
+    if canonical.get("storage_owner", owner) != owner:
+        raise ValueError("portable storage run belongs to another project storage owner")
+    if canonical.get("source_owner", source_root) != source_root:
+        raise ValueError("portable storage run is not its real source worktree")
+    _verify_run_source(canonical)
     artifacts = dev.safe_path(paths["artifacts"])
     destination = dev.safe_path(destination)
-    if not artifacts.is_relative_to(REPO):
-        raise ValueError("large portable copy requires this checkout's in-root canonical artifacts; linked checkout evidence cannot silently inherit the main checkpoint")
-    runtime_root = (formal_runtime and destination == dev.safe_path(REPO / ".project-local/rt")
+    project_dev = dev.safe_path(owner / ".project-local")
+    if not artifacts.is_relative_to(project_dev / "runs"):
+        raise ValueError("large portable copy requires this project's canonical run artifacts")
+    runtime_root = (formal_runtime and destination == dev.safe_path(project_dev / "rt")
                     and storage_report.dev_allowed("rt"))
     cargo_root = False
     if formal_cargo:
@@ -240,7 +341,7 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
             raise ValueError("CI projection omits the sealed generated forecast")
     else:
         baseline, checkpoint = _checkpoint()
-    current, identity = _measure(artifacts, "pre")
+    current, identity = _measure(artifacts, "pre", owner)
     projected = copy.deepcopy(current)
     projected["readable_bytes"] += total
     storage_class = "build/" if cargo_root else "cache/" if npm_root else "rt/" if runtime_root else "runs/"
@@ -259,6 +360,7 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
     target_class["over_budget"] = target_class["total_over_budget"] = bool(budget and target_class["bytes"] > budget * 1024 ** 3)
     target_class["gb"] = round(target_class["bytes"] / 1024 ** 3, 2)
     return {"schema": "aaos.portable-storage-review/v1", "artifacts": artifacts,
+            "storage_owner": str(owner), "source_owner": str(source_root),
             "baseline_report": baseline, "checkpoint": checkpoint, "pre": identity,
             "pre_review": storage_report.growth_review(current, baseline),
             "projected_review": storage_report.growth_review(projected, baseline),
@@ -272,8 +374,10 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
 
 def _storage_post(state, original_error):
     post_error = None
+    owner = (dev.safe_path(Path(state["storage_owner"]))
+             if state.get("storage_owner") else _storage_owner())
     try:
-        post, identity = _measure(state["artifacts"], "post")
+        post, identity = _measure(state["artifacts"], "post", owner)
         state["post"] = identity
         state["post_review"] = storage_report.growth_review(post, state["baseline_report"])
         if post["measurement_status"] != "PASS":
@@ -288,7 +392,7 @@ def _storage_post(state, original_error):
         state["original_error"] = {"type": type(original_error).__name__, "message": str(original_error)}
     try:
         _evidence(state["artifacts"], "portable-storage-receipt.json",
-                  {k: v for k, v in state.items() if k not in {"artifacts", "baseline_report"}})
+                  {k: v for k, v in state.items() if k not in {"artifacts", "baseline_report"}}, owner)
     except Exception as error:
         if original_error is not None:
             original_error.add_note("storage receipt could not be sealed: " + str(error))
@@ -447,50 +551,62 @@ def main() -> int:
     action.add_argument("--verify", type=Path, help="Verify an existing pristine project-local candidate against its build")
     args = parser.parse_args()
     paths = dev.layout(REPO, args.run_id)
-    environment = dev.prepare(paths)
-    receipt_path = dev.safe_path(args.build_receipt)
-    if (receipt_path.suffix != ".json" or receipt_path.name.startswith(".")
-            or receipt_path.parent.name != "artifacts"
-            or receipt_path.parent.parent.parent != paths["run"].parent):
-        raise ValueError("Host receipt is outside this worktree's artifacts")
-    build = json.loads(regular(receipt_path).read_text(encoding="utf-8"))
-    host = qualified_host(receipt_path, build, paths, environment)
-    config = json.loads((REPO / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
-    manifest = plan(host, build, set(config["bundle"]["resources"].values()))
-    manifest["build_receipt"] = {"path": str(receipt_path), "sha256": digest(receipt_path)}
-    destination = paths["artifacts"] / "星环便携候选"
-    if args.verify:
-        destination = dev.safe_path(args.verify)
-        destination.relative_to(paths["dev"] / "runs")
-        checked = verify(destination)
-        expected_files = {**manifest["files"], "portable.flag": {"bytes": 0, "sha256": hashlib.sha256(b"").hexdigest()}}
-        if checked["files"] != expected_files or checked["source_patch_sha256"] != manifest["source_patch_sha256"]:
-            raise ValueError("Candidate members/source differ from the qualified build")
-        if checked.get("build_receipt") != manifest["build_receipt"]:
-            raise ValueError("Candidate build receipt binding differs")
-        manifest = checked
-    elif args.assemble:
+    environment = dev.prepare(paths, task="tauri-portable-candidate", regenerable=False)
+    exit_code = 1
+    consistent = False
+    try:
+        receipt_path = dev.safe_path(args.build_receipt)
+        if (receipt_path.suffix != ".json" or receipt_path.name.startswith(".")
+                or receipt_path.parent.name != "artifacts"
+                or receipt_path.parent.parent.parent != paths["run"].parent):
+            raise ValueError("Host receipt is outside this worktree's artifacts")
+        build = json.loads(regular(receipt_path).read_text(encoding="utf-8"))
+        host = qualified_host(receipt_path, build, paths, environment)
+        config = json.loads((REPO / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
+        manifest = plan(host, build, set(config["bundle"]["resources"].values()))
+        manifest["build_receipt"] = {"path": str(receipt_path), "sha256": digest(receipt_path)}
+        destination = paths["artifacts"] / "星环便携候选"
+        if args.verify:
+            destination = dev.safe_path(args.verify)
+            destination.relative_to(paths["dev"] / "runs")
+            checked = verify(destination)
+            expected_files = {**manifest["files"], "portable.flag": {"bytes": 0, "sha256": hashlib.sha256(b"").hexdigest()}}
+            if checked["files"] != expected_files or checked["source_patch_sha256"] != manifest["source_patch_sha256"]:
+                raise ValueError("Candidate members/source differ from the qualified build")
+            if checked.get("build_receipt") != manifest["build_receipt"]:
+                raise ValueError("Candidate build receipt binding differs")
+            manifest = checked
+        elif args.assemble:
+            try:
+                manifest = assemble(host, destination, manifest, storage_context={
+                    "paths": paths, "purpose": args.storage_purpose, "sharing": args.storage_sharing,
+                    "retention_reason": args.storage_retention_reason})
+            except GrowthReviewRequiredError as error:
+                exit_code = 2
+                print(str(error), file=sys.stderr)
+                return exit_code
+        _, after = dev.worktree_identity(REPO)
+        consistent = after == environment["ARCHEAXIS_SOURCE_PATCH_SHA256"]
+        result = {"status": "PASS" if consistent else "FAIL",
+                  "action": "verify" if args.verify else "assemble" if args.assemble else "plan", "candidate": str(destination),
+                  "source_consistent": consistent,
+                  "manifest": manifest}
+        storage_receipt = paths["artifacts"] / "portable-storage-receipt.json"
+        if args.assemble and storage_receipt.is_file():
+            _, result["storage_review_receipt"] = _identity(storage_receipt)
+            result["storage_measurement_status"] = json.loads(storage_receipt.read_bytes())["measurement_status"]
+        (paths["artifacts"] / "portable-receipt.json").write_text(
+            json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({k: result[k] for k in ("status", "action", "candidate", "source_consistent")}, ensure_ascii=False))
+        print(f"members={len(manifest['files'])}; logical_bytes={manifest['logical_bytes']}")
+        exit_code = 0 if result["status"] == "PASS" else 1
+        return exit_code
+    finally:
         try:
-            manifest = assemble(host, destination, manifest, storage_context={
-                "paths": paths, "purpose": args.storage_purpose, "sharing": args.storage_sharing,
-                "retention_reason": args.storage_retention_reason})
-        except GrowthReviewRequiredError as error:
-            print(str(error), file=sys.stderr)
-            return 2
-    _, after = dev.worktree_identity(REPO)
-    result = {"status": "PASS" if after == environment["ARCHEAXIS_SOURCE_PATCH_SHA256"] else "FAIL",
-              "action": "verify" if args.verify else "assemble" if args.assemble else "plan", "candidate": str(destination),
-              "source_consistent": after == environment["ARCHEAXIS_SOURCE_PATCH_SHA256"],
-              "manifest": manifest}
-    storage_receipt = paths["artifacts"] / "portable-storage-receipt.json"
-    if args.assemble and storage_receipt.is_file():
-        _, result["storage_review_receipt"] = _identity(storage_receipt)
-        result["storage_measurement_status"] = json.loads(storage_receipt.read_bytes())["measurement_status"]
-    (paths["artifacts"] / "portable-receipt.json").write_text(
-        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({k: result[k] for k in ("status", "action", "candidate", "source_consistent")}, ensure_ascii=False))
-    print(f"members={len(manifest['files'])}; logical_bytes={manifest['logical_bytes']}")
-    return 0 if result["status"] == "PASS" else 1
+            dev.settle_run(paths, exit_code=exit_code, source_consistent=consistent,
+                           record={"status": "LOCAL_PASS" if exit_code == 0 and consistent else "FAIL"})
+        except (OSError, ValueError, KeyError, TimeoutError) as lifecycle_error:
+            print(f"[portable] lifecycle finalization failed: {lifecycle_error}", file=sys.stderr)
 
 
 if __name__ == "__main__":

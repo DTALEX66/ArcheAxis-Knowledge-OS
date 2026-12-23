@@ -23,6 +23,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -99,7 +100,9 @@ DEV_ALLOWED = {"build", "runs", "task-runtime", "candidates", "recovery", "mig",
                # AGENTS.md: byte-preserved input material; never a relocation candidate.
                "archives",
                # named by a tracked document, so it stays; sanctioned rather than re-flagged forever
-               "tmp"}
+               "tmp",
+               # content-addressed immutable project metadata/summaries
+               "cas"}
 # 2026-11-03 S01-A (Owner authorization): `.project-local` roots that tooling, state and
 # recorded receipts already cite. Sanctioned in place because relocating them would
 # invalidate the paths the execution record and its receipts use.
@@ -134,7 +137,25 @@ S01A_FROZEN = {
 }
 # Budgets are ceilings for review, not delete triggers: exceeding one means the class needs a
 # decision, and a class is only ever pruned with an audited path list and a preservation ref.
-DEV_BUDGET_GB = {"build": 22.0, "task-runtime": 12.0, "candidates": 4.0, "runs": 2.0, "recovery": 4.0}
+_DEFAULT_DEV_BUDGET_GB = {"build": 22.0, "task-runtime": 12.0, "candidates": 4.0,
+                           "runs": 2.0, "recovery": 4.0, "cas": 0.5}
+
+
+def _configured_budgets() -> dict[str, float]:
+    """Read the tracked machine budget configuration; safe defaults if absent."""
+    path = REPO / "config" / "runtime-storage-governance.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        budgets = data["budgets_gb"]
+        parsed = {str(name): float(value) for name, value in budgets.items()}
+        if "runs" not in parsed or any(value < 0 for value in parsed.values()):
+            raise ValueError
+        return parsed
+    except (OSError, ValueError, KeyError, TypeError):
+        return dict(_DEFAULT_DEV_BUDGET_GB)
+
+
+DEV_BUDGET_GB = _configured_budgets()
 # Donor/probe trees are named by number in the clean-up records (a3 = donor, a10 = restore target),
 # and `rt`/`rt-before-*` are cited by hand-off notes. They are a class, not drift.
 DEV_ALLOWED_PATTERN = __import__("re").compile(r"^(a\d+(-.*)?|rt(-.*)?|legacy-scratch.*)$")
@@ -206,6 +227,42 @@ def safe_path(path: Path) -> Path:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.safe_path(path)
+
+
+def repository_owner(repo: Path) -> Path:
+    """Canonical project storage root for an exact Git worktree invocation.
+
+    A linked worktree shares the common project's ignored development storage;
+    its own HEAD/tree remain the source identity owned by ``dev.layout``. A
+    non-worktree or protected path is returned unchanged so callers keep their
+    existing validation before any filesystem measurement.
+    """
+    repo = safe_path(repo)
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+        if top.returncode != 0 or not top.stdout.strip():
+            return repo
+        if Path(top.stdout.strip()).resolve() != repo.resolve():
+            return repo
+        common = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    except OSError:
+        return repo
+    if common.returncode != 0 or not common.stdout.strip():
+        return repo
+    owner = safe_path(Path(common.stdout.strip()).parent)
+    try:
+        owner_top = subprocess.run(
+            ["git", "-C", str(owner), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    except OSError:
+        return repo
+    if owner_top.returncode == 0 and Path(owner_top.stdout.strip()).resolve() == owner.resolve():
+        return owner
+    return repo
 
 
 def links_under(path: Path) -> list[dict[str, str]]:
@@ -524,7 +581,7 @@ def known_run_identities(repo: Path) -> set[str]:
     import hashlib
 
     return {hashlib.sha256(str(root).casefold().encode()).hexdigest()[:10]
-            for root in checkout_roots(repo)}
+            for root in checkout_roots(repository_owner(repo))}
 
 
 def runs_layout(dev: Path, repo: Path) -> tuple[list[str], list[str]]:
@@ -556,7 +613,7 @@ def rank_runs(repo: Path) -> dict:
     """Measure individual launcher runs without turning age or size into deletion authority."""
     import re
 
-    repo = safe_path(repo)
+    repo = repository_owner(safe_path(repo))
     runs = safe_path(repo / ".project-local" / "runs")
     known = known_run_identities(repo)
     rows, errors, excluded = [], [], []
@@ -616,10 +673,11 @@ def rank_runs(repo: Path) -> dict:
 
 
 def measure(repo: Path | None = None) -> dict:
-    repo = REPO if repo is None else Path(repo)
+    requested = REPO if repo is None else Path(repo)
     # Reuse the launcher's boundary before any measurement. This report must not
     # follow a root junction or accept a protected drive through --repo.
-    repo = safe_path(repo)
+    requested = safe_path(requested)
+    repo = repository_owner(requested)
     out_of_layout: list[str] = []
     tracked = _git_root_names(repo)
     root_entries, ignored_entries, unclassified_entries, excluded_roots = [], [], [], []
@@ -686,6 +744,7 @@ def measure(repo: Path | None = None) -> dict:
         "schema": "aaos.storage-footprint/v2",
         "measured_at": datetime.now(timezone.utc).isoformat(),
         "repository": str(repo),
+        "measured_checkout": str(requested),
         "root": root_entries,
         "ignored_root_measurements": ignored_entries,
         "unclassified_root_measurements": unclassified_entries,
@@ -816,7 +875,7 @@ def main() -> int:
     if args.allocated:
         if os.name != "nt":
             parser.error("--allocated requires Windows")
-        repo = Path(args.repo) if args.repo else REPO
+        repo = repository_owner(Path(args.repo)) if args.repo else REPO
         scope = repo
         if args.allocated != "repo":
             scope /= ".project-local"
@@ -835,12 +894,12 @@ def main() -> int:
             print(f"repository capacity {review['status']} against the 20 GiB target. "
                   f"Minimum excess {review['minimum_excess_bytes']} bytes.")
     elif args.rank_runs:
-        report = rank_runs(Path(args.repo) if args.repo else REPO)
+        report = rank_runs(repository_owner(Path(args.repo)) if args.repo else REPO)
         print(f"runs measurement {report['measurement_status']}: {report['readable_bytes']} readable bytes")
         for row in report["rows"][:20]:
             print(f"  {row['bytes']:12} B  {row['identity']}/{row['run_id']}  {row['measurement_status']} PRESERVE")
     else:
-        report = measure(Path(args.repo) if args.repo else None)
+        report = measure(repository_owner(Path(args.repo)) if args.repo else None)
         baseline = json.loads(safe_path(args.baseline).read_text(encoding="utf-8")) if args.baseline else None
         report["growth_review"] = growth_review(report, baseline)
         print_report(report)

@@ -9,6 +9,7 @@
 .exchange-tabs button { font:inherit; background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0; padding:8px 0; color:var(--ax-fg-secondary); }
 .exchange-tabs button[aria-pressed="true"] { color:var(--ax-accent); border-bottom-color:var(--ax-accent); background:transparent; }
 .exchange-columns { display: grid; grid-template-columns: minmax(12rem, .7fr) minmax(0, 1.3fr); gap: var(--ax-space-4); }
+.exchange-columns[data-catalog-empty="true"] { grid-template-columns: minmax(0,1fr); }
 .exchange-card { min-width: 0; padding: var(--ax-space-4); border: 1px solid var(--ax-border); border-radius: var(--ax-radius-md); background: var(--ax-panel); margin-block-end: var(--ax-space-4); }
 .exchange-card > * + *, .exchange-object-list li + li { margin-block-start: var(--ax-space-2); }
 .stitch-exchange-page { font-size:var(--ax-text-ui); }
@@ -44,6 +45,8 @@
 .exchange-folder-import { padding-top: 16px; border-top: 1px solid var(--ax-border); }
 .exchange-folder-import > summary { cursor:pointer; min-height:44px; padding:10px 0; }
 .exchange-card .exchange-choose-file { display:inline-flex; position:relative; align-items:center; justify-content:center; min-height:44px; padding:10px 20px; background:var(--ax-accent); color:var(--ax-on-accent); border:1px solid transparent; border-radius:8px; cursor:pointer; }
+/* The shell styles generic labels as muted text; the visible CTA caption is a semantic on-accent action. */
+.exchange-card .exchange-choose-file > span { color:var(--ax-on-accent); }
 .exchange-card .exchange-choose-file input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
 .exchange-choose-file:focus-within { outline:2px solid var(--ax-focus-ring); outline-offset:3px; }
 .exchange-card .exchange-choose-file[data-disabled="true"] { opacity:.55; cursor:default; }

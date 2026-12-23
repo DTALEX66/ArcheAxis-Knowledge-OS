@@ -13,6 +13,8 @@
 .machine-task-list li > button { width:100%; text-align:left; min-height:42px; }
 .machine-task-list li > p { font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
 .machine-task-detail { min-height:380px; }
+.machine-history-workspace[data-history-empty] {grid-template-columns:minmax(0,1fr)}
+.machine-history-workspace[data-history-empty] .machine-task-list {border:0;padding:0;max-inline-size:54rem;}
 .machine-task-detail pre[aria-label="历史机器回答"] { white-space:pre-wrap; overflow-wrap:anywhere; padding:20px; font:inherit; font-size:var(--ax-text-body); line-height:1.8; background:var(--ax-raised); border:1px solid var(--ax-border); border-radius:12px; }
 .machine-task-empty { padding:44px 20px; color:var(--ax-fg-secondary); }
 @container content (max-width:760px) { .machine-history-workspace { grid-template-columns:minmax(0,1fr); } .machine-task-list { border-right:0; padding-right:0; } }

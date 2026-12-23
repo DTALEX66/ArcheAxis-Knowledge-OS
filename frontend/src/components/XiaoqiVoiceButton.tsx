@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { readWithXiaoqi, type VoiceState } from "../presentation/xiaoqiVoice";
+import { isAudibleOriginalMedia, readWithXiaoqi, type VoiceState } from "../presentation/xiaoqiVoice";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 
 export function XiaoqiVoiceButton({ text, scope, disabled = false }: {
@@ -25,12 +25,15 @@ export function XiaoqiVoiceButton({ text, scope, disabled = false }: {
     window.addEventListener("hashchange", stop);
     window.addEventListener("pagehide", stop);
     document.addEventListener("visibilitychange", hidden);
-    document.addEventListener("play", stop, true);
+    const mediaChanged = (event: Event) => { if (isAudibleOriginalMedia(event.target)) stop(); };
+    document.addEventListener("play", mediaChanged, true);
+    document.addEventListener("volumechange", mediaChanged, true);
     return () => {
       window.removeEventListener("hashchange", stop);
       window.removeEventListener("pagehide", stop);
       document.removeEventListener("visibilitychange", hidden);
-      document.removeEventListener("play", stop, true);
+      document.removeEventListener("play", mediaChanged, true);
+      document.removeEventListener("volumechange", mediaChanged, true);
     };
   }, [state]);
 

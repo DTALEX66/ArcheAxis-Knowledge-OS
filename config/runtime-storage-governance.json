@@ -1,0 +1,116 @@
+{
+  "schema": "aaos.runtime-storage-governance/v1",
+  "description": "Machine-readable inventory of runtime storage producers, review ceilings and the small run-scratch lifecycle. Budgets are review triggers, never deletion authority.",
+  "budgets_gb": {
+    "build": 22.0,
+    "task-runtime": 12.0,
+    "candidates": 4.0,
+    "runs": 2.0,
+    "recovery": 4.0,
+    "cas": 0.5
+  },
+  "lifecycle": {
+    "run_metadata_schema": "aaos.run-retention/v1",
+    "run_ledger_schema": "aaos.run-ledger/v1",
+    "governance_schema": "aaos.storage-governance/v1",
+    "reclaim_grace_seconds": 3600,
+    "reclaimed_scratch": ["tmp", "logs"],
+    "preserved_per_run": [
+      "artifacts/",
+      "execution.json",
+      "manifest",
+      "output summary",
+      "run-metadata.json"
+    ],
+    "preserved_classes": [
+      "pinned runs",
+      "referenced runs",
+      "active leases",
+      "formal candidates",
+      "rollback roots",
+      "failed and cancelled diagnostics",
+      "unknown or legacy UNCLASSIFIED_PRESERVE runs"
+    ]
+  },
+  "producers": [
+    {
+      "id": "dev-run",
+      "entry": "scripts/runtime/dev.py",
+      "role": "ordinary run producer",
+      "artifacts": "<storage_owner>/.project-local/runs/<source-identity>/<run-id>",
+      "storage_class": "runs/",
+      "formal": false,
+      "lifecycle": "active lease -> finished/failed/cancelled; only finished successful regenerable tmp/ + logs/ become reclaimable after grace and exact confirmation"
+    },
+    {
+      "id": "pytest-dev",
+      "entry": "scripts/runtime/dev.py --pytest",
+      "role": "ordinary pytest run producer",
+      "artifacts": "<storage_owner>/.project-local/runs/<source-identity>/<run-id> and task-runtime/pytest-tmp",
+      "storage_class": "runs/",
+      "formal": false
+    },
+    {
+      "id": "tauri-portable-candidate",
+      "entry": "scripts/release/tauri_portable_candidate.py",
+      "role": "formal runtime/candidate producer",
+      "artifacts": "<storage_owner>/.project-local/runs/<source-identity>/<run-id>/artifacts",
+      "storage_destination": "<storage_owner>/.project-local/rt",
+      "storage_class": "rt/ or runs/",
+      "formal": true,
+      "context_check": "exact dev.layout of the source worktree; storage_owner must be the Git common project root"
+    },
+    {
+      "id": "runtime-staging",
+      "entry": "scripts/release/runtime_growth.py",
+      "role": "formal runtime producer",
+      "artifacts": "<storage_owner>/.project-local/rt",
+      "storage_class": "rt/",
+      "formal": true,
+      "context_check": "explicit formal_runtime role; linked source worktree artifacts allowed only with matching run metadata, HEAD/tree/dirty fingerprint and active lease"
+    },
+    {
+      "id": "cargo-test-growth",
+      "entry": "scripts/runtime/cargo_test_growth.py",
+      "role": "formal Cargo growth producer",
+      "artifacts": "<storage_owner>/.project-local/build/cargo",
+      "storage_class": "build/",
+      "formal": true,
+      "primary_checkout_only": true
+    },
+    {
+      "id": "openmaic-npm-fetch",
+      "entry": "scripts/runtime/openmaic_npm_fetch.py",
+      "role": "formal npm cache producer",
+      "artifacts": "<storage_owner>/.project-local/cache/npm/openmaic-owner-<lock-sha256>/<run-id>",
+      "storage_class": "cache/",
+      "formal": true,
+      "primary_checkout_only": true
+    },
+    {
+      "id": "local-pinned-packaging",
+      "entry": "scripts/release/local_pinned_packaging.py",
+      "role": "formal local pinned packaging producer",
+      "artifacts": "<storage_owner>/.project-local/runs/<source-identity>/<run-id>/artifacts",
+      "storage_class": "runs/",
+      "formal": true
+    },
+    {
+      "id": "ci-runtime-checkpoint",
+      "entry": "scripts/release/ci_runtime_checkpoint.py",
+      "role": "formal hosted-CI checkpoint producer",
+      "artifacts": "<storage_owner>/.project-local/task-runtime and <storage_owner>/.project-local/runs/<source-identity>/<run-id>/artifacts",
+      "storage_class": "rt/",
+      "formal": true,
+      "primary_checkout_only": true
+    },
+    {
+      "id": "project-storage-cas",
+      "entry": "scripts/runtime/project_storage.py",
+      "role": "immutable content-addressed metadata/summary store",
+      "artifacts": "<storage_owner>/.project-local/cas",
+      "storage_class": "cas/",
+      "formal": true
+    }
+  ]
+}

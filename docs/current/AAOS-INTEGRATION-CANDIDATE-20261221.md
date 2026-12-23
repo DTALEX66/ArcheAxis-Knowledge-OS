@@ -7,3 +7,5 @@
 - 此轮代码树 `a0316c801b15b80a474722ffb09f6ce84c76eee2` 上，合并无冲突，正式前端 TypeScript 与 Vite production 构建通过，手机生命周期 Node 测试 6/6。加本页不改运行代码。
 - 尚未通过：合并后同一版本的 Windows 桌面、真机分享、正式桌面接线及 P1 局域网联动。不得以此发版或移动旧标签。
 - 旧分支与标签的来源、SHA、恢复方法见 [历史索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/README.md)。不得把历史索引分支并进 main。
+
+- 本轮云端接续的真实进度与剩余验证统一见[2026-12-23 执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-cloud-governance-1223)，本页不另立验收或权威。

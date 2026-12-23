@@ -50,3 +50,14 @@
 @container content (max-width:960px) { .stitch-relations-workspace { grid-template-columns:minmax(0,1fr); } .stitch-relations-tools { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; } }
 @container content (max-width:680px) { .stitch-relations-tools { grid-template-columns:minmax(0,1fr); } .stitch-relations-heading,.stitch-relations-stage,.stitch-relations-card { padding:10px; } .stitch-relations-stage>.stitch-relations-empty { min-height:100px; } }
 @media (forced-colors:active) { .stitch-relations-actions>button:nth-child(3) { border-color:Highlight; } }
+
+/* Browse real saved objects before mounting the full graph/editor workspace. */
+.stitch-relations-chooser { max-width:none; min-width:0; display:grid; gap:12px; padding:16px; border:1px solid var(--ax-border); border-radius:8px; background:var(--ax-panel); }
+.stitch-relations-chooser header { display:grid; gap:6px; }
+.stitch-relations-chooser p { color:var(--ax-fg-secondary); }
+.stitch-relations-chooser ul { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:8px; }
+.stitch-relations-chooser li { min-width:0; }
+.stitch-relations-chooser li button { width:100%; min-height:44px; text-align:left; }
+.stitch-relations-first-use { display:grid; gap:8px; padding-block:12px; }
+.stitch-relations-first-use>div { display:flex; gap:8px; flex-wrap:wrap; }
+.stitch-relation-evidence-state { display:inline-block; padding:2px 6px; border:1px solid var(--ax-border); border-radius:4px; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }

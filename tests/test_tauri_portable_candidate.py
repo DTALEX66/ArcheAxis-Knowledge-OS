@@ -483,15 +483,16 @@ def test_source_changes_after_pre_stat_copy_is_bounded(tmp_path, monkeypatch, ch
 
 
 
-def test_linked_common_owner_artifacts_are_explicitly_unsupported(tmp_path, monkeypatch):
+def test_changed_source_root_cannot_inherit_the_shared_owner_checkpoint(tmp_path, monkeypatch):
     host, manifest, dest, context, report, calls, _, _ = growth_fixture(tmp_path, monkeypatch)
     linked = tmp_path / "linked-checkout"
     linked.mkdir()
-    # Simulate dev.layout's common-owner routing without Git or product calls.
+    # Changing only the claimed source root must fail the exact dev.layout check;
+    # linked worktrees are admitted only through their real Git layout below.
     context["paths"]["root"] = linked
     monkeypatch.setattr(portable, "REPO", linked)
     monkeypatch.setattr(portable, "_copy_candidate", lambda *a: pytest.fail("copy invoked"))
     monkeypatch.setattr(portable, "_checkpoint", lambda: pytest.fail("checkpoint cannot lift root restriction"))
-    with pytest.raises(ValueError, match="linked checkout evidence cannot silently inherit"):
+    with pytest.raises(ValueError, match="foreign portable storage run context|canonical run artifacts"):
         portable.assemble(host, dest, manifest, storage_context=context)
     assert not calls and not dest.exists()

@@ -272,3 +272,21 @@ it("shows the next action before optional help without inventing a saved place",
   expect(JSON.parse(localStorage.getItem(oldKey)!)).toEqual({...pin,resume});
   expect(bridge.call.mock.calls.some(([op])=>op==="reading_place_write")).toBe(false);
 });
+
+it("distinguishes recent-materials loading and confirmed empty without claiming first-run",async()=>{
+  authority=absence("no_place");
+  let finish!:(value:{sources:unknown[]})=>void;
+  bridge.call.mockImplementation(async op=>op==="sources_list"?new Promise(resolve=>{finish=resolve;}):read(op));
+  const go=vi.fn();
+  const ui=renderScoped(<OrbitReading documents={[]} documentsReady onRead={onRead} onNavigate={go}/>);
+  const recent=within(screen.getByRole("region",{name:"最近资料"}));
+  expect(recent.getByText("正在读取最近资料…")).toBeVisible();
+  expect(recent.queryByText("暂无最近资料")).toBeNull();
+  await waitFor(()=>expect(finish).toBeDefined());
+  await act(async()=>finish({sources:[]}));
+  expect(recent.getByText("暂无最近资料")).toBeVisible();
+  fireEvent.click(recent.getByRole("button",{name:"导入文件"}));
+  expect(go).toHaveBeenCalledWith("intake");
+  expect(button("导入第一份资料")).toBeNull();
+  ui.unmount();
+});

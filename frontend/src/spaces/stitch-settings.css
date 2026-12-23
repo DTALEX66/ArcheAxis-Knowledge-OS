@@ -68,3 +68,22 @@
 .stitch-settings-general .theme-picker { display:grid; gap:6px; max-width:18rem; }
 
 .stitch-settings-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin-block:10px; }
+
+/* The palette editor is part of the formal settings page and shares its real surfaces. */
+.appearance-editor { max-inline-size:49rem; margin-block:16px; padding:16px 18px; border:1px solid var(--ax-border); border-radius:14px; background:var(--ax-panel); }
+.appearance-editor > header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 18px; }
+.appearance-editor h4 { margin:0; font-size:1.05rem; }
+.appearance-editor header p { margin:4px 0 0; color:var(--ax-fg-tertiary); }
+.appearance-editor .appearance-name { display:grid; gap:5px; max-inline-size:24rem; margin-block:14px; }
+.appearance-editor .appearance-colors { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:12px; }
+.appearance-editor .appearance-color { display:grid; grid-template-columns:44px minmax(0,1fr); gap:4px 8px; align-items:center; }
+.appearance-editor .appearance-color label { grid-column:1/-1; }
+.appearance-editor .appearance-color input[type=color] { min-block-size:38px; padding:4px; cursor:pointer; }
+.appearance-editor .appearance-color input:not([type=color]) { font-family:ui-monospace,monospace; }
+.appearance-editor input { border-color:var(--ax-control-border); }
+.appearance-editor .appearance-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-block-start:14px; }
+.appearance-editor .appearance-actions button { min-block-size:38px; }
+.appearance-editor .appearance-import { display:grid; gap:4px; min-inline-size:0; }
+.appearance-editor .appearance-import input { color:var(--ax-fg); }
+.appearance-editor .appearance-warning { border-inline-start:3px solid var(--ax-focus-ring); padding-inline-start:9px; }
+.appearance-editor .appearance-status:empty { margin:0; }

@@ -1,6 +1,8 @@
+import { GlassSurface } from '../design-system/GlassSurface';
+import { PageHeader } from '../design-system/shell';
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { OrbitResearch, sourceCaption, comparisonCaption } from "./OrbitResearch";
-import { Check, NotebookPen, SquarePen, ArrowLeft, Telescope, BookMarked, FlaskConical, Plus } from "lucide-react";
+import { Check, NotebookPen, SquarePen, ArrowLeft, Telescope, BookMarked, FlaskConical, Plus, Files, History, Scale, Notebook, FileOutput, Compass } from "lucide-react";
 import { ResearchSheet } from "../components/ResearchSheet";
 import { sheetAddress } from "../presentation/sheetAddress";
 import { revealCitation, visibleCitation } from "../presentation/citationVisibility";
@@ -31,12 +33,12 @@ import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, SourcesListDto,
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 import { AaosDialog } from "../design-system/AaosPrimitives";
+import { Button, EmptyState, SecondaryRail, StatusBanner } from "../design-system/shell";
 import { focusVisibleTarget, workspaceDialogOpen } from "../presentation/focus";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import "./research.css";
 import "./fusion-research.css";
 import "./tide-research.css";
-import cityPlate from "../assets/tide/city.webp";
 
 import type { ObjectReference, ResearchDocument, ResearchCitation, ResearchConclusion } from "../api/generated/research-contract";
 export { parseResearch } from "../presentation/researchRecord";
@@ -743,8 +745,17 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     }}>
       <div className="tide-pane-title">
         <h3 className="tide-pane-heading">固定原件</h3>
-        {sourceRead?.odsCell&&<span title={sourceRead.name+" · "+sourceRead.sha256}>{sourceRead.name} · {sourceRead.sha256.slice(0,10)}</span>}
+        {sourceRead?.odsCell&&<span title={sourceRead.name+" · "+sourceRead.sha256}>{sourceRead.name}</span>}
       </div>
+      {!shown&&currentMaterial?<div className="tide-pinned-toolbar" aria-label="固定资料入口">
+        <div>
+          <span className="study-chip" data-fixed="true">{currentMaterial.reference.kind==="document"?`固定材料 V${currentMaterial.reference.version}`:currentMaterial.citation?"固定引文":"固定来源"}</span>
+          {currentMaterial.note?<p>{currentMaterial.note}</p>:null}
+        </div>
+        <button type="button" onClick={event=>openPinned(currentMaterial.reference,event.currentTarget)}>
+          {currentMaterial.reference.kind==="source"?"在此预览固定原件":"打开固定引用"}
+        </button>
+      </div>:null}
       <div className="tide-original-scroll" role="region" aria-label="固定原件内容" tabIndex={0}>
       {pinnedRead?<PinnedReferencePanel reference={pinnedRead} onClose={closePinned} onOpenReference={openPinned} embedded/>:sourcePreview}
       {shown?(sourceRead?.odsCell?null:<p>只读 · 版本 {shown.version}</p>):<>
@@ -757,11 +768,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       </div>}
       <header><h3>相关资料 ({b.value.materials.length})</h3><span>当前研究草稿 · {draftState}</span></header>
       {currentMaterial?<section className="research-pinned-material" aria-label="选中的固定资料">
-        <strong>材料 {b.value.materials.indexOf(currentMaterial)+1} · 当前选中</strong>
-        <button type="button" onClick={event=>openPinned(currentMaterial.reference,event.currentTarget)}>
-          {currentMaterial.reference.kind==="source"?"在此预览固定原件":"打开固定引用"}
-        </button>
-        {currentMaterial.reference.kind==="source" && !matchedPreview && <button type="button"
+                {currentMaterial.reference.kind==="source" && !matchedPreview && <button type="button"
           disabled={readonly||busy||!!b.attempt}
           onClick={()=>{if(currentMaterial.reference.kind==="source")void readSource(currentMaterial.reference,currentMaterial.id);}}>
           {currentMaterial.citation?"查看或替换摘录":"从原件摘录"}
@@ -812,47 +819,57 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     if (id && (id!==active.current || !hasDraft)) requestOpen(id);
     else if (!id && (hasDraft || b.base)) requestOpen("__new");
   }
+  const openResearchDocuments = () => {
+    enterStudy(active.current);
+    setResearchPane("log");
+    requestAnimationFrame(() => { if (documentTools.current) documentTools.current.open = true; });
+  };
+  const topicsEmpty = !first && !hasDraft && !error && !loading && summaries.length===0 && !cursor;
   if (topics) return <section className="stitch-research-space tide-study" aria-label="研究专题内容">
+    <SecondaryRail className="tide-section-rail" title="研究导航" label="研究库导航"
+      items={[
+        {key:"topics", label:"专题研究", icon:Files, current:true, onSelect:()=>researchHeading.current?.focus()},
+        {key:"documents", label:"研究文档与版本", icon:History, onSelect:openResearchDocuments},
+      ]}/>
     <div className="tide-study-wrap" ref={researchRegion} tabIndex={-1} data-section="research">
-      <div className="tide-study-title"><h2 ref={researchHeading} tabIndex={-1}>研究库</h2><span className="study-chip">专题研究</span></div>
-      <div className="tide-study-hero">
-        <img src={cityPlate} alt=""/>
+      <PageHeader title="研究库" headingRef={researchHeading} headingProps={{tabIndex:-1}} />
+      {first||hasDraft ? <div className="tide-study-hero">
         <div>
-          <p>研究库　/　{hasDraft?"本次草稿":first?"已保存的研究":"本地专题"}</p>
+          <p>{hasDraft?"本次草稿":"已保存的研究"}</p>
           <h3>{hasDraft?b.title:first?.title||"新建研究专题"}</h3>
-          <p>{hasDraft?"草稿保留在当前视图，可继续编辑。":first?"选择一个问题进入证据对照。":"从一个具体问题开始，添加资料与证据。"}</p>
+          <p>{hasDraft?"草稿保留在当前视图，可继续编辑。":"选择一个问题进入证据对照。"}</p>
           <div className="tide-study-actions">
-            <button type="button" className="tide-primary" onClick={()=>enterStudy(hasDraft?active.current:first?.document_id)}>
+            <Button variant="primary" onClick={()=>enterStudy(hasDraft?active.current:first?.document_id)}>
               <Telescope size={17}/>{hasDraft?"继续研究草稿":first?.research_summary?.question_preview|| (first?"继续研究":"新建研究问题")}
-            </button>
-            {(first||hasDraft)&&<button type="button" className="study-link" onClick={()=>enterStudy()}><Plus size={16}/>新建研究问题</button>}
+            </Button>
+            <Button variant="secondary" onClick={()=>enterStudy()}><Plus size={16}/>新建研究问题</Button>
           </div>
         </div>
-      </div>
-      <section className="tide-outcomes" aria-label="研究成果">
+      </div> : <EmptyState compact icon={Compass} title="从一个研究问题开始" description={topicsEmpty ? "当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。" : "从一个具体问题开始，添加资料与证据。"}
+        action={<div className="tide-study-actions"><Button variant="primary" onClick={()=>enterStudy()}><Plus size={16}/>新建研究问题</Button><Button variant="secondary" onClick={openResearchDocuments}>打开研究文档与版本</Button></div>}/>}
+      {!topicsEmpty && <section className="tide-outcomes" aria-label="研究成果">
         <h3>研究成果</h3>
-        {error?<p role="alert">文档列表读取失败。<button type="button" disabled={loading} onClick={()=>void list(false)}>重试</button></p>:
+        {error?<StatusBanner tone="danger" title="文档列表读取失败。" action={<Button variant="secondary" disabled={loading} onClick={()=>void list(false)}>重试</Button>}/>:
           loading?<p role="status">正在读取专题…</p>:!summaries.length?<p>当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。</p>:null}
         {summaries.map(item=><button type="button" key={item.document_id} className="tide-fact" onClick={()=>enterStudy(item.document_id)}>
           <span>版本 {item.version}</span><strong>{item.research_summary?.question_preview||documentDisplayTitle(item.title)}</strong><span>{documentDisplayTitle(item.title)}</span>
         </button>)}
-        {cursor&&<button type="button" disabled={loading} onClick={()=>void list(true)}>继续查找专题</button>}
-        <button type="button" className="study-link" onClick={()=>{enterStudy(active.current);setResearchPane("log");requestAnimationFrame(()=>{if(documentTools.current)documentTools.current.open=true;});}}>研究文档与版本</button>
-      </section>
+        {cursor&&<Button variant="secondary" disabled={loading} onClick={()=>void list(true)}>继续查找专题</Button>}
+      </section>}
     </div>
   </section>;
-  return <section className="stitch-research-space tide-study" aria-label="研究专题内容"><div className="research-editor tide-study-wrap" ref={researchRegion} tabIndex={-1} role="region" aria-label="研究编辑区" data-section="research" data-active-pane={researchPane}>
+  return <section className="stitch-research-space tide-study" aria-label="研究专题内容"><div className="research-editor tide-study-wrap" ref={researchRegion} tabIndex={-1} role="region" aria-label="研究编辑区" data-section="research" data-active-pane={researchPane} data-history-view={!!shown}>
+    <GlassSurface as="nav" material="sidebar" className={shown?"tide-history-navigation":"tide-section-rail"} aria-label={shown?"历史研究导航":"研究内容导航"}>
     <button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
       epoch.current++;historyGeneration.current++;
       clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
-    }}><ArrowLeft size={16}/>返回</button>
-    <nav className="tide-study-nav" aria-label="研究内容导航">
-      <div className="tide-study-title">
-        <div>
-          <p>研究库　/　{documentDisplayTitle(shown?.title??b.title)}</p>
-          <h2 tabIndex={-1} ref={researchHeading}>{shown ? shownValue?.question||shown.title : b.value.question.trim()||"新研究问题"}</h2>
-        </div>
-        {!shown && <div className="tide-study-actions">
+    }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>
+      {shown&&<button type="button" className="tide-history-current" onClick={returnFromHistory}>回到当前研究草稿</button>}
+      {!shown && <div className="tide-study-tabs">
+        {([["overview","证据对照",Scale],["notes","假设与方法",Notebook],["log","修订与成果",History],["export","导出",FileOutput]] as const).map(([id,label,Icon])=>
+          <button type="button" key={id} aria-pressed={researchPane===id} onClick={()=>focusResearchPane(id)}><Icon size={18} aria-hidden/>{label}</button>)}
+      </div>}
+        {!shown && <div className="tide-study-tabs">
           <button type="button" aria-pressed={researchPane==="evidence"} onClick={()=>focusResearchPane("evidence")}>
             <BookMarked size={16}/>文献与批注<span className="sr-only"> · 证据对比 ({b.value.materials.length})</span>
           </button>
@@ -861,12 +878,12 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
             <SquarePen size={16}/>记录判断<span className="sr-only"> · 结论 ({b.value.conclusions.length})</span>
           </button>
         </div>}
-      </div>
-      {!shown && <div className="tide-study-tabs">
-        {[["overview","证据对照"],["notes","假设与方法"],["log","修订与成果"],["export","导出"]].map(([id,label])=>
-          <button type="button" key={id} aria-pressed={researchPane===id} onClick={()=>focusResearchPane(id)}>{label}</button>)}
-      </div>}
-    </nav>
+    </GlassSurface>
+    <header className="tide-study-nav">
+      <PageHeader eyebrow={<>研究库　/　{documentDisplayTitle(shown?.title??b.title)}</>}
+        title={shown ? shownValue?.question||shown.title : b.value.question.trim()||"新研究问题"}
+        headingRef={researchHeading} headingProps={{tabIndex:-1}} />
+    </header>
     {error&&b.attempt?<div className="research-save-recovery"><p>保存结果待确认，草稿已保留，请重试原请求以免重复创建。</p><button type="button" disabled={busy||readonly} onClick={()=>void save()}>重试原保存请求</button></div>:null}
     {!documentLease.canWrite?<div className="research-reference-actions">
       <p role="status">此文档已有写入视图；研究记录只读，草稿保留。</p>

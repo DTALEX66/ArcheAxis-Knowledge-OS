@@ -1,0 +1,12 @@
+{
+  "version": "0.3.0",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/nexu-io/open-design-ui",
+  "source_path": "src/breadcrumb.tsx",
+  "git_blob": "dbfc67e49f4db2e2f21899ca1670ebcb835a8a24",
+  "raw_source_sha256": "d30a204c055f8b00e77f5fb96f9e11ecbaa1c51ce91f1cca85c40eadfe9dc756",
+  "npm_tarball_sha256": "f53a6f52f2539f2f669791318c12082f1fd721bd4223dd388ce70f8aa1df1701",
+  "npm_chunk_sha256": "c69a50687f9abfda56395f53a9565e67e009d4e233f0e363f8bcc16e5008a73e",
+  "runtime_copy_sha256": "27bc5280875cbfdb027e4335c8a23aadb2fe11376594082809e91127a3f1b3b3",
+  "modifications": "Five exact composable primitives and Chevron only; simple join replacing imported cn for scoped AAOS CSS (no tailwind class merge/custom override expected); explicit native button adapter delegates existing return guard. No Base UI or npm new install. No route or data mutation."
+}

@@ -1,5 +1,5 @@
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { coreCommand } from "../api/core";
 import type { KnowledgeDto, OriginalDto, SourceDto, SearchDto, SemanticCandidateDto, SemanticSearchDto } from "../api/generated/core-contract";
@@ -16,6 +16,10 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
   const [localClassifier,setLocalClassifier]=useState(false);
   const epoch=useRef(0),composition=useRef(composing);composition.current=composing;
   useEffect(()=>{epoch.current++;setResults([]);setError("");setBusy(false);setSearched(false);setSemantic(undefined);},[query]);
+  // Starting an IME session is a new editing intent even before the first
+  // query change. Invalidate pending reads, but retain already displayed results
+  // if composition eventually leaves the query unchanged.
+  useLayoutEffect(()=>{if(composing){epoch.current++;setBusy(false);}},[composing]);
   useEffect(()=>()=>{epoch.current++;},[]);
   async function search() {
     if(composition.current)return;
@@ -86,6 +90,7 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
     }
   }
   async function openSemantic(candidate:SemanticCandidateDto) {
+    if(composition.current)return;
     const request=++epoch.current;setError("");setBusy(true);
     try {
       const saved=await coreCommand<KnowledgeDto>("knowledge_get",{id:candidate.knowledge_id});
@@ -93,7 +98,7 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
         ||saved.anchor_id!==candidate.anchor_id||saved.source_id!==candidate.source_id){
         throw new Error("语义结果与固定知识身份不一致。");
       }
-      if(request===epoch.current)onOpen({kind:"knowledge",knowledge_id:candidate.knowledge_version});
+      if(request===epoch.current&&!composition.current)onOpen({kind:"knowledge",knowledge_id:candidate.knowledge_version});
     } catch(reason){
       if(request===epoch.current)setError(coreFailureReason(reason)??"固定知识未能读回，请刷新语义结果。");
     } finally {
@@ -101,6 +106,7 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
     }
   }
   async function open(row:Result) {
+    if(composition.current)return;
     const request=++epoch.current;setError("");setBusy(true);
     try {
       let reference=row.reference;
@@ -109,7 +115,7 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
         if(original.source_id!==row.sourceId||!/^[a-f0-9]{64}$/.test(original.sha256))throw new Error("原件身份不匹配。");
         reference={kind:"source",source_id:original.source_id,sha256:original.sha256};
       }
-      if(request===epoch.current)onOpen(reference,row.contentSha);
+      if(request===epoch.current&&!composition.current)onOpen(reference,row.contentSha);
     } catch(reason){if(request===epoch.current)setError(coreFailureReason(reason)??"对象打开未完成，请重试。");}
     finally{if(request===epoch.current)setBusy(false);}
   }
@@ -118,17 +124,17 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
     || !semantic.embedding.complete&&semantic.reranker.rank.length>0));
   const rank=semantic?(useReranker?semantic.reranker.rank:semantic.embedding.rank):[];
   return <section aria-label="全局本地对象搜索">
-    <button type="button" data-search-local disabled={busy||composing||!query.trim()} onClick={()=>void search()}>搜索本地内容</button>
+    <div className="command-local-options"><button type="button" data-search-local disabled={busy||composing||!query.trim()} onClick={()=>void search()}>搜索本地内容</button>
     <button type="button" disabled={busy||composing||!query.trim()} onClick={()=>void searchSemantic()}>语义搜索已接受知识</button>
     <label><input type="checkbox" disabled={busy} checked={localClassifier}
-      onChange={event=>setLocalClassifier(event.currentTarget.checked)}/>使用本机分类重排</label>
+      onChange={event=>setLocalClassifier(event.currentTarget.checked)}/>使用本机分类重排</label></div>
     <p>按文件名、文档、知识与提取文本查找，每类最多 20 项。语义查询使用本机模型，只排序已接受的知识。</p>
     {busy?<p role="status">{mode==="semantic"?"正在读取本地语义结果…":"正在读取本地对象…"}</p>:null}
     {error?<p role="alert">{error}</p>:null}
     {mode==="text"?<>
       {searched&&namesIncomplete?<p role="status">文件名检索不完整，其他结果仍可查看。</p>:null}
       {searched?<p role="status">{results.length} 个对象结果；单类达到 20 项时请缩小范围。</p>:null}
-      <ul aria-label="全局本地对象结果">{results.map(row=><li key={row.key}><button disabled={busy} onClick={()=>void open(row)}>{row.label}</button><small>{row.detail}</small></li>)}</ul>
+      <ul aria-label="全局本地对象结果">{results.map(row=><li key={row.key}><button disabled={busy||composing} onClick={()=>void open(row)}>{row.label}</button><small>{row.detail}</small></li>)}</ul>
     </>:semantic?<>
       {semantic.status==="EMPTY"?<p role="status">工作区暂无已接受的知识。可以按文字搜索资料。</p>:null}
       {semantic.status==="UNAVAILABLE"?<p role="status">本机语义模型或排序服务暂不可用。仍可按文字搜索。</p>:null}
@@ -139,7 +145,7 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
           const candidate=prepared?.get(row.knowledge_id);
           if(!candidate)return [];
           const text=candidate.body.replace(/\s+/g," ").trim();
-          return <li key={row.knowledge_id}><button type="button" disabled={busy} onClick={()=>void openSemantic(candidate)}>{text.slice(0,140)}{text.length>140?"…":""}</button></li>;
+          return <li key={row.knowledge_id}><button type="button" disabled={busy||composing} onClick={()=>void openSemantic(candidate)}>{text.slice(0,140)}{text.length>140?"…":""}</button></li>;
         })}</ol></>:null}
     </>:null}
   </section>;

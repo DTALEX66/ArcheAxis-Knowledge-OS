@@ -2,8 +2,8 @@
 import brandMark from "../assets/brand/AAOS-2.svg";
 
 export const AAOS_THEMES = [
-  { id: "black", label: "暗黑" },
-  { id: "white", label: "纯白" },
+  { id: "black", label: "深邃黑" },
+  { id: "white", label: "珍珠白" },
 ] as const;
 
 export type AaosThemeId = (typeof AAOS_THEMES)[number]["id"];
@@ -18,17 +18,29 @@ export const BRAND_MARK_SLOT = { width: 592, height: 174 } as const;
 
 const PREFERENCE_KEY = "aaos.ui.theme.v1";
 
-export function readThemePreference(storage?: Pick<Storage, "getItem">): AaosThemeId {
+export type ThemePreference = AaosThemeId | "system";
+export const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
+
+export function readThemeMode(storage?: Pick<Storage, "getItem">): ThemePreference {
   try {
     const stored = (storage ?? globalThis.localStorage)?.getItem(PREFERENCE_KEY);
-    if (stored === "white" || stored === "blueprint-light") return "white";
+    if (stored === "black" || stored === "system") return stored;
   } catch {
     // Private browsing and embedded WebViews may reject localStorage access.
   }
-  return "black";
+  return "white";
 }
 
-export function writeThemePreference(theme: AaosThemeId, storage?: Pick<Storage, "setItem">): void {
+export function resolveTheme(mode: ThemePreference, systemDark?: boolean): AaosThemeId {
+  if (mode !== "system") return mode;
+  return (systemDark ?? globalThis.matchMedia?.(SYSTEM_THEME_QUERY)?.matches) ? "black" : "white";
+}
+
+export function readThemePreference(storage?: Pick<Storage, "getItem">): AaosThemeId {
+  return resolveTheme(readThemeMode(storage));
+}
+
+export function writeThemePreference(theme: ThemePreference, storage?: Pick<Storage, "setItem">): void {
   try {
     (storage ?? globalThis.localStorage)?.setItem(PREFERENCE_KEY, theme);
   } catch {

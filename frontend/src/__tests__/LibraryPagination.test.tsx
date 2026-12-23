@@ -8,6 +8,30 @@ vi.mock("../components/FolderIngest", () => ({ FolderIngest: () => null }));
 const doc = (id: string) => ({ document_id: id, source_id: null, source_revision: null, title: id, version: 1, content_sha256: "a".repeat(64) });
 
 describe("canonical document pagination", () => {
+  it("keeps loaded-content search separate from content creation actions", async () => {
+    vi.mocked(coreCommand).mockImplementation(async operation => {
+      if (operation === "sources_list") return { sources: [] } as never;
+      return { documents: [doc("Alpha"), doc("Beta")], next_cursor: null, snapshot_count: 2 } as never;
+    });
+    render(<CanonicalLibrarySpace purpose="library" />);
+    const search = screen.getByRole("searchbox", {name: "筛选已加载文档标题与来源"});
+    const filters = screen.getByRole("group", {name: "筛选已保存内容"});
+    const actions = screen.getByRole("group", {name: "资料库操作"});
+    expect(filters).toContainElement(search);
+    expect(actions).not.toContainElement(search);
+    expect(actions).toContainElement(screen.getByRole("button", {name: "新建笔记"}));
+    await screen.findByRole("button", {name: "打开文档 Alpha"});
+    expect(screen.getByRole("button", {name: "打开文档 Beta"})).toBeInTheDocument();
+    fireEvent.keyDown(search, {key: "ArrowDown"});
+    expect(screen.getByRole("button", {name: "打开文档 Alpha"})).toHaveFocus();
+    search.focus();
+    fireEvent.change(search, {target: {value: "Beta"}});
+    expect(screen.queryByRole("button", {name: "打开文档 Alpha"})).not.toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "打开文档 Beta"})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name: "清除全部筛选"}));
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("button", {name: "打开文档 Alpha"})).toBeInTheDocument();
+  });
   it("retains the first page on failure and retries the same finite cursor", async () => {
     let attempts = 0;
     vi.mocked(coreCommand).mockImplementation(async (operation, payload) => {

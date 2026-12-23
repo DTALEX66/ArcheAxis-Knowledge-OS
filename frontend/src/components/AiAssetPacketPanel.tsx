@@ -1,5 +1,6 @@
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { coreCommand } from "../api/core";
 import type { DocumentDto } from "../api/generated/core-contract";
 import type { AiAsset, AssetContextGrant, AssetSnapshot, AssetPacketRequest, AssetPacketResponse } from "../api/generated/ai-asset-contract";
@@ -16,9 +17,10 @@ const order=(v:unknown):unknown=>Array.isArray(v)?v.map(order):v&&typeof v==="ob
 const eq=(a:unknown,b:unknown)=>JSON.stringify(order(a))===JSON.stringify(order(b));
 const snap=(d:DocumentDto):AssetSnapshot=>({document_id:d.document_id,version:d.version,content_sha256:d.content_sha256});
 /** Human host prepares a manual packet. No peer delivery or model execution is claimed. */
-export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,onUse}: {
+export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,onUse,actionHost,draftHost,selectionBusy=false}: {
   asset:DocumentDto|null;parseAsset:(v:unknown)=>AiAsset|null;parseGrant:(v:unknown)=>AssetContextGrant|null;
   packetCommand:(request:AssetPacketRequest)=>Promise<AssetPacketResponse>;onUse?:(request:AssetPacketRequest)=>void;
+  actionHost?:HTMLDivElement|null;draftHost?:HTMLDivElement|null;selectionBusy?:boolean;
 }) {
   const owner=useId(),mounted=useRef(true),busyRef=useRef(false),generation=useRef(0),serial=useRef(0);
   const [value,setValue]=useState<AssetContextGrant|null>(null),valueRef=useRef<AssetContextGrant|null>(null),[base,setBase]=useState<DocumentDto|null>(null),baseRef=useRef<DocumentDto|null>(null),[dirty,setDirty]=useState(false),dirtyRef=useRef(false);
@@ -28,6 +30,12 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
   const [showPacket,setShowPacket]=useState(false);
   const packetView=useRef<HTMLDivElement>(null);
   const packetToggle=useRef<HTMLButtonElement>(null);
+  const grantEditorId=useId(),purposeInput=useRef<HTMLTextAreaElement>(null),focusNewGrant=useRef(false);
+  const grantTrigger=useRef<HTMLButtonElement>(null),returnGrantFocus=useRef(false);
+  useEffect(()=>{
+    if(focusNewGrant.current&&value){focusNewGrant.current=false;purposeInput.current?.focus();}
+    if(returnGrantFocus.current&&!value){returnGrantFocus.current=false;grantTrigger.current?.focus();}
+  },[value]);
   useEffect(()=>{
     if(!receipt)setShowPacket(false);
     else if(showPacket)packetView.current?.focus({preventScroll:true});
@@ -35,10 +43,10 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
   const [grantWrite,setGrantWrite]=useState<"saving"|"revoking"|null>(null);
   const [expiry,setExpiry]=useState<string|null>(null),expiryRef=useRef<string|null>(null);
   function publish(){window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner,dirty:dirtyRef.current||!!write.current||!!request.current||pickingRef.current||busyRef.current||expiryRef.current!==null}}));}
-  function setGrant(v:AssetContextGrant,b:DocumentDto|null,isDirty:boolean){valueRef.current=v;baseRef.current=b;dirtyRef.current=isDirty;setValue(v);setBase(b);setDirty(isDirty);publish();}
+  function setGrant(v:AssetContextGrant|null,b:DocumentDto|null,isDirty:boolean){valueRef.current=v;baseRef.current=b;dirtyRef.current=isDirty;setValue(v);setBase(b);setDirty(isDirty);publish();}
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner,dirty:false}}));};},[]);
   function edit(change:Partial<AssetContextGrant>){if(write.current||!valueRef.current||busyRef.current||!documentLease.canWrite||valueRef.current.state==="revoked")return;serial.current++;setGrant({...valueRef.current,...change,state:"candidate"},baseRef.current,true);setReceipt(null);}
-  function start(){if(dirtyRef.current||write.current||request.current||busyRef.current||expiryRef.current!==null){setMessage("请先处理未确认的授权。");return;}if(!asset){setMessage("请先选择已保存的资产。");return;}let v:AiAsset|null=null;try{v=parseAsset(record(record(asset.editor_json).attrs).archeaxis_ai_asset);}catch{setError("不兼容资产只读，不能授权。");return;}if(!v||v.state!=="adopted"){setMessage("请先采用资产再授权。");return;}generation.current++;serial.current++;setReceipt(null);setError(null);setMessage("");setGrant({schema:"archeaxis.asset-context-grant/v1",asset:snap(asset),purpose:"",consumer:"manual-context-packet",operations:["read_packet"],authorization_basis:"",expires_at:null,state:"candidate"},null,true);}
+  function start(){if(selectionBusy||pickingRef.current)return;if(dirtyRef.current||write.current||request.current||busyRef.current||expiryRef.current!==null){setMessage("请先处理未确认的授权。");return;}if(!asset){setMessage("请先选择已保存的资产。");return;}let v:AiAsset|null=null;try{v=parseAsset(record(record(asset.editor_json).attrs).archeaxis_ai_asset);}catch{setError("不兼容资产只读，不能授权。");return;}if(!v||v.state!=="adopted"){setMessage("请先采用资产再授权。");return;}generation.current++;serial.current++;setReceipt(null);setError(null);setMessage("");focusNewGrant.current=true;setGrant({schema:"archeaxis.asset-context-grant/v1",asset:snap(asset),purpose:"",consumer:"manual-context-packet",operations:["read_packet"],authorization_basis:"",expires_at:null,state:"candidate"},null,true);}
   async function open(s:AssetSnapshot,doc:DocumentDto){if(dirtyRef.current||write.current||request.current||busyRef.current||expiryRef.current!==null){setError("当前授权草稿保留。");return;}let grant:AssetContextGrant|null=null;try{grant=parseGrant(record(record(doc.editor_json).attrs).archeaxis_asset_context_grant);}catch{setError("不兼容授权只读。");return;}if(!grant||!eq(s,snap(doc))){setError("未知授权只读。");return;}generation.current++;serial.current++;setReceipt(null);setError(null);setMessage("");setGrant(structuredClone(grant),doc,false);pickingRef.current=false;setPicking(false);publish();}
   async function save(state?:AssetContextGrant["state"]){try{await documentLease.write(()=>saveGrant(state));}catch(error){setError(error);}}
   async function saveGrant(state?:AssetContextGrant["state"]){if(!valueRef.current||busyRef.current||pickingRef.current||expiryRef.current!==null)return;if(state==="revoked"&&(!baseRef.current||dirtyRef.current||valueRef.current.state!=="granted"||request.current))return;
@@ -112,8 +120,30 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
     savedGrant.state==="candidate"?"已读回授权候选，尚未生效。":
     savedGrant.expires_at!=null&&savedGrant.expires_at<=Math.floor(Date.now()/1000)?"此固定版本的授权已过期。":
     "已读回此固定版本的授权记录；使用前仍需核对。";
-  return <section aria-label="资产使用授权与手工交换" className="tide-ai-panel tide-ai-grant">
-  <h3>使用授权与手工上下文包</h3>
+  // Visibility mirrors start() only. Core still checks the fixed version at write/use.
+  const adopted = (() => {
+    if (!asset) return false;
+    try { return parseAsset(record(record(asset.editor_json).attrs).archeaxis_ai_asset)?.state === "adopted"; }
+    catch { return false; }
+  })();
+  const isNewDraft=!!value&&!base;
+  function cancelNewGrant(){
+    if(!valueRef.current||baseRef.current||busyRef.current||pickingRef.current||write.current||request.current)return;
+    generation.current++;serial.current++;expiryRef.current=null;setExpiry(null);
+    setReceipt(null);setError(null);setMessage("");returnGrantFocus.current=true;setGrant(null,null,false);
+  }
+  const newGrant = adopted && <button ref={grantTrigger} type="button" className="tide-primary" aria-controls={grantEditorId}
+    disabled={selectionBusy||busy||dirty||picking||!!write.current||!!request.current||expiry!==null}
+    onClick={start}>为当前已采用资产新建授权</button>;
+  const anchoredGrant = actionHost !== undefined;
+  const grantTextFields = value ? <div className="tide-grant-text-fields">
+    <label>使用用途<textarea ref={purposeInput} disabled={busy||!documentLease.canWrite||!!write.current||value.state==="revoked"} value={value.purpose} onChange={e=>edit({purpose:e.target.value})}/></label>
+    <label>使用授权依据<textarea disabled={busy||!documentLease.canWrite||!!write.current||value.state==="revoked"} value={value.authorization_basis} onChange={e=>edit({authorization_basis:e.target.value})}/></label>
+  </div> : null;
+  const grantActions = value ? <div className="tide-ai-actions tide-grant-primary">  <button disabled={busy||value.state==="revoked"||!!write.current||expiry!==null} onClick={()=>void save()}>保存授权候选</button><button className="tide-primary" disabled={busy||value.state==="revoked"||!!write.current||expiry!==null} onClick={()=>void save("granted")}>{value.consumer==="manual-context-packet"?"明确授权手工包":"明确授权本地机器"}</button>{value.state==="granted"&&base&&!dirty&&!write.current&&<button disabled={busy||!documentLease.canWrite||!!request.current||expiry!==null} onClick={()=>void save("revoked")}>撤回使用授权</button>}{write.current?<button disabled={busy} onClick={()=>void recheck()}>核对原保存结果</button>:null}</div> : null;
+  const panel=<section aria-label="资产使用授权与手工交换" className="tide-ai-panel tide-ai-grant">
+  {isNewDraft?<div className="tide-ai-actions tide-asset-editor-heading"><h3>新建固定版本授权</h3>
+    {!write.current&&!request.current?<button type="button" disabled={busy||picking} onClick={cancelNewGrant}>取消授权草稿</button>:null}</div>:<h3>使用授权与手工上下文包</h3>}
   {receipt&&showPacket?<div className="tide-ai-body tide-packet-result" role="region" aria-label="手工包内容"
      tabIndex={0} ref={packetView} onKeyDown={event=>{
        if(event.key==="Escape"&&!event.nativeEvent.isComposing&&!event.defaultPrevented){
@@ -134,11 +164,17 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
        {!item.reference_states&&<p>此版本未返回引用状态。</p>}
      </article>)}
   </div>:null}
-  <div className="tide-ai-body" role="region" aria-label="固定版授权" tabIndex={0} hidden={!!receipt&&showPacket}>
-  {!documentLease.canWrite?<p role="status">另一视图正在编辑，当前只读。</p>:null}<details><summary>查看说明</summary><p>手工包仅包含选定版本，准备后不会自动发送或执行。</p></details>{value?<button disabled={busy} onClick={start}>为当前已采用资产新建授权</button>:null}<button disabled={busy||dirty||!!write.current||!!request.current} onClick={()=>{pickingRef.current=true;setPicking(true);publish();}}>选择已保存资产授权</button>
+  <div className="tide-ai-body" id={grantEditorId} role="region" aria-label="固定版授权" tabIndex={0} hidden={!!receipt&&showPacket}>
+  {!documentLease.canWrite?<p role="status">另一视图正在编辑，当前只读。</p>:null}{value&&!anchoredGrant&&newGrant}{!isNewDraft?<><details><summary>查看说明</summary><p>手工包仅包含选定版本，准备后不会自动发送或执行。</p></details><button disabled={busy||dirty||!!write.current||!!request.current} onClick={()=>{pickingRef.current=true;setPicking(true);publish();}}>选择已保存资产授权</button></>:null}
   {picking?<><ObjectReferencePicker disabled={busy} onSnapshot={(s,d)=>void open(s,d)}/><button onClick={()=>{pickingRef.current=false;setPicking(false);publish();}}>取消授权选择</button></>:null}
-  {value?<><p>{value.state==="revoked"?"这份授权已撤回，不能再凭它创建新任务。以前取出的手工包不会被远程删除。":value.state==="granted"?"撤回后将停止这份授权的后续使用，已采用的资产版本与历史记录保留。":"保存候选不会授予使用权限。请先核对版本、用途与期限。"}</p><details><summary>固定资产 · v{value.asset.version} · {value.asset.content_sha256.slice(0,10)}</summary><p>固定资产 {value.asset.document_id} · v{value.asset.version}</p></details><label>使用用途<textarea disabled={busy||!documentLease.canWrite||!!write.current||value.state==="revoked"} value={value.purpose} onChange={e=>edit({purpose:e.target.value})}/></label><label>使用授权依据<textarea disabled={busy||!documentLease.canWrite||!!write.current||value.state==="revoked"} value={value.authorization_basis} onChange={e=>edit({authorization_basis:e.target.value})}/></label><label>授权到期时间（本地时间）<input type="datetime-local" step="1" disabled={busy||!documentLease.canWrite||!!write.current||value.state==="revoked"} value={expiry??localExpiryValue(value.expires_at)??""} onChange={e=>{expiryRef.current=e.target.value;setExpiry(e.target.value);publish();}}/></label><p>当前到期：{expiryDescription(value.expires_at)}{expiry!==null?" · 请应用或取消修改":""}</p>{localExpiryValue(value.expires_at)===null?<><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={busy||!documentLease.canWrite||value.state==="revoked"} onClick={()=>{expiryRef.current="";setExpiry("");publish();}}>修改为不限时</button></>:null}{expiry!==null?<><button disabled={busy||!documentLease.canWrite||value.state==="revoked"} onClick={()=>{try{const n=parseLocalExpiry(expiry, value.expires_at);edit({expires_at:n});expiryRef.current=null;setExpiry(null);publish();}catch(e){setError(e instanceof Error?e.message:"到期时间无效，原时间保留。");}}}>应用授权到期时间</button><button onClick={()=>{expiryRef.current=null;setExpiry(null);publish();}}>取消授权到期时间修改</button></>:null}<label>授权使用端<select disabled={busy||value.state==="revoked"||!!write.current||!!request.current} value={value.consumer} onChange={e=>edit({consumer:e.target.value as AssetContextGrant["consumer"],operations:e.target.value==="local-machine"?["answer"]:["read_packet"]})}><option value="manual-context-packet">手工上下文包</option><option value="local-machine">本地机器回答与复测</option></select></label>{value.consumer==="local-machine"?<fieldset disabled={busy||value.state==="revoked"||!!write.current||!!request.current}><legend>独立允许的模型用途</legend>{(["answer","retest"] as const).map(op=><label key={op}><input type="checkbox" checked={value.operations.includes(op)} onChange={e=>edit({operations:e.target.checked?[...value.operations,op]:value.operations.filter(x=>x!==op)})}/>{op==="answer"?"回答":"独立复测"}</label>)}</fieldset>:null}<p role="status" aria-atomic="true">{grantStatus}</p><small>{base?`授权记录 v${base.version}`:"尚未保存授权记录"}{dirty||expiry!==null?" · 有未保存的修改":""}</small><RawReceiptButton label="完整使用授权" payload={value}/>
-  <button disabled={busy||value.state==="revoked"||!!write.current||expiry!==null} onClick={()=>void save()}>保存授权候选</button><button disabled={busy||value.state==="revoked"||!!write.current||expiry!==null} onClick={()=>void save("granted")}>{value.consumer==="manual-context-packet"?"明确授权手工包":"明确授权本地机器"}</button>{value.state==="granted"&&base&&!dirty&&!write.current&&<button disabled={busy||!documentLease.canWrite||!!request.current||expiry!==null} onClick={()=>void save("revoked")}>撤回使用授权</button>}{write.current?<button disabled={busy} onClick={()=>void recheck()}>核对原保存结果</button>:null}
+  {value?<><p className={isNewDraft?"tide-grant-draft-status":undefined} role="status" aria-atomic="true">{isNewDraft?<>{`资产 v${value.asset.version} · `}</>:null}<span>{grantStatus}</span></p>
+  {isNewDraft?<>{grantTextFields}<p className="tide-grant-draft-status">{value.operations.map(op=>op==="answer"?"本地回答":op==="retest"?"本地复测":"读取手工包").join("、")||"未选择用途"} · 到期：{expiryDescription(value.expires_at)}</p>{grantActions}</>:<dl className="tide-ai-facts">
+    <div><dt>固定版本</dt><dd>资产 v{value.asset.version}{base?` · 授权记录 v${base.version}`:" · 未保存授权"}</dd></div>
+    <div><dt>用途</dt><dd>{value.purpose.trim()||"未填写"}</dd></div>
+    <div><dt>使用范围</dt><dd>{value.operations.map(op=>op==="answer"?"本地回答":op==="retest"?"本地复测":"读取手工包").join("、")||"未选择"}</dd></div>
+    <div><dt>到期</dt><dd>{expiryDescription(value.expires_at)}</dd></div>
+  </dl>}{!isNewDraft?grantActions:null}<p>{value.state==="revoked"?"这份授权已撤回，不能再凭它创建新任务。以前取出的手工包不会被远程删除。":value.state==="granted"?"撤回后将停止这份授权的后续使用，已采用的资产版本与历史记录保留。":"保存候选不会授予使用权限。请先核对版本、用途与期限。"}</p><details><summary>固定资产 · v{value.asset.version} · {value.asset.content_sha256.slice(0,10)}</summary><p>固定资产 {value.asset.document_id} · v{value.asset.version}</p></details>{!isNewDraft?grantTextFields:null}<label>授权到期时间（本地时间）<input type="datetime-local" step="1" disabled={busy||!documentLease.canWrite||!!write.current||value.state==="revoked"} value={expiry??localExpiryValue(value.expires_at)??""} onChange={e=>{expiryRef.current=e.target.value;setExpiry(e.target.value);publish();}}/></label><p>当前到期：{expiryDescription(value.expires_at)}{expiry!==null?" · 请应用或取消修改":""}</p>{localExpiryValue(value.expires_at)===null?<><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={busy||!documentLease.canWrite||value.state==="revoked"} onClick={()=>{expiryRef.current="";setExpiry("");publish();}}>修改为不限时</button></>:null}{expiry!==null?<><button disabled={busy||!documentLease.canWrite||value.state==="revoked"} onClick={()=>{try{const n=parseLocalExpiry(expiry, value.expires_at);edit({expires_at:n});expiryRef.current=null;setExpiry(null);publish();}catch(e){setError(e instanceof Error?e.message:"到期时间无效，原时间保留。");}}}>应用授权到期时间</button><button onClick={()=>{expiryRef.current=null;setExpiry(null);publish();}}>取消授权到期时间修改</button></>:null}<label>授权使用端<select disabled={busy||value.state==="revoked"||!!write.current||!!request.current} value={value.consumer} onChange={e=>edit({consumer:e.target.value as AssetContextGrant["consumer"],operations:e.target.value==="local-machine"?["answer"]:["read_packet"]})}><option value="manual-context-packet">手工上下文包</option><option value="local-machine">本地机器回答与复测</option></select></label>{value.consumer==="local-machine"?<fieldset disabled={busy||value.state==="revoked"||!!write.current||!!request.current}><legend>独立允许的模型用途</legend>{(["answer","retest"] as const).map(op=><label key={op}><input type="checkbox" checked={value.operations.includes(op)} onChange={e=>edit({operations:e.target.checked?[...value.operations,op]:value.operations.filter(x=>x!==op)})}/>{op==="answer"?"回答":"独立复测"}</label>)}</fieldset>:null}{dirty||expiry!==null?<small>有未保存的修改</small>:null}<RawReceiptButton label="完整使用授权" payload={value}/>
+
   </>:null}
   {onUse&&value?.consumer==="local-machine"?<>{(["answer","retest"] as const).map(op=><button key={op} disabled={busy||dirty||expiry!==null||!!write.current||!!request.current||value.state!=="granted"||!value.operations.includes(op)} onClick={()=>void use(op)}>{op==="answer"?"使用实际资产授权进入回答":"使用实际资产授权进入复测"}</button>)}</>:null}</div>
   <div className="tide-ai-feedback">
@@ -150,7 +186,9 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
    </div><p role="status">{receipt.duplicate?"已取回原手工包，未发送或执行。":"已准备手工包，未发送或执行。"}</p></>:null}{message?<p role="status">{message}</p>:null}{error!=null?<><p role="alert">{failureMessage(error)}</p><RawReceiptButton label="资产授权错误详细信息" payload={error}/></>:null}
   </div>
   <div className="tide-ai-actions">
-   {value?<button className="tide-primary" disabled={showPacket||value.consumer!=="manual-context-packet"||busy||expiry!==null||!!write.current||(!request.current&&(dirty||value.state!=="granted"))} onClick={()=>void packet()}>{request.current?"重试原手工包请求":"准备手工上下文包"}</button>:<button disabled={busy} onClick={start}>为当前已采用资产新建授权</button>}
+   {value?<button className="tide-primary" disabled={showPacket||value.consumer!=="manual-context-packet"||busy||expiry!==null||!!write.current||(!request.current&&(dirty||value.state!=="granted"))} onClick={()=>void packet()}>{request.current?"重试原手工包请求":"准备手工上下文包"}</button>:adopted?(anchoredGrant?null:newGrant):<p>{asset?"请先采用资产再授权。":"保存并采用资产后，可为该版本单独授权。"}</p>}
   </div>
   </section>;
+  return <>{actionHost&&newGrant?createPortal(newGrant,actionHost):null}
+    {draftHost&&isNewDraft?createPortal(panel,draftHost):panel}</>;
 }

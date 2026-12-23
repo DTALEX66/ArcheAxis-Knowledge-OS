@@ -30,7 +30,8 @@ def stage_runtime(*, repository: Path, destination: Path, _backend_in_place: boo
     repository = growth.safe(repository)
     destination = growth.safe(destination)
     ignored_root = (repository / ".project-local").resolve()
-    if ignored_root not in destination.parents:
+    if (ignored_root not in destination.parents
+            and not growth.reviewed_runtime_destination(repository, destination)):
         raise RuntimeError("desktop runtime destination must stay under repository .project-local")
     if _backend_in_place:
         # The authoritative stager just exclusively created this empty root.

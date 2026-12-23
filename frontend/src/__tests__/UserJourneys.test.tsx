@@ -67,7 +67,7 @@ describe("SIMULATED configuration read → diagnose → save → read", () => {
     ["openai", "http://127.0.0.1:1234", "/v1/models", { data: [{ id: "chosen" }] }],
     ["ollama", "http://127.0.0.1:11434/", "/api/tags", { models: [{ name: "chosen" }] }],
   ])("diagnoses %s at %s and preserves bindings", async (protocol, endpoint, path, inventory) => {
-    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => inventory }); vi.stubGlobal("fetch", fetcher);
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify(inventory), { status: 200, headers: {"Content-Type":"application/json"} })); vi.stubGlobal("fetch", fetcher);
     const user = await open(); await user.selectOptions(screen.getByLabelText("协议"), protocol as string);
     await user.clear(screen.getByLabelText("本地服务地址")); await user.type(screen.getByLabelText("本地服务地址"), endpoint as string);
     await user.click(screen.getByRole("button", { name: "测试连接" })); await screen.findByText(/已找到模型，尚未测试回答/);
@@ -83,18 +83,20 @@ describe("SIMULATED configuration read → diagnose → save → read", () => {
     await user.click(save); await screen.findByText(/已保存版本 4/);
     await user.click(screen.getByRole("button", { name: "读取模型配置" }));
     expect(screen.getByLabelText("超时秒数")).toHaveValue(amendedTimeout);
-    expect(screen.getByLabelText("本地服务地址")).toHaveValue((endpoint as string).replace(/\/+$/, ""));
-    expect(saved.profiles.local.endpoint).toBe((endpoint as string).replace(/\/+$/, ""));
+    const expectedEndpoint = protocol === "openai" && endpoint === "http://127.0.0.1:1234"
+      ? "http://127.0.0.1:1234/v1" : (endpoint as string).replace(/\/+$/, "");
+    expect(screen.getByLabelText("本地服务地址")).toHaveValue(expectedEndpoint);
+    expect(saved.profiles.local.endpoint).toBe(expectedEndpoint);
     expect(screen.getByLabelText("AI 回答 / 深度")).toHaveValue("local");
     expect(saved.profiles.local.protocol).toBe(protocol);
   });
   it.each([null, { data: {} }, { data: [{ id: "" }] }, { models: [] }])("rejects malformed inventory %j", async inventory => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => inventory })); const user = await open();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(inventory), { status: 200, headers: {"Content-Type":"application/json"} }))); const user = await open();
     await user.click(screen.getByRole("button", { name: "测试连接" })); await screen.findByText(/响应格式不正确/);
     expect(screen.queryByText(/已找到模型，尚未测试回答/)).toBeNull();
   });
   it("retains input after HTTP failure and supports retry", async () => {
-    const fetcher = vi.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValue({ ok: true, json: async () => ({ data: [{ id: "unsaved" }] }) });
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValue(new Response(JSON.stringify({ data: [{ id: "unsaved" }] }), {status:200}));
     vi.stubGlobal("fetch", fetcher); const user = await open();
     await user.clear(screen.getByLabelText("模型名称")); await user.type(screen.getByLabelText("模型名称"), "unsaved");
     await user.click(screen.getByRole("button", { name: "测试连接" })); await screen.findByText(/本地数据暂时不可用/);
@@ -106,7 +108,7 @@ describe("SIMULATED configuration read → diagnose → save → read", () => {
     await user.click(screen.getByRole("button", { name: "测试连接" })); await screen.findByText(/已找到模型，尚未测试回答/);
   });
   it("does not claim an absent configured model is available", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [{ id: "different" }] }) }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [{ id: "different" }] }), {status:200})));
     const user = await open(); await user.click(screen.getByRole("button", { name: "测试连接" }));
     await screen.findByText(/所选模型不在目录中/);
   });
@@ -115,7 +117,7 @@ describe("SIMULATED configuration read → diagnose → save → read", () => {
     vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(done => { resolve = done; })));
     const user = await open(); await user.click(screen.getByRole("button", { name: "测试连接" }));
     await user.clear(screen.getByLabelText("模型名称")); await user.type(screen.getByLabelText("模型名称"), "changed");
-    await act(async () => { resolve({ ok: true, json: async () => ({ data: [{ id: "chosen" }] }) }); });
+    await act(async () => { resolve(new Response(JSON.stringify({ data: [{ id: "chosen" }] }), {status:200})); });
     expect(screen.queryByText(/已找到模型，尚未测试回答|连接成功/)).toBeNull();
     expect(screen.getByRole("button", { name: "测试连接" })).toBeEnabled();
   });

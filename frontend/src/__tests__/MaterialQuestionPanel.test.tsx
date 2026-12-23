@@ -75,7 +75,7 @@ it("checks only original CRLF and emoji bytes locally without a question, model 
 });
 
 it("selects complete graphemes in both directions by keyboard without changing the pinned text",async()=>{
- const text="甲\r\n👩‍🔬e\u0301乙",quote="👩‍🔬e\u0301";
+ const text="甲\r\n👩\u200d🔬e\u0301乙",quote="👩\u200d🔬e\u0301";
  render(<MaterialQuestionPanel material={material} text={text}/>);
  const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
  area.focus();

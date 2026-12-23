@@ -7,7 +7,7 @@ import type { AiAsset, AssetSnapshot, AssetReview, AssetContextGrant, AssetPacke
 import type { ObjectReference } from "../api/generated/research-contract";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { localExpiryValue, parseLocalExpiry, expiryDescription } from "../presentation/localExpiry";
-import { failureMessage, stateLabel } from "../presentation/labels";
+import { failureMessage } from "../presentation/labels";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { ObjectReferencePicker } from "../components/ObjectReferencePicker";
 import { AiAssetPacketPanel } from "../components/AiAssetPacketPanel";
@@ -21,6 +21,39 @@ const object=(v:unknown):Obj=>{if(!v||typeof v!=="object"||Array.isArray(v))thro
 const ordered=(v:unknown):unknown=>Array.isArray(v)?v.map(ordered):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,ordered(x)])):v;
 const equal=(a:unknown,b:unknown)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
 const snapshot=(d:DocumentDto):AssetSnapshot=>({document_id:d.document_id,version:d.version,content_sha256:d.content_sha256});
+function matchesAssetRow(row:MachineDocumentSummaryDto, doc:DocumentDto){
+  return doc.document_id===row.document_id&&doc.version===row.version&&doc.content_sha256===row.content_sha256&&doc.title===row.title;
+}
+function assetStage(asset:AiAsset){
+  if(asset.state==="withdrawn")return {state:"已撤回",next:"查看历史"};
+  if(asset.state==="adopted")return {state:"已采用",next:"查看固定版与使用授权"};
+  if(asset.review?.outcome==="passed")return {state:"评审通过 · 待采用",next:"查看评审与采用"};
+  if(asset.review?.outcome==="failed")return {state:"评审未通过",next:"查看依据与修订"};
+  if(asset.review?.outcome==="unmeasured")return {state:"评审未完成",next:"查看依据并继续评审"};
+  return {state:"待评审",next:"核对来源并评审"};
+}
+function AssetQueueRow({row,selected,disabled,parseAsset,onOpen}:{
+  row:MachineDocumentSummaryDto;selected:boolean;disabled:boolean;parseAsset:(value:unknown)=>AiAsset|null;onOpen:()=>void;
+}){
+  const [result,setResult]=useState<{asset:AiAsset|null}|null>(null);
+  useEffect(()=>{
+    let active=true;
+    setResult(null);
+    void coreCommand<DocumentDto>("document_get",{document_id:row.document_id}).then(doc=>{
+      if(!active)return;
+      const asset=matchesAssetRow(row,doc)?parseAsset(object(object(doc.editor_json).attrs).archeaxis_ai_asset):null;
+      setResult({asset});
+    }).catch(()=>{if(active)setResult({asset:null});});
+    return ()=>{active=false;};
+  },[row.document_id,row.version,row.content_sha256,row.title,parseAsset]);
+  const stage=result?.asset?assetStage(result.asset):null;
+  return <li>
+    <div className="tide-queue-record"><button type="button" className="tide-queue-title" aria-current={selected?"true":undefined}
+      disabled={disabled} onClick={onOpen}>{row.title} · v{row.version}</button>
+      <span className="tide-ai-chip">{stage?.state??(result?"状态未核对":"正在读取状态…")}</span></div>
+    <small>{stage?.next??"打开记录查看固定版本"}</small>
+  </li>;
+}
 const blank=():Draft=>({value:{schema:"archeaxis.ai-asset/v1",kind:"memory",content:"",purpose:"",scope:[],provenance:[],expires_at:null,state:"candidate",members:[],conflicts:[],revises:null,review:null,source_payload:null},envelope:{type:"doc",content:[]},base:null,serial:0,dirty:false});
 /** Parser supplied by the generated-contract integration. Never strip unsupported fields. */
 export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,packetCommand,onUseAsset}: {
@@ -28,7 +61,13 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   parseGrant:(value:unknown)=>AssetContextGrant|null;packetCommand:(request:AssetPacketRequest)=>Promise<AssetPacketResponse>;onUseAsset?:(request:AssetPacketRequest)=>void;
 }) {
   const draft=useRef<Draft>(blank()),attempt=useRef<Attempt|null>(null),saving=useRef(false),mounted=useRef(true),epoch=useRef(0),listEpoch=useRef(0),historyEpoch=useRef(0),owner=useId();
-  const [,redraw]=useState(0),[rows,setRows]=useState<MachineDocumentSummaryDto[]>([]),[cursor,setCursor]=useState<string|null>(null),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null),[message,setMessage]=useState("");
+  const [,redraw]=useState(0),[rows,setRows]=useState<MachineDocumentSummaryDto[]>([]),[cursor,setCursor]=useState<string|null>(null),[listRevision,setListRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null),[message,setMessage]=useState("");
+  const [editorOpen,setEditorOpen]=useState(false),[visibleCount,setVisibleCount]=useState(6);
+  const [listing,setListing]=useState(true),[listFailure,setListFailure]=useState<{reason:unknown}|null>(null);
+  const editorId=useId(),assetTitle=useRef<HTMLHeadingElement>(null),editorTitle=useRef<HTMLHeadingElement>(null);
+  const newCandidateButton=useRef<HTMLButtonElement>(null);
+  const [grantActionHost,setGrantActionHost]=useState<HTMLDivElement|null>(null);
+  const [grantDraftHost,setGrantDraftHost]=useState<HTMLDivElement|null>(null);
   const [unsupported,setUnsupported]=useState<DocumentDto|null>(null),[history,setHistory]=useState<DocumentDto|null>(null),[historyVersion,setHistoryVersion]=useState("1");
   const [picker,setPicker]=useState<"scope"|"provenance"|"members"|"conflicts"|"revises"|"rubric"|null>(null),pickerRef=useRef<typeof picker>(null);
   const [raw,setRaw]=useState<string|null>(null),rawRef=useRef<string|null>(null),[expiry,setExpiry]=useState<string|null>(null),expiryRef=useRef<string|null>(null),[rubric,setRubric]=useState<MachineRubricDto|null>(null),[review,setReview]=useState<AssetReview|null>(null);
@@ -41,9 +80,19 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   function edit(change:Partial<AiAsset>){if(saving.current||!documentLease.canWrite||unsupported||draft.current.value.state==="withdrawn")return;historyEpoch.current++;draft.current={...draft.current,value:{...draft.current.value,...change,state:"candidate",review:null},serial:draft.current.serial+1,dirty:true};setReview(null);setRubric(null);publish();}
   const blocked=()=>{if(saving.current||draft.current.dirty||attempt.current||pickerRef.current||rawRef.current!==null||expiryRef.current!==null||reviewPending.current){setMessage("请先保存或取消当前编辑。");return true;}return false;};
   function readAsset(d:DocumentDto){const asset=parseAsset(object(object(d.editor_json).attrs).archeaxis_ai_asset);if(!asset)throw new Error("资产元数据不兼容；完整原文只读");return asset;}
-  async function list(next?:string){const seq=++listEpoch.current;try{const page=await coreCommand<MachineDocumentsPageDto>("ai_assets_list",next?{cursor:next}:{});if(seq===listEpoch.current&&mounted.current){setRows(old=>next?[...old,...page.items.filter(x=>!old.some(y=>x.document_id===y.document_id))]:page.items);setCursor(page.next_cursor);setLoaded(true);}}catch(e){if(seq===listEpoch.current&&mounted.current)setError(e);}}
+  async function list(next?:string){
+    const seq=++listEpoch.current;setListing(true);setListFailure(null);
+    try{
+      const page=await coreCommand<MachineDocumentsPageDto>("ai_assets_list",next?{cursor:next}:{});
+      if(seq!==listEpoch.current||!mounted.current)return;
+      setRows(old=>next?[...old,...page.items.filter(x=>!old.some(y=>x.document_id===y.document_id))]:page.items);
+      if(!next)setVisibleCount(6);
+      setCursor(page.next_cursor);setListRevision(seq);
+    }catch(reason){if(seq===listEpoch.current&&mounted.current)setListFailure({reason});}
+    finally{if(seq===listEpoch.current&&mounted.current)setListing(false);}
+  }
   useEffect(()=>{mounted.current=true;void list();return()=>{mounted.current=false;epoch.current++;listEpoch.current++;historyEpoch.current++;window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner,dirty:false}}));};},[]);
-  async function open(id:string){if(blocked())return;const seq=++epoch.current,serial=draft.current.serial;setBusy(true);setError(null);try{const doc=await coreCommand<DocumentDto>("document_get",{document_id:id});if(seq!==epoch.current||!mounted.current)return;if(doc.document_id!==id)throw new Error("资产身份不符");if(serial!==draft.current.serial||draft.current.dirty){setMessage("读取期间编辑已保留。");return;}let value:AiAsset;try{value=readAsset(doc);}catch{setUnsupported(doc);return;}draft.current={value:structuredClone(value),envelope:structuredClone(object(doc.editor_json)),base:doc,serial:0,dirty:false};setUnsupported(null);setHistory(null);setReview(null);setRubric(null);publish();}catch(e){if(seq===epoch.current&&mounted.current)setError(e);}finally{if(seq===epoch.current&&mounted.current)setBusy(false);}}
+  async function open(row:MachineDocumentSummaryDto){if(blocked())return;const id=row.document_id;const seq=++epoch.current,serial=draft.current.serial;setBusy(true);setError(null);try{const doc=await coreCommand<DocumentDto>("document_get",{document_id:id});if(seq!==epoch.current||!mounted.current)return;if(!matchesAssetRow(row,doc))throw new Error("资产版本或内容已变化，请刷新列表后重新选择。");if(serial!==draft.current.serial||draft.current.dirty){setMessage("读取期间编辑已保留。");return;}let value:AiAsset;try{value=readAsset(doc);}catch{setUnsupported(doc);setEditorOpen(false);return;}draft.current={value:structuredClone(value),envelope:structuredClone(object(doc.editor_json)),base:doc,serial:0,dirty:false};setUnsupported(null);setEditorOpen(false);setHistory(null);setReview(null);setRubric(null);publish();}catch(e){if(seq===epoch.current&&mounted.current){setError(e);setMessage("未打开该资产。请刷新列表后重试。");}}finally{if(seq===epoch.current&&mounted.current)setBusy(false);}}
   function verify(d:DocumentDto,f:Attempt){return d.document_id===f.id&&d.version===f.version&&d.title===f.title&&d.source_id===f.source_id&&d.source_revision===f.source_revision&&equal(d.editor_json,object(f.payload.body).editor_json)&&equal(readAsset(d),f.value);}
   async function save(state?:SaveAction){try{await documentLease.write(()=>saveAsset(state));}catch(error){setError(error);}}
   async function saveAsset(state?:SaveAction){if(saving.current||unsupported)return;if(pickerRef.current||rawRef.current!==null||expiryRef.current!==null){setMessage("先提交或取消临时输入。");return;}const current=draft.current;
@@ -65,35 +114,109 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   function reference(ref:ObjectReference){const target=pickerRef.current;if(target!=="scope"&&target!=="provenance")return;edit({[target]:[...draft.current.value[target],ref]});selectPicker(null);}
   function picked(s:AssetSnapshot,doc:DocumentDto){const target=pickerRef.current;if(target==="rubric"){if(!draft.current.base||draft.current.dirty)return;try{const value=assertCoreDto<MachineRubricDto>("MachineRubricDto",object(object(doc.editor_json).attrs).archeaxis_machine_rubric);setRubric(value);setReview({asset:snapshot(draft.current.base),rubric:s,reviewer:"",basis:"",judgments:value.criteria.map(c=>({criterion_id:c.criterion_id,outcome:"unmeasured",basis:""})),outcome:"unmeasured"});}catch(e){setError(e);}}else if(target==="members"||target==="conflicts")edit({[target]:[...draft.current.value[target],s]});else if(target==="revises")edit({revises:s});selectPicker(null);}
   const current=draft.current,v=current.value,readonly=busy||!documentLease.canWrite||v.state==="withdrawn"||!!unsupported,adoptionReview=review??v.review;
-  return <section aria-label="AI 基础资产" className="tide-ai-pair tide-assets">
-  <section className="tide-ai-panel">
-   <h2>AI 基础资产</h2>
-   <div className="tide-ai-body" role="region" aria-label="资产内容与评审" tabIndex={0}>
-   {!documentLease.canWrite?<p role="status">另一视图正在编辑，当前只读。</p>:null}<div className="tide-asset-library"><details><summary>查看说明</summary><p>保存候选后先评审，再决定是否采用。</p><p>采用不会自动授权 AI 使用。</p></details><button disabled={busy} onClick={()=>void list()}>刷新资产</button><button disabled={busy} onClick={()=>{if(!blocked()){epoch.current++;historyEpoch.current++;draft.current=blank();setUnsupported(null);setHistory(null);setReview(null);setRubric(null);publish();}}}>新建资产候选</button>{loaded&&!rows.length&&!error?<p>先填写资产内容。</p>:null}<ul className="tide-asset-rows">{rows.map(r=><li key={r.document_id}><button onClick={()=>void open(r.document_id)}>{r.title} · v{r.version}</button></li>)}</ul>{cursor?<button onClick={()=>void list(cursor)}>更多资产</button>:null}</div>
-  <div className="tide-asset-fields">{unsupported?<><h3>不兼容资产只读</h3><RawReceiptButton label="完整资产原文" payload={unsupported}/><button onClick={()=>setUnsupported(null)}>返回保留草稿</button></>:<><h3>{current.base?`资产版本 ${current.base.version}`:"资产候选草稿"}</h3><p>状态：{stateLabel(v.state)}{current.dirty?" · 未保存":current.base?"":" · 草稿"}</p>
+  const feedback = <>{message?<p role="status">{message}</p>:null}{error!=null?<><p role="alert">{failureMessage(error)}</p><RawReceiptButton label="资产操作失败" payload={error}/></>:null}</>;
+  const recoveryActions=attempt.current?<div className="tide-ai-actions"><button disabled={busy} onClick={()=>void save()}>重试原资产保存</button><button disabled={busy} onClick={()=>void reconcile()}>核对原资产保存</button></div>:null;
+  const selection=current.base&&!unsupported?current.base:null;
+  const stage=selection?assetStage(v):null;
+  const recordLabel=selection?`《${selection.title}》 · v${selection.version}`:"资产候选草稿";
+  const editLabel=v.state==="withdrawn"||!documentLease.canWrite?"查看内容与历史":"编辑资产";
+  const reviewDisabled=readonly||v.state!=="candidate"||current.dirty||!current.base||!!attempt.current;
+  function newCandidate(){
+    if(blocked())return;
+    epoch.current++;historyEpoch.current++;draft.current=blank();setUnsupported(null);setHistory(null);setReview(null);setRubric(null);
+    setError(null);setMessage("");setEditorOpen(true);publish();
+  }
+  function closeEditor(){if(blocked())return;setEditorOpen(false);(assetTitle.current??newCandidateButton.current)?.focus();}
+  useEffect(()=>{if(selection&&!editorOpen)assetTitle.current?.focus();},[selection?.document_id,selection?.version]);
+  useEffect(()=>{if(editorOpen)editorTitle.current?.focus();},[editorOpen]);
+  return <section aria-label="AI 基础资产" className="tide-ai-pair tide-assets tide-ai-overview">
+  <div className="tide-ai-asset-main">
+  <div className="tide-grant-draft-host" ref={setGrantDraftHost}/>
+  <section className="tide-ai-panel tide-ai-editor" id={editorId} hidden={!editorOpen||!!unsupported} aria-label="资产编辑与历史">
+  {editorOpen&&!unsupported?<>
+  <div className="tide-ai-actions tide-asset-editor-heading">
+   <h3 ref={editorTitle} tabIndex={-1}>{selection?(readonly&&!busy?"资产内容与历史":"编辑与评审资产") : "新建资产候选"}</h3>
+   <button type="button" onClick={closeEditor}>返回资产队列</button>
+  </div>
+  <div className="tide-ai-body tide-asset-fields">
+  {feedback}
+  {picker?<><ObjectReferencePicker disabled={busy} onPick={picker==="scope"||picker==="provenance"?reference:undefined} onSnapshot={picker!=="scope"&&picker!=="provenance"?picked:undefined} onOpenReference={onOpenReference}/><button onClick={()=>selectPicker(null)}>取消对象选择</button></>:null}
+  {review&&rubric?<fieldset disabled={readonly||current.dirty||!!attempt.current}><legend>人工评审当前候选版本</legend><p>{rubric.title} · v{review.rubric.version}</p><label>评审人<input value={review.reviewer} onChange={e=>setReview({...review,outcome:"unmeasured",reviewer:e.target.value})}/></label><label>评审依据<textarea value={review.basis} onChange={e=>setReview({...review,outcome:"unmeasured",basis:e.target.value})}/></label>{rubric.criteria.map((c,i)=><div key={c.criterion_id}><p>{c.label}：{c.expectation}</p><label>判定 {c.label}<select value={review.judgments[i].outcome} onChange={e=>setReview({...review,outcome:"unmeasured",judgments:review.judgments.map((j,n)=>n===i?{...j,outcome:e.target.value as typeof j.outcome}:j)})}><option value="unmeasured">未测量</option><option value="passed">通过</option><option value="failed">未通过</option></select></label><label>依据 {c.label}<textarea value={review.judgments[i].basis} onChange={e=>setReview({...review,outcome:"unmeasured",judgments:review.judgments.map((j,n)=>n===i?{...j,basis:e.target.value}:j)})}/></label></div>)}<button disabled={!review.reviewer.trim()||!review.basis.trim()||review.judgments.some(j=>!j.basis.trim())} onClick={()=>void save("review")}>保存人工评审（保留候选）</button><button disabled={!review.reviewer.trim()||!review.basis.trim()||review.judgments.some(j=>j.outcome!=="passed"||!j.basis.trim())} onClick={()=>setReview({...review,outcome:"passed"})}>确认全部人工评审通过</button><button onClick={()=>{setReview(null);setRubric(null);}}>取消未提交评审</button></fieldset>:null}
+  <div className="tide-asset-form-grid">
   <label>资产类型<select disabled={readonly} value={v.kind} onChange={e=>edit({kind:e.target.value as AiAsset["kind"],members:[]})}><option value="memory">记忆</option><option value="knowledge_package">知识包</option><option value="rule">规则</option><option value="skill">技能</option><option value="experience">经验</option></select></label>
-  {typeof v.content==="string"&&raw===null?<label>资产内容<textarea disabled={readonly} value={v.content} onChange={e=>edit({content:e.target.value})}/></label>:null}
-  {typeof v.content!=="string"?<><p>展开高级编辑可修改结构化内容。</p><pre aria-label="结构化内容原文">{JSON.stringify(v.content,null,2)}</pre></>:null}
-  <details><summary>高级：结构化内容与完整引用</summary><button disabled={readonly||raw!==null} onClick={()=>transient(JSON.stringify(v.content,null,2))}>编辑结构化内容</button><RawReceiptButton label="资产内容与引用详情" payload={v}/></details>
-  {raw!==null?<><label>结构化内容草稿<textarea disabled={readonly} value={raw} onChange={e=>transient(e.target.value)}/></label><button disabled={readonly} onClick={()=>{try{edit({content:JSON.parse(raw)});transient(null);}catch{setError("结构化内容不完整，原资产未改变。");}}}>应用结构化内容</button><button onClick={()=>transient(null)}>取消结构化编辑</button></>:null}
-  <label>资产用途<textarea disabled={readonly} value={v.purpose} onChange={e=>edit({purpose:e.target.value})}/></label>
+  <div className="tide-asset-expiry">
   <label>资产到期时间（本地时间）<input type="datetime-local" step="1" disabled={readonly} value={expiry??localExpiryValue(v.expires_at)??""} onChange={e=>{expiryRef.current=e.target.value;setExpiry(e.target.value);publish();}}/></label>
   <p>当前到期：{expiryDescription(v.expires_at)}{expiry!==null?" · 请应用或取消修改":""}</p>
   {localExpiryValue(v.expires_at)===null?<><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={readonly} onClick={()=>{expiryRef.current="";setExpiry("");publish();}}>修改为不限时</button></>:null}
   {expiry!==null?<><button disabled={readonly} onClick={()=>{try{const n=parseLocalExpiry(expiry, v.expires_at);edit({expires_at:n});expiryRef.current=null;setExpiry(null);publish();}catch(e){setError(e instanceof Error?e.message:"到期时间无效，原时间保留。");}}}>应用到期时间</button><button onClick={()=>{expiryRef.current=null;setExpiry(null);publish();}}>取消到期时间修改</button></>:null}
+  </div>
+  </div>
+  <div className="tide-asset-form-grid tide-asset-text-fields">
+  {typeof v.content==="string"&&raw===null?<label>资产内容<textarea disabled={readonly} value={v.content} onChange={e=>edit({content:e.target.value})}/></label>:null}
+  {typeof v.content!=="string"?<><p>展开高级编辑可修改结构化内容。</p><pre aria-label="结构化内容原文">{JSON.stringify(v.content,null,2)}</pre></>:null}
+  <label>资产用途<textarea disabled={readonly} value={v.purpose} onChange={e=>edit({purpose:e.target.value})}/></label>
+  </div>
+  <div className="tide-ai-actions tide-asset-save">
+     <button className="tide-primary" disabled={readonly||!!attempt.current} onClick={()=>void save()}>保存资产候选</button>
+  </div>
+  {recoveryActions}
+  <details><summary>高级：结构化内容与完整引用</summary><button disabled={readonly||raw!==null} onClick={()=>transient(JSON.stringify(v.content,null,2))}>编辑结构化内容</button><RawReceiptButton label="资产内容与引用详情" payload={v}/></details>
+  {raw!==null?<><label>结构化内容草稿<textarea disabled={readonly} value={raw} onChange={e=>transient(e.target.value)}/></label><button disabled={readonly} onClick={()=>{try{edit({content:JSON.parse(raw)});transient(null);}catch{setError("结构化内容不完整，原资产未改变。");}}}>应用结构化内容</button><button onClick={()=>transient(null)}>取消结构化编辑</button></>:null}
+  <div className="tide-asset-form-grid tide-asset-reference-fields">
   {(["provenance","scope"] as const).map(key=><fieldset key={key}><legend>{key==="provenance"?"实际来源":"适用范围"}</legend><button disabled={readonly} onClick={()=>selectPicker(key)}>添加{key==="provenance"?"来源":"范围"}</button>{v[key].map((r,i)=><div key={i}><button onClick={()=>onOpenReference?.(r)}>查看固定引用 {i+1}</button>{r.kind==="knowledge"?<KnowledgeCurrentnessNotice knowledgeId={r.knowledge_id} onOpenReference={onOpenReference}/>:null}<button disabled={readonly} onClick={()=>edit({[key]:v[key].filter((_,j)=>j!==i)})}>移除{{provenance:"来源",scope:"范围",members:"成员",conflicts:"冲突"}[key]} {i+1}</button></div>)}</fieldset>)}
   {(["members","conflicts"] as const).map(key=><fieldset key={key}><legend>{key==="members"?"知识包成员版本":"冲突版本"}</legend><button disabled={readonly||(key==="members"&&v.kind!=="knowledge_package")} title={key==="members"&&v.kind!=="knowledge_package"?"仅知识包类型可以添加成员版本":readonly?"当前资产只读或没有写入权限":undefined} onClick={()=>selectPicker(key)}>添加{key==="members"?"成员":"冲突"}版本</button>{v[key].map((s,i)=><div key={i}><button onClick={()=>onOpenReference?.({kind:"document",document_id:s.document_id,version:s.version,block_id:null})}>查看{key==="members"?"成员":"冲突"} {i+1} · v{s.version}</button><button disabled={readonly} onClick={()=>edit({[key]:v[key].filter((_,j)=>j!==i)})}>移除{{provenance:"来源",scope:"范围",members:"成员",conflicts:"冲突"}[key]} {i+1}</button></div>)}</fieldset>)}
+  </div>
   <button disabled={readonly} onClick={()=>selectPicker("revises")}>选择修订原版本</button>{v.revises?<><button onClick={()=>onOpenReference?.({kind:"document",document_id:v.revises!.document_id,version:v.revises!.version,block_id:null})}>查看被修订版本 {v.revises.version}</button><button disabled={readonly} onClick={()=>edit({revises:null})}>取消修订关联</button></>:null}
-  {picker?<><ObjectReferencePicker disabled={busy} onPick={picker==="scope"||picker==="provenance"?reference:undefined} onSnapshot={picker!=="scope"&&picker!=="provenance"?picked:undefined} onOpenReference={onOpenReference}/><button onClick={()=>selectPicker(null)}>取消对象选择</button></>:null}
-  <button disabled={readonly||v.state!=="candidate"||current.dirty||!current.base||!!attempt.current} title={readonly||v.state!=="candidate"||current.dirty||!current.base||!!attempt.current?"需要先保存候选版本且没有未保存修改":undefined} onClick={()=>selectPicker("rubric")}>选择实际评审准则</button>{review&&rubric?<fieldset disabled={readonly||current.dirty||!!attempt.current}><legend>人工评审当前候选版本</legend><p>{rubric.title} · v{review.rubric.version}</p><label>评审人<input value={review.reviewer} onChange={e=>setReview({...review,outcome:"unmeasured",reviewer:e.target.value})}/></label><label>评审依据<textarea value={review.basis} onChange={e=>setReview({...review,outcome:"unmeasured",basis:e.target.value})}/></label>{rubric.criteria.map((c,i)=><div key={c.criterion_id}><p>{c.label}：{c.expectation}</p><label>判定 {c.label}<select value={review.judgments[i].outcome} onChange={e=>setReview({...review,outcome:"unmeasured",judgments:review.judgments.map((j,n)=>n===i?{...j,outcome:e.target.value as typeof j.outcome}:j)})}><option value="unmeasured">未测量</option><option value="passed">通过</option><option value="failed">未通过</option></select></label><label>依据 {c.label}<textarea value={review.judgments[i].basis} onChange={e=>setReview({...review,outcome:"unmeasured",judgments:review.judgments.map((j,n)=>n===i?{...j,basis:e.target.value}:j)})}/></label></div>)}<button disabled={!review.reviewer.trim()||!review.basis.trim()||review.judgments.some(j=>!j.basis.trim())} onClick={()=>void save("review")}>保存人工评审（保留候选）</button><button disabled={!review.reviewer.trim()||!review.basis.trim()||review.judgments.some(j=>j.outcome!=="passed"||!j.basis.trim())} onClick={()=>setReview({...review,outcome:"passed"})}>确认全部人工评审通过</button><button onClick={()=>{setReview(null);setRubric(null);}}>取消未提交评审</button></fieldset>:null}
   {current.base?<p>正在查看《{current.base.title}》第 {current.base.version} 版。{v.state==="withdrawn"?"已撤回，保留历史版本。":current.dirty?"修改尚未生效，请先保存当前版本。":v.state==="adopted"?"已采用。撤回后停止后续使用，旧版本和已产生的历史记录仍保留。":adoptionReview?.outcome==="passed"?"评审已通过，采用后仍需另行授权使用。":"请先完成人工评审，通过后才能采用。"}</p>:<p>先保存候选，再评审和采用。保存候选不会授权 AI 使用。</p>}
-  {v.review?<RawReceiptButton label="已保存资产评审" payload={v.review}/>:null}
-  <label>历史版本<input value={historyVersion} onChange={e=>{historyEpoch.current++;setHistoryVersion(e.target.value);}}/></label><button disabled={!current.base||busy} title={!current.base?"需要先保存或读取一个资产版本":undefined} onClick={()=>void readHistory()}>读取资产历史</button>{history?<><p>历史 v{history.version} 只读</p><RawReceiptButton label="完整资产历史" payload={history}/></>:null}{v.source_payload!==null?<RawReceiptButton label="保全来源载荷" payload={v.source_payload}/>:null}</>}{message?<p role="status">{message}</p>:null}{error!=null?<><p role="alert">{failureMessage(error)}</p><RawReceiptButton label="资产操作失败" payload={error}/></>:null}</div>
-   </div>
-   {!unsupported?<div className="tide-ai-actions">
-     <button className="tide-primary" disabled={readonly||!!attempt.current} onClick={()=>void save()}>保存资产候选</button><button disabled={readonly||!!attempt.current||current.dirty||adoptionReview?.outcome!=="passed"} title={adoptionReview?.outcome!=="passed"?"需要人工评审全部通过":readonly?"当前资产只读或没有写入权限":undefined} onClick={()=>void save("adopted")}>明确采用此评审版本</button><button disabled={readonly||!!attempt.current||!current.base||current.dirty} title={!current.base?"需要先保存或读取一个资产版本":current.dirty?"需要先保存当前修改":undefined} onClick={()=>void save("withdrawn")}>撤回资产</button>{attempt.current?<><button disabled={busy} onClick={()=>void save()}>重试原资产保存</button><button disabled={busy} onClick={()=>void reconcile()}>核对原资产保存</button></>:null}
-   </div>:null}
+  <label>历史版本<input value={historyVersion} onChange={e=>{historyEpoch.current++;setHistoryVersion(e.target.value);}}/></label><button disabled={!current.base||busy} title={!current.base?"需要先保存或读取一个资产版本":undefined} onClick={()=>void readHistory()}>读取资产历史</button>{history?<><p>历史 v{history.version} 只读</p><RawReceiptButton label="完整资产历史" payload={history}/></>:null}{v.source_payload!==null?<RawReceiptButton label="保全来源载荷" payload={v.source_payload}/>:null}</div></>:null}
   </section>
-  <AiAssetPacketPanel asset={current.dirty||attempt.current?null:current.base} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packetCommand} onUse={onUseAsset}/>
+  <section className="tide-ai-panel tide-ai-queue" aria-label="已保存资产与评审队列">
+    <h2>资产与评审队列</h2>
+    <p className="tide-ai-muted">固定版本逐项评审；采用后仍需单独授权。</p>
+    <div className="tide-ai-actions tide-queue-toolbar">
+      <button ref={newCandidateButton} type="button" className="tide-primary" disabled={busy} onClick={newCandidate}>新建资产候选</button>
+      <button type="button" disabled={busy||listing} onClick={()=>void list()}>刷新资产</button>
+    </div>
+    {listing?<p role="status">正在读取资产队列…</p>:null}
+    {listFailure?<div><p role="alert">资产列表读取失败，请刷新。{rows.length?"保留上次读取的列表，当前未重新核对。":""}</p><RawReceiptButton label="资产列表读取失败" payload={listFailure.reason}/></div>:null}
+    {listRevision>0&&!listing&&!listFailure&&!rows.length?<div className="tide-ai-empty"><strong>还没有已保存的资产</strong><p>新建候选，记录用途和来源，再评审是否采用。</p></div>:null}
+    <ul className="tide-asset-rows">{rows.slice(0,visibleCount).map(row=><AssetQueueRow key={`${listRevision}:${row.document_id}:${row.version}:${row.content_sha256}`}
+      row={row} parseAsset={parseAsset} selected={!!selection&&matchesAssetRow(row,selection)} disabled={busy} onOpen={()=>void open(row)}/>)}</ul>
+    {rows.length>visibleCount?<button type="button" onClick={()=>setVisibleCount(n=>n+6)}>显示更多已读取资产</button>:
+      cursor?<button type="button" disabled={listing} onClick={()=>{setVisibleCount(n=>n+6);void list(cursor);}}>更多资产</button>:null}
+    {!editorOpen&&!unsupported?<>{feedback}{recoveryActions}</>:null}
+  </section>
+  </div>
+  <div className="tide-ai-asset-inspector">
+  <section className="tide-ai-panel tide-ai-selection" aria-label="固定版本与下一步">
+    <h2>固定版本与下一步</h2>
+    {unsupported?<><h3>不兼容资产只读</h3><RawReceiptButton label="完整资产原文" payload={unsupported}/><button onClick={()=>setUnsupported(null)}>返回保留草稿</button>{feedback}</>:
+      !selection&&!editorOpen?<div className="tide-ai-empty"><strong>尚未选择资产</strong><p>选择左侧记录查看状态、来源与适用范围。未选择固定版本时不能新建使用授权。</p></div>:
+      <>
+       <div className="tide-fixed-title">
+        <h3 ref={assetTitle} tabIndex={-1}>{recordLabel}</h3>
+        <span className="tide-ai-chip">{current.dirty?"未保存的候选":stage?.state??"候选草稿"}</span>
+       </div>
+       <div className="tide-ai-actions tide-fixed-authorization" ref={setGrantActionHost}/>
+       <dl className="tide-ai-facts">
+        <div><dt>用途</dt><dd>{v.purpose||"未填写"}</dd></div>
+        <div><dt>来源</dt><dd>{v.provenance.length?`${v.provenance.length} 项固定引用`:"未添加"}</dd></div>
+        <div><dt>适用范围</dt><dd>{v.scope.length?`${v.scope.length} 项范围引用`:"未填写"}</dd></div>
+        <div><dt>资产到期</dt><dd>{expiryDescription(v.expires_at)}</dd></div>
+       </dl>
+       {v.state==="withdrawn"?<p>这个版本不能再用于新任务；旧版本与历史仍可查。</p>:
+         v.state==="adopted"&&!current.dirty?<p>采用此固定版本不会自动授予使用权限。</p>:
+         <p>{selection?(v.review?.outcome==="failed"?"查看评审依据，修订后另行评审。":v.review?.outcome==="passed"?"可明确采用此评审版本；采用仍不会授权 AI 使用。":v.review?.outcome==="unmeasured"?"查看已保存的评审依据，补完未测量项后再决定是否采用。":"核对来源并根据实际准则评审；保存候选不授权 AI 使用。"):"先填写内容并保存候选；保存不会授权。"}</p>}
+       <div className="tide-ai-actions">
+        {v.review?<RawReceiptButton label="已保存资产评审" payload={v.review}/>:null}
+        {selection?<button type="button" aria-controls={editorId} aria-expanded={editorOpen} onClick={()=>editorOpen?closeEditor():setEditorOpen(true)}>{editorOpen?"收起编辑与历史":editLabel}</button>:null}
+        {selection&&v.state==="candidate"&&adoptionReview?.outcome!=="passed"?<button type="button" className="tide-primary" disabled={reviewDisabled} onClick={()=>{setEditorOpen(true);selectPicker("rubric");}}>选择实际评审准则</button>:null}
+        {selection&&(v.state==="candidate"||editorOpen)?<button type="button" className={adoptionReview?.outcome==="passed"&&v.state==="candidate"?"tide-primary":undefined} disabled={readonly||!!attempt.current||current.dirty||v.state!=="candidate"||adoptionReview?.outcome!=="passed"} onClick={()=>void save("adopted")}>明确采用此评审版本</button>:null}
+        {selection&&v.state!=="withdrawn"?<button type="button" disabled={readonly||!!attempt.current||current.dirty} onClick={()=>void save("withdrawn")}>撤回资产</button>:null}
+       </div>
+      </>}
+  </section>
+  <AiAssetPacketPanel actionHost={grantActionHost} draftHost={grantDraftHost} selectionBusy={busy} asset={current.dirty||attempt.current||unsupported||raw!==null||expiry!==null?null:current.base} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packetCommand} onUse={onUseAsset}/>
+  </div>
   </section>;
 }

@@ -181,7 +181,7 @@ def runner_fixture(tmp_path, monkeypatch):
     for path in paths.values():
         path.mkdir()
     monkeypatch.setattr(runner.dev, 'layout', lambda *_: paths)
-    monkeypatch.setattr(runner.dev, 'prepare', lambda *_: {})
+    monkeypatch.setattr(runner.dev, 'prepare', lambda *_, **__: {})
     monkeypatch.setattr(runner, 'source_snapshot', lambda *_: {'head': 'fixture'})
     monkeypatch.setattr(sys, 'argv', ['local_verify.py', '--profile', 'quick', '--preflight'])
     return runner, paths

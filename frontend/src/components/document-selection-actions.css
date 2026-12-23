@@ -1,0 +1,17 @@
+/* A small selection-only extension of the existing editor, using theme tokens. */
+.document-editor .document-selection-actions {
+  display:flex;align-items:center;gap:4px;padding:4px;
+  z-index:12;
+  border:1px solid var(--ax-border-strong);
+  border-radius:var(--ax-radius-sm);
+  background:var(--ax-raised);color:var(--ax-fg);
+  box-shadow:0 6px 18px rgba(0,0,0,.12);
+}
+.document-editor .document-selection-actions button {
+  min-height:34px;padding:5px 8px;
+  background:transparent;color:inherit;border:0;border-radius:var(--ax-radius-sm);
+}
+.document-editor .document-selection-actions button:hover,
+.document-editor .document-selection-actions button:focus-visible {
+  outline:2px solid var(--ax-focus-ring);outline-offset:1px;
+}

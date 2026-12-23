@@ -514,14 +514,52 @@ pub(crate) fn save_tx(
     append(tx, id, expected, editor, VersionOrigin::Ordinary(basis))
 }
 
+// These exact records have dedicated business writers, even when an old
+// schema cannot be decoded. Generic document restoration may not replay
+// their state. Dedicated draft/create routes continue to use the normal
+// validators; this does not affect workspace backup restoration.
+fn reserved_restore_editor(editor: &Value) -> bool {
+    const OWNED: [&str; 5] = [
+        "archeaxis_scene_position",
+        "archeaxis_imported_course_position",
+        "archeaxis_ai_asset",
+        "archeaxis_machine_rubric",
+        "archeaxis_asset_context_grant",
+    ];
+    editor
+        .get("attrs")
+        .and_then(Value::as_object)
+        .is_some_and(|attrs| OWNED.iter().any(|key| attrs.contains_key(*key)))
+}
+
 pub fn restore(
     conn: &mut Connection,
     id: &str,
     expected: i64,
     version: i64,
 ) -> Result<Value, Error> {
-    let snapshot = read(conn, id, Some(version))?;
-    save(conn, id, expected, snapshot["editor_json"].clone())
+    // Check both exact persisted versions and append under one writer
+    // transaction. A historical record may be protected even if a previous
+    // legacy write removed the reserved namespace from the current version.
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let current = read_verified(&tx, id, None)?;
+    let actual = current["version"]
+        .as_i64()
+        .ok_or(Error::Invalid("stored document version invalid"))?;
+    if actual != expected {
+        return Err(Error::Conflict(actual));
+    }
+    let snapshot = read_verified(&tx, id, Some(version))?;
+    if reserved_restore_editor(&current["editor_json"])
+        || reserved_restore_editor(&snapshot["editor_json"])
+    {
+        return Err(Error::Invalid(
+            "reserved record requires its dedicated workflow; generic restore refused",
+        ));
+    }
+    save_tx(&tx, id, expected, snapshot["editor_json"].clone(), None)?;
+    tx.commit()?;
+    read(conn, id, None)
 }
 
 fn source_markdown(conn: &Connection, source_id: Option<&str>) -> Result<bool, Error> {

@@ -91,14 +91,14 @@
     display: grid;
     grid-template-columns: repeat(100, minmax(0, 1fr));
     row-gap: .8rem;
-    aspect-ratio: auto !important;
+    --course-reflow-aspect: auto;
     padding-block: 1rem;
     box-sizing: border-box;
   }
   .fusion-scene-stage > [data-reflow] > .imported-course-slide-text {
     position: static;
-    width: auto !important;
-    height: auto !important;
+    --course-reflow-width: auto;
+    --course-reflow-height: auto;
     overflow: visible;
     padding-inline: .2rem;
     font-size: .94rem;

@@ -19,6 +19,8 @@ it("keeps a single visible current workflow label when moving between AI pages",
 it("shows one object editor and retains both mounted drafts while switching workspace modes",()=>{
  render(<CanonicalControlledAiSpace pageId="13" onOpenPage={vi.fn()}/>);
  const context=screen.getByLabelText("上下文保留草稿"),asset=screen.getByLabelText("资产保留草稿");
+ expect(asset).toBeVisible();expect(context).not.toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"授权上下文"}));
  expect(context).toBeVisible();expect(asset).not.toBeVisible();
  fireEvent.change(context,{target:{value:"上下文未保存内容"}});
  fireEvent.click(screen.getByRole("button",{name:"AI 资产候选"}));

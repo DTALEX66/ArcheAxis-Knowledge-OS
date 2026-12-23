@@ -226,11 +226,7 @@ function ResearchVersionComparison({doc,decode,history}:{
      {status==="reading"?<p role="status">正在读回 A / B 版本…</p>:null}
      {status==="invalid"?<p role="alert">请选择两个不同的已存版本（1–{doc.version}）。</p>:null}
      {status==="error"?<p role="alert">读取或版本身份核对失败，未显示差异。请核对当前保存版本后重试。</p>:null}
-     {pair&&diff?<><div className="orbit-pair orbit-diff">{pair.map(({doc:record},i)=>
-       <article key={i}><h4>{i?"B":"A"} · V{record.version} 研究记录</h4>
-         <code title={record.content_sha256}>{record.content_sha256}</code>
-         <button type="button" aria-label={`查看 ${i?"B":"A"} 版记录`} onClick={()=>history(record.version,record.content_sha256)}>查看记录<ChevronRight size={14}/></button>
-       </article>)}</div>
+     {pair&&diff?<>
        <p role="status">{diff.length?`已读回两个固定版本 · ${diff.length} 项研究字段差异`:"已读回两个固定版本，研究字段无差异。"}</p>
        {diff.map(row=><section key={row.key} aria-label={row.label}>
          <h4>{row.label}</h4>
@@ -238,6 +234,18 @@ function ResearchVersionComparison({doc,decode,history}:{
            <p tabIndex={0}>{part.missing?"本版未记录":part.empty?"本版内容为空":<>{part.prefix}<mark>{part.changed}</mark>{part.tail}</>}</p>
          </article>)}</div>
        </section>)}
+       <section className="orbit-version-identities" aria-label="对照版本记录">
+         {pair.map(({doc:record},i)=><div key={i} className="orbit-version-identity">
+           <div>
+             <h4>{i?"B":"A"} · V{record.version} 研究记录</h4>
+             <button type="button" className="study-link" aria-label={`查看 ${i?"B":"A"} 版记录`} onClick={()=>history(record.version,record.content_sha256)}>查看记录<ChevronRight size={14}/></button>
+           </div>
+           <details>
+             <summary>内容指纹 · {record.content_sha256.slice(0,10)}</summary>
+             <code tabIndex={0} aria-label={`${i?"B":"A"} 版完整内容指纹`}>{record.content_sha256}</code>
+           </details>
+         </div>)}
+       </section>
      </>:null}
    </>}
  </section>;

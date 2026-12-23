@@ -247,16 +247,9 @@
 .practice-surface .practice-status { color: var(--ax-fg-secondary); }
 .practice-surface .stitch-learning-answer > .learning-primary,
 .practice-surface .stitch-learning-review-controls > .learning-primary { justify-self: end; }
+/* 按钮外形统一由 design-system/shell.css 提供；这里只保留学习库内的排版位置。 */
 .aaos-learning-library-tabs .learning-primary,.practice-surface .learning-primary,.learning-path-overview .learning-path-primary {
-  justify-self: start; width: fit-content; min-height: 44px; padding: 9px 20px; border: 1px solid var(--ax-fg);
-  border-radius: 8px; background: var(--ax-fg); color: var(--ax-canvas); font-weight: 650;
-  white-space: nowrap; overflow-wrap: normal; box-shadow: none; line-height: 1.45;
-}
-:root .aaos-learning-library-tabs :is(.practice-surface,.learning-path-overview,.learning-directory,.learning-lesson) button:is(.learning-primary,.learning-path-primary) {
-  color: var(--ax-canvas); background: var(--ax-fg); border-color: var(--ax-fg);
-}
-:root .aaos-learning-library-tabs :is(.practice-surface,.learning-path-overview,.learning-directory,.learning-lesson) button:is(.learning-primary,.learning-path-primary):hover:not(:disabled) {
-  color: var(--ax-canvas); background: var(--ax-fg); box-shadow: inset 0 0 0 2px var(--ax-canvas);
+  justify-self: start; width: fit-content;
 }
 @container learning-library (max-width: 700px) {
   .learning-path-lead { padding-block: 15px 20px; gap: 16px; }
@@ -372,9 +365,10 @@
 .aaos-learning-library-tabs .imported-course-panel .course-question { min-width: 0; }
 .aaos-learning-library-tabs .learning-saved-course .course-question legend { font-size: 16px; font-weight: 600; }
 .aaos-learning-library-tabs .learning-saved-course :is(.course-answer-actions,.course-question) button { min-height: 38px; }
+/* 课程提交按钮的外观由 shell.css 的统一强调色承担，这里只保留尺寸。 */
 .aaos-learning-library-tabs .learning-saved-course .course-question:only-of-type:not(:has(.course-submit-answer)) .course-check-answer,
 .aaos-learning-library-tabs .learning-saved-course .course-question:only-of-type button.course-submit-answer {
-  background: var(--ax-fg); color: var(--ax-canvas); padding: 8px 16px; border: 1px solid var(--ax-fg);
+  padding: 8px 16px;
 }
 @media (max-width: 700px) {
   .fusion-workspace :is(.app-center,.dock-business-host) > .space-view:has(>.aaos-learning-library-tabs) { padding: 16px; }
@@ -393,3 +387,7 @@
     margin-block-start: 8px;
   }
 }
+
+.learning-more { min-width: 0; }
+.learning-more > summary { cursor: pointer; }
+.learning-more[open] > ul { margin-block-start: 10px; }

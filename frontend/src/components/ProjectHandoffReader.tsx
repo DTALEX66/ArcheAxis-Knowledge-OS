@@ -1,3 +1,4 @@
+import { UsersRound } from 'lucide-react';
 import { Component, useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { coreCommand } from "../api/core";
@@ -105,8 +106,8 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
     }
   }
   return <section ref={root} tabIndex={-1} aria-label={navigation ? "协作与交接" : "跨项目固定引用"}>
-    <AaosDialog title="跨项目固定引用阅读" description="仅在本机阅读，不会执行提案或入库。"
-      open={open} onOpenChange={changeOpen} trigger={<button ref={trigger} type="button">{navigation ? "协作" : "预览跨项目引用"}</button>}
+    <AaosDialog contentClassName="tide-handoff" title="跨项目固定引用阅读" description="仅在本机阅读，不会执行提案或入库。"
+      open={open} onOpenChange={changeOpen} material="floating" trigger={<button ref={trigger} type="button">{navigation ? <><UsersRound size={18} aria-hidden/><span>协作</span></> : "预览跨项目引用"}</button>}
       onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(trigger.current, root.current); }}>
       {navigation && <p>可粘贴交接提案，核对本机文档的固定版本。跨端同步、共同审阅和发送尚未接入。请先在本机核对引用，另行确认交接范围。</p>}
       <label>上下文提案 JSON<textarea aria-label="上下文提案 JSON" value={text} onChange={event => {clear();setText(event.target.value);}} /></label>

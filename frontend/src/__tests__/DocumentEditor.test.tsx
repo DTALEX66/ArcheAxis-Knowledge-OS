@@ -5,6 +5,20 @@ import { DocumentEditor, decodeEditorContent, encodeEditorContent } from "../com
 
 describe("versioned content editor", () => {
   const content = { type: "doc", content: [{ type: "paragraph", attrs: { block_id: "p1" }, content: [{ type: "text", text: "原文" }] }] };
+  it("does not create a draft from a selection-only transaction that appends a trailing paragraph",async()=>{
+    const save=vi.fn(async (body:JSONContent,version:number)=>({content:body,version:version+1}));
+    const dirty=vi.fn(),draft=vi.fn();
+    const preserved={type:"doc",content:[{type:"heading",attrs:{block_id:"h1",level:2},content:[{type:"text",text:"原始标题"}]}]};
+    render(<DocumentEditor content={preserved} version={1} onSave={save} onDirtyChange={dirty} onDraftChange={draft}/>);
+    const box=await screen.findByRole("textbox",{name:"文档草稿"});const editor=(box as HTMLElement&{editor:Editor}).editor;
+    act(()=>{editor.commands.setTextSelection(2);});
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,1000));});
+    expect(draft).not.toHaveBeenCalled();expect(dirty).not.toHaveBeenCalledWith(true);expect(save).not.toHaveBeenCalled();
+    act(()=>editor.commands.insertContent("主动输入"));
+    await waitFor(()=>expect(draft).toHaveBeenCalled());expect(dirty).toHaveBeenCalledWith(true);
+    fireEvent.click(screen.getByRole("button",{name:"保存草稿"}));await waitFor(()=>expect(save).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(save.mock.calls[0][0])).toContain("主动输入");expect(save.mock.calls[0][1]).toBe(1);
+  });
   it("preserves unknown nodes through the editor codec", () => {
     const original = { type: "doc", content: [{ type: "futureSpatialNode", attrs: { block_id: "future", private_property: 42 }, content: [{ type: "text", text: "未来节点正文" }] }] };
     expect(encodeEditorContent(decodeEditorContent(original))).toEqual(original);

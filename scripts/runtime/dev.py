@@ -7,6 +7,7 @@ Never changes HOME, provider configuration, product workspaces or toolchain home
 from __future__ import annotations
 
 import argparse
+import atexit
 import hashlib
 import json
 import os
@@ -15,9 +16,10 @@ import signal
 import stat
 import subprocess
 import sys
+import threading
 import time
 import uuid
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -51,12 +53,25 @@ def safe_path(path: Path) -> Path:
     return path
 
 
-def layout(root: Path, run_id: str | None = None) -> dict[str, Path]:
+def owners(root: Path) -> tuple[Path, Path]:
+    """Return (storage_owner, source_owner) for an exact Git worktree root.
+
+    ``storage_owner`` is the canonical project root beside the Git common
+    directory. All shared development storage (runs, caches, checkpoints and
+    evidence) belongs to that root. ``source_owner`` is the real checkout whose
+    HEAD/tree/dirty fingerprint and run identity are being measured; a linked
+    worktree is therefore a distinct source of one shared project.
+    """
     root = safe_path(root)
     if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root.resolve():
         raise ValueError("caller must name the exact Git worktree root")
     common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
-    owner = safe_path(common.parent)
+    return safe_path(common.parent), root
+
+
+def layout(root: Path, run_id: str | None = None) -> dict[str, Path]:
+    root = safe_path(root)
+    owner, source_owner = owners(root)
     default = owner / ".project-local"
     dev = safe_path(Path(os.environ.get("ARCHEAXIS_DEV_ROOT", str(default))))
     # External-root adoption requires a separate reviewed ownership configuration.
@@ -73,7 +88,8 @@ def layout(root: Path, run_id: str | None = None) -> dict[str, Path]:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id):
         raise ValueError("invalid run ID")
     run = dev / "runs" / identity / run_id
-    paths = {"root": root, "dev": dev, "run": run,
+    paths = {"root": root, "source_owner": source_owner, "storage_owner": owner,
+             "dev": dev, "run": run,
              "tmp": run / "tmp", "logs": run / "logs",
              "artifacts": run / "artifacts", "cache": dev / "cache",
              "build": dev / "build" / identity}
@@ -373,6 +389,8 @@ def environment(paths: dict[str, Path]) -> dict[str, str]:
         "ARCHEAXIS_SOURCE_DIRTY": "1" if dirty else "0",
         "ARCHEAXIS_SOURCE_PATCH_SHA256": patch_sha256,
         "ARCHEAXIS_WORKTREE_ROOT": str(paths["root"]),
+        "ARCHEAXIS_SOURCE_OWNER": str(paths.get("source_owner", paths["root"])),
+        "ARCHEAXIS_STORAGE_OWNER": str(paths.get("storage_owner", paths["root"])),
         "ARCHEAXIS_RUN_ID": paths["run"].name,
         "ARCHEAXIS_PYTHON": sys.executable,
         "VNEXT_RECEIPT_OUT": str(paths["artifacts"] / "vnext-journey.json"),
@@ -434,7 +452,204 @@ def tauri_overlay(paths: dict[str, Path]) -> dict[str, dict[str, str]]:
     return {"build": {"frontendDist": directory.replace(os.sep, "/")}}
 
 
-def prepare(paths: dict[str, Path], *, pytest_only: bool = False) -> dict[str, str]:
+RUN_RETENTION_SCHEMA = "aaos.run-retention/v1"
+RUN_LEDGER_SCHEMA = "aaos.run-ledger/v1"
+_THREAD_LOCKS: dict[str, threading.Lock] = {}
+_THREAD_LOCKS_GUARD = threading.Lock()
+_PENDING_RUNS: dict[str, dict[str, Path]] = {}
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def atomic_write_json(path: Path, value) -> Path:
+    """Replace one JSON file atomically; never write a partial shared ledger/index."""
+    target = safe_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    try:
+        with temporary.open("x", encoding="utf-8", newline="\n") as output:
+            json.dump(value, output, ensure_ascii=False, indent=2)
+            output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, target)
+    finally:
+        with suppress(FileNotFoundError):
+            temporary.unlink()
+    return target
+
+
+@contextmanager
+def file_lock(path: Path, *, timeout: float = 30.0):
+    """Serialise a project-local JSON transaction with OS file locks and threads."""
+    path = safe_path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    key = os.path.normcase(str(path))
+    with _THREAD_LOCKS_GUARD:
+        thread_lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
+    with thread_lock, path.open("a+b") as handle:
+        if os.fstat(handle.fileno()).st_size == 0:
+            handle.write(b"\0")
+            handle.flush()
+        deadline = time.monotonic() + timeout
+        if os.name == "nt":
+            import msvcrt
+            while True:
+                handle.seek(0)
+                try:
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"timed out waiting for lock {path}")
+                    time.sleep(0.01)
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            while True:
+                try:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"timed out waiting for lock {path}")
+                    time.sleep(0.01)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def _windows_pid_state(pid: int, kernel, last_error) -> str:
+    """Windows wait result is authoritative; failure isn't evidence of exit."""
+    # SYNCHRONIZE is sufficient for a zero-time wait, without process mutation.
+    handle = kernel.OpenProcess(0x00100000, False, pid)
+    if not handle:
+        return "dead" if last_error() == 87 else "unknown"
+    try:
+        result = kernel.WaitForSingleObject(handle, 0)
+        if result == 0:
+            return "dead"
+        if result == 258:
+            return "alive"
+        return "unknown"
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def process_state(pid) -> str:
+    """Return alive/dead/unknown without modifying or terminating processes."""
+    if type(pid) is not int or pid <= 0:
+        return "unknown"
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel.WaitForSingleObject.restype = wintypes.DWORD
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        return _windows_pid_state(pid, kernel, ctypes.get_last_error)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return "dead"
+    except (PermissionError, OverflowError, OSError):
+        return "unknown"
+    return "alive"
+
+
+def _ledger_owner(paths: dict[str, Path]) -> str:
+    return str(paths.get("storage_owner", paths["root"]))
+
+
+def run_key(paths: dict[str, Path]) -> str:
+    return paths["run"].relative_to(paths["dev"]).as_posix()
+
+
+def task_runtime_directory(paths: dict[str, Path]) -> Path:
+    return safe_path(paths["dev"] / "task-runtime")
+
+
+def ledger_path(paths: dict[str, Path]) -> Path:
+    return task_runtime_directory(paths) / "run-ledger.json"
+
+
+def _new_ledger(paths: dict[str, Path]) -> dict:
+    return {"schema": RUN_LEDGER_SCHEMA, "owner": _ledger_owner(paths), "runs": {}}
+
+
+def read_ledger(paths: dict[str, Path]) -> dict:
+    path = ledger_path(paths)
+    if not path.exists():
+        return _new_ledger(paths)
+    value = json.loads(safe_path(path).read_text(encoding="utf-8"))
+    if (not isinstance(value, dict) or value.get("schema") != RUN_LEDGER_SCHEMA
+            or not isinstance(value.get("runs"), dict)):
+        raise ValueError("invalid project run ledger")
+    if value.get("owner") != _ledger_owner(paths):
+        raise ValueError("run ledger belongs to another project storage owner")
+    return value
+
+
+@contextmanager
+def ledger_transaction(paths: dict[str, Path]):
+    """Read-modify-write the shared owner ledger under an OS file lock."""
+    directory = task_runtime_directory(paths)
+    lock = directory / "run-ledger.lock"
+    with file_lock(lock):
+        ledger = read_ledger(paths)
+        yield ledger
+        ledger["updated_at"] = _utcnow()
+        atomic_write_json(ledger_path(paths), ledger)
+
+
+def _run_metadata(paths: dict[str, Path]) -> dict | None:
+    path = paths["run"] / "run-metadata.json"
+    try:
+        raw = safe_path(path).read_bytes()
+    except FileNotFoundError:
+        return None
+    return json.loads(raw)
+
+
+def _register_run(paths: dict[str, Path], metadata: dict) -> None:
+    if "dev" not in paths:
+        return
+    key = run_key(paths)
+    with ledger_transaction(paths) as ledger:
+        ledger["runs"][key] = {
+            "run_id": metadata["run_id"],
+            "worktree_root": metadata["worktree_root"],
+            "source_owner": metadata["source_owner"],
+            "storage_owner": metadata["storage_owner"],
+            "task": metadata["task"],
+            "status": "active",
+            "retention": metadata["retention"],
+            "automatic_deletion": False,
+            "exit_code": None,
+            "pid": metadata["pid"],
+            "lease_id": metadata["lease"]["id"],
+            "lease_state": "active",
+            "created_at": metadata["created_at"],
+            "heartbeat_at": metadata["heartbeat"]["at"],
+            "finished_at": None,
+            "source_commit": metadata["source_commit"],
+            "source_tree": metadata.get("source_tree"),
+            "source_patch_sha256": metadata["source_patch_sha256"],
+        }
+    _PENDING_RUNS[key] = dict(paths)
+
+
+def prepare(paths: dict[str, Path], *, pytest_only: bool = False,
+            task: str = "dev command", regenerable: bool = True) -> dict[str, str]:
     values = environment(paths)
     # A linked checkout can live on a different drive from the shared run root.
     # Pytest needs the run directory, not a Tauri manifest. Builds must still
@@ -453,18 +668,197 @@ def prepare(paths: dict[str, Path], *, pytest_only: bool = False) -> dict[str, s
         with paths["tauri_config"].open("x", encoding="utf-8", newline="\n") as output:
             json.dump(overlay, output)
             output.write("\n")
-    # Every new run starts with a named ownership/retention record. Unknown
-    # retention is preserved until reviewed, never expired by age alone.
+    # Every new run has an explicit task, lease and active lifecycle record in
+    # the shared owner ledger. Old/unclassified directories remain preserved.
+    now = _utcnow()
+    lease_id = uuid.uuid4().hex
+    metadata = {
+        "schema": RUN_RETENTION_SCHEMA,
+        "owner": "ArcheAxis-Knowledge-OS",
+        "worktree_root": str(paths["root"]),
+        "source_owner": str(paths.get("source_owner", paths["root"])),
+        "storage_owner": str(paths.get("storage_owner", paths["root"])),
+        "run_id": paths["run"].name,
+        "created_at": now,
+        "source_commit": values["ARCHEAXIS_SOURCE_COMMIT"],
+        "source_tree": values.get("ARCHEAXIS_SOURCE_TREE"),
+        "source_dirty": values.get("ARCHEAXIS_SOURCE_DIRTY") == "1",
+        "source_patch_sha256": values["ARCHEAXIS_SOURCE_PATCH_SHA256"],
+        "class": "run-evidence",
+        "task": {"name": str(task)[:200], "regenerable": bool(regenerable)},
+        "status": "active",
+        "retention": "ACTIVE_LEASE",
+        "review_after_days": 14,
+        "automatic_deletion": False,
+        "pid": os.getpid(),
+        "lease": {
+            "id": lease_id,
+            "holder_pid": os.getpid(),
+            "holder_host": os.environ.get("COMPUTERNAME") or os.environ.get("HOSTNAME") or "local",
+            "state": "active",
+            "acquired_at": now,
+            "heartbeat_at": now,
+        },
+        "heartbeat": {"at": now, "pid": os.getpid()},
+    }
     with (paths["run"] / "run-metadata.json").open("x", encoding="utf-8", newline="\n") as output:
-        json.dump({"schema": "aaos.run-retention/v1", "owner": "ArcheAxis-Knowledge-OS",
-                   "worktree_root": str(paths["root"]), "run_id": paths["run"].name,
-                   "created_at": datetime.now(timezone.utc).isoformat(),
-                   "source_commit": values["ARCHEAXIS_SOURCE_COMMIT"],
-                   "source_patch_sha256": values["ARCHEAXIS_SOURCE_PATCH_SHA256"],
-                   "class": "run-evidence", "retention": "UNCLASSIFIED_PRESERVE",
-                   "review_after_days": 14, "automatic_deletion": False}, output, indent=2)
+        json.dump(metadata, output, ensure_ascii=False, indent=2)
         output.write("\n")
+    _register_run(paths, metadata)
     return values
+
+
+def heartbeat(paths: dict[str, Path], *, pid: int | None = None) -> None:
+    """Refresh the active run heartbeat; never revive a terminal run."""
+    metadata = _run_metadata(paths)
+    if metadata is None or metadata.get("status") != "active":
+        return
+    now = _utcnow()
+    pid = os.getpid() if pid is None else pid
+    metadata["heartbeat"] = {"at": now, "pid": pid}
+    lease = metadata.get("lease")
+    if isinstance(lease, dict):
+        lease["heartbeat_at"] = now
+    atomic_write_json(paths["run"] / "run-metadata.json", metadata)
+    if "dev" in paths:
+        key = run_key(paths)
+        with ledger_transaction(paths) as ledger:
+            entry = ledger["runs"].get(key)
+            if entry is not None and entry.get("status") == "active":
+                entry["heartbeat_at"] = now
+
+
+def summarize_output(log_path: Path) -> dict | None:
+    """Small, deterministic summary; the full execution.log is retained in place."""
+    path = safe_path(log_path)
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    size = 0
+    lines = 0
+    tail = b""
+    with path.open("rb") as source:
+        while True:
+            chunk = source.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+            size += len(chunk)
+            lines += chunk.count(b"\n")
+            tail = (tail + chunk)[-2048:]
+    return {"path": str(path), "bytes": size, "lines": lines,
+            "sha256": digest.hexdigest(),
+            "tail": tail.decode("utf-8", errors="replace"),
+            "tail_truncated": size > len(tail)}
+
+
+def lifecycle_fields(paths: dict[str, Path], record: dict) -> dict:
+    """Classify the terminal run state without granting age-based deletion."""
+    consistent = record.get("source_consistent") is True
+    exit_code = record.get("exit_code")
+    if record.get("cancelled"):
+        state = "cancelled"
+    elif consistent and exit_code == 0:
+        state = "finished"
+    else:
+        state = "failed"
+    metadata = None
+    try:
+        metadata = _run_metadata(paths)
+    except (OSError, ValueError):
+        metadata = None
+    task = metadata.get("task") if isinstance(metadata, dict) else None
+    regenerable = isinstance(task, dict) and task.get("regenerable") is True
+    if state == "finished" and regenerable:
+        retention, automatic = "REGENERABLE_RUN_SCRATCH", True
+    elif state == "finished":
+        retention, automatic = "RETAINED_PRESERVE", False
+    else:
+        retention, automatic = "DIAGNOSTIC_PRESERVE", False
+    return {"run_state": state, "retention": retention,
+            "automatic_deletion": automatic}
+
+
+def close_run(paths: dict[str, Path], record: dict) -> None:
+    """Write terminal metadata and release the lease; artifacts stay untouched."""
+    metadata = _run_metadata(paths)
+    if metadata is None:
+        return
+    now = _utcnow()
+    state = record["run_state"]
+    metadata.update(status=state, retention=record["retention"],
+                    automatic_deletion=bool(record["automatic_deletion"]),
+                    finished_at=now, exit_code=record.get("exit_code"),
+                    receipt_status=record.get("status"),
+                    source_consistent=record.get("source_consistent"),
+                    pid=record.get("pid", os.getpid()),
+                    child_pid=record.get("child_pid"),
+                    output=record.get("output_summary"))
+    metadata["heartbeat"] = {"at": now, "pid": record.get("pid", os.getpid())}
+    lease = metadata.get("lease")
+    if isinstance(lease, dict):
+        lease.update(state="released", released_at=now, heartbeat_at=now)
+    atomic_write_json(paths["run"] / "run-metadata.json", metadata)
+    if "dev" in paths:
+        key = run_key(paths)
+        with ledger_transaction(paths) as ledger:
+            entry = ledger["runs"].get(key)
+            if entry is None:
+                entry = {}
+                ledger["runs"][key] = entry
+            entry.update(status=state, retention=record["retention"],
+                         automatic_deletion=bool(record["automatic_deletion"]),
+                         exit_code=record.get("exit_code"), finished_at=now,
+                         heartbeat_at=now, pid=record.get("pid", os.getpid()),
+                         child_pid=record.get("child_pid"),
+                         lease_state="released",
+                         receipt_status=record.get("status"),
+                         source_consistent=record.get("source_consistent"),
+                         output=record.get("output_summary"))
+    _PENDING_RUNS.pop(run_key(paths), None)
+
+
+def settle_run(paths: dict[str, Path], *, exit_code: int, source_consistent: bool,
+               record: dict | None = None, cancelled: bool = False) -> dict:
+    """Close a directly invoked producer run with its real outcome.
+
+    Producers such as frontend.py and local_verify.py call ``prepare`` themselves
+    and do not pass through ``main``. They must call this helper in ``finally``;
+    it records the same terminal metadata, output summary and released lease.
+    """
+    value = dict(record or {})
+    value.update(exit_code=exit_code, source_consistent=source_consistent)
+    if cancelled:
+        value["cancelled"] = True
+    if value.get("status") is None:
+        value["status"] = "INVALIDATED" if not source_consistent else (
+            "LOCAL_PASS" if exit_code == 0 else "FAIL")
+    value.setdefault("output_summary", summarize_output(paths["logs"] / "execution.log"))
+    value.update(lifecycle_fields(paths, value))
+    value.setdefault("ended_at", _utcnow())
+    close_run(paths, value)
+    return value
+
+
+@atexit.register
+def _settle_unfinished_runs() -> None:
+    """Normal interpreter exit without explicit producer settlement is not PASS.
+
+    This covers exploratory/direct callers that have not adopted the context.
+    A hard crash cannot run atexit; the owner PID check in ``reap-leases`` then
+    marks the still-active lease expired for review. Neither path deletes data.
+    """
+    for key, paths in list(_PENDING_RUNS.items()):
+        try:
+            metadata = _run_metadata(paths)
+            if not isinstance(metadata, dict) or metadata.get("status") != "active":
+                continue
+            settle_run(paths, exit_code=1, source_consistent=False,
+                       record={"status": "UNSETTLED_PROCESS_EXIT", "cancelled": True},
+                       cancelled=True)
+        except Exception:
+            # Process exit must not hide the producer's original outcome.
+            continue
 
 
 def write_env_file(destination: Path, values: dict[str, str]) -> Path:
@@ -647,6 +1041,9 @@ def main() -> int:
                         help="refuse to run unless the resolved Git worktree root is exactly "
                              "this path; makes 'ran against the wrong checkout' impossible "
                              "instead of a convention")
+    parser.add_argument("--task", help="explicit task name recorded in the run lifecycle ledger")
+    parser.add_argument("--preserve-run", action="store_true",
+                        help="record this run as non-regenerable; scratch is never auto-eligible")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
@@ -659,7 +1056,9 @@ def main() -> int:
                     f"{required}")
         env = dict(os.environ)
         pytest_only = args.pytest and not args.github_env and args.env_file is None
-        prepared = prepare(paths, pytest_only=pytest_only)
+        prepared = prepare(paths, pytest_only=pytest_only,
+                           task=args.task or ("pytest" if args.pytest else "dev command"),
+                           regenerable=not args.preserve_run)
         if "ARCHEAXIS_TAURI_CONFIG" not in prepared:
             env.pop("ARCHEAXIS_TAURI_CONFIG", None)
             env.pop("ARCHEAXIS_FRONTEND_DIST", None)
@@ -718,6 +1117,7 @@ def main() -> int:
                   # committed-SHA qualification.
                   "dirty": dirty, "source_patch_sha256": patch_sha256,
                   "worktree_root": str(paths["root"]),
+                  "pid": os.getpid(),
                   "started_at": started, "run_root": str(paths["run"]),
                   "executable": command[0], "argument_count": len(command) - 1,
                   "command": command,
@@ -734,12 +1134,21 @@ def main() -> int:
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 start_new_session=os.name != "nt",
             )
+            child_pid = getattr(child, "pid", None)
+            record["child_pid"] = child_pid if isinstance(child_pid, int) else None
             assert child.stdout is not None
+            last_heartbeat = time.monotonic()
             with (paths["logs"] / "execution.log").open("x", encoding="utf-8") as log:
                 for line in child.stdout:
                     log.write(line)
                     log.flush()
                     print(line, end="", flush=True)
+                    if time.monotonic() - last_heartbeat >= 10:
+                        try:
+                            heartbeat(paths)
+                        except (OSError, ValueError, TimeoutError):
+                            pass
+                        last_heartbeat = time.monotonic()
             code = child.wait()
         except BaseException as exc:
             if isinstance(exc, KeyboardInterrupt):
@@ -779,9 +1188,24 @@ def main() -> int:
             if not consistent:
                 code = 3
                 record.pop("core_build", None)
-            record.update(exit_code=code, ended_at=datetime.now(timezone.utc).isoformat(), seconds=time.perf_counter() - started_tick)
-            (paths["artifacts"] / "execution.json").write_text(
-                json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            try:
+                record["output_summary"] = summarize_output(paths["logs"] / "execution.log")
+            except (OSError, ValueError):
+                record["output_summary"] = None
+            record.update(exit_code=code, ended_at=datetime.now(timezone.utc).isoformat(),
+                          seconds=time.perf_counter() - started_tick)
+            record.update(lifecycle_fields(paths, record))
+            execution_receipt = paths["artifacts"] / "execution.json"
+            atomic_write_json(execution_receipt, record)
+            try:
+                close_run(paths, record)
+            except (OSError, ValueError, KeyError, TimeoutError) as lifecycle_error:
+                # The execution receipt is already durable; never mask the child's
+                # original exception because heartbeat/ledger bookkeeping failed.
+                record["lifecycle_error"] = {"type": type(lifecycle_error).__name__,
+                                             "message": str(lifecycle_error)}
+                atomic_write_json(execution_receipt, record)
+                print(f"[dev] lifecycle finalization failed: {lifecycle_error}", file=sys.stderr)
         return code
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         print(f"development environment failed: {exc}", file=sys.stderr)

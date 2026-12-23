@@ -1,0 +1,140 @@
+/* Pearl optics: a controlled backing, a translucent material and a specular edge.
+   Only the floating search panel uses a live backdrop filter. */
+:root[data-aaos-theme] {
+  --glass-paper:var(--aaos-surface);
+  --glass-base:var(--aaos-background);
+  --glass-rim:color-mix(in srgb,var(--aaos-text) 16%,transparent);
+  --glass-lift:color-mix(in srgb,var(--aaos-text) 13%,transparent);
+  --glass-contact:color-mix(in srgb,var(--aaos-text) 18%,transparent);
+  --glass-highlight:#ffffffee;
+  --glass-glint:#ffffff9e;
+  --glass-shade:#31313a14;
+  --glass-sphere-light:#fff;
+  --glass-sphere-middle:#dadde6;
+  --glass-sphere-dark:#a2a8bb;
+  --glass-sphere-glint:#fff;
+  --glass-sphere-shadow:#2027421d;
+}
+:root[data-aaos-theme="black"] {
+  --glass-rim:#eceefa35;
+  --glass-lift:#0009;
+  --glass-contact:#0008;
+  --glass-highlight:#f7f9ff57;
+  --glass-glint:#f1f3ff2c;
+  --glass-shade:#0006;
+  --glass-sphere-light:#9296b1;
+  --glass-sphere-middle:#40465f;
+  --glass-sphere-dark:#232637;
+  --glass-sphere-glint:#f0f3ffbc;
+  --glass-sphere-shadow:#0007;
+}
+[data-glass-surface] { --glass-solid:var(--glass-paper); }
+/* Applied last, but scoped to explicit component placements, not all cards. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+  & .fusion-header {
+    background:radial-gradient(ellipse 38% 160% at 47% -100%,var(--glass-highlight),transparent 91%),
+      linear-gradient(180deg,var(--glass-paper),var(--glass-base));
+    border-color:var(--glass-rim);
+    box-shadow:inset 0 -1px var(--glass-glint),0 3px 14px -11px var(--glass-contact);
+  }
+  & :is(.fusion-header .tide-areas,.tide-switch)[data-glass-surface] {
+    background:linear-gradient(180deg,var(--glass-shade),transparent 76%),var(--glass-base);
+    border:1px solid var(--glass-rim);
+    box-shadow:inset 0 1px 4px var(--glass-shade),0 1px var(--glass-glint);
+  }
+  & :is(.tide-lens,[data-glass-surface=segments] > button[aria-pressed=true]) {
+    background:linear-gradient(163deg,var(--glass-glint),transparent 57%),var(--glass-paper);
+    box-shadow:inset 0 1px 0 var(--glass-highlight),inset 0 -1px 1px var(--glass-rim),0 2px 5px var(--glass-contact);
+    border:0;border-radius:999px;outline:1px solid var(--glass-rim);outline-offset:-1px;
+  }
+  & [data-glass-surface=segments] > button {
+    min-inline-size:34px;border-radius:999px;
+    &:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:2px}
+  }
+  & .stitch-settings-subnav[data-glass-surface=sidebar] {
+    background:linear-gradient(155deg,var(--glass-paper),var(--glass-base));
+    border:1px solid var(--glass-rim);border-radius:18px;
+    box-shadow:inset 0 1px 0 var(--glass-highlight),0 8px 24px -21px var(--glass-lift);
+    /* The shared lens carries the selection; no blue bar, no second chip. */
+    & button[aria-selected=true] {background:none;box-shadow:none;color:var(--aaos-text);font-weight:650}
+  }
+  & .orbit-workbench[data-tide-desk] > .tide-reading-column > section.orbit-next[data-glass-surface=hero] {
+    --glass-solid:var(--glass-base);
+    border:1px solid var(--glass-rim);border-radius:26px;
+    background:radial-gradient(ellipse at 82% 27%,var(--glass-paper) 0%,transparent 62%),linear-gradient(150deg,var(--glass-paper),var(--glass-base));
+    box-shadow:inset 0 1px 0 var(--glass-highlight),inset 0 0 0 1px var(--glass-glint),0 16px 38px -29px var(--glass-contact);
+    & .tide-orbit-art {
+      inset-inline-end:2.5%;inset-block-start:50%;width:30%;max-inline-size:290px;
+      translate:0 -50%;opacity:.95;animation:none;
+    }
+    & .orbit-light {stop-color:var(--glass-sphere-light)}
+    & .orbit-middle {stop-color:var(--glass-sphere-middle)}
+    & .orbit-dark {stop-color:var(--glass-sphere-dark)}
+    & .orbit-glint {stop-color:var(--glass-sphere-glint)}
+    & .orbit-ring-shadow {stroke:var(--glass-sphere-shadow)}
+    & .orbit-sphere-shadow {fill:var(--glass-sphere-shadow)}
+    & .orbit-satellite {fill:var(--aaos-primary);stroke:var(--glass-paper);stroke-width:2}
+    & button.orbit-primary {
+      min-block-size:40px;border-radius:999px;
+      background:linear-gradient(166deg,#ffffff22,transparent 60%),var(--aaos-primary);
+      box-shadow:inset 0 1px #ffffff46,0 5px 14px -7px var(--aaos-primary);
+    }
+    & button:not(.orbit-primary) {border-radius:999px;margin-block-start:5px;padding-inline:12px}
+  }
+  & .orbit-workbench[data-tide-desk] > .tide-workbench-next {align-self:start;}
+}
+/* Radix portal: its own child controls are the real search surface. No raster copies. */
+:root[data-aaos-theme] .aaos-dialog-content[data-glass-surface=floating] {
+  background:var(--glass-solid);color:var(--aaos-text);
+  border:1px solid var(--glass-rim);border-radius:24px;
+  box-shadow:inset 0 1px var(--glass-highlight),0 22px 78px #12131a4d;
+}
+@supports (backdrop-filter:blur(8px)) {
+  :root[data-aaos-theme] .aaos-dialog-content[data-glass-surface=floating] {
+    background:color-mix(in srgb,var(--glass-solid) 94%,transparent);
+    backdrop-filter:blur(10px);
+  }
+}
+@media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+  :root[data-aaos-theme] .aaos-dialog-content[data-glass-surface=floating] {
+    background:var(--glass-solid);backdrop-filter:none;
+  }
+}
+@media (forced-colors:active) {
+  [data-glass-surface] {box-shadow:none!important;}
+  [data-glass-surface=floating] {border-color:CanvasText!important;}
+  [data-glass-surface=segments] button[aria-pressed=true] {outline:2px solid Highlight!important;}
+}
+
+/* Align the real controls, not only the shell: native input semantics stay intact. */
+:root[data-aaos-theme] .command-backdrop { background:#16161e4f;backdrop-filter:none; }
+:root[data-aaos-theme="black"] .command-backdrop { background:#0008; }
+:root[data-aaos-theme] .command-palette[data-glass-surface=floating] {
+  & > header {align-items:center;gap:12px;padding-inline:0;}
+  & > header .aaos-button[data-variant=ghost] {align-self:center;min-height:40px;border-radius:999px;padding-inline:13px;box-shadow:none;}
+  & .command-search-input {min-height:42px;border-radius:12px;}
+  & .command-result-heading {padding-inline:0;margin-block:10px 5px;color:var(--aaos-text);}
+  & [role=listbox] {padding:0;}
+  & [role=option] {border:1px solid transparent;background:transparent;box-shadow:none;border-radius:11px;margin-block:2px;}
+  & [role=option]:is(:hover,:focus-visible,[aria-selected=true]) {background:var(--aaos-selected);border-color:var(--aaos-control-border);}
+  & .command-local-options {display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;}
+  & .command-local-options button {border-radius:999px;box-shadow:none;padding-inline:12px;}
+  & .command-local-options > label {display:inline-flex;align-items:center;gap:7px;min-block-size:36px;}
+  & .command-local-options input[type=checkbox] {
+    inline-size:17px;min-inline-size:17px;max-inline-size:17px;block-size:17px;min-block-size:17px;
+    padding:0;margin:0;box-shadow:none;accent-color:var(--aaos-primary);
+  }
+  & [aria-label="全局本地对象搜索"] > p {margin-block:6px;color:var(--aaos-muted);}
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page] {
+  & .stitch-settings-subnav[data-glass-surface=sidebar] {
+    border:1px solid var(--glass-rim);padding:10px;border-radius:20px;
+    background:linear-gradient(155deg,var(--glass-paper),var(--glass-base));
+    & button[aria-selected=true] {border-radius:11px;background:none;box-shadow:none;color:var(--aaos-text);font-weight:650;}
+  }
+  & .appearance-editor :is(.appearance-toggle,.appearance-actions button) {border-radius:999px;padding-inline:14px;}
+  & .appearance-editor :is(.appearance-name,.appearance-color) input {border-radius:10px;}
+  & .appearance-editor .appearance-color input[type=color]::-webkit-color-swatch {border-radius:5px;border-color:var(--glass-rim);}
+  & .appearance-editor .appearance-import {position:relative;display:inline-flex;align-items:center;min-height:38px;border-radius:999px;padding-inline:14px;border:1px solid var(--aaos-control-border);cursor:pointer;}
+  & .appearance-editor .appearance-import:focus-within {outline:2px solid var(--aaos-focus);outline-offset:2px;}
+}

@@ -269,3 +269,24 @@ html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views butto
 .reader-practice article ul { list-style:none; padding:6px 0 0; }
 .reader-practice article li { padding:4px 0; }
 .reader-practice button { white-space:normal; overflow-wrap:anywhere; }
+
+/* Library actions create/manage content; filters belong beside the saved list. */
+.stitch-library-page .stitch-library-filters {
+  display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px 16px;
+  padding:0 0 14px;min-width:0;
+}
+.stitch-library-page .stitch-library-filters .aaos-field {margin:0;min-width:0;max-width:100%}
+.stitch-library-page .stitch-library-filters .aaos-field:has(input[type="search"]) {
+  flex:1 1 18rem;max-width:32rem;
+}
+.stitch-library-page .stitch-library-filters .aaos-field:has(select) {flex:0 1 12rem;}
+.stitch-library-page .stitch-library-filters :is(input,select) {width:100%;min-width:0;max-width:100%;min-height:36px;}
+.stitch-library-page .stitch-library-filter-scope {align-self:flex-end;padding-block-end:9px;color:var(--commercial-muted);overflow-wrap:anywhere;}
+
+/* Direct reader has two distinct existing object kinds. Reuse the library card component. */
+.stitch-reader-choice-heading { margin:12px 0 8px; font-size:var(--ax-text-ui); font-weight:600; }
+.stitch-reader-original-choices { display:grid; gap:8px; min-width:0; margin-top:16px; padding-top:12px; border-top:1px solid var(--ax-border); }
+.stitch-reader-original-choices header { display:grid; gap:4px; }
+.stitch-reader-original-choices header h3,.stitch-reader-original-choices header p { margin:0; }
+.stitch-reader-original-choices header p { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
+.reader-other-documents .stitch-reader-original-choices { margin-top:0; }

@@ -1,34 +1,48 @@
+import { PageHeader, SecondaryRail } from '../design-system/shell';
 import { createContext, lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { BookOpen, GraduationCap, History, MonitorPlay, ListChecks, Network, PanelsTopLeft, NotebookPen, Presentation, PackageCheck } from "lucide-react";
 import "./learning-library-tabs.css";
 
 // Retained children share the tab's actual visibility. Returning to a
 // retained question rechecks access even without a new page identifier.
 export const LearningContentVisible = createContext(true);
 
-const InteractiveSample = lazy(() => import("./LearningInteractiveCourseSample").then(module => ({ default: module.LearningInteractiveCourseSample })));
+const InteractiveCatalog = lazy(() => import("./LearningInteractiveCatalog").then(module => ({ default: module.LearningInteractiveCatalog })));
+import type { InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
 const LearningKnowledge = lazy(() => import("./LearningKnowledge"));
+/* The learning pages share one title line. The tab body keeps its own
+   section headings; the page itself is named once, here. */
+const pageTitles: Record<string, string> = {
+  "06": "学习路径",
+  "07": "课程与视觉教学",
+  "11": "练习与复盘",
+  "12": "反馈与修订",
+};
 const tabs = [
-  { id: "knowledge", label: "知识" },
-  { id: "continue", label: "继续学习", page: "06" },
-  { id: "courses", label: "课程", page: "07" },
-  { id: "interactive", label: "互动课件" },
-  { id: "practice", label: "练习与复盘", page: "11" },
+  { id: "continue", Icon: History, label: "继续学习", page: "06" },
+  { id: "knowledge", Icon: BookOpen, label: "知识" },
+  { id: "courses", Icon: GraduationCap, label: "课程", page: "07" },
+  { id: "interactive", Icon: MonitorPlay, label: "互动课件" },
+  { id: "practice", Icon: ListChecks, label: "练习与复盘", page: "11" },
+  { id: "canvas", Icon: PanelsTopLeft, label: "画布与表达", page: "21" },
+  { id: "graph", Icon: Network, label: "双链与图谱", page: "04" },
 ] as const;
 type Tab = typeof tabs[number];
 type TabId = Tab["id"];
 
 export function isLearningLibraryPage(page?: string): boolean {
-  return page === "06" || page === "07" || page === "11" || page === "12";
+  return page === "21" || page === "04" || page === "06" || page === "07" || page === "11" || page === "12";
 }
 
-export function LearningLibraryTabs({ page, active, activationRevision, openPage, children }: {
+export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, children }: {
   page: string;
   active: boolean;
   activationRevision?: number;
   openPage?: (id: string, keepRailFocus?: boolean, onAccepted?: () => void, stillCurrent?: () => boolean) => boolean | void | "pending";
+  onOpenInteractiveScene?: (target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) => boolean|void|"pending";
   children: ReactNode;
 }) {
-  const normal = page === "07" ? "courses" : page === "11" || page === "12" ? "practice" : "continue";
+  const normal = page === "21" ? "canvas" : page === "04" ? "graph" : page === "07" ? "courses" : page === "11" || page === "12" ? "practice" : "continue";
   const [localTab, setLocalTab] = useState<"knowledge" | "interactive" | null>(null);
   const [focusable, setFocusable] = useState<TabId | null>(null);
   const selected = localTab ?? normal;
@@ -41,14 +55,15 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
     transition.current++;
     setLocalTab(null);
     setFocusable(null);
+    return ()=>{transition.current++;};
   }, [page, active, activationRevision]);
 
   function onKeys(event: KeyboardEvent<HTMLButtonElement>, current: number) {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     let next: number;
     switch (event.key) {
-      case "ArrowRight": next = (current + 1) % tabs.length; break;
-      case "ArrowLeft": next = (current + tabs.length - 1) % tabs.length; break;
+      case "ArrowDown": case "ArrowRight": next = (current + 1) % tabs.length; break;
+      case "ArrowUp": case "ArrowLeft": next = (current + tabs.length - 1) % tabs.length; break;
       case "Home": next = 0; break;
       case "End": next = tabs.length - 1; break;
       default: return;
@@ -92,21 +107,36 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
   }
 
   return <section className="aaos-learning-library-tabs" aria-label="学习库内容" data-learning-library-tabs>
-    <div className="aaos-learning-tablist" role="tablist" aria-label="学习库功能" ref={list}
+    <SecondaryRail className="aaos-learning-rail" title="学习库" label="学习库导航">
+    <div className="aaos-learning-tablist" role="tablist" aria-orientation="vertical" aria-label="学习库功能" ref={list}
       onBlur={event => { if (!list.current?.contains(event.relatedTarget)) setFocusable(null); }}>
       {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={id + "-" + tab.id}
+        className="aaos-rail-item"
         aria-selected={selected === tab.id} aria-controls={id + "-panel"} tabIndex={(focusable ?? selected) === tab.id ? 0 : -1}
         data-learning-library-tab={tab.id} ref={button => { tabFocus.current[tab.id] = button; }}
-        onKeyDown={event => onKeys(event, index)} onClick={() => choose(tab)}>{tab.label}</button>)}
+        onKeyDown={event => onKeys(event, index)} onClick={() => choose(tab)}><tab.Icon size={18} aria-hidden/><span className="aaos-rail-label">{tab.label}</span></button>)}
     </div>
+      {openPage && <nav className="aaos-rail-group" aria-label="教学准备">
+        <strong>手工教学</strong>
+        <div className="aaos-rail-list">
+        <button type="button" className="aaos-rail-item" onClick={()=>openPage("08")}><NotebookPen size={18} aria-hidden/><span className="aaos-rail-label">教学需求</span></button>
+        <button type="button" className="aaos-rail-item" onClick={()=>openPage("09")}><Presentation size={18} aria-hidden/><span className="aaos-rail-label">表达方案</span></button>
+        <button type="button" className="aaos-rail-item" onClick={()=>openPage("10")}><PackageCheck size={18} aria-hidden/><span className="aaos-rail-label">交付与版本</span></button>
+        </div>
+      </nav>}
+    </SecondaryRail>
     <div role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}>
+      {!localTab && pageTitles[page] ? <PageHeader title={pageTitles[page]} /> : null}
       <LearningContentVisible.Provider value={active && !localTab}>
         <div hidden={!!localTab}>{children}</div>
       </LearningContentVisible.Provider>
       {localTab === "knowledge" && active && <Suspense fallback={<p role="status">正在打开知识…</p>}>
         <LearningKnowledge openLibrary={openPage ? () => openPage("02") : undefined}/>
       </Suspense>}
-      {localTab === "interactive" && active && <Suspense fallback={<p role="status">正在打开内置课件…</p>}><InteractiveSample /></Suspense>}
+      {localTab === "interactive" && active && <Suspense fallback={<p role="status">正在打开互动课件目录…</p>}><InteractiveCatalog onOpen={onOpenInteractiveScene ? (target,scopeCurrent)=>{
+        const ticket=++transition.current;
+        onOpenInteractiveScene(target,()=>{if(transition.current===ticket)setLocalTab(null);},()=>transition.current===ticket&&scopeCurrent());
+      } : undefined}/></Suspense>}
     </div>
   </section>;
 }

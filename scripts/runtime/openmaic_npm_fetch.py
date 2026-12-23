@@ -541,7 +541,7 @@ def run(context: dict, selection: str = "default") -> list[dict]:
                   "owner_lock_sha256": LOCK_SHA256, "projection_scope": "enforced archive and extracted byte caps plus run allowance; not a filesystem quota",
                   "selection": selection, "packages": [], "network_scope": "direct official registry HTTPS; no scripts, auth, proxy or redirects; no operating-system network sandbox"})
     try:
-        raw, identity = portable._identity(_checked(REPO / state["pre"]["path"]))
+        raw, identity = portable._identity(_checked(portable._storage_owner() / state["pre"]["path"]))
         if any(identity[key] != state["pre"][key] for key in ("path", "bytes", "sha256")):
             raise FetchError("npm pre-measurement identity changed")
         current = portable._footprint(json.loads(raw))

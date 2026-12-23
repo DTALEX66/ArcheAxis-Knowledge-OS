@@ -201,7 +201,7 @@ it("SIMULATED binding learning knowledge only reads a candidate and never grants
 });
 it("SIMULATED wrong current learning knowledge cannot prepare or authorize a context",async()=>{
  const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:J={})=>op==="knowledge_get"?{...knowledge(p.id),knowledge_id:"other"}:previous(op,p));
- render(<Journey/>);fireEvent.click(screen.getByRole("button",{name:"读取指定知识并建立上下文候选"}));await screen.findByRole("alert");expect(writes).toEqual([]);expect(screen.getByRole("button",{name:"明确授权并保存"})).toBeDisabled();
+ render(<Journey/>);fireEvent.click(screen.getByRole("button",{name:"读取指定知识并建立上下文候选"}));await screen.findByRole("alert");expect(writes).toEqual([]);expect(screen.queryByRole("button",{name:"明确授权并保存"})).not.toBeInTheDocument();
 });
 it("SIMULATED an exact task outside the bounded directory is read directly and mismatched readback is rejected",async()=>{
  const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:J={})=>op==="machine_task_get"?{...task({answer_id:"other",knowledge_id:originalId,question:"wrong",answer:{answer:"wrong"}}),task_id:"other"}:previous(op,p));

@@ -15,13 +15,23 @@
 /* Shared by saved scenes and imported courses, including the narrow reader pane. */
 .course-question {
   min-inline-size: 0;
+  inline-size: 100%;
   max-inline-size: 54rem;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
   box-sizing: border-box;
   border: 0;
   container-type: inline-size;
 }
 .course-question > legend { max-width: 100%; font-size: 1.08rem; font-weight: 600; overflow-wrap: anywhere; }
-.course-question .imported-course-option { border-radius: 6px; }
+.course-question > label { display: grid; gap: 8px; min-width: 0; }
+.course-question textarea { box-sizing: border-box; width: 100%; min-height: 6em; resize: vertical; }
+.course-question .imported-course-option { border-radius: 6px; white-space: normal; }
+.course-question .imported-course-option input { flex: none; }
+.course-question > button, .course-answer-actions button {
+  height: auto; white-space: normal; overflow-wrap: anywhere; max-width: 100%;
+}
+.course-question > button, .course-question > .imported-course-attempts { margin-block-start: 12px; }
 .course-question .imported-course-option:is(:hover, :focus-within, :has(input:checked)) {
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
@@ -30,10 +40,22 @@
 .course-attempt-history ul { padding: 0; margin: 8px 0; list-style: none; }
 .course-attempt-history li {
   padding: 10px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   font-variant-numeric: tabular-nums;
 }
-.course-attempt-history li p { margin: 0; }
-@container (min-width: 36rem) {
-  .course-attempt-history li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
-}
+.course-attempt-history li p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.course-attempt-history li > p { margin-top: 6px; }
+.course-attempt-history li > button { margin-top: 8px; }
+
+/* Keep conversion notes readable without introducing a nested scroll region. */
+.course-original-info { min-width: 0; overflow-wrap: anywhere; }
+.course-original-info > summary { cursor: pointer; }
+.course-original-info[open] > ul { margin-block: 8px; }
+
+/* Shared question structure; non-Tide callers keep a natural vertical option flow. */
+.course-option-grid {display:contents}
+.course-question-action-row {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block-start:12px}
+.course-question-action-row > .course-answer-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.course-question > .imported-course-attempts:empty {display:none}

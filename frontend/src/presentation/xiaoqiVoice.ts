@@ -76,8 +76,22 @@ function message(error: unknown) {
   }
 }
 
+export function isAudibleOriginalMedia(element: EventTarget | null): element is HTMLMediaElement {
+  return element instanceof HTMLMediaElement &&
+    !element.paused && !element.ended && !element.muted && element.volume > 0;
+}
+
+function originalAudioPlaying() {
+  return Array.from(document.querySelectorAll("audio, video")).some(isAudibleOriginalMedia);
+}
+const originalAudioMessage = "正在播放原声。暂停原声后可使用小栖朗读。";
+
 export function readWithXiaoqi(text: string, notify: Notify): () => void {
   if (active) stop(active);
+  if (originalAudioPlaying()) {
+    notify("idle", originalAudioMessage);
+    return () => {};
+  }
   const run: Run = { id: "", notify, stopped: false };
   active = run;
   notify("preparing");
@@ -94,6 +108,7 @@ export function readWithXiaoqi(text: string, notify: Notify): () => void {
         const bytes = await invoke("xiaoqi_voice", { id: run.id, text: chunk });
         run.id = "";
         if (run.stopped) break;
+        if (originalAudioPlaying()) { error = originalAudioMessage; break; }
         await play(run, bytes);
       }
     } catch (reason) {

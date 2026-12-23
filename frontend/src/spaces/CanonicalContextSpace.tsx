@@ -52,6 +52,9 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
   const [loaded, setLoaded] = useState(false), [listing, setListing] = useState(false);
   const [listFailure, setListFailure] = useState<{ reason: unknown } | null>(null);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const [editorOpen,setEditorOpen]=useState(false);
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{if(editorOpen)heading.current?.focus();},[editorOpen]);
   const [error, setError] = useState<unknown>(null), [unsupported, setUnsupported] = useState<DocumentDto | null>(null);
   const [search, setSearch] = useState(""), [hits, setHits] = useState<Array<{ id: string; title: string }>>([]);
   const [expiry, setExpiry] = useState<string | null>(null), expiryRef = useRef<string | null>(null);
@@ -86,7 +89,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
       let value: ContextGrantDto;
       try { value = metadata(doc); } catch { setUnsupported(doc); setMessage("不支持的上下文原文保持只读。"); return; }
       draft.current = { value: structuredClone(value), envelope: structuredClone(record(doc.editor_json)), base: doc, serial: 0, dirty: false };
-      attempt.current = null; setUnsupported(null); publish(); setMessage("已读取授权版本。");
+      attempt.current = null; setUnsupported(null); setEditorOpen(true); publish(); setMessage("已读取授权版本。");
     } catch (reason) {
       if (seq !== epoch.current || !mounted.current) return;
       if (reason instanceof ContextSnapshotMismatch && draft.current.base?.document_id === id) setStaleBase(draft.current.base);
@@ -230,7 +233,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
   }
   async function prepareJourneyContext(){
     if(blocked())return;const seq=++searchEpoch.current,serial=draft.current.serial;setBusy(true);setError(null);setMessage("");
-    try{const target=proposedKnowledgeId??(initialLearningItemKey?(await resolveLearningJourney(initialLearningItemKey)).knowledge_id:null);if(!target)throw new Error("missing selected knowledge");const knowledge=await coreCommand<KnowledgeDto>("knowledge_get",{id:target});if(knowledge.knowledge_id!==target||knowledge.status!=="accepted"||typeof knowledge.body!=="string"||typeof knowledge.version!=="string")throw new Error("knowledge binding changed");if(seq!==searchEpoch.current||!mounted.current)return;if(draft.current.serial!==serial||draft.current.dirty){setMessage("已保留草稿，未切换知识。");return;}epoch.current++;draft.current=blank();draft.current.value={...draft.current.value,operations:[],knowledge_id:target,provenance:[{kind:"knowledge",knowledge_id:target}]};draft.current.dirty=true;setUnsupported(null);onKnowledgeBound?.(target);publish();setMessage("已选知识，请填写用途和授权依据。");}
+    try{const target=proposedKnowledgeId??(initialLearningItemKey?(await resolveLearningJourney(initialLearningItemKey)).knowledge_id:null);if(!target)throw new Error("missing selected knowledge");const knowledge=await coreCommand<KnowledgeDto>("knowledge_get",{id:target});if(knowledge.knowledge_id!==target||knowledge.status!=="accepted"||typeof knowledge.body!=="string"||typeof knowledge.version!=="string")throw new Error("knowledge binding changed");if(seq!==searchEpoch.current||!mounted.current)return;if(draft.current.serial!==serial||draft.current.dirty){setMessage("已保留草稿，未切换知识。");return;}epoch.current++;draft.current=blank();draft.current.value={...draft.current.value,operations:[],knowledge_id:target,provenance:[{kind:"knowledge",knowledge_id:target}]};draft.current.dirty=true;setUnsupported(null);setEditorOpen(true);onKnowledgeBound?.(target);publish();setMessage("已选知识，请填写用途和授权依据。");}
     catch(reason){if(seq===searchEpoch.current&&mounted.current)setError(reason);}finally{if(seq===searchEpoch.current&&mounted.current)setBusy(false);}
   }
   const current = draft.current, grant = current.value;
@@ -270,7 +273,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
       <div className="context-library-actions">
       {initialLearningItemKey||proposedKnowledgeId?<button disabled={busy} onClick={()=>void prepareJourneyContext()}>读取指定知识并建立上下文候选</button>:null}
       <button disabled={busy || listing} onClick={() => void list()}>刷新上下文</button>
-      <button disabled={busy} onClick={() => { if (!blocked()) { epoch.current++; searchEpoch.current++; draft.current = blank(); setUnsupported(null); setMessage(""); setError(null); publish(); } }}>新建上下文候选</button>
+      <button disabled={busy} onClick={() => { if (!blocked()) { epoch.current++; searchEpoch.current++; draft.current = blank(); setUnsupported(null); setEditorOpen(true); setMessage(""); setError(null); publish(); } }} className="tide-primary">新建上下文候选</button>
       </div>
       {listing ? <p role="status">正在读取上下文…</p> : null}
       {listFailure && <><p role="alert">上下文列表读取失败，请刷新。</p><RawReceiptButton label="上下文列表读取失败" payload={listFailure.reason}/></>}
@@ -280,23 +283,17 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
         disabled={busy} onClick={() => void open(row)}>{rowLabels[index]} · v{row.version}</button></li>)}</ul>
       {cursor ? <button disabled={listing} onClick={() => void list(cursor)}>读取下一页上下文</button> : null}
     </div>
-    <div className="semantic-panel">
+    <div className="semantic-panel tide-context-detail">
       {unsupported ? <><h3>原文只读</h3><RawReceiptButton label="完整上下文文档" payload={unsupported} /><button onClick={() => setUnsupported(null)}>返回保留的草稿</button></> : <>
-        <h3>{current.base ? `上下文版本 ${current.base.version}` : "上下文候选草稿"}</h3>
-        <label>用途 <textarea disabled={locked} aria-required="true" placeholder="请填写用途" value={grant.purpose} onChange={e => edit({ purpose: e.target.value })} /></label>
-        <label>查找已保存知识 <input disabled={locked} value={search} onChange={e => setSearch(e.target.value)} /></label>
-        <button disabled={locked || !search.trim()} onClick={() => void searchKnowledge()}>查找上下文知识</button>
-        {hits.map((hit,index) => <div key={hit.id}><button title={`完整知识编号：${hit.id}`} disabled={locked} onClick={() => void chooseKnowledge(hit.id)}>{displayTitle(hit.title,"未命名知识")} · 结果 {index + 1} · {compactIdentity(hit.id)}</button><RawReceiptButton iconOnly label={`知识结果 ${index + 1} 完整编号`} category="data" payload={{knowledge_id:hit.id,title:hit.title}}/></div>)}
-        <p>固定知识：{grant.knowledge_id ? <><span title={grant.knowledge_id}>{compactIdentity(grant.knowledge_id)}</span> <RawReceiptButton iconOnly label="固定知识完整编号" category="data" payload={{knowledge_id:grant.knowledge_id}}/></> : "尚未选择"}</p>
-        {grant.provenance.map((reference,index) => <button key={index} onClick={() => onOpenReference?.(reference)}>查看来源 {index + 1}</button>)}
-        <label>授权依据 <textarea disabled={locked} value={grant.authorization_basis} onChange={e => edit({ authorization_basis: e.target.value })} /></label>
-        <div className="context-grant-options">
-          {(["answer", "retest"] as const).map(op => <label key={op}><input type="checkbox" disabled={locked} checked={grant.operations.includes(op)} onChange={e => edit({ operations: e.target.checked ? [...grant.operations, op] : grant.operations.filter(value => value !== op) })} />{op === "answer" ? "允许本地回答" : "允许本地复测"}</label>)}
-        </div>
-        <label>到期时间（本地时间） <input type="datetime-local" step="1" disabled={locked} value={expiry ?? localExpiryValue(grant.expires_at) ?? ""} onChange={e => { expiryRef.current = e.target.value; setExpiry(e.target.value); publish(); }} /></label>
-        <p>当前到期：{expiryDescription(grant.expires_at)}{expiry !== null && !expiry ? " · 应用后不限时" : ""}</p>
-        {localExpiryValue(grant.expires_at) === null ? <><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={locked} onClick={() => { expiryRef.current = ""; setExpiry(""); publish(); }}>修改为不限时</button></> : null}
-        {expiry !== null ? <><button disabled={locked} onClick={() => { try { const value = parseLocalExpiry(expiry, grant.expires_at); edit({ expires_at: value }); expiryRef.current = null; setExpiry(null); publish(); } catch (e) { setError(e instanceof Error ? e.message : "到期时间无效，原时间保留。"); } }}>应用到期时间</button><button onClick={() => { expiryRef.current = null; setExpiry(null); publish(); }}>取消到期时间修改</button></> : null}
+        {!editorOpen?<div className="tide-ai-empty"><strong>尚未选择上下文</strong><p>打开已保存记录查看固定版本、用途和到期时间，或新建候选。草稿不会授权。</p></div>:null}
+        <div hidden={!editorOpen}>
+        <h3 ref={heading} tabIndex={-1}>{current.base ? `上下文版本 ${current.base.version}` : "上下文候选草稿"}</h3>
+        <dl className="tide-ai-facts">
+          <div><dt>用途</dt><dd>{grant.purpose.trim()||"未填写"}</dd></div>
+          <div><dt>来源</dt><dd>{grant.provenance.length?`${grant.provenance.length} 项引用`:"未添加"}</dd></div>
+          <div><dt>使用范围</dt><dd>{grant.operations.map(op=>op==="answer"?"本地回答":"本地复测").join("、")||"未选择"}</dd></div>
+          <div><dt>到期</dt><dd>{expiryDescription(grant.expires_at)}</dd></div>
+        </dl>
         <div className="context-grant-status">
           <p aria-live="polite">状态：{pendingAction ? pendingAction+"结果待核对" : readHold ? readHold.label + (current.dirty ? " · 已保留未保存输入" : "") : stale || refusal && !checked ? "授权待核对" : expired ? "已到期，请重新授权。" : current.dirty && grant.state === "granted" ? "上次读回已授权，修改未生效" : grant.state === "candidate" ? "候选，尚未授权" : stateLabel(grant.state)}</p>
           <RawReceiptButton iconOnly label="完整上下文授权" payload={grant} />
@@ -313,12 +310,27 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
             {attempt.current ? "重试原上下文保存" : grant.state === "granted" ? "更新授权并保存" : "保存上下文草稿"}
           </button>}
           {attempt.current ? <button disabled={busy} onClick={() => void reconcile()}>核对原保存结果</button> : null}
-          <button disabled={locked || !!attempt.current || expiry !== null || grant.state !== "candidate" || !grantReady} onClick={() => void save("granted")}>明确授权并保存</button>
+          <button className="tide-primary" disabled={locked || !!attempt.current || expiry !== null || grant.state !== "candidate" || !grantReady} onClick={() => void save("granted")}>明确授权并保存</button>
           {current.base&&saved?.state!=="revoked"&&!readHold?.revoked&&!readHold?.fenced&&<button disabled={locked || !!readHold || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted" || missingPurpose} onClick={() => void save("revoked")}>撤回上下文授权</button>}
           <button disabled={busy || stale || expired || !!readHold || (!!refusal && !checked) || current.dirty || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted"} onClick={() => {
             if (stale || readHold || !current.base || !grant.knowledge_id || (savedExpiry != null && savedExpiry * 1000 <= Date.now())) return;
             onUse?.({ document_id: current.base.document_id, version: current.base.version, content_sha256: current.base.content_sha256, purpose: grant.purpose }, grant);
           }}>使用已保存上下文进入纠正与评测</button>
+        </div>
+        <label>用途 <textarea disabled={locked} aria-required="true" placeholder="请填写用途" value={grant.purpose} onChange={e => edit({ purpose: e.target.value })} /></label>
+        <label>查找已保存知识 <input disabled={locked} value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <button disabled={locked || !search.trim()} onClick={() => void searchKnowledge()}>查找上下文知识</button>
+        {hits.map((hit,index) => <div key={hit.id}><button title={`完整知识编号：${hit.id}`} disabled={locked} onClick={() => void chooseKnowledge(hit.id)}>{displayTitle(hit.title,"未命名知识")} · 结果 {index + 1} · {compactIdentity(hit.id)}</button><RawReceiptButton iconOnly label={`知识结果 ${index + 1} 完整编号`} category="data" payload={{knowledge_id:hit.id,title:hit.title}}/></div>)}
+        <p>固定知识：{grant.knowledge_id ? <><span title={grant.knowledge_id}>{compactIdentity(grant.knowledge_id)}</span> <RawReceiptButton iconOnly label="固定知识完整编号" category="data" payload={{knowledge_id:grant.knowledge_id}}/></> : "尚未选择"}</p>
+        {grant.provenance.map((reference,index) => <button key={index} onClick={() => onOpenReference?.(reference)}>查看来源 {index + 1}</button>)}
+        <label>授权依据 <textarea disabled={locked} value={grant.authorization_basis} onChange={e => edit({ authorization_basis: e.target.value })} /></label>
+        <div className="context-grant-options">
+          {(["answer", "retest"] as const).map(op => <label key={op}><input type="checkbox" disabled={locked} checked={grant.operations.includes(op)} onChange={e => edit({ operations: e.target.checked ? [...grant.operations, op] : grant.operations.filter(value => value !== op) })} />{op === "answer" ? "允许本地回答" : "允许本地复测"}</label>)}
+        </div>
+        <label>到期时间（本地时间） <input type="datetime-local" step="1" disabled={locked} value={expiry ?? localExpiryValue(grant.expires_at) ?? ""} onChange={e => { expiryRef.current = e.target.value; setExpiry(e.target.value); publish(); }} /></label>
+        <p>当前到期：{expiryDescription(grant.expires_at)}{expiry !== null && !expiry ? " · 应用后不限时" : ""}</p>
+        {localExpiryValue(grant.expires_at) === null ? <><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={locked} onClick={() => { expiryRef.current = ""; setExpiry(""); publish(); }}>修改为不限时</button></> : null}
+        {expiry !== null ? <><button disabled={locked} onClick={() => { try { const value = parseLocalExpiry(expiry, grant.expires_at); edit({ expires_at: value }); expiryRef.current = null; setExpiry(null); publish(); } catch (e) { setError(e instanceof Error ? e.message : "到期时间无效，原时间保留。"); } }}>应用到期时间</button><button onClick={() => { expiryRef.current = null; setExpiry(null); publish(); }}>取消到期时间修改</button></> : null}
         </div>
       </>}
       {error != null ? <>{error instanceof ContextSnapshotMismatch ? <p role="alert">{error.message}</p> : !refusal && <p role="alert">{attempt.current || message === "未保存，已保留输入。" ? message || "请核对原保存结果。" : failureMessage(error)}</p>}<RawReceiptButton label="上下文操作失败" payload={error}/></> : message && !(readHold && ["已保存并核对授权。","已读取授权版本。","原保存结果已核对。"].includes(message)) ? <p role="status">{message}</p> : null}

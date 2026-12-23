@@ -1,0 +1,105 @@
+/* Pearl desk: one luminous work surface, paper for reading, floating controls. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+  --pearl-light:color-mix(in srgb,#fff 36%,var(--glass-paper));
+  --pearl-edge:color-mix(in srgb,var(--aaos-text) 17%,transparent);
+  --pearl-horizon:color-mix(in srgb,var(--glass-base) 84%,#999baa);
+  --pearl-cast:0 22px 54px -34px color-mix(in srgb,var(--aaos-text) 39%,transparent);
+  & .fusion-header {
+    background:linear-gradient(180deg,var(--pearl-light),color-mix(in srgb,var(--glass-paper) 50%,var(--glass-base)) 74%,var(--glass-base));
+    box-shadow:inset 0 -1px #fff9,0 5px 22px -17px var(--glass-contact);
+  }
+  & .fusion-header .tide-areas[data-glass-surface] {
+    background:linear-gradient(180deg,var(--pearl-horizon),color-mix(in srgb,var(--glass-paper) 68%,var(--glass-base)) 68%);
+    border-color:var(--pearl-edge);box-shadow:inset 0 1px 3px var(--glass-shade),0 1px 0 #fff;
+  }
+  & .fusion-header .tide-lens {background:linear-gradient(166deg,var(--pearl-light),var(--glass-paper) 52%,var(--glass-base));}
+  & .orbit-workbench[data-tide-desk] {
+    grid-template-columns:var(--aaos-rail-width) minmax(0,1.85fr) minmax(272px,1fr);
+    grid-template-areas:"rail intro intro" "rail notice notice" "rail reading next";
+    grid-template-rows:auto auto auto;
+    gap:18px var(--aaos-page-gap);padding-block:28px 40px;
+    & > .desk-rail {
+      grid-area:rail;grid-row:1 / span 3;align-self:start;position:sticky;inset-block-start:0;
+      /* The secondary rail shares one token set with every other space: one
+         vertical list, one line per entry, icon beside the text, and the same
+         hairline divider as the other rails. */
+      & > button {color:var(--aaos-text)}
+    }
+    & > .stitch-workbench-summary {padding-block-end:3px;border:0}
+    & .tide-greeting h2 {color:var(--aaos-text);font-weight:690;text-decoration:none}
+    & .tide-greeting time {border:0;padding:0;color:var(--aaos-muted)}
+    & > .tide-reading-column > section.orbit-next[data-glass-surface=hero] {
+      min-block-size:clamp(232px,30dvh,284px);padding:clamp(21px,2.4vw,36px);justify-content:center;gap:8px;
+      border:1px solid var(--pearl-edge);border-radius:30px;
+      background:radial-gradient(ellipse 56% 82% at 82% 23%,var(--pearl-light),transparent 74%),linear-gradient(142deg,var(--glass-paper) 2%,var(--glass-base) 47%,var(--pearl-horizon));
+      box-shadow:inset 0 0 0 1px #fff9,inset 0 9px 22px -14px #fff,var(--pearl-cast);
+    }
+    & .orbit-next .tide-orbit-art {width:42%;max-inline-size:380px;inset-inline-end:0;opacity:1}
+    & .orbit-next .orbit-resume-kicker {font-size:14px;color:var(--aaos-muted);font-weight:620}
+    & .orbit-next h3 {font-size:clamp(27px,2.55vw,41px);font-weight:680;max-width:62%;margin-block:3px 4px;letter-spacing:-.028em}
+    & .orbit-next h3[data-long-resume-title] {font-size:clamp(21px,1.65vw,29px);line-height:1.32}
+    & .orbit-next p.orbit-resume-warning {
+      display:grid;gap:3px;align-items:start;max-width:58%;color:var(--aaos-text);background:none;padding:0;
+      font-size:14px;line-height:1.5;
+      & span {width:fit-content;font-size:13px;font-weight:650;border-inline-start:2px solid currentColor;padding-inline-start:7px;color:var(--aaos-warning-ink);}
+    }
+    & .orbit-resume-actions {display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;max-width:65%;margin-block-start:10px}
+    & .orbit-resume-actions button:not(.orbit-primary) {margin:0;min-height:36px;background:transparent;border:0;color:var(--aaos-text)}
+    & .orbit-resume-actions button.orbit-primary {margin:0;min-height:42px}
+    & > .tide-workbench-next {
+      align-self:start;padding:22px 22px 18px;border-radius:28px;border:1px solid var(--pearl-edge);
+      background:linear-gradient(144deg,var(--glass-paper),color-mix(in srgb,var(--glass-paper) 57%,var(--glass-base)));
+      box-shadow:inset 0 0 0 1px #fff9,var(--pearl-cast);gap:9px;
+    }
+    & .orbit-empty-note {font-size:14px;line-height:1.6;color:var(--aaos-muted);margin:0}
+    & .tide-workbench-next > h3 {font-size:23px;font-weight:680;letter-spacing:-.02em}
+    & .tide-workbench-next .orbit-tools {grid-template-columns:minmax(0,1fr);gap:0;padding:0;border:0}
+    & .tide-workbench-next .orbit-tools strong {color:var(--aaos-muted);font-weight:500;font-size:13px;padding:0 0 6px;}
+    & .tide-workbench-next .orbit-tools button {
+      display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;
+      border:0;border-radius:12px;background:transparent;min-height:49px;padding:5px 7px;margin:0;
+      box-shadow:none;color:var(--aaos-text);
+      &:hover {background:var(--aaos-selected)}
+      & > svg {color:var(--aaos-muted)}
+    }
+    & .orbit-tool-label {display:grid;font-size:15px;font-weight:610;line-height:1.25;gap:2px}
+    & .orbit-tool-label small {font-size:13px;font-weight:400;color:var(--aaos-muted);}
+    & .orbit-tool-icon {
+      display:grid;place-items:center;inline-size:34px;block-size:34px;border-radius:10px;color:var(--aaos-text);
+      background:linear-gradient(145deg,var(--pearl-light),var(--pearl-horizon));
+      box-shadow:inset 0 0 0 1px var(--pearl-edge),inset 0 1px 1px #fff9,0 3px 5px -3px var(--glass-contact);
+    }
+    & > .tide-reading-column > section.orbit-recent {
+      background:transparent;border:0;border-radius:0;padding:0;min-width:0;
+      & header {margin:0;padding-block-end:6px}
+      & header h3 {font-size:23px;letter-spacing:-.02em;font-weight:680;}
+    }
+    & .orbit-library-note {
+      display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:73px;
+      padding:12px 16px;border-block-start:1px solid var(--pearl-edge);border-block-end:1px solid var(--pearl-edge);
+      & p {margin:2px 0 0;color:var(--aaos-muted);font-size:14px}
+      & button {display:inline-flex;gap:6px;align-items:center;min-height:36px;color:var(--aaos-text);}
+    }
+  }
+  & .space-view[data-space-page] :is(.stitch-library-results,.stitch-settings-pane:not([hidden])) {border:0;border-radius:20px;box-shadow:inset 0 0 0 1px var(--pearl-edge),var(--pearl-cast);}
+  & .space-view[data-space-page] .stitch-settings-subnav[data-glass-surface=sidebar] {background:linear-gradient(150deg,var(--pearl-light),var(--glass-base));box-shadow:inset 0 0 0 1px #fff9,var(--pearl-cast);}
+  @container content (max-width:850px) {
+    & .orbit-workbench[data-tide-desk] {grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "notice" "reading" "next";
+      & > .desk-rail {grid-area:auto;grid-row:auto;position:static;padding-inline-end:0;border-inline-end:0}
+    }
+  }
+  @container content (max-width:470px) {
+    & .orbit-workbench[data-tide-desk] .orbit-next :is(h3,.orbit-resume-kicker,.orbit-resume-warning,.orbit-resume-actions) {max-width:100%}
+    & .orbit-workbench[data-tide-desk] .orbit-next .tide-orbit-art {opacity:.11;width:60%;}
+    & .orbit-workbench[data-tide-desk] .orbit-library-note {grid-template-columns:auto minmax(0,1fr)}
+    & .orbit-workbench[data-tide-desk] .orbit-library-note button {grid-column:2;justify-self:start}
+  }
+}
+@supports (backdrop-filter:blur(12px)) {
+  @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+    :root[data-aaos-theme="white"] .aaos-dialog-content[data-glass-surface=floating] {
+      background:linear-gradient(155deg,color-mix(in srgb,var(--glass-paper) 94%,transparent),color-mix(in srgb,var(--glass-paper) 86%,transparent));
+      backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px #ffffff75,0 26px 82px #15182446;
+    }
+  }
+}

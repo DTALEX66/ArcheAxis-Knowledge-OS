@@ -1,3 +1,4 @@
+import { OpticalWall } from '../design-system/OpticalLayer';
 import { ClassroomLocation } from "../spaces/ReaderClassroom";
 import { MaterialVisit } from "../presentation/materialVisit";
 import { workspaceDialogOpen } from "../presentation/focus";
@@ -22,12 +23,14 @@ import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { FolderBatchSelection } from "../presentation/ingestRelations";
 import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
+import type { InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
 import { findUiPage, uiEntryForPage, UI_PAGES } from "../presentation/uiPages";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SpaceId, SPACES } from "../spaces/spaces";
 import { StatusBar } from "../components/StatusBar";
 import { SpaceRail } from "../components/SpaceRail";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, Maximize, Minimize } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import qiPortrait from "../assets/tide/qi.png";
 import { MotionConfig } from "motion/react";
 import { ActivityDock } from "../components/ActivityDock";
@@ -113,9 +116,34 @@ function hasProtectedWork(state: WorkingRead["state"]) {
       .some(items => Object.keys(items ?? {}).length > 0);
 }
 
+/** Real fullscreen for the native host. Maximize is not fullscreen. */
+function useFullscreenControl() {
+  const [supported, setSupported] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+    let alive = true;
+    setSupported(true);
+    getCurrentWindow().isFullscreen().then(value => { if (alive) setFullscreen(Boolean(value)); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  async function toggle() {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+    const next = !fullscreen;
+    try {
+      await getCurrentWindow().setFullscreen(next);
+      setFullscreen(next);
+    } catch {
+      // The window keeps its current mode when the host refuses the change.
+    }
+  }
+  return { supported, fullscreen, toggle };
+}
+
 function AppBody() {
   const working=useCoreWorkingState();
   const { theme, setTheme } = useAaosTheme();
+  const fullscreenControl = useFullscreenControl();
   const recoverySources = useDraftRecoveryRegistry();
   const [recoveryDrafts, setRecoveryDrafts] = useState<RecoveryDraft[] | null>(null);
   const recoveryText = useRef<HTMLTextAreaElement>(null);
@@ -135,7 +163,7 @@ function AppBody() {
   const companionOpener = useRef<HTMLElement | null>(null);
   const focusNextAuxiliary = useRef(false);
   const [uiPageId,setUiPageId] = useState<string|undefined>(initialNavigation?.capabilityId ? "18" : initialNavigation?.pageId ?? (initialNavigation ? undefined : "01"));
-  const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;taskId?:string;result?:{source_id:string;sha256:string;jobId:string}}|undefined>(
+  const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;taskId?:string;result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget}|undefined>(
     initialNavigation?.view==="index" ? {id:"17", sequence:1, taskId:initialNavigation.taskId} : undefined);
   const [inClassroom,setInClassroom] = useState(false);
   const [openedDocumentId,setOpenedDocumentId] = useState<string|undefined>();
@@ -451,7 +479,7 @@ function AppBody() {
 
   const [settingsEntry, setSettingsEntry] = useState<SettingsEntry|undefined>(
     initialNavigation?.view==="models" ? {section:"models"} : undefined);
-  const requestPage = useCallback((id:string, keepRailFocus = false, onAccepted?:()=>void, stillCurrent?:()=>boolean, returningToDraft=false) => {
+  const requestPage = useCallback((id:string, keepRailFocus = false, onAccepted?:()=>void, stillCurrent?:()=>boolean, returningToDraft=false, forceGuard=false) => {
     const page=findUiPage(id);
     if (!page || (stillCurrent && !stillCurrent())) return false;
     const same = uiPageId === id && activeSpace === page.space && !selectedCapabilityId;
@@ -472,8 +500,10 @@ function AppBody() {
       navigationHash.current=hash;
       if(id==="19") setSettingsEntry(undefined);
       onAccepted?.();
-    },!same && !retainedAiJourney && !returningToDraft);
+    },forceGuard || (!same && !retainedAiJourney && !returningToDraft));
   },[enterSpace, guardTransition, uiPageId, activeSpace, selectedCapabilityId, requestDockNavigation]);
+  const openInteractiveScene = useCallback((target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) =>
+    requestPage("07",false,()=>{setPageRequest(last=>last?.id==="07"?{...last,interactiveScene:target}:last);accepted();},stillCurrent,false,true),[requestPage]);
   const requestSettingsSection = useCallback((section: SettingsSection, accepted?: () => void) =>
     requestPage("19", false, () => { setSettingsEntry({section}); accepted?.(); }), [requestPage]);
   const openPage=useCallback((id:string,keepRailFocus=false)=>requestPage(id,keepRailFocus)===true,[requestPage]);
@@ -1162,7 +1192,11 @@ function AppBody() {
         </button>}
       <StatusBar
         mastActions={<>{!learningFocus&&<button type="button" className="commercial-theme" aria-label={theme==="white"?"切换到暗黑主题":"切换到纯白主题"}
-          onClick={()=>setTheme(theme==="white"?"black":"white")}>{theme==="white"?<Moon size={18}/>:<Sun size={18}/>}</button>}{settings}</>}
+          onClick={()=>setTheme(theme==="white"?"black":"white")}>{theme==="white"?<Moon size={18}/>:<Sun size={18}/>}</button>}
+          {fullscreenControl.supported&&<button type="button" className="commercial-theme" aria-pressed={fullscreenControl.fullscreen}
+            aria-label={fullscreenControl.fullscreen?"退出全屏":"进入全屏"} title={fullscreenControl.fullscreen?"退出全屏":"进入全屏"}
+            onClick={()=>void fullscreenControl.toggle()}>{fullscreenControl.fullscreen?<Minimize size={18}/>:<Maximize size={18}/>}</button>}
+          {settings}</>}
         auxiliaryActions={learningFocus ? undefined : <>{navigation}{auxiliaryActions}{viewTools}</>}
         key={desktopReady ? "connected-tools" : "unavailable-tools"}
         activeSpace={activeSpace}
@@ -1188,7 +1222,13 @@ function AppBody() {
       setDrawerOpen(false);
     }
     return accepted;
-  }} onNavigation={()=>{setDrawerOpen(false);setNavigationOpen(true);}}/>;
+  }} onNavigation={opener=>{
+    // This disclosure gave way to a modal. Close it at the explicit action;
+    // StatusBar intentionally keeps it during focus movement into dialogs.
+    const origin=opener.closest<HTMLDetailsElement>("details.orbit-utilities");
+    if(origin)origin.open=false;
+    setDrawerOpen(false);setNavigationOpen(true);
+  }}/>;
 
   const auxiliaryActions = !learningFocus && <>
     <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={event => toggleCompanion(event.currentTarget)}><AaosIcon name="HumanAi" size={17} />{companionVisible ? "收起伴学" : "打开伴学"}</button>
@@ -1200,8 +1240,9 @@ function AppBody() {
     <StitchResearchOutlet.Provider value={researchReference ? { host: referenceVisible && showResearchPreview ? researchMaterialsHost : null, onLocate: openResearchPreview, onPreview: openResearchPreview, onDismiss: closeReference } : null}>
     <div className="app-shell fusion-workspace" data-retained-workspace data-fusion-workspace="true" data-cabin-page={uiPageId ?? ""} aria-hidden={recoveryOverWorkspace || undefined}
       ref={element => { if (element) element.inert = recoveryOverWorkspace; }}>
+      <OpticalWall/>
       <header className="fusion-header">
-        {compactRail&&!learningFocus&&<AaosDialog brief title="工作区导航" description="选择工作区域" open={drawerOpen}
+        {compactRail&&!learningFocus&&<AaosDialog material="floating" brief title="工作区导航" description="选择工作区域" open={drawerOpen}
           onOpenChange={setDrawerOpen} contentClassName="commercial-drawer"
           onCloseAutoFocus={event=>{if(drawerSelected.current)event.preventDefault();drawerSelected.current=false;}}
           trigger={<button type="button" className="commercial-menu" ref={menuTrigger} aria-label="打开导航菜单" aria-expanded={drawerOpen}>☰</button>}>
@@ -1209,7 +1250,29 @@ function AppBody() {
           {rail}
         </AaosDialog>}
         <button type="button" className="fusion-brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
-          <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
+          <span className="fusion-brand-art">
+            <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
+            <span className="fusion-brand-glass" aria-hidden="true" />
+            <svg className="fusion-brand-optics" width="0" height="0" aria-hidden="true" focusable="false">
+              <filter id="aaos-mast-glass-bevel" x="-10%" y="-14%" width="125%" height="132%" colorInterpolationFilters="sRGB">
+                <feOffset in="SourceAlpha" dx="0.36" dy="1.05" result="footprint" />
+                <feGaussianBlur in="footprint" stdDeviation="0.9" result="diffused" />
+                <feFlood floodColor="#374861" floodOpacity="0.32" result="shade" />
+                <feComposite in="shade" in2="diffused" operator="in" result="shadow" />
+                <feFlood floodColor="#566982" floodOpacity="0.52" result="depth" />
+                <feComposite in="depth" in2="footprint" operator="in" result="sidewall" />
+                <feOffset in="SourceAlpha" dx="0.22" dy="0.52" result="lightShift" />
+                <feComposite in="SourceAlpha" in2="lightShift" operator="out" result="lightEdge" />
+                <feFlood floodColor="#ffffff" floodOpacity="0.92" result="light" />
+                <feComposite in="light" in2="lightEdge" operator="in" result="glint" />
+                <feOffset in="SourceAlpha" dx="-0.23" dy="-0.42" result="darkShift" />
+                <feComposite in="SourceAlpha" in2="darkShift" operator="out" result="darkEdge" />
+                <feFlood floodColor="#455771" floodOpacity="0.62" result="edge" />
+                <feComposite in="edge" in2="darkEdge" operator="in" result="rim" />
+                <feMerge><feMergeNode in="shadow" /><feMergeNode in="sidewall" /><feMergeNode in="SourceGraphic" /><feMergeNode in="glint" /><feMergeNode in="rim" /></feMerge>
+              </filter>
+            </svg>
+          </span>
         </button>
         <div className="fusion-location" aria-label="当前工作位置"><span className="orbit-location-root">个人空间 <span aria-hidden="true">/</span></span> <strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
         {!learningFocus && !compactRail ? rail : mast()}
@@ -1220,7 +1283,7 @@ function AppBody() {
       {workspaceRestoring ? <div role="status" className="workspace-restore-overlay">正在恢复工作区，请等待读取完成…</div> : null}
       {workingNotice}
 
-      {!learningFocus && <AaosDialog brief title="产品导航" description="选择要打开的页面。" open={navigationOpen} onOpenChange={setNavigationOpen} onCloseAutoFocus={event=>{const pending=pendingSection.current;pendingSection.current=null;event.preventDefault();if(pending){activateSection(pending);return;}(menuTrigger.current??document.querySelector<HTMLElement>('.orbit-utilities:not([open]) > summary, button[aria-label="全部页面，打开产品导航"]'))?.focus();}} contentClassName="ui-navigation-drawer"><button className="ui-navigation-close" onClick={()=>setNavigationOpen(false)}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{setNavigationOpen(false);globalThis.setTimeout(()=>focusRegion(region),120);}} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
+      {!learningFocus && <AaosDialog material="floating" brief title="产品导航" description="选择要打开的页面。" open={navigationOpen} onOpenChange={setNavigationOpen} onCloseAutoFocus={event=>{const pending=pendingSection.current;pendingSection.current=null;event.preventDefault();if(pending){activateSection(pending);return;}(menuTrigger.current??document.querySelector<HTMLElement>('.orbit-utilities:not([open]) > summary, button[aria-label="全部页面，打开产品导航"]'))?.focus();}} contentClassName="ui-navigation-drawer"><button className="ui-navigation-close" onClick={()=>setNavigationOpen(false)}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{setNavigationOpen(false);globalThis.setTimeout(()=>focusRegion(region),120);}} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
         <button type="button" onClick={()=>openPage("17")}>全部能力与规划</button>
         <details className="fusion-all-pages">
           <summary>所有页面</summary>
@@ -1235,7 +1298,7 @@ function AppBody() {
 
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
-          {contentEntered?(desktop?<DockWorkspace onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView onSettingsSection={requestSettingsSection} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+          {contentEntered?(desktop?<DockWorkspace onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView onSettingsSection={requestSettingsSection} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
         {referenceVisible && <div className="fusion-reference"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); closeReference(); } }}>

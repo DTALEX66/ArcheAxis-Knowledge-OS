@@ -52,6 +52,8 @@ it("shares live theme with the workspace selector and persists across reopen",()
  const first=render(tree);
  const settings=()=>within(screen.getByRole("tabpanel",{name:"通用与外观"})).getByRole("combobox",{name:"界面主题"});
  const tools=()=>within(screen.getByRole("complementary",{name:"外部工具"})).getByRole("combobox",{name:"界面主题"});
+ expect(settings()).toHaveValue("white");
+ fireEvent.change(settings(),{target:{value:"black"}});
  fireEvent.change(settings(),{target:{value:"white"}});
  expect(tools()).toHaveValue("white");
  expect(document.documentElement.dataset.aaosTheme).toBe("white");
@@ -79,4 +81,14 @@ it("routes existing settings shortcuts without writing policy or bypassing a nav
  }
  expect(within(screen.getByRole("tabpanel",{name:"隐私与权限"})).getByRole("button",{name:"真实诊断入口"})).toBeVisible();
  expect(open).toHaveBeenCalledTimes(6);
+});
+
+it("drops a palette preview when leaving General without changing other settings",()=>{
+ const first=render(<ThemeProvider><StitchSettingsSpace /></ThemeProvider>);
+ fireEvent.click(screen.getByRole("button",{name:"编辑配色"}));
+ fireEvent.change(screen.getByRole("textbox",{name:"强调色"}),{target:{value:"#58408b"}});
+ expect(document.documentElement.style.getPropertyValue("--appearance-accent")).toBe("#58408b");
+ fireEvent.click(screen.getByRole("tab",{name:"模型与匹配"}));
+ expect(document.documentElement.style.getPropertyValue("--appearance-accent")).toBe("");
+ first.unmount();
 });

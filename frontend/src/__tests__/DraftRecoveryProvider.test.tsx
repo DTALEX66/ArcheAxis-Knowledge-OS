@@ -143,7 +143,9 @@ it("SIMULATED real relation and teaching editors expose unsaved input without sa
   try {
     render(<DraftRecoveryScope><Capture receive={value => { registry = value; }} /><CanonicalRelationSpace /><CanonicalTeachingSpace /></DraftRecoveryScope>);
     await waitFor(() => expect(bridge.call).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button",{name:"新关系草稿"}));
     fireEvent.change(screen.getByRole("textbox", { name: "关系说明" }), { target: { value: "UNSAVED RELATION INPUT" } });
+    fireEvent.click(screen.getByRole("button",{name:"新建记录或编辑草稿"}));
     fireEvent.change(screen.getByRole("textbox", { name: "内容" }), { target: { value: "UNSAVED TEACHING BODY" } });
     expect(owners.size).toBe(2);
     const dirtyBefore = [...owners], eventsBefore = dirtyEvent.mock.calls.length;

@@ -22,10 +22,10 @@ beforeEach(() => { vi.stubGlobal("crypto", webcrypto); docs = new Map([['doc_a',
 async function open(id = 'doc_a') { fireEvent.click(await screen.findByRole('button', { name: new RegExp('^' + id + ' ·') })); await screen.findByText(/关系已读取/); const editor=screen.getByText(/^编辑当前对象关系/,{selector:'summary'});if(!editor.parentElement!.hasAttribute('open'))fireEvent.click(editor); }
 it('starts with the graph and exact object actions while advanced filters and relation edits remain collapsed',async()=>{
  render(<CanonicalRelationSpace/>);
- expect(screen.getByRole("button",{name:"只看列表"})).toBeDisabled();
+ expect(screen.queryByRole("button",{name:"只看列表"})).toBeNull();
  expect(screen.queryByText(/图形不可用/)).toBeNull();
- expect(screen.getByText("尚未编辑")).toBeVisible();
- fireEvent.click(await screen.findByRole('button',{name:'打开关系：doc_a'}));
+ expect(screen.getByText("从已保存知识查看双链")).toBeVisible();
+ fireEvent.click(await screen.findByRole('button',{name:'doc_a · v1'}));
  await screen.findByText(/关系已读取/);
  expect(screen.getByRole("button",{name:"只看列表"})).toBeEnabled();
  expect(screen.getByLabelText('同版本关系图')).toBeVisible();
@@ -200,7 +200,7 @@ it('filters the loaded graph and list together without changing pinned reference
 });
 it('incomplete scans cannot become a claim that the whole library has no relations', async () => { incomplete = true; const call = bridge.call.getMockImplementation()!; bridge.call.mockImplementation(async (op: string, p: J) => { const r = await call(op, p); if (op === 'document_graph') r.edges = []; return r; }); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); expect(screen.getByText(/扫描尚未完成，不能断言全库无关系/)).toBeVisible(); expect(screen.getByText('此页没有关系记录；仅限上述扫描范围。')).toBeVisible(); fireEvent.click(screen.getByRole('button', { name: '读取下一页反链' })); await waitFor(() => expect(bridge.call).toHaveBeenCalledWith('document_graph', { document_id: 'doc_a', version: 1, provenance: true, cursor: 'source20' })); });
 it('preserves unknown envelope, body and stable block IDs on relation-only save', async () => { const prior = structuredClone(docs.get('doc_a')!.editor_json); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); add(); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByText('关系已保存并读回核对。'); expect(writes[0].body.expected_version).toBe(1); expect(writes[0].body.editor_json.content).toEqual(prior.content); expect(writes[0].body.editor_json.attrs.unknown).toEqual(prior.attrs.unknown); expect(writes[0].body.editor_json.attrs.archeaxis_relations.relations[0].target).toEqual({ kind: 'document', document_id: 'doc_b', version: 3 }); });
-it('first-create lost acknowledgement retries frozen key/payload and preserves later editing', async () => { const call = bridge.call.getMockImplementation()!; let lost = true; bridge.call.mockImplementation(async (op: string, p: J) => { const r = await call(op, p); if (op === 'document_create' && lost) { lost = false; throw new Error('response lost'); } return r; }); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); add('FIRST'); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByRole('alert'); add('LATER'); fireEvent.click(screen.getByRole('button', { name: '重试本次保存' })); await screen.findByText('已保存发送时的版本；随后编辑仍是未保存草稿。'); expect(writes).toHaveLength(2); expect(writes[0]).toEqual(writes[1]); expect(docs.size).toBe(3); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('LATER'); });
+it('first-create lost acknowledgement retries frozen key/payload and preserves later editing', async () => { const call = bridge.call.getMockImplementation()!; let lost = true; bridge.call.mockImplementation(async (op: string, p: J) => { const r = await call(op, p); if (op === 'document_create' && lost) { lost = false; throw new Error('response lost'); } return r; }); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); fireEvent.click(screen.getByRole('button',{name:'新关系草稿'})); add('FIRST'); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByRole('alert'); add('LATER'); fireEvent.click(screen.getByRole('button', { name: '重试本次保存' })); await screen.findByText('已保存发送时的版本；随后编辑仍是未保存草稿。'); expect(writes).toHaveLength(2); expect(writes[0]).toEqual(writes[1]); expect(docs.size).toBe(3); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('LATER'); });
 it('409 preserves draft and fixed expected version while showing latest read-only comparison', async () => { render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); add('UNSAVED'); docs.set('doc_a', doc('doc_a', 2)); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByRole('alert'); fireEvent.click(screen.getByRole('button', { name: '核对最新版本（保留草稿）' })); await screen.findByText(/最新版本不同，仅只读比较/); fireEvent.click(screen.getByRole('button', { name: '返回当前草稿' })); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('UNSAVED'); expect(writes[0].body.expected_version).toBe(1); });
 it('cancelling switch and rerendering a theme retains relation draft', async () => { const v = render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); add('DRAFT'); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); fireEvent.click(screen.getByRole('button', { name: '取消切换' })); document.documentElement.dataset.aaosTheme = 'white'; v.rerender(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('DRAFT'); });
 it('unknown relation schema is preserved read-only without write conversion', async () => { docs.get('doc_a')!.editor_json.attrs.archeaxis_relations = { schema: 'archeaxis.relations/v99', opaque: [1, 2] }; render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); expect(screen.getByRole('button', { name: '保存关系草稿' })).toBeDisabled(); expect(screen.getByText(/保留的原始文档/)).toBeVisible(); expect(writes).toHaveLength(0); });
@@ -212,7 +212,7 @@ it('history loaded after a new relation edit cannot hide the working draft behin
 it('a pending collection edit prevents entering a historical view', async () => { render(<CanonicalRelationSpace onOpenReference={vi.fn()} renderCollection={(_d,_e,_change,onPending)=><button onClick={()=>onPending(true)}>Pending collection input</button>}/>); await open(); fireEvent.click(screen.getByRole('button',{name:'Pending collection input'})); fireEvent.click(screen.getByRole('button',{name:'读取历史关系（只读）'})); expect(bridge.call.mock.calls.filter(x=>x[0]==='document_version')).toHaveLength(0); expect(screen.getByRole('alert')).toHaveTextContent('当前输入保留'); });
 it('a stale history failure cannot replace the status of a newly opened object', async () => { let reject!: (e:Error)=>void; const call=bridge.call.getMockImplementation()!; bridge.call.mockImplementation((op:string,p:J)=>op==='document_version'?new Promise((_r,j)=>{reject=j;}):call(op,p)); render(<CanonicalRelationSpace onOpenReference={vi.fn()}/>); await open(); fireEvent.click(screen.getByRole('button',{name:'读取历史关系（只读）'})); await open('doc_b'); await act(async()=>{reject(new Error('old history unavailable'));}); expect(screen.queryByRole('alert')).toBeNull(); expect(screen.getByRole('status')).toHaveTextContent('关系已读取'); });
 it('returning to draft cancels an in-flight replacement history request', async () => { render(<CanonicalRelationSpace onOpenReference={vi.fn()}/>); await open(); fireEvent.click(screen.getByRole('button',{name:'读取历史关系（只读）'})); await screen.findByText(/只读比较 v1/); let resolve!:(d:J)=>void; const call=bridge.call.getMockImplementation()!; bridge.call.mockImplementation((op:string,p:J)=>op==='document_version'?new Promise(r=>{resolve=r;}):call(op,p)); fireEvent.change(screen.getByLabelText('历史版本'),{target:{value:'2'}}); fireEvent.click(screen.getByRole('button',{name:'读取历史关系（只读）'})); fireEvent.click(screen.getByRole('button',{name:'返回当前草稿'})); await act(async()=>{resolve(doc('doc_a',2));}); expect(screen.queryByText(/只读比较 v2/)).toBeNull(); expect(screen.getByLabelText('目标对象ID')).toBeEnabled(); });
-for (const corrupt of ['id','title','source'] as const) it(`create ${corrupt} mismatch with identical body/version cannot be accepted`, async()=>{const call=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:J)=>{const r=await call(op,p);if(op==='document_create'){if(corrupt==='id'){r.document_id='wrong_identity';docs.set('wrong_identity',structuredClone(r));}if(corrupt==='title')r.title='wrong title';if(corrupt==='source')r.source_id='wrong source';}return r;});render(<CanonicalRelationSpace onOpenReference={vi.fn()}/>);add('CREATE');fireEvent.click(screen.getByRole('button',{name:'保存关系草稿'}));expect(await screen.findByRole('alert')).toHaveTextContent('保存未确认');expect(screen.getByRole('button',{name:'重试本次保存'})).toBeEnabled();expect(screen.getByLabelText('关系草稿')).toHaveTextContent('CREATE');});
+for (const corrupt of ['id','title','source'] as const) it(`create ${corrupt} mismatch with identical body/version cannot be accepted`, async()=>{const call=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:J)=>{const r=await call(op,p);if(op==='document_create'){if(corrupt==='id'){r.document_id='wrong_identity';docs.set('wrong_identity',structuredClone(r));}if(corrupt==='title')r.title='wrong title';if(corrupt==='source')r.source_id='wrong source';}return r;});render(<CanonicalRelationSpace onOpenReference={vi.fn()}/>);fireEvent.click(screen.getByRole('button',{name:'新关系草稿'}));add('CREATE');fireEvent.click(screen.getByRole('button',{name:'保存关系草稿'}));expect(await screen.findByRole('alert')).toHaveTextContent('保存未确认');expect(screen.getByRole('button',{name:'重试本次保存'})).toBeEnabled();expect(screen.getByLabelText('关系草稿')).toHaveTextContent('CREATE');});
 
 it('saves an explicit embed presentation through the existing relation draft without changing body', async () => {
   const prior = structuredClone(docs.get('doc_a')!.editor_json);
@@ -308,4 +308,31 @@ it('distinguishes same-title pinned nodes with stable numbers and preserves each
   expect(screen.getByRole('button',{name:`图节点 ${name} · 节点 2 · resolved`})).toBeVisible();
   expect(writes).toHaveLength(0);
   expect(bridge.call.mock.calls.filter(args=>args[0]==='document_graph')).toHaveLength(1);
+});
+
+it('empty workspace starts from the knowledge library or import and has no phantom authoring workspace',async()=>{
+ const library=vi.fn(), intake=vi.fn(); docs.clear();
+ render(<CanonicalRelationSpace onOpenLibrary={library} onOpenImport={intake}/>);
+ await screen.findByText('当前资料库还没有可供核对关系的文档。');
+ expect(screen.queryByRole('region',{name:'固定版本关系图与列表'})).toBeNull();
+ expect(screen.queryByText('历史与只读比较',{selector:'summary'})).toBeNull();
+ expect(screen.queryByText(/^编辑当前对象关系/,{selector:'summary'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'导入资料'}));expect(intake).toHaveBeenCalledOnce();
+ fireEvent.click(screen.getByRole('button',{name:'打开资料库'}));expect(library).toHaveBeenCalledOnce();
+ expect(writes).toHaveLength(0);
+ fireEvent.click(screen.getByRole('button',{name:'新关系草稿'}));
+ expect(screen.getByRole('region',{name:'固定版本关系图与列表'})).toBeVisible();
+ expect(screen.getByRole('button',{name:'选择关联对象'})).toBeVisible();
+ expect(writes).toHaveLength(0);
+});
+it('choosing a saved document exposes fixed relationship evidence and provenance without authoring by default', async()=>{
+ render(<CanonicalRelationSpace/>);
+ expect(await screen.findByRole('region',{name:'选择文档核对双链'})).toBeVisible();
+ expect(screen.queryByRole('region',{name:'固定版本关系图与列表'})).toBeNull();
+ expect(screen.queryByText(/^编辑当前对象关系/,{selector:'summary'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'doc_a · v1'}));await screen.findByText(/关系已读取/);
+ expect(screen.getByRole('list',{name:'同版本关系列表'})).toHaveTextContent('来源未登记');
+ expect(screen.getByRole('list',{name:'同版本关系列表'})).toHaveTextContent('固定目标可读取');
+ expect(screen.getByText(/^编辑当前对象关系/,{selector:'summary'}).parentElement).not.toHaveAttribute('open');
+ expect(writes).toHaveLength(0);
 });

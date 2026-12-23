@@ -251,16 +251,14 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
   const submitted = phase === "saved" || history?.some(row => row.state === "submitted" && row.answer !== null && courseAnswerValues(row.answer, question));
   return <fieldset className="course-question"><legend>{question.question}</legend>
     {question.type === "short_answer" ? <label>你的回答<textarea disabled={inputLocked} value={answer} onChange={event => { setAnswer(event.target.value); changed(); }} /></label>
-      : question.options?.map(option => <label key={option.value} className="imported-course-option"><input
+      : <div className="course-option-grid" data-compact={Boolean(question.options?.length&&question.options.every(option=>option.label.length<=48))}>{question.options?.map(option => <label key={option.value} className="imported-course-option"><input
         type={question.type === "single" ? "radio" : "checkbox"} name={group} checked={selected.includes(option.value)} disabled={inputLocked}
         onChange={event => { changed(); setSelected(previous => question.type === "single" ? [option.value]
-          : event.target.checked ? [...previous, option.value] : previous.filter(v => v !== option.value)); }} />{option.label}</label>)}
+          : event.target.checked ? [...previous, option.value] : previous.filter(v => v !== option.value)); }} />{option.label}</label>)}</div>}
+    <div className="course-question-action-row">
     <button type="button" className="course-check-answer" disabled={busy || !values.some(value=>value.trim())}
       onClick={() => setFeedback(feedbackLabels[referenceFeedback(question, values)])}>核对课件参考答案</button>
-    {feedback ? <div role="status"><p>{feedback}</p>{feedback!==feedbackLabels.invalid_response && question.hasAnswer !== false && question.answer?.length ? <p>课件参考答案：{question.answer.map(v => question.options?.find(o => o.value === v)?.label ?? v).join("；")}</p> : null}
-      {feedback!==feedbackLabels.invalid_response && question.analysis ? <p>课件解析：{question.analysis}</p> : null}</div> : null}
-    {stored && order !== undefined ? <div className="imported-course-attempts">
-      <div className="course-answer-actions">
+    {stored && order !== undefined ? <div className="course-answer-actions">
       {phase === "idle" || phase === "saved" || phase === "cancelled" || phase === "starting" ? <button type="button" disabled={busy} onClick={() => void begin()}>
         {phase === "starting" ? "重试开始记录" : phase === "idle" && !history?.some(row => row.state === "pending") ? "开始记录本次作答" : "开始新一次作答"}</button> : null}
       {phase==="idle" && hasDraft && <button type="button" disabled={busy} onClick={()=>{setSelected([]);setAnswer("");changed();}}>清空本次输入</button>}
@@ -273,7 +271,11 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
       </> : null}
       {staleResume ? <p>无法核对原作答的恢复状态，请读取已保存作答。</p> : null}
       <button type="button" disabled={busy} onClick={() => void loadHistory()}>读取已保存作答</button>
-      </div>
+      </div> : null}
+    </div>
+    {feedback ? <div role="status"><p>{feedback}</p>{feedback!==feedbackLabels.invalid_response && question.hasAnswer !== false && question.answer?.length ? <p>课件参考答案：{question.answer.map(v => question.options?.find(o => o.value === v)?.label ?? v).join("；")}</p> : null}
+      {feedback!==feedbackLabels.invalid_response && question.analysis ? <p>课件解析：{question.analysis}</p> : null}</div> : null}
+    {stored && order !== undefined ? <div className="imported-course-attempts">
       {saveMessage ? <p role="status">{saveMessage}</p> : null}
       {saveError ? <><p role="alert">{saveError}</p>{answerFailure ? <RawReceiptButton label="课件作答失败" payload={answerFailure.cause}/> : null}</> : null}
       {history ? <div className="course-attempt-history"><p>选择题按原课件在本机计分，未计入复习或掌握。</p>
@@ -341,7 +343,7 @@ export function TextSlide({ slide, focusElement, media = [], player, reflow }: {
   const column = (x: number) => Math.max(1, Math.min(101, 1 + Math.round(100 * x / slide.viewportSize)));
   const elements = slide.elements.map(element => <div key={element.id} className="imported-course-slide-text" data-focused={element.id === focusElement ? "true" : undefined} style={{
       gridColumn: flow ? `${Math.min(100,column(element.left))} / ${column(element.left+element.width)}` : undefined,
-      ...geometry(element), color: element.defaultColor,
+      ...geometry(element), ...(flow ? { width: `var(--course-reflow-width, ${geometry(element).width})`, height: `var(--course-reflow-height, ${geometry(element).height})` } : {}), color: element.defaultColor,
       outline: element.id === focusElement ? "3px solid currentColor" : undefined,
     }}>{slideText(element.content)}</div>);
   for (const item of media) {
@@ -352,7 +354,7 @@ export function TextSlide({ slide, focusElement, media = [], player, reflow }: {
       </div>);
   }
   return <div className="imported-course-slide" data-reflow={flow || undefined} aria-label={media.length ? "静态幻灯片" : "文本幻灯片"}
-    style={{ aspectRatio: `${1 / slide.viewportRatio}`, backgroundColor }}>
+    style={{ aspectRatio: flow ? `var(--course-reflow-aspect, ${1 / slide.viewportRatio})` : `${1 / slide.viewportRatio}`, backgroundColor }}>
     {elements}
   </div>;
 }

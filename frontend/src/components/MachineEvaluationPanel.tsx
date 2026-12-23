@@ -156,26 +156,29 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
       <p>{taskInput?"读取所选回答后开始评测。":"请先选择一条回答。"}</p><button onClick={()=>void loadTask()}>读取所选回答</button>
     </fieldset>
     {snapshot&&<section aria-label="固定原答案"><p>模型：{snapshot.model_version}</p><p>{snapshot.question}</p><pre>{snapshot.original_answer}</pre><RawReceiptButton label="机器答案快照" payload={snapshot}/></section>}
-    <section aria-label="评测准则"><h3>新评测准则</h3><fieldset disabled={busy||!!rubricAttempt.current}><legend>人工定义准则</legend>
+    <section aria-label="评测准则"><h3>评测准则</h3>
+      <button disabled={busy} onClick={()=>void list("rubric")}>浏览评测准则</button><button disabled={busy||!rubricCursor} title={!rubricCursor?"没有更多评测准则":undefined} onClick={()=>void list("rubric",true)}>更多评测准则</button>
+      {rubricRows.map(row=><HistoryRow key={row.document_id} row={row} busy={busy} verb="选择评测准则" onOpen={v=>void openRubric(row,v)}/>)}
+      <details><summary>新评测准则{rubricAttempt.current?" · 待核对提交":rubricDirty?" · 未保存草稿":""}</summary><fieldset disabled={busy||!!rubricAttempt.current}><legend>人工定义准则</legend>
       <label>准则标题<input value={title} onChange={e=>setTitle(e.target.value)}/></label><label>准则用途<input value={purpose} onChange={e=>setPurpose(e.target.value)}/></label>
       {criteria.map((c,i)=><div key={c.criterion_id}><label>准则名称 {i+1}<input value={c.label} onChange={e=>setCriteria(old=>old.map((x,n)=>n===i?{...x,label:e.target.value}:x))}/></label><label>准则预期 {i+1}<textarea value={c.expectation} onChange={e=>setCriteria(old=>old.map((x,n)=>n===i?{...x,expectation:e.target.value}:x))}/></label></div>)}
       <button disabled={criteria.length>=64} onClick={()=>setCriteria(old=>[...old,{criterion_id:crypto.randomUUID(),label:"",expectation:""}])}>增加准则</button>
     </fieldset><button disabled={busy} onClick={()=>void execute("rubric")}>{rubricAttempt.current?"重试同一次准则保存":"保存评测准则"}</button>
       <button disabled={busy||!rubricAttempt.current} title={!rubricAttempt.current?"当前没有待确认的准则保存请求":undefined} onClick={()=>void execute("rubric",true)}>检查待确认的准则保存</button>
-      <button disabled={busy} onClick={()=>void list("rubric")}>浏览评测准则</button><button disabled={busy||!rubricCursor} title={!rubricCursor?"没有更多评测准则":undefined} onClick={()=>void list("rubric",true)}>更多评测准则</button>
-      {rubricRows.map(row=><HistoryRow key={row.document_id} row={row} busy={busy} verb="选择评测准则" onOpen={v=>void openRubric(row,v)}/>)}
+      </details>
     </section>
     {rubric&&<><p>已选评测准则：{rubric.doc.title} · 第 {rubric.doc.version} 版。</p><RawReceiptButton label="评测准则版本详细信息" category="data" payload={rubric.doc}/></>}
-    <fieldset disabled={busy||!!evaluationAttempt.current}><legend>逐项人工判断</legend>
+    {!snapshot||!rubric?<p>先读取固定原回答，再选择已保存的准则版本，即可开始逐项评测。</p>:null}
+    <fieldset hidden={!snapshot||!rubric} disabled={busy||!!evaluationAttempt.current||!snapshot||!rubric}><legend>逐项人工判断</legend>
       <label>评测者署名<input value={reviewer} onChange={e=>setReviewer(e.target.value)}/></label><label>整体评测依据<textarea value={basis} onChange={e=>setBasis(e.target.value)}/></label>
       {rubric?.body.criteria.map((c,i)=><div key={c.criterion_id}><h4>{c.label}</h4><p>{c.expectation}</p>
         <label>判断 {i+1}<select value={judgments[i]?.outcome??"unmeasured"} onChange={e=>setJudgments(old=>old.map((j,n)=>n===i?{...j,outcome:e.target.value as Outcome}:j))}><option value="unmeasured">未测评</option><option value="passed">通过此准则</option><option value="failed">未通过此准则</option></select></label>
         <label>人工依据 {i+1}<textarea value={judgments[i]?.basis??""} onChange={e=>setJudgments(old=>old.map((j,n)=>n===i?{...j,basis:e.target.value}:j))}/></label></div>)}
     </fieldset>
-    <p>整体观察：{judgments.length ? overall(judgments) === "passed" ? "通过" : overall(judgments) === "failed" ? "未通过" : "未测评" : "未测评"}</p>
+    <p hidden={!snapshot||!rubric}>整体观察：{judgments.length ? overall(judgments) === "passed" ? "通过" : overall(judgments) === "failed" ? "未通过" : "未测评" : "未测评"}</p>
     <button disabled={busy||!snapshot||!rubric} title={!snapshot||!rubric?"需要先读取回答并选择评测准则":undefined} onClick={()=>void execute("evaluation")}>{evaluationAttempt.current?"重试同一次评测":"登记人工评测"}</button>
     <button disabled={busy||!evaluationAttempt.current} title={!evaluationAttempt.current?"当前没有待确认的评测请求":undefined} onClick={()=>void execute("evaluation",true)}>检查待确认的评测</button>
-    <button disabled={busy||!!evaluationAttempt.current} onClick={()=>{setReviewer("");setBasis("");setJudgments(old=>old.map(j=>({...j,outcome:"unmeasured",basis:""})));setSavedEvaluation("");setError(null);setMessage("本地评测已清空，历史保留。");}}>清空本地评测</button>
+    <button hidden={!snapshot||!rubric} disabled={busy||!!evaluationAttempt.current} onClick={()=>{setReviewer("");setBasis("");setJudgments(old=>old.map(j=>({...j,outcome:"unmeasured",basis:""})));setSavedEvaluation("");setError(null);setMessage("本地评测已清空，历史保留。");}}>清空本地评测</button>
     <button disabled={busy} onClick={()=>void list("evaluation")}>读取评测历史</button><button disabled={busy||!evaluationCursor} title={!evaluationCursor?"没有更多评测":undefined} onClick={()=>void list("evaluation",true)}>下一页评测</button>
     {evaluationRows.map(row=><HistoryRow key={row.document_id} row={row} busy={busy} verb="查看评测" onOpen={v=>void openHistory(row,v)}/>)}
     {historical&&historyValue&&<section aria-label="固定历史评测"><p>历史评测第 {historical.version} 版 · 人工署名：{historyValue.reviewer}</p><p>{historyValue.basis}</p><p>整体结果：{historyValue.outcome === "passed" ? "通过" : historyValue.outcome === "failed" ? "未通过" : "未测评"}</p><ul>{historyValue.judgments.map((j,index)=><li key={j.criterion_id}>准则 {index+1} · {j.outcome === "passed" ? "通过" : j.outcome === "failed" ? "未通过" : "未测评"} · {j.basis}</li>)}</ul><RawReceiptButton label="历史人工评测" payload={historical}/></section>}

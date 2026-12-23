@@ -1,3 +1,4 @@
+import { GlassSegments } from "../design-system/GlassSurface";
 import { XiaoqiVoiceButton } from "./XiaoqiVoiceButton";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { BookOpen, BookOpenCheck, ChevronLeft, ChevronRight, History, MessageCircleQuestion, RefreshCw, Save, X } from "lucide-react";
@@ -241,8 +242,9 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
 }
 
 /** A human-selected view of stored Core candidates. Reviewable HTML opens in a separate preview. */
-export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState, buildRequest, resume:sceneResume, initialScene }: {
+export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState, buildRequest, resume:sceneResume, initialScene, initialSourcePin }: {
   initialScene?: DocumentPin;
+  initialSourcePin?: DocumentPin;
   resume?: SceneResume;
   buildRequest?: number;
   onOpenPractice?: (preparation: PblPracticeSnapshot) => void;
@@ -288,6 +290,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
     },"未能核对材料版本，未调用模型。");
   }
   const [dirty, setDirty] = useState(false);
+  const [writeBusy, setWriteBusy] = useState(false);
   const [positionReady, setPositionReady] = useState(false), [answersDirty, setAnswersDirty] = useState(false);
   const [companionOpen, setCompanionOpen] = useState(false);
   const companionId = useId();
@@ -297,6 +300,13 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
     if (review) companionPane.current?.focus();
   }, [review]);
   const companionTrigger = useRef<HTMLButtonElement>(null);
+  const answers = useRef<HTMLFieldSetElement>(null);
+  const transcript = useRef<HTMLElement>(null);
+  const stepsNav = useRef<HTMLElement>(null);
+  function reveal(target: HTMLElement | null) {
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView?.({block:"start"});
+  }
   const historicalId = useId();
   const [showDetails, setShowDetails] = useState(false);
   const [tools,setTools] = useState<HTMLDivElement|null>(null);
@@ -314,7 +324,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
   const seen = useRef(new Set<string>());
   const knownIds = useRef(new Set<string>());
   useEffect(() => {
-    epoch.current++; position.current = null; setScene(null); setStep(0); setBusy(false); lock.current = false;
+    epoch.current++; position.current = null; setScene(null); setStep(0); setBusy(false); setWriteBusy(false); lock.current = false;
     resetVideo();
     setMaterial(null); setReview(null); setHistoricalSource(null); companionChanged(false); setCompanionOpen(false);
     setPreparation(null);
@@ -323,8 +333,12 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
     return () => { epoch.current++; };
   }, [identity?.workspace_id, identity?.restore_epoch, identity?.recovery_requires_confirmation]);
   useEffect(() => { setPreview(null); }, [previewScope, scene]);
-  const leaveState = busy || generationBusy || offlineBusy ? "busy"
-    : offlineState === "dirty" || goalDirty || dirty || answersDirty || companionDirty || position.current?.unresolved ? "dirty" : "ready";
+  // A catalog or fixed-version read can temporarily disable controls, but
+  // only pending writes and edited content belong to the navigation guard.
+  const draftUnresolved = offlineState === "dirty" || goalDirty || dirty || answersDirty
+    || companionDirty || !!position.current?.unresolved;
+  const protectedWrite = writeBusy || generationBusy || offlineBusy;
+  const leaveState = protectedWrite ? "busy" : draftUnresolved ? "dirty" : "ready";
   useEffect(() => { onLeaveState?.(leaveState); }, [leaveState, onLeaveState]);
   useEffect(() => {
     if (!readerSource || !workspaceScope) return;
@@ -333,9 +347,9 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
   }, [workspaceScope, readerSource?.document_id, readerSource?.version, readerSource?.content_sha256]);
   useEffect(() => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: leaveState !== "ready" } })); }, [owner, leaveState]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: false } })); }, [owner]);
-  async function act(work: (current: () => boolean) => Promise<void>, fallback = "操作未确认，请先核对原内容。") {
+  async function act(work: (current: () => boolean) => Promise<void>, fallback = "操作未确认，请先核对原内容。", writing = false) {
     if (lock.current || generationBusy || offlineBusy) return;
-    lock.current = true; setBusy(true); setMessage(""); setError(""); setFault(undefined); const token = epoch.current;
+    lock.current = true; setBusy(true); setWriteBusy(writing); setMessage(""); setError(""); setFault(undefined); const token = epoch.current;
     const current = () => token === epoch.current;
     try { await work(current); }
     catch (cause) {
@@ -346,7 +360,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
         setFault({ cause });
       }
     }
-    finally { if (current()) { lock.current = false; setBusy(false); } }
+    finally { if (current()) { lock.current = false; setBusy(false); setWriteBusy(false); } }
   }
   async function list(more = false) {
     await act(async current => {
@@ -376,8 +390,8 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
   useEffect(() => {
     if (!initialScene || !workspaceScope) return;
     const token = epoch.current;
-    queueMicrotask(() => { if (token === epoch.current) void open(documentPin(initialScene), undefined, sceneResume); });
-  }, [workspaceScope, sceneResume, initialScene]);
+    queueMicrotask(() => { if (token === epoch.current) void open(documentPin(initialScene), initialSourcePin, sceneResume); });
+  }, [workspaceScope, sceneResume, initialScene, initialSourcePin]);
   async function open(expected: DocumentPin, sourcePin?: DocumentPin, expectedPosition?: SceneResume) {
     if (dirty || answersDirty || companionLock.current || position.current?.unresolved) { setFault(undefined); setError("先保存或核对当前作答、伴学草稿与阅读位置，再切换场景。"); return; }
     await act(async current => {
@@ -432,7 +446,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
       }
       await p.save(step);
       if (current()) { setDirty(false); setMessage("阅读位置已保存并读回；未记录成绩或掌握。"); }
-    }, "保存结果未确认，请先读取已保存进度。");
+    }, "保存结果未确认，请先读取已保存进度。", true);
   }
   async function resume() {
     await act(async current => {
@@ -494,7 +508,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
     await act(async current => {
       const document = await saveProjectPreparation(scene, id, identity.workspace_id);
       if (current()) setPreparation(document);
-    });
+    }, undefined, true);
   }
   const speech = scene && !scene.fallback && scene.steps.length && scene.steps.every(item=>item.kind==="speech") ? scene.steps : null;
   const stepLocked = busy || generationBusy || Boolean(position.current?.unresolved);
@@ -516,13 +530,13 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
   const sceneIntro = scene && <>
     <div className="tide-lesson-heading">
       <h3>{scene.title}</h3>
-      <div className="tide-switch" role="group" aria-label="课堂视图">
+      <GlassSegments aria-label="课堂视图">
         <button type="button" aria-pressed={!historicalSource&&!showDetails} disabled={busy}
           onClick={()=>{setHistoricalSource(null);setShowDetails(false);}}>{scene.questions.length?"练习":scene.slider||scene.diagram?"互动":"讲解"}</button>
         <button type="button" aria-controls={historicalId} aria-pressed={!!historicalSource} disabled={busy||generationBusy}
           aria-label={historicalSource?"收起固定材料":"查看固定材料"} onClick={toggleSource}>原文</button>
         <button type="button" aria-pressed={showDetails} disabled={busy} onClick={()=>{setHistoricalSource(null);setShowDetails(true);}}>详情</button>
-      </div>
+      </GlassSegments>
     </div>
     <section id={historicalId} hidden={!historicalSource} aria-label="课件固定材料" className="fusion-scene-source">
       {historicalSource && <>
@@ -608,6 +622,32 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
     {scene ? <article className="fusion-scene-stage" hidden={offlineOpen} aria-label="固定版本课件"
       data-alternate={!!historicalSource || showDetails} data-literal={scene.lectureText!==undefined}>
       {sceneIntro}
+      {!scene.project && !scene.slider && !scene.diagram && !scene.fallback && scene.steps.length>0 &&
+          <nav className="lesson-steps" tabIndex={-1} ref={stepsNav} aria-label="讲解步骤">
+            <button type="button" aria-label="上一步讲解" disabled={stepLocked || step===0} onClick={()=>moveTo(step-1)}><ChevronLeft size={17}/>上一步</button>
+            {speech && speech.length>1 && <input type="range" min={1} max={speech.length} value={step+1}
+              disabled={stepLocked} aria-label="讲解进度" aria-valuetext={`第 ${step+1} 步，共 ${speech.length} 步`} onChange={event=>seek(event.currentTarget.valueAsNumber-1)}/>}
+            <span>第 {step + 1} / {scene.steps.length} 步</span>
+            <button type="button" aria-label="下一步讲解" disabled={stepLocked || step === scene.steps.length - 1
+              || Boolean(playback && !playback.outcome)} onClick={() => moveTo(step + 1)}>下一步<ChevronRight size={17}/></button>
+            {action?.text && action.kind !== "video" && <XiaoqiVoiceButton text={action.text}
+              scope={JSON.stringify([scene.document.document_id,scene.document.version,scene.document.content_sha256,step])}
+              disabled={stepLocked}/>}
+            <button type="button" onClick={()=>reveal(transcript.current)}>本步讲解</button>
+          </nav>}
+      <div className="tide-scene-position" role="group" aria-label="课件阅读位置">
+        <button ref={companionTrigger} type="button" aria-controls={companionId} aria-expanded={companionOpen}
+          aria-label={companionOpen?"收起伴学":"打开伴学"} onClick={() => setCompanionOpen(value=>!value)}>
+          {companionOpen?<><X size={16}/>收起伴学</>:<><MessageCircleQuestion size={17}/>就这段提问</>}
+        </button>
+        {(!scene.fallback || scriptedDiagram) && <>
+          {dirty && !position.current?.unresolved ? <button type="button" disabled={busy} onClick={() => { setDirty(false); setMessage("本地阅读位置未保存；原保存位置未改变。"); }}>不保存本地阅读位置</button> : null}
+          <button type="button" disabled={busy || !position.current} onClick={() => void resume()}><History size={17}/>读取已保存位置</button>
+          <button className="lesson-build-primary" type="button" disabled={busy || !positionReady || working?.status !== "ready" || !position.current || Boolean(position.current.unresolved)} onClick={() => void save()}><Save size={16}/>保存阅读位置</button>
+        </>}
+      </div>
+      {scene.questions.length>0 && !scene.fallback && (scene.lectureText !== undefined || scene.staticSlide || scene.slide || whiteboard) &&
+        <button className="lesson-answer-link" type="button" disabled={busy} onClick={()=>reveal(answers.current)}>前往作答</button>}
       {scene.lectureText !== undefined &&
         <div className="offline-lecture-reading" tabIndex={0} key={scene.document.document_id}>
           <div className="offline-lecture-body" role="region" aria-label="手写讲解正文">{scene.lectureText}</div>
@@ -658,40 +698,20 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
           </div>
         </section>}
         {scene.quizWarning && <p role="alert">{scene.quizWarning}</p>}
-        {scene.questions.length ? <fieldset disabled={busy}><legend>课件作答</legend>{scene.questions.map((q, index) => <Question key={`${scene.document.document_id}:${scene.document.version}:${q.id}`} question={q}
+        {scene.questions.length ? <fieldset ref={answers} tabIndex={-1} className="lesson-answers" disabled={busy}><legend>课件作答</legend>{scene.questions.map((q, index) => <Question key={`${scene.document.document_id}:${scene.document.version}:${q.id}`} question={q}
           group={`${scene.document.document_id}:${q.id}`} stored={{ document: scene.document }} order={scene.order}
           onReview={previewScope ? () => void openMaterial("companion", `复习第 ${index + 1} 题：${q.question}`) : undefined}
           onDirtyChange={value => { const key = `${scene.document.document_id}:${scene.document.version}:${q.id}`;
             if (value) dirtyQuestions.current.add(key); else dirtyQuestions.current.delete(key); setAnswersDirty(dirtyQuestions.current.size > 0); }} />)}</fieldset> : null}
-        {scene.steps.length ? <section className="fusion-scene-transcript" aria-label="逐步讲解"><h6>讲师讲解</h6>
+        {scene.steps.length ? <section ref={transcript} tabIndex={-1} className="fusion-scene-transcript" aria-label="逐步讲解"><h6>讲师讲解</h6>
           {scene.lectureText !== undefined ?
             <div aria-live="polite"><p key={JSON.stringify([scene.document.document_id, scene.document.version, step])}>{action?.text}</p></div>
             : <p aria-live="polite">{action?.text}</p>}
           {playback?.outcome && <p role="status">{playback.outcome === "ended" ? "本地视频已播放完毕。" : "本次视频未完成播放。"}</p>}
-          <nav aria-label="讲解步骤">
-            <button type="button" aria-label="上一步讲解" disabled={stepLocked || step===0} onClick={()=>moveTo(step-1)}><ChevronLeft size={17}/>上一步</button>
-            {speech && speech.length>1 && <input type="range" min={1} max={speech.length} value={step+1}
-              disabled={stepLocked} aria-label="讲解进度" aria-valuetext={`第 ${step+1} 步，共 ${speech.length} 步`} onChange={event=>seek(event.currentTarget.valueAsNumber-1)}/>}
-            <span>第 {step + 1} / {scene.steps.length} 步</span>
-            <button type="button" aria-label="下一步讲解" disabled={stepLocked || step === scene.steps.length - 1
-              || Boolean(playback && !playback.outcome)} onClick={() => moveTo(step + 1)}>下一步<ChevronRight size={17}/></button>
-            {action?.text && action.kind !== "video" && <XiaoqiVoiceButton text={action.text}
-              scope={JSON.stringify([scene.document.document_id,scene.document.version,scene.document.content_sha256,step])}
-              disabled={stepLocked}/>}
-          </nav>
+          <button type="button" className="lesson-steps-back" onClick={()=>reveal(stepsNav.current)}>返回讲解步骤</button>
         </section> : <p>{scene.narrationWarning ?? "此场景没有讲解步骤。"}</p>}
       </>}
-      <div className="tide-scene-position">
-        <button ref={companionTrigger} type="button" aria-controls={companionId} aria-expanded={companionOpen}
-          aria-label={companionOpen?"收起伴学":"打开伴学"} onClick={() => setCompanionOpen(value=>!value)}>
-          {companionOpen?<><X size={16}/>收起伴学</>:<><MessageCircleQuestion size={17}/>就这段提问</>}
-        </button>
-        {(!scene.fallback || scriptedDiagram) && <>
-          {dirty && !position.current?.unresolved ? <button type="button" disabled={busy} onClick={() => { setDirty(false); setMessage("本地阅读位置未保存；原保存位置未改变。"); }}>不保存本地阅读位置</button> : null}
-          <button type="button" disabled={busy || !position.current} onClick={() => void resume()}><History size={17}/>读取已保存位置</button>
-          <button className="lesson-build-primary" type="button" disabled={busy || !positionReady || working?.status !== "ready" || !position.current || Boolean(position.current.unresolved)} onClick={() => void save()}><Save size={16}/>保存阅读位置</button>
-        </>}
-      </div>
+
     </article> : busy || generationBusy || offlineOpen || error || (readerSource && !workspaceScope) || (!rows.length && message) ? null : (
       <p className="fusion-stage-empty">{rows.length ? "选择课件开始学习。" : readerSource ? "点击“刷新此材料的课件”查找课件。" : "点击“浏览课件”查看已保存的课程。"}</p>
     )}

@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { createHash, webcrypto } from "node:crypto";
 import { assertCoreDto } from "../api/generated/core-contract";
+import { subRipRows } from "../components/subRipPreview";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { SpaceView } from "../spaces/SpaceView";
 import { ApiError } from "../api/client";
@@ -41,6 +42,15 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="job_enqueue")).toBe(false);
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-layout");
   });
+  it("keeps original order, milliseconds and literal text, and falls back for incomplete SRT",()=>{
+    const cue="1\r\n00:00:03,025 --> 00:00:06,100\r\n<原文>\r\n第二行";
+    expect(subRipRows(cue)).toEqual([{start:3025,end:6100,label:"00:00:03.025 – 00:00:06.100",text:"<原文>\n第二行"}]);
+    expect(subRipRows(cue+"\n\n2\n损坏的时间\n保留我")).toBeNull();
+    expect(subRipRows(cue.replace("03,025","07,000"))).toBeNull();
+    expect(subRipRows(cue.replace("03,025","63,025"))).toBeNull();
+    expect(subRipRows(cue+"\n2\n00:00:08,000 --> 00:00:09,000\n失去分隔")).toBeNull();
+  });
+
   it.each([["srt", false], ["vtt", false], ["srt", true], ["vtt", true]] as const)(
     "SIMULATED: reopens a saved %s cue without a linked note (projection only: %s)", async (extension, offline) => {
     const quote = "轨道🌒";
@@ -84,6 +94,14 @@ describe("canonical content sample", () => {
     render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={file}/>);
     await screen.findByRole("button", {name: "创建可编辑草稿"});
     expect(screen.getByLabelText("并排原件正文").textContent).toBe(bytes.toString("utf8"));
+    if(extension==="srt"){
+      const rows=screen.getByRole("list",{name:"字幕正文"});
+      expect(within(rows).getAllByRole("listitem")).toHaveLength(2);
+      expect(screen.queryByRole("region",{name:"已定位字幕段"})).toBeNull();
+      fireEvent.click(screen.getByRole("button",{name:"原始文本"}));
+      expect(screen.getByLabelText("并排原件正文")).toBeVisible();
+      expect(screen.queryByRole("list",{name:"字幕正文"})).toBeNull();
+    }
     const link = screen.getByRole("button", {name: "字幕 2 · 00:00:02.500 – 00:00:04.500"});
     expect(bridge.call.mock.calls.some(([op]) => op === "job_output")).toBe(false);
     // jsdom has no layout or hit testing. Supply each independently so a
@@ -101,6 +119,8 @@ describe("canonical content sample", () => {
     fireEvent.click(link);
     const excerpt = await screen.findByRole("region", {name: "已定位字幕段"});
     expect(excerpt).toHaveFocus();
+    expect(link).toHaveAttribute("aria-current", "location");
+    expect(screen.getByLabelText("并排原件正文")).toHaveAttribute("data-subtitles", "true");
     expect(excerpt.querySelector("mark")).toHaveTextContent(quote);
     expect(excerpt).toHaveTextContent("字幕 2 · 00:00:02.500 – 00:00:04.500");
     expect(await screen.findByText(/已定位到原字幕/)).toBeVisible();
@@ -120,6 +140,7 @@ describe("canonical content sample", () => {
     current = false;
     fireEvent.click(link);
     await screen.findByText(/引用定位未通过当前核验/);
+    expect(link).not.toHaveAttribute("aria-current");
     expect(screen.queryByRole("region", {name: "已定位字幕段"})).not.toBeInTheDocument();
     expect(bridge.call.mock.calls.filter(([op]) => op === "jobs_get")).toHaveLength(offline ? 0 : 1);
     expect(bridge.call.mock.calls.some(([op]) => ["document_create","anchor_create","job_execute"].includes(op))).toBe(false);
@@ -234,6 +255,122 @@ describe("canonical content sample", () => {
     expect(screen.queryByText("暂无已保存文档，可以新建原创笔记。")).toBeNull();
   });
 
+  it("offers a standalone fixed original in the direct reader without requiring a document or conversion", async () => {
+    const previous=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[]}:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="reader" onReadSource={read} onOpenImport={vi.fn()}/>);
+    const original=await screen.findByRole("button",{name:"打开原件 样板.txt · "+hash.slice(0,12)});
+    expect(screen.getByRole("heading",{name:"选择原件阅读"})).toBeVisible();
+    expect(screen.queryByRole("heading",{name:"还没有可编辑的文档"})).toBeNull();
+    fireEvent.click(original);
+    expect(read).toHaveBeenCalledWith({source_id:source.source_id,source_revision:hash,sha256:hash,originalOnly:true});
+    expect(bridge.call.mock.calls.some(([op])=>["document_create","job_enqueue","anchor_create","reading_place_write"].includes(op))).toBe(false);
+  });
+  it("offers both saved documents and originals in direct reader but leaves the history document chooser unchanged", async () => {
+    const read=vi.fn(()=>true);
+    const view=render(<CanonicalLibrarySpace purpose="reader" onReadSource={read}/>);
+    expect(await screen.findByRole("button",{name:"打开文档 "+source.original_name})).toBeVisible();
+    expect(await screen.findByRole("button",{name:"打开原件 样板.txt · "+hash.slice(0,12)})).toBeVisible();
+    expect(screen.getByRole("heading",{name:"选择阅读内容"})).toBeVisible();
+    view.unmount();
+    render(<CanonicalLibrarySpace purpose="history" onReadSource={read}/>);
+    expect(await screen.findByRole("heading",{name:"选择已保存文档"})).toBeVisible();
+    expect(screen.queryByRole("button",{name:"打开原件 样板.txt · "+hash.slice(0,12)})).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each(["archeaxis_imported_course_position","archeaxis_scene_position","unknown-scene-version"] as const)("opens a reserved course position (%s) by envelope identity read-only without creating a false draft",async(namespace)=>{
+    const previous=bridge.call.getMockImplementation()!,route=vi.fn(),dirty=vi.fn();
+    const position={...doc,document_id:"position_record",title:"普通名称不用于分类",source_id:null,source_revision:null,editor_json:{type:"doc",content:[],attrs:namespace==="archeaxis_imported_course_position"?{archeaxis_imported_course_position:{schema:"archeaxis.imported-course-position/v1",workspace_id:"workspace",course:{document_id:"course",version:1,content_sha256:hash},scene_order:1,learning_evidence:"NONE"}}:{archeaxis_scene_position:{schema:namespace==="unknown-scene-version"?"archeaxis.scene-position/v999":"archeaxis.scene-position/v1",workspace_id:"workspace",scene:{document_id:"scene",version:1,content_sha256:hash},step:1,learning_evidence:"NONE"}}},text_projection:""};
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[position]}:op==="document_get"&&payload.document_id===position.document_id?position:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={position.document_id} onLibraryView={route} onDirtyChange={dirty}/>);
+    const view=await screen.findByRole("region",{name:"课程阅读位置记录"});
+    expect(view).toContainElement(screen.getByRole("button",{name:"前往学习路径"}));
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"前往学习路径"}));expect(route).toHaveBeenCalledWith("06");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);
+    expect(dirty).not.toHaveBeenCalledWith(true);
+  });
+  it.each(["valid","unknown"] as const)("routes an AI asset envelope (%s) to fixed read-only content and its owner, never the generic editor",async(kind)=>{
+    const previous=bridge.call.getMockImplementation()!,route=vi.fn(),dirty=vi.fn();
+    const value={schema:kind==="valid"?"archeaxis.ai-asset/v1":"archeaxis.ai-asset/v999",kind:"memory",content:"候选内容",purpose:"候选用途",scope:[],provenance:[],expires_at:null,state:"candidate",members:[],conflicts:[],revises:null,review:null,source_payload:{opaque:"preserve"}};
+    const asset={...doc,document_id:"asset_record",title:"普通名称不用于分类",source_id:null,source_revision:null,editor_json:{type:"doc",content:[],attrs:{archeaxis_ai_asset:value}},text_projection:""};
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[asset]}:op==="document_get"&&payload.document_id===asset.document_id?asset:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={asset.document_id} onLibraryView={route} onDirtyChange={dirty}/>);
+    const view=await screen.findByRole("region",{name:"AI 资产固定版本记录"});
+    if(kind==="valid"){expect(view).toHaveTextContent("候选用途");expect(view).toHaveTextContent("候选内容");}
+    else expect(view).toHaveTextContent("格式尚未核对");
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"前往 AI 库资产管理"}));expect(route).toHaveBeenCalledWith("13");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);expect(dirty).not.toHaveBeenCalledWith(true);
+  });
+  it.each(["valid","unknown"] as const)("opens rubric envelope (%s) read-only and links to its dedicated evaluation owner",async(kind)=>{
+    const previous=bridge.call.getMockImplementation()!,route=vi.fn(),dirty=vi.fn();
+    const rubric={...doc,document_id:"rubric_record",title:"普通命名",source_id:null,source_revision:null,editor_json:{type:"doc",content:[],attrs:{archeaxis_machine_rubric:{schema:kind==="valid"?"archeaxis.machine-rubric/v1":"archeaxis.machine-rubric/v999",request_id:"fixture",title:"准则",purpose:"证据保真",criteria:[{criterion_id:"fit",label:"真实性",expectation:"固定版本"}],sources:[]}}},text_projection:""};
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[rubric]}:op==="document_get"&&payload.document_id===rubric.document_id?rubric:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={rubric.document_id} onLibraryView={route} onDirtyChange={dirty}/>);
+    const view=await screen.findByRole("region",{name:"机器评测准则固定版本记录"});
+    if(kind==="valid"){expect(view).toHaveTextContent("证据保真");expect(view).toHaveTextContent("固定版本");}
+    else expect(view).toHaveTextContent("格式尚未核对");
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"前往人工机器评测"}));expect(route).toHaveBeenCalledWith("14");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);expect(dirty).not.toHaveBeenCalledWith(true);
+  });
+  it.each(["candidate","granted","unknown"] as const)("shows asset grant (%s) as a recorded status only and uses the dedicated owner",async(kind)=>{
+    const previous=bridge.call.getMockImplementation()!,route=vi.fn(),dirty=vi.fn();
+    const grant={...doc,document_id:"grant_record",title:"普通命名",source_id:null,source_revision:null,editor_json:{type:"doc",content:[],attrs:{archeaxis_asset_context_grant:{schema:kind==="unknown"?"archeaxis.asset-context-grant/v999":"archeaxis.asset-context-grant/v1",asset:{document_id:"asset_record",version:1,content_sha256:hash},purpose:"合成用途",consumer:"manual-context-packet",operations:["read_packet"],authorization_basis:"合成依据",expires_at:null,state:kind==="granted"?"granted":"candidate"}}},text_projection:""};
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[grant]}:op==="document_get"&&payload.document_id===grant.document_id?grant:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={grant.document_id} onLibraryView={route} onDirtyChange={dirty}/>);
+    const view=await screen.findByRole("region",{name:"AI 资产授权固定版本记录"});
+    if(kind==="candidate"){expect(view).toHaveTextContent("候选（尚未生效）");expect(view).toHaveTextContent("合成用途");}
+    else if(kind==="granted")expect(view).toHaveTextContent("已登记授权（当前是否可用仍需核对）");
+    else expect(view).toHaveTextContent("格式尚未核对");
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"前往 AI 库授权管理"}));expect(route).toHaveBeenCalledWith("13");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);expect(dirty).not.toHaveBeenCalledWith(true);
+  });
+  it.each([["archeaxis_scene_position","06"],["archeaxis_imported_course_position","06"],["archeaxis_ai_asset","13"],["archeaxis_machine_rubric","14"],["archeaxis_asset_context_grant","13"]])("never offers generic P20 restore for reserved %s (unknown schema included)",async(namespace,owner)=>{
+    const previous=bridge.call.getMockImplementation()!,route=vi.fn();
+    const protectedDoc={...doc,document_id:"internal",title:"普通名称",version:2,editor_json:{type:"doc",content:[],attrs:{[namespace]:{schema:"unknown"}}}};
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[protectedDoc]}:op==="document_get"?protectedDoc:op==="document_version"?{...protectedDoc,version:payload.version}:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={protectedDoc.document_id} onLibraryView={route}/>);
+    await screen.findByRole("heading",{name:"当前保存正文"});
+    expect(screen.queryByRole("button",{name:"读取并恢复版本"})).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button",{name:"只读查看历史版本"}));
+    expect(await screen.findByRole("region",{name:"历史版本详情"})).toHaveTextContent("历史版本 1");
+    fireEvent.click(screen.getAllByRole("button",{name:"前往专属记录管理"})[0]);expect(route).toHaveBeenCalledWith(owner);
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_restore")).toBe(false);
+  });
+  it.each(["historical-namespace","mismatched-id","mismatched-version","invalid-sha","changed-preview-sha"] as const)("refuses restore before write when the actual historical identity is %s",async(kind)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const current={...doc,document_id:"ordinary_current",title:"普通当前",version:2};
+    let historyReads=0;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+      if(op==="documents_list")return {documents:[current]};
+      if(op==="document_get")return current;
+      if(op==="document_version"){
+        historyReads++;
+        return {...current,version:kind==="mismatched-version"?2:1,document_id:kind==="mismatched-id"?"wrong":current.document_id,
+          content_sha256:kind==="invalid-sha"?"invalid":kind==="changed-preview-sha"&&historyReads>1?"b".repeat(64):hash,
+          editor_json:kind==="historical-namespace"?{type:"doc",content:[],attrs:{archeaxis_ai_asset:{schema:"unknown"}}}:current.editor_json};
+      }
+      return previous(op,payload);
+    });
+    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id}/>);
+    await screen.findByRole("heading",{name:"当前保存正文"});
+    if(kind==="changed-preview-sha"){fireEvent.click(screen.getByRole("button",{name:"只读查看历史版本"}));await screen.findByRole("region",{name:"历史版本详情"});}
+    fireEvent.click(screen.getByRole("button",{name:"读取并恢复版本"}));
+    await screen.findByRole("alert");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_restore")).toBe(false);
+  });
+  it("keeps a normal note editable even if the title looks like an AI asset",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const note={...doc,document_id:"normal_note",title:"AI 资产普通学习笔记",source_id:null,source_revision:null};
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[note]}:op==="document_get"&&payload.document_id===note.document_id?note:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={note.document_id}/>);
+    expect(await screen.findByRole("textbox",{name:"文档草稿"})).toBeVisible();
+    expect(screen.queryByRole("region",{name:"AI 资产固定版本记录"})).toBeNull();
+  });
   it("SIMULATED: an empty reader opens the actual import action without changing the URL directly", async () => {
     const previous=bridge.call.getMockImplementation()!,onImport=vi.fn();
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[]}:op==="sources_list"?{sources:[]}:previous(op,payload));
@@ -645,8 +782,10 @@ describe("canonical content sample", () => {
   it("SIMULATED: historical Inspector preserves dirty editor and only uses the actual returned hash", async () => {
     const previous = bridge.call.getMockImplementation()!;
     const historicalHash = "b".repeat(64);
+    // The immutable historical hash may differ only for a distinct saved version.
+    doc={...doc,version:2};
     bridge.call.mockImplementation((op: string, payload: Record<string, unknown>) => op === "document_version"
-      ? Promise.resolve({...doc, content_sha256: historicalHash, source_id: null, source_revision: null}) : previous(op, payload));
+      ? Promise.resolve({...doc, version:payload.version, content_sha256: historicalHash, source_id: null, source_revision: null}) : previous(op, payload));
     const onInspect = vi.fn(); render(<CanonicalLibrarySpace onInspect={onInspect} />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name:"样板.txt · 文档"}));

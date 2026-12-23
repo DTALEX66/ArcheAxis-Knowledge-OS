@@ -74,3 +74,12 @@
 @media (max-width: 760px) { .stitch-teaching-layout { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 540px) { .stitch-teaching-editor fieldset { grid-template-columns: minmax(0,1fr); } .stitch-teaching-topic { align-items: flex-start; flex-direction: column; gap: 4px; } }
 @media (forced-colors: active) { .stitch-teaching :is(section,article,details,button,input,select,textarea) { border-color: CanvasText; } .stitch-teaching-card, .stitch-teaching-selected > article { background: Canvas; color: CanvasText; } .stitch-teaching-stages > button[aria-pressed="true"] { color: Highlight; border-color: Highlight; } }
+
+/* External practice is an optional action, not the initial teaching form. */
+.stitch-teaching .stitch-practice-disclosure {min-width:0;border:1px solid var(--commercial-edge);border-radius:14px}
+.stitch-teaching .stitch-practice-disclosure:not([open]) {padding-block:12px;}
+.stitch-teaching .stitch-practice-disclosure > summary {cursor:pointer;line-height:1.5;min-height:28px;}
+.stitch-teaching .stitch-practice-disclosure > summary:focus-visible {outline:2px solid var(--ring);outline-offset:2px;}
+.stitch-teaching .stitch-practice-body {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;}
+.stitch-teaching .stitch-practice-body > label {max-width:36rem;}
+.stitch-teaching .stitch-practice-body > button {justify-self:start;}

@@ -1,11 +1,22 @@
 import { createHash } from "node:crypto";
-import { act,fireEvent,render,screen,waitFor,within } from "@testing-library/react";
+import { act,fireEvent,render as renderUi,screen,waitFor,within } from "@testing-library/react";
 import { beforeEach,describe,expect,it,vi } from "vitest";
 import { CanonicalTeachingSpace } from "../spaces/CanonicalTeachingSpace";
 import { ApiError } from "../api/client";
 import type { RecordView,TeachingRecord } from "../api/generated/teaching-contract";
 import { CoreWorkingStateSession,type WorkingRead,type WorkingTransport } from "../presentation/coreWorkingState";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
+
+// Legacy business-flow cases exercise the editing tools after the user explicitly opens them.
+// The production overview remains closed by default; TeachingContentFirst tests that entry.
+function render(...args: Parameters<typeof renderUi>) {
+  const mounted = renderUi(...args);
+  const edit = screen.queryByRole("button", {name:"新建记录或编辑草稿"});
+  if (edit) fireEvent.click(edit);
+  const disclosure = document.querySelector<HTMLDetailsElement>('details[aria-label="外部实践计划与文字记录"]');
+  if (disclosure && !disclosure.open) fireEvent.click(disclosure.querySelector("summary")!);
+  return mounted;
+}
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 vi.mock("../spaces/CanonicalLearningSpace",()=>({CanonicalLearningSpace:()=>null}));

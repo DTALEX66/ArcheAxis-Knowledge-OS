@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { Cable, GraduationCap } from "lucide-react";
 import { coreCommand } from "../api/core";
 import { RESOURCE_CATALOG, type ResourceClass, type ResourceEntry, type ResourceEvidence } from "../api/generated/resource-catalog";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
-import { AaosField, AaosTabs } from "../design-system/AaosPrimitives";
+import { AaosField } from "../design-system/AaosPrimitives";
+import { Button, PageHeader, PageShell, SecondaryRail } from "../design-system/shell";
 import { SURFACE_CLASS_LABEL } from "../templates/capabilityRequirements";
 import { TemplateWorkspace } from "../templates/TemplateWorkspace";
 import { T3LifecycleControls } from "../templates/T3LifecycleControls";
@@ -172,7 +175,7 @@ export function CanonicalResourcesSpace({ onOpenDocument, onOpenCapability, onDi
       </> : <p>选择来源，查看接入条件和冲突。</p>}</aside>
     </div>
     <section aria-label="当前可用能力"><h3>当前可用能力</h3>
-      <button disabled={changing !== null} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新本机可用功能</button>
+      <Button variant="secondary" disabled={changing !== null} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新本机可用功能</Button>
       <p>开关只影响当前工作区，不安装组件或更改模型、服务设置。禁用后，已启动的任务仍会继续。</p>
       {changing ? <p role="status">正在更新 {changing === "template.T3" ? "学习与实践模板" : capabilityName(changing)}，等待保存结果…</p> : null}
       {decisionNotice ? <>
@@ -181,7 +184,7 @@ export function CanonicalResourcesSpace({ onOpenDocument, onOpenCapability, onDi
       </> : null}
       {read.state === "reading" ? <p role="status">正在读取宿主能力…</p> : read.state === "failed" ? <p role="alert">{read.changed ? `${read.changed}的变更未获确认，可能已保存，请刷新本机可用功能。` : "无法确认当前可用功能，请刷新本机可用功能。"}</p> : read.state === "not_read" ? <p>本次尚未检查。</p> : <>
         {read.rows.length ? <p>已读取 {read.rows.length} 项能力状态；不代表 {RESOURCE_CATALOG.entries.length} 项来源均已接入。</p> : null}
-        {read.rows.length ? <ul>{read.rows.map(row => <li key={row.capability}>{row.capability==="template.T3"?<T3LifecycleControls row={row} disabled={changing!==null||templateDirty.current} onChange={(state:TemplateState,action:TemplateAction,target?:Definition)=>void changeT3(state,action,target)}/>:<>{capabilityName(row.capability)} · 使用权限 {row.enabled === true ? "允许" : row.enabled === false ? "已禁用" : "尚未确认"} · 连接状态 {capabilityHealthLabel(row.health)} {typeof row.enabled === "boolean" && row.enabled_basis === "the workspace's capability record; an absent record means enabled" ? <button disabled={changing !== null} aria-label={`${row.enabled === false ? "启用" : "禁用"}${capabilityName(row.capability)}`} onClick={() => void changeEnabled(row)}>{row.enabled === false ? "启用" : "禁用"}</button> : <span> · 执行设置未确认，无法变更</span>}</>}</li>)}</ul> : <p>宿主返回空能力列表，可刷新本机可用功能。</p>}
+        {read.rows.length ? <ul>{read.rows.map(row => <li key={row.capability}>{row.capability==="template.T3"?<T3LifecycleControls row={row} disabled={changing!==null||templateDirty.current} onChange={(state:TemplateState,action:TemplateAction,target?:Definition)=>void changeT3(state,action,target)}/>:<>{capabilityName(row.capability)} · 使用权限 {row.enabled === true ? "允许" : row.enabled === false ? "已禁用" : "尚未确认"} · 连接状态 {capabilityHealthLabel(row.health)} {typeof row.enabled === "boolean" && row.enabled_basis === "the workspace's capability record; an absent record means enabled" ? <Button variant="secondary" disabled={changing !== null} aria-label={`${row.enabled === false ? "启用" : "禁用"}${capabilityName(row.capability)}`} onClick={() => void changeEnabled(row)}>{row.enabled === false ? "启用" : "禁用"}</Button> : <span> · 执行设置未确认，无法变更</span>}</>}</li>)}</ul> : <p>宿主返回空能力列表，可刷新本机可用功能。</p>}
       </>}
       <RawReceiptButton visibleLabel="查看诊断" label="能力运行详细信息"
         failure={read.state === "failed" ? read.cause : undefined}
@@ -189,14 +192,22 @@ export function CanonicalResourcesSpace({ onOpenDocument, onOpenCapability, onDi
     </section>
     <RawReceiptButton visibleLabel="查看诊断" label="资源来源与启用规则详情" payload={{ sources: RESOURCE_CATALOG.sources, original: RESOURCE_CATALOG.crosswalk_metadata, overlay: RESOURCE_CATALOG.qualification_metadata, freeze: RESOURCE_CATALOG.freeze_register }}/>
   </section>;
-  return <section aria-label="资源与扩展内容" className="stitch-resources"><div className="stitch-resource-topic"><h2>资源与扩展</h2></div>
-    <AaosTabs label="资源与模板工作区" value={tab} onValueChange={changeTab} tabs={[
-      { id: "templates", label: "学科模板", content: <div className="template-launcher"><TemplateWorkspace resourceOverview onOpen={id => {
-        if (callbacks.current.onOpenDocument) callbacks.current.onOpenDocument(id);
-        else setMessage("当前宿主未提供文档阅读入口；已保存模板仍保留。");
-      }} onOpenCapability={onOpenCapability} onDirtyChange={onTemplateDirty}/></div> },
-      { id: "resources", label: "接入来源与运行设置", content: directory },
-    ]}/>
-    {message ? <p role="status">{message}</p> : null}
-  </section>;
+  return <TabsPrimitive.Root orientation="vertical" value={tab} onValueChange={changeTab} activationMode="manual">
+    <PageShell label="资源与扩展内容" rail={<SecondaryRail className="tide-section-rail">
+      <TabsPrimitive.List className="aaos-rail-list" aria-label="资源与模板工作区" aria-orientation="vertical">
+        <TabsPrimitive.Trigger className="aaos-tab" value="templates"><GraduationCap size={18} aria-hidden/>学科模板</TabsPrimitive.Trigger>
+        <TabsPrimitive.Trigger className="aaos-tab" value="resources"><Cable size={18} aria-hidden/>接入来源与运行设置</TabsPrimitive.Trigger>
+      </TabsPrimitive.List>
+    </SecondaryRail>}>
+      <PageHeader title="资源与扩展" />
+      <div className="stitch-resources">
+        <TabsPrimitive.Content value="templates"><div className="template-launcher"><TemplateWorkspace resourceOverview onOpen={id => {
+          if (callbacks.current.onOpenDocument) callbacks.current.onOpenDocument(id);
+          else setMessage("当前宿主未提供文档阅读入口；已保存模板仍保留。");
+        }} onOpenCapability={onOpenCapability} onDirtyChange={onTemplateDirty}/></div></TabsPrimitive.Content>
+        <TabsPrimitive.Content value="resources">{directory}</TabsPrimitive.Content>
+      </div>
+      {message ? <p role="status">{message}</p> : null}
+    </PageShell>
+  </TabsPrimitive.Root>;
 }

@@ -19,6 +19,30 @@ let implementation:(op:string,payload?:Record<string,unknown>)=>Promise<unknown>
 beforeEach(async()=>{resetDiagnostics();vi.stubGlobal("crypto",webcrypto);sha=Buffer.from(await webcrypto.subtle.digest("SHA-256",bytes)).toString("hex");implementation=async(op)=>{if(op==="source_get")return source();if(op==="sources_list")return {sources:[source()]};if(op==="documents_list")return empty;if(op==="source_original")return {...source(),name:"原件.txt",media_type:"text/plain",content_base64:Buffer.from(bytes).toString("base64")};if(op==="document_get")return doc();throw new Error(op);};vi.mocked(coreCommand).mockImplementation((op,p)=>implementation(op,p) as never);});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.clearAllMocks();});
 describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
+ it("collapses the unused source detail only after a verified empty catalog, then restores it when sources appear",async()=>{
+   let catalog:ReturnType<typeof source>[]=[];const normal=implementation;
+   implementation=async(op,p)=>op==="sources_list"?{sources:catalog}:normal(op,p);
+   render(<CanonicalExchangeSpace/>);await screen.findByText("还没有原件，请先导入资料。");
+   const detail=screen.getByLabelText("原件及转换详情");
+   expect(detail).not.toBeVisible();
+   expect(detail.parentElement).toHaveAttribute("data-catalog-empty","true");
+   expect(screen.getByLabelText("导入原件",{exact:true})).toBeEnabled();
+   catalog=[source()];fireEvent.click(screen.getByRole("button",{name:"刷新原件目录"}));
+   await screen.findByRole("button",{name:/原件.txt/});
+   expect(detail).toBeVisible();expect(detail.parentElement).not.toHaveAttribute("data-catalog-empty");
+   fireEvent.click(screen.getByRole("button",{name:/原件.txt/}));
+   await screen.findByRole("heading",{name:"原件.txt"});expect(detail).toBeVisible();
+ });
+ it("preserves source identity lookup and a visible diagnostic state when an empty catalog lookup fails",async()=>{
+   const normal=implementation;implementation=async(op,p)=>op==="sources_list"?{sources:[]}:op==="source_get"?Promise.reject(new Error("missing")):normal(op,p);
+   render(<CanonicalExchangeSpace/>);await screen.findByText("还没有原件，请先导入资料。");
+   const detail=screen.getByLabelText("原件及转换详情");expect(detail).not.toBeVisible();
+   fireEvent.change(screen.getByLabelText("按原件编号定位"),{target:{value:"unknown-source"}});
+   fireEvent.click(screen.getByRole("button",{name:"读取所选原件"}));
+   await screen.findByRole("alert");expect(detail).toBeVisible();
+   expect(detail.parentElement).not.toHaveAttribute("data-catalog-empty");
+ });
+
  it("imports one ordinary file through page16 and continues with the exact verified source identity",async()=>{
   const read=vi.fn(),normal=implementation;implementation=async(op,p)=>op==="source_import"?{source_id:"source-1",sha256:sha,duplicate:false}:normal(op,p);
   render(<CanonicalExchangeSpace onReadSource={read}/>);

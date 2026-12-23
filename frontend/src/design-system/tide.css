@@ -1,28 +1,36 @@
 /* SUP-042 · Tide-Liquid 20261221, glass.css and base.css. The shell owns
    these tokens. Existing object editors keep their layout and contrast rules. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
-  --commercial-surface:#f5f6f3; --commercial-panel:#fff; --commercial-fg:#1a2625;
-  --commercial-muted:#546360; --commercial-edge:#dfe5e1; --commercial-subtle:#edf1ee;
-  --shine:#ffffffeb; --sheen:#ffffff9c; --mist:#ffffff57; --wash:#ffffffb3;
-  --lens-edge:#2d443f21; --sea:#075b55; --ring:#217d75; --rail:#dce6e190; --low:#0e302409;
-  --depth:0 1px 2px #112c2314,0 5px 14px -7px #103b3035;
+  --shine:color-mix(in srgb,var(--commercial-panel) 92%,transparent);
+  --sheen:color-mix(in srgb,var(--commercial-panel) 70%,transparent);
+  --mist:color-mix(in srgb,var(--commercial-panel) 36%,transparent);
+  --wash:color-mix(in srgb,var(--commercial-panel) 76%,transparent);
+  --lens-edge:#24242821; --sea:var(--commercial-link); --ring:var(--aaos-focus);
+  --rail:var(--commercial-subtle); --low:#22222609;
+  --depth:0 1px 2px #16161b14,0 5px 14px -7px #18181e35;
   --bevel:inset 0 1.3px 0 var(--shine),inset 1px 0 0 var(--sheen),inset -1px 0 0 var(--mist),inset 0 -1px 1px var(--lens-edge);
-  --filled:linear-gradient(170deg,#317e72,#17675d 44%,#0a554d 77%,#12655c);
-  --filled-ink:white; --fill-shadow:0 1px 1px #082c2840,0 6px 14px -5px #02504a63,inset 0 1px #ffffff6b,inset 0 -1px #083f388c;
-  --tide-art:url("../assets/tide/sea.webp"); --tide-hero-ink:#252823; --tide-hero-sub:#544b3d;
-  --gutter:max(5vw,calc((100vw - 1600px)/2));
+  --filled:var(--commercial-accent); --filled-ink:var(--aaos-on-primary);
+  --fill-shadow:0 1px 1px #1a1a1d30,0 6px 14px -5px #1a1a1d42,inset 0 1px #ffffff38;
+  --tide-art:linear-gradient(140deg,var(--commercial-panel),var(--rail)); --tide-hero-ink:var(--commercial-fg); --tide-hero-sub:var(--commercial-muted);
+  --gutter:clamp(24px,3vw,64px);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
   background:var(--commercial-surface);
 
   & .fusion-header {
     --commercial-text:"Segoe UI","Microsoft Yahei UI","Microsoft YaHei","PingFang SC",sans-serif;
-    --mast-selected:white; --mast-mint:#dbf1e8;
+    --mast-selected:var(--commercial-panel); --mast-mint:var(--commercial-soft);
     position:relative;z-index:3;display:flex;flex-wrap:nowrap;overflow:visible;
-    padding:0 max(5vw,calc((100vw - 1520px)/2)); min-height:73px; gap:5px; align-items:center;
+    padding:0 24px; min-height:73px; gap:5px; align-items:center;
     font:15px/1.6 var(--commercial-text);
     background:linear-gradient(108deg,var(--wash),var(--mist) 54%,var(--sheen));
     border-bottom:1px solid color-mix(in srgb,var(--commercial-edge) 68%,transparent); box-shadow:inset 0 -1px var(--mist);
+  }
+  /* Reserve space for all six visible areas before the shell becomes a focus-scroll
+     target. On the default desktop width, only the mast's outer spacing contracts. */
+  @media (min-width:1101px) and (max-width:1439px) {
+    & .fusion-header {padding-inline:clamp(12px,calc((100vw - 1232px)/2),5vw)}
+    & .fusion-header .tide-areas button {padding-inline:clamp(7px,.75vw,12px)}
   }
   /* SUP-042 base.css raises the 72px mast to 84px on a wide desktop.
      The host header includes its 1px bottom border. */
@@ -42,6 +50,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-header > .fusion-location {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;padding:0}
   & .activity-dock {margin-left:0}
   & .fusion-companion img {filter:none}
+  & .fusion-header .command-trigger kbd[data-shortcut]::before {content:attr(data-shortcut)}
   & .fusion-header .command-trigger :is(span,kbd) {flex:none;white-space:nowrap}
   & .fusion-header .command-trigger kbd {border-radius:7px;padding:0 6px;background:var(--wash);color:var(--commercial-muted);border-color:var(--commercial-edge);font:12px/1.5 "Segoe UI",sans-serif}
   & .learning-knowledge .ui-pinned-reference {
@@ -56,14 +65,134 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .learning-knowledge [aria-label="固定提取正文"] mark {background:var(--commercial-pending);color:var(--commercial-note);border-radius:4px}
   & .learning-knowledge [aria-label="固定提取正文"] pre {margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
   & .fusion-header .tide-areas button:not([aria-current]):hover {background:var(--mist)}
-  & .space-view [aria-label="原件引用定位"] {display:flex;flex-direction:column;gap:7px}
+  /* Keep the directory, selected cue and raw transcript in reading order. */
+  & .space-view [aria-label="原件引用定位"] {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));
+    min-width:0;gap:10px 16px;align-items:start;
+  }
+  & .space-view [aria-label="原件引用定位"] > :is(h4,section,p) {grid-column:1/-1}
+  & .space-view [aria-label="原件引用定位"] > div {
+    display:flex;gap:6px;align-items:center;min-width:0;
+  }
+  & .space-view [aria-label="原件引用定位"] > div > button:first-child {
+    flex:1;min-width:0;height:auto;min-height:40px;white-space:normal;overflow-wrap:anywhere;
+    line-height:1.55;padding:8px 10px;font-variant-numeric:tabular-nums;
+  }
+  & .space-view [aria-label="原件引用定位"] button[aria-current=location] {
+    background:var(--filled);color:var(--filled-ink);box-shadow:var(--fill-shadow);
+  }
+  & .space-view :is([aria-label="原件引用定位"],[aria-label="已定位字幕段"]) button {
+    scroll-margin-block:16px;
+  }
+  & .space-view pre[data-subtitles], & .space-view [aria-label="已定位字幕段"] pre {
+    min-width:0;max-width:100%;max-height:none;overflow:visible;white-space:pre-wrap;
+    overflow-wrap:anywhere;line-height:1.8;user-select:text;
+  }
   & .space-view [aria-label="已定位字幕段"] {
+    display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:12px;min-width:0;
     border:1px solid var(--orbit-line);border-radius:16px;padding:18px;background:var(--orbit-paper);margin-block:8px
   }
   & .space-view [aria-label="已定位字幕段"] h5 {font-size:14px;margin:0;color:var(--orbit-muted)}
-  & .space-view [aria-label="已定位字幕段"] pre {margin-block:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  & .space-view [aria-label="已定位字幕段"] pre {margin:0}
   & .space-view [aria-label="已定位字幕段"] mark {font:500 17px/1.8 var(--commercial-text);background:var(--commercial-pending);color:var(--commercial-note);border-radius:4px}
-  & .space-view [aria-label="已定位字幕段"] button {border-radius:30px}
+  & .space-view [aria-label="已定位字幕段"] button {
+    border-radius:30px;background:var(--filled);color:var(--filled-ink);box-shadow:var(--fill-shadow);
+  }
+  & .stitch-reader-page:has(.cue-desk) {
+    container:subtitle / inline-size;
+    & > :is(.reader-source-help,details) {margin-left:calc(250px + 2vw)}
+  }
+  & .space-view .cue-desk {
+    --cue-color:var(--orbit-blue);
+    --cue-selected:color-mix(in srgb,var(--cue-color) 12%,var(--commercial-surface));
+    display:grid;grid-template-columns:250px minmax(0,1fr);gap:2vw;align-items:start;min-width:0;
+    & .cue-index {
+      min-width:0;align-self:stretch;border-right:1px solid var(--orbit-line);padding:6px 14px 16px 0;
+    }
+    & .cue-index .commercial-back {
+      background:none;padding:3px 6px;color:var(--cue-color);font-size:16px;border:0;
+    }
+    & button > svg {vertical-align:middle;flex:none}
+    & .cue-line button > svg, & .cue-index .commercial-back svg, & .stitch-reader-source-tools>button svg {margin-right:6px}
+    & .cue-range {flex-basis:100%;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    & .cue-index summary {font-size:15px;font-weight:600}
+    & .cue-index .library-list-controls {margin-top:18px}
+    & [aria-label="原件引用定位"] {display:flex;flex-direction:column;gap:0}
+    & [aria-label="原件引用定位"] > div {
+      width:100%;border-bottom:1px solid var(--orbit-line);gap:3px;
+    }
+    & [aria-label="原件引用定位"] > div > button:first-child {
+      display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;
+      background:none;border:0;border-radius:6px;text-align:left;font-size:14px;padding:9px 6px;
+    }
+    & [aria-label="原件引用定位"] > div > button:is([aria-current=location],:hover) {
+      background:var(--cue-selected);color:var(--cue-color);box-shadow:none;
+    }
+    & .reader-original-title {gap:10px;padding:10px 0 12px;border:0;margin:0}
+    & .reader-original-title h3 {font-size:22px;max-width:100%}
+    & .reader-original-title .material-status {margin-right:auto;font-size:13px}
+    & .cue-format {
+      padding:5px 4px;border-radius:5px;font-size:12px;letter-spacing:.03em;
+      border:1px solid var(--orbit-line);background:var(--commercial-subtle);font-weight:650;
+    }
+    & .cue-views {display:flex;gap:14px;border-bottom:1px solid var(--orbit-line)}
+    & .cue-views button {
+      background:none;color:var(--orbit-muted);border:0;border-radius:0;padding:9px 14px;
+      border-bottom:2px solid transparent;font-size:16px;font-weight:600;
+    }
+    & .cue-views button[aria-pressed=true] {border-color:currentColor;color:var(--cue-color)}
+    & .cue-distribution {padding:22px 8px 28px;display:grid;gap:9px}
+    & .cue-distribution > div:first-child {
+      display:flex;justify-content:space-between;color:var(--orbit-muted);font-size:13px;font-variant-numeric:tabular-nums;
+    }
+    & .cue-stamps > span:nth-last-child(n+3) {display:none}
+    @container cue (width >= 800px) {
+      & .cue-stamps {position:relative;height:21px}
+      & .cue-stamps > span:nth-last-child(n+3) {
+        display:block;position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:14px;color:var(--workspace-text);
+      }
+      & .cue-stamps > span:nth-last-child(-n+2) {display:none}
+    }
+    & .cue-distribution > div:last-child {position:relative;height:9px;border-radius:4px;background:var(--commercial-edge)}
+    & .cue-distribution i {position:absolute;height:100%;background:var(--cue-color);border-radius:4px}
+    & .cue-reader {container:cue / inline-size;min-width:0}
+    & .cue-line, & .cue-line[aria-label="已定位字幕段"] {
+      display:grid;grid-template-columns:26px auto minmax(0,1fr) auto;gap:12px 16px;
+      align-items:center;justify-items:start;padding:14px 16px;min-height:68px;
+      border:0;border-bottom:1px solid var(--orbit-line);border-radius:0;background:none;
+      font-variant-numeric:tabular-nums;margin:0;
+    }
+    & .cue-line[aria-label="已定位字幕段"] {
+      box-shadow:inset 3px 0 var(--cue-color);background:var(--cue-selected);color:var(--cue-color);
+    }
+    & .cue-line[aria-label="已定位字幕段"]:focus {
+      outline:1px solid var(--cue-color);outline-offset:-1px;box-shadow:inset 4px 0 var(--cue-color);
+    }
+    & .cue-number {font-size:15px;font-weight:600}
+    & .cue-time {font-size:14px;white-space:nowrap;border:1px solid var(--orbit-line);border-radius:7px;padding:4px 10px}
+    & .cue-exact {position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+    & .cue-line :is(mark,.cue-text) {
+      border-left:1px solid var(--orbit-line);padding-left:24px;white-space:pre-wrap;
+      color:inherit;overflow-wrap:anywhere;user-select:text;font:400 17px/1.75 var(--commercial-text);background:none;
+    }
+    & .cue-line[aria-label="已定位字幕段"] mark {font-weight:600;background:none;color:inherit}
+    & .cue-line[aria-label="已定位字幕段"] button {
+      background:none;box-shadow:none;color:var(--workspace-text);border:1px solid var(--cue-color);border-radius:9px;
+    }
+    & .cue-line > :is(small,button+button) {grid-column:2/-1;font-size:14px}
+    & .cue-feedback {margin:16px 0;font-size:14px;color:var(--orbit-muted)}
+    & .cue-feedback [role=alert] {color:var(--workspace-text)}
+    & .stitch-reader-source-tools>button {margin:6px 12px 6px 0}
+    @container cue (width < 650px) {
+      & .cue-line, & .cue-line[aria-label="已定位字幕段"] {grid-template-columns:auto minmax(0,1fr);padding:12px}
+      & .cue-line :is(mark,.cue-text,button,small) {grid-column:1/-1;padding-left:0;border-left:0}
+    }
+  }
+  @container subtitle (width < 760px) {
+    & .space-view .cue-desk {grid-template-columns:minmax(0,1fr)}
+    & .space-view .cue-desk .cue-index {border-right:0;border-bottom:1px solid var(--orbit-line)}
+    & .stitch-reader-page:has(.cue-desk)>:is(.reader-source-help,details) {margin-left:0}
+  }
   & .orbit-workbench .orbit-next button:focus-visible {outline-color:var(--tide-hero-ink)}
   & .fusion-header > .fusion-rail {
     display:flex; flex-flow:row nowrap; width:auto; flex:1 1 auto; align-items:center;
@@ -76,17 +205,24 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     border:1px solid color-mix(in srgb,var(--lens-edge) 44%,transparent)
   }
   & .tide-areas button {
-    position:relative;isolation:isolate;height:37px;min-height:37px;padding:0 clamp(11px,1.12vw,19px);
-    font:580 15px/1.25 var(--commercial-text);border-radius:99px;white-space:nowrap;
+    position:relative;z-index:1;isolation:isolate;height:37px;min-height:37px;padding:0 clamp(9px,1vw,16px);
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    font:560 15px/1.25 var(--commercial-text);border-radius:99px;white-space:nowrap;
     color:var(--commercial-muted);background:none;border:0;
   }
-  & .tide-areas button svg, & .fusion-header [data-nav-kind=settings] span {display:none}
+  & .tide-areas button svg {width:17px;height:17px;flex:none;color:currentColor}
+  & .fusion-header [data-nav-kind=settings] span {display:none}
   & .tide-areas button:is([aria-current],:hover) {color:var(--sea)}
   & .tide-areas button[aria-current] {font-weight:700}
-  /* A quiet high-contrast cue remains legible when the glass fill is subtle. */
-  & .tide-areas button[aria-current=page]::after {
-    content:"";pointer-events:none;position:absolute;inset-inline:0;margin-inline:auto;
-    inset-block-end:3px;width:16px;border-block-start:2px solid currentColor;border-radius:2px;
+  /* The shared glass lens is the selection cue. No extra dash, no second
+     colour block, no blue frame under the current primary or secondary item. */
+  & :is(.tide-switch button[aria-pressed=true],.tide-study-tabs button[aria-pressed=true],
+    .stitch-ai-object-switcher button[aria-pressed=true]):not(.tide-section-rail button) {
+    text-decoration:underline 2px;text-underline-offset:4px;
+  }
+  & :is(.tide-switch,.tide-study-tabs,.stitch-ai-nav,.stitch-ai-object-switcher,
+    [aria-label="原件引用定位"],[aria-label="已定位字幕段"]) button:focus-visible {
+    outline:2px solid var(--ring);outline-offset:2px;
   }
   & .tide-lens, & .tide-switch button[aria-pressed=true] {
     background:linear-gradient(160deg,var(--sheen),var(--mist)),var(--wash);
@@ -97,6 +233,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:linear-gradient(160deg,var(--sheen),var(--mist) 65%,transparent),var(--mast-selected);
     outline:1px solid color-mix(in srgb,var(--lens-edge) 46%,transparent);outline-offset:-.5px
   }
+  /* One shared selection lens for the primary track and every secondary rail. */
+  /* The lens is glass behind the letters: it sits above the surface own
+     background and below the real content of the selected row. */
+  & .aaos-nav-lens {
+    position:absolute;inset:auto;left:0;top:0;z-index:-1;border-radius:99px;
+    background:none;box-shadow:none;outline:none;overflow:hidden;
+    transition:transform .26s cubic-bezier(.22,.61,.36,1),width .26s cubic-bezier(.22,.61,.36,1),height .26s cubic-bezier(.22,.61,.36,1);
+  }
+  @media (prefers-reduced-motion:reduce) { & .aaos-nav-lens {transition:none} }
   & .fusion-header .stitch-window-tools {
     display:flex;flex-wrap:nowrap;align-items:center;gap:5px;background:none;padding:0;flex:none;margin:0
   }
@@ -108,7 +253,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-header .stitch-window-tools > button:is([data-nav-kind=settings],.commercial-theme):hover {background:var(--commercial-subtle)}
   & .fusion-header .stitch-window-tools > button[data-nav-kind=settings][aria-current] {background:var(--mast-selected);box-shadow:var(--bevel),var(--depth);color:var(--sea)}
   & .fusion-header .stitch-window-tools > button.command-trigger {
-    width:clamp(110px,11vw,160px);flex:none;min-width:0;gap:8px;border-radius:40px;height:37px;min-height:37px;
+    width:fit-content;flex:none;min-width:0;gap:8px;border-radius:40px;height:37px;min-height:37px;
     background:var(--rail);padding:0 10px;margin:0 8px 0 0;color:var(--commercial-muted);font:400 14px/1.45 var(--commercial-text);
     border-color:transparent;box-shadow:inset 0 1px 2px #183c3013,0 1px var(--shine)
   }
@@ -131,7 +276,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     color:var(--commercial-muted);font:500 13px/1.45 var(--commercial-text);padding:4px 0
   }
   & .fusion-header .orbit-utilities > summary::before {content:"";position:absolute;left:-12px;height:22px;border-left:1px solid var(--commercial-edge)}
-  & .fusion-header .orbit-utilities > summary > i {width:7px;height:7px;border-radius:50%;background:#599980}
+  & .fusion-header .orbit-utilities > summary > i {width:7px;height:7px;border-radius:50%;background:var(--ring)}
   & .fusion-header .orbit-utilities > div {
     background:var(--commercial-panel);min-width:min(220px,90vw);width:max-content;max-width:90vw;
     max-height:calc(100dvh - 116px);overflow:auto;border-color:var(--commercial-edge)
@@ -155,11 +300,21 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     border:1px solid var(--orbit-line);border-radius:22px;box-shadow:var(--bevel),0 22px 75px #0004;
     background:color-mix(in srgb,var(--orbit-paper) 90%,transparent);backdrop-filter:blur(24px);overflow:auto
   }
+  @media (min-width:1100px) {
+    /* A keyboard user can keep working while the companion is open. */
+    & .fusion-desk:not([data-side-by-side]):has(> .fusion-companion:not([hidden])) {
+      grid-template-columns:minmax(0,1fr) clamp(340px,29vw,460px);
+    }
+    & .fusion-desk:not([data-side-by-side]) > .fusion-reference.fusion-companion:not([hidden]) {
+      position:relative;inset:auto;width:auto;height:auto;margin:12px 16px 12px 0;min-height:0;
+    }
+  }
   & .fusion-companion[hidden] {display:none}
   & :is(.fusion-header,.orbit-workbench) button:focus-visible {outline:2.5px solid var(--ring);outline-offset:2px}
   /* The centered content has a max-width. Paint its full host with the
      Tide page color so large desktops do not expose the Dock underlay. */
   & .dock-business-host:has(> .space-view) {background:var(--commercial-surface)}
+  & .space-view[data-space-page] {max-width:none;margin-inline:0}
   & .space-view:has(> .orbit-workbench) {padding:0}
   & .orbit-workbench {
     grid-template-columns:minmax(0,2.4fr) minmax(260px,1fr);gap:22px clamp(22px,3vw,44px);
@@ -178,7 +333,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .orbit-next h3 {font:720 clamp(34px,3.5vw,60px)/1.35 "Noto Serif SC","Songti SC",SimSun,serif;
     letter-spacing:.03em;margin:12px 0 7px;color:inherit;max-width:56%;text-wrap:balance}
   & .orbit-next small {color:inherit;font-size:14px;max-width:62%;flex-wrap:wrap}
-  & .orbit-next small svg {color:#e37948}
+  & .orbit-next small svg {color:var(--ring)}
   & .orbit-next p {margin:0;color:var(--tide-hero-sub);font-size:clamp(15px,1.23vw,20px);line-height:1.6;max-width:58%}
   & .orbit-workbench .orbit-next button.orbit-primary, & .stitch-workbench-actions button.orbit-import {
     border:0;border-radius:99px;background:var(--filled);color:var(--filled-ink);box-shadow:var(--fill-shadow);
@@ -190,23 +345,82 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .orbit-workbench .orbit-recent header {min-height:42px;gap:15px;margin-bottom:10px;flex-wrap:wrap}
   & .orbit-recent header h3, & .stitch-workbench-card header h2 {font-size:20px;margin:0 auto 0 0;color:var(--workspace-text)}
   & .orbit-recent .tide-switch button {min-height:28px;padding:0 8px;color:var(--workspace-text)}
+  & .orbit-recent {container:recent / inline-size}
   & .orbit-recent[data-view=cards] .tide-files {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  @container recent (width < 640px) {
+    & .orbit-recent[data-view=cards] .tide-files {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
   & .orbit-recent[data-view=cards] .tide-files button.orbit-file {
-    display:flex;align-items:stretch;flex-direction:column;gap:6px;overflow:hidden;min-width:0;
+    display:flex;align-items:stretch;flex-direction:column;gap:6px;min-width:0;height:auto;
     background:var(--orbit-paper);border:1px solid var(--orbit-line);border-radius:18px;padding:0 0 13px
   }
-  & .tide-files .orbit-file:nth-child(3n+1) {--cover:url("../assets/tide/arch.webp")}
-  & .tide-files .orbit-file:nth-child(3n+2) {--cover:url("../assets/tide/leaf.webp")}
-  & .tide-files .orbit-file:nth-child(3n) {--cover:url("../assets/tide/city.webp")}
+  /* A file cover is a neutral surface. Stock photography is not content. */
+  & .tide-files .orbit-file:nth-child(3n+1) {--cover:linear-gradient(145deg,#3d4a63,#1a2130)}
+  & .tide-files .orbit-file:nth-child(3n+2) {--cover:linear-gradient(145deg,#4b4536,#221f18)}
+  & .tide-files .orbit-file:nth-child(3n) {--cover:linear-gradient(145deg,#33484a,#172120)}
   & .orbit-recent[data-view=cards] .tide-files .orbit-file i {
-    display:flex;align-items:flex-start;justify-content:flex-start;gap:4px;border-radius:0;width:100%;height:auto;
+    display:flex;align-items:flex-start;justify-content:flex-start;gap:4px;border-radius:17px 17px 0 0;width:100%;height:auto;
     aspect-ratio:2;min-height:80px;padding:16px;color:white;font:600 12px var(--commercial-text);
     background:linear-gradient(145deg,#1118,transparent 62%),var(--cover) center/cover
   }
   & .orbit-recent[data-view=cards] .tide-files .orbit-file > span {margin:0;padding:0 15px;display:grid;gap:5px;justify-items:start}
   & .orbit-recent[data-view=cards] .tide-files .orbit-file > svg {display:none}
   & .orbit-recent[data-view=cards] .tide-files .orbit-file b {font-size:16px;width:100%;min-width:0}
-  & .orbit-workbench .orbit-tools {grid-column:1/-1;grid-row:4}
+  & .orbit-workbench .orbit-recent .orbit-file b,
+  & .orbit-workbench .orbit-file small, & .orbit-next :is(p,small) {
+    white-space:normal;overflow-wrap:anywhere;overflow:visible;min-width:0;
+  }
+  & .orbit-recent[data-view=cards] .tide-files .orbit-file > .commercial-file-state {margin-top:auto}
+  /* Only secondary filenames with the explicit full-name toggle can collapse. */
+  & .orbit-recent:not([data-full-names]) .orbit-file[data-long-name]:not(:focus-visible) b {
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:clip;
+  }
+  & .orbit-workbench:has(> .orbit-tools) {
+    grid-template-columns:clamp(166px,15.4vw,230px) minmax(0,2.1fr) minmax(268px,1fr);
+    gap:16px clamp(18px,2.1vw,36px);padding:24px 28px 32px 0;min-height:100%;
+    container:desk / inline-size;
+    & > :is(.stitch-workbench-summary,.orbit-next,.stitch-workbench-status) {grid-column:2/-1}
+    & .tide-greeting h2 {font-size:26px}
+    & .tide-greeting h2:focus-visible {outline-offset:4px;border-radius:3px}
+    & > .orbit-tools {
+      grid-column:1;grid-row:1/span 3;display:flex;flex-direction:column;gap:4px;
+      align-self:stretch;padding:30px 14px 24px;margin:-24px 0 -32px;
+      border-right:1px solid var(--orbit-line);border-top:0;
+    }
+    & .orbit-tools strong {padding:0 10px 14px;font-size:17px}
+    & .orbit-tools button {justify-content:flex-start;padding:10px 16px;font-size:15px;border-radius:7px;gap:14px}
+    & .orbit-tools button:hover {background:var(--commercial-soft)}
+    & .orbit-tools button>svg {margin:0;color:inherit}
+    & section.orbit-next[aria-label] {
+      min-height:clamp(188px,14.6vw,244px);padding:18px 34px;border-radius:16px;
+    }
+    & .orbit-next h3 {font-size:clamp(28px,2.45vw,36px);margin:7px 0}
+    & .orbit-next p {font-size:15px}
+    & .orbit-next button.orbit-primary {min-height:38px;margin-top:14px}
+    & .orbit-recent {grid-column:2;grid-row:auto}
+    & .orbit-recent header {gap:8px;margin-bottom:4px}
+    & .stitch-workbench-grid {
+      grid-column:3;grid-row:auto;padding-left:20px;border-left:1px solid var(--orbit-line);
+    }
+    & .orbit-recent[data-view=list] .tide-files button.orbit-file {
+      display:flex;align-items:center;gap:14px;width:100%;padding:7px 6px;min-height:60px;
+      border-bottom:1px solid var(--orbit-line);border-radius:0;
+    }
+    & .orbit-recent[data-view=list] .orbit-file i {
+      background:var(--cover) center/cover;width:68px;height:43px;border-radius:5px;flex:none;
+    }
+    & .orbit-recent[data-view=list] .orbit-file i svg, & .orbit-recent[data-view=list] .orbit-file > svg {display:none}
+    & .orbit-recent[data-view=list] .orbit-file b {font-size:16px}
+    & .orbit-recent .orbit-file small {font-size:13px}
+    & .orbit-recent[data-view=list] .orbit-file .commercial-file-state {display:flex;align-items:center;gap:clamp(14px,5vw,88px);margin-left:auto}
+    @container recent (width < 540px) {
+      & .orbit-recent[data-view=list] .orbit-file .commercial-file-state {display:grid;gap:4px}
+      & .orbit-recent[data-view=list] .orbit-file i {width:44px}
+    }
+    @container desk (width < 1000px) {
+      & > :is(.orbit-recent,.stitch-workbench-grid) {grid-column:2/-1;grid-row:auto;padding:0;border:0}
+    }
+  }
   & .stitch-workbench-card .stitch-workbench-card-content {border:1px solid var(--orbit-line);padding:16px;border-radius:18px;background:var(--orbit-paper)}
   @media (prefers-reduced-motion:no-preference) {
     & :is(.tide-areas,.fusion-header,.orbit-workbench) button {transition:background-color .2s,box-shadow .22s,scale .25s cubic-bezier(.25,1.55,.4,1)}
@@ -251,18 +465,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
-  --commercial-surface:#000;--commercial-panel:#141414;--commercial-fg:#f7f7f7;
-  --commercial-muted:#bdbdbd;--commercial-edge:#323232;--commercial-subtle:#222;
   --shine:#ffffff42;--sheen:#ffffff1c;--mist:#ffffff0a;--wash:#2a2a2ab8;--lens-edge:#ffffff17;
-  --sea:#fff;--ring:#dfdfdf;--rail:#151515e6;--low:#ffffff0f;
+  --low:#ffffff0f;
   --depth:0 1px 4px #0005,0 5px 16px -7px #000a;
-  --filled:linear-gradient(168deg,#fff,#f4f4f4 49%,#dedede 90%,#eee);--filled-ink:#101010;
   --fill-shadow:0 1px 3px #0007,0 5px 16px -8px #fff3,inset 0 1px #fffe,inset 0 -1px 1px #0004;
-  --tide-art:url("../assets/tide/night.webp");--tide-hero-ink:#fff;--tide-hero-sub:#f7f7f7;
 }
 html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
-  & .fusion-header {--mast-selected:#363636;--mast-mint:#313131;background:#000;border-color:#242424;box-shadow:none}
-  & .fusion-header .tide-areas {background:linear-gradient(168deg,#1f1f1f,#111 65%);border-color:#ffffff14;box-shadow:inset 0 1px #ffffff0e,0 1px 1px #ffffff0a}
+  & .fusion-header {--mast-selected:var(--commercial-soft);background:var(--commercial-surface);border-color:var(--commercial-edge);box-shadow:none}
+  & .fusion-header .tide-areas {background:linear-gradient(168deg,var(--commercial-panel),var(--commercial-surface) 65%);border-color:#ffffff14;box-shadow:inset 0 1px #ffffff0e,0 1px 1px #ffffff0a}
   & .fusion-header .orbit-utilities > summary > i {background:#dcdcdc}
 }
 .commercial-drawer .tide-areas {display:grid;gap:6px}
@@ -308,6 +518,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .stitch-teaching-current:has(.stitch-teaching-selected:not(:empty)) {grid-row:1/span 2}
     & .stitch-teaching-support {grid-column:2;grid-row:1/span 2}
     & .stitch-teaching-support:has(.stitch-teaching-preparations) {grid-row:1/span 3}
+    /* Content-first mode has no editing column; do not reserve an empty track. */
+    & .stitch-teaching-layout:not(:has(>.stitch-teaching-current)) > .stitch-teaching-support {
+      grid-column:1/-1;grid-row:auto;grid-template-rows:none;
+      grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));
+    }
     & .stitch-teaching-selected>article {height:100%}
     & .machine-history-workspace, & .expression-workspace {align-items:stretch}
     & .machine-history-workspace>:is(.machine-task-list,.machine-task-detail) {
@@ -324,4 +539,352 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .tide-memory-preview p {white-space:pre-wrap;overflow-wrap:anywhere}
   & .tide-memory-preview:focus-visible {outline:2px solid var(--ring);outline-offset:-2px}
+}
+
+/* The page owns scrolling. Keep secondary navigation in document order,
+   with the same left edge for the index and the object workspace. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page] {
+  --section-width:var(--aaos-rail-width);
+  --commercial-text:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --section-gap:var(--aaos-page-gap);
+  @container content (max-width:1060px) {
+    --section-gap:clamp(12px,1.5vw,18px);
+  }
+  & :is(.stitch-library-browser,.stitch-settings-layout,
+      .stitch-reader-page:not([hidden]):has(> .tide-section-rail),
+      .stitch-capability-space > [data-orientation=vertical]:not([role=tabpanel]):has(> .tide-section-rail),
+      .stitch-resources > [data-orientation=vertical]:not([role=tabpanel]):has(> .tide-section-rail),
+      .stitch-ai-space,.stitch-exchange-page,.tide-study:has(> .tide-section-rail),
+      .research-editor:has(> .tide-section-rail .tide-study-tabs)),
+  &:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .stitch-teaching:not([hidden]) {
+    display:grid;
+    grid-template-columns:var(--section-width) minmax(0,1fr);
+    gap:0 var(--section-gap);
+    align-items:start;
+    align-content:start;
+    width:100%;
+    min-width:0;
+    max-width:none;
+    & > :not(.tide-section-rail) {grid-column:2;min-width:0;max-width:100%;overflow-wrap:anywhere}
+    & > :not(.tide-section-rail,[hidden]) ~ :not([hidden]) {margin-block-start:16px}
+    & > .tide-section-rail {
+      grid-column:1;
+      grid-row:1 / span 12;
+      justify-self:stretch;
+      align-self:start;
+    }
+  }
+  & .stitch-reader-page:has(> .tide-section-rail) > .stitch-reader-heading {grid-column:2}
+  & .tide-study:has(> .tide-section-rail), & .tide-study .research-editor:has(.tide-study-tabs) {
+    padding:24px 24px 48px;
+    box-sizing:border-box;
+  }
+  & .tide-study > .tide-section-rail + .tide-study-wrap {width:100%;padding:0;margin:0}
+  & .tide-section-rail :is(nav,[role=tablist],.stitch-library-quick-views,.tide-study-tabs) {
+    box-sizing:border-box;display:flex;flex-flow:column nowrap;align-items:stretch;justify-content:start;
+    gap:4px;min-width:0;width:100%;height:auto;max-height:none;max-width:none;overflow:visible;
+    margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
+    font:500 14px/1.55 var(--commercial-text);color:var(--commercial-fg);
+  }
+  & .tide-section-rail {
+    & strong {display:block;margin:5px 10px 12px;font-size:18px;font-weight:650;color:var(--commercial-fg)}
+    & nav strong {margin-top:22px;font-size:13px;color:var(--commercial-muted)}
+    & details {margin-top:12px;font-size:14px;overflow-wrap:anywhere}
+    & summary {padding:6px;color:var(--commercial-muted)}
+    & button:not([hidden]) {
+      display:flex;flex:0 0 auto;align-items:center;justify-content:start;gap:9px;
+      text-align:left;width:100%;height:auto;min-height:40px;min-width:0;margin:0;
+      padding:9px 10px;white-space:nowrap;overflow:hidden;
+      font:500 14px/1.55 var(--commercial-text);letter-spacing:normal;
+      color:var(--commercial-fg);border:0;border-radius:8px;background:none;box-shadow:none;
+      & svg {flex:none;color:var(--commercial-muted)}
+      &:hover:not(:disabled) {background:var(--commercial-subtle)}
+      &:focus-visible {outline:2px solid var(--ring);outline-offset:1px}
+    }
+  }
+  & .aaos-learning-library-tabs > [role=tabpanel] {max-inline-size:none;inline-size:100%;margin:0;padding:0}
+  & .aaos-learning-library-tabs .tide-learning-toolbar {
+    display:grid;gap:8px;border-block-end:1px solid var(--commercial-edge);
+    & > strong {color:var(--commercial-muted);font-size:14px}
+    & .aaos-learning-tablist {margin:0;max-width:none;width:100%;background:none;border:0;border-radius:0;
+      padding:0;box-shadow:none;gap:8px;align-items:stretch}
+    & .aaos-learning-tablist [role=tab] {
+      display:inline-flex;align-items:center;gap:7px;min-height:42px;
+      border-radius:8px 8px 0 0;border-block-end:2px solid transparent;
+    }
+    & .aaos-learning-tablist [aria-selected=true] {
+      border-block-end-color:var(--ring);background:var(--rail);box-shadow:none;
+    }
+    & > nav {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-block-end:8px}
+    & > nav strong {margin-inline-end:6px;font-size:13px;color:var(--commercial-muted)}
+  }
+  & .library-content {display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+  & .stitch-library-heading {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  & .stitch-library-search {flex:1 1 18rem;min-width:0}
+  & .stitch-library-search input {width:100%}
+  & .stitch-library-results {padding:0;background:none;border:0;max-height:none;overflow:visible}
+  & .stitch-document-kind {font-size:13px;color:var(--sea);font-weight:650;letter-spacing:.04em}
+  & .stitch-document-card {border-block-end:1px solid var(--commercial-edge);padding-block:14px}
+  & :is(.stitch-library-heading,.stitch-teaching-topic,.commercial-ai-heading,.stitch-settings-topic,.tide-study-title) h2 {
+    margin:0;font-size:24px;line-height:1.4;letter-spacing:normal;font-weight:650;
+  }
+  & :is(.stitch-relations-page,.stitch-expression-page) > button,
+  & .stitch-settings-pane > button, & .stitch-teaching > button {
+    width:fit-content;max-width:100%;align-self:flex-start;justify-self:start;
+  }
+  & :is(.stitch-teaching-current,.stitch-teaching-editor,.tide-teaching-scroll,.tide-ai-panel,.tide-ai-body) {
+    max-height:none;height:auto;overflow:visible;min-width:0;
+  }
+  & .tide-ai-pair {align-items:stretch}
+  @container content (max-width:1060px) {
+    & :is(.tide-ai-pair,.stitch-teaching-layout) {grid-template-columns:minmax(0,1fr)}
+  }
+  & .stitch-settings-topic {margin:0 0 22px;padding:0 0 14px;border-bottom:1px solid var(--commercial-edge)}
+  & .exchange-object-list button {text-align:left;overflow-wrap:anywhere;white-space:normal}
+}
+.tide-handoff[role=dialog] {width:min(880px,90vw);overflow-wrap:anywhere}
+.tide-handoff :is(p,li) {font-size:15px;line-height:1.75;max-width:68ch}
+
+/* Reading, learning and tool pages share type sizes. Reserve illustration
+   space only on short starts, never behind a form or long answer. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page] {
+  & :is(.stitch-capability-topic,.stitch-resource-topic,.exchange-header,.stitch-reader-heading,
+      .stitch-relations-page > header,.stitch-expression-page > header,.commercial-ai-heading) {
+    padding:0 0 14px;
+    background:none;
+    border:0;
+    border-radius:0;
+    border-block-end:1px solid var(--commercial-edge);
+    & h2 {font:650 24px/1.4 var(--commercial-text);margin:0}
+  }
+  /* New PageShell already owns its rail. Radix Content also carries
+     data-orientation, but must never be laid out as a second rail root. */
+  & :is(.stitch-capability-space,.stitch-resources) > [data-orientation=vertical]:not([role=tabpanel]):has(> .tide-section-rail) {
+    margin-top:12px;
+    & > [role=tabpanel] {padding:0;margin:0}
+  }
+  & :is(.stitch-capability-space,.stitch-resources) > [role=tabpanel] {min-width:0;max-width:100%;padding:0;margin:0}
+  & :is(.stitch-capability-space,.stitch-resources) > [role=tabpanel][hidden] {display:none !important}
+  & :is(.stitch-expression-toolkit,.stitch-relations-tools,.stitch-teaching-editor>section) {
+    overflow:visible;max-height:none;height:auto;
+  }
+  & :is(.stitch-teaching,.stitch-settings,.stitch-exchange-page,.stitch-capability-space,.stitch-resources,.stitch-ai-space,.stitch-library-browser) {
+    & :is(label,p,button:not(.icon-only),summary,input,select,textarea) {font-size:14px;line-height:1.55}
+    & h3 {font-size:17px;line-height:1.5}
+    & small {font-size:13px;line-height:1.55}
+  }
+  & :is(.commercial-ai-heading,.exchange-header) + :not([hidden]) {margin-top:16px}
+  & .stitch-settings-pane:not([hidden]) {background:none;border:0;padding:0}
+  & .stitch-settings-pane > p {max-inline-size:60em}
+  & .stitch-settings-shortcuts {gap:10px;flex-wrap:wrap}
+  & .learning-path-overview > .learning-path-lead {
+    box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+    gap:16px;background:var(--tide-art) center/100% 100% no-repeat;
+    padding:clamp(24px,2.4vw,42px) 44% clamp(24px,2.4vw,42px) clamp(24px,2.4vw,42px);
+    border:0;border-radius:18px;overflow-wrap:anywhere;
+    & h2 {margin:6px 0;color:var(--tide-hero-ink);font:650 clamp(23px,2vw,30px)/1.4 var(--commercial-text)}
+    & p {font:500 15px/1.6 var(--commercial-text);color:var(--tide-hero-sub)}
+    & button {width:fit-content;padding:9px 20px;font-size:15px;border-radius:24px}
+  }
+  & .practice-start:has(> .practice-empty) {width:100%;max-width:940px;justify-self:start}
+  & .learning-knowledge > div > h3 {margin-top:26px;padding-top:16px;border-block-start:1px solid var(--commercial-edge)}
+  & .learning-knowledge :is(h3,p) {margin-bottom:12px}
+  & .learning-directory > .stitch-learning-card-heading {justify-content:space-between;gap:12px;flex-wrap:wrap}
+  & :is(.practice-empty,.course-start-empty,.capability-select-empty) {
+    box-sizing:border-box;
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,34%);gap:12px 6%;
+    justify-items:start;align-items:center;align-content:center;
+    max-width:940px;margin:20px 0;padding:clamp(20px,2vw,32px);
+    border:1px solid var(--commercial-edge);border-radius:16px;
+    background:var(--commercial-panel);color:var(--commercial-fg);
+    &::after {
+      content:"";grid-column:2;grid-row:1/span 2;
+      display:block;align-self:stretch;width:100%;min-height:145px;border-radius:10px;
+      background:linear-gradient(150deg,color-mix(in srgb,var(--aaos-primary) 14%,transparent),transparent 70%);
+    }
+    & p {font:400 16px/1.75 var(--commercial-text);margin:0;color:var(--commercial-muted)}
+    & h3 {font:600 20px/1.5 var(--commercial-text);margin:0}
+    & > :first-child {align-self:end}
+    & > :nth-child(2) {align-self:start}
+  }
+  & :is(.course-start-empty,.capability-select-empty)::after {background-image:linear-gradient(150deg,color-mix(in srgb,var(--aaos-primary) 16%,transparent),transparent 72%)}
+  & .review-empty::after {background-image:linear-gradient(150deg,color-mix(in srgb,var(--aaos-primary) 12%,transparent),transparent 72%)}
+  & :is(h2,h3)[tabindex="-1"]:focus-visible {
+    outline:0;
+    text-decoration:underline solid var(--orbit-blue) 2px;
+    text-underline-offset:.23em;
+  }
+  & :is(.tide-study,.stitch-teaching) .tide-section-rail > .tide-study-tabs + .tide-study-tabs {
+    border-top:1px solid var(--commercial-edge);padding-top:10px;margin-top:6px;
+  }
+}
+
+/* Tide-Liquid R3: the desktop mast remains the sole primary navigation.
+   Secondary controls, data widgets, and their existing scroll owners are retained. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+  & .orbit-workbench[data-tide-desk] {
+    display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);
+    grid-template-areas:"intro intro" "notice notice" "reading next";
+    grid-template-rows:auto auto auto;
+    align-content:start;align-items:start;gap:14px clamp(18px,2vw,32px);
+    padding:24px 24px 40px;
+    & > .stitch-workbench-summary {grid-area:intro}
+    & > .stitch-workbench-status {grid-area:notice}
+    & > .stitch-workbench-status:not(:has(> *)) {display:none}
+    /* Independent content columns: one tall queue must not resize the hero or
+       postpone the recent-material list below the fold. */
+    & > .tide-reading-column {grid-area:reading;display:grid;gap:18px;min-width:0;align-self:start}
+    & > .tide-workbench-next {grid-area:next;align-self:start}
+    & > .stitch-workbench-summary {padding-block-end:14px;border-block-end:1px solid var(--commercial-edge)}
+    & .tide-greeting h2 {font-size:clamp(25px,2.4vw,40px)}
+    & > .tide-reading-column > section.orbit-next[aria-label] {
+      isolation:isolate;min-height:246px;padding:24px 28px;gap:4px;
+      border:1px solid var(--commercial-edge);
+      background:linear-gradient(145deg,var(--commercial-panel),var(--rail));
+    }
+    & .orbit-next > :not(.tide-orbit-art,.optical-film) {z-index:1}
+    & .orbit-next h3 {
+      font:720 clamp(26px,2.65vw,46px)/1.24 var(--commercial-text);
+      letter-spacing:0;max-width:70%;overflow-wrap:anywhere;
+    }
+    & .orbit-next :is(p,small) {max-width:70%}
+    & .orbit-next small svg {color:var(--ring)}
+    & .orbit-next button.orbit-primary {margin-top:14px;border-radius:14px}
+    & .tide-orbit-art {
+      position:absolute;inset-inline-end:3%;inset-block-start:12%;width:31%;height:auto;
+      color:var(--ring);opacity:.58;pointer-events:none;
+    }
+    & .orbit-recent, & .tide-workbench-next {
+      padding:18px;min-width:0;border:1px solid var(--commercial-edge);border-radius:18px;
+      background:var(--commercial-panel);
+    }
+    & .orbit-recent .tide-files[data-empty] {display:none}
+    & .orbit-recent[data-view=list] .tide-files:not([data-empty]) {
+      border-block-start:1px solid var(--commercial-edge);
+    }
+    & .orbit-recent[data-view=list] button.orbit-file {min-height:54px;border-radius:0}
+    & .tide-workbench-next {display:grid;align-content:start;gap:16px}
+    & .tide-workbench-next > h3 {margin:0;font-size:clamp(20px,1.8vw,27px)}
+    & .tide-workbench-next .stitch-workbench-grid {
+      display:grid;grid-template-columns:minmax(0,1fr);gap:16px;
+    }
+    & .tide-workbench-next section.stitch-workbench-card {padding:0;border:0}
+    & .tide-workbench-next [data-section=documents] .stitch-workbench-objects li > button {
+      display:grid;grid-template-columns:auto max-content minmax(0,1fr);
+      grid-template-rows:auto auto;justify-items:start;align-items:start;
+      gap:3px 7px;padding:6px 8px;text-align:start;white-space:normal;
+    }
+    & .tide-workbench-next [data-section=documents] .stitch-workbench-objects li > button > svg {
+      grid-column:1;grid-row:1 / span 2;align-self:center;
+    }
+    & .tide-workbench-next [data-section=documents] .stitch-workbench-objects li > button > span {
+      grid-column:2/-1;grid-row:1;width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;
+    }
+    & .tide-workbench-next [data-section=documents] .stitch-workbench-objects li > button > small:first-of-type {
+      grid-column:2;grid-row:2;
+    }
+    & .tide-workbench-next [data-section=documents] .stitch-workbench-objects li > button > small:last-of-type {
+      grid-column:3;grid-row:2;white-space:normal;
+    }
+
+    & .tide-workbench-next .orbit-tools {display:grid;gap:6px;padding-block-start:12px;border-block-start:1px solid var(--commercial-edge)}
+    & .tide-workbench-next .orbit-tools button {
+      justify-content:flex-start;min-width:0;min-height:40px;text-align:start;padding:8px 12px;
+      border:1px solid var(--commercial-edge);border-radius:12px;
+    }
+  }
+  @container content (max-width:850px) {
+    & .orbit-workbench[data-tide-desk] {
+      grid-template-columns:minmax(0,1fr);
+      grid-template-areas:"intro" "notice" "reading" "next";
+      grid-template-rows:auto;
+    }
+  }
+  & .space-view[data-space-page] .tide-section-rail {
+    & :is(button,[role=tab]):focus-visible {outline-offset:2px}
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    & .orbit-workbench[data-tide-desk] .tide-orbit-art {animation:tide-orbit-enter 160ms ease-out both}
+  }
+}
+@keyframes tide-orbit-enter {from {opacity:0;transform:translateY(4px)} to {opacity:.58;transform:translateY(0)}}
+@media (forced-colors:active) {.tide-orbit-art {display:none}}
+
+/* Align the workbench aside, including text-heavy buttons, to one content track. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .orbit-workbench[data-tide-desk] .tide-workbench-next {
+  grid-template-columns:minmax(0,1fr);grid-auto-flow:row;
+  & > :is(h3,nav,div) {grid-column:1/-1;grid-row:auto;min-width:0}
+  & .orbit-tools {grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+  & .orbit-tools strong {grid-column:1/-1}
+  & .orbit-tools button {white-space:normal;overflow-wrap:anywhere}
+  & .orbit-tools button > svg {margin:0;flex:none}
+}
+
+/* Tide unified visual continuation. Product objects, controls and scroll owners
+   remain in their original components; the surface is layout-only. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page] {
+  --tide-panel-pad:clamp(14px,1.5vw,24px);
+  --tide-panel-edge:1px solid var(--commercial-edge);
+  --tide-panel-radius:18px;
+
+  & :is(.stitch-library-results,.stitch-reader-page .cue-desk,
+      .stitch-settings-pane:not([hidden]),.learning-knowledge,
+      .learning-directory:not(.learning-knowledge),.practice-start,
+      .aaos-learning-library-tabs [role=tabpanel] .stitch-relations-page) {
+    box-sizing:border-box;
+    min-width:0;
+    padding:var(--tide-panel-pad);
+    border:var(--tide-panel-edge);
+    border-radius:var(--tide-panel-radius);
+    background:var(--commercial-panel);
+  }
+  & :is(.stitch-library-heading,.stitch-reader-heading,.stitch-settings-topic,
+      .stitch-learning-card-heading,.commercial-ai-heading,.tide-study-title) {
+    row-gap:10px;
+    & :is(h2,h3,p) {overflow-wrap:anywhere}
+    & h2 {color:var(--commercial-fg)}
+    & p {color:var(--commercial-muted)}
+  }
+  & .stitch-document-cards {
+    gap:10px;
+    & .stitch-document-card {
+      height:100%;border:var(--tide-panel-edge);border-radius:12px;padding:12px;
+      & .stitch-document-card-copy {min-width:0;overflow-wrap:anywhere}
+      &[data-selected=true] {border-color:var(--ring);background:var(--rail)}
+    }
+  }
+  & .cue-desk .cue-line {border-radius:10px}
+  & .cue-desk .cue-line:focus-within {outline:2px solid var(--ring);outline-offset:-2px}
+  & .stitch-settings-content {min-width:0}
+  & .stitch-settings-pane :is(input,textarea,select) {min-width:0;max-width:100%}
+  & .stitch-ai-space .tide-ai-pair {align-items:stretch}
+  & .stitch-ai-space .tide-assets > .tide-ai-panel {align-self:stretch}
+  & .stitch-research-space .research-workspace-grid > :is(.research-main-column,.research-related-materials),
+  & .stitch-ai-space .tide-ai-pair > .tide-ai-panel {
+    border:var(--tide-panel-edge);border-radius:var(--tide-panel-radius);box-shadow:none;
+  }
+  & .stitch-research-space .research-workspace-grid .tide-pane-title {min-width:0;flex-wrap:wrap}
+  & .stitch-research-space .research-workspace-grid .tide-pane-title span {
+    background:var(--rail);border-radius:99px;padding:3px 9px;text-align:start;
+  }
+  & .stitch-ai-space .tide-asset-rows button {text-align:start;overflow-wrap:anywhere}
+  & .aaos-learning-library-tabs [role=tabpanel] :is(.practice-heading,.stitch-learning-card-heading) {
+    margin-block-end:14px;padding-block-end:12px;border-block-end:var(--tide-panel-edge);
+  }
+  & .aaos-learning-library-tabs .learning-path-overview > .learning-path-lead {
+    border:var(--tide-panel-edge);background:linear-gradient(150deg,var(--commercial-panel),var(--rail));
+    padding:var(--tide-panel-pad);min-height:185px;
+  }
+}
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page] > .tide-parent-return {
+  display:inline-flex;align-items:center;gap:8px;margin:0 0 8px;padding:7px 12px;min-height:36px;
+  align-self:flex-start;justify-self:start;width:fit-content;max-width:100%;
+  border:1px solid var(--commercial-edge);border-radius:10px;background:var(--commercial-panel);
+  color:var(--commercial-fg);font:inherit;cursor:pointer;
+  &:focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+}
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+  & :is(.app-center,.dock-business-host) > .space-view:is([data-space-page="02"],[data-space-page="06"],[data-space-page="13"],[data-space-page="19"]) {padding-inline:24px}
 }

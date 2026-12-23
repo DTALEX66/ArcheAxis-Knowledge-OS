@@ -1,0 +1,28 @@
+/* Scoped AAOS material binding for the actual OpenDesign breadcrumb.
+ * No upstream green theme, no Tailwind global stylesheet and no optical claim. */
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path {
+  min-inline-size:0;max-inline-size:100%;font:500 14px/1.5 var(--commercial-text);
+  color:var(--commercial-muted);margin-inline-start:0;
+}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path [data-slot=breadcrumb-list] {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px 6px;
+  margin:0;padding:0;list-style:none;min-inline-size:0;
+}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path :is([data-slot=breadcrumb-item],[data-slot=breadcrumb-separator]) {
+  display:inline-flex;align-items:center;gap:5px;min-inline-size:0;max-inline-size:100%;
+}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path [data-slot=breadcrumb-separator] {opacity:.72;flex:none}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path [data-slot=breadcrumb-separator] svg {width:15px;height:15px;flex:none}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path button.aaos-course-path-parent {
+  display:inline-flex;align-items:center;min-height:34px;padding:5px 9px;max-inline-size:100%;border:0;
+  border-radius:9px;color:var(--commercial-link);background:transparent;box-shadow:none;
+  font:600 14px/1.5 var(--commercial-text);white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path button.aaos-course-path-parent:not(:disabled):hover {background:var(--commercial-soft)}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path button.aaos-course-path-parent:disabled {color:var(--commercial-muted);cursor:not-allowed;opacity:.68}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path button.aaos-course-path-parent:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:2px}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path [data-slot=breadcrumb-page] {
+  color:var(--commercial-fg);font-weight:650;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;
+  white-space:normal;overflow-wrap:anywhere;text-align:end;
+}
+html[data-aaos-theme] .app-shell .tide-lesson-origin nav.aaos-course-path [data-slot=breadcrumb-page] small {font-size:12px;color:var(--commercial-muted);font-weight:500}

@@ -6,112 +6,114 @@
   --ax-control-hover: #ffffff12;
   --ax-control-hover-border: #ffffff24;
   --ax-control-gloss: #ffffff10;
-  --aaos-background: #050505;
-  --aaos-on-primary: #101010;
+  --aaos-background: var(--appearance-canvas,#050505);
+  --aaos-on-primary: var(--appearance-on-accent,#06121f);
   --aaos-overlay: #000000d8;
-  --aaos-sidebar: #0b0b0b;
-  --aaos-surface: #0b0b0b;
-  --aaos-raised: #121212;
+  --aaos-sidebar: var(--aaos-surface);
+  --aaos-surface: var(--appearance-panel,#141414);
+  --aaos-raised: color-mix(in srgb,var(--aaos-surface),var(--aaos-text) 6%);
   /* 非文本对比度 ≥3:1：#636363 在 #0b0b0b 上约 3.27:1，#8f8f8f 约 6.08:1。 */
-  --aaos-border: #636363;
-  --aaos-control-border: #8f8f8f;
-  --aaos-text: #f5f5f5;
-  --aaos-muted: #a3a3a3;
-  --aaos-primary: #f5f5f5;
+  --aaos-border: #363638;
+  --aaos-control-border: var(--appearance-outline,#8f8f8f);
+  --aaos-text: var(--appearance-text,#f7f7f7);
+  --aaos-muted: var(--appearance-muted,#bdbdbd);
+  --aaos-primary: var(--appearance-accent,#4c9bff);
   --ax-brand-glow: #f5f5f559;
   --aaos-ornament: #a3a3a3;
   /* 纯黑白决策：语义色与正文同源，状态靠图标形状 + 中文文案 + 结构差异区分。 */
   --aaos-success: #f5f5f5;
   --aaos-warning: #f5f5f5;
+  --aaos-warning-ink: #ffb6a5;
   --aaos-danger: #f5f5f5;
   --aaos-info: #a3a3a3;
-  --aaos-selected: #242424;
-  --aaos-focus: #f5f5f5;
-  --ax-focus-ring: #f5f5f5;
+  --aaos-selected: color-mix(in srgb,var(--aaos-surface),var(--aaos-primary) 6%);
+  --aaos-focus: var(--aaos-primary);
+  --ax-focus-ring: var(--aaos-focus);
   --ax-canvas: var(--aaos-background);
   --ax-panel: var(--aaos-surface);
   --ax-raised: var(--aaos-raised);
-  --ax-bg-inset: #0d0d0d;
-  --ax-elevated: #1a1a1a;
+  --ax-bg-inset: var(--aaos-raised);
+  --ax-elevated: var(--aaos-surface);
   --ax-fg: var(--aaos-text);
-  --ax-fg-secondary: #d4d4d4;
+  --ax-fg-secondary: var(--aaos-text);
   --ax-fg-tertiary: var(--aaos-muted);
-  --ax-fg-quaternary: #a3a3a3;
+  --ax-fg-quaternary: var(--aaos-muted);
   --ax-accent: var(--aaos-primary);
   --ax-on-accent: var(--aaos-on-primary);
-  --ax-accent-bright: #ffffff;
-  --ax-accent-hover: #ffffff;
-  --ax-accent-soft: #ffffff2e;
+  --ax-accent-bright: var(--aaos-primary);
+  --ax-accent-hover: var(--aaos-primary);
+  --ax-accent-soft: var(--aaos-selected);
   --ax-success: var(--aaos-success);
   --ax-success-soft: #ffffff1c;
   --ax-warning: var(--aaos-warning);
   --ax-warning-soft: #ffffff1c;
   --ax-danger: var(--aaos-danger);
   --ax-danger-soft: #ffffff1c;
-  --ax-border: #636363;
-  --ax-border-strong: #8f8f8f;
-  --ax-border-subtle: #ffffff0d;
+  --ax-border: var(--aaos-border);
+  --ax-border-strong: var(--aaos-control-border);
+  --ax-border-subtle: var(--aaos-border);
   --ax-control-border: var(--aaos-control-border);
   --ax-hover: #ffffff12;
   --ax-active: #ffffff1c;
 }
 
-/* 白主题与黑主题共用同一纯中性色板，仅明暗反转。 */
+/* 珍珠白 · 版面共用语义令牌，局部强调色默认蓝。 */
 :root[data-aaos-theme="white"] {
   color-scheme: light;
   --ax-on-accent: #ffffff;
   --ax-control-hover: #0000000a;
   --ax-control-hover-border: #0000001f;
   --ax-control-gloss: #ffffff60;
-  --aaos-background: #ffffff;
-  --aaos-on-primary: #ffffff;
+  --aaos-background: var(--appearance-canvas,#f5f5f7);
+  --aaos-on-primary: var(--appearance-on-accent,#ffffff);
   --aaos-overlay: #00000088;
-  --aaos-sidebar: #ffffff;
-  --aaos-surface: #ffffff;
-  --aaos-raised: #f6f6f6;
-  --aaos-border: #dedede;
-  --aaos-control-border: #898989;
-  --aaos-text: #191919;
-  --aaos-muted: #565656;
-  --aaos-primary: #191919;
+  --aaos-sidebar: var(--aaos-surface);
+  --aaos-surface: var(--appearance-panel,#ffffff);
+  --aaos-raised: color-mix(in srgb,var(--aaos-surface),var(--aaos-background) 72%);
+  --aaos-border: #d9d9df;
+  --aaos-control-border: var(--appearance-outline,#85858a);
+  --aaos-text: var(--appearance-text,#1d1d1f);
+  --aaos-muted: var(--appearance-muted,#6e6e73);
+  --aaos-primary: var(--appearance-accent,#0066cc);
   --ax-brand-glow: #19191933;
   --aaos-ornament: #565656;
   --aaos-success: #191919;
   --aaos-warning: #191919;
+  --aaos-warning-ink: #8a3b30;
   --aaos-danger: #191919;
   --aaos-info: #565656;
-  --aaos-selected: #ebebeb;
-  --aaos-focus: #191919;
-  --ax-focus-ring: #191919;
+  --aaos-selected: color-mix(in srgb,var(--aaos-surface),var(--aaos-primary) 6%);
+  --aaos-focus: var(--aaos-primary);
+  --ax-focus-ring: var(--aaos-focus);
   --ax-canvas: var(--aaos-background);
   --ax-panel: var(--aaos-surface);
   --ax-raised: var(--aaos-raised);
-  --ax-bg-inset: #f6f6f6;
-  --ax-elevated: #ffffff;
+  --ax-bg-inset: var(--aaos-raised);
+  --ax-elevated: var(--aaos-surface);
   --ax-fg: var(--aaos-text);
-  --ax-fg-secondary: #191919;
+  --ax-fg-secondary: var(--aaos-text);
   --ax-fg-tertiary: var(--aaos-muted);
-  --ax-fg-quaternary: #565656;
+  --ax-fg-quaternary: var(--aaos-muted);
   --ax-accent: var(--aaos-primary);
   --ax-on-accent: var(--aaos-on-primary);
-  --ax-accent-bright: #191919;
-  --ax-accent-hover: #191919;
-  --ax-accent-soft: #1919192e;
+  --ax-accent-bright: var(--aaos-primary);
+  --ax-accent-hover: var(--aaos-primary);
+  --ax-accent-soft: var(--aaos-selected);
   --ax-success: var(--aaos-success);
   --ax-success-soft: #00000014;
   --ax-warning: var(--aaos-warning);
   --ax-warning-soft: #00000014;
   --ax-danger: var(--aaos-danger);
   --ax-danger-soft: #00000014;
-  --ax-border: #dedede;
-  --ax-border-strong: #898989;
-  --ax-border-subtle: #ebebeb;
+  --ax-border: var(--aaos-border);
+  --ax-border-strong: var(--aaos-control-border);
+  --ax-border-subtle: var(--aaos-border);
   --ax-control-border: var(--aaos-control-border);
   --ax-hover: #0000000a;
   --ax-active: #00000014;
   --ax-edge-light: #ffffffd9;
   --ax-material-shadow: 0 12px 36px #0000000b, inset 0 1px 0 var(--ax-edge-light);
-  --ax-orbit-secondary: #565656;
+  --ax-orbit-secondary: var(--aaos-muted);
   --ax-space-haze: #00000005;
 }
 
@@ -290,3 +292,28 @@
   border-color: var(--aaos-border);
 }
 .context-subnav .space-section-button { display: grid; justify-items: start; gap: 4px; width: 100%; min-height: 36px; padding: 8px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--ax-radius); background: transparent; color: inherit; font-size:var(--ax-text-ui); line-height:1.5; white-space:normal; overflow-wrap:anywhere; cursor: pointer; }
+
+/* Scoped retained-workspace aliases; central theme owns the public tokens. */
+html[data-aaos-theme] .fusion-workspace[data-fusion-workspace="true"][data-retained-workspace] {
+  --workspace-text:var(--commercial-fg);
+  --workspace-panel:var(--commercial-panel);
+  --ax-panel:var(--commercial-panel);
+  --ax-fg:var(--commercial-fg);
+  --ax-fg-secondary:var(--commercial-muted);
+  --ax-border:var(--commercial-edge);
+  --ax-border-strong:var(--commercial-line);
+  --ax-accent:var(--commercial-link);
+  --aaos-background:var(--commercial-surface);
+}
+
+/* Dockview ships a dark theme class. The product theme owns the effective
+   color-scheme so native controls, scrollbars and light-dark() follow it. */
+:root[data-aaos-theme="white"] :is(.dockview-theme-dark,.dv-groupview,.dv-view,.dv-tabs-container) {
+  color-scheme: light;
+}
+:root[data-aaos-theme="black"] :is(.dockview-theme-dark,.dv-groupview,.dv-view,.dv-tabs-container) {
+  color-scheme: dark;
+}
+
+/* Native calendar indicator picks up the effective theme color-scheme. */
+:root[data-aaos-theme] input:is([type="date"],[type="datetime-local"])::-webkit-calendar-picker-indicator { opacity: 1; filter: none; }

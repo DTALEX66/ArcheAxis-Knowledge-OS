@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { AaosButton, AaosField, AaosTabs } from "../design-system/AaosPrimitives";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { Layers, Search } from "lucide-react";
+import { AaosField } from "../design-system/AaosPrimitives";
+import { Button, EmptyState, PageHeader, PageShell, SecondaryRail } from "../design-system/shell";
 import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
@@ -25,6 +28,7 @@ export function CanonicalCapabilitiesSpace({ catalogRequest, taskId, onSettingsS
   const [activeTab, setActiveTab] = useState(selectedCapabilityId || detailLanding ? "details" : "catalog");
   const detailsHeading=useRef<HTMLHeadingElement>(null),focusDetails=useRef(Boolean(selectedCapabilityId));
   const [query, setQuery] = useState("");
+  const catalogSearch = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState<CapabilityGroup | "all" | "design">("all");
   const [observation, setObservation] = useState<{ capabilityId: string; sequence: number; expiresAt: number; rows: Map<string, Record<string, unknown>> } | null>(null);
   const live = observation && observation.capabilityId === selected?.atlas.capability_id && observation.expiresAt > Date.now() ? observation.rows : null;
@@ -121,14 +125,14 @@ export function CanonicalCapabilitiesSpace({ catalogRequest, taskId, onSettingsS
       {([["16","上传资料"],["02","查资料与记录"],["05","研究与比较"],["06","作答与复习"],["07","制作课件"],["14","纠正 AI 回答"],["22","查任务结果"]] as const)
         .map(([id,label])=><button type="button" key={id} onClick={()=>onOpenPage(id)}>{label}</button>)}
     </nav>}
-    <p>点能力可查本机条件。未来规划暂不可用。</p><AaosField label="查找能力" value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="名称、任务、原编号或依赖" />
+    <p>点能力可查本机条件。未来规划暂不可用。</p><AaosField label="查找能力" ref={catalogSearch} value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="名称、任务、原编号或依赖" />
     <div className="capability-center-filters" role="group" aria-label="能力分类">{([
       ["all", "全部"], ["builtin", "内置能力"], ["extension", "扩展能力"], ["future", "未来规划"], ["design", "全部设计细项"],
-    ] as const).map(([id,label])=><AaosButton key={id} aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</AaosButton>)}</div>
+    ] as const).map(([id,label])=><Button key={id} aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</Button>)}</div>
     {(query.trim() && visible.length > 0) || (category !== "all" && category !== "design") ? <div className="capability-actions">
       <span>显示 {visible.length} / {CAPABILITY_CATALOG.entries.length} 个能力族</span>
     </div> : null}
-    {category === "future" ? <div className="capability-design-note"><p>目前仅列未接入的能力族。</p><AaosButton variant="secondary" onClick={() => setCategory("design")}>查看全部设计蓝图</AaosButton></div> : null}
+    {category === "future" ? <div className="capability-design-note"><p>目前仅列未接入的能力族。</p><Button variant="secondary" onClick={() => setCategory("design")}>查看全部设计蓝图</Button></div> : null}
     {category === "design" ? <p className="capability-design-note">设计细项需逐条验证。</p> : null}
     </aside><section className="stitch-capability-results" aria-label="能力列表">
     {category === "all" && <CapabilityTaskIndex key={catalogRequest} linkedId={taskId} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
@@ -147,16 +151,16 @@ export function CanonicalCapabilitiesSpace({ catalogRequest, taskId, onSettingsS
     </li>;})}</ul></section></div>
   </div>;
 
-  const details = <div className="space-section-region" data-section="details" tabIndex={-1} aria-label="能力详情">{selected ? <article aria-label="能力详情">
+  const details = <div className="space-section-region" data-section="details" tabIndex={-1} aria-label="能力详情">{selected ? <article key={selected.atlas.capability_id} aria-label="能力详情">
     <h3 ref={detailsHeading} tabIndex={-1}>{selected.atlas.canonical_name}</h3>
     <p>{capabilityPresentation(selected).purpose}</p>
     <p>{capabilityPresentation(selected).status} · {capabilityPresentation(selected).form}</p>
     <p>{statusFor(selected)}</p>
     <p>下一步：{getCapabilityNextStep(selected, Boolean(onOpenPage))}</p>
-    <AaosButton variant={hasDestination ? "primary" : "secondary"} disabled={!hasDestination}
+    <Button variant={hasDestination ? "primary" : "secondary"} disabled={!hasDestination}
       disabledReason={!hasDestination ? "当前没有可打开的产品入口" : undefined} onClick={() => { if (pageDestination && onOpenPage) onOpenPage(pageDestination); else if (destination) onNavigate(destination); }}>
       {hasDestination ? "打开当前产品入口" : "当前执行入口尚未提供"}
-    </AaosButton>
+    </Button>
     {selected.implementation.runtime_capabilities.length > 0 && <details className="capability-runtime-details">
       <summary>查看各项权限 · {permissionState}</summary>
       <p>权限检查不会启动模型。未确认连接时，请先在模型设置中检查所选服务。</p>
@@ -169,7 +173,7 @@ export function CanonicalCapabilitiesSpace({ catalogRequest, taskId, onSettingsS
         </li>;
       })}</ul>
     </details>}
-    {selected.atlas.capability_id === "CAP-0150" ? <p>完整模型管理尚未接入。<AaosButton disabled={!onOpenPage} disabledReason={!onOpenPage ? "当前无法打开模型设置页面" : undefined} onClick={()=>onSettingsSection ? onSettingsSection("models") : onOpenPage?.("19")}>查看现有模型配置</AaosButton></p> : null}
+    {selected.atlas.capability_id === "CAP-0150" ? <p>完整模型管理尚未接入。<Button disabled={!onOpenPage} disabledReason={!onOpenPage ? "当前无法打开模型设置页面" : undefined} onClick={()=>onSettingsSection ? onSettingsSection("models") : onOpenPage?.("19")}>查看现有模型配置</Button></p> : null}
     <section aria-label="设计细项与独立证据"><details>
       <summary>查看设计细项（{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).length}）</summary>
       <p>以下细项尚未逐条核验。</p>
@@ -189,7 +193,7 @@ export function CanonicalCapabilitiesSpace({ catalogRequest, taskId, onSettingsS
       <small>{capabilityOperationName(reference.declared)} · {templateRequirementStatus[reference.status]}</small>
     </li>)}</ul> : <p>尚无关联模板。</p>}
 
-    {requiring.length ? <AaosButton variant="secondary" onClick={() => onNavigate("library")}>到资料库打开学科模板</AaosButton> : null}
+    {requiring.length ? <Button variant="secondary" onClick={() => onNavigate("library")}>到资料库打开学科模板</Button> : null}
     </details>
     <details><summary>实现与来源详情</summary>
       <RawReceiptButton label="能力登记与运行声明" payload={{atlas:selected.atlas,implementation:selected.implementation}} />
@@ -208,19 +212,35 @@ export function CanonicalCapabilitiesSpace({ catalogRequest, taskId, onSettingsS
       <RawReceiptButton label="模板需求对应记录" payload={requiring} category="runtime" />
       <CapabilityPackageDetails capabilityId={selected.atlas.capability_id} />
     </details>
-  </article> : <div className="capability-select-empty"><h3>尚未选择能力</h3><AaosButton onClick={()=>setActiveTab("catalog")}>返回能力目录</AaosButton></div>}</div>;
+  </article> : <EmptyState compact headingLevel={3} icon={Layers} title="尚未选择能力"
+    description="先按名称、编号或任务查找能力，再查看来源、可用条件和验证状态。"
+    action={<Button variant="primary" onClick={()=>{
+      setActiveTab("catalog");
+      requestAnimationFrame(()=>catalogSearch.current?.focus());
+    }}>返回能力目录</Button>}/>}</div>;
 
-  return <section className="stitch-capability-space" aria-label="能力中心">
-    <div className="stitch-capability-topic"><h2>全部能力与未来蓝图</h2><span>{CAPABILITY_CATALOG.entries.length} 个能力族 · {CAPABILITY_DESIGN_DETAIL_COUNT} 条设计细项</span></div>
-    <AaosTabs label="能力目录视图" value={activeTab} onValueChange={setActiveTab} tabs={[
-      { id: "catalog", label: "目录与搜索", content: catalog },
-      { id: "details", label: "能力详情", content: details },
-    ]} />
-    {selected && selected.implementation.runtime_capabilities.length > 0 && <div className="capability-actions">
-      <AaosButton variant="secondary" onClick={() => void refresh()}>刷新当前健康与权限</AaosButton>
-      {message && <p role="status">{message}</p>}
-      {failureReason && <p className="state-reason">{failureReason}</p>}
-      {failure && <RawReceiptButton label="能力权限读取失败" payload={failure.origin}/>}
-    </div>}
-  </section>;
+  return <TabsPrimitive.Root orientation="vertical" value={activeTab} onValueChange={setActiveTab} activationMode="manual">
+    <PageShell label="能力中心" rail={<SecondaryRail className="tide-section-rail">
+      <TabsPrimitive.List className="aaos-rail-list" aria-label="能力目录视图" aria-orientation="vertical">
+        <TabsPrimitive.Trigger className="aaos-tab" value="catalog"><Search size={18} aria-hidden/>目录与搜索</TabsPrimitive.Trigger>
+        <TabsPrimitive.Trigger className="aaos-tab" value="details"><Layers size={18} aria-hidden/>能力详情</TabsPrimitive.Trigger>
+      </TabsPrimitive.List>
+    </SecondaryRail>}>
+      <PageHeader title={activeTab==="details" ? "能力详情" : "全部能力与未来蓝图"} meta={<span>{CAPABILITY_CATALOG.entries.length} 个能力族 · {CAPABILITY_DESIGN_DETAIL_COUNT} 条设计细项</span>} />
+      <div className="stitch-capability-space">
+        <TabsPrimitive.Content value="catalog">{catalog}</TabsPrimitive.Content>
+        {/* Returning to the same capability keeps expanded read-only evidence. The
+            hidden tab cannot take focus; selecting a different capability resets
+            its disclosure state via the article key above. */}
+        <TabsPrimitive.Content value="details" forceMount hidden={activeTab !== "details"}
+          tabIndex={activeTab === "details" ? 0 : -1}>{details}</TabsPrimitive.Content>
+      </div>
+      {selected && selected.implementation.runtime_capabilities.length > 0 && <div className="capability-actions">
+        <Button variant="secondary" onClick={() => void refresh()}>刷新当前健康与权限</Button>
+        {message && <p role="status">{message}</p>}
+        {failureReason && <p className="state-reason">{failureReason}</p>}
+        {failure && <RawReceiptButton label="能力权限读取失败" payload={failure.origin}/>}
+      </div>}
+    </PageShell>
+  </TabsPrimitive.Root>;
 }

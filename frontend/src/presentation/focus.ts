@@ -18,7 +18,15 @@ function visibleTarget(element: HTMLElement | null): HTMLElement | null {
 }
 
 export function focusVisibleTarget(preferred: HTMLElement | null, fallback: HTMLElement | null): void {
-  (visibleTarget(preferred) ?? visibleTarget(fallback))?.focus();
+  // document.activeElement defaults to body when there is no meaningful opener.
+  // A visible node is not necessarily focusable (for example after a view changes).
+  const restore = (element: HTMLElement | null): boolean => {
+    const target = visibleTarget(element);
+    if (!target || target === target.ownerDocument.body || target === target.ownerDocument.documentElement) return false;
+    target.focus();
+    return target.ownerDocument.activeElement === target || target.matches(":focus");
+  };
+  if (!restore(preferred) && fallback !== preferred) restore(fallback);
 }
 
 /** Workspace shortcuts must not operate underneath a modal. */

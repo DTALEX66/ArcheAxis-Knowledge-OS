@@ -1,0 +1,192 @@
+import * as React from "react";
+import { GlassSurface } from "./GlassSurface";
+import { AaosButton, AaosField } from "./AaosPrimitives";
+import "./shell.css";
+
+/* One page frame, one rail, one control language.
+   These components adapt the existing design system and the glass renderer;
+   they do not introduce a second framework. */
+
+function classes(...values: Array<string | undefined | false>) {
+  return values.filter(Boolean).join(" ");
+}
+
+/** Any icon component. lucide-react icons are the expected shape. */
+export type RailIcon = React.ElementType;
+
+export type RailItem = {
+  key: string;
+  label: string;
+  icon?: RailIcon;
+  current?: boolean;
+  disabled?: boolean;
+  onSelect?: () => void;
+  title?: string;
+};
+
+export type RailGroup = { title: string; items: RailItem[] };
+
+/** The page frame. Every space uses it so the content start line never moves. */
+export function PageShell({ rail, children, className, label, wide }: {
+  rail?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  label?: string;
+  wide?: boolean;
+}) {
+  return <section className={classes("aaos-page-shell", wide && "aaos-page-shell--wide", className)} aria-label={label}>
+    {rail ? <div className="aaos-page-rail">{rail}</div> : null}
+    <div className="aaos-page-content">{children}</div>
+  </section>;
+}
+
+/** The secondary navigation. One width, one item shape, one icon, one label. */
+export function SecondaryRail({ title, items, groups, label, className, children }: {
+  title?: string;
+  items?: RailItem[];
+  groups?: RailGroup[];
+  label?: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  const entry = (item: RailItem) => {
+    const Icon = item.icon;
+    return <button key={item.key} type="button" className="aaos-rail-item"
+      aria-current={item.current ? "page" : undefined}
+      disabled={item.disabled} onClick={item.onSelect} title={item.title ?? item.label}>
+      {Icon ? <Icon size={18} aria-hidden /> : null}
+      <span className="aaos-rail-label">{item.label}</span>
+    </button>;
+  };
+  return <GlassSurface as="nav" material="sidebar" className={classes("aaos-secondary-rail", className)} aria-label={label ?? title}>
+    {title ? <strong className="aaos-rail-title">{title}</strong> : null}
+    {items?.length ? <div className="aaos-rail-list">{items.map(entry)}</div> : null}
+    {groups?.map(group => <section className="aaos-rail-group" key={group.title} aria-label={group.title}>
+      <strong>{group.title}</strong>
+      <div className="aaos-rail-list">{group.items.map(entry)}</div>
+    </section>)}
+    {children}
+  </GlassSurface>;
+}
+
+/** The page heading row. One level, one size, one place for actions. */
+export function PageHeader({ title, eyebrow, description, actions, meta, id, level = 2, className, headingRef, headingProps }: {
+  title: string;
+  eyebrow?: React.ReactNode;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  meta?: React.ReactNode;
+  id?: string;
+  level?: 1 | 2;
+  className?: string;
+  /** The page keeps focus management for its own heading. */
+  headingRef?: React.Ref<HTMLHeadingElement>;
+  headingProps?: React.HTMLAttributes<HTMLHeadingElement>;
+}) {
+  // A page title row is not a landmark: a <header> here would add a second
+  // banner to the application shell.
+  return <div className={classes("aaos-page-header", className)}>
+    <div className="aaos-page-heading">
+      {eyebrow ? <span className="aaos-page-eyebrow">{eyebrow}</span> : null}
+      {level === 1
+        ? <h1 className="aaos-page-title" id={id} ref={headingRef} {...headingProps}>{title}</h1>
+        : <h2 className="aaos-page-title" id={id} ref={headingRef} {...headingProps}>{title}</h2>}
+      {description ? <p className="aaos-page-description">{description}</p> : null}
+      {meta ? <div className="aaos-page-meta">{meta}</div> : null}
+    </div>
+    {actions ? <div className="aaos-page-actions">{actions}</div> : null}
+  </div>;
+}
+
+/** A row of related controls. */
+export function Toolbar({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  return <div className={classes("aaos-toolbar", className)} role="group" aria-label={label}>{children}</div>;
+}
+
+/** A surface that groups one topic. */
+export function Panel({ title, description, actions, children, className, tag = "section" }: {
+  title?: string;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  tag?: "section" | "div" | "article";
+}) {
+  const Tag = tag;
+  return <Tag className={classes("aaos-panel", className)}>
+    {title ? <header className="aaos-panel-header">
+      <div className="aaos-panel-heading">
+        <h3 className="aaos-panel-title">{title}</h3>
+        {description ? <p className="aaos-panel-description">{description}</p> : null}
+      </div>
+      {actions ? <div className="aaos-panel-actions">{actions}</div> : null}
+    </header> : null}
+    <div className="aaos-panel-body">{children}</div>
+  </Tag>;
+}
+
+/** An empty result. It names the state instead of showing a stock picture. */
+export function EmptyState({ title, description, action, icon: Icon, compact, headingLevel }: {
+  title: string;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  icon?: RailIcon;
+  compact?: boolean;
+  headingLevel?: 2 | 3 | 4;
+}) {
+  return <div className={classes("aaos-empty", compact && "aaos-empty--compact")}>
+    {Icon ? <span className="aaos-empty-mark" aria-hidden><Icon size={19} /></span> : null}
+    <div className="aaos-empty-text">
+      <strong role={headingLevel?"heading":undefined} aria-level={headingLevel}>{title}</strong>
+      {description ? <p>{description}</p> : null}
+    </div>
+    {action ? <div className="aaos-empty-action">{action}</div> : null}
+  </div>;
+}
+
+/** A real state message. Errors stay visible and never hide a failed read. */
+export function StatusBanner({ tone = "info", title, children, action }: {
+  tone?: "info" | "warning" | "danger" | "success";
+  title?: string;
+  children?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return <div className="aaos-banner" data-tone={tone} role={tone === "danger" ? "alert" : "status"}>
+    <span className="aaos-banner-mark" aria-hidden />
+    <div className="aaos-banner-text">
+      {title ? <strong>{title}</strong> : null}
+      {children ? <p>{children}</p> : null}
+    </div>
+    {action ? <div className="aaos-banner-action">{action}</div> : null}
+  </div>;
+}
+
+/** The one button shape. Variants carry meaning, not decoration. */
+export const Button = React.forwardRef<HTMLButtonElement, React.ComponentProps<typeof AaosButton>>(
+  function Button({ className, ...props }, ref) {
+    return <AaosButton {...props} ref={ref} className={classes("aaos-button--shell", className)} />;
+  },
+);
+
+/** The one field shape. */
+export const Field = React.forwardRef<HTMLInputElement, React.ComponentProps<typeof AaosField>>(
+  function Field({ className, ...props }, ref) {
+    return <AaosField {...props} ref={ref} className={classes("aaos-field--shell", className)} />;
+  },
+);
+
+export type SelectProps = React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string; className?: string };
+
+/** The one select shape. */
+export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
+  function Select({ label, className, id, children, ...props }, ref) {
+    const generated = React.useId();
+    const selectId = id ?? generated;
+    const control = <select {...props} ref={ref} id={selectId} className={classes("aaos-select", className)}>{children}</select>;
+    if (!label) return control;
+    return <div className="aaos-field">
+      <label htmlFor={selectId}>{label}</label>
+      {control}
+    </div>;
+  },
+);

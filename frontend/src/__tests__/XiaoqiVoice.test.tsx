@@ -135,3 +135,60 @@ it.each([["another workspace", "b".repeat(32), "initial"], ["a restored workspac
     expect(button()).toBeEnabled();
   },
 );
+it.each([
+  ["audible", false, 1, false, false, true],
+  ["muted", true, 1, false, false, false],
+  ["zero volume", false, 0, false, false, false],
+  ["paused", false, 1, true, false, false],
+  ["ended", false, 1, false, true, false],
+] as const)("arbitrates original media that is %s", async (_label, muted, volume, paused, ended, blocked) => {
+  render(<><audio data-testid="original" /><XiaoqiVoiceButton text="Synthetic lesson" scope="lesson" /></>);
+  const original = screen.getByTestId("original") as HTMLAudioElement;
+  original.muted = muted;
+  original.volume = volume;
+  Object.defineProperties(original, { paused: { value: paused, configurable: true }, ended: { value: ended } });
+  fireEvent.click(button());
+  if (blocked) {
+    expect(screen.getByRole("status")).toBeVisible();
+    expect(invoke).not.toHaveBeenCalled();
+    Object.defineProperty(original, "paused", { value: true });
+    fireEvent.click(button());
+  }
+  await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+  const stop = screen.getByRole("button", {name: /停止/});
+  fireEvent.click(stop);
+  expect(revoke).toHaveBeenCalledTimes(1);
+  fireEvent.click(button());
+  await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+});
+
+it.each([true, false])("arbitrates original play while synthesis is pending (event=%s)", async (sendEvent) => {
+  let deliver!: (value: ArrayBuffer) => void;
+  invoke.mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }));
+  render(<><audio data-testid="original" /><XiaoqiVoiceButton text="Synthetic lesson" scope="lesson" /></>);
+  const original = screen.getByTestId("original") as HTMLAudioElement;
+  fireEvent.click(button());
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
+  Object.defineProperty(original, "paused", { value: false });
+  if (sendEvent) {
+    fireEvent.play(original);
+    expect(invoke).toHaveBeenLastCalledWith("stop_xiaoqi_voice", { id: invoke.mock.calls[0][1].id });
+  }
+  await act(async () => { deliver(bytes()); });
+  expect(play).not.toHaveBeenCalled();
+  expect(button()).toBeEnabled();
+});
+it("does not cancel on silent media play, but stops if the original is unmuted", async () => {
+  render(<><audio data-testid="original" /><XiaoqiVoiceButton text="Synthetic lesson" scope="lesson" /></>);
+  const original = screen.getByTestId("original") as HTMLAudioElement;
+  original.muted = true;
+  fireEvent.click(button());
+  await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+  Object.defineProperty(original, "paused", { value: false });
+  fireEvent.play(original);
+  expect(pause).not.toHaveBeenCalled();
+  original.muted = false;
+  await act(async () => { original.dispatchEvent(new Event("volumechange")); });
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(button()).toBeEnabled();
+});

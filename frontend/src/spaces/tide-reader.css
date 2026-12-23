@@ -4,7 +4,10 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
   --reader-edge:1px solid var(--commercial-edge);
   --reader-serif:"Noto Serif SC","Songti SC",SimSun,serif;
-  width:min(90vw,1520px,100%);margin-inline:auto;gap:12px;min-width:0;
+  --reader-line-width:820px;
+  /* The whole reading workspace uses the available window. Only prose gets a
+     comfortable measure; source and detail panes can use the extra space. */
+  width:100%;margin-inline:0;gap:12px;min-width:0;
   color:var(--commercial-fg);font:15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;
   & .tide-reader-top,& .tide-reader-meta,& .orbit-paragraph-pin {
     display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0;min-width:0
@@ -28,7 +31,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-reader-top .commercial-back,& .tide-reader-meta button {
     box-shadow:none;border:0;background:none;padding:6px 0;margin:0;color:var(--commercial-muted)
   }
-  & .commercial-back::before {content:"←";font:18px/1 "Segoe UI",sans-serif}
   & .stitch-reader-modes button:is([aria-pressed=true],[aria-expanded=true]) {
     color:var(--sea);background:var(--commercial-subtle);border-color:var(--commercial-edge)
   }
@@ -54,9 +56,17 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .document-editor>nav {display:flex;gap:8px;flex-wrap:wrap;background:none;border:0;padding:8px 0}
   & .document-editor .tiptap {
-    font:400 clamp(18px,1.4vw,23px)/2.05 var(--reader-serif);padding:4px;margin:0;min-height:12rem;max-width:70ch
+    font:400 clamp(18px,1.4vw,23px)/2.05 var(--reader-serif);padding:4px;margin:0;min-height:12rem;max-width:min(100%,var(--reader-line-width))
   }
   & .document-editor .tiptap p {margin-block:10px}
+  /* Center the paper's reading measure, not the workspace or attachment views.
+     A visible original remains beside its document, with independent sizing. */
+  & .stitch-reader-spread[data-original-open=false] .stitch-reader-document > .tide-reader-title,
+  & .stitch-reader-spread[data-original-open=false] .document-editor > nav,
+  & .stitch-reader-spread[data-original-open=false] .document-editor .tiptap,
+  & .stitch-reader-spread[data-original-open=false] .document-save-status {
+    box-sizing:border-box;width:min(100%,var(--reader-line-width));margin-inline:auto;
+  }
   & .stitch-reader-details {padding:20px;overflow-wrap:anywhere}
   & .stitch-reader-details summary {cursor:pointer;color:var(--commercial-muted)}
   & .stitch-reader-details details[open]>summary {color:var(--sea)}

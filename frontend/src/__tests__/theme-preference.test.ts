@@ -7,7 +7,7 @@ import { AAOS_THEMES, AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, applyTheme, readThem
 const frontend = basename(process.cwd()) === "frontend" ? process.cwd() : resolve(process.cwd(), "frontend");
 
 describe("AAOS theme preferences", () => {
-  it("exposes the two monochrome themes", () => {
+  it("exposes the two effective themes", () => {
     expect(AAOS_THEMES.map((theme) => theme.id)).toEqual(["black", "white"]);
   });
 
@@ -25,10 +25,12 @@ describe("AAOS theme preferences", () => {
   it("persists UI preference only and tolerates unavailable storage", () => {
     const values = new Map<string, string>();
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) };
+    expect(readThemePreference(storage)).toBe("white");
+    writeThemePreference("black", storage);
     expect(readThemePreference(storage)).toBe("black");
     writeThemePreference("white", storage);
     expect(readThemePreference(storage)).toBe("white");
-    expect(readThemePreference({ getItem: () => "warm-white" })).toBe("black");
+    expect(readThemePreference({ getItem: () => "warm-white" })).toBe("white");
     expect(() => readThemePreference({ getItem: () => { throw new Error("disabled"); } })).not.toThrow();
     expect(() => writeThemePreference("black", { setItem: () => { throw new Error("disabled"); } })).not.toThrow();
   });
@@ -39,7 +41,7 @@ describe("AAOS theme preferences", () => {
     expect(root.dataset.aaosTheme).toBe("black");
   });
 
-  it("keeps a single neutral palette in both themes with monochrome status semantics", () => {
+  it("keeps shared semantic tokens, pearl white and textual status semantics", () => {
     const css = readFileSync(resolve(frontend, "src/design-system/themes.css"), "utf8");
     const block = (id: string) => {
       const start = css.indexOf(`:root[data-aaos-theme="${id}"]`);
@@ -59,17 +61,10 @@ describe("AAOS theme preferences", () => {
       for (const name of ["success", "warning", "danger"]) {
         expect(theme).toMatch(new RegExp(`--aaos-${name}:\\s*#[0-9a-f]{6};`, "i"));
       }
-      // 主题块内不得出现任何彩色（仅允许 r=g=b 的中性灰阶）。
-      const colors = [...theme.matchAll(/#([0-9a-f]{6})\b/gi)].map(([, hex]) => hex.toLowerCase());
-      expect(colors.length).toBeGreaterThan(0);
-      for (const hex of colors) {
-        const r = hex.slice(0, 2), g = hex.slice(2, 4), b = hex.slice(4, 6);
-        expect(r).toBe(g);
-        expect(g).toBe(b);
-      }
     }
     const white = block("white");
-    expect(white).toContain("--aaos-background: #ffffff;");
+    expect(white).toContain("--aaos-background: var(--appearance-canvas,#f5f5f7);");
+    expect(white).toContain("--aaos-primary: var(--appearance-accent,#0066cc);");
     expect(css).toContain(':root[data-aaos-theme="white"] .badge-warning { color: var(--aaos-warning); background: var(--ax-warning-soft); }');
   });
 });

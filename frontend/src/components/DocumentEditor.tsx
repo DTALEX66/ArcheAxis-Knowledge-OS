@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Extension, Node, type JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import { Plugin } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
 import StarterKit from "@tiptap/starter-kit";
 import { ApiError } from "../api/client";
 import { DocumentJournalError } from "../presentation/documentSaveStage";
 import "./DocumentConflictComparison.css";
+import "./document-selection-actions.css";
 import {DocumentSnapshot} from "./DocumentSnapshot";
 
 export type DocumentConflictRead = {
@@ -174,7 +176,11 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
         return true;
       },
     },
-    onUpdate({ editor }) {
+    onUpdate({ editor, transaction }) {
+      // Tiptap's trailing-node/identity plugins may append document changes to a
+      // selection, focus or initialization transaction. Those are not user
+      // content edits and must never create an automatic draft or save.
+      if (!transaction.docChanged) return;
       editSerial.current++;
       if(!merging.current)setComparison(null);
       callbacks.current.onDraftChange?.(encodeEditorContent(editor.getJSON()), currentVersion.current);
@@ -280,6 +286,12 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
     // Editor identity and callbacks are stable refs; updates debounce committed input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [changes]);
+  function formatSelected(mark:"bold"|"italic") {
+    if (!editor || callbacks.current.writePaused || composing.current || saving.current
+      || editor.state.selection.empty || editor.view.dom.closest('[hidden],[inert],[aria-hidden="true"]')) return;
+    const chain=editor.chain().focus();
+    if(mark==="bold")chain.toggleBold().run();else chain.toggleItalic().run();
+  }
   return <section className="document-editor" aria-label="文档草稿编辑器" data-context-surface="document-editor"
     ref={element => { element?.toggleAttribute("inert", Boolean(writePaused)); }}>
     <nav aria-label="草稿工具栏">
@@ -290,8 +302,16 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
       {journalPending.current&&onRetryWorkingState?<button type="button" onClick={()=>void retryJournal()}>仅核对工作草稿保全</button>:null}
       {onCreateReference ? <button type="button" data-context-command="cite" onClick={() => void cite()}>引用当前页</button> : null}
     </nav>
-    <div onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; setChanges((value) => value + 1); }}>
+    <div onCompositionStart={() => { composing.current = true; editor?.commands.setMeta("documentSelectionMenu","hide"); }} onCompositionEnd={() => { composing.current = false; setChanges((value) => value + 1); }}>
       <EditorContent editor={editor} />
+      {editor&&!writePaused?<BubbleMenu editor={editor} pluginKey="documentSelectionMenu" updateDelay={0}
+        className="document-selection-actions" role="group" aria-label="选中文字操作"
+        shouldShow={({state,view,element})=>!composing.current&&!callbacks.current.writePaused
+          &&!saving.current&&!state.selection.empty&&(view.hasFocus()||element.contains(document.activeElement))
+          &&!view.dom.closest('[hidden],[inert],[aria-hidden="true"]')}>
+        <button type="button" onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelected("bold")}>加粗所选文字</button>
+        <button type="button" onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelected("italic")}>斜体所选文字</button>
+      </BubbleMenu>:null}
     </div>
     {blocked.current==="conflict"&&onReadConflict?<section aria-label="文档版本冲突恢复">
       <button type="button" onClick={()=>void readConflict()}>读取当前版本并比较（保留草稿）</button>

@@ -29,6 +29,52 @@
 .fusion-brand img { display: block; flex: none; width: 148px; height: auto; }
 .aaos-brand-mark { filter: brightness(0); }
 :root[data-aaos-theme="black"] .aaos-brand-mark { filter: brightness(0) invert(1); }
+/* Only the white appearance adds a polished glass emblem. The wordmark uses
+   the same vector silhouette but never enters the emblem's lighting filter. */
+.fusion-brand-art { display: contents; }
+.fusion-brand-glass, .fusion-brand-optics { display: none; }
+:root[data-aaos-theme="white"] .fusion-brand .aaos-brand-mark { filter: grayscale(1) brightness(2.7); }
+@supports (mask-image: url("../assets/brand/AAOS-2.svg")) {
+  :root[data-aaos-theme="white"] .fusion-brand-art {
+    --brand-silhouette: url("../assets/brand/AAOS-2.svg");
+    /* The 42.5% division is the empty gap in the registered 592×174 artwork. */
+    --brand-split: 42.5%;
+    position: relative;
+    display: block;
+    width: 100%;
+  }
+  :root[data-aaos-theme="white"] .fusion-brand-art .aaos-brand-mark { opacity: 0; }
+  :root[data-aaos-theme="white"] .fusion-brand-glass {
+    position: absolute;
+    display: block;
+    inset: 0;
+    pointer-events: none;
+    filter: url(#aaos-mast-glass-bevel);
+  }
+  :root[data-aaos-theme="white"] .fusion-brand-optics { position: absolute; display: block; inset: 0 auto auto 0; }
+  :root[data-aaos-theme="white"] :is(.fusion-brand-art,.fusion-brand-glass)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mask: var(--brand-silhouette) center / contain no-repeat;
+  }
+  :root[data-aaos-theme="white"] .fusion-brand-art::after {
+    background: #515a68;
+    clip-path: inset(0 0 0 var(--brand-split));
+  }
+  :root[data-aaos-theme="white"] .fusion-brand-glass::after {
+    clip-path: inset(0 calc(100% - var(--brand-split)) 0 0);
+    background:
+      linear-gradient(148deg, transparent 34%, #ffffffa8 39%, transparent 43%) left / var(--brand-split) 100% no-repeat,
+      linear-gradient(153deg, #8593a7e8 8%, #d1dbe7de 28%, #f6faffbf 43%, #afbed0e6 51%, #8294acf5 61%, #dae4efe3 78%, #6d809b 94%) left / var(--brand-split) 100% no-repeat;
+  }
+  @media (forced-colors: active) {
+    :root[data-aaos-theme="white"] .fusion-brand-glass { filter: none; }
+    :root[data-aaos-theme="white"] :is(.fusion-brand-art,.fusion-brand-glass)::after { forced-color-adjust: none; background: CanvasText; }
+  }
+}
+
 .fusion-location { flex: 1; min-width: 10ch; color: var(--workspace-muted); }
 .fusion-location span { margin-inline: 6px; }
 .research-inspector-caption { display: none; }
@@ -275,9 +321,9 @@ html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color:
 }
 
 /* Reading and resuming a saved learning record use the same controls. */
-.reader-practice input:is([type="checkbox"],[type="radio"]) {
-  inline-size: 1rem !important;
-  width: 1rem !important;
+html[data-aaos-theme] .reader-study-pane .reader-practice input:is([type="checkbox"],[type="radio"]) {
+  inline-size: 1rem;
+  width: 1rem;
   min-inline-size: 1rem;
   block-size: 1rem;
   margin-inline-end: .5rem;

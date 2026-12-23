@@ -354,6 +354,12 @@ it("keeps the Wikipedia lead separate from full replay, manual review and both s
  fireEvent.click(area.getByRole("button",{name:"读取并比较版本"}));
  expect(await area.findByText("A · V1 研究记录")).toBeVisible();
  expect(area.getByText("B · V2 研究记录")).toBeVisible();
+ const identities=area.getByRole("region",{name:"对照版本记录"});
+ const delta=within(area.getByRole("region",{name:"研究版本对照"})).getByRole("status");
+ expect(delta.compareDocumentPosition(identities)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ const fingerprint=within(identities).getByLabelText("A 版完整内容指纹");
+ expect(fingerprint).toHaveTextContent("a".repeat(64));
+ expect(fingerprint.closest("details")).not.toHaveAttribute("open");
  expect(pane.querySelector("[data-research-lead]")?.textContent).toBe(sentence);
  expect(pane).not.toHaveTextContent(/Infobox|附注|后文|待核对/);
  expect(area.getByText("来源独立性待人工确认")).toBeVisible();
@@ -793,7 +799,7 @@ it("clears a prior preview only on a real historical switch, rejects a late old 
  expect(cell).toHaveTextContent("Beta/r14c3");expect(cell).not.toHaveTextContent("Alpha");
  expect(screen.queryByText("当前研究草稿")).toBeNull();
  fireEvent.click(within(fresh).getByRole("button",{name:"返回当前研究草稿"}));
- expect(document.querySelector(".tide-study-title h2")).toHaveFocus();
+ expect(document.querySelector(".aaos-page-title")).toHaveFocus();
  expect(preview()).not.toBeInTheDocument();expect(requests).toHaveLength(0);
 });
 
@@ -1064,8 +1070,14 @@ it("formal research compares arbitrary immutable A/B versions without a source a
  fireEvent.change(panel.getByLabelText("B 版"),{target:{value:"3"}});
  fireEvent.click(panel.getByRole("button",{name:"读取并比较版本"}));
  expect(await panel.findByText("已读回两个固定版本 · 4 项研究字段差异")).toBeVisible();
- expect(panel.getByText("1".repeat(64))).toBeVisible();
- expect(panel.getByText("3".repeat(64))).toBeVisible();
+ for(const hash of ["1".repeat(64),"3".repeat(64)]) {
+   const fingerprint=panel.getByText(hash);
+   expect(fingerprint).not.toBeVisible();
+   const disclosure=fingerprint.closest("details");
+   expect(disclosure).not.toBeNull();
+   disclosure!.open=true;
+   expect(fingerprint).toBeVisible();
+ }
  for(const label of ["研究问题","结论 · 依据","方法","未决"])expect(panel.getByRole("region",{name:label})).toBeVisible();
  expect(panel.queryByText("人工已核对")).toBeNull();
  expect(panel.queryByRole("button",{name:/采纳|回退/})).toBeNull();
@@ -1129,6 +1141,22 @@ it.each([false,true])("opens Tide topics from summaries only and rejects a chang
  expect(requests).toHaveLength(0);
 });
 
+it("historical research exposes an explicit top-level return to the current draft without saving",async()=>{
+ const current=dto("doc_a","当前 V2",2), historical=dto("doc_a","旧 V1",1);
+ docs.set("doc_a",current);
+ bridge.call.mockImplementation((op:string,p:J)=>op==="document_version"?Promise.resolve(historical):original(op,p));
+ render(<CanonicalResearchSpace/>);openResearchTools();fireEvent.click(await screen.findByRole("button",{name:"doc_a · 版本 2"}));
+ await waitFor(()=>expect(screen.getByLabelText("研究问题")).toHaveValue("当前 V2"));
+ editQuestion("保留尚未保存的问题");
+ fireEvent.click(screen.getByRole("button",{name:"读取研究历史"}));
+ await screen.findByRole("heading",{name:"doc_a · 版本 1 · 只读"});
+ const nav=screen.getByRole("navigation",{name:"历史研究导航"});
+ expect(within(nav).getByRole("button",{name:"返回研究库"})).toBeVisible();
+ fireEvent.click(within(nav).getByRole("button",{name:"回到当前研究草稿"}));
+ expect(screen.getByLabelText("研究问题")).toHaveValue("保留尚未保存的问题");
+ expect(screen.queryByRole("complementary",{name:"只读文档"})).not.toBeInTheDocument();
+ expect(requests).toHaveLength(0);
+});
 it("drops a late topic and reloads a changed saved version instead of reusing the old clean buffer",async()=>{
  let release!: (value:DocumentDto)=>void;
  const summary=(doc:DocumentDto)=>({document_id:doc.document_id,version:doc.version,title:doc.title,content_sha256:doc.content_sha256,

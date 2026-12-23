@@ -75,6 +75,7 @@ async function mount(consumer: Consumer) {
   }
   const view = render(<CanonicalAiAssetsSpace parseAsset={value => value as AiAsset} parseGrant={() => null} packetCommand={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button", { name: "asset-saved · v1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "编辑资产" }));
   await waitFor(() => expect(screen.getByLabelText("资产内容")).toHaveValue(assetContent));
   return view;
 }
