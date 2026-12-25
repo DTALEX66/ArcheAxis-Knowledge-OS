@@ -72,3 +72,63 @@
 }
 .model-advanced { container-type: inline-size; }
 @container (max-width: 450px) { .model-pairs { grid-template-columns: minmax(0,1fr); } }
+
+/* P19 models: inside the existing Sideglass business surface only. No new glass panel. */
+.model-settings-view { display:grid; gap:12px; min-inline-size:0; color:var(--ax-fg); }
+.model-settings-view :is(h2,h3,h4,p) { margin:0; overflow-wrap:anywhere; }
+.model-settings-view h2 { font-size:17px; }
+.model-settings-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.model-settings-view > .aaos-button { justify-self:start; }
+.model-settings-view > .model-quick-start { margin:0; }
+.model-settings-view .model-quick-start .mdl-start {
+ padding:12px 0; gap:12px; border:0; border-radius:0; background:none; box-shadow:none;
+}
+.model-settings-view .mdl-signal { width:42px; height:42px; border-radius:10px; }
+.model-settings-view .model-quick-start .mdl-start .aaos-button {
+ background:var(--aaos-primary); border-color:var(--aaos-primary); color:var(--aaos-on-primary); min-height:40px; border-radius:var(--ax-radius-sm);
+}
+.model-settings-view .model-advanced { border-top:1px solid var(--ax-border); padding-top:8px; }
+.model-settings-view .model-advanced > fieldset { padding:0; border:0; gap:14px; margin:4px 0; }
+.model-settings-workbench {
+ display:grid; grid-template-columns:minmax(220px, .85fr) minmax(0, 1.6fr); gap:18px; min-inline-size:0;
+}
+.model-settings-directory,.model-settings-inspector { display:grid; align-content:start; gap:10px; min-inline-size:0; }
+.model-settings-directory { padding-inline-end:16px; border-inline-end:1px solid var(--ax-border); }
+.model-settings-inspector-title { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.model-source-tag { display:inline-flex; align-items:center; min-height:25px; padding:2px 8px; border:1px solid var(--ax-border-strong); border-radius:999px; color:var(--ax-fg); font-size:12px; }
+.model-filter-input { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:4px; min-inline-size:0; }
+.model-settings-view .aaos-field,.model-filter-bar .aaos-field { margin:0; }
+.model-filter-input .aaos-field { min-inline-size:0; }
+.model-filter-bar { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) minmax(150px,.65fr); min-inline-size:0; align-items:end; }
+.model-filter-bar > p { grid-column:1/-1; }
+.model-settings-view .aaos-choice { min-inline-size:0; }
+.model-test-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.model-test-row > p { flex:1 1 180px; }
+.model-credential-section,.model-purpose-section { display:grid; gap:9px; min-inline-size:0; border-top:1px solid var(--ax-border); padding-top:12px; }
+.model-purpose-matrix { width:100%; table-layout:fixed; border-collapse:collapse; text-align:start; }
+.model-purpose-matrix :is(th,td) { padding:5px 4px; text-align:start; border-bottom:1px solid var(--ax-border); }
+.model-purpose-matrix th:first-child { width:27%; overflow-wrap:anywhere; }
+.model-purpose-matrix :is(th,td) > label { margin:0; }
+.model-purpose-matrix select { max-width:100%; min-width:0; }
+.model-save-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+@container (max-width: 735px) {
+ .model-settings-workbench { grid-template-columns:minmax(0,1fr); gap:14px; }
+ .model-settings-directory { padding-inline-end:0; padding-bottom:12px; border-inline-end:0; border-bottom:1px solid var(--ax-border); }
+ .model-filter-bar { grid-template-columns:minmax(0,1fr); }
+}
+
+/* The settings shell's original generic two-column fieldset was written for
+ * individual fields; this structured model workbench has its own inner grid.
+ * Keep each actual model directory/matrix/save section full width. */
+.stitch-settings-models .model-settings-view .model-advanced > fieldset {
+ grid-template-columns:minmax(0,1fr); justify-items:stretch;
+}
+.stitch-settings-models .model-settings-view .model-advanced > fieldset > :is(.model-settings-workbench,.model-purpose-section,.model-save-row,.mdl-result) {
+ grid-column:1/-1; justify-self:stretch; min-inline-size:0;
+}
+.stitch-settings-models .model-settings-view .mdl-result {
+ grid-template-columns:minmax(0,1fr); justify-items:stretch;
+}
+.stitch-settings-models .model-settings-view .mdl-result > :is([aria-live],.model-filter-bar,.model-pairs) {
+ grid-column:1/-1; justify-self:stretch; min-inline-size:0;
+}
