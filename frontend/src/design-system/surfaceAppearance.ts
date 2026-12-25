@@ -1,14 +1,15 @@
 /** UI-only preference. Do not add fields to or clear the existing theme/palette records. */
 import type { AaosThemeId } from "./theme";
+import { applyAdvancedAppearance, defaultAdvancedAppearance, validAdvancedAppearance, type AdvancedAppearance } from "./advancedAppearance";
 
 export const SURFACE_APPEARANCE_KEY = "aaos.ui.surface.v1";
 export type SurfaceStyle = "sideglass" | "classic-flat";
 export type AmbientTone = { hue: number; saturation: number; lightness: number; strength: number };
-export type SurfaceAppearance = { style: SurfaceStyle; tones: Record<AaosThemeId, AmbientTone> };
+export type SurfaceAppearance = { style: SurfaceStyle; tones: Record<AaosThemeId, AmbientTone>; advanced: AdvancedAppearance };
 export const TONE_LIMITS = { hue: 360, saturation: 100, lightness: 100, strength: 25 } as const;
 export function neutralTone(): AmbientTone { return { hue: 205, saturation: 35, lightness: 65, strength: 0 }; }
 export function defaultSurfaceAppearance(): SurfaceAppearance {
-  return { style: "sideglass", tones: { white: neutralTone(), black: neutralTone() } };
+  return { style: "sideglass", tones: { white: neutralTone(), black: neutralTone() }, advanced: defaultAdvancedAppearance() };
 }
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -24,17 +25,20 @@ export function validAmbientTone(value: unknown): value is AmbientTone {
     });
 }
 export function validSurfaceAppearance(value: unknown): value is SurfaceAppearance {
-  return record(value) && exactKeys(value, ["style", "tones"]) &&
+  return record(value) && exactKeys(value, ["style", "tones", "advanced"]) &&
     (value.style === "sideglass" || value.style === "classic-flat") &&
     record(value.tones) && exactKeys(value.tones, ["white", "black"]) &&
-    validAmbientTone(value.tones.white) && validAmbientTone(value.tones.black);
+    validAmbientTone(value.tones.white) && validAmbientTone(value.tones.black) && validAdvancedAppearance(value.advanced);
 }
 export function decodeSurfaceAppearance(raw: string | null | undefined): SurfaceAppearance | undefined {
   if (!raw || raw.length > 2048) return undefined;
   try {
     const v: unknown = JSON.parse(raw);
-    if (!record(v) || !exactKeys(v, ["version", "style", "tones"]) || v.version !== 1) return undefined;
-    const next = { style: v.style, tones: v.tones };
+    if (!record(v)) return undefined;
+    const isV1=v.version===1 && exactKeys(v,["version","style","tones"]);
+    const isV2=v.version===2 && exactKeys(v,["version","style","tones","advanced"]);
+    if(!isV1 && !isV2)return undefined;
+    const next = { style: v.style, tones: v.tones, advanced: isV1?defaultAdvancedAppearance():v.advanced };
     return validSurfaceAppearance(next) ? next : undefined;
   } catch { return undefined; }
 }
@@ -46,7 +50,7 @@ export function persistSurfaceAppearance(value: SurfaceAppearance, storage?: Pic
   if (!validSurfaceAppearance(value)) return false;
   try {
     const target = storage ?? globalThis.localStorage;
-    const raw = JSON.stringify({ version: 1, style: value.style, tones: value.tones });
+    const raw = JSON.stringify({ version: 2, style: value.style, tones: value.tones, advanced: value.advanced });
     target.setItem(SURFACE_APPEARANCE_KEY, raw);
     // Do not claim durable persistence after a denied or unconfirmed read-back.
     return target.getItem(SURFACE_APPEARANCE_KEY) === raw;
@@ -60,4 +64,5 @@ export function applySurfaceAppearance(value: SurfaceAppearance, theme: AaosThem
   const tone = value.tones[theme];
   root.style.setProperty("--aaos-ambient-tone", toneColor(tone));
   root.style.setProperty("--aaos-ambient-strength", String(tone.strength / 100));
+  applyAdvancedAppearance(value.advanced,root);
 }

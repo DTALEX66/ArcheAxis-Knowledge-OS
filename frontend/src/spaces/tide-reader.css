@@ -56,7 +56,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .document-editor>nav {display:flex;gap:8px;flex-wrap:wrap;background:none;border:0;padding:8px 0}
   & .document-editor .tiptap {
-    font:400 clamp(18px,1.4vw,23px)/2.05 var(--reader-serif);padding:4px;margin:0;min-height:12rem;max-width:min(100%,var(--reader-line-width))
+    font:400 clamp(18px,1.4vw,23px)/2.05 var(--reader-serif);font-size:calc(clamp(18px,1.4vw,23px) * var(--aaos-advanced-reading-scale,1));padding:4px;margin:0;min-height:12rem;max-width:min(100%,var(--reader-line-width))
   }
   & .document-editor .tiptap p {margin-block:10px}
   /* Center the paper's reading measure, not the workspace or attachment views.

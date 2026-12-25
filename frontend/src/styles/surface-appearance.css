@@ -17,7 +17,7 @@
 html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   --sideglass-plane:var(--commercial-panel);
   --sideglass-control:var(--commercial-panel);
-  --sideglass-edge:var(--commercial-edge);
+  --sideglass-edge-base:var(--commercial-edge);
   --sideglass-directional-shadow:none;
   & :is(.tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,.sideglass-dock-toggle,.orbit-recent,.tide-workbench-next,.sideglass-intent > button) {
     background:var(--commercial-panel);border-color:var(--commercial-edge);box-shadow:none;backdrop-filter:none;
@@ -64,7 +64,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .appearance-sample-nav b,& .appearance-sample-rail b {color:var(--commercial-link)}
   & :is(.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan) {
-    display:flex;flex-direction:column;gap:7px;padding:9px;border-radius:13px;border:1px solid var(--sideglass-edge);
+    display:flex;flex-direction:column;gap:7px;padding:calc(9px + var(--aaos-advanced-sample-padding-delta,0px));border-radius:calc(13px + var(--aaos-advanced-sample-radius-delta,0px));border:1px solid var(--sideglass-edge);
     background:var(--sideglass-plane);backdrop-filter:blur(12px) saturate(143%);box-shadow:var(--sideglass-small-shadow);
   }
   & .appearance-sample-rail {grid-area:2/1/4/2;overflow:hidden;white-space:nowrap;font-size:.83em}
@@ -126,3 +126,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   flex:0 0 22px!important;width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;padding:0!important;margin:0!important;accent-color:var(--commercial-accent);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-editor .finish-solid-controls span {float:none;flex:1 1 auto;line-height:1.5}
+
+/* Existing mature segmented controls, staged by the one surface transaction. */
+.surface-advanced-appearance {min-width:0;border-block-start:1px solid var(--commercial-edge);padding-block:12px;}
+.surface-advanced-appearance summary {font-weight:650;cursor:pointer;min-height:40px;line-height:1.5;}
+.surface-advanced-appearance summary:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:3px;}
+.surface-advanced-appearance > p,.surface-advanced-appearance small {display:block;color:var(--commercial-muted);font-size:13px;line-height:1.55;margin-block:6px;}
+.surface-advanced-appearance .advanced-appearance-field {display:grid;gap:5px;min-width:0;border:0;margin-block:12px;padding:0;}
+.surface-advanced-appearance .advanced-appearance-label {font-size:14px;font-weight:650;}
+.surface-advanced-appearance > button {min-height:44px;}
