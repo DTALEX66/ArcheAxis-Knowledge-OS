@@ -23,3 +23,8 @@ if (typeof ResizeObserver === "undefined") {
 afterEach(() => {
   cleanup();
 });
+// Radix Select scrolls the actual focused option in a browser. jsdom has
+// no scrolling/layout implementation; keep this geometry stub test-only.
+if (typeof HTMLElement !== "undefined" && !HTMLElement.prototype.scrollIntoView) {
+  HTMLElement.prototype.scrollIntoView = () => {};
+}

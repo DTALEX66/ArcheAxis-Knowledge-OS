@@ -1,3 +1,4 @@
+import {chooseRadix} from "../test/chooseRadix";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -76,7 +77,7 @@ describe("StatusBar as Stitch window tools", () => {
       const dialog = screen.getByRole("dialog", { name: "界面与工具" });
       const picker = within(dialog).getByRole("combobox", { name: "界面主题" });
       for (const id of ["black", "white"] as const) {
-        await user.selectOptions(picker, id);
+        await chooseRadix(picker,id==="black"?"深邃黑":"珍珠白");
         expect(document.documentElement.dataset.aaosTheme).toBe(id);
         expect(localStorage.getItem(preferenceKey)).toBe(id);
       }

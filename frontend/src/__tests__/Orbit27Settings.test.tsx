@@ -1,3 +1,4 @@
+import {chooseRadix} from "../test/chooseRadix";
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
@@ -47,22 +48,22 @@ describe("Orbit27 formal settings assembly",()=>{
  });
 });
 
-it("shares live theme with the workspace selector and persists across reopen",()=>{
+it("shares live theme with the workspace selector and persists across reopen",async()=>{
  const tree=<ThemeProvider><aside aria-label="外部工具"><ThemePicker /></aside><StitchSettingsSpace /></ThemeProvider>;
  const first=render(tree);
  const settings=()=>within(screen.getByRole("tabpanel",{name:"通用与外观"})).getByRole("combobox",{name:"界面主题"});
  const tools=()=>within(screen.getByRole("complementary",{name:"外部工具"})).getByRole("combobox",{name:"界面主题"});
- expect(settings()).toHaveValue("white");
- fireEvent.change(settings(),{target:{value:"black"}});
- fireEvent.change(settings(),{target:{value:"white"}});
- expect(tools()).toHaveValue("white");
+ expect(settings()).toHaveTextContent("珍珠白");
+ await chooseRadix(settings(),"深邃黑");
+ await chooseRadix(settings(),"珍珠白");
+ expect(tools()).toHaveTextContent("珍珠白");
  expect(document.documentElement.dataset.aaosTheme).toBe("white");
  expect(localStorage.getItem("aaos.ui.theme.v1")).toBe("white");
  first.unmount();
  render(tree);
- expect(settings()).toHaveValue("white");
- fireEvent.change(tools(),{target:{value:"black"}});
- expect(settings()).toHaveValue("black");
+ expect(settings()).toHaveTextContent("珍珠白");
+ await chooseRadix(tools(),"深邃黑");
+ expect(settings()).toHaveTextContent("深邃黑");
  expect(document.documentElement.dataset.aaosTheme).toBe("black");
 });
 

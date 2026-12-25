@@ -1,3 +1,4 @@
+import {AaosSelect} from "../design-system/AaosSelect";
 import { useEffect, useRef, useState } from "react";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
 import { capabilityDetailText } from "../presentation/capabilityCenter";
@@ -81,10 +82,9 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
   return <section ref={root} className="task-index" aria-label="按区域与环节查找">
     <div className="org-toolbar">
       <strong>按区域与环节查找</strong>
-      <select aria-label="按来源筛选" value={source} onChange={event => { setSource(event.target.value);setSelection({area:"",query}); }}>
-        <option value="">全部来源</option>
-        {sources.map(name => <option key={name}>{name}</option>)}
-      </select>
+      <AaosSelect label="按来源筛选" showLabel={false} value={source}
+        options={[{value:"",label:"全部来源"},...sources.map(name=>({value:name,label:name}))]}
+        onValueChange={next=>{setSource(next);setSelection({area:"",query});}}/>
     </div>
     {term && directionCount>0 && <p role="status">命中 {directionCount} 条兼容方向 · 历史记录，不等于当前运行资格。</p>}
     {term && directionCount>0 && <p className="org-area-context">下列区域计数含所有匹配来源；上方单独统计兼容方向。</p>}

@@ -1,5 +1,6 @@
+import {AaosSelect} from "../design-system/AaosSelect";
 import { useState } from "react";
-import { Field, Select } from "../design-system/shell";
+import { Field } from "../design-system/shell";
 import { directionTasks, platformHistory } from "./capabilityTaskGroups";
 import "./capability-discovery.css";
 
@@ -40,11 +41,9 @@ export function CompatibilityDirectionDirectory() {
     <div className="org-toolbar">
       <Field label="查找软件兼容方向" value={query} placeholder="软件名称，如 Obsidian 或思源"
         onChange={event=>{setQuery(event.currentTarget.value);setPage(0);}}/>
-      <Select label="按兼容历史状态筛选" value={status} onChange={event=>{setStatus(event.currentTarget.value);setPage(0);}}>
-        <option value="">全部历史状态</option>
-        <option value="PARTIAL">历史部分验证</option>
-        <option value="NOT_EXECUTED">历史未执行</option>
-      </Select>
+      <AaosSelect label="按兼容历史状态筛选" value={status}
+        options={[{value:"",label:"全部历史状态"},{value:"PARTIAL",label:"历史部分验证"},{value:"NOT_EXECUTED",label:"历史未执行"}]}
+        onValueChange={next=>{setStatus(next);setPage(0);}}/>
       {(query||status)&&<button type="button" onClick={()=>{setQuery("");setStatus("");setPage(0);}}>清空方向筛选</button>}
     </div>
     <p role="status">命中 {results.length} / {directionTasks.length} 条方向</p>

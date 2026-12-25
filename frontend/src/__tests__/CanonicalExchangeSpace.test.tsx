@@ -1,3 +1,4 @@
+import {chooseRadix} from "../test/chooseRadix";
 import { StrictMode } from "react";
 import { webcrypto } from "node:crypto";
 import { act,fireEvent,render,renderHook,screen,waitFor,cleanup,within } from "@testing-library/react";
@@ -238,7 +239,7 @@ it("finds all five source-defined platform directions in existing qualification 
   expect(region.querySelectorAll('[data-direction-state="PARTIAL"]')).toHaveLength(5);
   expect(region).toHaveTextContent("只同步变化的部分");
   fireEvent.change(screen.getByLabelText("查找软件兼容方向"),{target:{value:"Notion"}});
-  fireEvent.change(screen.getByLabelText("按兼容历史状态筛选"),{target:{value:"NOT_EXECUTED"}});
+  await chooseRadix(screen.getByRole("combobox",{name:"按兼容历史状态筛选"}),"历史未执行");
   expect(region.querySelectorAll("[data-direction-id]")).toHaveLength(1);
   expect(region.querySelector('[data-direction-id="notion/incremental_sync"]')).toHaveTextContent("历史未执行");
   fireEvent.click(screen.getByRole("button",{name:"返回原件与转换"}));
@@ -264,7 +265,7 @@ it("pages and filters the exact platform history and retains the previously open
   fireEvent.click(within(region).getByRole("button",{name:"下一页"}));
   expect(region).toHaveTextContent("2 / 31");
   expect(region.querySelector("[data-direction-id]")?.getAttribute("data-direction-id")).not.toBe(first);
-  fireEvent.change(screen.getByLabelText("按兼容历史状态筛选"),{target:{value:"NOT_EXECUTED"}});
+  await chooseRadix(screen.getByRole("combobox",{name:"按兼容历史状态筛选"}),"历史未执行");
   expect(region).toHaveTextContent("命中 81 / 185 条方向");
   expect(region).toHaveTextContent("1 / 14");
   expect(region.querySelectorAll('[data-direction-state="NOT_EXECUTED"]')).toHaveLength(6);

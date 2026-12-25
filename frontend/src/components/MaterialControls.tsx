@@ -1,3 +1,4 @@
+import {AaosSelect} from "../design-system/AaosSelect";
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { baseFinish, localBackground, limits, type Finish } from '../design-system/material';
 import { GlassRangeControl, GlassSegmentedControl } from '../design-system/GlassControls';
@@ -25,7 +26,7 @@ export function MaterialControls({value,change,section,gradientPickerExpanded,on
       <label className="appearance-import">本机图片<input type="file" className="sr-only" accept="image/png,image/jpeg" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/></label>
     </div>
     {value.kind==='gradient'&&<><div className="aaos-gradient-stop"><span>渐变终点 · {value.stop}</span><ColorPickerTrigger label="渐变终点" value={value.stop} fallback={baseFinish.stop} expanded={gradientPickerExpanded} onClick={onPickGradientStop}/></div>{range('angle','方向')}</>}
-    {value.kind==='image'&&<><label>铺放<select value={value.fit} onChange={e=>update({fit:e.target.value as Finish['fit']})}><option value="cover">填充</option><option value="contain">适应</option><option value="tile">平铺</option></select></label>{range('size','缩放')}{range('x','水平位置')}{range('y','垂直位置')}</>}
+    {value.kind==='image'&&<><AaosSelect<Finish['fit']> label="铺放" value={value.fit} options={[{value:"cover",label:"填充"},{value:"contain",label:"适应"},{value:"tile",label:"平铺"}]} onValueChange={fit=>update({fit})}/>{range('size','缩放')}{range('x','水平位置')}{range('y','垂直位置')}</>}
     {(value.kind==='gradient'||value.kind==='image')&&range('veil','遮罩')}
     <small>纯色和渐变起点使用「颜色」里的界面底色。图片压缩保存在本机，不随 JSON 导出。</small>
     {error&&<p role="alert">{error}</p>}

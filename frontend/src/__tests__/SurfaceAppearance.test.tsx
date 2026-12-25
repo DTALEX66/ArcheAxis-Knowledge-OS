@@ -1,3 +1,4 @@
+import {chooseRadix} from "../test/chooseRadix";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "../design-system/ThemeProvider";
@@ -28,7 +29,7 @@ describe("single-tree appearance preferences",()=>{
     expect(root.dataset.aaosSurfaceStyle).toBe("sideglass");
     expect((draft as HTMLTextAreaElement).value).toBe("未保存的真实编辑位置样例");
   });
-  it("saves mode and per-theme tone, cold remount restores it; legacy palette data and selected theme keys are independent",()=>{
+  it("saves mode and per-theme tone, cold remount restores it; legacy palette data and selected theme keys are independent",async()=>{
     const palette='{"version":1,"white":{"name":"原用户配色","canvas":"#f5f5f7","panel":"#ffffff","text":"#1d1d1f","muted":"#6e6e73","accent":"#58408b","outline":"#85858a"}}';
     localStorage.setItem("aaos.ui.appearance.v1",palette);localStorage.setItem("aaos.ui.theme.v1","white");
     const mounted=render(tree);button(/经典扁平/);
@@ -36,13 +37,13 @@ describe("single-tree appearance preferences",()=>{
     expect(root.style.getPropertyValue("--aaos-ambient-strength")).toBe("0.18");
     button("保存外观与色调");expect(readSurfaceAppearance().tones.white.strength).toBe(18);
     expect(localStorage.getItem("aaos.ui.appearance.v1")).toBe(palette);
-    fireEvent.change(screen.getByRole("combobox"),{target:{value:"black"}});
+    await chooseRadix(screen.getByRole("combobox"),"深邃黑");
     expect(root.dataset.aaosSurfaceStyle).toBe("classic-flat");expect(root.style.getPropertyValue("--aaos-ambient-strength")).toBe("0");
     fireEvent.change(screen.getByRole("slider",{name:"色调强度"}),{target:{value:"7"}});button("保存外观与色调");
     mounted.unmount();render(tree);
     expect(root.dataset.aaosTheme).toBe("black");expect(root.dataset.aaosSurfaceStyle).toBe("classic-flat");
     expect(root.style.getPropertyValue("--aaos-ambient-strength")).toBe("0.07");
-    fireEvent.change(screen.getByRole("combobox"),{target:{value:"white"}});
+    await chooseRadix(screen.getByRole("combobox"),"珍珠白");
     expect(root.style.getPropertyValue("--aaos-ambient-strength")).toBe("0.18");
     expect(localStorage.getItem("aaos.ui.appearance.v1")).toBe(palette);
   });

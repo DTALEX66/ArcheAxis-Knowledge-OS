@@ -1,3 +1,4 @@
+import {chooseRadix} from "../test/chooseRadix";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AppearanceEditor } from "../components/AppearanceEditor";
@@ -60,13 +61,13 @@ describe("formal local appearance", () => {
     expect(readPalettes()).toEqual({});
   });
 
-  it("follows system only when selected and discards the old mode's preview", () => {
+  it("follows system only when selected and discards the old mode's preview", async () => {
     const media = Object.assign(new EventTarget(), { matches: true });
     vi.stubGlobal("matchMedia", () => media);
     render(tree);
     expect(root.dataset.aaosTheme).toBe("white");
     button("编辑配色"); setAccent("#58408b");
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "system" } });
+    await chooseRadix(screen.getByRole("combobox"),"跟随系统");
     expect(root.dataset.aaosTheme).toBe("black");
     expect(accent()).toBe("");
     expect(localStorage.getItem("aaos.ui.theme.v1")).toBe("system");

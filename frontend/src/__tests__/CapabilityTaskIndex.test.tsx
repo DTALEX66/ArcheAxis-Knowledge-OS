@@ -1,3 +1,4 @@
+import {chooseRadix} from "../test/chooseRadix";
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -60,7 +61,7 @@ it("filters, pages and routes to the existing exchange surface without attemptin
   const user=userEvent.setup(), open=vi.fn();
   render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open}/>);
   const view = within(screen.getByRole("region",{name:"按区域与环节查找"}));
-  await user.selectOptions(view.getByLabelText("按来源筛选"), "兼容方向");
+  await chooseRadix(view.getByRole("combobox",{name:"按来源筛选"}),"兼容方向");
   await user.click(view.getByText("知识库兼容性 · 185"));
   await user.click(view.getByText("下一页"));
   expect(view.getByText("2 / 31")).toBeVisible();
@@ -68,7 +69,7 @@ it("filters, pages and routes to the existing exchange surface without attemptin
   expect(view.getByText(/尚无运行验证/)).toBeVisible();
   await user.click(view.getByRole("button",{name:/相关页面 · 导入导出/}));
   expect(open.mock.calls).toEqual([["16"]]);
-  await user.selectOptions(view.getByLabelText("按来源筛选"),"未来扩展");
+  await chooseRadix(view.getByRole("combobox",{name:"按来源筛选"}),"未来扩展");
   fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"F03"}});
   expect(view.getByText(/Zotero.*PaperQA2/)).toBeVisible();
   expect(view.getByText(/完整扩展尚未接入/)).toBeVisible();
@@ -91,7 +92,7 @@ it("selects only the linked item and opens settings without probing models", asy
 });
 
 it("shows five exact Obsidian compatibility directions with historical states without selecting another area or family", async () => {
-  const user=userEvent.setup(), open=vi.fn();
+  const open=vi.fn();
   render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open}/>);
   fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"Obsidian"}});
   const view=screen.getByRole("region",{name:"按区域与环节查找"});
@@ -103,7 +104,7 @@ it("shows five exact Obsidian compatibility directions with historical states wi
     expect(row).toHaveTextContent("历史部分验证 · 当前待核");
   }
   // A different query must not retain a previously selected matched area or silently show old software.
-  await user.selectOptions(within(view).getByLabelText("按来源筛选"),"兼容方向");
+  await chooseRadix(within(view).getByRole("combobox",{name:"按来源筛选"}),"兼容方向");
   fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"Notion"}});
   expect(view.querySelector('[data-task-id="notion/incremental_sync"]')).toHaveAttribute("data-direction-state","NOT_EXECUTED");
   expect(view.querySelectorAll('[data-task-id^="notion/"]')).toHaveLength(5);
