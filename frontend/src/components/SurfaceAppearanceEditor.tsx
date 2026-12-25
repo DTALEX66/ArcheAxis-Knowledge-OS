@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAaosTheme } from "../design-system/ThemeProvider";
 import { GlassRangeControl, GlassSegmentedControl } from "../design-system/GlassControls";
+import { AdvancedAppearanceControls } from "./AdvancedAppearanceControls";
 import { defaultSurfaceAppearance, neutralTone, toneColor, TONE_LIMITS, type AmbientTone, type SurfaceAppearance } from "../design-system/surfaceAppearance";
 
 const styles = [
@@ -29,7 +30,7 @@ export function SurfaceAppearanceEditor() {
   }
   function save() {
     if (!draft) return;
-    if (saveSurface(draft)) { setDraft(undefined); setMessage("外观与色调已保存并读回核对（本机）。"); }
+    if (saveSurface(draft)) { setDraft(undefined); setMessage("风格、色调和高级外观已一起保存并读回核对（本机）。"); }
     else setMessage("本机存储未确认保存，当前仍是外观预览。");
   }
   return <section className="surface-appearance-editor" aria-label="界面风格与色调">
@@ -49,11 +50,12 @@ export function SurfaceAppearanceEditor() {
         onValueChange={n => changeTone(key,n)}/>)}
       <small>两主题分别保存色调。现有六项界面颜色在下方独立管理；复杂背景仍须保证实际阅读对比。</small>
     </div>
+    <AdvancedAppearanceControls value={value.advanced} onChange={advanced=>change({...value,advanced})}/>
     <div className="appearance-actions">
       <button type="button" className="primary" disabled={!draft} onClick={save}>保存外观与色调</button>
       <button type="button" disabled={!draft} onClick={cancel}>取消外观预览</button>
       <button type="button" onClick={() => change({ ...value, tones: { ...value.tones, [theme]: neutralTone() } })}>重置当前色调</button>
-      <button type="button" onClick={() => change(defaultSurfaceAppearance())}>恢复默认风格和两主题色调</button>
+      <button type="button" onClick={() => change({...defaultSurfaceAppearance(),advanced:value.advanced})}>恢复默认风格和两主题色调</button>
     </div>
     <p role="status" className="appearance-status">{message}</p>
   </section>;

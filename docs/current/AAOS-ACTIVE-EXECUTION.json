@@ -90,7 +90,7 @@
       "white"
     ],
     "layout": "SUP-044 selects one layout for both themes. SUP-037 retains host and preference migration.",
-    "colors": "One neutral palette across the entire selected theme",
+    "colors": "Shared semantic palette and contrast across the selected theme, with owner-approved independently editable colors/background/appearance; white visual review priority, preserve saved preferences.",
     "preference": "Keep black and white saved preferences. Migrate known legacy light preferences to white and all other legacy values to black. New or invalid preferences default to black.",
     "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128"
   },
@@ -105,7 +105,7 @@
     "other_size_acceptance": "RETIRED. Exclude from work queues, review indexes, screenshots, regressions and release gates. Historical evidence is read-only.",
     "owner_date": "2026-10-28",
     "owner_instruction": "默认界面打开不要最大化，并按照小窗口重新优化，适配缩放",
-    "startup": "Normal centered window; logical client size up to 1280x800, capped by primary monitor work area and DPI. Existing host minimum unchanged.",
+    "startup": "Normal centered non-maximized window; existing host minimum retained, actual screen/work-area and DPI fit. 1280x800 is the reference default review size, not a hard size ceiling. One fluid layout, freely enlarge/restore; fullscreen review remains SUP-043.",
     "layout": "The 2026-10-29 clarification records the single fluid layout and review sizes. For the current fusion implementation follow owner_scope_current.latest_execution_overlay.",
     "latest_owner_clarification": {
       "recorded_at": "2026-10-29",
@@ -120,7 +120,7 @@
   "handoff": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
   "drift_readback": "docs/history/repository-consolidation-20261019/current/AAOS-GOVERNANCE-ALIGNMENT-20261009.md",
   "permissions": {
-    "remote_description_update": "DENIED_CURRENT_LOCAL_HANDOFF_AND_ZCODE_PHASE_OWNER_20261029",
+    "remote_description_update": "GRANTED_OWNER_20261225_THIS_PUBLIC_DESCRIPTION_UPDATE_ONLY",
     "commit": "ALLOWED_OWNER_FULL_AUTHORIZATION_20261103; stage explicit reviewed paths, no force push or history rewrite",
     "push": "ALLOWED_OWNER_FULL_AUTHORIZATION_20261103",
     "merge": "ALLOWED_OWNER_FULL_AUTHORIZATION_20261103; exact-SHA required gates, no history rewrite",
@@ -144,6 +144,25 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_two_lane_delivery_20261225": {
+      "decision_id": "OWNER-TWO-LANE-DELIVERY-20261225",
+      "date": "2026-12-25",
+      "state": "RUNNING_BY_OWNER",
+      "supersession": "SUP-044",
+      "execution_supersession": "SUP-045",
+      "continues": "#/execution_control/owner_resume_sideglass_20261225",
+      "design": "docs/current/AAOS-UI-AUTHORITY.json",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "scope": "DOT and MUSE formal frontend, unified visuals, consumers and typed slots; DSH all non-UI Core/worker/protocol/data/permissions/host/mobile/extension-runtime/repository governance. Share existing schema and real joint acceptance. F01–F26 phased plans, not running qualifications. Preserve original 535/22/185 and product V3. New decisions in integration, retired sources in archive.",
+      "window_acceptance": "#/native_window_policy/acceptance_viewports",
+      "limits": "Reviewed exact integration and archive changes and public-safe repository description for this round. Conditional main promotion only after actual complete integrated verification and exact prior main archival, normal gated merge or fast-forward; no present main movement, force, release, extra CI, true library, model invocation, data egress or arbitrary deletion grant. D-drive existing isolated incremental frontend verification only, no DSH tree/C-drive project data or full duplicate. Preserve existing software/security gates.",
+      "previous_remote_description_permission": "DENIED_CURRENT_LOCAL_HANDOFF_AND_ZCODE_PHASE_OWNER_20261029",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
+      "whole_scope": "PARTIAL",
+      "monitor": "Owner requests continuous scoped monitoring; status in actual evidence",
+      "automatic_continuation": false
+    },
     "owner_resume_sideglass_20261225": {
       "decision_id": "OWNER-SIDEGLASS-AUTHORITY-20261225",
       "date": "2026-12-25",
@@ -2475,7 +2494,7 @@
       "owner_authorization": "RETAINED; not an Owner pause",
       "monitor": "PAUSED_UNCHANGED"
     },
-    "instruction": "Resume local source integration and isolated synthetic verification under owner_resume_tide_20261221. Preserve all previous evidence and separate authorizations.",
+    "instruction": "Continue the two Owner-selected independent development lanes under owner_two_lane_delivery_20261225, retain SUP-044 UI authority and V3, preserve previous evidence and separate authorization. No present main promotion; only after integrated verification and exact archival of prior main.",
     "instruction_before_resume_20261221": "Product work is paused by the Owner. Keep the handoff and evidence intact. Resume only on a new Owner instruction. Resolve current scope before any action.",
     "instruction_before_pause_20261220": "Resolve the current Owner execution state and interface from owner_scope_current. Continue local V3 closure with the backend-first ordering selected on 2026-11-21 and the formal fused workbench selected on 2026-11-28. Follow native_window_policy.first_release_scope_ref for the window acceptance scope. Reuse applicable evidence, verify concrete gaps, and record results only in active_progress. Apply resource, authority and delivery checks to the operations they govern.",
     "historical_instruction_20261030": "Owner 2026-10-30 prioritizes project-local report/audit archival, reviewed storage cleanup, directory normalization and continued growth governance before existing finite backend qualification. Read owner_priority_20261030 and the sole progress record. UI implementation remains paused while Owner refines frontend layouts in cloud GPT; no agent upload or monitor operation. Preserve the <=10 percent allowance guard, local-only handoff, original evidence, frozen scope and distinct acceptance layers.",
@@ -2494,8 +2513,8 @@
       "automatic_continuation": false
     },
     "parallel_lanes": [
-      "REAL_PRODUCT_JOURNEY_GAPS_AND_CORE_FIXES",
-      "FORMAL_WORKBENCH_AND_INSTALLED_CANDIDATE_QUALIFICATION"
+      "DSH_NON_UI_CORE_WORKER_PROTOCOL_DATA_GOVERNANCE_AND_PROVIDER",
+      "DOT_MUSE_FORMAL_FRONTEND_VISUAL_AND_CONSUMER_QUALIFICATION"
     ],
     "allowance_guard": {
       "owner_confirmed": "Owner 2026-10-28: at subscription remaining <=10 percent stop new tasks, safely seal in-flight work, summarize dialogue/issues/blockers and prepare handoff; upload authorized progress/branches, merge qualifying necessary changes, and verify matching local/remote branch SHAs. This replaces previous 20 and 15 percent thresholds.",
@@ -2878,7 +2897,7 @@
   "continuation_context": {
     "latest_owner_discussion_archive": "docs/history/owner-dialogue-20261101-current-goals/README.md",
     "latest_execution_handoff": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
-    "latest_design_correction_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-vector-brand-20261128",
+    "latest_design_correction_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225",
     "historical_execution_handoff_20261101": "workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt",
     "historical_design_correction_20261022": "docs/history/owner-dialogue-20261022-desktop-launcher/DESIGN.md",
     "purpose": "换 Agent 或新会话从根入口开始，读现行定义、选中的执行决定和唯一执行记录中的对账与对应证据。历史、权限与存储条款按当前任务涉及的条件读取。",
@@ -3424,8 +3443,8 @@
   },
   "owner_scope_current": {
     "window_acceptance_ref": "#/native_window_policy",
-    "latest_execution_overlay": "execution_control.owner_resume_sideglass_20261225",
-    "execution_state_ref": "#/execution_control/owner_resume_sideglass_20261225",
+    "latest_execution_overlay": "execution_control.owner_two_lane_delivery_20261225",
+    "execution_state_ref": "#/execution_control/owner_two_lane_delivery_20261225",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [

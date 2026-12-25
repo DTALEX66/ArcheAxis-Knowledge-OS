@@ -57,7 +57,7 @@
 .stitch-reader-document>header { border-bottom:1px solid var(--ax-border); margin-bottom:14px; padding-bottom:10px; }
 .stitch-reader-document>header small { display:block; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); margin-top:4px; }
 .stitch-reader-document>.document-editor { border:0; padding:0; min-width:0; }
-.stitch-reader-document .tiptap { min-height:280px; font-size:1rem; line-height:1.85; overflow-wrap:anywhere; }
+.stitch-reader-document .tiptap { min-height:280px; font-size:calc(1rem * var(--aaos-advanced-reading-scale,1)); line-height:1.85; overflow-wrap:anywhere; }
 .stitch-reader-original { min-width:0; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-bg-inset); }
 .stitch-reader-original .original-derived-pane { border:0; padding:0; min-width:0; }
 .stitch-reader-original pre,.stitch-history-text,.stitch-reader-details pre { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; font:inherit; line-height:1.85; }

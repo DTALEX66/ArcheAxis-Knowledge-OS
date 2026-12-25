@@ -19,6 +19,118 @@
   ],
   "entries": [
     {
+      "path": "reports/history/aaos-research-20261225/00-总论-双向学习系统竞争力与执行路线.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/01-PKM-知识与资料/AAOS-PKM-16族覆盖判据-20261225.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/01-PKM-知识与资料/AAOS-PKM-22竞品矩阵-20261225.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/01-PKM-知识与资料/AAOS-PKM-37平台185方向原资格-20261225.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/01-PKM-知识与资料/AAOS-PKM-深度竞争研究-20261225.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/01-竞品矩阵.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/02-AAOS学习能力逐项交叉.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/03-工程与学习验证矩阵.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/04-正式台账品牌关键词对照.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/05-证据清单.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/AAOS-教学学习深度竞品研究.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/03-AI双向学习/AAOS-24对标项目矩阵.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/03-AI双向学习/AAOS-535能力-双向学习交叉映射.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/03-AI双向学习/AAOS-双向学习与AI知识复用-深度研究-20261225.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/03-AI双向学习/AAOS-映射校验.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/03-AI双向学习/AAOS-源码与研究证据.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/04-科研工程复现实践/AAOS-科研工程可复现实践竞品深研.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/04-科研工程复现实践/AAOS-科研工程可复现竞品矩阵.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/05-MUSE独立复核补充/AAOS-MUSE-R11独立复核补充.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/01-竞品分域/05-MUSE独立复核补充/AAOS-MUSE-R11非重复补充8项.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/02-未来26项能力逐项对标.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/03-原535能力与证据边界.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/04-补充官方基准.csv",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/05-当前业务与扩展规划/01-现有业务增强与调研融入审计.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/PUBLIC-ARCHIVE-MANIFEST.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/README.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/aaos-research-20261225/SOURCE-MANIFEST.original.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
       "path": "docs/current/AAOS-CLOUD-REPOSITORY.md",
       "role": "LIVE_NAVIGATION"
     },

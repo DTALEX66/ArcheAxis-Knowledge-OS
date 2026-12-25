@@ -2,7 +2,7 @@
 
 云端分支、接手和归档：见[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)。
 
-> **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。
+> **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。最新开发、界面/扩展规划与主线晋升条件见 [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。
 
 本地优先的个人 Human–AI 双向知识与学习工作台：以资料与知识对象为中心，贯通多源比较、人的学习与表达、AI 的知识提炼、授权采用、实际使用、纠正与独立复测。
 

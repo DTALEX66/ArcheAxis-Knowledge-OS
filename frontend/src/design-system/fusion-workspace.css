@@ -189,7 +189,7 @@ html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color:
   height: 100%;
   min-height: 0;
 }
-.fusion-workspace .stitch-reader-document .tiptap { font-size: max(1rem, 17px); }
+.fusion-workspace .stitch-reader-document .tiptap { font-size:calc(max(1rem,17px) * var(--aaos-advanced-reading-scale,1)); }
 
 .fusion-workspace .dock-surface .dockview-theme-dark {
   --dv-background-color: var(--workspace-bg);

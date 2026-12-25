@@ -12,9 +12,11 @@
 
 | 职责 | 规范入口 | 使用边界 |
 | --- | --- | --- |
+| 最新双线执行、视觉/扩展规划、研究接入及旧主线归档与未来晋升 | [SUP-045](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225) 与[活动指针](current/AAOS-ACTIVE-EXECUTION.json) | 补充 SUP-044，保 V3/原能力，分工与接口真实合流，未来能力不冒当前运行；历史源保留，实际进度只写唯一执行记录。 |
 | 所有 UI 设计、修改与对版 | [唯一界面版本](current/AAOS-UI-AUTHORITY.json) | SUP-044 指定唯一正式 React 源与精确视觉输入，[最终视觉目录](current/AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json)为当前视觉索引子清单，旧版仅按[历史恢复清单](history/20261225-sideglass-supersession/README.md)读取。从仓库根运行 `python -B -I -S -X utf8 scripts/maintenance/verify_ui_authority.py` 核对版本。 |
 | 产品能力分组与现阶段验收范围 | [能力蓝图](current/AAOS-CAPABILITY-BLUEPRINT.md) | 按场景分组导航，人的学习、AI 学习和共用底座分开核证；不覆盖正式定义、当前授权、进度账或原证据。 |
 | 活跃范围、任务来源与接续顺序 | [活动指针](current/AAOS-ACTIVE-EXECUTION.json) | 由指针选择当前任务包及覆盖合同；不从文件日期或旧 COMPLETE 推断当前队列。 |
+| 2026-12-25全球对标、未来能力和已有业务增强的来源 | [日期研究档案](../reports/history/aaos-research-20261225/README.md) | 132记录含交叉，已公开审查及源/派生摘要，非第二能力权威或运行证据；执行范围只认 SUP-045。 |
 | 闭环／最快最短完整闭环的含义 | [唯一闭环定义](truth/CLOSED_LOOP_DEFINITION.md) | 人类链、AI链与两侧授权知识连接，以及有限首版、兼容、免费检索、模型双通道和同候选验收的Owner规范；原始跨软件会话外置，不另设进度。 |
 | 软件／版本／特色／方向验收矩阵 | [CL-04/J3现行矩阵](current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json)、[新包来源绑定](../workspace/intake/20261101-positioning-loop-update/SOURCE-BINDING.json) | 既有35平台种子与新包37平台覆盖表按原身份对照，不互相冒充。官方文档、AAOS自造材料、本地消费者、外部往返分别记账，UNKNOWN不升级为支持；实际进度仍归唯一执行记录。 |
 | Stitch 分片的历史执行来源 | [执行分片覆盖](current/AAOS-FRONTEND-FIRST-EXECUTION-OVERLAY-20261019.md) | UI-P/BE-P 是历史来源映射。历史界面原先沿 SUP-042，现行视觉沿 SUP-044，宿主及业务分工沿 SUP-037/041。原型不证明运行资格。实际进度仍只在下一行所指记录。 |

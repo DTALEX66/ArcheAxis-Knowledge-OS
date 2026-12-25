@@ -1,6 +1,6 @@
 # AAOS 新会话交接
 
-> **云端接手更新：**现行远端从 [集成候选](AAOS-INTEGRATION-CANDIDATE-20261221.md)接续，分支、安装包和归档看[云端仓库治理](AAOS-CLOUD-REPOSITORY.md)。下文保留各时点的证据身份；已退役的分支名不能作当前检出命令。
+> **云端接手更新：** 最新 Owner 范围为 [SUP-045 双线实施与合流](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)，现行远端从 [集成候选](AAOS-INTEGRATION-CANDIDATE-20261221.md)接续，分支、安装包和归档看[云端仓库治理](AAOS-CLOUD-REPOSITORY.md)。下文保留各时点的证据身份；已退役的分支名不能作当前检出命令。
 
 本轮云端 DOT 先看[分支、复原命令、对话决定及待办](../handoff/20261221-dot/README.md)，再对照[接续回执](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221)。上述 12-21 交接仅供历史溯源；当前采用 SUP-044，手机线独立。
 
@@ -78,11 +78,11 @@ Owner 要求本轮收尾，仅将已核对的项目源码、测试和文档上�
 ## 新会话可复制提示词
 
 ```text
-接续 AAOS／星环知识系统。检查 docs/current/AAOS-ACTIVE-EXECUTION.json 的 owner_scope_current 与所选执行控制。2026-12-25 依据 SUP-044 在现行集成线推进正式 Sideglass React 源，历史 Tide-Liquid 不再参与当前修改。此前打包、安装、真实模型、真实库、外发、删除及推送许可均不续用。
+接续 AAOS／星环知识系统。检查 docs/current/AAOS-ACTIVE-EXECUTION.json 的 owner_scope_current 与所选执行控制。2026-12-25 SUP-045 是现行执行分工，SUP-044仍是唯一视觉。DOT/MUSE负责正式前端与扩展消费者；DSH负责所有非界面提供方与非UI治理。两方独立工作树、共同Core契约/fixture、同候选真实合流。历史 Tide-Liquid 不再参与当前修改。现行集成与历史归档只做本轮受审的明确更新，待完整验收并归档旧main后才常规晋升；此前发布、额外CI、真实模型、真实库、外发、删除等许可不续用。
 
 窗口验收严格按 SUP-043 和 native_window_policy.acceptance_viewports，只看默认非最大化窗口（1280×800 逻辑内容区）和全屏（1920×1080）。所有任务、脚本、截图、复验和独立审查共用这两项。原生外框、实际可用内容区及 DPI 分开记录。历史样本、最小窗口限制、原型断点不得生成其他尺寸的待办。
 
-恢复时只在当前 AAOS 仓库工作，先核分支、完整 HEAD、工作树、并行写入者及用户授权。读 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份与 docs/truth/CLOSED_LOOP_DEFINITION.md，再读 docs/current/AAOS-ACTIVE-EXECUTION.json 所选决定和执行控制。唯一进度在 docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md 的 #tide-local-1221。历史实装查 #learning-native-1220，再查 #r19c-resume-1220、#r19c-pause-1220、#r19c-scope-30。上查 #aaos-r19c-1219、#aaos-core-link-1219 和 #aaos-chain-1218。既有 30 组及历史分母保留，优先补失败或未覆盖的核心流程。
+恢复时只在当前 AAOS 仓库工作，先核分支、完整 HEAD、工作树、并行写入者及用户授权。读 AGENTS.md、PROJECT_CURRENT.md、AUTHORITY.md 第 0 节、产品身份与 docs/truth/CLOSED_LOOP_DEFINITION.md，再读 docs/current/AAOS-ACTIVE-EXECUTION.json 所选决定和执行控制。唯一实际进度在 docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md 的 #current-execution；#tide-local-1221 只是历史证据。历史实装查 #learning-native-1220，再查 #r19c-resume-1220、#r19c-pause-1220、#r19c-scope-30。上查 #aaos-r19c-1219、#aaos-core-link-1219 和 #aaos-chain-1218。既有 30 组及历史分母保留，优先补失败或未覆盖的核心流程。
 
 仅追溯旧实装时查以下资料。第六版实装前端树 38cb85e5，安装器 83e4f90b。产品代码对应 35004b58，ad4af747 是未装包的间距修复。先核本机 l6-native/artifacts 的 native-review.html、installed-readback.json 与 handoff-verified.json。原自动脚本退出 1，详情参照 P19-117～121。不能把旧 R2、本次实装、后改源码、临时样式及真人签收混写，也不要重跑已核对的 ODS 正路径。
 
@@ -90,7 +90,7 @@ Owner 要求本轮收尾，仅将已核对的项目源码、测试和文档上�
 
 接手先读本轮停点与原始退出码。不要重复套补丁、重跑同版已过测试、向真实库注入夹具或把 Edge 联调移签给安装版。已用的容量、装配、包装与上传许可不续用。按新授权和现行门禁判断是否可复验，保留所有失败和首个异常。历史扩展池不阻塞本轮核心。模型与接口由用户选择。禁止擅自上传原始资料、改 Green、发布、付费、合并主线或额外触发 CI。
 
-交付按候选与环境、合成与真实、操作、结果与反例、回执路径、未验原因与下一步分列。实际模型、原生、CI、扩展和人工签收分别结论。Dot 只审计，Owner 最终签收。
+交付按候选与环境、合成与真实、操作、结果与反例、回执路径、未验原因与下一步分列。实际模型、原生、CI、扩展和人工签收分别结论。DOT/MUSE实施全部前端，DSH实施全部非界面；由Owner最终签收。详见 SUP-045，不从旧历史段复活旧分工。
 ```
 
 <a id="project-timeline"></a>

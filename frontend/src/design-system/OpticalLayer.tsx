@@ -9,6 +9,7 @@ import { rasterizeSideglassRim } from './sideglassRim';
 import type { AaosThemeId } from './theme';
 
 import { neutralTone, toneColor, type AmbientTone, type SurfaceStyle } from './surfaceAppearance';
+import { ADVANCED_GEOMETRY_EVENT } from './advancedAppearance';
 
 type Scene = { colors:Palette; dark:boolean; source:HTMLCanvasElement; surfaceStyle:SurfaceStyle; ambientTone:AmbientTone };
 const SceneContext=createContext<Scene|null>(null);
@@ -219,8 +220,9 @@ export function OpticalBackdropPreview() {
     const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(draw):undefined;resize?.observe(canvas);
     for(const rim of rims)if(rim.parentElement)resize?.observe(rim.parentElement);
     solid?.addEventListener?.('change',draw);
-    scene.source.addEventListener('paint',draw);draw();
-    return ()=>{resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);clearRims();};
+    scene.source.addEventListener('paint',draw);
+    document.addEventListener(ADVANCED_GEOMETRY_EVENT,draw);draw();
+    return ()=>{resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,draw);clearRims();};
   },[scene]);
   return <canvas ref={target} aria-hidden="true" className="appearance-sample-wall"/>;
 }
@@ -389,6 +391,7 @@ export function OpticalLayer({role}:{role:Role}) {
     };
     document.addEventListener('scroll',realign,true);
     document.addEventListener('aaos-sideglass-dock-geometry',geometryChange,true);
+    document.addEventListener(ADVANCED_GEOMETRY_EVENT,schedule);
     document.addEventListener('transitionrun',transition,true);
     document.addEventListener('transitionend',transition,true);
     document.addEventListener('transitioncancel',transition,true);
@@ -398,7 +401,7 @@ export function OpticalLayer({role}:{role:Role}) {
     target.addEventListener('pointermove',move,{passive:true});target.addEventListener('pointerleave',reset);
     canvas.addEventListener('contextlost',fallback);canvas.addEventListener('contextrestored',schedule);
     schedule();
-    return ()=>{document.removeEventListener('scroll',realign,true);document.removeEventListener('aaos-sideglass-dock-geometry',geometryChange,true);document.removeEventListener('transitionrun',transition,true);document.removeEventListener('transitionend',transition,true);document.removeEventListener('transitioncancel',transition,true);dockMotion.clear();host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',fallback);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
+    return ()=>{document.removeEventListener('scroll',realign,true);document.removeEventListener('aaos-sideglass-dock-geometry',geometryChange,true);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,schedule);document.removeEventListener('transitionrun',transition,true);document.removeEventListener('transitionend',transition,true);document.removeEventListener('transitioncancel',transition,true);dockMotion.clear();host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',fallback);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
   },[scene,role]);
   return scene?<span className="optical-film" aria-hidden="true" ref={holder}/>:null;
 }
