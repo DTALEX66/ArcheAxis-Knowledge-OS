@@ -132,7 +132,9 @@ def main() -> int:
     public_commit = git(repo, "rev-parse", args.public_commit).decode().strip()
     base_commit = git(repo, "rev-parse", args.base_commit).decode().strip()
     tree = git(repo, "rev-parse", f"{public_commit}^{{tree}}").decode().strip()
-    changed = git(repo, "diff", "--name-only", f"{base_commit}..{public_commit}").decode("utf-8").splitlines()
+    changed = git(
+        repo, "-c", "core.quotepath=false", "diff", "--name-only", f"{base_commit}..{public_commit}"
+    ).decode("utf-8").splitlines()
     public_paths = sorted(p for p in changed if p and not p.startswith("workspace/intake/"))
     if args.expect_public_count and len(public_paths) != args.expect_public_count:
         raise SystemExit(f"public path count {len(public_paths)} != expected {args.expect_public_count}: {public_paths}")

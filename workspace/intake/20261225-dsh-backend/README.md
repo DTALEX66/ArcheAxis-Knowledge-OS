@@ -1,13 +1,15 @@
 # AAOS · DSH 非界面接管交付（2026-12-25）
 
 > 给 DOT / MUSE 与后续接手者的**单页入口**。先看本页，再按表进入专项证据；不要只读专项摘要就宣称验收。
-> **代码提交**：`31f0480b284fea3550b9928dca4e5d35b704faa3`（tree `033fa71bf73512a4c25f93202089e8fe26b09c4d`），分支 `work/aaos-dsh-backend-20261225`，基于 `77bb2f9f`（`origin/integration/aaos-current`）。本页及之后新增的证据/交接文档是追加提交，**不改变代码**；未 push、未合并、未发布。最终验证绑定见 [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md)。
+> **第一轮代码提交**：`31f0480b284fea3550b9928dca4e5d35b704faa3`（tree `033fa71bf73512a4c25f93202089e8fe26b09c4d`）；证据提交 `f066be4d`。**第二轮（SUP-045 合并后）**：`398a1eeb` 合并 `integration/aaos-current` `6f32dc8b`，代码/文档提交 **`34bbe6e66ef0494d8960c04a68cade05b925fc1f`**（tree `ff9d647f9e1d30a9d982ef08523dace6b5d2f7d8`）；保留 `31f0480b`/`f066be4d`。分支 `work/aaos-dsh-backend-20261225`；**未 push、未合并 main、未发布**。第一轮最终回执 [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md)；**第二轮最终回执 [R2-FINAL-VERIFICATION.md](R2-FINAL-VERIFICATION.md)**；可合流/封存见 [MERGE-PACKAGING.md](MERGE-PACKAGING.md)。
+
+> **第二轮新增（2026-12-25 深夜，基于 SUP-045 双线实施）**：B01 在跑 Job 撤回/提交围栏/事务竞态/每次外发 egress grant；B04 正式 JSON Schema/OpenAPI/有限 Tauri 命令/同源 DTO/盲评备份恢复；B05 真实 Obsidian 双回+增量+冲突 219/219 并修 worker-less R14；B06 F09 可复算单摆实验；B07 并入 DOT 未提交 SRT 协议补丁 + DOT 资产清单 helper/真机 handoff；B08 typed extension manifest 只读注册表；B09 MCP 2 个 typed 只读工具 + 真实 Core 读回；B10 供应链台账 79→83、crosswalk manifest 再生、文档门禁 PASS；B11 Core 构建/生命周期与 B13 七角色真实后端旅程；B04/B05/B06/B08/B09 的合同/测试见各专项报告，总计最终 `Cargo 166+Tauri 2`、`pytest 363` 通过。真实模型/真机/原生宿主/手机视觉仍为具体未验或阻断（见 [R2-FINAL-VERIFICATION.md](R2-FINAL-VERIFICATION.md) §3）。
 
 ## 1. 一句话结论
 
 本轮把 **能力设置未知即拒（fail-closed）**、**FSRS 写者隔离的现源码纠偏与真实回归证据**、**手机 SUP-044 共享资产权威合同**、**未见任务盲评 BenchmarkCase/Trial 的最小真实记录层** 落到可运行代码并取得绑定提交的 `LOCAL_PASS`；同时复核了 B02/B03 的固定原件/学习/课堂核心路径与 B10 治理门禁。
 
-**没有完成整个 B00–B14 项目**：真实模型/真人盲评/真机/正式 Tauri Windows 宿主/七职业同候选联动/B05·B06·B08·B09·B11 全部未完成或仅部分；`B07` 还等 DOT/MUSE 交付 6 个手机视觉槽；`B10` 有一个 12-18 起既有的 OSS reuse manifest 红灯；`B04` 只到“冻结记录 + 授权/迟回合同”，**没有假装跑过真实模型**。逐项状态以 [04-TASK-MATRIX.csv](04-TASK-MATRIX.csv) 为准。
+**第二轮后仍未完成整个 B00–B14 项目**：真实模型/真人盲评/真机/正式 Tauri Windows 宿主/手机 6 视觉槽/七职业同候选前端联动仍为具体未验或阻断；B05 只完成 Obsidian 文件格式纵切、B06 只完成 F09 单摆、B08 只完成只读 manifest、B09 MCP stdio 未验、B11 原生宿主未建（前端缺 Radix Select、Tauri 离线缺 serde_json）。`B10` 的 12-18 既有 OSS manifest 红已修，`check_document_authority` 已 PASS。逐项状态以 [04-TASK-MATRIX.csv](04-TASK-MATRIX.csv) 为准（**无 PENDING_RECHECK**；每项给实际 slice/读数/具体剩余）。
 
 ## 2. 本轮实际交付（按专项）
 
@@ -48,15 +50,21 @@
 | 文档 | 内容 |
 | --- | --- |
 | [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md) | 绑定 `31f0480b` 的最终有效回执、已知红、未验项、复跑 |
+| [R2-FINAL-VERIFICATION.md](R2-FINAL-VERIFICATION.md) | 绑定 `34bbe6e6` 的第二轮最终 `LOCAL_PASS` 回执、真实未完成/阻断 |
+| [MERGE-PACKAGING.md](MERGE-PACKAGING.md) | 可合流非证据分支（25 路径起点）、公开/脱敏证据独立封存、禁推 raw logs |
 | [04-TASK-MATRIX.csv](04-TASK-MATRIX.csv) | B00–B14 本机实际状态（final；`04-MATRIX-20261225-suggested.csv` 是早期草稿） |
 | [B00-BASELINE.md](B00-BASELINE.md) | 接管基线/远端锚点/工作树保全/源包校验/基线红 |
 | [B01-EXECUTION-PATH-PERMISSION-AUDIT.md](B01-EXECUTION-PATH-PERMISSION-AUDIT.md) | 逐执行路权限/能力/撤权审计与 R2–R8 残余 |
 | [B01-FSRS-WRITER-ISOLATION.md](B01-FSRS-WRITER-ISOLATION.md) | FSRS 三段式源码核对、慢 worker/并发/重放/负对照 |
+| [B01-R2-WITHDRAWAL-EGRESS.md](B01-R2-WITHDRAWAL-EGRESS.md) | 在跑 Job 撤回/提交围栏/事务竞态/每次外发 egress grant 与限制 |
 | [B02-B03-EVIDENCE.md](B02-B03-EVIDENCE.md) | B02/B03 逐测试、逐 run 读数与未验范围 |
 | [B04-BLIND-BENCHMARK-CONTRACT.md](B04-BLIND-BENCHMARK-CONTRACT.md) | B04 对象/权限/迟回/真实模型接入点与限制 |
 | [B04-TEST-EVIDENCE.md](B04-TEST-EVIDENCE.md) | B04 测试过程（含红灯）与最终读数 |
+| [B04-FORMAL-INTERFACES.md](B04-FORMAL-INTERFACES.md) | B04 正式 JSON Schema/OpenAPI/Tauri/DTO/备份恢复 |
 | [B04-RETEST-CONTRACT-EVIDENCE.md](B04-RETEST-CONTRACT-EVIDENCE.md) | 旧 run_retest 6 红根因/R19c 语义/夹具纠偏 9/9 |
 | [B07-MOBILE-SUP044-ASSET-AUTHORITY.md](B07-MOBILE-SUP044-ASSET-AUTHORITY.md) | 手机 SUP-044 合同、20 用例、fail-closed 与 DOT 待办 |
+| [B07-TASK11-PROTOCOL-ASSETS.md](B07-TASK11-PROTOCOL-ASSETS.md) + [B07-DEVICE-ACCEPTANCE-HANDOFF.md](B07-DEVICE-ACCEPTANCE-HANDOFF.md) | 并入的 SRT 协议补丁、资产 helper、真机待验清单 |
 | [B10-SUPPLY-CHAIN-AND-GOVERNANCE.md](B10-SUPPLY-CHAIN-AND-GOVERNANCE.md) + [B10-SUPPLY-CHAIN-SUPPLEMENT.json](B10-SUPPLY-CHAIN-SUPPLEMENT.json) | 治理测试、既有红根因、供应链提案/再生命令 |
 | [B12-TRACEABILITY-EVIDENCE.md](B12-TRACEABILITY-EVIDENCE.md) | 132/535/16 族/26 未来/23/79 口径与源包实核 |
+| [B05-OBSIDIAN-ROUNDTRIP-EVIDENCE.md](B05-OBSIDIAN-ROUNDTRIP-EVIDENCE.md) · [B06-F09-REPRODUCIBLE-EXPERIMENT.md](B06-F09-REPRODUCIBLE-EXPERIMENT.md) · [B08-B09-EXTENSIONS-MCP-CONTRACT.md](B08-B09-EXTENSIONS-MCP-CONTRACT.md) · [B10-R2-SUPPLY-CHAIN-REPAIR.md](B10-R2-SUPPLY-CHAIN-REPAIR.md) · [B11-B13-CORE-RELEASE-AND-SEVEN-ROLE.md](B11-B13-CORE-RELEASE-AND-SEVEN-ROLE.md) | 第二轮各专项真实实现、测试读数、具体剩余 |
 | `evidence-final/` | 最终 `LOCAL_PASS` 日志与 execution.json；`evidence/` 过程/红灯证据；`evidence-governance/` B10 可复算材料 |
