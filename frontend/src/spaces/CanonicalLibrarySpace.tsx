@@ -1518,7 +1518,8 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
   // An original can be read before it has any editable Document.
   const sourcePreview=source&&original&&bytes ? isCanvasSource(source) ? <CanvasDocumentPanel source={source} original={original} bytes={bytes}/> : isPdf ? <Suspense fallback={<p>正在载入 PDF 阅读器…</p>}><><PdfReader bytes={bytes} page={page} onPageChange={setPage} focusRequest={focusRequest}/><PdfPageRecognition key={`pages:${source.source_id}:${source.source_revision}`} sourceId={source.source_id} onPageSelect={setPage} currentPage={page}/></></Suspense>
     : locatedCell?.owner===source.source_id && original.media_type==="application/vnd.oasis.opendocument.spreadsheet" ?
-      <article aria-label="原件单元格" tabIndex={-1} ref={cellTarget}>
+      <article className="reader-located-cell" aria-label="原件单元格" tabIndex={-1} ref={cellTarget}>
+        <p className="reader-cell-caption">固定定位值 · 只读单元格</p>
         <h5>{sheetAddress(locatedCell.cell.path)}</h5><pre><mark>{locatedCell.cell.value}</mark></pre>
         <small>定位记录 · {locatedCell.cell.path}</small>{saveReadingPlace}
       </article>
@@ -1569,7 +1570,9 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
   const courseSource = purpose==="reader" && Boolean(onReturnToCourse && !document && source && original && bytes &&
     initialSourceTarget?.source_id===source.source_id && initialSourceTarget.source_revision===source.source_revision &&
     initialSourceTarget.sha256===source.sha256);
-  const backToLibrary=purpose==="reader"&&onReturnLibrary&&<button aria-label="返回资料与知识" className="commercial-back" type="button" onClick={onReturnLibrary}><ArrowLeft size={18} aria-hidden/>返回资料与知识</button>;
+  // The formal page header already owns the same P02 return. Independent
+  // readers still need their original local return, and course return is distinct.
+  const backToLibrary=purpose==="reader"&&!parentReturn&&onReturnLibrary&&<button aria-label="返回资料与知识" className="commercial-back" type="button" onClick={onReturnLibrary}><ArrowLeft size={18} aria-hidden/>返回资料与知识</button>;
   const citations=<details ref={sourceEvidence} tabIndex={-1} open={subtitleDesk || undefined}>
     <summary>已保存引文（{anchors.length}）</summary>
     {subtitleDesk?<section aria-label="原件引用定位">{sourceAnchorLinks}</section>:
@@ -1584,8 +1587,8 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         {visit.status(source)==="checked"?"取消本次核对":"标记本次已核对"}
       </button>
       {onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}
-      <details><summary>系统与诊断</summary><RawReceiptButton iconOnly label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/></details>
-      {!document&&!subtitleDesk?listControls:null}
+      <details><summary>系统与诊断</summary><RawReceiptButton iconOnly label="原件编号与版本详细信息" category="data" payload={{source_id:source.source_id,source_revision:source.source_revision}}/>{!document&&!subtitleDesk?refreshListButton:null}</details>
+      {!document&&!subtitleDesk?<>{citations}<div className="reader-original-read-state">{listStatus}{feedback}</div></>:null}
     </header>
     {document&&!courseSource&&originalTextCitation}
     {!document?<>
@@ -1593,16 +1596,17 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
       <SubRipReader key={sourceKey(source)} bytes={bytes} selected={pickedSubtitle}
         target={subtitleTarget} original={sourcePreview} actions={saveReadingPlace} fallback={subtitleExcerpt}/>
       <div className="cue-feedback">{feedback}</div>
-    </> : <>{citations}{sourcePreview}</>}
+    </> : sourcePreview}
     {originalTextCitation}
     <button disabled={busy||canvasDraftBlocked} title={canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>{subtitleDesk && <PencilLine size={16} aria-hidden/>}创建可编辑草稿</button>
     </>:null}
     <button ref={parseButton} aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>{subtitleDesk && <Layers size={16} aria-hidden/>}解析原件并整理为知识候选</button>
     {researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
-  const readerSourceTools=subtitleDesk?<div className="cue-desk">
-    <aside className="cue-index">{backToLibrary}{citations}{listControls}</aside>
-    {sourceContent}
-  </div>:sourceContent;
+  const originalReadingSurface=sourceContent&&!document?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body p03-original-stage">{sourceContent}</GlassSurface>:sourceContent;
+  const readerSourceTools=subtitleDesk?<div className="cue-desk p03-cue-desk">
+    <GlassSurface as="aside" material="sidebar" lens={false} className="cue-index sideglass-stage-body p03-cue-index" aria-label="字幕定位索引">{backToLibrary}{citations}{listControls}</GlassSurface>
+    {originalReadingSurface}
+  </div>:originalReadingSurface;
   const readerBatchTools=<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>继续处理本批次，或点“读取历史批次”找回上次导入。链接只从固定原件解析；请明确选择已保存文档和目标，不会按同名猜测。</p>{folderRelations}</details>;
   if(assetGrantRecord&&document&&purpose==="reader"){
     const grant=parseAssetGrant(positionAttributes.archeaxis_asset_context_grant);
@@ -1675,13 +1679,13 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         publishDirtyState();
       }}/></>;
   }
-  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-layout={document&&!initialSourceTarget?"split":undefined} data-details-open={readerPanelOpen}>
+  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&!initialSourceTarget?"split":undefined} data-details-open={readerPanelOpen}>
     {!source && !document && !readerSourceTools && onLibraryView && <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
         {backToLibrary}
         {libraryToolGroup}
       </SecondaryRail>}
     <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>
-    {!subtitleDesk && feedback}
+    {!subtitleDesk && (document || !readerSourceTools) && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
       {backToLibrary}
       <SavedParagraph key={"paragraph:"+document.document_id+":"+document.version} doc={document}/>

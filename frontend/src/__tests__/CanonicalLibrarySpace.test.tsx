@@ -42,6 +42,33 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="job_enqueue")).toBe(false);
     expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-layout");
   });
+  it("SIMULATED: formal reader keeps one library return, readable original bytes and on-demand diagnostics",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[]}:previous(op,payload));
+    const parent=vi.fn(),local=vi.fn();
+    render(<CanonicalLibrarySpace purpose="reader" parentReturn={<button onClick={parent}>返回资料库</button>} onReturnLibrary={local} initialSourceTarget={{source_id:source.source_id,source_revision:hash,sha256:hash}}/>);
+    const reader=await screen.findByLabelText("并排原件正文");
+    expect(reader.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+    expect(reader).toHaveTextContent("原文样板");
+    expect(reader.closest(".p03-original-stage")).toHaveAttribute("data-glass-surface","pane");
+    expect(screen.getAllByRole("button",{name:"返回资料库"})).toHaveLength(1);
+    expect(screen.queryByRole("button",{name:"返回资料与知识"})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"返回资料库"}));
+    expect(parent).toHaveBeenCalledOnce();expect(local).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("系统与诊断"));
+    expect(screen.getByRole("button",{name:"刷新资料列表"})).toBeEnabled();
+    expect(bridge.call.mock.calls.some(([op])=>["document_create","job_enqueue"].includes(op))).toBe(false);
+  });
+  it("SIMULATED: an independent reader still returns to its library and the originating course separately",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[]}:previous(op,payload));
+    const local=vi.fn(),course=vi.fn();
+    render(<CanonicalLibrarySpace purpose="reader" onReturnLibrary={local} onReturnToCourse={course} initialSourceTarget={{source_id:source.source_id,source_revision:hash,sha256:hash}}/>);
+    await screen.findByRole("button",{name:"创建可编辑草稿"});
+    fireEvent.click(screen.getByRole("button",{name:"返回资料与知识"}));
+    fireEvent.click(screen.getByRole("button",{name:"返回同一课时"}));
+    expect(local).toHaveBeenCalledOnce();expect(course).toHaveBeenCalledOnce();
+  });
   it("keeps original order, milliseconds and literal text, and falls back for incomplete SRT",()=>{
     const cue="1\r\n00:00:03,025 --> 00:00:06,100\r\n<原文>\r\n第二行";
     expect(subRipRows(cue)).toEqual([{start:3025,end:6100,label:"00:00:03.025 – 00:00:06.100",text:"<原文>\n第二行"}]);
@@ -96,6 +123,7 @@ describe("canonical content sample", () => {
     expect(screen.getByLabelText("并排原件正文").textContent).toBe(bytes.toString("utf8"));
     if(extension==="srt"){
       const rows=screen.getByRole("list",{name:"字幕正文"});
+      expect(screen.getByLabelText("字幕定位索引")).toHaveAttribute("data-glass-surface","sidebar");
       expect(within(rows).getAllByRole("listitem")).toHaveLength(2);
       expect(screen.queryByRole("region",{name:"已定位字幕段"})).toBeNull();
       fireEvent.click(screen.getByRole("button",{name:"原始文本"}));

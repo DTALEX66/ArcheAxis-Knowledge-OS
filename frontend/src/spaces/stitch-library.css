@@ -314,3 +314,59 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     color:ButtonText!important;background:ButtonFace!important;border-color:ButtonText!important;
   }
 }
+
+/* P03: original-first page. Control surfaces use the same Sideglass pane;
+   only the material text / selected cell remains a solid reading area. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="03"] .stitch-reader-page[data-reader-original] {
+  gap:clamp(8px,1vw,12px);
+  & .p03-original-stage.sideglass-stage-body,
+  & .p03-cue-index.sideglass-stage-body {
+    min-block-size:0;min-width:0;
+    padding:calc(16px + var(--aaos-advanced-content-padding-delta,0px))!important;
+  }
+  & .cue-desk.p03-cue-desk {
+    grid-template-columns:minmax(200px,min(26%,240px)) minmax(0,1fr);
+    gap:clamp(12px,1.4vw,20px);padding:0;border:0;border-radius:0;
+    background:transparent;box-shadow:none;align-items:start;
+  }
+  & .p03-cue-desk .p03-cue-index {align-self:start}
+  & .p03-original-stage .reader-original-title {
+    display:flex;flex-wrap:wrap;gap:6px 10px;margin:0;padding:0 0 8px;
+    min-width:0;border:0;
+  }
+  & .p03-original-stage .reader-original-title > details {min-width:0;max-inline-size:100%}
+  & .p03-original-stage .reader-original-title > details[open] {flex-basis:100%}
+  & .reader-original-read-state {
+    display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;
+    font-size:var(--ax-text-caption);color:var(--commercial-fg);
+  }
+  & .reader-original-read-state:empty {display:none}
+  & .reader-original-read-state:has([role=alert],.state-reason,div) {flex-basis:100%}
+  & .p03-original-stage .stitch-reader-source-tools > pre,
+  & .p03-original-stage .cue-reader pre[aria-label] {
+    margin:6px 0 10px;padding:clamp(12px,1.2vw,18px);border:1px solid var(--commercial-edge);
+    border-radius:12px;background:var(--commercial-panel);color:var(--commercial-fg);
+    white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;min-width:0;
+  }
+  & .p03-original-stage .cue-reader > [aria-label="字幕正文"] {
+    background:var(--commercial-panel);border-radius:12px;min-width:0;
+  }
+  & .reader-located-cell {
+    display:grid;justify-items:start;gap:8px;min-width:0;width:fit-content;max-width:100%;
+    padding:14px 18px;margin-block:6px 10px;border:1px solid var(--commercial-edge);border-radius:12px;
+    background:var(--commercial-panel);color:var(--commercial-fg);overflow-wrap:anywhere;
+  }
+  & .reader-located-cell :is(h5,p,pre) {margin:0}
+  & .reader-located-cell pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-width:100%}
+  & .reader-located-cell mark {color:var(--commercial-fg);background:var(--ax-accent-soft);padding:2px 4px;border-radius:4px}
+  & > :is(.reader-source-help,.reader-other-documents,.reader-batch-tools) {
+    margin-inline:0;min-width:0;max-width:100%;padding:4px 12px;
+    border:1px solid var(--sideglass-edge);border-radius:12px;
+    background:var(--sideglass-control);color:var(--commercial-fg);
+  }
+  & > :is(.reader-source-help,.reader-other-documents,.reader-batch-tools):not([open]) {align-self:flex-start}
+  & > :is(.reader-source-help,.reader-other-documents,.reader-batch-tools)>summary {color:inherit}
+  @container subtitle (width < 760px) {
+    & .cue-desk.p03-cue-desk {grid-template-columns:minmax(0,1fr)}
+  }
+}
