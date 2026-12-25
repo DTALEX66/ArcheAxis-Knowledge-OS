@@ -1,0 +1,4 @@
+{
+  "error": "NEEDS_INDEX_REBUILD",
+  "message": "existing v1 embedding binding uses legacy-qwen-embedding-v0, which conflicts with the fixed index identity text-embedding-qwen3-embedding-0.6b; an index rebuild is required"
+}

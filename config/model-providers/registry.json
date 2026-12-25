@@ -19,12 +19,6 @@
         "vendored_as": "upstream/package.json"
       },
       {
-        "path": "providers.json",
-        "blob": "b8c915daf96917b7480865d4117818d0886b8b4e",
-        "sha256": "1e0a0851baf4a192063427ad878ebce8a66e906735ad9448cd22ed1fc2cb6218",
-        "vendored_as": "upstream/providers.json"
-      },
-      {
         "path": "data/providers.json",
         "blob": "b8c915daf96917b7480865d4117818d0886b8b4e",
         "sha256": "1e0a0851baf4a192063427ad878ebce8a66e906735ad9448cd22ed1fc2cb6218",
@@ -66,6 +60,16 @@
         "sha256": "fd05d529a3829273fce8b61b30aa57e5f807f5211ae12d3e763e6e51add8b447",
         "vendored_as": "upstream/src/schemas/model.ts"
       }
+    ],
+    "local_duplicates": [
+      {
+        "path": "providers.json",
+        "vendored_as": "upstream/providers.json",
+        "local_duplicate_of": "data/providers.json",
+        "blob": "b8c915daf96917b7480865d4117818d0886b8b4e",
+        "sha256": "1e0a0851baf4a192063427ad878ebce8a66e906735ad9448cd22ed1fc2cb6218",
+        "note": "Local byte-identical copy of data/providers.json kept for path compatibility; not a distinct upstream path and never counted in source_files."
+      }
     ]
   },
   "policy": {
@@ -77,11 +81,13 @@
     "real_calls": false,
     "implicit_fallback": false,
     "notes": [
-      "Catalog metadata only: upstream price fields, credentials, endpoints and account data are dropped.",
+      "Catalog metadata only: upstream price fields, credentials, endpoints and account data are dropped. Historical research price information in the source materials is not a real-time price; this registry declares no prices and makes no cost promise.",
+      "Official repository/documentation links are provenance only, not API keys or credentials. The registry contains no secrets, grants no call authorization, and any outbound call still needs the existing per-call owner grant and credential.",
       "The registry and resolver never enable, authorize or invoke a model. Real calls: 0; cloud use needs separate per-call owner authorization.",
       "Only the pinned SDK versions in sdk_pins are accepted; installed means that exact pinned version is present. No pinned SDK is confirmed installed in this checkout; the existing LM Studio worker's ignored package directory is absent, so every installed flag is false.",
       "Default routing names one provider. Implicit cross-provider fallback is refused; explicit candidates are listed but never attempted by this resolver.",
       "Embedding identity stays the existing semantic.rs fixed model; changing it is refused with NEEDS_INDEX_REBUILD until a separate index migration is accepted.",
+      "R4: catalog.source_files pins the eight real upstream paths; the root providers.json is recorded separately under local_duplicates as a byte-identical copy of data/providers.json. LICENSE is vendored separately as license_file and is not a source component.",
       "document_check worker configuration and the existing local Kokoro voice channel are not wired to this resolver.",
       "Only the MIT provider-registry package data is vendored; the Cherry Studio application (AGPL-3.0) is not copied."
     ]

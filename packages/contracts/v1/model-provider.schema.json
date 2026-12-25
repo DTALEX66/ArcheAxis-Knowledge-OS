@@ -34,10 +34,23 @@
         "vendored_as": {"type": "string", "pattern": "^upstream/[A-Za-z0-9._/-]+$", "maxLength": 200}
       }
     },
+    "LocalDuplicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "vendored_as", "local_duplicate_of", "blob", "sha256", "note"],
+      "properties": {
+        "path": {"const": "providers.json"},
+        "vendored_as": {"const": "upstream/providers.json"},
+        "local_duplicate_of": {"const": "data/providers.json"},
+        "blob": {"$ref": "#/$defs/Sha1"},
+        "sha256": {"$ref": "#/$defs/Sha256"},
+        "note": {"type": "string", "minLength": 1, "maxLength": 320}
+      }
+    },
     "Catalog": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["package", "version", "repository", "commit", "package_path", "license", "license_file", "license_blob", "license_sha256", "source_files"],
+      "required": ["package", "version", "repository", "commit", "package_path", "license", "license_file", "license_blob", "license_sha256", "source_files", "local_duplicates"],
       "properties": {
         "package": {"type": "string", "minLength": 1, "maxLength": 128},
         "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
@@ -48,7 +61,8 @@
         "license_file": {"const": "LICENSE"},
         "license_blob": {"$ref": "#/$defs/Sha1"},
         "license_sha256": {"$ref": "#/$defs/Sha256"},
-        "source_files": {"type": "array", "minItems": 8, "maxItems": 16, "items": {"$ref": "#/$defs/SourceFile"}}
+        "source_files": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/$defs/SourceFile"}},
+        "local_duplicates": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/LocalDuplicate"}}
       }
     },
     "Policy": {
@@ -174,10 +188,49 @@
     "EmbeddingIdentity": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["existing_model_id", "preserved"],
+      "required": ["existing_model_id", "index_model_id", "preserved", "state", "migration"],
       "properties": {
         "existing_model_id": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 256}, {"type": "null"}]},
-        "preserved": {"const": true}
+        "index_model_id": {"const": "text-embedding-qwen3-embedding-0.6b"},
+        "preserved": {"type": "boolean"},
+        "state": {"enum": ["PRESERVED", "NO_EXISTING_BINDING"]},
+        "migration": {"enum": ["NOT_REQUIRED", "NOT_PERFORMED"]}
+      }
+    },
+    "LegacyConfiguration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "read", "revision", "v1_purpose", "binding_present", "profile_id", "credential_bound", "protocol_match", "model_match", "permission_gate", "permission_gate_state", "execution", "note"],
+      "properties": {
+        "source": {"const": "v1_model_configuration"},
+        "read": {"const": true},
+        "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "v1_purpose": {"enum": ["answer", "retest", "material", "document_check", "embedding", "companion", "none"]},
+        "binding_present": {"type": "boolean"},
+        "profile_id": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 128}, {"type": "null"}]},
+        "credential_bound": {"type": "boolean"},
+        "protocol_match": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "model_match": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "permission_gate": {"anyOf": [{"enum": ["machine.answer", "search.semantic"]}, {"type": "null"}]},
+        "permission_gate_state": {"enum": ["ENABLED", "DISABLED", "NO_KNOWN_GATE", "NOT_EVALUATED"]},
+        "execution": {"enum": ["NOT_WIRED", "EXISTING_CHANNEL_NOT_WIRED"]},
+        "note": {"type": "string", "minLength": 1, "maxLength": 320}
+      }
+    },
+    "Readiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["registered", "sdk_pin_required", "sdk_installed", "execution", "wired", "authorization", "invoked", "real_calls", "classification"],
+      "properties": {
+        "registered": {"const": true},
+        "sdk_pin_required": {"type": "boolean"},
+        "sdk_installed": {"type": "boolean"},
+        "execution": {"enum": ["NOT_WIRED", "EXISTING_CHANNEL_NOT_WIRED"]},
+        "wired": {"const": false},
+        "authorization": {"const": "NOT_GRANTED"},
+        "invoked": {"const": false},
+        "real_calls": {"const": 0},
+        "classification": {"type": "array", "minItems": 3, "maxItems": 5, "uniqueItems": true, "items": {"enum": ["REGISTERED", "SDK_NOT_INSTALLED", "SDK_NOT_APPLICABLE", "NOT_WIRED", "EXISTING_CHANNEL_NOT_WIRED", "NOT_GRANTED"]}}
       }
     },
     "Execution": {
@@ -228,7 +281,7 @@
     "ResolvedRoute": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema", "purpose", "lane", "required_capability", "provider", "model", "sdk", "execution", "fallback", "embedding_identity", "authorization"],
+      "required": ["schema", "purpose", "lane", "required_capability", "provider", "model", "sdk", "execution", "fallback", "embedding_identity", "legacy_configuration", "readiness", "authorization"],
       "properties": {
         "schema": {"const": "archeaxis.model-provider-resolution/v1"},
         "purpose": {"enum": ["answer", "retest", "material", "document_check", "embedding", "companion", "speech"]},
@@ -240,6 +293,8 @@
         "execution": {"$ref": "#/$defs/Execution"},
         "fallback": {"$ref": "#/$defs/Fallback"},
         "embedding_identity": {"anyOf": [{"$ref": "#/$defs/EmbeddingIdentity"}, {"type": "null"}]},
+        "legacy_configuration": {"$ref": "#/$defs/LegacyConfiguration"},
+        "readiness": {"$ref": "#/$defs/Readiness"},
         "authorization": {"const": "NOT_GRANTED"}
       }
     },

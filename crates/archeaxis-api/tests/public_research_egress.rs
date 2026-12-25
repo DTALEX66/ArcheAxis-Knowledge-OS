@@ -1193,3 +1193,426 @@ async fn revoked_consumed_grant_keeps_old_receipt_list_materialize_and_cached_re
     );
     assert_eq!(calls(dir.path()).as_deref(), Some("1"));
 }
+
+/// P05 complete-contract capture (R4, task-20): drives the seven real Core routes over HTTP with
+/// an owned synthetic worker (no public network or model), then rewrites the completed row into a
+/// true pre-R6 legacy row (stored request_json without purpose/egress_grant) and proves old
+/// history stays readable, listable, materializable and exactly replayable without a grant or a
+/// new worker call. With `ARCHEAXIS_P05_CAPTURE=<dir>` the real response bodies are written as
+/// `<label>.json`; `tests/contract/test_public_research_p05_contract.py` validates that captured
+/// fixture against the P05 schema and generated TS validator. Without the variable it only asserts.
+#[tokio::test]
+async fn complete_p05_contract_capture_and_true_legacy_history_stay_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let capture_dir = std::env::var_os("ARCHEAXIS_P05_CAPTURE").map(PathBuf::from);
+    let capture = |label: &str, body: &Value| {
+        if let Some(directory) = &capture_dir {
+            std::fs::create_dir_all(directory).unwrap();
+            std::fs::write(
+                directory.join(format!("{label}.json")),
+                format!("{}\n", serde_json::to_string_pretty(body).unwrap()),
+            )
+            .unwrap();
+        }
+    };
+    let ex = open(dir.path(), &script(false)).await;
+    let router = archeaxis_api::runtime::router(ex.clone());
+    let s = scope(&ex).await;
+    let target = |id: &str| {
+        json!({
+            "workspace_id": s["workspace_id"],
+            "restore_epoch": s["restore_epoch"],
+            "request_id": id,
+        })
+    };
+
+    // 1. Grant create (201) -> search (200) -> read -> list -> materialize -> cancel -> revoke.
+    let issued = grant(
+        &router,
+        &ex,
+        "spaced repetition",
+        &["community"],
+        1,
+        None,
+        PURPOSE,
+        300,
+    )
+    .await;
+    let grant_one = issued["grant_id"].as_str().unwrap().to_string();
+    assert_eq!(issued["schema"], "archeaxis.public-research-egress-grant/v1");
+    assert_eq!(issued["state"], "granted", "{issued}");
+    assert_eq!(issued["purpose"], PURPOSE, "{issued}");
+    assert!(issued["request_id"].is_null(), "{issued}");
+    capture("grant_issued", &issued);
+
+    let body = search_body(
+        &s,
+        "p05_capture",
+        "spaced repetition",
+        &["community"],
+        1,
+        PURPOSE,
+        &grant_one,
+    );
+    let (status, receipt) = call(&router, SEARCH, body, "human").await;
+    assert_eq!(status, 200, "{receipt}");
+    assert_eq!(receipt["state"], "complete", "{receipt}");
+    assert_eq!(receipt["knowledge_admission"], "not_executed", "{receipt}");
+    assert_eq!(calls(dir.path()).as_deref(), Some("1"));
+    let channel = receipt["channels"][0].clone();
+    assert_eq!(channel["family"], "community", "{channel}");
+    assert_eq!(
+        channel["raw_representation"], "http_entity_body_bytes",
+        "{channel}"
+    );
+    assert!(channel["raw_source"]["sha256"].is_string(), "{channel}");
+    let hit_id = channel["hits"][0]["id"].as_str().unwrap().to_string();
+    let raw = channel["raw_source"].clone();
+    capture("search_complete", &receipt);
+
+    let (status, read_back) = read(&ex, &router, &s, "p05_capture").await;
+    assert_eq!((status, read_back), (200, receipt.clone()));
+    capture("read_complete", &receipt);
+
+    let journal_body = json!({
+        "workspace_id": s["workspace_id"],
+        "restore_epoch": s["restore_epoch"],
+    });
+    let (status, journal) = call(
+        &router,
+        "/api/v1/research/public/list",
+        journal_body.clone(),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{journal}");
+    assert_eq!(
+        journal["receipts"].as_array().unwrap().last(),
+        Some(&receipt),
+        "{journal}"
+    );
+    capture("list_after_search", &journal);
+
+    let (status, selection) = call(
+        &router,
+        "/api/v1/research/public/materialize",
+        json!({
+            "workspace_id": s["workspace_id"],
+            "restore_epoch": s["restore_epoch"],
+            "request_id": "p05_capture",
+            "family": "community",
+            "hit_id": hit_id.clone(),
+        }),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{selection}");
+    assert_eq!(
+        selection["schema"], "archeaxis.public-research-selection/v1",
+        "{selection}"
+    );
+    assert_eq!(selection["raw_reference"], raw, "{selection}");
+    assert_eq!(selection["knowledge_admission"], "not_executed");
+    capture("materialize_complete", &selection);
+
+    let (status, cancelled) = call(
+        &router,
+        "/api/v1/research/public/cancel",
+        target("p05_capture"),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{cancelled}");
+    assert_eq!(cancelled["cancel_requested"], false, "{cancelled}");
+    assert_eq!(cancelled["execution_state"], "unknown", "{cancelled}");
+    assert_eq!(cancelled["provider_stop_state"], "unknown", "{cancelled}");
+    capture("cancel_terminal", &cancelled);
+
+    let (status, revoked) = call(&router, REVOKE, json!({"grant_id": grant_one}), "human").await;
+    assert_eq!(status, 200, "{revoked}");
+    assert_eq!(revoked["state"], "revoked", "{revoked}");
+    assert_eq!(revoked["request_id"], "p05_capture", "{revoked}");
+    assert!(
+        revoked["consumed_at"].as_u64().is_some(),
+        "consumed grant records consumed_at: {revoked}"
+    );
+    capture("grant_revoked", &revoked);
+
+    // 2. Real HTTP refusals: revoked grant (403), missing egress (403), invalid purpose (422),
+    //    unknown revoke id (404). Every refusal is {reason_code, knowledge_admission} and starts
+    //    no worker.
+    let (status, refusal) = call(
+        &router,
+        SEARCH,
+        search_body(
+            &s,
+            "p05_after_revoke",
+            "spaced repetition",
+            &["community"],
+            1,
+            PURPOSE,
+            &grant_one,
+        ),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert_eq!(refusal["reason_code"], "public_query_egress_revoked");
+    assert_eq!(refusal["knowledge_admission"], "not_executed");
+    capture("refusal_revoked", &refusal);
+
+    let legacy_new = json!({
+        "request_id": "p05_legacy_new",
+        "workspace_id": s["workspace_id"],
+        "restore_epoch": s["restore_epoch"],
+        "query": "spaced repetition",
+        "families": ["community"],
+        "limit": 1,
+    });
+    let (status, refusal) = call(&router, SEARCH, legacy_new, "human").await;
+    assert_eq!(status, 403, "{refusal}");
+    assert_eq!(refusal["reason_code"], "public_query_egress_required");
+    assert_eq!(refusal["knowledge_admission"], "not_executed");
+    capture("refusal_egress_required", &refusal);
+
+    let (status, refusal) = call(
+        &router,
+        GRANTS,
+        json!({
+            "workspace_id": s["workspace_id"],
+            "restore_epoch": s["restore_epoch"],
+            "query": "spaced repetition",
+            "families": ["community"],
+            "limit": 1,
+            "purpose": " bad",
+            "destination": "public_research",
+            "ttl_seconds": 300,
+        }),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 422, "{refusal}");
+    assert_eq!(refusal["reason_code"], "public_egress_purpose_invalid");
+    assert_eq!(refusal["knowledge_admission"], "not_executed");
+    capture("refusal_grant_invalid_purpose", &refusal);
+
+    let (status, refusal) = call(
+        &router,
+        REVOKE,
+        json!({"grant_id": format!("eg_{}", "0".repeat(32))}),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 404, "{refusal}");
+    assert_eq!(refusal["reason_code"], "public_query_egress_unknown");
+    assert_eq!(refusal["knowledge_admission"], "not_executed");
+    capture("refusal_revoke_unknown", &refusal);
+
+    // 3. Rewrite the completed row into a true pre-R6 legacy row: the stored request_json has no
+    //    purpose/egress_grant at all, while the receipt keeps the unchanged v1 receipt shape.
+    let legacy_request = archeaxis_domain::public_research::Request {
+        request_id: "legacy_complete".into(),
+        workspace_id: s["workspace_id"].as_str().unwrap().into(),
+        restore_epoch: s["restore_epoch"].as_str().unwrap().into(),
+        query: "spaced repetition".into(),
+        families: vec!["community".into()],
+        limit: 1,
+        community_site: None,
+        purpose: None,
+        egress_grant: None,
+    };
+    let legacy_json = serde_json::to_string(&legacy_request).unwrap();
+    assert!(!legacy_json.contains("purpose"), "{legacy_json}");
+    assert!(!legacy_json.contains("egress_grant"), "{legacy_json}");
+    ex.store()
+        .submit_wait(move |conn| {
+            conn.execute(
+                "UPDATE public_research_runs SET request_id='legacy_complete', request_json=?1, \
+                 receipt_json=json_set(receipt_json,'$.request_id','legacy_complete') \
+                 WHERE request_id='p05_capture'",
+                rusqlite::params![legacy_json],
+            )
+            .map(|_| ())
+        })
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (status, legacy_read) = read(&ex, &router, &s, "legacy_complete").await;
+    assert_eq!(status, 200, "{legacy_read}");
+    assert_eq!(legacy_read["request_id"], "legacy_complete");
+    assert_eq!(legacy_read["state"], "complete", "{legacy_read}");
+    assert_eq!(
+        legacy_read["channels"], receipt["channels"],
+        "legacy receipt keeps the frozen channels: {legacy_read}"
+    );
+    capture("legacy_read", &legacy_read);
+
+    let (status, legacy_journal) = call(
+        &router,
+        "/api/v1/research/public/list",
+        journal_body.clone(),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{legacy_journal}");
+    assert!(
+        legacy_journal["receipts"]
+            .as_array()
+            .unwrap()
+            .contains(&legacy_read),
+        "a legacy request_json without egress fields stays listed: {legacy_journal}"
+    );
+    capture("legacy_list", &legacy_journal);
+
+    let (status, legacy_selection) = call(
+        &router,
+        "/api/v1/research/public/materialize",
+        json!({
+            "workspace_id": s["workspace_id"],
+            "restore_epoch": s["restore_epoch"],
+            "request_id": "legacy_complete",
+            "family": "community",
+            "hit_id": hit_id.clone(),
+        }),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{legacy_selection}");
+    assert_eq!(
+        legacy_selection["schema"], "archeaxis.public-research-selection/v1",
+        "{legacy_selection}"
+    );
+    assert_eq!(legacy_selection["request_id"], "legacy_complete");
+    assert_eq!(legacy_selection["raw_reference"], raw);
+    capture("legacy_materialize", &legacy_selection);
+
+    // Exact legacy-shape replay is a historical read: 200 stored receipt, no grant, no worker,
+    // no new network. (The Tauri bridge refuses this same body in preflight; see core_bridge tests.)
+    let legacy_replay = json!({
+        "request_id": "legacy_complete",
+        "workspace_id": s["workspace_id"],
+        "restore_epoch": s["restore_epoch"],
+        "query": "spaced repetition",
+        "families": ["community"],
+        "limit": 1,
+    });
+    let (status, replayed) = call(&router, SEARCH, legacy_replay, "human").await;
+    assert_eq!(status, 200, "{replayed}");
+    assert_eq!(replayed, legacy_read);
+    assert_eq!(calls(dir.path()).as_deref(), Some("1"));
+    capture("legacy_replay", &replayed);
+
+    // 4. Unreadable capability settings: a NEW authorized search is 503 and never starts a worker,
+    //    while the old receipt stays readable/listable/materializable (old history does not depend
+    //    on the capability settings table).
+    let issued_two = grant(
+        &router,
+        &ex,
+        "spaced repetition",
+        &["community"],
+        1,
+        None,
+        PURPOSE,
+        300,
+    )
+    .await;
+    let grant_two = issued_two["grant_id"].as_str().unwrap().to_string();
+    ex.store()
+        .submit_wait(|conn| {
+            conn.execute(
+                "ALTER TABLE capability_settings RENAME TO capability_settings_unavailable",
+                [],
+            )
+        })
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (status, read_again) = read(&ex, &router, &s, "legacy_complete").await;
+    assert_eq!(
+        (status, &read_again),
+        (200, &legacy_read),
+        "old read must not depend on capability settings"
+    );
+    let (status, list_again) = call(
+        &router,
+        "/api/v1/research/public/list",
+        journal_body.clone(),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{list_again}");
+    assert!(list_again["receipts"]
+        .as_array()
+        .unwrap()
+        .contains(&legacy_read));
+    let (status, materialize_again) = call(
+        &router,
+        "/api/v1/research/public/materialize",
+        json!({
+            "workspace_id": s["workspace_id"],
+            "restore_epoch": s["restore_epoch"],
+            "request_id": "legacy_complete",
+            "family": "community",
+            "hit_id": hit_id,
+        }),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{materialize_again}");
+    assert_eq!(materialize_again["schema"], "archeaxis.public-research-selection/v1");
+
+    let (status, refusal) = call(
+        &router,
+        SEARCH,
+        search_body(
+            &s,
+            "p05_settings_probe",
+            "spaced repetition",
+            &["community"],
+            1,
+            PURPOSE,
+            &grant_two,
+        ),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 503, "{refusal}");
+    assert_eq!(
+        refusal["reason_code"], "public_query_result_unknown_retain_request",
+        "{refusal}"
+    );
+    assert_eq!(refusal["knowledge_admission"], "not_executed");
+    assert_eq!(
+        calls(dir.path()).as_deref(),
+        Some("1"),
+        "an unreadable capability setting must not start the public worker"
+    );
+    assert_eq!(
+        count(
+            &ex,
+            "SELECT count(*) FROM public_research_runs WHERE request_id='p05_settings_probe' AND state='pending'"
+        )
+        .await,
+        1,
+        "the admitted run must be retained pending/unknown, not fabricated terminal"
+    );
+    capture("refusal_settings_503", &refusal);
+
+    ex.store()
+        .submit_wait(|conn| {
+            conn.execute(
+                "ALTER TABLE capability_settings_unavailable RENAME TO capability_settings",
+                [],
+            )
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        count(&ex, "SELECT count(*) FROM knowledge").await,
+        0,
+        "old history and materialized citations never admit knowledge"
+    );
+}

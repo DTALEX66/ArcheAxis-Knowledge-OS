@@ -1,0 +1,84 @@
+{
+  "authorization": "NOT_GRANTED",
+  "embedding_identity": null,
+  "execution": {
+    "invoked": false,
+    "real_calls": 0,
+    "sdk_installed": false,
+    "state": "NOT_WIRED"
+  },
+  "fallback": {
+    "attempted": [],
+    "candidates": [],
+    "mode": "none"
+  },
+  "lane": "deep",
+  "legacy_configuration": {
+    "binding_present": false,
+    "credential_bound": false,
+    "execution": "NOT_WIRED",
+    "model_match": null,
+    "note": "Read-only snapshot of the existing v1 model-configuration (no transport address, credential reference or key). This resolver does not write it or wire its channel; only answer and embedding have a known capability gate.",
+    "permission_gate": null,
+    "permission_gate_state": "NO_KNOWN_GATE",
+    "profile_id": null,
+    "protocol_match": null,
+    "read": true,
+    "revision": 0,
+    "source": "v1_model_configuration",
+    "v1_purpose": "document_check"
+  },
+  "model": {
+    "capabilities": [
+      "text",
+      "vision",
+      "structured_output",
+      "tool_use"
+    ],
+    "context_window": 1048576,
+    "display_name": "Gemini 2.5 Pro",
+    "id": "gemini/gemini-2-5-pro",
+    "max_output_tokens": 65536,
+    "model_id": "gemini-2-5-pro",
+    "provider_id": "gemini",
+    "qualification": "NOT_QUALIFIED",
+    "source": "cherry:data/models.json"
+  },
+  "provider": {
+    "adapter": "python-google-genai-sdk",
+    "display_name": "Google Gemini",
+    "execution": "NOT_WIRED",
+    "id": "gemini",
+    "kind": "cloud",
+    "license": "Apache-2.0"
+  },
+  "purpose": "document_check",
+  "readiness": {
+    "authorization": "NOT_GRANTED",
+    "classification": [
+      "REGISTERED",
+      "SDK_NOT_INSTALLED",
+      "NOT_WIRED",
+      "NOT_GRANTED"
+    ],
+    "execution": "NOT_WIRED",
+    "invoked": false,
+    "real_calls": 0,
+    "registered": true,
+    "sdk_installed": false,
+    "sdk_pin_required": true,
+    "wired": false
+  },
+  "required_capability": "text",
+  "schema": "archeaxis.model-provider-resolution/v1",
+  "sdk": {
+    "installation_evidence": null,
+    "installed": false,
+    "language": "python",
+    "license": "Apache-2.0",
+    "license_evidence": "reports/history/aaos-model-provider-reuse-20261225.md §3: python-genai v3.12.0, Apache-2.0, pinned commit; license text not vendored in this slice",
+    "name": "google-genai",
+    "upstream_commit": "fbf8b6b61fd370863164474307e48c71bcbc0962",
+    "version": "3.12.0"
+  }
+}
