@@ -143,3 +143,23 @@ it("withdrawal reads back the fixed version; write uncertainty never reports suc
  expect(attempts).toHaveLength(1);
  expect(packet).not.toHaveBeenCalled();
 });
+
+it("keeps a saved authorization readable and revocable when a different asset is selected, but blocks new use or modification",async()=>{
+ const packet=vi.fn(async(r:AssetPacketRequest)=>response(r));
+ const other={...doc,document_id:"other_asset",title:"其他资产",version:2,content_sha256:"d".repeat(64)};
+ const ui=render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ await authorize();
+ const old=structuredClone(writes[0].body.editor_json.attrs.archeaxis_asset_context_grant.asset);
+ ui.rerender(<AiAssetPacketPanel asset={other} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ expect(screen.getByText("此授权与当前所选资产不同，仍绑定原固定资产，不代表当前资产已获得授权。可查看或撤回旧授权；发起新使用或修改前请先选择其绑定资产。")).toBeVisible();
+ expect(screen.getByText("授权绑定：asset · v2 · aaaaaaaaaa")).toBeVisible();
+ expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled();
+ expect(screen.getByRole("button",{name:"明确授权手工包"})).toBeDisabled();
+ expect(screen.getByLabelText("使用用途")).toBeDisabled();
+ expect(screen.getByRole("button",{name:"撤回使用授权"})).toBeEnabled();
+ expect(packet).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"撤回使用授权"}));
+ await screen.findByText("已撤销此固定版本的授权。");
+ expect(writes[1].body.editor_json.attrs.archeaxis_asset_context_grant.asset).toEqual(old);
+ expect(writes[1].body.editor_json.attrs.archeaxis_asset_context_grant.state).toBe("revoked");
+});
