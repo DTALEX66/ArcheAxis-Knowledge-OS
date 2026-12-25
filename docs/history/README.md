@@ -5,6 +5,7 @@
 | 历史资料 | 归档入口 |
 | --- | --- |
 | 2026-12-25 复核早期项目归档（06-18～11-03） | [脱敏工程历史、来源类型与封存范围](owner-project-archive-summary-20261225.md)，仅历史摘要，不是当前产品资格。 |
+| 2026-12-25 限定公开历史源差异参考 | [独立审核、ZIP 与范围](20261225-local-diff-archive/README.md)：96/121，仅历史参考，非原私包、非可直接应用或当前验收。 |
 | 根目录资料迁移 | [旧路径、新位置与校验值](ROOT-RELOCATIONS.md)，仅整理资料，不切换运行时。 |
 | 2026-11-01 最近对话、定位定义与R2/R5/R6/v3后继包 | [原话摘录、来源总对照与权威映射](owner-dialogue-20261101-current-goals/README.md)、[清单](owner-dialogue-20261101-current-goals/MANIFEST.json)；现行总纲仍在根AUTHORITY，实际状态沿活动指针 |
 | 2026-10-24 仓库与使用流程审计 | 旧记录中的 `reports/full-audit-20261024/` 对应[仓库报告](../../reports/history/audit-20261024/full-audit-20261024.html)、[指标](../../reports/history/audit-20261024/metrics.json)、[引用核对](../../reports/history/audit-20261024/reference-resolution.json)与[旧路径分类](../../reports/history/audit-20261024/reference-rot.json)；`reports/ui-novice-flow-audit-20261024/` 对应[首次使用流程](../../reports/history/audit-20261024/ui-novice-flow-audit-20261024.html)。两组报告现归入同一历史目录，文件名与原文不变，仅反映当时的检查结果。 |
