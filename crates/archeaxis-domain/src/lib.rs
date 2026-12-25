@@ -65,6 +65,7 @@ pub mod provider_teaching_feedback;
 pub mod configuration_plans;
 pub mod material_question;
 pub mod model_configuration;
+pub mod model_provider;
 pub mod response_format;
 
 pub mod character_memory;

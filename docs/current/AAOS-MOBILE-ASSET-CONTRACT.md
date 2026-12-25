@@ -132,7 +132,7 @@
 | `node mobile/check-protocol.mjs` | PASS（真实 Core+Chromium：5001 条长 SRT 窗口、跳段拒绝、BOM/空字幕保留原序号、撤销后离线冷启） |
 | `node mobile/check-desk.mjs` | PASS（真实隔离 Core 菜单；协议补丁未改 Core） |
 | `node mobile/check.mjs` / `check-portable.mjs` | **BLOCKED**：在清单补齐前因 `MOBILE_VISUALS_PENDING` 拒绝启动，不能算通过 |
-| 浏览器视觉、真实离线单文件、真机、宿主、系统分享、Owner 签收 | **NOT_VERIFIED**；真机可执行清单见 [B07 真机验收 handoff](../../workspace/intake/20261225-dsh-backend/B07-DEVICE-ACCEPTANCE-HANDOFF.md)（本轮未执行，需授权设备） |
+| 浏览器视觉、真实离线单文件、真机、宿主、系统分享、Owner 签收 | **NOT_VERIFIED**；真机可执行清单见 [B07 真机验收 handoff](AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md#b07)（本轮未执行，需授权设备） |
 
 证据在 `.project-local/runs/b07-mobile-sup044-20261225/`（上一轮合同）与 `.project-local/runs/b07-task11-mobile-protocol-20261225/`（本轮协议+helper）：`check-authority.log`、`check-authority-result.json`、`red-lifecycle.log`、`green-lifecycle.log`、`red-protocol.log`、`green-protocol.log`、`helper-real-check.log`、`helper-real-write.log`、`server-pending.log`、`exits.txt` 等（本机忽略目录，不随 Git 上传）。
 

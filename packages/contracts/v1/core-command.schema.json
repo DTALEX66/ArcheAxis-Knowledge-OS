@@ -164,6 +164,8 @@
         "public_research_list",
         "public_research_cancel",
         "public_research_materialize",
+        "public_research_egress_grant",
+        "public_research_egress_revoke",
         "ingest_batch_register",
         "ingest_batches_list",
         "ingest_batch_get",

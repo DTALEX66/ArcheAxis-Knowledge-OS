@@ -115,6 +115,8 @@ COVERAGE: dict[str, tuple[str, str]] = {
            "B08 typed worker extension manifest list/detail: manifests derived from the launch-registered routes and actual worker/route-manifest/capability-map/contract/lock hashes; duplicate, missing-worker, undeclared and mismatched routes are reported with bounded EXT_* codes; detail refuses rejected registrations with 409 and unknown ids with 404; read-only with execution_verified false"),
     "73": ("crates/archeaxis-api/tests/reproducible_experiment_api.rs",
            "F09 harmless reproducible experiment HTTP freeze/run/read/list: strict units and initial conditions, two same-condition runs with identical output hash, append-only result versions, epoch-change read-only pack, tamper-visible verification and human-only actor gate on a synthetic pendulum example; no network/model/external solver"),
+    "74": ("crates/archeaxis-api/tests/model_provider_api.rs",
+           "R3 read-only licensed provider registry and unified purpose resolver over real Core HTTP + SQLite: licence/source-verified registry, NOT_WIRED resolution for all seven purposes, refusal of unknown provider/model, cross-capability, implicit/cyclic/duplicate fallback, legacy v1 model-configuration regression, old-epoch/stale-revision write refusal, embedding identity rebuild guard and restart readback; synthetic only, no model/SDK call"),
 }
 
 # A section can have more than one checker; each is listed so none can be dropped silently.
@@ -152,6 +154,9 @@ ALSO_CHECKS: dict[str, list[str]] = {
            "tests/maintenance/test_contract_route_inventory.py"],
     "73": ["crates/archeaxis-domain/tests/reproducible_experiment.rs",
            "tests/contract/test_reproducible_experiment_contract.py",
+           "tests/maintenance/test_contract_route_inventory.py"],
+    "74": ["crates/archeaxis-domain/tests/model_provider.rs",
+           "tests/contract/test_model_provider_contract.py",
            "tests/maintenance/test_contract_route_inventory.py"],
 }
 
@@ -246,6 +251,12 @@ CURRENT_CHECK_COMMANDS = {
         "python -m pytest tests/test_mcp_typed_read_tools.py -q",
     "scripts/probes/r11_mcp_typed_read_probe.py":
         "python -B scripts/probes/r11_mcp_typed_read_probe.py",
+    "crates/archeaxis-api/tests/model_provider_api.rs":
+        "cargo test -p archeaxis-api --test model_provider_api --offline --locked",
+    "crates/archeaxis-domain/tests/model_provider.rs":
+        "cargo test -p archeaxis-domain --test model_provider --offline --locked",
+    "tests/contract/test_model_provider_contract.py":
+        "python -m pytest tests/contract/test_model_provider_contract.py -q",
 }
 
 # Sections whose evidence is not a single test file, with where it actually lives.
