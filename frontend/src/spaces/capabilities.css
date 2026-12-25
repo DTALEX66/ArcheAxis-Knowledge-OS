@@ -9,32 +9,116 @@
 .stitch-capability-topic { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px; background:var(--ax-raised); border:1px solid var(--ax-border-strong); border-radius:8px; }
 .stitch-capability-topic h2 { font-size:var(--ax-text-body); margin:4px 0 0; }
 .stitch-capability-topic p,.stitch-capability-topic span { margin:0; color:var(--ax-accent); font-size:var(--ax-text-caption); }
-.stitch-capability-browser { display:grid; grid-template-columns:minmax(180px,248px) minmax(0,1fr); gap:12px; align-items:start; }
-.stitch-capability-controls { padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); min-width:0; }
+.stitch-capability-browser { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; min-width:0; }
+/* A directory toolbar shares the existing business pane rather than adding an
+   always-visible second navigation rail or another optical surface. */
+.stitch-capability-controls { padding:0 0 12px; min-width:0; border-bottom:1px solid var(--ax-border); }
+.stitch-capability-controls .capability-search-toolbar { display:flex; align-items:flex-end; gap:12px 16px; flex-wrap:wrap; min-width:0; }
+.stitch-capability-controls .capability-search-toolbar > .aaos-field { flex:1 1 280px; min-width:0; max-width:36rem; }
+.stitch-capability-controls .capability-search-toolbar .aaos-field input { width:100%; }
+.stitch-capability-controls .capability-directory-context { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 14px; margin-top:10px; min-width:0; color:var(--ax-fg-secondary); }
+.stitch-capability-controls .capability-directory-context p { margin:0; line-height:1.5; }
+.stitch-capability-controls .capability-directory-context details { flex:0 1 auto; min-width:0; max-width:100%; }
+.stitch-capability-controls .capability-directory-context details[open] { flex:1 1 100%; }
+.stitch-capability-controls .capability-directory-context details p { max-width:68ch; }
+.stitch-capability-controls .capability-directory-context summary { padding:6px 0; cursor:pointer; }
+.stitch-capability-controls .capability-result-count { font-variant-numeric:tabular-nums; font-size:var(--ax-text-caption); color:var(--ax-fg); }
+.stitch-capability-controls .capability-shortcuts { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; margin-top:10px; min-width:0; }
+.stitch-capability-controls .capability-shortcuts > span { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); margin-inline-end:4px; }
+.stitch-capability-controls .capability-shortcuts button { min-height:36px; white-space:normal; }
+.stitch-capability-controls .capability-design-note { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:8px 0 0; padding:8px 0 0; }
 .stitch-capability-controls > p { margin:0 0 10px; color:var(--ax-fg-secondary); }
-.stitch-capability-controls .capability-center-filters { display:grid; gap:6px; }
-.stitch-capability-controls .capability-center-filters button { justify-content:flex-start; min-height:34px; font:inherit; padding:6px 10px; border:1px solid var(--ax-border); border-radius:5px; }
+.stitch-capability-controls .capability-center-filters { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0; min-width:0; }
+.stitch-capability-controls .capability-center-filters button { justify-content:center; min-height:36px; font:inherit; padding:6px 12px; border:1px solid var(--ax-border); }
 .stitch-capability-controls .capability-center-filters [aria-pressed="true"] { outline:0; color:var(--ax-accent); border-color:var(--ax-accent); background:var(--ax-accent-soft); }
 .stitch-capability-controls .capability-actions { display:grid; gap:8px; font-size:var(--ax-text-caption); }
 .stitch-capability-results { min-width:0; }
-.stitch-capability-space .capability-center-list { margin:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); }
-.stitch-capability-space .capability-directory.capability-center-list > li { background:var(--ax-panel); border-color:var(--ax-border-strong); }
+/* Removing the 248px rail recovers space for readers. Use the existing 320px
+   directory card minimum so the observed 1280/1536/1920 2/3/4 columns remain
+   the intended normal open-rail layouts; a single match is a readable card. */
+.stitch-capability-space .capability-center-list { margin:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+.stitch-capability-space .capability-center-list > li:only-child { width:min(100%,40rem); box-sizing:border-box; justify-self:start; }
+.stitch-capability-space .capability-directory.capability-center-list > li { background:var(--ax-panel); border-color:var(--ax-border); border-radius:var(--ax-radius-sm,8px); padding:14px; }
 .stitch-capability-space .capability-center-list > li > button { font:inherit; border:0; background:transparent; padding:0; }
-.stitch-capability-space .capability-center-list b { color:var(--ax-accent); }
-.stitch-capability-space [data-section="details"] > article { display:grid; gap:10px; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); min-width:0; overflow-wrap:anywhere; }
-.stitch-capability-space [data-section="details"] > article > :is(h3,h4,p) { margin:0; }
-.stitch-capability-space [data-section="details"] > article > section { padding:10px; border:1px solid var(--ax-border); border-radius:6px; background:var(--ax-raised); }
+.stitch-capability-space .capability-center-list b { color:var(--ax-fg); font-size:var(--ax-text-body); line-height:1.4; }
+.stitch-capability-space .capability-center-list > li > .capability-state-badge { align-self:flex-start; max-width:100%; margin-top:auto; }
+.stitch-capability-space .capability-center-list > li > button > span:not(.capability-card-action) { color:var(--ax-fg); line-height:1.5; }
+.stitch-capability-space .capability-center-list > li > button > small { color:var(--ax-fg-secondary); }
+/* The cap detail is one real dossier: purpose/actions and independent evidence.
+   Native disclosures remain mounted in the same selected article. */
+.stitch-capability-space [data-section="details"] > .capability-detail-layout {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:20px; padding:16px;
+  border:1px solid var(--ax-border); border-radius:var(--ax-radius-sm,8px);
+  background:var(--ax-panel); min-width:0; overflow-wrap:anywhere; align-items:start;
+}
+.stitch-capability-space .capability-detail-main { min-width:0; display:grid; align-content:start; gap:12px; }
+.stitch-capability-space .capability-detail-heading { min-width:0; }
+.stitch-capability-space .capability-detail-heading h3 { margin:0 0 8px; font-size:clamp(1.125rem,1.6vw,1.5rem); line-height:1.3; color:var(--ax-fg); }
+.stitch-capability-space .capability-detail-main p,
+.stitch-capability-space .capability-detail-inspector p { margin:0; line-height:1.6; max-width:72ch; }
+.stitch-capability-space .capability-detail-purpose { color:var(--ax-fg-secondary); }
+.stitch-capability-space .capability-detail-state { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 10px; }
+.stitch-capability-space .capability-detail-state .capability-state-badge { width:max-content; max-width:100%; box-sizing:border-box; white-space:normal; }
+.stitch-capability-space .capability-next-step { padding-block-start:10px; border-top:1px solid var(--ax-border); }
+.stitch-capability-space .capability-detail-cta { display:flex; flex-wrap:wrap; align-items:start; }
+.stitch-capability-space .capability-detail-cta button { max-width:100%; width:auto; flex:0 1 auto; text-align:start; min-height:40px; white-space:normal; overflow-wrap:anywhere; }
+.stitch-capability-space .capability-detail-main > section,
+.stitch-capability-space .capability-detail-main > details { min-width:0; padding:8px 0; margin:0; border:0; border-top:1px solid var(--ax-border); background:none; border-radius:0; }
+.stitch-capability-space .capability-detail-layout details > summary { min-height:40px; box-sizing:border-box; padding:10px 0; cursor:pointer; white-space:normal; overflow-wrap:anywhere; }
+.stitch-capability-space .capability-detail-layout details ul { margin:8px 0; padding-inline-start:20px; }
+.stitch-capability-space .capability-detail-layout details li { line-height:1.6; overflow-wrap:anywhere; }
+.stitch-capability-space .capability-detail-layout details[open] > :not(summary) { margin-block:8px; }
+.stitch-capability-space .capability-detail-inspector.aaos-panel {
+  box-shadow:none; background:none; border:0; border-radius:0; min-width:0; padding:12px 0 0; border-top:1px solid var(--ax-border);
+}
+.stitch-capability-space .capability-detail-inspector .aaos-panel-header { border:0; background:none; padding:0; }
+.stitch-capability-space .capability-detail-inspector .aaos-panel-body { display:grid; min-width:0; gap:10px; padding:8px 0 0; background:none; }
+.stitch-capability-space .capability-detail-inspector .aaos-panel-title { color:var(--ax-fg); }
+.stitch-capability-space .capability-detail-inspector .capability-inspector-note { color:var(--ax-fg-secondary); }
+.stitch-capability-space .capability-detail-inspector details { min-width:0; margin:0; border:0; border-top:1px solid var(--ax-border); padding:0; background:none; }
+.stitch-capability-space .capability-health { display:flex; flex-wrap:wrap; align-items:start; gap:8px; min-width:0; }
+.stitch-capability-space .capability-health .aaos-banner { flex:1 1 100%; min-width:0; max-width:100%; }
+.stitch-capability-space .capability-detail-inspector button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+@media (min-width:1440px) {
+  @container content (min-width:1050px) {
+    .stitch-capability-space [data-section="details"] > .capability-detail-layout { grid-template-columns:minmax(0,1.3fr) minmax(290px,1fr); gap:24px; padding:20px; }
+    .stitch-capability-space .capability-detail-inspector.aaos-panel { border-top:0; border-inline-start:1px solid var(--ax-border); padding:0 0 0 24px; }
+  }
+}
 .stitch-capability-space :is(input,select) { max-width:100%; box-sizing:border-box; }
 .stitch-capability-space :focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
-@container content (max-width:680px) { .stitch-capability-browser { grid-template-columns:minmax(0,1fr); } .stitch-capability-controls .capability-center-filters { display:flex; } }
-@media (max-width:680px) { .stitch-capability-browser { grid-template-columns:minmax(0,1fr); } }
+@container content (max-width:680px) {
+  .stitch-capability-controls .capability-search-toolbar > .aaos-field { max-width:none; flex:1 1 100%; }
+  .stitch-capability-space .capability-center-list { grid-template-columns:minmax(0,1fr); }
+  .stitch-capability-space [data-section="details"] > .capability-detail-layout { padding:12px; }
+}
 
 /* Directory cards are multi-line content, not single-line toolbar actions.
    Override the shared control chrome only for these cards; retain every label. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
   .space-view[data-space-page] .stitch-capability-space .capability-directory.capability-center-list > li > button {
   align-items:stretch;min-width:0;max-width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere;
+  border:0;background:transparent;box-shadow:none;padding:0;min-height:84px;
 }
 .stitch-capability-space .capability-directory.capability-center-list > li > button > :is(b,span,small) {
   min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+}
+
+/* Task shortcuts are the existing direct-action buttons, not a competing rail.
+   Preserve the existing seven regions and source select, with less stacked air. */
+.stitch-capability-space .task-index { margin:0 0 14px; }
+.stitch-capability-space .task-index .org-toolbar { border-bottom:1px solid var(--ax-border); padding-bottom:8px; }
+.stitch-capability-space .task-index .org-areas { margin:10px 0; gap:6px 8px; }
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] .stitch-capability-space .capability-center-filters .aaos-button[aria-pressed="true"] {
+  color:var(--ax-accent); background:var(--ax-accent-soft); border-color:var(--ax-accent);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] .stitch-capability-space .capability-center-filters .aaos-button:focus-visible {
+  outline:2px solid var(--ax-focus-ring); outline-offset:2px;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] .stitch-capability-space .capability-directory.capability-center-list > li > button:hover:not(:disabled) {
+  border:0; box-shadow:none; background:var(--ax-hover);
 }

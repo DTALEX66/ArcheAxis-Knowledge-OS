@@ -162,6 +162,19 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & :is(.tide-fixed-title,.tide-asset-editor-heading) h3 { margin:0;font-size:18px;line-height:1.45;min-width:0;overflow-wrap:anywhere; }
   & .tide-fixed-title h3 {flex:1 1 12rem}
   & .tide-fixed-authorization:empty {display:none}
+  & .tide-fixed-reading {
+    display:grid;gap:10px;min-width:0;padding-block-start:12px;border-top:var(--ai-edge);
+    overflow-wrap:anywhere;
+  }
+  & .tide-fixed-reading h4 {margin:0;font-size:15px;line-height:1.45}
+  & .tide-fixed-reading .tide-fixed-content,
+  & .tide-fixed-reading pre {white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;max-width:100%;margin:0;font:inherit}
+  & .tide-fixed-reading details > pre {margin-block-start:8px}
+  & .tide-fixed-references {display:grid;gap:6px;min-width:0}
+  & .tide-fixed-references ul {display:grid;gap:6px;list-style:none;margin:0;padding:0;min-width:0}
+  & .tide-fixed-references li {display:grid;gap:2px;min-width:0}
+  & .tide-fixed-references li button {justify-self:start;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:start;height:auto}
+  & .tide-fixed-references li small {overflow-wrap:anywhere;color:var(--commercial-muted)}
   & .tide-ai-overview :is(.tide-ai-editor,.tide-ai-grant) > .tide-ai-body {
     overflow:visible; /* The workspace pane scrolls; no second scrollbar inside the form. */
   }

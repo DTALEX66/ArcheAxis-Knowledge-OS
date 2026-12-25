@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { Layers, Search } from "lucide-react";
 import { AaosField } from "../design-system/AaosPrimitives";
-import { Button, EmptyState, PageHeader, PageShell, SecondaryRail } from "../design-system/shell";
+import { Button, EmptyState, PageHeader, PageShell, Panel, SecondaryRail, StatusBanner, Toolbar } from "../design-system/shell";
 import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
@@ -159,29 +159,34 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
   const requiring = selected ? templatesRequiring(selected.atlas.capability_id) : [];
   const absorption = selected ? absorptionClassification(selected.atlas.capability_id) : null;
   const catalog = <div className="space-section-region" data-section="catalog" tabIndex={-1} aria-label="能力目录与搜索">
-    <div className="stitch-capability-browser"><aside className="stitch-capability-controls" aria-label="能力筛选与状态">
-    <details><summary>查看说明</summary>
-      <p>设计细项包含后续规划，实际可用范围请看各项入口。</p>
-      <p>插件、技能与 MCP 是接入形式，目录不负责安装。</p>
-      <RawReceiptButton label="目录投影来源与哈希" payload={CAPABILITY_CATALOG.sources}/>
-    </details>
-    {onOpenPage&&<nav className="capability-shortcuts" aria-label="按任务打开">
-      {([["16","上传资料"],["02","查资料与记录"],["05","研究与比较"],["06","作答与复习"],["07","制作课件"],["14","纠正 AI 回答"],["22","查任务结果"]] as const)
-        .map(([id,label])=><button type="button" key={id} onClick={()=>onOpenPage(id)}>{label}</button>)}
-    </nav>}
-    <p>点能力可查本机条件。未来规划暂不可用。</p><AaosField label="查找能力" ref={catalogSearch} value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="名称、任务、原编号或依赖" />
-    <div className="capability-center-filters" role="group" aria-label="能力分类">{([
-      ["all", "全部"], ["builtin", "内置能力"], ["extension", "扩展能力"], ["future", "未来规划"], ["design", "全部设计细项"],
-    ] as const).map(([id,label])=><Button key={id} aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</Button>)}</div>
-    {(query.trim() && visible.length > 0) || (category !== "all" && category !== "design") ? <div className="capability-actions">
-      <span>显示 {visible.length} / {CAPABILITY_CATALOG.entries.length} 个能力族</span>
-    </div> : null}
-    {category === "future" ? <div className="capability-design-note"><p>目前仅列未接入的能力族。</p><Button variant="secondary" onClick={() => setCategory("design")}>查看全部设计蓝图</Button></div> : null}
-    {category === "design" ? <p className="capability-design-note">设计细项需逐条验证。</p> : null}
-    </aside><section className="stitch-capability-results" aria-label="能力列表">
+    <div className="stitch-capability-browser">
+      <section className="stitch-capability-controls" aria-label="能力筛选与状态">
+        <Toolbar label="能力目录筛选" className="capability-search-toolbar">
+          <AaosField label="查找能力" ref={catalogSearch} value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="名称、任务、原编号或依赖" />
+          <div className="capability-center-filters" role="group" aria-label="能力分类">{([
+            ["all", "全部"], ["builtin", "内置能力"], ["extension", "扩展能力"], ["future", "未来规划"], ["design", "全部设计细项"],
+          ] as const).map(([id,label])=><Button key={id} variant="secondary" aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</Button>)}</div>
+        </Toolbar>
+        <div className="capability-directory-context">
+          <p>点能力可查本机条件。未来规划暂不可用。</p>
+          {(query.trim() && visible.length > 0) || (category !== "all" && category !== "design") ? <span className="capability-result-count">显示 {visible.length} / {CAPABILITY_CATALOG.entries.length} 个能力族</span> : null}
+          <details><summary>查看说明</summary>
+            <p>设计细项包含后续规划，实际可用范围请看各项入口。</p>
+            <p>插件、技能与 MCP 是接入形式，目录不负责安装。</p>
+            <RawReceiptButton label="目录投影来源与哈希" payload={CAPABILITY_CATALOG.sources}/>
+          </details>
+        </div>
+        {onOpenPage&&<nav className="capability-shortcuts" aria-label="按任务打开">
+          <span>按任务打开</span>{([["16","上传资料"],["02","查资料与记录"],["05","研究与比较"],["06","作答与复习"],["07","制作课件"],["14","纠正 AI 回答"],["22","查任务结果"]] as const)
+            .map(([id,label])=><Button key={id} variant="ghost" onClick={()=>onOpenPage(id)}>{label}</Button>)}
+        </nav>}
+        {category === "future" ? <div className="capability-design-note"><p>目前仅列未接入的能力族。</p><Button variant="secondary" onClick={() => setCategory("design")}>查看全部设计蓝图</Button></div> : null}
+        {category === "design" ? <p className="capability-design-note">设计细项需逐条验证。</p> : null}
+      </section>
+      <section className="stitch-capability-results" aria-label="能力列表">
     {category === "all" && <CapabilityTaskIndex key={catalogLink?.sequence} linkedId={catalogLink?.id} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
       onDetails={openDetails}/>}
-    {!visible.length && category !== "all" ? <p role="status">没有符合条件的能力，可以清空搜索或切换分类。</p> : null}
+    {!visible.length && category !== "all" ? <div role="status"><EmptyState compact icon={Search} title="没有符合条件的能力" description="可以清空搜索或切换分类。"/></div> : null}
     <ul className={`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;return <li key={navigationEntry.entry_id} data-context-surface="capability-card" data-capability-state={view.group}>
       <button data-entry-id={navigationEntry.entry_id} data-context-command="details" data-context-label="查看能力详情" onClick={event => openDetails(navigationEntry.capability,event.currentTarget)}>
         <b>{navigationEntry.label}</b><span>{view.purpose}</span><small>{view.group === "extension" && "可选适配器 · "}{details.length} 条设计细项</small><span className="capability-card-action">{view.group === "future" ? "查看规划" : "查看详情"} →</span>
@@ -195,28 +200,23 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     </li>;})}</ul></section></div>
   </div>;
 
-  const details = <div className="space-section-region" data-section="details" tabIndex={-1} aria-label="能力详情">{selected ? <article key={selected.atlas.capability_id} aria-label="能力详情">
-    <h3 ref={detailsHeading} tabIndex={-1}>{selected.atlas.canonical_name}</h3>
-    <p>{capabilityPresentation(selected).purpose}</p>
-    <p>{capabilityPresentation(selected).status} · {capabilityPresentation(selected).form}</p>
-    <p>{statusFor(selected)}</p>
-    <p>下一步：{getCapabilityNextStep(selected, Boolean(onOpenPage))}</p>
-    <Button variant={hasDestination ? "primary" : "secondary"} disabled={!hasDestination}
+  const runtimeHealth=selected && selected.implementation.runtime_capabilities.length > 0 ? <div className="capability-actions capability-health">
+    <Button variant="secondary" onClick={() => void refresh()}>刷新当前健康与权限</Button>
+    {message && <StatusBanner tone={failureReason ? "warning" : "info"}>{message}</StatusBanner>}
+    {failureReason && <p className="state-reason">{failureReason}</p>}
+    {failure && <RawReceiptButton label="能力权限读取失败" payload={failure.origin}/>}
+  </div>:null;
+  const details = <div className="space-section-region" data-section="details" tabIndex={-1} aria-label="能力详情">{selected ? <article key={selected.atlas.capability_id} aria-label="能力详情" className="capability-detail-layout">
+    <section className="capability-detail-main" aria-label="能力用途和入口">
+    <header className="capability-detail-heading"><h3 ref={detailsHeading} tabIndex={-1} data-capability-detail-focus="true">{selected.atlas.canonical_name}</h3>
+    <p className="capability-detail-purpose">{capabilityPresentation(selected).purpose}</p></header>
+    <div className="capability-detail-state"><p>{capabilityPresentation(selected).status} · {capabilityPresentation(selected).form}</p>
+    <p className="capability-state-badge">{statusFor(selected)}</p></div>
+    <p className="capability-next-step">下一步：{getCapabilityNextStep(selected, Boolean(onOpenPage))}</p>
+    <div className="capability-detail-cta"><Button variant={hasDestination ? "primary" : "secondary"} disabled={!hasDestination}
       disabledReason={!hasDestination ? "当前没有可打开的产品入口" : undefined} onClick={() => { if (pageDestination && onOpenPage) onOpenPage(pageDestination); else if (destination) onNavigate(destination); }}>
       {hasDestination ? "打开当前产品入口" : "当前执行入口尚未提供"}
-    </Button>
-    {selected.implementation.runtime_capabilities.length > 0 && <details className="capability-runtime-details">
-      <summary>查看各项权限 · {permissionState}</summary>
-      <p>权限检查不会启动模型。未确认连接时，请先在模型设置中检查所选服务。</p>
-      {onOpenPage&&<button type="button" onClick={()=>onSettingsSection ? onSettingsSection("models") : onOpenPage("19")}>打开模型与权限设置</button>}
-      <ul>{selected.implementation.runtime_capabilities.map(capability => {
-        const row=live?.get(capability);
-        const name=capabilityOperationName(capability);
-        return <li key={capability}>{name} · 权限{row?.enabled === true ? "允许" : row?.enabled === false ? "已禁用" : "未知"}
-          {row && <RawReceiptButton label={`能力运行详细信息 · ${name}`} category="runtime" payload={row}/>}
-        </li>;
-      })}</ul>
-    </details>}
+    </Button></div>
     {selected.atlas.capability_id === "CAP-0150" ? <p>完整模型管理尚未接入。<Button disabled={!onOpenPage} disabledReason={!onOpenPage ? "当前无法打开模型设置页面" : undefined} onClick={()=>onSettingsSection ? onSettingsSection("models") : onOpenPage?.("19")}>查看现有模型配置</Button></p> : null}
     <section aria-label="设计细项与独立证据"><details>
       <summary>查看设计细项（{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).length}）</summary>
@@ -239,6 +239,23 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
 
     {requiring.length ? <Button variant="secondary" onClick={() => onNavigate("library")}>到资料库打开学科模板</Button> : null}
     </details>
+    </section>
+    <Panel title="权限与来源证据" className="capability-detail-inspector">
+      {selected.implementation.runtime_capabilities.length === 0 ? <p className="capability-inspector-note">目录未列运行检测项，不据此推定当前运行可用。</p> : null}
+    {selected.implementation.runtime_capabilities.length > 0 && <details className="capability-runtime-details">
+      <summary>查看各项权限 · {permissionState}</summary>
+      <p>权限检查不会启动模型。未确认连接时，请先在模型设置中检查所选服务。</p>
+      {onOpenPage&&<button type="button" onClick={()=>onSettingsSection ? onSettingsSection("models") : onOpenPage("19")}>打开模型与权限设置</button>}
+      <ul>{selected.implementation.runtime_capabilities.map(capability => {
+        const row=live?.get(capability);
+        const name=capabilityOperationName(capability);
+        return <li key={capability}>{name} · 权限{row?.enabled === true ? "允许" : row?.enabled === false ? "已禁用" : "未知"}
+          {row && <RawReceiptButton label={`能力运行详细信息 · ${name}`} category="runtime" payload={row}/>}
+        </li>;
+      })}</ul>
+    </details>}
+
+      {activeTab==="details" ? runtimeHealth : null}
     <details><summary>实现与来源详情</summary>
       <RawReceiptButton label="能力登记与运行声明" payload={{atlas:selected.atlas,implementation:selected.implementation}} />
       <p>相关视图：{selected.atlas.views.join("、")}</p>
@@ -256,6 +273,8 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
       <RawReceiptButton label="模板需求对应记录" payload={requiring} category="runtime" />
       <CapabilityPackageDetails capabilityId={selected.atlas.capability_id} />
     </details>
+
+    </Panel>
   </article> : <EmptyState compact headingLevel={3} icon={Layers} title="尚未选择能力"
     description="先按名称、编号或任务查找能力，再查看来源、可用条件和验证状态。"
     action={<Button variant="primary" onClick={returnToCatalog}>返回能力目录</Button>}/>}</div>;
@@ -276,12 +295,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
         <TabsPrimitive.Content value="details" forceMount hidden={activeTab !== "details"}
           tabIndex={activeTab === "details" ? 0 : -1}>{details}</TabsPrimitive.Content>
       </div>
-      {selected && selected.implementation.runtime_capabilities.length > 0 && <div className="capability-actions">
-        <Button variant="secondary" onClick={() => void refresh()}>刷新当前健康与权限</Button>
-        {message && <p role="status">{message}</p>}
-        {failureReason && <p className="state-reason">{failureReason}</p>}
-        {failure && <RawReceiptButton label="能力权限读取失败" payload={failure.origin}/>}
-      </div>}
+      {activeTab === "catalog" ? runtimeHealth : null}
     </PageShell>
   </TabsPrimitive.Root>;
 }

@@ -13,7 +13,7 @@
 | 职责 | 规范入口 | 使用边界 |
 | --- | --- | --- |
 | 最新双线执行、视觉/扩展规划、研究接入及旧主线归档与未来晋升 | [SUP-045](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225) 与[活动指针](current/AAOS-ACTIVE-EXECUTION.json) | 补充 SUP-044，保 V3/原能力，分工与接口真实合流，未来能力不冒当前运行；历史源保留，实际进度只写唯一执行记录。 |
-| 所有 UI 设计、修改与对版 | [唯一界面版本](current/AAOS-UI-AUTHORITY.json) | SUP-044 指定唯一正式 React 源与精确视觉输入，[最终视觉目录](current/AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json)为当前视觉索引子清单，旧版仅按[历史恢复清单](history/20261225-sideglass-supersession/README.md)读取。从仓库根运行 `python -B -I -S -X utf8 scripts/maintenance/verify_ui_authority.py` 核对版本。 |
+| 所有 UI 设计、修改与对版 | [唯一界面版本](current/AAOS-UI-AUTHORITY.json) | SUP-044 指定唯一正式 React 源与精确视觉输入，[最终视觉目录](current/AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json)为当前视觉索引子清单；全界面工作壳及渐进披露按[SUP-045 §40.7](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-shared-shell-and-inspector-20261226)，旧版仅按[历史恢复清单](history/20261225-sideglass-supersession/README.md)读取。从仓库根运行 `python -B -I -S -X utf8 scripts/maintenance/verify_ui_authority.py` 核对版本。 |
 | 产品能力分组与现阶段验收范围 | [能力蓝图](current/AAOS-CAPABILITY-BLUEPRINT.md) | 按场景分组导航，人的学习、AI 学习和共用底座分开核证；不覆盖正式定义、当前授权、进度账或原证据。 |
 | 活跃范围、任务来源与接续顺序 | [活动指针](current/AAOS-ACTIVE-EXECUTION.json) | 由指针选择当前任务包及覆盖合同；不从文件日期或旧 COMPLETE 推断当前队列。 |
 | 2026-12-25全球对标、未来能力和已有业务增强的来源 | [日期研究档案](../reports/history/aaos-research-20261225/README.md) | 132记录含交叉，已公开审查及源/派生摘要，非第二能力权威或运行证据；执行范围只认 SUP-045。 |

@@ -3,7 +3,7 @@
 // and where it cannot, the surface says which of the honest cases it is — never a fabricated 可用,
 // never an inert control. Each test below names the product change that would turn it red.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../app/App";
 import { resetRuntimeClient } from "../api/workspace";
@@ -434,7 +434,35 @@ describe("app shell wiring of the template→capability route", () => {
       const table = await screen.findByRole("table", { name: /知识网络的能力需求/ });
       expect(within(table).getAllByText("尚未关联到能力目录", { selector: "span" })).toHaveLength(5);
       fireEvent.change(screen.getByLabelText("模板"), { target: { value: "T2" } });
-      fireEvent.click(await screen.findByRole("button", { name: "查看网页结构读取的能力详情" }));
+      const nativeRequest=globalThis.requestAnimationFrame.bind(globalThis),nativeCancel=globalThis.cancelAnimationFrame.bind(globalThis);
+      const held=new Map<number,FrameRequestCallback>();let nextToken=-8100;
+      const req=vi.spyOn(globalThis,"requestAnimationFrame").mockImplementation(callback=>{
+        if(callback.name==="focusTitle"){const token=--nextToken;held.set(token,callback);return token;}
+        return nativeRequest(callback);
+      });
+      const cancel=vi.spyOn(globalThis,"cancelAnimationFrame").mockImplementation(token=>{if(!held.delete(token))nativeCancel(token);});
+      try {
+        const opener=await screen.findByRole("button",{name:"查看网页结构读取的能力详情"});
+        opener.focus();await userEvent.setup().keyboard("{Enter}");
+        const detail=await screen.findByRole("article",{name:"能力详情"});
+        const business=within(detail).getByRole("heading",{level:3,name:"多格式转换"});
+        const shell=await screen.findByRole("heading",{name:"能力详情",level:2});
+        // jsdom cannot provide layout; mark the actual shell H2 as a visible
+        // eligible target, so the real delayed App focus frame has a choice.
+        Object.defineProperty(shell,"offsetHeight",{configurable:true,value:24});
+        const rects=vi.spyOn(shell,"getClientRects").mockReturnValue([new DOMRect(0,0,110,24)] as unknown as DOMRectList);
+        try{
+          await waitFor(()=>expect(business).toHaveFocus());
+          expect(window.location.hash).toBe("#capability/CAP-0020");
+          expect(held.size).toBeGreaterThan(0);
+          const frames=[...held.values()];held.clear();
+          await act(async()=>{for(const frame of frames)frame(performance.now());});
+          expect(business).toHaveFocus();
+          expect(shell).not.toHaveFocus();
+          expect(business).toHaveAttribute("data-capability-detail-focus","true");
+          expect(detail.querySelectorAll("[data-capability-detail-focus]")).toHaveLength(1);
+        }finally{rects.mockRestore();Reflect.deleteProperty(shell,"offsetHeight");}
+      } finally {req.mockRestore();cancel.mockRestore();}
       expect(await screen.findByRole("heading", { name: "能力详情", level:2 })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "全部能力与未来蓝图" })).toBeNull();
       expect(screen.getByRole("heading",{name:"能力详情",level:1})).toBeInTheDocument();
@@ -446,6 +474,8 @@ describe("app shell wiring of the template→capability route", () => {
       expect(screen.queryByRole("article",{name:"能力详情"})).toBeNull();
       expect(window.location.hash).toBe("#page=17");
       expect(screen.getByLabelText("查找能力")).toBeVisible();
+      expect(screen.queryByRole("heading",{name:"多格式转换",level:3})).toBeNull();
+      for(const retained of document.querySelectorAll("[data-capability-detail-focus]"))expect(retained.closest("[hidden],[inert],[aria-hidden=true]")).not.toBeNull();
       await waitFor(()=>expect(screen.getByLabelText("查找能力")).toHaveFocus());
     } finally {
       delete window.__TAURI__;
