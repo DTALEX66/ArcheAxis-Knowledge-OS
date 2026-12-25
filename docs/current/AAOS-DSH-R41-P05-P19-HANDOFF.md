@@ -1,13 +1,13 @@
 # AAOS DSH R4.1 · P05 / P19 公开交接（给 DOT）
 
-> 状态：**R4.1 进行中，尚未验收，未计入任何回执**；本页是给 DOT 的公开、脱敏接口交接，不替代最终 schema/生成 DTO/验证报告。最终状态、提交与封存身份由 lead 更新；以 [公开验收索引](AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md#r41) §9 与 R4.1 最终报告为准。
+> 状态：**R4.1 已完成、已提交、已定向复跑（代码 dev `c94f4436` / clean `438b3f1f`；未 push、未合 main、未发布）**；本页是给 DOT 的公开、脱敏接口交接，不替代最终 schema/生成 DTO/验证报告。最终状态与回执以 [公开验收索引](AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md#r41) §9 为准。
 >
 > 范围：P05 公网检索的 7 个有限 Tauri 命令 + P19 模型 provider 的 2 个只读 Tauri 命令（合计 **9 个**），及 DOT 侧待办。**本页不声明任何 UI 已联动、真实模型已执行或真实公网已调用**；R4/R4.1 均未改 DOT 前端 UI 组件。
 
 ## 0. 一眼看懂
 
 - **当前基线**：R4 完成并封存后，合并已并入 cloud 的 `3064e70c`（能力聚焦与 AI 资产授权 UI 修复）→ dev `5e671eef` / clean `77365362`。R4 最终代码 dev `da285d1a` / clean `45b346aa`，clean 最终文档态 `f255cb45`；R4 增量 delta 封存以 [公开索引 §8](AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md#r4) 实际读数为准（public delta ZIP SHA `7702ee88…`、evidence delta ZIP SHA `b57f29bf…`；R3 原封存未重建）。
-- **R4.1 正在做（尚未验收）**：P05 schema 控制符/Unicode/UTF-8 边界与 refusal 契约；P19 只读零写入、embedding 完整身份、Cherry NOTICE 措辞；`oss-reuse-crosswalk` provenance；本页与公开索引校对。**9 个命令名、payload 字段、HTTP 路由与既有状态码映射均不变**；P19 成功响应中 `embedding_identity` 有 additive 字段（见 §5.4）。
+- **R4.1 已完成（已定向复跑；未 push/未合 main）**：P05 schema 控制符/Unicode/UTF-8 边界与 refusal 契约；P19 只读零写入、embedding 完整身份、Cherry NOTICE 措辞；`oss-reuse-crosswalk` provenance；本页与公开索引校对。**9 个命令名、payload 字段、HTTP 路由与既有状态码映射均不变**；P19 成功响应中 `embedding_identity` 有 additive 字段（见 §5.4），fresh empty DB 的 resolve 由旧 200 改为 **503 零写**（先经既有 v1 GET 初始化后正常读取）。
 - **DOT 仍待做**：P05 授权 UI（R457：用途输入、grant/revoke、scope/plan 绑定、错误分支、旧历史只读入口）；P19 目录/计划预览；22 页与视觉。当前前端仍发旧 body，会被桥接 **fail-closed** 拒绝（`CORE_COMMAND_PUBLIC_RESEARCH_EGRESS_REQUIRED`）。
 - **证据层级**：合成/本地隔离 Core HTTP、真实 Tauri 桥接单测（合成 loopback）、生成 DTO 与捕获夹具；**无真实模型/SDK/公网、无真实 Tauri 窗口、无安装态、无云 CI/Owner 验收**。
 
@@ -65,7 +65,7 @@
 | `hit_id` | 非空、≤256 字节；`family` 同上枚举 |
 | `egress_grant` | `^eg_[a-f0-9]{32}$`（由 grant 创建返回，DOT 只读使用，**禁止自签发**） |
 
-**R4.1 控制符/Unicode/UTF-8（进行中，尚未最终验收）**：`EgressQueryText`/`EgressPurpose` 的 pattern 不再用 `\S`；显式拒绝 `U+0000–U+001F`、`U+007F–U+009F` 与 lone UTF-16 surrogate（首/中/尾全位置），并按 Rust Unicode `White_Space` 集合匹配 trim（合法首尾空格仍接受，全空白拒绝；purpose 必须等于自身 trim，内空白允许）。schema 另加扩展 `x-aaos-max-utf8-bytes`（query 4000 / purpose 128）与 `x-aaos-well-formed-unicode:true`；**生成 TS validator 显式做 well-formed + UTF-8 字节检查**（JSON Schema `maxLength` 只数码点）。Rust Core/Tauri 原已按 bytes/control 校验，不加宽。最终以 R4.1 最终 schema/生成 DTO 为准。
+**R4.1 控制符/Unicode/UTF-8（已完成；以 R4.1 最终 schema/生成 DTO 为准）**：`EgressQueryText`/`EgressPurpose` 的 pattern 不再用 `\S`；显式拒绝 `U+0000–U+001F`、`U+007F–U+009F` 与 lone UTF-16 surrogate（首/中/尾全位置），并按 Rust Unicode `White_Space` 集合匹配 trim（合法首尾空格仍接受，全空白拒绝；purpose 必须等于自身 trim，内空白允许）。schema 另加扩展 `x-aaos-max-utf8-bytes`（query 4000 / purpose 128）与 `x-aaos-well-formed-unicode:true`；**生成 TS validator 显式做 well-formed + UTF-8 字节检查**（JSON Schema `maxLength` 只数码点）。Rust Core/Tauri 原已按 bytes/control 校验，不加宽。最终以 R4.1 最终 schema/生成 DTO 为准。
 
 ### 3.2 请求 DTO 字段（均可从 schema/生成 TS 读取）
 
@@ -140,7 +140,7 @@ ui_state_read（取 workspace_id / restore_epoch；recovery_requires_confirmatio
   - `409`：`workspace_identity_or_restore_changed`；`503`：`public_egress_grant_unavailable`、`workspace_read_unavailable`。
 - **revoke（R276）**
   - `404`：`public_query_egress_unknown`（未知或畸形 id）；`422`：`public_egress_revoke_body_invalid`（畸形 JSON/未知字段）；`503`：`public_query_egress_unavailable`、`public_egress_revoke_unavailable`。
-- **refusal 码的闭集**：`P05RefusalReasonCode` **49 码**是七路由 HTTP refusal 的权威枚举；未知 `reason_code` 一律 DTO 拒绝（fail-closed），不得当作成功、不得伪造 reason、不得放宽为“已完成”。**R4.1 进行中**：旧 R3 `PublicResearchEgressRefusal` 由 19 码扩为 grant create ∪ revoke ∪ search 的真实并集（**34 码**，仍是 49 码的严格子集）；read/list/cancel/materialize 的拒绝只由 `P05Refusal` 覆盖，旧 egress DTO 不覆盖这 4 个旧路由。`public_query_egress_not_admitted` 及 publication-time / `public_research_*` 是持久回执 `reason_code`（HTTP 200），不是 HTTP refusal，两套枚举都不收。最终码集以 R4.1 最终 schema/生成 DTO 为准。
+- **refusal 码的闭集**：`P05RefusalReasonCode` **49 码**是七路由 HTTP refusal 的权威枚举；未知 `reason_code` 一律 DTO 拒绝（fail-closed），不得当作成功、不得伪造 reason、不得放宽为“已完成”。**R4.1 已完成**：旧 R3 `PublicResearchEgressRefusal` 由 19 码扩为 grant create ∪ revoke ∪ search 的真实并集（**34 码**，仍是 49 码的严格子集）；read/list/cancel/materialize 的拒绝只由 `P05Refusal` 覆盖，旧 egress DTO 不覆盖这 4 个旧路由。`public_query_egress_not_admitted` 及 publication-time / `public_research_*` 是持久回执 `reason_code`（HTTP 200），不是 HTTP refusal，两套枚举都不收。最终码集以 R4.1 最终 schema/生成 DTO 为准。
 
 **C. 持久化回执 `reason_code`（HTTP 200 的 `failed`/`cancelled`，不是 HTTP 拒绝信封）**
 
@@ -184,8 +184,8 @@ ui_state_read（取 workspace_id / restore_epoch；recovery_requires_confirmatio
   - **未授权**：`NOT_GRANTED`。
   - 典型组合：hosted=`[REGISTERED, SDK_NOT_INSTALLED, NOT_WIRED, NOT_GRANTED]`；lmstudio=`[REGISTERED, SDK_NOT_INSTALLED, EXISTING_CHANNEL_NOT_WIRED, NOT_GRANTED]`；local-kokoro=`[REGISTERED, SDK_NOT_APPLICABLE, EXISTING_CHANNEL_NOT_WIRED, NOT_GRANTED]`。`document_check` / `embedding` / `speech` 与旧用途执行仍 `NOT_WIRED` / `EXISTING_CHANNEL_NOT_WIRED`，**不得声称已接线或已执行**。
 - **`legacy_configuration`（只读既有 v1 `model-configuration`，不建第二配置库/不新表/不双写）**：`source:"v1_model_configuration"`、`read:true`、`revision`、`v1_purpose`（`speech`→`none`）、`binding_present`、`profile_id`、`credential_bound`（仅 boolean）、`protocol_match`（bool|null）、`model_match`（bool|null）、`permission_gate`/`permission_gate_state`、`execution`、`note`。已知权限门：`answer → machine.answer`、`embedding → search.semantic`（实读 capability，`ENABLED|DISABLED`）；`retest`/`material`/`document_check`/`companion`/`speech` 为 `NO_KNOWN_GATE`（不编造）。**绝不返回 `credential_ref`/endpoint/密钥/任何存储内容**；`credential_bound` 仅表示“有绑定”，不代表已授权/可用。
-- **R4.1 只读零写入（进行中）**：`resolve` 走只读配置读取。**fresh empty DB**（尚未初始化 workspace identity）下：`model_providers_list` 仍 `200`（不读 DB、零写）；`model_provider_resolve` → `503 {"error":"MODEL_CONFIGURATION_UNAVAILABLE",…}`，且 `total_changes` 增量=0、`ui_workspace_identity_v1` 行数=0，不创建任何 workspace/jobs/audit 等记录。旧 v1 `GET model-configuration` 的主动初始化行为不变；初始化后 P19 GET/resolve 零写、可正常 `200`。已知权限门读失败 → `503 MODEL_CAPABILITY_GATE_UNAVAILABLE`（零写、不回显表名/gate）；非法请求 → `422`（零写）。
-- **R4.1 embedding 完整身份（进行中）**：`index_model_id` 固定 `text-embedding-qwen3-embedding-0.6b`；`EmbeddingIdentity` = `{existing_model_id, index_model_id, preserved, state, migration, index_persisted:false, dimension:"UNKNOWN", model_version:"UNVERIFIED", identity_basis}`；`state` 仍仅 `PRESERVED | NO_EXISTING_BINDING`，`identity_basis` 为 `FULL_V1_IDENTITY_MATCH | NO_V1_BINDING`。**仅当所有 lane 的每个 v1 embedding binding 都完整证明与固定本地索引身份一致**（`model_id=INDEX`、`provider=lmstudio`、`protocol=openai`、固定本地 endpoint、无绑定凭据）时 `preserved=true` / `FULL_V1_IDENTITY_MATCH`；无 binding 时 `preserved=false` / `NO_EXISTING_BINDING` / `migration:"NOT_PERFORMED"`（不假称可迁移）；同名但 protocol/provider/endpoint/凭据不同（含主模型或任一 fallback）→ `409 NEEDS_INDEX_REBUILD`。`index_persisted=false` 明确没有持久向量索引迁移；不声称迁移成功。最终字段/语义以 R4.1 最终 schema/生成 DTO 为准。
+- **R4.1 只读零写入（已完成）**：`resolve` 走只读配置读取。**fresh empty DB**（尚未初始化 workspace identity）下：`model_providers_list` 仍 `200`（不读 DB、零写）；`model_provider_resolve` → `503 {"error":"MODEL_CONFIGURATION_UNAVAILABLE",…}`，且 `total_changes` 增量=0、`ui_workspace_identity_v1` 行数=0，不创建任何 workspace/jobs/audit 等记录。旧 v1 `GET model-configuration` 的主动初始化行为不变；初始化后 P19 GET/resolve 零写、可正常 `200`。已知权限门读失败 → `503 MODEL_CAPABILITY_GATE_UNAVAILABLE`（零写、不回显表名/gate）；非法请求 → `422`（零写）。
+- **R4.1 embedding 完整身份（已完成）**：`index_model_id` 固定 `text-embedding-qwen3-embedding-0.6b`；`EmbeddingIdentity` = `{existing_model_id, index_model_id, preserved, state, migration, index_persisted:false, dimension:"UNKNOWN", model_version:"UNVERIFIED", identity_basis}`；`state` 仍仅 `PRESERVED | NO_EXISTING_BINDING`，`identity_basis` 为 `FULL_V1_IDENTITY_MATCH | NO_V1_BINDING`。**仅当所有 lane 的每个 v1 embedding binding 都完整证明与固定本地索引身份一致**（`model_id=INDEX`、`provider=lmstudio`、`protocol=openai`、固定本地 endpoint、无绑定凭据）时 `preserved=true` / `FULL_V1_IDENTITY_MATCH`；无 binding 时 `preserved=false` / `NO_EXISTING_BINDING` / `migration:"NOT_PERFORMED"`（不假称可迁移）；同名但 protocol/provider/endpoint/凭据不同（含主模型或任一 fallback）→ `409 NEEDS_INDEX_REBUILD`。`index_persisted=false` 明确没有持久向量索引迁移；不声称迁移成功。最终字段/语义以 R4.1 最终 schema/生成 DTO 为准。
 
 ### 5.4 P19 错误码
 
