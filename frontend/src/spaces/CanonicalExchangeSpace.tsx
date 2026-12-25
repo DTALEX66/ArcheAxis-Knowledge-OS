@@ -159,7 +159,7 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
           })}
         </div>
       </SecondaryRail>
-    <PageHeader sideglassStage eyebrow="资料库" title="导入、导出与互通" actions={parentReturn} />
+    <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title="导入、导出与互通" actions={parentReturn} />
     {/* Keep sessions mounted across tabs; theme updates never key or recreate an editor. */}
     <section hidden={tab!=="originals"} aria-label="原件与转换" id="exchange-original">
       <section className="exchange-card"><h3>导入资料</h3>

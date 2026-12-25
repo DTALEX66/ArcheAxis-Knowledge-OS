@@ -39,7 +39,7 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
       key:id, label, icon:id==="13"?KeyRound:id==="14"?ClipboardCheck:History,
       current:pageId===id, disabled:!onOpenPage, onSelect:()=>onOpenPage?.(id),
     }))} />
-  <PageHeader sideglassStage eyebrow="AI 库" actions={<>{contextActions}{parentReturn}</>}
+  <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="AI 库" actions={<>{contextActions}{parentReturn}</>}
     title={pageId==="13"?(contextPane==="assets"?"可复用知识资产":"知识使用授权"):pageId==="14"?"回答质量与反馈":"调用与处理历史"} />
   {(visited.has("13")||pageId==="13")?<div className="stitch-ai-context-layout" hidden={pageId!=="13"}>
 

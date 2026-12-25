@@ -200,7 +200,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
         <TabsPrimitive.Trigger className="aaos-tab" value="resources"><Cable size={18} aria-hidden/>接入来源与运行设置</TabsPrimitive.Trigger>
       </TabsPrimitive.List>
     </SecondaryRail>}>
-      <PageHeader sideglassStage eyebrow="设置" title="资源与扩展" actions={parentReturn} />
+      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="设置" title="资源与扩展" actions={parentReturn} />
       <div className="stitch-resources">
         <TabsPrimitive.Content value="templates"><div className="template-launcher"><TemplateWorkspace resourceOverview onOpen={id => {
           if (callbacks.current.onOpenDocument) callbacks.current.onOpenDocument(id);

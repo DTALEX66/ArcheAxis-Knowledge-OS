@@ -130,7 +130,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     --sideglass-track:var(--sideglass-rail-size);--sideglass-gap:var(--sideglass-page-gap);
     grid-template-columns:var(--sideglass-track) minmax(0,1fr)!important;
     column-gap:var(--sideglass-gap)!important;min-width:0;
-    transition:grid-template-columns 240ms cubic-bezier(.2,.8,.2,1),column-gap 240ms cubic-bezier(.2,.8,.2,1);
+    --sideglass-dock-duration:240ms;--sideglass-dock-ease:cubic-bezier(.2,.8,.2,1);
+    transition:grid-template-columns var(--sideglass-dock-duration) var(--sideglass-dock-ease),
+      column-gap var(--sideglass-dock-duration) var(--sideglass-dock-ease);
   }
   & [data-sideglass-dock-frame=closed] {--sideglass-track:0px;--sideglass-gap:0px}
   /* These canonical frames have exactly one content wrapper. The legacy
@@ -144,16 +146,23 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & > [data-sideglass-managed-rail] {grid-row:1 / 3!important}
     & > [data-sideglass-stage-header] ~ :is(.stitch-ai-context-layout,.stitch-ai-stage,.sideglass-stage-body):not([hidden]) {margin-block-start:0!important}
   }
-  & [data-sideglass-managed-rail] {min-width:0;max-width:100%;opacity:1;visibility:visible;transition:opacity 180ms ease-out,visibility 0s}
-  & [data-sideglass-dock-frame=open] > [data-sideglass-managed-rail] {
-    position:sticky!important;inset-block-start:var(--sideglass-rail-start);align-self:start;
-    min-block-size:var(--sideglass-rail-available,0px);
+  /* One intact rail surface: its real width is unchanged as the grid
+     track and clip/translation free the actual adjacent work space. */
+  & [data-sideglass-dock-frame] > [data-sideglass-managed-rail] {
+    position:sticky!important;inset-block-start:var(--sideglass-rail-start);align-self:start;justify-self:start;
+    box-sizing:border-box;width:var(--sideglass-rail-size)!important;
+    min-width:0;max-width:none!important;min-block-size:var(--sideglass-rail-available,0px);
+    opacity:1;visibility:visible;transform:translateX(0);
+    clip-path:inset(-48px -48px -48px -24px);
+    transition:transform var(--sideglass-dock-duration) var(--sideglass-dock-ease),
+      clip-path var(--sideglass-dock-duration) var(--sideglass-dock-ease),
+      opacity var(--sideglass-dock-duration) var(--sideglass-dock-ease),visibility 0s;
   }
-  & [data-sideglass-dock-frame=open] > .aaos-page-rail[data-sideglass-managed-rail] > .aaos-secondary-rail {min-block-size:var(--sideglass-rail-available,0px)}
+  & [data-sideglass-dock-frame] > .aaos-page-rail[data-sideglass-managed-rail] > .aaos-secondary-rail {min-block-size:var(--sideglass-rail-available,0px)}
   & [data-sideglass-dock-frame=closed] > [data-sideglass-managed-rail] {
-    overflow:hidden;pointer-events:none;opacity:0;visibility:hidden;box-sizing:border-box;
-    min-width:0;max-width:0!important;padding:0!important;border-width:0!important;
-    transition:opacity 120ms ease-out,visibility 0s 120ms;
+    pointer-events:none;opacity:0;visibility:hidden;transform:translateX(-100%);
+    clip-path:inset(-48px -48px -48px calc(100% - 24px));
+    transition-delay:0s,0s,0s,var(--sideglass-dock-duration);
   }
   & .space-view[data-space-page]:has([data-sideglass-dock-frame]):not([data-space-page="01"],[data-space-page="05"]) {
     padding:4px 24px var(--sideglass-content-end)!important;
@@ -258,6 +267,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--sideglass-rim-light);
     mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
   }
+  /* The outer highlight and inner cold groove are the same physical pane
+     edge in both dock positions. Optical sampling can add refraction when
+     within its existing pixel budget; it does not own the visible boundary. */
+  & .sideglass-stage-body::before {
+    content:"";position:absolute;inset:2px;border-radius:calc(29px - 2px);
+    pointer-events:none;
+    box-shadow:inset 0 1px 1px #ffffffd9,inset 2px 4px 3px #506b8a66,
+      inset -1px -1px 2px #ffffffb3,inset -2px -3px 4px #7794b43b;
+  }
   /* The user's approved home direction: independent transparent desk,
      no giant repeated title or filler cards, one real intent/search and two
      actual task surfaces. Native data/availability controls are unchanged. */
@@ -270,7 +288,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame=closed] {
     --sideglass-track:0px;--sideglass-gap:0px;
-    padding-inline:clamp(24px,4.125vw,66px);
+    padding-inline:24px;
     grid-template-columns:0px minmax(0,1fr) minmax(270px,min(30vw,425px))!important;
   }
   & .orbit-workbench[data-tide-desk] > .desk-rail {grid-area:rail;grid-row:1/-1;align-self:start}
@@ -279,7 +297,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     padding:clamp(20px,calc(6vh - 10px),54px) 0 0!important;margin-inline-start:clamp(0px,4.8vw,79px);
     border:0;background:transparent!important;box-shadow:none!important;
   }
-  & .orbit-workbench[data-sideglass-dock-frame=closed] > .stitch-workbench-summary {justify-self:center;margin-inline-start:0;width:min(100%,858px);text-align:center}
+  & .orbit-workbench[data-sideglass-dock-frame=closed] > .stitch-workbench-summary {justify-self:start;margin-inline-start:max(0px,calc((100% - 858px)/2));width:min(100%,858px);text-align:center}
   & .sideglass-home-greeting {display:flex;gap:10px;align-items:center;color:var(--commercial-fg);font-size:15px;line-height:1.3}
   & .sideglass-home-greeting > span:last-child {color:var(--sideglass-readable-muted);font-size:13px;font-weight:550}
   & .orbit-workbench[data-sideglass-dock-frame=closed] .sideglass-home-greeting {justify-content:center}
@@ -289,7 +307,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     display:grid;gap:12px;padding:0;
   }
   & .orbit-workbench[data-sideglass-dock-frame=closed] > .sideglass-intent {
-    width:min(100%,858px);justify-self:center;margin-inline-start:0;
+    width:min(100%,858px);justify-self:start;margin-inline-start:max(0px,calc((100% - 858px)/2));
+  }
+  & .orbit-workbench[data-sideglass-dock-frame] :is(.stitch-workbench-summary,.sideglass-intent,.stitch-workbench-status,.orbit-next[data-glass-surface=hero],.orbit-recent[data-view]) {
+    transition:width var(--sideglass-dock-duration) var(--sideglass-dock-ease),
+      margin-inline-start var(--sideglass-dock-duration) var(--sideglass-dock-ease),
+      margin-inline-end var(--sideglass-dock-duration) var(--sideglass-dock-ease),
+      transform var(--sideglass-dock-duration) var(--sideglass-dock-ease);
   }
   & .sideglass-intent h3 {
     font-size:clamp(38px,2.75vw,48px)!important;font-weight:650;line-height:1.2;letter-spacing:-1.5px;margin:0 0 12px;
@@ -312,7 +336,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     grid-area:notice;display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:fit-content;max-width:100%;
     justify-self:start;margin-inline-start:clamp(0px,4.8vw,79px);
   }
-  & .orbit-workbench[data-sideglass-dock-frame=closed] > .stitch-workbench-status {justify-self:center;margin-inline-start:0}
+  & .orbit-workbench[data-sideglass-dock-frame=closed] > .stitch-workbench-status {justify-self:start;margin-inline-start:50%;transform:translateX(-50%)}
   & .orbit-workbench[data-tide-desk] > .stitch-workbench-status > .sideglass-read-errors {
     display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 10px;
     border:1px solid color-mix(in srgb,var(--commercial-alert) 25%,transparent);
@@ -331,7 +355,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     display:flex!important;flex-wrap:wrap;flex-direction:row;align-items:center;justify-content:flex-start!important;gap:6px 12px!important;
     border-radius:25px;background:var(--sideglass-control)!important;box-shadow:var(--sideglass-small-shadow)!important;overflow-wrap:anywhere;
   }
-  & .orbit-workbench[data-sideglass-dock-frame=closed] > .tide-reading-column > .orbit-next[data-glass-surface=hero] {justify-self:center;width:min(100%,858px);margin-inline-start:0!important}
+  & .orbit-workbench[data-sideglass-dock-frame=closed] > .tide-reading-column > .orbit-next[data-glass-surface=hero] {justify-self:start;width:min(100%,858px);margin-inline-start:max(0px,calc((100% - 858px)/2))!important}
   & .orbit-workbench[data-tide-desk] .orbit-next :is(.orbit-resume-kicker,h3,p,small,.orbit-resume-actions) {max-width:100%;margin:0}
   & .orbit-workbench[data-tide-desk] .orbit-next h3 {font-size:19px;line-height:1.35;letter-spacing:normal}
   & .orbit-workbench[data-tide-desk] .orbit-next .orbit-resume-kicker {font-size:14px}
@@ -390,6 +414,10 @@ html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][d
   --sideglass-directional-shadow:0 12px 32px -17px #000c,inset 0 1px 2px #91b0cf66,inset 0 -1px 5px #07192977;
   --sideglass-small-shadow:0 3px 15px #0008,inset 0 1px 1px #c8d9e338;
   --sideglass-rim-light:linear-gradient(131deg,#a8bcda99 5%,#b9cae133 16%,transparent 24%,#ffffff8a 33%,#a1bce14a 45%,#7993b222 64%,#a4c9f36b 76%,transparent 90%,#d8edff8a 97%);
+  & .sideglass-stage-body::before {
+    box-shadow:inset 0 1px 1px #d7e8f68a,inset 2px 4px 3px #071422b3,
+      inset -1px -1px 2px #bfdaf252,inset -2px -3px 4px #0c20364d;
+  }
   & .tide-lens {background:linear-gradient(149deg,#1b304c,#223959)}
   & .sideglass-intent h3 {text-shadow:0 1px 5px #000}
 }
@@ -415,14 +443,15 @@ html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][d
   }
 }
 @media(prefers-reduced-motion:reduce) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is([data-sideglass-dock-frame],[data-sideglass-managed-rail]) {transition:none!important}
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is([data-sideglass-dock-frame],[data-sideglass-managed-rail],.orbit-workbench[data-sideglass-dock-frame] :is(.stitch-workbench-summary,.sideglass-intent,.stitch-workbench-status,.orbit-next,.orbit-recent),.aaos-nav-lens) {transition:none!important}
 }
-html[data-optical-motion=off] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is([data-sideglass-dock-frame],[data-sideglass-managed-rail]) {transition:none!important}
+html[data-optical-motion=off] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is([data-sideglass-dock-frame],[data-sideglass-managed-rail],.orbit-workbench[data-sideglass-dock-frame] :is(.stitch-workbench-summary,.sideglass-intent,.stitch-workbench-status,.orbit-next,.orbit-recent),.aaos-nav-lens) {transition:none!important}
 html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   --sideglass-plane:var(--commercial-panel);--sideglass-control:var(--commercial-panel);
   --sideglass-directional-shadow:none;--sideglass-small-shadow:none;--sideglass-pane-blur:0px;--sideglass-control-blur:0px;
   & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > button,.sideglass-home-shortcuts > button,.sideglass-dock-toggle)::after {display:none!important}
   & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent > button,.sideglass-home-shortcuts > button) {backdrop-filter:none!important}
+    & .sideglass-stage-body::before {display:none!important}
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
@@ -430,6 +459,7 @@ html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[dat
     --sideglass-directional-shadow:none;--sideglass-small-shadow:none;--sideglass-pane-blur:0px;--sideglass-control-blur:0px;
     & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > button,.sideglass-home-shortcuts > button,.sideglass-dock-toggle)::after {display:none!important}
     & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent > button,.sideglass-home-shortcuts > button) {backdrop-filter:none!important}
+    & .sideglass-stage-body::before {display:none!important}
   }
 }
 @media(forced-colors:active) {
@@ -575,4 +605,79 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 @media(forced-colors:active) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.fusion-header .tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail):has(> .aaos-nav-lens:not([hidden])) button:is([aria-current],[aria-selected=true],[aria-pressed=true]) {color:ButtonText!important}
+}
+
+/* Owner's compact context rule. The rail already names the selected
+   destination. Only explicitly designated navigation headings without extra
+   content may be visually parked, and only while that exact local rail is
+   open. Heading semantics survive; focus reveals the heading. The body,
+   editor, object actions, return actions and statuses remain mounted. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & [data-sideglass-stage-header][data-sideglass-compact-header] {
+    position:relative;isolation:auto;display:flex!important;flex-wrap:wrap;
+    min-height:0!important;height:auto;gap:6px 12px;
+    margin:0 0 8px!important;padding:2px 0 8px!important;
+    background:transparent!important;border:0!important;border-radius:0!important;
+    box-shadow:none!important;backdrop-filter:none!important;
+  }
+  & [data-sideglass-stage-header][data-sideglass-compact-header]::after {display:none!important}
+  & [data-sideglass-compact-header] .aaos-page-heading {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px}
+  & [data-sideglass-compact-header] .aaos-page-title {
+    font-size:18px!important;font-weight:650!important;line-height:1.4;letter-spacing:0;
+    margin:0!important;padding:0!important;overflow-wrap:anywhere;
+  }
+  & [data-sideglass-compact-header] :is(.aaos-page-eyebrow,.aaos-page-meta,.aaos-page-description) {
+    margin:0!important;line-height:1.4;max-width:100%;overflow-wrap:anywhere;
+  }
+  & [data-sideglass-compact-header] .aaos-page-description {flex-basis:100%}
+  & [data-sideglass-compact-header] .aaos-page-actions {gap:6px}
+  & [data-sideglass-dock-frame=open] [data-sideglass-redundant-navigation]:not(:focus-within) {
+    position:absolute!important;inline-size:1px!important;block-size:1px!important;
+    min-width:0!important;width:1px!important;min-height:0!important;height:1px!important;
+    padding:0!important;margin:0!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;
+  }
+  & [data-sideglass-redundant-navigation] :is(h1,h2):focus-visible {outline:2px solid var(--aaos-focus);outline-offset:3px}
+  & .research-editor > .tide-study-nav {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+  & .research-editor > .tide-study-nav > .tide-back {margin:0!important;flex:none}
+  & .research-editor > .tide-study-nav > [data-sideglass-compact-header] {flex:1 1 260px;width:auto;margin:0!important}
+  /* Keep existing return access at the top of long capability/interop
+     lists. An opaque local strip protects text when content scrolls beneath it;
+     it is not an additional independent glass surface. */
+  & .space-view:is([data-space-page="16"],[data-space-page="17"],[data-space-page="18"]) [data-sideglass-compact-header] {
+    position:sticky;inset-block-start:4px;z-index:4;
+    background:var(--commercial-panel)!important;padding:4px 8px!important;border-radius:8px!important;
+  }
+  & .stitch-exchange-page > [data-sideglass-compact-header] ~ :not(.tide-section-rail,[hidden]) {margin-block-start:8px}
+  /* The former 91px title and page gap no longer consume a separate row.
+     Give that space to the real work surface, not to a blank footer. A
+     short surface fills to the rail's safe bottom; long content may grow
+     in the existing workspace scroll owner. AI has an actual compact
+     toolbar above its surfaces, so its remaining row absorbs the height. */
+  @media(min-width:1240px) {
+    & [data-sideglass-dock-frame] {
+      --sideglass-work-min:max(0px,calc(100dvh - 94px - var(--sideglass-footer-height) - var(--sideglass-content-end)));
+    }
+    & [data-sideglass-dock-frame] .sideglass-stage-body:has(> [data-sideglass-compact-header]) {
+      --sideglass-paper-min:var(--sideglass-work-min);
+    }
+    & .stitch-ai-space[data-sideglass-dock-frame]:has(> [data-sideglass-compact-header]) {
+      block-size:var(--sideglass-work-min);
+      min-block-size:0;
+      grid-template-rows:max-content minmax(0,1fr)!important;
+      overflow:visible;
+      & > :is(.stitch-ai-context-layout,.sideglass-stage-body):not([hidden]) {align-self:stretch}
+      & .sideglass-stage-body:not([hidden]) {min-block-size:min-content}
+      & > .stitch-ai-context-layout:not([hidden]) {
+        align-items:stretch;
+        & > .stitch-ai-object-pane:not([hidden]):not(.sideglass-stage-body) {
+          display:grid;align-items:stretch;min-block-size:min-content;
+        }
+      }
+      & > .stitch-ai-stage:not([hidden]) {align-content:start}
+    }
+  }
+}
+
+html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .sideglass-stage-body::before {
+  display:none!important;
 }

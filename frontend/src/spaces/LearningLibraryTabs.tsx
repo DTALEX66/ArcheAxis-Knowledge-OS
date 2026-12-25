@@ -128,8 +128,8 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
       </nav>}
     </SecondaryRail>
     <div role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}>
-      <PageHeader sideglassStage eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"} actions={parentReturn}/>
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-learning-body">
+      <PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"} actions={parentReturn}/>
       <LearningContentVisible.Provider value={active && !localTab}>
         <div hidden={!!localTab}>{children}</div>
       </LearningContentVisible.Provider>

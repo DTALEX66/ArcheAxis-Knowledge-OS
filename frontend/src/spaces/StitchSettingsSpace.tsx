@@ -90,11 +90,11 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
           </div>
         </SecondaryRail>
       <div className="stitch-settings-content">
-        <PageHeader sideglassStage eyebrow="设置" title={ORBIT_SETTINGS_SECTIONS.find(section => section.id === active)?.label ?? "设置"} />
         {ORBIT_SETTINGS_SECTIONS.map(section => <GlassSurface as="section" material="pane" lens={false} key={section.id}
           className={"sideglass-stage-body stitch-settings-pane stitch-settings-" + section.id + (section.id === "extensions" ? " stitch-settings-plans" : "")}
           role="tabpanel" id={id + "-panel-" + section.id} aria-labelledby={id + "-tab-" + section.id}
           hidden={active!==section.id} tabIndex={0}>
+          <PageHeader sideglassStage sideglassCompact="navigation" eyebrow="设置" title={section.label} />
           {panels[section.id]}
         </GlassSurface>)}
       </div>

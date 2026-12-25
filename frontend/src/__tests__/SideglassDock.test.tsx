@@ -94,4 +94,23 @@ describe("owner-approved Sideglass presentation",()=>{
     await waitFor(()=>expect(container.querySelector(".aaos-page-rail")).not.toHaveAttribute("inert"));
     expect(container.querySelector(".aaos-page-shell")).not.toHaveAttribute("data-sideglass-dock-frame");
   });
+
+  it("notifies only actual geometry changes during rapid reversals without replacing the editor",async()=>{
+    const {container}=render(<Fixture/>);
+    const control=await screen.findByRole("button",{name:"停靠导航"});
+    const frame=container.querySelector<HTMLElement>('.space-view[data-sideglass-active-view="true"] .aaos-page-shell')!;
+    const rail=frame.querySelector(".aaos-page-rail")!,reading=screen.getByLabelText("读位");
+    const states:string[]=[];
+    frame.addEventListener("aaos-sideglass-dock-geometry",()=>states.push(frame.dataset.sideglassDockFrame??"released"));
+    fireEvent.change(reading,{target:{value:"固定 V1 · 未保存读位"}});
+    fireEvent.click(control);expect(rail).toHaveAttribute("inert");
+    fireEvent.click(control);expect(rail).not.toHaveAttribute("inert");
+    fireEvent.click(control);expect(rail).toHaveAttribute("inert");
+    expect(states).toEqual(["closed","open","closed"]);
+    act(()=>window.dispatchEvent(new Event("resize")));
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,55));});
+    expect(states).toEqual(["closed","open","closed"]);
+    expect(screen.getByLabelText("读位")).toBe(reading);
+    expect(reading).toHaveValue("固定 V1 · 未保存读位");
+  });
 });

@@ -39,7 +39,7 @@ export function PageShell({ rail, children, className, label, wide, sideglassSta
   const parts=sideglassStage?React.Children.toArray(children):[];
   return <section className={classes("aaos-page-shell", wide && "aaos-page-shell--wide", className)} aria-label={label}>
     {rail ? <div className="aaos-page-rail">{rail}</div> : null}
-    <div className="aaos-page-content">{sideglassStage?<>{parts[0]}<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body">{parts.slice(1)}</GlassSurface></>:children}</div>
+    <div className="aaos-page-content">{sideglassStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body">{parts}</GlassSurface>:children}</div>
   </section>;
 }
 
@@ -72,8 +72,18 @@ export function SecondaryRail({ title, items, groups, label, className, children
   </GlassSurface>;
 }
 
+/** Prefer a real work heading over a visually parked navigation duplicate.
+ * CSS clipping changes the parent box, not the child's offsetHeight. If a
+ * page has no other focusable heading, its retained heading is still a
+ * valid fallback; focusing it reveals the compact row. */
+export function findPageFocusHeading(host: ParentNode | null | undefined) {
+  const visible = [...(host?.querySelectorAll<HTMLElement>(".space-view h2, .space-view h1, .space-view h3")??[])]
+    .filter(el=>!el.closest("[inert],[hidden],[aria-hidden=true],.sr-only,.aaos-sr-only")&&el.getClientRects().length&&el.offsetHeight>3);
+  return visible.find(el=>!el.closest('[data-sideglass-dock-frame="open"] [data-sideglass-redundant-navigation]:not(:focus-within)')) ?? visible[0];
+}
+
 /** The page heading row. One level, one size, one place for actions. */
-export function PageHeader({ title, eyebrow, description, actions, meta, id, level = 2, className, headingRef, headingProps, sideglassStage=false }: {
+export function PageHeader({ title, eyebrow, description, actions, meta, id, level = 2, className, headingRef, headingProps, sideglassStage=false, sideglassCompact }: {
   title: string;
   eyebrow?: React.ReactNode;
   description?: React.ReactNode;
@@ -83,14 +93,19 @@ export function PageHeader({ title, eyebrow, description, actions, meta, id, lev
   level?: 1 | 2;
   className?: string;
   sideglassStage?:boolean;
+  /** Navigation-only titles repeat the visible rail; toolbars contain real task context. */
+  sideglassCompact?: "navigation" | "toolbar";
   /** The page keeps focus management for its own heading. */
   headingRef?: React.Ref<HTMLHeadingElement>;
   headingProps?: React.HTMLAttributes<HTMLHeadingElement>;
 }) {
   // A page title row is not a landmark: a <header> here would add a second
   // banner to the application shell.
-  return <div className={classes("aaos-page-header", className)} data-sideglass-stage-header={sideglassStage||undefined}>
-    {sideglassStage?<OpticalLayer role="pane"/>:null}
+  const redundant = sideglassStage && sideglassCompact === "navigation" && !actions && !meta && !description;
+  return <div className={classes("aaos-page-header", className)} data-sideglass-stage-header={sideglassStage||undefined}
+    data-sideglass-compact-header={sideglassStage ? sideglassCompact : undefined}
+    data-sideglass-redundant-navigation={redundant||undefined}>
+    {sideglassStage&&!sideglassCompact?<OpticalLayer role="pane"/>:null}
     <div className="aaos-page-heading">
       {eyebrow ? <span className="aaos-page-eyebrow">{eyebrow}</span> : null}
       {level === 1

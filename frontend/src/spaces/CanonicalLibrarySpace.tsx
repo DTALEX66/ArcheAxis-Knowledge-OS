@@ -1462,7 +1462,8 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
           <details className="stitch-library-guide"><summary>集合与视图</summary><p>从集合文档进入保存版表格、列表、看板、日历和画廊；筛选覆盖已加载文档，可继续分页。</p><button type="button" onClick={()=>{setReviewFilter("all");setContentFilter("collection");}}><Table2 size={16} aria-hidden/>查看集合文档</button><button type="button" onClick={()=>onOpenCapability?.("CAP-0020")} disabled={!onOpenCapability}><BookOpen size={16} aria-hidden/>查看集合能力详情</button></details>
         </SecondaryRail>
       <div className="library-content">
-    <PageHeader sideglassStage eyebrow="资料库" title="资料与知识" actions={
+    <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-library-body">
+    <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title="资料与知识" actions={
       <Toolbar label="资料库操作" className="stitch-library-actions">
         {refreshListButton}
         {knowledgeLedger && <Button variant="secondary" aria-expanded={knowledgeLedger.expanded} onClick={knowledgeLedger.onToggle}>{knowledgeLedger.expanded ? "关闭知识账本" : "浏览知识账本"}</Button>}
@@ -1470,7 +1471,6 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         <Button variant="primary" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</Button>
       </Toolbar>
     } />
-    <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-library-body">
     {(refreshingLists||listError||listFailure)?<section className="sideglass-library-read-state" aria-label="资料列表读取状态">{listStatus}</section>:null}
     {knowledgeLedger?.panel}
     {feedback}
@@ -1609,7 +1609,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     const grant=parseAssetGrant(positionAttributes.archeaxis_asset_context_grant);
     const pendingGrantDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="AI 资产授权固定版本记录">
-      {backToLibrary}<PageHeader sideglassStage actions={parentReturn} eyebrow="AI 库授权 · 固定记录只读" title={documentDisplayTitle(document.title)}/>
+      {backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="AI 库授权 · 固定记录只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。只有 AI 库的专属授权流程可核对用途、期限与当前可用性，阅读此记录不授予权限。</p>
       {grant?<><p>本版记录状态：{grant.state==="candidate"?"候选（尚未生效）":grant.state==="revoked"?"已撤回":"已登记授权（当前是否可用仍需核对）"}</p>
         <h3>固定资产 · 第 {grant.asset.version} 版</h3><p>{grant.asset.document_id} · {grant.asset.content_sha256.slice(0,12)}</p>
@@ -1629,7 +1629,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     }catch{/* Unknown record formats remain read-only, never ordinary notes. */}
     const pendingRubricDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="机器评测准则固定版本记录">
-      {backToLibrary}<PageHeader sideglassStage actions={parentReturn} eyebrow="人工机器评测 · 固定准则只读" title={documentDisplayTitle(document.title)}/>
+      {backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="人工机器评测 · 固定准则只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。准则用于人工判断，不代表已通过评测；请在人工机器评测中选择固定版本或创建新准则。</p>
       {rubric?<><h3>准则用途</h3><p>{rubric.purpose}</p><h3>评测项目与预期</h3><ul>{rubric.criteria.map(c=><li key={c.criterion_id}><strong>{c.label}</strong><p>{c.expectation}</p></li>)}</ul></>:<p role="status">此准则格式尚未核对；原始记录保留，不作为正文编辑。</p>}
       {onLibraryView&&<div className="stitch-reader-empty-actions"><button type="button" onClick={()=>onLibraryView("14")}>前往人工机器评测</button><button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button></div>}
@@ -1641,7 +1641,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     const asset=parseAiAsset(positionAttributes.archeaxis_ai_asset);
     const pendingAssetDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="AI 资产固定版本记录">
-      {backToLibrary}<PageHeader sideglassStage actions={parentReturn} eyebrow="AI 库资产 · 固定版本只读" title={documentDisplayTitle(document.title)}/>
+      {backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="AI 库资产 · 固定版本只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。资产用途、内容、评审与采用由 AI 库管理；普通正文编辑不会修改这些业务字段。</p>
       {asset?<><p>当前记录状态：{asset.state==="candidate"?"候选（不代表授权）":asset.state==="adopted"?"已采用（不代表授权）":"已撤回"}</p>
         <h3>资产用途</h3><p>{asset.purpose||"尚未填写"}</p><h3>资产内容（只读）</h3><pre className="stitch-history-text">{typeof asset.content==="string"?asset.content:JSON.stringify(asset.content,null,2)}</pre>
@@ -1658,7 +1658,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
       typeof shape?.schema==="string"&&["archeaxis.imported-course-position/v1","archeaxis.imported-course-position/v2","archeaxis.imported-course-position/v3"].includes(shape.schema);
     const pendingPositionDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="课程阅读位置记录">
-      {backToLibrary}<PageHeader sideglassStage actions={parentReturn} eyebrow="课程内部记录 · 只读" title={documentDisplayTitle(document.title)} />
+      {backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="课程内部记录 · 只读" title={documentDisplayTitle(document.title)} />
       <p>已保存记录 · 第 {document.version} 版。课程阅读位置由学习库管理，不是可编辑知识笔记。</p>
       <p>{recognized?"已识别课程位置记录格式；课程与课时需在学习路径中重新核对。":"此记录格式尚未核对，原始记录保留，不能作为正文编辑。"}</p>
       {onLibraryView&&<div className="stitch-reader-empty-actions"><button type="button" onClick={()=>onLibraryView("06")}>前往学习路径</button><button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button></div>}
@@ -1668,7 +1668,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
   }
   if(journal&&document&&(purpose==="reader"||purpose==="history")){
     const scope=workingContext?.server;
-    return <>{classroom.page}{parentReturn&&!classroom.active?<PageHeader sideglassStage eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>:null}<StudyRecordReader hidden={classroom.active} key={JSON.stringify([document.document_id,document.version,document.content_sha256,scope?.workspace_id,scope?.restore_epoch])}
+    return <>{classroom.page}{parentReturn&&!classroom.active?<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>:null}<StudyRecordReader hidden={classroom.active} key={JSON.stringify([document.document_id,document.version,document.content_sha256,scope?.workspace_id,scope?.restore_epoch])}
       classroom={material=>classroom.trigger(material,busy)}
       record={document} scope={scope&&!scope.recovery_requires_confirmation?scope:undefined} readOnly={purpose==="history"}
       onDirtyChange={dirty=>{
@@ -1681,7 +1681,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         {backToLibrary}
         {libraryToolGroup}
       </SecondaryRail>}
-    <PageHeader sideglassStage eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>
+    <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>
     {!subtitleDesk && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
       {backToLibrary}

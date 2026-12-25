@@ -43,7 +43,10 @@ export function useSideglassDock(){
       if(entry.hidden===null)entry.rail.removeAttribute("aria-hidden");else entry.rail.setAttribute("aria-hidden",entry.hidden);
       if(entry.id===null)entry.rail.removeAttribute("id");else entry.rail.id=entry.id;
       delete entry.rail.dataset.sideglassManagedRail;
-      delete entry.frame.dataset.sideglassDockFrame;
+      if(entry.frame.dataset.sideglassDockFrame!==undefined){
+        delete entry.frame.dataset.sideglassDockFrame;
+        entry.frame.dispatchEvent(new Event("aaos-sideglass-dock-geometry",{bubbles:true}));
+      }
       if(entry.availableBlock)entry.rail.style.setProperty("--sideglass-rail-available",entry.availableBlock,entry.availablePriority);
       else entry.rail.style.removeProperty("--sideglass-rail-available");
     };
@@ -73,7 +76,12 @@ export function useSideglassDock(){
         if(!state.current&&rail.contains(document.activeElement))moveFocus();
         rail.toggleAttribute("inert",entry.inert||!state.current);
         if(!state.current)rail.setAttribute("aria-hidden","true");else if(entry.hidden===null)rail.removeAttribute("aria-hidden");else rail.setAttribute("aria-hidden",entry.hidden);
-        frame.dataset.sideglassDockFrame=state.current?"open":"closed";
+        const geometry=state.current?"open":"closed";
+        if(frame.dataset.sideglassDockFrame!==geometry){
+          frame.dataset.sideglassDockFrame=geometry;
+          // Instant/reduced-motion movement may not cause ResizeObserver.
+          frame.dispatchEvent(new Event("aaos-sideglass-dock-geometry",{bubbles:true}));
+        }
         if(center&&center.clientHeight>0){
           // Reserve the shared workspace bottom. Use the live host's vertical
           // geometry rather than a fixed viewport cap or another Dockview group's size.

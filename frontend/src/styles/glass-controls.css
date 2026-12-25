@@ -41,8 +41,8 @@
 .aaos-gc-range[data-gc-disabled] .aaos-gc-range-decor {opacity:.6}
 .aaos-gc-range[data-gc-disabled] input {cursor:not-allowed}
 /* Disable optical/press movement when the already-existing effective appearance requires it. */
-html[data-optical-motion=off] .aaos-gc-selected-lens,html[data-aaos-surface-style=classic-flat] .aaos-gc-selected-lens {transition:none}
-html[data-optical-motion=off] .aaos-gc-thumb,html[data-aaos-surface-style=classic-flat] .aaos-gc-thumb {transform:none!important}
+html[data-optical-motion=off] .aaos-gc-selected-lens {transition:none}
+html[data-optical-motion=off] .aaos-gc-thumb {transform:none!important}
 html[data-aaos-surface-style=classic-flat] :is(.aaos-gc-segments,.aaos-gc-selected-lens,.aaos-gc-thumb),html[data-sideglass-solid=true] :is(.aaos-gc-segments,.aaos-gc-selected-lens,.aaos-gc-thumb) {background:var(--commercial-panel,var(--ax-panel));box-shadow:none;backdrop-filter:none}
 html[data-aaos-surface-style=classic-flat] .aaos-gc-selected-lens {background:var(--commercial-soft,var(--ax-panel))}
 html[data-aaos-surface-style=classic-flat] :is(.aaos-gc-selected-lens,.aaos-gc-thumb) .optical-film {visibility:hidden}

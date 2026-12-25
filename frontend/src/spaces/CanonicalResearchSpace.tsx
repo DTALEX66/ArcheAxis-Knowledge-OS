@@ -832,8 +832,8 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
         {key:"documents", label:"研究文档与版本", icon:History, onSelect:openResearchDocuments},
       ]}/>
     <div className="tide-study-wrap" ref={researchRegion} tabIndex={-1} data-section="research">
-      <PageHeader sideglassStage eyebrow="研究空间" title="研究库" headingRef={researchHeading} headingProps={{tabIndex:-1}} />
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-research-library">
+      <PageHeader sideglassStage sideglassCompact="navigation" eyebrow="研究空间" title="研究库" headingRef={researchHeading} headingProps={{tabIndex:-1}} />
       {first||hasDraft ? <div className="tide-study-hero">
         <div>
           <p>{hasDraft?"本次草稿":"已保存的研究"}</p>
@@ -886,7 +886,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       epoch.current++;historyGeneration.current++;
       clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
     }}><ArrowLeft size={16}/>返回</button>}
-      <PageHeader sideglassStage eyebrow={<>研究库　/　{documentDisplayTitle(shown?.title??b.title)}</>}
+      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow={<>研究库　/　{documentDisplayTitle(shown?.title??b.title)}</>}
         title={shown ? shownValue?.question||shown.title : b.value.question.trim()||"新研究问题"}
         headingRef={researchHeading} headingProps={{tabIndex:-1}} />
     </header>

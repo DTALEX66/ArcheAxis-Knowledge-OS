@@ -226,7 +226,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
         <TabsPrimitive.Trigger className="aaos-tab" value="details"><Layers size={18} aria-hidden/>能力详情</TabsPrimitive.Trigger>
       </TabsPrimitive.List>
     </SecondaryRail>}>
-      <PageHeader sideglassStage eyebrow="设置" actions={parentReturn} title={activeTab==="details" ? "能力详情" : "全部能力与未来蓝图"} meta={<span>{CAPABILITY_CATALOG.entries.length} 个能力族 · {CAPABILITY_DESIGN_DETAIL_COUNT} 条设计细项</span>} />
+      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="设置" actions={parentReturn} title={activeTab==="details" ? "能力详情" : "全部能力与未来蓝图"} meta={<span>{CAPABILITY_CATALOG.entries.length} 个能力族 · {CAPABILITY_DESIGN_DETAIL_COUNT} 条设计细项</span>} />
       <div className="stitch-capability-space">
         <TabsPrimitive.Content value="catalog">{catalog}</TabsPrimitive.Content>
         {/* Returning to the same capability keeps expanded read-only evidence. The

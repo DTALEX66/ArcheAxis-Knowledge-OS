@@ -1,3 +1,4 @@
+import {findPageFocusHeading} from "../design-system/shell";
 import { useSideglassDock } from '../design-system/useSideglassDock';
 import { OpticalLayer, OpticalWall } from '../design-system/OpticalLayer';
 import { ClassroomLocation } from "../spaces/ReaderClassroom";
@@ -271,8 +272,7 @@ function AppBody() {
       if(pageFocus.current!==uiPageId||++tries>32)return;
       if(!workspaceDialogOpen()){
         const host=document.querySelector(".app-shell .fusion-desk main");
-        const heading=Array.from(host?.querySelectorAll<HTMLElement>(".space-view h2, .space-view h1, .space-view h3")??[])
-          .find(el=>!el.closest("[inert],[hidden],[aria-hidden=true],.sr-only,.aaos-sr-only")&&el.getClientRects().length&&el.offsetHeight>3);
+        const heading=findPageFocusHeading(host);
         if(heading){
           pageFocus.current=null;
           const startup=firstPageFocus.current;

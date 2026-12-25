@@ -263,7 +263,10 @@ export function OpticalLayer({role}:{role:Role}) {
     const still=matchMedia('(prefers-reduced-motion: reduce)');
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
     if(!ctx)return;
-    let frame=0,shift=0,previous='',previousPixels:ImageData|undefined;
+    let frame=0,shift=0,previous='',previousPixels:ImageData|undefined,lastMovingPaint=-Infinity;
+    const dockMotion=new Map<Element,Set<string>>();
+    const dockProperties=new Set(['grid-template-columns','column-gap','transform','clip-path','width','margin-left','margin-right','margin-inline-start','margin-inline-end']);
+    const moving=()=>dockMotion.size>0&&!still.matches&&document.documentElement.dataset.opticalMotion!=='off';
     const id='local-lens-'+(++serial);
     const fallback=()=>{layer.replaceChildren();previous='';previousPixels=undefined;host.dataset.optic='solid';delete host.dataset.sideglassRim;};
     const edgeOnly=Boolean(host.closest('[data-sideglass-authority],.sideglass-qi-settings'));
@@ -271,22 +274,35 @@ export function OpticalLayer({role}:{role:Role}) {
       frame=0;
       if(solid.matches||f.solidControls)return fallback();
       const w=layer.clientWidth,h=layer.clientHeight;
+      // Keep the expensive large plane's existing rim during a short dock
+      // animation. Its CSS edge stays intact; the settled bounds resample
+      // exactly once. Small moving rims sample at <=30 Hz and <=1x.
+      const inMotion=edgeOnly&&moving();
+      if(inMotion&&role==='pane')return;
       if(!w||!h||w*h>1300000)return fallback();
       const radius=Math.min(parseFloat(getComputedStyle(host).borderTopLeftRadius)||18,w/2,h/2);
-      const dpr=Math.min(2,devicePixelRatio,Math.sqrt(1800000/(w*h)));
+      const now=performance.now();
+      if(inMotion&&now-lastMovingPaint<34){schedule();return;}
+      if(inMotion)lastMovingPaint=now;
+      else lastMovingPaint=-Infinity;
+      const dpr=Math.min(inMotion?1:2,devicePixelRatio,Math.sqrt(1800000/(w*h)));
       if(edgeOnly){
         let pixels=rimSources.get(source);
         if(!pixels){const input=source.getContext('2d',{willReadFrequently:true});if(!input||!source.width||!source.height)return fallback();pixels=input.getImageData(0,0,source.width,source.height);rimSources.set(source,pixels);}
         const rect=layer.getBoundingClientRect();
         const key=[w,h,radius,dpr,rect.left,rect.top,source.width,source.height].join('/');
-        if(previous===key&&previousPixels===pixels&&layer.firstElementChild===canvas)return;
+        if(previous===key&&previousPixels===pixels&&layer.firstElementChild===canvas){if(inMotion)schedule();return;}
         const edge=rasterizeSideglassRim(pixels,{x:rect.left,y:rect.top,width:w,height:h,radius,viewportWidth:innerWidth,viewportHeight:innerHeight,dpr,refraction:f.refraction,light:f.light,dark});
         if(!edge)return fallback();
-        if(previous!==key||layer.firstElementChild!==canvas){
-          canvas.width=edge.width;canvas.height=edge.height;canvas.style.filter='none';layer.replaceChildren(canvas);previous=key;
-        }
+        if(canvas.width!==edge.width)canvas.width=edge.width;
+        if(canvas.height!==edge.height)canvas.height=edge.height;
+        canvas.style.filter='none';
+        if(layer.firstElementChild!==canvas)layer.replaceChildren(canvas);
+        previous=key;
         const imageData=ctx.createImageData(edge.width,edge.height);imageData.data.set(edge.data);ctx.putImageData(imageData,0,0);previousPixels=pixels;
-        host.dataset.sideglassRim='edge';host.dataset.optic='lens';return;
+        host.dataset.sideglassRim='edge';host.dataset.optic='lens';
+        if(inMotion)schedule();
+        return;
       }
       if(!CSS.supports('filter','url(#'+id+')'))return fallback();
       const key=[w,h,radius,dpr].join('/');
@@ -353,14 +369,36 @@ export function OpticalLayer({role}:{role:Role}) {
     const target=role==='selection'?host.parentElement??host:host;
     const realign=(event:Event)=>{if(event.target instanceof Element && event.target!==host && event.target.contains(host))schedule();};
     const settle=()=>schedule();
+    const geometryChange=(event:Event)=>{
+      if(event.target instanceof Element&&event.target.contains(host)){
+        if(!event.target.hasAttribute('data-sideglass-dock-frame'))dockMotion.clear();
+        schedule();
+      }
+    };
+    const transition=(event:TransitionEvent)=>{
+      const target=event.target;
+      if(!edgeOnly||!(target instanceof Element)||!target.contains(host)||event.pseudoElement||!dockProperties.has(event.propertyName))return;
+      if(event.type==='transitionrun'){
+        if(!target.closest('[data-sideglass-dock-frame]'))return;
+        const keys=dockMotion.get(target)??new Set<string>();keys.add(event.propertyName);dockMotion.set(target,keys);
+      }else{
+        if(!dockMotion.has(target))return;
+        const keys=dockMotion.get(target);keys?.delete(event.propertyName);if(!keys?.size)dockMotion.delete(target);
+      }
+      schedule();
+    };
     document.addEventListener('scroll',realign,true);
+    document.addEventListener('aaos-sideglass-dock-geometry',geometryChange,true);
+    document.addEventListener('transitionrun',transition,true);
+    document.addEventListener('transitionend',transition,true);
+    document.addEventListener('transitioncancel',transition,true);
     host.addEventListener('transitionend',settle);
     const observer=new ResizeObserver(schedule);observer.observe(layer);
     source.addEventListener('paint',schedule);solid.addEventListener('change',reset);still.addEventListener('change',reset);
     target.addEventListener('pointermove',move,{passive:true});target.addEventListener('pointerleave',reset);
     canvas.addEventListener('contextlost',fallback);canvas.addEventListener('contextrestored',schedule);
     schedule();
-    return ()=>{document.removeEventListener('scroll',realign,true);host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',fallback);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
+    return ()=>{document.removeEventListener('scroll',realign,true);document.removeEventListener('aaos-sideglass-dock-geometry',geometryChange,true);document.removeEventListener('transitionrun',transition,true);document.removeEventListener('transitionend',transition,true);document.removeEventListener('transitioncancel',transition,true);dockMotion.clear();host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',fallback);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
   },[scene,role]);
   return scene?<span className="optical-film" aria-hidden="true" ref={holder}/>:null;
 }
