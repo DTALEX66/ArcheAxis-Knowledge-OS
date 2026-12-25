@@ -858,3 +858,338 @@ async fn late_return_after_expiry_is_not_published() {
     assert!(receipt["channels"].is_null(), "{receipt}");
     assert_eq!(count(&ex, "SELECT count(*) FROM sources").await, 0);
 }
+
+/// Unreadable capability settings are unavailable authority: the grant is still admitted into a
+/// pending run, but the executor refuses before spawning its worker and the handler keeps the
+/// outcome UNKNOWN. The retained identity must not silently restart, and no source is published.
+#[tokio::test]
+async fn unreadable_capability_settings_refuses_before_worker_and_retains_unknown_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let ex = open(dir.path(), &script(false)).await;
+    let router = archeaxis_api::runtime::router(ex.clone());
+    let s = scope(&ex).await;
+    let issued = grant(
+        &router,
+        &ex,
+        "spaced repetition",
+        &["community"],
+        1,
+        None,
+        PURPOSE,
+        300,
+    )
+    .await;
+    let id = issued["grant_id"].as_str().unwrap().to_string();
+    ex.store()
+        .submit_wait(|conn| {
+            conn.execute(
+                "ALTER TABLE capability_settings RENAME TO capability_settings_unavailable",
+                [],
+            )
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let body = search_body(
+        &s,
+        "settings_unreadable",
+        "spaced repetition",
+        &["community"],
+        1,
+        PURPOSE,
+        &id,
+    );
+    let (status, refusal) = call(&router, SEARCH, body.clone(), "human").await;
+    assert_eq!(status, 503, "{refusal}");
+    assert_eq!(
+        refusal["reason_code"], "public_query_result_unknown_retain_request",
+        "{refusal}"
+    );
+    assert_eq!(refusal["knowledge_admission"], "not_executed", "{refusal}");
+    assert_eq!(
+        calls(dir.path()),
+        None,
+        "unreadable capability settings must not start the public worker"
+    );
+    assert_eq!(
+        count(
+            &ex,
+            "SELECT count(*) FROM public_research_runs WHERE request_id='settings_unreadable' AND state='pending'"
+        )
+        .await,
+        1,
+        "the admitted run must remain pending/unknown, not fabricated terminal"
+    );
+    assert_eq!(
+        count(&ex, "SELECT count(*) FROM sources").await,
+        0,
+        "unreadable settings must publish nothing"
+    );
+    let (status, receipt) = read(&ex, &router, &s, "settings_unreadable").await;
+    assert_eq!(status, 200, "{receipt}");
+    assert_eq!(receipt["state"], "unknown", "{receipt}");
+    assert!(receipt["channels"].is_null(), "{receipt}");
+    assert_eq!(receipt["knowledge_admission"], "not_executed", "{receipt}");
+
+    ex.store()
+        .submit_wait(|conn| {
+            conn.execute(
+                "ALTER TABLE capability_settings_unavailable RENAME TO capability_settings",
+                [],
+            )
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    // Once settings are readable again, the retained UNKNOWN identity still cannot silently rerun.
+    let (status, refusal) = call(&router, SEARCH, body, "human").await;
+    assert_eq!(status, 409, "{refusal}");
+    assert_eq!(
+        refusal["reason_code"], "public_query_prior_execution_unknown",
+        "{refusal}"
+    );
+    assert_eq!(calls(dir.path()), None);
+}
+
+/// Wrong workspace scope is refused before any worker: the current-identity fence rejects a
+/// request naming another workspace, and a persisted grant bound to another workspace is refused
+/// by the binding check. Revocation keeps its strict body/id shape and never touches receipts.
+#[tokio::test]
+async fn wrong_workspace_scope_and_revoke_shape_never_start_a_worker() {
+    let dir = tempfile::tempdir().unwrap();
+    let ex = open(dir.path(), &script(false)).await;
+    let router = archeaxis_api::runtime::router(ex.clone());
+    let s = scope(&ex).await;
+    let issued = grant(
+        &router,
+        &ex,
+        "spaced repetition",
+        &["community"],
+        1,
+        None,
+        PURPOSE,
+        300,
+    )
+    .await;
+    let id = issued["grant_id"].as_str().unwrap().to_string();
+    let other_workspace = "0".repeat(32);
+
+    let mut wrong_request = search_body(
+        &s,
+        "wrong_workspace",
+        "spaced repetition",
+        &["community"],
+        1,
+        PURPOSE,
+        &id,
+    );
+    wrong_request["workspace_id"] = json!(other_workspace);
+    let (status, refusal) = call(&router, SEARCH, wrong_request, "human").await;
+    assert_eq!(status, 409, "{refusal}");
+    assert_eq!(
+        refusal["reason_code"], "workspace_identity_or_restore_changed",
+        "{refusal}"
+    );
+    assert_eq!(refusal["knowledge_admission"], "not_executed", "{refusal}");
+    assert_eq!(calls(dir.path()), None);
+    assert_eq!(
+        count(&ex, "SELECT count(*) FROM public_research_runs").await,
+        0
+    );
+
+    // A grant record that names a different workspace than the current request is a scope
+    // mismatch, refused before the worker. (Synthetic tamper probe of the binding guard.)
+    let key = format!("public_research_egress_{id}");
+    let injected = other_workspace.clone();
+    ex.store()
+        .submit_wait(move |conn| {
+            conn.execute(
+                "UPDATE workspace_meta SET value=json_set(value,'$.workspace_id',?2) WHERE key=?1",
+                rusqlite::params![key, injected],
+            )
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let (status, refusal) = call(
+        &router,
+        SEARCH,
+        search_body(
+            &s,
+            "other_workspace_grant",
+            "spaced repetition",
+            &["community"],
+            1,
+            PURPOSE,
+            &id,
+        ),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert_eq!(
+        refusal["reason_code"], "public_query_egress_scope_changed",
+        "{refusal}"
+    );
+    assert_eq!(calls(dir.path()), None);
+    assert_eq!(
+        count(&ex, "SELECT count(*) FROM public_research_runs").await,
+        0
+    );
+
+    // Unknown/malformed grant ids on revoke are 404; an extra field is a strict 422 body refusal.
+    for unknown in [format!("eg_{}", "0".repeat(32)), "not-a-grant".to_owned()] {
+        let (status, refusal) = call(&router, REVOKE, json!({"grant_id": unknown}), "human").await;
+        assert_eq!(status, 404, "{unknown}: {refusal}");
+        assert_eq!(
+            refusal["reason_code"], "public_query_egress_unknown",
+            "{unknown}: {refusal}"
+        );
+    }
+    let (status, refusal) = call(
+        &router,
+        REVOKE,
+        json!({"grant_id": id, "extra": true}),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 422, "{refusal}");
+    assert_eq!(
+        refusal["reason_code"], "public_egress_revoke_body_invalid",
+        "{refusal}"
+    );
+    assert_eq!(calls(dir.path()), None);
+    assert_eq!(
+        count(&ex, "SELECT count(*) FROM public_research_runs").await,
+        0
+    );
+}
+
+/// Historical receipts and citations remain usable after the consumed grant is revoked: read,
+/// list and materialize work without a fresh grant, an exact terminal replay performs no new
+/// network I/O, and a new identity still cannot reuse the revoked grant.
+#[tokio::test]
+async fn revoked_consumed_grant_keeps_old_receipt_list_materialize_and_cached_replay() {
+    let dir = tempfile::tempdir().unwrap();
+    let ex = open(dir.path(), &script(false)).await;
+    let router = archeaxis_api::runtime::router(ex.clone());
+    let s = scope(&ex).await;
+    let issued = grant(
+        &router,
+        &ex,
+        "spaced repetition",
+        &["community"],
+        1,
+        None,
+        PURPOSE,
+        300,
+    )
+    .await;
+    let id = issued["grant_id"].as_str().unwrap().to_string();
+    let body = search_body(
+        &s,
+        "old_complete",
+        "spaced repetition",
+        &["community"],
+        1,
+        PURPOSE,
+        &id,
+    );
+    let (status, receipt) = call(&router, SEARCH, body.clone(), "human").await;
+    assert_eq!(status, 200, "{receipt}");
+    assert_eq!(receipt["state"], "complete", "{receipt}");
+    assert_eq!(calls(dir.path()).as_deref(), Some("1"));
+
+    // Revoke the consumed grant. The historical receipt and citation must stay available.
+    let (status, revoked) = call(&router, REVOKE, json!({"grant_id": id}), "human").await;
+    assert_eq!(status, 200, "{revoked}");
+    assert_eq!(revoked["state"], "revoked", "{revoked}");
+    assert_eq!(revoked["request_id"], "old_complete", "{revoked}");
+    assert!(
+        revoked["consumed_at"].as_u64().is_some(),
+        "a consumed grant records consumed_at: {revoked}"
+    );
+
+    let (status, read_back) = read(&ex, &router, &s, "old_complete").await;
+    assert_eq!((status, read_back), (200, receipt.clone()));
+
+    let (status, journal) = call(
+        &router,
+        "/api/v1/research/public/list",
+        json!({"workspace_id": s["workspace_id"], "restore_epoch": s["restore_epoch"]}),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{journal}");
+    assert_eq!(journal["schema"], "archeaxis.public-research-journal/v1");
+    assert_eq!(journal["scope"], "latest_requests_only");
+    assert!(
+        journal["receipts"]
+            .as_array()
+            .unwrap()
+            .contains(&receipt),
+        "the revoked grant must not remove the old receipt from list: {journal}"
+    );
+
+    let (status, selection) = call(
+        &router,
+        "/api/v1/research/public/materialize",
+        json!({
+            "workspace_id": s["workspace_id"],
+            "restore_epoch": s["restore_epoch"],
+            "request_id": "old_complete",
+            "family": "community",
+            "hit_id": "stackexchange:academia:question:69100"
+        }),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 200, "{selection}");
+    assert_eq!(
+        selection["schema"], "archeaxis.public-research-selection/v1",
+        "{selection}"
+    );
+    assert_eq!(selection["request_id"], "old_complete", "{selection}");
+    assert_eq!(selection["family"], "community", "{selection}");
+    assert_eq!(selection["knowledge_admission"], "not_executed", "{selection}");
+    assert_ne!(selection["reference"], selection["raw_reference"]);
+    assert_eq!(
+        calls(dir.path()).as_deref(),
+        Some("1"),
+        "read/list/materialize must not call the public worker"
+    );
+    assert_eq!(
+        count(&ex, "SELECT count(*) FROM knowledge").await,
+        0,
+        "materializing a citation never admits it as knowledge"
+    );
+
+    // Exact terminal replay is a historical read: it succeeds with no grant and no new I/O.
+    let (status, replayed) = call(&router, SEARCH, body, "human").await;
+    assert_eq!(status, 200, "{replayed}");
+    assert_eq!(replayed, receipt);
+    assert_eq!(calls(dir.path()).as_deref(), Some("1"));
+
+    // A new identity still cannot reuse the revoked grant.
+    let (status, refusal) = call(
+        &router,
+        SEARCH,
+        search_body(
+            &s,
+            "after_revoke_new",
+            "spaced repetition",
+            &["community"],
+            1,
+            PURPOSE,
+            &id,
+        ),
+        "human",
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert_eq!(
+        refusal["reason_code"], "public_query_egress_revoked",
+        "{refusal}"
+    );
+    assert_eq!(calls(dir.path()).as_deref(), Some("1"));
+}

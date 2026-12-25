@@ -140,6 +140,10 @@ pub enum Operation {
     PublicResearchList,
     PublicResearchCancel,
     PublicResearchMaterialize,
+    // B01 R3: the only two egress grant commands the desktop host may issue; both map
+    // to the existing human-only Core routes and accept only their strict body fields.
+    PublicResearchEgressGrant,
+    PublicResearchEgressRevoke,
     OperationReadiness,
     CharacterMemoryGet,
     CharacterMemoryApply,
@@ -315,6 +319,224 @@ fn learning_item_key(payload: &Value) -> Result<String, String> {
         return Err("CORE_COMMAND_ID_INVALID".into());
     }
     id(payload, "item_key")
+}
+
+const PUBLIC_RESEARCH_EGRESS_DESTINATION: &str = "public_research";
+const PUBLIC_RESEARCH_EGRESS_TTL_MAX_SECONDS: u64 = 3600;
+const PUBLIC_RESEARCH_PAYLOAD_INVALID: &str = "CORE_COMMAND_PUBLIC_RESEARCH_PAYLOAD_INVALID";
+const PUBLIC_RESEARCH_EGRESS_INVALID: &str = "CORE_COMMAND_PUBLIC_RESEARCH_EGRESS_INVALID";
+const PUBLIC_RESEARCH_EGRESS_REQUIRED: &str = "CORE_COMMAND_PUBLIC_RESEARCH_EGRESS_REQUIRED";
+
+fn public_research_hex32(value: &str) -> bool {
+    value.len() == 32
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn public_research_purpose(value: &str) -> bool {
+    // Mirrors valid_purpose in crates/archeaxis-domain/src/public_research.rs. There is no
+    // enumerated purpose list in Core; the bound is nonblank/trimmed/128 bytes/no controls.
+    !value.trim().is_empty()
+        && value.len() <= 128
+        && value == value.trim()
+        && !value.chars().any(char::is_control)
+}
+
+fn public_research_egress_id(value: &str) -> bool {
+    value
+        .strip_prefix("eg_")
+        .is_some_and(|hex| hex.len() == 32 && public_research_hex32(hex))
+}
+
+fn public_research_query(value: &str) -> bool {
+    !value.trim().is_empty()
+        && value.len() <= 4000
+        && value.chars().count() <= 1000
+        && !value.chars().any(char::is_control)
+}
+
+fn public_research_families(value: &Value) -> bool {
+    let Some(items) = value.as_array() else {
+        return false;
+    };
+    if items.is_empty() || items.len() > 3 {
+        return false;
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    items.iter().all(|item| {
+        let Some(family) = item.as_str() else {
+            return false;
+        };
+        let allowed = matches!(family, "encyclopedia" | "community" | "research");
+        let fresh = !seen.contains(&family);
+        seen.push(family);
+        allowed && fresh
+    })
+}
+
+/// Public research commands carry exactly one strict `body` object. Any outer url/endpoint/
+/// headers/extra key is a transport override and is refused before an HTTP request exists.
+fn public_research_body(payload: &Value) -> Result<&serde_json::Map<String, Value>, String> {
+    let fields = payload
+        .as_object()
+        .ok_or(PUBLIC_RESEARCH_PAYLOAD_INVALID)?;
+    if fields.len() != 1 || !fields.contains_key("body") {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    fields["body"]
+        .as_object()
+        .ok_or_else(|| PUBLIC_RESEARCH_PAYLOAD_INVALID.to_owned())
+}
+
+/// The plan fields shared by grant creation and search, bounded exactly like Core's Request.
+/// `allow` is the full field whitelist; `required` is the subset that must be present.
+fn validate_public_research_plan(
+    body: &serde_json::Map<String, Value>,
+    allow: &[&str],
+    required: &[&str],
+) -> Result<(), String> {
+    if body.keys().any(|key| !allow.contains(&key.as_str()))
+        || required.iter().any(|key| !body.contains_key(*key))
+        || !body
+            .get("workspace_id")
+            .and_then(Value::as_str)
+            .is_some_and(public_research_hex32)
+        || !body
+            .get("restore_epoch")
+            .and_then(Value::as_str)
+            .is_some_and(|value| value == "initial" || public_research_hex32(value))
+        || !body
+            .get("query")
+            .and_then(Value::as_str)
+            .is_some_and(public_research_query)
+        || !body.get("families").is_some_and(public_research_families)
+        || !body
+            .get("limit")
+            .and_then(Value::as_u64)
+            .is_some_and(|value| (1..=3).contains(&value))
+        || body
+            .get("community_site")
+            .is_some_and(|value| !matches!(value.as_str(), Some("academia" | "stats")))
+    {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(())
+}
+
+fn public_research_egress_grant_body(payload: &Value) -> Result<Value, String> {
+    let body = public_research_body(payload)?;
+    validate_public_research_plan(
+        body,
+        &[
+            "workspace_id",
+            "restore_epoch",
+            "query",
+            "families",
+            "limit",
+            "community_site",
+            "purpose",
+            "destination",
+            "ttl_seconds",
+        ],
+        &[
+            "workspace_id",
+            "restore_epoch",
+            "query",
+            "families",
+            "limit",
+            "purpose",
+            "destination",
+            "ttl_seconds",
+        ],
+    )?;
+    let purpose = body
+        .get("purpose")
+        .and_then(Value::as_str)
+        .ok_or(PUBLIC_RESEARCH_PAYLOAD_INVALID)?;
+    if !public_research_purpose(purpose)
+        || body.get("destination").and_then(Value::as_str)
+            != Some(PUBLIC_RESEARCH_EGRESS_DESTINATION)
+        || !body
+            .get("ttl_seconds")
+            .and_then(Value::as_u64)
+            .is_some_and(|value| (1..=PUBLIC_RESEARCH_EGRESS_TTL_MAX_SECONDS).contains(&value))
+    {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(Value::Object(body.clone()))
+}
+
+fn public_research_egress_revoke_body(payload: &Value) -> Result<Value, String> {
+    let body = public_research_body(payload)?;
+    if body.len() != 1
+        || !body
+            .get("grant_id")
+            .and_then(Value::as_str)
+            .is_some_and(public_research_egress_id)
+    {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(Value::Object(body.clone()))
+}
+
+/// Search preflight: a new public query must name both its purpose and a well-formed one-time
+/// egress grant. Missing values are `..._EGRESS_REQUIRED`; malformed values are
+/// `..._EGRESS_INVALID`; any of them is refused in `route`, before execute builds a client.
+fn public_research_search_body(payload: &Value) -> Result<Value, String> {
+    let body = public_research_body(payload)?;
+    let purpose = body.get("purpose").filter(|value| !value.is_null());
+    let grant = body.get("egress_grant").filter(|value| !value.is_null());
+    let (Some(purpose), Some(grant)) = (purpose, grant) else {
+        return Err(PUBLIC_RESEARCH_EGRESS_REQUIRED.into());
+    };
+    let purpose = purpose
+        .as_str()
+        .ok_or(PUBLIC_RESEARCH_EGRESS_INVALID)?;
+    let grant = grant.as_str().ok_or(PUBLIC_RESEARCH_EGRESS_INVALID)?;
+    if purpose.trim().is_empty() || grant.is_empty() {
+        return Err(PUBLIC_RESEARCH_EGRESS_REQUIRED.into());
+    }
+    if !public_research_purpose(purpose) || !public_research_egress_id(grant) {
+        return Err(PUBLIC_RESEARCH_EGRESS_INVALID.into());
+    }
+    validate_public_research_plan(
+        body,
+        &[
+            "request_id",
+            "workspace_id",
+            "restore_epoch",
+            "query",
+            "families",
+            "limit",
+            "community_site",
+            "purpose",
+            "egress_grant",
+        ],
+        &[
+            "request_id",
+            "workspace_id",
+            "restore_epoch",
+            "query",
+            "families",
+            "limit",
+            "purpose",
+            "egress_grant",
+        ],
+    )?;
+    let request_id = body
+        .get("request_id")
+        .and_then(Value::as_str)
+        .ok_or(PUBLIC_RESEARCH_PAYLOAD_INVALID)?;
+    if request_id.is_empty()
+        || request_id.len() > 128
+        || !request_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(Value::Object(body.clone()))
 }
 
 fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), String> {
@@ -929,7 +1151,7 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
         PublicResearchSearch => (
             "POST",
             "/api/v1/research/public/search".into(),
-            Some(body()?),
+            Some(public_research_search_body(p)?),
         ),
         PublicResearchRead => ("POST", "/api/v1/research/public/read".into(), Some(body()?)),
         PublicResearchList => ("POST", "/api/v1/research/public/list".into(), Some(body()?)),
@@ -942,6 +1164,16 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             "POST",
             "/api/v1/research/public/materialize".into(),
             Some(body()?),
+        ),
+        PublicResearchEgressGrant => (
+            "POST",
+            "/api/v1/research/public/egress-grants".into(),
+            Some(public_research_egress_grant_body(p)?),
+        ),
+        PublicResearchEgressRevoke => (
+            "POST",
+            "/api/v1/research/public/egress-grants/revoke".into(),
+            Some(public_research_egress_revoke_body(p)?),
         ),
         MaterialContextPrepare => ("POST", "/api/v1/material/context".into(), Some(body()?)),
         MaterialQuestionCancel => (
@@ -1761,6 +1993,432 @@ mod benchmark_routes {
     }
 }
 
+#[cfg(test)]
+mod public_research_egress_routes {
+    use super::*;
+    use serde_json::json;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    const WORKSPACE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const EPOCH: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    const GRANT: &str = "eg_cccccccccccccccccccccccccccccccc";
+
+    fn request(operation: &str, payload: Value) -> Request {
+        serde_json::from_value(json!({"operation":operation,"payload":payload})).unwrap()
+    }
+
+    fn with(body: &Value, key: &str, value: Value) -> Value {
+        let mut next = body.clone();
+        next[key] = value;
+        next
+    }
+
+    fn without(body: &Value, key: &str) -> Value {
+        let mut next = body.clone();
+        next.as_object_mut().unwrap().remove(key);
+        next
+    }
+
+    fn grant_body() -> Value {
+        json!({
+            "workspace_id": WORKSPACE,
+            "restore_epoch": EPOCH,
+            "query": "spaced repetition",
+            "families": ["community"],
+            "limit": 1,
+            "purpose": "synthetic public egress test",
+            "destination": "public_research",
+            "ttl_seconds": 300
+        })
+    }
+
+    fn search_body() -> Value {
+        json!({
+            "request_id": "search_one",
+            "workspace_id": WORKSPACE,
+            "restore_epoch": EPOCH,
+            "query": "spaced repetition",
+            "families": ["community"],
+            "limit": 1,
+            "purpose": "synthetic public egress test",
+            "egress_grant": GRANT
+        })
+    }
+
+    /// An owned synthetic loopback fixture (not a real Core): captures one POST request and
+    /// returns a fixed JSON reply. Used only to check finite routing/forwarding and the
+    /// absence of a connection when preflight refuses a payload.
+    fn serve_once(
+        status: u16,
+        response: &'static str,
+    ) -> (u16, std::thread::JoinHandle<(String, Value)>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let mut socket = loop {
+                match listener.accept() {
+                    Ok((socket, _)) => break socket,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        std::thread::sleep(Duration::from_millis(5))
+                    }
+                    Err(error) => panic!("synthetic loopback fixture accept: {error}"),
+                }
+            };
+            socket.set_nonblocking(false).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut wire = Vec::new();
+            let mut chunk = [0_u8; 1024];
+            let (headers, body) = loop {
+                let count = socket.read(&mut chunk).unwrap();
+                assert!(count > 0);
+                wire.extend_from_slice(&chunk[..count]);
+                assert!(wire.len() < 16_384);
+                if let Some(end) = wire.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+                    let headers = String::from_utf8(wire[..end].to_vec()).unwrap();
+                    let lower = headers.to_ascii_lowercase();
+                    let length = lower
+                        .lines()
+                        .find_map(|line| {
+                            line.strip_prefix("content-length:")
+                                .map(|value| value.trim().parse::<usize>().unwrap())
+                        })
+                        .unwrap();
+                    if wire.len() >= end + 4 + length {
+                        let body: Value =
+                            serde_json::from_slice(&wire[end + 4..end + 4 + length]).unwrap();
+                        break (headers, body);
+                    }
+                }
+            };
+            let first = headers.lines().next().unwrap();
+            assert!(first.starts_with("POST "), "{first}");
+            let path = first.split_whitespace().nth(1).unwrap().to_owned();
+            assert!(headers
+                .to_ascii_lowercase()
+                .lines()
+                .any(|line| line == "x-archeaxis-launch-token: synthetic-host-token"));
+            write!(
+                socket,
+                "HTTP/1.1 {status} Synthetic\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                response.len(),
+                response
+            )
+            .unwrap();
+            (path, body)
+        });
+        (port, server)
+    }
+
+    #[test]
+    fn search_without_valid_purpose_and_grant_is_refused_before_http() {
+        let valid = search_body();
+        // The exact complete bound plan is forwarded unchanged.
+        let (method, path, body) =
+            route(&request("public_research_search", json!({"body": valid.clone()}))).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/research/public/search");
+        assert_eq!(body.unwrap(), valid);
+        // A bounded free-form purpose (Core has no enum) is accepted at its 128-byte limit.
+        assert!(route(&request(
+            "public_research_search",
+            json!({"body": with(&valid, "purpose", json!("p".repeat(128)))})
+        ))
+        .is_ok());
+        assert!(route(&request(
+            "public_research_search",
+            json!({"body": with(&valid, "purpose", json!(format!("a{}", "用".repeat(42))))})
+        ))
+        .is_ok());
+
+        let required = PUBLIC_RESEARCH_EGRESS_REQUIRED;
+        let invalid = PUBLIC_RESEARCH_EGRESS_INVALID;
+        let payload_invalid = PUBLIC_RESEARCH_PAYLOAD_INVALID;
+        let legacy = json!({
+            "request_id": "legacy_shape", "workspace_id": WORKSPACE, "restore_epoch": EPOCH,
+            "query": "spaced repetition", "families": ["community"], "limit": 1
+        });
+        let mut cases: Vec<(&str, Value, &str)> = vec![
+            ("legacy body without egress", json!({"body": legacy}), required),
+            ("missing purpose", json!({"body": without(&valid, "purpose")}), required),
+            ("null purpose", json!({"body": with(&valid, "purpose", Value::Null)}), required),
+            ("empty purpose", json!({"body": with(&valid, "purpose", json!(""))}), required),
+            ("blank purpose", json!({"body": with(&valid, "purpose", json!("   "))}), required),
+            ("missing grant", json!({"body": without(&valid, "egress_grant")}), required),
+            ("null grant", json!({"body": with(&valid, "egress_grant", Value::Null)}), required),
+            ("empty grant", json!({"body": with(&valid, "egress_grant", json!(""))}), required),
+            ("numeric purpose", json!({"body": with(&valid, "purpose", json!(7))}), invalid),
+            ("numeric grant", json!({"body": with(&valid, "egress_grant", json!(7))}), invalid),
+            ("padded purpose", json!({"body": with(&valid, "purpose", json!(" public"))}), invalid),
+            ("trailing purpose", json!({"body": with(&valid, "purpose", json!("public "))}), invalid),
+            ("control purpose", json!({"body": with(&valid, "purpose", json!("public\nquery"))}), invalid),
+            ("long purpose", json!({"body": with(&valid, "purpose", json!("p".repeat(129)))}), invalid),
+            ("multibyte long purpose", json!({"body": with(&valid, "purpose", json!("用".repeat(43)))}), invalid),
+            ("short grant", json!({"body": with(&valid, "egress_grant", json!("eg_cccccccccccccccccccccccccccccc"))}), invalid),
+            ("uppercase grant", json!({"body": with(&valid, "egress_grant", json!("eg_CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"))}), invalid),
+            ("nonhex grant", json!({"body": with(&valid, "egress_grant", json!("eg_gggggggggggggggggggggggggggggggg"))}), invalid),
+            ("search grant without prefix", json!({"body": with(&valid, "egress_grant", json!("cc".repeat(16)))}), invalid),
+            ("body url", json!({"body": with(&valid, "url", json!("http://127.0.0.1/private"))}), payload_invalid),
+            ("body endpoint", json!({"body": with(&valid, "endpoint", json!("http://127.0.0.1/private"))}), payload_invalid),
+            ("body headers", json!({"body": with(&valid, "headers", json!({"x":"y"}))}), payload_invalid),
+            ("body sql", json!({"body": with(&valid, "sql", json!("SELECT 1"))}), payload_invalid),
+            ("outer url", json!({"body": valid, "url": "http://127.0.0.1/private"}), payload_invalid),
+            ("outer endpoint", json!({"body": valid, "endpoint": "http://127.0.0.1/private"}), payload_invalid),
+            ("outer headers", json!({"body": valid, "headers": {"x": "y"}}), payload_invalid),
+            ("request_id dot", json!({"body": with(&valid, "request_id", json!("bad.id"))}), payload_invalid),
+            ("limit out of range", json!({"body": with(&valid, "limit", json!(4))}), payload_invalid),
+            ("empty families", json!({"body": with(&valid, "families", json!([]))}), payload_invalid),
+            ("duplicate families", json!({"body": with(&valid, "families", json!(["community", "community"]))}), payload_invalid),
+            ("blank query", json!({"body": with(&valid, "query", json!("   "))}), payload_invalid),
+            ("unknown site", json!({"body": with(&valid, "community_site", json!("stackoverflow"))}), payload_invalid),
+        ];
+        // Refused grant/revoke payloads are also included: none may open a TCP connection.
+        cases.extend([
+            ("grant outer url", json!({"body": grant_body(), "url": "http://127.0.0.1/private"}), payload_invalid),
+            ("grant ttl zero", json!({"body": with(&grant_body(), "ttl_seconds", json!(0))}), payload_invalid),
+            ("grant missing body", json!({}), payload_invalid),
+            ("revoke bad id", json!({"body": {"grant_id": "not-a-grant"}}), payload_invalid),
+        ]);
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        for (label, payload, expected) in cases {
+            let operation = if label.starts_with("grant") {
+                "public_research_egress_grant"
+            } else if label.starts_with("revoke") {
+                "public_research_egress_revoke"
+            } else {
+                "public_research_search"
+            };
+            let error = execute(port, "synthetic-host-token", request(operation, payload))
+                .err()
+                .unwrap_or_else(|| panic!("{label}: expected a preflight refusal"));
+            assert_eq!(error, expected, "{label}");
+        }
+        let deadline = Instant::now() + Duration::from_millis(150);
+        let mut accepted = false;
+        while Instant::now() < deadline {
+            match listener.accept() {
+                Ok(_) => {
+                    accepted = true;
+                    break;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(5))
+                }
+                Err(error) => panic!("synthetic listener: {error}"),
+            }
+        }
+        assert!(
+            !accepted,
+            "a refused public research command opened a TCP connection"
+        );
+    }
+
+    #[test]
+    fn egress_grant_and_revoke_are_the_only_new_commands_with_strict_bodies() {
+        let parsed: Request =
+            serde_json::from_value(json!({"operation":"public_research_egress_grant","payload":{"body":grant_body()}})).unwrap();
+        assert!(matches!(parsed.operation, Operation::PublicResearchEgressGrant));
+        let parsed: Request =
+            serde_json::from_value(json!({"operation":"public_research_egress_revoke","payload":{"body":{"grant_id":GRANT}}})).unwrap();
+        assert!(matches!(parsed.operation, Operation::PublicResearchEgressRevoke));
+        for unknown in [
+            "public_research_egress_delete",
+            "public_research_egress_list",
+            "public_research_egress_issue_arbitrary",
+            "public_research_egress_grant_any",
+            "http_request",
+        ] {
+            assert!(
+                serde_json::from_value::<Request>(json!({"operation":unknown,"payload":{}})).is_err(),
+                "{unknown}"
+            );
+        }
+        assert!(serde_json::from_value::<Request>(json!({
+            "operation":"public_research_egress_grant","payload":[]
+        }))
+        .is_err());
+
+        let (method, path, body) =
+            route(&request("public_research_egress_grant", json!({"body": grant_body()}))).unwrap();
+        assert_eq!((method, path.as_str()), ("POST", "/api/v1/research/public/egress-grants"));
+        assert_eq!(body.unwrap(), grant_body());
+        assert_eq!(
+            route(&request(
+                "public_research_egress_grant",
+                json!({"body": with(&grant_body(), "community_site", json!("stats"))})
+            ))
+            .unwrap()
+            .1,
+            "/api/v1/research/public/egress-grants"
+        );
+        let revoke = json!({"grant_id": GRANT});
+        let (method, path, body) =
+            route(&request("public_research_egress_revoke", json!({"body": revoke.clone()}))).unwrap();
+        assert_eq!((method, path.as_str()), ("POST", "/api/v1/research/public/egress-grants/revoke"));
+        assert_eq!(body.unwrap(), revoke);
+
+        let payload_invalid = PUBLIC_RESEARCH_PAYLOAD_INVALID;
+        for payload in [
+            json!({}),
+            json!({"body": []}),
+            json!({"body": null}),
+            json!({"workspace_id": WORKSPACE, "restore_epoch": EPOCH}),
+            json!({"body": grant_body(), "url": "http://127.0.0.1/private"}),
+            json!({"body": grant_body(), "endpoint": "http://127.0.0.1/private"}),
+            json!({"body": grant_body(), "headers": {"x": "y"}}),
+            json!({"body": grant_body(), "operation": "public_research_egress_grant"}),
+        ] {
+            assert_eq!(
+                route(&request("public_research_egress_grant", payload)).unwrap_err(),
+                payload_invalid
+            );
+        }
+        let base = grant_body();
+        for body in [
+            with(&base, "url", json!("http://127.0.0.1/private")),
+            with(&base, "endpoint", json!("http://127.0.0.1/private")),
+            with(&base, "headers", json!({"x": "y"})),
+            with(&base, "extra", json!("x")),
+            with(&base, "destination", json!("arbitrary_public_host")),
+            with(&base, "ttl_seconds", json!(0)),
+            with(&base, "ttl_seconds", json!(3601)),
+            with(&base, "ttl_seconds", json!("300")),
+            with(&base, "purpose", json!("")),
+            with(&base, "purpose", json!(" public")),
+            with(&base, "purpose", json!("public ")),
+            with(&base, "purpose", json!("public\nquery")),
+            with(&base, "purpose", json!("p".repeat(129))),
+            with(&base, "families", json!([])),
+            with(&base, "families", json!(["community", "community"])),
+            with(&base, "families", json!(["arbitrary"])),
+            with(&base, "limit", json!(0)),
+            with(&base, "limit", json!(4)),
+            with(&base, "query", json!("   ")),
+            with(&base, "query", json!("spaced\nrepetition")),
+            with(&base, "query", json!("q".repeat(1001))),
+            with(&base, "community_site", json!("stackoverflow")),
+            with(&base, "workspace_id", json!("workspace")),
+            with(&base, "restore_epoch", json!("restored")),
+            without(&base, "workspace_id"),
+            without(&base, "restore_epoch"),
+            without(&base, "query"),
+            without(&base, "families"),
+            without(&base, "limit"),
+            without(&base, "purpose"),
+            without(&base, "destination"),
+            without(&base, "ttl_seconds"),
+        ] {
+            assert_eq!(
+                route(&request("public_research_egress_grant", json!({"body": body}))).unwrap_err(),
+                payload_invalid,
+                "{body}"
+            );
+        }
+        let uppercase_grant = format!("eg_{}", "C".repeat(32));
+        for payload in [
+            json!({}),
+            json!({"body": {}}),
+            json!({"body": {"grant_id": "not-a-grant"}}),
+            json!({"body": {"grant_id": uppercase_grant}}),
+            json!({"body": {"grant_id": 7}}),
+            json!({"body": {"grant_id": null}}),
+            json!({"body": {"grant_id": GRANT, "extra": "x"}}),
+            json!({"body": {"grant_id": GRANT}, "workspace_id": WORKSPACE}),
+            json!({"body": {"grant_id": GRANT}, "url": "http://127.0.0.1/private"}),
+            json!({"body": {"grant_id": GRANT}, "headers": {"x": "y"}}),
+        ] {
+            assert_eq!(
+                route(&request("public_research_egress_revoke", payload)).unwrap_err(),
+                payload_invalid
+            );
+        }
+
+        assert_eq!(request_byte_limit(&Operation::PublicResearchEgressGrant), 8_192);
+        assert_eq!(request_byte_limit(&Operation::PublicResearchEgressRevoke), 2_048);
+        assert_eq!(request_byte_limit(&Operation::PublicResearchSearch), 8 * 1024 * 1024);
+        assert_eq!(transport_timeout(&Operation::PublicResearchEgressGrant).as_secs(), 30);
+        assert_eq!(transport_timeout(&Operation::PublicResearchEgressRevoke).as_secs(), 30);
+        assert_eq!(transport_timeout(&Operation::PublicResearchSearch).as_secs(), 135);
+    }
+
+    #[test]
+    fn egress_commands_forward_exact_paths_and_bodies_and_old_receipt_reads_stay_unchanged() {
+        let grant = grant_body();
+        let (port, server) = serve_once(201, r#"{"schema":"archeaxis.public-research-egress-grant/v1","state":"granted"}"#);
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("public_research_egress_grant", json!({"body": grant.clone()})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 201);
+        assert_eq!(reply.body["state"], "granted");
+        let (path, forwarded) = server.join().unwrap();
+        assert_eq!(path, "/api/v1/research/public/egress-grants");
+        assert_eq!(forwarded, grant);
+
+        let revoke = json!({"grant_id": GRANT});
+        let (port, server) = serve_once(200, r#"{"state":"revoked","request_id":null}"#);
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("public_research_egress_revoke", json!({"body": revoke.clone()})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["state"], "revoked");
+        let (path, forwarded) = server.join().unwrap();
+        assert_eq!(path, "/api/v1/research/public/egress-grants/revoke");
+        assert_eq!(forwarded, revoke);
+
+        let search = search_body();
+        let (port, server) = serve_once(200, r#"{"state":"complete"}"#);
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("public_research_search", json!({"body": search.clone()})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["state"], "complete");
+        let (path, forwarded) = server.join().unwrap();
+        assert_eq!(path, "/api/v1/research/public/search");
+        assert_eq!(forwarded, search);
+        assert_eq!(forwarded["purpose"], "synthetic public egress test");
+        assert_eq!(forwarded["egress_grant"], GRANT);
+
+        // The historical receipt commands keep their old body pass-through and fixed paths.
+        let scope = json!({"workspace_id": WORKSPACE, "restore_epoch": EPOCH});
+        let target = json!({"workspace_id": WORKSPACE, "restore_epoch": EPOCH, "request_id": "old_complete"});
+        for (operation, body, expected) in [
+            ("public_research_read", target.clone(), "/api/v1/research/public/read"),
+            ("public_research_list", scope.clone(), "/api/v1/research/public/list"),
+            ("public_research_cancel", target.clone(), "/api/v1/research/public/cancel"),
+            (
+                "public_research_materialize",
+                json!({"workspace_id": WORKSPACE, "restore_epoch": EPOCH, "request_id": "old_complete", "family": "community", "hit_id": "stackexchange:academia:question:69100"}),
+                "/api/v1/research/public/materialize",
+            ),
+        ] {
+            let (method, path, forwarded) =
+                route(&request(operation, json!({"body": body.clone()}))).unwrap();
+            assert_eq!((method, path.as_str()), ("POST", expected), "{operation}");
+            assert_eq!(forwarded.unwrap(), body, "{operation}");
+        }
+    }
+}
+
 fn validate_export_binding(payload: &Value) -> Result<(), String> {
     let values = payload.as_object().ok_or("CORE_EXPORT_BINDING_INVALID")?;
     if values.keys().any(|key| {
@@ -2155,6 +2813,10 @@ fn request_byte_limit(operation: &Operation) -> usize {
         Operation::SourceImport | Operation::IngestMemberImport
     ) {
         90 * 1024 * 1024
+    } else if matches!(operation, Operation::PublicResearchEgressGrant) {
+        8_192
+    } else if matches!(operation, Operation::PublicResearchEgressRevoke) {
+        2_048
     } else if matches!(
         operation,
         Operation::LayoutWrite

@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "archeaxis/model-provider-registry/v1",
+  "$ref": "#/$defs/Registry",
+  "title": "AAOS model provider registry and read-only purpose resolver",
+  "description": "Read-only licensed catalog of model providers, SDK pins and purpose routes. Nothing here enables, authorizes or invokes a model. Validation errors are expressed by the Core as {error, message}.",
+  "$defs": {
+    "ModelId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "maxLength": 160
+    },
+    "ProviderId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 64
+    },
+    "Sha1": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "Sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "SourceFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "blob", "sha256", "vendored_as"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "maxLength": 200},
+        "blob": {"$ref": "#/$defs/Sha1"},
+        "sha256": {"$ref": "#/$defs/Sha256"},
+        "vendored_as": {"type": "string", "pattern": "^upstream/[A-Za-z0-9._/-]+$", "maxLength": 200}
+      }
+    },
+    "Catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package", "version", "repository", "commit", "package_path", "license", "license_file", "license_blob", "license_sha256", "source_files"],
+      "properties": {
+        "package": {"type": "string", "minLength": 1, "maxLength": 128},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "repository": {"type": "string", "minLength": 1, "maxLength": 256},
+        "commit": {"$ref": "#/$defs/Sha1"},
+        "package_path": {"type": "string", "minLength": 1, "maxLength": 200},
+        "license": {"const": "MIT"},
+        "license_file": {"const": "LICENSE"},
+        "license_blob": {"$ref": "#/$defs/Sha1"},
+        "license_sha256": {"$ref": "#/$defs/Sha256"},
+        "source_files": {"type": "array", "minItems": 8, "maxItems": 16, "items": {"$ref": "#/$defs/SourceFile"}}
+      }
+    },
+    "Policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read_only", "auto_enable", "auto_authorize", "credentials_included", "real_prices", "real_calls", "implicit_fallback", "notes"],
+      "properties": {
+        "read_only": {"const": true},
+        "auto_enable": {"const": false},
+        "auto_authorize": {"const": false},
+        "credentials_included": {"const": false},
+        "real_prices": {"const": false},
+        "real_calls": {"const": false},
+        "implicit_fallback": {"const": false},
+        "notes": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"type": "string", "minLength": 1, "maxLength": 320}}
+      }
+    },
+    "SdkPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "language", "version", "license", "upstream_commit", "installed", "installation_evidence", "license_evidence"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 64},
+        "language": {"enum": ["python", "node"]},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "license": {"enum": ["Apache-2.0", "MIT"]},
+        "upstream_commit": {"anyOf": [{"$ref": "#/$defs/Sha1"}, {"type": "null"}]},
+        "installed": {"type": "boolean"},
+        "installation_evidence": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 320}, {"type": "null"}]},
+        "license_evidence": {"type": "string", "minLength": 1, "maxLength": 320}
+      }
+    },
+    "SdkPins": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["openai", "anthropic", "gemini", "ollama", "lmstudio", "local-kokoro"],
+      "properties": {
+        "openai": {"anyOf": [{"$ref": "#/$defs/SdkPin"}, {"type": "null"}]},
+        "anthropic": {"anyOf": [{"$ref": "#/$defs/SdkPin"}, {"type": "null"}]},
+        "gemini": {"anyOf": [{"$ref": "#/$defs/SdkPin"}, {"type": "null"}]},
+        "ollama": {"anyOf": [{"$ref": "#/$defs/SdkPin"}, {"type": "null"}]},
+        "lmstudio": {"anyOf": [{"$ref": "#/$defs/SdkPin"}, {"type": "null"}]},
+        "local-kokoro": {"anyOf": [{"$ref": "#/$defs/SdkPin"}, {"type": "null"}]}
+      }
+    },
+    "Provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "display_name", "kind", "catalog_provider_id", "license", "adapter", "execution", "notes"],
+      "properties": {
+        "id": {"$ref": "#/$defs/ProviderId"},
+        "display_name": {"type": "string", "minLength": 1, "maxLength": 80},
+        "kind": {"enum": ["cloud", "local"]},
+        "catalog_provider_id": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 64}, {"type": "null"}]},
+        "license": {"enum": ["Apache-2.0", "MIT", "LicenseRef-AAOS-Local-Channel"]},
+        "adapter": {"type": "string", "minLength": 1, "maxLength": 80},
+        "execution": {"enum": ["NOT_WIRED", "EXISTING_CHANNEL_NOT_WIRED"]},
+        "notes": {"type": "string", "minLength": 1, "maxLength": 320}
+      }
+    },
+    "Model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "provider_id", "model_id", "display_name", "source", "capabilities", "context_window", "max_output_tokens", "qualification"],
+      "properties": {
+        "id": {"$ref": "#/$defs/ModelId"},
+        "provider_id": {"$ref": "#/$defs/ProviderId"},
+        "model_id": {"type": "string", "minLength": 1, "maxLength": 160},
+        "display_name": {"type": "string", "minLength": 1, "maxLength": 160},
+        "source": {"type": "string", "minLength": 1, "maxLength": 160},
+        "capabilities": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"enum": ["text", "vision", "structured_output", "tool_use", "embedding", "speech"]}},
+        "context_window": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 100000000}, {"type": "null"}]},
+        "max_output_tokens": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 100000000}, {"type": "null"}]},
+        "qualification": {"enum": ["NOT_QUALIFIED", "EXISTING_LOCAL_CHANNEL", "EXISTING_FIXED_IDENTITY"]}
+      }
+    },
+    "PurposeRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["purpose", "capability", "routes"],
+      "properties": {
+        "purpose": {"enum": ["answer", "retest", "material", "document_check", "embedding", "companion", "speech"]},
+        "capability": {"enum": ["text", "embedding", "speech"]},
+        "routes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fast", "deep"],
+          "properties": {
+            "fast": {"$ref": "#/$defs/ModelId"},
+            "deep": {"$ref": "#/$defs/ModelId"}
+          }
+        }
+      }
+    },
+    "Registry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "registry_id", "catalog", "policy", "allowed_licenses", "sdk_pins", "providers", "models", "purposes"],
+      "properties": {
+        "schema": {"const": "archeaxis.model-provider-registry/v1"},
+        "registry_id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "catalog": {"$ref": "#/$defs/Catalog"},
+        "policy": {"$ref": "#/$defs/Policy"},
+        "allowed_licenses": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 80}},
+        "sdk_pins": {"$ref": "#/$defs/SdkPins"},
+        "providers": {"type": "array", "minItems": 6, "maxItems": 16, "items": {"$ref": "#/$defs/Provider"}},
+        "models": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/Model"}},
+        "purposes": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"$ref": "#/$defs/PurposeRoute"}}
+      }
+    },
+    "ResolveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["purpose", "lane"],
+      "properties": {
+        "purpose": {"enum": ["answer", "retest", "material", "document_check", "embedding", "companion", "speech"]},
+        "lane": {"enum": ["fast", "deep"]},
+        "model": {"anyOf": [{"$ref": "#/$defs/ModelId"}, {"type": "null"}]},
+        "fallback_mode": {"enum": ["none", "explicit"]},
+        "fallback": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/ModelId"}}
+      }
+    },
+    "EmbeddingIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["existing_model_id", "preserved"],
+      "properties": {
+        "existing_model_id": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 256}, {"type": "null"}]},
+        "preserved": {"const": true}
+      }
+    },
+    "Execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "invoked", "real_calls", "sdk_installed"],
+      "properties": {
+        "state": {"enum": ["NOT_WIRED", "EXISTING_CHANNEL_NOT_WIRED"]},
+        "invoked": {"const": false},
+        "real_calls": {"const": 0},
+        "sdk_installed": {"type": "boolean"}
+      }
+    },
+    "ResolvedProvider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "display_name", "kind", "license", "adapter", "execution"],
+      "properties": {
+        "id": {"$ref": "#/$defs/ProviderId"},
+        "display_name": {"type": "string", "minLength": 1, "maxLength": 80},
+        "kind": {"enum": ["cloud", "local"]},
+        "license": {"enum": ["Apache-2.0", "MIT", "LicenseRef-AAOS-Local-Channel"]},
+        "adapter": {"type": "string", "minLength": 1, "maxLength": 80},
+        "execution": {"enum": ["NOT_WIRED", "EXISTING_CHANNEL_NOT_WIRED"]}
+      }
+    },
+    "FallbackCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id", "provider_id", "capability", "execution"],
+      "properties": {
+        "model_id": {"$ref": "#/$defs/ModelId"},
+        "provider_id": {"$ref": "#/$defs/ProviderId"},
+        "capability": {"enum": ["text", "embedding", "speech"]},
+        "execution": {"enum": ["NOT_WIRED", "EXISTING_CHANNEL_NOT_WIRED"]}
+      }
+    },
+    "Fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "candidates", "attempted"],
+      "properties": {
+        "mode": {"enum": ["none", "explicit"]},
+        "candidates": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/FallbackCandidate"}},
+        "attempted": {"type": "array", "maxItems": 0, "items": {"$ref": "#/$defs/ModelId"}}
+      }
+    },
+    "ResolvedRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "purpose", "lane", "required_capability", "provider", "model", "sdk", "execution", "fallback", "embedding_identity", "authorization"],
+      "properties": {
+        "schema": {"const": "archeaxis.model-provider-resolution/v1"},
+        "purpose": {"enum": ["answer", "retest", "material", "document_check", "embedding", "companion", "speech"]},
+        "lane": {"enum": ["fast", "deep"]},
+        "required_capability": {"enum": ["text", "embedding", "speech"]},
+        "provider": {"$ref": "#/$defs/ResolvedProvider"},
+        "model": {"$ref": "#/$defs/Model"},
+        "sdk": {"anyOf": [{"$ref": "#/$defs/SdkPin"}, {"type": "null"}]},
+        "execution": {"$ref": "#/$defs/Execution"},
+        "fallback": {"$ref": "#/$defs/Fallback"},
+        "embedding_identity": {"anyOf": [{"$ref": "#/$defs/EmbeddingIdentity"}, {"type": "null"}]},
+        "authorization": {"const": "NOT_GRANTED"}
+      }
+    },
+    "Rejection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error", "message"],
+      "properties": {
+        "error": {"type": "string", "minLength": 1, "maxLength": 64},
+        "message": {"type": "string", "minLength": 1, "maxLength": 512}
+      }
+    }
+  }
+}

@@ -1326,6 +1326,8 @@ paths:
   /api/v1/research/public/egress-grants:
     post:
       operationId: issuePublicResearchEgressGrant
+      x-tauri-operation: public_research_egress_grant
+      x-contract-schema: ./public-research-egress.schema.json
       summary: Issue a one-time, plan-bound authorization for one public query
       description: >
         B01 R6. Human actor only. Binds workspace_id, restore_epoch, query, ordered families, limit,
@@ -1397,6 +1399,8 @@ paths:
   /api/v1/research/public/egress-grants/revoke:
     post:
       operationId: revokePublicResearchEgressGrant
+      x-tauri-operation: public_research_egress_revoke
+      x-contract-schema: ./public-research-egress.schema.json
       summary: Revoke a public-query egress grant monotonically
       description: >
         B01 R6. Human actor only. Moves a granted or consumed grant to state revoked and records
@@ -1450,6 +1454,8 @@ paths:
   /api/v1/research/public/search:
     post:
       operationId: publicResearchSearch
+      x-tauri-operation: public_research_search
+      x-contract-schema: ./public-research-egress.schema.json
       summary: Send one explicitly authorized public query to the launch-owned provider worker
       description: >
         B01 R6. Human actor only. Every new request identity requires purpose and egress_grant issued

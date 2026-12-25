@@ -30,6 +30,7 @@ mod job_journal;
 mod machine_journal;
 mod material_questions;
 mod model_configuration;
+mod model_providers;
 mod public_research;
 pub mod readiness;
 mod semantic;
@@ -467,6 +468,13 @@ pub fn router_with_semantic_classifier(
         .route(
             "/api/v1/model-configuration/resolve",
             post(model_configuration::resolve),
+        )
+        // R3: read-only licensed provider registry and unified purpose resolver.
+        // Neither route persists, authorizes egress or invokes a model/worker.
+        .route("/api/v1/model-providers", get(model_providers::registry))
+        .route(
+            "/api/v1/model-providers/resolve",
+            post(model_providers::resolve),
         )
         .route(
             "/api/v1/character-memory",
