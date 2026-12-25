@@ -54,7 +54,7 @@
 ### 第四轮（R4）增量与 delta 封存（2026-12-26）
 
 - **基线保留**：R3 冻结 dev `9c677ebd` / clean `df6754f2` 及 R3 封存包保持原样（public ZIP SHA `763be598…`、evidence ZIP SHA `324c154a…`；未重建完整副本）。R4 增量合并 DOT 最新前端 **`19647549`**（R3 合并 `9b8fef0b` 后新增 3 个前端修复；13 文件与远端逐文件相同）。
-- **R4 提交**：dev 代码 **`da285d1a`**（tree `dfca5bb5`）→ 回执/文档 **`64608c84`**（tree `6cbdd5d1`）；clean 代码 **`45b346aa`**（tree `a3d70bc1`）→ 回执文档同步 **`f255cb45`**（tree `3b299fb8`，最终 clean HEAD）。R4 clean 相对 `692be2cd`（R3+19647549）改 **35 个非证据路径**（33 实现/合同/测试/夹具 + 2 公开文档更新；0 个 `workspace/intake`）；相对 `9b8fef0b` 共 166 个非证据路径；非 workspace 与 dev `64608c84` 一致。
+- **R4 提交**：dev 代码 **`da285d1a`**（tree `dfca5bb5`）→ 回执/文档 `64608c84`（tree `6cbdd5d1`）→ 封存身份收尾 `ba8bc858`（tree `c2ef489a`，均仅文档；最终 dev HEAD 以分支为准）；clean 代码 **`45b346aa`**（tree `a3d70bc1`）→ 回执文档同步 **`f255cb45`**（tree `3b299fb8`，最终 clean HEAD）。R4 clean 相对 `692be2cd`（R3+19647549）改 **35 个非证据路径**（33 实现/合同/测试/夹具 + 2 公开文档更新；0 个 `workspace/intake`）；相对 `9b8fef0b` 共 166 个非证据路径；非 workspace 与 dev 最终文档态（`ba8bc858` 非 workspace）一致。
 - **R4 增量封存**（只增不重建，输出 `.project-local/sealed/20261225-dsh-backend-r4-delta/`，`status=PASS`，R3 完整包未动）：
 
 | 增量封存件 | 内容 | 字节 | SHA-256 |

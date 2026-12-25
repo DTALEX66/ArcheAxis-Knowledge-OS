@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | R3 冻结基线 | dev `9c677ebd` tree `46b5cb46`；clean `df6754f2` tree `8a8707a5` | 保留；`2842f53f`、`31f0480b`、`f066be4d` 未改；R3 回执仍绑 R3 `a831d861`/`b1db29fb` |
 | 云端 DOT 增量 | `19647549`（3 个前端修复：R451、R452.1、R454.2） | 已增量 merge，未改写提交；`9b8fef0b..19647549` 的 13 个文件在 clean 与远端逐文件相同（0 改动） |
-| **R4 代码/文档提交** | dev **`da285d1ac8ef1b84864df47ac3dabf49587b2b1d`** tree `dfca5bb5a0ec1b9e98eae55d8cf1ff7da229f1b3`；回执/文档 **`64608c84975bc42a4e723776fe754fcea35f874c`** tree `6cbdd5d19d9aca58ffbde1dd0dd99bea2b7173c7` | R3 合并后的增量实现；其后仅回执/文档提交 |
-| **R4 clean 候选** | 代码 **`45b346aa16441dc6ff728a9d90cd8fb5e686f35b`** tree `a3d70bc1b4e72177fa80162e612edf22955695ad`；回执文档同步 **`f255cb45997284f1630585393b869d48830503eb`** tree `3b299fb829665651ef3d4c3994b73c7d24a30e03`（最终 clean HEAD） | 基于 clean `692be2cd`（R3+19647549）；R4 相对 `692be2cd` 改 **35 个非证据路径**（33 代码/合同/测试/夹具 + 2 文档更新）；相对 `9b8fef0b` 共 **166 个非证据路径**；0 个 `workspace/intake`；非 workspace 与 dev `64608c84` 一致 |
+| **R4 代码/文档提交** | dev **`da285d1ac8ef1b84864df47ac3dabf49587b2b1d`** tree `dfca5bb5a0ec1b9e98eae55d8cf1ff7da229f1b3`；回执/文档 `64608c84`（tree `6cbdd5d1`）→ 封存身份收尾 `ba8bc858`（tree `c2ef489a`，均仅文档；最终 dev HEAD 以分支为准） | R3 合并后的增量实现；其后仅回执/文档提交 |
+| **R4 clean 候选** | 代码 **`45b346aa16441dc6ff728a9d90cd8fb5e686f35b`** tree `a3d70bc1b4e72177fa80162e612edf22955695ad`；回执文档同步 **`f255cb45997284f1630585393b869d48830503eb`** tree `3b299fb829665651ef3d4c3994b73c7d24a30e03`（最终 clean HEAD） | 基于 clean `692be2cd`（R3+19647549）；R4 相对 `692be2cd` 改 **35 个非证据路径**（33 代码/合同/测试/夹具 + 2 文档更新）；相对 `9b8fef0b` 共 **166 个非证据路径**；0 个 `workspace/intake`；非 workspace 与 dev 最终文档态（`ba8bc858` 非 workspace）一致 |
 
 - R4 未新增 HTTP 路由（仍 **190** pairs，R277/R278 沿用；§3/§6 计数未变）；未新建数据库表/第二配置库；未改 DOT 前端 UI 组件/样式（仅生成绑定 `core-contract.ts` 随 2 个新 P19 命令更新）。
 - 私有日志/报告仍只在本地 ignored；clean 分支 0 个 `workspace/intake` 文件。
