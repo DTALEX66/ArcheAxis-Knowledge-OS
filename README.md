@@ -1,5 +1,20 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
+## 分支说明（历史归档，2026-12-25）
+
+**这是封存的历史分支，不是当前项目。** 下方旧 README 原文字样均为当时快照，其中关于“当前”“接手”“安装”的描述只供查证，不授予现行开发、安装或发布权限。请勿把本分支合并到 `main`。
+
+| 分支 | 时间范围与内容 | 使用与状态 |
+| --- | --- | --- |
+| [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 建立集成入口，接续当日桌面与手机交接；2026-12-23 云端治理，2026-12-25 SUP-044/SUP-045、现行权威与开发候选持续更新。继承较早正式源码及必要历史证据。 | **唯一现行开发线**：桌面、Rust Core、Python workers、手机伴侣、规划与治理；真实同版本联动、视觉和真机验收未全部放行。 |
+| [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 已明确登记的来源至少覆盖 2026-08-05 至 2026-12-21（旧分支、版本标签与冻结记录）；12-21 集中归档 25 条头引用（含旧 main）、32 枚标签；12-25 补存旧权威与退役 Tide-Liquid 原件。 | **仅历史保全**：原 Git 祖先、标签对象记录、旧设计、旧权威、报告、恢复索引；不是现行规范、运行、构建或发布分支；清单之外的材料不得宣称已全部归档。 |
+| [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 当前冻结在 2026-12-14 的稳定基线 [`e094837a`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/e094837ab0932e307e08843b32dc5446abbe0a7c)。 | 保留稳定原基线；现行集成满足同候选验收及归档条件后才晋升，不提前更新。 |
+
+- [原引用与恢复索引](docs/history/branch-consolidation-20261221/README.md)、[`refs.json`](docs/history/branch-consolidation-20261221/refs.json)、[`tag-objects.json`](docs/history/branch-consolidation-20261221/tag-objects.json)：保留登记原引用及指向，按完整 SHA 恢复，不把旧标签称为可下载版本。
+- [2026-12-25 旧权威与 Tide-Liquid](docs/history/owner-scope-pre-SUP045-20261225/README.md)：12 份旧权威原 Git blob、12,087,448 字节归档及完整历史恢复提交 `c367786f73b24e6843622601f8d027109e6ae30d`；[历史资料统一入口](docs/history/README.md)收集较早审计、任务包、旧实现及说明。
+- 本地独立恢复：`git fetch origin archive/aaos-history`；依清单执行 `git show <完整提交>` 或 `git switch -c recover/<名称> <完整提交>`。不覆盖正式工作树；核文件原 blob/校验清单，不复制本机真实数据或未审材料。
+- 现行工作请进入 [integration/aaos-current / PROJECT_CURRENT](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/PROJECT_CURRENT.md)。
+
 > **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。
 
 本地优先的个人 Human–AI 双向知识与学习工作台：以资料与知识对象为中心，贯通多格式整理、多源比较、学习与表达和 AI 资产复用。
