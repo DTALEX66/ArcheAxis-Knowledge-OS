@@ -45,6 +45,12 @@
 
 第二轮封存结果 `status=PASS`：`public files=112`、`evidence files=146`；146 个原文件重算 SHA 未变；两 ZIP 成员 SHA/CRC 回读一致；脱敏后已知本机路径残留 0、疑似凭据命中 0；`raw_evidence_not_in_public_archive=true`。替换统计（证据）：`<repo>` 475、`<external-root>` 52、`<abs-path>` 1、`<projects-root>` 1。第一轮 `.../20261225-dsh-backend/` 封存与旧哈希保留原样。
 
+### 第三轮（R3）重放与 clean 候选（2026-12-26）
+
+- 云端最新 `origin/integration/aaos-current` = **`9b8fef0b`**；已合并进 dev 与 clean。合并后、R3 前 clean `0ecadc66` vs `9b8fef0b` 恰为 **112 个非证据路径**（R2 安全差异重放，路径集与 R2 一致）；R3 代码提交 dev **`a831d861`**（tree `2fd66c25`）；R3 clean **`b1db29fb`**（tree `7b059b17`）vs `9b8fef0b` = **137 个非证据路径**（112 重放 + R3 25 个新路径；0 个 `workspace/intake`）；后续仅 docs/回执提交。
+- 保留：`31f0480b`/`f066be4d`/`2842f53f` 未改；`2842f53f` 仍是 clean 祖先；R2 clean `2842f53f` 成果保留。远端 `6f32dc8b..9b8fef0b` 的 26 个文件（DOT 最新前端、SUP-045 权威文档等）在 clean 与 `9b8fef0b` 逐文件相同。
+- 本地证据现 149 个文件（含 R3 报告）；R3 公开/脱敏封存输出 `.project-local/sealed/20261225-dsh-backend-r3/`：public `__R3_PUBLIC_BYTES__` B / SHA `__R3_PUBLIC_SHA__`（相对 `9b8fef0b` 的 137 个非证据路径，脱敏副本）；sanitized evidence `__R3_EVIDENCE_BYTES__` B / SHA `__R3_EVIDENCE_SHA__`（149 个本地文件脱敏副本，原文件 SHA 不变）；`status=PASS`，public/evidence 本机路径与凭据残留 0。以该目录 `SEAL-MANIFEST.json`/`SHA256SUMS` 为准。
+
 ## 3. 使用边界
 
 - 可合流对象是 `work/aaos-dsh-backend-20261225-merge` 上的非证据提交（`b06b49a4` 起）；不得把 `work/aaos-dsh-backend-20261225` 中含 132 个本地证据/日志文件的提交原样推到公开仓库。

@@ -5,6 +5,8 @@
 
 > **第二轮新增（2026-12-25 深夜，基于 SUP-045 双线实施）**：B01 在跑 Job 撤回/提交围栏/事务竞态/每次外发 egress grant；B04 正式 JSON Schema/OpenAPI/有限 Tauri 命令/同源 DTO/盲评备份恢复；B05 真实 Obsidian 双回+增量+冲突 219/219 并修 worker-less R14；B06 F09 可复算单摆实验；B07 并入 DOT 未提交 SRT 协议补丁 + DOT 资产清单 helper/真机 handoff；B08 typed extension manifest 只读注册表；B09 MCP 2 个 typed 只读工具 + 真实 Core 读回；B10 供应链台账 79→83、crosswalk manifest 再生、文档门禁 PASS；B11 Core 构建/生命周期与 B13 七角色真实后端旅程；B04/B05/B06/B08/B09 的合同/测试见各专项报告，总计最终 `Cargo 166+Tauri 2`、`pytest 363` 通过。真实模型/真机/原生宿主/手机视觉仍为具体未验或阻断（见 [R2-FINAL-VERIFICATION.md](R2-FINAL-VERIFICATION.md) §3）。
 
+> **第三轮（R3，2026-12-26 凌晨）**：保留 `2842f53f`，合并最新 `integration/aaos-current` **`9b8fef0b`**，按 `0ecadc66` vs `9b8fef0b` 精确重放 **112 个安全非证据路径**，不覆盖 SUP-045 权威/DOT 最新前端（远端 26 文件与 `9b8fef0b` 相同）；R3 代码提交 **`a831d861`**，clean merge **`b1db29fb`**（vs `9b8fef0b` 137 非证据路径，0 个 `workspace/intake`）。完成：`docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md` 公开验收索引（6 公开文件 24 私有路径字符串→23 公开链接，原日志留本地）；公网研究外发授权消费端（schema/DTO + Tauri `public_research_egress_grant`/`public_research_egress_revoke` + search 前置校验）；MIT Cherry provider-registry 0.11.3 许可合规快照（6 provider/10 model/7 purpose）+ 统一 resolver/显式 fallback（**执行接线 NOT_WIRED，SDK 全部未装未调用**）。最终回执 [R3-FINAL-VERIFICATION.md](R3-FINAL-VERIFICATION.md)；公开索引 [AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md](../../docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md)；未改 UI、未发布、未合 main。
+
 ## 1. 一句话结论
 
 本轮把 **能力设置未知即拒（fail-closed）**、**FSRS 写者隔离的现源码纠偏与真实回归证据**、**手机 SUP-044 共享资产权威合同**、**未见任务盲评 BenchmarkCase/Trial 的最小真实记录层** 落到可运行代码并取得绑定提交的 `LOCAL_PASS`；同时复核了 B02/B03 的固定原件/学习/课堂核心路径与 B10 治理门禁。
@@ -51,6 +53,8 @@
 | --- | --- |
 | [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md) | 绑定 `31f0480b` 的最终有效回执、已知红、未验项、复跑 |
 | [R2-FINAL-VERIFICATION.md](R2-FINAL-VERIFICATION.md) | 绑定 `34bbe6e6` 的第二轮最终 `LOCAL_PASS` 回执、真实未完成/阻断 |
+| [R3-FINAL-VERIFICATION.md](R3-FINAL-VERIFICATION.md) | R3 绑定 `a831d861`/clean `b1db29fb` 的最终回执、逐项 PASS/FAIL/未验 |
+| [B01-R3-EGRESS-BRIDGE.md](B01-R3-EGRESS-BRIDGE.md) · [R3-MODEL-PROVIDER.md](R3-MODEL-PROVIDER.md) · [R3-DOCS-LINK-REPAIR.md](R3-DOCS-LINK-REPAIR.md) | R3 外发桥接 / 模型 registry+resolver / 死链修复私有报告 |
 | [MERGE-PACKAGING.md](MERGE-PACKAGING.md) | 可合流非证据分支（25 路径起点）、公开/脱敏证据独立封存、禁推 raw logs |
 | [04-TASK-MATRIX.csv](04-TASK-MATRIX.csv) | B00–B14 本机实际状态（final；`04-MATRIX-20261225-suggested.csv` 是早期草稿） |
 | [B00-BASELINE.md](B00-BASELINE.md) | 接管基线/远端锚点/工作树保全/源包校验/基线红 |
