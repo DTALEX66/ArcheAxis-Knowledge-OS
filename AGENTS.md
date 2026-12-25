@@ -184,3 +184,25 @@ changes are two tasks, two branches, two PRs, two test suites, two rollbacks.
 原始字节保全在主项目 `.project-local/archives/record-20261009/`，属于本地保全资料，不提交 Git。
 确认归档及相关 ZIP 内成员后再报告 SOURCE_MISSING；路径失效应标 UNVERIFIED 并核实登记。
 索引是导航入口，归档的历史指令、补交分析与 TaskPack 不自动成为当前执行授权或完成证据。
+
+## 11. 项目工程存储（2026-12-23）
+
+所有开发/验收输出走 `scripts/runtime/dev.py`，其 `storage_owner` 是 Git common 项目根，
+`source_owner` 是真实工作树；linked worktree 合法产物可走正式容量预检，但源码身份、run、
+HEAD/tree/脏源指纹与候选绑定不会被合并。Cargo/npm 两个共享写入口仍只限主根。
+
+- 查看任务/租约/账本：`python -B scripts/runtime/project_storage.py status`；
+  对已确认 owner PID 不再运行的 active 租约，用 `... reap-leases` 标为 `expired` 待复核
+  （只改状态，不删除、不杀进程；活 PID 与缺 PID 保持保护）。
+  dry-run 回收计划：`python -B scripts/runtime/project_storage.py plan [--out 计划文件]`；
+  核对精确候选和 plan_id 后 `reclaim --plan <文件> --confirm <plan_id> --candidate <key>`。
+  新 run 自动 active → finished/failed/cancelled；只回收已完成、可再生、过宽限期、无引用/pin
+  的普通 run `tmp/` 与 `logs/`，保留回执、失败诊断、正式候选、pin/reference 与未知旧目录。
+- 容量报告：`python -B scripts/runtime/storage_report.py --check-budgets --json <仓内报告>`；
+  Windows 物理分配：`... --allocated repo|local|build|runs|...`。预算/水位是复核与优化触发，
+  不是固定容量上限或删除授权。
+- 可执行产物/回执身份：`scripts/release/tauri_portable_candidate.py` 的容量预检已按项目存储
+  owner 验证；不要绕过它复制 runtime/候选。CAS 身份可用 `project_storage.py cas-put/cas-get/
+  cas-verify`；正式候选 manifest 与已绑定验收证据不得改写。受影响任务先跑
+  `scripts/ci/classify.py --paths ...`；未知路径扩大检查，UI 变更所属原生候选必须重新构建，
+  不以旧宿主回执代签。改动生命周期/路径门禁后跑项目的 storage/path/portable 相关测试。

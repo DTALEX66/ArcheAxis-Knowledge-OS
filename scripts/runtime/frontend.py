@@ -336,6 +336,13 @@ def build(root: Path, node: str, mode: str, arguments: list[str], receipt: Path 
                            **qualification}, output, indent=2)
                 output.write("\n")
             print(f"[frontend] receipt={destination}; dist={paths['frontend_dist']}", flush=True)
+            try:
+                dev.settle_run(
+                    paths, exit_code=code,
+                    source_consistent=(after is not None and after == env["ARCHEAXIS_SOURCE_PATCH_SHA256"]),
+                    record={"status": "LOCAL_PASS" if code == 0 else "FAIL"})
+            except (OSError, ValueError, KeyError, TimeoutError) as lifecycle_error:
+                print(f"[frontend] lifecycle finalization failed: {lifecycle_error}", file=sys.stderr)
 
 
 def main() -> int:

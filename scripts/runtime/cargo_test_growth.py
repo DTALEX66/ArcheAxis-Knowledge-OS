@@ -416,7 +416,7 @@ def run(cases: list[str], estimate: int, estimate_basis: str, context: dict, *, 
                                 "timeout termination is limited to the direct child")
     state["child_results"] = []
     try:
-        pre_path = dev.safe_path(REPO / state["pre"]["path"])
+        pre_path = dev.safe_path(portable._storage_owner() / state["pre"]["path"])
         raw, identity = portable._identity(pre_path)
         if any(identity[key] != state["pre"][key] for key in ("path", "bytes", "sha256")):
             raise ValueError("Cargo pre-measurement identity changed")

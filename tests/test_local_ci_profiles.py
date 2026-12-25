@@ -24,7 +24,7 @@ def test_preflight_never_requires_owner_local_sources_but_local_profiles_do(
     for path in paths.values():
         path.mkdir()
     monkeypatch.setattr(runner.dev, 'layout', lambda *_: paths)
-    monkeypatch.setattr(runner.dev, 'prepare', lambda *_: {})
+    monkeypatch.setattr(runner.dev, 'prepare', lambda *_, **__: {})
     monkeypatch.setattr(runner, 'source_snapshot', lambda *_: {'head': 'synthetic'})
     monkeypatch.setattr(runner.subprocess, 'run', lambda *a, **k: SimpleNamespace(
         returncode=0, stdout='synthetic-version', stderr=''))
