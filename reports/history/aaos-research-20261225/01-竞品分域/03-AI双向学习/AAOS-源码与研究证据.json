@@ -1,0 +1,389 @@
+{
+  "checked": "2026-12-25",
+  "aaos_HEAD": "c367786f73b24e6843622601f8d027109e6ae30d",
+  "original_capability_csv_sha256": "af81c163c2c2f0ab00504de3395e19c7b43d4c3294c1ef4b45fa26572c726ab1",
+  "source_review": "exact GitHub blob from supplied pinned commit; source not execution",
+  "aaos_source_files": [
+    {
+      "path": "crates/archeaxis-domain/src/asset_context_grant.rs",
+      "git_blob_sha1": "48a098f55995484bd7007ba0d25545cea7758205",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-domain/src/asset_context_grant.rs",
+      "lines": 247
+    },
+    {
+      "path": "crates/archeaxis-domain/src/context_grant.rs",
+      "git_blob_sha1": "07f5c2caa87b31dd0e29afd8a3c7d0f925c042d3",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-domain/src/context_grant.rs",
+      "lines": 177
+    },
+    {
+      "path": "crates/archeaxis-domain/src/machine_evaluation.rs",
+      "git_blob_sha1": "af7adc6b9ce5cecc048f4e0540b346e71095eec6",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-domain/src/machine_evaluation.rs",
+      "lines": 447
+    },
+    {
+      "path": "crates/archeaxis-domain/src/character_memory.rs",
+      "git_blob_sha1": "1496e1a94861be6524ac4ada180259da3800a764",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-domain/src/character_memory.rs",
+      "lines": 209
+    },
+    {
+      "path": "crates/archeaxis-domain/src/machine.rs",
+      "git_blob_sha1": "43676468aec73f57ece4a6527ca0c23c80397d3a",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-domain/src/machine.rs",
+      "lines": 365
+    },
+    {
+      "path": "crates/archeaxis-domain/src/knowledge.rs",
+      "git_blob_sha1": "67e5c3ecc8905a0a00e00603a51b6b52c148e1c2",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-domain/src/knowledge.rs",
+      "lines": 887
+    },
+    {
+      "path": "crates/archeaxis-domain/src/external_context.rs",
+      "git_blob_sha1": "20221d2fddf6087f2c41bc261730ce567c2e4b4e",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-domain/src/external_context.rs",
+      "lines": 243
+    },
+    {
+      "path": "crates/archeaxis-domain/src/ai_asset.rs",
+      "git_blob_sha1": "4820228f15630d4aea0313faf091806d1c392422",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-domain/src/ai_asset.rs",
+      "lines": 406
+    },
+    {
+      "path": "crates/archeaxis-api/src/runtime/colearning.rs",
+      "git_blob_sha1": "4e2dbe44faa2b4823c3ae413ec692ac8ad6046c3",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-api/src/runtime/colearning.rs",
+      "lines": 1324
+    },
+    {
+      "path": "crates/archeaxis-api/src/runtime/context_refusal.rs",
+      "git_blob_sha1": "c2f8b99cdcc4906565ebc6666d3c83295046cde2",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-api/src/runtime/context_refusal.rs",
+      "lines": 168
+    },
+    {
+      "path": "crates/archeaxis-api/src/runtime/machine_journal.rs",
+      "git_blob_sha1": "f517b037a8271ae68628af53afc6cdfea5842dcd",
+      "url": "aaos-source://c367786f73b24e6843622601f8d027109e6ae30d/crates/archeaxis-api/src/runtime/machine_journal.rs",
+      "lines": 100
+    }
+  ],
+  "license_sources": [
+    {
+      "repo": "volcengine/OpenViking",
+      "path": "LICENSING.md",
+      "ref": "v0.6.0",
+      "git_blob_sha1": "c8649a92746a1d21d82c4e928ef02dbb4006d086",
+      "url": "https://github.com/volcengine/OpenViking/blob/v0.6.0/LICENSING.md",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "letta-ai/letta-code",
+      "path": "LICENSE",
+      "ref": "v0.34.121",
+      "git_blob_sha1": "e72f5de5dd5610ee3fee7feb791ebff246cc931e",
+      "url": "https://github.com/letta-ai/letta-code/blob/v0.34.121/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "mem0ai/mem0",
+      "path": "LICENSE",
+      "ref": "v2.2.1",
+      "git_blob_sha1": "d20d5102c3cf97ecbee54afd65893de4a11d26fe",
+      "url": "https://github.com/mem0ai/mem0/blob/v2.2.1/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "getzep/graphiti",
+      "path": "LICENSE",
+      "ref": "v1.0.1",
+      "git_blob_sha1": "5feb0d9d299a1107adfa8331306b13cc0eff2d78",
+      "url": "https://github.com/getzep/graphiti/blob/v1.0.1/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "Tencent/WeKnora",
+      "path": "LICENSE",
+      "ref": "v0.9.1",
+      "git_blob_sha1": "08ad298cc277d43af6caa1df8218fd4d9d86b5bf",
+      "url": "https://github.com/Tencent/WeKnora/blob/v0.9.1/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "langgenius/dify",
+      "path": "LICENSE",
+      "ref": "1.21.1",
+      "git_blob_sha1": "329ee302875f292fdd11e12e830562d0be9ade1c",
+      "url": "https://github.com/langgenius/dify/blob/1.21.1/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "Mintplex-Labs/anything-llm",
+      "path": "LICENSE",
+      "ref": "v1.21.0",
+      "git_blob_sha1": "cc42d1d080250fb38c47b81ed8f9fb1d64dc2965",
+      "url": "https://github.com/Mintplex-Labs/anything-llm/blob/v1.21.0/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "run-llama/llama_index",
+      "path": "LICENSE",
+      "ref": "v0.14.26",
+      "git_blob_sha1": "e6074042d0391061b7d7d45d21e6693ae108daec",
+      "url": "https://github.com/run-llama/llama_index/blob/v0.14.26/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "infiniflow/ragflow",
+      "path": "LICENSE",
+      "ref": "v1.1.0",
+      "git_blob_sha1": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "url": "https://github.com/infiniflow/ragflow/blob/v1.1.0/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "HKUDS/LightRAG",
+      "path": "LICENSE",
+      "ref": "v1.5.9rc2",
+      "git_blob_sha1": "ff0c29b4790f767e8abdc14f43ca0495330e89e4",
+      "url": "https://github.com/HKUDS/LightRAG/blob/v1.5.9rc2/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "microsoft/graphrag",
+      "path": "LICENSE",
+      "ref": "v3.3.0",
+      "git_blob_sha1": "9e841e7a26e4eb057b24511e7b92d42b257a80e5",
+      "url": "https://github.com/microsoft/graphrag/blob/v3.3.0/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "langfuse/langfuse",
+      "path": "LICENSE",
+      "ref": "v4.105.0",
+      "git_blob_sha1": "eaa2e5e444c8634f35b2a1137f7ea06e8353f475",
+      "url": "https://github.com/langfuse/langfuse/blob/v4.105.0/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "promptfoo/promptfoo",
+      "path": "LICENSE",
+      "ref": "0.128.0",
+      "git_blob_sha1": "af3fa111d9303b3041d225fb851534e50a4bbec2",
+      "url": "https://github.com/promptfoo/promptfoo/blob/0.128.0/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "vibrantlabsai/ragas",
+      "path": "LICENSE",
+      "ref": "v0.4.4",
+      "git_blob_sha1": "8bcca742ae3458aa4e74d0133d51a248df16f23b",
+      "url": "https://github.com/vibrantlabsai/ragas/blob/v0.4.4/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "confident-ai/deepeval",
+      "path": "LICENSE",
+      "ref": "default branch checked",
+      "git_blob_sha1": null,
+      "url": "https://github.com/confident-ai/deepeval/blob/main/LICENSE",
+      "state": "NOT_FETCHED_DO_NOT_ASSUME"
+    },
+    {
+      "repo": "qdrant/qdrant",
+      "path": "LICENSE",
+      "ref": "v1.21.0",
+      "git_blob_sha1": "456fb05e0e936f439cf42c517b19797dafd53ff9",
+      "url": "https://github.com/qdrant/qdrant/blob/v1.21.0/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "ollama/ollama",
+      "path": "LICENSE",
+      "ref": "v0.40.26",
+      "git_blob_sha1": "8e3dc978a7ca8c53f56bbedc5b558116140fc02e",
+      "url": "https://github.com/ollama/ollama/blob/v0.40.26/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "UKGovernmentBEIS/inspect_ai",
+      "path": "LICENSE",
+      "ref": "default branch checked",
+      "git_blob_sha1": "72fc87742ef8a944fab4f28fe6231696c62f2fa4",
+      "url": "https://github.com/UKGovernmentBEIS/inspect_ai/blob/main/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "xiaowu0162/LongMemEval-V2",
+      "path": "LICENSE",
+      "ref": "default branch checked",
+      "git_blob_sha1": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "url": "https://github.com/xiaowu0162/LongMemEval-V2/blob/main/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "stanford-oval/storm",
+      "path": "LICENSE",
+      "ref": "default branch checked",
+      "git_blob_sha1": "20df92744b57b9644a5b4351758522b8d49c87b5",
+      "url": "https://github.com/stanford-oval/storm/blob/main/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "qdrant/fastembed",
+      "path": "LICENSE",
+      "ref": "default branch checked",
+      "git_blob_sha1": "456fb05e0e936f439cf42c517b19797dafd53ff9",
+      "url": "https://github.com/qdrant/fastembed/blob/main/LICENSE",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "confident-ai/deepeval",
+      "path": "pyproject.toml",
+      "ref": "default branch checked",
+      "git_blob_sha1": "bb3dea5c1d77e12806136be5ab654c2fb5bbed9a",
+      "url": "https://github.com/confident-ai/deepeval/blob/main/pyproject.toml",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "UKGovernmentBEIS/inspect_ai",
+      "path": "pyproject.toml",
+      "ref": "default branch checked",
+      "git_blob_sha1": "4442141111633e964445be4fdad895051b9fcc0a",
+      "url": "https://github.com/UKGovernmentBEIS/inspect_ai/blob/main/pyproject.toml",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    }
+  ],
+  "upstream_feature_sources": [
+    {
+      "repo": "mem0ai/mem0",
+      "ref": "v2.2.1",
+      "path": "mem0/memory/main.py",
+      "git_blob_sha1": "e750edbf19b4ed20b12d11118f2831ce6d700f6c",
+      "url": "https://github.com/mem0ai/mem0/blob/v2.2.1/mem0/memory/main.py",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "getzep/graphiti",
+      "ref": "v1.0.1",
+      "path": "graphiti_core/edges.py",
+      "git_blob_sha1": "797fc7fa089b685867072a5aa0b048d72dfca29a",
+      "url": "https://github.com/getzep/graphiti/blob/v1.0.1/graphiti_core/edges.py",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "getzep/graphiti",
+      "ref": "v1.0.1",
+      "path": "graphiti_core/search/search_filters.py",
+      "git_blob_sha1": "54817fd61767a94d7d6940457f283bbeabe31fb5",
+      "url": "https://github.com/getzep/graphiti/blob/v1.0.1/graphiti_core/search/search_filters.py",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "Tencent/WeKnora",
+      "ref": "v0.9.1",
+      "path": "README.md",
+      "git_blob_sha1": "c0380484d89b8d09ba84e4dbfcce849fb5f8f2ab",
+      "url": "https://github.com/Tencent/WeKnora/blob/v0.9.1/README.md",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "run-llama/llama_index",
+      "ref": "v0.14.26",
+      "path": "llama-index-core/llama_index/core/ingestion/pipeline.py",
+      "git_blob_sha1": "a0bd2dc6debc3e8db8f5133253279c0ba71c0c40",
+      "url": "https://github.com/run-llama/llama_index/blob/v0.14.26/llama-index-core/llama_index/core/ingestion/pipeline.py",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "infiniflow/ragflow",
+      "ref": "v1.1.0",
+      "path": "README.md",
+      "git_blob_sha1": "07c4452c0960e007ccad010fb177a90e5c30d221",
+      "url": "https://github.com/infiniflow/ragflow/blob/v1.1.0/README.md",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "HKUDS/LightRAG",
+      "ref": "v1.5.9rc2",
+      "path": "lightrag/lightrag.py",
+      "git_blob_sha1": "0685221c987fc95f68ceb3db8d1b6da6b2e2807e",
+      "url": "https://github.com/HKUDS/LightRAG/blob/v1.5.9rc2/lightrag/lightrag.py",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "microsoft/graphrag",
+      "ref": "v3.3.0",
+      "path": "README.md",
+      "git_blob_sha1": "eb7d564ece1b898600feec8261a96e7d9e1d1d88",
+      "url": "https://github.com/microsoft/graphrag/blob/v3.3.0/README.md",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "letta-ai/letta-code",
+      "ref": "v0.34.121",
+      "path": "README.md",
+      "git_blob_sha1": "15b726da7e2a9e85b76dd157eca9ad264f619b11",
+      "url": "https://github.com/letta-ai/letta-code/blob/v0.34.121/README.md",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    },
+    {
+      "repo": "volcengine/OpenViking",
+      "ref": "v0.6.0",
+      "path": "docs/en/getting-started/01-introduction.md",
+      "git_blob_sha1": null,
+      "url": "https://github.com/volcengine/OpenViking/blob/v0.6.0/docs/en/getting-started/01-introduction.md",
+      "state": "NOT_FETCHED_AT_PIN; CURRENT_OFFICIAL_DOCS_USED_IF_LISTED"
+    },
+    {
+      "repo": "langfuse/langfuse",
+      "ref": "v4.105.0",
+      "path": "README.md",
+      "git_blob_sha1": "69740e1cd84ec0c7790187a27483eee406c975a2",
+      "url": "https://github.com/langfuse/langfuse/blob/v4.105.0/README.md",
+      "state": "FETCHED_EXACT_GIT_BLOB"
+    }
+  ],
+  "boundary": "No official project code edits, software/model installs, paid/background model calls, runtime eval, real app or independent visual tests. Public docs include actual versions observed and permissions; capabilities described are upstream source/docs, not actual AAOS running integration.",
+  "local_source_bytes_read": [
+    {
+      "path": "crates/archeaxis-api/src/lib.rs",
+      "sha256": "4378e7764a523b15582da0fe8ca9c0d6c28a82ff10c9318c4930cad35f91a41b"
+    },
+    {
+      "path": "crates/archeaxis-api/src/machine_governance.rs",
+      "sha256": "2c35894549b51459d9d97890b87cf7573b337ae996c18938c272b0fdcba2ca05"
+    },
+    {
+      "path": "services/python-workers/search/semantic_ranking.py",
+      "sha256": "9253b311e63b9d234ccdce61fa639fd2e8bbca1d92c73626270d3376c3a30f41"
+    },
+    {
+      "path": "frontend/src/presentation/uiPages.ts",
+      "sha256": "4e70b6f7d3195380a812d2c0700e2c0bf92a498b68c9f71ec30634cfc7be81aa"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalAiAssetsSpace.tsx",
+      "sha256": "57f269b9a7b563a38ade521028760e6c96125332648cc83a20c4d46ebaeb2735"
+    },
+    {
+      "path": "crates/archeaxis-api/tests/context_grant_api.rs",
+      "sha256": "df56aa6b27c33aef50dd48fa016bde790652775aa0310bbb7103aff6acd2c9ac"
+    },
+    {
+      "path": "crates/archeaxis-api/tests/machine_asset_context_api.rs",
+      "sha256": "60063df1e028e72d3c558b8e73a357564e664908725035830d11d9d7f40abd3e"
+    },
+    {
+      "path": "crates/archeaxis-api/tests/machine_withheld_api.rs",
+      "sha256": "a72d5f5aba2530815f12bfc7daf098aab10fa7c11c7313a5f42a4860eb65f197"
+    },
+    {
+      "path": "crates/archeaxis-api/tests/contract_machine_correction.rs",
+      "sha256": "581df36e9b87e47808a3b8e0536f80e25b53f56ec9d0567c7ff5acb238d89518"
+    }
+  ]
+}

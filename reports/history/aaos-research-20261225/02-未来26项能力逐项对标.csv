@@ -1,0 +1,27 @@
+﻿正式原能力ID,原标签（不改）,原声明／证据边界,落点,对标或复用候选（不等已接）,优先级,真实验收条件（建议）
+F01,学术数据库检索与专用连接器/全文资格,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,Elicit / OpenAlex / Semantic Scholar / Scite,P1–P2,版本锁检索、匹配DOI、全文资格/摘要/不可访问分开，旧引用可回落；未授权不外发
+F02,专业方法、实验、结果/Rubric 与研发项目版本线,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,RSpace / eLabFTW / OSF / RO-Crate,P2,两次同题实验固定参数、单位、版本、原始数据、人工rubric、复现实验结果
+F03,Zotero / PaperQA2 科研工作流衔接,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,Zotero / PaperQA2 / Semantic Scholar,P1–P2,固定引用双向回读、来源断裂、旧PDF注释与新版本不串
+F04,Asta / 科研 Agent / Intern-S2 / 端砚候选,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,Asta / Intern-S2 / Elicit Research Agent,P3,受控公开问题，逐来源任务记录、等待、真实回执/失败/停止；不冒已接
+F05,AstaBench / OpenScholar 研究线索资格,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,AstaBench / OpenScholar / Scite,P2,独立留出问题、精确引文、矛盾/撤稿、失败与成本，模型须授权
+F06,自动文献综述、专业依据核验、真人研究验收,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,Elicit Systematic Reviews / Consensus / Scite,P2,冻结检索式、双人筛选、证据引用、保排除原因、人审核证真实报告
+F07,GraphRAG 多跳、别名消歧、自动实体关系推断,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,Graphiti / LightRAG / GraphRAG,P2,实体别名与错误关系反例；多跳引用须原件回证，失效/撤回即拒
+F08,连续增量图索引与大型图布局,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,Obsidian / SiYuan / Graphiti / LightRAG,P2,大规模万对象合成，局部图索引增量重建、冷启选择和查询保持
+F09,参数仿真、单位算法版本、初始条件、结果/实验记录，Manim/浏览器计算/Python/WASM 候选,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P05,JupyterLab / Livebook / CODAP / PhET / GeoGebra,P2,可回读参数算法版本和单位，隔离执行、失败替代；内容许可单验
+F10,Kiwix 离线检索、Webrecorder / ReplayWeb.page 网页快照、SearXNG 候选、Wikidata 仅线索,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P02,Kiwix / ReplayWeb.page / SearXNG / Wikidata,P1,授权网页快照固化；断网真可检索，候选明确仅线索，来源版权/隐私独立
+F11,外部模型/软件归纳经验知识、规则与技能、自动提炼候选及跨会话/客户端范围,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P13,Letta / Mem0 / OpenViking / Promptfoo,P0–P1,人审核准提炼，源/规则/技能scope，跨任务冷启盲题、来源删除
+F12,跨项目范围、冲突/变化/失效线索、授权后真实采用影响,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P13,Graphiti / OpenViking / Letta / Langfuse,P0–P1,两个同名不同项目资料、过时/冲突、撤权拒新用，实际旧审计保留
+F13,可选参数训练实验、资源及回滚,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P19,独立离线训练、PEFT类实验器（再核）,P4,授权训练数据、冻结基础权重、留出盲题无RAG、遗忘/回滚、安全复测；默认不训
+F14,将更多 Provider、FAST/DEEP、8GB 排队、预算/真实额度以及调用资格逐项取证,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P19,LM Studio / Ollama / Promptfoo / Langfuse,P0–P1,本地/云分离、模型身份、隐私、预算、8GB队列、取消和真用量回执
+F15,全局联网/外发/日志策略、数据出境和目的地、受控凭据引用,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P19,MCP官方授权 / OWASP / RAG适配,P0,无授权禁止网络及数据出境、目的地/最少片段固定、重放/过期/日志不泄漏
+F16,跨设备同步、协作、三方冲突、加密密钥恢复与移动适配,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,GLOBAL-COLLAB,Obsidian / SiYuan / Joplin / Anytype / Logseq,P1,真两端离线、三方冲突、加密密钥撤销和恢复、冷启旧锚；Rust唯一写者
+F17,新增受限 Job 的主体与对象、预算、状态/检查点/回执和受限 runner,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P22,Galaxy / Jupyter / Promptfoo / Inspect AI,P2,受限Job固定对象、预算、停止、失败、工具版本、输出hash及恢复；不自建通用Agent平台
+F18,Worker / Plugin / Skill / Provider / Tool 的独立身份、版本与接入资格,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P15,Dify / OpenViking SDK / 工具插件生态,P1,真实许可版本/identity/权限/worker配额，禁用后拒新用、保历史输出
+F19,外部内容静态受限呈现、外部生产者与审阅守门,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,GLOBAL-COLLAB,H5P / Quarto / RO-Crate / 真实iframe静态内容,P1–P2,本地安全受限显示，禁止任意脚本权限；固定源、反馈、状态和失败降级
+F20,API 专用适配，登记方向、版本、对象、权限、拒绝与读回,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P15,官方OpenAPI / RSpace / Zotero / Semantic Scholar API,P1–P2,单一接口实际成功/失败/未知字段/授权/固定来源与回读，禁把按钮当接通
+F21,CLI 专用适配范围与输入输出/错误/停止回执,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P15,Git / Livebook CLI / Quarto CLI / 专业软件CLI,P2,输入包限定、子进程身份/退出码/取消/日志与成果hash，隔离工作区
+F22,SDK 专用适配、版本与宿主匹配资格,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P15,OpenViking明列Apache SDK / LlamaIndex / eLabFTW SDK,P1–P2,具体SDK与宿主版本、许可证/依赖、输入输出版本和负向测试；不用任意安装即标绿
+F23,MCP 实际对象边界、用户授权、外发和失败回执,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P15,MCP官方 / Scite MCP / OpenAlex公开接口,P2,每工具独立对象、目的地、写入/外发审批、token scope、失败和撤回，不能绕Core Grant
+F24,复杂自动编排走独立外部执行/协作路径,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,GLOBAL-COLLAB,Dify / Galaxy / AIWORK独立外部执行,P3,复杂编排只有受控连接；授权固定知识引用、成果回收和独立验收，不耦合主库
+F25,外部工具的双向/增量/三方语义等价、跨平台公式、时间单位、完整媒体交换包,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P16,Obsidian / SiYuan / Logseq / Zotero / JSON Canvas,P1,双向与增量三方语义：公式时间、完整媒体、ID/附件/未知字段损失；双端读回
+F26,远端服务连通、许可来源下载、校验、安装、维护与升级,SOURCE_REGISTERED / PLANNED_NO_EXECUTION,P15,成熟插件管理与发行、SLSA来源检查,P1–P2,版本/源/许可/SHA、安装/恢复演练/失败回滚、撤下不删历史，真实服务资格单验

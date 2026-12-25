@@ -94,6 +94,8 @@ migration history are documented under `docs/truth/` and `workspace/intake/`.
 
 ## 6. Implementation Workflow
 
+现行分工和后继范围读 [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。按独立工作树分别承担正式前端和所有非界面提供方任务，执行、授权与具体结果仍沿活动指针及唯一执行记录；禁止因旧交接或旧模板漂移。当前仅在完成同版联动、治理、原生与用户签收且归档旧 main 后按正常门禁晋升主线。
+
 The owner-selected current task pack is `docs/taskpacks/aaos-ui-first-20261009/`
 (AAOS-UI-FIRST-PLAN-20261009). Start with `docs/current/AAOS-ACTIVE-EXECUTION.json`,
 then TASKPACK.md, TASKS.json, PAGE-PLAN.csv, FREEZE-REGISTER.md and the current
