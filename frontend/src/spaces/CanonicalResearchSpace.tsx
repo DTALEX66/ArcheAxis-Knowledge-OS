@@ -832,7 +832,8 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
         {key:"documents", label:"研究文档与版本", icon:History, onSelect:openResearchDocuments},
       ]}/>
     <div className="tide-study-wrap" ref={researchRegion} tabIndex={-1} data-section="research">
-      <PageHeader title="研究库" headingRef={researchHeading} headingProps={{tabIndex:-1}} />
+      <PageHeader sideglassStage eyebrow="研究空间" title="研究库" headingRef={researchHeading} headingProps={{tabIndex:-1}} />
+      <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-research-library">
       {first||hasDraft ? <div className="tide-study-hero">
         <div>
           <p>{hasDraft?"本次草稿":"已保存的研究"}</p>
@@ -856,14 +857,15 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
         </button>)}
         {cursor&&<Button variant="secondary" disabled={loading} onClick={()=>void list(true)}>继续查找专题</Button>}
       </section>}
+      </GlassSurface>
     </div>
   </section>;
   return <section className="stitch-research-space tide-study" aria-label="研究专题内容"><div className="research-editor tide-study-wrap" ref={researchRegion} tabIndex={-1} role="region" aria-label="研究编辑区" data-section="research" data-active-pane={researchPane} data-history-view={!!shown}>
     <GlassSurface as="nav" material="sidebar" className={shown?"tide-history-navigation":"tide-section-rail"} aria-label={shown?"历史研究导航":"研究内容导航"}>
-    <button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
+{shown&&<button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
       epoch.current++;historyGeneration.current++;
       clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
-    }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>
+    }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>}
       {shown&&<button type="button" className="tide-history-current" onClick={returnFromHistory}>回到当前研究草稿</button>}
       {!shown && <div className="tide-study-tabs">
         {([["overview","证据对照",Scale],["notes","假设与方法",Notebook],["log","修订与成果",History],["export","导出",FileOutput]] as const).map(([id,label,Icon])=>
@@ -880,7 +882,11 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
         </div>}
     </GlassSurface>
     <header className="tide-study-nav">
-      <PageHeader eyebrow={<>研究库　/　{documentDisplayTitle(shown?.title??b.title)}</>}
+      {!shown&&<button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
+      epoch.current++;historyGeneration.current++;
+      clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
+    }}><ArrowLeft size={16}/>返回</button>}
+      <PageHeader sideglassStage eyebrow={<>研究库　/　{documentDisplayTitle(shown?.title??b.title)}</>}
         title={shown ? shownValue?.question||shown.title : b.value.question.trim()||"新研究问题"}
         headingRef={researchHeading} headingProps={{tabIndex:-1}} />
     </header>

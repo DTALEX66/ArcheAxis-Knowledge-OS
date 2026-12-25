@@ -1,0 +1,72 @@
+/* MIT-derived control geometry/interaction from LiquiKit pinned source; AAOS
+   design tokens + one existing OpticalLayer. No new global shell authority. */
+.aaos-gc-segments,.appearance-editor .finish-options.aaos-gc-segments,.surface-appearance-editor .surface-style-options.aaos-gc-segments {
+  position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(var(--gc-count),minmax(0,1fr));gap:4px;padding:4px;min-width:0;
+  box-sizing:border-box;border:1px solid var(--commercial-edge,var(--glass-rim));border-radius:999px;
+  background:color-mix(in srgb,var(--commercial-panel,var(--ax-panel)) 70%,transparent);
+  box-shadow:inset 0 1px 1px color-mix(in srgb,var(--commercial-edge) 70%,transparent);
+  touch-action:pan-y;
+}
+.aaos-gc-segments[data-gc-detailed] {border-radius:20px}
+.aaos-gc-selected-lens {position:absolute;isolation:isolate;z-index:0;pointer-events:none;top:4px;bottom:4px;left:var(--gc-slot-left);width:var(--gc-slot-width);border-radius:999px;border:1px solid var(--commercial-edge,var(--glass-rim));box-sizing:border-box;
+  background:color-mix(in srgb,var(--commercial-panel,var(--ax-panel)) 91%,transparent);box-shadow:0 1.5px 5px color-mix(in srgb,var(--commercial-fg,var(--ax-fg)) 12%,transparent),inset 0 1px 1px var(--aaos-review-glint,rgba(255,255,255,.58));
+  transition:left 180ms cubic-bezier(.32,.72,0,1),width 180ms cubic-bezier(.32,.72,0,1);
+}
+.aaos-gc-segments[data-gc-detailed] .aaos-gc-selected-lens {border-radius:15px}
+.aaos-gc-segments[data-gc-dragging] .aaos-gc-selected-lens {transition-duration:90ms}
+.aaos-gc-segments .aaos-gc-segment,.appearance-editor .finish-options .aaos-gc-segment,.surface-appearance-editor .surface-style-options .aaos-gc-segment {
+  position:relative;z-index:1;min-width:0;min-height:36px;box-sizing:border-box;border:1px solid transparent;border-radius:999px;
+  background:transparent;box-shadow:none;color:var(--commercial-fg,var(--ax-fg));font-size:inherit;padding:6px 9px;outline:none;white-space:normal;
+}
+.aaos-gc-segments[data-gc-detailed] .aaos-gc-segment {display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:start;border-radius:15px;padding:12px;min-height:52px}
+.aaos-gc-segments .aaos-gc-segment[aria-pressed=true],.appearance-editor .finish-options .aaos-gc-segment[aria-pressed=true],.surface-appearance-editor .surface-style-options .aaos-gc-segment[aria-pressed=true] {background:transparent;box-shadow:none;border-color:color-mix(in srgb,var(--commercial-accent,var(--aaos-primary)) 46%,transparent);outline:none;font-weight:650;color:var(--commercial-fg,var(--ax-fg))}
+.aaos-gc-segments .aaos-gc-segment:focus-visible,.appearance-editor .finish-options .aaos-gc-segment:focus-visible,.surface-appearance-editor .surface-style-options .aaos-gc-segment:focus-visible {outline:2px solid var(--ring,var(--aaos-focus));outline-offset:1px}
+.aaos-gc-segments .aaos-gc-segment:disabled {opacity:.64;cursor:not-allowed}
+.aaos-gc-segments .aaos-gc-segment small {font-weight:400;color:var(--commercial-muted,var(--aaos-muted));white-space:normal}
+.aaos-gc-range {display:block;min-width:0;font-size:inherit}
+.aaos-gc-range .aaos-gc-range-caption,.appearance-editor .finish-controls .aaos-gc-range .aaos-gc-range-caption {display:flex;float:none;gap:8px;align-items:center;justify-content:space-between;font-variant-numeric:tabular-nums}
+.aaos-gc-range-caption .aaos-gc-range-value, .appearance-editor .finish-controls .aaos-gc-range-caption .aaos-gc-range-value {font-variant-numeric:tabular-nums;flex:none;float:none;color:var(--commercial-fg,var(--ax-fg))}
+.aaos-gc-range .aaos-gc-range-body,.appearance-editor .finish-controls .aaos-gc-range .aaos-gc-range-body {display:block;float:none;position:relative;isolation:isolate;box-sizing:border-box;min-width:0;height:36px;min-height:36px}
+.aaos-gc-range-decor {position:absolute;inset:0;pointer-events:none;display:block;overflow:visible}
+.aaos-gc-range-track,.aaos-gc-range-progress {position:absolute;left:calc(var(--gc-thumb-w)/2);right:calc(var(--gc-thumb-w)/2);top:calc(50% - 3px);height:6px;border-radius:999px;border:1px solid var(--commercial-edge,var(--glass-rim));box-sizing:border-box;background:color-mix(in srgb,var(--commercial-fg,var(--ax-fg)) 17%,var(--commercial-panel,var(--ax-panel)))}
+.aaos-gc-range-progress {right:auto;width:calc(var(--gc-thumb-pos) - var(--gc-thumb-w)/2);min-width:0;border-color:transparent;background:var(--commercial-accent,var(--aaos-primary))}
+.aaos-gc-thumb {position:absolute;isolation:isolate;top:calc((100% - var(--gc-thumb-h))/2);left:calc(var(--gc-thumb-pos) - var(--gc-thumb-w)/2);width:var(--gc-thumb-w);height:var(--gc-thumb-h);box-sizing:border-box;border-radius:999px;border:1px solid var(--commercial-edge,var(--glass-rim));background:color-mix(in srgb,var(--commercial-panel,var(--ax-panel)) 78%,transparent);box-shadow:0 2px 5px color-mix(in srgb,var(--commercial-fg,var(--ax-fg)) 16%,transparent),inset 0 1px 1px var(--aaos-review-glint,rgba(255,255,255,.7));pointer-events:none}
+/* Preserve one native, labeled range hit surface exactly aligned with the visible capsule; the authoritative shell's earlier input styles cannot turn it into a second visible thumb. */
+.aaos-gc-range .aaos-gc-range-body input[type=range],html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.surface-tone-controls,.finish-controls) .aaos-gc-range-body input[type=range] {position:absolute;inset:0;display:block;width:100%;height:36px;min-height:36px;padding:0;margin:0;box-sizing:border-box;opacity:0;appearance:none;cursor:pointer;z-index:2}
+.aaos-gc-range-body input[type=range]::-webkit-slider-runnable-track,html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.surface-tone-controls,.finish-controls) .aaos-gc-range-body input[type=range]::-webkit-slider-runnable-track {height:var(--gc-thumb-h);border:0;background:transparent}
+.aaos-gc-range-body input[type=range]::-webkit-slider-thumb,html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.surface-tone-controls,.finish-controls) .aaos-gc-range-body input[type=range]::-webkit-slider-thumb {appearance:none;width:var(--gc-thumb-w);height:var(--gc-thumb-h);margin:0;border:0}
+.aaos-gc-range-body input[type=range]::-moz-range-track {height:var(--gc-thumb-h);border:0;background:transparent}
+.aaos-gc-range-body input[type=range]::-moz-range-thumb {width:var(--gc-thumb-w);height:var(--gc-thumb-h);border:0;background:transparent}
+.aaos-gc-range-body:has(input:focus-visible) {outline:2px solid var(--ring,var(--aaos-focus));outline-offset:2px;border-radius:8px}
+.aaos-gc-range[data-gc-disabled] .aaos-gc-range-decor {opacity:.6}
+.aaos-gc-range[data-gc-disabled] input {cursor:not-allowed}
+/* Disable optical/press movement when the already-existing effective appearance requires it. */
+html[data-optical-motion=off] .aaos-gc-selected-lens,html[data-aaos-surface-style=classic-flat] .aaos-gc-selected-lens {transition:none}
+html[data-optical-motion=off] .aaos-gc-thumb,html[data-aaos-surface-style=classic-flat] .aaos-gc-thumb {transform:none!important}
+html[data-aaos-surface-style=classic-flat] :is(.aaos-gc-segments,.aaos-gc-selected-lens,.aaos-gc-thumb),html[data-sideglass-solid=true] :is(.aaos-gc-segments,.aaos-gc-selected-lens,.aaos-gc-thumb) {background:var(--commercial-panel,var(--ax-panel));box-shadow:none;backdrop-filter:none}
+html[data-aaos-surface-style=classic-flat] .aaos-gc-selected-lens {background:var(--commercial-soft,var(--ax-panel))}
+html[data-aaos-surface-style=classic-flat] :is(.aaos-gc-selected-lens,.aaos-gc-thumb) .optical-film {visibility:hidden}
+@media(prefers-reduced-motion:reduce){.aaos-gc-selected-lens {transition:none}.aaos-gc-thumb {transform:none!important}}
+@media(prefers-reduced-transparency:reduce){:is(.aaos-gc-segments,.aaos-gc-selected-lens,.aaos-gc-thumb) {background:var(--commercial-panel,var(--ax-panel));box-shadow:none;backdrop-filter:none}.aaos-gc-thumb {transform:none!important}.aaos-gc-selected-lens {transition:none}}
+@media(forced-colors:active){.aaos-gc-segments {background:Canvas;border-color:ButtonText;box-shadow:none}.aaos-gc-selected-lens {display:none}.aaos-gc-segments .aaos-gc-segment[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-2px}.aaos-gc-segments .aaos-gc-segment:focus-visible {outline:2px solid ButtonText}.aaos-gc-range-decor {display:none}.aaos-gc-range-body input[type=range],html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.surface-tone-controls,.finish-controls) .aaos-gc-range-body input[type=range] {opacity:1;appearance:auto;accent-color:Highlight}.aaos-gc-range-body:has(input:focus-visible){outline:2px solid ButtonText}}
+
+/* The current right P19 settings rail otherwise changes the segmentation gap to 8px after the component import. Keep the 4px geometry contract for this single explicit group. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-preference-controls .surface-style-options.aaos-gc-segments {gap:4px;padding:4px;grid-template-columns:repeat(var(--gc-count),minmax(0,1fr))}
+@media(forced-colors:active){
+  .aaos-gc-range-body input[type=range]::-webkit-slider-runnable-track,html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.surface-tone-controls,.finish-controls) .aaos-gc-range-body input[type=range]::-webkit-slider-runnable-track {background:Canvas;border:1px solid ButtonText;height:6px}
+  .aaos-gc-range-body input[type=range]::-webkit-slider-thumb,html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.surface-tone-controls,.finish-controls) .aaos-gc-range-body input[type=range]::-webkit-slider-thumb {width:20px;height:20px;margin-top:-8px;border:1px solid ButtonText;background:Highlight;forced-color-adjust:none}
+  .aaos-gc-range-body input[type=range]::-moz-range-track {background:Canvas;border:1px solid ButtonText;height:6px}
+  .aaos-gc-range-body input[type=range]::-moz-range-thumb {width:20px;height:20px;background:Highlight;border:1px solid ButtonText;forced-color-adjust:none}
+}
+
+/* Keep the actual moving lens visible above generic legacy settings surfaces;
+   only the control's real button handles input and keyboard focus. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .aaos-gc-segments > .aaos-gc-segment,
+html[data-aaos-theme] .aaos-dialog-content.sideglass-qi-settings .aaos-gc-segments > .aaos-gc-segment {background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .aaos-gc-segments > .aaos-gc-segment[aria-pressed=true],
+html[data-aaos-theme] .aaos-dialog-content.sideglass-qi-settings .aaos-gc-segments > .aaos-gc-segment[aria-pressed=true] {font-weight:700;color:var(--commercial-fg)!important}
+html[data-aaos-theme=black] .aaos-gc-thumb {border-color:color-mix(in srgb,var(--commercial-fg) 58%,var(--commercial-edge))}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .aaos-gc-segments > .aaos-gc-segment[aria-pressed=true],
+  html[data-aaos-theme] .aaos-dialog-content.sideglass-qi-settings .aaos-gc-segments > .aaos-gc-segment[aria-pressed=true] {border-color:Highlight!important;outline:2px solid Highlight;outline-offset:-2px;color:ButtonText!important}
+}

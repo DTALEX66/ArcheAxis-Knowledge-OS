@@ -1,4 +1,5 @@
 import { PageHeader, SecondaryRail } from '../design-system/shell';
+import {GlassSurface} from '../design-system/GlassSurface';
 import { createContext, lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { BookOpen, GraduationCap, History, MonitorPlay, ListChecks, Network, PanelsTopLeft, NotebookPen, Presentation, PackageCheck } from "lucide-react";
 import "./learning-library-tabs.css";
@@ -16,7 +17,7 @@ const pageTitles: Record<string, string> = {
   "06": "学习路径",
   "07": "课程与视觉教学",
   "11": "练习与复盘",
-  "12": "反馈与修订",
+  "12": "反馈与修订", "04": "双链与图谱", "21": "画布与视觉表达",
 };
 const tabs = [
   { id: "continue", Icon: History, label: "继续学习", page: "06" },
@@ -34,12 +35,13 @@ export function isLearningLibraryPage(page?: string): boolean {
   return page === "21" || page === "04" || page === "06" || page === "07" || page === "11" || page === "12";
 }
 
-export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, children }: {
+export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, parentReturn, children }: {
   page: string;
   active: boolean;
   activationRevision?: number;
   openPage?: (id: string, keepRailFocus?: boolean, onAccepted?: () => void, stillCurrent?: () => boolean) => boolean | void | "pending";
   onOpenInteractiveScene?: (target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) => boolean|void|"pending";
+  parentReturn?: ReactNode;
   children: ReactNode;
 }) {
   const normal = page === "21" ? "canvas" : page === "04" ? "graph" : page === "07" ? "courses" : page === "11" || page === "12" ? "practice" : "continue";
@@ -126,7 +128,8 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
       </nav>}
     </SecondaryRail>
     <div role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}>
-      {!localTab && pageTitles[page] ? <PageHeader title={pageTitles[page]} /> : null}
+      <PageHeader sideglassStage eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"} actions={parentReturn}/>
+      <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-learning-body">
       <LearningContentVisible.Provider value={active && !localTab}>
         <div hidden={!!localTab}>{children}</div>
       </LearningContentVisible.Provider>
@@ -137,6 +140,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
         const ticket=++transition.current;
         onOpenInteractiveScene(target,()=>{if(transition.current===ticket)setLocalTab(null);},()=>transition.current===ticket&&scopeCurrent());
       } : undefined}/></Suspense>}
+      </GlassSurface>
     </div>
   </section>;
 }

@@ -47,7 +47,7 @@ export function XiaoqiVoiceButton({ text, scope, disabled = false }: {
   return <>
     <button type="button" disabled={disabled || !text.trim()} onClick={toggle}
       title={state === "preparing" ? "正在本机准备语音，点击停止" : undefined}>
-      {state === "idle" ? "小栖朗读" : state === "preparing" ? "取消朗读" : "停止朗读"}
+      {state === "idle" ? "知知朗读" : state === "preparing" ? "取消朗读" : "停止朗读"}
     </button>
     {error && <small role="status">{error}</small>}
   </>;

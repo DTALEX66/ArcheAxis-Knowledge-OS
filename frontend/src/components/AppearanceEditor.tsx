@@ -5,20 +5,22 @@ import { useAaosTheme } from "../design-system/ThemeProvider";
 import { useOpticalImageFailure } from '../design-system/OpticalLayer';
 import { baseFinish } from '../design-system/material';
 import { MaterialControls } from './MaterialControls';
+import { GlassSegmentedControl } from '../design-system/GlassControls';
 
 type Draft = { palette: Palette; reset: boolean };
 
 export function AppearanceEditor() {
-  const { theme, palette, backgroundRecovered, setPreview, savePalette } = useAaosTheme();
+  const { theme, palette, backgroundRecovered, setPreview, savePalette, surfaceAppearance } = useAaosTheme();
   // Remount the editor when the effective light/dark base changes, not the app.
-  return <PaletteEditor key={theme} theme={theme} saved={palette} backgroundRecovered={backgroundRecovered} setPreview={setPreview} savePalette={savePalette} />;
+  return <PaletteEditor key={theme} theme={theme} saved={palette} backgroundRecovered={backgroundRecovered} classicFlat={surfaceAppearance.style==="classic-flat"} setPreview={setPreview} savePalette={savePalette} />;
 }
 
 type Theme = keyof typeof DEFAULT_PALETTES;
-function PaletteEditor({ theme, saved, backgroundRecovered, setPreview, savePalette }: {
+function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPreview, savePalette }: {
   theme: Theme;
   saved?: Palette;
   backgroundRecovered?: boolean;
+  classicFlat: boolean;
   setPreview: (theme: Theme, palette?: Palette) => void;
   savePalette: (theme: Theme, palette?: Palette) => boolean;
 }) {
@@ -81,7 +83,7 @@ function PaletteEditor({ theme, saved, backgroundRecovered, setPreview, savePale
     {(imageFailed || backgroundRecovered) && <p className="appearance-warning" role="alert">背景图片无法读取，已显示当前配色的纯色背景。可重新选择本机图片或保存纯色背景。</p>}
     <div id={id + "-controls"} hidden={!draft}>
       {draft && <>
-        <div role="group" aria-label="外观项目" className="finish-options">{(['颜色','背景','玻璃'] as const).map(item=><button type="button" key={item} aria-pressed={section===item} onClick={()=>setSection(item)}>{item}</button>)}</div>
+        <GlassSegmentedControl ariaLabel="外观项目" className="finish-options" options={['颜色','背景','玻璃'] as const} value={section} onValueChange={setSection}/>
         {section==='颜色'?<>
         <label className="appearance-name">方案名称<input value={edited.name} maxLength={40} onChange={event => preview({ ...edited, name: event.target.value })} /></label>
         <div className="appearance-colors" role="group" aria-label="界面颜色">
@@ -94,6 +96,7 @@ function PaletteEditor({ theme, saved, backgroundRecovered, setPreview, savePale
           </div>)}
         </div>
         </>:<MaterialControls value={edited.finish ?? baseFinish} section={section} change={finish=>preview({...edited,finish})}/>}
+        {classicFlat && section==="玻璃" && <p>经典扁平下不启用折射与玻璃光学。这里的参数可保存，切回液态玻璃时恢复。</p>}
         {error && <p className="appearance-warning" role="alert">{error} 暂不应用预览或保存。</p>}
         <div className="appearance-actions">
           <button className="primary" type="button" disabled={!!error} onClick={() => {

@@ -39,8 +39,8 @@ function MemoryPreview({profile}:{profile:CharacterProfile}){
   }
   return <>
     <button type="button" className="tide-primary" ref={trigger} aria-expanded={!!preview} aria-controls={preview?id:undefined}
-      onClick={()=>preview?close():void open()}>{preview?"收起记忆预览":"预览小栖可用记忆"}</button>
-    {preview?<section id={id} className="tide-memory-preview" aria-label="小栖可用记忆" tabIndex={0}>
+      onClick={()=>preview?close():void open()}>{preview?"收起记忆预览":"预览知知可用记忆"}</button>
+    {preview?<section id={id} className="tide-memory-preview" aria-label="知知可用记忆" tabIndex={0}>
       {preview==="loading"?<p role="status">正在核对已保存的记忆…</p>
         :preview==="failed"?<p role="alert">无法核对可用记忆，请重新读取当前档案后再试。</p>
         :!preview.enabled?<p>记忆已停用，新对话不会带入偏好、学习目标或获准记忆。</p>

@@ -24,12 +24,12 @@ describe("App shell", () => {
     vi.stubGlobal("cancelAnimationFrame",(key:number)=>frames.delete(key));
     window.history.replaceState(null,"","#page=01");
     render(<App/>);
-    const title=document.querySelector<HTMLElement>(".fusion-desk main .space-view h2, .fusion-desk main .space-view h1")!;
-    expect(title).toBeInTheDocument();
+    const title=screen.getByRole("heading",{name:"今天想探索什么？"});
+    expect(title).toBeVisible();
     Object.defineProperties(title,{
       getClientRects:{value:()=>[{}]},offsetHeight:{value:28},scrollIntoView:{value:vi.fn()},
     });
-    const start=screen.getByRole("button",{name:"打开小栖"});
+    const start=screen.getByRole("button",{name:"打开知知"});
     if(focused)start.focus();
     await act(async()=>{for (const [i,callback] of [...frames]) {frames.delete(i); callback(16);}});
     expect(focused?start:title).toHaveFocus();
@@ -39,7 +39,7 @@ describe("App shell", () => {
     render(<App/>);
     const main = screen.getByRole("main");
     expect(screen.queryByRole("complementary", { name: "相关资料" })).not.toBeInTheDocument();
-    const toggle = () => screen.getByRole("button", { name: /^(打开|收起)小栖$/ });
+    const toggle = () => screen.getByRole("button", { name: /^(打开|收起)知知$/ });
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
     await user.click(toggle());
     const companion = screen.getByRole("complementary", { name: "伴学会话" });

@@ -278,7 +278,7 @@ it("retains one Tide masthead and usable Dock controls across the five workspace
     expect(header.getByRole("group", { name: "搜索与工作空间工具" })).toBe(tools);
     expect(within(tools).getByTitle("更多")).toBe(more);
     expect(header.getByRole("button", { name: "打开全局命令" })).toBe(command);
-    for (const entry of [more, command, header.getByRole("button", {name:"打开小栖"})]) expect(entry).toBeVisible();
+    for (const entry of [more, command, header.getByRole("button", {name:"打开知知"})]) expect(entry).toBeVisible();
     expect(command).toHaveAttribute("aria-keyshortcuts", "Control+K");
 
     showTools();

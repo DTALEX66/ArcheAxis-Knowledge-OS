@@ -1,3 +1,4 @@
+import {GlassSurface} from "../design-system/GlassSurface";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
@@ -130,7 +131,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   useEffect(()=>{if(selection&&!editorOpen)assetTitle.current?.focus();},[selection?.document_id,selection?.version]);
   useEffect(()=>{if(editorOpen)editorTitle.current?.focus();},[editorOpen]);
   return <section aria-label="AI 基础资产" className="tide-ai-pair tide-assets tide-ai-overview">
-  <div className="tide-ai-asset-main">
+  <GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body tide-ai-asset-main">
   <div className="tide-grant-draft-host" ref={setGrantDraftHost}/>
   <section className="tide-ai-panel tide-ai-editor" id={editorId} hidden={!editorOpen||!!unsupported} aria-label="资产编辑与历史">
   {editorOpen&&!unsupported?<>
@@ -172,7 +173,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   </section>
   <section className="tide-ai-panel tide-ai-queue" aria-label="已保存资产与评审队列">
     <h2>资产与评审队列</h2>
-    <p className="tide-ai-muted">固定版本逐项评审；采用后仍需单独授权。</p>
+    <p className="tide-ai-muted">先核对知识、固定版本和用途，逐项评审；采用不等于授权，撤回保留历史。</p>
     <div className="tide-ai-actions tide-queue-toolbar">
       <button ref={newCandidateButton} type="button" className="tide-primary" disabled={busy} onClick={newCandidate}>新建资产候选</button>
       <button type="button" disabled={busy||listing} onClick={()=>void list()}>刷新资产</button>
@@ -186,8 +187,8 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
       cursor?<button type="button" disabled={listing} onClick={()=>{setVisibleCount(n=>n+6);void list(cursor);}}>更多资产</button>:null}
     {!editorOpen&&!unsupported?<>{feedback}{recoveryActions}</>:null}
   </section>
-  </div>
-  <div className="tide-ai-asset-inspector">
+  </GlassSurface>
+  <GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body tide-ai-asset-inspector">
   <section className="tide-ai-panel tide-ai-selection" aria-label="固定版本与下一步">
     <h2>固定版本与下一步</h2>
     {unsupported?<><h3>不兼容资产只读</h3><RawReceiptButton label="完整资产原文" payload={unsupported}/><button onClick={()=>setUnsupported(null)}>返回保留草稿</button>{feedback}</>:
@@ -217,6 +218,6 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
       </>}
   </section>
   <AiAssetPacketPanel actionHost={grantActionHost} draftHost={grantDraftHost} selectionBusy={busy} asset={current.dirty||attempt.current||unsupported||raw!==null||expiry!==null?null:current.base} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packetCommand} onUse={onUseAsset}/>
-  </div>
+  </GlassSurface>
   </section>;
 }

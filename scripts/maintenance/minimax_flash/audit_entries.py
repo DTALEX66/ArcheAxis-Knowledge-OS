@@ -1,7 +1,10 @@
-"""Compare table 03 with the registered, rendered Tide-Liquid entry index.
+"""Historical only: compare table 03 with its rendered Tide-Liquid entry index.
 
 Checks indexed identities, matrix directions, static paths and V1 candidates.
 A matching index is not evidence of a functioning business integration.
+This frozen table is bound to SUP-042, not the current Sideglass placement.
+Use the isolated historical c367 checkout described in
+docs/history/20261225-sideglass-supersession/README.md.
 """
 from __future__ import annotations
 
@@ -81,10 +84,25 @@ def matrix_directions(matrix):
 
 
 def tide_index(root: Path) -> tuple[dict, dict]:
-    """Use exact IDs emitted by the UI, including the generated NEW-01…20."""
+    """Use the historical emitted IDs, including generated NEW-01…20."""
     if root.resolve() != ROOT:
-        raise ValueError("Run against the checkout owning the active UI registry")
+        raise ValueError("Run the historical audit in its own SUP-042 checkout")
+    registry = ROOT / "docs/current/AAOS-UI-AUTHORITY.json"
+    if not registry.is_file() or registry.resolve() != registry:
+        raise ValueError("Missing or linked UI authority registry")
+    authority = json.loads(registry.read_text(encoding="utf-8"))
+    if (not isinstance(authority, dict)
+            or authority.get("schema") != "aaos.ui-authority/v1"
+            or authority.get("supersession") != "SUP-042"
+            or authority.get("version") != "20261221-tide-liquid-r6"):
+        raise ValueError(
+            "Historical Tide-Liquid table 03 only: use the exact c367 SUP-042 "
+            "checkout via docs/history/20261225-sideglass-supersession/README.md; "
+            "the current Sideglass discovery placement is a different contract."
+        )
     info = verify()
+    if info["version"] != "20261221-tide-liquid-r6":
+        raise ValueError("Historical Tide-Liquid identity changed during verification")
     records = ROOT / UI_ROOT / "records"
     folder = records / info["version"]
     path = folder / "能力与方向索引.csv"
@@ -260,8 +278,12 @@ def main(argv=None) -> int:
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args(argv)
 
+    # Reject the retired audit before enumerating current sources or reading table/CSV.
+    try:
+        info, mapping = tide_index(args.root)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.exit(2, f"UNVERIFIED: {exc}\n")
     index = FileIndex(args.root)
-    info, mapping = tide_index(args.root)
     matrix = load_matrix(args.root.resolve())
     rows = read_table(args.table)
     records = audit_entries(rows, index, mapping, matrix)

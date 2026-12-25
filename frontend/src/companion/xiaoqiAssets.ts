@@ -1,17 +1,10 @@
-// Adapted from ASTRYN 3115378b src/avatar/xiaoqi-raster-renderer.ts.
-// Nine static AI-generated state images; provenance and byte hashes: PROVENANCE.json.
-import idle from './assets/idle.png';
-import listening from './assets/listening.png';
-import thinking from './assets/thinking.png';
-import speaking from './assets/speaking.png';
-import interrupted from './assets/interrupted.png';
-import awaitingApproval from './assets/awaiting_approval.png';
-import executing from './assets/executing.png';
-import completed from './assets/completed.png';
-import failed from './assets/failed.png';
-
-export const xiaoqiImages = {idle, listening, thinking, speaking, interrupted,
-  awaiting_approval: awaitingApproval, executing, completed, failed} as const;
+/** The owner-selected AAOS mascot v1, 2026-12-25. The previous nine ASTRYN
+ * stills remain in their original provenance/archive; none are active artwork.
+ * The new approved main image is one still. Real request state is conveyed
+ * by labels, not invented animation or a guessed six-to-nine expression map. */
+import mascot from '../assets/sideglass/qi-mascot-v1.png';
+export const xiaoqiImages = {idle:mascot,listening:mascot,thinking:mascot,speaking:mascot,interrupted:mascot,
+  awaiting_approval:mascot,executing:mascot,completed:mascot,failed:mascot} as const;
 export type XiaoqiState = keyof typeof xiaoqiImages;
 export const xiaoqiStateLabels: Record<XiaoqiState, string> = {
   idle: '待命', listening: '聆听', thinking: '思考中', speaking: '表达中',

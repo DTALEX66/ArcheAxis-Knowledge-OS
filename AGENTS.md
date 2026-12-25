@@ -102,7 +102,7 @@ The immutable package records its planning-time NOT_EXECUTED state; actual
 implementation and acceptance come from the separate execution record.
 Read selected tasks, execution-priority overlays and freeze records from the active pointer.
 Historical batch ordering does not select the next task or unfreeze paused work.
-所有 UI 设计与客户端界面修改均须以 [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)（SUP-042）为基线。先在项目根运行 `python -B -I -S -X utf8 scripts/maintenance/verify_ui_authority.py` 核对登记、入口和 SHA-256，阅读归档根 GUIDE.md，使用 current/src 并沿父版记录变更。原件缺失或不符应标明未核，不能改用旧构建、历史稿或另起平行界面。正式宿主和客户端接线仍沿 SUP-022/037。
+所有 UI 设计与客户端界面修改均须以 [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)（SUP-044）为基线。先在项目根运行 `python -B -I -S -X utf8 scripts/maintenance/verify_ui_authority.py` 核对登记、精确原件和正式入口。只修改正式 React 源；旧原型在独立历史检出回读，不再复建为当前入口。原件缺失或不符应标明未核，不能改用旧构建、历史稿或另起平行界面。正式宿主和客户端接线仍沿 SUP-022/037。
 Default to dark for new or invalid preferences. Carry forward white and legacy
 light preferences as white, and legacy dark preferences as dark. Apply the same
 neutral palette to navigation, content, previews, lessons, companion panels and dialogs.

@@ -290,3 +290,18 @@ it("distinguishes recent-materials loading and confirmed empty without claiming 
   expect(button("导入第一份资料")).toBeNull();
   ui.unmount();
 });
+
+// An actual workspace-read failure with no scoped Core must not become
+// perpetual checking or a fabricated empty recent list.
+it("reports an unconfirmed workspace as unavailable and never invents an empty library",async()=>{
+  const {CanonicalWorkspaceSpace}=await import("../spaces/CanonicalWorkspaceSpace");
+  bridge.call.mockRejectedValue(new Error("unavailable"));
+  render(<CoreReadingPlaceProvider><CanonicalWorkspaceSpace onReadSource={onRead} onNavigate={vi.fn()}/></CoreReadingPlaceProvider>);
+  const reader=within(screen.getByRole("region",{name:"接续阅读"}));
+  expect(await reader.findByRole("alert")).toHaveTextContent("当前工作区身份无法确认");
+  expect(reader.queryByRole("button",{name:"继续阅读"})).toBeNull();
+  expect(reader.queryByRole("button",{name:"导入第一份资料"})).toBeNull();
+  const recent=within(screen.getByRole("region",{name:"最近资料"}));
+  expect(recent.getByRole("alert")).toHaveTextContent("最近资料无法读取");
+  expect(recent.queryByText("暂无最近资料")).toBeNull();
+});

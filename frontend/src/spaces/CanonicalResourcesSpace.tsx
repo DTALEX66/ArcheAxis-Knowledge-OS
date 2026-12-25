@@ -39,7 +39,8 @@ function Evidence({ title, evidence }: { title: string; evidence: ResourceEviden
   </section>;
 }
 
-export function CanonicalResourcesSpace({ onOpenDocument, onOpenCapability, onDirtyChange }: {
+export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCapability, onDirtyChange }: {
+  parentReturn?:import("react").ReactNode;
   onOpenDocument?: (id: string) => void;
   onOpenCapability?: (id: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -193,13 +194,13 @@ export function CanonicalResourcesSpace({ onOpenDocument, onOpenCapability, onDi
     <RawReceiptButton visibleLabel="查看诊断" label="资源来源与启用规则详情" payload={{ sources: RESOURCE_CATALOG.sources, original: RESOURCE_CATALOG.crosswalk_metadata, overlay: RESOURCE_CATALOG.qualification_metadata, freeze: RESOURCE_CATALOG.freeze_register }}/>
   </section>;
   return <TabsPrimitive.Root orientation="vertical" value={tab} onValueChange={changeTab} activationMode="manual">
-    <PageShell label="资源与扩展内容" rail={<SecondaryRail className="tide-section-rail">
+    <PageShell sideglassStage label="资源与扩展内容" rail={<SecondaryRail className="tide-section-rail">
       <TabsPrimitive.List className="aaos-rail-list" aria-label="资源与模板工作区" aria-orientation="vertical">
         <TabsPrimitive.Trigger className="aaos-tab" value="templates"><GraduationCap size={18} aria-hidden/>学科模板</TabsPrimitive.Trigger>
         <TabsPrimitive.Trigger className="aaos-tab" value="resources"><Cable size={18} aria-hidden/>接入来源与运行设置</TabsPrimitive.Trigger>
       </TabsPrimitive.List>
     </SecondaryRail>}>
-      <PageHeader title="资源与扩展" />
+      <PageHeader sideglassStage eyebrow="设置" title="资源与扩展" actions={parentReturn} />
       <div className="stitch-resources">
         <TabsPrimitive.Content value="templates"><div className="template-launcher"><TemplateWorkspace resourceOverview onOpen={id => {
           if (callbacks.current.onOpenDocument) callbacks.current.onOpenDocument(id);

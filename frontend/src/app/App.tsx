@@ -1,4 +1,5 @@
-import { OpticalWall } from '../design-system/OpticalLayer';
+import { useSideglassDock } from '../design-system/useSideglassDock';
+import { OpticalLayer, OpticalWall } from '../design-system/OpticalLayer';
 import { ClassroomLocation } from "../spaces/ReaderClassroom";
 import { MaterialVisit } from "../presentation/materialVisit";
 import { workspaceDialogOpen } from "../presentation/focus";
@@ -31,7 +32,7 @@ import { StatusBar } from "../components/StatusBar";
 import { SpaceRail } from "../components/SpaceRail";
 import { Moon, Sun, Maximize, Minimize } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import qiPortrait from "../assets/tide/qi.png";
+import qiPortrait from "../assets/sideglass/qi-mascot-v1.png";
 import { MotionConfig } from "motion/react";
 import { ActivityDock } from "../components/ActivityDock";
 import { Inspector, type InspectionTarget } from "../components/Inspector";
@@ -237,6 +238,11 @@ function AppBody() {
   const [dockToolsHost, setDockToolsHost] = useState<HTMLDivElement | null>(null);
   const [compactRail,setCompactRail]=useState(()=>window.matchMedia?.("(max-width: 720px)").matches??false);
   const [drawerOpen,setDrawerOpen]=useState(false);
+  const sideglass = useSideglassDock();
+  const bindSideglass = useCallback((element:HTMLDivElement|null)=>{
+    sideglass.bind(element);
+    if(element)element.inert=recoveryOverWorkspace;
+  },[sideglass.bind,recoveryOverWorkspace]);
   const menuTrigger=useRef<HTMLButtonElement>(null);
   const drawerSelected=useRef(false);
   const pageFocus=useRef<string|null>(uiPageId??null);
@@ -1185,10 +1191,10 @@ function AppBody() {
   function mast(settings?:React.ReactNode, navigation?:React.ReactNode) {
     return <>
         {learningFocus && viewTools}
-        {!learningFocus && <button type="button" className="tide-companion-trigger" title="小栖 · 伴学会话"
-          aria-label={companionVisible ? "收起小栖" : "打开小栖"} aria-expanded={companionVisible}
+        {!learningFocus && <button type="button" className="tide-companion-trigger" title="知知 · 伴学会话"
+          aria-label={companionVisible ? "收起知知" : "打开知知"} aria-expanded={companionVisible}
           onClick={event => toggleCompanion(event.currentTarget)}>
-          <span aria-hidden="true"><i><img src={qiPortrait} alt=""/></i></span>小栖
+          <span aria-hidden="true"><img src={qiPortrait} alt="" width={1254} height={1254}/></span>知知
         </button>}
       <StatusBar
         mastActions={<>{!learningFocus&&<button type="button" className="commercial-theme" aria-label={theme==="white"?"切换到暗黑主题":"切换到纯白主题"}
@@ -1238,10 +1244,13 @@ function AppBody() {
   return (
     <MotionConfig reducedMotion="user">
     <StitchResearchOutlet.Provider value={researchReference ? { host: referenceVisible && showResearchPreview ? researchMaterialsHost : null, onLocate: openResearchPreview, onPreview: openResearchPreview, onDismiss: closeReference } : null}>
-    <div className="app-shell fusion-workspace" data-retained-workspace data-fusion-workspace="true" data-cabin-page={uiPageId ?? ""} aria-hidden={recoveryOverWorkspace || undefined}
-      ref={element => { if (element) element.inert = recoveryOverWorkspace; }}>
+    <div className="app-shell fusion-workspace" data-retained-workspace data-fusion-workspace="true" data-sideglass-authority="owner" data-cabin-page={uiPageId ?? ""} aria-hidden={recoveryOverWorkspace || undefined}
+      ref={bindSideglass}>
       <OpticalWall/>
       <header className="fusion-header">
+        <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"停靠左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail} onClick={sideglass.toggle}>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><path d="M9 5v14M13 9l3 3-3 3"/></svg>
+        </button>
         {compactRail&&!learningFocus&&<AaosDialog material="floating" brief title="工作区导航" description="选择工作区域" open={drawerOpen}
           onOpenChange={setDrawerOpen} contentClassName="commercial-drawer"
           onCloseAutoFocus={event=>{if(drawerSelected.current)event.preventDefault();drawerSelected.current=false;}}
@@ -1273,6 +1282,7 @@ function AppBody() {
               </filter>
             </svg>
           </span>
+          <span className="sideglass-brand-wordmark" aria-hidden="true"><strong>ArcheAxis Knowledge</strong><small>星环知识系统</small></span>
         </button>
         <div className="fusion-location" aria-label="当前工作位置"><span className="orbit-location-root">个人空间 <span aria-hidden="true">/</span></span> <strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
         {!learningFocus && !compactRail ? rail : mast()}
@@ -1304,9 +1314,10 @@ function AppBody() {
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); closeReference(); } }}>
           {showResearchPreview ? <section aria-label="研究原件预览"><div className="fusion-panel-bar"><strong>资料对照</strong><button type="button" aria-label="关闭相关资料" onClick={closeReference}>收起 <span aria-hidden="true"><AaosIcon name="Next" size={14} /></span></button></div><div ref={setResearchMaterialsHost} /></section> : <Inspector onTasks={()=>requestPage("22",false,closeReference)} target={inspectionTarget} onClose={closeReference} />}
         </div>}
-        {contentEntered && <aside className="fusion-reference fusion-companion" ref={companionPanel} tabIndex={-1} hidden={!companionVisible} aria-label="伴学会话"
-          onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); toggleCompanion(); } }}>
-          <div className="fusion-panel-bar"><strong>小栖 · 伴学助手</strong><button type="button" onClick={() => toggleCompanion()}>收起伴学</button></div>
+        {contentEntered && <aside className="fusion-reference fusion-companion sideglass-qi-window" data-glass-surface="floating" ref={companionPanel} tabIndex={-1} hidden={!companionVisible} aria-label="伴学会话"
+          onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !(event.target instanceof Element && event.target.closest('[role="dialog"],[role="alertdialog"]'))) { event.preventDefault(); toggleCompanion(); } }}>
+          <OpticalLayer role="floating"/>
+          <div className="fusion-panel-bar"><strong>知知 · 伴学助手</strong><button type="button" onClick={() => toggleCompanion()}>收起伴学</button></div>
           <ConversationPanel slot="sidebar" />
         </aside>}
         </div></ClassroomLocation.Provider></MaterialVisit>

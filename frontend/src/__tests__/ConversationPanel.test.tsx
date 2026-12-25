@@ -18,7 +18,7 @@ it.each(["reject","empty-history"])("preserves the submitted UNKNOWN request aft
  });
  render(<ConversationPanel/>);await selectSession();fireEvent.change(screen.getByLabelText("会话问题"),{target:{value:"question"}});fireEvent.click(screen.getByText("预览会话请求"));await screen.findByText("确认执行同一会话请求");fireEvent.click(screen.getByText("确认执行同一会话请求"));await screen.findByText("请求状态未确认，请查询原请求。");
  reload=true;fireEvent.click(screen.getByText("重读历史"));await screen.findByText(mode==="reject"?"会话历史未确认。":"历史已读回；未确认的提问请继续查询。");
- expect(screen.getByText("预览会话请求")).toBeDisabled();expect(screen.getByLabelText("会话模型通道")).toBeDisabled();fireEvent.click(screen.getByText("查询未确认请求"));await screen.findByRole("img",{name:"小栖：已完成"});
+ expect(screen.getByText("预览会话请求")).toBeDisabled();expect(screen.getByLabelText("会话模型通道")).toBeDisabled();fireEvent.click(screen.getByText("查询未确认请求"));await screen.findByRole("img",{name:"知知：已完成"});
  expect(bridge.call.mock.calls.find(c=>c[0]==="conversation_status")![1].body).toEqual({session_id:"session_a",request_id:requestId});expect(bridge.call.mock.calls.filter(c=>c[0]==="conversation_request")).toHaveLength(2);
  expect(await screen.findByText("SYNTHETIC recovered")).toBeVisible();
 });
@@ -28,12 +28,18 @@ it("changes portrait framing without replacing the shared draft or issuing a req
  Object.defineProperty(window,"innerWidth",{configurable:true,value:1920});Object.defineProperty(window,"innerHeight",{configurable:true,value:1080});
  try{
   bridge.call.mockImplementation(async(op,p)=>normal(op,p));render(<ConversationPanel slot="sidebar"/>);await selectSession();
-  expect(screen.getByRole("button",{name:"半身"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.queryByRole("button",{name:"半身"})).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("会话问题"),{target:{value:"展示切换时保留的草稿"}});
   const question=screen.getByLabelText("会话问题");
-  fireEvent.click(screen.getByRole("button",{name:"全幅"}));fireEvent.click(screen.getByRole("button",{name:"收起人物"}));
+  const opener=screen.getByRole("button",{name:"知知设置"});fireEvent.click(opener);
+  expect(screen.getByRole("dialog",{name:"知知设置"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"半身"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByRole("group",{name:"知知展示方式"}).querySelectorAll("button")).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button",{name:"全幅"}));fireEvent.click(screen.getByRole("button",{name:"收起萌宠"}));
+  fireEvent.click(screen.getByRole("button",{name:"关闭知知设置"}));
+  await waitFor(()=>expect(screen.queryByRole("dialog",{name:"知知设置"})).not.toBeInTheDocument());
   expect(screen.getByLabelText("会话问题")).toBe(question);expect(question).toHaveValue("展示切换时保留的草稿");
-  expect(screen.getByRole("img",{name:"小栖：待命"}).closest(".xiaoqi-avatar")).toHaveAttribute("data-presentation","avatar");
+  expect(screen.getByRole("img",{name:"知知：待命"}).closest(".xiaoqi-avatar")).toHaveAttribute("data-presentation","avatar");
   expect(bridge.call.mock.calls.every(([operation])=>operation==="conversation_history")).toBe(true);
  }finally{Object.defineProperty(window,"innerWidth",{configurable:true,value:original.width});Object.defineProperty(window,"innerHeight",{configurable:true,value:original.height});}
 });
@@ -89,16 +95,16 @@ it("drives Xiaoqi from confirmed request lifecycle and waits for a cancellation 
   return Promise.resolve(normal(op,p));
  });
  render(<ConversationPanel/>);await selectSession();
- expect(screen.getByRole("img",{name:"小栖：待命"})).toBeVisible();
+ expect(screen.getByRole("img",{name:"知知：待命"})).toBeVisible();
  fireEvent.change(screen.getByLabelText("会话问题"),{target:{value:"question"}});
  fireEvent.click(screen.getByText("预览会话请求"));await screen.findByText("确认执行同一会话请求");
- expect(screen.getByRole("img",{name:"小栖：等待确认"})).toBeVisible();
+ expect(screen.getByRole("img",{name:"知知：等待确认"})).toBeVisible();
  fireEvent.click(screen.getByText("确认执行同一会话请求"));await screen.findByText("取消会话请求");
- expect(screen.getByRole("img",{name:"小栖：思考中"})).toBeVisible();
+ expect(screen.getByRole("img",{name:"知知：思考中"})).toBeVisible();
  fireEvent.click(screen.getByText("取消会话请求"));await screen.findByText("已申请取消，仍在等待实际结果。");
- expect(screen.getByRole("img",{name:"小栖：思考中"})).toBeVisible();
+ expect(screen.getByRole("img",{name:"知知：思考中"})).toBeVisible();
  await act(async()=>finish({schema:"archeaxis.conversation-receipt/v1",session_id:"session_a",request_id:running.request_id,state:"cancelled",answer:null,delivery:"BUFFERED"}));
- expect(screen.getByRole("img",{name:"小栖：已中断"})).toBeVisible();
+ expect(screen.getByRole("img",{name:"知知：已中断"})).toBeVisible();
  expect(bridge.call.mock.calls.filter(call=>call[0]==="conversation_request")).toHaveLength(2);
 });
 it.each(["status","lost-response"])("keeps a submitted %s request distinct from an unsubmitted preview",async mode=>{
@@ -117,10 +123,10 @@ it.each(["status","lost-response"])("keeps a submitted %s request distinct from 
  fireEvent.click(screen.getByText("预览会话请求"));await screen.findByText("确认执行同一会话请求");
  fireEvent.click(screen.getByText("确认执行同一会话请求"));
  await screen.findByText("请求状态未确认，请查询原请求。");
- expect(screen.queryByRole("img",{name:"小栖：等待确认"})).toBeNull();
+ expect(screen.queryByRole("img",{name:"知知：等待确认"})).toBeNull();
  expect(screen.getByText("确认执行同一会话请求")).toBeDisabled();
  fireEvent.click(screen.getByText("查询未确认请求"));
- await screen.findByRole("img",{name:"小栖：已完成"});
+ await screen.findByRole("img",{name:"知知：已完成"});
  expect(bridge.call.mock.calls.find(call=>call[0]==="conversation_status")![1].body).toEqual({session_id:"session_a",request_id:running.request_id});
  expect(bridge.call.mock.calls.filter(call=>call[0]==="conversation_request")).toHaveLength(2);
 });

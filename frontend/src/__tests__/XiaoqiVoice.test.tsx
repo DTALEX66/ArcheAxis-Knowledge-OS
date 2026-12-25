@@ -11,7 +11,7 @@ const play = vi.fn();
 const revoke = vi.fn();
 const audio: HTMLAudioElement[] = [];
 const bytes = () => new ArrayBuffer(48);
-function button() { return screen.getByRole("button", { name: "小栖朗读" }); }
+function button() { return screen.getByRole("button", { name: "知知朗读" }); }
 
 beforeEach(() => {
   invoke.mockReset().mockResolvedValue(bytes());
@@ -61,7 +61,7 @@ it("discards late audio on a version change, including an identical line", async
 
 it("has no simultaneous classroom and companion voices, and stops on leaving", async () => {
   render(<><XiaoqiVoiceButton text="讲课" scope="lesson" /><XiaoqiVoiceButton text="解答" scope="companion" /></>);
-  fireEvent.click(screen.getAllByText("小栖朗读")[0]);
+  fireEvent.click(screen.getAllByText("知知朗读")[0]);
   await screen.findByText("停止朗读");
   fireEvent.click(button());
   await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
@@ -89,7 +89,7 @@ it("keeps the written answer when the voice pack is absent, without a browser fa
   invoke.mockRejectedValueOnce("xiaoqi_model_unavailable");
   render(<XiaoqiVoiceButton text="这是原文" scope="lesson" />);
   fireEvent.click(button());
-  await screen.findByText(/本机缺少小栖语音组件/);
+  await screen.findByText(/本机缺少知知语音组件/);
   expect(play).not.toHaveBeenCalled();
   expect(button()).toBeEnabled();
 });

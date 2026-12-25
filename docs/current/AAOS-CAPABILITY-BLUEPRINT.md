@@ -1,6 +1,6 @@
 # AAOS 能力蓝图
 
-页面位置和交互按 [唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-042）核对。五个业务入口之外保留协作与设置，能力索引按区域和任务环节展开。
+页面位置和交互按 [唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-044）核对。五个业务入口之外保留协作与设置，能力索引按区域和任务环节展开。
 
 文档身份按[权威路由登记](AAOS-AUTHORITY-ROUTES.json)核对。
 

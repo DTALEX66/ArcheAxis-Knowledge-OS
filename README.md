@@ -30,7 +30,7 @@
 
 | 需要处理的内容 | 从这里进入 |
 | --- | --- |
-| 界面设计与修改 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json) · SUP-042 |
+| 界面设计与修改 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json) · SUP-044 |
 | 客户端实现与桌面启动 | [frontend](frontend/) · [src-tauri](src-tauri/) |
 | 命令桥、真实后端与存储 | [宿主适配](desktop/src-tauri/) · [Rust Core](crates/) |
 | 原件解析与课程生成 | [Python workers](services/python-workers/) · [学习服务](services/learning-providers/) |

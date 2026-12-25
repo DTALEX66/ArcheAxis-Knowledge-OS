@@ -98,7 +98,7 @@ export function WorkspaceContextMenu(props: Props) {
           { id: "reset", label: "复位主控台位置与大小", group: "window", run: () => current.current.consoleWindow?.reset() },
         );
         actions.push(
-          { id: "companion", label: state.props.companionOpen ? "收起小栖" : "显示小栖", group: "window", disabled: state.props.disabled, run: () => { if (!current.current.props.disabled) current.current.props.onCompanion(); } },
+          { id: "companion", label: state.props.companionOpen ? "收起知知" : "显示知知", group: "window", disabled: state.props.disabled, run: () => { if (!current.current.props.disabled) current.current.props.onCompanion(); } },
           { id: "inspector", label: state.props.inspectorOpen ? "收起相关资料" : "显示相关资料", group: "window", disabled: state.props.disabled, run: () => { if (!current.current.props.disabled) current.current.props.onInspector(); } },
         );
       }

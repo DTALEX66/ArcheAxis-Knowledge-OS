@@ -35,11 +35,13 @@ export function WorkbenchTools({onNavigate}:{onNavigate:(space:SpaceId)=>void}) 
   </nav>;
 }
 
-export function OrbitReading({onRead,onNavigate,activationRevision,documents,documentsReady,onReference,onOpenDocument,findButton,findPanel}:{
+export function OrbitReading({onRead,onNavigate,activationRevision,documents,documentsReady,workspaceReadFailed=false,onReference,onOpenDocument,findButton,findPanel,homeLayout=false}:{
   findButton?:ReactNode;
   findPanel?:ReactNode;
+  homeLayout?:boolean;
   documents:DocumentSummaryDto[];
   documentsReady?:boolean;
+  workspaceReadFailed?:boolean;
   onOpenDocument?:(id:string)=>void;
   onReference?:(reference:ObjectReference,sha:string)=>void;
   onRead:(target:SourceJourneyTarget)=>boolean;
@@ -81,8 +83,9 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
 
   const sources=recent?.key===key ? recent.sources : undefined;
   const listFailure=recent?.key===key ? recent.failure : undefined;
-  const pending=core?.phase==="checking"||core?.phase==="saving"||Boolean(snapshot&&reading?.snapshot!==snapshot);
-  const scopedSaved:SavedReading|undefined=core?.phase==="unknown"?{error:"保存结果尚未核对；请重新读取工作台位置，不会自动重试。",retry:true}:
+  const identityUnavailable=Boolean(workspaceReadFailed && core && !scope && core.phase==="checking");
+  const pending=!identityUnavailable&&(core?.phase==="checking"||core?.phase==="saving"||Boolean(snapshot&&reading?.snapshot!==snapshot));
+  const scopedSaved:SavedReading|undefined=identityUnavailable?{error:"当前工作区身份无法确认，已保存的阅读位置保留。",retry:true}:core?.phase==="unknown"?{error:"保存结果尚未核对；请重新读取工作台位置，不会自动重试。",retry:true}:
     core?.phase==="unavailable"?{error:"暂时无法读取已保存的阅读位置。",retry:true}:snapshot&&reading?.snapshot===snapshot?reading.saved:undefined;
   const saved=scopedSaved ?? {};
   const fixed = saved.document;
@@ -94,6 +97,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   const fallbackDocuments = !sources?.length && onOpenDocument ? documents.slice(0,5) : [];
   const noRecent = sources?.length === 0 && documentsReady && documents.length === 0;
   const recentPending = !sources && !listFailure && mayListRecent;
+  const recentIdentityUnavailable=!mayListRecent && !scope && Boolean(workspaceReadFailed);
   function openFixed() {
     const recovery=failure?.fixedReading;
     if (recovery?.kind==="source") open({...recovery.target,originalOnly:true});
@@ -138,8 +142,8 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       </details>}
       </>}
     </GlassSurface>
-    {!empty && <section className="orbit-recent" data-view={cards?"cards":"list"} aria-label="最近资料" data-full-names={fullNames || undefined}>
-      <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>
+    {(!empty||homeLayout) && <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-view={cards?"cards":"list"} aria-label="最近资料" data-full-names={fullNames || undefined}>
+      <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>{homeLayout&&<small className="sideglass-recent-order">按导入时间；上次阅读位置见接续阅读</small>}
         {Boolean(sources?.length) && <GlassSegments aria-label="资料显示方式">
           <button type="button" aria-label="卡片视图" aria-pressed={cards} onClick={()=>setCards(true)}><LayoutGrid size={15}/></button>
           <button type="button" aria-label="列表视图" aria-pressed={!cards} onClick={()=>setCards(false)}><List size={15}/></button>
@@ -169,13 +173,14 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       {!listFailure && !sources?.length && !fallbackDocuments.length && <div className="orbit-library-note">
         <span className="orbit-tool-icon" aria-hidden="true"><Folder size={19}/></span>
         <div>{noRecent ? <><b>暂无最近资料</b><p>导入文件后，最近的原件和文档会出现在这里。</p></>
-          : <p role="status">{recentPending ? "正在读取最近资料…" : "暂无可显示的最近资料。"}</p>}</div>
+          : recentIdentityUnavailable?<p role="alert">工作区身份未确认，最近资料无法读取。请重新读取工作区。</p>:
+            <p role="status">{recentPending ? "正在读取最近资料…" : !mayListRecent ? "正在核对最近资料…" : "暂无可显示的最近资料。"}</p>}</div>
         {noRecent && <button type="button" onClick={()=>onNavigate("intake")}>导入文件 <ChevronRight size={15}/></button>}
       </div>}
       {fallbackDocuments.map(doc=>
         <button className="orbit-file" key={doc.document_id} onClick={()=>onOpenDocument?.(doc.document_id)}>
           <i><FileText size={16}/></i><span><b>{documentDisplayTitle(doc.title)}</b><small>文档 V{doc.version}</small></span><ChevronRight size={15}/>
         </button>)}
-    </section>}
+    </GlassSurface>}
   </>;
 }

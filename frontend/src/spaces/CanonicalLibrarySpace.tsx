@@ -1,4 +1,5 @@
 import { Button, Field, PageHeader, SecondaryRail, Select, Toolbar, type RailItem } from "../design-system/shell";
+import {GlassSurface} from "../design-system/GlassSurface";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useReaderClassroom } from "./ReaderClassroom";
 import { MaterialReview } from "../components/MaterialReview";
@@ -211,7 +212,7 @@ function SavedParagraph({doc}:{doc:DocumentDto}) {
 }
 
 export type ReaderFocusRequest={documentId:string;claim:()=>boolean;cancel:()=>void};
-export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger}:{onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}}) {
+export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger}:{parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}}) {
   const workingContext=useOptionalCoreWorkingState();
   const coreReading=useCoreReadingPlace();
   const closeTabConfirm=useAaosConfirm();
@@ -1335,7 +1336,9 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
   const feedback = <>{noteUncertain?<div aria-label="待确认的笔记创建"><p>笔记创建结果尚未确认；先检查结果，再重试同一次操作。</p><button disabled={busy} onClick={()=>void singleWrite(createOriginal)}>重试同一次笔记创建</button><button disabled={busy} onClick={()=>void singleWrite(()=>createOriginal(true))}>检查笔记创建结果</button></div>:null}{message ? <p role={failure ? "alert" : "status"}>{message}</p> : null}{failure&&importFailure?.summary===message?<RawReceiptButton label="原件导入错误详细信息" category="data" payload={importFailure.detail}/>:null}{failureReason ? <p className="state-reason">{failureReason}</p> : null}</>;
   // List reads own one announcement; content/write outcomes remain independent.
   const listFailureReason=listFailure ? coreFailureReason(listFailure.origin) : null;
-  const listControls=<section className="library-list-controls" aria-label="资料列表刷新"><button type="button" disabled={refreshingLists} onClick={refreshReader}>刷新资料列表</button>{refreshingLists?<p role="status">{libraryBootSettled?"正在刷新资料列表…":"正在读取资料…"}</p>:null}{listError && <p role="alert">{listError}</p>}{listError && listFailureReason && <p className="state-reason">{listFailureReason}</p>}{listFailure && <RawReceiptButton label="资料列表读取错误" payload={listFailure.origin}/>}</section>;
+  const refreshListButton=<button type="button" disabled={refreshingLists} onClick={refreshReader}>刷新资料列表</button>;
+  const listStatus=<>{refreshingLists?<p role="status">{libraryBootSettled?"正在刷新资料列表…":"正在读取资料…"}</p>:null}{listError && <p role="alert">{listError}</p>}{listError && listFailureReason && <p className="state-reason">{listFailureReason}</p>}{listFailure && <RawReceiptButton label="资料列表读取错误" payload={listFailure.origin}/>}</>;
+  const listControls=<section className="library-list-controls" aria-label="资料列表刷新">{refreshListButton}{listStatus}</section>;
   const filteredDocuments = documents.filter(item => {
     if(reviewFilter!=="all")return false;
     if(contentFilter === "original" && item.source_id) return false;
@@ -1459,14 +1462,16 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
           <details className="stitch-library-guide"><summary>集合与视图</summary><p>从集合文档进入保存版表格、列表、看板、日历和画廊；筛选覆盖已加载文档，可继续分页。</p><button type="button" onClick={()=>{setReviewFilter("all");setContentFilter("collection");}}><Table2 size={16} aria-hidden/>查看集合文档</button><button type="button" onClick={()=>onOpenCapability?.("CAP-0020")} disabled={!onOpenCapability}><BookOpen size={16} aria-hidden/>查看集合能力详情</button></details>
         </SecondaryRail>
       <div className="library-content">
-    <PageHeader title="资料与知识" actions={
+    <PageHeader sideglassStage eyebrow="资料库" title="资料与知识" actions={
       <Toolbar label="资料库操作" className="stitch-library-actions">
-        {listControls}
+        {refreshListButton}
         {knowledgeLedger && <Button variant="secondary" aria-expanded={knowledgeLedger.expanded} onClick={knowledgeLedger.onToggle}>{knowledgeLedger.expanded ? "关闭知识账本" : "浏览知识账本"}</Button>}
         <Button variant="secondary" onClick={onOpenImport} disabled={!onOpenImport}>导入原件</Button>
         <Button variant="primary" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</Button>
       </Toolbar>
     } />
+    <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-library-body">
+    {(refreshingLists||listError||listFailure)?<section className="sideglass-library-read-state" aria-label="资料列表读取状态">{listStatus}</section>:null}
     {knowledgeLedger?.panel}
     {feedback}
       <Toolbar label="筛选已保存内容" className="stitch-library-filters">
@@ -1488,13 +1493,14 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
           <h3>已保存内容</h3>
           {hasFilters ? <button type="button" onClick={clearFilters}>清除全部筛选</button> : null}
           <span className="stitch-library-loaded-count" aria-live="polite">
-            {visibleOriginals.length > 0 ? `原件 ${visibleOriginals.length} 份 · ` : ""}{hasFilters ? `匹配 ${filteredDocuments.length} / ` : ""}已加载 {documents.length} 篇
+            {listError ? "读取未确认" : <>{visibleOriginals.length > 0 ? `原件 ${visibleOriginals.length} 份 · ` : ""}{hasFilters ? `匹配 ${filteredDocuments.length} / ` : ""}已加载 {documents.length} 篇</>}
           </span>
         </header>
         {originalsList}
         {documentList}
         {knowledgeLedger&&<p className="library-guide">这里保留原件、笔记与学习记录。建课用的已接纳知识在「浏览知识账本」里。</p>}
       </section>
+      </GlassSurface>
       </div>
     </div>
   </section>;
@@ -1603,7 +1609,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
     const grant=parseAssetGrant(positionAttributes.archeaxis_asset_context_grant);
     const pendingGrantDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="AI 资产授权固定版本记录">
-      {backToLibrary}<PageHeader eyebrow="AI 库授权 · 固定记录只读" title={documentDisplayTitle(document.title)}/>
+      {backToLibrary}<PageHeader sideglassStage actions={parentReturn} eyebrow="AI 库授权 · 固定记录只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。只有 AI 库的专属授权流程可核对用途、期限与当前可用性，阅读此记录不授予权限。</p>
       {grant?<><p>本版记录状态：{grant.state==="candidate"?"候选（尚未生效）":grant.state==="revoked"?"已撤回":"已登记授权（当前是否可用仍需核对）"}</p>
         <h3>固定资产 · 第 {grant.asset.version} 版</h3><p>{grant.asset.document_id} · {grant.asset.content_sha256.slice(0,12)}</p>
@@ -1623,7 +1629,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
     }catch{/* Unknown record formats remain read-only, never ordinary notes. */}
     const pendingRubricDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="机器评测准则固定版本记录">
-      {backToLibrary}<PageHeader eyebrow="人工机器评测 · 固定准则只读" title={documentDisplayTitle(document.title)}/>
+      {backToLibrary}<PageHeader sideglassStage actions={parentReturn} eyebrow="人工机器评测 · 固定准则只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。准则用于人工判断，不代表已通过评测；请在人工机器评测中选择固定版本或创建新准则。</p>
       {rubric?<><h3>准则用途</h3><p>{rubric.purpose}</p><h3>评测项目与预期</h3><ul>{rubric.criteria.map(c=><li key={c.criterion_id}><strong>{c.label}</strong><p>{c.expectation}</p></li>)}</ul></>:<p role="status">此准则格式尚未核对；原始记录保留，不作为正文编辑。</p>}
       {onLibraryView&&<div className="stitch-reader-empty-actions"><button type="button" onClick={()=>onLibraryView("14")}>前往人工机器评测</button><button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button></div>}
@@ -1635,7 +1641,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
     const asset=parseAiAsset(positionAttributes.archeaxis_ai_asset);
     const pendingAssetDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="AI 资产固定版本记录">
-      {backToLibrary}<PageHeader eyebrow="AI 库资产 · 固定版本只读" title={documentDisplayTitle(document.title)}/>
+      {backToLibrary}<PageHeader sideglassStage actions={parentReturn} eyebrow="AI 库资产 · 固定版本只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。资产用途、内容、评审与采用由 AI 库管理；普通正文编辑不会修改这些业务字段。</p>
       {asset?<><p>当前记录状态：{asset.state==="candidate"?"候选（不代表授权）":asset.state==="adopted"?"已采用（不代表授权）":"已撤回"}</p>
         <h3>资产用途</h3><p>{asset.purpose||"尚未填写"}</p><h3>资产内容（只读）</h3><pre className="stitch-history-text">{typeof asset.content==="string"?asset.content:JSON.stringify(asset.content,null,2)}</pre>
@@ -1652,7 +1658,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
       typeof shape?.schema==="string"&&["archeaxis.imported-course-position/v1","archeaxis.imported-course-position/v2","archeaxis.imported-course-position/v3"].includes(shape.schema);
     const pendingPositionDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="课程阅读位置记录">
-      {backToLibrary}<PageHeader eyebrow="课程内部记录 · 只读" title={documentDisplayTitle(document.title)} />
+      {backToLibrary}<PageHeader sideglassStage actions={parentReturn} eyebrow="课程内部记录 · 只读" title={documentDisplayTitle(document.title)} />
       <p>已保存记录 · 第 {document.version} 版。课程阅读位置由学习库管理，不是可编辑知识笔记。</p>
       <p>{recognized?"已识别课程位置记录格式；课程与课时需在学习路径中重新核对。":"此记录格式尚未核对，原始记录保留，不能作为正文编辑。"}</p>
       {onLibraryView&&<div className="stitch-reader-empty-actions"><button type="button" onClick={()=>onLibraryView("06")}>前往学习路径</button><button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button></div>}
@@ -1662,7 +1668,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
   }
   if(journal&&document&&(purpose==="reader"||purpose==="history")){
     const scope=workingContext?.server;
-    return <>{classroom.page}<StudyRecordReader hidden={classroom.active} key={JSON.stringify([document.document_id,document.version,document.content_sha256,scope?.workspace_id,scope?.restore_epoch])}
+    return <>{classroom.page}{parentReturn&&!classroom.active?<PageHeader sideglassStage eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>:null}<StudyRecordReader hidden={classroom.active} key={JSON.stringify([document.document_id,document.version,document.content_sha256,scope?.workspace_id,scope?.restore_epoch])}
       classroom={material=>classroom.trigger(material,busy)}
       record={document} scope={scope&&!scope.recovery_requires_confirmation?scope:undefined} readOnly={purpose==="history"}
       onDirtyChange={dirty=>{
@@ -1675,6 +1681,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
         {backToLibrary}
         {libraryToolGroup}
       </SecondaryRail>}
+    <PageHeader sideglassStage eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>
     {!subtitleDesk && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
       {backToLibrary}
@@ -1683,7 +1690,6 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
     {onReturnToCourse && !document && (!source || (initialSourceTarget?.source_id===source.source_id &&
       initialSourceTarget.source_revision===source.source_revision && initialSourceTarget.sha256===source.sha256)) ?
       <button type="button" className="stitch-reader-return-course" onClick={onReturnToCourse}>返回同一课时</button> : null}
-    {!document&&!readerSourceTools?<PageHeader eyebrow="知识与原件" title={purpose === "history" ? "文档历史" : "阅读与编辑"} />:null}
     {!document&&!readerSourceTools?listControls:null}
     {!document&&readerSourceTools?<>{readerSourceTools}<details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details></>:null}
     {document ? <>
@@ -1840,7 +1846,7 @@ export function CanonicalLibrarySpace({onReturnLibrary,activationRevision,initia
         <button
           className="xiaoqi-trigger-btn"
           onClick={() => setXiaoqiOpen(true)}
-          aria-label="打开小栖助手"
+          aria-label="打开知知助手"
         >
           💬
         </button>

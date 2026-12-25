@@ -213,7 +213,7 @@
     "remoteOperationsAuthorizedByThisFile": false
   },
   "uiDesignAuthority": {
-    "decision": "SUP-042",
+    "decision": "SUP-044",
     "registry": "docs/current/AAOS-UI-AUTHORITY.json",
     "appliesTo": "All frontend design and interface changes. visualProjection records existing desktop implementation only."
   },
@@ -222,7 +222,7 @@
     "pagePlanSource": "docs/taskpacks/aaos-ui-first-20261009/PAGE-PLAN.csv",
     "pageNavigationSource": "frontend/src/presentation/uiPages.ts",
     "tokensSource": "frontend/src/design-system/tokens.css",
-    "activeLayoutSource": "frontend/src/design-system/fusion-workspace.css",
+    "activeLayoutSource": "frontend/src/styles/sideglass-authority.css",
     "layoutDecision": "SUP-037",
     "themeRegistrySource": "frontend/src/design-system/theme.ts",
     "themePolicySource": "docs/current/AAOS-ACTIVE-EXECUTION.json#/theme_policy",

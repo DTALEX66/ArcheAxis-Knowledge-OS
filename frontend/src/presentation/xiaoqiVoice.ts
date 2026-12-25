@@ -67,9 +67,9 @@ function message(error: unknown) {
   switch (error) {
     case "xiaoqi_model_unavailable":
     case "xiaoqi_dependencies_unavailable":
-      return "本机缺少小栖语音组件，仍可阅读文字。";
+      return "本机缺少知知语音组件，仍可阅读文字。";
     case "xiaoqi_unsupported_text":
-      return "小栖还不能完整朗读这段内容，请查看文字。";
+      return "知知还不能完整朗读这段内容，请查看文字。";
     case "xiaoqi_busy": return "上一次朗读正在停止，请稍后重试。";
     case "xiaoqi_timeout": return "准备语音超时，请重试。";
     default: return "本次朗读未完成，文字已保留。";
@@ -84,7 +84,7 @@ export function isAudibleOriginalMedia(element: EventTarget | null): element is 
 function originalAudioPlaying() {
   return Array.from(document.querySelectorAll("audio, video")).some(isAudibleOriginalMedia);
 }
-const originalAudioMessage = "正在播放原声。暂停原声后可使用小栖朗读。";
+const originalAudioMessage = "正在播放原声。暂停原声后可使用知知朗读。";
 
 export function readWithXiaoqi(text: string, notify: Notify): () => void {
   if (active) stop(active);
@@ -100,7 +100,7 @@ export function readWithXiaoqi(text: string, notify: Notify): () => void {
     const invoke = window.__TAURI__?.core?.invoke;
     let error: string | undefined;
     try {
-      if (!invoke) error = "请在星环桌面端使用小栖朗读。";
+      if (!invoke) error = "请在星环桌面端使用知知朗读。";
       else for (const chunk of speechChunks(text)) {
         if (run.stopped) break;
         run.id = crypto.randomUUID();

@@ -391,3 +391,37 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## LiquiKit selected segmented-control and range interaction (MIT)
+
+AAOS has adapted the actual selected moving lens, 3px release selection, and
+native-range thumb press mechanics from https://github.com/aggarwal-h/liquikit
+at commit `78ade0b99c46001f568cd1e4870c07d7d43bdafc`.
+Source: packages/liquikit/src/segmented-control.tsx, segments.tsx, types.ts,
+slider.tsx, glass/motion.ts, glass/use-glass-segmented.ts and glass/use-glass-slider.ts.
+The production React 18/Motion UI calls `GlassSegmentedControl` and
+`GlassRangeControl` inside AppearanceEditor, MaterialControls and SurfaceAppearanceEditor.
+This is a selective source adaptation, not installation of React 19/Base UI
+or a second optical renderer. The original MIT license follows.
+
+MIT License
+
+Copyright (c) 2026 Himanshu Aggarwal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

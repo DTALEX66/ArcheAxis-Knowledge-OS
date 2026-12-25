@@ -17,7 +17,7 @@ describe("workspace context commands (SIMULATED; native popup is mocked)", () =>
     fireEvent(target, event); expect(event.defaultPrevented).toBe(true);
     expect(screen.getByRole("menu", { name: "当前位置操作" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "查看全部能力" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: "收起小栖" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "收起知知" }));
     await waitFor(() => expect(handlers.onCompanion).toHaveBeenCalledOnce());
     fireEvent.keyDown(target, { key: "F10", shiftKey: true });
     fireEvent.keyDown(document.activeElement!, { key: "End" });
@@ -32,7 +32,7 @@ describe("workspace context commands (SIMULATED; native popup is mocked)", () =>
     const first = vi.fn(), second = vi.fn();
     render(<><article data-context-surface="document"><span>文档甲</span><button data-context-command="read" onClick={first}>打开阅读</button></article><article data-context-surface="document"><span>文档乙</span><button data-context-command="read" onClick={second}>打开阅读</button></article><WorkspaceContextMenu {...props()}/></>);
     fireEvent.contextMenu(screen.getByText("文档乙"));
-    expect(screen.queryByRole("menuitem", { name: "收起小栖" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "收起知知" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("menuitem", { name: "打开阅读" }));
     await waitFor(() => expect(second).toHaveBeenCalledOnce()); expect(first).not.toHaveBeenCalled();
     fireEvent.contextMenu(screen.getByText("文档乙"));
@@ -88,7 +88,7 @@ describe("workspace context commands (SIMULATED; native popup is mocked)", () =>
     native.create.mockRejectedValueOnce(new Error("unavailable")); const handlers = props();
     render(<><button>工作区</button><WorkspaceContextMenu {...handlers}/></>);
     fireEvent.contextMenu(screen.getByText("工作区"));
-    const menu = await screen.findByRole("menu"); fireEvent.click(within(menu).getByRole("menuitem", { name: "收起小栖" }));
+    const menu = await screen.findByRole("menu"); fireEvent.click(within(menu).getByRole("menuitem", { name: "收起知知" }));
     await waitFor(() => expect(handlers.onCompanion).toHaveBeenCalledOnce());
   });
 });

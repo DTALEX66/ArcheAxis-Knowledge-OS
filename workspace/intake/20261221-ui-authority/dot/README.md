@@ -1,6 +1,6 @@
 # DOT 离线复原 SUP-042
 
-当前版本由[唯一登记](../../../../docs/current/AAOS-UI-AUTHORITY.json)选定为 `20261221-tide-liquid-r6`。在干净检出根目录使用 Python 3.11 及以上版本（含标准库 lzma）和 Node.js。无需下载依赖。
+此为 SUP-042 原 12-21 历史恢复操作，不再是当前权威。只在[指定独立历史检出](../../../../docs/history/20261225-sideglass-supersession/README.md)使用其原脚本和原 tar；现行树禁止恢复为 current。以下命令保留当期语境。
 
 ```sh
 python -B -I -S -X utf8 scripts/maintenance/restore_dot_ui.py --list

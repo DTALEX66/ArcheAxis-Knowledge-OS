@@ -1,0 +1,129 @@
+/* UI style preference is orthogonal to shell geometry, theme, and existing data.
+   Sideglass defaults unchanged. Classic uses the same operations, layout and selected UI. */
+.surface-appearance-editor {min-width:0;display:grid;gap:12px;margin-block-end:18px;padding-block-end:18px;border-block-end:1px solid var(--commercial-edge)}
+.surface-appearance-editor :is(h4,p) {margin:0}
+.surface-style-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.surface-style-options button {display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:start;padding:14px;min-height:52px;white-space:normal;min-width:0}
+.surface-style-options button[aria-pressed=true] {outline:2px solid var(--ring);outline-offset:1px;background:var(--commercial-soft)}
+.surface-style-options small,.surface-tone-controls small {font-size:13px;color:var(--commercial-muted)}
+.surface-tone-controls {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.surface-tone-controls > :is(h4,p,small) {grid-column:1/-1}
+.surface-tone-swatch {display:block;grid-column:1/-1;max-width:100%;min-height:26px;border-radius:8px;border:1px solid var(--commercial-edge)}
+.surface-tone-controls label {display:block;min-width:0;font-size:14px}
+.surface-tone-controls output {float:right;font-variant-numeric:tabular-nums}
+.surface-tone-controls input[type=range] {display:block;width:100%;min-height:32px;padding:0;accent-color:var(--aaos-primary)}
+.surface-appearance-controls {min-width:0}
+html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  --sideglass-plane:var(--commercial-panel);
+  --sideglass-control:var(--commercial-panel);
+  --sideglass-edge:var(--commercial-edge);
+  --sideglass-directional-shadow:none;
+  & :is(.tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,.sideglass-dock-toggle,.orbit-recent,.tide-workbench-next,.sideglass-intent > button) {
+    background:var(--commercial-panel);border-color:var(--commercial-edge);box-shadow:none;backdrop-filter:none;
+  }
+  & :is(.tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail)::after {display:none}
+  & .aaos-nav-lens {background:var(--commercial-soft);box-shadow:none;outline:1px solid var(--commercial-edge);outline-offset:-1px;backdrop-filter:none}
+  & .aaos-nav-lens > span {background:transparent;box-shadow:none}
+  & .optical-film {visibility:hidden}
+  & .orbit-workbench[data-tide-desk] :is(.aaos-page-title,.sideglass-intent > h3) {text-shadow:none}
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+    --sideglass-plane:Canvas;--sideglass-control:Canvas;--sideglass-edge:ButtonText;--sideglass-directional-shadow:none;
+    & :is(.tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,.sideglass-dock-toggle) {background:Canvas;border-color:ButtonText}
+    & .aaos-nav-lens {background:Highlight;outline-color:Highlight}
+  }
+}
+
+/* One live setting surface, 1.7:1 workspace sample / controls. The miniature
+   has an independently painted copy of the real background, not a screen image. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .sideglass-full-appearance {grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:22px;align-items:start}
+  & .sideglass-full-appearance .aaos-appearance-preview {margin:0;min-width:0;padding:14px;background:transparent;border-color:var(--sideglass-edge)}
+  & .appearance-preference-controls {min-width:0;display:grid;gap:10px;align-content:start}
+  & .appearance-preference-controls .appearance-editor {margin:0;padding:13px}
+  & .appearance-preference-controls .surface-appearance-editor {margin:0;padding:0 0 12px;gap:8px}
+  & .appearance-preference-controls .surface-style-options {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  & .appearance-preference-controls .surface-style-options button {padding:8px 10px;min-height:56px}
+  & .appearance-preference-controls .surface-tone-controls {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}
+  & .appearance-preference-controls .surface-tone-swatch {min-height:16px}
+  & .appearance-preference-controls .appearance-actions {display:flex;flex-wrap:wrap;gap:6px}
+  & .appearance-sample {
+    position:relative;isolation:isolate;overflow:hidden;min-width:0;aspect-ratio:5/3;
+    margin:13px 0;border-radius:18px;border:1px solid var(--sideglass-edge);background:var(--commercial-surface);
+  }
+  & .appearance-sample-wall {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+  & .appearance-sample-shell {
+    display:grid;position:absolute;inset:2.8%;grid-template-columns:16% minmax(0,1fr) 25%;
+    grid-template-rows:11% minmax(0,1fr) 34%;gap:3% 2%;font-size:clamp(9px,.8vw,13px);color:var(--commercial-fg);
+  }
+  & .appearance-sample-brand {grid-area:1/1;font-weight:720;white-space:nowrap;align-self:center}
+  & .appearance-sample-nav {
+    grid-area:1/2/2/4;display:flex;align-items:center;justify-content:space-around;gap:1%;padding:3px 10px;border-radius:99px;
+    justify-self:center;width:86%;background:var(--sideglass-control);border:1px solid var(--sideglass-edge);
+    backdrop-filter:blur(8px) saturate(150%);box-shadow:var(--sideglass-small-shadow);white-space:nowrap;font-size:.87em;
+  }
+  & .appearance-sample-nav b,& .appearance-sample-rail b {color:var(--commercial-link)}
+  & :is(.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan) {
+    display:flex;flex-direction:column;gap:7px;padding:9px;border-radius:13px;border:1px solid var(--sideglass-edge);
+    background:var(--sideglass-plane);backdrop-filter:blur(12px) saturate(143%);box-shadow:var(--sideglass-small-shadow);
+  }
+  & .appearance-sample-rail {grid-area:2/1/4/2;overflow:hidden;white-space:nowrap;font-size:.83em}
+  & .appearance-sample-hero {grid-area:2/2/3/4;display:grid;justify-items:start;align-content:center;gap:7%;padding-inline:5%}
+  & .appearance-sample-hero > strong {font-size:1.7em;white-space:nowrap}
+  & .appearance-sample-hero > span {font-size:.84em}
+  & .appearance-sample-search {display:flex;align-items:center;gap:6px;min-height:32px;width:75%;padding:5px 10px;border:1px solid var(--sideglass-edge);border-radius:20px;background:var(--sideglass-control);backdrop-filter:blur(8px);box-shadow:var(--sideglass-small-shadow)}
+  & .appearance-sample-recent {grid-area:3/2;align-self:stretch}
+  & .appearance-sample-plan {grid-area:3/3;align-self:stretch}
+  & .appearance-sample :is(.appearance-sample-recent,.appearance-sample-plan) > span {color:var(--sideglass-readable-muted)}
+  /* Stable accessible native range inputs, with one shared material thumb. */
+  & :is(.surface-tone-controls,.finish-controls) input[type=range] {
+    appearance:none;display:block;width:100%;height:32px;min-height:32px;background:transparent;border:0;padding:0 4px;cursor:pointer;
+    accent-color:var(--commercial-accent);
+  }
+  & :is(.surface-tone-controls,.finish-controls) input[type=range]::-webkit-slider-runnable-track {
+    height:6px;border-radius:8px;background:color-mix(in srgb,var(--commercial-accent) 31%,var(--commercial-panel));border:1px solid var(--commercial-edge);
+  }
+  & :is(.surface-tone-controls,.finish-controls) input[type=range]::-webkit-slider-thumb {
+    appearance:none;height:21px;width:21px;margin-top:-8px;border-radius:50%;background:var(--sideglass-control);border:1px solid var(--sideglass-edge);
+    box-shadow:0 1px 4px #1d38533f,inset 0 1px 1px #fff8;
+  }
+  & :is(.surface-tone-controls,.finish-controls) input[type=range]:focus-visible {outline:2px solid var(--ring);outline-offset:3px}
+  @container content (max-width:900px) {
+    & .sideglass-full-appearance {grid-template-columns:minmax(0,1fr)}
+  }
+}
+html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  --sideglass-small-shadow:none;--sideglass-pane-blur:0px;--sideglass-control-blur:0px;
+  & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent>button,.sideglass-home-shortcuts>button,.sideglass-dock-toggle,.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none!important;box-shadow:none!important}
+  & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent>button,.sideglass-home-shortcuts>button,.sideglass-dock-toggle)::after {display:none!important}
+  & :is(.surface-tone-controls,.finish-controls) input[type=range]::-webkit-slider-thumb {background:var(--commercial-panel);border-color:var(--commercial-edge);box-shadow:none}
+}
+html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none;box-shadow:none}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  .appearance-sample-wall {visibility:hidden}
+  .appearance-sample :is(.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none!important;box-shadow:none!important}
+}
+
+/* The preview follows the real controls, but only where it can fit the
+   available height. The sample is non-interactive: it cannot trap focus. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & :is(.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {position:relative;isolation:isolate}
+  & .appearance-sample-rim {display:block;position:absolute;inset:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none}
+  @container content (min-width:901px) {
+    @media(min-height:800px) {
+      & .sideglass-full-appearance .aaos-appearance-preview {position:sticky;top:8px}
+    }
+  }
+}
+html[data-aaos-surface-style=classic-flat] .appearance-sample-rim,
+html[data-sideglass-solid=true] .appearance-sample-rim {visibility:hidden}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {.appearance-sample-rim {visibility:hidden}}
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-editor .finish-solid-controls {
+  display:flex!important;align-items:center;justify-content:flex-start;gap:10px;min-height:44px;padding:6px 4px;cursor:pointer;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-editor .finish-solid-controls input[type=checkbox] {
+  flex:0 0 22px!important;width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;padding:0!important;margin:0!important;accent-color:var(--commercial-accent);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-editor .finish-solid-controls span {float:none;flex:1 1 auto;line-height:1.5}

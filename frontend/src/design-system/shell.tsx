@@ -1,5 +1,6 @@
 import * as React from "react";
 import { GlassSurface } from "./GlassSurface";
+import { OpticalLayer } from "./OpticalLayer";
 import { AaosButton, AaosField } from "./AaosPrimitives";
 import "./shell.css";
 
@@ -27,16 +28,18 @@ export type RailItem = {
 export type RailGroup = { title: string; items: RailItem[] };
 
 /** The page frame. Every space uses it so the content start line never moves. */
-export function PageShell({ rail, children, className, label, wide }: {
+export function PageShell({ rail, children, className, label, wide, sideglassStage=false }: {
   rail?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   label?: string;
   wide?: boolean;
+  sideglassStage?: boolean;
 }) {
+  const parts=sideglassStage?React.Children.toArray(children):[];
   return <section className={classes("aaos-page-shell", wide && "aaos-page-shell--wide", className)} aria-label={label}>
     {rail ? <div className="aaos-page-rail">{rail}</div> : null}
-    <div className="aaos-page-content">{children}</div>
+    <div className="aaos-page-content">{sideglassStage?<>{parts[0]}<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body">{parts.slice(1)}</GlassSurface></>:children}</div>
   </section>;
 }
 
@@ -70,7 +73,7 @@ export function SecondaryRail({ title, items, groups, label, className, children
 }
 
 /** The page heading row. One level, one size, one place for actions. */
-export function PageHeader({ title, eyebrow, description, actions, meta, id, level = 2, className, headingRef, headingProps }: {
+export function PageHeader({ title, eyebrow, description, actions, meta, id, level = 2, className, headingRef, headingProps, sideglassStage=false }: {
   title: string;
   eyebrow?: React.ReactNode;
   description?: React.ReactNode;
@@ -79,13 +82,15 @@ export function PageHeader({ title, eyebrow, description, actions, meta, id, lev
   id?: string;
   level?: 1 | 2;
   className?: string;
+  sideglassStage?:boolean;
   /** The page keeps focus management for its own heading. */
   headingRef?: React.Ref<HTMLHeadingElement>;
   headingProps?: React.HTMLAttributes<HTMLHeadingElement>;
 }) {
   // A page title row is not a landmark: a <header> here would add a second
   // banner to the application shell.
-  return <div className={classes("aaos-page-header", className)}>
+  return <div className={classes("aaos-page-header", className)} data-sideglass-stage-header={sideglassStage||undefined}>
+    {sideglassStage?<OpticalLayer role="pane"/>:null}
     <div className="aaos-page-heading">
       {eyebrow ? <span className="aaos-page-eyebrow">{eyebrow}</span> : null}
       {level === 1

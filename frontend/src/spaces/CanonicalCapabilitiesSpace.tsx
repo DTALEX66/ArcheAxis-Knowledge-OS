@@ -23,7 +23,7 @@ import { CapabilityTaskIndex } from "./CapabilityTaskIndex";
 import "./capabilities.css";
 import "./capability-discovery.css";
 
-export function CanonicalCapabilitiesSpace({ catalogRequest, taskId, onSettingsSection, detailLanding=false, onNavigate, onOpenPage, selectedCapabilityId, navigation, onTrail }: { catalogRequest?:number; taskId?:string; onSettingsSection?:(section:SettingsSection)=>void; detailLanding?:boolean; onNavigate: (id: SpaceId) => void; onOpenPage?: (id: string) => void; selectedCapabilityId?: string | null; navigation?: { section: string; sequence: number }; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
+export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId, onSettingsSection, detailLanding=false, onNavigate, onOpenPage, selectedCapabilityId, navigation, onTrail }: {parentReturn?:import("react").ReactNode; catalogRequest?:number; taskId?:string; onSettingsSection?:(section:SettingsSection)=>void; detailLanding?:boolean; onNavigate: (id: SpaceId) => void; onOpenPage?: (id: string) => void; selectedCapabilityId?: string | null; navigation?: { section: string; sequence: number }; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
   const [selected, setSelected] = useState<CapabilityCatalogEntry | null>(() => CAPABILITY_CATALOG.entries.find((entry) => entry.atlas.capability_id === selectedCapabilityId) ?? null);
   const [activeTab, setActiveTab] = useState(selectedCapabilityId || detailLanding ? "details" : "catalog");
   const detailsHeading=useRef<HTMLHeadingElement>(null),focusDetails=useRef(Boolean(selectedCapabilityId));
@@ -220,13 +220,13 @@ export function CanonicalCapabilitiesSpace({ catalogRequest, taskId, onSettingsS
     }}>返回能力目录</Button>}/>}</div>;
 
   return <TabsPrimitive.Root orientation="vertical" value={activeTab} onValueChange={setActiveTab} activationMode="manual">
-    <PageShell label="能力中心" rail={<SecondaryRail className="tide-section-rail">
+    <PageShell sideglassStage label="能力中心" rail={<SecondaryRail className="tide-section-rail">
       <TabsPrimitive.List className="aaos-rail-list" aria-label="能力目录视图" aria-orientation="vertical">
         <TabsPrimitive.Trigger className="aaos-tab" value="catalog"><Search size={18} aria-hidden/>目录与搜索</TabsPrimitive.Trigger>
         <TabsPrimitive.Trigger className="aaos-tab" value="details"><Layers size={18} aria-hidden/>能力详情</TabsPrimitive.Trigger>
       </TabsPrimitive.List>
     </SecondaryRail>}>
-      <PageHeader title={activeTab==="details" ? "能力详情" : "全部能力与未来蓝图"} meta={<span>{CAPABILITY_CATALOG.entries.length} 个能力族 · {CAPABILITY_DESIGN_DETAIL_COUNT} 条设计细项</span>} />
+      <PageHeader sideglassStage eyebrow="设置" actions={parentReturn} title={activeTab==="details" ? "能力详情" : "全部能力与未来蓝图"} meta={<span>{CAPABILITY_CATALOG.entries.length} 个能力族 · {CAPABILITY_DESIGN_DETAIL_COUNT} 条设计细项</span>} />
       <div className="stitch-capability-space">
         <TabsPrimitive.Content value="catalog">{catalog}</TabsPrimitive.Content>
         {/* Returning to the same capability keeps expanded read-only evidence. The

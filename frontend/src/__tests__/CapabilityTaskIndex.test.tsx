@@ -89,3 +89,66 @@ it("selects only the linked item and opens settings without probing models", asy
   expect(open).not.toHaveBeenCalled();
   expect(core).not.toHaveBeenCalled();
 });
+
+it("shows five exact Obsidian compatibility directions with historical states without selecting another area or family", async () => {
+  const user=userEvent.setup(), open=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open}/>);
+  fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"Obsidian"}});
+  const view=screen.getByRole("region",{name:"按区域与环节查找"});
+  expect(within(view).getByText(/命中 5 条兼容方向/)).toBeVisible();
+  for(const [id,title] of [["import","导入"],["export","导出"],["external_aaos_external","带进星环修改，再送回原软件"],["aaos_external_aaos","带到其他软件修改，再送回星环"],["incremental_sync","只同步变化的部分"]]) {
+    const row=view.querySelector(`[data-task-id="obsidian/${id}"]`)!;
+    expect(row).toBeVisible();expect(row).toHaveTextContent("Obsidian · "+title);
+    expect(row).toHaveAttribute("data-direction-state","PARTIAL");
+    expect(row).toHaveTextContent("历史部分验证 · 当前待核");
+  }
+  // A different query must not retain a previously selected matched area or silently show old software.
+  await user.selectOptions(within(view).getByLabelText("按来源筛选"),"兼容方向");
+  fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"Notion"}});
+  expect(view.querySelector('[data-task-id="notion/incremental_sync"]')).toHaveAttribute("data-direction-state","NOT_EXECUTED");
+  expect(view.querySelectorAll('[data-task-id^="notion/"]')).toHaveLength(5);
+  expect(view.querySelector('[data-task-id="obsidian/import"]')).toBeNull();
+  expect(open).not.toHaveBeenCalled();expect(core).not.toHaveBeenCalled();
+});
+
+it("retains exact 104 historical PARTIAL and 81 NOT_EXECUTED direction rows in the source-driven projection", () => {
+  const directions=capabilityTasks.flatMap(g=>g.rows).filter(r=>r.source==="兼容方向");
+  expect(directions).toHaveLength(185);
+  expect(directions.filter(r=>r.state==="PARTIAL")).toHaveLength(104);
+  expect(directions.filter(r=>r.state==="NOT_EXECUTED")).toHaveLength(81);
+});
+
+it("respects deliberate area selection for a software search, then recomputes the visible directional results for a new query", async () => {
+  const user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"Obsidian"}});
+  const view=screen.getByRole("region",{name:"按区域与环节查找"});
+  const area=within(view).getByRole("button",{name:/资料库 ·/});
+  if(!area)throw new Error("the real source projection has other matching areas");
+  await user.click(area);
+  expect(area).toHaveAttribute("aria-pressed","true");
+  expect(view.querySelector('[data-task-id="obsidian/import"]')).toBeNull();
+  fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"SiYuan"}});
+  expect(view.querySelector('[data-task-id="siyuan/incremental_sync"]')).toBeVisible();
+  expect(core).not.toHaveBeenCalled();
+});
+
+it("matches software plus natural incremental/roundtrip terms against exactly the real direction IDs in P17", () => {
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  const view=screen.getByRole("region",{name:"按区域与环节查找"});
+  const input=screen.getByLabelText("查找能力");
+  const cases=[
+    ["Obsidian 增量同步",["obsidian/incremental_sync"],"PARTIAL"],
+    ["Obsidian 往返",["obsidian/external_aaos_external","obsidian/aaos_external_aaos"],"PARTIAL"],
+    ["Notion 增量同步",["notion/incremental_sync"],"NOT_EXECUTED"],
+  ] as const;
+  for(const [query,ids,state] of cases){
+    fireEvent.change(input,{target:{value:query}});
+    const actual=Array.from(view.querySelectorAll<HTMLElement>("[data-direction-state]"));
+    expect(actual.map(x=>x.dataset.taskId)).toEqual(ids);
+    expect(actual.every(x=>x.dataset.directionState===state)).toBe(true);
+    for(const row of actual)expect(row).toBeVisible();
+    expect(within(view).getByText(new RegExp("命中 "+ids.length+" 条兼容方向"))).toBeVisible();
+  }
+  expect(core).not.toHaveBeenCalled();
+});

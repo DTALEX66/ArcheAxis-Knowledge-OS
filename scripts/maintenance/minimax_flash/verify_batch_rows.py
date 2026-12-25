@@ -3,6 +3,7 @@
 Only the queue's named batches are inputs. The result records coordinate and
 literal symbol checks, not runtime coverage, source identity or business PASS.
 Run with python -m scripts.maintenance.minimax_flash.verify_batch_rows.
+Old Tide citations require the exact SUP-042 historical checkout; the current Sideglass source does not attest them.
 """
 
 from __future__ import annotations
@@ -71,6 +72,22 @@ class Sources:
         self.root = root.resolve(strict=True)
         if not self.root.is_dir():
             raise ValueError("Expected a source directory")
+        # Tide citations belong to the frozen SUP-042 source, never the new UI.
+        # A stand-alone synthetic fixture without a registry retains its original semantics.
+        registry = self.root / "docs/current/AAOS-UI-AUTHORITY.json"
+        git_marker = self.root / ".git"
+        # Missing registry in a real Git checkout (including sparse checkout) cannot
+        # select the old prototype. Only standalone non-Git synthetic fixtures can.
+        self.legacy_tide = not (git_marker.exists() or git_marker.is_symlink())
+        if registry.exists() or registry.is_symlink():
+            # Never read a registry reached through a link or junction.
+            self.legacy_tide = False
+            if local(registry) and registry.is_file():
+                try:
+                    info = json.loads(registry.read_text(encoding="utf-8"))
+                    self.legacy_tide = isinstance(info, dict) and info.get("supersession") == "SUP-042"
+                except (OSError, ValueError, TypeError):
+                    self.legacy_tide = False
         self.files: dict[str, list[str]] = {}
         self.names: dict[str, list[str]] | None = None
 
@@ -79,6 +96,8 @@ class Sources:
         # workspace.js citations. Search only source roots, never runtime data.
         names: dict[str, list[str]] = {}
         for prefix in SEARCH_ROOTS:
+            if prefix == TIDE and not self.legacy_tide:
+                continue
             base = self.root / prefix
             if not local(base):
                 continue
@@ -96,6 +115,8 @@ class Sources:
         if not name or PureWindowsPath(name).anchor or ":" in name or ".." in name.split("/"):
             return None, "OUTSIDE_SCOPE"
         name = Path(name).as_posix()
+        if not self.legacy_tide and (name == TIDE or name.startswith(TIDE + "/")):
+            return None, "OUTSIDE_SCOPE"
         parts = name.removeprefix(TIDE + "/").split("/")
         if any(part.startswith(".") or part in SKIP for part in parts):
             return None, "OUTSIDE_SCOPE"

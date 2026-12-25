@@ -62,7 +62,7 @@ export function XiaoqiPanel({ isOpen, onClose, currentContext }: XiaoqiPanelProp
       setMessages(prev => [...prev, assistantMessage]);
       setXiaoqiState('idle');
     } catch (error) {
-      console.error('小栖对话错误:', error);
+      console.error('知知对话错误:', error);
       const errorMessage: Message = {
         role: 'assistant',
         content: '抱歉，我遇到了一些问题。请稍后再试。',
@@ -81,7 +81,7 @@ export function XiaoqiPanel({ isOpen, onClose, currentContext }: XiaoqiPanelProp
         <div className="xiaoqi-header-left">
           <XiaoqiAvatar state={xiaoqiState} size="sm" />
           <div>
-            <h3>小栖</h3>
+            <h3>知知</h3>
             {currentContext && (
               <p className="xiaoqi-context">当前上下文：{currentContext}</p>
             )}
@@ -90,7 +90,7 @@ export function XiaoqiPanel({ isOpen, onClose, currentContext }: XiaoqiPanelProp
         <button
           className="xiaoqi-close-btn"
           onClick={onClose}
-          aria-label="关闭小栖面板"
+          aria-label="关闭知知面板"
         >
           ×
         </button>
@@ -99,7 +99,7 @@ export function XiaoqiPanel({ isOpen, onClose, currentContext }: XiaoqiPanelProp
       <div className="xiaoqi-messages">
         {messages.length === 0 ? (
           <div className="xiaoqi-welcome">
-            <p>你好！我是小栖，你的AI知识助手。</p>
+            <p>你好！我是知知，你的AI知识助手。</p>
             <p>有什么我可以帮助你的吗？</p>
           </div>
         ) : (
@@ -131,7 +131,7 @@ export function XiaoqiPanel({ isOpen, onClose, currentContext }: XiaoqiPanelProp
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-          placeholder="向小栖提问..."
+          placeholder="向知知提问..."
           className="xiaoqi-input"
         />
         <button

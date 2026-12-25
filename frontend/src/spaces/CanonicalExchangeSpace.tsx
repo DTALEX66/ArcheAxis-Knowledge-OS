@@ -11,6 +11,7 @@ import { JobContent } from "../components/JobContent";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import { CanonicalTeachingSpace } from "./CanonicalTeachingSpace";
+import { CompatibilityDirectionDirectory } from "./CompatibilityDirectionDirectory";
 import { downloadBytes, object, pinnedDocument, sameValue, verifiedExport, verifiedOriginal } from "../presentation/exchangeProof";
 import { failureMessage } from "../presentation/labels";
 import "./exchange.css";
@@ -34,8 +35,20 @@ const interoperability=[
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { verifiedSource, type FolderBatchSelection, type FolderMemberSelection } from "../presentation/ingestRelations";
 
-export function CanonicalExchangeSpace({resultTarget,importRequest,initialDocumentId,onOpenDocument,onOpenPage,onTrail,onReadSource,onSelectRelations,requestedBatch}:{resultTarget?:{source_id:string;sha256:string;jobId:string};importRequest?:number;requestedBatch?:FolderBatchSelection;onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
+export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,initialDocumentId,onOpenDocument,onOpenPage,onTrail,onReadSource,onSelectRelations,requestedBatch}:{parentReturn?:import("react").ReactNode;resultTarget?:{source_id:string;sha256:string;jobId:string};importRequest?:number;requestedBatch?:FolderBatchSelection;onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
   const [tab,setTab]=useState<Tab>(initialDocumentId?"documents":"originals"),tabRef=useRef(tab);tabRef.current=tab;
+  // The existing four modes remain mounted. Returning from read-only qualification restores the last working tab.
+  const priorQualificationTab=useRef<Exclude<Tab,"qualification">>(initialDocumentId?"documents":"originals");
+  const tabButtons=useRef<Partial<Record<Tab,HTMLButtonElement>>>({});
+  function selectTab(next:Tab){
+    if(next==="qualification"&&tabRef.current!=="qualification")priorQualificationTab.current=tabRef.current;
+    setTab(next);
+  }
+  function returnFromQualification(){
+    const previous=priorQualificationTab.current;
+    setTab(previous);
+    requestAnimationFrame(()=>{if(tabRef.current===previous)tabButtons.current[previous]?.focus({preventScroll:true});});
+  }
   const [sources,setSources]=useState<SourceDto[]>([]),[sourcesLoaded,setSourcesLoaded]=useState(false),[sourceListError,setSourceListError]=useState<ExchangeFailure|null>(null);
   const [sourceFilter,setSourceFilter]=useState(""),[sourceId,setSourceId]=useState("");
   const imported=useRef<Pick<SourceDto,"source_id"|"sha256">>();
@@ -142,11 +155,11 @@ export function CanonicalExchangeSpace({resultTarget,importRequest,initialDocume
           {tabs.map(([id,label])=>{
             const Icon=id==="originals"?Files:id==="documents"?FileOutput:id==="teaching"?ArrowLeftRight:ShieldCheck;
             return <button key={id} type="button" className="aaos-rail-item" data-guide={id==="originals"?"import-originals-tab":undefined}
-              aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={18} aria-hidden/><span className="aaos-rail-label">{label}</span></button>;
+              ref={node=>{if(node)tabButtons.current[id]=node;else delete tabButtons.current[id];}} aria-pressed={tab===id} onClick={()=>selectTab(id)}><Icon size={18} aria-hidden/><span className="aaos-rail-label">{label}</span></button>;
           })}
         </div>
       </SecondaryRail>
-    <PageHeader title="导入、导出与互通" />
+    <PageHeader sideglassStage eyebrow="资料库" title="导入、导出与互通" actions={parentReturn} />
     {/* Keep sessions mounted across tabs; theme updates never key or recreate an editor. */}
     <section hidden={tab!=="originals"} aria-label="原件与转换" id="exchange-original">
       <section className="exchange-card"><h3>导入资料</h3>
@@ -168,6 +181,6 @@ export function CanonicalExchangeSpace({resultTarget,importRequest,initialDocume
       {proof?<section aria-label="核验导出结果"><p>已核对第 {proof.version} 版的 {proof.format === "obsidian" ? "Obsidian Markdown" : "Markdown"} 导出内容。</p><RawReceiptButton label="导出核对详细信息" category="data" payload={proof}/><button onClick={()=>downloadFile("document.md")}>下载 document.md</button><button onClick={()=>downloadFile("manifest.json")}>下载完整 manifest.json</button><h4>导出可能丢失的内容</h4><ul>{(object(JSON.parse(proof.files.find(f=>f.path==="manifest.json")!.content)).loss as unknown[]).map((v,i)=><li key={i}>{String(object(v).message)}</li>)}</ul></section>:null}<p>请保留同版本的两个文件，媒体仅含引用。</p><details><summary>查看说明</summary><p>Markdown 供阅读。完整记录保留文档结构、属性、引用位置和损失说明。导出不能代替工作区备份。</p></details></>:!documentBusy?<p>请选择已保存的文档。</p>:null}</section></div></section>
     <div hidden={tab!=="documents"}><PortableDocumentExchange saved={saved} onImported={id=>{void loadDocuments();void openDocument(id);}}/></div>
     <section hidden={tab!=="teaching"} aria-label="人工教学交换"><h3>人工教学交换</h3><p>先检查文件内容，再确认导入。</p><CanonicalTeachingSpace pageId="16" onOpenPage={onOpenPage} onTrail={teachingTrail}/></section>
-    <section hidden={tab!=="qualification"} aria-label="四类互通资格"><h3>分别核验四类互通目标</h3><div className="exchange-qualification">{interoperability.map(([name,status,detail])=><article className="exchange-card" key={name}><h4>{name}</h4><strong>{qualificationLabel[status]}</strong><p>{detail}</p></article>)}</div><p>原始格式矩阵、当前配置、适配器许可、实际安装、正式旧库迁移及回滚证据须分别提供。本页不读取正式旧库或私人来源，也不根据扩展名或模拟截图宣称资格达成。</p></section>
+    <section hidden={tab!=="qualification"} aria-label="四类互通资格"><h3>分别核验四类互通目标</h3><button type="button" onClick={returnFromQualification}>返回{tabs.find(([id])=>id===priorQualificationTab.current)?.[1]}</button><div className="exchange-qualification">{interoperability.map(([name,status,detail])=><article className="exchange-card" key={name}><h4>{name}</h4><strong>{qualificationLabel[status]}</strong><p>{detail}</p></article>)}</div><p>原始格式矩阵、当前配置、适配器许可、实际安装、正式旧库迁移及回滚证据须分别提供。本页不读取正式旧库或私人来源，也不根据扩展名或模拟截图宣称资格达成。</p><CompatibilityDirectionDirectory/></section>
   </section>;
 }

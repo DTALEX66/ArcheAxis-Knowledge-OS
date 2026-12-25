@@ -5,6 +5,7 @@ import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
 import { findUiPage } from "../presentation/uiPages";
 import type { SettingsSection } from "./StitchSettingsSpace";
 import { directionTasks, taskGroups } from "./capabilityTaskGroups";
+import { compatibilityHistoryLabel, compatibilityHistoryNote, compatibilityDirectionAliases } from "./CompatibilityDirectionDirectory";
 
 const settingsDestinations: Record<string, [SettingsSection, string]> = {
   "模型与匹配": ["models", "模型与匹配"], "桌面与外观": ["general", "通用与外观"],
@@ -33,10 +34,9 @@ export const capabilityTasks = taskGroups.map(({ area, step, relatedPage, items 
     const label = capability ? capabilityDetailText(original) : original;
     const aliases = step === "模型与匹配" ? "LM Studio Ollama" : "";
     const search = [id, original, label, source, area, step, aliases, capability?.atlas.canonical_name,
-      page?.label, page && "PAGE-" + page.id].join(" ").toLowerCase();
-    const note = source !== "兼容方向" ? notes[source] : state === "PARTIAL"
-      ? "历史样本只验证了部分行为，当前版本待核对。" : "此方向尚无运行验证，请保留原件。";
-    return { id, label, source, search, capability, page, note };
+      page?.label, page && "PAGE-" + page.id, source === "兼容方向" ? state + " " + compatibilityHistoryLabel(state) + " " + compatibilityDirectionAliases(id) : ""].join(" ").toLowerCase();
+    const note = source !== "兼容方向" ? notes[source] : compatibilityHistoryNote(state);
+    return { id, label, source, search, capability, page, note, state };
   });
   return { area, step, relatedPage, rows };
 });
@@ -50,7 +50,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
   query: string; onOpenPage?: (id:string) => void; onDetails: (entry:CapabilityCatalogEntry) => void;
 }) {
   const [source, setSource] = useState("");
-  const [area, setArea] = useState("");
+  const [selection,setSelection] = useState({area:"",query:""});
   const root = useRef<HTMLElement>(null);
   const focused = useRef(false);
   useEffect(() => {
@@ -72,23 +72,30 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
     (!source || source === row.source) && (exact ? row.id.toLowerCase() === term : words.every(token => row.search.includes(token)))) }));
   const count = (zone:string) => groups.reduce((n, group) => n + (zone === group.area ? group.rows.length : 0), 0);
   const matched = areas.filter(zone => count(zone));
-  const current = matched.includes(area) ? area : matched.length === 1 ? matched[0] : "";
+  // A software query can also match unrelated family/feature rows in other areas.
+  // Surface the real directional group first, but respect an explicit area choice for this exact query.
+  const directionCount = groups.reduce((n,group)=>n+group.rows.filter(row=>row.source==="兼容方向").length,0);
+  const directionArea = term && directionCount ? groups.find(group=>group.rows.some(row=>row.source==="兼容方向"))?.area : undefined;
+  const area = selection.query===query ? selection.area : "";
+  const current = matched.includes(area) ? area : directionArea ?? (matched.length === 1 ? matched[0] : "");
   return <section ref={root} className="task-index" aria-label="按区域与环节查找">
     <div className="org-toolbar">
       <strong>按区域与环节查找</strong>
-      <select aria-label="按来源筛选" value={source} onChange={event => { setSource(event.target.value);setArea(""); }}>
+      <select aria-label="按来源筛选" value={source} onChange={event => { setSource(event.target.value);setSelection({area:"",query}); }}>
         <option value="">全部来源</option>
         {sources.map(name => <option key={name}>{name}</option>)}
       </select>
     </div>
+    {term && directionCount>0 && <p role="status">命中 {directionCount} 条兼容方向 · 历史记录，不等于当前运行资格。</p>}
+    {term && directionCount>0 && <p className="org-area-context">下列区域计数含所有匹配来源；上方单独统计兼容方向。</p>}
     <div className="org-areas">
       {matched.map(zone => <button key={zone} type="button" aria-pressed={zone === current}
-        onClick={() => setArea(zone)}>{zone} · {count(zone)}</button>)}
+        onClick={() => setSelection({area:zone,query})}>{zone} · {count(zone)}</button>)}
     </div>
     {!matched.length && <p>此来源下没有匹配项，可切换来源或清空搜索。</p>}
     {current && groups.filter(group => group.area === current && group.rows.length).map(group =>
       <TaskStep key={[current,group.step,source,query].join("/")} group={group} onSettingsSection={onSettingsSection} onOpenPage={onOpenPage} onDetails={onDetails}
-        expand={!!words.length && count(current) <= 6}/>)}
+        expand={!!words.length && (count(current) <= 6 || group.rows.some(row=>row.source==="兼容方向"))}/>)}
   </section>;
 }
 
@@ -107,9 +114,9 @@ function TaskStep({ group, onOpenPage, onDetails, expand, onSettingsSection }: S
       ? <button type="button" onClick={() => onSettingsSection(setting[0])}>相关页面 · {setting[1]}</button>
       : onOpenPage && page?.implemented && page.id !== "17" &&
       <button type="button" onClick={() => onOpenPage(page.id)}>相关页面 · {page.label}</button>}
-    {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page }) =>
-      <div key={id} tabIndex={-1} className="org-entry" data-task-id={id}>
-        <div><strong>{label}</strong><small>{source} · {id}</small><p>{note}</p></div>
+    {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page, state }) =>
+      <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-direction-state={source === "兼容方向" ? state : undefined}>
+        <div><strong>{label}</strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source} · {id}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)} · {state}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p></div>
         {capability && <button type="button" onClick={() => onDetails(capability)}>查看所属能力</button>}
         {page?.implemented && page.id !== "17" && onOpenPage &&
           <button type="button" onClick={() => onOpenPage(page.id)}>打开{page.label}</button>}

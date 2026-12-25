@@ -1,68 +1,17 @@
-/* Shared camera framing for the transparent v3 sheet and preserved original fallback. */
+/* The owner-supplied mascot is an RGB still with its original lavender backdrop.
+   Framing is CSS cropping of that real asset; never imply alpha or animation. */
 .xiaoqi-avatar {
-  --xiaoqi-face-center: 50%;
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: var(--xiaoqi-avatar-size, 64px);
-  height: var(--xiaoqi-avatar-size, 64px);
-  overflow: hidden;
-  vertical-align: middle;
-  border-radius: 50%;
-  background: transparent;
-  isolation: isolate;
+  position:relative;display:inline-block;flex:none;width:var(--xiaoqi-avatar-size,64px);height:var(--xiaoqi-avatar-size,64px);
+  overflow:hidden;vertical-align:middle;border-radius:50%;background:#e7e0f6;isolation:isolate;
 }
 .xiaoqi-avatar > img {
-  position: absolute;
-  left: var(--xiaoqi-face-center);
-  top: -16%;
-  width: auto;
-  height: 420%;
-  max-width: none;
-  max-height: none;
-  object-fit: contain;
-  transform: translateX(-50%);
-  user-select: none;
-  pointer-events: none;
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  object-fit:cover;object-position:center 28%;user-select:none;pointer-events:none;
 }
-.xiaoqi-avatar[data-visible-state="idle"] { --xiaoqi-face-center: 46%; }
-.xiaoqi-avatar[data-visible-state="listening"] { --xiaoqi-face-center: 49%; }
-.xiaoqi-avatar[data-visible-state="interrupted"] { --xiaoqi-face-center: 52%; }
-.xiaoqi-avatar[data-presentation="portrait"], .xiaoqi-avatar[data-presentation="figure"] {
-  width: 100%;
-  height: 208px;
-  max-height: none;
-  border-radius: 12px;
-  background: transparent;
-}
-.xiaoqi-avatar[data-presentation="portrait"] > img { top: -6%; height: 205%; }
-.xiaoqi-avatar[data-presentation="figure"] > img { top: 0; height: 100%; }
-.xiaoqi-sheet-cell {
-  position: absolute;
-  left: 50%;
-  top: -48%;
-  height: 360%;
-  aspect-ratio: 2 / 3;
-  transform: translateX(-50%);
-  overflow: hidden;
-  /* The generated atlas extends sleeves/hem slightly across grid boundaries. */
-  clip-path: inset(3% 4% 0);
-  pointer-events: none;
-}
-.xiaoqi-sheet-cell > img {
-  position: absolute;
-  width: 300%;
-  height: 300%;
-  max-width: none;
-  max-height: none;
-  left: calc(var(--xiaoqi-sheet-col) * -100%);
-  top: calc(var(--xiaoqi-sheet-row) * -100%);
-  object-fit: fill;
-  user-select: none;
-}
-.xiaoqi-avatar[data-presentation="portrait"] .xiaoqi-sheet-cell { top: -3%; height: 165%; }
-.xiaoqi-avatar[data-presentation="figure"] .xiaoqi-sheet-cell { top: 0; height: 100%; }
-.xiaoqi-avatar > [role="img"] { display: flex; align-items: center; justify-content: center; height: 100%; padding: 8px; box-sizing: border-box; font-size: 12px; text-align: center; }
+.xiaoqi-avatar[data-presentation="portrait"],.xiaoqi-avatar[data-presentation="figure"] {width:100%;height:208px;max-height:none;border-radius:17px}
+.xiaoqi-avatar[data-presentation="portrait"] > img {inset:0 auto auto 50%;width:auto;height:155%;object-fit:contain;transform:translateX(-50%)}
+.xiaoqi-avatar[data-presentation="figure"] > img {object-fit:contain;object-position:center}
+.xiaoqi-avatar > [role="img"] {display:flex;align-items:center;justify-content:center;height:100%;padding:8px;box-sizing:border-box;font-size:12px;text-align:center;color:#342f43}
 
 .stitch-companion-content .companion-context-header.companion-character-header {
   display: grid;

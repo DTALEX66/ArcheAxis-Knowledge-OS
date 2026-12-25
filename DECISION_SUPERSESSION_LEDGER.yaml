@@ -253,3 +253,9 @@ decisions:
     old_claim: 'Additional desktop widths remain pending or can be reactivated by a legacy checklist, prototype breakpoint, minimum size, screenshot or runner.'
     replacement: 'Only the default non-maximized and fullscreen windows are review targets. Retire all other size-specific tasks and gates. Preserve historical evidence and actual host constraints.'
     reason: 'Owner instruction on 2026-12-21. See section 38 and workspace/intake/20261221-window-acceptance/README.md.'
+  - id: SUP-044
+    status: effective
+    supersedes: 'SUP-042 visual selection and the old Tide-Liquid current-source path only; retain the single-reference rule and SUP-022/037/038/039/041/043, legacy receipts, object, route and permission contracts.'
+    old_claim: 'Tide-Liquid r6 is the current design and the local prototype archive is the formal UI starting point.'
+    replacement: 'Use the one Sideglass authority in docs/current/AAOS-UI-AUTHORITY.json and the formal React source, with exact owner visual inputs, five workflows plus read-only collaboration, separate settings and companion, and actual 22-page/535-entry discovery. Prior visual alternatives are historical only.'
+    reason: 'Owner explicitly resumes formal frontend implementation and requests the selected UI and corrected indices in the integration repository, with other UI versions retired. See decision section 39 and workspace/intake/20261225-sideglass-authority/README.md.'

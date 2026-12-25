@@ -27,6 +27,26 @@
       "role": "ACTIVE_ROUTER"
     },
     {
+      "path": "docs/current/AAOS-VISUAL-SOURCE-INDEX.json",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/current/AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/history/20261225-sideglass-supersession/AAOS-UI-AUTHORITY-SUP-042.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/20261225-sideglass-supersession/RETIREMENT.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
       "path": "docs/history/2026-11-01-preoct-archive-batch3/MANIFEST.json",
       "role": "HISTORICAL_SOURCE_OR_RECEIPT"
     },

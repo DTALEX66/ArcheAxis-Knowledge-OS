@@ -2,12 +2,12 @@
 
 > **云端接手更新：**现行远端从 [集成候选](AAOS-INTEGRATION-CANDIDATE-20261221.md)接续，分支、安装包和归档看[云端仓库治理](AAOS-CLOUD-REPOSITORY.md)。下文保留各时点的证据身份；已退役的分支名不能作当前检出命令。
 
-本轮云端 DOT 先看[分支、复原命令、对话决定及待办](../handoff/20261221-dot/README.md)，再对照[接续回执](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221)。只采用 SUP-042 当前登记 r6，手机线独立。
+本轮云端 DOT 先看[分支、复原命令、对话决定及待办](../handoff/20261221-dot/README.md)，再对照[接续回执](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221)。上述 12-21 交接仅供历史溯源；当前采用 SUP-044，手机线独立。
 
 2026-12-21 按新指令恢复本机源码、接入及隔离合成验证。当前范围见[活动指针](AAOS-ACTIVE-EXECUTION.json)，结果见[本机联调](AAOS-UI-FIRST-EXECUTION-20261009.md#tide-local-1221)。下列暂停记录和一次性授权只描述当时的决定。
 
 <a id="ui-authority-1221"></a>
-**UI 接续**　[唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-042）指向本机 `.project-local/archives/frontend-ui/current/index.html`。后续 UI 均从这版修改。下列旧候选和旧授权只用于追溯。先前暂停的本机工作按上方范围恢复。
+**UI 接续**　[唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-044）指向正式 React 源及[精确 Sideglass 视觉源清单](AAOS-VISUAL-SOURCE-INDEX.json)。后续 UI 只从这版接续。下列旧候选和旧授权只用于追溯。先前暂停的本机工作按上方范围恢复。
 
 从 [PROJECT_CURRENT.md](../../PROJECT_CURRENT.md) 进入。现行目标和范围读 [AUTHORITY 第 0 节](../../AUTHORITY.md#0-当前定位定义与最近决定)、[唯一闭环 V3](../truth/CLOSED_LOOP_DEFINITION.md)和[活动指针](AAOS-ACTIVE-EXECUTION.json)。本页提供接手路径；下方进度表是 2026-12-05 接续快照，不等于今天的候选状态。实际进展、通过条件及失败回执查[唯一执行记录的当前入口](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。
 
@@ -23,7 +23,7 @@
 2. **复核第六版实装证据。** 在当前仓库下打开 `.project-local/runs/be268a2d33/l6-native/artifacts/native-review.html`。先看作答前后和回原课，再看左右对照。左边是已安装版，右边是同一 WebView2 中临时加载的修复。原始自动验收失败、业务逐项读回、修后源码和 Owner 视觉签收各自独立。图册和同目录 `learning-native-handoff.zip` 均为本机原件，云端只交付项目改动与可复核的定位、摘要、步骤和限制。缺本机证据时标未复核。
 3. **按时间找依据。** [原 30 组及历史替代](AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-scope-30)保留总范围。[后续本机恢复](AAOS-UI-FIRST-EXECUTION-20261009.md#r19c-resume-1220)的 P19-101 已覆盖旧 R2 的 ODS 和旧课停点，P19-102～107 分开记录源码、真实 Core、模型与隔离实验，P19-108～113 记录失败样本和学习库定稿。第六版实装及例外仅认 P19-114～121。旧 R2 的三项失败保留，不改签。
 4. **恢复后的最小动作。** 先核新的 Owner 指令、实际 HEAD、工作树、活动写入和证据。旧图册仅用于复核该次实装。需要修后安装版时，先明确新候选及授权，仅验受影响的原课详情、两种主尺寸与主题、返回、焦点和草稿。务必按标签名找学习库面板，在页面实际显示“继续作答”时从该行进入，原课内和壳外 Esc 分开取证。主样式按响应原字节验，截图附档与总回执按各自字段验。无需重复旧版已通过项。窗口范围按 SUP-043。模型由用户配置，真实库和 Green 仍有独立边界。Dot 只审计，Owner 视觉签收仍待定。
-5. **避免再借用旧目录。** 本机从 `.project-local/archives/frontend-ui/GUIDE.md` 进入。旧实装构建用 `ingest_frontend.py current` 查询，历史对象从同级 `verify_frontend.py` 按运行 ID 和相对路径读回。历史清单中的旧绝对路径保留当时来源。后续实装构建用新运行目录，验证成功再登记。切换实装档案不会改变 SUP-042 选定的界面。不要复建旧目录来迎合历史路径，也不要把旧收件 ZIP 当新版本。
+5. **避免再借用旧目录。** 旧档案只在[独立历史检出](../history/20261225-sideglass-supersession/README.md)读取，正式入口仍为当前指针。旧实装构建用 `ingest_frontend.py current` 查询，历史对象从同级 `verify_frontend.py` 按运行 ID 和相对路径读回。历史清单中的旧绝对路径保留当时来源。后续实装构建用新运行目录，验证成功再登记。切换实装档案不会改变 SUP-044 选定的界面。不要复建旧目录来迎合历史路径，也不要把旧收件 ZIP 当新版本。
 
 <a id="aaos-r19c-pause-1220"></a>
 
@@ -78,7 +78,7 @@ Owner 要求本轮收尾，仅将已核对的项目源码、测试和文档上�
 ## 新会话可复制提示词
 
 ```text
-接续 AAOS／星环知识系统。检查 docs/current/AAOS-ACTIVE-EXECUTION.json 的 owner_scope_current 与所选执行控制。2026-12-21 已恢复本机源码和隔离合成联调，只用 SUP-042 的 Tide-Liquid。此前打包、安装、真实模型、真实库、外发、删除及推送许可均不续用。
+接续 AAOS／星环知识系统。检查 docs/current/AAOS-ACTIVE-EXECUTION.json 的 owner_scope_current 与所选执行控制。2026-12-25 依据 SUP-044 在现行集成线推进正式 Sideglass React 源，历史 Tide-Liquid 不再参与当前修改。此前打包、安装、真实模型、真实库、外发、删除及推送许可均不续用。
 
 窗口验收严格按 SUP-043 和 native_window_policy.acceptance_viewports，只看默认非最大化窗口（1280×800 逻辑内容区）和全屏（1920×1080）。所有任务、脚本、截图、复验和独立审查共用这两项。原生外框、实际可用内容区及 DPI 分开记录。历史样本、最小窗口限制、原型断点不得生成其他尺寸的待办。
 

@@ -89,7 +89,7 @@
       "black",
       "white"
     ],
-    "layout": "SUP-042 selects one layout for both themes. SUP-037 retains host and preference migration.",
+    "layout": "SUP-044 selects one layout for both themes. SUP-037 retains host and preference migration.",
     "colors": "One neutral palette across the entire selected theme",
     "preference": "Keep black and white saved preferences. Migrate known legacy light preferences to white and all other legacy values to black. New or invalid preferences default to black.",
     "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128"
@@ -138,12 +138,29 @@
   ],
   "freeze_register": "docs/taskpacks/aaos-ui-first-20261009/FREEZE-REGISTER.md",
   "ui_design_authority": "docs/current/AAOS-UI-AUTHORITY.json",
-  "design_overlays_role": "Historical requirements and input hashes only. All UI design changes use ui_design_authority (SUP-042).",
+  "design_overlays_role": "Historical requirements and input hashes only. All UI design changes use ui_design_authority (SUP-044).",
   "design_overlays": [
     "docs/current/AAOS-UI-DESIGN-INCREMENT-20261010.json",
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_resume_sideglass_20261225": {
+      "decision_id": "OWNER-SIDEGLASS-AUTHORITY-20261225",
+      "date": "2026-12-25",
+      "state": "RUNNING_BY_OWNER",
+      "supersession": "SUP-044",
+      "continues": "#/execution_control/owner_resume_tide_20261221",
+      "design": "docs/current/AAOS-UI-AUTHORITY.json",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sideglass-authority-20261225",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "scope": "Formal frontend integrated using the selected Sideglass reference and preserved real React/Core workflows. Retire other UI designs from current authority; preserve exact historical sources, unique evidence, 22 route identities and the 535-entry registry and permissions.",
+      "window_acceptance": "#/native_window_policy/acceptance_viewports",
+      "limits": "Integration branch only; no main rewrite, releases, model calls, real libraries, data egress or new authority from design. Source, browser, native and owner visual evidence remain distinct.",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
+      "whole_scope": "PARTIAL",
+      "monitor": "PAUSED_UNCHANGED",
+      "automatic_continuation": false
+    },
     "owner_dot_upload_20261221": {
       "date": "2026-12-21",
       "scope": "One-time Owner request to upload the reviewed AAOS desktop source and independent mobile candidate with a public-safe DOT handoff. No main merge, publication of a release, real data, inference or recurring authority.",
@@ -3407,8 +3424,8 @@
   },
   "owner_scope_current": {
     "window_acceptance_ref": "#/native_window_policy",
-    "latest_execution_overlay": "execution_control.owner_resume_tide_20261221",
-    "execution_state_ref": "#/execution_control/owner_resume_tide_20261221",
+    "latest_execution_overlay": "execution_control.owner_resume_sideglass_20261225",
+    "execution_state_ref": "#/execution_control/owner_resume_sideglass_20261225",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [

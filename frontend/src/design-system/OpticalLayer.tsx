@@ -1,30 +1,49 @@
+import approvedLakeOrbit from '../assets/sideglass/approved-lake-orbit.png';
+import classicSea from '../assets/tide/sea.webp';
+import classicNight from '../assets/tide/night.webp';
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_PALETTES, PALETTE_FIELDS, type Palette } from './appearance';
 import { baseFinish } from './material';
 import { makeLens } from './liquidGeometry';
+import { rasterizeSideglassRim } from './sideglassRim';
 import type { AaosThemeId } from './theme';
 
-type Scene = { colors:Palette; dark:boolean; source:HTMLCanvasElement };
+import { neutralTone, toneColor, type AmbientTone, type SurfaceStyle } from './surfaceAppearance';
+
+type Scene = { colors:Palette; dark:boolean; source:HTMLCanvasElement; surfaceStyle:SurfaceStyle; ambientTone:AmbientTone };
 const SceneContext=createContext<Scene|null>(null);
 const ImageFailureContext=createContext(false);
 export function useOpticalImageFailure(){return useContext(ImageFailureContext);}
 export function useLiveNavBackdropSettings(){
   const scene=useContext(SceneContext);
   const f=scene?.colors.finish??baseFinish;
-  return {enabled:Boolean(scene)&&f.kind==='pearl'&&!f.solidControls,strength:f.refraction/52};
+  return {enabled:Boolean(scene)&&scene?.surfaceStyle!=='classic-flat'&&f.kind==='pearl'&&!f.solidControls&&!usesApprovedSideglass(scene!.colors,scene!.dark),strength:f.refraction/52};
 }
 let serial=0;
+const rimSources=new WeakMap<HTMLCanvasElement,ImageData>();
+/** Owner-selected independent lake/planet image, not a raster UI.
+ * Only the original stock Pearl canvas uses it. Local images, gradients, solid
+ * fills and custom canvas colors continue to own their independent settings. */
+export function usesApprovedSideglass(colors:Palette,dark:boolean) {
+  return (colors.finish??baseFinish).kind==='pearl' &&
+    colors.canvas.toLowerCase()===DEFAULT_PALETTES[dark?'black':'white'].canvas.toLowerCase();
+}
+export function coverImageRect(w:number,h:number,iw:number,ih:number) {
+  const scale=Math.max(w/iw,h/ih);
+  return {x:(w-iw*scale)/2,y:(h-ih*scale)/2,width:iw*scale,height:ih*scale};
+}
 function stockPearl(colors:Palette,dark:boolean) {
   const baseline=DEFAULT_PALETTES[dark?'black':'white'];
   return (colors.finish??baseFinish).kind==='pearl'&&PALETTE_FIELDS.every(([key])=>colors[key].toLowerCase()===baseline[key].toLowerCase());
 }
 
 // A private paint surface shared by all lenses. Never draws an application node, document or desktop.
-function paint({source,colors,dark}:Scene,image?:HTMLImageElement) {
+function paint({source,colors,dark,surfaceStyle,ambientTone}:Scene,image?:HTMLImageElement) {
   const f=colors.finish??baseFinish;
+  rimSources.delete(source);
   const scale=Math.min(devicePixelRatio,1920/innerWidth,1200/innerHeight);
   source.width=Math.round(innerWidth*scale);source.height=Math.round(innerHeight*scale);
-  const ctx=source.getContext('2d');if(!ctx)return;
+  const ctx=source.getContext('2d',{willReadFrequently:true});if(!ctx)return;
   const w=source.width,h=source.height;
   ctx.fillStyle=colors.canvas;ctx.fillRect(0,0,w,h);
   if(f.kind==='gradient') {
@@ -38,6 +57,10 @@ function paint({source,colors,dark}:Scene,image?:HTMLImageElement) {
       const pattern=ctx.createPattern(image,'repeat');
       if(pattern){pattern.setTransform(new DOMMatrix().translate(x,y).scale(ratio));ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);}
     } else ctx.drawImage(image,x,y,iw,ih);
+  } else if(image && usesApprovedSideglass(colors,dark)) {
+    const area=coverImageRect(w,h,image.naturalWidth||image.width,image.naturalHeight||image.height);
+    ctx.drawImage(image,area.x,area.y,area.width,area.height);
+    if(dark&&surfaceStyle==='sideglass'){ctx.fillStyle='#050b17';ctx.globalAlpha=.68;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;}
   } else if(f.kind==='pearl') {
     // Use the user's exact custom canvas. Only stock Pearl gets a subdued neutral atmosphere.
     const stockCanvas=stockPearl(colors,dark);
@@ -103,10 +126,12 @@ function paint({source,colors,dark}:Scene,image?:HTMLImageElement) {
   if(f.kind==='gradient'||f.kind==='image') {
     ctx.globalAlpha=f.veil/100;ctx.fillStyle=colors.canvas;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
   }
+  if(ambientTone.strength>0){ctx.globalAlpha=ambientTone.strength/100;ctx.fillStyle=toneColor(ambientTone);ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;}
 }
 
-export function OpticalProvider({theme,palette,children}:{theme:AaosThemeId;palette?:Palette;children:ReactNode}) {
-  const scene=useMemo(()=>({colors:palette??DEFAULT_PALETTES[theme],dark:theme==='black',source:document.createElement('canvas')}),[theme,palette]);
+const NEUTRAL_AMBIENT_TONE=neutralTone();
+export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass',ambientTone=NEUTRAL_AMBIENT_TONE}:{theme:AaosThemeId;palette?:Palette;children:ReactNode;surfaceStyle?:SurfaceStyle;ambientTone?:AmbientTone}) {
+  const scene=useMemo(()=>({colors:palette??DEFAULT_PALETTES[theme],dark:theme==='black',source:document.createElement('canvas'),surfaceStyle,ambientTone}),[theme,palette,surfaceStyle,ambientTone]);
   const [failedScene,setFailedScene]=useState<Scene|null>(null);
   useLayoutEffect(()=>{
     if(!window.ResizeObserver||!window.matchMedia)return;
@@ -120,12 +145,24 @@ export function OpticalProvider({theme,palette,children}:{theme:AaosThemeId;pale
       root.style.setProperty('--lens-shadow',String(f.shadow/100));
       root.dataset.finish=f.kind;
       if(stockPearl(scene.colors,scene.dark))root.dataset.pearlStock='true';else delete root.dataset.pearlStock;
+      if(usesApprovedSideglass(scene.colors,scene.dark)&&image)root.dataset.sideglassBackdrop=scene.surfaceStyle==='classic-flat'?'classic':'approved';else delete root.dataset.sideglassBackdrop;
       root.dataset.opticalMotion=f.motion?'on':'off';
+      root.dataset.sideglassSolid=f.solidControls?'true':'false';
+      root.style.setProperty('--sideglass-plane-density',String(Math.max(74,100-f.transparency*.38))+'%');
+      root.style.setProperty('--sideglass-control-density',String(Math.max(67,100-f.transparency*.55))+'%');
+      // Exact owner baseline at the existing default transparency/blur, with
+      // continuous actual adjustment for custom backgrounds and appearance.
+      const shift=(42-f.transparency)*.76;
+      for(const [key,base] of [['pane-a',79],['pane-b',53],['pane-c',53],['pane-d',69],['control-a',88],['control-b',47],['control-c',38],['control-d',70]] as const)
+        root.style.setProperty('--sideglass-'+key,Math.min(100,Math.max(22,base+shift))+'%');
+      root.style.setProperty('--sideglass-pane-blur',(f.blur<=2?31*f.blur/2:31+(f.blur-2)*1.4)+'px');
+      root.style.setProperty('--sideglass-control-blur',(f.blur<=2?19*f.blur/2:19+(f.blur-2)*1.2)+'px');
     };
     const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(refresh);};
-    if(f.kind==='image'&&f.image){const img=new Image();img.onload=()=>{image=img;resize();};img.onerror=()=>{if(!disposed){root.dataset.imageError='true';setFailedScene(scene);resize();}};img.src=f.image;}
+    const imageSource=f.kind==='image'&&f.image ? f.image : usesApprovedSideglass(scene.colors,scene.dark)?(scene.surfaceStyle==='classic-flat'?(scene.dark?classicNight:classicSea):approvedLakeOrbit):undefined;
+    if(imageSource){const img=new Image();img.onload=()=>{if(disposed)return;image=img;resize();};img.onerror=()=>{if(!disposed){root.dataset.imageError='true';setFailedScene(scene);resize();}};img.src=imageSource;}
     refresh(); window.addEventListener('resize',resize);
-    return ()=>{disposed=true;window.removeEventListener('resize',resize);cancelAnimationFrame(frame);scene.source.remove();delete root.dataset.finish;delete root.dataset.pearlStock;delete root.dataset.opticalMotion;delete root.dataset.imageError;root.style.removeProperty('--lens-shadow');};
+    return ()=>{disposed=true;window.removeEventListener('resize',resize);cancelAnimationFrame(frame);scene.source.remove();delete root.dataset.finish;delete root.dataset.pearlStock;delete root.dataset.opticalMotion;delete root.dataset.imageError;delete root.dataset.sideglassBackdrop;delete root.dataset.sideglassSolid;root.style.removeProperty('--sideglass-plane-density');root.style.removeProperty('--sideglass-control-density');for(const key of ['pane-a','pane-b','pane-c','pane-d','control-a','control-b','control-c','control-d','pane-blur','control-blur'])root.style.removeProperty('--sideglass-'+key);root.style.removeProperty('--lens-shadow');};
   },[scene]);
   return <SceneContext.Provider value={scene}><ImageFailureContext.Provider value={failedScene===scene}>{children}</ImageFailureContext.Provider></SceneContext.Provider>;
 }
@@ -141,7 +178,54 @@ export function OpticalWall() {
   return <div className="optical-wall" aria-hidden="true" ref={slot}/>;
 }
 
-type Role='track'|'selection'|'hero'|'floating'|'segments'|'sidebar';
+/** Settings sample draws only the same owned wallpaper canvas, never the app
+ * window or any business content. The miniature controls are normal CSS. */
+export function OpticalBackdropPreview() {
+  const scene=useContext(SceneContext),target=useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(()=>{
+    const canvas=target.current;if(!scene||!canvas)return;
+    const sample=canvas.parentElement;
+    const rims=Array.from(sample?.querySelectorAll<HTMLCanvasElement>(".appearance-sample-rim")??[]);
+    const solid=window.matchMedia?.('(prefers-reduced-transparency: reduce), (forced-colors: active)');
+    const clearRims=()=>{for(const rim of rims){rim.width=0;rim.height=0;}};
+    const draw=()=>{
+      if(!scene.source.width||!scene.source.height||!canvas.clientWidth||!canvas.clientHeight)return;
+      const width=Math.min(768,Math.round(canvas.clientWidth*Math.min(2,window.devicePixelRatio||1))),height=Math.max(1,Math.round(width*canvas.clientHeight/canvas.clientWidth));
+      if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+      const ctx=canvas.getContext('2d');if(!ctx)return;
+      const cover=coverImageRect(width,height,scene.source.width,scene.source.height);
+      ctx.clearRect(0,0,width,height);ctx.drawImage(scene.source,cover.x,cover.y,cover.width,cover.height);
+      const finish=scene.colors.finish??baseFinish;
+      if(scene.surfaceStyle==='classic-flat'||finish.solidControls||solid?.matches){clearRims();return;}
+      // Same bounded edge engine as real navigation; the sample source is
+      // ONLY its own wallpaper canvas, and its miniature labels stay HTML.
+      const bounds=canvas.getBoundingClientRect();
+      if(!bounds.width||!bounds.height){clearRims();return;}
+      try {
+        const pixels=ctx.getImageData(0,0,width,height);
+        const scaleX=canvas.clientWidth/bounds.width,scaleY=canvas.clientHeight/bounds.height;
+        for(const rim of rims){
+          const host=rim.parentElement, box=rim.getBoundingClientRect(), w=rim.clientWidth,h=rim.clientHeight;
+          if(!host||!w||!h){rim.width=0;rim.height=0;continue;}
+          const radius=Math.min(parseFloat(getComputedStyle(host).borderTopLeftRadius)||13,w/2,h/2);
+          const edge=rasterizeSideglassRim(pixels,{x:(box.left-bounds.left)*scaleX,y:(box.top-bounds.top)*scaleY,width:w,height:h,radius,viewportWidth:canvas.clientWidth,viewportHeight:canvas.clientHeight,dpr:Math.min(2,window.devicePixelRatio||1),refraction:finish.refraction,light:finish.light,dark:scene.dark});
+          const output=rim.getContext('2d');
+          if(!edge||!output){rim.width=0;rim.height=0;continue;}
+          if(rim.width!==edge.width)rim.width=edge.width;if(rim.height!==edge.height)rim.height=edge.height;
+          const image=output.createImageData(edge.width,edge.height);image.data.set(edge.data);output.putImageData(image,0,0);
+        }
+      } catch {clearRims();} // workspace preview remains readable on unsupported canvases
+    };
+    const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(draw):undefined;resize?.observe(canvas);
+    for(const rim of rims)if(rim.parentElement)resize?.observe(rim.parentElement);
+    solid?.addEventListener?.('change',draw);
+    scene.source.addEventListener('paint',draw);draw();
+    return ()=>{resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);clearRims();};
+  },[scene]);
+  return <canvas ref={target} aria-hidden="true" className="appearance-sample-wall"/>;
+}
+
+type Role='track'|'selection'|'hero'|'floating'|'segments'|'sidebar'|'pane';
 // The orbital caustic sits behind the letters. It moves only in response to input.
 function caustic(ctx:CanvasRenderingContext2D,w:number,h:number,role:Role,dark:boolean,shift:number) {
   ctx.save();ctx.translate(w*(role==='hero'?.82:.56)+shift,h*(role==='sidebar'?.24:.48));
@@ -162,7 +246,12 @@ export function OpticalLayer({role}:{role:Role}) {
   const scene=useContext(SceneContext),holder=useRef<HTMLSpanElement>(null);
   useLayoutEffect(()=>{
     const layer=holder.current,host=layer?.parentElement;
-    if(!scene||!layer||!host||!window.ResizeObserver||!window.matchMedia)return;
+    if(!scene||!layer||!host)return;
+    if(scene.surfaceStyle==='classic-flat'){
+      layer.replaceChildren();host.dataset.optic='solid';delete host.dataset.sideglassRim;
+      return ()=>{delete host.dataset.optic;delete host.dataset.sideglassRim;};
+    }
+    if(!window.ResizeObserver||!window.matchMedia)return;
     const {source,colors,dark}=scene,f=colors.finish??baseFinish;
     // The stock pearl rim needs definition without changing custom finishes or text.
     const stock=stockPearl(colors,dark);
@@ -174,16 +263,32 @@ export function OpticalLayer({role}:{role:Role}) {
     const still=matchMedia('(prefers-reduced-motion: reduce)');
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
     if(!ctx)return;
-    let frame=0,shift=0,previous='';
+    let frame=0,shift=0,previous='',previousPixels:ImageData|undefined;
     const id='local-lens-'+(++serial);
-    const fallback=()=>{layer.replaceChildren();previous='';host.dataset.optic='solid';};
+    const fallback=()=>{layer.replaceChildren();previous='';previousPixels=undefined;host.dataset.optic='solid';delete host.dataset.sideglassRim;};
+    const edgeOnly=Boolean(host.closest('[data-sideglass-authority],.sideglass-qi-settings'));
     const draw=()=>{
       frame=0;
-      if(solid.matches||f.solidControls||!CSS.supports('filter','url(#'+id+')'))return fallback();
+      if(solid.matches||f.solidControls)return fallback();
       const w=layer.clientWidth,h=layer.clientHeight;
       if(!w||!h||w*h>1300000)return fallback();
       const radius=Math.min(parseFloat(getComputedStyle(host).borderTopLeftRadius)||18,w/2,h/2);
       const dpr=Math.min(2,devicePixelRatio,Math.sqrt(1800000/(w*h)));
+      if(edgeOnly){
+        let pixels=rimSources.get(source);
+        if(!pixels){const input=source.getContext('2d',{willReadFrequently:true});if(!input||!source.width||!source.height)return fallback();pixels=input.getImageData(0,0,source.width,source.height);rimSources.set(source,pixels);}
+        const rect=layer.getBoundingClientRect();
+        const key=[w,h,radius,dpr,rect.left,rect.top,source.width,source.height].join('/');
+        if(previous===key&&previousPixels===pixels&&layer.firstElementChild===canvas)return;
+        const edge=rasterizeSideglassRim(pixels,{x:rect.left,y:rect.top,width:w,height:h,radius,viewportWidth:innerWidth,viewportHeight:innerHeight,dpr,refraction:f.refraction,light:f.light,dark});
+        if(!edge)return fallback();
+        if(previous!==key||layer.firstElementChild!==canvas){
+          canvas.width=edge.width;canvas.height=edge.height;canvas.style.filter='none';layer.replaceChildren(canvas);previous=key;
+        }
+        const imageData=ctx.createImageData(edge.width,edge.height);imageData.data.set(edge.data);ctx.putImageData(imageData,0,0);previousPixels=pixels;
+        host.dataset.sideglassRim='edge';host.dataset.optic='lens';return;
+      }
+      if(!CSS.supports('filter','url(#'+id+')'))return fallback();
       const key=[w,h,radius,dpr].join('/');
       if(previous!==key){
         canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
@@ -193,8 +298,8 @@ export function OpticalLayer({role}:{role:Role}) {
       const rect=layer.getBoundingClientRect();
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=colors.canvas;ctx.fillRect(0,0,w,h);
       ctx.drawImage(source,-rect.left,-rect.top,innerWidth,innerHeight);
-      if(f.kind==='pearl'){ctx.save();if(stock&&role!=='hero')ctx.globalAlpha=.48;caustic(ctx,w,h,role,dark,shift);ctx.restore();}
-      if(f.kind==='pearl'&&role==='track'){
+      if(f.kind==='pearl'&&!usesApprovedSideglass(colors,dark)){ctx.save();if(stock&&role!=='hero')ctx.globalAlpha=.48;caustic(ctx,w,h,role,dark,shift);ctx.restore();}
+      if(f.kind==='pearl'&&role==='track'&&!usesApprovedSideglass(colors,dark)){
         // Shared illuminated meniscus underneath the active refractive lens.
         // It is a local optical source; the actual navigation glyphs stay above it.
         ctx.save();ctx.lineCap='round';const wave=ctx.createLinearGradient(0,0,w,0);
@@ -203,7 +308,7 @@ export function OpticalLayer({role}:{role:Role}) {
         ctx.strokeStyle=wave;ctx.lineWidth=Math.min(7,h*.14);ctx.beginPath();
         ctx.moveTo(0,h*.67);ctx.bezierCurveTo(w*.22,h*.34,w*.44,h*.91,w*.65,h*.63);ctx.bezierCurveTo(w*.80,h*.44,w*.90,h*.71,w,h*.45);ctx.stroke();ctx.restore();
       }
-      if(pearlChrome){
+      if(pearlChrome&&!usesApprovedSideglass(colors,dark)){
         // A compact optical source, below the displacement filter and above the
         // scheme-coloured wallpaper. The later centre tint keeps glyphs clear.
         const rim=ctx.createLinearGradient(0,0,w,h*.8);
@@ -241,7 +346,7 @@ export function OpticalLayer({role}:{role:Role}) {
     };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>{try{draw();}catch{fallback();}});};
     const move=(e:PointerEvent)=>{
-      if(still.matches||!f.motion||solid.matches||f.solidControls)return;
+      if(edgeOnly||still.matches||!f.motion||solid.matches||f.solidControls)return;
       const r=host.getBoundingClientRect();shift=((e.clientX-r.left)/r.width-.5)*f.motion*.65;schedule();
     };
     const reset=()=>{shift=0;schedule();};
@@ -255,7 +360,7 @@ export function OpticalLayer({role}:{role:Role}) {
     target.addEventListener('pointermove',move,{passive:true});target.addEventListener('pointerleave',reset);
     canvas.addEventListener('contextlost',fallback);canvas.addEventListener('contextrestored',schedule);
     schedule();
-    return ()=>{document.removeEventListener('scroll',realign,true);host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',fallback);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;};
+    return ()=>{document.removeEventListener('scroll',realign,true);host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',fallback);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
   },[scene,role]);
   return scene?<span className="optical-film" aria-hidden="true" ref={holder}/>:null;
 }

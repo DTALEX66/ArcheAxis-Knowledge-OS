@@ -2,7 +2,7 @@ import { NavigationLens } from './NavigationLens';
 import { OpticalLayer } from './OpticalLayer';
 import type { ComponentPropsWithoutRef } from "react";
 
-export type GlassMaterial = "track" | "segments" | "sidebar" | "hero" | "floating";
+export type GlassMaterial = "track" | "segments" | "sidebar" | "hero" | "floating" | "pane";
 type SurfaceTag = "div" | "section" | "aside" | "nav";
 type SurfaceProps = ComponentPropsWithoutRef<"div"> & { as?: SurfaceTag; material: GlassMaterial; lens?: boolean };
 

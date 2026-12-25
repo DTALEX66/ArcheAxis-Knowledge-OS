@@ -1,6 +1,6 @@
 # Stitch全量界面接入约束
 
-当前界面仅按[唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-042）修改。以下内容保留当时的来源与要求。
+当前界面仅按[唯一 UI 设计入口](AAOS-UI-AUTHORITY.json)（SUP-044）修改。以下内容保留当时的来源与要求。
 
 > **2026-10-21／22 历史设计约束**。其布局、五主题和暂停语句记录该阶段。该阶段的宿主约束沿 [SUP-037 融合工作区](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 和 [SUP-038 品牌规范](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)。
 

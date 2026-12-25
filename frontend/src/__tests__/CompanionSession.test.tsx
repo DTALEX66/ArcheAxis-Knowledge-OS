@@ -38,7 +38,7 @@ it("shares draft, selected session and frozen material across three slots, with 
   expect(bridge.call.mock.calls.filter(c => c[0] === "conversation_history" && !c[1].body.session_id)).toHaveLength(1);
   const frozen = bridge.call.mock.calls.find(c => c[0] === "conversation_request")![1].body;
   expect(frozen).toMatchObject({material, purpose: "material_learning", question: "跨位置草稿"});
-  fireEvent.click(slot("home").getByText("确认执行同一会话请求")); await slot("sidebar").findByRole("img", {name: "小栖：已完成"});
+  fireEvent.click(slot("home").getByText("确认执行同一会话请求")); await slot("sidebar").findByRole("img", {name: "知知：已完成"});
   expect(bridge.call.mock.calls.filter(c => c[0] === "conversation_request")[1][1].body).toEqual({...frozen, preview: false, confirmed_plan_sha256: "b".repeat(64)});
 });
 it("admits only one execution when two slots confirm synchronously, and removing a view never cancels it", async () => {
@@ -47,7 +47,7 @@ it("admits only one execution when two slots confirm synchronously, and removing
   const view = render(<CompanionSessionProvider><Slots/></CompanionSessionProvider>); await select(); await preview();
   act(() => {slot("home").getByText("确认执行同一会话请求").click(); slot("sidebar").getByText("确认执行同一会话请求").click();});
   view.rerender(<CompanionSessionProvider><Slots showHome={false}/></CompanionSessionProvider>);
-  expect(slot("sidebar").getByRole("img", {name: "小栖：思考中"})).toBeInTheDocument();
+  expect(slot("sidebar").getByRole("img", {name: "知知：思考中"})).toBeInTheDocument();
   await act(async () => finish(receipt(running)));
   expect(bridge.call.mock.calls.filter(c => c[0] === "conversation_request" && !c[1].body.preview)).toHaveLength(1);
   expect(bridge.call.mock.calls.some(c => c[0] === "conversation_cancel")).toBe(false);
@@ -62,7 +62,7 @@ it("retains UNKNOWN and the original ID when all views unmount and return", asyn
   view.rerender(<CompanionSessionProvider session={service}><Slots/></CompanionSessionProvider>);
   expect(slot("home").getByLabelText("会话问题")).toHaveValue("跨位置草稿");
   expect(slot("home").getByText("预览会话请求")).toBeDisabled();
-  fireEvent.click(slot("sidebar").getByText("查询未确认请求")); await slot("reader").findByRole("img", {name: "小栖：已完成"});
+  fireEvent.click(slot("sidebar").getByText("查询未确认请求")); await slot("reader").findByRole("img", {name: "知知：已完成"});
   expect(bridge.call.mock.calls.find(c => c[0] === "conversation_status")![1].body).toEqual({session_id: "session_a", request_id: running.request_id});
   expect(bridge.call.mock.calls.filter(c => c[0] === "conversation_request")).toHaveLength(2);
   for (const name of ["home", "reader", "sidebar"]) expect(slot(name).getAllByText("SYNTHETIC answer")).toHaveLength(1);
@@ -196,7 +196,7 @@ it("accepts a terminal receipt from later history pages after a lost execution a
   });
   render(<CompanionSessionProvider><Slots/></CompanionSessionProvider>); await select(); await preview(); fireEvent.click(slot("home").getByText("确认执行同一会话请求")); await slot("sidebar").findByText("请求状态未确认，请查询原请求。");
   paged = true; fireEvent.click(slot("home").getByText("重读历史")); await slot("home").findByText("读取后续会话事件"); fireEvent.click(slot("home").getByText("读取后续会话事件"));
-  await slot("sidebar").findByRole("img", {name: "小栖：已完成"});
+  await slot("sidebar").findByRole("img", {name: "知知：已完成"});
   expect(slot("reader").queryByText("请求状态未确认，请查询原请求。")).toBeNull(); expect(slot("home").getByText("预览会话请求")).not.toBeDisabled();
 });
 it("an unconfirmed workspace invalidation pauses sending and keeps the admitted ID instead of clearing it", async () => {
@@ -210,7 +210,7 @@ it("an unconfirmed workspace invalidation pauses sending and keeps the admitted 
 });
 it("a previous terminal request cannot suppress invalidation of the next delayed material preview", async () => {
   const service = new CompanionSession();
-  const view = render(<CompanionSessionProvider session={service}><Slots/></CompanionSessionProvider>); await select(); await preview(); fireEvent.click(slot("home").getByText("确认执行同一会话请求")); await slot("sidebar").findByRole("img", {name: "小栖：已完成"});
+  const view = render(<CompanionSessionProvider session={service}><Slots/></CompanionSessionProvider>); await select(); await preview(); fireEvent.click(slot("home").getByText("确认执行同一会话请求")); await slot("sidebar").findByRole("img", {name: "知知：已完成"});
   let finish!: (v: unknown) => void; let body: Record<string, unknown> = {};
   bridge.call.mockImplementation((op, p) => op === "conversation_request" ? (body = p.body, new Promise(resolve => {finish = resolve;})) : Promise.resolve(normal(op, p)));
   fireEvent.click(slot("reader").getByText("预览会话请求")); await waitFor(() => expect(finish).toBeDefined());
@@ -229,7 +229,7 @@ it("does not lose a delayed catalog when a new session is created first", async 
 it("a recovered terminal receipt overrides a stale EXECUTING history index for the next preview", async () => {
   bridge.call.mockImplementation(async (op, p) => op === "conversation_history" && p.body.session_id ? {...history, requests: [{request_id: "old_request", state: "EXECUTING", receipt: null}]} : normal(op, p));
   render(<CompanionSessionProvider><Slots/></CompanionSessionProvider>); await select();
-  fireEvent.click(slot("home").getByText("查询未确认请求")); await slot("sidebar").findByRole("img", {name: "小栖：已完成"});
+  fireEvent.click(slot("home").getByText("查询未确认请求")); await slot("sidebar").findByRole("img", {name: "知知：已完成"});
   await preview(); expect(slot("home").getByText("确认执行同一会话请求")).not.toBeDisabled();
 });
 it("exposes a single-flight catalog retry after a failed initial read", async () => {
@@ -300,18 +300,31 @@ it("preserves the explicit character view on resize without losing session state
   await select();
   fireEvent.change(slot("home").getByLabelText("会话问题"), {target: {value: "缩放前草稿"}});
   const sidebar = slot("sidebar");
-  expect(sidebar.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
-  expect(slot("reader").getByRole("img", {name: "小栖：待命"}).closest(".xiaoqi-avatar")).toHaveAttribute("data-presentation", "avatar");
-  await user.click(sidebar.getByRole("button", {name: "半身"}));
+  expect(slot("reader").getByRole("img", {name: "知知：待命"}).closest(".xiaoqi-avatar")).toHaveAttribute("data-presentation", "avatar");
+  const opener=sidebar.getByRole("button",{name:"知知设置"});
+  await user.click(opener);
+  const dialog=screen.getByRole("dialog",{name:"知知设置"});
+  const display=within(dialog);
+  expect(dialog).toBeVisible();
+  expect(display.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
+  await user.click(display.getByRole("button",{name:"全幅"}));
+  expect(display.getByRole("button",{name:"全幅"})).toHaveAttribute("aria-pressed","true");
+  await user.click(display.getByRole("button", {name: "半身"}));
   vi.stubGlobal("innerWidth", 1280); vi.stubGlobal("innerHeight", 800);
   act(() => window.dispatchEvent(new Event("resize")));
-  expect(sidebar.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
-  await user.click(sidebar.getByRole("button", {name: "半身"}));
-  expect(sidebar.getByRole("img", {name: "小栖：待命"}).closest(".xiaoqi-avatar")).toHaveAttribute("data-presentation", "portrait");
+  expect(display.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
+  await user.click(display.getByRole("button", {name: "半身"}));
+  await user.click(display.getByRole("button",{name:"关闭知知设置"}));
+  await waitFor(()=>expect(opener).toHaveFocus());
+  expect(sidebar.getByRole("img", {name: "知知：待命"}).closest(".xiaoqi-avatar")).toHaveAttribute("data-presentation", "portrait");
   expect(sidebar.getByLabelText("会话问题")).toHaveValue("缩放前草稿");
   vi.stubGlobal("innerHeight", 1080); vi.stubGlobal("innerWidth", 1920);
   act(() => window.dispatchEvent(new Event("resize")));
-  expect(sidebar.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
+  await user.click(opener);
+  const reopened=within(screen.getByRole("dialog",{name:"知知设置"}));
+  expect(reopened.getByRole("button", {name: "半身"})).toHaveAttribute("aria-pressed", "true");
+  await user.click(reopened.getByRole("button",{name:"关闭知知设置"}));
+  await waitFor(()=>expect(opener).toHaveFocus());
   expect(sidebar.getByLabelText("会话问题")).toHaveValue("缩放前草稿");
 });
 
@@ -331,7 +344,7 @@ it("keeps the original UNKNOWN request query reachable while sidebar management 
   expect(sidebar.getByLabelText("会话问题")).toHaveValue("跨位置草稿");
   expect(sidebar.getByRole("button", {name: "预览会话请求"})).toBeDisabled();
   await user.click(sidebar.getByRole("button", {name: "查询未确认请求"}));
-  await sidebar.findByRole("img", {name: "小栖：已完成"});
+  await sidebar.findByRole("img", {name: "知知：已完成"});
   expect(bridge.call.mock.calls.find(c => c[0] === "conversation_status")![1].body).toEqual({session_id: "session_a", request_id: admitted.request_id});
   expect(bridge.call.mock.calls.filter(c => c[0] === "conversation_request")).toHaveLength(2);
   expect(sidebar.getByText("会话与历史管理").closest("details")).not.toHaveAttribute("open");

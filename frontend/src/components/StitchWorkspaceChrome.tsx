@@ -105,7 +105,7 @@ export function StitchWorkspaceMenu({ pageId, onPage, onNavigation, onGuide, lay
         {menu.label === "视图" ? <>
           {([["companion", "陪伴布局", "HumanAi"], ["focus", "专注布局", "Write"], ["compare", "来源对照布局", "Source"]] as const).map(([mode, label, icon]) => <button type="button" key={mode} aria-pressed={layoutMode === mode} disabled={!onLayoutMode} onClick={() => { dismiss(true); onLayoutMode?.(mode); }}><AaosIcon name={icon} size={18}/><span>{label}</span></button>)}
           <hr/>
-          <button type="button" disabled={!onCompanion} onClick={() => { dismiss(true); onCompanion?.(); }}><AaosIcon name="HumanAi" size={18}/><span>显示或收起小栖</span></button>
+          <button type="button" disabled={!onCompanion} onClick={() => { dismiss(true); onCompanion?.(); }}><AaosIcon name="HumanAi" size={18}/><span>显示或收起知知</span></button>
           <button type="button" disabled={!onInspector} onClick={() => { dismiss(true); onInspector?.(); }}><AaosIcon name="Source" size={18}/><span>显示或收起来源窗</span></button>
         </> : null}
         {menu.pages.map(page => <button type="button" key={page} data-page-id={page} aria-current={page === pageId ? "page" : undefined} onClick={() => { dismiss(true); onPage(page); }}><AaosIcon name={menuPageIcons[page] ?? "Source"} size={18}/><span>{UI_PAGES.find(entry => entry.id === page)?.label}</span></button>)}</div></details>)}
@@ -122,7 +122,7 @@ export function StitchWorkspaceDock({ pageId, onPage, companionOpen, onCompanion
   return <nav className="stitch-workspace-dock" aria-label="工作空间快捷导航">
     {entries.map(entry => <button key={entry.page} type="button" data-page-id={entry.page} title={entry.pages.includes(pageId ?? "") ? `当前：${UI_PAGES.find(page => page.id === pageId)?.label ?? entry.label}` : `前往${entry.label}`} aria-current={entry.pages.includes(pageId ?? "") ? "page" : undefined} onClick={() => onPage(entry.page)}><AaosIcon name={entry.icon} size={18}/><span>{entry.label}</span></button>)}
     <button id="stitch-launchpad-toggle" type="button" aria-expanded={launchpadOpen} aria-haspopup="dialog" onClick={() => onLaunchpad ? onLaunchpad() : onPage("17")}><AaosIcon name="Apps" size={18}/><span>全部能力</span></button>
-    <button id="stitch-companion-toggle" type="button" className="stitch-companion-toggle" aria-expanded={companionOpen} aria-controls={companionOpen ? "stitch-companion-window" : undefined} onClick={onCompanion}><AaosIcon name="HumanAi" size={18}/><span>小栖</span></button>
+    <button id="stitch-companion-toggle" type="button" className="stitch-companion-toggle" aria-expanded={companionOpen} aria-controls={companionOpen ? "stitch-companion-window" : undefined} onClick={onCompanion}><AaosIcon name="HumanAi" size={18}/><span>知知</span></button>
   </nav>;
 }
 
@@ -166,12 +166,12 @@ export function StitchCompanionWindow({ children, onClose, focusOnOpen = false, 
       gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { x: rect.left, y: rect.top }, previous: position };
       event.currentTarget.setPointerCapture?.(event.pointerId); event.preventDefault();
     }} onPointerMove={event => { const start = gesture.current; if (start?.id === event.pointerId) setPosition(constrain({ x: start.start.x + event.clientX - start.x, y: start.start.y + event.clientY - start.y })); }} onPointerUp={event => finish(event)} onPointerCancel={event => finish(event, true)} onLostPointerCapture={() => { gesture.current = null; }}>
-      <button type="button" className="stitch-companion-move" aria-label="小栖 · 陪伴会话，移动小栖窗口" title="拖动移动，也可用方向键移动" onKeyDown={event => {
+      <button type="button" className="stitch-companion-move" aria-label="知知 · 陪伴会话，移动知知窗口" title="拖动移动，也可用方向键移动" onKeyDown={event => {
         if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
         const rect = panel.current!.getBoundingClientRect();
         setPosition(constrain({ x: rect.left + (event.key === "ArrowRight" ? 10 : event.key === "ArrowLeft" ? -10 : 0), y: rect.top + (event.key === "ArrowDown" ? 10 : event.key === "ArrowUp" ? -10 : 0) })); event.preventDefault();
-      }}><AaosIcon name="HumanAi" size={17}/><span id="stitch-companion-title">小栖 · 陪伴会话</span></button>
-      <button type="button" aria-label="收起小栖窗口" onClick={close}>×</button>
+      }}><AaosIcon name="HumanAi" size={17}/><span id="stitch-companion-title">知知 · 陪伴会话</span></button>
+      <button type="button" aria-label="收起知知窗口" onClick={close}>×</button>
     </header>
     <div className="stitch-companion-content">{children}</div>
   </motion.aside>, document.body);

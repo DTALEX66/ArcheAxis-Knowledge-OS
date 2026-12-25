@@ -2,7 +2,7 @@
 
 本分支是 AAOS 的现行桌面、Rust Core、Python workers 与独立手机伴侣代码汇合入口，不是正式发布。主线仍以根目录 `PROJECT_CURRENT.md`、`PROJECT_CONTRACT.yaml`、`AUTHORITY.md` 及决策替代台账为准。本页只登记本轮来源和验证边界，不另立产品或设计权威。
 
-- 桌面：原 `6dace87b5883b4c2892e21359ea71fb4d3c8d3e7`、对应 [详细交接](../handoff/20261221-dot/README.md)；只采用 [SUP-042 Tide-Liquid r6](AAOS-UI-AUTHORITY.json)。
+- 桌面：原 `6dace87b5883b4c2892e21359ea71fb4d3c8d3e7`、对应 [详细交接](../handoff/20261221-dot/README.md)；当期采用 SUP-042 Tide-Liquid r6（[历史恢复](../history/20261225-sideglass-supersession/README.md)）；现行视觉以 [SUP-044](AAOS-UI-AUTHORITY.json) 为准。
 - 手机：原 `27006bfb2d6ee7d5f710fa650ffa404d88cf96f1` 与 [手机交接](../../mobile/DOT-20261221.md)；手机不另建业务主库，Rust Core 唯一业务写入。历史 Windows 手机浏览器证据不等于真机。
 - 此轮代码树 `a0316c801b15b80a474722ffb09f6ce84c76eee2` 上，合并无冲突，正式前端 TypeScript 与 Vite production 构建通过，手机生命周期 Node 测试 6/6。加本页不改运行代码。
 - 尚未通过：合并后同一版本的 Windows 桌面、真机分享、正式桌面接线及 P1 局域网联动。不得以此发版或移动旧标签。

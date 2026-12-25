@@ -67,7 +67,7 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, m
       {entries.filter(item => item.kind === "primary").map(entry)}
       <ProjectHandoffReader navigation/>
     </GlassSurface>
-    {mast ? mast(settings,navigation) : <>{settings}
+    {mast ? <div className="sideglass-mast-tools">{mast(settings,navigation)}</div> : <>{settings}
     {viewTools && <div className="orbit-view-section" role="group" aria-label="工作视图">
       <span>工作视图</span>
       {viewTools}

@@ -1,149 +1,298 @@
-"""Read-only check of the selected AAOS interface and its local archive."""
-
+"""Verify the sole current UI reference and production source routing; no runtime claims."""
 import argparse
-import base64
-import csv
+from collections import Counter
 import hashlib
 import json
-import re
-import sys
 from pathlib import Path
-from zipfile import BadZipFile, ZipFile
+import re
+import struct
+import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = "docs/current/AAOS-UI-AUTHORITY.json"
+BASE = "c367786f73b24e6843622601f8d027109e6ae30d"
+LEGACY_TAR = "workspace/intake/20261221-ui-authority/dot/tide-liquid-r6.tar.xz"
 
-
-def require(condition, message):
+def require(condition, detail):
     if not condition:
-        raise ValueError(str(message))
-
+        raise ValueError(str(detail))
 
 def local(root, name):
+    require(isinstance(name, str) and name and not Path(name).is_absolute()
+            and ".." not in Path(name).parts and "\\" not in name and ":" not in name, name)
     path = root / name
-    require(not Path(name).is_absolute() and ".." not in Path(name).parts, name)
     require(path.resolve() == path and path.is_relative_to(root), name)
+    require(path.is_file(), f"missing {name}")
     return path
-
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
-
 def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+def exact(root, descriptor):
+    path = local(root, descriptor["path"])
+    require(path.stat().st_size == descriptor["bytes"] and digest(path) == descriptor["sha256"],
+            f"reference fingerprint mismatch: {descriptor['path']}")
+    return path
+
+def has_static_side_effect_import(text, source):
+    # Lex comments and quoted/template literals as whole units so a matching
+    # string, commented-out import, or nested/dynamic import cannot qualify.
+    tokens = list(re.finditer(
+        r'''//[^\r\n]*|/\*[\s\S]*?\*/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|[A-Za-z_$][\w$]*|[^\s]''',
+        text))
+    depth = 0
+    for i, tok in enumerate(tokens):
+        value = tok.group()
+        if value.startswith("//") or value.startswith("/*"):
+            continue
+        if value in ("(", "{", "["):
+            depth += 1
+        elif value in (")", "}", "]"):
+            depth -= 1
+        if value != "import" or depth != 0:
+            continue
+        if text[text.rfind("\n", 0, tok.start())+1:tok.start()].strip():
+            continue
+        next_token = next((t for t in tokens[i+1:] if not t.group().startswith(("//","/*"))), None)
+        if next_token is None or next_token.group() not in ('"' + source + '"', "'" + source + "'"):
+            continue
+        end = text.find("\n", next_token.end())
+        tail = text[next_token.end():len(text) if end < 0 else end]
+        if re.fullmatch(r"\s*;?\s*(?://[^\r\n]*)?", tail):
+            return True
+    return False
 
 
-def verify_history(base, info, manifest):
-    records = local(ROOT, info["records"])
-    report = read(records / "migration.json")
-    require(report["manifest"] == info["archive_sha256"], "migration manifest")
-    rows = read(manifest)
-    require(len(rows) == report["records"], "record count")
-    objects, seen, moved, shared = {}, set(), 0, 0
-    for row in rows:
-        path = local(base, row["archive"])
-        require(path.is_relative_to(manifest.parent) and path not in seen, path)
-        seen.add(path)
-        require(path.stat().st_size == row["size"] and digest(path) == row["sha256"], path)
-        first = objects.setdefault(row["sha256"], path)
-        if first != path and first.samefile(path):
-            shared += 1
-        if row["action"] == "归档迁出":
-            moved += 1
-            former = local(ROOT, row["source"])
-            if row["source"] == report["old_redirect"]:
-                stub = former.read_text(encoding="utf-8")
-                href = re.search(r'<a href="([^"]+)">', stub)
-                require(href and (former.parent / href[1]).resolve() == ROOT / info["entry"], former)
-                require("location.search+location.hash" in stub and len(stub) < 1024, former)
-                require(row["sha256"] == report["sha256"], "original page")
-            else:
-                require(not former.exists(), f"retired path reused: {former}")
-    require(moved == report["relocated"] and len(rows) - moved == report["archival_copies"], "actions")
-    require(len(objects) == report["unique_sha256"], "unique content")
-    require(any(r["source"] == report["old_redirect"] for r in rows), "missing origin")
-    linked = local(ROOT, info["linked_archive"])
-    require(digest(linked) == info["linked_sha256"], "linked resources")
-    sources = {row["source"] for row in rows}
-    additional = read(linked)
-    for row in additional:
-        path = local(base, row["archive"])
-        require(path.is_relative_to(manifest.parent), path)
-        require(set(row["pages"]) <= sources, "unknown gallery")
-        require(path.stat().st_size == row["size"] and digest(path) == row["sha256"], path)
-        objects.setdefault(row["sha256"], path)
-    all_rows = rows + additional
-    require(len({r["source"] for r in all_rows}) == len(all_rows), "duplicate original path")
-    with (records / "迁移清单.csv").open(encoding="utf-8-sig", newline="") as stream:
-        table = list(csv.reader(stream))[1:]
-        require([r[1:5] for r in table] == [
-            [r["source"], r["archive"], str(r["size"]), r["sha256"]] for r in all_rows
-        ], "migration table")
-    with (records / "清理清单.csv").open(encoding="utf-8-sig", newline="") as stream:
-        table = list(csv.reader(stream))[1:]
-        require([(r[0], r[2], r[3]) for r in table] == [
-            (r["source"], r["archive"], r["sha256"]) for r in rows if r["action"] == "归档迁出"
-        ], "retirement table")
-    for row in read(records / "checksums.json"):
-        path = local(base, row["path"])
-        require(path.stat().st_size == row["bytes"] and digest(path) == row["sha256"], path)
-    return {"history": len(all_rows), "objects": len(objects), "hardlink_aliases": shared}
+def git_blob(path):
+    raw = path.read_bytes()
+    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
 
 
-def verify(history=False):
-    info = read(ROOT / REGISTRY)
-    control = read(ROOT / "docs/current/AAOS-ACTIVE-EXECUTION.json")
-    design = read(ROOT / "config/product/UI_CONTRACT_V2.json")["uiDesignAuthority"]
+def verify_final_visual_delivery(root, index, info):
+    """Check the owner-confirmed external reference inventory, not visual runtime."""
+    ref = index["final_design_delivery"]
+    require(ref["path"] == "docs/current/AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json"
+            and ref["final_images"] == 230, "single final visual child index")
+    manifest_path = exact(root, ref)
+    raw = manifest_path.read_text(encoding="utf-8")
+    require(not any(fragment in raw for fragment in ("libfile_fde3_", "/workspace/scratch/", "D:\\\\All projects")),
+            "private locator in public visual manifest")
+    manifest = json.loads(raw)
+    require(manifest["schema"] == "aaos.sideglass-final-design-manifest/v1"
+            and manifest["authority"] == REGISTRY
+            and manifest["decision"] == info["supersession"]
+            and manifest["baseline_commit"] == BASE
+            and manifest["role"] == "OWNER_CONFIRMED_CURRENT_VISUAL_REFERENCE_NOT_PRODUCT_ACCEPTANCE"
+            and manifest["reference_status"] == "INDEPENDENT_ARCHIVE_INTEGRITY_VERIFIED",
+            "final visual identity")
+    h = lambda value: isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value)
+    archives = manifest["archives"]
+    require(len(archives) == len({item["id"] for item in archives}) == 2
+            and all(h(a["sha256"]) and type(a["bytes"]) is int and a["bytes"] > 0 for a in archives)
+            and len({a["sha256"] for a in archives}) == 2
+            and all(a["members"] == a["verified_crc_members"]
+                    and a["images"] == a["verified_sha_dimensions_main_images"] for a in archives)
+            and {a["id"]:a["images"] for a in archives} == {"01":102,"02":128}, "two exact external archive identities")
+    ids = {i["id"] for i in archives}
+    def member_name(value):
+        return (isinstance(value, str) and value and not value.startswith("/")
+                and not any(x in value for x in (":", "\\", "\0", "\r", "\n"))
+                and ".." not in value.split("/"))
+    images = manifest["images"]
+    require(manifest["final_images"] == len(images) ==
+            len({(i["archive_id"], i["member"]) for i in images}) ==
+            len({i["screen_id"] for i in images}) == len({i["sha256"] for i in images}) == 230, "230 distinct final visual members")
+    require(all(i["archive_id"] in ids and member_name(i["member"])
+                and h(i["sha256"]) and type(i["bytes"]) is int and i["bytes"] > 0
+                and i["responsibility"] in {"GLOBAL", "GLOBAL-COLLAB", "Q", *(f"P{i:02d}" for i in range(1,23))}
+                and (i["width"],i["height"]) in ((3200,1920),(3840,2160),(1920,1080))
+                for i in images), "invalid final visual descriptor")
+    require(Counter(i["archive_id"] for i in images) == Counter({"01":102,"02":128})
+            and Counter((i["width"],i["height"]) for i in images)==Counter({(3200,1920):12,(3840,2160):90,(1920,1080):128}), "final design canvas and archive group counts")
+    require(all(i["archive_id"] in ids and member_name(i["member"])
+                and h(i["sha256"]) and type(i["bytes"]) is int and i["bytes"] > 0
+                for i in manifest["source_entries"]), "invalid final source descriptor")
+    sources=manifest["source_entries"]
+    aux=manifest["auxiliary_raster_entries"]
+    require(all(i["archive_id"] in ids and member_name(i["member"])
+                and h(i["sha256"]) and type(i["bytes"]) is int and i["bytes"] > 0 for i in aux),
+            "invalid auxiliary raster descriptor")
+    all_members=images+sources+aux
+    require(len({(i["archive_id"],i["member"]) for i in all_members}) == len(all_members) == 402
+            and all(a["members"] == sum(x["archive_id"]==a["id"] for x in all_members)
+                    and a["excluded_other_raster_members"] == sum(x["archive_id"]==a["id"] for x in aux)
+                    for a in archives), "archive-member accounting")
+    checks=manifest["second_archive_independent_source_checks"]
+    require(checks["duplicate_audit_files_exact"]==8 and checks["frozen_git_snapshots_exact"]==6
+            and checks["map_unique"]==535 and checks["map_csv_fields"]==18 and checks["map_csv_mismatch_count"]==0
+            and checks["leaf_execution_qualified"]==0 and checks["loc535_exact"] and checks["plans230_exact"]
+            and checks["family16_exact"] and checks["background_original_matches"], "independent second archive source check")
+    equivalents=manifest["byte_identical_current_inputs"]
+    expected={index["primary_source"]["approved_wallpaper"]["path"],index["navigation"]["placement_catalog"]["path"],
+              *(i["path"] for i in index["reference_inputs"])}
+    require(len(equivalents)==len(expected)==5 and {i["path"] for i in equivalents}==expected,
+            "exact current equivalent material links")
+    for item in equivalents:
+        counterpart=next((i for i in all_members if i["archive_id"]==item["archive_id"] and i["member"]==item["member"]),None)
+        require(counterpart and counterpart["sha256"]==item["sha256"] and counterpart["bytes"]==item["bytes"],
+                "archive current material mismatch")
+        exact(root,item)
+    a=manifest["baseline_design_audit"]
+    require(a["capability_rows"] == 535 and a["fields_compared"] == 9 and a["capability_field_mismatches"] == 0
+            and a["page_rows"] == 22 and a["page_fields_compared"] == 5 and a["page_field_mismatches"] == 0
+            and a["missing_visual_references"] == 0
+            and len(a["git_blob_identities"]) == len({i["path"] for i in a["git_blob_identities"]}) == 28
+            and all(member_name(i["path"]) and re.fullmatch("[0-9a-f]{40}",i["sha"]) for i in a["git_blob_identities"])
+            and h(a["receipt_sha256"]), "c367 design audit scope")
+    require(set(manifest["history"]) == {"SUP-042","71","101"}, "historical visual selection boundaries")
+    boundary = manifest["boundaries"]
+    require(boundary["formal_pages"] == 22 and boundary["capability_entries"] == 535
+            and boundary["runtime_or_visual_acceptance"] == "NOT_ASSERTED"
+            and boundary["approved_wallpaper_sha256"] == info["visual_input_sha256"], "final reference qualification boundary")
+    companion = manifest["companion"]
+    require(companion["target_path"] == "frontend/src/assets/sideglass/qi-mascot-v1.png"
+            and companion["original_approved_sha256"] == "bc55d0fd70709012bba1435dd421b22b04162a08dad11bdabded4358472d2254"
+            and companion["appearance"] == "NEW_MASCOT_WITHOUT_RING_LOGO"
+            and companion["display_name"] == "知知", "owner-selected mascot identity")
+    require(companion["previous"]["commit"] == BASE
+            and companion["previous"]["path"] == "frontend/src/assets/tide/qi.png"
+            and companion["previous"]["git_blob"] == "558552f47e2352ee153c37afaabe314fbee4f6e7"
+            and companion["previous"]["sha256"] == "c1ff62d2f641119631ab380272e99cbdd1257c1830e03708138fe2e1eae486e7"
+            and companion["previous"]["role"] == "HISTORICAL_OLD_PORTRAIT_NOT_CURRENT_VISUAL_TARGET",
+            "historical portrait recovery identity")
+    settings = companion["settings"]
+    require(settings["presentation"] == "INDEPENDENT_FLOATING_PANEL"
+            and settings["display_modes"] == ["半身","全幅","收起形象"] and settings["close"] == "×"
+            and settings["separate_route"] is False and settings["complex_settings_page"] is False,
+            "companion three-option presentation contract")
+    target = root / companion["target_path"]
+    observed = companion.get("observed_asset")
+    if observed:
+        require(observed["path"] == companion["target_path"]
+                and observed["sha256"] == companion["original_approved_sha256"], "observed mascot source identity")
+        exact(root, observed)
+        asset_status = "PRESENT_EXACT_SOURCE; BEHAVIOR_NOT_ASSERTED"
+    elif target.exists():
+        require(digest(local(root, companion["target_path"])) == companion["original_approved_sha256"],
+                "unexpected mascot asset bytes")
+        asset_status = "PRESENT_EXACT_UNREGISTERED; BEHAVIOR_NOT_ASSERTED"
+    else:
+        asset_status = "PENDING_IMPLEMENTATION"
+    return {"reference_manifest_integrity":"PASS", "external_archive_identities":len(archives),
+            "reference_image_descriptors":len(images), "external_bytes_rechecked_here":False,
+            "mascot_asset_status":asset_status, "runtime_or_visual_acceptance":"NOT_ASSERTED"}
+
+
+def verify(root=ROOT, reference_only=False, history=False):
+    root = root.resolve()
+    info = read(local(root, REGISTRY))
+    control = read(local(root, "docs/current/AAOS-ACTIVE-EXECUTION.json"))
+    contract = read(local(root, "config/product/UI_CONTRACT_V2.json"))
+    design = contract["uiDesignAuthority"]
+    require(info["schema"] == "aaos.ui-authority/v2" and info["supersession"] == "SUP-044"
+            and info["version"] == "20261225-sideglass-owner", "not current Sideglass authority")
     require(control["ui_design_authority"] == design["registry"] == REGISTRY, "routing")
-    require(design["decision"] == info["supersession"], "decision")
+    selected = control["owner_scope_current"]["latest_execution_overlay"].split(".")[-1]
+    require(design["decision"] == control["execution_control"][selected]["supersession"] == info["supersession"], "decision")
+    require(control["execution_control"][selected]["design"] == REGISTRY, "execution design")
     for file in control["design_overlays"]:
-        scope = read(local(ROOT, file))["ui_design_scope"]
+        scope = read(local(root, file))["ui_design_scope"]
         require(scope["role"] == "reference_only" and scope["current"] == REGISTRY, file)
-    for name in ("index", "changelog", "intake", "entry", "source_order", "build", "archive", "snapshot"):
-        require(local(ROOT, info[name]).is_file(), f"missing {info[name]}")
-    entry = local(ROOT, info["entry"])
-    current, base = entry.parent, entry.parent.parent
-    require(current == ROOT / ".project-local/archives/frontend-ui/current", "unexpected UI root")
-    require(list(current.rglob("*.html")) == [entry], "duplicate UI pages")
-    require(entry.name == "index.html" and entry.stat().st_size == info["bytes"], entry)
-    require(digest(entry) == info["sha256"], "page fingerprint")
-    require(local(ROOT, info["source"]) == current / "src", "source")
-    require(ROOT / info["source_order"] == current / "parts.json", "order")
-    require(ROOT / info["build"] == current / "build.cjs", "build")
-    names = read(current / "parts.json")
-    require(names and all(re.fullmatch(r"[a-z0-9-]+\.(js|css|part)", n) for n in names), "source names")
-    require(sorted(names) == sorted(p.name for p in (current / "src").iterdir()), "source list")
-    source = [local(current / "src", name) for name in names]
-    require(b"".join(p.read_bytes() for p in source) == entry.read_bytes(), "assembly")
-    # The offline prototype embeds the same complete Owner SVG the client serves.
-    brand = ROOT / "frontend/src/assets/brand/AAOS-2.svg"
-    require(digest(brand) == "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb", "SUP-038 artwork")
-    workspace = (current / "src/workspace.js").read_text(encoding="utf8")
-    marks = re.findall(r'^const brand=`<img class="aaos-brand-mark" alt="星环知识系统" [^>]*src="data:image/svg\+xml;base64,([^"]+)">`$', workspace, re.M)
-    require(len(marks) == 1 and base64.b64decode(marks[0], validate=True) == brand.read_bytes(), "SUP-038 title bar")
-    snapshot = local(ROOT, info["snapshot"])
-    require(digest(snapshot) == info["snapshot_sha256"], "source snapshot")
-    with ZipFile(snapshot) as z:
-        files = [current / "build.cjs", current / "parts.json", *source]
-        expected = {p.relative_to(current).as_posix(): p for p in files}
-        require(sorted(expected) == sorted(z.namelist()), "snapshot file list")
-        for name, path in expected.items():
-            require(z.read(name) == path.read_bytes(), path)
-    manifest = local(ROOT, info["archive"])
-    require(digest(manifest) == info["archive_sha256"], "manifest")
-    result = {"version": info["version"], "parts": len(names), "sha256": info["sha256"]}
+    index_path = local(root, info["source_index"])
+    require(digest(index_path) == info["source_index_sha256"], "visual index fingerprint")
+    index = read(index_path)
+    require(index["schema"] == "aaos.visual-source-index/v1" and index["decision"] == "SUP-044"
+            and index["baseline_commit"] == BASE, "visual input identity")
+    require(index["primary_source"]["entry"] == info["entry"] == "frontend/src/main.tsx", "formal entry")
+    source = index["primary_source"]
+    require(index["primary_source"]["layout_style"] == contract["visualProjection"]["activeLayoutSource"], "layout routing")
+    require(source["approved_wallpaper"]["path"] == info["visual_input"]
+            and source["approved_wallpaper"]["sha256"] == info["visual_input_sha256"]
+            and source["approved_wallpaper"]["bytes"] == info["visual_input_bytes"], "visual input binding")
+    wallpaper = exact(root, source["approved_wallpaper"])
+    with wallpaper.open("rb") as file:
+        header = file.read(24)
+    require(header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR"
+            and struct.unpack(">II", header[16:24]) ==
+                (source["approved_wallpaper"]["width"], source["approved_wallpaper"]["height"]) == (1672, 941), "exact wallpaper dimensions")
+    exact(root, source["existing_brand"])
+    final_delivery=verify_final_visual_delivery(root,index,info)
+    for item in index["reference_inputs"]:
+        require(item["role"] == "EXACT_OWNER_VISUAL_SOURCE_REFERENCE_ONLY_NOT_RUNTIME_IMPORT", "donor reference boundary")
+        exact(root, item)
+    require(len(index["reference_inputs"]) == len({v["path"] for v in index["reference_inputs"]}) == 3, "reference input count")
+    require(index["navigation"]["daily"] == ["工作台","资料库","学习库","研究库","AI 库"]
+            and index["navigation"]["global_read_only"] == ["协作"]
+            and index["navigation"]["independent_tools"] == ["设置","知知"], "primary/global navigation")
+    pages = index["navigation"]["page_responsibilities"]
+    require([p["id"] for p in pages] == [f"P{i:02d}" for i in range(1, 23)], "22 page identities")
+    placement = read(exact(root, index["navigation"]["placement_catalog"]))
+    require(placement["schema"] == "aaos.capability-interface-placement/v1" and placement["baseline_commit"] == BASE, "placement identity")
+    entries = placement["entries"]
+    require(len(entries) == len({e["id"] for e in entries}) == 535, "535 unique capability positions")
+    require(Counter(e["entryState"] for e in entries) == Counter({"SOURCE_REGISTERED":350,"PARTIAL":104,"NOT_EXECUTED":81}), "status distribution")
+    require({e["landingPage"] for e in entries} == {"GLOBAL-COLLAB", *(p["id"] for p in pages)}, "coverage positions")
+    require(len({(e["originalIndexArea"],e["originalIndexStep"]) for e in entries if e["entryState"]=="SOURCE_REGISTERED"})==38, "38 source groups")
+    require(all(e["catalogRow"] in range(1,7) and e["actualLeafExecutionQualified"] is False for e in entries), "directory or execution claim")
+    require(placement["coverage"]["currentP18FamilyDetailLinks"] == 186
+            and placement["coverage"]["currentP17OnlyNoPerRowDetails"] == 327
+            and placement["coverage"]["currentRowPageLinks"] == 21, "directory action boundaries")
+    old = info["previous_authority"]
+    require(old["commit"] == BASE and old["decision"] == "SUP-042" and digest(local(root, old["path"])) == old["sha256"], "previous authority")
+    legacy = read(local(root, old["path"]))
+    require(legacy["version"] == old["version"] and legacy["sha256"] == old["entry_sha256"]
+            and legacy["snapshot_sha256"] == old["snapshot_sha256"], "legacy identity preserved")
+    archive = local(root, info["archive"])
+    require(digest(archive)==info["archive_sha256"], "retirement index fingerprint")
+    retired = read(archive)
+    require(retired["base_commit"] == BASE and retired["retire_before_switch"][0]["path"] == LEGACY_TAR, "retirement record")
+    local(root, info["intake"])
+    result = {"version": info["version"], "reference_integrity":"PASS", "pages":len(pages),
+              "unique_discovery_entries":len(entries), "runtime_or_visual_acceptance":"NOT_ASSERTED",
+              "final_visual_reference":final_delivery}
+    if not reference_only:
+        for key in ("entry","app","layout_style","router","workspace_rail"):
+            local(root, source[key])
+        main = local(root, source["entry"]).read_text(encoding="utf-8")
+        entry_rel = str(Path(source["layout_style"]).relative_to(Path(source["entry"]).parent)).replace("\\","/")
+        require(has_static_side_effect_import(main, "./"+entry_rel), "Sideglass css has no real static side-effect import in formal entry")
+        canonical_catalog = placement["canonical_source"]
+        require(git_blob(local(root, canonical_catalog["path"])) == canonical_catalog["git_blob"],
+                "formal capability source drift: re-audit and regenerate the placement projection")
+        result["canonical_capability_source"] = "PASS_PINNED_SOURCE_BLOB; NOT_RUNTIME_QUALIFICATION"
+        nav = local(root, source["router"]).read_text(encoding="utf-8")
+        actual = re.findall(r'^\s*page\("(\d\d)",\s*"([^"]+)",\s*"[^"]+",\s*"([^"]+)"',nav,re.M)
+        require([{"id":"P"+n,"label":label,"space":space} for n,label,space in actual] == pages, "formal route identity changed")
+        # The old transport is no longer current runnable material. Historical Git object remains restorable.
+        require(not (root / LEGACY_TAR).exists(), "old visual transport still present in current tree; verify archived bytes before retiring")
+        if (root / ".git").exists():
+            tracked = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "--", LEGACY_TAR],
+                                     capture_output=True, check=False)
+            require(tracked.returncode == 1 and not tracked.stdout.strip(),
+                    "old visual transport still tracked (including sparse checkout); retire exact indexed path")
+        result["formal_source_routing"] = "PASS"
+    else:
+        result["formal_source_routing"] = "NOT_CHECKED_REFERENCE_ONLY"
     if history:
-        result.update(verify_history(base, info, manifest))
+        require(subprocess.run(["git","-C",str(root),"merge-base","--is-ancestor",BASE,"HEAD"],check=False).returncode==0,"missing exact historical ancestor")
+        proc=subprocess.Popen(["git","-C",str(root),"show",f"{BASE}:{LEGACY_TAR}"],stdout=subprocess.PIPE)
+        h=hashlib.file_digest(proc.stdout,"sha256").hexdigest()
+        proc.stdout.close()
+        require(proc.wait()==0 and h==retired["retire_before_switch"][0]["sha256"], "historical transport fingerprint")
+        result["historical_tar_recovery"]="PASS_EXACT_GIT_BYTES"
     return result
 
-
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--history", action="store_true", help="also read every migrated file and receipt")
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reference-only",action="store_true",help="check exact inputs and routing contract, not actual new production source")
+    parser.add_argument("--history",action="store_true",help="also read historical transport from exact Git ancestor")
+    args=parser.parse_args()
     try:
-        print(json.dumps(verify(parser.parse_args().history)))
-    except (OSError, ValueError, BadZipFile, KeyError, TypeError) as error:
-        print(f"UNVERIFIED: {error}", file=sys.stderr)
-        sys.exit(1)
+        print(json.dumps(verify(reference_only=args.reference_only, history=args.history), ensure_ascii=False))
+    except (OSError, ValueError, KeyError, TypeError, struct.error) as error:
+        sys.exit(f"UNVERIFIED: {error}")

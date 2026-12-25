@@ -14,6 +14,8 @@ import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { Button, PageHeader, SecondaryRail, Toolbar } from '../design-system/shell';
 import { LayoutDashboard } from 'lucide-react';
 import { OrbitReading, WORKBENCH_ENTRIES } from "./OrbitReading";
+import {GlassSurface} from '../design-system/GlassSurface';
+import {OpticalLayer} from '../design-system/OpticalLayer';
 import "./stitch-workbench.css";
 
 /** The greeting is a line of support text, not the page title. Every page
@@ -36,7 +38,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
 }) {
   const searchId = useId();
   const desk = useRef<HTMLElement>(null);
-  const searchTrigger = useRef<HTMLButtonElement>(null);
+  const searchTrigger = useRef<HTMLButtonElement|null>(null);
   const searchOptions = useRef<HTMLDivElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -74,9 +76,13 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     if (searchOpen) searchOptions.current?.querySelector<HTMLInputElement>("input[type='search']")?.focus();
   }, [searchOpen]);
 
-  const findButton = <button ref={searchTrigger} type="button" aria-label="查找文档" title="查找本地文档"
-    aria-expanded={searchOpen} aria-controls={searchId} onClick={()=>setSearchOpen(open=>!open)}>
-    <AaosIcon name="Search" size={16}/>{!onReadSource && "查找文档"}
+  const findButton = <button type="button" aria-label={onReadSource?"搜索本地知识与资料":"查找文档"} title="查找本地文档"
+    aria-expanded={searchOpen} aria-controls={searchId} onClick={event=>{searchTrigger.current=event.currentTarget;setSearchOpen(open=>!open);}}>
+    {onReadSource?<OpticalLayer role="segments"/>:null}<AaosIcon name="Search" size={16}/>{onReadSource ? "搜索本地知识与资料" : "查找文档"}
+  </button>;
+  const recentFindButton = <button type="button" aria-label="查找文档" title="查找本地文档"
+    aria-expanded={searchOpen} aria-controls={searchId} onClick={event=>{searchTrigger.current=event.currentTarget;setSearchOpen(open=>!open);}}>
+    <AaosIcon name="Search" size={16}/>
   </button>;
   const findPanel = <div id={searchId} ref={searchOptions} hidden={!searchOpen} className="stitch-workbench-search"
       onKeyDown={event=>{
@@ -119,22 +125,34 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         ...WORKBENCH_ENTRIES.map(([label,id,Icon])=>({key:id,label,icon:Icon,onSelect:()=>onNavigate(id)})),
       ]}/>}
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
-      <PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />
+      {onReadSource?<div className="sideglass-home-greeting"><span>{workbenchGreeting(clock)}</span><span>今日工作台</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}
     </header>
-    {!onReadSource && findPanel}
+    {onReadSource ? <section className="sideglass-intent" aria-label="本地知识检索">
+      <h3>今天想探索什么？</h3>
+      {findButton}
+      {findPanel}
+      <div className="sideglass-home-shortcuts" aria-label="工作台快捷任务">
+        <button type="button" onClick={()=>onNavigate("intake")}><AaosIcon name="ImportDocument" size={17}/>导入资料</button>
+        <button type="button" onClick={()=>onNavigate("library")}><AaosIcon name="Write" size={17}/>知识笔记</button>
+        <button type="button" onClick={()=>onNavigate("learning")}><AaosIcon name="Review" size={17}/>继续学习</button>
+      </div>
+      <p>搜索已保存资料的标题和正文。AI 语义检索仍通过相应入口使用。</p>
+    </section> : findPanel}
     {(docsState.state === "error" || studyState.state === "error") &&
       <div className="stitch-workbench-status">
-        {docsState.state === "error" && <div role="alert">文档列表读取失败。 <RawReceiptButton label="读取文档列表" payload={docsState.cause}/></div>}
-        {studyState.state === "error" && <div role="alert">复习队列读取失败。 <RawReceiptButton label="读取复习队列" payload={studyState.cause}/></div>}
+        <div className="sideglass-read-errors">
+          {docsState.state==="error"&&<div role="alert"><span>文档列表读取失败。</span><RawReceiptButton label="读取文档列表" payload={docsState.cause}/></div>}
+          {studyState.state==="error"&&<div role="alert"><span>复习队列读取失败。</span><RawReceiptButton label="读取复习队列" payload={studyState.cause}/></div>}
+        </div>
         <button type="button" onClick={() => setRetry(value => value + 1)}>重新读取工作区</button>
       </div>}
     {!onReadSource && (docsState.state === "loading" || studyState.state === "loading") && <p role="status">正在读取本地工作区…</p>}
     {onReadSource && <div className="tide-reading-column"><OrbitReading documents={docsState.state === "ready" ? documents : []}
-      documentsReady={docsState.state === "ready"} onOpenDocument={onOpenDocument} onReference={onOpenReference}
-      findButton={findButton} findPanel={findPanel} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
-    {onReadSource ? <aside className="tide-workbench-next" aria-label="今天接着做">
-      <h3>今天接着做</h3>
-      {queue ?? <p className="orbit-empty-note">当前没有待复习或待处理的内容。导入资料后，这里会显示可继续的工作。</p>}
-    </aside> : queue}
+      documentsReady={docsState.state === "ready"} workspaceReadFailed={docsState.state==="error"&&studyState.state==="error"} onOpenDocument={onOpenDocument} onReference={onOpenReference}
+      homeLayout findButton={recentFindButton} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
+    {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" aria-label="今天接着做">
+      <h3>今日安排与待办</h3>
+      {queue ?? <p className="orbit-empty-note">{docsState.state==="error"||studyState.state==="error"?"工作区读取未完成，无法确认今日安排。请重新读取。":!ready?"正在读取工作区安排…":"当前没有待复习或待处理的内容。导入资料后，这里会显示可继续的工作。"}</p>}
+    </GlassSurface> : queue}
   </section>;
 }

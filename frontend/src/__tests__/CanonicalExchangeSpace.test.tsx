@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { webcrypto } from "node:crypto";
-import { act,fireEvent,render,renderHook,screen,waitFor,cleanup } from "@testing-library/react";
+import { act,fireEvent,render,renderHook,screen,waitFor,cleanup,within } from "@testing-library/react";
 import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import { CanonicalExchangeSpace } from "../spaces/CanonicalExchangeSpace";
 import { coreCommand } from "../api/core";
@@ -223,4 +223,74 @@ it("reopens file intake from either retained tab without losing the exchange dra
  expect(await screen.findByText("真实作业入口 source-1 / job-old-77")).toBeVisible();
  expect(tab("原件与转换")).toHaveAttribute("aria-pressed","true");
  expect(vi.mocked(coreCommand).mock.calls.some(([op])=>op==="job_enqueue"||op==="source_import")).toBe(false);
+});
+
+it("finds all five source-defined platform directions in existing qualification tab and returns to the exact retained source without Core writes", async () => {
+  render(<CanonicalExchangeSpace/>);
+  fireEvent.click(await screen.findByRole("button",{name:/原件.txt/}));
+  await screen.findByRole("heading",{name:"原件.txt"});
+  const before=vi.mocked(coreCommand).mock.calls.length;
+  fireEvent.click(screen.getByRole("button",{name:"互通资格"}));
+  fireEvent.change(screen.getByLabelText("查找软件兼容方向"),{target:{value:"Obsidian"}});
+  const region=screen.getByRole("region",{name:"平台兼容方向"});
+  expect(region).toHaveTextContent("命中 5 / 185 条方向");
+  expect(region.querySelectorAll('[data-direction-id^="obsidian/"]')).toHaveLength(5);
+  expect(region.querySelectorAll('[data-direction-state="PARTIAL"]')).toHaveLength(5);
+  expect(region).toHaveTextContent("只同步变化的部分");
+  fireEvent.change(screen.getByLabelText("查找软件兼容方向"),{target:{value:"Notion"}});
+  fireEvent.change(screen.getByLabelText("按兼容历史状态筛选"),{target:{value:"NOT_EXECUTED"}});
+  expect(region.querySelectorAll("[data-direction-id]")).toHaveLength(1);
+  expect(region.querySelector('[data-direction-id="notion/incremental_sync"]')).toHaveTextContent("历史未执行");
+  fireEvent.click(screen.getByRole("button",{name:"返回原件与转换"}));
+  expect(await screen.findByRole("heading",{name:"原件.txt"})).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole("button",{name:"原件与转换"})).toHaveFocus());
+  expect(vi.mocked(coreCommand).mock.calls).toHaveLength(before);
+  fireEvent.click(screen.getByRole("button",{name:"互通资格"}));
+  expect(screen.getByLabelText("查找软件兼容方向")).toHaveValue("Notion");
+  fireEvent.change(screen.getByLabelText("查找软件兼容方向"),{target:{value:"no-such-platform-123"}});
+  expect(region).toHaveTextContent("没有匹配的兼容方向");
+  expect(region.querySelectorAll("[data-direction-id]")).toHaveLength(0);
+});
+
+it("pages and filters the exact platform history and retains the previously open document across the qualification view", async () => {
+  render(<CanonicalExchangeSpace initialDocumentId="doc-1"/>);
+  await screen.findByRole("heading",{name:"普通笔记"});
+  const before=vi.mocked(coreCommand).mock.calls.length;
+  fireEvent.click(screen.getByRole("button",{name:"互通资格"}));
+  const region=screen.getByRole("region",{name:"平台兼容方向"});
+  expect(region).toHaveTextContent("37 个平台 · 185 条历史方向 · 部分验证 104 · 未执行 81");
+  expect(region.querySelectorAll("[data-direction-id]")).toHaveLength(6);
+  const first=region.querySelector("[data-direction-id]")?.getAttribute("data-direction-id");
+  fireEvent.click(within(region).getByRole("button",{name:"下一页"}));
+  expect(region).toHaveTextContent("2 / 31");
+  expect(region.querySelector("[data-direction-id]")?.getAttribute("data-direction-id")).not.toBe(first);
+  fireEvent.change(screen.getByLabelText("按兼容历史状态筛选"),{target:{value:"NOT_EXECUTED"}});
+  expect(region).toHaveTextContent("命中 81 / 185 条方向");
+  expect(region).toHaveTextContent("1 / 14");
+  expect(region.querySelectorAll('[data-direction-state="NOT_EXECUTED"]')).toHaveLength(6);
+  fireEvent.click(screen.getByRole("button",{name:"返回文档导出"}));
+  expect(await screen.findByRole("heading",{name:"普通笔记"})).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole("button",{name:"文档导出"})).toHaveFocus());
+  expect(vi.mocked(coreCommand).mock.calls).toHaveLength(before);
+});
+
+it("matches software plus natural incremental/roundtrip terms without adding direction state or Core calls in P16", async () => {
+  render(<CanonicalExchangeSpace/>);
+  await screen.findByRole("button",{name:/原件.txt/});
+  const before=vi.mocked(coreCommand).mock.calls.length;
+  fireEvent.click(screen.getByRole("button",{name:"互通资格"}));
+  const directory=screen.getByRole("region",{name:"平台兼容方向"});
+  const input=screen.getByLabelText("查找软件兼容方向");
+  for(const [query,ids,state] of [
+    ["Obsidian 增量同步",["obsidian/incremental_sync"],"PARTIAL"],
+    ["Obsidian 往返",["obsidian/external_aaos_external","obsidian/aaos_external_aaos"],"PARTIAL"],
+    ["Notion 增量同步",["notion/incremental_sync"],"NOT_EXECUTED"],
+  ] as const) {
+    fireEvent.change(input,{target:{value:query}});
+    const matches=Array.from(directory.querySelectorAll<HTMLElement>("[data-direction-id]"));
+    expect(matches.map(x=>x.dataset.directionId)).toEqual(ids);
+    expect(matches.every(x=>x.dataset.directionState===state)).toBe(true);
+    expect(directory).toHaveTextContent("命中 "+ids.length+" / 185 条方向");
+  }
+  expect(vi.mocked(coreCommand).mock.calls).toHaveLength(before);
 });

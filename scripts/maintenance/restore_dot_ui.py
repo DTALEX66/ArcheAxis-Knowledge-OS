@@ -100,7 +100,8 @@ def assemble(snapshot):
 
 def verified_files():
     active = json.loads(local(REGISTRY).read_bytes())
-    require(active["version"] == LATEST and active["supersession"] == "SUP-042", REGISTRY)
+    require(active["version"] == LATEST and active["supersession"] == "SUP-042",
+            "Historical SUP-042 restoration is not current. Read docs/history/20261225-sideglass-supersession/README.md and use the isolated c367 historical checkout; no writes were made.")
     files = read_bundle()
     require(digest(files[MANIFEST]) == active["archive_sha256"], MANIFEST)
     origin = [r for r in json.loads(files[MANIFEST]) if r["archive"] == ORIGINAL]

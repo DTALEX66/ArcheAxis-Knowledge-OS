@@ -156,7 +156,7 @@ describe("UI-first real object entry",()=>{
     fireEvent.keyDown(screen.getByRole("searchbox"),{key:"Escape"});
     expect(search).toHaveFocus();
     expect(search).toHaveAttribute("aria-expanded","false");
-    expect(screen.queryByText("与小栖继续会话",{selector:"summary"})).toBeNull();
+    expect(screen.queryByText("与知知继续会话",{selector:"summary"})).toBeNull();
     expect(bridge.call.mock.calls.some(([operation])=>operation==="conversation_history")).toBe(false);
     expect(bridge.call.mock.calls.map(([operation])=>operation)).toEqual(["documents_list","learning_items"]);
   });

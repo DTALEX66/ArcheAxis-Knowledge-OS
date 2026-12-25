@@ -7,7 +7,9 @@ import {useOptionalCompanionSession,useStandaloneCompanionSession,useCompanionId
 import {RawReceiptButton} from "./DiagnosticConsole";
 import {FrozenRequestSummary} from "./FrozenRequestSummary";
 import {XiaoqiAvatar, type XiaoqiPresentation} from "./XiaoqiAvatar";
-import {xiaoqiStateLabels, type XiaoqiState} from "../companion/xiaoqiAssets";
+import {AaosDialog} from "../design-system/AaosPrimitives";
+import {GlassSegmentedControl} from "../design-system/GlassControls";
+import {xiaoqiImages, xiaoqiStateLabels, type XiaoqiState} from "../companion/xiaoqiAssets";
 import {useOptionalCoreWorkingState} from "../presentation/useCoreWorkingState";
 import {CHARACTER_PRESENTATION_EVENT,isCharacterPresentation,readCharacterPresentation,rememberCharacterPresentation} from "../companion/characterPresentation";
 function answerText(value:unknown):string{if(!value||typeof value!=="object")return "";const answer=(value as Record<string,unknown>).answer;return typeof answer==="string"?answer:"";}
@@ -23,6 +25,7 @@ function ConversationView({material,materialTitle,selection,slot="full",session}
  const workspaceId=working?.server?.workspace_id;
  const defaultCharacterView=():XiaoqiPresentation=>slot==="sidebar"&&!compactCharacterViewport()?"portrait":"avatar";
  const [characterView,setCharacterView]=useState<XiaoqiPresentation>(()=>slot==="sidebar"?(readCharacterPresentation(workspaceId)??defaultCharacterView()):"avatar");
+ const [displaySettings,setDisplaySettings]=useState(false);
  const {sessions,current,question,lane,preview,result,message,busy,paused,active,outstandingId,confirmedReceipts}=useSyncExternalStore(session.subscribe,session.getSnapshot,session.getSnapshot);
  const verifyIdentity=useCompanionIdentityVerification();
  const view=useRef({});
@@ -52,9 +55,17 @@ function ConversationView({material,materialTitle,selection,slot="full",session}
  const historyControls=current?<><RawReceiptButton label="会话运行记录" payload={current} visibleLabel="查看会话诊断"/><button disabled={busy||paused} onClick={()=>void session.load(current.session_id)}>重读历史</button></>:null;
  const previewDiagnostic=preview?<RawReceiptButton label="会话冻结请求与目的地" payload={preview} category="runtime"/>:null;
  const resultDiagnostic=result?<RawReceiptButton label="原请求会话回执" payload={result}/>:null;
- return <section aria-label={slot==="full"?"正式陪伴会话":`${{home:"首页",reader:"阅读区",sidebar:"侧栏"}[slot]}小栖会话`} data-companion-slot={slot}>
-  <div className={`companion-context-header${slot==="sidebar"?" companion-character-header":""}`} data-character-view={characterView} data-character-state={visibleState}><XiaoqiAvatar state={visibleState} size="md" presentation={characterView} statusLabel={characterStatus}/><div className="companion-character-copy">{slot==="sidebar"?<div className="companion-character-identity"><strong className="companion-character-name">小栖</strong><span className="companion-character-state" role="status" aria-live="polite">{characterStatus}</span></div>:null}<h3>{material?"材料学习会话":"本地陪伴会话"}</h3>
-  <p>{characterHint}</p>{slot==="sidebar"?<div className="companion-character-views" role="group" aria-label="小栖展示方式">{([["portrait","半身"],["figure","全幅"],["avatar","收起人物"]] as const).map(([value,label])=><button type="button" key={value} aria-pressed={characterView===value} title={value==="figure"?"显示当前立绘的完整画幅":value==="avatar"?"缩为头像，保留会话与操作":"恢复清晰半身展示"} onClick={()=>selectCharacterView(value)}>{label}</button>)}</div>:null}</div></div>
+ return <section aria-label={slot==="full"?"正式陪伴会话":`${{home:"首页",reader:"阅读区",sidebar:"侧栏"}[slot]}知知会话`} data-companion-slot={slot}>
+  <div className={`companion-context-header${slot==="sidebar"?" companion-character-header":""}`} data-character-view={characterView} data-character-state={visibleState}><XiaoqiAvatar state={visibleState} size="md" presentation={characterView} statusLabel={characterStatus}/><div className="companion-character-copy">{slot==="sidebar"?<div className="companion-character-identity"><strong className="companion-character-name">知知</strong><span className="companion-character-state" role="status" aria-live="polite">{characterStatus}</span></div>:null}<h3>{material?"材料学习会话":"本地陪伴会话"}</h3>
+  <p>{characterHint}</p>{slot==="sidebar"?<AaosDialog material="floating" brief title="知知设置" description="选择显示方式，仅改变萌宠画幅，保留当前会话。" open={displaySettings} onOpenChange={setDisplaySettings}
+    contentClassName="sideglass-qi-settings" overlayClassName="sideglass-qi-settings-overlay"
+    trigger={<button type="button" className="companion-display-trigger">知知设置</button>}>
+    <div className="companion-display-dialog-bar"><img src={xiaoqiImages.idle} alt="" width={48} height={48}/><button type="button" onClick={()=>setDisplaySettings(false)} aria-label="关闭知知设置">关闭</button></div>
+    <p>萌宠显示</p>
+    <GlassSegmentedControl ariaLabel="知知展示方式" className="companion-character-views"
+      options={[{value:"portrait",label:"半身"},{value:"figure",label:"全幅"},{value:"avatar",label:"收起萌宠"}] as const}
+      value={characterView} onValueChange={selectCharacterView}/>
+    </AaosDialog>:null}</div></div>
   {paused&&verifyIdentity?<button onClick={()=>void verifyIdentity()}>核对陪伴工作区</button>:null}
    <div className="companion-session-actions">{slot!=="sidebar"?catalogButton:null}
    <button className={slot==="sidebar"||!current?"companion-create-primary":undefined} disabled={busy||paused} onClick={()=>void session.create()}>新建陪伴会话</button></div>

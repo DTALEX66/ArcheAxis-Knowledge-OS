@@ -231,7 +231,7 @@ it("dock marks only a genuine page group and delegates genuine navigation", asyn
     expect(screen.getByRole("button", { name: "全部能力" })).not.toHaveAttribute("aria-current");
   }
   await user.click(screen.getByRole("button", { name: "研究库" })); expect(onPage).toHaveBeenLastCalledWith("05");
-  await user.click(screen.getByRole("button", { name: "小栖" })); expect(onCompanion).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "知知" })); expect(onCompanion).toHaveBeenCalledOnce();
 });
 
 it("capability launcher exposes expansion without impersonating the current page", async () => {
@@ -252,8 +252,8 @@ it("the independent companion view closes on Escape and returns focus without er
     return <><StitchWorkspaceDock pageId="05" onPage={vi.fn()} companionOpen={open} onCompanion={() => setOpen(value => !value)}/>{open ? <StitchCompanionWindow focusOnOpen onClose={() => setOpen(false)}><input aria-label="共享会话草稿" value={draft} onChange={event => setDraft(event.target.value)}/></StitchCompanionWindow> : null}</>;
   }
   render(<Harness/>);
-  const toggle = screen.getByRole("button", { name: "小栖" });
-  await user.click(toggle); expect(screen.getByRole("complementary", { name: "小栖 · 陪伴会话" })).toHaveFocus(); await user.type(screen.getByLabelText("共享会话草稿"), "保留中的请求");
+  const toggle = screen.getByRole("button", { name: "知知" });
+  await user.click(toggle); expect(screen.getByRole("complementary", { name: "知知 · 陪伴会话" })).toHaveFocus(); await user.type(screen.getByLabelText("共享会话草稿"), "保留中的请求");
   await user.keyboard("{Escape}"); expect(screen.queryByLabelText("共享会话草稿")).not.toBeInTheDocument(); expect(toggle).toHaveFocus();
   await user.click(toggle); expect(screen.getByLabelText("共享会话草稿")).toHaveValue("保留中的请求");
 });
@@ -262,9 +262,9 @@ it("companion drag has keyboard equivalence, bounded position and pointer-cancel
   class Pointer extends MouseEvent { pointerId: number; constructor(type: string, init: PointerEventInit) { super(type, init); this.pointerId = init.pointerId ?? 1; } }
   vi.stubGlobal("PointerEvent", Pointer);
   render(<StitchCompanionWindow onClose={vi.fn()}>真实会话视图占位</StitchCompanionWindow>);
-  const panel = screen.getByRole("complementary", { name: "小栖 · 陪伴会话" });
+  const panel = screen.getByRole("complementary", { name: "知知 · 陪伴会话" });
   vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({ x: 100, y: 100, left: 100, top: 100, right: 400, bottom: 400, width: 300, height: 300, toJSON() {} });
-  const handle = screen.getByRole("button", { name: "小栖 · 陪伴会话，移动小栖窗口" }), titlebar = handle.parentElement!;
+  const handle = screen.getByRole("button", { name: "知知 · 陪伴会话，移动知知窗口" }), titlebar = handle.parentElement!;
   fireEvent.keyDown(handle, { key: "ArrowRight" }); expect(panel.style.left).toBe("110px");
   fireEvent.pointerDown(titlebar, { pointerId: 3, button: 0, clientX: 100, clientY: 100 });
   fireEvent.pointerMove(titlebar, { pointerId: 3, clientX: -900, clientY: -900 }); expect(panel.style.left).toBe("0px"); expect(panel.style.top).toBe("48px");

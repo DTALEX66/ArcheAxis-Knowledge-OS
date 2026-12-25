@@ -7,6 +7,9 @@ import { ModelConfigurationPanel } from "../components/ModelConfigurationPanel";
 import { ConfigurationPlanPanel } from "../components/ConfigurationPlanPanel";
 import { ThemePicker } from "../components/ThemePicker";
 import { AppearanceEditor } from "../components/AppearanceEditor";
+import { SurfaceAppearanceEditor } from "../components/SurfaceAppearanceEditor";
+import { OpticalBackdropPreview } from "../design-system/OpticalLayer";
+import { AaosIcon } from "../components/AaosIcon";
 import { UsageGuidePanel } from "../components/UsageGuide";
 import { DiagnosticCenterTrigger } from "../components/DiagnosticConsole";
 import "./stitch-settings.css";
@@ -45,7 +48,23 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
 
   const shortcut=(page:string,label:string)=>onOpenPage?<button type="button" onClick={()=>onOpenPage(page)}>{label}</button>:null;
   const panels: Record<SettingsSection, ReactNode> = {
-    general: <><section aria-labelledby={id + "-appearance"}><h3 id={id + "-appearance"}>外观</h3><ThemePicker showLabel />{active === "general" && <div className="aaos-appearance-layout"><AppearanceEditor /><aside className="aaos-appearance-preview" aria-label="当前外观实时预览"><strong>当前外观实时预览</strong><p>与窗口共用当前颜色和光学设置。编辑时即时更新。</p><GlassSurface material="segments" lens={false}>导航玻璃</GlassSurface><p>正文使用实色，不叠加光学滤镜。</p></aside></div>}<p>动效跟随系统的减少动态效果设置。</p></section><UsageGuidePanel /></>,
+    general: <><section aria-labelledby={id + "-appearance"}><h3 id={id + "-appearance"}>外观</h3>{active === "general" && <div className="aaos-appearance-layout sideglass-full-appearance">
+      <aside className="aaos-appearance-preview" aria-label="当前外观实时预览"><strong>整个工作台 · 实时外观样板</strong>
+        <div className="appearance-sample" role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
+          <OpticalBackdropPreview/>
+          <div className="appearance-sample-shell" aria-hidden="true">
+            <div className="appearance-sample-brand">星环知识系统</div>
+            <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>资料库</span><span>学习库</span><span>研究库</span><span>AI 库</span><span>协作</span></div>
+            <div className="appearance-sample-rail"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b><span>资料处理</span><span>知识笔记</span><span>学习课堂</span><span>复用记录</span></div>
+            <div className="appearance-sample-hero"><strong>今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/>搜索本地知识与资料</div><span>导入资料　·　知识笔记　·　继续学习</span></div>
+            <div className="appearance-sample-recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span>真实记录显示位置</span></div>
+            <div className="appearance-sample-plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排</strong><span>真实任务显示位置</span></div>
+          </div>
+        </div>
+        <p>同时预览整体背景、顶部导航、侧轨、操作和两块任务区；此处是外观样板，不读取或模拟业务记录。编辑时与真实窗口同步。</p>
+      </aside>
+      <div className="appearance-preference-controls"><ThemePicker showLabel/><SurfaceAppearanceEditor/><AppearanceEditor/></div>
+    </div>}<p>动效跟随系统的减少动态效果设置。</p></section><UsageGuidePanel /></>,
     models: <><p>本地和云端分别配置。云端请求须经过对应授权。</p><ModelConfigurationPanel /></>,
     materials: <><p>导入资料、查看来源与版本、发起检索分别在对应工作区完成。</p>
       {onOpenPage && <div className="stitch-settings-shortcuts" role="group" aria-label="资料业务入口">{shortcut("16","导入导出与互通")}{shortcut("20","版本、来源与历史")}{shortcut("05","研究空间与检索")}</div>}
@@ -71,13 +90,13 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
           </div>
         </SecondaryRail>
       <div className="stitch-settings-content">
-        <PageHeader title={ORBIT_SETTINGS_SECTIONS.find(section => section.id === active)?.label ?? "设置"} />
-        {ORBIT_SETTINGS_SECTIONS.map(section => <section key={section.id}
-          className={"stitch-settings-pane stitch-settings-" + section.id + (section.id === "extensions" ? " stitch-settings-plans" : "")}
+        <PageHeader sideglassStage eyebrow="设置" title={ORBIT_SETTINGS_SECTIONS.find(section => section.id === active)?.label ?? "设置"} />
+        {ORBIT_SETTINGS_SECTIONS.map(section => <GlassSurface as="section" material="pane" lens={false} key={section.id}
+          className={"sideglass-stage-body stitch-settings-pane stitch-settings-" + section.id + (section.id === "extensions" ? " stitch-settings-plans" : "")}
           role="tabpanel" id={id + "-panel-" + section.id} aria-labelledby={id + "-tab-" + section.id}
           hidden={active!==section.id} tabIndex={0}>
           {panels[section.id]}
-        </section>)}
+        </GlassSurface>)}
       </div>
     </div>
   </section>;

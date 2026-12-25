@@ -37,8 +37,8 @@ async function normal(op:string,p:Record<string,unknown>={}){
 }
 beforeEach(()=>{stored=initial();bridge.call.mockReset();bridge.call.mockImplementation(normal);});
 async function ready(){await screen.findByText(/当前存储 v0/);}
-const previewName={name:"小栖可用记忆"};
-const previewButton={name:"预览小栖可用记忆"};
+const previewName={name:"知知可用记忆"};
+const previewButton={name:"预览知知可用记忆"};
 it("only previews the verified saved snapshot on request and clears it on disable",async()=>{
  stored.enabled=true;stored.preferences="已保存";stored.learning_goals="读表";
  stored.memories=[{id:"approved_one",text:"核对第三列",provenance:"本人确认"}];
