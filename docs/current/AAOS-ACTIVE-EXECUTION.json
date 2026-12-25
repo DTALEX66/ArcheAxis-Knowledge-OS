@@ -153,6 +153,7 @@
       "continues": "#/execution_control/owner_resume_sideglass_20261225",
       "design": "docs/current/AAOS-UI-AUTHORITY.json",
       "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225",
+      "implementation_reuse_policy_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225",
       "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
       "scope": "DOT and MUSE formal frontend, unified visuals, consumers and typed slots; DSH all non-UI Core/worker/protocol/data/permissions/host/mobile/extension-runtime/repository governance. Share existing schema and real joint acceptance. F01–F26 phased plans, not running qualifications. Preserve original 535/22/185 and product V3. New decisions in integration, retired sources in archive.",
       "window_acceptance": "#/native_window_policy/acceptance_viewports",
