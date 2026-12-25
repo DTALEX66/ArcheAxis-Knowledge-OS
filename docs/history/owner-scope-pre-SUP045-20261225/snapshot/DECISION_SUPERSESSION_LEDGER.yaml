@@ -1,0 +1,261 @@
+schema: archeaxis.decision-supersession-ledger/v1
+schema_version: 1
+effective_at: "2026-11-01T00:00:00Z"
+rules:
+  - later rows do not silently erase earlier evidence
+  - a superseding row must name the old claim and the replacement
+  - status controls implementation authority, not whether a historical record is retained
+decisions:
+  - id: SUP-019
+    status: effective
+    supersedes: SUP-018 active-plan pointer only
+    old_claim: taskpack-0910-r3 is the single active execution plan
+    replacement: R5 at docs/authority/taskpack-0912-r5 is the single active immutable package (plan_id AAK-FOLLOWUP-20260908-R3, package_revision R5); live progress is docs/history/repository-consolidation-20261019/current/R5-EXECUTION.md and docs/current/R5-STATE.json. Preserve 0910 and earlier task text and original evidence SHAs; never inherit old REOPENED or DONE as current proof. Prioritize X01/X02 normalization and early X14 cleanup before product expansion; F01-F06 remain frozen and Q00/Q01 independent.
+    reason: Owner 2026-09-13 requested this executor to continue R5, prioritize normalization and cleanup, and prepare handoff/upload at 60 percent remaining account allowance. Exact source-active bytes match the supplied ZIP; shipped verifier exits 0 for 173 files, 23 tasks, 38 scenarios and 42 specialty slices. This changes the active plan, not product acceptance or private-data boundaries.
+  - id: SUP-011
+    status: effective
+    old_claim: new development outputs must use .hermes/task-runtime
+    replacement: user-approved 2026-09-06-r1 uses .project-local through scripts/runtime/dev.py; .hermes is preserved legacy mixed material, not a deletion allowance
+    reason: current user authorization to execute the updated full-loop taskpack; T00/T19 unify actual entrypoints
+  - id: SUP-001
+    status: effective
+    old_claim: C# is the sole authoritative business and database writer
+    replacement: Rust Core and WriterActor are the sole authoritative vNext business and database writer; C#/Avalonia is desktop UI and Supervisor
+    reason: final zero-based language architecture decision
+  - id: SUP-002
+    status: effective
+    old_claim: retiring React/Tauri implies Python remains domain authority
+    replacement: React/Tauri UI retires; Python is isolated capability-worker only; Rust Core remains domain authority
+    reason: corrected over-expansion in the 2026-09-03 handoff
+  - id: SUP-003
+    status: effective
+    old_claim: G0 prohibits every additional database
+    replacement: a separate vNext database is allowed when Rust is its sole writer; Rust may not write the legacy database and dual-write/live-sync remain prohibited
+    reason: narrowed G0 to preserve data-authority safety while enabling vNext
+  - id: SUP-004
+    status: effective
+    old_claim: content without external evidence must not enter the product
+    replacement: valuable personal knowledge, definitions, experiences, hypotheses, rumors and forecasts may enter; evidence state governs labeling and use
+    reason: evidence is a use constraint, not an admission gate
+  - id: SUP-005
+    status: effective
+    old_claim: personal noncommercial purpose requires a noncommercial first-party license
+    replacement: first-party code remains MIT; personal research/noncommercial is intended use, while third-party obligations are governed separately
+    reason: project purpose and legal license are distinct
+  - id: SUP-006
+    status: effective
+    old_claim: Rust should shadow and then take over aggregate writers against the legacy database
+    replacement: legacy Python remains the only legacy-database writer; Rust owns a separate vNext database from Day 1 and receives data only through consistent snapshot, read-only export, staging import and Owner activation
+    reason: isolated authority removes shared-database cutover and dual-write risk while retaining migration proof requirements
+  - id: SUP-007
+    status: effective
+    supersedes: vnext-road-2026-09-04 "先交付旧 UI 过渡版"路线
+    old_claim: 首个正式交付可先走 React/Tauri 旧界面过渡，Avalonia 后置
+    replacement: 首个正式交付直接采用 Avalonia/C# 桌面 + Rust Core + 隔离 Python 能力 worker；旧 UI 仅作功能/文案/交互参照（按 12-UI-REDESIGN.md 与 T18），允许从零重规划
+    reason: ArcheAxis Fast Full Loop taskpack 2026-09-05-r2 决策 1；用户任务包基线 e9a7d2d
+  - id: SUP-008
+    status: effective
+    supersedes: PROJECT_CONTRACT.yaml v1.0.0-draft scope.excluded_until_v01_go/planned_after_v01 中的“有界联网核查后置”条目
+    old_claim: 有界全网页研究/云端逐命题交叉核查属 v01 后或预留接口
+    replacement: 本轮(2026-09-05-r2)完整闭环即包含真实搜索/抓取、来源归组、云端结构化逐命题对比与 PARTIAL 语义；原件与个人定义不因证据门槛受阻
+    reason: ArcheAxis Fast Full Loop taskpack 2026-09-05-r2 决策 2
+  - id: SUP-009
+    status: effective
+    old_claim: “全量语言迁移”意味着旧 Python 业务代码需机械翻译为 Rust
+    replacement: 交付范围内业务状态/学习调度/主库/任务/检索/研究编排/权限由 Rust 负责；Python 保留为解析/OCR/ASR/模型计算能力 worker，不机械翻译；旧产品其余能力列入吸收台账(LEGACY_MANIFEST.yaml)并明确已迁移/封装复用/历史保留/后续移植，不冒充已迁移
+    reason: ArcheAxis Fast Full Loop taskpack 2026-09-05-r2 决策与禁止虚报条款
+  - id: SUP-010
+    status: effective
+    old_claim: 旧目录可整片搬入新结构或在盘点完成前扩大改动
+    replacement: 旧目录只允许经 T17 逐文件核验后的定向维护切片；原件、历史与旧实现保持可恢复；正式吸收前 10-LEGACY-INVENTORY.csv 每项须有来源 Git 对象、拟定去向与核验状态
+    reason: ArcheAxis Fast Full Loop taskpack 2026-09-05-r2 T17 前置规则
+  - id: SUP-012
+    status: effective
+    supersedes: 2026-09-06-r1 full-loop handoff "DeepSeek 只做低风险批次且等 GPT 发话 / GPT 接高难度"与 20% 配额停止功能开发的状态
+    old_claim: 执行被按模型品牌拆成两段，DeepSeek 侧停在高难度门前，需另一品牌下发任务才继续
+    replacement: 用户 2026-09-07 批准 AAK-REUSE-FIRST-20260907-R2（ARCHEAXIS-REUSE-FIRST-FULL-TASKPACK-2026-09-07，plan_only，未签发授权本身）：单一获授权执行者按同一依赖图连续推进就绪 X 任务至 X11/M0 候选，模型品牌不是权限；最终资格门为独立 GPT 审计 Q00/Q01；F01-F06 保留冻结
+    reason: taskpack X00 work item 1/2；EXECUTOR-START.md 第 4、10 条；完整 D01-D16 映射见 docs/authority/taskpack-0907/EXECUTION.md
+  - id: SUP-013
+    status: superseded
+    supersedes: SUP-002 (React/Tauri UI retires) 与 SUP-007 (首交付仅 Avalonia) 中禁止 Web 表现层的部分
+    old_claim: Web/TS 不作为交付表现层，首个正式交付直接全 Avalonia/C# 桌面
+    replacement: 接纳 TypeScript/JavaScript 作为复用上游学习/可视化/3D 交互的薄适配表现层；第一版优先本地 Web 学习入口或可承载它的薄桌面壳，全原生 Avalonia 页面重写不阻塞首版；旧 React/Tauri 仅作维护、恢复与资产供体，不另建第二默认产品
+    reason: taskpack D03/D04 决定；TASKPACK.md 第 5 节语言分层与第 6 节 M0
+  - id: SUP-014
+    status: effective
+    old_claim: 能力冻结与保留有时被当作删除或当作已完成
+    replacement: 冻结对象是需大量自研的实现而非能力类别；现有 3D/查看/互动等现成能力可安全提前接入；能力 ID/来源/旧资产与数据语义全保留；DEFERRED_RETAINED 不等于 DONE，未测记 UNMEASURED/BLOCKED_RESOURCE，实现完成先记 IMPLEMENTED_PENDING_AUDIT
+    reason: taskpack D02/D14 决定与 EXECUTOR-START.md 第 10 条
+  - id: SUP-015
+    status: effective
+    old_claim: 紧耦合处倾向自行实现
+    replacement: 首选合法现成产品/依赖/SDK/API/CLI/适配器与合规 fork/vendor；先证明接不进、替代不了或成本不适配才评估必要独立实现；自研须有小型缺口记录，大规模自研冻结于 F06
+    reason: taskpack D10 决定与 TASKPACK.md 第 4/4.1 节
+  - id: SUP-016
+    status: effective
+    old_claim: 用户增强附件按独立 P0/P1 第二任务图推进；九锚认知被当作算法依据；Obsidian/Vault 往返未细化
+    replacement: R2 将 11 项增强诉求映射进原 X 任务不另建第二活动任务图（双向锚点、撤销传播、状态维度补实，Obsidian/Vault 往返细化至 X12/M1 并如实报告损失）；九锚仅保留为待用户提供具体模板的可选内容，不编造效果；跨项目只读知识包仍属 F04 后置
+    reason: taskpack D15/D16 决定；ENHANCEMENT-REVIEW.md 裁决
+  - id: SUP-017
+    status: effective
+    supersedes: 2026-09-07 active-plan status of AAK-REUSE-FIRST-20260907-R2 as the single live plan entry
+    old_claim: R2 (docs/authority/taskpack-0907) 是唯一活动计划入口；执行按 C01-C10 修复队列推进
+    replacement: 用户 2026-09-08 交付 AAK-FOLLOWUP-20260908-R3（plan_only，未签发授权本身），实现基线 cbe253b107da0e8b6d55505bd9c3c2d8de59b7ed；23 个任务逐字节继承 R2 work/acceptance 并新增 r3_work/r3_acceptance 与 12 个治理/语言迁移切片（GOV01-05、LANG01-07）；活动入口唯一指向 docs/authority/taskpack-0908-r3/EXECUTION.md；R2 原任务文本与证据 SHA 保留为来源，Q00 失败/Q01 不具资格的审计结论继承为基线
+    reason: taskpack X00 r3_work item 1；EXECUTOR-START.md 入场动作；verify_package.py PASS（23 tasks/29 features/26 scenarios/12 governance slices）
+  - id: SUP-018
+    status: effective
+    supersedes: 2026-09-08 active-plan status of AAK-FOLLOWUP-20260908-R3 as the single live plan entry
+    old_claim: R3-0908 (docs/authority/taskpack-0908-r3) is the single live plan entry and execution follows its Wave A-F order
+    replacement: The owner delivered the AAK 2026-09-10 follow-up pack (docs/authority/taskpack-0910-r3, plan_only, revision R3.1) with 17 slices R00-R16 mapped back to the original 23 tasks and to C01-C10; the package was installed single-level with its reference-r2 snapshot and verify_package.py exits 0 (hashes, 17 task dependencies, all 23 original tasks retained); the single live execution entry becomes docs/authority/taskpack-0910-r3/EXECUTION.md, while R3-0908 remains the source of inherited task text and its own receipts, R2-0907 and 0906 remain historical (SUP-012..SUP-017), and the inherited audit baseline Q00 fail / Q01 not eligible carries over; existing implementations are never rolled back by this supersession
+    reason: taskpack-0910-r3 EXECUTOR-START.md entry action and R00 registration; verify_package.py exit 0 (run in Python UTF-8 mode because this Windows locale defaults to GBK); R00 baseline review at HEAD 985a219 recorded in docs/authority/taskpack-0910-r3/R00-BASELINE-REVIEW.md
+  - id: SUP-020
+    status: effective
+    supersedes: SUP-019 active-plan pointer only
+    old_claim: R5 at docs/authority/taskpack-0912-r5 is the single active execution plan
+    replacement: R6 at docs/authority/taskpack-0919-r6 remains the single immutable activity base (plan_id AAK-LOCAL-GREEN-ABSORB-FIRST-20260919-R6); the owner-provided M0-SHORTEST-COMPLETE-LOOP overlay at docs/history/repository-consolidation-20261019/current/M0-DIRECTION-OVERRIDE-20260920.md changes execution priority to one shortest real closed loop, without creating a parallel TaskPack or erasing R6/R5 evidence.
+    reason: Owner-provided M0 priority redirection on 2026-09-20. It pauses breadth-first capability expansion until P0-P6 core responsibilities have one real implementation and a Local Green Owner Gate result. R6 contracts, boundaries, release freeze and historical receipts remain in force.
+  - id: SUP-021
+    status: effective
+    supersedes: SUP-013 first-release shell priority only; its bounded TypeScript/JavaScript reuse permission is retained
+    old_claim: The first release may prioritize a local Web learning entry or thin host, and a full native Avalonia surface does not block that release.
+    replacement: The R6 formal vNext product shell is C#/Avalonia in apps/ArcheAxis.Desktop, using the loopback HTTP contract to the Rust Core and WriterActor; Python remains isolated capability workers. Legacy React/Tauri and Web surfaces are recovery, migration, behavior and capability donors, not the default product shell. Reuse existing TypeScript/JavaScript assets only as bounded R6-registered capability integrations behind the formal shell; do not create a second default shell. This decision does not delete historical assets, relax the M0 release freeze, or waive the A16 Owner Gate.
+    reason: The immutable 2026-09-19 R6 TaskPack sections 5 and 19, PROJECT_CONTRACT.yaml language_authority, config/product/UI_CONTRACT_V2.json productShell, and AGENTS.md section 6 define the later formal shell. This supersedes only SUP-013's first-release Web priority and non-blocking Avalonia clause; the existing TypeScript/JavaScript reuse intent is preserved within R6 boundaries.
+  - id: SUP-022
+    status: effective
+    supersedes: 'SUP-021 formal-shell priority only; its prohibition on a second default shell, its retention of historical assets, the M0 release freeze and the A16 Owner Gate are all retained'
+    old_claim: 'The R6 formal vNext product shell is C#/Avalonia in apps/ArcheAxis.Desktop, with legacy React/Tauri and Web surfaces serving only as recovery, migration, behavior and capability donors.'
+    replacement: 'Following the owner''s explicit refactor decision delivered as AAOS_01 (docs/authority/taskpack-1004-aaos01), the formal product host is Tauri 2 with React, TypeScript and Vite at frontend/ and src-tauri/, speaking the loopback HTTP contract to the Rust Core. The Rust Core remains the sole canonical writer, Python remains isolated capability workers, one writer per file is unchanged, and the old Python backend must not be re-wired as authoritative. There is still exactly one default shell - desktop/ stays the separate recovery entry whose own manifest identifies it as com.archeaxis.workspace.recovery - and the Avalonia app becomes the frozen reference only once the Tauri shell has actually taken over. This decision does not authorise replacing the official library, publishing, or approving knowledge candidates on the owner''s behalf, does not relax the M0 release freeze, does not waive the A16 Owner Gate, and does not delete historical assets.'
+    reason: 'The owner stated on 2026-10-04 that the refactor is chosen - Tauri 2 + React + TypeScript + Vite, Rust Core with SQLite/CAS, isolated Python workers - and instructed that the Avalonia/Tauri either-or not be raised again, delivered with the AAOS_01 package whose joint-architecture document records that the refactor answer supersedes the earlier instruction to continue with pure Avalonia and not create React/Tauri, while requiring it be registered as a traceable delta rather than by rewriting the immutable packs. Recorded here as that delta. Evidence gathered in this worktree - frontend/ holds 45 tracked sources across nine spaces with sixteen suites and 119 passing tests at baseline; src-tauri includes desktop/src-tauri sources by path attribute, so desktop/ is load-bearing rather than a dormant donor.'
+  - id: SUP-023
+    status: effective
+    supersedes: 'SUPPLY_CHAIN_LEDGER component C001 disposition and premise only; the historical row and the removed 6.2.108 assets stay in the record'
+    old_claim: 'PDF.js is REFERENCE only: its loopback UI dependency was part of a retired duplicate product surface, so no PDF.js bytes are packaged or shipped and it is not part of the product.'
+    replacement: 'PDF.js is CURRENT in the product: the formal host declares pdfjs-dist 6.4.299 (frontend/package.json line 19) and imports it in frontend/src/components/PdfReader.tsx (getDocument, GlobalWorkerOptions, and the worker URL from pdfjs-dist/build/pdf.worker.min.mjs) with a dedicated test at frontend/src/__tests__/PdfReader.test.tsx. The old premise was that the React/Tauri surface was retired; SUP-022 is what retires that premise, because it makes Tauri 2 + React/TypeScript/Vite the formal product host. Nothing else about C001 is asserted here: the earlier verdict, the removed vendored assets and the upstream note remain as history rather than being rewritten.'
+    reason: 'Measured in this worktree on 2026-10-06: `grep -n pdfjs frontend/package.json` returns the 6.4.299 declaration; `grep -rn pdfjs-dist frontend/src` returns the PdfReader import and its test mock; the frontend build output is produced from those sources. The ledger row itself predates SUP-022 (ledger updated 2026-08-29, SUP-022 recorded 2026-10-04), which is why the premise and not the fact is what changed.'
+  - id: SUP-024
+    status: effective
+    supersedes: 'SUPPLY_CHAIN_LEDGER component A022 (Syft) disposition only; the historical row and the measured absence of any donor artifact stay in the record'
+    old_claim: 'Syft is ADOPT: the SBOM generation capability is to be taken from the donor project.'
+    replacement: 'The SBOM capability is reimplemented first-party and needs no donor. scripts/release_sbom.py emits CycloneDX JSON ("bomFormat": "CycloneDX") from uv.lock, package-lock.json and Cargo.lock, and .github/workflows/release.yml invokes it at release time. Under the disposition ledger own vocabulary the row is ABSORB ("the capability is reimplemented first-party") rather than ADOPT. That no donor artifact is present is therefore the expected state for this row, not a gap.'
+    reason: 'Measured in this worktree on 2026-10-06: the generator exists (7,117 bytes), its docstring names AXW-SUP-703 and it writes bomFormat CycloneDX; release.yml:202 runs it. Recorded here as a delta rather than by editing the frozen component row.'
+  - id: SUP-025
+    status: effective
+    supersedes: 'Narrower historical shortest-loop scope in SUP-020 M0 and the 2026-10-19 section-eleven interpretation only; immutable source packages and dated evidence remain preserved'
+    old_claim: 'Historical SUP-020 M0 serializes execution around one real P0-P6 core loop and defers extra providers and marketplaces; the 2026-10-19 section-eleven interpretation scopes selected software features and says optional cloud should not block the local loop'
+    replacement: 'Owner-defined AAOS-SHORTEST-COMPLETE-LOOP-V2 at docs/truth/CLOSED_LOOP_DEFINITION.md is the single normative loop scope: complete core, common formats, free encyclopedia/community/research retrieval and evidence comparison, comprehensive mature non-enterprise knowledge-software feature compatibility, existing OSS pool absorption through appropriate extension forms, real local and cloud model paths, and same-candidate end-to-end reliability. Complex named capabilities may be deferred with explicit impact and recovery conditions; deferred coverage is not full compatibility. Fastest governs reuse and sequencing rather than silently shrinking acceptance.'
+    reason: 'Owner explicitly restated this full objective on 2026-10-19 and requested an authoritative repository definition readable by every agent and future session; exact statement and interpretation provenance are in docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md section fifteen. This changes goal interpretation, not implementation evidence, the single-writer architecture, ordinary-save policy, frozen-task activation, data-egress permission, paid-use permission or public-release authorization.'
+  - id: SUP-026
+    status: effective
+    supersedes: 'Unbounded first-release interpretations of SUP-025 and section eighteen only; immutable plans, broad long-term compatibility and dated evidence remain preserved'
+    old_claim: 'All software features or OSS inventory must be cleared before a usable release, or optional-extension deferral removes all existing personal knowledge display and learning features'
+    replacement: 'Owner confirms a finite first-usable common-format capture/import, recognition, comparison, knowledge, display/learning and restart/export/recovery chain. Keep shared data and trusted semantics in Core; modularize specific capabilities gradually. Add an icon launchpad inside existing Stitch, reuse existing business views and converge navigation without a second frontend or prerequisite general plugin runtime. The unique loop definition remains AAOS-SHORTEST-COMPLETE-LOOP-V2; selected personal features, local/cloud and same-candidate qualification remain explicit and deferred coverage is not full compatibility.'
+    reason: 'Owner visible discussion and archive approval on 2026-10-22, recorded in docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md section nineteen and docs/history/owner-dialogue-20261022-desktop-launcher/README.md. This authorizes archival/current-authority maintenance, not resumed product development, model calls, monitoring or release.'
+  - id: SUP-027
+    status: effective
+    supersedes: 'Any interpretation that the generated launcher image approves its icon style or that matching CSS blur values proves Stitch visual fidelity'
+    old_claim: 'The generated colorful glowing icon tiles are a product visual specification and an outer-window backdrop-filter declaration establishes glass fidelity'
+    replacement: 'Owner rejects those generated icons and requires standard icon/component library research, with Stitch assistance if needed. Preserve the image as layout-reference-only with rejected icon status. Inspect transparency, opaque nested cards/headers, backdrop, edges and readability together; compare actual rendered/native results before visual acceptance. Existing themes, accessibility fallbacks and business contracts remain binding.'
+    reason: 'Owner subsequent explicit visual correction on 2026-10-22, recorded in section twenty of the current decision and the same source archive. Targeted read-only source/design research is authorized; no new Stitch generation, package installation or product change is claimed.'
+
+  - id: SUP-028
+    status: effective
+    supersedes: 'Any post-task interpretation that the AI-only context-separation unit permanently freezes human learning, or that the resumed closed loop contains only the human side or only an AI intake boundary'
+    old_claim: 'The AI context task forbids all subsequent human-side development, or human-side resumption drops the AI knowledge-use and correction loop'
+    replacement: 'Owner confirms a finite human and AI dual closed loop with permissioned shared knowledge/evidence. Human ingestion, recognition, comparison, knowledge and learning/recovery continue; AI candidate governance, authorized knowledge use, correction/retest/revision and recovery also require actual qualification. Preserve original raw cross-project context ownership in EXTERNAL_CONTEXT_PROVIDER; keep one Rust writer and existing CL/J task identities, future-expansion deferral and paused monitoring.'
+    reason: 'Owner explicitly corrected the handoff on 2026-10-23: human side is not frozen, continue the closed loop; then clarified that the loop must also include the AI side. See section twenty-two of docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md. Historical AI-only tests and protected-source evidence remain unchanged; this handoff turn performs documentation only, not deployment, model calls or automatic publication.'
+  - id: SUP-029
+    status: effective
+    supersedes: 'Interpretations that a source or original has presumed high authority or exclusive factual truth, that provenance requires a general authority-certification framework, or that one public-search failure blocks ordinary knowledge use'
+    old_claim: 'Original material is the mandatory factual judgment basis; source evidence must be uniquely authoritative before content may be saved, shown, learned from or compared'
+    replacement: 'Sources are traceable and revisable clues for identifying extraction errors and comparing content. Compare recognition fidelity with original input; compare factual claims and doubts across independent encyclopedia, community/forum and research sources through existing mature APIs/adapters. Preserve disagreement and revisions. A source timeout, rate limit or empty result is per-source status; keep other available retrieval and ordinary local save/display/learning usable. Prefer researched mature integrations over duplicate generic frameworks. PROJECT_CONTRACT.yaml content_policy is the normative rule; software configuration authority and the single Rust writer do not establish factual authority.'
+    reason: 'Owner 2026-10-26 explicitly clarified the purpose of source evidence and requested updates to positioning, description and authority, while requiring mature open-source integration first. See section twenty-four of docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md. Existing material-egress/credential/data boundaries, user knowledge-admission choice, finite scope and frozen capabilities remain; no integration or product qualification is inferred from this rule update.'
+  - id: SUP-030
+    status: effective
+    supersedes: 'V2.1 positioning, old fixed-six-space navigation and V2 loop interpretations only where inconsistent with Owner-selected v3/R6 goals; inherited requirements and historical evidence remain'
+    old_claim: 'Product positioning and loop goals remain the 2026-10-26/V2 interpretation; v3/R6 inputs are audit-only material and cannot select current normative goals.'
+    replacement: 'Owner 2026-11-01 explicitly selects the new task package for positioning, description and closed-loop goals, with all references/indexes updated. PRODUCT_IDENTITY_V2.md V2.2 and CLOSED_LOOP_DEFINITION.md V3 absorb the v3 object-centered workspace/contextual task Agent, five stable entries, R6 external professional practice and X1-X8 acceptance mapped to original CL/J. Preserve two cores, capability IDs, unconflicted required formats/research/recovery/model goals, ordinary-save and data boundaries. Source selection is not current implementation/installed/Owner acceptance or new remote/UI/monitor authorization.'
+    reason: 'Owner statements and exact archived ZIP/member hashes are bound in workspace/intake/20261101-positioning-loop-update/SOURCE-BINDING.json; current decision section 25 records scope and precedence.'
+  - id: SUP-031
+    status: effective
+    supersedes: 'Interpretations of SUP-030/UI Agent advice that make the AI side a context-management system, merely a contextual assistant, or a programming-only knowledge collection'
+    old_claim: 'The AI side manages cross-project/Agent context or is defined solely by assisting existing workspace tasks; reusable experience is limited to programming problems'
+    replacement: 'Convert reusable content, outcomes, problems, errors, solutions, methods, workflows, rules and updates from AI work in any domain into knowledge candidates and governed AI assets. Preserve necessary provenance, applicability, uncertainty and versions; qualify authorized real use, feedback, correction, revision and independent retest through existing Document/AiAsset mechanisms. Raw sessions and runtime context stay with source systems; conversation is an interaction entry, not the whole AI side. Rule/workflow knowledge does not grant configuration deployment or execution authority.'
+    reason: 'Owner explicitly clarifies both context-to-knowledge rather than context management and all AI work domains rather than programming only. See section twenty-six of docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md and workspace/intake/20261101-ai-knowledge-conversion/README.md. Existing human loop, CL/J, X1-X8, data/access boundaries and paused execution remain; no implementation, external connection or learning-effect PASS is inferred.'
+  - id: SUP-032
+    status: effective
+    supersedes: 'Current descriptions treating WORK-LAB and DESIGN-LAB as two independent current peer projects; reliance on retired Record/xiangmuguidang roots; root navigation without a checked current entry; interpretations using historical CAP/REQ stage fields to cancel current V3 requirements'
+    old_claim: 'AAOS current counterpart projects are separately WORK-LAB and DESIGN-LAB; historical source directories must remain present; a root summary or generated file alone proves drift prevention'
+    replacement: 'AI-WORK-LAB (AIWORKLAB) is their independent merged successor; old names are historical/migration identities. Select the read-only unified Project Archiving root for history reconciliation, preserve source hashes and reuse existing identical bytes. PROJECT_CURRENT.md is a thin navigation-only entry to existing AUTHORITY, product identity, sole loop, active control and sole progress; validate links, identity, selected read order and competing explicit authorities/queues with existing local gates. CAP/REQ IDs and dated stage declarations remain; current required scope and qualification follow V3/SUP-030/031 and actual receipts.'
+    reason: 'Owner supplied 01_AAOS_对账补齐归档与顶层防漂移.txt for bounded governance, then explicitly selected the just-completed AUTHORITY / 13-group recent dialogue crosswalk / product identity V2.3 / sole loop V3 as the latest baseline, with all other materials historical and supplemental. That baseline and latest_owner_discussion_archive stay selected; this source reconciliation does not replace product goals. Exact source identities and limits are in workspace/intake/20261101-project-archiving-reconciliation/. No archive writes, unrelated project changes, uploads, auto commit/push/merge/cloud CI/release or automatic whole-goal/UI/monitor resumption.'
+  - id: SUP-033
+    status: effective
+    supersedes: 'Interpretations that the earlier archive-only turn forbids the newly selected learning-platform implementation, or that old donor versions/runtime qualifications automatically qualify the new source packages'
+    old_claim: 'Only source archival can continue indefinitely, or DeepTutor 1.5.17 / old OpenMAIC v1 receipts qualify new donor capabilities without revalidation'
+    replacement: 'Owner selects applicable DeepTutor 1.7.1 and OpenMAIC 1.3.0 capabilities for integration into existing AAOS, plus all inherited unfinished tasks. Preserve V2.3/V3 and CL/J/X identities, Rust Core as sole canonical writer, v1 course compatibility and isolated replaceable providers. Source SHA/CRC and static review do not qualify product execution; no wholesale donor site/database replacement or automatic UI layout, monitor, publication, Green or real-data overwrite follows.'
+    reason: 'Owner named D:/All projects/新建文件夹 (2), asked to split subsequent tasks and quickly integrate its two platform source packages, requested a complete new-chat prompt, then explicitly added all unfinished work. Source copies, concrete interfaces, parallel write sets and all 15 remaining groups are in workspace/intake/20261101-learning-platform-integration/. Latest product authority remains AUTHORITY + recent 13-group crosswalk + identity V2.3 + sole loop V3.'
+  - id: SUP-034
+    status: effective
+    supersedes: 'SUP-033 and decision section twenty-eight only where they narrow the donor scope to selected applicable capabilities or treat unselected/deferred donor features as a reason not to absorb the full source'
+    old_claim: 'Only selected DeepTutor 1.7.1 and OpenMAIC 1.3.0 capabilities are to enter AAOS; the complete platform sources remain outside the repository, and deferred features are excluded from absorption'
+    replacement: 'Owner 2026-11-05 instructs full absorption and full integration of both donors. Store complete upstream source snapshots under services/learning-providers/<donor>/upstream with README and per-file SHA-256 manifests bound to the archived ZIP; then integrate the full capability set per INT-DT-01 to 03, INT-MAIC-01 to 05 and INT-QUAL. Absorption means source in the repository, not a second runtime, second database, second scheduler or replacement of the Rust Core canonical writer; integration, installed state and Owner acceptance remain separate evidence levels.'
+    reason: 'Owner explicitly said the two projects should first be fully absorbed and fully integrated. The archived ZIPs and prior selected-capability records remain valid sources; this row changes scope and repository content, not product qualification. Raw archives, models, dependency caches and runtime data stay Git-ignored. See section twenty-nine of docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md and workspace/intake/20261101-learning-platform-integration/README.md.'
+  - id: SUP-035
+    status: effective
+    supersedes: 'The 2026-11-12 audit-only phase and earlier frontend pause only where they would prevent the newly requested bounded local implementation within existing AAOS views'
+    old_claim: 'The local audit and intake produce analysis and registry updates only; no production consumer implementation is started in that audit phase'
+    replacement: 'Owner subsequently requests execution, with unified in-repository archival first. Freeze source, audit deliverables, inherited receipts and pre-implementation changes locally, then implement the first bounded teaching consumer slice using existing React/Tauri, generated contracts and Rust Core writer. Audit T0-T7 remains a mapped implementation reference under existing INT/UF/CL/J/X, not a competing queue; no blanket acceptance of all candidates or visual proposals follows.'
+    reason: 'Owner explicitly said 开始执行，先统一归档到项目里 after receiving the comprehensive audit. Source and selection are preserved in workspace/intake/20261112-local-audit/README.md and decision section thirty. Product identity V2.3, loop V3, SUP-034 full capability integration and inherited evidence remain intact; no automatic remote delivery, release, Green replacement, real-data overwrite, dependency upgrade or global model change follows.'
+  - id: SUP-036
+    status: effective
+    supersedes: 'Earlier overlays allowing changes to the existing production interface layout, visual design, navigation or interactions'
+    old_claim: 'Existing production interface design may change through the earlier UI implementation overlays.'
+    replacement: 'Freeze the existing interface. Use AionUi, DeepTutor and OpenMAIC as references in separate future design work. Continue all required V3 journeys on the product and verify the frozen interface as an actual consumer.'
+    reason: 'Owner updated the active goal on 2026-11-27 to finish the entire closed loop, freeze the existing interface and reference the three named projects. See decision section thirty-one and the active execution pointer.'
+  - id: SUP-037
+    status: effective
+    supersedes: 'SUP-036 where it reserves the production launch surface for the frozen interface or limits the fusion to a separate design preview'
+    old_claim: 'Production opens the frozen layout while the three-reference fusion is displayed only as a standalone prototype.'
+    replacement: 'Use the AionUi, DeepTutor and OpenMAIC fusion as the normal React/Tauri interface. Retain the frozen Git baseline and its qualification history as historical evidence. Default to unified dark with a unified white option. Keep the V3 journeys, stable page IDs and existing Core object, version and permission contracts.'
+    reason: 'Owner explicitly says to integrate the features and layouts of all three named references and stop showing the old interface. See decision section thirty-two and workspace/intake/20261128-fusion-workspace/README.md.'
+  - id: SUP-038
+    status: effective
+    supersedes: 'The earlier inventory-based selection of two repository PNGs as the current title-bar brand for the SUP-037 fusion workbench'
+    old_claim: 'The existing black and white repository PNGs are the current Owner logo for the official desktop title bar.'
+    replacement: 'Use the complete horizontal SVG from the Owner-designated vector-logo directory in the official fusion title bar. Both themes render the same byte-preserved asset in monochrome. The naming contract binds the asset identity.'
+    reason: 'Owner said the directory 矢量LOGO contains the latest logo and identified the prior logo as outdated. See decision section thirty-three and the current naming contract.'
+  - id: SUP-039
+    status: effective
+    supersedes: 'The execution interpretation that AXW-UI-804 mixed-display topology is a local first-release J6 gate'
+    old_claim: 'The local first release requires an active mixed-DPI dual-monitor Windows session to qualify application window resizing.'
+    replacement: 'Qualify the same layout in an ordinary non-maximized window and a 1920x1080 full-screen window, with adaptive resizing between them and overall scaling when space is insufficient. Treat the legacy display combinations as compatibility reference. Follow J6 for performance, keyboard and accessibility evidence.'
+    reason: 'Owner clarified on 2026-11-30 that the original request was application window resizing and did not request dual-display development. See current decision section thirty-four and the original wording in native_window_policy.'
+  - id: SUP-040
+    status: effective
+    supersedes: 'Historical visual references for the workbench and research comparison, and the old fifth workspace display label only'
+    old_claim: 'Legacy reference screens or prototype data define the current workbench, research display and AI assistant workspace.'
+    replacement: 'Use the Owner-selected Orbit V3.1 HTML by hash for visual comparison only. Keep real operations, the five ordered workspaces ending in AI 复用, the fusion host and neutral themes, the vector brand and the window-fit policy.'
+    reason: 'AAOS local Owner request on 2026-12-17. See decision OWNER-ORBIT-V31-WIN-20261217 in section 35. No deployment, release or external-data permission follows.'
+  - id: SUP-041
+    status: effective
+    supersedes: 'SUP-040 navigation labels, order, reference precedence and audit-only role of Dot for this task'
+    old_claim: 'Orbit defines the workbench and research UI. Research precedes learning and the fifth entry is AI 复用.'
+    replacement: '工作台｜资料库｜学习库｜研究库｜AI 库. Settings stays separate. Material checks belong to 资料库. Learning, topical research and governed AI reuse branch independently from a fixed source. Retain the host, identifiers, references, themes, brand, window policy and permission boundaries.'
+    reason: 'Owner instruction of 2026-12-19. See OWNER-FOUR-LIBRARIES-20261219 section 36. Dot owns the board 27 frontend. Prototype evidence cannot qualify a backend, installation or user acceptance.'
+  - id: SUP-042
+    status: effective
+    supersedes: 'Prior visual baseline choices under SUP-037, SUP-040 and SUP-041, including historical boards and named frontend assignees. Preserve host, role, object, brand, theme, window and permission contracts.'
+    old_claim: 'A previous board, concept, installed build or parallel prototype may serve as the starting point for new UI changes.'
+    replacement: 'Use only docs/current/AAOS-UI-AUTHORITY.json for UI design, visual comparison and future changes. The selected Tide-Liquid contains the collaboration entry after the workbench and four libraries. Retain prior versions as evidence.'
+    reason: 'Owner instruction OWNER-UI-AUTHORITY-20261221. See section 37 and workspace/intake/20261221-ui-authority/README.md.'
+  - id: SUP-043
+    status: effective
+    supersedes: 'Window acceptance clauses in prior task indexes, UF01, UI-P06, group 19, historical viewport sweeps and the temporary freeze. Retain SUP-039 and SUP-042.'
+    old_claim: 'Additional desktop widths remain pending or can be reactivated by a legacy checklist, prototype breakpoint, minimum size, screenshot or runner.'
+    replacement: 'Only the default non-maximized and fullscreen windows are review targets. Retire all other size-specific tasks and gates. Preserve historical evidence and actual host constraints.'
+    reason: 'Owner instruction on 2026-12-21. See section 38 and workspace/intake/20261221-window-acceptance/README.md.'
+  - id: SUP-044
+    status: effective
+    supersedes: 'SUP-042 visual selection and the old Tide-Liquid current-source path only; retain the single-reference rule and SUP-022/037/038/039/041/043, legacy receipts, object, route and permission contracts.'
+    old_claim: 'Tide-Liquid r6 is the current design and the local prototype archive is the formal UI starting point.'
+    replacement: 'Use the one Sideglass authority in docs/current/AAOS-UI-AUTHORITY.json and the formal React source, with exact owner visual inputs, five workflows plus read-only collaboration, separate settings and companion, and actual 22-page/535-entry discovery. Prior visual alternatives are historical only.'
+    reason: 'Owner explicitly resumes formal frontend implementation and requests the selected UI and corrected indices in the integration repository, with other UI versions retired. See decision section 39 and workspace/intake/20261225-sideglass-authority/README.md.'

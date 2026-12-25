@@ -1,0 +1,30 @@
+{
+  "schema": "aaos.ui-authority/v2",
+  "decision": "OWNER-SIDEGLASS-AUTHORITY-20261225",
+  "supersession": "SUP-044",
+  "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sideglass-authority-20261225",
+  "version": "20261225-sideglass-owner",
+  "entry": "frontend/src/main.tsx",
+  "source": "frontend/src",
+  "source_index": "docs/current/AAOS-VISUAL-SOURCE-INDEX.json",
+  "source_index_sha256": "651fcd1e97ad0be98e9fc53c961542114f211413c81d944b0071ac789e4bac63",
+  "visual_input": "frontend/src/assets/sideglass/approved-lake-orbit.png",
+  "visual_input_sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
+  "visual_input_bytes": 1753871,
+  "intake": "workspace/intake/20261225-sideglass-authority/README.md",
+  "archive": "docs/history/20261225-sideglass-supersession/RETIREMENT.json",
+  "archive_sha256": "8b021c6beaaa653d257e466a4bfb895487c937c2cbfd925114cddf5105dbdeab",
+  "previous_authority": {
+    "version": "20261221-tide-liquid-r6",
+    "decision": "SUP-042",
+    "path": "docs/history/20261225-sideglass-supersession/AAOS-UI-AUTHORITY-SUP-042.json",
+    "sha256": "3eb7dc33cdc87d7527b4be31c8127e98447e202394ba08fdceffbafd26328120",
+    "commit": "c367786f73b24e6843622601f8d027109e6ae30d",
+    "entry_sha256": "82d5a13b930343dfff69d036f4ca389b343edea3f2ea3e6ad715340bbb1d24d1",
+    "snapshot_sha256": "318ade89d4c11a27d1f36d41ec99cfe0d2234318af271ffaf70d90a59d7ccae0"
+  },
+  "verify": "scripts/maintenance/verify_ui_authority.py",
+  "scope": "Only owner-selected Sideglass reference and formal React/Tauri source; project navigation/behavior and capability identities stay canonical. No parallel HTML current.",
+  "missing": "UNVERIFIED until exact reference input, code path and implementation checks are present. No fallback to a rejected prototype.",
+  "implementation_status": "OWNER_FINAL_VISUAL_REFERENCE_SELECTED; FORMAL_IMPLEMENTATION_REVIEW_PENDING"
+}

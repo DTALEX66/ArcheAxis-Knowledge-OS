@@ -1,0 +1,76 @@
+{
+  "schema": "archeaxis.archived-owner-authority-index/v1",
+  "role": "HISTORICAL_SOURCE_OR_RECEIPT",
+  "date": "2026-12-25",
+  "source_commit": "77bb2f9fccc7c4b235f715d0e7543436c93d8ccd",
+  "retired_ui_parent": "c367786f73b24e6843622601f8d027109e6ae30d",
+  "notes": "Retain exact pre-SUP-045 public documents and retired SUP-042 recovery archive. These snapshots do not supersede current authority.",
+  "files": [
+    {
+      "path": "README.md",
+      "blob": "9a5c87a210247635368fc38820c4bdeed69788d3",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/README.md"
+    },
+    {
+      "path": "PROJECT_CURRENT.md",
+      "blob": "6a5020f24a52880564bf3551c9a75630700c7e86",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/PROJECT_CURRENT.md"
+    },
+    {
+      "path": "AUTHORITY.md",
+      "blob": "2cd33124d4466cca624b9ba78b696b783044ab1f",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/AUTHORITY.md"
+    },
+    {
+      "path": "AGENTS.md",
+      "blob": "60d29191c4580624f4913bd225301eed5a199296",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/AGENTS.md"
+    },
+    {
+      "path": "PROJECT_CONTRACT.yaml",
+      "blob": "4bbc50f967550bf55ba180bae35c40053bb644ad",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/PROJECT_CONTRACT.yaml"
+    },
+    {
+      "path": "DECISION_SUPERSESSION_LEDGER.yaml",
+      "blob": "3452ade3fcb99b7c75e46f6e4d849892e8223ce7",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/DECISION_SUPERSESSION_LEDGER.yaml"
+    },
+    {
+      "path": "docs/current/AAOS-ACTIVE-EXECUTION.json",
+      "blob": "5b4f34854ca20eebb35b0374a9cf7e56dbe8fc2a",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/docs/current/AAOS-ACTIVE-EXECUTION.json"
+    },
+    {
+      "path": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
+      "blob": "c8f34e6f929907881cd31b7bf72d0db760f94c91",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/docs/current/AAOS-AGENT-HANDOFF-CURRENT.md"
+    },
+    {
+      "path": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md",
+      "blob": "742d6c400c79978f722ec50538d128742fe43622",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md"
+    },
+    {
+      "path": "docs/current/AAOS-CAPABILITY-BLUEPRINT.md",
+      "blob": "e0b88fa268d2648d91c3ee9f4d5914610d199a1b",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/docs/current/AAOS-CAPABILITY-BLUEPRINT.md"
+    },
+    {
+      "path": "docs/DOCUMENTATION_AUTHORITY_INDEX.md",
+      "blob": "830ef5403cbfcc4bd4572d9bb8050c2f238ac466",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/docs/DOCUMENTATION_AUTHORITY_INDEX.md"
+    },
+    {
+      "path": "docs/current/AAOS-UI-AUTHORITY.json",
+      "blob": "501a68fc00c6aa3ac009fb4fab44e1e0724ff443",
+      "archive_path": "docs/history/owner-scope-pre-SUP045-20261225/snapshot/docs/current/AAOS-UI-AUTHORITY.json"
+    }
+  ],
+  "retired_visual": {
+    "path": "workspace/intake/20261221-ui-authority/dot/tide-liquid-r6.tar.xz",
+    "blob": "8404d1113c7fc686f258e85a94c80fd33af431ee",
+    "size": 12087448,
+    "sha256": "4e44ba3031e8c5ee7ca2c05832e3d4b7e2d1b900fadb71cacdb9b1dc4d884a7e"
+  }
+}
