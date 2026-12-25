@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://archeaxis.local/contracts/v1/public-research-egress.schema.json",
   "title": "AAOS public research egress authorization contract",
-  "description": "Formal JSON Schema for the one-time public-research egress grant consumed by POST /api/v1/research/public/search. Mirrors crates/archeaxis-domain/src/public_research.rs (issue_egress_grant, revoke_egress_grant, egress_id, valid_purpose), crates/archeaxis-api/src/runtime/public_research.rs (EgressGrantBody, EgressRevokeBody, handler refusal mapping) and the R275/R276/R206 entries in packages/contracts/v1/openapi-outline.yaml. Every object rejects unknown fields (additionalProperties:false); a caller cannot add url, endpoint, headers or any other transport override. The grant is plan-bound and one-time: workspace_id, restore_epoch, query, ordered families, limit, effective community_site, purpose and destination are all covered by binding_sha256. purpose is a bounded free-form reason, not an enumerated vocabulary; it must be nonblank, at most 128 UTF-8 bytes, equal to its own trim and free of control characters. All timestamps are Unix seconds; Core enforces the real clock and persistence, this schema validates shape only. This JSON Schema is the single source from which packages/contracts/generated/public-research-egress.ts is generated; Rust serde/HTTP validation remains the runtime authority.",
+  "description": "Formal JSON Schema for the one-time public-research egress grant consumed by POST /api/v1/research/public/search. Mirrors crates/archeaxis-domain/src/public_research.rs (issue_egress_grant, revoke_egress_grant, egress_id, valid_purpose, Request::validate), crates/archeaxis-api/src/runtime/public_research.rs (EgressGrantBody, EgressRevokeBody, handler refusal mapping) and the R275/R276/R206 entries in packages/contracts/v1/openapi-outline.yaml. Every object rejects unknown fields (additionalProperties:false); a caller cannot add url, endpoint, headers or any other transport override. The grant is plan-bound and one-time: workspace_id, restore_epoch, query, ordered families, limit, effective community_site, purpose and destination are all covered by binding_sha256. purpose is a bounded free-form reason, not an enumerated vocabulary; it must be nonblank, at most 128 UTF-8 bytes, equal to its own trim and free of C0/C1 control characters. query and purpose reject NUL/C0/C1 controls and lone UTF-16 surrogates anywhere (pattern) and declare x-aaos-max-utf8-bytes / x-aaos-well-formed-unicode for the byte and Unicode bounds; the generated DTO validator enforces them. PublicResearchEgressRefusal is the exact 34-code refusal union of the three egress routes; the seven-route P05 contract (public-research-p05.schema.json, P05Refusal, 49 codes) covers read/list/cancel/materialize as well. All timestamps are Unix seconds; Core enforces the real clock and persistence, this schema validates shape only. This JSON Schema is the single source from which packages/contracts/generated/public-research-egress.ts is generated; Rust serde/HTTP validation remains the runtime authority.",
   "anyOf": [
     {"$ref": "#/$defs/EgressGrantCreateRequest"},
     {"$ref": "#/$defs/EgressGrantRecord"},
@@ -25,15 +25,19 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
-      "pattern": "^\\S(?:[^\\u0000-\\u001f\\u007f-\\u009f]*\\S)?$",
-      "description": "Free-form reason for the explicit public query (valid_purpose in the Rust domain): nonblank after trim, equal to its own trim and free of control characters. No enumerated list exists in Core and none is invented here. JSON Schema maxLength counts Unicode code points (128), mirroring the OpenAPI maxLength; Core additionally bounds the UTF-8 byte length to 128 and refuses a multi-byte purpose over that byte bound at runtime."
+      "pattern": "^(?![\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])[^\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff](?:[^\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]*[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff])?$(?!\\n)",
+      "x-aaos-well-formed-unicode": true,
+      "x-aaos-max-utf8-bytes": 128,
+      "description": "Free-form reason for the explicit public query, mirroring valid_purpose in the Rust domain: nonblank after trim, at most 128 UTF-8 bytes, equal to its own trim (no leading or trailing Unicode White_Space) and free of C0/C1 control characters (U+0000-U+001F, U+007F-U+009F) and lone UTF-16 surrogates. Interior whitespace, including U+00A0 and U+3000, is allowed. No enumerated list exists in Core and none is invented here. The pattern lists the Unicode White_Space set explicitly and ends with $ followed by a negative newline lookahead, $(?!\\n), so Python re (where a bare $ also matches before a trailing newline) and JavaScript RegExp(\"u\") agree with Rust trim and with each other; it does not use \\S, because \\S matches NUL/C0/C1 and treats U+FEFF (not Rust White_Space) as blank. JSON Schema maxLength counts code points (128); x-aaos-max-utf8-bytes (128) and x-aaos-well-formed-unicode are enforced by the generated DTO validator and by the extended Python contract validator (plain Draft 2020-12 validators ignore x-* annotations); Rust Core and the Tauri preflight independently enforce the 128-byte bound at runtime, so e.g. 42 three-byte CJK + 2 ASCII (128 B) is valid while 43 CJK (129 B) is refused."
     },
     "EgressQueryText": {
       "type": "string",
       "minLength": 1,
       "maxLength": 1000,
-      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$",
-      "description": "Explicit public query text: nonblank after trim, at most 1000 Unicode code points and 4000 UTF-8 bytes, without control characters. Leading/trailing spaces are allowed by Core when the trimmed text is non-empty, so they are allowed here."
+      "pattern": "^(?=[^\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]*[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])[^\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]*$(?!\\n)",
+      "x-aaos-well-formed-unicode": true,
+      "x-aaos-max-utf8-bytes": 4000,
+      "description": "Explicit public query text, mirroring Request::validate in crates/archeaxis-domain/src/public_research.rs: non-empty after Rust str::trim (Unicode White_Space), at most 1000 Unicode code points and 4000 UTF-8 bytes, with no C0/C1 control characters (char::is_control: U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates (well-formed Unicode scalar values only). Leading, interior and trailing Unicode White_Space are allowed whenever at least one non-whitespace character remains, so \"  spaced repetition  \" is valid; an all-whitespace query (including U+00A0 or U+3000 only) is not. The pattern lists the Unicode White_Space set explicitly and ends with $ followed by a negative newline lookahead, $(?!\\n), so Python re (where a bare $ also matches before a trailing newline) and JavaScript RegExp(\"u\") agree with Rust trim and with each other; it does not use \\S, because \\S matches NUL/C0/C1 and treats U+FEFF (not Rust White_Space) as blank. JSON Schema maxLength counts code points; x-aaos-max-utf8-bytes (4000) and x-aaos-well-formed-unicode are enforced by the generated DTO validator and by the extended Python contract validator (plain Draft 2020-12 validators ignore x-* annotations). For query the byte bound is implied by maxLength (1000 code points <= 4000 UTF-8 bytes) and is declared for parity with Rust/Tauri."
     },
     "EgressGrantId": {
       "type": "string",
@@ -228,13 +232,28 @@
             "public_query_egress_consumed",
             "public_query_egress_expired",
             "public_query_egress_purpose_invalid",
-            "public_query_egress_unavailable"
+            "public_query_egress_unavailable",
+            "public_query_bounds",
+            "workspace_identity_or_restore_changed",
+            "workspace_read_unavailable",
+            "public_query_identity_conflict",
+            "public_query_prior_execution_unknown",
+            "public_query_receipt_unconfirmed",
+            "public_query_receipt_invalid",
+            "public_query_write_unavailable",
+            "public_query_write_unconfirmed",
+            "public_query_read_unavailable",
+            "request_encoding_failed",
+            "public_query_admission_unavailable",
+            "public_query_registry_conflict",
+            "public_query_registry_unknown",
+            "public_query_result_unknown_retain_request"
           ],
-          "description": "Representative egress refusal codes emitted by the Rust handlers. public_query_egress_* belong to the search admission/publication boundary (403, except unavailable which is 503); public_egress_* belong to grant issuance/revocation (mostly 422, unavailable 503); human_authorization_required is 403 on every human-only public research route. public_query_egress_not_admitted exists only as a durable failed-receipt reason_code and is not an HTTP refusal body, so it is intentionally not listed here."
+          "description": "Exact 34-code union of the handler refusal bodies of grant creation (R275, 10 reachable codes), revocation (R276, 5 reachable codes) and search admission (R206, 26 reachable codes), extracted from crates/archeaxis-api/src/runtime/public_research.rs and crates/archeaxis-domain/src/public_research.rs. It includes workspace_identity_or_restore_changed, workspace_read_unavailable and public_query_bounds, which the earlier representative 19-code enum omitted. Codes reachable only from read/list/cancel/materialize are not part of this R3 egress envelope; they belong to P05Refusal / P05RefusalReasonCode (49 codes), which is the seven-route authority. public_query_egress_not_admitted and public_research_* / publication-time codes are durable failed-receipt reason_code values (HTTP 200), not handler refusal bodies, and are intentionally not listed. Unknown reasons are rejected (fail-closed), never coerced to success."
         },
         "knowledge_admission": {"const": "not_executed"}
       },
-      "description": "Representative refusal envelope shared by public research egress grant/revoke and search handlers: {reason_code, knowledge_admission: not_executed}. A refused authorization never starts a worker and never records knowledge admission. The HTTP status is route- and cause-specific (403 authorization, 404 unknown grant on revoke, 409 stale workspace/restore scope, 422 invalid body/plan, 503 unreadable authority/store); see docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md and the R206/R275/R276 OpenAPI entries."
+      "description": "Complete refusal envelope for the R3 egress endpoints: the {reason_code, knowledge_admission} JSON bodies of POST /api/v1/research/public/egress-grants (R275), POST /api/v1/research/public/egress-grants/revoke (R276) and search admission on POST /api/v1/research/public/search (R206). The reason_code enum is the exact union of those three routes' real handler codes (34), a strict subset of the 49-code P05Refusal used by all seven P05 routes. Read/list/cancel/materialize never consult egress and their refusals are covered only by P05Refusal; a consumer validating R207-R210 or the full P05 surface must use public-research-p05.schema.json and P05Refusal, not this R3 envelope. A refused authorization never starts a worker and never records knowledge admission; an unknown reason_code is rejected, never mapped to success. Publication-time egress failures become durable failed receipts (HTTP 200) with public_query_egress_* reason_code, not this envelope. The HTTP status is route- and cause-specific (403 authorization, 404 unknown grant on revoke, 409 stale workspace/restore scope or identity/state conflict, 422 invalid body/plan, 503 unreadable authority/store); see docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md and the R206/R275/R276 OpenAPI entries."
     }
   }
 }

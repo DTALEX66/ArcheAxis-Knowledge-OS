@@ -1,6 +1,7 @@
 //! R3/R4 real-Core HTTP + SQLite tests for the licensed provider registry and purpose resolver.
 //! Synthetic data only: no real model, SDK request, network or credential is used.
 use archeaxis_application::executor::Executor;
+use archeaxis_store_sqlite::writer::Store;
 use axum::{body::Body, http::Request};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -103,6 +104,239 @@ fn inject(db: &Path, sql: &str) {
     conn.execute_batch(sql).unwrap();
 }
 
+/// Read-only structural snapshot taken through the Core's own serialized writer connection.
+/// `total_changes()` is per connection, so it must be read through that same Core connection to
+/// observe any write the HTTP handler performed. `capability_settings` is `-1` while its table is
+/// temporarily renamed by the gate-failure fault injection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CoreCounts {
+    changes: i64,
+    identity: i64,
+    workspace_meta: i64,
+    capability_settings: i64,
+    jobs: i64,
+    job_attempts: i64,
+    review_events: i64,
+    knowledge: i64,
+}
+async fn core_counts(store: &Store) -> CoreCounts {
+    store
+        .submit_wait(|conn| {
+            let changes: i64 = conn.query_row("SELECT total_changes()", [], |r| r.get(0))?;
+            let identity: i64 = conn.query_row(
+                "SELECT count(*) FROM workspace_meta WHERE key='ui_workspace_identity_v1'",
+                [],
+                |r| r.get(0),
+            )?;
+            let workspace_meta: i64 =
+                conn.query_row("SELECT count(*) FROM workspace_meta", [], |r| r.get(0))?;
+            let capability_settings: i64 = conn
+                .query_row("SELECT count(*) FROM capability_settings", [], |r| r.get(0))
+                .unwrap_or(-1);
+            let jobs: i64 = conn.query_row("SELECT count(*) FROM jobs", [], |r| r.get(0))?;
+            let job_attempts: i64 =
+                conn.query_row("SELECT count(*) FROM job_attempts", [], |r| r.get(0))?;
+            let review_events: i64 =
+                conn.query_row("SELECT count(*) FROM review_events", [], |r| r.get(0))?;
+            let knowledge: i64 = conn.query_row("SELECT count(*) FROM knowledge", [], |r| r.get(0))?;
+            Ok::<_, rusqlite::Error>(CoreCounts {
+                changes,
+                identity,
+                workspace_meta,
+                capability_settings,
+                jobs,
+                job_attempts,
+                review_events,
+                knowledge,
+            })
+        })
+        .await
+        .unwrap()
+        .unwrap()
+}
+/// Fields that must not move even when a fault injection has temporarily hidden a table.
+fn read_only_fields(counts: &CoreCounts) -> (i64, i64, i64, i64, i64, i64, i64) {
+    (
+        counts.changes,
+        counts.identity,
+        counts.workspace_meta,
+        counts.jobs,
+        counts.job_attempts,
+        counts.review_events,
+        counts.knowledge,
+    )
+}
+
+#[tokio::test]
+async fn fresh_db_p19_reads_fail_closed_with_zero_sql_writes_and_initialized_reads_stay_read_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("db");
+    let staging = dir.path().join("staging");
+    let executor = Executor::open(&db, &staging, &python(), &worker()).await.unwrap();
+    let store = executor.store().clone();
+    let app = archeaxis_api::runtime::router(executor);
+
+    let fresh = core_counts(&store).await;
+    assert_eq!(fresh.identity, 0, "a fresh DB has no ui_workspace_identity_v1 row");
+
+    // ---- fresh DB: registry reads zero DB state; resolve fails closed 503 and writes nothing ----
+    let (status, registry) = call(&app, "GET", "/api/v1/model-providers", "machine", json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(registry, captured("registry"));
+    assert_eq!(core_counts(&store).await, fresh, "GET model-providers must not touch SQLite");
+
+    let fresh_resolve_bodies = [
+        json!({"purpose": "answer", "lane": "deep"}),
+        json!({"purpose": "answer", "lane": "fast"}),
+        json!({"purpose": "embedding", "lane": "deep"}),
+        json!({"purpose": "embedding", "lane": "fast"}),
+        json!({"purpose": "speech", "lane": "fast"}),
+        json!({"purpose": "embedding", "lane": "deep", "model": "lmstudio/not-a-registered-model"}),
+        json!({"purpose": "answer", "lane": "deep", "model": "mystery/unknown-provider"}),
+        json!({"purpose": "embedding", "lane": "deep", "fallback_mode": "explicit",
+               "fallback": ["openai/text-embedding-3-small"]}),
+    ];
+    for body in fresh_resolve_bodies {
+        let (status, err) = call(&app, "POST", "/api/v1/model-providers/resolve", "human", body.clone()).await;
+        assert_eq!(status, 503, "fresh DB body {body} answered {err}");
+        assert_eq!(err["error"], "MODEL_CONFIGURATION_UNAVAILABLE");
+        assert!(!err.to_string().contains("ui_workspace_identity_v1"));
+        assert_eq!(
+            core_counts(&store).await,
+            fresh,
+            "fresh DB resolve must not write identity/config/jobs/audit rows: {body}"
+        );
+    }
+    // Invalid requests are refused at the boundary (422) before any state read and write nothing.
+    for body in [
+        json!({"purpose": "answer"}),
+        json!({"purpose": "answer", "lane": "deep", "fallback_mode": "explicit",
+               "fallback": ["openai/m0", "openai/m1", "openai/m2", "openai/m3", "openai/m4",
+                            "openai/m5", "openai/m6", "openai/m7", "openai/m8"]}),
+        json!({"purpose": "answer", "lane": "deep", "allow_fallback": true}),
+    ] {
+        let (status, err) = call(&app, "POST", "/api/v1/model-providers/resolve", "human", body.clone()).await;
+        assert_eq!(status, 422, "body {body} answered {err}");
+        assert_eq!(err["error"], "MODEL_RESOLVE_REQUEST_INVALID");
+        assert_eq!(core_counts(&store).await, fresh, "invalid resolve wrote state: {body}");
+    }
+
+    // ---- existing v1 GET actively initializes the workspace (unchanged old behavior) ----
+    let (status, initial) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(initial["revision"], 0);
+    let initialized = core_counts(&store).await;
+    assert_eq!(initialized.identity, 1, "the v1 GET initialized the workspace identity once");
+    assert_eq!(initialized.changes, fresh.changes + 1, "exactly one identity INSERT");
+    assert!(initialized.workspace_meta > fresh.workspace_meta);
+
+    // Initialized but no config row, no embedding binding: every P19 read is zero-write.
+    let unconfigured = [
+        json!({"purpose": "answer", "lane": "deep"}),
+        json!({"purpose": "embedding", "lane": "deep"}),
+        json!({"purpose": "speech", "lane": "fast"}),
+        json!({"purpose": "answer", "lane": "deep", "model": "lmstudio/not-a-registered-model"}),
+        json!({"purpose": "answer", "lane": "deep", "allow_fallback": true}),
+    ];
+    for body in unconfigured {
+        let (status, response) = call(&app, "POST", "/api/v1/model-providers/resolve", "human", body.clone()).await;
+        assert!(status == 200 || status == 422, "body {body} answered {status} {response}");
+        assert_eq!(core_counts(&store).await, initialized, "unbound resolve wrote state: {body}");
+    }
+    assert_eq!(
+        call(&app, "GET", "/api/v1/model-providers", "human", json!({})).await.0,
+        200
+    );
+    assert_eq!(
+        call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await,
+        (200, initial.clone())
+    );
+    assert_eq!(core_counts(&store).await, initialized, "initialized GET model-configuration wrote state");
+
+    // ---- configured with the complete fixed embedding binding: reads succeed and stay zero-write ----
+    let logical = configuration(&initial, INDEX_EMBEDDING);
+    let save = json!({"expected_revision": 0, "configuration": logical});
+    let (status, saved) = call(&app, "PUT", "/api/v1/model-configuration", "human", save.clone()).await;
+    assert_eq!(status, 200);
+    assert_eq!(saved["revision"], 1);
+    let bound = core_counts(&store).await;
+    assert_eq!(bound.changes, initialized.changes + 1, "the explicit PUT is the only write");
+    assert_eq!(bound.identity, 1);
+
+    let (status, config_after) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(config_after["revision"], 1);
+    assert_eq!(core_counts(&store).await, bound, "v1 GET after configuration wrote state");
+
+    let read_bodies = [
+        json!({"purpose": "answer", "lane": "deep"}),
+        json!({"purpose": "embedding", "lane": "deep"}),
+        json!({"purpose": "embedding", "lane": "fast"}),
+        json!({"purpose": "document_check", "lane": "deep"}),
+        json!({"purpose": "embedding", "lane": "deep", "model": "lmstudio/not-a-registered-model"}),
+        json!({"purpose": "embedding", "lane": "deep", "fallback_mode": "explicit",
+               "fallback": ["openai/text-embedding-3-small"]}),
+        json!({"purpose": "embedding", "lane": "deep", "fallback_mode": "explicit",
+               "fallback": ["lmstudio/text-embedding-qwen3-embedding-0.6b"]}),
+    ];
+    for body in read_bodies {
+        let (status, response) = call(&app, "POST", "/api/v1/model-providers/resolve", "human", body.clone()).await;
+        assert!(matches!(status, 200 | 409 | 422), "body {body} answered {status} {response}");
+        assert_eq!(core_counts(&store).await, bound, "configured resolve wrote state: {body}");
+    }
+    let (status, preserved) = call(
+        &app, "POST", "/api/v1/model-providers/resolve", "human",
+        json!({"purpose": "embedding", "lane": "deep"}),
+    ).await;
+    assert_eq!(status, 200);
+    assert_eq!(preserved["embedding_identity"]["preserved"], true);
+    assert_eq!(preserved["embedding_identity"]["index_persisted"], false);
+    assert_eq!(core_counts(&store).await, bound, "successful preserved embedding resolve wrote state");
+    let (status, _) = call(&app, "GET", "/api/v1/model-providers", "machine", json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(core_counts(&store).await, bound, "configured GET model-providers wrote state");
+
+    // A refused human-only PUT (machine actor) must not write or create any row.
+    let mut stale = logical.clone();
+    stale["revision"] = json!(1);
+    let (status, _) = call(
+        &app, "PUT", "/api/v1/model-configuration", "machine",
+        json!({"expected_revision": 1, "configuration": stale}),
+    ).await;
+    assert_eq!(status, 403);
+    assert_eq!(core_counts(&store).await, bound, "unauthorized PUT wrote state");
+
+    // ---- capability gate read: zero write on both success and fail-closed refusal ----
+    let before_gate = core_counts(&store).await;
+    inject(&db, "ALTER TABLE capability_settings RENAME TO capability_settings_r41_unavailable");
+    for (body, gate) in [
+        (json!({"purpose": "answer", "lane": "deep"}), "machine.answer"),
+        (json!({"purpose": "embedding", "lane": "deep"}), "search.semantic"),
+    ] {
+        let (status, err) = call(&app, "POST", "/api/v1/model-providers/resolve", "human", body.clone()).await;
+        assert_eq!(status, 503, "body {body} answered {err}");
+        assert_eq!(err["error"], "MODEL_CAPABILITY_GATE_UNAVAILABLE");
+        assert!(!err.to_string().contains(gate));
+        let during = core_counts(&store).await;
+        assert_eq!(
+            read_only_fields(&during),
+            read_only_fields(&before_gate),
+            "failed gate read wrote state for {body}"
+        );
+        assert_eq!(during.capability_settings, -1, "table is hidden during the fault injection");
+    }
+    inject(&db, "ALTER TABLE capability_settings_r41_unavailable RENAME TO capability_settings");
+    let after_gate = core_counts(&store).await;
+    assert_eq!(after_gate, before_gate, "gate fail-closed must leave all state unchanged");
+    let (status, preserved_again) = call(
+        &app, "POST", "/api/v1/model-providers/resolve", "human",
+        json!({"purpose": "embedding", "lane": "deep"}),
+    ).await;
+    assert_eq!(status, 200);
+    assert_eq!(preserved_again, preserved);
+    assert_eq!(core_counts(&store).await, before_gate, "gate read on success wrote state");
+}
+
 #[tokio::test]
 async fn registry_resolver_v1_configuration_and_sqlite_restart_stay_consistent_without_real_calls() {
     let dir = tempfile::tempdir().unwrap();
@@ -150,6 +384,13 @@ async fn registry_resolver_v1_configuration_and_sqlite_restart_stay_consistent_w
     let (status, machine_registry) = call(&app, "GET", "/api/v1/model-providers", "machine", json!({})).await;
     assert_eq!(status, 200);
     assert_eq!(machine_registry, registry);
+
+    // R4.1: the resolver no longer initializes a fresh DB (see the dedicated zero-write test).
+    // The existing v1 GET keeps its old active-initialization behavior; use it as the explicit
+    // test setup so the resolver reads the revision-0 configuration.
+    let (status, initial_config) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(initial_config["revision"], 0);
 
     // ---- resolver: positive routes across purposes, all NOT_WIRED, with honest readiness ----
     let (status, answer) = call(
@@ -252,6 +493,10 @@ async fn registry_resolver_v1_configuration_and_sqlite_restart_stay_consistent_w
     assert_eq!(embedding["embedding_identity"]["index_model_id"], INDEX_EMBEDDING);
     assert_eq!(embedding["embedding_identity"]["state"], "NO_EXISTING_BINDING");
     assert_eq!(embedding["embedding_identity"]["migration"], "NOT_PERFORMED");
+    assert_eq!(embedding["embedding_identity"]["index_persisted"], false);
+    assert_eq!(embedding["embedding_identity"]["dimension"], "UNKNOWN");
+    assert_eq!(embedding["embedding_identity"]["model_version"], "UNVERIFIED");
+    assert_eq!(embedding["embedding_identity"]["identity_basis"], "NO_V1_BINDING");
     assert_eq!(embedding["legacy_configuration"]["v1_purpose"], "embedding");
     assert_eq!(embedding["legacy_configuration"]["binding_present"], false);
     assert_eq!(embedding["legacy_configuration"]["permission_gate"], "search.semantic");
@@ -409,6 +654,10 @@ async fn registry_resolver_v1_configuration_and_sqlite_restart_stay_consistent_w
     assert_eq!(bound_embedding["embedding_identity"]["preserved"], true);
     assert_eq!(bound_embedding["embedding_identity"]["state"], "PRESERVED");
     assert_eq!(bound_embedding["embedding_identity"]["migration"], "NOT_REQUIRED");
+    assert_eq!(bound_embedding["embedding_identity"]["index_persisted"], false);
+    assert_eq!(bound_embedding["embedding_identity"]["dimension"], "UNKNOWN");
+    assert_eq!(bound_embedding["embedding_identity"]["model_version"], "UNVERIFIED");
+    assert_eq!(bound_embedding["embedding_identity"]["identity_basis"], "FULL_V1_IDENTITY_MATCH");
     assert_eq!(bound_embedding["execution"]["invoked"], false);
     let legacy = &bound_embedding["legacy_configuration"];
     assert_eq!(legacy["revision"], 1);
@@ -495,6 +744,161 @@ async fn registry_resolver_v1_configuration_and_sqlite_restart_stay_consistent_w
     let (status, conflict) = call(&app, "PUT", "/api/v1/model-configuration", "human", stale_body).await;
     assert_eq!(status, 409);
     assert_eq!(conflict["error"], "MODEL_CONFIGURATION_CONFLICT");
+}
+
+/// Save one valid v1 configuration mutated from the canonical fixture on its own fresh Core DB,
+/// issue the given resolve requests, and verify the v1 configuration readback is unchanged.
+async fn resolve_with_v1_embedding_binding(
+    mutate: impl FnOnce(&mut Value),
+    requests: Vec<Value>,
+) -> Vec<(u16, Value)> {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("db");
+    let staging = dir.path().join("staging");
+    let app = core(&db, &staging).await;
+    let (status, initial) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(status, 200);
+    let mut logical = configuration(&initial, INDEX_EMBEDDING);
+    mutate(&mut logical);
+    let (status, saved) = call(
+        &app, "PUT", "/api/v1/model-configuration", "human",
+        json!({"expected_revision": 0, "configuration": logical}),
+    ).await;
+    assert_eq!(status, 200, "scenario v1 configuration must be valid: {saved}");
+    assert_eq!(saved["revision"], 1);
+    let mut out = Vec::new();
+    for body in requests {
+        out.push(call(&app, "POST", "/api/v1/model-providers/resolve", "human", body).await);
+    }
+    let (status, stored) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(stored, saved, "a refused embedding resolve must not rewrite the old v1 binding");
+    out
+}
+
+#[tokio::test]
+async fn embedding_identity_requires_full_v1_binding_identity_not_just_the_same_model_id() {
+    let deep = json!({"purpose": "embedding", "lane": "deep"});
+    let fast = json!({"purpose": "embedding", "lane": "fast"});
+    // Each scenario starts from a valid v1 configuration (fresh DB) with the same fixed model id
+    // but one identity dimension that is not the proven local index binding. Every one must be
+    // refused with 409 NEEDS_INDEX_REBUILD and must leave the old binding exactly as stored.
+    let scenarios: Vec<(&str, &str, fn(&mut Value))> = vec![
+        ("same qwen, protocol ollama", "protocol", |c| {
+            c["profiles"]["local-embed"]["protocol"] = json!("ollama");
+        }),
+        ("same qwen, other loopback port", "endpoint", |c| {
+            c["profiles"]["local-embed"]["endpoint"] = json!("http://127.0.0.1:1235/v1");
+        }),
+        ("same qwen, loopback path without /v1", "endpoint", |c| {
+            c["profiles"]["local-embed"]["endpoint"] = json!("http://127.0.0.1:1234");
+        }),
+        ("same qwen, IPv6 loopback not used by the worker", "endpoint", |c| {
+            c["profiles"]["local-embed"]["endpoint"] = json!("http://[::1]:1234/v1");
+        }),
+        ("same qwen, bound credential", "credential_binding", |c| {
+            c["profiles"]["local-embed"]["credential_ref"] = json!(format!("aak_cred_{}", "a".repeat(32)));
+        }),
+    ];
+    for (name, dimension, mutate) in scenarios {
+        let mut replies = resolve_with_v1_embedding_binding(mutate, vec![deep.clone()]).await;
+        let (status, refusal) = replies.pop().unwrap();
+        assert_eq!(status, 409, "{name}: {refusal}");
+        assert_eq!(refusal["error"], "NEEDS_INDEX_REBUILD", "{name}");
+        let message = refusal["message"].as_str().unwrap();
+        assert!(message.contains(dimension), "{name}: message {message} must name {dimension}");
+        let text = refusal.to_string();
+        for secret in ["127.0.0.1", "1235", "api.openai.com", "aak_cred_"] {
+            assert!(!text.contains(secret), "{name}: refusal leaked {secret}");
+        }
+    }
+
+    // Both lanes participate: a good deep binding plus a bad fast binding is unconfirmed for
+    // fast and deep; a bad deep binding plus a good fast binding is unconfirmed for both too.
+    let fast_profile = |protocol: &str| {
+        json!({
+            "endpoint": "http://127.0.0.1:1234/v1", "protocol": protocol,
+            "model": INDEX_EMBEDDING, "credential_ref": null,
+            "max_tokens": 2048, "timeout_s": 30
+        })
+    };
+    let replies = resolve_with_v1_embedding_binding(
+        |c| {
+            c["profiles"]["fast-embed"] = fast_profile("ollama");
+            c["bindings"].as_array_mut().unwrap()
+                .push(json!({"purpose": "embedding", "lane": "fast", "profile_id": "fast-embed"}));
+        },
+        vec![deep.clone(), fast.clone()],
+    ).await;
+    for (status, refusal) in replies {
+        assert_eq!(status, 409, "{refusal}");
+        assert_eq!(refusal["error"], "NEEDS_INDEX_REBUILD");
+    }
+    let replies = resolve_with_v1_embedding_binding(
+        |c| {
+            c["profiles"]["local-embed"]["protocol"] = json!("ollama");
+            c["bindings"].as_array_mut().unwrap()
+                .push(json!({"purpose": "embedding", "lane": "fast", "profile_id": "local-embed"}));
+        },
+        vec![deep.clone(), fast.clone()],
+    ).await;
+    for (status, refusal) in replies {
+        assert_eq!(status, 409, "{refusal}");
+        assert_eq!(refusal["error"], "NEEDS_INDEX_REBUILD");
+    }
+
+    // Both lanes carry the complete fixed identity: both resolve preserved with no migration.
+    let replies = resolve_with_v1_embedding_binding(
+        |c| {
+            c["profiles"]["fast-embed"] = fast_profile("openai");
+            c["bindings"].as_array_mut().unwrap()
+                .push(json!({"purpose": "embedding", "lane": "fast", "profile_id": "fast-embed"}));
+        },
+        vec![deep.clone(), fast.clone()],
+    ).await;
+    for (status, route) in replies {
+        assert_eq!(status, 200, "{route}");
+        let identity = &route["embedding_identity"];
+        assert_eq!(identity["preserved"], true);
+        assert_eq!(identity["state"], "PRESERVED");
+        assert_eq!(identity["migration"], "NOT_REQUIRED");
+        assert_eq!(identity["existing_model_id"], INDEX_EMBEDDING);
+        assert_eq!(identity["index_persisted"], false);
+        assert_eq!(identity["dimension"], "UNKNOWN");
+        assert_eq!(identity["model_version"], "UNVERIFIED");
+        assert_eq!(identity["identity_basis"], "FULL_V1_IDENTITY_MATCH");
+    }
+
+    // A cloud https OpenAI endpoint cannot even be stored as an embedding binding through the
+    // valid v1 configuration: `openai-buffered` profiles are restricted to `material`. This is
+    // defense in depth; the domain full-identity rule separately rejects any https endpoint.
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("db");
+    let staging = dir.path().join("staging");
+    let app = core(&db, &staging).await;
+    let (status, initial) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(status, 200);
+    let mut cloud = configuration(&initial, INDEX_EMBEDDING);
+    cloud["profiles"]["cloud-embed"] = json!({
+        "endpoint": "https://api.openai.com/v1", "protocol": "openai-buffered",
+        "model": INDEX_EMBEDDING, "credential_ref": format!("aak_cred_{}", "a".repeat(32)),
+        "max_tokens": 2048, "timeout_s": 30
+    });
+    cloud["bindings"] = json!([{"purpose": "embedding", "lane": "deep", "profile_id": "cloud-embed"}]);
+    let (status, refused) = call(
+        &app, "PUT", "/api/v1/model-configuration", "human",
+        json!({"expected_revision": 0, "configuration": cloud}),
+    ).await;
+    assert_eq!(status, 422, "{refused}");
+    assert_eq!(refused["error"], "MODEL_CONFIGURATION_INVALID");
+    let (status, stored) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(stored["revision"], 0);
+    assert_eq!(stored["bindings"], json!([]));
+    let (status, embedding) = call(&app, "POST", "/api/v1/model-providers/resolve", "human", deep).await;
+    assert_eq!(status, 200);
+    assert_eq!(embedding["embedding_identity"]["preserved"], false);
+    assert_eq!(embedding["embedding_identity"]["state"], "NO_EXISTING_BINDING");
 }
 
 #[tokio::test]
@@ -620,6 +1024,11 @@ async fn resolver_fails_closed_when_a_known_permission_gate_cannot_be_read() {
     let db = dir.path().join("db");
     let staging = dir.path().join("staging");
     let app = core(&db, &staging).await;
+    // R4.1: resolve no longer initializes a fresh DB, so use the existing v1 GET (which keeps
+    // its active-initialization behavior) as setup before testing the known-gate reads.
+    let (status, initial) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(initial["revision"], 0);
     // Sanity: the known gates read ENABLED by default (absent row means enabled).
     for (body, gate) in [
         (json!({"purpose": "answer", "lane": "deep"}), "machine.answer"),
@@ -675,6 +1084,10 @@ async fn capture_r4_contract_fixtures_once() {
     let app = core(&db, &staging).await;
     let (_, registry) = call(&app, "GET", "/api/v1/model-providers", "human", json!({})).await;
     write("registry", &registry);
+    // R4.1: resolve is read-only and fails closed on a fresh DB; initialize exactly as a real
+    // client does through the existing v1 GET, which keeps its old initialization behavior.
+    let (s, _) = call(&app, "GET", "/api/v1/model-configuration", "human", json!({})).await;
+    assert_eq!(s, 200);
     let (_, answer) = call(&app, "POST", "/api/v1/model-providers/resolve", "human", json!({"purpose":"answer","lane":"deep"})).await;
     write("resolve-answer-deep", &answer);
     let (_, speech) = call(&app, "POST", "/api/v1/model-providers/resolve", "human", json!({"purpose":"speech","lane":"fast"})).await;

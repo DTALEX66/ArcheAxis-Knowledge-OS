@@ -2,10 +2,11 @@
   "schema": "archeaxis.generated-artifact-manifest/v1",
   "artifact_name": "oss-reuse-crosswalk-20261008",
   "recorded_at": "2026-12-25",
+  "publication_updated_at": "2026-12-26",
   "decision": {
     "what": "The generator is tracked; the full tables it produces are not.",
     "why": "A 20,584-line / 992,500-byte machine-generated table is a build output, not a source of truth: every byte of it is derivable from the tracked generator plus the tracked inputs named below. Committing it makes every future edit to any input either a stale table in Git or a 20k-line diff, and it hides the fact that the table's own embedded provenance can be out of date.",
-    "authority": "AGENTS.md 3. Safety Rules - project-owned development outputs use the ignored <repo>/.project-local/ root; do not commit generated databases or caches.",
+    "authority": "AGENTS.md 3. Safety Rules - project-owned development outputs stay in the ignored project-local run root; do not commit generated databases or caches.",
     "incoming_payload": "The full tables remain in commit 15f79cf7fc35a2bcd56f82480fe2ca6a90c9f0a5 on branch codex/oss-reuse-templates-20261008. Nothing was deleted from history; this branch simply tracks the pointer instead of the payload."
   },
   "generator": {
@@ -27,12 +28,46 @@
     "<artifact_root>/OSS-REUSE-CROSSWALK-20261008.json"
   ],
   "producing_command_note": "One invocation writes both tables: --output receives the JSON and the script derives the sibling CSV from output.with_suffix('.csv').",
+  "publication": {
+    "private_evidence_published": false,
+    "local_artifact_root_published": false,
+    "generated_tables_published": false,
+    "public_pointers": [
+      "public_acceptance_index",
+      "public_evidence_hashes",
+      "generator",
+      "inputs",
+      "outputs",
+      "portability"
+    ],
+    "note": "Only this tracked manifest, its public digest markers and the public acceptance index are published. The private intake report, local run-artifact root, raw logs and the two generated tables are not published and are not required to exist for verification."
+  },
+  "public_acceptance_index": {
+    "path": "docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md",
+    "anchor": "b10",
+    "locator": "docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md#b10",
+    "section_title": "B10 仓库 / 存储 / 供应链治理",
+    "published": true,
+    "section_sha256_recorded": "50f82b3cd188c9d448456d7b018d986c62bc0992ebb8f7df54e484cdfa1192a2",
+    "section_sha256_scope": "LF-normalised bytes of docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md from the line '<a id=\"b10\"></a>' up to (excluding) the line '<a id=\"b11\"></a>'",
+    "section_sha256_status": "RECORDED_NOT_GATED",
+    "section_sha256_recorded_at": "2026-12-26",
+    "recompute_command": [
+      "<python>",
+      "-c",
+      "import hashlib,pathlib;t=pathlib.Path('docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md').read_text(encoding='utf-8').replace('\\r\\n','\\n');print(hashlib.sha256(t[t.index('<a id=\"b10\"></a>'):t.index('<a id=\"b11\"></a>')].encode()).hexdigest())"
+    ],
+    "note": "The acceptance index is a living public document edited by other rounds; only the B10 section text was recorded, and its recorded digest is informational, not a test gate. The whole-file digest is deliberately not recorded or gated. Recompute/update section_sha256_recorded only when the B10 section text changes; edits in other sections are not drift. The manifest tests assert that the anchor resolves and the public hash markers are present and self-consistent, not that this recorded section digest still matches."
+  },
   "artifact_root": {
-    "layout_rule": ".project-local/runs/<identity>/<run-id>/artifacts/ (scripts/runtime/dev.py layout())",
+    "published": false,
+    "availability": "LOCAL_ONLY_NOT_PUBLISHED",
+    "layout_rule": "ignored project-local runs/<identity>/<run-id>/artifacts/ root (scripts/runtime/dev.py layout()); local-only and never tracked",
     "identity_rule": "sha256(absolute worktree root, casefolded).hexdigest()[:10]",
     "run_id": "dsh-r2-b10-crosswalk",
     "recording_scope": "2026-12-25 B10 repair refresh: reconciled capability registry (11->23 entries) and supply-chain ledger (79->83 components; C058 updated for Radix Select 2.3.8 + Floating UI, C059-C062 appended). Regenerated both tables from tracked inputs; historical pool and A-E decisions unchanged; no runtime qualification.",
-    "relative_path_at_recording": ".project-local/runs/be268a2d33/dsh-r2-b10-crosswalk/artifacts"
+    "local_path_published": false,
+    "local_path_note": "The concrete run-artifact path present at recording was removed from published provenance in R4.1 (2026-12-26). The generated tables remain local-only; reproducibility is asserted from the tracked generator plus the six tracked inputs via outputs.*.sha256_portable."
   },
   "inputs": {
     "docs/history/planning-blueprint-absorption/2026-09-29/package-unpacked/AAOS_OSS_RESEARCH_POOL_369_2026-08-11.csv": {
@@ -120,13 +155,32 @@
     "why_two_digests": "build_oss_reuse_inventory.py writes the JSON with Path.write_text in text mode and the CSV through csv.writer without an explicit lineterminator, so on Windows both land as CRLF while .gitattributes pins tracked text to LF. sha256 is what this machine wrote; sha256_portable is the same bytes with CRLF folded to LF and is the value a checker must assert after regenerating.",
     "asserted_field": "outputs.*.sha256_portable"
   },
+  "public_evidence_hashes": {
+    "algorithm": "sha256",
+    "published": true,
+    "generator_sha256": "fd7c0fba44eae10175defdadc3285358ac5b13abc741560db9c2fedceb981dbf",
+    "outputs_json_sha256_portable": "e030a537298c0ecfe4ed53d9cc0ac230bd8e22367bf45c59e12739c7d22e90e1",
+    "outputs_csv_sha256_portable": "199b7b8b506475c04250c545d6118207656f008ed96cf1426d2c463f95acc4ee",
+    "record_count": 745,
+    "source_input_sha256": {
+      "docs/history/planning-blueprint-absorption/2026-09-29/package-unpacked/AAOS_OSS_RESEARCH_POOL_369_2026-08-11.csv": "7a9e032739cefa6c8db1acc7be83a64d80740691409928c9eed2294565fb942f",
+      "docs/history/repository-consolidation-20261019/current/AAOS-OSS-DONOR-DISPOSITION-V2-20261002.json": "29810dc3978cd90f4bcf8a8859e489655d3a52ff564eabb80ae17c52a82d2917",
+      "docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml": "a133b785baaf36428fee05ab0a83642d55897b5321db2cf609bea0455ea456dc",
+      "docs/truth/SUPPLY_CHAIN_LEDGER.json": "80be81bd9f3d7e99b4eda5a70df3b57bf0dff1fa3e46efd086c06a00d20d0541",
+      "inspiration_research/resources/open_source_absorption_ledger.json": "d2f9c86df91ba61d78e15fb98141e7e67f8c143fab28efe602623c3d14c58296",
+      "inspiration_research/resources/open_source_project_registry.json": "85fe880cdd5292a13946c46e9cb03c47310025126f6115f15489e5bbad94a312"
+    },
+    "contract": "outputs_json_sha256_portable and outputs_csv_sha256_portable are the cross-machine assertions and match outputs.*.sha256_portable; generator_sha256 matches generator.sha256; source_input_sha256 matches inputs.*.sha256_of_bytes_read_by_generator (raw-byte hashes of the tracked inputs); record_count matches outputs.json.record_count and outputs.csv.data_rows. tests/workflow/test_oss_reuse_artifact_manifest.py cross-checks every marker against its detailed field."
+  },
   "verify": {
     "command": "<python> -m pytest tests/workflow/test_oss_reuse_artifact_manifest.py",
     "checks": [
       "the manifest exists and parses",
       "the tracked generator still hashes to the value recorded here",
       "regenerating from the tracked inputs reproduces sha256_portable for both tables",
-      "a payload present at the recorded artifact root matches the manifest byte for byte",
+      "the manifest's public hash markers agree with generator, inputs and outputs",
+      "the public acceptance index anchor B10 exists and the manifest records no private intake or local-run paths",
+      "the local run-artifact root is marked not published and is not required to exist for verification",
       "neither generated table is tracked by Git again"
     ],
     "failure_meaning": "Any of these failing means the table a reader would find no longer corresponds to the tracked inputs. It does not mean the rows are wrong; it means the pairing is stale and must be regenerated and re-recorded."
@@ -135,7 +189,8 @@
     "That any row's verdict is correct. The manifest proves the payload is reproducible, nothing more.",
     "That the tables were verified in the incoming commit. The committed payload hashes two of its six inputs at values that match no committed revision of those files; see the integration report.",
     "Any installation, packaged-desktop or release qualification.",
-    "This current-input regeneration fingerprint is not exact-HEAD/CI, installed-runtime or Owner qualification."
+    "This current-input regeneration fingerprint is not exact-HEAD/CI, installed-runtime or Owner qualification.",
+    "That the local run artifacts or the private intake report exist on another machine or are published; both are local-only and neither is required for verification."
   ],
   "tracked_pointer_replacements": {
     "docs/truth/SUPPLY_CHAIN_LEDGER.json": "current_crosswalk names this current provenance manifest; archived disposition overlay retains its original locator and resolves to the archived manifest through authority_routes"
@@ -166,7 +221,9 @@
     "candidate_recommendations": "docs/truth/SUPPLY_CHAIN_LEDGER.json (audit_20261112, decision); generated A-E categories remain historical qualified-decision projections"
   },
   "refresh_20261225": {
-    "report": "workspace/intake/20261225-dsh-backend/B10-R2-SUPPLY-CHAIN-REPAIR.md",
+    "report": "docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md#b10",
+    "report_kind": "public_acceptance_index_anchor",
+    "private_evidence_published": false,
     "source_commit": "398a1eebf5f35746f8278dde959e25b583f0221b",
     "status": "TRACKED_INPUT_REFRESH_NOT_RUNTIME_VERDICT",
     "prior": {
@@ -183,7 +240,7 @@
     "multi_source_groups": 151,
     "historical_pool_unique_normalized_names": 369,
     "candidate_recommendations": "docs/truth/SUPPLY_CHAIN_LEDGER.json (C058, C059-C062); generated A-E categories remain historical qualified-decision projections",
-    "regenerated_by": "scripts/audit/build_oss_reuse_inventory.py (tracked); artifact at artifact_root.relative_path_at_recording",
-    "source_state": "HEAD 398a1eeb plus uncommitted B10 repair edits (ledger + manifest + generated binding + route registry); no commit/push performed by task-10"
+    "regenerated_by": "scripts/audit/build_oss_reuse_inventory.py (tracked); generated tables are local-only and not published; public digest markers are under public_evidence_hashes",
+    "source_state": "Historical recording basis: HEAD 398a1eeb plus uncommitted B10 repair edits (ledger + manifest + generated binding + route registry); no commit/push performed by task-10. This is not a claim about later commits, exact-HEAD/CI or runtime qualification."
   }
 }

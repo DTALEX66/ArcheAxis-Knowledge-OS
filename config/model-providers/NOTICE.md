@@ -2,7 +2,26 @@
 
 This directory tracks a **read-only, offline catalog** used by the AAOS Core purpose
 resolver. It does not enable a model, authorize an outbound call, store a credential or
-claim that any model was invoked. No prices are vendored or claimed.
+claim that any model was invoked. It declares no real-time price and makes no billing or
+cost promise, contains no personal credentials or keys, and issues no requests.
+
+## What the raw upstream files contain, and what the snapshot drops
+
+The unmodified vendored upstream files under `upstream/` are a snapshot of a public
+catalog and contain **historical public catalog data**, including **historical public
+price fields** (`data/models.json` → `pricing` with `perMillionTokens` amounts) and
+**endpoint/documentation URLs** (`data/providers.json` → `endpointConfigs` `baseUrl`,
+`metadata.website` docs/billing/model links). Those raw files are kept only so the
+curated snapshot can be recomputed and audited; they are never loaded at runtime.
+
+The generated runtime snapshot `registry.json` **drops** all price fields, endpoint
+fields and documentation-URL fields — the curated selection does not copy them. The
+snapshot has no price, credential, endpoint or account data, and its
+`policy.real_prices` flag is `false`. Historical prices in the raw files are not a
+real-time price: there is no price, billing or cost claim in the snapshot, the
+resolver output or this notice. The `metadata.website.apiKey` entries in the raw
+upstream provider catalog are public console/documentation URLs, not API keys; no
+personal credential or secret is vendored here.
 
 ## Vendored upstream (MIT)
 
@@ -57,8 +76,9 @@ The registry contains no keys, tokens, account data, endpoints or credentials, a
 a link never grants egress. Any outbound model call still needs the existing per-call owner
 authorization and a separately bound credential managed outside this catalog.
 
-Historical research material may mention prices or plan tiers. That is **historical
-research information, not a real-time price**: this registry drops all price fields
+Historical research material and the raw upstream JSON may mention prices or plan tiers.
+That is **historical research / historical public catalog information, not a real-time
+price**: the generated registry drops all price, endpoint and documentation-URL fields
 (`policy.real_prices: false`) and makes no real-time price, billing or cost promise.
 
 ## Generated snapshot
@@ -74,8 +94,9 @@ The snapshot carries only the selected providers (`openai`, `anthropic`, `gemini
 `ollama`, `lmstudio`, plus the existing local `local-kokoro` voice channel), selected
 models and metadata needed for capability/licence checks. Upstream pricing fields,
 credentials, endpoints and account data are **not** copied into the snapshot. The full
-upstream data files stay under `upstream/` so the snapshot can be recomputed, not to be
-loaded at runtime.
+upstream data files (including the historical public catalog price fields and
+endpoint/documentation URLs noted above) stay under `upstream/` so the snapshot can be
+recomputed, not to be loaded at runtime.
 
 ## Official SDK pins (metadata only)
 
@@ -103,7 +124,7 @@ unchanged. Real calls were **not** made; cloud
 provider service terms, credentials and per-call authorization remain unverified and
 un-granted.
 
-## Boundary of this slice (R4)
+## Boundary of this slice (R4/R4.1)
 
 - Resolver output is a **plan**, not an execution result. `execution.invoked` is always
   `false`, `execution.real_calls` is always `0`, and `execution.state` is `NOT_WIRED` or
@@ -113,20 +134,33 @@ un-granted.
   existing Kokoro channel with no external SDK), `NOT_WIRED` or
   `EXISTING_CHANNEL_NOT_WIRED`, and `NOT_GRANTED`; `wired` is always `false`.
 - `embedding`: the actual index identity is fixed by
-  `crates/archeaxis-api/src/runtime/semantic.rs` (`text-embedding-qwen3-embedding-0.6b`):
-  there is no independent vector index and ranking happens at query time against that fixed
-  embedding identity. The primary embedding model **and every fallback candidate** must
-  have that `model_id`; a cross-identity embedding model is refused with
-  `409 NEEDS_INDEX_REBUILD` even when no v1 binding exists. Any existing v1
-  `model-configuration` embedding binding that conflicts with the fixed identity is also
+  `crates/archeaxis-api/src/runtime/semantic.rs` (`text-embedding-qwen3-embedding-0.6b`)
+  and the semantic worker `services/python-workers/search/semantic_ranking.py`
+  (`BASE = "http://127.0.0.1:1234"`, `POST /v1/embeddings`): there is no independent
+  persistent vector index and ranking happens at query time against that fixed embedding
+  identity on the local LM Studio OpenAI-compatible endpoint. The primary embedding
+  model **and every fallback candidate** must be the fixed model on the fixed provider
+  (`lmstudio`, v1 protocol `openai`); a cross-identity or same-named model on another
+  provider/protocol (e.g. `ollama`) is refused with `409 NEEDS_INDEX_REBUILD` even when
+  no v1 binding exists. Any existing v1 `model-configuration` embedding binding (in
+  either lane) that does not carry that complete fixed identity is also
   `409 NEEDS_INDEX_REBUILD`, and the old binding is never rewritten.
 - Without a v1 embedding binding the resolver does **not** claim the existing index is
   preserved: `embedding_identity` reports `preserved: false`,
   `existing_model_id: null`, `state: "NO_EXISTING_BINDING"`,
-  `migration: "NOT_PERFORMED"` and `index_model_id:
-  "text-embedding-qwen3-embedding-0.6b"`. With a matching binding it reports
-  `preserved: true`, `state: "PRESERVED"`, `migration: "NOT_REQUIRED"`. This is plan-only
-  information: no index migration or rebuild is performed or authorized here.
+  `migration: "NOT_PERFORMED"`, `identity_basis: "NO_V1_BINDING"` and `index_model_id:
+  "text-embedding-qwen3-embedding-0.6b"`. With **every** existing v1 embedding binding
+  carrying the complete fixed binding identity (model, `lmstudio` provider, v1 protocol
+  `openai`, endpoint `http://127.0.0.1:1234/v1`, no bound credential) it reports
+  `preserved: true`, `state: "PRESERVED"`, `migration: "NOT_REQUIRED"`,
+  `identity_basis: "FULL_V1_IDENTITY_MATCH"`. A same-named model with another protocol,
+  endpoint (cloud HTTPS, another loopback port/path or host), another provider or a bound
+  credential is **not** proven to be the fixed index: it is refused with
+  `409 NEEDS_INDEX_REBUILD`. `index_persisted` is always `false`; `dimension` is
+  `"UNKNOWN"` and `model_version` is `"UNVERIFIED"` (neither is persisted or invented).
+  This is plan-only information: no persistent vector index exists, and no index
+  migration or rebuild is performed or authorized here (`migration: "NOT_REQUIRED"` for a
+  proven full identity does not claim any migration).
 - `legacy_configuration` is the read-only first step of gradual unification. It reads the
   existing v1 `model-configuration` only (no new table or second configuration store) and
   reports whether a binding exists for the purpose/lane, its `profile_id`, whether a
@@ -138,6 +172,16 @@ un-granted.
   `503 MODEL_CAPABILITY_GATE_UNAVAILABLE`; both fail closed without echo of stored content.
   It does not wire execution: `document_check`, `embedding` and `speech` retain their
   existing independent worker/channel and are `NOT_WIRED`/`EXISTING_CHANNEL_NOT_WIRED`.
+- **R4.1 P19 read-only zero-write:** the resolver reads the existing v1 configuration
+  through the real read-only path (`config::read_only`), not the initializing `read`
+  path. On a fresh database with no `ui_workspace_identity_v1` row it fails closed with
+  `503 MODEL_CONFIGURATION_UNAVAILABLE` and writes **nothing**: no workspace identity,
+  config, capability, job, attempt, review or knowledge row is created. `GET
+  /api/v1/model-providers` does not read SQLite at all and writes nothing. After the
+  existing v1 `GET /api/v1/model-configuration` initializes the workspace (that v1 route
+  keeps its old active-initialization behavior), `GET`/`PUT` model configuration and
+  `resolve` read/write only what they already did; successful `resolve`, unknown-model
+  refusals, invalid requests and failed permission-gate reads perform zero SQL writes.
 - `document_check`: the standalone `services/python-workers/machine/document_check.py`
   configuration is not rewired; the resolver only names a candidate route (`NOT_WIRED`).
 - `speech`: the existing local Kokoro voice stays the only channel; it is registered as

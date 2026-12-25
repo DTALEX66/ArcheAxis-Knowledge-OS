@@ -43,6 +43,12 @@ TRACKED_TABLES = (
 VERIFY_SCRATCH = (ROOT / ".project-local" / "runs"
                   / hashlib.sha256(str(ROOT).casefold().encode()).hexdigest()[:10]
                   / "oss-manifest-verify" / "artifacts")
+PUBLIC_INDEX = ROOT / "docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md"
+PUBLIC_INDEX_LOCATOR = PUBLIC_INDEX.relative_to(ROOT).as_posix() + "#b10"
+# Tokens that belong to unpublished evidence only. The public manifest must not send a reader to
+# the private intake report or to a machine-local run root; those locations are not reproduced by
+# the public acceptance index and are not required for verification.
+PRIVATE_EVIDENCE_TOKENS = ("workspace/intake", ".project-local", "B10-R2-SUPPLY-CHAIN-REPAIR.md")
 
 CRLF = bytes([13, 10])
 LF = bytes([10])
@@ -174,6 +180,112 @@ def pairing_failures(manifest_path: Path, produced: dict[str, bytes]) -> list[st
     return reasons
 
 
+def public_pointer_failures(manifest_path: Path, *, index_path: Path | None = None) -> list[str]:
+    """Every way the published provenance can still name unpublished evidence or lose its digest markers.
+
+    The acceptance index is a living public document edited by other rounds; its B10 section digest is
+    recorded for readers but deliberately not asserted here, because edits to other sections (or later
+    updates to B10) must not turn a correct provenance pointer into a false failure. What is asserted:
+    the anchor exists, no private intake or local-run path is recorded, and every public digest marker
+    agrees with the detailed generator/inputs/outputs fields that the pairing checker already verifies.
+    """
+    index_path = index_path or PUBLIC_INDEX
+    if not manifest_path.is_file():
+        return [f"manifest-missing: {manifest_path} is absent, so no public provenance pointers exist"]
+    text = manifest_path.read_text(encoding="utf-8")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as error:
+        return [f"manifest-unparsable: {error}"]
+    reasons: list[str] = []
+
+    for token in PRIVATE_EVIDENCE_TOKENS:
+        if token in text:
+            reasons.append(f"private-evidence-locator-present: the public manifest still names {token!r}")
+
+    def mapping(value) -> dict:
+        return value if isinstance(value, dict) else {}
+
+    publication = mapping(data.get("publication"))
+    if not publication:
+        reasons.append("publication-missing: the manifest must state what is and is not published")
+    for flag in ("private_evidence_published", "local_artifact_root_published", "generated_tables_published"):
+        if publication.get(flag) is not False:
+            reasons.append(f"publication-flag-not-false[{flag}]: the manifest must state {flag}=false")
+
+    pointer = mapping(data.get("public_acceptance_index"))
+    index_relpath = PUBLIC_INDEX.relative_to(ROOT).as_posix()
+    if not pointer:
+        reasons.append("public-index-missing: the manifest names no public acceptance index anchor")
+    else:
+        if pointer.get("path") != index_relpath:
+            reasons.append("public-index-path-drift: public_acceptance_index.path is not the tracked public index")
+        if pointer.get("anchor") != "b10" or pointer.get("locator") != PUBLIC_INDEX_LOCATOR:
+            reasons.append("public-index-locator-drift: public_acceptance_index must resolve to the B10 anchor")
+        if pointer.get("published") is not True:
+            reasons.append("public-index-not-published: public_acceptance_index.published must be true")
+        recorded = pointer.get("section_sha256_recorded")
+        if not isinstance(recorded, str) or len(recorded) != 64 or any(ch not in "0123456789abcdef" for ch in recorded):
+            reasons.append("public-index-section-hash-malformed: section_sha256_recorded must be a 64-char lowercase sha256")
+        if pointer.get("section_sha256_status") != "RECORDED_NOT_GATED":
+            reasons.append("public-index-section-hash-status: the recorded B10 section digest must be marked RECORDED_NOT_GATED")
+        command = pointer.get("recompute_command")
+        if not (isinstance(command, list) and command and command[0] == "<python>"
+                and any(isinstance(part, str) and "sha256" in part for part in command)):
+            reasons.append("public-index-recompute-command-missing: record how section_sha256_recorded is recomputed")
+    try:
+        index_text = index_path.read_text(encoding="utf-8")
+    except OSError:
+        index_text = ""
+    if '<a id="b10"></a>' not in index_text:
+        reasons.append(f"public-index-anchor-missing: {index_path} does not contain the B10 anchor")
+
+    refresh = mapping(data.get("refresh_20261225"))
+    if not refresh:
+        reasons.append("refresh-block-missing: refresh_20261225 is required")
+    else:
+        if refresh.get("report") != PUBLIC_INDEX_LOCATOR:
+            reasons.append("public-index-pointer-drift[refresh_20261225.report]: report must be the public index anchor")
+        if refresh.get("report_kind") != "public_acceptance_index_anchor":
+            reasons.append("refresh-report-kind-drift: refresh_20261225.report_kind must name the public index anchor")
+        if refresh.get("private_evidence_published") is not False:
+            reasons.append("refresh-private-evidence-flag: refresh_20261225.private_evidence_published must be false")
+
+    artifact_root = mapping(data.get("artifact_root"))
+    if artifact_root.get("published") is not False:
+        reasons.append("artifact-root-publication-flag: artifact_root.published must be false")
+    if "relative_path_at_recording" in artifact_root:
+        reasons.append("artifact-root-local-path-present: the concrete local run-artifact path must not be published")
+
+    markers = mapping(data.get("public_evidence_hashes"))
+    if not markers:
+        reasons.append("public-hash-markers-missing: public_evidence_hashes is required")
+    else:
+        if markers.get("algorithm") != "sha256" or markers.get("published") is not True:
+            reasons.append("public-hash-markers-schema: require algorithm=sha256 and published=true")
+        generator = mapping(data.get("generator"))
+        outputs = mapping(data.get("outputs"))
+        json_out = mapping(outputs.get("json"))
+        csv_out = mapping(outputs.get("csv"))
+        expected = {
+            "generator_sha256": generator.get("sha256"),
+            "outputs_json_sha256_portable": json_out.get("sha256_portable"),
+            "outputs_csv_sha256_portable": csv_out.get("sha256_portable"),
+            "record_count": json_out.get("record_count"),
+        }
+        for field, value in expected.items():
+            if markers.get(field) != value:
+                reasons.append(f"public-hash-marker-drift[{field}]: marker disagrees with the detailed manifest field")
+        if markers.get("record_count") != csv_out.get("data_rows"):
+            reasons.append("public-hash-marker-drift[record_count]: marker disagrees with outputs.csv.data_rows")
+        inputs = mapping(data.get("inputs"))
+        expected_inputs = {path: mapping(meta).get("sha256_of_bytes_read_by_generator")
+                           for path, meta in inputs.items()}
+        if markers.get("source_input_sha256") != expected_inputs:
+            reasons.append("public-hash-marker-drift[source_input_sha256]: marker disagrees with inputs")
+    return reasons
+
+
 def manifest() -> dict:
     return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
 
@@ -259,6 +371,30 @@ def test_the_archived_manifest_retains_its_migration_source_bytes() -> None:
     assert len(raw) == entries[0]["bytes"]
 
 
+# ---------------------------------------------------------------------------------------------
+# Public provenance pointers: no private evidence, explicit public hash markers.
+# ---------------------------------------------------------------------------------------------
+
+def test_the_manifest_points_only_at_public_evidence_and_hash_markers() -> None:
+    assert MANIFEST_PATH.is_file(), MANIFEST_PATH
+    assert public_pointer_failures(MANIFEST_PATH) == []
+
+
+def test_the_refresh_keeps_745_records_and_the_historical_audit_block() -> None:
+    data = manifest()
+    assert data["outputs"]["json"]["record_count"] == 745
+    assert data["outputs"]["csv"]["data_rows"] == 745
+    assert data["outputs"]["json"]["pool_record_count"] == 369
+    assert data["inputs"]["docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml"]["recorded_rows"] == 23
+    assert data["inputs"]["docs/truth/SUPPLY_CHAIN_LEDGER.json"]["recorded_rows"] == 83
+    assert data["public_evidence_hashes"]["record_count"] == 745
+    # The prior audit block stays as history; the refresh adds to it instead of rewriting it.
+    assert data["audit_20261112"]["report"] == "reports/AAOS-AUDIT-20261112-OSS.md"
+    assert data["audit_20261112"]["record_count"] == 729
+    assert data["audit_20261112"]["identity_groups"] == 457
+    assert data["audit_20261112"]["multi_source_groups"] == 148
+
+
 
 # ---------------------------------------------------------------------------------------------
 # Controls: each plants the fault the assertions above are meant to catch.
@@ -341,3 +477,58 @@ def test_control_reducing_both_output_counts_cannot_hide_source_loss(tmp_path) -
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(forged), encoding="utf-8")
     assert any(reason.startswith("source-floor-not-lossless") for reason in pairing_failures(path, {}))
+
+
+@pytest.mark.parametrize("token", ["workspace/intake", ".project-local"])
+def test_control_a_private_evidence_locator_is_refused(tmp_path, token) -> None:
+    forged = json.loads(json.dumps(manifest()))
+    forged["refresh_20261225"]["report"] = f"{token}/old-place/B10-report.md"
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(forged), encoding="utf-8")
+    reasons = public_pointer_failures(path)
+    assert any(reason.startswith("private-evidence-locator-present") for reason in reasons), reasons
+    assert any(reason.startswith("public-index-pointer-drift[refresh_20261225.report]") for reason in reasons), reasons
+
+
+def test_control_a_forged_public_hash_marker_is_refused(tmp_path) -> None:
+    forged = json.loads(json.dumps(manifest()))
+    forged["public_evidence_hashes"]["outputs_json_sha256_portable"] = hashlib.sha256(b"a different table").hexdigest()
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(forged), encoding="utf-8")
+    reasons = public_pointer_failures(path)
+    assert any(reason.startswith("public-hash-marker-drift[outputs_json_sha256_portable]") for reason in reasons), reasons
+
+
+def test_control_publishing_local_evidence_is_refused(tmp_path) -> None:
+    forged = json.loads(json.dumps(manifest()))
+    forged["publication"]["private_evidence_published"] = True
+    forged["artifact_root"]["published"] = True
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(forged), encoding="utf-8")
+    reasons = public_pointer_failures(path)
+    assert any(reason.startswith("publication-flag-not-false[private_evidence_published]") for reason in reasons), reasons
+    assert any(reason.startswith("artifact-root-publication-flag") for reason in reasons), reasons
+
+
+def test_control_a_manifest_without_a_public_index_is_refused(tmp_path) -> None:
+    forged = json.loads(json.dumps(manifest()))
+    del forged["public_acceptance_index"]
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(forged), encoding="utf-8")
+    assert any(reason.startswith("public-index-missing") for reason in public_pointer_failures(path))
+
+
+def test_control_a_missing_b10_anchor_is_refused(tmp_path) -> None:
+    index = tmp_path / "AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md"
+    index.write_text("# index without the B10 section\n", encoding="utf-8")
+    reasons = public_pointer_failures(MANIFEST_PATH, index_path=index)
+    assert any(reason.startswith("public-index-anchor-missing") for reason in reasons), reasons
+
+
+def test_control_a_malformed_recorded_section_hash_is_refused(tmp_path) -> None:
+    forged = json.loads(json.dumps(manifest()))
+    forged["public_acceptance_index"]["section_sha256_recorded"] = "not-a-sha256"
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(forged), encoding="utf-8")
+    assert any(reason.startswith("public-index-section-hash-malformed")
+               for reason in public_pointer_failures(path))

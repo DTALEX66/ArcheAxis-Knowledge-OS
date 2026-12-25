@@ -9,8 +9,8 @@
 use super::*;
 use archeaxis_domain::model_configuration::{self as config, Purpose as ConfigPurpose};
 use archeaxis_domain::model_provider::{
-    self, Lane as ProviderLane, LegacyBinding, LegacyGate, LegacyPurpose, LegacySnapshot, Registry,
-    ResolutionContext, ResolveRequest,
+    self, ExistingEmbeddingBinding, Lane as ProviderLane, LegacyBinding, LegacyGate,
+    LegacyPurpose, LegacySnapshot, Registry, ResolutionContext, ResolveRequest,
 };
 
 fn rejection(error: model_provider::Rejection, status: u16) -> Response {
@@ -93,8 +93,13 @@ pub async fn resolve(
         .executor
         .store()
         .submit_wait(move |conn| {
+            // R4.1 P19: read the existing v1 configuration through the real read-only path.
+            // `config::read` lazily initializes the workspace identity on a fresh DB; the
+            // resolver must never do that. An uninitialized workspace fails closed (503) with
+            // zero writes; the old v1 `GET/PUT /model-configuration` routes keep their
+            // existing initialization behavior unchanged.
             let configuration =
-                config::read(conn).map_err(|_| LegacyReadFailure::Configuration)?;
+                config::read_only(conn).map_err(|_| LegacyReadFailure::Configuration)?;
             // Only two known gates exist and both are read through the canonical settings table.
             // Other purposes stay NO_KNOWN_GATE rather than claiming a permission they do not have.
             let gate = match purpose {
@@ -135,14 +140,43 @@ pub async fn resolve(
         }
     };
 
-    // Every existing embedding binding (all lanes) participates in the fixed-identity guard.
-    let existing_embedding_models: Vec<String> = configuration
+    // Every existing embedding binding (all lanes) participates in the fixed-identity guard with
+    // its complete binding identity. Endpoint and credential presence stay inside Core/domain
+    // comparison only: only a boolean and the already-safe profile facts cross the HTTP boundary.
+    let existing_embedding_bindings: Vec<ExistingEmbeddingBinding> = match configuration
         .bindings
         .iter()
         .filter(|binding| binding.purpose == ConfigPurpose::Embedding)
-        .filter_map(|binding| configuration.profiles.get(&binding.profile_id))
-        .map(|profile| profile.model.clone())
-        .collect();
+        .map(|binding| {
+            let profile = configuration
+                .profiles
+                .get(&binding.profile_id)
+                .ok_or_else(|| {
+                    rejection(
+                        model_provider::Rejection::new(
+                            "MODEL_CONFIGURATION_UNAVAILABLE",
+                            "existing model configuration could not be read; binding and embedding identity are unconfirmed",
+                        ),
+                        503,
+                    )
+                })?;
+            Ok(ExistingEmbeddingBinding {
+                profile_id: binding.profile_id.clone(),
+                lane: match binding.lane {
+                    config::Lane::Fast => ProviderLane::Fast,
+                    config::Lane::Deep => ProviderLane::Deep,
+                },
+                model: profile.model.clone(),
+                protocol: profile.protocol.clone(),
+                endpoint: profile.endpoint.clone(),
+                credential_bound: profile.credential_ref.is_some(),
+            })
+        })
+        .collect::<Result<Vec<_>, Response>>()
+    {
+        Ok(bindings) => bindings,
+        Err(response) => return response,
+    };
 
     let v1_purpose = body.purpose.legacy_purpose();
     let binding = if v1_purpose == LegacyPurpose::None {
@@ -175,7 +209,7 @@ pub async fn resolve(
         permission_gate: gate.map(|(id, enabled)| LegacyGate { id, enabled }),
     };
     let context = ResolutionContext {
-        existing_embedding_models: &existing_embedding_models,
+        existing_embedding_bindings: &existing_embedding_bindings,
         legacy: Some(&legacy),
     };
 

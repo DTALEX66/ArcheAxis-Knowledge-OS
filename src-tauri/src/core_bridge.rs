@@ -2526,6 +2526,165 @@ mod public_research_egress_routes {
             assert_eq!(forwarded.unwrap(), body, "{operation}");
         }
     }
+
+    /// R4.1: the P05 preflight mirrors Rust's valid_purpose / Request::validate exactly for
+    /// control characters, lone surrogates (rejected when the command JSON is parsed, before
+    /// route), Unicode White_Space trim and UTF-8 byte bounds. Every refusal happens in `route`
+    /// before any HTTP request exists; legal boundary payloads forward unchanged.
+    #[test]
+    fn public_research_unicode_and_utf8_bounds_match_core() {
+        // Singleton and valid Unicode boundaries: one-char strings, astral emoji, combining marks,
+        // interior NBSP and literal U+FEFF (Rust str::trim does not remove it) are accepted.
+        assert!(public_research_query("a"));
+        assert!(public_research_query("😀"));
+        assert!(public_research_query("e\u{0301}"));
+        assert!(public_research_query("a\u{00a0}b"));
+        assert!(public_research_query("\u{feff}"));
+        assert!(public_research_query("  spaced repetition  "));
+        assert!(public_research_query(&"a".repeat(1000)));
+        assert!(public_research_query(&"😀".repeat(1000)));
+        assert!(public_research_query("\u{00a0}ab"));
+        // C0/C1 controls (char::is_control) anywhere: leading, middle and trailing.
+        for control in ["\u{0000}", "\u{0001}", "\u{001f}", "\u{007f}", "\u{0085}", "\u{009f}"] {
+            for value in [format!("{control}ab"), format!("a{control}b"), format!("ab{control}")] {
+                assert!(!public_research_query(&value), "query {value:?}");
+            }
+            for value in [format!("{control}why"), format!("wh{control}y"), format!("why{control}")] {
+                assert!(!public_research_purpose(&value), "purpose {value:?}");
+            }
+        }
+        // Whitespace-only / trim rules and byte-vs-code-point boundaries.
+        for value in ["", "   ", "\u{00a0}", "\u{2003}", "\u{3000}", "\t", "\n", "\r\n"] {
+            assert!(!public_research_query(value), "query {value:?}");
+            assert!(!public_research_purpose(value), "purpose {value:?}");
+        }
+        for value in [" why", "why ", "\u{00a0}why", "why\u{00a0}", "\u{3000}why", "why\u{3000}", "why\n", "why\t"] {
+            assert!(!public_research_purpose(value), "purpose {value:?}");
+        }
+        assert!(!public_research_query(&"a".repeat(1001)));
+        assert!(!public_research_query(&"a".repeat(4000)), "4000 code points exceed 1000");
+        assert!(!public_research_query(&format!("{}a", "😀".repeat(1000))), "4001 UTF-8 bytes");
+        assert!(!public_research_query(&"检".repeat(1001)));
+        assert!(public_research_purpose(&"p".repeat(128)));
+        assert!(!public_research_purpose(&"p".repeat(129)));
+        // 42 three-byte CJK + 2 ASCII = 128 bytes accepted; 43 three-byte CJK = 129 bytes refused
+        // (43 code points < 128, so this is the UTF-8 byte bound, not the code-point maxLength).
+        assert!(public_research_purpose(&format!("{}ab", "检".repeat(42))));
+        assert!(!public_research_purpose(&"检".repeat(43)));
+        assert!(public_research_purpose("why\u{00a0}now"));
+        assert!(public_research_purpose("\u{feff}why"));
+        assert!(public_research_purpose("why\u{feff}"));
+        assert!(public_research_purpose("\u{feff}"));
+        assert!(public_research_purpose("a"));
+        assert!(public_research_purpose("用"));
+
+        // Lone UTF-16 surrogates cannot exist in a Rust &str; they are refused when the command
+        // JSON is parsed, before route/preflight, so no Value or HTTP request exists for them.
+        for raw in [
+            r#"{"operation":"public_research_search","payload":{"body":{"request_id":"r","workspace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","restore_epoch":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query":"a\ud800b","families":["community"],"limit":1,"purpose":"synthetic public egress test","egress_grant":"eg_cccccccccccccccccccccccccccccccc"}}}"#,
+            r#"{"operation":"public_research_search","payload":{"body":{"request_id":"r","workspace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","restore_epoch":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query":"a\udc00b","families":["community"],"limit":1,"purpose":"synthetic public egress test","egress_grant":"eg_cccccccccccccccccccccccccccccccc"}}}"#,
+            r#"{"operation":"public_research_egress_grant","payload":{"body":{"workspace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","restore_epoch":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query":"spaced repetition","families":["community"],"limit":1,"purpose":"wh\ud800y","destination":"public_research","ttl_seconds":300}}}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<Request>(raw).is_err(),
+                "a lone surrogate must fail JSON deserialization: {raw}"
+            );
+        }
+        // A valid surrogate pair (astral emoji) parses to one scalar and forwards unchanged.
+        let astral = serde_json::from_str::<Request>(r#"{"operation":"public_research_search","payload":{"body":{"request_id":"r","workspace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","restore_epoch":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query":"\ud83d\ude00","families":["community"],"limit":1,"purpose":"synthetic public egress test","egress_grant":"eg_cccccccccccccccccccccccccccccccc"}}}"#).unwrap();
+        let (_, path, body) = route(&astral).unwrap();
+        assert_eq!(path, "/api/v1/research/public/search");
+        assert_eq!(body.unwrap()["query"], "😀");
+
+        // Route-level: NUL/C0/C1 controls anywhere and over-bound lengths are refused by
+        // preflight, before any HTTP client exists; legal whitespace/Unicode forward exactly.
+        let payload_invalid = PUBLIC_RESEARCH_PAYLOAD_INVALID;
+        let invalid = PUBLIC_RESEARCH_EGRESS_INVALID;
+        let valid_search = search_body();
+        for control in ["\u{0000}", "\u{0001}", "\u{001f}", "\u{007f}", "\u{0085}", "\u{009f}"] {
+            for query in [format!("{control}ab"), format!("a{control}b"), format!("ab{control}")] {
+                let payload = json!({"body": with(&valid_search, "query", json!(query))});
+                assert_eq!(
+                    route(&request("public_research_search", payload)).unwrap_err(),
+                    payload_invalid,
+                    "search query {query:?}"
+                );
+                let payload = json!({"body": with(&grant_body(), "query", json!(query))});
+                assert_eq!(
+                    route(&request("public_research_egress_grant", payload)).unwrap_err(),
+                    payload_invalid,
+                    "grant query {query:?}"
+                );
+            }
+            for purpose in [format!("{control}why"), format!("wh{control}y"), format!("why{control}")] {
+                let payload = json!({"body": with(&valid_search, "purpose", json!(purpose))});
+                assert_eq!(
+                    route(&request("public_research_search", payload)).unwrap_err(),
+                    invalid,
+                    "search purpose {purpose:?}"
+                );
+                let payload = json!({"body": with(&grant_body(), "purpose", json!(purpose))});
+                assert_eq!(
+                    route(&request("public_research_egress_grant", payload)).unwrap_err(),
+                    payload_invalid,
+                    "grant purpose {purpose:?}"
+                );
+            }
+        }
+        let over_bound: Vec<(&str, Value)> = vec![
+            ("query", json!("a".repeat(1001))),
+            ("query", json!("a".repeat(4000))),
+            ("query", json!(format!("{}a", "😀".repeat(1000)))),
+            ("query", json!("\u{00a0}")),
+            ("query", json!("\u{2003}")),
+            ("purpose", json!("p".repeat(129))),
+            ("purpose", json!("检".repeat(43))),
+            ("purpose", json!(" why")),
+            ("purpose", json!("why ")),
+            ("purpose", json!("why\u{00a0}")),
+            ("purpose", json!("why\n")),
+        ];
+        for (field, value) in over_bound {
+            let payload = json!({"body": with(&valid_search, field, value.clone())});
+            let expected = if field == "purpose" { invalid } else { payload_invalid };
+            assert_eq!(
+                route(&request("public_research_search", payload)).unwrap_err(),
+                expected,
+                "{field} {value:?}"
+            );
+            let payload = json!({"body": with(&grant_body(), field, value.clone())});
+            assert_eq!(
+                route(&request("public_research_egress_grant", payload)).unwrap_err(),
+                payload_invalid,
+                "{field} {value:?}"
+            );
+        }
+
+        // Legal boundary payloads forward unchanged (no whitespace normalization or rewrite).
+        let spaced = json!("  spaced repetition  ");
+        for (operation, base) in [
+            ("public_research_search", &valid_search),
+            ("public_research_egress_grant", &grant_body()),
+        ] {
+            let payload = json!({"body": with(base, "query", spaced.clone())});
+            let (method, path, body) = route(&request(operation, payload)).unwrap();
+            assert_eq!(method, "POST");
+            assert!(path.starts_with("/api/v1/research/public/"));
+            assert_eq!(body.unwrap()["query"], spaced);
+        }
+        let cjk_purpose = json!(format!("{}ab", "检".repeat(42)));
+        let payload = json!({"body": with(&grant_body(), "purpose", cjk_purpose.clone())});
+        let (_, _, body) = route(&request("public_research_egress_grant", payload)).unwrap();
+        assert_eq!(body.unwrap()["purpose"], cjk_purpose);
+        let feff_purpose = json!("\u{feff}why");
+        let payload = json!({"body": with(&valid_search, "purpose", feff_purpose.clone())});
+        let (_, _, body) = route(&request("public_research_search", payload)).unwrap();
+        assert_eq!(body.unwrap()["purpose"], feff_purpose);
+        let nbsp_purpose = json!("why\u{00a0}now");
+        let payload = json!({"body": with(&valid_search, "purpose", nbsp_purpose.clone())});
+        let (_, _, body) = route(&request("public_research_search", payload)).unwrap();
+        assert_eq!(body.unwrap()["purpose"], nbsp_purpose);
+    }
 }
 
 /// R4 P19: the two fixed same-origin read-only model-provider commands. Every refusal here is

@@ -1,9 +1,13 @@
 {
   "authorization": "NOT_GRANTED",
   "embedding_identity": {
+    "dimension": "UNKNOWN",
     "existing_model_id": null,
+    "identity_basis": "NO_V1_BINDING",
     "index_model_id": "text-embedding-qwen3-embedding-0.6b",
+    "index_persisted": false,
     "migration": "NOT_PERFORMED",
+    "model_version": "UNVERIFIED",
     "preserved": false,
     "state": "NO_EXISTING_BINDING"
   },

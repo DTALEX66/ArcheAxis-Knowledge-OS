@@ -20,6 +20,16 @@ fn request(purpose: Purpose, lane: Lane) -> ResolveRequest {
 fn resolve_plain(registry: &Registry, request: &ResolveRequest) -> Result<ResolvedRoute, Rejection> {
     registry.resolve(request, &ResolutionContext::default())
 }
+fn index_binding(profile_id: &str, lane: Lane) -> ExistingEmbeddingBinding {
+    ExistingEmbeddingBinding {
+        profile_id: profile_id.to_owned(),
+        lane,
+        model: INDEX_EMBEDDING_MODEL_ID.to_owned(),
+        protocol: INDEX_EMBEDDING_PROTOCOL.to_owned(),
+        endpoint: INDEX_EMBEDDING_ENDPOINT.to_owned(),
+        credential_bound: false,
+    }
+}
 
 const RESOLVE_CASES: &str =
     include_str!("../../../config/model-providers/test-fixtures/resolve-boundary-cases.json");
@@ -342,7 +352,7 @@ fn legacy_configuration_block_is_safe_read_only_and_never_invents_gates() {
         }),
         permission_gate: Some(LegacyGate { id: "machine.answer", enabled: false }),
     };
-    let context = ResolutionContext { existing_embedding_models: &[], legacy: Some(&snapshot) };
+    let context = ResolutionContext { legacy: Some(&snapshot), ..Default::default() };
     let answer = registry.resolve(&request(Purpose::Answer, Lane::Deep), &context).unwrap();
     let legacy = &answer.legacy_configuration;
     assert_eq!(legacy.revision, 3);
@@ -374,7 +384,7 @@ fn legacy_configuration_block_is_safe_read_only_and_never_invents_gates() {
         }),
         permission_gate: Some(LegacyGate { id: "machine.answer", enabled: true }),
     };
-    let context = ResolutionContext { existing_embedding_models: &[], legacy: Some(&snapshot) };
+    let context = ResolutionContext { legacy: Some(&snapshot), ..Default::default() };
     let local = registry.resolve(&request(Purpose::Answer, Lane::Fast), &context).unwrap();
     let legacy = &local.legacy_configuration;
     assert_eq!(legacy.protocol_match, Some(true));
@@ -396,7 +406,7 @@ fn legacy_configuration_block_is_safe_read_only_and_never_invents_gates() {
         }),
         permission_gate: None,
     };
-    let context = ResolutionContext { existing_embedding_models: &[], legacy: Some(&snapshot) };
+    let context = ResolutionContext { legacy: Some(&snapshot), ..Default::default() };
     let material = registry.resolve(&request(Purpose::Material, Lane::Deep), &context).unwrap();
     assert_eq!(material.provider.id, "anthropic");
     assert!(material.legacy_configuration.protocol_match.is_none());
@@ -410,7 +420,7 @@ fn legacy_configuration_block_is_safe_read_only_and_never_invents_gates() {
         binding: None,
         permission_gate: None,
     };
-    let context = ResolutionContext { existing_embedding_models: &[], legacy: Some(&speech_snapshot) };
+    let context = ResolutionContext { legacy: Some(&speech_snapshot), ..Default::default() };
     let speech = registry.resolve(&request(Purpose::Speech, Lane::Fast), &context).unwrap();
     assert_eq!(speech.legacy_configuration.v1_purpose, LegacyPurpose::None);
     assert!(!speech.legacy_configuration.binding_present);
@@ -494,7 +504,7 @@ fn fallback_is_explicit_bounded_acyclic_and_never_attempted() {
 fn embedding_identity_is_constrained_to_the_fixed_index_identity() {
     let registry = Registry::load().unwrap();
     // No v1 binding: the fixed actual identity resolves, but nothing is claimed as preserved or
-    // migrated. This is the R4 correction: preserved=false, NO_EXISTING_BINDING, NOT_PERFORMED.
+    // migrated: preserved=false, NO_EXISTING_BINDING, NOT_PERFORMED, no persistent index.
     let plain = resolve_plain(&registry, &request(Purpose::Embedding, Lane::Deep)).unwrap();
     assert_eq!(plain.model.id, "lmstudio/text-embedding-qwen3-embedding-0.6b");
     assert_eq!(plain.model.model_id, INDEX_EMBEDDING_MODEL_ID);
@@ -506,14 +516,23 @@ fn embedding_identity_is_constrained_to_the_fixed_index_identity() {
     assert_eq!(identity.index_model_id, INDEX_EMBEDDING_MODEL_ID);
     assert_eq!(identity.state, EmbeddingIdentityState::NoExistingBinding);
     assert_eq!(identity.migration, EmbeddingMigration::NotPerformed);
+    assert!(!identity.index_persisted, "ranking is query-time; no persistent vector index exists");
+    assert_eq!(identity.dimension, "UNKNOWN");
+    assert_eq!(identity.model_version, "UNVERIFIED");
+    assert_eq!(identity.identity_basis, EmbeddingIdentityBasis::NoV1Binding);
     // With no v1 snapshot the domain call carries no gate; the API layer supplies the known
     // search.semantic gate read and reports ENABLED/DISABLED (never guessed in the domain).
     assert!(plain.legacy_configuration.permission_gate.is_none());
     assert_eq!(plain.legacy_configuration.permission_gate_state, PermissionGateState::NoKnownGate);
 
-    // Matching v1 binding (any existing lane): preserved=true, nothing to migrate.
-    let existing = vec![INDEX_EMBEDDING_MODEL_ID.to_owned()];
-    let context = ResolutionContext { existing_embedding_models: &existing, legacy: None };
+    // Matching *complete* v1 binding identity on every existing lane: preserved=true, nothing to
+    // migrate; the response still says there is no persistent vector index and no verified
+    // dimension/model version.
+    let existing = vec![
+        index_binding("local-embed-fast", Lane::Fast),
+        index_binding("local-embed-deep", Lane::Deep),
+    ];
+    let context = ResolutionContext { existing_embedding_bindings: &existing, legacy: None };
     let same = registry.resolve(&request(Purpose::Embedding, Lane::Fast), &context).unwrap();
     let identity = same.embedding_identity.as_ref().unwrap();
     assert!(identity.preserved);
@@ -521,10 +540,16 @@ fn embedding_identity_is_constrained_to_the_fixed_index_identity() {
     assert_eq!(identity.index_model_id, INDEX_EMBEDDING_MODEL_ID);
     assert_eq!(identity.state, EmbeddingIdentityState::Preserved);
     assert_eq!(identity.migration, EmbeddingMigration::NotRequired);
+    assert!(!identity.index_persisted);
+    assert_eq!(identity.dimension, "UNKNOWN");
+    assert_eq!(identity.model_version, "UNVERIFIED");
+    assert_eq!(identity.identity_basis, EmbeddingIdentityBasis::FullV1IdentityMatch);
 
     // Legacy v1 binding with a different model conflicts with the fixed actual identity.
-    let legacy = vec!["some-other-embedding".to_owned()];
-    let context = ResolutionContext { existing_embedding_models: &legacy, legacy: None };
+    let mut legacy_binding = index_binding("local-embed", Lane::Deep);
+    legacy_binding.model = "some-other-embedding".to_owned();
+    let legacy = vec![legacy_binding];
+    let context = ResolutionContext { existing_embedding_bindings: &legacy, legacy: None };
     let changed = registry.resolve(&request(Purpose::Embedding, Lane::Deep), &context).unwrap_err();
     assert_eq!(changed.error, "NEEDS_INDEX_REBUILD");
     assert_eq!(changed.status(), 409);
@@ -551,7 +576,7 @@ fn embedding_identity_is_constrained_to_the_fixed_index_identity() {
     assert_eq!(err.error, "NEEDS_INDEX_REBUILD");
     assert_eq!(err.status(), 409);
     // Cross-identity fallback is refused even over a matching existing v1 binding.
-    let context = ResolutionContext { existing_embedding_models: &existing, legacy: None };
+    let context = ResolutionContext { existing_embedding_bindings: &existing, legacy: None };
     assert_eq!(
         registry.resolve(&cross_fallback, &context).unwrap_err().error,
         "NEEDS_INDEX_REBUILD"
@@ -561,9 +586,90 @@ fn embedding_identity_is_constrained_to_the_fixed_index_identity() {
     assert_eq!(same_identity.model.model_id, INDEX_EMBEDDING_MODEL_ID);
     // non-embedding purposes never carry embedding identity state
     assert!(resolve_plain(&registry, &request(Purpose::Answer, Lane::Deep)).unwrap().embedding_identity.is_none());
-    let context = ResolutionContext { existing_embedding_models: &legacy, legacy: None };
+    let context = ResolutionContext { existing_embedding_bindings: &legacy, legacy: None };
     let answer = registry.resolve(&request(Purpose::Answer, Lane::Deep), &context).unwrap();
     assert!(answer.embedding_identity.is_none(), "a legacy embedding binding does not block text purposes");
+}
+
+#[test]
+fn embedding_identity_requires_the_complete_fixed_binding_identity_not_just_model_id() {
+    let registry = Registry::load().unwrap();
+    let binding = |mutate: &dyn Fn(&mut ExistingEmbeddingBinding)| {
+        let mut b = index_binding("local-embed", Lane::Deep);
+        mutate(&mut b);
+        vec![b]
+    };
+    let refused = |bindings: Vec<ExistingEmbeddingBinding>, lane: Lane| {
+        let context = ResolutionContext { existing_embedding_bindings: &bindings, legacy: None };
+        let error = registry
+            .resolve(&request(Purpose::Embedding, lane), &context)
+            .expect_err("incomplete binding identity must be refused");
+        assert_eq!(error.error, "NEEDS_INDEX_REBUILD");
+        assert_eq!(error.status(), 409);
+    };
+    // Same model id, incompatible v1 protocol: not the fixed index binding.
+    refused(binding(&|b| b.protocol = "ollama".into()), Lane::Deep);
+    // Same model id, cloud HTTPS endpoint: not the local worker endpoint.
+    refused(binding(&|b| b.endpoint = "https://api.openai.com/v1".into()), Lane::Deep);
+    // Other loopback ports / paths / IPv6 are not the exact endpoint used by semantic_ranking.py.
+    refused(binding(&|b| b.endpoint = "http://127.0.0.1:1235/v1".into()), Lane::Deep);
+    refused(binding(&|b| b.endpoint = "http://127.0.0.1:1234".into()), Lane::Deep);
+    refused(binding(&|b| b.endpoint = "http://localhost:1234/v1".into()), Lane::Deep);
+    refused(binding(&|b| b.endpoint = "http://[::1]:1234/v1".into()), Lane::Deep);
+    // A bound credential is not the proven unauthenticated local embedding binding.
+    refused(binding(&|b| b.credential_bound = true), Lane::Deep);
+    // Even an explicit request naming the fixed model is refused over an unconfirmed binding.
+    let mut explicit = request(Purpose::Embedding, Lane::Deep);
+    explicit.model = Some("lmstudio/text-embedding-qwen3-embedding-0.6b".into());
+    let unconfirmed = binding(&|b| b.protocol = "ollama".into());
+    let context = ResolutionContext { existing_embedding_bindings: &unconfirmed, legacy: None };
+    assert_eq!(registry.resolve(&explicit, &context).unwrap_err().error, "NEEDS_INDEX_REBUILD");
+
+    // Both lanes participate: one good lane and one bad lane is still unconfirmed for every lane.
+    for fast_bad in [false, true] {
+        let mut fast = index_binding("local-embed-fast", Lane::Fast);
+        let mut deep = index_binding("local-embed-deep", Lane::Deep);
+        if fast_bad {
+            fast.protocol = "ollama".into();
+        } else {
+            deep.protocol = "ollama".into();
+        }
+        let both = vec![fast, deep];
+        for lane in [Lane::Fast, Lane::Deep] {
+            let context = ResolutionContext { existing_embedding_bindings: &both, legacy: None };
+            let error = registry.resolve(&request(Purpose::Embedding, lane), &context).unwrap_err();
+            assert_eq!(error.error, "NEEDS_INDEX_REBUILD");
+            assert_eq!(error.status(), 409);
+        }
+    }
+
+    // Model-id equality alone is also insufficient on the candidate side: a same-named Qwen
+    // embedding model registered under another provider/protocol (e.g. ollama) is not the fixed
+    // local LM Studio index identity, as primary or as an explicit fallback.
+    let mut value = snapshot();
+    value["models"].as_array_mut().unwrap().push(json!({
+        "id": "ollama/text-embedding-qwen3-embedding-0.6b",
+        "provider_id": "ollama",
+        "model_id": INDEX_EMBEDDING_MODEL_ID,
+        "display_name": "same-named qwen embedding on ollama (synthetic test)",
+        "source": "synthetic test",
+        "capabilities": ["embedding"],
+        "context_window": null,
+        "max_output_tokens": null,
+        "qualification": "NOT_QUALIFIED"
+    }));
+    let mutated = from_value(value).expect("synthetic same-named ollama embedding is structurally valid");
+    let mut same_name_primary = request(Purpose::Embedding, Lane::Deep);
+    same_name_primary.model = Some("ollama/text-embedding-qwen3-embedding-0.6b".into());
+    let error = resolve_plain(&mutated, &same_name_primary).unwrap_err();
+    assert_eq!(error.error, "NEEDS_INDEX_REBUILD");
+    assert_eq!(error.status(), 409);
+    let mut same_name_fallback = request(Purpose::Embedding, Lane::Deep);
+    same_name_fallback.fallback_mode = FallbackMode::Explicit;
+    same_name_fallback.fallback = vec!["ollama/text-embedding-qwen3-embedding-0.6b".into()];
+    let error = resolve_plain(&mutated, &same_name_fallback).unwrap_err();
+    assert_eq!(error.error, "NEEDS_INDEX_REBUILD");
+    assert_eq!(error.status(), 409);
 }
 
 #[test]
