@@ -423,9 +423,6 @@ pub fn claim_split(
         "SELECT j.state,j.kind,s.sha256,COALESCE(s.original_name,'') FROM jobs j JOIN sources s ON s.source_id=j.input_ref WHERE j.job_id=?1",
         [job_id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional()?;
     let (state, kind, sha, name) = row.ok_or(JobError::NotFound)?;
-    if !matches!(state.as_str(), "queued" | "failed" | "cancelled") {
-        return Err(JobError::InvalidState);
-    }
     let capability = match route_for_kind(&kind) {
         Some((capability, _)) => capability,
         None => return Err(JobError::InvalidReceipt("undeclared job kind")),
@@ -433,11 +430,23 @@ pub fn claim_split(
     // R7/G1: a capability this workspace turned off is refused here, inside the claim transaction,
     // so a disabled capability leaves no attempt row, no staging copy and no partial output behind.
     // Checking after the worker started would make "disabled" mean "ran and was then discarded".
-    if !capability_settings::is_enabled(&tx, capability)? {
+    // B01: the capability record is read before state validation, so an explicit disable or an
+    // unreadable record is named as such rather than hidden behind a generic state conflict. No
+    // durable row is written before both checks pass.
+    let enabled = capability_settings::is_enabled(&tx, capability).map_err(|_| {
+        JobError::CapabilitySettingsUnavailable {
+            capability: capability.to_string(),
+            job: job_id.to_string(),
+        }
+    })?;
+    if !enabled {
         return Err(JobError::CapabilityDisabled {
             capability: capability.to_string(),
             job: job_id.to_string(),
         });
+    }
+    if !matches!(state.as_str(), "queued" | "failed" | "cancelled") {
+        return Err(JobError::InvalidState);
     }
     // the media type comes from what the file is, not from a value pinned to the kind
     let media_type = resolve_media_type(&kind, &name)?;
@@ -679,6 +688,28 @@ fn finish_inner(
     }
     if state != "running" {
         return Err(JobError::InvalidState);
+    }
+    // B01: the commit boundary is the final Immediate transaction. Between worker completion and
+    // this write a human may have disabled the capability (or the capability record may have
+    // become unreadable). In either case no jobs.complete_tx, job_outputs, transform or artifact
+    // adoption may be written; the executor records the returned reason as the terminal state.
+    // Because the disable handler and this transaction share the SQLite writer, exactly one order
+    // is observed: a disable committed first refuses this commit, and a commit completed first is
+    // already a historical success that a later disable does not rewrite.
+    match capability_settings::is_enabled(&tx, &req.capability) {
+        Ok(true) => {}
+        Ok(false) => {
+            return Err(JobError::CapabilityDisabled {
+                capability: req.capability.clone(),
+                job: req.job_id.clone(),
+            });
+        }
+        Err(_) => {
+            return Err(JobError::CapabilitySettingsUnavailable {
+                capability: req.capability.clone(),
+                job: req.job_id.clone(),
+            });
+        }
     }
     let mut core_loss = loss.clone();
     if let Some(artifacts) = artifacts {

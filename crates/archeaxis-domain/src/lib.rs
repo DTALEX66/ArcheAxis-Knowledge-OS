@@ -17,6 +17,7 @@ pub mod context_grant;
 pub mod course;
 pub mod document;
 mod document_tags;
+pub mod experiment;
 pub mod expression;
 pub mod external_context;
 pub mod failure_log;

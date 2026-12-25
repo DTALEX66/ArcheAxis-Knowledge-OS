@@ -340,6 +340,9 @@ def test_schema_matrix_coverage_status_is_explicit():
         "model-capability-pool.schema.json": "covered (test_live_schema_matrix_positives_pass; test_live_schema_matrix_single_field_negatives_hit_expected_subpaths)",
         "relation-projection-currentness.schema.json": "covered (fixed historic target and invalid currentness in the live schema matrix)",
         "semantic-search-classifier.schema.json": "covered (classifier response and out-of-range score in the live schema matrix)",
+        "benchmark.schema.json": "covered (B04 benchmark cases/trials/reviews; positive/negative examples in test_benchmark_contract.py and Rust HTTP responses validated against the same schema in blind_benchmark_api.rs)",
+        "extension-manifest.schema.json": "covered (B08 typed worker extension manifest list/detail/refusal: test_extension_manifest_contract.py positive+negative shapes; Rust HTTP responses validated against the same schema in scripts/probes/r11_mcp_typed_read_probe.py; Rust unit test binds Manifest field/vocabulary sets)",
+        "reproducible-experiment.schema.json": "covered (F09 reproducible experiment definition/run/read/list: valid and malformed request shapes plus response envelopes validated in test_reproducible_experiment_contract.py; the independent Python RK4 reproduces the Rust-pinned trajectory/definition digests; Rust domain and HTTP tests assert the same responses)",
     }
     present = {p.name for p in CONTRACTS.glob("*.schema.json")}
     assert set(status) == present

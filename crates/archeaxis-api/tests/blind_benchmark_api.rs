@@ -557,4 +557,277 @@ async fn benchmark_http_freezes_plans_and_reads_back_without_invoking_a_model() 
     )
     .await;
     assert_eq!(status, 422, "{legacy}");
+
+    // ---- formal JSON Schema alignment --------------------------------------
+    // The actual HTTP response objects (and the accepted request bodies) are
+    // validated against packages/contracts/v1/benchmark.schema.json. This is a
+    // cross-language conformance check: Rust serde/HTTP output must satisfy the
+    // formal schema, not just a hand-written example.
+    let schema = schema_check::Schema::load();
+    schema.assert("BenchmarkCase", &f.case_body);
+    schema.assert("BenchmarkCaseReadback", &created);
+    schema.assert("BenchmarkCaseReadback", &replay);
+    schema.assert("BenchmarkCaseReadback", &read);
+    schema.assert("BenchmarkCasePage", &cases);
+    schema.assert(
+        "TrialPlanRequest",
+        &plan_body(
+            &case_sha,
+            "trial_api_approved",
+            "approved",
+            "cold_api_approved",
+            Some(f.binding.clone()),
+        ),
+    );
+    schema.assert(
+        "TrialPlanRequest",
+        &plan_body(&case_sha, "trial_api_none", "none", "cold_api_none", None),
+    );
+    schema.assert("TrialReadback", &none_trial);
+    schema.assert("TrialReadback", &approved_trial);
+    schema.assert("TrialReadback", &read_trial);
+    schema.assert("TrialReadback", &after);
+    schema.assert("TrialPage", &trials);
+    for error in [
+        &machine_denied,
+        &conflict,
+        &bad,
+        &cross_refused,
+        &smuggled,
+        &denied,
+        &session_conflict,
+        &round_conflict,
+        &missing,
+    ] {
+        schema.assert("BenchmarkError", error);
+    }
+}
+
+/// A compact Draft 2020-12 subset validator for the keywords used by
+/// `packages/contracts/v1/benchmark.schema.json`. Python `jsonschema` validates
+/// the same schema + examples in tests/contract/test_benchmark_contract.py; this
+/// copy exists so the Rust HTTP test can prove its own live responses conform.
+mod schema_check {
+    use serde_json::Value;
+
+    pub struct Schema {
+        root: Value,
+    }
+
+    impl Schema {
+        pub fn load() -> Self {
+            Self {
+                root: serde_json::from_str(include_str!(
+                    "../../../packages/contracts/v1/benchmark.schema.json"
+                ))
+                .expect("formal benchmark schema must parse"),
+            }
+        }
+
+        pub fn assert(&self, definition: &str, value: &Value) {
+            let defs = self.root.get("$defs").expect("schema $defs");
+            let node = defs
+                .get(definition)
+                .unwrap_or_else(|| panic!("missing schema definition {definition}"));
+            let mut errors = Vec::new();
+            self.validate(node, value, defs, definition.to_string(), &mut errors);
+            assert!(errors.is_empty(), "{definition} schema violations: {errors:?}");
+        }
+
+        fn validate(
+            &self,
+            node: &Value,
+            value: &Value,
+            defs: &Value,
+            path: String,
+            errors: &mut Vec<String>,
+        ) {
+            if let Some(reference) = node.get("$ref").and_then(Value::as_str) {
+                let name = reference.rsplit('/').next().unwrap_or("");
+                match defs.get(name) {
+                    Some(target) => self.validate(target, value, defs, path, errors),
+                    None => errors.push(format!("{path}: unresolved $ref {reference}")),
+                }
+                return;
+            }
+            if let Some(expected) = node.get("const") {
+                if value != expected {
+                    errors.push(format!("{path}: expected const {expected}, got {value}"));
+                }
+                return;
+            }
+            if let Some(allowed) = node.get("enum").and_then(Value::as_array) {
+                if !allowed.contains(value) {
+                    errors.push(format!("{path}: {value} is not in enum {allowed:?}"));
+                }
+                return;
+            }
+            if let Some(branches) = node.get("oneOf").and_then(Value::as_array) {
+                let matches = branches
+                    .iter()
+                    .filter(|branch| {
+                        let mut inner = Vec::new();
+                        self.validate(branch, value, defs, path.clone(), &mut inner);
+                        inner.is_empty()
+                    })
+                    .count();
+                if matches != 1 {
+                    errors.push(format!("{path}: expected 1 oneOf match, got {matches}"));
+                }
+                return;
+            }
+            if let Some(branches) = node.get("anyOf").and_then(Value::as_array) {
+                let matches = branches.iter().any(|branch| {
+                    let mut inner = Vec::new();
+                    self.validate(branch, value, defs, path.clone(), &mut inner);
+                    inner.is_empty()
+                });
+                if !matches {
+                    errors.push(format!("{path}: no anyOf branch matched"));
+                }
+                return;
+            }
+            let Some(kind) = node.get("type").and_then(Value::as_str) else {
+                return;
+            };
+            match kind {
+                "null" => {
+                    if !value.is_null() {
+                        errors.push(format!("{path}: expected null"));
+                    }
+                }
+                "boolean" => {
+                    if !value.is_boolean() {
+                        errors.push(format!("{path}: expected boolean"));
+                    }
+                }
+                "integer" => {
+                    let Some(number) = value.as_i64() else {
+                        errors.push(format!("{path}: expected integer"));
+                        return;
+                    };
+                    if let Some(min) = node.get("minimum").and_then(Value::as_i64) {
+                        if number < min {
+                            errors.push(format!("{path}: {number} < minimum {min}"));
+                        }
+                    }
+                    if let Some(max) = node.get("maximum").and_then(Value::as_i64) {
+                        if number > max {
+                            errors.push(format!("{path}: {number} > maximum {max}"));
+                        }
+                    }
+                }
+                "string" => {
+                    let Some(text) = value.as_str() else {
+                        errors.push(format!("{path}: expected string"));
+                        return;
+                    };
+                    let length = text.chars().count() as u64;
+                    if let Some(min) = node.get("minLength").and_then(Value::as_u64) {
+                        if length < min {
+                            errors.push(format!("{path}: string shorter than {min}"));
+                        }
+                    }
+                    if let Some(max) = node.get("maxLength").and_then(Value::as_u64) {
+                        if length > max {
+                            errors.push(format!("{path}: string longer than {max}"));
+                        }
+                    }
+                    if let Some(pattern) = node.get("pattern").and_then(Value::as_str) {
+                        // Only the two bounded patterns used by the schema.
+                        let ok = match pattern {
+                            "^[A-Za-z0-9_.-]+$" => {
+                                !text.is_empty()
+                                    && text
+                                        .bytes()
+                                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
+                            }
+                            "^[0-9a-f]{64}$" => {
+                                text.len() == 64
+                                    && text
+                                        .bytes()
+                                        .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+                            }
+                            _ => true,
+                        };
+                        if !ok {
+                            errors.push(format!("{path}: string does not match {pattern}"));
+                        }
+                    }
+                }
+                "array" => {
+                    let Some(items) = value.as_array() else {
+                        errors.push(format!("{path}: expected array"));
+                        return;
+                    };
+                    if let Some(min) = node.get("minItems").and_then(Value::as_u64) {
+                        if (items.len() as u64) < min {
+                            errors.push(format!("{path}: array shorter than {min}"));
+                        }
+                    }
+                    if let Some(max) = node.get("maxItems").and_then(Value::as_u64) {
+                        if (items.len() as u64) > max {
+                            errors.push(format!("{path}: array longer than {max}"));
+                        }
+                    }
+                    let prefix = node.get("prefixItems").and_then(Value::as_array);
+                    if let Some(prefix) = prefix {
+                        for (index, child) in prefix.iter().enumerate() {
+                            if let Some(item) = items.get(index) {
+                                self.validate(
+                                    child,
+                                    item,
+                                    defs,
+                                    format!("{path}[{index}]"),
+                                    errors,
+                                );
+                            }
+                        }
+                    }
+                    if node.get("items") == Some(&Value::Bool(false)) {
+                        if items.len() > prefix.map(Vec::len).unwrap_or(0) {
+                            errors.push(format!("{path}: extra tuple item not allowed"));
+                        }
+                    } else if let Some(child) = node.get("items") {
+                        for (index, item) in items.iter().enumerate() {
+                            self.validate(child, item, defs, format!("{path}[{index}]"), errors);
+                        }
+                    }
+                }
+                "object" => {
+                    let Some(map) = value.as_object() else {
+                        errors.push(format!("{path}: expected object"));
+                        return;
+                    };
+                    if let Some(required) = node.get("required").and_then(Value::as_array) {
+                        for key in required {
+                            if let Some(key) = key.as_str() {
+                                if !map.contains_key(key) {
+                                    errors.push(format!("{path}: missing required {key}"));
+                                }
+                            }
+                        }
+                    }
+                    let properties = node.get("properties").and_then(Value::as_object);
+                    let closed = node.get("additionalProperties") == Some(&Value::Bool(false));
+                    for (key, item) in map {
+                        match properties.and_then(|props| props.get(key)) {
+                            Some(child) => self.validate(
+                                child,
+                                item,
+                                defs,
+                                format!("{path}.{key}"),
+                                errors,
+                            ),
+                            None if closed => {
+                                errors.push(format!("{path}.{key}: unknown property not allowed"));
+                            }
+                            None => {}
+                        }
+                    }
+                }
+                other => errors.push(format!("{path}: unsupported schema type {other}")),
+            }
+        }
+    }
 }

@@ -13,7 +13,77 @@ fn request(conn: &mut rusqlite::Connection) -> Request {
         families: vec!["encyclopedia".into(), "community".into(), "research".into()],
         limit: 1,
         community_site: None,
+        purpose: None,
+        egress_grant: None,
     }
+}
+
+#[test]
+fn legacy_shape_new_query_requires_egress_grant_while_old_receipts_stay_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = init_workspace(dir.path().join("legacy.sqlite").to_str().unwrap()).unwrap();
+    let state = archeaxis_domain::ui_state::read(&mut conn).unwrap();
+    let workspace_id = state["workspace_id"].as_str().unwrap().to_string();
+    let restore_epoch = state["restore_epoch"].as_str().unwrap().to_string();
+    let legacy_request = json!({"request_id":"ancient_receipt","workspace_id":workspace_id,
+        "restore_epoch":restore_epoch,"query":"old public query","families":["community"],"limit":1});
+    let legacy_receipt = json!({"schema":"archeaxis.public-research-receipt/v1",
+        "request_id":"ancient_receipt","workspace_id":workspace_id,"restore_epoch":restore_epoch,
+        "query":"old public query","families":["community"],"limit":1,"state":"complete",
+        "channels":null,"reason_code":null,"provider_stop_state":"unknown",
+        "knowledge_admission":"not_executed"});
+    // An authored legacy row: no purpose/egress_grant fields in request_json or receipt_json.
+    conn.execute("INSERT INTO public_research_runs(request_id,workspace_id,restore_epoch,request_json,state,receipt_json) VALUES(?1,?2,?3,?4,'complete',?5)",
+        rusqlite::params!["ancient_receipt", workspace_id, restore_epoch, legacy_request.to_string(), legacy_receipt.to_string()]).unwrap();
+    assert_eq!(
+        research::read(&conn, "ancient_receipt").unwrap().unwrap(),
+        legacy_receipt
+    );
+    assert!(
+        research::list(&conn).unwrap()["receipts"]
+            .as_array()
+            .unwrap()
+            .contains(&legacy_receipt)
+    );
+
+    // A new legacy-shaped query (no purpose, no egress_grant) is not allowed to start a network run.
+    let mut req = request(&mut conn);
+    req.request_id = "new_without_grant".into();
+    assert_eq!(
+        research::begin(&mut conn, &req).unwrap_err(),
+        "public_query_egress_required"
+    );
+    let runs: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM public_research_runs WHERE request_id='new_without_grant'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        runs, 0,
+        "an unauthorized new query must not create a run row"
+    );
+}
+
+/// B01 R6: issue the one-time egress grant bound to the current plan and epoch for this fixture.
+fn authorize(conn: &mut rusqlite::Connection, req: &mut Request) {
+    let purpose = "domain public research fixture";
+    let issued = research::issue_egress_grant(
+        conn,
+        &req.workspace_id,
+        &req.restore_epoch,
+        &req.query,
+        &req.families,
+        req.limit,
+        req.community_site.as_deref(),
+        purpose,
+        research::EGRESS_DESTINATION,
+        600,
+    )
+    .unwrap();
+    req.purpose = Some(purpose.into());
+    req.egress_grant = Some(issued["grant_id"].as_str().unwrap().into());
 }
 
 #[test]
@@ -31,6 +101,7 @@ fn forum_site_is_explicit_bounded_and_legacy_request_bytes_are_preserved() {
     );
     req.community_site = Some("stats".into());
     assert_eq!(req.worker_request()["community_site"], "stats");
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     let mut value = response(&req);
     assert!(
@@ -78,6 +149,7 @@ fn crossref_fallback_preserves_primary_failure_and_raw_selection_after_reopen() 
     let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
     let mut req = request(&mut conn);
     req.families = vec!["research".into()];
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     let receipt = research::publish(&mut conn, &req, fallback_response(&req)).unwrap();
     assert_eq!(
@@ -131,6 +203,7 @@ fn crossref_cannot_hide_missing_primary_safety_refusal_or_false_full_text() {
         init_workspace(dir.path().join("fallback-invalid.sqlite").to_str().unwrap()).unwrap();
     let mut req = request(&mut conn);
     req.families = vec!["research".into()];
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     for variant in 0..10 {
         let mut value = fallback_response(&req);
@@ -184,6 +257,7 @@ fn a_frozen_public_query_cannot_be_replaced_or_silently_reexecuted() {
     let dir = tempfile::tempdir().unwrap();
     let mut conn = init_workspace(dir.path().join("research.sqlite").to_str().unwrap()).unwrap();
     let mut req = request(&mut conn);
+    authorize(&mut conn, &mut req);
     assert!(matches!(
         research::begin(&mut conn, &req).unwrap(),
         Begin::Started
@@ -208,7 +282,8 @@ fn failed_retrieval_is_durable_but_never_a_successful_empty_search() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("research.sqlite");
     let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
-    let req = request(&mut conn);
+    let mut req = request(&mut conn);
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     research::fail(&mut conn, &req, "worker_timeout", false).unwrap();
     drop(conn);
@@ -231,6 +306,7 @@ fn synthetic_response_bytes_and_derived_content_are_distinct_pinned_sources_afte
     let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
     let mut req = request(&mut conn);
     req.families = vec!["community".into()];
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     let original = br#"{"items":[{"question_id":69100,"body":"<p>original</p>"}]}"#;
     let hit = json!({"id":"stackexchange:academia:question:69100","family":"community","provider":"stackexchange","title":"Synthetic question",
@@ -299,6 +375,7 @@ fn invalid_or_mismatched_worker_data_never_publishes_a_partial_source_transactio
     let mut conn = init_workspace(dir.path().join("invalid.sqlite").to_str().unwrap()).unwrap();
     let mut req = request(&mut conn);
     req.families = vec!["community".into()];
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     for variant in 0..8 {
         let mut value = response(&req);
@@ -346,6 +423,7 @@ fn cancellation_and_restore_changes_reject_late_publication() {
         let mut conn = init_workspace(dir.path().join("fence.sqlite").to_str().unwrap()).unwrap();
         let mut req = request(&mut conn);
         req.families = vec!["community".into()];
+        authorize(&mut conn, &mut req);
         research::begin(&mut conn, &req).unwrap();
         if restored {
             conn.execute("INSERT INTO workspace_meta(key,value) VALUES(?1,'different') ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -377,7 +455,8 @@ fn captured_response() -> serde_json::Value {
 fn reject_mutations(variants: Vec<serde_json::Value>) {
     let dir = tempfile::tempdir().unwrap();
     let mut conn = init_workspace(dir.path().join("negative.sqlite").to_str().unwrap()).unwrap();
-    let req = request(&mut conn);
+    let mut req = request(&mut conn);
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     for (index, value) in variants.into_iter().enumerate() {
         assert!(
@@ -547,8 +626,9 @@ fn captured_three_provider_response_replays_exact_raw_bytes_and_derives_after_re
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("captured.sqlite");
     let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
-    let req = request(&mut conn);
+    let mut req = request(&mut conn);
     let captured = captured_response();
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     let receipt = research::publish(&mut conn, &req, captured.clone()).unwrap();
     assert_eq!(receipt["state"], "complete");
@@ -615,6 +695,7 @@ fn dbpedia_is_a_real_encyclopedia_fallback_after_wikipedia_offline() {
     let mut conn = init_workspace(dir.path().join("dbpedia.sqlite").to_str().unwrap()).unwrap();
     let mut req = request(&mut conn);
     req.families = vec!["encyclopedia".into()];
+    authorize(&mut conn, &mut req);
     research::begin(&mut conn, &req).unwrap();
     for variant in 0..6 {
         let mut value = encyclopedia_fallback_response(&req);

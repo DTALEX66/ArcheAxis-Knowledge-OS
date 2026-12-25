@@ -19,7 +19,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
     },
     {
       "path": "docs/truth/SUPPLY_CHAIN_LEDGER.json",
-      "sha256": "16520288aa2fc8416e1f95f8992c38334faf863879d9dfdc17e3c857dc4c097c"
+      "sha256": "80be81bd9f3d7e99b4eda5a70df3b57bf0dff1fa3e46efd086c06a00d20d0541"
     },
     {
       "path": "docs/taskpacks/aaos-ui-first-20261009/FREEZE-REGISTER.json",

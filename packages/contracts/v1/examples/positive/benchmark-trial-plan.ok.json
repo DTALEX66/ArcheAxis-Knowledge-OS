@@ -1,0 +1,31 @@
+{
+  "schema": "archeaxis.benchmark-trial/v1",
+  "trial_id": "trial_approved_example",
+  "case_id": "bench_contract_example",
+  "case_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "round": 1,
+  "arm": "approved",
+  "session": {
+    "session_id": "cold_approved_example",
+    "cold_start": true
+  },
+  "binding": {
+    "grant": {
+      "document_id": "doc_req_grant_example",
+      "version": 1,
+      "content_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "asset": {
+      "document_id": "doc_req_asset_example",
+      "version": 2,
+      "content_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  },
+  "authorization_at_start": "granted",
+  "packet_delivery": "authorized_not_sent",
+  "material_packet": {
+    "packet_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "item_count": 1
+  },
+  "epoch": "initial"
+}

@@ -66,6 +66,19 @@ export const VISUAL_SLOTS = Object.freeze({
 })
 export const REQUIRED_VISUALS = Object.freeze(Object.keys(VISUAL_SLOTS))
 
+// Exact retired SUP-042/r6 artwork bytes (the historical tide/*.webp images and
+// the r6-embedded wave.webp). Copying them into mobile/assets/ does not make
+// them current SUP-044 mobile visuals; the provider contract rejects the bytes
+// themselves, not only their old paths.
+export const RETIRED_R6_SHA256 = Object.freeze({
+  '85bcdc0efb9b892b7dc9ad7b79d6822990d45606abc55fa9770d400b70f718f7': 'sea',
+  'a9e57d6a7fa17ef3e123782527dc826359c8295ae1ebedf0d87d48c8d6b48964': 'night',
+  '9bcc739b1194a4fae4d1f9be1bd7c848f70e5a41de82c507e6cf46823796e4e9': 'arch',
+  '8859201eee2eb57367a53b8aa54928ecf471c96842b3e918e6a7af40c8f13b75': 'wave',
+  '69351ef2a2f625c6ed75398f8c6e7a24d477c54ff6ea56b59e3c9bc004ae5f7f': 'leaf',
+  '848cb4cdf40e911febe27bbaad30cde956fc4736759ec92d7fd24f94f2b49e0c': 'city',
+})
+
 const sha256 = data => createHash('sha256').update(data).digest('hex')
 
 function assertRelative(rel, code, what) {
@@ -269,6 +282,11 @@ export function verifyManifest(designRoot, authority) {
     const data = readPinned(root, entry.path, {what: `${where} (${key}) mobile visual`, invalidCode: 'MANIFEST_VISUAL_INVALID', missingCode: 'MANIFEST_VISUAL_MISSING', under: EXPECTED.visualPrefix})
     if (data.length !== entry.bytes) fail('MANIFEST_VISUAL_SIZE_MISMATCH', `${where} (${key}) ${entry.path}: manifest says ${entry.bytes} bytes, file has ${data.length}.`)
     if (sha256(data) !== entry.sha256) fail('MANIFEST_VISUAL_HASH_MISMATCH', `${where} (${key}) ${entry.path}: SHA-256 does not match manifest ${entry.sha256}.`)
+    if (Object.hasOwn(RETIRED_R6_SHA256, entry.sha256)) {
+      fail('MANIFEST_VISUAL_RETIRED',
+        `${where} (${key}) ${entry.path}: bytes are the retired SUP-042/r6 ${RETIRED_R6_SHA256[entry.sha256]} artwork. ` +
+        'Copying old r6/tide bytes into mobile/assets/ does not make them current SUP-044 mobile visuals; DOT/MUSE must supply the mobile adaptation.')
+    }
     if (!isWebp(data)) fail('MANIFEST_VISUAL_FORMAT_INVALID', `${where} (${key}) ${entry.path}: not a RIFF/WEBP image.`)
     visuals.set(key, {key, url: slot.url, path: entry.path, bytes: entry.bytes, sha256: entry.sha256, data})
   }

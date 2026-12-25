@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "schema": "archeaxis.benchmark-case/v1",
+      "case": {
+        "schema": "archeaxis.benchmark-case/v1",
+        "case_id": "bench_contract_example",
+        "title": "SYNTHETIC unseen-task contract example",
+        "task_prompt": "Using only the pinned source, explain which component writes the canonical store and why an unseen benchmark task is not a retest.",
+        "sources": [
+          {
+            "kind": "knowledge",
+            "knowledge_id": "k_contract_example"
+          }
+        ],
+        "rubric": {
+          "document_id": "doc_req_contract_example",
+          "version": 1,
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "model": {
+          "model": "synthetic/model-fixed",
+          "version": "v1",
+          "engine": "python-worker-machine-answer"
+        },
+        "budget": {
+          "max_tokens": 2048,
+          "timeout_s": 120
+        },
+        "rounds": 2,
+        "arms": [
+          "none",
+          "approved",
+          "withdrawn",
+          "updated"
+        ]
+      },
+      "case_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "task_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "unseen_basis": "LOCAL_RUNTIME_ANSWER_AND_RETEST_HISTORY_HAS_NO_MATCHING_QUESTION",
+      "unseen_scope": "local_workspace_runtime_history_only",
+      "recorded_at": "2026-12-25T00:00:00.000Z",
+      "immutable": true,
+      "authority": "benchmark_definition_only",
+      "real_model_evaluation": false
+    }
+  ],
+  "next_cursor": null
+}
