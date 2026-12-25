@@ -10,7 +10,7 @@ import { ColorPickerTrigger, SharedColorPicker } from './SharedColorPicker';
 
 type Draft = { palette: Palette; reset: boolean };
 type PickerKey = typeof PALETTE_FIELDS[number][0] | "stop";
-type PickerTarget = { key: PickerKey; label: string; fallback: string; previous: string; previousReset: boolean; serial: number };
+type PickerTarget = { key: PickerKey; label: string; fallback: string; previous: string; previousReset: boolean; wasEditing:boolean; serial: number };
 
 export function AppearanceEditor() {
   const { theme, palette, backgroundRecovered, setPreview, savePalette, surfaceAppearance } = useAaosTheme();
@@ -30,8 +30,9 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
   const id = useId();
   const imageFailed = useOpticalImageFailure();
   const base = DEFAULT_PALETTES[theme];
-  const [section, setSection] = useState<'颜色'|'背景'|'玻璃'>('颜色');
+  const [section, setSection] = useState<'颜色'|'背景'|'玻璃'>('背景');
   const [draft, setDraft] = useState<Draft>();
+  const [materialEpoch,setMaterialEpoch]=useState(0);
   const [message, setMessage] = useState("");
   const toggle = useRef<HTMLButtonElement>(null);
   const [picker, setPicker] = useState<PickerTarget>();
@@ -45,14 +46,16 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
 
   const preview = (next: Palette, reset = false) => {
     importRevision.current++;
-    setDraft({ palette: next, reset });
+    // First direct background action enters the existing draft, not storage.
+    const named = !draft && !saved && !reset && next.name===base.name ? {...next,name:`${base.name}副本`} : next;
+    setDraft({ palette: named, reset });
     setMessage("");
-    setPreview(theme, next);
+    setPreview(theme, named);
   };
   const colorValue = (key: PickerKey) => key === "stop" ? (edited.finish ?? baseFinish).stop : edited[key];
   const showPicker = (key: PickerKey, label: string, fallback: string, event: MouseEvent<HTMLButtonElement>) => {
     pickerTrigger.current = event.currentTarget;
-    setPicker({key,label,fallback,previous:colorValue(key),previousReset:draft?.reset??false,serial:++pickerSerial.current});
+    setPicker({key,label,fallback,previous:colorValue(key),previousReset:draft?.reset??false,wasEditing:!!draft,serial:++pickerSerial.current});
     setPickerOpen(true);
   };
   const setColor = (key:PickerKey,next:string,reset=false) => {
@@ -60,7 +63,12 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
     else preview({...edited,[key]:next},reset);
   };
   const finishPicker = (keep:boolean) => {
-    if(!keep && picker && (colorValue(picker.key)!==picker.previous || draft?.reset!==picker.previousReset)) setColor(picker.key,picker.previous,picker.previousReset);
+    if(!keep && picker){
+      // Canceling the first direct pick returns to untouched persisted state.
+      if(!picker.wasEditing){setDraft(undefined);setPreview(theme);}
+      else if(colorValue(picker.key)!==picker.previous || draft?.reset!==picker.previousReset)
+        setColor(picker.key,picker.previous,picker.previousReset);
+    }
     setPickerOpen(false);
   };
   const restorePickerFocus = (event:Event) => {
@@ -72,10 +80,17 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
     setPreview(theme);
     setDraft(undefined);
     setPickerOpen(false);
-    setSection('颜色');
+    setSection('背景');
+    setMaterialEpoch(n=>n+1);
     setMessage(result);
     toggle.current?.focus();
   };
+  function restoreDefaultBackground(){
+    // Stock wallpaper requires both pearl mode and theme-default canvas.
+    // Restore only background, preserving other palette and material fields.
+    const {image:_image,...finish}=edited.finish??baseFinish;
+    preview({...edited,canvas:base.canvas,finish:{...finish,kind:'pearl'}});
+  }
   async function importFile(file?: File) {
     if (!file) return;
     const revision = ++importRevision.current;
@@ -100,16 +115,15 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
 
   return <section className="appearance-editor" aria-labelledby={id + "-title"}>
     <header>
-      <div><h4 id={id + "-title"}>调色</h4><p>当前方案：{saved?.name ?? base.name}{saved ? " · 本机自定义" : " · 系统预设"}</p></div>
-      <button className="appearance-toggle" ref={toggle} type="button" aria-expanded={!!draft} aria-controls={id + "-controls"}
-        onClick={() => draft ? close("已取消，恢复上次保存的颜色。") : preview({ ...(saved ?? base), name: saved?.name ?? `${base.name}副本` })}>
+      <div><h4 id={id + "-title"}>背景与配色</h4><p>{draft?"正在预览（未保存）":"当前方案"}：{edited.name}{!draft?(saved?" · 本机自定义":" · 系统预设"):""}</p></div>
+      <button className="appearance-toggle" ref={toggle} type="button"
+        onClick={() => {if(draft)close("已取消，恢复上次保存的外观配置。");else{setSection('颜色');preview({ ...(saved ?? base), name: saved?.name ?? `${base.name}副本` });}}}>
         {draft ? "关闭并取消调色" : "编辑配色"}
       </button>
     </header>
     {(imageFailed || backgroundRecovered) && <p className="appearance-warning" role="alert">背景图片无法读取，已显示当前配色的纯色背景。可重新选择本机图片或保存纯色背景。</p>}
-    <div id={id + "-controls"} hidden={!draft}>
-      {draft && <>
-        <GlassSegmentedControl ariaLabel="外观项目" className="finish-options" options={['颜色','背景','玻璃'] as const} value={section} onValueChange={setSection}/>
+    <div id={id + "-controls"} className="appearance-direct-controls">
+        <GlassSegmentedControl ariaLabel="外观项目" className="finish-options" options={['背景','颜色','玻璃'] as const} value={section} onValueChange={setSection}/>
         {section==='颜色'?<>
         <label className="appearance-name">方案名称<input value={edited.name} maxLength={40} onChange={event => preview({ ...edited, name: event.target.value })} /></label>
         <div className="appearance-colors" role="group" aria-label="界面颜色">
@@ -121,17 +135,21 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
               aria-invalid={!HEX_COLOR.test(edited[key])} onChange={event => preview({ ...edited, [key]: event.target.value })} />
           </div>)}
         </div>
-        </>:<MaterialControls value={edited.finish ?? baseFinish} section={section} change={finish=>preview({...edited,finish})}
+        </>:<MaterialControls key={materialEpoch} value={edited.finish ?? baseFinish} section={section} change={finish=>preview({...edited,finish})}
+          canvas={edited.canvas} defaultCanvas={base.canvas} onRestoreDefault={restoreDefaultBackground}
+          canvasPickerExpanded={pickerOpen&&picker?.key==="canvas"}
+          onPickCanvas={(label,event)=>showPicker("canvas",label,base.canvas,event)}
           gradientPickerExpanded={pickerOpen&&picker?.key==="stop"}
           onPickGradientStop={event=>showPicker("stop","渐变终点",baseFinish.stop,event)}/>}
         {classicFlat && section==="玻璃" && <p>经典扁平下不启用折射与玻璃光学。这里的参数可保存，切回液态玻璃时恢复。</p>}
         {error && <p className="appearance-warning" role="alert">{error} 暂不应用预览或保存。</p>}
         <div className="appearance-actions">
-          <button className="primary" type="button" disabled={!!error} onClick={() => {
+          <button className="primary" type="button" disabled={!draft||!!error} onClick={() => {
+            if (!draft)return;
             if (savePalette(theme, draft.reset ? undefined : { ...edited, name: edited.name.trim() })) close(draft.reset ? "已恢复默认配色。" : "配色已保存到本机。");
             else setMessage("本机存储不可用，尚未保存配色。");
           }}>保存配色</button>
-          <button type="button" onClick={() => close("已取消，恢复上次保存的颜色。")}>取消</button>
+          <button type="button" disabled={!draft} onClick={() => close("已取消，恢复上次保存的外观配置。")}>取消</button>
           <button type="button" onClick={() => preview(base, true)}>复位到默认</button>
           <button type="button" onClick={exportFile}>导出已保存配色</button>
           <label className="appearance-import">导入配色 JSON<input className="sr-only" type="file" accept=".json,application/json" onChange={event => {
@@ -139,7 +157,7 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
             event.target.value = "";
           }} /></label>
         </div>
-      </>}
+        <small className="appearance-save-scope">保存配色会同时保存当前背景、六项颜色和玻璃材质；未保存预览可取消。</small>
     </div>
     {picker && <SharedColorPicker key={picker.serial} open={pickerOpen} label={picker.label} value={colorValue(picker.key)} fallback={picker.fallback}
       onValueChange={next=>{if(next!==colorValue(picker.key))setColor(picker.key,next);}} onFinish={finishPicker} restoreFocus={restorePickerFocus}/>}

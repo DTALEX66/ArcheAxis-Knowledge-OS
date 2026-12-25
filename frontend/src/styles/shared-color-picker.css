@@ -46,3 +46,13 @@ html[data-sideglass-solid=true] .aaos-color-dialog {background:var(--aaos-surfac
   .aaos-color-swatch,.aaos-color-current {forced-color-adjust:none;}
   .aaos-color-dialog .react-colorful__interactive:focus-visible {outline:2px solid Highlight;outline-offset:4px;}
 }
+
+/* Same control vocabulary; background category is visible without edit-toggle. */
+.appearance-editor .appearance-direct-controls {display:grid;gap:8px;min-width:0;margin-top:10px;}
+.appearance-editor .aaos-background-heading {font-size:14px;margin:4px 0 0;}
+.appearance-editor .aaos-background-kind {min-width:0;}
+.appearance-editor .aaos-background-file {display:grid;gap:4px;min-width:0;}
+.appearance-editor .aaos-background-file-button {width:100%;min-height:44px;}
+.appearance-editor .aaos-background-file small,.appearance-editor .appearance-save-scope {font-size:12px;color:var(--aaos-muted);line-height:1.5;}
+.appearance-editor .aaos-background-loading {display:flex;flex-wrap:wrap;align-items:center;gap:7px;}
+.appearance-editor .aaos-background-loading button {min-height:40px;}

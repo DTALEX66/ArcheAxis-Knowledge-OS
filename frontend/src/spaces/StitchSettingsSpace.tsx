@@ -63,7 +63,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
         </div>
         <p>同时预览整体背景、顶部导航、侧轨、操作和两块任务区；此处是外观样板，不读取或模拟业务记录。编辑时与真实窗口同步。</p>
       </aside>
-      <div className="appearance-preference-controls"><ThemePicker showLabel/><SurfaceAppearanceEditor/><AppearanceEditor/></div>
+      <div className="appearance-preference-controls"><ThemePicker showLabel/><AppearanceEditor/><SurfaceAppearanceEditor/></div>
     </div>}<p>动效跟随系统的减少动态效果设置。</p></section><UsageGuidePanel /></>,
     models: <><p>本地和云端分别配置。云端请求须经过对应授权。</p><ModelConfigurationPanel /></>,
     materials: <><p>导入资料、查看来源与版本、发起检索分别在对应工作区完成。</p>

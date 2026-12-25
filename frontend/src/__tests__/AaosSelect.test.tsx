@@ -34,7 +34,7 @@ it("disabled choice never opens or writes",()=>{
 it("changes only the real material image fit and retains all other preview fields",async()=>{
  const original:Finish={...baseFinish,kind:"image",fit:"cover",image:"data:image/png;base64,AA==",x:42,size:122};
  const changes=vi.fn();
- function Demo(){const [v,set]=useState(original);return <MaterialControls value={v} section="背景" gradientPickerExpanded={false} onPickGradientStop={vi.fn()} change={next=>{changes(next);set(next);}}/>}
+ function Demo(){const [v,set]=useState(original);return <MaterialControls value={v} section="背景" canvas="#f5f5f7" defaultCanvas="#f5f5f7" onRestoreDefault={vi.fn()} canvasPickerExpanded={false} onPickCanvas={vi.fn()} gradientPickerExpanded={false} onPickGradientStop={vi.fn()} change={next=>{changes(next);set(next);}}/>}
  render(<Demo/>);
  await chooseRadix(screen.getByRole("combobox",{name:"铺放"}),"平铺");
  expect(changes.mock.calls).toEqual([[{...original,fit:"tile"}]]);
