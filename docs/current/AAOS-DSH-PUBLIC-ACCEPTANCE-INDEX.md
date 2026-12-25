@@ -10,9 +10,9 @@
 ## 1. 候选身份与证据边界
 
 - **合并基线**：最新 `origin/integration/aaos-current` `9b8fef0b`（2026-12-25 合入）；`SUP-045` 双线实施与 `SUP-044` UI 权威仍以既有决定/活动指针为准，本页不改写任何权威（未改 `SUP-044`/`SUP-045` 文件）。
-- **开发/证据聚合线**：`work/aaos-dsh-backend-20261225`，HEAD `1e0e77ec`（merge of `9c2a4684` + `9b8fef0b`，tree `2dc1fc2f`）。该分支保留本地私有证据，**不能原样作为公开/合并包推送**。
-- **可合流 clean 候选线**：`work/aaos-dsh-backend-20261225-merge`，HEAD `0ecadc66`（merge of `2842f53f` + `9b8fef0b`，tree `9245f076`）。该线只含非证据路径（`crates/`、`mobile/`、`packages/`、`scripts/`、`docs/`、`src-tauri/`、`tests/` 等），**不含任何 `workspace/intake` 私有证据**；是待 Owner/集成方授权的本地 clean 候选，**未 push、未合并 main、未发布**。
-- **第二轮绑定提交**：`34bbe6e6`（tree `ff9d647f`），clean merge `2842f53f`。本页 §3 的 `dsh-r2-final-*` 读数是在该提交的干净树上取得（`source_consistent=true`、`LOCAL_PASS`、工作树空差异）。合并 `9b8fef0b` 后的候选头变为 `1e0e77ec` / `0ecadc66`；**合并重放后的全量同树重跑尚未完成，状态为 `PENDING_R3_VERIFICATION`**，本页不把 `34bbe6e6` 的读数静默移签给 `1e0e77ec`/`0ecadc66`。
+- **开发/证据聚合线**：`work/aaos-dsh-backend-20261225`，R3 实现提交 `a831d861`（tree `2fd66c25`，合并 `9b8fef0b` 后；其后仅回执/文档提交）。该分支保留本地私有证据，**不能原样作为公开/合并包推送**。
+- **可合流 clean 候选线**：`work/aaos-dsh-backend-20261225-merge`，R3 头 `b1db29fb`（tree `7b059b17`；基于 `9b8fef0b`，先重放 R2 112 路径再叠加 R3 25 新路径，共 137 个非证据路径）。该线只含非证据路径（`crates/`、`mobile/`、`packages/`、`scripts/`、`docs/`、`src-tauri/`、`tests/` 等），**不含任何 `workspace/intake` 私有证据**；是待 Owner/集成方授权的本地 clean 候选，**未 push、未合并 main、未发布**。`2842f53f` 仍是其祖先。
+- **第二轮绑定提交**：`34bbe6e6`（tree `ff9d647f`），clean merge `2842f53f`。本页 §3 的 `dsh-r2-final-*` 读数是在该提交的干净树上取得（`source_consistent=true`、`LOCAL_PASS`、工作树空差异）。合并 `9b8fef0b` 后，R3 定向复跑在实现提交 `a831d861` 上取得 `dsh-r3-final-*`（见 §6.1）；**未重跑全部旧 B00–B14 切片，旧回执仍绑原提交，不移签**。
 - **第一轮绑定提交**：`31f0480b`（tree `033fa71b`），clean merge `b06b49a4`。B02/B03 尚未在第二轮绑定提交上重跑，其有效读数仍来自该第一轮提交（见 §3.2），不冒充第二轮新读数。
 - **证据层级**：本页读数为本地隔离、合成样本或源级/合同级证据（A0/A1/A2），不是真实模型/真人盲评/真实设备/真实专业软件/原生宿主/云端 CI/Owner 验收（A3 及以上未取得）。
 
@@ -23,21 +23,21 @@
 
 | 任务 | 第二轮实际状态（R2） | 第三轮时点（R3） | 主要未完成/阻断（摘要） |
 | --- | --- | --- | --- |
-| [B00](#b00) | `DONE_BASELINE` | 合并后同树重跑 `PENDING_R3_VERIFICATION` | 仅基线与交付线已核，非项目完成 |
-| [B01](#b01) | `IMPLEMENTED_VERIFIED` | 外发授权消费端桥接进行中、未计入；`PENDING_R3_VERIFICATION` | 其它外发/模型 lane 无 per-query grant；云计费未实现；旧前端/Tauri 待适配 |
-| [B02](#b02) | `EVIDENCE_VERIFIED_PARTIAL` | 无新读数；`PENDING_R3_VERIFICATION` | 安装态四路径未重跑；无真实模型；部分切片仅 A2 |
-| [B03](#b03) | `EVIDENCE_VERIFIED_PARTIAL` | 无新读数；`PENDING_R3_VERIFICATION` | 7/30 日真人延迟、真实模型未执行 |
-| [B04](#b04) | `IMPLEMENTED_VERIFIED_PARTIAL` | 无新读数；`PENDING_R3_VERIFICATION` | 真实模型 `NOT_INVOKED`、真人盲评 `NOT_EXECUTED`、无结果写入路由、未进 JSONL archive |
-| [B05](#b05) | `IMPLEMENTED_VERIFIED_PARTIAL` | 无新读数；`PENDING_R3_VERIFICATION` | 仅 Obsidian 文件格式纵切；Anki 及其余平台未做；未启动真实 Obsidian |
-| [B06](#b06) | `IMPLEMENTED_VERIFIED_PARTIAL` | 模型 provider registry 进行中、未计入；`PENDING_R3_VERIFICATION` | 仅 F09 单摆合成例；F01–F08/F10 未做；无真实外证/数据 |
-| [B07](#b07) | `IMPLEMENTED_VERIFIED_PARTIAL` | 无新读数；`PENDING_R3_VERIFICATION` | 手机视觉 0/6（`MOBILE_VISUALS_PENDING`）；真机/系统分享/整页/单文件未验 |
-| [B08](#b08) | `IMPLEMENTED_VERIFIED_PARTIAL` | 无新读数；`PENDING_R3_VERIFICATION` | 只读 manifest；无安装/升级/卸载/回滚运行时；安装态布局未跑 |
-| [B09](#b09) | `IMPLEMENTED_VERIFIED_PARTIAL` | 无新读数；`PENDING_R3_VERIFICATION` | MCP SDK 未装、stdio 未验；无真实宿主/CLI/SDK/Provider 预算与云计费 |
-| [B10](#b10) | `FIXED_VERIFIED` | 绑定/合并重放门禁进行中；`PENDING_R3_VERIFICATION` | `check_authority_sha_consistency.py` 分支级 FAIL 非本任务引入；Radix 10 包未装；Motion 无受跟踪 MIT 通知 |
-| [B11](#b11) | `BUILT_CORE_PARTIAL` | 无新读数；`PENDING_R3_VERIFICATION` | 原生 Tauri 宿主未建；前端缺 `@radix-ui/react-select`；Tauri 离线缺 `serde_json=1.0.157`；无新 exe/便携/安装版 |
-| [B12](#b12) | `PARTIAL_EVIDENCE` | 无新读数；`PENDING_R3_VERIFICATION` | 132 记录含重复、非 132 依赖；未逐篇重核官方性/许可 |
-| [B13](#b13) | `PARTIAL_BACKEND_REAL` | 无新读数；`PENDING_R3_VERIFICATION` | 合成夹具后端旅程；科学家复算仅驱动侧；无真实模型/真人/真机/DOT 同候选联动 |
-| [B14](#b14) | `LOCAL_DELIVERY` | 公开索引/链接修复为本轮内容；同树重跑 `PENDING_R3_VERIFICATION` | 未 push/未合并 main/未发布；无 Owner 验收与云端 CI |
+| [B00](#b00) | `DONE_BASELINE` | R3 定向复跑通过（非全量）；见 §6.1 | 仅基线与交付线已核，非项目完成 |
+| [B01](#b01) | `IMPLEMENTED_VERIFIED` | 外发授权消费端桥接 LANDED+实测（Core 12、Tauri 全量 169）；见 §6.1 | 其它外发/模型 lane 无 per-query grant；云计费未实现；旧前端/Tauri 待适配 |
+| [B02](#b02) | `EVIDENCE_VERIFIED_PARTIAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 安装态四路径未重跑；无真实模型；部分切片仅 A2 |
+| [B03](#b03) | `EVIDENCE_VERIFIED_PARTIAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 7/30 日真人延迟、真实模型未执行 |
+| [B04](#b04) | `IMPLEMENTED_VERIFIED_PARTIAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 真实模型 `NOT_INVOKED`、真人盲评 `NOT_EXECUTED`、无结果写入路由、未进 JSONL archive |
+| [B05](#b05) | `IMPLEMENTED_VERIFIED_PARTIAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 仅 Obsidian 文件格式纵切；Anki 及其余平台未做；未启动真实 Obsidian |
+| [B06](#b06) | `IMPLEMENTED_VERIFIED_PARTIAL` | 模型 provider registry+resolver 落地（计划/未接线）；见 §6.1 | 仅 F09 单摆合成例；F01–F08/F10 未做；无真实外证/数据 |
+| [B07](#b07) | `IMPLEMENTED_VERIFIED_PARTIAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 手机视觉 0/6（`MOBILE_VISUALS_PENDING`）；真机/系统分享/整页/单文件未验 |
+| [B08](#b08) | `IMPLEMENTED_VERIFIED_PARTIAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 只读 manifest；无安装/升级/卸载/回滚运行时；安装态布局未跑 |
+| [B09](#b09) | `IMPLEMENTED_VERIFIED_PARTIAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | MCP SDK 未装、stdio 未验；无真实宿主/CLI/SDK/Provider 预算与云计费 |
+| [B10](#b10) | `FIXED_VERIFIED` | R3 契约/文档门禁复跑 PASS；见 §6.1 | `check_authority_sha_consistency.py` 分支级 FAIL 非本任务引入；Radix 10 包未装；Motion 无受跟踪 MIT 通知 |
+| [B11](#b11) | `BUILT_CORE_PARTIAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 原生 Tauri 宿主未建；前端缺 `@radix-ui/react-select`；Tauri 离线缺 `serde_json=1.0.157`；无新 exe/便携/安装版 |
+| [B12](#b12) | `PARTIAL_EVIDENCE` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 132 记录含重复、非 132 依赖；未逐篇重核官方性/许可 |
+| [B13](#b13) | `PARTIAL_BACKEND_REAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 合成夹具后端旅程；科学家复算仅驱动侧；无真实模型/真人/真机/DOT 同候选联动 |
+| [B14](#b14) | `LOCAL_DELIVERY` | R3 公开索引/链接修复+定向验证已落盘；见 §6.1 | 未 push/未合并 main/未发布；无 Owner 验收与云端 CI |
 
 <a id="verification"></a>
 ## 3. 真实测试计数与 run-id
@@ -83,7 +83,7 @@
 
 - 已核：合并基线、两轮提交/tree、任务包与原 ID、本机/源包/证据边界；私有证据与 clean 合并线隔离（clean 线 0 个 `workspace/intake` 文件）；一条私有的、含全部本地证据的开发线。
 - 公开入口：[当前集成交接记录](AAOS-INTEGRATION-CANDIDATE-20261221.md)、[UI 执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)。
-- 边界：基线完成 ≠ B00–B14 项目完成；`PENDING_R3_VERIFICATION` 表示 merge 重放后尚未取得同树全量重跑回执。
+- 边界：基线完成 ≠ B00–B14 项目完成；`R3 定向复跑见 §6.1（未重跑全部旧切片）` 表示 merge 重放后尚未取得同树全量重跑回执。
 
 <a id="b01"></a>
 ### B01 Core 唯一写入 / FSRS / 权限与外发守门 — `IMPLEMENTED_VERIFIED`
@@ -99,7 +99,7 @@
 
 - **已复核（绑定 `31f0480b`）**：固定原件版本/锚点/读位（ODS 旧格、PDF 固定页/行、SRT 同文第 2 条与时间、双版本、冷启、受保护恢复）；`dsh-final-04a-b02b03` 29 passed（`format_location_anchor_api` 7、`fixed_material` 2、`protected_document_restore` 4、`contract_general_course` 8 等）；`dsh-final-04b-mobile-example` 7 passed（真实 Core+SQLite）。
 - **公开测试**：[format_location_anchor_api.rs](../../crates/archeaxis-api/tests/format_location_anchor_api.rs)、[fixed_material.rs](../../crates/archeaxis-api/tests/fixed_material.rs)、[protected_document_restore.rs](../../crates/archeaxis-api/tests/protected_document_restore.rs)、[pdf_locator_api.rs](../../crates/archeaxis-api/tests/pdf_locator_api.rs)、[anchor_resolution_api.rs](../../crates/archeaxis-api/tests/anchor_resolution_api.rs)、[evidence_anchors_api.rs](../../crates/archeaxis-api/tests/evidence_anchors_api.rs)、[document_draft_loop.rs](../../crates/archeaxis-api/tests/document_draft_loop.rs)、[examples/mobile/tests.rs](../../crates/archeaxis-api/examples/mobile/tests.rs)、[canvas_subtitles_job_end_to_end.rs](../../crates/archeaxis-application/tests/canvas_subtitles_job_end_to_end.rs)、[attempts.rs](../../crates/archeaxis-application/tests/attempts.rs)。
-- **边界**：第二轮最终 run 未包含上述 B02 专项目标，**未把旧回执移签到 `34bbe6e6`**；Windows 安装态“四路径”、坏源/取消/重启全量组合未重跑；无真实模型。合并后的同树重跑 `PENDING_R3_VERIFICATION`。
+- **边界**：第二轮最终 run 未包含上述 B02 专项目标，**未把旧回执移签到 `34bbe6e6`**；Windows 安装态“四路径”、坏源/取消/重启全量组合未重跑；无真实模型。合并后的同树重跑 `R3 定向复跑见 §6.1（未重跑全部旧切片）`。
 
 <a id="b03"></a>
 ### B03 学习 / 课堂 / FSRS / 教材开放标准 — `EVIDENCE_VERIFIED_PARTIAL`
@@ -167,7 +167,7 @@
 - **公开材料**：[SUPPLY_CHAIN_LEDGER.json](../truth/SUPPLY_CHAIN_LEDGER.json)、[CAPABILITY_ABSORPTION_REGISTRY.yaml](../truth/CAPABILITY_ABSORPTION_REGISTRY.yaml)、[oss-reuse-crosswalk.json](../../config/provenance/oss-reuse-crosswalk.json)、[AAOS-AUTHORITY-ROUTES.json](AAOS-AUTHORITY-ROUTES.json)、[check_document_authority.py](../../scripts/ci/check_document_authority.py)。
 - **公开测试**：[test_oss_reuse_artifact_manifest.py](../../tests/workflow/test_oss_reuse_artifact_manifest.py)、[test_mfx001_supply_chain_ledger.py](../../tests/test_mfx001_supply_chain_ledger.py)、[test_resource_catalog_projection.py](../../tests/contract/test_resource_catalog_projection.py)、[test_documentation_authority_index.py](../../tests/test_documentation_authority_index.py)、[test_truth_authority_supersession.py](../../tests/test_truth_authority_supersession.py)、[test_contract_verification_map.py](../../tests/maintenance/test_contract_verification_map.py)。
 - **读数**：`dsh-r2-final-04-pytest` **363 passed / 0 failed / 0 skipped**（含 oss-reuse manifest 16 passed、supply ledger、resource catalog、documentation authority、truth supersession、authority sha consistency 单测等）；`dsh-r2-final-10-node` 中 `check_document_authority.py` PASS、`verify_ui_authority.py` 全量 PASS（`reference_integrity: PASS`、`pages: 22`、`unique_discovery_entries: 535`、`runtime_or_visual_acceptance: NOT_ASSERTED`）。
-- **已知未绿/边界**：`scripts/maintenance/check_authority_sha_consistency.py` 在功能分支必然 FAIL（`HEAD != origin/main`、overlay 非 main 等 3 条分支级原因，非本轮引入，其单测 5 passed）；不得为变绿而 commit/push 或削弱检查。`frontend/node_modules` 缺 Radix Select/Floating 等 10 包（未安装）；Motion 缺受跟踪 MIT 通知、`THIRD_PARTY_NOTICES` 未补；未改吸收登记 535/16 族/26 未来/23 吸收。合并 `9b8fef0b` 后需以新 run-id 重跑，状态 `PENDING_R3_VERIFICATION`。
+- **已知未绿/边界**：`scripts/maintenance/check_authority_sha_consistency.py` 在功能分支必然 FAIL（`HEAD != origin/main`、overlay 非 main 等 3 条分支级原因，非本轮引入，其单测 5 passed）；不得为变绿而 commit/push 或削弱检查。`frontend/node_modules` 缺 Radix Select/Floating 等 10 包（未安装）；Motion 缺受跟踪 MIT 通知、`THIRD_PARTY_NOTICES` 未补；未改吸收登记 535/16 族/26 未来/23 吸收。合并 `9b8fef0b` 后需以新 run-id 重跑，状态 `R3 定向复跑见 §6.1（未重跑全部旧切片）`。
 
 <a id="b11"></a>
 ### B11 正式 Runtime / host / 构建证据 — `BUILT_CORE_PARTIAL`
@@ -195,7 +195,7 @@
 
 - **交付边界**：开发线 `work/aaos-dsh-backend-20261225`（含全部本地私有证据，不可原样公开推送）；clean 合并候选 `work/aaos-dsh-backend-20261225-merge` @ `0ecadc66`（只含非证据路径）；**未 push、未合并 main、未发布**。合并/推送/发布需 Owner 另行授权与完整门禁。
 - **回滚**：本地按提交 revert（代码提交 `34bbe6e6`/`1e0e77ec`，第一轮 `31f0480b` 等）；原始证据/封存件保留在本地 ignored 根，不入公开包；合并前应复核候选提交的 diff 与门禁。
-- **公开验收文件**：本页；原私有证据不随公开/合并包发布。**合并 `9b8fef0b` 后的同树全量重跑/最终封存状态：`PENDING_R3_VERIFICATION`**，由集成方在最终候选上补充新 run-id，不得用旧回执代签。
+- **公开验收文件**：本页；原私有证据不随公开/合并包发布。**合并 `9b8fef0b` 后的同树全量重跑/最终封存状态：`R3 定向复跑见 §6.1（未重跑全部旧切片）`**，由集成方在最终候选上补充新 run-id，不得用旧回执代签。
 
 <a id="limits"></a>
 ## 5. 明确未完成 / 阻断（汇总，不得省略）
@@ -209,7 +209,7 @@
 7. **B06 范围**：仅 F09；F01–F08/F10、真实外部数据/专业软件、多方法/评估者、跨平台逐位一致未做。
 8. **B08/B09 生命周期与宿主**：只读 manifest、无安装/卸载/回滚运行时；MCP SDK 未装/stdio 未验；无真实宿主/Provider 预算/云计费。
 9. **B10 既有条件**：`check_authority_sha_consistency.py` 分支级 FAIL；Radix 10 包缺装；Motion 许可通知缺口。
-10. **全部读数层级**：本地 A1/A2 合成或源级；无云端 CI、无安装态、无真实数据、无 Owner 验收。合并 `9b8fef0b` 后的同树重跑为 `PENDING_R3_VERIFICATION`。
+10. **全部读数层级**：本地 A1/A2 合成或源级；无云端 CI、无安装态、无真实数据、无 Owner 验收。合并 `9b8fef0b` 后的同树重跑为 `R3 定向复跑见 §6.1（未重跑全部旧切片）`。
 
 <a id="r3"></a>
 ## 6. 第三轮（R3）实际状态与文档修复
@@ -218,7 +218,17 @@
 - R3 文档修复（本页所属工作）：修复前公开文档中指向本地私有证据目录的引用共 **6 个文件 15 行、24 个路径字符串**＝**20 个 Markdown 链接**（5 份文档：UI 执行记录 14、集成交接记录 3、手机资产合同 1、mobile/DOT 文档 1、mobile/README 1）＋**4 个 inline code 路径**（HTTP 合同 §71/§72 各 1，mobile/DOT 第 79 行一行内 2 个；共 3 行）；原口径“4 份文档 19 处”与实测不符，以实测为准。修复后：6 文件全部改为指向本索引对应锚点的 **23 个 Markdown 链接**（mobile/DOT 第 79 行两处 inline 路径合并为一个 B07 锚点），本地原日志/README/矩阵/私有报告**未删除、未移动**；未改 `frontend/src`、Rust、Tauri、`contracts`、`SUP-044`/`SUP-045` 权威。
 - R3 公开链接扫描（2026-12-25 实跑，输出存本地 ignored 证据根）：tracked Markdown（私有目录外）中指向私有目录的引用 **0**；6 个公开文件共 **23** 处已改为指向本索引的链接；本索引 **123** 个本地链接全部可解析、**23** 个显式锚点全部存在；索引无本机绝对路径、无本地证据根路径、无私有证据路径、无凭据材料 → `RESULT: PASS`。
 - R3 文档门禁（同一工作树实跑）：`python -B scripts/ci/check_document_authority.py` **exit 0**；聚焦 pytest（`tests/test_documentation_authority_index.py`、`tests/test_truth_authority_supersession.py`、`tests/workflow/test_authority_routes.py`、`tests/workflow/test_document_authority_gate.py`、`tests/test_authority_sha_consistency.py`）**97 passed / 0 failed**（run-id `dsh-r3-docs-links-02`，`LOCAL_PASS`、`source_consistent=true`、`dirty=true`：运行期树上有并行 R3 未提交改动，故不是干净候选回执）；`python -B scripts/maintenance/check_authority_sha_consistency.py` **exit 1**（3 条分支级原因，与基线一致，非本轮引入）。
-- 以上仅为文档与链接门禁，不改变 B01–B14 任何状态结论；合并后全量同树重跑仍为 `PENDING_R3_VERIFICATION`。逐链接映射与逐次门禁读数记录在本地私有修复报告中，不随公开包发布。
+- 以上仅为文档与链接门禁，不改变 B01–B14 任何状态结论；合并后全量同树重跑仍为 `R3 定向复跑见 §6.1（未重跑全部旧切片）`。逐链接映射与逐次门禁读数记录在本地私有修复报告中，不随公开包发布。
+
+
+### 6.1 R3 集成后最终回执（提交 `a831d861`；详见本地 R3-FINAL-VERIFICATION 私有回执的公开摘要（原回执留本地，不随公开包发布））
+
+- **重放**：合并 `9b8fef0b`；clean `0ecadc66` vs `9b8fef0b` 恰 112 个非证据路径（R2 安全差异），R3 clean `b1db29fb` vs `9b8fef0b` 137（112 + 25 新）；远端 26 文件（含 DOT 最新前端与 SUP-045 权威文档）与 `9b8fef0b` 逐文件相同；`2842f53f`、`31f0480b`、`f066be4d` 未改。
+- **公网研究外发闭环**：`public-research-egress.schema.json` + 生成 DTO/生成器 + 91 契约例；Tauri 仅新增 `public_research_egress_grant` / `public_research_egress_revoke`，`public_research_search` 在 route 阶段先验 `purpose`+`egress_grant`（零 HTTP）；Core `public_research_egress` 12 passed（追加 335 行、0 删除）；旧 receipt read/list/materialize 与终态重放保留。
+- **模型接入**：MIT Cherry provider-registry `0.11.3`（commit `6db105e3…`，LICENSE blob `b2f4df…`）vendored 到 `config/model-providers/`（含 NOTICE/9 个上游 blob pin）；6 providers/10 models/7 purposes；`R277 GET /api/v1/model-providers`、`R278 POST /api/v1/model-providers/resolve`（路由 190）；显式受控 fallback/拒绝隐式回退/embedding 旧绑定 409；全部 SDK `installed=false`，无真实调用；现有 v1 配置无损。**执行接线未接（NOT_WIRED）**，如实标注。
+- **最终有效 run（干净树 `a831d861`）**：`dsh-r3-final-01-domain` **31 passed**；`-02-api` **36 passed**；`-03-pytest` **310 passed**；`-04-tauri` **169 passed / 1 ignored**；`-05-build` 规范 release 构建 exe `de0aec94…` 28,032,000 B；`-06c-realcore` 真实 release Core 进程 **26/26 steps PASS**（registry/resolver 七用途、拒绝隐式 fallback、旧 v1 配置 PUT→**重启读回一致**、different embedding 409、egress grant→无 grant 403→revoke→403→list 200→过期 403、非法 revoke 422）。生成器 `--check`、`check_vnext_contracts`、`check_document_authority`、链接/脱敏扫描全部 exit 0。
+- **未验/FAIL**：真实 Tauri 窗口/宿主未验；真实模型/SDK 调用未验（按任务禁止）；embedding/document_check/speech 执行未接；旧前端需 DOT 适配（新桥返回 `CORE_COMMAND_PUBLIC_RESEARCH_EGRESS_REQUIRED`）；`check_authority_sha_consistency.py` 分支级 FAIL（3 条既有条件）；B02/B03/B04/B05/B06/B07/B08/B09/B11/B12/B13 旧切片未在 R3 重跑（回执仍绑 R2）。
+- 逐链接映射、原始日志与 R3 私有报告仍在本地 ignored 证据根，不随公开包发布。
 
 <a id="reproduce"></a>
 ## 7. 复跑入口（不贴本机绝对路径）
