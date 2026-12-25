@@ -54,7 +54,8 @@ it("SIMULATED: detail identity or conditions mismatch is rejected", async () => 
   render(<CanonicalMachineReceiptsSpace />);
   fireEvent.click(await screen.findByRole("button", { name: "AI 回答 1 · 未测评" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.queryByText("SYNTHETIC answer")).toBeNull();
+  expect(screen.queryByText(/SYNTHETIC answer/)).toBeNull();
+  expect(screen.getByText("记录身份尚未核对。")).toBeVisible();
 });
 it("SIMULATED: stable pagination adds unique receipts without running tasks", async () => {
   bridge.call.mockImplementation(async (_op: string, p: { cursor?: string }) => p.cursor ? { items: [row("answer_b")], next_cursor: null } : { items: [row()], next_cursor: "answer_a" });
@@ -93,4 +94,35 @@ it("shows retirement of the exact saved answer knowledge without changing the an
   expect(screen.getByLabelText("历史机器回答")).toHaveTextContent("SYNTHETIC answer");
   expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification", {id: "knowledge_a"});
   expect(bridge.call.mock.calls.every(([op]) => ["sources_list", "machine_tasks_list", "machine_task_get", "knowledge_qualification"].includes(op))).toBe(true);
+});
+
+it("SIMULATED: unverified list metadata shows a marked question preview but not any answer", async () => {
+  let finish!: (value: unknown) => void;
+  const fullQuestion = "问题甲".repeat(30);
+  const saved = {...row(), conditions: JSON.stringify({question: fullQuestion, answer: {answer: "UNVERIFIED_SECRET_ANSWER"}})};
+  bridge.call.mockImplementation((op: string) => op === "machine_tasks_list" ? Promise.resolve({items:[saved], next_cursor:null}) : new Promise(resolve => {finish=resolve;}));
+  render(<CanonicalMachineReceiptsSpace/>);
+  const button = await screen.findByRole("button",{name:"AI 回答 1 · 未测评"});
+  expect(screen.getByText("列表记录 · 未核对")).toBeVisible();
+  expect(screen.getByText("问题预览（前 48 字）：" + Array.from(fullQuestion).slice(0,48).join(""))).toBeVisible();
+  expect(screen.queryByText(/UNVERIFIED_SECRET_ANSWER/)).toBeNull();
+  fireEvent.click(button);
+  expect(screen.getByText("记录身份尚未核对。")).toBeVisible();
+  expect(screen.queryByText(/UNVERIFIED_SECRET_ANSWER/)).toBeNull();
+  await act(async()=>finish(saved));
+  expect(await screen.findByText(fullQuestion)).toBeVisible();
+  expect(screen.getByLabelText("历史机器回答")).toHaveTextContent("UNVERIFIED_SECRET_ANSWER");
+  expect(screen.getByText("已确认的历史记录；当前授权未读取。")).toBeVisible();
+});
+
+it("SIMULATED: wrong fixed version in the detail never reveals either list or returned machine answer", async () => {
+  const listed = {...row(), conditions: JSON.stringify({question:"问题",answer:{answer:"LIST_UNVERIFIED_ANSWER"}})};
+  const proof = {...listed, knowledge_version:"knowledge_a@v2", conditions: JSON.stringify({question:"另一问题",answer:{answer:"WRONG_VERSION_ANSWER"}})};
+  bridge.call.mockImplementation(async (op: string) => op === "machine_tasks_list" ? {items:[listed],next_cursor:null} : proof);
+  render(<CanonicalMachineReceiptsSpace/>);
+  fireEvent.click(await screen.findByRole("button",{name:"AI 回答 1 · 未测评"}));
+  await screen.findByRole("alert");
+  expect(screen.queryByText(/LIST_UNVERIFIED_ANSWER|WRONG_VERSION_ANSWER/)).toBeNull();
+  expect(screen.queryByLabelText("历史机器回答")).toBeNull();
+  expect(screen.queryByText("已确认的历史记录；当前授权未读取。")).toBeNull();
 });

@@ -79,7 +79,19 @@ export function SecondaryRail({ title, items, groups, label, className, children
 export function findPageFocusHeading(host: ParentNode | null | undefined) {
   const visible = [...(host?.querySelectorAll<HTMLElement>(".space-view h2, .space-view h1, .space-view h3")??[])]
     .filter(el=>!el.closest("[inert],[hidden],[aria-hidden=true],.sr-only,.aaos-sr-only")&&el.getClientRects().length&&el.offsetHeight>3);
-  return visible.find(el=>!el.closest('[data-sideglass-dock-frame="open"] [data-sideglass-redundant-navigation]:not(:focus-within)')) ?? visible[0];
+  const repeatsVisibleNavigation=(heading:HTMLElement)=>{
+    const row=heading.closest("[data-sideglass-redundant-navigation]");
+    if(!row)return false;
+    const frame=row.closest("[data-sideglass-dock-frame]");
+    if(frame)return frame.getAttribute("data-sideglass-dock-frame")==="open";
+    // A route can commit one frame before the retained dock observer applies
+    // its open/closed marker. An already visible navigation rail is enough
+    // to prefer the real work heading; otherwise focusing the duplicate
+    // reveals it and consumes a row immediately after navigation.
+    return [...(row.closest(".space-view")?.querySelectorAll<HTMLElement>(".aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail")??[])]
+      .some(rail=>rail.getClientRects().length&&!rail.closest("[hidden],[inert],[aria-hidden=true]"));
+  };
+  return visible.find(el=>!repeatsVisibleNavigation(el)) ?? visible[0];
 }
 
 /** The page heading row. One level, one size, one place for actions. */

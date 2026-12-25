@@ -223,8 +223,13 @@ export function SpaceView({
     <span aria-hidden="true">←</span> 返回{parent.label}
   </AaosButton> : undefined;
   const content = (() => {
-  if (selectedCapabilityId) {
-    return <CanonicalCapabilitiesSpace parentReturn={contentOwnsParentReturn?parentReturn:undefined} onSettingsSection={onSettingsSection} onNavigate={onNavigate} onOpenPage={onOpenPage} selectedCapabilityId={selectedCapabilityId} navigation={navigation} onTrail={onTrail} />;
+  if (selectedCapabilityId || uiPageId === "17" || uiPageId === "18") {
+    return <CanonicalCapabilitiesSpace parentReturn={uiPageId==="18" || selectedCapabilityId ? undefined : parentReturn} onSettingsSection={onSettingsSection}
+      detailLanding={uiPageId==="18" || Boolean(selectedCapabilityId)} selectedCapabilityId={selectedCapabilityId}
+      taskId={pageRequest?.id==="17"?pageRequest.taskId:undefined} catalogRequest={pageRequest?.id==="17"?pageRequest.sequence:undefined}
+      onNavigate={onNavigate} onOpenPage={onOpenPage} onCapabilityRoute={onOpenCapability}
+      onCatalogRoute={onOpenPage?()=>onOpenPage("17"):undefined} onEmptyDetailRoute={onOpenPage?()=>onOpenPage("18"):undefined}
+      navigation={navigationFor(spaceId,navigation)} onTrail={onTrail}/>;
   }
   if(uiPageId==="03" && sourceTarget?.courseOrigin && sourceTarget.extracted) return <FixedTransformReader
     target={sourceTarget} active={sourceVisitActive} onReturn={sourceVisitActive?returnToCourse:undefined} />;
@@ -256,7 +261,6 @@ export function SpaceView({
   }} onOpenDocument={onOpenDocument} onOpenReference={setPinnedReference} onReviewItem={onReviewItem}/>;
   if (uiPageId === "19") return <StitchSettingsSpace hasUnsavedDrafts={hasUnsavedDrafts} entry={settingsEntry} onOpenPage={onOpenPage} />;
   if (uiPageId === "20") return <section className="stitch-history-page" aria-label="历史与来源"><CanonicalLibrarySpace parentReturn={parentReturn} onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose="history" onLibraryView={onOpenPage} initialDocumentId={initialDocumentId} onInspect={onInspect} navigation={{section:"versions",sequence:1}} onTrail={onTrail} /></section>;
-  if (uiPageId === "18") return <CanonicalCapabilitiesSpace parentReturn={parentReturn} onSettingsSection={onSettingsSection} detailLanding onNavigate={onNavigate} onOpenPage={onOpenPage} onTrail={onTrail}/>;
   switch (spaceId) {
     case "library": case "intake": case "exchange":
       return <CanonicalLibrarySpace onOpenReference={setPinnedReference} activationRevision={activationRevision} initialDocumentId={initialDocumentId} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={navigationFor(spaceId,navigation)} onTrail={onTrail}/>;
