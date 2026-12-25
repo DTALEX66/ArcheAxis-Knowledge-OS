@@ -1,0 +1,87 @@
+import { useEffect } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { StitchSettingsSpace } from "../spaces/StitchSettingsSpace";
+
+// Isolate the real Radix lifecycle from Core and model access. The fixtures
+// deliberately have local drafts and mount counters: no host/real data writes.
+const visits = vi.hoisted(() => ({
+  models: vi.fn(), modelsUnmount: vi.fn(), backup: vi.fn(), backupUnmount: vi.fn(),
+}));
+vi.mock("../components/ModelConfigurationPanel", () => ({
+  ModelConfigurationPanel: () => {
+    useEffect(() => { visits.models(); return () => { visits.modelsUnmount(); }; }, []);
+    return <label>模型配置测试草稿<input defaultValue="初始模型" /></label>;
+  },
+}));
+vi.mock("../components/BackupPanel", () => ({
+  BackupPanel: () => {
+    useEffect(() => { visits.backup(); return () => { visits.backupUnmount(); }; }, []);
+    return <label>备份测试草稿<input defaultValue="初始备份" /></label>;
+  },
+}));
+vi.mock("../components/ConfigurationPlanPanel", () => ({ ConfigurationPlanPanel: () => null }));
+vi.mock("../components/ThemePicker", () => ({ ThemePicker: () => null }));
+vi.mock("../components/AppearanceEditor", () => ({ AppearanceEditor: () => null }));
+vi.mock("../components/SurfaceAppearanceEditor", () => ({ SurfaceAppearanceEditor: () => null }));
+vi.mock("../components/UsageGuide", () => ({ UsageGuidePanel: () => null }));
+vi.mock("../components/DiagnosticConsole", () => ({ DiagnosticCenterTrigger: () => null }));
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it("uses the actual controlled vertical Radix tablist, with automatic keyboard activation matching the existing settings contract and matching labelled panels", async () => {
+  const user = userEvent.setup();
+  render(<StitchSettingsSpace entry={{ section: "models" }} />);
+  const list = screen.getByRole("tablist", { name: "设置分组" });
+  expect(list).toHaveAttribute("aria-orientation", "vertical");
+  const model = screen.getByRole("tab", { name: "模型与匹配" });
+  const materials = screen.getByRole("tab", { name: "资料处理与连接" });
+  expect(screen.getAllByRole("tab")).toHaveLength(7);
+  expect(model).toHaveAttribute("data-state", "active");
+  model.focus();
+  await user.keyboard("{ArrowDown}");
+  await waitFor(() => expect(materials).toHaveFocus());
+  expect(model).toHaveAttribute("aria-selected", "false");
+  expect(materials).toHaveAttribute("aria-selected", "true");
+  await user.keyboard("{Enter}");
+  expect(materials).toHaveAttribute("aria-selected", "true");
+  const panel = screen.getByRole("tabpanel", { name: "资料处理与连接" });
+  expect(panel).toHaveAttribute("id", materials.getAttribute("aria-controls"));
+  expect(panel).toHaveAttribute("aria-labelledby", materials.id);
+  expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+  expect(screen.getAllByRole("tabpanel", {hidden:true})).toHaveLength(7);
+  await user.keyboard("{End}");
+  const diagnostic = screen.getByRole("tab", { name: "系统与诊断" });
+  await waitFor(() => expect(diagnostic).toHaveFocus());
+  expect(diagnostic).toHaveAttribute("aria-selected", "true");
+  await user.keyboard(" ");
+  expect(diagnostic).toHaveAttribute("aria-selected", "true");
+});
+
+it("preserves mounted model and backup drafts across switches and a settings deep link", async () => {
+  const user = userEvent.setup();
+  const view = render(<StitchSettingsSpace entry={{ section: "models" }} />);
+  const model = screen.getByRole("textbox", { name: "模型配置测试草稿" });
+  await user.clear(model);
+  await user.type(model, "待保存模型");
+  await user.click(screen.getByRole("tab", { name: "数据与备份" }));
+  const backup = screen.getByRole("textbox", { name: "备份测试草稿" });
+  await user.clear(backup);
+  await user.type(backup, "待确认备份");
+  view.rerender(<StitchSettingsSpace entry={{ section: "privacy" }} />);
+  await waitFor(() => expect(screen.getByRole("tab", {name:"隐私与权限"})).toHaveAttribute("aria-selected","true"));
+  expect(model.isConnected).toBe(true);
+  expect(backup.isConnected).toBe(true);
+  expect(screen.queryByRole("textbox", { name: "模型配置测试草稿" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "备份测试草稿" })).toBeNull();
+  await user.click(screen.getByRole("tab", { name: "模型与匹配" }));
+  expect(screen.getByRole("textbox", {name:"模型配置测试草稿"})).toBe(model);
+  expect(model).toHaveValue("待保存模型");
+  await user.click(screen.getByRole("tab", { name: "数据与备份" }));
+  expect(screen.getByRole("textbox", {name:"备份测试草稿"})).toBe(backup);
+  expect(backup).toHaveValue("待确认备份");
+  expect(visits.models).toHaveBeenCalledTimes(1);
+  expect(visits.backup).toHaveBeenCalledTimes(1);
+  expect(visits.modelsUnmount).not.toHaveBeenCalled();
+  expect(visits.backupUnmount).not.toHaveBeenCalled();
+});

@@ -12,14 +12,15 @@ type Draft = { palette: Palette; reset: boolean };
 type PickerKey = typeof PALETTE_FIELDS[number][0] | "stop";
 type PickerTarget = { key: PickerKey; label: string; fallback: string; previous: string; previousReset: boolean; wasEditing:boolean; serial: number };
 
-export function AppearanceEditor() {
+export function AppearanceEditor({active = true}: {active?: boolean} = {}) {
   const { theme, palette, backgroundRecovered, setPreview, savePalette, surfaceAppearance } = useAaosTheme();
   // Remount the editor when the effective light/dark base changes, not the app.
-  return <PaletteEditor key={theme} theme={theme} saved={palette} backgroundRecovered={backgroundRecovered} classicFlat={surfaceAppearance.style==="classic-flat"} setPreview={setPreview} savePalette={savePalette} />;
+  return <PaletteEditor key={theme} active={active} theme={theme} saved={palette} backgroundRecovered={backgroundRecovered} classicFlat={surfaceAppearance.style==="classic-flat"} setPreview={setPreview} savePalette={savePalette} />;
 }
 
 type Theme = keyof typeof DEFAULT_PALETTES;
-function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPreview, savePalette }: {
+function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat, setPreview, savePalette }: {
+  active: boolean;
   theme: Theme;
   saved?: Palette;
   backgroundRecovered?: boolean;
@@ -43,6 +44,8 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
   const edited = draft?.palette ?? saved ?? base;
   const error = draft ? paletteError(edited, theme) : null;
   useEffect(() => () => { importRevision.current++; setPreview(theme); }, [setPreview, theme]);
+  // Retained settings tabs keep local edits, not an invisible global preview.
+  useEffect(() => { setPreview(theme, active ? draft?.palette : undefined); }, [active, draft, setPreview, theme]);
 
   const preview = (next: Palette, reset = false) => {
     importRevision.current++;
@@ -50,7 +53,6 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
     const named = !draft && !saved && !reset && next.name===base.name ? {...next,name:`${base.name}副本`} : next;
     setDraft({ palette: named, reset });
     setMessage("");
-    setPreview(theme, named);
   };
   const colorValue = (key: PickerKey) => key === "stop" ? (edited.finish ?? baseFinish).stop : edited[key];
   const showPicker = (key: PickerKey, label: string, fallback: string, event: MouseEvent<HTMLButtonElement>) => {
@@ -71,9 +73,11 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
     }
     setPickerOpen(false);
   };
+  // A programmatic section change must not leave a modal over another panel.
+  useEffect(() => { if (!active && pickerOpen) finishPicker(false); }, [active, pickerOpen]);
   const restorePickerFocus = (event:Event) => {
     event.preventDefault();
-    if(pickerTrigger.current?.isConnected) pickerTrigger.current.focus();
+    if(active && pickerTrigger.current?.isConnected) pickerTrigger.current.focus();
   };
   const close = (result: string) => {
     importRevision.current++;
@@ -159,7 +163,7 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
         </div>
         <small className="appearance-save-scope">保存配色会同时保存当前背景、六项颜色和玻璃材质；未保存预览可取消。</small>
     </div>
-    {picker && <SharedColorPicker key={picker.serial} open={pickerOpen} label={picker.label} value={colorValue(picker.key)} fallback={picker.fallback}
+    {picker && <SharedColorPicker key={picker.serial} open={active && pickerOpen} label={picker.label} value={colorValue(picker.key)} fallback={picker.fallback}
       onValueChange={next=>{if(next!==colorValue(picker.key))setColor(picker.key,next);}} onFinish={finishPicker} restoreFocus={restorePickerFocus}/>}
     <p className="appearance-status" role="status">{message}</p>
   </section>;

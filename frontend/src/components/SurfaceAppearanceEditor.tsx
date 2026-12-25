@@ -12,15 +12,16 @@ const toneFields: readonly [keyof AmbientTone, string, string][] = [
   ["hue", "色调色相", "°"], ["saturation", "色调饱和度", "%"], ["lightness", "色调明度", "%"], ["strength", "色调强度", "%"]
 ];
 
-export function SurfaceAppearanceEditor() {
+export function SurfaceAppearanceEditor({active = true}: {active?: boolean} = {}) {
   const { theme, surfaceSaved, previewSurface, saveSurface } = useAaosTheme();
   const [draft, setDraft] = useState<SurfaceAppearance>();
   const [message, setMessage] = useState("");
   const value = draft ?? surfaceSaved;
   const tone = value.tones[theme];
   useEffect(() => () => previewSurface(), [previewSurface]);
+  useEffect(() => { previewSurface(active ? draft : undefined); }, [active,draft,previewSurface]);
   function change(next: SurfaceAppearance) {
-    setDraft(next); setMessage(""); previewSurface(next);
+    setDraft(next); setMessage("");
   }
   function changeTone(key: keyof AmbientTone, n: number) {
     change({ ...value, tones: { ...value.tones, [theme]: { ...tone, [key]: n } } });

@@ -1,5 +1,6 @@
 import {render,screen,within,fireEvent} from "@testing-library/react";
 import {expect,it,vi} from "vitest";
+import userEvent from "@testing-library/user-event";
 import { PageHeader, PageShell,findPageFocusHeading } from "../design-system/shell";
 import { StitchSettingsSpace } from "../spaces/StitchSettingsSpace";
 import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
@@ -12,10 +13,11 @@ function rect(element:HTMLElement){
  Object.defineProperty(element,"offsetHeight",{configurable:true,value:24});
  element.getClientRects=()=>[new DOMRect(5,5,120,24)] as unknown as DOMRectList;
 }
-it("puts P19's destination heading inside the current business pane without duplicating its glass; every tab stays named",()=>{
+it("puts P19's destination heading inside the current business pane without duplicating its glass; every tab stays named",async()=>{
+ const user=userEvent.setup();
  render(<StitchSettingsSpace/>);
  for(const name of ["通用与外观","模型与匹配","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断"]){
-   fireEvent.click(screen.getByRole("tab",{name}));
+   await user.click(screen.getByRole("tab",{name}));
    const pane=screen.getByRole("tabpanel",{name});
    const heading=within(pane).getByRole("heading",{name,level:2});
    const row=heading.closest("[data-sideglass-compact-header]")!;
