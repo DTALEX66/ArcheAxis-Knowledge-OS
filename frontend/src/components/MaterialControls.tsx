@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { localBackground, limits, type Finish } from '../design-system/material';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { baseFinish, localBackground, limits, type Finish } from '../design-system/material';
 import { GlassRangeControl, GlassSegmentedControl } from '../design-system/GlassControls';
+import { ColorPickerTrigger } from './SharedColorPicker';
 
-export function MaterialControls({value,change,section}:{value:Finish;change:(f:Finish)=>void;section:'背景'|'玻璃'}) {
+export function MaterialControls({value,change,section,gradientPickerExpanded,onPickGradientStop}:{value:Finish;change:(f:Finish)=>void;section:'背景'|'玻璃';gradientPickerExpanded:boolean;onPickGradientStop:(event:MouseEvent<HTMLButtonElement>)=>void}) {
   const [error,setError]=useState('');
   const revision=useRef(0);
   useEffect(()=>()=>{revision.current++;},[value]);
@@ -23,7 +24,7 @@ export function MaterialControls({value,change,section}:{value:Finish;change:(f:
     <div className="finish-options"><GlassSegmentedControl ariaLabel="背景类型" options={[{value:'pearl',label:'星环'},{value:'solid',label:'纯色'},{value:'gradient',label:'渐变'}] as const} value={value.kind==='image'?undefined:value.kind} onValueChange={kind=>update({kind})}/>
       <label className="appearance-import">本机图片<input type="file" className="sr-only" accept="image/png,image/jpeg" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/></label>
     </div>
-    {value.kind==='gradient'&&<><label>渐变终点<input type="color" value={value.stop} onChange={e=>update({stop:e.target.value})}/></label>{range('angle','方向')}</>}
+    {value.kind==='gradient'&&<><div className="aaos-gradient-stop"><span>渐变终点 · {value.stop}</span><ColorPickerTrigger label="渐变终点" value={value.stop} fallback={baseFinish.stop} expanded={gradientPickerExpanded} onClick={onPickGradientStop}/></div>{range('angle','方向')}</>}
     {value.kind==='image'&&<><label>铺放<select value={value.fit} onChange={e=>update({fit:e.target.value as Finish['fit']})}><option value="cover">填充</option><option value="contain">适应</option><option value="tile">平铺</option></select></label>{range('size','缩放')}{range('x','水平位置')}{range('y','垂直位置')}</>}
     {(value.kind==='gradient'||value.kind==='image')&&range('veil','遮罩')}
     <small>纯色和渐变起点使用「颜色」里的界面底色。图片压缩保存在本机，不随 JSON 导出。</small>

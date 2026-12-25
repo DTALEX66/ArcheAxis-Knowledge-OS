@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { DEFAULT_PALETTES, encodePalette, HEX_COLOR, MAX_PALETTE_JSON, paletteError, PALETTE_FIELDS, parsePalette, type Palette } from "../design-system/appearance";
 import { useAaosTheme } from "../design-system/ThemeProvider";
 
@@ -6,8 +6,11 @@ import { useOpticalImageFailure } from '../design-system/OpticalLayer';
 import { baseFinish } from '../design-system/material';
 import { MaterialControls } from './MaterialControls';
 import { GlassSegmentedControl } from '../design-system/GlassControls';
+import { ColorPickerTrigger, SharedColorPicker } from './SharedColorPicker';
 
 type Draft = { palette: Palette; reset: boolean };
+type PickerKey = typeof PALETTE_FIELDS[number][0] | "stop";
+type PickerTarget = { key: PickerKey; label: string; fallback: string; previous: string; previousReset: boolean; serial: number };
 
 export function AppearanceEditor() {
   const { theme, palette, backgroundRecovered, setPreview, savePalette, surfaceAppearance } = useAaosTheme();
@@ -31,6 +34,10 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
   const [draft, setDraft] = useState<Draft>();
   const [message, setMessage] = useState("");
   const toggle = useRef<HTMLButtonElement>(null);
+  const [picker, setPicker] = useState<PickerTarget>();
+  const [pickerOpen,setPickerOpen] = useState(false);
+  const pickerTrigger = useRef<HTMLButtonElement | null>(null);
+  const pickerSerial = useRef(0);
   const importRevision = useRef(0);
   const edited = draft?.palette ?? saved ?? base;
   const error = draft ? paletteError(edited, theme) : null;
@@ -42,10 +49,29 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
     setMessage("");
     setPreview(theme, next);
   };
+  const colorValue = (key: PickerKey) => key === "stop" ? (edited.finish ?? baseFinish).stop : edited[key];
+  const showPicker = (key: PickerKey, label: string, fallback: string, event: MouseEvent<HTMLButtonElement>) => {
+    pickerTrigger.current = event.currentTarget;
+    setPicker({key,label,fallback,previous:colorValue(key),previousReset:draft?.reset??false,serial:++pickerSerial.current});
+    setPickerOpen(true);
+  };
+  const setColor = (key:PickerKey,next:string,reset=false) => {
+    if(key==="stop") preview({...edited,finish:{...(edited.finish??baseFinish),stop:next}},reset);
+    else preview({...edited,[key]:next},reset);
+  };
+  const finishPicker = (keep:boolean) => {
+    if(!keep && picker && (colorValue(picker.key)!==picker.previous || draft?.reset!==picker.previousReset)) setColor(picker.key,picker.previous,picker.previousReset);
+    setPickerOpen(false);
+  };
+  const restorePickerFocus = (event:Event) => {
+    event.preventDefault();
+    if(pickerTrigger.current?.isConnected) pickerTrigger.current.focus();
+  };
   const close = (result: string) => {
     importRevision.current++;
     setPreview(theme);
     setDraft(undefined);
+    setPickerOpen(false);
     setSection('颜色');
     setMessage(result);
     toggle.current?.focus();
@@ -89,13 +115,15 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
         <div className="appearance-colors" role="group" aria-label="界面颜色">
           {PALETTE_FIELDS.map(([key, label]) => <div className="appearance-color" key={key}>
             <label htmlFor={id + key}>{label}</label>
-            <input aria-label={`选择${label}`} type="color" value={HEX_COLOR.test(edited[key]) ? edited[key] : base[key]}
-              onChange={event => preview({ ...edited, [key]: event.target.value })} />
+            <ColorPickerTrigger label={label} value={edited[key]} fallback={base[key]}
+              expanded={pickerOpen&&picker?.key===key} onClick={event=>showPicker(key,label,base[key],event)}/>
             <input id={id + key} value={edited[key]} maxLength={7} spellCheck={false} autoComplete="off"
               aria-invalid={!HEX_COLOR.test(edited[key])} onChange={event => preview({ ...edited, [key]: event.target.value })} />
           </div>)}
         </div>
-        </>:<MaterialControls value={edited.finish ?? baseFinish} section={section} change={finish=>preview({...edited,finish})}/>}
+        </>:<MaterialControls value={edited.finish ?? baseFinish} section={section} change={finish=>preview({...edited,finish})}
+          gradientPickerExpanded={pickerOpen&&picker?.key==="stop"}
+          onPickGradientStop={event=>showPicker("stop","渐变终点",baseFinish.stop,event)}/>}
         {classicFlat && section==="玻璃" && <p>经典扁平下不启用折射与玻璃光学。这里的参数可保存，切回液态玻璃时恢复。</p>}
         {error && <p className="appearance-warning" role="alert">{error} 暂不应用预览或保存。</p>}
         <div className="appearance-actions">
@@ -113,6 +141,8 @@ function PaletteEditor({ theme, saved, backgroundRecovered, classicFlat, setPrev
         </div>
       </>}
     </div>
+    {picker && <SharedColorPicker key={picker.serial} open={pickerOpen} label={picker.label} value={colorValue(picker.key)} fallback={picker.fallback}
+      onValueChange={next=>{if(next!==colorValue(picker.key))setColor(picker.key,next);}} onFinish={finishPicker} restoreFocus={restorePickerFocus}/>}
     <p className="appearance-status" role="status">{message}</p>
   </section>;
 }
