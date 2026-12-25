@@ -44,6 +44,15 @@ denied for commit.
 
 [本轮历史说明与接手记录](history/repository-hygiene-20261221/README.md)已从活入口分离，原路径保留导航。版本证明、运行依赖和真实资料不在这一批。
 
+## 2026-12-25 分阶段根目录迁移与保护
+
+本节说明目录生命周期和后继迁移条件，不改变前述权威、现行执行范围或验收状态，不授予独立删除许可。按固定 Git 身份对账，而非把旧命名、大小或历史属性当作退役依据；活动源码、恢复原件、运行输入和证据必须分别保全。
+
+- **正式运行与兼容层**：保留 `frontend/`、`src-tauri/`、`crates/`、`services/`、`packages/contracts/`、`mobile/` 的正式边界。旧 `app/`、`shared/`、`knowledge_base/`、`inspiration_research/` 尚含实际消费者；`Inspiration-Research/api.py` 是兼容导入桥，不是第二份实现；`apps/ArcheAxis.Desktop/` 仍受 CI 构建/烟测和合同生成约束；`desktop/` 仍承担恢复壳。目录名为旧入口不代表可删除。
+- **正式 worker 供体**：当前正式装配仍直接读取 `app/contracts/courseware_v1.py`、`app/contracts/general_learning_v1.py`、`app/adapters/courseware_lesson.py`、`shared/approved_paths.py`、`shared/obsidian_projection.py`、`shared/learning_scheduler.py`、`shared/safe_http.py`、`shared/file_detection.py`、`shared/compat/` 中 Anki 相关模块、`shared/mcp_surface.py`、`shared/core_client.py`、`shared/models/magika/` 以及 `shared-contracts/adapters/llm/litellm_adapter.py`。以 `scripts/release/stage_backend_runtime.py`、对应 worker 的加载路径、package data、锁文件与来源摘要作为迁移输入，不另建第二业务写入者。
+- **角色供体与恢复原件**：`assets/astryn-full/` 为历史源和素材保管边界，正式会话使用的状态位图独立位于 `frontend/src/companion/assets/`，来源由 `frontend/src/companion/PROVENANCE.json` 绑定。旧126条同字节文件依赖 [恢复映射](history/storage-cleanup/2026-10-30-public-asset-normalization/restore-map.json) 中的保留路径；部分测试直接读取冻结原件。未来迁出活动树时先建立固定 archive commit/path/blob/大小/SHA-256 的替代定位表，保持原映射不改写、真实验证全部恢复路径与同字节来源，再审阅兼容测试和独立工作树恢复，不能仅凭历史分支存在或角色更换删除。外部源仓库、私有状态、原始用户资料不属该次迁移。
+- **执行顺序**：先以逐路径所有权、业务/装配/测试/归档消费者、旧路径和回退定位形成 AX-DIR-010 兼容记录；对确认无活动消费者且有固定历史原件的独立载荷，可先作小批退役并保留索引。再由兼容/非 UI 维护线逐个迁移正式供体到明确 worker 边界，保持兼容导入和安装侧相对路径，实测同身份 Core/worker、正式装配与固定版本恢复；最后才审阅其余 Green 兼容聚合与恢复壳是否达退役条件。不得为整理目录跳过历史原件检查或降低现行构建、合同和恢复门禁。
+
 ## Required records before a move
 
 Every proposed relocation or archival action must first have one row compliant
