@@ -168,6 +168,14 @@ pub enum Operation {
     MachineEvaluationsList,
     MachineEvaluationCreate,
     MachineAnswerSnapshot,
+    // B04 unseen-task blind benchmark: finite read-only records plus human-only
+    // case freeze and trial planning. No result-writing command exists in this slice.
+    BenchmarkCasesList,
+    BenchmarkCaseGet,
+    BenchmarkCaseCreate,
+    BenchmarkTrialsList,
+    BenchmarkTrialGet,
+    BenchmarkTrialPlan,
     SourceJobTransform,
     KnowledgeFromTransform,
     KnowledgeFromResearchTransform,
@@ -256,6 +264,25 @@ fn reference_id(payload: &Value, key: &str) -> Result<String, String> {
         .ok_or("CORE_COMMAND_ID_REQUIRED")?;
     if value.is_empty()
         || value.len() > 256
+        || matches!(value, "." | "..")
+        || !value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+    {
+        return Err("CORE_COMMAND_ID_INVALID".into());
+    }
+    Ok(value.to_owned())
+}
+
+// B04 benchmark identifiers use Core's frozen snapshot token vocabulary:
+// ASCII alphanumeric plus '_', '-', '.', up to 128 characters.
+fn benchmark_id(payload: &Value, key: &str) -> Result<String, String> {
+    let value = payload
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or("CORE_COMMAND_ID_REQUIRED")?;
+    if value.is_empty()
+        || value.len() > 128
         || matches!(value, "." | "..")
         || !value
             .bytes()
@@ -993,6 +1020,84 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             format!("/api/v1/machine/answers/{}/snapshot", id(p, "task_id")?),
             None,
         ),
+        // B04 benchmark: fixed paths, bounded identifiers, no arbitrary URL/SQL.
+        // Read commands accept only their declared filters; POST commands forward
+        // exactly one object body (Core still enforces the strict DTO and human actor).
+        BenchmarkCasesList | BenchmarkTrialsList => {
+            let listing = matches!(request.operation, BenchmarkCasesList);
+            let allowed: &[&str] = if listing {
+                &["cursor"]
+            } else {
+                &["case_id", "cursor"]
+            };
+            if p.as_object()
+                .is_none_or(|fields| fields.keys().any(|key| !allowed.contains(&key.as_str())))
+            {
+                return Err("CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID".into());
+            }
+            let mut query = Vec::new();
+            if !listing && p.get("case_id").is_some_and(|value| !value.is_null()) {
+                query.push(format!("case_id={}", benchmark_id(p, "case_id")?));
+            }
+            if p.get("cursor").is_some_and(|value| !value.is_null()) {
+                query.push(format!("cursor={}", benchmark_id(p, "cursor")?));
+            }
+            let base = if listing {
+                "/api/v1/machine/benchmark-cases"
+            } else {
+                "/api/v1/machine/benchmark-trials"
+            };
+            let path = if query.is_empty() {
+                base.to_owned()
+            } else {
+                format!("{base}?{}", query.join("&"))
+            };
+            ("GET", path, None)
+        }
+        BenchmarkCaseGet => {
+            if p.as_object()
+                .is_none_or(|fields| fields.len() != 1 || !fields.contains_key("case_id"))
+            {
+                return Err("CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID".into());
+            }
+            (
+                "GET",
+                format!(
+                    "/api/v1/machine/benchmark-cases/{}",
+                    benchmark_id(p, "case_id")?
+                ),
+                None,
+            )
+        }
+        BenchmarkTrialGet => {
+            if p.as_object()
+                .is_none_or(|fields| fields.len() != 1 || !fields.contains_key("trial_id"))
+            {
+                return Err("CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID".into());
+            }
+            (
+                "GET",
+                format!(
+                    "/api/v1/machine/benchmark-trials/{}",
+                    benchmark_id(p, "trial_id")?
+                ),
+                None,
+            )
+        }
+        BenchmarkCaseCreate | BenchmarkTrialPlan => {
+            if p.as_object()
+                .is_none_or(|fields| fields.len() != 1 || !fields.contains_key("body"))
+                || !p.get("body").is_some_and(Value::is_object)
+            {
+                return Err("CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID".into());
+            }
+            let path = if matches!(request.operation, BenchmarkCaseCreate) {
+                "/api/v1/machine/benchmark-cases"
+            } else {
+                "/api/v1/machine/benchmark-trials"
+            };
+            ("POST", path.into(), Some(body()?))
+        }
         AiAssetsList => {
             let mut path = "/api/v1/ai/assets".to_owned();
             if p.get("cursor").is_some_and(|v| !v.is_null()) {
@@ -1553,6 +1658,106 @@ mod ingest_batch_routes {
             request_byte_limit(&Operation::IngestMemberImport),
             90 * 1024 * 1024
         );
+    }
+}
+
+#[cfg(test)]
+mod benchmark_routes {
+    use super::*;
+    use serde_json::json;
+    fn request(operation: &str, payload: Value) -> Request {
+        serde_json::from_value(json!({"operation":operation,"payload":payload})).unwrap()
+    }
+    #[test]
+    fn benchmark_read_commands_map_to_finite_paths_and_reject_transport_overrides() {
+        for (operation, payload, expected) in [
+            ("benchmark_cases_list", json!({}), "/api/v1/machine/benchmark-cases"),
+            ("benchmark_cases_list", json!({"cursor":"case.1"}), "/api/v1/machine/benchmark-cases?cursor=case.1"),
+            ("benchmark_case_get", json!({"case_id":"case.1"}), "/api/v1/machine/benchmark-cases/case.1"),
+            ("benchmark_trials_list", json!({}), "/api/v1/machine/benchmark-trials"),
+            ("benchmark_trials_list", json!({"case_id":"case.1"}), "/api/v1/machine/benchmark-trials?case_id=case.1"),
+            ("benchmark_trials_list", json!({"case_id":"case.1","cursor":"trial_1"}), "/api/v1/machine/benchmark-trials?case_id=case.1&cursor=trial_1"),
+            ("benchmark_trial_get", json!({"trial_id":"trial_1"}), "/api/v1/machine/benchmark-trials/trial_1"),
+        ] {
+            let (method, path, body) = route(&request(operation, payload)).unwrap();
+            assert_eq!((method, path.as_str()), ("GET", expected), "{operation}");
+            assert!(body.is_none());
+        }
+        // A null optional list filter is ignored, matching the read routes; an
+        // unknown field, query injection or non-token id is refused.
+        assert_eq!(
+            route(&request("benchmark_trials_list", json!({"case_id":null,"cursor":null})))
+                .unwrap()
+                .1,
+            "/api/v1/machine/benchmark-trials"
+        );
+        for (operation, payload) in [
+            ("benchmark_cases_list", json!({"url":"http://127.0.0.1/private"})),
+            ("benchmark_cases_list", json!({"sql":"SELECT * FROM benchmark_cases"})),
+            ("benchmark_cases_list", json!({"limit":10})),
+            ("benchmark_cases_list", json!({"cursor":"../other"})),
+            ("benchmark_cases_list", json!({"cursor":"a&limit=100"})),
+            ("benchmark_cases_list", json!({"cursor":"a".repeat(129)})),
+            ("benchmark_case_get", json!({"case_id":"../other"})),
+            ("benchmark_case_get", json!({"case_id":"case.1","body":{}})),
+            ("benchmark_case_get", json!({"trial_id":"trial_1"})),
+            ("benchmark_case_get", json!({})),
+            ("benchmark_trials_list", json!({"url":"http://127.0.0.1/private"})),
+            ("benchmark_trials_list", json!({"case_id":"../other"})),
+            ("benchmark_trials_list", json!({"limit":100})),
+            ("benchmark_trial_get", json!({"trial_id":"."})),
+            ("benchmark_trial_get", json!({"trial_id":"trial_1","body":{}})),
+            ("benchmark_trial_get", json!({"case_id":"case_1"})),
+            ("benchmark_trial_get", json!({})),
+        ] {
+            assert!(route(&request(operation, payload)).is_err(), "{operation}");
+        }
+    }
+    #[test]
+    fn benchmark_create_and_plan_forward_one_object_body_only() {
+        for (operation, expected) in [
+            ("benchmark_case_create", "/api/v1/machine/benchmark-cases"),
+            ("benchmark_trial_plan", "/api/v1/machine/benchmark-trials"),
+        ] {
+            let (method, path, body) = route(&request(
+                operation,
+                json!({"body":{"case_id":"case.1","round":1}}),
+            ))
+            .unwrap();
+            assert_eq!((method, path.as_str()), ("POST", expected));
+            assert_eq!(body.unwrap()["case_id"], "case.1");
+            for payload in [
+                json!({}),
+                json!({"body":[]}),
+                json!({"body":null}),
+                json!({"body":{},"url":"http://127.0.0.1/private"}),
+                json!({"body":{},"sql":"DELETE FROM benchmark_cases"}),
+                json!({"body":{},"operation":"benchmark_case_create"}),
+                json!({"body":{},"expected_sha256":"a".repeat(64)}),
+            ] {
+                assert_eq!(
+                    route(&request(operation, payload)).unwrap_err(),
+                    "CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID",
+                    "{operation}"
+                );
+            }
+        }
+        // Unknown operation and a non-object payload are rejected by the request extractor.
+        assert!(serde_json::from_value::<Request>(json!({
+            "operation":"benchmark_result_write","payload":{}
+        }))
+        .is_err());
+        assert!(serde_json::from_value::<Request>(json!({
+            "operation":"benchmark_case_create","payload":[]
+        }))
+        .is_err());
+        let parsed: Request = serde_json::from_value(json!({
+            "operation":"benchmark_trial_plan","payload":{"body":{}}
+        }))
+        .unwrap();
+        assert!(matches!(parsed.operation, Operation::BenchmarkTrialPlan));
+        assert_eq!(request_byte_limit(&Operation::BenchmarkCaseCreate), 8 * 1024 * 1024);
+        assert_eq!(transport_timeout(&Operation::BenchmarkTrialPlan).as_secs(), 30);
     }
 }
 

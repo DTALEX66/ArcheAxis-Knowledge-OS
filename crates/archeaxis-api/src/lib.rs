@@ -10,6 +10,7 @@ pub mod ask;
 pub mod capabilities;
 mod documents;
 mod external_context;
+pub mod extensions;
 mod failure_log;
 mod format_qualification;
 mod ingest_batches;
@@ -26,6 +27,7 @@ pub mod project_observer;
 mod provider_learning;
 mod reading_place;
 mod material_reviews;
+mod research_experiment;
 pub mod runtime;
 pub mod session_shutdown;
 mod siyuan_assets;
@@ -108,6 +110,26 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
         .route("/api/v1/material-reviews/read", post(material_reviews::read).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/api/v1/material-reviews/record", post(material_reviews::record).layer(axum::extract::DefaultBodyLimit::max(65536)))
         .route(
+            "/api/v1/research/experiments",
+            post(research_experiment::create)
+                .layer(axum::extract::DefaultBodyLimit::max(16_384)),
+        )
+        .route(
+            "/api/v1/research/experiments/run",
+            post(research_experiment::run)
+                .layer(axum::extract::DefaultBodyLimit::max(16_384)),
+        )
+        .route(
+            "/api/v1/research/experiments/read",
+            post(research_experiment::read)
+                .layer(axum::extract::DefaultBodyLimit::max(16_384)),
+        )
+        .route(
+            "/api/v1/research/experiments/list",
+            post(research_experiment::list)
+                .layer(axum::extract::DefaultBodyLimit::max(16_384)),
+        )
+        .route(
             "/api/v1/workspace/operation-failures/read",
             post(failure_log::read).layer(axum::extract::DefaultBodyLimit::max(2048)),
         )
@@ -183,6 +205,11 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             "/api/v1/ingest-batches/:batch_id/documents/:document_id/vault-relations",
             put(ingest_relations::apply_late),
         )
+        // R14 is a pure path classifier: it reads no file and needs no worker. The Vault
+        // exchange CLI calls it before it imports anything, so this projection surface must
+        // serve it in both launch shapes. The runtime router gets it through this builder;
+        // mounting it there as well would be a duplicate route.
+        .route("/api/v1/vault/members", post(crate::runtime::vault_members))
         .route(
             "/api/v1/project-handoff/preview",
             post(project_handoff_preview::preview)
@@ -3103,6 +3130,9 @@ fn job_error_response(error: jobs::JobError) -> axum::response::Response {
         // R7/G1: a disabled capability is a conflict with the workspace's own settings, not a
         // malformed request, and the body names the capability so an operator knows what to change.
         jobs::JobError::CapabilityDisabled { .. } => StatusCode::CONFLICT,
+        // B01: permission unknown is not a job-state conflict; the caller may retry once the
+        // capability record is readable again.
+        jobs::JobError::CapabilitySettingsUnavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
     };
     (status, error.to_string()).into_response()
 }
@@ -3143,6 +3173,39 @@ async fn job_receipt(
             .into_response();
     }
     with_store(state, move |conn| {
+        // B01: the legacy manual-receipt compatibility route shares the commit fence with the
+        // real execution path. A disabled capability cannot publish a succeeded receipt here
+        // either; an unreadable capability record is a 503, never a success.
+        if body.state == jobs::STATE_COMPLETED {
+            let capability = conn
+                .query_row("SELECT kind FROM jobs WHERE job_id=?1", [&job_id], |r| {
+                    r.get::<_, String>(0)
+                })
+                .ok()
+                .and_then(|kind| {
+                    archeaxis_application::attempts::route_for_kind(&kind)
+                        .map(|(capability, _)| capability)
+                });
+            if let Some(capability) = capability {
+                match archeaxis_store_sqlite::capability_settings::is_enabled(conn, capability) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        return job_error_response(jobs::JobError::CapabilityDisabled {
+                            capability: capability.to_string(),
+                            job: job_id.clone(),
+                        });
+                    }
+                    Err(_) => {
+                        return job_error_response(
+                            jobs::JobError::CapabilitySettingsUnavailable {
+                                capability: capability.to_string(),
+                                job: job_id.clone(),
+                            },
+                        );
+                    }
+                }
+            }
+        }
         let out = if body.state == "failed" {
             jobs::fail(
                 conn,

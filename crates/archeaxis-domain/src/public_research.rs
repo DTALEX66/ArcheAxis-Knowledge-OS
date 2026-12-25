@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::Digest;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -17,6 +18,14 @@ pub struct Request {
     pub limit: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub community_site: Option<String>,
+    /// Why this explicit public query is being sent. New executions require it; legacy stored
+    /// requests without it remain readable as historical receipts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<String>,
+    /// Identifier of the one-time egress grant that authorizes this exact query plan. New
+    /// executions require it; legacy stored requests without it remain readable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub egress_grant: Option<String>,
 }
 #[derive(Debug)]
 pub enum Begin {
@@ -31,7 +40,269 @@ fn finite_id(id: &str) -> bool {
         && id.len() <= 128
         && id
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+}
+
+/// The only destination class a public-query egress grant can authorize. The grant is bound to
+/// the fixed public provider channels the launch-owned worker may call; a caller cannot name an
+/// arbitrary host or endpoint through the grant.
+pub const EGRESS_DESTINATION: &str = "public_research";
+pub const EGRESS_GRANT_SCHEMA: &str = "archeaxis.public-research-egress-grant/v1";
+const EGRESS_KEY_PREFIX: &str = "public_research_egress_";
+const EGRESS_TTL_MAX_SECONDS: u64 = 3600;
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+fn egress_id(value: &str) -> bool {
+    value.strip_prefix("eg_").is_some_and(|hex| {
+        hex.len() == 32
+            && hex
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+}
+
+fn valid_purpose(purpose: &str) -> bool {
+    !purpose.trim().is_empty()
+        && purpose.len() <= 128
+        && purpose == purpose.trim()
+        && !purpose.chars().any(char::is_control)
+}
+
+#[derive(Serialize)]
+struct EgressBinding<'a> {
+    workspace_id: &'a str,
+    restore_epoch: &'a str,
+    query: &'a str,
+    families: &'a [String],
+    limit: u64,
+    community_site: &'a str,
+    purpose: &'a str,
+    destination: &'a str,
+}
+
+/// Hash of every field that defines the external request. A grant for one plan cannot authorize
+/// a different query, family set, limit, forum site, purpose, workspace or restore epoch.
+pub fn egress_binding_sha256(request: &Request, purpose: &str, destination: &str) -> String {
+    let binding = EgressBinding {
+        workspace_id: &request.workspace_id,
+        restore_epoch: &request.restore_epoch,
+        query: &request.query,
+        families: &request.families,
+        limit: request.limit,
+        community_site: request.community_site(),
+        purpose,
+        destination,
+    };
+    let encoded = serde_json::to_string(&binding).unwrap_or_default();
+    format!("{:x}", sha2::Sha256::digest(encoded.as_bytes()))
+}
+
+fn egress_record(conn: &Connection, grant_id: &str) -> Result<Option<(String, Value)>, String> {
+    if !egress_id(grant_id) {
+        return Ok(None);
+    }
+    let key = format!("{EGRESS_KEY_PREFIX}{grant_id}");
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT value FROM workspace_meta WHERE key=?1",
+            [&key],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|_| failure("public_query_egress_unavailable"))?;
+    let Some(raw) = raw else {
+        return Ok(None);
+    };
+    let value: Value =
+        serde_json::from_str(&raw).map_err(|_| failure("public_query_egress_unavailable"))?;
+    if value["schema"] != EGRESS_GRANT_SCHEMA || value["grant_id"] != grant_id {
+        return Err(failure("public_query_egress_unavailable"));
+    }
+    Ok(Some((raw, value)))
+}
+
+/// Issue a one-time, revocable, plan-bound authorization for one public query. The record is
+/// stored in the Core-owned workspace_meta under a random identifier and is never accepted as a
+/// generic browser credential: only the human-only Core route can create or revoke it.
+#[allow(clippy::too_many_arguments)]
+pub fn issue_egress_grant(
+    conn: &mut Connection,
+    workspace_id: &str,
+    restore_epoch: &str,
+    query: &str,
+    families: &[String],
+    limit: u64,
+    community_site: Option<&str>,
+    purpose: &str,
+    destination: &str,
+    ttl_seconds: u64,
+) -> Result<Value, String> {
+    if destination != EGRESS_DESTINATION {
+        return Err(failure("public_egress_destination_unsupported"));
+    }
+    if !(1..=EGRESS_TTL_MAX_SECONDS).contains(&ttl_seconds) {
+        return Err(failure("public_egress_ttl_invalid"));
+    }
+    if !valid_purpose(purpose) {
+        return Err(failure("public_egress_purpose_invalid"));
+    }
+    assert_workspace(conn, workspace_id, restore_epoch)?;
+    let probe = Request {
+        request_id: "egress_grant_probe".into(),
+        workspace_id: workspace_id.into(),
+        restore_epoch: restore_epoch.into(),
+        query: query.into(),
+        families: families.to_vec(),
+        limit,
+        community_site: community_site.map(str::to_owned),
+        purpose: Some(purpose.to_owned()),
+        egress_grant: None,
+    };
+    probe.validate()?;
+    let now = unix_now();
+    let expires_at = now.saturating_add(ttl_seconds);
+    let binding_sha256 = egress_binding_sha256(&probe, purpose, destination);
+    let random: String = conn
+        .query_row("SELECT lower(hex(randomblob(16)))", [], |row| row.get(0))
+        .map_err(|_| failure("public_egress_grant_unavailable"))?;
+    let grant_id = format!("eg_{random}");
+    let record = json!({
+        "schema": EGRESS_GRANT_SCHEMA,
+        "grant_id": grant_id,
+        "workspace_id": workspace_id,
+        "restore_epoch": restore_epoch,
+        "query": query,
+        "families": families,
+        "limit": limit,
+        "community_site": probe.community_site(),
+        "purpose": purpose,
+        "destination": destination,
+        "binding_sha256": binding_sha256,
+        "issued_at": now,
+        "expires_at": expires_at,
+        "state": "granted",
+        "request_id": Value::Null,
+    });
+    let key = format!("{EGRESS_KEY_PREFIX}{grant_id}");
+    conn.execute(
+        "INSERT INTO workspace_meta(key,value) VALUES(?1,?2)",
+        params![key, record.to_string()],
+    )
+    .map_err(|_| failure("public_egress_grant_write_failed"))?;
+    Ok(record)
+}
+
+/// Revoke an issued or consumed grant. Revocation is monotonic: re-enabling the capability never
+/// revives a revoked grant, and a late worker result is refused again at publication.
+pub fn revoke_egress_grant(conn: &mut Connection, grant_id: &str) -> Result<Value, String> {
+    if !egress_id(grant_id) {
+        return Err(failure("public_query_egress_unknown"));
+    }
+    let Some((raw, mut grant)) = egress_record(conn, grant_id)? else {
+        return Err(failure("public_query_egress_unknown"));
+    };
+    if grant["state"] == "revoked" {
+        return Ok(grant);
+    }
+    if !matches!(grant["state"].as_str(), Some("granted" | "consumed")) {
+        return Err(failure("public_query_egress_unavailable"));
+    }
+    grant["state"] = json!("revoked");
+    grant["revoked_at"] = json!(unix_now());
+    let key = format!("{EGRESS_KEY_PREFIX}{grant_id}");
+    let changed = conn
+        .execute(
+            "UPDATE workspace_meta SET value=?2 WHERE key=?1 AND value=?3",
+            params![key, grant.to_string(), raw],
+        )
+        .map_err(|_| failure("public_query_egress_unavailable"))?;
+    if changed != 1 {
+        return Err(failure("public_query_egress_unavailable"));
+    }
+    Ok(grant)
+}
+
+fn verify_egress_binding(grant: &Value, request: &Request) -> Result<(), String> {
+    let purpose = request
+        .purpose
+        .as_deref()
+        .ok_or_else(|| failure("public_query_egress_required"))?;
+    if request.egress_grant.is_none() {
+        return Err(failure("public_query_egress_required"));
+    }
+    let expected = egress_binding_sha256(request, purpose, EGRESS_DESTINATION);
+    if grant["workspace_id"].as_str() != Some(request.workspace_id.as_str())
+        || grant["restore_epoch"].as_str() != Some(request.restore_epoch.as_str())
+    {
+        return Err(failure("public_query_egress_scope_changed"));
+    }
+    if grant["destination"].as_str() != Some(EGRESS_DESTINATION) {
+        return Err(failure("public_query_egress_destination_mismatch"));
+    }
+    if grant["purpose"].as_str() != Some(purpose)
+        || grant["binding_sha256"].as_str() != Some(expected.as_str())
+    {
+        return Err(failure("public_query_egress_binding_mismatch"));
+    }
+    Ok(())
+}
+
+/// Check at admission: the grant must exist, match this exact plan, be unused, unrevoked and
+/// unexpired. Returns the consumed form of the record for the caller's compare-and-swap write.
+fn admit_egress_grant(
+    conn: &Connection,
+    request: &Request,
+    grant_id: &str,
+) -> Result<(String, Value), String> {
+    let Some((raw, mut grant)) = egress_record(conn, grant_id)? else {
+        return Err(failure("public_query_egress_unknown"));
+    };
+    verify_egress_binding(&grant, request)?;
+    match grant["state"].as_str() {
+        Some("revoked") => return Err(failure("public_query_egress_revoked")),
+        Some("granted") => {}
+        Some("consumed") => return Err(failure("public_query_egress_consumed")),
+        _ => return Err(failure("public_query_egress_unavailable")),
+    }
+    let now = unix_now();
+    if now >= grant["expires_at"].as_u64().unwrap_or(0) {
+        return Err(failure("public_query_egress_expired"));
+    }
+    grant["state"] = json!("consumed");
+    grant["request_id"] = json!(request.request_id);
+    grant["consumed_at"] = json!(now);
+    Ok((raw, grant))
+}
+
+/// Re-check inside the publication transaction: revocation, expiry or a changed binding committed
+/// after the worker started must refuse the result before any source is imported.
+fn verify_publish_egress(conn: &Connection, request: &Request) -> Result<(), String> {
+    let grant_id = request
+        .egress_grant
+        .as_deref()
+        .ok_or_else(|| failure("public_query_egress_required"))?;
+    let Some((_, grant)) = egress_record(conn, grant_id)? else {
+        return Err(failure("public_query_egress_unknown"));
+    };
+    verify_egress_binding(&grant, request)?;
+    match grant["state"].as_str() {
+        Some("revoked") => return Err(failure("public_query_egress_revoked")),
+        Some("consumed") => {}
+        _ => return Err(failure("public_query_egress_not_admitted")),
+    }
+    if grant["request_id"].as_str() != Some(request.request_id.as_str()) {
+        return Err(failure("public_query_egress_binding_mismatch"));
+    }
+    if unix_now() >= grant["expires_at"].as_u64().unwrap_or(0) {
+        return Err(failure("public_query_egress_expired"));
+    }
+    Ok(())
 }
 impl Request {
     pub fn validate(&self) -> Result<(), String> {
@@ -48,6 +319,10 @@ impl Request {
                 !["encyclopedia", "community", "research"].contains(&family.as_str())
                     || self.families[..i].contains(family)
             })
+            || self
+                .purpose
+                .as_deref()
+                .is_some_and(|purpose| !valid_purpose(purpose))
         {
             return Err(failure("public_query_bounds"));
         }
@@ -118,6 +393,31 @@ pub fn begin(conn: &mut Connection, request: &Request) -> Result<Begin, String> 
         return serde_json::from_str(&receipt)
             .map(Begin::Cached)
             .map_err(|_| failure("public_query_receipt_invalid"));
+    }
+    // A new execution is public egress. A terminal request replay above is a historical read and
+    // performs no network I/O, so it does not need a fresh grant. Every new request identity must
+    // present an unused, unrevoked, unexpired grant bound to this exact plan and current epoch.
+    let purpose = request
+        .purpose
+        .as_deref()
+        .ok_or_else(|| failure("public_query_egress_required"))?;
+    if !valid_purpose(purpose) {
+        return Err(failure("public_query_egress_purpose_invalid"));
+    }
+    let grant_id = request
+        .egress_grant
+        .as_deref()
+        .ok_or_else(|| failure("public_query_egress_required"))?;
+    let (raw, consumed) = admit_egress_grant(&tx, request, grant_id)?;
+    let key = format!("{EGRESS_KEY_PREFIX}{grant_id}");
+    let changed = tx
+        .execute(
+            "UPDATE workspace_meta SET value=?2 WHERE key=?1 AND value=?3",
+            params![key, consumed.to_string(), raw],
+        )
+        .map_err(|_| failure("public_query_egress_unavailable"))?;
+    if changed != 1 {
+        return Err(failure("public_query_egress_consumed"));
     }
     tx.execute("INSERT INTO public_research_runs(request_id,workspace_id,restore_epoch,request_json,state) VALUES(?1,?2,?3,?4,'pending')",
         params![request.request_id,request.workspace_id,request.restore_epoch,frozen])
@@ -729,6 +1029,10 @@ pub fn publish(conn: &mut Connection, request: &Request, value: Value) -> Result
     if !pending {
         return Err(failure("public_query_terminal_or_identity_changed"));
     }
+    // B01 R6: the publication transaction re-checks the egress grant. A revocation or expiry
+    // committed while the worker was running must refuse this result before any raw source or
+    // receipt content is written; the caller records the returned reason as a failed receipt.
+    verify_publish_egress(&tx, request)?;
     let complete = response.channels.iter().all(|c| c.status == "complete");
     let any = response
         .channels

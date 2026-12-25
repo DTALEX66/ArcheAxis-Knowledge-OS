@@ -38,6 +38,7 @@ CONTRACT_PREFLIGHT = (
     ("expression-drift", ["scripts/contracts/generate_expression_contract.py", "--check"]),
     ("research-drift", ["scripts/contracts/generate_research_contract.py", "--check"]),
     ("ai-asset-drift", ["scripts/contracts/generate_ai_asset_contract.py", "--check"]),
+    ("benchmark-drift", ["scripts/contracts/generate_benchmark_contract.py", "--check"]),
     ("resource-catalog-drift", ["scripts/contracts/generate_resource_catalog.py", "--check"]),
     ("ui-working-state-drift", ["scripts/contracts/generate_ui_working_state.py", "--check"]),
     ("layout-drift", ["scripts/contracts/generate_layout.py", "--check"]),

@@ -489,7 +489,7 @@ pub async fn set_enabled(executor: &Executor, capability: &str, enabled: bool) -
 /// `503` separates "permission unknown" from the recorded `409` conflict below and from an ordinary
 /// local degradation, which is decided elsewhere and records its own outcome. The body is fixed to
 /// bounded fields: it names the capability and never echoes the store error text.
-fn settings_unavailable(capability: &str) -> Response {
+pub(crate) fn settings_unavailable(capability: &str) -> Response {
     (
         StatusCode::SERVICE_UNAVAILABLE,
         Json(json!({

@@ -8,8 +8,10 @@
 
 - **当前结论：Provider 合同通过；手机视觉待 DOT/MUSE。** 清单 `visuals` 目前为空（0/6）。`node mobile/server.mjs` 与 `--portable` 均以退出码 1 输出 `MOBILE ASSETS UNVERIFIED [MOBILE_VISUALS_PENDING]`；这是有意的 fail-closed，不是视觉通过。补齐 6 个槽位后服务才会启动。
 - **所有权**：DSH 只维护权威/哈希校验与回环服务，不改 `frontend/src` 或手机布局；6 个手机视觉槽位（`sea`、`night`、`arch`、`wave`、`leaf`、`city`）及清单中的画面/字节哈希由 DOT/MUSE 交接。字段、URL 映射与步骤见 [合同](../docs/current/AAOS-MOBILE-ASSET-CONTRACT.md) 与 [SUP-044 接续说明](DOT-20261225-SUP044.md)。
-- **新增验证**：`node mobile/check-authority.mjs` 覆盖 SUP-044 接受、缺失/坏哈希/未知或旧 r6 权威拒绝、隔离夹具下的服务与 portable 冒烟。非视觉回归 `check-lifecycle.mjs`（6/6）、`check-protocol.mjs`、`check-desk.mjs` 仍通过；`check.mjs` 与 `check-portable.mjs` 因 `MOBILE_VISUALS_PENDING` 被阻断，不能算通过。真实命令/退出码/日志在 `.project-local/runs/b07-mobile-sup044-20261225/`（本机忽略目录，不随 Git 上传）。
-- **未验项**：手机视觉画面是否符合 SUP-044、浏览器整页、真实离线单文件、真机/宿主/系统分享、Owner 视觉签收均未验证。
+- **协议修复**：已复核并入 DOT 工作树未提交手机 SRT 协议补丁（`.project-local/worktrees/dot-aaos-recovery-1223/mobile/` 只读来源）：BOM/头部缩进/空字幕保持原序号与正文空格、固定副本正文校验、窗口顺序/总数、5001 条长 SRT 分段窗口与拒绝跳段、PDF 路径/字符范围收紧、`commit()` 完成后再回写 `seq`。`check-lifecycle.mjs` 由 6 增至 15 用例；`check-protocol.mjs` 用真实 Core+Chromium 通过。
+- **DOT 资产清单工具**：`node mobile/build-assets-manifest.mjs` 只读取 `mobile/assets/<slot>.webp` 计算并写 `mobile/assets.manifest.json`；`--check` 只核不写。当前仓库无成品时退出 1（`PENDING_DOT_MUSE`）且不改清单；旧 r6/tide 原字节按精确 SHA-256 拒绝（`MANIFEST_VISUAL_RETIRED`）。`node mobile/check-authority.mjs` 现覆盖 25 个用例（含 helper 与退役字节）。
+- **新增验证**：`node mobile/check-authority.mjs` 覆盖 SUP-044 接受、缺失/坏哈希/未知或旧 r6 权威拒绝、隔离夹具下的服务与 portable 冒烟。非视觉回归 `check-lifecycle.mjs`（15/15）、`check-protocol.mjs`、`check-desk.mjs` 通过；`check.mjs` 与 `check-portable.mjs` 因 `MOBILE_VISUALS_PENDING` 被阻断，不能算通过。真实命令/退出码/日志在 `.project-local/runs/b07-mobile-sup044-20261225/` 与 `.project-local/runs/b07-task11-mobile-protocol-20261225/`（本机忽略目录，不随 Git 上传）。
+- **未验项**：手机视觉画面是否符合 SUP-044、浏览器整页、真实离线单文件、真机/宿主/系统分享、Owner 视觉签收均未验证；真机可执行步骤见 [B07 真机验收 handoff](../workspace/intake/20261225-dsh-backend/B07-DEVICE-ACCEPTANCE-HANDOFF.md)（本轮未执行，需授权设备）。
 
 以下 2026-12-21 的 Windows/Linux r6 证据与命令属于 **SUP-042 历史基线**，保留回查；当前运行不得据此宣称通过，旧 r6/tide 图片也不得复制进 `mobile/assets/` 充作现行资产。
 
@@ -111,6 +113,8 @@ node --test mobile/check-lifecycle.mjs
 node mobile/check-protocol.mjs
 # 现行供应商合同（不需要完整手机视觉即可运行）：
 node mobile/check-authority.mjs
+node mobile/build-assets-manifest.mjs --check       # 当前应退出 1：PENDING_DOT_MUSE；有 6 张真实 WebP 后先跑写入模式
+node mobile/build-assets-manifest.mjs               # 仅哈希 mobile/assets/<slot>.webp 并写清单；无资产时退出 1 且不改清单
 # 下列整页/单文件检查在 mobile/assets.manifest.json 补齐 6 个 DOT/MUSE 视觉前会因 MOBILE_VISUALS_PENDING 退出 1：
 node mobile/check.mjs
 node mobile/check-portable.mjs

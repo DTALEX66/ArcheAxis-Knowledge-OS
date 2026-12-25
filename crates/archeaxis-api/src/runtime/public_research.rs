@@ -35,7 +35,19 @@ pub(super) async fn search(
     {
         Ok(Ok(Begin::Cached(receipt))) => return Json(receipt).into_response(),
         Ok(Ok(Begin::Started)) => (),
-        Ok(Err(reason)) => return failure(StatusCode::CONFLICT, &reason),
+        Ok(Err(reason)) => {
+            // A missing, expired, revoked, consumed or mis-bound egress grant is a refused
+            // authorization (403), distinct from an identity/state conflict (409). An unreadable
+            // grant record is unavailable authority (503), never permission to send the query.
+            let status = if reason == "public_query_egress_unavailable" {
+                StatusCode::SERVICE_UNAVAILABLE
+            } else if reason.starts_with("public_query_egress_") {
+                StatusCode::FORBIDDEN
+            } else {
+                StatusCode::CONFLICT
+            };
+            return failure(status, &reason);
+        }
         _ => {
             return failure(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -104,6 +116,9 @@ pub(super) async fn search(
             match execution {
                 Ok(value) => match research::publish(conn, &request, value) {
                     Ok(receipt) => Ok(receipt),
+                    // An unreadable grant record leaves the request pending/unknown instead of
+                    // writing a terminal failure from an authority we could not read.
+                    Err(reason) if reason == "public_query_egress_unavailable" => Err(reason),
                     Err(reason) => {
                         // Preserve rejection as a durable failure only under the original current fence.
                         research::fail(conn, &request, &reason, false)
@@ -119,6 +134,135 @@ pub(super) async fn search(
         _ => failure(
             StatusCode::SERVICE_UNAVAILABLE,
             "public_query_result_unknown_retain_request",
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct EgressGrantBody {
+    workspace_id: String,
+    restore_epoch: String,
+    query: String,
+    families: Vec<String>,
+    limit: u64,
+    #[serde(default)]
+    community_site: Option<String>,
+    purpose: String,
+    destination: String,
+    ttl_seconds: u64,
+}
+
+/// Issue the one-time, plan-bound authorization that lets the next public query reach the
+/// launch-owned worker. Human only, like every other public research route.
+pub(super) async fn create_egress_grant(
+    State(runtime): State<Runtime>,
+    headers: HeaderMap,
+    body: Result<Json<EgressGrantBody>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    if crate::request_actor(&headers) != Ok("human") {
+        return failure(StatusCode::FORBIDDEN, "human_authorization_required");
+    }
+    let Json(body) = match body {
+        Ok(body) => body,
+        Err(_) => {
+            return failure(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "public_egress_grant_body_invalid",
+            );
+        }
+    };
+    let granted = runtime
+        .executor
+        .store()
+        .submit_wait(move |conn| {
+            research::issue_egress_grant(
+                conn,
+                &body.workspace_id,
+                &body.restore_epoch,
+                &body.query,
+                &body.families,
+                body.limit,
+                body.community_site.as_deref(),
+                &body.purpose,
+                &body.destination,
+                body.ttl_seconds,
+            )
+        })
+        .await;
+    match granted {
+        Ok(Ok(value)) => (StatusCode::CREATED, Json(value)).into_response(),
+        Ok(Err(reason)) => {
+            let status = if reason == "workspace_identity_or_restore_changed" {
+                StatusCode::CONFLICT
+            } else if reason == "public_query_bounds" || reason.starts_with("public_egress_") {
+                StatusCode::UNPROCESSABLE_ENTITY
+            } else {
+                StatusCode::SERVICE_UNAVAILABLE
+            };
+            failure(status, &reason)
+        }
+        Err(_) => failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "public_egress_grant_unavailable",
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct EgressRevokeBody {
+    grant_id: String,
+}
+
+/// Revoke a grant. A request already executing under it is cancelled monotonically, and its late
+/// result is refused again inside the publication transaction.
+pub(super) async fn revoke_egress_grant(
+    State(runtime): State<Runtime>,
+    headers: HeaderMap,
+    body: Result<Json<EgressRevokeBody>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    if crate::request_actor(&headers) != Ok("human") {
+        return failure(StatusCode::FORBIDDEN, "human_authorization_required");
+    }
+    let Json(body) = match body {
+        Ok(body) => body,
+        Err(_) => {
+            return failure(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "public_egress_revoke_body_invalid",
+            );
+        }
+    };
+    let grant_id = body.grant_id;
+    let revoked = runtime
+        .executor
+        .store()
+        .submit_wait(move |conn| research::revoke_egress_grant(conn, &grant_id))
+        .await;
+    match revoked {
+        Ok(Ok(grant)) => {
+            if let (Some(request_id), Some(epoch)) = (
+                grant["request_id"].as_str(),
+                grant["restore_epoch"].as_str(),
+            ) && let Ok(entries) = runtime.machine_active.lock()
+                && let Some(entry) = entries.get(&key(request_id))
+                && entry.restore_epoch == epoch
+            {
+                let _ = entry.request_cancel();
+            }
+            Json(grant).into_response()
+        }
+        Ok(Err(reason)) if reason == "public_query_egress_unknown" => {
+            failure(StatusCode::NOT_FOUND, &reason)
+        }
+        Ok(Err(reason)) if reason == "public_query_egress_unavailable" => {
+            failure(StatusCode::SERVICE_UNAVAILABLE, &reason)
+        }
+        Ok(Err(reason)) => failure(StatusCode::UNPROCESSABLE_ENTITY, &reason),
+        Err(_) => failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "public_egress_revoke_unavailable",
         ),
     }
 }

@@ -64,22 +64,41 @@ export function commit(next){
     const store=tx.objectStore('local')
     const r=store.get('state')
     tx.onabort=()=>no(Error('存储空间不足或写入中断。请保留原件，释放空间后重试。'))
-    tx.oncomplete=()=>ok(next)
+    let sequence
+    tx.oncomplete=()=>{next.seq=sequence;ok(next)}
     r.onsuccess=()=>{
       if((r.result?.seq||0)!==next.seq){no(Error('另一个窗口保存了新内容。请刷新后重新选择。'));tx.abort();return}
-      next.seq++
-      store.put(next,'state')
+      sequence=next.seq+1
+      store.put({...next,seq:sequence},'state')
     }
   })
 }
-export function cues(item){
+function* subtitleTimeline(item){
   const ms=s=>s.split(/[:,.]/).reduce((v,n,i)=>v*(i===3?1000:60)+Number(i===3?n.padEnd(3,'0'):n),0)
-  return text(item).replace(/\r\n?/g,'\n').trim().split(/\n[ \t]*\n+/).map((block,i)=>{
-    const match=block.match(/^(?:\d+\n)?(\d+:[0-5]\d:[0-5]\d[,.]\d{1,3})\s*-->\s*(\d+:[0-5]\d:[0-5]\d[,.]\d{1,3})[^\n]*\n([^]*)$/)
-    ensure(match&&ms(match[2])>ms(match[1])&&i<5000,'字幕暂不可定位。请在桌面核对时间和编码。')
-    return {quote:match[3],locator:{type:'time',cue_index:i,start_ms:ms(match[1]),end_ms:ms(match[2])}}
-  })
+  let i=0
+  for(const block of text(item).replace(/\r\n?/g,'\n').split(/\n\s*\n/)){
+    const lines=block.split('\n').filter(line=>line.trim())
+    if(!lines.length)continue
+    // Match the desktop worker's header whitespace without altering cue text.
+    // Keep empty and zero-duration cues in the timeline so later Core ordinals
+    // stay stable even when an empty cue is not exported as a reading pin.
+    const firstTiming=/^\d+$/.test(lines[0].trim())?1:0
+    const match=(lines[firstTiming]||'').trim().match(/^(\d+:[0-5]\d:[0-5]\d[,.]\d{1,3})\s*-->\s*(\d+:[0-5]\d:[0-5]\d[,.]\d{1,3})(?:\s+(.*))?$/)
+    const start=match?ms(match[1]):NaN,end=match?ms(match[2]):NaN
+    ensure(match&&!match[3]?.includes('-->')&&Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&end>=start,
+      '字幕暂不可定位。请在桌面核对时间和编码。')
+    yield {quote:lines.slice(firstTiming+1).join('\n'),locator:{type:'time',cue_index:i++,start_ms:start,end_ms:end}}
+  }
 }
+export function cues(item){
+  const preview=[]
+  for(const cue of subtitleTimeline(item)){
+    ensure(preview.length<5000,'字幕暂不可定位。请在桌面核对时间和编码。')
+    preview.push(cue)
+  }
+  return preview
+}
+
 async function item(name,kind,b){
   ensure(b.length>0&&b.length<=limit,'原件为空或超过 8 MiB。请在桌面处理。')
   ensure(bytes(name).length<=240&&!/^[.]|[\\/:<>"|?*\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(name)&&name.trim()===name,'文件名过长或有路径字符。请改名后再选。')
@@ -222,7 +241,26 @@ export async function receive(state,data){
   const old=op.copies.find(c=>c.item===item&&c.version===version)
   // Do not allow a window to stand in for position zero or to skip a missing range.
   ensure(start<=(old?.pins.length??0),'缺少前面的固定位置，请先导入前一段。')
-  const timeline=s.kind==='srt'?cues(op.items[item]):null
+  let timeline
+  if(s.kind==='srt'){
+    ensure(op.items[item].size<=limit,'字幕原件超过 8 MiB，请在桌面查看。')
+    timeline=new Map()
+    let previous=start>0?old.pins[start-1].locator.cue_index:-1
+    for(const p of pins){
+      const index=p.locator.cue_index
+      ensure(Number.isSafeInteger(index)&&index>previous,'字幕位置需按原件顺序且不能重复。')
+      timeline.set(index,null)
+      previous=index
+    }
+    // Core returns a bounded window, not a local preview. Count every original
+    // cue to verify total, but keep only this window's positions in memory.
+    let count=0
+    for(const cue of subtitleTimeline(op.items[item])){
+      if(timeline.has(cue.locator.cue_index))timeline.set(cue.locator.cue_index,cue)
+      count++
+    }
+    ensure(total<=count,'字幕副本声明的位置总数超过原件。请在桌面重新导出。')
+  }
   const job=pins[0].locator.job_id
   for(const p of pins){
     const l=p.locator
@@ -231,11 +269,15 @@ export async function receive(state,data){
       &&l.attempt===pins[0].locator.attempt&&Number.isInteger(l.attempt)&&l.attempt>0&&validHash(l.result_sha256)
       &&l.result_sha256===pins[0].locator.result_sha256&&typeof p.quote==='string'&&l.checksum===await sha(bytes(p.quote)),'定位校验失败，请重新导出该版本。')
     if(timeline){
-      const line=timeline[l.cue_index]?.locator
+      const cue=timeline.get(l.cue_index)
+      const line=cue?.locator
       ensure(l.type==='time'&&Number.isInteger(l.cue_index)&&line&&line.start_ms===l.start_ms&&line.end_ms===l.end_ms,'字幕序号或时间与原件不符。')
+      ensure(p.quote===cue.quote,'字幕内容与原件不符，请在桌面重新导出。')
     }else{
-      ensure(s.kind==='pdf'&&l.type==='pdf_line'&&l.kind==='line'&&/^page-[1-9]\d*$/.test(l.path[0])&&/^line-[1-9]\d*$/.test(l.path[1])
-        &&Number.isInteger(l.char_start)&&l.char_start>=0&&l.char_end-l.char_start===Array.from(p.quote).length,'PDF 页段无法定位。')
+      ensure(s.kind==='pdf'&&l.type==='pdf_line'&&l.kind==='line'&&Array.isArray(l.path)&&l.path.length===2&&l.path.every(x=>typeof x==='string')
+        &&/^page-[1-9]\d*$/.test(l.path[0])&&/^line-[1-9]\d*$/.test(l.path[1])
+        &&Number.isSafeInteger(l.char_start)&&l.char_start>=0&&Number.isSafeInteger(l.char_end)
+        &&l.char_end-l.char_start===Array.from(p.quote).length,'PDF 页段无法定位。')
     }
   }
   ensure(new Set(pins.map(p=>p.place.anchor_id)).size===pins.length,

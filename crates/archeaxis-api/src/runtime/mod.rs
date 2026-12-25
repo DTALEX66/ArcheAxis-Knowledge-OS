@@ -1,5 +1,5 @@
 //! Owned text execution HTTP projection; never accepts executable paths over HTTP.
-use archeaxis_application::executor::{Cancellation, Executor};
+use archeaxis_application::executor::{Cancellation, Executor, StartError};
 use axum::{
     Json, Router,
     extract::{Path, State},
@@ -40,6 +40,8 @@ use colearning::{machine_answer, record_correction, run_retest};
 
 struct Active {
     request_id: String,
+    /// The capability this attempt was durably admitted under; withdrawal matches on it.
+    capability: String,
     cancel: Cancellation,
     faulted: bool,
 }
@@ -362,6 +364,14 @@ pub fn router_with_semantic_classifier(
             "/api/v1/research/public/search",
             post(public_research::search),
         )
+        .route(
+            "/api/v1/research/public/egress-grants",
+            post(public_research::create_egress_grant),
+        )
+        .route(
+            "/api/v1/research/public/egress-grants/revoke",
+            post(public_research::revoke_egress_grant),
+        )
         .route("/api/v1/research/public/read", post(public_research::read))
         .route("/api/v1/research/public/list", post(public_research::list))
         .route(
@@ -421,6 +431,10 @@ pub fn router_with_semantic_classifier(
             "/api/v1/capabilities/:capability/enabled",
             put(set_capability_enabled),
         )
+        // B08: typed, read-only worker-extension manifests derived at read time from the
+        // routes this launch registered and the actual worker files; nothing is stored or started.
+        .route("/api/v1/extensions", get(extensions))
+        .route("/api/v1/extensions/:extension_id", get(extension))
         // G4: a machine answer over accepted material. It lives with the runtime router because it
         // needs the executor, and the executor is this router's state; the projection builder holds
         // only the store and cannot reach a worker.
@@ -613,9 +627,10 @@ pub fn router_with_semantic_classifier(
         // G2: store the link graph of one note. Separated from the parse so a caller can inspect what
         // a note declares before deciding to keep it.
         .route("/api/v1/vault/links/record", post(vault_links_record))
-        // G2: what each member of a vault is, so a walker can tell the user's notes from the
-        // application's own configuration before it reads anything.
-        .route("/api/v1/vault/members", post(vault_members))
+        // R14 `POST /api/v1/vault/members` is a pure name classifier with no state or worker
+        // dependency, so it is mounted by `projections_base` (see lib.rs) and both launch shapes
+        // serve it. It is deliberately absent here: a second registration would be a duplicate
+        // route, and the worker-less Vault exchange CLI calls this path first.
         .with_state(Runtime {
             executor,
             active: Arc::new(Mutex::new(HashMap::new())),
@@ -635,6 +650,17 @@ async fn capabilities(State(runtime): State<Runtime>) -> Response {
 
 async fn capability(State(runtime): State<Runtime>, Path(name): Path<String>) -> Response {
     crate::capabilities::read(&runtime.executor, &name).await
+}
+
+async fn extensions(State(runtime): State<Runtime>) -> Response {
+    crate::extensions::list(&runtime.executor)
+}
+
+async fn extension(
+    State(runtime): State<Runtime>,
+    Path(extension_id): Path<String>,
+) -> Response {
+    crate::extensions::read(&runtime.executor, &extension_id)
 }
 
 async fn change_template_definition(
@@ -667,14 +693,11 @@ async fn set_capability_enabled(
         )
             .into_response();
     }
-    // Machine/public admission and withdrawal share one short boundary: a request cannot
-    // register an old lease between withdrawal and the persisted disable.
+    // Machine/public admission, job admission and withdrawal share one short boundary: a request
+    // cannot register an old lease or claim a job between withdrawal and the persisted disable,
+    // and the disable handler can see every active job of the capability it is turning off.
     // Never acquire colearning_admission here: it can be held throughout inference.
-    let _admission = if matches!(name.as_str(), "research.public" | "machine.answer") {
-        Some(runtime.admission.lock().await)
-    } else {
-        None
-    };
+    let _admission = runtime.admission.lock().await;
     if matches!(name.as_str(), "research.public" | "machine.answer") && !body.enabled {
         let Ok(entries) = runtime.machine_active.lock() else {
             return (
@@ -694,7 +717,49 @@ async fn set_capability_enabled(
         // Tokens are monotonic, including if persisting/readback fails. A
         // later enable authorizes new requests, never these withdrawn leases.
     }
-    crate::capabilities::set_enabled(&runtime.executor, &name, body.enabled).await
+    let response = crate::capabilities::set_enabled(&runtime.executor, &name, body.enabled).await;
+    // Only a persisted disable withdraws running jobs. A failed settings write leaves them alone;
+    // the finish fence still refuses any commit after a concurrent successful disable.
+    if !body.enabled && response.status().is_success() {
+        withdraw_active_jobs(&runtime, &name).await;
+    }
+    response
+}
+
+/// Cancel every ordinary job currently registered under `capability` and wait (bounded) for its
+/// terminal state. The registry entry is removed by the job's cleanup task only after the terminal
+/// write was attempted; a faulted entry stops waiting because it already records that persistence
+/// failed. Callers hold the runtime admission lock, so no new job can register during the scan.
+async fn withdraw_active_jobs(runtime: &Runtime, capability: &str) {
+    let mut cancelled: Vec<(String, String)> = Vec::new();
+    {
+        let active = runtime.active.lock().await;
+        for (job, entry) in active.iter() {
+            if entry.capability == capability {
+                entry.cancel.cancel();
+                cancelled.push((job.clone(), entry.request_id.clone()));
+            }
+        }
+    }
+    if cancelled.is_empty() {
+        return;
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let pending = {
+            let active = runtime.active.lock().await;
+            active.iter().any(|(job, entry)| {
+                !entry.faulted
+                    && cancelled
+                        .iter()
+                        .any(|(candidate, request)| candidate == job && request == &entry.request_id)
+            })
+        };
+        if !pending || std::time::Instant::now() >= deadline {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
 }
 
 /// G2: answer a question from accepted material, with the citations that make it checkable.
@@ -732,7 +797,7 @@ async fn ask(State(runtime): State<Runtime>, Json(body): Json<AskBody>) -> Respo
 /// It is a pure function over names: it reads no file, touches no store, and cannot leak the contents
 /// of what it classifies. An unsafe path is reported with the reason and is **not classified**, since
 /// deciding what an out-of-tree path *is* would suggest it might be read.
-async fn vault_members(Json(body): Json<VaultMembersBody>) -> Response {
+pub(crate) async fn vault_members(Json(body): Json<VaultMembersBody>) -> Response {
     if body.members.is_empty() {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -1004,7 +1069,7 @@ struct CorrectionBody {
 /// is why this takes a list of names rather than a root.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VaultMembersBody {
+pub(crate) struct VaultMembersBody {
     members: Vec<String>,
 }
 
@@ -1212,53 +1277,38 @@ async fn start(
         if active.len() >= 2 {
             return unavailable();
         }
-        // A disabled route cannot hide an already consumed idempotency key. Only an exact,
-        // consistent negative lookup plus no active/durable execution proves non-admission.
-        // Keep the admission and active guards until the Store-owned snapshot is complete.
-        let query_job = job.clone();
-        let query_id = id.clone();
-        let refusal = runtime.executor.store().submit_wait(move |conn| -> rusqlite::Result<Option<Value>> {
-            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-            let row: Option<(String, String, String)> = tx.query_row(
-                "SELECT state,kind,input_ref FROM jobs WHERE job_id=?1", [&query_job],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            ).optional()?;
-            let Some((state, kind, source)) = row else { return Ok(None); };
-            let Some((capability, _)) = archeaxis_application::attempts::route_for_kind(&kind) else { return Ok(None); };
-            if archeaxis_store_sqlite::capability_settings::is_enabled(&tx, capability)? { return Ok(None); }
-            let occupied: bool = tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM job_attempts WHERE request_id=?1 OR (job_id=?2 AND state='running'))",
-                rusqlite::params![query_id, query_job], |r| r.get(0),
-            )?;
-            if occupied || !matches!(state.as_str(), "queued" | "failed" | "cancelled") {
-                return Ok(Some(json!({"code":"AAK-CAP-001","message":"capability disabled; admission not proven","retryable":false})));
-            }
-            Ok(Some(json!({"schema":"archeaxis.job-admission-refusal/v1","code":"AAK-CAP-001",
-                "job_id":query_job,"request_id":query_id,"input_ref":source,"kind":kind,
-                "budget":{"deadline_ms":deadline,"split":split,"words":words},
-                "admission_state":"NOT_ADMITTED","request_consumed":false,"active_execution":false,
-                "capability":capability,"enabled":false,"same_request_retry_allowed":true,
-                "message":"capability disabled; exact request not admitted"})))
-        }).await;
-        match refusal {
-            Ok(Ok(Some(body))) => return (StatusCode::CONFLICT, Json(body)).into_response(),
-            Ok(Ok(None)) => (),
-            _ => return unavailable(),
-        }
     }
     let cancel = Cancellation::new();
-    let task = match runtime
+    // The claim transaction is the single authority on capability state; there is no separate
+    // pre-check whose snapshot could disagree with the claim. A recorded disable, an unreadable
+    // record and any other claim failure keep their own HTTP meaning below.
+    let admitted = match runtime
         .executor
-        .start_splitting(&job, &id, deadline, &cancel, split, words)
+        .start_splitting_admitted(&job, &id, deadline, &cancel, split, words)
         .await
     {
-        Ok(task) => task,
-        Err(_) => return error(409, "AAK-CON-003", "job cannot start in its current state"),
+        Ok(admitted) => admitted,
+        Err(StartError::CapabilityDisabled {
+            capability, ..
+        }) => {
+            return job_capability_disabled_refusal(
+                &runtime, &job, &id, &capability, deadline, split, words,
+            )
+            .await;
+        }
+        Err(StartError::CapabilitySettingsUnavailable {
+            capability, ..
+        }) => return crate::capabilities::settings_unavailable(&capability),
+        Err(StartError::Other(_)) => {
+            return error(409, "AAK-CON-003", "job cannot start in its current state");
+        }
     };
+    let task = admitted.task;
     runtime.active.lock().await.insert(
         job.clone(),
         Active {
             request_id: id.clone(),
+            capability: admitted.capability,
             cancel,
             faulted: false,
         },
@@ -1310,6 +1360,61 @@ async fn start(
     )
         .into_response()
 }
+
+/// Build the existing `AAK-CAP-001` refusal after the claim transaction reported a recorded
+/// disable. Only an exact negative lookup plus no occupied durable execution may claim
+/// `request_consumed: false`; otherwise the refusal says admission was not proven.
+async fn job_capability_disabled_refusal(
+    runtime: &Runtime,
+    job: &str,
+    id: &str,
+    capability: &str,
+    deadline: u64,
+    split: bool,
+    words: bool,
+) -> Response {
+    let capability = capability.to_owned();
+    let query_capability = capability.clone();
+    let query_job = job.to_owned();
+    let query_id = id.to_owned();
+    let refusal = runtime
+        .executor
+        .store()
+        .submit_wait(move |conn| -> rusqlite::Result<Option<Value>> {
+            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            let row: Option<(String, String, String)> = tx
+                .query_row(
+                    "SELECT state,kind,input_ref FROM jobs WHERE job_id=?1",
+                    [&query_job],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?;
+            let Some((state, kind, source)) = row else {
+                return Ok(None);
+            };
+            let occupied: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM job_attempts WHERE request_id=?1 OR (job_id=?2 AND state='running'))",
+                rusqlite::params![query_id, query_job],
+                |r| r.get(0),
+            )?;
+            if occupied || !matches!(state.as_str(), "queued" | "failed" | "cancelled") {
+                return Ok(Some(json!({"code":"AAK-CAP-001","message":"capability disabled; admission not proven","retryable":false})));
+            }
+            Ok(Some(json!({"schema":"archeaxis.job-admission-refusal/v1","code":"AAK-CAP-001",
+                "job_id":query_job,"request_id":query_id,"input_ref":source,"kind":kind,
+                "budget":{"deadline_ms":deadline,"split":split,"words":words},
+                "admission_state":"NOT_ADMITTED","request_consumed":false,"active_execution":false,
+                "capability":query_capability,"enabled":false,"same_request_retry_allowed":true,
+                "message":"capability disabled; exact request not admitted"})))
+        })
+        .await;
+    match refusal {
+        Ok(Ok(Some(body))) => (StatusCode::CONFLICT, Json(body)).into_response(),
+        Ok(Ok(None)) => error(409, "AAK-CON-003", "job cannot start in its current state"),
+        _ => unavailable(),
+    }
+}
+
 async fn execution_status(State(runtime): State<Runtime>, Path(job): Path<String>) -> Response {
     if runtime
         .active
@@ -1470,6 +1575,7 @@ mod cancel_terminal_tests {
                 "job".into(),
                 Active {
                     request_id: "request".into(),
+                    capability: "text.extract".into(),
                     cancel: token.clone(),
                     faulted,
                 },

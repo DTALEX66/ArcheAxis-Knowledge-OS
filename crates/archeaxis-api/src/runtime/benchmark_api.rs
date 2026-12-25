@@ -91,7 +91,39 @@ fn failure(error: BenchmarkError) -> Response {
             Json(json!({"code":"AAK-BENCH-005","message":error.to_string(),"written":false})),
         )
             .into_response(),
-        BenchmarkError::Document(error) => crate::documents::failure(error),
+        // Grant admission and pinned references surface their refusals through the
+        // document domain (`Document(Invalid)` for a stale/revoked/expired/fenced
+        // binding, `NotFound` for a missing grant or pin). Map them onto the same
+        // benchmark vocabulary so a binding refusal is a 422/404, not a generic
+        // document 400 or a 500.
+        BenchmarkError::Document(archeaxis_domain::document::Error::Invalid(message)) => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({"code":"AAK-BENCH-001","message":message,"written":false})),
+        )
+            .into_response(),
+        BenchmarkError::Document(archeaxis_domain::document::Error::NotFound) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "code":"AAK-BENCH-002",
+                "message":"benchmark case, trial, grant or pinned reference not found",
+                "written":false
+            })),
+        )
+            .into_response(),
+        BenchmarkError::Document(archeaxis_domain::document::Error::Conflict(_)) => (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "code":"AAK-BENCH-003",
+                "message":"referenced document version changed; no benchmark write was made",
+                "written":false
+            })),
+        )
+            .into_response(),
+        BenchmarkError::Document(archeaxis_domain::document::Error::Sql(error)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"code":"AAK-BENCH-005","message":error.to_string(),"written":false})),
+        )
+            .into_response(),
     }
 }
 

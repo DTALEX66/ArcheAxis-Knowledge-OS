@@ -330,8 +330,15 @@ def main():
         else:
             request_id = "public-loop-" + uuid.uuid4().hex
             target = {**scope, "request_id": request_id}
+            # B01 R6: every new public query needs an explicit, one-time, plan-bound egress grant.
+            purpose = "runtime-loop explicit public query"
+            grant = call("public_egress_grant", "POST", "/api/v1/research/public/egress-grants",
+                         {**scope, "query": args.public_query, "families": families, "limit": 1,
+                          "purpose": purpose, "destination": "public_research", "ttl_seconds": 300},
+                         expected=201)
             search = call("public_search", "POST", "/api/v1/research/public/search",
-                          {**target, "query": args.public_query, "families": families, "limit": 1}, timeout=180)
+                          {**target, "query": args.public_query, "families": families, "limit": 1,
+                           "purpose": purpose, "egress_grant": grant["grant_id"]}, timeout=180)
         receipt["evidence_level"] = "REAL_CORE_PUBLIC_NETWORK"
         require(search.get("request_id") == request_id, "search receipt identity mismatch")
         channels = checked_channels(search, families)

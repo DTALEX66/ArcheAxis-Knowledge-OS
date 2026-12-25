@@ -99,6 +99,18 @@ try{
     for(let v=1;v<=2;v++){
       assert.equal(call(['parse',op,String(item)]).version,v)
       const copy=call(['copy',op,String(item),String(v)])
+      if(item===1&&v===1){
+        // Bind the negative case to the actual Core export and the exact
+        // original recovered from Chromium's persistent IndexedDB.
+        const snapshot=()=>p.evaluate(async()=>await (await import('/exchange.js')).open())
+        const before=await snapshot()
+        const fixed=before.ops.find(o=>o.id===op)
+        assert.equal(fixed.items[1].kind,'srt')
+        assert.equal(copy.total,2)
+        await assert.rejects(apply({...copy,total:copy.total+1}),/位置总数超过原件/)
+        assert.deepEqual(await snapshot(),before)
+        add('Chromium + Core：拒绝多报的字幕位置总数，IndexedDB 的回执与固定副本保持不变')
+      }
       if(v===1)v1[item]=copy
       await apply(copy)
     }
@@ -135,6 +147,57 @@ try{
   assert.equal(longCopy.pins[64].locator.start_ms,128000)
   add('Chromium + Core：66 条同文字幕，缺前段拒绝；顺序导入后第 65 条准确且重导不重复')
 
+  // Some ordinary editor exports pad the cue headers and include empty cues.
+  // The desktop still returns a fixed pin for the following cue, at its original ordinal.
+  const longCourseWire=await p.evaluate(async ()=>{
+    const m=await import('/exchange.js'), s=await m.open()
+    const n=5001
+    const original=Array.from({length:n},(_,i)=>i+1+'\n00:00:01,000 --> 00:00:02,000\nCue '+(i+1)+'\n').join('\n')
+    const o=await m.collect([new File([original],'long-course.srt')],'','')
+    s.ops.push(o)
+    const wire=await m.prepare(o,s.target);await m.commit(s)
+    return wire
+  })
+  const longId=call(['receive'],longCourseWire).operation_id
+  call(['admit',longId])
+  assert.equal(call(['parse',longId,'0']).version,1)
+  const longV1=call(['copy',longId,'0','1'])
+  assert.equal(longV1.total,5001)
+  assert.equal(longV1.pins.length,64)
+  const tail=call(['copy-window',longId,'0','1','5000',longV1.pins[0].locator.result_sha256])
+  assert.equal(tail.pins[0].locator.cue_index,5000)
+  assert.equal(tail.pins[0].quote,'Cue 5001')
+  assert.equal(tail.next_ordinal,null)
+  await apply(longV1)
+  await assert.rejects(apply(tail),/缺少前面/)
+  const next=call(['copy-window',longId,'0','1','64',longV1.pins[0].locator.result_sha256])
+  await apply(next)
+  await apply(next)
+  add('Long SRT: real Core positions 1..5001, 64-position first window, next window and idempotency; reject jumping to tail')
+  const paddedWire=await p.evaluate(async()=>{
+    const m=await import('/exchange.js'),s=await m.open()
+    const srt='\uFEFF 001 \r\n  00:00:01,000 --> 00:00:01,000  \r\n\r\n 002 \r\n 00:00:02,5 --> 00:00:04.5  X1:10 \r\n  第二条 🌊  \r\n'
+    const op=await m.collect([new File([srt],'留白字幕.srt')],'','')
+    s.ops.push(op)
+    const wire=await m.prepare(op,s.target)
+    await m.commit(s)
+    return wire
+  })
+  const paddedId=JSON.parse(paddedWire).operation_id
+  await apply(call(['receive'],paddedWire))
+  await apply(call(['admit',paddedId]))
+  assert.equal(call(['parse',paddedId,'0']).version,1)
+  const paddedV1=call(['copy',paddedId,'0','1'])
+  assert.equal(paddedV1.total,1)
+  assert.deepEqual(
+    [paddedV1.pins[0].locator.cue_index,paddedV1.pins[0].locator.start_ms,paddedV1.pins[0].locator.end_ms,paddedV1.pins[0].quote],
+    [1,2500,4500,'  第二条 🌊  '])
+  await apply(paddedV1)
+  assert.equal(call(['parse',paddedId,'0']).version,2)
+  await apply(call(['copy',paddedId,'0','2']))
+  assert.deepEqual(call(['copy',paddedId,'0','1']),paddedV1)
+  add('Chromium + Core：含 BOM、空字幕及头部缩进的原件可读；第二条保持原序号、时间及正文空格，V1/V2 独立')
+
   const pin=v1[1].pins[1]
   const pdfPin=v1[0].pins.find(p=>p.locator.path[0]==='page-2')
   assert.equal(pdfPin.locator.path[1],'line-5')
@@ -154,6 +217,10 @@ try{
   assert.deepEqual(restored.mark,savedMark)
   const kept=restored.ops[0].copies.find(c=>c.item===1&&c.version===1)
   assert.deepEqual(kept.pins[1],pin)
+  assert.deepEqual(restored.ops.find(o=>o.id===paddedId).copies.find(c=>c.version===1).pins[0],paddedV1.pins[0])
+  assert.equal(restored.ops.find(o=>o.id===paddedId).copies.length,2)
+  assert.deepEqual(restored.ops.find(o=>o.id===longId).copies[0].pins,[...longV1.pins,...next.pins])
+
   add('Chromium 冷启离线：HTTP 已停；IndexedDB 保留同一 V1 字幕锚和旧版 PDF 副本')
   const before=call(['choose',v1[1].pins[0].place.anchor_id,'0'])
   const progress=await p.evaluate(async pin=>{
@@ -184,6 +251,23 @@ try{
   await assert.rejects(apply(choice))
   await assert.rejects(apply(first))
   assert.throws(()=>call(['copy',op,'1','1']),/ticket_revoked/)
+  await ctx.close();ctx=null
+  await launch(true)
+  const revoked = await p.evaluate(async ({id,progressId})=>{
+    const m=await import('/exchange.js'),s=await m.open(),a=s.ops.find(o=>o.id===id)
+    const progressOp=s.ops.find(o=>o.id===progressId)
+    let exportRejected=false,resendRejected=false
+    try{await m.prepare(structuredClone(a),s.target)}catch(e){exportRejected=/先导入/.test(e.message)}
+    try{m.resendMissingCapture(structuredClone(s),id)}catch(e){resendRejected=/确认缺失/.test(e.message)}
+    return {target:s.target,mark:s.mark,pin:a.copies.find(c=>c.item===1&&c.version===1).pins[1],receipt:a.ack.receipt_id,
+      note:progressOp.progress.note,status:m.deliveryState(s.target,a),exportRejected,resendRejected,
+      replay:s.ops.filter(x=>x.replayOf===id).length,offline:!navigator.onLine}
+  },{id:op,progressId:progressAck.operation_id})
+  assert.deepEqual(revoked,{target:null,mark:savedMark,pin,receipt:first.receipt_id,note:'合成批注',status:'historical',
+    exportRejected:true,resendRejected:true,replay:0,offline:true})
+  await assert.rejects(apply({format:'aaos.target/1',target:first.target}),/已失效/)
+  await assert.rejects(apply(first),/工作区不符/)
+  add('撤权后离线冷启：保留固定 V1 续点和回执，旧目标与旧回执均被拒绝')
   await apply(call(['target']))
   const req=await p.evaluate(async id=>{
     const m=await import('/exchange.js'),s=await m.open()

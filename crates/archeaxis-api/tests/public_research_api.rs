@@ -56,6 +56,36 @@ async fn request(ex: &Executor, id: &str) -> Value {
     json!({"request_id":id,"workspace_id":state["workspace_id"],"restore_epoch":state["restore_epoch"],
         "query":"spaced repetition","families":["community"],"limit":1})
 }
+/// B01 R6: every new public query needs a per-query egress grant. Tests issue one through the
+/// real human-only route for the exact plan they are about to send; replays of a terminal request
+/// keep working without a fresh grant because they perform no new network I/O.
+async fn authorize(router: &Router, mut req: Value) -> Value {
+    let purpose = "synthetic public api fixture";
+    let mut body = json!({
+        "workspace_id": req["workspace_id"],
+        "restore_epoch": req["restore_epoch"],
+        "query": req["query"],
+        "families": req["families"],
+        "limit": req["limit"],
+        "purpose": purpose,
+        "destination": "public_research",
+        "ttl_seconds": 600,
+    });
+    if let Some(site) = req.get("community_site") {
+        body["community_site"] = site.clone();
+    }
+    let (status, issued) = call(
+        router,
+        "/api/v1/research/public/egress-grants",
+        body,
+        "human",
+    )
+    .await;
+    assert_eq!(status, 201, "egress grant issuance failed: {issued}");
+    req["purpose"] = json!(purpose);
+    req["egress_grant"] = issued["grant_id"].clone();
+    req
+}
 fn target(request: &Value) -> Value {
     json!({"request_id":request["request_id"],"workspace_id":request["workspace_id"],"restore_epoch":request["restore_epoch"]})
 }
@@ -102,6 +132,7 @@ async fn selected_forum_site_reaches_owned_worker_and_remains_bound_to_cached_re
     let mut req = request(&ex, "public_stats").await;
     req["community_site"] = json!("stats");
     let router = archeaxis_api::runtime::router(ex.clone());
+    let req = authorize(&router, req).await;
     let (status, receipt) = call(
         &router,
         "/api/v1/research/public/search",
@@ -173,6 +204,7 @@ async fn explicit_public_terms_receipt_and_pinned_selection_survive_reopen_witho
     let ex = open(dir.path(), &source).await;
     let req = request(&ex, "public_api_1").await;
     let router = archeaxis_api::runtime::router(ex.clone());
+    let req = authorize(&router, req).await;
     let (status, receipt) = call(
         &router,
         "/api/v1/research/public/search",
@@ -291,6 +323,7 @@ async fn accepted_cancellation_cannot_publish_late_results_or_repeat_a_terminal_
     let ex = open(dir.path(), &script(true)).await;
     let req = request(&ex, "public_cancel").await;
     let router = archeaxis_api::runtime::router(ex.clone());
+    let req = authorize(&router, req).await;
     let copy = router.clone();
     let body = req.clone();
     let run =
@@ -350,6 +383,7 @@ async fn dropped_http_request_remains_unknown_and_cannot_silently_restart() {
     let ex = open(dir.path(), &source).await;
     let req = request(&ex, "public_aborted").await;
     let router = archeaxis_api::runtime::router(ex);
+    let req = authorize(&router, req).await;
     let copy = router.clone();
     let body = req.clone();
     let run =
@@ -479,7 +513,7 @@ async fn disable_withdraws_running_research_and_reenable_cannot_revive_it() {
     let dir = tempfile::tempdir().unwrap();
     let ex = open(dir.path(), &script(false)).await;
     let router = archeaxis_api::runtime::router(ex.clone());
-    let historical = request(&ex, "historical_public").await;
+    let historical = authorize(&router, request(&ex, "historical_public").await).await;
     let (status, history) = call(
         &router,
         "/api/v1/research/public/search",
@@ -495,7 +529,7 @@ async fn disable_withdraws_running_research_and_reenable_cannot_revive_it() {
         .replace("while not p.with_suffix('.release').exists(): time.sleep(.01)",
             "end=time.monotonic()+10\nwhile not p.with_suffix('.release').exists():\n assert time.monotonic()<end, 'fixture release expired'\n time.sleep(.01)\np.with_suffix('.late').touch()");
     std::fs::write(dir.path().join("public.py"), waiting).unwrap();
-    let current = request(&ex, "withdrawn_public").await;
+    let current = authorize(&router, request(&ex, "withdrawn_public").await).await;
     let copy = router.clone();
     let body = current.clone();
     let mut run =
@@ -565,7 +599,7 @@ async fn disable_withdraws_running_research_and_reenable_cannot_revive_it() {
     );
     // A new request after reenabling can run; the old token stays withdrawn.
     std::fs::write(dir.path().join("public.py"), script(false)).unwrap();
-    let fresh = request(&ex, "new_public_after_enable").await;
+    let fresh = authorize(&router, request(&ex, "new_public_after_enable").await).await;
     let (status, receipt) = call(&router, "/api/v1/research/public/search", fresh, "human").await;
     assert_eq!(status, 200);
     assert_eq!(receipt["state"], "complete");
@@ -579,8 +613,8 @@ async fn disable_withdraws_running_research_and_reenable_cannot_revive_it() {
 async fn restore_during_network_rejects_old_epoch_results_before_any_source_publication() {
     let dir = tempfile::tempdir().unwrap();
     let ex = open(dir.path(), &script(true)).await;
-    let req = request(&ex, "public_restore").await;
     let router = archeaxis_api::runtime::router(ex.clone());
+    let req = authorize(&router, request(&ex, "public_restore").await).await;
     let copy = router.clone();
     let body = req.clone();
     let run =

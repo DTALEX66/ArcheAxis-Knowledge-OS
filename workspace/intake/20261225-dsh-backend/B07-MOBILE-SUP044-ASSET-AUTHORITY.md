@@ -1,5 +1,7 @@
 # B07 · 手机 SUP-044 共享资产权威与启动校验修复（2026-12-25）
 
+> **第二轮更新（task-11，2026-12-25）：** DOT 未提交手机协议补丁已 review 并入（`mobile/exchange.js`、`check-protocol.mjs`、`check-lifecycle.mjs`），`check-lifecycle` 15/15、`check-protocol` 真实 Core+Chromium 通过；新增 `mobile/build-assets-manifest.mjs` 与 `MANIFEST_VISUAL_RETIRED` 退役原字节拒绝，`check-authority` 现 25 用例（仍 `PENDING_DOT_MUSE`）；6 个真实手机视觉仍未交付，整页/单文件仍被阻断；真机 handoff 见 `B07-DEVICE-ACCEPTANCE-HANDOFF.md`。详见 [B07-TASK11-PROTOCOL-ASSETS.md](B07-TASK11-PROTOCOL-ASSETS.md)。下文为第一轮记录，保留原样。
+
 **结论：Provider 合同、权威/哈希校验与 fail-closed 启动已实现并通过；6 个手机视觉槽位待 DOT/MUSE，当前 `server.mjs` / `--portable` 退出 1（`MOBILE_VISUALS_PENDING`）。`check.mjs` / `check-portable.mjs` 被该阻断挡下，未假绿。** 未改 `frontend/src`、手机布局或旧 r6 原件；未提交/推送/重置；未调用真实模型或写真实库。
 
 ## 1. 改动文件

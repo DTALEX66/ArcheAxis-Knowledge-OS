@@ -16,12 +16,15 @@ Two boundaries are declared here, and both are re-enforced by the Core, which is
 
 from __future__ import annotations
 
+import re
 from typing import Any, Protocol
 
 SEARCH = "archeaxis_search"
 QUALIFICATION = "archeaxis_qualification"
 RECORD_TASK = "archeaxis_record_task"
 TASK_RECEIPT = "archeaxis_task_receipt"
+CAPABILITY = "archeaxis_capability"
+EXTENSION = "archeaxis_extension"
 
 OUTCOMES = ("succeeded", "failed", "unmeasured")
 
@@ -52,6 +55,20 @@ HEAD_NOTE = (
 
 QUALIFICATION_NOTE = "check qualification before reusing a fact: an inactive revision is superseded"
 
+CAPABILITY_NOTE = (
+    "a capability record reports the route the Core registered and whether the workspace enables "
+    "it; health is a live handshake observation, not a task run, and no worker output is claimed"
+)
+
+EXTENSION_NOTE = (
+    "an extension manifest is a read-only registration fact derived from the launched route and "
+    "the actual files; it grants no execution and proves no worker ran"
+)
+
+# Bounded identifier vocabulary for the two typed read tools. They address exactly one registry
+# object by its stable id: no path, URL, SQL, pattern or wildcard is accepted.
+_IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9._-]{0,95}$")
+
 
 class CorePort(Protocol):
     """What the surface needs from the Core. The server supplies an HTTP implementation."""
@@ -63,6 +80,10 @@ class CorePort(Protocol):
     def record_task(self, body: dict[str, Any]) -> tuple[int, Any]: ...
 
     def task_receipt(self, task_id: str) -> tuple[int, Any]: ...
+
+    def capability(self, capability: str) -> tuple[int, Any]: ...
+
+    def extension(self, extension_id: str) -> tuple[int, Any]: ...
 
 
 def _spec(
@@ -131,6 +152,34 @@ TOOLS: list[dict[str, Any]] = [
         {"task_id": {"type": "string"}},
         ["task_id"],
     ),
+    _spec(
+        CAPABILITY,
+        "Read one capability record from the Core registry by its exact dot-separated name: the "
+        "registered worker route, whether the workspace enables it, and the live handshake health. "
+        "Read-only; it observes a handshake but submits no task.",
+        {
+            "capability": {
+                "type": "string",
+                "description": "exact capability name, such as pdf.extract",
+            }
+        },
+        ["capability"],
+    ),
+    _spec(
+        EXTENSION,
+        "Read one typed worker extension manifest from the Core registry by its exact extension id, "
+        "such as worker.pdf.extract. Returns the worker file hash, CAP references, host "
+        "compatibility, resolved dependencies and declared limits; a registration that failed "
+        "admission is refused with its admission code. Read-only; it starts nothing and grants no "
+        "execution.",
+        {
+            "extension_id": {
+                "type": "string",
+                "description": "exact extension id, such as worker.pdf.extract",
+            }
+        },
+        ["extension_id"],
+    ),
 ]
 
 
@@ -172,6 +221,17 @@ def _flag(arguments: dict[str, Any], key: str, default: bool) -> bool:
     value = arguments.get(key, default)
     if not isinstance(value, bool):
         raise ToolError(f"{key!r} must be a boolean")
+    return value
+
+
+def _identifier(arguments: dict[str, Any], key: str) -> str:
+    """One bounded registry id, validated before any request reaches the Core."""
+    value = _text(arguments, key)
+    if ".." in value or value.endswith(".") or not _IDENTIFIER.fullmatch(value):
+        raise ToolError(
+            f"{key!r} must be an exact lowercase identifier of at most 96 characters "
+            "(a-z, 0-9, '.', '_', '-'), not a path, URL, pattern or command"
+        )
     return value
 
 
@@ -225,6 +285,28 @@ def dispatch(name: str, arguments: dict[str, Any] | None, port: CorePort) -> dic
             "status": status,
             "result": payload,
             "note": QUALIFICATION_NOTE,
+        }
+
+    if name == CAPABILITY:
+        capability = _identifier(arguments, "capability")
+        status, payload = port.capability(capability)
+        return {
+            "tool": name,
+            "request": {"method": "GET", "capability": capability},
+            "status": status,
+            "result": payload,
+            "note": CAPABILITY_NOTE,
+        }
+
+    if name == EXTENSION:
+        extension_id = _identifier(arguments, "extension_id")
+        status, payload = port.extension(extension_id)
+        return {
+            "tool": name,
+            "request": {"method": "GET", "extension_id": extension_id},
+            "status": status,
+            "result": payload,
+            "note": EXTENSION_NOTE,
         }
 
     if name == TASK_RECEIPT:

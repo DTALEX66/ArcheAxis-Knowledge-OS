@@ -140,15 +140,15 @@
     },
     {
       "path": "docs/current/AAOS-VISUAL-SOURCE-INDEX.json",
-      "role": "LIVE_NAVIGATION"
+      "role": "VISUAL_SOURCE_INDEX_REQUIRES_UI_AUTHORITY_NOT_PRODUCT_ACCEPTANCE"
     },
     {
       "path": "docs/current/AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json",
-      "role": "LIVE_NAVIGATION"
+      "role": "VISUAL_REFERENCE_MANIFEST_REQUIRES_UI_AUTHORITY_NOT_PRODUCT_ACCEPTANCE"
     },
     {
       "path": "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json",
-      "role": "LIVE_NAVIGATION"
+      "role": "CAPABILITY_PLACEMENT_PROJECTION_REQUIRES_UI_AUTHORITY_NOT_PRODUCT_QUALIFICATION"
     },
     {
       "path": "docs/history/20261225-sideglass-supersession/AAOS-UI-AUTHORITY-SUP-042.json",

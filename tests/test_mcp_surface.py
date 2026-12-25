@@ -79,6 +79,7 @@ def test_installed_read_only_mode_refuses_task_writes_and_opt_in_keeps_existing_
         read_only = build(port, sdk, read_only=True)
         assert [tool["name"] for tool in await read_only.list()] == [
             surface.SEARCH, surface.QUALIFICATION, surface.TASK_RECEIPT,
+            surface.CAPABILITY, surface.EXTENSION,
         ]
         assert (await read_only.call(surface.RECORD_TASK, body))["isError"] is True
         assert port.calls == []
@@ -91,12 +92,14 @@ def test_installed_read_only_mode_refuses_task_writes_and_opt_in_keeps_existing_
     asyncio.run(check())
 
 
-def test_the_surface_declares_exactly_the_four_capabilities():
+def test_the_surface_declares_exactly_the_six_capabilities():
     assert surface.tool_names() == [
         surface.SEARCH,
         surface.QUALIFICATION,
         surface.RECORD_TASK,
         surface.TASK_RECEIPT,
+        surface.CAPABILITY,
+        surface.EXTENSION,
     ]
 
 

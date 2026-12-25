@@ -158,14 +158,31 @@ async fn research_markdown_exports_registered_hit_and_pinned_materials() {
     let db = dir.path().join("research.sqlite");
     let mut conn = archeaxis_store_sqlite::init_workspace(db.to_str().unwrap()).unwrap();
     let state = archeaxis_domain::ui_state::read(&mut conn).unwrap();
+    let workspace_id = state["workspace_id"].as_str().unwrap().to_string();
+    let restore_epoch = state["restore_epoch"].as_str().unwrap().to_string();
+    let granted = public_research::issue_egress_grant(
+        &mut conn,
+        &workspace_id,
+        &restore_epoch,
+        "spaced repetition",
+        &["community".to_string()],
+        2,
+        None,
+        "research export fixture",
+        public_research::EGRESS_DESTINATION,
+        600,
+    )
+    .unwrap();
     let request = ResearchRequest {
         request_id: "export-test".into(),
-        workspace_id: state["workspace_id"].as_str().unwrap().into(),
-        restore_epoch: state["restore_epoch"].as_str().unwrap().into(),
+        workspace_id,
+        restore_epoch,
         query: "spaced repetition".into(),
         families: vec!["community".into()],
         limit: 2,
         community_site: None,
+        purpose: Some("research export fixture".into()),
+        egress_grant: Some(granted["grant_id"].as_str().unwrap().into()),
     };
     public_research::begin(&mut conn, &request).unwrap();
     let url = "https://academia.stackexchange.com/questions/42/teaching";

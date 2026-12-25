@@ -41,6 +41,12 @@ pub enum JobError {
         capability: String,
         job: String,
     },
+    /// B01: the capability record could not be read inside the claim transaction, so whether this
+    /// job is allowed to run is unknown. No attempt row was written and the job remains unstarted.
+    CapabilitySettingsUnavailable {
+        capability: String,
+        job: String,
+    },
 }
 impl From<rusqlite::Error> for JobError {
     fn from(error: rusqlite::Error) -> Self {
@@ -76,6 +82,10 @@ impl std::fmt::Display for JobError {
             Self::CapabilityDisabled { capability, job } => write!(
                 f,
                 "capability {capability} is disabled in this workspace, so {job} cannot run"
+            ),
+            Self::CapabilitySettingsUnavailable { capability, job } => write!(
+                f,
+                "capability {capability} settings are unavailable, so {job} cannot commit a result"
             ),
         }
     }

@@ -318,3 +318,23 @@ fixture；集成后应重跑该 suite，以新读数替换本行。）
 该描述对应修复前的 fail-open 行为，现已不成立，应更新为：不可读时 `enabled=false`、`enabled_known=false`、
 `enabled_basis` 以 `UNKNOWN:` 开头、执行路径 503 `AAK-CAP-002`；R7/R8 的 disabled 409 之外补充 UNKNOWN 503。
 （本次看到 docs 同事已在改该文件，但以最终集成为准；请核对这段是否需要更新。）
+
+## 7. 2026-12-25 R2 后续（task-8）：本审计残余的处理状态
+
+本文件是 task-2 时点的审计记录，保留原文不改。task-8 已实现并测试：
+
+- **R2（已修）**：移除 job 预检中与 claim 不一致的 settings 读；`claim_split` 是唯一 capability 决策点，
+  settings 读失败 → `JobError::CapabilitySettingsUnavailable` → HTTP `503 AAK-CAP-002`
+  （`archeaxis.capability-refusal/v1`，`capability_state:UNKNOWN`，零 attempt/staging）；
+  disabled → 既有 `409 AAK-CAP-001`；其它 claim 冲突仍 `409 AAK-CON-003`。
+- **R3（部分修复）**：disable 现在取消 `runtime.active` 中匹配 capability 的普通 job（有界等待终态）；
+  孤儿/故障 durable-running 项仍需恢复路径处理（见 B01-R2 文档 §6）。
+- **R4（部分修复）**：`attempts::finish_inner` 在最终 `IMMEDIATE` 事务内复查 `is_enabled`，
+  disabled/读失败拒绝 `complete_tx`/`job_outputs`/artifact/transform（含 `finish_with_artifacts`/`media.video`）；
+  Course General/derived 的“在跑 worker 不中止”仍存在，但结果在 finish 围栏处不会成功提交。
+- **R6（已修）**：public research 增加 human-only 的 per-query egress grant（R275/R276）与
+  begin/publish 双重校验；旧回执 read/list/materialize 不变；撤销/过期/旧 epoch/跨查询/迟回有真实测试。
+- R5（conversation/material/public pending 预写记录）、R7（OpenMAIC prepare 可能初始化 workspace 身份）、
+  R8（semantic UNKNOWN 文案）**仍未改**，保留为具体残余。
+
+详见 `B01-R2-WITHDRAWAL-EGRESS.md`（本轮实现、合同、测试读数、旧调用方同步字段与剩余限制）。

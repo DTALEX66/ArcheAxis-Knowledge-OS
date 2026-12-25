@@ -413,7 +413,12 @@ async fn unreadable_settings_deny_job_execution_before_attempt_or_worker() {
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     assert_eq!(status, 503, "{body}");
-    assert_eq!(body["code"], "AAK-WORKER-001", "{body}");
+    // B01 R2: a settings read failure at claim time is an explicit capability refusal, not a
+    // generic worker error and not a 409 job-state conflict.
+    assert_eq!(body["schema"], "archeaxis.capability-refusal/v1", "{body}");
+    assert_eq!(body["code"], "AAK-CAP-002", "{body}");
+    assert_eq!(body["capability"], "text.extract", "{body}");
+    assert_eq!(body["capability_state"], "UNKNOWN", "{body}");
     assert_eq!(body["retryable"], true, "{body}");
     assert_eq!(
         count(

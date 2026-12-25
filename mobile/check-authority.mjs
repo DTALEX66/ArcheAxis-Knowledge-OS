@@ -15,6 +15,7 @@ import {createHash} from 'node:crypto'
 import {copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync} from 'node:fs'
 import {dirname, join, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {isDeepStrictEqual} from 'node:util'
 import {AssetContractError, EXPECTED, REQUIRED_VISUALS, VISUAL_SLOTS, buildRoutes, verifyAuthority, verifyManifest} from './authority.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -230,8 +231,16 @@ async function main() {
     realServerPending = runServerFailure(join(root, 'mobile', 'server.mjs'), root, 'MOBILE_VISUALS_PENDING', /DOT\/MUSE/)
     const portable = runServerFailure(join(root, 'mobile', 'server.mjs'), root, 'MOBILE_VISUALS_PENDING', /DOT\/MUSE/, ['--portable'])
     assert.equal(portable.stdout.trim(), '', 'portable stdout must stay empty when fail-closed')
+    // The DOT/MUSE helper must report the same pending truth and never rewrite the manifest.
+    const helperBefore = readFileSync(join(root, EXPECTED.manifest))
+    const helperPending = spawnSync(process.execPath, [join(root, 'mobile', 'build-assets-manifest.mjs'), '--check'], {cwd: root, encoding: 'utf8', timeout: 20000, windowsHide: true})
+    assert.ok(!helperPending.error, 'helper spawn error: ' + (helperPending.error?.message || helperPending.error))
+    assert.equal(helperPending.status, 1)
+    assert.match(helperPending.stdout || '', /SUMMARY .*"state":"PENDING_DOT_MUSE"/)
+    assert.match(helperPending.stdout || '', /"missing":\["mobile\/assets\/sea\.webp"/)
+    assert.deepEqual(readFileSync(join(root, EXPECTED.manifest)), helperBefore, 'helper --check must not modify the manifest')
     note(`current manifest brand verified; ${missing.length}/${REQUIRED_VISUALS.length} DOT/MUSE mobile visuals pending (${missing.join(', ')})`,
-      'server.mjs and --portable exit 1: MOBILE_VISUALS_PENDING; not a visual pass')
+      'server.mjs and --portable exit 1: MOBILE_VISUALS_PENDING; DOT helper --check also PENDING; not a visual pass')
   } else {
     currentState = 'DOT_MUSE_VISUALS_PRESENT'
     const built = buildRoutes({designRoot: root, mobileDir: join(root, 'mobile')})
@@ -449,7 +458,76 @@ async function main() {
   runServerFailure(join(missingManifestFixture.mobile, 'server.mjs'), missingManifestFixture.dir, 'MANIFEST_UNREADABLE', /file missing/)
   note('missing asset manifest fails closed')
 
-  // 10. Evidence summary.
+  // 10. Retired SUP-042/r6 bytes are rejected even when moved under mobile/assets/.
+  const retiredBytes = makeFixture('retired-r6-bytes')
+  const tideSea = readFileSync(join(root, 'frontend/src/assets/tide/sea.webp'))
+  writeFileSync(join(retiredBytes.dir, EXPECTED.visualPrefix + 'sea.webp'), tideSea)
+  const retiredManifest = readFixtureJson(retiredBytes.dir, EXPECTED.manifest)
+  Object.assign(retiredManifest.visuals.find(visual => visual.key === 'sea'), {bytes: tideSea.length, sha256: sha(tideSea)})
+  writeFixtureJson(retiredBytes.dir, EXPECTED.manifest, retiredManifest)
+  expectContractError(() => buildRoutes({designRoot: retiredBytes.dir, mobileDir: retiredBytes.mobile}), 'MANIFEST_VISUAL_RETIRED', /retired SUP-042\/r6 sea/)
+  runServerFailure(join(retiredBytes.mobile, 'server.mjs'), retiredBytes.dir, 'MANIFEST_VISUAL_RETIRED', /retired SUP-042\/r6 sea/)
+  note('retired SUP-042/r6/tide bytes rejected even when copied into mobile/assets/ with matching hash')
+
+  // 11. DOT/MUSE manifest helper: hashes the six existing files only; never draws/selects artwork.
+  const helperSource = join(root, 'mobile', 'build-assets-manifest.mjs')
+  const runHelper = args => spawnSync(process.execPath, [helperSource, ...args], {cwd: root, encoding: 'utf8', timeout: 20000, windowsHide: true})
+  const helperReady = makeFixture('helper-ready')
+  const helperOriginal = readFixtureJson(helperReady.dir, EXPECTED.manifest)
+  const helperReset = {...helperOriginal, visuals: []}
+  writeFixtureJson(helperReady.dir, EXPECTED.manifest, helperReset)
+  const helperStale = runHelper(['--check', '--design-root', helperReady.dir])
+  assert.ok(!helperStale.error, 'helper spawn error: ' + (helperStale.error?.message || helperStale.error))
+  assert.equal(helperStale.status, 1)
+  assert.match(helperStale.stderr || '', /MANIFEST_STALE/)
+  assert.match(helperStale.stdout || '', /SUMMARY .*"state":"MANIFEST_STALE"/)
+  assert.deepEqual(readFixtureJson(helperReady.dir, EXPECTED.manifest), helperReset, 'helper --check must not write')
+  const helperWrite = runHelper(['--design-root', helperReady.dir])
+  assert.ok(!helperWrite.error, 'helper spawn error: ' + (helperWrite.error?.message || helperWrite.error))
+  assert.equal(helperWrite.status, 0, 'helper write failed: ' + helperWrite.stderr)
+  assert.equal(helperWrite.stderr.trim(), '', 'helper write should not warn on a clean fixture: ' + helperWrite.stderr)
+  assert.match(helperWrite.stdout || '', /SUMMARY .*"state":"READY","written":true,"manifest_matches":true,"visuals":6/)
+  const helperWritten = readFixtureJson(helperReady.dir, EXPECTED.manifest)
+  assert.ok(isDeepStrictEqual(helperWritten, helperOriginal), 'helper must reproduce the same schema/pins/visuals from the six files')
+  const helperVerified = verifyManifest(helperReady.dir, verifyAuthority(helperReady.dir))
+  assert.deepEqual(helperVerified.missing, [])
+  assert.equal(buildRoutes({designRoot: helperReady.dir, mobileDir: helperReady.mobile}).routes.size, 15)
+  const helperReadyCheck = runHelper(['--check', '--design-root', helperReady.dir])
+  assert.equal(helperReadyCheck.status, 0, 'helper --check failed after write: ' + helperReadyCheck.stderr)
+  assert.match(helperReadyCheck.stdout || '', /SUMMARY .*"state":"READY","written":false,"manifest_matches":true/)
+  note('DOT/MUSE helper: stale manifest --check refuses, write rebuilds identical manifest, --check then READY and server routes build')
+
+  const helperMissing = makeFixture('helper-missing')
+  unlinkSync(join(helperMissing.dir, EXPECTED.visualPrefix + 'city.webp'))
+  const missingBefore = readFileSync(join(helperMissing.dir, EXPECTED.manifest))
+  const helperMissingRun = runHelper(['--design-root', helperMissing.dir])
+  assert.equal(helperMissingRun.status, 1)
+  assert.match(helperMissingRun.stdout || '', /SUMMARY .*"state":"PENDING_DOT_MUSE".*"missing":\["mobile\/assets\/city\.webp"\]/)
+  assert.match(helperMissingRun.stderr || '', /refusing to write a partial or invalid manifest/)
+  assert.deepEqual(readFileSync(join(helperMissing.dir, EXPECTED.manifest)), missingBefore, 'helper must not write a partial manifest')
+  note('DOT/MUSE helper refuses missing asset (PENDING_DOT_MUSE) and leaves the manifest byte-identical')
+
+  const helperRetired = makeFixture('helper-retired')
+  writeFileSync(join(helperRetired.dir, EXPECTED.visualPrefix + 'sea.webp'), tideSea)
+  const retiredBefore = readFileSync(join(helperRetired.dir, EXPECTED.manifest))
+  const helperRetiredRun = runHelper(['--design-root', helperRetired.dir])
+  assert.equal(helperRetiredRun.status, 1)
+  assert.match(helperRetiredRun.stderr || '', /retired SUP-042\/r6 sea artwork/)
+  assert.match(helperRetiredRun.stdout || '', /SUMMARY .*"state":"INVALID_ASSETS"/)
+  assert.deepEqual(readFileSync(join(helperRetired.dir, EXPECTED.manifest)), retiredBefore)
+  note('DOT/MUSE helper rejects retired r6 bytes instead of hashing them into the manifest')
+
+  const helperBadFormat = makeFixture('helper-bad-format')
+  writeFileSync(join(helperBadFormat.dir, EXPECTED.visualPrefix + 'leaf.webp'), 'not a WebP image')
+  const badFormatBefore = readFileSync(join(helperBadFormat.dir, EXPECTED.manifest))
+  const helperBadFormatRun = runHelper(['--design-root', helperBadFormat.dir])
+  assert.equal(helperBadFormatRun.status, 1)
+  assert.match(helperBadFormatRun.stderr || '', /not a RIFF\/WEBP image/)
+  assert.match(helperBadFormatRun.stdout || '', /SUMMARY .*"state":"INVALID_ASSETS"/)
+  assert.deepEqual(readFileSync(join(helperBadFormat.dir, EXPECTED.manifest)), badFormatBefore)
+  note('DOT/MUSE helper rejects non-WebP files and leaves the manifest unchanged')
+
+  // 12. Evidence summary.
   const summary = {
     ok: true,
     scope: 'Provider-side SUP-044 mobile asset authority contract: hash verification, fail-closed startup and serving rules. NOT visual, browser, real-offline or device acceptance.',

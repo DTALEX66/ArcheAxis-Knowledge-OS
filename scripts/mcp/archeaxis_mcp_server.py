@@ -44,7 +44,7 @@ core_client = _load("archeaxis_core_client", REPO / "shared" / "core_client.py")
 
 
 class CoreHttpPort:
-    """The Core as the surface needs it: four calls, no database handle."""
+    """The Core as the surface needs it: one HTTP call per tool, no database handle."""
 
     def __init__(self, base: str, token: str | None) -> None:
         self._base = base.rstrip("/")
@@ -64,6 +64,12 @@ class CoreHttpPort:
 
     def task_receipt(self, task_id: str):
         return self._call("GET", f"/api/v1/machine/tasks/{quote(task_id, safe='')}")
+
+    def capability(self, capability: str):
+        return self._call("GET", f"/api/v1/capabilities/{quote(capability, safe='')}")
+
+    def extension(self, extension_id: str):
+        return self._call("GET", f"/api/v1/extensions/{quote(extension_id, safe='')}")
 
 
 def _require_sdk():

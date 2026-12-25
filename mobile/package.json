@@ -6,6 +6,7 @@
     "start": "node server.mjs",
     "desk": "node desk.mjs",
     "portable": "node server.mjs --portable",
+    "assets-manifest": "node build-assets-manifest.mjs",
     "check-authority": "node check-authority.mjs",
     "check": "node check-authority.mjs && node check.mjs && node check-desk.mjs && node check-portable.mjs"
   },
