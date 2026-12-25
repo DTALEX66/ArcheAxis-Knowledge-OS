@@ -3,7 +3,7 @@
 // and where it cannot, the surface says which of the honest cases it is — never a fabricated 可用,
 // never an inert control. Each test below names the product change that would turn it red.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../app/App";
 import { resetRuntimeClient } from "../api/workspace";
@@ -435,10 +435,18 @@ describe("app shell wiring of the template→capability route", () => {
       expect(within(table).getAllByText("尚未关联到能力目录", { selector: "span" })).toHaveLength(5);
       fireEvent.change(screen.getByLabelText("模板"), { target: { value: "T2" } });
       fireEvent.click(await screen.findByRole("button", { name: "查看网页结构读取的能力详情" }));
-      expect(await screen.findByRole("heading", { name: "全部能力与未来蓝图" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "能力详情", level:2 })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "全部能力与未来蓝图" })).toBeNull();
+      expect(screen.getByRole("heading",{name:"能力详情",level:1})).toBeInTheDocument();
       expect(screen.getByRole("article", { name: "能力详情" })).toHaveTextContent("多格式转换");
       expect(screen.getByRole("article", { name: "能力详情" })).not.toHaveTextContent("稳定入口 ID CAP-0020");
       expect(window.location.hash).toBe("#capability/CAP-0020");
+      fireEvent.click(screen.getByRole("button",{name:"返回能力目录"}));
+      expect(await screen.findByRole("heading",{name:"全部能力与未来蓝图",level:2})).toBeVisible();
+      expect(screen.queryByRole("article",{name:"能力详情"})).toBeNull();
+      expect(window.location.hash).toBe("#page=17");
+      expect(screen.getByLabelText("查找能力")).toBeVisible();
+      await waitFor(()=>expect(screen.getByLabelText("查找能力")).toHaveFocus());
     } finally {
       delete window.__TAURI__;
       vi.unstubAllGlobals();

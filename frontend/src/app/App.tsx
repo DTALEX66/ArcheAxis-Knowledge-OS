@@ -279,6 +279,10 @@ function AppBody() {
           firstPageFocus.current=false;
           if(startup && document.activeElement && document.activeElement!==document.body)return;
           if(host?.contains(document.activeElement)&&document.activeElement?.matches("input,textarea,[contenteditable=true],[data-reader-position],[data-task-id]"))return;
+          if(uiPageId==="17" && host?.contains(document.activeElement) &&
+            document.activeElement?.closest("[data-entry-id],[data-task-id]"))return;
+          if(uiPageId==="18" && host?.contains(document.activeElement) &&
+            document.activeElement?.matches('[data-section="details"] article > h3'))return;
           // Restoring a saved dock layout can detach a focused catalog row.
           // Use the accepted target only if it survived the restore and filters.
           if (uiPageId === "17" && pageRequest?.id === "17" && pageRequest.taskId) {

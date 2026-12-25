@@ -48,7 +48,7 @@ const ids = new Set(capabilityTasks.flatMap(group => group.rows.map(row => row.i
 
 export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, onSettingsSection }: SettingsLink & {
   linkedId?: string;
-  query: string; onOpenPage?: (id:string) => void; onDetails: (entry:CapabilityCatalogEntry) => void;
+  query: string; onOpenPage?: (id:string) => void; onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void;
 }) {
   const [source, setSource] = useState("");
   const [selection,setSelection] = useState({area:"",query:""});
@@ -101,7 +101,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
 
 function TaskStep({ group, onOpenPage, onDetails, expand, onSettingsSection }: SettingsLink & {
   group: typeof capabilityTasks[number]; onOpenPage?: (id:string) => void;
-  onDetails: (entry:CapabilityCatalogEntry) => void; expand:boolean;
+  onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void; expand:boolean;
 }) {
   const [pageIndex, setPageIndex] = useState(0);
   const size = 6;
@@ -117,7 +117,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, onSettingsSection }: S
     {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page, state }) =>
       <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-direction-state={source === "兼容方向" ? state : undefined}>
         <div><strong>{label}</strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source} · {id}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)} · {state}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p></div>
-        {capability && <button type="button" onClick={() => onDetails(capability)}>查看所属能力</button>}
+        {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget)}>查看所属能力</button>}
         {page?.implemented && page.id !== "17" && onOpenPage &&
           <button type="button" onClick={() => onOpenPage(page.id)}>打开{page.label}</button>}
       </div>)}
