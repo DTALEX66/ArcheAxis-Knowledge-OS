@@ -65,9 +65,23 @@
 
 增量封存复核：`public files=35`、`evidence delta files=9`；members SHA/CRC 回读一致；脱敏后本机路径残留 0、疑似凭据命中 0；`r3_full_seal_not_rebuilt=true`。原始 R4 日志/回执仍在本地 ignored evidence root，不随公开包发布。
 
+### 第五轮 R4.1 联合集成前收口 · 增量封存（2026-12-26）
+
+- **基线/旧封存**：R3（public `763be598…`/evidence `324c154a…`）与 R4 delta（public `7702ee88…`/evidence `b57f29bf…`）原封存包**未改、未重建**；R4.1 增量合并 cloud `3064e70c`（13 文件与远端相同）→ 基线 dev `5e671eef` / clean `77365362`。R4.1 代码 dev **`c94f4436`**（tree `88a96f7a`）/ clean **`438b3f1f`**（tree `11f112e5`）；回执/文档收尾 dev `190e0d7c`（tree `72ecb135`）/ clean 最终 **`8dd77f2d`**（tree `e19dec2f`）。clean 相对 `77365362` 改 **33 个非证据路径**（0 workspace；含 crosswalk provenance 公开化与 R4.1 交接文档）；相对 `3064e70c` clean 共 155 个非 workspace 路径；非 workspace 与 dev 一致。
+- **R4.1 内容**：P05 控制符/lone surrogate/UTF-8 字节边界（schema+生成 DTO+Rust/Tauri/OpenAPI 同义）、旧 egress refusal 19→34/P05 49；P19 `read_only` fresh DB 503 零写；embedding 仅完整 v1 身份匹配 preserved、否则 409，`index_persisted=false`；Cherry 8 上游+第 9 本地重复派生/NOTICE 历史价格与链接措辞；`oss-reuse-crosswalk` 私有路径→公开索引+哈希标记（745 记录/portable digests 不变）；9 命令 DOT 交接。
+- **R4.1 增量 delta 封存**（只增不重建；输出 `.project-local/sealed/20261225-dsh-backend-r41-delta/`，`status=PASS`）：
+
+| 增量封存件 | 内容 | 字节 | SHA-256 |
+| --- | --- | ---: | --- |
+| `dsh-20261225-r41-public-delta.zip` | R4.1 clean 相对 `77365362` 的 **33 个非证据路径**（从 `8dd77f2d` 取出；脱敏；含 `R41-PUBLIC-DELTA-MANIFEST.json`） | 1,457,562 | `e59ed520fbe553cf5501c00c68c5aeb097a611b9f157a37f71510821cd1ac7a9` |
+| `dsh-20261225-r41-sanitized-evidence-delta.zip` | R4.1 **11 个**新报告/保全清单脱敏副本（`R41-*` 报告、r41-evidence 保全 JSON/路径清单、R4/R3 seal 引用；**不含 R3/R4 全量证据副本与 raw logs**） | 73,097 | `35ed52d43c888e95b258b3b87e9a8b8c077c9340933f1e7caa6b2f34bb28d137` |
+| `SEAL-MANIFEST.json` / `SHA256SUMS` | 增量身份、R3/R4 原封存引用、回读/脱敏结果 | — | manifest `d6c705da21d95b867f6a5607bb0b6de197ee9d4bcca9c657f9fa5aa44d2507e8` |
+
+复核：`public files=33`、`evidence delta files=11`；members SHA/CRC 回读一致；本机路径/疑似凭据残留 0；`r3_r4_full_seals_not_rebuilt=true`。R4.1 raw logs 仍本地 ignored，不随公开包发布。R4.1 最终验证见本地 `R41-FINAL-VERIFICATION.md` 与公开索引 §9。
+
 ## 3. 使用边界
 
-- 可合流对象是 `work/aaos-dsh-backend-20261225-merge` 上的非证据提交（`b06b49a4` 起，至 R4 clean `f255cb45`）；不得把 `work/aaos-dsh-backend-20261225` 中含 150+ 个本地证据/日志文件的提交原样推到公开仓库。
+- 可合流对象是 `work/aaos-dsh-backend-20261225-merge` 上的非证据提交（`b06b49a4` 起，经 R4 `f255cb45` 至 R4.1 clean `8dd77f2d`）；不得把 `work/aaos-dsh-backend-20261225` 中含 150+ 个本地证据/日志文件的提交原样推到公开仓库。
 - 原始证据保存在 `.project-local/runs/...` 与 `workspace/intake/20261225-dsh-backend/`（仅本地/私有用途）；对外只使用 `sanitized-evidence` 封存包或经审查的脱敏摘要。
 - 脱敏不能把真实证据变得“更强”：`sanitized-evidence` 只证明原有测试读数的脱敏副本，原回执仍在 `.project-local/runs`；不含真实库、凭据、用户资料、模型/设备输出。
 - 未 push、未合并、未发布；合并/主线晋升仍需 Owner 明确授权与完整同候选验收。

@@ -1,13 +1,13 @@
 # R4.1 联合集成前收口 · 最终验证（2026-12-26）
 
-**范围**：基于 R4 冻结与 cloud **`3064e70c`**（能力聚焦与 AI 资产授权 UI；13 文件与远端相同，未改 UI/未覆盖）；保留 R3/R4 全部旧通过/失败回执与封存（不重建完整副本）。**R4.1 代码提交 dev `c94f4436`（tree `88a96f7a`）/ clean `438b3f1f`（tree `11f112e5`）**；相对 R4.1 clean 基线 `77365362` 改 **33 个非证据路径**、0 个 `workspace/intake`；相对 cloud `3064e70c` clean 共 155 个非 workspace 路径（含此前重放成果）；非 workspace 与 dev `c94f4436` 一致；其后仅回执/文档提交。**未 push、未合 main、未发布、未改 UI、未新增 HTTP 路由（仍 190）、未建第二配置库/新表；未调用真实模型/SDK/公网，未付费；C 盘未主动写入；仅 D 盘隔离构建/日志。**
+**范围**：基于 R4 冻结与 cloud **`3064e70c`**（能力聚焦与 AI 资产授权 UI；13 文件与远端相同，未改 UI/未覆盖）；保留 R3/R4 全部旧通过/失败回执与封存（不重建完整副本）。**R4.1 代码提交 dev `c94f4436`（tree `88a96f7a`）/ clean `438b3f1f`（tree `11f112e5`）**；回执/文档收尾 dev `190e0d7c`（tree `72ecb135`）/ clean 最终 **`8dd77f2d`**（tree `e19dec2f`）；相对 R4.1 clean 基线 `77365362` 改 **33 个非证据路径**、0 个 `workspace/intake`；相对 cloud `3064e70c` clean 共 155 个非 workspace 路径（含此前重放成果）；非 workspace 与 dev 一致；其后仅回执/文档提交。**未 push、未合 main、未发布、未改 UI、未新增 HTTP 路由（仍 190）、未建第二配置库/新表；未调用真实模型/SDK/公网，未付费；C 盘未主动写入；仅 D 盘隔离构建/日志。**
 
 ## 1. 基线与旧证据保全
 
 - **R3 冻结**：dev `9c677ebd` / clean `df6754f2`；R3 封存 `.project-local/sealed/20261225-dsh-backend-r3/` public ZIP `763be598…`、evidence ZIP `324c154a…` **未改**。
 - **R4 冻结**：dev `92620a0a` / clean `f255cb45`（代码 `da285d1a`/`45b346aa`）；R4 delta seal public `7702ee88…`/evidence `b57f29bf…` **未改**；R4 最终回执仍绑 `da285d1a`，不静默移签。
 - **R4.1 基线**：合并 cloud `3064e70c` 后 dev `5e671eef` / clean `77365362`；`2842f53f`、`df6754f2`、`f255cb45`、`3064e70c` 均为 clean 祖先。R3/R4/R4.1 旧通过/失败/INVALIDATED runs 原样保留在 `.project-local/runs/be268a2d33/`；本轮仅记录引用/哈希（`r41-evidence/r3-r4-evidence-preservation.json`），不重建完整副本。
-- **R3/R4/R4.1 边界**：R3/R4/R4.1 的通过只覆盖各轮定向套件；**未重跑旧 B02–B13 等无关切片**，旧回执不移签。R3/R4 clean 封存是 clean 文档态脱敏派生件，不等于代码 source commit；本页区分二者。
+- **R3/R4/R4.1 边界**：R4.1 clean 最终 `8dd77f2d`（tree `e19dec2f`）已包含回执文档同步；R4.1 delta 封存 public 绑定 `8dd77f2d`、base `77365362`。R3/R4/R4.1 的通过只覆盖各轮定向套件；**未重跑旧 B02–B13 等无关切片**，旧回执不移签。R3/R4 clean 封存是 clean 文档态脱敏派生件，不等于代码 source commit；本页区分二者。
 
 ## 2. 四项 P0/P1 修复（最终结果）
 
@@ -74,7 +74,7 @@
 
 ## 6. 增量封存与复跑
 
-- R3/R4 原封存未改；R4.1 仅做 **delta**（不重建完整副本）：输出 `.project-local/sealed/20261225-dsh-backend-r41-delta/`（public delta 仅 R4.1 clean `77365362..` 的非证据路径；evidence delta 仅 R4.1 新报告/保全清单脱敏副本；不含 R3/R4 全量证据副本与 raw logs）。字节/SHA 以该目录 `SEAL-MANIFEST.json`/`SHA256SUMS` 与 `MERGE-PACKAGING.md` 为准：__R41_SEAL_SUMMARY__
+- R3/R4 原封存未改；R4.1 仅做 **delta**（不重建完整副本）：输出 `.project-local/sealed/20261225-dsh-backend-r41-delta/`（public delta 仅 R4.1 clean `77365362..` 的非证据路径；evidence delta 仅 R4.1 新报告/保全清单脱敏副本；不含 R3/R4 全量证据副本与 raw logs）。字节/SHA 以该目录 `SEAL-MANIFEST.json`/`SHA256SUMS` 与 `MERGE-PACKAGING.md` 为准：R4.1 delta public ZIP 33 文件/34 成员、1,457,562 B、SHA-256 `e59ed520fbe553cf5501c00c68c5aeb097a611b9f157a37f71510821cd1ac7a9`；evidence delta ZIP 11 文件/12 成员、73,097 B、SHA-256 `35ed52d43c888e95b258b3b87e9a8b8c077c9340933f1e7caa6b2f34bb28d137`；`SEAL-MANIFEST.json` SHA-256 `d6c705da21d95b867f6a5607bb0b6de197ee9d4bcca9c657f9fa5aa44d2507e8`；`status=PASS`、本机路径/凭据残留 0、R3/R4 原封存未重建。R4.1 clean 最终 `8dd77f2d`（tree `e19dec2f`）；dev 文档收尾 `190e0d7c`（tree `72ecb135`）。
 - 回执：`.project-local/runs/be268a2d33/dsh-r41-final-01-domain`、`-02-api`、`-03-pytest`、`-04-tauri`、`-05-build`、`-06-realcore`（本地 ignored）；旧 RED/失败 runs 保留。
 - 复跑：Rust 经 `dev.py` + `scripts\ci\cargo_test.bat`（先 `--qualify-core-build` 当前提交）；Tauri 全量 `.project-local/tmp/run_tauri_all_r3.cmd`；真实 Core 探针本地 `.project-local/tmp/r41_real_core_probe.py`；生成器 `--check` 三个。
 - 未 commit/push/merge main/发布（本提交由 lead 在本地分支完成；未推送）。
