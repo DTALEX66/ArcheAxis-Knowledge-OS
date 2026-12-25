@@ -1,0 +1,597 @@
+{
+  "schema": "archeaxis.model-provider-resolve-cases/v1",
+  "description": "Shared R4 ResolveRequest boundary fixtures. Rust serde+validate_request, Python jsonschema and the generated TypeScript assertModelProviderDto must agree on request_schema_valid; the resolver must return the listed rejection/status (null=200 success). No real model/SDK is involved.",
+  "cases": [
+    {
+      "name": "minimal answer fast",
+      "request": {
+        "purpose": "answer",
+        "lane": "fast"
+      },
+      "request_schema_valid": true,
+      "rejection": null,
+      "status": null
+    },
+    {
+      "name": "minimal embedding fast without v1 binding",
+      "request": {
+        "purpose": "embedding",
+        "lane": "fast"
+      },
+      "request_schema_valid": true,
+      "rejection": null,
+      "status": null
+    },
+    {
+      "name": "minimal speech fast no v1 purpose",
+      "request": {
+        "purpose": "speech",
+        "lane": "fast"
+      },
+      "request_schema_valid": true,
+      "rejection": null,
+      "status": null
+    },
+    {
+      "name": "model null allowed",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": null
+      },
+      "request_schema_valid": true,
+      "rejection": null,
+      "status": null
+    },
+    {
+      "name": "registered model override",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": "openai/gpt-4o-mini"
+      },
+      "request_schema_valid": true,
+      "rejection": null,
+      "status": null
+    },
+    {
+      "name": "explicit fallback",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "anthropic/claude-sonnet-4-5"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": null,
+      "status": null
+    },
+    {
+      "name": "fallback_mode none with empty array",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "none",
+        "fallback": []
+      },
+      "request_schema_valid": true,
+      "rejection": null,
+      "status": null
+    },
+    {
+      "name": "fallback_mode omitted defaults to none",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback": []
+      },
+      "request_schema_valid": true,
+      "rejection": null,
+      "status": null
+    },
+    {
+      "name": "model exactly 160 chars valid pattern unknown",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": "openai/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "request_schema_valid": true,
+      "rejection": "MODEL_UNKNOWN",
+      "status": 422
+    },
+    {
+      "name": "unknown allow_fallback field",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "allow_fallback": true
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "unknown url field",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "url": "http://127.0.0.1/private"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "unknown endpoint field",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "endpoint": "http://127.0.0.1/private"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "unknown headers field",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "headers": {
+          "x": "y"
+        }
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback_mode auto",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "auto"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback_mode number",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": 7
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "unknown purpose",
+      "request": {
+        "purpose": "transcribe",
+        "lane": "deep"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "missing purpose",
+      "request": {
+        "lane": "deep"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "missing lane",
+      "request": {
+        "purpose": "answer"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "unknown lane",
+      "request": {
+        "purpose": "answer",
+        "lane": "turbo"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "null purpose",
+      "request": {
+        "purpose": null,
+        "lane": "deep"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "model number",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": 7
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "model empty string",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": ""
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "model missing slash",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": "gpt-5"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "model uppercase provider",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": "OpenAI/gpt-5"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "model more than 160 chars",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": "openai/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback null",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": null
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback is string",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": "anthropic/claude-sonnet-4-5"
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback object item",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          {
+            "model_id": "anthropic/claude-sonnet-4-5"
+          }
+        ]
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback number item",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          7
+        ]
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback 9 well-formed ids",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "openai/m0",
+          "openai/m1",
+          "openai/m2",
+          "openai/m3",
+          "openai/m4",
+          "openai/m5",
+          "openai/m6",
+          "openai/m7",
+          "openai/m8"
+        ]
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback item too long",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "anthropic/claude-sonnet-4-5",
+          "openai/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback item missing slash",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "anthropic/claude-sonnet-4-5",
+          "bad-id"
+        ]
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "fallback item uppercase provider",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "Anthropic/claude-sonnet-4-5"
+        ]
+      },
+      "request_schema_valid": false,
+      "rejection": "MODEL_RESOLVE_REQUEST_INVALID",
+      "status": 422
+    },
+    {
+      "name": "self reference fallback",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "openai/gpt-5"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "FALLBACK_CYCLE",
+      "status": 422
+    },
+    {
+      "name": "duplicate fallback",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "anthropic/claude-sonnet-4-5",
+          "anthropic/claude-sonnet-4-5"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "FALLBACK_DUPLICATE",
+      "status": 422
+    },
+    {
+      "name": "implicit fallback refused",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback": [
+          "anthropic/claude-sonnet-4-5"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "IMPLICIT_FALLBACK_REFUSED",
+      "status": 422
+    },
+    {
+      "name": "explicit fallback empty",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": []
+      },
+      "request_schema_valid": true,
+      "rejection": "FALLBACK_CANDIDATES_REQUIRED",
+      "status": 422
+    },
+    {
+      "name": "fallback cross capability",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "openai/text-embedding-3-small"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "FALLBACK_CAPABILITY_MISMATCH",
+      "status": 422
+    },
+    {
+      "name": "fallback unknown model",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "openai/not-a-model"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "FALLBACK_UNKNOWN_MODEL",
+      "status": 422
+    },
+    {
+      "name": "fallback unknown provider",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "mystery/model"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "FALLBACK_UNKNOWN_PROVIDER",
+      "status": 422
+    },
+    {
+      "name": "fallback 8 well-formed unknown models",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "openai/m0",
+          "openai/m1",
+          "openai/m2",
+          "openai/m3",
+          "openai/m4",
+          "openai/m5",
+          "openai/m6",
+          "openai/m7"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "FALLBACK_UNKNOWN_MODEL",
+      "status": 422
+    },
+    {
+      "name": "primary unknown model",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": "openai/not-a-model"
+      },
+      "request_schema_valid": true,
+      "rejection": "MODEL_UNKNOWN",
+      "status": 422
+    },
+    {
+      "name": "primary unknown provider",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": "mystery/model"
+      },
+      "request_schema_valid": true,
+      "rejection": "MODEL_PROVIDER_UNKNOWN",
+      "status": 422
+    },
+    {
+      "name": "primary wrong capability",
+      "request": {
+        "purpose": "answer",
+        "lane": "deep",
+        "model": "openai/text-embedding-3-small"
+      },
+      "request_schema_valid": true,
+      "rejection": "MODEL_CAPABILITY_MISMATCH",
+      "status": 422
+    },
+    {
+      "name": "embedding cross-identity primary",
+      "request": {
+        "purpose": "embedding",
+        "lane": "deep",
+        "model": "openai/text-embedding-3-small"
+      },
+      "request_schema_valid": true,
+      "rejection": "NEEDS_INDEX_REBUILD",
+      "status": 409
+    },
+    {
+      "name": "embedding cross-identity fallback",
+      "request": {
+        "purpose": "embedding",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "openai/text-embedding-3-small"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "NEEDS_INDEX_REBUILD",
+      "status": 409
+    },
+    {
+      "name": "embedding text model for embedding",
+      "request": {
+        "purpose": "embedding",
+        "lane": "deep",
+        "model": "openai/gpt-5"
+      },
+      "request_schema_valid": true,
+      "rejection": "MODEL_CAPABILITY_MISMATCH",
+      "status": 422
+    },
+    {
+      "name": "embedding same-identity fallback repeats primary",
+      "request": {
+        "purpose": "embedding",
+        "lane": "deep",
+        "fallback_mode": "explicit",
+        "fallback": [
+          "lmstudio/text-embedding-qwen3-embedding-0.6b"
+        ]
+      },
+      "request_schema_valid": true,
+      "rejection": "FALLBACK_CYCLE",
+      "status": 422
+    }
+  ]
+}

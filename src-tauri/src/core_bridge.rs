@@ -144,6 +144,12 @@ pub enum Operation {
     // to the existing human-only Core routes and accept only their strict body fields.
     PublicResearchEgressGrant,
     PublicResearchEgressRevoke,
+    // R4 P19: two fixed same-origin read-only model-provider commands. The list command is a
+    // GET with an empty payload; the resolve command accepts only the strict ResolveRequest
+    // body whitelist (purpose/lane/model/fallback_mode/fallback) checked in `route` before any
+    // HTTP client exists. Neither command invokes a model, SDK or worker.
+    ModelProvidersList,
+    ModelProviderResolve,
     OperationReadiness,
     CharacterMemoryGet,
     CharacterMemoryApply,
@@ -535,6 +541,96 @@ fn public_research_search_body(payload: &Value) -> Result<Value, String> {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
     {
         return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(Value::Object(body.clone()))
+}
+
+const MODEL_PROVIDER_PAYLOAD_INVALID: &str = "CORE_COMMAND_MODEL_PROVIDER_PAYLOAD_INVALID";
+
+/// Mirrors `ModelId` in `packages/contracts/v1/model-provider.schema.json` and
+/// `model_provider::model_id_is_valid` in the domain: provider token, slash, model token,
+/// at most 160 characters. Kept local so the bridge does not depend on the domain crate.
+fn model_provider_model_id(value: &str) -> bool {
+    if value.chars().count() > 160 || !value.is_ascii() {
+        return false;
+    }
+    let Some((provider, model)) = value.split_once('/') else {
+        return false;
+    };
+    let provider = provider.as_bytes();
+    let model = model.as_bytes();
+    if provider.is_empty() || model.is_empty() {
+        return false;
+    }
+    (provider[0].is_ascii_lowercase() || provider[0].is_ascii_digit())
+        && provider[1..]
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+        && model[0].is_ascii_alphanumeric()
+        && model[1..]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+/// R4 P19 strict whitelist for `model_provider_resolve`. Exactly one outer `body` object; any
+/// outer url/endpoint/headers/extra key is refused. The inner keys are only
+/// purpose/lane/model/fallback_mode/fallback with the same types, enums, ModelId pattern/length
+/// and fallback maxItems=8 as the HTTP `ResolveRequest` schema. Runs in `route`, before execute
+/// builds any HTTP client or opens a socket.
+fn model_provider_resolve_body(payload: &Value) -> Result<Value, String> {
+    let fields = payload
+        .as_object()
+        .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+    if fields.len() != 1 || !fields.contains_key("body") {
+        return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+    }
+    let body = fields["body"]
+        .as_object()
+        .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+    if body.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "purpose" | "lane" | "model" | "fallback_mode" | "fallback"
+        )
+    }) {
+        return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+    }
+    let purpose = body
+        .get("purpose")
+        .and_then(Value::as_str)
+        .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+    let lane = body
+        .get("lane")
+        .and_then(Value::as_str)
+        .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+    if !matches!(
+        purpose,
+        "answer" | "retest" | "material" | "document_check" | "embedding" | "companion" | "speech"
+    ) || !matches!(lane, "fast" | "deep")
+    {
+        return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+    }
+    if let Some(model) = body.get("model") {
+        if !model.is_null() && !model.as_str().is_some_and(model_provider_model_id) {
+            return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+        }
+    }
+    if let Some(mode) = body.get("fallback_mode") {
+        if !matches!(mode.as_str(), Some("none" | "explicit")) {
+            return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+        }
+    }
+    if let Some(fallback) = body.get("fallback") {
+        let items = fallback
+            .as_array()
+            .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+        if items.len() > 8
+            || !items
+                .iter()
+                .all(|item| item.as_str().is_some_and(model_provider_model_id))
+        {
+            return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+        }
     }
     Ok(Value::Object(body.clone()))
 }
@@ -1174,6 +1270,19 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             "POST",
             "/api/v1/research/public/egress-grants/revoke".into(),
             Some(public_research_egress_revoke_body(p)?),
+        ),
+        // R4 P19: fixed same-origin, read-only model-provider commands. Neither accepts any
+        // transport override; the resolve body is whitelisted before a client is created.
+        ModelProvidersList => {
+            if !p.as_object().is_some_and(|v| v.is_empty()) {
+                return Err("CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED".into());
+            }
+            ("GET", "/api/v1/model-providers".into(), None)
+        }
+        ModelProviderResolve => (
+            "POST",
+            "/api/v1/model-providers/resolve".into(),
+            Some(model_provider_resolve_body(p)?),
         ),
         MaterialContextPrepare => ("POST", "/api/v1/material/context".into(), Some(body()?)),
         MaterialQuestionCancel => (
@@ -2419,6 +2528,334 @@ mod public_research_egress_routes {
     }
 }
 
+/// R4 P19: the two fixed same-origin read-only model-provider commands. Every refusal here is
+/// decided in `route`, before `execute` can build an HTTP client or open a socket; the only
+/// loopback fixture is an owned synthetic capture server, not a real Core or model.
+mod model_provider_routes {
+    use super::*;
+    use serde_json::json;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    fn request(operation: &str, payload: Value) -> Request {
+        serde_json::from_value(json!({"operation": operation, "payload": payload})).unwrap()
+    }
+
+    fn resolve_request() -> Value {
+        json!({"purpose": "answer", "lane": "deep"})
+    }
+
+    /// Owned synthetic loopback capture for the exact success path. Serves one response per
+    /// accepted connection and returns `(method, path, forwarded body)` tuples.
+    fn serve_responses(
+        responses: Vec<&'static str>,
+    ) -> (u16, std::thread::JoinHandle<Vec<(String, String, Option<Value>)>>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let mut captured = Vec::new();
+            for response in responses {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut wire = Vec::new();
+                let mut chunk = [0_u8; 1024];
+                let (headers, body) = loop {
+                    let count = socket.read(&mut chunk).unwrap();
+                    assert!(count > 0, "connection closed before a complete request");
+                    wire.extend_from_slice(&chunk[..count]);
+                    assert!(wire.len() < 16_384);
+                    if let Some(end) = wire.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+                        let headers = String::from_utf8(wire[..end].to_vec()).unwrap();
+                        let lower = headers.to_ascii_lowercase();
+                        let length = lower
+                            .lines()
+                            .find_map(|line| {
+                                line.strip_prefix("content-length:")
+                                    .map(|value| value.trim().parse::<usize>().unwrap())
+                            })
+                            .unwrap_or(0);
+                        if wire.len() >= end + 4 + length {
+                            let body = if length == 0 {
+                                None
+                            } else {
+                                Some(
+                                    serde_json::from_slice(&wire[end + 4..end + 4 + length])
+                                        .unwrap(),
+                                )
+                            };
+                            break (headers, body);
+                        }
+                    }
+                };
+                let first = headers.lines().next().unwrap();
+                let mut parts = first.split_whitespace();
+                let method = parts.next().unwrap().to_owned();
+                let path = parts.next().unwrap().to_owned();
+                assert!(headers
+                    .to_ascii_lowercase()
+                    .lines()
+                    .any(|line| line == "x-archeaxis-launch-token: synthetic-host-token"));
+                write!(
+                    socket,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    response.len(),
+                    response
+                )
+                .unwrap();
+                captured.push((method, path, body));
+            }
+            captured
+        });
+        (port, server)
+    }
+
+    #[test]
+    fn model_provider_routes_are_fixed_and_forward_exact_paths_and_bodies() {
+        // Enum parsing is additive and the names are snake_case.
+        let list: Request = serde_json::from_value(json!({"operation": "model_providers_list"})).unwrap();
+        assert!(matches!(list.operation, Operation::ModelProvidersList));
+        let resolve: Request =
+            serde_json::from_value(json!({"operation": "model_provider_resolve"})).unwrap();
+        assert!(matches!(resolve.operation, Operation::ModelProviderResolve));
+
+        // GET list takes no payload fields at all.
+        let (method, path, body) = route(&request("model_providers_list", json!({}))).unwrap();
+        assert_eq!((method, path.as_str()), ("GET", "/api/v1/model-providers"));
+        assert!(body.is_none());
+
+        // The whole strict resolve body is forwarded unchanged (defaults are NOT added here).
+        let full = json!({
+            "purpose": "answer", "lane": "deep", "model": "openai/gpt-5",
+            "fallback_mode": "explicit", "fallback": ["anthropic/claude-sonnet-4-5"]
+        });
+        let (method, path, body) =
+            route(&request("model_provider_resolve", json!({"body": full.clone()}))).unwrap();
+        assert_eq!((method, path.as_str()), ("POST", "/api/v1/model-providers/resolve"));
+        assert_eq!(body.unwrap(), full);
+        // Minimal body (purpose+lane) is accepted and forwarded as-is.
+        let minimal = resolve_request();
+        let (_, _, body) =
+            route(&request("model_provider_resolve", json!({"body": minimal.clone()}))).unwrap();
+        assert_eq!(body.unwrap(), minimal);
+        // Boundary positives: model null, exactly 160-char ModelId, exactly eight fallbacks.
+        let at_limit = "openai/".to_owned() + &"a".repeat(153);
+        assert_eq!(at_limit.len(), 160);
+        for body in [
+            json!({"purpose": "answer", "lane": "deep", "model": null}),
+            json!({"purpose": "answer", "lane": "deep", "model": at_limit}),
+            json!({"purpose": "answer", "lane": "deep", "fallback_mode": "explicit", "fallback": []}),
+            json!({"purpose": "answer", "lane": "deep", "fallback_mode": "explicit",
+                   "fallback": ["openai/m0", "openai/m1", "openai/m2", "openai/m3", "openai/m4", "openai/m5", "openai/m6", "openai/m7"]}),
+            json!({"purpose": "embedding", "lane": "fast", "model": "lmstudio/text-embedding-qwen3-embedding-0.6b"}),
+        ] {
+            assert!(
+                route(&request("model_provider_resolve", json!({"body": body.clone()}))).is_ok(),
+                "boundary body {body} must pass route validation"
+            );
+        }
+
+        // Success path through a synthetic capture server: exact paths/bodies, no rewriting.
+        let (port, server) = serve_responses(vec![
+            r#"{"schema":"synthetic-capture/list"}"#,
+            r#"{"schema":"synthetic-capture/resolve"}"#,
+        ]);
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("model_providers_list", json!({})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["schema"], "synthetic-capture/list");
+        let forwarded_body = json!({
+            "purpose": "answer", "lane": "deep", "model": "openai/gpt-5",
+            "fallback_mode": "explicit", "fallback": ["anthropic/claude-sonnet-4-5"]
+        });
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("model_provider_resolve", json!({"body": forwarded_body.clone()})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["schema"], "synthetic-capture/resolve");
+        let captured = server.join().unwrap();
+        assert_eq!(captured.len(), 2);
+        assert_eq!(captured[0].0, "GET");
+        assert_eq!(captured[0].1, "/api/v1/model-providers");
+        assert!(captured[0].2.is_none());
+        assert_eq!(captured[1].0, "POST");
+        assert_eq!(captured[1].1, "/api/v1/model-providers/resolve");
+        assert_eq!(captured[1].2.as_ref().unwrap(), &forwarded_body);
+    }
+
+    #[test]
+    fn model_provider_payloads_reject_non_whitelisted_fields_types_and_bounds_before_http() {
+        let valid = resolve_request();
+        let with = |key: &str, value: Value| {
+            let mut body = valid.clone();
+            body[key] = value;
+            body
+        };
+        let without = |key: &str| {
+            let mut body = valid.clone();
+            body.as_object_mut().unwrap().remove(key);
+            body
+        };
+        let invalid = MODEL_PROVIDER_PAYLOAD_INVALID;
+        let long = "openai/".to_owned() + &"a".repeat(154);
+        assert_eq!(long.len(), 161);
+        let nine: Vec<String> = (0..9).map(|i| format!("openai/m{i}")).collect();
+        let mut too_many = valid.clone();
+        too_many["fallback_mode"] = json!("explicit");
+        too_many["fallback"] = json!(nine);
+        let mut fallback_null = valid.clone();
+        fallback_null["fallback_mode"] = json!("explicit");
+        fallback_null["fallback"] = Value::Null;
+        let mut fallback_string = valid.clone();
+        fallback_string["fallback_mode"] = json!("explicit");
+        fallback_string["fallback"] = json!("anthropic/claude-sonnet-4-5");
+        let mut fallback_object = valid.clone();
+        fallback_object["fallback_mode"] = json!("explicit");
+        fallback_object["fallback"] = json!([{"model_id": "anthropic/claude-sonnet-4-5"}]);
+        let mut fallback_number = valid.clone();
+        fallback_number["fallback_mode"] = json!("explicit");
+        fallback_number["fallback"] = json!([7]);
+        let mut fallback_bad_item = valid.clone();
+        fallback_bad_item["fallback_mode"] = json!("explicit");
+        fallback_bad_item["fallback"] = json!(["anthropic/claude-sonnet-4-5", "bad-id"]);
+        let mut fallback_long = valid.clone();
+        fallback_long["fallback_mode"] = json!("explicit");
+        fallback_long["fallback"] = json!([long.clone()]);
+        let mut model_long = valid.clone();
+        model_long["model"] = json!(long.clone());
+
+        let cases: Vec<(&str, Value)> = vec![
+            // outer envelope: only `body` allowed; no url/endpoint/headers/extra keys.
+            ("outer url", json!({"body": valid.clone(), "url": "http://127.0.0.1/private"})),
+            ("outer endpoint", json!({"body": valid.clone(), "endpoint": "http://127.0.0.1/private"})),
+            ("outer headers", json!({"body": valid.clone(), "headers": {"x": "y"}})),
+            ("outer extra key", json!({"body": valid.clone(), "route": "/api/v1/model-providers"})),
+            ("missing body", json!({})),
+            ("body array", json!({"body": []})),
+            ("body null", json!({"body": null})),
+            ("body string", json!({"body": "answer"})),
+            // inner body whitelist and enums
+            ("body allow_fallback", json!({"body": with("allow_fallback", json!(true))})),
+            ("body url", json!({"body": with("url", json!("http://127.0.0.1/private"))})),
+            ("body endpoint", json!({"body": with("endpoint", json!("http://127.0.0.1/private"))})),
+            ("body headers", json!({"body": with("headers", json!({"x": "y"}))})),
+            ("body sql", json!({"body": with("sql", json!("SELECT 1"))})),
+            ("body extra", json!({"body": with("extra", json!(1))})),
+            ("missing purpose", json!({"body": without("purpose")})),
+            ("missing lane", json!({"body": without("lane")})),
+            ("unknown purpose", json!({"body": with("purpose", json!("transcribe"))})),
+            ("null purpose", json!({"body": with("purpose", Value::Null)})),
+            ("numeric purpose", json!({"body": with("purpose", json!(7))})),
+            ("unknown lane", json!({"body": with("lane", json!("turbo"))})),
+            ("null lane", json!({"body": with("lane", Value::Null)})),
+            ("numeric lane", json!({"body": with("lane", json!(1))})),
+            // model: null allowed, everything else must be a bounded ModelId string
+            ("model number", json!({"body": with("model", json!(7))})),
+            ("model empty", json!({"body": with("model", json!(""))})),
+            ("model no slash", json!({"body": with("model", json!("gpt-5"))})),
+            ("model uppercase provider", json!({"body": with("model", json!("OpenAI/gpt-5"))})),
+            ("model space", json!({"body": with("model", json!("openai/gpt 5"))})),
+            ("model trailing slash", json!({"body": with("model", json!("openai/"))})),
+            ("model 161 chars", json!({"body": model_long})),
+            // fallback_mode: none/explicit only; null and other strings refused
+            ("fallback_mode auto", json!({"body": with("fallback_mode", json!("auto"))})),
+            ("fallback_mode null", json!({"body": with("fallback_mode", Value::Null)})),
+            ("fallback_mode number", json!({"body": with("fallback_mode", json!(7))})),
+            ("fallback_mode empty", json!({"body": with("fallback_mode", json!(""))})),
+            // fallback: array of <=8 bounded ModelId strings; null/other types refused
+            ("fallback null", json!({"body": fallback_null})),
+            ("fallback string", json!({"body": fallback_string})),
+            ("fallback object item", json!({"body": fallback_object})),
+            ("fallback number item", json!({"body": fallback_number})),
+            ("fallback null item", json!({"body": {"purpose": "answer", "lane": "deep", "fallback_mode": "explicit", "fallback": [null]}})),
+            ("fallback bad item", json!({"body": fallback_bad_item})),
+            ("fallback long item", json!({"body": fallback_long})),
+            ("fallback nine items", json!({"body": too_many})),
+        ];
+
+        // A bound-but-never-accepted loopback listener proves no connection is opened for a
+        // refused payload: all refusals must come from `route` before execute builds a client.
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // A non-object payload never even becomes a `Request`: the envelope boundary refuses it.
+        for operation in ["model_provider_resolve", "model_providers_list"] {
+            assert!(
+                serde_json::from_value::<Request>(
+                    json!({"operation": operation, "payload": []})
+                )
+                .is_err(),
+                "{operation}: non-object payload must be refused at the envelope boundary"
+            );
+        }
+        for (label, payload) in cases {
+            // The domain serializer can only observe the whitelisted body; assert the route-level
+            // message and the absence of any connection for every negative case.
+            let error = execute(
+                port,
+                "synthetic-host-token",
+                request("model_provider_resolve", payload.clone()),
+            )
+            .err()
+            .unwrap_or_else(|| panic!("{label}: expected a preflight refusal"));
+            assert_eq!(error, invalid, "{label}");
+        }
+        // `model_providers_list` accepts an empty payload object only.
+        for (label, payload) in [
+            ("list url", json!({"url": "http://127.0.0.1/private"})),
+            ("list endpoint", json!({"endpoint": "http://127.0.0.1/private"})),
+            ("list headers", json!({"headers": {"x": "y"}})),
+            ("list body", json!({"body": {}})),
+            ("list query", json!({"query": {"purpose": "answer", "lane": "deep"}})),
+        ] {
+            let error = execute(
+                port,
+                "synthetic-host-token",
+                request("model_providers_list", payload),
+            )
+            .err()
+            .unwrap_or_else(|| panic!("{label}: expected a preflight refusal"));
+            assert_eq!(error, "CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED", "{label}");
+        }
+        assert!(
+            listener.accept().is_err(),
+            "no refused model-provider payload may open a TCP connection"
+        );
+
+        // The resolve envelope is also bounded: an oversized (but whitelisted) body stops before HTTP.
+        let mut oversized = valid.clone();
+        oversized["fallback_mode"] = json!("explicit");
+        let mut huge = Vec::new();
+        for _ in 0..9 {
+            huge.push("openai/".to_owned() + &"a".repeat(153));
+        }
+        // 9 items is refused by the maxItems rule; build a <=8 item body near the 16 KiB limit
+        // by using 8 maximal ModelIds (8 * 165 bytes) — still below the limit, so a real giant
+        // body is assembled via `request_byte_limit` directly.
+        let _ = huge;
+        assert_eq!(request_byte_limit(&Operation::ModelProviderResolve), 16_384);
+        assert_eq!(transport_timeout(&Operation::ModelProviderResolve).as_secs(), 30);
+        let mut eight = Vec::new();
+        for _ in 0..8 {
+            eight.push("openai/".to_owned() + &"a".repeat(153));
+        }
+        oversized["fallback"] = json!(eight);
+        assert!(route(&request("model_provider_resolve", json!({"body": oversized}))).is_ok());
+        // A syntactically valid but oversized payload cannot fit the whitelist anyway: the largest
+        // possible route-accepted body is far below 16 KiB, so no body-size refusal is reachable
+        // through the whitelist; the limit is a defensive transport ceiling.
+    }
+}
+
 fn validate_export_binding(payload: &Value) -> Result<(), String> {
     let values = payload.as_object().ok_or("CORE_EXPORT_BINDING_INVALID")?;
     if values.keys().any(|key| {
@@ -2817,6 +3254,9 @@ fn request_byte_limit(operation: &Operation) -> usize {
         8_192
     } else if matches!(operation, Operation::PublicResearchEgressRevoke) {
         2_048
+    } else if matches!(operation, Operation::ModelProviderResolve) {
+        // purpose/lane + model + at most eight bounded ModelIds: a strict 16 KiB envelope.
+        16_384
     } else if matches!(
         operation,
         Operation::LayoutWrite

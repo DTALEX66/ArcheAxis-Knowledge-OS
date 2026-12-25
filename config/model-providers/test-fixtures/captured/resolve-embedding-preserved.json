@@ -1,0 +1,87 @@
+{
+  "authorization": "NOT_GRANTED",
+  "embedding_identity": {
+    "existing_model_id": "text-embedding-qwen3-embedding-0.6b",
+    "index_model_id": "text-embedding-qwen3-embedding-0.6b",
+    "migration": "NOT_REQUIRED",
+    "preserved": true,
+    "state": "PRESERVED"
+  },
+  "execution": {
+    "invoked": false,
+    "real_calls": 0,
+    "sdk_installed": false,
+    "state": "EXISTING_CHANNEL_NOT_WIRED"
+  },
+  "fallback": {
+    "attempted": [],
+    "candidates": [],
+    "mode": "none"
+  },
+  "lane": "deep",
+  "legacy_configuration": {
+    "binding_present": true,
+    "credential_bound": false,
+    "execution": "EXISTING_CHANNEL_NOT_WIRED",
+    "model_match": true,
+    "note": "Read-only snapshot of the existing v1 model-configuration (no transport address, credential reference or key). This resolver does not write it or wire its channel; only answer and embedding have a known capability gate.",
+    "permission_gate": "search.semantic",
+    "permission_gate_state": "ENABLED",
+    "profile_id": "local-embed",
+    "protocol_match": true,
+    "read": true,
+    "revision": 1,
+    "source": "v1_model_configuration",
+    "v1_purpose": "embedding"
+  },
+  "model": {
+    "capabilities": [
+      "embedding"
+    ],
+    "context_window": null,
+    "display_name": "qwen3 embedding 0.6b (existing fixed identity)",
+    "id": "lmstudio/text-embedding-qwen3-embedding-0.6b",
+    "max_output_tokens": null,
+    "model_id": "text-embedding-qwen3-embedding-0.6b",
+    "provider_id": "lmstudio",
+    "qualification": "EXISTING_FIXED_IDENTITY",
+    "source": "crates/archeaxis-api/src/runtime/semantic.rs"
+  },
+  "provider": {
+    "adapter": "existing-lmstudio-node-sdk",
+    "display_name": "LM Studio",
+    "execution": "EXISTING_CHANNEL_NOT_WIRED",
+    "id": "lmstudio",
+    "kind": "local",
+    "license": "MIT"
+  },
+  "purpose": "embedding",
+  "readiness": {
+    "authorization": "NOT_GRANTED",
+    "classification": [
+      "REGISTERED",
+      "SDK_NOT_INSTALLED",
+      "EXISTING_CHANNEL_NOT_WIRED",
+      "NOT_GRANTED"
+    ],
+    "execution": "EXISTING_CHANNEL_NOT_WIRED",
+    "invoked": false,
+    "real_calls": 0,
+    "registered": true,
+    "sdk_installed": false,
+    "sdk_pin_required": true,
+    "wired": false
+  },
+  "required_capability": "embedding",
+  "schema": "archeaxis.model-provider-resolution/v1",
+  "sdk": {
+    "installation_evidence": null,
+    "installed": false,
+    "language": "node",
+    "license": "MIT",
+    "license_evidence": "reports/history/aaos-model-provider-reuse-20261225.md §3 and config/model-profiles/lm-studio.json: @lmstudio/sdk 2.0.0, MIT; existing worker channel retained, ignored package dir absent in this checkout",
+    "name": "@lmstudio/sdk",
+    "upstream_commit": null,
+    "version": "2.0.0"
+  }
+}

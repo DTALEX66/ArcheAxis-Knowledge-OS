@@ -39,10 +39,10 @@ COMMIT = "6db105e3e575aae1e969d04e8d0c827e26f1f48a"
 LICENSE_BLOB = "b2f4df218c7b30f3e5fbe5b4905174c1feee6ce6"
 LICENSE_SHA256 = "7f87440f001716646259295ac197ef608a541a8eb099c26e4e159a2f95080438"
 
-# Upstream path -> pinned Git blob (matches reports/history/aaos-model-provider-reuse-20261225.md).
+# Real upstream paths -> pinned Git blob (matches reports/history/aaos-model-provider-reuse-20261225.md).
+# R4: eight real upstream source paths; the root providers.json is NOT an upstream path.
 VENDORED = {
     "package.json": "eba871110ac1ffae0e8816ecc49d6c37080b6156",
-    "providers.json": "b8c915daf96917b7480865d4117818d0886b8b4e",
     "data/providers.json": "b8c915daf96917b7480865d4117818d0886b8b4e",
     "data/models.json": "f857e8fffc07a6afab8e92fb6155e2b726334eec",
     "data/provider-models.json": "00ce1b9d6223aebdc7cf9696db2b920c500e1e69",
@@ -50,6 +50,14 @@ VENDORED = {
     "src/registry-loader.ts": "38e8efba4c4587498ec835081660bba830f28f7f",
     "src/schemas/provider.ts": "c6c64189bbb0d015dba3d023efc5aa8d91d54131",
     "src/schemas/model.ts": "9ff0cce146caf46914b7a1f1b2966cdfe364bc09",
+}
+
+# The ninth vendored source component is a local byte-identical derivative, not an upstream path.
+LOCAL_DUPLICATE = {
+    "path": "providers.json",
+    "vendored_as": "upstream/providers.json",
+    "local_duplicate_of": "data/providers.json",
+    "note": "Local byte-identical copy of data/providers.json kept for path compatibility; not a distinct upstream path and never counted in source_files.",
 }
 
 RESEARCH = "reports/history/aaos-model-provider-reuse-20261225.md"
@@ -226,6 +234,24 @@ def build_registry(root: Path) -> dict:
             "vendored_as": "upstream/" + rel,
         })
 
+    duplicate_rel = LOCAL_DUPLICATE["local_duplicate_of"]
+    duplicate_pin = next(item for item in source_files if item["path"] == duplicate_rel)
+    duplicate_bytes = (upstream / LOCAL_DUPLICATE["path"]).read_bytes()
+    duplicate_blob = git_blob(duplicate_bytes)
+    duplicate_sha256 = sha256(duplicate_bytes)
+    assert duplicate_blob == duplicate_pin["blob"] and duplicate_sha256 == duplicate_pin["sha256"], (
+        "local providers.json duplicate must be byte-identical to data/providers.json")
+    assert duplicate_pin["vendored_as"] != LOCAL_DUPLICATE["vendored_as"]
+    assert LOCAL_DUPLICATE["path"] not in VENDORED
+    local_duplicates = [{
+        "path": LOCAL_DUPLICATE["path"],
+        "vendored_as": LOCAL_DUPLICATE["vendored_as"],
+        "local_duplicate_of": duplicate_rel,
+        "blob": duplicate_blob,
+        "sha256": duplicate_sha256,
+        "note": LOCAL_DUPLICATE["note"],
+    }]
+
     upstream_models = {
         m["id"]: m
         for m in json.loads((upstream / "data/models.json").read_text(encoding="utf-8"))["models"]
@@ -263,6 +289,7 @@ def build_registry(root: Path) -> dict:
             "license_blob": LICENSE_BLOB,
             "license_sha256": LICENSE_SHA256,
             "source_files": source_files,
+            "local_duplicates": local_duplicates,
         },
         "policy": {
             "read_only": True,
@@ -273,11 +300,13 @@ def build_registry(root: Path) -> dict:
             "real_calls": False,
             "implicit_fallback": False,
             "notes": [
-                "Catalog metadata only: upstream price fields, credentials, endpoints and account data are dropped.",
+                "Catalog metadata only: upstream price fields, credentials, endpoints and account data are dropped. Historical research price information in the source materials is not a real-time price; this registry declares no prices and makes no cost promise.",
+                "Official repository/documentation links are provenance only, not API keys or credentials. The registry contains no secrets, grants no call authorization, and any outbound call still needs the existing per-call owner grant and credential.",
                 "The registry and resolver never enable, authorize or invoke a model. Real calls: 0; cloud use needs separate per-call owner authorization.",
                 "Only the pinned SDK versions in sdk_pins are accepted; installed means that exact pinned version is present. No pinned SDK is confirmed installed in this checkout; the existing LM Studio worker's ignored package directory is absent, so every installed flag is false.",
                 "Default routing names one provider. Implicit cross-provider fallback is refused; explicit candidates are listed but never attempted by this resolver.",
                 "Embedding identity stays the existing semantic.rs fixed model; changing it is refused with NEEDS_INDEX_REBUILD until a separate index migration is accepted.",
+                "R4: catalog.source_files pins the eight real upstream paths; the root providers.json is recorded separately under local_duplicates as a byte-identical copy of data/providers.json. LICENSE is vendored separately as license_file and is not a source component.",
                 "document_check worker configuration and the existing local Kokoro voice channel are not wired to this resolver.",
                 "Only the MIT provider-registry package data is vendored; the Cherry Studio application (AGPL-3.0) is not copied.",
             ],

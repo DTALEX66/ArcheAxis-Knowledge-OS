@@ -166,6 +166,8 @@
         "public_research_materialize",
         "public_research_egress_grant",
         "public_research_egress_revoke",
+        "model_providers_list",
+        "model_provider_resolve",
         "ingest_batch_register",
         "ingest_batches_list",
         "ingest_batch_get",

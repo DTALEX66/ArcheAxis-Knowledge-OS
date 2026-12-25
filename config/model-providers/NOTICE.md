@@ -17,11 +17,12 @@ Only the standalone provider-registry package is used. The full Cherry Studio ap
 is AGPL-3.0 and is **not** copied, linked or redistributed here. No Cherry Studio UI,
 branding, icons or third-party model weights are included.
 
+`LICENSE` is vendored separately as `catalog.license_file` and is **not** counted as an
+upstream source component. The eight real **upstream source paths** are:
+
 | Upstream path | Git blob (SHA-1) | SHA-256 |
 | --- | --- | --- |
-| `LICENSE` | `b2f4df218c7b30f3e5fbe5b4905174c1feee6ce6` | `7f87440f001716646259295ac197ef608a541a8eb099c26e4e159a2f95080438` |
 | `package.json` | `eba871110ac1ffae0e8816ecc49d6c37080b6156` | `bb8e9e4322966be4260da1bccbf108159c9972430282cfab58e14562eeb4ce58` |
-| `providers.json` | `b8c915daf96917b7480865d4117818d0886b8b4e` | `1e0a0851baf4a192063427ad878ebce8a66e906735ad9448cd22ed1fc2cb6218` |
 | `data/providers.json` | `b8c915daf96917b7480865d4117818d0886b8b4e` | `1e0a0851baf4a192063427ad878ebce8a66e906735ad9448cd22ed1fc2cb6218` |
 | `data/models.json` | `f857e8fffc07a6afab8e92fb6155e2b726334eec` | `3228ffc661a50fdc0336d7cab1615beb406cf25fc258bad3f190456bfe292938` |
 | `data/provider-models.json` | `00ce1b9d6223aebdc7cf9696db2b920c500e1e69` | `922e0a605c2d02d8dc02d79ffe7780e1186675bfb391104d989d7000ea8bf4a4` |
@@ -30,9 +31,35 @@ branding, icons or third-party model weights are included.
 | `src/schemas/provider.ts` | `c6c64189bbb0d015dba3d023efc5aa8d91d54131` | `5165428f4211f6bf112a0c55269ad6bb443f596ee28062d82c31852d244b4d0f` |
 | `src/schemas/model.ts` | `9ff0cce146caf46914b7a1f1b2966cdfe364bc09` | `fd05d529a3829273fce8b61b30aa57e5f807f5211ae12d3e763e6e51add8b447` |
 
+## The ninth vendored source component: a local duplicate
+
+The root `providers.json` is **not** a ninth upstream path. It is a local byte-identical
+copy of `data/providers.json` (same Git blob
+`b8c915daf96917b7480865d4117818d0886b8b4e`, same SHA-256
+`1e0a0851baf4a192063427ad878ebce8a66e906735ad9448cd22ed1fc2cb6218`), kept under
+`upstream/providers.json` only for path compatibility. It is registered separately as
+`registry.json` → `catalog.local_duplicates[0]` with
+`local_duplicate_of: "data/providers.json"`; it is never counted in `source_files`, never
+carries a distinct blob, and the loader refuses a duplicate that points at a missing source,
+forges a new blob/SHA-256, or is moved into `source_files`. So the vendored tree holds
+**8 real upstream source files + 1 local duplicate (the "9th") = 9 files under `upstream/`**,
+plus the separately vendored `LICENSE` (10 files in `config/model-providers/`).
+
 The exact list with `vendored_as` paths is repeated in `registry.json` →
-`catalog.source_files`. The pinned blobs above match
-`reports/history/aaos-model-provider-reuse-20261225.md` §2.
+`catalog.source_files` (8 entries) and `catalog.local_duplicates` (1 entry). The pinned
+blobs above match `reports/history/aaos-model-provider-reuse-20261225.md` §2.
+
+## Provenance links are not credentials
+
+The official repository, documentation and SDK links in this notice and in `registry.json`
+are **provenance only**. They are not API keys or credentials and do not authorize any call.
+The registry contains no keys, tokens, account data, endpoints or credentials, and granting
+a link never grants egress. Any outbound model call still needs the existing per-call owner
+authorization and a separately bound credential managed outside this catalog.
+
+Historical research material may mention prices or plan tiers. That is **historical
+research information, not a real-time price**: this registry drops all price fields
+(`policy.real_prices: false`) and makes no real-time price, billing or cost promise.
 
 ## Generated snapshot
 
@@ -40,7 +67,8 @@ The exact list with `vendored_as` paths is repeated in `registry.json` →
 **generated** by `scripts/contracts/generate_model_provider_contract.py` from the vendored
 upstream files, `packages/contracts/v1/model-provider.schema.json`, and the curated
 selection constants in that script. Re-run the script (or `--check`) to recompute them;
-the generator verifies each upstream Git blob and SHA-256 before writing.
+the generator verifies each upstream Git blob and SHA-256 before writing, and asserts the
+local duplicate is byte-identical to `data/providers.json`.
 
 The snapshot carries only the selected providers (`openai`, `anthropic`, `gemini`,
 `ollama`, `lmstudio`, plus the existing local `local-kokoro` voice channel), selected
@@ -75,14 +103,41 @@ unchanged. Real calls were **not** made; cloud
 provider service terms, credentials and per-call authorization remain unverified and
 un-granted.
 
-## Boundary of this slice
+## Boundary of this slice (R4)
 
 - Resolver output is a **plan**, not an execution result. `execution.invoked` is always
-  `false`. `execution.state` is `NOT_WIRED` or `EXISTING_CHANNEL_NOT_WIRED`.
-- `embedding`: the existing fixed identity in `crates/archeaxis-api/src/runtime/semantic.rs`
-  (`text-embedding-qwen3-embedding-0.6b`) and reranker identity remain unchanged. The
-  resolver reads the existing v1 `model-configuration` embedding binding and refuses a
-  model change with `NEEDS_INDEX_REBUILD`; it does not execute embeddings.
+  `false`, `execution.real_calls` is always `0`, and `execution.state` is `NOT_WIRED` or
+  `EXISTING_CHANNEL_NOT_WIRED`. `authorization` is always `NOT_GRANTED`.
+- `readiness` makes the four states explicit without changing those fields:
+  `classification` names `REGISTERED`, `SDK_NOT_INSTALLED` (or `SDK_NOT_APPLICABLE` for the
+  existing Kokoro channel with no external SDK), `NOT_WIRED` or
+  `EXISTING_CHANNEL_NOT_WIRED`, and `NOT_GRANTED`; `wired` is always `false`.
+- `embedding`: the actual index identity is fixed by
+  `crates/archeaxis-api/src/runtime/semantic.rs` (`text-embedding-qwen3-embedding-0.6b`):
+  there is no independent vector index and ranking happens at query time against that fixed
+  embedding identity. The primary embedding model **and every fallback candidate** must
+  have that `model_id`; a cross-identity embedding model is refused with
+  `409 NEEDS_INDEX_REBUILD` even when no v1 binding exists. Any existing v1
+  `model-configuration` embedding binding that conflicts with the fixed identity is also
+  `409 NEEDS_INDEX_REBUILD`, and the old binding is never rewritten.
+- Without a v1 embedding binding the resolver does **not** claim the existing index is
+  preserved: `embedding_identity` reports `preserved: false`,
+  `existing_model_id: null`, `state: "NO_EXISTING_BINDING"`,
+  `migration: "NOT_PERFORMED"` and `index_model_id:
+  "text-embedding-qwen3-embedding-0.6b"`. With a matching binding it reports
+  `preserved: true`, `state: "PRESERVED"`, `migration: "NOT_REQUIRED"`. This is plan-only
+  information: no index migration or rebuild is performed or authorized here.
+- `legacy_configuration` is the read-only first step of gradual unification. It reads the
+  existing v1 `model-configuration` only (no new table or second configuration store) and
+  reports whether a binding exists for the purpose/lane, its `profile_id`, whether a
+  credential is bound (boolean only; never `credential_ref`, endpoint or key), safe
+  protocol/model match booleans, the configuration revision, and the known permission gate
+  read through `capability_settings::is_enabled` (`answer` → `machine.answer`, `embedding`
+  → `search.semantic`; every other purpose is `NO_KNOWN_GATE`). A failed configuration read
+  is `503 MODEL_CONFIGURATION_UNAVAILABLE`; a failed known-gate read is
+  `503 MODEL_CAPABILITY_GATE_UNAVAILABLE`; both fail closed without echo of stored content.
+  It does not wire execution: `document_check`, `embedding` and `speech` retain their
+  existing independent worker/channel and are `NOT_WIRED`/`EXISTING_CHANNEL_NOT_WIRED`.
 - `document_check`: the standalone `services/python-workers/machine/document_check.py`
   configuration is not rewired; the resolver only names a candidate route (`NOT_WIRED`).
 - `speech`: the existing local Kokoro voice stays the only channel; it is registered as
@@ -90,5 +145,10 @@ un-granted.
 - Defaults produce exactly one primary provider; no implicit cross-provider fallback.
   Fallback candidates exist only in an explicitly requested `fallback_mode: "explicit"`
   chain and are never attempted by this resolver (`fallback.attempted` is always empty).
+- `ResolveRequest` is strict: unknown fields, wrong types, invalid enums, ModelId values
+  outside `^[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*$` or longer than 160 characters,
+  and more than eight fallback items are refused with `422 MODEL_RESOLVE_REQUEST_INVALID`
+  (mapped from both the JSON layer and the domain boundary). Shared boundary fixtures live
+  in `config/model-providers/test-fixtures/resolve-boundary-cases.json`.
 
 Source research: `reports/history/aaos-model-provider-reuse-20261225.md`.
