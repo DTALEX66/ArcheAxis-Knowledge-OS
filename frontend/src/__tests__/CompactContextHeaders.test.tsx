@@ -64,3 +64,13 @@ it("never parks a navigation heading with real actions/metadata or ordinary focu
  expect(screen.getByRole("heading",{name:"能力详情"}).closest("[data-sideglass-compact-header]")).not.toHaveAttribute("data-sideglass-redundant-navigation");
  expect(screen.getByRole("heading",{name:"教学需求"}).closest("[data-sideglass-stage-header]")).not.toHaveAttribute("data-sideglass-compact-header");
 });
+
+it("prefers the real business heading during the first route frame before the dock marks a visible rail",()=>{
+ const {container}=render(<div className="space-view"><div><nav className="aaos-secondary-rail"><button>通用与外观</button></nav><PageHeader sideglassStage sideglassCompact="navigation" title="通用与外观" headingProps={{tabIndex:-1}}/><h3>外观</h3></div></div>);
+ const heading=screen.getByRole("heading",{name:"通用与外观"}),body=screen.getByRole("heading",{name:"外观"}),rail=screen.getByRole("navigation");
+ rect(heading);rect(body);rect(rail);
+ expect(findPageFocusHeading(container)).toBe(body);
+ heading.focus();expect(heading).toHaveFocus();expect(findPageFocusHeading(container)).toBe(body);
+ rail.setAttribute("hidden","");expect(findPageFocusHeading(container)).toBe(heading);
+ rail.removeAttribute("hidden");body.setAttribute("hidden","");expect(findPageFocusHeading(container)).toBe(heading);
+});

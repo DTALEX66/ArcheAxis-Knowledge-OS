@@ -76,7 +76,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .sideglass-mast-tools {display:contents}
   /* The final static source centers 672px at x464 on 1600px. Two equal
      independently allocated side slots cannot pull the navigation off-center. */
-  @media(min-width:1460px) {
+  @media(min-width:1240px) {
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) {
       display:grid;grid-template-columns:minmax(0,1fr) 672px minmax(0,1fr);
       grid-template-rows:1fr;column-gap:0;
@@ -103,7 +103,23 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .fusion-header .sideglass-mast-tools .orbit-utilities {margin-inline-start:2px}
     & .fusion-header .sideglass-mast-tools .orbit-utilities > summary::before {display:none}
   }
-  @media (min-width:1460px) and (max-width:1599px) {
+  /* Keep each mast cluster in its own grid track at the compact desktop
+     width. The brand and tools are intrinsic, the six existing entry buttons
+     have the same labels/type size/height, and only the inter-item padding
+     and command presentation contract. This also accounts for the optional
+     native fullscreen action without squeezing the wordmark underneath it. */
+  @media (min-width:1240px) and (max-width:1459px) {
+    & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) {
+      grid-template-columns:minmax(max-content,1fr) minmax(min-content,600px) minmax(max-content,1fr);
+    }
+    & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) > .fusion-brand {width:max-content;flex:none}
+    & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) > .tide-areas {
+      width:100%;display:flex;min-width:max-content;gap:0;padding-inline:5px;
+    }
+    & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) .tide-areas button {flex:1 0 auto;padding-inline:6px;gap:6px}
+    & .fusion-header .sideglass-mast-tools {min-width:max-content;padding-inline-start:10px}
+  }
+  @media (min-width:1240px) and (max-width:1599px) {
     & .fusion-header .sideglass-mast-tools .command-trigger :is(span,kbd) {display:none}
     & .fusion-header .sideglass-mast-tools .command-trigger {width:40px;justify-content:center}
   }
