@@ -1,5 +1,6 @@
 import {beforeEach,expect,it,vi} from "vitest";
-import {fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {fireEvent,render,screen,waitFor,within} from "@testing-library/react";
+import {chooseRadix} from "../test/chooseRadix";
 import {CanonicalLibrarySpace} from "../spaces/CanonicalLibrarySpace";
 import {SavedDocumentMetadata,TagNavigation} from "../components/DocumentTags";
 import {assertCoreDto,type DocumentDto} from "../api/generated/core-contract";
@@ -65,26 +66,26 @@ it("SYNTHETIC cursor pagination and refresh use the saved version metadata",asyn
  await waitFor(()=>expect(screen.queryByRole("button",{name:"打开文档 第一篇"})).toBeNull());
  expect(screen.getByText("已加载文档中没有匹配标签。")).toBeVisible();
 });
-it("SYNTHETIC tag navigation sorts by distinct document count and preserves the selected Core key",()=>{
+it("SYNTHETIC tag navigation sorts by distinct document count and preserves the selected Core key",async()=>{
  const onChange=vi.fn();
  render(<TagNavigation documents={[summary,{...other,tags:[{name:"Work",key:"work"},{name:"Work/Next",key:"work/next"}]},{...other,document_id:"third",tags:[{name:"Work/Next",key:"work/next"}]}]} value="" onChange={onChange}/>);
- fireEvent.change(screen.getByRole("combobox",{name:"标签排序方式"}),{target:{value:"count"}});
+ await chooseRadix(screen.getByRole("combobox",{name:"标签排序方式"}),"按文档数量");
  const buttons=screen.getAllByRole("button",{name:/^筛选标签 /});
  expect(buttons[0]).toHaveAccessibleName("筛选标签 Work，2篇已加载文档");
  expect(buttons[1]).toHaveAccessibleName("筛选标签 Work/Next，2篇已加载文档");
  fireEvent.click(buttons[0]);expect(onChange).toHaveBeenCalledWith("work");
  expect(screen.getByText(/父级计数包含下级/)).toBeVisible();
 });
-it("SYNTHETIC hierarchical tag branches collapse independently of filtering and can return to flat view",()=>{
+it("SYNTHETIC hierarchical tag branches collapse independently of filtering and can return to flat view",async()=>{
  const onChange=vi.fn();
  const {rerender}=render(<TagNavigation documents={[summary,other]} value="read/next" onChange={onChange}/>);
- fireEvent.change(screen.getByRole("combobox",{name:"标签显示方式"}),{target:{value:"tree"}});
+ await chooseRadix(screen.getByRole("combobox",{name:"标签显示方式"}),"层级显示");
  const branch=screen.getByRole("button",{name:"收起 Read 的下级标签"});
  expect(branch).toHaveAttribute("aria-expanded","true");
  expect(screen.getByRole("button",{name:"筛选标签 Read/Next，1篇已加载文档"})).toHaveAttribute("aria-pressed","true");
  fireEvent.click(branch);expect(screen.queryByRole("button",{name:"筛选标签 Read/Next，1篇已加载文档"})).toBeNull();
  expect(onChange).not.toHaveBeenCalled();
- fireEvent.change(screen.getByRole("combobox",{name:"标签显示方式"}),{target:{value:"flat"}});
+ await chooseRadix(screen.getByRole("combobox",{name:"标签显示方式"}),"平面显示");
  expect(screen.getByRole("button",{name:"筛选标签 Read/Next，1篇已加载文档"})).toBeVisible();
  rerender(<TagNavigation documents={[{...summary,tags:[],metadata_status:"PARTIAL"}]} value="read/next" onChange={onChange}/>);
  expect(screen.queryByRole("button",{name:/^筛选标签 /})).toBeNull();
@@ -117,4 +118,45 @@ it("can clear title, source and tag together without refreshing or moving to a n
  expect(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"})).toHaveValue("");
  expect(screen.getAllByRole("button",{name:/^打开文档 /})).toHaveLength(3);
  expect(bridge.call).toHaveBeenCalledTimes(requests);
+});
+
+it("SYNTHETIC library review filter uses real Radix options without rereading or writing and keeps search",async()=>{
+ const first={source_id:"source-first",source_revision:"1".repeat(64),sha256:"1".repeat(64),original_name:"第一原件.srt",imported_at:"2026-12-25"};
+ const second={...first,source_id:"source-second",source_revision:"2".repeat(64),sha256:"2".repeat(64),original_name:"第二原件.srt"};
+ const baseline=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation((op:string,...args:unknown[])=>op==="sources_list"?Promise.resolve({sources:[first,second]}):baseline(op,...args));
+ const readSource=vi.fn(()=>true);
+ render(<CanonicalLibrarySpace purpose="library" onReadSource={readSource}/>);
+ await screen.findByRole("button",{name:"打开文档 第一篇"});
+ const search=screen.getByRole("searchbox",{name:"筛选已加载文档标题与来源"});
+ const trigger=screen.getByRole("combobox",{name:"原件核对状态"});
+ expect(trigger).toHaveTextContent("全部状态");
+ fireEvent.change(search,{target:{value:"第一"}});
+ fireEvent.click(screen.getByRole("button",{name:"筛选标签 Read/Next，1篇已加载文档"}));
+ fireEvent.click(screen.getByRole("button",{name:"关联原件"}));
+ const requests=bridge.call.mock.calls.length;
+ trigger.focus();fireEvent.keyDown(trigger,{key:"ArrowDown"});
+ const list=await screen.findByRole("listbox");
+ expect(within(list).getAllByRole("option")).toHaveLength(4);
+ expect(within(list).getByRole("option",{name:"待核对"})).toBeVisible();
+ expect(within(list).getByRole("option",{name:"对比中"})).toBeVisible();
+ expect(within(list).getByRole("option",{name:"已核对"})).toBeVisible();
+ fireEvent.keyDown(within(list).getByRole("option",{name:"全部状态"}),{key:"Escape"});
+ await waitFor(()=>expect(trigger).toHaveFocus());expect(trigger).toHaveTextContent("全部状态");
+ await chooseRadix(trigger,"待核对");
+ expect(search).toHaveValue("第一");
+ expect(screen.getByRole("button",{name:"全部内容"})).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"})).toHaveValue("");
+ expect(screen.queryByRole("button",{name:"打开文档 第一篇"})).toBeNull();
+ expect(screen.getByRole("button",{name:"打开原件 第一原件.srt · 111111111111"})).toBeVisible();
+ expect(screen.queryByRole("button",{name:"打开原件 第二原件.srt · 222222222222"})).toBeNull();
+ await chooseRadix(trigger,"已核对");
+ expect(screen.queryByRole("button",{name:"打开原件 第一原件.srt · 111111111111"})).toBeNull();
+ expect(readSource).not.toHaveBeenCalled();
+ await chooseRadix(trigger,"全部状态");
+ expect(screen.getByRole("button",{name:"打开文档 第一篇"})).toBeVisible();
+ expect(screen.queryByRole("button",{name:"打开文档 第二篇"})).toBeNull();
+ expect(bridge.call).toHaveBeenCalledTimes(requests);
+ fireEvent.click(screen.getByRole("button",{name:"打开原件 第一原件.srt · 111111111111"}));
+ expect(readSource).toHaveBeenCalledWith({source_id:first.source_id,source_revision:first.source_revision,sha256:first.sha256});
 });

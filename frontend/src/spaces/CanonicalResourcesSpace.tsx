@@ -12,7 +12,9 @@ import { T3LifecycleControls } from "../templates/T3LifecycleControls";
 import { changeTemplate, type Definition, type TemplateAction, type TemplateState } from "../templates/templateLifecycle";
 import { capabilityHealthLabel, coreFailureReason, jobKindLabel } from "../presentation/labels";
 import { capabilityOperationName } from "../presentation/capabilityCenter";
-import { readResourceHandshake, readCapabilityDecision, type CapabilityHandshake as Handshake } from "../api/capabilitySettings";
+import { readResourceHandshake, readCapabilityDecision, hasConfirmedCapabilitySetting, type CapabilityHandshake as Handshake } from "../api/capabilitySettings";
+import { projectResourceReadSlot, workspaceSettingObservation } from "../presentation/existingExtensionReadSlot";
+import { ExistingResourceReadSlot, WORKSPACE_SETTING_LABEL } from "../components/ExistingExtensionReadSlot";
 import "./resources.css";
 
 export { readResourceHandshake, readCapabilityDecision } from "../api/capabilitySettings";
@@ -78,7 +80,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     }
   }
   async function changeEnabled(row: Handshake) {
-    if (writePending.current || typeof row.enabled !== "boolean" || templateDirty.current) return;
+    if (writePending.current || !hasConfirmedCapabilitySetting(row) || templateDirty.current) return;
     writePending.current = true;
     const enabled = !row.enabled;
     const epoch = ++generation.current;
@@ -93,7 +95,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
       const rows = await refresh(capabilityName(row.capability));
       if (!mounted.current || !rows) return;
       const actual = rows.find(item => item.capability === row.capability);
-      if (actual?.enabled !== enabled || actual.enabled_basis !== "the workspace's capability record; an absent record means enabled") throw new Error("decision readback unavailable");
+      if (!hasConfirmedCapabilitySetting(actual) || actual.enabled !== enabled) throw new Error("decision readback unavailable");
       setDecisionNotice({ failed: false, text: `${capabilityName(row.capability)}已${enabled ? "启用" : "禁用"}，工作区设置已确认。实际运行与结果质量仍须单独验证。` });
     } catch (cause) {
       if (!mounted.current) return;
@@ -131,7 +133,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   const term = query.trim().toLocaleLowerCase();
   const visible = RESOURCE_CATALOG.entries.filter(entry => (category === "all" || entry.surface_class === category)
     && (!term || JSON.stringify({ names: [resourceTitle(entry), ...entry.display_names], key: entry.stable_key, mode: entry.absorption_mode, reason: entry.classification_reason, qualification: entry.qualification.reason, conflicts: entry.original_surface.conflicts }).toLocaleLowerCase().includes(term)));
-  const observed = selected?.declared_runtime_route && read.state === "read" ? read.rows.find(row => row.capability === selected.declared_runtime_route) : undefined;
+  const connection = selected ? projectResourceReadSlot(selected, read) : null;
   const originalConflicts = selected?.original_surface.conflicts;
   const conflicts = Array.isArray(originalConflicts) ? originalConflicts : [];
 
@@ -165,13 +167,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
         <section aria-label="原始登记冲突"><h4>原始登记冲突 · {conflicts.length}</h4>
           {conflicts.length ? <><p>来源有分歧，需逐项核对。</p><RawReceiptButton visibleLabel="查看诊断" label="资源来源冲突详细信息" category="data" payload={conflicts}/></> : <p>未登记冲突，资格仍需核实。</p>}
         </section>
-        <section aria-label="资源连接状态"><h4>资源连接状态</h4>
-          <p>{read.state !== "read" ? "本轮运行状态未知。" : !selected.declared_runtime_route ? "当前无法直接确认运行连接。" : !observed ? "当前无法确认这项能力是否已连接。" : `当前使用权限${observed.enabled === true ? "允许" : observed.enabled === false ? "已禁用" : "尚未确认"}；运行状态${capabilityHealthLabel(observed.health)}`}</p>
-          <details><summary>查看说明</summary>
-          {!selected.declared_runtime_route ? <p>未登记唯一运行路径，不能按相似名称判断。</p> : null}
-          <p>功能已连接不代表版本、许可或实际结果已核实。</p>
-          </details>
-        </section>
+        {connection?<ExistingResourceReadSlot slot={connection} healthLabel={capabilityHealthLabel}/>:null}
         <RawReceiptButton visibleLabel="查看诊断" label="完整供体与历史冲突登记" payload={selected}/>
       </> : <p>选择来源，查看接入条件和冲突。</p>}</aside>
     </div>
@@ -185,7 +181,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
       </> : null}
       {read.state === "reading" ? <p role="status">正在读取宿主能力…</p> : read.state === "failed" ? <p role="alert">{read.changed ? `${read.changed}的变更未获确认，可能已保存，请刷新本机可用功能。` : "无法确认当前可用功能，请刷新本机可用功能。"}</p> : read.state === "not_read" ? <p>本次尚未检查。</p> : <>
         {read.rows.length ? <p>已读取 {read.rows.length} 项能力状态；不代表 {RESOURCE_CATALOG.entries.length} 项来源均已接入。</p> : null}
-        {read.rows.length ? <ul>{read.rows.map(row => <li key={row.capability}>{row.capability==="template.T3"?<T3LifecycleControls row={row} disabled={changing!==null||templateDirty.current} onChange={(state:TemplateState,action:TemplateAction,target?:Definition)=>void changeT3(state,action,target)}/>:<>{capabilityName(row.capability)} · 使用权限 {row.enabled === true ? "允许" : row.enabled === false ? "已禁用" : "尚未确认"} · 连接状态 {capabilityHealthLabel(row.health)} {typeof row.enabled === "boolean" && row.enabled_basis === "the workspace's capability record; an absent record means enabled" ? <Button variant="secondary" disabled={changing !== null} aria-label={`${row.enabled === false ? "启用" : "禁用"}${capabilityName(row.capability)}`} onClick={() => void changeEnabled(row)}>{row.enabled === false ? "启用" : "禁用"}</Button> : <span> · 执行设置未确认，无法变更</span>}</>}</li>)}</ul> : <p>宿主返回空能力列表，可刷新本机可用功能。</p>}
+        {read.rows.length ? <ul>{read.rows.map(row => <li key={row.capability}>{row.capability==="template.T3"?<T3LifecycleControls row={row} disabled={changing!==null||templateDirty.current} onChange={(state:TemplateState,action:TemplateAction,target?:Definition)=>void changeT3(state,action,target)}/>:<>{capabilityName(row.capability)} · {WORKSPACE_SETTING_LABEL[workspaceSettingObservation(row)]} · 连接状态 {capabilityHealthLabel(row.health)} {hasConfirmedCapabilitySetting(row) ? <Button variant="secondary" disabled={changing !== null} aria-label={`${row.enabled === false ? "启用" : "禁用"}${capabilityName(row.capability)}`} onClick={() => void changeEnabled(row)}>{row.enabled === false ? "启用" : "禁用"}</Button> : <span> · 执行设置未确认，无法变更</span>}</>}</li>)}</ul> : <p>宿主返回空能力列表，可刷新本机可用功能。</p>}
       </>}
       <RawReceiptButton visibleLabel="查看诊断" label="能力运行详细信息"
         failure={read.state === "failed" ? read.cause : undefined}

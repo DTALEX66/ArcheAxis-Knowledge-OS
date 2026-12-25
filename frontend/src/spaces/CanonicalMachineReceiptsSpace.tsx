@@ -9,6 +9,8 @@ import type { MachineTaskRowDto, MachineTasksPageDto } from "../api/generated/co
 import { machineTime, machineExcerpt, machineSummary } from "../presentation/machineHistory";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
+import { projectReceiptReadSlot, verifiedReceiptIdentity } from "../presentation/existingExtensionReadSlot";
+import { ExistingReceiptReadSlot } from "../components/ExistingExtensionReadSlot";
 import "./machine-receipts.css";
 
 const outcomeLabel = { succeeded: "已完成", failed: "失败", unmeasured: "未测评" };
@@ -53,17 +55,16 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
     setSelected(row); setReceipt(null); setDetailError(null); setReading(true);
     try {
       const proof = await coreCommand<Record<string, unknown>>("machine_task_get", { task_id: row.task_id });
-      for (const key of ["task_id", "conditions", "knowledge_version", "method_version", "tool_version", "model_version", "scope", "outcome", "failure", "retest_of"] as const) {
-        if (proof[key] !== row[key]) throw new Error("receipt readback identity mismatch");
-      }
+      if(projectReceiptReadSlot(row,proof).state!=="historical") throw new Error("receipt readback identity mismatch");
       if (epoch === detailEpoch.current) setReceipt(proof);
     } catch (reason) { if (epoch === detailEpoch.current) setDetailError(reason); }
     finally { if (epoch === detailEpoch.current) setReading(false); }
   }
 
-  useEffect(()=>{if(!initialTaskId)return;const epoch=++detailEpoch.current;setReceipt(null);setSelected(null);setReading(true);setDetailError(null);void coreCommand<Record<string,unknown>>("machine_task_get",{task_id:initialTaskId}).then(proof=>{if(epoch!==detailEpoch.current)return;if(proof.task_id!==initialTaskId||typeof proof.conditions!=="string"||typeof proof.scope!=="string"||typeof proof.model_version!=="string"||!["succeeded","failed","unmeasured"].includes(String(proof.outcome))||["knowledge_version","method_version","tool_version","failure","retest_of"].some(key=>proof[key]!==null&&typeof proof[key]!=="string"))throw new Error("pinned task identity mismatch");setSelected(proof as TaskIdentity);setReceipt(proof);}).catch(reason=>{if(epoch===detailEpoch.current)setDetailError(reason);}).finally(()=>{if(epoch===detailEpoch.current)setReading(false);});return()=>{detailEpoch.current++;};},[initialTaskId]);
+  useEffect(()=>{if(!initialTaskId)return;const epoch=++detailEpoch.current;setReceipt(null);setSelected(null);setReading(true);setDetailError(null);void coreCommand<Record<string,unknown>>("machine_task_get",{task_id:initialTaskId}).then(proof=>{if(epoch!==detailEpoch.current)return;if(!verifiedReceiptIdentity(proof)||proof.task_id!==initialTaskId)throw new Error("pinned task identity mismatch");setSelected(proof as TaskIdentity);setReceipt(proof);}).catch(reason=>{if(epoch===detailEpoch.current)setDetailError(reason);}).finally(()=>{if(epoch===detailEpoch.current)setReading(false);});return()=>{detailEpoch.current++;};},[initialTaskId]);
+  const receiptSlot=selected?projectReceiptReadSlot(selected,receipt):null;
   let conditions: Record<string, unknown> | null = null;
-  if (receipt && selected?.scope!=="runtime.execution.withheld" && typeof receipt.conditions === "string") {
+  if (receiptSlot?.state==="historical" && receipt && selected?.scope!=="runtime.execution.withheld" && typeof receipt.conditions === "string") {
     try { const parsed: unknown = JSON.parse(receipt.conditions); if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) conditions = parsed as Record<string, unknown>; }
     catch { /* Non-JSON conditions are retained in the immutable receipt below. */ }
   }
@@ -100,10 +101,8 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
         <h3>{taskKind(selected.scope)} · {outcomeLabel[selected.outcome]}</h3>
         {reading ? <p role="status">正在检查已保存的记录…</p> : null}
 
-        {receipt ? <>
-          <details><summary>来源与版本详情</summary><dl><dt>知识版本</dt><dd>{selected.knowledge_version ?? "未绑定"}</dd><dt>模型版本</dt><dd>{selected.model_version}</dd>
-            <dt>方法版本</dt><dd>{selected.method_version ?? "未记录"}</dd><dt>工具版本</dt><dd>{selected.tool_version ?? "未记录"}</dd>
-            <dt>复测关联</dt><dd>{selected.retest_of ? "已关联未通过的评测" : "非复测"}</dd></dl></details>
+        {receipt && receiptSlot?.state==="historical" ? <>
+          <ExistingReceiptReadSlot slot={receiptSlot}/>
           {selected.recorded_at&&<p>记录时间 · {machineTime(selected.recorded_at)}</p>}
           {machineSummary(selected)?.question ? <><h4>原问题</h4><p>{machineSummary(selected)?.question}</p></> : null}
           {typeof answer === "string" ? <><h4>原机器回答</h4><pre aria-label="历史机器回答">{answer}</pre></> : null}

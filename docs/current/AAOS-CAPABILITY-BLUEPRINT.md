@@ -59,6 +59,8 @@ AI 复用沿同一来源另行记录提炼、审查、用途授权、真实消�
 
 按已有能力和操作方向查找。下表补充[吸收登记](../truth/CAPABILITY_ABSORPTION_REGISTRY.yaml)和[供应链记录](../truth/SUPPLY_CHAIN_LEDGER.json)中的别名与适用范围。候选未获得引入许可。采用前要核实所需版本、模块许可、依赖及离线退路，保留现有读取方式。
 
+候选比较、合法复用/迁移、必要复刻以及剩余缺口自研的选择统一沿[成熟开源方案优先](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)执行。
+
 | 领域 | 本期已有路径与限制 | 可选扩展与后续升级 |
 | --- | --- | --- |
 | 01、02 文档 | [Office worker](../../services/python-workers/document/worker_office.py) 对旧 PPT 使用 Apache Tika 和 JVM 提取文字。XLSX 走 openpyxl，ODS 走[轻格式解析](../../services/python-workers/document/worker_light_formats.py)。缺引擎时保留原件，注明缺失。 | MarkItDown 有[旧转换入口](../../app/ingestion/multi_format.py)，正式读取仍看实际路由。Foliate-js 用于 EPUB 阅读对照，GROBID 用于学术结构候选。只有缺口复现后才对照 Calamine 的表格坐标或其他解析器。 |

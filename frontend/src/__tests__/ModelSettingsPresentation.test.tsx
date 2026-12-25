@@ -1,0 +1,117 @@
+import {afterEach,beforeEach,expect,it,vi} from "vitest";
+import {render,screen,waitFor,within} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {ModelConfigurationPanel} from "../components/ModelConfigurationPanel";
+import {chooseRadix} from "../test/chooseRadix";
+import type {ModelConfiguration} from "../api/generated/model-configuration-contract";
+
+const core=vi.hoisted(()=>vi.fn());
+vi.mock("../api/core",()=>({coreCommand:core}));
+const local={endpoint:"http://127.0.0.1:1234/v1",protocol:"openai" as const,model:"same-model",credential_ref:null,max_tokens:512,timeout_s:20};
+const cloud={endpoint:"https://cloud.invalid/v1",protocol:"openai-buffered" as const,model:"cloud-model",credential_ref:null,max_tokens:512,timeout_s:40};
+const initial:ModelConfiguration={schema:"archeaxis.model-configuration/v1",revision:3,workspace_id:"a".repeat(32),restore_epoch:"synthetic",profiles:{local,cloud},bindings:[{purpose:"answer",lane:"deep",profile_id:"local"}]};
+beforeEach(()=>{core.mockReset().mockImplementation(async(op,args)=>op==="model_configuration_get"?initial:{...args.body.configuration,revision:4});});
+afterEach(()=>vi.unstubAllGlobals());
+async function open(){
+ const user=userEvent.setup();
+ render(<ModelConfigurationPanel/>);await user.click(screen.getByRole("button",{name:"读取模型配置"}));return user;
+}
+it("real six-purpose two-lane table, filter preserves selection and never writes",async()=>{
+ const user=await open();
+ const matrix=screen.getByRole("table");
+ expect(within(matrix).getAllByRole("row")).toHaveLength(7);
+ for(const p of ["AI 回答","AI 复测","材料问答","日常陪伴","文档核验","向量嵌入"]){
+  for(const lane of ["快速","深度"])expect(screen.getByLabelText(p+" / "+lane)).toBeEnabled();
+ }
+ await chooseRadix(screen.getByRole("combobox",{name:"配置范围"}),"云端配置");
+ expect(screen.getByLabelText("选择配置")).toHaveValue("local");
+ expect(screen.getByText("当前配置不匹配筛选，保留当前选择。")).toBeVisible();
+ await user.type(screen.getByLabelText("查找配置"),"not-found");
+ expect(screen.getByLabelText("选择配置")).toHaveValue("local");
+ await user.click(screen.getByRole("button",{name:"清空配置搜索"}));
+ await user.selectOptions(screen.getByLabelText("选择配置"),"cloud");
+ expect(screen.getByLabelText("模型名称")).toHaveValue("cloud-model");
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+});
+it("cloud is only eligible for material purpose; credential stored explicitly, route change clears ref; save remains CAS",async()=>{
+ const invoke=vi.fn(async()=> "aak_cred_"+"f".repeat(32));vi.stubGlobal("__TAURI__",{core:{invoke}});
+ const user=await open();
+ expect(within(screen.getByLabelText("AI 回答 / 快速")).queryByRole("option",{name:"cloud"})).toBeNull();
+ expect(within(screen.getByLabelText("材料问答 / 快速")).getByRole("option",{name:"cloud"})).toBeInTheDocument();
+ await user.selectOptions(screen.getByLabelText("选择配置"),"cloud");
+ expect(screen.getByRole("button",{name:"测试连接"})).toBeDisabled();
+ const secret=screen.getByLabelText("新增云端密钥");
+ await user.type(secret,"synthetic-only-key");
+ expect(invoke).not.toHaveBeenCalled();
+ await user.click(screen.getByRole("button",{name:"存入本机安全存储"}));
+ await waitFor(()=>expect(screen.getByLabelText("凭证引用")).toHaveValue("aak_cred_"+"f".repeat(32)));
+ expect(secret).toHaveValue("");
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+ await user.clear(screen.getByLabelText("云端 HTTPS 服务地址"));
+ await user.type(screen.getByLabelText("云端 HTTPS 服务地址"),"https://other.invalid/v1");
+ expect(screen.getByLabelText("凭证引用")).toHaveValue("");
+ expect(invoke).toHaveBeenCalledTimes(1);
+ await user.type(secret,"second-test");
+ await user.click(screen.getByRole("button",{name:"存入本机安全存储"}));
+ await user.selectOptions(screen.getByLabelText("材料问答 / 深度"),"cloud");
+ await user.click(screen.getByRole("button",{name:"保存配置与用途绑定"}));
+ await screen.findByText(/已保存版本 4/);
+ const write=core.mock.calls.find(c=>c[0]==="model_configuration_put")![1].body;
+ expect(write.expected_revision).toBe(3);
+ expect(write.configuration.profiles.local).toEqual(local);
+ expect(write.configuration.profiles.cloud.credential_ref).toBe("aak_cred_"+"f".repeat(32));
+ expect(write.configuration.bindings).toContainEqual({purpose:"material",lane:"deep",profile_id:"cloud"});
+ expect(JSON.stringify(write)).not.toContain("second-test");
+});
+it("local inventory has stable same-name IDs; real Radix source and search are not requests, preserve selected route",async()=>{
+ const invoke=vi.fn(async()=>({schema:"archeaxis.local-model-inventory/v1",models:["same","another"],loaded_status:"UNKNOWN",inference_status:"NOT_EXECUTED"}));
+ vi.stubGlobal("__TAURI__",{core:{invoke}});
+ const user=await open();
+ await user.click(screen.getByRole("button",{name:"从本机目录选择模型"}));
+ await screen.findByText(/筛选 4 \/ 4 个模型/);
+ expect(invoke).toHaveBeenCalledTimes(2);
+ const fast=screen.getByLabelText("快速模型");
+ await user.selectOptions(fast,within(fast).getByRole("option",{name:/same · LM Studio/}));
+ await chooseRadix(screen.getByRole("combobox",{name:"本机目录来源"}),"Ollama");
+ expect(fast).toHaveValue(JSON.stringify(["openai","http://127.0.0.1:1234/v1","same"]));
+ expect(within(fast).queryByRole("option",{name:/another · LM Studio/})).toBeNull();
+ await user.type(screen.getByLabelText("查找本机模型"),"none-matched");
+ expect(screen.getByText(/筛选 0 \/ 4 个模型。已选模型保留/)).toBeVisible();
+ expect(invoke).toHaveBeenCalledTimes(2);
+ await user.click(screen.getByRole("button",{name:"清空本机模型搜索"}));
+ const deep=screen.getByLabelText("深度模型");
+ await user.selectOptions(deep,within(deep).getByRole("option",{name:/same · Ollama/}));
+ await user.click(screen.getByRole("button",{name:"应用到草稿"}));
+ await screen.findByText(/已补齐缺失的用途绑定/);
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+ await user.click(screen.getByRole("button",{name:"保存配置与用途绑定"}));
+ const write=core.mock.calls.find(c=>c[0]==="model_configuration_put")![1].body.configuration;
+ expect(write.profiles.local).toEqual(local);
+ expect(write.profiles.cloud).toEqual(cloud);
+ expect(write.bindings).toContainEqual(initial.bindings[0]);
+ expect(write.profiles[write.bindings.find((x:any)=>x.purpose==="material"&&x.lane==="fast").profile_id].protocol).toBe("openai");
+ expect(write.profiles[write.bindings.find((x:any)=>x.purpose==="material"&&x.lane==="deep").profile_id].protocol).toBe("ollama");
+ expect(invoke).toHaveBeenCalledTimes(2);
+});
+it("a rejected CAS keeps draft and does not retry, real confirm can retain it",async()=>{
+ core.mockImplementation(async op=>{if(op==="model_configuration_get")return initial;throw {status:409};});
+ const user=await open();
+ await user.type(screen.getByLabelText("模型名称"),"-draft");
+ await user.click(screen.getByRole("button",{name:"保存配置与用途绑定"}));
+ await screen.findByText(/保存被拒绝/);
+ await user.click(screen.getByRole("button",{name:"读取模型配置"}));
+ await user.click(screen.getByRole("button",{name:"保留草稿"}));
+ expect(screen.getByLabelText("模型名称")).toHaveValue("same-model-draft");
+ expect(core.mock.calls.map(c=>c[0])).toEqual(["model_configuration_get","model_configuration_put"]);
+});
+it("local test confirms inventory only and preserves config on failure",async()=>{
+ const invoke=vi.fn().mockResolvedValueOnce({schema:"archeaxis.local-model-inventory/v1",models:["same-model"],loaded_status:"UNKNOWN",inference_status:"NOT_EXECUTED"}).mockRejectedValueOnce({code:"HTTP_FAILURE",status:503});
+ vi.stubGlobal("__TAURI__",{core:{invoke}});
+ const user=await open();
+ await user.click(screen.getByRole("button",{name:"测试连接"}));
+ expect(await screen.findByText(/已找到模型，尚未测试回答/)).toBeVisible();
+ await user.click(screen.getByRole("button",{name:"测试连接"}));
+ expect(await screen.findByRole("alert")).toBeVisible();
+ expect(screen.getByLabelText("模型名称")).toHaveValue("same-model");
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+});

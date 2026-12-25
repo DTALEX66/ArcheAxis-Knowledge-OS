@@ -1,6 +1,7 @@
 import type {DocumentDto,DocumentSummaryDto} from "../api/generated/core-contract";
 import {useState} from "react";
 import {AaosIcon} from "./AaosIcon";
+import {AaosSelect} from "../design-system/AaosSelect";
 
 export function normalizedTag(value:string):string { return value.trim().replace(/^#/,"").toLowerCase(); }
 export function matchesTag(document:DocumentSummaryDto,value:string):boolean {
@@ -40,7 +41,10 @@ export function TagNavigation({documents,value,onChange}:{documents:DocumentSumm
   <label>标签，包含下级 <input type="search" aria-label="按标签筛选，包含下级标签" value={value} onChange={event=>onChange(event.target.value)}/></label>
   {value?<button type="button" onClick={()=>onChange("")}>清除标签筛选</button>:null}
   <p>标签来自已保存版本；计数和筛选覆盖已加载文档，可继续分页。</p>
-  <div className="document-tag-controls"><label>标签排序方式<select value={sort} onChange={event=>setSort(event.target.value as "name"|"count")}><option value="name">按名称</option><option value="count">按文档数量</option></select></label><label>标签显示方式<select value={view} onChange={event=>setView(event.target.value as "flat"|"tree")}><option value="flat">平面显示</option><option value="tree">层级显示</option></select></label></div>
+  <div className="document-tag-controls">
+   <AaosSelect<"name"|"count"> label="标签排序方式" value={sort} options={[{value:"name",label:"按名称"},{value:"count",label:"按文档数量"}]} onValueChange={setSort}/>
+   <AaosSelect<"flat"|"tree"> label="标签显示方式" value={view} options={[{value:"flat",label:"平面显示"},{value:"tree",label:"层级显示"}]} onValueChange={setView}/>
+  </div>
   <p>父级计数包含下级标签；同一篇文档只计一次。排序、折叠和显示方式不修改已保存标签。</p>
   {view==="tree"?<div className="document-tag-tree" aria-label="标签层级列表">{branches("")}</div>:<div className="document-tag-chips">{ordered.map(([key,facet])=>tagButton(key,facet))}</div>}
   {documents.some(document=>document.metadata_status!=="COMPLETE"||!Array.isArray(document.tags))?<p role="status">部分已加载文档的标签信息未知或不完整；当前结果不能证明全库没有此标签。</p>:null}
