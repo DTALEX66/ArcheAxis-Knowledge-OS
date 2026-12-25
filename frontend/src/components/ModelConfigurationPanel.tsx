@@ -1,6 +1,7 @@
 import { failureMessage } from "../presentation/labels";
 import {RawReceiptButton} from "./DiagnosticConsole";
-import {useAaosConfirm} from "../design-system/AaosPrimitives";
+import {AaosButton,AaosField,useAaosConfirm} from "../design-system/AaosPrimitives";
+import {AaosSelect} from "../design-system/AaosSelect";
 import {sameValue} from "../presentation/exchangeProof";
 import {useDraftOwner} from "../workspace/draftProtection";
 import { useEffect, useId, useRef, useState } from "react";
@@ -32,6 +33,8 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
  const budgetScopeId=useId();
  const replace=useAaosConfirm(),draftOwner=useDraftOwner("model-configuration");
  const [secret,setSecret]=useState("");
+ const [profileQuery,setProfileQuery]=useState("");
+ const [profileScope,setProfileScope]=useState<"all"|"local"|"cloud">("all");
  const [snapshot,setSnapshot]=useState<ModelConfiguration|null>(null);
  const [draftProfiles,setDraftProfiles]=useState<ModelConfiguration["profiles"]>({});
  const [profileEdited,setProfileEdited]=useState(false);
@@ -215,6 +218,16 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
    <p role="status">{message}</p>{!quickMessage&&connectionStatus.status!=="error"&&failureLink()}{quickMessage?<p role="status">{quickMessage}{failureLink()}</p>:null}
   </section>;
  }
+ // Directory filters are presentation only. Preserve the selected ID even when
+ // it is outside a filter; never rewrite a saved profile or binding here.
+ const ids=Array.from(new Set([...Object.keys(draftProfiles),profileId])).filter(Boolean);
+ const profileMatches=ids.filter(id=>{
+  const item=id===profileId?profile:draftProfiles[id];
+  const cloud=item?.protocol==="openai-buffered";
+  return (profileScope==="all"||(profileScope==="cloud"?cloud:!cloud)) &&
+    (!profileQuery.trim()||[id,item?.model??"",item?.endpoint??""].some(v=>v.toLocaleLowerCase().includes(profileQuery.trim().toLocaleLowerCase())));
+ });
+ const visibleProfileIds=ids.filter(id=>profileMatches.includes(id)||id===profileId);
  const draftUses=profileUses(bindings,profileId);
  const otherShared=snapshot?Object.keys(draft).flatMap(id=>{
    if(id===profileId)return [];
@@ -225,11 +238,13 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
  const sharedScope=draftUses.length>1?budgetScopeId:undefined;
  const otherScope=otherShared.length?budgetScopeId+"-remaining":undefined;
  const saveScope=[sharedScope,otherScope].filter(Boolean).join(" ")||undefined;
- return <div className="card" style={{padding:16}}>{replace.dialog}<h2>产品模型与用途绑定</h2>{draftNotice}<section className="model-quick-start" aria-label="快速连接本机模型">
+ return <section className="model-settings-view" aria-label="产品模型与用途绑定">{replace.dialog}
+  <header className="model-settings-heading"><h2>产品模型与用途绑定</h2>{draftNotice}</header>
+  <section className="model-quick-start" aria-label="快速连接本机模型">
     <div className="mdl-start">
-     <span className="mdl-signal"><ScanSearch size={27} aria-hidden="true"/></span>
+     <span className="mdl-signal"><ScanSearch size={24} aria-hidden="true"/></span>
      <div><h3>自动查找本机模型</h3><p>读取 LM Studio、Ollama 和已保存的本机服务目录。只在点击后查找。</p></div>
-     <button type="button" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"处理中…":"一键查找"}</button>
+     <AaosButton variant="primary" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"处理中…":"一键查找"}</AaosButton>
     </div>
     {!directory?.draftOnly&&chooseLocal}
     {quickMessage&&<p role="status">{quickMessage}{failureLink()}</p>}
@@ -238,23 +253,81 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
      <p>Ollama　GET http://127.0.0.1:11434/api/tags</p>
      <p>其他地址仅限已保存的本机 HTTP 回环服务。读取模型配置后可手动添加地址、协议和模型名称。</p>
     </details>
-   </section><button disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>读取模型配置</button>{snapshot&&<details className="model-advanced" open><summary>高级配置（协议、端点、凭据、用途绑定）</summary><fieldset disabled={busy||quickBusy}><legend>配置版本 {snapshot.revision}</legend><div className="model-profile-actions">
-    <button type="button" onClick={()=>newProfile("openai")}>新增本地配置</button>
-    <button type="button" onClick={()=>newProfile("openai-buffered")}>新增云端配置</button>
-    <button type="button" onClick={()=>void quickConnect(true)}>从本机目录选择模型</button>
-   </div>{directory?.draftOnly&&chooseLocal}<div className="model-pairs"><label>选择配置 <select value={profileId} onChange={e=>selectProfile(e.target.value)}>{Array.from(new Set([...Object.keys(draftProfiles),profileId])).filter(Boolean).map(id=><option key={id} value={id}>{id}</option>)}</select></label><label>配置名称 <input value={profileId} onChange={e=>selectProfile(e.target.value)} /></label></div><label>协议 <select value={profile.protocol} onChange={e=>switchProtocol(e.target.value as ModelProfile["protocol"])}><option value="openai">本地 OpenAI 兼容</option><option value="ollama">本地 Ollama</option><option value="openai-buffered">云端 OpenAI 兼容（仅材料问答）</option></select></label>
-   <label>{profile.protocol==="openai-buffered"?"云端 HTTPS 服务地址 ":"本地服务地址 "}<input value={profile.endpoint} onChange={e=>{
-     const endpoint=e.target.value;
-     if(profile.protocol==="openai-buffered"){
-      setSecret("");editProfile({...profile,endpoint,credential_ref:null});
-     }else editProfile({...profile,endpoint});
-    }}/></label>
-   {oldRoot&&<p>已保留原服务地址。测试连接只读取 {oldRoot}/models，实际请求仍使用原地址。若服务要求 /v1，请手动补全并保存。</p>}
-   {addressChanges.map(({id,endpoint})=><p key={id}>{id} 将保存为 {endpoint}</p>)}
-   <button type="button" disabled={profile.protocol==="openai-buffered"||connectionStatus.status==="testing"||!profile.endpoint} onClick={()=>void testConnection()}>{connectionStatus.status==="testing"?"测试中...":"测试连接"}</button>{connectionStatus.status==="success"&&<p role="status">已找到模型，尚未测试回答。 <RawReceiptButton label="模型连接诊断" category="runtime" payload={{profile_id:profileId,endpoint:profile.endpoint,protocol:profile.protocol,model:profile.model,...connectionStatus}}/></p>}
-   {connectionStatus.status==="error"&&<p role="alert">{connectionStatus.message} {failureLink()}</p>}{profile.protocol==="openai-buffered"?<><p>更换地址后需重新绑定凭证。仅支持公网 HTTPS 域名。每次材料请求单独确认上传及未知费用。</p><label>凭证引用 <input placeholder="aak_cred_ + 32 位小写十六进制" value={profile.credential_ref??""} onChange={e=>editProfile({...profile,credential_ref:e.target.value||null})}/></label><p>仅填凭证引用，请勿填密钥。</p><label>新增云端密钥 <input type="password" autoComplete="off" maxLength={2560} value={secret} onChange={e=>{editing();setSecret(e.target.value);}}/></label><button type="button" disabled={!secret||busy} onClick={()=>void storeCredential()}>存入本机安全存储</button><button type="button" disabled={!secret} onClick={()=>setSecret("")}>清空密钥输入</button><p>密钥仅存本机，请填写所选服务提供的模型 ID。</p></>:null}<label>模型名称 <input value={profile.model} onChange={e=>editProfile({...profile,model:e.target.value})}/></label>{sharedScope?<p id={sharedScope}>按当前绑定，共用配置的用途为{draftUses.join("、")}。保存后对新请求生效。</p>:null}<div className="model-pairs"><label>最大输出 token <input aria-describedby={sharedScope} type="number" min="128" max="4096" value={profile.max_tokens} onChange={e=>editProfile({...profile,max_tokens:Number(e.target.value)})}/></label><label>超时秒数 <input type="number" min="1" max={profile.protocol==="openai-buffered"?60:120} value={profile.timeout_s} onChange={e=>editProfile({...profile,timeout_s:Number(e.target.value)})}/></label></div>
-   <h3>各用途使用的配置</h3>
-   <p>课程讲解在学习库单独选择本地配置。跨文献比较暂无独立模型通道。向量嵌入和文档核验需手动分配。</p>
-   <p>{profile.protocol==="openai-buffered"?"只有材料问答可选择云端配置。请选择快速或深度，用途不会自动切换。":"按需选择。没有绑定的用途不会自动调用其他模型。"}</p>
-   <div className="model-pairs">{purposes.flatMap(purpose=>lanes.map(lane=><label key={`${purpose}-${lane}`}>{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"} <select value={bindings.find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??""} onChange={e=>{editing();setBindings([...bindings.filter(b=>b.purpose!==purpose||b.lane!==lane),...(e.target.value?[{purpose,lane,profile_id:e.target.value}]:[])]);}}><option value="">未绑定</option>{Array.from(new Set([...Object.keys(draftProfiles),profileId])).filter(id=>Boolean(id)&&(purpose==="material"||(id===profileId?profile:draftProfiles[id])?.protocol!=="openai-buffered")).map(id=><option key={id} value={id}>{id}</option>)}</select></label>))}</div>{otherScope?<p id={otherScope}>本次还会保存共用配置 {otherShared.join("、")}，对新请求生效。</p>:null}<button aria-describedby={saveScope} disabled={!changed} onClick={()=>void save()}>保存配置与用途绑定</button></fieldset></details>}<p role="status">{message}</p>{!quickMessage&&connectionStatus.status!=="error"&&failureLink()}</div>;
+   </section>
+   <AaosButton disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>读取模型配置</AaosButton>
+   {snapshot&&<details className="model-advanced" open><summary>高级配置（协议、端点、凭据、用途绑定）</summary>
+   <fieldset disabled={busy||quickBusy}><legend>配置版本 {snapshot.revision}</legend>
+    <div className="model-settings-workbench">
+     <section className="model-settings-directory" aria-label="模型配置目录">
+      <h3>配置目录</h3>
+      <p>已保存 {Object.keys(snapshot.profiles).length} 个配置 · 筛选 {profileMatches.length} 项。</p>
+      <div className="model-filter-input">
+       <AaosField label="查找配置" type="search" value={profileQuery} onChange={event=>setProfileQuery(event.currentTarget.value)}/>
+       {profileQuery&&<AaosButton variant="ghost" aria-label="清空配置搜索" onClick={()=>setProfileQuery("")}>清空</AaosButton>}
+      </div>
+      <AaosSelect<"all"|"local"|"cloud"> label="配置范围" value={profileScope} disabled={busy||quickBusy} onValueChange={setProfileScope}
+       options={[{value:"all",label:"全部配置"},{value:"local",label:"本地配置"},{value:"cloud",label:"云端配置"}]}/>
+      <label>选择配置 <select className="aaos-input" value={profileId} onChange={e=>selectProfile(e.target.value)}>
+       {visibleProfileIds.map(id=><option key={id} value={id}>{id}</option>)}
+      </select></label>
+      {profileId&&!profileMatches.includes(profileId)&&<p role="status">当前配置不匹配筛选，保留当前选择。</p>}
+      <div className="model-profile-actions">
+       <AaosButton onClick={()=>newProfile("openai")}>新增本地配置</AaosButton>
+       <AaosButton onClick={()=>newProfile("openai-buffered")}>新增云端配置</AaosButton>
+       <AaosButton onClick={()=>void quickConnect(true)}>从本机目录选择模型</AaosButton>
+      </div>
+     </section>
+     <section className="model-settings-inspector" aria-label="当前配置详情">
+      <div className="model-settings-inspector-title"><h3>当前配置</h3>
+       <span className="model-source-tag">{profile.protocol==="openai-buffered"?"云端 · 仅材料问答":"本地服务"}</span></div>
+      <div className="model-pairs">
+       <AaosField label="配置名称" value={profileId} onChange={e=>selectProfile(e.target.value)}/>
+       <label>协议 <select className="aaos-input" value={profile.protocol} onChange={e=>switchProtocol(e.target.value as ModelProfile["protocol"])}><option value="openai">本地 OpenAI 兼容</option><option value="ollama">本地 Ollama</option><option value="openai-buffered">云端 OpenAI 兼容（仅材料问答）</option></select></label>
+      </div>
+      <AaosField label={profile.protocol==="openai-buffered"?"云端 HTTPS 服务地址":"本地服务地址"} value={profile.endpoint} onChange={e=>{
+       const endpoint=e.target.value;
+       if(profile.protocol==="openai-buffered"){setSecret("");editProfile({...profile,endpoint,credential_ref:null});}
+       else editProfile({...profile,endpoint});
+      }}/>
+      {oldRoot&&<p>已保留原服务地址。测试连接只读取 {oldRoot}/models，实际请求仍使用原地址。若服务要求 /v1，请手动补全并保存。</p>}
+      {addressChanges.map(({id,endpoint})=><p key={id}>{id} 将保存为 {endpoint}</p>)}
+      <AaosField label="模型名称" value={profile.model} onChange={e=>editProfile({...profile,model:e.target.value})}/>
+      <div className="model-test-row">
+       <AaosButton disabled={profile.protocol==="openai-buffered"||connectionStatus.status==="testing"||!profile.endpoint} onClick={()=>void testConnection()}>{connectionStatus.status==="testing"?"测试中...":"测试连接"}</AaosButton>
+       <p>目录与模型名称检查，不验证推理、加载状态或回答质量。</p>
+      </div>
+      {connectionStatus.status==="success"&&<p role="status">已找到模型，尚未测试回答。 <RawReceiptButton label="模型连接诊断" category="runtime" payload={{profile_id:profileId,endpoint:profile.endpoint,protocol:profile.protocol,model:profile.model,...connectionStatus}}/></p>}
+      {connectionStatus.status==="error"&&<p role="alert">{connectionStatus.message} {failureLink()}</p>}
+      {profile.protocol==="openai-buffered"?<section className="model-credential-section" aria-label="云端凭证">
+       <h4>云端凭证</h4><p>更换地址后需重新绑定凭证。仅支持公网 HTTPS 域名。每次材料请求单独确认上传及未知费用。</p>
+       <AaosField label="凭证引用" placeholder="aak_cred_ + 32 位小写十六进制" value={profile.credential_ref??""} onChange={e=>editProfile({...profile,credential_ref:e.target.value||null})}/>
+       <p>仅填凭证引用，请勿填密钥。</p>
+       <AaosField label="新增云端密钥" type="password" autoComplete="off" maxLength={2560} value={secret} onChange={e=>{editing();setSecret(e.target.value);}}/>
+       <div className="model-profile-actions"><AaosButton disabled={!secret||busy} onClick={()=>void storeCredential()}>存入本机安全存储</AaosButton><AaosButton disabled={!secret} onClick={()=>setSecret("")}>清空密钥输入</AaosButton></div>
+       <p>密钥仅存本机，请填写所选服务提供的模型 ID。</p>
+      </section>:null}
+      {sharedScope?<p id={sharedScope}>按当前绑定，共用配置的用途为{draftUses.join("、")}。保存后对新请求生效。</p>:null}
+      <div className="model-pairs model-budget-row">
+       <AaosField label="最大输出 token" aria-describedby={sharedScope} type="number" min="128" max="4096" value={profile.max_tokens} onChange={e=>editProfile({...profile,max_tokens:Number(e.target.value)})}/>
+       <AaosField label="超时秒数" type="number" min="1" max={profile.protocol==="openai-buffered"?60:120} value={profile.timeout_s} onChange={e=>editProfile({...profile,timeout_s:Number(e.target.value)})}/>
+      </div>
+     </section>
+    </div>
+    {directory?.draftOnly&&chooseLocal}
+    <section className="model-purpose-section" aria-label="各用途使用的配置">
+     <h3>各用途使用的配置</h3>
+     <p>课程讲解在学习库单独选择本地配置。跨文献比较暂无独立模型通道。向量嵌入和文档核验需手动分配。</p>
+     <p>{profile.protocol==="openai-buffered"?"只有材料问答可选择云端配置。请选择快速或深度，用途不会自动切换。":"按需选择。没有绑定的用途不会自动调用其他模型。"}</p>
+     <table className="model-purpose-matrix"><thead><tr><th scope="col">用途</th><th scope="col">快速</th><th scope="col">深度</th></tr></thead>
+      <tbody>{purposes.map(purpose=><tr key={purpose}><th scope="row">{purposeNames[purpose]}</th>{lanes.map(lane=><td key={lane}>
+       <label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select className="aaos-input" value={bindings.find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??""} onChange={e=>{editing();setBindings([...bindings.filter(b=>b.purpose!==purpose||b.lane!==lane),...(e.target.value?[{purpose,lane,profile_id:e.target.value}]:[])]);}}>
+        <option value="">未绑定</option>{ids.filter(id=>purpose==="material"||(id===profileId?profile:draftProfiles[id])?.protocol!=="openai-buffered").map(id=><option key={id} value={id}>{id}</option>)}
+       </select></label></td>)}</tr>)}</tbody>
+     </table>
+    </section>
+    {otherScope?<p id={otherScope}>本次还会保存共用配置 {otherShared.join("、")}，对新请求生效。</p>:null}
+    <div className="model-save-row"><AaosButton variant="primary" aria-describedby={saveScope} disabled={!changed} onClick={()=>void save()}>保存配置与用途绑定</AaosButton></div>
+   </fieldset></details>}
+   <p role="status">{message}</p>{!quickMessage&&connectionStatus.status!=="error"&&failureLink()}
+ </section>;
 }

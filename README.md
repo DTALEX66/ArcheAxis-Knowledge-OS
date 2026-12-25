@@ -1,5 +1,17 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
+## 分支说明（现行集成，2026-12-25）
+
+本分支承接所有已授权的现行开发与验证。以下为分支职能与可核时间边界，不是产品完成率或发布声明。
+
+| 分支 | 时间范围与内容 | 使用与状态 |
+| --- | --- | --- |
+| [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 建立集成入口，接续当日桌面与手机交接；2026-12-23 云端治理，2026-12-25 SUP-044/SUP-045、现行权威与开发候选持续更新。继承较早正式源码及必要历史证据。 | **唯一现行开发线**：桌面、Rust Core、Python workers、手机伴侣、规划与治理；真实同版本联动、视觉和真机验收未全部放行。 |
+| [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 已明确登记的来源至少覆盖 2026-08-05 至 2026-12-21（旧分支、版本标签与冻结记录）；12-21 集中归档 25 条头引用（含旧 main）、32 枚标签；12-25 补存旧权威与退役 Tide-Liquid 原件。 | **仅历史保全**：原 Git 祖先、标签对象记录、旧设计、旧权威、报告、恢复索引；不是现行规范、运行、构建或发布分支；清单之外的材料不得宣称已全部归档。 |
+| [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 当前冻结在 2026-12-14 的稳定基线 [`e094837a`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/e094837ab0932e307e08843b32dc5446abbe0a7c)。 | 保留稳定原基线；现行集成满足同候选验收及归档条件后才晋升，不提前更新。 |
+
+现行任务和资格从 [SUP-045](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、[PROJECT_CURRENT](PROJECT_CURRENT.md)、[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json) 与 [唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution) 进入。2026-12-25 的 [R449 候选](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/988e5475128319a33488f7e874661ec540adb7ed) 存在 129/130 项定向结果，1 项既有红仍保留，不能视为产品验收、同版 Windows 原生或完整视觉放行。后续 HEAD 用实际远端引用核查，旧 SHA 仅是冻结记录。
+
 云端分支、接手和归档：见[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)。
 
 > **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。最新开发、界面/扩展规划与主线晋升条件见 [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。

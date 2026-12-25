@@ -1,4 +1,5 @@
 import { coreCommand } from "../api/core";
+import { capabilitySettingKnownFlag } from "../api/capabilitySettings";
 
 export type Definition = {version:number;sha256:string;snapshot:{template_id:"T3";version:number;name:string;kind:"first-party-data-only";fields:Record<string,string>;paragraphs:string[]}};
 export type DefinitionPin = Definition & {application_epoch:number};
@@ -14,7 +15,7 @@ export function readableDefinition(value:unknown):value is Definition {
 }
 export function readTemplateState(value:unknown):TemplateState {
   const state=value as TemplateState;
-  if(!state||state.capability!=="template.T3"||typeof state.enabled!=="boolean"||typeof state.installed!=="boolean"
+  if(!state||state.capability!=="template.T3"||!capabilitySettingKnownFlag((state as TemplateState & {enabled_known?:unknown}).enabled_known)||typeof state.enabled!=="boolean"||typeof state.installed!=="boolean"
     ||!Number.isSafeInteger(state.state_epoch)||state.state_epoch<0||!readableDefinition(state.definition)
     ||!Array.isArray(state.available_definitions)||!state.available_definitions.every(readableDefinition)
     ||new Set(state.available_definitions.map(d=>d.version)).size!==state.available_definitions.length
@@ -22,6 +23,7 @@ export function readTemplateState(value:unknown):TemplateState {
   return state;
 }
 export async function changeTemplate(state:TemplateState,action:TemplateAction,target=state.definition):Promise<TemplateState> {
+  readTemplateState(state);
   const result=await coreCommand<{capability:unknown}>("capability_template_change",{expected_epoch:state.state_epoch,action,version:target.version,sha256:target.sha256});
   const next=readTemplateState(result.capability);
   const installed=action==="uninstall"?false:action==="install"?true:state.installed;

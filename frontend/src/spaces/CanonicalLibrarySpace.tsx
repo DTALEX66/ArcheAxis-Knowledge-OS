@@ -1,4 +1,5 @@
-import { Button, Field, PageHeader, SecondaryRail, Select, Toolbar, type RailItem } from "../design-system/shell";
+import { Button, Field, PageHeader, SecondaryRail, Toolbar, type RailItem } from "../design-system/shell";
+import { AaosSelect } from "../design-system/AaosSelect";
 import {GlassSurface} from "../design-system/GlassSurface";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useReaderClassroom } from "./ReaderClassroom";
@@ -1478,14 +1479,12 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         <Field label="筛选已加载文档标题与来源" ref={librarySearch} type="search"
           aria-label="筛选已加载文档标题与来源" placeholder="搜索标题、来源…" value={documentSearch}
           onKeyDown={event=>moveInList(event,true)} onChange={event=>setDocumentSearch(event.target.value)} />
-        <Select label="原件核对状态" value={reviewFilter} onChange={event=>{
-          const next=event.target.value as "all"|Review;
-          setReviewFilter(next);
-          if(next!=="all"){setSelectedTag("");setContentFilter("all");}
-        }}>
-          <option value="all">全部状态</option>
-          {Object.entries(reviewLabels).map(([code,label])=><option key={code} value={code}>{label}</option>)}
-        </Select>
+        <AaosSelect<"all"|Review> label="原件核对状态" value={reviewFilter}
+          options={[{value:"all",label:"全部状态"},...(Object.entries(reviewLabels) as [Review,string][]).map(([value,label])=>({value,label}))]}
+          onValueChange={next=>{
+            setReviewFilter(next);
+            if(next!=="all"){setSelectedTag("");setContentFilter("all");}
+          }} />
         <small className="stitch-library-filter-scope">仅本次工作区 · 导入后待核对</small>
       </Toolbar>
       <section ref={results} onKeyDown={event=>moveInList(event)} className="stitch-library-results" aria-label="已保存内容列表">

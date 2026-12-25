@@ -200,7 +200,7 @@
 .stitch-library-facets details[open] { flex-basis:100%; order:1; }
 .stitch-library-facets summary { padding-block:6px; color:var(--workspace-muted); cursor:pointer; }
 .stitch-library-facets .document-tag-controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
-.stitch-library-facets .document-tag-controls label { min-width:0; }
+.stitch-library-facets .document-tag-controls :is(label,.aaos-choice) { min-width:0; }
 .stitch-library-facets .document-tag-navigation > label { display:block; max-width:360px; }
 .stitch-library-page .stitch-library-heading h2 { font-size:22px; margin-inline-end:12px; }
 html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views button,.stitch-document-card > button,.library-list-controls > button) {
@@ -279,7 +279,7 @@ html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views butto
 .stitch-library-page .stitch-library-filters .aaos-field:has(input[type="search"]) {
   flex:1 1 18rem;max-width:32rem;
 }
-.stitch-library-page .stitch-library-filters .aaos-field:has(select) {flex:0 1 12rem;}
+.stitch-library-page .stitch-library-filters :is(.aaos-field:has(select), .aaos-choice) {flex:0 1 12rem;min-width:0;max-width:100%;}
 .stitch-library-page .stitch-library-filters :is(input,select) {width:100%;min-width:0;max-width:100%;min-height:36px;}
 .stitch-library-page .stitch-library-filter-scope {align-self:flex-end;padding-block-end:9px;color:var(--commercial-muted);overflow-wrap:anywhere;}
 
@@ -290,3 +290,27 @@ html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views butto
 .stitch-reader-original-choices header h3,.stitch-reader-original-choices header p { margin:0; }
 .stitch-reader-original-choices header p { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
 .reader-other-documents .stitch-reader-original-choices { margin-top:0; }
+
+/* Keep the three actual Radix selectors as form controls, not navigation pills.
+   The compact library toolbar previously applied native-select/hidden-label rules
+   only to .aaos-field. Match both labeled controls on one baseline instead. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page .stitch-library-filters {
+  align-items:flex-end;gap:10px 16px;
+  & .aaos-field:has(input[type=search]) {display:grid;gap:5px}
+  & .aaos-field:has(input[type=search])::before {top:auto!important;bottom:12.5px!important;translate:none!important}
+  & .aaos-field:has(input[type=search]) > label {position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;font:inherit;color:var(--commercial-fg,var(--aaos-text))}
+  & .stitch-library-filter-scope {align-self:flex-end;padding-block-end:9px;margin-inline-start:0}
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page :is(.stitch-library-filters,.document-tag-controls) .aaos-choice > button.aaos-choice-trigger {
+  display:flex;align-items:center;justify-content:space-between;gap:9px;
+  min-height:40px;height:40px;box-sizing:border-box;width:100%;
+  padding:7px 12px!important;border:1px solid var(--commercial-edge,var(--aaos-control-border))!important;border-radius:10px!important;
+  color:var(--commercial-fg,var(--aaos-text));font:500 14px/1.4 var(--commercial-text,inherit)!important;
+  background:var(--sideglass-control,var(--commercial-panel,var(--aaos-surface)))!important;box-shadow:none;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page .document-tag-controls .aaos-choice {flex:1 1 100%;min-width:0}
+@media (forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page :is(.stitch-library-filters,.document-tag-controls) .aaos-choice > button.aaos-choice-trigger {
+    color:ButtonText!important;background:ButtonFace!important;border-color:ButtonText!important;
+  }
+}

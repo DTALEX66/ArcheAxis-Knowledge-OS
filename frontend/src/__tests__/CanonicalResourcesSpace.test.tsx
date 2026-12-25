@@ -89,7 +89,8 @@ describe("resource source catalog", () => {
     await user.click(within(directory).getByRole("button", { name: /练习与教学反馈/ }));
     expect(detail).toHaveTextContent("登记时选择：当时未选用");
     expect(within(detail).getByRole("region", { name: "启用条件" })).toHaveTextContent("登记时启用条件 · 当时冻结");
-    expect(within(detail).getByRole("region", { name: "资源连接状态" })).toHaveTextContent("当前无法直接确认运行连接");
+    expect(within(detail).getByRole("region", { name: "资源连接状态" })).toHaveTextContent("未登记唯一运行路径，不能按相似名称判断");
+    expect(within(detail).getByRole("region", { name: "资源连接状态" })).not.toHaveTextContent("工作区开关已确认");
     expect(detail).not.toHaveTextContent("当前选择：暂未选用");
 
     await user.click(findSource("tiptap"));
@@ -98,17 +99,18 @@ describe("resource source catalog", () => {
   });
 
   it("shows live route permission separately and does not promote donor qualification", async () => {
-    bridge.call.mockResolvedValue({ capabilities: [{ capability: "media.transcribe", enabled: false, health: "handshake_ready" }] });
+    bridge.call.mockResolvedValue({ capabilities: [{ capability: "media.transcribe", enabled: false, enabled_basis: "the workspace's capability record; an absent record means enabled", health: "handshake_ready" }] });
     render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
     await screen.findByText(/已读取 1 项能力状态/);
     await userEvent.setup().click(screen.getByRole("button", { name: /faster-whisper.* · /i }));
     const relation = screen.getByRole("region", { name: "资源连接状态" });
-    expect(relation).toHaveTextContent("已禁用");
+    expect(relation).toHaveTextContent("工作区开关已确认禁用");
     expect(relation).toHaveTextContent("尚未确认");
-    expect(relation).toHaveTextContent("功能已连接不代表");
+    expect(relation).toHaveTextContent("运行状态与工作区开关不能授予具体任务的执行权限");
     const capabilities = screen.getByRole("region", { name: "当前可用能力" });
-    expect(capabilities).toHaveTextContent("音频转写 · 使用权限 已禁用 · 连接状态 连接已响应，运行尚未确认");
+    expect(capabilities).toHaveTextContent("音频转写 · 工作区开关已确认禁用 · 连接状态 连接已响应，运行尚未确认");
+    expect(within(capabilities).getByRole("button",{name:"启用音频转写"})).toBeEnabled();
     expect(capabilities).not.toHaveTextContent("media.transcribe");
     expect(capabilities).not.toHaveTextContent("handshake_ready");
     expect(within(screen.getByRole("complementary", { name: "资源来源详情" })).queryByRole("button", { name: /^(启用|安装)(?:\s|$)/ })).not.toBeInTheDocument();
@@ -120,13 +122,54 @@ describe("resource source catalog", () => {
     render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
     const region = screen.getByRole("region", { name: "当前可用能力" });
-    await within(region).findByText(/视频内容处理 · 使用权限 尚未确认 · 连接状态 尚未确认/);
+    await within(region).findByText(/视频内容处理 · 工作区开关状态未知，暂不可变更或据此执行 · 连接状态 尚未确认/);
     expect(within(region).queryByRole("button", { name: /^(启用|禁用)/ })).not.toBeInTheDocument();
     expect(region).not.toHaveTextContent(/media\.video|future_health|UNKNOWN/);
     const diagnostics = renderHook(useDiagnosticState);
     await userEvent.setup().click(within(region).getByRole("button", { name: "查看诊断：能力运行详细信息" }));
     expect(diagnostics.result.current.entries[0].payload).toEqual({ state: "read", rows: capabilities });
     expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
+  });
+
+  it.each([
+    {enabled:true}, {enabled:false},
+    {enabled:true, enabled_known:false, enabled_basis:"the workspace's capability record; an absent record means enabled"},
+    {enabled:false, enabled_known:false, enabled_basis:"the workspace's capability record; an absent record means enabled"},
+  ])("rejects unconfirmed UI setting with no write affordance (%j)",async (fields)=>{
+    const row={capability:"media.transcribe",health:"handshake_ready",...fields};
+    bridge.call.mockResolvedValue({capabilities:[row]});
+    render(<CanonicalResourcesSpace/>);
+    const user=userEvent.setup();
+    await user.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
+    await screen.findByText(/已读取 1 项能力状态/);
+    await user.click(screen.getByRole("button",{name:/faster-whisper.* · /i}));
+    const relation=screen.getByRole("region",{name:"资源连接状态"});
+    const current=screen.getByRole("region",{name:"当前可用能力"});
+    expect(relation).toHaveTextContent("工作区开关状态未知，暂不可变更或据此执行");
+    expect(relation).toHaveTextContent("连接已响应，运行尚未确认");
+    expect(current).toHaveTextContent("工作区开关状态未知，暂不可变更或据此执行");
+    expect(current).not.toHaveTextContent("工作区开关已确认");
+    expect(within(current).queryByRole("button",{name:/^(启用|禁用)/})).not.toBeInTheDocument();
+    expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
+  });
+
+  it("explicit 503 capability refusal is not a successful toggle and is never automatically resent",async()=>{
+    const basis="the workspace's capability record; an absent record means enabled";
+    const known={capability:"text.extract",enabled:true,enabled_basis:basis,health:"handshake_ready"};
+    const unknown={...known,enabled:false,enabled_known:false,enabled_basis:"UNKNOWN: the capability record could not be read, so whether this capability is enabled is unknown; execution is refused until the record is readable"};
+    const failure=Object.assign(new Error("capability text.extract cannot run: the workspace capability settings could not be read, so its permission state is unknown; execution is refused until the record is readable"),{status:503,body:{schema:"archeaxis.capability-refusal/v1",code:"AAK-CAP-002",capability:"text.extract",capability_state:"UNKNOWN",retryable:true}});
+    bridge.call.mockResolvedValueOnce({capabilities:[known]}).mockRejectedValueOnce(failure).mockResolvedValueOnce({capabilities:[unknown]});
+    render(<CanonicalResourcesSpace/>);
+    const user=userEvent.setup();
+    await user.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
+    await user.click(await screen.findByRole("button",{name:"禁用文字解析"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("变更未获确认");
+    const current=screen.getByRole("region",{name:"当前可用能力"});
+    expect(current).toHaveTextContent("工作区开关状态未知，暂不可变更或据此执行");
+    expect(within(current).queryByRole("button",{name:/^(启用|禁用)/})).not.toBeInTheDocument();
+    expect(screen.queryByText(/文字解析已禁用，工作区设置已确认/)).not.toBeInTheDocument();
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["capabilities_list","capability_set_enabled","capabilities_list"]);
+    expect(bridge.call).toHaveBeenCalledWith("capability_set_enabled",{capability:"text.extract",enabled:false});
   });
 
   it("keeps the complete catalog when handshake is unavailable or malformed", async () => {

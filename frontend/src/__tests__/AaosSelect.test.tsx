@@ -40,3 +40,23 @@ it("changes only the real material image fit and retains all other preview field
  expect(changes.mock.calls).toEqual([[{...original,fit:"tile"}]]);
  expect(screen.getByRole("slider",{name:"缩放"})).toHaveValue("122");
 });
+
+it("initial controlled empty value is a placeholder, invalid while required, and clears only on an explicit selection",async()=>{
+ const changes=vi.fn();
+ function Demo(){const [v,set]=useState<""|"partial"|"blocked"|"missing">("");return <form aria-label="可空固定字段"><AaosSelect label="状态" name="state" required value={v} options={options} onValueChange={x=>{changes(x);set(x);}}/></form>}
+ render(<Demo/>);
+ const trigger=screen.getByRole("combobox",{name:"状态"}),form=screen.getByRole("form",{name:"可空固定字段"}) as HTMLFormElement;
+ expect(trigger).toHaveTextContent("全部");expect(new FormData(form).get("state")).toBe("");expect(form.checkValidity()).toBe(false);
+ expect(changes).not.toHaveBeenCalled();
+ await chooseRadix(trigger,"部分");expect(form.checkValidity()).toBe(true);expect(new FormData(form).get("state")).toBe("partial");
+ await chooseRadix(trigger,"全部");expect(form.checkValidity()).toBe(false);expect(new FormData(form).get("state")).toBe("");
+ expect(changes.mock.calls).toEqual([["partial"],[""]]);
+});
+it("disabled empty options have no form value, no list, and no implicit selection",()=>{
+ const change=vi.fn();
+ render(<form aria-label="无可选固定项"><AaosSelect label="资料" name="source" required value="" options={[]} disabled onValueChange={change}/></form>);
+ const trigger=screen.getByRole("combobox",{name:"资料"}),form=screen.getByRole("form",{name:"无可选固定项"}) as HTMLFormElement;
+ expect(trigger).toBeDisabled();fireEvent.keyDown(trigger,{key:"ArrowDown"});
+ expect(screen.queryByRole("listbox")).toBeNull();expect(new FormData(form).has("source")).toBe(false);expect(form.checkValidity()).toBe(true);
+ expect(change).not.toHaveBeenCalled();
+});

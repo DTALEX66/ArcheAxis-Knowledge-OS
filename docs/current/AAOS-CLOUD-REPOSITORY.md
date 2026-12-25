@@ -10,6 +10,16 @@
 | `integration/aaos-current` | 唯一长期现行集成线；在独立工作树做可追溯变更 | 不等于正式版本或公开安装包 |
 | `archive/aaos-history` | 原分支提交和标签原对象的历史保全与恢复 | 不合入主线、不作为构建或发布入口 |
 
+## 分支时间与内容（2026-12-25）
+
+| 分支 | 时间范围与内容 | 使用与状态 |
+| --- | --- | --- |
+| [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 建立集成入口，接续当日桌面与手机交接；2026-12-23 云端治理，2026-12-25 SUP-044/SUP-045、现行权威与开发候选持续更新。继承较早正式源码及必要历史证据。 | **唯一现行开发线**：桌面、Rust Core、Python workers、手机伴侣、规划与治理；真实同版本联动、视觉和真机验收未全部放行。 |
+| [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 已明确登记的来源至少覆盖 2026-08-05 至 2026-12-21（旧分支、版本标签与冻结记录）；12-21 集中归档 25 条头引用（含旧 main）、32 枚标签；12-25 补存旧权威与退役 Tide-Liquid 原件。 | **仅历史保全**：原 Git 祖先、标签对象记录、旧设计、旧权威、报告、恢复索引；不是现行规范、运行、构建或发布分支；清单之外的材料不得宣称已全部归档。 |
+| [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 当前冻结在 2026-12-14 的稳定基线 [`e094837a`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/e094837ab0932e307e08843b32dc5446abbe0a7c)。 | 保留稳定原基线；现行集成满足同候选验收及归档条件后才晋升，不提前更新。 |
+
+历史覆盖以实际归档对象和清单为准；非清单来源、真实库及本机忽略区不宣称已归档。各分支根 README 为本表的读者导航，不另立产品、验收或发布权威。
+
 - [现行候选登记](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md)只写受测范围和待验事项；实际远端用 `git ls-remote --heads origin` 读取，不用旧分支名或静态 SHA 猜测当前状态。
 - [历史索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/README.md)、[引用清单](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/refs.json)和[标签原对象](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/tag-objects.json)可恢复原分支和精确附注标签。退役前先确认归档覆盖原对象及使用者，再核对远端未前移。不要用删除记录代替归档。
 - `history-archive` 与 `integration-current` 是已建立的非发布检查点，不使用 `v*` 版本命名。建立或迁移 Git Tag 与公开发布是不同动作；新的正式版本仍按独立授权和验收执行。原 Release 的下架不会删除 Git Tag。现有 `tag-protection` 对 `refs/tags/v*` 禁止更新和删除；整理标签不构成修改防护规则的常设许可。
