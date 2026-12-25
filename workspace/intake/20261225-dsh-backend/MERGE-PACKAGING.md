@@ -47,9 +47,9 @@
 
 ### 第三轮（R3）重放与 clean 候选（2026-12-26）
 
-- 云端最新 `origin/integration/aaos-current` = **`9b8fef0b`**；已合并进 dev 与 clean。合并后、R3 前 clean `0ecadc66` vs `9b8fef0b` 恰为 **112 个非证据路径**（R2 安全差异重放，路径集与 R2 一致）；R3 代码提交 dev **`a831d861`**（tree `2fd66c25`）；R3 clean **`b1db29fb`**（tree `7b059b17`）vs `9b8fef0b` = **137 个非证据路径**（112 重放 + R3 25 个新路径；0 个 `workspace/intake`）；后续仅 docs/回执提交。
+- 云端最新 `origin/integration/aaos-current` = **`9b8fef0b`**；已合并进 dev 与 clean。合并后、R3 前 clean `0ecadc66` vs `9b8fef0b` 恰为 **112 个非证据路径**（R2 安全差异重放，路径集与 R2 一致）；R3 代码提交 dev **`a831d861`**（tree `2fd66c25`）；R3 clean 代码提交 **`b1db29fb`**（tree `7b059b17`）vs `9b8fef0b` = **137 个非证据路径**（112 重放 + R3 25 个新路径；0 个 `workspace/intake`）；其后回执文档同步提交 **`df6754f2`**（tree `8a8707a5`，clean 最终 HEAD；仍只含 137 个非证据路径；非 workspace 与 dev `ae937eb2` 一致）。
 - 保留：`31f0480b`/`f066be4d`/`2842f53f` 未改；`2842f53f` 仍是 clean 祖先；R2 clean `2842f53f` 成果保留。远端 `6f32dc8b..9b8fef0b` 的 26 个文件（DOT 最新前端、SUP-045 权威文档等）在 clean 与 `9b8fef0b` 逐文件相同。
-- 本地证据现 149 个文件（含 R3 报告）；R3 公开/脱敏封存输出 `.project-local/sealed/20261225-dsh-backend-r3/`：public `__R3_PUBLIC_BYTES__` B / SHA `__R3_PUBLIC_SHA__`（相对 `9b8fef0b` 的 137 个非证据路径，脱敏副本）；sanitized evidence `__R3_EVIDENCE_BYTES__` B / SHA `__R3_EVIDENCE_SHA__`（149 个本地文件脱敏副本，原文件 SHA 不变）；`status=PASS`，public/evidence 本机路径与凭据残留 0。以该目录 `SEAL-MANIFEST.json`/`SHA256SUMS` 为准。
+- 本地证据现 150 个文件（含 R3 报告）；R3 公开/脱敏封存输出 `.project-local/sealed/20261225-dsh-backend-r3/`：public `2,054,219` B / SHA `763be5984474fb485f54fb83d006c1511643ae472e5bac1d74b00d2148255ba5`（相对 `9b8fef0b` 的 137 个非证据路径，脱敏副本）；sanitized evidence `437,374` B / SHA `324c154a1eb49ef58a95d62f99cc58ecc6e5ba2cc72873ec29e3e4c2c541dad9`（150 个本地文件脱敏副本，原文件 SHA 不变）；`status=PASS`，public/evidence 本机路径与凭据残留 0。以该目录 `SEAL-MANIFEST.json`/`SHA256SUMS` 为准。
 
 ## 3. 使用边界
 

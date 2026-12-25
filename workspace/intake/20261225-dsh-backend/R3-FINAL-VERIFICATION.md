@@ -9,12 +9,12 @@
 | 云端最新基线 | `origin/integration/aaos-current` = **`9b8fef0b`** tree `…` | 含 5 个新提交（R448.3、§40.6 成熟开源优先、R449、分支边界、R450.1 模型配置） |
 | 第二轮保留成果 | dev `9c2a4684` / clean **`2842f53f`** tree `182494904793b3036563cd648bcbbf0bb682cf83` | clean 分支 `2842f53f` 仍是当前 clean HEAD 的祖先（`merge-base --is-ancestor` exit 0） |
 | 第一轮保留 | `31f0480b` tree `033fa71bf73512a4c25f93202089e8fe26b09c4d`；`f066be4d` tree `18b4868eadac272226a0ed28ceda5c54c18621a6` | 均未被改；R2 的 `34bbe6e6` 等亦保留 |
-| **R3 代码/文档提交** | dev **`a831d8618cdc8f927ce7dfd184706f80a721667f`** tree `2fd66c258180d9bedefc3909a7e826eb5e8dab39` | 合并 `9b8fef0b` 后本轮实现提交；其后仅回执/文档提交 |
-| **R3 可合流 clean 分支** | `work/aaos-dsh-backend-20261225-merge` = **`b1db29fb4541dafefb706ea5843247e103df8414`** tree `7b059b17c7f27d486967b4e3f38e9f6e28647ae1` | 基于 `9b8fef0b`；**0 个 `workspace/intake` 文件**；非 workspace 文件与 dev `a831d861` 逐文件一致（`git diff a831d861 -- . ':(exclude)workspace'` 为空） |
+| **R3 代码/文档提交** | dev **`a831d8618cdc8f927ce7dfd184706f80a721667f`** tree `2fd66c258180d9bedefc3909a7e826eb5e8dab39` | 合并 `9b8fef0b` 后本轮实现提交；其后回执/文档提交 `ae937eb2`（tree `4d1f5289`，workspace-only 回执）；未改产品代码 |
+| **R3 可合流 clean 分支** | `work/aaos-dsh-backend-20261225-merge` = 代码 **`b1db29fb4541dafefb706ea5843247e103df8414`** tree `7b059b17c7f27d486967b4e3f38e9f6e28647ae1`；回执文档同步 **`df6754f2`** tree `8a8707a5`（clean 最终 HEAD） | 基于 `9b8fef0b`；**0 个 `workspace/intake` 文件**；非 workspace 文件与 dev `a831d861` 逐文件一致；最终 docs 同步非 workspace 与 dev `ae937eb2` 一致 |
 
 **112 差异重放核对**：
 - 合并 `9b8fef0b` 后、R3 改动前，clean `0ecadc66` 相对 `9b8fef0b` 恰为 **112 个非证据路径**（与 R2 的 112 路径集一致；清单保存在本地 `.project-local/runs/be268a2d33/r3-replay/`，不入公开）。
-- R3 后 clean `b1db29fb` 相对 `9b8fef0b` 为 **137 个非证据路径** = 112 重放 + 25 个 R3 新增路径（另 15 个既有路径被 R3 修改）；`workspace/intake` 0 个。
+- R3 后 clean `b1db29fb`/`df6754f2` 相对 `9b8fef0b` 为 **137 个非证据路径** = 112 重放 + 25 个 R3 新增路径（另 15 个既有路径被 R3 修改）；`workspace/intake` 0 个。
 - 云端 `6f32dc8b..9b8fef0b` 改动的 **26 个文件**在 clean 分支与 `9b8fef0b` 逐文件相同（`git diff 9b8fef0b..HEAD -- <26 paths>` 空）；`AGENTS.md`/`AUTHORITY.md`/`PROJECT_CURRENT.md`/SUP-045 决定/活动指针/UI 权威等 `9b8fef0b` 版均未被覆盖；**DOT 最新前端 26 文件 0 改动**。
 - 未改 `frontend/src` 的 UI 组件/样式；`frontend/src/api/generated/core-contract.ts` 仅由生成器随新增 Tauri 命令更新（共享生成绑定，非 UI 逻辑）。
 
@@ -62,7 +62,7 @@
 | 历史保全 | `31f0480b`/`f066be4d`/`2842f53f` tree 与祖先关系；112 replay 集；DOT 26 文件；SUP-045 文件 | 见 §1；未被覆盖 | 通过 |
 | 未过/边界 | `scripts/maintenance/check_authority_sha_consistency.py` | **exit 1**（3 条分支级：HEAD≠origin/main、overlay 非 main、authority record commit≠HEAD）；非本轮引入、未绕过 | 分支级 FAIL（如实记录） |
 
-> 说明：上一轮开发期 `r3-model-provider-api-01..05`、`r3-model-provider-dom-01`、`dsh-egress-core-r1`、`dsh-egress-tauri-r2/r3`、`dsh-egress-tauri-r1`（测试 label bug）等历史失败/INVALIDATED 均保留在本地 `runs`，不覆盖；本表是提交后干净树的有效读数。最终提交后未再改产品代码，仅追加回执/文档；如后续文档提交产生新的 HEAD，功能代码仍为 `a831d861`，clean 分支内容以 `b1db29fb` 为准。
+> 说明：上一轮开发期 `r3-model-provider-api-01..05`、`r3-model-provider-dom-01`、`dsh-egress-core-r1`、`dsh-egress-tauri-r2/r3`、`dsh-egress-tauri-r1`（测试 label bug）等历史失败/INVALIDATED 均保留在本地 `runs`，不覆盖；本表是提交后干净树的有效读数。最终提交后未再改产品代码，仅追加回执/文档；如后续文档提交产生新的 HEAD，功能代码仍为 `a831d861`，clean 代码内容以 `b1db29fb` 为准、最终 HEAD `df6754f2`（文档同步）。
 
 ## 6. 逐项 PASS / FAIL / 未验（与用户要求对照）
 
