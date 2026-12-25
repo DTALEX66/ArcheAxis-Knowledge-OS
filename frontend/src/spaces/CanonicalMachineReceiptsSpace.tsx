@@ -6,7 +6,7 @@ import { FolderBatchTasks } from "../components/FolderBatchTasks";
 import type { FolderBatchSelection } from "../presentation/ingestRelations";
 import { BoundedJobPanel, type BoundedJobCommand } from "../components/BoundedJobPanel";
 import type { MachineTaskRowDto, MachineTasksPageDto } from "../api/generated/core-contract";
-import { machineTime, machineExcerpt, machineSummary } from "../presentation/machineHistory";
+import { machineTime, machineSummary } from "../presentation/machineHistory";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { projectReceiptReadSlot, verifiedReceiptIdentity } from "../presentation/existingExtensionReadSlot";
@@ -19,6 +19,14 @@ function taskKind(scope: string): string {
 }
 // Parent updates must not replace the port and reset an accepted running job.
 const boundedJobCommand: BoundedJobCommand = (operation,payload) => coreCommand(operation,payload);
+
+/** List metadata is not an identity-checked receipt. Do not preview its answer. */
+function unverifiedQuestionPreview(row: MachineTaskRowDto) {
+  const question = Array.from(machineSummary(row)?.question ?? "");
+  const preview = question.slice(0,48).join("");
+  if (!preview) return "";
+  return (question.length > 48 ? "问题预览（前 48 字）：" : "问题预览：") + preview;
+}
 
 /** Durable Core history, separate from human mastery and general agent execution. */
 type TaskIdentity=Omit<MachineTaskRowDto,"principal"|"recorded_at">&Partial<Pick<MachineTaskRowDto,"principal"|"recorded_at">>;
@@ -87,11 +95,15 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
       : <button disabled={loading} onClick={() => void load()}>刷新任务记录</button>}
       {loading ? <p role="status">正在读取任务记录…</p> : null}
       {error!=null ? <><p role="alert">任务读取失败，请刷新记录。</p><RawReceiptButton label="任务读取失败" payload={error}/></> : null}
-      <ul className="action-list" hidden={historyEmpty}>{rows.map((row, index) => <li key={row.task_id}>
-        <button aria-pressed={selected?.task_id === row.task_id} onClick={() => void open(row)}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
-        {machineExcerpt(row)&&<p>{machineExcerpt(row)}</p>}
-        <p>模型 {row.model_version==="UNKNOWN"?"未记录":row.model_version} · <time dateTime={row.recorded_at} title={row.recorded_at}>{machineTime(row.recorded_at)}</time></p>
-      </li>)}</ul>
+      <ul className="action-list" hidden={historyEmpty}>{rows.map((row, index) => {
+        const preview = unverifiedQuestionPreview(row);
+        return <li key={row.task_id}>
+          <button type="button" aria-pressed={selected?.task_id === row.task_id} onClick={() => void open(row)}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
+          <p className="machine-receipt-observation">列表记录 · 未核对</p>
+          {preview && <p className="machine-task-question-preview">{preview}</p>}
+          <p>模型 {row.model_version==="UNKNOWN"?"未记录":row.model_version} · <time dateTime={row.recorded_at} title={row.recorded_at}>{machineTime(row.recorded_at)}</time></p>
+        </li>;
+      })}</ul>
       {cursor ? <button disabled={loading} onClick={() => void load(cursor)}>查看更多任务记录</button> : null}
 
     </div>
@@ -100,8 +112,10 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
       {selected ? <>
         <h3>{taskKind(selected.scope)} · {outcomeLabel[selected.outcome]}</h3>
         {reading ? <p role="status">正在检查已保存的记录…</p> : null}
+        {receiptSlot?.state!=="historical" && <p className="machine-receipt-observation">记录身份尚未核对。</p>}
 
         {receipt && receiptSlot?.state==="historical" ? <>
+          <p className="machine-receipt-observation">已确认的历史记录；当前授权未读取。</p>
           <ExistingReceiptReadSlot slot={receiptSlot}/>
           {selected.recorded_at&&<p>记录时间 · {machineTime(selected.recorded_at)}</p>}
           {machineSummary(selected)?.question ? <><h4>原问题</h4><p>{machineSummary(selected)?.question}</p></> : null}

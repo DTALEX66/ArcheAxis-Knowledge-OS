@@ -1,4 +1,4 @@
-.ui-machine-receipts { display:grid; gap:20px; min-width:0; }
+.ui-machine-receipts { display:grid; gap:20px; min-width:0; container: machine-receipts / inline-size; }
 .ui-machine-receipts [hidden] { display:none!important; }
 .machine-receipts-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; }
 .machine-receipts-heading h2 { margin:0 0 6px; }
@@ -6,16 +6,39 @@
 .machine-receipts-heading [role="group"] { display:flex; flex-wrap:wrap; gap:8px; }
 .machine-receipts-heading button { min-height:40px; padding:8px 14px; }
 .machine-receipts-heading button[aria-pressed="true"] { color:var(--ax-accent); border-color:var(--ax-accent); background:var(--ax-accent-soft); }
-.machine-history-workspace { display:grid; grid-template-columns:minmax(220px,.72fr) minmax(0,2fr); gap:24px; align-items:start; }
+.machine-history-workspace { display:grid; grid-template-columns:minmax(240px,min(35%,360px)) minmax(0,1fr); gap:clamp(16px,2vw,24px); align-items:start; }
 .machine-task-list,.machine-task-detail,.machine-processing-pane { min-width:0; overflow-wrap:anywhere; }
-.machine-task-list { padding-right:20px; border-right:1px solid var(--ax-border); }
+.machine-task-list { padding-inline-end:clamp(12px,2vw,20px); border-inline-end:1px solid var(--ax-border); }
 .machine-task-list .action-list { display:grid; gap:10px; padding:0; list-style:none; }
-.machine-task-list li > button { width:100%; text-align:left; min-height:42px; }
-.machine-task-list li > p { font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
+/* A history row is an observation with separate metadata, not a horizontal action strip. */
+.machine-task-list .action-list > li { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; justify-items:stretch; gap:4px; min-width:0; }
+.machine-task-list .action-list > li > p { min-width:0; overflow-wrap:anywhere; }
+.machine-task-list li > button { width:100%; min-width:0; min-height:42px; height:auto; text-align:left; white-space:normal; text-overflow:clip; overflow:visible; overflow-wrap:anywhere; }
+.machine-task-list li > p { margin:6px 0; font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
+.machine-receipt-observation { color:var(--ax-fg-secondary); overflow-wrap:anywhere; }
+.machine-task-detail > button,.machine-receipts-heading button { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; height:auto; }
+/* The shared desktop shell's native button rules are intentionally specific.
+   Only this receipt surface needs wrapped, full-width history row labels. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page="22"] .ui-machine-receipts :is(.machine-task-list li > button,.machine-task-detail > button,.machine-receipts-heading button) {
+  min-width:0; max-inline-size:100%; min-height:42px; height:auto; padding:8px 12px;
+  white-space:normal; overflow-wrap:anywhere; text-overflow:clip; overflow:visible;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page="22"] .ui-machine-receipts .machine-task-list li > button {
+  justify-content:flex-start; text-align:start;
+}
 .machine-task-detail { min-height:380px; }
 .machine-history-workspace[data-history-empty] {grid-template-columns:minmax(0,1fr)}
 .machine-history-workspace[data-history-empty] .machine-task-list {border:0;padding:0;max-inline-size:54rem;}
 .machine-task-detail pre[aria-label="历史机器回答"] { white-space:pre-wrap; overflow-wrap:anywhere; padding:20px; font:inherit; font-size:var(--ax-text-body); line-height:1.8; background:var(--ax-raised); border:1px solid var(--ax-border); border-radius:12px; }
 .machine-task-empty { padding:44px 20px; color:var(--ax-fg-secondary); }
-@container content (max-width:760px) { .machine-history-workspace { grid-template-columns:minmax(0,1fr); } .machine-task-list { border-right:0; padding-right:0; } }
-@media (max-width:760px) { .machine-history-workspace { grid-template-columns:minmax(0,1fr); } .machine-task-list { border-right:0; padding-right:0; } }
+@container machine-receipts (max-width:760px) {
+  .machine-history-workspace { grid-template-columns:minmax(0,1fr); }
+  .machine-task-list { border-inline-end:0; padding-inline-end:0; }
+  /* At the actual stacked content width, the retained outer workspace is
+     the one scroll owner. The older Tide outer-width query must not force
+     a second vertically scrolling child after the two panes have stacked. */
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page="22"] .machine-history-workspace > :is(.machine-task-list,.machine-task-detail) {
+    max-height:none; overflow:visible;
+  }
+}
+@media (max-width:760px) { .machine-history-workspace { grid-template-columns:minmax(0,1fr); } .machine-task-list { border-inline-end:0; padding-inline-end:0; } }
