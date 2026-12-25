@@ -1,6 +1,6 @@
 # 第二轮最终验证回执（2026-12-25，绑定代码提交）
 
-**代码/文档候选提交**：`34bbe6e66ef0494d8960c04a68cade05b925fc1f`，tree `ff9d647f9e1d30a9d982ef08523dace6b5d2f7d8`，分支 `work/aaos-dsh-backend-20261225`。
+**代码/文档候选提交**：`34bbe6e66ef0494d8960c04a68cade05b925fc1f`，tree `ff9d647f9e1d30a9d982ef08523dace6b5d2f7d8`，分支 `work/aaos-dsh-backend-20261225`；其后 `f0ace3ec` 只为最终回执/文档与封存脚本修正（不改产品代码）。可合流 clean merge 分支 `work/aaos-dsh-backend-20261225-merge` 头为 `2842f53f`（与 `f0ace3ec` 的非 workspace 文件一致，含 112 个非证据路径）。
 **保留历史**：`31f0480b`、`f066be4d` 保留；`398a1eeb` 为合并最新 `integration/aaos-current`（`6f32dc8b`，含 SUP-045）的 merge commit。**未 push、未合并 main、未发布**。
 **环境**：Windows；Cargo/rustc 1.97.1；Node 24.21.0；`ARCHEAXIS_PYTHON=D:\All projects\OS External Configuration\ArcheAxis-Knowledge-OS-ci-venv\Scripts\python.exe`（3.12.13 / pytest 9.1.1 / PyYAML 6.0.3）。
 **回执性质**：下列 run 均在上述已提交、干净树上运行；dev.py `status=LOCAL_PASS`、`source_consistent=true`、`source_dirty=false`、`source_patch_sha256=e3b0c442…b855`；原始 `execution.json`/日志在 `.project-local/runs/be268a2d33/<run-id>/`。
