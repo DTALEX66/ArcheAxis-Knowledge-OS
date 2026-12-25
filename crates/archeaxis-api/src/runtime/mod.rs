@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::Mutex;
 
+mod benchmark_api;
 mod character_memory;
 mod colearning;
 mod configuration_plans;
@@ -478,6 +479,25 @@ pub fn router_with_semantic_classifier(
         // G4: run the task again and record it against the one it retests, which is what closes the
         // loop rather than leaving the correction as an unreferenced note.
         .route("/api/v1/machine/retests", post(run_retest))
+        // B04 unseen-task blind benchmark: frozen cases and cold-start trial plans.
+        // Read/create only; no route invokes a model or writes a result, and the
+        // legacy retest route above is untouched.
+        .route(
+            "/api/v1/machine/benchmark-cases",
+            get(benchmark_api::list_cases).post(benchmark_api::create_case),
+        )
+        .route(
+            "/api/v1/machine/benchmark-cases/:case_id",
+            get(benchmark_api::read_case),
+        )
+        .route(
+            "/api/v1/machine/benchmark-trials",
+            get(benchmark_api::list_trials).post(benchmark_api::plan_trial),
+        )
+        .route(
+            "/api/v1/machine/benchmark-trials/:trial_id",
+            get(benchmark_api::read_trial),
+        )
         .route("/api/v1/courses", get(courses::list).post(courses::create))
         .route(
             "/api/v1/learning/deeptutor/practice-import",

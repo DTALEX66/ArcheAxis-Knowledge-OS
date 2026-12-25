@@ -9,3 +9,4 @@
 - 旧分支与标签的来源、SHA、恢复方法见 [历史索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/README.md)。不得把历史索引分支并进 main。
 
 - 本轮云端接续的真实进度与剩余验证统一见[2026-12-23 执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-cloud-governance-1223)，本页不另立验收或权威。
+- 2026-12-25 DSH 非界面接管（本地分支 `work/aaos-dsh-backend-20261225`，代码提交 `31f0480b`）：能力设置未知即拒、FSRS 写者隔离证据与文档纠偏、手机 SUP-044 资产权威合同、B04 盲评冻结记录层与 B02/B03 复核；入口见 [DSH 非界面交付](../../workspace/intake/20261225-dsh-backend/README.md) 与 [最终验证](../../workspace/intake/20261225-dsh-backend/FINAL-VERIFICATION.md)。未 push/未合并；手机 6 个视觉槽待 DOT/MUSE。

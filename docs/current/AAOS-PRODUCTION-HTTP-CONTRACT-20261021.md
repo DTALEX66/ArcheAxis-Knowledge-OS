@@ -203,7 +203,7 @@ against what it launched; a mismatch means it is talking to a different Core.
 `runtime` and `contract` are hard-coded string literals, not derived from the crate
 version. Do not use them to infer a build.
 
-## 3. Route inventory (174 pairs in a `text_worker` launch)
+## 3. Route inventory (180 pairs in a `text_worker` launch)
 
 `PROD` identifies a route mounted in the current source for the specified production launch shape.
 Whether the UI can rely on it also depends on the applicable capability/provider availability,
@@ -230,10 +230,10 @@ All paths are relative to the loopback base URL.
 | R14 | `POST /api/v1/vault/members` | any token | Body `{"members":[...]}` of relative paths. Classifies each member of a vault **without reading any of them**: `note` (`.md`/`.markdown`), `app_config` (anything under `.obsidian/` or `.trash/`), `attachment` (an extension this project has a route for), `canvas`, or `unknown`. Each member carries a `disposition`: `import_as_knowledge`, `import_as_source`, `exclude_application_state`, `needs_a_human_decision`, or `refuse`. **The reason this exists:** nothing previously distinguished a person's notes from the vault's own `.obsidian/`, and `workspace.json` records which notes a person had open **with absolute paths on their disk** - importing it would file a private path as a claim about the world. An **unsafe path is refused rather than classified**: an absolute path, a drive letter, a UNC path, a `..` segment or a NUL byte is reported with its reason and given no role, because deciding what an out-of-tree path *is* would suggest it might be read. An unrecognised file is `needs_a_human_decision` rather than guessed as an attachment. Every member is reported, including the refused ones, so a caller sees what it offered. The response carries `not_done_here`, stating that it does not read `.obsidian/app.json` and does not walk a directory. An empty `members` list is `422`, as is an unknown field: **there is no `vault_root`**. Asserted by `crates/archeaxis-api/tests/contract_vault_members.rs` and by the unit tests in `crates/archeaxis-domain/src/vault_members.rs`. |
 | R13 | `POST /api/v1/vault/links/record` | any token | Body `{"knowledge_id","markdown"?,"resolutions"?}`. **Stores** the link graph of one note in the `vault_links` table, which is the half `obsidian_vault_roundtrip.rs` recorded as missing. `resolutions` maps a target as written to a knowledge item, and is supplied by the caller because only whoever walked the vault knows which note a link names; the Core neither guesses it nor reads a directory. **A target absent from the map is stored as an unresolved link rather than dropped**, because a vault routinely links to a note that is not imported and a dangling link is how a reader learns the vault is incomplete. A resolution naming a knowledge item that does not exist is ignored rather than honoured, so a typo cannot manufacture a link to nothing. Re-recording a note replaces its previous rows, so re-parsing after an edit does not accumulate stale relationships. An unknown `knowledge_id` is `404`; the response carries `not_done_here` naming the two things it still does not do. |
 | R12 | `POST /api/v1/vault/links` | any token | Body `{"markdown"}` or `{"knowledge_id"}`. Parses the **Obsidian-style link graph** of one note: `[[Target]]`, `[[Target|label]]`, `[[Target#Heading]]`, `[[Target#^block]]`, `![[embed]]` and internal `[text](note.md)` links. An external URL is **not** a vault relationship and is not reported. Either field is required and giving neither is `422`, as is an unknown field: **there is no `vault_root`**, because the Core does not walk a directory and this must not be the route that starts to. The response carries `not_done_here`, naming that **the graph is not persisted** - no table stores a link or embed relationship - and every link reads `resolved: false` because nothing checks that a named target exists. Asserted by `crates/archeaxis-api/tests/contract_vault_links.rs` and, for the parser, by the unit tests in `crates/archeaxis-domain/src/vault.rs`. |
-| R11 | `POST /api/v1/machine/retests` | any token | Body `{retest_of, knowledge_id, question, max_tokens?, timeout_s?}`. Requires R10 failed_task_id tied to a persisted original answer. Exact original question and original/corrected knowledge lineage are enforced before inference (`409` mismatch); unknown/unqualified knowledge is `404`. Persists the full response with `outcome: unmeasured`. Identical requests replay without inference, including concurrent requests and after restart; effective max_tokens is part of identity. Failed worker is `503` and writes no retest. A human must evaluate whether correction helped. A restored context grant is refused with `403 RESTORED_GRANT_FENCED` before execution for the current invocation. Stored answer snapshots stay readable. [Installed restore evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-owner-retest-restore) |
+| R11 | `POST /api/v1/machine/retests` | any token | Body `{retest_of, knowledge_id, question, context_grant, max_tokens?, timeout_s?, model?}`. R19c: every new call **and every replay** must carry its own current `archeaxis.context-grant/v1` admitting `retest` for this knowledge. A missing, invalid, expired, cross-object or revoked grant is `403` before inference; unknown knowledge without a grant is also `403` and the error does not disclose whether it exists. With a current grant, exact original question and original/corrected knowledge lineage are enforced before inference (`409` mismatch), and a granted request naming unknown/unqualified knowledge is refused (`404`/`409` as applicable). Requires R10 failed_task_id tied to a persisted original answer. Persists the full response with `outcome: unmeasured`. Identical requests with a still-current grant replay without inference, including concurrent requests and after restart; effective max_tokens and explicit model are part of identity. A replay after the knowledge is deprecated or superseded is `403` (it is no longer currently eligible), while the stored answer snapshot stays readable through `GET /api/v1/machine/tasks/{id}`. Failed worker is `503` and writes no retest. A human must evaluate whether correction helped. A restored context grant is refused with `403 RESTORED_GRANT_FENCED` before execution for the current invocation. [Installed restore evidence](AAOS-UI-FIRST-EXECUTION-20261009.md#installed-owner-retest-restore) |
 | R10 | `POST /api/v1/machine/corrections` | **human only** | Body `{answer_id?, knowledge_id, question, machine_answer, corrected_answer, error_note, reviewer?}`. Prefer the answer_id returned by R8 or R11 (a retest also returns answer_id equal to retest_task_id). Legacy omission requires an exact stored knowledge/question/answer tuple; no persisted answer is `404`, explicit-id mismatch is `409`. Blank text is `422`, machine principal is `403`. Atomically creates an OBSERVATION candidate, review event and failed evaluation. Returns `answer_id`, `failed_task_id`, `correction_candidate_id`. Independent answers receive independent correction candidate IDs even when the correction text matches. Identical retry replays; conflicting judgement is `409`. Evaluation of a stored answer remains possible after its original knowledge is deprecated or superseded; new inference still requires active knowledge. Acceptance requires separate human review. Scripted human credentials do not establish real human judgement. |
 | R9 | `POST /api/v1/ask` | any token | Body `{"question","limit"?}`. Answers from **accepted material only**, and every answer is the cited excerpts themselves rather than a Core-composed paraphrase, so a claim with no citation cannot appear. Each citation carries the knowledge id, status, an excerpt, its **anchor** (id, source id, revision, position) and the **source** file name, so a reader can open the thing being quoted; an item with no anchor says so instead of inventing provenance. Each citation also separates the immutable identity from its use: `active`, `currentness` (`current`/`superseded`/`not_current`/`unavailable`) and `superseded_by`, because an excerpt quoted from a replaced revision must be visible as such rather than silently substituted. A blank question or an unknown field is `422`. **No match is `answered: false` with `answer: null`**, not an empty string, because "the workspace says nothing" and "nothing matched" are different facts. `authority` is `projection_of_accepted_knowledge`, and the route writes nothing. |
-| R8 | `POST /api/v1/machine/answers` | any token | Body `{knowledge_id, question, max_tokens?, timeout_s?}`. Active accepted/personal canonical knowledge only; candidate non-personal, deprecated, rejected and superseded items are `404` before inference. Persists the full worker response as a Core-owned `runtime.answer` machine receipt with `outcome: unmeasured`; response adds `answer_id`. Blank question is `422`, disabled capability `409`, failed/empty worker response `503`. No automatic knowledge promotion. |
+| R8 | `POST /api/v1/machine/answers` | any token | Body `{knowledge_id, question, context_grant, max_tokens?, timeout_s?, model?, client_request_id?}`. R19c: a current `archeaxis.context-grant/v1` admitting `answer` for this knowledge is required. A missing, invalid, expired or cross-object grant is `403` before inference, and unknown knowledge without a grant is `403` without disclosing whether it exists. With a current grant, active accepted/personal canonical knowledge only; candidate non-personal, deprecated, rejected and superseded items are refused before inference. Persists the full worker response as a Core-owned `runtime.answer` machine receipt with `outcome: unmeasured`; response adds `answer_id`. Blank question is `422`, disabled capability `409`, failed/empty worker response `503`. Replay requires its own current grant; a historical answer stays readable through `GET /api/v1/machine/tasks/{id}`. No automatic knowledge promotion. |
 
 Three limits are part of the contract, not caveats on it:
 
@@ -242,8 +242,11 @@ Three limits are part of the contract, not caveats on it:
   `health_basis` and `declared_only`.
 * `enabled` comes from the workspace's own `capability_settings` record, where **an absent row means
   enabled** so the table records decisions rather than restating the launch. When that record cannot
-  be read the field falls back to the registration state and `enabled_basis` says so, instead of
-  reporting a decision nobody made.
+  be read the state is **unknown**, not enabled: the record reports `enabled: false` with
+  `enabled_known: false` (and the list carries `enabled_known: false` at top level), and the
+  execution path refuses with `503 AAK-CAP-002` (`capability_state: "UNKNOWN"`, `retryable: true`)
+  instead of falling back to registration state or treating an unreadable record as permission.
+  Unknown state is not counted in the list's `disabled` total.
 * `is_default`, `default_provider` and `fallback` describe **which registered route would answer**.
   `is_default` is true only for the provider the Core actually chooses — the first registered route
   whose worker and interpreter files both exist — and `default_provider` names it. Reporting
@@ -645,23 +648,46 @@ UI owns it.
 
 ### What a review costs, and why the UI should not block its own thread on it
 
-`POST /learning/reviews` waits for the FSRS worker **inside** the single-writer callback
-(`crates/archeaxis-api/src/lib.rs` → `with_store`, recorded as a known limitation in
-`docs/architecture/CURRENT_ARCHITECTURE.md`). Measured on this host, five reviews each way:
+`POST /learning/reviews` still waits for a real FSRS worker, but no longer inside the single-writer
+callback. `record_stateful_review` (`crates/archeaxis-api/src/lib.rs`) runs in three phases: a short
+writer read snapshots the prior FSRS card and the effective review instant; the scheduler subprocess
+is asked **outside** the writer (one wait, bounded at 20 s); and a short writer transaction
+re-checks access, verifies that the snapshotted card is still the current
+`latest_fsrs_state_json`, validates the worker answer and commits. The single writer is held only
+by the two short database steps, not for the subprocess round trip, so unrelated canonical writes
+can complete while a slow scheduler is running - see
+`crates/archeaxis-api/tests/contract_review_writer_isolation.rs`. The earlier statement that this
+route waited for FSRS inside `with_store` is no longer true.
+
+Measured on this host, five reviews each way (recorded with the original contract; the
+end-to-end route still pays the subprocess round trip):
 
 | Launch | `schedule_authority` | `POST /learning/reviews` median | a projection read, for scale |
 | --- | --- | --- | --- |
 | no usable scheduler interpreter | `unavailable` | **3.0 ms** | 14.7 ms |
 | interpreter with `fsrs` | `fsrs` | **83.1 ms** | 15.0 ms |
 
-The 83 ms is the subprocess round trip; the 3 ms case does not spawn one. Two consequences for the
-UI: a review is roughly **6× a projection read** when scheduling is real, and because the wait
-happens inside the writer, the one writer is occupied for that whole time — so reviews are the
-serialisation point, not the reads. The UI should keep review submissions off its render thread and
-expect a noticeable pause, rather than treating this route as a fast call.
+The 83 ms is the subprocess round trip; the 3 ms case does not spawn one. The UI consequence is
+unchanged: a review is roughly **6× a projection read** when scheduling is real, so keep review
+submissions off the render thread and expect a noticeable pause rather than treating this route as
+a fast call. What changed is the blast radius: the wait no longer occupies the one writer, so other
+writes and reads are not serialised behind a slow scheduler. Concurrency semantics that follow
+from the three-phase route:
+
+* two reviews computed from the same prior FSRS state do not both commit - one is `201`, the stale
+  one is `409` with `schedule basis conflict: review state moved during scheduling`, and the stored
+  event and schedule remain the winner's;
+* replaying one `client_event_id` with the same payload returns the original receipt (`200`,
+  `duplicate: true`) and adds no event; the same key with a changed payload is `409` with
+  `event_key conflict`;
+* a worker that is unavailable, rejects, or exceeds the 20 s scheduler horizon still records the
+  review, but reports `schedule_authority: "unavailable"`, `next_review: null`,
+  `next_review_days: -2` and keeps the previous FSRS state - never a placeholder interval and no
+  longer a blocked writer.
 
 Numbers are from a debug build with an empty workspace, so treat them as a shape (fast read, slow
-write that holds the writer) rather than as production timings.
+review that still pays for a real subprocess) rather than as production timings; they were not
+re-measured for this correction.
 
 ### Search query semantics
 
@@ -691,13 +717,14 @@ Before the fix this endpoint answered `500` with a raw FTS5 parser message for
 
 | Launch | Routes served | Consequence for the UI |
 | --- | --- | --- |
-| **no** `text_worker` | 105 method/path pairs (104 projection pairs on 88 mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
-| **with** `text_worker` | 174 method/path pairs (103 base projection pairs plus 70 runtime pairs on 67 runtime mounts and one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
+| **no** `text_worker` | 105 addresses: 104 projection method/path pairs (88 unconditional mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
+| **with** `text_worker` | 180 addresses (103 base projection method/path pairs + 76 runtime method/path pairs on 71 runtime mounts + one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
 
 The runtime router holds the executor and can inspect its registered capabilities.
 It supplies the document-check execution handler at the same method and path used by
 the projection-only launch for an unconfigured check. The inventory counts that pair once.
 The course lesson capture and independent read both use the runtime router.
+The manual legacy `/jobs/{id}/receipts` remains absent from the production inventory: it is mounted only when the router is built with `manual_receipts=true`, which the shipped binary never does (the same reason the route-inventory maintenance test records as `KNOWN_CONDITIONAL`). The B04 blind-benchmark family in §71 contributes six runtime method/path pairs on four runtime mounts and no projection pair; manual result writing is deliberately not part of it.
 
 Historical launch shapes were started from the real binary and asked over HTTP; the 2026-10-19 additions below are source inventory only. Launch-shape behavior is asserted by
 `crates/archeaxis-api/tests/contract_launch_shape.rs`. **How to tell "absent" from "no such
@@ -1893,3 +1920,16 @@ Run the focused check with `python -m pytest tests/workers/test_mail_attachment_
 For `multipart/alternative` the text projection prefers a readable plain-text representation and falls back to readable HTML text. A `multipart/related` group contributes its designated root body. Independent body parts in a mixed message retain source order. Body locators keep their MIME walk indices.
 
 Ordinary decoded attachments can be imported as separate members with exact decoded byte digests. An encapsulated message or attached multipart container is reported as `retained_in_original`. Its body and inner attachments stay within the original EML. The original retrieval endpoint retains the full MIME message.
+
+## 71. B04 unseen-task blind benchmark records (2026-12-25)
+
+Source inspection of the B04 record family. These routes freeze and read benchmark cases/trials only; they never invoke a worker or model and expose **no** result-writing route. Real model calls, usage and cost remain `NOT_INVOKED`; a later owned worker result writer must add its own reviewed route. Case creation and trial planning require a trusted human actor and cannot author grants or adopt assets; readback returns `real_model_evaluation: false`. Contract and tests: `workspace/intake/20261225-dsh-backend/B04-BLIND-BENCHMARK-CONTRACT.md`, `crates/archeaxis-domain/tests/blind_benchmark.rs`, `crates/archeaxis-api/tests/blind_benchmark_api.rs`. Focused checks: `cargo test -p archeaxis-domain --test blind_benchmark --offline --locked` and `cargo test -p archeaxis-api --test blind_benchmark_api --offline --locked`; the route inventory pair is checked by `tests/maintenance/test_contract_route_inventory.py`. The legacy `/api/v1/machine/retests` row (R11) is unchanged.
+
+| # | Method + path | Authorization | Contract |
+| --- | --- | --- | --- |
+| 263 | `GET /api/v1/machine/benchmark-cases` | Any launch token; read-only | Bounded case page (50, `cursor` is a case id) with frozen definitions and `unseen_scope`; no model or worker is invoked. |
+| 264 | `GET /api/v1/machine/benchmark-cases/{case_id}` | Any launch token; read-only | One frozen `BenchmarkCase` plus `case_sha256`, `task_sha256`, `unseen_basis` and `real_model_evaluation: false`; unknown id is `404`. |
+| 265 | `POST /api/v1/machine/benchmark-cases` | Human actor only; machine/Observer denied (`403`) | Strict `archeaxis.benchmark-case/v1` body freezes prompt, pinned sources, real machine-rubric snapshot, model/version/engine, budget, rounds and the four arms. Identical replay is `201` with `duplicate: true`; same id with different content is `409`; seen prompt, bad pin/reference or out-of-bounds values are `422`; nothing is written on refusal. |
+| 266 | `GET /api/v1/machine/benchmark-trials` | Any launch token; read-only | Bounded trial page (50; optional `case_id` and `cursor`); each item carries the frozen plan, `status`, `model_execution` and `real_model_evaluation: false`. |
+| 267 | `GET /api/v1/machine/benchmark-trials/{trial_id}` | Any launch token; read-only | One frozen trial plan plus status (`planned`/`completed`/`failed`/`blocked`), evidence class (`NOT_INVOKED` or `SYNTHETIC_FIXTURE`), metrics/usage if any and immutable human reviews; unknown id is `404`. |
+| 268 | `POST /api/v1/machine/benchmark-trials` | Human actor only; machine/Observer denied (`403`) | Strict trial-plan request freezes case digest, arm, round, cold-start session and asset-grant/asset snapshots. `approved`/`updated` must pass the current asset-grant admission; `withdrawn` must be a current revoked grant that cannot produce a packet; `updated` must revise the approved snapshot. Strict `422` on invalid/admission-ineligible bindings, `404` on unknown case, `409` on session/arm/round conflicts. No model is invoked and no result is written.

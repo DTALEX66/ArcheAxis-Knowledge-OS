@@ -109,6 +109,8 @@ COVERAGE: dict[str, tuple[str, str]] = {
            "2026-10-10 current-source expansion: every documented method/path is actually registered; no runtime qualification inferred"),
     "11": ("tests/maintenance/test_contract_route_inventory.py",
            "2026-10-12 machine inventory expansion: documented routes match registration; no runtime qualification inferred"),
+    "71": ("crates/archeaxis-api/tests/blind_benchmark_api.rs",
+           "B04 unseen-task benchmark HTTP freeze/readback, human-only actor gate, admission refusals and the deliberate absence of any result-writing route; synthetic fixture only, no model invoked"),
 }
 
 # A section can have more than one checker; each is listed so none can be dropped silently.
@@ -138,6 +140,8 @@ ALSO_CHECKS: dict[str, list[str]] = {
           "tests/maintenance/test_build_toolchain_routing.py"],
     "8": ["crates/archeaxis-api/tests/contract_absent_surfaces.rs"],
     "4": ["tests/maintenance/test_request_body_fields.py"],
+    "71": ["crates/archeaxis-domain/tests/blind_benchmark.rs",
+           "tests/maintenance/test_contract_route_inventory.py"],
 }
 
 # The frozen acceptance runbook keeps its original bytes. Successor checks are
@@ -213,6 +217,10 @@ CURRENT_CHECK_COMMANDS = {
         "cargo test -p archeaxis-api --test ingest_batches_api --offline",
     "crates/archeaxis-api/tests/public_research_api.rs":
         "cargo test -p archeaxis-api --test public_research_api --offline",
+    "crates/archeaxis-domain/tests/blind_benchmark.rs":
+        "cargo test -p archeaxis-domain --test blind_benchmark --offline --locked",
+    "crates/archeaxis-api/tests/blind_benchmark_api.rs":
+        "cargo test -p archeaxis-api --test blind_benchmark_api --offline --locked",
 }
 
 # Sections whose evidence is not a single test file, with where it actually lives.
