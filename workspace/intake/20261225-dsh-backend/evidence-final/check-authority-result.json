@@ -1,0 +1,132 @@
+{
+  "ok": true,
+  "scope": "Provider-side SUP-044 mobile asset authority contract: hash verification, fail-closed startup and serving rules. NOT visual, browser, real-offline or device acceptance.",
+  "node": "v24.21.0",
+  "authority": {
+    "registry": "docs/current/AAOS-UI-AUTHORITY.json",
+    "decision": "OWNER-SIDEGLASS-AUTHORITY-20261225",
+    "supersession": "SUP-044",
+    "version": "20261225-sideglass-owner",
+    "selected_overlay": "owner_resume_sideglass_20261225",
+    "source_index_sha256": "651fcd1e97ad0be98e9fc53c961542114f211413c81d944b0071ac789e4bac63",
+    "visual_input": {
+      "path": "frontend/src/assets/sideglass/approved-lake-orbit.png",
+      "bytes": 1753871,
+      "sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
+      "width": 1672,
+      "height": 941
+    },
+    "brand": {
+      "path": "frontend/src/assets/brand/AAOS-2.svg",
+      "bytes": 18083,
+      "sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb",
+      "media_type": "image/svg+xml"
+    }
+  },
+  "current": {
+    "state": "PENDING_DOT_MUSE",
+    "missing_visuals": [
+      "sea",
+      "night",
+      "arch",
+      "wave",
+      "leaf",
+      "city"
+    ],
+    "manifest_brand_verified": true,
+    "server_fail_closed_exit": 1,
+    "server_fail_closed_marker": "MOBILE ASSETS UNVERIFIED [MOBILE_VISUALS_PENDING] 6/6 DOT/MUSE mobile visual slots are not in mobile/assets.manifest.json: sea, night, arch, wave, leaf, city. Fill the hash-verified slots per docs/current/AAOS-MOBILE-ASSET-CONTRACT.md; SUP-042/r6 archive assets and placeholders are not used."
+  },
+  "fixture_cases": [
+    {
+      "name": "current SUP-044 authority accepted (decision/supersession/visual_input+brand hashes)",
+      "result": "PASS",
+      "detail": "OWNER-SIDEGLASS-AUTHORITY-20261225 · 20261225-sideglass-owner"
+    },
+    {
+      "name": "unchanged mobile app image slots match the fixed contract table and sw.js cache set",
+      "result": "PASS"
+    },
+    {
+      "name": "current manifest brand verified; 6/6 DOT/MUSE mobile visuals pending (sea, night, arch, wave, leaf, city)",
+      "result": "PASS",
+      "detail": "server.mjs and --portable exit 1: MOBILE_VISUALS_PENDING; not a visual pass"
+    },
+    {
+      "name": "complete fixture accepted; route table contains only brand + 6 manifest visuals + fixed mobile files",
+      "result": "PASS",
+      "detail": "routes=15 build=aaos-mobile-093c38778b78d0a8"
+    },
+    {
+      "name": "fixture server serves verified brand + 6 visuals + app files with CSP/Host/GET/unknown-route rejection",
+      "result": "PASS"
+    },
+    {
+      "name": "portable --portable smoke on fixture inlines verified brand + visuals (fixture bytes only; not real offline acceptance)",
+      "result": "PASS"
+    },
+    {
+      "name": "old SUP-042/r6 authority rejected at verifyAuthority and server startup",
+      "result": "PASS"
+    },
+    {
+      "name": "unknown/future authority rejected at verifyAuthority and server startup",
+      "result": "PASS"
+    },
+    {
+      "name": "active execution no longer selecting SUP-044 is rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "tampered visual input / brand file / manifest brand hash rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "missing required visual asset file rejected at buildRoutes and server startup",
+      "result": "PASS"
+    },
+    {
+      "name": "visual whose bytes no longer match the manifest SHA-256 is rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "visual whose byte count no longer matches the manifest is rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "non-WebP bytes declared as a mobile visual are rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "partial manifest (5/6 slots) fails closed as MOBILE_VISUALS_PENDING listing only the missing slot",
+      "result": "PASS"
+    },
+    {
+      "name": "manifest pinned to an older authority is rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "unknown manifest visual key is rejected (not ignored)",
+      "result": "PASS"
+    },
+    {
+      "name": "old r6/tide asset path outside mobile/assets is rejected even with a valid byte hash",
+      "result": "PASS"
+    },
+    {
+      "name": "parent-segment path traversal in a visual path is rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "missing asset manifest fails closed",
+      "result": "PASS"
+    }
+  ],
+  "visual_browser_or_device_acceptance": "NOT_VERIFIED",
+  "unverified": [
+    "DOT/MUSE mobile visual design, derivation and actual product visuals (manifest visuals are still pending unless state is DOT_MUSE_VISUALS_PRESENT)",
+    "browser/visual acceptance: node mobile/check.mjs (blocked while mobile visuals are pending)",
+    "real offline single-file acceptance: node mobile/check-portable.mjs (blocked while mobile visuals are pending)",
+    "real phone, native host, system share and Owner visual acceptance"
+  ]
+}

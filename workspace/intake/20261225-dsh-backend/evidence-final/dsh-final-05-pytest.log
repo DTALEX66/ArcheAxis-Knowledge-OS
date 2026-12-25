@@ -1,0 +1,10 @@
+........................................................................ [ 34%]
+........................................................................ [ 69%]
+...............................................................          [100%]
+============================== warnings summary ===============================
+tests/test_mfx001_supply_chain_ledger.py::test_blocked_components_not_in_default_engine_chain
+  D:\All projects\OS External Configuration\ArcheAxis-Knowledge-OS-ci-venv\Lib\site-packages\newspaper\parsers.py:19: UserWarning: nltk is not installed. Some NLP features will be unavailable. Install it with: pip install 'newspaper4k[nlp]'
+    from . import text as txt
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+207 passed, 1 warning in 58.68s

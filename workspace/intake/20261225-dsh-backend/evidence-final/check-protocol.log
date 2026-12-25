@@ -1,0 +1,7 @@
+实际 Core：同包重试只收一次；错回执不落手机；两种原件四次解析、两版共存
+Chromium + Core：66 条同文字幕，缺前段拒绝；顺序导入后第 65 条准确且重导不重复
+Chromium 冷启离线：HTTP 已停；IndexedDB 保留同一 V1 字幕锚和旧版 PDF 副本
+真实回件：撤销后重新设交接目标，只读确认历史收件仍存在，不自动重发
+Chromium 人工压低配额：新收件明确失败，原来的固定续点仍可读回
+续点候选不抢桌面；旧修订拒绝，显式选择后准确读回；撤销保留现有手机副本
+Evidence: D:\All projects\ArcheAxis-Knowledge-OS\.project-local\mobile-protocol-obT9lR

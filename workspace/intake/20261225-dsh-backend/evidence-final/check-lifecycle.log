@@ -1,0 +1,14 @@
+✔ old receipt remains historical after a target change; phone original and exact offline pin remain (8.0251ms)
+✔ exported-without-reply is not treated as known missing or retargeted (0.6298ms)
+✔ only truly unsent selected drafts may be moved; this keeps stable identity and does not send (0.5463ms)
+✔ invalid copies do not set receipt or source; replay cannot alter original receipt or pinned source (1.4969ms)
+✔ post-ACK S0 restore: only exact absent proof opens one explicit unsent draft, preserving H1 (0.7467ms)
+✔ S1 with H1 present is current receipt evidence only, stale proof cannot overrule it (0.6699ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 175.9151

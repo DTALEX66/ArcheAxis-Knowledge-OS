@@ -1,0 +1,130 @@
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test capability_fail_closed --test contract_capability_registry --test capability_settings_process --test contract_machine_answer --test contract_general_course
+   Compiling archeaxis-domain v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-domain)
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+   Compiling archeaxis-application v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-application)
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+warning: `archeaxis-domain` (lib) generated 5 warnings
+    Finished `release` profile [optimized] target(s) in 1m 22s
+     Running tests\capability_fail_closed.rs (.project-local\build\cargo\release\deps\capability_fail_closed-29f4d0ff84f12d32.exe)
+
+running 9 tests
+test capability_record_never_claims_enabled_when_unreadable ... ok
+test unreadable_settings_deny_course_general_before_worker_spawn ... ok
+test disabled_course_general_is_still_a_conflict_without_worker_spawn ... ok
+test disabled_machine_answer_is_still_a_conflict_without_worker_or_record ... ok
+test unreadable_settings_deny_machine_answer_before_worker_or_execution_record ... ok
+test unreadable_settings_deny_job_execution_before_attempt_or_worker ... ok
+test refusal_denies_when_capability_settings_cannot_be_read ... ok
+test capability_list_counts_recorded_disables_with_and_without_enabled_known ... ok
+test capability_read_reports_unknown_instead_of_enabled_when_settings_unreadable ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests\capability_settings_process.rs (.project-local\build\cargo\release\deps\capability_settings_process-668f0018512113da.exe)
+
+running 2 tests
+test legacy_machine_launch_cannot_change_host_policy ... ok
+test machine_cannot_change_host_capability_settings_even_with_forged_human_header ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests\contract_capability_registry.rs (.project-local\build\cargo\release\deps\contract_capability_registry-dcb5198a31ed5396.exe)
+
+running 17 tests
+test a_capability_that_does_not_exist_cannot_be_switched ... ok
+test an_unknown_capability_is_a_not_found_rather_than_the_nearest_match ... ok
+test a_capability_whose_worker_is_absent_is_unusable_rather_than_unhealthy ... ok
+test health_sends_no_job_and_does_not_change_provider_selection ... ok
+test health_rejects_a_valid_hello_for_a_foreign_capability ... ok
+test the_registry_answers_even_when_no_extra_worker_was_declared ... ok
+test an_existing_broken_worker_is_not_reported_as_healthy ... ok
+test an_empty_or_misspelled_body_never_silently_disables_a_capability ... ok
+test enable_is_recorded_rather_than_asserted_and_fallback_is_still_absent ... ok
+test health_reports_handshake_evidence_without_claiming_a_working_engine ... ok
+test the_usable_provider_answers_even_when_a_broken_one_was_registered_first ... ok
+test a_single_provider_capability_reports_no_fallback ... ok
+test the_registry_reports_the_routes_the_core_registered ... ok
+test a_registered_capability_names_the_worker_that_would_answer ... ok
+test disabling_a_capability_is_recorded_and_reported_back ... ok
+test a_disabled_capability_is_refused_by_the_execute_path ... ok
+test health_bounds_a_worker_that_never_sends_a_hello ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.71s
+
+     Running tests\contract_general_course.rs (.project-local\build\cargo\release\deps\contract_general_course-872d5c1023f4264f.exe)
+
+running 8 tests
+test from_knowledge_rechecks_source_after_worker_and_refuses_unanchored ... ok
+test course_catalog_paginates_persists_and_retains_stale_history ... ok
+test from_knowledge_rejects_validated_worker_content_and_identity_changes ... ok
+test generated_course_snapshot_is_scoped_immutable_and_fails_closed ... ok
+test from_knowledge_uses_canonical_body_source_and_stable_candidate_only ... ok
+test real_course_worker_validates_persists_restarts_and_refuses_stale_rendering ... ok
+test generated_course_assessment_and_review_keep_original_versions_after_reopen ... ok
+test native_snapshot_concurrent_first_save_renders_once_and_rechecks_each_pin ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.53s
+
+     Running tests\contract_machine_answer.rs (.project-local\build\cargo\release\deps\contract_machine_answer-5a867a7cc72f5fd4.exe)
+
+running 22 tests
+test a_disabled_capability_refuses_before_the_model_runs ... ok
+test machine_journal_clear_is_human_only_and_does_not_invoke_worker ... ok
+test a_free_text_context_is_refused_because_grounding_is_the_point ... ok
+test a_question_is_required_rather_than_answering_nothing ... ok
+test inventory_is_input_free_and_projects_no_private_worker_fields ... ok
+test an_unauthorized_request_does_not_disclose_unknown_knowledge ... ok
+test configuration_read_never_executes_worker_or_creates_machine_tasks ... ok
+test unfinished_durable_claim_refuses_before_worker_invocation ... ok
+test failed_worker_measurements_survive_api_history_and_restart ... ok
+test candidate_and_deprecated_knowledge_are_refused_before_inference ... ok
+test structured_answer_rejects_worker_that_drops_format_without_success_publication ... ok
+test an_answer_is_either_a_labelled_candidate_or_a_named_failure ... ok
+test active_personal_knowledge_is_allowed_but_superseded_knowledge_is_not ... ok
+test journal_cancellation_is_attempt_bound_and_terminal_readback_follows_owned_cleanup ... ok
+test unfinished_retest_claim_cannot_be_bypassed_by_changing_knowledge_body ... ok
+test failed_worker_diagnostic_is_safe_and_never_creates_success_task ... ok
+test structured_answer_binds_real_worker_file_cache_correction_and_retest ... ok
+test failed_retest_measurements_survive_api_history_and_restart ... ok
+test actual_failure_status_and_clear_do_not_repeat_worker ... ok
+test failed_answer_retry_budget_stops_before_fourth_worker_invocation ... ok
+test persisted_answer_correction_review_and_retest_form_one_chain ... ok
+test explicit_model_is_verified_frozen_and_retest_cache_is_model_bound ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+

@@ -1,0 +1,142 @@
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo build --offline --locked -p archeaxis-api --example mobile
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.47
+   Compiling itoa v1.0.18
+   Compiling pin-project-lite v0.2.17
+   Compiling windows-link v0.2.1
+   Compiling serde_core v1.0.229
+   Compiling once_cell v1.21.4
+   Compiling windows-sys v0.61.2
+   Compiling version_check v0.9.5
+   Compiling serde v1.0.229
+   Compiling futures-core v0.3.34
+   Compiling typenum v1.20.1
+   Compiling find-msvc-tools v0.1.12
+   Compiling cfg-if v1.0.4
+   Compiling generic-array v0.14.7
+   Compiling zmij v1.0.23
+   Compiling shlex v2.0.1
+   Compiling serde_json v1.0.151
+   Compiling memchr v2.8.3
+   Compiling vcpkg v0.2.15
+   Compiling cc v1.4.5
+   Compiling syn v3.0.5
+   Compiling smallvec v1.16.0
+   Compiling pkg-config v0.3.34
+   Compiling getrandom v0.4.3
+   Compiling bytes v1.12.1
+   Compiling foldhash v0.2.0
+   Compiling block-buffer v0.10.4
+   Compiling hashbrown v0.16.1
+   Compiling crypto-common v0.1.7
+   Compiling bitflags v2.13.1
+   Compiling digest v0.10.7
+   Compiling mio v1.2.3
+   Compiling socket2 v0.6.5
+   Compiling libsqlite3-sys v0.37.0
+   Compiling http v1.5.0
+   Compiling hashlink v0.11.1
+   Compiling tracing-core v0.1.36
+   Compiling futures-task v0.3.34
+   Compiling crc32fast v1.5.0
+   Compiling cpufeatures v0.2.17
+   Compiling slab v0.4.12
+   Compiling fastrand v2.5.0
+   Compiling http-body v1.1.0
+   Compiling httparse v1.10.1
+   Compiling fallible-iterator v0.3.0
+   Compiling ryu v1.0.23
+   Compiling log v0.4.34
+   Compiling tower-service v0.3.3
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling tracing v0.1.44
+   Compiling tempfile v3.27.0
+   Compiling futures-util v0.3.34
+   Compiling sha2 v0.10.9
+   Compiling hashbrown v0.17.1
+   Compiling rustversion v1.0.23
+   Compiling pulldown-cmark v0.13.4
+   Compiling simd-adler32 v0.3.10
+   Compiling equivalent v1.0.3
+   Compiling tower-layer v0.3.3
+   Compiling adler2 v2.0.1
+   Compiling hex v0.4.3
+   Compiling unicode-general-category v1.1.0
+   Compiling miniz_oxide v0.8.9
+   Compiling indexmap v2.14.2
+   Compiling futures-channel v0.3.34
+   Compiling atomic-waker v1.1.2
+   Compiling unsafe-libyaml v0.2.11
+   Compiling sync_wrapper v1.0.2
+   Compiling unicase v2.10.0
+   Compiling httpdate v1.0.3
+   Compiling rusqlite v0.39.0
+   Compiling percent-encoding v2.3.2
+   Compiling tokio-macros v2.7.2
+   Compiling serde_derive v1.0.229
+   Compiling form_urlencoded v1.2.2
+   Compiling async-trait v0.1.92
+   Compiling flate2 v1.1.9
+   Compiling tokio v1.53.1
+   Compiling http-body-util v0.1.5
+   Compiling syn v2.0.119
+   Compiling base64 v0.22.1
+   Compiling mime v0.3.17
+   Compiling serde_path_to_error v0.1.20
+   Compiling axum-core v0.4.5
+   Compiling matchit v0.7.3
+   Compiling archeaxis-contracts v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-contracts)
+   Compiling serde_yaml_ng v0.10.0
+   Compiling serde_urlencoded v0.7.1
+   Compiling archeaxis-sidecar-protocol v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-sidecar-protocol)
+   Compiling archeaxis-store-sqlite v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-store-sqlite)
+   Compiling hyper v1.11.1
+   Compiling tower v0.5.3
+   Compiling archeaxis-archive v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-archive)
+   Compiling pin-project-internal v1.1.13
+   Compiling hyper-util v0.1.20
+   Compiling archeaxis-domain v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-domain)
+   Compiling axum v0.7.9
+   Compiling pin-project v1.1.13
+   Compiling tower v0.4.13
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+   Compiling archeaxis-application v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-application)
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+warning: `archeaxis-domain` (lib) generated 5 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 40.07s

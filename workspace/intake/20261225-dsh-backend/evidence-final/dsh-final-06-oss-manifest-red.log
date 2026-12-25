@@ -1,0 +1,39 @@
+FFF.............                                                         [100%]::error::PYTEST-FAILED tests/workflow/test_oss_reuse_artifact_manifest.py::test_the_checker_is_not_vacuous_and_the_recorded_generator_is_the_tracked_one
+::error::PYTEST-FAIL-REASON E   AssertionError: assert ['input-drift...5baaf3642...'] == []
+      
+      Left contains one more item: 'input-drift[docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml]: the payload recorded input digest 4fc30ad27f0fd88d... but this file is a133b785baaf3642...'
+      Use -v to get more diff
+::error::PYTEST-FAILED tests/workflow/test_oss_reuse_artifact_manifest.py::test_regenerating_from_tracked_inputs_reproduces_the_recorded_digest
+::error::PYTEST-FAIL-REASON E   AssertionError: assert ['digest-mism...5baaf3642...'] == []
+      
+      Left contains 5 more items, first extra item: 'digest-mismatch[json]: produced bytes hash to a644fdda94194559... but the manifest records 0cc9bb4e85bf591b...'
+      Use -v to get more diff
+::error::PYTEST-FAILED tests/workflow/test_oss_reuse_artifact_manifest.py::test_no_input_is_recorded_at_a_digest_no_committed_revision_has
+::error::PYTEST-FAIL-REASON E   AssertionError: docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml: the recorded input digest is not this file. Regenerate the tables and rebuild the manifest before treating any row as current.
+    assert '4fc30ad27f0f...7e174f3606272' == 'a133b785baaf...ea0455ea456dc'
+      
+      - a133b785baaf36428fee05ab0a83642d55897b5321db2cf609bea0455ea456dc
+      + 4fc30ad27f0fd88de0bb37984a3b3c9dcf80316f90ec02384597e174f3606272
+
+================================== FAILURES ===================================
+E   AssertionError: assert ['input-drift...5baaf3642...'] == []
+      
+      Left contains one more item: 'input-drift[docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml]: the payload recorded input digest 4fc30ad27f0fd88d... but this file is a133b785baaf3642...'
+      Use -v to get more diff
+D:\All projects\ArcheAxis-Knowledge-OS\tests\workflow\test_oss_reuse_artifact_manifest.py:197: AssertionError: assert ['input-drift...5baaf3642...'] == []
+E   AssertionError: assert ['digest-mism...5baaf3642...'] == []
+      
+      Left contains 5 more items, first extra item: 'digest-mismatch[json]: produced bytes hash to a644fdda94194559... but the manifest records 0cc9bb4e85bf591b...'
+      Use -v to get more diff
+D:\All projects\ArcheAxis-Knowledge-OS\tests\workflow\test_oss_reuse_artifact_manifest.py:201: AssertionError: assert ['digest-mism...5baaf3642...'] == []
+E   AssertionError: docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml: the recorded input digest is not this file. Regenerate the tables and rebuild the manifest before treating any row as current.
+    assert '4fc30ad27f0f...7e174f3606272' == 'a133b785baaf...ea0455ea456dc'
+      
+      - a133b785baaf36428fee05ab0a83642d55897b5321db2cf609bea0455ea456dc
+      + 4fc30ad27f0fd88de0bb37984a3b3c9dcf80316f90ec02384597e174f3606272
+D:\All projects\ArcheAxis-Knowledge-OS\tests\workflow\test_oss_reuse_artifact_manifest.py:219: AssertionError: docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml: the recorded input digest is not this file. Regenerate the tables and rebuild the manifest before treating any row as current.
+=========================== short test summary info ===========================
+FAILED tests/workflow/test_oss_reuse_artifact_manifest.py::test_the_checker_is_not_vacuous_and_the_recorded_generator_is_the_tracked_one
+FAILED tests/workflow/test_oss_reuse_artifact_manifest.py::test_regenerating_from_tracked_inputs_reproduces_the_recorded_digest
+FAILED tests/workflow/test_oss_reuse_artifact_manifest.py::test_no_input_is_recorded_at_a_digest_no_committed_revision_has
+3 failed, 13 passed in 0.85s
