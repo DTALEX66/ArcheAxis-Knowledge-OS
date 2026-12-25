@@ -37,9 +37,9 @@ React/TypeScript/Vite UI -> finite Tauri 2 / Rust host bridge
 ## 写入和计算
 
 - [API](../../crates/archeaxis-api/src/lib.rs) 提供路由，`archeaxis-application` 编排，`archeaxis-domain` 承载领域逻辑。
-- [Store / WriterActor](../../crates/archeaxis-store-sqlite/src/writer.rs) 持有工作区锁，由单线程拥有 SQLite 连接、有界队列串行处理数据库操作。能力 Executor 的 worker transport 在外部编排；不能据此声称所有子进程等待都已移出写线程。当前 review 路由在 `with_store` / `record_review_with_state_and_answer` 回调内同步等待 FSRS 子进程，仍会占用 writer，是已知的并发/延迟限制。维护和迁移使用各自的受控入口。
+- [Store / WriterActor](../../crates/archeaxis-store-sqlite/src/writer.rs) 持有工作区锁，由单线程拥有 SQLite 连接、有界队列串行处理数据库操作。能力 Executor 的 worker transport 在外部编排；不能据此声称所有子进程等待都已移出写线程。review 路由（`record_stateful_review`）的 FSRS 计算不在 writer 内完成，而是分三段：短 writer 读取（`submit_wait`）取前态快照与有效时刻 → writer 外调用 FSRS 适配器（单次等待上限 20 秒）→ 短 writer 事务重查访问权限、校验 schedule 与 basis 后写入。若调度期间前态已变化，写入以 `409 schedule basis conflict` 拒绝，不覆盖新状态；同一 `client_event_id` 的相同载荷重放返回原回执（`200`、`duplicate=true`），不同载荷为 `409 event_key conflict`；worker 不可用、报错或超时则记录为 `unavailable`（`next_review` 为空，保留此前 FSRS 状态），不伪造间隔。回归证据见 [contract_review_writer_isolation.rs](../../crates/archeaxis-api/tests/contract_review_writer_isolation.rs)；旧描述中“review 在 `with_store` 回调内同步等待 FSRS 子进程并占用 writer”的限制已不适用。维护和迁移使用各自的受控入口。
 - [能力执行器](../../crates/archeaxis-application/src/executor.rs) 与 [worker 消息验证](../../crates/archeaxis-sidecar-protocol/src/worker.rs) 限制进程与消息边界；Rust 校验响应和输出后提交状态。Python workers 不持有主库写入权，也不能授予人工审批。
-- [FSRS 适配器](../../crates/archeaxis-application/src/scheduler.rs) 调用 [worker_schedule.py](../../services/python-workers/learning/worker_schedule.py) 的单请求 JSON stdin/stdout 协议；缺失 worker 时明确报错，不以临时间隔算法冒充成功。
+- [FSRS 适配器](../../crates/archeaxis-application/src/scheduler.rs) 调用 [worker_schedule.py](../../services/python-workers/learning/worker_schedule.py) 的单请求 JSON stdin/stdout 协议；`SchedulerClient::review` 的单次等待上限为 20 秒，超时与缺失 worker 一样明确报错（review 记为 `unavailable`），不以临时间隔算法冒充成功。带 `schedule_state` 的旧 `/learning/events` 路由同样在进入 writer 前取得调度结果；只有不带 `schedule_state` 时才走 `placeholder_ladder`。
 - [跨语言合同](../../packages/contracts/) 约束实际输入输出。Schema 不替代身份、权限、路径或跨字段校验；进程与协议隔离也不等于 OS sandbox。
 
 ## 内容保存、证据与 AI 使用原则

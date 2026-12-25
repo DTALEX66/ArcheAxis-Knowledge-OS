@@ -6,7 +6,8 @@
     "start": "node server.mjs",
     "desk": "node desk.mjs",
     "portable": "node server.mjs --portable",
-    "check": "node check.mjs && node check-desk.mjs && node check-portable.mjs"
+    "check-authority": "node check-authority.mjs",
+    "check": "node check-authority.mjs && node check.mjs && node check-desk.mjs && node check-portable.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "6.4.299"

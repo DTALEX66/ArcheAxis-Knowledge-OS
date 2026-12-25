@@ -1,0 +1,50 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-core-b02-sourcemembers-01
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test source_members_api
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+    Finished `release` profile [optimized] target(s) in 1.19s
+     Running tests\source_members_api.rs (.project-local\build\cargo\release\deps\source_members_api-10a0a8fa968dd84e.exe)
+
+running 3 tests
+test an_unknown_source_is_a_named_not_found_and_an_unexpanded_container_is_empty ... ok
+test a_containers_members_are_listed_with_their_readability ... ok
+test a_member_container_past_the_nesting_budget_is_stopped_not_unread ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

@@ -1,0 +1,37 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-core-b02-frontend-readingplace-01
+
+ RUN  v2.1.9 D:/All projects/ArcheAxis-Knowledge-OS/frontend
+
+ ✓ src/__tests__/UiFirstWorkspace.test.tsx (14 tests) 567ms
+ ✓ src/__tests__/OrbitReading.test.tsx (33 tests) 921ms
+ ❯ src/__tests__/KnowledgeCoursePanel.test.tsx (0 test)
+ ❯ src/__tests__/LibraryRefresh.test.tsx (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/KnowledgeCoursePanel.test.tsx [ src/__tests__/KnowledgeCoursePanel.test.tsx ]
+ FAIL  src/__tests__/LibraryRefresh.test.tsx [ src/__tests__/LibraryRefresh.test.tsx ]
+Error: Failed to resolve import "@radix-ui/react-select" from "frontend/src/design-system/AaosSelect.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: D:/All projects/ArcheAxis-Knowledge-OS/frontend/src/design-system/AaosSelect.tsx:2:29
+  1  |  import { jsxDEV } from "react/jsx-dev-runtime";
+  2  |  import { useId } from "react";
+  3  |  import * as RadixSelect from "@radix-ui/react-select";
+     |                                ^
+  4  |  import { Check, ChevronDown, ChevronUp } from "lucide-react";
+  5  |  import "../styles/radix-select.css";
+ ❯ TransformPluginContext._formatError ../../../All%20projects/ArcheAxis-Knowledge-OS/frontend/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49258:41
+ ❯ TransformPluginContext.error ../../../All%20projects/ArcheAxis-Knowledge-OS/frontend/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49253:16
+ ❯ normalizeUrl ../../../All%20projects/ArcheAxis-Knowledge-OS/frontend/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64307:23
+ ❯ ../../../All%20projects/ArcheAxis-Knowledge-OS/frontend/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64439:39
+ ❯ TransformPluginContext.transform ../../../All%20projects/ArcheAxis-Knowledge-OS/frontend/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64366:7
+ ❯ PluginContainer.transform ../../../All%20projects/ArcheAxis-Knowledge-OS/frontend/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49099:18
+ ❯ loadAndTransform ../../../All%20projects/ArcheAxis-Knowledge-OS/frontend/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51978:27
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ Test Files  2 failed | 2 passed (4)
+      Tests  47 passed (47)
+   Start at  22:20:01
+   Duration  3.78s (transform 1.92s, setup 351ms, collect 942ms, tests 1.49s, environment 1.12s, prepare 199ms)
+

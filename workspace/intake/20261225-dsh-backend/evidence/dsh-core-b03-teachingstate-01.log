@@ -1,0 +1,58 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-core-b03-teachingstate-01
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test teaching_state_api
+    Blocking waiting for file lock on build directory
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+    Finished `release` profile [optimized] target(s) in 27.19s
+     Running tests\teaching_state_api.rs (.project-local\build\cargo\release\deps\teaching_state_api-a498689e783dc368.exe)
+
+running 10 tests
+test strict_fields_and_missing_references_fail_without_writes ... ok
+test trusted_launch_principal_overrides_spoofed_actor_and_missing_actor_is_never_human ... ok
+test text_observations_bind_plan_versions_without_delivery_or_scoring ... ok
+test unstarted_plan_revisions_keep_lineage_without_delivery_feedback_or_tool_results ... ok
+test incomplete_preparation_initial_creation_retries_the_same_document_after_reopen ... ok
+test pagination_and_invalid_complete_bundle_are_bounded_and_atomic ... ok
+test complete_formal_chain_replays_conflicts_and_reopens_exact_content ... ok
+test withdrawal_projects_descendants_preserves_history_and_blocks_children_export ... ok
+test export_preview_import_validate_all_and_replay_without_resurrection ... ok
+test candidate_text_observation_feedback_reopens_without_delivery_or_mastery ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+

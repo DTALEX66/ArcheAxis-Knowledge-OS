@@ -1,0 +1,51 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-core-b02-restore-01
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test protected_document_restore
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+    Finished `release` profile [optimized] target(s) in 1.63s
+     Running tests\protected_document_restore.rs (.project-local\build\cargo\release\deps\protected_document_restore-2e4102fd7476f3e8.exe)
+
+running 4 tests
+test ordinary_restore_keeps_exact_history_and_actor_conflict_contract ... ok
+test exact_keys_current_or_historical_and_unknown_schema_are_protected ... ok
+test tampered_historical_digest_fails_before_write ... ok
+test reserved_candidates_and_rubric_restore_refused_but_dedicated_draft_survives ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

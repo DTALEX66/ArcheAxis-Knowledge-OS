@@ -1,0 +1,10 @@
+workspace/intake/20261225-sideglass-authority/reference/mp.css: crlf: only Windows command files may use CRLF; lone CR is prohibited
+workspace/intake/20261225-sideglass-authority/reference/optics.js: crlf: only Windows command files may use CRLF; lone CR is prohibited
+workspace/intake/20261225-sideglass-authority/reference/room.css: crlf: only Windows command files may use CRLF; lone CR is prohibited
+docs/handoff/20261221-dot/minimax/original/scripts/maintenance/minimax_flash/notes/ALIAS-01.json.source: missing-final-newline: text must end with LF
+docs/handoff/20261221-dot/minimax/original/scripts/maintenance/minimax_flash/notes/ALIAS-02.json.source: missing-final-newline: text must end with LF
+docs/handoff/20261221-dot/minimax/original/scripts/maintenance/minimax_flash/notes/V2-01.json.source: missing-final-newline: text must end with LF
+docs/handoff/20261221-dot/minimax/original/scripts/maintenance/minimax_flash/notes/entries-new.json.source: missing-final-newline: text must end with LF
+frontend/public/Creativoma-liquid-glass-LICENSE.txt: missing-final-newline: text must end with LF
+frontend/src/design-system/vendor/creativoma/LICENSE: missing-final-newline: text must end with LF
+repository convention check failed: 9 issue(s)

@@ -1,0 +1,76 @@
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test contract_machine_retest -- --nocapture
+    Blocking waiting for file lock on build directory
+   Compiling archeaxis-domain v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-domain)
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+   Compiling archeaxis-application v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-application)
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+warning: `archeaxis-domain` (lib) generated 5 warnings
+    Finished `release` profile [optimized] target(s) in 2m 51s
+     Running tests\contract_machine_retest.rs (.project-local\build\cargo\release\deps\contract_machine_retest-6c1aa40905c1d5dd.exe)
+
+running 9 tests
+test a_retest_needs_a_question ... ok
+
+thread 'an_unknown_knowledge_item_is_a_not_found' (1856) panicked at crates\archeaxis-api\tests\contract_machine_retest.rs:212:5:
+assertion `left == right` failed: context grant does not authorize current consumption
+  left: 403
+ right: 404
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test a_retest_must_name_what_it_retests ... ok
+test retesting_a_task_that_does_not_exist_is_a_not_found_before_any_model_call ... ok
+test an_unknown_knowledge_item_is_a_not_found ... FAILED
+test different_question_and_unrelated_knowledge_are_rejected_before_inference ... ok
+test a_disabled_capability_refuses_before_the_model_runs ... ok
+
+thread 'a_reviewed_successor_remains_comparable_to_the_original' (28580) panicked at crates\archeaxis-api\tests\contract_machine_retest.rs:416:5:
+assertion `left == right` failed
+  left: (200, "{\"answer\":{\"answer\":\"Synthetic answer\",\"loss_receipt\":{\"params\":{\"authority\":\"candidate\"}},\"model\":\"some-model\"},\"answer_id\":\"retest_c7139f26882a0295a5488af75000e15f\",\"answered\":\"Synthetic answer\",\"authority\":\"candidate\",\"context_authorization\":{\"authorization\":{\"authorization_basis\":\"synthetic test only\",\"consumer\":\"local-machine\",\"expires_at\":null,\"knowledge_id\":\"k_c59627491d8f8bd71a5d37fa\",\"operations\":[\"answer\",\"retest\"],\"provenance\":[],\"purpose\":\"isolated retest contract\",\"schema\":\"archeaxis.context-grant/v1\",\"state\":\"granted\"},\"checked_at\":1798208053,\"content_sha256\":\"c4b8b1e796fe301c92479322e3151b28377fcac56d8f977b05fc81369adb1feb\",\"current_permission_valid\":true,\"document_id\":\"doc_f10581d9448330cd1f137306be493381\",\"operation\":\"retest\",\"version\":1},\"execution_request\":{\"context_sha256\":\"1be797012fc0114d43273dbd8ef5d9e96de1098c5314551ae4f29ea73fd124dc\",\"request\":{\"context_grant\":{\"content_sha256\":\"c4b8b1e796fe301c92479322e3151b28377fcac56d8f977b05fc81369adb1feb\",\"document_id\":\"doc_f10581d9448330cd1f137306be493381\",\"purpose\":\"isolated retest contract\",\"version\":1},\"knowledge_id\":\"k_c59627491d8f8bd71a5d37fa\",\"max_tokens\":2048,\"question\":\"what writes the store?\",\"retest_of\":\"task_baseline\"},\"schema\":\"archeaxis.machine-retest-execution/v1\",\"timeout_s\":120},\"knowledge_id\":\"k_c59627491d8f8bd71a5d37fa\",\"note\":\"the Core does not decide whether the correction helped; a human compares both answers\",\"prior\":{\"conditions\":{\"answer\":{\"answer\":\"incorrect baseline\",\"model\":\"some-model\"},\"correction\":{\"correction_candidate_id\":\"candidate_fixture\"},\"knowledge_id\":\"k_e4792cc20677ce972c11a3c0\",\"question\":\"what writes the store?\"},\"knowledge_version\":\"k_e4792cc20677ce972c11a3c0@v1\",\"model_version\":\"some-model\",\"outcome\":\"failed\"},\"question\":\"what writes the store?\",\"request\":{\"context_grant\":{\"content_sha256\":\"c4b8b1e796fe301c92479322e3151b28377fcac56d8f977b05fc81369adb1feb\",\"document_id\":\"doc_f10581d9448330cd1f137306be493381\",\"purpose\":\"isolated retest contract\",\"version\":1},\"knowledge_id\":\"k_c59627491d8f8bd71a5d37fa\",\"max_tokens\":2048,\"question\":\"what writes the store?\",\"retest_of\":\"task_baseline\"},\"retest_of\":\"task_baseline\",\"retest_task_id\":\"retest_c7139f26882a0295a5488af75000e15f\",\"schema\":\"archeaxis.machine-retest/v1\"}")
+ right: (403, "context grant does not authorize current consumption")
+test a_reviewed_successor_remains_comparable_to_the_original ... FAILED
+test a_recorded_retest_links_to_the_task_it_retests ... ok
+test concurrent_retests_and_restart_replay_one_persisted_answer ... ok
+
+failures:
+
+failures:
+    a_reviewed_successor_remains_comparable_to_the_original
+    an_unknown_knowledge_item_is_a_not_found
+
+test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+error: test failed, to rerun pass `-p archeaxis-api --test contract_machine_retest`

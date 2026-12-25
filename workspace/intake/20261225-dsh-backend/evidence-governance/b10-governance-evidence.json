@@ -1,0 +1,189 @@
+{
+  "schema": "aaos.b10-governance-evidence/v1",
+  "created_at": "2026-12-25T14:10:40.059718+00:00",
+  "head": {
+    "commit": "77bb2f9fccc7c4b235f715d0e7543436c93d8ccd",
+    "tree": "06fac0a79a73753c139f707e8621b22a31bc8eed",
+    "branch": "work/aaos-dsh-backend-20261225"
+  },
+  "oss_reuse_manifest_drift": {
+    "status": "PRE_EXISTING_RED_AT_HEAD_77bb2f9f",
+    "test": "tests/workflow/test_oss_reuse_artifact_manifest.py",
+    "run_id": "dsh-b10-gov-oss-manifest",
+    "result": {
+      "failed": 3,
+      "passed": 13,
+      "child_exit_code": 1,
+      "dev_exit_code": 1,
+      "run_status": "FAIL",
+      "source_consistent": true
+    },
+    "failed_tests": [
+      "test_the_checker_is_not_vacuous_and_the_recorded_generator_is_the_tracked_one",
+      "test_regenerating_from_tracked_inputs_reproduces_the_recorded_digest",
+      "test_no_input_is_recorded_at_a_digest_no_committed_revision_has"
+    ],
+    "log": ".project-local/runs/be268a2d33/dsh-b10-gov-oss-manifest/logs/execution.log",
+    "log_sha256": "29ea62155b72756c2dfe272f9dbc44155e2843105b8c0c90a75cdf2feda8ee70",
+    "recorded": {
+      "manifest_recorded_at": "2026-11-12",
+      "registry_sha": "4fc30ad27f0fd88de0bb37984a3b3c9dcf80316f90ec02384597e174f3606272",
+      "registry_recorded_rows": 11,
+      "ledger_sha": "16520288aa2fc8416e1f95f8992c38334faf863879d9dfdc17e3c857dc4c097c",
+      "ledger_recorded_rows": 79,
+      "json_record_count": 729,
+      "json_portable_sha256": "0cc9bb4e85bf591b7a330ad1c14b0641676cdaf63c38e460707c8353695746bf",
+      "json_bytes_portable": 1093332,
+      "csv_data_rows": 729,
+      "csv_portable_sha256": "1b392f076ed3f8c58bc1e049c9c247e934585b52657e07e33d4c3c5a5e1caaea",
+      "csv_bytes_portable": 318660
+    },
+    "current_inputs": {
+      "registry_sha": "a133b785baaf36428fee05ab0a83642d55897b5321db2cf609bea0455ea456dc",
+      "registry_actual_entries": 23,
+      "ledger_sha": "16520288aa2fc8416e1f95f8992c38334faf863879d9dfdc17e3c857dc4c097c",
+      "ledger_actual_components": 79
+    },
+    "regenerated_current_inputs": {
+      "record_count": 741,
+      "pool_record_count": 369,
+      "json_portable_sha256": "a644fdda941945592daa9080b43531527c0aceefd8de13e093e71853181b5d6e",
+      "json_raw_sha256": "bd7cb23ecb87eb366c9bd720b892cf948981064732db3a5e8dbda98dfa96f571",
+      "json_bytes": 1146858,
+      "json_bytes_portable": 1123485,
+      "csv_portable_sha256": "7fde258f8fd80a803a0ed9781c5c852b321f758e3e2f8540e67d354363a0bb48",
+      "csv_raw_sha256": "ded2172dfc1a4788a25ea6958d1a3edbc7681f9c154f5bc577ef59ea4cd33aa0",
+      "csv_bytes": 324278,
+      "csv_bytes_portable": 323536,
+      "sources": {
+        "docs/history/planning-blueprint-absorption/2026-09-29/package-unpacked/AAOS_OSS_RESEARCH_POOL_369_2026-08-11.csv": {
+          "row_count": 369,
+          "sha256": "7a9e032739cefa6c8db1acc7be83a64d80740691409928c9eed2294565fb942f"
+        },
+        "inspiration_research/resources/open_source_project_registry.json": {
+          "row_count": 106,
+          "sha256": "85fe880cdd5292a13946c46e9cb03c47310025126f6115f15489e5bbad94a312"
+        },
+        "inspiration_research/resources/open_source_absorption_ledger.json": {
+          "row_count": 106,
+          "sha256": "d2f9c86df91ba61d78e15fb98141e7e67f8c143fab28efe602623c3d14c58296"
+        },
+        "docs/truth/SUPPLY_CHAIN_LEDGER.json": {
+          "row_count": 79,
+          "sha256": "16520288aa2fc8416e1f95f8992c38334faf863879d9dfdc17e3c857dc4c097c"
+        },
+        "docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml": {
+          "row_count": 23,
+          "sha256": "a133b785baaf36428fee05ab0a83642d55897b5321db2cf609bea0455ea456dc"
+        },
+        "docs/history/repository-consolidation-20261019/current/AAOS-OSS-DONOR-DISPOSITION-V2-20261002.json": {
+          "row_count": 58,
+          "sha256": "29810dc3978cd90f4bcf8a8859e489655d3a52ff564eabb80ae17c52a82d2917"
+        }
+      }
+    },
+    "pairing_failures": [
+      "digest-mismatch[json]: produced a644fdda94194559... vs manifest 0cc9bb4e85bf591b...",
+      "size-mismatch[json]: produced 1123485 portable bytes vs manifest 1093332",
+      "digest-mismatch[csv]: produced 7fde258f8fd80a80... vs manifest 1b392f076ed3f8c5...",
+      "size-mismatch[csv]: produced 323536 portable bytes vs manifest 318660",
+      "input-drift[docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml]: recorded 4fc30ad27f0fd88d... vs current a133b785baaf3642..."
+    ],
+    "root_cause": {
+      "introduced_by_commit": "ad59bd89 2026-12-20 11:30:53 +0800 fix(aaos): integrate R19c reading positions, review gates, fixed lessons and AI grants",
+      "registry_history": "ad59bd89 2026-12-20 fix(aaos): integrate R19c reading positions, review gates, fixed lessons and AI grants\nb619341f 2026-12-18 fix(aaos): unify Orbit views and guard source, learning and authorization readback\nda56e2a8 2026-11-15 feat(v3): 消费者场景实现、块身份保持修复与任务4收口记录\n1df9588a 2026-10-19 chore: consolidate retired documentation and repair archive consumers\n9c66fbce 2026-09-19 feat(r6): add capability absorption registry contract",
+      "manifest_last_commit": "da56e2a8 2026-11-15 11:30:11 +0800 feat(v3): 消费者场景实现、块身份保持修复与任务4收口记录",
+      "explanation": "b619341f (2026-12-18) expanded the capability absorption registry from 11 to 23 entries; the hand-curated manifest was not regenerated (last touched da56e2a8 on 2026-11-15). Regenerating now yields 741 records vs recorded 729 and different digests."
+    },
+    "action_taken": "NONE - recorded only per lead decision; no manifest/crosswalk/resource-catalog modification"
+  },
+  "node_modules_gap": {
+    "observed_via": "node -e require.resolve from frontend/; filesystem checks; frontend/node_modules/.package-lock.json",
+    "absent": [
+      "@radix-ui/react-select",
+      "@radix-ui/number",
+      "@radix-ui/react-arrow",
+      "@radix-ui/react-popper",
+      "@radix-ui/react-use-previous",
+      "@radix-ui/react-use-rect",
+      "@radix-ui/react-use-size",
+      "@radix-ui/react-visually-hidden",
+      "@radix-ui/rect",
+      "@floating-ui/react-dom"
+    ],
+    "absent_count": 10,
+    "present": [
+      "@floating-ui/dom 1.8.0",
+      "@floating-ui/core 1.8.0",
+      "@floating-ui/utils 0.2.12",
+      "lucide-react 1.61.0",
+      "motion 14.6.0",
+      "framer-motion 14.6.0"
+    ],
+    "react_colorful": "ABSENT intentionally (vendored source, not npm)",
+    "declared_and_locked": "frontend/package.json dependency @radix-ui/react-select 2.3.8; frontend/package-lock.json lockfileVersion 3 contains @radix-ui/react-select 2.3.8 and @floating-ui/react-dom 2.1.9 with integrity",
+    "worktrees_checked": [
+      "main",
+      "aaos-frontend-first-20261222",
+      "dot-aaos-recovery-1223"
+    ],
+    "action_taken": "NONE - no install attempted; installation/runtime/build qualification recorded as not established and left to DOT/install authorization"
+  },
+  "source_pack_verification": {
+    "manifest_source_commit": "288df06ecb9eb338271d0f4b2dbed0c6c85bc7f3",
+    "outer_files_matched": "4/4",
+    "research_zip": "AAOS-全球全能双向学习系统深度对标-20261225.zip",
+    "research_zip_sha256": "441c8d07e012675d1dc33df752df9417de0981cc27f53bd8cb84598400619766",
+    "research_zip_testzip": null,
+    "research_zip_members": 24,
+    "research_zip_members_matched": "24/24",
+    "manifest_privacy_statement": "Owner-authorized private DSH DeepSeek non-UI engineering reference handoff; no repository write, no evidence qualification uplift",
+    "artifact_scope_statement": "132 research records, 24 unchanged original ZIP members, and three unchanged implementation/extension/front-end audits. Research records overlap, not 132 individual products or executed capabilities."
+  },
+  "research_record_counts": {
+    "detail": {
+      "domain_pkm": {
+        "path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-22竞品矩阵-20261225.csv",
+        "data_rows": 22
+      },
+      "domain_learning": {
+        "path": "01-竞品分域/02-教学与人的学习/01-竞品矩阵.csv",
+        "data_rows": 40
+      },
+      "domain_ai": {
+        "path": "01-竞品分域/03-AI双向学习/AAOS-24对标项目矩阵.csv",
+        "data_rows": 24
+      },
+      "domain_research_engineering": {
+        "path": "01-竞品分域/04-科研工程复现实践/AAOS-科研工程可复现竞品矩阵.csv",
+        "data_rows": 24
+      },
+      "official_baseline_supplement": {
+        "path": "04-补充官方基准.csv",
+        "data_rows": 14
+      },
+      "muse_r11_nonduplicate_supplement": {
+        "path": "01-竞品分域/05-MUSE独立复核补充/AAOS-MUSE-R11非重复补充8项.csv",
+        "data_rows": 8
+      }
+    },
+    "domain_subtotal": 110,
+    "official_baseline_supplement": 14,
+    "muse_r11_nonduplicate_supplement": 8,
+    "total": 132,
+    "interpretation": "132 = 110 domain records (PKM 22 + learning 40 + AI 24 + research/engineering 24) + 14 official baseline supplements + 8 MUSE R11 non-duplicate additions. Records overlap; not 132 distinct products, dependencies or executed capabilities."
+  },
+  "storage_status_capture": {
+    "file": "workspace/intake/20261225-dsh-backend/evidence-governance/b10-storage-status.txt",
+    "timestamp_line": "timestamp=2026-12-25T22:09:16.9942591+08:00",
+    "counts_line": "counts {\"expired\": 15, \"active\": 3, \"failed\": 26, \"finished\": 2}",
+    "active_leases": [
+      "active    ACTIVE_LEASE             runs/be268a2d33/dadafdca7c60 lease=active exists=True",
+      "active    ACTIVE_LEASE             runs/be268a2d33/dsh-core-b02-subtitles-01 lease=active exists=True",
+      "active    ACTIVE_LEASE             runs/be268a2d33/dsh-fsrs-b01-02 lease=active exists=True"
+    ],
+    "command": "project_storage.py status (read-only)",
+    "reap_or_reclaim": "NONE"
+  },
+  "run_receipts": "workspace/intake/20261225-dsh-backend/evidence-governance/b10-run-receipts.json"
+}

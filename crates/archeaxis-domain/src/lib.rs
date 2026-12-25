@@ -9,6 +9,7 @@ pub mod ai_asset;
 pub mod anchor;
 pub mod asset_context_grant;
 pub mod backup;
+pub mod benchmark;
 pub mod bounded_formula;
 pub mod canvas_export;
 pub mod collection;

@@ -1,0 +1,55 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-benchmark-retest-regression
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test contract_machine_retest -- --nocapture
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+    Finished `release` profile [optimized] target(s) in 0.10s
+     Running tests\contract_machine_retest.rs (.project-local\build\cargo\release\deps\contract_machine_retest-6c1aa40905c1d5dd.exe)
+
+running 9 tests
+test an_unauthorized_retest_does_not_disclose_unknown_knowledge ... ok
+test different_question_and_unrelated_knowledge_are_rejected_before_inference ... ok
+test a_retest_must_name_what_it_retests ... ok
+test a_retest_needs_a_question ... ok
+test retesting_a_task_that_does_not_exist_is_a_not_found_before_any_model_call ... ok
+test a_disabled_capability_refuses_before_the_model_runs ... ok
+test a_recorded_retest_links_to_the_task_it_retests ... ok
+test a_reviewed_successor_remains_comparable_to_the_original ... ok
+test concurrent_retests_and_restart_replay_one_persisted_answer ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+

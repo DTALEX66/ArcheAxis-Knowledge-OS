@@ -1,0 +1,16 @@
+任务ID,优先级,业务,涉及既有F（建议交叉）,交付合同,最小验收,Owner,本机实际状态（待填）,实际commit,receipt路径/hash,阻断/下一步
+B00,P0,共同基线与证据,全部,精确git/工作树/合同/原ID/历史,真实HEAD/tree/基线及任务矩阵；非源级不得报运行,DSH,BASELINE_RECORDED,77bb2f9f,workspace/intake/20261225-dsh-backend/B00-BASELINE.md,基线已核（源包 4/4+24/24）；非项目完成；lead 定稿
+B01,P0,Core唯一写入/FSRS锁/权限,F12 F15 F17,A0/A1/A2实际锁、授权、CAS/readback,慢worker并发、重启、撤权晚回,DSH,IN_PROGRESS,77bb2f9f + 并发未提交改动,task-2 capability-gate / task-3 fsrs-isolation（见各自报告）,进行中；以 owner 报告与最终提交为准；本任务未验证
+B02,P0/P1,原件/转换/续读/PKM,F07 F08 F10 F25,原件/版本/anchor/转换/检索接口,SRT同文#2/ODS/PDF旧版、坏源、恢复,DSH,IN_PROGRESS,77bb2f9f + 并发未提交改动,task-6 core-evidence（见 evidence/b02-* 等）,进行中；以 owner 报告为准；本任务未验证
+B03,P0/P1,人学习、课堂、FSRS及教材开放标准,F02 F09 F19 F25,学习者、课程、活动、作答、due、Rubric,V1/V2旧作答、独立新题/7/30日（真人需实际）,DSH,IN_PROGRESS,77bb2f9f + 并发未提交改动,task-6 core-evidence（见其报告）,进行中；以 owner 报告为准；本任务未验证
+B04,P0/P1,AI资产、授权、纠正、盲评,F11 F12 F13 F14 F15,候选/采用/Grant/job/评测,同模型四组（授权）/撤回/过期/迟回/原题复测不降,DSH,IN_PROGRESS,77bb2f9f + 并发未提交改动,task-5 blind-benchmark（见其报告）,进行中；真实模型调用未授权时须保持 NOT_INVOKED
+B05,P1,兼容方向与语义同步,F03 F10 F16 F19 F25,37×5版本与方向/损失/读回,104部分81未验；逐方向真实双回/增量/冲突,DSH,PENDING_RECHECK,,本任务未核（team task board 无对应任务）,本轮未安排，不宣称通过
+B06,P1/P2,学术检索/研究/专业复现/图谱,F01 F02 F03 F04 F05 F06 F07 F08 F09 F10,固定来源/协议/双审/实验/图,合法全文、独立来源、复算hash、撤稿/错误单位,DSH,PENDING_RECHECK,,本任务未核（team task board 无对应任务）,本轮未安排，不宣称通过
+B07,P0/P1/P2,手机离线、协作与同步,F16 F19 F24 F25,SUP044 asset合同/协议/配对/冲突,旧坏asset拒、手机真机与断网；无真实设备U,DSH协议及host/DOT视觉,IN_PROGRESS,77bb2f9f + 并发未提交改动,task-1 mobile-sup044（见 mobile 证据与报告）,进行中；以 owner 报告为准；真机/视觉未由本任务验
+B08,P0/P1/P2,扩展manifest、生命周期、受限Job,F15 F17 F18 F19 F26,真实registry/schema/permission/receipt,P15→对象→P22；重复/坏hash/撤权/卸载旧史/回滚,DSH Provider / DOT Consumer,PENDING_RECHECK,,本任务未核（team task board 无对应任务）,本轮未安排，不宣称通过
+B09,P1/P2/P3,API/CLI/SDK/MCP、Provider、专业宿主,F13 F14 F15 F20 F21 F22 F23 F24,typed adapter/版本/目的地/预算/取消,真实读回、范围、错版本/限额/权限失败；必要授权,DSH,PENDING_RECHECK,,本任务未核（team task board 无对应任务）,本轮未安排，不宣称通过
+B10,P0持续,仓库/存储/供应链治理,F18 F26,治理账本、合法精确归档与许可,D工作区/回收恢复证明/历史未动/锁准确,DSH（UI权威DOT）,PARTIAL,77bb2f9f + 并发未提交改动（测试时）,workspace/intake/20261225-dsh-backend/B10-SUPPLY-CHAIN-AND-GOVERNANCE.md; B10-SUPPLY-CHAIN-SUPPLEMENT.json; evidence-governance/b10-run-receipts.json,指定 5 文件 88 passed（child exit 0，但并发 INVALIDATED 待 lead 提交后重跑）；mfx001 6 passed；resource-catalog 16 passed；oss reuse manifest 3 failed（既有红，registry 11→23 未同步）；供应链台账提案未并入；Radix Select/Floating UI 10 包在 node_modules 缺装
+B11,P0/P1,正式Runtime/host/构建证据,F17 F26,manifest/host/core/worker/build/启动,同候选、实际原生/冷启、隔离、官方门禁,DSH非视觉 / DOT视觉,PENDING_RECHECK,,本任务未核（team task board 无对应任务）,本轮未安排，不宣称通过
+B12,贯穿,132调研与吸收/能力追溯,F01–26,原报告及来源→ID→接口→实现→证据,合法来源，状态明确，不增加虚假计数,DSH非UI / DOT UI,PARTIAL,77bb2f9f + 并发未提交改动,workspace/intake/20261225-dsh-backend/B12-TRACEABILITY-EVIDENCE.md; evidence-governance/b10-governance-evidence.json,源包 4/4+24/24 已核；132 记录=110+14+8 含重复，不是 132 依赖；未增正式能力数；B10 台账提案待 lead 决定
+B13,贯穿,同一对象/同一候选七职业合流,F01–26适用,精确共同schema与两commit/真实fixture,七角色/固定版本/权限/失败/真实联动,DSH＋DOT/MUSE,PENDING_RECHECK,,本任务未核（team task board 无对应任务）,本轮未安排，不宣称通过
+B14,贯穿,真实交付和回滚,全部,代码、tree、测试、证据、余项,执行完成或真实外部阻断，精确可恢复,DSH,IN_PROGRESS,77bb2f9f + 并发未提交改动,workspace/intake/20261225-dsh-backend/B00-BASELINE.md 与各 owner 报告,lead 集成并最终提交后重跑门禁；本任务未 commit/push

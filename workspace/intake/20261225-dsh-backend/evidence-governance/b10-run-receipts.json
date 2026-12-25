@@ -1,0 +1,176 @@
+{
+  "schema": "aaos.b10-governance-evidence/v1",
+  "created_at": "2026-12-25T14:09:14.338922+00:00",
+  "head": null,
+  "note": "All pytest runs invoked through the external CI venv and scripts/runtime/dev.py --pytest. dev exit 3 = INVALIDATED because tracked/untracked public files changed during the run (concurrent teammate edits); child pytest exit 0 with its own passed line is recorded. Lead will re-run final gates on committed state.",
+  "runs": [
+    {
+      "run_id": "dsh-b10-gov-local-ci-profiles",
+      "target": "tests/test_local_ci_profiles.py",
+      "log": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\runs\\be268a2d33\\dsh-b10-gov-local-ci-profiles\\logs\\execution.log",
+      "log_sha256": "606f48d2cbabe75f388df44cbff7760c843d4b4103cbf00d721893c911d406ac",
+      "status": "INVALIDATED",
+      "dev_exit_code": 3,
+      "child_exit_code": 0,
+      "source_consistent": false,
+      "dirty": true,
+      "source_patch_sha256": "bda34618c6869b9ee0a0a23db183be141438f21ff9345fff22b4be4de2a9477f",
+      "source_patch_sha256_after": "fce1f7b605ffc3623acbe588c1bc398191bc7fa39de3f8eac238bd74e5cbe9f4",
+      "started_at": "2026-12-25T14:03:59.600857+00:00",
+      "ended_at": "2026-12-25T14:04:05.618742+00:00",
+      "seconds": 6.02,
+      "collected": [
+        "collected 10 items"
+      ],
+      "pytest_summary": "============================= 10 passed in 1.48s ==============================",
+      "execution_receipt": ".project-local/runs/be268a2d33/dsh-b10-gov-local-ci-profiles/artifacts/execution.json"
+    },
+    {
+      "run_id": "dsh-b10-gov-project-storage",
+      "target": "tests/test_project_storage.py",
+      "log": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\runs\\be268a2d33\\dsh-b10-gov-project-storage\\logs\\execution.log",
+      "log_sha256": "49395d935f96bb09c307467a1d2e16dba7f15bd4052c5102a424d253c57d0afc",
+      "status": "INVALIDATED",
+      "dev_exit_code": 3,
+      "child_exit_code": 0,
+      "source_consistent": false,
+      "dirty": true,
+      "source_patch_sha256": "fce1f7b605ffc3623acbe588c1bc398191bc7fa39de3f8eac238bd74e5cbe9f4",
+      "source_patch_sha256_after": "9527e172af6e8c58bbcddf568e3d0c98a2e1da326d97a463dd15f73fb067b108",
+      "started_at": "2026-12-25T14:04:12.894500+00:00",
+      "ended_at": "2026-12-25T14:04:42.824500+00:00",
+      "seconds": 29.93,
+      "collected": [
+        "collected 18 items"
+      ],
+      "pytest_summary": "============================= 18 passed in 25.82s =============================",
+      "execution_receipt": ".project-local/runs/be268a2d33/dsh-b10-gov-project-storage/artifacts/execution.json"
+    },
+    {
+      "run_id": "dsh-b10-gov-runtime-growth",
+      "target": "tests/test_runtime_growth_serialization.py",
+      "log": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\runs\\be268a2d33\\dsh-b10-gov-runtime-growth\\logs\\execution.log",
+      "log_sha256": "5b8901a6ec1b37a781ca94dec8b12acb57696cf9edfe54d4f8b481e2a96930f1",
+      "status": "INVALIDATED",
+      "dev_exit_code": 3,
+      "child_exit_code": 0,
+      "source_consistent": false,
+      "dirty": true,
+      "source_patch_sha256": "9527e172af6e8c58bbcddf568e3d0c98a2e1da326d97a463dd15f73fb067b108",
+      "source_patch_sha256_after": "23f226f1da45a95abbe44971942ca030db0176630ccab7b8271b364ed2c98945",
+      "started_at": "2026-12-25T14:04:47.662051+00:00",
+      "ended_at": "2026-12-25T14:05:03.154746+00:00",
+      "seconds": 15.49,
+      "collected": [
+        "collected 2 items"
+      ],
+      "pytest_summary": "============================= 2 passed in 11.38s ==============================",
+      "execution_receipt": ".project-local/runs/be268a2d33/dsh-b10-gov-runtime-growth/artifacts/execution.json"
+    },
+    {
+      "run_id": "dsh-b10-gov-linked-stage",
+      "target": "tests/test_linked_runtime_stage_boundary.py",
+      "log": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\runs\\be268a2d33\\dsh-b10-gov-linked-stage\\logs\\execution.log",
+      "log_sha256": "e850310cf9d89688a2f487f628daa983402a0b9d2946ce891b4bcd0088374911",
+      "status": "INVALIDATED",
+      "dev_exit_code": 3,
+      "child_exit_code": 0,
+      "source_consistent": false,
+      "dirty": true,
+      "source_patch_sha256": "d7474b29c737913417481605f7371d35cfe6417edfcf959e0ae1a60028c08319",
+      "source_patch_sha256_after": "41934ba10ecf349e5fa9c0c62ee5b5c5065449f54052aa41d39fcaf2c79bc1cc",
+      "started_at": "2026-12-25T14:05:07.620435+00:00",
+      "ended_at": "2026-12-25T14:05:16.144168+00:00",
+      "seconds": 8.52,
+      "collected": [
+        "collected 1 item"
+      ],
+      "pytest_summary": "============================== 1 passed in 2.36s ==============================",
+      "execution_receipt": ".project-local/runs/be268a2d33/dsh-b10-gov-linked-stage/artifacts/execution.json"
+    },
+    {
+      "run_id": "dsh-b10-gov-tauri-portable",
+      "target": "tests/test_tauri_portable_candidate.py",
+      "log": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\runs\\be268a2d33\\dsh-b10-gov-tauri-portable\\logs\\execution.log",
+      "log_sha256": "998f5c480ac74ad23ee0c96ed53d27633230be2f244b82ca1aea92689a781d20",
+      "status": "INVALIDATED",
+      "dev_exit_code": 3,
+      "child_exit_code": 0,
+      "source_consistent": false,
+      "dirty": true,
+      "source_patch_sha256": "41934ba10ecf349e5fa9c0c62ee5b5c5065449f54052aa41d39fcaf2c79bc1cc",
+      "source_patch_sha256_after": "84c5a6611ac741e4438263bc52ab174ce16d323f2bc261bc8c8b4c8b4034f05c",
+      "started_at": "2026-12-25T14:05:20.741878+00:00",
+      "ended_at": "2026-12-25T14:05:28.030340+00:00",
+      "seconds": 7.29,
+      "collected": [
+        "collected 57 items"
+      ],
+      "pytest_summary": "============================= 57 passed in 1.11s ==============================",
+      "execution_receipt": ".project-local/runs/be268a2d33/dsh-b10-gov-tauri-portable/artifacts/execution.json"
+    },
+    {
+      "run_id": "dsh-b10-gov-ledger-schema",
+      "target": "tests/test_mfx001_supply_chain_ledger.py",
+      "log": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\runs\\be268a2d33\\dsh-b10-gov-ledger-schema\\logs\\execution.log",
+      "log_sha256": "eb722d5dbb1b9cfefa8c56eb311a2f730afb23d806d5eee00eab8c397921abd5",
+      "status": "LOCAL_PASS",
+      "dev_exit_code": 0,
+      "child_exit_code": 0,
+      "source_consistent": true,
+      "dirty": true,
+      "source_patch_sha256": "f8d22e4fe7aae60d87e071458ea3a0d778ad79db77f37742d0c198ca7a6e979f",
+      "source_patch_sha256_after": "f8d22e4fe7aae60d87e071458ea3a0d778ad79db77f37742d0c198ca7a6e979f",
+      "started_at": "2026-12-25T14:06:30.081840+00:00",
+      "ended_at": "2026-12-25T14:06:43.502563+00:00",
+      "seconds": 13.42,
+      "collected": [
+        "collected 6 items"
+      ],
+      "pytest_summary": "======================== 6 passed, 1 warning in 6.08s =========================",
+      "execution_receipt": ".project-local/runs/be268a2d33/dsh-b10-gov-ledger-schema/artifacts/execution.json"
+    },
+    {
+      "run_id": "dsh-b10-gov-oss-manifest",
+      "target": "tests/workflow/test_oss_reuse_artifact_manifest.py",
+      "log": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\runs\\be268a2d33\\dsh-b10-gov-oss-manifest\\logs\\execution.log",
+      "log_sha256": "29ea62155b72756c2dfe272f9dbc44155e2843105b8c0c90a75cdf2feda8ee70",
+      "status": "FAIL",
+      "dev_exit_code": 1,
+      "child_exit_code": 1,
+      "source_consistent": true,
+      "dirty": true,
+      "source_patch_sha256": "f8d22e4fe7aae60d87e071458ea3a0d778ad79db77f37742d0c198ca7a6e979f",
+      "source_patch_sha256_after": "f8d22e4fe7aae60d87e071458ea3a0d778ad79db77f37742d0c198ca7a6e979f",
+      "started_at": "2026-12-25T14:06:48.857411+00:00",
+      "ended_at": "2026-12-25T14:06:57.758219+00:00",
+      "seconds": 8.9,
+      "collected": [
+        "collected 16 items"
+      ],
+      "pytest_summary": "======================== 3 failed, 13 passed in 1.00s =========================",
+      "execution_receipt": ".project-local/runs/be268a2d33/dsh-b10-gov-oss-manifest/artifacts/execution.json"
+    },
+    {
+      "run_id": "dsh-b10-gov-resource-catalog",
+      "target": "tests/contract/test_resource_catalog_projection.py",
+      "log": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\runs\\be268a2d33\\dsh-b10-gov-resource-catalog\\logs\\execution.log",
+      "log_sha256": "a2d3ec2234f4052e3efccc133e892b29b5ecd8e8e99171f08fc91aa2bfa29443",
+      "status": "INVALIDATED",
+      "dev_exit_code": 3,
+      "child_exit_code": 0,
+      "source_consistent": false,
+      "dirty": true,
+      "source_patch_sha256": "25c769ed06f030557ceb09466cc724bda5934f0d963d0e6a91fdb41ec84673d0",
+      "source_patch_sha256_after": "694754d1359086614b9b369e026d4aaeb9af9d4c12908176ec366e79a7038d4a",
+      "started_at": "2026-12-25T14:07:08.404177+00:00",
+      "ended_at": "2026-12-25T14:07:30.626273+00:00",
+      "seconds": 22.22,
+      "collected": [
+        "collected 16 items"
+      ],
+      "pytest_summary": "============================= 16 passed in 14.95s =============================",
+      "execution_receipt": ".project-local/runs/be268a2d33/dsh-b10-gov-resource-catalog/artifacts/execution.json"
+    }
+  ]
+}
