@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | R3 冻结基线 | dev `9c677ebd` tree `46b5cb46`；clean `df6754f2` tree `8a8707a5` | 保留；`2842f53f`、`31f0480b`、`f066be4d` 未改；R3 回执仍绑 R3 `a831d861`/`b1db29fb` |
 | 云端 DOT 增量 | `19647549`（3 个前端修复：R451、R452.1、R454.2） | 已增量 merge，未改写提交；`9b8fef0b..19647549` 的 13 个文件在 clean 与远端逐文件相同（0 改动） |
-| **R4 代码/文档提交** | dev **`da285d1ac8ef1b84864df47ac3dabf49587b2b1d`** tree `dfca5bb5a0ec1b9e98eae55d8cf1ff7da229f1b3` | R3 合并后的增量实现；其后仅回执/文档提交 |
-| **R4 clean 候选** | 代码 **`45b346aa16441dc6ff728a9d90cd8fb5e686f35b`** tree `a3d70bc1b4e72177fa80162e612edf22955695ad` | 基于 clean `692be2cd`（R3+19647549）；R4 相对 `692be2cd` 改 **33 个非证据路径**；相对 `9b8fef0b` 共 **166 个非证据路径**；0 个 `workspace/intake`；非 workspace 与 dev `da285d1a` 一致 |
+| **R4 代码/文档提交** | dev **`da285d1ac8ef1b84864df47ac3dabf49587b2b1d`** tree `dfca5bb5a0ec1b9e98eae55d8cf1ff7da229f1b3`；回执/文档 **`64608c84975bc42a4e723776fe754fcea35f874c`** tree `6cbdd5d19d9aca58ffbde1dd0dd99bea2b7173c7` | R3 合并后的增量实现；其后仅回执/文档提交 |
+| **R4 clean 候选** | 代码 **`45b346aa16441dc6ff728a9d90cd8fb5e686f35b`** tree `a3d70bc1b4e72177fa80162e612edf22955695ad`；回执文档同步 **`f255cb45997284f1630585393b869d48830503eb`** tree `3b299fb829665651ef3d4c3994b73c7d24a30e03`（最终 clean HEAD） | 基于 clean `692be2cd`（R3+19647549）；R4 相对 `692be2cd` 改 **35 个非证据路径**（33 代码/合同/测试/夹具 + 2 文档更新）；相对 `9b8fef0b` 共 **166 个非证据路径**；0 个 `workspace/intake`；非 workspace 与 dev `64608c84` 一致 |
 
 - R4 未新增 HTTP 路由（仍 **190** pairs，R277/R278 沿用；§3/§6 计数未变）；未新建数据库表/第二配置库；未改 DOT 前端 UI 组件/样式（仅生成绑定 `core-contract.ts` 随 2 个新 P19 命令更新）。
 - 私有日志/报告仍只在本地 ignored；clean 分支 0 个 `workspace/intake` 文件。
@@ -96,3 +96,13 @@
 - 回执：`.project-local/runs/be268a2d33/dsh-r4-final-01-domain`、`-02-api`、`-03-pytest`、`-04-tauri`、`-05-build`、`-06b-realcore`（本地 ignored）。复跑入口：`dsh-r4-final-*` 对应命令；Tauri 全量用 `.project-local/tmp/run_tauri_all_r3.cmd`；真实 Core 探针 `.project-local/tmp/r4_real_core_probe.py`（先 `--qualify-core-build` 当前提交）。
 - 生成器：`generate_model_provider_contract.py --check`、`generate_public_research_egress_contract.py --check`、`generate_public_research_p05_contract.py --check`。
 - 不调用真实模型/公网/凭据；不写 C 盘；不 commit/push/merge main/发布（本提交由 lead 在本地分支完成，未推送）。
+
+
+## 9. R4 增量封存（不重建 R3 完整副本）
+
+- R3 原封存 `.project-local/sealed/20261225-dsh-backend-r3/` 未改：public ZIP SHA-256 `763be5984474fb485f54fb83d006c1511643ae472e5bac1d74b00d2148255ba5`、evidence ZIP SHA-256 `324c154a1eb49ef58a95d62f99cc58ecc6e5ba2cc72873ec29e3e4c2c541dad9`；仅在本地 `r4-evidence/r3-evidence-preservation.json` 记录身份/引用。
+- R4 增量 delta：`.project-local/sealed/20261225-dsh-backend-r4-delta/`（`status=PASS`，`r3_full_seal_not_rebuilt=true`）
+  - `dsh-20261225-r4-public-delta.zip`：仅 R4 clean `692be2cd..f255cb45` 的 **35 个非证据路径**（1,379,696 B；SHA-256 `7702ee88f8cd739096c7761fa42ee163731edda601f91900cdd9910b736715e5`），含 `R4-PUBLIC-DELTA-MANIFEST.json`；
+  - `dsh-20261225-r4-sanitized-evidence-delta.zip`：仅 **9 个** R4 新增报告/保全清单的脱敏副本（62,926 B；SHA-256 `b57f29bfd2cb59d0644ef9f3d08075111badd5495ff751d852b137af179668c9`），**不含 R3 全量证据副本与 raw logs**；
+  - `SEAL-MANIFEST.json`/`SHA256SUMS` 记录 R3 引用与回读结果；公开/证据增量脱敏后本机路径/凭据残留 0；members SHA/CRC 回读一致。
+- R4 原始回执/日志仍在 `.project-local/runs/be268a2d33/` 本地；交付的 `R4-FINAL-VERIFICATION.md`、`R4-MODEL-P19.md`、`R4-P05-EGRESS-CONTRACT.md` 等私有报告仅以脱敏 delta 副本进入上述 evidence delta，不进入 clean/公开 ZIP。

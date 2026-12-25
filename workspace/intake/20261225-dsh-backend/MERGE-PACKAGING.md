@@ -51,9 +51,23 @@
 - 保留：`31f0480b`/`f066be4d`/`2842f53f` 未改；`2842f53f` 仍是 clean 祖先；R2 clean `2842f53f` 成果保留。远端 `6f32dc8b..9b8fef0b` 的 26 个文件（DOT 最新前端、SUP-045 权威文档等）在 clean 与 `9b8fef0b` 逐文件相同。
 - 本地证据现 150 个文件（含 R3 报告）；R3 公开/脱敏封存输出 `.project-local/sealed/20261225-dsh-backend-r3/`：public `2,054,219` B / SHA `763be5984474fb485f54fb83d006c1511643ae472e5bac1d74b00d2148255ba5`（相对 `9b8fef0b` 的 137 个非证据路径，脱敏副本）；sanitized evidence `437,374` B / SHA `324c154a1eb49ef58a95d62f99cc58ecc6e5ba2cc72873ec29e3e4c2c541dad9`（150 个本地文件脱敏副本，原文件 SHA 不变）；`status=PASS`，public/evidence 本机路径与凭据残留 0。以该目录 `SEAL-MANIFEST.json`/`SHA256SUMS` 为准。
 
+### 第四轮（R4）增量与 delta 封存（2026-12-26）
+
+- **基线保留**：R3 冻结 dev `9c677ebd` / clean `df6754f2` 及 R3 封存包保持原样（public ZIP SHA `763be598…`、evidence ZIP SHA `324c154a…`；未重建完整副本）。R4 增量合并 DOT 最新前端 **`19647549`**（R3 合并 `9b8fef0b` 后新增 3 个前端修复；13 文件与远端逐文件相同）。
+- **R4 提交**：dev 代码 **`da285d1a`**（tree `dfca5bb5`）→ 回执/文档 **`64608c84`**（tree `6cbdd5d1`）；clean 代码 **`45b346aa`**（tree `a3d70bc1`）→ 回执文档同步 **`f255cb45`**（tree `3b299fb8`，最终 clean HEAD）。R4 clean 相对 `692be2cd`（R3+19647549）改 **35 个非证据路径**（33 实现/合同/测试/夹具 + 2 公开文档更新；0 个 `workspace/intake`）；相对 `9b8fef0b` 共 166 个非证据路径；非 workspace 与 dev `64608c84` 一致。
+- **R4 增量封存**（只增不重建，输出 `.project-local/sealed/20261225-dsh-backend-r4-delta/`，`status=PASS`，R3 完整包未动）：
+
+| 增量封存件 | 内容 | 字节 | SHA-256 |
+| --- | --- | ---: | --- |
+| `dsh-20261225-r4-public-delta.zip` | 仅 R4 相对 `692be2cd` 的 **35 个非证据路径**（从 clean `f255cb45` 取出；脱敏公开副本；含 `R4-PUBLIC-DELTA-MANIFEST.json`） | 1,379,696 | `7702ee88f8cd739096c7761fa42ee163731edda601f91900cdd9910b736715e5` |
+| `dsh-20261225-r4-sanitized-evidence-delta.zip` | 仅 R4 **9 个**新增报告/保全清单的脱敏副本（R4-MODEL-P19、R4-P05、R4-INDEX、R4-FINAL、r4-evidence 保全 JSON/路径清单、r3 清单引用；**不含 R3 全量证据副本，不含 raw logs**） | 62,926 | `b57f29bfd2cb59d0644ef9f3d08075111badd5495ff751d852b137af179668c9` |
+| `SEAL-MANIFEST.json` / `SHA256SUMS` | 增量身份、R3 完整封存引用（public `763be598…` / evidence `324c154a…`）、回读与脱敏结果 | — | 见该目录 `SHA256SUMS` |
+
+增量封存复核：`public files=35`、`evidence delta files=9`；members SHA/CRC 回读一致；脱敏后本机路径残留 0、疑似凭据命中 0；`r3_full_seal_not_rebuilt=true`。原始 R4 日志/回执仍在本地 ignored evidence root，不随公开包发布。
+
 ## 3. 使用边界
 
-- 可合流对象是 `work/aaos-dsh-backend-20261225-merge` 上的非证据提交（`b06b49a4` 起）；不得把 `work/aaos-dsh-backend-20261225` 中含 132 个本地证据/日志文件的提交原样推到公开仓库。
+- 可合流对象是 `work/aaos-dsh-backend-20261225-merge` 上的非证据提交（`b06b49a4` 起，至 R4 clean `f255cb45`）；不得把 `work/aaos-dsh-backend-20261225` 中含 150+ 个本地证据/日志文件的提交原样推到公开仓库。
 - 原始证据保存在 `.project-local/runs/...` 与 `workspace/intake/20261225-dsh-backend/`（仅本地/私有用途）；对外只使用 `sanitized-evidence` 封存包或经审查的脱敏摘要。
 - 脱敏不能把真实证据变得“更强”：`sanitized-evidence` 只证明原有测试读数的脱敏副本，原回执仍在 `.project-local/runs`；不含真实库、凭据、用户资料、模型/设备输出。
 - 未 push、未合并、未发布；合并/主线晋升仍需 Owner 明确授权与完整同候选验收。
