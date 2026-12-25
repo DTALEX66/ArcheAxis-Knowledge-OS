@@ -104,14 +104,22 @@ def test_schema_is_valid_and_the_registry_snapshot_conforms():
         assert snapshot["sdk_pins"][name]["installed"] is False
     assert snapshot["sdk_pins"]["lmstudio"]["version"] == "2.0.0"
     assert snapshot["sdk_pins"]["local-kokoro"] is None
-    # No price, credential or endpoint claims in the snapshot. Historical research price info is
-    # not a real-time price; official links are provenance, not keys.
+    # No price, credential or endpoint claims in the snapshot. The raw upstream files contain
+    # historical public catalog prices and endpoint/documentation URLs, but the generated snapshot
+    # drops them; historical prices are not real-time prices and links are provenance, not keys.
     blob = REGISTRY_PATH.read_text(encoding="utf-8")
-    for forbidden in ("pricing", "perMillionTokens", "apiKey", "api_key", "baseUrl", "real prices:"):
+    for forbidden in (
+        "pricing", "perMillionTokens", "apiKey", "api_key", "baseUrl", "endpointConfigs",
+        "real prices:",
+    ):
         assert forbidden not in blob, forbidden
     notes = "\n".join(snapshot["policy"]["notes"]).lower()
     assert "not a real-time price" in notes
     assert "not api keys or credentials" in notes
+    assert "historical public catalog data" in notes
+    assert "historical public price fields" in notes
+    assert "endpoint/documentation urls" in notes
+    assert "drops" in notes
     assert snapshot["policy"]["real_prices"] is False
     assert snapshot["policy"]["real_calls"] is False
     assert snapshot["policy"]["auto_authorize"] is False
@@ -280,14 +288,31 @@ def test_resolved_route_fixture_is_valid_and_cannot_claim_execution_or_fallback(
     embedding["embedding_identity"] = {
         "existing_model_id": None, "index_model_id": INDEX_EMBEDDING, "preserved": False,
         "state": "NO_EXISTING_BINDING", "migration": "NOT_PERFORMED",
+        "index_persisted": False, "dimension": "UNKNOWN", "model_version": "UNVERIFIED",
+        "identity_basis": "NO_V1_BINDING",
     }
     embedding["legacy_configuration"]["v1_purpose"] = "embedding"
     embedding["legacy_configuration"]["permission_gate"] = "search.semantic"
     assert not errors("ResolvedRoute", embedding), errors("ResolvedRoute", embedding)
+    for name, mutate in {
+        "missing index_persisted": lambda v: v["embedding_identity"].pop("index_persisted"),
+        "missing dimension": lambda v: v["embedding_identity"].pop("dimension"),
+        "missing model_version": lambda v: v["embedding_identity"].pop("model_version"),
+        "missing identity_basis": lambda v: v["embedding_identity"].pop("identity_basis"),
+        "claims a persistent index": lambda v: v["embedding_identity"].__setitem__("index_persisted", True),
+        "invents a dimension": lambda v: v["embedding_identity"].__setitem__("dimension", 1536),
+        "invents a model version": lambda v: v["embedding_identity"].__setitem__("model_version", "0.6b-verified"),
+        "invents model-id-only basis": lambda v: v["embedding_identity"].__setitem__("identity_basis", "MODEL_ID_ONLY"),
+    }.items():
+        bad = copy.deepcopy(embedding)
+        mutate(bad)
+        assert errors("ResolvedRoute", bad), name
     preserved = copy.deepcopy(embedding)
     preserved["embedding_identity"] = {
         "existing_model_id": INDEX_EMBEDDING, "index_model_id": INDEX_EMBEDDING, "preserved": True,
         "state": "PRESERVED", "migration": "NOT_REQUIRED",
+        "index_persisted": False, "dimension": "UNKNOWN", "model_version": "UNVERIFIED",
+        "identity_basis": "FULL_V1_IDENTITY_MATCH",
     }
     preserved["legacy_configuration"].update({
         "revision": 1, "binding_present": True, "profile_id": "local-embed",
@@ -441,7 +466,11 @@ def test_captured_core_responses_conform_to_schema_and_r4_semantics():
     assert identity == {
         "existing_model_id": None, "index_model_id": INDEX_EMBEDDING, "preserved": False,
         "state": "NO_EXISTING_BINDING", "migration": "NOT_PERFORMED",
+        "index_persisted": False, "dimension": "UNKNOWN", "model_version": "UNVERIFIED",
+        "identity_basis": "NO_V1_BINDING",
     }
+    assert identity["identity_basis"] == "NO_V1_BINDING" and identity["preserved"] is False
+    assert identity["index_persisted"] is False
     assert embedding["legacy_configuration"]["binding_present"] is False
     assert embedding["legacy_configuration"]["permission_gate"] == "search.semantic"
     assert embedding["legacy_configuration"]["permission_gate_state"] == "ENABLED"
@@ -449,12 +478,18 @@ def test_captured_core_responses_conform_to_schema_and_r4_semantics():
         "REGISTERED", "SDK_NOT_INSTALLED", "EXISTING_CHANNEL_NOT_WIRED", "NOT_GRANTED",
     ]
 
-    # With a matching v1 binding: preserved=true, migration not required, safe legacy facts only.
+    # With a complete matching v1 binding identity: preserved=true, migration not required, safe
+    # legacy facts only; still no persistent vector index and no invented dimension/version.
     preserved = routes["resolve-embedding-preserved"]
     assert preserved["embedding_identity"] == {
         "existing_model_id": INDEX_EMBEDDING, "index_model_id": INDEX_EMBEDDING, "preserved": True,
         "state": "PRESERVED", "migration": "NOT_REQUIRED",
+        "index_persisted": False, "dimension": "UNKNOWN", "model_version": "UNVERIFIED",
+        "identity_basis": "FULL_V1_IDENTITY_MATCH",
     }
+    # `preserved: true` is only coherent with the complete-identity basis, never model-id-only.
+    assert preserved["embedding_identity"]["identity_basis"] == "FULL_V1_IDENTITY_MATCH"
+    assert preserved["embedding_identity"]["index_persisted"] is False
     legacy = preserved["legacy_configuration"]
     assert legacy["revision"] == 1
     assert legacy["binding_present"] is True and legacy["profile_id"] == "local-embed"
@@ -567,12 +602,44 @@ def test_vendored_upstream_blobs_sha256_and_license_are_recomputable():
     assert "config/model-providers/LICENSE" not in vendored
 
     notice = (ROOT / "config/model-providers/NOTICE.md").read_text(encoding="utf-8")
+    notice_flat = " ".join(notice.split()).lower()
+    # The raw upstream snapshot really does carry historical public prices and endpoint URLs;
+    # NOTICE must say so and must not repeat the old "No prices are vendored" contradiction.
+    raw_models = json.loads((UPSTREAM / "data/models.json").read_text(encoding="utf-8"))["models"]
+    priced = [m for m in raw_models if "pricing" in m and "perMillionTokens" in json.dumps(m["pricing"])]
+    assert len(priced) >= 500, len(priced)
+    raw_providers = json.loads((UPSTREAM / "data/providers.json").read_text(encoding="utf-8"))["providers"]
+    assert any("endpointConfigs" in p and "baseUrl" in json.dumps(p["endpointConfigs"]) for p in raw_providers)
+    assert "api.siliconflow.cn" in (UPSTREAM / "data/providers.json").read_text(encoding="utf-8")
+    # The raw `metadata.website.apiKey` entries are public console/documentation URLs, not keys.
+    def api_key_urls(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "apiKey":
+                    yield value
+                yield from api_key_urls(value)
+        elif isinstance(node, list):
+            for item in node:
+                yield from api_key_urls(item)
+    raw_key_urls = list(api_key_urls(json.loads((UPSTREAM / "data/providers.json").read_text(encoding="utf-8"))))
+    assert raw_key_urls and all(isinstance(v, str) and v.startswith("https://") for v in raw_key_urls)
+    # The curated snapshot drops those raw endpoint hosts and prices.
+    snapshot_blob = REGISTRY_PATH.read_text(encoding="utf-8")
+    assert "api.siliconflow.cn" not in snapshot_blob and "perMillionTokens" not in snapshot_blob
+    assert "no prices are vendored" not in notice.lower()
+    assert "No prices are vendored or claimed" not in notice
+    for phrase in (
+        "historical public catalog data", "historical public price fields",
+        "endpoint/documentation URLs", "drops", "metadata.website.apiKey",
+        "console/documentation URLs, not API keys",
+    ):
+        assert phrase.lower() in notice_flat, phrase
     for needle in (
-        COMMIT, "MIT", "AGPL-3.0", "no prices", "not invoked", "not a real-time price",
+        COMMIT, "MIT", "AGPL-3.0", "not invoked", "not a real-time price",
         "not api keys or credentials", "local duplicate", "eight", "LICENSE",
         "8 real upstream source files + 1 local duplicate",
     ):
-        assert needle.lower() in notice.lower(), needle
+        assert needle.lower() in notice_flat, needle
     assert "providers.json` is **not** a ninth upstream path" in notice
     # The generator recomputes both the snapshot and the TypeScript DTO, and reports no drift.
     result = subprocess.run([sys.executable, "-B", GENERATOR, "--check"], cwd=ROOT,

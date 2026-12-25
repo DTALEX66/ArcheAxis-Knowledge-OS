@@ -7,12 +7,15 @@ Inputs (tracked, fixed):
   - packages/contracts/v1/model-provider.schema.json
 
 Outputs:
-  - config/model-providers/registry.json      curated read-only snapshot (no prices/credentials)
+  - config/model-providers/registry.json      curated read-only snapshot (price/endpoint/documentation-URL fields dropped, no credentials)
   - packages/contracts/generated/model-provider-contract.ts   types + strict runtime validator
 
 The curated selection (providers, models, purposes, SDK pins) is the constant table below;
 the upstream blobs and SHA-256 values are verified against the pinned commit before writing,
-so the snapshot is recomputable from the vendored files. Upstream prices are never copied.
+so the snapshot is recomputable from the vendored files. The unmodified vendored upstream raw
+files contain historical public catalog data, including historical public price fields and
+endpoint/documentation URLs; the generated runtime snapshot drops all of those fields. Nothing
+here is a real-time price, contains a personal credential or issues a request.
 
 Usage:
     python scripts/contracts/generate_model_provider_contract.py
@@ -300,12 +303,13 @@ def build_registry(root: Path) -> dict:
             "real_calls": False,
             "implicit_fallback": False,
             "notes": [
-                "Catalog metadata only: upstream price fields, credentials, endpoints and account data are dropped. Historical research price information in the source materials is not a real-time price; this registry declares no prices and makes no cost promise.",
+                "Catalog metadata only: the generated snapshot drops upstream price, credential, endpoint and account fields. Historical research price information in the source materials is not a real-time price; this registry declares no prices and makes no cost promise.",
+                "The vendored upstream raw files (upstream/) include historical public catalog data: historical public price fields and endpoint/documentation URLs. They are kept only for provenance and recomputation; the generated runtime snapshot drops price, endpoint and documentation URL fields.",
                 "Official repository/documentation links are provenance only, not API keys or credentials. The registry contains no secrets, grants no call authorization, and any outbound call still needs the existing per-call owner grant and credential.",
                 "The registry and resolver never enable, authorize or invoke a model. Real calls: 0; cloud use needs separate per-call owner authorization.",
                 "Only the pinned SDK versions in sdk_pins are accepted; installed means that exact pinned version is present. No pinned SDK is confirmed installed in this checkout; the existing LM Studio worker's ignored package directory is absent, so every installed flag is false.",
                 "Default routing names one provider. Implicit cross-provider fallback is refused; explicit candidates are listed but never attempted by this resolver.",
-                "Embedding identity stays the existing semantic.rs fixed model; changing it is refused with NEEDS_INDEX_REBUILD until a separate index migration is accepted.",
+                "Embedding index identity = fixed model on local LM Studio OpenAI-compatible endpoint (v1 protocol openai, http://127.0.0.1:1234/v1, no credential). preserved=true requires every existing v1 embedding binding to match that complete identity; no persistent vector index exists or is migrated.",
                 "R4: catalog.source_files pins the eight real upstream paths; the root providers.json is recorded separately under local_duplicates as a byte-identical copy of data/providers.json. LICENSE is vendored separately as license_file and is not a source component.",
                 "document_check worker configuration and the existing local Kokoro voice channel are not wired to this resolver.",
                 "Only the MIT provider-registry package data is vendored; the Cherry Studio application (AGPL-3.0) is not copied.",
@@ -353,7 +357,7 @@ def generate(root: Path) -> tuple:
         f"// GENERATED from {SCHEMA}. Do not hand edit.\n"
         f"// Schema SHA256: {hashlib.sha256(schema_raw).hexdigest()}\n"
         f"// Registry SHA256: {hashlib.sha256(registry_text.encode('utf-8')).hexdigest()}\n"
-        f"// Source catalog: @cherrystudio/provider-registry 0.11.3 @ {COMMIT} (MIT); no prices, no calls.\n"
+        f"// Source catalog: @cherrystudio/provider-registry 0.11.3 @ {COMMIT} (MIT); snapshot drops price/endpoint/documentation-url fields; no calls.\n"
     )
     content += "\n".join(
         "export type " + name + " = " + bench.ts(node) + ";"

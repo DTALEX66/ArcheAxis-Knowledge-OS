@@ -188,13 +188,17 @@
     "EmbeddingIdentity": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["existing_model_id", "index_model_id", "preserved", "state", "migration"],
+      "required": ["existing_model_id", "index_model_id", "preserved", "state", "migration", "index_persisted", "dimension", "model_version", "identity_basis"],
       "properties": {
         "existing_model_id": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 256}, {"type": "null"}]},
         "index_model_id": {"const": "text-embedding-qwen3-embedding-0.6b"},
         "preserved": {"type": "boolean"},
         "state": {"enum": ["PRESERVED", "NO_EXISTING_BINDING"]},
-        "migration": {"enum": ["NOT_REQUIRED", "NOT_PERFORMED"]}
+        "migration": {"enum": ["NOT_REQUIRED", "NOT_PERFORMED"]},
+        "index_persisted": {"const": false},
+        "dimension": {"const": "UNKNOWN"},
+        "model_version": {"const": "UNVERIFIED"},
+        "identity_basis": {"enum": ["FULL_V1_IDENTITY_MATCH", "NO_V1_BINDING"]}
       }
     },
     "LegacyConfiguration": {

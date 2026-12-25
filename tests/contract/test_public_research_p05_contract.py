@@ -2,7 +2,8 @@
 Tauri command/payload alignment and old-history / anti-bypass rules.
 
 The single P05 schema source is packages/contracts/v1/public-research-p05.schema.json. It embeds
-the R3 egress definitions verbatim (the R3 egress schema is untouched) and copies the canonical
+the R3 egress definitions verbatim (R4.1 tightened the shared control/Unicode/UTF-8 bounds and the
+34-code grant/revoke/search refusal enum in both schemas together) and copies the canonical
 response DTO definitions from core-document.schema.json; both equalities are asserted below so
 there is no silent second truth. Real Core HTTP conformance and the captured real response bodies
 live in crates/archeaxis-api/tests/public_research_egress.rs
@@ -25,7 +26,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError, validators
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "packages" / "contracts" / "v1"
@@ -55,6 +56,46 @@ GRANT_SCHEMA = "archeaxis.public-research-egress-grant/v1"
 DESTINATION = "public_research"
 HIT_ID = "stackexchange:academia:question:69100"
 RETRIEVED_AT = "2026-10-21T00:00:00Z"
+
+
+# R4.1: the shared control / Unicode / UTF-8 bounds mirror Rust (char::is_control, str::trim on
+# Unicode White_Space, UTF-8 byte limits). Plain Draft 2020-12 validators treat the declared
+# x-aaos-* keywords as annotations; this extended validator and the generated TS DTO both enforce
+# them, so Python and Node agree on every boundary example below.
+def _is_well_formed(value: str) -> bool:
+    index = 0
+    while index < len(value):
+        code = ord(value[index])
+        if 0xD800 <= code <= 0xDBFF:
+            following = ord(value[index + 1]) if index + 1 < len(value) else -1
+            if not 0xDC00 <= following <= 0xDFFF:
+                return False
+            index += 2
+            continue
+        if 0xDC00 <= code <= 0xDFFF:
+            return False
+        index += 1
+    return True
+
+
+def _x_aaos_well_formed(validator, expected, instance, schema):
+    if expected is True and isinstance(instance, str) and not _is_well_formed(instance):
+        yield ValidationError("string is not well-formed Unicode (unpaired UTF-16 surrogate)")
+
+
+def _x_aaos_max_utf8(validator, limit, instance, schema):
+    if isinstance(instance, str) and _is_well_formed(instance):
+        if len(instance.encode("utf-8")) > limit:
+            yield ValidationError(f"string exceeds {limit} UTF-8 bytes")
+
+
+ExtendedDraft202012Validator = validators.extend(
+    Draft202012Validator,
+    {
+        "x-aaos-well-formed-unicode": _x_aaos_well_formed,
+        "x-aaos-max-utf8-bytes": _x_aaos_max_utf8,
+    },
+)
 
 EXPECTED_COMMANDS = {
     "public_research_egress_grant": "POST /api/v1/research/public/egress-grants",
@@ -94,7 +135,7 @@ def validator_for(definition: str) -> Draft202012Validator:
     assert definition in payload["$defs"], definition
     wrapper = {"$schema": payload["$schema"], "$defs": payload["$defs"], "$ref": f"#/$defs/{definition}"}
     Draft202012Validator.check_schema(wrapper)
-    return Draft202012Validator(wrapper)
+    return ExtendedDraft202012Validator(wrapper)
 
 
 def core_validator_for(definition: str) -> Draft202012Validator:
@@ -600,6 +641,138 @@ ROOT_NEGATIVE = [
 ]
 
 
+# --------------------------------------------------------------------------- R4.1 control / Unicode / UTF-8 boundaries
+
+# Expected sides follow Request::validate and valid_purpose in
+# crates/archeaxis-domain/src/public_research.rs, also implemented by Rust Core HTTP and the
+# Tauri preflight:
+#   query:   Rust trim non-empty; <=1000 code points; <=4000 UTF-8 bytes; no char::is_control.
+#   purpose: equal to its own Rust trim and non-empty; <=128 UTF-8 bytes; no char::is_control.
+# Rust trim removes Unicode White_Space (including U+00A0 and U+3000, but NOT U+FEFF);
+# char::is_control is U+0000-U+001F and U+007F-U+009F. Lone UTF-16 surrogates are not well-formed
+# Unicode and are rejected like Rust's UTF-8-only &str / serde_json. Query keeps legal leading,
+# interior and trailing whitespace; purpose keeps legal interior whitespace only.
+BOUNDARY_CONTROLS = [
+    ("NUL", "\u0000"),
+    ("C0-01", "\u0001"),
+    ("C0-1F", "\u001f"),
+    ("DEL-7F", "\u007f"),
+    ("C1-85", "\u0085"),
+    ("C1-9F", "\u009f"),
+]
+
+
+def _boundary_examples():
+    positive, negative = [], []
+
+    def add(field: str, value: str, ok: bool, label: str) -> None:
+        for prefix, definition, make in (
+            ("search", "P05SearchRequest", search_request),
+            ("grant", "EgressGrantCreateRequest", grant_create),
+        ):
+            bucket = positive if ok else negative
+            bucket.append((f"{prefix}-{field}-{label}", definition, make(**{field: value})))
+
+    for name, control in BOUNDARY_CONTROLS:
+        for position, value in (
+            ("lead", control + "why"),
+            ("mid", "wh" + control + "y"),
+            ("trail", "why" + control),
+        ):
+            add("query", value, False, f"control-{name}-{position}")
+            add("purpose", value, False, f"control-{name}-{position}")
+
+    for name, value in (
+        ("lone-high-mid", "a\ud800b"),
+        ("lone-low-mid", "a\udc00b"),
+        ("reversed-pair", "a\udc00\ud800b"),
+        ("lone-high-lead", "\ud800ab"),
+        ("lone-low-trail", "ab\udc00"),
+    ):
+        add("query", value, False, f"surrogate-{name}")
+        add("purpose", value, False, f"surrogate-{name}")
+
+    for label, value in (
+        ("spaces-lead-trail", "  spaced repetition  "),
+        ("spaces-inner", "spaced   repetition"),
+        ("nbsp-inner", "a\u00a0b"),
+        ("em-space-inner", "a\u2003b"),
+        ("space-nbsp-lead", " \u00a0a"),
+        ("cjk-emoji-combining", "检索 😀 e\u0301"),
+        ("bom-only", "\ufeff"),
+        ("bom-lead", "\ufeffab"),
+        ("ascii-1000", "a" * 1000),
+        ("cjk-1000-3000bytes", "检" * 1000),
+        ("emoji-999-3996bytes", "😀" * 999),
+        ("emoji-1000-4000bytes", "😀" * 1000),
+        ("ascii-999-plus-emoji", "a" * 999 + "😀"),
+    ):
+        add("query", value, True, label)
+
+    for label, value in (
+        ("empty", ""),
+        ("ascii-spaces", "   "),
+        ("nbsp-only", "\u00a0"),
+        ("em-space-only", "\u2003"),
+        ("ideographic-space-only", "\u3000"),
+        ("ascii-1001", "a" * 1001),
+        ("ascii-4000-over-chars", "a" * 4000),
+        ("cjk-1001", "检" * 1001),
+        ("emoji-1000-plus-ascii-4001bytes", "😀" * 1000 + "a"),
+        ("emoji-999-plus-abcd-4000bytes-1003chars", "😀" * 999 + "abcd"),
+        ("tab-middle", "a\tb"),
+        ("newline-middle", "a\nb"),
+    ):
+        add("query", value, False, label)
+
+    for label, value in (
+        ("plain", "synthetic public egress test"),
+        ("single", "a"),
+        ("single-cjk", "用"),
+        ("ascii-128", "p" * 128),
+        ("cjk-42-plus-2ascii-128bytes", "检" * 42 + "ab"),
+        ("cjk-42-plus-2ascii-128bytes-b", "用" * 42 + "ab"),
+        ("cjk-word", "用途说明"),
+        ("cjk-emoji", "公开检索 😀"),
+        ("spaces-inner", "a  b"),
+        ("nbsp-inner", "a\u00a0b"),
+        ("ideographic-space-inner", "a\u3000b"),
+        ("feff-lead", "\ufeffwhy"),
+        ("feff-trail", "why\ufeff"),
+        ("feff-only", "\ufeff"),
+        ("feff-inner", "wh\ufeffy"),
+    ):
+        add("purpose", value, True, label)
+
+    for label, value in (
+        ("empty", ""),
+        ("ascii-spaces", "   "),
+        ("nbsp-only", "\u00a0"),
+        ("lead-space", " why"),
+        ("trail-space", "why "),
+        ("lead-nbsp", "\u00a0why"),
+        ("trail-nbsp", "why\u00a0"),
+        ("lead-ideographic-space", "\u3000why"),
+        ("trail-ideographic-space", "why\u3000"),
+        ("lead-tab", "\twhy"),
+        ("trail-tab", "why\t"),
+        ("lead-newline", "\nwhy"),
+        ("trail-newline", "why\n"),
+        ("ascii-129", "p" * 129),
+        ("cjk-43-129bytes", "检" * 43),
+        ("cjk-42-plus-3ascii-129bytes", "检" * 42 + "abc"),
+        ("ascii-128-plus-a", "p" * 128 + "a"),
+    ):
+        add("purpose", value, False, label)
+
+    return positive, negative
+
+
+_BOUNDARY_POSITIVE, _BOUNDARY_NEGATIVE = _boundary_examples()
+POSITIVE += _BOUNDARY_POSITIVE
+NEGATIVE += _BOUNDARY_NEGATIVE
+
+
 # --------------------------------------------------------------------------- schema structural gates
 
 def _object_nodes(node):
@@ -690,7 +863,8 @@ def test_p05_schema_is_draft_2020_12_strict_complete_and_reuses_verified_defs():
             assert ref.rsplit("/", 1)[-1] in defs, (name, ref)
     _assert_acyclic(defs)
 
-    # The R3 egress schema stays untouched AND the P05 schema embeds its definitions verbatim.
+    # The R3 egress schema shares the R4.1 bounds/refusal definitions AND the P05 schema embeds
+    # those definitions verbatim (one truth, no silent divergence).
     r3 = egress_schema()
     for name, node in r3["$defs"].items():
         assert defs[name] == node, f"P05 {name} drifted from R3 egress schema"
@@ -711,13 +885,27 @@ def test_p05_schema_is_draft_2020_12_strict_complete_and_reuses_verified_defs():
         "P05ReceiptDto", "P05JournalDto", "P05CancelDto", "P05SelectionDto", "P05Refusal",
     ], root_refs
 
-    # P05 Refusal enum is the complete real handler-code set, a strict superset of the R3 enum.
+    # P05 Refusal enum is the complete real handler-code set (49); the R3 egress enum is the
+    # exact 34-code union of the three egress routes (grant / revoke / search), a strict subset.
     enum = defs["P05RefusalReasonCode"]["enum"]
     assert len(enum) == len(set(enum)) == 49
     assert set(enum) == set(REFUSAL_CODES)
     assert set(enum) == set().union(*ROUTE_REFUSALS.values())
     r3_enum = set(r3["$defs"]["PublicResearchEgressRefusal"]["properties"]["reason_code"]["enum"])
-    assert r3_enum <= set(enum)
+    assert len(r3_enum) == len(r3["$defs"]["PublicResearchEgressRefusal"]["properties"]["reason_code"]["enum"]) == 34
+    assert r3_enum == set().union(*(ROUTE_REFUSALS[route] for route in ("search", "grant", "revoke")))
+    assert r3_enum < set(enum)
+    assert set(enum) - r3_enum == {
+        "public_query_request_invalid", "public_query_not_found", "public_query_cancel_unavailable",
+        "public_query_execution_epoch_changed", "public_query_not_selectable",
+        "public_channel_not_found", "public_hit_not_found", "public_hit_invalid",
+        "public_raw_source_missing", "public_raw_source_read_failed",
+        "public_raw_source_identity_changed", "public_raw_source_bytes_unavailable",
+        "public_derived_source_write_failed", "public_selection_bounds",
+        "public_selection_write_unavailable",
+    }
+    for code in ("workspace_identity_or_restore_changed", "workspace_read_unavailable", "public_query_bounds"):
+        assert code in r3_enum, code
     assert "public_query_egress_not_admitted" not in enum
     assert "public_query_egress_not_admitted" in defs["P05Refusal"]["description"] or "not_admitted" in defs["P05RefusalReasonCode"]["description"]
 
@@ -815,7 +1003,7 @@ def test_p05_negative_examples_are_rejected_by_the_schema(label, definition, pay
 
 
 def test_p05_root_union_accepts_every_family_and_rejects_smuggled_or_legacy_bypass_shapes():
-    root = Draft202012Validator(schema())
+    root = ExtendedDraft202012Validator(schema())
     for name, _, value in POSITIVE:
         assert not list(root.iter_errors(value)), f"{name} must be root-valid"
     for label, value in ROOT_NEGATIVE:
@@ -823,6 +1011,64 @@ def test_p05_root_union_accepts_every_family_and_rejects_smuggled_or_legacy_bypa
     # A legacy replay is a root-valid request, but it can never authorize a new search via Tauri.
     assert valid(legacy_replay(), "P05LegacyPublicResearchSearchReplayRequest")
     assert not valid(legacy_replay(), "P05SearchRequest")
+
+
+def test_p05_r41_control_unicode_utf8_bounds_are_schema_metadata_and_python_validated():
+    payload = schema()
+    defs = payload["$defs"]
+    r3 = egress_schema()
+
+    # The old \\S shortcuts are the regression root cause: \\S matches NUL/C0/C1 in JavaScript and
+    # Python, and treats U+FEFF as whitespace unlike Rust str::trim. The explicit classes replace
+    # them; the surrogate range plus the x-aaos-* extensions make both languages agree with Rust.
+    for name, max_length, max_bytes in (("EgressQueryText", 1000, 4000), ("EgressPurpose", 128, 128)):
+        node = defs[name]
+        assert "\\S" not in node["pattern"], name
+        assert "\\u0000-\\u001f\\u007f-\\u009f" in node["pattern"], name
+        assert "\\ud800-\\udfff" in node["pattern"], name
+        assert "\\u00a0" in node["pattern"] and "\\u3000" in node["pattern"], name
+        assert "\\ufeff" not in node["pattern"], name
+        assert node["maxLength"] == max_length, name
+        assert node["x-aaos-well-formed-unicode"] is True, name
+        assert node["x-aaos-max-utf8-bytes"] == max_bytes, name
+        assert "x-aaos-max-utf8-bytes" in node["description"] and "x-aaos-well-formed-unicode" in node["description"], name
+        assert node == r3["$defs"][name], name
+
+    # Plain Draft 2020-12 ignores the x-* annotations: the 43-CJK (129 UTF-8 byte) purpose is
+    # accepted there, rejected by the extended validator and by the generated TS DTO. Lone
+    # surrogates are rejected by the pattern itself in both plain Python and Node (RegExp 'u').
+    plain_purpose = Draft202012Validator({"$schema": payload["$schema"], "$defs": defs, "$ref": "#/$defs/EgressPurpose"})
+    assert not list(plain_purpose.iter_errors("检" * 43))
+    assert not valid("检" * 43, "EgressPurpose")
+    assert valid("检" * 42 + "ab", "EgressPurpose")
+    assert list(plain_purpose.iter_errors("a\ud800b"))
+    for surrogate in ("a\ud800b", "a\udc00b", "a\udc00\ud800b"):
+        assert not valid(search_request(query=surrogate), "P05SearchRequest"), repr(surrogate)
+        assert not valid(search_request(purpose=surrogate), "P05SearchRequest"), repr(surrogate)
+
+    # Refusal consumer boundary: unknown codes fail closed on both envelopes; the old R3 envelope
+    # is complete for grant/revoke/search only, read/list/cancel/materialize require P05Refusal.
+    assert not valid({"reason_code": "public_query_egress_invented", "knowledge_admission": "not_executed"}, "P05Refusal")
+    p05_refusal = defs["P05Refusal"]
+    r3_refusal = r3["$defs"]["PublicResearchEgressRefusal"]
+    assert "P05Refusal" in r3_refusal["description"] and "49" in r3_refusal["description"]
+    assert "34" in p05_refusal["description"] or "34" in defs["PublicResearchEgressRefusal"]["description"]
+    assert refusals_accept(r3_refusal, "public_query_not_found") is False
+    assert refusals_accept(r3_refusal, "workspace_read_unavailable") is True
+    assert refusals_accept(defs["PublicResearchEgressRefusal"], "public_query_not_found") is False
+    assert refusals_accept(defs["PublicResearchEgressRefusal"], "public_query_bounds") is True
+    assert valid(refusal("public_query_not_found"), "P05Refusal")
+
+
+def refusals_accept(node: dict, code: str) -> bool:
+    enum = node["properties"]["reason_code"]["enum"]
+    wrapper = {
+        "$schema": schema()["$schema"],
+        "$defs": {"PublicResearchEgressRefusal": node},
+        "$ref": "#/$defs/PublicResearchEgressRefusal",
+    }
+    validator = ExtendedDraft202012Validator(wrapper)
+    return not list(validator.iter_errors({"reason_code": code, "knowledge_admission": "not_executed"}))
 
 
 def test_p05_refusal_codes_are_exactly_the_real_core_handler_codes():
@@ -928,9 +1174,11 @@ def test_p05_generator_check_detects_schema_and_dto_drift(tmp_path):
 
 def _run_node(script: str, payload: dict, tmp_path: Path) -> subprocess.CompletedProcess:
     # The mapping (all P05 positives/negatives plus captured Core responses) exceeds the Windows
-    # command-line limit, so pass it through a file in the caller's temporary directory.
+    # command-line limit, so pass it through a file in the caller's temporary directory. The
+    # mapping includes lone UTF-16 surrogates (negative boundary examples), so the JSON file must
+    # use ASCII escapes; JSON.parse in Node restores the same lone-surrogate strings for the DTO.
     mapping_file = tmp_path / "p05-node-mapping.json"
-    mapping_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    mapping_file.write_text(json.dumps(payload, ensure_ascii=True), encoding="utf-8")
     return subprocess.run(
         ["node", "--input-type=module", "-e", script, str(mapping_file)],
         cwd=ROOT, capture_output=True, text=True,

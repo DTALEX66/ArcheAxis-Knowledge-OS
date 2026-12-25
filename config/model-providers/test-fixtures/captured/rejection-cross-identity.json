@@ -1,4 +1,4 @@
 {
   "error": "NEEDS_INDEX_REBUILD",
-  "message": "resolved model openai/text-embedding-3-small does not match the fixed embedding index identity text-embedding-qwen3-embedding-0.6b; a separate index rebuild is required"
+  "message": "resolved model openai/text-embedding-3-small does not match the fixed embedding index identity text-embedding-qwen3-embedding-0.6b (provider lmstudio, v1 protocol openai); a separate index rebuild is required"
 }

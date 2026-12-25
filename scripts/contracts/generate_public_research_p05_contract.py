@@ -68,10 +68,19 @@ def verify_keywords(node):
         "additionalProperties", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
         "multipleOf", "minLength", "maxLength", "pattern", "items", "prefixItems",
         "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties",
+        "x-aaos-max-utf8-bytes", "x-aaos-well-formed-unicode",
     }
     unknown = set(node) - supported
     if unknown:
         raise ValueError("Unsupported schema keywords: " + repr(sorted(unknown)))
+    if "x-aaos-max-utf8-bytes" in node and (
+        not isinstance(node["x-aaos-max-utf8-bytes"], int)
+        or isinstance(node["x-aaos-max-utf8-bytes"], bool)
+        or node["x-aaos-max-utf8-bytes"] <= 0
+    ):
+        raise ValueError("x-aaos-max-utf8-bytes must be a positive integer")
+    if "x-aaos-well-formed-unicode" in node and node["x-aaos-well-formed-unicode"] is not True:
+        raise ValueError("x-aaos-well-formed-unicode must be true")
     for key in ("anyOf", "oneOf", "allOf"):
         for child in node.get(key, []):
             verify_keywords(child)
@@ -108,6 +117,27 @@ function isJson(value: unknown, stack = new Set<object>()): boolean {
   if (Array.isArray(value)) valid=Object.keys(value).length===value.length && Object.getOwnPropertyNames(value).length===value.length+1 && Array.from({length:value.length},(_,i)=>{const d=Object.getOwnPropertyDescriptor(value,String(i));return !!d&&own(d,"value")&&isJson(d.value,stack);}).every(Boolean);
   else valid=Object.keys(value).length===Object.getOwnPropertyNames(value).length && Object.keys(value).every(k=>{const d=Object.getOwnPropertyDescriptor(value,k);return !!d&&own(d,"value")&&isJson(d.value,stack);});
   stack.delete(value); return valid;
+}
+// Vendor bounds declared by x-aaos-well-formed-unicode / x-aaos-max-utf8-bytes: reject unpaired
+// UTF-16 surrogates (JSON cannot faithfully carry them) and enforce Rust's UTF-8 byte bound.
+function isWellFormedText(value: string): boolean {
+  for(let i=0;i<value.length;i++) {
+    const unit=value.charCodeAt(i);
+    if(unit>=0xD800&&unit<=0xDBFF) {
+      const next=value.charCodeAt(i+1);
+      if(!(next>=0xDC00&&next<=0xDFFF))return false;
+      i++;
+    } else if(unit>=0xDC00&&unit<=0xDFFF)return false;
+  }
+  return true;
+}
+function utf8ByteLength(value: string): number {
+  let bytes=0;
+  for(const ch of value) {
+    const point=ch.codePointAt(0) as number;
+    bytes+=point<=0x7F?1:point<=0x7FF?2:point<=0xFFFF?3:4;
+  }
+  return bytes;
 }
 function validate(node: Schema, value: unknown, refs = definitions): boolean {
   if (node===true) return true;
@@ -152,6 +182,8 @@ function validate(node: Schema, value: unknown, refs = definitions): boolean {
     if(node.minLength!==undefined&&length<node.minLength)return false;
     if(node.maxLength!==undefined&&length>node.maxLength)return false;
     if(node.pattern!==undefined&&!new RegExp(node.pattern,"u").test(value))return false;
+    if(node["x-aaos-well-formed-unicode"]===true&&!isWellFormedText(value))return false;
+    if(node["x-aaos-max-utf8-bytes"]!==undefined&&utf8ByteLength(value)>node["x-aaos-max-utf8-bytes"])return false;
   }
   if (Array.isArray(value)) {
     if(node.minItems!==undefined&&value.length<node.minItems)return false;

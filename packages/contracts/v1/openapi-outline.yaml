@@ -1336,6 +1336,10 @@ paths:
         in Core-owned workspace_meta; it is not a generic credential. Only the fixed public provider
         worker channels can be reached; arbitrary endpoints/hosts are not accepted. Issuing a grant
         sends no query, starts no worker and makes no network call.
+        R4.1 refusal contract: the complete handler refusal set for the egress grant/revoke/search
+        endpoints is the 34-code PublicResearchEgressRefusal enum in public-research-egress.schema.json;
+        P05Refusal / P05RefusalReasonCode (49 codes) in public-research-p05.schema.json is the
+        authoritative seven-route contract and also covers read/list/cancel/materialize.
       x-contract-status: implemented-source-slice-b01-r6-egress-grant
       x-allowed-actor: human
       x-max-request-bytes: 8192
@@ -1354,7 +1358,11 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 1000
+                  pattern: '^(?=[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*$(?!\n)'
                   x-max-utf8-bytes: 4000
+                  x-aaos-max-utf8-bytes: 4000
+                  x-aaos-well-formed-unicode: true
+                  description: 'Mirrors Request::validate: Rust trim non-empty, <=1000 Unicode code points, <=4000 UTF-8 bytes, no C0/C1 controls (U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates. Legal leading, interior and trailing Unicode White_Space is kept; all-whitespace is refused. x-aaos-max-utf8-bytes and x-aaos-well-formed-unicode are enforced by the generated DTO validator (plain Draft 2020-12 validators ignore x-* annotations); x-max-utf8-bytes is retained for existing consumers.'
                 families:
                   type: array
                   minItems: 1
@@ -1363,7 +1371,14 @@ paths:
                   items: {type: string, enum: [encyclopedia, community, research]}
                 limit: {type: integer, minimum: 1, maximum: 3}
                 community_site: {type: string, enum: [academia, stats]}
-                purpose: {type: string, minLength: 1, maxLength: 128}
+                purpose:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  pattern: '^(?![\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])[^\u0000-\u001f\u007f-\u009f\ud800-\udfff](?:[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\ud800-\udfff])?$(?!\n)'
+                  x-aaos-max-utf8-bytes: 128
+                  x-aaos-well-formed-unicode: true
+                  description: 'Mirrors valid_purpose: nonblank, equal to its own Rust trim (no leading/trailing Unicode White_Space), <=128 UTF-8 bytes, no C0/C1 controls (U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates; legal interior whitespace is allowed. x-aaos-max-utf8-bytes (128) and x-aaos-well-formed-unicode are enforced by the generated DTO validator; the 128-code-point maxLength alone would accept 43 CJK characters (129 UTF-8 bytes), which Core and Tauri refuse.'
                 destination: {type: string, enum: [public_research]}
                 ttl_seconds: {type: integer, minimum: 1, maximum: 3600}
       responses:
@@ -1407,6 +1422,9 @@ paths:
         revoked_at. Re-enabling research.public never revives it. If the grant was consumed by a
         running request in the same restore epoch, the request's cancellation is signalled; any
         late result is also refused inside the publication transaction. Old receipts are not altered.
+        R4.1: the complete grant/revoke/search refusal set is the 34-code PublicResearchEgressRefusal
+        enum in public-research-egress.schema.json; P05Refusal (49 codes) in public-research-p05.schema.json
+        is the seven-route authority.
       x-contract-status: implemented-source-slice-b01-r6-egress-grant
       x-allowed-actor: human
       x-max-request-bytes: 2048
@@ -1467,6 +1485,11 @@ paths:
         the stored receipt without new network I/O and therefore needs no new grant. Only the
         explicit query plan reaches the worker: no document/source text, caller URL, credential or
         model fallback. Old receipts keep the existing archeaxis.public-research-receipt/v1 shape.
+        R4.1 query/purpose bounds mirror Rust Core and the Tauri preflight exactly (C0/C1 controls,
+        lone surrogates, Unicode White_Space trim and UTF-8 byte limits), as declared by the field
+        patterns and x-aaos-* extensions below. The 34-code egress refusal enum covers
+        grant/revoke/search; P05Refusal (49 codes) is the seven-route authority, and the
+        read/list/cancel/materialize refusals are represented only there.
       x-contract-status: implemented-source-slice-b01-r6-egress-grant
       x-allowed-actor: human
       x-max-request-bytes: 16384
@@ -1479,14 +1502,18 @@ paths:
               additionalProperties: false
               required: [request_id, workspace_id, restore_epoch, query, families, limit, purpose, egress_grant]
               properties:
-                request_id: {type: string, pattern: '^[A-Za-z0-9_.-]{1,128}$'}
+                request_id: {type: string, pattern: '^[A-Za-z0-9_-]+$', minLength: 1, maxLength: 128, description: 'Core finite_id / P05RequestId: 1..128 ASCII alphanumerics, underscore or hyphen; a dot is not accepted (R4.1 aligns this OpenAPI field with the real Core/Tauri implementation).'}
                 workspace_id: {type: string, pattern: '^[a-f0-9]{32}$'}
                 restore_epoch: {type: string, pattern: '^(initial|[a-f0-9]{32})$'}
                 query:
                   type: string
                   minLength: 1
                   maxLength: 1000
+                  pattern: '^(?=[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*$(?!\n)'
                   x-max-utf8-bytes: 4000
+                  x-aaos-max-utf8-bytes: 4000
+                  x-aaos-well-formed-unicode: true
+                  description: 'Mirrors Request::validate: Rust trim non-empty, <=1000 Unicode code points, <=4000 UTF-8 bytes, no C0/C1 controls (U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates. Legal leading, interior and trailing Unicode White_Space is kept; all-whitespace is refused. x-aaos-max-utf8-bytes and x-aaos-well-formed-unicode are enforced by the generated DTO validator (plain Draft 2020-12 validators ignore x-* annotations); x-max-utf8-bytes is retained for existing consumers.'
                 families:
                   type: array
                   minItems: 1
@@ -1495,7 +1522,14 @@ paths:
                   items: {type: string, enum: [encyclopedia, community, research]}
                 limit: {type: integer, minimum: 1, maximum: 3}
                 community_site: {type: string, enum: [academia, stats]}
-                purpose: {type: string, minLength: 1, maxLength: 128}
+                purpose:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  pattern: '^(?![\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])[^\u0000-\u001f\u007f-\u009f\ud800-\udfff](?:[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\ud800-\udfff])?$(?!\n)'
+                  x-aaos-max-utf8-bytes: 128
+                  x-aaos-well-formed-unicode: true
+                  description: 'Mirrors valid_purpose: nonblank, equal to its own Rust trim (no leading/trailing Unicode White_Space), <=128 UTF-8 bytes, no C0/C1 controls (U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates; legal interior whitespace is allowed. x-aaos-max-utf8-bytes (128) and x-aaos-well-formed-unicode are enforced by the generated DTO validator; the 128-code-point maxLength alone would accept 43 CJK characters (129 UTF-8 bytes), which Core and Tauri refuse.'
                 egress_grant: {type: string, pattern: '^eg_[a-f0-9]{32}$'}
       responses:
         "200":
