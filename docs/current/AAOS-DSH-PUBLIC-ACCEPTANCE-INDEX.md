@@ -1,4 +1,4 @@
-# AAOS DSH 非界面验收公开索引（2026-12-25；2026-12-26 状态校对）
+# AAOS DSH 非界面验收公开索引（2026-12-25；2026-12-26 R4 最终）
 
 > 用途：本页是公开、脱敏的验收索引，替代公开文档中原本指向本地私有证据目录的链接。原日志、原始 `execution.json`、私有交接页与逐项报告保留在本地 ignored 证据根，**不进入公开提交、可合流分支或发布包**；本页只保留仓库内公开文件路径、可复核的 run-id、真实测试计数与边界说明。
 >
@@ -9,12 +9,12 @@
 <a id="overview"></a>
 ## 1. 候选身份与证据边界
 
-- **合并基线**：R3 合并基线为当时 `origin/integration/aaos-current` `9b8fef0b`（2026-12-25 合入）；R4 已增量合并 DOT 最新前端 `19647549`（本地 `origin/integration/aaos-current` 跟踪引用现为 `19647549`，未联网重查），R4 结果由 lead 更新（见 §8）。`SUP-045` 双线实施与 `SUP-044` UI 权威仍以既有决定/活动指针为准，本页不改写任何权威（未改 `SUP-044`/`SUP-045` 文件）。
-- **开发/证据聚合线**：`work/aaos-dsh-backend-20261225`，R3 实现提交 `a831d861`（tree `2fd66c25`，合并 `9b8fef0b` 后；其后仅回执/文档提交），R3 冻结 HEAD `9c677ebd`；R4 已增量合并 DOT `19647549` 后 dev 为 `e05e1d3c`（R4 进行中、未验证、未计入，见 §8）。该分支保留本地私有证据，**不能原样作为公开/合并包推送**。
-- **可合流 clean 候选线**：`work/aaos-dsh-backend-20261225-merge`，R3 代码 `b1db29fb`（tree `7b059b17`；基于 `9b8fef0b`，先重放 R2 112 路径再叠加 R3 25 新路径，共 137 个非证据路径），R3 文档同步后冻结 HEAD `df6754f2`（tree `8a8707a5`）；R4 已增量合并 DOT `19647549` 后 clean 为 `692be2cd`（R4 进行中、未验证、未计入）。该线只含非证据路径（`crates/`、`mobile/`、`packages/`、`scripts/`、`docs/`、`src-tauri/`、`tests/` 等），**不含任何 `workspace/intake` 私有证据**；是待 Owner/集成方授权的本地 clean 候选，**未 push、未合并 main、未发布**。`2842f53f` 仍是其祖先。
+- **合并基线**：R3 合并基线为当时 `origin/integration/aaos-current` `9b8fef0b`（2026-12-25 合入）；R4 已增量合并 DOT 最新前端 `19647549`（本地 `origin/integration/aaos-current` 跟踪引用现为 `19647549`）；R4 已完成并见 §8。`SUP-045` 双线实施与 `SUP-044` UI 权威仍以既有决定/活动指针为准，本页不改写任何权威（未改 `SUP-044`/`SUP-045` 文件）。
+- **开发/证据聚合线**：`work/aaos-dsh-backend-20261225`，R3 实现提交 `a831d861`（tree `2fd66c25`，合并 `9b8fef0b` 后；其后仅回执/文档提交），R3 冻结 HEAD `9c677ebd`；R4 已增量合并 DOT `19647549`；R4 代码提交 **`da285d1a`**（tree `dfca5bb5`；其后仅回执/文档提交），见 §8。该分支保留本地私有证据，**不能原样作为公开/合并包推送**。
+- **可合流 clean 候选线**：`work/aaos-dsh-backend-20261225-merge`，R3 代码 `b1db29fb`（tree `7b059b17`；基于 `9b8fef0b`，先重放 R2 112 路径再叠加 R3 25 新路径，共 137 个非证据路径），R3 文档同步后冻结 HEAD `df6754f2`（tree `8a8707a5`）；R4 在 `692be2cd` 基础上完成，clean 代码 **`45b346aa`**（tree `a3d70bc1`；相对 `692be2cd` 33 个非证据路径；0 个 `workspace/intake`），见 §8。该线只含非证据路径（`crates/`、`mobile/`、`packages/`、`scripts/`、`docs/`、`src-tauri/`、`tests/` 等），**不含任何 `workspace/intake` 私有证据**；是待 Owner/集成方授权的本地 clean 候选，**未 push、未合并 main、未发布**。`2842f53f` 仍是其祖先。
 - **第二轮绑定提交**：`34bbe6e6`（tree `ff9d647f`），clean merge `2842f53f`。本页 §3 的 `dsh-r2-final-*` 读数是在该提交的干净树上取得（`source_consistent=true`、`LOCAL_PASS`、工作树空差异）。合并 `9b8fef0b` 后，R3 定向复跑在实现提交 `a831d861` 上取得 `dsh-r3-final-*`（见 §6.1），R3 已提交并封存（见 §6.2）；**未重跑全部旧 B00–B14 切片，旧回执仍绑原提交，不移签**。
 - **第一轮绑定提交**：`31f0480b`（tree `033fa71b`），clean merge `b06b49a4`。B02/B03 未在 R2/R3 重跑，其有效读数仍来自该第一轮提交（见 §3.2），不冒充第二轮新读数。
-- **R4 进行中（未计入；最终由 lead 更新）**：R4 在 R3 冻结基础上增量合并 DOT `19647549` 后，dev `e05e1d3c` / clean `692be2cd`；R4 新增工作尚未完成验证与封存，本页不把 R4 计为通过，详见 §8。
+- **R4 最终（已完成；见 §8）**：dev 代码 `da285d1a`、clean 代码 `45b346aa`（R3 冻结 `9c677ebd`/`df6754f2` 与 R3 原封存证据未改）；R4 未重跑无关旧 B02–B13，旧回执仍绑原提交。
 - **证据层级**：本页读数为本地隔离、合成样本或源级/合同级证据（A0/A1/A2），不是真实模型/真人盲评/真实设备/真实专业软件/原生宿主/云端 CI/Owner 验收（A3 及以上未取得）。
 
 <a id="status-matrix"></a>
@@ -38,9 +38,9 @@
 | [B11](#b11) | `BUILT_CORE_PARTIAL` | R3 重建 release Core（exe `de0aec94…`）+ 真实 Core 26/26 steps + Tauri bin 169/1 ignored；旧 R2 exe/生命周期回执仍绑 R2；原生宿主未建；见 §6.1 | 原生 Tauri 宿主未建；前端缺 `@radix-ui/react-select`；Tauri 离线缺 `serde_json=1.0.157`；无新宿主/便携/安装版 |
 | [B12](#b12) | `PARTIAL_EVIDENCE` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 132 记录含重复、非 132 依赖；未逐篇重核官方性/许可 |
 | [B13](#b13) | `PARTIAL_BACKEND_REAL` | R3 未重跑；旧回执仍绑 R2（见 §6.1） | 合成夹具后端旅程；科学家复算仅驱动侧；无真实模型/真人/真机/DOT 同候选联动 |
-| [B14](#b14) | `LOCAL_DELIVERY` | R3 公开索引/链接修复+定向验证已提交并封存；R4 索引校对进行中（未计入）；见 §6.1/§6.2 | 未 push/未合并 main/未发布；无 Owner 验收与云端 CI |
+| [B14](#b14) | `LOCAL_DELIVERY` | R3 公开索引/链接修复+定向验证已提交并封存；R4 索引校对完成、R4 定向验证已复跑；见 §6.1/§6.2/§8 | 未 push/未合并 main/未发布；无 Owner 验收与云端 CI |
 
-> 说明：R3 列均为 R3 最终态（dev `9c677ebd` / clean `df6754f2`，代码 `a831d861`/`b1db29fb`）；R4（`e05e1d3c`/`692be2cd`）当前进行中，未计入本表，见 §8。
+> 说明：R3 列均为 R3 最终态（dev `9c677ebd` / clean `df6754f2`，代码 `a831d861`/`b1db29fb`）；R4 最终（dev `da285d1a` / clean 代码 `45b346aa`）见 §8。R4 主要改动：embedding 实际索引身份/回退/409、P19 只读 Tauri 命令与四态、Cherry 8+1 NOTICE、P05 完整合同；仍无真实模型/执行接线/原生宿主，不改变 B02–B13 旧切片状态。
 
 <a id="verification"></a>
 ## 3. 真实测试计数与 run-id
@@ -247,9 +247,13 @@
 - 复跑期间避免并发修改工作树，否则 `dev.py` 可能把回执标 `INVALIDATED`（exit 3）；旧回执只作历史，不作为新候选的通过证据。
 
 <a id="r4"></a>
-## 8. R4 当前进度（进行中，未计入；最终由 lead 更新）
+## 8. R4 最终状态（2026-12-26；已完成、已提交、已定向复跑；原证据只增不重建）
 
-- **状态**：R4 在 R3 冻结（dev `9c677ebd` / clean `df6754f2`）基础上增量合并 DOT 最新前端 `19647549`：dev `e05e1d3c`、clean `692be2cd`；仅完成该增量合并，**R4 新增工作仍在进行中，尚未形成最终候选与验证回执、未封存、未计入本页任何通过读数**，最终由 lead 更新。
-- **在研范围（非界面）**：模型 provider registry 的 embedding 实际索引身份/回退/409 与请求边界-DTO 一致、P19 只读 Tauri 命令、Cherry 8+1 NOTICE 核对；P05 公网检索完整生成合同与有限 Tauri 命令对齐；以及本页 R4 状态校对。进行中的工作没有新的 R4 run-id/读数进入本页。
-- **本次公开索引校对（2026-12-26）**：仅修正 R3 中途状态口径（R3 时点）与最终状态冲突的表述，补充 R3 提交/封存身份（§6.2）与本节；保留 R2 `34bbe6e6`/`2842f53f`、R1 `31f0480b` 绑定及 R3 历史读数，不把 R3 回执移签给 R4，不改私有报告/原日志/封存包。
-- **本次门禁与扫描读数（2026-12-26 实跑）**：`check_document_authority.py` **exit 0**（document authority: single current record, root references resolve, in-repository hashes checked, coverage complete）；聚焦 docs pytest（5 个既有文档/权威测试文件）**97 passed / 0 failed**（run-id `dsh-r4-public-index-01`；最终文本复跑 `dsh-r4-public-index-02` 同为 **97 passed**；均 `LOCAL_PASS`、`source_consistent=true`、`dirty=true`：运行期树上并行存在 R4 在研改动，非干净候选回执；HEAD `e05e1d3c`）；链接/脱敏扫描：tracked 公开 Markdown 私有路径 0；本索引 **123** 个本地链接、**24** 个显式锚点（新增 `r4`）、missing 0；6 个公开文件仍 23 个索引链接；无本机绝对路径、无本地证据根路径、无私有 intake 路径、无凭据材料 → `RESULT: PASS`。`check_authority_sha_consistency.py` 仍 exit 1（3 条既有分支级原因，未绕过/未 commit）。
+- **基线与保留**：R3 冻结 dev `9c677ebd` / clean `df6754f2` 与 R3 原封存证据未改（R3 seal public ZIP SHA `763be598…`、evidence ZIP SHA `324c154a…` 仍一致；只记录引用/哈希，不重建完整副本）。R4 增量合并 DOT 最新前端 `19647549`（13 文件与远端相同，未改 UI）；R4 代码提交 **`da285d1a`**（tree `dfca5bb5`）；clean 代码 **`45b346aa`**（tree `a3d70bc1`；相对 `692be2cd` 33 个非证据路径，相对 `9b8fef0b` 166 个非证据路径；0 个 `workspace/intake`；非 workspace 与 dev `da285d1a` 一致）。未 push、未合 main、未发布；未新增 HTTP 路由（仍 190）、未建新表/第二配置库。
+- **① embedding 实际索引身份**：`INDEX_EMBEDDING_MODEL_ID="text-embedding-qwen3-embedding-0.6b"`（对齐 `semantic.rs` 真实固定身份）；主/每个 fallback 候选同 `model_id`，跨身份（含无 v1 binding、旧 binding 冲突）**409 NEEDS_INDEX_REBUILD**；`EmbeddingIdentity` 增 `index_model_id/state/migration`：无 binding `preserved=false`/`NO_EXISTING_BINDING`/`NOT_PERFORMED`（不假称可迁移）；匹配 `preserved=true`/`PRESERVED`/`NOT_REQUIRED`。旧 v1 读写/CAS/epoch/重启无损。Rust `validate_request`（ModelId ≤160+pattern、fallback ≤8、未知字段/类型）与 schema/TS DTO 严格一致，48 共享 fixtures 同批 Rust/Python/Node 校验；422 `MODEL_RESOLVE_REQUEST_INVALID`。
+- **② P19**：新只读 Tauri/CoreOperation **`model_providers_list`** 与 **`model_provider_resolve`**（严格白名单；缺/非法/额外键 route 阶段拒绝、0 HTTP；`core-command.schema.json`/生成 `core-contract.ts` 同步）；捕获真实 registry/6 路线/3 拒绝响应由生成 DTO 校验；`readiness.classification` 明确区分 `REGISTERED` / `SDK_NOT_INSTALLED`（或 `SDK_NOT_APPLICABLE`）/ `NOT_WIRED`（或 `EXISTING_CHANNEL_NOT_WIRED`）/ `NOT_GRANTED`，全部 `invoked=false/real_calls=0`。`legacy_configuration` 只读既有 v1 的 binding/credential boolean/权限门（answer→machine.answer、embedding→search.semantic；其余 `NO_KNOWN_GATE`），不暴露 credential_ref/endpoint/密钥、不建第二配置库；读失败 503 fail-closed。**document_check/embedding/speech 与旧用途执行仍 NOT_WIRED（不冒接线）**。
+- **③ Cherry 8+1**：`catalog.source_files` 8 个真实上游路径；第 9 个 `upstream/providers.json` 单列 `local_duplicates`（`local_duplicate_of:"data/providers.json"`、同 blob/SHA、不计 upstream）；NOTICE 明文历史价格资料≠实时价格、官方链接只作溯源≠API 密钥/凭据；registry 无价格/密钥/授权；SDK 全部 `installed=false`，真实模型未调用。
+- **④ 索引状态修复**：清理旧 R3“未提交/进行中/未计入/待补”等冲突；保留 R2/R3 提交/封存身份与历史读数；无私有 intake 链接、无本地 ignored 路径、无本机绝对路径、无原始日志/凭据。`check_document_authority.py` PASS；链接/脱敏扫描 PASS；`check_authority_sha_consistency.py` 仍 3 条既有分支级 FAIL（未绕过）。
+- **⑤ P05**：新 `public-research-p05.schema.json`（约 32 defs）+ 生成器 + 生成 `public-research-p05.ts`（严格 DTO）+ 98 契约例；R3 egress schema/91 例未动；Tauri 7 命令核对齐全（未改 Tauri 代码）：`public_research_egress_grant/revoke/search/read/list/cancel/materialize`；search 缺/非法 grant 仍 route 阶段拒绝、不可绕过；旧 read/list/cancel/materialize 与 cached replay 保留；真实 Core 证据 13 passed + 真实进程无 grant/过期/撤销 403、旧 list 200。**DOT 授权 UI 联动仍未做**（前端仍发旧 body → `CORE_COMMAND_PUBLIC_RESEARCH_EGRESS_REQUIRED`；8 项 DOT 待办见本地 R4-P05 报告）。
+- **最终有效回执（dev `da285d1a` 干净树）**：`dsh-r4-final-01-domain` **34 passed**；`-02-api` **29 passed / 1 ignored**；`-03-pytest` **412 passed**；`-04-tauri` **171 passed / 1 ignored**；`-05-build` 规范 release exe `9f8d5de4…` 28,116,992 B；`-06b-realcore` 真实 release Core 进程 **26/26 steps PASS**（嵌入身份/回退 409/无 binding preserved=false、P19 四态+legacy、请求边界 422、v1 binding 匹配/冲突、P05 撤销/过期/旧 list、重启 v1 配置逐字节一致）；3 生成器 `--check`、vNext 契约、文档权威/链接扫描全 PASS。分支级 `check_authority_sha_consistency.py` 仍 FAIL（既有）。B02–B13 旧切片未在 R4 重跑（旧回执不移签）；真实模型/SDK/外网/真实 Tauri 窗口/原生宿主/云 CI/Owner 验收未验。
+- **封存**：R3 原封存不动；R4 仅做**增量 delta**（不重建完整副本）：仅 R4 clean 相对 R3 冻结的变更路径与 R4 新报告脱敏副本，输出到本地 ignored 封存目录 `20261225-dsh-backend-r4-delta`；字节/SHA/清单以该目录 `SEAL-MANIFEST.json`/`SHA256SUMS` 与 `MERGE-PACKAGING.md` 为准。原日志留本地，不随公开包发布。

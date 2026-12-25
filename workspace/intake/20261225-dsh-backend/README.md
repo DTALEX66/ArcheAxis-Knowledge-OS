@@ -7,6 +7,8 @@
 
 > **第三轮（R3，2026-12-26 凌晨）**：保留 `2842f53f`，合并最新 `integration/aaos-current` **`9b8fef0b`**，按 `0ecadc66` vs `9b8fef0b` 精确重放 **112 个安全非证据路径**，不覆盖 SUP-045 权威/DOT 最新前端（远端 26 文件与 `9b8fef0b` 相同）；R3 代码提交 **`a831d861`**，clean 代码 **`b1db29fb`** / 最终 HEAD **`df6754f2`**（vs `9b8fef0b` 137 非证据路径，0 个 `workspace/intake`）。完成：`docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md` 公开验收索引（6 公开文件 24 私有路径字符串→23 公开链接，原日志留本地）；公网研究外发授权消费端（schema/DTO + Tauri `public_research_egress_grant`/`public_research_egress_revoke` + search 前置校验）；MIT Cherry provider-registry 0.11.3 许可合规快照（6 provider/10 model/7 purpose）+ 统一 resolver/显式 fallback（**执行接线 NOT_WIRED，SDK 全部未装未调用**）。最终回执 [R3-FINAL-VERIFICATION.md](R3-FINAL-VERIFICATION.md)；公开索引 [AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md](../../docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md)；未改 UI、未发布、未合 main。
 
+> **第四轮（R4，2026-12-26 凌晨）**：基于 R3 冻结 `9c677ebd`/`df6754f2`（原 R3 证据不重建，seal 哈希未变），增量合并 DOT 前端 `19647549`；R4 代码 **`da285d1a`**，clean 代码 **`45b346aa`**（相对 R3+19647549 基线 `692be2cd` 33 个非证据路径；0 个 `workspace/intake`；DOT 13 文件与远端相同）。完成：embedding 实际索引身份/主与回退同身份/无 binding 不假称可迁移（409 `NEEDS_INDEX_REBUILD`）、Rust↔schema/TS 请求边界严格一致（48 共享负例）；P19 两个只读 Tauri/CoreOperation `model_providers_list`/`model_provider_resolve` + 四态 `readiness` + `legacy_configuration` 只读统一；Cherry MIT **8 上游 + 第 9 本地重复派生** 登记/NOTICE（历史价格≠实时价、链接≠密钥）；公开索引旧状态冲突清理；P05 完整生成合同（32 defs/98 例）与 7 个有限 Tauri 命令核对。真实模型/SDK **未安装、未调用**；`document_check`/embedding/语音/旧用途执行仍 **NOT_WIRED**；DOT 授权 UI 尚未联动。最终回执 [R4-FINAL-VERIFICATION.md](R4-FINAL-VERIFICATION.md)；报告 [R4-MODEL-P19.md](R4-MODEL-P19.md)、[R4-P05-EGRESS-CONTRACT.md](R4-P05-EGRESS-CONTRACT.md)、[R4-PUBLIC-INDEX-REPAIR.md](R4-PUBLIC-INDEX-REPAIR.md)。
+
 ## 1. 一句话结论
 
 本轮把 **能力设置未知即拒（fail-closed）**、**FSRS 写者隔离的现源码纠偏与真实回归证据**、**手机 SUP-044 共享资产权威合同**、**未见任务盲评 BenchmarkCase/Trial 的最小真实记录层** 落到可运行代码并取得绑定提交的 `LOCAL_PASS`；同时复核了 B02/B03 的固定原件/学习/课堂核心路径与 B10 治理门禁。
@@ -54,6 +56,8 @@
 | [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md) | 绑定 `31f0480b` 的最终有效回执、已知红、未验项、复跑 |
 | [R2-FINAL-VERIFICATION.md](R2-FINAL-VERIFICATION.md) | 绑定 `34bbe6e6` 的第二轮最终 `LOCAL_PASS` 回执、真实未完成/阻断 |
 | [R3-FINAL-VERIFICATION.md](R3-FINAL-VERIFICATION.md) | R3 绑定 `a831d861`/clean `b1db29fb` 的最终回执、逐项 PASS/FAIL/未验 |
+| [R4-FINAL-VERIFICATION.md](R4-FINAL-VERIFICATION.md) | R4 绑定 `da285d1a`/clean `45b346aa` 的最终回执、逐项 PASS/FAIL/未验 |
+| [R4-MODEL-P19.md](R4-MODEL-P19.md) · [R4-P05-EGRESS-CONTRACT.md](R4-P05-EGRESS-CONTRACT.md) · [R4-PUBLIC-INDEX-REPAIR.md](R4-PUBLIC-INDEX-REPAIR.md) | R4 模型/P19、P05 合同、公开索引状态修复私有报告 |
 | [B01-R3-EGRESS-BRIDGE.md](B01-R3-EGRESS-BRIDGE.md) · [R3-MODEL-PROVIDER.md](R3-MODEL-PROVIDER.md) · [R3-DOCS-LINK-REPAIR.md](R3-DOCS-LINK-REPAIR.md) | R3 外发桥接 / 模型 registry+resolver / 死链修复私有报告 |
 | [MERGE-PACKAGING.md](MERGE-PACKAGING.md) | 可合流非证据分支（25 路径起点）、公开/脱敏证据独立封存、禁推 raw logs |
 | [04-TASK-MATRIX.csv](04-TASK-MATRIX.csv) | B00–B14 本机实际状态（final；`04-MATRIX-20261225-suggested.csv` 是早期草稿） |
