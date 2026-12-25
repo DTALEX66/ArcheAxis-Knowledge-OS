@@ -2,10 +2,11 @@
    Sideglass defaults unchanged. Classic uses the same operations, layout and selected UI. */
 .surface-appearance-editor {min-width:0;display:grid;gap:12px;margin-block-end:18px;padding-block-end:18px;border-block-end:1px solid var(--commercial-edge)}
 .surface-appearance-editor :is(h4,p) {margin:0}
-.surface-style-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
-.surface-style-options button {display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:start;padding:14px;min-height:52px;white-space:normal;min-width:0}
-.surface-style-options button[aria-pressed=true] {outline:2px solid var(--ring);outline-offset:1px;background:var(--commercial-soft)}
-.surface-style-options small,.surface-tone-controls small {font-size:13px;color:var(--commercial-muted)}
+/* Use the normal LiquiKit-derived equal-slot pill without a second
+   local selection or geometry. Explanations are content, not hit areas. */
+.surface-style-descriptions {display:grid;gap:3px;margin:0;padding:0;list-style:none;font-size:13px;line-height:1.45;color:var(--commercial-muted)}
+.surface-style-descriptions strong {font-weight:600;color:var(--commercial-fg)}
+.surface-tone-controls small {font-size:13px;color:var(--commercial-muted)}
 .surface-tone-controls {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
 .surface-tone-controls > :is(h4,p,small) {grid-column:1/-1}
 .surface-tone-swatch {display:block;grid-column:1/-1;max-width:100%;min-height:26px;border-radius:8px;border:1px solid var(--commercial-edge)}
@@ -43,8 +44,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .appearance-preference-controls {min-width:0;display:grid;gap:10px;align-content:start}
   & .appearance-preference-controls .appearance-editor {margin:0;padding:13px}
   & .appearance-preference-controls .surface-appearance-editor {margin:0;padding:0 0 12px;gap:8px}
-  & .appearance-preference-controls .surface-style-options {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  & .appearance-preference-controls .surface-style-options button {padding:8px 10px;min-height:56px}
   & .appearance-preference-controls .surface-tone-controls {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}
   & .appearance-preference-controls .surface-tone-swatch {min-height:16px}
   & .appearance-preference-controls .appearance-actions {display:flex;flex-wrap:wrap;gap:6px}

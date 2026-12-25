@@ -35,9 +35,12 @@ export function SurfaceAppearanceEditor() {
   return <section className="surface-appearance-editor" aria-label="界面风格与色调">
     <h4>界面风格</h4>
     <p>{draft ? "正在预览（未保存）" : "当前已保存设置"} · {styles.find(s => s.id === value.style)?.label}</p>
-    <GlassSegmentedControl ariaLabel="外观风格" className="surface-style-options" detailed
-      options={styles.map(style => ({value:style.id,label:<><b>{style.label}</b><small>{style.description}</small></>}))}
+    <GlassSegmentedControl ariaLabel="外观风格" className="surface-style-options"
+      options={styles.map(style => ({value:style.id,label:style.label}))}
       value={value.style} onValueChange={style => change({...value,style})}/>
+    <ul className="surface-style-descriptions" aria-label="外观风格说明">
+      {styles.map(style => <li key={style.id}><strong>{style.label}：</strong>{style.description}</li>)}
+    </ul>
     <div className="surface-tone-controls">
       <h4>{theme === "white" ? "珍珠白" : "深邃黑"} · 背景环境色调</h4>
       <p>作用于真实背景及其取样，不改变正文、语义颜色和已保存图片。色调强度为0时保留原背景。</p>

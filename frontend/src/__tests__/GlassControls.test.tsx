@@ -64,7 +64,23 @@ describe("LiquiKit-derived AAOS controls",()=>{
  it("current SurfaceAppearanceEditor uses actual control set, previews classic/tone then cancel or durable save; fixed business input stays in place",()=>{
    const tree=<ThemeProvider><SurfaceAppearanceEditor/><input aria-label="固定读位"/><textarea aria-label="业务未保存"/></ThemeProvider>;
    const first=render(tree);const read=screen.getByLabelText('固定读位'),draft=screen.getByLabelText('业务未保存');fireEvent.change(read,{target:{value:'SRT V1 #2'}});fireEvent.change(draft,{target:{value:'未保存文本'}});
-   expect(screen.getByRole('group',{name:'外观风格'}).className).toContain('aaos-gc-segments');click(/经典扁平/);expect(document.documentElement.dataset.aaosSurfaceStyle).toBe('classic-flat');
+   const group=screen.getByRole('group',{name:'外观风格'});
+   const [glass,flat]=within(group).getAllByRole('button');
+   expect(group.className).toContain('aaos-gc-segments');expect(group).not.toHaveAttribute('data-gc-detailed');
+   expect(glass).toHaveAccessibleName('液态玻璃');expect(flat).toHaveAccessibleName('经典扁平');
+   expect(glass).toHaveTextContent(/^液态玻璃$/);expect(flat).toHaveTextContent(/^经典扁平$/);
+   expect(group.querySelectorAll('[data-gc-visual=selection]')).toHaveLength(1);
+   const descriptions=screen.getByRole('list',{name:'外观风格说明'});
+   expect(group.contains(descriptions)).toBe(false);
+   expect(within(descriptions).getAllByRole('listitem')).toHaveLength(2);
+   expect(descriptions).toHaveTextContent('当前默认风格，保留共享背景、真实光学与停靠导航。');
+   expect(descriptions).toHaveTextContent('相同业务与布局，使用实体面板、简洁边界，不启用折射。');
+   glass.focus();fireEvent.keyDown(glass,{key:'ArrowRight'});
+   expect(flat).toHaveFocus();expect(flat).toHaveAttribute('aria-pressed','true');expect(glass).toHaveAttribute('aria-pressed','false');
+   expect(document.documentElement.dataset.aaosSurfaceStyle).toBe('classic-flat');
+   expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBeNull();
+   expect(within(group).getAllByRole('button')).toEqual([glass,flat]);
+   expect(group.querySelectorAll('[data-gc-visual=selection]')).toHaveLength(1);
    fireEvent.change(screen.getByRole('slider',{name:'色调强度'}),{target:{value:'18'}});expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBeNull();expect(screen.getByLabelText('固定读位')).toBe(read);expect((draft as HTMLTextAreaElement).value).toBe('未保存文本');
    click('取消外观预览');expect(readSurfaceAppearance().style).toBe('sideglass');click(/经典扁平/);fireEvent.change(screen.getByRole('slider',{name:'色调强度'}),{target:{value:'12'}});click('保存外观与色调');expect(readSurfaceAppearance().tones.white.strength).toBe(12);expect(readSurfaceAppearance().style).toBe('classic-flat');
    first.unmount();render(tree);expect(document.documentElement.dataset.aaosSurfaceStyle).toBe('classic-flat');expect((screen.getByRole('slider',{name:'色调强度'}) as HTMLInputElement).value).toBe('12');
