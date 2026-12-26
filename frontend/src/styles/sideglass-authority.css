@@ -324,6 +324,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--sideglass-rim-light);
     mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
   }
+  /* Sliding rails scroll only when their navigation actually overflows.
+     A negative rim inset makes classic scrollbars alternate during reflow. */
+  & :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail)[data-sideglass-rim]::after {inset:0}
   /* The outer highlight and inner cold groove are the same physical pane
      edge in both dock positions. Optical sampling can add refraction when
      within its existing pixel budget; it does not own the visible boundary. */
