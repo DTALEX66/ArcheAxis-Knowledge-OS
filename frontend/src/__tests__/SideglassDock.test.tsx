@@ -51,6 +51,25 @@ describe("owner-approved Sideglass presentation",()=>{
     expect(input).toHaveValue("固定 V2 · 字幕 4");
     expect(control).toHaveAttribute("aria-expanded","false");
   });
+  it("resets only the selected local panel and never scrolls on overlay dismissal",async()=>{
+    const {container}=render(<Fixture/>);
+    const trigger=await screen.findByRole("button",{name:"停靠导航"});
+    const frame=container.querySelector<HTMLElement>(".aaos-page-shell")!;
+    const host=container.querySelector<HTMLElement>(".space-view")!;
+    const button=frame.querySelector("button")!;
+    frame.classList.add("stitch-settings-layout");
+    host.classList.add("dock-business-host");
+    host.scrollTop=360;
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger,{key:"Escape"});
+    expect(host.scrollTop).toBe(360);
+    fireEvent.click(trigger);
+    act(()=>button.setAttribute("aria-selected","true"));
+    await waitFor(()=>expect(host.scrollTop).toBe(0));
+    host.scrollTop=130;
+    fireEvent.click(trigger);
+    expect(host.scrollTop).toBe(130);
+  });
   it("parks the actual navigation without replacing the editor or its pinned read position",async()=>{
     const {container}=render(<Fixture/>);const control=await screen.findByRole("button",{name:"停靠导航"});
     expect(control).toHaveAttribute("aria-expanded","false");

@@ -11,6 +11,14 @@ export function ResearchSheet({ cell, version, comparing }: {
       <h5>{sheetAddress(cell.path)}</h5>
       <span className="study-chip" data-fixed="true">{comparing?"仅对比":"固定引文"}{version!==undefined?" · 研究 V"+version:""}</span>
     </header>
+    <SheetWindowTable cell={cell}/>
+    <small>定位记录 · {cell.path}　— 表示无可用的提取记录</small>
+    {comparing&&<p role="status">仅查看另一个研究版本的同位置记录，原引文保持不变。</p>}
+  </article>;
+}
+
+export function SheetWindowTable({cell}:{cell:OdsWindow}) {
+  return (
     <table aria-label={cell.sheet+" 工作表局部"}>
       <thead><tr><th scope="col" aria-label="行号"/>{cell.columns.map(col=><th key={col} scope="col">{sheetColumn(col)}</th>)}</tr></thead>
       <tbody>{cell.rows.map(row=><tr key={row.number}>
@@ -22,7 +30,5 @@ export function ResearchSheet({ cell, version, comparing }: {
         </td>)}
       </tr>)}</tbody>
     </table>
-    <small>定位记录 · {cell.path}　— 表示无可用的提取记录</small>
-    {comparing&&<p role="status">仅查看另一个研究版本的同位置记录，原引文保持不变。</p>}
-  </article>;
+  );
 }

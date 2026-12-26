@@ -11,11 +11,12 @@ import {MaterialQuestionPanel} from "../components/MaterialQuestionPanel";
 import {DeepTutorLearningPanel} from "../components/DeepTutorLearningPanel";
 import {ConversationPanel} from "../components/ConversationPanel";
 import { useAaosConfirm } from "../design-system/AaosPrimitives";
+import { SheetWindowTable } from "../components/ResearchSheet";
 import { sheetAddress } from "../presentation/sheetAddress";
 import { citationSurface, revealCitation, visibleCitation } from "../presentation/citationVisibility";
 import {useCoreReadingPlace} from "../presentation/useCoreReadingPlace";
 import {matchesPinnedLocator,pdfLinePage,sameReadingValue,type ReadingPin,type ReadingScope} from "../presentation/coreReadingPlace";
-import { type Place, odsCellFromPosition, readOdsCell, type OdsCell, readPinnedSource, resolvePosition } from "../presentation/readingPlace";
+import { type Place, odsCellFromPosition, readOdsWindow, type OdsWindow, readPinnedSource, resolvePosition } from "../presentation/readingPlace";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { documentWriteFailure, useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
@@ -367,7 +368,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
   const editGeneration = useRef(0);
   const generation = useRef(0);
   const textRegion = useRef<HTMLPreElement>(null);
-  const [locatedCell,setLocatedCell]=useState<{cell:OdsCell;owner:string}>();
+  const [locatedCell,setLocatedCell]=useState<{cell:OdsWindow;owner:string}>();
   const cellTarget=useRef<HTMLElement>(null);
   useEffect(()=>{
     if(!locatedCell || !cellTarget.current)return;
@@ -1155,7 +1156,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
       try {
         const cell=odsCellFromPosition(attributes.position,"");
         if(!cell || typeof location.checksum!=="string") throw Error();
-        const verified=await readOdsCell(source.source_id,cell,location.checksum);
+        const verified=await readOdsWindow(source.source_id,cell,location.checksum);
         if(epoch!==generation.current || jumpId!==subtitleJump.current)return;
         setVerifiedPlace(place);setLocatedCell({cell:verified,owner:source.source_id});return true;
       } catch {
@@ -1540,8 +1541,12 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
       <article className="reader-located-cell" aria-label="原件单元格" tabIndex={-1} ref={cellTarget}>
         <p className="reader-cell-caption">固定定位值 · 只读单元格</p>
         <h5>{sheetAddress(locatedCell.cell.path)}</h5><pre><mark>{locatedCell.cell.value}</mark></pre>
-        <small>定位记录 · {locatedCell.cell.path}</small>{saveReadingPlace}
+        <SheetWindowTable cell={locatedCell.cell}/>
+        <small>定位记录 · {locatedCell.cell.path}　— 表示无可用的提取记录</small>{saveReadingPlace}
       </article>
+    : original.media_type==="application/vnd.oasis.opendocument.spreadsheet" ?
+      <div className="reader-format-handoff"><p>ODS 工作表 · 选择已核对的单元格引用，可查看该表相邻行列。</p>
+        {purpose==="reader"?<button onClick={()=>setCandidateEditing(true)}>查看此原件的转换内容</button>:null}</div>
     : original.media_type.startsWith("image/") ? <OcrImageReader key={`${source.source_id}:${source.source_revision}`} sourceId={source.source_id} revision={source.source_revision} name={source.original_name} original={original} anchors={anchors} seek={ocrSeek}/>
     : original.media_type==="multipart/related" ? <div className="reader-format-handoff"><p>MHTML 网页归档原件已保全。通过转换读取正文、根部件位置和损失说明；不加载脚本、图片或外部地址。</p>{purpose==="reader"?<button onClick={()=>setCandidateEditing(true)}>读取 MHTML 正文与位置</button>:null}</div>
     : original.media_type === "application/x-subrip" ? subRipPreview(bytes, textRegion, purpose === "reader")

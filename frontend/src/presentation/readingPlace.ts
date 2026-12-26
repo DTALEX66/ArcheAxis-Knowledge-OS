@@ -187,8 +187,8 @@ export type OdsWindow = OdsCell & {
 };
 
 /** Only the pinned cell is a quote. Context must be from the same extraction and sheet. */
-export async function readOdsWindow(sourceId:string, cell:OdsCell):Promise<OdsWindow> {
-  const verified=await odsExtraction(sourceId,cell);
+export async function readOdsWindow(sourceId:string, cell:OdsCell, checksum?:string):Promise<OdsWindow> {
+  const verified=await odsExtraction(sourceId,cell,checksum);
   const {sheet,row,column,locations}=verified;
   const range=(at:number,count:number)=>Array.from({length:count},(_,i)=>Math.max(1,at-2)+i).filter(Number.isSafeInteger);
   const rows=range(row,4),columns=range(column,3);

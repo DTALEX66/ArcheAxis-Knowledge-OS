@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTES, applyPalette } from "../design-system/appearance";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -63,8 +64,22 @@ describe("AAOS theme preferences", () => {
       }
     }
     const white = block("white");
-    expect(white).toContain("--aaos-background: var(--appearance-canvas,#f5f5f7);");
-    expect(white).toContain("--aaos-primary: var(--appearance-accent,#0066cc);");
+    const root=document.createElement("div");
+    root.dataset.aaosTheme="white";
+    applyPalette(undefined,root);
+    expect(root.style.getPropertyValue("--palette-default-canvas")).toBe("#f5f5f7");
+    expect(root.style.getPropertyValue("--palette-default-text")).toBe("#1d1d1f");
+    expect(root.style.getPropertyValue("--palette-default-accent")).toBe("#0066cc");
+    expect(white).toContain("--aaos-background: var(--appearance-canvas,var(--palette-default-canvas,#f5f5f5));");
+    expect(white).toContain("--aaos-primary: var(--appearance-accent,var(--palette-default-accent,#242424));");
+    root.dataset.aaosTheme="black";
+    applyPalette(undefined,root);
+    expect(root.style.getPropertyValue("--palette-default-accent")).toBe("#4c9bff");
+    applyPalette({...DEFAULT_PALETTES.black,accent:"#aaaaaa"},root);
+    expect(root.style.getPropertyValue("--appearance-accent")).toBe("#aaaaaa");
+    applyPalette(undefined,root);
+    expect(root.style.getPropertyValue("--appearance-accent")).toBe("");
+    expect(root.style.getPropertyValue("--palette-default-accent")).toBe("#4c9bff");
     expect(css).toContain(':root[data-aaos-theme="white"] .badge-warning { color: var(--aaos-warning); background: var(--ax-warning-soft); }');
   });
 });

@@ -1,6 +1,6 @@
 import { createHash, webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readOdsCell, type OdsCell } from "../../presentation/readingPlace";
+import { readOdsWindow, readOdsCell, type OdsCell } from "../../presentation/readingPlace";
 import { outputReceipt } from "../fixtures/jobContentCoreFixture";
 
 beforeEach(() => { vi.stubGlobal("crypto", webcrypto); });
@@ -46,6 +46,16 @@ describe("SIMULATED ODS cell readback", () => {
     expect(invoke).toHaveBeenCalledWith("core_command", {
       request: { operation: "job_output", payload: { job_id: "job-1", kind: "loss_report" } },
     });
+  });
+
+  it("opens adjacent values only from the pinned sheet and verifies the stored quote first",async()=>{
+    const neighbor={...location,path:"Beta/r14c2",column:2,value:"同表"};
+    const invoke=install({locations:[location,neighbor,{...neighbor,path:"Other/r14c2",sheet:"Other",value:"另一表"}]});
+    const hash=createHash("sha256").update(cell.value).digest("hex");
+    const window=await readOdsWindow("src-1",{...cell,value:""},hash);
+    expect(window.rows.find(r=>r.number===14)?.values).toEqual([null,"同表","石英"]);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    await expect(readOdsWindow("src-1",cell,"0".repeat(64))).rejects.toThrow("checksum");
   });
 
   it("rejects invalid coordinates before reading job data", async () => {

@@ -106,10 +106,10 @@ describe("shared secondary navigation contract", () => {
     expect(main).toContain("applyPalette(readPalettes()[initialTheme]);");
     // Both themes keep the Owner-approved palette as their default.
     const themes = source("../design-system/themes.css");
-    expect(themes).toContain("--aaos-background: var(--appearance-canvas,#f5f5f7);");
-    expect(themes).toContain("--aaos-primary: var(--appearance-accent,#0066cc);");
-    expect(themes).toContain("--aaos-primary: var(--appearance-accent,#4c9bff);");
-    expect(themes).toContain("--aaos-text: var(--appearance-text,#1d1d1f);");
+    expect(themes).toContain("--aaos-background: var(--appearance-canvas,var(--palette-default-canvas,#f5f5f5));");
+    expect(themes).toContain("--aaos-primary: var(--appearance-accent,var(--palette-default-accent,#242424));");
+    expect(themes).toContain("--aaos-primary: var(--appearance-accent,var(--palette-default-accent,#dadada));");
+    expect(themes).toContain("--aaos-text: var(--appearance-text,var(--palette-default-text,#1d1d1d));");
   });
 
   it("keeps the learning library rail a left column, not a retired horizontal pill row", () => {

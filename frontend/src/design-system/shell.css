@@ -285,3 +285,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .aaos-appearance-preview p {margin:.5em 0;color:var(--aaos-muted)}
 .aaos-appearance-preview [data-glass-surface] {margin-top:12px;padding:10px;border:1px solid var(--glass-rim);border-radius:12px;background:var(--glass-base)}
 @container content (max-width:900px) {.aaos-appearance-layout {grid-template-columns:minmax(0,1fr)}}
+
+/* Retained business controls use the same type scale and can wrap long local labels. */
+.workspace-activity-host { min-width:0; overflow-wrap:anywhere; }
+.expression-edge-leader { fill:none; stroke:currentColor; stroke-width:1; pointer-events:none; }
+.model-budget-row { align-items:end; row-gap:12px; }
+.tide-handoff-proposal { min-width:0; overflow-wrap:anywhere; padding-block:8px; }
+.reader-cell-caption, .stitch-relations-evidence-note { color:var(--aaos-muted); line-height:1.6; overflow-wrap:anywhere; }
+.machine-task-question-preview { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
+.stitch-teaching-entry-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+nav svg.size-4 { width:1rem; height:1rem; }
+nav svg.shrink-0 { flex-shrink:0; }

@@ -92,7 +92,16 @@ describe("L0 ordinary text practice consumer",()=>{
   });
   it("does not turn a planned start into an unbound observation after changing source selection",async()=>{
     const plan=row("plan_start","proposal","requirement");records.set(plan.record_id,plan);render(<CanonicalTeachingSpace pageId="09"/>);await screen.findByRole("button",{name:"表达方案 · 原记录 plan_start"});
-    await prepare("start",plan.record_id);fireEvent.change(screen.getByLabelText("内容"),{target:{value:"本人刚开始第一步。"}});await chooseCandidate();
+    await prepare("start",plan.record_id);fireEvent.change(screen.getByLabelText("内容"),{target:{value:"本人刚开始第一步。"}});
+    // Reselecting the same immutable source preserves the parent. Actually change knowledge.
+    const other = "different_candidate";
+    bridge.call.mockImplementation(async (op:string,p:any) => {
+      if(op==="search")return {items:[{knowledge_id:other,head:"未接纳的实践来源"}]};
+      if(op==="knowledge_get" && p.id===other)return {knowledge_id:other,status:"candidate",knowledge_type:"FACTUAL_CLAIM"};
+      return transport(op,p);
+    });
+    await chooseCandidate();
+    expect(bridge.call).toHaveBeenCalledWith("knowledge_get",{id:other});
     fireEvent.click(screen.getByRole("button",{name:"保存教学记录"}));await screen.findByText(/教学记录未提交，.*父记录/);expect(screen.getByLabelText("父记录")).toHaveFocus();expect(written).toHaveLength(0);expect(screen.getByLabelText("内容")).toHaveValue("本人刚开始第一步。");
   });
   it.each(["different","withdrawn"] as const)("does not prepare against a %s fixed parent readback",async fault=>{

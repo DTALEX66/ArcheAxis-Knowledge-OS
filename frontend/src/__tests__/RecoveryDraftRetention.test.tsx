@@ -60,6 +60,7 @@ it.each([false, true])("SIMULATED actual App retains editor originals through pe
   window.addEventListener("archeaxis-draft-dirty", listener);
   try {
     render(<App />); await act(flush);
+    fireEvent.click(screen.getByRole("button", { name: "新表达草稿" }));
     if (background) {
       fireEvent.change(screen.getByRole("textbox", { name: "研究问题" }), { target: { value: "BACKGROUND research original" } });
       fireEvent.click(screen.getByRole("button", { name: "新建研究草稿", hidden: true }));

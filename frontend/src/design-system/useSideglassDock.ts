@@ -97,11 +97,23 @@ export function useSideglassDock(){
     };
     const schedule=()=>{if(!frameId)frameId=requestAnimationFrame(run);};
     const watch=new MutationObserver(records=>{
+      // Switching a local section is distinct from merely opening the drawer.
+      // Reset only that section's scroll owner, never a reader or retained draft.
+      for(const record of records){
+        const key=record.attributeName;
+        if(key!=="aria-pressed"&&key!=="aria-selected")continue;
+        const item=record.target;
+        if(!(item instanceof HTMLElement)||item.getAttribute(key)!=="true")continue;
+        const frame=item.closest(".stitch-settings-layout,.stitch-exchange-page");
+        if(!frame||!owned.current.some(v=>v.frame===frame&&v.rail.contains(item)))continue;
+        const scroller=frame.closest<HTMLElement>(".dock-business-host");
+        if(scroller)scroller.scrollTop=0;
+      }
       if(records.some(record=>record.type==="attributes"
-        ? record.attributeName!=="aria-hidden" || (record.target instanceof Element && !record.target.matches("[data-sideglass-managed-rail]") && !owned.current.some(entry=>entry.rail===record.target) && !!record.target.querySelector(railSelector))
+        ? record.attributeName==="hidden"||record.attributeName==="data-sideglass-active-view"|| (record.attributeName==="aria-hidden" && record.target instanceof Element && !record.target.matches("[data-sideglass-managed-rail]") && !owned.current.some(entry=>entry.rail===record.target) && !!record.target.querySelector(railSelector))
         : [...record.addedNodes,...record.removedNodes].some(node=>node instanceof Element&&(node.matches(railSelector)||node.matches(".space-view,.app-center")||node.querySelector(railSelector)))))schedule();
     });
-    watch.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","aria-hidden","data-sideglass-active-view"]});
+    watch.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","aria-hidden","data-sideglass-active-view","aria-pressed","aria-selected"]});
     const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
     resize?.observe(root);
     const center=root.querySelector<HTMLElement>(".app-center");

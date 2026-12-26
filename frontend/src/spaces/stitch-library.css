@@ -352,11 +352,16 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--commercial-panel);border-radius:12px;min-width:0;
   }
   & .reader-located-cell {
-    display:grid;justify-items:start;gap:8px;min-width:0;width:fit-content;max-width:100%;
+    display:grid;justify-items:start;gap:8px;min-width:0;width:min(100%,52rem);max-width:100%;box-sizing:border-box;
     padding:14px 18px;margin-block:6px 10px;border:1px solid var(--commercial-edge);border-radius:12px;
     background:var(--commercial-panel);color:var(--commercial-fg);overflow-wrap:anywhere;
   }
   & .reader-located-cell :is(h5,p,pre) {margin:0}
+  & .reader-located-cell table {width:100%;table-layout:fixed;border-collapse:collapse}
+  & .reader-located-cell :is(td,th) {border:1px solid var(--commercial-edge);padding:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+  & .reader-located-cell th {background:var(--ax-accent-soft)}
+  & .reader-located-cell th:first-child {width:3em}
+  & .reader-located-cell td:has(mark) {box-shadow:inset 0 0 0 2px var(--aaos-primary)}
   & .reader-located-cell pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-width:100%}
   & .reader-located-cell mark {color:var(--commercial-fg);background:var(--ax-accent-soft);padding:2px 4px;border-radius:4px}
   & > .p03-reader-aux {

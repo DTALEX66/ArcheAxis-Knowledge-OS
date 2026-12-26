@@ -46,6 +46,7 @@ it("SIMULATED real expression views: B save and close never release A's App clos
   window.addEventListener("archeaxis-draft-dirty", listener);
   try {
     for (const [view, text] of [[a, "UNSAVED A"], [b, "SAVED B"]] as const) {
+      fireEvent.click(within(view.container).getByRole("button", { name: "新表达草稿" }));
       fireEvent.click(within(view.container).getByRole("button", { name: "添加文本节点" }));
       fireEvent.change(within(view.container).getByLabelText("节点文字 1"), { target: { value: text } });
     }

@@ -32,8 +32,11 @@ describe("OSUI v3 production contract", () => {
 
     expect(screen.getByRole("button", { name: "打开全局命令" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "显示相关资料" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "展开活动坞" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "展开活动坞" })).toBeNull();
     if (!screen.getByTitle("更多").closest("details")!.open) await user.click(screen.getByTitle("更多"));
+    const activity=within(screen.getByRole("region",{name:"活动与发送状态"}));
+    expect(activity.getByRole("button",{name:"刷新活动"})).toBeEnabled();
+    expect(activity.getByRole("button",{name:"任务与记录"})).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
     expect(screen.getByRole("navigation", { name: "主空间导航" })).toBeInTheDocument();
   });

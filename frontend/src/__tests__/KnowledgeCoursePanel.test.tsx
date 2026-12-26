@@ -53,12 +53,13 @@ describe("knowledge → course → lesson → existing learning queue", () => {
     const read=bridge.call.getMockImplementation()!;
     let denied=false;
     bridge.call.mockImplementation(async (op,payload)=>{
+      if(op==="documents_list")return {documents:[],snapshot_count:0,next_cursor:null};
       if(op==="course_list")return {items:[{manifest_id:courseId,title:"原课程",stale:false,status:"candidate",human_review_required:true}],next_cursor:null};
       if(op==="course_lesson_snapshot_read" && denied)throw new Error("withdrawn");
       return read(op,payload);
     });
     render(<SpaceView spaceId="learning" uiPageId="07" onOpenPage={vi.fn()} onInspect={vi.fn()} onNavigate={vi.fn()}/>);
-    await user.click(await screen.findByRole("button",{name:"继续听课"}));
+    await user.click(await screen.findByRole("button",{name:"原课程"}));
     expect(await screen.findByLabelText("课程候选课时")).toHaveTextContent("旧版课时正文");
     await user.click(screen.getByRole("tab",{name:"知识"}));
     denied=true;
