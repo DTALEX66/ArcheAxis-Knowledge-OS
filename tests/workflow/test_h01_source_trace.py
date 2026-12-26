@@ -134,6 +134,102 @@ def test_source_root_cannot_widen_project_boundary(current_sources):
         gate.validate(document, repo, scope.parent)
 
 
+def test_retirement_never_exempts_a_missing_input(current_sources, monkeypatch):
+    repo, scope, document = current_sources
+    registered = gate.load(repo / gate.PACK / "SOURCE-REGISTER.json", scope)
+    matrix = next(Path(row["file"]) for row in registered["extracted_members"]
+                  if row["member"].startswith("AAOS_Final_Task_Package_20261009/04_"))
+    original = Path.lstat
+
+    def lost_input(path):
+        if path == matrix:
+            raise FileNotFoundError("registered matrix missing")
+        return original(path)
+
+    monkeypatch.setattr(Path, "lstat", lost_input)
+    with pytest.raises(FileNotFoundError, match="registered matrix missing"):
+        gate.validate(document, repo, scope)
+
+
+def test_strict_check_requires_even_retired_outputs(current_sources, monkeypatch):
+    repo, scope, document = current_sources
+    original = Path.lstat
+
+    def lost_output(path):
+        if path in {scope / name for name in gate.RETIRED_OUTPUTS}:
+            raise FileNotFoundError("retired output missing")
+        return original(path)
+
+    monkeypatch.setattr(Path, "lstat", lost_output)
+    status = {}
+    problems = gate.validate(document, repo, scope, require_historical_outputs=True, output_status=status)
+    assert any("historical output bytes unavailable" in issue for issue in problems)
+    assert status["status"] == "UNVERIFIED" and status["verified"] == 0
+    assert status["unverified"] == len(status["missing"]) == 3
+
+
+@pytest.mark.parametrize("mutation", ["authority", "status", "path", "sha256", "removed", "duplicate"])
+def test_retired_output_registration_cannot_be_altered(tmp_path, mutation):
+    document = gate.load(ROOT / gate.TRACE, ROOT)
+    records = document["evidence_references"]
+    if mutation in {"authority", "status"}:
+        document["evidence_retention_20261024"][mutation] = "altered"
+    elif mutation == "path":
+        records[-1]["path"] = "../outside.json"
+    elif mutation == "sha256":
+        records[-1]["sha256"] = "0" * 64
+    elif mutation == "removed":
+        records.pop()
+    else:
+        records.append(records[-1])
+    with pytest.raises(ValueError, match="retention declaration|historical output identity"):
+        gate.check_historical_outputs(document, ROOT, ROOT)
+
+
+@pytest.mark.parametrize("mutation", ["kind", "removed", "duplicate"])
+def test_independent_retirement_registration_is_required(tmp_path, mutation):
+    import json
+
+    document = gate.load(ROOT / gate.TRACE, ROOT)
+    audit = gate.load(ROOT / gate.RETENTION_AUDIT, ROOT)
+    rows = [row for row in audit["detail"] if row["doc"] == gate.TRACE]
+    if mutation == "kind":
+        rows[0]["kind"] = "OTHER"
+    elif mutation == "removed":
+        rows.pop()
+    else:
+        rows.append(rows[-1])
+    path = tmp_path / gate.RETENTION_AUDIT
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"schema": audit["schema"], "detail": rows}), encoding="utf-8")
+    with pytest.raises(ValueError, match="independent retention audit"):
+        gate.check_historical_outputs(document, tmp_path, tmp_path)
+
+
+def test_retained_output_still_requires_real_bytes_and_read_permission(tmp_path, monkeypatch):
+    import shutil
+
+    document = gate.load(ROOT / gate.TRACE, ROOT)
+    audit = tmp_path / gate.RETENTION_AUDIT
+    audit.parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / gate.RETENTION_AUDIT, audit)
+    output = tmp_path / next(iter(gate.RETIRED_OUTPUTS))
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b"wrong historical bytes")
+    with pytest.raises(ValueError, match="local evidence source hash"):
+        gate.check_historical_outputs(document, tmp_path, tmp_path)
+    original = Path.lstat
+
+    def inaccessible(path):
+        if path == output:
+            raise PermissionError("access denied")
+        return original(path)
+
+    monkeypatch.setattr(Path, "lstat", inaccessible)
+    with pytest.raises(PermissionError, match="access denied"):
+        gate.check_historical_outputs(document, tmp_path, tmp_path)
+
+
 def _snapshot_migration_fixture(tmp_path):
     import hashlib
     import json

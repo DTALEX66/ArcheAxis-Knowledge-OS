@@ -17,6 +17,11 @@ ORIGINAL_PREPARER = producer.prepare_bundle_runtime
 
 @pytest.fixture
 def prepared(tmp_path, monkeypatch):
+    return prepare_case(tmp_path, monkeypatch)
+
+
+def prepare_case(tmp_path, monkeypatch, add_sources=None):
+    """Finish the synthetic source tree before recording its run fingerprint."""
     # The production bundle preparer imports the canonical growth module before
     # it loads the stager. A different pytest collection order may have loaded
     # the standalone stager first, creating a separate module instance. Bind
@@ -40,6 +45,8 @@ def prepared(tmp_path, monkeypatch):
     (repo / "shared/learning_scheduler.py").write_bytes(b"# synthetic scheduler\n")
     (repo / "frontend").mkdir()
     (repo / "frontend/package.json").write_text('{"version":"fixture"}', encoding="utf-8")
+    if add_sources is not None:
+        add_sources(repo)
     env = producer.runtime_build_environment(repo)
     context, storage_report, storage_calls = storage_fixture(repo, Path(env["ARCHEAXIS_RUN_ROOT"]), monkeypatch)
     for key, value in env.items():
@@ -657,16 +664,25 @@ def test_stage_capability_manifest_handles_windows_long_path(tmp_path):
     assert receipt["artifact_sha256"] == hashlib.sha256(expected).hexdigest()
 
 
-def test_synthetic_stager_copies_current_member_transfer_and_records_its_digest(prepared):
+def test_synthetic_stager_rejects_source_added_after_run_allocation(prepared):
+    (prepared["repo"] / "services/python-workers/unplanned.py").write_bytes(b"# changed\n")
+    with pytest.raises(ValueError, match="run metadata source identity differs"):
+        run_stager(prepared)
+    assert not prepared["output"].exists()
+
+
+def test_synthetic_stager_copies_current_member_transfer_and_records_its_digest(tmp_path, monkeypatch):
     """Copy the reviewed helper as bytes; neither it nor synthetic Core is run."""
-    c = prepared
     source = Path(__file__).resolve().parents[1] / "services/python-workers/document/member_transfer.py"
     expected = source.read_bytes()
     assert expected
-    fixture_helper = c["repo"] / "services/python-workers/document/member_transfer.py"
-    stager.filesystem_path(fixture_helper.parent).mkdir(parents=True)
-    stager.filesystem_path(fixture_helper).write_bytes(expected)
 
+    def add_helper(repo):
+        fixture_helper = repo / "services/python-workers/document/member_transfer.py"
+        stager.filesystem_path(fixture_helper.parent).mkdir(parents=True)
+        stager.filesystem_path(fixture_helper).write_bytes(expected)
+
+    c = prepare_case(tmp_path, monkeypatch, add_helper)
     assert run_stager(c) == 0
 
     relative = "workers/document/member_transfer.py"

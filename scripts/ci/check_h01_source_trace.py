@@ -16,6 +16,15 @@ POINTER = "docs/current/AAOS-ACTIVE-EXECUTION.json"
 PROGRESS = "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
 TRACE = "docs/current/AAOS-H01-SOURCE-TRACE-20261009.json"
 CONSOLIDATION = "docs/history/repository-consolidation-20261019/MANIFEST.json"
+RETENTION_AUDIT = "reports/history/audit-20261024/reference-resolution.json"
+ASSESSMENT = ".project-local/runs/f714401b40/ui-learning-stage-20261009/governance-assessment/"
+# These historical outputs are not the registered input documents. Their
+# original identities remain mandatory even when retention removed the files.
+RETIRED_OUTPUTS = {
+    ASSESSMENT + "H01-ASSESSMENT.md": "44decfec320a1c6d4991b719547eab3171c642b0b1f9632abf88c65a02e3c0c0",
+    ASSESSMENT + "assessment.json": "c66a4a43203aafb054b699707ef32f957ec81acffeda6b6c7b4b5297ca301b5c",
+    ASSESSMENT + "file-evidence.json": "93854b5478247ce61ef33386a64f42b1b8b4dd0d7a5e5f42191d4dfc2ebe0b67",
+}
 PRIVATE = {".codex", ".hermes", ".git", ".ssh", "sessions", "session", "memory", "memories", "credentials", "cookies"}
 
 
@@ -89,7 +98,43 @@ def load_registered_snapshot(record: dict, repo: Path, scope: Path) -> dict:
     return json.loads(raw.decode("utf-8-sig"))
 
 
-def validate(document: dict, repo: Path, source_root: Path | None = None) -> list[str]:
+def check_historical_outputs(document: dict, repo: Path, scope: Path) -> list[str]:
+    """Return unavailable outputs only for the exact independently retired records."""
+    retention = document.get("evidence_retention_20261024", {})
+    if (retention.get("authority") != RETENTION_AUDIT
+            or retention.get("status") != "HISTORICAL_NOT_RETAINED_NO_CURRENT_DEPENDENCY"):
+        raise ValueError("H01 retention declaration mismatch")
+    audit = load(repo / RETENTION_AUDIT, scope)
+    rows = [row for row in audit["detail"] if row.get("doc") == TRACE]
+    if (audit.get("schema") != "aaos.reference-resolution/v2"
+            or len(rows) != len(RETIRED_OUTPUTS) or {row["ref"] for row in rows} != set(RETIRED_OUTPUTS)
+            or any(row.get("kind") != "CLEANED_TRANSIENT"
+                   or row.get("evidence") != "per-run evidence root removed by authorized retention"
+                   for row in rows)):
+        raise ValueError("H01 independent retention audit mismatch")
+    records = [row for row in document["evidence_references"]
+               if row.get("role") == "H01_INDEPENDENT_LOCAL_READBACK" or "sha256" in row]
+    if (len(records) != len(RETIRED_OUTPUTS)
+            or {row.get("path"): row.get("sha256") for row in records} != RETIRED_OUTPUTS
+            or any(row.get("role") != "H01_INDEPENDENT_LOCAL_READBACK"
+                   or row.get("resolution_root") != "PROJECT_OWNING_ROOT"
+                   or row.get("availability") != "LOCAL_IGNORED_ARTIFACT_NOT_CLOUD_REPOSITORY_FILE"
+                   for row in records)):
+        raise ValueError("H01 historical output identity mismatch")
+    missing = []
+    for name, expected in RETIRED_OUTPUTS.items():
+        try:
+            actual = byte_hash(scope / name, scope)
+        except FileNotFoundError:
+            missing.append(name)
+            continue
+        if actual != expected:
+            raise ValueError("local evidence source hash: " + name)
+    return missing
+
+
+def validate(document: dict, repo: Path, source_root: Path | None = None, *,
+             require_historical_outputs: bool = False, output_status: dict | None = None) -> list[str]:
     """Compare projection against real immutable input rows, not copied fixture totals."""
     scope = source_root or owning_root(repo)
     if scope != owning_root(repo):
@@ -218,9 +263,13 @@ def validate(document: dict, repo: Path, source_root: Path | None = None) -> lis
     require(not any(key in document for key in ("progress", "completed", "execution_status")), "second progress database root field")
     for evidence in document.get("evidence_references", []):
         require(evidence.get("publication") == "NOT_PUBLICLY_VERIFIED", "local artifact claimed public")
-        if evidence.get("sha256"):
-            require(evidence.get("resolution_root") == "PROJECT_OWNING_ROOT", "local evidence root")
-            require(byte_hash(scope / evidence["path"], scope) == evidence["sha256"], "local evidence source hash: " + evidence["path"])
+    missing = check_historical_outputs(document, repo, scope)
+    if output_status is not None:
+        output_status.update(status="UNVERIFIED" if missing else "PASS",
+                             verified=len(RETIRED_OUTPUTS) - len(missing), unverified=len(missing),
+                             missing=missing)
+    if require_historical_outputs:
+        require(not missing, "historical output bytes unavailable: " + ", ".join(missing))
     return problems
 
 
@@ -229,16 +278,23 @@ def main() -> int:
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--source-root", type=Path)
     parser.add_argument("--trace", type=Path)
+    parser.add_argument("--require-historical-outputs", action="store_true",
+                        help="also require the three retired 2026-10-09 assessment outputs on disk")
     args = parser.parse_args()
     scope = args.source_root or owning_root(args.repo)
+    output_status = {"status": "NOT_CHECKED"}
     try:
         if scope != owning_root(args.repo):
             raise ValueError("source-root cannot widen the project boundary")
         document = load(args.trace or args.repo / TRACE, scope)
-        problems = validate(document, args.repo, scope)
+        problems = validate(document, args.repo, scope, require_historical_outputs=args.require_historical_outputs,
+                            output_status=output_status)
     except (OSError, ValueError, KeyError, TypeError) as error:
         problems = ["source unavailable/unsafe or invalid trace: " + str(error)]
-    print(json.dumps({"local_structure": "FAIL" if problems else "PASS", "semantic_audit": "UNVERIFIED", "product_implementation": "UNKNOWN", "errors": problems}, ensure_ascii=False))
+    print(json.dumps({"local_structure": "FAIL" if problems else "PASS",
+                      "historical_output_bytes": output_status,
+                      "semantic_audit": "UNVERIFIED", "product_implementation": "UNKNOWN",
+                      "errors": problems}, ensure_ascii=False))
     return 1 if problems else 0
 
 

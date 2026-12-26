@@ -44,6 +44,29 @@ def test_wait_for_screenshot_allows_edge_child_to_finish(monkeypatch, tmp_path) 
     assert web_screenshot._wait_for_screenshot(tmp_path / "page.png") is True
 
 
+def test_capture_scopes_browser_scratch_below_the_development_root(monkeypatch, tmp_path):
+    dev = tmp_path / ".project-local"
+    output = dev / "runs" / "capture" / "page.png"
+    monkeypatch.setattr(web_screenshot, "find_browser", lambda: "browser-under-test")
+    scratch = []
+
+    def capture(command, **options):
+        temp = web_screenshot.Path(options["env"]["TEMP"])
+        assert temp != dev
+        if web_screenshot.os.name == "nt":
+            assert temp.parent == dev / "task-runtime" / "c"
+        scratch.append(temp)
+        (temp / "Importer_0_4").mkdir()
+        (temp / "cv_debug.log").write_bytes(b"fixture")
+        output.write_bytes(b"fixture screenshot")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(web_screenshot.subprocess, "run", capture)
+    assert web_screenshot.screenshot_web("http://127.0.0.1/fixture", output)["ok"]
+    assert len(scratch) == 1 and not scratch[0].exists()
+    assert {item.name for item in dev.iterdir()} == {"runs", "task-runtime"}
+
+
 def test_screenshot_reports_browser_exit_code_when_no_png_is_written(monkeypatch, tmp_path) -> None:
     """A zero exit code without the requested PNG must remain diagnosable."""
     monkeypatch.setattr(web_screenshot, "find_browser", lambda: "browser-under-test")

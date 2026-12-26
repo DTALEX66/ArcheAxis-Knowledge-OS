@@ -60,6 +60,9 @@ def test_hello_refuses_missing_fixed_module_or_dependency(tmp_path, missing):
     machine.mkdir(parents=True)
     entry = machine / ENTRY.name
     shutil.copyfile(ENTRY, entry)
+    # Keep the entrypoint's own transport present so only the selected
+    # research dependency is absent.
+    shutil.copyfile(ENTRY.parent.parent / "local_http.py", machine.parent / "local_http.py")
     if missing != "public_research.py":
         shutil.copyfile(ENTRY.with_name("public_research.py"), machine / "public_research.py")
     if missing != "public_research_proxy.py":
@@ -79,6 +82,7 @@ def test_existing_isolated_query_dispatch_keeps_fixed_importlib_loading(tmp_path
     machine.mkdir()
     entry = machine / ENTRY.name
     shutil.copyfile(ENTRY, entry)
+    shutil.copyfile(ENTRY.parent.parent / "local_http.py", machine.parent / "local_http.py")
     (machine / "public_research.py").write_text(
         "def main():\n print('{\"synthetic_query_dispatch\":true}')\n return 0\n", encoding="utf-8")
     result = subprocess.run([sys.executable, "-I", "-B", str(entry), "--public-research"],

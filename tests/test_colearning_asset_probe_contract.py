@@ -174,10 +174,13 @@ def test_correct_original_cannot_be_labelled_a_failure():
     (None, None, 5),
 ])
 def test_run_stops_unscorable_baseline_before_transfer_or_adoption(
-    tmp_path, bad_task, bad_answer, expected_calls
+    tmp_path, monkeypatch, bad_task, bad_answer, expected_calls
 ):
     """In-memory Core fixture; actual run/score/binding logic, no archived run dependency."""
     p = module()
+    # The worker requires explicit selection. Use this synthetic receipt's
+    # declared model in this test process only, without probing a provider.
+    monkeypatch.setenv("ARCHEAXIS_MACHINE_MODEL", GOLDEN["before"]["answer"]["requested_model"])
     docs, answers, sent = {}, {}, {}
     executed, adopted = [], []
     positive_ids = {
@@ -267,3 +270,22 @@ def test_run_stops_unscorable_baseline_before_transfer_or_adoption(
         assert executed == ["original", "abstention", "transfer", "original", "transfer"]
         assert result["quality_assessment"]["original_observation"] == "NO_FAILURE_OBSERVED"
         assert result["quality_assessment"]["status"] == "FINITE_ASSET_COMPARISON_RECORDED"
+
+
+@pytest.mark.parametrize("selection", [None, "fixture-other-model"])
+def test_unselected_or_different_model_stops_before_core_request(tmp_path, monkeypatch, selection):
+    p = module()
+    if selection is None:
+        monkeypatch.delenv("ARCHEAXIS_MACHINE_MODEL", raising=False)
+    else:
+        monkeypatch.setenv("ARCHEAXIS_MACHINE_MODEL", selection)
+    repo = Path(os.environ.get("AAOS_ASSET_TEST_REPO", str(Path(__file__).resolve().parents[1])))
+
+    def unexpected_request(*args):
+        pytest.fail("route mismatch must fail before any Core call")
+
+    code = p.run(unexpected_request, p.legacy.Receipt(live_execution=False), "fixture-knowledge",
+                 "synthetic-human", "synthetic-machine", tmp_path, repo)
+    result = json.loads((tmp_path / "receipt.json").read_text(encoding="utf-8"))
+    assert code == 1 and result["model_candidate_request_count"] == 0
+    assert result["failure"]["reason"] == "current declared route differs from frozen finite fixture"
