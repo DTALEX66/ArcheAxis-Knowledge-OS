@@ -12,7 +12,8 @@ def check_actions():
     path = ROOT / "scripts/a0_browser_smoke.py"
     node = next(node for node in ast.parse(path.read_text(encoding="utf-8")).body
                 if isinstance(node, ast.FunctionDef) and node.name == "check_top_navigation_actions")
-    namespace = {"visible_control_box": lambda node: node.box}
+    namespace = {"visible_control_box": lambda node: node.box,
+                 "show_status_tools": lambda page: page.summary.click()}
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec"), namespace)
     return namespace["check_top_navigation_actions"]
 
@@ -34,17 +35,36 @@ class Node:
     def is_enabled(self):
         return not self.disabled
 
+    def click(self, *, trial):
+        assert trial and self.is_enabled() and self.is_visible() and self.box["reachable"]
+
 
 MISSING = SimpleNamespace(count=lambda: 0)
 
 
 def fixture(suspended):
-    nodes = {"运行诊断": Node("运行诊断", disabled=suspended)}
+    nodes = {name: Node(name) for name in ("设置", "界面与工具设置", "全部页面，打开产品导航")}
+    nodes["系统与诊断"] = Node("系统与诊断", disabled=suspended)
     if suspended:
         nodes["重新检查诊断连接"] = Node("重新检查诊断连接")
-    tools = SimpleNamespace(get_by_role=lambda _role, *, name, exact: nodes.get(name, MISSING))
-    page = SimpleNamespace(locator=lambda _selector: tools,
-                           get_by_label=lambda _label, exact: Node("界面与工具设置"))
+
+    menu = SimpleNamespace(open=False, count=lambda: 1)
+    summary = SimpleNamespace(click=lambda: setattr(menu, "open", not menu.open))
+    menu.evaluate = lambda _expression: menu.open
+    menu.locator = lambda selector: {":scope > summary": summary}[selector]
+
+    def action(name, exact):
+        assert exact
+        assert menu.open == (name != "设置")
+        return nodes.get(name, MISSING)
+
+    tools = SimpleNamespace(
+        locator=lambda selector: {"details.orbit-utilities": menu}[selector],
+        get_by_role=lambda role, *, name, exact: action(name, exact) if role == "button" else MISSING,
+        get_by_label=action,
+    )
+    page = SimpleNamespace(locator=lambda selector: {".stitch-window-tools": tools}[selector],
+                           menu=menu, summary=summary)
     return page, nodes
 
 
@@ -52,7 +72,8 @@ def fixture(suspended):
 def test_diagnostics_match_working_state(suspended):
     page, nodes = fixture(suspended)
     check_actions()(page, diagnostics_suspended=suspended)
-    nodes["运行诊断"].disabled = not suspended
+    assert not page.menu.open
+    nodes["系统与诊断"].disabled = not suspended
     with pytest.raises(AssertionError):
         check_actions()(page, diagnostics_suspended=suspended)
 
@@ -68,3 +89,13 @@ def test_quarantine_preserves_available_recheck(defect):
         nodes["重新检查诊断连接"].visible = False
     with pytest.raises(AssertionError):
         check_actions()(page, diagnostics_suspended=True)
+    assert not page.menu.open
+
+
+@pytest.mark.parametrize("name", ["设置", "界面与工具设置", "系统与诊断", "全部页面，打开产品导航"])
+def test_navigation_rejects_covered_controls(name):
+    page, nodes = fixture(False)
+    nodes[name].box["reachable"] = False
+    with pytest.raises(AssertionError):
+        check_actions()(page, diagnostics_suspended=False)
+    assert not page.menu.open

@@ -12,10 +12,9 @@ import { AaosIcon } from "../components/AaosIcon";
 import { WorkbenchDocuments } from "./WorkbenchDocuments";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { Button, PageHeader, SecondaryRail, Toolbar } from '../design-system/shell';
-import { ArrowUpRight, LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard } from 'lucide-react';
 import { OrbitReading, WORKBENCH_ENTRIES } from "./OrbitReading";
 import {GlassSurface} from '../design-system/GlassSurface';
-import {OpticalLayer} from '../design-system/OpticalLayer';
 import "./stitch-workbench.css";
 
 /** The greeting is a line of support text, not the page title. Every page
@@ -78,7 +77,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
 
   const findButton = <button type="button" aria-label={onReadSource?"搜索本地知识与资料":"查找文档"} title="查找本地文档"
     aria-expanded={searchOpen} aria-controls={searchId} onClick={event=>{searchTrigger.current=event.currentTarget;setSearchOpen(open=>!open);}}>
-    {onReadSource?<OpticalLayer role="segments"/>:null}<AaosIcon name="Search" size={16}/>{onReadSource ? <><span className="sideglass-intent-label">搜索本地知识与资料</span><span className="sideglass-intent-arrow" aria-hidden="true"><ArrowUpRight size={21}/></span></> : "查找文档"}
+    <AaosIcon name="Search" size={16}/>{onReadSource ? "搜索本地知识与资料" : "查找文档"}
   </button>;
   const recentFindButton = <button type="button" aria-label="查找文档" title="查找本地文档"
     aria-expanded={searchOpen} aria-controls={searchId} onClick={event=>{searchTrigger.current=event.currentTarget;setSearchOpen(open=>!open);}}>
@@ -129,16 +128,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
       {onReadSource?<div className="sideglass-home-greeting"><span>{workbenchGreeting(clock)}</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}
     </header>
-    {onReadSource ? <section className="sideglass-intent" aria-label="本地知识检索">
-      <h3>今天想探索什么？</h3>
-      {findButton}
-      {findPanel}
-      <div className="sideglass-home-shortcuts" aria-label="工作台快捷任务">
-        <button type="button" onClick={()=>onNavigate("library")}><AaosIcon name="Write" size={17}/>知识笔记</button>
-        <button type="button" onClick={()=>onNavigate("learning")}><AaosIcon name="Review" size={17}/>继续学习</button>
-      </div>
-      {searchOpen && <p>仅搜索已保存资料的标题和正文。</p>}
-    </section> : findPanel}
+    {!onReadSource && findPanel}
     {(docsState.state === "error" || studyState.state === "error") &&
       <div className="stitch-workbench-status">
         <div className="sideglass-read-errors">
@@ -150,7 +140,13 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     {!onReadSource && (docsState.state === "loading" || studyState.state === "loading") && <p role="status">正在读取本地工作区…</p>}
     {onReadSource && <div className="tide-reading-column"><OrbitReading documents={docsState.state === "ready" ? documents : []}
       documentsReady={docsState.state === "ready"} workspaceReadFailed={docsState.state==="error"} onReload={()=>setRetry(n=>n+1)} onOpenDocument={onOpenDocument} onReference={onOpenReference}
-      homeLayout findButton={recentFindButton} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
+      homeLayout searchTrigger={findButton} searchContent={<>{findPanel}
+      <div className="sideglass-home-shortcuts" aria-label="工作台快捷任务">
+        <button type="button" onClick={()=>onNavigate("library")}><AaosIcon name="Write" size={17}/>知识笔记</button>
+        <button type="button" onClick={()=>onNavigate("learning")}><AaosIcon name="Review" size={17}/>继续学习</button>
+      </div>
+      {searchOpen && <p>仅搜索已保存资料的标题和正文。</p>}
+      </>} findButton={recentFindButton} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
     {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" data-workbench-pane="plan" aria-label="今天接着做" tabIndex={0}>
       <h3>今日安排与待办</h3>
       <div className="workbench-pane-scroll" role="region" aria-label="待办与可续读文档" tabIndex={0}>{queue ?? <p className="orbit-empty-note">{docsState.state==="error"||studyState.state==="error"?"工作区读取未完成，无法确认今日安排。请重新读取。":!ready?"正在读取工作区安排…":"今天暂无待办。"}</p>}</div>

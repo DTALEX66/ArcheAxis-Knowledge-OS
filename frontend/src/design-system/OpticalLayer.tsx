@@ -241,7 +241,7 @@ export function isSideglassPane(host:Element,role:Role){
   return (role==="pane" && host.matches("[data-business-glass-frame=peer],.sideglass-stage-body,[data-workbench-pane],.sideglass-appearance-pane,.stitch-reader-empty"))
     || (role==="sidebar" && host.matches(".aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,.desk-rail"))
     || (role==="hero" && host.matches(".orbit-next"))
-    || (role==="segments" && host.matches(".sideglass-intent > button"))
+    || (role==="segments" && host.matches(".sideglass-intent > .home-search-bar"))
     || (role==="floating" && host.matches(".aaos-dialog-content[data-glass-surface=floating]"));
 }
 /** Resource bounds select the shared CSS optical plane, not opaque paper.

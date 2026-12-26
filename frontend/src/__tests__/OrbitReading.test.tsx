@@ -139,7 +139,7 @@ it.each(["newer summary","absent from 500 summaries","conflicting cached title"]
   const open=vi.fn(), latest=vi.fn();
   renderScoped(<OrbitReading documents={docs} onNavigate={vi.fn()} onRead={onRead} onReference={open} onOpenDocument={latest}/>);
   const next=nextReading();
-  expect(await next.findByRole("heading",{name:fixedDocument.title})).toBeVisible();
+  expect(await next.findByText(fixedDocument.title)).toBeVisible();
   expect(next.getByText("固定文档 V1 · 第 2 段")).toBeVisible();
   expect(versionCalls()).toEqual([["document_version",{document_id:"B",version:1}]]);
   fireEvent.click(next.getByRole("button",{name:"继续阅读"}));

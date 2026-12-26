@@ -1,8 +1,9 @@
+import { OpticalLayer } from "../design-system/OpticalLayer";
 import { GlassSegments, GlassSurface } from "../design-system/GlassSurface";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Bookmark, FolderPlus, CircleAlert, RefreshCw, LayoutGrid, List, Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, NotebookText, BookOpen, Sparkles } from "lucide-react";
+import { ArrowRight, FolderPlus, RefreshCw, LayoutGrid, List, Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, NotebookText, BookOpen, Sparkles } from "lucide-react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -35,7 +36,9 @@ export function WorkbenchTools({onNavigate}:{onNavigate:(space:SpaceId)=>void}) 
   </nav>;
 }
 
-export function OrbitReading({onRead,onNavigate,activationRevision,documents,documentsReady,workspaceReadFailed=false,onReload,onReference,onOpenDocument,findButton,findPanel,homeLayout=false}:{
+export function OrbitReading({onRead,onNavigate,activationRevision,documents,documentsReady,workspaceReadFailed=false,onReload,onReference,onOpenDocument,findButton,findPanel,searchTrigger,searchContent,homeLayout=false}:{
+  searchTrigger?:ReactNode;
+  searchContent?:ReactNode;
   findButton?:ReactNode;
   findPanel?:ReactNode;
   homeLayout?:boolean;
@@ -137,30 +140,33 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   const verifiedTitle = saved.documentTitle ?? saved.source?.original_name;
   const heading = checking ? "正在核对阅读位置…" : error ? "阅读页暂未打开" :
     failure ? (failure.kind==="unknown" ? "阅读位置待核对" : "已保存位置无法续读") :
-    inventoryError ? "资料列表暂不可用" : canResume ? verifiedTitle :
-    empty ? "开启你的知识空间" : "从资料库开始阅读";
-  const HomeIcon = checking ? RefreshCw : failed ? CircleAlert : canResume ? Bookmark : empty ? FolderPlus : BookOpen;
+    inventoryError ? "资料列表暂不可用" : canResume ? "接着上次阅读" :
+    empty ? "开启你的知识空间" : "今天想探索什么？";
   return <>
-    <GlassSurface as="section" material="hero" className="orbit-next" tabIndex={-1} data-home-state={state}
+    <section className="orbit-next sideglass-intent" tabIndex={-1} data-home-state={state}
       data-empty={empty || undefined} aria-label={empty?"开启你的知识空间":state==="library"?"资料库入口":"接续阅读"} aria-busy={checking}>
-      <span className="home-action-icon" aria-hidden="true"><HomeIcon size={30} strokeWidth={1.7}/></span>
-      <div className="home-action-copy">
-        <h3 role={checking?"status":undefined}>{heading}</h3>
-        {failed && verifiedTitle && <p>固定对象：<strong>{verifiedTitle}</strong></p>}
-        {failed ? <p role="alert" className="orbit-resume-warning">{error || failure?.message || "请重新读取，已有资料会保留。"}</p> :
-          canResume ? <p>{saved.target && <><span>已固定此原件</span>{saved.source?.imported_at && <> · {saved.source.imported_at.slice(0,10)} 导入</>} · </>}{saved.label}</p> :
-          empty ? <p>从本机选择一份资料，原件保存在本地。</p> :
-          !checking && <p>在原文中保存阅读位置后，就能从这里继续。</p>}
-      </div>
+      <h3 aria-live="polite">{heading}</h3>
+      <div className="home-search-bar">
+        {searchTrigger && <OpticalLayer role="segments"/>}
+        {searchTrigger}
       {!checking && <div className="orbit-resume-actions">
         {canResume ? <button className="orbit-primary" onClick={resume}>继续阅读 <ArrowRight size={18}/></button> :
-          empty ? <button className="orbit-primary" onClick={()=>onNavigate("intake")}>导入资料 <ArrowRight size={18}/></button> :
+          empty ? <button className="orbit-primary" onClick={()=>onNavigate("intake")}><FolderPlus size={19}/>导入资料</button> :
           failure?.fixedReading ? <button className="orbit-primary" onClick={openFixed}>打开固定版本 <ChevronRight size={16}/></button> :
           inventoryError || (failure?.retry && !!core) ? <button className="orbit-primary" onClick={refreshReading}>重新核对 <RefreshCw size={16}/></button> :
           <button className="orbit-primary" onClick={()=>onNavigate("library")}>打开资料库 <Folder size={16}/></button>}
         {(error || (failure?.fixedReading && failure.retry)) && <button onClick={refreshReading}>重新核对</button>}
       </div>}
-    </GlassSurface>
+      </div>
+      <div className="home-context" aria-live="polite">
+        {verifiedTitle && <strong>{verifiedTitle}</strong>}
+        {failed ? <span role="alert">{error || failure?.message || "请重新读取，已有资料会保留。"}</span> :
+          canResume ? <span>{saved.target && <><span>已固定此原件</span>{saved.source?.imported_at && <> · {saved.source.imported_at.slice(0,10)} 导入</>} · </>}{saved.label}</span> :
+          empty ? "从本机选择第一份资料，原件保存在本地。" :
+          !checking && "在原文中保存阅读位置后，就能从这里继续。"}
+      </div>
+      {searchContent}
+    </section>
     {(!empty||homeLayout) && <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-workbench-pane="recent" data-view={cards?"cards":"list"} aria-label="最近资料" tabIndex={0} data-full-names={fullNames || undefined}>
       <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>
         {Boolean(sources?.length) && <GlassSegments aria-label="资料显示方式">
@@ -173,7 +179,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
         {!empty && <button onClick={()=>onNavigate("library")}>查看全部</button>}</header>
       <div className="workbench-pane-scroll" role="region" aria-label="最近资料列表" tabIndex={0}>
       {findPanel}
-      {listFailure&&<p role="alert">原件列表读取失败。 <button onClick={()=>refresh(n=>n+1)}>重试</button> <RawReceiptButton label="读取原件列表" payload={listFailure.origin}/></p>}
+      {listFailure&&<div className="home-list-error" role="alert">原件列表读取失败。 {!inventoryError && <button onClick={()=>refresh(n=>n+1)}>重试</button>} <RawReceiptButton label="读取原件列表" payload={listFailure.origin}/></div>}
       <div className="tide-files" data-empty={!sources?.length || undefined}>
       {sources?.slice(0,5).map(row=>{
         const format = /\.([a-z0-9]{1,8})$/i.exec(row.original_name)?.[1]?.toUpperCase();

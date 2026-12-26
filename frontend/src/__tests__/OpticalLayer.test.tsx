@@ -76,7 +76,7 @@ it("keeps detached Sideglass appearance panes and rails on the same edge-only op
 
 it("uses a restrained edge-only optical strip on the actual workbench search control",()=> {
  const parent=document.createElement("section");parent.className="sideglass-intent";
- const button=document.createElement("button");parent.append(button);
+ const button=document.createElement("div");button.className="home-search-bar";parent.append(button);
  expect(isSideglassPane(button,"segments")).toBe(true);
  expect(isSideglassPane(button,"pane")).toBe(false);
  expect(isSideglassPane(document.createElement("div"),"segments")).toBe(false);

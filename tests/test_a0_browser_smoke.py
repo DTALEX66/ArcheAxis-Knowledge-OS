@@ -294,10 +294,10 @@ def test_reading_area_remains_usable_at_each_desktop_review_target():
         }
         geometry = {
             "scrollWidth": width, "clientWidth": width,
-            "dock": {"y": 120, "bottom": 140}, "rail": {"right": 0, "bottom": 0},
-            "header": {"bottom": 0},
-            "main": {"x": 0, "y": 0, "right": 280, "bottom": 120, "width": 280, "height": 120},
-            "body": {"x": 0, "bottom": 120, "right": 280, "width": 280}, "inspector": 0,
+            "dock": {"y": 8, "bottom": 50}, "rail": {"right": 220, "bottom": 50},
+            "header": {"bottom": 58},
+            "main": {"x": 0, "y": 58, "right": 280, "bottom": 178, "width": 280, "height": 120},
+            "body": {"x": 0, "bottom": 178, "right": 280, "width": 280}, "inspector": 0,
             "bodyPadding": {"left": 0, "right": 0, "top": 0, "bottom": 0, "gap": 0},
             "applicationMenu": {"y": 0, "bottom": 42},
             "applicationDock": {"y": 150, "bottom": 200},
@@ -307,6 +307,9 @@ def test_reading_area_remains_usable_at_each_desktop_review_target():
             "unscrollableBands": [], "escapedChildren": [], "motionFast": "0ms",
         }
         assert gate.check_geometry(geometry, width=width, height=height, scale=scale, bands=bands) is geometry
+        outside_header = {**geometry, "dock": {"y": 20, "bottom": 62}}
+        with pytest.raises(AssertionError):
+            gate.check_geometry(outside_header, width=width, height=height, scale=scale, bands=bands)
         geometry["main"]["width"] = geometry["body"]["width"] = 279
         geometry["main"]["right"] = geometry["body"]["right"] = 279
         with pytest.raises(AssertionError):

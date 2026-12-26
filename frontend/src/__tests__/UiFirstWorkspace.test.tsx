@@ -66,7 +66,16 @@ describe("UI-first real object entry",()=>{
     expect(screen.queryByText("接续阅读")).toBeNull();
     expect(screen.queryByRole("region",{name:"接续阅读"})).toBeNull();
     expect(screen.getAllByRole("button",{name:/^导入(第一份资料|资料|文件)$/})).toHaveLength(1);
-    fireEvent.click(next.getByRole("button",{name:"导入资料"}));
+    const search=next.getByRole("button",{name:"搜索本地知识与资料"});
+    const start=next.getByRole("button",{name:"导入资料"});
+    expect(search.closest(".home-search-bar")).toContainElement(start);
+    expect(search).not.toContainElement(start);
+    fireEvent.click(search);
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole("searchbox"),{key:"Escape"});
+    expect(search).toHaveFocus();
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.click(start);
     expect(navigate).toHaveBeenCalledWith("intake");
     expect(next.queryByRole("button",{name:"打开资料库"})).toBeNull();
   });

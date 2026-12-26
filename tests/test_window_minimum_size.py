@@ -114,7 +114,7 @@ def test_the_gate_measures_painted_overlap_not_bounding_boxes() -> None:
 def test_fusion_chrome_landmarks_are_explicit() -> None:
     gate = load_gate()
     assert gate.CHROME_BANDS == {"header": ".fusion-header", "rail": ".fusion-rail",
-                                 "center": ".app-center", "dock": ".activity-dock"}
+                                 "center": ".app-center", "dock": "details.orbit-utilities > summary"}
 
 
 def test_library_rejects_unregistered_viewport_before_creating_a_context() -> None:
