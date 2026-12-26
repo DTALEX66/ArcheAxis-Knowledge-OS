@@ -1,4 +1,4 @@
-# 2026-12-26 仓库治理：DSH 治理线候选与退役记录（第一至九批）
+# 2026-12-26 仓库治理：DSH 治理线候选与退役记录（第一至十批）
 
 > 本文是 **DSH 独立治理线 `work/aaos-governance-20261226` 的治理记录**，不是已合流的正式权威，也不宣称主线已替换或本地旧仓库已删除。现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史内容只用于恢复。
 
@@ -118,13 +118,18 @@
 - 原路径 `docs/history/ui-adjustment-2026-10-02/**`（旧 UI 调整 ZIP 4,981,248 B、ARCHIVE_MANIFEST、README、旧提示词，共 4 文件）与 `tests/maintenance/test_r7_deliverables.py`（该归档的唯一代码读者，27 项只验证 2026-10-02 R7 交付物是否存在的历史测试）一并退役。
 - 归档位置：`docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/**`（固定提交 `32d26868…`）；`DIRECTORY_AUTHORITY.yaml` 已对这两个路径设 `deny-commit`。没有其他测试 import 该历史测试。
 
+### 4.12 AAOS-01 历史阶段证据与 repository-hygiene 记录：77 文件 / 367,464 字节
+
+- 退役范围：`docs/history/aaos01-20261005/**`（56 文件）与 `docs/history/repository-hygiene-20261221/**`（21 文件）；归档在 `docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/**`（固定提交 `32d26868…`）。无当前 tests/scripts 读取。
+- `README.md`、`Inspiration-Research/README.md` 等 11 条旧相对链接改写为固定归档 URL；`DIRECTORY_AUTHORITY.yaml` 对两个前缀设 `deny-commit`。
+
 ## 5. 量测（当前治理树，含治理新增记录）
 
 | 量测 | 基线 `53429a6a` | 当前治理树 | 变化 |
 | --- | ---: | ---: | ---: |
-| tracked 文件 | 15,687 | 6,713 | −8,974 |
-| tracked 字节 | 1,004,131,818 | 174,313,549 | −829,818,269（−82.6%） |
-| 折合 | 957.6 MiB | 166.2 MiB | −791.4 MiB |
+| tracked 文件 | 15,687 | 6,636 | −9,051 |
+| tracked 字节 | 1,004,131,818 | 173,950,723 | −830,181,095（−82.7%） |
+| 折合 | 957.6 MiB | 165.9 MiB | −791.7 MiB |
 
 数值为 Git blob 字节合计（`git ls-tree -r -l`），含本治理提交新增的小型记录/测试文本；不是磁盘物理占用，不含 `.git` 完整历史、`.project-local` 运行/缓存、其他 worktree 或 ignored 数据。Git 对象库仍保留历史 blob 与旧树，故**不会**因本批工作树缩水而减小可恢复性；之后需要小体积时用单分支浅克隆按需取历史。
 
@@ -138,7 +143,7 @@
 
 ## 7. 验证与治理守卫
 
-- `python -B scripts/check_path_conventions.py`：通过。当前 owned 6,683/6,713（99.55%）；30 条 mobile 路径显式登记为 unowned（默认写拒绝），0 deny-but-tracked，0 ambiguous。历史测量块未改，并刷新 `current_ownership` 现场（数值复核后）。
+- `python -B scripts/check_path_conventions.py`：通过。当前 owned 6,606/6,636（99.55%）；30 条 mobile 路径显式登记为 unowned（默认写拒绝），0 deny-but-tracked，0 ambiguous。历史测量块未改，并刷新 `current_ownership` 现场（数值复核后）。
 - `python -B scripts/maintenance/check_repository_governance.py`：通过。检查退役前缀不再进入 tracked、上游恰为 27 个闭包文件且字节/SHA-256 一致、217 条素材定位表的身份与归档 blob 一致（归档提交在本地时）。
 - `python -B scripts/ci/check_document_authority.py`：通过（在改动文档前已跑基线；本次文档修改后再复核）。
 - `python -B scripts/check_repository_conventions.py`：基线已有 39 项失败（29 在 `reports/history` 的 BOM/换行，4 在旧 `docs/handoff`，3 在 `workspace/intake`，3 个 2026-12-26 新增 frontend 文件缺末尾换行）；旧 handoff 退役后降为 35 项，本批未新增失败，后续归档/修正这些历史目录时一并消除。

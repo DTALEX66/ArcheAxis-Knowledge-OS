@@ -99,6 +99,14 @@ authorities:
     owner: none
     write_mode: deny-commit
     note: Retired 2026-12-26 as a historical-only test of the 2026-10-02 R7 deliverables; archived with its evidence at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f. Current tests do not import it.
+  - path: docs/history/aaos01-20261005/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 AAOS-01 historical stage evidence (56 files); archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/aaos01-20261005/. No current code or test reads this directory; no re-entry without an explicit Owner exception.
+  - path: docs/history/repository-hygiene-20261221/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 repository-hygiene historical notes (21 files); archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/repository-hygiene-20261221/. Links from README were rewritten to the fixed archive URL. No re-entry without an explicit Owner exception.
   - path: archeaxis/learning/__init__.py
     owner: legacy-compatibility
     execution_lane: migration

@@ -42,7 +42,7 @@ denied for commit.
 
 ## 已实际归档
 
-[本轮历史说明与接手记录](history/repository-hygiene-20261221/README.md)已从活入口分离，原路径保留导航。版本证明、运行依赖和真实资料不在这一批。
+[本轮历史说明与接手记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/repository-hygiene-20261221/README.md)已从活入口分离，原路径保留导航。版本证明、运行依赖和真实资料不在这一批。
 
 ## 2026-12-25 分阶段根目录迁移与保护
 
