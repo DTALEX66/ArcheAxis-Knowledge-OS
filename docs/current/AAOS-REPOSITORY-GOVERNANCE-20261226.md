@@ -238,5 +238,5 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 
 ### 12.4 最终验收、换代与退役
 
-- 冻结合流候选及源码/证据提交对应、同版测试计数、独立 D 盘浅克隆、`main` 快进、归档最终 SHA、四硬门、私有恢复区与旧仓库删除结果，统一写入[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的“最终合流候选”节；本页不重复滚动状态，避免第二份互漂记录。
+- 源码候选 `C1 = 9fae49019ce8a98e1ece95429fb677d97348ab5a`（tree `e3d88ade21c838afd7d4540ec0efd3c26cce25ce`）；证据封存提交 `C2` 是本页所在提交的纯文档子提交，最终 `main`/`release/aaos-authority-20261226` 与附注标签 `authority-aaos-20261226` 指向它。历史归档最终 `a1f82c29a22dc3053663cdf4a55663996eec990c`（tree `5eb20460cfbae2b346bda66df9d33fd9e9972118`，标签 `archive-local-retirement-20261226`）包含 227 文件本地退役保全载荷；私有恢复根 `D:\All projects\AAOS-Retirement-Recovery-20261226` 保存 34 区/1,664,579 文件与 231 文件恢复套件校验 PASS。精确同版验收计数、残留失败、四硬门、删后新浅克隆读数统一写入[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的“最终合流候选”节及附注标签；本页不重复滚动状态，避免第二份互漂记录。
 - 保留边界：剩余 `docs/history`/`docs/authority`/`workspace/intake` 仍承担现行门禁/合同测试输入，不按目录名盲删；移动端 6 视觉槽与真机、真实模型/SDK/公网、安装包签名/发布、Owner 逐页视觉签收等仍未完成，不能写成已实现或已验收。
