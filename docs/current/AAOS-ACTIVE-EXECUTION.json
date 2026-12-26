@@ -2813,7 +2813,7 @@
   },
   "backend_host_execution_overlay": {
     "plan_id": "AX-HOST-20261013",
-    "source": "docs/authority/taskpack-20261013-backend-host",
+    "source": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-20261013-backend-host/",
     "selected_tasks": [
       "BE00",
       "BE01",
