@@ -18,6 +18,13 @@
 | [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 已明确登记的来源至少覆盖 2026-08-05 至 2026-12-21（旧分支、版本标签与冻结记录）；12-21 集中归档 25 条头引用（含旧 main）、32 枚标签；12-25 补存旧权威与退役 Tide-Liquid 原件。 | **仅历史保全**：原 Git 祖先、标签对象记录、旧设计、旧权威、报告、恢复索引；不是现行规范、运行、构建或发布分支；清单之外的材料不得宣称已全部归档。 |
 | [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 当前冻结在 2026-12-14 的稳定基线 [`e094837a`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/e094837ab0932e307e08843b32dc5446abbe0a7c)。 | 保留稳定原基线；现行集成满足同候选验收及归档条件后才晋升，不提前更新。 |
 
+## 2026-12-26 合并候选与治理归档
+
+- `integration/aaos-current` 已由 `785c523b…` 快进到 **`1b9cb530…`**（tree `343e186a…`）：合并 DSH 治理线 `a38a20c7…` 与 CODEX R44.5 候选 `c34c7924…`。治理记录见 [AAOS-REPOSITORY-GOVERNANCE-20261226.md](AAOS-REPOSITORY-GOVERNANCE-20261226.md)。
+- 该候选已通过治理门禁与独立云端 blobless / depth-1 单分支浅克隆核验；OpenMAIC/DeepTutor 闭包相关回归 154 passed / 8 skipped；SBOM 的 33 项既有环境失败在 CODEX 基线 `c34c7924` 同样存在。
+- `archive/aaos-history` 2026-12-26 追加 `32d26868…`（旧 main、DSH R4.1、candidate-53429a6a、stash 的精确树快照；子树的 tree SHA 与源提交一致）与 `57dcba58…`（脱敏分析、逐路径台账；8,979 条已归档条目）。旧 main 仍是分支祖先，快照 `main-e094837a` 子树 SHA == `5f10361c13c45f85a9ee5e1ad8a5fea440d24e96`。
+- `main` 保持 `e094837a…` 未动；晋升仍需 Owner 对精确候选的视觉签收/授权与同版验收。`main` 替换、四硬门与旧仓库删除均未完成。
+
 历史覆盖以实际归档对象和清单为准；非清单来源、真实库及本机忽略区不宣称已归档。各分支根 README 为本表的读者导航，不另立产品、验收或发布权威。
 
 - [现行候选登记](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md)只写受测范围和待验事项；实际远端用 `git ls-remote --heads origin` 读取，不用旧分支名或静态 SHA 猜测当前状态。

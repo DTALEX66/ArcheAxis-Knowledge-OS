@@ -2,6 +2,8 @@
 
 > 本文是 **DSH 独立治理线 `work/aaos-governance-20261226` 的治理记录**，不是已合流的正式权威，也不宣称主线已替换或本地旧仓库已删除。现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史内容只用于恢复。
 
+> **合流状态（2026-12-26 更新）**：治理差分已合并进 `integration/aaos-current`，合并候选提交 `1b9cb530089e47c9348e4862985d6bc07c2d1c76`（tree `343e186aacafdec4d3dc2044955d782853642ff8`，由治理 `a38a20c7` 与 CODEX `c34c7924` 合成）。**`main` 仍为 `e094837a…`，未晋升**；还需 Owner 对精确候选的视觉签收/授权、同版验收、四硬门与旧仓库删除；本页不是正式 main 权威。
+
 ## 1. 分工与边界
 
 - 治理执行者：DSH（非界面）。治理工作树 `.project-local/worktrees/aaos-governance-20261226`，分支 `work/aaos-governance-20261226`，基于 CODEX 公开候选 `53429a6ae0818bb12b5a04969c1a01bb7324c4b2`。
@@ -121,7 +123,7 @@
 | 量测 | 基线 `53429a6a` | 当前治理树 | 变化 |
 | --- | ---: | ---: | ---: |
 | tracked 文件 | 15,687 | 6,713 | −8,974 |
-| tracked 字节 | 1,004,131,818 | 174,305,891 | −829,825,927（−82.6%） |
+| tracked 字节 | 1,004,131,818 | 174,313,549 | −829,818,269（−82.6%） |
 | 折合 | 957.6 MiB | 166.2 MiB | −791.4 MiB |
 
 数值为 Git blob 字节合计（`git ls-tree -r -l`），含本治理提交新增的小型记录/测试文本；不是磁盘物理占用，不含 `.git` 完整历史、`.project-local` 运行/缓存、其他 worktree 或 ignored 数据。Git 对象库仍保留历史 blob 与旧树，故**不会**因本批工作树缩水而减小可恢复性；之后需要小体积时用单分支浅克隆按需取历史。
@@ -189,3 +191,11 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 
 - 已从顶层移除的只有 `assets/`（其唯一内容 `assets/astryn-full/**` 已按 §4.1 退役）；正式前端与陪伴素材继续在 `frontend/src/assets/`、`frontend/src/companion/assets/` 的唯一位置，不能因资产根消失而丢失。
 - 没有为“整齐”重命名现行构建目录；`frontend/`、`crates/`、`src-tauri/`、`services/`、`packages/`、`mobile/` 保持真实技术栈路径。完整依赖闭包、许可证与归档证据见 `config/governance/upstream-retention-20261226.json`、`docs/current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json` 与 `THIRD_PARTY_NOTICES.md`。
+
+## 11. 2026-12-26 合流候选与独立云端检出
+
+- 单一合流结果：`integration/aaos-current` 从 `785c523b…` 快进到 **`1b9cb530089e47c9348e4862985d6bc07c2d1c76`**（tree `343e186aacafdec4d3dc2044955d782853642ff8`），合并治理 `a38a20c7…` 与 CODEX `c34c7924…`。`main` 仍为 `e094837a…`。
+- 独立云端检出：在 `D:\All projects\_AAOS-Governance-Verify-20261226` 用 `git clone --filter=blob:none --no-checkout --depth 1 --single-branch --branch integration/aaos-current` 从 GitHub 实际检出；`--is-shallow-repository` 为 true。核对 HEAD/tree 与远端一致、tracked 6,713、`PROJECT_CURRENT.md` 可读、治理记录与 manifest 存在、全部已退役前缀不在树中。
+- 同一最小克隆抓取 `archive/aaos-history`（blobless、depth 1）：tip `57dcba58…`；snapshots 含 `main-e094837a`、`dsh-r41-afbfb9e0`、`candidate-53429a6a`、`local-stash-03eed166`；`main-e094837a` 子树 SHA 实测为 `5f10361c13c45f85a9ee5e1ad8a5fea440d24e96`，等于旧 main tree；可从快照读出 `PROJECT_CURRENT.md`。这证明历史恢复不依赖本地旧对象。
+- 闭包回归：`tests/integrations/test_openmaic_slide_actions_replay.py`、DeepTutor worker/response recovery、SBOM 范围内 154 passed / 8 skipped；`tests/test_release_sbom_coverage.py` 的 33 项失败在 CODEX 基线 `c34c7924` 上同样存在（如 `vendor/classroom-1.7.1/ORIGINALS.json` 的 source-only identity mismatch），不是治理裁剪引入。
+- 本次独立检出只是对 `integration/aaos-current@1b9cb530` 与归档分支的云端可检出/可恢复核验；不替代 Owner 视觉签收、同版完整业务验收或 main 晋升授权。四硬门与旧仓库删除仍未完成。
