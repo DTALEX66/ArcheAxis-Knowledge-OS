@@ -131,6 +131,10 @@
       "role": "HISTORICAL_SOURCE_OR_RECEIPT"
     },
     {
+      "path": "docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
       "path": "docs/current/AAOS-CLOUD-REPOSITORY.md",
       "role": "LIVE_NAVIGATION"
     },

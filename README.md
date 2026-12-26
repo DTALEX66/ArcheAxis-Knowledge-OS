@@ -1,13 +1,13 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
-## 分支说明（现行权威，2026-12-26）
+## 分支说明（2026-12-27 复核）
 
-以下为分支职能与可核时间边界，不是产品完成率或发布声明。`main` 是唯一现行权威入口；旧开发集成线已退役，历史只在 `archive/aaos-history`。
+0.6.14 修复候选 `fix/aaos-recovery-20261227` 的证据和未过门禁见[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)。以下为分支职能与可核时间边界，不是产品完成率或发布声明。`main` 是唯一现行权威入口；旧开发集成线已退役，历史只在 `archive/aaos-history`。
 
 | 分支 | 时间范围与内容 | 使用与状态 |
 | --- | --- | --- |
-| [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 2026-12-26 由经同版验收的冻结候选正常快进；包含 CODEX 最终前端、DSH R4.1 后端/合同、治理、目录/供应链/分类/架构门修复及本页记录的同版验收。旧 `main` `e094837a…` 保留为祖先。 | **唯一现行权威与发布基线**。真实模型、真机、完整安装与发布仍需各自授权/验收。 |
-| [`release/aaos-authority-20261226`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/release/aaos-authority-20261226) | 本轮唯一冻结权威候选及其验收封存；验收通过后与 `main` 指向同一提交，仅保留候选/审计身份。 | 不另立第二现行入口；精确 commit/tree 与证据对应见[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)和附注标签。 |
+| [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 2026-12-26 由仍有失败项的冻结候选正常快进；包含 CODEX 最终前端、DSH R4.1 后端/合同、治理、目录/供应链/分类/架构门修复及本页记录的同版验收。旧 `main` `e094837a…` 保留为祖先。 | **唯一现行权威与发布基线**。真实模型、真机、完整安装与发布仍需各自授权/验收。 |
+| [`release/aaos-authority-20261226`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/release/aaos-authority-20261226) | 本轮唯一冻结权威候选及其验收封存；冻结时与 `main` 指向同一提交，仅保留候选/审计身份。 | 不另立第二现行入口；精确 commit/tree 与证据对应见[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)和附注标签。 |
 | [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 旧 `main`、全部有效历史分支/标签、DOT 脱敏项目记忆、治理快照与最终追加的本地独有 stash/worktree 成果。 | **仅历史保全**：恢复索引、旧设计/权威、报告与原件；不是现行规范、运行、构建或发布分支。 |
 | [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 建立、2026-12-26 以 `0c23b377…` 作为最终合流基线的旧开发集成线。 | 已退役，只读追溯；不再接收现行修改，不是现行权威。 |
 

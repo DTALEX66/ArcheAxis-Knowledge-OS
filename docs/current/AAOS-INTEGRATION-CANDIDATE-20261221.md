@@ -1,12 +1,12 @@
-# AAOS 当前集成候选（2026-12-21）
+# AAOS 历史集成候选（2026-12-21）
 
 本地联合候选见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#unified-r479-r41)。下列历史汇合与分线身份仅供追溯。远端集成和主线仍须按实际引用独立核对。
 
-本分支是 AAOS 的现行桌面、Rust Core、Python workers 与独立手机伴侣代码汇合入口，不是正式发布。主线仍以根目录 `PROJECT_CURRENT.md`、`PROJECT_CONTRACT.yaml`、`AUTHORITY.md` 及决策替代台账为准。本页只登记本轮来源和验证边界，不另立产品或设计权威。
+本页保留 2026-12-21 桌面、Core、Python workers 与手机伴侣汇合时的证据。当前主线为 [main](AAOS-CLOUD-REPOSITORY.md)，从 [PROJECT_CURRENT.md](../../PROJECT_CURRENT.md) 进入。
 
 - 桌面：原 `6dace87b5883b4c2892e21359ea71fb4d3c8d3e7`、对应 [详细交接](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/README.md)；当期采用 SUP-042 Tide-Liquid r6（[历史恢复](../history/20261225-sideglass-supersession/README.md)）；现行视觉以 [SUP-044](AAOS-UI-AUTHORITY.json) 为准。
 - 手机：原 `27006bfb2d6ee7d5f710fa650ffa404d88cf96f1` 与 [手机交接](../../mobile/DOT-20261221.md)；手机不另建业务主库，Rust Core 唯一业务写入。历史 Windows 手机浏览器证据不等于真机。
-- 此轮代码树 `a0316c801b15b80a474722ffb09f6ce84c76eee2` 上，合并无冲突，正式前端 TypeScript 与 Vite production 构建通过，手机生命周期 Node 测试 6/6。加本页不改运行代码。
+- [当时的合并提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/8574a05671e1e2ae714df9f8f8aa51ed3dcdab43)（tree `1e6ede161b8c231bafac7eec493be8a13aa4073d`）可直接复核。原记录的交接前代码树可由该树仅移除此页后逐层复算，结果与[原始记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/8574a05671e1e2ae714df9f8f8aa51ed3dcdab43/docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md)一致。合并无冲突，正式前端 TypeScript 与 Vite production 构建通过，手机生命周期 Node 测试 6/6。加本页不改运行代码。
 - 尚未通过：合并后同一版本的 Windows 桌面、真机分享、正式桌面接线及 P1 局域网联动。不得以此发版或移动旧标签。
 - 旧分支与标签的来源、SHA、恢复方法见 [历史索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/README.md)。不得把历史索引分支并进 main。
 

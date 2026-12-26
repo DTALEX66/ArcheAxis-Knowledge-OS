@@ -2,7 +2,9 @@
 
 > 本文是 DSH 治理线与最终收尾的工程记录，不是产品能力或发布声明；现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史批次原样保留供追溯；**最终冻结身份、同版验收结果、主线关系和旧本地库退役以 §12 与唯一执行记录为准**。
 
-> **最终状态（2026-12-26）**：唯一新权威候选分支为 `release/aaos-authority-20261226`，从 `integration/aaos-current@0c23b377` 继续，包含 CODEX 最终前端 `c34c7924`（运行时 `e6edbaba`）、DSH R4.1 后端/合同 `438b3f1f`（代码 `c94f4436`）、治理 `a986936a` 与本轮修复。候选在冻结合同树完成同版验收后，以正常受保护快进替换 `main`；旧 `main` `e094837a…` 与全部有效历史保存在 `archive/aaos-history`。旧本地仓库 `D:\All projects\ArcheAxis-Knowledge-OS` 只在四道退役硬门全部通过后删除。精确 commit/tree、验证计数与最终归档 SHA 见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)与附注标签 `authority-aaos-20261226`。
+> **2026-12-27 复核**　以下保留各批记录。主线已快进，封存的工程结果包含失败项。历史恢复改用 [226 项原字节修复提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/838f683e43c1e601d8c9c3ed3692b95c7df627d7)。最新资格及标签身份读[接续入口](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)。
+
+> **原计划（2026-12-26）**：唯一新权威候选分支为 `release/aaos-authority-20261226`，从 `integration/aaos-current@0c23b377` 继续，包含 CODEX 最终前端 `c34c7924`（运行时 `e6edbaba`）、DSH R4.1 后端/合同 `438b3f1f`（代码 `c94f4436`）、治理 `a986936a` 与本轮修复。候选在冻结合同树完成同版验收后，以正常受保护快进替换 `main`；旧 `main` `e094837a…` 与全部有效历史保存在 `archive/aaos-history`。旧本地仓库 `D:\All projects\ArcheAxis-Knowledge-OS` 只在四道退役硬门全部通过后删除。精确 commit/tree、验证计数与最终归档 SHA 见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)与附注标签 `authority-aaos-20261226`。
 
 ## 1. 分工与边界
 
@@ -238,5 +240,5 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 
 ### 12.4 最终验收、换代与退役
 
-- 源码候选 `C1 = 9fae49019ce8a98e1ece95429fb677d97348ab5a`（tree `e3d88ade21c838afd7d4540ec0efd3c26cce25ce`）；证据封存提交 `C2` 是本页所在提交的纯文档子提交，最终 `main`/`release/aaos-authority-20261226` 与附注标签 `authority-aaos-20261226` 指向它。历史归档最终 `a1f82c29a22dc3053663cdf4a55663996eec990c`（tree `5eb20460cfbae2b346bda66df9d33fd9e9972118`，标签 `archive-local-retirement-20261226`）包含 227 文件本地退役保全载荷；私有恢复根 `D:\All projects\AAOS-Retirement-Recovery-20261226` 保存 34 区/1,664,579 文件与 231 文件恢复套件校验 PASS。精确同版验收计数、残留失败、四硬门、删后新浅克隆读数统一写入[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的“最终合流候选”节及附注标签；本页不重复滚动状态，避免第二份互漂记录。
+- 源码候选 `C1 = 9fae49019ce8a98e1ece95429fb677d97348ab5a`（tree `e3d88ade21c838afd7d4540ec0efd3c26cce25ce`）；证据封存提交 `C2` 是 C1 的纯文档子提交，最终 `main`/`release/aaos-authority-20261226` 与附注标签 `authority-aaos-20261226` 指向它。历史归档最终 `a1f82c29a22dc3053663cdf4a55663996eec990c`（tree `5eb20460cfbae2b346bda66df9d33fd9e9972118`，标签 `archive-local-retirement-20261226`）包含 227 文件本地退役保全载荷；私有恢复根 `D:\All projects\AAOS-Retirement-Recovery-20261226` 保存 34 区/1,664,579 文件与 231 文件恢复套件校验 PASS。精确同版验收计数、残留失败、四硬门、删后新浅克隆读数统一写入[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的“最终合流候选”节及附注标签；本页不重复滚动状态，避免第二份互漂记录。
 - 保留边界：剩余 `docs/history`/`docs/authority`/`workspace/intake` 仍承担现行门禁/合同测试输入，不按目录名盲删；移动端 6 视觉槽与真机、真实模型/SDK/公网、安装包签名/发布、Owner 逐页视觉签收等仍未完成，不能写成已实现或已验收。

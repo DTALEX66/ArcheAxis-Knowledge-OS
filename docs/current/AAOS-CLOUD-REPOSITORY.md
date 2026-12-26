@@ -8,8 +8,8 @@
 
 | 引用 | 用途 | 禁止混淆 |
 | --- | --- | --- |
-| `main` | **唯一现行权威与发布基线**。2026-12-26 由经同版验收的冻结候选 `release/aaos-authority-20261226` 正常快进；旧 `main` `e094837a…` 仍可沿主线和历史分支恢复 | 不把 `main` 当作未验候选的完成凭据；不再新增同等现行分支 |
-| `release/aaos-authority-20261226` | 本轮唯一冻结权威候选及其封存身份；验收通过后与 `main` 指向同一提交，只保留候选/审计用途 | 候选分支不另行定义产品、权限或第二套入口 |
+| `main` | **唯一现行权威与发布基线**。2026-12-26 由仍有失败项的冻结候选 `release/aaos-authority-20261226` 正常快进；旧 `main` `e094837a…` 仍可沿主线和历史分支恢复 | 不把 `main` 当作未验候选的完成凭据；不再新增同等现行分支 |
+| `release/aaos-authority-20261226` | 本轮唯一冻结权威候选及其封存身份；冻结时与 `main` 同指 C2，只保留候选/审计用途 | 候选分支不另行定义产品、权限或第二套入口 |
 | `archive/aaos-history` | 旧 `main`、全部有效历史分支/标签、DOT 脱敏项目记忆与 2026-12-26 治理快照；最终追加本地独有 stash/worktree 成果 | 只读历史，不合入主线、不作构建或发布入口 |
 | `integration/aaos-current` | 2026-12-26 合流基线与治理合并的旧开发集成线（含 `0c23b377…`） | 已由新权威候选接替，不是同等现行入口；保留只供追溯 |
 
@@ -19,6 +19,10 @@
 - 源码、证据和精确 `commit/tree` 的对应关系记录在[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)与[仓库治理记录](AAOS-REPOSITORY-GOVERNANCE-20261226.md)；冻结候选另由非发布型附注标签 `authority-aaos-20261226` 封存。
 - 旧 `main` `e094837ab0932e307e08843b32dc5446abbe0a7c` 以及归档快照 `main-e094837a` 仍是可恢复历史；历史分支最终提交、原 main 祖先证明与主要恢复索引记录在治理记录与归档 `README`，不用静态旧 SHA 猜测当前远端。
 - 旧本地仓库 `D:\All projects\ArcheAxis-Knowledge-OS` 仅在四道退役硬门全部通过后删除；D 盘库外私有恢复区、恢复实测与哈希见治理记录。删除后以独立浅克隆恢复干净 `main`，不回填旧工作树、历史包或构建缓存。
+
+## 2026-12-27 复核
+
+`fix/aaos-recovery-20261227` 是 0.6.14 修复候选。基线和同版门禁见[执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)。2026-12-26 的权威标签在复查时缺失，已按冻结身份补建非发布附注标签。恢复历史原件请指定[修复后的归档目录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/838f683e43c1e601d8c9c3ed3692b95c7df627d7/docs/history/local-retirement-20261226)，原归档标签保留初始快照。
 
 ## 分支时间与内容
 

@@ -4,12 +4,22 @@
 
 ## 当前接续入口
 
+<a id="recovery-1227"></a>
+
+### 2026-12-27 主线恢复与 0.6.14 修复候选
+
+- **基线**　main 与 release/aaos-authority-20261226 同指 C2，提交 d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0，树 1cde8bb9e869fa6aab89fcf8bf5e4aebd3c44f07。原浅克隆已补齐并迁为唯一开发树，禁用懒下载核对 6,458 项、缺失 0，迁移前后均干净。非发布标签 authority-aaos-20261226 于本次复核补建，指向 C2。产品版本未变。
+- **历史**　archive/aaos-history 从 a1f82c29 追加 838f683e43c1e601d8c9c3ed3692b95c7df627d7，原标签不动。修复 20 份 CRLF 与 1 份混合换行。原清单 226 项，暂存、提交、独立远端读取及恢复输出均与原摘要一致。旧主线快照树一致，230 张设计原图已核字节与尺寸。原图和私有恢复资料只在本地保全。
+- **阻断与修复**　[原 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/51973778918) 在 lint 合同预检失败。已从两份提交内 schema 重新生成 Rust 与 TS，完整差异仅为各一处摘要。目录与 R5 门禁另需历史测量提交、受测祖先及登记资产。外部上游出处与本仓发布声明分别核验。工作区基线不沿用旧 ACL 豁免。
+- **验证范围**　定向复验已覆盖真实 OCR、文档转换、打包夹具、Edge 临时文件隔离和 H01 原输入。H01 三项退役输出严格检查仍失败。旧桌面测试禁止现行 F09 研究路由，两个无前缀长路径负对照在启用长路径的 Windows 上实际成功，原断言均保留。修复候选 fix/aaos-recovery-20261227 尚未晋升。挂起完整门禁、原生逐页视觉签收、安装与七类工作流资格，按提交单列实测回执。
+- **后续**　沿 SUP-044 及后续决定使用正式页面。稳定门禁通过后，再推进 132 份研究与 83 项供应链分级、535 个位置的真实调用与权限、185 个互通方向、OpenMAIC 和 DeepTutor 逐模块吸收、扩展与标准模型接入。保留现有 26 项未来位置，未取得运行证据的项目保持未验。
+
 ### 2026-12-26 最终合流候选：同版验收、权威换代与旧库退役
 
 - **基线**：`integration/aaos-current@0c23b377141fa11e72da39cb01285062a254b866`（tree `80ecc2caa41dbf90495a13ce7721d1a6dc2a0687`），同时包含 CODEX 最终前端 `c34c7924`（运行时源 `e6edbaba`）、DSH R4.1 clean 线 `8dd77f2d`/`438b3f1f`（代码 `c94f4436`）与治理 `a986936a`。
 - **源码/修复候选（C1）**：`release/aaos-authority-20261226@9fae49019ce8a98e1ece95429fb677d97348ab5a`（tree `e3d88ade21c838afd7d4540ec0efd3c26cce25ce`）。相对基线改 20 个文件：目录规范 35/39、SBOM 33、分类 39、架构 14 的修复及相应测试/导航文档；未改 `frontend/src` 应用/样式、`crates/` 或 `src-tauri/` 运行源码（仅 `ReadingGraphGeometry.test.ts` 补末行 LF）。因此 CODEX P01 运行态证据（`e6edbaba`，host `109e9ddf…`、Core `c2114287…`）继续对应当前同源 UI；最终树未重建/重跑原生宿主，原生实测记为 NOT_EXECUTED，不移签旧 host SHA 为最终树回执。
-- **证据封存提交（C2）**：本文件所在提交是 C1 的纯文档子提交（仅改本执行记录与治理记录，不改源码/测试/配置）。`main` 与 `release/aaos-authority-20261226` 最终共同指向 C2；附注标签 `authority-aaos-20261226` 写明 C1/C2 SHA、tree、验收摘要与退役最终核验。
-- **历史归档**：`archive/aaos-history` 最终提交 **`a1f82c29a22dc3053663cdf4a55663996eec990c`**（tree **`5eb20460cfbae2b346bda66df9d33fd9e9972118`**；先前 tip `7775ac6c` + 227 文件 7,566,286 B 的 `docs/history/local-retirement-20261226/`），父对象为 `7775ac6c`、C1、`afbfb9e0`、stash `03eed166`、dropped stash `a370b138`；附注标签 `archive-local-retirement-20261226`。旧 `main` `e094837a` 仍为 archive 祖先；`snapshots/main-e094837a` tree `5f10361c…` 可恢复。归档载荷含两 dirty worktree（95/104 项）文件+diff、stash/dropped stash 补丁与 untracked 文件、227 文件 SHA256SUMS 及 275 个其余未引用对象的 pack（1.75 MB，verify-pack 通过）；不含私有正文/凭证。
+- **证据封存提交（C2）**：C2 是 C1 的纯文档子提交（仅改本执行记录与治理记录，不改源码/测试/配置）。`main` 与 `release/aaos-authority-20261226` 最终共同指向 C2；附注标签 `authority-aaos-20261226` 写明 C1/C2 SHA、tree、验收摘要与退役最终核验。
+- **历史归档**：`archive/aaos-history` 最终提交 **`a1f82c29a22dc3053663cdf4a55663996eec990c`**（tree **`5eb20460cfbae2b346bda66df9d33fd9e9972118`**；先前 tip `7775ac6c` + 227 文件 7,566,286 B 的 `docs/history/local-retirement-20261226/`），父对象为 `7775ac6c`、C1、`afbfb9e0`、stash `03eed166`、dropped stash `a370b138`；附注标签 `archive-local-retirement-20261226`。旧 `main` `e094837a` 仍为 archive 祖先；`snapshots/main-e094837a` tree `5f10361c…` 可恢复。归档载荷含两 dirty worktree（95/104 项）文件+diff、stash/dropped stash 补丁与 untracked 文件、226 条 SHA256SUMS 记录与清单自身 及 275 个其余未引用对象的 pack（1.75 MB，verify-pack 通过）；不含私有正文/凭证。
 
 #### 同版验收（C1 干净树；原始日志在私有恢复区 `evidence/final-acceptance/`）
 

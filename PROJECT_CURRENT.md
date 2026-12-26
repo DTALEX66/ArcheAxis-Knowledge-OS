@@ -4,6 +4,8 @@
 
 入口角色：navigation-only。项目身份：**ArcheAxis-Knowledge-OS（AAOS／星环知识系统）**。本地优先的个人知识、研究与 Human–AI 双向学习工作台；项目行为、两条学习链和完成标准分别沿下表的唯一规范读取。
 
+**0.6.14 恢复与修复**｜从[当前主线、冻结身份及未过门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)核对证据。候选的运行资格按同一提交单独验证。
+
 **重开会话**｜打开[当前交接与可复制提示词](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md#new-chat-prompt)，随后按[闭环对账与接续动作](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)继续。
 
 | 要找的内容 | 从这里进入 |
@@ -11,7 +13,7 @@
 | 最新规划、前后端分工、视觉与扩展合同、目录/归档及最终主线晋升条件 | [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)；现行 SUP-044 视觉与原 V3 闭环保留。[132记录对标与未来26项报告](reports/history/aaos-research-20261225/README.md)；研究不是运行回执。新旧范围以活动指针为准。 |
 | 实现方法 | [成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)，沿 SUP-045 执行，资格仍按既有登记与验收。 |
 | 云端接手和历史恢复 | [云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)；[历史集成候选登记](docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md)。`main` 为唯一现行权威，`release/aaos-authority-20261226` 为冻结候选，旧开发线与历史索引只供追溯。 |
-| 2026-12-26 最终治理与权威换代 | [治理记录、冻结身份、归档恢复、目录/供应链修复与同版验证](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)。候选以 `0c23b377` 为基线，修复 39 项目录规范、33 项 SBOM、39 条分类与 14 项架构门问题；同版验收通过后正常快进 `main`，旧本地库按四道硬门退役。实际验收计数只在唯一执行记录与冻结标签。 |
+| 2026-12-26 最终治理与权威换代 | [治理记录、冻结身份、归档恢复、目录/供应链修复与同版验证](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)。候选以 `0c23b377` 为基线，修复 39 项目录规范、33 项 SBOM、39 条分类与 14 项架构门问题；记录当时的通过项和失败项后正常快进 `main`，旧本地库按四道硬门退役。实际验收计数只在唯一执行记录与冻结标签。 |
 | 窗口验收 | [SUP-043](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221) 只选默认非最大化窗口和全屏。脚本与接手清单读取[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `native_window_policy.acceptance_viewports`。 |
 | 界面原稿、源码、归档与变更 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)（SUP-044）。从正式 React 入口与[精确视觉源清单](docs/current/AAOS-VISUAL-SOURCE-INDEX.json)接续；旧离线原型只作历史复原。后续 UI 调整先核对该登记，并按[全界面共享壳与渐进披露（§40.7）](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-shared-shell-and-inspector-20261226)。 |
 | 项目定位、现行决定和优先关系 | [项目总纲第 0 节](AUTHORITY.md#0-当前定位定义与最近决定)、[产品身份 V2.3](docs/truth/PRODUCT_IDENTITY_V2.md) |
